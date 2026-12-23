@@ -940,6 +940,33 @@ def keep_hidden(doc):
     return hidden
 
 
+def _follow_consumed(doc, before, now):
+    for name in now - before:
+        body = doc.getObject(name)
+        if body is not None:
+            set_shown(body, False)
+    for name in before - now:
+        body = doc.getObject(name)
+        # a pattern's copy hidden by the history marker (timeline_ops.hide_by_marker) stays
+        # hidden: the marker shows it again when it passes the pattern
+        if body is not None and not getattr(body, "Fission180RolledHidden", False):
+            set_shown(body, True)
+            show_tip(body)
+
+
+def follow_used_up(doc, before):
+    """After steps were turned off or on (`before`: set(consumers(doc)) as it was): a body no step
+    uses up any more shows again, one that gets used up is hidden, in the same undo step and in
+    every design: the window's watch (sync_consumed) does not look at a hidden design (a
+    configuration being exported), and without a window there is none. (An export takes what is
+    shown: a suppressed lattice left its solid hidden, and nothing to export.)"""
+    if doc.Name in PAUSED:
+        return
+    now = set(consumers(doc))
+    if now != before:
+        _follow_consumed(doc, before, now)
+
+
 def sync_consumed(doc, initial=False):
     """Hide bodies that just got used up, show bodies that are free again. Only changes
     are acted on, so a body the user showed on purpose is left alone. `initial`: record
@@ -952,18 +979,7 @@ def sync_consumed(doc, initial=False):
     _CONSUMED_BEFORE[doc.Name] = now
     if before is None and initial:
         return
-    before = before or set()
-    for name in now - before:
-        body = doc.getObject(name)
-        if body is not None:
-            set_shown(body, False)
-    for name in before - now:
-        body = doc.getObject(name)
-        # a pattern's copy hidden by the history marker (timeline_ops.hide_by_marker) stays
-        # hidden: the marker shows it again when it passes the pattern
-        if body is not None and not getattr(body, "Fission180RolledHidden", False):
-            set_shown(body, True)
-            show_tip(body)
+    _follow_consumed(doc, before or set(), now)
     leave_used_up(doc, users)
 
 

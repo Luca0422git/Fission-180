@@ -23,7 +23,7 @@ import functools
 from . import warn
 
 # (and Fission 180's own VIEW workspace, view_ui: nothing but the visible bodies on black)
-WORKSPACES = ("animation", "simulation", "manufacture", "view")
+WORKSPACES = ("animation", "simulation", "manufacture", "view", "render")
 
 # Keys that change the design (Fusion's design shortcuts do nothing in another workspace):
 # Press Pull, Extrude, Fillet, Hole, Move, Joint, Toggle Visibility, Appearance, copy / paste, Compute All,
@@ -64,7 +64,7 @@ def module(name):
 
 def current(doc=None):
     """The workspace the design (default: the one in front) is in: "animation", "simulation",
-    "manufacture", "view", or "design"."""
+    "manufacture", "view", "render", or "design"."""
     for name in WORKSPACES:
         try:
             if module(name).in_workspace(doc):
@@ -91,7 +91,15 @@ def leave_others(but):
     """Before `but` is entered: the design in front leaves any other workspace, through
     that workspace's own leaving (its dialogs closed, its display put away, the timeline and
     the keys let go). False when one could not be left (a dialog of it stays open and said
-    why): `but` is then not entered."""
+    why), or while a form is open (its clay is drawn in the design's view alone, and came back
+    unseen): `but` is then not entered."""
+    try:
+        from . import form_ui
+
+        if form_ui.holds_design():
+            return False
+    except Exception as exc:
+        warn("workspace, an open form: %s" % exc)
     for name in WORKSPACES:
         if name == but:
             continue

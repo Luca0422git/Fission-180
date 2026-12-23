@@ -78,6 +78,7 @@ class Parts:
         if not 0 <= room <= wanted.pitch / 4.0:
             raise CodeError("thread: room is between 0 and a quarter of the pitch (%s)." % self.told(wanted.pitch / 4.0))
         key = (wanted.label, round(length, 7), inside, round(room, 7), left)
+        self._heavy(20 * length / wanted.pitch)
         shape = _THREADS.get(key)
         if shape is None:
             try:

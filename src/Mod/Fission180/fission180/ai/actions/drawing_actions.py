@@ -508,6 +508,10 @@ def create_drawing(ctx, args):
         from .configuration_actions import _row
 
         chosen = _row(doc, args["configuration"])
+        if not sources:  # (what the design shows now is a lattice: the solid it is made of)
+            from ... import bodies
+
+            sources = [b for b in bodies.list_bodies(doc) if bodies.has_solid(b)]
 
     # as the Create Drawing dialog: an inch design is drawn in inches, to ASME (an AI's drawing
     # of one came out in millimetres on an ISO sheet, 2026-12-22)
@@ -1078,6 +1082,9 @@ def _dimension_plans(views, holes=True):
                 located[(across, up)[axis]] += [
                     middle + sign * points[i][axis] for i in one["vertexes"]
                 ]
+        for axis, values in enumerate(found["covered"]):  # (a row of fins: every one of them)
+            middle, sign = frame[axis]
+            located[(across, up)[axis]] += [middle + sign * v for v in values]
         plans.append((view, planned, found["sides"]))
         left += ["%s: %s" % (view.Name, text) for text in found["left"]]
     return plans, left
@@ -3752,7 +3759,7 @@ def sheet_picture(page, width=1200):
 def _faults(sheets):
     """get_drawing's "to_correct" (what lies over what, or outside the frame) and
     "sizes_not_given" (drawing_check.py)."""
-    from ... import drawing_check, drawing_sheets
+    from ... import drawing, drawing_check, drawing_rounds, drawing_sheets
 
     row = {}
     try:
@@ -3760,6 +3767,12 @@ def _faults(sheets):
         for sheet in sheets:
             before = "%s: " % drawing_sheets.sheet_name(sheet) if len(sheets) > 1 else ""
             found += [before + p["text"] for p in drawing_check.problems(sheet)]
+            for view in drawing.all_views(sheet):
+                if drawing_rounds.false_circles(view):
+                    found.append(
+                        "%s%s shows a round circle where the part's outline is wavy (FreeCAD draws it so): do "
+                        "not make it by this view; send a STEP file along" % (before, view.Label)
+                    )
         if found:
             row["to_correct"] = found[:12]
         missing = drawing_check.missing_sizes(sheets)

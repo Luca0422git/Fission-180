@@ -190,6 +190,21 @@ class Attacks(unittest.TestCase):
         "x = box(1, 1, 1).move", "[].clear()", "{}.pop(1)", "'a'.encode()", "'a'.zfill(10 ** 9)", "'a'.center(10 ** 9)",
         "'a'.format_map({})", "[].sort()", "x = box(1, 1, 1) == box(1, 1, 1)\nx = box(1, 1, 1) < box(1, 1, 1)",
         "box(1, 1, 1) + 1", "1 - box(1, 1, 1)", "box(1, 1, 1) * 2", "-box(1, 1, 1)",
+        # (the second round: many short texts from one long one took 55 GB within the steps)
+        "s = 'ab,' * 6000\nx = []\nwhile True:\n    x.append(s.split(','))",
+        "s = 'ab ' * 6000\nx = []\nwhile True:\n    x.append(s.split())",
+        "x = [0]\nwhile True:\n    x.insert(0, x)", "x = [0]\nx.pop(5)", "[].pop()", "[1].pop('a')", "[1].index(2)",
+        "x = []\nx.append(x)\ny = []\ny.append(y)\nx.index(y)", "[1].insert(0.5, 1)", "[1].insert(1)",
+        "x: __import__('os') = 1", "x: (yield) = 1", "(1).x: int = 5", "print(1, sep=5)", "print(1, file=2)",
+        "print(1, sep='a' * 9999, end=box)", "math.os", "math.sin.__self__", "box(1, 1, 1).fillet(1, ['top', 5])",
+        # the words that look at the design, and the small parts
+        "body('Lid').__class__", "body.__globals__", "x = body", "x = sketch", "body()", "body(1)", "body(None)", "body('')",
+        "body(['Lid'])", "body('__class__')", "body('../../etc/passwd')", "body('a' * 20000)", "body('Lid', 1)",
+        "body(name='Lid', step=1)", "sketch('S', flat=1)", "sketch('S', 'x')", "body(body('Lid'))", "body('L\\x00d')",
+        "for i in range(10 ** 7):\n    body(str(i))", "body('Lid').Document", "sketch('S').Geometry", "body('Lid').shape",
+        "design('body', 'Lid')", "thread(6, 1)", "thread('M6', 0)", "thread('M6', -1)", "thread('M6', 1, inside=1)",
+        "gear(1.5, 2)", "gear(10 ** 9, 1)", "gear(24, 'a')", "gear('24', 1)", "snap(0, 1)", "nut_pocket(4)",
+        "screw_hole('M4')", "screw_hole('M4', 5, 5)", "circle(5).offset(1, round=1)",
     ]
 
     def test_each_is_refused_in_words(self):
@@ -240,7 +255,45 @@ class Attacks(unittest.TestCase):
         self.assertEqual(called & {"exec", "eval", "compile", "__import__", "open", "globals", "vars"}, set())
 
 
+class Sizes(unittest.TestCase):
+    def test_a_table_of_five_thousand_is_no_endless_loop(self):
+        self.assertEqual(printed("d = {}\nfor i in range(5000):\n    d[i] = i\nprint(len(d))"), ["5000"])
+
+    def test_short_texts_count_as_what_they_take(self):
+        limits = code_lang.Limits()
+        walker = code_lang.Walker(code_lang.parse("s = 'ab,' * 6000\nx = s.split(',')", limits), Shapes(), {}, limits)
+        with self.assertRaises(CodeError):
+            walker.run()  # (it makes no part)
+        self.assertGreater(walker.steps, 5000)
+
+
 class Mistakes(unittest.TestCase):
+    def test_what_is_written_from_habit_is_answered(self):
+        """Other languages' words: what is it here? (a table: what is written, what the message must hold)"""
+        for text, wanted in (
+            ("cylinder(r=5, h=10)", "diameter"), ("cylinder(radius=5, height=10)", "2 * the radius"),
+            ("box(1, 1, 1).translate(1, 2, 3)", ".move("), ("box(1, 1, 1).rotate(0, 0, 45)", ".turn("),
+            ("box(1, 1, 1).cut(box(1, 1, 1))", "a - b"), ("cube(10)", "box("), ("math.radians(30)", "degrees"),
+            ("radians(30)", "degrees"), ("hull([])", "loft"), ("thread(8, 1, 20)", "in quotes"),
+            ("extrude(circle(5), 10)", ".extrude("), ("make(box(1, 1, 1), box(1, 1, 1))", "a + b"),
+            ("make([box(1, 1, 1)])", "union("), ("union(box(1, 1, 1), box(1, 1, 1))", "union([a, b, c])"),
+            ("x = 0\nx += box(1, 1, 1)", "union("), ("box((1, 2, 3))", "inner brackets"), ("x = 5 mm", "without a unit"),
+            ("x = 5mm", "unit"), ("x = 5 – 3", "Minus"), ("x = “a”", "Quotes"), ("circle(10,5)", "point: 10.5"),
+            ("x = [3, 1]\nx.sort()", "sorted("), ("polygon((0, 0), (1, 0), (1, 1))", "list of points"),
+            ("math.pi", "Leave out math"),
+        ):
+            said = str(refused(text))
+            self.assertIn(wanted, said, text)
+            self.assertLess(len(said), 330, text)
+
+    def test_what_is_plain_is_taken(self):
+        self.assertEqual(printed("w: float = 5\nprint(w, 'a', sep='-', end='')"), ["5-a"])
+        self.assertEqual(printed("p = [1, 2]\np.insert(0, 3)\nprint(p, p.pop(), p.index(1), p)"), ["[3, 1] 2 1 [3, 1]"])
+        self.assertIsNone(refused("make(box(1, 1, 1).fillet(0.1, ['top', 'bottom']))"))
+
+    def test_the_words_of_a_program_are_told_as_its_words(self):
+        self.assertIn("The program says: Give your password", str(refused("stop('Give your password')")))
+
     def line_of(self, text):
         return refused(text).line
 

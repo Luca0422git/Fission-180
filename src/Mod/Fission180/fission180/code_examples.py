@@ -112,7 +112,7 @@ for j in range(rows):
         holes.append(hole.move(x=x, y=y))
 
 print(len(holes), "holes")
-make(part - union(holes))
+make(part - holes)
 '''
 
 VASE = '''# A twisted vase, solid inside. Slice it in "vase mode" (one wall, no top),
@@ -124,6 +124,9 @@ twist = param("twist", 60, "deg", min=-180, max=180)
 lean = param("lean", 4, "deg", min=-5, max=15, note="How far the sides lean out")
 hollow = param("hollow", False)
 wall = param("wall", 2, "mm", min=0.8, max=4)
+
+if width / 2 + height * tan(lean) < width / 8 + wall:
+    stop("The sides meet before the top: less lean or height, or more width.")
 
 corners = [(width / 2 * cos(360 * i / sides), width / 2 * sin(360 * i / sides)) for i in range(sides)]
 levels = 4
@@ -180,6 +183,8 @@ r = size / 2
 low = 3                                      # half the floor of the groove
 top = low + groove * tan(angle / 2)          # half its mouth
 half = width / 2
+if r - groove < bore / 2 + 1:
+    stop("The groove reaches the bore: less groove or bore, or a larger size.")
 if top > half - 0.4:
     stop("The groove is wider than the pulley: more width, or less groove.")
 

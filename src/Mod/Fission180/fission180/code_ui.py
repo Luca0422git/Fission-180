@@ -50,6 +50,7 @@ make(part)
 class CodePanel(Panel):
     title = "Code"
     icon = "code"
+    DESIGN_UNIT_TEXTS = False  # (what a program says is in the program's own unit)
     last = None
 
     def __init__(self, doc, feature=None):
@@ -123,6 +124,8 @@ class CodePanel(Panel):
         row.addWidget(self.files)
         form.addRow(row)
         self.editor = Editor(text)
+        if Gui.getMainWindow().height() < 820:  # (a laptop: the values below it come into sight)
+            self.editor.setMinimumHeight(self.editor.fontMetrics().lineSpacing() * 8 + 12)
         self.editor.textChanged.connect(self._typed)
         self.editor.left.connect(self._leave_editor)
         self.editor.names = {kind: lambda k=kind: self._view().names(k) for kind in code_design.KINDS}
@@ -184,6 +187,11 @@ class CodePanel(Panel):
         form.addRow(self.info)
         self.message.setTextFormat(QtCore.Qt.PlainText)  # (it may say what a stranger's program says)
         self.finish_layout()
+        # What is wrong is said right under the program: at the dialog's end nobody saw it on a low
+        # window. Room for one line from the start, so nothing jumps while typing.
+        form.takeRow(self.message)
+        form.insertRow(2, self.message)
+        self.message.setMinimumHeight(self.message.fontMetrics().lineSpacing())
         self._show_overridden()
 
     def _fill_examples(self):
@@ -227,7 +235,9 @@ class CodePanel(Panel):
 
     # -- the person's own programs --
     def _say(self, text):
-        QtWidgets.QMessageBox.information(Gui.getMainWindow(), "Code", text)
+        box = QtWidgets.QMessageBox(QtWidgets.QMessageBox.Information, "Code", text, parent=Gui.getMainWindow())
+        box.setTextFormat(QtCore.Qt.PlainText)  # (it may say what stands in a stranger's file)
+        box.exec()
 
     def _tried(self, how, *args):
         """Does it, or says why not. None when it could not be done."""
@@ -323,6 +333,7 @@ class CodePanel(Panel):
         self.window = _Window(self)
         self.window.layout().addWidget(self.box)
         self.larger.setText("Back into the Panel")
+        _beside(self.window, self.form, "right")
         self.window.show()
         self.editor.setFocus()
 
@@ -340,6 +351,7 @@ class CodePanel(Panel):
     def _help(self, *_):
         if self.words is None:
             self.words = _Words(self)
+            _beside(self.words, self.form, "left")
         self.words.show()
         self.words.raise_()
 
@@ -391,9 +403,12 @@ class CodePanel(Panel):
                 line = self.job.line()
                 self.info.setText("Working%s..." % (" (line %d)" % line if line else ""))
             return
+        pushed = self.job.displaced and result.shape is None
+        if pushed and code_run.busy():
+            return  # (another run, an AI's or a rebuild's, has the program: this one begins again after it)
         self._look_timer.stop()
         job, self.job = self.job, None
-        if (job.text, job.values) != self._wanted():
+        if (job.text, job.values) != self._wanted() or pushed:
             if not self._typed_timer.isActive():
                 self._run()
             return
@@ -754,6 +769,17 @@ def _choice_text(choice, p, doc):
     if p["kind"] == "length":
         return design_units.length_text(choice, doc)
     return "%g" % choice if isinstance(choice, float) else str(choice)
+
+
+def _beside(window, form, side):
+    """A new window at the left edge of the main window, or beside the dialog: the list of words does not cover the
+    program it puts words into."""
+    main = Gui.getMainWindow()
+    corner = main.mapToGlobal(QtCore.QPoint(0, 0))
+    x = corner.x() + 12
+    if side == "right":
+        x = max(x, form.mapToGlobal(QtCore.QPoint(0, 0)).x() - window.width() - 24)
+    window.move(x, corner.y() + max(0, min(150, main.height() - window.height())))
 
 
 class _Window(QtWidgets.QDialog):

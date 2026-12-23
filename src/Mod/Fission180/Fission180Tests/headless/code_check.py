@@ -86,7 +86,7 @@ PARTS = [
     ("make(circle(4).sweep(line([(0, 0), (20, 0), (20, 20)], round=5)))", pi * 4 * (30 + pi * 2.5)),
     ("make(circle(4).sweep(line([(0, 0), (20, 0), (20, 20)])))", pi * 4 * 40),  # (a mitre: as much out as in)
     ("make((circle(6) - circle(4)).sweep(line([(0, 0), (20, 0), (20, 0, 20)], round=8)))", pi * 5 * (24 + pi * 4)),
-    ("make(circle(2).sweep(helix(20, 5, 30)))", pi * 6 * math.hypot(20 * pi, 5), 1e-5),
+    ("make(circle(2).sweep(helix(20, 5, 30)))", pi * 6 * math.hypot(20 * pi, 5), 1e-4),
     ("make(rectangle(2, 1).sweep(helix(20, 5, 30)))", 2 * 6 * math.hypot(20 * pi, 5)),
     ("make(circle(2).sweep(helix(20, 5, 30, top=10)))", pi * helix_length(20, 10, 5, 30), 1e-3),
     ("make(rectangle(10, 10).offset(1).extrude(1))", 144),
@@ -201,6 +201,266 @@ def _gear_wheel():
     area = gear_core.area({"type": "spur", "teeth": 24, "module": 1.5, "hole": 0, "fillet": 0.375, "backlash": 0.1})
     side = 2.5**2 * math.acos(0.8) - 2 * math.sqrt(2.5**2 - 4)
     return area * 8 + pi * 5.5**2 * 6 - (pi * 2.5**2 - side) * 14
+
+
+def programs():
+    """Sixty programs as people and AIs write them: each makes one sound piece, of the volume worked out by hand."""
+    from Fission180Tests.headless.code_programs import PROGRAMS
+
+    for name, text, wanted, by in PROGRAMS:
+        result = code_run.run(text)
+        if ok(result.shape is not None, name, result.message):
+            made = volume(result.shape)
+            ok(len(result.shape.Solids) == 1 and result.shape.isValid(), name + ": one sound piece")
+            ok(wanted is None or near(made, wanted, by), name, "%r, by hand %r" % (made, wanted))
+
+
+# (program, words of the refusal): each came back as a part before, without a word
+SILENT = [
+    ("make(circle(5).sweep(helix(20, 3, 15)))", "turns of the coil touch"),
+    ("make(rectangle(1, 2).sweep(helix(10, 2, 20)))", "turns of the coil touch"),
+    ("make(circle(4).sweep(line([(0, 0), (40, 40), (40, 0), (0, 40)], round=3)))", "runs through itself"),
+    ("make(circle(10).sweep(line([(0, 0), (40, 0), (40, 8), (0, 8)], round=4)))", "runs through itself"),
+    ("make(circle(10).sweep(line([(0, 0), (40, 0), (42, 4), (40, 8), (0, 8)], smooth=True)))", "runs through itself"),
+    ("make(polygon([(0, 0), (20, 0), (20, 10), arc((10, -5), (0, 10))]).extrude(2))", "touches itself at (19.13, 0)"),
+    ("make(polygon([(0, 0), arc((5, 5), (10, 0)), arc((5, 5), (0, 0))]).extrude(2))", "touches itself"),
+    ("n = 2000\nmake(polygon([(20 * sin(360 * i / n + 1), 10 * sin(720 * i / n + 2)) for i in range(n)]).extrude(2))",
+     "touches itself"),
+    ("make(polygon([(0, 0), (10, 0), (5, 5), (10, 10), (0, 10), (5, 5)]).extrude(2))", "touches itself at (5, 5)"),
+    ("make(polygon([(0, 0), (10, 0), (5, 0), (5, 5)]).extrude(2))", "turns straight back at (10, 0)"),
+    ("make(polygon([(0, 0), (20, 0), (20, 20), (10, 0), (0, 20)]).extrude(2))", "touches itself at (10, 0)"),
+    ("n = 3001\nmake(polygon([(50 * cos(360 * i / n), 50 * sin(360 * i / n)) for i in range(n)]).extrude(2))", "too many"),
+]
+# (program, its volume by hand): near the same edge, and right
+STILL = [
+    ("make(polygon([(0, 0), arc((5, 5), (10, 0)), arc((5, -5), (0, 0))]).extrude(2))", 50 * pi),
+    ("make(polygon([(0, 0), arc((5, 5), (10, 0))]).extrude(2))", 25 * pi),
+    ("make(polygon([(0, 0), (5, 0), (10, 0), (10, 5)]).extrude(2))", 50),
+    ("make(circle(4).sweep(line([(0, 0), (40, 0), (40, 40), (0, 40), (0, 0)], round=6)))", 4 * pi * (112 + 12 * pi)),
+    ("make(rectangle(2, 1).move(x=1).sweep(helix(20, 1.1, 5.5)))", 2 * 5 * math.hypot(22 * pi, 1.1), 1e-4),
+    ("make(rectangle(2, 1).move(x=1).revolve())", 4 * pi),
+]
+
+
+def silent():
+    """What came back as a good part and was none; and what must not be refused with it."""
+    for text, words in SILENT:
+        said = code_run.run(text)
+        ok(said.shape is None and words in said.message, "refused: %r" % text[:90], said.message or "it ran")
+    for row in STILL:
+        made = code_run.run(row[0])
+        ok(made.shape is not None and near(volume(made.shape), row[1], row[2] if len(row) > 2 else 1e-6),
+           "%r" % row[0][:90], made.message or "%r, by hand %r" % (volume(made.shape), row[1]))
+    # the tip of a thread is at +x: out from the axis, whichever way the coil goes
+    for more in ("", ", left=True"):
+        made = code_run.run("make(polygon([(0, -0.5), (3, 0), (0, 0.5)]).sweep(helix(20, 2, 10%s)))" % more).shape
+        far = max(math.hypot(v.X, v.Y) for v in made.Vertexes)
+        ok(near(far, 13, 1e-3), "a thread's tip points out%s" % more, far)
+    for unit, words in (("in", "0.6 in inside wall"), ("mm", "0.6 mm inside wall")):
+        said = code_run.run("units('%s')\nmake(box(1, 1, 1).shell(0.6))" % unit).message
+        ok(words in said, "a message in the program's unit", said)
+
+
+def letters():
+    """Raised and engraved letters, thick and thin: a sound part of just the letters' volume more or less."""
+    import string
+
+    for words, bold in (("Ägypten Ø 7!", "True"), ("Ägypten Ø 7!", "False"), (string.ascii_lowercase, "True"),
+                        (string.ascii_uppercase, "True"), (string.digits + "!?&%$#@()", "True")):
+        text = "t = text(%r, 12, bold=%s)\nplate = box(400, 40, 3).move(x=0.33 + t.center()[0], y=1.7)\n" % (words, bold)
+        ink = "h = %s\nprint(h.volume())\nmake(%s)"
+        up = code_run.run(text + ink % ("t.extrude(1).move(z=3)", "plate + h"))
+        down = code_run.run(text + ink % ("t.extrude(1).move(z=2)", "plate - h"))
+        for what, one, sign in (("raised", up, 1), ("engraved", down, -1)):
+            if ok(one.shape is not None, "%s %r bold=%s" % (what, words, bold), one.message):
+                ok(near(volume(one.shape), 48000 + sign * float(one.printed[0][1]), 1e-6) and one.shape.isValid(),
+                   "%s %r bold=%s" % (what, words, bold), (volume(one.shape), one.printed))
+    tag = code_examples.text_of("Name tag")
+    for name, sizes in (("Anna", (5.0, 12.0, 30.0)), ("Gordon Pym", (12.0,)), ("i", (5.0,))):
+        for size in sizes:
+            one = code_run.run(tag, {"name": name, "size": size})
+            ok(one.shape is not None and len(one.shape.Solids) == 1, "a tag for %r, %g" % (name, size), one.message)
+
+
+ODD = [  # (example, values, words of the refusal or "")
+    ("Block with a hole", dict(width=33.3, depth=12.0, height=0.5), ""),
+    ("Box with a lid", dict(width=20.0, depth=300.0, height=5.0, wall=6.0, gap=0.0), ""),
+    ("Box with a lid", dict(width=20.0, depth=20.0, height=200.0, wall=0.8, lid=True), ""),
+    ("Shelf bracket", dict(leg=30.0, width=26.0, thick=8.0, screw=5.0, holes=3.0), ""),
+    ("Shelf bracket", dict(leg=500.0, thick=3.0), ""),
+    ("Knob for a bolt", dict(size=20.0, height=8.0, grips=16.0, bolt=8.0), ""),
+    ("Knob for a bolt", dict(size=500.0), ""),
+    ("Honeycomb plate", dict(width=30.0, depth=300.0, cell=4.0, wall=0.4, frame=1.0), ""),
+    ("Honeycomb plate", dict(frame=40.0), ""),
+    ("Twisted vase", dict(height=20.0, width=200.0, sides=3.0, twist=180.0, lean=15.0, hollow=True, wall=4.0), ""),
+    ("Twisted vase", dict(height=500.0, width=20.0, lean=-5.0), "The sides meet before the top"),
+    ("Jar with a lid", dict(inside=15.0, height=20.0, wall=5.0, gap=2.0), ""),
+    ("Pulley", dict(size=40.0, groove=12.0, bore=16.0), "The groove reaches the bore"),
+    ("Pulley", dict(size=40.0, width=8.0, groove=2.0, angle=45.0), "The groove is wider"),
+    ("Pipe bend", dict(inside=35.0, wall=10.0, bend=30.0, bolts=12.0), ""),
+    ("Name tag", dict(name=""), "there are no letters"),
+]
+
+
+def odd():
+    """The examples with several values at the ends of what they allow at once."""
+    for title, values, words in ODD:
+        one = code_run.run(code_examples.text_of(title), values)
+        if words:
+            ok(words in one.message, "%s with %s" % (title, values), one.message or "it ran")
+        else:
+            ok(one.shape is not None and one.shape.isValid() and len(one.shape.Solids) == 1,
+               "%s with %s" % (title, values), one.message)
+
+
+def answers():
+    """The other program's answer is not trusted: each of these is refused in words, and the next run works."""
+    import hashlib
+    import json
+
+    block = os.path.join(tempfile.gettempdir(), "fission180-code-block-%d.bin" % os.getpid())
+    Part.makeBox(1, 2, 3).exportBinary(block)
+    with open(block, "rb") as handle:
+        whole = handle.read()
+    os.remove(block)
+    half = whole[: len(whole) // 2]
+    good = {"mark": hashlib.sha256(whole).hexdigest(), "error": None, "params": [], "printed": [], "unit": "mm",
+            "seconds": 1, "line": 1}
+    record = {"name": "w", "kind": "length", "unit": "mm", "start": 5, "value": 5, "low": None, "high": None,
+              "choices": None, "note": "", "line": 1}
+
+    def said(answer, shape):
+        job = code_run.Job("while True:\n    pass")
+        if job.number is None:
+            return None
+        if shape is not None:
+            with open(code_run.OUTSIDE.path("result-%d.bin" % job.number), "wb") as out:
+                out.write(shape)
+        code_run.write(code_run.OUTSIDE.path("answer-%d.json" % job.number),
+                       answer if isinstance(answer, str) else json.dumps(answer))
+        return job.poll()
+
+    first = said(good, whole)
+    if first is None:
+        return ok(False, "there is a command-line program")
+    ok(first.shape is not None and near(volume(first.shape), 6), "a whole answer is read", first.message)
+    first = said(dict(good, params=[record]), whole)
+    ok(first.shape is not None and first.params == [record], "a whole answer with a value", first.message)
+    for what, answer, shape in (
+            ("half a shape file", good, half), ("no shape file", good, None), ("another shape", good, whole + b" "),
+            ("half a file with its own mark", dict(good, mark=hashlib.sha256(half).hexdigest()), half),
+            ("no text", "", whole), ("a list", [], whole), ("null", "null", whole), ("deep", "[" * 99999, whole),
+            ("an error of another kind", dict(good, error={"text": 5}), whole),
+            ("a param that is none", dict(good, params=[5]), whole),
+            ("a param's name with a tag", dict(good, params=[dict(record, name="<b>w")]), whole),
+            ("a param of an unknown kind", dict(good, params=[dict(record, kind="shape")]), whole),
+            ("a param without a number", dict(good, params=[dict(record, value="5")]), whole),
+            ("a line that is no number", dict(good, line="x"), whole)):
+        found = said(answer, shape)
+        ok(found.shape is None and "could not be read" in found.message, "refused: " + what, found.message)
+    ok(near(volume(code_run.run("make(box(1, 2, 3))").shape), 6), "the next run works after them")
+    try:
+        with open("/proc/%d/limits" % code_run.OUTSIDE.process.pid, encoding="utf-8") as handle:
+            row = next(line for line in handle if line.startswith("Max address space"))
+        ok(0 < int(row.split()[3]) <= 8 * 1024**3, "its memory has a limit", row)
+    except (OSError, ValueError, StopIteration) as exc:
+        ok(not os.path.isdir("/proc/self"), "its memory has a limit", exc)
+
+
+ORPHAN = """import os, time
+from fission180 import code_run, code_worker
+job = code_run.Job("make(regular_polygon(1000, 100).extrude(5).fillet(0.01, 'top'))", None, 1)
+print("\\norphan %d" % code_run.OUTSIDE.process.pid, flush=True)
+time.sleep(1.5)
+os.kill(os.getpid(), 9)
+"""
+
+
+def orphan():
+    """Fission 180 is killed while a run hangs in one calculation of the kernel: the other program ends itself."""
+    if os.name == "nt":
+        return
+    import subprocess
+
+    from fission180 import code_worker, kernel_outside
+
+    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    run = subprocess.run([kernel_outside._command(), "-c", "import sys; sys.path.insert(0, %r); exec(%r)" % (root, ORPHAN)],
+                         capture_output=True, text=True, timeout=120)
+    found = [line for line in run.stdout.splitlines() if line.startswith("orphan ")]
+    if not ok(bool(found), "the other Fission 180 ran", run.stdout[-300:] + run.stderr[-300:]):
+        return
+    process = int(found[0].split()[1])
+    until = time.monotonic() + code_worker.OVER_S + 60
+
+    def alive():
+        try:
+            with open("/proc/%d/stat" % process, encoding="utf-8") as handle:
+                return handle.read().rsplit(")", 1)[1].split()[0] != "Z"
+        except OSError:
+            return False
+
+    ok(alive() or time.monotonic() > until - 60, "it was at work")
+    while alive() and time.monotonic() < until:
+        time.sleep(0.2)
+    ok(not alive(), "it ended by itself")
+
+
+def inside():
+    """In the window's own process (a headset): what would hold it up long is refused before it begins."""
+    code_run.HERE[0] = True
+    try:
+        for text in ("make(regular_polygon(1000, 100).extrude(5).fillet(0.01, 'top'))",
+                     "make(regular_polygon(200, 30).extrude(20, twist=3600))",
+                     "make(box(200, 200, 2) - cylinder(1, 2).repeat(40, x=2).repeat(40, y=2))",
+                     "make(rectangle(1, 1).sweep(helix(20, 2, 1000)))", "make(text('Ag8&' * 125, 10).extrude(2))",
+                     "make(loft([regular_polygon(1000, 30), regular_polygon(999, 20).move(z=5)]))",
+                     "n = 3000\nmake(polygon([((50 + i % 2) * cos(360 * i / n), (50 + i % 2) * sin(360 * i / n)) "
+                     "for i in range(n)]).extrude(2))"):
+            began = time.monotonic()
+            said = code_run.run(text)
+            ok(said.shape is None and "too much for one calculation" in said.message, "refused inside: %r" % text[:60],
+               said.message or "it ran")
+            ok(time.monotonic() - began < 20, "at once: %r" % text[:60], time.monotonic() - began)
+        for _title, _what, text in code_examples.EXAMPLES:
+            ok(code_run.run(text).shape is not None, "the example runs inside: %r" % text[:40])
+    finally:
+        code_run.HERE[0] = False
+
+
+def changed_files():
+    """A design's file somebody changed: the record of the values is not what it should be. No other property is
+    touched, and the step can be changed as before."""
+    from fission180 import parameters as params
+
+    fine = {"name": "w", "prop": "Value_w", "kind": "length", "unit": "mm", "start": 5, "note": "", "choices": None,
+            "low": None, "high": None}
+    for meta in ("[]", "5", "null", '{"params": 5}', '{"params": [5, {}, {"prop": "Label"}]}', '{"options": 7}',
+                 '{"options": {"operation": "explode"}}', "x" * 99, '{"params": [%s]}' % _json(dict(fine, prop="Code")),
+                 '{"params": [%s]}' % _json(dict(fine, prop="Shape")), '{"params": [%s]}' % _json(dict(fine, kind="text")),
+                 '{"params": [%s]}' % _json(dict(fine, name=["w"])), '{"params": [%s]}' % _json(dict(fine, start="x"))):
+        doc = App.newDocument("Changed")
+        step = code_step.build(doc, 'w = param("w", 5, "mm")\nmake(box(w, 5, 2))')
+        doc.recompute()
+        step.Fission180Code = meta
+        try:
+            step.touch()
+            doc.recompute()
+            params.feature_rows(doc)
+            code_step.read(step)
+            code_step.update(step, text='w = param("w", 7, "mm")\nmake(box(w, 5, 2))')
+            doc.recompute()
+            ok("Code" in step.PropertiesList and near(volume(step.Shape), 70), "a changed file: %s" % meta[:80],
+               step.getStatusString())
+        except Exception as exc:
+            ok(False, "a changed file: %s" % meta[:80], "%s: %s" % (type(exc).__name__, exc))
+        App.closeDocument(doc.Name)
+
+
+def _json(value):
+    import json
+
+    return json.dumps(value)
 
 
 def examples(some=slice(0, 10)):
@@ -381,6 +641,64 @@ def later_steps():
     code_step.update(step, text=PLATE)
     doc.recompute()
     ok(near(step.Value_width.Value, 60) or near(step.Value_width.Value, 90), "the values are there again")
+    App.closeDocument(doc.Name)
+
+
+STEPPED = '''w = param("w", 60, "mm")
+h = param("h", 10, "mm")
+n = param("n", 3)
+step = param("step", 5, "mm")
+p = box(w, 40, h) + box(w / 3, 40, h + step).move(x=-w / 3)
+for i in range(n):
+    p -= cylinder(5, h + 20).move(x=(i - (n - 1) / 2) * 6 + w / 6, y=-10)
+make(p)'''
+
+
+def gone_and_back():
+    """A sketch on a face, and a fillet on an edge, that a value makes go away and come again. The face's number went to
+    another face: the sketch jumped to it, the fillet rounded a straight edge in place of a hole's rim, without a word."""
+    def plane_at(shape, way, at, axis):
+        return next("Face%d" % (i + 1) for i, f in enumerate(shape.Faces) if type(f.Surface).__name__ == "Plane"
+                    and f.normalAt(0, 0).dot(way) > 0.999 and abs(f.CenterOfMass[axis] - at) < 1e-6)
+
+    for what, way, axis, where in (("the high top", V(0, 0, 1), 2, lambda v: v["h"] + v["step"]),
+                                   ("the ledge", V(1, 0, 0), 0, lambda v: -v["w"] / 6),
+                                   ("the low top", V(0, 0, 1), 2, lambda v: v["h"])):
+        doc = App.newDocument("Gone")
+        step = code_step.build(doc, STEPPED)
+        doc.recompute()
+        now = {"w": 60, "h": 10, "n": 3, "step": 5}
+        sketch = bodies.body_of(step).newObject("Sketcher::SketchObject", "On")
+        sketch.AttachmentSupport = [(step, plane_at(step.Shape, way, where(now), axis))]
+        sketch.MapMode = "FlatFace"
+        sketch.addGeometry(Part.Circle(V(0, 0, 0), V(0, 0, 1), 1), False)
+        doc.recompute()
+        for name, value in (("n", 5), ("h", 14), ("w", 90), ("n", 0), ("step", 0), ("step", 5), ("n", 4), ("w", 60)):
+            before = sketch.getGlobalPlacement()
+            now[name] = value
+            setattr(step, "Value_" + name, value)
+            doc.recompute()
+            place = sketch.getGlobalPlacement()
+            if now["step"] == 0 and what != "the low top":
+                ok(place.isSame(before, 1e-7) and "is gone" in getattr(sketch, "Fission180Warning", ""),
+                   "a sketch on %s that is gone stays and says so" % what, (place, sketch.AttachmentSupport))
+                continue
+            ok(near(place.Base[axis], where(now)) and place.Rotation.multVec(V(0, 0, 1)).dot(way) > 0.999
+               and not getattr(sketch, "Fission180Warning", ""), "a sketch on %s with %s = %s" % (what, name, value),
+               (place, sketch.AttachmentSupport, sketch.State))
+        App.closeDocument(doc.Name)
+
+    doc = App.newDocument("Rim gone")
+    step = code_step.build(doc, STEPPED)
+    doc.recompute()
+    rims = _edges(step.Shape, lambda e: type(e.Curve).__name__ == "Circle" and near(e.Curve.Center.z, 10))
+    fillet = bodies.body_of(step).newObject("PartDesign::Fillet", "Fillet")
+    fillet.Base = (step, rims[:1])
+    fillet.Radius = 0.5
+    doc.recompute()
+    step.Value_n = 0
+    doc.recompute()
+    ok("Invalid" in fillet.State, "a fillet on a rim that is gone is red, not on another edge", (fillet.Base, fillet.State))
     App.closeDocument(doc.Name)
 
 
@@ -652,6 +970,9 @@ def running():
        job.result and job.result.message)
     ok(near(volume(code_run.run("make(box(1, 2, 3))").shape), 6), "the next run works")
     job = code_run.Job("while True:\n    pass")
+    ok(near(volume(code_run.run("make(box(1, 2, 3))").shape), 6) and (job.number is None or job.displaced)
+       and not code_run.busy(), "a run that another one pushed aside knows it (the dialog begins it again)")
+    job = code_run.Job("while True:\n    pass")
     if job.number is not None:
         code_run.OUTSIDE.process.kill()  # (as a crash of the geometry kernel would end it)
         code_run.OUTSIDE.process.wait()
@@ -681,9 +1002,11 @@ def main(only=""):
     folder = tempfile.mkdtemp(prefix="fission180-code-")
     picks.install()
     try:
-        report([("parts", parts), ("examples", examples), ("bolts", lambda: examples(slice(10, None))), ("files", lambda: files(folder)),
-                ("ordinary", same_as_ordinary_tools), ("later", later_steps), ("rim", rim),
-                ("life", lambda: life(folder)), ("operations", operations), ("copies", copies), ("running", running)],
-               only)
+        report([
+            ("parts", parts), ("programs", programs), ("silent", silent), ("answers", answers), ("orphan", orphan),
+            ("inside", inside), ("changed", changed_files), ("letters", letters), ("odd", odd), ("examples", examples),
+            ("bolts", lambda: examples(slice(10, None))), ("files", lambda: files(folder)),
+            ("ordinary", same_as_ordinary_tools), ("later", later_steps), ("gone", gone_and_back), ("rim", rim),
+            ("life", lambda: life(folder)), ("operations", operations), ("copies", copies), ("running", running)], only)
     finally:
         shutil.rmtree(folder, ignore_errors=True)

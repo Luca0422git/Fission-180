@@ -7318,6 +7318,50 @@
    "is_error": false
   }
  },
+ "create_study#2": {
+  "setup": "plate",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "geometry": [
+      {
+       "rect": [
+        0,
+        0,
+        60,
+        40
+       ],
+       "name": "base"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch1",
+     "distance": 10
+    }
+   }
+  ],
+  "args": {
+   "type": "modal",
+   "label": "Hum"
+  },
+  "note": "at which frequencies the plate vibrates",
+  "answer": {
+   "text": "Done: new Modal Frequencies study 'Hum' (id 'SimStudy') of Body1. Next: add_constraint (where it is held; nothing: it vibrates free), then solve_study.",
+   "is_error": false
+  }
+ },
  "add_constraint#1": {
   "setup": "sim_study",
   "setup_calls": [
@@ -7458,6 +7502,92 @@
   "note": "2 kN down on its right end",
   "answer": {
    "text": "Done: Force 2000 N 'Force 1' (id 'SimItem001') in Study 1 - Static Stress, on Body.Face2.",
+   "is_error": false
+  }
+ },
+ "add_load#2": {
+  "setup": "sim_warm",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "geometry": [
+      {
+       "rect": [
+        0,
+        0,
+        60,
+        40
+       ],
+       "name": "base"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch1",
+     "distance": 10
+    }
+   },
+   {
+    "tool": "create_study",
+    "args": {
+     "type": "thermal"
+    }
+   },
+   {
+    "tool": "add_load",
+    "args": {
+     "kind": "applied_temperature",
+     "on": [
+      {
+       "face": {
+        "normal": [
+         -1,
+         0,
+         0
+        ],
+        "count": 1
+       }
+      }
+     ],
+     "options": {
+      "temperature": 80
+     }
+    }
+   }
+  ],
+  "args": {
+   "kind": "convection",
+   "on": [
+    {
+     "face": {
+      "normal": [
+       0,
+       0,
+       1
+      ],
+      "count": 1
+     }
+    }
+   ],
+   "options": {
+    "film": 25,
+    "ambient": 20
+   }
+  },
+  "note": "room air over the top of a plate that is hot at one end (a Thermal study)",
+  "answer": {
+   "text": "Done: Convection 25 W/(m² K), 20 °C 'Convection 1' (id 'SimItem001') in Study 1 - Thermal, on Body.Face6.",
    "is_error": false
   }
  },
@@ -7630,7 +7760,7 @@
   },
   "note": "a finer mesh and gravity on",
   "answer": {
-   "text": "Done: Study 1 - Static Stress's settings changed.\n{\"study\":\"Study 1 - Static Stress\",\n\"id\":\"SimStudy\",\n\"mesh_size\":5,\n\"mesh_size_mm\":0,\n\"element_order\":\"parabolic\",\n\"curved_elements\":true,\n\"gravity\":true,\n\"gravity_direction\":[0,0,-1],\n\"remove_rigid_body_modes\":false,\n\"contact_tolerance\":0.1,\n\"contact_type\":\"bonded\",\n\"offset_search\":1,\n\"contacts\":[],\n\"thin_walls\":true,\n\"safety_basis\":\"yield\",\n\"keep_results\":true,\n\"adaptive_refinement\":\"none\",\n\"local_mesh_controls\":[],\n\"simplify\":\"nothing\"}",
+   "text": "Done: Study 1 - Static Stress's settings changed.\n{\"study\":\"Study 1 - Static Stress\",\n\"id\":\"SimStudy\",\n\"mesh_size\":5,\n\"mesh_size_mm\":0,\n\"element_order\":\"parabolic\",\n\"curved_elements\":true,\n\"gravity\":true,\n\"gravity_direction\":[0,0,-1],\n\"remove_rigid_body_modes\":false,\n\"contact_tolerance\":0.1,\n\"contact_type\":\"bonded\",\n\"offset_search\":1,\n\"contacts\":[],\n\"thin_walls\":true,\n\"safety_basis\":\"yield\",\n\"keep_results\":true,\n\"adaptive_refinement\":\"none\",\n\"local_mesh_controls\":[],\n\"simplify\":\"nothing\",\n\"type\":\"static_stress\"}",
    "is_error": false
   }
  },
@@ -7809,7 +7939,7 @@
   "args": {},
   "note": "ready to solve?",
   "answer": {
-   "text": "Study 1 - Static Stress: ready to solve.\n{\"study\":\"Study 1 - Static Stress\",\"id\":\"SimStudy\",\"verdict\":\"ready\",\"messages\":[],\"constraints\":[\"Fixed 1\"],\"loads\":[\"Force 1\"],\"gravity\":false,\"bodies\":[\"Body1\"],\"contacts\":[]}",
+   "text": "Study 1 - Static Stress: ready to solve.\n{\"study\":\"Study 1 - Static Stress\",\n\"id\":\"SimStudy\",\n\"type\":\"static_stress\",\n\"verdict\":\"ready\",\n\"messages\":[],\n\"constraints\":[\"Fixed 1\"],\n\"loads\":[\"Force 1\"],\n\"gravity\":false,\n\"bodies\":[\"Body1\"],\n\"contacts\":[]}",
    "is_error": false
   }
  },
@@ -7897,7 +8027,7 @@
   "args": {},
   "note": "solve it",
   "answer": {
-   "text": "Done: Study 1 - Static Stress solved (1137 nodes, 528 elements; took 1.1 s). Lowest safety factor 1.27 at (6.121, 26.13, 10) mm on Body1: below 2. Largest von Mises stress 163.2 MPa, largest displacement 0.212 mm. study_results has every number, study_probe the values at points, on faces and on a section. The supports carry 2000 N in all (0, 0, 2000): that must be the load you meant.",
+   "text": "Done: Study 1 - Static Stress solved (1137 nodes, 528 elements; took 0.4 s). Lowest safety factor 1.27 at (6.121, 26.13, 10) mm on Body1: below 2. Largest von Mises stress 163.2 MPa, largest displacement 0.212 mm. study_results has every number, study_probe the values at points, on faces and on a section. The supports carry 2000 N in all (0, 0, 2000): that must be the load you meant.",
    "is_error": false
   }
  },
@@ -7996,7 +8126,184 @@
   },
   "note": "three results and the verdict",
   "answer": {
-   "text": "Lowest safety factor 1.27 at (6.121, 26.13, 10) mm on Body1: below 2. The supports carry 2000 N in all (0, 0, 2000): that must be the load you meant.\n{\"study\":\"Study 1 - Static Stress\",\n\"id\":\"SimStudy\",\n\"solved\":true,\n\"out_of_date\":false,\n\"verdict\":\"Lowest safety factor 1.27 at (6.121, 26.13, 10) mm on Body1: below 2.\",\n\"safety\":{\"lowest\":1.2682905880492759,\"at\":[6.121,26.1309,10],\"body\":\"Body1\",\"target\":2},\n\"results\":{\"safety\":{\"title\":\"Safety Factor\",\"unit\":\"\",\"min\":1.2682905880492759,\"min_at\":[6.121,26.1309,10],\"max\":15,\"max_at\":[60,0,0]},\n\"von_mises\":{\"title\":\"Stress: Von Mises\",\"unit\":\"MPa\",\"min\":0.8704580045044562,\"min_at\":[0,26.5958,5.0118],\"max\":163.21180804343996,\"max_at\":[6.121,26.1309,10]},\n\"displacement\":{\"title\":\"Displacement: Total\",\"unit\":\"mm\",\"min\":0,\"min_at\":[0,0,0],\"max\":0.21201575620458465,\"max_at\":[60,20,0]}},\n\"bodies\":{\"Body1\":{\"basis\":\"yield\",\"displacement_max\":0.21201575620458465,\"material\":\"Steel-Generic\",\"name\":\"Body\",\"safety_min\":1.2682905880492759,\"strength\":207,\"von_mises_max\":163.21180804343996}},\n\"reactions\":{\"Fixed 1\":{\"middle\":[0,20,5],\n\"moment\":[0.0026251580844700584,-120000.00018328488,0.0019896238682122203],\n\"origin\":[39999.99714665814,-120000.00030278492,0.0024676238681422547],\n\"total\":1999.9997520000024,\n\"x\":-2.3900000201138027e-05,\n\"y\":0.00010369999988313339,\n\"z\":1999.9997519999997}},\n\"loads_total\":[0,0,-2000],\n\"loads_arrived\":true,\n\"mesh\":{\"elements\":528,\"largest\":13.167346157534286,\"mesher\":\"gmsh\",\"nodes\":1137,\"order\":\"parabolic\",\"over_limit\":0,\"size\":7.280109889280518,\"smallest\":4.296612122541806,\"worst_aspect\":5.295692544936329},\n\"safety_basis\":\"yield\",\n\"notes\":[],\n\"units\":\"mm, N, MPa\",\n\"solver\":{\"Mesh\":{\"Nodes\":\"1,137\",\n\"Degrees of freedom\":\"3,411\",\n\"Elements\":\"528\",\n\"Element order\":\"Parabolic (10-node tetrahedra)\",\n\"Element size\":\"7.28 mm\",\n\"Smallest element edge\":\"4.297 mm\",\n\"Largest element edge\":\"13.17 mm\",\n\"Worst aspect ratio\":\"5.3\",\n\"Elements over the aspect ratio limit\":\"0\",\n\"Mesher\":\"Gmsh\"}},\n\"solve_seconds\":0.3,\n\"worth\":{\"peak_at_support\":null,\"peak_in_sharp_corner\":false,\"supports_carry\":{\"total_n\":1999.9997520000024,\"xyz_n\":[-2.3900000201138027e-05,0.00010369999988313339,1999.9997519999997]}}}",
+   "text": "Lowest safety factor 1.27 at (6.121, 26.13, 10) mm on Body1: below 2. The supports carry 2000 N in all (0, 0, 2000): that must be the load you meant.\n{\"study\":\"Study 1 - Static Stress\",\n\"id\":\"SimStudy\",\n\"type\":\"static_stress\",\n\"solved\":true,\n\"out_of_date\":false,\n\"verdict\":\"Lowest safety factor 1.27 at (6.121, 26.13, 10) mm on Body1: below 2.\",\n\"safety\":{\"lowest\":1.2682905880492759,\"at\":[6.121,26.1309,10],\"body\":\"Body1\",\"target\":2},\n\"results\":{\"safety\":{\"title\":\"Safety Factor\",\"unit\":\"\",\"min\":1.2682905880492759,\"min_at\":[6.121,26.1309,10],\"max\":15,\"max_at\":[60,0,0]},\n\"von_mises\":{\"title\":\"Stress: Von Mises\",\"unit\":\"MPa\",\"min\":0.8704580045044562,\"min_at\":[0,26.5958,5.0118],\"max\":163.21180804343996,\"max_at\":[6.121,26.1309,10]},\n\"displacement\":{\"title\":\"Displacement: Total\",\"unit\":\"mm\",\"min\":0,\"min_at\":[0,0,0],\"max\":0.21201575620458465,\"max_at\":[60,20,0]}},\n\"bodies\":{\"Body1\":{\"basis\":\"yield\",\"displacement_max\":0.21201575620458465,\"material\":\"Steel-Generic\",\"name\":\"Body\",\"safety_min\":1.2682905880492759,\"strength\":207,\"von_mises_max\":163.21180804343996}},\n\"reactions\":{\"Fixed 1\":{\"middle\":[0,20,5],\n\"moment\":[0.0026251580844700584,-120000.00018328488,0.0019896238682122203],\n\"origin\":[39999.99714665814,-120000.00030278492,0.0024676238681422547],\n\"total\":1999.9997520000024,\n\"x\":-2.3900000201138027e-05,\n\"y\":0.00010369999988313339,\n\"z\":1999.9997519999997}},\n\"loads_total\":[0,0,-2000],\n\"loads_arrived\":true,\n\"mesh\":{\"elements\":528,\"largest\":13.167346157534286,\"mesher\":\"gmsh\",\"nodes\":1137,\"order\":\"parabolic\",\"over_limit\":0,\"size\":7.280109889280518,\"smallest\":4.296612122541806,\"worst_aspect\":5.295692544936329},\n\"safety_basis\":\"yield\",\n\"notes\":[],\n\"units\":\"mm, N, MPa\",\n\"solver\":{\"Mesh\":{\"Nodes\":\"1,137\",\n\"Degrees of freedom\":\"3,411\",\n\"Elements\":\"528\",\n\"Element order\":\"Parabolic (10-node tetrahedra)\",\n\"Element size\":\"7.28 mm\",\n\"Smallest element edge\":\"4.297 mm\",\n\"Largest element edge\":\"13.17 mm\",\n\"Worst aspect ratio\":\"5.3\",\n\"Elements over the aspect ratio limit\":\"0\",\n\"Mesher\":\"Gmsh\"}},\n\"solve_seconds\":0.5,\n\"worth\":{\"peak_at_support\":null,\"peak_in_sharp_corner\":false,\"supports_carry\":{\"total_n\":1999.9997520000024,\"xyz_n\":[-2.3900000201138027e-05,0.00010369999988313339,1999.9997519999997]}}}",
+   "is_error": false
+  }
+ },
+ "study_results#2": {
+  "setup": "sim_hum_solved",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "geometry": [
+      {
+       "rect": [
+        0,
+        0,
+        60,
+        40
+       ],
+       "name": "base"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch1",
+     "distance": 10
+    }
+   },
+   {
+    "tool": "create_study",
+    "args": {
+     "type": "modal"
+    }
+   },
+   {
+    "tool": "add_constraint",
+    "args": {
+     "kind": "fixed",
+     "on": [
+      {
+       "face": {
+        "normal": [
+         -1,
+         0,
+         0
+        ],
+        "count": 1
+       }
+      }
+     ]
+    }
+   },
+   {
+    "tool": "study_settings",
+    "args": {
+     "modes": 3
+    }
+   },
+   {
+    "tool": "solve_study",
+    "args": {}
+   }
+  ],
+  "args": {
+   "results": [
+    "mode"
+   ]
+  },
+  "note": "the modes of a Modal Frequencies study",
+  "answer": {
+   "text": "The lowest vibration is at 2281 Hz: something that shakes the part at about that rate makes it swing more and more (resonance).\n{\"study\":\"Study 1 - Modal Frequencies\",\n\"id\":\"SimStudy\",\n\"type\":\"modal\",\n\"solved\":true,\n\"out_of_date\":false,\n\"verdict\":\"The lowest vibration is at 2281 Hz: something that shakes the part at about that rate makes it swing more and more (resonance).\",\n\"modes\":[\n{\"mode\":1,\"hz\":2280.6,\"moves_as_a_whole\":false,\"mass_share_xyz\":[0,0,0.619]},\n{\"mode\":2,\"hz\":6747.6,\"moves_as_a_whole\":false,\"mass_share_xyz\":[0,0,0]},\n{\"mode\":3,\"hz\":7108.8,\"moves_as_a_whole\":false,\"mass_share_xyz\":[0,0.64,0]}],\n\"mode\":1,\n\"shape_note\":\"a mode's shape has no size: its largest movement is 1\",\n\"results\":{\"mode\":{\"title\":\"Mode Shape: Total\",\"unit\":\"\",\"min\":0,\"min_at\":[0,0,0],\"max\":1,\"max_at\":[60,20,0]}},\n\"bodies\":{\"Body1\":{\"material\":\"Steel-Generic\",\"mode_max\":1,\"name\":\"Body\"}},\n\"mesh\":{\"elements\":528,\"largest\":13.167346157534286,\"mesher\":\"gmsh\",\"nodes\":1137,\"order\":\"parabolic\",\"over_limit\":0,\"size\":7.280109889280518,\"smallest\":4.296612122541806,\"worst_aspect\":5.295692544936329},\n\"notes\":[],\n\"solve_seconds\":0.5}",
+   "is_error": false
+  }
+ },
+ "study_results#3": {
+  "setup": "sim_warm_solved",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "geometry": [
+      {
+       "rect": [
+        0,
+        0,
+        60,
+        40
+       ],
+       "name": "base"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch1",
+     "distance": 10
+    }
+   },
+   {
+    "tool": "create_study",
+    "args": {
+     "type": "thermal"
+    }
+   },
+   {
+    "tool": "add_load",
+    "args": {
+     "kind": "applied_temperature",
+     "on": [
+      {
+       "face": {
+        "normal": [
+         -1,
+         0,
+         0
+        ],
+        "count": 1
+       }
+      }
+     ],
+     "options": {
+      "temperature": 80
+     }
+    }
+   },
+   {
+    "tool": "add_load",
+    "args": {
+     "kind": "convection",
+     "on": [
+      {
+       "face": {
+        "normal": [
+         0,
+         0,
+         1
+        ],
+        "count": 1
+       }
+      }
+     ],
+     "options": {
+      "film": 25,
+      "ambient": 20
+     }
+    }
+   },
+   {
+    "tool": "solve_study",
+    "args": {}
+   }
+  ],
+  "args": {
+   "results": [
+    "temperature"
+   ]
+  },
+  "note": "the temperatures of a Thermal study, and where the heat goes",
+  "answer": {
+   "text": "The temperatures go from 74.89 °C to 80 °C. 3.39 W go in and out again, through Convection 1.\n{\"study\":\"Study 1 - Thermal\",\n\"id\":\"SimStudy\",\n\"type\":\"thermal\",\n\"solved\":true,\n\"out_of_date\":false,\n\"verdict\":\"The temperatures go from 74.89 °C to 80 °C. 3.39 W go in and out again, through Convection 1.\",\n\"heat\":{\"into_w\":3.3934,\"out_w\":3.3934,\"adds_up\":true,\"loads\":[{\"load\":\"Applied Temperature 1\",\"kind\":\"applied_temperature\",\"watts\":3.3934},{\"load\":\"Convection 1\",\"kind\":\"convection\",\"watts\":-3.3934}]},\n\"units\":\"°C, kW/m2, °C/mm, W\",\n\"results\":{\"temperature\":{\"title\":\"Temperature\",\"unit\":\"°C\",\"min\":74.894,\"min_at\":[60,0,10],\"max\":80,\"max_at\":[0,0,0]}},\n\"bodies\":{\"Body1\":{\"conductivity\":50,\"heat_flux_max\":10.377300000000808,\"material\":\"Steel-Generic\",\"name\":\"Body\",\"temperature_max\":80,\"temperature_min\":74.894}},\n\"mesh\":{\"elements\":528,\"largest\":13.167346157534286,\"mesher\":\"gmsh\",\"nodes\":1137,\"order\":\"parabolic\",\"over_limit\":0,\"size\":7.280109889280518,\"smallest\":4.296612122541806,\"worst_aspect\":5.295692544936329},\n\"notes\":[],\n\"solve_seconds\":0.3}",
    "is_error": false
   }
  },
@@ -12023,7 +12330,7 @@
   },
   "note": "a Static Stress study, planned",
   "answer": {
-   "text": "Plan: find out whether it is strong enough (Static Stress).\nRoute: create_study -> set_study_material -> add_constraint -> add_load -> precheck_study -> solve_study -> study_results -> study_probe (if needed); about 9 s in all.\n(Guessed from the request's words: where it does not fit them, follow the request.)\nNot said yet: ask the person in one message, or take the default and say so (4 questions): (1) Which material? (2) Where is it held or bolted down (which faces or holes do not move)? (3) What load must it carry: how much (N, or a mass in kg), where and in which direction? (4) What safety factor is enough?\nNext: create_study.\n{\"goals\":[{\"id\":\"strength\",\"goal\":\"find out whether it is strong enough (Static Stress)\"}],\n\"workspaces\":[{\"workspace\":\"simulation\",\"title\":\"SIMULATION\",\"tab\":null}],\n\"route\":[\n{\"step\":1,\"tool\":\"create_study\",\"why\":\"a Static Stress study of the design\"},\n{\"step\":2,\"tool\":\"set_study_material\",\"why\":\"the material the part is made of (its stiffness and yield strength set the safety factor)\"},\n{\"step\":3,\"tool\":\"add_constraint\",\"why\":\"fixed where it is held or bolted\",\"args\":{\"kind\":\"fixed\"}},\n{\"step\":4,\"tool\":\"add_load\",\"why\":\"the force or pressure, where and in which direction\"},\n{\"step\":5,\"tool\":\"precheck_study\",\"why\":\"everything the solve needs, before the long part\"},\n{\"step\":6,\"tool\":\"solve_study\",\"why\":\"mesh and solve (CalculiX); the window waits meanwhile\"},\n{\"step\":7,\"tool\":\"study_results\",\"why\":\"safety factor, stress and displacement with where they are\"},\n{\"step\":8,\"tool\":\"study_probe\",\"why\":\"the numbers at the places that matter (a hole's edge, a face)\",\"when\":\"when the person asks about a place\"}],\n\"ask_first\":[\n{\"id\":\"material\",\"question\":\"Which material?\",\"default\":\"aluminium 6061\"},\n{\"id\":\"fixed_where\",\"question\":\"Where is it held or bolted down (which faces or holes do not move)?\",\"default\":\"the mounting holes or the face it is bolted to\"},\n{\"id\":\"load\",\"question\":\"What load must it carry: how much (N, or a mass in kg), where and in which direction?\"},\n{\"id\":\"safety\",\"question\":\"What safety factor is enough?\",\"default\":\"2\"}],\n\"cost\":{\"about\":\"about 9 s\",\"slow_steps\":[{\"tool\":\"solve_study\",\"seconds\":6.8,\"about\":\"about 7 s\"}]},\n\"avoid\":[\"Every tool works from any workspace: do not switch workspaces to use a tool (show_workspace only shows the person where you work).\"],\n\"notes\":[\"Fission 180 has Static Stress studies (linear, small deformation): no modal, thermal, buckling or drop tests.\"],\n\"next\":{\"tool\":\"create_study\",\"args\":{}},\n\"design\":{\"open\":true,\"name\":\"Example\",\"units\":\"mm\",\"workspace\":null,\"meshes\":[],\"solids\":[{\"id\":\"Body\",\"label\":\"Body1\",\"faces\":6,\"steps\":1,\"base\":\"features\",\"sheet_metal\":false,\"thin\":false}]}}",
+   "text": "Plan: find out whether it is strong enough (Static Stress).\nRoute: create_study -> set_study_material -> add_constraint -> add_load -> precheck_study -> solve_study -> study_results -> study_probe (if needed); about 9 s in all.\n(Guessed from the request's words: where it does not fit them, follow the request.)\nNot said yet: ask the person in one message, or take the default and say so (4 questions): (1) Which material? (2) Where is it held or bolted down (which faces or holes do not move)? (3) What load must it carry: how much (N, or a mass in kg), where and in which direction? (4) What safety factor is enough?\nNext: create_study.\n{\"goals\":[{\"id\":\"strength\",\"goal\":\"find out whether it is strong enough (Static Stress)\"}],\n\"workspaces\":[{\"workspace\":\"simulation\",\"title\":\"SIMULATION\",\"tab\":null}],\n\"route\":[\n{\"step\":1,\"tool\":\"create_study\",\"why\":\"a Static Stress study of the design\"},\n{\"step\":2,\"tool\":\"set_study_material\",\"why\":\"the material the part is made of (its stiffness and yield strength set the safety factor)\"},\n{\"step\":3,\"tool\":\"add_constraint\",\"why\":\"fixed where it is held or bolted\",\"args\":{\"kind\":\"fixed\"}},\n{\"step\":4,\"tool\":\"add_load\",\"why\":\"the force or pressure, where and in which direction\"},\n{\"step\":5,\"tool\":\"precheck_study\",\"why\":\"everything the solve needs, before the long part\"},\n{\"step\":6,\"tool\":\"solve_study\",\"why\":\"mesh and solve (CalculiX); the window waits meanwhile\"},\n{\"step\":7,\"tool\":\"study_results\",\"why\":\"safety factor, stress and displacement with where they are\"},\n{\"step\":8,\"tool\":\"study_probe\",\"why\":\"the numbers at the places that matter (a hole's edge, a face)\",\"when\":\"when the person asks about a place\"}],\n\"ask_first\":[\n{\"id\":\"material\",\"question\":\"Which material?\",\"default\":\"aluminium 6061\"},\n{\"id\":\"fixed_where\",\"question\":\"Where is it held or bolted down (which faces or holes do not move)?\",\"default\":\"the mounting holes or the face it is bolted to\"},\n{\"id\":\"load\",\"question\":\"What load must it carry: how much (N, or a mass in kg), where and in which direction?\"},\n{\"id\":\"safety\",\"question\":\"What safety factor is enough?\",\"default\":\"2\"}],\n\"cost\":{\"about\":\"about 9 s\",\"slow_steps\":[{\"tool\":\"solve_study\",\"seconds\":6.8,\"about\":\"about 7 s\"}]},\n\"avoid\":[\"Every tool works from any workspace: do not switch workspaces to use a tool (show_workspace only shows the person where you work).\"],\n\"notes\":[\"Fission 180's studies are linear and steady: small movements, a material that stays elastic, temperatures that have settled. No drop tests, fatigue or flowing air.\"],\n\"next\":{\"tool\":\"create_study\",\"args\":{}},\n\"design\":{\"open\":true,\"name\":\"Example\",\"units\":\"mm\",\"workspace\":null,\"meshes\":[],\"solids\":[{\"id\":\"Body\",\"label\":\"Body1\",\"faces\":6,\"steps\":1,\"base\":\"features\",\"sheet_metal\":false,\"thin\":false}]}}",
    "is_error": false
   }
  },
@@ -12363,7 +12670,7 @@
   "args": {},
   "note": "the mesh, without solving",
   "answer": {
-   "text": "Done: Study 1 - Static Stress meshed (took 0.2 s): 1137 nodes, 528 elements, element edges 4.297 to 13.17 mm.\n{\"study\":\"Study 1 - Static Stress\",\n\"id\":\"SimStudy\",\n\"mesh\":{\"elements\":528,\"largest\":13.17,\"mesher\":\"gmsh\",\"nodes\":1137,\"order\":\"parabolic\",\"over_limit\":0,\"sampled\":false,\"size\":7.28,\"smallest\":4.297,\"worst_aspect\":5.296},\n\"seconds\":0.2,\n\"shown\":false}",
+   "text": "Done: Study 1 - Static Stress meshed (took 0.1 s): 1137 nodes, 528 elements, element edges 4.297 to 13.17 mm.\n{\"study\":\"Study 1 - Static Stress\",\n\"id\":\"SimStudy\",\n\"mesh\":{\"elements\":528,\"largest\":13.17,\"mesher\":\"gmsh\",\"nodes\":1137,\"order\":\"parabolic\",\"over_limit\":0,\"sampled\":false,\"size\":7.28,\"smallest\":4.297,\"worst_aspect\":5.296},\n\"seconds\":0.1,\n\"shown\":false}",
    "is_error": false
   }
  },
@@ -12451,7 +12758,7 @@
   "args": {},
   "note": "everything the study holds",
   "answer": {
-   "text": "Study 1 - Static Stress: 2 constraints and loads, 0 bonded contacts, every body is held.\n{\"study\":\"Study 1 - Static Stress\",\n\"id\":\"SimStudy\",\n\"solved\":false,\n\"out_of_date\":false,\n\"bodies\":[\"Body1\"],\n\"materials\":[\n{\"material\":\"Steel-Generic\",\"from\":\"the body\",\"youngs_mpa\":200000,\"poisson\":0.30000001192092896,\"density\":7900,\"yield_mpa\":207,\"ultimate_mpa\":345,\"filled_in\":[\"yield_mpa\",\"ultimate_mpa\"],\"body\":\"Body1\",\"id\":\"Body\"}],\n\"items\":[\n{\"id\":\"SimItem\",\"label\":\"Fixed 1\",\"category\":\"constraint\",\"kind\":\"fixed\",\"what\":\"Fixed\",\"on\":\"Body1: 1 face\",\"options\":{\"x\":true,\"y\":true,\"z\":true},\"suppressed\":false,\"status\":\"ok\",\"load_case\":\"Load Case 1\"},\n{\"id\":\"SimItem001\",\"label\":\"Force 1\",\"category\":\"load\",\"kind\":\"force\",\"what\":\"Force 2000 N\",\"on\":\"Body1: 1 face\",\"options\":{\"direction\":\"vector\",\"flip\":false,\"limit\":0,\"magnitude\":2000,\"per_entity\":false,\"point\":[0,0,0],\"vector\":[0,0,-1]},\"suppressed\":false,\"status\":\"ok\",\"load_case\":\"Load Case 1\"}],\n\"load_cases\":[{\"load_case\":\"Load Case 1\",\"id\":\"1\",\"active\":true,\"constraints\":[\"Fixed 1\"],\"loads\":[\"Force 1\"]}],\n\"gravity\":{\"on\":false,\"direction\":[0,0,-1]},\n\"contact_tolerance_mm\":0.1,\n\"contacts\":[],\n\"overlapping\":[],\n\"touching_only_at_edge_or_corner\":[],\n\"free_motions\":[],\n\"mesh\":{}}",
+   "text": "Study 1 - Static Stress: 2 constraints and loads, 0 bonded contacts, every body is held.\n{\"study\":\"Study 1 - Static Stress\",\n\"id\":\"SimStudy\",\n\"type\":\"static_stress\",\n\"solved\":false,\n\"out_of_date\":false,\n\"bodies\":[\"Body1\"],\n\"materials\":[\n{\"material\":\"Steel-Generic\",\"from\":\"the body\",\"youngs_mpa\":200000,\"poisson\":0.30000001192092896,\"density\":7900,\"yield_mpa\":207,\"ultimate_mpa\":345,\"filled_in\":[\"yield_mpa\",\"ultimate_mpa\"],\"body\":\"Body1\",\"id\":\"Body\"}],\n\"items\":[\n{\"id\":\"SimItem\",\"label\":\"Fixed 1\",\"category\":\"constraint\",\"kind\":\"fixed\",\"what\":\"Fixed\",\"on\":\"Body1: 1 face\",\"options\":{\"x\":true,\"y\":true,\"z\":true},\"suppressed\":false,\"status\":\"ok\",\"load_case\":\"Load Case 1\"},\n{\"id\":\"SimItem001\",\"label\":\"Force 1\",\"category\":\"load\",\"kind\":\"force\",\"what\":\"Force 2000 N\",\"on\":\"Body1: 1 face\",\"options\":{\"direction\":\"vector\",\"flip\":false,\"limit\":0,\"magnitude\":2000,\"per_entity\":false,\"point\":[0,0,0],\"vector\":[0,0,-1]},\"suppressed\":false,\"status\":\"ok\",\"load_case\":\"Load Case 1\"}],\n\"load_cases\":[{\"load_case\":\"Load Case 1\",\"id\":\"1\",\"active\":true,\"constraints\":[\"Fixed 1\"],\"loads\":[\"Force 1\"]}],\n\"gravity\":{\"on\":false,\"direction\":[0,0,-1]},\n\"contact_tolerance_mm\":0.1,\n\"contacts\":[],\n\"overlapping\":[],\n\"touching_only_at_edge_or_corner\":[],\n\"free_motions\":[],\n\"mesh\":{}}",
    "is_error": false
   }
  },
@@ -13251,6 +13558,79 @@
    "is_error": false
   }
  },
+ "edit_theme_tables#1": {
+  "setup": "configured",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "geometry": [
+      {
+       "rect": [
+        0,
+        0,
+        60,
+        40
+       ],
+       "name": "base"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch1",
+     "distance": 10
+    }
+   },
+   {
+    "tool": "edit_configurations",
+    "args": {
+     "action": "create"
+    }
+   },
+   {
+    "tool": "edit_configurations",
+    "args": {
+     "action": "add_columns",
+     "columns": [
+      {
+       "kind": "size",
+       "target": "Extrude1",
+       "size": "Distance"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "edit_configurations",
+    "args": {
+     "action": "add",
+     "name": "Thick"
+    }
+   }
+  ],
+  "args": {
+   "action": "make",
+   "columns": [
+    "c2"
+   ],
+   "name": "Thickness"
+  },
+  "note": "the column moves into a theme table; every configuration keeps its value",
+  "answer": {
+   "text": "The theme table 'Thickness' is made. The body's size and place are as before.",
+   "is_error": false
+  }
+ },
  "export_configurations#1": {
   "setup": "configured",
   "setup_calls": [
@@ -13317,6 +13697,327 @@
   "note": "a STEP file of each configuration",
   "answer": {
    "text": "{\"files\":[{\"file\":\"/home/me/fission180/plates/Example-Example.step\",\"bytes\":6805},{\"file\":\"/home/me/fission180/plates/Example-Thick.step\",\"bytes\":6805}],\"not_done\":[]}",
+   "is_error": false
+  }
+ },
+ "add_configuration_series#1": {
+  "setup": "configured",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "geometry": [
+      {
+       "rect": [
+        0,
+        0,
+        60,
+        40
+       ],
+       "name": "base"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch1",
+     "distance": 10
+    }
+   },
+   {
+    "tool": "edit_configurations",
+    "args": {
+     "action": "create"
+    }
+   },
+   {
+    "tool": "edit_configurations",
+    "args": {
+     "action": "add_columns",
+     "columns": [
+      {
+       "kind": "size",
+       "target": "Extrude1",
+       "size": "Distance"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "edit_configurations",
+    "args": {
+     "action": "add",
+     "name": "Thick"
+    }
+   }
+  ],
+  "args": {
+   "series": [
+    {
+     "column": "d1",
+     "from": 12,
+     "to": 20,
+     "step": 4
+    }
+   ],
+   "name": "Plate {d1}"
+  },
+  "note": "three more thicknesses, 4 mm apart",
+  "answer": {
+   "text": "3 new configurations. They are: Plate 12, Plate 16, Plate 20. The body's size and place are as before.",
+   "is_error": false
+  }
+ },
+ "check_configurations#1": {
+  "setup": "configured",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "geometry": [
+      {
+       "rect": [
+        0,
+        0,
+        60,
+        40
+       ],
+       "name": "base"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch1",
+     "distance": 10
+    }
+   },
+   {
+    "tool": "edit_configurations",
+    "args": {
+     "action": "create"
+    }
+   },
+   {
+    "tool": "edit_configurations",
+    "args": {
+     "action": "add_columns",
+     "columns": [
+      {
+       "kind": "size",
+       "target": "Extrude1",
+       "size": "Distance"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "edit_configurations",
+    "args": {
+     "action": "add",
+     "name": "Thick"
+    }
+   }
+  ],
+  "args": {},
+  "note": "each one built aside and measured",
+  "answer": {
+   "text": "{\"summary\":\"2 of 2 configurations can be built.\",\n\"configurations\":[\n{\"configuration\":\"Example\",\"can_be_built\":true,\"volume_mm3\":24000,\"mass_g\":189.6,\"size_mm\":[60,40,10],\"bodies\":1},\n{\"configuration\":\"Thick\",\"can_be_built\":true,\"volume_mm3\":24000,\"mass_g\":189.6,\"size_mm\":[60,40,10],\"bodies\":1}]}",
+   "is_error": false
+  }
+ },
+ "export_configuration_table#1": {
+  "setup": "configured",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "geometry": [
+      {
+       "rect": [
+        0,
+        0,
+        60,
+        40
+       ],
+       "name": "base"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch1",
+     "distance": 10
+    }
+   },
+   {
+    "tool": "edit_configurations",
+    "args": {
+     "action": "create"
+    }
+   },
+   {
+    "tool": "edit_configurations",
+    "args": {
+     "action": "add_columns",
+     "columns": [
+      {
+       "kind": "size",
+       "target": "Extrude1",
+       "size": "Distance"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "edit_configurations",
+    "args": {
+     "action": "add",
+     "name": "Thick"
+    }
+   }
+  ],
+  "args": {
+   "path": "{tmp}/plates.xlsx"
+  },
+  "note": "the table as a spreadsheet",
+  "answer": {
+   "text": "{\"path\":\"/home/me/fission180/plates.xlsx\",\"configurations\":2,\"columns\":1,\"bytes\":2336}",
+   "is_error": false
+  }
+ },
+ "import_configuration_table#1": {
+  "setup": "table_in_a_file",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "geometry": [
+      {
+       "rect": [
+        0,
+        0,
+        60,
+        40
+       ],
+       "name": "base"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch1",
+     "distance": 10
+    }
+   },
+   {
+    "tool": "edit_configurations",
+    "args": {
+     "action": "create"
+    }
+   },
+   {
+    "tool": "edit_configurations",
+    "args": {
+     "action": "add_columns",
+     "columns": [
+      {
+       "kind": "size",
+       "target": "Extrude1",
+       "size": "Distance"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "edit_configurations",
+    "args": {
+     "action": "add",
+     "name": "Thick",
+     "values": {
+      "d1": 15
+     }
+    }
+   },
+   {
+    "tool": "export_configuration_table",
+    "args": {
+     "path": "{tmp}/plates.csv"
+    }
+   },
+   {
+    "tool": "edit_configurations",
+    "args": {
+     "action": "set",
+     "configuration": "Thick",
+     "values": {
+      "d1": 20
+     }
+    }
+   }
+  ],
+  "args": {
+   "path": "{tmp}/plates.csv",
+   "preview": true
+  },
+  "note": "what a file would change; nothing is done yet",
+  "answer": {
+   "text": "{\"summary\":\"1 value changes in 1 configuration.\",\"changes\":[{\"configuration\":\"Thick\",\"column\":\"d1 (Extrude 1 Distance)\",\"old\":\"20 mm\",\"new\":\"15 mm\"}],\"done\":false}",
+   "is_error": false
+  }
+ },
+ "repair_configuration_table#1": {
+  "setup": "table_damaged",
+  "setup_calls": [
+   {
+    "tool": "open_design",
+    "args": {
+     "path": "{tmp}/plates.FCStd"
+    }
+   }
+  ],
+  "args": {
+   "preview": true
+  },
+  "note": "a design whose table lost a value and its end: what can be kept",
+  "answer": {
+   "text": "{\"done\":false,\n\"kept\":\"3 configurations, 1 column: Plates, Thick, Thin.\",\n\"lost\":[\"The text of the table is damaged: only its whole pieces are read.\",\"Thick, d1 (Extrude 1 Distance): lost, it has 10 mm now, as the design.\"]}",
    "is_error": false
   }
  },
@@ -17097,7 +17798,7 @@
   },
   "note": "a rounded box of 60 x 40 x 20, its top raised to exactly 24 mm",
   "answer": {
-   "text": "Done: AI: Create Form. 1 box: +24 faces; picked now: 24 faces from (-28.77, -19.18, 0.41) to (28.77, 19.18, 19.59). 2 reach: picked now: the point at (5, 0, 24). Pebble (body 'Body', step 'Form'): 24 faces, 60 x 40 x 24 mm, from (-30, -20, 0) to (30, 20, 24). Bodies now: Pebble: 41481.7 mm3, 60 x 40 x 24 mm from (-30, -20, 0).",
+   "text": "Done: AI: Create Form. 1 box: +24 faces; picked now: 24 faces from (-28.77, -19.18, 0.41) to (28.77, 19.18, 19.59). 2 reach: picked now: the point at (5, 0, 24). Pebble (body 'Body', step 'Form'): 24 faces, 60 x 40 x 24 mm, from (-30, -20, 0) to (30, 20, 24). Bodies now: Pebble: 41482.4 mm3, 60 x 40 x 24 mm from (-30, -20, 0).",
    "is_error": false
   }
  },
@@ -17145,7 +17846,7 @@
   },
   "note": "a new limb of 10 mm drawn out of one face",
   "answer": {
-   "text": "Done: AI: Edit Form. 1 pull_out: +4 faces; picked now: the face at (38.03, 12.01, 19.01). Pebble (body 'Body', step 'Form'): 28 faces, 68.03 x 40 x 21.11 mm, from (-30, -20, 0) to (38.03, 20, 21.11). Bodies now: Pebble: 39566.9 mm3, 68.03 x 40 x 21.12 mm from (-30, -20, 0).",
+   "text": "Done: AI: Edit Form. 1 pull_out: +4 faces; picked now: the face at (38.03, 12.01, 19.01). Pebble (body 'Body', step 'Form'): 28 faces, 68.03 x 40 x 21.11 mm, from (-30, -20, 0) to (38.03, 20, 21.11). Bodies now: Pebble: 39573.1 mm3, 68.03 x 40 x 21.12 mm from (-30, -20, 0).",
    "is_error": false
   }
  },
@@ -17186,7 +17887,7 @@
   },
   "note": "its size, and where the faces that look up lie",
   "answer": {
-   "text": "{\"body\":\"Body\",\n\"name\":\"Pebble\",\n\"step\":\"Form\",\n\"faces\":24,\n\"points\":26,\n\"closed\":true,\n\"from\":[-30,-20,0],\n\"to\":[30,20,20],\n\"size\":[60,40,20],\n\"volume\":37629.4,\n\"star points\":8,\n\"faces (number, place, looks to)\":[[20,[-14.29,-9.53,19.59],[-0.06,-0.09,0.99]],[21,[-14.29,9.53,19.59],[-0.06,0.09,0.99]],[22,[14.29,-9.53,19.59],[0.06,-0.09,0.99]],[23,[14.29,9.53,19.59],[0.06,0.09,0.99]]]}",
+   "text": "{\"body\":\"Body\",\n\"name\":\"Pebble\",\n\"step\":\"Form\",\n\"faces\":24,\n\"points\":26,\n\"closed\":true,\n\"from\":[-30,-20,0],\n\"to\":[30,20,20],\n\"size\":[60,40,20],\n\"volume\":37767.7,\n\"thinnest wall\":{\"mm\":18.47,\"at\":[-22.25,-11.3,1.44]},\n\"tightest bend\":{\"radius\":4.76,\"at\":[-21.86,-16.69,3.52],\"way\":\"out\"},\n\"star points\":8,\n\"faces (number, place, looks to)\":[[20,[-14.29,-9.53,19.59],[-0.06,-0.09,0.99]],[21,[-14.29,9.53,19.59],[-0.06,0.09,0.99]],[22,[14.29,-9.53,19.59],[0.06,-0.09,0.99]],[23,[14.29,9.53,19.59],[0.06,0.09,0.99]]]}",
    "is_error": false
   }
  },
@@ -17231,6 +17932,53 @@
   "note": "the plate as a mesh body, one face group per face",
   "answer": {
    "text": "Done: AI: Tessellate Body. The mesh body Plate mesh (id 'Tessellate'): 12 triangles, 60 x 40 x 10 mm, closed (watertight), 24000 mm3; 6 face groups (one per face of Body1). Body1 is used up by it (hidden; undo brings it back). Plate mesh is closed and clean: convert_mesh (method prismatic) gives a solid in under a second. No solid body yet.\nTook under a second.",
+   "is_error": false
+  }
+ },
+ "lattice#1": {
+  "setup": "plate",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "geometry": [
+      {
+       "rect": [
+        0,
+        0,
+        60,
+        40
+       ],
+       "name": "base"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch1",
+     "distance": 10
+    }
+   }
+  ],
+  "args": {
+   "body": "Body",
+   "solidity": 30,
+   "skin": 1,
+   "cell_size": 5,
+   "name": "Light plate"
+  },
+  "note": "a gyroid fills 30 % of the plate's inside, under a skin of 1 mm",
+  "answer": {
+   "text": "Done: AI: Lattice in Body. The mesh body Light plate (id 'VolumetricLattice'): 232,736 triangles, 60 x 40 x 10 mm, closed (watertight), 11665.3 mm3. 30.1 % of its inside is filled (asked: 30 %); it weighs 48.6 % of a solid body. Walls 0.48 mm thick. The skin is closed all round: loose powder or resin stays inside (open_faces lets it out); for filament printing that is no matter. Body1 is used up by it (hidden; undo brings it back). It is a mesh body: export or print_part writes it, mesh_modify changes it; fillet, hole and the other solid tools cannot. No solid body yet.\nTook about 3 s.",
    "is_error": false
   }
  },
@@ -17477,6 +18225,149 @@
   "answer": {
    "text": "Done: AI: Fit Curves to Mesh Section. Mesh Section plate now has 4 lines, 1 circle on 2 section lines, within 0.00831058 mm (tolerance 0.08 mm): line (60, 40) to (0, 40); line (0, 40) to (0, 0); line (0, 0) to (60, 0); line (60, 0) to (60, 40); circle r 3.99991 at (29.9998, 20). No solid body yet.",
    "is_error": false
+  }
+ },
+ "scene_settings#1": {
+  "setup": "plate_boss",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "geometry": [
+      {
+       "rect": [
+        0,
+        0,
+        60,
+        40
+       ],
+       "name": "base"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch1",
+     "distance": 10
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "offset": 10,
+     "geometry": [
+      {
+       "circle": [
+        10,
+        20,
+        5
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch2",
+     "distance": 5
+    }
+   }
+  ],
+  "args": {
+   "environment": "day",
+   "rotation": 40,
+   "camera": "perspective",
+   "focal_length": 85
+  },
+  "note": "sunlight, turned 40 degrees, seen through a long lens",
+  "answer": {
+   "text": "Done: environment, rotation, camera, focal_length changed.\n{\"environment\":\"day\",\"rotation\":40,\"brightness\":100,\"background\":\"color\",\"color\":\"#ffffff\",\"ground\":true,\"reflections\":false,\"camera\":\"perspective\",\"focal_length\":85,\"exposure\":0,\"aspect\":\"view\"}",
+   "is_error": false
+  }
+ },
+ "render_picture#1": {
+  "setup": "plate_boss",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "geometry": [
+      {
+       "rect": [
+        0,
+        0,
+        60,
+        40
+       ],
+       "name": "base"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch1",
+     "distance": 10
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "offset": 10,
+     "geometry": [
+      {
+       "circle": [
+        10,
+        20,
+        5
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch2",
+     "distance": 5
+    }
+   }
+  ],
+  "args": {
+   "path": "{tmp}/plate.png",
+   "view": "iso",
+   "width": 640,
+   "height": 480,
+   "quality": "draft"
+  },
+  "note": "a first look at the plate, from the front right and above",
+  "answer": {
+   "text": "Rendered /home/me/fission180/plate.png: 640 x 480 pixels in 74.0 s.\n{\"file\":\"/home/me/fission180/plate.png\",\n\"width\":640,\n\"height\":480,\n\"quality\":\"draft\",\n\"seconds\":74,\n\"bodies\":[\"Body1\"],\n\"triangles\":300,\n\"scene\":{\"environment\":\"studio\",\"rotation\":0,\"brightness\":100,\"background\":\"color\",\"color\":\"#ffffff\",\"ground\":true,\"reflections\":false,\"camera\":\"view\",\"focal_length\":50,\"exposure\":0,\"aspect\":\"view\"}}",
+   "is_error": false,
+   "image": [
+    640,
+    480
+   ]
   }
  }
 }

@@ -336,6 +336,16 @@ def _():
     )
 
 
+@neon_icon("lattice")
+def _():
+    # a solid skin round a lattice of crossing struts
+    out = npoly([(6, 6), (42, 6), (42, 42), (6, 42)], NP, NW, fo=0.08)
+    for a, b, c, d in ((12, 24, 24, 12), (12, 36, 36, 12), (24, 36, 36, 24),
+                       (12, 24, 24, 36), (12, 12, 36, 36), (24, 12, 36, 24)):
+        out += nl("M%g %g L%g %g" % (a, b, c, d), NS, NI + 0.4, cap="butt", glow=0.2)
+    return out
+
+
 @neon_icon("code")
 def _():
     # a small block between the angle brackets of a program

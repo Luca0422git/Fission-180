@@ -14,6 +14,7 @@ from PySide6 import QtTest
 
 from Fission180Tests.gui import blend_steps as b
 from Fission180Tests.gui import harness as h
+from Fission180Tests.gui import x_input
 from fission180 import bodies, code_ui, mass_exact, parameters, taskui
 
 s = {}
@@ -113,6 +114,25 @@ def still_open():
 
 still_open.ready = lambda: panel() is not None
 still_open.done = lambda: quiet() and panel().wrong is None
+
+
+def esc():
+    """(a real key: QtTest's goes past the dialog's shortcut, which took the first Esc and threw the program away)"""
+    h.check("real input can be sent", x_input.available())
+    box = panel().editor
+    x_input.click(box.viewport().rect().center(), widget=box.viewport())
+    x_input.tap("escape")
+
+
+esc.done = lambda: panel() is None or not panel().editor.hasFocus()
+
+
+def esc_left():
+    h.check("the first Esc leaves the box, the program stays", panel() is not None)
+    message, under = panel().message, panel().editor.mapToGlobal(panel().editor.rect().bottomLeft())
+    row = panel().rows["wide"][1].widget
+    h.check("what is wrong is said between the program and its values",
+            under.y() < message.mapToGlobal(message.rect().topLeft()).y() <= row.mapToGlobal(row.rect().topLeft()).y())
 
 
 def value():
@@ -224,5 +244,5 @@ def cancelled():
     h.check("nothing changed", near(volume(), 16000 - 3 * HOLE), volume())
 
 
-h.run("code_dialog", [start, first, type_it, typed, mistake, said, still_open, value, ok, later, formula, ok_again,
+h.run("code_dialog", [start, first, type_it, typed, mistake, said, still_open, esc, esc_left, value, ok, later, formula, ok_again,
                       rebuilt, undone, windows, larger, shown, cancelled], paced_by="state")

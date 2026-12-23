@@ -11,9 +11,9 @@ file is out of date.
 
 ## Headline
 
-**Fusion commands present: 696 / 715 (97.3%)**
+**Fusion commands present: 699 / 717 (97.5%)**
 
-In the areas Fission 180 builds (without the 18 entries left out on purpose, see the end): **695 / 697 (99.7%)**.
+In the areas Fission 180 builds (without the 18 entries left out on purpose, see the end): **698 / 699 (99.9%)**.
 
 What the number means:
 
@@ -46,13 +46,13 @@ What the number means:
 | | New Drawing | 2 | 2 | 100.0% |
 | | Share | 2 | 0 | 0.0% |
 | | View | 8 | 7 | 87.5% |
-| **WORKSPACES** | all | **8** | **6** | **75.0%** |
-| | (top level) | 6 | 4 | 66.7% |
+| **WORKSPACES** | all | **8** | **7** | **87.5%** |
+| | (top level) | 6 | 5 | 83.3% |
 | | Drawing | 2 | 2 | 100.0% |
-| **SOLID** | all | **135** | **131** | **97.0%** |
+| **SOLID** | all | **136** | **132** | **97.1%** |
 | | CREATE | 27 | 26 | 96.3% |
 | | FINISH BASE FEATURE | 1 | 1 | 100.0% |
-| | MODIFY | 21 | 21 | 100.0% |
+| | MODIFY | 22 | 22 | 100.0% |
 | | CONFIGURE | 2 | 2 | 100.0% |
 | | CONSTRUCT | 20 | 20 | 100.0% |
 | | INSPECT | 12 | 12 | 100.0% |
@@ -100,12 +100,12 @@ What the number means:
 | | TABLES | 6 | 6 | 100.0% |
 | | EXPORT | 4 | 4 | 100.0% |
 | | SHEET BAR | 3 | 3 | 100.0% |
-| **SIMULATION SETUP** | all | **25** | **25** | **100.0%** |
+| **SIMULATION SETUP** | all | **26** | **26** | **100.0%** |
 | | STUDY | 1 | 1 | 100.0% |
 | | SIMPLIFY | 2 | 2 | 100.0% |
 | | MATERIALS | 2 | 2 | 100.0% |
 | | CONSTRAINTS | 3 | 3 | 100.0% |
-| | LOADS | 6 | 6 | 100.0% |
+| | LOADS | 7 | 7 | 100.0% |
 | | CONTACTS | 3 | 3 | 100.0% |
 | | DISPLAY | 1 | 1 | 100.0% |
 | | SOLVE | 4 | 4 | 100.0% |
@@ -175,10 +175,6 @@ What the number means:
 Fusion commands Fission 180 does not have (the entries left out on purpose are at the end).
 "greyed": Fission180's menu already shows the entry, greyed out.
 
-### WORKSPACES (1)
-
-- Render
-
 ### MESH (1)
 
 - MODIFY > Convert Face Groups (not sure)
@@ -234,11 +230,12 @@ not cover, or a name the alias file should map. Greyed entries are left out.
 - `tab:sketch`: Spun Profile, Isoparametric Curve, Fit Curves to Mesh Section, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties, Insert Component, Insert STEP, Insert Catalogue Part..., Toggle Construction
 - `tab:drawing`: Title Block Layout, Document Settings, Bend Note, Revision Marker, Revision Cloud, Bend Table, Revision Table, Print
 - `tab:mesh_direct`: Grow, Shrink, Invert, Expand To Face Group, Expand To Connected, Clear Selection, Finish Direct Editing
-- `tab:form`: Cylindrify, User Coordinate System, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties, Insert Component, Insert STEP, Insert Catalogue Part..., Cancel Form
+- `tab:form`: Wrap Mesh, Sculpt, Cylindrify, Clay Analysis, User Coordinate System, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties, Insert Component, Insert STEP, Insert Catalogue Part..., Cancel Form
 - `tab:flat_pattern`: Edit Flat Pattern, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties, Export STEP
 - `tab:sim_setup`: Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties
 - `tab:sim_results`: Legend Min/Max, Undeformed Model, Loads and Constraints
 - `tab:cam_milling`: NC Program, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties
+- `tab:rnd_render`: Scene Settings, Texture Map Controls, Render
 - `file`: Home, Version History, Export Everything, Print, Insert Mesh, Insert STEP, Insert SVG, Insert DXF, Canvas, Insert Design, Project and Recovery Settings, Connect a Cloud or NAS, AI Panel, Add an AI App, AI Activity, AI Chat, FreeCAD Tools
 - `quick`: Menu, New, Open
 - `nav`: Theme, River Rubicon, Cool Light, Rim Highlights, Ground Plane, Show All, Two Views Horizontal, Two Views Vertical

@@ -339,10 +339,13 @@ def ensure_properties(obj):
 
 def records_of(step):
     """What the program looked at in its last run."""
+    from .code_run import number
+
     try:
         found = json.loads(getattr(step, SEEN, "") or "[]")
         return [one for one in found if one["kind"] in KINDS and isinstance(one["name"], str)
-                and isinstance(one["object"], str) and isinstance(one["numbers"], list)]
+                and isinstance(one["object"], str) and isinstance(one["numbers"], list) and len(one["numbers"]) > 4
+                and all(number(v) for v in one["numbers"]) and isinstance(one.get("source"), str)][:100]
     except Exception:
         return []
 

@@ -2246,6 +2246,19 @@ def _():
     return out
 
 
+@icon("lattice")
+def _():
+    # a block cut open: a solid skin round a lattice of crossing struts
+    out = poly([(7, 13), (13, 7), (41, 7), (35, 13)], GREY[0])
+    out += poly([(35, 13), (41, 7), (41, 35), (35, 41)], GREY[2])
+    out += poly([(7, 13), (35, 13), (35, 41), (7, 41)], GREY[1])
+    out += poly([(11, 17), (31, 17), (31, 37), (11, 37)], DARK)
+    for a, b, c, d in ((11, 27, 21, 17), (11, 37, 31, 17), (21, 37, 31, 27),
+                       (11, 27, 21, 37), (11, 17, 31, 37), (21, 17, 31, 27)):
+        out += line(a, b, c, d, BLUE[1], 2.2)
+    return out
+
+
 @icon("mesh_section")
 def _():
     # a mesh with the orange line where a plane cuts it, on a sketch plane

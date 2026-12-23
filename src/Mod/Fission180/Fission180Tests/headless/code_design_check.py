@@ -10,6 +10,7 @@ import math
 import os
 import shutil
 import tempfile
+import time
 
 import FreeCAD as App
 import Part
@@ -338,6 +339,90 @@ def places():
     App.closeDocument(doc.Name)
 
 
+def messages():
+    """What the two programs say to each other about the design is not trusted, in both directions."""
+    import json
+
+    doc = App.newDocument("Messages")
+    block(doc, 30, 20, 10, "Lid")
+    outside = code_run.OUTSIDE
+
+    # the program asks: a damaged request gets words, and never a shape
+    good = {"kind": "body", "name": "Lid"}
+    for what, asked, fine in (
+            ("a whole one", good, True), ("a list", [], False), ("no text", "", False), ("null", "null", False),
+            ("another kind", dict(good, kind="file"), False), ("no name", dict(good, name=""), False),
+            ("a name that is none", dict(good, name=["Lid"]), False), ("no kind", {"name": "Lid"}, False),
+            ("more than that", dict(good, path="/etc/passwd"), False), ("deep", "[" * 99999, False),
+            ("far too long", dict(good, name="x" * 99999), False), ("a path", dict(good, name="../../etc/passwd"), False)):
+        job = code_run.Job("while True:\n    pass", design=code_step.view(doc))
+        if not ok(job.number is not None, "there is a command-line program"):
+            return
+        code_run.write(outside.path("ask-%d-1.json" % job.number), asked if isinstance(asked, str) else json.dumps(asked))
+        job.poll()
+        with open(outside.path("give-%d-1.json" % job.number), encoding="utf-8") as handle:
+            said = json.load(handle)
+        shape = os.path.exists(outside.path("give-%d-1.bin" % job.number))
+        ok(("error" not in said and shape) if fine else (0 < len(said.get("error", "")) < 400 and not shape),
+           "a request: " + what, said)
+        job.cancel(wait=True)
+    job = code_run.Job("while True:\n    pass", design=code_step.view(doc))
+    for number in range(1, code_run.MOST_ASKED + 2):
+        code_run.write(outside.path("ask-%d-%d.json" % (job.number, number)), json.dumps(good))
+        job.poll()
+    with open(outside.path("give-%d-%d.json" % (job.number, code_run.MOST_ASKED + 1)), encoding="utf-8") as handle:
+        ok("damaged" in json.load(handle).get("error", ""), "a request too many")
+    job.cancel(wait=True)
+
+    # the window answers: the program takes nothing that is not whole
+    path = os.path.join(tempfile.gettempdir(), "fission180-code-give-%d.bin" % os.getpid())
+    Part.makeBox(1, 2, 3).exportBinary(path)
+    with open(path, "rb") as handle:
+        whole = handle.read()
+    mark, half = code_run.mark_of(path), whole[:len(whole) // 2]
+    with open(path, "wb") as handle:
+        handle.write(half)
+    half_mark = code_run.mark_of(path)
+    os.remove(path)
+    turned = list(App.Placement(V(1, 2, 3), App.Rotation(V(1, 1, 0), 33)).toMatrix().A)
+    answer = {"kind": "solid", "frame": None, "mark": mark, "size": [1, 6, 12]}
+    for what, said, shape, fine in (
+            ("a whole one", answer, whole, True), ("half a file", answer, half, False),
+            ("half a file with its mark", dict(answer, mark=half_mark), half, False), ("no file", answer, None, False),
+            ("no mark", {k: v for k, v in answer.items() if k != "mark"}, whole, False), ("a list", [], whole, False),
+            ("no text", "", whole, False), ("null", "null", whole, False), ("deep", "[" * 99999, whole, False),
+            ("another size", dict(answer, size=[1, 5, 12]), whole, False), ("another kind", dict(answer, kind="mesh"), whole, False),
+            ("a frame that is none", dict(answer, frame=[1, 2]), whole, False),
+            ("a frame that is bent", dict(answer, kind="flat", frame=[2.0] + turned[1:]), whole, False),
+            ("a frame of texts", dict(answer, frame=["1"] * 16), whole, False),
+            ("a word that is none", {"error": 5}, None, False)):
+        job = code_run.Job("b = body('Lid')\nmake(b)", design=code_step.view(doc))
+        if shape is not None:
+            with open(outside.path("give-%d-1.bin" % job.number), "wb") as handle:
+                handle.write(shape)
+        code_run.write(outside.path("give-%d-1.json" % job.number), said if isinstance(said, str) else json.dumps(said))
+        job.given = 1  # (this check answers in the window's place)
+        while job.poll() is None:
+            time.sleep(0.002)
+        found = job.result
+        ok(found.shape is not None and near(volume(found.shape), 6) if fine else
+           found.shape is None and found.message.startswith("line 1: The body Lid could not be read") and len(found.message) < 300,
+           "an answer: " + what, found.message or "it ran")
+    ok(near(volume(code_run.run("make(body('Lid'))", design=code_step.view(doc)).shape), 6000), "and the next run works")
+
+    # what a changed file says the program looked at
+    step = add(doc, "make(body('Lid') - box(5, 5, 50))")
+    before = volume(step.Shape)
+    for text in ("", "[", "[5]", "{}", "null", '[{"kind": "body"}]', '[{"kind": "body", "name": "Lid", "object": "Body", '
+                 '"source": "Code", "numbers": ["a", 1, 2, 3, 4, 5]}]', '[{"kind": "file", "name": "x", "object": "y", "source": "", '
+                 '"numbers": [1, 2, 3, 4, 5]}]', step.SeenAs.replace('"numbers": [1', '"numbers": [2')):
+        step.SeenAs = text
+        step.touch()
+        timeline_ops.recompute(doc)
+        ok(not wrong(step) and near(volume(step.Shape), before), "a changed file: %s" % text[:50], step.getStatusString())
+    App.closeDocument(doc.Name)
+
+
 def looks():
     """numbers(): what must differ differs, what is the same is alike."""
     def holes(turn, count=3, x=0.0):
@@ -365,6 +450,6 @@ def main(only=""):
     App.ParamGet("User parameter:BaseApp/Preferences/Document").SetBool("DuplicateLabels", True)  # (as theme.py)
     try:
         report([("names", lambda: names_and_changes(folder)), ("order", order), ("sketches", sketches),
-                ("places", places), ("looks", looks)], only)
+                ("places", places), ("messages", messages), ("looks", looks)], only)
     finally:
         shutil.rmtree(folder, ignore_errors=True)

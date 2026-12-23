@@ -17,7 +17,9 @@ Pages (under `https://help.autodesk.com/cloudhelp/ENU/Fusion-Sculpt/files/`):
 | Subject | What Fusion does | Source | Fission 180, where Fusion's is not known |
 |---|---|---|---|
 | The tab | Create Form opens the contextual FORM tab in place of the design's tabs; Finish Form makes ordinary bodies | Help | The design's own tools and keys are refused with a sentence while a form is open |
+| Other workspaces | Simulation, Animation, Manufacture, View and a new drawing wait for Finish Form | Guess | A sentence says so; the form is drawn in the design's own view alone |
 | Undo | Every tool is a step inside the form | Guess | After Finish Form, Ctrl+Z goes back into the form |
+| An open form | Finish Form makes a surface body of it | Help | It is said which body is open and how to close it |
 | Edit | The timeline's step opens the form again | Help | Later steps are worked out again at Finish Form |
 | Display | Box, Control Frame, Smooth: Alt+1, 2, 3 | Help | Starts in Smooth |
 | Double click | An edge: its loop. A face: the body. A face, then the one beside it by double click: the row of faces | Help | The row crosses four-cornered faces. On the rim of an open body the whole rim is taken; a loop stops at star points (Guess) |

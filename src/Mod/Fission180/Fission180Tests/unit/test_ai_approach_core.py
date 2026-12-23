@@ -532,9 +532,32 @@ class Workspaces(unittest.TestCase):
         self.assertIn("say_first", r["cost"])
         self.assertIn("minutes", r["cost"]["say_first"])
 
+    def test_the_study_a_question_needs(self):
+        for text, kind in (
+            ("simulate the thermal behaviour", "thermal"),
+            ("will it stay under 70 degrees with a 10 W chip on it?", "thermal"),
+            ("what is the stress when it heats up to 120 degrees?", "thermal_stress"),
+            ("at which frequencies does it vibrate?", "modal"),
+            ("find its natural frequencies", "modal"),
+            ("will it buckle under 5 kN?", "buckling"),
+        ):
+            with self.subTest(text=text):
+                r = plan(text, PLATE_FACTS)
+                self.assertEqual(goals(r), ["strength"])
+                made = [s for s in r["route"] if s["tool"] == "create_study"][0]
+                self.assertEqual(made["args"], {"type": kind})
+                self.assertFalse(any("no drop" in n for n in r["notes"] if "SIMULATION" in n))
+        for text in (
+            "make a holder for a temperature sensor, 40 x 20 mm",
+            "design a vibration damper mount",
+            "make a buckle for a 25 mm strap",
+        ):
+            with self.subTest(text=text):
+                self.assertNotIn("strength", goals(plan(text, PLATE_FACTS)))
+
     def test_other_studies_are_not_there(self):
-        r = plan("simulate the thermal behaviour under load", PLATE_FACTS)
-        self.assertTrue(any("Static Stress only" in n for n in r["notes"]))
+        r = plan("do a drop test simulation under load", PLATE_FACTS)
+        self.assertTrue(any("no drop, impact" in n for n in r["notes"]))
 
     def test_cnc(self):
         r = plan("make it on my CNC", PLATE_FACTS)
@@ -602,7 +625,8 @@ class Workspaces(unittest.TestCase):
 
     def test_render_is_a_picture_not_a_photo(self):
         r = plan("render it photorealistic", PLATE_FACTS)
-        self.assertTrue(any("photorealistic" in n for n in r["notes"]))
+        self.assertNotIn("not_here", r)  # (the RENDER workspace is there since track F)
+        self.assertIn("render_picture", [s["tool"] for s in r["route"]])
 
 
 class Rules(unittest.TestCase):
@@ -1062,6 +1086,37 @@ class BlindRound3(unittest.TestCase):
         self.assertIn("activate", A.tools_to_load(plan("two parts with a hinge", NONE), known))
         r = plan("round the edges", PLATE_FACTS)
         self.assertEqual(A.tools_to_load(r, known), route(r))  # (one step: nothing beside it)
+
+
+class Beside(unittest.TestCase):
+    """What the newer tools do, asked for beside a part (2026-12-23: the plan knew none of it)."""
+
+    def goals(self, text, facts=None):
+        return [g["id"] for g in plan(text, facts or {"design": False})["goals"]]
+
+    def test_a_lattice_comes_after_what_needs_the_solid(self):
+        got = self.goals("Make a drone arm with a gyroid lattice inside, in three lengths 120, 160 and 200 mm, tell me "
+                         "at what frequency it vibrates, a drawing and a 3MF for my printer")
+        self.assertEqual(got, ["new_part", "variants", "strength", "drawing", "lattice", "print"])
+
+    def test_a_program_is_the_part(self):
+        r = plan("Make a heat sink from a short program so I can change it, with 5, 7, 9 and 11 fins", {"design": False})
+        self.assertEqual([g["id"] for g in r["goals"]], ["coded", "variants"])
+        self.assertNotIn("create_sketch", [s["tool"] for s in r["route"]])
+        self.assertIn("coded", self.goals("a vase made by a formula"))
+
+    def test_words_that_are_no_program_and_no_variant(self):
+        for text in ("a tag with a qr code on it", "make a plate with two holes of different sizes",
+                     "a box 80 x 50 x 30 with 2 mm walls", "a holder for 5, 8 and 10 mm drills",
+                     "from this photo of a broken knob, make me a new one"):
+            got = self.goals(text)
+            self.assertFalse({"coded", "variants", "lattice", "picture"} & set(got), (text, got))
+
+    def test_buckling_and_a_photo(self):
+        r = plan("A shelf bracket that must not buckle under 20 kg, and a nice photo of it", {"design": False})
+        self.assertEqual([g["id"] for g in r["goals"]], ["new_part", "strength", "picture"])
+        study = next(s for s in r["route"] if s["tool"] == "create_study")
+        self.assertEqual(study["args"], {"type": "buckling"})
 
 
 if __name__ == "__main__":

@@ -40,6 +40,34 @@ class Plan(unittest.TestCase):
         rounds = {(d["value"], d["count"]) for d in plan["dimensions"] if d["type"] == "Diameter"}
         self.assertEqual(rounds, {(6, 2), (10, 1)})
 
+    def test_a_row_of_fins_is_said_once(self):
+        # 9 fins of 1.5 mm, 7.3125 apart, on a foot of 60: one distance, one width, the whole
+        lines, points = _box(60, 5)
+        for k in range(9):
+            for x in (k * 7.3125, k * 7.3125 + 1.5):
+                lines.append(_line("Edge%d" % len(lines), x, 5, x, 30))
+                points += [(x, 5), (x, 30)]
+        plan = auto.plan(lines, points)
+        got = [(round(d["value"], 4), d.get("count", 1)) for d in plan["dimensions"] if d["type"] == "DistanceX"]
+        self.assertEqual(got, [(7.3125, 8), (1.5, 9), (60, 1)])
+        self.assertEqual(plan["left"], [])
+        self.assertEqual(len(plan["covered"][0]), 18)
+
+    def test_a_row_inside_says_where_it_begins(self):
+        # 5 slots of 4 mm, 10 apart, the first 12 from the edge, and three holes that are no row
+        lines, points = _box(100, 40)
+        for k in range(5):
+            for x in (12 + k * 10, 16 + k * 10):
+                lines.append(_line("Edge%d" % len(lines), x, 10, x, 30))
+                points += [(x, 10), (x, 30)]
+        plan = auto.plan(lines, points)
+        got = [(d["value"], d.get("count", 1)) for d in plan["dimensions"] if d["type"] == "DistanceX"]
+        self.assertEqual(got, [(10, 4), (4, 5), (12, 1), (100, 1)])
+        holes = [_circle("Edge%d" % i, x, 10, 3) for i, x in enumerate((20, 40, 60), 4)]
+        lines, points = _box(100, 40)
+        plan = auto.plan(lines + holes, points + [h["center"] for h in holes])
+        self.assertEqual(_values(plan, "DistanceX"), [20, 40, 60, 100])
+
     def test_lines_stand_apart(self):
         lines, points = _box(100, 40)
         holes = [_circle("Edge4", 10, 10, 3)]
@@ -115,10 +143,11 @@ class Plan(unittest.TestCase):
         self.assertEqual(sorted(auto.round_sides(arcs, 0)), [-7, 0, 7, 19, 26, 33])
 
     def test_too_many_are_said(self):
-        lines = [_line("Edge%d" % i, i, 0, i, 5) for i in range(20)]
-        plan = auto.plan(lines, [(i, 0) for i in range(20)])
+        # (squares: no four of them are equally far apart, so there is no row to say)
+        lines = [_line("Edge%d" % i, i * i, 0, i * i, 5) for i in range(20)]
+        plan = auto.plan(lines, [(i * i, 0) for i in range(20)])
         self.assertEqual(len(_values(plan, "DistanceX")), auto.MOST)
-        self.assertEqual(_values(plan, "DistanceX")[-1], 19)
+        self.assertEqual(_values(plan, "DistanceX")[-1], 361)
         self.assertIn("more sizes along x", plan["left"][0])
 
     def test_nothing(self):

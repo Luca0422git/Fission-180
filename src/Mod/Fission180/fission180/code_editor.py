@@ -351,11 +351,12 @@ class Editor(QtWidgets.QPlainTextEdit):
         super().hideEvent(event)
 
     def event(self, event):
-        try:  # (no shortcuts here: Esc leaves the box, or closes the list, before it cancels the dialog)
-            if event.type() == QtCore.QEvent.ShortcutOverride and (
-                    event.key() == QtCore.Qt.Key_Escape or self.list_open() and event.key() in LIST_KEYS):
-                event.accept()
-                return True
+        try:
+            if event.type() == QtCore.QEvent.ShortcutOverride:
+                redo = event.key() == QtCore.Qt.Key_Y and event.modifiers() == QtCore.Qt.ControlModifier
+                if redo or event.key() == QtCore.Qt.Key_Escape or self.list_open() and event.key() in LIST_KEYS:
+                    event.accept()  # (a real Esc went to the dialog's shortcut first, which cancels it: the typing was lost)
+                    return True
         except Exception:
             pass
         return super().event(event)
@@ -419,6 +420,9 @@ class Editor(QtWidgets.QPlainTextEdit):
             return True
         if key == QtCore.Qt.Key_Space and event.modifiers() == QtCore.Qt.ControlModifier:
             self.offer(asked=True)
+            return True
+        if key == QtCore.Qt.Key_Y and event.modifiers() == QtCore.Qt.ControlModifier:
+            self.redo()  # (Qt knows it on Windows only)
             return True
         cursor = self.textCursor()
         if key in (QtCore.Qt.Key_Tab, QtCore.Qt.Key_Backtab):

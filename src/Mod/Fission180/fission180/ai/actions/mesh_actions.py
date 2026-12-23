@@ -198,6 +198,7 @@ def inspect_mesh(ctx, args):
         "non_manifold",
         "flipped",
         "shells",
+        "hollows",
         "duplicated",
         "degenerate",
         "inside_out",
@@ -224,6 +225,13 @@ def inspect_mesh(ctx, args):
     if rough >= 0.25:
         data["estimates"]["noisy"] = True
     data["advice"] = core.advice(info, count, body.Label, rough)
+    lattices = [o.Name for o in steps if mesh.kind(o) == "Lattice"]
+    if lattices and data["closed"]:
+        data["advice"] = (
+            "%s holds a lattice (step %s; the lattice tool changes it) and is closed and clean: export or "
+            "print_part writes it. convert_mesh would make a solid of thousands of small faces of it (about "
+            "%s): change the solid before the lattice instead."
+            % (body.Label, lattices[-1], core.seconds_words(core.estimate_seconds(count, "prismatic", rough))))
     if args.get("detail") == "groups" and points is not None:
         data["groups"] = _group_rows(points, facets, groups)
     words = "%s. %s %s" % (
@@ -394,7 +402,7 @@ def convert_mesh(ctx, args):
             " (parametric: an edit of the mesh's steps updates the solid)" if parametric else "",
         )
     )
-    text = text.rstrip() + (" " + note if note else "") + " " + summary(doc)
+    text = text.rstrip() + (" " + note if note else "") + " " + summary(doc, meshes=False)
     text += broke_text(doc, before)
     return bridge_core.result(text + _took(seconds))
 
@@ -543,7 +551,7 @@ def _step_answer(ctx, step, seconds, before_count, more=""):
         text += " (%s.)" % info.rstrip(".")
     if advice:
         text += " " + advice
-    return bridge_core.result(text.replace("..", ".") + " " + summary(doc) + _took(seconds))
+    return bridge_core.result(text.replace("..", ".") + " " + summary(doc, meshes=False) + _took(seconds))
 
 
 @action("mesh_prepare")
@@ -916,7 +924,7 @@ def tessellate(ctx, args):
             _core().advice(info, facts["triangles"], step.Label),
         )
     )
-    return bridge_core.result(text + " " + summary(doc) + _took(seconds))
+    return bridge_core.result(text + " " + summary(doc, meshes=False) + _took(seconds))
 
 
 # -- mesh_section_sketch ----------------------------------------------------------------------
@@ -976,7 +984,7 @@ def mesh_section_sketch(ctx, args):
             _num(box.ZLength),
         )
     )
-    return bridge_core.result(text + " " + summary(doc))
+    return bridge_core.result(text + " " + summary(doc, meshes=False))
 
 
 # -- fit_mesh_section -------------------------------------------------------------------------
@@ -1097,4 +1105,4 @@ def fit_mesh_section(ctx, args):
         )
     if refused:
         text += " Not fitted: %s" % " ".join(refused)
-    return bridge_core.result(text + " " + summary(doc))
+    return bridge_core.result(text + " " + summary(doc, meshes=False))

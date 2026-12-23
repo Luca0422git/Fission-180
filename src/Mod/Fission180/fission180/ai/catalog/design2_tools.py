@@ -879,6 +879,7 @@ COVERAGE = {
     ),
     "modify": dict(
         {
+            "Volumetric Lattice": "lattice",
             "Press Pull": "press_pull",
             "Fillet": "fillet / fillet_sets / rule_fillet / full_round_fillet",
             "Chamfer": "chamfer / fillet_sets (chamfer)",
@@ -947,7 +948,9 @@ COVERAGE = {
     },
     "configure": {
         "Create Configured Design": "edit_configurations (create)",
-        "Configuration Table": "list_configurations / edit_configurations",
+        "Configuration Table": "list_configurations / edit_configurations / edit_theme_tables / "
+        "add_configuration_series / check_configurations / export_configuration_table / "
+        "import_configuration_table / repair_configuration_table",
         "Export Configurations": "export_configurations",
     },
     "assemble": {
@@ -1106,5 +1109,5 @@ _SINGLE = {
     "extrude", "revolve", "sweep", "loft", "rib", "web", "emboss", "hole", "thread",
     "primitive", "coil", "gear", "pipe", "mirror", "surface", "joint", "fillet", "chamfer",
     "shell", "draft", "scale", "combine", "align", "appearance", "measure", "interference",
-    "decal", "canvas", "derive", "analysis", "position", "contact",
+    "decal", "canvas", "derive", "analysis", "position", "contact", "lattice",
 }  # fmt: skip

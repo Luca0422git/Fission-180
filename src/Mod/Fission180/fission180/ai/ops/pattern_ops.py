@@ -32,7 +32,7 @@ What is patterned (exactly one):
 """
 
 from . import selectors
-from .core import _AXIS_ROLE, _PLANE_ROLE, Builder, BuildError, sketch_edge, unknown_step
+from .core import _AXIS_ROLE, _PLANE_ROLE, Builder, BuildError, no_body, sketch_edge, unknown_step
 
 COMMON = ("features", "faces", "body", "bodies", "comment", "expressions")
 VALUE_KEYS = (
@@ -68,7 +68,7 @@ def _objects(builder, step):
                 raise unknown_step(name, "%s %r: " % (step["op"], step["id"]))
             body = bodies.body_of(obj) or (obj if bodies.is_body(obj) else None)
             if body is None:
-                raise BuildError("%s %r: %r is not in a body" % (step["op"], step["id"], name))
+                raise no_body(name, obj, "%s %r: " % (step["op"], step["id"]))
             if (body, "") not in found:
                 found.append((body, ""))
         return "bodies", found

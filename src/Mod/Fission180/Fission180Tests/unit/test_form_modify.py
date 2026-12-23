@@ -359,6 +359,34 @@ class Bridge(Case):
         self.refused("whole number", fm.bridge, self.two, *self.sides, 1.5)
 
 
+class BridgeLikeAHandle(Case):
+    """Two faces that look the same way (the ends of two spouts): a straight bridge between them is flat."""
+
+    def setUp(self):
+        from fission180 import form_script
+
+        edits = [{"do": "cylinder", "diameter": 70, "height": 160, "diameter_faces": 8, "height_faces": 6}]
+        edits += [{"do": "pull_out", "pick": {"faces": [[33, 13, z]]}, "by": [25, 0, 0]} for z in (120, 40)]
+        self.edits, self.run = edits, form_script.run
+
+    def bridged(self, faces):
+        near = {"side_%s" % side: {"faces": {"near": [60, 13, z], "count": 1}} for side, z in (("one", 120), ("two", 40))}
+        return self.run(fc.Cage([], []), self.edits + [dict(near, do="bridge", faces=faces)])
+
+    def test_bends_round(self):
+        from fission180 import form_check
+
+        for faces in (3, 4, 8):
+            cage, said = self.bridged(faces)
+            self.assertEqual(form_check.crossings(cage), [], faces)
+            self.assertGreater(cage.points[:, 0].max(), 85.0)  # (out from the two ends, at 58)
+            self.assertNotIn("flat", said[-1])
+
+    def test_too_few_faces_is_said(self):
+        _cage, said = self.bridged(1)
+        self.assertIn("Give it 3 faces or more", said[-1])
+
+
 class FillHole(Case):
     def setUp(self):
         box = fc.box(20, 20, 20)
@@ -523,6 +551,25 @@ class Moves(Case):
         ys = [self.sound(fm.slide_edge(sheet, line, t))[0].points[10:15, 1] for t in (0.25, -0.25)]
         self.assertEqual([y.tolist() for y in ys], [[2.5] * 5, [-2.5] * 5])
         self.assertTrue((fm.slide_edge(sheet, line, 0.25)[0].points[:, 0] == sheet.points[:, 0]).all())
+
+    def test_the_arrow_ends_where_the_line_goes(self):
+        """The arrow of Slide Edge stands on the line (its middle, on the surface) and its tip where the value
+        puts the line, on both sides of it, though the rows are not alike; Bevel Edge's on one of its lines."""
+        sheet = fc.sheet(40, 40, (4, 4))
+        sheet.points[:, 1] = np.where(sheet.points[:, 1] > 15, 30, sheet.points[:, 1])  # rows 10, 10, 10, 20 high
+        line = [(i, i + 1) for i in range(15, 19)]  # y = 10, the next one at 30
+        for at in (0.25, -0.25, 0.6):
+            (_x, y, _z), way, long = fm.beside(sheet, line, at < 0)
+            self.assertAlmostEqual(np.linalg.norm(way), 1)
+            tip = way[1] * long * at
+            self.assertAlmostEqual(fm.slide_edge(sheet, line, at)[0].points[15, 1], 10 + tip)
+            self.assertAlmostEqual(tip, 20 * at if at > 0 else 10 * at)
+            self.assertGreater(y, 9)
+        tool = fm.ft.TOOLS["BevelEdge"]
+        way, long = tool.options[0].handle(sheet, {"edges": line}, tool.defaults(), None)[1:]
+        made = fm.bevel_edge(sheet, line, 0.5)[0]
+        self.assertIn(round(10 + way[1] * long * 0.5, 6), np.round(made.points[:, 1], 6).tolist())
+        self.assertIsNone(fm.beside(fc.Cage([[0, 0, 0], [1, 0, 0], [1, 0, 0], [0, 0, 0]], [(0, 1, 2, 3)]), [(0, 1)]))
 
     def test_frozen_stays(self):
         sheet = fc.sheet(40, 40, (4, 4))
@@ -778,7 +825,7 @@ class Entries(Case):
     def test_all_are_there(self):
         from fission180 import form_tools as ft
 
-        keys = [key for key, group, *_rest in ft.ENTRIES if group == "MODIFY" and key != "EditForm"]
+        keys = [key for key, group, *_rest in ft.ENTRIES if group == "MODIFY" and key not in ft.OWN]
         self.assertEqual([k for k in keys if k not in ft.TOOLS], [])
         self.assertTrue(all(ft.TOOLS[k].run.__module__ == "fission180.form_modify" for k in keys))
 

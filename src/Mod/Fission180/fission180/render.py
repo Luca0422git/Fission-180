@@ -1,0 +1,1212 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""The RENDER workspace, the design side (no Qt: the window, the AI tools and the tests use this).
+Spec: docs/fission180/dev/briefs/track-f.md.
+
+    scene_settings(doc) / change_scene(doc, {...})   Scene Settings, stored in the design
+    program() / problem()                            the renderer, or why there is none
+    Job(doc, options)                                one picture: poll() until it is done
+
+Where Scene Settings are stored: one hidden object "RenderScene" (App::FeaturePython,
+Fission180Type "RenderScene") whose property Fission180RenderScene holds them as JSON, so one write
+inside an undo step gives Undo, Redo, save and reopen. A design that never had them has none.
+
+A picture is made by Cycles, a program of its own (render_core.py writes its scene file): the
+bodies are turned into triangles one after the other on the caller's thread (a timer's turn
+each, so the window answers), everything else happens in a background thread or in the
+renderer. Whatever ends a job, its folder of temporary files and its process go with it, and
+the file asked for appears only once it is complete.
+"""
+
+import errno
+import json
+import math
+import os
+import shutil
+import subprocess
+import tempfile
+import threading
+import time
+
+import FreeCAD as App
+
+from . import appearance, bodies, log, os_files, warn
+from . import render_core as core
+from . import render_images as images
+
+RenderError = core.RenderError
+STORE_TYPE = "RenderScene"
+PROP = "Fission180RenderScene"
+PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180/Render"
+FOLDER = "fission180-renderer"
+TEXTURE_SIZE = 512
+DECAL_SIZE = 4096  # pixels: a decal's picture is taken at most this big
+MAX_TRIANGLES = 6000000  # (about 3 GB for the renderer)
+ROWS = 256  # of the picture, turned into screen colours at once
+SLOW_NORMALS = 60000  # points of a free-form face whose normals are asked of the surface itself
+_LIVE = []  # the jobs not finished yet
+
+
+# -- the saved object (module and class names are written into files: never rename) -------------
+class SceneProxy:
+    """The design's Scene Settings. Saved as "fission180.render.SceneProxy"."""
+
+    def __init__(self, obj):
+        obj.Proxy = self
+        SceneProxy.ensure(obj)
+
+    @staticmethod
+    def ensure(obj):
+        bodies.add_prop(obj, "App::PropertyString", PROP, "Fission180")
+
+    def onDocumentRestored(self, obj):
+        SceneProxy.ensure(obj)
+
+    def execute(self, obj):
+        pass
+
+    def onChanged(self, obj, prop):
+        pass
+
+    def dumps(self):
+        return None
+
+    def loads(self, state):
+        return None
+
+
+def store(doc, create=False):
+    """The object holding the design's Scene Settings (None when there is none yet)."""
+    if doc is None:
+        return None
+    for obj in doc.findObjects("App::FeaturePython"):
+        if bodies.kind(obj) == STORE_TYPE:
+            return obj
+    if not create:
+        return None
+    obj = doc.addObject("App::FeaturePython", "RenderScene")
+    SceneProxy(obj)
+    bodies.mark(obj, STORE_TYPE)
+    bodies.hide_from_timeline(obj)
+    obj.Label = "Render Scene"
+    try:
+        obj.purgeTouched()
+    except Exception:
+        pass
+    return obj
+
+
+def scene_settings(doc):
+    """The design's Scene Settings (render_core.DEFAULTS' keys), the defaults when it has none."""
+    obj = store(doc)
+    try:
+        data = json.loads(getattr(obj, PROP, "") or "{}") if obj is not None else {}
+    except ValueError:
+        data = {}
+    return core.settings(data if isinstance(data, dict) else {})
+
+
+def change_scene(doc, changes, step="Scene Settings"):
+    """Change Scene Settings in one undo step (step None: the caller has one open). Returns
+    them all. RenderError: what is wrong, and nothing is changed."""
+    if doc is None:
+        raise RenderError("Open a design first.")
+    before = scene_settings(doc)
+    after = core.changed(before, changes)
+    if after == before:
+        return after
+    text = json.dumps(after, sort_keys=True)
+    if step is not None:
+        doc.openTransaction(step)
+    try:
+        obj = store(doc, create=True)
+        setattr(obj, PROP, text)
+        obj.purgeTouched()
+    except Exception:
+        if step is not None:
+            doc.abortTransaction()
+        raise
+    if step is not None:
+        doc.commitTransaction()
+    return after
+
+
+# -- the renderer -----------------------------------------------------------------------------------
+def user_folder():
+    """Where a person can put a renderer (docs/fission180/render.md)."""
+    return os.path.join(App.getUserAppDataDir(), "Fission180", FOLDER)
+
+
+def places():
+    """The folders a renderer is looked for in, best first."""
+    found = [os.environ.get("FISSION180_RENDERER")]
+    try:
+        found.append(App.ParamGet(PREFS).GetString("Program", ""))
+    except Exception:
+        pass
+    home = App.getHomePath()
+    found += [os.path.join(home, FOLDER), os.path.join(home, "bin", FOLDER)]
+    mine = user_folder()
+    found.append(mine)
+    try:  # (unzipped into a folder that got the zip file's name)
+        beside = os.path.dirname(mine)
+        for name in sorted(os.listdir(beside)) if os.path.isdir(beside) else []:
+            if name.startswith(FOLDER) and name != FOLDER:
+                found.append(os.path.join(beside, name))
+    except OSError:
+        pass
+    return [p for p in found if p]
+
+
+def program():
+    """The path of the renderer, or None."""
+    found = core.find_program(places(), os.name == "nt")
+    return os.path.abspath(found) if found else None  # (it is started in a folder of its own)
+
+
+def _runnable(path):
+    """The renderer may be started (Linux: a folder that was unzipped by a program that knows
+    nothing of that right has lost it)."""
+    if os.name == "nt" or os.access(path, os.X_OK):
+        return
+    try:
+        os.chmod(path, os.stat(path).st_mode | 0o111)
+    except OSError as exc:
+        raise RenderError("The renderer %s may not be started: %s" % (path, os_files.problem(exc)))
+
+
+def problem():
+    """Why no picture can be rendered here (None: it can)."""
+    try:
+        from . import quest_android
+
+        if quest_android.on_android():
+            return (
+                "Rendering needs a computer: there is no renderer for the headset or a phone. "
+                "Open the design on a PC to render it."
+            )
+    except Exception:
+        pass
+    if program() is None:
+        return (
+            "This build of Fission 180 has no renderer yet. One can be unzipped into %s "
+            "(where to get it: docs/fission180/render.md)." % os.path.dirname(user_folder())
+        )
+    try:
+        import numpy  # noqa: F401
+    except ImportError:
+        return "Rendering needs numpy, which this Fission 180's Python does not have."
+    return None
+
+
+# -- the design's view -----------------------------------------------------------------------------
+def camera_of_view(view):
+    """render_core.Camera of a 3D view."""
+    from pivy import coin
+
+    node = view.getCameraNode()
+    place = App.Vector(*node.position.getValue().getValue())
+    turn = App.Rotation(*[float(c) for c in node.orientation.getValue().getValue()])
+    forward, up = turn.multVec(App.Vector(0, 0, -1)), turn.multVec(App.Vector(0, 1, 0))
+    if node.isOfType(coin.SoOrthographicCamera.getClassTypeId()):
+        kind, extent = "orthographic", float(node.height.getValue())
+    else:
+        kind, extent = "perspective", float(node.heightAngle.getValue())
+    return core.Camera(kind, tuple(place), tuple(forward), tuple(up), extent)
+
+
+def standard_camera(low, high, view="iso", kind="orthographic", shape=(4, 3)):
+    """A camera that shows the whole box from one of the standard views, or from (direction, up);
+    no window needed."""
+    from .ai import render_core as views
+
+    if isinstance(view, str):
+        if view not in views.VIEWS:
+            raise RenderError("There is no view called %s: %s." % (view, ", ".join(views.VIEW_NAMES)))
+        view = views.VIEWS[view]
+    away, up = view
+    low, high = App.Vector(*low), App.Vector(*high)
+    middle, size = (low + high) * 0.5, max(1e-6, (high - low).Length)
+    away = App.Vector(*away).normalize()
+    # what the box measures across the picture, with a little room round it
+    eye = core.Camera("orthographic", tuple(middle), tuple(away * -1), up, 1.0)
+    corners = [(x, y, z) for x in (low.x, high.x) for y in (low.y, high.y) for z in (low.z, high.z)]
+    flat = eye.project(corners, 2, 2) - 1.0
+    wide, tall = (abs(flat[:, i]).max() for i in (0, 1))  # (halves, in mm: extent 1, 2 x 2 px)
+    short = min(shape)
+    extent = max(1e-6, core.FIT * max(wide * short / shape[0], tall * short / shape[1]))
+    if kind == "perspective":
+        angle = core.field_of_view(50.0)
+        distance = extent / 2.0 / math.tan(angle / 2.0) + size / 2.0
+        return core.Camera(kind, tuple(middle + away * distance), tuple(away * -1), up, angle)
+    return core.Camera(kind, tuple(middle + away * size), tuple(away * -1), up, extent)
+
+
+# -- the design's bodies ----------------------------------------------------------------------------
+def visible(doc):
+    """What the picture shows: every body on the screen (solids, surfaces, mesh bodies)."""
+    from . import mesh
+
+    found = []
+    for body in bodies.present_bodies(doc):
+        try:
+            if bodies.on_screen(body) and body.Shape.Faces:
+                found.append(body)
+        except Exception:
+            continue
+    try:
+        found += mesh.exportable(doc)
+    except Exception as exc:
+        warn("render: mesh bodies left out (%s)" % exc)
+    return found
+
+
+def shown_decals(doc):
+    """The decals (INSERT > Decal) the picture shows, with the bodies they lie on."""
+    from . import decal
+
+    found = []
+    for obj in decal.decals(doc):
+        try:
+            if decal._shown(obj) and obj.MeshTriangles and bodies.alive(obj.Body):
+                found.append(obj)
+        except Exception:
+            continue
+    return found
+
+
+def _is_mesh(body):
+    return body.TypeId.startswith("Mesh::")
+
+
+def box_of(found):
+    """(low, high) corners of what `found` bodies fill in the design, or None."""
+    box = None
+    for body in found:
+        try:
+            if _is_mesh(body):
+                from . import mesh
+
+                here = mesh.global_mesh(body).BoundBox
+            else:
+                here = bodies.global_box(body)
+        except Exception:
+            continue
+        if here is None or not here.isValid():
+            continue
+        if box is None:
+            box = App.BoundBox(here)
+        else:
+            box.add(here)
+    if box is None:
+        return None
+    return (box.XMin, box.YMin, box.ZMin), (box.XMax, box.YMax, box.ZMax)
+
+
+def _step_of(body):
+    """The step that gives the body its shape now."""
+    tip = getattr(body, "Tip", None)
+    try:
+        if tip is not None and tip.Shape.Faces:
+            return tip
+    except Exception:
+        pass
+    return None
+
+
+def looks_of(body, step, faces):
+    """(the look of the whole body, [look or None per face] or None): what the 3D view draws
+    it with, asked of the design, not of the view."""
+    if _is_mesh(body):
+        look = appearance.mesh_look(body)
+        if look is not None:  # (as shiny or clear as it is, not only its colour)
+            return look, None
+        try:
+            vobj = body.ViewObject
+            # (what Opacity Control does to it is said by _opacity)
+            clear = 0.0 if _opacity(body) < 1.0 else float(vobj.Transparency or 0) / 100.0
+            return appearance.custom(tuple(vobj.ShapeColor[:3]), 0.3, clear), None
+        except Exception:
+            return appearance.custom((0.8, 0.8, 0.8), 0.3, 0.0), None
+    data = appearance.get(body)
+    whole = data.get("body") or data.get("material") or appearance.default_look(body.Document)
+    per_face = None
+    if data["faces"] and step is not None:
+        from . import appearance_faces
+
+        try:
+            per_face = appearance_faces.looks(body, data["faces"]).get(step.Name)
+        except Exception as exc:
+            warn("render: the appearances of the faces of %s: %s" % (body.Label, exc))
+        if per_face is not None and (len(per_face) != faces or not any(per_face)):
+            per_face = None
+    return whole, per_face
+
+
+def _opacity(body):
+    """How much of the body Opacity Control lets show (1: all of it)."""
+    clear = appearance._see_through(body)
+    return 1.0 if clear is None else 1.0 - clear
+
+
+# -- triangles ------------------------------------------------------------------------------------------
+def tessellated(shape, tolerance, angle=10.0):
+    """[(points, triangles, normals)] per face of a shape, as numpy arrays in the shape's own
+    coordinates: the triangles no further than `tolerance` (mm) from the surface and turning
+    at most `angle` degrees from one to the next, wound to look outward; the normals are the
+    surface's own, so a cylinder is round however few triangles it has."""
+    import MeshPart
+    import numpy as np
+
+    copy = shape.copy()  # (the triangles stay with a shape: not with the design's)
+    MeshPart.meshFromShape(
+        Shape=copy,
+        LinearDeflection=float(tolerance),
+        AngularDeflection=math.radians(angle),
+        Relative=False,
+    )
+    out = []
+    for face in copy.Faces:
+        points, triangles = face.tessellate(float(tolerance))
+        points = np.array([(p.x, p.y, p.z) for p in points], dtype=np.float64).reshape(-1, 3)
+        triangles = np.array(triangles, dtype=np.int64).reshape(-1, 3)
+        if not len(triangles):
+            out.append((points, triangles, points))
+            continue
+        out.append(_outward(face, points, triangles))
+    return out
+
+
+def _outward(face, points, triangles):
+    import numpy as np
+
+    a, b, c = (points[triangles[:, i]] for i in range(3))
+    cross = np.cross(b - a, c - a)
+    normals = _normals(face, points)
+    if normals is None:  # the mean of the triangles round each point
+        normals = np.zeros_like(points)
+        for i in range(3):
+            np.add.at(normals, triangles[:, i], cross)
+    size = np.linalg.norm(normals, axis=1, keepdims=True)
+    normals = np.where(size > 1e-12, normals / np.maximum(size, 1e-300), (0.0, 0.0, 1.0))
+    # which side is out: the face's own direction at a point inside it says it
+    try:
+        point, out = appearance._probe(face)
+        near = int(np.argmin(((points - (point.x, point.y, point.z)) ** 2).sum(axis=1)))
+        flip = float(normals[near] @ (out.x, out.y, out.z)) < 0.0
+    except Exception:
+        flip = face.Orientation == "Reversed"
+    if flip:
+        normals = -normals
+    side = np.einsum("ij,ij->i", cross, normals[triangles].sum(axis=1))
+    triangles = np.where((side < 0.0)[:, None], triangles[:, ::-1], triangles)
+    return points, triangles, normals
+
+
+def _normals(face, points):
+    """The surface's own direction at each point (either side), or None: not known."""
+    import numpy as np
+
+    surface = face.Surface
+    kind = surface.TypeId
+    try:
+        if kind == "Part::GeomPlane":
+            return np.tile(np.array(tuple(surface.Axis)), (len(points), 1))
+        if kind == "Part::GeomSphere":
+            return points - np.array(tuple(surface.Center))
+        if kind in ("Part::GeomCylinder", "Part::GeomCone", "Part::GeomToroid"):
+            axis = np.array(tuple(surface.Axis))
+            away = points - np.array(tuple(surface.Center))
+            along = away @ axis
+            radial = away - along[:, None] * axis
+            if kind == "Part::GeomCylinder":
+                return radial
+            size = np.linalg.norm(radial, axis=1, keepdims=True)
+            if (size < 1e-9).any() and kind == "Part::GeomCone":
+                return None  # (a cone's tip has no direction: the triangles' mean)
+            unit = radial / np.maximum(size, 1e-300)
+            if kind == "Part::GeomToroid":
+                return away - unit * float(surface.MajorRadius)
+            angle = float(surface.SemiAngle)
+            return unit * math.cos(angle) - axis * math.sin(angle)
+        if len(points) > SLOW_NORMALS:
+            return None
+        known = {}
+        for u, v in face.getUVNodes():
+            at = face.valueAt(u, v)
+            known[(round(at.x, 5), round(at.y, 5), round(at.z, 5))] = (u, v)
+        out = np.empty_like(points)
+        for index, (x, y, z) in enumerate(points):
+            uv = known.get((round(x, 5), round(y, 5), round(z, 5)))
+            if uv is None:
+                uv = surface.parameter(App.Vector(x, y, z))
+            n = surface.normal(*uv)
+            out[index] = (n.x, n.y, n.z)
+        return out
+    except Exception:
+        return None  # (a pole, a surface that cannot say: the triangles' mean)
+
+
+def _uvs(shape, look, mapped, old, points, triangles, of_face, normals):
+    """Where the look's pattern lands on each corner (3 per triangle), as the 3D view lays it
+    (appearance_draw.mapped). Where the view blends two projections (a fillet, a free-form
+    face) each triangle takes the stronger one."""
+    import numpy as np
+
+    from . import appearance_draw as draw
+
+    group = {
+        "texture": look["texture"],
+        "scale": appearance._field(look, "scale"),
+        "rotation": appearance._field(look, "rotation"),
+        "faces": None,
+        "map": mapped,
+        "legacy": bool(old),
+    }
+    counts = np.bincount(of_face, minlength=len(shape.Faces))
+    corners = np.concatenate([triangles, np.full((len(triangles), 1), -1)], axis=1).ravel()
+    display = (list(map(tuple, points.tolist())), corners.tolist(), counts.tolist())
+    layers = draw.mapped(
+        group,
+        display,
+        draw._face_kinds(shape),
+        draw.body_box(shape),
+        list(map(tuple, normals.tolist())),
+        draw._whole_rounds(shape),
+    )
+    out = np.zeros((len(triangles), 3, 2))
+    best = np.full(len(triangles), -1.0)
+    # each layer names its triangles by their points: found again by their order
+    where = {}
+    for number, tri in enumerate(triangles.tolist()):
+        where.setdefault(tuple(display[0][i] for i in tri), []).append(number)
+    for layer in layers:
+        alphas = layer["alphas"]
+        for t in range(layer["triangles"]):
+            weight = sum(alphas[3 * t : 3 * t + 3]) if alphas is not None else 3.0
+            for number in where.get(tuple(layer["points"][3 * t : 3 * t + 3]), ()):
+                if weight > best[number]:
+                    best[number] = weight
+                    out[number] = layer["uvs"][3 * t : 3 * t + 3]
+    return out.reshape(-1, 2)
+
+
+def plain_threads(found):
+    """The bodies of `found` with a thread that is only noted on them, not cut (Modeled off): the 3D
+    view draws dashes there, the picture shows a smooth surface."""
+    from . import thread
+
+    names = []
+    for body in found:
+        try:
+            steps = [] if _is_mesh(body) else body.Group
+            for step in steps:
+                if thread.is_thread(step) and not step.Modeled and not bodies.is_suppressed(step):
+                    names.append(body.Label)
+                    break
+        except Exception:
+            continue
+    return names
+
+
+def shown_cuts(doc):
+    """The Section Analyses the 3D view shows: [(a point of the plane, the direction that is cut
+    away, the cut faces' own color or None: the body's, the cut's placement)]."""
+    if not App.GuiUp:
+        return []
+    from . import section, section_ui
+
+    found = []
+    try:
+        for one in section_ui.visible_sections(doc):
+            place = one.CutPlacement
+            color = tuple(one.CustomColor)[:3] if one.SectionColor == "Custom" else None
+            found.append((tuple(place.Base), tuple(section.normal_of(place)), color, App.Placement(place)))
+    except Exception as exc:
+        warn("render: the section analysis is left out (%s)" % exc)
+    return found
+
+
+class Cut_:
+    """What a thing of the picture needs to be cut by the Section Analyses that show."""
+
+    cuts = ()
+    caps = ()  # [(points, triangles, normals, look, None, the number of its cut)]
+
+    def cut(self):
+        """The pieces without what is cut away, and the cut faces (once; no FreeCAD in it)."""
+        cuts, self.cuts = self.cuts, ()
+        if not cuts:
+            return self.pieces
+        pieces = [(piece, None) for piece in self.pieces]
+        pieces += [(cap[:5], cap[5]) for cap in self.caps]
+        self.pieces = []
+        for (points, triangles, normals, look, uvs), own in pieces:
+            for number, (base, away, _color, _place) in enumerate(cuts):
+                if number != own:
+                    points, triangles, normals, uvs = core.clipped(
+                        points, triangles, normals, uvs, base, away
+                    )
+            if len(triangles):
+                self.pieces.append((points, triangles, normals, look, uvs))
+        return self.pieces
+
+
+class Part_(Cut_):
+    """One body made ready: [(points, triangles, normals, look, uvs or None)] in design
+    coordinates, one per look on it. cuts: shown_cuts."""
+
+    def __init__(self, body, tolerance, cuts=()):
+        self.label = body.Label
+        self.pieces = []
+        self.cuts, self.caps = tuple(cuts), []
+        self.smooth = True
+        self.opacity = _opacity(body)
+        if _is_mesh(body):
+            self._mesh(body)
+        else:
+            self._brep(body, tolerance)
+        for number, one in enumerate(self.cuts):
+            self._cap(body, number, one, tolerance)
+        self.triangles = sum(len(p[1]) for p in self.pieces) + sum(len(c[1]) for c in self.caps)
+
+    def _cap(self, body, number, one, tolerance):
+        """The faces where a Section Analysis goes through the body, in the body's color."""
+        import numpy as np
+
+        from . import section, section_mesh
+
+        _base, away, color, place = one
+        try:
+            shape = section_mesh.of(body) if _is_mesh(body) else bodies.global_shape(body)
+            faces = section.cap_faces(shape, place)
+        except Exception as exc:
+            warn("render: the cut of %s: %s" % (body.Label, exc))
+            return
+        look = appearance.custom(color, 0.2, 0.0) if color else dict(looks_of(body, None, 0)[0], texture=None)
+        for face in faces:
+            points, triangles = face.tessellate(float(tolerance))
+            if not triangles:
+                continue
+            points = np.array([tuple(p) for p in points], dtype=np.float64)
+            triangles = np.array(triangles, dtype=np.int64).reshape(-1, 3)
+            a, b, c = (points[triangles[:, i]] for i in range(3))
+            wrong = np.cross(b - a, c - a) @ np.array(away) < 0.0
+            triangles = np.where(wrong[:, None], triangles[:, ::-1], triangles)
+            normals = np.tile(np.array(away, dtype=np.float64), (len(points), 1))
+            self.caps.append((points, triangles, normals, look, None, number))
+
+    def _mesh(self, body):
+        import numpy as np
+
+        from . import mesh
+
+        whole, _faces = looks_of(body, None, 0)
+        points, facets = mesh._arrays(mesh.global_mesh(body))
+        points, facets = np.asarray(points, dtype=np.float64), np.asarray(facets, dtype=np.int64)
+        self.pieces.append((points, facets, None, whole, None))
+        self.smooth = False  # (its normals are worked out by smoothed(), off the window's thread)
+
+    def smoothed(self):
+        """The pieces, a mesh body's with its normals (they need the most time)."""
+        if not self.smooth:
+            self.pieces = [
+                core.corner_normals(points, facets) + (look, uvs)
+                for points, facets, _none, look, uvs in self.pieces
+            ]
+            self.smooth = True
+        return self.cut()
+
+    def _brep(self, body, tolerance):
+        import numpy as np
+
+        step = _step_of(body)
+        shape = step.Shape if step is not None else body.Shape
+        placement = body.getGlobalPlacement() if step is not None else App.Placement()
+        if step is None:
+            shape = bodies.global_shape(body)
+        data = appearance.get(body)
+        whole, per_face = looks_of(body, step, len(shape.Faces))
+        faces = tessellated(shape, tolerance)
+        groups, order = {}, []
+        for index in range(len(faces)):
+            look = (per_face[index] if per_face else None) or whole
+            key = json.dumps(look, sort_keys=True)
+            if key not in groups:
+                groups[key] = (look, [])
+                order.append(key)
+            groups[key][1].append(index)
+        matrix = np.array(placement.toMatrix().A).reshape(4, 4)
+        for key in order:
+            look, members = groups[key]
+            points, triangles, normals, of_face, base = [], [], [], [], 0
+            for index in members:
+                p, t, n = faces[index]
+                points.append(p)
+                triangles.append(t + base)
+                normals.append(n)
+                of_face.append(np.full(len(t), index, dtype=np.int64))
+                base += len(p)
+            points, triangles = np.concatenate(points), np.concatenate(triangles)
+            normals, of_face = np.concatenate(normals), np.concatenate(of_face)
+            if not len(triangles):
+                continue
+            uvs = None
+            if look.get("texture"):
+                try:
+                    uvs = _uvs(
+                        shape, look, data.get("map"), appearance.legacy(data),
+                        points, triangles, of_face, normals,
+                    )
+                except Exception as exc:
+                    warn("render: the pattern on %s is left out (%s)" % (body.Label, exc))
+                    look = dict(look, texture=None)
+            points = points @ matrix[:3, :3].T + matrix[:3, 3]
+            normals = normals @ matrix[:3, :3].T
+            self.pieces.append((points, triangles, normals, look, uvs))
+
+
+class Decal_(Cut_):
+    """One decal made ready, like Part_: its picture on its body and on the body's copies."""
+
+    smooth = True
+    opacity = 1.0  # (how solid the decal is stands in its look)
+
+    def __init__(self, obj, tolerance, cuts=()):
+        import numpy as np
+
+        from . import components, decal
+
+        self.cuts = tuple(cuts)
+
+        self.label, self.pieces = obj.Label, []
+        points = np.array([tuple(p) for p in obj.MeshPoints], dtype=np.float64)
+        normals = np.array([tuple(n) for n in obj.MeshNormals], dtype=np.float64)
+        triangles = np.array(obj.MeshTriangles, dtype=np.int64).reshape(-1, 3)
+        uvs = np.array([(p.x, p.y) for p in obj.MeshUV], dtype=np.float64)[triangles].reshape(-1, 2)
+        if obj.Surface != "Plane" or obj.ChainFaces:  # (above the body's triangles, wherever
+            points = points + normals * tolerance  # they lie a little off the round face)
+        look = {"decal": obj.ImageFile, "opacity": max(0, min(100, int(obj.Opacity))) / 100.0}
+        own = components.container_of(obj)
+        start = own.getGlobalPlacement() if own is not None else App.Placement()
+        places = [decal.drawn_place(obj)] if bodies.on_screen(obj.Body) else []
+        for place in places + decal.copy_places(obj):
+            matrix = np.array(start.multiply(place).toMatrix().A).reshape(4, 4)
+            turned = normals @ matrix[:3, :3].T
+            self.pieces.append(
+                (points @ matrix[:3, :3].T + matrix[:3, 3], triangles, turned, look, uvs)
+            )
+        self.triangles = len(triangles) * len(self.pieces)
+
+    def smoothed(self):
+        return self.cut()
+
+
+# -- one picture ----------------------------------------------------------------------------------------
+STAGES = ("model", "scene", "render", "picture")
+
+
+def default_path(doc):
+    """Where a picture of the design is proposed to go: beside it, a name not used yet."""
+    folder = ""
+    try:
+        folder = os.path.dirname(doc.FileName) if doc.FileName else ""
+    except Exception:
+        pass
+    if not folder or not os.path.isdir(folder):
+        folder = os.path.expanduser("~")
+    name = "".join(c if c.isalnum() or c in " -_." else "_" for c in doc.Label).strip() or "Design"
+    path = os.path.join(folder, os_files.usable(name) + ".png")
+    return os_files.free_name(path) if os.path.exists(path) else path
+
+
+def checked_path(path):
+    path = str(path or "").strip()
+    if not path:
+        raise RenderError("Say where to save the picture.")
+    path = os.path.abspath(os.path.expanduser(path))
+    if os.path.splitext(path)[1].lower() != ".png":
+        path += ".png"
+    folder = os.path.dirname(path)
+    if not os.path.isdir(folder):
+        raise RenderError('The folder "%s" does not exist.' % folder)
+    if not os.access(folder, os.W_OK):
+        raise RenderError('The folder "%s" cannot be written to.' % folder)
+    return path
+
+
+def _words(exc):
+    """What to tell a person about a file that could not be written."""
+    if getattr(exc, "errno", None) == errno.ENOSPC:
+        return "There is no space left on the disk."
+    if isinstance(exc, PermissionError) and not os.path.isfile(str(getattr(exc, "filename", ""))):
+        return "Your computer does not let Fission 180 write there."
+    return os_files.problem(exc)
+
+
+def _try_place(path):
+    """Refuse now, not after minutes of rendering, a place where the picture cannot be saved: a
+    folder that may not be written to (Windows tells only when it is tried), a picture of
+    this name that another program holds open."""
+    part = path + ".part"
+    try:
+        if os.path.exists(path):
+            with open(path, "r+b"):
+                pass
+        with open(part, "wb"):
+            pass
+        os.remove(part)
+    except OSError as exc:
+        if isinstance(exc, PermissionError) and os.path.isfile(path):
+            raise RenderError(os_files.held_text(path))
+        raise RenderError(
+            'No picture can be saved in the folder "%s": %s' % (os.path.dirname(path), _words(exc))
+        )
+
+
+def _room_for(folder, size):
+    """Refuse a picture whose light (16 bytes a pixel, packed to 70 % or less) does not fit on the
+    disk with the temporary files: the renderer writes half a file then and says nothing."""
+    need = 0.7 * 16.0 * size[0] * size[1] + 2e6
+    try:
+        free = shutil.disk_usage(folder).free
+    except OSError:
+        return
+    if free < need:
+        raise RenderError(
+            'There is too little space on the disk for the temporary files of this picture (%d MB '
+            'free, about %d MB needed in "%s"). Make space, or make the picture smaller.'
+            % (free // 1000000, need // 1000000 + 1, folder)
+        )
+
+
+LEFT_BEHIND = 2 * 86400.0  # seconds: a temporary folder this old belongs to no running program
+TEMPORARY = "fission180-render-"
+
+
+def _sweep():
+    """Temporary folders of a Fission 180 that ended without ending its pictures (a crash, the power):
+    up to a gigabyte each, and nobody else deletes them."""
+    top = tempfile.gettempdir()
+    try:
+        for name in os.listdir(top):
+            path = os.path.join(top, name)
+            if name.startswith(TEMPORARY) and time.time() - os.path.getmtime(path) > LEFT_BEHIND:
+                os_files.drop_folder(path)
+    except OSError:
+        pass
+
+
+class Job:
+    """One picture. Make it, then call poll() (a timer, or wait()) until `finished`.
+
+    options: "path" (a .png), "width", "height", "quality", "transparent" (leave the
+    background open), "camera" (render_core.Camera; needed), "scene" (Scene Settings to use
+    instead of the design's), "denoise", "fit" (a number: the camera, one of the standard views,
+    is moved until what the picture shows fills it and stands in its middle, then that many
+    times closer).
+    A preview (the Scene Settings dialog's little picture): "preview" True, no path; its pixels
+    are in `pixels` when it is done. "parts": the bodies as an earlier job read them (its
+    `parts`), so that they are read once."""
+
+    def __init__(self, doc, options):
+        if doc is None:
+            raise RenderError("Open a design first.")
+        reason = problem()
+        if reason is not None:
+            raise RenderError(reason)
+        self.doc_name, self.made_of = doc.Name, doc
+        self.program = program()
+        _runnable(self.program)
+        self.preview = bool(options.get("preview"))
+        self.path = None if self.preview else checked_path(options.get("path"))
+        self.pixels = None
+        self.triangles = 0
+        self.size = core.picture_size(options.get("width", 1280), options.get("height", 720))
+        self.quality = "preview" if self.preview else options.get("quality") or "standard"
+        core.samples(self.quality)
+        if self.path:
+            if any(os.path.normcase(j.path or "") == os.path.normcase(self.path) for j in _LIVE):
+                raise RenderError("A picture with this name is being made now: choose another name.")
+            _try_place(self.path)
+        self.transparent = bool(options.get("transparent"))
+        self.denoise = bool(options.get("denoise", True))
+        self.scene = core.settings(options.get("scene") or scene_settings(doc))
+        self.waiting = visible(doc)
+        box = box_of(self.waiting)
+        if box is None:
+            raise RenderError("There is nothing to render: no body of the design is visible.")
+        self.waiting += shown_decals(doc)
+        self.cuts = shown_cuts(doc)
+        self.made = core.Scene(*box)
+        view = options.get("camera")
+        if view is None:
+            raise RenderError("Say where the picture is taken from.")
+        self.camera = view.changed(
+            self.scene["camera"], self.scene["focal_length"], self.made.middle, box, self.size
+        )
+        self.fit = options.get("fit")
+        self.tolerance = self._tolerance()
+        self.parts = list(options.get("parts") or [])
+        if self.parts:
+            self.waiting = []
+        self.total = len(self.waiting)
+        self.state, self.stage, self.message = "running", "model", "Reading the design"
+        self.started = time.time()
+        self.timings = {}
+        self.error = None
+        self.result = None
+        self.finished = False
+        self.done = 0.0  # of the renderer's part
+        self._cancel = False
+        self._process = None
+        self._thread = None
+        self._failure = None
+        self._sky = None  # the light around the design, for the background
+        self._output = ""
+        self.note = ""  # what else the person has to know about a finished picture
+        _sweep()
+        _room_for(tempfile.gettempdir(), self.size)
+        try:
+            self.folder = tempfile.mkdtemp(prefix=TEMPORARY)
+        except OSError as exc:
+            raise RenderError("The picture's temporary files cannot be written: %s" % _words(exc))
+        _LIVE.append(self)
+
+    def _tolerance(self):
+        """How far a triangle may be from the true surface: a third of a pixel, but never so
+        fine that the design becomes millions of triangles by itself."""
+        pixel = self.camera.seen(self.made.middle) / float(min(self.size))
+        return max(self.made.reach / 20000.0, min(self.made.reach / 100.0, 0.35 * pixel))
+
+    # -- from outside
+    def cancel(self):
+        """Stop as soon as possible; poll() then ends the job."""
+        self._cancel = True
+        process = self._process
+        if process is not None:
+            try:
+                process.kill()
+            except Exception:
+                pass
+
+    @property
+    def progress(self):
+        """0..1 of the whole."""
+        if self.finished:
+            return 1.0 if self.state == "done" else 0.0
+        if self.stage == "model":
+            return 0.08 * (1.0 - len(self.waiting) / float(max(1, self.total)))
+        return {"scene": 0.08, "render": 0.1 + 0.87 * self.done, "picture": 0.98}[self.stage]
+
+    @property
+    def elapsed(self):
+        return time.time() - self.started
+
+    def wait(self, timeout=None, tick=None):
+        """poll() until it is finished; returns its state. tick(job): called between."""
+        while not self.poll():
+            if timeout is not None and self.elapsed > timeout:
+                self.cancel()
+            if tick is not None:
+                tick(self)
+            if self.stage != "model":
+                time.sleep(0.03)
+        return self.state
+
+    def poll(self):
+        """One turn of work on the caller's thread; True when the job is finished."""
+        if self.finished:
+            return True
+        try:
+            if self._thread is not None:
+                if self._thread.is_alive():
+                    return False
+                self._thread.join()
+                self._thread = None
+                if self._failure is not None and not self._cancel:
+                    raise self._failure
+                return self._next()
+            if self._cancel:
+                return self._end("cancelled", "Stopped: no picture was saved.")
+            if App.listDocuments().get(self.doc_name) is not self.made_of:
+                return self._end("cancelled", "The design was closed: no picture was saved.")
+            if self.waiting:
+                self._read(self.waiting.pop(0))
+                return False
+            return self._start("scene", self._write_scene, "Preparing the scene")
+        except RenderError as exc:
+            return self._end("failed", str(exc))
+        except OSError as exc:
+            return self._end("failed", _words(exc))
+        except Exception as exc:
+            return self._end("failed", "The picture could not be made (%s)." % exc)
+
+    # -- its stages
+    def _read(self, body):
+        t = time.time()
+        if bodies.alive(body):
+            from . import decal
+
+            self.message = "Reading %s" % body.Label
+            part = (Decal_ if decal.is_decal(body) else Part_)(body, self.tolerance, self.cuts)
+            self.parts.append(part)
+            if sum(p.triangles for p in self.parts) > MAX_TRIANGLES:
+                raise RenderError(
+                    "The visible bodies have more than %d million triangles: hide some, or reduce "
+                    "the mesh bodies (MESH > Reduce)." % (MAX_TRIANGLES // 1000000)
+                )
+        self.timings["model"] = self.timings.get("model", 0.0) + time.time() - t
+
+    def _start(self, stage, work, message):
+        self.stage, self.message, self._failure = stage, message, None
+        began = time.time()
+
+        def run():
+            try:
+                work()
+            except Exception as exc:
+                self._failure = exc
+            finally:
+                self.timings[stage] = time.time() - began
+
+        self._thread = threading.Thread(target=run, name="Fission 180 render", daemon=True)
+        self._thread.start()
+        return False
+
+    def _next(self):
+        if self._cancel:
+            return self._end("cancelled", "Stopped: no picture was saved.")
+        if self.stage == "scene":
+            return self._start("render", self._run, "Rendering")
+        if self.stage == "render":
+            return self._start("picture", self._develop, "Saving the picture")
+        return self._end("done", "Done" if self.preview else self.note or "Saved %s" % self.path)
+
+    def _file(self, name):
+        return os.path.join(self.folder, name)
+
+    def _write_scene(self):
+        names = {}
+        for part in self.parts:
+            for points, triangles, normals, look, uvs in part.smoothed():
+                key = json.dumps([look, part.opacity], sort_keys=True)
+                if key not in names:
+                    names[key] = "look%d" % len(names)
+                    if "decal" in look:
+                        texture = self._decal(look, names[key])
+                        self.made.add_decal(names[key], texture, look["opacity"])
+                    else:
+                        made = core.material(look, part.opacity)
+                        texture = self._texture(look, names[key]) if uvs is not None else None
+                        self.made.add_material(names[key], made, texture)
+                self.made.add_mesh(points, triangles, normals, names[key], uvs)
+                if self._cancel:
+                    return
+        if not self.made.triangles:
+            raise RenderError("There is nothing to render: the visible bodies are empty.")
+        if self.fit:
+            self._fit_camera(float(self.fit))
+        sky = images.environment(self.scene["environment"], rotation=self.scene["rotation"])
+        images.write_exr(self._file("environment.exr"), sky)
+        self._sky = sky * float(self.scene["brightness"] / 100.0)
+        if self._cancel:
+            return
+        text = self.made.text(
+            self.camera,
+            self.size,
+            self.scene,
+            self.quality,
+            open_background=True,
+            denoise=self.denoise,
+        )
+        with open(self._file("scene.xml"), "w", encoding="utf-8") as handle:
+            handle.write(text)
+        self.triangles = self.made.triangles
+        self.made.meshes = []  # (the memory is the renderer's now)
+        if not self.preview:
+            self.parts = []
+
+    def _fit_camera(self, zoom):
+        import numpy as np
+
+        points = np.concatenate([m[0][np.unique(m[1])] for m in self.made.meshes])
+        self.camera = self.camera.fitted(points, self.size)
+        if zoom != 1.0:
+            self.camera = self.camera.zoomed(zoom, points.mean(axis=0))
+
+    def _texture(self, look, name):
+        """The look's pattern in its colours as a picture file; its name."""
+        import numpy as np
+
+        from . import appearance_textures as textures
+
+        color = tuple(look["color"][:3])
+        dark, light = textures.inks(look["texture"], color, appearance._field(look, "pattern_color"))
+        data = textures.colored_pixels(look["texture"], dark, light, TEXTURE_SIZE)
+        if data is None:
+            return None
+        ink = np.frombuffer(data, dtype=np.uint8).reshape(TEXTURE_SIZE, TEXTURE_SIZE, 4) / 255.0
+        shows = ink[..., 3:4]
+        mixed = ink[..., :3] * shows + np.array(color) * (1.0 - shows)
+        pixels = (np.clip(mixed, 0.0, 1.0) * 255.0 + 0.5).astype(np.uint8)[::-1]  # (top row first)
+        with open(self._file(name + ".png"), "wb") as handle:
+            handle.write(images.png_bytes(pixels))
+        return name + ".png"
+
+    def _decal(self, look, name):
+        """A decal's picture as a PNG file of its own (any kind of picture Qt reads); its name."""
+        from .compat import QtCore, QtGui
+
+        image = QtGui.QImage(look["decal"])
+        if image.isNull():
+            raise RenderError("A decal's picture cannot be read.")
+        if max(image.width(), image.height()) > DECAL_SIZE:
+            image = image.scaled(
+                DECAL_SIZE, DECAL_SIZE, QtCore.Qt.KeepAspectRatio, QtCore.Qt.SmoothTransformation
+            )
+        if not image.convertToFormat(QtGui.QImage.Format_ARGB32).save(self._file(name + ".png"), "PNG"):
+            raise RenderError("A decal's picture could not be prepared.")
+        return name + ".png"
+
+    def _run(self):
+        threads = max(1, (os.cpu_count() or 2) - 1)  # (one stays for the window)
+        # (names without a folder: the program starts in that folder. On Windows it takes its words
+        # in the computer's old alphabet and opens files in the new one, so with the whole path no
+        # picture was possible for a person called Müller, whose temporary files are in
+        # that person's folder)
+        command = core.command(self.program, "scene.xml", "picture.exr", self.quality, threads)
+        command, flags = _politely(command)
+        self._process = subprocess.Popen(
+            command,
+            cwd=self.folder,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            env=os_files.program_environment(os.environ),
+            creationflags=flags,
+        )
+        try:
+            if self._cancel:  # (stopped while it was starting: cancel() saw no process)
+                self._process.kill()
+            tail = ""
+            while True:
+                chunk = self._process.stdout.read1(4096)
+                if not chunk:
+                    break
+                tail = (tail + chunk.decode("utf-8", "replace"))[-4000:]
+                here = core.progress(tail)
+                if here is not None:
+                    self.done = max(self.done, here)
+            code = self._process.wait()
+            self._output = tail
+        finally:
+            process, self._process = self._process, None
+            if process.poll() is None:
+                process.kill()
+                process.wait()
+            process.stdout.close()
+        if self._cancel:
+            return
+        if code != 0 or not os.path.isfile(self._file("picture.exr")):
+            said = core.complaint(tail)
+            raise RenderError(
+                "The renderer stopped without a picture%s"
+                % (": %s" % said if said else " (exit code %s)." % code)
+            )
+
+    def _develop(self):
+        import numpy as np
+
+        try:
+            light = images.read_exr(self._file("picture.exr"))
+        except images.PictureError as exc:
+            _room_for(self.folder, self.size)  # (full by now: that is the reason)
+            raise RenderError(str(exc))
+        if light.shape[:2] != (self.size[1], self.size[0]):
+            raise RenderError("The renderer gave a picture of another size.")
+        width, height = self.size
+        rows = []
+        for first in range(0, height, ROWS):  # (in strips: a big picture is a lot of memory)
+            last = min(height, first + ROWS)
+            back = None
+            if not self.transparent and self.scene["background"] == "color":
+                back = self.scene["color"]
+            elif not self.transparent:
+                back = images.seen(self._sky, self.camera.looks(width, height, first, last))
+            strip = images.developed(light[first:last], self.scene["exposure"], back, self.transparent)
+            rows.append(strip)
+        self.pixels = pixels = np.concatenate(rows)
+        if self.preview:
+            return
+        data = images.png_bytes(pixels)
+        try:
+            self._save(data, self.path)
+        except OSError as exc:  # (a stick pulled out, a full disk: minutes of work are kept)
+            self._save_elsewhere(data, exc)
+
+    def _save(self, data, path):
+        part = path + ".part"
+        try:
+            with open(part, "wb") as handle:
+                handle.write(data)
+            if self._cancel:
+                return
+            os_files.move_path(part, path)
+        finally:
+            if os.path.isfile(part):
+                os_files.remove_file(part)
+
+    def _save_elsewhere(self, data, why):
+        """The picture could not be saved where it was asked for: into the person's own folder, or
+        the one of temporary files, under a free name."""
+        for folder in (os.path.expanduser("~"), tempfile.gettempdir()):
+            path = os.path.join(folder, os.path.basename(self.path))
+            if os.path.exists(path):
+                path = os_files.free_name(path)
+            try:
+                self._save(data, path)
+            except OSError:
+                continue
+            self.note = "The picture could not be saved as %s (%s). It is here instead: %s" % (
+                self.path, _words(why).rstrip("."), path,
+            )
+            self.path = path
+            return
+        raise why
+
+    def _end(self, state, message):
+        self.finished = True
+        self.state, self.message = state, message
+        if state == "done":
+            self.result = self.path
+        else:
+            self.error = message
+        os_files.drop_folder(self.folder)
+        self.waiting = []
+        if not self.preview:
+            self.parts = []
+        if self in _LIVE:
+            _LIVE.remove(self)
+        if not self.preview or state == "failed":
+            text = "render %s after %.1f s: %s" % (state, self.elapsed, message)
+            (warn if state == "failed" else log)(text)
+        return True
+
+
+def _politely(command):
+    """(command, Windows' creation flags): the renderer leaves the processor to the window
+    whenever that needs it, and opens no console window."""
+    if os.name == "nt":
+        return command, os_files.CREATE_NO_WINDOW | 0x00004000  # (BELOW_NORMAL_PRIORITY_CLASS)
+    nice = shutil.which("nice")  # (it becomes the program it starts: Stop still ends it)
+    return ([nice, "-n", "10"] + command if nice else command), 0
+
+
+def stop_all():
+    """Every job of this session ends now (the program closes)."""
+    for job in list(_LIVE):
+        job.cancel()
+        try:
+            job.wait(5.0)
+        except Exception:
+            pass

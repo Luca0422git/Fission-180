@@ -251,7 +251,15 @@ BRIEF = {
     "list_configurations": "The design's variants (configurations): names, the active one, values.",
     "edit_configurations": "Make and change the design's variants (configurations), a table: "
     "create, add_columns (what differs), add, set, activate... (rules: get_help).",
+    "edit_theme_tables": "Columns of the configuration table that change together, as named "
+    "themes: make, add_theme, use...",
     "export_configurations": "Write each configuration to its own file.",
+    "add_configuration_series": "Many configurations at once: a range (from, to, step), a list, every "
+    "combination of columns, named by a pattern.",
+    "check_configurations": "Build every configuration aside: which fail and why, volume, mass, size.",
+    "repair_configuration_table": "A damaged configuration table: keep what is whole, say what is lost.",
+    "export_configuration_table": "The configuration table as a spreadsheet (.xlsx, .csv).",
+    "import_configuration_table": "Read that spreadsheet back; preview: true only tells what changes.",
     "run_steps": "Several tools in one call and one Undo step: the way to build a planned part. "
     'An earlier step: its name, its id or "$2". A failing step stops the run (what came before '
     'stands, unless on_error "undo"). Not in it: deleting, undo, get_help.',
@@ -402,25 +410,26 @@ BRIEF = {
     "sheet.",
     "export_drawing": "Export a drawing: pdf, dxf, dwg or csv (a table).",
     # -- simulate -----------------------------------------------------------------------------
-    "create_study": "Make a Static Stress study: then add_constraint (where it is held), "
-    "add_load, solve_study, study_results. Linear elastic only.",
+    "create_study": "Make a study: static_stress, modal (frequencies), buckling, thermal or "
+    "thermal_stress; then add_constraint (where it is held), add_load, solve_study, study_results.",
     "add_constraint": "Hold part of the model in a study: fixed, pin (round faces), "
     "frictionless, displacement, remote. The part must not be free to move or spin.",
     "add_load": "Push on part of the model: force (N), pressure (MPa), moment (N mm), bearing "
     "(N, round faces), remote_force (N at point), remote_moment, hydrostatic. Several picks "
-    "share a force unless per_entity.",
+    "share a force unless per_entity. Heat: applied_temperature, heat_source (W), convection, "
+    "radiation, internal_heat.",
     "local_mesh_control": "Finer mesh on picked faces, edges or bodies of a study.",
     "set_study_material": "Choose a body's material in one study only: steel, stainless, "
     "aluminium_6061, abs, pla, petg... or same_as_model.",
     "study_settings": "Read or change a study's settings: mesh size, gravity, contacts, "
-    "safety basis, adaptive refinement.",
+    "safety basis, adaptive refinement, number of modes.",
     "load_case": "Load cases of a study: list, new, clone, rename, delete, activate.",
     "precheck_study": "Check a study before solving: ready, caution or cannot solve, and what "
     "to fix.",
     "solve_study": "Solve a study on this computer: seconds for a simple part, minutes for "
     "thousands of faces (study_mesh tells the size first).",
     "study_results": "A solved study's numbers: lowest safety factor, largest stress and "
-    "displacement with where, reactions, and the verdict.",
+    "displacement with where, reactions; frequencies, load factors or temperatures; the verdict.",
     "delete_study": "Delete a study with everything in it.",
     "study_probe": "Results at points, on picks or on a section plane of a solved study.",
     "study_report": "Write a solved study's report as an HTML file.",
@@ -525,6 +534,11 @@ BRIEF = {
     "window.",
     "anim_view": "Record a camera move that ends at `at` seconds.",
     "anim_action": "Change actions of a storyboard: start, end, shift or delete.",
+    # -- render -------------------------------------------------------------------------------
+    "scene_settings": "Read or change the light, background, floor and camera of the design's "
+    "photo-like pictures. No arguments: read.",
+    "render_picture": "Make a photo-like picture (PNG) of the visible bodies: seconds (draft) to "
+    "minutes. Set appearances and scene_settings first. To check your own work use render.",
     # -- form ---------------------------------------------------------------------------------
     "create_form": "Make a free, smooth shape by pushing and pulling (Create Form, T-spline-like): "
     "mouse, handle, bottle, seat. Closed: a solid; open: a surface body. Flat, round or straight parts: "
@@ -545,6 +559,8 @@ BRIEF = {
     "smooth, combine, separate, reverse_normal, erase_and_fill, delete_faces, direct_edit.",
     "tessellate": "Make a mesh body from a solid (the solid is used up). To write an STL use "
     "export.",
+    "lattice": "Fill a body with a lattice inside a solid skin (Volumetric Lattice): light parts for 3D "
+    "printing. The result is a mesh body, so make fillets and holes first.",
     "mesh_section_sketch": "A sketch of where a plane cuts a mesh body, to trace. Redraw it "
     "with a few clean curves before you extrude.",
 }
@@ -556,6 +572,16 @@ _REFS = (
     '{"axis": "X"}, {"origin": true}, {"construct": id}, {"sketch": id, "curve": i | "at": [x, y]}'
 )
 ARGS = {
+    "lattice.body": "the body to fill (default: the only one)",
+    "lattice.lattice": "change this one (its id)",
+    "lattice.fill": "hollow: the closed hollow of a shelled body",
+    "lattice.cell_sizes": "along x, y and z",
+    "lattice.solidity": "percent filled",
+    "lattice.thickness": "instead: the walls' or struts' thickness",
+    "lattice.name": "the mesh body's name",
+    "lattice.estimate": "only count the triangles",
+    "edit_configurations.name": "create, add: the row's name; rename: the new one",
+    "add_load.on": "picks; convection, radiation: {body} is all of its outside",
     "create_form.edits": "[{do: tool, ...its dialog's rows}], in order, all or none. Shapes: box, plane, "
     "cylinder (open ends), sphere, torus, quadball: length, width, height, diameter = the smooth body's "
     "size, length_faces..., plane, x, y, symmetry: mirror (width_symmetry: true: left = right along Y) | "
