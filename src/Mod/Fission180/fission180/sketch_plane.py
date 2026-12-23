@@ -161,6 +161,7 @@ def place(sketch, target):
     doc = sketch.Document
     body = timeline_ops.body_of(sketch)
     hang, shown, point = _place_for(sketch, target)
+    lain, was = timeline_ops.frames(doc), App.Placement(sketch.Placement)
     auto = sketch_auto_project.auto_ids(sketch)
     held = bool(auto) and _held_by_constraints(sketch, auto)
     if auto and not held:
@@ -170,12 +171,12 @@ def place(sketch, target):
     sketch.AttachmentSupport = [hang]
     sketch.MapMode = "FlatFace"
     sketch.AttachmentOffset = App.Placement()
-    doc.recompute()
+    sketch.recompute()
     if hang[1] and body is not None:
-        sketch_ui._set_upright(sketch, body)
+        sketch_ui._set_upright(sketch, body, sketch.recompute)
     if auto and not held and shown is not None and sketch_auto_project.enabled():
         sketch_auto_project.auto_project(sketch, shown, at=point)
-    timeline_ops.recompute(doc)
+    timeline_ops.goes_along(doc, sketch, lain, sketch.Placement.multiply(was.inverse()))
     return hang
 
 

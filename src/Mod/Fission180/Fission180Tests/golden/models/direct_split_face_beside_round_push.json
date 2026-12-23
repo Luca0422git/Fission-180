@@ -1,0 +1,94 @@
+{
+  "id": "direct_split_face_beside_round_push",
+  "title": "Press Pull into one half of a split wall that runs into a round",
+  "tags": [
+    "direct",
+    "modify",
+    "split-face",
+    "press-pull"
+  ],
+  "steps": [
+    {
+      "op": "sketch",
+      "id": "s1",
+      "plane": "XY",
+      "geometry": [
+        {
+          "center_rect": [
+            0,
+            0,
+            88,
+            88
+          ],
+          "name": "s1r"
+        }
+      ]
+    },
+    {
+      "op": "extrude",
+      "id": "e1",
+      "profile": "s1",
+      "distance": 6
+    },
+    {
+      "op": "fillet",
+      "id": "f1",
+      "edges": {
+        "type": "line",
+        "parallel": [
+          0,
+          0,
+          1
+        ],
+        "count": 4
+      },
+      "radius": 4
+    },
+    {
+      "op": "split_face",
+      "id": "sf",
+      "faces": {
+        "type": "plane",
+        "normal": [
+          1,
+          0,
+          0
+        ],
+        "count": 1
+      },
+      "tool": "XZ"
+    },
+    {
+      "op": "press_pull",
+      "id": "p1",
+      "distance": -2,
+      "faces": {
+        "type": "plane",
+        "normal": [
+          1,
+          0,
+          0
+        ],
+        "at": {
+          "axis": "y",
+          "value": "max"
+        },
+        "count": 1
+      }
+    }
+  ],
+  "expect": {
+    "volume": 45853.592895,
+    "solids": 1,
+    "bbox": [
+      -44,
+      -44,
+      0,
+      44,
+      44,
+      6
+    ],
+    "source": "analytic",
+    "note": "Only the half y 0..44 of the wall goes in 2 (once the whole wall did), the corner rounded again with 4: V = 88*88*6 - 4 (4*4 - 4 pi) 6 - 44*2*6."
+  }
+}

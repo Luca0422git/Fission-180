@@ -23,7 +23,8 @@ import FreeCAD as App
 from . import appearance, bodies, body_visibility, components, log, material, parameters
 from . import configurations_core as core, configurations_more as more
 from . import configurations_original as original
-from . import parameters_core, parameters_text, primitive_sizes, text_core, timeline_ops, warn
+from . import parameters_core, parameters_text, primitive_sizes, taken_over, text_core
+from . import timeline_ops, warn
 
 STORE = "Fission180Configurations"  # the hidden object's name (saved in designs: keep it)
 Error = core.ConfigurationError
@@ -73,7 +74,7 @@ def stored(doc):
     if obj is None:
         return None
     try:
-        table = json.loads(obj.Table)
+        table = core.unpack(json.loads(obj.Table))
     except Exception:
         table = None
     return core.check(table)
@@ -159,7 +160,7 @@ def need(doc):
 
 
 def _write(doc, table):
-    text = json.dumps(table, sort_keys=True)
+    text = json.dumps(core.pack(table), sort_keys=True)
     obj = store(doc)
     if obj.Table != text:
         obj.Table = text
@@ -304,9 +305,9 @@ def aspects(doc):
         label = "%s %s" % (owner, words)
         if item.get("name") and item["name"] != words:
             label = "%s (%s)" % (item["name"], label)
-        found.append(
-            {"group": owner, "label": label, "aspect": dict(aspect, kind="model", label=label)}
-        )
+        entry = {"group": owner, "label": label, "aspect": dict(aspect, kind="model", label=label)}
+        entry["now"] = item.get("shown") or ""
+        found.append(entry)
     found += more.aspects(doc, names)
     for name, label in core.PROPERTIES.items():
         found.append(_aspect("This Configuration", label, "property", name=name))
@@ -422,6 +423,8 @@ def live(doc, table):
     for _theme, column in core.places(table):
         if not exists(doc, column):
             continue  # (deleted, and the table not written since: write_live)
+        if table.get("behind") and column["kind"] in core.LATER:
+            continue  # (an older version went to another row: the design has the old one's here)
         try:
             value = read_live(doc, column, now.get(column["id"]), along)
         except Exception as exc:
@@ -1126,7 +1129,7 @@ def activate(doc, row_id):
     right). Raises Error, with nothing changed, when it cannot be made at all."""
     table = need(doc)
     item = core.row(table, row_id)
-    if row_id == table["active"]:
+    if row_id == table["active"] and not table.get("behind"):
         return problems(doc)
 
     def change(table):
@@ -1150,10 +1153,25 @@ def _switch(doc, table, row_id):
     then = core.resolve(table, row_id)
     SWITCHING.add(doc.Name)  # (a drawing of the old one must not take the new one's solids)
     try:
-        _apply(doc, table, {k: v for k, v in then.items() if now.get(k) != v}, row_id)
+        late = {c["id"] for _t, c in core.places(table) if c["kind"] in core.LATER and exists(doc, c)}
+        late = late if table.pop("behind", None) else ()
+        _apply(doc, table, {k: v for k, v in then.items() if now.get(k) != v or k in late}, row_id)
     finally:
         SWITCHING.discard(doc.Name)
     table["active"] = row_id
+
+
+def behind_words(table):
+    """"" or, after an older Fission 180 switched the design, which columns it could not take along."""
+    if not table.get("behind"):
+        return ""
+    names = [c.get("label", "") for _t, c in core.places(table) if c["kind"] in core.LATER]
+    old = [r["name"] for r in table["rows"] if r["id"] == table["behind"]]
+    return (
+        "An older Fission 180 made %s the active configuration. It does not know the columns %s: the design "
+        "has them still as in %s. Click in front of %s to bring them along."
+        % (core.active(table)["name"], ", ".join(names), old[0] if old else "another one", core.active(table)["name"])
+    )
 
 
 def problems(doc):
@@ -1179,14 +1197,19 @@ def _broken_words(doc, name, before=None, signs=None):
     }
     labels = parameters._step_names(doc)
     parts = []
-    for failed, found in parameters.broken_problems(doc, signs).items():
+    problems_now = parameters.broken_problems(doc, signs)
+    for failed, found in problems_now.items():
         fresh = [why for key, why in found.items() if key not in (before or {}).get(failed, {})]
         if failed in empty or not fresh:
             continue
         for step in _told_at(doc, doc.getObject(failed), before is None):
+            if _only_its_sketch(step, set(problems_now) - empty):
+                continue  # (the sketch it was made from says what to do)
             why = fresh[0]
             if step.Name != failed:  # (a Hole's own sketch: the Hole says it)
                 why = timeline_ops.problem(step)[1] or why
+            if parts and why == timeline_ops.NOTHING_BEFORE:
+                continue  # (the step before it says what to do)
             line = "%s: %s" % (labels.get(step.Name) or step.Label, why)
             if line not in parts:
                 parts.append(line)
@@ -1195,6 +1218,20 @@ def _broken_words(doc, name, before=None, signs=None):
     words = "%s has a step that fails. %s" % (name, "; ".join(parts))
     warn("configurations: %s" % words)
     return words
+
+
+def _only_its_sketch(step, failed):
+    """Whether `step` fails because the sketch it is made from does ("a curve was deleted" was said of an
+    Extrude whose sketch had a size of 0)."""
+    profile = getattr(step, "Profile", None)
+    sketch = profile[0] if isinstance(profile, (tuple, list)) and profile else profile
+    seen = 0
+    while sketch is not None and seen < 4:  # (an Extrude's own profile helper stands in between)
+        if sketch.Name in failed and sketch.isDerivedFrom("Sketcher::SketchObject"):
+            return not timeline_ops.is_helper(sketch)
+        inner = [o for o in sketch.OutList if o.isDerivedFrom("Sketcher::SketchObject")]
+        sketch, seen = (inner[0] if inner else None), seen + 1
+    return False
 
 
 def _told_at(doc, obj, steps_only):
@@ -1499,6 +1536,7 @@ class Variants:
                     "label": body.Label,
                     "shape": bodies.global_shape(body).copy(),
                     "local": bodies.baked(body.Shape).copy(),
+                    "made_by": taken_over.origins(body),
                     "inside": [
                         (c.Name, c.Label, App.Placement(c.Placement))
                         for c in design_insert._chain(body)

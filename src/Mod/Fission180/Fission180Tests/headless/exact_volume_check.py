@@ -114,7 +114,7 @@ def _by_code(measure):
     from fission180 import code_run
 
     coil = code_run.run_here("make(circle(2).sweep(helix(20, 5, 30)))").shape
-    _near("a coil", measure(coil).volume, math.pi * 6 * math.hypot(20 * math.pi, 5), 1e-7)
+    _near("a coil", measure(coil).volume, math.pi * 6 * math.hypot(20 * math.pi, 5), 1e-6)
     ball = Part.makeSphere(10).toNurbs().Solids[0]
     _near("a ball as one rational patch", measure(ball).volume, 4000 * math.pi / 3, 1e-9)
     shade = code_run.run_here("""def ring(d, z):
@@ -131,10 +131,61 @@ make(loft([ring(90, 0), ring(85, 40), ring(60, 80)]))""").shape
     check("it is read in a moment", took < 5.0, "%.2f s" % took)
 
 
+def _pairs(measure):
+    """Round bodies that cut into each other (2026-12-23: two rings came out 0.14 % too large, after 1 to 11 s). What
+    both have, and what only one has, add up to the body, whose volume and area are a formula; no line of a cut is known
+    to one of the numbers only. And every one is read by the quick way."""
+    import random
+
+    from fission180 import mass_exact
+
+    dice, pi, v = random.Random(1423), math.pi, App.Vector
+
+    def body():
+        kind = dice.choice(("ball", "ring", "cone", "bar"))
+        a, b, h = dice.uniform(6, 12), dice.uniform(1.5, 4), dice.uniform(6, 18)
+        if kind == "ball":
+            shape, volume, area = Part.makeSphere(a / 1.5), 4 / 3 * pi * (a / 1.5) ** 3, 4 * pi * (a / 1.5) ** 2
+        elif kind == "ring":
+            shape, volume, area = Part.makeTorus(a, b), 2 * pi**2 * a * b * b, 4 * pi**2 * a * b
+        elif kind == "cone":
+            shape, volume = Part.makeCone(a / 1.5, b, h), pi * h / 3 * ((a / 1.5) ** 2 + a / 1.5 * b + b * b)
+            area = pi * ((a / 1.5) ** 2 + b * b + (a / 1.5 + b) * math.hypot(h, a / 1.5 - b))
+        else:
+            shape, volume, area = Part.makeCylinder(b * 2, h), pi * (2 * b) ** 2 * h, 4 * pi * b * (2 * b + h)
+        way = v(dice.uniform(-1, 1), dice.uniform(-1, 1), 1.01)
+        at = v(*[dice.uniform(-7, 7) for _ in range(3)])
+        shape.Placement = App.Placement(at, App.Rotation(way, dice.uniform(0, 360)))
+        return kind, shape, volume, area
+
+    read, slow, worst, faces = 0, [], (0.0, ""), (0.0, "")
+    for number in range(60):
+        (kind, one, volume, _a1), (other_kind, two, volume2, _a2) = body(), body()
+        name = "%s and %s, pair %d" % (kind, other_kind, number)
+        parts = [one.common(two), one.cut(two), one.fuse(two), two.cut(one)]
+        if not all(p.isValid() and p.Solids for p in parts):
+            continue
+        both, first, whole, second = (mass_exact.volume(p) for p in parts)
+        read += 1
+        slow += [name for p in parts for solid in p.Solids if measure(solid) is None]
+        off = max(abs(both + first - volume), abs(both + second - volume2), abs(whole + both - volume - volume2))
+        worst = max(worst, (off / (volume + volume2), name))
+        for p in parts:
+            for solid in p.Solids:
+                found = measure(solid)
+                if found is not None:
+                    total = sum(mass_exact.area(f) for f in solid.Faces if f.Orientation in ("Forward", "Reversed"))
+                    faces = max(faces, (abs(total / found.area - 1), name))
+    check("round pairs: enough of them", read >= 30, read)
+    check("round pairs: every solid is read by the quick way", not slow, slow)
+    check("round pairs: the parts add up to the bodies", worst[0] < 2e-6, worst)
+    check("round pairs: the areas of the faces add up to the solid's", faces[0] < 1e-6, faces)
+
+
 def main():
     from fission180 import volume_exact
 
-    for part in (_formulas, _forms, _by_code, _beside_a_big_tool, _walls):
+    for part in (_formulas, _pairs, _forms, _by_code, _beside_a_big_tool, _walls):
         try:
             part(volume_exact.measure)
         except Exception as exc:

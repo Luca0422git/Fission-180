@@ -16,6 +16,10 @@ part -= cylinder(5, 6).move(x=-w / 2 + 6).repeat(n, x=(w - 12) / (n - 1))
 make(part)"""
 
 
+LID = """w, d, h = body("Strip").size()
+make(box(w + 8, d + 8, 2).move(z=h))"""
+
+
 def _strip(width, holes, less=0.0):
     wanted = 6 * (40 * width - holes * 6.25 * math.pi) - less
 
@@ -57,6 +61,22 @@ SESSION = [
     {"tool": "code_part", "args": {"code": "make(cylinder(3, 40).move(y=100))", "operation": "cut"}, "expect": "error"},
     {"tool": "undo", "args": {}},
     {"tool": "code_part", "args": {"step": "$code_strip", "values": {"holes": 4}}, "check": _strip(80, 4)},
+    # a program that looks at the strip (60 x 40 x 6): a lid 4 mm wider all round; it follows, and says what is not there
+    {"tool": "code_part", "args": {"code": "make(body('Strap'))"}, "expect": "error", "contains": ["Strap", "Strip"]},
+    {"tool": "code_part", "args": {"code": LID, "name": "Lid"}, "save": "code_lid",
+     "contains": ["It looks at body Strip", "88 x 48 x 2 mm"]},
+    {"tool": "code_part", "args": {"step": "$code_strip", "values": {"width": 100}}, "check": _strip(100, 4)},
+    {"tool": "get_step", "args": {"step": "$code_lid"}, "contains": ["looks_at", "body Strip"]},
+    {"tool": "physical_properties", "args": {}, "contains": ["10368"]},  # (108 x 48 x 2)
+    {"tool": "code_part", "args": {"step": "$code_strip", "values": {"width": 80}}, "check": _strip(80, 4)},
+    # an OpenSCAD file: 20 x 20 x 5 with a hole of 4 mm; hull is not read, and said
+    {"tool": "code_part", "args": {"scad": "difference() { cube([20, 20, 5]); translate([10, 10, -1]) cylinder(h=7, d=4); "
+                                           "hull() cube(1); }", "name": "Tile", "save_as": "Test tile"},
+     "contains": ["1937.17 mm3", "line 1: hull", "Saved as Test tile"]},
+    {"tool": "code_part", "args": {"scad": "cube([1, 2, 3)"}, "expect": "error", "contains": ["line 1", "OpenSCAD"]},
+    {"tool": "code_part", "args": {"saved": "Test tile", "check": True}, "contains": ["1937.17 mm3"]},
+    {"tool": "code_part", "args": {"saved": "No such"}, "expect": "error", "contains": ["Test tile"]},
+    {"tool": "undo", "args": {}},
     # a parameter called as a value of the program is another thing: said, with how to tie them; tied, it drives it
     {"tool": "set_parameter", "args": {"name": "holes", "value": 3, "unit": ""},
      "contains": ["a value of its own called holes (4)", "ties them together"]},

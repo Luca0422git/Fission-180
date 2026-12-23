@@ -110,7 +110,7 @@ def qss(p, frames, fonts, translucent):
     padding: 1px 6px; text-transform: uppercase; }}
 #Fission180Ribbon QToolButton[role="group"]:hover, #Fission180Ribbon QToolButton[role="group"]:pressed,
 #Fission180Ribbon QToolButton[role="group"][open="true"] {{ background: {selected_fill}; color: {primary_hot}; }}
-#Fission180Ribbon QToolButton[role="workspace"] {{ background: transparent; color: {primary_hot};
+#Fission180Ribbon QToolButton[role="workspace"] {{ background: transparent; color: {bright};
     font-weight: bold; font-size: {ws_px}px; padding: 0px {ws_pad}px; letter-spacing: {ws_spacing}px;
     {display_rule} {workspace_frame} }}
 #Fission180Ribbon QToolButton[role="workspace"]:hover {{ background: {hover_glow}; color: {bright}; }}

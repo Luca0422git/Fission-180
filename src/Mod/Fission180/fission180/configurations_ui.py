@@ -18,9 +18,9 @@ from . import configurations_core as core
 from . import configurations_more as more
 from . import configurations_repair, configurations_repair_ui
 from . import configurations_rows_ui, configurations_series_ui, configurations_sheet_ui
-from . import parameters_complete
+from . import parameters_complete, shortcuts
 from . import ui_icon, ui_icon_path, warn
-from .compat import QtCore, QtWidgets
+from .compat import QtCore, QtGui, QtWidgets
 from .parameters_ui import ERROR_STYLE
 from .number_box import WholeBox
 from .progress_window import ProgressWindow
@@ -480,6 +480,11 @@ class ConfigurationTable(QtWidgets.QDialog):
         self.along = {}
         self._gate = doc_epoch.Gate()
         self._choices = {}
+        # (the table has the keyboard: the design's own Ctrl+Z and Ctrl+Y did nothing here)
+        keys = shortcuts.current_map()
+        for command in ("Std_Undo", "Std_Redo"):
+            shortcut = QtGui.QShortcut(QtGui.QKeySequence(keys.get(command) or ""), self)
+            shortcut.activated.connect(lambda name=command: self._step(name))
         layout = QtWidgets.QVBoxLayout(self)
         head = QtWidgets.QHBoxLayout()
         self.count = WholeBox()
@@ -567,6 +572,13 @@ class ConfigurationTable(QtWidgets.QDialog):
         self.timer.start()
         self.reload()
 
+    def _step(self, command):
+        """Undo or Redo pressed in the table: the design's."""
+        try:
+            Gui.runCommand(command, 0)
+        except Exception as exc:
+            warn("configurations: %s: %s" % (command, exc))
+
     def _button(self, row, text, tip, fn):
         button = QtWidgets.QPushButton(text)
         button.setObjectName("Fission180Configuration" + text.replace(" ", "").strip("."))
@@ -600,6 +612,11 @@ class ConfigurationTable(QtWidgets.QDialog):
         return [self.themes.widget(i) for i in range(self.themes.count())]
 
     def reload(self, force=False):
+        from .taskui import _doc_alive
+
+        if not _doc_alive(self.doc):  # (the design closed: Check All, stopped by that, asks for this once more)
+            self.close()
+            return
         table = conf.load(self.doc)
         if table is None:  # (Undo took Create Configured Design back)
             self.close()
@@ -611,6 +628,8 @@ class ConfigurationTable(QtWidgets.QDialog):
         self._shown = shown
         self._choices = {}
         self.along = conf.off_along(self.doc, table)
+        if conf.behind_words(table):
+            self.say(conf.behind_words(table))
         self.setWindowTitle("Configuration Table: %s" % self.doc.Label)
         self.marks = self.checker.marks() if self.checker is not None else {}
         self.top.fill(table)
@@ -632,11 +651,11 @@ class ConfigurationTable(QtWidgets.QDialog):
         self.series_button.setEnabled(bool(core.places(table)))
         if not table["columns"]:
             text = (
-                "Each row is one variant of this design. Next: Configure..., to tick what differs between "
-                "them (a size, a step on or off, the material)."
+                "Each row is one variant of this design. Now press Configure... and tick what "
+                "differs between them (a size, a step on or off, the material)."
             )
         elif len(table["rows"]) < 2:
-            text = "Next: Add Configurations, for a second variant; then type its values in its row."
+            text = "Now press Add Configurations for a second variant, and type its values in its row."
         else:
             text = "Click in front of a row to make the design that variant."
         self.next.setText(text)
@@ -797,7 +816,10 @@ class ConfigureDialog(QtWidgets.QDialog):
                     self.tree, [entry["group"]]
                 )
                 group.setFlags(QtCore.Qt.ItemIsEnabled)
-            item = QtWidgets.QTreeWidgetItem(group, [entry["label"]])
+            text = entry["label"]
+            if entry.get("now"):  # (two sizes of one sketch are told apart by their values)
+                text += ": %s" % entry["now"]
+            item = QtWidgets.QTreeWidgetItem(group, [text])
             column = have.get(core.key_of(aspect))
             item.setData(0, ROW, aspect)
             item.setData(0, COLUMN, column)

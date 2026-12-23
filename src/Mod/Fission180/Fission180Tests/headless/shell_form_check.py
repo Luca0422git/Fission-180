@@ -13,7 +13,7 @@ import random
 import FreeCAD as App
 import Part
 
-from fission180 import form_brep, shelling
+from fission180 import form_brep, shelling, split
 from fission180 import form_cage as fc
 
 CHECKS = []
@@ -35,8 +35,52 @@ def _mouse():
     return solid.makeFillet(ROUND, flat.Edges).Solids[0]
 
 
+def _halves():
+    """A game controller's lower half: a form cut in two where its sides are upright."""
+    cage = fc.box(140, 80, 40, (4, 2, 2))
+    middle = (cage.points[:, 2].min() + cage.points[:, 2].max()) / 2
+    for point in cage.points:
+        if abs(point[2] - middle) < 1e-6 and abs(point[0]) > 69 and point[1] == cage.points[:, 1].min():
+            point[1] -= 30
+    solid = form_brep.build(cage).shape
+    solid = solid.Solids[0]
+    box = solid.BoundBox
+    plane = Part.makePlane(400, 400, App.Vector(-200, -200, (box.ZMin + box.ZMax) / 2))
+    return split.split_shape(solid, plane)
+
+
+def _off(shape, mesh_at):
+    """How far the middles of the triangles (asked for: within mesh_at) are from the faces they belong to."""
+    from fission180 import export
+
+    mesh, worst = export.mesh_of(shape, segments=True, level="Custom", surface=mesh_at, normal=15), 0.0
+    points, rows = mesh.Topology
+    for number, face in enumerate(shape.Faces):
+        if not hasattr(face.Surface, "NbUPoles"):
+            continue
+        for row in list(mesh.getSegment(number))[::7]:
+            at = (points[rows[row][0]] + points[rows[row][1]] + points[rows[row][2]]) / 3
+            worst = max(worst, (face.Surface.value(*face.Surface.parameter(at)) - at).Length)
+    return worst
+
+
+def _controller():
+    """The kernel's thick solid, tried first, left corners of the part it was given 6 mm loose: every mesh of the part
+    and of its shell was then up to 0.6 mm off."""
+    for part in _halves():
+        flat = max(range(len(part.Faces)), key=lambda n: isinstance(part.Faces[n].Surface, Part.Plane))
+        shelling.needs_own_feature(["Face%d" % (flat + 1)], {"inside": 2.0}, part)
+        wall = shelling.build(part, ["Face%d" % (flat + 1)], {"inside": 2.0})
+        for what, shape in (("half", part), ("its shell", wall)):
+            loose = max(v.Tolerance for v in shape.Vertexes)
+            _print(loose < 1e-3, "controller, %s: its corners are exact (%g)" % (what, loose))
+            off = _off(shape, 0.05)
+            _print(off < 0.06, "controller, %s: triangles within 0.05 mm (%.3f)" % (what, off))
+
+
 def main():
     try:
+        _controller()
         solid = _mouse()
         number = min(range(len(solid.Faces)), key=lambda n: solid.Faces[n].CenterOfMass.z)
         opening = "Face%d" % (number + 1)

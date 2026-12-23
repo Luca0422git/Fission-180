@@ -217,6 +217,23 @@ def table_and_sizes():
     near(doc.getObject("Pocket").Shape.Volume, 24 * 12 * 5 - 80, "works after opening")
 
 
+def what_fails_is_told_once():
+    """A sketch with a size of 0: the sketch says it. The Extrude made from it is not blamed as well ("a curve
+    was deleted" was no help: nobody had deleted one)."""
+    doc, _block, _second = design()
+    conf.create(doc)
+    (width,) = conf.add_columns(doc, [conf.aspect_for(doc, "parameter", name="width")])
+    first = rows(doc)[0]["id"]
+    (none,) = conf.add_rows(doc)
+    conf.set_cell(doc, none, width, "3 mm - 3 mm")
+    words = conf.activate(doc, none)
+    check("Sketch 1: " in words and "more than 0" in words, "the sketch says its size is 0", words)
+    check("Extrude" not in words, "the Extrudes that follow from it are not blamed", words)
+    check(conf.activate(doc, first) == "", "back to the first: nothing fails", conf.problems(doc))
+    sizes = [e for e in conf.aspects(doc) if e["aspect"]["kind"] == "model" and e["aspect"]["object"] == "Cut"]
+    check(sizes and all(e["now"] for e in sizes), "Configure shows each size's value", sizes)
+
+
 def suppression():
     doc, block, second = design("Plates")
     conf.create(doc)
@@ -1186,7 +1203,7 @@ def tabulated():
 
 
 def main():
-    for part in (table_and_sizes, suppression, looks, themes, inserted, joints_of_a_body_that_comes_and_goes, linked_material, material_of_a_component, exported, drawn, by_ai, edited_into_another_kind, assembly_rows, rules, tabulated, undo_across_switches, sketch_sizes_and_counts, copies_and_circles):
+    for part in (table_and_sizes, what_fails_is_told_once, suppression, looks, themes, inserted, joints_of_a_body_that_comes_and_goes, linked_material, material_of_a_component, exported, drawn, by_ai, edited_into_another_kind, assembly_rows, rules, tabulated, undo_across_switches, sketch_sizes_and_counts, copies_and_circles):
         try:
             part()
         except Exception as exc:

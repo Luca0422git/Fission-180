@@ -7716,6 +7716,58 @@
    "is_error": false
   }
  },
+ "set_study_material#2": {
+  "setup": "sim_study",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "geometry": [
+      {
+       "rect": [
+        0,
+        0,
+        60,
+        40
+       ],
+       "name": "base"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch1",
+     "distance": 10
+    }
+   },
+   {
+    "tool": "create_study",
+    "args": {}
+   }
+  ],
+  "args": {
+   "body": "Extrude1",
+   "material": "petg",
+   "printed": {
+    "infill": 30,
+    "walls": 4
+   }
+  },
+  "note": "printed in PETG with 30 % infill and 4 walls: an estimate",
+  "answer": {
+   "text": "Done: Body1 is PET-Generic, 3D-printed, 30 % in Study 1 - Static Stress (units MPa, kg/m3).\n{\"material\":\"PET-Generic, 3D-printed, 30 %\",\n\"from\":\"this study\",\n\"youngs_mpa\":807.516707,\n\"poisson\":0.36000001430511475,\n\"density\":714.188972,\n\"yield_mpa\":21.689434,\n\"ultimate_mpa\":13.400478,\n\"printed\":{\"infill\":30,\"walls\":4,\"line_width\":0.45,\"layers\":5,\"layer_height\":0.2,\"direction\":[0,0,1],\"solid_share\":0.311,\"across_layers\":{\"stiffness\":0.8,\"strength\":0.38}},\n\"estimate\":\"The values are the body's average along its layers, from published tests of other prints; across_layers: times these. Sources: Prusament PLA and PETG data sheets; Materials 2025, 18, 3262 (PLA at 25 to 100 % infill); Biomimetics 2026, 11, 774 (PLA gyroid); CNC Kitchen (layer adhesion); Gibson and Ashby, Cellular Solids.\",\n\"safety_basis\":\"yield\"}",
+   "is_error": false
+  }
+ },
  "study_settings#1": {
   "setup": "sim_study",
   "setup_calls": [
@@ -8126,7 +8178,7 @@
   },
   "note": "three results and the verdict",
   "answer": {
-   "text": "Lowest safety factor 1.27 at (6.121, 26.13, 10) mm on Body1: below 2. The supports carry 2000 N in all (0, 0, 2000): that must be the load you meant.\n{\"study\":\"Study 1 - Static Stress\",\n\"id\":\"SimStudy\",\n\"type\":\"static_stress\",\n\"solved\":true,\n\"out_of_date\":false,\n\"verdict\":\"Lowest safety factor 1.27 at (6.121, 26.13, 10) mm on Body1: below 2.\",\n\"safety\":{\"lowest\":1.2682905880492759,\"at\":[6.121,26.1309,10],\"body\":\"Body1\",\"target\":2},\n\"results\":{\"safety\":{\"title\":\"Safety Factor\",\"unit\":\"\",\"min\":1.2682905880492759,\"min_at\":[6.121,26.1309,10],\"max\":15,\"max_at\":[60,0,0]},\n\"von_mises\":{\"title\":\"Stress: Von Mises\",\"unit\":\"MPa\",\"min\":0.8704580045044562,\"min_at\":[0,26.5958,5.0118],\"max\":163.21180804343996,\"max_at\":[6.121,26.1309,10]},\n\"displacement\":{\"title\":\"Displacement: Total\",\"unit\":\"mm\",\"min\":0,\"min_at\":[0,0,0],\"max\":0.21201575620458465,\"max_at\":[60,20,0]}},\n\"bodies\":{\"Body1\":{\"basis\":\"yield\",\"displacement_max\":0.21201575620458465,\"material\":\"Steel-Generic\",\"name\":\"Body\",\"safety_min\":1.2682905880492759,\"strength\":207,\"von_mises_max\":163.21180804343996}},\n\"reactions\":{\"Fixed 1\":{\"middle\":[0,20,5],\n\"moment\":[0.0026251580844700584,-120000.00018328488,0.0019896238682122203],\n\"origin\":[39999.99714665814,-120000.00030278492,0.0024676238681422547],\n\"total\":1999.9997520000024,\n\"x\":-2.3900000201138027e-05,\n\"y\":0.00010369999988313339,\n\"z\":1999.9997519999997}},\n\"loads_total\":[0,0,-2000],\n\"loads_arrived\":true,\n\"mesh\":{\"elements\":528,\"largest\":13.167346157534286,\"mesher\":\"gmsh\",\"nodes\":1137,\"order\":\"parabolic\",\"over_limit\":0,\"size\":7.280109889280518,\"smallest\":4.296612122541806,\"worst_aspect\":5.295692544936329},\n\"safety_basis\":\"yield\",\n\"notes\":[],\n\"units\":\"mm, N, MPa\",\n\"solver\":{\"Mesh\":{\"Nodes\":\"1,137\",\n\"Degrees of freedom\":\"3,411\",\n\"Elements\":\"528\",\n\"Element order\":\"Parabolic (10-node tetrahedra)\",\n\"Element size\":\"7.28 mm\",\n\"Smallest element edge\":\"4.297 mm\",\n\"Largest element edge\":\"13.17 mm\",\n\"Worst aspect ratio\":\"5.3\",\n\"Elements over the aspect ratio limit\":\"0\",\n\"Mesher\":\"Gmsh\"}},\n\"solve_seconds\":0.5,\n\"worth\":{\"peak_at_support\":null,\"peak_in_sharp_corner\":false,\"supports_carry\":{\"total_n\":1999.9997520000024,\"xyz_n\":[-2.3900000201138027e-05,0.00010369999988313339,1999.9997519999997]}}}",
+   "text": "Lowest safety factor 1.27 at (6.121, 26.13, 10) mm on Body1: below 2. The supports carry 2000 N in all (0, 0, 2000): that must be the load you meant.\n{\"study\":\"Study 1 - Static Stress\",\n\"id\":\"SimStudy\",\n\"type\":\"static_stress\",\n\"solved\":true,\n\"out_of_date\":false,\n\"verdict\":\"Lowest safety factor 1.27 at (6.121, 26.13, 10) mm on Body1: below 2.\",\n\"safety\":{\"lowest\":1.2682905880492759,\"at\":[6.121,26.1309,10],\"body\":\"Body1\",\"target\":2},\n\"results\":{\"safety\":{\"title\":\"Safety Factor\",\"unit\":\"\",\"min\":1.2682905880492759,\"min_at\":[6.121,26.1309,10],\"max\":15,\"max_at\":[60,0,0]},\n\"von_mises\":{\"title\":\"Stress: Von Mises\",\"unit\":\"MPa\",\"min\":0.8704580045044562,\"min_at\":[0,26.5958,5.0118],\"max\":163.21180804343996,\"max_at\":[6.121,26.1309,10]},\n\"displacement\":{\"title\":\"Displacement: Total\",\"unit\":\"mm\",\"min\":0,\"min_at\":[0,0,0],\"max\":0.21201575620458465,\"max_at\":[60,20,0]}},\n\"bodies\":{\"Body1\":{\"basis\":\"yield\",\"displacement_max\":0.21201575620458465,\"material\":\"Steel-Generic\",\"name\":\"Body\",\"safety_min\":1.2682905880492759,\"strength\":207,\"von_mises_max\":163.21180804343996}},\n\"reactions\":{\"Fixed 1\":{\"middle\":[0,20,5],\n\"moment\":[0.0026251580844700584,-120000.00018328488,0.0019896238682122203],\n\"origin\":[39999.99714665814,-120000.00030278492,0.0024676238681422547],\n\"total\":1999.9997520000024,\n\"x\":-2.3900000201138027e-05,\n\"y\":0.00010369999988313339,\n\"z\":1999.9997519999997}},\n\"loads_total\":[0,0,-2000],\n\"loads_arrived\":true,\n\"mesh\":{\"elements\":528,\"largest\":13.167346157534286,\"mesher\":\"gmsh\",\"nodes\":1137,\"order\":\"parabolic\",\"over_limit\":0,\"size\":7.280109889280518,\"smallest\":4.296612122541806,\"worst_aspect\":5.295692544936329},\n\"safety_basis\":\"yield\",\n\"notes\":[],\n\"units\":\"mm, N, MPa\",\n\"solver\":{\"Mesh\":{\"Nodes\":\"1,137\",\n\"Degrees of freedom\":\"3,411\",\n\"Elements\":\"528\",\n\"Element order\":\"Parabolic (10-node tetrahedra)\",\n\"Element size\":\"7.28 mm\",\n\"Smallest element edge\":\"4.297 mm\",\n\"Largest element edge\":\"13.17 mm\",\n\"Worst aspect ratio\":\"5.3\",\n\"Elements over the aspect ratio limit\":\"0\",\n\"Mesher\":\"Gmsh\"}},\n\"solve_seconds\":0.7,\n\"worth\":{\"peak_at_support\":null,\"peak_in_sharp_corner\":false,\"supports_carry\":{\"total_n\":1999.9997520000024,\"xyz_n\":[-2.3900000201138027e-05,0.00010369999988313339,1999.9997519999997]}}}",
    "is_error": false
   }
  },
@@ -8303,7 +8355,119 @@
   },
   "note": "the temperatures of a Thermal study, and where the heat goes",
   "answer": {
-   "text": "The temperatures go from 74.89 °C to 80 °C. 3.39 W go in and out again, through Convection 1.\n{\"study\":\"Study 1 - Thermal\",\n\"id\":\"SimStudy\",\n\"type\":\"thermal\",\n\"solved\":true,\n\"out_of_date\":false,\n\"verdict\":\"The temperatures go from 74.89 °C to 80 °C. 3.39 W go in and out again, through Convection 1.\",\n\"heat\":{\"into_w\":3.3934,\"out_w\":3.3934,\"adds_up\":true,\"loads\":[{\"load\":\"Applied Temperature 1\",\"kind\":\"applied_temperature\",\"watts\":3.3934},{\"load\":\"Convection 1\",\"kind\":\"convection\",\"watts\":-3.3934}]},\n\"units\":\"°C, kW/m2, °C/mm, W\",\n\"results\":{\"temperature\":{\"title\":\"Temperature\",\"unit\":\"°C\",\"min\":74.894,\"min_at\":[60,0,10],\"max\":80,\"max_at\":[0,0,0]}},\n\"bodies\":{\"Body1\":{\"conductivity\":50,\"heat_flux_max\":10.377300000000808,\"material\":\"Steel-Generic\",\"name\":\"Body\",\"temperature_max\":80,\"temperature_min\":74.894}},\n\"mesh\":{\"elements\":528,\"largest\":13.167346157534286,\"mesher\":\"gmsh\",\"nodes\":1137,\"order\":\"parabolic\",\"over_limit\":0,\"size\":7.280109889280518,\"smallest\":4.296612122541806,\"worst_aspect\":5.295692544936329},\n\"notes\":[],\n\"solve_seconds\":0.3}",
+   "text": "The temperatures go from 74.89 °C to 80 °C. 3.39 W go in, and leave again through Convection 1.\n{\"study\":\"Study 1 - Thermal\",\n\"id\":\"SimStudy\",\n\"type\":\"thermal\",\n\"solved\":true,\n\"out_of_date\":false,\n\"verdict\":\"The temperatures go from 74.89 °C to 80 °C. 3.39 W go in, and leave again through Convection 1.\",\n\"heat\":{\"into_w\":3.3934,\"out_w\":3.3934,\"adds_up\":true,\"loads\":[{\"load\":\"Applied Temperature 1\",\"kind\":\"applied_temperature\",\"watts\":3.3934},{\"load\":\"Convection 1\",\"kind\":\"convection\",\"watts\":-3.3934}]},\n\"units\":\"°C, kW/m2, °C/mm, W\",\n\"results\":{\"temperature\":{\"title\":\"Temperature\",\"unit\":\"°C\",\"min\":74.894,\"min_at\":[60,0,10],\"max\":80,\"max_at\":[0,0,0]}},\n\"bodies\":{\"Body1\":{\"conductivity\":50,\"heat_flux_max\":10.377300000000808,\"material\":\"Steel-Generic\",\"name\":\"Body\",\"temperature_max\":80,\"temperature_min\":74.894}},\n\"mesh\":{\"elements\":528,\"largest\":13.167346157534286,\"mesher\":\"gmsh\",\"nodes\":1137,\"order\":\"parabolic\",\"over_limit\":0,\"size\":7.280109889280518,\"smallest\":4.296612122541806,\"worst_aspect\":5.295692544936329},\n\"notes\":[],\n\"solve_seconds\":0.3}",
+   "is_error": false
+  }
+ },
+ "study_results#4": {
+  "setup": "sim_soon_solved",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "geometry": [
+      {
+       "rect": [
+        0,
+        0,
+        60,
+        40
+       ],
+       "name": "base"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch1",
+     "distance": 10
+    }
+   },
+   {
+    "tool": "create_study",
+    "args": {
+     "type": "thermal"
+    }
+   },
+   {
+    "tool": "add_load",
+    "args": {
+     "kind": "applied_temperature",
+     "on": [
+      {
+       "face": {
+        "normal": [
+         -1,
+         0,
+         0
+        ],
+        "count": 1
+       }
+      }
+     ],
+     "options": {
+      "temperature": 80
+     }
+    }
+   },
+   {
+    "tool": "add_load",
+    "args": {
+     "kind": "convection",
+     "on": [
+      {
+       "face": {
+        "normal": [
+         0,
+         0,
+         1
+        ],
+        "count": 1
+       }
+      }
+     ],
+     "options": {
+      "film": 25,
+      "ambient": 20
+     }
+    }
+   },
+   {
+    "tool": "solve_study",
+    "args": {}
+   },
+   {
+    "tool": "study_settings",
+    "args": {
+     "heat_over_time": {
+      "duration": 600,
+      "moments": 6
+     }
+    }
+   },
+   {
+    "tool": "solve_study",
+    "args": {}
+   }
+  ],
+  "args": {
+   "results": [
+    "temperature"
+   ],
+   "reaches": 60
+  },
+  "note": "a Thermal study solved with heat over time: when it gets to 60 °C",
+  "answer": {
+   "text": "After 10 min the temperatures go from 74.64 °C to 80 °C. It has settled after about 8 min 20 s. Since the start it has taken up 5.35 kJ of heat. The first place reaches 60 °C at once, all of it after 2 min 50 s.\n{\"study\":\"Study 1 - Thermal\",\n\"id\":\"SimStudy\",\n\"type\":\"thermal\",\n\"solved\":true,\n\"out_of_date\":false,\n\"verdict\":\"After 10 min the temperatures go from 74.64 °C to 80 °C. It has settled after about 8 min 20 s. Since the start it has taken up 5.35 kJ of heat. The first place reaches 60 °C at once, all of it after 2 min 50 s.\",\n\"heat\":{\"into_w\":3.526,\n\"out_w\":3.526,\n\"adds_up\":true,\n\"loads\":[{\"load\":\"Applied Temperature 1\",\"kind\":\"applied_temperature\",\"watts\":3.526},{\"load\":\"Convection 1\",\"kind\":\"convection\",\"watts\":-3.3838},{\"load\":\"The model itself\",\"kind\":\"stored\",\"watts\":-0.14229}]},\n\"units\":\"°C, kW/m2, °C/mm, W\",\n\"time_s\":600,\n\"moments\":[\n{\"s\":0,\"min\":20,\"max\":80},\n{\"s\":100,\"min\":46.624,\"max\":80},\n{\"s\":200,\"min\":63.785,\"max\":80},\n{\"s\":300,\"min\":70.536,\"max\":80},\n{\"s\":400,\"min\":73.194,\"max\":80},\n{\"s\":500,\"min\":74.236,\"max\":80},\n{\"s\":600,\"min\":74.642,\"max\":80}],\n\"settled\":true,\n\"settles_after_s\":500,\n\"reaches\":{\"temperature\":60,\"first_place_s\":0,\"everywhere_s\":170.2},\n\"results\":{\"temperature\":{\"title\":\"Temperature\",\"unit\":\"°C\",\"min\":74.642,\"min_at\":[60,0,10],\"max\":80,\"max_at\":[0,0,0]}},\n\"bodies\":{\"Body1\":{\"conductivity\":50,\"heat_flux_max\":10.70850000000078,\"material\":\"Steel-Generic\",\"name\":\"Body\",\"temperature_max\":80,\"temperature_min\":74.642}},\n\"mesh\":{\"elements\":528,\"largest\":13.167346157534286,\"mesher\":\"gmsh\",\"nodes\":1137,\"order\":\"parabolic\",\"over_limit\":0,\"size\":7.280109889280518,\"smallest\":4.296612122541806,\"worst_aspect\":5.295692544936329},\n\"notes\":[],\n\"solve_seconds\":2.7}",
    "is_error": false
   }
  },
@@ -12670,7 +12834,7 @@
   "args": {},
   "note": "the mesh, without solving",
   "answer": {
-   "text": "Done: Study 1 - Static Stress meshed (took 0.1 s): 1137 nodes, 528 elements, element edges 4.297 to 13.17 mm.\n{\"study\":\"Study 1 - Static Stress\",\n\"id\":\"SimStudy\",\n\"mesh\":{\"elements\":528,\"largest\":13.17,\"mesher\":\"gmsh\",\"nodes\":1137,\"order\":\"parabolic\",\"over_limit\":0,\"sampled\":false,\"size\":7.28,\"smallest\":4.297,\"worst_aspect\":5.296},\n\"seconds\":0.1,\n\"shown\":false}",
+   "text": "Done: Study 1 - Static Stress meshed (took 0.2 s): 1137 nodes, 528 elements, element edges 4.297 to 13.17 mm.\n{\"study\":\"Study 1 - Static Stress\",\n\"id\":\"SimStudy\",\n\"mesh\":{\"elements\":528,\"largest\":13.17,\"mesher\":\"gmsh\",\"nodes\":1137,\"order\":\"parabolic\",\"over_limit\":0,\"sampled\":false,\"size\":7.28,\"smallest\":4.297,\"worst_aspect\":5.296},\n\"seconds\":0.2,\n\"shown\":false}",
    "is_error": false
   }
  },
@@ -18005,6 +18169,50 @@
    "is_error": false
   }
  },
+ "code_part#2": {
+  "setup": "plate",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "geometry": [
+      {
+       "rect": [
+        0,
+        0,
+        60,
+        40
+       ],
+       "name": "base"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch1",
+     "distance": 10
+    }
+   }
+  ],
+  "args": {
+   "code": "plate = body(\"Body1\")\nw, d, h = plate.size()\nx, y, z = plate.center()\nlid = box(w + 6, d + 6, h + 2).move(x=x, y=y)\nmake(lid - box(w + 0.4, d + 0.4, h).move(x=x, y=y))",
+   "name": "Cover"
+  },
+  "note": "a cover for a body that is there: 3 mm wider all round, 0.2 mm play; it follows when the body changes",
+  "answer": {
+   "text": "Done: AI: Code. Its id is 'Code1'. The program's part: 12030.4 mm3, 66 x 46 x 12 mm, 11 faces, its lowest corner at (-3, -3, 0). It looks at body Body1: when that changes, the program runs again. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm from (0, 0, 0); Cover: 12030.4 mm3, 66 x 46 x 12 mm from (-3, -3, 0).",
+   "is_error": false
+  }
+ },
  "mesh_section_sketch#1": {
   "setup": "mesh_plate",
   "setup_calls": [
@@ -18248,8 +18456,220 @@
   },
   "note": "sunlight, turned 40 degrees, seen through a long lens",
   "answer": {
-   "text": "Done: environment, rotation, camera, focal_length changed.\n{\"environment\":\"day\",\"rotation\":40,\"brightness\":100,\"background\":\"color\",\"color\":\"#ffffff\",\"ground\":true,\"reflections\":false,\"camera\":\"perspective\",\"focal_length\":85,\"exposure\":0,\"aspect\":\"view\"}",
+   "text": "Done: environment, rotation, camera, focal_length changed.\n{\"environment\":\"day\",\n\"rotation\":40,\n\"brightness\":100,\n\"background\":\"color\",\n\"color\":\"#ffffff\",\n\"ground\":true,\n\"reflections\":false,\n\"camera\":\"perspective\",\n\"focal_length\":85,\n\"exposure\":0,\n\"blur\":false,\n\"f_number\":5.6,\n\"focus\":[],\n\"aspect\":\"view\",\n\"relief\":true,\n\"lamps\":[],\n\"picture\":\"\"}",
    "is_error": false
+  }
+ },
+ "render_lamp#1": {
+  "setup": "plate_boss",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "geometry": [
+      {
+       "rect": [
+        0,
+        0,
+        60,
+        40
+       ],
+       "name": "base"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch1",
+     "distance": 10
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "offset": 10,
+     "geometry": [
+      {
+       "circle": [
+        10,
+        20,
+        5
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch2",
+     "distance": 5
+    }
+   }
+  ],
+  "args": {
+   "action": "add",
+   "kind": "spot",
+   "azimuth": 60,
+   "elevation": 35,
+   "angle": 30,
+   "brightness": 150
+  },
+  "note": "a spot from the right, half as bright again as white paper needs",
+  "answer": {
+   "text": "Added Spot.\n{\"lamps\":[{\"name\":\"Spot\",\"kind\":\"spot\",\"at\":[30,20,7.5],\"azimuth\":60,\"elevation\":35,\"distance\":130,\"width\":59,\"height\":59,\"size\":5.5,\"angle\":30,\"brightness\":150,\"color\":\"#ffffff\",\"on\":true}]}",
+   "is_error": false
+  }
+ },
+ "render_turntable#1": {
+  "setup": "plate_boss",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "geometry": [
+      {
+       "rect": [
+        0,
+        0,
+        60,
+        40
+       ],
+       "name": "base"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch1",
+     "distance": 10
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "offset": 10,
+     "geometry": [
+      {
+       "circle": [
+        10,
+        20,
+        5
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch2",
+     "distance": 5
+    }
+   }
+  ],
+  "args": {
+   "only_time": true,
+   "view": "iso",
+   "width": 320,
+   "height": 240,
+   "quality": "draft"
+  },
+  "note": "how long 36 small pictures of the plate turning would take: asked before making them",
+  "answer": {
+   "text": "It would take about 4 minutes.\n{\"pictures\":36,\"seconds\":236.7,\"seconds_each\":6.57}",
+   "is_error": false
+  }
+ },
+ "canvas_render#1": {
+  "setup": "plate_boss",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "geometry": [
+      {
+       "rect": [
+        0,
+        0,
+        60,
+        40
+       ],
+       "name": "base"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch1",
+     "distance": 10
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "offset": 10,
+     "geometry": [
+      {
+       "circle": [
+        10,
+        20,
+        5
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch2",
+     "distance": 5
+    }
+   }
+  ],
+  "args": {
+   "action": "start",
+   "light_paths": 4
+  },
+  "note": "a first look at the picture in the 3D view (needs the Fission 180 window)",
+  "answer": {
+   "text": "Rendering  0:28   4 of 640 light paths, rough\n{\"state\":\"rendering\",\n\"light_paths\":4,\n\"of\":640,\n\"fineness\":\"rough\",\n\"seconds\":28.1,\n\"scene\":{\"environment\":\"studio\",\n\"rotation\":0,\n\"brightness\":100,\n\"background\":\"color\",\n\"color\":\"#ffffff\",\n\"ground\":true,\n\"reflections\":false,\n\"camera\":\"view\",\n\"focal_length\":50,\n\"exposure\":0,\n\"blur\":false,\n\"f_number\":5.6,\n\"focus\":[],\n\"aspect\":\"view\",\n\"relief\":true,\n\"lamps\":[],\n\"picture\":\"\"}}",
+   "is_error": false,
+   "image": [
+    600,
+    273
+   ]
   }
  },
  "render_picture#1": {
@@ -18318,7 +18738,7 @@
   },
   "note": "a first look at the plate, from the front right and above",
   "answer": {
-   "text": "Rendered /home/me/fission180/plate.png: 640 x 480 pixels in 74.0 s.\n{\"file\":\"/home/me/fission180/plate.png\",\n\"width\":640,\n\"height\":480,\n\"quality\":\"draft\",\n\"seconds\":74,\n\"bodies\":[\"Body1\"],\n\"triangles\":300,\n\"scene\":{\"environment\":\"studio\",\"rotation\":0,\"brightness\":100,\"background\":\"color\",\"color\":\"#ffffff\",\"ground\":true,\"reflections\":false,\"camera\":\"view\",\"focal_length\":50,\"exposure\":0,\"aspect\":\"view\"}}",
+   "text": "Rendered /home/me/fission180/plate.png: 640 x 480 pixels in 20.7 s.\n{\"file\":\"/home/me/fission180/plate.png\",\n\"width\":640,\n\"height\":480,\n\"quality\":\"draft\",\n\"seconds\":20.7,\n\"bodies\":[\"Body1\"],\n\"triangles\":300,\n\"scene\":{\"environment\":\"studio\",\n\"rotation\":0,\n\"brightness\":100,\n\"background\":\"color\",\n\"color\":\"#ffffff\",\n\"ground\":true,\n\"reflections\":false,\n\"camera\":\"view\",\n\"focal_length\":50,\n\"exposure\":0,\n\"blur\":false,\n\"f_number\":5.6,\n\"focus\":[],\n\"aspect\":\"view\",\n\"relief\":true,\n\"lamps\":[],\n\"picture\":\"\"}}",
    "is_error": false,
    "image": [
     640,

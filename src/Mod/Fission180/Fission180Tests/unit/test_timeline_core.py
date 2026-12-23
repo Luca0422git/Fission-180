@@ -834,15 +834,18 @@ class KernelReasonTests(unittest.TestCase):
         self.assertIn("smaller size", said)
         self.assertNotIn("BRep", said)
         said = core.kernel_reason("Exception: StdFail_NotDone", "Part::FeaturePython", "Chamfer2")
-        self.assertIn("round these edges", said)
+        self.assertIn("a chamfer on these edges", said)
+        self.assertIn("smaller size", said)
 
     def test_other_steps(self):
         said = core.kernel_reason("BRepAlgoAPI_Fuse failed", "PartDesign::Pad", "Extrude3")
         self.assertIn("could not build this step", said)
         self.assertIn(
-            "change",
+            "check the distance",
             core.kernel_reason("Standard_ConstructionError", "PartDesign::Pocket", "Pocket"),
         )
+        # a kind of step nobody thought of still says what to do
+        self.assertIn("change", core.kernel_reason("Standard_ConstructionError", "Part::Odd", "Odd1"))
 
     def test_not_a_kernel_failure(self):
         self.assertIsNone(core.kernel_reason("Some edges no longer exist", "PartDesign::Fillet"))

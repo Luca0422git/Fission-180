@@ -289,6 +289,10 @@ GOALS = (
      ("create_drawing", "add_drawing_view", "add_drawing_dimension", "export_drawing")),
     ("a photo-like picture, photorealistic render, product picture, for the web or a brochure",
      ("render_picture", "scene_settings", "appearance")),
+    ("photo-like picture in the 3D view, live rendering, in-canvas render", ("canvas_render",)),
+    ("lamps, soft box, spotlight, studio lighting for a picture, HDRI, environment picture",
+     ("render_lamp", "scene_settings")),
+    ("turntable, 360 degree view, spinning product video", ("render_turntable",)),
     ("animation, exploded view, assembly instructions video, storyboard",
      ("anim_storyboard", "anim_explode", "anim_publish_video")),
     ("assembly, joints, hinge, slider, make parts move together, components",
@@ -478,6 +482,7 @@ COSTS = {
     # render.md: 1280 x 720, Standard, with the floor: 0.3 million light paths per second and core
     # (measured 2026-12-23), about 490 processor seconds, a minute on 8 cores
     "render_picture": (60.0, 2.0, 0.005, 0),
+    "render_turntable": (2200.0, 2.0, 0.005, 0),  # 36 of those (it says its own time: only_time)
     "add_drawing_view": (0.5, 3.0, 0, 0),  # guess: TechDraw's projection is linear in edges
     "export_drawing": (0.5, 1.0, 0, 0),  # runner, guess per face
     "check_print": (1.0, 8.0, 0, 0),

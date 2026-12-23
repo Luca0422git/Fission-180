@@ -637,6 +637,11 @@ class RevolveTo:
         add("App::PropertyString", "AxisSub", "Which axis of it")
         add("App::PropertyLinkListGlobal", "Sources", "The profiles' objects")
         add("App::PropertyString", "SourceSubs", "The profiles turned")
+        # What of those is a face, an edge or a corner of the part: links that picks.py keeps (the
+        # names in the texts above are only as they were when it was last computed)
+        add("App::PropertyLinkSubListGlobal", "PickedTarget", "What it goes to, on the part")
+        add("App::PropertyLinkSubListGlobal", "PickedAxis", "Its axis, an edge of the part")
+        add("App::PropertyLinkSubListGlobal", "PickedFaces", "Its profiles that are faces")
         add("App::PropertyFloat", "Angle", "Signed degrees to the object", 16)
 
     def onDocumentRestored(self, obj):
@@ -645,9 +650,11 @@ class RevolveTo:
     def execute(self, obj):
         import Part
 
-        faces = []
+        faces, turned = [], _picked(obj, "PickedFaces", "The profile face")
         for name, sub in json.loads(obj.SourceSubs or "[]"):
             linked = obj.Document.getObject(name)
+            if turned and linked is not None and _of_the_part(linked, sub):
+                linked, sub = turned.pop(0)
             if linked is not None:
                 faces += [to_global(f, linked) for f in local_faces(linked, sub)]
         if obj.AxisSource is None:
@@ -655,8 +662,15 @@ class RevolveTo:
         if obj.Target is None:
             raise RevolveError("The object this revolve goes to is gone. Pick it again.")
         axis = (obj.AxisSource, obj.AxisSub)
-        sub = obj.TargetSub
-        if sub:
+        for axis in _picked(obj, "PickedAxis", "The axis this revolve turns about"):
+            if axis[1] != obj.AxisSub:
+                obj.AxisSub = axis[1]
+        target, sub = obj.Target, obj.TargetSub
+        kept = _picked(obj, "PickedTarget", "The object this revolve goes to")
+        for target, sub in kept:
+            if sub != obj.TargetSub:
+                obj.TargetSub = sub
+        if sub and not kept:  # (something of a sketch, or a design made before 2026-12-23)
             memory = json.loads(obj.TargetData or "{}")
             found = _refind_element(obj.Target.Shape, sub, memory)
             if found is None:
@@ -671,7 +685,8 @@ class RevolveTo:
             text = json.dumps(fresh, sort_keys=True)
             if text != obj.TargetData:
                 obj.TargetData = text
-        angle = stop_angle(faces, axis, (obj.Target, sub))
+            _pick(obj, "PickedTarget", [(target, sub)])
+        angle = stop_angle(faces, axis, (target, sub))
         if abs(obj.Angle - angle) > 1e-12:
             obj.Angle = angle
         point, direction = axis_line(axis)
@@ -689,6 +704,37 @@ class RevolveTo:
 
     __getstate__ = dumps
     __setstate__ = loads
+
+
+def _of_the_part(obj, sub):
+    """`sub` is a face, an edge or a corner of the part (a sketch keeps its own names)."""
+    from . import refind
+
+    return bool(sub) and not is_sketch(obj) and bool(refind.kind_of(sub))
+
+
+def _picked(helper, prop, what):
+    """[(object, element)] a hidden helper holds in the link `prop`; RevolveError when picks.py says
+    that one is lost."""
+    from . import curves
+
+    found = []
+    for obj, subs in getattr(helper, prop, None) or []:
+        for sub in subs:
+            if sub.startswith("?") or not curves._exists(obj, sub):
+                raise RevolveError("%s is gone. Edit the revolve and pick it again." % what)
+            found.append((obj, sub))
+    return found
+
+
+def _pick(helper, prop, picks):
+    """`picks` [(object, element)] put into the link `prop`; those of a sketch are left out."""
+    wanted = [(obj, [sub]) for obj, sub in picks if _of_the_part(obj, sub)]
+    now = [(obj, list(subs)) for obj, subs in getattr(helper, prop, None) or []]
+    if now != wanted:
+        setattr(helper, prop, wanted)
+        return True
+    return False
 
 
 def _element_memory(element, kind):
@@ -786,6 +832,9 @@ def _to_link(body, feature, fp_profiles, axis, target, angle, existing=None):
     subs = json.dumps([[source.Name, sub] for source, sub in fp_profiles])
     if link.SourceSubs != subs:
         link.SourceSubs = subs
+    _pick(link, "PickedTarget", [target])
+    _pick(link, "PickedAxis", [axis])
+    _pick(link, "PickedFaces", fp_profiles)
     link.Angle = angle
     _hide(link)
     return link
@@ -1105,10 +1154,9 @@ class FaceLink:
     """A hidden copy of the flat faces of the part that a revolve turns (faces picked as
     its profile). FreeCAD names faces by number, and it loses a name when an earlier step
     changes the faces around it: the revolve then failed ("missing element reference",
-    "Select a profile"). Fusion keeps the face. This finds each face again by where it
-    was: the face on the same plane that holds the same inside point; else the face of
-    that name if it still faces the same way (it moved, e.g. the part got taller); else
-    the face facing that way nearest to where it was. It remembers each face as found.
+    "Select a profile"). Fusion keeps the face, and so does picks.py for the link Picked.
+    A design made before 2026-12-23 has no such link yet: its faces are found by where they
+    were (_find_face: the nearest one that faces that way, right or not) once, and linked.
     Saved documents store "fission180.revolve.FaceLink": keep the name stable."""
 
     def __init__(self, obj):
@@ -1125,6 +1173,8 @@ class FaceLink:
             # Output: remembering where a face was found does not ask for a recompute
             obj.addProperty("App::PropertyString", "Faces", "Profile", "Where each face is", 16)
             obj.setEditorMode("Faces", 2)
+        if "Picked" not in obj.PropertiesList:
+            obj.addProperty("App::PropertyLinkSubListGlobal", "Picked", "Profile", "The faces")
 
     def onDocumentRestored(self, obj):
         self.ensure_properties(obj)
@@ -1132,7 +1182,16 @@ class FaceLink:
     def execute(self, obj):
         import Part
 
-        entries = _face_entries(obj)
+        from . import timeline_ops
+
+        picked = _picked(obj, "Picked", "The profile face")
+        entries = [_face_entry(o, sub, o.Shape.getElement(sub)) for o, sub in picked]
+        if entries:
+            text = json.dumps(entries, sort_keys=True)
+            if text != obj.Faces:
+                obj.Faces = text
+        else:
+            entries = _face_entries(obj)
         if not entries:
             raise RevolveError("Select a profile to revolve.")
         body = owner_body(obj)
@@ -1161,9 +1220,18 @@ class FaceLink:
                 face = face.copy()
                 face.transformShape(move.toMatrix())
             faces.append(face)
-        obj.Shape = faces[0] if len(faces) == 1 else Part.makeCompound(faces)
+        shape = faces[0] if len(faces) == 1 else Part.makeCompound(faces)
+        # (FreeCAD takes a profile's own Z for the way it faces: at home, a face could not be turned
+        # about an upright edge of the part, "Axis must not be perpendicular to the sketch plane")
+        place = App.Placement(
+            extrude.interior_point(faces[0]), App.Rotation(Z, extrude.face_normal(faces[0]))
+        )
+        obj.Placement = place
+        obj.Shape = timeline_ops.shape_at(shape, place)
         if changed:
             obj.Faces = json.dumps(entries, sort_keys=True)
+        if not picked:
+            _pick(obj, "Picked", [(obj.Document.getObject(e["obj"]), e["sub"]) for e in entries])
 
     def dumps(self):
         return None
@@ -1285,6 +1353,8 @@ def _face_link(body, feature, picks, existing=None):
         link.Sources = sources
     if link.Faces != text:
         link.Faces = text
+        link.touch()
+    if _pick(link, "Picked", picks):
         link.touch()
     _hide(link)
     return link
@@ -1612,7 +1682,6 @@ def _relink_users(old, new, users):
                 obj.Faces = json.dumps(entries, sort_keys=True)
                 obj.Sources = [new if s is old else s for s in obj.Sources]
                 obj.touch()
-                continue
             for prop in obj.PropertiesList:
                 if prop == "BaseFeature" or prop == "ExternalGeometry":
                     continue

@@ -528,15 +528,16 @@ def clashes(chosen, shapes, touching=False, threads=None):
 
 NEAR = 2.0  # mm: bodies this near each other have their gap told
 GAP_TIME = 2.0  # s for all the gaps of one answer
-GAP_FACES = 20000  # faces of one times faces of the other: more takes seconds
 
 
 def gaps(named, overlapping=()):
     """[(label, label, gap in mm, where)] of the bodies nearest each other that do not overlap, the
     smallest gap first; 0: they touch. named: [(label, solid in design coordinates)]. Fits had to
     be measured pair by pair, three calls (blind round 3)."""
+    from .. import body_gap
     from . import overlap_facts
 
+    measured = [body_gap.Measured(shape) for _label, shape in named]
     began, out = time.monotonic(), []
     held = {frozenset(pair[:2]) for pair in overlapping}
     boxes = [shape.BoundBox for _label, shape in named]
@@ -548,16 +549,16 @@ def gaps(named, overlapping=()):
             near.enlarge(NEAR)
             if frozenset((one, other)) in held or not near.intersect(boxes[j]):
                 continue
-            if slow[i] or slow[j] or len(a.Faces) * len(b.Faces) > GAP_FACES:
+            if slow[i] or slow[j]:
                 continue
             if time.monotonic() - began > GAP_TIME:
                 return sorted(out, key=lambda row: row[2])
             try:
-                apart, points = a.distToShape(b)[:2]
+                found = body_gap.gap(measured[i], measured[j], NEAR)
             except Exception:
                 continue
-            if apart <= NEAR:
-                out.append((one, other, apart if apart > 1e-5 else 0.0, points[0][0]))
+            if found is not None:
+                out.append((one, other, found[0] if found[0] > 1e-5 else 0.0, found[1]))
     return sorted(out, key=lambda row: row[2])
 
 

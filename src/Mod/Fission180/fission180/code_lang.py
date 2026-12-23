@@ -231,14 +231,16 @@ def _syntax(exc):
 class Walker:
     """One run of one program."""
 
-    def __init__(self, tree, shapes, values=None, limits=None, stop=None, told=None):
+    def __init__(self, tree, shapes, values=None, limits=None, stop=None, told=None, design=None):
         """shapes: what makes and changes the shapes (code_shapes.Shapes). values: {param's name: the value
-        it has now; a length in mm}. stop(): True to end the run. told(line): called as a shape word starts."""
+        it has now; a length in mm}. stop(): True to end the run. told(line): called as a shape word starts.
+        design(kind, name): a shape of the design, as (kind of shape, shape, frame), or a text: why there is none."""
         self.tree, self.shapes = tree, shapes
         shapes.look = self.look  # (between two steps of one long word)
         self.values = dict(values or {})
         self.limits = limits or Limits()
-        self.stop, self.told = stop, told
+        self.stop, self.told, self.design = stop, told, design
+        self.seen = {}  # what the program looked at in the design
         self.steps = 0
         self.until = time.monotonic() + self.limits.seconds
         self.next_look = 0
@@ -1125,6 +1127,32 @@ class Walker:
 
     def _word_stop(self, why):
         raise CodeError("The program says: %s" % why[:500] if why.strip() else "The program stopped itself.")
+
+    def _seen(self, kind, name):
+        if self.design is None:
+            raise CodeError('%s("...") works in a Code step: here is no design to look at.' % kind)
+        if not name.strip():
+            raise CodeError('%s: write its name in the quotes, as the browser shows it.' % kind)
+        if len(name) > 200:
+            raise CodeError("%s: no name is that long." % kind)
+        if (kind, name) not in self.seen:
+            if len(self.seen) >= 100:
+                raise CodeError("A program can look at 100 bodies and sketches at most.")
+            self.look()
+            if self.told is not None:
+                self.told(self.line)
+            found = self.design(kind, name)
+            if isinstance(found, str):
+                raise CodeError(found)
+            self.seen[kind, name] = found
+        self.unit_used = True
+        return self.seen[kind, name]
+
+    def _word_body(self, name):
+        return self._shape_call(self.shapes.from_design, self._seen("body", name), False)
+
+    def _word_sketch(self, name, flat):
+        return self._shape_call(self.shapes.from_design, self._seen("sketch", name), flat)
 
     def _word_arc(self, through, to):
         return Arc(through, to)

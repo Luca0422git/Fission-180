@@ -2,7 +2,7 @@
 
 <!-- Generated from the tool catalogue (src/Mod/Fission180/fission180/ai/catalog) by tools/fission180/make_ai_docs.py: do not edit by hand. The unit test test_ai_docs_contract.py fails when this file and the catalogue differ. -->
 
-Fission 180's golden models are 729 small designs, each a list of design steps with the measurements the finished part must have (volume, area, faces, bounding box), worked out by hand where possible (`expect.source: analytic`, the formula in `expect.note`). The tests rebuild every one in real FreeCAD. They prove what each feature does and show which options exist. Their steps are Fission 180's design-step language (what the AI tools build), not tool calls: the table at the end gives the tools that build each op. Read one with docs_read `golden/<id>` (or the resource fission180://examples/golden/<id>); examples_search finds them by words, op, tool or tag. Models marked (known gap) document something Fission 180 does not do yet. A model without "rules" builds with the step language's first rules, as it was written: on XZ its plus goes to -Y, its automatic operation looks at the current body only. Your tool calls follow the newest rules (plus is +Y on XZ, as on Fusion's Front plane; every shown body counts for the automatic operation).
+Fission 180's golden models are 731 small designs, each a list of design steps with the measurements the finished part must have (volume, area, faces, bounding box), worked out by hand where possible (`expect.source: analytic`, the formula in `expect.note`). The tests rebuild every one in real FreeCAD. They prove what each feature does and show which options exist. Their steps are Fission 180's design-step language (what the AI tools build), not tool calls: the table at the end gives the tools that build each op. Read one with docs_read `golden/<id>` (or the resource fission180://examples/golden/<id>); examples_search finds them by words, op, tool or tag. Models marked (known gap) document something Fission 180 does not do yet. A model without "rules" builds with the step language's first rules, as it was written: on XZ its plus goes to -Y, its automatic operation looks at the current body only. Your tool calls follow the newest rules (plus is +Y on XZ, as on Fusion's Front plane; every shown body counts for the automatic operation).
 
 ## By feature
 
@@ -638,7 +638,7 @@ Each model is listed under its first tag; its other tags follow it.
 - `thread_shaft_partial`: Modeled M6x1 thread 8 long, 2 in from the end of the boss [modeled, partial]
 - `thread_two_holes`: One modeled M6x1 thread on two d5 through holes at once [modeled, inside, multiple]
 
-### direct (14)
+### direct (16)
 
 - `direct_align_block_on_table`: Align: a block's top face onto a table's top face (they end up facing each other) [modify, align]
 - `direct_align_flip_angle`: Align with Flip and one Angle click: turned over into the table and a quarter turn [modify, align]
@@ -650,6 +650,8 @@ Each model is listed under its first tag; its other tags follow it.
 - `direct_silhouette_body_sphere`: Silhouette Split, Split Solid Body: a ball split into two halves at its outline [modify, silhouette-split]
 - `direct_silhouette_edit_to_faces`: Silhouette Split edited from Split Solid Body back to Split Faces Only [modify, silhouette-split, edit]
 - `direct_silhouette_faces_sphere`: Silhouette Split, Split Faces Only: a ball seen from above, split at its equator [modify, silhouette-split]
+- `direct_split_face_beside_round_pull`: Press Pull on one half of a split wall that runs into a round [modify, split-face, press-pull]
+- `direct_split_face_beside_round_push`: Press Pull into one half of a split wall that runs into a round [modify, split-face, press-pull]
 - `direct_split_face_closest_point`: Split Face, Closest Point: another body's face edges split a box's side [modify, split-face]
 - `direct_split_face_extend`: Split Face, Extend Splitting Tool: a face beside the box, taken as its whole plane [modify, split-face]
 - `direct_split_face_then_press_pull`: Split Face then Press Pull on one half of the split top [modify, split-face, press-pull]
@@ -930,8 +932,8 @@ Each model is listed under its first tag; its other tags follow it.
 | `expect_move_refused` | (a test helper) | 1 | `extrude_multi_move` |
 | `expect_radius` | (a test helper) | 1 | `sf_sweep_guide_surface` |
 | `export_report_expect` | (a test helper) | 2 | `export_report_design`, `export_report_sketch_dxf` |
-| `extrude` | `extrude` | 497 | `blend_chamfer_angle`, `blend_chamfer_top_face`, `blend_chamfer_two_flip`, `blend_edit_keeps_later_chamfer`, `blend_fillet_boss_feature` |
-| `fillet` | (a test helper) | 38 | `bodies_delete_face_fillet`, `bracket_inner_fillet`, `edit_fillet_radius`, `edit_width_after_fillet_and_hole`, `fillet_all_edges` |
+| `extrude` | `extrude` | 499 | `blend_chamfer_angle`, `blend_chamfer_top_face`, `blend_chamfer_two_flip`, `blend_edit_keeps_later_chamfer`, `blend_fillet_boss_feature` |
+| `fillet` | (a test helper) | 40 | `bodies_delete_face_fillet`, `bracket_inner_fillet`, `direct_split_face_beside_round_pull`, `direct_split_face_beside_round_push`, `edit_fillet_radius` |
 | `fillet_sets` | `fillet_sets` | 14 | `fillet2_chamfer_sets_angle_flip`, `fillet2_chord_90_120`, `fillet2_face_and_its_edge_in_two_sets`, `fillet2_presspull_set_radius`, `fillet2_sets_tangent_chain_each` |
 | `full_round` | `full_round_fillet` | 1 | `fillet2_full_round_rib` |
 | `fusion_mirror` | `mirror` | 9 | `mirror_body_join_face`, `mirror_body_new_body`, `mirror_body_new_body_move_after`, `mirror_faces_hole`, `mirror_features_yz_fusion` |
@@ -958,7 +960,7 @@ Each model is listed under its first tag; its other tags follow it.
 | `pattern_circ` | `pattern` | 1 | `flange_polar_holes` |
 | `pattern_edit` | `edit_step` | 2 | `pattern_edit_keeps_later_fillet`, `pattern_edit_quantity_fusion` |
 | `pattern_rect` | `pattern` | 3 | `edit_pattern_count`, `plate_hole_grid`, `shell_edit_thickness_own_step` |
-| `press_pull` | `press_pull` | 33 | `blend_fillet_presspull_radius`, `direct_history_off_on`, `direct_split_face_then_press_pull`, `fillet2_presspull_set_radius`, `pp_boss_grow` |
+| `press_pull` | `press_pull` | 35 | `blend_fillet_presspull_radius`, `direct_history_off_on`, `direct_split_face_beside_round_pull`, `direct_split_face_beside_round_push`, `direct_split_face_then_press_pull` |
 | `press_pull_type` | `press_pull` | 4 | `modify2_presspull_modify_extrude`, `modify2_presspull_modify_offset`, `modify2_presspull_modify_pocket`, `modify2_presspull_new_offset` |
 | `rectangular_pattern` | `rectangular_pattern` | 22 | `book_pattern_bodies_follow_quantity`, `book_pattern_repeats_split_face`, `deep_edit_pi5_case`, `mirror_hole_and_its_pattern`, `modify2_pattern_adjust_to_slope` |
 | `remove_bodies` | `remove_bodies` | 1 | `direct_remove_body` |
@@ -1028,13 +1030,13 @@ Each model is listed under its first tag; its other tags follow it.
 | `sf_unfold` | `unfold` | 3 | `sm_flat_unfold_cut_refold`, `sm_flat_unfold_cut_refold_inside`, `sm_flat_unfold_one_bend` |
 | `shell` | `shell` | 36 | `edit_extrude_then_shell`, `plastic2_groove_only`, `plastic2_lip_and_groove`, `plastic2_lip_drafted`, `plastic2_lip_open_chain` |
 | `silhouette_split` | `silhouette_split` | 3 | `direct_silhouette_body_sphere`, `direct_silhouette_edit_to_faces`, `direct_silhouette_faces_sphere` |
-| `sketch` | `create_sketch` | 628 | `blend_chamfer_angle`, `blend_chamfer_top_face`, `blend_chamfer_two_flip`, `blend_edit_keeps_later_chamfer`, `blend_fillet_boss_feature` |
+| `sketch` | `create_sketch` | 630 | `blend_chamfer_angle`, `blend_chamfer_top_face`, `blend_chamfer_two_flip`, `blend_edit_keeps_later_chamfer`, `blend_fillet_boss_feature` |
 | `sketch_extras` | (a test helper) | 1 | `export_report_sketch_dxf` |
 | `sketch_offset_expect` | (a test helper) | 4 | `sketch_offset_circle_symmetric`, `sketch_offset_rect_edit`, `sketch_offset_rounded_fixed_out`, `sketch_offset_slot_fixed_in` |
 | `sketch_polygon` | `sketch_polygon` | 2 | `sketch_inscribed_pentagon`, `sketch_nut_trap_polygon` |
 | `sketch_trim` | `sketch_trim` | 1 | `sketch_trim_union` |
 | `split_body` | `split_body` | 11 | `bodies_split_by_body`, `bodies_split_edit_tool`, `bodies_split_face_extended`, `bodies_split_sketch_line`, `bodies_split_two_planes` |
-| `split_face` | `split_face` | 7 | `book_pattern_repeats_split_face`, `book_split_face_kept_by_later_extrude`, `direct_split_face_closest_point`, `direct_split_face_extend`, `direct_split_face_then_press_pull` |
+| `split_face` | `split_face` | 9 | `book_pattern_repeats_split_face`, `book_split_face_kept_by_later_extrude`, `direct_split_face_beside_round_pull`, `direct_split_face_beside_round_push`, `direct_split_face_closest_point` |
 | `suppress` | `suppress_step` | 9 | `extrude_multi_cut_timeline`, `extrude_multi_join_delete`, `extrude_multi_move`, `hole_second_survives_first`, `plastic2_lip_suppress` |
 | `thread` | `thread` | 17 | `book_chamfer_after_modeled_thread`, `book_thread_cosmetic_on_side_plane`, `book_thread_dragged_before_chamfer`, `book_thread_face_offset`, `book_thread_m6_in_6mm_hole` |
 | `unsuppress` | `suppress_step` | 8 | `extrude_multi_cut_timeline`, `extrude_multi_join_delete`, `extrude_multi_move`, `hole_second_survives_first`, `plastic2_lip_suppress` |

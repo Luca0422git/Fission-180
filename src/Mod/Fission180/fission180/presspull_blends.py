@@ -446,6 +446,11 @@ def _prepare(base, faces):
         return None
     if len(sharp.Solids) != len(base.Solids):
         return None
+    lines = _split_lines(index, moved)
+    if lines:
+        sharp = _split_again(sharp, lines)
+        if sharp is None:
+            return None
     sharp_index = _Index(sharp)
     found = {}
 
@@ -461,6 +466,10 @@ def _prepare(base, faces):
             return None
         if not any(face.isSame(m) for m in moved_sharp):
             moved_sharp.append(face)
+    for i in lines:  # (the other half is still on its own: only the picked one moves)
+        face = find(i)
+        if face is None or any(face.isSame(m) for m in moved_sharp):
+            return None
     records = []
     for rad, a, b, box in pairs:
         sa, sb = find(a), find(b)
@@ -470,6 +479,44 @@ def _prepare(base, faces):
     if not _comes_back(base, sharp, records):
         return None
     return sharp, moved_sharp, records
+
+
+def _split_lines(index, moved):
+    """{index of a face that stays: the edges between it and a moved face on the same surface}: the
+    lines of a Split Face."""
+    lines = {}
+    for i in moved:
+        for j, edge in index.neighbours(i):
+            if j in moved or index.kind(j) != index.kind(i):
+                continue
+            point = index.point(j)
+            if _on_surface(index.faces[i], point) and _facing(index.faces[i], index.faces[j], point):
+                lines.setdefault(j, []).append(edge)
+    return lines
+
+
+def _split_again(sharp, lines):
+    """`sharp` with its faces split along `lines` (_split_lines) again, carried on to the sharp
+    corner: taking the rounds off joins the halves of a split face, and Press Pull on one of them
+    pushed both in. None when the lines cannot be drawn."""
+    import Part
+
+    size = sharp.BoundBox.DiagonalLength
+    drawn = []
+    for edge in (e for edges in lines.values() for e in edges):
+        if type(edge.Curve).__name__ != "Line":
+            drawn.append(edge)
+            continue
+        along = edge.tangentAt(edge.FirstParameter) * size
+        first, last = edge.valueAt(edge.FirstParameter), edge.valueAt(edge.LastParameter)
+        drawn.append(Part.makeLine(first - along, last + along))
+    try:
+        solids = [s for s in sharp.generalFuse(drawn)[1][0] if s.ShapeType == "Solid"]
+    except Exception:
+        return None
+    if len(solids) != 1 or not solids[0].isValid():
+        return None
+    return solids[0]
 
 
 def _comes_back(base, sharp, records):

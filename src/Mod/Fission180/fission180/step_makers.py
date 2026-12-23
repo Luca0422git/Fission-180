@@ -238,7 +238,14 @@ def hand_over(user, old, new):
 
 def before_delete(doc, gone):
     """The steps `gone` are about to be deleted: what other steps picked on them is handed over
-    to the step before, where it is there."""
+    to the step before, where it is there. What stands on a face a Press Pull moved goes back to
+    where that face was, as when the Press Pull is suppressed."""
+    from . import timeline_ops as ops
+
+    for name, (step, _face, before) in ops._pressed(doc, set(gone)).items():
+        source = doc.getObject(step).Faces[0]
+        if source.Name not in gone and is_step(source):
+            doc.getObject(name).AttachmentSupport = [(source, (before,))]
     for step in [doc.getObject(n) for n in gone]:
         if step is None or not is_step(step):
             continue
@@ -260,17 +267,47 @@ def _earlier(step, fits):
     return None
 
 
-def before_move(doc, order):
-    """The timeline is about to be in the `order` (step names): picks on a step that comes behind
-    the one that picked them then are handed over to the step before it."""
-    places = {n: i for i, n in enumerate(order)}
+def _made_after(user, step, places, at):
+    """`user` picked something on `step` that a step behind place `at` made."""
+    from . import timeline_ops as ops
 
-    def place(obj, depth=0):
+    for prop, kind in ops._link_props(user):
+        if "Sub" not in kind or prop in ops.CHAIN_PROPS:
+            continue
+        for linked, subs in curves._items(getattr(user, prop, None)):
+            if linked is step:
+                made = makers(user, prop, step, [s for s in subs if s])
+                if any(places.get(name, -1) > at for name in made):
+                    return True
+    return False
+
+
+def before_move(doc, order, was):
+    """The timeline `was` in one order and is about to be in the `order` (step names): picks on a step that comes behind
+    the one that picked them then are handed over to the step before it. So are the picks of a
+    sketch or a plane on a step that is dragged before the one that made what was picked: a sketch
+    on a fin is linked to the bevel made last, and the bevel dragged before the fins has no fin.
+    And so is what somebody picked on the part as it was then, on a step that is dragged before
+    others: it is on the last of them (another component's sketch projects the finished top)."""
+    places = {n: i for i, n in enumerate(order)}
+    before = {n: i for i, n in enumerate(was)}
+
+    def place(obj, depth=0, places=places):
         """Where `obj` is in the row; a hidden helper: where its first step is."""
         if obj.Name in places:
             return places[obj.Name]
-        found = [place(o, depth + 1) for o in _users(obj)] if depth < 4 else []
+        found = [place(o, depth + 1, places) for o in _users(obj)] if depth < 4 else []
         return min([p for p in found if p is not None], default=None)
+
+    def was_last(step, user):
+        """`user` picked on `step` when it was the newest step of its body."""
+        at, mine = place(user, places=before), before.get(step.Name)
+        if at is None or mine is None:
+            return False
+        body = step.getParentGeoFeatureGroup()
+        return not any(
+            is_step(o) and mine < before.get(o.Name, -1) < at for o in getattr(body, "Group", ())
+        )
 
     for name in order:
         step = doc.getObject(name)
@@ -278,7 +315,15 @@ def before_move(doc, order):
             continue
         for user in _users(step):
             at = place(user)
-            if at is None or at > places[name]:
+            if at is None:
+                continue
+            if at > places[name]:
+                if is_step(user):
+                    continue
+                if _made_after(user, step, places, places[name]) or was_last(step, user):
+                    new = _earlier(step, lambda s: places[name] < places.get(s.Name, -1) < at)
+                    if new is not None:
+                        hand_over(user, step, new)
                 continue
             new = _earlier(step, lambda s: places.get(s.Name, at) < at)
             if new is not None:

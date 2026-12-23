@@ -2,7 +2,7 @@
 
 <!-- Generated from the tool catalogue (src/Mod/Fission180/fission180/ai/catalog) by tools/fission180/make_ai_docs.py: do not edit by hand. The unit test test_ai_docs_contract.py fails when this file and the catalogue differ. -->
 
-Fission 180 offers 252 tools to AI apps (through MCP, the built-in chat panel and the command line), listed here in the order tools/list gives them. All lengths are in millimetres (mm) and all angles in degrees. A length may also be given as a text with its unit, as a person types it ("1 1/2 in", "3/4 in", "38 mm"); a text without a unit is in the design's units (get_design: design_units). Every tool that changes the design is one undo step named "AI: ..."; errors come back as plain sentences. Each tool has a reference page (reference/<tool>.md: every argument, the answer, the errors and a complete example with its real answer); the resource fission180://tools has every schema as JSON.
+Fission 180 offers 255 tools to AI apps (through MCP, the built-in chat panel and the command line), listed here in the order tools/list gives them. All lengths are in millimetres (mm) and all angles in degrees. A length may also be given as a text with its unit, as a person types it ("1 1/2 in", "3/4 in", "38 mm"); a text without a unit is in the design's units (get_design: design_units). Every tool that changes the design is one undo step named "AI: ..."; errors come back as plain sentences. Each tool has a reference page (reference/<tool>.md: every argument, the answer, the errors and a complete example with its real answer); the resource fission180://tools has every schema as JSON.
 
 ## All tools
 
@@ -217,7 +217,10 @@ Fission 180 offers 252 tools to AI apps (through MCP, the built-in chat panel an
 | [`anim_view`](fission180://docs/reference/anim_view.md) | View action | Animation | ANIMATION > VIEW > View | changes the design (one undo step) | an open design |
 | [`anim_action`](fission180://docs/reference/anim_action.md) | Edit animation actions | Animation | ANIMATION > ANIMATION TIMELINE > action > Edit Start/End, drag, Copy, Paste, Paste Reversed, Delete | changes the design (one undo step) | an open design |
 | [`scene_settings`](fission180://docs/reference/scene_settings.md) | Scene Settings | Render | RENDER > SETUP > Scene Settings | changes the design (one undo step) | an open design |
+| [`render_lamp`](fission180://docs/reference/render_lamp.md) | Lamps | Render | RENDER > SETUP > Lamps | changes the design (one undo step) | an open design |
 | [`render_picture`](fission180://docs/reference/render_picture.md) | Render | Render | RENDER > RENDER > Render | writes files | an open design |
+| [`canvas_render`](fission180://docs/reference/canvas_render.md) | In-canvas Render | Render | RENDER > IN-CANVAS RENDER > In-canvas Render | writes files | an open design, the Fission 180 window |
+| [`render_turntable`](fission180://docs/reference/render_turntable.md) | Turntable | Render | RENDER > RENDER > Turntable | writes files | an open design |
 | [`print_part`](fission180://docs/reference/print_part.md) | 3D print | Import and export | UTILITIES > MAKE > 3D Print | writes files | an open design |
 | [`export_everything`](fission180://docs/reference/export_everything.md) | Export everything | Import and export | UTILITIES > MAKE > Export Everything | writes files | an open design |
 | [`as_built_joint`](fission180://docs/reference/as_built_joint.md) | As-built joint | Assemble | ASSEMBLE > As-built Joint | changes the design (one undo step) | an open design |
@@ -530,7 +533,7 @@ Fission 180 offers 252 tools to AI apps (through MCP, the built-in chat panel an
 - [`local_mesh_control`](fission180://docs/reference/local_mesh_control.md): Make the mesh finer (smaller elements, size in mm) on picked faces, edges or whole bodies of a study, blending back into the study's element size: where the stress matters (a hole, a fillet in a corner).
 - [`set_study_material`](fission180://docs/reference/set_study_material.md): Choose the material a body is made of in one study only (Fusion's Study Materials; the design keeps its own): material is a key of the material library (steel, stainless, iron, aluminium, aluminium_6061, copper, titanium, abs, pla, pet, nylon, polycarbonate, acetal, acrylic, polypropylene, ptfe, peek, wood, glass) or same_as_model to go back to the body's physical material.
 - [`study_settings`](fission180://docs/reference/study_settings.md): Read or change a study's settings; with none given it answers them all.
-- [`load_case`](fission180://docs/reference/load_case.md): Fusion's load cases (Static Stress studies only): one study can hold several sets of constraints and loads (load cases) that share its bodies, materials, contacts and mesh; solve_study solves every one, study_results answers one at a time.
+- [`load_case`](fission180://docs/reference/load_case.md): Fusion's load cases: one study can hold several sets of constraints and loads (load cases) that share its bodies, materials, contacts and mesh; solve_study solves every one, study_results answers one at a time.
 - [`precheck_study`](fission180://docs/reference/precheck_study.md): Check a study before solving it, like Fusion's Pre-check traffic light: ready (green), caution (yellow: it solves, but read the warnings) or cannot solve (red: what to fix), with every message as a sentence: missing constraints or loads, materials without the values a stress study needs, constraints or loads whose faces are gone, bodies that would fly away, bodies that overlap.
 - [`solve_study`](fission180://docs/reference/solve_study.md): Solve a study on this computer (Gmsh meshes it, CalculiX solves it; Fusion solves in Autodesk's cloud): 2 to 20 s for a simple part at the default mesh, minutes for a fine mesh, adaptive refinement or a part of thousands of faces (study_mesh first tells the node count: about 1 s per 10,000 nodes); Fission 180 waits until it is done (timeout, seconds: then it gives up) and says how long it took.
 - [`study_results`](fission180://docs/reference/study_results.md): The results of a study's last solve as numbers: the minimum and maximum of every result (safety factor, von Mises, 1st / 3rd principal and the stress components in MPa, displacement in mm, strain) with where they are [x, y, z] mm, per body (material, largest stress and displacement, lowest safety factor), the reaction force at every constraint (N), the mesh, and the verdict in a sentence (lowest safety factor against target: "lowest safety factor 1.4 at (x, y, z) on Body1: below 2"; below 1 the part would bend for good), Solver Data (mesh quality, how long the solve took) and, after adaptive refinement, the Convergence Plot's numbers.
@@ -572,8 +575,11 @@ Fission 180 offers 252 tools to AI apps (through MCP, the built-in chat panel an
 
 ## Render
 
-- [`scene_settings`](fission180://docs/reference/scene_settings.md): Read or change what is around the design in its photo-like pictures (render_picture), saved in the design: environment (the light: studio softboxes, even white, strips of light tubes, dark studio, sunny day, overcast, evening sun), rotation (degrees the light is turned about the vertical, counter-clockwise from above), brightness (percent), background (color: one color; environment: the surroundings are seen), color, ground (the design stands on a floor that shows its shadow), reflections (the floor mirrors it), camera (view: as the 3D view; orthographic; perspective with focal_length in mm on a 36 x 24 mm picture), exposure (stops: +1 is twice as bright), aspect (the picture's shape).
-- [`render_picture`](fission180://docs/reference/render_picture.md): Make a photo-like picture of the visible bodies with their appearances (path-traced on the person's computer: light, shadow, glass, metal) and save it as a PNG file: for showing a design, not for checking it (render is quick and exact for that).
+- [`scene_settings`](fission180://docs/reference/scene_settings.md): Read or change what is around the design in its photo-like pictures (render_picture), saved in the design: environment (the light: studio softboxes, even white, strips of light tubes, dark studio, sunny day, overcast, evening sun; picture: the design's own, given with picture: a .hdr, .exr, panorama or photo, which is kept in the design), rotation (degrees the light is turned about the vertical, counter-clockwise from above), brightness (percent), background (color: one color; environment: the surroundings are seen), color, ground (the design stands on a floor that shows its shadow), reflections (the floor mirrors it), relief (the patterns of wood, knurl, carbon, leather.
+- [`render_lamp`](fission180://docs/reference/render_lamp.md): Lamps placed in the scene of the design's photo-like pictures, besides scene_settings' environment (turn that down with its brightness, or use environment dark, to see them well).
+- [`render_picture`](fission180://docs/reference/render_picture.md): Make a photo-like picture of the visible bodies with their appearances (path-traced on the person's computer: light, shadow, glass, metal) and save it as a PNG or JPEG file: for showing a design, not for checking it (render is quick and exact for that).
+- [`canvas_render`](fission180://docs/reference/canvas_render.md): The photo-like picture in the window's 3D view itself, finer from second to second, as the person sees it: for trying light, colors and views together.
+- [`render_turntable`](fission180://docs/reference/render_turntable.md): The design turning once round, as photo-like pictures: kind pictures (count of them, default 36, frame_00001.png.
 
 ## Rebuild with a timeline
 
@@ -740,6 +746,14 @@ Fission 180's documentation for AI models is searchable: docs_search finds the s
 
 
 
+## The design (as it is just before this step)
+
+- `body(name)`: A body of the design, where it stands: body("Lid").size(), or cut it, join it. When it changes, the program runs again
+
+- `sketch(name, flat=False)`: The area a sketch encloses, where it was drawn: .extrude goes along its normal. flat: laid on z = 0, in the sketch's own x and y. A sketch of one open line is a path
+
+
+
 ## Solids
 
 - `box(width, depth, height)`: A block along x, y and z: centred on the z axis, standing on z = 0
@@ -751,6 +765,20 @@ Fission 180's documentation for AI models is searchable: docs_search finds the s
 - `sphere(diameter)`: A ball round (0, 0, 0)
 
 - `torus(diameter, thickness)`: A ring round (0, 0, 0), lying flat: diameter of its middle line, thickness of the ring
+
+
+
+## Threads, screws, nuts, gears, snaps
+
+- `thread(size, length, inside=False, room=0, left=False)`: A threaded rod on z = 0, real threads. Sizes: "M6", "M6x0.75", "1/4-20". inside=True: what is cut away for a tapped hole. room: play for printing (0.1 on both parts)
+
+- `screw_hole(size, depth, head="", fit="normal")`: To cut away: a screw's way through, z = 0 up to the depth, its head sunk in at the top. Heads: "flat", "socket", "button", "hex", "pan", "low", "cheese", "flange", or none. fit: "close", "normal", "loose"
+
+- `nut_pocket(size, depth=None, room=None)`: To cut away: a hexagon nut's place on z = 0, a corner on the x axis. depth: the nut's height; room: 0.1 mm
+
+- `gear(teeth, module, inside=False, room=0, angle=20)`: The outline of a gear, flat: .extrude(8), or .extrude(8, twist=15) for slanted teeth. module: the size of a tooth, in mm always; the diameter is teeth x module. inside=True: what is cut out of a ring for teeth inside. room: how much thinner each tooth is
+
+- `snap(length, width, thick=None, catch=None, inside=False, room=None)`: A springy arm on z = 0, behind x = 0, its hook at the top along x. thick: a sixth of the length; catch, how far the hook reaches: half of thick. inside=True: the pocket it snaps into, room (0.1 mm) wider
 
 
 
@@ -770,7 +798,7 @@ Fission 180's documentation for AI models is searchable: docs_search finds the s
 
 - `text(words, size=10, font="plain", bold=False)`: Letters, size: height of a capital, from (0, 0) to the right. Fonts: "plain", "tech"
 
-- `.offset(distance)`: Bigger all round (+) or smaller (-)
+- `.offset(distance, round=False)`: Bigger all round (+) or smaller (-). round: arcs at corners
 
 
 
@@ -794,7 +822,7 @@ Fission 180's documentation for AI models is searchable: docs_search finds the s
 
 - `.revolve(angle=360)` (of a flat): Turned round the z axis like on a lathe. In the flat shape x is the distance from the axis, y the height
 
-- `.sweep(path)` (of a flat): Pushed along a path; it is stood across the start of the path by itself. Its (0, 0) is on the path, its y points up and its x to the right, seen along the path. On a helix x points away from the axis and y along it, so a thread's tip is at +x; keep it lower than the pitch. On a path that starts straight up x and y stay x and y
+- `.sweep(path)` (of a flat): Pushed along a path, stood across its start by itself: (0, 0) on the path, y up, x to the right seen along it. On a helix x points away from the axis and y along it (keep it lower than the pitch). On a path that starts straight up x and y stay x and y
 
 
 
@@ -882,49 +910,7 @@ abs, min, max, sum, round, int, float, str, len, list, range, sorted, reversed, 
 
 
 
-## Two programs
-
-
-
-```
-
-# A knob to turn by hand, for a hexagon bolt pushed in from below.
-
-size = param("size", 40, "mm", min=20)
-
-height = param("height", 15, "mm", min=8)
-
-grips = param("grips", 8, min=3, max=16)
-
-bolt = param("bolt", 6, "mm", choices=[4, 5, 6, 8], note="M4, M5, M6 or M8")
-
-
-
-across = {4: 7, 5: 8, 6: 10, 8: 13}[bolt]    # the wrench size of its head
-
-head = {4: 2.8, 5: 3.5, 6: 4, 8: 5.3}[bolt]
-
-
-
-part = cylinder(size, height)
-
-dent = size / grips * 1.6
-
-part -= cylinder(dent, height).move(x=size / 2 + dent * 0.2).repeat_round(grips)
-
-part = part.fillet(1.5, "top, bottom")
-
-
-
-part -= cylinder(bolt + 0.4, height)
-
-part -= regular_polygon(6, across + 0.3, flats=True).extrude(head + 0.5)
-
-
-
-make(part)
-
-```
+## A program
 
 
 

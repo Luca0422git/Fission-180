@@ -184,16 +184,23 @@ def _touching(cage):
 def _boxes_meet(low, high, piece, touching):
     """(m, 2) faces a < b of one body whose boxes meet and that have no point in common."""
     count = len(low)
-    out = []
-    for start in range(0, count, 500):
-        stop = min(start + 500, count)
-        meet = ((low[start:stop, None] < high[None]) & (low[None] < high[start:stop, None])).all(axis=2)
-        meet &= piece[start:stop, None] == piece[None]
+    # sorted along the longest way, a face can only meet those that begin before it ends
+    way = int(np.argmax(high.max(axis=0) - low.min(axis=0))) if count else 0
+    order = np.argsort(low[:, way], kind="stable")
+    low, high, piece = low[order], high[order], piece[order]
+    out = [np.zeros((0, 2), dtype=np.int64)]
+    for start in range(0, count, 100):
+        stop = min(start + 100, count)
+        end = int(np.searchsorted(low[:, way], high[start:stop, way].max()))
+        meet = piece[start:stop, None] == piece[None, start:end]
+        for k in range(3):
+            meet &= low[start:stop, None, k] < high[None, start:end, k]
+            meet &= low[None, start:end, k] < high[start:stop, None, k]
         a, b = np.nonzero(meet)
-        a = a + start
         keep = a < b
-        out.append(np.stack([a[keep], b[keep]], axis=1))
+        out.append(np.sort(np.stack([order[a[keep] + start], order[b[keep] + start]], axis=1), axis=1))
     pairs = np.concatenate(out)
+    pairs = pairs[np.lexsort((pairs[:, 1], pairs[:, 0]))]
     return pairs[~np.isin(pairs[:, 0] * count + pairs[:, 1], touching)]
 
 

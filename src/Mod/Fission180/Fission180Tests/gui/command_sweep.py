@@ -417,7 +417,10 @@ def one(tab, label, resolved, what, ending):
         if window is None:
             return
         h.settle("the window")
-        target = QtWidgets.QApplication.focusWidget() or window
+        # (on a busy machine Qt has not been told yet that the window has the keyboard: the 3D view
+        # behind it is still the focus, and an Esc sent there is thrown away, as the window is modal)
+        focus = QtWidgets.QApplication.focusWidget()
+        target = focus if focus is not None and window.isAncestorOf(focus) else window
         QtTest.QTest.keyClick(target, QtCore.Qt.Key_Escape)
         if window.isVisible():
             entry["window stayed"] = window.windowTitle()

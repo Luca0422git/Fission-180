@@ -6,8 +6,11 @@ Fission 180's shell only. In the workspace the ribbon shows the RENDER tab alone
 timeline is away and the design's keys do nothing, as in every other workspace
 (workspace_switch); the 3D view stays the design's own: what it shows is what the picture shows.
 
+    In-canvas Render the picture in the 3D view itself (render_canvas)
     Render           the dialog that makes a picture file (render_panels.RenderPanel)
+    Turntable        pictures or a video of the design turning (render_turntable_ui)
     Scene Settings   light, background, ground, camera: saved in the design (ScenePanel)
+    Lamps            soft boxes and spots placed in the scene (render_lamps_ui)
     Appearance, Decal, Texture Map Controls: the design's own commands
 
 The picture is made by render.Job; here only what the window needs. Where no renderer is there
@@ -366,6 +369,18 @@ class RenderCommand(_Command):
             render_panels.open_render(_doc())
 
 
+class TurntableCommand(_Command):
+    label = "Turntable"
+    tip = "Pictures or a video of the design turning once round"
+    icon = "render_turntable"
+
+    def run(self):
+        if in_workspace() or enter_workspace():
+            from . import render_turntable_ui
+
+            render_turntable_ui.open_turntable(_doc())
+
+
 class SceneSettingsCommand(_Command):
     label = "Scene Settings"
     tip = "Light, background, ground and camera of the design's pictures"
@@ -378,9 +393,42 @@ class SceneSettingsCommand(_Command):
             render_panels.open_scene(_doc())
 
 
+class LampsCommand(_Command):
+    label = "Lamps"
+    tip = "Soft boxes and spots placed round the design"
+    icon = "render_lamps"
+
+    def run(self):
+        if in_workspace() or enter_workspace():
+            from . import render_lamps_ui
+
+            render_lamps_ui.open_lamps(_doc())
+
+
+class CanvasCommand(_Command):
+    label = "In-canvas Render"
+    tip = "Show the photo-like picture in the 3D view itself, finer from second to second"
+    icon = "render_canvas"
+
+    def run(self):
+        if in_workspace() or enter_workspace():
+            from . import render_canvas
+
+            render_canvas.toggle(_doc())
+
+
 COMMANDS = {
     "Fission180_RenderWorkspace": WorkspaceCommand,
     "Fission180_RenderPicture": RenderCommand,
     "Fission180_RenderScene": SceneSettingsCommand,
+    "Fission180_RenderCanvas": CanvasCommand,
+    "Fission180_RenderLamps": LampsCommand,
+    "Fission180_RenderTurntable": TurntableCommand,
 }
-NEEDS_RENDERER = {"Fission180_RenderPicture": "Render", "Fission180_RenderScene": "Scene Settings"}
+NEEDS_RENDERER = {
+    "Fission180_RenderPicture": "Render",
+    "Fission180_RenderScene": "Scene Settings",
+    "Fission180_RenderCanvas": "In-canvas Render",
+    "Fission180_RenderLamps": "Lamps",
+    "Fission180_RenderTurntable": "Turntable",
+}

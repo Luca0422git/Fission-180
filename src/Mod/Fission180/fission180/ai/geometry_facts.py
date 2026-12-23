@@ -23,6 +23,7 @@ import collections
 import math
 
 from .. import edge_kind
+from .. import face_facts as by_face
 from . import progress
 from .ops import selectors
 
@@ -67,18 +68,25 @@ def _exact_box(shape):
     import FreeCAD as App
 
     try:
-        box = App.BoundBox()
+        box, free = App.BoundBox(), []
         for face in shape.Faces:
             kind = type(face.Surface).__name__
             if kind in _RULED:
                 continue
             if kind in ("Sphere", "Toroid") and _add_round(box, face, kind):
                 continue
-            box.add(face.optimalBoundingBox(False, False))
-        for edge in shape.Edges:
-            _add_edge(box, edge)
+            free.append((face, _held(face, "poles", face.Surface)))
         for vertex in shape.Vertexes:
             box.add(vertex.Point)
+        for edge in shape.Edges:
+            _add_edge(box, edge)
+        # a free-form face lies within the box of its control points: the ones that stick out most first,
+        # and no look at those whose control points are all inside by then
+        out = {i: _sticks_out(poles, box) for i, (_face, poles) in enumerate(free)}
+        for i in sorted(out, key=out.get, reverse=True):
+            face, poles = free[i]
+            if _sticks_out(poles, box) > 0.0:
+                box.add(by_face.kept(face, "box", lambda: face.optimalBoundingBox(False, False)))
         if box.isValid():
             return box
     except Exception:
@@ -90,6 +98,28 @@ def _exact_box(shape):
     except Exception:
         pass
     return shape.BoundBox
+
+
+def _held(face, what, surface):
+    """The box of a spline surface's control points, six numbers, or None (another surface: measured always)."""
+    from .. import near_faces
+
+    def read():
+        try:
+            rows = near_faces.spans(surface)
+        except Exception:
+            rows = None
+        return None if rows is None else (*rows[:, :3].min(0).tolist(), *rows[:, 3:].max(0).tolist())
+
+    return by_face.kept(face, what, read)
+
+
+def _sticks_out(poles, box):
+    """How far control points reach out of `box` (0: they do not; no control points: endlessly)."""
+    if poles is None or not box.isValid():
+        return math.inf
+    return max(box.XMin - poles[0], box.YMin - poles[1], box.ZMin - poles[2],
+               poles[3] - box.XMax, poles[4] - box.YMax, poles[5] - box.ZMax, 0.0)  # fmt: skip
 
 
 def _add_round(box, face, kind):
@@ -224,6 +254,7 @@ def forget():
     """Drop every kept fact (the speed benchmark's cold calls)."""
     _KEPT.clear()
     _EXACT.clear()
+    by_face.forget()
 
 
 def _kept(shape, key, work):
@@ -295,7 +326,20 @@ def volume(shape):
 def quick(shape, name):
     """shape.Volume or shape.Area as FreeCAD measures it, kept (to tell two shapes apart; what
     is shown comes from volume / area)."""
-    return _kept(shape, "quick " + name, lambda: getattr(shape, name))
+
+
+    def work():
+        try:
+            from .. import mass_exact
+
+            found = mass_exact.plain_numbers(shape, name)
+            if found is not None:
+                return found
+        except Exception:
+            pass
+        return getattr(shape, name)
+
+    return _kept(shape, "quick " + name, work)
 
 
 def _face_area(face):

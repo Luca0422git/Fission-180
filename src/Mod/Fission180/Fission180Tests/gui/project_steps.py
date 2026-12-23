@@ -252,12 +252,14 @@ def drawing(prefix, check, orientation="Top", sheet="A4", scale="1:1"):
 
     steps = d.drawing_steps(prefix, views="Manual (place the base view)", sheet=sheet, base_at=(120, 120), scale=scale,
                             orientation=orientation)  # fmt: skip
+    for one in steps:  # (the lines of two sculpted shells, hidden ones too, take a while)
+        one.timeout_s = max(240, getattr(one, "timeout_s", 0))
     return steps + [step(looked, seconds=120), step(back, lambda: d.current_tab() != "drawing", "the design's tab")]
 
 
 def extent(view):
     """(width, height) in mm of the part of what a drawing's view shows."""
-    boxes = [e.BoundBox for e in view.getVisibleEdges()]
+    boxes = [e.optimalBoundingBox(False, False) for e in view.getVisibleEdges()]
     if not boxes:
         return 0.0, 0.0
     return tuple(

@@ -193,9 +193,6 @@ def op_component_paste(self, step):
     else:
         source = _part(self, step["component"])
         made = (instances.paste_new if step.get("new") else instances.make_instance)(source)
-        said = "" if step.get("new") else instances.without_words(source)
-        if said:
-            self.notes.append(said)
     shift = App.Placement(
         App.Vector(step.get("dx", 0.0), step.get("dy", 0.0), step.get("dz", 0.0)),
         App.Rotation(),

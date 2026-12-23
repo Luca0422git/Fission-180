@@ -15,7 +15,7 @@ dialog and keeps it open."""
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import bodies, commands, design_units, hole_common, insert_ui, log, mesh, mesh_near
+from . import bodies, commands, design_units, hole_common, insert_ui, log, mesh, mesh_copies, mesh_near
 from . import mesh_progress, warn
 from . import mesh_core as core
 from .compat import QtCore, QtWidgets
@@ -47,8 +47,9 @@ def selected_mesh_bodies(doc):
                 continue
         except Exception:
             continue
-        if body_end(sel.Object) and sel.Object not in found:
-            found.append(sel.Object)
+        obj = mesh_copies.original(sel.Object)
+        if body_end(obj) and obj not in found:
+            found.append(obj)
     return found
 
 
@@ -210,6 +211,9 @@ class MeshPanel(insert_ui._InsertPanel):
 
     def picked(self, obj, sub, point):
         """A click on `obj` in the 3D view or the browser (override for other fields)."""
+        obj, said = mesh_copies.to_original(obj)
+        if said:
+            commands.tell(said)
         if self.active in (None, "body") or self.active == "body":
             self.pick_body(obj)
         else:
@@ -422,6 +426,8 @@ class MeshPanel(insert_ui._InsertPanel):
             self.message.setText("⚠ " + failed)
             self.report()
             return False
+        if mesh_copies.sync(self.doc):  # (in this undo step)
+            self.doc.recompute()
         step = self.step
         if not self.editing:
             # made at a rolled-back marker: the body's later steps build on it (one undo step)
@@ -1463,6 +1469,19 @@ COMMANDS = {
 }
 EDITORS = {"Fission180::" + kind: _editor(panel) for kind, panel in PANELS.items()}
 EDITORS["Fission180::" + mesh.PIECE] = edit_piece
+
+
+def edit_copy(obj):
+    """A double-click on a mesh body in a linked copy: its original's dialog."""
+    first, said = mesh_copies.to_original(obj)
+    if said:
+        from . import taskui
+
+        commands.tell(said)
+        taskui.edit_object(first)
+
+
+EDITORS["Fission180::" + mesh.LINKED_COPY] = edit_copy
 
 try:
     mesh.register_consumers()

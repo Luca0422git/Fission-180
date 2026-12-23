@@ -63,6 +63,7 @@ def _ribbon_entries(available):
                         "text": item["label"],
                         "shortcut": item.get("key") or "",
                         "ribbon": True,
+                        "place": "%s > %s" % (tab["title"], group["title"]),
                         "note": item.get("note") or "",
                         "words": search_words.for_command(resolved[0]),
                         "workspaces": {workspace} if workspace else set(),
@@ -189,6 +190,7 @@ def _facts():
 
 
 REASON = QtCore.Qt.UserRole + 1  # a greyed row's reason (why it cannot run now)
+LABEL = QtCore.Qt.UserRole + 7  # the command's name alone, as its menu shows it
 SHORTCUT_ICON = 24  # pixels: the pinned commands' icons in the box's top row
 
 
@@ -352,7 +354,7 @@ class CommandSearchDialog(QtWidgets.QDialog):
         self._list.clear()
         self._note.hide()
         self._dim = None
-        for entry in search_core.rank(query, self._entries):
+        for entry in search_core.places(search_core.rank(query, self._entries)):
             self._add_row(entry)
         self._step(1, -1)
 
@@ -360,12 +362,15 @@ class CommandSearchDialog(QtWidgets.QDialog):
         label = entry["text"]
         if entry["shortcut"]:
             label += "    [%s]" % entry["shortcut"]
+        if entry.get("where"):
+            label += "    (%s)" % entry["where"]
         reason = self.why_not(entry)
         if reason:
             label += "\n      " + reason  # greyed, with why (Fusion greys what cannot run)
         item = QtWidgets.QListWidgetItem(label)
         item.setData(QtCore.Qt.UserRole, entry["name"])
         item.setData(REASON, reason or "")
+        item.setData(LABEL, entry["text"])
         item.setToolTip(reason or entry["name"])
         if reason:
             if self._dim is None:
@@ -452,7 +457,7 @@ class CommandSearchDialog(QtWidgets.QDialog):
             name = item.data(QtCore.Qt.UserRole)
             if not name:
                 return
-            label = item.text().split("\n")[0]  # (read now: the row goes with the closed popup)
+            label = item.data(LABEL) or item.text().split("\n")[0]  # (read now: the row goes with the closed popup)
             reason = item.data(REASON)
             if reason:
                 self.refuse(label, reason)

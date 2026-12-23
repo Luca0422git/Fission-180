@@ -174,6 +174,8 @@ def flat_facts(fp):
                 "centre_line_mm": centre,
             }
         )
+    from ... import mass_exact
+
     through, up, down = flatpattern.hole_wires(solid, float(fp.Thickness))
     openings = {"cut_through": len(through)}
     if up or down:
@@ -188,7 +190,7 @@ def flat_facts(fp):
         "bbox_mm": [_r(v, 4) for v in (box.XMin, box.YMin, box.ZMin, box.XMax, box.YMax, box.ZMax)],
         "thickness_mm": _r(float(fp.Thickness), 4),
         "k_factor": _r(fp.KFactor, 4),
-        "volume_mm3": _r(solid.Volume, 4),
+        "volume_mm3": _r(mass_exact.volume(solid), 4),
         "openings": openings,
         "fold_lines": max(lines) if lines else 0,
         "bends": bends,

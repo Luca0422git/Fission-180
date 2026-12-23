@@ -822,18 +822,21 @@ def _export_scene(
 
 
 # -- STEP ------------------------------------------------------------------------------------
-def no_solid_for(kind, body_list):
+def no_solid_for(kind, body_list, more=""):
     """Why a file of solids cannot be made of these mesh bodies, and what to do instead."""
+    from . import mesh_copies
+
+    body_list = list({b.Name: b for b in map(mesh_copies.original, body_list)}.values())
     lattices = [b for b in body_list if getattr(b, "Fission180Type", "") == "Lattice"]
     if lattices and len(lattices) == len(body_list):
         return (
-            "%s holds solid bodies only, and %s is filled with a lattice (triangles): export it as "
+            "%s holds solid bodies only%s, and %s is filled with a lattice (triangles): export it as "
             "3MF, STL or OBJ, or suppress the lattice step to export the solid part it was made of."
-            % (kind, ", ".join(b.Label for b in lattices))
+            % (kind, more, ", ".join(b.Label for b in lattices))
         )
     return (
-        "%s holds solid bodies only: convert the mesh bodies first (MESH > Convert Mesh), or "
-        "export them as STL, 3MF or OBJ." % kind
+        "%s holds solid bodies only%s: convert the mesh bodies first (MESH > Convert Mesh), or "
+        "export them as STL, 3MF or OBJ." % (kind, more)
     )
 
 

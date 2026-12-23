@@ -23,6 +23,7 @@ pp_slanted_neighbours).
 """
 
 import math
+from . import kernel_offset
 from . import flat_faces, merge_faces, seam_edges
 from . import presspull_freeform
 
@@ -58,7 +59,7 @@ def slab(face, distance):
         elif kind == "Sphere" and _sphere_patch_slab(face, distance) is not None:
             solid = _sphere_patch_slab(face, distance)
         else:
-            solid = _closed_solid(face.makeOffsetShape(distance, TOL, False, False, 0, 0, True))
+            solid = _closed_solid(kernel_offset.offset(face, distance, TOL, False, False, 0, 0, True))
     except PressPullError:
         raise
     except Exception as exc:
@@ -249,7 +250,7 @@ def _sphere_patch_slab(face, distance):
         if solid.isNull() or not solid.Solids:
             return None
         solid = solid.Solids[0] if len(solid.Solids) == 1 else solid
-        check = _closed_solid(face.makeOffsetShape(distance, TOL, False, False, 0, 0, True))
+        check = _closed_solid(kernel_offset.offset(face, distance, TOL, False, False, 0, 0, True))
         if abs(abs(check.Volume) - solid.Volume) > 1e-4 * max(1.0, solid.Volume):
             return None
     except Exception:
@@ -512,7 +513,7 @@ def _move(base, faces, distance, refine=True, report=None, pieces=None):
             result = merge_faces.refined(result)
     except Exception as exc:
         raise PressPullError("The kernel could not combine the result: %s" % exc)
-    if abs(result.Volume - base.Volume) < 1e-3 * abs(tool.Volume):
+    if _nothing_moved(base, result, tool):
         # The boolean came back with (almost) nothing added or taken: OpenCASCADE lost its way
         # on the surface the slab shares with the face (a wavy B-spline top pushed 2 mm in:
         # +0.003 mm^3, and that passed for a result). Freeform faces are cut by their moved
@@ -541,6 +542,8 @@ def _move(base, faces, distance, refine=True, report=None, pieces=None):
         healed = extend_neighbours(result, steps, refine)
         if healed is not None and not _near_steps(result, healed, steps, distance):
             healed = None
+        if healed is not None and _nothing_moved(base, healed, tool):
+            healed = None  # (the kernel closed the step by taking the whole move back)
         # (a step can be left all the same: OpenCASCADE closed some gaps and not others)
         left = steps if healed is None else step_faces(base, faces, slabs, healed)
         if left:
@@ -557,6 +560,10 @@ def _move(base, faces, distance, refine=True, report=None, pieces=None):
         result = _keep_inside_neighbours(base, result, faces, smooth, refine)
         if steps:  # the neighbour going on along its surface may have closed the step
             steps = step_faces(base, faces, slabs, result)
+    if _nothing_moved(base, result, tool):
+        raise PressPullError(
+            "The kernel could not move these faces by %g mm. Try another distance." % distance
+        )
     exact = wound and all(flat_faces.flat(face) for face in faces)  # (prisms: nothing to doubt)
     if steps and not exact and not _clean(result) and _clean(base):
         # the step's side runs through its neighbour (a wavy wall pulled out next to flat
@@ -572,6 +579,11 @@ def _move(base, faces, distance, refine=True, report=None, pieces=None):
         )
     check_result(base, result, distance)
     return result
+
+
+def _nothing_moved(base, result, tool):
+    """True if `result` is `base` again: never passed off as a Press Pull."""
+    return abs(result.Volume - base.Volume) < 1e-3 * abs(tool.Volume)
 
 
 _TANGENT_PUSH = (
@@ -1132,7 +1144,7 @@ def _add_clipped(base, faces, distance, refine=True):
             flip = -1.0 if face.Orientation == "Reversed" else 1.0
             big.append(
                 _closed_solid(
-                    extended.makeOffsetShape(distance * flip, TOL, False, False, 0, 0, True)
+                    kernel_offset.offset(extended, distance * flip, TOL, False, False, 0, 0, True)
                 )
             )
         grown = base.fuse(big)

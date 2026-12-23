@@ -1990,10 +1990,10 @@ def misses(hole):
         if base is None or base.Shape.isNull() or hole.Shape.isNull():
             return False
         # (each shape's volume once: the part's stays the same while the dialog is open)
-        before, after = shape_checks.volume(base.Shape), shape_checks.volume(hole.Shape)
+        before, grown = shape_checks.volume(base.Shape), shape_checks.grown(base.Shape, hole.Shape)
     except Exception:
         return False
-    return before - after <= 1e-9 * max(1.0, abs(before))
+    return -grown <= 1e-9 * max(1.0, abs(before))
 
 
 def read(hole):
