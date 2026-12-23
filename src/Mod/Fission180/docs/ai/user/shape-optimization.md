@@ -33,6 +33,10 @@ Faces that are held or loaded stay by themselves. For everything else (the wall 
 - **Green**: the check says the new part reaches the safety factor you wanted (2 at first).
 - **Red**: it does not. The card then offers a heavier part, for example "Try again with 45 % of the weight": one click.
 - If the part you started from is already too weak, taking material away cannot help. It says that too.
+- **Do not rely on it yet**: the check and the estimate the shape was worked out by are far apart. Something is wrong with the
+  body, often a rib that is nearly cut through. Try a finer Detail.
+- **Too little for cubes of ... mm**: the shape is built from small cubes, and a rib needs three of them side by side. So little
+  material cannot reach the loads. Let more stay, or choose a finer Detail.
 
 The colours on the shape show how hard each place works. They are an estimate; the numbers in the table are from the check.
 

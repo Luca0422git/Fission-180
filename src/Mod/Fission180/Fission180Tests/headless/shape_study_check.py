@@ -548,6 +548,64 @@ def the_thin():
     App.closeDocument(doc.Name)
 
 
+def the_light():
+    """"Lightest with a safety factor": CalculiX has the last word, and it is lighter than the stiffest at 35 %."""
+    import FreeCAD as App
+
+    from fission180 import shape_study, simulation as sim
+
+    doc = new_doc("ShapeLight")
+    body, study = cantilever(doc, (100.0, 20.0, 40.0), 1000.0, "shape_optimization")
+    shape_study.set_criteria(study, {"goal": "light", "safety": 2.0, "cube": 2.5, "mirror": [False, True, True], "depth": 2.0})
+    sim.solve(study, timeout=1500)
+    done = shape_study.found(study)
+    print("   timings", sim.summary(study).get("timings"), done["estimate"], done["new"], sim.summary(study).get("notes"), flush=True)
+    check("strong enough by CalculiX", done["state"] == "good" and done["new"]["safety"] >= 2.0, (done["text"], done["tries"]))
+    check("and not much more than asked for", done["new"]["safety"] < 3.5, done["new"]["safety"])
+    check("lighter than the 35 % of the_whole", done["part"] < 0.35, done["part"])
+    App.closeDocument(doc.Name)
+
+
+def the_ways():
+    """Printed without supports, milled, cut through: the cubes and the finished body keep to it, and the check still runs."""
+    import FreeCAD as App
+    import numpy as np
+    import Part
+
+    from fission180 import shape_study, simulation as sim
+
+    doc = new_doc("ShapeWays")
+    body, study = cantilever(doc, (100.0, 20.0, 40.0), 500.0, "shape_optimization")
+    for more in ({"make": "cut", "along": "y"}, {"make": "mill", "ways": ["+y", "-y"]}, {"make": "print", "up": "+z", "overhang": 45.0}):
+        kind = more["make"]
+        shape_study.set_criteria(study, dict({"percent": 40.0, "cube": 2.5, "depth": 2.5}, **more))
+        job = sim.Job(study)
+        job.wait(1500)
+        check("%s: solves" % kind, job.state == "done", (job.message, job.timings))
+        if job.state != "done":
+            continue
+        done, solid = shape_study.found(study), shape_study.solid_of(study)
+        near("%s: the weight asked for" % kind, done["part"], 0.40, 0.03)
+        apart = done["new"]["movement"] / done["estimate"]["movement"]
+        check("%s: movement, the check and the estimate" % kind, 1 / 1.5 < apart < 1.5, (done["new"]["movement"], done["estimate"]))
+        full = job.found.density >= 0.5
+        if kind == "cut":
+            cuts = [solid.common(Part.makeBox(100, 0.02, 40, App.Vector(0, y, 0))) for y in (3.0, 10.0, 17.0)]
+            both = cuts[0].translated(App.Vector(0, 7.0, 0)).common(cuts[1]).Volume
+            check("cut: the same all the way through", both > 0.97 * max(c.Volume for c in cuts) and (full.all(1) | ~full.any(1)).all(),
+                  [c.Volume / 0.02 for c in cuts])
+        elif kind == "mill":
+            line = np.pad(full, ((0, 0), (1, 1), (0, 0))).astype(int)
+            check("mill: no hollow the cutter cannot reach", ((np.diff(line, axis=1) > 0).sum(1) <= 1).all())
+        else:
+            down = [(f.normalAt(0, 0) if not f.Surface.TypeId.endswith("Plane") else f.normalAt(*f.Surface.parameter(f.CenterOfMass)), f)
+                    for f in solid.Faces]
+            steep = sum(f.Area for n, f in down if n.z < -math.cos(math.radians(35.0)) and f.CenterOfMass.z > 2.5)
+            check("print: hardly an underside flatter than the printer can do", steep < 0.05 * solid.Area,
+                  "%.0f of %.0f mm2" % (steep, solid.Area))
+    App.closeDocument(doc.Name)
+
+
 CUBE = 2.5  # mm: about 7000 cubes for the bracket
 MORE = 2.0  # times the load of the_bracket: with 35 % of the weight it then holds, but not as safely as wanted
 
@@ -607,7 +665,7 @@ def the_limit():
 
 
 PARTS = {"cubes": forces_on_cubes, "frames": frames, "check": the_check, "study": the_study, "body": the_body, "tools": the_tools,
-         "whole": the_whole, "bracket": the_bracket, "limit": the_limit, "thin": the_thin}
+         "whole": the_whole, "bracket": the_bracket, "limit": the_limit, "thin": the_thin, "light": the_light, "ways": the_ways}
 
 
 def main(*names):
