@@ -244,6 +244,18 @@ def dimension(text):
     return out
 
 
+def target(text):
+    """KiCad's alignment mark: "(target plus (at 10 10) (size 5) (width 0.15) (layer "Edge.Cuts"))", or an x."""
+    node = sexpr.parse(text) if isinstance(text, str) else text
+    x, y = sexpr.point(sexpr.child(node, "at"))
+    size, width = sexpr.nm(sexpr.value(node, "size", "5")), sexpr.nm(sexpr.value(node, "width", "0.1"))
+    half, slant = size // 2, "x" in node
+    ends = [((-half, -half), (half, half)), ((-half, half), (half, -half))] if slant else [
+        ((-half, 0), (half, 0)), ((0, -half), (0, half))]  # fmt: skip
+    lines = [(width, [(x + a, y + b) for a, b in line]) for line in ends]
+    return Drawn(lines=lines, circles=[(width, x, y, half if slant else size / 3)], layer=sexpr.value(node, "layer", ""))
+
+
 # --------------------------------------------------------------------------------------- texts cut out of a box
 def knockout_box(text, style, x, y, angle=0, mirror=None):
     """The 4 corners of the filled box that a "knockout" text is cut out of: the ink with a rim of a ninth of the letters."""

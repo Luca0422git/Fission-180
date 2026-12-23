@@ -453,6 +453,8 @@ class Scene:
             if zone == 0 and far > reach:
                 continue
             size = (item.box[2] - item.box[0]) * (item.box[3] - item.box[1]) if zone else 0
+            if not zone and far > 0 and all(prim[0] == "text" for prim in item.prims):
+                zone = 2  # (beside a text: what the pointer is inside of comes first)
             place = (zone, -item.rank, far > 0, size, far, -order[item.layer])
             if item.key not in best or place < best[item.key]:
                 best[item.key] = place
@@ -597,8 +599,8 @@ class _Batch:
         def paint_of(role):
             return palette.colour(recolour or role, alpha)
 
-        def pen(role, width, dash=""):
-            width = max(width, THIN / scale) + grow / scale
+        def pen(role, width, dash="", most=None):
+            width = max(width, THIN / scale) + (grow / scale if most is None else min(grow / scale, most))
             made = QtGui.QPen(paint_of(role), width, QtCore.Qt.SolidLine, QtCore.Qt.RoundCap, QtCore.Qt.RoundJoin)
             if dash in _DASH:
                 made.setCapStyle(QtCore.Qt.FlatCap)
@@ -627,7 +629,7 @@ class _Batch:
             painter.drawPoints(QtGui.QPolygonF(points))
         for (role, height, width), (strokes, bars, dots) in self.texts.items():
             if height * scale >= TEXT_BAR_PX:
-                painter.setPen(pen(role, width))
+                painter.setPen(pen(role, width, most=0.07 * height))  # (thicker letters run together)
                 painter.drawLines(strokes)
                 if dots:
                     painter.drawPoints(QtGui.QPolygonF(dots))
