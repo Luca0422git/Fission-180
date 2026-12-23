@@ -48,7 +48,7 @@ The call:
 The answer:
 
 ```text
-Design check: OK, 0 problems, 0 warnings. Not saved yet: save (path /root/Documents/Example.FCStd, or the folder they name).
+Design check: OK, 0 problems, 0 warnings. Not saved yet: save (path /home/me/Documents/Example.FCStd, or the folder they name).
 {"ok":true,
 "problems":[],
 "warnings":[],

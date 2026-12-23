@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Fission 180's changes in FreeCAD's compiled part (core patches #29 to #33): runs
+"""Fission 180's changes in FreeCAD's compiled part (core patches #29 to #35): runs
 Fission180Tests/headless/core_patches_check.py in a FreeCAD process of its own under a time limit
 (without them two cases froze FreeCAD or ended it). On the plain FreeCAD 1.1.4, which has none of
 them, the test is skipped and says so. Skipped too when FreeCAD is not found (run_tests.sh gives
@@ -15,7 +15,7 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 MODULE = os.path.dirname(os.path.dirname(HERE))
 LIMIT = 300
-CHECKS = 29
+CHECKS = 34
 
 
 def _command():

@@ -7,7 +7,7 @@ It builds the design step(s) `sf_draft`, `sf_draft2` (the golden models' step la
 
 ## What it does
 
-Fusion's Draft: tilt faces by an angle for a mould. plane: the fixed plane (XY | XZ | YZ or {"face": selector}: a flat face, its outward side the pull direction); faces: the faces to tilt (or [{body, faces}, ...] for several bodies in one step); angle (degrees, positive narrows the part toward the pull direction); flip. draft_type fixed (default) | parting (with parting: XY / {"face": sel} / {"edges": sel} / {"sketch": id}, the parting line); sides one | two (with angle2) | symmetric.
+Fusion's Draft: tilt faces by an angle for a mould. plane: the fixed plane (XY | XZ | YZ or {"face": selector}: a flat face, its outward side the pull direction); faces: the faces to tilt (or [{body, faces}, ...] for several bodies in one step); angle (degrees, positive narrows the part toward the pull direction); flip. draft_type fixed (default) | parting (with parting: XY / {"face": sel} / {"edges": sel} / {"sketch": id}, the parting line); sides one | two (with angle2) | symmetric; angle_mode relative (added to how a face leans now) | absolute (from the pull direction).
 
 ## Arguments
 
@@ -21,6 +21,7 @@ Fusion's Draft: tilt faces by an angle for a mould. plane: the fixed plane (XY |
 | `parting` | string or object |  |  |  | parting line: a plane name, face, edges or sketch |
 | `sides` | `one` \| `two` \| `symmetric` |  | `"one"` |  |  |
 | `angle2` | number | deg |  |  | side two (degrees) |
+| `angle_mode` | `relative` \| `absolute` |  | `"relative"` |  |  |
 
 ## Answer
 

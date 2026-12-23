@@ -49,7 +49,7 @@ schema.STEP_KEYS["path_pattern"][1].update({"start_point"})
 
 schema.STEP_KEYS["sf_draft2"] = (
     {"id", "faces", "plane"},
-    {"draft_type", "parting", "sides", "angle", "angle2", "flip", "comment"},
+    {"draft_type", "parting", "sides", "angle", "angle2", "flip", "comment", "angle_mode"},
 )
 schema.STEP_KEYS["sf_draft2_edit"] = ({"target", "set"}, {"comment"})
 schema.STEP_KEYS["sf_shell_bodies"] = (

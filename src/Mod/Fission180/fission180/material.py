@@ -767,6 +767,8 @@ def density_of(key, row=None):
 
 def key_of(body):
     """The library key of the body's material ("" when it is not one of the list)."""
+    if _is_mesh(body):
+        return _mesh_key(body)
     name = bodies.material_name(body)
     try:
         uuid = body.ShapeMaterial.UUID
@@ -870,11 +872,53 @@ def mass(body):
     return body.Shape.Volume * rho
 
 
+# A mesh body's Physical Material (Autodesk help, "Mesh properties reference": a mesh body has
+# one): FreeCAD's mesh has no material property, so its library key is kept on the mesh step.
+MESH_MATERIAL = "Fission180Material"
+
+
+def _is_mesh(obj):
+    return getattr(obj, "TypeId", "").startswith("Mesh::")
+
+
+def owner_of(obj):
+    """The body a pick belongs to that can have a material: a body, or a mesh body."""
+    if _is_mesh(obj):
+        from . import surface_analysis
+
+        return surface_analysis._mesh_end(obj)
+    return bodies.body_of(obj)
+
+
+def meshes(doc):
+    """The closed mesh bodies of the design: those that weigh something."""
+    from . import mesh
+
+    return [m for m in mesh.mesh_bodies(doc) if m.Mesh.isSolid()]
+
+
+def _mesh_key(obj):
+    """The material given to a mesh body: on its newest step, or on one before it."""
+    seen = set()
+    while obj is not None and obj.Name not in seen:
+        seen.add(obj.Name)
+        key = getattr(obj, MESH_MATERIAL, "")
+        if key and entry(key):
+            return key
+        obj = getattr(obj, "Source", None)
+    return ""
+
+
 def assign(body, key):
     """Make the body of this material (and give it the material's look)."""
     row = entry(key)
     if row is None:
         raise MaterialError("Unknown material %r." % key)
+    if _is_mesh(body):
+        if MESH_MATERIAL not in body.PropertiesList:
+            body.addProperty("App::PropertyString", MESH_MATERIAL, "Base", "Physical Material", 4)
+        setattr(body, MESH_MATERIAL, key)
+        return
     mat = material_of(row)
     if mat is None:
         raise MaterialError("FreeCAD's material library has no %s." % row["freecad"])

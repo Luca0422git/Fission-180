@@ -943,6 +943,11 @@ def _all_equations(model):
     return out
 
 
+def points_felt(model):
+    """The numbers of the points an equation is about: solve() put them where they are."""
+    return {i for eq in _all_equations(model) for i in eq.ids}
+
+
 def _groups(model, eqs, held):
     """The points (not held) tied together by equations: [set]."""
     parent = {}

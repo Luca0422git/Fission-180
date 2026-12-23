@@ -132,24 +132,23 @@ and redone. Checked at each step: the sketch solves, nothing is redundant or con
 refusal changes nothing. No step failed. (That nothing else moves was checked in the one by one runs, not
 here; "partly redundant" was not counted.)
 
-## Found, not fixed
+## Open list closed 2026-12-22
 
-- Where three ends meet in one corner, a constraint on it may name another of the two joined ends after
-  Undo than before (the same point: nothing changes on screen).
-- Esc in the middle of a Trim drag keeps the pieces already taken, as one undo step (Ctrl+Z brings them
-  back). Fusion may do otherwise: not known.
-- `run_tests.sh --scenario NAME` with a name that does not exist runs nothing and says "all passed".
-  Outside the area; it hid a mistake of mine once.
-- A rectangular pattern of an arc slot in two directions: one constraint of the original is called partly
-  redundant (all copies are held).
-- Trim on a side that has a shorter line lying along part of it removes the side between the real
-  crossings and the shorter line with it. This is written down as wanted (Luca, 2026-12-15: "the edge the
-  user sees is trimmed"). Fusion may cut only the shared stretch: check in Fusion before changing it.
-- Mirror of a half circle that is joined to nothing: the copy keeps 1 free movement (FreeCAD has no
-  constraint that holds it without a redundancy).
-- Mirror within 0.005 mm of the mirror line: the copy lands on the original (the solver's choice).
-- Offset takes lines, arcs and circles only, and says so; Fusion also offsets splines and ellipses.
-  Done 2026-12-21 (`sketch_offset_free.py`): made, fixed in place; it does not follow its original.
+Each item was tried again. Fixed now:
+
+- A pattern of an arc slot in two directions said one thing twice: the shared centre of its two
+  long arcs is left out, each copy's ends and radius say it (`sketch_pattern_core.tie_groups`).
+- Mirror of a half circle alone: its copy came out with a radius of its own after a drag. A
+  hidden line between the two middles holds it, and goes with the copy
+  (`sketch_mirror_link.hold_half_circles`).
+- Mirror of a line up to 0.1 mm beside the mirror line gets a true copy, not one on top of it.
+- Gone already: a wrong scenario name says so; Offset takes splines and ellipses.
+
+Left as they are:
+
+- Which of two joined ends a constraint names after Undo: FreeCAD's choice, the same point.
+- Esc in a Trim drag keeps what is trimmed: on purpose, Ctrl+Z brings it back in one step.
+- Trim along a shorter line under a side takes the side Luca sees: on purpose (Luca, 2026-12-15).
 
 ## Not reproduced
 

@@ -197,7 +197,7 @@ class Keeper:
 
     def _noted(self, answer):
         if self.back and self.back.get("stopped_at"):
-            self.note += " Not all of it came back: it stopped at %s." % self.back["stopped_at"]
+            self.note += " " + journal.not_back_text(self.back["stopped_at"])
         if self.back and not self.back.get("all", True):
             self.note += " Undo goes back %d steps, not further." % self.back.get("calls", 0)
         self.back = {}

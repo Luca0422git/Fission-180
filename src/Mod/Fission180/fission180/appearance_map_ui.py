@@ -232,6 +232,7 @@ class TextureMapPanel(BodyPanel):
             return
         options = self.options()
         appearance.set_map(self.body, {} if mapping.is_default(options) else options)
+        appearance.share(self.body)
         appearance.apply(self.body)
         self.note.setText(
             "%s: %s" % (self.body.Label, mapping.PROJECTION_LABELS[options["projection"]])

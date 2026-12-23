@@ -395,6 +395,9 @@ class EmbossPanel(Panel):
         if extrude.is_sketch(obj):
             if short.startswith("InternalFace"):
                 self._toggle_profile((obj, short))
+            elif not short:  # the sketch picked in the browser: its areas
+                for profile in profile_pick.whole_sketch(obj):
+                    self._toggle_profile(profile)
             return
         if not short.startswith("Face") and self.active == "faces" and _is_plane(obj):
             # (wave 7, the book replay: the Geocache's words, report line 1346) a construction

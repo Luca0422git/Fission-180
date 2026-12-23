@@ -406,6 +406,31 @@ def case_bringing_in():
     done("sketch_text", ("Nope Sans", "not installed"), sketch="Sketch2", text="Hi", font="Nope Sans")
 
 
+def case_tied_to_projected_curves():
+    """A sketch curve is tied to and measured from a projected edge (get_sketch: as_curve): the
+    tools took only the sketch's own curves and its axes."""
+    design(geometry=[{"rect": [0, 0, 60, 40]}])
+    done("extrude", profile="Sketch1", distance=10)
+    call("create_sketch", plane="XY", offset=10, dimensions="none", geometry=[{"circle": [30, 20, 3]}])
+    done("sketch_project", sketch="Sketch2", kind="project", faces={"normal": [0, 0, 1], "count": 1})
+    sk = App.ActiveDocument.getObject("Sketch2")
+    rows = json.loads(call("get_sketch", sketch="Sketch2")[0])["projected"]
+    right = [r["as_curve"] for r in rows if r["start"][0] == r["end"][0] == 60]
+    _print([r["as_curve"] for r in rows] == [-3, -4, -5, -6] and len(right) == 1,
+           "get_sketch says what each projected edge is called: %s" % rows)
+    line = sk.GeometryCount
+    done("add_to_sketch", sketch="Sketch2", curves=[{"line": [10, 5, 20, 9]}], dimensions="none")
+    done("sketch_constraint", sketch="Sketch2", kind="parallel", items=[at(line), at(right[0])])
+    g = sk.Geometry[line]
+    _print(abs(g.StartPoint.x - g.EndPoint.x) < 1e-6, "a line made parallel to it")
+    done("sketch_dimension", sketch="Sketch2", kind="distance",
+         items=[at(line, "start"), at(right[0])], value=12)
+    x = sk.Geometry[line].StartPoint.x
+    _print(abs(x - 48) < 1e-6, "12 from the projected edge (at %.3f)" % x)
+    refused(("no curve -7", "down to -6"), "sketch_constraint", sketch="Sketch2", kind="parallel",
+            items=[at(line), at(-7)])
+
+
 def case_splits():
     """Trim and Break in the middle of a line whose angle is dimensioned (FreeCAD's split ended
     the program: alone, and between two lines), also of a new line that shares a stretch."""
@@ -469,7 +494,7 @@ def case_long():
 
 CASES = (
     case_formulas, case_constraints, case_dimensions, case_drawing, case_changing,
-    case_bringing_in, case_splits, case_long,
+    case_bringing_in, case_tied_to_projected_curves, case_splits, case_long,
 )
 
 

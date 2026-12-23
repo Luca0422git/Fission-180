@@ -6,8 +6,11 @@ Area ai-solid, branch `parity/ai-solid`.
 
 ## Next
 
-1. Windows: the leash (a job object: the worker dies with its starter) and the helper that ends the
-   window's program (`nurse.py`) follow the same path as on Linux but were never run on Windows.
+1. **Not proven on Windows.** The check runs there (`tools/fission180/windows_hang.sh --stock DIR OUT`:
+   without a window and in the window), but it was never started: its job, "tests (Windows AI
+   calls)", is not in `fission180-tests.yml` yet. Read again for Windows: how a program is found and
+   ended, the job object, and files another program is just reading, which Windows refuses to
+   delete or open (tried again now).
 2. A window that was ended and started again has the design and the AI's steps back, but not the
    camera, and Undo does not reach what the person did before that moment.
 3. In the window: a changed design over 40 MB, or one whose copy takes over 3 s, is not copied before
@@ -72,9 +75,27 @@ Making the assembly of 60 took over 110 s and now takes 53 s.
 - 100 rectangles in one sketch took minutes: the constraints now go in together (2.3 s).
 - Many small bodies: their measurements are kept by shape.
 
+## Found on the way, fixed
+
+- A hole from a rebuild's plan was drilled into the **original** part while the rebuilt body was still
+  empty. It is refused now: build the base first.
+- Right after a window was ended, a call could hear "Fission 180 is not running", or the reason of an
+  earlier end. It waits for the new window now. On a computer slowed down three times the check failed
+  about once in three runs; then it passed 20 times in a row.
+- A new window that quits at once is started again, up to three times.
+- Documentation and help are answered at once, also while a call runs or when the app closes its input.
+- `inspect_design` said a ball has 3 edges; it has none.
+- The golden button head still had the height from before the ISO 7380 correction on `develop`.
+
 ## Tests
 
 - `unit/test_ai_hang.py`: the front, the journal and the stop, with pretend programs.
 - `headless/hang_check.py`: the real server. A call that sleeps, a loop and a long real boolean;
   cancel, `undo`, closed connection and `kill -9` in them.
 - `gui/scenarios/ai_call_hangs.py`: the same with the window.
+
+Run on 2026-12-22: headless tools 1204 calls, documentation examples 278, agent 212, hanging calls 32,
+rebuild 178, recognition 71 parts, golden 726, AI solid / agent / sketch 584 / 222 / 207: none failed.
+52 window scenarios passed (`ai_call_hangs` after the fix above; `ai_speed_alive` see below). Unit tests: what failed there was mine and is fixed, except these, which
+fail on `develop` here too: `slow_steps` (the decal is not drawn), and time limits a few tenths too
+tight for this machine (`mechanism`, `fighting`, `presspull_complex`, scenario `ai_speed_alive`).

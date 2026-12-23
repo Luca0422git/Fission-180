@@ -78,8 +78,9 @@ RULE_HELP = (
 )
 ROUND_HELP = (
     "Click the face to round: the top of a rib or a wall, also a curved or tapered one, or a "
-    "rim. Its two side faces are found by themselves."
+    "rim. Its two side faces are found by themselves (Side Faces picks other ones)."
 )
+SIDES_HELP = "Click the two side faces the round should touch, one on each side of the center face."
 VARIABLE_HELP = (
     "Click on a picked edge to add a radius point there (or Add Point); click another edge "
     "to add it to the set. ✕ drops the set's edges."
@@ -1512,6 +1513,8 @@ class BlendPanel(Panel):
     def _add(self, name):
         if not self._pickable(name):
             return False
+        if self.mode == "full_round" and self._hand is not None:
+            return self._add_side(name)
         if self.mode == "full_round":
             try:
                 side1, side2 = fillet_sets.side_faces(self.info.shape, name)
@@ -1537,7 +1540,64 @@ class BlendPanel(Panel):
         self.refs.append(name)
         return True
 
+    # -- Full Round's side faces picked by hand (Fusion: for when the ones found are not meant)
+    _hand = None  # {"center", "sides": [picked so far], "found": the set as it was}
+
+    def _sides_toggled(self, on):
+        try:
+            group = self.refs
+            if on and len(group) == 3:
+                self._hand = {"center": group[1], "sides": [], "found": list(group)}
+                self.groups[self.active] = [group[1]]
+                self.help.setText(SIDES_HELP)
+            else:
+                if self._hand is not None and len(self.refs) != 3:
+                    self.groups[self.active] = self._hand["found"]  # (not finished: as before)
+                self._hand = None
+                self.help.setText(self._help_text())
+            self._sync()
+            self._show_sides()
+            self._refresh_rows()
+            self._refs_changed(recompute=self._hand is None)
+        except Exception as exc:
+            warn("side faces: %s" % exc)
+
+    def _add_side(self, name):
+        hand = self._hand
+        if name == hand["center"] or name in hand["sides"]:
+            return False
+        hand["sides"].append(name)
+        if len(hand["sides"]) < 2:
+            self.groups[self.active] = [hand["center"]] + hand["sides"]
+        else:
+            self.groups[self.active] = [hand["sides"][0], hand["center"], hand["sides"][1]]
+            self._hand = None
+            self.help.setText(self._help_text())
+        self._show_sides()
+        return True
+
+    def _show_sides(self):
+        button = getattr(self, "sides_button", None)
+        if button is None:
+            return
+        ready = len(self.refs) == 3
+        button.blockSignals(True)
+        button.setEnabled(ready or self._hand is not None)
+        button.setChecked(self._hand is not None)
+        button.blockSignals(False)
+        if self._hand is not None:
+            button.setText("%d of 2 picked" % len(self._hand["sides"]))
+        else:
+            button.setText("2 selected" if ready else "Automatic")
+
     def _drop(self, name):
+        if self._hand is not None:
+            if name not in self._hand["sides"]:
+                return False  # (the center face stays)
+            self._hand["sides"].remove(name)
+            self.groups[self.active] = [self._hand["center"]] + self._hand["sides"]
+            self._show_sides()
+            return True
         changed = False
         for i, group in enumerate(self.groups):
             if self.mode == "full_round":
@@ -1606,6 +1666,7 @@ class BlendPanel(Panel):
             self._refs_changed()
 
     def _refs_changed(self, recompute=True):
+        self._show_sides()
         count = len(self.groups[0] if self.mode == "rule" else self.refs)
         if self.mode == "rule":
             count += len(self.features)
@@ -3629,6 +3690,14 @@ class FilletPanel(BlendPanel):
         self.round_info = QtWidgets.QLabel("")
         self.round_info.setWordWrap(True)
         self.layout.addRow("Radius", self.round_info)
+        self.sides_button = QtWidgets.QPushButton("Automatic")
+        self.sides_button.setCheckable(True)
+        self.sides_button.setToolTip(
+            "The two faces beside the center face that the round touches: found by themselves; "
+            "click here, then the two faces, to choose other ones"
+        )
+        self.sides_button.toggled.connect(self._sides_toggled)
+        self.layout.addRow("Side Faces", self.sides_button)
         self.continuity = _combo(
             [
                 ("Tangent (G1)", "g1", True, "The round meets the faces smoothly (tangent)"),
@@ -3674,6 +3743,7 @@ class FilletPanel(BlendPanel):
             self._show_row(widget, mode == "fillet" and rtype == "asymmetric")
         self._show_row(self.rule_kinds, mode == "rule")
         self._show_row(self.round_info, mode == "full_round")
+        self._show_row(self.sides_button, mode == "full_round")
         self._show_row(self.continuity, mode != "full_round")
         self._show_row(self.corner, mode != "full_round")
         self.add_row_button.setToolTip(
@@ -3726,6 +3796,7 @@ class FilletPanel(BlendPanel):
             mode = self.type.currentData()
             if mode == self.mode:
                 return
+            self._hand = None
             self.spec["mode"] = mode
             self.spec["sets"] = [self._new_set(mode)]
             self.groups = [[]]

@@ -15,7 +15,7 @@ import FreeCADGui as Gui
 from . import bodies, commands, decal, design_units, insert_ui, log, preview, taskui
 from . import ui_icon_path, warn
 from . import decal_core as core
-from .compat import QtCore, QtGui, QtWidgets
+from .compat import QtCore, QtGui, QtWidgets, allow_big_pictures
 from .number_box import WholeBox
 
 # Tests put a function(kind) -> path here instead of the file dialog.
@@ -44,6 +44,7 @@ def pick_image():
 
 
 def image_pixels(path):
+    allow_big_pictures()
     image = QtGui.QImage(path)
     if image.isNull():
         raise decal.DecalError("The image could not be read: %s" % os.path.basename(path))
@@ -53,6 +54,7 @@ def image_pixels(path):
 # -- the drawing -----------------------------------------------------------------------------------
 def texture(coin, path):
     """A Coin texture of the picture (at most decal_core.MAX_TEXTURE pixels wide), or None."""
+    allow_big_pictures()
     image = QtGui.QImage(path)
     if image.isNull():
         return None
@@ -837,6 +839,20 @@ def install_watch():
     if _WATCH["observer"] is None and App.GuiUp:
         _WATCH["observer"] = _Watch()
         App.addDocumentObserver(_WATCH["observer"])
+        from . import doc_opened
+
+        doc_opened.on_opened(_opened)
+
+
+def _opened(doc):
+    """An older design's pictures are cut anew; that alone does not make it unsaved."""
+    try:
+        gdoc = Gui.getDocument(doc.Name)
+        was = gdoc.Modified if gdoc is not None else True
+        if decal.renew(doc) and not was and gdoc.Modified:
+            gdoc.Modified = False
+    except Exception as exc:
+        warn("decals of an opened design: %s" % exc)
 
 
 # -- commands -------------------------------------------------------------------------------------

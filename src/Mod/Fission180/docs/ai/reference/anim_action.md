@@ -10,6 +10,8 @@ Change actions already on a storyboard, as the ANIMATION TIMELINE does with its 
 
 ## Arguments
 
+A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the design's units) or a parameter's name or formula.
+
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `storyboard` | string |  |  |  | the storyboard's name (default: the active one) |
@@ -21,6 +23,7 @@ Change actions already on a storyboard, as the ANIMATION TIMELINE does with its 
 | `move` | array of 3 numbers | mm |  |  | a transform's move instead of the one it has (design axes, mm) |
 | `angle` | number | deg |  |  | a transform's turn about its axis instead of the one it has (degrees) |
 | `text` | string |  |  |  | a callout's new text |
+| `trail_longer` | number or string |  |  | >= 0 | mm a move's trail line runs on past the part |
 | `copy_to` | number |  |  | >= 0 | paste copies of the actions, the first starting here (s) |
 | `reversed` | boolean |  | `false` |  | copy_to: backwards |
 | `onto` | string |  |  |  | copy_to: the component that does it instead |

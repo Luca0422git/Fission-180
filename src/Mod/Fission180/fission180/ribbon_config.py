@@ -188,7 +188,7 @@ CONSTRUCT = group(
     "CONSTRUCT",
     ["Offset Plane"],
     [
-        item("User Coordinate System", "PartDesign_CoordinateSystem", "ucs"),
+        item("User Coordinate System", "Fission180_Construct_UCS", "ucs"),
         SEP,
         item(
             "Offset Plane",
@@ -2423,7 +2423,6 @@ CAM_2D = group(
         item("2D Chamfer", "Fission180_CamChamfer2D", "cam_chamfer2d"),
     ],
 )
-_CAM_NO_ENGINE = "Not in Fission 180: FreeCAD's CAM engine has no such strategy"
 CAM_3D = group(
     "cam_3d",
     "3D",
@@ -2433,11 +2432,10 @@ CAM_3D = group(
         item("Pocket Clearing", "Fission180_CamPocket3D", "cam_pocket3d"),
         item("Parallel", "Fission180_CamParallel", "cam_parallel"),
         item("Contour", "Fission180_CamContour3D", "cam_contour3d"),
-        SEP,
-        item("Scallop", None, "cam_parallel", note=_CAM_NO_ENGINE),
-        item("Pencil", None, "cam_contour3d", note=_CAM_NO_ENGINE),
-        item("Spiral", None, "cam_adaptive3d", note=_CAM_NO_ENGINE),
-        item("Radial", None, "cam_parallel", note=_CAM_NO_ENGINE),
+        item("Scallop", "Fission180_CamScallop", "cam_scallop"),
+        item("Pencil", "Fission180_CamPencil", "cam_pencil"),
+        item("Spiral", "Fission180_CamSpiral", "cam_spiral"),
+        item("Radial", "Fission180_CamRadial", "cam_radial"),
     ],
 )
 CAM_DRILLING = group(

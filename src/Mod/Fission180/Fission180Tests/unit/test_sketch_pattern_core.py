@@ -330,6 +330,13 @@ class UniqueMoves(unittest.TestCase):
 class Ties(unittest.TestCase):
     L, C, A, P = core.LINE, core.CIRCLE, core.ARC, core.POINT
 
+    def test_two_arcs_about_one_centre_do_not_say_it_twice(self):
+        points, equals, joins = core.tie_plan({1: self.A, 4: self.A}, [(1, 3, 4, 3)])
+        self.assertEqual((len(points), equals, joins), (4, [1, 4], []))
+        # a circle's centre is not set by its own curve: the join ties it
+        points, equals, joins = core.tie_plan({1: self.A, 4: self.C}, [(1, 3, 4, 3)])
+        self.assertEqual((points, joins), ([(1, 1), (1, 2)], [(1, 3, 4, 3)]))
+
     def test_a_line_alone_is_tied_by_both_ends(self):
         points, equals, joins = core.tie_plan({4: self.L}, [])
         self.assertEqual(points, [(4, 1), (4, 2)])

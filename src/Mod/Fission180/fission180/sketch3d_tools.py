@@ -1074,7 +1074,7 @@ class Arc3D(ui.Line3D):
     command = "Fission180_SketchArc3Point"
 
     def prompt(self):
-        plane = ui.LABELS[ui.layer(self.session).plane]
+        plane = self._plane_name()
         if not self.chain:
             return "click the start of the arc (on the %s, or a point or curve)." % plane
         if len(self.chain) == 1:

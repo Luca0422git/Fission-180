@@ -547,6 +547,11 @@ def tie_groups(types, coincidents):
     for g1, p1, g2, p2 in coincidents:
         if g1 not in types or g2 not in types or p1 == 0 or p2 == 0:
             continue
+        if point_freedom(types[g1], p1) == 0 and point_freedom(types[g2], p2) == 0:
+            # both points are set by their own curves (two arcs about one centre: each copy's
+            # two ends and radius say where it is): the shared point on top says it twice (an
+            # arc slot in two directions: a red constraint, 2026-12-22)
+            continue
         joins.append((g1, p1, g2, p2))
         a, b = (g1, p1), (g2, p2)
         for point, geo, pos in ((a, g1, p1), (b, g2, p2)):

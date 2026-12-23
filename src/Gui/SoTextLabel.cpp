@@ -30,6 +30,9 @@
 #else
 # include <GL/gl.h>
 #endif
+#include <map>
+#include <vector>
+
 #include <QFontMetrics>
 #include <QPainter>
 #include <QPen>
@@ -375,10 +378,6 @@ void SoFrameLabel::drawImage()
         return;
     }
 
-    QFont font(QString::fromLatin1(QByteArray(name.getValue())), size.getValue());
-    QFontMetrics fm(font);
-    int w = 0;
-    int h = fm.height() * num;
     const SbColor& b = backgroundColor.getValue();
     QColor backgroundBrush;
     backgroundBrush.setRgbF(b[0], b[1], b[2]);
@@ -389,9 +388,41 @@ void SoFrameLabel::drawImage()
 
     QStringList lines;
     for (int i = 0; i < num; i++) {
-        QString line = QString::fromUtf8(s[i].getString());
+        lines << QString::fromUtf8(s[i].getString());
+    }
+
+    // FISSION180: a picture painted before is used again (docs/fission180/core-patches.md, 34).
+    // Every origin has the same X, Y and Z, and each of its labels was painted once per property.
+    struct Painted
+    {
+        SbVec2s size;
+        int components = 0;
+        std::vector<unsigned char> bytes;
+    };
+    static std::map<QStringList, Painted> paintedBefore;  // only the GUI thread comes here
+    constexpr std::size_t maxPainted = 256;
+    constexpr std::size_t maxBytes = 65536;
+    QStringList key(lines);
+    key << QString::fromLatin1(name.getValue().getString())
+        << QStringLiteral("%1 %2 %3 %4 %5 %6")
+               .arg(size.getValue())
+               .arg(justification.getValue())
+               .arg(int(frame.getValue()))
+               .arg(int(border.getValue()))
+               .arg(quint64(front.rgba64()))
+               .arg(quint64(backgroundBrush.rgba64()));
+    const bool keep = iconPixmap.isNull();
+    if (auto it = paintedBefore.find(key); keep && it != paintedBefore.end()) {
+        this->image.setValue(it->second.size, it->second.components, it->second.bytes.data());
+        return;
+    }
+
+    QFont font(QString::fromLatin1(QByteArray(name.getValue())), size.getValue());
+    QFontMetrics fm(font);
+    int w = 0;
+    int h = fm.height() * num;
+    for (const QString& line : lines) {
         w = std::max<int>(w, QtTools::horizontalAdvance(fm, line));
-        lines << line;
     }
 
     int padding = 5;
@@ -453,6 +484,18 @@ void SoFrameLabel::drawImage()
     SoSFImage sfimage;
     Gui::BitmapFactory().convert(image, sfimage);
     this->image = sfimage;
+
+    // FISSION180: keep it for the next label that looks the same (core patch 34)
+    Painted painted;
+    const unsigned char* bytes = sfimage.getValue(painted.size, painted.components);
+    const auto count = std::size_t(painted.size[0]) * painted.size[1] * painted.components;
+    if (keep && bytes && count <= maxBytes) {
+        if (paintedBefore.size() >= maxPainted) {
+            paintedBefore.clear();
+        }
+        painted.bytes.assign(bytes, bytes + count);
+        paintedBefore.emplace(key, std::move(painted));
+    }
 }
 
 /**

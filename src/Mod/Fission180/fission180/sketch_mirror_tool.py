@@ -48,6 +48,7 @@ from . import log, sketch_panel_buttons, theme, ui_icon, warn
 from . import sketch_draw as draw
 from . import sketch_mirror_core as core
 from . import sketch_mirror_link as mirror_link
+from .sketch_pattern_ties import _half_circle
 from .compat import QtCore, QtWidgets
 
 OBJECTS, LINE = "objects", "line"
@@ -501,7 +502,7 @@ class SketchMirror(draw.DrawTool):
         if doomed:
             sketch.delConstraints(doomed, False, True)
         if gone:
-            sketch.delGeometries(sorted(set(gone)), True)
+            sketch.delGeometries(sorted(set(gone) | mirror_link.legs_of(sketch, gone)), True)
         by_id = records.index_by_id(sketch)
         self.mirror_line = records.resolve_ref(sketch, line_ref)
         objects = [by_id[i] for i in new_ids]
@@ -621,6 +622,13 @@ class SketchMirror(draw.DrawTool):
             kinds = [(sketch.Geometry[o].TypeId, o, n) for o, n in pairs]
             more = [mirror_link._con(s, line) for s in core.full_ties(kinds, axes, turned, joined)]
             ties = mirror_link.choose(sketch, ties, own, more, target)
+            halves = [(o, n) for o, n in pairs if _half_circle(sketch.Geometry, o) is not None]
+            if halves:
+                ties, lines = mirror_link.hold_half_circles(sketch, line, halves, ties, target)
+                if lines and getattr(self, "session", None) is not None:
+                    from . import sketch_helpers
+
+                    sketch_helpers.made(self.session)
         self.made = [n for _o, n in pairs]
         self.pairs = list(pairs)
         self.landed = dict(landed)
@@ -707,7 +715,8 @@ class SketchMirror(draw.DrawTool):
         return list(core.self_ties(g.TypeId, geo, along))
 
     def _on_mirror_line(self, g, pos, a, b):
-        """The end `pos` of the original curve g lies on the mirror line a-b."""
+        """The end `pos` of the original curve g lies on the mirror line a-b. (Not one of a line
+        that runs along it, both ends as near: joined to its copy, that lay on the original.)"""
         try:
             if pos == core.START:
                 p = g.StartPoint
@@ -716,8 +725,14 @@ class SketchMirror(draw.DrawTool):
             else:
                 return False
             length = g.length() if hasattr(g, "length") else 1.0
-            off = core.line_distance((p.x, p.y), a, b)
-            return off <= core.on_line_tolerance(length)
+            near = core.on_line_tolerance(length)
+            if core.line_distance((p.x, p.y), a, b) > near:
+                return False
+            other = g.EndPoint if pos == core.START else g.StartPoint
+            beside = g.TypeId == LINE_TYPE and (
+                core.line_distance((other.x, other.y), a, b) <= near
+            )
+            return not beside
         except Exception:
             return False
 

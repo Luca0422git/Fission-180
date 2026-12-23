@@ -98,7 +98,7 @@ class Walk:
         tab("sheet_metal")
         b.ribbon("Flange")
         h.settle()
-        h.check("A Flange says what comes first", "draw it with Create Sketch first" in b.said(),
+        h.check("A Flange says what comes first", "Create a sketch first" in b.said(),
                 b.said())
         b.close_tool()
 

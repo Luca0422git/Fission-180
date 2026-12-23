@@ -23,7 +23,7 @@ import math
 import FreeCAD as App
 import Part
 
-from . import blend, merge_faces
+from . import blend, merge_faces, seam_edges
 from . import fillet_core as core
 
 TOL = 1e-4  # mm: a tangent point this near a side face is on it
@@ -87,7 +87,7 @@ class Around:
         self.border = []  # (edge, name of the face beyond, that face, the centre face)
         for face in self.faces:
             for edge in face.Edges:
-                if edge.Length < 1e-7 or edge.isSeam(face):
+                if edge.Length < 1e-7 or seam_edges.is_seam(edge, face):
                     continue
                 others = [f for f in blend.faces_of(shape, edge) if not f.isSame(face)]
                 if not others or any(f.isSame(c) for f in others for c in self.faces):

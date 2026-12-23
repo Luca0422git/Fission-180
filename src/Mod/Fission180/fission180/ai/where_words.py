@@ -447,10 +447,10 @@ def words(tool, made):
     if tool == "gear":
         return mesh_words(made)
     if tool == "press_pull":
-        return pressed_words(made)
+        return thread_words(made) or pressed_words(made)
     if tool == "thread" and not getattr(made, "Modeled", True):
         return " Drawn only, not cut (modeled true cuts it)."
-    if tool in ("thread", "press_pull"):
+    if tool == "thread":
         return thread_words(made)
     return ""
 
@@ -469,7 +469,11 @@ def thread_words(made):
             text = "%.2f mm major, %.2f mm minor diameter (%s thread)" % (large, small, kind)
             if text not in said:
                 said.append(text)
-        return " Cut: %s." % "; ".join(said) if said else ""
+        if not said:
+            return ""
+        from . import thread_facts
+
+        return " Cut: %s.%s" % ("; ".join(said), thread_facts.play_words(made))
     except Exception:
         return ""
 
@@ -653,10 +657,9 @@ def _spot(obj):
         if obj.TypeId == "Sketcher::SketchObject":
             return ". ".join(filter(None, (level(obj), minus_words(obj))))
         if getattr(obj, "Fission180Type", "") == "Thread":
-            moved = obj.FaceOffset.Value
-            said = "%s %s, %s" % (
-                obj.Designation, obj.ThreadClass, "cut" if obj.Modeled else "drawn only")  # fmt: skip
-            return said + (", its faces moved %s" % _with_unit(moved) if moved else "")
+            from . import thread_facts
+
+            return thread_facts.line(obj)
         if obj.isDerivedFrom("PartDesign::DressUp"):
             said = facts(obj)  # ("4 edges, radius 2 mm, at x 0 to 86, y 0 to 64, z 7")
             return said.replace(", at ", ", ") if step_words.picked_edges(obj)[1] else said

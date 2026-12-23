@@ -233,6 +233,13 @@ def _heavy_pass(op, load):
     )
 
 
+def not_played(ops):
+    """What is wrong with the operations of a program that was not played (too long): the
+    heights inside the stock are known without."""
+    found = [(op.Label, cam.heights_inside(op)) for op in ops]
+    return ["%s: %s" % (label, text) for label, text in found if text]
+
+
 def before_posting(groups):
     """(what is wrong, what is only worth knowing): the sentences of against_part for the
     [(setup, operations)] of a program; a note when a setup could not be compared."""
@@ -240,6 +247,7 @@ def before_posting(groups):
     for setup, ops in groups:
         found = against_part(setup, ops)
         if found is None:
+            wrong += not_played(ops)
             said.append("%s was not compared with the part: Simulate does that." % setup.Label)
             continue
         for seen in found.values():

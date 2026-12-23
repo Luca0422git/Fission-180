@@ -43,6 +43,7 @@ LABELS = {
     "count": ("quantity",),
     "h": ("horizontaldistance",),
     "v": ("verticaldistance",),
+    "clearance": ("faceoffset",),
 }  # fmt: skip
 
 
@@ -183,7 +184,8 @@ def bind_steps(doc, objects, left):
 
     _bind_moves(objects, left)
     _bind_copies(objects, left)
-    _bind_thread_faces(objects, left)
+    if "distance" in left:
+        _bind_thread(objects, left)
     if "start_offset" in left:
         _bind_start(objects, left)
     if left:
@@ -235,24 +237,6 @@ def bind_steps(doc, objects, left):
             break
 
 
-def _bind_thread_faces(objects, left):
-    """press_pull on a modeled thread's faces changes the Thread step's FaceOffset (thread_pull),
-    which no list of parameters has: "-play" was worked out once (blind round 3)."""
-    from .. import parameters
-
-    if "distance" not in left:
-        return
-    formula, value = left["distance"]
-    for obj in objects:
-        if not hasattr(obj, "FaceOffset"):
-            continue
-        before = float(obj.FaceOffset.Value) - value  # (how far the faces were moved already)
-        text = formula if abs(before) <= TOLERANCE else "%r mm + (%s)" % (before, formula)
-        parameters._set(obj, "FaceOffset", text, parameters.user_names(obj.Document))
-        left.pop("distance")
-        return
-
-
 def _bind_start(objects, left):
     """An extrude's Start: Offset keeps its formula as its dialog does (it is no size in the
     list of parameters: the answer said "NOT following ... To tie it: set_model_parameter", which
@@ -270,6 +254,19 @@ def _bind_start(objects, left):
         if extrude.read(obj)[1]["expressions"].get("start_offset"):
             left.pop("start_offset")
             return
+
+
+def _bind_thread(objects, left):
+    """Press Pull on a thread's faces is a change of the Thread step: its distance follows there
+    (it was "NOT following its parameter", 2026-12-22)."""
+    from .. import parameters, thread, thread_pull
+
+    for obj in objects:
+        if thread.is_thread(obj) and thread_pull.LAST.get("step") == obj.Name:
+            got = parameters.read(obj.Document, left["distance"][0], "length")
+            if thread_pull.follow(obj, got.freecad):
+                left.pop("distance")
+                return
 
 
 def _bind_moves(objects, left):

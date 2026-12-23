@@ -35,11 +35,12 @@ import time
 
 import FreeCAD as App
 
-from . import bodies, edge_faces, log, os_files, warn
+from . import bodies, design_units, edge_faces, log, os_files, warn
 from . import manufacture_core as core
 from . import manufacture_curves, manufacture_leads, manufacture_limits, manufacture_pocket
 from . import manufacture_post, manufacture_regions, manufacture_side
 from . import manufacture_thread as thread_mill
+from . import manufacture_surface
 from . import manufacture_vcarve
 from . import merge_faces
 
@@ -234,7 +235,7 @@ def create_setup(
     orientation and the origin; `stock`: the body used as stock ("From solid")."""
     if doc is None:
         raise CamError("Open a design first.")
-    opts = core.setup_options(options)
+    opts = core.setup_options(options, design_units.length_unit(doc))
     obj = doc.addObject("App::FeaturePython", "CamSetup")
     SetupProxy(obj)
     bodies.mark(obj, SETUP)
@@ -734,10 +735,10 @@ def add_operation(setup, kind, refs=None, options=None, label=None):
             "%s is not available. %s"
             % (core.op_title(kind) if kind in core.OPERATIONS else kind, why)
         )
-    opts = core.op_options(kind, options)
+    doc = setup.Document
+    opts = core.op_options(kind, options, design_units.length_unit(doc))
     if opts.get("tool"):
         opts["tool"] = core.fit_tool(opts["tool"], setup_options(setup)["machine"])
-    doc = setup.Document
     obj = doc.addObject("App::FeaturePython", "CamOp")
     OpProxy(obj)
     bodies.mark(obj, OP)
@@ -1695,16 +1696,13 @@ def plan(op, fr=None):
     if kind == "contour2d":
         _check_contour_sides(options, heights, resolved["parts"])
     depth = heights["top"] - heights["bottom"]
+    stock_top = _stock_top_for(op, setup, fr)
+    inside = core.heights_inside(kind, heights, stock_top)
+    if inside:  # (first: it breaks a tool)
+        warnings.insert(0, core.heights_inside_text(inside, heights, stock_top))
     if kind == "drill":
         start = core.drill_start(heights, fr.stock_box)
-        if start < fr.stock_box[5] - 1e-6:
-            warnings.append(
-                "The Retract Height (%s mm) is inside the stock (its top is at %s mm): the drill "
-                "goes down to it at rapid speed, into material unless an operation before took "
-                "it away. Raise the Retract Height over the stock."
-                % (core.fmt(heights["retract"]), core.fmt(fr.stock_box[5]))
-            )
-        elif start > heights["feed"] + 1e-6:
+        if not inside and start > heights["feed"] + 1e-6:
             warnings.append(
                 "The Feed Height (%s mm) is inside the stock (its top is at %s mm): each hole "
                 "is drilled from %s mm, so the drill does not go down into material at rapid "
@@ -1777,12 +1775,42 @@ def plan(op, fr=None):
         inverse = fr.placement.inverse()  # (clicked on the model: design -> setup coordinates)
         env["entry_points"] = [list(inverse.multVec(V(*p)))[:2] for p in entries]
         _check_tab_points(fr, resolved["parts"], env["entry_points"], what="Entry position")
+    if options["geometry"]["center"]:
+        middle = fr.placement.inverse().multVec(V(*options["geometry"]["center"][0]))
+        env["center"] = [middle.x, middle.y]
     return {
         "parts": _beside_curves(core.engine_plan(kind, options, env)),
         "heights": heights,
+        "inside": inside,
         "warnings": warnings,
         "notes": notes,
     }
+
+
+def _stock_top_for(op, setup, fr):
+    """The top of the stock when the operation starts: what a Face before it left (one with
+    nothing picked: it takes the whole top), else the stock's."""
+    top = fr.stock_box[5]
+    for before in operations(setup):
+        if before == op:
+            break
+        data = op_data(before)
+        if data["kind"] != "face" or getattr(before, "Suppressed", False) or op_picks(before):
+            continue
+        try:
+            top = min(top, op_heights(before, fr)["bottom"])
+        except core.CamError:
+            pass  # (it makes no toolpath)
+    return top
+
+
+def heights_inside(op):
+    """The sentence about heights the tool goes to at rapid speed inside the stock, or ""."""
+    try:
+        planned = plan(op)
+    except core.CamError:
+        return ""
+    return planned["warnings"][0] if planned["inside"] else ""
 
 
 def _beside_curves(parts):
@@ -2245,6 +2273,10 @@ def segments(op):
     if found is not None and found[0] == stamp:
         return found[1]
     made = core.moves(core.iter_gcode(text), feed_scale=60.0)  # (parsed as it is read)
+    if op_data(op)["kind"] in ("parallel",) + core.SURFACE_KINDS:
+        for move in made:  # (up and down over the part is its cut, not a lead-in or a ramp)
+            if move["kind"] == "lead":
+                move["kind"] = "cut"
     if len(_SEGMENTS) > 64:
         _SEGMENTS.clear()
     _SEGMENTS[key] = (stamp, made)
@@ -2345,6 +2377,8 @@ class Run:
             for part in planned["parts"]:  # (areas and curves made for the toolpath: files)
                 if part.get("vcarve"):
                     part["vcarve"]["code"] = manufacture_vcarve.__file__
+                if part.get("surface"):
+                    part["surface"]["code"] = manufacture_surface.__file__
                 names = []
                 for shape in part.get("areas") or []:
                     if shape not in files:

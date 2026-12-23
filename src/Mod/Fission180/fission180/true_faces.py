@@ -20,6 +20,8 @@ import math
 import FreeCAD as App
 import Part
 
+from . import seam_edges
+
 NEAR = 1e-4  # mm
 ROUGH = 1e-2  # (OpenCASCADE measures free-form faces to a thousandth of their area at best)
 SPLINES = ("BSplineSurface", "BezierSurface")
@@ -128,7 +130,7 @@ def _round_side(face, centre, axis, radius):
     """The whole side of a cylinder between two flat ends (a hole), or None."""
     heights, start = [], None
     for edge in face.Edges:
-        if len(edge.Vertexes) != 1 or edge.isSeam(face):
+        if len(edge.Vertexes) != 1 or seam_edges.is_seam(edge, face):
             continue
         start = edge.Vertexes[0].Point
         for i in range(5):
@@ -215,7 +217,7 @@ def _rebuilt(shape):
         if found is None:
             continue
         centre, axis, radius = found
-        if any(edge.isSeam(face) for edge in face.Edges):
+        if any(seam_edges.is_seam(edge, face) for edge in face.Edges):
             side = _round_side(face, centre, axis, radius)
             if side is not None:
                 sides[i] = side

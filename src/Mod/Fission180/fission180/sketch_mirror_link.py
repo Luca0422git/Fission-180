@@ -25,6 +25,8 @@ The goal is what all of the ties together would take away (FreeCAD counts a redu
 once): no more, no less. The caller says what happened (sketch_mirror_core.link_words).
 """
 
+import math
+
 from . import log
 from . import sketch_mirror_core as core
 
@@ -329,6 +331,129 @@ def choose(sketch, ties, own, more, target):
             sketch.solve()
         except Exception:
             pass
+
+
+def _legs(sketch, line, orig, copy):
+    """(hidden lines, constraints) that say the one thing the ends of two half circles leave open:
+    that their middles slide alike. A half circle's middle slides square to its diameter: mostly
+    along the mirror line, one line between the two middles, square to the mirror line, holds
+    it; mostly across, two equally long ones from the mirror line to each middle, the first square."""
+    import Part
+    import Sketcher
+
+    con = Sketcher.Constraint
+    here, there = sketch.getPoint(orig, 3), sketch.getPoint(copy, 3)
+    if (here - there).Length <= TOUCH:
+        return [], []
+    a, b = sketch.getPoint(line, 1), sketch.getPoint(line, 2)
+    along = b - a
+    chord = sketch.getPoint(orig, 2) - sketch.getPoint(orig, 1)
+    n = sketch.GeometryCount
+    if abs(along.dot(chord)) <= math.sqrt(0.5) * along.Length * chord.Length:
+        return [Part.LineSegment(here, there)], [
+            con("Coincident", n, 1, orig, 3),
+            con("Coincident", n, 2, copy, 3),
+            con("Perpendicular", n, line),
+        ]
+    foot = (here + there) * 0.5
+    return [Part.LineSegment(foot, here), Part.LineSegment(foot, there)], [
+        con("Coincident", n, 2, orig, 3),
+        con("Coincident", n + 1, 2, copy, 3),
+        con("Coincident", n, 1, n + 1, 1),
+        con("PointOnObject", n, 1, line),
+        con("Perpendicular", n, line),
+        con("Equal", n, n + 1),
+    ]
+
+
+def hold_half_circles(sketch, line, halves, ties, target):
+    """(`ties` and what holds what they leave free of the half circles among the copies, the
+    hidden lines for it); halves is [(original, copy)]. The two ends say nothing of a half
+    circle's radius (its middle slides off the diameter without them moving), and an Equal or a
+    Symmetric of the middles says something twice: the copy of a half circle came out as another
+    size as soon as one was dragged (radius 7 beside 18). See _legs. The lines stay in the
+    sketch, the constraints are the caller's to add. Never raises."""
+    from . import sketch_geometry, sketch_helpers
+
+    ties = list(ties)
+    first, count = len(sketch.Constraints), sketch.GeometryCount
+    shape = sketch_geometry.snapshot(sketch)
+    out, lines = [], []
+
+    def clear(constraints, curves):
+        extra = list(range(constraints, len(sketch.Constraints)))
+        if extra:
+            sketch.delConstraints(extra, False, True)
+        if sketch.GeometryCount > curves:
+            sketch.delGeometries(list(range(curves, sketch.GeometryCount)), True)
+
+    try:
+        sketch.addConstraint(ties)
+        now = _state(sketch)
+        if now[0] != 0:
+            # (an Equal of two half circles the solver cannot use beside their ends)
+            clear(first, count)
+            ties = [c for c in ties if c.Type != "Equal" or (c.First, c.Second) not in halves]
+            sketch.addConstraint(ties)
+            now = _state(sketch)
+        for orig, copy in halves:
+            if now[0] != 0 or now[2] <= target:
+                break
+            here = len(sketch.Constraints), sketch.GeometryCount
+            pieces, new = _legs(sketch, line, orig, copy)
+            if not pieces:
+                continue
+            sketch.addGeometry(pieces, True)
+            sketch.addConstraint(new)
+            after = _state(sketch)
+            if after[0] == 0 and after[2] < now[2] and len(after[1]) <= len(now[1]):
+                out += new
+                lines += pieces
+                now = after
+            else:
+                clear(*here)
+    except Exception as exc:
+        log("Mirror: a half circle's copy keeps a free movement (%s)" % exc)
+        out, lines = [], []
+    try:
+        # (the lines are drawn again where the middles were: the solves may have moved the curves)
+        clear(first, count)
+        if sketch_geometry.moved(sketch, shape):
+            sketch_geometry.restore(sketch, shape)
+        if lines:
+            sketch.addGeometry(lines, True)
+            sketch_helpers.hide(sketch, range(count, count + len(lines)))
+        sketch.solve()
+    except Exception as exc:
+        log("Mirror: %s" % exc)
+    return ties + out, lines
+
+
+def legs_of(sketch, curves):
+    """The hidden lines hold_half_circles drew for the half circles among `curves` (or for the
+    mirror line, when that is one of them): deleted with them, else they stay as a free movement
+    nobody can see."""
+    from . import sketch_helpers
+
+    hidden = sketch_helpers.hidden(sketch)
+    if not hidden:
+        return set()
+    joined, square = {}, {}
+    for c in sketch.Constraints:
+        if c.Type == "Coincident":
+            one, two = (c.First, c.FirstPos), (c.Second, c.SecondPos)
+            joined.setdefault(one, []).append(two)
+            joined.setdefault(two, []).append(one)
+        elif c.Type == "Perpendicular" and c.First in hidden and c.FirstPos == 0:
+            square[c.First] = c.Second
+    out = set()
+    for leg, line in square.items():
+        legs = [leg] + [g for g, pos in joined.get((leg, 1), []) if g in hidden and pos == 1]
+        middles = {g for n in legs for end in (1, 2) for g, pos in joined.get((n, end), [])
+                   if pos == 3 and g not in hidden}  # fmt: skip
+        if len(middles) == 2 and (middles | {line}) & set(curves):
+            out |= set(legs)
+    return out
 
 
 def _kind(spec):

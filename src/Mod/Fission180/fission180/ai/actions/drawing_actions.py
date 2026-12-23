@@ -695,17 +695,9 @@ def _make_room(page, views, args, drawn=True):
     base, before = views[0], drawing.scale_of(views[0])
     kinds = [""] + [drawing._get(v, "Fission180Kind", "") or "Right" for v in views[1:]]
     sizes = [_size_model(v) for v in views]
-    margins, first = {}, page.ProjectionType == "First angle"
+    margins = {}
     if args.get("dimensions"):
-        from .. import drawing_auto
-
-        planned = _auto_plan(base, holes=False)["dimensions"]
-        up, side = (
-            drawing_auto.room(sum(1 for d in planned if d["type"] == kind))
-            for kind in ("DistanceX", "DistanceY")
-        )
-        # (ISO: above and to the right; else below and to the left)
-        margins[0] = (0.0, 0.0, side, up) if first else (side, up, 0.0, 0.0)
+        margins = _dimension_margins(views)
     every = [a / float(b) for a, b in drawing_core.SCALES]
     smaller = [s for s in every if s <= before + 1e-9] or [before]
     whole, title = _paper(page)
@@ -735,9 +727,7 @@ def _make_room(page, views, args, drawn=True):
         scales = smaller if margins else every
         plan = pack(scales, table=table, margins=margins, balloons=balloons)
     else:
-        plan = _side_by_side(page, sizes, kinds, margins.get(0, drawing_pack.NONE), smaller)
-        larger = [s for s in smaller if plan is None or s > plan["scale"] + 1e-9]
-        plan = pack(larger, margins=margins, gaps=drawing_pack.GAPS[:1]) or plan
+        plan = pack(smaller, margins=margins)
     if plan is None:
         return said
     changed = abs(plan["scale"] - before) > 1e-12
@@ -753,15 +743,22 @@ def _make_room(page, views, args, drawn=True):
     return said
 
 
-def _side_by_side(page, sizes, kinds, margin, scales):
-    """The block of views in the middle of the free paper, beside the first view's dimensions."""
-    x0, y0, x1, y1 = _area(page)
-    area = (x0 + margin[0], y0 + margin[1], x1 - margin[2], y1 - margin[3])
-    kids = list(zip(kinds[1:], sizes[1:]))
-    plan = aicore.layout_views(sizes[0], kids, page.ProjectionType, area, scales)
-    if not plan["fits"]:
-        return None
-    return {"scale": plan["scale"], "places": [plan["base"]] + plan["children"]}
+def _dimension_margins(views):
+    """{index: (left, bottom, right, top)} mm of paper the automatic dimensions of each view take
+    (the rows of the top view ran off the sheet: only the base view's were counted)."""
+    from .. import drawing_auto
+
+    index, out = {v.Name: i for i, v in enumerate(views)}, {}
+    for view, planned, (up, right) in _dimension_plans(views, holes=False)[0]:
+        rows = [sum(1 for d in planned if d["type"] == t) for t in ("DistanceX", "DistanceY")]
+        high, wide = (drawing_auto.room(n) for n in rows)
+        out[index[view.Name]] = (
+            wide if right < 0 else 0.0,
+            high if up < 0 else 0.0,
+            wide if right > 0 else 0.0,
+            high if up > 0 else 0.0,
+        )
+    return out
 
 
 def _first_look(view, args):
@@ -947,10 +944,12 @@ def _place_rounds(page, view, dims, sides):
     from ... import drawing, drawing_check, drawing_settings
     from .. import drawing_auto
 
-    rounds = [d for d in dims if d.Type in ("Diameter", "Radius")]
-    if not rounds:
+    if not dims:
         return
+    rounds = [d for d in dims if d.Type in ("Diameter", "Radius")]
     _settle(page.Document)  # (their texts, and the other dimensions' lines, are known then)
+    for dim in dims:
+        _beside_short(page, dim)
     rect, high = drawing.view_rect(view), drawing_settings.text_height(page)
     for dim in rounds:
         info = drawing.edge_info(view, _first_name(dim))
@@ -978,6 +977,16 @@ def _place_rounds(page, view, dims, sides):
         else:  # (a round corner's radius keeps its place at the corner when that is free)
             spots = [first] + near + outside
         _settle_place(page, dim, spots, lambda at, d=dim: drawing.place_dimension(d, at))
+
+
+def _beside_short(page, dim):
+    """The number of a dimension too short for it, beside it where it covers least."""
+    from ... import drawing, drawing_dim_place
+
+    spots = drawing_dim_place.beside(dim)
+    if spots:
+        drawing.place_dimension(dim, spots[0])
+        _settle_place(page, dim, spots, lambda at: drawing.place_dimension(dim, at))
 
 
 def _uncrossed(page, dim, start, spots):
@@ -1010,14 +1019,12 @@ def _inside(ctx, fn, doc):
     return value
 
 
-def _dimension_views(ctx, page, views, change=_change):
-    """Dimension type auto on each view that takes dimensions, no size twice: the sentence
-    for the answer. (The first view gives width and height; the others what it cannot show.)"""
+def _dimension_plans(views, holes=True):
+    """([(view, planned dimensions, the sides they stand on)], [what is left out]) of an automatic
+    drawing, no size twice. holes: with how deep each goes (slow on a part full of them)."""
     from ... import drawing, drawing_core
     from .. import drawing_auto
 
-    doc = page.Document
-    _idle(doc)
     located = {"width": [], "height": [], "depth": []}  # (places in the design, along each)
     base_axes = drawing.axes_of(views[0])
     lines = dict(zip(("width", "height", "depth"), base_axes))
@@ -1050,7 +1057,7 @@ def _dimension_views(ctx, page, views, change=_change):
             [(place - middle) * sign for place in located[way]]
             for way, (middle, sign) in zip((across, up), frame)
         ]
-        found = _auto_plan(view, placed, lined, kind)
+        found = _auto_plan(view, placed, lined, kind, holes)
         shown = _shown_elements(view)  # (seen from the side in the views after it)
         for way, axis in ((across, 0), (up, 1)):
             for value in drawing_auto.round_sides(shown, axis):
@@ -1073,6 +1080,17 @@ def _dimension_views(ctx, page, views, change=_change):
                 ]
         plans.append((view, planned, found["sides"]))
         left += ["%s: %s" % (view.Name, text) for text in found["left"]]
+    return plans, left
+
+
+def _dimension_views(ctx, page, views, change=_change):
+    """Dimension type auto on each view that takes dimensions, no size twice: the sentence
+    for the answer. (The first view gives width and height; the others what it cannot show.)"""
+    from ... import drawing
+
+    doc = page.Document
+    _idle(doc)
+    plans, left = _dimension_plans(views)
 
     def work():
         made = [(view, _make_planned(view, planned)) for view, planned, _sides in plans]
@@ -1151,6 +1169,72 @@ def _balloon_view(page, view, rows):
         if len(found) == len(rows):
             break  # (measuring every part of another view takes long on a big assembly)
     return best
+
+
+def _move_that_helps(page, parent, view):
+    """A new view that found no free place on its line: the move of its base view, with
+    everything in line with it, that makes one; "" when there is none."""
+    from ... import drawing, drawing_check, drawing_pack, drawing_tools
+
+    base = parent
+    while drawing.alive(drawing._get(base, "Fission180Parent", None)):
+        base = base.Fission180Parent
+    family, more = [base], True
+    while more:  # (what follows the base view: keep_aligned)
+        names = {v.Name for v in family}
+        more = [
+            v
+            for v in drawing.all_views(page)
+            if v.Name not in names
+            and v.TypeId != drawing.DETAIL
+            and any(
+                getattr(drawing._get(v, prop, None), "Name", None) in names
+                for prop in ("Fission180Parent", "BaseView")
+            )
+        ]
+        family += more
+    whole, _title = _paper(page)
+    found = None
+    # (first right beside its parent, where it stands once there is room)
+    dx, dy = _beside_parent(parent, view)
+    boxes = []
+    for one in family:
+        rect, round_it = drawing_check.paper_of(page, one)
+        boxes += [] if one.Name == view.Name else [rect] + round_it
+    rect = drawing_check.paper_of(page, view)[0]
+    x, y = drawing.view_position(view)
+    px, py = drawing.view_position(parent)
+    for spot in ((px + dx, py + dy), (x, y)):
+        mine = [rect[i] + (spot[i % 2] - (x, y)[i % 2]) for i in range(4)]
+        if any(aicore.overlaps(mine, b, -0.5) for b in boxes):
+            continue
+        fixed = drawing_tools.taken(page, skip=[v.Name for v in family])
+        found = drawing_pack.shift(boxes + [tuple(mine)], fixed, whole)
+        if found:
+            break
+    if not found:
+        return " No move of the views makes room for it: a smaller scale or a bigger sheet does."
+    moves = ["%s by [%g, %g]" % ((base.Name,) + found)] if any(found) else []
+    if math.hypot(spot[0] - x, spot[1] - y) > 1.0:
+        to = (aicore.r(spot[0] + found[0], 1), aicore.r(spot[1] + found[1], 1))
+        moves.append("%s to [%g, %g]" % ((view.Name,) + to))
+    return " It has room after modify_drawing kind move: %s." % ", then ".join(moves)
+
+
+def _beside_parent(parent, view):
+    """(dx, dy) from a view to one on its line, right beside it on the side where it stands."""
+    from ... import drawing
+
+    (px, py), (x, y) = drawing.view_position(parent), drawing.view_position(view)
+    far = math.hypot(x - px, y - py) or 1.0
+    ux, uy = (x - px) / far, (y - py) / far
+    pw, ph = drawing.view_extent(parent)
+    w, h = drawing.view_extent(view)
+    reach = min(
+        (pw + w + aicore.VIEW_GAP) / abs(ux) if abs(ux) > 1e-6 else 1e9,
+        (ph + h + aicore.VIEW_GAP) / abs(uy) if abs(uy) > 1e-6 else 1e9,
+    )
+    return ux * reach, uy * reach
 
 
 def _moves_for_list(page, size):
@@ -1631,6 +1715,9 @@ def add_drawing_view(ctx, args):
         return view
 
     view = _change(ctx, work, doc)
+    wrong = _sheet_note(page, [view]) or _overlap_note(view)
+    if wrong and kind in ("projected", "section", "auxiliary") and not placed:
+        wrong += _move_that_helps(page, parent, view)
     extra = ""
     if kind == "breakout":
         data = drawing_breakout.breakout_of(view) or {}
@@ -1647,7 +1734,7 @@ def add_drawing_view(ctx, args):
             _view_info(view),
             page.Label,
             extra,
-            _sheet_note(page, [view]) or _overlap_note(view),
+            wrong,
         )
     )
 
@@ -2462,6 +2549,7 @@ def add_drawing_dimension(ctx, args):
                 )
             ]
             _settle_place(page, made, spots, lambda at: drawing.place_dimension(made, at))
+            _beside_short(page, made)
         return made
 
     dim = _change(ctx, work, page.Document)

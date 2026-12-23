@@ -219,6 +219,8 @@ def op_pattern_edit(self, step):
     for key, value in step.get("set", {}).items():
         options["circular_type" if key == "type" else key] = value
     given = step.get("set", {})
+    if "suppressed" in given:
+        options["suppressed_in"] = None  # (numbered in the pattern as it is set now)
     for key in ("quantity", "quantity2", "distance", "distance2", "angle"):
         if key in given and key not in (given.get("expressions") or {}):
             options["expressions"].pop(key, None)  # a plain number replaces the formula

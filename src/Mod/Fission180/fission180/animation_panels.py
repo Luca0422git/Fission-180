@@ -1249,6 +1249,7 @@ class EditActionPanel(AnimPanel):
         self.point = None  # a callout's new point (design coordinates) and what it is on
         self.point_on = None
         self.distances, self.angle = [], None
+        self.trail = self.arrow = None  # a move whose trail line shows
         if self.kind == "callout":
             self._callout_rows(act)
         if self.kind == "transform" and self.comp is not None:
@@ -1281,6 +1282,7 @@ class EditActionPanel(AnimPanel):
         self.layout.addRow("Duration", self.length)
         self.finish_layout()
         self._transition_changed()
+        self._trail_arrow()
         if self.kind == "callout":
             self.observer = _Observer(self)
             Gui.Selection.addObserver(self.observer)
@@ -1320,6 +1322,66 @@ class EditActionPanel(AnimPanel):
             self.angle.widget.setToolTip("How far it turns, about the axis it was given")
             self.layout.addRow("Angle", self.angle.widget)
             self._shown.append(self.angle.value())
+        if core.trail_shown(ui.board(self.doc), act):
+            self.trail = taskui.DistanceField(
+                float(act.get("trail_more") or 0.0), on_change=lambda _v: self._trail_typed()
+            )
+            self.named(self.trail.widget, "trail")
+            self.trail.widget.setToolTip(
+                "How far the trail line runs on past the component (drag its blue arrow)"
+            )
+            self.layout.addRow("Longer Trail Line", self.trail.widget)
+
+    def _trail_typed(self):
+        self._trail_arrow()
+        self.changed()
+
+    def _trail_arrow(self):
+        """The blue arrow at the end of the trail line, to pull it longer."""
+        if self.arrow is not None:
+            if self.arrow.dragging():
+                return
+            self.arrow.remove()
+            self.arrow = None
+        if self.trail is None or self._closed:
+            return
+        try:
+            board = self.preview_board()
+            act = core.action(board, self.action_id)
+            for key in core.TRAIL_ENDS:
+                act.pop(key, None)
+            board["trails"], kept = [act["target"]], board["actions"]
+            board["actions"] = [
+                dict(a, trail_hidden=True) if a["kind"] == "transform" and a is not act else a
+                for a in kept
+            ]
+            lines = animation.trail_lines(self.doc, board)
+            if not lines or (lines[0][-1] - lines[0][-2]).Length < 1e-9:
+                return
+            from . import handles3d
+
+            self.arrow = handles3d.LinearHandle(
+                lines[0][-1],
+                (lines[0][-1] - lines[0][-2]).normalize(),
+                max(0.0, self.trail.value()),
+                10.0,
+                on_drag=self._trail_dragged,
+                on_release=self._trail_dragged,
+            )
+        except Exception as exc:
+            warn("trail line arrow: %s" % exc)
+
+    def _trail_dragged(self, value):
+        self.trail.set_value(max(0.0, round(float(value), 2)))
+        if self.arrow is not None and not self.arrow.dragging():
+            self._trail_arrow()
+        self.changed()
+
+    def cleanup(self):
+        if self.arrow is not None:
+            self.arrow.remove()
+            self.arrow = None
+        super().cleanup()
 
     def _time(self, key, value, changed):
         box = self.named(NumberBox(), key)
@@ -1419,6 +1481,8 @@ class EditActionPanel(AnimPanel):
                 None if values == self._shown[:3] else values,
                 None if turn is None or turn == self._shown[3] else turn,
             )
+        if self.trail is not None:
+            core.set_trail_more(board, self.action_id, self.trail.value())
         return act
 
     def preview_board(self):

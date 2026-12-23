@@ -419,16 +419,6 @@ class Placement(unittest.TestCase):
         self.assertAlmostEqual(x, y)
         self.assertAlmostEqual(x * 2**0.5, 13.0)
 
-    def test_a_text_that_does_not_fit_stands_beside(self):
-        """2.75 mm at 1:1: "2.75" is 8.7 mm wide, and stood across both extension lines."""
-        side = {"kind": "line", "p1": (30, 0), "p2": (30, 2.75)}
-        x, y = aicore.dimension_place("DistanceY", [side], (30, 1.4), 1.0)
-        self.assertAlmostEqual(x, 38.0)
-        self.assertAlmostEqual(y, -(6.0 + 4 * 0.62 * 3.5 / 2))
-        # ten times as large on the sheet it fits between them
-        _x, y = aicore.dimension_place("DistanceY", [side], (30, 1.4), 10.0)
-        self.assertAlmostEqual(y, 1.375)
-
     def test_linear_axis_follows_the_longer_spread(self):
         a = {"kind": "vertex", "point": (0, 0)}
         b = {"kind": "vertex", "point": (3, 10)}

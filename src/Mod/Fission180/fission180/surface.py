@@ -1064,12 +1064,12 @@ def _c_stitch(obj, leader, o, refs):
         # picked is stitched, and the closed result combined with that solid
         if not others:
             raise NeedsPick("Select the surface bodies to stitch.")
-        shape, _open = g.stitch(others, o["tolerance"])
+        shape, _open = g.stitch(others, o["tolerance"], o["close_gaps"])
         return g.stitched_operation(_base(obj, "solid"), shape, o["operation"])
     base = _base(obj)
     if not others:
         raise NeedsPick("Select the other surface bodies to stitch to this one.")
-    shape, _open = g.stitch([base] + others, o["tolerance"])
+    shape, _open = g.stitch([base] + others, o["tolerance"], o["close_gaps"])
     return shape
 
 

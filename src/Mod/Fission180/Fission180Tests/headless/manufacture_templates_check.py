@@ -195,3 +195,13 @@ def check_templates():
         handle.write("{")
     _print(refused(lambda: templates.load("Broken"), "could not be read"), "a broken file says so")
     _print(refused(lambda: templates.load("Nothing"), "could not be read"), "so does none")
+
+    from fission180.ai.ops import manufacture_ops as ops
+
+    ops._ways("pocket2d", {"passes": {"direction": "conventional"}})
+    try:
+        ops._ways("adaptive2d", {"passes": {"direction": "conventional"}})
+        said = ""
+    except ops.BuildError as exc:
+        said = str(exc)
+    _print("always climb mills" in said, "an AI that asks an Adaptive for the other way is told", said)

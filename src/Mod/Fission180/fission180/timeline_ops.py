@@ -1871,6 +1871,10 @@ def _root_hides(doc, tl):
                 found += [(part, hide) for part in _pattern_parts(doc, obj)]
                 # a pattern of bodies: its new bodies
                 found += [(body, hide) for body in _pattern_bodies(obj)]
+                from . import construct_pattern
+
+                if construct_pattern.is_construction_pattern(obj):
+                    found += [(datum, hide) for datum in construct_pattern.copies(obj)]
         except Exception:
             continue
     return found
@@ -2783,6 +2787,10 @@ def delete(doc, names):
                 component_move.forget(obj)
                 for part in _pattern_parts(doc, obj):  # a pattern's copies go with it
                     parts_of_design.remove(doc, part, _top=False)
+                from . import construct_pattern
+
+                if construct_pattern.is_construction_pattern(obj):
+                    construct_pattern.drop_copies(obj)
         for obj, _body in steps(doc):
             if obj.Name in gone or not _attached_to(obj, gone):
                 continue

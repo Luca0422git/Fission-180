@@ -287,6 +287,9 @@ def _parameter_rows(doc):
     if container is None or container.TypeId != "App::VarSet":
         return []
     found = []
+    former = {}
+    for was, now in parameters.former_names(doc).items():
+        former.setdefault(parameters_core.prop_name(now), []).append(parameters_core.prop_name(was))
     for name in container.PropertiesList:
         group = container.getGroupOfProperty(name)
         if group not in ("Parameters", PARAM_GROUP, parameters_text.TEXT_GROUP):
@@ -306,6 +309,7 @@ def _parameter_rows(doc):
                 "shown_in": parameters.unit_of_parameter(doc, shown),
                 "value": value,
                 "comment": parameters.comment_of(container, name),
+                "former": former.get(name, []),
             }
         )
     return found
@@ -947,6 +951,39 @@ def _solid_holder(body):
 
 
 # -- update ----------------------------------------------------------------------------------------
+def _follow_renames(master, data):
+    """A parameter its design gave another name is the same one: the Derive lists it under the
+    new name, and it is called that here too (when that name is free)."""
+    from . import parameters
+
+    doc, items = master.Document, data["items"]
+    now = {
+        core.item_key("parameter", was): key
+        for key, item in items.items()
+        if core.parse_item(key)[0] == "parameter"
+        for was in item.get("former", ())
+    }
+    moved = {k: now[k] for k in master.Items if k not in items and now.get(k) not in (None, *master.Items)}
+    if not moved:
+        return
+    made, labels = core.result_map(master.Results), core.result_map(master.ItemLabels)
+    for old, new in moved.items():
+        name, wanted = made.pop(old, None), core.parse_item(new)[1]
+        shown = parameters_core.display_name
+        if name is not None:
+            if name in _params(doc).PropertiesList and name == core.parse_item(old)[1]:
+                if parameters.rename_derived(doc, shown(name), shown(wanted)):
+                    name = wanted
+            made[new] = name
+        if old in labels:
+            labels.pop(old)
+            labels[new] = shown(wanted)
+        log("%s: %s is now %s" % (master.Label, core.parse_item(old)[1], wanted))
+    master.Items = [moved.get(k, k) for k in master.Items]
+    master.Results = core.result_entries(made)
+    master.ItemLabels = core.result_entries(labels)
+
+
 def update(master, data=None):
     """Bring the source's saved changes in. Returns the item keys no longer in the source
     (they keep their last shape). No transaction of its own."""
@@ -958,6 +995,7 @@ def update(master, data=None):
             raise DeriveError(core.state_words(core.MISSING, master.SourceName))
         data = read_source(path)
     doc = master.Document
+    _follow_renames(master, data)
     made = results(master)
     gone = []
     container = _params(doc)

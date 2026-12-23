@@ -2,7 +2,7 @@
 
 ## Next
 
-Nothing of this list is left but "Still open" below. To do at the merge:
+Nothing is left but "Still open" below. To do at the merge:
 `tools/fission180/make_ai_docs.py` (new arguments: `get_drawing picture_only`, `edit_title_block
 general_tolerance / surface_finish`).
 
@@ -131,22 +131,34 @@ scenarios pass, `drawing_new` only when the user is not called "root" (Drawn By 
 - **Bent cut lines** follow the hole each run goes through.
 - **DXF**: a logo is left out and the export says so (R12 has no pictures).
 
+## What was still open, and is done (2026-12-22, the last round)
+
+Checks: `headless/drawing_left_open_check.py` (10 of its first 16 failed on the code before),
+`ai_drawing_finish_check.py` part 7, scenario `drawing_detail` E.
+
+| # | What | Now |
+| --- | --- | --- |
+| 1 | **`drawing_reopen` failed now and then on GitHub, and it was right**: for a moment after opening, a view is drawn and its dimension still measures from (0, 0) to (0, 0). A look at that moment carried the number up to 20 mm away, and the design just opened counted as changed | A dimension not measured yet moves nothing; a closed design's places are forgotten |
+| 2 | A number longer than its dimension (4.35 at 1:1) lay over the extension lines | Beside it, for a person's click too when there is no room where it was put; ASME's level ones as well |
+| 3 | The rows of the top view's automatic dimensions ran off the sheet: only the front view's were counted | Every view's rows have paper before a scale is chosen |
+| 4 | DXF, the AI's picture and the PDF without the window: a short dimension's number in its line, arrows inside | As on the sheet: beside, arrows from outside, the line to the number |
+| 5 | A leader's, a hole note's, a symbol's words stayed while the part grew over them | They go as far as the edge they point at, inside the frame |
+| 6 | Parts list balloons did not go out with a view that grows | They keep their distance |
+| 7 | A section on a full sheet lay on another view: told, not solved | The answer names the move that makes room (the check carries it out), or says that none does |
+| 8 | The letter of a detail's circle on the part | One of eight places where it lies on nothing. In the DXF its place was right for one size of circle only |
+| 9 | A view with nothing in it left out without a word | Named by the AI's answers; the window's export message counts it as a hidden view (it did) |
+| 10 | Hole notes kept their own decimals | The drawing's Document Settings |
+
 ## Still open
 
-- **Fixed later the same day, no full build needed** (`core-patches-round.md`). It said here: the Windows build has Qt's print module but not its `printsupport` plug-in, so
-  Print there makes a PDF of all sheets and opens it in the PDF viewer. With the plug-in in the
-  package the same command shows the print dialog.
-- ISO, a level or upright length shorter than its number (6 mm saying "12.700"): the number still lies
-  over the extension lines unless it is dragged aside. In a DXF a short ASME dimension's number stays
-  in its line.
-- The letter of a detail's circle can lie on the part (the lid's section).
-- Leaders, weld symbols and hole notes keep their text's place on the sheet when the part grows; their
-  arrows follow.
-- Parts list balloons do not go out with a view that grows (bend identifiers do).
-- A view with nothing in it is still printed empty without a word when the reason is another than a
-  storyboard.
+- Print on Windows is fixed without a full build (`core-patches-round.md`).
+- **Needs a full build** (parity/core): the hairline between hatched faces at a jog; the height of view labels and section letters per drawing (TechDraw has one preference for all).
+- A cut line's arrow through a dimension that was there before it: told, not moved (a person put it
+  there, or may have).
+- A broken view does not carry edge extensions and the circle of a round centre mark pattern.
+- A base view alone starts at the scale that leaves room for projected views, on purpose.
 - Unconfirmed against Fusion: what Esc does in its Hole and Thread Note; whether its numbers move with
-  the edges they measure.
+  the edges they measure; a mass column in its parts list; a choice of columns in its hole table.
 
 ## Sources
 

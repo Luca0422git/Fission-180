@@ -46,7 +46,14 @@ if _ROOT not in sys.path:
     sys.path.insert(0, _ROOT)
 
 from fission180 import os_files  # noqa: E402
-from fission180.ai import bridge_core, catalog, journal, mcp_core, progress, tools_core  # noqa: E402,F401
+from fission180.ai import (
+    bridge_core,
+    catalog,
+    journal,
+    mcp_core,
+    progress,
+    tools_core,
+)  # noqa: E402,F401
 from fission180.ai.catalog import core_set  # noqa: E402
 
 TIMEOUT = 120.0  # seconds; one design step can take a while to compute
@@ -100,6 +107,10 @@ class _LostReply(Exception):
     def __init__(self, text, timed_out=False):
         Exception.__init__(self, text)
         self.timed_out = timed_out
+
+
+class _Refused(Exception):
+    """Nobody takes the call: it was never sent."""
 
 
 def log(text):
@@ -192,6 +203,7 @@ class BridgeClient:
         self.still_every = STILL_EVERY
         self.session = ""  # the folder of the window's journal (bridge.json; window_safe.py)
         self.note = ""  # what the next answer has to say about a window that was started again
+        self.broke = ""  # the tool the window was ended in, the last time it came back
         self.stopping = {}  # call_id -> why, of the calls that were asked to stop
         self.silent_since = None  # time.monotonic() since when Fission 180 answers nothing
         # 127.0.0.1 must never go through a proxy set in the environment (HTTP_PROXY ...)
@@ -218,36 +230,38 @@ class BridgeClient:
 
     def _session_file(self, name):
         """What the window or its nurse wrote (running.json, again.json...), or None."""
-        try:
-            with open(os.path.join(self.session, name), "r", encoding="utf-8") as handle:
-                return json.load(handle)
-        except (OSError, ValueError):
-            return None
+        return os_files.read_json(os.path.join(self.session, name))
 
     def _runs_there(self, call_id):
         """Whether the window works on this very call: its file says so also while it cannot."""
         call = self._session_file("running.json") if self.session else None
         return bool(call and call.get("id") == call_id and journal.running(call.get("pid")))
 
-    def _come_back(self):
+    def _come_back(self, since=0.0):
         """The window was ended with a call in it: wait for the new one. A sentence for the
-        answer, or "" when there is none coming."""
+        answer, or "" when there is none coming. since: when that call was sent; what the nurse
+        wrote before is about an earlier end (on a busy computer the next one was told that)."""
         end = time.monotonic() + BACK_WAIT
         while self.session and time.monotonic() < end:
+            # (in this order: the nurse writes again.json, then takes running.json away)
+            runs = self._session_file("running.json") is not None
             again = self._session_file("again.json")
-            if again is None and self._session_file("running.json") is None:
+            if again is not None and again.get("at", 0) < since:
+                again = None
+            if again is None and not runs:
                 return ""
             if again is not None and again.get("failed"):
                 return ""
             ready = self._session_file("ready.json")
-            if ready is not None and self._bridge() is not None:
+            if ready is not None and (again or not since) and self._bridge() is not None:
+                self.broke = (again or {}).get("tool", "")
                 if not ready.get("all", True):
                     self.note = (
                         "(Fission 180's window was started again: Undo goes back only to your "
                         "steps since the person's last change.)"
                     )
                 if ready.get("stopped_at"):
-                    return "Not everything came back: it stopped at %s." % ready["stopped_at"]
+                    return journal.not_back_text(ready["stopped_at"])
                 return (
                     "%s, so Fission 180 was started again: the designs are as before that step."
                     % (again or {}).get("words", "It ended")
@@ -314,6 +328,7 @@ class BridgeClient:
         read_only = catalog.is_read_only(name)
         attempt = 0
         began = time.monotonic()
+        sent = time.time()
         while True:
             try:
                 return self._call(name, args, call_id)
@@ -324,7 +339,10 @@ class BridgeClient:
                         progress.stopped_text(name, why, time.monotonic() - began)
                     )
                 if self.session and not lost.timed_out:
-                    said = self._come_back()
+                    said = self._come_back(sent)
+                    if said and read_only and self.broke != name and attempt < self.retries:
+                        attempt += 1  # (another call broke it, or was stopped: a question
+                        continue  # asked in that moment is answered by the new window)
                     if said:
                         return bridge_core.error_result(
                             "%s was not done. %s The same call may break it again: do it in "
@@ -369,6 +387,25 @@ class BridgeClient:
             return False
 
     def _call(self, name, args, call_id=None):
+        try:
+            return self._call_once(name, args, call_id)
+        except _Refused:
+            pass
+        # (a window that was just ended refuses calls a moment before its program is gone: the
+        # call waits for the new one, "Fission 180 is not running" was the answer)
+        info = self._bridge()
+        end = time.monotonic() + STOP_WAIT
+        # (gone already: _call_once waits until the new one is ready. "No window" was taken for the
+        # old one here: the call went to the new window before it had taken over, which asked the
+        # person whether this AI may control it, and waited: 2026-12-23)
+        while info is not None and self._bridge() == info and time.monotonic() < end:
+            time.sleep(0.05)
+        try:
+            return self._call_once(name, args, call_id)
+        except _Refused:
+            return bridge_core.error_result(bridge_core.NOT_RUNNING)
+
+    def _call_once(self, name, args, call_id):
         info = self._bridge()
         if info is None and self.session:
             self._come_back()
@@ -502,9 +539,9 @@ class BridgeClient:
                 raise _LostReply("no answer within %d seconds" % timeout, True)
             if isinstance(reason, (ConnectionResetError, ConnectionAbortedError, BrokenPipeError)):
                 raise _LostReply("the connection broke")
-            return bridge_core.error_result(bridge_core.NOT_RUNNING)  # refused: never sent
+            raise _Refused()
         except ConnectionRefusedError:
-            return bridge_core.error_result(bridge_core.NOT_RUNNING)
+            raise _Refused()
         except (
             ConnectionResetError,
             ConnectionAbortedError,
@@ -515,7 +552,7 @@ class BridgeClient:
         ) as exc:
             raise _LostReply("the connection broke: %s" % (exc.__class__.__name__,))
         except ConnectionError:
-            return bridge_core.error_result(bridge_core.NOT_RUNNING)
+            raise _Refused()
         answer = bridge_core.decode_result(body)
         if answer["text"] == bridge_core.UNREADABLE and not body:
             raise _LostReply("an empty answer")
@@ -946,7 +983,7 @@ class Server:
                     self.send(error)
                 elif method == "tools/call":
                     self.arrived(message)
-                elif method == "resources/read":  # (it reads the design: in its turn)
+                elif method == "resources/read" and _reads_design(message):  # (in its turn)
                     self.jobs.put(message)
                     self._aside(self._busy, message.get("id"), "resources/read")
                 elif method == "notifications/cancelled":
@@ -958,23 +995,39 @@ class Server:
         self._closed()
 
     def _closed(self):
-        """The AI app is gone: what waits is not run, what runs is given a moment, then ended."""
-        with self.lock:
-            active = self.active
-            waiting = [m for m in list(self.jobs.queue) if m is not None]
+        """The AI app is gone, or a script that sent all it had: what reads the documentation is
+        still answered, a change that waits is not run, a call that runs is given a moment, then
+        ended."""
+        waiting = []
+        while True:
+            try:
+                waiting.append(self.jobs.get_nowait())
+            except queue.Empty:
+                break
+        for message in waiting:
+            if message.get("method") != "tools/call" or _reads_only(message):
+                self.jobs.put(message)
         self.jobs.put(None)
-        if (active is None or active["reads"]) and all(_reads_only(m) for m in waiting):
-            # (questions about the documents, sent in one go by a program that then only
-            # listens: they are answered, however busy the computer is)
-            self.worker.join(TIMEOUT)
-        for thread in self.beside:  # (the same questions, asked while another call ran)
-            thread.join(TIMEOUT)
-        if active is not None and self.stop is not None and not waiting:
-            if not active["over"].wait(CLOSE_WAIT):
+        end, stopped = time.monotonic() + TIMEOUT + 5, None
+        while self.worker.is_alive() and time.monotonic() < end:
+            active = self.active
+            if active is None or active is stopped or active["reads"] or not self.stop:
+                self.worker.join(0.05)
+            elif not active["over"].wait(CLOSE_WAIT):
+                stopped = active
                 self.stop(active["call_id"], "the AI app closed the connection")
-        self.worker.join(CLOSE_WAIT if waiting and self.stop is not None else TIMEOUT + 5)
+                end = time.monotonic() + STOP_WAIT
+        for thread in self.beside:  # (questions about the documents, asked while a call ran)
+            thread.join(TIMEOUT)
         if self.close is not None:
             self.close()
+
+
+def _reads_design(message):
+    """Whether a resources/read needs Fission 180 (the documentation is read here, at once)."""
+    params = message.get("params")
+    uri = str(params.get("uri") if isinstance(params, dict) else "")
+    return uri.startswith(("fission180://design", "fission180://step/"))
 
 
 def _arguments(argv):

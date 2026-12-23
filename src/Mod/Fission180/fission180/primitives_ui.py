@@ -195,6 +195,7 @@ class PlacingBox(taskui.ArrowValueBox):
     Enter, 9.6": there was no box on the canvas, the numbers went into the dialog at the
     side, where nobody looks while placing). on_tab(forward) names the next box."""
 
+    STAYS_ON_SCREEN = True  # (a side that runs off the screen still has its number to type)
     POINTER_ROOM = 24  # px around the mouse pointer no size box sits on (see _show_placing_boxes)
 
     def __init__(self, text, commit, on_tab=None, cancel=None):

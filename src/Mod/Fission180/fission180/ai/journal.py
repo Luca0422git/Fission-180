@@ -159,6 +159,19 @@ def plan(found, limit=REPLAY):
     return choice, rest, everything
 
 
+NO_COPIES = "opening the designs"  # restore's stopped_at when there is nothing to start from
+
+
+def not_back_text(stopped_at):
+    """What did not come back of the designs, for the AI and the person."""
+    if stopped_at == NO_COPIES:
+        return (
+            "The open designs did not come back: there are no whole copies of them from before "
+            "that step. Look what is open now before going on."
+        )
+    return "Not everything came back: it stopped at %s." % stopped_at
+
+
 def _whole(base):
     return all(os.path.isfile(c["copy"]) for c in base.get("copies") or [])
 

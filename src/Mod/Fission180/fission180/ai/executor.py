@@ -930,6 +930,7 @@ class Context:
         """Build the steps as one Undo step. None when done; else (the reason in words,
         True when the steps built but changed no solid: only checked when `limited`, a
         call with a size value that may not fit). A failure takes everything back."""
+        from .. import parameters
         from .ops.core import BuildError
 
         self._missing = None
@@ -937,6 +938,7 @@ class Context:
         names_before = {o.Name for o in doc.Objects} if self.formulas else None
         solids_before = _bodies_with_solid(doc)
         builder.given, builder.tied = dict(self.formulas or {}), {}
+        shots = parameters._sketch_shots(doc) if self.tool == "set_parameter" else {}
         doc.openTransaction(self.title)
         try:
             for n, step in enumerate(steps):
@@ -950,6 +952,11 @@ class Context:
             if limited and self._changed_nothing(doc, before, shapes_before):
                 raise _NoChange(self.title)  # (a shell thicker than the part)
             settled_recompute(doc)  # (in this undo step: it can point later steps elsewhere)
+            if shots:
+                # (as Change Parameters: a fixed curve that a size pulled along was "Done")
+                held = parameters.keep_sketches(doc, shots)
+                if held:
+                    raise BuildError(held)
             lost = _lost_solids(doc, before, solids_before)
             if lost:
                 raise BuildError(LOST_SOLID % ", ".join(lost))
@@ -965,6 +972,7 @@ class Context:
             doc.abortTransaction()
             _close_left_transaction(self.title, True)
             try:
+                parameters._put_back_sketches(doc, shots)
                 doc.recompute()
             except Exception:
                 pass

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Fission 180's changes in FreeCAD's compiled part (docs/fission180/core-patches.md #29 to #33), in
+"""Fission 180's changes in FreeCAD's compiled part (docs/fission180/core-patches.md #29 to #35), in
 real FreeCAD without a window (Fission180Tests/unit/test_core_patches_freecad.py runs it).
 
 Our tests also run on the plain FreeCAD 1.1.4, which has none of them. There every check says "SKIP
@@ -18,6 +18,7 @@ import Part
 
 V = App.Vector
 _checks = {"n": 0}
+LIMIT_35 = 14.0  # (5.6 with the patch, 32 without)
 
 
 def _print(ok, what):
@@ -293,7 +294,108 @@ def cache_after_undo():
     App.closeDocument(doc.Name)
 
 
-CASES = (identity, straight_splines, split_with_angle, thickness, cache_after_undo)
+# -- 35 ------------------------------------------------------------------------------------------
+def drawing_of_curves():
+    """A drawing view takes a few times what OpenCASCADE needs for its hidden lines, not dozens of
+    times: every edge's box was measured again for every other edge."""
+    import glob
+    import time
+
+    from Part import HLRBRep
+
+    walls = []
+    for k in range(60):
+        curve = Part.BSplineCurve()
+        curve.interpolate([V(x, 9 * k + 2 * math.sin(x + k), 0) for x in range(0, 13, 3)])
+        walls.append(curve.toShape().extrude(V(0, 0, 5)))
+    shape = Part.makeCompound(walls)
+    start = time.perf_counter()
+    lines = HLRBRep.Algo()
+    lines.add(shape, 0)
+    lines.setProjector(Origin=V(), ZDir=V(1, -1, 1), XDir=V(1, 1, 0))
+    lines.update()
+    lines.hide()
+    alone = time.perf_counter() - start
+    doc = App.newDocument("Curves")
+    source = doc.addObject("Part::Feature", "Walls")
+    source.Shape = shape
+    page = doc.addObject("TechDraw::DrawPage", "Page")
+    template = doc.addObject("TechDraw::DrawSVGTemplate", "Template")
+    folder = App.getResourceDir() + "Mod/TechDraw/Templates/**/A3*.svg"
+    template.Template = sorted(glob.glob(folder, recursive=True))[0]
+    page.Template = template
+    doc.recompute()
+    view = doc.addObject("TechDraw::DrawViewPart", "View")
+    page.addView(view)
+    view.Source = [source]
+    view.Direction = V(1, -1, 1)
+    start = time.perf_counter()
+    doc.recompute()
+    whole = time.perf_counter() - start
+    edges = len(view.getVisibleEdges())
+    _print(edges >= 4 * len(walls), "#35 the view has its lines: %d" % edges)
+    _print(
+        whole < LIMIT_35 * alone,
+        "#35 a view of %d curved walls: %.2f s, its hidden lines alone %.2f s"
+        % (len(walls), whole, alone),
+    )
+    App.closeDocument(doc.Name)
+
+
+# -- 34 ------------------------------------------------------------------------------------------
+def labels_painted_once():
+    """A label that looks like one before it uses that picture (the X, Y and Z of every hidden
+    origin were painted one by one while a design opened)."""
+    import os
+    import time
+
+    from PySide6 import QtWidgets
+
+    os.environ["QT_QPA_PLATFORM"] = "offscreen"  # (the AppImage's start script says xcb)
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication(["check"])
+    import FreeCADGui as Gui
+
+    Gui.setupWithoutGUI()
+    from pivy import coin
+
+    label = coin.SoType.fromName("SoFrameLabel").createInstance()
+    text = label.getField("string")
+
+    def picture(value):
+        text.set('"%s"' % value)
+        return str(label.getField("image").get())
+
+    def seconds(values):
+        start = time.perf_counter()
+        for value in values:
+            text.set('"%s"' % value)
+        return time.perf_counter() - start
+
+    first, other = picture("X"), picture("Y")
+    _print(first != other and picture("X") == first, "#34 X and Y keep their own pictures")
+    label.getField("textColor").set("1 0 0")
+    red = picture("X")
+    label.getField("textColor").set("1 1 1")
+    _print(red != first and picture("X") == first, "#34 a red X is not the white one")
+    new = ["a label with number %04d" % i for i in range(600)]
+    painted = seconds(new)
+    again = seconds(new[-2:] * 300)
+    _print(
+        again < 0.4 * painted,
+        "#34 600 new labels %.3f s, 600 seen before %.3f s" % (painted, again),
+    )
+    del app
+
+
+CASES = (
+    identity,
+    straight_splines,
+    split_with_angle,
+    thickness,
+    cache_after_undo,
+    drawing_of_curves,
+    labels_painted_once,  # (last: it starts the window's half of FreeCAD)
+)
 
 
 def main():

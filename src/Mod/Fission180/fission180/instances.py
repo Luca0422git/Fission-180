@@ -296,7 +296,11 @@ def emptied(body):
     (follow_suppressed), and no list, export, measure or drawing takes it."""
     try:
         base = getattr(body, "BaseFeature", None)
-        if base is None or bodies.kind(base) != COPY_TYPE:
+        if base is None:
+            return False
+        if getattr(base, "Fission180Aside", False):  # design_insert._put_aside
+            return True
+        if bodies.kind(base) != COPY_TYPE:
             return False
         return suppressed_away(_link(base, "Source"))
     except Exception:
@@ -1014,6 +1018,7 @@ def _out_of_pattern(heir, source):
         i += 1
     if raw is not None:
         pattern.SuppressedCopies = sorted(skipped + [raw])
+        component_pattern.counted_now(pattern)
     for part in instances_of(source):
         if part is heir or pattern_of(part) is not pattern:
             continue

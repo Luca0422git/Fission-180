@@ -26,9 +26,10 @@ from . import journal, progress, recorder
 
 RESTORE = "FISSION180_AI_RESTORE"  # the folder a window started by the nurse takes over
 COPY_LIMIT = 3.0  # seconds copies may take before a call
+SLOW_REST = 20.0  # after slower ones: none for so many times what they took (5 % of the time)
 BIG_FILE = 40e6  # bytes: a changed design from a file this big is not copied
 TOUCH_MS = 1000
-_state = {"mark": None, "covered": False, "nurse": None, "timer": None, "slow": False}
+_state = {"mark": None, "covered": False, "nurse": None, "timer": None, "slow": 0.0}  # (until when)
 _state["was_nursed"] = 0  # the pid of the nurse that started this window
 
 
@@ -67,11 +68,12 @@ def before(tool, call_id, consent):
         if recorder.folder() is None:
             recorder.begin(journal.new_folder(), kind="window")
             _state.update(mark=None, covered=False)
-        if _state["mark"] != _looks():
+        changed = _state["mark"] != _looks()
+        if changed or not _state["covered"]:
             _state["covered"] = _copies()
-            if not _state["covered"]:
+            if changed and not _state["covered"]:
                 recorder.gap()
-        elif recorder.copy_wanted() and not _state["slow"]:
+        elif recorder.copy_wanted() and time.monotonic() >= _state["slow"]:
             recorder.save_copies(write=_write)
         write_json(_file("window.json"), _window(consent))
         design = App.ActiveDocument.Label if App.ActiveDocument is not None else ""
@@ -91,8 +93,7 @@ def after():
         if recorder.folder() is None:
             return
         for name in ("running.json", "stop.json"):
-            if os.path.exists(_file(name)):
-                os.remove(_file(name))
+            os_files.remove_file(_file(name))
         _state["mark"] = _looks()
     except Exception as exc:
         warn("AI: after a call: %s" % exc)
@@ -117,12 +118,13 @@ def _copies():
             big = 0
         if big > BIG_FILE and versions_ui.is_modified(doc):
             return False
-    if _state["slow"]:
-        return False
+    if time.monotonic() < _state["slow"]:
+        return False  # (for a while: one slow moment made no step stoppable for the whole session)
     progress.step("saving copies of the open designs")
     began = time.monotonic()
     done = recorder.save_copies(must=True, write=_write)
-    _state["slow"] = time.monotonic() - began > COPY_LIMIT
+    took = time.monotonic() - began
+    _state["slow"] = time.monotonic() + SLOW_REST * took if took > COPY_LIMIT else 0.0
     return done
 
 
@@ -220,9 +222,10 @@ def come_back():
     from .. import commands, versions, versions_ui
     from . import bridge
 
+    was = {}
     try:
-        was = json.load(open(os.path.join(folder, "window.json"), encoding="utf-8"))
-        why = json.load(open(os.path.join(folder, "again.json"), encoding="utf-8"))
+        was = os_files.read_json(os.path.join(folder, "window.json"))
+        why = os_files.read_json(os.path.join(folder, "again.json")) or {}
         bridge._load()
         back = recorder.restore(folder, bridge.host(), opened=_opened)
         recorder.begin(folder, kind="window")
@@ -236,20 +239,46 @@ def come_back():
             ", ".join(back["designs"]) or "the design",
         )
         if back["stopped_at"]:
-            words = "Not everything came back: it stopped at %s." % back["stopped_at"]
+            words = journal.not_back_text(back["stopped_at"])
         elif not back["all"]:
             words += " Undo goes back only to the AI's steps since your last change."
         commands.tell(words)
         log("AI: %s" % words)
-        write_json(os.path.join(folder, "ready.json"), dict(back, pid=os.getpid()))
+        _ready(folder, was, back)
     except Exception as exc:
         warn("AI: the designs of the ended window could not be brought back: %s" % exc)
+        _not_back(folder, was or {}, exc)
     finally:
         os.environ.pop(RESTORE, None)
         if not versions_ui._state.get("checked_after_ai"):
             versions_ui._state["checked_after_ai"] = True
             versions_ui.startup_check()
     after()
+
+
+def _ready(folder, was, back):
+    """Said to the nurse and the MCP server. window.json first, by this window itself: the nurse
+    changed only the pid in the ended window's, and could write that over what this one had just
+    written for its first call (the ended one's recovery copies, its crash marker)."""
+    write_json(os.path.join(folder, "window.json"), _window(was.get("consent")))
+    write_json(os.path.join(folder, "ready.json"), dict(back, pid=os.getpid()))
+
+
+def _not_back(folder, was, exc):
+    """It went wrong: the AI is told now (it waited 90 s for a window that was there), and this
+    window goes on from what is open in it."""
+    from . import bridge
+
+    try:
+        if recorder.folder() is None:
+            recorder.begin(folder, kind="window")
+        recorder.gap()
+        bridge.took_over(was.get("consent"))
+        designs = [d.Label for d in App.listDocuments().values()]
+        back = {"designs": designs, "calls": 0, "all": False}
+        _ready(folder, was, dict(back, stopped_at="opening the designs again (%s)" % exc))
+    except Exception as more:
+        warn("AI: the AI app could not be told of it: %s" % more)
 
 
 def _opened(doc, row):

@@ -39,6 +39,7 @@ import traceback
 os.environ.setdefault("FISSION180_AI_NAMES", "off")
 
 SHOWN_TMP = "/home/me/fission180"  # what a temporary folder is shown as on the pages
+SHOWN_DOCUMENTS = "/home/me/Documents/"  # ...and the person's own folder
 _NUMBER = re.compile(r"-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?")
 # A date in an answer (a drawing's title block takes today's): never compared as numbers, so
 # a recorded example does not fail the day after it was recorded
@@ -101,6 +102,10 @@ def shown(answer, folder):
     text = answer.get("text", "")
     for form in {folder, os.path.realpath(folder)}:
         text = text.replace(form, SHOWN_TMP)
+    # (where a file goes when nobody named a folder: Documents here, the home folder elsewhere)
+    from fission180.ai.actions import document_actions
+
+    text = text.replace(os.path.join(document_actions.usual_folder(), ""), SHOWN_DOCUMENTS)
     out = {"text": text, "is_error": bool(answer.get("is_error"))}
     if answer.get("image_png_base64"):
         from fission180.ai import render_core

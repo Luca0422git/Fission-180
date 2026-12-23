@@ -15,7 +15,7 @@ faces by the distance (the crest and the root along the radius, the flanks apart
 one step in the timeline. Checked: the dialog says so, the part loses the layer the faces
 moved through (their area times 0.25 mm, 2,488 mm2: about 615 mm3), the thread is still one
 step and holds -0.25, Ctrl+Z / Ctrl+Y, the same from Press Pull (Q), and a distance that
-would leave nothing between the grooves (-0.5 mm) is refused with the reason in the dialog.
+would leave nothing of the thread (-2.5 mm) is refused with the reason in the dialog.
 """
 
 import FreeCAD as App
@@ -186,7 +186,7 @@ def press_pull_too_far():
         return
     h.check("Press Pull on the thread: the same", p.target is the_thread(), p.mode)
     h.check("it shows the thread's -0.25", abs(p.field.value() + 0.25) < 1e-9, p.field.value())
-    b.type_into(p.field.widget, "-0.5")
+    b.type_into(p.field.widget, "-2.5")
 
 
 press_pull_too_far.timeout_s = 120
@@ -199,8 +199,8 @@ def refused():
         return
     text = p.message.text()
     h.check(
-        "-0.5 mm would leave nothing between the grooves: said in the dialog",
-        "nothing would be left between its grooves" in text,
+        "-2.5 mm would leave nothing of the thread: said in the dialog",
+        "nothing would be left of the thread" in text,
         text,
     )
     h.task_button("Cancel")

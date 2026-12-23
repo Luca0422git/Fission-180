@@ -903,10 +903,10 @@ MANUFACTURE MILLING [in=tab:cam_milling]
     Pocket Clearing
     Parallel
     Contour
-    Scallop [out=FreeCAD's CAM engine has no such strategy]
-    Pencil [out=FreeCAD's CAM engine has no such strategy]
-    Spiral [out=FreeCAD's CAM engine has no such strategy]
-    Radial [out=FreeCAD's CAM engine has no such strategy]
+    Scallop
+    Pencil
+    Spiral
+    Radial
   DRILLING
     Drill
   ACTIONS

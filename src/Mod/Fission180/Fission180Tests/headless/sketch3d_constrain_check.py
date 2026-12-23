@@ -408,6 +408,16 @@ def twelve():
     App.closeDocument(doc.Name)
 
 
+def off_by(obj, sketch):
+    """How far the points as they are kept are from meeting the constraints (mm). Kept off them,
+    the next recompute has to find the way again, and where it ends hangs on the processor
+    (2026-12-22: Curvature was wrong on ordinary PCs, right on the machines of the tests)."""
+    from fission180 import sketch3d_constrain as con, sketch3d_solve_core as solver
+
+    m = con.model(obj, sketch, con.current_raw(obj))
+    return max(abs(x) for e in solver._all_equations(m) for x in e.f([m.points[i] for i in e.ids]))
+
+
 def fourteen():
     from fission180 import sketch3d, sketch3d_constrain as con
 
@@ -425,10 +435,17 @@ def fourteen():
     obj, _n = sketch3d.add_spline(sketch, [(0, 40, 5), (12, 43, 9), (25, 40, 0)])
     con.add(obj, C("radius", "a0"))
     con.add(obj, C("curvature", *con.bend_refs(obj, sketch, ["a0", "s0"])))
-    for radius in (None, "14"):
-        if radius:
+    for radius in (None, "14", "drag"):
+        if radius == "14":
             n = [k for k, c in enumerate(con.constraints(obj)) if c.kind == "radius"][0]
             con.set_value(obj, n, radius)
+        elif radius:
+            now = con.current(obj)
+            corner = min(range(len(now)), key=lambda i: (V(*now[i]) - V(-3.47, 40.1, 4.25)).Length)
+            check("14 dragged", con.move(obj, {corner: (-1.0, 41.0, 3.0)}))
+            check("14 a drag leaves it met", off_by(obj, sketch) < 1e-6, off_by(obj, sketch))
+            obj.recompute()
+        check("14 kept as solved (%s)" % radius, off_by(obj, sketch) < 1e-6, off_by(obj, sketch))
         edges = {o[0]: e for e, o in sketch3d.built(obj, sketch)}
         bend, arc = edges["spline"], edges["arc"]
         u = bend.FirstParameter
@@ -437,7 +454,9 @@ def fourteen():
         check("14 as round as its arc", abs(k - 1 / arc.Curve.Radius) < 1e-6, (k, arc.Curve.Radius))
         way = bend.centerOfCurvatureAt(u) - at
         check("14 to the same side", (way - (arc.Curve.Center - at)).Length < 1e-4, way)
-        check("14 its points stay", bend.distToShape(Part.Vertex(V(12, 43, 9)))[0] < 1e-6)
+        off = bend.distToShape(Part.Vertex(V(12, 43, 9)))[0]
+        # (a drag may take the free neighbour along a little: the curve bends as its arc does)
+        check("14 its points stay", off < (0.5 if radius == "drag" else 1e-6), off)
     App.closeDocument(doc.Name)
 
 

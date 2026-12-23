@@ -110,9 +110,11 @@ edges dashed is from forum pictures, not from the reference.
   highlights worked out per pixel on big flat faces.
 - Fusion switches effects on with its Quality preset; here all start off, so nothing gets slower by itself.
 - In Fusion Ground Shadow needs the Ground Plane; here it works without, as before (a check relies on it).
-- Arrows and handles stay jagged under the switch in a view opened without Anti-Aliasing. A section's cut
-  face is missing in the reflection. The effects do not show in VR (its View menu lists them; they change
-  the desktop view) nor on phones.
+- Closed on 2026-12-23: a section's cut faces are drawn in the reflection and count for the shadows (scenario
+  `display_effects_cut`).
+- Left, and why: arrows and handles stay jagged in a view opened without Anti-Aliasing, because the graphics card
+  fixes that when a view is opened (the next one has it). The effects do not show in VR, which draws its own picture,
+  nor on phones.
 - Not run: `xr_check.sh` (needs the VR module built); the VR scenarios with the pretend headset were.
 
 ## Tests run

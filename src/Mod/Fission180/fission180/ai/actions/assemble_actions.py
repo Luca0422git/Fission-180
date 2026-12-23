@@ -1402,6 +1402,7 @@ def appearance(ctx, args):
     def work():
         if look is None:  # (Texture Map Controls alone: appearance_map_ui.TextureMapPanel)
             looks.set_map(body, mapping)
+            looks.share(body)
             looks.apply(body)
             return
         if "faces" in args:
@@ -1429,6 +1430,7 @@ def appearance(ctx, args):
             looks.set_body(body, look, keep_faces=bool(args.get("keep_face_looks", False)))
         if mapping is not None:
             looks.set_map(body, mapping)
+        looks.share(body)  # (its component's other copies show it too, as in Fusion)
         looks.apply(body)
 
     ctx.change(work)

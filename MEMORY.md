@@ -8,7 +8,7 @@ done, what was learned, what is next. Newest session goes at the top of the log.
 AI connector ... optimize the mesh rendering ... testing other areas of the build workspace like plastic, sheet
 metal ... start working on the features that we are missing for parity with Fusion"; "I want my usage to be maxed
 out". 24 helpers, each with a report in `docs/fission180/dev/hunt-reports/`; lessons in `docs/fission180/dev/lessons.md`
-("The parity night"); open gaps with Fusion: `docs/fission180/dev/remaining-gaps.md` (644 of 715 commands present; most of the rest is Form).
+("The parity night"); open gaps with Fusion: `docs/fission180/dev/remaining-gaps.md` (648 of 715 commands present; most of the rest is Form).
 - [x] Merged: test-solid, modify, test-panels, loft / sweep / surface, timeline, mesh, files, 3D sketch, sketch,
   drawings, components, configurations, browser, joints, plastic / surface, AI connector (fewer words, run_steps),
   ai-sheet-plastic with safer milling paths, fast drawing of huge meshes (4 million triangles: a mouse move over
@@ -17,23 +17,25 @@ out". 24 helpers, each with a report in `docs/fission180/dev/hunt-reports/`; les
   next push took inches, sheet metal 2, mesh speed 2, drawings, configurations (typed numbers), the app shell.
 - [x] Blind rounds 1 and 2 of the AI connector (`hunt-reports/ai-blind-round-1.md`, `-2.md`): fresh readers with one
   task each; 13 of 14 parts right in round 2. The jar lid: Press Pull on a modelled thread hung for 40 minutes.
-- [ ] **FORM is being built** (Luca, 2026-12-22, asked whether to: "are you working on this? if you arent, go for it").
+- [x] **FORM is built, not merged** (branch form/window; Luca, 2026-12-22, asked whether to: "are you working on this? if you arent, go for it").
   Plan and one owner per file: `docs/fission180/dev/briefs/form.md`. Branches form/solid, form/window, form/modify,
-  form/create; merged together when whole. It goes out after the release of everything else, unless Luca says otherwise.
+  form/create, joined in form/window. It goes out after the release of everything else, unless Luca says otherwise.
 - [x] CI 51133606356 on 7c95e7df2f: of about 850 window tests 6 failed twice, and the base job; all fixed in the
   next push (19:50 UTC), which also has threads for printing, AI calls that hang, inches everywhere, sheet metal 3,
   the app shell and the shorter AI answers. Found on the way: Find Design raced with the search for moved designs;
   the AI server dropped questions asked just before its input closed.
-- [ ] Still working, to be merged: `next/parity-sim` (Scallop, Pencil, Radial, Spiral paths), `next/mesh-speed` with
-  parity/mesh-tools 5343fd8ab3 (noisy scans), `next/sheet-metal` (a flat pattern's face in the window).
-- [ ] **The next release is a FULL build**: `parity/core` (the timeline session) gathers the C++ that waited. The fast
-  timeline alone: 90 steps, a change at the start 5.2 -> 1.2 s; 150 steps 31 -> 2.4 s
-  (`hunt-reports/fast-timeline.md`). Order: parity/core into develop, tests green, test build on develop
-  (`linux_runner=home-server`), then released from that build when Luca says so.
-- [ ] Next version: notes drafted in `docs/fission180/dev/next-release-notes.md`; then number, full CI, `xr_check.sh`;
-  released when Luca says so.
-- Wishes for the next full build (one build brings all): Qt's printsupport plug-in for Windows (Print makes a PDF
-  until then), core patch 14 (Patch: Curvature with Tangency Weight), the fast timeline's C++ part.
+- [x] Everything is in one version, **0.1.0-beta.5.0** (VERSION, CHANGELOG, known-issues.md; 2026-12-23, 00:45 UTC): also the
+  four finishing strategies, noisy scans, a flat pattern's face in the window, solids. A FULL build: core patches 29 to
+  35 (a change at the start of 90 steps 5.2 -> 1.2 s, of 150 steps 21 -> 3 s). A trial build of 29 to 33 is green on both
+  platforms (run 51182219410); 34 and 35 were compiled on Linux only until the final build.
+- [x] **Stopping an AI's stuck step** (`fission180/ai/window_safe.py`, `nurse.py`, `journal.py`): proven on real Windows by
+  `.github/workflows/fission180-windows-hang.yml` (56 of 56). Three faults found by running `hang_check.py --window` over
+  and over, three at a time (81 rounds, the last 36 without a miss): a question reached the new window before it had
+  taken over; one slow copy switched the copies off for the whole session; nobody was told when nothing came back.
+- [ ] The final version: the full tests and the test build (`fission180-build.yml`, `linux_runner=home-server`) on the same
+  `develop` commit; when both are green **ask Luca, and release only on Luca's word**: `fission180-patch-release.yml` with
+  `build=<that run>`. Push nothing to `develop` in between.
+- [ ] After the release: merge **form/window** e349329246 (the whole Form workspace) into `develop`.
 - Waiting for Luca: `1,000` in a value box is refused as readable two ways (so is `2,125` for people who type a
   decimal comma); one place in the code (`typed_number.py`). Nobody has tried the Quest laser fix on a headset yet. DWG
   was not tried with a real converter. **Milling with 4.5.3: no Face, 2D Pocket or drilling on a real machine**

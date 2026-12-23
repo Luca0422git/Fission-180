@@ -98,7 +98,7 @@ def _worked_out(step):
     names = [(a, b) for a in first for b in second]
     center = pattern.objects_center(options)[0] if kind == "path" else None
     moves = [App.Placement()] + pattern.all_placements(kind, options, parts, center)
-    left_out = {int(i) + 1 for i in options.get("suppressed") or []}
+    left_out = {i + 1 for i in pattern.left_out(kind, options)}
     if len(names) != len(moves):
         return _Copies(tools, {})
     return _Copies(tools, {n: m for i, (n, m) in enumerate(zip(names, moves)) if i not in left_out})

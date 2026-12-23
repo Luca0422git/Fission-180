@@ -138,8 +138,8 @@ BRIEF = {
     "emboss": "Raise (emboss) or sink (deboss) a sketch's areas or text on faces, wrapped "
     "round curved ones.",
     "thread": "Thread on cylinder faces (a shaft or a hole). The size comes from the face "
-    "unless given. modeled: true cuts the real groove, false is cosmetic. To print it: then "
-    "press_pull its faces -0.1 to -0.2 (offset_face) for clearance.",
+    "unless given. modeled: true cuts the real groove, false is cosmetic. To print it: "
+    "clearance 0.1 on both parts, or 0.2 on one (a looser fit, mm).",
     "primitive": "Box, cylinder, sphere or torus in one call, on an origin plane, a flat face "
     "or a construction plane; offset starts it above that plane. box: x, y (first corner), length, width, height; cylinder / sphere: x, y (centre), "
     "diameter. A negative height goes below the plane.",
@@ -276,7 +276,7 @@ BRIEF = {
     "physical_properties": "Volume, area, mass, density, centre of mass, box of bodies.",
     "center_of_mass": "The centre of mass of bodies together.",
     "interference": "Which bodies overlap, and by how much (mm3); the smallest gap of those that "
-    "do not.",
+    "do not. Two threads: whether they screw together, the play, the angle.",
     "section_analysis": "Cut the design with a plane and answer the cut's area and the volume "
     "kept; nothing stays.",
     "inspect_design": "Read the whole design as numbers: every body (valid, volume, box, "
@@ -490,7 +490,7 @@ BRIEF = {
     "mm larger, origin at its top centre, Z up. Then cam_operation, cam_simulate, cam_post.",
     "cam_operation": "Add a milling or drilling operation to a setup and make its toolpath. "
     "face needs no pick; pockets: the floor face; contour2d: a face or edges with chain; "
-    "drill, bore, circular: the hole's wall. parallel / contour3d need OpenCAMLib.",
+    "drill, bore, circular: the hole's wall. 3D finish: scallop, then pencil for the corners.",
     "cam_edit": "Change a setup or an operation: only what changes (tool, options, picks, "
     "stock, wcs, order, suppressed). Its arguments are those of cam_setup and "
     "cam_operation.",

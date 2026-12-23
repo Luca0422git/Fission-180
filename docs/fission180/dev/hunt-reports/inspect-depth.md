@@ -10,7 +10,7 @@ Branch `parity/loft-surface` (second list; the first is `loft-surface.md`).
 4. [x] Section Analysis
 5. [x] Curvature Comb, Zebra, Draft, Curvature Map, Accessibility, Minimum Radius, Isocurve
 6. [x] Display Component Colors
-7. [x] Patch: Curvature with a Tangency Weight, ready for the next full build
+7. [x] Patch: Curvature with a Tangency Weight: the rule is ready, OpenCASCADE's Curvature patch is not
 8. [x] The suites (see Tests run)
 
 ## Differences, by how often a person meets them
@@ -80,21 +80,16 @@ Branch `parity/loft-surface` (second list; the first is `loft-surface.md`).
 - Autodesk's pages are blocked by the network settings here; I had search excerpts only.
 - **Fission 180's own choices:** the Center to Center and Axis to Axis rows; that a mesh click takes the nearest
   corner; that an open mesh gets no cut faces; that bodies inside one picked component are compared too.
-- Properties counts a mesh only when the mesh itself is selected. For a component or the whole design, mesh
+- Left on purpose: Properties counts a mesh only when the mesh itself is selected. For a component or the whole design, mesh
   bodies are left out of the mass, as before. I found no source for what Fusion does.
-- A mesh body has no Physical Material here, so its mass is worked out as the default material (Steel).
-- Two big meshes that lie beside each other everywhere (a ball just inside another) are refused with the reason
+- Closed on 2026-12-23: a mesh body can have a Physical Material (its row, or a click with the command open), kept
+  by the steps after it. Check: `reports_closed_check` `material_of_a_mesh`.
+- Left on purpose (an exact answer or none): two big meshes that lie beside each other everywhere (a ball just inside another) are refused with the reason
   and a way round it: pick a corner.
-- **Found out later the same day: with core patch 14 OpenCASCADE still does not reach the curvature; it is
-  measured and refused now (`core-patches-round.md`).** It said here: curvature patches need the next full build (core patch 14). The check `patch_curvature_with_a_weight` tests
-  the command itself as soon as FreeCAD has the patch; today it only confirms that the command says so. The
-  weight's own rule is tested now, on a cap of a ball.
+- Curvature patches are refused with the reason: also with core patch 14 OpenCASCADE does not reach the bend
+  (`core-patches-round.md`, `loft-surface.md`). The weight's own rule is ready and tested on a cap of a ball.
 - With Curvature and a weight under 0.25 the bend is less exact: about 4 % off at 0.17, 30 % at 0.1.
 - Section views in drawings were not looked at again: they are their own command with their own checks.
-- **For the parent:** the AI's Measure has new text, so `tools/fission180/make_ai_docs.py` must run after the
-  merge (two tests in `test_ai_docs_contract` stay red until then), and
-  `tools/fission180/parity.py` for the checklist (one test in `test_parity`). Its answer now says `loop_length_mm`
-  where it said `perimeter_mm`.
 - Zebra was checked for following its body, not for the look of its stripes against Fusion.
 
 ## Tests run

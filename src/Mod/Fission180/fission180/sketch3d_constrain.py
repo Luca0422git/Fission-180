@@ -296,10 +296,12 @@ def bend_refs(obj, sketch, refs):
     raise ValueError("Curvature: the two curves have to share an end.")
 
 
-def with_handles(obj, before, after, start=False):
+def with_handles(obj, before, after, start=False, placed=()):
     """The tangent handles go along with their fit points (before -> after: all the points),
     unless a constraint placed the handle's end itself (`start`: where a solve starts from,
-    those too)."""
+    those too). placed: the points the solver's equations are about (Curvature names the
+    spline, not its handles: they were moved off the curvature the solver had just met; which
+    rounds showed it hung on the processor's number routines)."""
     after = list(after)
     held = set()
     for c in constraints(obj) if not start else ():
@@ -308,7 +310,7 @@ def with_handles(obj, before, after, start=False):
                 held.add(ref)
     pairs = solver.handle_pairs(list(obj.Splines), handles(obj))
     for n, (fit, end) in enumerate(pairs):
-        if fit == end or "h%d" % n in held or "p%d" % end in held:
+        if fit == end or end in placed or "h%d" % n in held or "p%d" % end in held:
             continue
         moved = core.sub(after[fit], before[fit])
         if core.length(moved) > 1e-12:
@@ -356,7 +358,7 @@ def solved(obj, sketch, points):
     try:
         for c in m.constraints:
             _check_value(c, m.values)
-        got = with_handles(obj, points, solver.solve(m))
+        got = with_handles(obj, points, solver.solve(m), placed=solver.points_felt(m))
     except solver.SolveError as exc:
         exc.culprits = [m.numbers[k] for k in exc.culprits if k < len(m.numbers)]
         obj.Proxy.solved_as = (key, exc)
@@ -537,6 +539,8 @@ def add(obj, c):
     """Add a constraint, or a dimension at the size it has now. Returns (its number, note);
     raises Refused when it does not fit. A dimension that the others set already is added
     driven (it shows the size, in brackets), as Fusion does. No undo step of its own."""
+    from . import sketch_companions
+
     title = solver.TITLES[c.kind]
     note = ""
     if c.kind == solver.FIX and _toggle_fix(obj, c):
@@ -562,14 +566,14 @@ def add(obj, c):
             said or "what holds the curves"
         )
     if c.is_dimension and not c.driven:
-        from . import sketch_companions
-
         m = model(obj, sketch_companions.owner(obj), current(obj))
         m.outside.update(_outside(obj, sketch_companions.owner(obj), [c]))
         _make_dimension(obj, c, solver.measure(m, c))
     _property(obj, "App::PropertyStringList", CONS, "Constraints and dimensions of the 3D curves")
     setattr(obj, CONS, texts(obj) + [c.text()])
-    write_points(obj, with_handles(obj, current_raw(obj), verdict.points))
+    now = current_raw(obj)
+    placed = solver.points_felt(model(obj, sketch_companions.owner(obj), now))
+    write_points(obj, with_handles(obj, now, verdict.points, placed=placed))
     settle(obj)
     log("3D Sketch: %s added" % describe(obj, c))
     return len(texts(obj)) - 1, note
@@ -800,7 +804,7 @@ def move(obj, moves):
             return False
         ends = {end for _fit, end in solver.handle_pairs(list(obj.Splines), handles(obj))}
         if not ends & set(moves):
-            after = with_handles(obj, start, after)
+            after = with_handles(obj, start, after, placed=solver.points_felt(m))
     write_points(obj, after)
     return True
 

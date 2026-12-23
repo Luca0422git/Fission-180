@@ -714,6 +714,7 @@ def case_tapered_prism():
         limits = value_limits.Limiter()
         limits.build_typed_past = True
         limits.gap_refusals = value_limits.GAP_REFUSALS
+        limits.search_clock = lambda: 0.0  # (a slow machine stopped at 100.31 after 30 s)
         found = limits.find(value_limits.make_key("tapered prism", what), works, big, 0.1)
         _print(
             found is not None and expect - 0.011 < found <= expect + 1e-9,

@@ -380,7 +380,7 @@ def _search(doc, sketch, style, datum, tol, reach, deadline, fix=False):
     ] + [describe(g, c) for g, c in projected.items()]
     said = [e.args or _args_of(e.con) for e in entries]
     drawing = core.Drawing(curves, [a for a in said if a], datum, EXACT)
-    splines = [g for g, c in enumerate(settled) if c.TypeId == SPLINE and g not in helpers]
+    splines = [g for g, c in enumerate(settled) if fixable(sketch, g, c) and g not in helpers]
     out, left, loose = [], 0, []
     held = dict(projected)
     for part in _parts(len(geometry), entries, datum):
@@ -623,11 +623,23 @@ def place_labels(sketch, first, result):
         sketch.setLabelPosition(first + i, place[1])
 
 
+def fixable(sketch, n, geometry):
+    """Curve `n` is one no size holds, so fix_splines may fix it: a spline, or an ellipse without
+    its two axis lines (a DXF's or SVG's: sizes take hold of an ellipse by them)."""
+    if geometry.TypeId == SPLINE:
+        return True
+    if geometry.TypeId not in ("Part::GeomEllipse", "Part::GeomArcOfEllipse"):
+        return False
+    lines = {c.First for c in sketch.Constraints
+             if c.Type == "InternalAlignment" and c.Second == n}  # fmt: skip
+    return not any(sketch.Geometry[g].TypeId == "Part::GeomLineSegment" for g in lines)
+
+
 def free_spline(sketch, result):
-    """True when a spline is among the curves `result` leaves free (sizes do not hold its middle:
-    fix_splines does)."""
+    """True when a spline (or an ellipse without axes) is among the curves `result` leaves free
+    (sizes do not hold its middle: fix_splines does)."""
     try:
-        return any(sketch.Geometry[g].TypeId == SPLINE for g in result.loose)
+        return any(fixable(sketch, g, sketch.Geometry[g]) for g in result.loose)
     except Exception:
         return False
 

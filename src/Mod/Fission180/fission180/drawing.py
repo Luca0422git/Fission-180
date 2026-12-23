@@ -32,6 +32,7 @@ import os
 import FreeCAD as App
 
 from . import drawing_core as core
+from . import drawing_dims_core as dims_core
 from . import log, warn
 
 V = App.Vector
@@ -2123,6 +2124,9 @@ def add_detail(parent, centre, radius, position, label=None, scale=None):
     from . import drawing_spots
 
     drawing_spots.record(detail)  # (it stays on the hole or corner it was put on)
+    from . import drawing_letters
+
+    drawing_letters.settle(parent)
     return detail
 
 
@@ -3600,9 +3604,34 @@ def _follow_balloon(balloon, middles, edges):
             data["body"], data["at"] = near[1].Name, [round(c, 9) for c in near[2]]
         # (else no edge of the part near: the arrow goes where the part's point is)
     moved = _set_origin(balloon, view, spot)
+    moved |= _out_with_view(balloon, view, data)
     data["origin"] = _origin_of(balloon)
     _save_attachment(balloon, data)
     return moved
+
+
+def _out_with_view(balloon, view, data):
+    """A balloon beside its view stays as far from it when the view grows or shrinks (it stood on
+    the part then). Its row keeps its line; it never goes over the sheet's frame."""
+    s = scale_of(view) or 1.0
+    now = [round(v, 6) for v in view_extent(view)]
+    was, data["half"] = data.get("half"), now
+    if not was or was == now or abs(data.get("scale", s) - s) > 1e-9:
+        data["scale"] = s
+        return False
+    from . import drawing_dim_place
+
+    data["scale"] = s
+    text = (_value(balloon.X) * s, _value(balloon.Y) * s)
+    free = list(text)
+    for k in (0, 1):
+        if abs(text[k]) > was[k]:
+            free[k] += math.copysign(now[k] - was[k], text[k])
+    spot = drawing_dim_place.on_sheet(view, text, free, inside=core.BALLOON_ROUND + 1.0)
+    if max(abs(spot[0] - text[0]), abs(spot[1] - text[1])) < 1e-6:
+        return False
+    balloon.X, balloon.Y = spot[0] / s, spot[1] / s
+    return True
 
 
 def parts_list_of(page):
@@ -4488,6 +4517,12 @@ def refresh(page):
         changed |= drawing_annot.follow(page, geometry=True)
     except Exception as exc:
         warn("annotations: %s" % exc)
+    try:
+        from . import drawing_letters
+
+        changed |= drawing_letters.refresh(page)
+    except Exception as exc:
+        warn("letters of details: %s" % exc)
     if not App.GuiUp:
         drawing_track.tell_hidden(page.Document.Name)
     return changed
@@ -5187,7 +5222,9 @@ def dxf_view_notes(dxf, view):
             px, py = local_to_page(parent, (view.AnchorPoint.x, view.AnchorPoint.y))
             r = _value(view.Radius) * scale_of(parent)
             dxf.circle(px, py, r, "CENTER")
-            spot = (px + r * 0.966 + 1.0, py + r * 0.259 + 0.3)
+            from . import drawing_letters
+
+            spot = drawing_letters.spot(view, _label_size())
             dxf.text(spot[0], spot[1], _label_size(), view.Reference, "TEXT", "left")
 
 
@@ -5318,8 +5355,6 @@ def _arrow(dxf, tip, direction, layer, length=3.0, width=1.0):
 # sheet, 2026-12-22: the DXF had its dimension lines through the middle of their texts, the text of
 # an upright dimension level across the part, balloons two thirds as big, and small captions)
 DIM_DROP = 1.02  # x h, from the middle of a dimension's text down to its line
-SHORT_SIZE = 7.0  # mm on the sheet: two arrows do not fit in a line shorter than this
-OUT_TAIL = 5.0  # mm of line behind an arrow that stands outside
 DIM_PAST = 2.8  # mm an extension line goes past the dimension line
 CAPTION_DROP = 11.6  # mm from a view's lower edge to the foot of its caption
 NOTE_LINE = 2.25  # x h, from one line of a note to the next
@@ -5412,6 +5447,45 @@ def _dxf_centred(dxf, middle, angle, high, text, layer):
     dxf.text(foot[0], foot[1], high, text, layer, "center", angle)
 
 
+LEVEL_KINK = 4.0  # mm of level line from an upright ASME dimension to its number beside it
+
+
+def _level_aside(a, b, middle, along, wide, high):
+    """How far beside its line the level number of an upright dimension stands that has no room in
+    it (0: it has, or the dimension is no upright one). Measured on the window's sheet."""
+    if abs(along[1]) < 0.7:
+        return 0.0
+    ends = [(p[0] - middle[0]) * along[0] + (p[1] - middle[1]) * along[1] for p in (a, b)]
+    low, top = min(ends), max(ends)
+    if dims_core.text_fits_line(top - low, (low + top) / 2.0, along, wide, high, 3.0):
+        return 0.0
+    aside = wide / 2.0 + LEVEL_KINK + 1.0
+    off = min(abs((middle[0] - p[0]) * along[1] - (middle[1] - p[1]) * along[0]) for p in (a, b))
+    return aside if off > aside else 0.0
+
+
+def _dxf_line_of(dxf, a, b, way, reach, middle, layer):
+    """A dimension's line from a to b, on to a text that stands beside it (`reach` mm past the
+    text's middle `middle`; less than 0: up to it), its arrows from outside when they have no
+    room between."""
+    along = [(p[0] - a[0]) * way[0] + (p[1] - a[1]) * way[1] for p in (a, b, middle)]
+    low, top = min(along[:2]), max(along[:2])
+    outside = top - low < dims_core.SHORT
+    start, end = (low - 7.0, top + 7.0) if outside else (low, top)
+    if along[2] > top:
+        end = max(end, along[2] + reach)
+    elif along[2] < low:
+        start = min(start, along[2] - reach)
+
+    def at(t):
+        return a[0] + way[0] * t, a[1] + way[1] * t
+
+    dxf.line(*at(start), *at(end), layer)
+    sign = -1.0 if outside else 1.0
+    _arrow(dxf, at(low), (-way[0] * sign, -way[1] * sign), layer)
+    _arrow(dxf, at(top), (way[0] * sign, way[1] * sign), layer)
+
+
 def _dxf_level(dxf, dim, origin, middle, high, text):
     """A dimension laid out the ASME way (Y14.5): its text level, in a gap of its line, or at the
     level end of a round one's leader. False for an angle (written as ISO's)."""
@@ -5428,9 +5502,11 @@ def _dxf_level(dxf, dim, origin, middle, high, text):
             n = math.hypot(b[0] - a[0], b[1] - a[1]) or 1.0
             along = ((b[0] - a[0]) / n, (b[1] - a[1]) / n)
         up = (-along[1], along[0])
+        aside = _level_aside(a, b, (lx, ly), along, text_width(text, high), high)
         spots = []
         for end in (a, b):
             off = (lx - end[0]) * up[0] + (ly - end[1]) * up[1]
+            off -= math.copysign(aside, off)  # (the line stands nearer to the part than its number)
             if abs(off) > 1e-6:
                 past = off + math.copysign(DIM_PAST, off)
                 tip = (end[0] + up[0] * past, end[1] + up[1] * past)
@@ -5442,17 +5518,36 @@ def _dxf_level(dxf, dim, origin, middle, high, text):
             tall / 2.0 / abs(along[1]) if abs(along[1]) > 1e-9 else 1e9,
         )
         low, top = sorted(spots)
+        if aside:
+            side = math.copysign(1.0, (lx - a[0]) * up[0] + (ly - a[1]) * up[1])
+            on = (lx - up[0] * side * aside, ly - up[1] * side * aside)
+            a2, b2 = [(on[0] + along[0] * t, on[1] + along[1] * t) for t in (low, top)]
+            _dxf_line_of(dxf, a2, b2, along, 0.0, on, layer)
+            near = (on[0] + up[0] * side * LEVEL_KINK, on[1] + up[1] * side * LEVEL_KINK)
+            dxf.line(on[0], on[1], near[0], near[1], layer)
+            _dxf_centred(dxf, middle, 0.0, high, text, layer)
+            return True
 
         def stroke(s, e):
             if e - s > 1e-6:
                 ends = [(lx + along[0] * t, ly + along[1] * t) for t in (s, e)]
                 dxf.line(ends[0][0], ends[0][1], ends[1][0], ends[1][1], layer)
 
-        stroke(low, min(top, -half))
-        stroke(max(low, half), top)
-        for t, way in ((low, -1.0), (top, 1.0)):
-            at = (lx + along[0] * t, ly + along[1] * t)
-            _arrow(dxf, at, (along[0] * way, along[1] * way), layer)
+        within = low < half and top > -half
+        if not within or not dims_core.text_fits_line(
+            top - low, (low + top) / 2.0, along, wide, high, 3.0
+        ):
+            if within:  # (no room in the line: beside it, as on the sheet)
+                shift = top + half + 2.0 + (7.0 if top - low < dims_core.SHORT else 0.0)
+                middle = (lx + along[0] * shift, ly + along[1] * shift)
+            a2, b2 = [(lx + along[0] * t, ly + along[1] * t) for t in (low, top)]
+            _dxf_line_of(dxf, a2, b2, along, -half, middle, layer)
+        else:
+            stroke(low, min(top, -half))
+            stroke(max(low, half), top)
+            for t, way in ((low, -1.0), (top, 1.0)):
+                at = (lx + along[0] * t, ly + along[1] * t)
+                _arrow(dxf, at, (along[0] * way, along[1] * way), layer)
     elif dim.Type in ("Radius", "Diameter"):
         name = dim.References2D[0][1]
         info = edge_info(view, name if isinstance(name, str) else name[0])
@@ -5476,28 +5571,6 @@ def _dxf_level(dxf, dim, origin, middle, high, text):
         return False
     _dxf_centred(dxf, middle, 0.0, high, text, layer)
     return True
-
-
-def _dxf_size_line(dxf, a, b, under, half, layer):
-    """The line of a length between its extension lines at `a` and `b`, with its arrows; `under`:
-    the middle of its text on that line, `half`: half as wide as the text. The arrows of a short
-    one point at it from outside, and the line reaches under a text that stands beside it."""
-    long = math.hypot(b[0] - a[0], b[1] - a[1])
-    if long < 1e-9:
-        return
-    ux, uy = (b[0] - a[0]) / long, (b[1] - a[1]) / long
-    at = (under[0] - a[0]) * ux + (under[1] - a[1]) * uy
-    low, top = 0.0, long
-    outside = long < SHORT_SIZE
-    if outside:
-        low, top = -OUT_TAIL, long + OUT_TAIL
-    if at < 0.0 or at > long:
-        low, top = min(low, at - half), max(top, at + half)
-    ends = [(a[0] + ux * t, a[1] + uy * t) for t in (low, top)]
-    dxf.line(ends[0][0], ends[0][1], ends[1][0], ends[1][1], layer)
-    way = -1.0 if outside else 1.0
-    _arrow(dxf, a, (-ux * way, -uy * way), layer)
-    _arrow(dxf, b, (ux * way, uy * way), layer)
 
 
 def _dxf_dimension(dxf, dim):
@@ -5540,7 +5613,9 @@ def _dxf_dimension(dxf, dim):
                 tip = (end[0] + up[0] * past, end[1] + up[1] * past)
                 dxf.line(end[0], end[1], tip[0], tip[1], layer)
         a2, b2 = ends
-        _dxf_size_line(dxf, a2, b2, on, high * NOTE_CHAR * len(text) / 2.0, layer)
+        way = (math.cos(turn), math.sin(turn))
+        wide = text_width(text, high)
+        _dxf_line_of(dxf, a2, b2, way, wide / 2.0, (lx, ly), layer)
         if stack:
             _stacked(dxf, stack, (lx, ly), angle, high, layer)
         else:

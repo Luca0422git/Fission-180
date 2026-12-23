@@ -714,6 +714,7 @@ class AppearancePanel(BodyPanel):
             if feature is None:
                 return False
             appearance.set_faces(body, feature, [name], look)
+            appearance.share(body)
             what = "a face of %s" % body.Label
         else:
             if appearance.face_count(body):
@@ -721,7 +722,7 @@ class AppearancePanel(BodyPanel):
                 # (answer_faces); nothing changes before
                 self._ask_faces(body, look)
                 return False
-            appearance.set_body(body, look, keep_faces=False)
+            self._look_on(body, look, False)
             what = body.Label
         # (force: a look dropped on something that has it already is put on again)
         appearance.apply(body, force=True)
@@ -729,6 +730,15 @@ class AppearancePanel(BodyPanel):
         self._fill_design()
         self.note.setText("%s: %s" % (what, look["label"]))
         return True
+
+    def _look_on(self, body, look, keep_faces):
+        """A body's look goes on every copy of its component; one given to a component's row on
+        that copy alone (Fusion)."""
+        if self._one_copy:
+            appearance.set_occurrence(body, look, keep_faces)
+        else:
+            appearance.set_body(body, look, keep_faces=keep_faces)
+            appearance.share(body)
 
     def _take_away(self, obj, short):
         body = bodies.body_of(obj)
@@ -745,12 +755,17 @@ class AppearancePanel(BodyPanel):
             if feature is None:
                 return
             gone = appearance.remove_faces(body, feature, [name])
+            appearance.share(body)
             text = "its own look taken away" if gone else "that face has no look of its own"
             self.note.setText("a face of %s: %s" % (body.Label, text))
         else:
             data = appearance.get(body)
             if data.get("body"):
-                appearance.set_body(body, None, keep_faces=True)
+                if data.get(appearance.OWN):
+                    appearance.set_occurrence(body, None, keep_faces=True)
+                else:
+                    appearance.set_body(body, None, keep_faces=True)
+                    appearance.share(body)
                 self.note.setText("%s: Appearance taken away" % body.Label)
             else:
                 self.note.setText("%s has no Appearance of its own" % body.Label)
@@ -765,6 +780,7 @@ class AppearancePanel(BodyPanel):
     # many bodies it gave the look to (a component's row); until it is answered nothing is
     # changed.
     def _build_question(self):
+        self._one_copy = False  # the look goes on a component's row: on that copy alone
         self.asking = None  # {"look": the look, "bodies": [bodies waiting for the answer]}
         self.asked = 0  # how many questions were put (tests: one per drop)
         self.ask_row = QtWidgets.QFrame()
@@ -847,6 +863,14 @@ class AppearancePanel(BodyPanel):
         given."""
         asking, self.asking = self.asking, None
         self.ask_row.hide()
+        one_copy = self._one_copy
+        try:
+            return self._answered(asking, answer)
+        finally:
+            if one_copy:
+                self._one_copy = False
+
+    def _answered(self, asking, answer):
         if asking is None:
             return False
         waiting = [b for b in asking["bodies"] if bodies.alive(b)]
@@ -855,7 +879,7 @@ class AppearancePanel(BodyPanel):
             return False
         look = asking["look"]
         for body in waiting:
-            appearance.set_body(body, look, keep_faces=answer == "keep")
+            self._look_on(body, look, answer == "keep")
             appearance.apply(body, force=True)
         self.look = look
         self._fill_design()
@@ -1075,7 +1099,12 @@ class AppearancePanel(BodyPanel):
             return False
         self.message.setText("")
         self._choose(look)
-        given = [body for body in targets if self._give(body, "")]
+        self._one_copy = components.is_component(obj)
+        try:
+            given = [body for body in targets if self._give(body, "")]
+        finally:
+            if self.asking is None:  # (else the answer to the question gives the looks)
+                self._one_copy = False
         if given and components.is_component(obj):
             self.note.setText(
                 "%s: %s on %d bod%s"

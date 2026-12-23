@@ -96,7 +96,7 @@ def new_design():
 def p1_empty():
     h.check("P1 Sweep in an empty design opens and waits", st.dialog_open())
     h.check("P1 no pop-up", not h.popups(), h.popups())
-    said = st.panel().message.text() if st.panel() is not None else ""
+    said = st.message("sweep")
     h.check("P1 says to make a sketch first", said == "Create a sketch first (Create Sketch).", said)
     h.ribbon("Create Sketch")
 

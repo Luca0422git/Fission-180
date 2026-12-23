@@ -136,6 +136,26 @@ def pack(sizes, kinds, scales, projection, whole, title=None, table=None, margin
     return None
 
 
+def shift(moving, fixed, whole, most=150.0, step=5.0):
+    """The shortest (dx, dy) that takes the rectangles `moving` together into the paper `whole` and
+    off the `fixed` ones, or None: a section that found no place beside its view had one as soon
+    as the views stood a little further down."""
+    left, low = min(r[0] for r in moving), min(r[1] for r in moving)
+    far, high = max(r[2] for r in moving), max(r[3] for r in moving)
+    count = int(most / step)
+    tries = sorted(
+        ((i * step, j * step) for i in range(-count, count + 1) for j in range(-count, count + 1)),
+        key=lambda d: (math.hypot(*d), d),
+    )
+    for dx, dy in tries:
+        if left + dx < whole[0] or low + dy < whole[1] or far + dx > whole[2] or high + dy > whole[3]:
+            continue
+        moved = [(r[0] + dx, r[1] + dy, r[2] + dx, r[3] + dy) for r in moving]
+        if not any(rects_overlap(m, f, KEEP / 2.0) for m in moved for f in fixed):
+            return dx, dy
+    return None
+
+
 def _arranged(real, kinds, around, projection, whole, keep, gap):
     line = _in_line(real, kinds, around, projection, gap)
     rel = {i: _box(dx, dy, real[i], around[i]) for i, (dx, dy) in line.items()}

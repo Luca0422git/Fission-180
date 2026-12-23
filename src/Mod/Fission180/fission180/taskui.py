@@ -335,10 +335,11 @@ def _press_again(widget, key, modifiers, field=None):
 MOST = 1e9  # the largest number a value box takes (a length: 1000 km)
 
 
-def _show_digits(box):
+def _show_digits(box, finer=0):
     """A length box of a design in inches shows three decimals, as Fission 180's sketch boxes
     do (LENGTH_DIGITS): with FreeCAD's two, 3/8 in read "0.38 in" and 0.1 mm "0.00 in". The box
-    keeps the number format of the value it is given first."""
+    keeps the number format of the value it is given first. `finer`: so many decimals more, for
+    a box of small numbers (a tolerance of 0.0004 in read "0.000 in")."""
     try:
         from . import design_units
 
@@ -346,20 +347,32 @@ def _show_digits(box):
         if digits is None:
             return
         value = App.Units.Quantity(0.0, App.Units.Length)
-        value.Format = dict(value.Format, Precision=digits)
+        value.Format = dict(value.Format, Precision=digits + finer)
         box.setProperty("value", value)
     except Exception as exc:
         warn("value box: %s" % exc)
+
+
+_SMALL_LENGTH = re.compile(r"^-?\d+(?:([.,])\d+)?\s*(?:\u00b5m|\u03bcm|nm)$")
+
+
+def _text_in_mm(value):
+    """A length below 0.1 mm for a value box: "0.01 mm", "0.0125 mm"."""
+    whole, _point, part = ("%.6f" % value).partition(".")
+    return "%s.%s mm" % (whole, part.rstrip("0").ljust(2, "0"))
 
 
 class DistanceField:
     """A plain number typed in the box is in the design's units (mm, inches...; degrees for
     an angle), like Fusion (plain_value). FreeCAD's box reads it in the unit it *shows*:
     after a value below 0.1 mm it showed "50.00 µm", and the next "4" typed became 4 µm
-    (found by the fillet QA)."""
+    (found by the fillet QA). `in_mm`: such a small length is shown in mm, as in Fusion
+    ("0.01 mm", not "10.00 µm"); False leaves it as FreeCAD writes it."""
 
-    def __init__(self, value=0.0, unit="mm", on_change=None):
+    def __init__(self, value=0.0, unit="mm", on_change=None, finer=0, in_mm=True):
         self.unit = unit
+        self._in_mm = bool(in_mm) and unit == "mm"
+        self._told = float(value)  # the last value set, or given to the dialog
         self._again = False  # (_FractionEnter: an Enter it sends again)
         self._stepping = False  # (_FractionEnter: an arrow key or the wheel is being handled)
         self.widget = Gui.UiLoader().createWidget("Gui::QuantitySpinBox")
@@ -367,7 +380,7 @@ class DistanceField:
         self.widget.setProperty("minimum", -MOST)
         self.widget.setProperty("maximum", MOST)
         if unit == "mm":
-            _show_digits(self.widget)
+            _show_digits(self.widget, finer)
         self._put(float(value))
         # autoNormalize stays on: switched off, the box re-read its own rounded text when
         # it lost the focus ("12.57 mm" for 4*pi), a silent loss of precision. The cost: the
@@ -398,6 +411,35 @@ class DistanceField:
         connect_box(self.widget, "valueChanged", "valueChanged(Base::Quantity)", self._changed)
         self._enter = _FractionEnter(self)
         self.widget.installEventFilter(self._enter)
+        if self._in_mm and edit is not None:
+            # (after _settle: by then what was typed is a value)
+            connect_box(self.widget, "editingFinished", "editingFinished()", self._show_mm)
+            edit.textChanged.connect(self._show_mm)
+            self._show_mm()
+
+    def _show_mm(self, *_):
+        """FreeCAD's box wrote a small length as "10.00 µm": the same value, in mm. The box
+        reads any text put in it, so it is told nothing of this one and keeps its value."""
+        try:
+            edit = self.widget.findChild(QtWidgets.QLineEdit)
+            shown = _SMALL_LENGTH.match(edit.text()) if edit is not None else None
+            if shown is None or self._typed is not None:
+                return
+            value = float(self.widget.property("rawValue"))
+            if abs(value - self._told) <= 1e-5:  # (read back from the rounded text)
+                value = self._told
+            quiet, self._quiet = self._quiet, True
+            blocked = edit.blockSignals(True)
+            try:
+                self.widget.setProperty("rawValue", value)
+                edit.setText(_text_in_mm(value).replace(".", shown.group(1) or "."))
+            finally:
+                edit.blockSignals(blocked)
+                self._quiet = quiet
+        except RuntimeError:
+            pass  # (the box went with its dialog)
+        except Exception as exc:
+            warn("value box: %s" % exc)
 
     def bind(self, obj, prop):
         """Bind to obj.prop so typed expressions (=Parameters.width) are stored on it."""
@@ -425,6 +467,7 @@ class DistanceField:
 
     def set_value(self, value):
         self._typed = None
+        self._told = float(value)
         self._quiet = True
         try:
             self._own_unit()
@@ -665,8 +708,14 @@ class DistanceField:
             stepped = getattr(self.formula_input, "stepped", None)
             if stepped is not None:
                 stepped()
-        if not self._quiet and self._on_change:
-            self._on_change(self.value())
+        if self._quiet:
+            return
+        value = self.value()
+        if self._in_mm and abs(value - self._told) <= 1e-5 and self._typed is None:
+            return  # (the box only wrote its value again: _show_mm)
+        self._told = value
+        if self._on_change:
+            self._on_change(value)
 
     def parse(self, text):
         """The value of a plain number typed for this field somewhere else (the box next to
@@ -977,7 +1026,8 @@ def _alive(widget):
 class ArrowValueBox(QtWidgets.QLineEdit):
     """The value box next to a drag arrow in the 3D view, like Fusion's: it shows exactly
     what the dialog's field shows (with units) and moves with the arrow while it is
-    dragged. Click it and type a value or a formula; Enter (or clicking elsewhere) takes
+    dragged. Click it and type a value or a formula; the preview follows a number while it is
+    typed (_preview), Enter (or clicking elsewhere) takes
     it like the dialog's field does. Esc cancels the command, as it does anywhere else.
     It never takes the keyboard by itself, and it never covers the arrow's heads.
 
@@ -995,6 +1045,9 @@ class ArrowValueBox(QtWidgets.QLineEdit):
         " border: 1px solid #3fa9f5; border-radius: 2px; padding: 1px 4px;"
         " selection-background-color: #3fa9f5; selection-color: #ffffff; }"
     )
+
+    STAYS_ON_SCREEN = False  # with its place off the screen: hidden (True: at the edge)
+    SCREEN_EDGE = 40  # px from the view's edge it then sits
 
     def __init__(self, text, commit, parent=None, cancel=None, other_side=False, past_tip=False):
         super().__init__(parent if parent is not None else view_widget())
@@ -1015,6 +1068,9 @@ class ArrowValueBox(QtWidgets.QLineEdit):
         self._placed = None  # what the last placement was worked out from (nothing new: skip)
         self._off_at = None  # where the mouse was last seen off the handle (handle_hovered)
         self._way = None  # the side it went to last time (arrow_box_core.spot_and_way keep)
+        self._later = QtCore.QTimer(self)
+        self._later.setSingleShot(True)
+        self._later.timeout.connect(self._preview)
         self.textEdited.connect(self._typed)
         self.returnPressed.connect(self._enter)
         self.hide()
@@ -1061,7 +1117,7 @@ class ArrowValueBox(QtWidgets.QLineEdit):
         the screen, never over it (nor over the dialog's other handles, `avoid`: their
         (tail, tip, radius) in pixels, nor over its other boxes, `avoid_rects`), so an
         arrow that points sideways (a side face in the Front view) stays grabbable. Hidden
-        when the anchor is off screen."""
+        when the anchor is off screen, unless it is being typed in (or STAYS_ON_SCREEN)."""
         from . import arrow_box_core
 
         parent = self.parentWidget()
@@ -1078,8 +1134,16 @@ class ArrowValueBox(QtWidgets.QLineEdit):
         anchor = App.Vector(anchor)
         ax, ay = pixel(anchor)
         if not (0 <= ax < parent.width() and 0 <= ay < height):
-            self.hide()
-            return
+            if self.isVisible() and (self.edited or self.hasFocus()):
+                # (the preview of what is typed drew its arrow off the screen: hidden, the box
+                # lost the keyboard, and "60 Tab 60" for a Box became a length of 6060)
+                return
+            if not self.STAYS_ON_SCREEN:
+                self.hide()
+                return
+            edge = self.SCREEN_EDGE
+            ax = min(max(ax, edge), max(parent.width() - edge, edge))
+            ay = min(max(ay, edge), max(height - edge, edge))
         self.anchor = QtCore.QPoint(int(ax), int(ay))
         tail_px = pixel(App.Vector(tail))
         tip_px = pixel(App.Vector(tip))
@@ -1189,8 +1253,30 @@ class ArrowValueBox(QtWidgets.QLineEdit):
             return False
 
     # -- typing --------------------------------------------------------------------------
+    PREVIEW_MS = 400  # the typing rested this long: what is typed is shown
+
     def _typed(self, _text):
         self.edited = True
+        self._later.start(self.PREVIEW_MS)
+
+    def _preview(self):
+        """The typing rested on a plain number: the part shows it, as Fusion does and as the
+        dialog's own field does (only Enter did, which is OK already). The box keeps what is
+        typed; Enter takes it as always. A half-typed number, a 0 (0.5 begins with it), a name or
+        a formula waits for Enter."""
+        try:
+            if not self.edited or not self.hasFocus():
+                return
+            from . import parameters_core
+
+            text = self.text().strip()
+            if not parameters_core.is_plain(text) or not re.search(r"[1-9]", text):
+                return
+            if text[-1] in ".,-+/":
+                return
+            self._commit(text)
+        except Exception as exc:
+            warn("value box: %s" % exc)
 
     def _enter(self):
         self._take()
@@ -1199,6 +1285,7 @@ class ArrowValueBox(QtWidgets.QLineEdit):
         if not self.edited:
             return
         self.edited = False
+        self._later.stop()
         text = self.text()
         try:
             self._commit(text)
@@ -1259,6 +1346,7 @@ class ArrowValueBox(QtWidgets.QLineEdit):
 
     def discard(self):
         """Remove the box for good (the dialog closes)."""
+        self._later.stop()
         self._commit = lambda _text: None
         self._text = lambda: ""
         self._cancel = None

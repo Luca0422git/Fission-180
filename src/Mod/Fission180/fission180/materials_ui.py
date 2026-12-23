@@ -81,10 +81,10 @@ def find_look(key):
     return appearance.find_any(key)
 
 
-def selected_bodies():
+def selected_bodies(meshes=False):
     found = []
     for sel in Gui.Selection.getSelectionEx():
-        body = bodies.body_of(sel.Object)
+        body = material.owner_of(sel.Object) if meshes else bodies.body_of(sel.Object)
         if body is not None and body not in found:
             found.append(body)
     return found
@@ -400,7 +400,7 @@ class _Tab(QtWidgets.QWidget):
         if not key:
             raise material.MaterialError("Pick a material first.")
         doc = App.ActiveDocument
-        targets = selected_bodies()
+        targets = selected_bodies(meshes=self.kind == "physical")
         if doc is None or not targets:
             raise material.MaterialError(
                 "Select the bodies first (in the browser or the 3D view), then Assign."

@@ -4,15 +4,9 @@ Branch `parity/configurations`, 2026-12-22.
 
 ## Next
 
-The first list and the follow-up list are built. What could come after, in this order:
-
-1. Materials per component (now per body).
-2. A drawing's configuration table with a column order of its own (now the design table's order).
-3. Joints of a body that a Switch Configuration removed and brings back (see "Choices").
-
-For the parent session, when merging: run `make_ai_docs.py` and `parity.py` (new AI tools, new
-arguments, four new commands; not committed here, as the brief says) and mark row 71 (G-66) of
-`dev/remaining-gaps.md` closed. The Animation workspace has its own report, `animation-depth.md`.
+Nothing. Closed since (third round, 2026-12-22: `dialog-depth.md`): a Physical Material column for a component (Autodesk's help: "a component's or
+body's physical material"); joints of a body that a Switch Configuration removes come back with it; the columns of
+a drawing's configuration table can be put in another order.
 
 ## Built (closes G-66)
 
@@ -95,7 +89,6 @@ Nothing: the panel, the table and the commands were all missing.
 
 ## Not done, not confirmed
 
-- Not done: what is under Next.
 - Autodesk's help was blocked, so these are not confirmed: the words in the suppress and visibility
   cells, the name of the first configuration (here: the design's name), what happens when the active row
   is deleted, and the panel's exact command names (one summary calls them Configure and Display

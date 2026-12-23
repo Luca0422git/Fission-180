@@ -16,6 +16,8 @@ Circular pattern:
   Symmetric  the Angle pattern on both sides of the original
 """
 
+FULL_TURN = 360.0  # the most a Total Angle can be (a parameter that gives more: this)
+
 SENTINEL = -1.0  # FreeCAD's pattern features read a spacing of exactly -1 as "use Offset"
 NUDGE = 1e-9  # mm or degrees: far below the kernel's tolerance (1e-7 mm)
 MAX_INSTANCES = 2500  # 50 x 50 holes take ~20 s to build; a typo like "n*1000" must not
@@ -61,6 +63,7 @@ def circular_angles(quantity, angle=360.0, kind="full"):
         raise PatternError("The quantity must be at least 1.")
     if quantity == 1:
         return [0.0]
+    angle = max(-FULL_TURN, min(FULL_TURN, float(angle)))
     if kind == "full" or (kind == "angle" and abs(abs(float(angle)) - 360.0) < 1e-9):
         step = 360.0 / quantity
         if kind == "angle" and float(angle) < 0:
@@ -165,6 +168,38 @@ def second_quantity(quantity, quantity2, kept=False):
     if kept or int(quantity2) != 1:
         return None
     return max(2, int(quantity))
+
+
+def _places(quantity, direction_type):
+    """The instances along one direction in linear_offsets' order, counted from the original
+    (the other way: minus)."""
+    quantity = max(1, int(quantity))
+    back = range(-(quantity - 1), 0) if direction_type == "symmetric" else ()
+    return list(range(quantity)) + list(back)
+
+
+def same_copies(indices, before, now):
+    """The copies left out (`indices` among the copies, the original not counted) under a pattern
+    laid out as `before`, by their numbers when it is laid out as `now`: (quantity, direction type,
+    quantity 2, direction type 2). A copy is the one in its row and column: left out by number
+    alone, the third hole of a 3 x 2 grid became another one with 4 x 2. A copy that is no
+    longer made is dropped."""
+    before, now = tuple(before), tuple(now)
+    if before == now:
+        return sorted(int(i) for i in indices)
+    rows, columns = _places(*before[:2]), _places(*before[2:])
+    old = [(a, b) for a in rows for b in columns][1:]
+    rows, columns = _places(*now[:2]), _places(*now[2:])
+    new = {place: i for i, place in enumerate([(a, b) for a in rows for b in columns][1:])}
+    kept = [old[int(i)] for i in indices if 0 <= int(i) < len(old)]
+    return sorted(new[place] for place in kept if place in new)
+
+
+def round_offsets(quantity, distance, total):
+    """The instances' offsets round a closed path whose whole length is the Distance (Extent):
+    evenly round it, like a full circle. The last one stood on the original."""
+    way = -1.0 if float(distance) < 0 else 1.0
+    return [way * float(total) * k / int(quantity) for k in range(int(quantity))]
 
 
 def grid(offsets1, offsets2):

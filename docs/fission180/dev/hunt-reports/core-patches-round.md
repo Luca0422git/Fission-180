@@ -79,3 +79,27 @@ Not proven: Windows, and a build that compiles every module together.
 How the test program differs from a real build: only Part, PartDesign and Sketcher are compiled from our source, on Linux; the
 rest is the stock FreeCAD 1.1.4. For that, core patch 25's four new members were kept outside its class
 (stock TechDraw expects the old size, and every drawing crashed). A real build compiles all of it together.
+
+## Second part: axis letters and gear drawings (patches 34 and 35)
+
+The two C++ leftovers of the joints work, in `docs/fission180/dev/patches/core-34-35.patch` (it goes on top of 29 to 33,
+and brings its rows and its checks along: a build with 29 to 33 only would fail them).
+
+| # | What | Before | After |
+|---|---|---|---|
+| 34 | Opening 300 components (two runs each) | 15.2 to 19.6 s | 11.9 to 12.9 s |
+| 35 | A view of four gears, from above / front / tilted | 23.7 / 13.5 / 52 s | 4.0 / 3.0 / 5.5 s |
+
+- **34**: a label's picture is painted once and used again. 30 kinds of label compared: the same pictures.
+- **35**: the reports said FreeCAD's hidden-line work was slow. It is not: that takes about 2 s of such a view. The
+  minutes went into `findFacesOld`, which measured the exact box of every edge again for every other edge. Compared
+  over 25 views (plates with holes, rounds, a ball, a ring, waves, touching boxes, gears): the same lines, and every
+  face outline the same to the byte.
+- **Interference between two gears: left as it is.** The overlap of an 18 and a 54 tooth gear is 0.6 s inside
+  OpenCASCADE, which already uses several cores for it. Nothing small to change there.
+
+On the program with 29 to 35: the 34 patch checks, the 45 drawing tests with FreeCAD and 132 GUI scenarios (drawings, joints,
+assemblies, components, measuring, animation) pass. The other suites were not run again for these two.
+
+Not proven: Windows, and patch 34 inside a full build of the window part. Here the one changed file was compiled alone and
+loaded in front of the stock one.

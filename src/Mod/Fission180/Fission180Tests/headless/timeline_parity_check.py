@@ -128,6 +128,49 @@ def case_undo_of_a_marker_roll():
     _print(place() == rolled, "Redo: before the pattern again", (place(), rolled))
 
 
+def case_an_import_goes_in_at_the_marker():
+    """A file imported with the marker before a pattern of bodies: its component goes in before
+    the pattern and stays shown (the import asks where the marker stands only once)."""
+    import os
+    import tempfile
+
+    import Import
+
+    from fission180 import exchange_core, step_import
+    from fission180 import timeline_core as core
+    from fission180 import timeline_ops as ops
+
+    path = os.path.join(tempfile.mkdtemp(prefix="fission180-marker-"), "two.step")
+    source = App.newDocument("Parts")
+    for i in range(2):
+        box = source.addObject("Part::Box", "Part%d" % i)
+        box.Placement.Base.x = 40 * i
+    source.recompute()
+    Import.export(source.Objects, path)
+    App.closeDocument(source.Name)
+
+    for rolled in (True, False):
+        doc = _row_of_blocks().doc
+        if rolled:
+            timeline = ops.timeline(doc)
+            slot = timeline.names().index("p1") if "p1" in timeline.names() else 1
+            tips, before = core.marker_for_slot(timeline, slot)
+            ops.roll(doc, tips, before=before)
+        had = set(ops.timeline(doc).names())
+        step_import.import_file(doc, path, mode=exchange_core.INSERT)
+        timeline = ops.timeline(doc)
+        new = [i.index for i in timeline.items if i.name not in had]
+        pattern = timeline.names().index("p1")
+        what = "imported with the marker %s" % ("before the pattern" if rolled else "at the end")
+        _print(bool(new), what + ": steps", timeline.names())
+        if rolled:
+            _print(all(i < pattern for i in new), "... before the pattern", timeline.names())
+            _print(not timeline.at_end, "... the pattern stays rolled back")
+        else:
+            _print(all(i > pattern for i in new), "... after it", timeline.names())
+            _print(timeline.at_end, "... the marker at the end")
+
+
 # -- G-47 -----------------------------------------------------------------------------------------
 def case_a_construction_plane_has_a_point():
     """An endless plane's "middle" is 5e99 mm away: an Extrude to a tilted construction plane was
@@ -279,6 +322,7 @@ CASES = [
     case_delete_on_the_patterned_body_keeps_the_copies,
     case_remove_takes_one_copy,
     case_undo_of_a_marker_roll,
+    case_an_import_goes_in_at_the_marker,
 ]
 
 

@@ -7,7 +7,7 @@ It builds the design step(s) `thread` (the golden models' step language).
 
 ## What it does
 
-Put a thread on round faces (Fusion's Thread). faces: cylinder faces (a shaft or a hole). The size comes from the face unless designation (e.g. M6x1, 1/4-20 UNC) or size is given; standard iso | ansi; thread_class; direction right | left. modeled: true cuts the real ISO 68-1 groove (false: cosmetic, nothing changes in the solid). full_length, or length (mm) with offset (mm from the start) and from_end. The answer gives the diameters cut. PRINTED threads need clearance: afterwards press_pull the thread's faces by -0.1 on bolt and nut both, or -0.2 on one of them (offset_face true; usual for a 0.4 mm nozzle: 0.1 to 0.2 a side). The rim can be chamfered after the thread.
+Put a thread on round faces (Fusion's Thread). faces: cylinder faces (a shaft or a hole). The size comes from the face unless designation (e.g. M6x1, 1/4-20 UNC) or size is given; standard iso | ansi; direction right | left. modeled: true cuts the real ISO 68-1 groove (false: cosmetic, nothing changes in the solid). full_length, or length (mm) with offset (mm from the start) and from_end. PRINTED threads need a looser fit: clearance 0.1 on bolt and nut both, or 0.2 on one of them (0.4 mm nozzle; the classes leave only hundredths). The answer gives the diameters cut and the play on the flanks. The rim can be chamfered after the thread; interference of the two bodies says whether they screw together, and at which angle.
 
 ## Arguments
 
@@ -19,7 +19,8 @@ A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the desi
 | `standard` | `iso` \| `ansi` |  | `"iso"` |  |  |
 | `size` | string |  |  |  | nominal size |
 | `designation` | string |  |  |  | e.g. M6x1 |
-| `thread_class` | string |  |  |  | e.g. 6g |
+| `thread_class` | string |  |  |  | metal fits: 6g / 6H, 2A / 2B usual; loosest 8g / 8G, 1A / 1B |
+| `clearance` | number or string |  |  | >= 0 | mm of room for 3D printing (play, looser fit): moves all the thread's faces away from the other part; modeled only |
 | `direction` | `right` \| `left` |  | `"right"` |  |  |
 | `modeled` | boolean |  | `false` |  | cut the real thread |
 | `full_length` | boolean |  | `true` |  |  |
@@ -58,13 +59,15 @@ The call:
 The answer:
 
 ```text
-Done: AI: Thread. Its id is 'Thread1'. Bodies now: Body1: 2177.66 mm3, 10 x 10 x 30 mm from (-5, -5, 0). Cut: 9.85 mm major, 8.28 mm minor diameter (outside thread).
+Done: AI: Thread. Its id is 'Thread1'. Bodies now: Body1: 2177.66 mm3, 10 x 10 x 30 mm from (-5, -5, 0). Cut: 9.85 mm major, 8.28 mm minor diameter (outside thread). Play: 0.05 mm on each flank with a standard 6H nut on it.
 ```
 
 ## More argument examples
 
 - an 8 mm modeled thread on the 6 mm shaft:
   `{"faces": {"type": "cylinder", "radius": 3, "count": 1}, "modeled": true, "full_length": false, "length": 8}`
+- a thread for 3D printing: a looser fit, 0.2 mm of play on every face:
+  `{"faces": {"type": "cylinder", "radius": 3, "count": 1}, "modeled": true, "clearance": 0.2}`
 
 ## See also
 

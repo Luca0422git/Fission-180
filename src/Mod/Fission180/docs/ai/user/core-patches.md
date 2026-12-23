@@ -49,6 +49,8 @@ on the main line since VR joined it as a beta (0.1.0-beta.4.5.0). Take the next 
 | 31 | `src/Mod/Sketcher/App/SketchObject.cpp` (`split`) | The pieces of the split curve are handed to `deriveConstraintsForPieces` for an Angle constraint | **Upstream bug** in 1.1.4: the second piece is not in the sketch yet, so asking for it gave a null pointer, which an Angle constraint then read: FreeCAD ended. Python side without a rebuild: `sketch_split.py` takes the angles off first; it stays in use with the patch, because it also keeps the angle's name and formula, which FreeCAD's own way does not. Test: `Fission180Tests/headless/core_patches_check.py` (skipped on the stock program) | **Yes** |
 | 32 | `src/Mod/PartDesign/App/FeatureThickness.cpp` (new `FaceMap`, `roundsCollapse`, `wallCrashesAtCurve` and their helpers; `execute`) | Two questions before OpenCASCADE is asked for a thick solid, each refused with the reason: a wall within 0.0001 mm of the radius of rounds that meet at a sharp edge; and, with the join Intersection, a wall thicker than a fifth of the radius of a curved face that meets one other face along two edges (a half-round block, rib or groove, a post with a flat) | **OpenCASCADE**: the first never returned (or crashed a millionth of a mm beside it), the second crashed FreeCAD. Measured on 9 shapes and radii of 2 to 30 mm, over 300 sizes, each in a FreeCAD of its own: a rib or groove crashed at every wall tried from 0.24 of the radius on in one direction, never up to 0.22; the other shapes from 0.32 on. None of those walls was right at any size (the rib stays solid, or the block comes back unshelled, called valid); thin ones are left as they were, because old designs may stand on them. Our Shell dialog asks more strictly (`shelling.collapse`, `_meets_twice`) and then makes its own step, never this one. Test: `Fission180Tests/headless/core_patches_check.py` (skipped on the stock program) | **Yes** |
 | 33 | `src/Mod/Part/App/PropertyTopoShape.h`, `.cpp` (`PropertyShapeCache::get`) | The kept shape of a component, link or group (`component.Shape`) is forgotten on Undo, Redo and a cancelled command | **Upstream bug** in 1.1.4: those put the shapes inside back and change nothing of the component itself, so its Shape stayed the one from before. Test: `Fission180Tests/headless/core_patches_check.py` (skipped on the stock program) | **Yes** |
+| 34 | `src/Gui/SoTextLabel.cpp` (`SoFrameLabel::drawImage`) | A label's picture that was painted before (same text, font, size, colours, frame) is used again. At most 256 are kept, none over 64 KB, none with an icon | **Upstream slowness**: every origin's X, Y and Z were painted once per property of each label, also while hidden. Opening an assembly of 300 components: 15.2 to 19.6 s, with this 11.9 to 12.9 s. The pictures are the same (30 kinds compared). Test: `Fission180Tests/headless/core_patches_check.py` (skipped on the stock program) | **Yes** |
+| 35 | `src/Mod/TechDraw/App/DrawViewPart.cpp` (`findFacesOld`) | The exact box of each edge is measured once per view, not again for every other edge | **Upstream slowness**: this, not the hidden lines, made drawings of gears take minutes. A view of four gears: from above 23.7 s, with this 4.0 s; from the front 13.5 and 3.0 s; tilted 52 and 5.5 s. 25 views compared: the same lines, and every face outline the same to the byte. Test: as 34 | **Yes** |
 
 ## Planned (not in a build yet): Refine through merge_faces' guard
 
@@ -117,6 +119,36 @@ The C++ features still do both.
 **Cost.** `merge_faces.refined` added at most about 1 s on the brep speed design (79.79 s
 against 78.67 s for the 320-hole chamfer). In C++ the guard's edge matching is a hash of
 rounded middle points, so it is linear in the number of edges.
+
+## Planned (not in a build yet): a Hole's modeled thread with one face per side
+
+Today it has one face per turn (known-issues.md). In `src/Mod/PartDesign/App/FeatureHole.cpp`,
+`FeatureHole::makeThread` sweeps the profile along `TopoShape().makeLongHelix(...)` (one edge
+per turn) with `BRepOffsetAPI_MakePipeShell`, giving one face per turn. Build it the way
+`src/Mod/Fission180/fission180/thread.py` does (proved there, 2026-12-18):
+1. For each corner (r, z) of the thread profile, one B-spline helix for the whole length:
+   degree 11, knots every half turn with multiplicity 9 (C2), least-squares fitted to the
+   helix (about 16 samples per span; 1e-9 of the radius). All corners use the same
+   parameters (s = turns from the start), so their poles line up. A taper: the radius grows
+   with s.
+2. Each side of the profile = the ruled surface between its two corners' helices
+   (`Geom_BSplineSurface`, degree 1 across, the helix's knots along): exactly the swept
+   side, ONE surface per side (per 24 turns at most).
+3. For the booleans, cut each surface into one face per turn, each starting at angle 0 (the
+   cylinders' seam), and sew them (`BRepBuilderAPI_Sewing`) with the two end faces into the
+   groove solid. A face of many turns made the booleans lose whole grooves (M33, M36).
+4. After the cut, join the faces that share a surface with
+   `ShapeUpgrade_UnifySameDomain(shape, true, true, false)` and `KeepShapes(the vertices of
+   the B-spline faces)`, so edges stay one turn long: BRepGProp samples an edge at 61 points
+   at most, and an edge of many turns measures volumes wrong (13 % on 40 turns).
+5. The crest (the bored cylinder, cut by its seam once a turn): put each piece on a ruled
+   surface between the helices where the crest meets the flanks (exactly on the cylinder,
+   a little wider than the crest), same edges (`BRepTools_ReShape` / `replaceShape`), then
+   step 4 joins them into one face.
+6. Keep holes saved before as they were (a property, as the Thread step's `OneFacePerSide`):
+   later features refer to the old faces.
+Checks to port: `Fission180Tests/headless/thread_faces_check.py` (face counts, the face
+spans, volumes against the ISO 68-1 formula within 2e-5).
 
 ## Merging a new FreeCAD release
 

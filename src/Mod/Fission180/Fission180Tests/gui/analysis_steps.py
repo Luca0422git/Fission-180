@@ -202,11 +202,20 @@ def classify(r, g, b_):
     return "violet"
 
 
+def screen_image():
+    """The screen as it looks, one pixel to a point: at 150 % scaling the picture has 1.5."""
+    screen = QtWidgets.QApplication.primaryScreen()
+    image = screen.grabWindow(0).toImage()
+    image.setDevicePixelRatio(1.0)
+    size = screen.geometry().size()
+    return image if image.size() == size else image.scaled(size)
+
+
 def colors(rect=None, step=3):
     """{colour name: count} of the screen inside `rect` (default: the part), without the
     task dialog."""
     rect = rect or part_rect()
-    image = QtWidgets.QApplication.primaryScreen().grabWindow(0).toImage()
+    image = screen_image()
     skip = _dialog_rects()
     counts = {}
     for y in range(rect.top(), rect.bottom(), step):
@@ -228,7 +237,7 @@ def color_at(point):
     """The screen colour (r, g, b) at a 3D point."""
     gl = h.gl_widget()
     g = gl.mapToGlobal(h.screen_point(point))
-    image = QtWidgets.QApplication.primaryScreen().grabWindow(0).toImage()
+    image = screen_image()
     c = image.pixelColor(g.x(), g.y())
     return c.red(), c.green(), c.blue()
 

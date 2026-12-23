@@ -29,7 +29,7 @@ import FreeCAD as App
 
 from . import bodies, components, log, parameters, warn
 from . import components_core as core
-from . import parameters_core
+from . import parameters_core, parameters_text, text_core
 
 _ORIGIN_TYPES = ("App::Origin", "App::Plane", "App::Line", "App::Point")
 _BASE_UNIT = {"length": "mm", "angle": "deg", "number": ""}
@@ -59,6 +59,8 @@ def _words(text):
 
 
 def _value_text(row):
+    if row["kind"] == parameters_text.UNIT:
+        return text_core.literal(row["value"])
     unit = _BASE_UNIT[row["kind"]]
     return ("%r %s" % (float(row["value"]), unit)).strip()
 
@@ -70,6 +72,23 @@ def _free_name(name, taken):
     return "%s_%d" % (name, n)
 
 
+def _same_value(a, b):
+    if isinstance(a, str) or isinstance(b, str):
+        return a == b
+    return abs(a - b) < 1e-9 * max(1.0, abs(b))
+
+
+def _renamed_text(text, names):
+    """A Text box form with the parameters called what they are here (all at once: A may be B
+    here while B is something else)."""
+    changed = {there: here for there, here in names.items() if there != here}
+    for n, there in enumerate(changed):
+        text = text_core.rename(text, there, "F180_swap_%d_" % n)
+    for n, there in enumerate(changed):
+        text = text_core.rename(text, "F180_swap_%d_" % n, changed[there])
+    return text
+
+
 def _bring(doc, name, rows, names, busy=()):
     """The user parameter `name` of the other design (`rows`: its parameters by name) in
     `doc`; the ones its formula uses first. `names`: {there: here}, filled in. Returns its
@@ -78,25 +97,29 @@ def _bring(doc, name, rows, names, busy=()):
         return names[name]
     row = rows[name]
     formula = row["expression"]
-    for word in sorted(_words(formula)):
+    is_words = row["kind"] == parameters_text.UNIT
+    for word in sorted(text_core.names_in(formula, set(rows)) if is_words else _words(formula)):
         if word in rows and word != name and word not in busy:
             _bring(doc, word, rows, names, tuple(busy) + (name,))
 
     def here(match):
         return names.get(match.group(0), match.group(0))
 
-    text = re.sub(r"\w+", here, formula) if formula else ""
+    if is_words:
+        text = _renamed_text(formula, names)
+    else:
+        text = re.sub(r"\w+", here, formula) if formula else ""
     present = {r["name"]: r for r in parameters.user_rows(doc) + parameters.derived_rows(doc)}
     old = present.get(name)
     if (
         old is not None
         and old["kind"] == row["kind"]
-        and abs(old["value"] - row["value"]) < 1e-9 * max(1.0, abs(row["value"]))
+        and _same_value(old["value"], row["value"])
         and (old["expression"] or "") == text
     ):
         names[name] = name
         return name
-    taken = set(parameters.user_names(doc))
+    taken = set(parameters.user_names(doc)) | set(parameters.own_names(doc))
     wanted = name
     for _try in range(50):
         if wanted in taken:
@@ -122,11 +145,22 @@ def _bring(doc, name, rows, names, busy=()):
 def merge_parameters(doc, other, new):
     """The user parameters the copied objects `new` use, taken into `doc`'s own set; the
     copied set goes. Returns {name in the other design: name here}."""
+    from . import text as sketch_text
+
     sets = [o for o in new if _is_set_copy(o)]
-    if not sets:
+    words = [o for o in new if sketch_text.is_text(o)]
+    if not sets and not words:
         return {}
     rows = {r["name"]: r for r in parameters.derived_rows(other) + parameters.user_rows(other)}
     names = {}
+    for obj in words:  # (what a sketch's Text names: FreeCAD knows of no link there)
+        used = [n for n in text_core.names_in(obj.Text, set(rows)) if n in rows]
+        for name in used:
+            _bring(doc, name, rows, names)
+        there = _renamed_text(obj.Text, {n: names[n] for n in used})
+        if there != obj.Text:
+            obj.Text = there
+        sketch_text._link_parameters(obj, there)
     for copied in sets:
         found = _reference(copied.Name)
         for obj in new:

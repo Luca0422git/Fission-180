@@ -190,7 +190,12 @@ adaptive3d.done_what = "the 3D Adaptive Clearing dialog is open"
 
 def adaptive3d_tool():
     panel = cam.panel()
-    h.check("a 3D strategy has no selection box: it machines the whole model", 0 not in panel.boxes)
+    h.check(
+        "a 3D strategy asks for no faces: it machines the whole model (its box is for a "
+        "Machining Boundary by Selection)",
+        panel.value("boundary") == "none" and not panel.boxes[0].widget.isVisible(),
+        panel.value("boundary"),
+    )
     h.check(
         "a 6 mm end mill", cam.select_tool("6 mm flat end mill", "Fission 180 Samples (Metric)")
     )

@@ -56,21 +56,16 @@ cases end FreeCAD, one hangs, and all but one of the others fail.
 answers, (5) the numbering (now "Line 1 (curve 0)") and (6) the shapes taken silently are fixed. For
 (2), dots in names used in formulas, see below.
 
-## Found, not fixed
+## Open list closed 2026-12-22
 
-- **A name with a dot inside another formula** (`base.width / 2`) is refused, with what to do instead
-  (drive both from a parameter); it is not made to work. Tried: FreeCAD computes it wrongly as soon as a
-  constraint is deleted, and drops it on opening. The tool's text no longer promises it. Making it work
-  **needs a full build** (FreeCAD's own reader of such names).
-- **The two crashes are in FreeCAD's C++** (`SketchObject::split` with an Angle constraint; a Block on
-  an axis). Our tools no longer reach them; FreeCAD's own menus or a script still can. **Needs a full
-  build** to fix at the root.
-- The constraint tools cannot name a projected curve (get_sketch lists them, the tools take -2 and up),
-  so an AI cannot tie a sketch curve to projected geometry. A missing feature.
-- Sizes of a thousand kilometres are taken. No limit was invented.
-- Rarely a random call (one trim, one slot) was "Done" while a further solve of a crowded sketch
-  failed. Two cases, not cut down to a cause.
-- Solving a sketch with a loose spline moves it a little every time (FreeCAD's solver).
+- Fixed now: `sketch_constraint` and `sketch_dimension` take projected curves (-3 and down;
+  `get_sketch` gives each its `as_curve`).
+- Needs a full build: a name with a dot inside another formula (FreeCAD's reader of names; refused
+  with what to do instead), and the two crashes in FreeCAD's C++ (`SketchObject::split` with an
+  Angle, a Block on an axis), which our tools do not reach.
+- On purpose: sizes of a thousand kilometres are taken, no limit was invented.
+- FreeCAD's solver: a loose spline moves a hair at every solve; twice in 4,781 random calls a
+  crowded sketch did not solve again after a "Done". Neither came again in the 216 checks.
 
 ## Not reproduced
 

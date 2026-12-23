@@ -29,6 +29,10 @@ KINDS = (
     "pocket3d",
     "parallel",
     "contour3d",
+    "scallop",
+    "pencil",
+    "spiral",
+    "radial",
 )
 POSTS = (
     "grbl",
@@ -89,9 +93,10 @@ OPTIONS_HELP = (
     "feeds {spindle_speed, cutting_feed, leadin_feed, plunge_feed, ramp_feed} over the "
     "tool's own; geometry {flip_side, rest with rest_diameter (only what a bigger tool of that "
     "diameter left; 3D kinds: rest_corner its corner radius, or rest_source operations: what "
-    "those before left, thinner than rest_ignore mm not), adaptive3d / parallel / contour3d: "
+    "those before left, thinner than rest_ignore mm not), 3D kinds but pocket3d: "
     "boundary none | box | silhouette | selection (the picks; sketch curves too), containment "
-    "inside | center | outside, boundary_offset; same_diameter (drill: every hole of the picked "
+    "inside | center | outside, boundary_offset; center [x, y, z] (spiral, radial; default the "
+    "part's middle); same_diameter (drill: every hole of the picked "
     "diameter), tabs {on, shape rectangular | triangular, width, height, positioning "
     "distance | count | points, distance, count, points [[x, y, z], ...]}}; heights "
     '{clearance | retract | feed | top | bottom: {"from": model_top | model_bottom | '
@@ -102,7 +107,10 @@ OPTIONS_HELP = (
     "even_stepdowns, finishing_passes, finishing_stepover, finish_final (steps first, the wall "
     "once at full depth), roughing_passes with roughing_count, roughing_stepover (contour2d: "
     "a wider slot), sideways center | left | right (trace), stock_to_leave, radial_stock, axial_stock, "
-    "pass_angle, pass_extension, both_ways, v_carve, chamfer_width, chamfer_tip_offset, cycle "
+    "pass_angle, pass_extension, both_ways, order outside_in | inside_out, cusp_height (scallop: "
+    "the ridges' height, sets the stepover), angular_step (radial, degrees), inner_limit, "
+    "outer_limit (spiral, radial), bitangency (pencil: least corner angle), overthickness, "
+    "pencil_stepovers, v_carve, chamfer_width, chamfer_tip_offset, cycle "
     "drilling | counterboring | chip_breaking | deep_drilling | reaming | tapping, peck_depth, "
     "dwell, tip_through, break_through (mm beyond the hole's bottom), pitch; "
     ' thread: thread auto | custom | "M10x1.5" | '
@@ -241,8 +249,9 @@ define(
     "circular (helix a round hole: pick its wall), thread (thread mill in a hole or on a boss: "
     "pick its wall), drill (pick hole walls; "
     "options.geometry.same_diameter takes every hole of that size), adaptive3d / pocket3d "
-    "(3D roughing), parallel / contour3d (3D finishing; they need OpenCAMLib, the answer "
-    "says when FreeCAD has none). faces / edges: selectors on the body `of` (default: the "
+    "(3D roughing), parallel / contour3d (3D finishing; they need OpenCAMLib), scallop (3D "
+    "finishing, even everywhere: the best one for a whole free-form part), pencil (along its "
+    "inner corners, last), spiral / radial (round shapes). faces / edges: selectors on the body `of` (default: the "
     "active body); chain: each picked edge stands for the closed loop it is in; sketch: its "
     "curves and texts instead (2D kinds; a 3D kind's boundary). "
     + TOOL_HELP

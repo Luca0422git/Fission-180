@@ -24,7 +24,9 @@ core.Builder when the package is imported.
       "fastener" (clearance: a key of hole_tables.FASTENERS: "socket_head"...), "fastener_head"
       (true: the counterbore / countersink sized for that fastener's head, as the dialog
       fills it in), "taper_kind": "npt" | "bspt", "taper_size" (e.g. "1/8"),
-      "thread_class", "direction": "right" | "left", "modeled", "full_tap", "tap_depth", "flip"
+      "thread_class", "direction": "right" | "left", "modeled", "full_tap", "tap_depth", "flip",
+      "bodies": "auto" (every shown body in its way, Fusion's Objects to Cut) or step ids (left
+      out: only the body it is on)
 
   {"op": "thread", "id": "t1", "faces": <face selector of cylinders>, "modeled": true,
    "full_length": true, "length": 8, "offset": 2, "from_end": false, "standard": "iso",
@@ -80,6 +82,7 @@ THREAD_OPTIONS = (
     "length",
     "offset",
     "from_end",
+    "clearance",
 )
 
 _EDIT_PROPS["thread"] = {
@@ -124,27 +127,22 @@ def _size_and_designation(options, step):
     options["designation"] = found.label
 
 
-def check_class(options, what):
-    """Refuse a tolerance class no thread has ("loosest" was taken with "Done", and the thread
-    stayed as it was: blind round 3)."""
-    from fission180 import thread_tables as tables
+def _checked(step, given, standard, modeled):
+    from .. import thread_facts
 
-    wanted, standard = options.get("thread_class"), options.get("standard") or "iso"
-    if not wanted or (standard, True) not in tables.CLASSES:
-        return
-    inside, outside = (tables.classes(standard, internal) for internal in (True, False))
-    if wanted not in inside + outside:
-        raise BuildError(
-            "%s: there is no thread class %r. In a hole: %s; on a shaft: %s"
-            % (what, wanted, ", ".join(inside), ", ".join(outside))
-        )
+    try:
+        return thread_facts.checked(given, standard, modeled)
+    except thread_facts.NotOffered as exc:
+        raise BuildError("%s %r: %s" % (step["op"], step["id"], exc))
 
 
 def _hole_options(builder, step):
     from fission180 import hole
 
     options = {k: step[k] for k in HOLE_OPTIONS if k in step}
-    check_class(options, "%s %r" % (step["op"], step["id"]))
+    if "thread_class" in options:
+        only = {"thread_class": options["thread_class"]}
+        options.update(_checked(step, only, options.get("standard") or "iso", True))
     if "tap_depth" in options and "full_tap" not in options:
         options["full_tap"] = False  # (a tap depth alone was dropped without a word)
     _size_and_designation(options, step)
@@ -201,11 +199,23 @@ def _finish(builder, step, feature, op):
     builder.ops[step["id"]] = op  # "edit" steps use the hole / thread option names
     builder._recompute(step, feature)
     if op == "hole":
+        cut_bodies(builder, step, feature)
         try:
             builder.notes.extend(filter(None, [_through_the_sheet(builder, feature)]))
         except Exception:
             pass  # (only a remark)
     return feature
+
+
+def cut_bodies(builder, step, feature):
+    """The other bodies the hole goes through ("bodies": "auto" or step ids; left out: its own
+    body only, as every step file before 2026-12-22 means)."""
+    if "bodies" not in step:
+        return
+    from fission180 import hole_bodies
+
+    if hole_bodies.cut(feature, builder._extrude_bodies(step)):
+        builder._recompute(step, feature)
 
 
 def _on_the_face(face, step):
@@ -307,13 +317,14 @@ def op_thread(self, step):
     names = selectors.select(base.Shape, step["faces"], "faces")
     if not names:
         raise BuildError("thread %r: the face selector picked nothing" % step["id"])
-    check_class(step, "thread %r" % step["id"])
+    given = {k: step[k] for k in THREAD_OPTIONS if k in step}
+    given = _checked(step, given, given.get("standard") or "iso", bool(given.get("modeled")))
     try:
         feature = thread.make(
             self.body,
             base,
             names,
-            {k: step[k] for k in THREAD_OPTIONS if k in step},
+            given,
             step["id"],
         )
     except thread.ThreadError as exc:

@@ -67,6 +67,13 @@ def not_a_sketch(name, known, where):
     return exc
 
 
+def step_words(step):
+    """A step in a refusal: "step 'Extrude1' (extrude)"; an edit has no id of its own, but
+    the step it changes ("step None (sf_flange_edit) failed" named nothing)."""
+    name = step.get("id") or step.get("target")
+    return "step %r (%s)" % (name, step["op"]) if name else "%s" % step["op"]
+
+
 class BuildError(RuntimeError):
     """A step could not be built. The message names the step and the reason."""
 
@@ -277,10 +284,17 @@ class Builder:
         body may be one with only a sketch in it (a Boundary Fill's, a path's), and a Shell of
         the part beside it was refused: "there is no solid yet" (2026-12-22). Several of them:
         the AI says which."""
-        from fission180 import bodies
+        from fission180 import bodies, rebuild
 
         if bodies.has_solid(self.body):
             return
+        ref = rebuild.reference_for(self.body)
+        if ref is not None and ref.TargetName == self.body.Name:
+            # (a rebuild whose base is not built yet: the hole was drilled into the original)
+            raise BuildError(
+                "there is no solid in %s to %s: build its base shape first (an extrude or a "
+                "revolve)" % (self.body.Label, what)
+            )
         found = bodies.solid_bodies(self.doc, visible_only=True) or bodies.solid_bodies(self.doc)
         found = [b for b in found if b.Tip is not None and not b.Tip.Shape.isNull()]
         # (never the original of a rebuild that is going on: a hole asked for before the rebuilt
@@ -317,10 +331,8 @@ class Builder:
             except Exception:
                 pass
             if why and why not in ("Touched", "Valid", "Invalid", "Error"):
-                raise BuildError("step %r (%s) failed: %s" % (step.get("id"), step["op"], why))
-            raise BuildError(
-                "step %r (%s) failed to compute: %s" % (step.get("id"), step["op"], state)
-            )
+                raise BuildError("%s failed: %s" % (step_words(step), why))
+            raise BuildError("%s failed to compute: %s" % (step_words(step), state))
 
     def _add(self, step, type_id, name=None):
         obj = self.body.newObject(type_id, name or step.get("id", step["op"]))
@@ -917,6 +929,10 @@ class Builder:
             feature.HoleCutDiameter = step["countersink"]["diameter"]
             feature.HoleCutCountersinkAngle = step["countersink"].get("angle", 90)
         self._recompute(step, feature)
+        if "bodies" in step:
+            from . import hole_ops
+
+            hole_ops.cut_bodies(self, step, feature)
         return feature
 
     def op_pattern_rect(self, step):

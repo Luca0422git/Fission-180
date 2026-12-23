@@ -116,6 +116,119 @@ def three_rails():
     d.close()
 
 
+def _dome(d, angles, tip=20.0):
+    """A circle r 20 on XY, a point at z `tip` and quarter ellipses up to it at `angles`."""
+    d("sf_curves", id="c", plane="XY", curves=[{"circle": [0, 0, 20]}])
+    d.doc.addObject("Part::Vertex", "Tip").Placement.Base = V(0, 0, tip)
+    d.doc.recompute()
+    rails = []
+    for k, a in enumerate(angles):
+        out = V(math.cos(math.radians(a)), math.sin(math.radians(a)), 0)
+        points = [out * (20 * math.cos(math.radians(t))) + V(0, 0, tip * math.sin(math.radians(t)))
+                  for t in range(0, 91)]
+        curve = Part.BSplineCurve()
+        curve.interpolate(points, InitialTangent=V(0, 0, 1), FinalTangent=out * -1.0)
+        rail = d.doc.addObject("Part::Feature", "Rail%d" % k)
+        rail.Shape = curve.toShape()
+        rails.append((rail, "Edge1"))
+    sketch = d.builder.objects["c"]
+    return [(sketch, ""), (d.doc.getObject("Tip"), "Vertex1")], rails
+
+
+def rails_to_a_point():
+    """Rails that come together in a point: a dome is half a ball, 2 / 3 pi r^3, whichever way
+    round it is lofted and with two, three or four rails."""
+    from fission180 import loft
+
+    ball = 2.0 / 3.0 * math.pi * 20.0**3
+    for angles in ((0, 180), (0, 120, 240), (0, 90, 180, 270)):
+        for turned in (False, True):
+            d = Design("Dome")
+            profiles, rails = _dome(d, angles)
+            name = "%d rails to a point%s" % (len(angles), ", from it" if turned else "")
+            s = loft.tool_shape(profiles[::-1] if turned else profiles, rails, [], {"guide": "rails"})
+            _print(s.isValid() and len(s.Solids) == 1, "%s: a valid solid" % name)
+            near(s.Volume, ball, 2e-4, "%s: half a ball" % name)
+            if not turned:
+                from fission180 import surface, surface_geom
+
+                circle = profiles[0][0].Shape.Wires[0]
+                paths = surface.rail_paths([r.Shape.Edges[0] for r, _n in rails])
+                skin = surface_geom.loft_surface([circle, Part.Vertex(0, 0, 20)], {}, paths)
+                near(skin.Area, 2 * math.pi * 400, 2e-3, "%s: the surface loft" % name)
+            d.close()
+    d = Design("DomeOff")
+    profiles, rails = _dome(d, (0, 180))
+    d.doc.getObject("Tip").Placement.Base = V(0, 0, 25)
+    d.doc.recompute()
+    why = ""
+    try:
+        loft.tool_shape(profiles, rails, [], {"guide": "rails"})
+    except loft.LoftError as exc:
+        why = str(exc)
+    _print("does not reach the point" in why, "a rail that misses the point: %s" % why)
+    d.close()
+
+
+def rails_that_end_along_the_profile():
+    """A circle to one tilted 49 degrees between two arcs, one of which arrives almost in the
+    plane of the second circle: the loft holds on to both rails to the end."""
+    from fission180 import curves
+    from fission180 import surface_geom as geom
+
+    a, b = (V(-6.0478, 0, 0), V(6.0478, 0, 0)), (V(-3.07792, 0, 10.15779), V(14.12097, 0, 29.55593))
+    middle, way = (b[0] + b[1]) * 0.5, b[1] - b[0]
+    second = Part.makeCircle(way.Length / 2, middle, V(way.z, 0, -way.x))
+    rails = []
+    for p, q, side in ((a[0], b[0], -3), (a[1], b[1], 3)):
+        rails.append(curves.Path([Part.Arc(p, (p + q) * 0.5 + V(side, 0, 0), q).toShape()]))
+    made = geom.loft_surface([Part.Wire(Part.makeCircle(6.0478)), Part.Wire(second)], {}, rails)
+    off = max(made.distToShape(Part.Vertex(p))[0] for r in rails for p in r.wire().discretize(40))
+    _print(made.isValid() and off < 5e-3, "rails that end along the profile (%.5f mm off)" % off)
+
+
+def straight_profiles_and_rails():
+    """Two straight profiles (not parallel) with two straight rails: the ruled surface between
+    the rails, flat to the last digit. It rippled 0.23 mm off it at first."""
+    from fission180 import curves
+    from fission180 import surface_geom as geom
+
+    def line(a, b):
+        return Part.makeLine(V(*a), V(*b))
+
+    profiles = [Part.Wire(line((0, 20, 20), (5, 0, 20))), Part.Wire(line((0, 40, 0), (10, 0, 0)))]
+    edges = [line((0, 20, 20), (0, 40, 0)), line((5, 0, 20), (10, 0, 0))]
+    ruled = Part.makeRuledSurface(*edges)
+    third = line((2.5, 10, 20), (5, 20, 0))
+    for name, rails in (("two", edges), ("three", edges + [third])):
+        made = geom.loft_surface(profiles, {}, [curves.Path([e]) for e in rails])
+        near(made.Area, ruled.Area, 1e-6, "%s straight rails: the ruled surface's area" % name)
+        points = made.tessellate(0.01)[0]
+        off = max(ruled.distToShape(Part.Vertex(p))[0] for p in points[:: max(1, len(points) // 200)])
+        _print(off < 1e-5, "%s straight rails: on it (%.7f mm off)" % (name, off))
+
+
+def one_and_two_rails_that_turn():
+    """A square turned a quarter round between two arcs, r 20 and r 30: 100 x 25 x pi / 2. With
+    the rules (and in designs) from before it stays the 3889 it was."""
+    turn = 2500 * math.pi / 2
+    for rules, want, tol in ((None, turn, 1e-5), (10, 3889.0, 1e-3)):
+        d = Design("Turning", rules)
+        d("sketch", id="s1", plane="XY", geometry=[{"rect": [20, -5, 30, 5]}])
+        d("sketch", id="s2", plane="YZ", geometry=[{"rect": [-5, 20, 5, 30]}])
+        d("sf_curves", id="r", plane="XZ",
+          curves=[{"arc": [0, 0, 30, 0, 90]}, {"arc": [0, 0, 20, 0, 90]}])
+        rails = [{"sketch": "r", "at": [a, a]} for a in (30 / math.sqrt(2), 20 / math.sqrt(2))]
+        step = d("sf_loft", id="l", profiles=[{"profile": "s1"}, {"profile": "s2"}], rails=rails)
+        name = "two rails that turn, rules %s" % (rules or "now")
+        near(solid_of(step).Volume, want, tol, name)
+        one = d("sf_surface", id="w", kind="loft", refs2=rails,
+                refs=[{"sketch": "s1"}, {"sketch": "s2"}])
+        near(one.Shape.Area, 40 * 25 * math.pi / 2, 1e-5 if rules is None else 0.02,
+             "%s: the surface loft's area" % name)
+        d.close()
+
+
 def rails_edit_and_reopen():
     from fission180 import loft
 
@@ -430,8 +543,11 @@ def patch_weight():
         _print(step.Shape.isValid() and "Invalid" not in step.State, "weight %g: valid" % weight)
         solid, _open = geom.stitch([step.Shape, wall.Shape, disc], 0.01)
         _print(len(solid.Solids) == 1 and solid.isValid(), "weight %g: Stitch closes it" % weight)
-        if weight > 0.1:  # (OpenCASCADE measures the sharp turn at 0.1 0.3 % wrong; heights below)
-            near(solid.Volume, frustum + dome(weight), 5e-5, "weight %g: the dome's volume" % weight)
+        # (as Properties measures it: OpenCASCADE's own is 0.3 % off for the sharp turn at 0.1)
+        from fission180 import mass_exact
+
+        volume = mass_exact.volume(solid)
+        near(volume, frustum + dome(weight), 5e-5, "weight %g: the dome's volume" % weight)
         c = 2 * weight
         worst = 0.0
         for x in (0.0, 0.3, 0.6, 0.9, 0.95, 0.98, 0.995):
@@ -586,6 +702,40 @@ def patch_curvature_is_reached_or_refused():
             turn, bends = _rim_bend(face, 12, 16.0)
             good = turn < 0.5 and max(abs(b * 20 - 1) for b in bends) < 0.2
         _print(good, "bend, weight %g: reached or refused: %s" % (weight, why[:90] or "reached"))
+    d.close()
+
+
+def patch_weight_with_interior():
+    """The weight and interior points or a rail: the patch still goes through them, still leaves
+    the walls (45 degrees) in their direction, and is fuller with a bigger weight."""
+    from fission180 import surface_geom as geom
+
+    d = Design("WeightHeld")
+    wall = cone_wall(d)
+    side = [f for f in wall.Shape.Faces][0]
+    edge = [wall.Shape.getElement(n) for n in rim(wall.Shape, 5)]
+    spot = V(3, 1, 9.0)
+    curve = Part.BSplineCurve()
+    curve.interpolate([V(-4, -3, 8), V(-3.5, 0, 8.6), V(-4, 3, 8)])
+    rail = curve.toShape()
+
+    def height(shape, x, y):
+        return max(v.Z for v in Part.makeLine(V(x, y, 0), V(x, y, 40)).section(shape).Vertexes)
+
+    tops = []
+    for weight in (0.25, 0.5, 1.0, 2.0):
+        boundary = [(e, side, None, None) for e in edge]
+        made = geom.patch(boundary, "tangent", [rail], [Part.Vertex(spot)], False, weight)
+        name = "weight %g with a point and a rail" % weight
+        _print(made.isValid(), "%s: valid" % name)
+        off = made.distToShape(Part.Vertex(spot))[0]
+        _print(off < 2e-3, "%s: through the point (%.5f mm off)" % (name, off))
+        off = max(made.distToShape(Part.Vertex(p))[0] for p in rail.discretize(9))
+        _print(off < 5e-3, "%s: along the rail (%.5f mm off)" % (name, off))
+        turn = max(math.degrees(geom._tangency_off(f, [(e, side) for e in edge])) for f in made.Faces)
+        _print(turn < 1.0, "%s: the walls' direction (%.3f degrees off)" % (name, turn))
+        tops.append(height(made, 7, -6))
+    _print(tops[0] < min(tops[1:]) - 0.02, "flatter beside them with a small weight: %s" % tops)
     d.close()
 
 
@@ -922,9 +1072,14 @@ CASES = (
     patch_weight,
     patch_weight_per_edge,
     patch_weight_keeps_the_bend,
+    patch_weight_with_interior,
     patch_curvature_is_reached_or_refused,
     patch_weight_refused,
     three_rails,
+    rails_to_a_point,
+    one_and_two_rails_that_turn,
+    straight_profiles_and_rails,
+    rails_that_end_along_the_profile,
     rails_edit_and_reopen,
     rails_refused,
     closed_with_guides,

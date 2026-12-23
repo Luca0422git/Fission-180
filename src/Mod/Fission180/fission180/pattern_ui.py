@@ -47,6 +47,7 @@ PATTERN_TYPES = [
     ("Bodies", "bodies"),
     ("Features", "features"),
     ("Components", "components"),
+    ("Construction Geometry", "construction"),
 ]
 DEFAULT_TYPE = "bodies"  # a new pattern / mirror starts with Bodies (Luca, 2026-11-09)
 DISTRIBUTIONS = [("Extent", "extent"), ("Spacing", "spacing")]
@@ -67,8 +68,17 @@ PICKED = Live((0.12, 0.53, 0.90), "pick")
 REF = Live((1.0, 0.62, 0.15), "rail")  # the picked direction / axis, drawn orange over the part
 OVERLAY_CLICK_S = 0.6  # a click the axis/plane overlay took: the selection it makes is ignored
 LIGHT_NOTE = "Preview: %d %s. Built when you press OK."
+CROWDED_NOTE = "They lie over each other: building them can take minutes."
 
 pattern_progress.install()  # a long build of copies shows its progress
+
+
+def _construction(obj, sub):
+    """The construction plane, axis, point or coordinate system a pick means, or None."""
+    from . import construct
+
+    leaf, _short = construct.normalize_pick(obj, sub)
+    return leaf if leaf is not None and leaf.TypeId in construct.DATUM_TYPES else None
 
 
 def _combo(pairs, current=None, disabled=()):
@@ -704,6 +714,7 @@ class PatternPanel(Panel):
         # Heavy copies (the book's knurl) are previewed light: shaded faces at every copy,
         # the step itself built once, by OK (pattern_light.py)
         self.light = False
+        self.crowded = False  # ... or copies that lie over each other
         self.ghosts = None
         self.axis_picker = None
         self.plane_picker = None
@@ -1212,7 +1223,9 @@ class PatternPanel(Panel):
             if getattr(first, "TypeId", "") == "PartDesign::Body" and first.Tip is not None:
                 self.body = first
                 self.base = first.Tip
-        if ptype == "components" or (objects == [] and self._components_only()):
+        if ptype == "construction":
+            self._use_design_frame()
+        elif ptype == "components" or (objects == [] and self._components_only()):
             self._use_design_frame()  # a pattern of components: the design's origin axes
             if not objects:  # (wave 7) nothing else can be repeated here: Components
                 ptype = "components"
@@ -1242,7 +1255,7 @@ class PatternPanel(Panel):
     def _from_selection(self, preselection):
         """(objects, pattern type) from what was selected before the command started."""
         features, faces, bodies = [], [], []
-        parts = []
+        parts, planes = [], []
         if any(sub.startswith("Edge") for _obj, sub in preselection if sub):
             # Faces and edges together came from a box round bodies (a click picks one face
             # or one edge): the box means those bodies, all of them (Fusion; a box round two
@@ -1259,6 +1272,11 @@ class PatternPanel(Panel):
                 return bodies, "bodies"
         for obj, sub in preselection:
             if obj is None or obj.Document is not self.doc:
+                continue
+            datum = _construction(obj, sub)
+            if datum is not None:
+                if (datum, "") not in planes:
+                    planes.append((datum, ""))
                 continue
             if obj.TypeId == "App::Part" and not sub:  # a component row (components-2)
                 parts.append((obj, ""))
@@ -1288,6 +1306,8 @@ class PatternPanel(Panel):
             return bodies, "bodies"  # every selected body (Fusion patterns them all)
         if parts:
             return parts[:1], "components"
+        if planes:
+            return planes, "construction"
         return [], self.options["pattern_type"]
 
     def _next_box(self):
@@ -1304,6 +1324,10 @@ class PatternPanel(Panel):
             return "Click the faces to repeat: every face of a hole, a pocket or a boss."
         if ptype == "components":
             return "Click the component to repeat (in the window, or its browser row)."
+        if ptype == "construction":
+            return "Click the construction planes, axes or points to %s." % (
+                "mirror" if self.kind == "mirror" else "repeat"
+            )
         if self.kind == "mirror":
             return (
                 "Click the bodies to mirror (on the part, or in the browser; a box takes "
@@ -1502,6 +1526,9 @@ class PatternPanel(Panel):
         if ptype == "components":
             self._component_picked(obj)
             return
+        if ptype == "construction":
+            self._construction_picked(obj, short)
+            return
         if obj.TypeId == "PartDesign::Body" and short:
             obj = obj.Tip
         if ptype in ("features", "faces") and _surface_body([(obj, short)]) is not None:
@@ -1654,6 +1681,19 @@ class PatternPanel(Panel):
                 if picker is not None:
                     picker.remove()
             self.axis_picker = self.plane_picker = None
+
+    def _construction_picked(self, obj, short):
+        from . import construct_pattern
+
+        datum = _construction(obj, short)
+        if datum is None:
+            self.message.setText("⚠ Click a construction plane, axis or point.")
+            return
+        if self.target is not None and construct_pattern.step_of(datum) is self.target:
+            self.message.setText("⚠ %s is a copy made by this pattern." % datum.Label)
+            return
+        self._use_design_frame()
+        self._toggle((datum, ""))
 
     def _component_picked(self, obj):
         from . import components, components_core, instances
@@ -1956,7 +1996,7 @@ class PatternPanel(Panel):
         # Fusion clears the objects when the pattern type changes (they are another kind).
         self.options["objects"] = []
         self.options["pattern_type"] = self.pattern_type.currentData()
-        if self.options["pattern_type"] == "components":
+        if self.options["pattern_type"] in ("components", "construction"):
             self._use_design_frame()
         self.activate("objects")
         self.info.setText(self._hint())
@@ -1985,7 +2025,7 @@ class PatternPanel(Panel):
         if self._closed:
             return
         try:
-            suppressed = set(self.options.get("suppressed") or [])
+            suppressed = set(pattern.left_out(self.kind, self.options))
             suppressed ^= {index}
             self.options["suppressed"] = sorted(suppressed)
             self._changed(new_geometry=True)
@@ -1996,7 +2036,7 @@ class PatternPanel(Panel):
     def _instance_points(self):
         """Global position of every copy (suppressed ones too), at the objects' centre."""
         center, box = self._objects_center()
-        if self.options["pattern_type"] == "components":  # (moves in design coordinates)
+        if self.options["pattern_type"] in ("components", "construction"):  # (design coordinates)
             return self._component_points(center, box)
         moves = pattern.all_placements(self.kind, self.options, center=center)
         if box is not None:  # on top of what is patterned, like the arrows
@@ -2010,6 +2050,12 @@ class PatternPanel(Panel):
         if box is not None:
             center = App.Vector(center.x, center.y, box.ZMax)
         here = pattern.to_global(self.body, center)
+        if self.options["pattern_type"] == "construction":
+            from . import construct_pattern
+
+            sources = construct_pattern.picked_sources(self.options)
+            moves = construct_pattern.all_moves(self.kind, self.options, sources)
+            return [move.multVec(center) for move in moves]
         moves = component_pattern.all_moves(self.kind, self.options, source, self._seed_shift())
         return [move.multVec(here) for move in moves]
 
@@ -2025,7 +2071,7 @@ class PatternPanel(Panel):
         try:
             points = self._instance_points()
             count = len(points)
-            kept = [i for i in self.options.get("suppressed") or [] if i < count]
+            kept = [i for i in pattern.left_out(self.kind, self.options) if i < count]
             if kept != list(self.options.get("suppressed") or []):
                 self.options["suppressed"] = kept  # fewer copies now
             _center, objects_box = self._objects_center()
@@ -2227,8 +2273,10 @@ class PatternPanel(Panel):
             self.error = str(exc)
             return
         before = self.target
+        self.crowded = self._is_crowded()
+        options = dict(self.options, crowded=True) if self.crowded else self.options
         try:
-            self.target = pattern.build(self.kind, self.options, feature=self.target)
+            self.target = pattern.build(self.kind, options, feature=self.target)
         except PatternError as exc:
             self.error = str(exc)
         except Exception as exc:
@@ -2245,7 +2293,7 @@ class PatternPanel(Panel):
         """How many copies the pattern makes (the original not counted)."""
         total = pattern.total_instances(self.kind, self.options) - 1
         if self.kind != "mirror":
-            total -= len(self.options.get("suppressed") or [])
+            total -= len(pattern.left_out(self.kind, self.options))
         return max(0, total)
 
     def _ghost_faces(self):
@@ -2261,6 +2309,19 @@ class PatternPanel(Panel):
                 faces.extend(self._picked_faces(obj))
         return faces
 
+    def _is_crowded(self):
+        """Many copies over each other (pattern_light.crowded)."""
+        try:
+            if self.kind == "path" or self.options["pattern_type"] not in ("features", "faces"):
+                return False
+            if self._copies() <= 20 or pattern.adjusts(self.options):
+                return False
+            moves = [pattern_light.move_matrix(m) for m in pattern.placements(self.kind, self.options)]
+            return pattern_light.crowded(self._ghost_faces(), moves)
+        except Exception as exc:
+            warn("%s: %s" % (self.title, exc))
+            return False
+
     def _wants_light(self):
         try:
             target = self.target
@@ -2270,7 +2331,7 @@ class PatternPanel(Panel):
                 return False
             if pattern.adjusts(self.options):
                 return False  # every copy differs: only the real build shows them
-            return pattern_light.heavy(self._ghost_faces(), self._copies())
+            return self.crowded or pattern_light.heavy(self._ghost_faces(), self._copies())
         except Exception as exc:
             warn("%s: %s" % (self.title, exc))
             return False
@@ -2338,6 +2399,8 @@ class PatternPanel(Panel):
         if self.light and not self.waiting:
             copies = self._copies()
             light = LIGHT_NOTE % (copies, "copy" if copies == 1 else "copies")
+            if self.crowded:
+                light += "\n" + CROWDED_NOTE
         self.info.setText("\n".join(t for t in (self.waiting, taken, light) if t))
         if self.formula_error:
             self.message.setText("⚠ " + self.formula_error)
