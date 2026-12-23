@@ -39,7 +39,9 @@ class Calls(Base):
     def test_a_call_records_and_pumps(self):
         token = progress.begin("compare_to_reference", "c1")
         self.assertTrue(progress.working())
-        time.sleep(0.01)
+        before = time.monotonic()
+        while time.monotonic() - before < 0.02:  # (Windows' clock moves every 16 ms only)
+            time.sleep(0.001)
         progress.step("comparing faces", 3, 10)
         status = progress.current()
         self.assertEqual(status["tool"], "compare_to_reference")
