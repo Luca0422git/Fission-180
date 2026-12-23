@@ -767,7 +767,7 @@ PLACES = (("J1", 5, 10, 180), ("R1", 14, 6, 0), ("D1", 23, 10, 90))
 WIDE = (-2, -0.6, 32, 20.6)
 
 
-class Board:
+class Board2D:
     """The board editor's real page on the lamp of the schematic: 30 x 20 mm, J1, R1, D1. Places are mm from the board's upper left corner."""
 
     def __init__(self, routed=True, outline=True, placed=True):
@@ -907,7 +907,7 @@ def window_beside(b, box, window, width=190):
 def update():
     from fission180 import electronics
 
-    b = Board()
+    b = Board2D()
     with electronics.edit(b.obj, "Capacitor") as design:
         b.sheet.ops.place_part(design, "Capacitor 0805", 15 * G, 8 * G, value="100n")
     b.page.read()
@@ -929,19 +929,19 @@ NAMES = ("Lamp.kicad_pro", "Lamp.kicad_sch", "Lamp.kicad_pcb")
 
 @tp.picture("elec_import.png")
 def import_():
-    b = Board()
+    b = Board2D()
     return pair(files(NAMES), b.look((-1, -8, 31, 36), HALF), ("KiCad or EAGLE", "This design"))
 
 
 @tp.picture("elec_export_kicad.png")
 def export_kicad():
-    b = Board()
+    b = Board2D()
     return pair(b.look((-1, -8, 31, 36), HALF), files(NAMES), ("This design", "KiCad project"))
 
 
 @tp.picture("elec_board_shape.png")
 def board_shape():
-    b = Board(routed=False, outline=False)
+    b = Board2D(routed=False, outline=False)
     b.page.start_outline()
     b.click(0, 0)
     b.move(30, 20)
@@ -950,7 +950,7 @@ def board_shape():
 
 @tp.picture("elec_pcb_move.png")
 def pcb_move():
-    b = Board(routed=False)
+    b = Board2D(routed=False)
     b.page.start_move()
     b.click(*PLACES[2][1:3])
     b.move(24, 14)
@@ -960,7 +960,7 @@ def pcb_move():
 
 @tp.picture("elec_pcb_hole.png")
 def pcb_hole():
-    b = Board(routed=False)
+    b = Board2D(routed=False)
     b.page.start_hole()
     b.click(4.5, 4)
     b.click(25.5, 4)
@@ -970,7 +970,7 @@ def pcb_hole():
 
 @tp.picture("elec_pcb_lock.png")
 def pcb_lock():
-    b = Board()
+    b = Board2D()
     b.choose("J1")
     b.page.lock_chosen_or_not()
     return b.look()
@@ -978,14 +978,14 @@ def pcb_lock():
 
 @tp.picture("elec_pcb_lock_all.png")
 def pcb_lock_all():
-    b = Board(routed=False)
+    b = Board2D(routed=False)
     b.page.lock_all()
     return b.look()
 
 
 @tp.picture("elec_route.png")
 def route():
-    b = Board(routed=False)
+    b = Board2D(routed=False)
     b.page.start_route()
     b.click(*b.pad("R1", 2))
     b.move(19, 8)
@@ -996,7 +996,7 @@ def route():
 
 @tp.picture("elec_via.png")
 def via():
-    b = Board()
+    b = Board2D()
     (x, y), net = b.pad("D1", 1), b.net("D1", 1)
     box = (18, 5, 28, 18.8)
 
@@ -1016,7 +1016,7 @@ def poured(b, layers=("F.Cu",), net=None):
 
 @tp.picture("elec_stitch.png")
 def stitch():
-    b = Board()
+    b = Board2D()
     poured(b, ("F.Cu", "B.Cu"))
     b.accept(b.page.stitching())
     return b.look()
@@ -1024,14 +1024,14 @@ def stitch():
 
 @tp.picture("elec_ratsnest.png")
 def ratsnest():
-    b = Board(routed=False)
+    b = Board2D(routed=False)
     b.page.ratsnest()
     return b.look()
 
 
 def quick(whole):
     """A click on the airwire of the LED's net, and what comes of it."""
-    b = Board(routed=False)
+    b = Board2D(routed=False)
     (x1, y1), (x2, y2) = b.pad("R1", 2), b.pad("D1", 2)
     net = b.net("R1", 2)
     box = (11, 1, 27, 23)
@@ -1057,7 +1057,7 @@ def quick_net():
 
 @tp.picture("elec_autorouter.png")
 def autorouter():
-    b = Board(routed=False)
+    b = Board2D(routed=False)
 
     def change():
         window = b.page.autorouter()
@@ -1068,7 +1068,7 @@ def autorouter():
 
 
 def ripped(whole, at, box=(-1, -12, 31, 32), first=()):
-    b = Board()
+    b = Board2D()
     b.canvas.choose(list(first))
 
     def change():
@@ -1096,13 +1096,13 @@ def ripup_path():
 
 @tp.picture("elec_ripup_all.png")
 def ripup_all():
-    b = Board()
+    b = Board2D()
     return halves(b, (-1, -12, 31, 32), b.page.unroute_all)
 
 
 @tp.picture("elec_pour.png")
 def pour():
-    b = Board()
+    b = Board2D()
     window = b.page.pour()
     next(row for row in window.box.rows if row.label == "Signal").apply(b.net("D1", 1))
     b.accept(window)
@@ -1114,7 +1114,7 @@ def pour():
 
 @tp.picture("elec_pour_outline.png")
 def pour_outline():
-    b = Board()
+    b = Board2D()
     def change():
         window = b.page.pour_outline()
         next(row for row in window.box.rows if row.label == "Signal").apply(b.net("D1", 1))
@@ -1125,7 +1125,7 @@ def pour_outline():
 
 @tp.picture("elec_keepout.png")
 def keepout():
-    b = Board()
+    b = Board2D()
     b.accept(b.page.keepout())
     for spot in ((24, 1), (29, 1), (29, 19), (26, 19), (26, 6), (24, 6), (24, 1)):
         b.click(*spot)
@@ -1136,14 +1136,14 @@ def keepout():
 
 @tp.picture("elec_pcb_rotate.png")
 def pcb_rotate():
-    b = Board(routed=False)
+    b = Board2D(routed=False)
     b.choose("R1")
     return halves(b, (9, 0.7, 19, 14.5), b.page.turn_chosen)
 
 
 @tp.picture("elec_pcb_flip.png")
 def pcb_flip():
-    b = Board(routed=False)
+    b = Board2D(routed=False)
     b.choose("R1")
     return halves(b, (9, 0.7, 19, 14.5), b.page.flip_chosen)
 
@@ -1152,7 +1152,7 @@ def lined(how, spread=False):
     """Three resistors that are out of line."""
     from fission180.ecad import parts
 
-    b = Board(routed=False, placed=False, outline=False)
+    b = Board2D(routed=False, placed=False, outline=False)
     down = how in ("left", "right", "middle_x", "y")
     spots = [(0, 0), (3, 6), (1, 11)] if down else [(0, 0), (5, 3), (12, 1)]
     if spread:
@@ -1189,7 +1189,7 @@ _line("spread_y", "y", True)
 
 @tp.picture("elec_array.png")
 def array():
-    b = Board(routed=False, placed=False)
+    b = Board2D(routed=False, placed=False)
     made = b.do(b.ops.add_mounting_hole, 4 * MM, 4 * MM, 2_200_000, 0, "")
     b.canvas.choose(list(made))
     box = (0, -2, 20, 25)
@@ -1206,7 +1206,7 @@ def array():
 
 @tp.picture("elec_pcb_name.png")
 def pcb_name():
-    b = Board()
+    b = Board2D()
     five = b.net("R1", 1)
     b.canvas.choose([one.uid for one in b.design.board.tracks if one.net == five][:1])
     b.page.name_chosen()
@@ -1216,7 +1216,7 @@ def pcb_name():
 
 @tp.picture("elec_pcb_value.png")
 def pcb_value():
-    b = Board()
+    b = Board2D()
     b.choose("R1")
     b.do(b.ops.set_text, b.part("R1").uid, "330", "Value", hidden=False, layer="F.SilkS", x=0, y=2 * MM)
     return halves(b, (9, 0.7, 19, 14.5), lambda: b.do(b.ops.set_text, b.part("R1").uid, "1k", "Value"))
@@ -1224,7 +1224,7 @@ def pcb_value():
 
 @tp.picture("elec_split.png")
 def split():
-    b = Board(routed=False, placed=False)
+    b = Board2D(routed=False, placed=False)
     b.tracks([(4, 10), (16, 10)], "A")
     uid = b.design.board.tracks[0].uid
     b.canvas.choose([uid])
@@ -1241,14 +1241,14 @@ def split():
 
 @tp.picture("elec_pcb_delete.png")
 def pcb_delete():
-    b = Board()
+    b = Board2D()
     made = b.do(b.ops.add_mounting_hole, 15 * MM, 12 * MM, 3_200_000, 0, "")
     b.canvas.choose(list(made))
     return halves(b, (9.3, 1.2, 20.7, 17), b.page.delete_chosen)
 
 
 def drawing(kind, *spots, end=False):
-    b = Board()
+    b = Board2D()
     b.page.start_drawing(kind)
     for spot in spots:
         b.click(*spot)
@@ -1266,7 +1266,7 @@ def pcb_line():
 
 @tp.picture("elec_pcb_text.png")
 def pcb_text():
-    b = Board()
+    b = Board2D()
     b.do(b.ops.add_text, "LAMP v1", 14 * MM, 12 * MM, "F.SilkS", 1_600_000)
     b.canvas.choose([b.design.board.graphics[-1].uid])
     return b.look()
@@ -1302,13 +1302,13 @@ def window_picture(window, width, height, area=None):
 
 @tp.picture("elec_rules.png")
 def rules():
-    b = Board()
+    b = Board2D()
     return window_picture(b.page.rules(), 330, 420)
 
 
 @tp.picture("elec_classes.png")
 def classes():
-    b = Board()
+    b = Board2D()
     b.do(b.ops.set_class, "Power", track=500_000, clearance=200_000)
     b.do(b.ops.assign_class, b.net("R1", 1), "Power")
     return window_picture(b.page.rules(1), 480, 420)
@@ -1316,7 +1316,7 @@ def classes():
 
 @tp.picture("elec_stack.png")
 def stack():
-    b = Board()
+    b = Board2D()
     window = b.page.stack()
     window.count.setCurrentIndex(window.count.findData(4))
     window._other_count()
@@ -1325,7 +1325,7 @@ def stack():
 
 def wrong():
     """A trace that runs too close to a pad, and a connection that is open."""
-    b = Board()
+    b = Board2D()
     b.page.rip_up([one.uid for one in b.design.board.tracks if one.net == b.net("R1", 2)])
     x, y = b.pad("R1", 2)
     b.tracks([(x + 0.75, y - 3), (x + 0.75, y + 4)], b.net("D1", 1))
@@ -1347,14 +1347,14 @@ def pcb_errors():
 
 @tp.picture("elec_pcb_select.png")
 def pcb_select():
-    b = Board()
+    b = Board2D()
     b.choose("R1", "D1")
     return b.look()
 
 
 @tp.picture("elec_pcb_info.png")
 def pcb_info():
-    b = Board()
+    b = Board2D()
     b.choose("R1")
     b.page.show_info()
     tp.wait(50)
@@ -1363,14 +1363,14 @@ def pcb_info():
 
 @tp.picture("elec_pcb_show.png")
 def pcb_show():
-    b = Board()
+    b = Board2D()
     b.page.light_net(b.net("R1", 1))
     return b.look()
 
 
 @tp.picture("elec_measure.png")
 def measure():
-    b = Board()
+    b = Board2D()
     b.page.start_measure()
     b.click(*b.pad("R1", 1))
     b.click(*b.pad("D1", 1))
@@ -1379,7 +1379,7 @@ def measure():
 
 @tp.picture("elec_pcb_layers.png")
 def pcb_layers():
-    b = Board()
+    b = Board2D()
     b.page.show_layers()
     tp.wait(50)
     return b.beside(b.page.layers, (206, 184), (1, -7, 49, 23))
@@ -1387,7 +1387,7 @@ def pcb_layers():
 
 @tp.picture("elec_below.png")
 def below():
-    b = Board()
+    b = Board2D()
     left = b.look((-1, -12, 31, 32), HALF)
     b.page.turn_over()
     b.page.canvas.setFixedSize(*[tp.px(n) for n in HALF])
@@ -1401,7 +1401,7 @@ def below():
 def fabrication_window():
     from fission180 import electronics_fab_ui
 
-    b = Board()
+    b = Board2D()
     poured(b)
     window = electronics_fab_ui.open_fabrication(b.obj)
     tp.wait_for(lambda: window.list.count() > 2, "the files")
@@ -1441,7 +1441,7 @@ def fabrication():
 def parts_list(kind, width=560, height=300):
     from fission180 import electronics_fab_ui
 
-    b = Board()
+    b = Board2D()
     window = electronics_fab_ui.open_list(b.obj, kind)
     window.resize(width, height)
     tp.wait(100)
@@ -1458,162 +1458,6 @@ def bom():
 @tp.picture("elec_positions.png")
 def positions():
     return parts_list("positions")
-
-
-# -- the 3D board ----------------------------------------------------------------------------------------------------------
-class Board3D:
-    """The same board in the design's 3D view."""
-
-    def __init__(self, routed=True):
-        from fission180 import electronics_board3d
-
-        self.b3d = electronics_board3d
-        self.flat = Board(routed=routed)
-        self.obj = self.flat.obj
-        self.flat.page.hide()
-        self.update()
-        tp.settle()
-        tp.camera()
-
-    def update(self):
-        self.b3d.update(self.obj)
-        tp.recompute()
-
-    def body(self, name):
-        """The body of a part, to be picked or lit."""
-        part = self.b3d.part_of(self.obj, self.flat.part(name).uid)
-        return part if part.TypeId == "PartDesign::Body" else part.Group[0]
-
-    def pick(self, name):
-        gui = tp._gui()
-        gui.Selection.clearSelection()
-        gui.Selection.addSelection(self.body(name))
-
-    def lit(self, name):
-        body = self.body(name)
-        return {body: ["Face%d" % (n + 1) for n in range(len(body.Shape.Faces))]}
-
-    def shot(self, name=None):
-        return tp.render(self.lit(name) if name else None)
-
-    def dialog(self, command, width=160):
-        """The board with the command's dialog, opened by its button."""
-        shot = self.shot()
-        tp.run_command(command)
-        widget = tp.wait_for_panel()
-        tp.wait(150)
-        shown = tp.grab(widget)
-        tp._gui().Control.closeDialog()
-        return tp.with_dialog(shot, shown, width=width)
-
-
-@tp.picture("elec_push2d.png")
-def push2d():
-    b = Board3D()
-    solid = tp.finish(b.shot()).resize((tp.px(HALF[0]), tp.px(HALF[0]) * 5 // 8))
-    from PIL import Image
-
-    left = Image.new("RGB", (HALF[0] * tp.K, HALF[1] * tp.K), tp.BACKGROUND)
-    left.paste(solid, (0, (left.size[1] - solid.size[1]) // 2))
-    return pair(left, b.flat.look((-1, -12, 31, 32), HALF), ("3D PCB", "2D PCB"))
-
-
-def outline_sketch(w=30, h=20):
-    """A sketch of a board with a round cut-out."""
-    tp.new_design()
-    sketch = tp.sketch("XY")
-    tp.rect(sketch, 0, 0, w, h)
-    tp.circle(sketch, w - 7, h / 2, 3)
-    tp.recompute()
-    return sketch
-
-
-@tp.picture("elec_link_outline.png")
-def link_outline():
-    from fission180 import electronics
-
-    outline_sketch()
-    electronics.create(tp.doc(), "Lamp")
-    tp.settle()
-    tp.camera()
-    shot = tp.render()
-    tp.run_command("Fission180_ElecLinkOutline")
-    widget = tp.wait_for_panel()
-    tp.wait(150)
-    shown = tp.grab(widget)
-    tp._gui().Control.closeDialog()
-    return tp.with_dialog(shot, shown, width=160)
-
-
-@tp.picture("elec_settings3d.png")
-def settings3d():
-    return Board3D().dialog("Fission180_Elec3DSettings", 170)
-
-
-@tp.picture("elec_hole3d.png")
-def hole3d():
-    from fission180 import electronics_board3d_ui
-
-    b = Board3D()
-    before = b.shot()
-    tp.run_command("Fission180_ElecHole3D")
-    tp.wait_for_panel()
-    panel = electronics_board3d_ui.HolePanel.last
-    panel.x.set_value(4)
-    panel.y.set_value(17)
-    panel.diameter.set_value(3.2)
-    panel.accept()
-    tp.recompute()
-    return tp.before_after(before, b.shot())
-
-
-@tp.picture("elec_move_part.png")
-def move_part():
-    b = Board3D()
-    before = b.shot("D1")
-    b.pick("D1")
-    tp.run_command("Fission180_ElecMovePart")  # (its dialog opens; the move itself is what the 2D board does too)
-    tp.wait_for_panel()
-    tp._gui().Control.closeDialog()
-    tp.settle()
-    b.flat.do(b.flat.ops.move, [b.flat.part("D1").uid], 0, 5 * MM)
-    b.update()
-    return tp.before_after(before, b.shot("D1"))
-
-
-@tp.picture("elec_flip_part.png")
-def flip_part():
-    b = Board3D(routed=False)
-    before = b.shot("D1")
-    b.pick("D1")
-    tp.run_command("Fission180_ElecFlipPart")
-    b.flat.page.read()
-    b.update()
-    return tp.before_after(before, b.shot("D1"))
-
-
-@tp.picture("elec_enclosure.png")
-def enclosure():
-    """The box round the board, its lid lifted off; the connector stands at the edge and has its cut-out."""
-    from fission180 import electronics_enclosure, electronics_enclosure_ui
-
-    b = Board3D()
-    b.flat.do(b.flat.ops.move, [b.flat.part("J1").uid], round(-3.2 * MM), 0)
-    b.update()
-    tp.camera((-1, 1, -0.9))
-    before = b.shot()
-    tp.run_command("Fission180_ElecEnclosure")
-    tp.wait_for_panel()
-    panel = electronics_enclosure_ui.EnclosurePanel.last
-    if not panel.accept():
-        raise RuntimeError(panel.message.text())
-    tp.settle()
-    tp.recompute()
-    for part in electronics_enclosure.enclosures(b.obj):
-        for body in part.Group:
-            if "lid" in body.Label.lower():
-                body.ViewObject.Visibility = False
-    return tp.before_after(before, tp.render())
 
 
 # -- the library -----------------------------------------------------------------------------------------------------------
@@ -1655,13 +1499,15 @@ class Library(Board):
     def row(form, label):
         return next(one for one in form.box.rows if one.label == label)
 
-    def form(self, window, size=(170, 0)):
-        """A window of the page as a picture."""
-        window.resize(size[0], size[1] or max(60, window.sizeHint().height()))
+    @staticmethod
+    def form(window, width=180):
+        """A window of the page as a picture, `width` points wide."""
+        from PIL import Image
+
         tp.wait(100)
         shot = tp.grab(window)
         window.reject()
-        return shot
+        return shot.resize((tp.px(width), round(shot.height * tp.px(width) / shot.width)), Image.LANCZOS)
 
 
 SYMBOL = (-16, -11, 16, 9)
@@ -1674,7 +1520,7 @@ def lib_component():
     form = b.page.new_component()
     b.row(form, "Name").apply("LM317")
     tp.wait(50)
-    return beside(b.look((-13, -11, 27, 14)), b.form(form, (186, 0)))
+    return beside(b.look((-13, -11, 27, 14)), b.form(form, 190))
 
 
 @tp.picture("elec_lib_symbol.png")
@@ -1714,7 +1560,7 @@ def lib_pin_array():
     b = Library(pins=None)
     form = b.page.pin_array()
     tp.wait(50)
-    shown = b.form(form, (170, 0))
+    shown = b.form(form, 170)
     form = b.page.pin_array()
     form._take()
     return beside(b.look(None), shown)
@@ -1758,7 +1604,7 @@ def pad_rows(kind, rows, box):
     for label, value in rows:
         b.row(form, label).apply(value)
         tp.wait(30)
-    shown = b.form(form, (190, 0))
+    shown = b.form(form, 170)
     form = b.page.pad_array(kind)
     for label, value in rows:
         b.row(form, label).apply(value)

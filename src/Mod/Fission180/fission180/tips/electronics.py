@@ -648,44 +648,6 @@ BOARD = {
         ["Press F.", "Press F again for the top."], "below",
     ),
 }
-BOARD_3D = {
-    "Fission180_ElecPush2D": _tip(
-        "Show the 2D board that belongs to this 3D board.", "What you moved or turned here is there already.",
-        ["Move a part in the 3D view.", "Click Push to 2D PCB to see it there."], "push2d",
-    ),
-    "Fission180_ElecLinkOutline": _tip(
-        "Let the board's outline follow a sketch or a flat face.",
-        "Closed curves inside it become cutouts. When the sketch changes, for example with the case, the board changes on both sides.",
-        ["Click Link to 2D PCB.", "Click a sketch or a flat face.", "Click OK."], "link_outline", "Independent takes a copy that does not follow.",
-        "Break Link in the same dialog ends it.",
-    ),
-    "Fission180_Elec3DSettings": _tip(
-        "Choose what the 3D board shows and where 3D models are.",
-        "Traces, pads and print show as a picture on the board and cost nothing. Copper as bodies is for pictures and slow on a big board.",
-        ["Click 3D PCB Settings.", "Choose the folder of KiCad's 3D models, if you use its parts.", "Click OK."], "settings3d",
-        "Fission 180's own parts bring their 3D shapes along.",
-    ),
-    "Fission180_ElecHole3D": _tip(
-        "Make a screw hole through the board, in 3D and in 2D.", "Its place counts from the board's lower left corner.",
-        ["Click the place on the board.", "Click PCB Hole.", "Type X, Y and the diameter, then OK."], "hole3d", "3.2 mm fits M3, 2.7 mm M2.5.",
-    ),
-    "Fission180_ElecMovePart": _tip(
-        "Move or turn parts on the board in the 3D view.", "The 2D board and its traces follow. Good to bring a connector to the opening of a case.",
-        ["Click the part in the 3D view.", "Click Move Component.", "Drag it, or type the distance, then OK."], "move_part",
-    ),
-    "Fission180_ElecEnclosure": _tip(
-        "Make a box with a lid round the board, with cut-outs for its connectors.",
-        "The sizes are parameters you can change any time. When a connector moves or the board gets another outline, the walls, the cut-outs and the "
-        "screw posts follow.",
-        ["Give the board its outline and place the connectors.", "Click Create Enclosure from Board.", "Check the wall and the gap round the board.",
-         "Tick the parts that get a cut-out, then click OK."],
-        "enclosure", "A connector needs to stand near the board's edge for a cut-out.", "Mounting holes in the board become posts for screws.",
-    ),
-    "Fission180_ElecFlipPart": _tip(
-        "Put parts on the other side of the board.", "The part turns over in place; the 2D board follows.",
-        ["Click the part in the 3D view.", "Click Flip Component."], "flip_part",
-    ),
-}
 LIBRARY = {
     "Fission180_ElecLibComponent": _tip(
         "Make a part of your own: symbol, footprint, 3D model and data.",
@@ -771,4 +733,4 @@ LIBRARY = {
         ["Click Attribute.", "Type the manufacturer and the part number (MPN)."], "lib_attribute",
     ),
 }
-TIPS = {**SCHEMATIC, **BOARD, **BOARD_3D, **LIBRARY}
+TIPS = {**SCHEMATIC, **BOARD, **LIBRARY}
