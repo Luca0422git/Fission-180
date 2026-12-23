@@ -68,6 +68,124 @@ class PlainRules(unittest.TestCase):
             self.assertEqual(ag.steadiness(rise, swing, drift), said, (rise, swing, drift))
 
 
+def hollow_box(size, wall, turn=None):
+    """The closed mesh of a box with a closed hollow, as a drawn case gives it."""
+    corners = np.array([[i, j, k] for i in (0, 1) for j in (0, 1) for k in (0, 1)], float)
+    faces = np.array([[0, 1, 3], [0, 3, 2], [4, 6, 7], [4, 7, 5], [0, 4, 5], [0, 5, 1],
+                      [2, 3, 7], [2, 7, 6], [0, 2, 6], [0, 6, 4], [1, 5, 7], [1, 7, 3]])
+    size = np.array(size, float)
+    points = np.vstack([corners * size, wall + corners * (size - 2 * wall)])
+    if turn is not None:
+        points = (points - size / 2) @ turn.T + size / 2
+    return points, np.vstack([faces, faces[:, ::-1] + 8])
+
+
+@needs_scipy
+class ThinWalls(unittest.TestCase):
+    """A wall may be far thinner than the cells: it is still there, and it is closed."""
+
+    def closed(self, case, grid):
+        from scipy import ndimage
+
+        label, _openings, notes = ag.rasterize(case, grid)
+        places = ndimage.label(label < 0)[0]
+        middle = 0.5 * (np.array(case.lo) + case.hi)
+        at = tuple(int(v[0]) for v in grid.find(middle))
+        self.assertLess(label[at], 0, "there is air in the middle")
+        return places[at] != places[0, 0, 0], label, notes
+
+    def case_of(self, size, solids):
+        lo, hi = ag.open_air((0, 0, 0), size)
+        middle = np.array(size, float) / 2
+        around = np.maximum(middle - lo, hi - middle)  # so that the middle of the space is the middle of the case
+        case = ag.Case(tuple(middle - around), tuple(middle + around))
+        case.sides = {k: ag.Side("open") for k in ag.SIDES}
+        case.solids = solids
+        return case
+
+    def test_flat_walls_keep_their_thickness_on_every_grid(self):
+        for size in ((120, 80, 40), (200, 150, 60), (300, 200, 100), (304, 300, 400), (600, 400, 1200)):
+            x, y, z = size
+            for t in (1.0, 2.0, 3.0):
+                boxes = [((0, 0, 0), (x, y, t)), ((0, 0, z - t), (x, y, z)), ((0, 0, 0), (t, y, z)),
+                         ((x - t, 0, 0), (x, y, z)), ((0, 0, 0), (x, t, z)), ((0, y - t, 0), (x, y, z))]
+                drawn = x * y * z - (x - 2 * t) * (y - 2 * t) * (z - 2 * t)
+                board = ag.Solid("Board", boxes=[((0.2 * x, 0.2 * y, 0.25 * z), (0.8 * x, 0.8 * y, 0.25 * z + 1.6))])
+                for solid in (ag.Solid("Case", mesh=hollow_box(size, t)), ag.Solid("Case", boxes=boxes)):
+                    case = self.case_of(size, [solid, board])
+                    for cells in (5000, 60000, 200000):  # the rough first grid, Fast, Normal
+                        grid = ag.make_grid(case, ag.Options(cells=cells))
+                        closed, label, _notes = self.closed(case, grid)
+                        name = (size, t, cells, "mesh" if solid.mesh else "boxes")
+                        self.assertTrue(closed, name)
+                        self.assertAlmostEqual(grid.volumes()[label == 0].sum() / drawn, 1.0, places=6, msg=name)
+
+    def test_a_hair_of_air_under_a_board_stays(self):
+        """0.3 mm of air is no contact; parts that touch, to a tenth of a millimetre, do."""
+        for gap, air in ((0.3, True), (0.0, False)):
+            size = (300, 200, 100)
+            board = ag.Solid("Board", boxes=[((60, 40, 1 + gap), (240, 160, 2.6 + gap))])
+            case = self.case_of(size, [ag.Solid("Case", mesh=hollow_box(size, 1.0)), board])
+            for cells in (5000, 60000):
+                grid = ag.make_grid(case, ag.Options(cells=cells))
+                label = ag.rasterize(case, grid)[0]
+                i, j, k = (int(v[0]) for v in grid.find((150, 100, 1.05 + gap)))
+                self.assertEqual(label[i, j, k], 1)
+                self.assertEqual(label[i, j, k - 1], -1 if air else 0, (gap, cells))
+
+    def test_a_slanted_sheet_becomes_a_closed_staircase_and_says_so(self):
+        a, b = math.radians(30), math.radians(20)
+        turn = np.array([[math.cos(a), -math.sin(a), 0], [math.sin(a), math.cos(a), 0], [0, 0, 1]])
+        turn = np.array([[1, 0, 0], [0, math.cos(b), -math.sin(b)], [0, math.sin(b), math.cos(b)]]) @ turn
+        size = (120.0, 80.0, 50.0)
+        case = self.case_of(size, [ag.Solid("Case", mesh=hollow_box(size, 0.5, turn))])
+        for step in (3.0, 5.0, 7.0):
+            grid = ag.Grid(*(np.arange(lo, hi + step, step) for lo, hi in zip(case.lo, case.hi)))
+            closed, _label, notes = self.closed(case, grid)
+            self.assertTrue(closed, step)
+            self.assertTrue(any("Case" in n and "one cell thick" in n for n in notes), notes)
+
+    def test_a_sheet_thicker_than_drawn_carries_no_more_heat(self):
+        """A slanted strip of 1 mm on 5 mm cells: along it the heat must not run better than in the strip
+        as drawn, P L / (k A), and not much worse: the way over the steps is up to twice as hard."""
+        length, wide, thick, k, power = 120.0, 40.0, 1.0, 200.0, 5.0
+        solid, faces = hollow_box((length, wide, thick), 0.1)
+        solid, faces = solid[:8], faces[:12]
+        a = math.radians(30)
+        turn = np.array([[math.cos(a), 0, -math.sin(a)], [0, 1, 0], [math.sin(a), 0, math.cos(a)]])
+        points = solid @ turn.T
+        far = length * np.array([math.cos(a), 0, math.sin(a)])
+        case = ag.Case((-20, 0, -20), tuple(far + (20, wide, 20)), ambient=20.0)
+        case.solids = [
+            ag.Solid("Strip", mesh=(points, faces), conductivity=k),
+            ag.Solid("Hot", boxes=[((-5, 0, -5), (5, wide, 5))], conductivity=k, power=power),
+            ag.Solid("Cold", boxes=[(tuple(far - (5, wide, 5) + (0, wide, 0)), tuple(far + (5, wide, 5)))], conductivity=k, held=20.0),
+        ]
+        grid = [np.arange(lo, hi + 2.5, 5.0) for lo, hi in zip(case.lo, case.hi)]
+        case.hi = tuple(g[-1] for g in grid)
+        out = ah.solve(case, ag.Options(flow=False, radiation=False, edges=tuple(grid)))
+        right = power * (length - 10) * 1e-3 / (k * wide * thick * 1e-6)
+        self.assertTrue(0.95 < (out.solid_result("Hot").mean - 20.0) / right < 2.2, (out.solid_result("Hot").mean, right))
+
+    def test_a_lost_wall_is_refused_by_name(self):
+        """Should the walls ever get lost again: no result, and the body is named."""
+        size = (120.0, 80.0, 50.0)
+        case = self.case_of(size, [ag.Solid("Case", mesh=hollow_box(size, 0.5))])
+        grid = ag.Grid(*(np.arange(lo + 0.7, hi, 6.0) for lo, hi in zip(case.lo, case.hi)))
+        with self.assertRaisesRegex(ag.BadCase, "walls of Case are lost"):
+            ag.rasterize(case, grid, thin=False)
+        ag.rasterize(case, grid)
+
+    def test_a_gap_beside_a_sheet_stays_open(self):
+        """Closing walls must not close the air beside them: a sheet with a hole lets air through."""
+        case = ag.Case((0, 0, 0), (60, 60, 60))
+        case.solids = [ag.Solid("Sheet", boxes=[((0, 0, 30.2), (20, 60, 30.4)), ((40, 0, 30.2), (60, 60, 30.4))])]
+        label = ag.rasterize(case, ag.Grid(*([np.arange(0, 61, 4.0)] * 3)))[0]
+        shut = (label >= 0).any(axis=2)
+        self.assertTrue(shut[:5].all() and shut[10:].all())
+        self.assertFalse(shut[5:10].any())
+
+
 @needs_scipy
 class VentOnAWall(unittest.TestCase):
     """A vent drawn flat on a wall without a hole opens the wall, not what stands behind it."""
