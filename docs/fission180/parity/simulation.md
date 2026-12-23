@@ -443,7 +443,9 @@ the study's default mesh where nothing else is said, 2026-12-23:
 | Tube with nothing holding it: 1st twisting (Hz) | 15600 | 15610 | 0.0 % |
 
 Euler's column is a line without thickness, so a slimmer one comes nearer: pinned at both ends 2.1 % off at 20 times
-as long as thick, 0.9 % at 40 times and 0.4 % at 80 times. In the window: `sim_study_types.py`, `simres_study_types.py`.
+as long as thick, 0.9 % at 40 times and 0.4 % at 80 times. What Static Stress solves, every type solves: twelve shapes with
+holes, fillets and tubes at three mesh sizes in all five types, 180 of 180 (`sim_shapes_check.py`, by hand: half an hour);
+in 11 of the 36 meshes curved elements that turned inside out were made straight first. In the window: `sim_study_types.py`, `simres_study_types.py`.
 
 ### Known gaps
 

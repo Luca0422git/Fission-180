@@ -35,7 +35,7 @@ sink get with 15 W on the bottom and a small fan?"
 ## What works, with the proof
 
 Every number below comes from a textbook formula and from Fission 180, side by side (`sim_modes_check`, `sim_heat_check`:
-26 cases; the table is in the parity document):
+29 cases; the table is in the parity document):
 
 - **Vibration**: a bar held at one end 0.6 % off, a free bar 0.8 %, with a weight on its end 0.5 %. A finer mesh comes
   nearer (0.5 % to 0.1 %). A free part's six movements as a whole are named as such, not shown as vibrations.
@@ -44,10 +44,13 @@ Every number below comes from a textbook formula and from Fission 180, side by s
 - **Heat**: a wall, a wall of three materials, air on both sides, a cooling fin, a plate that glows its heat away, heat made
   inside: all within 0.1 %.
 - **Heat stress**: a bar held at both ends and heated by 100 °C: 240 MPa, as the formula says. A strip of two metals bends 0.4 % off.
+  A tube, hot inside and cold outside: 3.5 % off at the inner wall, 1.1 % at the outer.
 - **Around it**: undo, save and open again, Clone Study, a part inside a moved and turned component, a design in inches (°F and
   BTU), a study saved before this change (same results, still up to date).
 - **In the window**: two test walks with real clicks (`sim_study_types`, `simres_study_types`), 98 checks.
 - **AI connector**: the tools that were there take the new types (no new tool); 36 calls and a worked example are tested.
+- **Ordinary shapes**: twelve parts (tubes, a bracket, a flange, a shaft, an elbow, a box with thin walls...) at three mesh sizes
+  in all five types: 180 of 180 solved (`sim_shapes_check`, half an hour). Before, a plain tube solved in Static Stress only.
 - **Report**: every type writes its own numbers and pictures.
 - **Static Stress is as before**: its own checks were run again (228 comparisons with formulas among them), none differs.
 
