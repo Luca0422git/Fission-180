@@ -768,7 +768,7 @@ Fission 180's documentation for AI models is searchable: docs_search finds the s
 
 - `screw_hole(size, depth, head="", fit="normal")`: To cut away: a screw's way through, z = 0 up to the depth, its head sunk in at the top. Heads: "flat", "socket", "button", "hex", "pan", "low", "cheese", "flange", or none. fit: "close", "normal", "loose"
 
-- `nut_pocket(size, depth=None, room=None)`: To cut away: a hexagon nut's place on z = 0, a corner on the x axis. depth: the nut's height; room: 0.1 mm all round
+- `nut_pocket(size, depth=None, room=None)`: To cut away: a hexagon nut's place on z = 0, a corner on the x axis. depth: the nut's height; room: 0.1 mm
 
 - `gear(teeth, module, inside=False, room=0, angle=20)`: The outline of a gear, flat: .extrude(8), or .extrude(8, twist=15) for slanted teeth. module: the size of a tooth, in mm always; the diameter is teeth x module. inside=True: what is cut out of a ring for teeth inside. room: how much thinner each tooth is
 
@@ -792,7 +792,7 @@ Fission 180's documentation for AI models is searchable: docs_search finds the s
 
 - `text(words, size=10, font="plain", bold=False)`: Letters, size: height of a capital, from (0, 0) to the right. Fonts: "plain", "tech"
 
-- `.offset(distance, round=False)`: Bigger all round (+) or smaller (-). round: new corners become arcs
+- `.offset(distance, round=False)`: Bigger all round (+) or smaller (-). round: arcs at corners
 
 
 

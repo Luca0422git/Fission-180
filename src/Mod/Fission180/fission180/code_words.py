@@ -155,7 +155,7 @@ FUNCTIONS = [
          "To cut away: a screw's way through, z = 0 up to the depth, its head sunk in at the top. Heads: "
          '"flat", "socket", "button", "hex", "pan", "low", "cheese", "flange", or none. fit: "close", "normal", "loose"'),
     Word(SMALL, "nut_pocket", "size:text, depth:size=None, room:length=None", SOLID,
-         "To cut away: a hexagon nut's place on z = 0, a corner on the x axis. depth: the nut's height; room: 0.1 mm all round"),
+         "To cut away: a hexagon nut's place on z = 0, a corner on the x axis. depth: the nut's height; room: 0.1 mm"),
     Word(SMALL, "gear", "teeth:count, module:number, inside:truth=False, room:length=0, angle:angle=20", FLAT,
          "The outline of a gear, flat: .extrude(8), or .extrude(8, twist=15) for slanted teeth. module: the size of a tooth, "
          "in mm always; the diameter is teeth x module. inside=True: "
@@ -207,7 +207,7 @@ METHODS = [
          "up x and y stay x and y",
          of=(FLAT,)),
     Word(FLATS, "offset", "distance:length, round:truth=False", FLAT,
-         "Bigger all round (+) or smaller (-). round: new corners become arcs", of=(FLAT,)),
+         "Bigger all round (+) or smaller (-). round: arcs at corners", of=(FLAT,)),
     Word(PATHS, "thicken", "width:size", FLAT, "A flat strip of this width along a flat path, with round ends",
          of=(PATH,)),
     # place and repeat
