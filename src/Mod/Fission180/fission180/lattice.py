@@ -330,7 +330,10 @@ def _faces(links):
     """The faces (shapes in the design) of a link's picks; None for one that is gone."""
     import Part
 
+    from . import mesh
+
     for obj, subs in links or []:
+        place = mesh.container_placement(obj)  # (Part.getShape leaves out where the component stands)
         for sub in [subs] if isinstance(subs, str) else subs:
             if not sub.split(".")[-1].startswith("Face"):
                 continue
@@ -338,7 +341,11 @@ def _faces(links):
                 shape = Part.getShape(obj, sub, needSubElement=True)
             except Exception:
                 shape = None
-            yield shape if shape is not None and not shape.isNull() and shape.ShapeType == "Face" else None
+            if shape is None or shape.isNull() or shape.ShapeType != "Face":
+                yield None
+                continue
+            shape.Placement = place.multiply(shape.Placement)
+            yield shape
 
 
 def source_stamp(obj):

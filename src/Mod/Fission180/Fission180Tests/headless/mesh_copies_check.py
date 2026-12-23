@@ -14,6 +14,7 @@ import numpy as np
 
 from fission180 import components, instances, mesh, mesh_copies
 from Fission180Tests.headless import print_files_check as files
+from Fission180Tests.headless.flood import closed_spaces
 from Fission180Tests.headless.lattice_check import V, call
 
 _count = [0]
@@ -227,6 +228,55 @@ def check_pattern():
         App.closeDocument(doc.Name)
 
 
+def dry(obj):
+    """How many empty spaces of this mesh body water does not get into (flood.py knows nothing of lattices)."""
+    points, facets = mesh._arrays(mesh.global_mesh(obj))
+    return len([v for v in closed_spaces(points, facets, 0.1) if v > 0.1 * 6.0**3])
+
+
+def mouths(obj, axis, at):
+    """How much of the flat side of a block in the plane `axis` = `at` its holes take away (the side is 20 x 15)."""
+    points, facets = mesh._arrays(mesh.global_mesh(obj))
+    t = points.astype(float)[facets]
+    t = t[(np.abs(t[:, :, axis] - at) < 1e-3).all(axis=1)]
+    return 300.0 - 0.5 * float(np.linalg.norm(np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]), axis=1).sum())
+
+
+def check_drained():
+    """Blend Distance and Drain Holes are in the linked copies too, on the side they were picked for."""
+    doc = start("Drained")
+    try:
+        step = next(o for o in doc.Objects if mesh.kind(o) == "Lattice")
+        say("copy_component", component="Arm", dx=60)
+        say("copy_component", component="Arm", dy=60)
+        _print([dry(m) for m in ends(doc)] == [2, 2, 2], "closed all round: two dry spaces in each")
+        before = volumes(doc)[0]
+        text = say("lattice", lattice="Light", blend=0.8, drain={"diameter": 2.5, "faces": {"normal": [1, 0, 0]}})
+        now = volumes(doc)
+        want = 2 * np.pi * 1.25**2
+        _print("2 drain holes of 2.5 mm" in text and step.Blend.Value == 0.8 and len(copies(doc)) == 2
+               and near(now, [now[0]] * 3, 0.5) and now[0] < before - want and [dry(m) for m in ends(doc)] == [0, 0, 0],
+               "blended and drained: all three alike, none dry: %s" % now)
+        sides = [mouths(m, 0, x) for m, x in sorted(((m, box(m)[3]) for m in ends(doc)), key=lambda q: q[1])]
+        _print(near(sides, [want] * 3, 0.1), "two round holes in the picked side of each: %s mm2, by hand %.2f" % (
+            np.round(sides, 2), want))
+        # the original deleted: a copy takes over, and is worked out anew with its holes on that side
+        from fission180 import timeline_ops
+
+        source = part_named(doc, "Arm")
+        handed = instances.hand_over(source)
+        components.remove(doc, source)
+        instances.crown(handed)
+        for one in [o for o in doc.Objects if mesh.kind(o) == "Lattice"]:
+            one.DrainDiameter = 3.0
+        timeline_ops.recompute(doc)
+        sides = [mouths(m, 0, box(m)[3]) for m in ends(doc)]
+        _print(len(sides) == 2 and near(sides, [2 * np.pi * 1.5**2] * 2, 0.1) and [dry(m) for m in ends(doc)] == [0, 0],
+               "the original deleted, the holes made 3 mm: %s mm2, by hand %.2f" % (np.round(sides, 2), 2 * np.pi * 1.5**2))
+    finally:
+        App.closeDocument(doc.Name)
+
+
 def check_nested():
     """A component in a component: a copy of the outer one has the inner one's lattice at its place."""
     doc = App.newDocument("Nested")
@@ -288,7 +338,8 @@ def check_files():
         shutil.rmtree(folder, ignore_errors=True)
 
 
-CASES = {"files": check_files, "follow": check_follow, "later": check_later, "pattern": check_pattern, "nested": check_nested}
+CASES = {"files": check_files, "follow": check_follow, "later": check_later, "pattern": check_pattern, "nested": check_nested,
+         "drained": check_drained}
 
 
 def main(names=None):

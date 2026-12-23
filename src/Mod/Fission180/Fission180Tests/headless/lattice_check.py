@@ -209,6 +209,38 @@ def check_follow():
         shutil.rmtree(folder, ignore_errors=True)
 
 
+def check_moved():
+    """Faces picked in a component that does not stand at the design's origin (Part.getShape leaves that out)."""
+    made = []
+    for where in (App.Placement(), App.Placement(V(500, 20, -3), App.Rotation(V(1, 2, 3), 40))):
+        doc = App.newDocument("Moved")
+        try:
+            part = doc.addObject("App::Part", "Component")
+            body = solid(doc, Part.makeBox(24, 20, 16), part=part)
+            part.Placement = where
+            doc.recompute()
+            side = {tuple(round(v) for v in f.CenterOfMass): "Face%d" % (n + 1)
+                    for n, f in enumerate(Part.makeBox(24, 20, 16).Faces)}
+            low, high, right = side[12, 10, 0], side[12, 10, 16], side[24, 10, 8]
+            found = []
+            step = fill(doc, body, SkinOn=lattice.OPEN, OpenFaces=[(body, [right])])
+            found.append((mesh.problem(step), step.Mesh.CountFacets, volume(step)))
+            step.SkinOn, step.Drain, step.DrainFaces = "All Faces", True, [(body, [right])]
+            doc.recompute()
+            found.append((mesh.problem(step), lattice.facts_of(step)["holes"], volume(step)))
+            step.Drain, step.Grading, step.EndSolidity = False, lattice.FACES, 50.0
+            step.StartFaces, step.EndFaces = [(body, [low])], [(body, [high])]
+            doc.recompute()
+            found.append((mesh.problem(step), step.Mesh.CountFacets, volume(step)))
+            made.append(found)
+        finally:
+            App.closeDocument(doc.Name)
+    for what, here, there in zip(("an open face", "drain holes in a face", "denser from face to face"), *made):
+        _print(not here[0] and not there[0] and here[1] and abs(here[1] - there[1]) <= 0.01 * here[1]
+               and abs(here[2] - there[2]) < 1e-3 * here[2],
+               "%s in a component moved and turned, the same as at the origin: %s, %s" % (what, here, there))
+
+
 def check_places():
     """A component that is moved, two bodies, a mesh body, a parameter, inches."""
     doc = App.newDocument("Places")
@@ -1093,7 +1125,7 @@ def check_told():
 
 
 CASES = {
-    "print": check_print, "follow": check_follow, "places": check_places, "values": check_values,
+    "print": check_print, "follow": check_follow, "places": check_places, "moved": check_moved, "values": check_values,
     "unclean": check_unclean,
     "open": check_open, "hollow": check_hollow, "grade": check_grade, "after": check_after,
     "inches": check_inches, "blend": check_blend, "drain": check_drain,
