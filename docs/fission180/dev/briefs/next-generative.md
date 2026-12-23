@@ -36,8 +36,10 @@ reach. An outcome whose check fails, or could not be done, stays in the list mar
   are the kept ones. An outcome is an object of its own with its numbers and its mesh (0.0001 mm steps, compressed, about 0.3 MB).
 - The job: reads the design once on the window's thread, then per outcome in the background: grid (`voxelize_core`), optimizer
   (`shape_opt_core`), body (`voxel_body_core`, `voxel_solid`), check (`shape_study_check`, C's), measures. Objective "lightest": when
-  the real study finds the part weaker or much stronger than asked, the optimizer's own target is corrected by that ratio and it
-  works again (at most three times); the lightest try that passed is kept.
+  the real study finds the part weaker or much stronger than asked, the next mass is read off the answers so far. Near it (15 % of
+  the grown material) the same shape is made with its ribs evenly thicker or thinner (only body and check: its strength then rises
+  steadily with its weight); farther off the optimizer looks for the stiffest part of that mass (at most three searches and six
+  bodies in all). The lightest one that passed is kept.
 - No starting shape: the box round the kept bodies and a margin, less the avoided bodies (and a clearance).
 - Out of date: a fingerprint of everything the outcomes depend on; a changed study says so on each outcome, and they stay to look at.
 
@@ -58,7 +60,7 @@ similarity sorting; cloud. Kept bodies are held together by grown material only 
 ## Guesses (Fusion's help was read only through search results: its pages are not reachable from here)
 
 Fusion marks outcomes "Converged" or "Completed"; ours say "Meets the limits" / "Below the limits" / "Not checked", since ours are
-checked. The window's exact arrangement, the default margin (20 % of the box, at least 3 cells) and "at most three tries" are ours.
+checked. The window's exact arrangement, the default margin (20 % of the box, at least 3 cells) and the numbers of searches and bodies are ours.
 Load values 1 to 3 of the bracket were found in two public write-ups; the torsion's size is from memory of the challenge's rules.
 
 Sources (titles, Autodesk help): Design space; Specify objectives in the Generative Design workspace; Design criteria; Explore

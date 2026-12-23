@@ -27,7 +27,7 @@ class Unrestricted(_Outcome, unittest.TestCase):
 
 
 @unittest.skipUnless(_command(), "FreeCAD not given (FISSION180_FC_CMD)")
-class StiffestAndForm(_Outcome, unittest.TestCase):
+class Stiffest(_Outcome, unittest.TestCase):
     name = "stiff"
 
 
@@ -44,6 +44,11 @@ class Mill(_Outcome, unittest.TestCase):
 @unittest.skipUnless(_command(), "FreeCAD not given (FISSION180_FC_CMD)")
 class Cut(_Outcome, unittest.TestCase):
     name = "cut"
+
+
+@unittest.skipUnless(_command(), "FreeCAD not given (FISSION180_FC_CMD)")
+class TwoInOneGo(_Outcome, unittest.TestCase):
+    name = "pair"
 
 
 if __name__ == "__main__":

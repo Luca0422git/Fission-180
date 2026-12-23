@@ -104,6 +104,7 @@ OUTCOMES = {
     "print": ({"print": {"on": True, "up": ["+z"]}}, {}, ("solid",)),
     "mill": ({"mill": {"on": True, "ways": ["+z", "-z"], "tool": 6}}, {}, ("solid",)),
     "cut": ({"cut": {"on": True, "along": ["z"]}}, {}, ("solid",)),
+    "pair": ({"free": {"on": True}, "print": {"on": True, "up": ["+z"]}}, {"light": {"on": False}, "stiff": {"on": True}}, ()),
 }
 COARSE = 3500  # cubes: a try takes about a minute, and there are at most TRIES
 TRIES = 5
@@ -115,27 +116,29 @@ def one(name, cubes=COARSE, **settings):
     doc, study, left, right, away = studied(name, ways=dict({"free": {"on": False}}, **ways), **dict(goals, **settings))
     run = worked(study)
     rows = gen.rows(study)
-    check(len(rows) == len(run.tasks) == 1, "the outcome is there", "%d of %d" % (len(rows), len(run.tasks)))
+    check(len(rows) == len(run.tasks) == (2 if name == "pair" else 1), "every outcome is there", "%d of %d" % (len(rows), len(run.tasks)))
+    if len(rows) > 1:
+        best, why = core.reasons(rows)
+        check(best is not None and why, "one of them is recommended", "%s: %s" % (best, why))
     for row in rows:
         obj = looked_at(study, row, away, [left, right])
         check(row["state"] == core.MEETS, "it holds what was asked", "%s: %s" % (row["state"], row["why"]))
-        if name in ("print", "mill", "cut"):
+        if row["making"]["way"] != core.FREE:
             check(row["make"]["level"] < 2, "it can be made so", row["make"]["words"])
         for kind in kinds:
             put_into_the_design(doc, obj, kind, [left, right], away)
-        path = os.path.join(tempfile.mkdtemp(), "generative.FCStd")
-        doc.saveAs(path)
-        App.closeDocument(doc.Name)
-        doc = App.openDocument(path)
-        (again,) = gen.rows(gen.studies(doc)[0])
-        same = (again["title"], again["mass"], again["stale"]) == (row["title"], row["mass"], False)
-        check(same, "saved and opened again", "%.2f MB" % (os.path.getsize(path) / 1e6))
-        keep = os.environ.get("FISSION180_GENERATIVE_KEEP")
-        if keep:
-            import shutil
+    path = os.path.join(tempfile.mkdtemp(), "generative.FCStd")
+    doc.saveAs(path)
+    App.closeDocument(doc.Name)
+    doc = App.openDocument(path)
+    facts = [[(r["title"], r["mass"], r["stale"]) for r in some] for some in (rows, gen.rows(gen.studies(doc)[0]))]
+    check(facts[0] == facts[1] and not any(f[2] for f in facts[1]), "saved and opened again", "%.2f MB" % (os.path.getsize(path) / 1e6))
+    keep = os.environ.get("FISSION180_GENERATIVE_KEEP")
+    if keep:
+        import shutil
 
-            shutil.copy(path, keep)
-        os.remove(path)
+        shutil.copy(path, keep)
+    os.remove(path)
     print("generative real done %d" % _count[0], flush=True)
 
 
