@@ -164,7 +164,7 @@ def define_design(opens=True):
         + ("open: path is a .kicad_pro, .kicad_sch or .kicad_pcb file; the schematic, the board, the footprints and the rules "
            "come in, and the answer says what of it Fission 180 keeps but does not understand. " if opens else "")
         + "rename. Then: electronics_schematic draws the circuit, electronics_board makes the board, electronics_check checks "
-        "both, electronics_export writes the maker's files, electronics_3d puts the board into the 3D design; "
+        "both, electronics_export writes the maker's files, electronics_to_design puts the board into the 3D design; "
         "electronics_info reads what is there. Everything goes by names: parts R1, pins R1.1 or U1.VCC, nets GND.",
         schema(properties),
         extra=_extra_design,
@@ -580,6 +580,23 @@ def define_picture():
     )
 
 
+def define_3d():
+    define(
+        "electronics_to_design",
+        "3D PCB",
+        "electronics",
+        "ELECTRONICS > 3D PCB",
+        "Put the board with its parts into the 3D design as a component (outline, holes, thickness, a 3D model for each part), to "
+        "measure it, joint it and build its case round it: then move_copy, joint, shell and the other tools take it like any "
+        "component. Its underside lies on the XY plane, the board's zero on the origin, x and y as on the board. Once it is there it "
+        "follows every change of the board by itself; calling it again brings everything up to date.",
+        schema({"design": _which()}),
+        own_id=False,
+        title_fn=lambda a: "AI: 3D PCB",
+        examples=[example({}, "the board as a component")],
+    )
+
+
 # ------------------------------------------------------------------------------------------ what this copy can do
 def _there(*path):
     """Whether a part of the program is in this copy (looked at as a file: nothing is imported)."""
@@ -595,4 +612,8 @@ define_board(autoroute=_there("ecad", "autoroute.py"))
 _checks = tuple(kind for kind in ("erc", "drc") if _there("ecad", kind + ".py"))
 if _checks:
     define_check(_checks)
+if _there("electronics_pcb_draw.py") and _there("electronics_sch_draw.py"):
+    define_picture()
+if _there("electronics_board3d.py"):
+    define_3d()
 define_export(["gerber", "bom", "positions"] + (["kicad"] if _there("ecad", "kicad", "project.py") else []))

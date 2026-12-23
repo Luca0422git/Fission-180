@@ -570,7 +570,7 @@ BRIEF = {
     "electronics_export": "The files a board maker needs: gerber with drill (zip: one file), bom, positions for the machine; "
     "or the design as a KiCad project.",
     "electronics_picture": "A picture of the schematic or the board: look at your work after each arrange and before export.",
-    "electronics_3d": "The board with its parts in the 3D design; its outline from a sketch; a case round it.",
+    "electronics_to_design": "The circuit board with its parts as a component of the 3D design, for a case round it; it follows the board by itself.",
     # -- form ---------------------------------------------------------------------------------
     "create_form": "Make a free, smooth shape by pushing and pulling (Create Form, T-spline-like): "
     "mouse, handle, bottle, seat. Closed: a solid; open: a surface body. Flat, round or straight parts: "

@@ -4,6 +4,7 @@ by lists of operations (ecad/script_sch.py, ecad/script_board.py) inside electro
 none; the editors' windows follow by themselves. Needs no window."""
 
 import os
+import sys
 
 from ... import log
 from ...ecad import board_ops, netlist, parts, sch_ops, script, script_board, script_sch, units
@@ -97,10 +98,10 @@ def _opened(ctx, args):
     from ...ecad.kicad import project
 
     try:
-        design = project.open_project(path)
+        design, report = project.open_project(path)
     except (ValueError, OSError) as exc:
         raise UserError("%s could not be opened: %s" % (os.path.basename(path), exc))
-    return design, {}
+    return design, {"notes": report.notes[:40]} if report.notes else {}
 
 
 # ------------------------------------------------------------------------------------------------------ reading
@@ -473,6 +474,215 @@ def electronics_board(ctx, args):
     return json_result(report, "%s: the board is changed (one undo step)." % obj.Label)
 
 
+# ------------------------------------------------------------------------------------------------------- the checks
+@action("electronics_check")
+def electronics_check(ctx, args):
+    from ...ecad import advice, finding
+
+    obj = the_design(ctx, args.get("design"))
+    design = _elec().read(obj)
+    which, only = args.get("which", "all"), args.get("rules")
+    out, notes, found = {}, [], []
+    known = set()
+    for kind, module in (("erc", script_board.engine("erc")), ("drc", script_board.engine("drc"))):
+        if module is None:
+            continue
+        known |= set(module.SEVERITIES)
+        if which not in ("all", kind):
+            continue
+        if kind == "drc" and not design.board.footprints and which == "all":
+            notes.append("The board is empty: only the schematic was checked.")
+            continue
+        some = [rule for rule in only or () if rule in module.SEVERITIES]
+        if only and not some:
+            continue
+        got = module.check(design) if kind == "erc" else module.check(design, some or None)
+        made = [f for f in got if not some or f.rule in some]
+        found += [(kind, f) for f in made]
+        out[kind] = {"errors": sum(f.severity == "error" for f in made), "warnings": sum(f.severity != "error" for f in made)}
+        if getattr(got, "accepted", None):
+            out[kind]["accepted_before"] = len(got.accepted)
+        notes += getattr(got, "notes", [])
+    wrong = [rule for rule in only or () if rule not in known]
+    if wrong:
+        raise UserError("There is no rule %s%s." % (wrong[0], script.near(wrong[0], sorted(known))))
+    found.sort(key=lambda one: finding.LEVELS.index(one[1].severity))
+    most = args.get("limit", 40)
+    out["findings"] = [_finding(design, kind, one) for kind, one in found[:most]]
+    if len(found) > most:
+        out["more"] = len(found) - most
+    helps = {one.rule: advice.words(one.rule) for _kind, one in found[:most]}
+    out["what_helps"] = {rule: text for rule, text in helps.items() if text}
+    if notes:
+        out["notes"] = notes
+    out = {k: v for k, v in out.items() if v}
+    errors = sum(one[1].severity == "error" for one in found)
+    if not found:
+        text = "Nothing to complain about."
+    else:
+        text = "%d error%s, %d warning%s." % (errors, "s"[errors == 1:], len(found) - errors, "s"[len(found) - errors == 1:])
+    return json_result(out, text)
+
+
+def _finding(design, kind, one):
+    row = {"check": kind, "rule": one.rule, "is": one.severity, "text": one.text}
+    if one.place is not None:
+        if kind == "drc":
+            row["at"] = script_board.told(*one.place)
+        else:
+            use = next((u for u in netlist.uses(design.schematic) if u.path == one.sheet), None)
+            sheet = use.sheet if use is not None else design.schematic.sheets[design.schematic.root]
+            row["at"] = [mm(one.place[0]), mm(script_sch.paper_size(sheet)[1] - one.place[1])]
+            if use is not None and use.box is not None:
+                row["sheet"] = use.box.name
+    if one.layer:
+        row["layer"] = one.layer
+    return row
+
+
+# ------------------------------------------------------------------------------------------------- picture and 3D
+_APP = []
+
+
+def _can_paint():
+    """Texts need Qt's fonts, and those a running Qt: without a window (headless) one is started that shows nothing."""
+    from ...compat import QtCore, QtGui
+
+    there = QtCore.QCoreApplication.instance()
+    if there is None:
+        if sys.platform.startswith("linux"):
+            os.environ["QT_QPA_PLATFORM"] = "offscreen"
+        _APP.append(QtGui.QGuiApplication(["fission180"]))
+    elif not isinstance(there, QtGui.QGuiApplication):
+        raise UserError("No picture can be made here: Qt runs without its fonts.")
+
+
+@action("electronics_picture")
+def electronics_picture(ctx, args):
+    import base64
+
+    from ... import electronics_draw, electronics_pcb_draw, electronics_sch_draw
+    from ...compat import QtCore
+
+    obj = the_design(ctx, args.get("design"))
+    design = _elec().read(obj)
+    view, wide = args.get("view", "board"), args.get("width", 1200)
+    path = ctx.full_path(args["path"]) if "path" in args else None
+    if path:
+        if not path.lower().endswith(".png"):
+            path += ".png"
+        _check_overwrite(ctx, path)
+        if not os.path.isdir(os.path.dirname(path)):
+            raise UserError("There is no folder %s." % os.path.dirname(path))
+    _can_paint()
+    nets = netlist.build(design.schematic)
+    refs, chosen = _wanted(design, nets, args)
+    if view == "schematic":
+        if "layers" in args:
+            raise UserError("layers goes with view board.")
+        file = _sheet_file(nets, args.get("sheet"))
+        scene = electronics_sch_draw.sheet_scene(design, file)
+        uids = [symbol.uid for name in refs or () for use, symbol, _unit in nets.parts[name].placed if use.file == file] if refs else []
+        if refs and not uids:
+            raise UserError("%s is not on that sheet." % ", ".join(refs))
+        boxes = sch_ops.bounds(design, file)
+        box = _around([boxes.get(uid) for uid in uids]) or _around(list(boxes.values()))
+        marked = _of_nets(nets, file, chosen, design) if chosen else ()
+        image = electronics_draw.render(scene, wide, _height(wide, box or scene.bounds()), _wider(box) if box else None, chosen=marked)
+    else:
+        if "sheet" in args:
+            raise UserError("sheet goes with view schematic.")
+        board = design.board
+        for layer in args.get("layers") or ():
+            try:
+                board_ops.need_layer(board, layer)
+            except board_ops.BoardError as exc:
+                raise UserError(str(exc))
+        if not board.footprints and not board.graphics and not board.tracks:
+            raise UserError("The board is empty: place parts in the schematic first (electronics_schematic).")
+        by_name = {fp.reference: fp for fp in board.footprints}
+        missing = [r for r in refs or () if r not in by_name]
+        if missing:
+            raise UserError("%s is not on the board." % ", ".join(missing))
+        box = _around([board_ops.footprint_box(by_name[r]) for r in refs]) if refs else board_ops.bounds(design)
+        below = bool(args.get("layers")) and all(one.startswith("B.") for one in args["layers"])
+        if chosen:
+            design = _only_nets(design, chosen)
+        image = electronics_pcb_draw.render(design, wide, _height(wide, box), args.get("layers"), below, _wider(box))
+    buffer = QtCore.QBuffer()
+    buffer.open(QtCore.QIODevice.WriteOnly)
+    if not image.save(buffer, "PNG"):
+        raise UserError("The picture could not be made.")
+    data = bytes(buffer.data())
+    if path:
+        with open(path, "wb") as handle:
+            handle.write(data)
+    text = "The %s of %s, %d x %d%s." % (view, obj.Label, image.width(), image.height(), ": " + path if path else "")
+    if view == "board" and below:
+        text += " Seen from below."
+    return bridge_core.result(text, image_png_base64=base64.b64encode(data).decode("ascii"))
+
+
+def _sheet_file(nets, name):
+    for use in nets.uses:
+        if name is None or (use.box is not None and use.box.name.lower() == name.lower()) or use.file == name:
+            return use.file
+    raise UserError("There is no sheet %s%s." % (name, script.near(name, [u.box.name for u in nets.uses if u.box is not None])))
+
+
+def _around(boxes):
+    boxes = [b for b in boxes if b is not None]
+    if not boxes:
+        return None
+    return min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes)
+
+
+def _wider(box, by=3_000_000):
+    return box[0] - by, box[1] - by, box[2] + by, box[3] + by
+
+
+def _height(wide, box):
+    """The picture as high as what is on it needs."""
+    share = (box[3] - box[1] + 6e6) / max(1.0, box[2] - box[0] + 6e6) if box else 0.7
+    return int(max(wide * 0.3, min(wide * 1.4, wide * share)))
+
+
+def _of_nets(nets, file, chosen, design):
+    """The uids on the sheet of the parts whose pins are on these nets."""
+    names = {p[0] for net in chosen for p in nets.nets[net]}
+    return [symbol.uid for name in names for use, symbol, _unit in nets.parts[name].placed if use.file == file]
+
+
+def _only_nets(design, chosen):
+    """A copy whose copper is that of these nets (the parts stay)."""
+    from dataclasses import replace
+
+    board = replace(design.board)
+    board.tracks = [t for t in design.board.tracks if t.net in chosen]
+    board.vias = [v for v in design.board.vias if v.net in chosen]
+    board.zones = [z for z in design.board.zones if z.net in chosen]
+    return replace(design, board=board)
+
+
+@action("electronics_to_design")
+def electronics_to_design(ctx, args):
+    from ... import electronics_board3d
+
+    obj = the_design(ctx, args.get("design"))
+    design = _elec().read(obj)
+    if script_board.size(design) == "no outline yet":
+        raise UserError("The board has no outline yet: electronics_board outline (or arrange) draws one.")
+    try:
+        report = ctx.change(lambda: electronics_board3d.update(obj))
+    except _elec().ElectronicsError as exc:
+        raise UserError("Not done: %s" % exc)
+    board = electronics_board3d.component(obj)
+    out = {"component": board.Name, "label": board.Label, "parts": len(electronics_board3d.parts_in(board))}
+    if report.words:
+        out["notes"] = report.words
+    return json_result(out, "The board is in the 3D design%s, and follows every change from now on." % ("" if report else " already"))
+
+
 # -------------------------------------------------------------------------------------------------------- the files
 @action("electronics_export")
 def electronics_export(ctx, args):
@@ -500,7 +710,12 @@ def electronics_export(ctx, args):
         if "kicad" in what:
             from ...ecad.kicad import project
 
-            out["files"] += [os.path.relpath(p, folder) for p in _save_kicad(ctx, project, design, folder)]
+            name = project.safe_name(design.schematic.project or obj.Label)
+            _check_overwrite(ctx, [os.path.join(folder, name + end) for end in (".kicad_pro", ".kicad_sch", ".kicad_pcb")])
+            report = project.save_project(design, folder, name)
+            out["files"] += report.files
+            if report.notes:
+                out["notes"] = list(out.get("notes") or []) + report.notes
     except OSError as exc:
         raise UserError("The files could not be written into %s: %s" % (folder, exc))
     except ValueError as exc:

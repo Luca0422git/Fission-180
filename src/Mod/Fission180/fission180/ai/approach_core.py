@@ -3003,7 +3003,7 @@ def _route_electronics(text, facts, target):
         _step("electronics_check", "nothing open, no error"),
     ]
     if in_3d:
-        steps.append(_step("electronics_3d", "the board in the 3D design, for its case"))
+        steps.append(_step("electronics_to_design", "the board in the 3D design, for its case"))
     steps.append(_step("electronics_export", "the files for the board maker", when=None if order else "when it is to be ordered"))
     return {
         "goal": "a circuit and its board (ELECTRONICS workspace)",
