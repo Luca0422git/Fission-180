@@ -270,29 +270,55 @@ class _Points:
     are all of one kind of surface, each was looked at for every other (minutes for one recompute)."""
 
     def __init__(self):
-        self._of = {}
+        self._boxes, self._spots = {}, {}
+
+    def _box(self, key, face):
+        if key not in self._boxes:
+            self._boxes[key] = face.BoundBox
+        return self._boxes[key]
 
     def _spot(self, key, face):
-        if key not in self._of:
-            self._of[key] = (_inside(face), face.BoundBox)
-        return self._of[key]
+        if key not in self._spots:
+            self._spots[key] = _inside(face)
+        return self._spots[key]
 
     def over(self, key, face, other_key, other, size):
         """A point of `face` lies on `other`, or one of `other` on `face`."""
-        (a, box), (b, other_box) = self._spot(key, face), self._spot(other_key, other)
         reach = 1e-3 * size  # (a box is a little too big, never too small)
-        for spot, there, two in ((a, other_box, other), (b, box, face)):
-            if spot is None or not _near_box(there, spot, reach):
-                continue
-            if two.isInside(spot, TOL * size, True):
-                return True
+        box, other_box = self._box(key, face), self._box(other_key, other)
+        if not _boxes_meet(box, other_box, reach):
+            return False
+        for one, mine, there, two in (
+            (key, face, other_box, other), (other_key, other, box, face)
+        ):  # fmt: skip
+            spot = self._spot(one, mine)
+            if spot is not None and _near_box(there, spot, reach):
+                if two.isInside(spot, TOL * size, True):
+                    return True
         return False
 
 
+def _boxes_meet(a, b, reach):
+    return (
+        a.XMin <= b.XMax + reach and b.XMin <= a.XMax + reach
+        and a.YMin <= b.YMax + reach and b.YMin <= a.YMax + reach
+        and a.ZMin <= b.ZMax + reach and b.ZMin <= a.ZMax + reach
+    )  # fmt: skip
+
+
 def _inside(face):
-    """A point inside a face (the middle of its largest triangle, back on the surface)."""
+    """A point inside a face: the middle of its range when that is well inside, else the middle of its
+    largest triangle, back on the surface."""
     import Part
 
+    u0, u1, v0, v1 = face.ParameterRange
+    u, v, du, dv = (u0 + u1) / 2, (v0 + v1) / 2, (u1 - u0) / 20, (v1 - v0) / 20
+    try:
+        if all(face.isPartOfDomain(u + a * du, v + b * dv)
+               for a, b in ((0, 0), (1, 1), (1, -1), (-1, 1), (-1, -1))):  # fmt: skip
+            return face.valueAt(u, v)
+    except Exception:
+        pass
     points, triangles = face.tessellate(max(0.05, face.BoundBox.DiagonalLength / 50.0))
     if not triangles:
         return None

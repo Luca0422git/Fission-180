@@ -44,6 +44,17 @@ The silent ones, worst first (each was a wrong part without a word):
 6. **A reference copied to another component** took whatever face had the old number.
 7. **A sketch switched on again** (Unsuppress) could land on another face.
 8. **Undo of several drags in one step** left the later drags in place.
+9. **One red step in the middle.** After a step failed, a round or bevel behind it moved to another edge; a
+   pattern of the failed step went on cutting its holes (now it is red as well and says why); and what
+   stood on the red step from *another* body was not built again: split a clamp in two, delete the
+   counterbores, and the lower half was right while the upper half still had them.
+10. **Press Pull on one half of a split wall next to a round**: +2 mm did nothing, -2 mm moved the whole wall, both
+    without a word.
+11. **Unsuppress in another order.** Switch off three steps, switch them on again one by one, the last one
+    first: a Press Pull took hold of a corner's round, a middle plane jumped to another part, and steps you
+    had switched off by hand came on by themselves.
+12. **A corner's round deleted**: a hole sized from the *other* edges of that face landed 9 mm outside the
+    plate instead of 9 mm inside.
 
 And the loud ones (a step was red or switched off although its face was there):
 
@@ -54,6 +65,12 @@ And the loud ones (a step was red or switched off although its face was there):
   switched off.
 - **Imported bodies (STEP)**: a fillet, sketch, hole, Press Pull, shell or joint on one keeps its place when a
   Press Pull, Delete Face, Move, Split, Combine or Scale before it changes, is suppressed or dragged.
+- **Revolve** of a face about an upright edge never worked, and a Revolve "To" a corner lost the corner. Both
+  hold their face, axis and corner now like every other step.
+- Emboss on a wall that moved, a sketch on two flush faces that had become one, a round on an edge of an
+  imported body when the step before it was *deleted* (not only suppressed).
+- Delete a Split Body: the half it had made goes in the same step (it used to go a moment later as a step
+  of its own, so Ctrl+Z took two presses, and through the AI's tools it stayed for good).
 - A sketch's projected outline did not come back when the step it came from was switched on again.
 - **A hang**: Shell of a tapered box with rounded corners never ended; it takes 1.2 s now (its inside is
   80 877.0 mm3; the formula says 80 877.5).
@@ -67,16 +84,55 @@ fault the tests look for.
 
 ## What does not work
 
-@NOT@
+All of these say so in words; none is silent.
+
+- **Two flush faces that had become one** (a plate with a pad exactly as high as the plate: one top). If one
+  single edit pulls them apart *and* resizes them, a sketch on that top says it lost its face and asks.
+  I decided against a guess: half of the guesses would be wrong ones.
+- **A pattern of several steps, one of which failed**, goes red as a whole. Fusion does the same for a
+  pattern of features; it could keep the good ones.
+- **Faces of a form (sculpt) body** are found again by their place and size only, not by the patch of the cage
+  they come from. Enough for the sizes and edits tried here; not for a form that is remodelled.
+- **An imported STEP file cannot be swapped for a newer one.** Fission 180 has no such command (Derive + Update and
+  Insert linked + Get Latest do that for designs, and their steps keep their faces). Nothing to repair,
+  but something you may expect.
+- FreeCAD's own naming of faces, in its compiled code, still has the faults it had. Everything here works
+  around them in Python, so a step made by plain FreeCAD commands outside Fission 180 gets less help.
 
 ## What is next
 
-@NEXT@
+1. **The other tracks' new steps** (forms, lattices, configurations) should each get a part in
+   `Fission180Tests/headless/hard_parts_more.py`: ten lines, and the whole machine of edits runs on it.
+2. Names for the faces of a form from the patches of its cage (that closes the last piece of G-04).
+3. "Replace the file" for an imported STEP, if you want it: the finding again would work already.
 
 ## Decisions I took without asking
 
-@DECISIONS@
+- **When it is not sure, it asks.** Where two faces fit equally well, the step goes red and says so. The
+  program guessed in several of those places before.
+- **Steps you switched off by hand stay off** when another step they came with is switched on again.
+- **A pattern of a step that failed is red too**, instead of going on with copies of something that is not
+  there any more.
+- **Deleting a Split Body or a Move with Create Copy** takes the bodies it made in the same undo step.
+- **No new library, no new command, no change to FreeCAD's own files.** Old designs open as before; their steps
+  learn their faces the first time they are computed.
+- **The long search is not run on GitHub** (it takes over an hour). GitHub runs a part of it, under three
+  minutes; the whole of it is one command, written at the top of `hard_edits.py`.
 
 ## Look at it in five minutes
 
-@LOOK@
+**1. The hole that stays inside (2 minutes).**
+SOLID > CREATE > Create Sketch, click the ground plane, draw a Rectangle 100 x 60, Finish Sketch. Press `E`
+(Extrude), 10 mm, OK. Press `F` (Fillet), click *one* upright corner edge, 5 mm, OK. Create Sketch on the top
+face; draw a circle of 6 mm near the corner *opposite* the round one; press `D` and give it 9 mm to the long
+way's end edge and 8 mm to the side edge. Finish Sketch, `E`, click the circle, drag down through the plate, OK.
+Now right-click the Fillet in the timeline > **Delete**. The hole stays where it is. (Before, it jumped 18 mm,
+off the plate, and nothing was red.) One Ctrl+Z brings the round back.
+
+**2. Any order (1 minute).**
+In the same design right-click the Extrude of the hole > **Suppress Features**, then the Fillet > **Suppress
+Features**. Switch them on again in the wrong order: the hole first, then the round. Everything is as it was.
+
+**3. What a lost face looks like (1 minute).**
+Put a Fillet of 1 mm on the hole's rim. Then right-click the Extrude of the hole > **Delete**. The Fillet turns
+red; hold the mouse on it: it says that its edge is gone, where it was, and what to do. Ctrl+Z.

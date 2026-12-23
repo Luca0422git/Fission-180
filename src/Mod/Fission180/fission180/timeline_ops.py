@@ -376,12 +376,14 @@ def _what_uses_them(doc, again):
     half of a split body, a body cut with this one, a sketch beside the bodies. FreeCAD leaves out
     everything that depends on a failed step, and says so nowhere: a clamp's other half kept two
     counterbores that had been deleted (found 2026-12-23)."""
-    users = {}
+    behind = {}
     for obj in again.values():
-        users.update({u.Name: u for u in obj.InListRecursive if u.Name not in again})
+        if obj.Name not in behind:  # (else what is behind it is there as well)
+            behind.update({u.Name: u for u in obj.InListRecursive})
     users = {
-        n: u for n, u in users.items()
-        if "Shape" in u.PropertiesList and not u.TypeId.startswith("App::Link") and not is_suppressed(u)
+        n: u for n, u in behind.items()
+        if n not in again and "Shape" in u.PropertiesList and not u.TypeId.startswith("App::Link")
+        and not is_suppressed(u)
     }  # fmt: skip
     if not users:
         return
@@ -3900,13 +3902,16 @@ def references_pending(doc):
     return False
 
 
-def repair_references(doc):
+def repair_references(doc, only=None):
     """Point steps whose base changed (or whose references FreeCAD lost) at the same
-    edges/faces as before, found by geometry on their new base. True if any changed."""
+    edges/faces as before, found by geometry on their new base. True if any changed. `only`: names
+    of the steps to look at."""
+    from . import picks
+
     changed = False
     memo = _REFS.get(doc.Name, {})
     for (name, prop), (key, elements) in list(memo.items()):
-        obj = doc.getObject(name)
+        obj = doc.getObject(name) if only is None or name in only else None
         if obj is None or is_suppressed(obj):
             continue
         base = getattr(obj, "BaseFeature", None)
@@ -3941,6 +3946,8 @@ def repair_references(doc):
             # really changed them, none is found and FreeCAD's naming decides.)
             twins = _Twins(shape)
             names = [twins.name(e) or _corner_name(shape, e) for e in elements]
+            if None in names and moved:
+                names = picks.found_on(obj, prop, base) or names
             if None in names and (_is_sheet_step(obj) or (moved and prop not in REBASE_PROPS)):
                 # (the step deleted or suppressed had trimmed the edge: the whole edge again)
                 names = _names_on(base, elements, one_each=_one_each(obj, prop)) or [None]

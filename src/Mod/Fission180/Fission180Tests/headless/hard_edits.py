@@ -600,7 +600,9 @@ def deleted(part, count, only=()):
             rest = [names[n] for n in gone if n in names and doc.getObject(names[n]) is not None]
             bad = []
             if rest:
-                bad = [x for x in compare(look(bench.b), want, values["off"]) if x[0] in ("SILENT", "WORDS")]
+                # (an edge that was there before the deleted step too is kept: that is no fault)
+                bad = [x for x in compare(look(bench.b), want, values["off"])
+                       if x[0] == "WORDS" or (x[0] == "SILENT" and "lost " in x[2])]  # fmt: skip
                 timeline_ops.delete(doc, rest)
             bad += bench.compare(p)
             _say(count, part.name, "deleted " + name, "edited", bad, since)
@@ -621,18 +623,24 @@ def deleted(part, count, only=()):
 
 
 def _hole_for(b, rnd):
-    """(x, y, radius, lowest, highest) of a small hole straight down through the part as it is, somewhere
-    in the middle of a flat face that looks up; None when there is no such face."""
-    from fission180 import carried
-
+    """(x, y, radius, lowest, highest) of a small hole straight down through the part as it is, well
+    inside a flat face that looks up; None when there is no such face."""
     shape = b.doc.getObject(b.body.Name).Shape
     box = shape.BoundBox
     tops = [f for f in shape.Faces if f.Surface.TypeId == "Part::GeomPlane"
             and f.normalAt(0, 0).z > 0.999 and f.Area > 30.0]  # fmt: skip
     if not tops:
         return None
-    spot = carried._inside(rnd.choice(tops))
-    return spot.x, spot.y, 0.004 * box.DiagonalLength, box.ZMin - 5.0, box.ZMax + 5.0
+    r = 0.004 * box.DiagonalLength
+    points, triangles = rnd.choice(tops).tessellate(0.5)
+    rnd.shuffle(triangles)
+    for t in triangles:
+        a, b_, c = (points[i] for i in t)
+        rim = (b_ - a).Length + (c - b_).Length + (a - c).Length
+        if (b_ - a).cross(c - a).Length / rim > r + 0.4:  # (the circle that fits in it)
+            spot = (a * (b_ - c).Length + b_ * (c - a).Length + c * (a - b_).Length) / rim
+            return spot.x, spot.y, r, box.ZMin - 5.0, box.ZMax + 5.0
+    return None
 
 
 def between(part, count, seed, places=4):

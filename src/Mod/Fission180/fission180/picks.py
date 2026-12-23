@@ -702,6 +702,43 @@ def put_back(doc):
     return changed
 
 
+def found_on(obj, prop, base):
+    """The names on `base` (a step that was put in before `obj`) of what `obj` had picked on the step
+    before that one, in order; None when one of them cannot be told for sure."""
+    from . import refind as finder
+
+    own = curves.MEMORY in obj.PropertiesList
+    records = _in_order(obj, prop, curves.MEMORY if own else PICKS)
+    if not records or None in records:
+        return None
+    pool, names = finder.pool_of(base.Shape, base), []
+    for rec in records:
+        found = finder.find_again(pool, rec, names)
+        if found.name is None or found.why not in finder.SURE:
+            return None
+        names.append(found.name)
+    return names
+
+
+def _put_in_before(step):
+    """`step` was computed: a step put in before others with the history marker. The one right after
+    it stands on it now, but its edges and faces were still linked to the step before, and their
+    numbers read on this one: a flange went down instead of up, and the steps after it held on to
+    edges of that for good."""
+    under = getattr(step, "BaseFeature", None)
+    if under is None:
+        return
+    from . import timeline_ops
+
+    after = {
+        user.Name for user in step.InList
+        if getattr(user, "BaseFeature", None) is step
+        and any(o is under for prop in _link_props(user) for o, _sub in _picks(user, prop))
+    }  # fmt: skip
+    if after:
+        timeline_ops.repair_references(step.Document, only=after)
+
+
 def _link_again(obj):
     """A fillet, chamfer or draft that FreeCAD cannot compute although its edges are there under the
     same numbers: with the step before it deleted, the link goes to the one before that and keeps
@@ -1131,6 +1168,8 @@ class Keeper:
         """`obj` was computed, or got the shape of the step before it because it failed
         (timeline_ops): the picks of the steps on it are put right before they are computed."""
         doc = obj.Document
+        if not (_busy(doc) or operating(doc)):
+            _put_in_before(obj)
         self._look_again(obj)
         if self._pending:
             self._fix(doc, obj)

@@ -345,6 +345,34 @@ def gone():
     App.closeDocument(plate.doc.Name)
 
 
+def round_deleted():
+    """The round of a far corner deleted, then switched off: a hole sized from the other edges of the
+    top stays 9 mm inside the plate (it came to lie 9 mm outside it)."""
+    from fission180 import timeline_ops
+
+    for what, change in (("deleted", timeline_ops.delete), ("switched off", timeline_ops.suppress)):
+        plate = Plate()
+        corner = next(
+            "Edge%d" % i
+            for i, e in enumerate(plate.pad.Shape.Edges, 1)
+            if near(e.CenterOfMass.x, 0) and near(e.CenterOfMass.y, 0)
+        )
+        fillet = plate.body.newObject("PartDesign::Fillet", "Round")
+        fillet.Base, fillet.Radius = (plate.pad, [corner]), 5
+        plate.compute()
+        s = plate.sketch("Whole")
+        on = _whole(plate, s, {"right": lambda m: near(m.x, 100), "front": lambda m: near(m.y, 0)})
+        _circle(s, 91, 8, 3, [(on["right"], 9), (on["front"], 8)])
+        plate.compute()
+        change(plate.doc, [fillet.Name])
+        x, y, _z = _center(s, 0)
+        _print(near(x, 91) and near(y, 8), "a round before it %s: the hole stays inside" % what, (x, y))
+        plate.size(70, 40)
+        x, y, _z = _center(s, 0)
+        _print(near(x, 61) and near(y, 8), "...%s, and a smaller plate" % what, (x, y))
+        App.closeDocument(plate.doc.Name)
+
+
 def cut_edges():
     plate = Plate()
     plane = next(o for o in plate.body.Origin.OriginFeatures if o.Role == "YZ_Plane")
@@ -413,7 +441,8 @@ def main():
     picks.install()
     count, seed = (os.environ.get("FISSION180_SIZES", "") or "12:3").split(":")
     rng = random.Random(int(seed))
-    for case in (lambda: sides(rng, int(count)), its_place, counted, gone, cut_edges, across):
+    for case in (lambda: sides(rng, int(count)), its_place, counted, gone, round_deleted, cut_edges,
+                 across):  # fmt: skip
         try:
             case()
         except Exception as exc:

@@ -47,7 +47,9 @@ def note(sketch, prop):
         return
     from . import picks
 
-    if not picks.computing(sketch.Document):
+    # (a timeline operation projects a face again before it recomputes: once that has begun, the
+    # sizes are on other curves for a moment, and the side read then was a wrong one)
+    if not (picks.computing(sketch.Document) or picks.operating(sketch.Document)):
         return
     key = (sketch.Document.Name, sketch.Name)
     if key in _NOTED or key in _SETTLING or "Invalid" in sketch.State:
