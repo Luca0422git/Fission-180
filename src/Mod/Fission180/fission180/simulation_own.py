@@ -10,7 +10,8 @@ A type has two modules, named in MODULES:
   without the type: refuses(command), refused_item(category, family), next_step(held, pushed,
   heated), headline(done), short_headline(done), results_of(), default_result(), ... It may also have
   legend_of() (simulation_results_core's groups), FAMILIES {item family: the sentence other study
-  types refuse it with} and COMMANDS {"Fission180_Sim...": the same for a command}.
+  types refuse it with} COMMANDS {"Fission180_Sim...": the same for a command}, GROUPS (toolbar groups only its studies show)
+  and NO_GROUPS (the ones they do not).
 - its document side: make_job(study) -> an OwnJob; precheck(study, case) -> [(level, sentence)];
   and, where it needs them: fingerprint(study) -> text, clone(study, copy), browser_rows(study) ->
   [nodes of the browser, browser_core._node], show(study) -> True when it shows its results itself,
@@ -110,6 +111,26 @@ def answers(shared):
     asked.__name__, asked.__doc__ = name, shared.__doc__
     asked.shared = shared
     return asked
+
+
+def show_groups(ribbon, kind):
+    """The toolbar groups of our types (their rules' GROUPS) show in their own studies only; there, the groups it has no use
+    for (NO_GROUPS) do not."""
+    own = rules_of(kind)
+    hidden = {g for other in MODULES if other != kind for g in getattr(rules_of(other), "GROUPS", ())}
+    hidden = (hidden - set(getattr(own, "GROUPS", ()))) | set(getattr(own, "NO_GROUPS", ()))
+    changed = False
+    for widgets in (ribbon.page_groups.get("sim_setup", []), ribbon.page_groups.get("sim_results", [])):
+        for i, widget in enumerate(widgets):
+            hide = widget.group["id"] in hidden
+            if widget.isHidden() == hide:
+                continue
+            widget.setHidden(hide)
+            changed = True
+            row = widget.parentWidget().layout()
+            row.itemAt(row.indexOf(widget) + (-1 if i else 1)).widget().setHidden(hide)  # (the line beside it)
+    if changed:
+        ribbon._fit()
 
 
 def refused_command(kind, command):

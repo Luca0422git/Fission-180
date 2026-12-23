@@ -639,6 +639,10 @@ def _grey_refused(ribbon):
         name = button.property("fission180Command")
         if name and name in COMMANDS and name.startswith("Fission180_Sim"):
             button.setEnabled(not (STATE["on"] and refused(name)))
+    from . import simulation_own
+
+    study = active_study() if STATE["on"] else None
+    simulation_own.show_groups(ribbon, _sim().study_data(study)["type"] if study is not None else None)
 
 
 def light():

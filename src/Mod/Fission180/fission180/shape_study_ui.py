@@ -17,6 +17,8 @@ from .compat import QtWidgets
 def _combo(name, rows, value, changed=None):
     combo = QtWidgets.QComboBox()
     combo.setObjectName("Fission180Shape_" + name)
+    combo.setSizeAdjustPolicy(QtWidgets.QComboBox.AdjustToMinimumContentsLengthWithIcon)  # (the panel is narrow)
+    combo.setMinimumContentsLength(8)
     for key, title in rows:
         combo.addItem(title, key)
     combo.setCurrentIndex(max(combo.findData(value), 0))
@@ -98,7 +100,7 @@ class CriteriaPanel(dialogs._SimPanel):
         add("", self.weighs)
         self.safety = panels._number_field("safety", now["safety"], "number", "The check of the new part must reach this")
         self.safety.setObjectName("Fission180Shape_safety")
-        add("Safety factor wanted", self.safety)
+        add("Safety factor", self.safety)
         self.movement = _field("movement", now["movement"], "length", "No loaded place may move further", length, "No limit")
         add("May move", self.movement)
         self.thinnest = _field("thinnest", now["thinnest"], "length", "No rib or wall gets thinner than this", length)

@@ -499,7 +499,8 @@ def study_node(study, active):
         ),
         mesh,
     ]
-    children += study.get("own_rows") or []
+    if study.get("own_rows"):  # (a type with a solver of its own: no elements, no touching bodies)
+        children = [c for c in children if c["kind"] not in study.get("own_without", ())] + study["own_rows"]
     if study.get("solved"):
         results = bcore._node(
             "sim_results:" + name,

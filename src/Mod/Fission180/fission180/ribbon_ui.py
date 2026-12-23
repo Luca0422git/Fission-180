@@ -1173,7 +1173,7 @@ class RibbonWidget(QtWidgets.QWidget):
         try:
             from . import ribbon_fit
 
-            groups = self.page_groups.get(self.current_tab(), [])
+            groups = [g for g in self.page_groups.get(self.current_tab(), []) if not g.isHidden()]
             if not groups:
                 return
             room = self.pages.width()

@@ -194,6 +194,7 @@ def tree(doc):
             warn("simulation browser: %s: %s" % (study.Label, exc))
     for row in studies:  # (what a type with a solver of our own adds: simulation_own.py)
         row["own_rows"] = _own().ask(doc.getObject(row["name"]), "browser_rows") or []
+        row["own_without"] = getattr(_own().rules_of(row.get("type")), "NO_ROWS", ())
     in_study = set()
     if active is not None:
         in_study = {b.Name for b in sim.study_bodies(active)}
