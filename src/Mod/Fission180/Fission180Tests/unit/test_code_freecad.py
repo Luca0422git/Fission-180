@@ -11,6 +11,7 @@ import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MODULE = os.path.dirname(os.path.dirname(HERE))
+ALONE = True  # a line of a program has 60 seconds, and three FreeCADs run here: beside three other files that was too little
 # (the module, which of its checks, how many there are at least): each in a FreeCAD of its own, three at a time
 CHECKS = (
     ("code_check", "parts", 160), ("code_check", "examples", 75), ("code_check", "bolts", 15), ("code_check", "files,ordinary", 60),
