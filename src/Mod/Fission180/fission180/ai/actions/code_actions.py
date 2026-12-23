@@ -1,0 +1,155 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""The action of the AI tool `code_part` (fission180/ai/catalog/code_tools.py): the step the Code dialog makes
+(fission180/code_step.py), one undo step, nothing changed when the program has a mistake."""
+
+from .. import bridge_core
+from ..executor import UserError
+from . import action
+
+SHOWN = 12  # so many printed lines are told
+
+
+def _step(ctx, ident):
+    from ... import bodies, code_step
+
+    found = ctx.resolve(ident, "Code step")
+    if code_step.is_code(found):
+        return found
+    if bodies.is_body(found):  # (a body made by one Code step alone may be named instead)
+        steps = [o for o in found.Group if code_step.is_code(o)]
+        if len(steps) == 1:
+            return steps[0]
+    raise UserError("%r is not a Code step (get_timeline lists the ids)." % ident)
+
+
+def _mistake(text, result):
+    """The error in words, with the line it is on."""
+    line = result.error["line"]
+    lines = text.splitlines()
+    shown = lines[line - 1].strip() if 0 < line <= len(lines) else ""
+    return "Not done: %s%s Nothing was changed.%s" % (
+        result.message, " The line is: %s" % shown[:160] if shown else "", _printed(result))
+
+
+def _printed(result):
+    if not result.printed:
+        return ""
+    rows = ["line %d: %s" % pair for pair in result.printed[-SHOWN:]]
+    left = len(result.printed) - len(rows)
+    return " Printed%s: %s." % (" (the last %d of %d)" % (SHOWN, len(result.printed)) if left > 0 else "",
+                                "; ".join(rows))
+
+
+def _number(value):
+    return ("%.6g" % value) if isinstance(value, float) else repr(value)
+
+
+def _values(params, formulas):
+    """The values the program has now: "width = 60 mm, holes = 4"."""
+    from ...code_lang import MM
+
+    rows = []
+    for one in params:
+        value, unit = one["value"], one["unit"]
+        if one["kind"] == "length":
+            value = value / MM.get(unit, 1.0)
+        text = "%s = %s%s" % (one["name"], _number(value), " " + unit if unit else "")
+        if formulas.get(one["name"]):
+            text += " (= %s)" % formulas[one["name"]]
+        rows.append(text)
+    return " Values: %s." % ", ".join(rows) if rows else ""
+
+
+def _facts(shape):
+    from ... import mass_exact
+
+    box = shape.optimalBoundingBox(False, False)
+    pieces = len(shape.Solids)
+    return ("%d separate pieces, " % pieces if pieces > 1 else "") + "%.6g mm3, %.4g x %.4g x %.4g mm, %d faces, its lowest corner at (%s)" % (
+        mass_exact.volume(shape), box.XLength, box.YLength, box.ZLength, len(shape.Faces),
+        ", ".join("%.4g" % (round(v, 4) + 0.0) for v in (box.XMin, box.YMin, box.ZMin)))
+
+
+@action("code_part")
+def code_part(ctx, args):
+    from ... import bodies, code_run, code_step, components, primitive_bodies, timeline_ops
+
+    doc = ctx.need_doc(create=True)
+    step = _step(ctx, args["step"]) if args.get("step") else None
+    now = code_step.read(step) if step is not None else {"code": "", "values": {}, "formulas": {}}
+    text = args.get("code", now["code"])
+    given = dict(args.get("values") or {})
+
+    # a first run tells which values there are; a second one has the values given
+    result = code_run.run(text, now["values"])
+    values = dict(now["values"])
+    formulas = dict(now["formulas"])
+    if given:
+        if result.shape is None and not result.params:
+            raise UserError(_mistake(text, result))
+        try:
+            typed, tied = code_step.typed_values(doc, result.params, given)
+        except code_step.CodeStepError as exc:
+            raise UserError("Not done: %s Nothing was changed." % exc)
+        for name in typed:
+            formulas.pop(name, None)
+        values.update(typed)
+        formulas.update(tied)
+        result = code_run.run(text, values)
+    if result.shape is None:
+        raise UserError(_mistake(text, result))
+    asked = {one["name"] for one in result.params}
+    unasked = sorted(set(given) - asked)
+    values = {name: value for name, value in values.items() if name in asked}
+    formulas = {name: value for name, value in formulas.items() if name in asked}
+    if args.get("check"):
+        return bridge_core.result("The program works: %s.%s%s Nothing was made or changed (check)." % (
+            _facts(result.shape), _values(result.params, formulas), _printed(result)))
+
+    options = {}
+    if "operation" in args or step is None:
+        options["operation"] = args.get("operation", "new_body")
+    operation = options.get("operation", now.get("operation"))
+    if args.get("body"):
+        if operation not in primitive_bodies.OPERATIONS:
+            raise UserError("body is for operation join, cut and intersect.")
+        body = ctx.body_of(args["body"])
+        options["into"], options[primitive_bodies.KEY] = body.Name, [body]
+    elif step is None or "operation" in args:
+        options[primitive_bodies.KEY] = "auto"
+    if operation in ("cut", "intersect") and step is None and not bodies.solid_bodies(doc):
+        raise UserError("Not done: %s needs a solid in the design, and there is none yet." % operation)
+
+    def work():
+        try:
+            if step is None:
+                made = code_step.build(
+                    doc, text, values, formulas, options, result=result,
+                    component=components.active_component(doc), name=ctx.new_id("Code"))
+            else:
+                made = code_step.update(step, text, values, formulas, options, result)
+        except (code_step.primitives.PrimitiveError, ValueError) as exc:
+            raise UserError("Not done: %s Nothing was changed." % exc)
+        doc.recompute()
+        if "Invalid" in made.State:
+            raise UserError("Not done: %s Nothing was changed." % made.getStatusString())
+        said = code_step.problem(made)
+        if said:
+            raise UserError("Not done: %s Nothing was changed." % said)
+        name = (args.get("name") or "").strip()
+        body = code_step.owner_body(made)
+        if name and not (step is None and [o for o in body.Group if o is not made] == []):
+            label = timeline_ops.STEP_LABEL
+            setattr(made, label if label in made.PropertiesList else "Label", name)
+            ctx.named_step = True
+        return made
+
+    made = ctx.change(work)
+    text = "Done: %s. Step %r in %s. The program's part: %s." % (
+        ctx.title, made.Name, code_step.owner_body(made).Label, _facts(result.shape))
+    text += _values(result.params, formulas) + _printed(result)
+    if unasked:
+        text += " With these values the program did not ask for %s." % ", ".join(unasked)
+    if result.params and step is None:
+        text += " code_part with step %r and values changes them." % made.Name
+    return ctx.done(text, doc)

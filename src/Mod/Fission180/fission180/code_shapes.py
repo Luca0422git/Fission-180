@@ -10,6 +10,7 @@ made is a CodeError in plain words; nothing is swapped for something that works.
 No Qt. Part is imported where it is used.
 """
 
+import difflib
 import math
 
 from . import code_words as words
@@ -170,7 +171,7 @@ class Shapes:
         return Thing(a.kind, a.shape(), a.frame, sign, more)
 
     def finish(self, things):
-        """The part: one sound solid."""
+        """The part: a sound solid, or a compound of them (only a cut or a join can use several: code_step.py)."""
         thing = things[0]
         for other in things[1:]:
             thing = self.binary("+", thing, [other])
@@ -178,13 +179,9 @@ class Shapes:
         solids = [s for s in shape.Solids if s.Volume > 1e-9]
         if not solids:
             raise CodeError("The part has no volume.")
-        if len(solids) > 1:
-            raise CodeError(
-                "The part is in %d separate pieces, and one step makes one piece. Let them overlap or touch, or use a "
-                "Code step for each piece." % len(solids))
-        if not solids[0].isValid():
+        if not all(one.isValid() for one in solids):
             raise CodeError("The part came out damaged. Change a size a little, or leave out the last fillet.")
-        return solids[0]
+        return solids[0] if len(solids) == 1 else self.Part.makeCompound(solids)
 
     def _same_plane(self, a, b):
         up = a.frame.Rotation.multVec(self.V(0, 0, 1))
@@ -1057,8 +1054,9 @@ def _terms(text, what, unit=1.0):
         elif piece in known:
             found.append((turned, piece, None, None))
         else:
-            raise CodeError('%s: the word "%s" is not known. Known are: %s, z=10, x>5.' % (
-                what, piece[:30], ", ".join(known)))
+            near = difflib.get_close_matches(piece[:30], list(known), 1, 0.6)
+            raise CodeError('%s: the word "%s" is not known.%s Known are: %s, z=10, x>5.' % (
+                what, piece[:30], ' Did you mean "%s"?' % near[0] if near else "", ", ".join(known)))
         turned = False
     if turned:
         raise CodeError('%s: a word is missing after "not".' % what)

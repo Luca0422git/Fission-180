@@ -242,6 +242,7 @@ GOALS = (
     ("a gear, spur gear, gear pair", ("gear",)),
     ("a spring, helix, coil", ("coil",)),
     ("a pipe, tube along a path, wire", ("pipe", "sweep")),
+    ("a program, script, code, formula, honeycomb, grille, family of sizes, spiral", ("code_part",)),
     ("a round part, turned part, knob, shaft, revolve around an axis", ("revolve",)),
     ("a shape along a path, sweep", ("sweep",)),
     ("blend between shapes, loft, transition", ("loft",)),

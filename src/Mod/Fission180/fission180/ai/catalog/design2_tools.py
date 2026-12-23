@@ -867,6 +867,7 @@ COVERAGE = {
             "Coil": "coil",
             "Gear": "gear",
             "Pipe": "pipe",
+            "Code": "code_part",
             "Thicken": "surface (thicken)",
             "Boundary Fill": "surface (boundary_fill)",
             "Create Form": "create_form, edit_form, get_form",

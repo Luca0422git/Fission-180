@@ -810,6 +810,10 @@ def _edit_plan(ctx, args, obj):
     kind = step_kind(obj)
     changes = dict(args.get("set") or {})
     if kind is None:
+        from ... import code_step
+
+        if code_step.is_code(obj):
+            raise UserError("The code_part tool changes this step: code_part with step: %r and values or code." % obj.Name)
         raise UserError("Fission 180 cannot edit a %s step here." % obj.TypeId.split("::")[-1])
     if kind == "sketch":
         raise UserError(

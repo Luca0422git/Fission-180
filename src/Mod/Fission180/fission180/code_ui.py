@@ -1,0 +1,748 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""SOLID > CREATE > Code: the dialog of the Code step (code_step.py). Fission 180's own: Fusion has nothing like it.
+
+The program on top (code_editor.py; "Larger Window" gives it a window of its own), under it a row for each value the
+program asks for with param(), then Operation and the bodies it acts on, as in Pipe. While someone types, the program
+runs in a process of its own (code_run.Job) and nothing waits for it: the part in the view follows a moment later, and
+a mistake is said with its line. OK runs what is there now, with a progress window that Esc or Cancel stops."""
+
+import FreeCAD as App
+import FreeCADGui as Gui
+
+from . import bodies, bodies_row_ui, code_examples, code_run, code_step, code_words, commands
+from . import design_units, log, preview, primitive_bodies, primitives, ui_icon_path, warn
+from .code_editor import Editor
+from .compat import QtCore, QtWidgets
+from .primitives_ui import OPERATION_LABELS, SelectionField, _plain, combo, safe, set_combo, start
+from .taskui import DistanceField, Panel
+
+TYPED_MS = 450  # the program runs when nothing was typed for this long
+LOOK_MS = 25  # how often a run is looked at
+SLOW_S = 0.6  # a run longer than this says that it runs
+UNITS = {"length": "mm", "angle": "deg", "number": ""}
+FIRST = "Start from an example..."
+DROPPED = "The program you cancelled last"
+_LAST = {"dropped": ""}
+
+
+def first_text(doc):
+    """What a new step starts with. In an inch design the sizes are in inches."""
+    if not design_units.design_is_inch(doc):
+        return code_examples.BLANK
+    return '''# A part as a short program. Change a number and look.
+units("in")
+width = param("width", 2.5, "in")
+depth = param("depth", 1.5, "in")
+height = param("height", 0.5, "in")
+
+part = box(width, depth, height)
+part = part.fillet(0.25, "upright")
+part -= cylinder(0.375, height)
+
+make(part)
+'''
+
+
+class CodePanel(Panel):
+    title = "Code"
+    icon = "code"
+    last = None
+
+    def __init__(self, doc, feature=None):
+        super().__init__(doc, "Code" if feature is None else "Edit Code")
+        CodePanel.last = self
+        self.escape = preview.EscapeCancels(self)
+        self.undo_guard = preview.UndoCancels(self)
+        self.enter = preview.EnterFinishes(self)
+        self.target, self.editing = feature, feature is not None
+        self.body = commands.find_body() if feature is None else code_step.owner_body(feature)
+        self.values, self.formulas = {}, {}
+        self.options = dict(code_step.DEFAULTS)
+        text = first_text(doc)
+        if feature is not None:
+            now = code_step.read(feature)
+            text, self.values, self.formulas = now["code"], now["values"], now["formulas"]
+            self.options["operation"] = now["operation"]
+        self.start_text = text
+        self.result = None  # the last run that gave a part
+        self.ran = None  # (text, values) the result is of
+        self.wrong = None  # the last run, when it gave none
+        self.error = ""  # why the part could not be made a step
+        self.formula_errors = {}
+        self.job = None
+        self.rows = {}  # name -> (param, field or box)
+        self.row_key = None
+        self.dirty = False
+        self._quiet = False
+        self.window = self.words = self.observer = None
+        self._build_form(text)
+        if feature is not None:
+            try:
+                self.bodies_row.read(primitive_bodies.stored(feature, code_step.META), feature)
+            except Exception as exc:
+                warn("Code bodies: %s" % exc)
+            self._show_params(code_step.params_of(feature))
+        self._typed_timer = QtCore.QTimer(self.form)
+        self._typed_timer.setSingleShot(True)
+        self._typed_timer.timeout.connect(self._run)
+        self._look_timer = QtCore.QTimer(self.form)
+        self._look_timer.setInterval(LOOK_MS)
+        self._look_timer.timeout.connect(self._look)
+        self._watch()
+        self._run()
+
+    # -- the form -----------------------------------------------------------------------
+    def _build_form(self, text):
+        form = self.layout
+        self.examples = QtWidgets.QComboBox()
+        self.examples.setObjectName("Fission180Code_examples")
+        self.examples.addItem(FIRST)
+        for title, what, _text in code_examples.EXAMPLES:
+            self.examples.addItem(title)
+            self.examples.setItemData(self.examples.count() - 1, what, QtCore.Qt.ToolTipRole)
+        if _LAST["dropped"]:
+            self.examples.addItem(DROPPED)
+        self.examples.setToolTip("Puts another program in the box. Ctrl+Z in the box brings yours back.")
+        self.examples.activated.connect(self._example)
+        form.addRow(self.examples)
+        self.editor = Editor(text)
+        self.editor.textChanged.connect(self._typed)
+        self.editor.left.connect(self._leave_editor)
+        self.place = QtWidgets.QVBoxLayout()
+        self.place.setContentsMargins(0, 0, 0, 0)
+        self.place.addWidget(self.editor)
+        form.addRow(self.place)
+        buttons = QtWidgets.QHBoxLayout()
+        self.larger = QtWidgets.QPushButton("Larger Window")
+        self.larger.setObjectName("Fission180Code_larger")
+        self.larger.setToolTip("The program in a window of its own, beside the model")
+        self.larger.clicked.connect(self._larger)
+        self.help = QtWidgets.QPushButton("Words")
+        self.help.setObjectName("Fission180Code_words")
+        self.help.setToolTip("Every word the language has, with what it takes")
+        self.help.clicked.connect(self._help)
+        for button in (self.larger, self.help):
+            button.setAutoDefault(False)
+            buttons.addWidget(button)
+        form.addRow(buttons)
+        self.printed = QtWidgets.QLabel("")
+        self.printed.setObjectName("Fission180Code_printed")
+        self.printed.setWordWrap(True)
+        self.printed.setTextFormat(QtCore.Qt.PlainText)
+        form.addRow(self.printed)
+        self.params = QtWidgets.QWidget()
+        self.params_form = QtWidgets.QFormLayout(self.params)
+        self.params_form.setContentsMargins(0, 0, 0, 0)
+        form.addRow(self.params)
+        self.back = QtWidgets.QPushButton("Values from the Code")
+        self.back.setObjectName("Fission180Code_back")
+        self.back.setAutoDefault(False)
+        self.back.setToolTip("Every value as the program says it")
+        self.back.clicked.connect(self._values_back)
+        form.addRow(self.back)
+        self.operation = combo(OPERATION_LABELS, self.options["operation"], "Fission180Operation")
+        form.addRow("Operation", self.operation)
+        self.operation.activated.connect(self._operation_picked)
+        self.bodies_active = False
+        self.bodies_field = SelectionField(self, "bodies", "No bodies")
+        self.bodies_row = bodies_row_ui.BodiesRow(self, form, self.bodies_field, "part")
+        self._show_bodies_row()
+        self.info = QtWidgets.QLabel("")
+        self.info.setObjectName("Fission180Code_info")
+        self.info.setWordWrap(True)
+        self.info.setStyleSheet("color: #8cc4ff;")
+        form.addRow(self.info)
+        self.message.setTextFormat(QtCore.Qt.PlainText)  # (it may say what a stranger's program says)
+        self.finish_layout()
+        self._show_overridden()
+
+    @safe
+    def _example(self, index):
+        title = self.examples.itemText(index)
+        self.examples.setCurrentIndex(0)
+        if title == FIRST:
+            return
+        text = _LAST["dropped"] if title == DROPPED else code_examples.text_of(title)
+        self.values, self.formulas, self.formula_errors = {}, {}, {}
+        self.row_key = None
+        self.editor.replace_all(text)
+        self._run()
+
+    @safe
+    def _leave_editor(self):
+        """Esc in the box: the dialog has the keyboard, so the next Esc cancels it. One Esc too many does not
+        throw a program away."""
+        self.operation.setFocus()
+
+    @safe
+    def _larger(self, *_):
+        if self.window is not None:
+            self.window.close()
+            return
+        self.window = _Window(self)
+        self.window.layout().addWidget(self.editor)
+        self.larger.setText("Back into the Panel")
+        self.window.show()
+        self.editor.setFocus()
+
+    def window_closed(self):
+        window, self.window = self.window, None
+        if window is None:
+            return
+        if not self._closed:
+            self.place.addWidget(self.editor)
+            self.editor.show()
+            self.larger.setText("Larger Window")
+        window.deleteLater()
+
+    @safe
+    def _help(self, *_):
+        if self.words is None:
+            self.words = _Words(self)
+        self.words.show()
+        self.words.raise_()
+
+    # -- the program runs ----------------------------------------------------------------
+    @safe
+    def _typed(self):
+        if self._closed:
+            return
+        self.editor.set_wrong(0)
+        self._typed_timer.start(TYPED_MS)
+
+    def _wanted(self):
+        return self.editor.toPlainText(), dict(self.values)
+
+    @safe
+    def _run(self):
+        """Starts a run of what is there now; one that still runs is stopped first (its end starts the new one)."""
+        if self._closed:
+            return
+        self._typed_timer.stop()
+        if self.job is not None:
+            if (self.job.text, self.job.values) != self._wanted():
+                self.job.cancel()
+            return
+        if self.ran == self._wanted():
+            self._good()
+            return
+        self.job = code_run.Job(*self._wanted())
+        self._look_timer.start()
+        self._look()
+
+    @safe
+    def _look(self):
+        if self._closed or self.job is None:
+            self._look_timer.stop()
+            return
+        result = self.job.poll()
+        if result is None:
+            if self.job.asked is None and self.job.age() > SLOW_S:
+                line = self.job.line()
+                self.info.setText("Working%s..." % (" (line %d)" % line if line else ""))
+            return
+        self._look_timer.stop()
+        job, self.job = self.job, None
+        if (job.text, job.values) != self._wanted():
+            if not self._typed_timer.isActive():
+                self._run()
+            return
+        self._ended(result, (job.text, job.values))
+
+    def _ended(self, result, what):
+        """A run of what is there now ended."""
+        self.printed.setText("\n".join("line %d: %s" % pair for pair in result.printed[-12:]))
+        self.printed.setVisible(bool(result.printed))
+        if result.shape is None:
+            self.wrong = result
+            self.editor.set_wrong(result.error["line"])
+            if result.params or not self.rows:
+                self._show_params(result.params)
+            self.show_status()
+            return
+        self.result, self.ran, self.wrong = result, what, None
+        self.editor.set_wrong(0)
+        self._show_params(result.params)
+        self._good()
+
+    def _good(self):
+        self.wrong = None
+        self.dirty = True
+        self.schedule()
+
+    # -- the values -----------------------------------------------------------------------
+    def _show_params(self, params):
+        """A row for each value the program asks for; the rows stay while only a number in the program changes."""
+        key = [(p["name"], p["kind"], p["unit"], str(p.get("choices")), p.get("note")) for p in params]
+        if key != self.row_key:
+            self._make_rows(params)
+            self.row_key = key
+        self._quiet = True
+        try:
+            for p in params:
+                _old, field = self.rows[p["name"]]
+                self.rows[p["name"]] = (p, field)
+                self._put_value(field, p, self.values.get(p["name"], p["start"]))
+        finally:
+            self._quiet = False
+        self._show_overridden()
+
+    def _make_rows(self, params):
+        had = QtWidgets.QApplication.focusWidget()
+        while self.params_form.rowCount():
+            self.params_form.removeRow(0)
+        self.rows = {}
+        for number, p in enumerate(params):
+            name, kind = p["name"], p["kind"]
+            if p.get("choices"):
+                field = widget = QtWidgets.QComboBox()
+                for choice in p["choices"]:
+                    widget.addItem(_choice_text(choice, p, self.doc), choice)
+                widget.activated.connect(lambda _i, n=name, w=widget: self._value_typed(n, w.currentData()))
+            elif kind == "truth":
+                field = widget = QtWidgets.QCheckBox()
+                widget.toggled.connect(lambda on, n=name: self._value_typed(n, bool(on)))
+            elif kind == "text":
+                field = widget = QtWidgets.QLineEdit()
+                widget.textEdited.connect(lambda said, n=name: self._value_typed(n, str(said)))
+            else:
+                field = DistanceField(p["start"], unit=UNITS[kind], on_change=lambda *a, n=name: self._number(n))
+                widget = field.widget
+                field.input = preview.FormulaInput(self, name, field)
+            widget.setObjectName("Fission180Code_value_%d" % number)
+            if p.get("note"):
+                widget.setToolTip(p["note"])
+            label = QtWidgets.QLabel(name)
+            label.setTextFormat(QtCore.Qt.PlainText)
+            self.params_form.addRow(label, widget)
+            self.rows[name] = (p, field)
+        self.params.setVisible(bool(params))
+        for name in [n for n in self.formulas if n not in self.rows]:
+            self.formulas.pop(name)
+        if had is self.editor:
+            self.editor.setFocus()
+
+    @staticmethod
+    def _put_value(field, p, value):
+        if isinstance(field, QtWidgets.QComboBox):
+            for i in range(field.count()):
+                if field.itemData(i) == value:
+                    field.setCurrentIndex(i)
+        elif isinstance(field, QtWidgets.QCheckBox):
+            field.setChecked(bool(value))
+        elif isinstance(field, QtWidgets.QLineEdit):
+            if field.text() != value:
+                field.setText(value)
+        elif abs(field.value() - value) > 1e-9:
+            field.set_value(value)
+
+    @safe
+    def _number(self, name):
+        if not self._quiet and name in self.rows:
+            self._value_typed(name, float(self.rows[name][1].value()))
+
+    @safe
+    def _value_typed(self, name, value):
+        if self._quiet or self._closed or name not in self.rows:
+            return
+        self.formula_errors.pop(name, None)
+        start = self.rows[name][0]["start"]
+        if name not in self.formulas and code_step.same(value, start):
+            self.values.pop(name, None)  # (as the program says it: it follows the program)
+        else:
+            self.values[name] = value
+        self._show_overridden()
+        self._run()
+
+    @safe
+    def _values_back(self, *_):
+        self.values, self.formulas, self.formula_errors = {}, {}, {}
+        self._show_params([p for p, _field in self.rows.values()])
+        self._run()
+
+    def _show_overridden(self):
+        """The button that puts the program's own values back, while one is another."""
+        others = [n for n in self.values if n in self.rows]
+        self.back.setVisible(bool(others))
+        self.back.setToolTip("Every value as the program says it. Not so now: %s" % ", ".join(others))
+
+    # (preview.FormulaInput calls these)
+    def formula_typed(self, key, text, value):
+        self.formula_errors.pop(key, None)
+        self.formulas[key], self.values[key] = text, float(value)
+        self._show_overridden()
+        self._run()
+        self._again()
+
+    def formula_cleared(self, key):
+        self.formula_errors.pop(key, None)
+        if self.formulas.pop(key, None) is not None:
+            self._number(key)
+            self._again()
+
+    def formula_failed(self, key, text):
+        self.formula_errors[key] = text
+        self.show_status()
+
+    def _again(self):
+        """The step is written again (a formula came or went, the value may be the same)."""
+        self.dirty = True
+        self.schedule()
+
+    # -- operation and bodies ----------------------------------------------------------------
+    @safe
+    def _operation_picked(self, *_):
+        self.options["operation"] = self.operation.currentData()
+        self._show_bodies_row()
+        self._again()
+
+    def _show_bodies_row(self):
+        self.bodies_row.show(self.options.get("operation"), self.bodies_active, self.result is not None)
+
+    def activate(self, name):
+        self.bodies_active = name == "bodies" and not self.bodies_active
+        self.bodies_field.set_active(self.bodies_active)
+        self._show_bodies_row()
+
+    def clear_field(self, _name):
+        self.bodies_row.clear_all(self.options.get("operation"))
+        self.bodies_active = False
+        self.activate("bodies")
+        self._again()
+
+    def _watch(self):
+        panel = self
+
+        class Observer:
+            def addSelection(self, doc, obj, sub, pnt):
+                QtCore.QTimer.singleShot(30, panel._selection_changed)
+
+        self.observer = Observer()
+        Gui.Selection.addObserver(self.observer)
+
+    @safe
+    def _selection_changed(self):
+        if self._closed:
+            return
+        picked = Gui.Selection.getSelection()
+        if not picked:
+            return
+        Gui.Selection.clearSelection()
+        if self.bodies_active:
+            said = self.bodies_row.picked(picked[-1], self.options.get("operation"))
+            self.message.setText("⚠ " + said if said else "")
+            if not said:
+                self._again()
+
+    # -- the step -------------------------------------------------------------------------------
+    def _where(self):
+        home = code_step.owner_body(self.target) if self.target is not None else self.body
+        if home is None:
+            return App.Placement()
+        place = home.getGlobalPlacement()
+        return place.multiply(self.target.Place) if self.target is not None else place
+
+    def _tool(self):
+        return code_step.in_design(self.result.shape, self._where())
+
+    def _recompute(self):
+        if self._closed:
+            return
+        try:
+            if self.doc.Recomputing:
+                self._timer.start()
+                return
+            if self.dirty and self.result is not None:
+                self.dirty = False
+                self._apply()
+            preview.recompute(self.doc)
+        except Exception as exc:
+            self.error = "This part cannot be made: %s" % exc
+        self.show_status()
+
+    def _apply(self):
+        operation = self.options["operation"]
+        self.hidden_note = ""
+        try:
+            if operation in primitive_bodies.OPERATIONS:
+                self.bodies_row.update(self._tool, self.target)
+            built, refusal, self.hidden_note = bodies_row_ui.hidden_work_body(
+                self, self.body, operation, self._tool)
+            if refusal:
+                raise code_step.CodeStepError(refusal)
+            options = dict(self.options, operation=built)
+            found = self.bodies_row.for_build(operation)
+            if built == operation and found is not None:
+                options[primitive_bodies.KEY] = found
+            formulas = {n: f for n, f in self.formulas.items() if n in self.rows}
+            self.target = code_step.build(
+                self.doc, self.ran[0], self.ran[1], formulas, options, self.target, self.result)
+            self.error = ""
+        except (primitives.PrimitiveError, ValueError) as exc:
+            self.error = str(exc)
+        self.bodies_row.built(self.target)
+        self.bodies_row.show_cut(operation, bool(self.error))
+        self._show_bodies_row()
+
+    def feature(self):
+        return self.target
+
+    def show_status(self):
+        if self._closed:
+            return
+        said = self._problem()
+        self.message.setText("⚠ " + said if said else "")
+        lines = [self.hidden_note] if getattr(self, "hidden_note", "") else []
+        if self.wrong is not None and self.target is not None:
+            lines.append("The view shows the last program that worked.")
+        elif not said and self.result is not None:
+            box = self.result.shape.optimalBoundingBox(False, False)
+            lines.append("%s x %s x %s" % tuple(
+                design_units.length_text(v, self.doc) for v in (box.XLength, box.YLength, box.ZLength)))
+        self.info.setText("\n".join(lines))
+
+    def _problem(self):
+        if self.formula_errors:
+            return "%s: %s" % list(self.formula_errors.items())[0]
+        if self.wrong is not None:
+            return self.wrong.message
+        if self.error:
+            return self.error
+        if self.target is None:
+            return ""
+        return _plain(preview.failure(self.target)) or code_step.problem(self.target)
+
+    # -- the end ----------------------------------------------------------------------------------
+    def accept(self):
+        try:
+            return self._accept()
+        except Exception as exc:
+            warn("Code OK: %s" % exc)
+            self.message.setText("⚠ %s" % exc)
+            return False
+
+    def _accept(self):
+        self._timer.stop()
+        self._typed_timer.stop()
+        if self.formula_errors:
+            self.show_status()
+            return False
+        wanted = self._wanted()
+        if self.ran != wanted:
+            if self.job is not None:
+                self._look_timer.stop()
+                self.job.cancel(wait=True)
+                self.job = None
+            self._ended(code_run.run(*wanted), wanted)
+            self._timer.stop()
+        if self.wrong is not None:
+            self.show_status()
+            if self.wrong.error["line"]:
+                self.editor.show_line(self.wrong.error["line"])
+            return False
+        if self.dirty or self.target is None:
+            self.dirty = False
+            self._apply()
+        preview.recompute(self.doc)
+        if self._problem() or self.target is None:
+            self.show_status()
+            return False
+        step, self.start_text = self.target, self.editor.toPlainText()
+        self.cleanup()
+        preview.end_transaction(self.doc)
+        self._close()
+        body = code_step.owner_body(step)
+        if body is not None and body is not commands.active_body():
+            try:
+                from . import components
+
+                components.activate_result(body, step)
+            except Exception as exc:
+                warn("could not activate %s: %s" % (body.Label, exc))
+        log("Code done")
+        return True
+
+    def reject(self):
+        try:
+            self._timer.stop()
+            self.cleanup()
+            preview.end_transaction(self.doc, abort=True)
+            preview.recompute(self.doc)
+        except Exception as exc:
+            warn("Code Cancel: %s" % exc)
+        try:
+            self._close()
+        except Exception as exc:
+            warn("Code Cancel: %s" % exc)
+        return True
+
+    def cleanup(self):
+        text = self.editor.toPlainText()
+        if text != self.start_text and text.strip():
+            _LAST["dropped"] = text  # (Start from: a program lost by Cancel can be had back)
+        self._typed_timer.stop()
+        self._look_timer.stop()
+        if self.job is not None:
+            self.job.cancel()
+            self.job = None
+        if self.observer is not None:
+            Gui.Selection.removeObserver(self.observer)
+            self.observer = None
+        for guard in (self.escape, self.undo_guard, self.enter):
+            guard.remove()
+        try:
+            self.bodies_row.cleanup()
+        except Exception as exc:
+            warn("Code bodies: %s" % exc)
+        super().cleanup()
+        for window in (self.window, self.words):
+            if window is not None:
+                window.close()
+
+
+def _choice_text(choice, p, doc):
+    if p["kind"] == "length":
+        return design_units.length_text(choice, doc)
+    return "%g" % choice if isinstance(choice, float) else str(choice)
+
+
+class _Window(QtWidgets.QDialog):
+    """The program in a window of its own; closing it puts the box back into the panel."""
+
+    def __init__(self, panel):
+        super().__init__(Gui.getMainWindow())
+        self.panel = panel
+        self.setObjectName("Fission180CodeWindow")
+        self.setWindowTitle("Code")
+        self.setWindowFlags(self.windowFlags() | QtCore.Qt.Tool)
+        layout = QtWidgets.QVBoxLayout(self)
+        layout.setContentsMargins(6, 6, 6, 6)
+        self.resize(760, 640)
+
+    def reject(self):  # (Esc)
+        self.close()
+
+    def closeEvent(self, event):
+        super().closeEvent(event)
+        try:
+            self.panel.window_closed()
+        except Exception as exc:
+            warn("Code window: %s" % exc)
+
+
+class _Words(QtWidgets.QDialog):
+    """Every word of the language, from the table the interpreter itself uses. A double click puts one in."""
+
+    def __init__(self, panel):
+        super().__init__(Gui.getMainWindow())
+        self.panel = panel
+        self.setObjectName("Fission180CodeWords")
+        self.setWindowTitle("The words of the Code step")
+        self.setWindowFlags(self.windowFlags() | QtCore.Qt.Tool)
+        layout = QtWidgets.QVBoxLayout(self)
+        self.search = QtWidgets.QLineEdit()
+        self.search.setPlaceholderText("Look for a word (round, hole, wall...)")
+        self.search.textChanged.connect(self._filter)
+        layout.addWidget(self.search)
+        self.tree = QtWidgets.QTreeWidget()
+        self.tree.setHeaderHidden(True)
+        self.tree.setWordWrap(True)
+        self.tree.setIndentation(14)
+        layout.addWidget(self.tree, 3)
+        self.said = QtWidgets.QLabel("")
+        self.said.setWordWrap(True)
+        self.said.setTextFormat(QtCore.Qt.PlainText)
+        self.said.setMinimumHeight(self.fontMetrics().lineSpacing() * 7)
+        self.said.setAlignment(QtCore.Qt.AlignLeft | QtCore.Qt.AlignTop)
+        layout.addWidget(self.said)
+        self._fill()
+        self.tree.currentItemChanged.connect(self._told)
+        self.tree.itemDoubleClicked.connect(self._insert)
+        self.resize(520, 640)
+
+    def _fill(self):
+        for title, words in [("How it works", None)] + code_words.groups() + [("Which edges, which faces", None)]:
+            top = QtWidgets.QTreeWidgetItem([title])
+            self.tree.addTopLevelItem(top)
+            if words is not None:
+                rows = [(w.signature(), w.help, w.call()) for w in words]
+            elif title.startswith("How"):
+                rows = [(rule, "", "") for rule in code_words.RULES]
+            else:
+                rows = [("%s: %s" % pair, code_words.EDGE_RULE, "") for pair in code_words.EDGE_WORDS]
+            for shown, told, put in rows:
+                item = QtWidgets.QTreeWidgetItem([shown])
+                item.setToolTip(0, told or shown)
+                item.setData(0, QtCore.Qt.UserRole, (shown, told, put))
+                top.addChild(item)
+        self.tree.topLevelItem(1).setExpanded(True)
+        self.tree.topLevelItem(2).setExpanded(True)
+
+    def _filter(self, text):
+        try:
+            wanted = text.lower().split()
+            for i in range(self.tree.topLevelItemCount()):
+                top = self.tree.topLevelItem(i)
+                shown = 0
+                for j in range(top.childCount()):
+                    item = top.child(j)
+                    said = " ".join(item.data(0, QtCore.Qt.UserRole)).lower()
+                    fits = all(word in said for word in wanted)
+                    item.setHidden(not fits)
+                    shown += fits
+                top.setHidden(not shown)
+                if wanted:
+                    top.setExpanded(True)
+        except Exception as exc:
+            warn("Code words: %s" % exc)
+
+    def _told(self, item, _before=None):
+        try:
+            row = item.data(0, QtCore.Qt.UserRole) if item is not None else None
+            self.said.setText("%s\n%s" % (row[0], row[1]) if row else "")
+        except Exception as exc:
+            warn("Code words: %s" % exc)
+
+    def _insert(self, item, _column=0):
+        try:
+            row = item.data(0, QtCore.Qt.UserRole)
+            if row and row[2] and not self.panel._closed:
+                self.panel.editor.insert_word(row[2])
+        except Exception as exc:
+            warn("Code words: %s" % exc)
+
+
+def edit(step):
+    """Open the dialog on a step (timeline double-click)."""
+    try:
+        if Gui.Control.activeDialog() and not commands.finish_open_dialog():
+            return
+        if not code_step.is_code(step):
+            Gui.ActiveDocument.setEdit(step.Name)
+            return
+        Gui.Control.showDialog(CodePanel(step.Document, feature=step))
+    except Exception as exc:
+        warn("could not edit %s: %s" % (step.Label, exc))
+
+
+class CodeCommand:
+    def GetResources(self):
+        return {
+            "MenuText": "Code",
+            "ToolTip": "Code: write a part as a short program; its numbers can be changed later and other steps go on "
+            "from it (Fission 180's own)",
+            "Pixmap": ui_icon_path("code"),
+        }
+
+    def IsActive(self):
+        return True
+
+    def Activated(self):
+        try:
+            start(CodePanel)
+        except Exception as exc:
+            warn("Code failed to start: %s" % exc)
+
+
+COMMANDS = {"Fission180_Code": CodeCommand}
+EDITORS = {"Fission180::" + code_step.KIND: edit}

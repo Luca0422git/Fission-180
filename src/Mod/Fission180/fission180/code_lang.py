@@ -156,6 +156,14 @@ def is_number(value):
     return isinstance(value, (int, float)) and not isinstance(value, bool)
 
 
+# Every kind of piece a program may be made of; parse() refuses all others before anything runs.
+KINDS = frozenset(
+    "Module Expr Assign AugAssign If For While FunctionDef Return Pass Break Continue arguments arg "
+    "Constant Name List Tuple Dict UnaryOp BinOp BoolOp Compare IfExp Call keyword Attribute Subscript Slice "
+    "ListComp GeneratorExp comprehension JoinedStr FormattedValue Load Store "
+    "Add Sub Mult Div FloorDiv Mod Pow UAdd USub Not And Or Eq NotEq Lt LtE Gt GtE In NotIn Is IsNot".split())
+
+
 def parse(text, limits=None):
     """The program's tree, looked through for what the language does not have."""
     limits = limits or Limits()
@@ -175,6 +183,10 @@ def parse(text, limits=None):
         line = getattr(node, "lineno", line)
         if depth > limits.nesting:
             raise CodeError("This is nested too deep. Split it into several lines.", line)
+        kind = type(node).__name__
+        if kind not in KINDS:  # (also in a def nobody calls)
+            told = NOT_THERE.get(kind) or SIGNS.get(kind) or "%s is not part of this language" % kind.lower()
+            raise CodeError(told[:1].upper() + told[1:] + ".", line)
         for name in _names(node):
             if "__" in name:
                 raise CodeError("Names with two underscores (%s) are not allowed." % name[:40], line)
@@ -426,8 +438,8 @@ class Walker:
         if name in words.CONSTANTS:
             return words.CONSTANTS[name]
         if name in words.BY_NAME or name in words.PLAIN:
-            raise CodeError("%s is used with brackets: %s(...)." % (name, name))
-        raise CodeError("%s is not known here.%s" % (name, self._like(name, scope)))
+            raise CodeError("%s is used with brackets: %s(...)." % (name, name), node.lineno)
+        raise CodeError("%s is not known here.%s" % (name, self._like(name, scope)), node.lineno)
 
     def _like(self, name, scope):
         import difflib
@@ -1125,13 +1137,13 @@ class Walker:
     # -- numbers and lists ------------------------------------------------------------------------------
     def _plain(self, name, args, named):
         count = {"round": (1, 2), "range": (1, 3), "atan2": (2, 2), "hypot": (2, 3), "zip": (1, 9), "min": (1, 9999),
-                 "max": (1, 9999)}.get(name, (1, 1))
+                 "max": (1, 9999), "enumerate": (1, 2), "list": (0, 1)}.get(name, (1, 1))
         if not count[0] <= len(args) <= count[1]:
             raise CodeError("%s takes %s, and %d are given." % (
                 name, "one value" if count[1] == 1 else "%d to %d values" % count if count[0] != count[1]
                 else "%d values" % count[0], len(args)))
-        if name in ("min", "max", "sorted", "sum", "reversed", "enumerate", "len"):
-            values = args[0] if len(args) == 1 else args
+        if name in ("min", "max", "sorted", "sum", "reversed", "enumerate", "len", "list", "any", "all"):
+            values = args[0] if len(args) == 1 or name == "enumerate" else args
             if name == "len" and isinstance(values, dict):
                 return len(values)
             values = list(self._items(values))
@@ -1141,7 +1153,14 @@ class Walker:
             if name == "reversed":
                 return values[::-1]
             if name == "enumerate":
-                return list(enumerate(values))
+                self._all_numbers(name, args[1:])
+                first = self._whole(name, args[1]) if len(args) > 1 else 0
+                return list(enumerate(values, first))
+            if name == "list":
+                return values
+            if name in ("any", "all"):
+                found = [self._truth(one) for one in values]
+                return any(found) if name == "any" else all(found)
             if name == "sum":
                 if values and self.shapes.is_shape(values[0]):
                     raise CodeError("Shapes are joined with union([...]).")

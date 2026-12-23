@@ -36,6 +36,10 @@ PROPERTY = {
     "text": "App::PropertyString",
 }
 DEFAULTS = {"operation": "new_body"}
+PIECES = (
+    "The part is in %d separate pieces, and a new body is one piece. Let them overlap or touch, use a Code step for "
+    "each piece, or pick Cut or Join."
+)
 QUIET = 4 | 16  # hidden, and no reason to compute the step again
 
 
@@ -60,7 +64,12 @@ def value_of(step, record):
     return getattr(value, "Value", value)
 
 
-def _same(a, b):
+def sizes(step):
+    """[(property, name)] of the step's numbers, for Change Parameters."""
+    return [(one["prop"], one["name"]) for one in params_of(step) if one["kind"] in ("length", "angle", "number")]
+
+
+def same(a, b):
     if isinstance(a, (bool, str)) or isinstance(b, (bool, str)):
         return a == b
     return abs(a - b) <= 1e-9 * (1.0 + abs(b))
@@ -71,7 +80,7 @@ def values_of(step):
     from . import preview
 
     return {one["name"]: value_of(step, one) for one in params_of(step)
-            if not _same(value_of(step, one), one["start"]) or preview.formula_of(step, one["prop"])}
+            if not same(value_of(step, one), one["start"]) or preview.formula_of(step, one["prop"])}
 
 
 def formulas_of(step):
@@ -126,7 +135,7 @@ def _keep_params(step, records, values, formulas=None):
         if formulas is not None and formulas.get(one["name"], "") != formula:
             formula = formulas.get(one["name"], "")
             preview.set_formula(step, one["prop"], formula)
-        if not formula and not _same(value_of(step, one), one["value"]):
+        if not formula and not same(value_of(step, one), one["value"]):
             setattr(step, one["prop"], one["value"])
         one.pop("value")
         one.pop("line")
@@ -170,6 +179,8 @@ class CodeFeature:
             raise CodeStepError("%s needs a solid before it in the timeline." % operation.capitalize())
         tool = self.tool(obj)
         if not solid:
+            if len(tool.Solids) > 1:
+                raise CodeStepError(PIECES % len(tool.Solids))
             result = tool
         else:
             result = {"cut": base.Shape.cut, "intersect": base.Shape.common}.get(operation, base.Shape.fuse)(tool)
@@ -276,14 +287,9 @@ def typed_values(doc, params, given):
             except parameters_core.ParameterError as exc:
                 raise CodeStepError("%s: %s" % (name, exc))
             values[name] = float(read.value)
-            if not _is_plain(str(typed)):
+            if not read.plain:
                 formulas[name] = str(typed)
     return values, formulas
-
-
-def _is_plain(text):
-    """A number with or without its unit, not a formula."""
-    return re.match(r"^\s*[+-]?(\d+\.?\d*|\.\d+)\s*(mm|cm|m|in|ft|deg|\"|°)?\s*$", text) is not None
 
 
 def with_defaults(options):
@@ -320,7 +326,7 @@ def place_in(home, body):
     return App.Placement() if found.isIdentity(1e-12) else found
 
 
-def _in_design(shape, place):
+def in_design(shape, place):
     moved = shape.copy()
     if not place.isIdentity():
         moved.transformShape(place.toMatrix(), True)
@@ -361,11 +367,13 @@ def _build(doc, home, where, text, values, formulas, options, feature, result, n
     asked = options["operation"]
     operating = dict(options, operation="join" if asked == "join" else asked)
     src, found, operating = primitives.bodies_for(
-        feature, home, operating, lambda: _in_design(result.shape, where), META, "program's part")
+        feature, home, operating, lambda: in_design(result.shape, where), META, "program's part")
     if operating["operation"] == "join" and found is None and primitives.joins_nothing(
-            src, feature, _in_design(result.shape, where)):
+            src, feature, in_design(result.shape, where)):
         operating["operation"] = "new_body"  # touching nothing: a new body, as the other CREATE commands do
     operation = operating["operation"]
+    if operation in ("new_body", "new_component") and len(result.shape.Solids) > 1:
+        raise CodeStepError("line %d: %s" % (result.line, PIECES % len(result.shape.Solids)), result)
 
     def setup(step):
         CodeFeature(step)
@@ -394,6 +402,30 @@ def _build(doc, home, where, text, values, formulas, options, feature, result, n
 
     return primitives.build_step(
         feature, src, operation, TYPE, name, update, setup, prop=META, participants=found)
+
+
+def changes_nothing(step):
+    """True for a cut that takes nothing away (its values moved it off the part)."""
+    base = step.BaseFeature
+    if step.Operation != "cut" or base is None or base.Shape.isNull() or step.Shape.isNull():
+        return False
+    from . import extrude_bodies
+
+    before = base.Shape.Volume
+    return abs(before - step.Shape.Volume) <= 1e-9 * max(1.0, before) and not extrude_bodies.followers_of(step)
+
+
+def problem(step):
+    """What is wrong with a computed step that FreeCAD accepts without a word, or ""."""
+    from . import primitive_bodies
+
+    said = primitives.problem(step, "the part")
+    if not said and changes_nothing(step):
+        said = "The cut does not touch the body. Move the part into it (.move), or use Join or New Body."
+    if not said:
+        kind, reason = primitive_bodies.problem(step)
+        said = reason if kind == "error" else ""
+    return said
 
 
 def read(step):

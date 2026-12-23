@@ -54,7 +54,7 @@ def work(folder, number):
         result.shape.exportBinary(path("result-%d.bin"))
     code_run.write(path("answer-%d.json"), json.dumps({
         "error": result.error, "params": result.params, "printed": result.printed, "unit": result.unit,
-        "seconds": result.seconds}))
+        "seconds": result.seconds, "line": result.line}))
 
 
 def main():

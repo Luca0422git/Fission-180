@@ -25,6 +25,22 @@ import ast
 LANGUAGE = 1  # goes up when a program could mean another part than before (code_step's key)
 
 
+# what a call starts with (Word.call)
+CALLS = {
+    "param": 'param("width", 60, "mm")', "units": 'units("in")', "print": "print(width)", "stop": 'stop("Too thin.")',
+    "cone": "cone(20, 10, 10)", "torus": "torus(30, 5)", "slot": "slot(30, 10)", "regular_polygon":
+    "regular_polygon(6, 10, flats=True)", "helix": "helix(20, 5, 30)", "arc": "arc((5, 5), (10, 0))",
+    "move": ".move(x=10)", "scale": ".scale(1.5)", "repeat": ".repeat(4, x=10)", "offset": ".offset(1)",
+    "thicken": ".thicken(3)", "fillet": '.fillet(2, "top")', "chamfer": '.chamfer(1, "top")',
+    "shell": '.shell(2, open="top")', "repeat_round": ".repeat_round(6)",
+}
+START = {
+    "text": '"name"', "any": "10", "size": "10", "length": "10", "angle": "45", "number": "2", "count": "4",
+    "solid": "part", "shapes": "[a, b]", "path": "path", "point": "(10, 0)", "axis": '"z"',
+    "points": "[(0, 0), (20, 0), (20, 10)]",
+}
+
+
 class Arg:
     def __init__(self, name, kind, start, needed):
         self.name, self.kind, self.start, self.needed = name, kind, start, needed
@@ -49,6 +65,13 @@ class Word:
         shown = [a.shown() for a in self.args]
         if self.rest:
             shown.append("...")
+        return "%s%s(%s)" % ("." if self.of else "", self.name, ", ".join(shown))
+
+    def call(self):
+        """A call to start from: ".fillet(2, "top")"."""
+        if self.name in CALLS:
+            return CALLS[self.name]
+        shown = [START.get(a.kind, "0") for a in self.args if a.needed]
         return "%s%s(%s)" % ("." if self.of else "", self.name, ", ".join(shown))
 
 
@@ -184,7 +207,7 @@ METHODS = [
 
 # numbers, lists and texts: what the names say in Python, angles in degrees
 PLAIN = (
-    "abs min max sum round int float str len range sorted reversed enumerate zip "
+    "abs min max sum round int float str len list range sorted reversed enumerate zip any all "
     "sqrt floor ceil sin cos tan asin acos atan atan2 hypot"
 ).split()
 CONSTANTS = {"pi": 3.141592653589793}

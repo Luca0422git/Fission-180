@@ -2243,6 +2243,10 @@ def _props_of(obj):
     kind = getattr(obj, "Fission180Type", "")
     if "JointType" in obj.PropertiesList:
         return _joint_props(obj)
+    if kind == "Code":  # (the values its program asks for, by the program's names for them)
+        from . import code_step
+
+        return code_step.sizes(obj)
     if known is None:
         known = FISSION180_PROPS.get(kind)
     if known is not None:

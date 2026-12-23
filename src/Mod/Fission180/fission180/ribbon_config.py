@@ -94,6 +94,12 @@ SOLID_CREATE = group(
         item("Coil", ("Fission180_Coil", "PartDesign_AdditiveHelix"), "coil"),
         item("Gear", "Fission180_Gear", "gear"),
         item("Pipe", "Fission180_Pipe", "pipe"),
+        item(
+            "Code",
+            "Fission180_Code",
+            "code",
+            note="A part written as a short program: its numbers can be changed, later steps go on from it.",
+        ),
         SEP,
         sub(
             "Pattern",

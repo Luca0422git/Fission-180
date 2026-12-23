@@ -34,10 +34,11 @@ STATE = {"started": 0, "outside": 0, "here": 0, "ended": 0, "last_s": 0.0}  # fo
 
 
 class Result:
-    """How a run went. `shape`: the solid, or None and `error` = {"text", "line", "calls", "stopped"}."""
+    """How a run went. `shape`: the solid (a compound: several pieces), made by `line`; or None and `error` =
+    {"text", "line", "calls", "stopped"}."""
 
-    def __init__(self, shape=None, error=None, params=(), printed=(), unit="mm", seconds=0.0):
-        self.shape, self.error = shape, error
+    def __init__(self, shape=None, error=None, params=(), printed=(), unit="mm", seconds=0.0, line=0):
+        self.shape, self.error, self.line = shape, error, line
         self.params, self.printed = list(params), [tuple(one) for one in printed]
         self.unit, self.seconds = unit, seconds
 
@@ -69,7 +70,7 @@ def run_here(text, values=None, seconds=None, stop=None, told=None):
                  "line": walker.line if walker is not None else 0, "calls": [], "stopped": False}
     return Result(shape, error, [one.record() for one in walker.params] if walker else [],
                   walker.printed if walker else [], walker.unit_name if walker else "mm",
-                  time.monotonic() - started)
+                  time.monotonic() - started, walker.line if walker else 0)
 
 
 class _Outside:
@@ -189,6 +190,10 @@ class Job:
     def over(self):
         return self.result is not None
 
+    def age(self):
+        """Seconds since it began."""
+        return time.monotonic() - self.started
+
     def line(self):
         """The line it was last seen at, or 0."""
         try:
@@ -228,11 +233,12 @@ class Job:
             if said.get("error") is None:
                 shape = Part.Shape()
                 shape.importBinary(OUTSIDE.path("result-%d.bin" % self.number))
-                if len(shape.Solids) != 1:
+                if not shape.Solids:
                     raise ValueError("no solid came back")
-                shape = shape.Solids[0]
+                if len(shape.Solids) == 1:
+                    shape = shape.Solids[0]
             self.result = Result(shape, said.get("error"), said["params"], said["printed"], said["unit"],
-                                 said["seconds"])
+                                 said["seconds"], said["line"])
         except Exception as exc:
             log("code: the answer could not be read (%s)" % exc)
             return self._gone("The result could not be read (%s)." % exc, 0)
