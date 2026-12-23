@@ -261,7 +261,44 @@ def check_snaps():
     App.closeDocument(doc.Name)
 
 
-CASES = {"snaps": check_snaps, "wavy": check_wavy, "lattice_off": check_lattice_off, "fins": check_fins}
+def check_halves():
+    """A drawing of a sculpted body split in two, from above. Seen exactly from above FreeCAD never finished with these
+    two (drawing_sight.py): without the repair this case runs into the test's time limit."""
+    import gzip
+    import tempfile
+
+    import Part
+    import TechDraw
+
+    from fission180 import drawing_sight
+
+    here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    with gzip.open(os.path.join(here, "fixtures", "two_sculpted_halves.brep.gz")) as packed:
+        path = os.path.join(tempfile.mkdtemp(), "halves.brep")
+        with open(path, "wb") as plain:
+            plain.write(packed.read())
+    both = Part.Shape()
+    both.read(path)
+    doc, parts = App.newDocument("Halves"), []
+    for solid in both.Solids:
+        parts.append(doc.addObject("Part::Feature", "Half"))
+        parts[-1].Shape = solid
+    above, front = ((0, 0, 1), (1, 0, 0)), ((0, -1, 0), (1, 0, 0))
+    way = drawing_sight.look(parts, *above)
+    _print(0 < (way - App.Vector(0, 0, 1)).Length < 1e-5, "two halves from above: a hair beside it")
+    _print(tuple(drawing_sight.look(parts, *front)) == front[0] and tuple(drawing_sight.look(parts[:1], *above)) == above[0],
+           "from the front, and one half alone: exactly there")
+    boxes = [doc.addObject("Part::Box", "Box") for _ in range(2)]
+    boxes[1].Placement.Base.z = 10
+    doc.recompute()
+    _print(tuple(drawing_sight.look(boxes, *above)) == above[0], "two boxes on each other: exactly from above")
+    xs = [v.Point.x for x in TechDraw.projectEx(both, way) for v in x.Vertexes]
+    _print(len(xs) > 20 and max(abs(x) for x in xs) < 70.01, "their lines are there: %d ends, %.3f to %.3f mm" % (
+        len(xs), min(xs), max(xs)))
+    App.closeDocument(doc.Name)
+
+
+CASES = {"halves": check_halves, "snaps": check_snaps, "wavy": check_wavy, "lattice_off": check_lattice_off, "fins": check_fins}
 
 
 def main(names=None):

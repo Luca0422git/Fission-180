@@ -20,6 +20,7 @@ import math
 import FreeCAD as App
 import Part
 
+from . import kernel_offset
 from . import bodies, warn
 from . import surfmod_core as core
 from .surfmod_core import NeedsPick, SurfaceModifyError  # noqa: F401 (re-exported)
@@ -1133,7 +1134,7 @@ def _offset_face(face, d):
     normal = App.Vector(face.normalAt((u0 + u1) / 2.0, (v0 + v1) / 2.0)).normalize()
     for sign in (1.0, -1.0):
         try:
-            made = face.makeOffsetShape(sign * d, 1e-7)
+            made = kernel_offset.offset(face, sign * d, 1e-7)
         except Exception:
             continue
         if not made.Faces:

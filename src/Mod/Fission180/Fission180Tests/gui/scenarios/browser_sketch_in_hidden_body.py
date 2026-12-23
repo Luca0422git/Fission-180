@@ -8,7 +8,8 @@ the browser: the Bodies folder's eye hides both. Sketch 1's eye: the sketch show
 screen, no solid does; the browser still shows both bodies hidden. Body's eye: its solid
 comes back, the sketch stays. Body's eye again: the solid goes, the sketch stays. Sketch 1's
 eye: the sketch goes too, and Body is plainly hidden again. While the sketch shows alone, the
-mouse over Body's row shows Body's ghost (it did not: Luca, 2026-11-10).
+mouse over Body's row shows Body's ghost (it did not: Luca, 2026-11-10). Shell, Fillet and the other dialogs that
+start from the active body do not draw it either while its eye is off (they did, over the part one wanted to click).
 """
 import FreeCAD as App
 import FreeCADGui as Gui
@@ -121,6 +122,44 @@ def body_hidden_sketch_stays():
 
     h.check("Body's solid is off again", not bv.body_shown(s["body"]))
     h.check("the sketch still shows", s["sketch"].ViewObject.Visibility and s["body"].ViewObject.Visibility)
+
+
+def in_view():
+    """What a click on the middle of Body's top would find."""
+    view = h.view()
+    x, y = view.getPointOnViewport(V(5, 5, 10))
+    found = view.getObjectsInfo((int(x), int(y))) or []
+    return [i.get("Object") for i in found if i.get("Object") != s["sketch"].Name]
+
+
+def dialog(label):
+    """Steps: a command opened (it starts from the active body): what is hidden stays hidden; Esc."""
+
+    def opened():
+        Gui.Selection.clearSelection()
+        Gui.ActiveDocument.ActiveView.setActiveObject("pdbody", s["body"])
+        h.ribbon(label)
+
+    opened.done = lambda: Gui.Control.activeDialog()
+    opened.done_what = "the %s dialog" % label
+
+    def looked():
+        h.settle("the view to redraw")
+        h.check("%s opened: the hidden body is not drawn" % label, not in_view(), in_view())
+        h.press(QtCore.Qt.Key_Escape)
+
+    looked.done = lambda: not Gui.Control.activeDialog()
+    looked.done_what = "%s closed" % label
+
+    def closed():
+        from fission180 import body_visibility as bv
+
+        h.check("%s closed: still hidden" % label, not in_view() and not bv.body_shown(s["body"]), in_view())
+
+    return [opened, looked, closed]
+
+
+def sketch_off():
     h.check("Sketch 1's eye", ti.click_eye(s["sketch"].Label))
 
 
@@ -134,6 +173,9 @@ def all_hidden():
 h.run(
     "browser_sketch_in_hidden_body",
     [setup, hide_bodies, show_sketch, sketch_alone, ghost_while_sketch_shows, body_back,
-     body_hidden_sketch_stays, all_hidden],
+     body_hidden_sketch_stays]
+    + [x for one in ("Shell", "Fillet", "Chamfer", "Press Pull", "Hole", "Extrude", "Combine", "Split Body",
+                     "Rectangular Pattern", "Mirror") for x in dialog(one)]
+    + [sketch_off, all_hidden],
     paced_by="state",
 )
