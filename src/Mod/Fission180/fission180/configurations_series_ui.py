@@ -5,7 +5,7 @@ does the work; track D2)."""
 
 from . import configurations_series as cs
 from . import configurations_core as core
-from . import parameters_complete, ui_icon, warn
+from . import layout_items, parameters_complete, ui_icon, warn
 from .compat import QtCore, QtWidgets
 from .parameters_ui import ERROR_STYLE
 
@@ -146,7 +146,7 @@ class SeriesDialog(QtWidgets.QDialog):
         self.hint.setTextFormat(QtCore.Qt.PlainText)
         self.hint.setWordWrap(True)
         form.addRow("", self.hint)
-        layout.addLayout(form)
+        layout_items.add_layout(layout, form)
         self.summary = QtWidgets.QLabel("")
         self.summary.setObjectName("Fission180SeriesSummary")
         self.summary.setTextFormat(QtCore.Qt.PlainText)

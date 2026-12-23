@@ -896,8 +896,7 @@ TIPS = {
         ],
         "tips": [
             "Create Configured Design makes the table first.",
-            "Check All builds each one aside: what fails and why, volume, mass and size.",
-            "Add Series makes many at once: a range of a size, or every combination of two columns.",
+            "Add Series makes many at once; Check All builds each one aside and says what fails.",
             "Spreadsheet writes the table for Excel or LibreOffice and reads it back; what will "
             "change is listed first.",
         ],
