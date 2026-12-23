@@ -135,6 +135,41 @@ def average_terms(nodes, points, weights, at):
     return [terms(r) for r in moves], [terms(r) for r in turns]
 
 
+def conductor(ends, places, conductance, first, element, name):
+    """CalculiX lines of a bolt as a path for heat (dof 11) between two patches of nodes: a small
+    brick whose two end faces have the mean temperature of the patches. ends: two {node: weight};
+    places: the middles of the two; conductance: W/K; first, element: free numbers (8 nodes, 1
+    element). Its heat reaches the patches' nodes by their weights."""
+    axis = [b - a for a, b in zip(*places)]
+    length = math.sqrt(sum(c * c for c in axis)) or 1.0
+    axis = [c / length for c in axis]
+    side = [0.0, 0.0, 0.0]
+    side[min(range(3), key=lambda k: abs(axis[k]))] = 1.0
+    u = core.unit_vector(core._cross(axis, side))
+    v = core._cross(axis, u)
+    h = length / 10.0  # (half its width; its conductivity makes up for the size)
+    nodes, lines = [], []
+    for at in places:
+        for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+            nodes.append(tuple(at[k] + h * (a * u[k] + b * v[k]) for k in range(3)))
+    lines.append("*NODE")
+    lines += ["%d,%.13g,%.13g,%.13g" % ((first + k,) + p) for k, p in enumerate(nodes)]
+    lines += ["*ELEMENT,TYPE=C3D8,ELSET=%s" % name]
+    lines.append(",".join(str(n) for n in [element] + list(range(first, first + 8))))
+    through = conductance * 1000.0 * length / (4.0 * h * h)  # (mW/K over mm)
+    lines += ["*MATERIAL,NAME=%s" % name, "*CONDUCTIVITY", "%.13g" % through]
+    lines += ["*DENSITY", "1e-20", "*SPECIFIC HEAT", "1."]  # (it stores nothing)
+    lines += ["*SOLID SECTION,ELSET=%s,MATERIAL=%s" % (name, name)]
+    for end, weights in enumerate(ends):
+        whole = sum(weights.values())
+        for k in range(4):
+            node = first + 4 * end + k
+            shares = [(n, 11, -w / whole) for n, w in sorted(weights.items()) if w]
+            lines += equation([(node, 11, 1.0)] + shares)
+    lines += ["*INITIAL CONDITIONS,TYPE=TEMPERATURE"]
+    return lines, [first + k for k in range(8)]
+
+
 MANY_TIED = 150  # nodes: an equation over more of them is written as small sums (small_sums)
 GROUP = 12  # nodes of one such sum
 BRANCH = 8  # sums added up at a time

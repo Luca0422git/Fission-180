@@ -622,8 +622,9 @@ HEAT_UNEVEN = (
 )
 WARM_BOLT = (
     "%s is taken at %s, the middle between the faces it presses on, and grows as its material does "
-    "(%s µm/m·K). No heat flows through it."
+    "(%s µm/m·K). %s."
 )
+BOLT_HEAT = "%s flow through it, from its %s to its %s"
 TOO_COLD = (
     "More heat is taken away than can flow in: some of the model would be colder than absolute zero "
     "(-273.15 °C), which cannot be. Check the size, the sign and the unit of the heat."
