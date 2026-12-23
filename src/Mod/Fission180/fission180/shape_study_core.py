@@ -29,7 +29,8 @@ SIDES = ("+x", "-x", "+y", "-y", "+z", "-z")
 DETAILS = {"coarse": 15000, "medium": 60000, "fine": 200000}  # about so many cubes of material
 DETAIL_WORDS = {"coarse": "Coarse", "medium": "Medium", "fine": "Fine"}
 MOST_CUBES = 1200000  # (of the box round the part: more does not fit a small computer)
-LEAST_ACROSS = 3  # cubes: a rib is never thinner
+LEAST_ACROSS = 3  # cubes: a rib is about this thick at least when no thickness is asked for
+THIN_CUBES = 2  # cubes: the engine goes down to this when so little may stay that thicker ribs cannot carry it (and says so)
 KEEP_CUBES = 2.0  # how deep a held or loaded face stays when nothing is said
 DEFAULTS = {
     "goal": "stiff",
@@ -208,9 +209,9 @@ def too_coarse(volume, area, h):
     )
 
 
-def least_share(problem):
-    """The share (0..1) under which cubes this big cannot carry anything: what stays anyway, and one rib of LEAST_ACROSS cubes
-    square from what holds to the furthest load, the shortest way through the part. A real shape needs more: this is what is
+def least_share(problem, thinnest=0.0):
+    """The share (0..1) under which cubes this big cannot carry anything: what stays anyway, and one rib of `thinnest` mm
+    (0: THIN_CUBES cubes) square from what holds to the furthest load, the shortest way through the part. A real shape needs more: this is what is
     surely too little. (voxel_core.Problem; NumPy, SciPy)"""
     import numpy as np
     from scipy import ndimage
@@ -246,15 +247,16 @@ def least_share(problem):
                 break  # (a load on a piece of its own: the engine says so)
             reached, steps = wider, steps + 1
         longest = max(longest, steps)
-    return min((int((problem.keep & solid).sum()) + LEAST_ACROSS**2 * longest) / count, 1.0)
+    across = max(thinnest / grid.step, THIN_CUBES)
+    return min((int((problem.keep & solid).sum()) + across**2 * longest) / count, 1.0)
 
 
-def too_little(asked, least, h, finer_=None):
+def too_little(asked, least, h, finer_=None, thinnest=0.0):
     """The sentence for a target under least_share()."""
     return (
-        "%s %% of the weight is too little for cubes of %s mm: what has to stay and one rib of %d cubes to the loads take at "
+        "%s %% of the weight is too little for cubes of %s mm: what has to stay and one rib of %s mm to the loads take at "
         "least %d %%. Let more stay%s." % (
-            fmt(asked * 100.0, 3), fmt(h, 2), LEAST_ACROSS, math.ceil(least * 100.0),
+            fmt(asked * 100.0, 3), fmt(h, 2), fmt(max(thinnest, THIN_CUBES * h), 2), math.ceil(least * 100.0),
             ", keep less, or choose Detail: %s" % finer_.capitalize() if finer_ else " or keep less"))
 
 

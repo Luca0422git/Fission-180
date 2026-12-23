@@ -29,7 +29,7 @@ def solve(study):
     job = sim.Job(study)
     job.wait(1500)
     done = shape_study.found(study) if job.state == "done" else {}
-    words = {k: done.get(k) for k in ("text", "doubt", "estimate", "advice", "facts", "cube", "cubes")}
+    words = {k: done.get(k) for k in ("text", "doubt", "efficiency", "estimate", "advice", "facts", "cube", "cubes")}
     print("   solved: %s %s %s %s" % (job.state, job.message, job.timings, words), flush=True)
     print("   notes: %s" % sim.summary(study).get("notes"), flush=True)
     check("solved, and checked by CalculiX", bool(done) and "cases" in done["new"], done.get("text") or job.message)
@@ -578,6 +578,7 @@ def the_thin():
     # of that weight, 12 % as wide
     e = 210000.0
     plain = 500 * 100.0**3 / (3 * e * 0.12 * 20 * 40**3 / 12.0) + 500 * 100.0 / (5 / 6.0 * e / 2.6 * 0.12 * 800)
+    check("as stiff as its weight allows, about", done["efficiency"] > 0.5, done["efficiency"])
     check("not much softer than a plain bar of that weight", new["movement"] < 2.0 * plain, "%.4f, plain bar %.4f mm" % (new["movement"], plain))
     check("the verdict is the check's", (done["state"] == "good") == (new["safety"] >= 2.0), done["text"])
     solid = shape_study.solid_of(study)

@@ -70,9 +70,10 @@ class Verdict(unittest.TestCase):
         end = n[-1].ravel()
         case = vc.Case("", 1.0, end, np.tile((0, 0, 1.0), (len(end), 1)), n[0].ravel())
         problem = vc.Problem(grid, solid, keep, e=1.0, nu=0.3, density=1.0, yield_=1.0, cases=[case])
-        # both ends (36 each) and a rib of 9 through what is between (18 cubes and the step onto the far end)
-        self.assertAlmostEqual(score.least_share(problem), (72 + 9 * 19) / 720)
-        self.assertIn("at least 34 %", score.too_little(0.1, score.least_share(problem), 1.0, "medium"))
+        # both ends (36 each) and a rib of 2 x 2 through what is between (18 cubes and the step onto the far end)
+        self.assertAlmostEqual(score.least_share(problem), (72 + 4 * 19) / 720)
+        self.assertAlmostEqual(score.least_share(problem, 3.0), (72 + 9 * 19) / 720)
+        self.assertIn("at least 21 %", score.too_little(0.1, score.least_share(problem), 1.0, "medium"))
 
     def test_the_check_and_the_estimate_disagree(self):
         near = {"safety": 9.15, "movement": 0.0228}

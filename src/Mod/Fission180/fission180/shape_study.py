@@ -329,9 +329,9 @@ class ShapeJob(own.OwnJob):
         self.density = solid.astype(np.float32)
         if self.opts["goal"] == "stiff":
             asked = score.share(self.opts, self.setup.mass)
-            least = score.least_share(self.problem)
+            least = score.least_share(self.problem, self.opts["thinnest"])
             if asked < least:
-                raise SimulationError(score.too_little(asked, least, self.grid.step, score.finer(self.opts)))
+                raise SimulationError(score.too_little(asked, least, self.grid.step, score.finer(self.opts), self.opts["thinnest"]))
 
     # -- the shape
     def stage_shape(self):
@@ -469,14 +469,14 @@ class ShapeJob(own.OwnJob):
         facts = dict(self.made["facts"])
         notes = ([doubt] if doubt else []) + list(self.notes) + list(getattr(self.found, "notes", [])) + list(facts.pop("notes", []) or [])
         thin_at = [float(v) for v in (np.asarray(facts.get("thinnest_at") or (0, 0, 0)) @ np.asarray(setup.frame, float))]
-        thin = score.too_thin(facts.get("thinnest"), thin_at, max(opts["thinnest"], score.LEAST_ACROSS * self.grid.step))
+        thin = score.too_thin(facts.get("thinnest"), thin_at, opts["thinnest"] or score.THIN_CUBES * self.grid.step)
         notes += ([thin] if thin else []) + list((self.answer or {}).get("notes", []))
         shape = {
             "state": state, "text": text, "advice": advice, "body": self.body.Name, "body_label": self.body.Label,
             "original": dict(self.original or {}, mass=setup.mass, volume=setup.volume), "target": target, "new": new,
             "part": part, "wanted": opts["safety"], "criteria": opts, "material": setup.material.get("name"),
             "cube": self.grid.step, "cubes": int(self.solid.sum()), "tries": self.tries, "facts": facts,
-            "estimate": estimate, "doubt": doubt, "met": bool(self.found.met),
+            "efficiency": self.found.efficiency, "estimate": estimate, "doubt": doubt, "met": bool(self.found.met),
         }
         return {
             "solved": time.strftime("%Y-%m-%d %H:%M:%S"),
