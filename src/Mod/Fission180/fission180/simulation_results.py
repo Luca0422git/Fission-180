@@ -18,6 +18,7 @@ import FreeCAD as App
 from . import simulation, simulation_balance, warn
 from . import simulation_core as sim
 from . import simulation_results_core as core
+from . import simulation_shake_core as shake_core
 from . import simulation_studies_core as rules
 from . import simulation_time_core as time_core
 from . import simulation_setup_core as setup_core
@@ -316,6 +317,19 @@ def kind_of(study):
     return simulation.study_data(study)["type"]
 
 
+def shown_kind(study, case=None):
+    """What the results shown (or those of `case`) are shown as: the study's type, or rules.SHAKE for
+    how a part shakes at a frequency."""
+    return rules.shown_kind(kind_of(study), case or simulation.shown_case(study))
+
+
+def _shake_units(study):
+    """(length unit, how many make 1 mm, stress unit, how many make 1 MPa) of the design."""
+    length = core.design_unit("displacement", design_length_unit(study.Document))
+    stress = core.design_unit("von_mises", design_length_unit(study.Document))
+    return length, core.convert(1.0, length), stress, core.convert(1.0, stress)
+
+
 def verdict(study, lower=None, upper=None, case=None, rows=None):
     """(state, headline, [sentences]) of a study's results: the safety factor against the
     targets, or for a study without one what its frequencies, load factors or temperatures mean
@@ -331,7 +345,10 @@ def verdict(study, lower=None, upper=None, case=None, rows=None):
             doubt(study, case),
         )
         return state, head, advice + said(study, case)
-    return rules.headline(kind, dict(simulation.summary(study, case), words=said(study, case)))
+    done = dict(simulation.summary(study, case), words=said(study, case))
+    if done.get("shake"):
+        return (shake_core.state(done["shake"]), done["words"][0], done["words"][1:])
+    return rules.headline(kind, done)
 
 
 def short_verdict(study, lower, upper, case=None):
@@ -340,6 +357,9 @@ def short_verdict(study, lower, upper, case=None):
     if rules.has_safety(kind):
         return core.short_verdict(min_safety(study, case), lower, upper, doubt(study, case))
     done = simulation.summary(study, case)
+    if done.get("shake"):
+        units = _shake_units(study)[:2]
+        return shake_core.state(done["shake"]), shake_core.short(done["shake"], *units)
     if done.get("moments"):
         return "none", time_core.short(done, heat_unit(study.Document))
     return rules.short_headline(kind, dict(done, words=said(study, case)))
@@ -350,6 +370,8 @@ def said(study, case=None):
     study, the temperatures and the heat of a thermal one."""
     done = simulation.summary(study, case)
     words = [str(w) for w in done.get("words") or []]
+    if done.get("shake"):
+        return shake_core.sentences(done["shake"], *_shake_units(study)) + words
     if done.get("moments"):
         words += time_core.sentences(done, heat_unit(study.Document))
     elif done.get("heat"):
@@ -366,6 +388,8 @@ def limits(study, case=None):
     """What the study leaves out: the sentence under its results and in its report."""
     if simulation.summary(study, case).get("moments"):
         return time_core.LIMITS
+    if shown_kind(study, case) == rules.SHAKE:
+        return shake_core.LIMITS
     return core.limits(kind_of(study))
 
 
@@ -419,6 +443,73 @@ def history_at(study, data, where):
     return (fields[:, data.straight()[row]] @ weights).tolist()
 
 
+# -- how much it shakes, at any frequency ----------------------------------------------------------
+_SWINGS = {}  # (document, study, load case) -> (stamp, Swings)
+MOST_PLACES = 3000  # of the whole part that its curve looks at
+
+
+class Swings:
+    """How far the places of a shaking part swing at any frequency (the solve's modes and the push at
+    rest added up again): the numbers of Shake Curve and the AI's at_hz."""
+
+    def __init__(self, study, case):
+        import numpy as np
+
+        ids = [i for i in simulation.solved_cases(study) if rules.load_case_of(i) == case]
+        rest = rules.set_id(rules.SHAKE_PREFIX, 0, case)
+        if rest not in ids:
+            raise SimulationError(NO_SWINGS)
+        done = simulation.summary(study, rules.set_id(rules.SHAKE_PREFIX, 1, case))
+        self.hz, self.damping = done["shake"]["hz"], done["shake"]["damping"]
+        self.modes_hz = [r["hz"] for r in done["modes"]]
+        self.gains = [r["gain"] for r in done["modes"]]
+
+        def shape(i):
+            found = simulation.results(study, i)
+            if found is None:
+                raise SimulationError(DROPPED)
+            return np.asarray([(v.x, v.y, v.z) for v in found.displacements()], dtype=float)
+
+        self.rest = shape(rest)
+        self.shapes = np.array([shape(rules.mode_id(r["number"], case)) for r in done["modes"]])
+        # (the places that move the most: of each shape and of the push at rest, and some all over)
+        top = [int((f * f).sum(axis=1).argmax()) for f in list(self.shapes) + [self.rest]]
+        step = max(1, len(self.rest) // MOST_PLACES)
+        self.some = np.unique(np.concatenate([np.arange(0, len(self.rest), step), top]))
+
+    def at(self, hz, nodes=None, weights=None):
+        """How far (mm) places swing at `hz`: nodes: their numbers; weights: of one place between
+        them (then one number); None: the place that swings the most of the whole part."""
+        import numpy as np
+
+        rows = self.some if nodes is None else np.asarray(nodes)
+        fields, rest = self.shapes[:, rows], self.rest[rows]
+        if weights is not None:
+            fields = np.einsum("mnc,n->mc", fields, weights)[:, None, :]
+            rest = (np.asarray(weights) @ rest)[None, :]
+        u = shake_core.swing(fields, self.gains, rest, hz, self.modes_hz, self.damping)
+        found = shake_core.reach(u)
+        return float(found.max()) if nodes is None else found
+
+
+NO_SWINGS = (
+    "This study does not know how much the part shakes: switch on Shake at a Frequency in the Study "
+    "Settings of a Modal Frequencies study and solve it."
+)
+
+
+def swings(study, case=None):
+    """The Swings of a study solved with Shake at a Frequency (of a load case: the active one)."""
+    case = case or simulation.active_case(study)
+    key = (study.Document.Name, study.Name, case)
+    done = simulation.summary(study)
+    mark = done.get("solved"), done.get("seconds"), len(done.get("modes") or ())
+    found = _SWINGS.get(key)
+    if found is None or found[0] != mark:
+        found = _SWINGS[key] = (mark, Swings(study, case))
+    return found[1]
+
+
 def data(study, fresh=False, case=None):
     """The study's ResultData (kept until the study is solved again); raises SimulationError
     when it has no results. case: a load case's (not kept: the report draws it once)."""
@@ -438,9 +529,10 @@ def forget(doc_name=None):
     for key in list(_CACHE):
         if doc_name is None or key[0] == doc_name:
             _CACHE.pop(key, None)
-    for key in list(_HISTORY):
-        if doc_name is None or key[0] == doc_name:
-            _HISTORY.pop(key, None)
+    for kept in (_HISTORY, _SWINGS):
+        for key in list(kept):
+            if doc_name is None or key[0] == doc_name:
+                kept.pop(key, None)
 
 
 def has_results(study):
@@ -690,6 +782,7 @@ def report_data(
             if time_core.over_time(kind, settings)
             else []
         ),
+        *(shake_core.setting_rows(settings) if shake_core.shakes(kind, settings) else []),
         (
             "Contacts",
             "%s, %s mm tolerance"
@@ -757,9 +850,10 @@ def report_data(
     ]
     results = []
     stats = done.get("stats") or {}
-    for key in core.result_keys(kind):
+    shown = shown_kind(study, case)
+    for key in core.result_keys(shown):
         st = stats.get(key)
-        if not st or rules.has_modes(kind):  # (a shape has no size: the list of modes instead)
+        if not st or rules.has_modes(shown):  # (a shape has no size: the list of modes instead)
             continue
         unit = unit_of(key) if unit_of is not None else None
         if unit is None or not core.unit_ok(key, unit):
@@ -773,7 +867,7 @@ def report_data(
     length = unit_of("displacement") if unit_of is not None else None
     length = length if length and core.unit_ok("displacement", length) else "mm"
     columns, bodies_rows, _safety = core.body_table(
-        kind, body_rows(study, case), stress, length, heat
+        shown, body_rows(study, case), stress, length, heat
     )
     reaction_rows = []
     force, per = force_unit(study.Document)

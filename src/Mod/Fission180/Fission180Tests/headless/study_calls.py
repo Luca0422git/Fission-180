@@ -66,6 +66,35 @@ def _thermal(answer, run):
     return wrong or _off("the hot end", hot, data["results"]["temperature"]["max"], 0.01)
 
 
+def _swung(hz, own, rest):
+    """A mass on a spring of the lowest vibration `own`, the others as at rest (a cantilever's 97 %
+    of the end's give is its first shape: 12.36 / 3 against 4)."""
+    r = hz / own
+    first = 0.9707 * rest
+    return abs(rest - first + first / (1 - r * r + 2j * 0.05 * r))
+
+
+def _shaken(answer, run):
+    data, props = _numbers(answer), _props(run)
+    rest = 100.0 * LENGTH**3 / (3 * props["youngs_mpa"] * SOFT)
+    wrong = _off("the end at rest", rest, data["shake"]["at_rest_mm"], 0.02)
+    if wrong or data["shake"]["hz"] != 100 or data["results"]["displacement"]["unit"] != "mm":
+        return wrong or "shake %s" % data["shake"]
+    own = data["modes"][0]["hz"]
+    for hz, found in [(100, data["shake"]["swings_mm"])] + [
+        (row["hz"], row["most_mm"]) for row in data["swings"]
+    ]:
+        wrong = _off("the swing at %s Hz" % hz, _swung(hz, own, rest), found, 0.02)
+        if wrong:
+            return wrong
+    return None
+
+
+def _shaken_end(answer, run):
+    row = _numbers(answer)["points"][0]
+    return _off("the end's swing", row["values"]["displacement"], row["swings_mm"][0], 0.01)
+
+
 def _soon(answer, run):
     """20 °C steel, one end put at 100 °C: before the far end feels it, a place x from the hot end
     has erfc(x / (2 sqrt(a t))) of the difference (the thick wall of every heat textbook)."""
@@ -152,6 +181,24 @@ SESSION = [
         "args": {"mode": 1, "points": [[LENGTH, WIDTH / 2, HEIGHT / 2]]},
         "check": _shape,
     },
+    # -- ... and how much it shakes: 100 N up and down at half its lowest frequency
+    {
+        "tool": "add_load",
+        "args": {"kind": "force", "on": END, "magnitude": 100, "direction": "vector", "vector": [0, 0, 1]},
+    },
+    {
+        "tool": "study_settings",
+        "args": {"study": "Hum", "shake": {"hz": 100, "damping": 5}},
+        "contains": ["damping"],
+    },
+    {"tool": "solve_study", "args": {"study": "Hum"}, "contains": ["At 100 Hz the part swings"]},
+    {"tool": "study_results", "args": {"study": "Hum", "at_hz": [1, 150]}, "check": _shaken},
+    {
+        "tool": "study_probe",
+        "args": {"study": "Hum", "points": [[200, 10, 5]], "at_hz": [100]},
+        "check": _shaken_end,
+    },
+    {"tool": "study_results", "args": {"study": "Hum", "mode": 2}, "contains": ["shape has no size"]},
     # -- Structural Buckling
     {"tool": "create_study", "args": {"type": "buckling", "label": "Column"}},
     {"tool": "set_study_material", "args": {"body": "$types_bar", "material": "steel"}},

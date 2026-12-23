@@ -15,6 +15,7 @@ from . import bodies, log, warn
 from . import simulation_core as core
 from . import simulation_extras_core as xcore
 from . import simulation_io as sio
+from . import simulation_shake_core as shake_core
 from . import simulation_studies_core as rules
 from . import simulation_time_core as time_core
 
@@ -242,25 +243,18 @@ class Side:
             shapes.append(values[keep][:, :3])
         return shapes
 
-    def read_stresses(self, count):
-        """(background) the von Mises stress of the last `count` stress fields at self.node_ids."""
-        import numpy as np
-
+    def read_tensors(self, count):
+        """(background) the last `count` stress fields at self.node_ids: (nodes, 6) arrays of XX, YY,
+        ZZ, XY, YZ, ZX."""
         fields = sio.read_fields(
             self.base(self.job._input + ".frd"), ("STRESS",), self.job._cancelled_check
         )[-count:]
+        if len(fields) < count:
+            raise SimulationError("The solver's result file has fewer stresses than modes.")
         out = []
         for _name, _step, ids, values in fields:
             rows = {n: k for k, n in enumerate(ids)}
-            x, y, z, xy, yz, zx = values[[rows[n] for n in self.node_ids]][:, :6].T
-            out.append(
-                np.sqrt(
-                    0.5 * ((x - y) ** 2 + (y - z) ** 2 + (z - x) ** 2)
-                    + 3.0 * (xy * xy + yz * yz + zx * zx)
-                )
-            )
-        if len(out) < count:
-            raise SimulationError("The solver's result file has fewer stresses than modes.")
+            out.append(values[[rows[n] for n in self.node_ids]][:, :6])
         return out
 
     def result_objects(self, sets):
@@ -314,7 +308,10 @@ class Side:
                         if not k % SLICE_ITEMS:
                             yield
                     result.DisplacementVectors = vectors
-                    result.DisplacementLengths = ((row["vectors"] ** 2).sum(axis=1) ** 0.5).tolist()
+                    lengths = row.get("lengths")  # (a swing's reach is not that of one moment)
+                    if lengths is None:
+                        lengths = (row["vectors"] ** 2).sum(axis=1) ** 0.5
+                    result.DisplacementLengths = lengths.tolist()
                     yield
                 for name, values in (row.get("columns") or {}).items():
                     if name not in result.PropertiesList:
@@ -407,6 +404,15 @@ class Side:
         return out
 
 
+def von_mises(tensor):
+    """The von Mises stress of a (places, 6) array (Side.read_tensors)."""
+    import numpy as np
+
+    x, y, z, xy, yz, zx = tensor.T
+    bent = 0.5 * ((x - y) ** 2 + (y - z) ** 2 + (z - x) ** 2)
+    return np.sqrt(bent + 3.0 * (xy * xy + yz * yz + zx * zx))
+
+
 def shape_stats(side, shape):
     import numpy as np
 
@@ -418,6 +424,9 @@ def shape_stats(side, shape):
             "mode_z": shape[:, 2],
         }
     )
+
+
+_BIG = ("shape", "stress", "raw", "tensor", "top")  # (of a mode's row: not in the summary)
 
 
 class _Modes(Side):
@@ -460,7 +469,7 @@ class _Modes(Side):
                 "stats": shape_stats(self, shape),
                 "bodies": self.body_rows(lambda at, v=sizes: {"mode_max": float(v[at].max())}),
             }
-            rows.append({k: v for k, v in row.items() if k not in ("shape", "stress")})
+            rows.append({k: v for k, v in row.items() if k not in _BIG})
             yield
         labels = {rules.mode_id(r["number"], case): rules.mode_label(kind, r) for r in rows}
         self.part = {
@@ -495,6 +504,15 @@ class Modal(_Modes):
         self.stresses = core.adaptive_plan(opts["adaptive"]) is not None
         self.masses = []  # [(label, tonnes, place, [nodes], [weights])] of the point masses
         self.deck = None
+        self.shaking, self.phase = None, "modes"
+        if shake_core.shakes(self.kind, opts):
+            self._shakes()
+
+    def _shakes(self):
+        from . import simulation_shake
+
+        self.shaking = simulation_shake.Shaking(self)
+        self.low = self.high = 0.0  # (every vibration counts: shake_core.RANGE_LEFT_OUT)
 
     def cards(self, cards):
         super().cards(cards)
@@ -520,12 +538,32 @@ class Modal(_Modes):
         if not cards["held"]:
             # (nothing holds it: six of its modes are the whole part moving)
             self.solving = min(self.asked + 6, rules.MOST_MODES)
+        if self.shaking is not None:
+            self.shaking.loads(mesh)
 
     def write(self, path, plain, materials, faces, gravity, extra):
         self.deck = (plain, materials, faces, gravity, extra)
+        if self.shaking is not None:
+            self.shaking.make_push(plain, materials, faces)
         self._write(path)
 
     def _write(self, path):
+        """The input that finds the modes."""
+        solving = self.solving
+        stresses = self.stresses or self.shaking is not None
+
+        def last(f, preloaded, held):
+            f.write("*STEP, %sINC=2000\n" % ("PERTURBATION, " if preloaded else ""))
+            f.write("*FREQUENCY\n%d\n" % solving)
+            if held:
+                f.write("\n".join(held) + "\n")
+            f.write("*NODE FILE\nU\n%s*END STEP\n" % ("*EL FILE\nS\n" if stresses else ""))
+
+        self.write_deck(path, last)
+
+    def write_deck(self, path, last):
+        """The model, with Compute Preloaded Modes the loads on it, then last(file, whether there
+        was such a step, the *BOUNDARY lines it needs)."""
         plain, materials, faces, gravity, extra = self.deck
         extra = dict(extra)
         extra["density"] = True
@@ -546,22 +584,13 @@ class Modal(_Modes):
         extra["loads"] = loads
         spc = extra.get("spc") or {}
         still = {n: {dof: 0.0 for dof in row} for n, row in spc.items()}
-        solving = self.solving
 
         def steps(f):
             if self.preload:
                 quiet = dict(extra, print="", step="")
                 held = sio._boundary(spc, extra)
                 sio._step(f, quiet, held, sio._cloads(extra), round_faces, gravity)
-                f.write("*STEP, PERTURBATION, INC=2000\n")
-            else:
-                f.write("*STEP, INC=2000\n")
-            f.write("*FREQUENCY\n%d\n" % solving)
-            if not self.preload:
-                held = sio._boundary(still, extra)
-                if held:
-                    f.write("\n".join(held) + "\n")
-            f.write("*NODE FILE\nU\n%s*END STEP\n" % ("*EL FILE\nS\n" if self.stresses else ""))
+            last(f, self.preload, [] if self.preload else sio._boundary(still, extra))
 
         extra["write_steps"] = steps
         sio.write_input(path, plain, materials, [], None, extra, self.job._cancelled_check)
@@ -597,7 +626,7 @@ class Modal(_Modes):
 
     def solved(self):
         job = self.job
-        if not self.ran_well():
+        if not self.ran_well(".frd" if self.phase == "rest" else ".dat"):
             if "requested eigenvalue" in (job._output or "").lower() and self.solving > 1:
                 self.solving = max(self.solving // 2, 1)  # (a very small mesh has few modes)
                 self.asked = min(self.asked, self.solving)
@@ -605,9 +634,18 @@ class Modal(_Modes):
                 return True
             return self.failed()
         job.stage, job.message = "results", "Reading the modes"
+        if self.phase == "rest":
+            job._background_call(self._read_rest, "results")
+            return True
         job._curved_note()
         job._background_call(self._read, "results")
         return True
+
+    def _read_rest(self):
+        """The push at rest is solved: the swinging from it and the modes."""
+        self.shaking.read_rest()
+        self.shaking.work_out(self.sets)
+        self.ready = True
 
     def _read(self):
         import numpy as np
@@ -616,7 +654,10 @@ class Modal(_Modes):
         found = rules.frequency_rows(text)
         masses, total = rules.effective_masses(text)
         shapes = self.read_shapes(len(found))
-        stresses = self.read_stresses(len(found)) if self.stresses else [None] * len(found)
+        count = len(found)
+        tensors = [None] * count
+        if self.stresses or self.shaking is not None:
+            tensors = self.read_tensors(count)
         plain = self.job._plain
         at = {n: k for k, n in enumerate(self.node_ids)}
         points = np.array([plain.nodes[n] for n in self.node_ids], dtype=float).reshape(-1, 3)
@@ -625,8 +666,12 @@ class Modal(_Modes):
         )
         pieces = rules.pieces_of(table, len(points))
         rows = []
-        for row, shape, stress in zip(found, shapes, stresses):
-            shape = self.normal(shape)
+        for row, raw, tensor in zip(found, shapes, tensors):
+            shape = self.normal(raw)
+            swings = {}
+            if self.shaking is not None:
+                top = float(np.sqrt((raw * raw).sum(axis=1)).max())
+                swings = {"raw": raw, "top": top, "tensor": tensor}
             rows.append(
                 {
                     "mode": row["mode"],
@@ -635,7 +680,8 @@ class Modal(_Modes):
                     "buckled": row["hz"] < 0,
                     "mass": rules.participation(masses, total, row["mode"]),
                     "shape": shape,
-                    "stress": stress,
+                    "stress": von_mises(tensor) if self.stresses else None,
+                    **swings,
                 }
             )
         for row in rows:
@@ -648,12 +694,18 @@ class Modal(_Modes):
         """The modes of the last solve: enough of them (False: another solve was started)."""
         job = self.job
         more = rules.more_modes(self.sets, self.solving, self.asked, self.low, self.high)
+        if self.shaking is not None and not more and self.solving < rules.MOST_MODES:
+            top = max([r["hz"] for r in self.sets] or [0.0])
+            if len(self.sets) >= self.solving and top < shake_core.REACH * self.shaking.hz:
+                more = min(2 * self.solving, rules.MOST_MODES)
         if more > self.solving:
             self.solving = more
             self.run(job._input, "Solving for %d modes" % more, self._write)
             return False
         rows = [r for r in self.sets if rules.in_range(r, self.low, self.high)]
-        real = [r for r in rows if not r["rigid"]][: self.asked]
+        real = [r for r in rows if not r["rigid"]]
+        if self.shaking is None:
+            real = real[: self.asked]
         rows = [r for r in rows if r["rigid"]] + real
         for number, row in enumerate(rows, 1):
             row["number"] = number
@@ -662,7 +714,7 @@ class Modal(_Modes):
 
     def gather(self):
         self.part = None
-        if not self.take():
+        if self.phase == "modes" and not self.take():
             return
         if not self.sets:
             raise SimulationError(
@@ -671,11 +723,35 @@ class Modal(_Modes):
                 if self.low or self.high
                 else rules.NO_MODES
             )
+        if self.shaking is not None and any(r["buckled"] for r in self.sets):
+            self.note(shake_core.BUCKLED)
+            self.shaking = None
+        if self.shaking is not None and self.phase == "modes":
+            self.phase, self.ready = "rest", False
+            text = "Solving the same push at rest"
+            self.run(self.job._input + "Rest", text, self.shaking.write_rest)
+            return
         yield from super().gather()
+        if self.shaking is not None:
+            case = self.job._cases[self.job._case_index]
+            hz = [r["hz"] for r in self.sets]
+            sets, by_case, labels = self.shaking.part(case, hz)
+            self.part["sets"] = sets + self.part["sets"]
+            self.part["by_case"] = {**by_case, **self.part["by_case"]}
+            self.part["labels"] = {**labels, **self.part["labels"]}
+            self.part["shown"] = list(labels)[-1]
+            self.part["said"] = "%s; %s" % (
+                " ".join(shake_core.sentences(by_case[self.part["shown"]]["shake"])[:1]),
+                self.part["said"],
+            )
 
     def begin(self):
         super().begin()
-        self.solving = self.asked = rules.mode_count("modal", _sim().settings(self.job.study))
+        opts = _sim().settings(self.job.study)
+        self.solving = self.asked = rules.mode_count("modal", opts)
+        self.phase = "modes"
+        if shake_core.shakes(self.kind, opts):
+            self._shakes()
 
     def judged(self):
         """The first vibration's frequency, and where the part bends the most in it."""
@@ -1333,7 +1409,9 @@ def checks(study, case, touching, summary):
     out = []
     pushed = [r for r in summary["loads"] if not r[2]] or summary.get("moved")
     on_mass = bool(summary["gravity"])
-    if kind == "modal":
+    if shake_core.shakes(kind, opts):
+        out += _shake_checks(study, case, opts, pushed)
+    elif kind == "modal":
         if opts["preload"] and summary["bodies"] and not pushed and not on_mass:
             out.append(("warning", rules.PRELOAD_NEEDS_LOADS))
         elif not opts["preload"] and pushed:
@@ -1360,6 +1438,29 @@ def checks(study, case, touching, summary):
                         % (a.Label, b.Label, core.contact_title(contact), title),
                     )
                 )
+    return out
+
+
+def _shake_checks(study, case, opts, pushed):
+    """What does not fit together in a study that shakes the part."""
+    sim, extras = _sim(), _extras()
+    out = []
+    loads = opts["shake_by"] == "loads"
+    swings = any(core._norm(extras.reference(i)[1]) for i in extras._global_items(study, case, "linear_global"))
+    if loads and opts["preload"]:
+        out.append(("error", shake_core.REST_OR_SWING))
+    elif loads and not pushed and not swings:
+        out.append(("error", shake_core.NOTHING_SHAKES))
+    elif not loads and pushed and not opts["preload"]:
+        out.append(("warning", rules.LOADS_IGNORED))
+    if not loads and not opts["shake_g"]:
+        out.append(("error", shake_core.NOTHING_SHAKES))
+    if loads and sim.case_gravity(study, case)["on"]:
+        out.append(("warning", shake_core.GRAVITY_RESTS))
+    for item in extras._global_items(study, case, "angular_global") if loads else ():
+        out.append(("warning", shake_core.TURNING_LEFT_OUT % item.Label))
+    if opts["frequency_min"] or opts["frequency_max"]:
+        out.append(("warning", shake_core.RANGE_LEFT_OUT))
     return out
 
 

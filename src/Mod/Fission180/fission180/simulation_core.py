@@ -99,6 +99,15 @@ DEFAULT_SETTINGS = {
     "frequency_min": 0.0,
     "frequency_max": 0.0,
     "preload": False,
+    # Modal Frequencies: how much the part shakes at a frequency (Hz; simulation_shake_core.py)
+    # with this damping (%), when its loads swing to and fro ("loads") or what holds it shakes
+    # ("holding") with so many g along this direction
+    "shake": False,
+    "shake_hz": 50.0,
+    "damping": 2.0,
+    "shake_by": "loads",
+    "shake_g": 1.0,
+    "shake_direction": [0.0, 0.0, 1.0],
     # Thermal Stress: the temperature (°C) the parts were made and put together at, without stress
     "stress_free": 25.0,
     # Thermal: the temperatures over time (simulation_time_core.py; Fusion has none) from this
@@ -186,6 +195,13 @@ def settings(data=None):
         out[key] = max(float(out[key]), 0.0)
     for key in ("stress_free", "start_temperature"):
         out[key] = max(float(out[key]), ABSOLUTE_ZERO)
+    out["shake_hz"] = min(max(float(out["shake_hz"]), 1e-3), 1e9)
+    out["damping"] = min(max(float(out["damping"]), 0.01), 99.0)
+    out["shake_g"] = max(abs(float(out["shake_g"])), 0.0)
+    if out["shake_by"] not in ("loads", "holding"):
+        out["shake_by"] = DEFAULT_SETTINGS["shake_by"]
+    if not _vector_ok(out["shake_direction"]):
+        out["shake_direction"] = list(DEFAULT_SETTINGS["shake_direction"])
     out["duration"] = min(max(float(out["duration"]), 0.01), 1e9)
     out["moments"] = min(max(int(out["moments"]), 2), 100)
     return out

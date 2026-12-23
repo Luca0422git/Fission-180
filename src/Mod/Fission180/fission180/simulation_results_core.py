@@ -74,11 +74,20 @@ HEAT_LEGEND = (
     ),
     ("gradient", "Thermal Gradient", (("gradient", "Total"),)),
 )
+# How a part shakes at a frequency: how far each place swings, and its highest stress in a swing
+SHAKE_LEGEND = tuple(
+    (key, name, tuple(p for p in parts if p[0] in rules.SHAKE_RESULTS))
+    for want in ("displacement", "stress")
+    for key, name, parts in LEGEND
+    if key == want
+)
 ALL_LEGENDS = LEGEND + MODE_LEGEND + HEAT_LEGEND
 
 
 def legend_of(kind):
     """The result groups of a study type, in the legend's order."""
+    if kind == rules.SHAKE:
+        return SHAKE_LEGEND
     if rules.has_modes(kind):
         return MODE_LEGEND
     if kind == "thermal":
@@ -108,9 +117,9 @@ def groups(kind=rules.STATIC):
     return [(key, name) for key, name, _parts in legend_of(kind)]
 
 
-def components(group):
-    """[(result key, component name)] of a result group."""
-    for key, _name, parts in ALL_LEGENDS:
+def components(group, kind=None):
+    """[(result key, component name)] of a result group (kind: those a study type has)."""
+    for key, _name, parts in legend_of(kind) if kind else ALL_LEGENDS:
         if key == group:
             return list(parts)
     return []
@@ -620,7 +629,7 @@ def body_table(kind, rows, stress="MPa", length="mm", heat="°C"):
     if rules.has_modes(kind):
         head.append("Largest movement (% of the shape's largest)")
         columns.append(lambda r: fmt(100.0 * (r.get("mode_max") or 0.0), 3))
-    if rules.has_safety(kind):
+    if rules.has_safety(kind) or kind == rules.SHAKE:
         safety = 4
         head += [
             "Strength (%s)" % stress,

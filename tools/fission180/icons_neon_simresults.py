@@ -72,3 +72,13 @@ def _():
         + nl("M10 37 C14 18 22 12 42 11", NP, NW, cap="butt", glow=0.3)
         + nl("M10 38 C20 37 25 25 42 20", NS, NW, cap="butt", glow=0.3)
     )
+
+
+@neon_icon("simr_shake_curve")
+def _():
+    # a chart: one sharp peak over the frequency
+    return (
+        nl("M6 4 V42 H44", NT, NW, cap="butt")
+        + nl("M10 33 C19 32 22 28 24 10 C26 28 30 35 42 37", NS, NW, cap="butt", glow=0.3)
+        + ndot(24, 10, NP, 1.9)
+    )

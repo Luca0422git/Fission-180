@@ -19,6 +19,7 @@ Read a solved study's results where you choose, as numbers (what Surface and Poi
 | `mode` | integer |  |  | >= 1 | modal / buckling: which mode (default: the first that matters) |
 | `time` | number |  |  | >= 0 | heat over time: the moment (s after the start) nearest to this (default: the one shown, at first the end) |
 | `reaches` | number |  |  |  | heat over time: also when it reaches this temperature (°C) |
+| `at_hz` | array of numbers |  |  | at least 1 item(s), at most 50 item(s) | a modal study solved with shake: how far it swings at these frequencies (no new solve) |
 | `results` | array of strings |  |  | at least 1 item(s) | the results to read |
 
 ## Answer

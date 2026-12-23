@@ -28,12 +28,12 @@ repairs of the first version (track/e-check).
 - **Inside**: every case on the same mesh, one after the other. The legend lists the cases, or "Load Case 2, Mode 1: 81 Hz".
 - **Proof**: each case equals the same study with only that case; refinement comes nearer to the formula than the
   first mesh.
-- **Left out**: Buckling (its cases would need three solves each), modes compared between cases.
+- **Left out**: refinement in Buckling (its load cases came along), modes compared between cases.
 
 ## 3. Shaking
 
 - **Does**: Modal with Compute Preloaded Modes finds the hum under a load (there since version 1; now proven on a
-  tightened wire and switched on with one click from the pre-check's note). New: **Shake at a Frequency** in Study
+  tightened wire). New: **Shake at a Frequency** in Study
   Settings: the loads swing to and fro at e.g. 50 Hz with a damping of e.g. 2 %.
 - **Gets**: how far every place moves and how high the stress goes at that frequency, a curve over the frequencies with
   its peaks, and in words: "At 50 Hz it moves up to 0.12 mm, 3.4 times as far as under the same load at rest."

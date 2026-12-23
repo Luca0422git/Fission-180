@@ -505,6 +505,35 @@ that Heisler's charts are drawn from:
 Known gaps: loads that change with time; the stress over time; melting; values that change with temperature. 20 moments of a
 mesh of 10,000 nodes take about a minute and 10 MB in the file.
 
+## Shaking at a frequency
+
+(track/e2-simulation, 2026-12-23. **(Fission 180)**: Fusion's modal study gives the frequencies only.) Rules
+`simulation_shake_core.py`, solve `simulation_shake.py`, window `simulation_shake_ui.py`.
+
+- **Settings** of a Modal Frequencies study: Shake at a Frequency, Frequency (50 Hz), What Shakes (the loads swing to and fro with
+  their sizes as the largest of the swing; or what holds the part shakes, by so many g along X, Y or Z), Damping (2 %, the same
+  for every vibration). The part must be held. With Compute Preloaded Modes the loads stand still on it (a tightened
+  wire) and only the holding can shake. Gravity and Angular Global Loads do not swing: said.
+- **Solve**: the modes up to twice the frequency (at most 100) with their stress, and the same push at rest; the
+  swinging is each mode's answer as a mass on a spring with a damper, plus what the modes left out give at rest.
+- **Results**: "Shaking at 50 Hz" is shown first, then "The same at rest" and the modes. Displacement is how far a place
+  swings to each side, Stress its highest von Mises stress in a swing. In words: how many times as far as at rest, the nearest
+  own vibration, a warning within 20 % of it, that swinging stress breaks parts early. RESULT > INSPECT > Shake Curve: picked
+  points over the frequency, and how far at any other frequency without a new solve.
+- **AI**: `study_settings` shake, `study_results` and `study_probe` at_hz.
+
+Proof (`headless/sim_shake_check.py`, `study_calls.py`):
+
+| Case | Formula | Fission 180 | Off |
+|---|---|---|---|
+| Strip pulled by 100 N and 400 N, one end clamped, the other pinned: its hum (Hz) | 227.7, 421.1 | 228.0, 421.7 | +0.15, +0.14 % |
+| 2 kg on a strip, 5 % damping, pushed at 0.5, 0.9, 1, 1.1, 2 times its frequency (times as far as at rest) | 1.330, 4.757, 10, 4.218, 0.3326 | 1.330, 4.756, 10, 4.218, 0.3326 | 0.0 % |
+| Its holding shaken by 1 g at its frequency (mm) | 0.1972 | 0.1999 | +1.4 % |
+| Cantilever 300 mm pushed at its end at 45, 200, 330 Hz (mm) | 0.3566, 0.05825, 0.009825 | 0.3530, 0.05857, 0.009969 | -1.0, +0.6, +1.5 % |
+| A skew push at 310 Hz against CalculiX's own `*STEADY STATE DYNAMICS`: every place | 2.242 | 2.242 | 0.0 % |
+
+Known gaps: one damping for all vibrations; no start or end of a shaking (only the steady swing), no random shaking, no fatigue life.
+
 ## Benchmarks
 
 (builder sim-core.) `Fission180Tests/headless/sim_benchmarks.py`, run by

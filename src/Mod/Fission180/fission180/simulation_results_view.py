@@ -1064,13 +1064,14 @@ class Legend(QtWidgets.QFrame):
     component drop-downs), the unit, the colour bar with its values, the min and the max, the
     Results Details button, the deformation drawn, and the out-of-date warning with Solve."""
 
-    def __init__(self, gl, callbacks, groups=None):
+    def __init__(self, gl, callbacks, groups=None, kind=None):
         """groups: simulation_results_core.groups of the study's type."""
         super().__init__(overlay_parent(gl))
         self.setObjectName("Fission180SimLegend")
         self.setAttribute(QtCore.Qt.WA_StyledBackground, True)
         self.gl = gl
         self.callbacks = callbacks
+        self.kind = kind  # (the study type whose results the lists offer)
         self._filling = False
         self.setStyleSheet(LEGEND_STYLE)
         box = QtWidgets.QVBoxLayout(self)
@@ -1260,7 +1261,7 @@ class Legend(QtWidgets.QFrame):
             i = self.group_box.findData(group)
             if i >= 0 and i != self.group_box.currentIndex():
                 self.group_box.setCurrentIndex(i)
-            parts = core.components(group)
+            parts = core.components(group, self.kind)
             self.part_box.clear()
             for key, name in parts:
                 self.part_box.addItem(name, key)
@@ -1325,7 +1326,7 @@ class Legend(QtWidgets.QFrame):
         if self._filling:
             return
         try:
-            parts = core.components(self.group_box.currentData())
+            parts = core.components(self.group_box.currentData(), self.kind)
         except Exception as exc:
             warn("results legend: %s" % exc)
             return

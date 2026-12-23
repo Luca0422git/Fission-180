@@ -31,11 +31,17 @@ MOST_MODES = 100
 # fingerprint while they are at them (a study solved before they existed is not out of date).
 NEW_SETTINGS = ("modes", "preload", "frequency_min", "frequency_max", "stress_free")
 NEW_SETTINGS += ("over_time", "start_temperature", "duration", "moments")
+NEW_SETTINGS += ("shake", "shake_hz", "damping", "shake_by", "shake_g", "shake_direction")
 
 
 def has_modes(kind):
     """Whether the results of a study of this type are modes."""
     return kind in MODE_STUDIES
+
+
+def swings(kind):
+    """Whether what is shown swings to both sides (a mode, a shaking part)."""
+    return kind in MODE_STUDIES or kind == SHAKE
 
 
 def has_heat(kind):
@@ -194,7 +200,7 @@ def adaptive_result(kind, chosen):
 
 def uses_loads(kind, opts):
     """Whether the forces of the study push in its solve (a point mass always counts)."""
-    return kind != "modal" or bool(opts.get("preload"))
+    return kind != "modal" or bool(opts.get("preload") or opts.get("shake"))
 
 
 def needs_holding(kind, opts):
@@ -202,7 +208,7 @@ def needs_holding(kind, opts):
     cannot carry loads; in a thermal study nothing moves)."""
     if kind == "thermal":
         return False
-    return kind != "modal" or bool(opts.get("preload"))
+    return kind != "modal" or bool(opts.get("preload") or opts.get("shake"))
 
 
 def material_problems(kind, name, props):
@@ -241,12 +247,19 @@ def results_of(kind):
     return core.RESULTS
 
 
+SHAKE_RESULTS = ("displacement", "dx", "dy", "dz", "von_mises")
+
+
 def result_keys(kind):
+    if kind == SHAKE:
+        return list(SHAKE_RESULTS)
     return [key for key, _title, _unit in results_of(kind)]
 
 
 def default_result(kind):
     """The result shown first."""
+    if kind == SHAKE:
+        return "displacement"
     if kind in MODE_STUDIES:
         return "mode"
     return "temperature" if kind == "thermal" else "safety"
@@ -257,6 +270,8 @@ def default_result(kind):
 # result of its own, named by a mark and a number: "m3", or "2:m3" of load case "2".
 MODE_PREFIX = "m"
 MOMENT_PREFIX = "t"
+SHAKE_PREFIX = "s"  # (s0: the push at rest, s1: shaking; simulation_shake.py)
+SHAKE = "shake"  # what the results of such a set are shown as (shown_kind)
 FIRST_CASE = "1"  # (simulation.FIRST_CASE)
 
 
@@ -268,14 +283,19 @@ def set_id(mark, number, case=None):
 def set_parts(text):
     """(load case, mark, number) of a result set's id; a plain load case's mark is ""."""
     case, colon, own = str(text or "").rpartition(":")
-    if own[:1] in (MODE_PREFIX, MOMENT_PREFIX) and own[1:].isdigit():
+    if own[:1] in (MODE_PREFIX, MOMENT_PREFIX, SHAKE_PREFIX) and own[1:].isdigit():
         return (case if colon else FIRST_CASE), own[0], int(own[1:])
     return str(text or FIRST_CASE), "", 0
 
 
 def set_order(ids):
-    """The ids in the order of their load cases and numbers."""
-    return sorted(ids, key=lambda i: (len(set_parts(i)[0]), set_parts(i)))
+    """The ids in the order of their load cases and numbers (how it shakes before the modes)."""
+
+    def place(text):
+        case, mark, number = set_parts(text)
+        return len(case), case, mark != SHAKE_PREFIX, mark, number
+
+    return sorted(ids, key=place)
 
 
 def load_case_of(text):
@@ -286,6 +306,11 @@ def load_case_of(text):
 def is_set(text):
     """Whether this is a mode's or a moment's id, not a plain load case's."""
     return bool(set_parts(text)[1])
+
+
+def shown_kind(kind, case):
+    """What the results of a result set are shown as: the study's type, or SHAKE."""
+    return SHAKE if set_parts(case)[1] == SHAKE_PREFIX else kind
 
 
 def mode_id(number, case=None):

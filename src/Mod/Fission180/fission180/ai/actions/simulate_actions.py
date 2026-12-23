@@ -395,6 +395,15 @@ _SETTING_KEYS = {
 }
 
 
+_SHAKE_KEYS = {  # study_settings' shake -> the setting
+    "hz": "shake_hz",
+    "damping": "damping",
+    "by": "shake_by",
+    "g": "shake_g",
+    "direction": "shake_direction",
+}
+
+
 def _taken_off(ctx, rows):
     """([steps], [(body, face)]) of study_settings' simplify."""
     steps, faces = [], []
@@ -438,6 +447,7 @@ def _settings_fit(study, args):
         ("frequency_range", ("modal",)),
         ("stress_free_temperature", ("thermal_stress",)),
         ("heat_over_time", ("thermal",)),
+        ("shake", ("modal",)),
     ):
         if key in args and kind not in kinds:
             raise UserError(
@@ -473,6 +483,14 @@ def study_settings(ctx, args):
         change["frequency_min"], change["frequency_max"] = (
             float(v) for v in args["frequency_range"]
         )
+    if "shake" in args:
+        asked = args["shake"]
+        change["shake"] = asked is not False
+        for key, name in _SHAKE_KEYS.items():
+            if isinstance(asked, dict) and key in asked:
+                change[name] = asked[key]
+        if change.get("shake_direction") and not _core()._vector_ok(change["shake_direction"]):
+            raise UserError("shake: direction needs a length: [0, 0, 1] is up and down.")
     if "heat_over_time" in args:
         asked = args["heat_over_time"]
         change["over_time"] = asked is not False
@@ -576,6 +594,7 @@ def study_settings(ctx, args):
     if kind == "modal":
         out["preload"] = s["preload"]
         out["frequency_range"] = [s["frequency_min"], s["frequency_max"]]
+        out["shake"] = {k: s[name] for k, name in _SHAKE_KEYS.items()} if s["shake"] else False
     if kind == "thermal_stress":
         out["stress_free_temperature"] = s["stress_free"]
     if kind == "thermal":
@@ -921,7 +940,7 @@ def study_results(ctx, args):
     if not rules.is_set(case):
         _case_solved(study, case)
     target = float(args.get("target", 2.0))
-    wanted = args.get("results") or list(rules.result_keys(kind))
+    wanted = args.get("results") or list(rules.result_keys(rules.shown_kind(kind, case)))
     results = {}
     for key in wanted:
         st = summary["stats"].get(key)
@@ -936,7 +955,7 @@ def study_results(ctx, args):
             "max_at": st.get("max_at"),
         }
     if not rules.has_safety(kind):
-        return _type_results(study, case, summary, results, args.get("reaches"))
+        return _type_results(study, case, summary, results, args)
     low, body, at, verdict = _verdict(summary["stats"], summary.get("bodies"), target)
     verdict = _doubted(summary, verdict)
     out = {
@@ -1009,7 +1028,7 @@ def _heat(heat):
     }
 
 
-def _type_results(study, case, summary, results, reaches=None):
+def _type_results(study, case, summary, results, args):
     """study_results of a study without a safety factor: modes, load factors or temperatures."""
     from .. import workspaces_core as wc
 
@@ -1035,8 +1054,23 @@ def _type_results(study, case, summary, results, reaches=None):
                 row["load_factor"] = wc.sig(r["factor"])
             rows.append(row)
         out["modes"] = rows
-        out["mode"] = rules.mode_number(case)
-        out["shape_note"] = "a mode's shape has no size: its largest movement is 1"
+        if rules.is_mode(case):
+            out["mode"] = rules.mode_number(case)
+            out["shape_note"] = "a mode's shape has no size: its largest movement is 1"
+    if args.get("at_hz"):
+        found = _swings(study, rules.load_case_of(case))
+        out["swings"] = [{"hz": hz, "most_mm": wc.sig(found.at(hz))} for hz in args["at_hz"]]
+    if summary.get("shake"):
+        done = summary["shake"]
+        out["shake"] = {
+            "hz": done["hz"],
+            "swings_mm": wc.sig(done["most"]),
+            "at_rest_mm": wc.sig(done["rest"]),
+            "von_mises_mpa": wc.sig(done["stress"]),
+            "safety_factor": wc.sig(done["safety"]) if done.get("safety") else None,
+            "nearest_vibration_hz": wc.sig(done["nearest"]) if done.get("nearest") else None,
+            "damping_percent": wc.sig(100.0 * done["damping"]),
+        }
     if summary.get("heat"):
         out["heat"] = _heat(summary["heat"])
         out["units"] = "°C, kW/m2, °C/mm, W"
@@ -1050,8 +1084,9 @@ def _type_results(study, case, summary, results, reaches=None):
         out["settled"] = bool(settle["settled"])
         if settle.get("after") is not None:
             out["settles_after_s"] = wc.sig(settle["after"], 3)
-        if reaches is not None:
-            out["reaches"], said = _reached(study, rules.load_case_of(case), float(reaches))
+        if args.get("reaches") is not None:
+            asked = float(args["reaches"])
+            out["reaches"], said = _reached(study, rules.load_case_of(case), asked)
             out["verdict"] += " " + said
     if len(sim.load_cases(study)) > 1:
         out["load_case"] = sim.case_label(study, rules.load_case_of(case))
@@ -1071,6 +1106,14 @@ def _type_results(study, case, summary, results, reaches=None):
     if out["out_of_date"]:
         text = "OUT OF DATE (the design or the study changed since the solve: solve again). " + text
     return json_result(out, text)
+
+
+def _swings(study, case):
+    """simulation_results.swings, or the reason why there are none."""
+    try:
+        return _results_module().swings(study, case)
+    except _core().SimulationError as exc:
+        raise UserError(str(exc))
 
 
 def _reached(study, case, asked):
@@ -1104,6 +1147,7 @@ def delete_study(ctx, args):
 # the window's display from simulation_results_ui.py.
 PROBE_DEFAULT = ("safety", "von_mises", "displacement")
 PROBE_TYPES = {  # (of the types without a safety factor)
+    "shake": ("displacement", "von_mises"),
     "modal": ("mode",),
     "buckling": ("mode",),
     "thermal": ("temperature", "heat_flux"),
@@ -1341,7 +1385,8 @@ def study_probe(ctx, args):
     study = _study(ctx, args.get("study"))
     _solved(study)
     data = _result_data(study, _shown(study, args))
-    values = _values(data, _keys(args, _type(study)))
+    shown = _rules().shown_kind(_type(study), data.case or _sim().shown_case(study))
+    values = _values(data, _keys(args, shown))
     if not values:
         raise UserError("None of these results is in %s's last solve." % study.Label)
     out = {
@@ -1356,6 +1401,15 @@ def study_probe(ctx, args):
         out["points"] = rows
         if _rules().is_moment(data.case or _sim().shown_case(study)):
             out["times_s"] = _over_time(study, data, rows, args.get("reaches"))
+        if args.get("at_hz"):
+            found = _swings(study, _rules().load_case_of(data.case or _sim().shown_case(study)))
+            for row in rows:
+                where = data.locate(row["at"]) if row["inside"] else None
+                if where is not None:
+                    nodes, weights = data.straight()[where[0]], where[1]
+                    row["swings_mm"] = [
+                        wc.sig(float(found.at(hz, nodes, weights)[0])) for hz in args["at_hz"]
+                    ]
         inside = len([r for r in rows if r["inside"]])
         said.append(
             "%d of %d point%s on the part" % (inside, len(rows), "" if len(rows) == 1 else "s")
@@ -1490,6 +1544,8 @@ def study_report(ctx, args):
 def _report_holds(study, lower, upper):
     """What the results part of a study's report says, by its type."""
     kind = _type(study)
+    if kind == "modal" and _sim().settings(study)["shake"]:
+        return "how far it swings and its stress at the frequency asked for, and its own frequencies"
     if kind == "modal":
         return "the frequencies with the share of the mass in each"
     if kind == "buckling":
@@ -1876,7 +1932,7 @@ def show_study_results(ctx, args):
     if opened or args.get("view"):
         _look(ctx, args.get("view"))  # (the person sees the whole part, as the AI does)
     if "result" in args:
-        known = rcore.result_keys(_type(study))
+        known = rcore.result_keys(session.kind)
         if args["result"] not in known:
             raise UserError(
                 "No result %r in a %s study: the results are %s."
@@ -1935,7 +1991,7 @@ def show_study_results(ctx, args):
         "study": study.Label,
         **(
             {
-                "mode" if _rules().has_modes(_type(study)) else "moment": _sim().case_label(
+                "mode" if _rules().is_mode(_sim().shown_case(study)) else "moment": _sim().case_label(
                     study, _sim().shown_case(study)
                 )
             }

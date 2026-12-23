@@ -246,9 +246,10 @@ def active_case(study):
 
 
 def shown_case(study, active=None):
-    """The id of the result set shown: a mode (the one chosen last, else the first that is a
-    vibration) or a moment (else the last) of a study whose results are such, the active load
-    case of every other. active: of this load case instead of the active one."""
+    """The id of the result set shown: a mode (the one chosen last, else how the part shakes when
+    that was asked for, else the first that is a vibration) or a moment (else the last) of a study
+    whose results are such, the active load case of every other. active: of this load case instead
+    of the active one."""
     done = bodies.load_meta(study, RESULT_PROP)
     active = active or active_case(study)
     found = [i for i in _solved_sets(study, done) if rules.load_case_of(i) == active]
@@ -259,6 +260,9 @@ def shown_case(study, active=None):
         return chosen
     if rules.is_moment(found[-1]):
         return found[-1]
+    shaken = [i for i in found if rules.shown_kind("", i) == rules.SHAKE]
+    if shaken:
+        return shaken[-1]
     rows = _of_case(done, active).get("modes") or []
     first = rules.mode_id(rules.first_mode(rows), active)
     return first if first in found else found[0]
@@ -328,7 +332,7 @@ def set_active_case(study, case):
                 "%s has no %s %d."
                 % (
                     study.Label,
-                    "mode" if rules.is_mode(case) else "moment",
+                    "mode" if rules.is_mode(case) else "result",
                     rules.set_parts(case)[2],
                 )
             )

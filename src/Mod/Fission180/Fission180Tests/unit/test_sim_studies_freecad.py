@@ -48,6 +48,9 @@ class SimStudies(unittest.TestCase):
     def test_load_cases_and_refinement(self):
         self._check("sim_cases_check", "cases", 6)
 
+    def test_shaking_and_a_tightened_wire(self):
+        self._check("sim_shake_check", "shake", 5)
+
     def test_heat_over_time(self):
         self._check("sim_time_check", "time", 7)
 

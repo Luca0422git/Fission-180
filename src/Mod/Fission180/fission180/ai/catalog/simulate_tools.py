@@ -92,6 +92,15 @@ def _reaches():
     return number("heat over time: also when it reaches this temperature (°C)")
 
 
+def _at_hz():
+    return array(
+        number("Hz", minimum=0),
+        "a modal study solved with shake: how far it swings at these frequencies (no new solve)",
+        1,
+        50,
+    )
+
+
 def _picks(description):
     return array(free_object("a pick on a body (see the tool's description)"), description, 1)
 
@@ -557,7 +566,9 @@ define(
     "faster or slower (off); frequency_range [lowest, highest] Hz of a modal study (0: no limit); "
     "stress_free_temperature (°C, 25): where a thermal_stress study has no stress; heat_over_time: a "
     "thermal study finds how the temperatures change from the start on instead of where they end up (it "
-    "then needs no way out for the heat; tens of seconds to minutes to solve). " + STUDY_HELP,
+    "then needs no way out for the heat; tens of seconds to minutes to solve); shake: a modal study also "
+    "answers how far the held part swings, and its stress, at one frequency (a motor's turns a minute / "
+    "60). " + STUDY_HELP,
     schema(
         {
             "study": _study(),
@@ -678,6 +689,32 @@ define(
                 "description": "modal: only modes between these (Hz; 0: no limit)",
             },
             "stress_free_temperature": number("thermal_stress: °C at which it has no stress"),
+            "shake": {
+                "type": ["object", "boolean"],
+                "description": "modal: the steady swinging at a frequency, with what is given of "
+                "these; true / false: on / off",
+                "properties": {
+                    "hz": {"type": "number", "minimum": 0.001, "description": "how often a second (50)"},
+                    "damping": {
+                        "type": "number",
+                        "minimum": 0.01,
+                        "maximum": 99,
+                        "description": "% (2): metal 0.1 to 1, bolted 2 to 4, plastic 2 to 6",
+                    },
+                    "by": {
+                        "type": "string",
+                        "enum": ["loads", "holding"],
+                        "description": "loads: its loads swing, their sizes the largest of the "
+                        "swing (default); holding: its constraints shake",
+                    },
+                    "g": {
+                        "type": "number",
+                        "minimum": 0,
+                        "description": "holding: its largest acceleration (1 = 9.81 m/s2)",
+                    },
+                    "direction": dict(kit.vector3("holding: which way it shakes")),
+                },
+            },
             "heat_over_time": {
                 "type": ["object", "boolean"],
                 "description": "thermal: the temperatures over time, with what is given of these; "
@@ -803,6 +840,8 @@ define(
     "heat: what each load gives or takes (W). Over time (study_settings heat_over_time): the moment at "
     "time, the coldest and hottest place at every moment, when it settles, and with reaches when "
     "the first place and all of it get to a temperature. "
+    "Solved with shake, a modal study answers the swinging (shake, displacement and von_mises: the "
+    "largest of a swing); mode shows one of its modes, at_hz other frequencies. "
     "study_probe reads values at points, on faces and on a section. " + STUDY_HELP,
     schema(
         {
@@ -811,6 +850,7 @@ define(
             "mode": _mode(),
             "time": _time(),
             "reaches": _reaches(),
+            "at_hz": _at_hz(),
             "target": positive("the safety factor the part should reach", default=2.0),
             "results": array(enum(RESULT_KEYS + TYPE_KEYS), "only these results (default: all)", 1),
         }
@@ -902,6 +942,7 @@ define(
             "mode": _mode(),
             "time": _time(),
             "reaches": _reaches(),
+            "at_hz": _at_hz(),
             "results": array(enum(PROBE_KEYS), "the results to read", 1),
         }
     ),

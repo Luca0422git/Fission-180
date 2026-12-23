@@ -711,7 +711,7 @@ class SettingsForm(QtWidgets.QTabWidget):
 
     def _own_rows(self, form):
         """The settings only this type of study has, at the top of General."""
-        self.modes = self.low = self.high = self.preload = self.free = None
+        self.modes = self.low = self.high = self.preload = self.free = self.shake = None
         kind = self.kind
         if rules.has_modes(kind):
             self.modes = _spin(
@@ -761,6 +761,9 @@ class SettingsForm(QtWidgets.QTabWidget):
                 "frequencies (a guitar string), pressing lowers them. The part must be held."
             )
             form.addRow(self.preload)
+            from . import simulation_shake_ui
+
+            self.shake = simulation_shake_ui.ShakeRows(form, self.base)
         if kind == "thermal_stress":
             from . import simulation_results_core as rcore
 
@@ -798,8 +801,9 @@ class SettingsForm(QtWidgets.QTabWidget):
             from . import simulation_results_core as rcore
 
             out["stress_free"] = rcore.to_base(self.free.value(), self.heat_unit)
-        if self.time is not None:
-            out.update(self.time.values())
+        for rows in (self.time, self.shake):
+            if rows is not None:
+                out.update(rows.values())
 
     def _fit_narrow(self):
         """Fit the task panel's width (the four tab names and the long Mesh labels pushed it

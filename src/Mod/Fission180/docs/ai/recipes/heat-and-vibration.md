@@ -114,6 +114,28 @@ only the shape and the frequency (Hz). Keep a motor or a fan away from them: tur
 ]
 ```
 
+### How much does it shake?
+
+`shake` in `study_settings` adds the size: how far the strip swings, and its stress, when its loads go to and
+fro at one frequency (`by` "holding": when what holds it shakes, by `g`). `at_hz` in `study_results` answers other
+frequencies without a new solve. Close to one of its own frequencies the damping decides, and nobody knows it well: change
+the frequency or the part rather than trust the number.
+
+```json fission180-calls
+[
+  {"tool": "add_load", "args": {"kind": "force", "magnitude": 1, "direction": "vector", "vector": [0, 0, -1],
+    "on": [{"face": {"normal": [1, 0, 0], "count": 1}}]}},
+  {"tool": "study_settings", "args": {"study": "Hum", "shake": {"hz": 50, "damping": 2}},
+   "expect": {"json": {"shake.hz": 50}}},
+  {"tool": "solve_study", "args": {"study": "Hum"}, "expect": {"contains": ["At 50 Hz the part swings"]}},
+  {"tool": "study_results", "args": {"study": "Hum", "at_hz": [20, 330]},
+   "expect": {"json": {"shake.at_rest_mm": [0.0454, 0.0014], "shake.swings_mm": [0.0465, 0.0014]}}}
+]
+```
+
+The paper check: 1 N bends the strip by F L³ / (3 E I) = 0.0454 mm at rest; at 50 Hz, r = 50 / 326 of its first frequency, it
+swings 1 / (1 - r²) = 1.02 times as far. (The answer is 2 % less: a wide strip held flat at its end is a little stiffer.)
+
 ## 4. What does the heat do to it?
 
 Thermal Stress finds the temperatures first, then what the part does as it grows from its

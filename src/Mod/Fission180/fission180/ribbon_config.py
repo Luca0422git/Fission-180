@@ -2209,6 +2209,12 @@ SIMR_INSPECT = group(
             note="Fission 180's own: Fusion's Thermal study has no time",
         ),
         item(
+            "Shake Curve",
+            "Fission180_SimResultsShakeCurve",
+            "simr_shake_curve",
+            note="Fission 180's own: how far points swing at every frequency",
+        ),
+        item(
             "Solver Data", "Fission180_SimResultsSolverData", "simr_solver_data"
         ),  # owner: sim-results
         SEP,

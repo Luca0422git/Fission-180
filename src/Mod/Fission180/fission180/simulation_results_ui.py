@@ -489,7 +489,7 @@ class Session:
     def __init__(self, study):
         self.doc_name = study.Document.Name
         self.study_name = study.Name
-        self.kind = results_data.kind_of(study)  # the study's type
+        self.kind = results_data.shown_kind(study)  # the study's type (or rules.SHAKE)
         self.result = core.default_result(self.kind)
         self.units = {}  # result kind -> unit chosen in the legend
         self.deformation = core.DEFORMATION_DEFAULT
@@ -515,7 +515,7 @@ class Session:
             "step": 0,
             "speed": 1.0,
             "frames": 20,
-            "mode": "mirror" if rules.has_modes(self.kind) else "loop",
+            "mode": "mirror" if rules.swings(self.kind) else "loop",
         }
         self.data = None
         self.display = None
@@ -526,6 +526,7 @@ class Session:
         self.bar = None
         self.time_bar = None  # heat over time: the slider (simulation_time_ui)
         self.curve_asked = None  # the temperature (°C) Heat Curve was last asked for
+        self.shake_asked = None  # the frequency (Hz) Shake Curve was last asked for
         self.hidden = {}
         self.active = False
         self.out_of_date = False
@@ -589,6 +590,7 @@ class Session:
                     "case": self.set_case,
                 },
                 core.groups(self.kind),
+                self.kind,
             )
             try:
                 done = simulation.summary(study)
@@ -624,7 +626,7 @@ class Session:
             simulation.shown_case(study),
             (
                 "mode"
-                if rules.has_modes(self.kind)
+                if rules.swings(self.kind)
                 else "moment" if cases and rules.is_set(cases[0]) else "load case"
             ),
         )
@@ -637,6 +639,8 @@ class Session:
         if not self.active or study is None or old is None or self.display is None:
             return False
         if simulation.summary(study).get("solved") != old.solved:
+            return False
+        if results_data.shown_kind(study, case) != self.kind:
             return False
         new = results_data.ResultData(study, case, old)
         if new.points is not old.points:
@@ -688,6 +692,12 @@ class Session:
         was = self.active
         if was:
             self.deactivate()
+        kind = results_data.shown_kind(study)
+        if kind != self.kind:  # (from a mode to how it shakes, or back)
+            self.kind = kind
+            self.anim["mode"] = "mirror" if rules.swings(kind) else "loop"
+            if self.result not in core.result_keys(kind):
+                self.result = core.default_result(kind)
         self.data = results_data.data(study)
         self.shown_bodies = self._bodies_shown()
         self._shown_key = self._visibility_key()
@@ -1059,7 +1069,8 @@ class Session:
             for number, probe in enumerate(self.probes, len(self.points) + 1):
                 tag = self._probe_tag(probe, values, unit, (lo, hi, reverse))
                 if tag is not None:
-                    if self.time_bar is not None:  # (its name in Heat Curve)
+                    if self.time_bar is not None or self.kind == rules.SHAKE:
+                        # (its name in Heat Curve and Shake Curve)
                         tag["text"] = "P%d: %s" % (number, tag["text"])
                     tags.append(tag)
             for number, point in enumerate(self.points, 1):
@@ -1686,7 +1697,7 @@ class Session:
                 full = self.factor("adjusted")  # Undeformed chosen: animate Adjusted
             frames, mode = self.anim["frames"], self.anim["mode"]
             fraction = core.animation_fraction(
-                self.anim["step"], frames, mode, rules.has_modes(self.kind)
+                self.anim["step"], frames, mode, rules.swings(self.kind)
             )
             self.display.set_factor(full * fraction)
             if self.slice is not None and len(self.data.tets) <= 20000:
@@ -2756,6 +2767,25 @@ class CurveCommand(_ResultsCommand):
         simulation_time_ui.open_curve(session)
 
 
+class ShakeCurveCommand(_ResultsCommand):
+    menu = "Shake Curve"
+    tip = (
+        "How far points you click swing at every frequency (a Modal Frequencies study solved with "
+        "Shake at a Frequency)"
+    )
+    icon = "simr_shake_curve"
+
+    def IsActive(self):
+        from . import simulation_shake_ui
+
+        return super().IsActive() and simulation_shake_ui.has_curve(current())
+
+    def run(self, session):
+        from . import simulation_shake_ui
+
+        simulation_shake_ui.open_curve(session)
+
+
 class IsoCommand(_ResultsCommand):
     menu = "Iso-surface"
     tip = "The surface inside the part where the result shown has one value"
@@ -2862,6 +2892,7 @@ COMMANDS = {
     "Fission180_SimResultsPointProbes": PointProbesCommand,
     "Fission180_SimResultsIso": IsoCommand,
     "Fission180_SimResultsHeatCurve": CurveCommand,
+    "Fission180_SimResultsShakeCurve": ShakeCurveCommand,
     "Fission180_SimResultsSolverData": SolverDataCommand,
     "Fission180_SimResultsConvergence": ConvergenceCommand,
     "Fission180_SimResultsReactions": ReactionsCommand,

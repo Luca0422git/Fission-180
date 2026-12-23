@@ -814,6 +814,26 @@ TIPS = {
         ],
         "picture": "simr_heat_curve.png",
     },
+    "Fission180_SimResultsShakeCurve": {
+        "summary": "Draw how far picked points swing at every frequency.",
+        "what": (
+            "For a Modal Frequencies study solved with Shake at a Frequency (Study Settings): every "
+            "point you click gets a line over the frequency. The peaks are the part's own "
+            "vibrations. Type a frequency to read how far each point, and the whole part, swings "
+            "there, without solving again."
+        ),
+        "steps": [
+            "Click Shake Curve.",
+            "Click on the part, as many points as you like.",
+            "Type a frequency beside How far at.",
+            "Move the mouse over the chart to read every line at one frequency.",
+        ],
+        "tips": [
+            "The upright scale goes in steps of ten: a peak is often a hundred times as high as the "
+            "rest.",
+        ],
+        "picture": "simr_shake_curve.png",
+    },
     "Fission180_SimResultsSolverData": {
         "summary": "See how the study was solved: time taken, mesh size and quality, messages.",
         "what": (

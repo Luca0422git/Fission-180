@@ -926,6 +926,33 @@ def heat_curve():
         leave()
 
 
+@tp.picture("simr_shake_curve.png")
+def shake_curve():
+    """The end of the bracket's plate, how far it swings over the frequency."""
+    import FreeCAD as App
+
+    from fission180 import simulation as sim
+    from fission180 import simulation_shake_ui
+
+    def swing(study, body):
+        sim.add_item(study, "constraint", "fixed", [(body, n) for n in wall_face(body)])
+        push = {"direction": "vector", "vector": [0, 0, -1], "magnitude": 20.0}
+        sim.add_item(study, "load", "force", [(body, n) for n in end_face(body)], push)
+        sim.set_settings(study, {"shake": True, "shake_hz": 200.0, "modes": 4})
+
+    body, study, session = solved(kind="modal", extra=swing)
+    try:
+        panel = simulation_shake_ui.open_curve(session)
+        widget = tp.wait_for_panel()
+        session.add_point(App.Vector(75, 10, 3))
+        panel.refresh()
+        tp.settle()
+        shot = tp.render()
+        return tp.with_dialog(shot, ws.trim_panel(tp.grab(widget)), width=150)
+    finally:
+        leave()
+
+
 # -- FINISH RESULTS ----------------------------------------------------------------------------
 @tp.picture("simr_finish.png")
 def finish_results():

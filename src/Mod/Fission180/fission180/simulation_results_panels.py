@@ -1373,7 +1373,7 @@ class DetailsDialog(QtWidgets.QDialog):
 
         kind = session.kind
         self.modes = self.heat = None
-        if rules.has_modes(kind):
+        if rules.has_modes(results_data.kind_of(session.study)):
             box.addWidget(QtWidgets.QLabel("Modes (click one to see its shape)"))
             self.modes = self._table("Fission180SimDetailsModes")
             self.modes.setSelectionBehavior(QtWidgets.QAbstractItemView.SelectRows)
@@ -1481,7 +1481,7 @@ class DetailsDialog(QtWidgets.QDialog):
 
     def _fill_modes(self, study):
         done = simulation.summary(study)
-        rows = rules.mode_rows(self.session.kind, done.get("modes") or [])
+        rows = rules.mode_rows(results_data.kind_of(study), done.get("modes") or [])
         self._fill_table(self.modes, rows[0], rows[1:], 10)
         shown = simulation.shown_case(study)
         for r, row in enumerate(done.get("modes") or []):
@@ -1494,7 +1494,10 @@ class DetailsDialog(QtWidgets.QDialog):
             if item is not None:
                 case = rules.load_case_of(simulation.shown_case(self.session.study))
                 self.session.set_case(rules.mode_id(int(item.text()), case))
-                self.fill()
+                if OPEN.get("details") is self:
+                    self.fill()
+                else:  # (from how it shakes to a mode: the results were drawn anew)
+                    details(self.session)
         except Exception as exc:
             warn("Results Details: %s" % exc)
 
@@ -2091,7 +2094,7 @@ def save_animation(session, path, size=None):
     if full == 0.0:
         full = session.factor("adjusted")  # (Undeformed chosen: the animation shows Adjusted)
     cycle = core.animation_cycle(
-        session.anim["frames"], session.anim["mode"], rules.has_modes(session.kind)
+        session.anim["frames"], session.anim["mode"], rules.swings(session.kind)
     )
     pictures = []
     work = tempfile.mkdtemp(prefix="fission180-animation-")
@@ -2595,10 +2598,21 @@ PICTURES = ("safety", "von_mises", "displacement")
 MODES_PICTURED = 6  # a report draws the shapes of this many modes
 
 
+def _picture_title(study, case, key):
+    """The caption of a picture of a result."""
+    kind = results_data.shown_kind(study, case)
+    said = simulation.case_label(study, case or simulation.shown_case(study))
+    if rules.has_modes(kind):
+        return said
+    return "%s, %s" % (said, core.result_name(key)) if kind == rules.SHAKE else core.result_name(key)
+
+
 def pictured(kind):
     """The results a report has a picture of."""
     if rules.has_modes(kind):
         return ("mode",)
+    if kind == rules.SHAKE:
+        return ("displacement", "von_mises")
     if kind == "thermal":
         return ("temperature", "heat_flux")
     return PICTURES + (("temperature",) if kind == "thermal_stress" else ())
@@ -2877,6 +2891,9 @@ def write(
                 from . import simulation_time_ui
 
                 images += simulation_time_ui.curve_picture(session, study, sub, size)
+                from . import simulation_shake_ui
+
+                images += simulation_shake_ui.curve_picture(session, study, sub, size)
                 # a study with several load cases: the other cases' results drawn too
                 solved = simulation.solved_cases(study)
                 shown = simulation.shown_case(study)
@@ -2896,7 +2913,7 @@ def write(
                     for case in solved:
                         if case == shown:
                             continue
-                        case_sub = os.path.join(sub, "case%s" % case)
+                        case_sub = os.path.join(sub, "case%s" % case.replace(":", "_"))
                         os.mkdir(case_sub)
                         by_case[case] = _pictures_of(session, study, case_sub, size, case)
                     images = by_case
@@ -3009,8 +3026,7 @@ def _pictures_of(session, study, folder, size, case=None):
         factor = core.deformation_factor(session.deformation, data.max_displacement, data.diagonal)
         other.set_factor(factor)
         np = view_mod._np()
-        kind = results_data.kind_of(study)
-        mode = simulation.case_label(study, case or simulation.shown_case(study))
+        kind = results_data.shown_kind(study, case)
         for key in pictured(kind):
             try:
                 values = data.values(key)
@@ -3023,7 +3039,7 @@ def _pictures_of(session, study, folder, size, case=None):
                 session.view.saveImage(path, size[0], size[1], "Current")
                 if os.path.isfile(path):
                     _draw_legend(path, core.legend(key, stats, session.unit(key)))
-                    out.append((mode if rules.has_modes(kind) else core.result_name(key), path))
+                    out.append((_picture_title(study, case, key), path))
             except Exception as exc:
                 warn("report: picture of %s left out: %s" % (core.result_name(key), exc))
     except Exception as exc:
@@ -3047,7 +3063,6 @@ def _pictures(session, folder, size):
         session.stop_animation()
     inside = (session.slice, session.iso_on)
     session.slice, session.iso_on = None, False
-    modes = rules.has_modes(session.kind)
     try:
         for key in pictured(session.kind):
             try:
@@ -3057,9 +3072,7 @@ def _pictures(session, folder, size):
                 session.view.saveImage(path, size[0], size[1], "Current")
                 if os.path.isfile(path):
                     _draw_legend(path, session.legend_info)
-                    study = session.study
-                    said = simulation.case_label(study, simulation.shown_case(study))
-                    out.append((said if modes else core.result_name(key), path))
+                    out.append((_picture_title(session.study, None, key), path))
             except Exception as exc:
                 warn("report: picture of %s left out: %s" % (core.result_name(key), exc))
     finally:

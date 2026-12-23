@@ -203,6 +203,7 @@ def time_bar(session):
 LIGHT = ("#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647")
 DARK = ("#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23", "#9887ef", "#eb6263")
 MOST_CURVES = len(LIGHT)
+MOST_DECADES = 6  # of an upright axis in powers of ten
 
 
 def colours(paper=False):
@@ -220,7 +221,7 @@ class CurveChart(QtWidgets.QWidget):
     the axis and lists every line's value there.
 
     data: {"x": [...], "x_text": function (a value in words), "x_unit": (name, size), "unit",
-    "band": (lows, highs, name) or None, "series": [{"name", "colour", "values"}], "line": (value,
+    "log": True for an upright axis in powers of ten, "band": (lows, highs, name) or None, "series": [{"name", "colour", "values"}], "line": (value,
     text) or None, "marks": [(x, y)], "now": x or None}, y values in `unit`."""
 
     MARGINS = (58, 16, 40, 40)  # left, top, right, bottom (px)
@@ -242,6 +243,13 @@ class CurveChart(QtWidgets.QWidget):
             values += list(self.data["band"][0]) + list(self.data["band"][1])
         if self.data.get("line"):
             values.append(self.data["line"][0])
+        if self.data.get("log"):
+            values = [v for v in values if v > 0]
+            if not values:
+                return []
+            high = math.ceil(math.log10(max(values)) - 1e-9)
+            low = max(math.floor(math.log10(min(values)) + 1e-9), high - MOST_DECADES)
+            return [10.0**k for k in range(int(low), int(max(high, low + 1)) + 1)]
         return core.nice_ticks(min(values), max(values), 5) if values else []
 
     def area(self):
@@ -255,7 +263,11 @@ class CurveChart(QtWidgets.QWidget):
         ticks = ticks or self._range()
         area, xs = self.area(), self.data["x"]
         across = (x - xs[0]) / ((xs[-1] - xs[0]) or 1.0)
-        up = (y - ticks[0]) / ((ticks[-1] - ticks[0]) or 1.0)
+        if self.data.get("log"):
+            y, low, high = (math.log10(max(v, ticks[0])) for v in (y, ticks[0], ticks[-1]))
+        else:
+            low, high = ticks[0], ticks[-1]
+        up = (y - low) / ((high - low) or 1.0)
         return QtCore.QPointF(area.left() + across * area.width(), area.bottom() - up * area.height())
 
     def mouseMoveEvent(self, event):
@@ -386,7 +398,9 @@ class CurveChart(QtWidgets.QWidget):
         ]
         if data.get("band"):
             low, high = data["band"][0][k], data["band"][1][k]
-            said = "%s to %s" % (core.fmt(low), core.with_unit(high, data["unit"]))
+            said = core.with_unit(high, data["unit"])
+            if not data.get("log"):
+                said = "%s to %s" % (core.fmt(low), said)
             rows.append((None, said, data["band"][2]))
         return rows
 
@@ -498,6 +512,23 @@ def first_question(fields):
     return round(middle / step) * step
 
 
+def fill_listing(panel, texts):
+    """The list of a curve panel: each point with the colour of its line."""
+    listing, session = panel.listing, panel.session
+    chosen = listing.currentRow()
+    listing.clear()
+    for k, text in enumerate(texts):
+        item = QtWidgets.QListWidgetItem(text)
+        swatch = QtGui.QPixmap(12, 12)
+        swatch.fill(QtGui.QColor(colours()[k]) if k < MOST_CURVES else QtGui.QColor(0, 0, 0, 0))
+        item.setIcon(QtGui.QIcon(swatch))
+        listing.addItem(item)
+    listing.setCurrentRow(min(chosen, listing.count() - 1))
+    some = bool(session.probes or session.points)
+    panel.clear_button.setEnabled(some)
+    panel.remove_button.setEnabled(some)
+
+
 # -- Heat Curve ------------------------------------------------------------------------------------
 class CurvePanel(panels.ProbePanel):
     """Heat Curve: click points of the part, their temperatures are drawn over the time; type a
@@ -565,22 +596,12 @@ class CurvePanel(panels.ProbePanel):
         data, said = curves(session, asked)
         self.chart.set_data(data)
         self.answer.setText("\n".join(said))
-        chosen = self.listing.currentRow()
-        self.listing.clear()
         number = rules.set_parts(session.data.case or simulation.shown_case(session.study))[2]
-        for k, (name, where) in enumerate(places_of(session)):
+        texts = []
+        for name, where in places_of(session):
             value = results_data.history_at(session.study, session.data, where)[number]
-            item = QtWidgets.QListWidgetItem("%s: %s" % (name, rules.degrees(value, unit)))
-            swatch = QtGui.QPixmap(12, 12)
-            swatch.fill(
-                QtGui.QColor(colours()[k]) if k < MOST_CURVES else QtGui.QColor(0, 0, 0, 0)
-            )
-            item.setIcon(QtGui.QIcon(swatch))
-            self.listing.addItem(item)
-        self.listing.setCurrentRow(min(chosen, self.listing.count() - 1))
-        some = bool(session.probes or session.points)
-        self.clear_button.setEnabled(some)
-        self.remove_button.setEnabled(some)
+            texts.append("%s: %s" % (name, rules.degrees(value, unit)))
+        fill_listing(self, texts)
 
     def remove(self):
         """Remove the point chosen in the list (the newest when none is)."""
