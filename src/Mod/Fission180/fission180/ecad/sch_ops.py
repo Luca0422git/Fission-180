@@ -723,6 +723,54 @@ def name_net(design, uid, name, scope="sheet", path=None):
     return did
 
 
+def net_class(design, uid, name, path=None, spot=None):
+    """Puts the whole net of `uid` into the net class `name`: a flag on the sheet says so (KiCad's net class directive), and the board's
+    rules take it from there (sync.follow). A class that is not there yet is made like the first one; the first one's name (Default)
+    takes the flags away. `spot`: where a new flag stands, on the net."""
+    from . import board_ops
+
+    name = name.strip()
+    if not name:
+        raise NotPossible("A net class needs a name.")
+    nets = netlist.build(design.schematic)
+    group = nets.group_of(uid, path)
+    if group is None or group.bus:
+        raise NotPossible("Only a net is in a net class." if group is None else "A bus is in no net class: its nets are.")
+    did, rules = Did(group.use.file), design.rules
+    flags = {}
+    for other in nets.groups:
+        if other.net == group.net and not other.bus:
+            for one in other.labels:
+                if one.kind == "class" and any(f.name.lower() in ("netclass", "net class") for f in one.fields):
+                    flags[one.uid] = (other.use.file, one)
+    first = rules.classes[0].name if rules.classes else "Default"
+    known = next((one.name for one in rules.classes if one.name.lower() == name.lower()), None)
+    if known is None:
+        board_ops.set_class(design, name)
+        did.notes.append("The net class %s is new: its widths and clearances stand under Net Classes on the board." % name)
+    name = known or name
+    keep = None
+    if name != first:
+        keep = next((uid_ for uid_, (file, _one) in flags.items() if file == group.use.file), next(iter(flags), None))
+    for uid_, (file, one) in flags.items():
+        if uid_ == keep:
+            for text in one.fields:
+                if text.name.lower() in ("netclass", "net class"):
+                    text.value = name
+            did.changed.append(one)
+        else:
+            labels = design.schematic.sheets[file].labels
+            labels[:] = [other for other in labels if other.uid != uid_]
+            did.removed.append(one)
+    rules.assignments.pop(group.net, None)
+    if keep is None and name != first:
+        if spot is None:
+            wire_ = next((w for w in group.wires if w.uid == uid), group.wires[0] if group.wires else None)
+            spot = wire_.points[0] if wire_ else _place_of(group)
+        did.added += label(design, name, *spot, group.use.file, kind="class").added
+    return did
+
+
 def _place_of(group):
     for one in group.pins:
         return one.x, one.y
@@ -834,6 +882,12 @@ def place_part(
     if library is not None and not drawn.library:
         drawn.library = library.name
     name = drawn.id
+    if part is not None:
+        from . import lib_ops
+
+        why = lib_ops.unfinished(part, drawn, find_footprint(shelves, part.footprint) if part.footprint and not footprint else None)
+        if why:
+            raise NotPossible(why)
     if part is not None and part.pads:
         drawn, _changed = _with_pads(drawn, part.pads, part.name)
     if unit < 1 or unit > drawn.units:
@@ -842,6 +896,7 @@ def place_part(
     placed = m.SheetSymbol(
         symbol=name if key != name else key, drawn_as="" if key == name else key, x=x, y=y, angle=units.angle(angle),
         mirror=mirror, unit=unit, in_bom=drawn.in_bom, on_board=drawn.on_board, in_simulation=drawn.in_simulation,
+        part=part.name if part is not None else "",
     )
     for one in drawn.fields:
         if one.name.startswith("ki_"):

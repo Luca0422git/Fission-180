@@ -44,6 +44,11 @@ class Use:
     page: str = ""
 
     @property
+    def prefix(self):
+        """`name` as it stands in front of the names of its nets: a / in a sheet's own name is written {slash}."""
+        return (self.parent.prefix + _escape(self.box.name) + "/") if self.parent else "/"
+
+    @property
     def short(self):
         """The path without the root's uid, as a board's footprints have it: "/<box uid>"."""
         return "/" + self.path.split("/", 2)[2] if self.path.count("/") > 1 else "/"
@@ -664,18 +669,18 @@ def _name_nets(result, sets, names, drivers, aliases):
                 for one in members(text, aliases):
                     node = names.get(("b", id(group), text, one))
                     if node is not None:
-                        offer(node, strength, depth, one if everywhere else use.name + _escape(one))
+                        offer(node, strength, depth, one if everywhere else use.prefix + _escape(one))
             else:
-                offer(group.node, strength, depth, text if everywhere else use.name + _escape(text))
+                offer(group.node, strength, depth, text if everywhere else use.prefix + _escape(text))
         depth = use.path.count("/")
         for _box, pin in group.sheet_pins:
             if group.bus:
                 for one in members(pin.text, aliases):
                     node = names.get(("b", id(group), pin.text, one))
                     if node is not None:
-                        offer(node, SHEET_PIN, depth, use.name + _escape(one))
+                        offer(node, SHEET_PIN, depth, use.prefix + _escape(one))
             else:
-                offer(group.node, SHEET_PIN, depth, use.name + _escape(pin.text))
+                offer(group.node, SHEET_PIN, depth, use.prefix + _escape(pin.text))
 
     counts = {}  # how often a part has a pin of that name
     for group in result.groups:
@@ -705,7 +710,7 @@ def _name_nets(result, sets, names, drivers, aliases):
                 for one in members(text, aliases):
                     node = names.get(("b", id(group), text, one))
                     found = best.get(sets.top(node)) if node is not None else None
-                    group.nets[one] = group.nets.get(one) or (found[1] if found else group.use.name + _escape(one))
+                    group.nets[one] = group.nets.get(one) or (found[1] if found else group.use.prefix + _escape(one))
 
 
 def _collect(result, schematic):
@@ -722,7 +727,7 @@ def _collect(result, schematic):
         if group.bus:
             for label in group.labels:
                 if label.kind != "class":
-                    result.buses[label.text if label.kind == "global" else group.use.name + label.text] = list(group.nets.values())
+                    result.buses[label.text if label.kind == "global" else group.use.prefix + label.text] = list(group.nets.values())
             continue
         for label in group.labels:
             if label.kind == "class":

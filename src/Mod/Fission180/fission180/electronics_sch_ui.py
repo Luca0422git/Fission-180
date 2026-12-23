@@ -58,7 +58,7 @@ class SchematicPage(EditorPage):
         self.sheet, self.path = design.schematic.root, "/" + design.schematic.top.uid
         self.findings, self.keep_moving, self.closed = [], True, False
         self._things, self._nets, self._targets, self._views = {}, None, None, {}
-        self._quiet = False
+        self.sim, self._results, self.net_values = None, None, {}  # (the simulation: electronics_sim_ui.py)
         canvas = Canvas(Scene(sch_draw.layers()), None, Grid(2_540_000, 1_270_000))
         super().__init__(canvas, parent, design_unit(obj.Document))
         canvas.drag_tool = self._drag
@@ -148,6 +148,8 @@ class SchematicPage(EditorPage):
             return
         if mine and (sections is None or SIDE & set(sections)):
             self._nets = self._targets = None
+            if self.sim is not None and (sections is None or {"schematic", "schematic_symbols"} & set(sections)):
+                self.sim.stale()
             self._late.start(0)
 
     def refresh(self):
@@ -176,9 +178,13 @@ class SchematicPage(EditorPage):
             self._things.update((pin.uid, pin) for pin in box.pins)
         found = [one for one in self.findings if set(one.items) or one.place]
         scene = sch_draw.sheet_scene(design, self.sheet, self.path, found, set(design.rules.exclusions))
+        if self.net_values:
+            scene.replace((), self._value_items())
         self.canvas.changed(scene)
         self._light()
         self.sheets_bar.refresh()
+        if self.sim is not None:
+            self.sim.refresh()
         self.inspector.refresh()
         self.finder.refresh()
         self._check_late.start()
@@ -440,6 +446,8 @@ class SchematicPage(EditorPage):
                 ("Name...\tN", lambda: self.edit_name(nets[0].uid)),
                 ("Label...", lambda: self.start_label(_x, _y)),
             ]
+            if self.net_name(nets[0].uid):
+                entries.append(("Class", self.class_entries(nets[0].uid)))
         if len(things) == 1 and isinstance(things[0], m.SheetBox):
             box = things[0]
             entries += [("Open Sheet", lambda: self.enter(box)), ("Update Sheet Pins", lambda: self.update_sheet_pins(box.uid))]
@@ -714,6 +722,50 @@ class SchematicPage(EditorPage):
             self, "Name", "Name: click a net or a part", lambda key, _x, _y: self.edit_name(key),
             lambda key: isinstance(self.thing(key), (m.Wire, m.Label, m.Junction, m.SheetPin, m.SheetSymbol, m.SheetBox)),
         ))
+
+    def class_of(self, uid):
+        """The net class of a net: as a flag says, else as the rules say, else the first one."""
+        rules, name = self.design.rules, self.net_name(uid)
+        return (self.nets.classes.get(name) or rules.assignments.get(name) or [rules.classes[0].name])[0]
+
+    def net_class(self):
+        """Class: the net class of the chosen net, or of one after the other."""
+        def may(key):
+            return isinstance(self.thing(key), (m.Wire, m.Label, m.Junction, m.SheetPin)) and bool(self.net_name(key))
+
+        named = [uid for uid in self.uids() if may(uid)]
+        if len({self.net_name(uid) for uid in named}) == 1:
+            return self.ask_class(named[0])
+        self.canvas.setFocus()
+        return self.canvas.start(tools.PickTool(self, "Class", "Class: click a net", lambda key, x, y: self.ask_class(key, x, y), may))
+
+    def class_entries(self, uid, spot=None):
+        """The menu's lines: every class, the net's own one ticked, and New Class."""
+        now = self.class_of(uid)
+        put = lambda name: self.do("Net Class", sch_ops.net_class, uid, name, self.path, spot, connects=True)  # noqa: E731
+        entries = [(one.name, lambda name=one.name: put(name), True, one.name == now) for one in self.design.rules.classes]
+
+        def new():
+            x, y = spot or self.box_of([uid])[:2]
+            self.canvas.ask(x, y, "", lambda typed: self._refused("Net Class", sch_ops.net_class, uid, typed, self.path, spot), hint="name of the class")
+
+        return entries + [None, ("New Class...", new)]
+
+    def ask_class(self, uid, x=None, y=None):
+        """The classes as a menu at the pointer."""
+        from .electronics_canvas import fill_menu
+
+        spot = None
+        one = self.thing(uid)
+        if x is not None and isinstance(one, m.Wire):
+            spot = min(one.points, key=lambda p: abs(p[0] - x) + abs(p[1] - y))
+        menu = QtWidgets.QMenu(self)
+        menu.setObjectName("Fission180ElecClassMenu")
+        menu.setAttribute(QtCore.Qt.WA_DeleteOnClose)
+        fill_menu(menu, [("Net %s" % self.net_name(uid).strip("/"), None, False), None] + self.class_entries(uid, spot))
+        at = self.canvas.view.to_px(*(spot or (x, y) if x is not None else self.box_of([uid])[:2]))
+        menu.popup(self.canvas.mapToGlobal(QtCore.QPoint(round(at[0]), round(at[1]))))
+        return True
 
     # -- labels and marks
     def start_label(self, x=None, y=None, kind="global", text="", shape="passive"):
@@ -1008,6 +1060,107 @@ class SchematicPage(EditorPage):
         self._grid_entries()
         self.grid_menu.popup(self.grid_button.mapToGlobal(QtCore.QPoint(0, -self.grid_menu.sizeHint().height())))
 
+    # -- simulating (electronics_sim_ui.py)
+    def simulation(self):
+        """The Simulate panel, made when it is first wanted."""
+        if self.sim is None:
+            from .electronics_sim_ui import SimPanel
+
+            self.sim = self.add_panel("Simulate", SimPanel(self))
+        return self.sim
+
+    def results(self):
+        """The place of the results, under the sheet."""
+        if self._results is None:
+            from .electronics_sim_ui import ResultPane
+
+            over = self.layout()
+            at = over.indexOf(self.split)
+            over.removeWidget(self.split)
+            self.stack = QtWidgets.QSplitter(QtCore.Qt.Vertical)
+            self.stack.setChildrenCollapsible(False)
+            self._results = ResultPane(self.simulation())
+            self.stack.addWidget(self.split)
+            self.stack.addWidget(self._results)
+            self.stack.setStretchFactor(0, 1)
+            self.stack.setStretchFactor(1, 0)
+            high = max(self.height(), 500)
+            self.stack.setSizes([high - 260, 260])
+            over.insertWidget(at, self.stack, 1)
+        return self._results
+
+    def sheet_things(self):
+        return sch_ops.sheet_of(self.design, self.sheet)
+
+    def show_net_values(self, values, draw=True):
+        """{net: "5 V"} as tags at the nets; {}: none."""
+        self.net_values = dict(values)
+        if draw:
+            scene = self.canvas.scene
+            scene.replace({key for key in scene.keys if isinstance(key, tuple) and key[0] == "value"}, self._value_items())
+            self.canvas.changed()
+
+    def _value_items(self):
+        if not self.net_values:
+            return []
+        from .electronics_sim_ui import value_items
+
+        return value_items(self, self.net_values)
+
+    def probe_tool(self, phase=False):
+        panel = self.simulation()
+
+        def take(key, _x, _y):
+            one = self.thing(key)
+            if isinstance(one, m.SheetSymbol):
+                if phase:
+                    self.tell("Phase Probe reads nets: click a wire.")
+                    return
+                name = "I(%s)" % netlist.reference_of(one, self.path)
+            else:
+                net = self.net_name(key)
+                if not net:
+                    return
+                name = "V(%s)" % net.strip("/")
+                if phase:
+                    name = "P(%s)" % name
+            panel.probe(name)
+            have = panel.result is not None and panel.result.axis
+            if have and name not in panel.result.values and name[2:-1] not in panel.result.values:
+                self.tell("%s is not in this result: simulate again." % name)
+            else:
+                self.tell("%s shows with the curves." % name)
+
+        def may(key):
+            return self._is_part(key) or isinstance(self.thing(key), (m.Wire, m.Label, m.Junction, m.SheetPin))
+
+        self.canvas.setFocus()
+        name = "Phase Probe" if phase else "Voltage Probe"
+        words = "Click nets whose phase you want to see" if phase else "Click nets for their voltage, parts for their current"
+        return self.canvas.start(tools.PickTool(self, name, words, take, may))
+
+    def source_tool(self):
+        panel = self.simulation()
+
+        def take(key, _x, _y):
+            net = self.net_name(key)
+            if net:
+                panel.supply_at(net)
+
+        self.canvas.setFocus()
+        return self.canvas.start(tools.PickTool(
+            self, "Source Setup", "Click the net that is supplied", take,
+            lambda key: isinstance(self.thing(key), (m.Wire, m.Label, m.Junction, m.SheetPin)),
+        ))
+
+    def model_tool(self):
+        def work(uids):
+            panel = self.simulation()
+            self.show_panel(panel)
+            panel.add_model(uids[0])
+
+        return self._on_chosen("Add Model", "Add Model: click a part", work, self._is_part)
+
     # -- the clipboard
     def copy(self):
         uids = self.uids()
@@ -1091,6 +1244,7 @@ class SchematicPage(EditorPage):
         self.canvas.choose([])
         self._views[self.path] = self.canvas.view
         self.sheet, self.path = use.file, use.path
+        self._hint("")  # (it spoke of the other sheet)
         self.refresh()
         if self.path in self._views:
             self.canvas.set_view(self._views[self.path])
@@ -1245,6 +1399,8 @@ class SchematicPage(EditorPage):
         self._late.stop()
         self._check_late.stop()
         self.canvas.stop()
+        if self.sim is not None:
+            self.sim.closing()
 
 
 def _counts(did):
@@ -1325,6 +1481,7 @@ COMMANDS = {
     "Fission180_ElecSchAlign": _command("Align", "Bring parts into line, or onto the grid", "elec_align", "align"),
     "Fission180_ElecSchNetBreakout": _command("Net Breakout", "Short nets with names on the open pins of a part", "elec_net_breakout", "net_breakout"),
     "Fission180_ElecSchBusBreakout": _command("Bus Breakout", "Bring the single nets out of a bus, each with its name", "elec_bus_breakout", "bus_breakout"),
+    "Fission180_ElecSchClass": _command("Class", "Puts a net into a net class: its own widths and clearances on the board", "elec_classes", "net_class"),
     "Fission180_ElecSchInfo": _command("Info", "What is chosen: its name, its value, its pins and their nets", "elec_info", "info"),
     "Fission180_ElecSchSelect": _command("Select", "Leave the tool and choose things", "select", "select"),
     "Fission180_ElecSchGrid": _command("Grid Settings", "The grid that things snap to", "elec_grid", "grid_settings"),

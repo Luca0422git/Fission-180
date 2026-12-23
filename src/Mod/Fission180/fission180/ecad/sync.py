@@ -76,7 +76,7 @@ class Changes:
         return self
 
 
-def _finder(design, footprints):
+def finder(design, footprints):
     """A function that gives the library's Footprint for "library:name"."""
     from .sch_ops import find_footprint
 
@@ -94,14 +94,14 @@ def board_from_schematic(design, footprints=None, nets=None, remove=True, replac
     design's own (a list of Library, or a function name -> Footprint; None: Fission 180's). `remove`: footprints whose part is gone
     from the schematic; those that never had one (a hole, a logo) stay. `replace`: a part that has another package now."""
     nets = nets or netlist.build(design.schematic)
-    find, board = _finder(design, footprints), design.board
+    find, board = finder(design, footprints), design.board
     out = Changes(design)
     matched, taken_ = _match(nets, board)
     waiting = []
     for reference, part in nets.parts.items():
         if not part.on_board:
             continue
-        if not annotate.is_numbered(reference):
+        if not annotate.is_numbered(reference) and ("?" in reference or reference not in matched):  # (an EAGLE part may be called "PWR")
             out._add("problem", reference, "%s has no number yet: number the parts first." % reference)
             continue
         old = matched.get(reference)
@@ -139,7 +139,7 @@ def board_from_schematic(design, footprints=None, nets=None, remove=True, replac
                 continue
             out._add("remove", one.reference, "Remove %s" % (one.reference or one.name), _remover(out, board, one), one.uid)
     _set_waiting(design, waiting)
-    _nets(out, nets, board, matched)
+    _classes(out, nets, design, _nets(out, nets, board, matched))
     return out
 
 
@@ -361,6 +361,45 @@ def _nets(out, nets, board, matched):
             board.nets = wanted
 
         out._last.append(names)
+    return {net: max(found, key=lambda one: (one[0], -len(one[1])))[1] for net, found in (
+        (net, [(count, name) for name, count in many.items() if name]) for net, many in moves.items() if net not in nets.nets) if found}
+
+
+def _classes(out, nets, design, renamed):
+    """The net classes that flags on the sheets give (Netlist.classes) into the board's rules, and what the rules say of a net that is
+    called otherwise now. `design.extra["flagged_classes"]` holds what came from flags: only that goes when a flag goes."""
+    rules = design.rules
+    before, now = design.extra.get("flagged_classes", {}), {net: list(names) for net, names in nets.classes.items()}
+    wanted = {net: list(names) for net, names in rules.assignments.items()}
+    for net, names in before.items():
+        if net in wanted:
+            wanted[net] = [name for name in wanted[net] if name not in names]
+    for net, name in renamed.items():
+        if wanted.get(net):
+            wanted.setdefault(name, []).extend(one for one in wanted[net] if one not in wanted[name])
+            del wanted[net]
+    for net, names in now.items():
+        wanted[net] = names + [one for one in wanted.get(net, []) if one not in names]
+    wanted = {net: names for net, names in wanted.items() if names}
+    if wanted == rules.assignments and before == now:
+        return
+    known = {one.name for one in rules.classes}
+    for net in sorted(set(wanted) | set(rules.assignments)):
+        old, new = rules.assignments.get(net, []), wanted.get(net, [])
+        if old != new and net not in renamed:
+            out._add("nets", "", "The net %s is in the net class %s" % (net, " and ".join(new) or rules.classes[0].name))
+        for name in new:
+            if name not in known and name not in old:
+                out._add("problem", "", "The net %s is flagged with the net class %s, which is not among the rules." % (net, name))
+
+    def do():
+        rules.assignments = wanted
+        design.extra.pop("flagged_classes", None)
+        if now:
+            design.extra["flagged_classes"] = now
+        board_ops.stale(design)
+
+    out._last.append(do)
 
 
 def follow(design, footprints=None, nets=None):
