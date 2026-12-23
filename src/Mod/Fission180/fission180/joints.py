@@ -902,7 +902,7 @@ def snap_record(pick, snap):
     (the element, the snap kind, the shape element the snap sits on; for the Between Two
     Faces and Two Edge Intersection modes, the faces / edges as well)."""
     if snap.get("record"):
-        return dict(snap["record"])
+        return _with_places(dict(snap["record"]), pick)
     record = {"kind": snap["kind"], "element": pick.element, "at": snap.get("at", "")}
     if snap.get("loop") and snap["kind"] in HOLE_KINDS:
         record["loop"] = _json_ready(snap["loop"])  # finds the same hole after an edit
@@ -913,6 +913,25 @@ def snap_record(pick, snap):
             _shape, to_local = geometry(pick.obj)
             to_shape = (global_of(pick.ref) * to_local).inverse()
             record["p"] = list(_tuple(to_shape.multVec(App.Vector(snap["point"]))))
+    except Exception:
+        pass
+    return _with_places(record, pick)
+
+
+def _with_places(record, pick):
+    """`record` with the place and shape of its elements, from the first moment on: a step added
+    to the part before anything else had looked at the joint numbered the edges anew, and the
+    joint went to the edge that got the number (2026-12-23)."""
+    if record.get("kind") in ("asbuilt", "origin") or record.get("sigs"):
+        return record
+    try:
+        shape, _to_local = geometry(pick.obj)
+        sigs = {name: element_signature(shape, name) for name in _record_elements(record)}
+        sigs = {name: sig for name, sig in sigs.items() if sig is not None}
+        if sigs:
+            record["sigs"], record["count"] = sigs, _counts(shape)
+            if pick.obj.TypeId != "PartDesign::Body":
+                record["own"] = True
     except Exception:
         pass
     return record

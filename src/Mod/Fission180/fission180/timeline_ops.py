@@ -2270,11 +2270,14 @@ def recompute_kept(doc):
     from . import picks
 
     recompute(doc)
-    for _round in range(6):
+    seen = set()
+    while True:
         with quiet():
             changed = picks.put_back(doc) or picks.go_on_without(doc)
-        if not changed:
-            break
+        now = picks.state_of(doc) if changed else None
+        if not changed or now in seen:
+            break  # (six rounds at most until 2026-12-23: the seventh step of a chain went off)
+        seen.add(now)
         recompute(doc)
     if picks.operating(doc):
         from . import shell_rescue
@@ -2476,11 +2479,35 @@ def _faces_that_stay(doc, off):
     return found
 
 
+def _only_carried(doc, off):
+    """{(name, step name)}: steps, sketches and planes that rest on nothing of a Move or a Scale in
+    `off` but the faces and edges it carried along: they are on the part without it as well."""
+    from . import carried
+
+    placed = {n for n in off if doc.getObject(n) and carried.only_placed(doc.getObject(n))}
+    found = set()
+    for obj, _body in steps(doc) if placed else ():
+        if obj.Name in off:
+            continue
+        for name in uses(obj) & placed:
+            picked = [
+                prop
+                for prop, kind in _link_props(obj)
+                if prop not in CHAIN_PROPS and doc.getObject(name) in _objects_in(getattr(obj, prop))
+                and "Sub" not in kind
+            ]
+            if not picked:
+                found.add((obj.Name, name))
+    return found
+
+
 def _lost_their_face(doc, kept):
     """Names of `kept` (_faces_that_stay) whose face FreeCAD did not find again after all."""
     lost = set()
     for name, _step in kept:
         obj = doc.getObject(name)
+        if "AttachmentSupport" not in obj.PropertiesList:
+            continue  # (an extrude up to a face: it says itself that it is red)
         entries = _entries(getattr(obj, "AttachmentSupport", None))
         if not entries or any(s.startswith("?") for _o, subs in entries for s in subs):
             lost.add(name)
@@ -2661,6 +2688,7 @@ def suppress(doc, names):
         stay = _faces_that_stay(doc, group)  # (so does one on a face that is there without it)
         pressed = _pressed(doc, group)
         stay |= {(name, step) for name, (step, _was, _now) in pressed.items()}
+        stay |= _only_carried(doc, group)
         group |= dependents(doc, group, _soft_links(doc) | stay)
         pressed = {n: v for n, v in pressed.items() if n not in group}
         group |= set(followers(doc, group))  # a multi-body extrude goes off in every body

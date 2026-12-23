@@ -14,6 +14,7 @@ from . import lineage
 
 _KEPT = {}  # (document, step) -> _Step
 TOL = 1e-6
+INSIDE, OUTSIDE = "/WALL", "/OUT"  # after an origin: that face again, on the far side of a Shell's wall
 # An imported body (Insert's too), and the shapes with faces in a fixed order: "Box.f3".
 SOURCES = ("Part::Feature",) + tuple(
     "PartDesign::%s%s" % (way, shape)
@@ -109,7 +110,7 @@ class _Step:
     def __init__(self, step, shape, base, before):
         self.step, self.shape, self.base, self.before = step, shape, base, before
         self._names = None
-        self._befores = None
+        self._befores, self._walls = None, {}
         self._origins = {}
 
     def is_of(self, shape, before):
@@ -146,10 +147,10 @@ class _Step:
         if index not in self._origins:
             if self._befores is None:
                 self._befores = faces_before(self.step, self.shape, self.before)
-            was = self._befores.get(index, 0)
-            self._origins[index] = (
-                lineage.origin(self.base, "Face%d" % was, sketches) if was else ""
-            )
+                self._walls = walls_before(self.step, self.shape, self.before, self._befores)
+            was, side = self._walls.get(index) or (self._befores.get(index, 0), "")
+            made = lineage.origin(self.base, "Face%d" % was, sketches) if was else ""
+            self._origins[index] = made and made + side
         return self._origins[index]
 
 
@@ -163,6 +164,58 @@ def faces_before(step, shape, before):
     found = _on_the_same(now, old, size)
     _between_the_same(shape, before, now, old, found)
     return found
+
+
+def walls_before(step, shape, before, found):
+    """{number of a face a Shell made: (the number of the face of `before` it is the other side of,
+    INSIDE or OUTSIDE)}: the floor inside is the bottom's, whatever the corners beside it are."""
+    from . import shelling
+
+    if not shelling.is_shell(step):
+        return {}
+    depths = [d for d in shelling.thicknesses(shelling.read(step)[2]) if d > 0]
+    old = before.Faces
+    size = max(1.0, before.BoundBox.DiagonalLength)
+    walls = {}
+    for i, face in enumerate(shape.Faces, start=1):
+        spot = None if i in found else _inside(face)
+        if spot is None:
+            continue
+        way = face.normalAt(*face.Surface.parameter(spot))
+        fits = []
+        for k, other in enumerate(old, start=1):
+            side = _behind(spot, way, other, depths, size)
+            if side:
+                fits.append((k, side))
+        if len(fits) == 1:
+            walls[i] = fits[0]
+    return walls
+
+
+def _behind(spot, way, face, depths, size):
+    """INSIDE or OUTSIDE when `spot` lies straight behind or before `face`, as far as a wall is
+    thick; None otherwise."""
+    import Part
+
+    if not any(_near_box(face.BoundBox, spot, d) for d in depths):
+        return None
+    away, pairs, _info = face.distToShape(Part.Vertex(spot))
+    if not any(abs(away - d) <= TOL * size for d in depths):
+        return None
+    there = pairs[0][0]
+    normal = face.normalAt(*face.Surface.parameter(there))
+    out = (spot - there).dot(normal) / away
+    if abs(out) < 1 - 1e-6 or abs(normal.dot(way)) < 1 - 1e-6:
+        return None
+    return OUTSIDE if out > 0 else INSIDE
+
+
+def _near_box(box, spot, d):
+    return (
+        box.XMin - 1.01 * d <= spot.x <= box.XMax + 1.01 * d
+        and box.YMin - 1.01 * d <= spot.y <= box.YMax + 1.01 * d
+        and box.ZMin - 1.01 * d <= spot.z <= box.ZMax + 1.01 * d
+    )
 
 
 def only_placed(step):

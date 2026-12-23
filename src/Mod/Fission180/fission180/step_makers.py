@@ -260,9 +260,26 @@ def _earlier(step, fits):
     return None
 
 
+def _made_after(user, step, places, at):
+    """`user` picked something on `step` that a step behind place `at` made."""
+    from . import timeline_ops as ops
+
+    for prop, kind in ops._link_props(user):
+        if "Sub" not in kind or prop in ops.CHAIN_PROPS:
+            continue
+        for linked, subs in curves._items(getattr(user, prop, None)):
+            if linked is step:
+                made = makers(user, prop, step, [s for s in subs if s])
+                if any(places.get(name, -1) > at for name in made):
+                    return True
+    return False
+
+
 def before_move(doc, order):
     """The timeline is about to be in the `order` (step names): picks on a step that comes behind
-    the one that picked them then are handed over to the step before it."""
+    the one that picked them then are handed over to the step before it. So are the picks of a
+    sketch or a plane on a step that is dragged before the one that made what was picked: a sketch
+    on a fin is linked to the bevel made last, and the bevel dragged before the fins has no fin."""
     places = {n: i for i, n in enumerate(order)}
 
     def place(obj, depth=0):
@@ -278,7 +295,13 @@ def before_move(doc, order):
             continue
         for user in _users(step):
             at = place(user)
-            if at is None or at > places[name]:
+            if at is None:
+                continue
+            if at > places[name]:
+                if not is_step(user) and _made_after(user, step, places, places[name]):
+                    new = _earlier(step, lambda s: places[name] < places.get(s.Name, -1) < at)
+                    if new is not None:
+                        hand_over(user, step, new)
                 continue
             new = _earlier(step, lambda s: places.get(s.Name, at) < at)
             if new is not None:

@@ -82,10 +82,19 @@ def build(name, steps):
                 special(builder, one)
             else:
                 builder.run(one)
+                _on_its_face(builder, one)
         except Exception as exc:
             App.closeDocument(builder.doc.Name)
             raise RuntimeError("step %s of %s: %s" % (one.get("id"), name, exc))
     return builder
+
+
+def _on_its_face(b, step):
+    """A sketch drawn on a face must have got it (without one it stays on the plane)."""
+    if step["op"] == "sketch" and "face" in step:
+        support = b.objects[step["id"]].AttachmentSupport
+        if not any(sub.startswith("Face") for _obj, subs in support for sub in subs):
+            raise ValueError("the sketch is not on its face: %s" % (support,))
 
 
 def switch(b, part, was, now):

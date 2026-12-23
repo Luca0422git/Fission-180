@@ -407,7 +407,7 @@ HEATSINK = Part(
         "gap": edit("pattern_edit", "p1", distance="gap"),
     },
     [
-        ("wide", {"w": 170}), ("deep", {"d": 90}), ("thick", {"h": 10}), ("thin", {"h": 3}),
+        ("wide", {"w": 170}), ("deep", {"d": 90}), ("thick", {"h": 10}), ("thin", {"h": 3.6}),
         ("tall_fins", {"tall": 18.5}), ("more_fins", {"n": 9}), ("few_fins", {"n": 4}),
         ("wide_gap", {"gap": 9.5}), ("two_fins", {"n": 2}),
         ("big", {"w": 160, "d": 100, "h": 9, "n": 14}), ("no_mill", {"off": ("e3",)}),
@@ -430,22 +430,22 @@ def block(p):
         extrude("e2", "s2", tall, "new_body"),
         fillet("f2", circle(r, z=top), 2),
         sketch("s3", "XY", [disc("bore", 30, 25, 5)], top, face(UP, z=top)),
-        extrude("e3", "s3", tall + 6, "cut", flip=True),
+        extrude("e3", "s3", 36, "cut", flip=True),
         {"op": "combine", "id": "k1", "target": "e1", "tools": ["e2"], "operation": "join"},
         fillet("f3", circle(r, z=h), 3),
         {"op": "sf_primitive", "id": "pipe", "kind": "cylinder", "plane": "XZ", "x": 30, "y": h + 12,
          "diameter": 6, "height": 60, "operation": "new_body"},
         {"op": "combine", "id": "k2", "target": "e1", "tools": ["pipe"], "operation": "cut"},
         sketch("s4", "XY", [disc("screw", 58, 12, 2), disc("other", 58, 38, 2)], h,
-               face(UP, z=h)),
+               near(face(UP, z=h), 60, 40, h)),
         extrude("e4", "s4", 80, "cut", flip=True),
         chamfer("c1", circle(2, 2, z=h), 0.7),
         chamfer("c2", circle(5, z=top), 0.6),
         {"op": "hole_at", "id": "h1", "face": face(X, x=w), "at": [w, 25, 8], "depth": 12,
          "diameter": 5, "hole_type": "countersink", "csink_diameter": 9, "csink_angle": 90},
         {"op": "press_pull", "id": "pp", "distance": 2, "faces": face(LEFT, x=0)},
-        chamfer("c3", line(Y, x=-2, z=0), 1),
-        sketch("s5", "XY", [rect("groove", 8, 8, 12, 42)], h, face(UP, z=h)),
+        dict(chamfer("c3", line(Y, x=-2, z=0), 1), needs=["pp"]),
+        sketch("s5", "XY", [rect("groove", 8, 8, 12, 42)], h, near(face(UP, z=h), 60, 40, h)),
         extrude("e5", "s5", 2, "cut", flip=True),
         fillet("f4", line(UP, 4, z=h - 1), 1),
     ]  # fmt: skip
@@ -462,8 +462,8 @@ BLOCK = Part(
         ("tall", {"tall": 80}), ("low", {"tall": 24}), ("fat", {"r": 15}), ("slim", {"r": 8.5}),
         ("all", {"w": 150, "h": 40, "tall": 70, "r": 15}), ("no_rounds", {"off": ("f1",)}),
         ("no_tower_round", {"off": ("f2",)}), ("no_seam", {"off": ("f3",)}),
-        ("no_cross", {"off": ("k2",)}), ("no_press", {"off": ("pp",)}),
-        ("groove_early", {"moved": (("e4", "after", "pp"),)}),
+        ("no_cross", {"off": ("k2", "pipe")}), ("no_press", {"off": ("pp",)}),
+        ("groove_early", {"moved": (("s5", "before", "s4"), ("e5", "after", "s5"))}),
     ],
 )  # fmt: skip
 
@@ -492,11 +492,11 @@ def elbow(p):
         {"op": "circular_pattern", "id": "p1", "features": ["e3"], "axis": "X", "quantity": p["n"]},
         fillet("f1", circle(out, x=thick), 1.5),
         fillet("f2", circle(24, x=0), 1),
-        chamfer("c1", circle(r, x=0), 0.8),
-        chamfer("c2", circle(r, z=end), 0.8),
+        dict(chamfer("c1", circle(r, x=0), 0.8), needs=["w2"]),
+        dict(chamfer("c2", circle(r, z=end), 0.8), needs=["w2"]),
         sketch("s6", "XY", [disc("tap", leg + bend + 19, 0, 2)], end, face(UP, z=end)),
         extrude("e4", "s6", 12, "cut", flip=True),
-        {"op": "circular_pattern", "id": "p2", "features": ["e4"], "quantity": 3,
+        {"op": "circular_pattern", "id": "p2", "features": ["e4"], "quantity": 3, "needs": ["w2"],
          "axis": {"face": {"type": "cylinder", "radius": r, "at": at(z="max"), "count": 1}}},
         chamfer("c3", circle(24, z=end), 1),
     ]  # fmt: skip
@@ -552,7 +552,7 @@ def cover(p):
                     t + 12, near(face(UP, z=t + 12), 55, 15, t + 12)), needs=["e2"]),
         extrude("e3", "s3", 9, "cut", flip=True),
         {"op": "sf_curves", "id": "rl", "plane": "XZ", "offset": -15,
-         "curves": [{"line": [20, t + 8, 55, t + 8]}]},
+         "curves": [{"line": [20, 10, 55, 10]}]},
         {"op": "sf_rib", "id": "rib", "kind": "rib", "curves": "rl", "thickness": 1.5,
          "needs": ["e2"]},
         sketch("s4", "XZ", [rect("window", 30, 14, 45, 20)]),
@@ -602,8 +602,8 @@ def clamp(p):
          "refs": [{"face": face(DOWN, z=0)}], "values": {"distance": -mid}},
         {"op": "split_on", "id": "x1", "run": _split("x1", "e1", "cutter"), "needs": ["cutter"]},
         {"op": "move_face", "id": "mf", "faces": face(DOWN, z=0), "move": [0, 0, -5]},
-        chamfer("c3", line(X, y=0, z=-5), 1),
-        fillet("f2", line(UP, 2, x=0, z=(mid - 5) / 2.0), 2),
+        dict(chamfer("c3", line(X, y=0, z=-5), 1), needs=["mf"]),
+        dict(fillet("f2", line(UP, 1, x=0, y=d, z=(mid - 5) / 2.0), 2), needs=["mf"]),
         {"op": "hole_at", "id": "h1", "face": face(LEFT, x=0), "at": [0, d / 2.0, 6], "depth": 6,
          "diameter": 3},
     ]  # fmt: skip
@@ -674,8 +674,8 @@ KNOB = Part(
     {"n": outline("s1", _knob_outline), "r": outline("s1", _knob_outline), "h": deep("e1", "h"),
      "stem": size("s3", stem_diameter=lambda p: 2 * p["stem"])},
     [
-        ("big", {"r": 45}), ("high", {"h": 40}), ("low", {"h": 4}), ("eight", {"n": 8}),
-        ("five", {"n": 5}), ("three", {"n": 3, "r": 30}), ("fat_stem", {"stem": 8}),
+        ("big", {"r": 45}), ("high", {"h": 40}), ("low", {"h": 4}), ("eight", {"n": 8, "off": ("f1",)}),
+        ("five", {"n": 5, "off": ("f1",)}), ("three", {"n": 3, "r": 30, "off": ("f1",)}), ("fat_stem", {"stem": 8}),
         ("slim_stem", {"stem": 4}), ("all", {"r": 40, "h": 30, "stem": 9}),
         ("no_rounds", {"off": ("f1",)}), ("no_flat", {"off": ("e4",)}), ("no_neck", {"off": ("f3",)}),
         ("bevel_early", {"moved": (("f2", "after", "e5"),)}),
@@ -701,12 +701,12 @@ def chassis(p):
               "quantity": p["n"], "distance": 12}, **FULL),
         {"op": "sf_flange", "id": "f4", "kind": "edge", "edges": [[w / 2.0, 0, 1]],
          "options": {"height": 12}},
-        sketch("s3", "YZ", [rect("window", 15, 8, 35, 14)], 300, face(X, x="max")),
+        sketch("s3", "YZ", [rect("window", 15, 8, 35, 14)], w, face(X, x=w)),
         extrude("e2", "s3", 8, "cut", flip=True),
         sketch("s4", "XY", [rect("slot", 24, 34, 60, 38)], 1, face(UP, z=1)),
         extrude("e3", "s4", 10, "cut", flip=True),
-        sketch("s5", "YZ", [disc("jack", 45, 10, 2)], -300, face(LEFT, x="min")),
-        extrude("e4", "s5", 8, "cut", flip=True),
+        sketch("s5", "YZ", [disc("jack", 45, 10, 2)], 0, face(LEFT, x=0)),
+        extrude("e4", "s5", 8, "cut"),
         chamfer("c1", circle(4, z=1, x=30), 0.2),
         chamfer("c2", circle(2, x="min"), 0.2),
     ]  # fmt: skip
@@ -732,8 +732,11 @@ CHASSIS = Part(
 def imported(p):
     """A bracket somebody else made, read from a STEP file; a hole taken out, a side pushed, moved
     and scaled, then built on."""
-    k, dx, w = p["k"], p["dx"], 80 + p["push"]
-    top = 12 * k
+    off = p.get("off", ())
+    push = 0 if "pp" in off else p["push"]
+    dx = 0 if "mv" in off else p["dx"]
+    k = 1.0 if "sc" in off else p["k"]
+    top, w = 12 * k, 80 + push
 
     def over(x):
         return k * (x + dx)
@@ -742,14 +745,14 @@ def imported(p):
         {"op": "import", "id": "imp", "run": _import_bracket},
         {"op": "delete_face", "id": "dl", "faces": cylinder(3, x=60, y=38)},
         {"op": "press_pull", "id": "pp", "distance": p["push"], "faces": face(X, x=80)},
-        {"op": "move_bodies", "id": "mv", "bodies": ["imp"], "move_type": "translate", "dx": dx},
-        {"op": "sf_scale", "id": "sc", "factor": k},
+        {"op": "move_bodies", "id": "mv", "bodies": ["imp"], "move_type": "translate", "dx": p["dx"]},
+        {"op": "sf_scale", "id": "sc", "factor": p["k"]},
         fillet("f1", line(UP, 4, z=6 * k), 4),
         chamfer("c1", circle(12 * k, z=26 * k), 1),
         fillet("f2", circle(12 * k, z=top), 0.8),
-        sketch("s1", "XY", [disc("through", 60, 27, 3)], top, face(UP, z=top)),
+        sketch("s1", "XY", [disc("through", 70, 6, 2.5)], top, face(UP, z=top)),
         extrude("e1", "s1", 80, "cut", flip=True),
-        chamfer("c2", circle(3, z=top), 0.5),
+        chamfer("c2", circle(2.5, z=top), 0.5),
         {"op": "hole_at", "id": "h1", "face": face(FRONT, y=0), "at": [30, 0, 5], "depth": 6,
          "diameter": 3},
         sketch("s2", "YZ", [rect("pad", 12, 2, 24, 8)], over(w), face(X, x=over(w))),
@@ -784,14 +787,14 @@ def _import_bracket(b, _step):
 
 IMPORTED = Part(
     "imported", imported, {"push": 5, "dx": 4, "k": 1.1},
-    {"push": props("pp", Distance="push"), "dx": edit("modify_edit", "mv", dx="dx"),
+    {"push": props("pp", Distance="push"), "dx": edit("body_tool_edit", "mv", dx="dx"),
      "k": edit("sf_scale_edit", "sc", factor="k")},
     [
         ("push_more", {"push": 30}), ("push_in", {"push": -3}), ("away", {"dx": 9}),
         ("other_way", {"dx": 1}), ("bigger", {"k": 1.25}), ("smaller", {"k": 0.95}),
         ("no_push", {"off": ("pp",)}), ("no_scale", {"off": ("sc",)}), ("no_move", {"off": ("mv",)}),
         ("hole_again", {"off": ("dl",)}), ("all", {"push": 20, "dx": 2, "k": 1.2}),
-        ("no_rounds", {"off": ("f1",)}), ("pushed_late", {"moved": (("dl", "after", "sc"),)}),
+        ("no_rounds", {"off": ("f1",)}), ("pushed_late", {"moved": (("dl", "after", "pp"),)}),
         ("nothing_before", {"off": ("dl", "pp", "mv", "sc")}),
     ],
 )  # fmt: skip
@@ -810,8 +813,8 @@ def formed(p):
         chamfer("c1", circle(r, z=top + 8), 0.8),
         sketch("s2", "XY", [disc("bore", 0, 0, 3)], top + 8, face(UP, z=top + 8)),
         extrude("e2", "s2", 6, "cut", flip=True),
-        chamfer("c2", circle(3, z=top + 8), 0.5),
-        sketch("s3", "XZ", [rect("under", -200, -200, 200, p["cut"])], 200),
+        dict(chamfer("c2", circle(3, z=top + 8), 0.5), needs=["e2"]),
+        sketch("s3", "XZ", [rect("under", -200, -200, 200, p["cut"])], -200),
         extrude("e3", "s3", 400, "cut"),
         sketch("s4", "XY", [rect("pocket", -4, -4, 4, 4)], p["cut"], face(DOWN, z=p["cut"])),
         extrude("e4", "s4", 5, "cut"),
@@ -819,7 +822,7 @@ def formed(p):
         {"op": "hole_at", "id": "h1", "face": face(DOWN, z=p["cut"]), "at": [0, 8, p["cut"]],
          "depth": 4, "diameter": 2},
         {"op": "circular_pattern", "id": "p1", "features": ["h1"], "axis": "Z", "quantity": 4},
-        sketch("s5", "XY", [disc("dot", 0, r + 3, 1)], top, face(UP, z=top)),
+        sketch("s5", "XY", [disc("dot", 0, 14, 1)], top, face(UP, z=top)),
         extrude("e5", "s5", 2, "cut", flip=True),
     ]  # fmt: skip
 
@@ -884,7 +887,7 @@ def bottle(p):
         chamfer("c1", circle(r, z=h + 16), 0.5),
         sketch("s3", "XZ", [rect("label", -8, 10, 8, 24)], a / 2.0, face(FRONT, y=-a / 2.0)),
         extrude("e3", "s3", 0.4, "cut", flip=True),
-        fillet("f4", line(Y, 4, y=-a / 2.0 + 0.2), 1),
+        dict(fillet("f4", line(Y, 4, y=-a / 2.0 + 0.2), 1), needs=["e3"]),
         sketch("s4", "XY", [disc("dimple", 0, 0, 7)], 0, face(DOWN, z=0)),
         extrude("e4", "s4", 0.8, "cut"),
         chamfer("c2", circle(7, z=0), 0.4),
@@ -909,7 +912,7 @@ BOTTLE = Part(
      "t": edit("sf_shell_edit", "sh", inside="t")},
     [
         ("fat", {"a": 80}), ("slim", {"a": 34}), ("tall", {"h": 120}), ("short", {"h": 32}),
-        ("big_neck", {"r": 13}), ("small_neck", {"r": 6}), ("thick", {"t": 2.5}), ("thin", {"t": 0.9}),
+        ("big_neck", {"r": 13}), ("small_neck", {"r": 7}), ("thick", {"t": 2.5}), ("thin", {"t": 0.9}),
         ("no_label", {"off": ("e3",)}), ("all", {"a": 60, "h": 100, "r": 13, "t": 2}),
         ("no_seam", {"off": ("f3",)}), ("dimple_early", {"moved": (("s4", "before", "s3"), ("e4", "after", "s4"))}),
     ],
@@ -1020,7 +1023,7 @@ def projected(p):
             [line(Y, 1, x=a, z=h), line(X, 1, y=b, z=h), circle(r, z=h)],
             [(3, ("to", 0, 12), ("to", 1, 9)), (2, ("x", 2, 15), ("y", 2, 0))])},
         extrude("e3", "s3", 300, "cut", flip=True),
-        chamfer("c1", near(circle(3, z=h), a - 12, b - 9, h), 0.5),
+        dict(chamfer("c1", near(circle(3, z=h), a - 12, b - 9, h), 0.5), needs=["e3"]),
         {"op": "sketch", "id": "s4", "run": _with_projections(
             "s4", 0, "YZ",
             [("cut", face(UP, z=h)), ("cut", face(Y, y=b))],
@@ -1132,5 +1135,126 @@ PROJECTED = Part(
     ],
 )  # fmt: skip
 
+
+# ---- sizes to the edges of a whole projected face (Auto project: what Create Sketch does)
+def _frame(p):
+    a, b = p["a"], p["b"]
+    if p["shape"] == "cut":
+        return [("low", (0, 0)), ("right", (a, 0)), ("bevel", (a, b - 10)), ("back", (a - 10, b)),
+                ("left", (0, b))]  # fmt: skip
+    if p["shape"] == "ell":
+        return [("low", (0, 0)), ("right", (a, 0)), ("step", (a, b / 2.0)), ("rise", (a / 2.0, b / 2.0)),
+                ("back", (a / 2.0, b)), ("left", (0, b))]  # fmt: skip
+    return [("low", (0, 0)), ("right", (a, 0)), ("back", (a, b)), ("left", (0, b))]
+
+
+def framed(p):
+    """A lid: its holes are placed from the edges of its top, projected as Create Sketch does; on a
+    lid of its own from the edges of the first one's top."""
+    a, h = p["a"], p["h"]
+    right = line(Y, 1, x=a, z=h)
+    return [
+        sketch("s1", "XY", [poly("base", _frame(p))]),
+        drawn("s1", _frame(p)),
+        extrude("e1", "s1", h, "new_body"),
+        fillet("f1", line(UP, 1, x=0, y=0), p["r"]),
+        {"op": "sketch", "id": "s2", "run": _on_whole_face("s2", h, right, line(X, 1, y=0, z=h), 9, 8)},
+        extrude("e2", "s2", 300, "cut", flip=True),
+        chamfer("c1", near(circle(3, z=h), a - 9, 8, h), 0.5),
+        {"op": "sketch", "id": "s3", "run": _on_whole_face("s3", h, line(Y, 1, x=0, z=h),
+                                                          line(X, 1, y=0, z=h), 14, 12)},
+        extrude("e3", "s3", 3, "cut", flip=True),
+        sketch("s4", "XY", [rect("groove", 20, 3, 30, 5)], h, face(UP, z=h)),
+        extrude("e4", "s4", 2, "cut", flip=True),
+        {"op": "comp", "id": "cb", "run": _component("B")},
+        {"op": "place", "id": "s5", "run": _on_other("s5", "e2", h, None)},
+        {"op": "place", "id": "s6", "run": _sized_across("s6", "e2", h, right, 16, 20)},
+        extrude("e5", "s6", 6, "new_body"),
+        chamfer("c2", circle(3, z=h + 6), 0.6),
+    ]  # fmt: skip
+
+
+def _on_whole_face(name, level, one, two, dx, dy):
+    """A sketch on the top with the face's edges projected (Auto project), a circle of radius 3 placed
+    `dx` from edge `one` and `dy` from edge `two`."""
+
+    def run(b, step):
+        from fission180 import sketch_auto_project
+        from fission180.ai.ops import selectors
+
+        tip = b._tip()
+        s = b.body.newObject("Sketcher::SketchObject", name)
+        top = selectors.select(tip.Shape, face(UP, z=level), "faces")[0]
+        s.AttachmentSupport, s.MapMode = [(tip, top)], "FlatFace"
+        b.doc.recompute()
+        spot = V(tip.Shape.getElement(top).CenterOfMass)
+        if not sketch_auto_project.auto_project(s, (tip, top), at=spot):
+            raise ValueError("%s: nothing projected" % name)
+        edges = [tip.Shape.getElement(selectors.select(tip.Shape, e, "edges")[0]) for e in (one, two)]
+        _placed_from(b, s, name, edges, (dx, dy))
+
+    return run
+
+
+def _sized_across(name, other, level, one, dx, dy):
+    """The same in another component: the first one's top projected across, the hole placed from its
+    right edge and its front edge."""
+
+    def run(b, step):
+        from fission180.ai.ops import selectors
+
+        _on_other(name, other, level, None)(b, step)
+        tip = b.objects["e4"]
+        two = line(X, 1, y=0, z=level)
+        edges = [tip.Shape.getElement(selectors.select(tip.Shape, e, "edges")[0]) for e in (one, two)]
+        s = b.objects[name]
+        for i in range(len(s.ExternalGeo) - 2):  # (they place the disc, they are no part of it)
+            s.toggleConstruction(-(i + 3))
+        _placed_from(b, s, name, edges, (dx, dy))
+
+    return run
+
+
+def _placed_from(b, s, name, edges, sizes):
+    import Sketcher
+
+    refs = []
+    for edge in edges:
+        line_ = next(i for i, g in enumerate(s.ExternalGeo) if i > 1 and _lies_on(g, edge))
+        refs.append(-(line_ + 1))
+    x, y = edges[0].CenterOfMass.x, edges[1].CenterOfMass.y
+    at_ = V(x - sizes[0] if x > 1 else x + sizes[0], y + sizes[1], 0)
+    geo = s.addGeometry(P.Circle(at_, UP_, 3), False)
+    s.addConstraint(Sketcher.Constraint("Radius", geo, 3.0))
+    for ref, value in zip(refs, sizes):
+        s.addConstraint(Sketcher.Constraint("Distance", geo, 3, ref, float(value)))
+    b.objects[name] = s
+    b.ops[name] = "sketch"
+    b.doc.recompute()
+    if s.solve() != 0:
+        raise ValueError("%s does not solve" % name)
+
+
+def _lies_on(geo, edge):
+    if geo.TypeId != "Part::GeomLineSegment":
+        return False
+    ends = [v.Point for v in edge.Vertexes]
+    mine = [geo.StartPoint, geo.EndPoint]
+    return all(min((V(p.x, p.y, 0) - q).Length for q in mine) < 1e-6 for p in ends)
+
+
+FRAMED = Part(
+    "framed", framed, {"a": 80, "b": 50, "h": 10, "r": 5, "shape": ""},
+    {"a": outline("s1", _frame), "b": outline("s1", _frame), "shape": outline("s1", _frame),
+     "h": deep("e1", "h"), "r": edit("blend_edit", "f1", radius="r")},
+    [
+        ("wide", {"a": 160}), ("narrow", {"a": 60}), ("deep", {"b": 100}), ("thick", {"h": 25}),
+        ("corner_cut", {"shape": "cut"}), ("ell", {"shape": "ell"}), ("no_round", {"off": ("f1",)}),
+        ("big_round", {"r": 11}), ("wide_ell", {"shape": "ell", "a": 150, "b": 90}),
+        ("no_hole", {"off": ("e2",)}), ("all", {"a": 130, "b": 80, "h": 20, "shape": "cut"}),
+        ("groove_early", {"moved": (("s4", "before", "s2"), ("e4", "after", "s4"))}),
+    ],
+)  # fmt: skip
+
 PARTS = [BRACKET, BOX, PULLEY, HEATSINK, BLOCK, ELBOW, COVER, CLAMP, KNOB, CHASSIS, IMPORTED, FORMED,
-         BOTTLE, VISE, PROJECTED]  # fmt: skip
+         BOTTLE, VISE, PROJECTED, FRAMED]  # fmt: skip

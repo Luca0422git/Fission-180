@@ -17,6 +17,8 @@ one is looked for (find_again()) - and taken only when there is no doubt:
     radius, and for an edge the same kind of faces on both sides of it (a box's upright edges
     are told apart by the walls they join);
   * the alike element in the same place and of the same size is it;
+  * the only alike flat face in the same plane, or straight edge on the same line, is it when it was
+    the only one there before (a rim whose corner is no longer rounded is longer);
   * the alike elements that were lost all moved the same way to as many new ones: it is the one
     it moved to;
   * otherwise the alike elements are counted: the ones still where an alike element was
@@ -57,6 +59,8 @@ VERSION = 3  # (3: the origins of 2026-12-23, lineage.py; those of an older reco
 TOGETHER = "moved with the others like it"
 MADE = "made by the same sketch curves"
 SAME = "in the same place"  # (Found.why: the alike element at the same place, of the same size)
+STAYED = "in the same place, of another size"
+SURE = (SAME, STAYED, MADE)  # (nothing had to be guessed: also during a timeline operation)
 
 LINE_TYPES = ("Part::GeomLine", "Part::GeomLineSegment")
 SPLINE_TYPES = ("Part::GeomBSplineCurve", "Part::GeomBezierCurve")
@@ -639,6 +643,40 @@ def _moved_together(pool, kind, rec, lost_others, alike, scale, taken):
     return fits[0] if len(fits) == 1 and fits[0] not in taken else None
 
 
+def _in_line(kind, rec, c, scale):
+    """True when `c` is in the plane of the flat face `rec`, or on the line of the straight edge."""
+    d = rec["d"]
+    way = [a - b for a, b in zip(c, rec["c"])]
+    along = sum(a * b for a, b in zip(way, d))
+    off = abs(along) if kind == "Face" else _gap(way, [along * x for x in d])
+    return off <= 1e-6 * scale
+
+
+def _stayed(pool, kind, rec, lost_others, alike, scale, taken):
+    """The name of the one flat face in the plane of the remembered one, or of the one straight edge
+    on its line and over a part of it, when no other one like it was there or is there."""
+    if rec.get("o") is None or not rec.get("d") or "c" not in rec:
+        return None
+    if not (rec.get("t") == PLANE if kind == "Face" else rec.get("t") in LINE_TYPES):
+        return None
+    if any(_in_line(kind, rec, o, scale) for o in lost_others):
+        return None
+    here = [i for i in alike if _in_line(kind, rec, pool.place_rec(kind, i).get("c", ()), scale)]
+    if len(here) != 1 or "%s%d" % (kind, here[0]) in taken:
+        return None
+    now = pool.shape_rec(kind, here[0]).get("d")
+    if not now or abs(sum(a * b for a, b in zip(now, rec["d"]))) < 1.0 - 1e-9:
+        return None
+    if kind == "Edge":
+        place = pool.place_rec(kind, here[0])
+        if _gap(place["c"], rec["c"]) >= 0.5 * (place.get("s", 0.0) + rec.get("s", 0.0)):
+            return None
+    was, are = origins_of(rec), pool.origins(kind, here[0])
+    if was and are and "" not in was and "" not in are and not set(was) & set(are):
+        return None  # (made by something else)
+    return "%s%d" % (kind, here[0])
+
+
 def _pieces_of(pool, kind, index, among):
     """Those of `among` that lie on the same line, circle or surface as element `index`: pieces
     of one element (a pattern's copies come from the same sketch curves too, but lie beside)."""
@@ -726,6 +764,9 @@ def find_again(pool, rec, taken=()):
         alike = [i for i in alike if i not in kept]
     if not alike:
         return Found(None, "gone: nothing like it is left")
+    stayed = _stayed(pool, kind, rec, lost_others, alike, scale, taken)
+    if stayed is not None:
+        return Found(stayed, STAYED, len(alike))
     moved = _moved_together(pool, kind, rec, lost_others, alike, scale, taken)
     if moved is not None:
         return Found(moved, TOGETHER, len(alike))

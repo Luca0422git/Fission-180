@@ -415,7 +415,7 @@ def refind(feature, props, memory=MEMORY, exact=False, copies=False):
                     found = None
                     if rec:
                         result = finder.find_again(finder.pool_of(linked.Shape, linked), rec, taken)
-                        if exact and result.why not in (finder.SAME, finder.MADE):
+                        if exact and result.why not in finder.SURE:
                             result.name = None
                         elif not exact or result.name:
                             finder.tell(feature, linked, short, result)
