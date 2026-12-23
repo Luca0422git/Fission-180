@@ -102,10 +102,16 @@ def openings():
 
 @case
 def grille_not_drawn():
-    """A Vent on a plain wall and one on the lid: only the wall goes, and no air gets in beside them."""
+    """A Vent on a plain wall and one on the lid: only the wall goes, not a rib behind it, and no air gets in beside
+    them."""
     import numpy as np
 
     doc, parts = new()
+    ribbed = parts["case"].Shape.fuse(Part.makeBox(16, 3, 36, V(2, 60, 2))).removeSplitter()
+    doc.removeObject(parts["case"].Name)
+    parts["case"] = designs.make_body(doc, ribbed, "Case")
+    designs.set_material(parts["case"], "abs")
+    doc.recompute()
     study = study_of(doc, parts)
     low = designs.face_of(parts["case"], lambda f: abs(f.CenterOfMass.x) < 1e-6)
     top = designs.face_of(parts["lid"], lambda f: f.CenterOfMass.z > 39.999)
@@ -115,7 +121,8 @@ def grille_not_drawn():
     ag = cooling._grid()
     names = [s.name for s in made.case.solids]
     # (the walls at the vents' edges, near them and far behind)
-    whole = {"Case": [(1, 1, 20), (60, 1, 20), (60, 79, 20), (1, 40, 1), (60, 40, 1), (119, 40, 20)],
+    whole = {"Case": [(1, 1, 20), (60, 1, 20), (60, 79, 20), (1, 40, 1), (60, 40, 1), (119, 40, 20),
+                      (4, 61.5, 20), (17, 61.5, 20)],
              "Lid": [(60, 1, 39), (60, 79, 39), (1, 40, 39), (119, 40, 39)]}
     for key in ("fast", "normal"):
         grid = ag.make_grid(made.case, ag.Options(cells=cooling_core.cells_of(key)))
