@@ -104,6 +104,9 @@ def _read_tree(tree, name, schematic, old):
     for node in tree[1:]:
         with pieces.reading(node):
             _read_item(node, sheet, name, old)
+    if sheet.version < sym.EMPTY:
+        for drawn, _node in keys.values():
+            sym.no_tilde(drawn)
     for one in sheet.symbols:
         used = one.drawn_as or one.symbol
         if used in keys:
@@ -113,6 +116,7 @@ def _read_tree(tree, name, schematic, old):
             one.drawn_as = "" if keys[used] == one.symbol else keys[used]
     for used in sorted(unused):  # (KiCad throws these away when it saves; we do not)
         keep(sheet.extra, ["lib_symbols", keys[used][1]])
+    sheet.graphics, sheet.labels = _in_order(sheet.graphics), _in_order(sheet.labels)
     sheet.uid = sheet.uid or model.new_uid()
     return sheet
 
@@ -263,7 +267,7 @@ def _symbol(node, sheet, file):
     sheet.symbols.append(one)
 
 
-_FLAGS = {"in_bom": "in_bom", "on_board": "on_board", "in_pos_files": "in_positions", "locked": "locked"}
+_FLAGS = {"in_bom": "in_bom", "on_board": "on_board", "in_pos_files": "in_positions"}
 _NOT_FLAGS = {"exclude_from_sim": "in_simulation", "dnp": "fitted"}
 
 
@@ -296,7 +300,7 @@ def _box(node, sheet, file):
             area = model.Graphic()
             pieces.read_fill(part, area)
             one.fill_color, one.extra = area.fill_color, one.extra + area.extra
-        elif tag in _FLAGS and tag != "in_pos_files" and tag != "locked":
+        elif tag in _FLAGS and tag != "in_pos_files":
             setattr(one, _FLAGS[tag], on(part))
         elif tag in _NOT_FLAGS:
             setattr(one, _NOT_FLAGS[tag], not on(part))
@@ -444,26 +448,36 @@ def _from_kicad_6(schematic, old, where):
 
 
 # ------------------------------------------------------------------------------------------------------- writing
-def write(schematic, version=None):
-    """{file name: text} of all sheets. `version`: one for all of them; else each keeps a newer one than KiCad 9's."""
+def write(schematic, version=0, notes=None):
+    """{file name: text} of all sheets, in KiCad 9's notation; a sheet that was read in a newer one keeps it, and one that
+    needs KiCad 10 gets that. `version`: pieces.KICAD_9 for KiCad 9's whatever is lost; `notes`: a list that gets
+    sentences for the person."""
+    notes = [] if notes is None else notes
     out = {}
     for name, sheet in schematic.sheets.items():
-        number = version or max(pieces.KICAD_9, sheet.version)
-        out[name] = sexpr.write(_sheet_node(schematic, name, sheet, number)) + "\n"
+
+        def build(how, name=name, sheet=sheet):
+            return _sheet_node(schematic, name, sheet, how)
+
+        out[name] = pieces.written(build, version or sheet.version, name, notes)
+    locked = sum(one.locked for sheet in schematic.sheets.values() for one in sheet.symbols)
+    if locked:
+        notes.append("%d parts are locked in the schematic: KiCad has no such lock, there they can be moved." % locked)
     return out
 
 
-def _sheet_node(schematic, name, sheet, version):
-    new = version > pieces.KICAD_9
-    tree = ["kicad_sch", ["version", str(version)], ["generator", q("fission180")]]
-    tree += [["generator_version", q("10.0" if new else "9.0")], ["uuid", q(sheet.uid)], pieces.paper(sheet.paper)]
+def _sheet_node(schematic, name, sheet, how):
+    tree = ["kicad_sch", ["version", str(how.version)], ["generator", q("fission180")]]
+    tree += [["generator_version", q("10.0" if how.ten else "9.0")], ["uuid", q(sheet.uid)], pieces.paper(sheet.paper)]
     title = pieces.title_block(sheet.title)
     if title:
         tree.append(title)
-    drawn, symbols = _lib_symbols(schematic, sheet, new)
+    drawn, symbols = _lib_symbols(schematic, sheet, how)
     tree.append(symbols)
     tree += [["bus_alias", q(key), ["members"] + [q(one) for one in members]] for key, members in sheet.bus_aliases.items()]
-    tree += [pieces.graphic(one) for one in sheet.graphics]
+    # the order of the kinds is KiCad's own: then a file changes little, and KiCad's ERC says the same of it (it drops
+    # the second of two findings whose places are each other's mirror image: which one that is depends on the order)
+    tree += [pieces.graphic(one, how) for one in _in_order(sheet.graphics, 0)]
     for one in sheet.junctions:
         node = ["junction", at(one.x, one.y), ["diameter", mm_text(one.diameter)], pieces.color(one.color)]
         tree.append(node + [_uid(one)] + kept(one.extra))
@@ -475,20 +489,38 @@ def _sheet_node(schematic, name, sheet, version):
         ends = ["pts"] + [["xy", mm_text(x), mm_text(y)] for x, y in one.points]
         node = ["bus" if one.bus else "wire", ends, pieces.stroke(one), _uid(one)]
         tree.append(node + kept(one.extra, without=("stroke",)))
-    tree += [_label_node(one, new) for one in sheet.labels]
-    tree += [_symbol_node(schematic, one, drawn, new) for one in sheet.symbols]
-    tree += [_box_node(schematic, name, one, new) for one in sheet.sheets]
+    tree += [pieces.graphic(one, how) for one in _in_order(sheet.graphics, 1)]
+    tree += [_label_node(one, how) for one in _in_order(sheet.labels, 0)]
+    tree += [pieces.graphic(one, how) for one in _in_order(sheet.graphics, 2)]
+    tree += [_label_node(one, how) for one in _in_order(sheet.labels, 1)]
+    tree += [_symbol_node(schematic, one, drawn, how) for one in sheet.symbols]
+    tree += [_box_node(schematic, name, one, how) for one in sheet.sheets]
     if name == schematic.root:
         tree.append(["sheet_instances", ["path", q("/"), ["page", q(schematic.page)]]])
     tree += kept_one(sheet.extra, "embedded_fonts") or [["embedded_fonts", "no"]]
     return tree + kept(sheet.extra, without=("lib_symbols", "embedded_fonts"))
 
 
+_ORDER = {}  # kind of drawing or label: (group, place in it)
+for _group, _names in enumerate(("rect circle arc curve text textbox", "line polyline poly image other", "rule_area")):
+    _ORDER.update((_name, (_group, _place)) for _place, _name in enumerate(_names.split()))
+for _place, _name in enumerate(("local", "global", "sheet")):
+    _ORDER[_name] = (0, _place)
+_ORDER["class"] = (1, 0)
+_ORDER["poly"] = _ORDER["line"] = _ORDER["polyline"]  # (all are KiCad's polyline)
+
+
+def _in_order(items, group=None):
+    """Drawings or labels in the order they are written in (one group of them, or all)."""
+    found = sorted(items, key=lambda one: _ORDER.get(one.kind, (0, 0)))
+    return found if group is None else [one for one in found if _ORDER.get(one.kind, (0, 0))[0] == group]
+
+
 def _uid(one):
     return ["uuid", q(one.uid)]
 
 
-def _lib_symbols(schematic, sheet, new):
+def _lib_symbols(schematic, sheet, how):
     """({key in schematic.symbols: name in this file}, the lib_symbols node)."""
     drawn, taken = {}, {}
     left = [part for node in kept_one(sheet.extra, "lib_symbols") for part in node[1:]]
@@ -503,14 +535,14 @@ def _lib_symbols(schematic, sheet, new):
         taken[name] = _flat(schematic, symbol)
         drawn[key] = name
     names = set(taken)
-    nodes = [(name, _named_symbol(symbol, name, new)) for name, symbol in taken.items()]
+    nodes = [(name, _named_symbol(symbol, name, how)) for name, symbol in taken.items()]
     nodes += [(word(part), part) for part in left if sexpr.name(part) == "symbol" and part[1] not in names]
     others = [part for part in left if sexpr.name(part) != "symbol"]
     return drawn, ["lib_symbols"] + [node for _name, node in sorted(nodes, key=lambda pair: pair[0])] + others
 
 
-def _named_symbol(symbol, name, new):
-    return sym.symbol_node(symbol, name, new)
+def _named_symbol(symbol, name, how):
+    return sym.symbol_node(symbol, name, how)
 
 
 def _flat(schematic, symbol):
@@ -521,17 +553,17 @@ def _flat(schematic, symbol):
     return sym.resolved(same, symbol)
 
 
-def _label_node(one, new):
+def _label_node(one, how):
     out = [_LABEL_TAGS[one.kind], q(one.text)]
     if one.kind == "class":
         out.append(["length", mm_text(one.length)])
     if one.kind != "local":
         out.append(["shape", one.shape])
     out += [at(one.x, one.y, one.angle)] + kept(one.extra) + [pieces.effects(one.style), _uid(one)]
-    return out + [pieces.field(field, new) for field in one.fields]
+    return out + [pieces.field(field, how) for field in one.fields]
 
 
-def _symbol_node(schematic, one, drawn, new):
+def _symbol_node(schematic, one, drawn, how):
     out = ["symbol"]
     name = drawn.get(one.drawn_as or one.symbol, one.drawn_as or one.symbol)
     if name != one.symbol:
@@ -540,21 +572,21 @@ def _symbol_node(schematic, one, drawn, new):
     if one.mirror:
         out.append(["mirror", one.mirror])
     out.append(["unit", str(one.unit)])
-    if new:
+    if how.ten:
         out.append(["body_style", str(one.body)])
     elif one.body != 1:
         out.append(["convert", str(one.body)])
     out.append(pieces.yes_no("exclude_from_sim", not one.in_simulation))
     out.append(pieces.yes_no("in_bom", one.in_bom))
     out.append(pieces.yes_no("on_board", one.on_board))
-    if new:
+    if how.ten:
         out.append(pieces.yes_no("in_pos_files", one.in_positions))
+    elif not one.in_positions:
+        how.needs_10("parts that are left out of the place files")
     out.append(pieces.yes_no("dnp", not one.fitted))
-    if one.locked and new:
-        out.append(["locked", "yes"])
     out += kept(one.extra, without=("instances", "pin"))
     out.append(_uid(one))
-    out += [pieces.field(field, new) for field in one.fields]
+    out += [pieces.field(field, how) for field in one.fields]
     more, twice = {}, []
     for node in kept_one(one.extra, "pin"):  # (a part with two pins of one number has them twice here)
         if sexpr.name(node[2]) == "uuid":
@@ -598,7 +630,7 @@ def _instances_node(project, values, extra):
     return [out + others] if len(out + others) > 1 else []
 
 
-def _box_node(schematic, owner, one, new):
+def _box_node(schematic, owner, one, how):
     out = ["sheet", at(one.x, one.y), ["size", mm_text(one.width), mm_text(one.height)]]
     out.append(pieces.yes_no("exclude_from_sim", not one.in_simulation))
     out.append(pieces.yes_no("in_bom", one.in_bom))
@@ -609,7 +641,7 @@ def _box_node(schematic, owner, one, new):
     line = ["stroke", ["width", mm_text(one.line_width)], ["type", kind]]
     out.append(line + ([pieces.color(one.color)] if one.color else []))
     out += [["fill", pieces.color(one.fill_color)], _uid(one)]
-    out += [pieces.field(field, new) for field in _box_fields(owner, one)]
+    out += [pieces.field(field, how) for field in _box_fields(owner, one)]
     for pin in one.pins:
         node = ["pin", q(pin.text), pin.shape, at(pin.x, pin.y, pin.angle), _uid(pin), pieces.effects(pin.style)]
         out.append(node + kept(pin.extra))

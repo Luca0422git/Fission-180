@@ -21,7 +21,7 @@ import hashlib
 import math
 import re
 
-from .. import model, place
+from .. import model, place, poly
 from ..units import angle as tidy, mm_text
 from . import sexpr
 from .sexpr import Quoted
@@ -177,6 +177,8 @@ def moved(node, change, turned=0):
             have = rest[0] if rest and not isinstance(rest[0], list) else "0"
             rest[:1] = [number_text(tidy(number(have) + turned))]
         return [node[0], mm_text(x), mm_text(y)] + rest
+    if node and node[0] == "point":  # (a cross: it has no angle, KiCad refuses one)
+        turned = 0
     return [moved(one, change, turned) if isinstance(one, list) else one for one in node]
 
 
@@ -511,9 +513,12 @@ def read_graphic(rd, node, word, inside=False):
     needed = {"line": 2, "rect": 2, "circle": 2, "arc": 3, "poly": 1, "curve": 4, "text": 1, "textbox": 2}[kind]
     if len(out.points) < needed:
         raise BoardFileError("a drawing (%s) without its points" % node[0])
-    if fill is None:
+    if fill is None or (kind == "poly" and rd.version < 20200000):
         fill = "solid" if kind == "poly" else ""
     out.fill = fill
+    if rd.version < 20200000 and inside and kind == "text":
+        for old, new in (("%R", "${REFERENCE}"), ("%V", "${VALUE}")):
+            out.text = out.text.replace(old, new)
     if rd.frame is not None and kind == "text":
         out.angle = tidy(out.angle - rd.frame.angle)
     if cache is not None:
@@ -602,6 +607,8 @@ def _primitives(rd, node, extra):
             frame, rd.frame = rd.frame, None
             made = read_graphic(rd, one, word)
             rd.frame = frame
+            if rd.version < 20200000 and made.kind == "circle" and not made.width:
+                made.fill = "solid"  # (KiCad 5: a disc)
             found.append(made)
         else:
             extra.append("(primitives %s)" % rd.raw(one))
@@ -614,11 +621,11 @@ def _shape_part(rd, out, one, key):
         out.width = length(one[1])
         out.height = length(one[2]) if len(one) > 2 else out.width
     elif key == "roundrect_rratio":
-        out.corner = number(one[1])
+        out.corner = round(number(one[1]), 10)
     elif key == "rect_delta":
         out.delta_y, out.delta_x = length(one[1]), length(one[2])
     elif key == "chamfer_ratio":
-        out.chamfer = number(one[1])
+        out.chamfer = round(number(one[1]), 10)
     elif key == "chamfer":
         out.chamfers = [str(x) for x in one[1:]]
     elif key == "options":
@@ -721,6 +728,8 @@ def read_pad(rd, node):
             out.extra.append(rd.raw(one))
     if not placed:
         raise BoardFileError("pad '%s' has no place" % out.number)
+    if rd.version < 20200000 and out.shape == "custom" and out.anchor == "circle" and out.thermal_angle < 0:
+        out.thermal_angle = 90  # (without a word it is 45 since KiCad 6)
     if out.width <= 0 or out.height <= 0:
         if out.width < 0 or out.height < 0:
             raise BoardFileError("pad '%s' has a size below zero" % out.number)
@@ -848,8 +857,12 @@ def read_zone(rd, node):
     out.outline = [rings]
     out.fresh = bool(out.filled) or (done and out.keepout is None)
     if rd.version < 20250210 and not thin and out.filled:
-        # (up to KiCad 5: the areas are drawn with a line of min_width around them)
-        out.extra.append("(filled_areas_thickness yes)")
+        # (up to KiCad 5: the areas are drawn with a line of min_width around them; now they are what they are)
+        for layer, polygons in out.filled.items():
+            wide = [poly.offset(poly.clean(rings, "nonzero"), out.min_width // 2, 1_000, outside=False) for rings in polygons]
+            if layer not in out.island_marks or any(len(one) != 1 for one in wide):
+                out.island_marks.pop(layer, None)
+            out.filled[layer] = [polygon for one in wide for polygon in one]
     in_order(out.extra)
     return out
 
@@ -1101,8 +1114,12 @@ def read_footprint(rd, node, on_board):
             raise
         except (IndexError, TypeError, AttributeError) as error:
             raise BoardFileError("(%s ...) in the footprint %s is not whole" % (key, whole)) from error
-    if rd.version < 20200000 and not seen_kind and out.in_bom and any(p.kind == "thru" for p in out.pads):
+    if rd.version < 20200000 and not seen_kind and out.in_bom:
         out.kind = "through_hole"  # (KiCad 5 had no word for it)
+    if rd.version < 20231000:
+        _old_fields(out, "B.Fab" if on_board and out.side == "back" else "F.Fab")
+    if rd.version < 20220000 and not out.net_ties and out.tags.lower().startswith("net tie"):
+        out.net_ties = [", ".join(dict.fromkeys(pad.number for pad in out.pads if pad.number))]  # (then said by a word)
     if on_board:
         out.uid = out.uid or rd.new_uid()
         for one in out.fields:
@@ -1113,6 +1130,21 @@ def read_footprint(rd, node, on_board):
     in_order(out.extra)
     rd.frame = None
     return out
+
+
+def _old_fields(out, layer):
+    """Up to KiCad 7 only the reference and the value had a place; the symbol's own words went along as "ki_...".
+    (ki_keywords, the words a symbol is searched by, are the library's and go: KiCad does the same.)"""
+    kept = []
+    for one in out.fields:
+        if one.name == "ki_keywords":
+            continue
+        if one.name == "ki_description" and model.find_field(out, "Description") is None:
+            one.name = "Description"
+        if not one.layer and one.name != "ki_fp_filters":
+            one.layer, one.hidden, one.style = layer, True, model.TextStyle(1_000_000, thickness=150_000, mirror=layer[0] == "B")
+        kept.append(one)
+    out.fields = kept
 
 
 # ------------------------------------------------------------------------------------------------- writing: what goes along
@@ -1347,7 +1379,7 @@ def graphic_node(wr, one, prefix="gr_", primitive=False):
         if one.kind == "text" and prefix == "fp_":
             node.append("user")
         node.append(Quoted(one.text))
-    if one.locked and not primitive:
+    if one.locked and text:
         node.append(["locked", "yes"])
     turned = 0
     if one.kind == "text":
@@ -1395,6 +1427,8 @@ def graphic_node(wr, one, prefix="gr_", primitive=False):
         return put(wr, node, extra)
     node.append(_stroke(one))
     node += filled
+    if one.locked:
+        node.append(["locked", "yes"])  # (not earlier: KiCad wants the points first)
     node += _layer_uid(wr, one)
     if one.net:
         node.insert(-1 if node[-1][0] == "uuid" else len(node), wr.net(one.net))
@@ -1593,8 +1627,7 @@ def zone_node(wr, zone):
     connect = [_CONNECT_WORDS[zone.connect]] if zone.connect != "thermal" else []
     node.append(["connect_pads"] + connect + [["clearance", mm_text(zone.clearance)]])
     node.append(["min_thickness", mm_text(zone.min_width)])
-    old = "(filled_areas_thickness yes)" in zone.extra
-    if wr.version < 20250210 and not (old and zone.fresh):
+    if wr.version < 20250210:
         node.append(["filled_areas_thickness", "no"])
     if zone.keepout is not None:
         allowed = [
@@ -1636,7 +1669,7 @@ def zone_node(wr, zone):
                     piece.append(["island", "yes"])
                 piece.append(points_text([board(*p) for p in ring] if board else ring, 3))
                 node.append(piece)
-    rest = [x for x in zone.extra if not x.startswith(("(polygon ", "(filled_areas_thickness yes"))]
+    rest = [x for x in zone.extra if not x.startswith("(polygon ")]
     return put(wr, node, rest)
 
 

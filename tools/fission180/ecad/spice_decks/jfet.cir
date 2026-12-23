@@ -1,0 +1,6 @@
+VG g 0 0
+VD d 0 10
+RD d o 1k
+J1 o g 0 J
+.model J NJF(BETA=1.3m VTO=-3 LAMBDA=2.25m)
+.dc VG -4 0 0.1
