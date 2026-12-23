@@ -46,7 +46,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Edit Form. 1 pull_out: +4 faces; picked now: the face at (38.03, 12.01, 19.01). Pebble (body 'Body', step 'Form'): 28 faces, 68.03 x 40 x 21.11 mm, from (-30, -20, 0) to (38.03, 20, 21.11). Bodies now: Pebble: 39566.9 mm3, 68.03 x 40 x 21.12 mm from (-30, -20, 0).
+Done: AI: Edit Form. 1 pull_out: +4 faces; picked now: the face at (38.03, 12.01, 19.01). Pebble (body 'Body', step 'Form'): 28 faces, 68.03 x 40 x 21.11 mm, from (-30, -20, 0) to (38.03, 20, 21.11). Bodies now: Pebble: 39573.1 mm3, 68.03 x 40 x 21.12 mm from (-30, -20, 0).
 ```
 
 ## More argument examples
