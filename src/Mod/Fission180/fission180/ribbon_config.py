@@ -132,8 +132,8 @@ SOLID_CREATE = group(
         sub(
             "Create PCB",
             [
-                item("Create Associative PCB", None, "elec_outline_link"),
-                item("Create Independent PCB", None, "elec_board_shape"),
+                item("Create Associative PCB", "Fission180_ElecAssociativePCB", "elec_outline_link"),
+                item("Create Independent PCB", "Fission180_ElecIndependentPCB", "elec_board_shape"),
             ],
         ),
         item("Joint Origin", "Fission180_JointOrigin", "joint_origin"),
@@ -2818,19 +2818,19 @@ ELEC_SCH_VALIDATE = group(
     [
         item("ERC", "Fission180_ElecSchERC", "elec_erc", "Ctrl+E"),
         item("Errors", "Fission180_ElecSchErrors", "elec_errors"),
-        item("Class", None),
+        item("Class", "Fission180_ElecSchClass", "elec_classes"),
     ],
 )
 ELEC_SCH_SIMULATE = group(
     "elec_sch_simulate",
     "SIMULATE",
-    [],
+    ["Simulate", "Voltage Probe"],
     [
-        item("Add Model", None),
-        item("Voltage Probe", None),
-        item("Phase Probe", None),
-        item("Source Setup", None),
-        item("Simulate", None),
+        item("Add Model", "Fission180_ElecSimModel", "elec_model"),
+        item("Voltage Probe", "Fission180_ElecSimVoltage", "elec_probe_v"),
+        item("Phase Probe", "Fission180_ElecSimPhase", "elec_probe_phase"),
+        item("Source Setup", "Fission180_ElecSimSource", "elec_source"),
+        item("Simulate", "Fission180_ElecSimulate", "elec_simulate"),
     ],
 )
 ELEC_SCH_AUTOMATE = group(
@@ -3080,28 +3080,28 @@ ELEC_3D_PCB = group(
         item("Schematic", "Fission180_ElecSwitchSchematic", "elec_schematic", "Ctrl+1"),
         item("2D PCB", "Fission180_ElecSwitchPCB", "elec_pcb", "Ctrl+2"),
         SEP,
-        item("Push to 2D PCB", None),
-        item("Link to 2D PCB", None),
-        item("3D PCB Settings", None),
+        item("Push to 2D PCB", "Fission180_ElecPush2D", "elec_push2d", note="The 2D board has followed already: this shows it"),
+        item("Link to 2D PCB", "Fission180_ElecLinkOutline", "elec_outline_link"),
+        item("3D PCB Settings", "Fission180_Elec3DSettings", "elec_settings"),
         item("Re-associate Derived Outline", None),
     ],
 )
 ELEC_3D_CREATE = group(
     "elec_3d_create",
     "CREATE",
-    ["Create Sketch"],
+    ["Create Sketch", "PCB Hole"],
     [
         _same(SOLID_CREATE, "Create Sketch"),
-        item("PCB Hole", None),
+        item("PCB Hole", "Fission180_ElecHole3D", "elec_hole"),
     ],
 )
 ELEC_3D_MODIFY = group(
     "elec_3d_modify",
     "MODIFY",
-    [],
+    ["Move Component", "Flip Component"],
     [
-        item("Move Component", None),
-        item("Flip Component", None),
+        item("Move Component", "Fission180_ElecMovePart", "elec_part_move"),
+        item("Flip Component", "Fission180_ElecFlipPart", "elec_part_flip"),
     ],
 )
 TABS.append(

@@ -37,10 +37,11 @@ KEY = "ElecKey"  # on the step that holds a part's shape, or the board's: what i
 COLORS = "ElecColors"  # on the same step: [["#rrggbb", opacity, how many faces], ...] in the faces' order
 WORDS = "ElecWords"  # on the same step: what is missing of the 3D model
 PLACED = "ElecPlaced"  # on a part's component: where the last update put it
+COPPER = "ElecCopper"  # on the body with the copper: what it was made from
 STATE = "ElecState"  # on the board's component: which state of the design it shows (see _sync_parts)
 NOTES = "ElecNotes"  # on the board's component: what could not be shown as it is
 OWNER = "ElecOwner"  # on the board's component: the electronics design's name
-SECTIONS = {"design", "board", "board_footprints", "board_graphics", "board_vias"}
+SECTIONS = {"design", "board", "board_footprints", "board_graphics", "board_vias"}  # what the bodies depend on (copper: all)
 PARAMS = "User parameter:BaseApp/Preferences/Mod/Fission180"
 FOLDER = "ElecModelFolder"
 
@@ -603,6 +604,7 @@ def _sync(obj, design, report):
     files = _files_of(design, doc)
     _sync_board(doc, board, design, group, fresh, report)
     _sync_parts(doc, board, design, files, group, fresh, report)
+    _sync_copper(doc, design, group, fresh, report)
     if group != before:
         board.Group = group
     notes = json.dumps(report.words)
@@ -619,7 +621,7 @@ def _sync_board(doc, board, design, group, fresh, report):
         [[h.x, h.y, h.width, h.height, h.angle, h.plated, h.via] for h in outline.holes(design.board)],
         design.board.thickness, _mask(design, "F.Mask"), _mask(design, "B.Mask"), design.link.origin, bool(design.link.options.get("vias")),
     ]).encode()).hexdigest()[:16]  # fmt: skip
-    body = next((one for one in group if one.TypeId == "PartDesign::Body" and _shape_step(one) is not None), None)
+    body = next((one for one in group if one.TypeId == "PartDesign::Body" and COPPER not in one.PropertiesList and _shape_step(one) is not None), None)
     step = _shape_step(body) if body is not None else None
     if step is not None and getattr(step, KEY) == key:
         return
@@ -636,6 +638,51 @@ def _sync_board(doc, board, design, group, fresh, report):
         group.append(body)
     _put_shape(step, key, shape, colors)
     fresh += [one for one in body.Group if one.isDerivedFrom("PartDesign::Feature")] + [body]
+
+
+def copper_shape(design):
+    """The copper of both sides as thin solids: traces, pads and filled pours in one, the holes left out."""
+    import Part
+
+    from .ecad import items, poly
+
+    drilled = poly.union([poly.grown_chain(one.shape) for one in items.holes(design.board)])
+    high, solids = top_of(design), []
+    everything = items.everything(design.board)
+    for layer, bottom, up in (("F.Cu", high, 1), ("B.Cu", 0.0, -1)):
+        thick = next((one.thickness for one in design.board.stack if one.name == layer and one.thickness), 35_000) / MM
+        chains = [poly.grown_chain(one.shape) for one in everything if one.layer == layer]
+        for polygon in poly.difference(poly.union(chains), drilled) if chains else ():
+            wires = [Part.makePolygon([spot(design, *p, bottom) for p in list(ring) + [ring[0]]]) for ring in polygon]
+            solids += Part.makeFace(wires, "Part::FaceMakerBullseye").extrude(App.Vector(0, 0, up * thick)).Solids
+    return Part.Compound(solids) if solids else None
+
+
+def _sync_copper(doc, design, group, fresh, report):
+    """The body "Copper", for those who asked for it (3D PCB Settings)."""
+    body = next((one for one in group if one.TypeId == "PartDesign::Body" and COPPER in one.PropertiesList), None)
+    if not design.link.copper:
+        if body is not None:
+            group.remove(body)
+            step = _shape_step(body)
+            doc.removeObject(body.Name)
+            if step is not None:
+                doc.removeObject(step.Name)
+        return
+    board = design.board
+    key = hashlib.sha1(json.dumps([[one.to_dict() for one in those] for those in (board.footprints, board.tracks, board.vias, board.zones, board.graphics)]
+                                  + [board.thickness, design.link.origin]).encode()).hexdigest()[:16]  # fmt: skip
+    if body is not None and getattr(body, COPPER) == key:
+        return
+    shape = copper_shape(design)
+    if shape is None:
+        return
+    if body is None:
+        body, step = _body(doc, "Copper")
+        group.append(body)
+    _text(body, COPPER, key)
+    _put_shape(_shape_step(body) or step, key, shape, [("#c98a4b", 1.0)] * len(shape.Faces))
+    fresh += list(body.Group) + [body]
 
 
 _SEEN = {}  # (document, STATE's text) -> {uid: what a footprint's part was made from}: the last few updates
@@ -829,8 +876,15 @@ class _Watch:
 _WATCH = []
 
 
+def _told(obj, _sections):
+    """After an Undo or a Redo too: the print on the board follows."""
+    if App.GuiUp and electronics.read(obj).link.component:
+        _late_paint(obj.Document)
+
+
 def watch():
     if not _WATCH:
+        electronics.watch(_told)
         _WATCH.append(_Watch())
         App.addDocumentObserver(_WATCH[0])
 
@@ -866,17 +920,23 @@ def _say(text):
         log(text)
 
 
+def notes(obj):
+    """What the 3D board could not show as it is: the sentences of the last update."""
+    board = component(obj)
+    return json.loads(getattr(board, NOTES, "") or "[]") if board is not None else []
+
+
 def _follow(obj, design, sections):
     """Inside every undo step that changes the electronics design (electronics.follow)."""
-    if obj in _BUSY or not design.link.component or not SECTIONS & set(sections):
+    if design.link.component and not _BUSY:
+        _late_paint(obj.Document)
+    if obj in _BUSY or not design.link.component or not (SECTIONS & set(sections) or design.link.copper):
         return None
     if not components.is_component(obj.Document.getObject(design.link.component)):
         return None  # (the person deleted the 3D board: it comes back when they ask for it)
     before = design.link.to_dict()
     report = Report()
     _sync(obj, design, report)
-    if report:
-        _late_paint(obj.Document)
     return ["design"] if design.link.to_dict() != before else None
 
 
@@ -889,7 +949,17 @@ def _late_paint(doc):
         from .compat import QtCore
 
         name = doc.Name
-        QtCore.QTimer.singleShot(0, lambda: paint(App.listDocuments().get(name)))
+        if name not in _PAINT:
+            _PAINT.add(name)
+            QtCore.QTimer.singleShot(0, lambda: _paint_now(name))
+
+
+_PAINT = set()  # documents whose board is painted in a moment
+
+
+def _paint_now(name):
+    _PAINT.discard(name)
+    paint(App.listDocuments().get(name))
 
 
 def paint(doc):
@@ -918,3 +988,9 @@ def paint(doc):
                 vobj.ShapeAppearance = lists[text]
         except Exception as exc:
             warn("3D board, colours: %s" % exc)
+    from . import electronics_board3d_look, electronics_ui
+
+    if not electronics_ui.flat_in_front():
+        for obj in electronics.designs(doc):
+            if electronics.read(obj).link.component:
+                electronics_board3d_look.refresh(obj)

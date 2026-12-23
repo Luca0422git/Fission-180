@@ -107,12 +107,17 @@ def _class(data):
     return one, [str(net) for net in nets], priority is None
 
 
+def _float(text):
+    value = float(text)
+    return value if abs(value) < 1e300 else _constant(text)
+
+
 def read(text, custom=""):
     """The Rules of a .kicad_pro file's text."""
     if not isinstance(text, str) or not text.strip():
         raise ProjectFileError("The project file is empty.")
     try:
-        data = json.loads(text, parse_constant=_constant)
+        data = json.loads(text, parse_constant=_constant, parse_float=_float)
     except json.JSONDecodeError as error:
         raise ProjectFileError("The project file is damaged in line %d: %s." % (error.lineno, error.msg)) from error
     except RecursionError as error:
