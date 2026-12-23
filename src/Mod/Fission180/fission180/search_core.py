@@ -152,6 +152,7 @@ WORKSPACE_TABS = {
     "manufacture": ("cam_milling",),
     "animation": ("anim_animation",),
     "render": ("rnd_render",),
+    "electronics": ("elec_schematic", "elec_pcb", "elec_pcb3d", "elec_library"),
 }
 # FreeCAD's own commands under their own names (beyond Fusion) belong to the workspace their
 # workbench is for: a modelling workbench's to Design (UTILITIES > FREECAD TOOLS), TechDraw's to
@@ -278,6 +279,10 @@ NEVER_HERE = {
     "Fission180_RenderCanvas": ("render_ui", "problem"),
     "Fission180_RenderLamps": ("render_ui", "problem"),
     "Fission180_RenderTurntable": ("render_ui", "problem"),
+    "Fission180_ElecSwitchSchematic": ("electronics_ui", "no_schematic"),
+    "Fission180_ElecSwitchPCB": ("electronics_ui", "no_pcb"),
+    "Fission180_ElecLibrary": ("electronics_ui", "no_library"),
+    "Fission180_Elec3DPCB": ("electronics_ui", "no_board3d"),
 }
 
 

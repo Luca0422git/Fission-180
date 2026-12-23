@@ -255,6 +255,11 @@ _quiet = set()  # (document, object) whose changes are Fission 180's own refresh
 stats = {"skipped": 0, "rebuilt": 0}  # Undo / Redo settled without / with a rebuild (tests)
 
 
+def only_values(obj):
+    """True for an object that holds values and builds nothing (VALUE_ONLY, an electronics design's texts)."""
+    return obj.TypeId in VALUE_ONLY or getattr(obj, "Fission180Type", "") == "ElecDesign"
+
+
 def ledger(doc_name):
     if doc_name not in _ledgers:
         _ledgers[doc_name] = Ledger()
@@ -318,7 +323,7 @@ class _Watch:
             if doc.Transacting:
                 led = self._begins(doc)
                 sketch = obj.Name if obj.isDerivedFrom("Sketcher::SketchObject") else None
-                if prop in SHAPES or obj.TypeId in VALUE_ONLY:
+                if prop in SHAPES or only_values(obj):
                     led.shape_restored(obj.Name)
                 if sketch or prop not in SHAPES:
                     led.transacting_change(sketch)
@@ -503,7 +508,7 @@ def touched(doc):
             out.append(
                 (
                     obj.Name,
-                    _holds_shape(obj) or obj.TypeId in VALUE_ONLY,
+                    _holds_shape(obj) or only_values(obj),
                     "Invalid" in state or "Error" in state,
                 )
             )

@@ -129,6 +129,13 @@ SOLID_CREATE = group(
             note="Direct edits kept as one base feature per body, not as single steps.",
         ),
         item("Finish Base Feature", "Fission180_FinishBaseFeature", "finish_sketch"),
+        sub(
+            "Create PCB",
+            [
+                item("Create Associative PCB", None, "elec_outline_link"),
+                item("Create Independent PCB", None, "elec_board_shape"),
+            ],
+        ),
         item("Joint Origin", "Fission180_JointOrigin", "joint_origin"),
     ],
 )
@@ -2723,6 +2730,441 @@ RENDER_MARKING_LIST = [
     item("Reset Orbit Center", "Fission180_ResetOrbitCenter", "orbit_center"),
 ]
 
+# -- ELECTRONICS workspace (docs/fission180/parity/electronics.md, section 2; electronics_ui.py) ---------------
+# One tab for each editor; the ribbon shows the one of the window in front. To add a command: write its class
+# into the COMMANDS of an electronics_*_ui.py, then put its name here in place of None (a command that is None is shown
+# greyed: "not available yet"). `key`: works while that editor is in front, by itself (electronics_ui.EditorTab runs
+# the entry with that key), also for a letter that means something else in Design. One entry on one line, so that
+# branches join. "big" lists the labels shown as large icons.
+ELEC_SCH_SWITCH = group(
+    "elec_sch_switch",
+    "SWITCH",
+    ["Switch to PCB Document", "3D PCB"],
+    [
+        item("Switch to PCB Document", "Fission180_ElecSwitchPCB", "elec_pcb", "Ctrl+2"),
+        item("3D PCB", "Fission180_Elec3DPCB", "elec_pcb3d", note="The board with its parts, in the design's 3D view"),
+        SEP,
+        item("New Electronics Design", "Fission180_NewElectronicsDesign", "elec_new"),
+        item("Reference a Schematic", None),
+    ],
+)
+ELEC_SCH_PLACE = group(
+    "elec_sch_place",
+    "PLACE",
+    ["Place Component", "Move"],
+    [
+        item("Place Component", None, "elec_place", "A"),
+        item("Move", None, "move", "M"),
+        item("Insert Electronic Design", None),
+    ],
+)
+ELEC_SCH_CONNECT = group(
+    "elec_sch_connect",
+    "CONNECT",
+    ["Net", "Name", "Label", "Junction"],
+    [
+        item("Net", None, "elec_net", "R"),
+        item("Name", None, "elec_name", "N"),
+        item("Label", None, "elec_label"),
+        item("Junction", None, "elec_junction"),
+        item("No Connect", None, "elec_no_connect"),
+        item("Net Breakout", None),
+        SEP,
+        item("Bus", None, "elec_bus"),
+        item("Bus Breakout", None),
+        item("Module", None),
+        item("Port", None),
+    ],
+)
+ELEC_SCH_MODIFY = group(
+    "elec_sch_modify",
+    "MODIFY",
+    ["Rotate", "Mirror", "Value"],
+    [
+        item("Rotate", None, "elec_rotate"),
+        item("Mirror", None, "mirror"),
+        item("Align", None),
+        SEP,
+        item("Value", None, "elec_value", "V"),
+        item("Attribute", None),
+        item("Replace", None),
+        item("Pin Swap", None),
+        item("Gate Swap", None),
+        SEP,
+        item("Miter", None),
+        item("Split", None),
+        item("Optimize", None),
+        item("Renumber Designators", None),
+        item("Delete", None, "delete", "Del"),
+    ],
+)
+ELEC_SCH_DOCUMENT = group(
+    "elec_sch_document",
+    "DOCUMENT",
+    ["Line", "Text"],
+    [
+        item("Line", None, "sk_line"),
+        item("Text", None, "sk_text", "T"),
+        item("Arc", None, "sk_arc"),
+        item("Circle", None, "sk_circle"),
+        item("Rectangle", None, "sk_rectangle"),
+        item("Polygon Shape", None),
+    ],
+)
+ELEC_SCH_VALIDATE = group(
+    "elec_sch_validate",
+    "VALIDATE",
+    ["ERC", "Errors"],
+    [
+        item("ERC", None, "elec_erc", "Ctrl+E"),
+        item("Errors", None, "elec_errors"),
+        item("Class", None),
+    ],
+)
+ELEC_SCH_SIMULATE = group(
+    "elec_sch_simulate",
+    "SIMULATE",
+    [],
+    [
+        item("Add Model", None),
+        item("Voltage Probe", None),
+        item("Phase Probe", None),
+        item("Source Setup", None),
+        item("Simulate", None),
+    ],
+)
+ELEC_SCH_AUTOMATE = group(
+    "elec_sch_automate",
+    "AUTOMATE",
+    [],
+    [
+        item("Run ULP", None),
+        item("Run Script", None),
+    ],
+)
+ELEC_SCH_LIBRARY = group(
+    "elec_sch_library",
+    "LIBRARY",
+    ["Open Library Manager"],
+    [
+        item("Open Library Manager", "Fission180_ElecLibrary", "elec_library"),
+        item("Update Design from All Libraries", None),
+    ],
+)
+ELEC_SCH_SELECT = group(
+    "elec_sch_select",
+    "SELECT",
+    [],
+    [
+        item("Select", None, "select"),
+        item("Info", None),
+        item("Show", None),
+        item("Grid Settings", None),
+        item("Display Layers", None),
+    ],
+)
+TABS.append(
+    {
+        "id": "elec_schematic",
+        "title": "SCHEMATIC",
+        "contextual": True,
+        "groups": [
+            ELEC_SCH_SWITCH,
+            ELEC_SCH_PLACE,
+            ELEC_SCH_CONNECT,
+            ELEC_SCH_MODIFY,
+            ELEC_SCH_DOCUMENT,
+            ELEC_SCH_VALIDATE,
+            ELEC_SCH_SIMULATE,
+            ELEC_SCH_AUTOMATE,
+            ELEC_SCH_LIBRARY,
+            ELEC_SCH_SELECT,
+        ],
+    }
+)
+ELEC_PCB_SWITCH = group(
+    "elec_pcb_switch",
+    "SWITCH",
+    ["Switch to Schematic Document", "Push to 3D PCB"],
+    [
+        item("Switch to Schematic Document", "Fission180_ElecSwitchSchematic", "elec_schematic", "Ctrl+1"),
+        item("Push to 3D PCB", "Fission180_Elec3DPCB", "elec_pcb3d", note="The 3D board follows by itself: this shows it"),
+        item("Push to 3D PCB with Options", None),
+        SEP,
+        item("New Electronics Design", "Fission180_NewElectronicsDesign", "elec_new"),
+        item("Reference a PCB", None),
+    ],
+)
+ELEC_PCB_PLACE = group(
+    "elec_pcb_place",
+    "PLACE",
+    ["Board Shape", "Move"],
+    [
+        item("Board Shape", None, "elec_board_shape"),
+        item("Move", None, "move", "M"),
+        item("Hole", None, "elec_hole", "H"),
+        item("Lock", None),
+        item("Lock All", None),
+    ],
+)
+ELEC_PCB_ROUTE = group(
+    "elec_pcb_route",
+    "ROUTE",
+    ["Route Manual", "Via", "Ratsnest"],
+    [
+        item("Route Manual", None, "elec_route", "R"),
+        item("Route Differential Pair", None, None, "Ctrl+R"),
+        item("Route Multiple", None, None, "Shift+R"),
+        item("Via", None, "elec_via", "Alt+V"),
+        item("Via Stitching", None),
+        SEP,
+        item("Fanout Device", None),
+        item("Fanout Signal", None),
+        item("Meander", None),
+        item("Ratsnest", None, "elec_ratsnest"),
+    ],
+)
+ELEC_PCB_QUICK = group(
+    "elec_pcb_quick",
+    "QUICK ROUTE",
+    ["Autorouter"],
+    [
+        item("QuickRoute Airwire", None),
+        item("QuickRoute Signal", None),
+        item("QuickRoute Multiple", None),
+        item("QuickRoute Guided", None),
+        item("QuickRoute Smooth", None),
+        SEP,
+        item("Autorouter", None, "elec_autorouter"),
+    ],
+)
+ELEC_PCB_UNROUTE = group(
+    "elec_pcb_unroute",
+    "UNROUTE",
+    ["Ripup"],
+    [
+        item("Ripup", None, "elec_ripup", "U"),
+        item("Ripup Connected", None),
+        item("Ripup Part to Part", None),
+        item("Ripup All", None),
+    ],
+)
+ELEC_PCB_POUR = group(
+    "elec_pcb_pour",
+    "COPPER POUR",
+    ["Copper Pour"],
+    [
+        item("Copper Pour", None, "elec_pour"),
+        item("Copper Pour from Outline", None),
+        item("Copper Pour Cutout", None),
+    ],
+)
+ELEC_PCB_MODIFY = group(
+    "elec_pcb_modify",
+    "MODIFY",
+    ["Rotate", "Flip"],
+    [
+        item("Rotate", None, "elec_rotate"),
+        item("Flip", None, "elec_flip"),
+        item("Align", None),
+        item("Distribute", None),
+        SEP,
+        item("Name", None, "elec_name", "N"),
+        item("Value", None, "elec_value", "V"),
+        item("Replace", None),
+        SEP,
+        item("Miter", None),
+        item("Split", None),
+        item("Optimize", None),
+        item("Slice", None),
+        item("Delete", None, "delete", "Del"),
+    ],
+)
+ELEC_PCB_DOCUMENT = group(
+    "elec_pcb_document",
+    "DOCUMENT",
+    ["Line", "Text"],
+    [
+        item("Line", None, "sk_line"),
+        item("Text", None, "sk_text", "T"),
+        item("Arc", None, "sk_arc"),
+        item("Circle", None, "sk_circle"),
+        item("Rectangle", None, "sk_rectangle"),
+        item("Polygon Shape", None),
+        item("Dimension", None),
+    ],
+)
+ELEC_PCB_RULES = group(
+    "elec_pcb_rules",
+    "RULES",
+    ["Design Rules", "DRC", "Layer Stack Manager"],
+    [
+        item("Design Rules", None, "elec_rules"),
+        item("DRC", None, "elec_erc", "Ctrl+D"),
+        item("Errors", None, "elec_errors"),
+        item("Net Classes", None),
+        item("Layer Stack Manager", None, "elec_stack"),
+        item("Design Preferences", None),
+    ],
+)
+ELEC_PCB_MANUFACTURING = group(
+    "elec_pcb_manufacturing",
+    "MANUFACTURING",
+    ["Export Gerber, NC Drill, Assembly and Drawing Outputs"],
+    [
+        item("CAM Preview", None),
+        item("CAM Processor", None),
+        item("Export Gerber, NC Drill, Assembly and Drawing Outputs", None, "elec_gerber"),
+        item("Export ODB++", None),
+        item("Bill of Materials", None),
+    ],
+)
+ELEC_PCB_LIBRARY = group(
+    "elec_pcb_library",
+    "LIBRARY",
+    ["Open Library Manager"],
+    [
+        item("Open Library Manager", "Fission180_ElecLibrary", "elec_library"),
+        item("Update Design from All Libraries", None),
+    ],
+)
+ELEC_PCB_SELECT = group(
+    "elec_pcb_select",
+    "SELECT",
+    [],
+    [
+        item("Select", None, "select"),
+        item("Info", None),
+        item("Show", None),
+        item("Grid Settings", None),
+        item("Display Layers", None),
+    ],
+)
+TABS.append(
+    {
+        "id": "elec_pcb",
+        "title": "2D PCB",
+        "contextual": True,
+        "groups": [
+            ELEC_PCB_SWITCH,
+            ELEC_PCB_PLACE,
+            ELEC_PCB_ROUTE,
+            ELEC_PCB_QUICK,
+            ELEC_PCB_UNROUTE,
+            ELEC_PCB_POUR,
+            ELEC_PCB_MODIFY,
+            ELEC_PCB_DOCUMENT,
+            ELEC_PCB_RULES,
+            ELEC_PCB_MANUFACTURING,
+            ELEC_PCB_LIBRARY,
+            ELEC_PCB_SELECT,
+        ],
+    }
+)
+ELEC_3D_PCB = group(
+    "elec_3d_pcb",
+    "PCB",
+    ["New Electronics Design", "Schematic", "2D PCB"],
+    [
+        item("New Electronics Design", "Fission180_NewElectronicsDesign", "elec_new"),
+        item("Schematic", "Fission180_ElecSwitchSchematic", "elec_schematic", "Ctrl+1"),
+        item("2D PCB", "Fission180_ElecSwitchPCB", "elec_pcb", "Ctrl+2"),
+        SEP,
+        item("Push to 2D PCB", None),
+        item("Link to 2D PCB", None),
+        item("3D PCB Settings", None),
+        item("Re-associate Derived Outline", None),
+    ],
+)
+ELEC_3D_CREATE = group(
+    "elec_3d_create",
+    "CREATE",
+    ["Create Sketch"],
+    [
+        _same(SOLID_CREATE, "Create Sketch"),
+        item("PCB Hole", None),
+    ],
+)
+ELEC_3D_MODIFY = group(
+    "elec_3d_modify",
+    "MODIFY",
+    [],
+    [
+        item("Move Component", None),
+        item("Flip Component", None),
+    ],
+)
+TABS.append(
+    {
+        "id": "elec_pcb3d",
+        "title": "3D PCB",
+        "contextual": True,
+        "groups": [ELEC_3D_PCB, ELEC_3D_CREATE, ELEC_3D_MODIFY, INSPECT, SELECT],
+    }
+)
+ELEC_LIB_CREATE = group(
+    "elec_lib_create",
+    "CREATE",
+    ["Create New Component", "Create New Symbol", "Create New Footprint"],
+    [
+        item("Create New Component", None, "elec_place"),
+        item("Create New Symbol", None, "elec_symbol"),
+        item("Create New Footprint", None, "elec_footprint"),
+        item("Create New Package", None, "elec_package"),
+        item("Package Generator", None),
+    ],
+)
+ELEC_LIB_SYMBOL = group(
+    "elec_lib_symbol",
+    "SYMBOL",
+    ["Pin"],
+    [
+        item("Pin", None, "elec_pin"),
+        item("Pin Array", None),
+    ],
+)
+ELEC_LIB_FOOTPRINT = group(
+    "elec_lib_footprint",
+    "FOOTPRINT",
+    ["SMD Pad", "PTH Pad"],
+    [
+        item("SMD Pad", None, "elec_pad_smd", "P"),
+        item("SMD Pad Array", None, None, "Shift+P"),
+        item("PTH Pad", None, "elec_pad_pth"),
+        item("PTH Pad Array", None),
+        item("Hole", None, "elec_hole"),
+    ],
+)
+ELEC_LIB_PACKAGE = group(
+    "elec_lib_package",
+    "PACKAGE",
+    [],
+    [
+        item("Align Package", None),
+        item("Finish", None),
+    ],
+)
+ELEC_LIB_CONNECT = group(
+    "elec_lib_connect",
+    "CONNECT",
+    ["Connect"],
+    [
+        item("Add Part", None),
+        item("Connect", None, "elec_connect"),
+        item("New Variant", None),
+        item("Prefix", None),
+        item("Attribute", None),
+    ],
+)
+TABS.append(
+    {
+        "id": "elec_library",
+        "title": "LIBRARY",
+        "contextual": True,
+        "groups": [ELEC_LIB_CREATE, ELEC_LIB_SYMBOL, ELEC_LIB_FOOTPRINT, ELEC_LIB_PACKAGE, ELEC_LIB_CONNECT],
+    }
+)
+
 # Fusion's File menu (the application menu), in its order; cloud-only entries (upload,
 # share, recover documents) are left out. Shown first by the quick-access Menu button,
 # above FreeCAD's own menus (ribbon_ui).
@@ -2731,6 +3173,12 @@ FILE_MENU = [
     item("Home", "Fission180_Home", "qa_home", note="Recent designs, New design, Open"),
     SEP,
     item("New Design", "Fission180_NewDesign", "qa_new", "Ctrl+N"),
+    item(
+        "New Electronics Design",
+        "Fission180_NewElectronicsDesign",
+        "elec_new",
+        note="A schematic and a circuit board, linked, in this design",
+    ),
     item(
         "New Drawing",
         "Fission180_NewDrawing",

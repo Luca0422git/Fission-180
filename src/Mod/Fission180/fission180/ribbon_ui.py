@@ -26,10 +26,14 @@ CONTEXTUAL += ANIMATION_TABS
 # The RENDER workspace's tab (render_ui, track F): shown instead of the design's.
 RENDER_TABS = ("rnd_render",)
 CONTEXTUAL += RENDER_TABS
+# The ELECTRONICS workspace's tabs (electronics_ui): the one of the window in front, shown instead of the design's.
+ELECTRONICS_TABS = ("elec_schematic", "elec_pcb", "elec_pcb3d", "elec_library")
+CONTEXTUAL += ELECTRONICS_TABS
 # The workspace button: its fixed size and every text it shows (each must fit it in every look)
 WORKSPACE_SIZE = (136, 74)
 WORKSPACE_LABELS = ("DESIGN ▾", "DRAWING ▾", "SIMULATION ▾", "MANUFACTURE ▾", "ANIMATION ▾")
 WORKSPACE_LABELS += ("RENDER ▾",)  # (track F)
+WORKSPACE_LABELS += ("ELECTRONICS ▾",)
 # PHONE HOOK (fission180/quest_shell.py sets it to quest_shell_core.PHONE on a phone or tablet,
 # flat mode; None on a PC, and on the Quest, whose VR reads this ribbon only as data): what the
 # phone cannot do is not offered: its workspaces are not in the workspace menu (one line there says
@@ -48,6 +52,7 @@ WORKSPACES = (
     ("animation", "Animation"),
     ("simulation", "Simulation"),
     ("manufacture", "Manufacture"),
+    ("electronics", "Electronics"),
     ("view", "View"),
 )
 WORKSPACE_STEPS = {
@@ -60,6 +65,7 @@ WORKSPACE_STEPS = {
         ("view_ui", "leave_workspace"),
         ("simulation_ui", "leave_workspace"),
         ("render_ui", "leave_workspace"),
+        ("electronics_ui", "leave_workspace"),
     ),
     # Render (render_ui) and the others leave each other themselves (workspace_switch.leave_others)
     "render": (("render_ui", "enter_workspace"),),
@@ -70,6 +76,8 @@ WORKSPACE_STEPS = {
     ),
     "manufacture": (("manufacture_ui", "enter_workspace"), ("animation_ui", "leave_workspace")),
     "animation": (("animation_ui", "enter_workspace"),),
+    # Fusion's Electronics (electronics_ui): its Schematic and 2D PCB are tabs of their own
+    "electronics": (("electronics_ui", "enter_workspace"),),
     # Fission 180's own VIEW workspace (view_ui); Animation, Simulation and Manufacture leave
     # it themselves (workspace_switch.leave_others)
     "view": (("view_ui", "enter_workspace"),),
@@ -766,6 +774,11 @@ class RibbonWidget(QtWidgets.QWidget):
         for tid in RENDER_TABS:
             if tid in self.tab_buttons:
                 self.tab_buttons[tid].setVisible(False)
+        # The ELECTRONICS tabs show only in that workspace (electronics_ui).
+        self._elec_mode = None
+        for tid in ELECTRONICS_TABS:
+            if tid in self.tab_buttons:
+                self.tab_buttons[tid].setVisible(False)
         self.select_tab("solid")
 
         self._timer = QtCore.QTimer(self)
@@ -983,6 +996,14 @@ class RibbonWidget(QtWidgets.QWidget):
         menu.removeAction(rendering)
         menu.insertAction(animation, rendering)
         rendering.triggered.connect(lambda *_a: switch_workspace("render"))
+        # Fusion's Electronics (electronics_ui): after Manufacture.
+        electronics = menu.addAction(ui_icon("workspace_electronics"), "Electronics")
+        electronics.setObjectName("Fission180WorkspaceElectronics")
+        electronics.setCheckable(True)
+        electronics.setChecked(bool(getattr(self, "_elec_mode", None)) and not self._drawing_mode)
+        electronics.setProperty("fission180Icon", "workspace_electronics")
+        design.setChecked(design.isChecked() and not electronics.isChecked())
+        electronics.triggered.connect(lambda *_a: switch_workspace("electronics"))
         drawings = menu.addMenu(ui_icon("dw_base_view"), "Drawing")
         try:
             from . import drawing_ui
@@ -1001,7 +1022,7 @@ class RibbonWidget(QtWidgets.QWidget):
 
             view.setChecked(view_ui.active())
             if view_ui.active():
-                for other in (design, simulation, manufacture, animation, rendering):
+                for other in (design, simulation, manufacture, animation, rendering, electronics):
                     other.setChecked(False)
             drawings.triggered.connect(lambda *_a: view_ui.leave_workspace())
         except Exception as exc:
@@ -1195,6 +1216,7 @@ class RibbonWidget(QtWidgets.QWidget):
             back = "flat_pattern" if getattr(self, "_flat_mode", False) else self._user_tab
             back = "form" if self._form_mode else back
             self.select_tab("sketch" if on else back)
+            self._keep_electronics_tabs()  # (a board's outline sketch, in the 3D PCB)
         log("ribbon: sketch mode %s" % ("on" if on else "off"))
 
     def set_mesh_direct_mode(self, on):
@@ -1224,7 +1246,7 @@ class RibbonWidget(QtWidgets.QWidget):
 
     def _keep_form_tab(self):
         """After any mode drew the tabs: the FORM tab alone while a form is open in the design."""
-        busy = [getattr(self, "_%s_mode" % m, False) for m in ("drawing", "sim", "cam", "anim", "flat", "render")]
+        busy = [getattr(self, "_%s_mode" % m, False) for m in ("drawing", "sim", "cam", "anim", "flat", "render", "elec")]
         if "form" not in self.tab_buttons:
             return
         on = self._form_mode and not any(busy)
@@ -1484,6 +1506,35 @@ class RibbonWidget(QtWidgets.QWidget):
         if on and RENDER_TABS[0] in self.tab_buttons:
             self.workspace.setText("RENDER ▾")
             self.select_tab(RENDER_TABS[0])
+        self._keep_electronics_tabs()
+
+    def set_electronics_mode(self, tab):
+        """Fusion's Electronics (electronics_ui): `tab` (ELECTRONICS_TABS), the one of the window
+        in front, is the only one shown; None: back to the tabs of whatever is shown after."""
+        if tab is not None and tab not in self.tab_buttons or tab == getattr(self, "_elec_mode", None):
+            return
+        self._elec_mode = tab
+        log("ribbon: electronics %s" % (tab or "off"))
+        if tab:
+            self._keep_electronics_tabs()
+        else:
+            self._tabs_of_the_mode_left(ELECTRONICS_TABS)
+
+    def _keep_electronics_tabs(self):
+        """After any mode drew the tabs: in the Electronics workspace the tab of its window in front
+        alone (with a sketch open in the 3D PCB the SKETCH tab too); outside it its tabs are hidden."""
+        on = getattr(self, "_elec_mode", None)
+        if getattr(self, "_drawing_mode", False):
+            on = None
+        sketch = on == "elec_pcb3d" and self._sketch_mode
+        for tid, button in self.tab_buttons.items():
+            if tid in ELECTRONICS_TABS:
+                button.setVisible(tid == on)
+            elif on:
+                button.setVisible(tid == "sketch" and sketch)
+        if on:
+            self.workspace.setText("ELECTRONICS ▾")
+            self.select_tab("sketch" if sketch else on)
 
     def current_tab(self):
         for tid, button in self.tab_buttons.items():
