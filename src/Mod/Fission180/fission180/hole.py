@@ -1850,6 +1850,35 @@ def goes_through(hole):
     return meta.get("extent") == "all" and meta.get("tap_type") == "taper"
 
 
+def follow_through(doc):
+    """A modeled thread all the way through ends where the part ends now: it stayed as long as the part
+    was thick when the hole was made, and stopped 7.5 mm into a plate that became 20 mm thick. True when
+    one changed (the caller recomputes)."""
+    changed = False
+    for obj in doc.Objects:
+        if obj.TypeId != "PartDesign::Hole" or not obj.ModelThread or obj.ThreadDepthType != "Dimension":
+            continue
+        meta = load_meta(obj)
+        if not meta.get("full_tap") or not goes_through(obj) or rests(obj) or getattr(obj, "Suppressed", False):
+            continue
+        taper = meta.get("tap_type") == "taper"
+        found = (
+            hole_tables.taper_thread(meta.get("taper_kind"), meta.get("taper_size"))
+            if taper
+            else tables.from_freecad(obj.ThreadType, obj.ThreadSize)
+        )
+        length = through_length(obj)
+        if length <= 0 or found is None:
+            continue
+        length += found.pitch
+        if taper:
+            length = min(length, obj.Depth.Value)
+        if abs(obj.ThreadDepth.Value - length) > 1e-6:
+            obj.ThreadDepth = length
+            changed = True
+    return changed
+
+
 def _through_taper(hole, taper):
     """The depth of a taper pipe hole through the part. It narrows as it goes, and FreeCAD's
     through-all (twice the part's size) went past the point where nothing is left of it: 1/8

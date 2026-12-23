@@ -1262,6 +1262,37 @@ def holes_threads_and_letters():
     check(all(near(a, b) for a, b in zip(frame()[2:], was[2:])), "the first frame again", (frame(), was))
 
 
+def a_thread_goes_through():
+    """A modeled thread through a plate that is thicker in another row, or by Change Parameters: it ended
+    7.5 mm deep in 20 mm."""
+
+    def made(thick):
+        call("new_design", name="Tapped")
+        call("set_parameter", parameters={"thick": "%g mm" % thick}, unit="mm")
+        call("create_sketch", plane="XY", geometry=[{"rect": [0, 0, 60, 40], "name": "x"}], name="S")
+        call("extrude", profile="S", distance="thick", name="B")
+        at = [30, 20, thick]
+        tap = dict(through_all=True, tap_type="tapped", designation="M10x1.5", modeled=True)
+        call("hole", face=TOP(thick, at), at=at, **tap)
+        return App.ActiveDocument
+
+    volume = lambda doc: sum(b.Shape.Volume for b in bodies.list_bodies(doc))
+    thick = (6, 20, 12)
+    want = [volume(made(t)) for t in thick]
+    doc = made(6)
+    call("set_parameter", parameters={"thick": "20 mm"})
+    check(abs(volume(doc) - want[1]) < 0.01, "Change Parameters", (volume(doc), want))
+    call("set_parameter", parameters={"thick": "6 mm"})
+    conf.create(doc)
+    (column,) = conf.add_columns(doc, [conf.aspect_for(doc, "parameter", name="thick")])
+    rows = [conf.load(doc)["rows"][0]["id"]] + conf.add_rows(doc, 2)
+    for row, t in zip(rows[1:], thick[1:]):
+        conf.set_cell(doc, row, column, "%g mm" % t)
+    for at in (1, 2, 0, 1, 0, 2):
+        conf.activate(doc, rows[at])
+        check(abs(volume(doc) - want[at]) < 0.01, "row %d" % at, (volume(doc), want[at]))
+
+
 def near(a, b):
     return abs(a - b) < 1e-6
 
@@ -1285,6 +1316,7 @@ PARTS = (
     negative_sizes,
     cells_say_what_is_off_along,
     holes_threads_and_letters,
+    a_thread_goes_through,
     random_designs,
 )
 

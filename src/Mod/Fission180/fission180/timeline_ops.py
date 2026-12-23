@@ -183,6 +183,8 @@ def settle(doc):
                 doc.recompute()
             if mend_drafts(doc):
                 doc.recompute()
+            if _follow_holes(doc):
+                doc.recompute()
             _pass_through_failures(doc)
             _clear_empty_bodies(doc)
             remember_references(doc)
@@ -317,6 +319,16 @@ def _follow_axis_sizes(doc):
         from . import sketch_include3d
 
         return bool(sketch_include3d.follow_sizes(doc))
+    except Exception:
+        return False
+
+
+def _follow_holes(doc):
+    """A modeled thread through the part follows how thick it is (hole.follow_through)."""
+    try:
+        from . import hole
+
+        return hole.follow_through(doc)
     except Exception:
         return False
 
