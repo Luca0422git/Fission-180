@@ -409,8 +409,8 @@ class Device:
     def value(self, given, technology):
         """What stands for the part's value: its own, else the device's name (EAGLE leaves it empty where a person should give it)."""
         if given is not None:
-            return given
-        return "" if self.uservalue else full_name(self.key[2], self.key[3], technology)
+            return given.strip()  # (blanks at the ends say nothing)
+        return "" if self.uservalue else full_name(self.key[2], self.key[3], technology).strip()
 
     @property
     def id(self):

@@ -31,9 +31,7 @@ def load(text):
     """Loaded(board, notes, rules) of a .kicad_pcb file's text; BoardFileError or SexprError (both ValueErrors)."""
     if not isinstance(text, str) or not text.strip():
         raise BoardFileError("The board file is empty.")
-    repaired = ")filter_ratio " in text
-    if repaired:  # (some releases of KiCad 9 forgot this bracket)
-        text = text.replace(")filter_ratio ", ")(filter_ratio ")
+    text = text.replace(")filter_ratio ", ")(filter_ratio ")  # (some releases of KiCad 9 forgot this bracket)
     if not text.lstrip("\ufeff \t\r\n").startswith("("):
         raise BoardFileError("This is no board file of KiCad (it does not begin with a bracket).")
     node = sexpr.parse(text)

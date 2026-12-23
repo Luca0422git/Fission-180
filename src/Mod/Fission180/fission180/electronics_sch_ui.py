@@ -202,6 +202,7 @@ class SchematicPage(EditorPage):
             self.sim.refresh()
         self.inspector.refresh()
         self.finder.refresh()
+        self.place_panel.renew()
         self._check_late.start()
 
     def do(self, name, function, *args, connects=False, quiet=False, **more):
