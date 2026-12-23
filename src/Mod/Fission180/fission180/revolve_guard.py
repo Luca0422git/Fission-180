@@ -105,6 +105,7 @@ def _again(obj, base, tool, operation):
 def _in_wedges(obj, base, parts, right, operation, profiles):
     """The Join or Cut done with these wedges, or None when it is not what is `right`."""
     from . import boolean_guard as guard
+    from . import merge_faces
 
     facts, most = guard._Facts(base, parts), len(base.Solids) + profiles
 
@@ -121,9 +122,9 @@ def _in_wedges(obj, base, parts, right, operation, profiles):
                 continue
             if not shape.Solids or not obj.Refine:
                 return shape
-            # (the wedges' flat sides are no edges of the part. A copy: it changes what it is given,
-            # and the joined body itself was broken afterwards)
-            plain = shape.copy().removeSplitter()
+            # (the wedges' flat sides are no edges of the part. refined() merges a copy: merging
+            # `shape` itself broke it)
+            plain = merge_faces.refined(shape)
             return plain if sound(plain) else shape
         except Exception as exc:
             log("%s: in %d wedges: %s" % (obj.Label, len(parts), exc))
