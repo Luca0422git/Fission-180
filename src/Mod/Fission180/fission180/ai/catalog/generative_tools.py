@@ -30,20 +30,18 @@ define(
     "Generative Study",
     "simulate",
     "GENERATIVE DESIGN > STUDY > New Study",
-    "Make a generative study, or change one (study). keep: the bodies the part must have, untouched, such as the bosses round its "
-    "bolts; draw them first as separate bodies. avoid: bodies it must stay out of (other parts, the room a tool needs). start: "
-    "optional, a body the part is made out of; without it the part may be anywhere in a box round the kept bodies with room mm "
-    "more (default a fifth of their size). Then hold and load the kept bodies with add_constraint and add_load (load_case: "
-    "several cases), giving study. Every way of making x objective x material is an outcome of its own: ways print with several "
-    "build directions gives one each. Next: generate_outcomes.",
+    "Make a generative study, or change one (study): parts found between the bodies to keep, drawn first as separate bodies (a "
+    "boss round each bolt). Then hold and load the kept bodies with add_constraint and add_load (load_case for more cases), "
+    "giving study and, in on, of: the kept body. Each way of making x objective x material becomes an outcome. Next: "
+    "generate_outcomes.",
     schema(
         {
-            "study": _study("give it to change that one; left out: a new study"),
-            "copy_of": string("a study to copy, with its constraints and loads, without its outcomes"),
+            "study": _study("to change; left out: a new one"),
+            "copy_of": string("a study to copy, without its outcomes"),
             "name": string("its name"),
-            "keep": step_ids("the bodies to keep"),
-            "avoid": array(string(), "the bodies to stay out of; [] none"),
-            "start": string("the body the part is made out of; \"none\" for none"),
+            "keep": step_ids("bodies the part must have, untouched"),
+            "avoid": array(string(), "bodies to stay out of, such as a tool's room; [] none"),
+            "start": string("a body the part is made out of; \"none\": a box round the kept bodies"),
             "lightest": obj(
                 {
                     "on": boolean(default=True),
@@ -51,50 +49,50 @@ define(
                     "max_movement": {"type": ["number", "null"], "description": "mm; null: no limit"},
                 },
                 [],
-                "objective: the lightest part that is strong enough (on at first)",
+                "the lightest part that is strong enough (on at first)",
             ),
             "stiffest": obj(
                 {
                     "on": boolean(default=True),
-                    "mass": {"type": ["number", "null"], "description": "kg; null: about a third of the space"},
+                    "mass": {"type": ["number", "null"], "description": "kg; null: a third of the space"},
                 },
                 [],
-                "objective: the stiffest part of a given mass",
+                "the stiffest part of a given mass",
             ),
             "ways": obj(
                 {
                     "unrestricted": boolean("any shape"),
                     "print": obj(
                         {
-                            "up": array(enum(SIDES), "build directions, an outcome for each", 1),
-                            "angle": angle("the flattest overhang that prints without support", default=45, minimum=20, maximum=70),
+                            "up": array(enum(SIDES), "build directions, an outcome each", 1),
+                            "angle": angle("flattest overhang printed without support", default=45, minimum=20, maximum=70),
                         },
                         [],
                         "3D print without support inside the part",
                     ),
                     "mill": obj(
                         {
-                            "from": array(enum(SIDES), "the sides the tool comes from, all used on one part", 1),
-                            "tool": positive("its diameter (mm)", default=10),
-                            "reach": {"type": ["number", "null"], "description": "mm the cutter reaches; null: as deep as needed"},
+                            "from": array(enum(SIDES), "sides the tool comes from, together", 1),
+                            "tool": positive("diameter, mm", default=10),
+                            "reach": {"type": ["number", "null"], "description": "mm deep; null: any"},
                         },
                         [],
-                        "milling: nothing is hidden from the tool",
+                        "the tool reaches everything",
                     ),
-                    "cut": obj({"along": array(enum(AXES), "cutting directions, an outcome for each", 1)}, [],
-                               "laser or waterjet: the same outline all the way through"),
+                    "cut": obj({"along": array(enum(AXES), "an outcome each", 1)}, [],
+                               "laser or waterjet: one outline right through"),
                 },
                 [],
-                "how it may be made; replaces what was chosen before",
+                "how it may be made; replaces the earlier choice",
             ),
-            "materials": array(string(), "materials by name; an outcome for each; [] the kept bodies' own"),
-            "symmetry": array(enum(AXES), "the same on both sides across these axes; [] none"),
-            "symmetry_at": array({"type": ["number", "null"]}, "[x, y, z] where those planes are (mm); null: the middle", 3, 3),
-            "room": {"type": ["number", "null"], "description": "mm of room round the kept bodies when there is no start; null: a fifth of their size"},
-            "clearance": length("mm that also stays free round the avoided bodies"),
-            "keep_holes_open": boolean("the round holes of the kept bodies stay free all the way (a bolt goes through)", default=True),
-            "thinnest": {"type": ["number", "null"], "description": "no wall thinner than this (mm); null: as fine as the detail allows"},
-            "detail": enum(("draft", "standard", "fine"), "finer takes longer: minutes, not seconds", default="standard"),
+            "materials": array(string(), "names; an outcome each; [] the kept bodies' own"),
+            "symmetry": array(enum(AXES), "same on both sides across these axes; [] none"),
+            "symmetry_at": array({"type": ["number", "null"]}, "[x, y, z] of those planes, mm; null: the middle", 3, 3),
+            "room": {"type": ["number", "null"], "description": "mm round the kept bodies without start; null: a fifth of their size"},
+            "clearance": length("mm kept free round the avoided bodies"),
+            "keep_holes_open": boolean("bolts still go through the kept bodies", default=True),
+            "thinnest": {"type": ["number", "null"], "description": "thinnest wall, mm; null: as the detail allows"},
+            "detail": enum(("draft", "standard", "fine"), "finer takes many minutes", default="standard"),
         }
     ),
     extra=_extra_study,

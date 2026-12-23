@@ -322,6 +322,30 @@ def _holes(shapes, box):
     return out
 
 
+def _in_front(study, keep):
+    """The room in front of every flat face that is held or loaded, as deep as the face is wide: another part sits there, so
+    nothing grows over it (and the Static Stress check finds the face again)."""
+    sim, out, done = _sim(), [], set()
+    for item in sim.items(study):
+        if item.Suppressed:
+            continue
+        for obj, sub in sim._picks(item.References):
+            body = bodies.body_of(obj) or obj
+            if not sub.startswith("Face") or (body.Name, sub) in done:
+                continue
+            done.add((body.Name, sub))
+            try:
+                face = bodies.global_shape(body, copy=False).getElement(sub)
+                if type(face.Surface).__name__ != "Plane":
+                    continue
+                room = face.extrude(face.normalAt(0, 0) * math.sqrt(face.Area))
+                room = room.cut(keep)
+                out += [s for s in room.Solids if s.Volume > 0]
+            except Exception as exc:
+                warn("the room in front of %s of %s: %s" % (sub, body.Label, exc))
+    return out
+
+
 class Space:
     """Where the part may be: .keep, .avoid (Part solids), .start, .box, .shape (everything material may be in, kept
     bodies included), .notes. Made on the caller's thread."""
@@ -361,7 +385,7 @@ class Space:
         if space is None:
             low = App.Vector(*self.box[:3])
             space = Part.makeBox(*[self.box[i + 3] - self.box[i] for i in range(3)], low)
-        taken = list(self.holes) + self.avoid
+        taken = list(self.holes) + _in_front(study, self.keep) + self.avoid
         clear = chosen["clearance"]
         if clear > 0:
             for shape in self.avoid:
@@ -867,7 +891,8 @@ class Run:
                 density=(material["density"] or 1000.0) * 1e-12,
                 yield_=material["yield_mpa"],
             )
-            problem_.cases = ENGINE["cases"](setup, grid, problem_.solid)
+            # (on the kept bodies alone: a face held can lie inside the space, with room for material on both sides)
+            problem_.cases = ENGINE["cases"](setup, grid, keep)
             off = (self.kept_volume - float(keep.sum()) * grid.cell_volume) * problem_.density
             options = _options(voxel_core, task.wish, self.chosen, self.space.planes, asked, off)
             number = len(task.tries) + 1

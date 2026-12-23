@@ -192,14 +192,20 @@ class Work:
     def joined(self, free, tick):
         """The free surface's body cut to the original, with the kept volumes: (points, triangles)."""
         p, t = free
+        # (a volume kept inside the original shares walls with it, a bolt hole's say, that are nearly but not exactly in one
+        # place: joined to the free surface first, which it meets at real angles, it is cut to the original last)
+        within = float(np.maximum(self.held - self.filled, 0.0).sum()) < 1e-3 * max(float(self.held.sum()), 1.0)
         try:
-            if len(t):
+            if len(t) and not within:
                 p, t = mesh_boolean_core.boolean(p, t, *self.inside, "Intersect", tick)
             for q, g in self.volumes:
                 p, t = mesh_boolean_core.boolean(p, t, q, g, "Join", tick) if len(t) else (q, g)
+            if len(t) and within:
+                p, t = mesh_boolean_core.boolean(p, t, *self.inside, "Intersect", tick)
         except mesh_boolean_core.BooleanError as exc:
             raise VoxelError("The smooth surface could not be cut to the original body: %s." % exc) from exc
-        return p, t
+        # (new points that are one place in floating point are one point)
+        return _whole(p, t) if len(t) else (p, t)
 
     def run(self, volume):
         self.say(0.03, "Smoothing the surface")
