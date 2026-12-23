@@ -465,13 +465,16 @@ class _Run:
         return np.array(t), np.array(q)
 
     def swinging(self, window=30):
-        """True when the numbers move about as much now as some time ago."""
+        """True when the numbers go up and down about as much now as some time ago. Numbers that creep one way
+        are not swinging, only slow: their mean would be wrong, so they need more rounds."""
         for which in (0, 1):
             a = np.array([s[which] for s in self.seen[-2 * window :]])
             if len(a) < 2 * window or not a.shape[1]:
                 continue
             late, early = np.ptp(a[window:], axis=0), np.ptp(a[:window], axis=0)
-            if (late > 0.4 * np.maximum(early, 1e-12 * np.abs(a[-1]).max())).any():
+            lasting = late > 0.4 * np.maximum(early, 1e-12 * np.abs(a[-1]).max())
+            way = np.abs(np.diff(a, axis=0)).sum(axis=0)
+            if (lasting & (way > 1.5 * np.abs(a[-1] - a[0]))).any():
                 return True
         return False
 
@@ -643,6 +646,9 @@ def _iterate(run, options, tell, part, number, many):
             run.samples.append(_result(run, False))
             left = _drift(run)
             settled = left < max(5 * options.tolerance, 5e-3)
+            if settled and not run.swinging():  # it has calmed down, or creeps: no mean, more rounds
+                settled = False
+                run.samples = []
         done = 0.0 if n < 5 else max(n / most, min(1.0, math.log(max(left, 1e-9)) / math.log(options.tolerance)))
         words = "Working out the airflow and the heat" + (" (first, rough grid)" if number < many - 1 else "")
         live = dict(live, round=n + 1, grid=number, cells=run.grid.cells, left=left, history=run.history)
@@ -708,7 +714,7 @@ def _mean(samples):
         for key in out.sides[side]:
             out.sides[side][key] = float(np.mean([r.sides[side][key] for r in samples]))
     b = out.balance
-    gross = max(b.made, sum(max(s.power, 0.0) for s in out.solids), abs(b.by_air), 1e-12)
+    gross = max(_turnover(b, out.solids), 0.5 * sum(abs(v["heat"]) for v in out.sides.values()))
     b.missing = abs(b.made - b.by_air - b.by_sides - b.by_radiation) / gross
     return out
 
@@ -739,6 +745,11 @@ def _air_for(case, run):
 
 def _differ(a, b):
     return abs(a.viscosity / b.viscosity - 1) > 0.01 or abs(a.conductivity / b.conductivity - 1) > 0.01
+
+
+def _turnover(balance, solids):
+    """W that go through the space, to compare what is missing with."""
+    return max(balance.made, sum(max(s.power, 0.0) for s in solids if math.isfinite(s.power)), abs(balance.by_air), 1e-12)
 
 
 def _result(run, settled):
@@ -869,7 +880,7 @@ def _result(run, settled):
         for i, body in enumerate(case.solids):
             if body.held is not None:
                 solids[i].power = float(r[run.bodies[i]].sum())
-    gross = max(balance.made, sum(max(s.power, 0.0) for s in solids), abs(balance.by_air), 1e-12)
+    gross = max(_turnover(balance, solids), 0.5 * sum(abs(v["heat"]) for v in sides.values()))
     balance.missing = abs(balance.made - balance.by_air - balance.by_sides - balance.by_radiation) / gross
     if run.moving:
         div = np.zeros(n)
