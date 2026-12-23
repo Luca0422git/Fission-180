@@ -117,6 +117,9 @@ def missing(before, after, own=("", ())):
     return ["lost: " + show(k) for k in (a - b)] + ["added: " + show(k) for k in (b - a)]
 
 
+KICAD_8 = 20231120  # the format of its schematics
+
+
 def modern(trees, schematic):
     """Brings KiCad 6's trees {file: tree} into the later order: the references and pages that stood in the root's file go
     to the symbols and sheets they are of. Gives back how many were of nothing that is there."""
@@ -175,6 +178,13 @@ def check_schematic(path, with_kicad=True, with_erc=True):
     answer = {"sheets": len(texts), "notes": notes, "same": second == wanted, "lost": [], "netlist": "", "erc": ""}
     own = first.project, {place for place, _file, _name in sch.paths(first)}
     trees = {name: sexpr.parse(files.get(name)) for name in texts}
+    for note in notes:  # a power symbol of an old file has its net's name now: said to the person, so not lost
+        named = re.match(r'Power symbols "(.*)" are named (.*) now', note)
+        for tree in trees.values() if named else ():
+            for node in sexpr.children(tree, "symbol"):
+                for field in sexpr.children(node, "property"):
+                    if field[1:3] == ["Value", named[1]] and str(sexpr.value(node, "lib_id")).startswith("power:"):
+                        field[2] = sexpr.Quoted(named[2])
     nowhere = modern(trees, first)
     if nowhere:
         notes.append("%d references in the file are of parts that are not there" % nowhere)
@@ -188,7 +198,8 @@ def check_schematic(path, with_kicad=True, with_erc=True):
             shutil.copytree(path.parent, goal, ignore=shutil.ignore_patterns("*.kicad_pcb", "*.step", "*.wrl", "*.pdf"))
             for name, text in texts.items():
                 (goal / name).write_text(text, "utf-8")
-            answer["netlist"] = _same(path, goal / path.name, lambda p: _netlist(p, version))
+            before_8 = min(sheet.version for sheet in first.sheets.values()) < KICAD_8
+            answer["netlist"] = _same(path, goal / path.name, lambda p: _netlist(p, version, before_8))
             if with_erc:
                 answer["erc"] = _same(path, goal / path.name, lambda p: _erc(p, version))
                 if answer["erc"]:  # does it come from the order of the items alone? then nothing is lost
@@ -212,7 +223,30 @@ def ordered_as(original, text):
     return sexpr.write(rest + sorted(known, key=lambda node: place[sexpr.value(node, "uuid")]))
 
 
-def _netlist(path, version):
+def _one_description(part):
+    """A part whose descriptions stand in one place. Up to KiCad 7 "Description" is a field like any other, since KiCad 8
+    it is the part's own: the same words are then told in another place."""
+    texts = set()
+
+    def rest(node):
+        out = []
+        for one in node:
+            if isinstance(one, list):
+                named = next((str(x[1]).lower() for x in one if isinstance(x, list) and x[:1] == ["name"] and len(x) > 1), "")
+                if one[:1] == ["description"] or one[:1] in (["field"], ["property"]) and named == "description":
+                    value = next((x[1] for x in one if isinstance(x, list) and x[:1] == ["value"]), one[-1])
+                    texts.add(value if isinstance(value, str) else "")
+                    continue
+                one = rest(one)
+                if one == ["fields"]:
+                    continue
+            out.append(one)
+        return out
+
+    return rest(part) + [["descriptions"] + sorted(texts - {""})]
+
+
+def _netlist(path, version, before_8=False):
     result = kicad_run.run(version, ["sch", "export", "netlist", "-o", "OUT/x.net", path])
     if result.code or "x.net" not in result.files:
         raise kicad_run.KiCadError(result.text[-300:])
@@ -220,7 +254,8 @@ def _netlist(path, version):
     lines = []
     for part in tree[1:]:
         if isinstance(part, list) and part[0] in ("components", "libparts", "nets", "groups", "variants"):
-            lines += [part[0] + " " + str(_sorted_stamps(one)) for one in part[1:]]
+            tidy = _one_description if before_8 and part[0] == "components" else list
+            lines += [part[0] + " " + str(tidy(_sorted_stamps(one))) for one in part[1:]]
     return sorted(lines)
 
 

@@ -95,15 +95,11 @@ def _opened(ctx, args):
     path = ctx.full_path(args["path"])
     if not os.path.exists(path):
         raise UserError("There is no file %s." % path)
-    from ...ecad import eagle
-    from ...ecad.kicad import project
+    from ...ecad import files
 
     try:
-        if eagle.is_eagle(path):
-            design, report = eagle.open_design(path)
-        else:
-            design, report = project.open_project(path)
-    except (ValueError, OSError) as exc:
+        design, report = files.read(path)  # (KiCad's and EAGLE's)
+    except files.FileError as exc:
         raise UserError("%s could not be opened: %s" % (os.path.basename(path), exc))
     return design, {"notes": report.notes[:40]} if report.notes else {}
 
@@ -809,7 +805,8 @@ def electronics_export(ctx, args):
             from ...ecad.kicad import project
 
             name = project.safe_name(design.schematic.project or obj.Label)
-            _check_overwrite(ctx, [os.path.join(folder, name + end) for end in (".kicad_pro", ".kicad_sch", ".kicad_pcb")])
+            there = project.save_project(design, folder, name, look=True).files  # (what would really be replaced)
+            _check_overwrite(ctx, [os.path.join(folder, one) for one in there])
             report = project.save_project(design, folder, name)
             out["files"] += report.files
             if report.notes:

@@ -40,6 +40,20 @@ def _():
     return _e_board() + _e_trace([(12, 17), (20, 17), (27, 24), (27, 30)]) + _e_pad(12, 17) + _e_pad(27, 30) + plus_badge(37, 36)
 
 
+def _e_file():
+    return _e_board() + _e_trace([(12, 17), (20, 17), (27, 24), (27, 30)]) + _e_pad(12, 17) + _e_pad(27, 30)
+
+
+@icon("elec_import")
+def _():
+    return _e_file() + arrow(46, 38, 27, 38, WHITE, 3, 7)
+
+
+@icon("elec_export_kicad")
+def _():
+    return _e_file() + arrow(27, 38, 46, 38, WHITE, 3, 7)
+
+
 @icon("elec_schematic")
 def _():
     return _e_sheet() + _e_resistor(17, 17, 14, 7) + line(11, 17, 11, 31) + line(37, 17, 37, 31) + line(11, 31, 20, 31) + line(28, 31, 37, 31) + poly([(20, 26), (28, 31), (20, 36)], BLUE[1]) + line(28.5, 26, 28.5, 36, BLUE[1], 2.2)

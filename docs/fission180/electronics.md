@@ -90,13 +90,39 @@ The two lists also have a place of their own in the same menu, as tables to look
 - **The library** has the usual parts: resistors, capacitors, LEDs, transistors, regulators, connectors, some chips. What
   is missing you make from its data sheet, or bring in from a KiCad library. Check the size of the pads against the data sheet
   before you order: a footprint that is a little wrong is the most common reason for a board that does not work.
-- **KiCad** projects open and are saved again. What Fission 180 does not understand in them it keeps and says so.
 - **Each side undoes the other:** `Ctrl+Z` in the schematic also takes back what it did to the board.
 - **Try it first:** SIMULATE > Simulate in the schematic calculates the voltages and currents, at rest or over time. It knows
   resistors, capacitors, coils, diodes and transistors; for a part it has no model of, such as the NE555, it says so and leaves it out.
 - **More layers:** RULES > Layer Stack Manager, 2 or 4 copper layers.
 - **Net classes** (RULES > Net Classes) give a group of nets wider traces: 0.5 mm for supplies is a good habit.
 - **Mains voltage** is not for a first board. The checks here know distances, not what keeps a person safe.
+
+## Files of KiCad and EAGLE
+
+**Open one.** `File > Open`, or drag the file (or the project's folder) onto the window. You get a new design with the schematic
+in front, or the board when you chose the board's file. The other files of the project come along by themselves.
+
+| Program | Files | Good to know |
+|---|---|---|
+| KiCad 6 to 10 | `.kicad_pro`, `.kicad_sch`, `.kicad_pcb` | sheets, rules, net classes and the project's own libraries come along |
+| KiCad 5 | `.kicad_pcb` | the board only. For the schematic: open the project in a newer KiCad, save it there, then open it here |
+| EAGLE 6 and newer, Fusion | `.sch`, `.brd` | both files of the same name in one folder belong together |
+
+**Put one into the design you have open.** `File > Import Electronics`. The circuit board then stands next to the case
+you draw for it. It is one step of Undo.
+
+**A library** (`.kicad_sym`, `.kicad_mod`, EAGLE's `.lbr`): the same command puts its symbols and footprints into the library of
+the electronics design that is open. `Place Component` offers them at once. A part of the same name is replaced.
+
+**Go back to KiCad.** `File > Export KiCad Project`, then choose a folder. When files are there already, you see which ones would be
+replaced, and nothing is written before you say so. Export into the folder the project came from and the files that did not
+change are left alone. The files are for KiCad 9, or for KiCad 10 when the design uses something only KiCad 10 has.
+
+**Nothing gets lost in silence.** After opening, importing or exporting, a card in the corner lists in plain words what is worth
+knowing: what Fission 180 does not understand and keeps for KiCad, what cannot be written, which files were missing. The whole
+list is in the Report view.
+
+A big project takes a few seconds. A small window shows how far it is, and `Cancel` stops it.
 
 ## Let the AI do it
 
