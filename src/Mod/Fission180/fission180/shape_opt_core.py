@@ -655,8 +655,10 @@ def _lightest(problem, options, tuning, progress):
     known = [(1.0, ratio)]  # (share, how near the limit)
     share = min(max(ratio**0.8, least, 0.05), 0.9)
     best, history = full, []
-    turns = 7
-    start = tuning.start
+    turns = 9
+    usual = tuning.usual * (0.6 if options.make else 1.0)
+    start, begun = tuning.start, 0.0
+    kept_share = float(problem.keep.sum()) / whole
     fine = bool(options.thinnest or tuning.radius)
     for turn in range(turns):
         ask = copy.copy(options)
@@ -664,7 +666,10 @@ def _lightest(problem, options, tuning, progress):
             ask.thinnest = FEWEST * problem.grid.step
         ask.mass, ask.part = None, share
         inside = copy.copy(tuning)
-        if start is not None:
+        if begun and abs(math.log(share / begun)) > 0.15:
+            start = None  # too far from the last shape: from the beginning, or it only comes apart
+        carried_on = start is not None
+        if carried_on:
             inside.start, inside.sharp, inside.stage = start, tuning.refine[1:], max(tuning.stage * 2 // 3, 3)
 
         def tell(fraction, words, density, turn=turn, share=share):
@@ -677,19 +682,25 @@ def _lightest(problem, options, tuning, progress):
         try:
             run = _rounds(problem, ask, inside, loads, tell)
             result = _finish(problem, ask, inside, loads, run)
-            if not fine and (result.thin > 0.2 or _softness(result, run.least, tuning) > 1):
-                fine, start = True, None  # thinner ribs, the same share again
+            poor = _softness(result, run.least, tuning, kept_share) > 1
+            if poor and carried_on:
+                start = None  # the same share again, from the beginning
                 continue
+            if not fine and (result.thin > 0.2 or poor or (_worth(result, kept_share) or usual) < usual):
+                fine, start, known = True, None, known[:1]  # thinner ribs, the same share again
+                continue
+            if poor:
+                raise TooLittle("a poor shape")
             ratio = _strain(problem, options, result)
-            start = np.where(run.chain.keep, 1.0, run.x)
+            start, begun = np.where(run.chain.keep, 1.0, run.x), result.part
             history += result.history
             known.append((result.part, ratio))
             if ratio <= 1 and result.part < best.part:
                 best = result
                 best.notes = [n for n in result.notes if "asked for" not in n]
-        except VoxelError:  # too little to join anything
+        except VoxelError:  # too little to join anything, or to make a good shape of
             if not fine:
-                fine, start = True, None
+                fine, start, known = True, None, known[:1]
                 continue
             result, ratio, start = None, math.inf, None
             known.append((share, ratio))
@@ -714,8 +725,11 @@ def _lightest(problem, options, tuning, progress):
         share = min(max(share, least), 1.0)
     best.history = [(n + 1, *h[1:]) for n, h in enumerate(history)]
     best.met = True
+    if fine and best is not full and not (options.thinnest or tuning.radius):
+        best.notes.append(_two_cubes(problem.grid.step))
     best.notes.append(
-        "The least material is an estimate on cubes: the stress and the movement have to be checked with a study."
+        "The least material is an estimate on cubes. A study of the finished body mostly finds more stress (up to 1.5 times "
+        "as much in the parts compared), so check it before you rely on it."
     )
     return best
 
@@ -794,6 +808,7 @@ def _stiffest(problem, options, tuning, loads, progress):
     ribs as thin as the cubes can show (if nobody said how thin), then once more slowly. The best of them."""
     step = problem.grid.step
     asked = options.thinnest or tuning.radius
+    kept_share = float(problem.keep.sum() / max(problem.solid.sum(), 1))
     best, bad, failed, finer = None, 0.0, None, False
     at = 0.0  # (the bar of progress goes on where it stood)
 
@@ -810,7 +825,7 @@ def _stiffest(problem, options, tuning, loads, progress):
         except TooLittle as error:
             failed = failed or error
             return None
-        soft = _softness(result, out.least, tuning)
+        soft = _softness(result, out.least, tuning, kept_share)
         if best is None or result.compliance < best.compliance:
             best, bad = result, soft
         return result
@@ -822,7 +837,7 @@ def _stiffest(problem, options, tuning, loads, progress):
     more.hopeless = 0.0
     ask = options
     usual = tuning.usual * (0.6 if options.make else 1.0)
-    if not asked and (result is None or bad > 1 or result.thin > 0.2 or (result.efficiency or usual) < usual):
+    if not asked and (result is None or bad > 1 or result.thin > 0.2 or (_worth(result, kept_share) or usual) < usual):
         thin = copy.copy(options)
         thin.thinnest = FEWEST * step
         kept, was, good = best, bad, best is not None and bad <= 1 and best.thin <= 0.2
@@ -834,7 +849,9 @@ def _stiffest(problem, options, tuning, loads, progress):
         else:
             finer, ask = True, thin
     if best is None or bad > 1:
-        more.stage, more.move, more.big = tuning.stage * 5 // 3, tuning.move / 2, 10**9
+        more.stage, more.move = tuning.stage * 5 // 3, tuning.move / 2
+        if problem.solid.sum() < 4 * tuning.big:
+            more.big = 10**9  # another way in: not from bigger cubes
         slow = run(ask, more)
         finer = finer or (ask is not options and slow is not None and best is slow)
     if best is None:
@@ -844,12 +861,12 @@ def _stiffest(problem, options, tuning, loads, progress):
                 f"Ribs {options.thinnest:.3g} mm thick cannot join the loads with the constraints when only {share * 100:.3g} % "
                 f"stays: {_advice(problem, options)}"
             ) from failed
-        raise failed
+        raise TooLittle(
+            f"{_target(problem, options) / problem.solid.sum() * 100:.3g} % of the material is too little to carry the load, even with "
+            f"ribs of two cubes ({FEWEST * step:.2g} mm), the thinnest these cubes can show: let more stay, or use smaller cubes."
+        ) from failed
     if finer:
-        best.notes.append(
-            f"The ribs are only about two cubes ({FEWEST * step:.2g} mm) thick: thicker ones would make a much softer part of so "
-            f"little material. Cubes of {step * 2 / 3:.2g} mm show them better."
-        )
+        best.notes.append(_two_cubes(step))
     if bad > 1:
         best.met = False
         advice = (
@@ -864,17 +881,30 @@ def _stiffest(problem, options, tuning, loads, progress):
     return best
 
 
-def _softness(result, least, tuning):
+def _worth(result, kept):
+    """The efficiency without the kept areas, `kept` of the whole: they may be there for another reason than the load."""
+    return result.efficiency * result.part / max(result.part - kept, 0.1 * result.part) if result.efficiency else None
+
+
+def _softness(result, least, tuning, kept=0.0):
     """How bad a shape is; over 1 is poor. Three signs: far softer than usual for its weight, far softer than its own first,
     soft stage, and a judged part that has come apart."""
     if not tuning.weak or not result.compliance > 0:
         return 0.0
-    signs = [tuning.poor / result.efficiency if result.efficiency else 0.0]
+    worth = _worth(result, kept)
+    signs = [tuning.poor / worth if worth else 0.0]
     if least > 0:
         signs.append(result.compliance / least / tuning.weak)
     if result.history and tuning.erode:
         signs.append(result.history[-1][1] / result.compliance / tuning.lost)
     return max(signs)
+
+
+def _two_cubes(step):
+    return (
+        f"The ribs are only about two cubes ({FEWEST * step:.2g} mm) thick: thicker ones would make a much softer part of so "
+        f"little material. Cubes of {step * 2 / 3:.2g} mm show them better."
+    )
 
 
 def _advice(problem, options):
@@ -1071,6 +1101,14 @@ def _finish(problem, options, tuning, loads, out):
             f"{thin * 100:.0f} % of the shape is thinner than {across * size:.3g} mm: let more material stay, or use cubes "
             f"smaller than {size:.3g} mm."
         )
+    if options.make and sharp:
+        from . import shape_make_core
+
+        found = shape_make_core.broken(options.make, problem, density)
+        places = int(found["cells"].sum()) - found["kept"]
+        if places > 0.01 * (density >= 0.5).sum():
+            met = False
+            notes.append(f"{places} cubes cannot be made the way asked for (the kept areas and their sides not counted).")
     return Result(
         density.astype(np.float32), out.history, value, share / whole, stress, full=out.full,
         mass=share * problem.grid.cell_volume * problem.density, highest=highest,
