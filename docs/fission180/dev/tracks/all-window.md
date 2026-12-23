@@ -17,13 +17,12 @@ the Render dialogs were looked at, not the pictures).
 8. **With a lattice as the only body, Fillet, Shell and Mirror said "make a solid first".** They say now: do it before the lattice, and how. I did what it says with the mouse: it works.
 9. **Results Details**: "Per body" lay over the last mode; -1.6e-12 stood where 0 belongs; an empty Deformation box in Thermal.
 10. **Form**: F6 did not show the open form; Flatten, Straighten, Pull and Thicken had boxes called "For Select Plane" that counted only sometimes (they come when needed now); texts cut off at both ends;
-    "Click a corner + 1 more" (a sentence taken for a list); "T-Spline" is Autodesk's word and is gone; "Box" twice in the right-click menu.
+    "Click a corner + 1 more" (a sentence taken for a list); "T-Spline" (Autodesk's word) is gone; "Box" twice in the right-click menu.
 11. **Code**: what is wrong is said right under the program, not at the end of the dialog. **Scene Settings**: its small picture is on top.
 12. **Configuration table**: an empty table said nothing; it says what to do next. **Lattice**: two rows were both called Cell Size; tips for its choices.
 13. **New Study**: what is not there yet is faint, and the chosen type no longer looks switched off.
 
 ## See it in five minutes
-
 1. New design, S, type `clay`, Enter: Create Form. CREATE > Box, press OK at once: it says what is missing. Click a plane, OK, then F6.
 2. CREATE > Box in a new design, MODIFY > Volumetric Lattice, OK. Then MODIFY > Fillet: read what it says.
 3. Hold the mouse on CONFIGURE > Configuration Table while it is grey.
