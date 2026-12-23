@@ -34,6 +34,19 @@ def beam_period(youngs, density, length, thickness):
     return float(length) ** 2 / (0.1615 * float(thickness) * speed)
 
 
+def still(lines):
+    """The *BOUNDARY lines of a step with every movement 0: what a part swings about."""
+    out, held = [], False
+    for line in lines:
+        if line.startswith("*"):
+            held = line.upper().startswith("*BOUNDARY")
+            if held:
+                out.append("*BOUNDARY")
+        elif held:
+            out.append(",".join(line.split(",")[:3]))
+    return out
+
+
 def frequency_step(inner=""):
     """The step that asks for the slowest swings of the parts as they are held. inner: what holds them."""
     return "*STEP\n*FREQUENCY\n%d\n%s*END STEP\n" % (MODES, inner)
@@ -42,11 +55,14 @@ def frequency_step(inner=""):
 def slowest(dat):
     """The period (s) of the slowest swing in the solver's .dat file, None without one. Free movements
     (frequency 0) are none."""
-    found = sorted(m["hz"] for m in studies.frequencies(dat or "") if m["hz"] > 0)
+    found = sorted(m["hz"] for m in studies.frequency_rows(dat or "") if m["hz"] > 0)
     for k, low in enumerate(found):
         if k + 1 == len(found) or low > STILL * found[k + 1]:
             return 1.0 / low
     return None
+
+
+LEAST_STATIC = 1e-3  # of a step: with shorter ones a static solve only creeps up to where it stops
 
 
 # -- the solver's cards ----------------------------------------------------------------------------
@@ -86,14 +102,11 @@ def ballast_cards(node, element, box, energy):
     return lines
 
 
-def slow_times(times, seconds):
-    """Times of the study (in steps) as the solver's (s)."""
-    return [t * seconds for t in times]
-
-
 def slow_step(end, seconds, controls=""):
     """The first lines of the slow step. end: how many steps the study has; seconds: what each takes."""
-    longest = seconds / PER_STEP
+    # (1.001: never a whole number of steps between two results. The solver then lands beside a result's
+    # time by rounding and takes a step of no length, which ended a solve in the event studies' trials)
+    longest = 1.001 * seconds / PER_STEP
     return "*STEP,NLGEOM,INC=1000000\n*DYNAMIC,ALPHA=%g\n%.13g,%.13g,%.13g,%.13g\n%s" % (
         LOSSY,
         longest,
@@ -107,6 +120,23 @@ def slow_step(end, seconds, controls=""):
 # -- is it true ------------------------------------------------------------------------------------
 QUICK = 0.05  # kinetic energy above this share of the strain energy: too fast to be called slow
 PEAK = 3.0  # a force so many times both its neighbours is no force of the part
+
+
+def energies(text, name):
+    """([kinetic mJ], [strain mJ]) of an element set, one of each per moment, from the solver's .dat."""
+    found = {"internal": [], "kinetic": []}
+    key = None
+    for line in (text or "").splitlines():
+        words = line.split()
+        if len(words) > 5 and words[0] == "total" and words[2] == "energy":
+            key = words[1] if words[5].upper() == name.upper() else None
+        elif key in found and len(words) == 1:
+            try:
+                found[key].append(float(words[0]))
+            except ValueError:
+                pass
+            key = None
+    return found["kinetic"], found["internal"]
 
 
 def judge(kinetic, strain, forces=()):
@@ -129,6 +159,16 @@ def judge(kinetic, strain, forces=()):
             if abs(row[k]) > PEAK * beside and abs(row[k]) > 0.05 * top:
                 peaks.add(k)
     return {"quick": quick, "peaks": sorted(peaks)}
+
+
+NOTE = (
+    "The parts snap or jump somewhere on their way, where nothing is in balance for a moment. So the "
+    "movement was followed very slowly with the parts' own mass."
+)
+WRONG = {
+    "quick": "The parts swing by themselves at %s: the forces there are not those of a slow movement.",
+    "peaks": "The force at %s stands alone, far above the moments beside it: do not rely on it.",
+}
 
 
 # -- why it stopped --------------------------------------------------------------------------------

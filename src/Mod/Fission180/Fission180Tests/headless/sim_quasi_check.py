@@ -47,6 +47,10 @@ def block(doc, name, size, at, key="steel"):
     return body
 
 
+def near_edge(edge, z):
+    return abs(edge.CenterOfMass.z - z) < 1e-6
+
+
 def study_of(doc, bodies, size, **settings):
     study = sim.create_study(doc, KIND, study_bodies=bodies)
     sim.set_settings(study, dict(settings, mesh={"size_mm": size}))
@@ -241,6 +245,98 @@ def ring(doc):
         inside = min(max(way - 3.0, 0.0), length)
         print("  way %.2f in %.2f: push %.0f N, formula %.0f" % (way, inside, 4 * abs(row["reactions"][push.Label][2]), whole * inside / length), flush=True)
     check("Shaft pushed in: the force, N", whole, 4.0 * abs(rows[-1]["reactions"][push.Label][2]), 5.0)
+
+
+@still_open
+def hook(doc):
+    """A snap hook pushed under a rigid catch and past it, and pulled out again. The arm is a beam:
+    P = 3 E I y / L3; the push W = P (mu + tan a) / (1 - mu tan a) half-way up the ramp (Bayer, BASF: snap
+    fit guides)."""
+    length, thick, wide, over, mu = 20.0, 2.0, 1.0, 0.667, 0.3
+    size, round_ = float(os.environ.get("QUASI_HOOK_MM", "0.125")), 0.3
+    tall = over + 0.1  # the nose; there is 0.1 mm of air between arm and catch
+    front, back = math.radians(30.0), math.radians(45.0)
+    foot, heel = length + 0.3 + tall / math.tan(front), length - 0.3 - tall / math.tan(back)
+    outline = [
+        (0, 0),
+        (foot + 0.3, 0),
+        (foot + 0.3, thick),
+        (foot, thick),
+        (length + 0.3, thick + tall),
+    ]
+    outline += [(length - 0.3, thick + tall), (heel, thick), (0, thick)]
+    face = Part.Face(Part.makePolygon([V(x, 0, z) for x, z in outline + outline[:1]]))
+    solid = face.extrude(V(0, wide, 0))
+    crest = [e for e in solid.Edges if near_edge(e, thick + tall) and abs(e.tangentAt(0).y) > 0.9]
+    arm = make_body(doc, solid.makeFillet(round_, crest), "Hook")
+    at = 22.3
+    stop = Part.makeBox(2.0, wide + 1.0, 1.0, V(at, -0.5, thick + 0.1))
+    low = [e for e in stop.Edges if near_edge(e, thick + 0.1) and abs(e.tangentAt(0).y) > 0.9]
+    catch = make_body(doc, stop.makeFillet(round_, low), "Catch")
+    study = study_of(doc, [arm, catch], 0.8, friction=mu, step_intervals=60)
+    materials.assign(arm, "abs")
+    materials.assign(catch, "steel")
+    steps.set_choice(study, arm, {"model": "elastic"})
+    motion.set_rigid(study, [catch])
+    hold(study, [(catch, "")])
+    nose = [
+        (arm, "Face%d" % i)
+        for i, f in enumerate(arm.Shape.Faces, 1)
+        if f.BoundBox.ZMin > thick - 1e-6 and f.BoundBox.ZLength > 1e-3
+    ]
+    sim.add_item(study, "mesh", "local", nose, {"size": size})
+    travel = 6.0
+    push = sim.add_item(
+        study,
+        "constraint",
+        "prescribed_translation",
+        [flat(arm, 0, 0.0)],
+        {"x": travel, "y": 0.0, "z": 0.0},
+    )
+    steps.set_item_curve(push, [[0, 0], [1, 1], [2, 0]])
+    done = solve(study, timeout=2700)
+    print("  (%s)" % done.get("slow"))
+    rows = [
+        (
+            travel * (r["seconds"] if r["seconds"] <= 1 else 2 - r["seconds"]),
+            r["seconds"] > 1,
+            r["reactions"]["Fixed 1"],
+        )
+        for r in done["moments"][1:]
+    ]
+    young = base.material(study, arm)["youngs_mpa"]
+    stiff = 3.0 * young * wide * thick**3 / 12.0 / length**3
+    level = [
+        r[2] for r in rows if at + 0.3 < length - 0.1 + r[0] and length + 0.1 + r[0] < at + 1.7
+    ]
+    for name, part in (("in", level[: len(level) // 2]), ("out", level[len(level) // 2 :])):
+        down = [abs(f[2]) for f in part]
+        check(
+            "Hook under the catch, %s: mean force, N" % name,
+            stiff * over,
+            sum(down) / len(down),
+            10.0,
+        )
+        if max(abs(f - stiff * over) for f in down) > 0.15 * stiff * over:
+            bad(
+                "hook, %s: under the catch %.3f to %.3f N for %.3f"
+                % (name, min(down), max(down), stiff * over)
+            )
+    # (where the ramp's line touches the catch's rounded edge when the arm is bent half as far)
+    half = over / 2.0
+    way_in = (half + 0.1 + round_ - round_ / math.cos(front)) / math.tan(front) + at + round_ - foot
+    way_out = (
+        at + 2.0 - round_ - heel - (half + 0.1 + round_ - round_ / math.cos(back)) / math.tan(back)
+    )
+    for name, way, angle, is_out in (("in", way_in, front, False), ("out", way_out, back, True)):
+        pull = stiff * half * (mu + math.tan(angle)) / (1.0 - mu * math.tan(angle))
+        own = sorted((r[0], abs(r[2][0])) for r in rows if r[1] == is_out)
+        k = next(i for i, r in enumerate(own) if r[0] >= way)
+        (x0, f0), (x1, f1) = own[k - 1], own[k]
+        found = f0 + (f1 - f0) * (way - x0) / (x1 - x0)
+        check("Hook half-way up the ramp, %s: force along, N" % name, pull, found, 15.0)
+    if abs(rows[-1][2][2]) > 1e-3 or abs(rows[-1][2][0]) > 1e-3:
+        bad("the hook is out and the catch still feels it: %s" % (rows[-1],))
 
 
 @case
