@@ -2288,6 +2288,10 @@ def main():
         from Fission180Tests.headless import study_calls
 
         run_session(run, study_calls.SESSION, os.environ.get("FISSION180_HEADLESS_FILTER", ""))
+        # Volumetric Lattice (lattice_calls.py)
+        from Fission180Tests.headless import lattice_calls
+
+        run_session(run, lattice_calls.SESSION, os.environ.get("FISSION180_HEADLESS_FILTER", ""))
         report["results"] = run.results
         report["missing"] = [] if os.environ.get("FISSION180_HEADLESS_FILTER") else missing_tools(run)
         report["tools_called"] = len(run.called)

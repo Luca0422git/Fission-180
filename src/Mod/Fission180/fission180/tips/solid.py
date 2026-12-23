@@ -649,6 +649,26 @@ TIPS = {
         ],
         "picture": "solid_combine.png",
     },
+    "Fission180_VolumetricLattice": {
+        "summary": "Fills a body with a lattice inside a solid skin, to make it light: for 3D printing.",
+        "what": "The outside stays as it is; inside comes a skin of the thickness you type and a "
+        "lattice of walls or struts. Solidity says how much of the inside is filled. The result is a "
+        "mesh body, ready for 3D Print and Export; Fillet, Shell and the other solid tools cannot "
+        "work on it, so do those first.",
+        "steps": [
+            "Click Volumetric Lattice, then the body.",
+            "Pick a Cell Shape and type the Cell Size.",
+            "Type the Solidity, or a wall or strut thickness (Density by).",
+            "Tick Preview for a quick, coarser look.",
+            "Click OK. A big part takes a while; Esc stops it.",
+        ],
+        "tips": [
+            "Density can change through the body: along a direction, from the skin inward, or "
+            "between faces.",
+            "Walls thinner than your printer's nozzle do not print: 0.8 mm suits most.",
+        ],
+        "picture": "solid_lattice.png",
+    },
     "Fission180_OffsetFace": {
         "summary": "Moves faces along their normals by a distance; the faces around them follow.",
         "what": "Pushes faces in or pulls them out without a sketch, for example to make a part "

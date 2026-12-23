@@ -146,6 +146,12 @@ SOLID_MODIFY = group(
         item("Draft", ("Fission180_Draft", "PartDesign_Draft"), "draft"),
         item("Scale", "Fission180_Scale", "scale"),
         item("Combine", ("Fission180_Combine", "PartDesign_Boolean"), "combine"),
+        item(
+            "Volumetric Lattice",
+            "Fission180_VolumetricLattice",
+            "lattice",
+            note="Fills a body with a lattice inside a solid skin: a mesh body, for 3D printing.",
+        ),
         item("Offset Face", "Fission180_OffsetFace", "offset_face"),
         item("Replace Face", "Fission180_ReplaceFace", "replace_face"),
         item("Split Face", "Fission180_SplitFace", "split_face"),

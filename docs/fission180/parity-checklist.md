@@ -47,10 +47,10 @@ What the number means:
 | **WORKSPACES** | all | **8** | **6** | **75.0%** |
 | | (top level) | 6 | 4 | 66.7% |
 | | Drawing | 2 | 2 | 100.0% |
-| **SOLID** | all | **135** | **131** | **97.0%** |
+| **SOLID** | all | **136** | **132** | **97.1%** |
 | | CREATE | 27 | 26 | 96.3% |
 | | FINISH BASE FEATURE | 1 | 1 | 100.0% |
-| | MODIFY | 21 | 21 | 100.0% |
+| | MODIFY | 22 | 22 | 100.0% |
 | | CONFIGURE | 2 | 2 | 100.0% |
 | | CONSTRUCT | 20 | 20 | 100.0% |
 | | INSPECT | 12 | 12 | 100.0% |

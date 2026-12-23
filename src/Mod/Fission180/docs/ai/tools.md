@@ -2,7 +2,7 @@
 
 <!-- Generated from the tool catalogue (src/Mod/Fission180/fission180/ai/catalog) by tools/fission180/make_ai_docs.py: do not edit by hand. The unit test test_ai_docs_contract.py fails when this file and the catalogue differ. -->
 
-Fission 180 offers 242 tools to AI apps (through MCP, the built-in chat panel and the command line), listed here in the order tools/list gives them. All lengths are in millimetres (mm) and all angles in degrees. A length may also be given as a text with its unit, as a person types it ("1 1/2 in", "3/4 in", "38 mm"); a text without a unit is in the design's units (get_design: design_units). Every tool that changes the design is one undo step named "AI: ..."; errors come back as plain sentences. Each tool has a reference page (reference/<tool>.md: every argument, the answer, the errors and a complete example with its real answer); the resource fission180://tools has every schema as JSON.
+Fission 180 offers 243 tools to AI apps (through MCP, the built-in chat panel and the command line), listed here in the order tools/list gives them. All lengths are in millimetres (mm) and all angles in degrees. A length may also be given as a text with its unit, as a person types it ("1 1/2 in", "3/4 in", "38 mm"); a text without a unit is in the design's units (get_design: design_units). Every tool that changes the design is one undo step named "AI: ..."; errors come back as plain sentences. Each tool has a reference page (reference/<tool>.md: every argument, the answer, the errors and a complete example with its real answer); the resource fission180://tools has every schema as JSON.
 
 ## All tools
 
@@ -249,6 +249,7 @@ Fission 180 offers 242 tools to AI apps (through MCP, the built-in chat panel an
 | [`list_configurations`](fission180://docs/reference/list_configurations.md) | List configurations | Parameters | SOLID > CONFIGURE > Configuration Table | read-only | an open design |
 | [`edit_configurations`](fission180://docs/reference/edit_configurations.md) | Edit configurations | Parameters | SOLID > CONFIGURE > Create Configured Design, Configuration Table; browser > Switch Configuration | changes the design (one undo step) | an open design |
 | [`export_configurations`](fission180://docs/reference/export_configurations.md) | Export configurations | Import and export | SOLID > CONFIGURE > Export Configurations | writes files | an open design |
+| [`lattice`](fission180://docs/reference/lattice.md) | Volumetric Lattice | Modify | SOLID > MODIFY > Volumetric Lattice | changes the design (one undo step) | an open design |
 | [`run_steps`](fission180://docs/reference/run_steps.md) | Run several steps | Timeline (history) | Several commands in a row, as one Undo step | changes the design (one undo step) | nothing |
 
 ## Help
@@ -358,6 +359,7 @@ Fission 180 offers 242 tools to AI apps (through MCP, the built-in chat panel an
 - [`physical_material`](fission180://docs/reference/physical_material.md): Give a body its physical material (Fusion's Physical Material): density for mass and the material's look.
 - [`list_materials`](fission180://docs/reference/list_materials.md): List Fission 180's physical materials (key, name, density kg/m3, group) and appearances (key, name, colour), for physical_material and appearance.
 - [`appearance`](fission180://docs/reference/appearance.md): Fusion's Appearance: colour a body, or some faces of it, without changing its material.
+- [`lattice`](fission180://docs/reference/lattice.md): Fill a solid body (or a closed mesh body) with a lattice inside a solid skin: lighter parts for 3D printing.
 
 ## Surface
 
