@@ -901,13 +901,15 @@ def make(points, faces, pattern, density, skin, refinement="Medium", thickness=F
         raise LatticeError(NO_HOLES)
     facts.update(step=step, passes=again + 1, pieces=1, loose=0, part=own.part)
     points, faces = np.concatenate(all_points), np.concatenate(all_faces)
-    return _ended(points, faces, facts, drain, pattern, refinement, depth if look else None, look, progress)
+    return _ended(points, faces, facts, drain, pattern, refinement, depth if look else None, look, progress,
+                  skin, thick(pattern, density, thickness, step)[0])
 
 
-def _ended(points, faces, facts, drain, pattern, refinement, depth, look, progress):
+def _ended(points, faces, facts, drain, pattern, refinement, depth, look, progress, skin, wall):
     """(points, faces, facts) with the drain holes, if any are wanted; for a quick `look` the lattice's own faces
     alone (`depth`) and where the holes will be. facts["spaces"]: how many empty spaces are closed all round,
-    facts["left"]: how many stay so, facts["why"]: why, facts["bored"]: what the holes took away, in mm3."""
+    facts["left"]: how many stay so, facts["why"]: why, facts["bored"]: what the holes took away, in mm3. `skin` (0: the
+    body's own wall round a hollow), `wall`: how thick they are, and are to stay beside a hole."""
     facts.update(left=facts["spaces"], holes=0, why={}, bored=0.0)
     shown = None
     if drain is not None and facts["spaces"]:
@@ -918,6 +920,7 @@ def _ended(points, faces, facts, drain, pattern, refinement, depth, look, progre
                 progress(0.95 + 0.05 * part)
 
         before = _volume(points, faces)
+        drain.skin, drain.wall, drain.strict = skin or None, wall, pattern.shape == "2.5D X-Cell"
         points, faces, holes, found = draining.drained(
             points, faces, drain, min(pattern.size), facts["step"], DEVIATION[refinement], look, tell)
         facts.update(found)
@@ -1084,7 +1087,8 @@ def fill_hollows(points, faces, pattern, density, refinement="Medium", thickness
         facts.update(region=volume, empty=empty, share=1.0 - empty / volume, step=step, passes=again + 1,
                      pieces=1, loose=loose, tries=luck + 1, part=own.part, spaces=spaces)
         depth = Depth(p, f, grid, 0.0) if look else None
-        return _ended(q, g, facts, drain, pattern, refinement, depth, look, progress)
+        return _ended(q, g, facts, drain, pattern, refinement, depth, look, progress, 0.0,
+                      thick(pattern, density, thickness, step)[0])
     raise LatticeError(cutting.NOT_CLEAN)
 
 
@@ -1259,7 +1263,8 @@ def _reaching(p, f, pattern, density, skin, refinement, thickness, progress, ski
         empty = volume - _volume(points, faces)
         facts.update(empty=empty, share=1.0 - empty / facts["region"], step=step, passes=again + 1,
                      pieces=pieces, loose=loose, tries=luck + 1, part=own.part, spaces=spaces)
-        return _ended(points, faces, facts, drain, pattern, refinement, depth if look else None, look, progress)
+        return _ended(points, faces, facts, drain, pattern, refinement, depth if look else None, look, progress,
+                      skin, thick(pattern, density, thickness, step)[0])
     raise LatticeError(cutting.NOT_CLEAN)
 
 
