@@ -742,7 +742,7 @@ Fission 180's documentation for AI models is searchable: docs_search finds the s
 
 ## The design (as it is just before this step)
 
-- `body(name)`: A body of the design, where it stands: body("Lid").size(), or cut it, join it, measure it. When it changes, the program runs again
+- `body(name)`: A body of the design, where it stands: body("Lid").size(), or cut it, join it. When it changes, the program runs again
 
 - `sketch(name, flat=False)`: The area a sketch encloses, where it was drawn: .extrude goes along its normal. flat: laid on z = 0, in the sketch's own x and y. A sketch of one open line is a path
 
@@ -764,7 +764,7 @@ Fission 180's documentation for AI models is searchable: docs_search finds the s
 
 ## Threads, screws, nuts, gears, snaps
 
-- `thread(size, length, inside=False, room=0, left=False)`: A threaded rod on z = 0, real threads. Sizes: "M6", "M6x0.75", "1/4-20". inside=True: what is cut away for a tapped hole. room: play for printing, 0.1 mm on both parts is a good start
+- `thread(size, length, inside=False, room=0, left=False)`: A threaded rod on z = 0, real threads. Sizes: "M6", "M6x0.75", "1/4-20". inside=True: what is cut away for a tapped hole. room: play for printing (0.1 on both parts)
 
 - `screw_hole(size, depth, head="", fit="normal")`: To cut away: a screw's way through, z = 0 up to the depth, its head sunk in at the top. Heads: "flat", "socket", "button", "hex", "pan", "low", "cheese", "flange", or none. fit: "close", "normal", "loose"
 

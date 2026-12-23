@@ -133,7 +133,7 @@ FUNCTIONS = [
     Word(PROGRAM, "stop", "why:text", "", "Ends the program with this message as its error"),
     # the design
     Word(DESIGN, "body", "name:text", SOLID,
-         'A body of the design, where it stands: body("Lid").size(), or cut it, join it, measure it. When it changes, '
+         'A body of the design, where it stands: body("Lid").size(), or cut it, join it. When it changes, '
          "the program runs again"),
     Word(DESIGN, "sketch", "name:text, flat:truth=False", "a flat shape",
          "The area a sketch encloses, where it was drawn: .extrude goes along its normal. flat: laid on z = 0, in the "
@@ -150,7 +150,7 @@ FUNCTIONS = [
     # threads and their like (code_parts.py)
     Word(SMALL, "thread", "size:text, length:size, inside:truth=False, room:length=0, left:truth=False", SOLID,
          'A threaded rod on z = 0, real threads. Sizes: "M6", "M6x0.75", "1/4-20". inside=True: what is cut '
-         "away for a tapped hole. room: play for printing, 0.1 mm on both parts is a good start"),
+         "away for a tapped hole. room: play for printing (0.1 on both parts)"),
     Word(SMALL, "screw_hole", 'size:text, depth:size, head:text="", fit:text="normal"', SOLID,
          "To cut away: a screw's way through, z = 0 up to the depth, its head sunk in at the top. Heads: "
          '"flat", "socket", "button", "hex", "pan", "low", "cheese", "flange", or none. fit: "close", "normal", "loose"'),
