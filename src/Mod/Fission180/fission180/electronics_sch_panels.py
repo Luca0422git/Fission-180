@@ -887,7 +887,7 @@ class ErrorsPanel(QtWidgets.QWidget):
                 item.setSelected(one.key() in chosen)
             head.setExpanded(name != "Approved")
         self._fixes()
-        ran = self.page.findings or self.live
+        ran = self.page.checked
         open_ = len(groups["Errors"]) + len(groups["Warnings"])
         self.words.setText("The check has not run yet." if not ran else "Nothing found: the schematic follows the rules." if not open_ else "Click a line to go there.")
         if ran and self.page.erc_notes:

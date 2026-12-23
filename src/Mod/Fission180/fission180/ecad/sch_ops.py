@@ -669,7 +669,11 @@ def label(design, text, x, y, sheet=None, kind="global", angle=0, shape="passive
     one = m.Label(kind, text, x, y, units.angle(angle), shape)
     if kind == "class":
         one.text, one.shape, one.length = "", "round", 2_540_000
-        one.fields.append(m.Field("Netclass", text, x, y))
+        # its words beside the flag's head, not on the net
+        dx, dy = {90: (-one.length, 0), 180: (0, one.length), 270: (one.length, 0)}.get(one.angle, (0, -one.length))
+        field_ = m.Field("Netclass", text, x + dx + 1_016_000, y + dy)
+        field_.style.justify = "left"
+        one.fields.append(field_)
     elif kind == "local":
         one.style.vertical = "bottom"
     if kind != "class":
@@ -690,7 +694,8 @@ def power_flag(design, x, y, sheet=None):
         for _text, box in field_boxes(design, did.thing):
             x1, y1, x2, y2 = min(x1, box[0]), min(y1, box[1]), max(x2, box[2]), max(y2, box[3])
         here.symbols.remove(did.thing)
-        count = sum(1 for w in walls if x1 < w[2] and x2 > w[0] and y1 < w[3] and y2 > w[1])
+        count = sum(max(min(x2, w[2]) - max(x1, w[0]), min(y2, w[3]) - max(y1, w[1]))  # (how far they lie on each other)
+                    for w in walls if x1 < w[2] and x2 > w[0] and y1 < w[3] and y2 > w[1])
         if best is None or count < best[0]:
             best = count, angle
     return place_part(design, "PWR_FLAG", x, y, sheet, angle=best[1])
