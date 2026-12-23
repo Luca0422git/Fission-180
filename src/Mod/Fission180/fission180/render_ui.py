@@ -6,6 +6,7 @@ Fission 180's shell only. In the workspace the ribbon shows the RENDER tab alone
 timeline is away and the design's keys do nothing, as in every other workspace
 (workspace_switch); the 3D view stays the design's own: what it shows is what the picture shows.
 
+    In-canvas Render the picture in the 3D view itself (render_canvas)
     Render           the dialog that makes a picture file (render_panels.RenderPanel)
     Scene Settings   light, background, ground, camera: saved in the design (ScenePanel)
     Appearance, Decal, Texture Map Controls: the design's own commands
@@ -378,9 +379,26 @@ class SceneSettingsCommand(_Command):
             render_panels.open_scene(_doc())
 
 
+class CanvasCommand(_Command):
+    label = "In-canvas Render"
+    tip = "Show the photo-like picture in the 3D view itself, finer from second to second"
+    icon = "render_canvas"
+
+    def run(self):
+        if in_workspace() or enter_workspace():
+            from . import render_canvas
+
+            render_canvas.toggle(_doc())
+
+
 COMMANDS = {
     "Fission180_RenderWorkspace": WorkspaceCommand,
     "Fission180_RenderPicture": RenderCommand,
     "Fission180_RenderScene": SceneSettingsCommand,
+    "Fission180_RenderCanvas": CanvasCommand,
 }
-NEEDS_RENDERER = {"Fission180_RenderPicture": "Render", "Fission180_RenderScene": "Scene Settings"}
+NEEDS_RENDERER = {
+    "Fission180_RenderPicture": "Render",
+    "Fission180_RenderScene": "Scene Settings",
+    "Fission180_RenderCanvas": "In-canvas Render",
+}

@@ -41,6 +41,7 @@ DEFAULTS = {
     "focal_length": 50.0,  # mm, on a 36 x 24 mm picture
     "exposure": 0.0,  # stops
     "shape": "view",
+    "relief": True,  # the patterns' heights (render_relief.py)
 }
 LIMITS = {
     "rotation": (-360.0, 360.0),
@@ -61,6 +62,7 @@ NAMES = {
     "focal_length": "Focal Length",
     "exposure": "Exposure",
     "shape": "Aspect Ratio",
+    "relief": "Surface Relief",
 }
 
 # (key, name, light paths per pixel, tip)
@@ -69,6 +71,8 @@ QUALITIES = (
     ("standard", "Standard", 160, "Good for most pictures"),
     ("final", "Final", 640, "The cleanest: glass and small lamps without specks"),
 )
+LIVE_PATHS = 640  # the picture in the 3D view is done after so many light paths per pixel (as Final)
+LIVE_AREA = 1500000  # pixels: the biggest it is made; a bigger view shows it enlarged
 PREVIEW_SAMPLES = 24  # the Scene Settings dialog's little picture
 MIN_PIXELS, MAX_PIXELS, MAX_AREA = 16, 8000, 40000000
 # (a picture's numbers are what a screen shows, not amounts of light: without this word for it the
@@ -82,6 +86,8 @@ class RenderError(ValueError):
 
 
 def samples(quality):
+    if isinstance(quality, int):  # (a pass of the picture in the 3D view: so many light paths)
+        return max(1, quality)
     if quality == "preview":
         return PREVIEW_SAMPLES
     for key, _name, count, _tip in QUALITIES:
@@ -90,6 +96,34 @@ def samples(quality):
     raise RenderError(
         "There is no quality called %s: choose %s." % (quality, ", ".join(q[0] for q in QUALITIES))
     )
+
+
+def fineness(paths):
+    """What so many light paths per pixel are as good as, in the Render dialog's words."""
+    name = "rough"
+    for _key, label, count, _tip in QUALITIES:
+        if paths >= count:
+            name = "as fine as " + label
+    return name
+
+
+def live_size(width, height):
+    """The size the picture in a 3D view of width x height pixels is made at."""
+    width, height = max(MIN_PIXELS, int(width)), max(MIN_PIXELS, int(height))
+    less = min(1.0, math.sqrt(LIVE_AREA / float(width * height)))
+    return max(MIN_PIXELS, int(width * less)), max(MIN_PIXELS, int(height * less))
+
+
+def next_pass(done, setup, per_path, limit=LIVE_PATHS, turn=4.0):
+    """How many light paths the next pass takes: as many as were done before (each pass makes the
+    picture a good deal finer, however many there were), but no longer than `turn` seconds, or four
+    times what starting the program costs (setup seconds; per_path: seconds of one path)."""
+    if done >= limit:
+        return 0
+    want = max(4, done)
+    if per_path > 0.0:
+        want = min(want, int(max(turn, 4.0 * setup) / per_path))
+    return max(1, min(want, limit - done))
 
 
 def settings(data=None):
@@ -122,7 +156,7 @@ def changed(current, changes):
                 raise RenderError(
                     "%s is between %g and %g %s." % (name, low, high, UNITS[key])
                 )
-        elif key in ("ground", "reflections"):
+        elif key in ("ground", "reflections", "relief"):
             if not isinstance(value, (bool, int)):
                 raise RenderError("%s is on or off." % name)
             value = bool(value)
@@ -489,6 +523,20 @@ def corner_normals(points, triangles, keep=math.cos(math.radians(35.0))):
     )
 
 
+def across_strokes(points, triangles, uvs):
+    """The direction (unit, one per corner) in which a pattern's v grows on each triangle: strokes
+    run along u, the light they stretch goes across them."""
+    p = np.asarray(points, dtype=np.float64)[np.asarray(triangles)]
+    uv = np.asarray(uvs, dtype=np.float64).reshape(-1, 3, 2)
+    e1, e2 = p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]
+    d1, d2 = uv[:, 1] - uv[:, 0], uv[:, 2] - uv[:, 0]
+    turn = np.sign(d1[:, 0] * d2[:, 1] - d2[:, 0] * d1[:, 1])
+    across = (e2 * d1[:, :1] - e1 * d2[:, :1]) * turn[:, None]
+    size = np.linalg.norm(across, axis=1, keepdims=True)
+    across = np.where(size > 1e-12, across / np.maximum(size, 1e-300), (1.0, 0.0, 0.0))
+    return np.repeat(across, 3, axis=0)
+
+
 class Scene:
     """What goes into the scene file. Points are in design coordinates (mm)."""
 
@@ -541,6 +589,9 @@ class Scene:
         if made["glow"] > 0.0:
             parts["emission_color"] = " ".join(_num(c) for c in made["glow_color"])
             parts["emission_strength"] = _num(made["glow"])
+        relief = made.get("relief")
+        if relief:
+            parts["anisotropic"] = _num(relief["stretch"])
         lines = ['<shader name="%s">' % name]
         lines.append(
             '<principled_bsdf name="look" distribution="multi_ggx" %s />'
@@ -552,9 +603,43 @@ class Scene:
                 'extension="periodic" />' % (texture_file, SCREEN_COLORS)
             )
             lines.append('<connect from="pattern color" to="look base_color" />')
+        if relief:
+            lines += self._relief(made, relief)
         lines.append('<connect from="look bsdf" to="output surface" />')
         lines.append("</shader>")
         return "\n".join(lines)
+
+    def _relief(self, made, relief):
+        """The nodes that give a look its pattern's heights: {"file" (0..1), "depth" (mm),
+        "duller", "stretch", "turns" (a file: where the strokes run the other way), "lacquer"}."""
+        lines = [
+            '<image_texture name="heights" filename="%s" colorspace="scene_linear" '
+            'interpolation="cubic" extension="periodic" />' % relief["file"],
+            '<bump name="bumps" distance="%s" />' % _num(relief["depth"] * self.scale),
+            '<connect from="heights color" to="bumps height" />',
+            '<connect from="bumps normal" to="look normal" />',
+        ]
+        if made["coat"] > 0.0 and not relief["lacquer"]:
+            lines.append('<connect from="bumps normal" to="look coat_normal" />')
+        if relief["duller"] > 0.0:  # (the deeper, the duller)
+            lines += [
+                '<math name="duller" math_type="multiply_add" value2="%s" value3="%s" use_clamp="true" />'
+                % (_num(-relief["duller"]), _num(made["roughness"] + relief["duller"])),
+                '<connect from="heights color" to="duller value1" />',
+                '<connect from="duller value" to="look roughness" />',
+            ]
+        if relief["stretch"] > 0.0:
+            lines += [
+                '<tangent name="across" direction_type="uv_map" />',
+                '<connect from="across tangent" to="look tangent" />',
+            ]
+            if relief["turns"]:
+                lines += [
+                    '<image_texture name="turns" filename="%s" colorspace="scene_linear" '
+                    'interpolation="closest" extension="periodic" />' % relief["turns"],
+                    '<connect from="turns color" to="look anisotropic_rotation" />',
+                ]
+        return lines
 
     def _decal_shader(self, name, picture_file, opacity):
         return "\n".join(
@@ -580,6 +665,10 @@ class Scene:
             text.append(' N="%s"' % _floats(normals))
         if uvs is not None:
             text.append(' UV="%s"' % _floats(uvs))
+            relief = self.materials.get(material, ({},))[0].get("relief")
+            if relief and relief["stretch"] > 0.0:
+                across = across_strokes(points, triangles, uvs)
+                text.append(' tangent="%s" tangent_sign="%s"' % (_floats(across), "1 " * len(across)))
         text.append(' verts="%s"' % _ints(triangles))
         text.append(' nverts="%s"' % " ".join(["3"] * len(triangles)))
         text.append(" />\n</state>")
@@ -619,8 +708,9 @@ class Scene:
         )
 
     def text(self, camera, size, scene, quality="standard", environment_file="environment.exr",
-             open_background=None, denoise=True, seed=0):
-        """The scene file's text. scene: Scene Settings; open_background: leave the background
+             open_background=None, denoise=True, seed=0, model_file=None):
+        """The scene file's text. model_file: the bodies stand in this file already
+        (model_text), so that the next picture of the same design has only its few lines to write. scene: Scene Settings; open_background: leave the background
         out of the picture (its alpha says where nothing is), default: when it is a colour.
         (render.py always does, and lays the environment behind it itself: where a body's edge
         covers a pixel in part over the ground, Cycles 5.3 makes it darker than both.)"""
@@ -633,10 +723,12 @@ class Scene:
         out.append(
             '<integrator seed="%d" max_bounce="16" max_diffuse_bounce="5" max_glossy_bounce="8" '
             'max_transmission_bounce="16" transparent_max_bounce="24" sample_clamp_indirect="20" '
-            'filter_glossy="0.3" use_adaptive_sampling="true" adaptive_threshold="%s" '
+            'filter_glossy="0.3" use_adaptive_sampling="%s" adaptive_threshold="%s" '
             'use_denoise="%s" denoiser_type="openimagedenoise" denoise_use_gpu="false" />'
             % (
                 int(seed),
+                # (a pass counts as many light paths everywhere: they are averaged by their number)
+                "false" if isinstance(quality, int) else "true",
                 "0.02" if quality in ("draft", "preview") else ("0.01" if quality == "standard" else "0.004"),
                 "true" if denoise else "false",
             )
@@ -665,16 +757,25 @@ class Scene:
             '<light light_type="background" use_mis="true" map_resolution="%d" />\n</state>'
             % images.ENV_WIDTH
         )
-        for name in sorted(self.materials):
-            out.append(self._shader(name, *self.materials[name]))
-        for name in sorted(self.decals):
-            out.append(self._decal_shader(name, *self.decals[name]))
+        if model_file is None:
+            out += self._looks()
+        else:
+            out.append('<include src="%s" />' % model_file)
         if ground:
             out.append(self._ground(scene["reflections"]))
-        for mesh in self.meshes:
-            out.append(self._mesh(*mesh))
+        if model_file is None:
+            out += [self._mesh(*mesh) for mesh in self.meshes]
         out.append("</cycles>\n")
         return "\n".join(out)
+
+    def _looks(self):
+        out = [self._shader(name, *self.materials[name]) for name in sorted(self.materials)]
+        return out + [self._decal_shader(name, *self.decals[name]) for name in sorted(self.decals)]
+
+    def model_text(self):
+        """The bodies and their looks alone, as a file of its own (text's model_file)."""
+        parts = ["<cycles>"] + self._looks() + [self._mesh(*mesh) for mesh in self.meshes]
+        return "\n".join(parts + ["</cycles>\n"])
 
     def above_ground(self, camera):
         """False when the picture is taken from under the ground: the plane would hide the

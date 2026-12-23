@@ -494,11 +494,18 @@ class Part_:
         self.pieces = []
         self.smooth = True
         self.opacity = _opacity(body)
+        self.map_scale = 100.0  # (Texture Map Controls' Scale, for how deep a pattern is)
         if _is_mesh(body):
             self._mesh(body)
         else:
             self._brep(body, tolerance)
         self.triangles = sum(len(p[1]) for p in self.pieces)
+
+    def pattern_scale(self, look):
+        """How many times its natural size the look's pattern is laid on this body."""
+        from . import appearance_mapping as mapping
+
+        return mapping.repeat_mm(1.0, appearance._field(look, "scale"), self.map_scale)
 
     def _mesh(self, body):
         import numpy as np
@@ -524,12 +531,15 @@ class Part_:
     def _brep(self, body, tolerance):
         import numpy as np
 
+        from . import appearance_mapping as mapping
+
         step = _step_of(body)
         shape = step.Shape if step is not None else body.Shape
         placement = body.getGlobalPlacement() if step is not None else App.Placement()
         if step is None:
             shape = bodies.global_shape(body)
         data = appearance.get(body)
+        self.map_scale = mapping.with_defaults(data.get("map"))["scale"]
         whole, per_face = looks_of(body, step, len(shape.Faces))
         faces = tessellated(shape, tolerance)
         groups, order = {}, []
@@ -602,6 +612,21 @@ class Decal_:
 
     def smoothed(self):
         return self.pieces
+
+
+_SKIES = {}  # environment -> its light, not turned (the last few: making one takes a second)
+
+
+def light_around(scene):
+    """The light around the design as the Scene Settings say, turned (not yet its brightness)."""
+    key = scene["environment"]
+    light = _SKIES.get(key)
+    if light is None:
+        light = images.environment(key)
+        while len(_SKIES) >= 3:
+            _SKIES.pop(next(iter(_SKIES)))
+        _SKIES[key] = light
+    return images.turned(light, scene["rotation"])
 
 
 # -- one picture ----------------------------------------------------------------------------------------
@@ -816,27 +841,11 @@ class Job:
         return os.path.join(self.folder, name)
 
     def _write_scene(self):
-        names = {}
-        for part in self.parts:
-            for points, triangles, normals, look, uvs in part.smoothed():
-                key = json.dumps([look, part.opacity], sort_keys=True)
-                if key not in names:
-                    names[key] = "look%d" % len(names)
-                    if "decal" in look:
-                        texture = self._decal(look, names[key])
-                        self.made.add_decal(names[key], texture, look["opacity"])
-                    else:
-                        made = core.material(look, part.opacity)
-                        texture = self._texture(look, names[key]) if uvs is not None else None
-                        self.made.add_material(names[key], made, texture)
-                self.made.add_mesh(points, triangles, normals, names[key], uvs)
-                if self._cancel:
-                    return
-        if not self.made.triangles:
-            raise RenderError("There is nothing to render: the visible bodies are empty.")
+        if not self._fill():
+            return
         if self.fit:
             self._fit_camera(float(self.fit))
-        sky = images.environment(self.scene["environment"], rotation=self.scene["rotation"])
+        sky = light_around(self.scene)
         images.write_exr(self._file("environment.exr"), sky)
         self._sky = sky * float(self.scene["brightness"] / 100.0)
         if self._cancel:
@@ -856,6 +865,31 @@ class Job:
         if not self.preview:
             self.parts = []
 
+    def _fill(self):
+        """The bodies and their looks into the scene (their pictures into the folder); False:
+        stopped meanwhile."""
+        names = {}
+        for part in self.parts:
+            for points, triangles, normals, look, uvs in part.smoothed():
+                key = json.dumps([look, part.opacity], sort_keys=True)
+                if key not in names:
+                    names[key] = "look%d" % len(names)
+                    if "decal" in look:
+                        texture = self._decal(look, names[key])
+                        self.made.add_decal(names[key], texture, look["opacity"])
+                    else:
+                        made = core.material(look, part.opacity)
+                        texture = self._texture(look, names[key]) if uvs is not None else None
+                        if uvs is not None and self.scene["relief"]:
+                            made["relief"] = self._relief(look, part)
+                        self.made.add_material(names[key], made, texture)
+                self.made.add_mesh(points, triangles, normals, names[key], uvs)
+                if self._cancel:
+                    return False
+        if not self.made.triangles:
+            raise RenderError("There is nothing to render: the visible bodies are empty.")
+        return True
+
     def _fit_camera(self, zoom):
         import numpy as np
 
@@ -869,19 +903,65 @@ class Job:
         import numpy as np
 
         from . import appearance_textures as textures
+        from . import render_relief as reliefs
 
         color = tuple(look["color"][:3])
-        dark, light = textures.inks(look["texture"], color, appearance._field(look, "pattern_color"))
-        data = textures.colored_pixels(look["texture"], dark, light, TEXTURE_SIZE)
-        if data is None:
-            return None
-        ink = np.frombuffer(data, dtype=np.uint8).reshape(TEXTURE_SIZE, TEXTURE_SIZE, 4) / 255.0
-        shows = ink[..., 3:4]
-        mixed = ink[..., :3] * shows + np.array(color) * (1.0 - shows)
+        own = appearance._field(look, "pattern_color")
+        dark, light = textures.inks(look["texture"], color, own)
+        bumps = reliefs.relief(look["texture"]) if self.scene["relief"] else None
+        if bumps is not None:  # (its light and shadow are real now, not painted; a color of its own stays)
+            light = tuple(c + (i - c) * bumps.ink for c, i in zip(color, light))
+            if not own:
+                dark = tuple(c + (i - c) * bumps.ink for c, i in zip(color, dark))
+        grain = reliefs.grain(look["texture"]) if bumps is not None else None
+        if grain is not None:  # (a wood, its pores as fine as its relief's)
+            low, high = textures.value_range(look["texture"])
+            shows = np.where(grain < 0.0, grain / min(low, -1e-9), grain / max(high, 1e-9))
+            shows = np.clip(shows, 0.0, 1.0)[..., None]
+            mixed = np.where(grain[..., None] < 0.0, dark, light)
+        else:
+            data = textures.colored_pixels(look["texture"], dark, light, TEXTURE_SIZE)
+            if data is None:
+                return None
+            ink = np.frombuffer(data, dtype=np.uint8).reshape(TEXTURE_SIZE, TEXTURE_SIZE, 4) / 255.0
+            shows, mixed = ink[..., 3:4], ink[..., :3]
+        mixed = mixed * shows + np.array(color) * (1.0 - shows)
         pixels = (np.clip(mixed, 0.0, 1.0) * 255.0 + 0.5).astype(np.uint8)[::-1]  # (top row first)
         with open(self._file(name + ".png"), "wb") as handle:
             handle.write(images.png_bytes(pixels))
         return name + ".png"
+
+    def _relief(self, look, part):
+        """What the renderer needs for the heights of a look's pattern (render_core._relief), the
+        height picture written once; None: this pattern is flat."""
+        import numpy as np
+
+        from . import render_relief as reliefs
+
+        key = look["texture"]
+        bumps = reliefs.relief(key)
+        if bumps is None:
+            return None
+        files = {}
+        for kind, make in (("heights", reliefs.heights), ("turns", reliefs.turns)):
+            files[kind] = "%s_%s.exr" % (kind, key)
+            if os.path.isfile(self._file(files[kind])):
+                continue
+            values = make(key)
+            if values is None:
+                files[kind] = None
+                continue
+            if kind == "turns":
+                values = values * 0.25  # (a quarter of a turn)
+            images.write_exr(self._file(files[kind]), values[::-1], whole=kind == "heights")
+        return {
+            "file": files["heights"],
+            "turns": files["turns"],
+            "depth": bumps.depth * part.pattern_scale(look),
+            "duller": bumps.duller,
+            "stretch": bumps.stretch,
+            "lacquer": bumps.under_lacquer,
+        }
 
     def _decal(self, look, name):
         """A decal's picture as a PNG file of its own (any kind of picture Qt reads); its name."""

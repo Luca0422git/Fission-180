@@ -38,7 +38,8 @@ define(
     "dark studio, sunny day, overcast, evening sun), rotation (degrees the light is turned about "
     "the vertical, counter-clockwise from above), brightness (percent), background (color: one "
     "color; environment: the surroundings are seen), color, ground (the design stands on a floor "
-    "that shows its shadow), reflections (the floor mirrors it), camera (view: as the 3D view; "
+    "that shows its shadow), reflections (the floor mirrors it), relief (the patterns of wood, knurl, carbon, leather... are "
+    "real heights in millimetres, on by default; off: colors only), camera (view: as the 3D view; "
     "orthographic; perspective with focal_length in mm on a 36 x 24 mm picture), exposure (stops: "
     "+1 is twice as bright), aspect (the picture's shape). Without arguments it only reads. "
     "Answers every setting.",
@@ -51,6 +52,7 @@ define(
             "color": string('the background color, "#rrggbb"'),
             "ground": boolean("a floor with the design's shadow"),
             "reflections": boolean("the floor mirrors the design"),
+            "relief": boolean("wood, knurl, carbon, leather, brushed metal have real heights"),
             "camera": enum(("view", "orthographic", "perspective"), "the kind of camera"),
             "focal_length": number("mm, for the perspective camera", minimum=10, maximum=500),
             "exposure": number("stops", minimum=-10, maximum=10),
@@ -119,5 +121,46 @@ define(
             {"path": "~/pictures/hero.png", "direction": [1, -2, 0.7], "width": 3840, "quality": "final"},
             "a big, clean picture from the front right",
         ),
+    ],
+)
+
+
+def _extra_canvas(args, problems):
+    if "path" in args and args.get("action") != "save":
+        problems.append("path goes with action save")
+
+
+define(
+    "canvas_render",
+    "In-canvas Render",
+    "render",
+    "RENDER > IN-CANVAS RENDER > In-canvas Render",
+    "The photo-like picture in the window's 3D view itself, finer from second to second, as the "
+    "person sees it: for trying light, colors and views together. action start (default) shows "
+    "RENDER and begins (or goes on), pause, resume, stop, status, save (path: a PNG file of what "
+    "shows). It starts again by itself after set_view, appearance, scene_settings or a change of the "
+    "design. light_paths: wait until the picture has so many per pixel (48 is as fine as Draft, 160 "
+    "Standard, 640 Final; start and save wait for 32 by default, 0: do not wait), at most timeout "
+    "seconds. Answers the state, the light paths and a small copy of the picture. For a picture of a "
+    "given size, or without a window: render_picture.",
+    schema(
+        {
+            "action": enum(("start", "status", "pause", "resume", "save", "stop"), "what to do", default="start"),
+            "light_paths": integer("wait for this fineness", minimum=0, maximum=640),
+            "timeout": integer("wait at most this many seconds", default=120, minimum=1, maximum=3600),
+            "path": string("save: the picture file to write (a full path, .png)"),
+        }
+    ),
+    changes=False,
+    writes_files=True,
+    confirm_overwrite=True,
+    needs=("design", "gui"),
+    extra=_extra_canvas,
+    title_fn=lambda a: "AI: In-canvas Render",
+    examples=[
+        example({}, "show the picture in the 3D view"),
+        example({"action": "status", "light_paths": 160}, "wait until it is as fine as Standard"),
+        example({"action": "save", "path": "~/pictures/view.png"}, "keep what shows"),
+        example({"action": "stop"}, "the ordinary view again"),
     ],
 )

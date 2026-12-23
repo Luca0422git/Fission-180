@@ -41,4 +41,23 @@ TIPS = {
         ],
         "picture": "render_scene.png",
     },
+    "Fission180_RenderCanvas": {
+        "summary": "Show the photo-like picture in the 3D view itself, finer from second to second.",
+        "what": (
+            "The picture lies over the 3D view: rough after a moment, then finer and finer. When "
+            "you turn the view, change a color or the Scene Settings, it starts again. A bar at the "
+            "bottom shows the time and how fine it is, with Pause, Save Picture and Stop."
+        ),
+        "steps": [
+            "Click In-canvas Render.",
+            "Turn and zoom as usual; let the view rest to see the picture.",
+            "Open Scene Settings or Appearance and try the light and the materials.",
+            "Click Save Picture to keep what you see, or In-canvas Render again to stop.",
+        ],
+        "tips": [
+            "Ground Plane off makes it about three times faster.",
+            "Pause frees the processor and keeps the picture.",
+        ],
+        "picture": "render_canvas.png",
+    },
 }

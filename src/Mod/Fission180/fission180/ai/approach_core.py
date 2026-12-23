@@ -287,6 +287,7 @@ GOALS = (
      ("create_drawing", "add_drawing_view", "add_drawing_dimension", "export_drawing")),
     ("a photo-like picture, photorealistic render, product picture, for the web or a brochure",
      ("render_picture", "scene_settings", "appearance")),
+    ("photo-like picture in the 3D view, live rendering, in-canvas render", ("canvas_render",)),
     ("animation, exploded view, assembly instructions video, storyboard",
      ("anim_storyboard", "anim_explode", "anim_publish_video")),
     ("assembly, joints, hinge, slider, make parts move together, components",

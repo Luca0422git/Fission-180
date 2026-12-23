@@ -516,6 +516,10 @@ class ScenePanel(_Dialog):
         self.layout.addRow("Ground Plane", self.ground)
         self.reflections = self._switch("reflections", "The floor is polished: it mirrors the design")
         self.layout.addRow("Reflections", self.reflections)
+        self.relief = self._switch(
+            "relief", "Wood, knurls, carbon, leather and brushed metal have real heights, not only colors"
+        )
+        self.layout.addRow("Surface Relief", self.relief)
         self._head("Camera")
         self.camera = self.choice(
             "camera", [(k, n, "") for k, n in CAMERA_NAMES.items()], v["camera"]
@@ -544,7 +548,7 @@ class ScenePanel(_Dialog):
             box.currentIndexChanged.connect(lambda *_a: self._safely(self._changed))
         for box in (self.rotation, self.brightness, self.focal_length, self.exposure):
             box.valueChanged.connect(lambda *_a: self._safely(self._changed))
-        for box in (self.ground, self.reflections):
+        for box in (self.ground, self.reflections, self.relief):
             box.toggled.connect(lambda *_a: self._safely(self._changed))
         self.job = None
         self.parts = None  # the bodies, read by the first little picture
@@ -607,6 +611,7 @@ class ScenePanel(_Dialog):
             background=self.background.currentData(),
             ground=self.ground.isChecked(),
             reflections=self.reflections.isChecked(),
+            relief=self.relief.isChecked(),
             camera=self.camera.currentData(),
             focal_length=self.focal_length.value(),
             exposure=self.exposure.value(),
@@ -624,6 +629,7 @@ class ScenePanel(_Dialog):
             box.setValue(values[box.objectName()[len(PREFIX) :]])
         self.ground.setChecked(values["ground"])
         self.reflections.setChecked(values["reflections"])
+        self.relief.setChecked(values["relief"])
         self.values["color"] = values["color"]
         self._changed()
 
@@ -663,6 +669,8 @@ class ScenePanel(_Dialog):
             return
         if self.no_preview:
             return
+        if self._in_canvas():
+            return
         view = view_of(self.doc)
         if view is None:
             return
@@ -678,6 +686,22 @@ class ScenePanel(_Dialog):
             return
         if key != self.shown and now - self._since >= PREVIEW_WAIT:
             self._start(key, render.camera_of_view(view))
+
+    def _in_canvas(self):
+        """In-canvas Render shows these settings already, big: no small picture beside it."""
+        from . import render_canvas
+
+        if render_canvas.canvas(self.doc) is None:
+            return False
+        if self.job is not None:
+            self.job.cancel()
+            self.job.wait(5.0)
+            self.job = None
+        if self.shown != "canvas":
+            self.shown = "canvas"
+            self.picture.setPixmap(QtGui.QPixmap())
+            self.picture.setText("The 3D view shows these settings (In-canvas Render).")
+        return True
 
     def _start(self, key, camera):
         reason = render.problem()

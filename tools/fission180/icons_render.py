@@ -46,3 +46,15 @@ def _():
         + poly([(23, 16), (10, 20), (22, 38), (40, 26)], GOLD[1], 'opacity="0.28"')
         + _render_ball(31, 31, 8.5)
     )
+
+
+@icon("render_canvas")
+def _():
+    # half of the ball drawn as lines, as the 3D view has it, half of it lit
+    return (
+        rect(4, 7, 40, 32, DARK, 2, 'stroke="%s" stroke-width="2.0"' % WHITE)
+        + _render_ball(24, 22, 11)
+        + poly([(5, 8), (24, 8), (24, 38), (5, 38)], DARK, 'opacity="0.80"')
+        + '<path d="M24 11 A11 11 0 0 0 24 33" fill="none" stroke="%s" stroke-width="2.0"/>' % WHITE
+        + line(24, 5, 24, 43, GREEN, 2.4)
+    )

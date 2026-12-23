@@ -32,3 +32,12 @@ def _():
         + nl("M9 20 L23 36", NB_T, NI, dash="2.6 2", cap="butt", glow=0.1)
         + nb_lit_ball(33, 32, 8.5)
     )
+
+
+@neon_icon("render_canvas")
+def _():
+    return (
+        ncut(4, 7, 40, 32, NB_P, 5, fo=0.06)
+        + nb_lit_ball(24, 23, 10)
+        + nb_line(24, 4, 24, 43, NB_T)
+    )

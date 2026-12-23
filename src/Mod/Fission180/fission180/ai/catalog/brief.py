@@ -527,6 +527,8 @@ BRIEF = {
     "photo-like pictures. No arguments: read.",
     "render_picture": "Make a photo-like picture (PNG) of the visible bodies: seconds (draft) to "
     "minutes. Set appearances and scene_settings first. To check your own work use render.",
+    "canvas_render": "The photo-like picture in the window's 3D view, finer by the second: start, "
+    "status, pause, resume, save, stop. Needs the window.",
     # -- form ---------------------------------------------------------------------------------
     "create_form": "Make a free, smooth shape by pushing and pulling (Create Form, T-spline-like): "
     "mouse, handle, bottle, seat. Closed: a solid; open: a surface body. Flat, round or straight parts: "

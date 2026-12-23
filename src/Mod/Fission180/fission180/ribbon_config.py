@@ -2628,9 +2628,8 @@ ANIM_MARKING_LIST = [
 ]
 
 # -- RENDER workspace (track F: photo-like pictures, docs/fission180/render.md) -------------------
-# Fusion's RENDER toolbar: SETUP, RENDER (its IN-CANVAS RENDER is not here: the Scene Settings
-# dialog has a small live picture instead). owner: render_ui.py; the tab is added to TABS here,
-# in a block of its own.
+# Fusion's RENDER toolbar: SETUP, IN-CANVAS RENDER, RENDER. owner: render_ui.py; the tab is added
+# to TABS here, in a block of its own.
 RENDER_SETUP = group(
     "rnd_setup",
     "SETUP",
@@ -2640,6 +2639,14 @@ RENDER_SETUP = group(
         item("Scene Settings", "Fission180_RenderScene", "render_scene"),
         item("Decal", "Fission180_Decal", "decal", note="A picture on a face, flat or curved."),
         _same(SOLID_MODIFY, "Texture Map Controls"),
+    ],
+)
+RENDER_CANVAS = group(
+    "rnd_canvas",
+    "IN-CANVAS RENDER",
+    ["In-canvas Render"],
+    [
+        item("In-canvas Render", "Fission180_RenderCanvas", "render_canvas"),
     ],
 )
 RENDER_RENDER = group(
@@ -2655,7 +2662,7 @@ TABS.append(
         "id": "rnd_render",
         "title": "RENDER",
         "contextual": True,
-        "groups": [RENDER_SETUP, RENDER_RENDER, SELECT],
+        "groups": [RENDER_SETUP, RENDER_CANVAS, RENDER_RENDER, SELECT],
     }
 )
 # The right-click marking menu in the RENDER workspace (render_ui.open_marking_menu)
@@ -2670,6 +2677,7 @@ RENDER_MARKING_MENU = [
     item("Fit", "Std_ViewFitAll", "nav_fit", "F6"),
 ]
 RENDER_MARKING_LIST = [
+    item("In-canvas Render", "Fission180_RenderCanvas", "render_canvas"),
     item("Redo", "Std_Redo", "qa_redo", "Ctrl+Y"),
     _same(SOLID_MODIFY, "Texture Map Controls"),
     SEP,

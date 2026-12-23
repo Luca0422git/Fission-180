@@ -106,13 +106,15 @@ def png_bytes(pixels):
 
 
 # -- OpenEXR ----------------------------------------------------------------------------------------
-def write_exr(path, rgb):
-    """Write linear light (h x w x 3, floats) as an OpenEXR file: 16 bit numbers, packed."""
+def write_exr(path, rgb, whole=False):
+    """Write linear light (h x w x 3, floats) as an OpenEXR file: 16 bit numbers, packed (whole:
+    32 bit ones, for heights, whose small differences count). h x w: one grey channel."""
     rgb = np.clip(np.asarray(rgb, dtype=np.float32), 0.0, 65000.0)
     h, w = rgb.shape[:2]
-    planes = rgb[:, :, ::-1].astype("<f2")  # B, G, R: channels are stored in this order
+    names = (b"B", b"G", b"R") if rgb.ndim == 3 else (b"Y",)
+    planes = rgb.reshape(h, w, len(names))[:, :, ::-1].astype("<f4" if whole else "<f2")  # B, G, R: channels are stored in this order
     box = struct.pack("<4i", 0, 0, w - 1, h - 1)
-    channels = b"".join(n + b"\0" + struct.pack("<iB3xii", HALF, 0, 1, 1) for n in (b"B", b"G", b"R"))
+    channels = b"".join(n + b"\0" + struct.pack("<iB3xii", FLOAT if whole else HALF, 0, 1, 1) for n in names)
     header = (
         EXR_MAGIC
         + struct.pack("<i", 2)
@@ -405,6 +407,11 @@ def environment(key, width=ENV_WIDTH, rotation=0.0):
     light = np.asarray(make(d), dtype=np.float32)
     if level is not None:
         light = light * float(level / max(1e-9, ground_light(light, d)))
+    return turned(light, rotation)
+
+
+def turned(light, rotation):
+    """An environment turned by `rotation` degrees, counter-clockwise seen from above."""
     turn = int(round(float(rotation) / 360.0 * light.shape[1])) % light.shape[1]
     return np.roll(light, -turn, axis=1) if turn else light
 

@@ -171,6 +171,87 @@ def _small_copy(pixels):
     return base64.b64encode(render.images.png_bytes(pixels)).decode("ascii")
 
 
+@action("canvas_render")
+def canvas_render(ctx, args):
+    """The picture in the 3D view (render_canvas.py): the same as the ribbon's command and the
+    bar's buttons, and a wait until it is fine enough."""
+    import time
+
+    from .. import workspaces_core as wc
+
+    render = _render()
+    doc = ctx.need_doc()
+    reason = render.problem()
+    if reason:
+        raise UserError("Not done: %s" % reason)
+    if not ctx.host.gui:
+        raise UserError("Not done: canvas_render shows the picture in the window's 3D view, and there "
+                        "is no window here. render_picture makes a file without one.")
+    from ... import render_canvas, render_ui
+
+    what = args.get("action", "start")
+    now = render_canvas.canvas(doc)
+    if what == "stop":
+        render_canvas.stop("the AI's call")
+        return bridge_core.result("Done: the 3D view shows the design as usual." if now else
+                                  "It was not running.")
+    if what == "start":
+        if not render_ui.in_workspace(doc) and not render_ui.enter_workspace():
+            raise UserError("Not done: Fission 180 could not show RENDER (a dialog is open?).")
+        try:
+            now = render_canvas.start(doc)
+        except render.RenderError as exc:
+            raise UserError("Not done: %s" % exc)
+        now.live.pause(False)
+    elif now is None:
+        raise UserError("Not done: there is no picture in the 3D view: start it first.")
+    if what in ("pause", "resume"):
+        now.live.pause(what == "pause")
+    wanted = args.get("light_paths", 32 if what in ("start", "save") else 0)
+    path = None
+    if what == "save":
+        from .document_actions import _check_overwrite
+
+        if not args.get("path"):
+            raise UserError("Not done: save needs path, the picture file to write.")
+        path = ctx.full_path(args["path"])
+        if os.path.splitext(path)[1].lower() != ".png":
+            path += ".png"
+        _check_overwrite(ctx, path)
+    end = time.monotonic() + float(args.get("timeout", 120))
+    while wanted and not (now.current and (now.live.paths >= min(wanted, now.live.limit))):
+        if render_canvas.canvas(doc) is not now:
+            raise UserError("Not done: the picture in the 3D view was stopped.")
+        if now.live.state == "failed":
+            raise UserError("Not done: %s" % now.live.message)
+        if now.waits or now.live.paused or time.monotonic() > end:
+            break
+        now.tick()
+        wc.safe_point("rendering in the 3D view", now.live.paths, wanted)
+        time.sleep(0.02)
+    live = now.live
+    if path is not None:
+        try:
+            path = now.save(path)
+        except render.RenderError as exc:
+            raise UserError("Not done: %s" % exc)
+    data = {
+        "state": "waiting" if now.waits else live.state,
+        "light_paths": live.paths,
+        "of": live.limit,
+        "fineness": render.core.fineness(live.paths),
+        "seconds": round(live.seconds, 1),
+        "scene": _said(render.scene_settings(doc)),
+    }
+    if now.waits:
+        data["waits_for"] = now.waits
+    if path is not None:
+        data["file"] = path
+    picture = _small_copy(live.pixels) if now.current else None
+    text = "%s\n%s" % (now.words(), bridge_core.compact_json(data))
+    return bridge_core.result(text, picture) if picture else bridge_core.result(text)
+
+
 def _wait(job, timeout):
     """The job to its end. Between its turns the call's safe point: the working line says how
     far it is, and Stop ends the job (its program and its files go with it)."""
