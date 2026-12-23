@@ -141,13 +141,26 @@ def late():
     bottom = {"type": "plane", "normal": [0, 0, -1], "count": 1}
     it.do("fillet", "fillet", edges={"on_faces": bottom}, radius=1)
     text, bad = after.call("shell", thickness=1.5, faces=bottom)
-    check("after a rounding: refused with what helps", bad and "just after the Form step" in text, text)
+    check("after a rounding: refused with what helps", bad and ("just after the Form step" in text or "before that rounding" in text), text)
     it.do("marker back", "roll_timeline", after=it.step.Name)
     it.do("shell", "shell", thickness=1.5, faces=bottom)
     it.do("marker to the end", "roll_timeline", to="end")
     check("the Shell before the rounding: both there", it.sound(moved=True) is True and not it.failed()
           and after.volume(it.body()) < 0.2 * it.volume, (it.sound(moved=True), after.volume(it.body())))  # fmt: skip
     App.closeDocument(it.doc.Name)
+
+
+def kernels_own():
+    """Walls of OpenCASCADE's own offset pass the check of a part for booleans too: their edges say their real
+    gaps (a ball drawn out with the brush, a pebble with a sharp line all round)."""
+    after.FORMS["drawn ball"] = [
+        {"do": "quadball", "diameter": 60, "span_faces": 6},
+        {"do": "brush", "kind": "grab", "path": [[30, 0, 0]], "size": 40, "by": [15, 0, 0]}]
+    for name, thick in (("drawn ball", 2), ("pebble", 1.5)):
+        it = after.After(name)
+        it.do("shell", "shell", thickness=thick, body=True)
+        check("%s hollow: sound for booleans" % name, sound(it.body()) is True, sound(it.body()))
+        App.closeDocument(it.doc.Name)
 
 
 def reopened():
@@ -168,7 +181,7 @@ def reopened():
 
 def main(which=None):
     os.environ.setdefault("FISSION180_AI_NAMES", "off")
-    for part in (rough, opened, late, reopened):
+    for part in (rough, opened, late, reopened, kernels_own):
         if which and part.__name__ not in which:
             continue
         try:

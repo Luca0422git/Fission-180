@@ -2137,10 +2137,38 @@ def build(shape, names, options, tags=None, explain=True):
     return walls
 
 
+GAP_PLACES = 24  # in each piece of an edge's curve: they get shorter towards its ends, and there the gaps are
+
+
 def _lasting(shape):
-    """The edges' and corners' tolerances a thousandth wider. OpenCASCADE's offset gives an edge exactly the
-    gap it measured, a saved file keeps eleven digits of it, and a sound knob was a faulty part (isValid False)
-    once its design was closed and opened. Those of the least size (1e-7) are no measured gaps."""
+    """The edges' and corners' tolerances as wide as their gaps, and a thousandth wider. OpenCASCADE's offset
+    measures the gap between an edge and its line on a face in few places (0.0000026 mm written, 0.000024
+    there: its check of a part for booleans finds fault), and writes exactly that: a saved file keeps eleven
+    digits of it, and a sound knob was a faulty part (isValid False) once its design was closed and opened.
+    Off its moved faces, those of the least size (1e-7) are no measured gaps."""
+    try:
+        for face in shape.Faces:
+            surface = face.Surface
+            moved = surface.TypeId == "Part::GeomOffsetSurface"
+            for edge in face.Edges:
+                size = edge.Tolerance
+                found = face.curveOnSurface(edge) if moved or size > 1.5e-7 else None
+                if found is None:
+                    continue
+                line, first, last = found[0], found[-2], found[-1]
+                curve, gap = edge.Curve, 0.0
+                knots = curve.getKnots() if hasattr(curve, "getKnots") else ()
+                ends = [first, *(t for t in knots if first < t < last), last]
+                for t in [a + (b - a) * k / GAP_PLACES for a, b in zip(ends, ends[1:]) for k in range(GAP_PLACES + 1)]:
+                    at = line.value(t)
+                    gap = max(gap, (surface.value(at.x, at.y) - edge.valueAt(t)).Length)
+                if max(size, 1e-7) < 1.1 * gap < 1e-3:  # (a wider one is no small fault to be written over)
+                    for part in [edge] + edge.Vertexes:
+                        part.limitTolerance(max(part.Tolerance, 1.1 * gap))
+    except Exception as exc:
+        from . import warn
+
+        warn("the gaps along the shell's edges were not measured: %s" % exc)
     for part in shape.Edges + shape.Vertexes:
         size = part.Tolerance
         if size > 1.5e-7:
