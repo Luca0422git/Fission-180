@@ -525,6 +525,10 @@ class ConfigurationTable(QtWidgets.QDialog):
         self.note.setWordWrap(True)
         self.note.setVisible(False)
         layout.addWidget(self.note)
+        self.next = QtWidgets.QLabel("")
+        self.next.setObjectName("Fission180ConfigurationNext")
+        self.next.setWordWrap(True)
+        layout.addWidget(self.next)
         buttons = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.Close)
         for button in buttons.buttons():
             button.setAutoDefault(False)  # Enter in a cell ends the cell, not the window
@@ -598,6 +602,16 @@ class ConfigurationTable(QtWidgets.QDialog):
         self.themes.setVisible(bool(wanted))
         self.theme_button.setEnabled(any(c["kind"] != core.THEME for c in table["columns"]))
         self.series_button.setEnabled(bool(core.places(table)))
+        if not table["columns"]:
+            text = (
+                "Each row is one variant of this design. Next: Configure..., to tick what differs between "
+                "them (a size, a step on or off, the material)."
+            )
+        elif len(table["rows"]) < 2:
+            text = "Next: Add Configurations, for a second variant; then type its values in its row."
+        else:
+            text = "Click in front of a row to make the design that variant."
+        self.next.setText(text)
 
     def choices(self, column):
         """[(value, label)] of a cell picked from a list, or None."""

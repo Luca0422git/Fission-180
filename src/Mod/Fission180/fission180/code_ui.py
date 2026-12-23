@@ -108,6 +108,8 @@ class CodePanel(Panel):
         self.examples.activated.connect(self._example)
         form.addRow(self.examples)
         self.editor = Editor(text)
+        if Gui.getMainWindow().height() < 820:  # (a laptop: the values below it come into sight)
+            self.editor.setMinimumHeight(self.editor.fontMetrics().lineSpacing() * 8 + 12)
         self.editor.textChanged.connect(self._typed)
         self.editor.left.connect(self._leave_editor)
         self.place = QtWidgets.QVBoxLayout()
@@ -156,6 +158,11 @@ class CodePanel(Panel):
         form.addRow(self.info)
         self.message.setTextFormat(QtCore.Qt.PlainText)  # (it may say what a stranger's program says)
         self.finish_layout()
+        # What is wrong is said right under the program: at the dialog's end nobody saw it on a low
+        # window. Room for one line from the start, so nothing jumps while typing.
+        form.takeRow(self.message)
+        form.insertRow(2, self.message)
+        self.message.setMinimumHeight(self.message.fontMetrics().lineSpacing())
         self._show_overridden()
 
     @safe

@@ -21,7 +21,7 @@ can add it by hand in two minutes (below).
 4. **SETUP > Scene Settings**: pick *Sunny Day*, turn *Rotation*; the small picture follows. **OK**.
 5. **RENDER > Render**: Quality *Draft*, **OK**. The picture opens in a window. Try **Stop** too.
 6. Give a body another look with **Appearance** (it is on this tab as well): *Chrome*, *Glass, clear*, *Oak*. Render again.
-7. **FINISH RENDER** brings the design back.
+7. The workspace button (**RENDER**) > **Design** brings the design back.
 
 ## What works, and the proof
 

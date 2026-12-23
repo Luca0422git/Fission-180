@@ -857,7 +857,7 @@ class HolePanel(Panel):
                 "Click points and circles of a sketch: a hole at each. Click one again to drop it."
             )
         if self.target is None and self.base is None and not common.has_solid(self.doc):
-            text = "Make a solid first (Create Sketch, then Extrude)."
+            text = commands.solid_words("Make a solid first (Create Sketch, then Extrude).")
         elif self.extent.currentData() == "to" and not self.options.get("to"):
             text = TO_WAITING  # what the dialog waits for, not a problem
         elif single and hole.on_freeform_face(target):
@@ -895,7 +895,7 @@ class HolePanel(Panel):
         if self.base is None:
             self._refresh_fields()
             if not common.has_solid(self.doc):
-                self.message.setText("⚠ Make a solid first: Create Sketch, then Extrude.")
+                self.message.setText(commands.solid_words("⚠ Make a solid first: Create Sketch, then Extrude."))
             # else: the active body is empty, a face of another body can still be clicked
             return
         if sketch_picks:
