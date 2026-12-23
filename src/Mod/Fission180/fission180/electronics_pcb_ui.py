@@ -338,7 +338,7 @@ class PcbPage(BoardEditor):
             return self.autorouter([net], [[pad] for pad in pads.values()])
 
         return self.canvas.start(tools.SpotTool(self, "QuickRoute Signal" if whole else "QuickRoute Airwire",
-                                                "Click an airwire: its whole net is routed" if whole else "Click an airwire: it is routed", put, snap=False))
+                                                "Click an airwire: its whole net is routed" if whole else "Click an airwire: it is routed", put, exact=True))
 
     def outline_from_sketch(self):
         """The board's outline follows a sketch of the design, or is made from it once (electronics_sketch)."""
@@ -495,7 +495,7 @@ COMMANDS = {
     "Fission180_ElecPcbQuickNet": _auto("QuickRoute Signal", "Click an airwire: its whole net is routed", "elec_quick_net", "quick_route", True),
     "Fission180_ElecPcbUpdate": _command("Update from Schematic", "Bring the schematic's new parts, values and nets to the board", "elec_update", "update_from_schematic"),
     "Fission180_ElecPcbShape": _command("Board Shape", "Draw the board's outline or a cutout, or take it from a sketch", "elec_board_shape", "start_outline"),
-    "Fission180_ElecPcbMove": _command("Move", "Move parts; right-click turns, F turns them over, their airwires follow", "move", "start_move"),
+    "Fission180_ElecPcbMove": _command("Move", "Move parts; a right click turns them, the middle button turns them over, their airwires follow", "move", "start_move"),
     "Fission180_ElecPcbHole": _command("Hole", "A hole for a screw, bare or with a copper ring", "elec_hole", "start_hole"),
     "Fission180_ElecPcbLock": _command("Lock", "What is chosen cannot be moved; again: it can", "elec_lock", "lock_chosen_or_not"),
     "Fission180_ElecPcbLockAll": _command("Lock All", "No part can be moved; again: they can", "elec_lock_all", "lock_all"),

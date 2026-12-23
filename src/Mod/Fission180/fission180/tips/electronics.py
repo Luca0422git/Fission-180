@@ -322,3 +322,58 @@ SCHEMATIC = {
 }
 
 TIPS = dict(SCHEMATIC)
+
+BOARD3D = {  # the 3D PCB tab (electronics_board3d_ui.py, electronics_enclosure_ui.py)
+    "Fission180_ElecPush2D": _tip(
+        "Go to the 2D board; what was moved in 3D is there already.",
+        "A part or an outline changed in the 3D view changes the 2D board in the same undo step, and the other way round, so there is "
+        "nothing to send. This opens the 2D board so that you can go on routing.",
+        ["Move a part in the 3D view.", "Click Push to 2D PCB: its footprint has moved, with its airwires."],
+        "push2d", "Where the board stands in an assembly never changes the 2D board.",
+    ),
+    "Fission180_ElecLinkOutline": _tip(
+        "Let the board's outline follow a sketch or a flat face.",
+        "For a board that is there already: its edge is taken from the sketch and follows it from then on. Closed curves inside the outline "
+        "become cut-outs. The same dialog breaks the link; the board then keeps its shape.",
+        ["Click Link to 2D PCB.", "Click a sketch or a flat face in the 3D view.", "Click OK. To undo the link, open it again and click Break Link."],
+        "link_outline", "Dragging an edge on the 2D board changes the linked sketch too, where the sketch's constraints allow it.",
+    ),
+    "Fission180_Elec3DSettings": _tip(
+        "Choose what the 3D board shows and where 3D models are found.",
+        "Parts of KiCad libraries name their 3D models as files: say here which folder they are in. Parts without a file get Fission 180's own "
+        "shape, or a plain body of their size.",
+        ["Click 3D PCB Settings.", "Choose the folder of the 3D models, when you have one.", "Tick what the board shows, then click OK."],
+        "settings3d", "Traces, pads and print are a picture on the board: they cost nothing and are not exported.",
+        "Copper as bodies is for measuring to a trace; it is slow on a large board.",
+    ),
+    "Fission180_ElecHole3D": _tip(
+        "Put a hole for a screw through the board.",
+        "The hole is on the 2D board too, where traces and copper pours keep away from it. An ordinary Hole or Extrude in the 3D view would "
+        "not reach the 2D board.",
+        ["Click the board where the hole goes, then click PCB Hole.", "Type X, Y and the diameter.", "Give it a copper ring, or leave 0 for a bare hole. Click OK."],
+        "hole3d", "3.2 mm is for an M3 screw, 2.7 for M2.5, 2.2 for M2.", "Create Enclosure from Board puts a standoff under it.",
+    ),
+    "Fission180_ElecEnclosure": _tip(
+        "Make a box with a lid around the board; its cut-outs follow the connectors.",
+        "Makes a base with a standoff under every mounting hole and a lid that fits into it, with cut-outs for the connectors at the board's edge. "
+        "Move a connector or change the outline and the box follows. It is made of ordinary sketches and extrudes: add your own.",
+        ["Click Create Enclosure from Board.", "Set the walls, the room around the board and the corner radius.",
+         "Untick parts that need no cut-out.", "Click OK. Click the enclosure and the command again to change it."],
+        "enclosure", "Its sizes are user parameters (Case_Wall, Case_Clearance): Change Parameters works too.",
+        "Hide the lid in the browser to see inside.",
+    ),
+    "Fission180_ElecMovePart": _tip(
+        "Move or turn a part on the board in the 3D view.",
+        "Opens Move for the parts you picked. The footprint goes along on the 2D board, and its traces show as airwires where they no longer "
+        "reach. A part stays on the board's surface.",
+        ["Click a part of the board.", "Click Move Component.", "Drag an arrow or type the distance, then click OK."],
+        "part_move", "A locked part does not move: unlock it on the 2D board.",
+    ),
+    "Fission180_ElecFlipPart": _tip(
+        "Put a part on the other side of the board.",
+        "The part goes to the back (or back to the front) at the same place, turned over as a real one would be. Its footprint and its "
+        "copper change sides on the 2D board.",
+        ["Click a part of the board.", "Click Flip Component."], "part_flip", "Its traces stay on their layer: route them again, or add a via.",
+    ),
+}
+TIPS.update(BOARD3D)
