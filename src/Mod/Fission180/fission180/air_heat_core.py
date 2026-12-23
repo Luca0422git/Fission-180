@@ -74,9 +74,11 @@ class Heat:
                 f = space.opening_faces(o)
                 self.t[f if o.outside < 0 else f + space.s[o.axis]] = float(o.what.temperature)
         self.shine = np.zeros(n)  # W/K to the surroundings, by radiation
+        self.rays = None
         self.matrix = ac.seven_points(n, space.s)
         self.q = [np.zeros(n) for _ in range(3)]
         self.order = 1.0
+        self.calm = 0.0
         self.alpha = 1.0
         self.first, self.last = space.s[0], n - 2 * space.s[0]
         self.mg = None
@@ -129,9 +131,12 @@ class Heat:
                     up[e][a:b] = d
                     down[e][a:b] = d
                 else:
-                    ac.carry(up[e], down[e], self.q[e], cap * flow[e][a:b], d, self.t, self.g[e], a, b, s[e], self.order)
+                    ac.carry(up[e], down[e], self.q[e], cap * flow[e][a:b], d, self.t, self.g[e], a, b, s[e], self.order, self.calm)
         main[:] = self.shine
         rhs = self.source + self.shine * self.ambient
+        if self.rays is not None and self.rays.between is not None:
+            main += self.rays.total
+            rhs += self.rays.between @ self.t
         for e in range(3):
             main[: -s[e]] += up[e]
             main[s[e] :] += down[e]
@@ -168,7 +173,7 @@ class Heat:
             self.mg_age = 0
         self.mg_age += 1
 
-    def round(self, flow, tol=0.05, rounds=3):
+    def round(self, flow, tol=0.05, rounds=5):
         """One round: new matrix for this airflow, then a few steps of the linear solver."""
         self.assemble(flow)
         self.prepare_solver()
@@ -189,10 +194,134 @@ class Heat:
             y *= -self.free_f
             return y
 
-        x, left, done = bicgstab(times, r, self.mg, tol, rounds)
+        x, left, done = shrink(times, r, self.mg, tol, rounds)
         self.t += x
         self.rounds = done
         return {"heat": lack, "step": float(np.abs(x).max()), "left": left}
+
+
+class Rays:
+    """Radiation between the surfaces and to the surroundings: rays are sent out from every surface that
+    radiates, more of them straight ahead than sideways (Lambert's law), and what each one meets gets
+    its share: J. R. Howell, M. P. Menguc, R. Siegel, Thermal Radiation Heat Transfer, 6th ed., chapter 7
+    and 9. Simplified: each pair of surfaces exchanges as two parallel plates would
+    (1 / (1/e1 + 1/e2 - 1)); light that is mirrored on does not go on to a third surface."""
+
+    MOST = 400000
+
+    def __init__(self, heat):
+        sp_, case = heat.space, heat.space.case
+        self.heat = heat
+        self.between = None
+        n = sp_.size
+        table = np.array([s.emissivity for s in case.solids] + [0.0])
+        glow = table[np.where(heat.body, sp_.label.ravel(), len(case.solids))]
+        self.any = bool((glow > 0).any())
+        self.room = np.zeros(n)  # m2 that sees the surroundings, times emissivity
+        self.pairs = None
+        if not self.any:
+            return
+        open_air = any(case.side(k).kind == "open" for k in ag.SIDES)
+        start, axis, way, area = [], [], [], []
+        for a in range(3):
+            s = sp_.s[a]
+            shone = heat.body & (glow > 0)
+            for w, there in ((1, ac.shifted(sp_.kind, s, ac.SOLID)), (-1, ac.shifted(sp_.kind, -s, ac.SOLID))):
+                at = np.flatnonzero(shone & ((there == ac.AIR) | (there == ac.OUT)))
+                start.append(at)
+                axis.append(np.full(len(at), a))
+                way.append(np.full(len(at), w))
+                area.append(sp_.area[a][at])
+        start, axis, way, area = (np.concatenate(v) for v in (start, axis, way, area))
+        if not len(start):
+            self.any = False
+            return
+        each = int(np.clip(self.MOST // len(start), 1, 24))
+        start, axis, way, area = (np.repeat(v, each) for v in (start, axis, way, area))
+        count = len(start)
+        i = np.arange(count) + 0.5
+        # evenly spread numbers (R. L. Cook 1986; the additive sequence of the generalised golden ratio)
+        r = [(i * f) % 1.0 for f in (0.8566748838545029, 0.733891856627126, 0.6287067210378087, 0.5385972572236101)]
+        lift, turn = np.sqrt(1 - r[0]), 2 * np.pi * r[1]
+        flat = np.sqrt(r[0])
+        cell = np.array(np.unravel_index(start, sp_.S))
+        go = np.empty((3, count))
+        pos = np.empty((3, count))
+        rows = np.arange(count)
+        go[axis, rows] = lift * way
+        go[(axis + 1) % 3, rows] = flat * np.cos(turn)
+        go[(axis + 2) % 3, rows] = flat * np.sin(turn)
+        lows = [np.concatenate([[f[0]], f[:-1]]) for f in sp_.f1]
+        for d in range(3):
+            lo, hi = lows[d][cell[d]], sp_.f1[d][cell[d]]
+            across = np.where((axis + 1) % 3 == d, r[2], r[3])
+            pos[d] = np.where(axis == d, np.where(way > 0, hi, lo), lo + across * (hi - lo))
+        cell[axis, rows] += way
+        go[np.abs(go) < 1e-12] = 1e-12
+        kind = sp_.kind3
+        hit = np.full(count, -1)
+        room = np.zeros(count, bool)
+        live = rows
+        for _ in range(4 * sum(sp_.n)):
+            c = cell[:, live]
+            k = kind[c[0], c[1], c[2]]
+            stop = k != ac.AIR
+            if stop.any():
+                mirror = k == ac.SLIP
+                out = k == ac.OUT
+                flatc = np.ravel_multi_index(c, sp_.S)
+                body = (k == ac.SOLID) & heat.body[flatc]
+                side = (k == ac.SOLID) & ~heat.body[flatc]
+                hit[live[body]] = flatc[body]
+                warm = side & (np.min([heat.outer[d][flatc] for d in range(3)], axis=0) == 0.0)
+                hit[live[warm]] = flatc[warm]
+                room[live[out | (side & ~warm & open_air)]] = True
+                if mirror.any():
+                    m = live[mirror]
+                    d = last[mirror]
+                    cell[d, m] -= np.sign(go[d, m]).astype(int)
+                    go[d, m] = -go[d, m]
+                live = live[~stop | mirror]
+                if not len(live):
+                    break
+            c, g, x = cell[:, live], go[:, live], pos[:, live]
+            reach = np.empty((3, len(live)))
+            for d in range(3):
+                wall = np.where(g[d] > 0, sp_.f1[d][c[d]], lows[d][c[d]])
+                reach[d] = (wall - x[d]) / g[d]
+            np.maximum(reach, 0.0, out=reach)
+            last_all = np.argmin(reach, axis=0)
+            far = reach[last_all, np.arange(len(live))]
+            pos[:, live] = x + far * g
+            cell[last_all, live] += np.sign(g[last_all, np.arange(len(live))]).astype(int)
+            last = last_all
+        e1 = glow[start]
+        share = area / each
+        self.room = np.bincount(start, np.where(room, share * e1, 0.0), n)
+        met = np.flatnonzero(hit >= 0)
+        to = hit[met]
+        e2 = np.where(heat.body[to], glow[to], 0.9)
+        ok = e2 > 0
+        met, to, e2 = met[ok], to[ok], e2[ok]
+        both = 1.0 / (1.0 / e1[met] + 1.0 / e2 - 1.0)
+        g = share[met] * both * np.where(heat.body[to], 0.5, 1.0)  # both bodies send rays: half each
+        import scipy.sparse as sparse
+
+        m = sparse.coo_matrix((np.concatenate([g, g]), (np.concatenate([start[met], to]), np.concatenate([to, start[met]]))), shape=(n, n))
+        self.pairs = m.tocsr()
+        self.pairs.sum_duplicates()
+        self.rows = np.repeat(np.arange(n), np.diff(self.pairs.indptr))
+
+    def update(self):
+        """W/K for the temperatures of this moment."""
+        t = self.heat.t + ag.ZERO_C
+        ta = self.heat.ambient + ag.ZERO_C
+        self.heat.shine = self.room * STEFAN * (t * t + ta * ta) * (t + ta)
+        if self.pairs is not None and self.pairs.nnz:
+            a, b = t[self.rows], t[self.pairs.indices]
+            self.between = self.pairs.copy()
+            self.between.data = self.pairs.data * STEFAN * (a * a + b * b) * (a + b)
+            self.total = np.asarray(self.between.sum(axis=1)).ravel()
 
 
 def _direction(k, axis):
@@ -202,49 +331,35 @@ def _direction(k, axis):
     return float(k)
 
 
-def bicgstab(times, b, mg, tol, rounds):
-    """H. A. van der Vorst, SIAM J. Sci. Stat. Comput. 13 (1992) 631, behind one multigrid cycle."""
+def shrink(times, b, mg, tol, rounds):
+    """Solves times(x) = b by generalised conjugate residuals (S. C. Eisenstat, H. C. Elman, M. H. Schultz,
+    SIAM J. Numer. Anal. 20 (1983) 345) behind one multigrid cycle: what is left over never grows, however
+    odd the airflow of an early round is. Returns (x, relative residual, rounds)."""
     x = np.zeros_like(b)
     r = b.copy()
     start = math.sqrt(ac.dot(b, b))
     if start == 0.0:
         return x, 0.0, 0
-    keep = r.copy()
-    rho = alpha = omega = 1.0
-    v = p = None
-    left, done = 1.0, 0
-
-    def pre(y):
-        return mg.cycle(y.astype(np.float32)).astype(float)
-
-    while done < rounds and left > tol:
-        rho_new = ac.dot(keep, r)
-        if rho_new == 0.0:
+    ways = []
+    left = 1.0
+    for done in range(1, rounds + 1):
+        p = mg.cycle(r.astype(np.float32)).astype(float)
+        q = times(p)
+        for p0, q0 in ways:
+            f = ac.dot(q, q0)
+            q -= f * q0
+            p -= f * p0
+        size = math.sqrt(ac.dot(q, q))
+        if not size > 0.0 or not math.isfinite(size):
             break
-        p = r.copy() if p is None else r + (rho_new / rho) * (alpha / omega) * (p - omega * v)
-        y = pre(p)
-        v = times(y)
-        bottom = ac.dot(keep, v)
-        if bottom == 0.0:
-            break
-        alpha = rho_new / bottom
-        x += alpha * y
-        r -= alpha * v
-        done += 1
+        q /= size
+        p /= size
+        step = ac.dot(r, q)
+        x += step * p
+        r -= step * q
+        ways.append((p, q))
         left = math.sqrt(ac.dot(r, r)) / start
         if left <= tol:
-            break
-        z = pre(r)
-        t = times(z)
-        tt = ac.dot(t, t)
-        if tt == 0.0:
-            break
-        omega = ac.dot(t, r) / tt
-        x += omega * z
-        r -= omega * t
-        rho = rho_new
-        left = math.sqrt(ac.dot(r, r)) / start
-        if omega == 0.0:
             break
     return x, left, done
 
@@ -280,6 +395,10 @@ class _Run:
         self.warm = any(s.power or s.held is not None for s in case.solids) or any(
             case.side(k).held is not None or case.side(k).flux for k in ag.SIDES
         )
+        if options.radiation and any(s.emissivity > 0 for s in case.solids):
+            rays = Rays(self.heat)
+            if rays.any:
+                self.heat.rays = rays
         self.bodies = [np.flatnonzero(self.space.label.ravel() == i) for i in range(len(case.solids))]
         self.moving = self.flow is not None and self.space.air.any()
         self.seen = []  # the numbers that must settle
@@ -311,6 +430,8 @@ class _Run:
             self.flow.force = buoyancy(self.space, self.heat, case.gravity, self.air.expansion)
             out.update(self.flow.round())
             self.flow.fluxes()
+        if self.heat.rays is not None and (len(self.history) % 10 == 0 or len(self.history) < 5):
+            self.heat.rays.update()
         if self.warm:
             out.update(self.heat.round(self.flow.flux if self.moving else None))
         out["highest"] = self.highest()
@@ -479,9 +600,6 @@ def _iterate(run, options, tell, part, number, many):
     settled = False
     most = max(most, 1)
     left = 1.0
-    if not run.moving and run.warm:
-        run.heat.assemble(None)
-        run.heat.mg_keep = 1000
     for n in range(most):
         live = run.round()
         if not math.isfinite(live["highest"]) or not math.isfinite(live["mass"]):
@@ -539,7 +657,10 @@ def _result(run, settled):
         lo_air, hi_air = sp_.air[: n - s], sp_.air[s:]
         to_air[: n - s] += np.where(hi_air & ~lo_air, q, 0.0)
         to_air[s:] -= np.where(lo_air & ~hi_air, q, 0.0)
-    shone = heat.shine * (t - heat.ambient)
+    away = heat.shine * (t - heat.ambient)  # to the surroundings
+    shone = away.copy()
+    if heat.rays is not None and heat.rays.between is not None:
+        shone += heat.rays.total * t - heat.rays.between @ t
     rho = run.air.density
     solids = []
     for i, body in enumerate(case.solids):
@@ -563,7 +684,7 @@ def _result(run, settled):
         )
     balance = ag.Balance()
     balance.made = float(heat.source.sum())
-    balance.by_radiation = float(shone[heat.free].sum())
+    balance.by_radiation = float(away[heat.free].sum())
     speed = np.zeros(run.grid.shape + (3,))
     pressure = np.zeros(run.grid.shape)
     fans, vents = [], []
@@ -647,7 +768,7 @@ def _result(run, settled):
             r[: n - s] += np.where(held[: n - s], q, 0.0)
             r[s:] -= np.where(held[s:], q, 0.0)
         r += np.where(held, shone, 0.0)
-        balance.by_radiation += float(shone[held].sum())
+        balance.by_radiation += float(away[held].sum())
         balance.by_sides -= float(r.sum())
         for i, body in enumerate(case.solids):
             if body.held is not None:
