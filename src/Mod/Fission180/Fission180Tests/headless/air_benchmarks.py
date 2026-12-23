@@ -487,28 +487,40 @@ def heat_sink_upright(rows, fine):
         rows.add(f"{name}: W given to the air", s.to_air + r.solid_result("Heater").to_air, by_air, 0.1 if fine else 0.15, source.format(figure), "original", r.steady)
 
 
+CABINET = None  # cells, to try another grid
+
+
 @bench
 def closed_cabinet(rows, fine):
-    """A closed sheet aluminium cabinet with eight warm boards in a room, as measured. Assumed, as
-    the paper does not say it: the boards radiate with 0.9 and stand 180 mm high, the inside of the sheet radiates like
-    its outside."""
-    if not fine:
-        return  # too long for the quick form
+    """A closed cabinet of 1 mm sheet aluminium with eight warm boards in a room, as measured. The black coating is on
+    the outer surface only, as the paper says, so the sheet is two layers here: the inner one stays bare. Assumed, as
+    the paper does not say it: the boards radiate with 0.9 and stand 180 mm high."""
     source = "measured: Wankhede and others, THERMINIC 2007 (arXiv 0801.1043), figure 15a, read off the chart (+-1 K)"
+    got = {}
+
+    def shell(first, last):
+        """The sheet from `first` to `last` mm behind the outer face."""
+        x, y, z = 304 - first, 300 - first, 400 - first
+        a, b = first, last
+        c = last - first
+        return [((a, a, a), (x, y, b)), ((a, a, z - c), (x, y, z)), ((a, a, a), (b, y, z)), ((x - c, a, a), (x, y, z)),
+                ((a, a, a), (x, b, z)), ((a, y - c, a), (x, y, z))]
+
     for name, outside, rise in (("bare", 0.09, 81.0), ("black", 0.88, 59.0)):
-        wall = [((0, 0, 0), (304, 300, 1)), ((0, 0, 399), (304, 300, 400)), ((0, 0, 0), (1, 300, 400)),
-                ((303, 0, 0), (304, 300, 400)), ((0, 0, 0), (304, 1, 400)), ((0, 299, 0), (304, 300, 400))]
         lo, hi = ag.open_air((0, 0, 0), (304, 300, 400))
         case = ag.Case(lo, hi, ambient=25.0)
         case.sides = {k: ag.Side("open") for k in ag.SIDES}
-        case.solids = [ag.Solid("Cabinet", boxes=wall, conductivity=200.0, emissivity=outside)]
+        case.solids = [ag.Solid("Cabinet", boxes=shell(0, 0.5), conductivity=200.0, emissivity=outside),
+                       ag.Solid("Inside of the sheet", boxes=shell(0.5, 1), conductivity=200.0, emissivity=0.09)]
         for i in range(8):
             at = 35.0 + i * 33.0
             case.solids.append(ag.Solid(f"Board {i + 1}", boxes=[((at, 30, 110), (at + 3, 270, 290))], conductivity=(0.3, 20, 20),
                                         power=12.5, emissivity=0.9))
-        r = ah.solve(case, ag.Options(cells=300000))
+        r = ah.solve(case, ag.Options(cells=CABINET or (300000 if fine else 30000)))
+        got[name] = r.solid_result("Board 4").mean - 25.0
         rows.add(f"Closed cabinet, 100 W, {name}: warmest middle board above the room (K)",
-                 r.solid_result("Board 4").mean - 25.0, rise, 0.25, source, "original", r.steady)
+                 got[name], rise, 0.25, source, "original", r.steady)
+    rows.add("Closed cabinet: a bare one is warmer than a black one by (K)", got["bare"] - got["black"], 22.0, 0.3, source, "original")
 
 
 @bench
