@@ -218,7 +218,9 @@ class Options:
                `safety` and, if given, at most this `movement` (an estimate on the grid, to be checked)
     part       0..1: how much of design + keep stays, keep cells counted
     mass       tonne; wins over `part` when given
-    thinnest   mm: no rib or wall thinner than about this (None or less than 3 cells: 3 cells)
+    thinnest   mm, 2 cells at least: every rib and wall is at least about as thick as a ball this wide (a round rib as wide
+               as the ball is thick enough, though no block of that size fits in it; Result.thin measures what is thinner).
+               None: 3 cells, or 2 with a note where the share is too small for 3 or 2 make a much stiffer part
     mirror     (x, y, z) bool: the same on both sides of the plane x = planes[0], y = planes[1], z = planes[2]
     planes     (3,) mm; None = the middle of design + keep. A plane that does not lie on a cell's side or middle is
                moved to the nearest one.
@@ -262,6 +264,10 @@ class Result:
                 and a free one has no true highest value)
     safety      yield / highest, or None without a yield strength
     movement    mm: the furthest any loaded node moves
+    thin        0..1: how much of the shape (without the kept areas) is thinner than the thinnest rib asked for: what no
+                ball of that size, wholly inside the part, reaches (a third of a cube is let through for slanted ribs)
+    efficiency  how stiff the part is for its weight: (full / compliance) / part. 1 = as stiff for its weight as the whole
+                part; a bent part at a small share comes to 0.4..1.3, far less means a poor shape
     met         bool: everything asked for was reached (share, and for "light" safety and movement)
     notes       [sentence, ...]: what the person should know (plain words)
     """
@@ -277,6 +283,9 @@ class Result:
         self.highest = more.pop("highest", None)
         self.safety = more.pop("safety", None)
         self.movement = more.pop("movement", None)
+        self.thin = more.pop("thin", None)
+        soft = compliance * part
+        self.efficiency = self.full / soft if self.full and soft > 0 else None
         self.met = more.pop("met", True)
         self.notes = list(more.pop("notes", ()))
         if more:

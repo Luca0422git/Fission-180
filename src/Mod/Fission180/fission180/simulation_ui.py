@@ -1200,6 +1200,6 @@ from . import cooling_core  # noqa: E402
 COMMANDS.update(cooling_core.setup_commands(_SetupCommand))
 from . import shape_study_ui  # noqa: E402  (Shape Optimization's; it uses _SetupCommand above)
 
-COMMANDS.update(shape_study_ui.COMMANDS)
+COMMANDS.update(getattr(shape_study_ui, "COMMANDS", {}))  # (loaded first, it is not done yet: it adds them itself)
 for _name, _command in COMMANDS.items():
     _command.NAME = _name
