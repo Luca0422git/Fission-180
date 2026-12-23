@@ -47,8 +47,9 @@ class Tuning:
         self.radius = None  # cells; None = from the thinnest rib
         self.erode = 0.2  # the judged part is cut at 0.5 + this; 0 = the part itself
         self.sharp = (1.0, 1.0, 2.0, 4.0, 8.0, 16.0, 32.0)  # steepness, one stage after the other; 0 = no step at all
+        self.slack = 0.3  # the cut may be this much under 0.5 in the first stage (less and less, 0 in the last one)
         self.stage = 10  # rounds in each stage at most (Options.rounds shares them out evenly)
-        self.settled = 0.002  # a stage ends when the goal changed less than this part of itself twice in a row
+        self.settled = 0.002  # a stage ends when the goal changed less than this part of itself twice in a row; 0 = never
         self.move = 0.2  # the most a number changes in one round
         self.tolerance = 1e-3  # of the forces left over in each round (the last look is finer)
         self.big = 20000  # more cells than this start on a grid of cubes twice as big
@@ -342,7 +343,7 @@ class Loads:
             energy = solver.bricks.energy(u) * p.grid.step
             worth = -p.e * (1 - tuning.empty) * power * density ** (power - 1) * energy
             # force times movement, less what the given movements take: 2 f.u - u'Ku
-            value = 2 * float(np.vdot(f, u)) - float((stiff * energy).sum()) - self._sprung(solver, u)
+            value = 2 * fem.dot(f, u) - float((stiff * energy).sum()) - self._sprung(solver, u)
             if self.pulls[n] is not None:
                 worth += 2 * self._weigh(u, self.pulls[n])
             each.append(value)
@@ -398,7 +399,7 @@ def better(x, slope, cost, target, now, move, free):
     for _ in range(80):
         middle = math.sqrt(low * high)
         new = np.clip(base * (worth / middle), under, over)
-        if now + float(price @ (new - start)) > target:
+        if now + fem.dot(price, new - start) > target:
             low = middle
         else:
             high = middle
@@ -435,7 +436,7 @@ def _pieces(density, level=0.5):
     return scipy.ndimage.label(density >= level)
 
 
-def _main(problem, density):
+def _carrying(problem, density):
     """(bool cells: the pieces that carry something: they touch a load and a constraint; one bool: every load hangs
     together with a constraint)."""
     labels, count = _pieces(density)
@@ -467,7 +468,7 @@ def _ribs(problem, blurred, density, width):
     material through design cells, `width` cells thick. bool cells, and how many areas it joined."""
     labels, count = _pieces(np.where(problem.keep, 1.0, density))
     ribs = np.zeros(density.shape, bool)
-    main, _joined = _main(problem, density)
+    main, _joined = _carrying(problem, density)
     wanted = np.unique(labels[(problem.keep | main) & (labels > 0)])
     if len(wanted) < 2:
         return ribs, 0
@@ -531,10 +532,106 @@ def optimize(problem, options=None, progress=None, tuning=None):
     if options.goal not in (STIFF, LIGHT):
         raise VoxelError(f"The goal is {STIFF} or {LIGHT}.")
     if options.goal == LIGHT:
-        raise VoxelError("The lightest part is not worked out yet.")
+        if not problem.yield_:
+            raise VoxelError("The lightest part needs a material with a yield strength.")
+        if not options.safety > 0:
+            raise VoxelError("The safety factor has to be more than 0.")
+        return _lightest(problem, options, tuning, progress)
     _target(problem, options)
     loads = Loads(problem, fem.Brick(problem.nu, tuning.brick))
     return _stiffest(problem, options, tuning, loads, progress)
+
+
+def _strain(problem, options, result):
+    """How near the limits a part is: 1 = just there, more = too weak or too soft."""
+    ratio = options.safety * result.highest / problem.yield_
+    if options.movement:
+        ratio = max(ratio, result.movement / options.movement)
+    return ratio
+
+
+def _lightest(problem, options, tuning, progress):
+    """The least material that keeps the safety factor and the movement asked for, as far as cubes can tell: the
+    stiffest part is worked out for one share after the other. The stiffest part of a given weight is a near relation of
+    the strongest one (every bit works about as hard), so its highest stress falls about as its share grows."""
+    whole = float(problem.solid.sum())
+    loads = Loads(problem, fem.Brick(problem.nu, tuning.brick))
+    whole_part = np.where(problem.solid, 1.0, 0.0)
+    value, _slope, _each, moves = loads.solve(whole_part, tuning, 1e-5)
+    stress = fem.von_mises(problem, whole_part, moves, loads.brick)
+    full = Result(
+        whole_part.astype(np.float32), [], value, 1.0, stress, full=value, mass=problem.mass,
+        highest=fem.highest(stress, whole_part), movement=loads.furthest(moves),
+    )
+    ratio = _strain(problem, options, full)
+    if ratio > 1:
+        if options.safety * full.highest / problem.yield_ > 1:
+            raise VoxelError(
+                f"Even the whole part only reaches a safety factor of about {problem.yield_ / full.highest:.2g}, not "
+                f"{options.safety:.3g}: use a stronger material, a smaller load or more room."
+            )
+        raise VoxelError(
+            f"Even the whole part moves about {full.movement:.3g} mm, more than the {options.movement:.3g} mm allowed: "
+            "use a stiffer material, a smaller load or more room."
+        )
+    least = max(1.05 * float(problem.keep.sum()) / whole, 0.02)
+    known = [(1.0, ratio)]  # (share, how near the limit)
+    share = min(max(ratio**0.8, least, 0.05), 0.9)
+    best, history = full, []
+    turns = 6
+    start = tuning.start
+    for turn in range(turns):
+        ask = copy.copy(options)
+        ask.mass, ask.part = None, share
+        inside = copy.copy(tuning)
+        if start is not None:
+            inside.start, inside.sharp, inside.stage = start, tuning.refine[1:], max(tuning.stage * 2 // 3, 3)
+
+        def tell(fraction, words, density, turn=turn, share=share):
+            done = 0.0 if not turn else 0.4 + 0.6 * (turn - 1) / (turns - 1)
+            size = 0.4 if not turn else 0.6 / (turns - 1)
+            return progress is None or progress(
+                done + size * fraction, f"Try {turn + 1}, {share * 100:.1f} % of the material: {words}", density
+            )
+
+        try:
+            run = _rounds(problem, ask, inside, loads, tell)
+            result = _finish(problem, ask, inside, loads, run)
+            ratio = _strain(problem, options, result)
+            start = np.where(run.chain.keep, 1.0, run.x)
+            history += result.history
+            known.append((result.part, ratio))
+            if ratio <= 1 and result.part < best.part:
+                best = result
+                best.notes = [n for n in result.notes if "asked for" not in n]
+        except VoxelError:  # too little to join anything
+            result, ratio, start = None, math.inf, None
+            known.append((share, ratio))
+        if 0.95 <= ratio <= 1 or (ratio <= 1 and share <= least * 1.001):
+            break
+        good = min(s for s, r in known if r <= 1)
+        bad = max((s for s, r in known if r > 1 and s < good), default=0.0)
+        if good - bad < 0.01 * good:
+            break
+        if math.isfinite(ratio):
+            # the slope in logarithms between the two nearest tries; -1 with only one
+            near = sorted((abs(math.log(max(r, 1e-6))), s, r) for s, r in known if math.isfinite(r))[:2]
+            power = -1.0
+            if len(near) == 2 and abs(math.log(near[0][1] / near[1][1])) > 0.01:
+                power = math.log(near[0][2] / near[1][2]) / math.log(near[0][1] / near[1][1])
+            power = min(max(power, -3.0), -0.6)
+            share = near[0][1] * (0.975 / near[0][2]) ** (1 / power)
+        else:
+            share = (good + bad) / 2
+        if not bad < share < good:
+            share = math.sqrt(good * max(bad, least / 2))
+        share = min(max(share, least), 1.0)
+    best.history = [(n + 1, *h[1:]) for n, h in enumerate(history)]
+    best.met = True
+    best.notes.append(
+        "The least material is an estimate on cubes: the stress and the movement have to be checked with a study."
+    )
+    return best
 
 
 def _tell(progress, fraction, words, density):
@@ -655,19 +752,34 @@ def _rounds(problem, options, tuning, loads, progress):
         if tuning.join and now and stage and stage == max(len(stages) - 2, 1):
             _join(problem, chain, x, sharp, radius, notes)
         sharp = now
+        step_back = None
+        move = tuning.move
         for turn in range(each):
             if len(history) >= most:
                 break
             blurred = chain.blurred(x)
-            part = chain.part(blurred, 0.5, sharp)
-            judged = chain.part(blurred, 0.5 + tuning.erode, sharp) if tuning.erode and sharp else part
+            # a cut at 0.5 kills every bar that is not yet full, and it does not come back: so at first the cut is where
+            # the share comes out right
+            slack = tuning.slack * (1 - stage / max(len(stages) - 1, 1))
+            at = _cut(chain, blurred, sharp, target, 0.5 - slack, 0.5) if sharp and slack else 0.5
+            part = chain.part(blurred, at, sharp)
+            judged = chain.part(blurred, at + tuning.erode, sharp) if tuning.erode and sharp else part
             value, slope, _each, _moves = loads.solve(judged.density, tuning)
             share = float(part.density.sum())
-            slope = chain.back(judged.back(slope))
-            cost = chain.back(part.back(np.ones_like(x)))
-            scale = scale or abs(value) or 1.0
-            new = better(x, slope / scale, cost, target, share, tuning.move, chain.design)
-            new = chain.even(np.where(chain.design, new, 0.0))
+            merit = value * max(share / target, 1.0) ** 2 if value > 0 else value
+            if turn and step_back is not None and merit > step_back[0] + 0.05 * abs(step_back[0]) and move > 0.03:
+                # worse than before: half the step from there
+                move /= 2
+                _merit, last, slope, cost, share_then = step_back
+                new = chain.even(np.where(chain.design, better(last, slope, cost, target, share_then, move, chain.design), 0))
+            else:
+                slope = chain.back(judged.back(slope))
+                scale = scale or abs(value) or 1.0
+                slope /= scale
+                cost = chain.back(part.back(np.ones_like(x)))
+                step_back = merit, x, slope, cost, share
+                new = chain.even(np.where(chain.design, better(x, slope, cost, target, share, move, chain.design), 0))
+                move = min(move * 1.2, tuning.move)
             change = float(np.abs(new - x).max())
             still = turn and abs(value - history[-1][1]) < tuning.settled * abs(value) and abs(share - target) < 0.01 * target
             calm = calm + 1 if still else 0
@@ -678,12 +790,27 @@ def _rounds(problem, options, tuning, loads, progress):
                 f"Round {len(history)}: {share / whole * 100:.1f} % of the material",
                 part.density.astype(np.float32),
             )
-            if calm >= 2 or change < 1e-3:
+            if tuning.settled and (calm >= 2 or change < 1e-3):
                 calm = 0
                 break
     out.chain, out.x, out.sharp, out.radius, out.target = chain, x, sharp, radius, target
     out.full, out.history, out.notes = full, history, notes
     return out
+
+
+def _cut(chain, blurred, sharp, target, low, high, turns=8):
+    """The cut between low and high at which the share is right, or the nearest end."""
+    if chain.part(blurred, high, sharp).density.sum() >= target:
+        return high
+    if chain.part(blurred, low, sharp).density.sum() <= target:
+        return low
+    for _ in range(turns):
+        at = (low + high) / 2
+        if chain.part(blurred, at, sharp).density.sum() > target:
+            low = at
+        else:
+            high = at
+    return (low + high) / 2
 
 
 def _join(problem, chain, x, sharp, radius, notes):
@@ -707,18 +834,11 @@ def _finish(problem, options, tuning, loads, out):
     chain, x, sharp, radius, target, notes = out.chain, out.x, out.sharp, out.radius, out.target, out.notes
     whole = float(problem.solid.sum())
     blurred = chain.blurred(x)
-    low, high = 0.02, 0.98
-    for _ in range(30 if sharp else 0):
-        at = (low + high) / 2
-        if chain.part(blurred, at, sharp).density.sum() > target:
-            low = at
-        else:
-            high = at
-    density = chain.part(blurred, (low + high) / 2, sharp).density
+    density = chain.part(blurred, _cut(chain, blurred, sharp, target, 0.02, 0.98, 30) if sharp else 0.5, sharp).density
     met = True
     if sharp:
         density = np.where(density < 1e-3, 0.0, np.where(density > 0.999, 1.0, density))
-        main, joined = _main(problem, density)
+        main, joined = _carrying(problem, density)
         if not joined:
             raise VoxelError(
                 "This little material cannot join the loads with the constraints: let more stay, or allow "
@@ -729,7 +849,7 @@ def _finish(problem, options, tuning, loads, out):
             if orphans:
                 ribs = chain.mirrors.even(ribs.astype(float)) > 0
                 density = np.where(ribs, 1.0, density)
-                main, joined = _main(problem, density)
+                main, joined = _carrying(problem, density)
         labels, _count = _pieces(density)
         home = np.unique(labels[main])
         loose = (labels > 0) & ~np.isin(labels, home)
