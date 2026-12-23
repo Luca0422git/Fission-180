@@ -16,6 +16,8 @@ What is compared, and what must match so that a comparison means something:
 - Compliance is force times movement, E = 1, with stiffness = 1e-9 + density^3.
 - "Ferrari and Sigmund 2020": "A new generation 99 line Matlab code for compliance Topology Optimization and its extension to
   3D", Struct. Multidisc. Optim. 62, 2211; read in the original (arXiv:2005.05436).
+- "He, Wei and Tian 2025 (SOPTX)": "SOPTX: A High-Performance Multi-Backend Framework for Topology Optimization", read in the original
+  (arXiv:2505.02438); its MBB beam is that of Andreassen et al. 2011 ("88 lines").
 - "Michell 1904": "The limits of economy of material in frame-structures", Phil. Mag. 8, 589. A frame of bars all at the same
   stress; a load F in the middle between two fixed points 2 a apart, frame on one side only: V = F a (1 + pi / 2) / stress
   (rim: 45 degree ends and a quarter circle of radius a / sqrt 2 about the load; spokes: the fan in between). With the volume V
@@ -164,26 +166,44 @@ def flat_compliance(density, forces, held, power=3.0):
     return float(f @ u)
 
 
-def mbb(fine):
-    """The half MBB beam 300 x 100, half full, filter radius 8.75, density filter alone (their T1: 252.7 after 2500
-    rounds); one layer of our cubes stands for their flat squares."""
-    nx, ny = 300, 100
-    rounds = 1000 if fine else 40
+def half_mbb(nx, ny, tuning, part=0.5):
+    """The half MBB beam, a load of 1 at the upper corner on the plane of symmetry, a roller at the far lower corner; one
+    layer of our cubes stands for the flat squares of the 2D codes. (result, its compliance with their flat squares)."""
     grid = Grid((0, 0, 0), 1.0, (nx, ny, 1))
     i, j, k = np.indices(grid.node_shape).reshape(3, -1)
     case = Case().push(np.flatnonzero((i == 0) & (j == ny)), (0, -1.0, 0))
     case.hold(np.flatnonzero(i == 0), (True, False, False)).hold(np.flatnonzero((i == nx) & (j == 0)), (False, True, False))
     case.hold(np.flatnonzero(k == 0), (False, False, True))
     problem = Problem(grid, np.ones(grid.shape, bool), e=1.0, nu=0.3, cases=[case])
-    result = opt.optimize(problem, Options(part=0.5), None, plain(8.75, rounds))
-    n = lambda a, b: a * (ny + 1) + b  # noqa: E731
-    held = [2 * n(0, b) for b in range(ny + 1)] + [2 * n(nx, 0) + 1]
-    got = flat_compliance(result.density[:, :, 0].astype(float), [(2 * n(0, ny) + 1, -1.0)], held)
+    result = opt.optimize(problem, Options(part=part), None, tuning)
+    held = [2 * j for j in range(ny + 1)] + [2 * nx * (ny + 1) + 1]
+    return result, flat_compliance(result.density[:, :, 0].astype(float), [(2 * ny + 1, -1.0)], held)
+
+
+def mbb(fine):
+    """The published flat beams: with the density filter alone, and with a step that makes them black and white."""
+    result, got = half_mbb(150, 50, plain(6.0, 300 if fine else 60, tolerance=1e-4))
     row(
-        f"MBB beam 300 x 100, half full, filter 8.75: compliance after {rounds} rounds",
-        "Ferrari and Sigmund 2020, Table 2 (T1), read", 252.7, got, 0.02 if fine else 0.08, "",
+        f"MBB beam 150 x 50, half full, filter 6: compliance after {len(result.history)} rounds",
+        "He, Wei and Tian 2025 (SOPTX), Fig. 10, read", 235.7337, got, 0.02 if fine else 0.04, "",
         f"with their flat squares; {result.compliance:.1f} with our own cubes",
     )
+    steps = plain(
+        4.5, 40 if fine else 12, sharp=(1, 2, 4, 8, 16, 32, 64) if fine else (1, 4, 16, 64), slack=0.0, tolerance=1e-4
+    )
+    result, got = half_mbb(150, 50, steps)
+    row(
+        f"The same, filter 4.5, black and white by a step: compliance after {len(result.history)} rounds",
+        "He, Wei and Tian 2025 (SOPTX), Fig. 10, read", 191.4873, got, (0.9, 1.02) if fine else (0.9, 1.05), "",
+        f"with their flat squares; {result.compliance:.1f} with our own cubes",
+    )
+    if fine:
+        result, got = half_mbb(300, 100, plain(8.75, 600, tolerance=1e-4))
+        row(
+            f"MBB beam 300 x 100, half full, filter 8.75: compliance after {len(result.history)} rounds",
+            "Ferrari and Sigmund 2020, Table 2 (T1, 2500 rounds), read", 252.7, got, 0.02, "",
+            f"with their flat squares; {result.compliance:.1f} with our own cubes",
+        )
 
 
 # ------------------------------------------------------------------ Michell 1904
