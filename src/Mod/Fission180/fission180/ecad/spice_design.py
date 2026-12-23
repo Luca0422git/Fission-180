@@ -246,24 +246,31 @@ def deck(design, supplies=None, ground=None, extra=""):
     return out
 
 
-def simulate(design, analysis="op", supplies=None, ground=None, extra=""):
+def simulate(design, analysis="op", supplies=None, ground=None, extra="", stopped=None):
     """(Deck, Result) with the result's curves under the nets' own names: "V(GND)" is 0, "V(+5V)", "I(R1)" at rest.
-    `analysis`: as in SPICE: "op", "tran 10u 5m", "ac dec 20 10 1meg", "dc Vsupply1 0 5 0.1"."""
+    `analysis`: as in SPICE: "op", "tran 10u 5m", "ac dec 20 10 1meg", "dc Vsupply1 0 5 0.1". `stopped()`: asked now and then;
+    True ends it with what there is so far."""
     made = deck(design, supplies, ground, extra)
+    return made, work_out(made, analysis, stopped)
+
+
+def work_out(made, analysis="op", stopped=None):
+    """The Result of a Deck. It no longer looks at the design: it can run in a thread of its own."""
     circuit = made.circuit()
     kind, *words = spice.words_of(analysis.strip().lstrip("."))
     if kind.lower() not in spice.KNOWN_DIRECTIVES:
         raise spice.Problem("“%s” is no analysis: op, tran, ac or dc." % kind)
     if kind.lower() == "ac" and not any(getattr(getattr(part, "signal", None), "ac", 0) for part in circuit.parts):
         raise spice.Problem("For an AC sweep one supply needs a small-signal part, such as {“IN”: “DC 0 AC 1”}.")
-    result = spice.run(circuit, kind.lower(), words)
+    result = spice.run(circuit, kind.lower(), words, stopped)
     if result.axis:  # (the currents through the resistors, which the solver itself does not need)
         for part in circuit.parts:
             if isinstance(part, spice.Resistor) and "." not in part.name:
                 ends = [_curve(circuit, result, node) for node in part.nodes]
                 result.values["%s#i" % part.name.lower()] = [(a - b) / part.ohms for a, b in zip(*ends)]
     called = {node.lower(): net for net, node in made.node.items() if not net.startswith("open ")}
-    curves = {}
+    count = len(result.x) if result.axis else 1
+    curves = {"V(%s)" % net.strip("/"): [0.0] * count for net, node in made.node.items() if node == "0" and not net.startswith("open ")}
     for name, curve in result.values.items():
         found = re.match(r"v\((.*)\)$", name)
         if found:
@@ -275,7 +282,7 @@ def simulate(design, analysis="op", supplies=None, ground=None, extra=""):
             shown = part.name.partition("_")[2] if re.match(r"[A-Z]_[A-Z]+\d", part.name) else part.name
             curves["%s(%s)" % (what.capitalize(), shown)] = curve
     result.values = curves
-    return made, result
+    return result
 
 
 def _curve(circuit, result, node):

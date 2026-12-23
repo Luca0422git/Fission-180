@@ -567,6 +567,8 @@ BRIEF = {
     "net_class; text; delete. mm, y up. Parts come from the schematic.",
     "electronics_check": "ERC (the circuit's rules) and DRC (clearances, holes, edges, unrouted) with place and remedy of each "
     "finding. No error may be left before the board is ordered.",
+    "electronics_simulate": "What the drawn circuit does (SPICE): analysis op (at rest), tran (over time), dc (a supply swept), "
+    "ac (over frequency); supplies for nets whose name tells no voltage. Changes nothing.",
     "electronics_export": "The files a board maker needs: gerber with drill (zip: one file), bom, positions for the machine; "
     "or the design as a KiCad project.",
     "electronics_picture": "A picture of the schematic or the board: look at your work after each arrange and before export.",

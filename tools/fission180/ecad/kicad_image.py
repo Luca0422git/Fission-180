@@ -155,7 +155,7 @@ def main(version, target):
             out,
             indent=1,
         )
-    shutil.rmtree(target, ignore_errors=True)
+    _remove(target)
     os.rename(work, target)
 
 
