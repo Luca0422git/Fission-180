@@ -490,6 +490,102 @@ def old_picture():
     window.close()
 
 
+def changed_dialog():
+    """The other half of old_picture: a dialog that changed since its last picture (a value typed a
+    moment ago made it taller), the pressed button still there. What the person sees and presses is
+    what is clicked, also when it moved meanwhile (Extrude's OK did nothing, now and then, for the
+    shaking hand of the Quest check: 2026-12-23)."""
+    from fission180 import vr_panels
+
+    dialog = s["grows"] = QtWidgets.QDialog(Gui.getMainWindow())
+    dialog.setProperty("fission180_vr_skip", True)
+    layout = QtWidgets.QVBoxLayout(dialog)
+    clicks = []
+    parts = {}
+    for name in ("top", "more", "bottom", "last"):
+        widget = parts[name] = QtWidgets.QLabel("more\n" * 6) if name == "more" else QtWidgets.QPushButton(name)
+        if name != "more":
+            widget.setAutoDefault(False)
+            widget.clicked.connect(lambda *_, name=name: clicks.append(name))
+        layout.addWidget(widget)
+    more = parts["more"]
+    more.hide()
+    dialog.show()
+    dialog.adjustSize()
+    h.wait_for(lambda: parts["top"].isVisible() and parts["top"].width() > 10, "the dialog is shown")
+    mirror = vr_panels.MirrorPanel("grows", dialog, 0.3, s["ctx"].room.left)
+    mirror.set_pose(((0.05, 0.12, -0.05), (0.0, 0.0, 0.0, 1.0)))
+
+    def change(on):
+        was = dialog.height()
+        more.setVisible(on)
+        layout.activate()
+        dialog.adjustSize()
+        h.wait_for(lambda: dialog.height() != was, "the dialog changed its height")
+
+    def fresh(on):
+        """The picture is the dialog's; the next one is not due for a while."""
+        if more.isVisible() != on:
+            change(on)
+        mirror._every = 0.0
+        tick(None, dt=20.0)
+        h.wait_for(lambda: tick(None, dt=1.0) or mirror.digest == mirror.desktop_digest(), "the picture is up to date")
+        mirror._every = 100.0
+        del clicks[:]
+        s["ctx"].buzzes.clear()
+
+    for start in (False, True):
+        for name in ("top", "bottom", "last"):
+            what = "%s, the dialog %s" % (name, "shorter" if start else "taller")
+            fresh(start)
+            ray = aim_widget(mirror, parts[name])
+            tick(ray)
+            change(not start)
+            tick(ray, trigger=1.0)
+            tick(ray)
+            h.settle()
+            h.check("changed just before the press: what was seen is clicked (%s)" % what, clicks == [name],
+                    (clicks, vr_panels.last_presses()[-2:]))
+            fresh(start)
+            ray = aim_widget(mirror, parts[name])
+            tick(ray)
+            tick(ray, trigger=1.0)
+            mirror._every = 0.0  # (the new picture comes while the trigger is held)
+            change(not start)
+            tick(ray, trigger=1.0, dt=1.0)
+            tick(ray, trigger=1.0)
+            tick(ray)
+            h.settle()
+            h.check("changed during the press: still clicked (%s)" % what, clicks == [name],
+                    (clicks, vr_panels.last_presses()[-2:]))
+            h.wait_for(lambda: tick(None, dt=1.0) or mirror.digest == mirror.desktop_digest(),
+                       "... then the panel shows all of the dialog")
+    # the laser taken off the button before the trigger opens: no click, as with a mouse
+    fresh(False)
+    ray = aim_widget(mirror, parts["bottom"])
+    tick(ray)
+    change(True)
+    tick(ray, trigger=1.0)
+    tick(aim(mirror, 2, 2), trigger=1.0)
+    tick(aim(mirror, 2, 2))
+    h.settle()
+    h.check("let go beside the button: not clicked", clicks == [], clicks)
+    # the button gone: nothing is clicked, and the person is told
+    fresh(False)
+    ray = aim_widget(mirror, parts["bottom"])
+    tick(ray)
+    parts["bottom"].hide()
+    change(True)
+    tick(ray, trigger=1.0)
+    felt = list(s["ctx"].buzzes)
+    tick(ray)
+    h.settle()
+    h.check("the pressed button is gone: nothing is clicked", clicks == [], clicks)
+    h.check("... and it does not feel like a click", felt == [(1,) + vr_panels.REFUSED_BUZZ], felt)
+    mirror.destroy()
+    dialog.close()
+
+
 def x_panel_opens():
     from fission180 import browser_ui
 
@@ -1686,7 +1782,7 @@ def close_vr():
     h.check("the buttons were never re-parented", s["buttons"].parentWidget() is None)
     mirror.destroy()
     h.check("no panel left", not vr_panels.live(), [p.name for p in vr_panels.live()])
-    for name in ("buttons", "menu", "menu2", "question", "ask", "value_dialog", "box_dialog", "tall", "note_box",
+    for name in ("buttons", "grows", "menu", "menu2", "question", "ask", "value_dialog", "box_dialog", "tall", "note_box",
                  "combo_dialog", "other", "fresh_dialog", "params_dialog", "list_window", "key_dialog"):
         widget = s.get(name)
         if widget is not None and vr_panels.alive(widget):
@@ -1696,7 +1792,7 @@ def close_vr():
 
 h.run(
     "vr_panels",
-    [setup, plain_panel, picture_upright, nearest_wins, press_stays, mirror_buttons, old_picture, x_panel_opens, x_panel_select,
+    [setup, plain_panel, picture_upright, nearest_wins, press_stays, mirror_buttons, old_picture, changed_dialog, x_panel_opens, x_panel_select,
      x_panel_expand, x_panel_closes, double_click_list, home_screen, message_box, dialogs_side_by_side, combo_list,
      menu_popup, menu_closed_by_3d_press, typing_note, task_panel, keypad_line, keypad_fresh, keypad_value_box,
      keypad_rename, keypad_password, keypad_parameters, extrude_pad, extrude_negative, sketch_pad_start, sketch_pad_plane,
