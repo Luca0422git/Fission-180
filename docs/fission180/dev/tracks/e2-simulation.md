@@ -38,6 +38,13 @@ Run after joining `track/all`: Static Stress (256 and 228 checks), connectors, t
 heat over time, shaking and prints; all 58 window tests with a simulation in them; the AI's 59 calls. None fails. Not run: the
 program's whole test suite, and nothing on Windows.
 
+## The freeze with many parts is gone
+
+Creating a study in a design of 18 parts held the window for over 3 minutes: to see which parts touch, every face of a rail was
+measured against every face of every screw. Now only near faces are (`body_gap.py`): 4 s for 18 parts, 13 s for 60, then under 1 s when one part
+moves. Past one second a window shows how far it is, and Cancel leaves no study behind. Also for Automatic Contacts,
+Contact Manager, Pre-check, Interference and the AI. The same contacts, gaps and overlaps as before on 22 assemblies (`body_gap_check`).
+
 ## Still wrong or missing
 
 - **The print's numbers need one look by a person.** The papers' sites are blocked here: I could only read what search results quoted
@@ -46,8 +53,6 @@ program's whole test suite, and nothing on Windows.
   look grainy. The infill's pattern is not known to the program; slanted printing only through the AI.
 - A printed body gets a fine mesh: 20 to 60 seconds instead of a few.
 - Structural Buckling has load cases now, but no refinement. Loads stay the same over time; no stress over time.
-- **Creating a study in a design with 18 inserted parts freezes the window for over 3 minutes** (`journey_vex_sim`): it measures
-  which parts touch. This code is older than the track and unchanged by it; it needs a repair of its own.
 - One damping value for all vibrations: 2 % is a rough guess, near a resonance the answer depends on it.
 
 ## What I decided

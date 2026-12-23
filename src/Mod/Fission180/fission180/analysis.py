@@ -430,11 +430,12 @@ def watch_components():
 # -- Interference --------------------------------------------------------------------------------
 def _touching(a, b):
     """Faces two solids share (they touch without overlapping), or None."""
+    from . import body_gap
+
     try:
-        dist = a.distToShape(b)[0]
+        if body_gap.gap(body_gap.Measured(a), body_gap.Measured(b), 1e-7) is None:
+            return None
     except Exception:
-        return None
-    if dist > 1e-7:
         return None
     try:
         import Part
@@ -549,26 +550,35 @@ def interference(named_shapes, include_coincident=False, threads=None):
     {(i, j): whether the threads of these two shapes overlap where they stand}, when known."""
     found = []
     # Each shape's box once (FreeCAD works a box out again on every read): n boxes, not n^2
-    boxes = [shape.BoundBox for _label, shape in named_shapes]
-    for i in range(len(named_shapes)):
-        for j in range(i + 1, len(named_shapes)):
-            (la, a), (lb, b) = named_shapes[i], named_shapes[j]
-            if not boxes[i].intersect(boxes[j]):
-                continue
-            try:
+    from . import body_gap
+
+    measured = [body_gap.Measured(shape) for _label, shape in named_shapes]
+    boxes = [m.box for m in measured]
+    pairs = [
+        (i, j)
+        for i in range(len(named_shapes))
+        for j in range(i + 1, len(named_shapes))
+        if boxes[i].intersect(boxes[j])
+    ]
+    for i, j in body_gap.looked_at(pairs):
+        (la, a), (lb, b) = named_shapes[i], named_shapes[j]
+        try:
+            volume, common = 0.0, None
+            if body_gap.may_share(measured[i], measured[j], VOLUME_EPS):
                 volume, common = _overlap(a, b, (threads or {}).get((i, j)))
-            except Exception as exc:
-                raise AnalysisError("Could not compare %s and %s: %s" % (la, lb, exc))
-            if volume > VOLUME_EPS:
-                found.append((la, lb, volume, common))
-            elif include_coincident:
-                shared = _touching(a, b)
-                if shared is not None:
-                    found.append((la, lb, 0.0, shared))
+        except Exception as exc:
+            raise AnalysisError("Could not compare %s and %s: %s" % (la, lb, exc))
+        if volume > VOLUME_EPS:
+            found.append((la, lb, volume, common))
+        elif include_coincident:
+            shared = _touching(a, b)
+            if shared is not None:
+                found.append((la, lb, 0.0, shared))
     return found
 
 
 TOO_FEW = "Pick at least two bodies to compare."
+STOPPED = "Stopped before every body was compared. Press Compute to compare them."
 
 
 class InterferenceAnalysis:
@@ -612,14 +622,17 @@ class InterferenceAnalysis:
         errors after every later change."""
         import Part
 
+        from . import body_gap
+
         picked = [o for o in obj.Bodies if o is not None]
         try:
             if len(picked) < 2:
                 raise AnalysisError(TOO_FEW)
             named = [(_pair_name(o), solid_of(o)) for o in picked]
             found = interference(named, obj.IncludeCoincident)
-        except Exception as exc:
-            _set(obj, "Problem", str(exc) or TOO_FEW)
+        except (Exception, body_gap.Stopped) as exc:
+            stopped = isinstance(exc, body_gap.Stopped)
+            _set(obj, "Problem", STOPPED if stopped else str(exc) or TOO_FEW)
             if obj.Results:
                 obj.Results = []
             if not obj.Overlap.isNull():
