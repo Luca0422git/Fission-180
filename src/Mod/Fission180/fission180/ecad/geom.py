@@ -23,7 +23,7 @@ _MANY = 24  # a shape with more edges than this gets a grid of them
 class Shape:
     """See the module's text. Never changed after it was made: moved(), grown(), placed() give new ones."""
 
-    __slots__ = ("points", "radius", "filled", "holes", "_bounds", "_edges", "_grid")
+    __slots__ = ("points", "radius", "filled", "holes", "_bounds", "_edges", "_grid", "_rows")
 
     def __init__(self, points, radius=0, filled=False, holes=()):
         points = tuple(points)
@@ -38,7 +38,7 @@ class Shape:
         self.radius = radius
         self.filled = filled
         self.holes = tuple(tuple(ring) for ring in holes if len(ring) > 2)
-        self._bounds = self._edges = self._grid = None
+        self._bounds = self._edges = self._grid = self._rows = None
 
     def __repr__(self):
         shown = ", ".join("(%s, %s)" % p for p in self.points[:4]) + (", ..." if len(self.points) > 4 else "")
@@ -96,6 +96,24 @@ class Shape:
                 grid.add(number, (min(ax, bx), min(ay, by), max(ax, bx), max(ay, by)))
             self._grid = grid
         return [edges[number] for number in sorted(self._grid.near(bounds))]
+
+    def edges_across(self, y):
+        """The edges that may meet the level line at `y` (for a shape with many edges)."""
+        if self._rows is None:
+            _x1, y1, _x2, y2 = self.bounds
+            high = max(1, (y2 - y1) // min(4000, max(1, len(self.edges) // 2)))
+            rows = {}
+            for edge in self.edges:
+                a, b = (edge[1], edge[3]) if edge[1] < edge[3] else (edge[3], edge[1])
+                for row in range((a - y1) // high, (b - y1) // high + 1):
+                    there = rows.get(row)
+                    if there is None:
+                        rows[row] = [edge]
+                    else:
+                        there.append(edge)
+            self._rows = y1, high, rows
+        y1, high, rows = self._rows
+        return rows.get((y - y1) // high, ())
 
     # ---- made from this one
     def moved(self, dx, dy):
@@ -196,9 +214,9 @@ def _in_area(shape, x, y):
 
 
 def _in_big(shape, x, y):
-    """As _in_ring over all rings at once, with only the edges to the left of the point."""
+    """As _in_ring over all rings at once, with only the edges at the point's height."""
     inside = False
-    for ax, ay, bx, by in shape.edges_near((shape.bounds[0], y, x, y)):
+    for ax, ay, bx, by in shape.edges_across(y):
         if ay != by:
             if (ay > y) != (by > y):
                 side = (bx - ax) * (y - ay) - (by - ay) * (x - ax)

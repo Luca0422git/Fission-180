@@ -11,7 +11,7 @@ build(schematic) -> Netlist. In three steps:
 The rules are KiCad's, found by asking kicad-cli about small sheets (docs/fission180/dev/tracks/electronics-vs-kicad.md, "Netlist"):
 
 - Things touch at their ends. A wire that ends on the middle of another one, or a pin there, is joined only by a
-  junction; a label, a no-connect flag and a bus entry also count on the middle.
+  junction; a label and a bus entry also count on the middle.
 - The same local name on one sheet is one net, on two sheets it is two ("/Amplifier/OUT", "/OUT"). A global name is one
   net everywhere, and takes in the local ones of that name on the sheets where it stands.
 """
@@ -80,6 +80,15 @@ def unit_of(symbol, path):
     return found[1] if found and len(found) > 1 and found[1] else symbol.unit
 
 
+def unit_letters(unit):
+    """1: "A", 26: "Z", 27: "AA"."""
+    text = ""
+    while unit > 0:
+        unit, rest = divmod(unit - 1, 26)
+        text = chr(65 + rest) + text
+    return text
+
+
 def drawing(schematic, symbol):
     """The Symbol a placed one is drawn as, None when the design does not have it."""
     return schematic.symbols.get(symbol.drawn_as or symbol.symbol) or schematic.symbols.get(symbol.symbol)
@@ -120,11 +129,23 @@ def members(text, aliases=None):
     match = _VECTOR.match(text)
     if not match:
         return []
-    first, last = int(match.group(2)), int(match.group(3))
-    step = 1 if last >= first else -1
-    if abs(last - first) > 4096:
+    first, last = sorted((int(match.group(2)), int(match.group(3))))  # (D[7..0] is D[0..7])
+    if last - first > 4096:
         return []
-    return ["%s%d%s" % (match.group(1) or "", n, match.group(4)) for n in range(first, last + step, step)]
+    return ["%s%d%s" % (match.group(1) or "", n, match.group(4)) for n in range(first, last + 1)]
+
+
+def same_wires(one, two, aliases=None):
+    """[(net of bus `one`, net of bus `two`)] where the two names are of one bus: groups by their members' names (USB1{DP DM} and
+    USB2{DM DP}), else in order (D[0..7] and DATA[8..15])."""
+    a, b = members(one, aliases), members(two, aliases)
+    prefix_a, inner_a = _group(one)
+    prefix_b, inner_b = _group(two)
+    if inner_a is None or inner_b is None:
+        return list(zip(a, b))
+    cut_a, cut_b = (len(p) + 1 if p else 0 for p in (prefix_a, prefix_b))
+    known = {name[cut_b:]: name for name in b}
+    return [(name, known[name[cut_a:]]) for name in a if name[cut_a:] in known]
 
 
 def _group(text):
@@ -151,11 +172,19 @@ def _group(text):
     prefix, inside = text[:start], text[start + 1 : -1]
     if " " in prefix or "[" in prefix or _ESCAPED.match(inside):
         return "", None
-    return prefix, inside.split()
+    return prefix, inside.replace(",", " ").split()
 
 
 # (KiCad writes characters that mean something else as a word in braces: "A{slash}B")
 _ESCAPED = re.compile(r"^(slash|backslash|dblquote|quote|space|tab|return|brace|lt|gt|colon|bar|comma)$")
+
+
+def bus_aliases(schematic, more=None):
+    """{name: [members]} of the whole design: an alias counts on every sheet, wherever it was made."""
+    out = dict(more or {})
+    for sheet in schematic.sheets.values():
+        out.update(sheet.bus_aliases)
+    return out
 
 
 def is_bus(text, aliases=None):
@@ -196,6 +225,16 @@ class PinAt:
     def named(self):
         """The pin has a name of its own (its number again is none)."""
         return self.name not in ("", self.pin.number)
+
+    @property
+    def called(self):
+        """The part as it stands in the names of nets: "U3", of several units "U3B"."""
+        return self.known_as + unit_letters(self.unit) if self.drawn.units > 1 else self.known_as
+
+    @property
+    def known_as(self):
+        """ "R?" is many parts: its uid makes the difference."""
+        return "%s-%s" % (self.reference, self.symbol.uid[:8]) if self.reference.endswith("?") else self.reference
 
     @property
     def power_name(self):
@@ -308,7 +347,7 @@ def pins_on(schematic, use):
 def groups_on(schematic, use, aliases=None):
     """The Groups of one sheet at one place."""
     sheet = use.sheet
-    aliases = sheet.bus_aliases if aliases is None else dict(aliases, **sheet.bus_aliases)
+    aliases = bus_aliases(schematic) if aliases is None else aliases
     sets = _Sets()
     things = []  # (list name of Group, the thing, is a bus: True, False or None = whatever it touches)
     ends = {}  # {(x, y): [numbers]}
@@ -334,10 +373,16 @@ def groups_on(schematic, use, aliases=None):
             add("sheet_pins", (box, pin), is_bus(pin.text, aliases), ((pin.x, pin.y),))
     middles = []  # what also counts on the middle of a wire
     for label in sheet.labels:
-        bus = None if label.kind == "class" else is_bus(label.text, aliases)
-        middles.append((add("labels", label, bus, ((label.x, label.y),)), label.x, label.y))
-    for flag in sheet.no_connects:
-        middles.append((add("no_connects", flag, None, ((flag.x, flag.y),)), flag.x, flag.y))
+        spot = (label.x, label.y)
+        bus = None
+        if label.kind != "class":  # "D[0..3]" is a bus's name on a bus or on nothing, on a wire or a pin just a name
+            bus = is_bus(label.text, aliases)
+            if bus:
+                near = [things[n][2] for n in lines.at(*spot) + ends.get(spot, []) if things[n][0] != "labels"]
+                bus = not near or True in near
+        middles.append((add("labels", label, bus, (spot,)), label.x, label.y))
+    for flag in sheet.no_connects:  # (on the middle of a wire it counts for nothing)
+        add("no_connects", flag, None, ((flag.x, flag.y),))
     for joint in sheet.junctions:
         middles.append((add("junctions", joint, None, ((joint.x, joint.y),)), joint.x, joint.y))
 
@@ -387,21 +432,15 @@ def groups_on(schematic, use, aliases=None):
     links = []
     for entry in sheet.entries:
         number = add("entries", entry, False, ())
-        spots = ((entry.x, entry.y), (entry.x + entry.dx, entry.y + entry.dy))
-        for x, y in spots:
+        for x, y in ((entry.x, entry.y), (entry.x + entry.dx, entry.y + entry.dy)):
             touched = lines.at(x, y) + [n for n in ends.get((x, y), ()) if things[n][0] != "wires"]
+            on_bus = [other for other in touched if things[other][2]]
+            links += [(number, other) for other in on_bus]
             for other in touched:
-                kind, _thing, bus = things[other]
-                if bus:
-                    links.append((number, other))
-                elif bus is False:
+                if things[other][2] is False:
                     sets.join(number, other)
-        for x, y in spots:
-            ends.setdefault((x, y), []).append(number)
-        for x, y in spots:
-            for other in ends[(x, y)]:
-                if things[other][0] == "entries" and other != number:
-                    sets.join(number, other)
+            if not on_bus:  # (two entries may leave a bus at one place: they are not joined there)
+                ends.setdefault((x, y), []).append(number)
 
     found = {}
     for number, (kind, thing, bus) in enumerate(things):
@@ -445,7 +484,7 @@ class PartInfo:
 
 @dataclass
 class Netlist:
-    """`nets`: {name: [(reference, pin number, pin kind, pin name)]}, in order. `parts`: {reference: PartInfo}.
+    """`nets`: {name: [(reference, pin number, pin kind, pin name)]}, in order, of the parts that go on the board (`pads` has all). `parts`: {reference: PartInfo}.
     `no_connects`: {(reference, pin number)} that carry the flag. `classes`: {net: [net class names from the sheet]}.
     `pads`: {(reference, pin number): net}. `groups`: what touches, sheet by sheet (the ERC and the editor use them)."""
 
@@ -517,19 +556,17 @@ def _escape(text):
 def _pin_net(pin, twice, lonely):
     """("unconnected-(U1-NC-Pad3)", or "Net-(U1-OUT)")."""
     number = pin_numbers(pin.pin.number)[0]
-    text = pin.reference + "-"
     if pin.named:
-        text += _escape(pin.name)
-        if lonely or twice:
-            text += "-Pad" + number
+        text = pin.called + "-" + _escape(pin.name) + ("-Pad" + number if lonely or twice else "")
     else:
-        text += "Pad" + number
+        text = pin.known_as + "-Pad" + number
     return ("unconnected-(%s)" if lonely else "Net-(%s)") % text
 
 
 def build(schematic, aliases=None):
     """The Netlist of a schematic. `aliases`: further bus aliases, of the project."""
     result = Netlist(uses=uses(schematic))
+    aliases = bus_aliases(schematic, aliases)
     sets, names, by_use = _Sets(), {}, {}
 
     def named(*key):
@@ -544,9 +581,6 @@ def build(schematic, aliases=None):
         for group in found:
             group.node = sets.new()
 
-    def known(use):
-        return use.sheet.bus_aliases if not aliases else dict(aliases, **use.sheet.bus_aliases)
-
     # the names
     drivers = {}  # {id of Group: _drivers()}
     global_names, local_names = set(), {}
@@ -554,14 +588,14 @@ def build(schematic, aliases=None):
         path = group.use.path
         drivers[id(group)] = found = _drivers(group)
         for _strength, text, everywhere in found:
-            texts = members(text, known(group.use)) if group.bus else [text]
-            for index, one in enumerate(texts):
+            texts = members(text, aliases) if group.bus else [text]
+            for one in texts:
                 key = ("g", one) if everywhere else ("l", path, one)
                 if everywhere:
                     global_names.add((path, one))
                 else:
                     local_names[(path, one)] = True
-                sets.join(named("b", id(group), one) if group.bus else group.node, named(*key))
+                sets.join(named("b", id(group), text, one) if group.bus else group.node, named(*key))
     for path, one in local_names:  # (a local name takes a global one's net when that stands on the same sheet)
         if (path, one) in global_names:
             sets.join(named("l", path, one), named("g", one))
@@ -569,19 +603,19 @@ def build(schematic, aliases=None):
     # buses: every name of one bus counts its nets through; a wire that leaves by an entry is the bus's net of that name
     for group in result.groups:
         if group.bus:
-            known_here = known(group.use)
-            lists = [members(text, known_here) for _s, text, _g in drivers[id(group)]]
-            lists += [members(pin.text, known_here) for _box, pin in group.sheet_pins]
-            lists = [one for one in lists if one]
-            group.nets = {one: "" for many in lists for one in many}
-            for many in lists[1:]:
-                for one, two in zip(lists[0], many):
-                    sets.join(named("b", id(group), one), named("b", id(group), two))
+            texts = [text for _s, text, _g in drivers[id(group)]] + [pin.text for _box, pin in group.sheet_pins]
+            texts = [one for one in dict.fromkeys(texts) if members(one, aliases)]
+            group.nets = {one: "" for text in texts for one in members(text, aliases)}
+            for text in texts[1:]:
+                for one, two in same_wires(texts[0], text, aliases):
+                    sets.join(named("b", id(group), texts[0], one), named("b", id(group), text, two))
     for group in result.groups:
         for bus in group.buses:
-            for _strength, text, _everywhere in drivers[id(group)]:
-                if text in bus.nets:
-                    sets.join(group.node, named("b", id(bus), text))
+            of_bus = [text for _s, text, _g in drivers[id(bus)]] + [pin.text for _box, pin in bus.sheet_pins]
+            for _strength, one, _everywhere in drivers[id(group)]:
+                text = next((text for text in of_bus if one in members(text, aliases)), None)
+                if text is not None:
+                    sets.join(group.node, named("b", id(bus), text, one))
 
     # sheets: the pins of a box with the labels inside
     for group in result.groups:
@@ -590,74 +624,88 @@ def build(schematic, aliases=None):
                 if not any(label.kind == "sheet" and label.text == pin.text for label in inner.labels):
                     continue
                 if group.bus and inner.bus:
-                    for one in members(pin.text, known(group.use)):
-                        sets.join(named("b", id(group), one), named("b", id(inner), one))
+                    for one in members(pin.text, aliases):
+                        sets.join(named("b", id(group), pin.text, one), named("b", id(inner), pin.text, one))
                 elif not group.bus and not inner.bus:
                     sets.join(group.node, inner.node)
 
-    _name_nets(result, sets, names, drivers)
+    _name_nets(result, sets, names, drivers, aliases)
     _collect(result, schematic)
     return result
 
 
-def _name_nets(result, sets, names, drivers):
+def _name_nets(result, sets, names, drivers, aliases):
     """Gives every net its name (and every bus the names of its nets)."""
     nets = {}  # {node: [Groups]}
     for group in result.groups:
         if not group.bus:
             nets.setdefault(sets.top(group.node), []).append(group)
-    best = {}  # {node: ((strength, depth, name), full name)}
+    best = {}  # {node: ((strength, depth, full name), full name)}
 
-    def offer(node, strength, depth, text, full):
+    def offer(node, strength, depth, full):
         top = sets.top(node)
-        key = (strength, depth, text)
+        key = (strength, depth, full)
         if top not in best or key < best[top][0]:
             best[top] = (key, full)
 
+    # (a wire that leaves a bus which itself has only sheets' pins and no name: the sheets below name the net)
+    weak = {
+        (group.use.path, text)
+        for group in result.groups
+        if any(not bus.labels for bus in group.buses)
+        for _strength, text, everywhere in drivers[id(group)]
+        if not everywhere
+    }
     for group in result.groups:
         use = group.use
-        depth = use.path.count("/")
         for strength, text, everywhere in drivers[id(group)]:
+            depth = 99 if (use.path, text) in weak and not everywhere else use.path.count("/")
             if group.bus:
-                for one in members(text, use.sheet.bus_aliases):
-                    node = names.get(("b", id(group), one))
+                for one in members(text, aliases):
+                    node = names.get(("b", id(group), text, one))
                     if node is not None:
-                        offer(node, strength, depth, one, one if everywhere else use.name + _escape(one))
+                        offer(node, strength, depth, one if everywhere else use.name + _escape(one))
             else:
-                offer(group.node, strength, depth, text, text if everywhere else use.name + _escape(text))
+                offer(group.node, strength, depth, text if everywhere else use.name + _escape(text))
+        depth = use.path.count("/")
         for _box, pin in group.sheet_pins:
             if group.bus:
-                for one in members(pin.text, use.sheet.bus_aliases):
-                    node = names.get(("b", id(group), one))
+                for one in members(pin.text, aliases):
+                    node = names.get(("b", id(group), pin.text, one))
                     if node is not None:
-                        offer(node, SHEET_PIN, depth, one, use.name + _escape(one))
+                        offer(node, SHEET_PIN, depth, use.name + _escape(one))
             else:
-                offer(group.node, SHEET_PIN, depth, pin.text, use.name + _escape(pin.text))
+                offer(group.node, SHEET_PIN, depth, use.name + _escape(pin.text))
 
     counts = {}  # how often a part has a pin of that name
     for group in result.groups:
         for pin in group.pins:
             if pin.named:
-                key = (pin.reference, pin.name)
+                key = (pin.called, pin.name)
                 counts.setdefault(key, set()).add(pin.pin.number)
+    made_up = {}
     for node, groups in nets.items():
         if node in best:
             continue
         pins = [pin for group in groups for pin in group.pins if pin.is_part]
-        lonely = len({(pin.reference, pin.pin.number) for pin in pins}) == 1
-        offers = [_pin_net(pin, len(counts.get((pin.reference, pin.name), ())) > 1, lonely) for pin in pins]
+        flagged = any(group.no_connects for group in groups)
+        lonely = flagged or len({(pin.reference, pin.pin.number, pin.symbol.uid) for pin in pins}) == 1
+        offers = [_pin_net(pin, len(counts.get((pin.called, pin.name), ())) > 1, lonely) for pin in pins]
         if offers:
-            best[node] = (None, min(offers, key=lambda text: ("-Pad" in text, text)))
+            text = min(offers, key=lambda text: ("-Pad" in text, text))
+            made_up[text] = made_up.get(text, -1) + 1
+            best[node] = (None, "%s_%d" % (text, made_up[text]) if made_up[text] else text)  # (two parts with one name)
     for node, groups in nets.items():
         name = best[node][1] if node in best else ""
         for group in groups:
             group.net = name
     for group in result.groups:
         if group.bus:
-            for one in group.nets:
-                node = names.get(("b", id(group), one))
-                found = best.get(sets.top(node)) if node is not None else None
-                group.nets[one] = found[1] if found else group.use.name + _escape(one)
+            for text in [text for _s, text, _g in drivers[id(group)]] + [pin.text for _box, pin in group.sheet_pins]:
+                for one in members(text, aliases):
+                    node = names.get(("b", id(group), text, one))
+                    found = best.get(sets.top(node)) if node is not None else None
+                    group.nets[one] = group.nets.get(one) or (found[1] if found else group.use.name + _escape(one))
 
 
 def _collect(result, schematic):
@@ -685,6 +733,8 @@ def _collect(result, schematic):
                 if (group.net, pin.reference, number) not in seen:
                     seen.add((group.net, pin.reference, number))
                     result.pads.setdefault((pin.reference, number), group.net)
+                    if not pin.symbol.on_board:
+                        continue
                     kind = pin.kind + ("+no_connect" if flagged else "")
                     nodes.setdefault(group.net, []).append((pin.reference, number, kind, pin.name))
     result.classes = {net: many for net, many in result.classes.items() if many and net}
