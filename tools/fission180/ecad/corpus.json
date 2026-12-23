@@ -792,7 +792,7 @@
   "demo": 9,
   "license": "CC-BY-SA-4.0",
   "board": "test_pads_inside_pads/test_pads_inside_pads.kicad_pcb",
-  "schematic": null,
+  "schematic": "test_pads_inside_pads/test_pads_inside_pads.kicad_sch",
   "about": "KiCad's own test of overlapping pads",
   "counts": {
    "kicad": 9,

@@ -14,7 +14,8 @@ The files are fetched into the ignored cache folder at that commit and are NEVER
 repository: they are other people's work under their own licenses, and only read by our
 checks. Only KiCad's own text files and the license are fetched. Nothing in them is ever run.
 
-FISSION180_ECAD_CORPUS: another folder for the files, so that worktrees can share one.
+They lie in the main checkout's .fission180-cache/ecad/corpus, one copy for all worktrees
+(FISSION180_ECAD_CORPUS: another folder).
 """
 
 import json
@@ -46,7 +47,7 @@ WANTED = (
 
 
 def home():
-    return Path(os.environ.get("FISSION180_ECAD_CORPUS") or kicad_run.CACHE / "ecad-corpus")
+    return Path(os.environ.get("FISSION180_ECAD_CORPUS") or kicad_run.CACHE / "ecad" / "corpus")
 
 
 class Design:

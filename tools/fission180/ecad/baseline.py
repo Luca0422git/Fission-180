@@ -1,6 +1,10 @@
 """What KiCad says about every design of the corpus, kept in the cache for later comparisons.
 
-    python3 tools/fission180/ecad/baseline.py [--kicad 9] [--again] [name ...]
+    python3 tools/fission180/ecad/baseline.py --show          (what is known: asks KiCad nothing)
+    python3 tools/fission180/ecad/baseline.py [--kicad 9] [name ...]        (asks what is missing)
+
+The counts of the last full round are in baseline.json beside this file, for whoever has no
+cache: there is no need to run the whole corpus again to know them.
 
     import baseline
     kept = baseline.load("cynthion")          (made when it is not there; version=9 or 10)
@@ -23,6 +27,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import corpus  # noqa: E402
 import kicad_run  # noqa: E402
+
+KNOWN = Path(__file__).with_name("baseline.json")
 
 
 class Baseline:
@@ -111,19 +117,31 @@ def main(argv):
     parser.add_argument("names", nargs="*")
     parser.add_argument("--kicad", type=int, choices=(9, 10), default=kicad_run.DEFAULT)
     parser.add_argument("--again", action="store_true", help="ask KiCad again")
+    parser.add_argument("--show", action="store_true", help="only show what is known")
     options = parser.parse_args(argv)
-    start = time.monotonic()
+    kicad = str(options.kicad)
+    known = json.loads(KNOWN.read_text(encoding="utf-8")) if KNOWN.exists() else {}
+    print("%-23s %5s %6s %6s %6s %5s" % ("design", "ERC", "DRC", "unconn", "nets", "parts"))
+    if options.show:
+        for name, s in known.get(kicad, {}).items():
+            if not options.names or name in options.names:
+                _show(name, s)
+        return 0
     designs = corpus.designs(options.names)
-    print("%-23s %5s %6s %6s %6s %5s  %s" % ("design", "ERC", "DRC", "unconn", "nets", "parts", ""))
     answers = kicad_run.map_files(lambda d: load(d, options.kicad, options.again), designs)
     for design, kept in answers:
-        s = kept.summary
-        shown = [sum(s[k].values()) if s[k] is not None else "-" for k in ("erc", "drc")]
-        shown += [s[k] if s[k] is not None else "-" for k in ("unconnected", "nets", "placed")]
-        why = "; ".join("%s: %s" % (k, v.splitlines()[-1]) for k, v in s["problems"].items())
-        print("%-23s %5s %6s %6s %6s %5s  %s" % (design.id, *shown, why))
-    print("[Fission 180] %.0f s" % (time.monotonic() - start))
+        s = {k: v for k, v in kept.summary.items() if k not in ("seconds", "kicad")}
+        known.setdefault(kicad, {})[design.id] = s
+        _show(design.id, s)
+    KNOWN.write_text(json.dumps(known, indent=1) + "\n", encoding="utf-8")
     return 0
+
+
+def _show(name, s):
+    shown = [sum(s[k].values()) if s[k] is not None else "-" for k in ("erc", "drc")]
+    shown += [s[k] if s[k] is not None else "-" for k in ("unconnected", "nets", "placed")]
+    why = "; ".join("%s: %s" % (k, v.splitlines()[-1]) for k, v in s["problems"].items())
+    print("%-23s %5s %6s %6s %6s %5s  %s" % (name, *shown, why))
 
 
 if __name__ == "__main__":
