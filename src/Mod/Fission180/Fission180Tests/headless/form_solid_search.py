@@ -11,7 +11,7 @@ ones), sent as the AI connector sends them. So each case is a list of edits one 
 What a closed cage without a note must give (`judge`):
   * one closed solid for each body, the right way out, sound for BRepCheck and for the check with the
     boolean test (`Shape.check(True)`);
-  * the volume of the limit surface, measured from its small faces, to 1 in 1,000;
+  * the volume of the limit surface, measured from its small faces, to 1 in 10,000;
   * no small face of the limit surface runs through another (FreeCAD's Mesh module: not our code), and
     no place on the solid's faces is further from that surface than 2 in 1,000 of the body's size.
 What a cage with a note must give: no solid, and a sentence.
@@ -32,7 +32,8 @@ import time
 import numpy as np
 
 LIMIT = 90  # seconds for one case
-VOLUME = 1e-3
+VOLUME = 1e-4  # how far the solid's volume may be from the surface's
+SUMMED = 5e-3  # and FreeCAD's sum of it, which looks at a fixed number of places on a face
 
 
 # -------------------------------------------------------------------- what a person does
@@ -179,7 +180,10 @@ def case(seed):
     r = np.random.default_rng(seed)
     cage, last, done = fc.Cage([], []), None, []
     for one in start(r):
-        cage, last, _note = fs.one(cage, one, last)
+        try:
+            cage, last, _note = fs.one(cage, one, last)
+        except fc.FormError:  # (a hole that cannot be filled so: a surface then)
+            continue
         done.append(one)
     for _ in range(int(r.integers(0, 9))):
         if len(cage.faces) > 400:
@@ -234,10 +238,7 @@ def off_surface(shape, cage):
 
     made = fs.Refined(cage, 5 if len(cage.faces) < 60 else 4 if len(cage.faces) < 250 else 3)
     p, q = made.points, made.quads
-    ways = np.cross(p[q[:, 2]] - p[q[:, 0]], p[q[:, 3]] - p[q[:, 1]])
-    ways /= np.maximum(np.linalg.norm(ways, axis=1), 1e-300)[:, None]
-    middle = p[q].mean(axis=1)
-    tree, spots = cKDTree(middle), []
+    tree, spots = cKDTree(p[q].mean(axis=1)), []
     for face in shape.Faces:
         if "Plane" in face.Surface.TypeId:
             continue
@@ -247,8 +248,28 @@ def off_surface(shape, cage):
     if not spots:
         return 0.0
     spots = np.array(spots)
-    _far, near = tree.query(spots, 4)
-    return float(np.abs(np.einsum("ijk,ijk->ij", spots[:, None] - middle[near], ways[near])).min(axis=1).max())
+    most = 0.0
+    for start_ in range(0, len(spots), 4000):  # (long, narrow small faces: the nearest middle is not the nearest)
+        some = spots[start_ : start_ + 4000]
+        near = tree.query(some, min(40, len(q)))[1].reshape(len(some), -1)
+        gaps = [_to_triangles(some[:, None], p[q[near][..., [0, *two]]]) for two in ((1, 2), (2, 3))]
+        most = max(most, float(np.minimum(*gaps).min(axis=1).max()))
+    return most
+
+
+def _to_triangles(place, corner):
+    """The distance of places (..., 3) from triangles (..., 3, 3)."""
+    a, u, v = corner[..., 0, :], corner[..., 1, :] - corner[..., 0, :], corner[..., 2, :] - corner[..., 0, :]
+    dot = lambda x, y: (x * y).sum(axis=-1)  # noqa: E731
+    best = np.full(np.broadcast_shapes(place.shape, a.shape)[:-1], np.inf)
+    for one, way in ((a, u), (a, v), (a + u, v - u)):  # its sides
+        t = np.clip(dot(place - one, way) / np.maximum(dot(way, way), 1e-300), 0, 1)
+        best = np.minimum(best, np.linalg.norm(place - one - t[..., None] * way, axis=-1))
+    normal = np.cross(u, v)
+    whole = np.maximum(dot(normal, normal), 1e-300)
+    x, y = dot(np.cross(place - a, v), normal) / whole, dot(np.cross(u, place - a), normal) / whole
+    inside = (x >= 0) & (y >= 0) & (x + y <= 1)
+    return np.where(inside, np.minimum(best, np.abs(dot(place - a, normal)) / np.sqrt(whole)), best)
 
 
 def judge(cage):
@@ -265,18 +286,18 @@ def judge(cage):
 
 
 def judge_body(cage):
-    from fission180 import form, form_brep
+    from fission180 import form
     from Fission180Tests.headless import form_solid_measure as m
 
-    shape = form_brep.build(cage).shape
-    note = form._wrong(cage, shape)
+    made, note = form.shaped(cage)
+    shape = made.shape
     closed = cage.is_closed()
     size = float(np.ptp(cage.points, axis=0).max())
     long = crossed(cage, size)
     if note:
         if shape.Solids:
             return "solid with a note", note
-        return ("", "said: " + note) if long or not shape.isValid() else ("said for nothing", note)
+        return ("", "said: " + note[:30]) if long else ("said for nothing", note)
     if long:
         return "crosses, not said", "%.3g of %.3g mm" % (long, size)
     if not shape.isValid():
@@ -289,11 +310,13 @@ def judge_body(cage):
         shape.check(True)
     except Exception as err:
         return "boolean check", str(err)[:300].replace("\n", " ")
-    true = m.volume_of(cage)
-    if shape.Volume <= 0:
-        return "inside out", shape.Volume
-    if abs(shape.Volume / abs(true) - 1) > VOLUME:
-        return "volume", "%.6g of %.6g: %.1e" % (shape.Volume, true, shape.Volume / true - 1)
+    true, there = m.volume_of(cage), m.exact_volume(shape)
+    if shape.Volume <= 0 or there <= 0:
+        return "inside out", (shape.Volume, there)
+    if abs(there / abs(true) - 1) > VOLUME:
+        return "volume", "%.6g of %.6g: %.1e" % (there, true, there / abs(true) - 1)
+    if abs(shape.Volume / there - 1) > SUMMED:
+        return "FreeCAD's volume", "%.6g of %.6g: %.1e" % (shape.Volume, there, shape.Volume / there - 1)
     off = off_surface(shape, cage)
     if off > 2e-3 * size:
         return "off the surface", "%.3g of %.3g mm" % (off, size)

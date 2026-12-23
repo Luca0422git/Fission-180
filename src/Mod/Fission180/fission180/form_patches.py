@@ -302,6 +302,8 @@ class Smoothing:
     ROWS = 3  # poles moved along each line, counted from the star point
     SAMPLES = 6  # places looked at in each of the cells 0-1, 1-2, 2-4, 4-8
     DAMPING = 3e-3  # radians a move of one corner cell counts for: what holds the poles back
+    NARROW = 1e-3  # the sine of an angle below which two directions count as one line
+    MOST = 1.0  # corner cells a pole may move
     _tables = None
 
     @classmethod
@@ -380,8 +382,11 @@ class Smoothing:
             right.append(np.einsum("a,xb,qabc->qxc", out_, b, two) / size)
         along, left, right = (np.concatenate(v, axis=1) for v in (along, left, right))
         tl, tr, lr = np.cross(along, left), np.cross(along, right), np.cross(left, right)
-        long = np.linalg.norm(tl, axis=2) * np.linalg.norm(tr, axis=2)
-        weight = np.where(long > 0, np.linalg.norm(along, axis=2) / np.where(long > 0, long, 1.0), 0.0)
+        size = [np.linalg.norm(v, axis=2) for v in (along, left, right, tl, tr)]
+        # (where the directions fall into one line, as at a point of two edges, there is no angle to read)
+        open_ = (size[3] > cls.NARROW * size[0] * size[1]) & (size[4] > cls.NARROW * size[0] * size[2])
+        long = np.where(open_, size[3] * size[4], 1.0)
+        weight = np.where(open_, size[0] / long, 0.0)
         if fan.first:  # the crease that ends here stays one, but for the star point itself
             weight[0, 1:] = 0.0
         off = np.einsum("qxc,qxc->qx", tl, right) * weight
@@ -421,6 +426,8 @@ class Smoothing:
         if not np.isfinite(square).all():
             return out
         height = np.append(np.linalg.solve(square, -(a.T @ off.ravel())) * scale, 0.0)
+        if not np.abs(height).max() < cls.MOST * scale:  # (a small angle is better than a dent)
+            return out
         for s in range(k):
             for i in range(4):
                 for j in range(4):

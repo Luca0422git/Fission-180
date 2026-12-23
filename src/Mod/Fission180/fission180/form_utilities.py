@@ -10,7 +10,7 @@ import math
 
 import numpy as np
 
-from . import form_cage as fc, form_create, form_modify_base as base, form_subdiv as fs
+from . import form_cage as fc, form_check, form_create, form_modify_base as base, form_subdiv as fs
 from . import form_symmetry as symmetry
 
 FormError = fc.FormError
@@ -75,66 +75,10 @@ def _touching(cage):
             if i not in busy and len(there) > 1 and len(_fans(cage, i, there, edges)) > 1]  # fmt: skip
 
 
-def crossing(cage, levels=None):
-    """The faces of the cage whose smooth surface goes through that of another one."""
-    if not cage.faces:
-        return []
-    levels = levels or (3 if len(cage.faces) < 60 else 2 if len(cage.faces) < 600 else 1)
-    made = fs.Refined(cage, levels)
-    q = made.quads
-    corners = np.vstack([q[:, [0, 1, 2]], q[:, [0, 2, 3]]])
-    source = np.concatenate([made.source, made.source])
-    one, two = _near_pairs(made.points[corners])
-    apart = ~(corners[one][:, :, None] == corners[two][:, None, :]).any(axis=(1, 2))
-    one, two = one[apart], two[apart]
-    hit = _cut(made.points[corners], one, two) | _cut(made.points[corners], two, one)
-    return sorted({int(f) for f in np.concatenate([source[one[hit]], source[two[hit]]])})
-
-
-def _near_pairs(triangles):
-    """Pairs of triangles whose boxes overlap: a grid of cells as large as the larger triangles."""
-    low, high = triangles.min(axis=1), triangles.max(axis=1)
-    size = max(float(np.percentile((high - low).max(axis=1), 90)), 1e-9)
-    start, stop = np.floor(low / size).astype(int), np.floor(high / size).astype(int)
-    cells = {}
-    for t, (a, b) in enumerate(zip(start.tolist(), stop.tolist())):
-        if (b[0] - a[0] + 1) * (b[1] - a[1] + 1) * (b[2] - a[2] + 1) > 4096:
-            b = [min(x, y + 15) for x, y in zip(b, a)]
-        for x in range(a[0], b[0] + 1):
-            for y in range(a[1], b[1] + 1):
-                for z in range(a[2], b[2] + 1):
-                    cells.setdefault((x, y, z), []).append(t)
-    pairs = []
-    for there in cells.values():
-        if len(there) > 1:
-            t = np.array(there)
-            i, j = np.triu_indices(len(t), 1)
-            pairs.append(np.column_stack([t[i], t[j]]))
-    if not pairs:
-        return np.zeros(0, int), np.zeros(0, int)
-    pairs = np.unique(np.vstack(pairs), axis=0)
-    a, b = pairs.T
-    ok = ((low[a] <= high[b]) & (low[b] <= high[a])).all(axis=1)
-    return a[ok], b[ok]
-
-
-def _cut(triangles, one, two):
-    """Whether a side of triangle one[i] goes through triangle two[i]."""
-    a, b, c = (triangles[two][:, k] for k in range(3))
-    normal = np.cross(b - a, c - a)
-    out = np.zeros(len(one), dtype=bool)
-    with np.errstate(divide="ignore", invalid="ignore"):
-        for k in range(3):
-            p, q = triangles[one][:, k], triangles[one][:, (k + 1) % 3]
-            h1 = np.einsum("ij,ij->i", p - a, normal)
-            h2 = np.einsum("ij,ij->i", q - a, normal)
-            t = h1 / (h1 - h2)
-            x = p + t[:, None] * (q - p)
-            inside = h1 * h2 < 0
-            for u, v in ((a, b), (b, c), (c, a)):
-                inside &= np.einsum("ij,ij->i", np.cross(v - u, x - u), normal) > 0
-            out |= inside
-    return out
+def crossing(cage):
+    """The faces of the cage whose smooth surface goes through that of another one, also of another
+    body's (form_check looks: the timeline's note and Repair Body say the same)."""
+    return form_check.crossings(cage, together=True)
 
 
 # -------------------------------------------------------------------- Repair Body
