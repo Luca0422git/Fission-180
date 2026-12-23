@@ -36,10 +36,10 @@ def _sim():
 
 
 def optimize(problem, options, progress):
-    """The engine (a place for the tests to put another one)."""
-    from . import shape_opt_core
+    """The engine, in a program of its own: the window keeps answering (a place for the tests to put another one)."""
+    from . import own_process, shape_opt_core, voxel_core
 
-    return shape_opt_core.optimize(problem, options, progress)
+    return own_process.run(shape_opt_core.optimize, problem, options, progress=progress, stopped=voxel_core.Stopped)
 
 
 # -- criteria and regions ------------------------------------------------------------------------------
@@ -329,9 +329,9 @@ class ShapeJob(own.OwnJob):
         self.density = solid.astype(np.float32)
         if self.opts["goal"] == "stiff":
             asked = score.share(self.opts, self.setup.mass)
-            least = score.least_share(self.problem)
+            least = score.least_share(self.problem, self.opts["thinnest"])
             if asked < least:
-                raise SimulationError(score.too_little(asked, least, self.grid.step, score.finer(self.opts)))
+                raise SimulationError(score.too_little(asked, least, self.grid.step, score.finer(self.opts), self.opts["thinnest"]))
 
     # -- the shape
     def stage_shape(self):
@@ -457,7 +457,9 @@ class ShapeJob(own.OwnJob):
             text += " The Static Stress study said: %s" % self.unchecked
         part = self.new.Volume / max(setup.volume, 1e-9)
         estimate = {"safety": self.found.safety, "movement": self.found.movement}
-        doubt = score.disagree(self.answer, estimate)
+        at = (self.answer or {}).get("at")
+        corner = checking.inside_corner(setup.shape, at)
+        doubt = score.disagree(self.answer, estimate, corner)
         damaged = score.damaged(self.answer, estimate)
         if damaged and state == score.GOOD:
             state = score.UNKNOWN
@@ -467,16 +469,16 @@ class ShapeJob(own.OwnJob):
         if state == score.WEAK or damaged:
             advice = score.advice(part, self.answer, self.original, opts["safety"], opts["goal"], score.finer(opts) if damaged else None)
         facts = dict(self.made["facts"])
-        notes = ([doubt] if doubt else []) + list(self.notes) + list(getattr(self.found, "notes", [])) + list(facts.pop("notes", []) or [])
+        notes = ([doubt] if doubt else [score.at_corner(at)] if corner else []) + list(self.notes) + list(getattr(self.found, "notes", [])) + list(facts.pop("notes", []) or [])
         thin_at = [float(v) for v in (np.asarray(facts.get("thinnest_at") or (0, 0, 0)) @ np.asarray(setup.frame, float))]
-        thin = score.too_thin(facts.get("thinnest"), thin_at, max(opts["thinnest"], score.LEAST_ACROSS * self.grid.step))
+        thin = score.too_thin(facts.get("thinnest"), thin_at, opts["thinnest"] or score.THIN_CUBES * self.grid.step)
         notes += ([thin] if thin else []) + list((self.answer or {}).get("notes", []))
         shape = {
             "state": state, "text": text, "advice": advice, "body": self.body.Name, "body_label": self.body.Label,
             "original": dict(self.original or {}, mass=setup.mass, volume=setup.volume), "target": target, "new": new,
             "part": part, "wanted": opts["safety"], "criteria": opts, "material": setup.material.get("name"),
             "cube": self.grid.step, "cubes": int(self.solid.sum()), "tries": self.tries, "facts": facts,
-            "estimate": estimate, "doubt": doubt, "met": bool(self.found.met),
+            "efficiency": self.found.efficiency, "estimate": estimate, "doubt": doubt, "met": bool(self.found.met),
         }
         return {
             "solved": time.strftime("%Y-%m-%d %H:%M:%S"),

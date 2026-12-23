@@ -13,11 +13,19 @@ faces are never compared.
 import FreeCAD as App
 
 from . import bodies, log, warn
+from . import shape_study_core as score
 from . import simulation_core as core
 
 SimulationError = core.SimulationError
 GONE = "%s: the face it was on is not in the new part, so it cannot be checked there."
 PARTLY = "%s: only %d %% of its face is left in the new part; it carries the same total."
+OTHER_SIZES = (2.0 / 3.0, 4.0 / 3.0)  # of the usual element size: tried when the mesher refuses a free-formed body
+INSIDE = 0.58  # of the way round an edge: more material than this (210 degrees) is a sharp inside corner; a smooth edge has half
+OTHER_SIZE = "The check could not be meshed with elements of %s mm; it was done with elements of %s mm."
+NO_MESH = (
+    "The check could not be meshed (tried elements of %s mm): the surface of the body has a bad spot. Try again with another "
+    "Detail or a slightly different weight."
+)
 
 
 def _sim():
@@ -82,6 +90,47 @@ def make_study(doc, body, setup, label=None, kind="static_stress", element_size=
     return study, list(dict.fromkeys(notes))
 
 
+def inside_corner(shape, point, near=0.5):
+    """True when `point` ([x, y, z], or None) lies within `near` mm of a sharp inside edge of the shape: the material goes more
+    than INSIDE of the way round it. The stress there has no true highest value: every finer mesh finds a higher one."""
+    import math
+
+    if point is None or shape is None:
+        return False
+    spot = App.Vector(*point)
+    if not shape.BoundBox.isValid() or not shape.Solids:
+        return False
+    import Part
+
+    corner = Part.Vertex(spot)
+    for edge in shape.Edges:
+        box = edge.BoundBox
+        box.enlarge(near)
+        if edge.Degenerated or edge.Length < 1e-6 or not box.isInside(spot):
+            continue
+        far, pairs, _info = edge.distToShape(corner)
+        if far > near:
+            continue
+        middle = pairs[0][0]
+        try:
+            along = edge.tangentAt(edge.Curve.parameter(middle))
+        except Exception:
+            continue
+        across = along.cross(App.Vector(1, 0, 0) if abs(along.x) < 0.9 else App.Vector(0, 1, 0)).normalize()
+        other = along.cross(across).normalize()
+        # (an end of the edge is a corner of three faces: a step inwards is looked at)
+        first, last = edge.valueAt(edge.FirstParameter), edge.valueAt(edge.LastParameter)
+        small = min(0.05, edge.Length / 20.0)
+        for end, way in ((first, 1.0), (last, -1.0)):
+            if (middle - end).Length < 2 * small:
+                middle = middle + along * (2 * small * way)
+        angles = [2 * math.pi * (k + 0.5) / 24 for k in range(24)]
+        full = sum(shape.isInside(middle + (across * math.cos(a) + other * math.sin(a)) * small, 1e-7, False) for a in angles)
+        if full / 24.0 > INSIDE:
+            return True
+    return False
+
+
 def numbers(study):
     """What a solved Static Stress study says: {"safety", "movement" mm, "stress" MPa, "at", "cases": [...]}: the worst
     of its load cases."""
@@ -116,6 +165,9 @@ class Check:
         self.shape, self.setup, self.element_size = shape, setup, element_size
         self.state, self.message, self.result = "running", "Preparing the check", None
         self.notes = []
+        self.sizes = list(OTHER_SIZES)  # still to try when the mesher refuses
+        self.usual = 0.0  # mm: the size the first try had
+        self.refused = ""  # what the mesher said to the first try
         self.job = self._doc = None
 
     @property
@@ -149,6 +201,7 @@ class Check:
             if self.setup.card is not None:
                 body.ShapeMaterial = self.setup.card
             study, self.notes = make_study(doc, body, self.setup, element_size=self.element_size)
+            self.usual = self.usual or _sim()._global_size(study, self.shape)
             self.job = _sim().Job(study)
         finally:
             insert.restore_active_document(active)
@@ -164,15 +217,19 @@ class Check:
             self.message = self.job.message
             if state == "running":
                 return self.state
+            if state == "failed" and self._again():
+                return self.state
             if state == "done":
                 study = self.job.study
                 self.result = dict(numbers(study), volume=self.shape.Volume)
                 self.result["mass"] = self.shape.Volume * float(self.setup.material.get("density") or 0.0) * 1e-9
                 self.result["notes"] = self.notes + self._worth_saying()
+                if self.refused:
+                    self.result["notes"].append(OTHER_SIZE % (score.fmt(self.usual, 2), score.fmt(self.element_size, 2)))
                 self.result["seconds"] = round(self.job.elapsed, 1)
                 mesh = (self.job.summary or {}).get("mesh") or {}
                 self.result["nodes"] = mesh.get("nodes")
-            self._end(state, self.job.message)
+            self._end(state, NO_MESH % self._sizes_said() if self.refused and state == "failed" else self.job.message)
         except SimulationError as exc:
             self._end("failed", str(exc))
         except Exception as exc:
@@ -180,8 +237,33 @@ class Check:
             self._end("failed", "The check failed: %s" % exc)
         return self.state
 
+    def _again(self):
+        """After a try that failed: True when the mesher refused the body and another element size is tried."""
+        said = self.job.message
+        if "could not mesh" not in said:
+            self.refused = ""  # (with another size it was meshed, and something else went wrong)
+            return False
+        log("shape check: no mesh with elements of %.3g mm: %s" % (self.element_size or self.usual, said))
+        self.refused = self.refused or said
+        if not self.sizes:
+            return False
+        self._close()
+        self.element_size = self.usual * self.sizes.pop(0)
+        self.job, self.message = None, "Meshing again with elements of %s mm" % score.fmt(self.element_size, 2)
+        return True
+
+    def _sizes_said(self):
+        tried = [1.0] + [f for f in OTHER_SIZES if f not in self.sizes]
+        return ", ".join(score.fmt(self.usual * f, 2) for f in tried)
+
     def _end(self, state, message):
         self.state, self.message = state, message
+        self._close()
+        self.job = None if state != "done" else self.job
+        log("shape check %s: %s" % (state, message))
+
+    def _close(self):
+        """The scratch document goes."""
         name, self._doc = self._doc, None
         if name and name in App.listDocuments():
             from . import insert
@@ -193,8 +275,6 @@ class Check:
             except Exception as exc:
                 warn("shape check: %s" % exc)
             insert.restore_active_document(active)
-        self.job = None if state != "done" else self.job
-        log("shape check %s: %s" % (state, message))
 
     def cancel(self):
         """Stops Gmsh or CalculiX and closes the scratch document."""

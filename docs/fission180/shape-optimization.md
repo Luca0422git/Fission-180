@@ -33,8 +33,15 @@ Faces that are held or loaded stay by themselves. For everything else (the wall 
 - If the part you started from is already too weak, taking material away cannot help. It says that too.
 - **Do not rely on it yet**: the check and the estimate the shape was worked out by are far apart. Something is wrong with the
   body, often a rib that is nearly cut through. Try a finer Detail.
-- **Too little for cubes of ... mm**: the shape is built from small cubes, and a rib needs three of them side by side. So little
-  material cannot reach the loads. Let more stay, or choose a finer Detail.
+- **Too little for cubes of ... mm**: the shape is built from small cubes, and the thinnest rib needs two of them side by side.
+  So little material cannot reach the loads. Let more stay, or choose a finer Detail.
+- **The highest stress is at a sharp inside corner**: a corner without a rounding tears first, and no program can say exactly how hard
+  it works. Put a **fillet** on it in the original and solve again: the part gets stronger and the number can be trusted.
+- **The new body has not been checked**: the check could not be done, and the card says why. There is no strength number then, so
+  do not use the part. Try another Detail or a slightly different weight.
+
+A body you create from a result that is not green is called "(too weak)" or "(not checked)" in the browser, so nobody mistakes it for a
+finished part later.
 
 The colours on the shape show how hard each place works. They are an estimate; the numbers in the table are from the check.
 
