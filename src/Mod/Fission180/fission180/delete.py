@@ -771,10 +771,10 @@ def _heal(shape, faces, refine=True):
     """_heal_here, with a time limit where the kernel may not come back: between the freeform
     faces of a loft or a finished form it can look for minutes for where they meet (the top of
     a loft, 2026-12-23). Raises DeleteError in plain words."""
-    from . import kernel_limit, presspull_core
+    from . import kernel_limit, presspull_freeform
 
     faces = list(faces)
-    if os.environ.get("FISSION180_KERNEL_JOB") or not presspull_core.freeform_corner(shape, faces):
+    if os.environ.get("FISSION180_KERNEL_JOB") or not presspull_freeform.corner(shape, faces):
         return _heal_here(shape, faces, refine)
     try:
         got = kernel_limit.run(
