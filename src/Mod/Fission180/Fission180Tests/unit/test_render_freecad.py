@@ -13,7 +13,7 @@ import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MODULE = os.path.dirname(os.path.dirname(HERE))
-CHECKS = 63
+CHECKS = 67
 
 
 def _command():
@@ -31,9 +31,11 @@ class RenderedPictures(unittest.TestCase):
         )
         run = subprocess.run(_command() + ["-c", code], capture_output=True, text=True, timeout=3600)
         cls.output = (run.stdout + run.stderr).replace("\r", "\n")
-        skipped = re.search(r"render check skipped: (.*)", cls.output)
-        if skipped:
-            raise unittest.SkipTest("the pictures were skipped: %s" % skipped.group(1))
+        cls.skipped = re.search(r"render check skipped: (.*)", cls.output)
+
+    def setUp(self):  # (not in setUpClass: a class skipped there counts as "ran no test")
+        if self.skipped:
+            self.skipTest("the pictures were skipped: %s" % self.skipped.group(1))
 
     def test_every_check_ran(self):
         done = re.search(r"render check done (\d+)", self.output)
