@@ -589,6 +589,60 @@ def _mirrored():
     App.closeDocument(doc.Name)
 
 
+def _split_off():
+    """A block split in two, the bottom of the lower half moved down, its side pressed, a plane on that
+    side: the split switched off and on. All stay on their faces, of the whole block then. The sizes
+    by formula. (The Move took the block's front for its bottom, without a word.)"""
+    from fission180 import bodies, presspull, timeline_ops
+    from Fission180Tests.headless import hard_edits as h
+    from Fission180Tests.headless.hard_parts import _split
+
+    b = h.build("SplitOff", [
+        sketch("s1", "XY", [rect("r", 0, 0, 100, 60)]), extrude("e1", "s1", 40, "new_body"),
+        fillet("f0", line(UP, 1, x=0, y=0), 6),
+        {"op": "construct", "id": "cutter", "preset": "OffsetPlane",
+         "refs": [{"face": face((0, 0, -1), z=0)}], "values": {"distance": -20}},
+        {"op": "split_on", "id": "x1", "run": _split("x1", "e1", "cutter")},
+        {"op": "move_face", "id": "mf", "faces": face((0, 0, -1), z=0), "move": [0, 0, -5]},
+        {"op": "press_pull", "id": "pp", "distance": 3, "faces": face((1, 0, 0), x=100)},
+        {"op": "construct", "id": "pl", "preset": "OffsetPlane",
+         "refs": [{"face": face((1, 0, 0), x=103)}], "values": {"distance": 7}},
+    ])  # fmt: skip
+    doc, corner = b.doc, 36 * (1 - math.pi / 4)
+    body, split = bodies.body_of(b.objects["pp"]), b.objects["x1"].Name
+    plane = b.objects["pl"]
+
+    def looks(what, high):
+        volume, box = 103 * 60 * high - corner * high, body.Shape.BoundBox
+        _say(
+            abs(body.Shape.Volume - volume) < 0.01,
+            "a block, %s" % what,
+            (body.Shape.Volume, volume),
+        )
+        ends = (box.XMin, box.XMax, box.YMin, box.YMax, box.ZMin)
+        _say(all(abs(x - y) < 1e-6 for x, y in zip(ends, (0, 103, 0, 60, -5))), "...its ends", ends)
+        _say(abs(plane.Placement.Base.x - 110) < 1e-6, "...the plane", plane.Placement.Base)
+        said = [timeline_ops.problem(o)[1] for o in b.objects.values()]
+        _say(not any(said), "...nothing lost", [s for s in said if s])
+
+    _say(presspull.is_press_pull(b.objects["pp"]), "a Press Pull")
+    looks("split", 25)
+    for _again in range(2):
+        timeline_ops.suppress(doc, [split])
+        looks("the split off", 45)
+        timeline_ops.unsuppress(doc, [split])
+        looks("on again", 25)
+    h.undo(doc)
+    looks("undone: off", 45)
+    h.undo(doc, True)
+    looks("redone: on", 25)
+    timeline_ops.delete(doc, [split])
+    looks("the split deleted", 45)
+    h.undo(doc)
+    looks("undone", 25)
+    App.closeDocument(doc.Name)
+
+
 def _corners():
     """Six rounded corners, the outline drawn anew with three (with five, with eight), and with six
     again: the round has all six again, by itself. The volumes by formula."""
@@ -716,7 +770,15 @@ def main():
             _revolves(older)
         except Exception:
             _say(False, "revolves ran", " | ".join(traceback.format_exc().split("\n")[-9:]))
-    for case in (_shell_turned, _turned_over, _boss_elsewhere, _mirrored, _corners, _closed):
+    for case in (
+        _shell_turned,
+        _turned_over,
+        _boss_elsewhere,
+        _mirrored,
+        _split_off,
+        _corners,
+        _closed,
+    ):
         try:
             case()
         except Exception:

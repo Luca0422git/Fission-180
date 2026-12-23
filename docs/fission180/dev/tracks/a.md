@@ -67,6 +67,8 @@ The silent ones, worst first (each was a wrong part without a word):
     origin axis, a pattern along X and a sketch on an origin plane stay where they are: that is what they are for.)
 17. **Undo that was not an undo.** After Ctrl+Z a sketch on the right side of a box could still lie on the left side,
     100 mm off, and the timeline said all was well.
+18. **A mirrored hole.** Bevel the rim of the mirrored one, suppress the Mirror: the bevel went to the *first* hole
+    without a word, and stayed there when the Mirror was switched on again. Now it goes off and comes back with the Mirror.
 
 And the loud ones (a step was red or switched off although its face was there):
 
@@ -89,6 +91,8 @@ And the loud ones (a step was red or switched off although its face was there):
   right, so it stays, but the sketch has a yellow note now that says so.
 - **Six rounded corners, the outline drawn with three, then with six again**: the Fillet had three of the six left.
   It has all six again now, by itself.
+- A sketch on a face that a Press Pull had moved: delete the Press Pull and the sketch goes back with the face (it was
+  left hanging where the face had been).
 - **A crash** of FreeCAD: a sketch sized from a projected face, when that face got an edge less.
 - **A hang**: Shell of a tapered box with rounded corners never ended; it takes 1.2 s now (its inside is
   80 877.0 mm3; the formula says 80 877.5).

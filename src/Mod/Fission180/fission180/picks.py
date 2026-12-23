@@ -259,6 +259,23 @@ def watched(obj, also_off=False):
         return False
 
 
+def _own(obj):
+    """A step that finds its picks itself while it is computed (curves.refind, curves.remember)."""
+    return curves.MEMORY in obj.PropertiesList
+
+
+def later(obj, memory):
+    """In the middle of a timeline operation, a step with its own memory (Move, Press Pull, a plane on
+    a face) was computed: True when what it stands on now is not to be remembered yet. FreeCAD had
+    gone by the number: the split of a clamp switched off, and the face its Move pushed was another
+    one from then on, without a word (2026-12-23). Once all has settled: remember_now."""
+    during = _DURING.get(obj.Document.Name)
+    if memory != curves.MEMORY or during is None or obj.Name not in during[0]:
+        return False
+    during[1].add(obj.Name)
+    return True
+
+
 def remember(obj):
     """After a good compute: where the elements `obj` picked are now."""
     during = _DURING.get(obj.Document.Name)
@@ -418,10 +435,12 @@ def operation_begins(doc):
     before = {}
     for obj in _steps_of_bodies(doc):
         try:
-            if watched(obj) and PICKS in obj.PropertiesList:
+            own = _own(obj) and not _off(obj)
+            if own or (watched(obj) and PICKS in obj.PropertiesList):
                 # (a lost one too: a step switched on again had its lost face taken by FreeCAD for
                 # another one of the same number, and nothing knew which it had been)
-                records = {p: r for p, r in _records(obj, each=True).items() if None not in r}
+                records = _records(obj, curves.MEMORY if own else PICKS, each=True)
+                records = {p: r for p, r in records.items() if None not in r}
                 if records:
                     before[obj.Name] = records
         except Exception:
@@ -545,8 +564,12 @@ def remember_now(doc):
     computed.clear()
     for name in names:
         obj = doc.getObject(name)
-        if obj is not None:
+        if obj is None:
+            continue
+        if not _own(obj):
             _remember_picks(obj)
+        elif not {"Invalid", "Error"} & set(obj.State):
+            _note_again(obj, curves.MEMORY, now=True)
 
 
 def _wrong(
@@ -735,13 +758,13 @@ def _call_as_now(obj, prop, memory=PICKS):
         log("%s: its picks are remembered by their old names: %s" % (obj.Label, exc))
 
 
-def _note_again(obj, memory):
+def _note_again(obj, memory, now=False):
     """The places of the picks `memory` holds, as they are now."""
     import json
 
     props = list(json.loads(getattr(obj, memory, "") or "{}"))
     if props and not any(_lost(_picks(obj, p)) for p in props):
-        curves.remember(obj, props, memory=memory)
+        curves.remember(obj, props, memory=memory, now=now)
 
 
 def put_back(doc):
@@ -755,10 +778,11 @@ def put_back(doc):
     changed = False
     for obj in _steps_of_bodies(doc):
         try:
+            own = _own(obj) and not _off(obj)
+            for prop, records in before.get(obj.Name, {}).items() if own or watched(obj) else ():
+                if prop != "ExternalGeometry":  # (read-only: refind projects it again)
+                    changed = _put_right(obj, prop, records) or changed
             if watched(obj):
-                for prop, records in before.get(obj.Name, {}).items():
-                    if prop != "ExternalGeometry":  # (read-only: refind projects it again)
-                        changed = _put_right(obj, prop, records) or changed
                 changed = some_picks.bring_back(obj) or changed
             changed = refind(obj, exact=True) or changed
             changed = _link_again(obj) or changed
@@ -824,7 +848,7 @@ def state_of(doc):
     return tuple(
         (obj.Name, prop, tuple((o.Name, sub) for o, sub in _picks(obj, prop)))
         for obj in _steps_of_bodies(doc)
-        if watched(obj)
+        if watched(obj) or (_own(obj) and not _off(obj))
         for prop in _link_props(obj)
     )
 
