@@ -46,12 +46,37 @@ class _Tab:
             if message == "ViewFit" and canvas is not None:
                 canvas.fit()
                 return True
+            if message in ("Undo", "Redo"):  # (a tool first: a wire's last corner)
+                if canvas is None or not canvas.tool.key("Ctrl+Z" if message == "Undo" else "Ctrl+Y"):
+                    doc = self.document.Document
+                    (doc.undo if message == "Undo" else doc.redo)()
+                return True
+            if message == "Save":
+                from . import versions_ui
+
+                versions_ui.save_design(self.document.Document)
+                return True
+            if message == "SaveAs":
+                Gui.runCommand("Fission180_SaveAs")
+                return True
         except Exception as exc:
             warn("electronics tab: %s" % exc)
         return False
 
     def onHasMsg(self, message):
-        return message == "ViewFit"
+        """What the program's commands ask before they are offered."""
+        try:
+            doc = self.document.Document
+            if message == "Undo":
+                return doc.UndoCount > 0 or self._half_done()
+            if message == "Redo":
+                return doc.RedoCount > 0
+            return message in ("ViewFit", "Save", "SaveAs")
+        except Exception:
+            return False
+
+    def _half_done(self):
+        return bool(getattr(getattr(self.page, "canvas", None), "tool", None) and self.page.canvas.tool.half_done())
 
 
 def _area():
@@ -208,6 +233,15 @@ class _Observer:
                 QtCore.QTimer.singleShot(0, lambda key=key: _close_orphan(key))
         except Exception as exc:
             warn("electronics tabs: %s" % exc)
+
+    def slotUndoDocument(self, doc):
+        try:
+            for key in [key for key in _open if key[0] == doc.Name]:
+                QtCore.QTimer.singleShot(0, lambda key=key: _close_orphan(key))
+        except Exception as exc:
+            warn("electronics tabs: %s" % exc)
+
+    slotRedoDocument = slotUndoDocument
 
     def slotChangedObject(self, obj, prop):
         try:

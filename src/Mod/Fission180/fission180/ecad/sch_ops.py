@@ -762,17 +762,19 @@ def place_fields(design, placed):
     drawn = netlist.drawing(design.schematic, placed)
     x1, y1, x2, y2 = _body(design, placed)
     shown = [one for one in (m.find_field(placed, n) for n in ("Reference", "Value")) if one is not None and not one.hidden]
-    level = 90 if placed.angle in (90, 270) else 0
+
+    def stand(one, across):
+        one.angle, one.style.justify, one.style.vertical = place.symbol_text_for(placed, 0, across, "")
+
     if drawn is not None and drawn.power:
         for one in shown:
             down = all(py <= y1 + (y2 - y1) // 2 for _p, _x, py in place.pins_of(placed, drawn))
             across = placed.angle in (90, 270)
-            one.angle = level
-            one.style.justify = ""
+            stand(one, "")
             if across:
                 left = any(px >= x2 for _p, px, _y in place.pins_of(placed, drawn))
                 one.x, one.y = (x1 - GRID if left else x2 + GRID), placed.y
-                one.style.justify = "right" if left else "left"
+                stand(one, "right" if left else "left")
             else:
                 one.x, one.y = placed.x, (y2 + GRID if down else y1 - GRID)
         return
@@ -787,8 +789,8 @@ def place_fields(design, placed):
     else:
         x, y, justify = x2 + GRID, (y1 + y2) // 2 - step * (len(shown) - 1) // 2, "left"
     for index, one in enumerate(shown):
-        one.x, one.y, one.angle = x, y + index * step, level
-        one.style.justify, one.style.vertical = justify, ""
+        one.x, one.y = x, y + index * step
+        stand(one, justify)
 
 
 def set_value(design, uid, value):
@@ -1057,7 +1059,7 @@ def _turned(design, one, middle, degrees):
     about = lambda x, y: tuple(a + b for a, b in zip(place.apply(matrix, x - middle[0], y - middle[1]), middle))  # noqa: E731
     _apply(design, one, about, lambda a: units.angle(a + degrees), degrees % 180 == 90)
     if isinstance(one, m.SheetSymbol):
-        one.angle = units.angle(one.angle + degrees)
+        one.angle = units.angle(one.angle + (-degrees if one.mirror else degrees))  # (it is turned before it is turned over)
 
 
 def _mirrored(design, one, middle, axis):
@@ -1066,7 +1068,6 @@ def _mirrored(design, one, middle, axis):
     angle = (lambda a: units.angle(180 - a)) if axis == "y" else (lambda a: units.angle(-a))
     _apply(design, one, about, angle, False)
     if isinstance(one, m.SheetSymbol):
-        one.angle = units.angle(-one.angle)
         if not one.mirror:
             one.mirror = axis
         else:
@@ -1413,15 +1414,17 @@ def _text_box(text, x, y, style, angle=0, justify=None):
 def field_boxes(design, one, path=None):
     """[(Field, box)] of the texts that are seen of a symbol, label or sheet box."""
     out = []
-    turned = isinstance(one, m.SheetSymbol) and one.angle in (90, 270)
     for text in getattr(one, "fields", ()):
         if text.hidden or not text.value:
             continue
-        angle = units.angle(text.angle + (90 if turned else 0)) % 180
+        angle, style = units.angle(text.angle) % 180, text.style
+        if isinstance(one, m.SheetSymbol):
+            style = style.copy()
+            angle, style.justify, style.vertical = place.symbol_text(one, text.angle, style.justify, style.vertical)
         value = text.value
         if path and text.name == "Reference" and isinstance(one, m.SheetSymbol):
             value = netlist.reference_of(one, path)
-        out.append((text, _text_box(value, text.x, text.y, text.style, angle)))
+        out.append((text, _text_box(value, text.x, text.y, style, angle)))
     return out
 
 

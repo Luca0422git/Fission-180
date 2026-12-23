@@ -45,10 +45,15 @@ def apply(matrix, x, y):
     return _whole(a * x + c * y + e), _whole(b * x + d * y + f)
 
 
+_FLIP = {"": (1, 1), "x": (1, -1), "y": (-1, 1)}
+
+
 def symbol_matrix(placed):
-    """From the library symbol's frame (y up) to the sheet (y down) for a SheetSymbol."""
-    flip = {"": (1, 0, 0, -1, 0, 0), "x": (1, 0, 0, 1, 0, 0), "y": (-1, 0, 0, -1, 0, 0)}[placed.mirror]
-    return then(flip, turn(placed.angle, placed.x, placed.y))
+    """From the library symbol's frame (y up) to the sheet (y down) for a SheetSymbol: turned first, then turned over
+    (KiCad's order: it matters at 90 and 270 degrees)."""
+    a, b, c, d, _e, _f = turn(placed.angle)
+    across, down = _FLIP[placed.mirror]
+    return (across * a, down * b, -across * c, -down * d, placed.x, placed.y)
 
 
 def pins_of(placed, symbol):
@@ -59,6 +64,32 @@ def pins_of(placed, symbol):
         for pin in symbol.pins
         if pin.unit in (0, placed.unit) and pin.body in (0, placed.body)
     ]
+
+
+def symbol_text(placed, angle, justify="", vertical=""):
+    """How a text of a placed symbol stands on the sheet: (0 or 90, across, up). Its angle and justification are counted from the
+    symbol, so they turn and turn over with it, but it is always written to be read from below or from the right. (Found
+    by asking kicad-cli for pictures of all turns.)"""
+    across, down = _FLIP[placed.mirror]
+    matrix = then(turn(angle + placed.angle), (across, 0, 0, down, 0, 0))
+    along, up = apply(matrix, 1000, 0), apply(matrix, 0, -1000)  # (the way it is written, and its upper side)
+    other = {"left": "right", "right": "left", "top": "bottom", "bottom": "top", "": ""}
+    level = abs(along[0]) >= abs(along[1])
+    if (along[0] < 0) if level else (along[1] > 0):
+        justify = other[justify]
+    if (up[1] > 0) if level else (up[0] > 0):
+        vertical = other[vertical]
+    return (0 if level else 90), justify, vertical
+
+
+def symbol_text_for(placed, angle, justify="", vertical=""):
+    """The other way round: what a text of the symbol needs, to stand so on the sheet."""
+    for turned in (0, 90):
+        for across in dict.fromkeys((justify, {"left": "right", "right": "left"}.get(justify, ""))):
+            for up in dict.fromkeys((vertical, {"top": "bottom", "bottom": "top"}.get(vertical, ""))):
+                if symbol_text(placed, turned, across, up) == (angle, justify, vertical):
+                    return turned, across, up
+    return angle, justify, vertical
 
 
 def footprint_matrix(placed):

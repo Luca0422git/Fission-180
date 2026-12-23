@@ -138,6 +138,8 @@ def c_undo():
     h.check("C3 its making is an undo step", names[:1] == ["New Electronics Design"], names)
     Gui.runCommand("Std_Undo")
     h.settle()
+    there = [o.Name for o in state["doc"].Objects if getattr(o, "Fission180Type", "") == "ElecDesign"]
+    h.check("C3 Undo took it away", not there, (there, state["doc"].UndoNames[:2], list(_tabs()._open)))
 
 
 c_undo.done = lambda: "Lamp Schematic" not in titles()
