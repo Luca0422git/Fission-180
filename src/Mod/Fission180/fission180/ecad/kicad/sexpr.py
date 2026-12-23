@@ -11,6 +11,8 @@ from ..units import nm as _nm
 _TOKEN = re.compile(r'[()]|"((?:[^"\\]|\\.)*)"|[^\s()"]+', re.S)
 _ESCAPES = {"n": "\n", "r": "\r", "t": "\t", "\\": "\\", '"': '"'}
 _ESCAPE = re.compile(r"\\(.)", re.S)
+_DEEPEST = 200  # brackets in brackets: KiCad's files have about 12
+_FARTHEST = 1e6  # mm: a kilometre; KiCad itself ends at 214 m
 _WORD = re.compile(r"[A-Za-z0-9_+\-.*&%/]+\Z")
 
 
@@ -38,6 +40,8 @@ def parse_all(text):
         token = match.group()
         first = token[0]
         if first == "(":
+            if len(stack) >= _DEEPEST:
+                raise SexprError("not one of KiCad's files: more than %d ( inside each other" % _DEEPEST)
             stack.append(now)
             now = []
         elif first == ")":
@@ -97,7 +101,9 @@ def _write(node, indent, out):
             out.append("\n%s\t%s" % (pad, atom(one)))
         else:
             inside.append(atom(one))
-    if lines:
+    if node[0] == "data" and len(inside) > 2:  # a picture or an embedded file: lines of base64
+        out.append(("\n%s\t" % pad).join([" ".join(inside[:2])] + inside[2:]) + "\n%s)" % pad)
+    elif lines:
         out.append("\n%s)" % pad)
     else:
         out.append(" ".join(inside) + ")")
@@ -129,6 +135,13 @@ def values(node):
     return [x for x in node[1:] if not isinstance(x, list)]
 
 
+def word(node, index=1):
+    """The text at that place of the node, as a plain str. Raises SexprError where there is none."""
+    if len(node) <= index or isinstance(node[index], list):
+        raise SexprError("a value is missing in (%s ...)" % name(node))
+    return str(node[index])
+
+
 def value(node, key, default=None):
     """The first value of the child `key`: (width 0.5) -> "0.5"."""
     found = child(node, key)
@@ -149,12 +162,15 @@ def num(text):
 
 def nm(text):
     """A length of the file (mm) in nanometres."""
-    return _nm(text)
+    value = float(text)
+    if not -_FARTHEST <= value <= _FARTHEST:  # (also what is no number)
+        raise SexprError("%s mm is no length" % text)
+    return _nm(value)
 
 
 def point(node):
     """(at 1 2 90) -> (1000000, 2000000)."""
-    return _nm(node[1]), _nm(node[2])
+    return nm(node[1]), nm(node[2])
 
 
 # -- making one

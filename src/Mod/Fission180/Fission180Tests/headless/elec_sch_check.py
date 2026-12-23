@@ -1,0 +1,452 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""The schematic editor (electronics_sch_ui.py, _tools, _panels, _draw) without a screen: a page on a design of a document that has
+no window, driven by the mouse and the keys of its canvas. Run with FreeCAD's own Python by unit/test_ecad_canvas_qt.py."""
+
+import os
+import sys
+import unittest
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+for _place in (os.path.join(sys.prefix, "lib"),):
+    if _place not in sys.path:
+        sys.path.insert(0, _place)
+
+import FreeCAD as App  # noqa: E402
+import FreeCADGui  # noqa: E402,F401
+
+from fission180.compat import QtCore, QtWidgets  # noqa: E402
+
+APP = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+
+from fission180 import electronics, electronics_probe  # noqa: E402
+from fission180 import electronics_sch_tools as tools  # noqa: E402
+from fission180 import electronics_sch_ui as ui  # noqa: E402
+from fission180.ecad import model as m  # noqa: E402
+from fission180.ecad import netlist, sch_ops  # noqa: E402
+
+G = 2_540_000
+
+
+class Case(unittest.TestCase):
+    def setUp(self):
+        self.doc = App.newDocument("SchCheck")
+        self.doc.UndoMode = 1
+        self.obj = electronics.create(self.doc, "Lamp")
+        self.page = ui.SchematicPage(self.obj)
+        self.page.resize(1400, 900)
+        self.canvas = self.page.canvas
+        self.canvas.fit()
+
+    def tearDown(self):
+        self.page.closing()
+        self.page.deleteLater()
+        App.closeDocument(self.doc.Name)
+        APP.processEvents()
+
+    @property
+    def sheet(self):
+        return sch_ops.sheet_of(self.page.design, self.page.sheet)
+
+    def nets(self):
+        """{(part, pin): net} with only what is connected."""
+        return {pad: net for pad, net in self.page.nets.pads.items() if not net.startswith("unconnected-")}
+
+    def pin(self, name, number):
+        _file, x, y = sch_ops.pin_place(self.page.design, name, number)
+        return x, y
+
+    def put(self, name, x, y, angle=0):
+        self.page.place_component(name, angle=angle)
+        self.canvas.click(x * G, y * G)
+        self.canvas.cancel()
+        return next(reversed(self.sheet.symbols))
+
+    def lamp(self):
+        """J1 - R1 - D1 in a row, no net yet."""
+        self.put("Pin header 1x02", 20, 20)
+        self.put("Resistor 0805", 30, 15, 90)
+        self.put("LED 0805", 40, 15, 180)
+
+    def wire(self, *points):
+        self.page.net()
+        for point in points:
+            self.canvas.click(*point)
+
+
+class Placing(Case):
+    def test_one_after_the_other_until_esc(self):
+        self.page.place_component("Resistor 0805")
+        for x in (10, 20, 30):
+            self.canvas.click(x * G, 10 * G)
+        self.assertEqual([netlist.reference_of(one, self.page.path) for one in self.sheet.symbols], ["R1", "R2", "R3"])
+        for one in self.sheet.symbols:
+            for _pin, x, y in sch_ops.pin_places(self.page.design, one):
+                self.assertEqual((x % 1_270_000, y % 1_270_000), (0, 0))
+        self.canvas.cancel()
+        self.assertIs(self.canvas.tool, self.canvas.idle)
+        self.assertEqual(self.doc.UndoCount, 4)  # the design itself and three parts
+        self.doc.undo()
+        APP.processEvents()
+        self.assertEqual(len(self.sheet.symbols), 2)
+        self.assertEqual(len([key for key in self.canvas.scene.keys if isinstance(key, str)]), 2)
+
+    def test_turned_on_the_pointer(self):
+        tool = self.page.place_component("Resistor 0805")
+        tool.move(10 * G, 10 * G)
+        tool.right(10 * G, 10 * G)
+        self.assertEqual(tool.angle, 90)
+        tool.middle(0, 0)
+        self.assertEqual(tool.flipped, "y")
+        self.canvas.click(10 * G, 10 * G)
+        one = self.sheet.symbols[0]
+        self.assertEqual((one.angle, one.mirror), (90, "y"))
+
+    def test_every_part_of_the_library_hangs_on_the_pointer(self):
+        from fission180.ecad import parts
+
+        for part in parts.library().parts:
+            tool = tools.PlaceTool(self.page, part)
+            self.assertTrue(tool.items, part.name)
+        for symbol in parts.library().symbols:
+            self.assertTrue(tools.PlaceTool(self.page, symbol).items, symbol.name)
+
+
+class Nets(Case):
+    def test_the_lamp(self):
+        self.lamp()
+        self.wire(self.pin("J1", 1), self.pin("R1", 1))
+        self.assertEqual(self.canvas.tool.points, [])  # a pin ends it, the tool waits for the next one
+        self.canvas.click(*self.pin("R1", 2))
+        self.canvas.click(*self.pin("D1", 2))
+        self.canvas.click(*self.pin("D1", 1))
+        self.canvas.click(*self.pin("J1", 2))
+        self.canvas.cancel()
+        nets = self.nets()
+        self.assertEqual(nets[("J1", "1")], nets[("R1", "1")])
+        self.assertEqual(nets[("R1", "2")], nets[("D1", "2")])
+        self.assertEqual(nets[("D1", "1")], nets[("J1", "2")])
+        self.assertEqual(len(set(nets.values())), 3)
+        for wire in self.sheet.wires:  # right angles only
+            (x1, y1), (x2, y2) = wire.points
+            self.assertTrue(x1 == x2 or y1 == y2)
+
+    def test_corners_back_and_the_open_end(self):
+        self.page.net()
+        tool = self.canvas.tool
+        self.canvas.click(10 * G, 10 * G)
+        self.canvas.click(20 * G, 10 * G)
+        self.canvas.click(20 * G, 20 * G)
+        self.assertEqual(tool.points, [(10 * G, 10 * G), (20 * G, 10 * G), (20 * G, 20 * G)])
+        self.assertTrue(tool.half_done())
+        tool.key("Ctrl+Z")
+        self.assertEqual(len(tool.points), 2)
+        self.assertEqual(self.sheet.wires, [])
+        tool.move(30 * G, 15 * G)
+        before = tool.chain
+        tool.right(0, 0)
+        self.assertNotEqual(before, tool.chain)
+        tool.double(20 * G, 10 * G)
+        self.assertEqual(len(self.sheet.wires), 1)
+
+    def test_a_net_that_ends_on_a_net_gets_a_dot(self):
+        self.wire((10 * G, 10 * G), (30 * G, 10 * G))
+        self.canvas.key("Enter")
+        self.canvas.cancel()
+        self.wire((20 * G, 20 * G), (20 * G, 10 * G))
+        self.assertEqual([(one.x, one.y) for one in self.sheet.junctions], [(20 * G, 10 * G)])
+
+    def test_two_named_nets_ask_which_name_stays(self):
+        page = self.page
+        page.do("t", sch_ops.wire, [(10 * G, 10 * G), (20 * G, 10 * G)], page.sheet)
+        page.do("t", sch_ops.wire, [(30 * G, 10 * G), (40 * G, 10 * G)], page.sheet)
+        page.do("t", sch_ops.label, "RED", 10 * G, 10 * G, page.sheet)
+        page.do("t", sch_ops.label, "BLUE", 40 * G, 10 * G, page.sheet)
+        self.wire((20 * G, 10 * G), (30 * G, 10 * G))
+        self.assertEqual(page.strip.choices, ["RED", "BLUE", "Both"])
+        page.strip.take("BLUE")
+        self.assertEqual({one.text for one in self.sheet.labels}, {"BLUE"})
+        self.assertTrue(page.strip.isHidden())
+
+
+class Changing(Case):
+    def test_moving_takes_the_nets_along_and_is_one_step(self):
+        self.lamp()
+        self.wire(self.pin("J1", 1), self.pin("R1", 1))
+        self.canvas.cancel()
+        before, count = self.nets(), self.doc.UndoCount
+        one = sch_ops.symbol_called(self.page.design, "R1")[0][2]
+        at = (one.x, one.y)
+        self.canvas.choose([one.uid])
+        self.canvas.move(*at)
+        self.page.move_chosen()  # (it hangs on the pointer at once)
+        self.canvas.click(at[0] + 3 * G, at[1] + 4 * G)
+        self.canvas.cancel()
+        one = sch_ops.symbol_called(self.page.design, "R1")[0][2]
+        self.assertEqual((one.x, one.y), (at[0] + 3 * G, at[1] + 4 * G))
+        self.assertEqual(self.nets(), before)
+        self.assertEqual(self.doc.UndoCount, count + 1)
+
+    def test_arrows_turn_delete_copy(self):
+        self.lamp()
+        one = self.sheet.symbols[1]
+        x = one.x
+        self.canvas.choose([one.uid])
+        self.page._key("Right")
+        self.assertEqual(self.sheet.symbols[1].x, x + G)
+        self.page._key("Space")
+        self.assertEqual(self.sheet.symbols[1].angle, 180)
+        self.page.mirror()
+        self.assertEqual(self.sheet.symbols[1].mirror, "y")
+        self.assertTrue(self.page._key("Ctrl+C"))
+        self.assertTrue(self.page._key("Ctrl+V"))
+        self.canvas.click(60 * G, 40 * G)
+        self.assertEqual([netlist.reference_of(s, self.page.path) for s in self.sheet.symbols], ["J1", "R1", "D1", "R2"])
+        self.assertEqual(self.canvas.selection, [self.sheet.symbols[3].uid])
+        self.page._key("Del")
+        self.assertEqual(len(self.sheet.symbols), 3)
+        self.assertEqual(self.canvas.selection, [])
+
+    def test_a_chosen_text_is_hidden_not_deleted(self):
+        self.lamp()
+        one = self.sheet.symbols[1]
+        self.canvas.choose([("field", one.uid, "Value")])
+        self.page.delete()
+        self.assertTrue(m.find_field(self.sheet.symbols[1], "Value").hidden)
+        self.assertEqual(len(self.sheet.symbols), 3)
+
+    def test_value_in_place(self):
+        self.lamp()
+        one = self.sheet.symbols[1]
+        self.canvas.choose([one.uid])
+        box = self.page.value_it()
+        self.assertEqual(box.text(), "10k")
+        box.setText("330")
+        box.take()
+        self.assertEqual(m.field_value(self.sheet.symbols[1], "Value"), "330")
+
+    def test_a_refused_name_keeps_the_box_open(self):
+        self.lamp()
+        one = self.sheet.symbols[1]
+        box = self.page.edit_field(one.uid, "Reference")
+        box.setText("J1")
+        box.take()
+        self.assertEqual(netlist.reference_of(self.sheet.symbols[1], self.page.path), "R1")
+
+    def test_name_a_net(self):
+        self.lamp()
+        self.wire(self.pin("J1", 1), self.pin("R1", 1))
+        self.canvas.cancel()
+        box = self.page.edit_name(self.sheet.wires[0].uid)
+        box.setText("VIN")
+        box.take()
+        self.assertEqual(self.nets()[("J1", "1")], "VIN")
+        self.assertEqual([(one.kind, one.text) for one in self.sheet.labels], [("global", "VIN")])
+
+    def test_marks_labels_shapes(self):
+        self.lamp()
+        self.page.no_connect()
+        self.canvas.click(*self.pin("J1", 2))
+        self.assertEqual([(one.x, one.y) for one in self.sheet.no_connects], [self.pin("J1", 2)])
+        self.canvas.click(*self.pin("J1", 2))
+        self.assertEqual(self.sheet.no_connects, [])
+        self.canvas.click(50 * G, 50 * G)
+        self.assertEqual(self.sheet.no_connects, [])
+        for kind, points in (("rect", 2), ("circle", 2), ("arc", 3)):
+            self.page.shape(kind)
+            for n in range(points):
+                self.canvas.click((60 + 4 * n) * G, (40 + 2 * n * n) * G)
+        self.assertEqual([one.kind for one in self.sheet.graphics], ["rect", "circle", "arc"])
+        self.page.shape("line")
+        self.canvas.click(5 * G, 40 * G)
+        self.canvas.click(9 * G, 40 * G)
+        self.canvas.tool.key("Enter")
+        self.assertEqual(self.sheet.graphics[-1].kind, "polyline")
+        self.page.start_label()
+        self.canvas.click(*self.pin("R1", 2))
+        box = self.canvas.box
+        box.setText("LED_A")
+        box.take()
+        self.assertEqual(self.nets().get(("R1", "2")), "LED_A")
+
+    def test_align(self):
+        for x, y in ((10, 10), (20, 12), (30, 15)):
+            self.put("Resistor 0805", x, y)
+        self.page.align_to([one.uid for one in self.sheet.symbols], "top")
+        self.assertEqual(len({one.y for one in self.sheet.symbols}), 1)
+
+    def test_replace_keeps_the_place_the_name_and_the_nets(self):
+        self.lamp()
+        self.wire(self.pin("J1", 1), self.pin("R1", 1))
+        self.canvas.cancel()
+        self.page.do("Value", sch_ops.set_field, self.sheet.symbols[1].uid, "Value", "47")
+        before = self.nets()
+        self.canvas.choose([self.sheet.symbols[1].uid])
+        self.page.replace()
+        self.assertTrue(self.page.place_panel.choose("Resistor 0603") or self._all_closed("Resistor 0603"))
+        self.page.place_panel.place()
+        one = sch_ops.symbol_called(self.page.design, "R1")[0][2]
+        self.assertIn("0603", m.field_value(one, "Footprint"))
+        self.assertEqual(m.field_value(one, "Value"), "47")
+        self.assertEqual(self.nets(), before)
+
+    def _all_closed(self, name):
+        panel = self.page.place_panel
+        panel.search.setText(name)
+        panel.fill()
+        return panel.choose(name)
+
+    def test_breakouts(self):
+        self.lamp()
+        self.page.do("t", sch_ops.net_breakout, self.sheet.symbols[1].uid, self.page.sheet)
+        self.assertEqual({one.text for one in self.sheet.labels}, {"R1_1", "R1_2"})
+        self.assertEqual(self.nets()[("R1", "1")], "R1_1")
+        self.page.do("t", sch_ops.wire, [(50 * G, 10 * G), (50 * G, 30 * G)], self.page.sheet, bus=True)
+        self.page.do("t", sch_ops.label, "D[0..3]", 50 * G, 10 * G, self.page.sheet)
+        bus = next(one for one in self.sheet.wires if one.bus)
+        self.page.do("t", sch_ops.bus_breakout, bus.uid, 50 * G, 14 * G, self.page.path)
+        self.assertEqual(len(self.sheet.entries), 4)
+        names = {self.page.net_name(one.uid) for one in self.sheet.wires if not one.bus}
+        self.assertTrue({"D0", "D1", "D2", "D3"} <= names, names)
+
+
+class Sheets(Case):
+    def test_new_enter_rename_delete(self):
+        self.lamp()
+        self.page.new_sheet()
+        self.assertEqual(self.page.sheets_bar.tabs.count(), 2)
+        self.assertEqual(self.page.sheets_bar.tabs.currentIndex(), 1)
+        self.put("Resistor 0805", 10, 10)
+        self.assertEqual(sorted(self.page.nets.parts), ["D1", "J1", "R1", "R2"])
+        self.assertIsNone(self.page.rename_sheet(self.page.path, "Power"))
+        self.assertEqual(self.page.sheets_bar.tabs.tabText(1), "Power")
+        path = self.page.path
+        self.page.show_sheet(self.page.design.schematic.root)
+        self.assertEqual(len(self.sheet.sheets), 1)
+        self.page._opened(self.sheet.sheets[0].uid)
+        self.assertEqual(self.page.path, path)
+        self.page.delete_sheet(path)
+        self.assertEqual(self.page.sheets_bar.tabs.count(), 1)
+        self.assertEqual(sorted(self.page.nets.parts), ["D1", "J1", "R1"])
+        self.doc.undo()
+        APP.processEvents()
+        self.page.refresh()
+        self.assertEqual(self.page.sheets_bar.tabs.count(), 2)
+
+    def test_a_port_goes_to_the_box(self):
+        self.page.new_sheet("Filter")
+        self.page.port()
+        self.canvas.click(10 * G, 10 * G)
+        self.canvas.box.setText("OUT")
+        self.canvas.box.take()
+        box = self.page.design.schematic.top.sheets[0]
+        self.assertEqual([pin.text for pin in box.pins], ["OUT"])
+
+
+class Panels(Case):
+    def test_place_panel(self):
+        panel = self.page.place_panel
+        panel.search.setText("led 0805")
+        panel.fill()
+        self.assertEqual(panel.part.name.split()[0], "LED")
+        self.assertIsNotNone(panel.symbol.scene)
+        self.assertIsNotNone(panel.footprint.scene)
+        panel.place()
+        self.assertIsInstance(self.canvas.tool, tools.PlaceTool)
+        panel.search.setText("nothing like this")
+        panel.fill()
+        self.assertFalse(panel.button.isEnabled())
+        self.assertIn("Nothing found", panel.words.text())
+
+    def test_inspector(self):
+        self.lamp()
+        panel = self.page.inspector
+        self.canvas.choose([one.uid for one in self.sheet.symbols[1:]])
+        self.assertEqual(panel.rows["Value"].placeholderText(), "(several)")
+        self.assertNotIn("Name", panel.rows)
+        panel.rows["Value"].setText("X")
+        panel.rows["Value"].editingFinished.emit()
+        APP.processEvents()
+        self.assertEqual([m.field_value(one, "Value") for one in self.sheet.symbols[1:]], ["X", "X"])
+        self.canvas.choose([self.sheet.symbols[1].uid])
+        panel.rows["Fitted"].click()
+        APP.processEvents()
+        self.assertFalse(self.sheet.symbols[1].fitted)
+        table = panel.rows["Attributes"]
+        table.item(table.rowCount() - 1, 0).setText("MPN")
+        table.item(table.rowCount() - 1, 1).setText("RC0805")
+        APP.processEvents()
+        self.assertEqual(m.field_value(self.sheet.symbols[1], "MPN"), "RC0805")
+        self.assertIn("not connected", panel.rows["Pins"].text())
+        self.canvas.choose([])
+        self.assertIn("Paper", panel.rows)
+
+    def test_find(self):
+        self.lamp()
+        self.page.new_sheet()
+        find = self.page.finder
+        self.assertTrue(find.go("part", "R1"))
+        self.assertEqual(self.page.sheet, self.page.design.schematic.root)
+        self.assertEqual(self.canvas.selection, [self.sheet.symbols[1].uid])
+        find.refresh(True)
+        self.assertEqual(find.table.topLevelItemCount(), 3)
+
+    def test_cross_probe(self):
+        self.lamp()
+        heard = []
+        hear = lambda obj, source, chosen: heard.append((source, chosen))  # noqa: E731
+        electronics_probe.hear(hear)
+        try:
+            one = self.sheet.symbols[1]
+            self.canvas.choose([one.uid])
+            self.assertEqual((heard[-1][0], list(heard[-1][1].parts)), ("schematic", ["/" + one.uid]))
+            self.canvas.choose([])
+            electronics_probe.say(self.obj, "board", ["/" + one.uid])
+            self.assertIn((one.uid, "probe"), self.page._probe_keys())
+        finally:
+            electronics_probe.deaf(hear)
+
+    def test_every_command(self):
+        """Each command starts on an empty sheet and on one with parts, and Esc leaves it."""
+        self.lamp()
+        for chosen in ([], [self.sheet.symbols[1].uid]):
+            for name, command in ui.COMMANDS.items():
+                if name in ("Fission180_ElecSchAlign", "Fission180_ElecSchGrid"):  # (they open a menu)
+                    continue
+                with self.subTest(name, chosen=len(chosen)):
+                    self.canvas.choose([key for key in chosen if self.page.thing(key) is not None])
+                    getattr(self.page, command.method)(*command.args)
+                    self.canvas.cancel()
+                    self.canvas.stop()
+
+    def test_the_menu(self):
+        self.lamp()
+        for keys in ([], [self.sheet.symbols[0].uid], [("field", self.sheet.symbols[0].uid, "Value")]):
+            self.canvas.choose(keys)
+            entries = self.page._menu(0, 0, keys)
+            self.assertTrue(any(entry for entry in entries))
+
+
+class Drawing(Case):
+    def test_every_symbol_has_a_picture(self):
+        from fission180 import electronics_sch_draw as sch_draw
+        from fission180.ecad import parts
+
+        for one in parts.library().symbols:
+            scene = sch_draw.symbol_scene(sch_ops.flat(one, parts.library()))
+            self.assertIsNotNone(scene.bounds(), one.name)
+
+    def test_a_trial_leaves_the_design_alone(self):
+        self.lamp()
+        before = self.sheet.to_dict()
+        tool = tools.MoveTool(self.page, [self.sheet.symbols[1].uid])
+        tool._take(0, 0)
+        tool.move(5 * G, 5 * G)
+        tool._show()
+        tool.right(0, 0)
+        tool.middle(0, 0)
+        self.assertEqual(self.sheet.to_dict(), before)
+        tool.stop()
+
+
+if __name__ == "__main__":
+    unittest.main()
