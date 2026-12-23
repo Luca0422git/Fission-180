@@ -82,6 +82,10 @@ class KernelGaveUp(ShellError):
     """OpenCASCADE's thick solid raised an error for this wall (no result at all)."""
 
 
+class FormFolds(ShellError):
+    """A finished form that has no such wall (form_shell): its own words, nothing else is tried."""
+
+
 SHARP_UNSHELLED = (
     "Sharp corners cannot be built here: FreeCAD's geometry kernel gives the part back "
     "unshelled. Choose Shell Type Rounded."
@@ -156,6 +160,10 @@ def _native_breaks(shape, names, options):
         return _BREAKS[key]
     try:
         faces = [shape.getElement(n.lstrip("?")) for n in names]
+        plan = _form_plan(solid, faces, opts)
+        if plan is not None and plan.fades:
+            _BREAKS[key] = True  # (a crease that runs out: see form_shell)
+            return True
         if collapse(_kept(solid, faces), offset) is not None or (
             offset < 0 and _small_rounds(solid, faces, -offset)
         ):
@@ -373,7 +381,7 @@ def _refuse_collapse(faces, offset, what):
         raise ShellError(as_thick_as_rounds(what, abs(offset), found[2]))
 
 
-def _thick(solid, faces, offset, join, what):
+def _thick(solid, faces, offset, join, what, first=False):
     if offset < 0:
         # A wall at least as thick as a round: the round's offset collapses (OpenCASCADE then
         # loops, crashes or turns the wall inside out); Fusion gives the inside a sharp corner
@@ -408,7 +416,7 @@ def _thick(solid, faces, offset, join, what):
                     result = other
         except Exception:
             pass
-    if result is None or not _sound(result, solid, offset) or _unchanged(solid, result):
+    if not first and (result is None or not _sound(result, solid, offset) or _unchanged(solid, result)):
         # OpenCASCADE's thick solid gives up where the opening meets a round smoothly (a box
         # with rounded top edges, open at the bottom or the top: the everyday enclosure).
         # The same walls are cut out of the part another way where that is exact (_rim; an
@@ -1449,19 +1457,21 @@ def _moved(point, normal, depth):
     return Part.Vertex(point + normal * depth)
 
 
-def _offset(solid, offset, join, what):
+def _offset(solid, offset, join, what, first=False):
     if offset < 0 and _small_rounds(solid, [], -offset):
         # (rounds no larger than the wall: the inside of the part without them; see
         # _without_rounds)
         plain = _plain(solid, -offset)
         if plain is not None:
-            return _offset(plain, offset, join, what)
+            return _offset(plain, offset, join, what, first)
     _refuse_collapse(solid.Faces, offset, what)  # (before OpenCASCADE: see collapse)
     try:
         return _offset_kernel(solid, offset, join, what)
     except Unshelled:
         raise
     except ShellError:
+        if first:
+            raise
         # where OpenCASCADE gives up: sharp outside corners over rounds, or an inside just
         # under the rounds' size (see _sharp_outward, _inward_rerounded)
         if offset > 0 and join == 2:
@@ -2057,6 +2067,8 @@ def _built(shape, names, opts, inside, outside, tags, explain):
         _SOUND_WALLS.insert(0, (shape, inside, outside, walls.Volume))
         del _SOUND_WALLS[SOUND_KEPT:]
         return walls
+    except FormFolds:
+        raise
     except Unshelled:
         if not explain:
             raise
@@ -2150,7 +2162,40 @@ def _no_thickness_works(shape, solid, faces, names, opts, join):
         raise ShellError(KERNEL_CANNOT % thinnest)
 
 
+def _form_plan(solid, faces, opts):
+    """form_shell's Plan when `solid` is a finished form (None: any other part)."""
+    if not _curved(solid):
+        return None
+    from . import form_shell
+
+    inside, outside = thicknesses(opts)
+    return form_shell.plan(solid, faces, inside, outside, _join(opts) != 2)
+
+
 def _walls(shape, solid, faces, names, opts, join, tags, explain=True):
+    """The shell. A finished form that OpenCASCADE does not offset gets walls made from its own cage."""
+    plan = _form_plan(solid, faces, opts)
+    if plan is None:
+        return _cut_walls(shape, solid, faces, names, opts, join, tags, explain)
+    if not plan.fades:
+        try:
+            return _cut_walls(shape, solid, faces, names, opts, join, tags, False, True)
+        except ShellError:
+            pass
+    why = plan.folds()
+    if why:
+        raise FormFolds(why)
+    inside, outside = thicknesses(opts)
+    try:
+        made = plan.make(tags)
+    except Exception as exc:
+        raise FormFolds("The walls of this form could not be made: %s" % exc)
+    _check(solid, made, inside, outside)
+    return made
+
+
+def _cut_walls(shape, solid, faces, names, opts, join, tags, explain=True, first=False):
+    """The shell from OpenCASCADE's offset. first: only its own two ways, not the ones round about."""
     inside, outside = thicknesses(opts)
     kept = None  # the faces that stay, when the result's wall thickness is still to be measured
     solid_box = None
@@ -2158,9 +2203,9 @@ def _walls(shape, solid, faces, names, opts, join, tags, explain=True):
         kept = _kept(solid, faces)
         walls = []
         if inside > 0:
-            walls.append(_thick(solid, faces, -inside, join, "inside"))
+            walls.append(_thick(solid, faces, -inside, join, "inside", first))
         if outside > 0:
-            walls.append(_thick(solid, faces, outside, join, "outside"))
+            walls.append(_thick(solid, faces, outside, join, "outside", first))
         result = walls[0]
         if len(walls) == 2:
             # Each wall checked as the shell of its own direction is: joined, the other wall
@@ -2182,8 +2227,8 @@ def _walls(shape, solid, faces, names, opts, join, tags, explain=True):
             except Exception:
                 raise ShellError("The inside and outside walls could not be joined here.")
     else:
-        inner = _offset(solid, -inside, join, "inside") if inside > 0 else solid
-        outer = _offset(solid, outside, join, "outside") if outside > 0 else solid
+        inner = _offset(solid, -inside, join, "inside", first) if inside > 0 else solid
+        outer = _offset(solid, outside, join, "outside", first) if outside > 0 else solid
         if inside > 0 and not _inside_box(_box(inner), _box(solid), 0.0):
             raise ShellError(too_thick("inside", inside))
         if inside > 0 and outside > 0:

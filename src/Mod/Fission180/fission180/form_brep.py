@@ -58,9 +58,9 @@ def _knots(t, end=4):
 
 
 class Builder:
-    def __init__(self, cage, levels=fp.LEVELS):
+    def __init__(self, cage, levels=fp.LEVELS, longest=fp.LONGEST):
         self.surface = fp.Surface(cage, levels)
-        self.layout = fp.Layout(self.surface)
+        self.layout = fp.Layout(self.surface, longest)
         self.text = Text()
         self._vertices, self._edges = {}, []
         self.faces = self._faces()

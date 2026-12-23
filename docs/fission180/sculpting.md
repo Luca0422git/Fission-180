@@ -61,7 +61,7 @@ bumpy, and each bump has to be smoothed by hand.
 - **"... has nothing to work on"** in the timeline: the form before that step crosses itself. Put the form right, not the step.
 - **"Reduced Star does not come out the same on every side"** (Fill Hole on a round form with circular symmetry):
   choose *Fill Star* or *Collapse*.
-- **Shell says the wall does not fit, and names the largest that does**: somewhere the form bends more tightly than the
+- **Shell says the wall does not go here, and names the thickest that does**: somewhere the form bends more tightly than the
   wall is thick. Take a thinner wall, or make that bend wider. Do the Shell **before** small roundings and
   holes; that way round it nearly always works.
 

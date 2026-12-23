@@ -675,8 +675,8 @@ class Layout:
     outlines, each a list of (chain number, along: the chain's own way or against it). chains: rows
     of sides. region_of: for each four-cornered face its region."""
 
-    def __init__(self, surface):
-        self.s, q = surface, surface.quads
+    def __init__(self, surface, longest=LONGEST):
+        self.s, q, self.longest = surface, surface.quads, longest
         count = len(q.faces)
         self.region_of = np.full(count, -1)
         self.regions = []
@@ -761,7 +761,7 @@ class Layout:
 
     def _widen(self, rows, way, end, seed):
         """One more row (way "v") or column ("u") at the far end or the near one, when it goes."""
-        if way in self._capped or (len(rows) if way == "v" else len(rows[0])) >= LONGEST:
+        if way in self._capped or (len(rows) if way == "v" else len(rows[0])) >= self.longest:
             return False
         s, q = self.s, self.s.quads
         if way == "v":
