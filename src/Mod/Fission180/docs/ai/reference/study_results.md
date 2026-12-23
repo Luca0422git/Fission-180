@@ -178,7 +178,7 @@ The temperatures go from 74.89 °C to 80 °C. 3.39 W go in, and leave again thro
 "bodies":{"Body1":{"conductivity":50,"heat_flux_max":10.377300000000808,"material":"Steel-Generic","name":"Body","temperature_max":80,"temperature_min":74.894}},
 "mesh":{"elements":528,"largest":13.167346157534286,"mesher":"gmsh","nodes":1137,"order":"parabolic","over_limit":0,"size":7.280109889280518,"smallest":4.296612122541806,"worst_aspect":5.295692544936329},
 "notes":[],
-"solve_seconds":0.4}
+"solve_seconds":0.3}
 ```
 
 ## Example 4: a Thermal study solved with heat over time: when it gets to 60 °C
