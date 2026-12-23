@@ -262,6 +262,24 @@ def _strokes(text, style, x, y, angle):
             for chain in stroke_font.strokes(text, style, x, y, angle) if chain]
 
 
+def letters(one, text, style, x, y, angle):
+    """The shapes of a Graphic's or Field's text where it is written: its strokes; what is left of the box that a
+    "knockout" text is cut out of; the file's own outlines of a font that is not known here."""
+    from . import drawings, poly  # (they need this module's neighbours)
+
+    outlines = getattr(one, "shape", None)
+    if style.face and outlines is not None and outlines.polygons and outlines.text == text and not one.knockout:
+        if (outlines.angle - angle) % 360 == 0:
+            return [geom.area([[(px + x, py + y) for px, py in ring] for ring in polygon]) for polygon in outlines.polygons]
+    if not getattr(one, "knockout", False):
+        return _strokes(text, style, x, y, angle)
+    box = drawings.knockout_box(text, style, x, y, angle)
+    if not box:
+        return []
+    ink = poly.union([poly.grown_chain(shape, outside=False) for shape in _strokes(text, style, x, y, angle)])
+    return [geom.area(polygon) for polygon in poly.difference([[box]], ink)]
+
+
 def _text_shapes(one, matrix, text):
     from .model import TextStyle
 
@@ -271,8 +289,8 @@ def _text_shapes(one, matrix, text):
         return []
     angle = one.angle + (_turn_of(matrix) if matrix is not None else 0)
     if one.kind == "text" or len(points) < 2:
-        return _strokes(text, style, points[0][0], points[0][1], angle)
-    return _strokes(text, style, (points[0][0] + points[1][0]) // 2, (points[0][1] + points[1][1]) // 2, angle)
+        return letters(one, text, style, points[0][0], points[0][1], angle)
+    return letters(one, text, style, (points[0][0] + points[1][0]) // 2, (points[0][1] + points[1][1]) // 2, angle)
 
 
 def _turn_of(matrix):
@@ -422,7 +440,7 @@ def of_field(one, footprint, matrix, board=None, uid=None):
         text = "%s: %s" % (one.name, text)
     return [
         Item(uid or one.uid, "", "text", shape, footprint, one, one.layer)
-        for shape in _strokes(text, one.style, x, y, upright(angle) if one.upright else angle)
+        for shape in letters(one, text, one.style, x, y, upright(angle) if one.upright else angle)
     ]
 
 
