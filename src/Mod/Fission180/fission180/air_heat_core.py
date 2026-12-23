@@ -94,21 +94,29 @@ class Heat:
             both = sp_.air & (ac.shifted(kind, s[e], ac.SOLID) == ac.AIR)
             self.g.append(ac.face_weights(c, f, s[e], sp_.air, both))
 
-    def conductances(self, k_air=None):
-        """W/K through every upper face. k_air: the air's conductivity per cell with turbulence."""
+    def conductances(self, turbulence=None):
+        """W/K through every upper face, with what the turbulence adds in the air and at the walls."""
         sp_, s = self.space, self.space.s
         self.spread = []
+        inside = sp_.air | self.body
         for a in range(3):
-            k = self.k[a] if k_air is None else np.where(sp_.air, k_air, self.k[a])
             w = sp_.full(a, sp_.w1)
-            inside = sp_.air | self.body
-            with np.errstate(divide="ignore"):
-                half = np.where(inside, 0.5 * w / np.maximum(k, 1e-30), self.outer[a])
-            r = half + ac.shifted(half, s[a], NOTHING)
+            half = np.where(inside, 0.5 * w / np.maximum(self.k[a], 1e-30), self.outer[a])
+            next_ = ac.shifted(sp_.air, s[a], False)
+            if turbulence is None:
+                r = half + ac.shifted(half, s[a], NOTHING)
+            else:
+                more = 1.0 + turbulence.nut * self.capacity / ac.PRANDTL_T / self.air.conductivity
+                core = np.where(sp_.air, half / more, half)
+                wall = np.where(sp_.air, half / np.maximum(turbulence.heat[a], 1e-30), half)
+                r = np.where(
+                    sp_.air & next_,
+                    core + ac.shifted(core, s[a], NOTHING),
+                    wall + ac.shifted(wall, s[a], NOTHING),
+                )
             c = np.where(r < 0.5 * NOTHING, sp_.area[a] / np.maximum(r, 1e-30), 0.0)
             c[~(inside | ac.shifted(inside, s[a], False))] = 0.0
             self.spread.append(c)
-        self.mg = None
 
     def assemble(self, flow):
         m, up, down, main = self.matrix
@@ -265,7 +273,7 @@ class _Run:
         self.space = ac.Space(case, grid, self.label, self.openings)
         self.names = names
         self.air = air
-        threads = options.threads or min(4, _cores())
+        threads = options.threads or (min(3, _cores()) if grid.cells > 60000 else 1)
         self.flow = ac.Flow(self.space, air, threads=threads) if options.flow else None
         self.heat = Heat(self.space, air)
         self.history = []
@@ -275,6 +283,11 @@ class _Run:
         self.bodies = [np.flatnonzero(self.space.label.ravel() == i) for i in range(len(case.solids))]
         self.moving = self.flow is not None and self.space.air.any()
         self.seen = []  # the numbers that must settle
+        self.turbulence = None
+        if self.moving and options.turbulence != "laminar":
+            prandtl = air.viscosity * air.heat / air.conductivity
+            self.turbulence = ac.Turbulence(self.flow, prandtl, options.turbulence == "auto")
+            self.flow.turbulence = self.turbulence
 
     def start_from(self, other):
         """Takes over the state of a run on another grid of the same space."""
@@ -289,6 +302,11 @@ class _Run:
     def round(self):
         out = {"motion": 0.0, "mass": 0.0, "heat": 0.0}
         case = self.case
+        if self.turbulence is not None and len(self.history) % 3 == 0:
+            before = self.turbulence.part.max()
+            self.turbulence.update()
+            if self.warm and max(before, self.turbulence.part.max()) > 0:
+                self.heat.conductances(self.turbulence)
         if self.moving:
             self.flow.force = buoyancy(self.space, self.heat, case.gravity, self.air.expansion)
             out.update(self.flow.round())
@@ -650,7 +668,7 @@ def _result(run, settled):
         temperature=sp_.cells(t).copy(),
         velocity=speed,
         pressure=pressure.copy(),
-        turbulence=np.zeros(run.grid.shape),
+        turbulence=sp_.cells(run.turbulence.nut / flow.nu).copy() if run.turbulence is not None else np.zeros(run.grid.shape),
         solids=solids,
         fans=fans,
         vents=vents,
