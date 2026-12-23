@@ -1011,6 +1011,8 @@ def _judge(out, options, blown=False):
         words = f"Not settled: {100 * b.missing:.0f} % of the heat is unaccounted for. Do not rely on the numbers."
     elif out.steady == "settled":
         words = "Settled: the temperatures no longer change from round to round."
+        if wide is not None and wide.swing > 0.05:
+            words = f"Settled: the air still moves a little, but the highest temperatures with it by {wide.swing:.1f} degrees at most."
     elif out.steady == "swings":
         words = "Swings a little: the air never comes to rest, but its average does."
         if wide is not None:
