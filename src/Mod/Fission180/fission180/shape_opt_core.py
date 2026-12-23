@@ -54,10 +54,13 @@ class Tuning:
         # of the material, whatever the ribs do later: a good part ends at 0.4 to 1 times that goal
         self.powers = (1.5, 2.0, 2.5)
         self.weak = 1.8  # a part so many times softer than that is poor: ribs this thick are too few for the job
-        self.poor = 0.25  # the same where that point is not known: Result.efficiency under this
+        self.lost = 10.0  # the judged, thinner part so many times softer than the part itself: it has come apart, and the
+        # last rounds only tried to mend it instead of making the part stiffer
+        self.poor = 0.4  # Result.efficiency under this
+        self.usual = 1.0  # and under this (0.6 with a way of making) thinner ribs are tried too, if nobody said how thin
         self.hopeless = 20.0  # and so many times while the step is still soft: not worth going on. 0 = go on always
         self.thin = (1.0,)  # and what part of `erode` is taken off in them
-        self.edge = 0.9  # how much of the emptiness beyond the edge of the part counts in the blur (see Blur)
+        self.edge = 0.5  # how much of the emptiness beyond the edge of the part counts in the blur (see Blur)
         self.erode = 0.2  # the judged part is cut at 0.5 + this; 0 = the part itself
         self.sharp = (1.0, 1.0, 2.0, 4.0, 8.0, 16.0, 32.0)  # steepness, one stage after the other; 0 = no step at all
         self.slack = 0.3  # the cut may be this much under 0.5 in the first stage (less and less, 0 in the last one)
@@ -80,10 +83,11 @@ class Blur:
     """Every cell the mean of its neighbours among `cells`, the near ones more: weight radius - distance.
 
     edge 0: what lies beyond the part's edge is left out of the mean (the published codes). Then a sheet lying at the edge
-    counts as if it went on outside and may be half as thick as asked for. edge 0.9: beyond the edge is empty, up to nine
-    tenths of the largest mean near by: a full wall still stands (0.8), a sheet one cube thin does not (0.5)."""
+    counts as if it went on outside and may be half as thick as asked for. edge 0.5: the emptiness beyond the edge counts
+    half: a full wall and a sheet of three cubes still stand (0.8), a sheet of two does not (0.65; cut at 0.7). Not beside the `touched` nodes, where
+    loads and constraints hold on: there the thinner, judged part would lose its hold and tell nothing any more."""
 
-    def __init__(self, cells, radius, edge=0.0):
+    def __init__(self, cells, radius, edge=0.0, touched=()):
         self.cells = cells
         self.radius = max(float(radius), 1.0)
         self.reach = int(math.ceil(self.radius)) - 1
@@ -96,7 +100,15 @@ class Blur:
         self.wave = scipy.fft.rfftn(full, workers=fem.THREADS).real
         weight = np.where(cells, np.maximum(self._spread(cells.astype(float)), 1e-9), 0.0)
         if edge and self.reach:
-            weight = np.maximum(weight, edge * scipy.ndimage.maximum_filter(weight, 2 * self.reach + 1, mode="constant"))
+            empty = ~np.pad(cells, self.reach)
+            holds = np.zeros(tuple(n + 1 + 2 * self.reach for n in cells.shape), bool)
+            at = np.unravel_index(np.asarray(touched, int), tuple(n + 1 for n in cells.shape))
+            holds[tuple(a + self.reach for a in at)] = True
+            # the cells around a touched node, and as far on as the blur looks
+            holds = scipy.ndimage.maximum_filter(holds, 2 * self.reach)[tuple(slice(1, None) for _ in range(3))]
+            inside = tuple(slice(self.reach, -self.reach) for _ in range(3))
+            out = Blur(np.ones(empty.shape, bool), self.radius)._spread((empty & ~holds).astype(float))[inside]
+            weight = np.where(cells, weight + edge * np.maximum(out, 0), 0.0)
         self.weight = np.where(cells, weight, 1.0)
 
     def _spread(self, v):
@@ -809,17 +821,22 @@ def _stiffest(problem, options, tuning, loads, progress):
     more = copy.copy(tuning)
     more.hopeless = 0.0
     ask = options
-    if not asked and (result is None or bad > 1 or result.thin > 0.2):
-        ask = copy.copy(options)
-        ask.thinnest = FEWEST * step
-        if result is not None and result.thin > 0.2:
-            best = None  # (stiffer perhaps, but not what was promised)
-        second = run(ask, more)
-        finer = best is second and second is not None
+    usual = tuning.usual * (0.6 if options.make else 1.0)
+    if not asked and (result is None or bad > 1 or result.thin > 0.2 or (result.efficiency or usual) < usual):
+        thin = copy.copy(options)
+        thin.thinnest = FEWEST * step
+        kept, was, good = best, bad, best is not None and bad <= 1 and best.thin <= 0.2
+        best, bad = None, 0.0
+        second = run(thin, more)
+        # thinner ribs than usual have to be worth it, unless the first try was no good at all
+        if second is None or (kept is not None and kept.thin <= 0.2 and second.compliance > (0.85 if good else 1) * kept.compliance):
+            best, bad = kept, was
+        else:
+            finer, ask = True, thin
     if best is None or bad > 1:
         more.stage, more.move, more.big = tuning.stage * 5 // 3, tuning.move / 2, 10**9
         slow = run(ask, more)
-        finer = finer or (ask is not options and best is slow and slow is not None)
+        finer = finer or (ask is not options and slow is not None and best is slow)
     if best is None:
         if options.thinnest and options.thinnest > 2.5 * step:
             share = _target(problem, options) / problem.solid.sum()
@@ -830,8 +847,8 @@ def _stiffest(problem, options, tuning, loads, progress):
         raise failed
     if finer:
         best.notes.append(
-            f"So little material only makes ribs about two cubes ({FEWEST * step:.2g} mm) thick. Cubes of {step * 2 / 3:.2g} mm "
-            "show them better."
+            f"The ribs are only about two cubes ({FEWEST * step:.2g} mm) thick: thicker ones would make a much softer part of so "
+            f"little material. Cubes of {step * 2 / 3:.2g} mm show them better."
         )
     if bad > 1:
         best.met = False
@@ -848,12 +865,16 @@ def _stiffest(problem, options, tuning, loads, progress):
 
 
 def _softness(result, least, tuning):
-    """How bad a shape is; over 1 is poor. It is held against the first, soft stage (Tuning.powers), and where that is not known against the usual stiffness for its weight."""
+    """How bad a shape is; over 1 is poor. Three signs: far softer than usual for its weight, far softer than its own first,
+    soft stage, and a judged part that has come apart."""
     if not tuning.weak or not result.compliance > 0:
         return 0.0
+    signs = [tuning.poor / result.efficiency if result.efficiency else 0.0]
     if least > 0:
-        return result.compliance / least / tuning.weak
-    return tuning.poor / result.efficiency if result.efficiency else 0.0
+        signs.append(result.compliance / least / tuning.weak)
+    if result.history and tuning.erode:
+        signs.append(result.history[-1][1] / result.compliance / tuning.lost)
+    return max(signs)
 
 
 def _advice(problem, options):
@@ -877,7 +898,10 @@ def _rounds(problem, options, tuning, loads, progress):
     kept = float(keep.sum())
     radius = _radius(options, grid, tuning)
     mirrors = Mirrors(grid, design, options.mirror, options.planes)
-    chain = Chain(design, keep, mirrors, Blur(problem.solid, radius, tuning.edge), _made(options, problem))
+    touched = np.unique(np.concatenate([np.concatenate([c.nodes, c.held, c.guided]) for c in problem.cases]).astype(int))
+    blur = Blur(problem.solid, radius, tuning.edge, touched)
+    blur.weight = np.where(design, mirrors.even(blur.weight), blur.weight)
+    chain = Chain(design, keep, mirrors, blur, _made(options, problem))
     notes = []
 
     full = loads.solve(np.where(problem.solid, 1.0, 0.0), tuning)[0]
