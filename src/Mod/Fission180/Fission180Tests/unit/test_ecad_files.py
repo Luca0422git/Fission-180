@@ -113,3 +113,16 @@ def test_an_eagle_design_with_its_pours(tmp_path):
     assert not files.board_first(sch, design) and files.board_first(brd, design)
     zones = [zone for zone in design.board.zones if zone.keepout is None]
     assert zones and all(zone.filled for zone in zones) and files._NOT_POURED not in report.text()
+
+
+def test_what_is_kept_is_said(tmp_path):
+    _project(tmp_path)
+    (tmp_path / "power.kicad_sch").write_text(SHEET % ("p", "(hologram (at 1 2)) (hologram (at 3 4))"))
+    (tmp_path / "Lamp.kicad_pcb").write_text(
+        '(kicad_pcb (version 20241229) (generator "x") (layers (0 "F.Cu" signal) (2 "B.Cu" signal)) (net 0 "") '
+        '(via (at 1 1) (size 0.6) (drill 0.3) (layers "F.Cu" "B.Cu") (capping none) (filling yes) (net 0) (uuid "v")) '
+        '(via (at 5 1) (size 0.6) (drill 0.3) (layers "F.Cu" "B.Cu") (capping none) (filling none) (net 0) (uuid "w")))'
+    )
+    text = files.read(tmp_path / "Lamp.kicad_pro")[1].text()
+    assert "Not understood, but kept as it is for KiCad: hologram (1)." in text
+    assert "Kept for KiCad, but not used here: 1 via with closed or filled holes" in text

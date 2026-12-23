@@ -20,7 +20,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .. import model
-from . import pieces, sch, sexpr, sym
+from . import kept, pieces, sch, sexpr, sym
 from .pieces import KiCadFileError, q
 
 MOST_BYTES = 200_000_000  # of one file
@@ -196,6 +196,7 @@ def open_project(path, tell=None):
         report.notes.append("The file %s was found as %s." % (asked, found))
     _say_newer(design, report)
     report.files = sorted(set(files.names))
+    report.notes += kept.notes(design)
     return design, report
 
 
