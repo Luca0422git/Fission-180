@@ -57,6 +57,19 @@ def _plan(cls):
     return plan
 
 
+_NONE = object()
+_FIELDS = {}
+
+
+def _fields(cls):
+    """[(name, default or _NONE, kind)], looked up once for a class: a board of 300 parts is 5,000 objects to write."""
+    found = _FIELDS.get(cls)
+    if found is None:
+        plan = _plan(cls)
+        found = _FIELDS[cls] = [(f.name, _NONE if f.default is dataclasses.MISSING else f.default, plan[f.name][0]) for f in dataclasses.fields(cls)]
+    return found
+
+
 def things(cls):
     """A list field of `cls` objects."""
     return field(default_factory=list, metadata={"of": ("list", cls)})
@@ -96,16 +109,17 @@ class Thing:
 
     def to_dict(self):
         out = {}
-        plan = _plan(type(self))
-        for f in dataclasses.fields(self):
-            value = getattr(self, f.name)
-            if f.default is not dataclasses.MISSING:
-                if value == f.default and type(value) is type(f.default):
+        held = self.__dict__
+        for name, default, kind in _fields(type(self)):
+            value = held[name]
+            if default is not _NONE:
+                if value == default and type(value) is type(default):
                     continue
-            elif value in ([], {}, None):
+            elif value is None or value == [] or value == {}:
                 continue
-            kind = plan[f.name][0]
-            if kind == "list":
+            if kind == "plain":
+                pass
+            elif kind == "list":
                 value = [one.to_dict() for one in value]
             elif kind == "dict":
                 value = {key: one.to_dict() for key, one in value.items()}
@@ -113,8 +127,10 @@ class Thing:
                 value = value.to_dict()
                 if not value:
                     continue
-            out[f.name] = value
-        out.update(getattr(self, "_more", None) or {})
+            out[name] = value
+        more = held.get("_more")
+        if more:
+            out.update(more)
         return out
 
     @classmethod

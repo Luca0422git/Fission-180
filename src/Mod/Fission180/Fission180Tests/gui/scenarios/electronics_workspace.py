@@ -79,7 +79,9 @@ def is_(want):
 
 
 def tab_names():
-    return [sub.windowTitle() for sub, _tab in eu().tabs()]
+    from fission180 import electronics_tabs
+
+    return ["%s %s" % (obj.Label, kind) for obj, kind, _page in electronics_tabs.pages()]
 
 
 # -- the steps ------------------------------------------------------------------------------------------
