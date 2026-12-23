@@ -432,6 +432,17 @@ class RouteTool(BoardTool):
         self._again.setInterval(self.SETTLE_MS)
         self._again.timeout.connect(self.settle)
 
+    @property
+    def aside(self):
+        """{uid: a trace or via that is pushed aside, None: gone}"""
+        return dict(self.router.moved, **self.router.proposal.moves) if self.busy else {}
+
+    def _lift(self):
+        """What is pushed aside is not in the picture where it was."""
+        aside = self.aside
+        if aside or self.canvas.lifted:
+            self.canvas.lift(self.editor.keys_of(aside) if aside else ())
+
     # -- what the person chose, kept from trace to trace
     def _new(self):
         how = self.editor.routing
@@ -538,6 +549,7 @@ class RouteTool(BoardTool):
             warn("electronics, routing: %s" % exc)
 
     def _say(self):
+        self._lift()
         router = self.router
         made = router.proposal
         words = "%s   %s wide   %s long on %s" % (router.net or "no net", self.length(router.width), self.length(router.length),
@@ -566,6 +578,7 @@ class RouteTool(BoardTool):
         """What is fixed goes into the design; the tool waits for the next one."""
         router, self.router = self.router, None
         self._again.stop()
+        self.canvas.lift(())
         if router is not None and router.pieces:
             words = "Route %s" % router.net if router.net else "Route"
 
@@ -704,6 +717,7 @@ class RouteTool(BoardTool):
     def redraw(self):
         if self.router is not None and not self.editor.own_change:
             self.router = None
+            self.canvas.lift(())
             self.editor.light_net("")
 
     def paint(self, painter, view, palette):
@@ -716,7 +730,8 @@ class RouteTool(BoardTool):
             painter.setPen(QtCore.Qt.NoPen)
             draw.paint_items(painter, [draw.Item(None, "x", _shape_prims(shape))], palette, view.scale, "error", 2.0, 0.7)
         items = []
-        for kind, one in [("via" if isinstance(p, model.Via) else "track", p) for p in router.pieces + made.tracks]:
+        aside = [one for one in self.aside.values() if one is not None]
+        for kind, one in [("via" if isinstance(p, model.Via) else "track", p) for p in aside + router.pieces + made.tracks]:
             items += picture.items_of(kind, one)
         colours = {layer.name: layer.colour for layer in picture.scene.layers}
         gap = router.world.rules.net_class(router.net).clearance
@@ -742,10 +757,7 @@ class RouteTool(BoardTool):
         rules = editor.nets
         net = self.router.net if self.busy else ""
         size, drill = rules.via(net)
-        modes = [("walk", "Walkaround"), ("stop", "Stop at Obstacle"), ("ignore", "Ignore Obstacle")]
-        for mode in routing.Router.MODES:
-            if mode not in dict(modes):
-                modes.append((mode, {"push": "Push"}.get(mode, mode.capitalize())))
+        modes = [("walk", "Walkaround"), ("push", "Push"), ("stop", "Stop at Obstacle"), ("ignore", "Ignore Obstacle")]
         return [
             Row("Signal", "info", net or "none yet"),
             Row("Layer", "choice", editor.look.active, self.change_layer, [(n, title(editor.design.board, n)) for n in editor.design.board.copper]),

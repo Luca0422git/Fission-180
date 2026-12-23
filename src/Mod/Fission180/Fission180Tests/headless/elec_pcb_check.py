@@ -463,6 +463,32 @@ class Board(unittest.TestCase):
         self.canvas.key("Esc")
         self.assertEqual(self.page.net, "")
 
+    def test_push_and_shove(self):
+        design = self.hold.now
+        board_ops.add_track(design, [(14 * MM, 18 * MM), (14 * MM, 28 * MM)], "F.Cu", net="VCC")
+        board_ops.add_track(design, [(8 * MM, 23 * MM), (10 * MM, 23 * MM)], "F.Cu", net="GND")
+        self.page.read()
+        self.page.start_route()
+        self.canvas.tool.set_mode("push")
+        self.canvas.click(10 * MM, 23 * MM)
+        self.canvas.move(14 * MM, 23 * MM)
+        self.canvas.tool.settle()
+        self.assertTrue(self.canvas.tool.aside)
+        self.assertTrue(set(self.canvas.tool.aside) & set(self.canvas.lifted))
+        self.canvas.move(12 * MM, 23 * MM)
+        self.canvas.tool.settle()
+        self.assertFalse(self.canvas.tool.aside or self.canvas.lifted)
+        self.canvas.move(14 * MM, 23 * MM)
+        self.canvas.tool.settle()
+        self.page.grab()
+        self.canvas.click(14 * MM, 23 * MM)
+        self.canvas.key("Esc")
+        self.assertFalse(self.canvas.lifted)
+        self.assertEqual(self.hold.names, ["Route GND"])
+        right = max(max(one.x1, one.x2) for one in self.hold.now.board.tracks if one.net == "VCC")
+        self.assertAlmostEqual(right, 14.45 * MM, delta=10)
+        self.assertEqual([n.text for n in drc.check(self.hold.now).notes if n.severity == "error" and "apart" in n.text], [])
+
     def test_a_dragged_part_takes_only_its_own_traces_along(self):
         """R1 is dragged over the end of another trace of its net and on: that end stays, R1's own comes along."""
         design = self.hold.now
