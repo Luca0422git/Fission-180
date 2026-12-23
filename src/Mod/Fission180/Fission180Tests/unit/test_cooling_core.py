@@ -194,6 +194,14 @@ class Window(unittest.TestCase):
         self.assertTrue(cool.said_by_lost(thin, lost))
         self.assertFalse(cool.said_by_lost(thin, []))
         self.assertFalse(cool.said_by_lost("Vent 1 is closed off by a body right behind it.", lost))
+        self.assertEqual(cool.grid_words("The walls of Case are lost on this grid: air would pass where the drawing is closed. "
+                                         "Use more cells.", "fast"), cool.lost_wall_words(["Case"], True))
+        partly = cool.grid_words("Parts of Air Duct are thinner than the cells; there they were made one cell thick.", "fast")
+        self.assertIn("walls of Air Duct are calculated thicker", partly)
+        self.assertIn("choose Normal or Fine", partly)
+        many = "The many small faces need 104490 cells, more than the 60000 asked for."
+        self.assertIn("104490 cells", cool.grid_words(many, "fast"))
+        self.assertEqual((cool.only_time(many), cool.only_time(thin)), (True, False))
         self.assertIn("a slot in Sink", cool.lost_gap_words([("Sink", "Sink", 0.4)]))
         self.assertIn("Lid and Can", cool.lost_gap_words([("Lid", "Can", 0.4)]))
 

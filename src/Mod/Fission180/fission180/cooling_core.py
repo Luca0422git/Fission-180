@@ -368,6 +368,13 @@ def grid_words(note, grid):
             "The grid is too coarse for the narrowest gaps (slots, fins, parts close together): up to %d %% too much air can go "
             "through them, so the parts there may really be warmer than shown.%s" % (min(100, round(200.0 / cells**2)), finer)
         )
+    if _LOST.search(note):
+        return lost_wall_words([_LOST.search(note).group(1)], True)
+    if _MANY.search(note):
+        return "Thin walls and gaps need %d cells here, more than this grid has by itself: solving takes longer." % int(
+            _MANY.search(note).group(1))
+    if note.startswith("Parts of ") and _THIN.search(note):
+        return thick_part_words(_THIN.search(note).group(1), finer)
     if _THIN.search(note):
         return lost_part_words([_THIN.search(note).group(1)])
     if narrow:
@@ -375,7 +382,9 @@ def grid_words(note, grid):
     return note
 
 
-_THIN = re.compile(r"^(.*) is thinner than the cells")
+_THIN = re.compile(r"^(?:Parts of )?(.*) (?:is|are) thinner than the cells")
+_LOST = re.compile(r"^The walls of (.*) are lost on this grid")
+_MANY = re.compile(r"^The many small faces need (\d+) cells")
 LOST_WALLS, LOST_PARTS, LOST_GAPS = "too thin for the grid: the air would", "too thin for the grid: their", "as if they touched"
 
 
@@ -392,6 +401,17 @@ def lost_wall_words(labels, opened):
 def lost_part_words(labels):
     return "Small or thin parts (%s) are %s own temperature and the air just beside them are only a rough guess." % (
         _named(labels), LOST_PARTS)
+
+
+def thick_part_words(label, finer):
+    """A slanted or curved sheet that the grid makes thicker, so that no air passes through it."""
+    return "Thin slanted or curved walls of %s are calculated thicker than drawn: they spread more heat than the real ones.%s" % (
+        label, finer)
+
+
+def only_time(note):
+    """The solver's note is about how long it takes, not about the numbers."""
+    return bool(_MANY.search(note))
 
 
 def lost_gap_words(near):
