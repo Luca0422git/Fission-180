@@ -51,9 +51,7 @@ def card():
 
 
 def setup():
-    from fission180 import simulation_core as core
-
-    core.study_type_available = lambda _key: True
+    made.switch_on()
     state["fake"] = made.StandIns(widths=(16.0,), length=70.0)
     state["fake"].__enter__()
     Gui.activateWorkbench("Fission180Workbench")

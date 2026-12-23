@@ -205,9 +205,30 @@ class Tools(unittest.TestCase):
             self.assertIn(key, tools.SHORT)
         self.assertIn(tools.KIND, [row[0] for row in simulation_core.STUDY_TYPES])
 
+    def test_claude_is_offered_it_when_people_are(self):
+        import os
+
+        from fission180 import simulation_core
+        from fission180.ai import catalog
+        from fission180.ai.catalog import shape_tools as tools
+
+        if os.environ.get("FISSION180_TRY_SHAPE"):
+            self.skipTest("switched on for its own checks")
+        on = simulation_core.study_type_available(tools.KIND)
+        self.assertEqual(tools.READY, on)
+        for name in ("preserve_region", "create_optimized_body"):
+            self.assertEqual(name in catalog.TOOLS, on, name)
+        self.assertEqual(tools.KIND in str(catalog.TOOLS["create_study"]), on)
+
     def test_a_wrong_criterion_is_refused(self):
         from fission180.ai import catalog
+        from fission180.ai.catalog import shape_tools
 
+        problems = []
+        shape_tools.check_shape({"shape": {"percent": 400}}, problems)
+        self.assertTrue(problems)
+        if not shape_tools.READY:
+            self.skipTest("study_settings has no shape while the study is grey")
         self.assertEqual(catalog.validate("study_settings", {"shape": {"percent": 35, "mirror": ["y"], "cube": 2.5}}), [])
         for wrong in ({"percent": 400}, {"weight": 3}, {"make": "cast"}, {"mirror": ["up"]}, {"safety": "high"}):
             self.assertTrue(catalog.validate("study_settings", {"shape": wrong}), wrong)

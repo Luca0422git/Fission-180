@@ -40,6 +40,7 @@ NOT_AVAILABLE = "Fission 180 does not solve studies of this type yet."
 NOT_AVAILABLE_BY_TYPE = {
     "electronics_cooling": "Not available yet: Fission 180's air flow results are still being checked "
     "against published measurements.",
+    "shape_optimization": "Not available yet: the parts it makes are still being checked for strength.",
 }
 
 

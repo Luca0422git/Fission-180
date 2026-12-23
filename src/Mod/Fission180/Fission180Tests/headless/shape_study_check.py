@@ -792,10 +792,17 @@ PARTS = {"cubes": forces_on_cubes, "frames": frames, "check": the_check, "study"
          "limit": the_limit, "thin": the_thin, "light": the_light, "ways": the_ways}
 
 
-def main(*names):
-    from fission180 import simulation_core as core
+def switch_on():
+    """The study's card and its AI tools on in this program, whichever way they stand for people. Call it before the AI tools are
+    first loaded."""
+    from fission180 import shape_study_core, simulation_core
 
-    core.study_type_available = lambda _key: True  # (its card may still be grey)
+    os.environ["FISSION180_TRY_SHAPE"] = "1"
+    simulation_core.STUDY_TYPES = tuple((k, title, on or k == shape_study_core.KIND) for k, title, on in simulation_core.STUDY_TYPES)
+
+
+def main(*names):
+    switch_on()
     only = list(names) or [w for w in os.environ.get("FISSION180_SHAPE_ONLY", "").split(",") if w]
     unknown = set(only) - set(PARTS)
     check("the parts asked for are there", not unknown, sorted(unknown)) if unknown else None
