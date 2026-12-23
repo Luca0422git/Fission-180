@@ -573,7 +573,7 @@ jobs:
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: package/rattler-build/renderer
-          key: fission180-renderer-${{ matrix.target }}-${{ hashFiles('tools/fission180/render/build_renderer.py', 'tools/fission180/render/*.patch') }}
+          key: fission180-renderer-${{ matrix.target }}-${{ hashFiles('tools/fission180/render/build_renderer.py', 'tools/fission180/render/*.patch', 'tools/fission180/render/*.h') }}
       - name: The renderer
         id: renderer
         if: steps.renderer_cache.outputs.cache-hit != 'true'

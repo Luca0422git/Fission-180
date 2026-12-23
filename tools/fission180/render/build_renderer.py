@@ -20,7 +20,8 @@ How (docs/fission180/dev/briefs/track-f.md):
 2. OpenImageIO (Apache-2.0) is built here from its source with the few picture formats a
    render needs (PNG, OpenEXR, TIFF, JPEG and the plain ones) and nothing else;
 3. Cycles (Apache-2.0) is built here from its source, for the processor only, with one line of
-   ours (PATCHES: a scene file's lights also light the shadow catcher);
+   ours (PATCHES: a scene file's lights also light the shadow catcher) and one file of ours in
+   the place of files that say GPL (STAND_INS); a source file that says GPL stops the build;
 4. what `cycles` really loads is collected, stripped, and every file's license is checked: a
    GPL, AGPL or unknown license stops the build;
 5. the folder renders two scenes alone (no environment of the build around it), and the pictures'
@@ -71,6 +72,14 @@ MICROMAMBA = {  # the program that makes the environment, when --micromamba name
     ),
 }
 PATCHES = {"cycles": ["cycles-lights-on-shadow-catchers.patch"]}
+# our file -> (the file it takes the place of, the folder that goes with it)
+STAND_INS = {"cycles": {"atomic_ops.h": ("third_party/atomic/atomic_ops.h", "third_party/atomic/intern")}}
+COMPILED = {  # the folders of a source whose code ends up in the program
+    "cycles": ("src", "third_party"),
+    "openimageio": ("src",),
+}
+CODE = (".h", ".hh", ".hpp", ".c", ".cc", ".cpp", ".cxx", ".inl")
+HEADERS = ("eigen", "fmt", "tsl_robin_map")  # packages that are compiled into the two, no file of their own
 PACKAGES = [
     "cxx-compiler",
     "cmake",
@@ -126,6 +135,11 @@ Visual Studio carry along ("Distributable Code", REDIST list of Visual Studio 20
 https://visualstudio.microsoft.com/license-terms/
 https://learn.microsoft.com/visualstudio/releases/2022/redistribution
 """
+OWN_SOURCE = {  # copyleft libraries, shipped unchanged as files of their own: where text and source are
+    "libstdcxx": ("GPL-3.0 with the GCC Runtime Library Exception", "gpl-3.0.txt", "https://ftp.gnu.org/gnu/gcc/"),
+    "libgcc": ("GPL-3.0 with the GCC Runtime Library Exception", "gpl-3.0.txt", "https://ftp.gnu.org/gnu/gcc/"),
+    "libiconv": ("LGPL-2.1", "old-licenses/lgpl-2.1.txt", "https://ftp.gnu.org/gnu/libiconv/"),
+}
 
 
 def say(text):
@@ -138,6 +152,13 @@ def stop(text):
 
 
 # -- licenses ---------------------------------------------------------------------------------
+def says_gpl(text):
+    """True for a source file that puts itself under the GPL (the Lesser one is another license)."""
+    if re.search(r"SPDX-License-Identifier:[^\n]*\bA?GPL-", text):
+        return "exception" not in text
+    return re.search(r"GNU\s+(\W\s+)?(Affero\s+)?General\s+Public\s+License", text) is not None
+
+
 def license_ok(text):
     """Whether a file under this license (an SPDX expression) may be in the folder: every
     part of an AND is allowed, one part of an OR is. The GCC runtime's GPL carries the
@@ -283,6 +304,38 @@ class Build:
                 with open(os.path.join(HERE, patch), "rb") as handle:
                     text = handle.read().replace(b"\r\n", b"\n")  # (git on Windows writes them)
                 subprocess.run(["git", "-C", folder, "apply", "-"], input=text, check=True)
+            for ours, (theirs, gone) in STAND_INS.get(name, {}).items():
+                say("%s: %s in the place of %s" % (name, ours, theirs))
+                shutil.rmtree(os.path.join(folder, *gone.split("/")), ignore_errors=True)
+                shutil.copyfile(os.path.join(HERE, ours), os.path.join(folder, *theirs.split("/")))
+            self.no_gpl(name)
+
+    def code_files(self, name):
+        for part in COMPILED[name]:
+            top = os.path.join(self.work, name, *part.split("/"))
+            for folder, _folders, names in sorted(os.walk(top)):
+                for file in sorted(names):
+                    if file.endswith(CODE):
+                        path = os.path.join(folder, file)
+                        with open(path, encoding="utf-8", errors="replace") as handle:
+                            yield os.path.relpath(path, os.path.join(self.work, name)), handle.read()
+
+    def no_gpl(self, name):
+        """A source's own license may be fine while one of its files says something else."""
+        bad = [path for path, text in self.code_files(name) if says_gpl(text)]
+        if bad:
+            stop("%s: these files say GPL:\n  %s" % (name, "\n  ".join(bad)))
+        say("%s: no source file says GPL" % name)
+
+    def notices(self, name):
+        """Whose code is in it under a license that asks for the name in every copy."""
+        lines = []
+        for path, text in self.code_files(name):
+            license_ = re.search(r"SPDX-License-Identifier:\s*(.+?)\s*(\*/)?\s*$", text, re.M)
+            if license_ and license_.group(1) != "Apache-2.0":
+                lines.append("%s (%s)" % (path.replace("\\", "/"), license_.group(1)))
+                lines += ["    " + c for c in re.findall(r"SPDX-FileCopyrightText:\s*(.+?)\s*$", text, re.M)]
+        return "\n".join(lines) + "\n"
 
     def prefix(self):
         return os.path.join(self.env, "Library") if WINDOWS else self.env
@@ -467,7 +520,11 @@ class Build:
             )
             if not license_ok(license_):
                 bad.append("%s (%s %s): %s" % (name, package, version, license_ or "none named"))
-        for package in sorted({f["package"] for f in files}):
+        compiled = [
+            {"package": n, "version": about[n][0], "license": about[n][1]} for n in HEADERS if n in about
+        ]
+        bad += ["%s: %s" % (c["package"], c["license"]) for c in compiled if not license_ok(c["license"])]
+        for package in sorted({f["package"] for f in files + compiled}):
             if not self.license_texts(package, os.path.join(texts, package)):
                 bad.append("%s: no license text found" % package)
         if bad:
@@ -479,10 +536,15 @@ class Build:
                     "cycles": SOURCES["cycles"][1][1:],
                     "platform": "windows-x64" if WINDOWS else "linux-x64",
                     "sources": {
-                        k: {"address": v[0], "commit": v[2], "patches": PATCHES.get(k, [])}
+                        k: {
+                            "address": v[0],
+                            "commit": v[2],
+                            "patches": PATCHES.get(k, []) + list(STAND_INS.get(k, {})),
+                        }
                         for k, v in SOURCES.items()
                     },
                     "files": files,
+                    "compiled in": compiled,
                 },
                 handle,
                 indent=1,
@@ -497,39 +559,51 @@ class Build:
 
     def license_texts(self, package, folder):
         """Copy a package's license texts; True when there is at least one."""
-        found = []
+        texts, written = {}, {}  # name in the folder -> path; name -> text of ours
         if package in SOURCES:
             source = os.path.join(self.work, package)
-            found = [
-                os.path.join(source, n)
-                for n in ("LICENSE", "LICENSE.md", "THIRD-PARTY.md", "NOTICE")
-                if os.path.isfile(os.path.join(source, n))
-            ]
+            for name in ("LICENSE", "LICENSE.md", "THIRD-PARTY.md", "NOTICE"):
+                texts[name] = os.path.join(source, name)
             more = os.path.join(self.inst, "license")
             if package == "cycles" and os.path.isdir(more):
-                found += [os.path.join(more, n) for n in os.listdir(more)]
-            found += [os.path.join(HERE, n) for n in PATCHES.get(package, ())]  # (what we changed)
+                texts.update((name, os.path.join(more, name)) for name in os.listdir(more))
+            for name in PATCHES.get(package, []) + list(STAND_INS.get(package, {})):  # (what we changed)
+                texts[name] = os.path.join(HERE, name)
+            written["NOTICES.txt"] = self.notices(package)
         else:
             data = self.packages()[package]
             kept = "%s-%s-%s" % (data["name"], data["version"], data["build"])
             for base in (data.get("extracted_package_dir") or "", os.path.join(self.root, "pkgs", kept)):
                 place = os.path.join(base, "info", "licenses")
                 if base and os.path.isdir(place):
-                    found = [os.path.join(d, n) for d, _s, names in os.walk(place) for n in names]
+                    for at, _folders, names in os.walk(place):
+                        for name in names:  # (the same name in two folders: two texts)
+                            path = os.path.join(at, name)
+                            texts["-".join(os.path.relpath(path, place).split(os.sep))] = path
                     break
             else:  # (GCC's own libraries carry theirs among their files)
-                own = [f for f in data.get("files") or [] if re.search(r"(^|/)licenses/", f)]
-                found = [os.path.join(self.env, f) for f in own]
-            if not found and package in ("vc14_runtime", "vcomp14"):
-                os.makedirs(folder, exist_ok=True)
-                with open(os.path.join(folder, "NOTE.txt"), "w", encoding="utf-8") as handle:
-                    handle.write(RUNTIME_NOTE)
-                return True
-        for path in found:
-            if os.path.isfile(path):
-                os.makedirs(folder, exist_ok=True)
-                shutil.copyfile(path, os.path.join(folder, os.path.basename(path)))
-        return bool(found)
+                for path in data.get("files") or []:
+                    if re.search(r"(^|/)licenses/", path):
+                        texts[os.path.basename(path)] = os.path.join(self.env, path)
+            if package in ("vc14_runtime", "vcomp14"):
+                written["NOTE.txt"] = RUNTIME_NOTE
+            if package in OWN_SOURCE:
+                license_, text, source = OWN_SOURCE[package]
+                written["SOURCE.txt"] = (
+                    "%s %s, unchanged, as conda-forge built it (https://conda-forge.org).\n"
+                    "License: %s, https://www.gnu.org/licenses/%s\nSource: %s\n"
+                    % (package, data["version"], license_, text, source)
+                )
+        texts = {name: path for name, path in texts.items() if os.path.isfile(path)}
+        if not texts and "NOTE.txt" not in written:
+            return False
+        os.makedirs(folder, exist_ok=True)
+        for name, path in texts.items():
+            shutil.copyfile(path, os.path.join(folder, name))
+        for name, text in written.items():
+            with open(os.path.join(folder, name), "w", encoding="utf-8") as handle:
+                handle.write(text)
+        return True
 
     # -- the proof ----------------------------------------------------------------------------
     def step_test(self):

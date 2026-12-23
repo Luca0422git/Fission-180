@@ -15,6 +15,7 @@ on:
     paths:
       - tools/fission180/render/build_renderer.py
       - tools/fission180/render/*.patch
+      - tools/fission180/render/*.h
       - .github/workflows/fission180-renderer.yml
 
 permissions:
