@@ -133,8 +133,8 @@ All of these say so in words; none is silent.
   I decided against a guess: half of the guesses would be wrong ones.
 - **A pattern of several steps, one of which failed**, goes red as a whole. Fusion does the same for a
   pattern of features; it could keep the good ones.
-- **A Variable or Asymmetric fillet set that loses one of several edges** is red as a whole and says so: its radii are
-  counted from its first edge on, so leaving one out would move them.
+- **A Variable or Asymmetric fillet set made by picking a whole face** goes red when one of the face's edges is gone, and
+  says so. Picked edge by edge it goes on with the others.
 - **Faces of a form (sculpt) body** are found again by their place and size only, not by the patch of the cage
   they come from. Enough for the sizes and edits tried here; not for a form that is remodelled.
 - **An imported STEP file cannot be swapped for a newer one.** Fission 180 has no such command (Derive + Update and

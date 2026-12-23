@@ -139,7 +139,8 @@ def _stands_outside(obj):
 def half_built(obj):
     """True for a body, or a step of one, while the history marker is dragged back in it: what stands on the
     finished part from outside is not looked for on the unfinished one, and nothing it finds there is remembered.
-    (A bevel put in earlier: the milling lost its edges, and a joint on the front was on the underside.)"""
+    (A bevel put in earlier: the milling lost its edges, and a joint on the front was on the underside.)
+    """
     from . import timeline_ops
 
     try:
@@ -148,7 +149,9 @@ def half_built(obj):
             return False
         group = list(body.Group)
         later = group[group.index(body.Tip) + 1 :]
-        return any(timeline_ops._is_solid_step(o) and not timeline_ops.is_suppressed(o) for o in later)
+        return any(
+            timeline_ops._is_solid_step(o) and not timeline_ops.is_suppressed(o) for o in later
+        )
     except Exception:
         return False
 
@@ -332,6 +335,8 @@ def _remember_picks(obj):
         return  # (so must the place of an edge FreeCAD took out of the sketch's links)
     if not curves.is_sketch(obj):
         curves.remember(obj, props, memory=PICKS)
+        if some_picks.CUT in getattr(obj, some_picks.WARNING, ""):
+            some_picks.say_cut(obj, _in_order(obj, some_picks.prop(obj)))  # (still so?)
         return
     was = turned_faces.record(obj, PICKS)
     curves.remember(obj, props, memory=PICKS)
@@ -344,11 +349,14 @@ def _remember_picks(obj):
 def _noted_late(obj):
     """The picks of `obj` were noted when the edit had begun: the part is still the one of before, the
     sketch and the Extrude under it are not. What the notes say of those two is taken out (its newest
-    curve was the one just drawn, so the plate's top was taken for another face that had been there)."""
+    curve was the one just drawn, so the plate's top was taken for another face that had been there).
+    """
     import json
 
     kept = json.loads(getattr(obj, PICKS, "") or "{}")
-    late = [row[2] for rows in kept.values() for row in rows if row[2] and {"mi", "way"} & set(row[2])]
+    late = [
+        row[2] for rows in kept.values() for row in rows if row[2] and {"mi", "way"} & set(row[2])
+    ]
     for rec in late:
         rec.pop("mi", None)
         rec.pop("way", None)
@@ -1020,8 +1028,10 @@ def how_many(doc, base, more):
         if getattr(user, prop)[0] is not base:
             continue
         some_picks.bring_back(user)
-        if more and not _lost(_picks(user, prop)):
-            some_picks.take_pieces(user, _in_order(user, prop))
+        if not _lost(_picks(user, prop)):
+            some_picks.say_cut(user, _in_order(user, prop))
+            if more:
+                some_picks.take_pieces(user, _in_order(user, prop))
 
 
 def waiting(doc):
@@ -1103,7 +1113,12 @@ def reattach(doc):
 
 def _projections(sketch):
     """[(object, element as the link has it, "?Edge3" for a lost one)] of what a sketch has projected."""
-    return [(o.Name, s) for o, subs in curves._items(sketch.ExternalGeometry) for s in subs if o is not None]
+    return [
+        (o.Name, s)
+        for o, subs in curves._items(sketch.ExternalGeometry)
+        for s in subs
+        if o is not None
+    ]
 
 
 def _note_new_order(sketch, before, names):

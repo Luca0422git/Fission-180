@@ -327,8 +327,11 @@ class Pool:
 
     def sure_ends(self, rec):
         """True when the extrude whose start or end `rec` was goes to one side, then and now. (To two sides,
-        or changed from one way to the other: which end FreeCAD calls which cannot be told that surely.)"""
-        return bool(self.owner is not None and rec.get("way") and self.extruded_way(origins_of(rec)))
+        or changed from one way to the other: which end FreeCAD calls which cannot be told that surely.)
+        """
+        return bool(
+            self.owner is not None and rec.get("way") and self.extruded_way(origins_of(rec))
+        )
 
     def _end_turned(self, kind, index, rec):
         """True for the start or the end of an extrude, or an edge of it, that faces the other way because the
@@ -499,7 +502,9 @@ class Pool:
 
 
 _POOLS = []  # [(shape, Pool)] most recent last
-POOLS_KEPT = 24  # (6 were too few for the step by step look after an Undo: each was read three times)
+POOLS_KEPT = (
+    24  # (6 were too few for the step by step look after an Undo: each was read three times)
+)
 
 
 def pool_of(shape, owner=None):
@@ -1017,6 +1022,27 @@ def pieces(pool, rec, name):
     return ["%s%d" % (kind, i) for i in _pieces_of(pool, kind, index, found)]
 
 
+def _whole_again(pool, kind, rec, scale):
+    """The name of the edge or flat face that the piece `rec` is a part of again (the slot that
+    cut it was made shorter), or None: the only one left of those origins, bigger than the piece was and
+    where the piece was. (The other piece alone may be left too: that one lies beside it.)"""
+    import Part
+
+    if (rec.get("mc") or 1) < 2 or rec.get("cp") or getattr(pool, "owner", None) is None:
+        return None
+    if kind != "Edge" and rec.get("t") != PLANE:  # (its middle has to lie on it)
+        return None
+    made = pool.made_by(kind, rec)
+    if len(made) != 1:
+        return None
+    if pool.place_rec(kind, made[0]).get("s", 0.0) <= rec.get("s", 0.0) * (1.0 + 1e-6):
+        return None
+    there = Part.Vertex(*rec["c"])
+    if pool.element(kind, made[0]).distToShape(there)[0] > 1e-6 * scale:
+        return None
+    return "%s%d" % (kind, made[0]) if _itself(pool, kind, made[0], rec) is not False else None
+
+
 def _by_origin(pool, kind, rec, taken, scale):
     """Found for the element made by the same sketch curves, or None (not known by them, or one
     of several that were alike before: told by place and size)."""
@@ -1027,7 +1053,8 @@ def _by_origin(pool, kind, rec, taken, scale):
         return None
     if len(found) == 1:
         if rec.get("mc") != 1:
-            return None
+            whole = _whole_again(pool, kind, rec, scale)
+            return Found(whole, MADE, 1) if whole and whole not in taken else None
         itself = _itself(pool, kind, found[0], rec)
         if not itself:
             why = "gone" if itself is False else "not sure"
@@ -1068,8 +1095,12 @@ def find_again(pool, rec, taken=()):
         if "%s%d" % (kind, i) in taken:
             return Found(None, "not sure: another pick of the step is there", len(alike))
         return Found("%s%d" % (kind, i), SAME, len(alike))
-    if kind == "Edge":  # (the outline drawn again with arcs: the corner is where it was, its walls are other ones)
-        there = {i for i in range(1, pool.count(kind) + 1) if _shape_alike(rec, pool.shape_rec(kind, i))}
+    if (
+        kind == "Edge"
+    ):  # (the outline drawn again with arcs: the corner is where it was, its walls are other ones)
+        there = {
+            i for i in range(1, pool.count(kind) + 1) if _shape_alike(rec, pool.shape_rec(kind, i))
+        }
         i = pool.spot(kind, rec, scale, there - among)
         name = "%s%d" % (kind, i or 0)
         if i is not None and name not in taken and not _was_another(pool, kind, name, rec):

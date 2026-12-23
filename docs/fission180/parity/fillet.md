@@ -224,6 +224,21 @@ middles 1.3333 / 1.9999 / 2.6666; two top edges of a box at a corner, 1 → 3: 0
 free start, 2.1423 at the corner on both faces (1 + 2 × 40/70 = 2.1429), 2.9992 at the end;
 two separate edges 1 → 2, a point 3 at the middle of the second: each 1 / 1.5 (or 3) / 2.
 
+**An edge of a Variable or Asymmetric set that is gone** (2026-12-23; an earlier step was changed): the
+step goes on without it, yellow, and says which edge and where it was, like every other fillet
+(`some_picks.py`). The first picked edge says how the others are meant (where the radii begin, on
+which side Distance 1 is), so the set remembers itself as it was built (`fillet_sets.set_notes`,
+`fillet_core.runs_note`): the other edges keep the radii they had at their ends and radius points,
+and their side of Distance 1 (`laws_kept`, `d1_faces(kept=...)`). Measured: front, right and back
+top edge of a plate 80 × 50, 1 → 4 mm, the right one gone: exactly the volume of the same plate
+with a set 1 → 2.143 and a set 2.857 → 4 made by hand. Between two corners the radius changes by up
+to 0.023 mm there: OpenCASCADE runs one smooth curve through the radii of a whole row of edges. The
+edge drawn again is in its place in the set again. Start, End and point radii changed meanwhile
+count for the whole set. **Opened in the dialog** the set is one of the edges it has from then on:
+separate edges and Asymmetric stay as they are, a row broken in the middle gets the Start and End
+Radius of the boxes at each piece's ends (the preview shows it). A set made by picking a whole face,
+and one from a design not recomputed since this change, are red as before. **Guess**: what Fusion does.
+
 **Asymmetric** (Luca: "Fusion just has 2 distances"). In the dialog it is a Radius Type, as in
 Fusion's reference and API: **Distance 1**, **Distance 2** (how far the round runs onto each
 of the edge's two faces) and **Flip** (swaps the faces). Each distance has its arrow lying on
