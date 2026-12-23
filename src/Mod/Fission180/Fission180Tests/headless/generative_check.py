@@ -254,15 +254,17 @@ def the_space():
     space = gen.Space(study)
     near(space.box[0], -15.0, "the box reaches the margin past the kept bodies")
     near(space.box[5], 15.0, "above too")
-    # by hand: the box 90 x 30 x 20 less the tool 10 x 10 x 20, less two holes d 8 that stand 16 mm out on both sides (20 deep)
-    near(space.shape.Volume, 90 * 30 * 20 - 10 * 10 * 20 - 2 * math.pi * 16 * 20, "the space's volume")
+    # by hand: the box 90 x 30 x 20 less the tool 10 x 10 x 20, less two holes d 8 that stand 16 mm out on both sides (20 deep),
+    # less the room of a bolt's head d 16 round each of their four mouths, 5 mm to the box's end
+    heads = 4 * math.pi * (64 - 16) * 5
+    near(space.shape.Volume, 90 * 30 * 20 - 10 * 10 * 20 - 2 * math.pi * 16 * 20 - heads, "the space's volume")
     gen.change_settings(study, {"holes": False})
     filled = 90 * 30 * 20 - 10 * 10 * 20  # (the holes are free to grow into)
     near(gen.Space(study).shape.Volume, filled, "with the holes given up")
     gen.change_settings(study, {"holes": True, "clearance": 2.0})
     # (14 x 14, its corners rounded by the 2 mm)
     round_ = (14 * 14 - (4 - math.pi) * 4) * 20
-    near(gen.Space(study).shape.Volume, 90 * 30 * 20 - round_ - 2 * math.pi * 16 * 20, "with a clearance of 2 mm")
+    near(gen.Space(study).shape.Volume, 90 * 30 * 20 - round_ - 2 * math.pi * 16 * 20 - heads, "with a clearance of 2 mm")
     gen.change_settings(study, {"clearance": 0.0, "detail": "draft"})
     loaded(study, left, right)
     run = gen.generate(study)
