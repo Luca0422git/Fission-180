@@ -16,8 +16,7 @@ import Part
 
 from fission180 import simulation as sim
 from fission180 import simulation_results as results_data
-from fission180 import simulation_studies_core as rules
-from Fission180Tests.headless.sim_benchmarks import make_body, material
+from Fission180Tests.headless.sim_benchmarks import material
 from Fission180Tests.headless.sim_heat_check import at_x, box, load
 
 V = App.Vector
@@ -277,6 +276,122 @@ def nearer(name, formula, done, tolerance):
     check("%s, refined" % name, formula, values[-1], tolerance)
     if len(values) < 2 or last > first or nodes != sorted(nodes):
         bad("%s: refining did not come nearer: %.3f %% then %.3f %%" % (name, 100 * first, 100 * last))
+
+
+@case
+def with_the_repairs(doc):
+    """What was repaired in the first version, in a second load case and in a shaken part: a bolt warm in one
+    case and cold in the other, air round a whole body in one case only, Buckling's second look for the
+    first factor, a Remote on a finely meshed face as many short equations."""
+    from fission180 import simulation_extras_core as xcore
+    from Fission180Tests.headless import sim_mistakes_check as m
+
+    low, high, refs = m._plates(doc)
+    study = m.study_of(doc, "thermal_stress", [low, high], 8, stress_free=20.0)
+    m.load(study, "applied_temperature", [(low, ""), (high, "")], temperature=20.0)
+    m.slide(study, m.on(low, "z", 0), m.on(low, "x", 0) + m.on(high, "x", 0))
+    m.slide(study, m.on(low, "y", 0) + m.on(high, "y", 0))
+    sim.set_contact(study, low, high, "sliding")
+    options = {"preload": "axial", "force": 5000.0}
+    sim.add_item(study, "constraint", "bolt_connector", refs, options, roles=["head", "nut"])
+    warm = sim.add_load_case(study, "Warm", copy_from="1")
+    sim.update_item(sim.items(study, "load", warm)[0], opts={"temperature": 120.0})
+    solve(study)
+    for one, degrees in (("1", "20 °C"), (warm, "120 °C")):
+        done = sim.summary(study, one)
+        check("bolt at %s (N)" % degrees, 5000.0, list(done["bolts"].values())[0]["axial"], 2.0)
+        said = [n for n in done["notes"] if "is taken at" in n]
+        if len(said) != 1 or "taken at %s," % degrees not in said[0]:
+            bad("bolt at %s: %s" % (degrees, said))
+        same("bolt at %s" % degrees, study, one, ["von_mises", "temperature"])
+
+    part = m.body(doc, Part.makeBox(200, 20, 10))
+    study = m.study_of(doc, "thermal", [part], 10)
+    m.load(study, "applied_temperature", m.on(part, "x", 0), temperature=100.0)
+    m.load(study, "convection", m.on(part, "x", 200), film=50.0, ambient=20.0)
+    round_it = sim.add_load_case(study, "Air all round")
+    m.load(study, "applied_temperature", m.on(part, "x", 0), temperature=100.0)
+    m.load(study, "convection", [(part, "")], film=50.0, ambient=20.0)
+    solve(study)
+    k = material(study, part)["conductivity"]
+    slope = math.sqrt(50.0 * 0.06 / (k * 0.0002))
+    ratio = 50.0 / (slope * k)
+    fin = (math.sinh(slope * 0.2) + ratio * math.cosh(slope * 0.2)) / (
+        math.cosh(slope * 0.2) + ratio * math.sinh(slope * 0.2)
+    )
+    heat = 80 * math.sqrt(50.0 * 0.06 * k * 0.0002) * fin
+    check("a fin in air all round (W)", heat, sim.summary(study, round_it)["heat"]["into"], 1.0)
+    check("air at its end alone (W)", 80 / (0.2 / (k * 2e-4) + 1 / (50 * 2e-4)),
+          sim.summary(study, "1")["heat"]["into"], 1.0)  # fmt: skip
+
+    study = m.study_of(doc, "buckling", [part], 10)
+    m.hold(study, m.on(part, "x", 0))
+    m.push(study, m.on(part, "x", 200), 1000, (0, 0, -1))
+    other = sim.add_load_case(study, "Ten times", copy_from="1")
+    sim.update_item(sim.items(study, "load", other)[0], opts={"magnitude": 1e4})
+    solve(study)
+    first, tenth = (sim.summary(study, one) for one in ("1", other))
+    check("ten times the push", first["modes"][0]["factor"] / 10, tenth["modes"][0]["factor"], 1.0)
+    if "TAKE CARE" in " ".join(first["words"] + tenth["words"]):
+        bad("sideways: %s %s" % (first["words"], tenth["words"]))
+    same("buckling", study, other, ["mode"])
+
+    ring = m.body(doc, Part.makeCylinder(20, 20).cut(Part.makeCylinder(12, 20)))
+    study = m.study_of(doc, "modal", [ring], 7.0, shake=True, shake_hz=300.0, modes=3)
+    m.hold(study, m.round_faces(ring, 12), "remote", point=[0, 0, 0])
+    m.load(study, "point_mass", m.on(ring, "z", 20), mass=0.5, point=[5, 0, 40])
+    m.push(study, m.on(ring, "z", 20), 1000.0, (0.3, 0, -1))
+    many, seen = xcore.MANY_TIED, []
+    try:
+        for xcore.MANY_TIED in (20, 10**9):
+            solve(study)
+            seen.append([sim.summary(study, i)["stats"]["displacement"]["max"] for i in ("s0", "s1")])
+    finally:
+        xcore.MANY_TIED = many
+    for a, b in zip(*seen):
+        check("a shaken ring on a Remote (mm)", b, a, 0.001)
+
+
+@case
+def tiny_numbers(doc):
+    """Numbers a thousandth of a thousandth in size: CalculiX reads 20 characters of a number, so one written
+    with all its digits (7.682101638860643e-06) counted a million times too much. A printed bar and a
+    shaken one under a tiny pressure, air that takes next to no heat, steps of 15 millionths of a second."""
+    from fission180 import simulation_print as printing
+    from fission180 import simulation_print_core as print_core
+
+    tiny = 7.682101638860643e-06
+    body = box(doc, 0, 100, 10, 10, key="pla")
+    study = sim.create_study(doc, "static_stress", study_bodies=[body])
+    printing.set_options(study, body, {"infill": 100})
+    sim.add_item(study, "constraint", "frictionless", [at_x(body, 0)])
+    names = ["Face%d" % (i + 1) for i in range(6)]
+    for axis in "yz":
+        name = [n for n in names if getattr(body.Shape.getElement(n).CenterOfMass, axis) < -4.9]
+        sim.add_item(study, "constraint", "frictionless", [(body, name[0])])
+    load(study, "pressure", [at_x(body, 100)], magnitude=-tiny)
+    youngs = material(study, body)["printed"]["solid"]["youngs_mpa"] * print_core.ALONG_STIFF
+    check("a print under a tiny pull (mm)", tiny * 100 / youngs, solve(study)["stats"]["dx"]["max"])
+
+    body = box(doc, 200, 100, 10, 10, name="Steel")
+    study = sim.create_study(doc, "modal", study_bodies=[body])
+    sim.set_settings(study, {"modes": 4, "shake": True, "shake_hz": 1.0})
+    sim.add_item(study, "constraint", "fixed", [at_x(body, 200)])
+    load(study, "pressure", [at_x(body, 300)], magnitude=-tiny)
+    solve(study)
+    rest = sim.summary(study, "s0")["stats"]["dx"]["max"]
+    check("shaken by a tiny pressure (mm)", tiny * 100 / material(study, body)["youngs_mpa"], rest, 1.5)
+
+    study = sim.create_study(doc, "thermal", study_bodies=[body])
+    load(study, "applied_temperature", [at_x(body, 200)], temperature=100.0)
+    load(study, "convection", [at_x(body, 300)], film=tiny * 1000, ambient=0.0)
+    out = solve(study)["heat"]["out"]
+    check("air that takes next to no heat (W)", tiny * 1000 * 1e-4 * 100, out)
+    study = sim.create_study(doc, "thermal", study_bodies=[body])
+    sim.set_settings(study, {"over_time": True, "duration": 0.0123456789012345, "moments": 100})
+    load(study, "internal_heat", [(body, "")], magnitude=5e4)
+    done = solve(study)
+    check("heat in 0.0123 s (J)", 5e4 * 0.0123456789, done["moments"][-1]["energy"], 0.5)
 
 
 def main():

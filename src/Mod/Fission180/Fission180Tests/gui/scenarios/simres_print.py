@@ -8,6 +8,8 @@ B  Infill 40, 2 walls typed, Up on the Printer X: the drawn layers turn. Esc: no
 C  Again, then OK: kept, the layers stay on the part; Undo takes them away, Redo brings them back.
 D  Solved: the legend says that it is an estimate; the report too. Study Materials again: the settings
    are there, a change of the infill makes the results out of date; unticked: solid again.
+E  The design in inches: the line width is in inches, "0.6 mm" typed is 0.6 mm, the others keep their
+   exact value.
 """
 
 import os
@@ -195,6 +197,24 @@ def d_off():
 
 def d_solid():
     h.check("solid again", _opts() is None and _drawn() == 0, (_opts(), _drawn()))
+    s.doc().UnitSystem = "Imperial decimal (in, lb)"
+    h.ribbon("Study Materials")
+
+
+# -- E ------------------------------------------------------------------------------------------
+def e_inches():
+    _tick()
+    box = s.panel_field("Fission180SimPrintWidth")
+    h.check("the line width in inches", box.text() == "0.0177 in", box.text())
+    ui.type_into(box, "0.6 mm")
+    setup_steps.ok()
+
+
+def e_kept():
+    found = _opts() or {}
+    kept = [found.get("line_width"), found.get("layer_height")]
+    near = abs((kept[0] or 0) - 0.6) < 0.002 and kept[1] == 0.2
+    h.check("0.6 mm and the exact layer height kept", near, kept)
 
 
 h.run(
@@ -206,6 +226,7 @@ h.run(
         c_ok, c_check, c_undone,
         s.wait_until(lambda: _drawn() >= 12, "the layers drawn again"), c_redone,
         d_open, d_check, d_change, d_old, d_off, d_solid,
+        e_inches, e_kept,
     ],
     paced_by="state",
 )  # fmt: skip

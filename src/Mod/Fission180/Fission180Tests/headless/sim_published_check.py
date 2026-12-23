@@ -48,6 +48,10 @@ def bad(text):
 def stuff(gpa=200.0, nu=0.3, density=8.0, k=50.0, alpha=12.0):
     """The key of a material with just these values, made the way a person makes one."""
     row = (gpa, nu, density, k, alpha)
+    if not _MADE:  # (an earlier check in this profile left its own ones)
+        for old in materials.user_entries():
+            if old["label"].startswith("Bench "):
+                materials.delete_user_material(old["key"])
     if row not in _MADE:
         _MADE[row] = materials.create_user_material(
             "Bench %d" % (len(_MADE) + 1),

@@ -6,7 +6,6 @@ docs/fission180/dev/briefs/track-e2.md, part 1.
 CalculiX goes from the start to the end in even steps, twice: the second time with half of them.
 Every moment is a result set of its own ("t5") on the mesh they share; the first is the start."""
 
-import os
 import time
 
 from . import simulation_core as core
