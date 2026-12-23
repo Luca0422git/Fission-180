@@ -128,8 +128,12 @@ def compare(path, keep=None):
         return {name: sorted(pins) for name, pins in found.items()}
 
     a, b = gather(ours.nets, 2), gather(theirs["nets"], 2)
-    if gather(theirs["xml"], 2) != b:
-        out.append("KiCad's own two formats differ")
+    # KiCad's XML has the parts that are kept off the board, too, and leaves "/" as it is in names
+    for name, pins in theirs["xml"].items():
+        for ref, number in pins:
+            got = plain(ours.pads.get((ref, number), "")).replace("{slash}", "/")
+            if got != plain(name).replace("{slash}", "/"):
+                out.append("XML: %s.%s is on %s here, KiCad says %s" % (ref, number, got or "nothing", name))
     by_pins = {tuple(pins): name for name, pins in a.items()}
     for name in sorted(b):
         if a.get(name) == b[name]:

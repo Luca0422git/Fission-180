@@ -1,31 +1,96 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""The simple autorouter: finds tracks for what is still open on a board of a few dozen parts.
+"""A simple autorouter: joins what is still open on a board.
 
-    done = route(design)                      # every open net; or nets=["GND"], or ends=(pads, pads): one connection
-    done.uids, done.left, done.notes          # new tracks and vias; [(net, "R1.1", "D1.2")] with no way; sentences
+    made = propose(design)                    # works on a copy; or nets=["GND"], or ends=(pads, pads): one connection
+    made.words(), made.left                   # what became of it; [(net, "R1.1", "D1.2")]: what it could not join
+    uids = made.apply(design)                 # the tracks and vias into the design (inside electronics.edit)
+    done = route(design)                      # both, and the pours filled anew: a Report
 
-How: a fine grid on every copper layer. For each net the cheapest way over it (A*: length, corners, vias; tracks through a
-poured layer cost more, so that a ground plane stays whole). Where a net finds none, it may cross tracks that this run has
-laid, at a price that rises with every fight about a place; those are taken away and find another way. At the end corners
-are cut where there is room. Every piece is then measured exactly (route.World, the code of routing by hand), so nothing
-that breaks a clearance is laid: what finds no way is told, never forced. Nothing that was there before is changed."""
+How: the board becomes a grid. Every connection looks for its cheapest way over it (A*), at first straight over the others;
+then those that share a place are taken out and look again, at a price for shared places that rises from round to round, until
+each has a way of its own (L. McMurchie and C. Ebeling, "PathFinder: a negotiation-based performance-driven routing algorithm
+for FPGAs", 1995). At the end each way is looked at with the router's exact shapes (route.World), drawn tight, and
+only what keeps the rules is given back: what does not fit stays open, and is said.
+
+What a person drew stays as it is. A filled pour is copper like any other: its pads get a short way to it. Then the pours
+are filled again round the new traces, and what that cut off is joined in a second turn. What found no way with the width
+of its net class may be thinner in that turn (said in `narrower`)."""
 
 import heapq
 import math
 import time
+from array import array
 from dataclasses import dataclass, field
 
-from . import board_ops, connect, geom, items, model, place
+from . import board_ops, geom, items, model, place, pour
+from .connect import Connections
+from .geom import Shape
 from .route import World
-from .route_field import tidy
+from .route_field import SPARE, Field, grown, length, octagons, tidy
 
-MM = 1_000_000
-HARD = -1  # nothing of any net may be here
-VIA = 5 * MM  # a via costs as much as so long a way
-BEND = 0.4 * MM
-CROSS = 0.6 * MM  # one cell on another net's track of this run
+MANY = 900_000  # places of the grid over all layers, at most
+STEPS = ((1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1), (0, -1), (1, -1))
+ROOT2 = math.sqrt(2)
+VIA_COST = 9.0  # as so many steps
+AGAINST = 1.35  # a step across the direction of its layer
+EAGER = 1.25  # looks towards the goal first: a little longer ways, found much sooner
+HARD = -1
 THIN = 150_000  # what every maker can etch: thinner only where the design's own rules and classes say so
-DIRECTIONS = ((1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1), (0, -1), (1, -1))
+POURED = 1.6, 4.0  # a step through a poured layer, outside and inside: traces cut it
+
+
+@dataclass
+class Run:
+    """One connection of a net: `pieces`: [(layer, [points])], `vias`: [(x, y)]."""
+
+    net: str
+    pieces: list = field(default_factory=list)
+    vias: list = field(default_factory=list)
+    width: int = 0
+
+
+@dataclass
+class Made:
+    runs: list = field(default_factory=list)
+    left: list = field(default_factory=list)  # [(net, "R1.1", "D1.2")]
+    narrower: list = field(default_factory=list)  # nets that had to go with less than their class's width
+    asked: int = 0  # how many connections were open
+    rounds: int = 0
+    seconds: float = 0.0
+    stopped: bool = False
+    grid: int = 0  # nm
+
+    @property
+    def joined(self):
+        return self.asked - len(self.left)
+
+    @property
+    def length(self):
+        return sum(length(points) for run in self.runs for _layer, points in run.pieces)
+
+    @property
+    def via_count(self):
+        return sum(len(run.vias) for run in self.runs)
+
+    def apply(self, design):
+        uids = []
+        for run in self.runs:
+            for layer, points in run.pieces:
+                uids += board_ops.add_track(design, points, layer, run.width or None, run.net)
+            for x, y in run.vias:
+                uids += board_ops.add_via(design, x, y, net=run.net)
+        return uids
+
+    def words(self):
+        text = "%d of %d connections routed, %d vias, %.0f mm of traces." % (self.joined, self.asked, self.via_count, self.length / 1e6)
+        if self.left:
+            nets = list(dict.fromkeys(net for net, _a, _b in self.left))
+            text += " Still open: %s%s." % (", ".join(nets[:8]), " and %d more nets" % (len(nets) - 8) if len(nets) > 8 else "")
+        if self.narrower:
+            text += " Thinner than their net class, to fit between the pads: %s." % ", ".join(self.narrower[:8])
+        if self.stopped:
+            text += " Stopped after %.0f seconds." % self.seconds
+        return text
 
 
 @dataclass
@@ -33,893 +98,849 @@ class Report:
     uids: list = field(default_factory=list)
     left: list = field(default_factory=list)  # [(net, "R1.1", "D1.2")]
     notes: list = field(default_factory=list)
-    narrower: list = field(default_factory=list)  # nets that had to go with less than their class's width
-    stopped: bool = False  # out of time or cancelled
+    narrower: list = field(default_factory=list)
+    stopped: bool = False
 
 
 class NoWay(board_ops.BoardError):
     """Why it cannot begin at all, in words for the person."""
 
 
-# ------------------------------------------------------------------------------------------------------ the grid
-class Grid:
-    """Cells in rows, `step` apart; the border row and column are never used."""
+class _Kind:
+    """The nets that are alike in width, via and clearance, and where these may go. `owner[layer][place]`: 0: free, a
+    net's number: only for that net, HARD: for none. `via`: the same for a via, over all layers. `busy`, `busy_via`: how
+    many of the routed nets are too near to that place."""
 
-    def __init__(self, box, copper):
-        x1, y1, x2, y2 = box
-        room = max(1, (x2 - x1) * (y2 - y1))
-        step = max(100_000, int(math.sqrt(room / 150_000)))
-        self.step = min(250_000, -(-step // 25_000) * 25_000)
-        self.x0, self.y0 = x1 - self.step, y1 - self.step
-        self.wide = (x2 - x1) // self.step + 4
-        self.high = (y2 - y1) // self.step + 4
-        self.count = self.wide * self.high
-        self.copper = copper
-
-    def at(self, x, y):
-        """The cell nearest to a place, or None outside."""
-        c, r = round((x - self.x0) / self.step), round((y - self.y0) / self.step)
-        return r * self.wide + c if 0 < c < self.wide - 1 and 0 < r < self.high - 1 else None
-
-    def middle(self, cell):
-        r, c = divmod(cell, self.wide)
-        return self.x0 + c * self.step, self.y0 + r * self.step
-
-    def _capsule(self, a, b, radius, rows):
-        """The cells within `radius` of a line, as {row: [(from, to)]}."""
-        (ax, ay), (bx, by), step = a, b, self.step
-        first = max(1, math.ceil((min(ay, by) - radius - self.y0) / step))
-        last = min(self.high - 2, math.floor((max(ay, by) + radius - self.y0) / step))
-        long = math.hypot(bx - ax, by - ay)
-        band = ()
-        if long:
-            nx, ny = -(by - ay) * radius / long, (bx - ax) * radius / long
-            ring = ((ax + nx, ay + ny), (bx + nx, by + ny), (bx - nx, by - ny), (ax - nx, ay - ny))
-            band = tuple(zip(ring, ring[1:] + ring[:1]))
-        for r in range(first, last + 1):
-            y = self.y0 + r * step
-            low, up = math.inf, -math.inf
-            for px, py in ((ax, ay), (bx, by)):
-                d = radius * radius - (y - py) ** 2
-                if d >= 0:
-                    d = math.sqrt(d)
-                    low, up = min(low, px - d), max(up, px + d)
-            for (px, py), (qx, qy) in band:
-                if py != qy and min(py, qy) <= y <= max(py, qy):
-                    x = px + (y - py) * (qx - px) / (qy - py)
-                    low, up = min(low, x), max(up, x)
-            if low <= up:
-                self._row(rows, r, low, up)
-
-    def _row(self, rows, r, low, up):
-        c1 = max(1, math.ceil((low - self.x0) / self.step))
-        c2 = min(self.wide - 2, math.floor((up - self.x0) / self.step))
-        if c1 <= c2:
-            rows.setdefault(r, []).append((c1, c2))
-
-    def _area(self, rings, rows):
-        """The cells inside closed rings (a hole's ring takes away)."""
-        edges = [(p, q) for ring in rings for p, q in zip(ring, list(ring[1:]) + [ring[0]]) if p[1] != q[1]]
-        if not edges:
-            return
-        low, up = min(min(p[1], q[1]) for p, q in edges), max(max(p[1], q[1]) for p, q in edges)
-        first = max(1, math.ceil((low - self.y0) / self.step))
-        last = min(self.high - 2, math.floor((up - self.y0) / self.step))
-        crossed = {}
-        for (px, py), (qx, qy) in edges:
-            if py > qy:
-                px, py, qx, qy = qx, qy, px, py
-            for r in range(max(first, math.ceil((py - self.y0) / self.step)), last + 1):
-                y = self.y0 + r * self.step
-                if y >= qy:
-                    break
-                crossed.setdefault(r, []).append(px + (y - py) * (qx - px) / (qy - py))
-        for r, xs in crossed.items():
-            xs.sort()
-            for low, up in zip(xs[::2], xs[1::2]):
-                self._row(rows, r, low, up)
-
-    def cells(self, shape, more=0):
-        """The cells whose middle is within `more` of a geom.Shape."""
-        rows, radius, points = {}, shape.radius + more, shape.points
-        if radius >= 0:
-            if len(points) == 1:
-                self._capsule(points[0], points[0], radius, rows)
-            rings = [points] + list(shape.holes) if shape.filled else []
-            for p, q in zip(points, points[1:]):
-                self._capsule(p, q, radius, rows)
-            for ring in rings:
-                self._capsule(ring[-1], ring[0], radius, rows)
-            for ring in shape.holes:
-                for p, q in zip(ring, ring[1:]):
-                    self._capsule(p, q, radius, rows)
-        if shape.filled:
-            self._area([points] + list(shape.holes), rows)
-        out = set()
-        for r, runs in rows.items():
-            base = r * self.wide
-            for c1, c2 in runs:
-                out.update(range(base + c1, base + c2 + 1))
-        return out
+    def __init__(self, net, rules, count, places, width):
+        self.net = net
+        one = rules.net_class(net)
+        self.width, (self.size, self.drill), self.clearance = width, rules.via(net), one.clearance
+        self.half = (self.width + 1) // 2
+        self.owner = [array("i", bytes(4 * places)) for _ in range(count)]
+        self.via = array("i", bytes(4 * places))
+        self.busy = [bytearray(places) for _ in range(count)]
+        self.busy_via = bytearray(places)
 
 
-# -------------------------------------------------------------------------------------------- what is in the way
-class Kind:
-    """The board as the nets of one width and one clearance see it."""
+class _Board:
+    def __init__(self, design, nets, layers, width_of):
+        self.design, self.board = design, design.board
+        self.world = World(design)
+        self.layers = [one for one in self.board.copper if one in layers] if layers else list(self.board.copper)
+        self.rules = self.world.rules
+        self.numbers = {}
+        self._size(nets, width_of)
+        poured = {layer for zone in self.board.zones if zone.keepout is None for layer in place.expand_layers(zone.layers, self.board.copper)}
+        inside = self.board.copper[1:-1]
+        self.weight = [POURED[layer in inside] if layer in poured else 1.0 for layer in self.layers]
+        self.kinds, self.kind_of = {}, {}
+        for net in nets:
+            one = self.rules.net_class(net)
+            key = width_of(net), self.rules.via(net), one.clearance
+            if key not in self.kinds:
+                self.kinds[key] = _Kind(net, self.rules, len(self.layers), self.places, width_of(net))
+                self._fill(self.kinds[key])
+            self.kind_of[net] = self.kinds[key]
+        self.past = [array("f", bytes(4 * self.places)) for _ in self.layers]
+        self.fields = {}
+        self.painted = {}
 
-    def __init__(self, job, net, width):
-        world, grid = job.world, job.grid
-        self.job, self.net, self.width, self.half = job, net, width, width // 2
-        self.size, self.drill = world.rules.via(net)
-        self.vias = [0] * grid.count
-        self.ways = {}
-        # what the tracks of this run take: {place in the row of all cells: {number of a path}}, and the same as bytes (2)
-        self.taken, self.no_via = {}, {}
-        self.marks, self.via_marks = bytearray(grid.count * len(job.layers)), bytearray(grid.count)
-        slack = grid.step * grid.step // (4 * max(self.half, 50_000)) // 2 + 1  # (a straight piece between two free cells)
-        self.slack = slack
-        for layer in job.board.copper:
-            way = [0] * grid.count
+    def number(self, net):
+        return self.numbers.setdefault(net, len(self.numbers) + 1) if net else HARD
+
+    def _size(self, nets, width_of):
+        boxes = [item.bounds for item in self.world.items.on("Edge.Cuts")]
+        if not boxes:
+            margin = 5_000_000
+            boxes = [(a - margin, b - margin, c + margin, d + margin) for layer in self.layers for a, b, c, d in (item.bounds for item in self.world.items.on(layer))]
+        x1, y1 = min(b[0] for b in boxes), min(b[1] for b in boxes)
+        x2, y2 = max(b[2] for b in boxes), max(b[3] for b in boxes)
+        pitch = min((width_of(net) + self.rules.net_class(net).clearance) / 2 for net in nets)
+        least = math.sqrt((x2 - x1) * (y2 - y1) * len(self.layers) / MANY)
+        pitch = max(50_000, least, min(pitch, 250_000))
+        self.pitch = pitch = int(math.ceil(pitch / 12_700) * 12_700)
+        self.x0, self.y0 = int(x1 // pitch * pitch), int(y1 // pitch * pitch)
+        self.columns = int((x2 - self.x0) // pitch) + 2
+        self.rows = int((y2 - self.y0) // pitch) + 2
+        self.places = self.columns * self.rows
+
+    def at(self, spot):
+        return self.x0 + spot % self.columns * self.pitch, self.y0 + spot // self.columns * self.pitch
+
+    # ---- what is in the way
+    def _area(self, values, area, number):
+        """Gives all places inside an eight-sided area to a net."""
+        x1, x2, y1, y2, s1, s2, d1, d2 = area[:8]
+        pitch, x0, y0, columns = self.pitch, self.x0, self.y0, self.columns
+        first, last = max(0, int((y1 - y0) // pitch)), min(self.rows - 1, int((y2 - y0) // pitch) + 1)
+        for row in range(first, last + 1):
+            y = y0 + row * pitch
+            if not y1 < y < y2:
+                continue
+            left, right = max(x1, s1 - y, d1 + y), min(x2, s2 - y, d2 + y)
+            a = max(0, int((left - x0) // pitch) + 1)
+            b = min(columns - 1, -int(-(right - x0) // pitch) - 1)
+            base = row * columns
+            for spot in range(base + a, base + b + 1):
+                before = values[spot]
+                if before != number:
+                    values[spot] = number if before == 0 else HARD
+
+    def _fill(self, kind):
+        world, limits, net = self.world, self.design.rules, kind.net
+        ring = kind.size / 2
+        for index, layer in enumerate(self.layers):
             for item in world.items.on(layer):
                 if item.kind == "zone":
                     continue
-                who, gap = job.number(item.net), world.gap(item, net)
-                if layer in job.layers:
-                    self._mark(way, grid.cells(item.shape, gap + self.half + slack), who)
-                self._mark(self.vias, grid.cells(item.shape, gap + self.size // 2), who)
-                if item.kind == "pad" and not item.thing.drill:  # (no via in a pad: the solder would run into it)
-                    self._mark(self.vias, grid.cells(item.shape, self.size // 2), HARD)
-            if layer in job.layers:
-                for cell in job.outside:
-                    way[cell] = HARD
-                self._mark(way, job.near_edge(world.design.rules.edge_clearance + self.half + slack), HARD)
-                self.ways[layer] = way
-        rules = world.design.rules
+                number, gap = self.number(item.net), world.gap(item, net)
+                for one in octagons(item.shape):
+                    self._area(kind.owner[index], grown(one, item.shape.radius + gap + kind.half), number)
+        copper = {}
+        for layer in self.board.copper:  # (a via goes through all of them)
+            for item in world.items.on(layer):
+                if item.kind != "zone":
+                    copper[id(item)] = item
+        for item in copper.values():
+            smd = item.kind == "pad" and not item.thing.drill
+            for one in octagons(item.shape):
+                self._area(kind.via, grown(one, item.shape.radius + world.gap(item, net) + ring), self.number(item.net))
+                if smd:  # (no via in or half on a pad that gets solder paste: it would draw the solder away)
+                    self._area(kind.via, grown(one, item.shape.radius + ring), HARD)
         for item in world.items.on("holes"):
-            hard = item.kind == "npth"
-            for layer in self.ways:
-                self._mark(self.ways[layer], grid.cells(item.shape, rules.hole_clearance + self.half + slack),
-                           HARD if hard else job.number(item.net))
-            self._mark(self.vias, grid.cells(item.shape, rules.hole_to_hole + self.drill // 2), HARD)
-        for cell in job.outside:
-            self.vias[cell] = HARD
-        self._mark(self.vias, job.near_edge(rules.edge_clearance + self.size // 2), HARD)
-        for keepout, layers, _lines, area in world.fences:
-            for layer in self.ways:
-                if keepout.get("tracks") and layer in layers:
-                    self._mark(self.ways[layer], grid.cells(area, self.half + slack), HARD)
+            number = HARD if item.kind == "npth" else self.number(item.net)
+            for one in octagons(item.shape):
+                for values in kind.owner:
+                    self._area(values, grown(one, item.shape.radius + limits.hole_clearance + kind.half), number)
+                self._area(kind.via, grown(one, item.shape.radius + limits.hole_clearance + ring), number)
+                self._area(kind.via, grown(one, item.shape.radius + limits.hole_to_hole + kind.drill / 2), HARD)
+        for item in world.items.on("Edge.Cuts"):
+            for one in octagons(item.shape):
+                for values in kind.owner:
+                    self._area(values, grown(one, item.shape.radius + limits.edge_clearance + kind.half), HARD)
+                self._area(kind.via, grown(one, item.shape.radius + limits.edge_clearance + ring), HARD)
+        for keepout, there, lines, _area in world.fences:
+            for item in lines:
+                for one in octagons(item.shape):
+                    if keepout.get("tracks"):
+                        for index, layer in enumerate(self.layers):
+                            if layer in there:
+                                self._area(kind.owner[index], grown(one, kind.half), HARD)
+                    if keepout.get("vias"):
+                        self._area(kind.via, grown(one, ring), HARD)
             if keepout.get("vias"):
-                self._mark(self.vias, grid.cells(area, self.size // 2), HARD)
-        for path in job.paths.values():
-            self.add(path)
+                for zone_ring in self._rings_of(lines):
+                    for spot in self.inside(zone_ring):
+                        kind.via[spot] = HARD
 
     @staticmethod
-    def _mark(cells, which, who):
-        for cell in which:
-            there = cells[cell]
-            if there == 0:
-                cells[cell] = who
-            elif there != who:
-                cells[cell] = HARD
+    def _rings_of(lines):
+        return [[[line.shape.points[0] for line in lines]]]
 
-    def _around(self, path):
-        """What a path of this run takes from the nets of this kind: (cells of tracks, cells of vias)."""
-        grid, rules, layers = self.job.grid, self.job.world.rules, self.job.layers
-        gap = rules.clearance(self.net, path.net)
-        ways, vias = set(), set()
-        for layer, points in path.runs:
-            for p, q in zip(points, points[1:]):
-                line = geom.Shape((p, q), path.kind.half)
-                if layer in layers:
-                    base = layers.index(layer) * grid.count
-                    ways.update(base + cell for cell in grid.cells(line, gap + self.half + self.slack))
-                vias |= grid.cells(line, gap + self.size // 2)
-        apart = self.job.world.design.rules.hole_to_hole
-        for x, y in path.vias:
-            ring = geom.Shape(((x, y),), path.kind.size // 2)
-            cells = grid.cells(ring, gap + self.half + self.slack)
-            for n in range(len(layers)):
-                ways.update(n * grid.count + cell for cell in cells)
-            vias |= grid.cells(ring, gap + self.size // 2)
-            vias |= grid.cells(geom.Shape(((x, y),), path.kind.drill // 2), apart + self.drill // 2)
-        return ways, vias
-
-    def add(self, path):
-        path.takes[id(self)] = made = self._around(path)
-        for where, marks, cells in ((self.taken, self.marks, made[0]), (self.no_via, self.via_marks, made[1])):
-            for cell in cells:
-                there = where.get(cell)
-                if there is None:
-                    where[cell] = {path.number}
-                    marks[cell] = 2
-                else:
-                    there.add(path.number)
-
-    def remove(self, path):
-        made = path.takes.pop(id(self), ((), ()))
-        for where, marks, cells in ((self.taken, self.marks, made[0]), (self.no_via, self.via_marks, made[1])):
-            for cell in cells:
-                there = where[cell]
-                there.discard(path.number)
-                if not there:
-                    del where[cell]
-                    marks[cell] = 0
-
-
-@dataclass
-class Path:
-    """One connection of this run: `runs` [(layer, [points])], `vias` [(x, y)], `cells` {(layer, cell)}, `touches`: the
-    other paths and groups that it ends on."""
-
-    number: int
-    net: str
-    kind: Kind
-    runs: list
-    vias: list
-    cells: dict
-    touches: set
-    takes: dict = field(default_factory=dict)  # what each Kind has marked for it
-
-
-# --------------------------------------------------------------------------------------------------- the search
-class Job:
-    def __init__(self, design, layer=None, width=None, seconds=60, progress=None, cancel=None, pours=True):
-        self.design, self.board = design, design.board
-        self.world = World(design)
-        self.width, self.progress, self.cancel = width, progress, cancel
-        self.until = time.monotonic() + seconds
-        self.layers = [layer] if layer else list(self.board.copper)
-        polygons, problems = items.outline(self.board)
-        if not polygons:
-            raise NoWay("The board has no closed outline yet: draw it first (%s)." % (problems[0].text.rstrip(".") if problems else ""))
-        points = [p for polygon in polygons for p in polygon[0]]
-        self.grid = Grid((min(p[0] for p in points), min(p[1] for p in points), max(p[0] for p in points),
-                          max(p[1] for p in points)), self.board.copper)
-        inside = set()
-        for polygon in polygons:
-            inside |= self.grid.cells(geom.area(polygon))
-        self.outside = [cell for cell in range(self.grid.count) if cell not in inside]
-        self._edges = {}
-        self.wires = connect.Connections(self.board, self.world.items)
-        self.numbers, self.kinds, self.paths, self.next = {}, {}, {}, 1
-        self.views = {}
-        self.fights = {}  # layer number * cells + cell -> how often nets fought about it
-        self.groups, self.again, self.stopped = {}, [], False  # again: nets whose tracks had to go
-        self.planes = {}  # net -> {layer: cells of its pour's area}
-        if pours:
-            for zone in self.board.zones:
-                if zone.keepout is None and zone.net:
-                    for one in place.expand_layers(zone.layers, self.board.copper):
-                        cells = set()
-                        for polygon in zone.outline:
-                            if polygon and len(polygon[0]) > 2:
-                                cells |= self.grid.cells(geom.area(polygon))
-                        self.planes.setdefault(zone.net, {}).setdefault(one, set()).update(cells)
-        poured = {one for layers in self.planes.values() for one in layers}
-        inner = set(self.board.copper[1:-1])
-        self.price = {one: (4.0 if one in inner else 1.6) if one in poured else 1.0 for one in self.board.copper}
-
-    def number(self, net):
-        """A net as a small number; copper without a net is in everybody's way."""
-        if not net:
-            return HARD
-        return self.numbers.setdefault(net, len(self.numbers) + 1)
-
-    def near_edge(self, far):
-        if far not in self._edges:
-            cells = set()
-            for item in self.world.items.on("Edge.Cuts"):
-                cells |= self.grid.cells(item.shape, far)
-            self._edges[far] = cells
-        return self._edges[far]
-
-    def over(self):
-        if not self.stopped and (time.monotonic() > self.until or (self.cancel is not None and self.cancel())):
-            self.stopped = True
-        return self.stopped
-
-    def kind(self, net, width):
-        rules = self.world.rules
-        key = (tuple(rules.classes(net)), width)
-        if key not in self.kinds:
-            self.kinds[key] = Kind(self, net, width)
-        return self.kinds[key]
-
-    # -- what a net has already
-    def hold(self, net):
-        """The copper of the net as it was before this run: [{(layer, cell): the place a track should end}]."""
-        if net in self.groups:
-            return self.groups[net]
-        pieces, out, grid = self.wires.pieces, [], self.grid
-        for group in self.wires.groups(net):
-            if all(pieces[key].kind == "zone" for key in group):
-                continue
-            cells, names = {}, []
-            for key in group:
-                piece = pieces[key]
-                names.append(piece)
-                for item in piece.items:
-                    if item.layer not in self.layers or not item.shape:
-                        continue
-                    thing = item.thing
-                    if item.kind == "zone":
-                        cells.update(((item.layer, cell), None) for cell in grid.cells(item.shape, -1))
-                    elif item.kind == "track":
-                        line = geom.Shape(item.shape.points)
-                        for cell in grid.cells(line, grid.step * 3 // 4):
-                            cells.setdefault((item.layer, cell), tuple(board_ops.nearest_on_track(thing, *grid.middle(cell))))
-                    else:
-                        x, y = piece.anchors()[0]
-                        if item.kind == "pad":
-                            x, y = place.pad_position(item.owner, thing)
-                        for cell in list(grid.cells(item.shape)) + [grid.at(x, y)]:
-                            if cell is not None:
-                                cells[item.layer, cell] = (x, y)
-            plane = self.planes.get(net, {})
-            on_plane = any(item.layer in plane and grid.at(*_middle(item)) in plane[item.layer] for p in names for item in p.items
-                           if item.kind in ("pad", "via"))
-            out.append((cells, names, on_plane))
-        self.groups[net] = out
-        return out
-
-    def parts(self, net, only=None):
-        """The net's pieces that are not joined yet: [{(layer, cell): end place}], with what makes up each."""
-        held = self.hold(net)
-        root = {("g", n): ("g", n) for n in range(len(held))}
-
-        def find(one):
-            while root[one] != one:
-                one = root[one]
-            return one
-
-        planes = [("g", n) for n, (_c, _p, on_plane) in enumerate(held) if on_plane]
-        for one in planes[1:]:
-            root[find(one)] = find(planes[0])
-        mine = [path for path in self.paths.values() if path.net == net]
-        for path in mine:
-            root[path.number] = path.number
-        for path in mine:
-            for other in path.touches:
-                if other == "plane":
-                    if "plane" not in root:
-                        root["plane"] = "plane"
-                        for one in planes[:1]:
-                            root[find(one)] = "plane"
-                if other in root:
-                    root[find(path.number)] = find(other)
-        out = {}
-        for one in root:
-            out.setdefault(find(one), []).append(one)
-        return list(out.values())
-
-    def cells_of(self, net, members):
-        held, out = self.hold(net), {}
-        for one in members:
-            if isinstance(one, tuple):
-                for node, end in held[one[1]][0].items():
-                    out[node] = (one, end)
-            elif one != "plane":
-                for node in self.paths[one].cells:
-                    out[node] = (one, None)
-        return out
-
-    def spots(self, net, members):
-        held, out = self.hold(net), []
-        for one in members:
-            if isinstance(one, tuple):
-                for piece in held[one[1]][1]:
-                    if piece.kind != "zone":
-                        out += piece.anchors()
-        return out
-
-    def nearest(self, net):
-        """(the pieces that a new track joins): the two that are nearest to each other; None when all is one."""
-        parts = self.parts(net)
-        if len(parts) < 2:
-            return None
-        spots = [self.spots(net, members) for members in parts]
-        best = None
-        for a in range(len(parts)):
-            for b in range(a + 1, len(parts)):
-                far = min((abs(p[0] - q[0]) + abs(p[1] - q[1]) for p in spots[a][:60] for q in spots[b][:60]), default=0)
-                if best is None or far < best[0]:
-                    best = far, a, b
-        far, a, b = best
-        if len(parts[a]) > len(parts[b]):
-            a, b = b, a
-        return far, parts, a, b
-
-    def widths(self, net, members):
-        wish = self.width or self.world.rules.width(net)
-        least = max(self.design.rules.track, min(wish, THIN))
-        pads = [min(piece.thing.width, piece.thing.height) for one in members if isinstance(one, tuple)
-                for piece in self.hold(net)[one[1]][1] if piece.kind == "pad"]
-        out = [wish]
-        if self.width is None:
-            for one in ([max(least, min(pads))] if pads else []) + [least]:
-                if one < out[-1]:
-                    out.append(one)
-        return out
-
-    def connect(self, net, soft=False, pair=None):
-        """One more connection of the net: True, None (there is nothing open), False (no way). `soft`: over others' tracks."""
-        found = self.nearest(net)
-        if found is None:
-            return None
-        _far, parts, a, b = found
-        if pair is not None:
-            a = next(n for n, one in enumerate(parts) if pair[0] in one)
-            b = next(n for n, one in enumerate(parts) if pair[1] in one)
-            if a == b:
-                return None
-        plane = {}
-        begin = self.cells_of(net, parts[a])
-        goal, aim = {}, self.cells_of(net, parts[b])
-        for n, members in enumerate(parts):
-            if n != a and (pair is None or n == b):
-                goal.update(self.cells_of(net, members))
-        if net in self.planes and pair is None:
-            with_plane = [n for n, one in enumerate(parts) if self._has_plane(net, one)]
-            if a not in with_plane:
-                plane = self.planes[net]
-            elif len(with_plane) == 1 and self._has_plane(net, parts[a]):  # (from the other side: the pad goes to the plane)
-                return self._to_plane(net, parts, a, b, soft)
-        for width in self.widths(net, parts[a] + parts[b]):
-            kind = self.kind(net, width)
-            way = self.search(kind, net, begin, goal, aim, plane, soft)
-            if way is not None:
-                self.lay(kind, net, way, begin, goal, soft)
-                return True
-            if self.over():
-                return False
-        return False
-
-    def _has_plane(self, net, members):
-        held = self.hold(net)
-        return "plane" in members or any(isinstance(one, tuple) and held[one[1]][2] for one in members)
-
-    def _to_plane(self, net, parts, a, b, soft):
-        begin, goal = self.cells_of(net, parts[b]), self.cells_of(net, parts[a])
-        for width in self.widths(net, parts[a] + parts[b]):
-            kind = self.kind(net, width)
-            way = self.search(kind, net, begin, goal, {}, self.planes[net], soft)
-            if way is not None:
-                self.lay(kind, net, way, begin, goal, soft)
-                return True
-        return False
-
-    def view(self, kind, net):
-        """The board as this net sees it, all layers in one row of cells: 0 free, odd: closed, 2 taken by another net's
-        track of this run; and the same for vias."""
-        me = self.number(net)
-        key = id(kind), net
-        if key not in self.views:
-            if len(self.views) > 60:
-                self.views.clear()
-            closed = bytearray()
-            for one in self.layers:
-                closed += bytes(0 if v == 0 or v == me else 1 for v in kind.ways[one])
-            self.views[key] = closed, bytes(0 if v == 0 or v == me else 1 for v in kind.vias)
+    def inside(self, rings):
+        """The places inside a polygon ([outer ring, holes...])."""
         out = []
-        mine = [path for path in self.paths.values() if path.net == net]
-        numbers = {path.number for path in mine}
-        for n, (closed, marks, taken) in enumerate(zip(self.views[key], (kind.marks, kind.via_marks), (kind.taken, kind.no_via))):
-            both = bytearray((int.from_bytes(closed, "little") | int.from_bytes(marks, "little")).to_bytes(len(marks), "little"))
-            for path in mine:
-                for cell in path.takes[id(kind)][n]:
-                    if both[cell] == 2 and taken[cell] <= numbers:
-                        both[cell] = 0
-            out.append(both)
+        for row in range(self.rows):
+            y = self.y0 + row * self.pitch + 0.5
+            cuts = []
+            for ring in rings:
+                for (ax, ay), (bx, by) in zip(ring, list(ring[1:]) + list(ring[:1])):
+                    if (ay > y) != (by > y):
+                        cuts.append(ax + (y - ay) * (bx - ax) / (by - ay))
+            cuts.sort()
+            for a, b in zip(cuts[::2], cuts[1::2]):
+                first, last = max(0, int((a - self.x0) // self.pitch) + 1), min(self.columns - 1, int((b - self.x0) // self.pitch))
+                out.extend(range(row * self.columns + first, row * self.columns + last + 1))
         return out
 
-    def walled_in(self, ways, vias, starts, goals):
-        """Is there no way out for a net of this width, whatever the other tracks do? (A look at the next few cells.)"""
-        count, wide = self.grid.count, self.grid.wide
-        seen = {one for one in starts if not ways[one] & 1}
-        todo = list(seen)
-        while todo and len(seen) < 1500:
-            node = todo.pop()
-            if node in goals:
-                return False
-            around = [node + 1, node - 1, node + wide, node - wide]
-            if not vias[node % count] & 1:
-                around += [m * count + node % count for m in range(len(self.layers))]
-            for other in around:
-                if other not in seen and not ways[other] & 1:
-                    seen.add(other)
-                    todo.append(other)
-        return not todo
+    # ---- what the routed ones take
+    def _around(self, radius, off=0.0):
+        """[(dx, dy, how much further in the grid)] of the places nearer than `radius` to one; `off`: to the middle of four."""
+        reach, columns = int(radius // self.pitch) + 1, self.columns
+        limit = ((radius - 1) / self.pitch) ** 2
+        near = range(-reach, reach + 2)
+        return [(dx, dy, dy * columns + dx) for dx in near for dy in near if (dx - off) ** 2 + (dy - off) ** 2 < limit]
 
-    def search(self, kind, net, begin, goal, aim, plane, soft):
-        """The cheapest way from `begin` to `goal` (or onto the net's plane): [(layer number, cell)], or None. `soft`: it may
-        cross the tracks of this run, at a price."""
-        grid = self.grid
-        layers, count, wide, step = self.layers, grid.count, grid.wide, grid.step
-        where = {one: n * count for n, one in enumerate(layers)}
-        starts = [where[layer] + cell for layer, cell in begin if layer in where]
-        goals = {where[layer] + cell for layer, cell in goal if layer in where}
-        ways, vias = self.view(kind, net)
-        planes = [plane.get(one) for one in layers]
-        if self.walled_in(ways, vias, starts, goals) or (goals and not any(planes) and self.walled_in(ways, vias, goals, set(starts))):
-            return None
-        fights, price = self.fights, [self.price[one] for one in layers]
-        many = len(layers)
-        steps = []  # for each direction one came from: [(offset, length, corner, direction)]
-        for came in range(-1, 8):
-            row = []
-            for d, (dx, dy) in enumerate(DIRECTIONS):
-                turn = 0 if came < 0 else min((d - came) % 8, (came - d) % 8)
-                if turn < 3:
-                    row.append((dx + dy * wide, step * math.hypot(dx, dy), (0, BEND, 6 * BEND)[turn], d))
-            steps.append(row)
-        box = None
-        if aim and not any(planes):
-            rows, cols = [cell // wide for _l, cell in aim], [cell % wide for _l, cell in aim]
-            box = min(cols), min(rows), max(cols), max(rows)
-        diagonal, pull = math.sqrt(2) - 2, step * 1.15
-
-        def ahead(cell):
-            if box is None:
-                return 0
-            r, c = divmod(cell, wide)
-            dx = box[0] - c if c < box[0] else c - box[2] if c > box[2] else 0
-            dy = box[1] - r if r < box[1] else r - box[3] if r > box[3] else 0
-            return (dx + dy + diagonal * (dx if dx < dy else dy)) * pull
-
-        best, before, heap = [math.inf] * (many * count), {}, []
-        for node in starts:
-            if ways[node] == 0 or soft and ways[node] == 2:
-                best[node] = 0
-                before[node] = -1, -1
-                heap.append((ahead(node % count), node))
-        heapq.heapify(heap)
-        push, pop, done, looked = heapq.heappush, heapq.heappop, bytearray(many * count), 0
-        while heap:
-            _f, node = pop(heap)
-            if done[node]:
+    def _disc(self, into, x, y, radius):
+        """The places nearer than `radius` to any point of the board."""
+        pitch, x0, y0 = self.pitch, self.x0, self.y0
+        for row in range(max(0, int((y - radius - y0) // pitch)), min(self.rows - 1, int((y + radius - y0) // pitch) + 1) + 1):
+            high = radius * radius - (y0 + row * pitch - y) ** 2
+            if high <= 0:
                 continue
-            done[node] = 1
-            looked += 1
-            if not looked & 4095 and self.over():
-                return None
-            n, cell = divmod(node, count)
-            came, direction = before[node]
-            if node in goals or (planes[n] is not None and cell in planes[n] and came != -1 and came // count != n):
-                out = [node]
-                while before[out[-1]][0] != -1:
-                    out.append(before[out[-1]][0])
-                return [divmod(one, count) for one in reversed(out)]
-            cost, dear = best[node], price[n]
-            for by, long, corner, d in steps[direction + 1]:
-                other = node + by
-                state = ways[other]
-                if state:
-                    if state & 1 or not soft:
-                        continue
-                    total = cost + long * dear + corner + CROSS * (1 + fights.get(other, 0))
-                else:
-                    total = cost + long * dear + corner
-                if total < best[other]:
-                    best[other] = total
-                    before[other] = node, d
-                    push(heap, (total + ahead(cell + by), other))
-            if many > 1:
-                state = vias[cell]
-                if state & 1 or state and not soft:
+            wide = math.sqrt(high) - 1
+            first, last = max(0, math.ceil((x - wide - x0) / pitch)), min(self.columns - 1, math.floor((x + wide - x0) / pitch))
+            into.update(range(row * self.columns + first, row * self.columns + last + 1))
+
+    def paint(self, net, ways):
+        """A net's ways: the places around them are taken for the others."""
+        mine = self.kind_of[net]
+        marks = []
+        limits = self.design.rules
+        columns, rows = self.columns, self.rows
+        for kind in self.kinds.values():
+            gap = max(mine.clearance, kind.clearance, limits.clearance)
+            layers = [set() for _ in self.layers]
+            holes = set()
+            near = mine.half + kind.half + gap
+            by_track, by_slant = self._around(near), self._around(near, 0.5)
+            by_via = self._around(mine.size / 2 + kind.half + gap)
+            via_by_track = self._around(mine.half + kind.size / 2 + gap)
+            via_by_via = self._around(max((mine.size + kind.size) / 2 + gap, (mine.drill + kind.drill) / 2 + limits.hole_to_hole))
+
+            def spread(into, spot, around):
+                x, y = spot % columns, spot // columns
+                for dx, dy, by in around:
+                    if 0 <= x + dx < columns and 0 <= y + dy < rows:
+                        into.add(spot + by)
+
+            for way in ways:
+                before = None
+                for node, link in ((way.nodes[0], way.start), (way.nodes[-1], way.end)):
+                    into = layers[node // self.places]
+                    for p, q in zip(link, link[1:]):
+                        parts = int(math.dist(p, q) / self.pitch * 2) + 1
+                        for n in range(parts):
+                            x, y = p[0] + (q[0] - p[0]) * n / parts, p[1] + (q[1] - p[1]) * n / parts
+                            self._disc(into, x, y, near)
+                            self._disc(holes, x, y, mine.half + kind.size / 2 + gap)
+                for node in way.nodes:
+                    layer, spot = divmod(node, self.places)
+                    spread(layers[layer], spot, by_track)
+                    if before is not None and before[0] == layer:
+                        dx, dy = spot % columns - before[1] % columns, spot // columns - before[1] // columns
+                        if dx and dy:  # (the middle of a slanted step is nearer to what lies beside it than its ends)
+                            spread(layers[layer], before[1] + min(dx, 0) + min(dy, 0) * columns, by_slant)
+                    spread(holes, spot, via_by_track)
+                    if before is not None and before[0] != layer:
+                        for one in layers:
+                            spread(one, spot, by_via)
+                        spread(holes, spot, via_by_via)
+                    before = layer, spot
+            for values, places in zip([*kind.busy, kind.busy_via], [*layers, holes]):
+                for spot in places:
+                    if values[spot] < 255:
+                        values[spot] += 1
+                marks.append((values, places))
+        self.painted[net] = marks
+
+    def lift(self, net):
+        for values, places in self.painted.pop(net, ()):
+            for spot in places:
+                values[spot] -= 1
+
+    # ---- exact looks
+    def field(self, net, layer):
+        key = net, layer
+        found = self.fields.get(key)
+        if found is None:
+            world, half = self.world, self.kind_of[net].half
+            found = self.fields[key] = Field(lambda box: world.blocks(layer, net, box), half, world.reach + half + SPARE)
+        return found
+
+
+class _Way:
+    __slots__ = ("nodes", "start", "end")
+
+    def __init__(self, nodes, start, end):
+        self.nodes, self.start, self.end = nodes, start, end  # the last two: points between the copper and the grid
+
+
+def _entries(board, net, thing):
+    """Where a piece of copper can be left: [(node, cost, [points from the copper to the grid's place])]."""
+    kind, number, pitch = board.kind_of[net], board.numbers.get(net, 0), board.pitch
+    layers = [index for index, layer in enumerate(board.layers) if layer in thing.layers]
+    if thing.kind == "zone":
+        shape = thing.items[0].shape
+        return [(layer * board.places + spot, 0.0, []) for spot in board.inside([shape.points]) for layer in layers if kind.owner[layer][spot] in (0, number)]
+    out, seen = [], set()
+
+    def offer(points, layer, far, sure):
+        x, y = points[-1]
+        column, row = (x - board.x0) / pitch, (y - board.y0) / pitch
+        for c in {math.floor(column), math.ceil(column)}:
+            for r in {math.floor(row), math.ceil(row)}:
+                if not (0 <= c < board.columns and 0 <= r < board.rows):
                     continue
-                total = cost + VIA + (CROSS * 4 * (1 + fights.get(node, 0)) if state else 0)
-                for other in range(cell, many * count, count):
-                    if other != node and total < best[other] and (ways[other] == 0 or soft and ways[other] == 2):
-                        best[other] = total
-                        before[other] = node, -1
-                        push(heap, (total + ahead(cell), other))
-        return None
+                spot = r * board.columns + c
+                node = layer * board.places + spot
+                if node in seen or kind.owner[layer][spot] not in (0, number):
+                    continue
+                end = board.at(spot)
+                way = tidy([*points, end])
+                if sure and sure(end) or not board.field(net, board.layers[layer]).exact(way):
+                    seen.add(node)
+                    out.append((node, (far + math.dist((x, y), end)) / pitch, way))
 
-    def lay(self, kind, net, way, begin, goal, soft):
-        """The way becomes a path; what it crosses goes back to the queue."""
-        grid, layers = self.grid, self.layers
-        runs, vias, cells = [], [], {}
-        for n, cell in way:
-            spot = grid.middle(cell)
-            if runs and runs[-1][0] == layers[n]:
-                runs[-1][1].append(spot)
-            else:
-                if runs:
-                    vias.append(spot)
-                runs.append((layers[n], [spot]))
-            cells[layers[n], cell] = True
-        first, last = (layers[way[0][0]], way[0][1]), (layers[way[-1][0]], way[-1][1])
-        touches = set()
-        who, end = begin[first]
-        touches.add(who)
-        if end is not None and end != runs[0][1][0]:
-            runs[0][1].insert(0, end)
-        if last in goal:
-            who, end = goal[last]
-            touches.add(who)
-            if end is not None and end != runs[-1][1][-1]:
-                runs[-1][1].append(end)
-        else:
-            touches.add("plane")
-        runs = [(layer, tidy(points)) for layer, points in runs]
-        path = Path(self.next, net, kind, runs, vias, cells, touches)
-        self.next += 1
-        if soft:
-            hit = set()
-            for n, cell in way:
-                node = n * grid.count + cell
-                found = {one for one in kind.taken.get(node, ()) if self.paths[one].net != net}
-                if found:
-                    self.fights[node] = self.fights.get(node, 0) + 1
-                    hit |= found
-            for x, y in vias:
-                hit |= {one for one in kind.no_via.get(grid.at(x, y), ()) if self.paths[one].net != net}
-            for number in hit:
-                if number in self.paths:
-                    self.again.append(self.paths[number].net)
-                    self.rip(number)
-        self.paths[path.number] = path
-        for one in self.kinds.values():
-            one.add(path)
-
-    def rip(self, number):
-        path = self.paths.pop(number)
-        for one in self.kinds.values():
-            one.remove(path)
-        for other in [p.number for p in self.paths.values() if number in p.touches]:
-            if other in self.paths:
-                self.rip(other)
-
-    def open(self, nets):
-        return sum(len(self.parts(net)) - 1 for net in nets)
-
-    def run(self, nets):
-        """Connects what it can. The best state it came through is what stays."""
-        def order(net):
-            found = self.nearest(net)
-            return (net not in self.planes, found[0] if found else 0, net)
-
-        queue = sorted((net for net in nets if self.nearest(net) is not None), key=order)
-        total, stuck, rips, most = max(1, self.open(queue)), {}, 0, 60 + 12 * len(queue)
-        everything = list(queue)
-        best = None
-        while queue and not self.over():
-            net = queue.pop(0)
-            self.again = []
-            fighting = rips < most and stuck.get(net, 0) < 20
-            done = self.connect(net, soft=fighting)
-            if done is None:
-                continue
-            if done:
-                queue.insert(0, net)
-                if self.again:
-                    rips += 1
-                    stuck[net] = stuck.get(net, 0) + 1
-                    queue += [one for one in dict.fromkeys(self.again) if one not in queue]
-            elif self.stopped:
-                break
-            now = self.open(everything)
-            if best is None or now < best[0]:
-                best = now, dict(self.paths)
-            if self.progress is not None:
-                self.progress(min(1.0, 1 - self.open(everything) / total))
-        if best is not None and self.open(everything) > best[0]:
-            self.paths = best[1]
-
-    # -- the end: exact, straight, onto the board
-    def free(self, path, layer, points):
-        world = self.world
-        for p, q in zip(points, points[1:]):
-            if world.near_shape(geom.Shape((p, q), path.kind.half), layer, path.net):
-                return False
-        return True
-
-    def finish(self):
-        """The paths as tracks and vias of the board: (uids, [Path] that turned out too tight)."""
-        board, world, uids, bad = self.board, self.world, [], []
-        laid = {}
-        for path in self.paths.values():
-            for number, (layer, points) in enumerate(path.runs):
-                for x, y in ((path.vias[number],) if number < len(path.vias) else ()):
-                    via = model.Via(x=x, y=y, size=path.kind.size, drill=path.kind.drill, net=path.net,
-                                    layers=[board.copper[0], board.copper[-1]])
-                    laid.setdefault(path.number, []).append(via)
-                laid.setdefault(path.number, []).extend(self._tracks(path, layer, points))
-        for made in laid.values():
-            for one in made:
-                (board.vias if isinstance(one, model.Via) else board.tracks).append(one)
-                world.items.update(one)
-        for path in list(self.paths.values()):
-            keep = [one for one in laid[path.number] if isinstance(one, model.Via)]
-            for one in laid[path.number]:
-                if not isinstance(one, model.Via):
-                    self._drop(one)
-            fixed = self._joints(path)
-            tracks, good = [], True
-            for layer, points in path.runs:
-                better = self.shorter(path, layer, points, fixed)
-                good = good and self.free(path, layer, better)
-                tracks += self._tracks(path, layer, better)
-            good = good and not any(world.via_blocks(v.x, v.y, v.size, v.drill, v.net) for v in keep
-                                    if not self._only_own(v))
-            if not good:
-                for one in keep:
-                    self._drop(one)
-                bad.append(path)
-                continue
-            for one in tracks:
-                board.tracks.append(one)
-                world.items.update(one)
-            uids += [one.uid for one in tracks + keep]
-        return uids, bad
-
-    def _only_own(self, via):
-        """Its only trouble is itself (its own hole is on the board already)."""
-        blocks = self.world.via_blocks(via.x, via.y, via.size, via.drill, via.net)
-        return all(block.item.uid == via.uid for block in blocks)
-
-    def _drop(self, thing):
-        group = self.board.vias if isinstance(thing, model.Via) else self.board.tracks
-        group[:] = [one for one in group if one is not thing]
-        self.world.items.remove(thing.uid)
-
-    def _tracks(self, path, layer, points):
-        return [model.Track(x1=p[0], y1=p[1], x2=q[0], y2=q[1], width=path.kind.width, layer=layer, net=path.net)
-                for p, q in zip(points, points[1:]) if p != q]
-
-    def _joints(self, path):
-        """Places on this path where other paths of its net end: they stay."""
-        out = set()
-        for other in self.paths.values():
-            if other is not path and path.number in other.touches:
-                for layer, points in (other.runs[0], other.runs[-1]):
-                    out |= {(layer, points[0]), (layer, points[-1])}
+    owner = thing.thing
+    if isinstance(owner, model.Track):
+        for x, y in _along(owner, 2 * pitch):
+            for layer in layers:
+                offer([(x, y)], layer, 0.0, None)
         return out
+    for x, y in thing.anchors():
+        for layer in layers:
+            items = [item for item in board.world.items.at(board.layers[layer], x, y, 0) if item.uid == thing.uid or item.thing is owner]
 
-    def shorter(self, path, layer, points, fixed):
-        """Corners cut where there is room: level, upright or at 45 degrees."""
-        points = _with_joints(points, {spot for one, spot in fixed if one == layer})
-        stay = {spot for one, spot in fixed if one == layer}
-        for _again in range(3):
-            changed, a = False, 0
-            while a < len(points) - 2:
-                for b in range(len(points) - 1, a + 1, -1):
-                    if any(p in stay for p in points[a + 1:b]):
-                        continue
-                    old = points[a:b + 1]
-                    better = None
-                    for way in _legs(points[a], points[b]):
-                        if _worth(way, points, a, b) < _worth(old, points, a, b) - 1 and self.free(path, layer, way):
-                            if better is None or _worth(way, points, a, b) < _worth(better, points, a, b):
-                                better = way
-                    if better is not None:
-                        points[a:b + 1] = better
-                        changed = True
-                        break
-                a += 1
-            if not changed:
+            def on_copper(end, items=items):
+                return any(geom.closer(Shape((end,), 0), item.shape, 1) is not None for item in items)
+
+            offer([(x, y)], layer, 0.0, on_copper if items else None)
+            if not items:
+                continue
+            a, b, c, d = items[0].bounds
+            for dx, dy in STEPS[::2]:  # (straight out of the pad, along its middle: the only way out between fine pins)
+                room = (c - x if dx > 0 else x - a) if dx else (d - y if dy > 0 else y - b)
+                far = pitch
+                while far < room + 1_300_000:
+                    offer([(x, y), (int(x + dx * far), int(y + dy * far))], layer, far, None if far > room else on_copper)
+                    far += pitch
+    return out
+
+
+def _along(track, step):
+    if track.mid:
+        return [(track.x1, track.y1), tuple(track.mid), (track.x2, track.y2)]
+    far = math.dist((track.x1, track.y1), (track.x2, track.y2))
+    count = max(1, min(200, int(far // step)))
+    return [(round(track.x1 + (track.x2 - track.x1) * n / count), round(track.y1 + (track.y2 - track.y1) * n / count)) for n in range(count + 1)]
+
+
+class _Net:
+    """The open pieces of one net. `groups`: [{node: (cost, points)}]; `real`: which of them have a pad or a trace (an island
+    of a pour alone need not be joined, but may be used); `nodes`: {node: [(cost, points, group)]}; `boxes`: of each group."""
+
+    def __init__(self, board, net, connections, ends=None):
+        self.net = net
+        pieces = connections.pieces
+        self.groups, self.real, self.nodes, self.boxes = [], [], {}, []
+        for keys in connections.groups(net):
+            if ends is not None and not any(id(pieces[key].thing) in ends for key in keys):
+                continue
+            entries, islands = {}, []
+            for key in keys:
+                found = _entries(board, net, pieces[key])
+                if pieces[key].kind == "zone":
+                    islands.append(found)
+                    continue
+                for node, cost, points in found:
+                    if node not in entries or cost < entries[node][0]:
+                        entries[node] = cost, points
+            for found in islands:
+                for node, cost, points in found:
+                    entries[node] = cost, points
+            if not entries:
+                continue
+            number = len(self.groups)
+            self.groups.append(entries)
+            self.real.append(any(pieces[key].kind != "zone" for key in keys))
+            plain = [(0.0, [], number)]
+            for node, (cost, points) in entries.items():
+                here = [(cost, points, number)] if points else plain
+                self.nodes[node] = self.nodes[node] + here if node in self.nodes else here
+            spots = [node % board.places for node in entries]
+            across = [spot % board.columns for spot in spots]
+            self.boxes.append((min(across), max(across), min(spots) // board.columns, max(spots) // board.columns))
+
+
+class _Search:
+    def __init__(self, board):
+        self.board = board
+        size = len(board.layers) * board.places
+        self.mark = array("i", bytes(4 * size))
+        self.cost = array("d", bytes(8 * size))
+        self.parent = array("i", bytes(4 * size))
+        self.turn = 0
+
+    def way(self, net, sources, hits, box, price, strict, stopped=None):
+        """(A _Way, group) from one of the sources ({node: (cost, points)}) to what `hits(node)` gives as (cost, points, group),
+        all of it inside the box; None when there is none."""
+        board = self.board
+        kind, number = board.kind_of[net], board.numbers.get(net, 0)
+        columns, rows, places = board.columns, board.rows, board.places
+        count = len(board.layers)
+        self.turn += 1
+        turn, mark, cost, parent = self.turn, self.mark, self.cost, self.parent
+        left, right, high, low = box
+
+        def ahead(spot):
+            x, y = spot % columns, spot // columns
+            dx = left - x if x < left else x - right if x > right else 0
+            dy = high - y if y < high else y - low if y > low else 0
+            return EAGER * (dx + dy - (2 - ROOT2) * min(dx, dy))
+
+        heap = []
+        for node, (far, _points) in sources.items():
+            mark[node], cost[node], parent[node] = turn, far, -1
+            heap.append((far + ahead(node % places), node, 8))
+        heapq.heapify(heap)
+        owner, busy, past = kind.owner, kind.busy, board.past
+        via_owner, via_busy = kind.via, kind.busy_via
+        steps = [(dx, dy, dy * columns + dx, ROOT2 if dx and dy else 1.0) for dx, dy in STEPS]
+        # odd layers run upright, the others level (with one layer: no matter)
+        factors = [[weight * (1.0 if count == 1 or dx and dy or (dx != 0) == (layer % 2 == 0) else AGAINST) for dx, dy in STEPS] for layer, weight in enumerate(board.weight)]
+        ends, best, looked = {}, None, 0
+        closed = set()
+        while heap:
+            total, node, came = heapq.heappop(heap)
+            if node < 0:
+                best = -node - 1
                 break
-        return tidy(points)
+            if node in closed:
+                continue
+            closed.add(node)
+            looked += 1
+            if stopped and looked % 4096 == 0 and stopped():
+                return None
+            here = cost[node]
+            hit = hits(node)
+            if hit is not None:
+                end = here + hit[0]
+                if node not in ends or end < ends[node][0]:
+                    ends[node] = end, hit
+                    heapq.heappush(heap, (end, -node - 1, 8))
+            layer, spot = divmod(node, places)
+            x, y = spot % columns, spot // columns
+            values, taken, old, factor = owner[layer], busy[layer], past[layer], factors[layer]
+            for direction in range(8):
+                turned = (direction - came) % 8 if came < 8 else 0
+                if 3 <= turned <= 5:
+                    continue  # (never back, never sharper than a right angle)
+                dx, dy, by, far = steps[direction]
+                if not (0 <= x + dx < columns and 0 <= y + dy < rows):
+                    continue
+                there = spot + by
+                if values[there] != 0 and values[there] != number:
+                    continue
+                if dx and dy and values[spot + dx] not in (0, number) and values[spot + dy * columns] not in (0, number):
+                    continue
+                shared = taken[there]
+                if shared and strict:
+                    continue
+                now = here + far * factor[direction] * (1 + old[there]) * (1 + price * shared)
+                if turned in (1, 7):
+                    now += 0.4
+                elif turned in (2, 6):
+                    now += 1.5
+                other = node + by
+                if mark[other] != turn or now < cost[other] - 1e-9:
+                    mark[other], cost[other], parent[other] = turn, now, node
+                    closed.discard(other)
+                    heapq.heappush(heap, (now + ahead(there), other, direction))
+            if count > 1 and (via_owner[spot] == 0 or via_owner[spot] == number):
+                shared = via_busy[spot]
+                if shared and strict:
+                    continue
+                now = here + VIA_COST * (1 + price * shared)
+                for other_layer in range(count):
+                    if other_layer != layer:
+                        other = other_layer * places + spot
+                        if owner[other_layer][spot] not in (0, number):
+                            continue
+                        if mark[other] != turn or now < cost[other] - 1e-9:
+                            mark[other], cost[other], parent[other] = turn, now, node
+                            closed.discard(other)
+                            heapq.heappush(heap, (now + ahead(spot), other, 8))
+        if best is None:
+            return None
+        nodes = [best]
+        while parent[nodes[-1]] >= 0:
+            nodes.append(parent[nodes[-1]])
+        nodes.reverse()
+        return _Way(nodes, sources[nodes[0]][1], ends[best][1][1]), ends[best][1][2]
 
 
-def _middle(item):
-    if item.kind == "via":
-        return item.thing.x, item.thing.y
-    return place.pad_position(item.owner, item.thing)
+def _route_net(board, search, one, price, strict, stopped):
+    """The ways that join a net: piece by piece, each to the nearest of the others."""
+    whose = list(range(len(one.groups)))  # group -> the first of those it hangs together with
+
+    def root(number):
+        while whose[number] != number:
+            number = whose[number]
+        return number
+
+    ways, more, dead = [], {}, set()  # `more`: {node: group} of the ways laid here
+    held = {number: dict(group) for number, group in enumerate(one.groups)}
+    boxes = dict(enumerate(one.boxes))
+    real = {number for number, there in enumerate(one.real) if there}
+    nodes = one.nodes
+    while len(real) > 1:
+        mine = min(real, key=lambda number: (len(held[number]), number))
+
+        def hits(node, mine=mine):
+            best = None
+            for hit in nodes.get(node, ()):
+                there = root(hit[2])
+                if there != mine and there not in dead and (best is None or hit[0] < best[0]):
+                    best = hit
+            if best is None and node in more:
+                there = root(more[node])
+                if there != mine and there not in dead:
+                    best = 0.0, [], there
+            return best
+
+        around = [box for number, box in boxes.items() if number != mine]
+        box = min(b[0] for b in around), max(b[1] for b in around), min(b[2] for b in around), max(b[3] for b in around)
+        found = search.way(one.net, held[mine], hits, box, price, strict, stopped)
+        real.discard(mine)
+        if found is None:
+            dead.add(mine)
+            boxes.pop(mine)
+            continue
+        way, other = found
+        other = root(other)
+        ways.append(way)
+        whose[mine] = other
+        real.add(other)
+        into = held[other]
+        for node, value in held.pop(mine).items():
+            into.setdefault(node, value)
+        a, b = boxes.pop(mine), boxes[other]
+        spots = [node % board.places for node in way.nodes]
+        across = [spot % board.columns for spot in spots]
+        boxes[other] = min(a[0], b[0], *across), max(a[1], b[1], *across), min(a[2], b[2], min(spots) // board.columns), max(a[3], b[3], max(spots) // board.columns)
+        for node in way.nodes:
+            into.setdefault(node, (0.0, []))
+            more[node] = other
+    return ways
 
 
-def _with_joints(points, spots):
-    """The points with those of `spots` that lie on it put in."""
-    out = [points[0]]
-    for p, q in zip(points, points[1:]):
-        on = [s for s in spots if s not in (p, q) and _between(p, s, q)]
-        out += sorted(on, key=lambda s: math.dist(p, s)) + [q]
+def _shared(board, net, ways):
+    """The nodes of a net's ways that lie too near to another net's."""
+    kind, places = board.kind_of[net], board.places
+    out = []
+    for way in ways:
+        before = None
+        for node in way.nodes:
+            layer, spot = divmod(node, places)
+            if kind.busy[layer][spot] > 1 or before is not None and before != layer and kind.busy_via[spot] > 1:
+                out.append(node)
+            before = layer
     return out
 
 
-def _between(p, s, q):
-    long = math.dist(p, q)
-    if not long or math.dist(p, s) > long or math.dist(q, s) > long:
+def _run(board, net, way):
+    """A _Way as a Run: points, layers, vias."""
+    run = Run(net, width=board.kind_of[net].width)
+    points, layer = [tuple(p) for p in way.start], None
+    for node in way.nodes:
+        index, spot = divmod(node, board.places)
+        here = board.at(spot)
+        if layer is not None and index != layer:
+            run.pieces.append((board.layers[layer], points))
+            run.vias.append(here)
+            points = [here]
+        elif not points or points[-1] != here:
+            points.append(here)
+        layer = index
+    points += [tuple(p) for p in reversed(way.end)]
+    run.pieces.append((board.layers[layer], points))
+    run.pieces = [(name, tidy(chain)) for name, chain in run.pieces]
+    run.pieces = [(name, chain) for name, chain in run.pieces if len(chain) > 1]
+    return run
+
+
+def _tracks(board, run):
+    width = board.kind_of[run.net].width
+    kind = board.kind_of[run.net]
+    ends = (board.board.copper[0], board.board.copper[-1])
+    out = [model.Track(*p, *q, width, layer, run.net) for layer, chain in run.pieces for p, q in zip(chain, chain[1:])]
+    return out + [model.Via(x, y, kind.size, kind.drill, list(ends), "through", run.net) for x, y in run.vias]
+
+
+def _keeps_the_rules(board, run):
+    kind = board.kind_of[run.net]
+    if any(board.world.via_blocks(x, y, kind.size, kind.drill, run.net) for x, y in run.vias):
         return False
-    return abs((q[0] - p[0]) * (s[1] - p[1]) - (q[1] - p[1]) * (s[0] - p[0])) / long < 2
+    return not any(_new_field(board, run.net, layer).exact(chain) for layer, chain in run.pieces)
 
 
-def _legs(p, q):
-    """The ways from p to q in at most two pieces."""
-    dx, dy = q[0] - p[0], q[1] - p[1]
-    ax, ay = abs(dx), abs(dy)
-    if not dx or not dy or ax == ay:
-        return [[p, q]]
-    small = min(ax, ay)
-    sx, sy = small if dx > 0 else -small, small if dy > 0 else -small
-    out = [[p, (p[0] + sx, p[1] + sy), q], [p, (q[0] - sx, q[1] - sy), q]]
-    if min(ax, ay) < 60_000:  # (a hair's breadth aside: straight there)
-        out.append([p, q])
+def _new_field(board, net, layer):
+    board.fields.pop((net, layer), None)
+    return board.field(net, layer)
+
+
+def _once(design, nets, layers, ends, width_of, rounds, until, stopped, progress):
+    """One turn: (runs, how many rounds, nm of the grid)."""
+    connections = Connections(design.board)
+    wanted = [net for net in connections.nets() if net and (nets is None or net in nets) and connections.airwires(net)]
+    if not wanted:
+        return [], 0, 0
+    begun = time.monotonic()
+    board = _Board(design, wanted, layers, width_of)
+    out = Made(grid=board.pitch)
+    for net in wanted:
+        board.number(net)
+    last = until - 0.25 * max(0.0, until - begun)  # (a quarter of the time for the exact look at the end)
+
+    def ended():
+        return stopped() or time.monotonic() > until
+
+    def stop():
+        return stopped() or time.monotonic() > last
+
+    def tell(part, words):
+        if progress:
+            progress(part, words)
+
+    tell(0.02, "Looking at the board")
+    todo = [_Net(board, net, connections, ends) for net in wanted]
+    by_name = {one.net: one for one in todo}
+
+    def size(one):
+        return sum(math.dist(wire[1], wire[2]) for wire in connections.airwires(one.net))
+
+    order = [one.net for one in sorted(todo, key=lambda one: (sum(one.real) > 7, size(one)))]
+    search = _Search(board)
+    ways, price, again = {}, 0.6, list(order)
+    best = None
+    for number in range(rounds):
+        out.rounds = number + 1
+        for done, net in enumerate(again):
+            if stop():
+                break
+            board.lift(net)
+            ways[net] = _route_net(board, search, by_name[net], price if number else 0.3, False, stop)
+            board.paint(net, ways[net])
+            tell(0.05 + 0.75 * (number + (done + 1) / len(again)) / (number + 4), "Round %d: %s" % (number + 1, net))
+        clashes = {net: _shared(board, net, ways[net]) for net in order if net in ways}
+        clashes = {net: nodes for net, nodes in clashes.items() if nodes}
+        if best is None or len(clashes) <= best:
+            best = len(clashes)
+        if not clashes or stop():
+            break
+        for nodes in clashes.values():
+            for node in nodes:
+                board.past[node // board.places][node % board.places] += 0.6
+        again = [net for net in order if net in clashes]
+        if number % 2:
+            again.reverse()  # (so that the same two do not swap places for ever)
+        price *= 1.6
+
+    # exact: the ways without a clash first; what does not fit looks once more round what is there
+    tell(0.85, "Checking the ways")
+    clash = {net: len(_shared(board, net, ways[net])) for net in ways}
+    failed = {}
+    for net in sorted(ways, key=lambda net: (clash[net], order.index(net))):
+        good = []
+        for way in ways[net]:
+            run = _run(board, net, way)
+            if _keeps_the_rules(board, run):
+                good.append((way, run))
+                for one in _tracks(board, run):
+                    board.world.items.update(one)
+            else:
+                failed[net] = True
+        if len(good) < len(ways[net]):
+            board.lift(net)
+            board.paint(net, [way for way, _run_ in good])
+        out.runs += [run for _way, run in good]
+    _second_try(board, search, design, failed, out, ended, ends)
+    tell(0.93, "Drawing the ways tight")
+    _tighten(board, out, ended)
+    return out.runs, out.rounds, out.grid
+
+
+def propose(design, nets=None, ends=None, layers=None, width=None, rounds=30, seconds=120.0, stopped=None, progress=None):
+    """A Made for the open connections of these nets (None: all). `ends`: two lists of (footprint, pad): only from one to the
+    other. `layers`: only on these. `width`: for all of it (default: each net's own). `stopped()`: asked often, True ends it
+    with what is there. `progress(part from 0 to 1, words)`."""
+    begun = time.monotonic()
+    polygons, problems = items.outline(design.board)
+    if not polygons:
+        raise NoWay("The board has no closed outline yet: draw it first (%s)." % (problems[0].text.rstrip(".") if problems else "none is there"))
+    for layer in layers or ():
+        board_ops.need_layer(design.board, layer, copper=True)
+    out = Made()
+    now = design.copy()
+    pads = None
+    if ends is not None:
+        names = [{(fp.uid, pad.uid) for fp, pad in side} for side in ends]
+        pads = [{id(pad) for fp in now.board.footprints for pad in fp.pads if (fp.uid, pad.uid) in side} for side in names]
+    _fill(now, stopped)
+
+    def asked():
+        if stopped and stopped():
+            out.stopped = True
+        return out.stopped
+
+    def open_ones():
+        """(Connections, [airwire]) of what was asked for."""
+        there = Connections(now.board)
+        if pads is not None:
+            for net in there.nets():
+                groups = [{id(there.pieces[key].thing) for key in keys} for keys in there.groups(net)]
+                first, second = ([n for n, group in enumerate(groups) if group & side] for side in pads)
+                if first or second:
+                    if not first or not second or set(first) & set(second):
+                        return there, []
+                    return there, [(net, *(next(iter(there.pieces[key] for keys in there.groups(net) for key in keys if id(there.pieces[key].thing) in side)) for side in pads))]
+            return there, []
+        return there, [wire for net in there.nets() if net and (nets is None or net in nets) for wire in there.airwires(net)]
+
+    there, wires = open_ones()
+    out.asked = len(wires)
+    rules = World(now).rules
+    both = pads[0] | pads[1] if pads is not None else None
+    for turn in range(4):
+        until = begun + seconds
+        if not wires or asked() or time.monotonic() > until - (1 if turn else 0):
+            break
+
+        def width_of(net, turn=turn):
+            own = rules.width(net)
+            return width or (min(own, max(THIN, design.rules.track)) if turn else own)
+
+        def tell(part, words, turn=turn):
+            if progress:
+                progress(1 - (1 - part) * 0.4**turn if turn else part * 0.6, words)
+
+        only = {wire[0] for wire in wires}
+        runs, count, grid = _once(now, only, layers, both, width_of, rounds, until, asked, tell)
+        out.rounds += count
+        out.grid = out.grid or grid
+        if not runs:
+            if turn:
+                break
+            continue
+        Made(runs=runs).apply(now)
+        out.runs += runs
+        out.narrower += [run.net for run in runs if width is None and run.width < rules.width(run.net)]
+        _fill(now, stopped)
+        there, wires = open_ones()
+    out.narrower = list(dict.fromkeys(out.narrower))
+    out.stopped = out.stopped or bool(wires) and time.monotonic() > begun + seconds
+    if pads is not None:
+        out.left = [(net, _name(one, one.anchors()[0]), _name(two, two.anchors()[0])) for net, one, two in wires]
+    else:
+        out.left = [(net, _spot_name(there, uid_a, a), _spot_name(there, uid_b, b)) for net, a, b, uid_a, uid_b in wires]
+    out.seconds = time.monotonic() - begun
+    if progress:
+        progress(1.0, out.words())
     return out
-
-
-def _worth(way, points, a, b):
-    """Length and corners of a piece, with the corners where it joins the rest."""
-    whole = points[max(0, a - 1):a] + list(way) + points[b + 1:b + 2]
-    total = sum(math.dist(p, q) for p, q in zip(way, way[1:]))
-    for p, q, r in zip(whole, whole[1:], whole[2:]):
-        ux, uy, vx, vy = q[0] - p[0], q[1] - p[1], r[0] - q[0], r[1] - q[1]
-        long = math.hypot(ux, uy) * math.hypot(vx, vy)
-        if long:
-            turn = math.degrees(math.acos(max(-1.0, min(1.0, (ux * vx + uy * vy) / long))))
-            total += 0 if turn < 0.5 else BEND if turn <= 46 else BEND * 5 if turn <= 91 else BEND * 30
-    return total
-
-
-# ----------------------------------------------------------------------------------------------------- from outside
-def _fill(design):
-    """The pours as they are now (without pour.py they stay empty)."""
-    try:
-        from . import pour
-    except ImportError:
-        return
-    if any(zone.keepout is None for zone in design.board.zones):
-        pour.fill(design)
-
-
-def _named(job, pieces):
-    for piece in pieces:
-        if piece.kind == "pad" and piece.owner is not None:
-            return "%s.%s" % (piece.owner.reference, piece.thing.number)
-    return "copper at %.4g, %.4g" % tuple(v / MM * s for v, s in zip(pieces[0].anchors()[0], (1, -1))) if pieces else "?"
 
 
 def route(design, nets=None, ends=None, layer=None, width=None, seconds=60, progress=None, cancel=None):
-    """See the module's text. `ends`: two lists of (footprint, pad): only from one to the other. `layer`: only on this one.
-    `width`: for all of it (default: each net's own). Report; what cannot be done is in .left."""
-    if layer is not None:
-        board_ops.need_layer(design.board, layer, copper=True)
-    report, started = Report(), time.monotonic()
-    for turn in range(3):  # (after the pours are filled: does every piece of a plane hang together?)
-        spare = seconds - (time.monotonic() - started)
-        if turn and spare <= 1:
-            break
-        job = Job(design, layer, width, max(1, spare), progress, cancel, pours=turn == 0)
-        wanted = list(nets) if nets is not None else list(dict.fromkeys(wire[0] for wire in job.wires.airwires()))
-        if ends is not None:
-            net, pair = wanted[0], []
-            for side in ends:
-                uids = {id(pad) for _fp, pad in side}
-                pair.append(next(("g", n) for n, (_c, pieces, _p) in enumerate(job.hold(net)) if any(id(p.thing) in uids for p in pieces)))
-            if pair[0] == pair[1]:
-                break
-            for soft in (False,):
-                job.connect(net, soft, pair)
-        else:
-            job.run(wanted)
-        uids, _bad = job.finish()
-        report.uids += uids
-        report.stopped = report.stopped or job.stopped
-        report.narrower += [path.net for path in job.paths.values() if width is None and path.kind.width < job.world.rules.width(path.net)]
-        planes = bool(job.planes)
-        _fill(design)
-        if ends is not None or not uids or not planes and not _bad:
-            break
-    wires = connect.Connections(design.board)
-    if ends is not None:
-        if not report.uids and pair[0] != pair[1]:
-            report.left.append((net, _named(None, job.hold(net)[pair[0][1]][1]), _named(None, job.hold(net)[pair[1][1]][1])))
-    else:
-        for net in wanted if nets is None else nets:
-            by_uid = {piece.uid: piece for piece in wires.pieces.values()}
-            for one, a, b, uid_a, uid_b in wires.airwires(net):
-                report.left.append((one, _spot_name(wires, uid_a, a), _spot_name(wires, uid_b, b)))
-            del by_uid
-    report.narrower = list(dict.fromkeys(report.narrower))
-    if report.narrower:
-        report.notes.append("Thinner than their net class, to fit between the pads: %s." % ", ".join(n.rsplit("/", 1)[-1] for n in report.narrower[:8]))
-    if report.stopped:
-        report.notes.append("Stopped after %d seconds." % round(time.monotonic() - started))
-    return report
+    """propose(), laid into the design, with its pours filled round it: a Report. What cannot be done is in .left."""
+    made = propose(design, nets, ends, [layer] if layer is not None else None, width, seconds=seconds, stopped=cancel, progress=progress)
+    out = Report(made.apply(design), made.left, [], made.narrower, made.stopped)
+    if out.uids:
+        _fill(design, None)
+    if made.narrower:
+        out.notes.append("Thinner than their net class, to fit between the pads: %s." % ", ".join(net.rsplit("/", 1)[-1] for net in made.narrower[:8]))
+    if made.stopped:
+        out.notes.append("Stopped after %.0f seconds." % made.seconds)
+    return out
 
 
-def _spot_name(wires, uid, spot):
-    for piece in wires.pieces.values():
-        if piece.uid == uid and piece.kind == "pad" and spot in piece.anchors() and piece.owner is not None:
-            return "%s.%s" % (piece.owner.reference, piece.thing.number)
-    return "copper at %.4g, %.4g" % (spot[0] / MM, -spot[1] / MM)
+def _fill(design, stopped):
+    if any(zone.keepout is None for zone in design.board.zones):
+        pour.fill(design, cancel=stopped)
+
+
+def _name(piece, spot):
+    if piece.kind == "pad" and piece.owner is not None:
+        return "%s.%s" % (piece.owner.reference, piece.thing.number)
+    return "copper at %.4g, %.4g" % (spot[0] / 1e6, -spot[1] / 1e6)
+
+
+def _spot_name(there, uid, spot):
+    same = [piece for piece in there.pieces.values() if piece.uid == uid and spot in piece.anchors()]
+    return _name(same[0], spot) if same else "copper at %.4g, %.4g" % (spot[0] / 1e6, -spot[1] / 1e6)
+
+
+def _copy_with(design, runs):
+    copy = design.copy()
+    Made(runs=runs).apply(copy)
+    return copy
+
+
+def _same_pads(ends, design, other):
+    """The pads of `ends` (ids in the design) in a copy of it."""
+    if ends is None:
+        return None
+    pairs = zip(design.board.footprints, other.board.footprints)
+    return {id(q) for fp, twin in pairs for p, q in zip(fp.pads, twin.pads) if id(p) in ends}
+
+
+def _second_try(board, search, design, failed, out, stop, ends):
+    """What the exact look refused: routed again round everything that is there now."""
+    for net in failed:
+        if stop():
+            return
+        other = Connections(_copy_with(design, out.runs).board)
+        if not other.airwires(net):
+            continue
+        board.lift(net)
+        one = _Net(board, net, other, _same_pads(ends, design, other))
+        ways = _route_net(board, search, one, 0.0, True, stop)
+        kept = []
+        for way in ways:
+            run = _run(board, net, way)
+            if _keeps_the_rules(board, run):
+                kept.append(way)
+                out.runs.append(run)
+                for thing in _tracks(board, run):
+                    board.world.items.update(thing)
+        board.paint(net, kept)
+
+
+def _tighten(board, out, stop):
+    """Each way drawn tight, one after the other, with exact shapes. Where another way begins on it, it stays."""
+    ends = {}
+    for run in out.runs:
+        for _layer, chain in run.pieces:
+            ends.setdefault(run.net, set()).update((chain[0], chain[-1]))
+    for run in out.runs:
+        if stop():
+            return
+        for index, (layer, chain) in enumerate(run.pieces):
+            whole = []
+            for part in _split(chain, ends[run.net]):
+                better = _drawn_tight(board, run.net, layer, part) if len(part) > 2 and part[0] != part[-1] else part
+                whole += better[1:] if whole else better
+            run.pieces[index] = (layer, whole)
+
+
+def _split(chain, spots):
+    """The chain in pieces that begin and end at the spots that lie on it."""
+    parts, now = [], [chain[0]]
+    for p, q in zip(chain, chain[1:]):
+        on = [s for s in spots if s != p and s != q and _between(p, q, s)]
+        for spot in sorted(on, key=lambda s: math.dist(p, s)):
+            now.append(spot)
+            parts.append(now)
+            now = [spot]
+        now.append(q)
+        if q in spots and q != chain[-1]:
+            parts.append(now)
+            now = [q]
+    if len(now) > 1:
+        parts.append(now)
+    return parts
+
+
+def _between(p, q, s):
+    if not (min(p[0], q[0]) <= s[0] <= max(p[0], q[0]) and min(p[1], q[1]) <= s[1] <= max(p[1], q[1])):
+        return False
+    far = math.dist(p, q)
+    return far > 0 and abs((q[0] - p[0]) * (s[1] - p[1]) - (q[1] - p[1]) * (s[0] - p[0])) <= far
+
+
+def _drawn_tight(board, net, layer, chain):
+    field_ = _new_field(board, net, layer)
+    field_.soften(chain[0], chain[-1])
+    better = field_.pull(chain)
+    if better == chain or field_.exact(better):
+        return chain
+    # (its own old tracks are of its net and never in its way; the others see the new ones)
+    for uid in [item.uid for item in board.world.items.on(layer) if item.net == net and item.kind == "track" and _is_of(item.thing, chain)]:
+        board.world.items.remove(uid)
+    for one in _tracks(board, Run(net, [(layer, better)], [], board.kind_of[net].width)):
+        board.world.items.update(one)
+    return better
+
+
+def _is_of(track, chain):
+    ends = {((track.x1, track.y1), (track.x2, track.y2))}
+    return any((p, q) in ends for p, q in zip(chain, chain[1:]))
