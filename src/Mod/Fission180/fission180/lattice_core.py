@@ -32,10 +32,12 @@ BEND = {"Gyroid": 0.35, "Schwarz P": 0.1, "Schwarz D": 0.46}
 # same words (export.REFINEMENT). A draft is what the dialog shows while its values change.
 DEVIATION = {"Draft": 0.25, "Low": 0.127, "Medium": 0.0508, "High": 0.0254}
 FEWEST = {"Draft": 7, "Low": 7, "Medium": 8, "High": 10}  # grid steps along a cell's side, at least
+CURLY = {"Schwarz D": 1.3}  # these need so many times more of them
 ACROSS = {"Draft": 1.0, "Low": 1.2, "Medium": 1.5, "High": 2.0}  # and across half a strut
-THIN = 0.6  # a wall is at least this part of a step thick: on a coarser grid the triangles of its two
-# sides begin to cross (tried on 400,000 cubes of each shape: at 0.4 of a step for Schwarz D with 7
-# steps along the cell, 0.3 for the gyroid, 0.1 for Schwarz P)
+# a wall is at least this part of a step thick: on a coarser grid the triangles of its two sides begin
+# to cross (tried on 400,000 cubes of each shape: at 0.4 of a step for Schwarz D with 7 steps along the
+# cell, 0.3 for the gyroid, 0.1 for Schwarz P); a draft is only looked at
+THIN = {"Draft": 0.3, "Low": 0.6, "Medium": 0.6, "High": 0.6}
 ROUND = 0.16  # the tightest bend of a gyroid's wall has about this part of the cell as its radius
 
 
@@ -756,11 +758,11 @@ def grid_step(pattern, refinement, thinnest, skin):
         raise LatticeError("There is no refinement %s." % refinement)
     small = min(pattern.size)
     off = DEVIATION[refinement]
-    step = small / FEWEST[refinement]
+    step = small / (FEWEST[refinement] * CURLY.get(pattern.shape, 1.0))
     if not pattern.walls:
         step = min(step, thinnest / ACROSS[refinement], math.sqrt(8.0 * off * thinnest))
     else:
-        step = min(step, 2.0 * thinnest / THIN)
+        step = min(step, 2.0 * thinnest / THIN[refinement])
         if pattern.shape in BEND:
             step = min(step, math.sqrt(8.0 * off * ROUND * small))
     if skin > 0:
@@ -775,10 +777,18 @@ def _thinnest(pattern, value, thickness):
     return float(Levels(pattern, min(pattern.size) / 24.0).level_of(value))
 
 
-def estimate(pattern, refinement, low, high, thickness, skin, volume, sides, open_=0.0):
+def thick(pattern, density, thickness, step):
+    """(thinnest, thickest) of the lattice's walls or struts, in mm, on a grid of this step."""
+    if thickness:
+        return density.low, density.high
+    levels = Levels(pattern, step)
+    return 2.0 * float(levels.level_of(density.low)), 2.0 * float(levels.level_of(density.high))
+
+
+def estimate(pattern, refinement, low, high, thickness, skin, volume, sides, open_=0.0, hollow=False):
     """About how many (grid points, triangles) a lattice in a body of this volume and these sides
     comes to, before it is made; `low`, `high`: its density; `open_`: the part of the body's surface
-    that has no skin."""
+    that has no skin. `hollow`: it goes into a closed hollow (fill_hollows)."""
     step = grid_step(pattern, refinement, _thinnest(pattern, low, thickness), skin)
     levels = Levels(pattern, step)
     at = 0.25 * (low + high) if thickness else float(levels.level_of(0.5 * (low + high)))
@@ -792,7 +802,7 @@ def estimate(pattern, refinement, low, high, thickness, skin, volume, sides, ope
     round_ = 2.0 * (a * b + b * c + c * a) * (region / float(np.prod(sides))) ** (2.0 / 3.0)
     share = float(levels.share_of(at))
     surface = grown * region + (1.0 - open_) * round_ * (1.0 - share)
-    cut = open_ * round_ * (CUT_A_STEP[0] * share + CUT_A_STEP[1])
+    cut = open_ * round_ * (CUT_A_STEP[0] * (1.0 - share if hollow else share) + CUT_A_STEP[1])
     return float(np.prod(sides / step)), (FACES_A_STEP * surface + cut) / step**2
 
 
@@ -817,16 +827,12 @@ def make(points, faces, pattern, density, skin, refinement="Medium", thickness=F
     through = skinned is not None  # the lattice reaches some of the faces
     if skin > 0 and not through and np.any(np.ptp(p, axis=0) <= 2.0 * skin):
         raise LatticeError(NO_ROOM)
-    if not thickness and not 0.0 < density.low <= density.high < 1.0:
-        raise LatticeError("The solidity must be more than 0 % and less than 100 %.")
-    if thickness and not density.low > 0:
-        raise LatticeError("The thickness must be more than 0.")
+    _check_density(density, thickness)
     step = grid_step(pattern, refinement, _thinnest(pattern, density.low, thickness), skin)
     volume = abs(_volume(p, f))
     many = estimate(pattern, refinement, density.low, density.high, thickness, skin, volume,
                     np.ptp(p, axis=0), _part_open(p, f, skinned))[1]
-    if many > MOST:
-        raise LatticeError(TOO_MANY % (many * 1e-6, MOST * 1e-6))
+    _check_size(many)
     if through:
         return _reaching(p, f, pattern, density, skin, refinement, thickness, progress, skinned, step, look)
     lo, hi = p.min(axis=0) + skin, p.max(axis=0) - skin
@@ -856,6 +862,118 @@ def make(points, faces, pattern, density, skin, refinement="Medium", thickness=F
     facts.update(step=step, passes=again + 1, pieces=1, loose=0)
     points, faces = np.concatenate(all_points), np.concatenate(all_faces)
     return points, _own_walls(points, faces, depth) if look else faces, facts
+
+
+def _check_density(density, thickness):
+    if not thickness and not 0.0 < density.low <= density.high < 1.0:
+        raise LatticeError("The solidity must be more than 0 % and less than 100 %.")
+    if thickness and not density.low > 0:
+        raise LatticeError("The thickness must be more than 0.")
+
+
+def _check_size(triangles):
+    if triangles > MOST:
+        raise LatticeError(TOO_MANY % (triangles * 1e-6, MOST * 1e-6))
+
+
+def hollows(points, faces):
+    """The closed hollows of a closed mesh as bodies of their own: ((points, faces) of them, facing out,
+    (points, faces) of the body without them); None: it has none."""
+    from . import mesh_fast_core
+
+    p, f = np.asarray(points, dtype=float), np.asarray(faces, dtype=np.int64)
+    part = mesh_fast_core.labels(
+        len(p), np.concatenate((f[:, 0], f[:, 1])), np.concatenate((f[:, 1], f[:, 2])))
+    names, of = np.unique(part[f[:, 0]], return_inverse=True)
+    of = of.reshape(-1)
+    q = p - p.mean(axis=0)
+    a, b, c = (q[f[:, k]] for k in range(3))
+    held = np.bincount(of, weights=np.einsum("ij,ij->i", a, np.cross(b, c)))
+    within = (held < 0)[of]
+    if not within.any():
+        return None
+    return _used(p, f[within][:, ::-1]), _used(p, f[~within])
+
+
+def _used(points, faces):
+    """The faces with only the points they have."""
+    keep = np.zeros(len(points), dtype=bool)
+    keep[faces] = True
+    return points[keep], (np.cumsum(keep) - 1)[faces]
+
+
+def fill_hollows(points, faces, pattern, density, refinement="Medium", thickness=False, progress=None,
+                 look=False):
+    """`make` for a body with closed hollows: the lattice fills these and is joined to the body's own
+    wall, which stays exactly as it is, inside and outside. The empty spaces in the hollow are cut out
+    by its own faces, and take the hollow's place in the body."""
+    from . import lattice_cut_core as cutting
+
+    _check_density(density, thickness)
+    found = hollows(points, faces)
+    if found is None:
+        raise LatticeError(NO_HOLLOW)
+    (p, f), (outer, outer_faces) = found
+    step = grid_step(pattern, refinement, _thinnest(pattern, density.low, thickness), 0.0)
+    volume = _volume(p, f)
+    _check_size(estimate(pattern, refinement, density.low, density.high, thickness, 0.0, volume,
+                         np.ptp(p, axis=0), 1.0, True)[1])
+    cell = float(np.prod(pattern.size))
+    lo, hi = p.min(axis=0), p.max(axis=0)
+    base = np.floor((lo - pattern.origin) / step).astype(np.int64) - 2
+    shift = 0.0
+    for luck in range(6):
+        start = pattern.origin + (base + cutting.place(p, pattern.origin, step, luck)) * step
+        grid = Grid(start, step, np.ceil((hi - start) / step).astype(np.int64) + 3)
+        levels = None if thickness else Levels(pattern, step, start)
+        inside = winding(p, f, grid) > 0
+        try:
+            for again in range(3):
+                def tell(part, again=again):
+                    if progress is not None:
+                        progress((again + part) / 3.0)
+
+                fields, facts = _fields(pattern, density, levels, None, grid, inside, shift, tell)
+                results, empty = [], 0.0
+                for field in fields:
+                    if np.any(field[inside] > 0):
+                        results.append(cutting.cut(p, f, grid, [-field], inside, tell))
+                        empty += _volume(*results[-1].mesh())
+                if not results:
+                    raise LatticeError(NO_HOLES)
+                share = 1.0 - empty / volume
+                off = facts["asked"] - share
+                if thickness or refinement == "Draft" or abs(off) <= 0.01 * facts["asked"]:
+                    break
+                if again < 2:
+                    shift += off
+            if refinement != "Draft":
+                for result in results:
+                    result.tidy(tell)
+        except cutting.Unlucky:
+            continue
+        all_points, all_faces, count = [outer], [outer_faces], len(outer)
+        empty = loose = 0
+        for result in results:
+            q, g, _parts, _pockets, crumbs = without_loose(*result.mesh(), POCKET * cell, LOOSE * share * cell)
+            if not len(g):
+                continue
+            empty += _volume(q, g)
+            loose += crumbs
+            all_points.append(q)
+            all_faces.append(g[:, ::-1] + count)
+            count += len(q)
+        q, g = np.concatenate(all_points), np.concatenate(all_faces)
+        if look:
+            g = _own_walls(q, g, Depth(p, f, grid, 0.0))
+        facts.update(region=volume, empty=empty, share=1.0 - empty / volume, step=step, passes=again + 1,
+                     pieces=1, loose=loose, tries=luck + 1)
+        return q, g, facts
+    raise LatticeError(cutting.NOT_CLEAN)
+
+
+NO_HOLLOW = ("This body has no closed hollow to fill. Shell with no face picked makes one; or let the lattice "
+             "make its own skin: Fill: Whole Body.")
 
 
 def _own_walls(points, faces, depth):
@@ -892,7 +1010,7 @@ def _reaching(p, f, pattern, density, skin, refinement, thickness, progress, ski
     """`make` where the lattice reaches some of the body's faces, or all."""
     from . import lattice_cut_core as cutting
 
-    levels = depth = inside = None
+    levels = depth = rim = inside = None
     shift = 0.0
     lo, hi = p.min(axis=0), p.max(axis=0)
     base = np.floor((lo - pattern.origin) / step).astype(np.int64) - 2
@@ -904,6 +1022,7 @@ def _reaching(p, f, pattern, density, skin, refinement, thickness, progress, ski
         if skin > 0:
             depth = Depth(p, f, grid, skin, 0.8 * step, skinned)
             inside = depth.inside
+            rim = Depth(p, f, grid, 0.0, 0.0, ~skinned)  # (how far from the open faces)
         else:
             inside = winding(p, f, grid) > 0
         try:
@@ -912,7 +1031,7 @@ def _reaching(p, f, pattern, density, skin, refinement, thickness, progress, ski
                     if progress is not None:
                         progress((again + part) / 3.0)
 
-                fields, facts = _fields(pattern, density, levels, depth, grid, inside, shift, tell)
+                fields, facts = _fields(pattern, density, levels, depth, grid, inside, shift, tell, rim)
                 if skin <= 0:
                     facts["region"] = volume
                 if not facts["region"] > 0:
@@ -929,12 +1048,12 @@ def _reaching(p, f, pattern, density, skin, refinement, thickness, progress, ski
                 if again < 2:
                     shift += off
             if refinement != "Draft":
-                result.tidy()
+                result.tidy(tell)
                 points, faces = result.mesh()
         except cutting.Unlucky:
             continue
         cell = float(np.prod(pattern.size))
-        points, faces, pieces, loose = without_loose(
+        points, faces, pieces, loose, _closed = without_loose(
             points, faces, LOOSE * facts["share"] * cell, POCKET * cell)
         if not pieces:
             raise LatticeError(NOTHING_LEFT)
@@ -947,8 +1066,10 @@ def _reaching(p, f, pattern, density, skin, refinement, thickness, progress, ski
     raise LatticeError(cutting.NOT_CLEAN)
 
 
-def _fields(pattern, density, levels, depth, grid, inside, shift, progress):
-    """The empty spaces' formulas on all the grid's points, in grid steps, and what they come to."""
+def _fields(pattern, density, levels, depth, grid, inside, shift, progress, rim=None):
+    """The empty spaces' formulas on all the grid's points, in grid steps, and what they come to.
+    `rim`: the depth under the faces without a skin (to say how big the room is, right to a part of a
+    step)."""
     from .lattice_cut_core import STILL
 
     nx, ny, nz = grid.n
@@ -958,15 +1079,17 @@ def _fields(pattern, density, levels, depth, grid, inside, shift, progress):
     slab, number = None, -1
     for k in range(nz):
         if progress is not None and k % BLOCK == 0:
-            progress(0.6 * k / nz)
+            progress(0.2 * k / nz)
         here = inside[k].astype(float)
         deep = None
         if depth is not None:
             if k // BLOCK != number:
                 number = k // BLOCK
                 slab = depth.slab(number)
+                border = rim.slab(number)
             deep = slab[k % BLOCK] / np.float32(grid.step)
-            here = here * np.clip(deep + 0.5, 0.0, 1.0)
+            edge = border[k % BLOCK] / grid.step
+            here = np.clip(deep + 0.5, 0.0, 1.0) * np.clip(edge + 0.5, 0.0, 1.0) * (inside[k] | (edge < 0))
         value = density.layer(grid, k)
         region += float(here.sum())
         asked += float((here * value).sum())
@@ -986,11 +1109,11 @@ LOOSE = 0.5  # a piece that hangs on nothing is left out if it is smaller than t
 
 def without_loose(points, faces, small, pocket):
     """Without the separate pieces that hold less than `small`, and the closed hollows of less than
-    `pocket`: (points, faces, how many pieces there are, how many were left out)."""
+    `pocket`: (points, faces, how many pieces there are, how many were left out, and hollows)."""
     from . import mesh_fast_core
 
     if not len(faces):
-        return points, faces, 0, 0
+        return points, faces, 0, 0, 0
     f = faces.astype(np.int64)
     part = mesh_fast_core.labels(
         len(points), np.concatenate((f[:, 0], f[:, 1])), np.concatenate((f[:, 1], f[:, 2])))
@@ -1001,15 +1124,16 @@ def without_loose(points, faces, small, pocket):
     held = np.bincount(of, weights=np.einsum("ij,ij->i", a, np.cross(b, c))) / 6.0
     keep = np.where(held > 0, held >= small, -held >= pocket)
     if not np.any(keep & (held > 0)):
-        return points, faces[:0], 0, len(held)
-    pieces, loose = int((held[keep] > 0).sum()), int((held[~keep] > 0).sum())
+        return points, faces[:0], 0, len(held), 0
+    pieces, loose, closed = (int(np.sum(some)) for some in (
+        keep & (held > 0), ~keep & (held > 0), ~keep & (held <= 0)))
     if keep.all():
-        return points, faces, pieces, loose
+        return points, faces, pieces, loose, closed
     f = f[keep[of]]
     used = np.zeros(len(points), dtype=bool)
     used[f] = True
     number = np.cumsum(used) - 1
-    return points[used], number[f], pieces, loose
+    return points[used], number[f], pieces, loose, closed
 
 
 NOTHING_LEFT = ("Nothing of the lattice hangs together in this body: the cells are too big for it, or the "

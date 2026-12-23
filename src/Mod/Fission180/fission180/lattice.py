@@ -21,6 +21,7 @@ DENSITIES = ("Solidity", "Thickness")
 EVEN, ALONG, INWARD, FACES = GRADINGS = (
     "Even", "Along a Direction", "From the Skin Inward", "Between Faces")
 DIRECTIONS = ("X", "Y", "Z")
+WHOLE, HOLLOW = FILLS = ("Whole Body", "Closed Hollow")
 CLOSED, OPEN, BARE = SKINS = ("All Faces", "With Open Faces", "None")
 REFINEMENTS = ("Low", "Medium", "High")
 
@@ -65,6 +66,7 @@ def ensure_properties(obj, group, add, enum):
         "From the Skin Inward: how deep the change goes", DEFAULTS["GradeLength"])
     add(obj, "App::PropertyLinkSubListGlobal", "StartFaces", group, "Between Faces: where it starts")
     add(obj, "App::PropertyLinkSubListGlobal", "EndFaces", group, "Between Faces: where it ends")
+    enum(obj, "Fill", group, "The whole body, or the closed hollow in it", FILLS, WHOLE)
     enum(obj, "SkinOn", group, "Which faces have a solid wall behind them", SKINS, CLOSED)
     add(obj, "App::PropertyLength", "Skin", group,
         "How thick the solid wall round the lattice is", DEFAULTS["Skin"])
@@ -112,9 +114,42 @@ def _skin(obj):
     return mesh.tessellate_shape(shape, *export.REFINEMENT[level]) + (shape,)
 
 
+def fills_hollow(obj):
+    return obj.Fill == HOLLOW
+
+
 def wall_of(obj):
-    """How thick the wall is; 0: none."""
-    return 0.0 if obj.SkinOn == BARE else float(obj.Skin)
+    """How thick the wall is that the lattice gets; 0: none (or it is in a hollow: the body's own is
+    round it)."""
+    return 0.0 if obj.SkinOn == BARE or fills_hollow(obj) else float(obj.Skin)
+
+
+def hollow_volume(body):
+    """How much the closed hollows of a body hold, and the box round them; (0.0, None): it has none."""
+    from . import mesh
+
+    volume, box = 0.0, None
+    try:
+        if mesh.is_mesh(body):
+            found = core.hollows(*mesh._arrays(body.Mesh))
+            if found is not None:
+                points, faces = found[0]
+                size = points.max(axis=0) - points.min(axis=0)
+                volume, box = core._volume(points, faces), tuple(size)
+        else:
+            for solid in body.Shape.Solids:
+                outer = solid.OuterShell
+                for shell in solid.Shells:
+                    if not shell.isSame(outer):
+                        import Part
+
+                        volume += abs(Part.Solid(shell).Volume)
+                        b = shell.BoundBox
+                        size = (b.XLength, b.YLength, b.ZLength)
+                        box = size if box is None else tuple(max(x) for x in zip(box, size))
+    except Exception:
+        return 0.0, None
+    return volume, box
 
 
 def _skinned(obj, groups, solid):
@@ -281,7 +316,7 @@ def uses(obj, prop):
     return {
         "Solidity": not thick, "Thickness": thick, "EndSolidity": graded and not thick,
         "EndThickness": graded and thick, "GradeLength": obj.Grading == INWARD,
-        "Skin": obj.SkinOn != BARE,
+        "Skin": obj.SkinOn != BARE and not fills_hollow(obj),
     }.get(prop, True)
 
 
@@ -312,21 +347,28 @@ def estimate(obj, refinement=None):
             volume, box, area = abs(source.Mesh.Volume), source.Mesh.BoundBox, 0.0
         else:
             volume, box, area = source.Shape.Volume, source.Shape.BoundBox, source.Shape.Area
+        sides = (box.XLength, box.YLength, box.ZLength)
         bare = 1.0 if obj.SkinOn == BARE else 0.0
-        if obj.SkinOn == OPEN and area > 0:
+        if fills_hollow(obj):
+            volume, sides = hollow_volume(source)
+            bare = 1.0
+            if not volume:
+                return None
+        elif obj.SkinOn == OPEN and area > 0:
             bare = min(1.0, sum(f.Area for f in _faces(obj.OpenFaces) if f is not None) / area)
         first, last = values_of(obj)
         low, high = (first, first) if obj.Grading == EVEN else sorted((first, last))
         points, triangles = core.estimate(
             pattern_of(obj), refinement or refinement_of(obj), low, high, by_thickness(obj),
-            wall_of(obj), volume, (box.XLength, box.YLength, box.ZLength), bare)
-        return triangles, 0.5 + SECONDS_A_POINT * points + SECONDS_A_TRIANGLE * triangles
+            wall_of(obj), volume, sides, bare, fills_hollow(obj))
+        each = SECONDS_A_TRIANGLE[1 if bare else 0]
+        return triangles, 0.5 + SECONDS_A_POINT * points + each * triangles
     except Exception:
         return None
 
 
 SECONDS_A_POINT = 0.5e-6  # (measured 2026-12-23: 3.7 million points and 4.7 million triangles in 10 s)
-SECONDS_A_TRIANGLE = 1.5e-6
+SECONDS_A_TRIANGLE = (1.5e-6, 3e-6)  # with a skin all round, and where the faces cut the lattice off
 
 
 def seconds(obj):
@@ -365,14 +407,25 @@ def _compute(obj):
         raise MeshError("The body's faces point inward: MESH > Reverse Normal, or Repair, first.")
     whole = abs(core._volume(points, faces))
     pattern = pattern_of(obj)
-    density = density_of(obj, points, faces, container.inverse() if moved else None)
     thickness, wall, refinement = by_thickness(obj), wall_of(obj), refinement_of(obj)
-    if obj.SkinOn != BARE and not wall > 0:
-        raise MeshError("The skin must be thicker than 0 (or choose Skin: None).")
-    skinned = _skinned(obj, groups, solid)
+    in_hollow = fills_hollow(obj)
+    room = points, faces
+    skinned = None
+    if in_hollow:
+        hollow = core.hollows(points, faces)
+        if hollow is None:
+            raise MeshError(core.NO_HOLLOW)
+        room = hollow[0]
+    else:
+        if obj.SkinOn != BARE and not wall > 0:
+            raise MeshError("The skin must be thicker than 0 (or choose Skin: None).")
+        skinned = _skinned(obj, groups, solid)
+    density = density_of(obj, *room, container.inverse() if moved else None)
     look = refinement == "Draft"  # (the dialog shows the lattice alone, in the see-through body)
 
     def work(report):  # (plain numbers only: it may run beside the window)
+        if in_hollow:
+            return core.fill_hollows(points, faces, pattern, density, refinement, thickness, report, look)
         return core.make(points, faces, pattern, density, wall, refinement, thickness, report,
                          skinned, look)
 
@@ -382,18 +435,36 @@ def _compute(obj):
         raise MeshError("The lattice's triangles could not all be kept: try another refinement.")
     if moved:
         result.transform(container.toMatrix())
-    facts["volume"], facts["whole"] = whole - facts["empty"], whole
+    facts["whole"] = whole + (facts["region"] if in_hollow else 0.0)  # (solid through and through)
+    facts["volume"] = facts["whole"] - facts["empty"]
     facts["triangles"], facts["thickness"] = len(faces), thickness
+    facts["sizes"], facts["walls"] = core.thick(pattern, density, thickness, facts["step"]), pattern.walls
     mesh._cache(obj)["lattice"] = facts
-    return result, None, words(facts, draft=refinement == "Draft")
+    return result, None, words(facts, refinement == "Draft", obj.Document)
 
 
-def words(facts, draft=False):
+NOZZLE = 0.4  # mm: what most filament printers put down in one line
+
+
+def size_words(facts, doc=None):
+    """How thick the walls or struts are, in the design's units."""
+    from . import design_units
+
+    low, high = (design_units.length_text(v, doc) for v in facts["sizes"])
+    text = "%s %s thick" % ("walls" if facts["walls"] else "struts",
+                            low if low == high else "%s to %s" % (low, high))
+    if facts["sizes"][0] < 0.95 * NOZZLE:
+        text += " (thinner than the %s line of most filament printers)" % design_units.length_text(NOZZLE, doc)
+    return text
+
+
+def words(facts, draft=False, doc=None):
     """The line under the dialog's options, and what the step keeps about itself."""
     if draft:
-        return "a quick look at the lattice, coarser than the result"
-    text = "%s triangles, %.1f %% of the inside filled, %.0f %% of the solid body's volume" % (
-        format(facts["triangles"], ","), 100.0 * facts["share"], 100.0 * facts["volume"] / facts["whole"]
+        return "%s; a quick look, coarser than the result" % size_words(facts, doc)
+    text = "%s triangles, %.1f %% of the inside filled, %.0f %% of a solid body's volume, %s" % (
+        format(facts["triangles"], ","), 100.0 * facts["share"],
+        100.0 * facts["volume"] / facts["whole"], size_words(facts, doc)
     )
     if facts["pieces"] > 1:
         text += ", %d separate pieces" % facts["pieces"]

@@ -7,7 +7,7 @@ Fission180Tests/unit/test_lattice_freecad.py. Prints "lattice start <case>", "la
 What is known from elsewhere: the solids' volumes by hand; how much of a section through the lattice is
 filled is measured on the triangles themselves (`filled`), not asked of the lattice. The files are read
 back by print_files_check's own readers (struct, zipfile, ElementTree), and "no crossing triangles" is
-said by mesh_boolean_core.untangle, which works with whole numbers and knows nothing of the lattice."""
+said by crossings.py, which works with whole numbers and knows nothing of the lattice."""
 
 import math
 import os
@@ -17,8 +17,9 @@ import tempfile
 import FreeCAD as App
 import Part
 
-from fission180 import bodies, components, export, lattice, mesh, mesh_boolean_core, parameters
+from fission180 import bodies, components, export, lattice, mesh, parameters
 from Fission180Tests.headless import print_files_check as files
+from Fission180Tests.headless.crossings import crossing
 
 _count = [0]
 _HOST = []
@@ -55,7 +56,7 @@ def clean(step):
     points, facets = mesh._arrays(step.Mesh)
     if not (step.Mesh.isSolid() and not step.Mesh.hasNonManifolds() and mesh.signed_volume(step.Mesh) > 0):
         return False
-    return mesh_boolean_core.untangle(points, facets) is None
+    return not crossing(points, facets)
 
 
 def volume(step):
@@ -364,7 +365,7 @@ def check_open():
         round_ = solid(doc, dome(), "Dome")
         under = [n for n, f in enumerate(round_.Shape.Faces) if f.CenterOfMass.z < 1e-6][0]
         domed = fill(doc, round_, SkinOn=lattice.OPEN, OpenFaces=[(round_, ["Face%d" % (under + 1)])],
-                     Skin=1.2, Solidity=25.0, CellShape="Octet")
+                     Skin=1.2, Solidity=25.0, CellShape="Octet", CellSize=9.0)
         whole = math.pi * 144 * 15 + 2.0 / 3.0 * math.pi * 12**3
         room = math.pi * 10.8**2 * 15 + 2.0 / 3.0 * math.pi * 10.8**3
         by_hand = whole - 0.75 * room
@@ -393,12 +394,54 @@ def check_open():
         shutil.rmtree(folder, ignore_errors=True)
 
 
+def check_hollow():
+    """The closed hollow of a shelled body filled: the wall stays as Shell made it."""
+    doc = App.newDocument("Hollow")
+    doc.UndoMode = 1
+    try:
+        shelled = Part.makeBox(40, 30, 20).cut(Part.makeBox(36, 26, 16, V(2, 2, 2)))
+        body = solid(doc, shelled, "Case")
+        room, whole = 36.0 * 26 * 16, 24000.0
+        step = fill(doc, body, Fill=lattice.HOLLOW, Solidity=25.0)
+        by_hand = whole - 0.75 * room
+        _print(clean(step) and abs(volume(step) - by_hand) < 0.01 * by_hand,
+               "a shelled box filled: volume %.1f, by hand %.1f: %s %s"
+               % (volume(step), by_hand, step.StepInfo, mesh.problem(step)))
+        wall = 1200.0 - 36 * 26
+        got = [filled(step.Mesh, (0, 0, z)) for z in (1.99, 10.0)]
+        _print(abs(got[0] - 1200) < 1e-2 and wall < got[1] < wall + 0.5 * 36 * 26,
+               "the wall is as it was: %.1f of 1200 mm2 filled at z = 1.99, %.1f at z = 10" % tuple(got))
+        # the wall's own inner corner is still sharp: a point of the mesh lies in it, or on its edges
+        points, _f = mesh._arrays(step.Mesh)
+        inner = (abs(points[:, 0] - 2) < 1e-5) & (abs(points[:, 1] - 2) < 1e-5)
+        _print(inner.sum() > 10, "%d points on the hollow's own edge" % inner.sum())
+        made = lattice.estimate(step)
+        _print(made and 0.6 < made[0] / step.Mesh.CountFacets < 1.6,
+               "estimated %d triangles, made %d" % (made[0], step.Mesh.CountFacets))
+        step.Grading, step.GradeLength, step.Solidity, step.EndSolidity = lattice.INWARD, 6.0, 35.0, 20.0
+        doc.recompute()
+        _print(clean(step) and whole - 0.79 * room < volume(step) < whole - 0.66 * room,
+               "thinner toward the middle: volume %.1f %s" % (volume(step), step.StepInfo))
+        whole_one = fill(doc, solid(doc, Part.makeBox(10, 10, 10), "Solid"), Fill=lattice.HOLLOW)
+        _print("no closed hollow" in mesh.problem(whole_one), mesh.problem(whole_one))
+        # a ball in a ball, moved in a component
+        part = components.new_component(doc) if hasattr(components, "new_component") else doc.addObject("App::Part", "Part")
+        part.Placement = App.Placement(V(100, 0, 0), App.Rotation(V(0, 0, 1), 30))
+        ball = solid(doc, Part.makeSphere(10).cut(Part.makeSphere(8)), "Ball", part)
+        round_ = fill(doc, ball, Fill=lattice.HOLLOW, Solidity=20.0, CellShape="Schwarz P")
+        want = 4 / 3 * math.pi * (1000 - 0.8 * 512)
+        _print(clean(round_) and abs(volume(round_) - want) < 0.02 * want,
+               "a hollow ball in a component: volume %.1f, by hand %.1f %s" % (volume(round_), want, mesh.problem(round_)))
+    finally:
+        App.closeDocument(doc.Name)
+
+
 def check_grade():
     """Denser here than there: how much of sections through a block of 30 x 30 x 30 is filled."""
     doc = App.newDocument("Grade")
     try:
         body = solid(doc, Part.makeBox(30, 30, 30), "Cube")
-        step = fill(doc, body, SkinOn=lattice.BARE, CellSize=5.0, Solidity=50.0, EndSolidity=10.0,
+        step = fill(doc, body, SkinOn=lattice.BARE, CellSize=5.0, Solidity=50.0, EndSolidity=20.0,
                     Grading=lattice.ALONG, GradeDirection="Z")
 
         def share(where, axis=2, size=900.0):
@@ -412,12 +455,12 @@ def check_grade():
             return 100.0 * total / 10 / size
 
         for where in (5.0, 15.0, 25.0):
-            want = 50 - 40 * where / 30
+            want = 50 - 30 * where / 30
             got = share(where)
             _print(abs(got - want) < 2.0, "along Z: %.1f %% filled at z = %g, asked %.1f %%" % (got, where, want))
         step.GradeDirection = "X"
         doc.recompute()
-        _print(abs(share(5.0, 0) - 43.33) < 2.0 and abs(share(25.0, 0) - 16.67) < 2.0,
+        _print(abs(share(5.0, 0) - 45) < 2.0 and abs(share(25.0, 0) - 25) < 2.0,
                "along X: %.1f and %.1f %%" % (share(5.0, 0), share(25.0, 0)))
         # between the side at y = 0 and the side at y = 30: the same as along Y
         sides = {round(f.CenterOfMass.y): "Face%d" % (n + 1) for n, f in enumerate(body.Shape.Faces)
@@ -426,7 +469,7 @@ def check_grade():
         step.Grading = lattice.FACES
         doc.recompute()
         got = [share(y, 1) for y in (5.0, 15.0, 25.0)]
-        _print(all(abs(g - w) < 2.0 for g, w in zip(got, (43.33, 30.0, 16.67))) and clean(step),
+        _print(all(abs(g - w) < 2.0 for g, w in zip(got, (45.0, 35.0, 25.0))) and clean(step),
                "between two faces: %s %%" % [round(g, 1) for g in got])
         # from the faces inward, 10 mm deep: in the middle there is the end's density
         step.Grading, step.GradeLength = lattice.INWARD, 10.0
@@ -435,7 +478,7 @@ def check_grade():
         for k in range(10):
             m = mesh.global_mesh(step)
             inside += _core_share(m, 15 + 5.0 * (k - 4.5) / 10) / 10
-        _print(abs(inside - 10.0) < 2.0 and clean(step), "from the faces inward: %.1f %% in the middle" % inside)
+        _print(abs(inside - 20.0) < 2.0 and clean(step), "from the faces inward: %.1f %% in the middle" % inside)
         # thickness, not solidity: walls of 0.6 mm to 1.2 mm
         step.DensityBy, step.Thickness, step.EndThickness = "Thickness", 1.2, 0.6
         step.Grading, step.GradeDirection = lattice.ALONG, "Z"
@@ -530,7 +573,7 @@ def check_ai():
 
 CASES = {
     "print": check_print, "follow": check_follow, "places": check_places, "values": check_values,
-    "open": check_open, "grade": check_grade, "ai": check_ai,
+    "open": check_open, "hollow": check_hollow, "grade": check_grade, "ai": check_ai,
 }
 
 

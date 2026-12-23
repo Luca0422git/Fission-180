@@ -59,8 +59,10 @@ class LatticePanel(mesh_ui.MeshPanel):
         for axis in "XYZ":
             start["CellSize" + axis] = start["CellSize"]
         self.numbers, self.formulas, self.formula_errors = {}, {}, {}
+        self._hollow = (None, False)
         self._looks = {}  # body -> its Transparency before the quick look
         self.links = {"start": [], "end": [], "open": []}
+        self.fill = self.combo("Fill", lattice.FILLS, lattice.WHOLE, self.changed)
         self.shape = self.combo("Cell Shape", SHAPES, start["CellShape"], self.changed)
         self.sizing = self.combo("Cell Size", lattice.SIZINGS, lattice.SIZINGS[0], self.changed)
         self._values(start, "size", "size_x", "size_y", "size_z")
@@ -105,13 +107,17 @@ class LatticePanel(mesh_ui.MeshPanel):
         uniform = self.sizing.currentText() == lattice.SIZINGS[0]
         thick = self.density.currentText() == "Thickness"
         grading = self.grading.currentText()
+        hollow = self.fill.currentText() == lattice.HOLLOW
+        skin_on = self.skin_on.currentText()
+        self._row(self.fill, hollow or self._has_hollow())
+        self._row(self.skin_on, not hollow)
         shown = {
             "size": uniform, "size_x": not uniform, "size_y": not uniform, "size_z": not uniform,
             "solidity": not thick, "thickness": thick,
             "end_solidity": not thick and grading != lattice.EVEN,
             "end_thickness": thick and grading != lattice.EVEN,
             "length": grading == lattice.INWARD,
-            "skin": self.skin_on.currentText() != lattice.BARE,
+            "skin": skin_on != lattice.BARE and not hollow,
         }
         for key in PLACE:
             shown[key] = self.place.isChecked()
@@ -120,10 +126,19 @@ class LatticePanel(mesh_ui.MeshPanel):
         self._row(self.direction, grading == lattice.ALONG)
         for name in ("start", "end"):
             self._row(self.fields[name].widget, grading == lattice.FACES)
-        self._row(self.fields["open"].widget, self.skin_on.currentText() == lattice.OPEN)
+        self._row(self.fields["open"].widget, skin_on == lattice.OPEN and not hollow)
         walls = is_walls(self.shape.currentText())
         self.layout.labelForField(self.numbers["thickness"].widget).setText(
             "Wall Thickness" if walls else "Strut Thickness")
+
+    def _has_hollow(self):
+        """Whether the body has a closed hollow (looked at once for each state of it)."""
+        if self.body is None or not bodies.alive(self.body):
+            return False
+        key = self.body.Name, lattice._stamp(self.body)
+        if self._hollow[0] != key:
+            self._hollow = key, lattice.hollow_volume(self.body)[0] > 0
+        return self._hollow[1]
 
     # -- values --------------------------------------------------------------------------
     def write(self, step):
@@ -133,6 +148,7 @@ class LatticePanel(mesh_ui.MeshPanel):
         step.Grading = self.grading.currentText()
         step.GradeDirection = self.direction.currentText()
         step.Refinement = self.refinement.currentText()
+        step.Fill = self.fill.currentText()
         step.SkinOn = self.skin_on.currentText()
         for key, prop, _label, unit in VALUES:
             value = float(self.numbers[key].value())
@@ -156,7 +172,7 @@ class LatticePanel(mesh_ui.MeshPanel):
             for box, prop in ((self.shape, "CellShape"), (self.sizing, "CellSizing"),
                               (self.density, "DensityBy"), (self.grading, "Grading"),
                               (self.direction, "GradeDirection"), (self.refinement, "Refinement"),
-                              (self.skin_on, "SkinOn")):
+                              (self.skin_on, "SkinOn"), (self.fill, "Fill")):
                 box.setCurrentText(getattr(feature, prop))
             for key, prop, _label, _unit in VALUES:
                 self.numbers[key].set_value(float(getattr(feature, prop)))
@@ -230,6 +246,7 @@ class LatticePanel(mesh_ui.MeshPanel):
 
     def set_body(self, obj):
         super().set_body(obj)
+        self._rows()
         self._quick(self.step)
         self._hold_by_preview()
         self.step.touch()
@@ -245,7 +262,7 @@ class LatticePanel(mesh_ui.MeshPanel):
     def _inside(self):
         """Whether the quick look shows the lattice in the see-through body."""
         return (self.step is not None and lattice.is_draft(self.step) and self._preview_on()
-                and self.step.SkinOn != lattice.BARE and not mesh.problem(self.step))
+                and (self.step.SkinOn != lattice.BARE or lattice.fills_hollow(self.step)) and not mesh.problem(self.step))
 
     def kept_sources(self):
         on = self.step is not None and (self._picking() or self._inside())
@@ -310,6 +327,8 @@ class LatticePanel(mesh_ui.MeshPanel):
     # -- what it says ---------------------------------------------------------------------
     def report(self):
         super().report()
+        if self.step is not None and bodies.alive(self.step):
+            self._show_preview_objects()  # (what shows depends on how the quick look went)
         if self.step is None or mesh.problem(self.step):
             return
         found = lattice.estimate(self.step, self.refinement.currentText())

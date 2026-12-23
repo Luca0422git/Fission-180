@@ -25,6 +25,8 @@ def _extra(args, problems):
         problems.append("give body (a new lattice in it) or lattice (one to change), not both")
     if "open_faces" in args and args.get("skin") == 0:
         problems.append("open_faces needs a skin on the others: give skin more than 0, or leave open_faces out")
+    if args.get("fill") == "hollow" and any(k in args for k in ("skin", "open_faces", "skin_on")):
+        problems.append("fill hollow uses the body's own wall: leave skin, skin_on and open_faces out")
     if "cell_size" in args and "cell_sizes" in args:
         problems.append("give cell_size (one for all) or cell_sizes ([x, y, z]), not both")
     grade = args.get("grade")
@@ -62,6 +64,8 @@ define(
         {
             "body": string("the solid or mesh body to fill (default: the only one)"),
             "lattice": string("change this lattice (its id) instead of making one"),
+            "fill": enum(("body", "hollow"), "hollow: fill the closed hollow of a shelled body (shell with no "
+                         "open face); its own wall stays as it is and is the skin", default="body"),
             "cell_shape": enum(tuple(SHAPES), default="gyroid"),
             "cell_size": positive("the cell's size (mm)", default=6),
             "cell_sizes": array(positive("(mm)"), "the cell's size along x, y and z (mm)", 3, 3),

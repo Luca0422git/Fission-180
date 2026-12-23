@@ -3909,8 +3909,17 @@ def attach_view(obj):
 
         if App.GuiUp and obj.ViewObject is not None:
             MeshStepView(obj.ViewObject)
-            if obj.ViewObject.DisplayMode != "Shaded":
-                obj.ViewObject.DisplayMode = "Shaded"
+            _shaded(obj)
+    except Exception as exc:
+        warn("mesh step look: %s" % exc)
+
+
+def _shaded(obj):
+    """Shown without the triangles' edges (GUI only)."""
+    view = getattr(obj, "ViewObject", None)
+    try:
+        if view is not None and view.DisplayMode != "Shaded":
+            view.DisplayMode = "Shaded"
     except Exception as exc:
         warn("mesh step look: %s" % exc)
 
@@ -3954,6 +3963,8 @@ def new_step(doc, step_kind, source, label=None):
             pass
     setattr(obj, CONTAINER_AT, container_placement(obj))
     _copy_look(source, obj)
+    if step_kind == "Lattice":
+        _shaded(obj)  # (its many small triangles' edges would be all one sees)
     place_at_marker(obj)
     if App.GuiUp:
         log("%s step added to %s" % (KINDS.get(step_kind, (name, name))[1], obj.Label))

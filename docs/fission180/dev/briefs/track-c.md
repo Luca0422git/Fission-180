@@ -18,8 +18,9 @@ Extrude and drawings of its edges do not (the dialog says so). The solid is used
 - **Cell Size**: one number, or one for X, Y and Z (Fusion: Uniform / Non Uniform). Position and turn of the cells.
 - **Solidity** in percent (Fusion's word), or, our own, the wall / strut thickness. Uniform, or graded: along a direction,
   by the distance from the skin, between two faces.
-- **Skin**: how thick the solid wall round the lattice is (Fusion does it with an Offset region); 0: no skin, the lattice
-  is cut off at the body's faces. A body with a closed hollow (Shell with no face picked) can have the hollow filled.
+- **Skin**: a solid wall behind All Faces, With Open Faces (all but the picked ones: the lattice reaches those and is open
+  there, so powder and resin run out), or None (the lattice is cut off by the body's faces). Fusion does a wall with an
+  Offset region. A body with a closed hollow (Shell with no face picked) can have the hollow filled.
 - **Refinement**: Low, Medium, High: how fine the triangles are.
 
 Fusion's help pages could only be read as search results (the site is blocked here). Known from them: the place, the six
@@ -38,8 +39,14 @@ filled), that Cross is three struts along the axes and X-Cell the four diagonals
    so both together are one watertight mesh without any mesh boolean. A wall cell has two empty spaces, one on each side of
    the wall, each taken by itself: so a wall thinner than the grid is still there.
 3. Solidity: the level of the formula for a percentage is measured on the cell itself, at the grid used.
-4. Without a skin the empty space goes out through the faces: there the body is cut with the program's exact mesh
-   boolean (`mesh_boolean_core`), so its edges stay sharp there too. If that is too slow for real parts, it says so.
+4. Where there is no skin the empty space goes out through the faces (`lattice_cut_core.py`). Each cube of the grid that a
+   face goes through is taken as six tetrahedra, on which the formula is linear: so the body's triangles, cut into pieces
+   along them, are cut by the lattice in straight lines, and the lattice's surface meets them in the same lines. Edges stay
+   sharp and every point is exactly on both. The cubes inside go on with marching cubes, joined without a gap. (The spec's
+   first idea, the exact mesh boolean, was tried and is far too slow for this: half a million triangles.)
+5. The edges shorter than 1/300 of a grid step that such cuts leave are taken away again where nothing turns over or
+   comes to cross; if two points would still fall together in a file, the whole is done again with the grid moved a little.
+6. While the dialog is open the lattice alone is shown, on a coarse grid, inside the see-through body.
 
 No new library.
 

@@ -88,6 +88,8 @@ def _values(args, body, step):
 
     if "cell_shape" in args:
         values["CellShape"] = SHAPES[args["cell_shape"]]
+    if "fill" in args:
+        values["Fill"] = lattice.HOLLOW if args["fill"] == "hollow" else lattice.WHOLE
     if "cell_size" in args:
         values["CellSizing"], values["CellSize"] = lattice.SIZINGS[0], float(args["cell_size"])
     if "cell_sizes" in args:
@@ -199,18 +201,19 @@ def lattice(ctx, args):
     made = lattices.facts_of(step) or {}
     text = "Done: %s. The mesh body %s." % (ctx.title, _facts_words(facts))
     if made:
-        text += " %s %% of its inside is filled (asked: %s %%); it weighs %s %% of the solid body." % (
+        text += " %s %% of its inside is filled (asked: %s %%); it weighs %s %% of a solid body." % (
             _num(100.0 * made["share"], 3), _num(100.0 * made["asked"], 3),
             _num(100.0 * made["volume"] / made["whole"], 3),
         ) if not lattices.by_thickness(step) else (
-            " %s %% of its inside is filled; it weighs %s %% of the solid body."
+            " %s %% of its inside is filled; it weighs %s %% of a solid body."
             % (_num(100.0 * made["share"], 3), _num(100.0 * made["volume"] / made["whole"], 3)))
+        text += " Its " + lattices.size_words(made, doc) + "."
         if made["pieces"] > 1:
             text += " It is in %d separate pieces that hang on nothing: a smaller cell or a skin joins them." % (
                 made["pieces"])
         if made["loose"]:
             text += " %d loose crumbs were left out." % made["loose"]
-    if step.SkinOn == lattices.CLOSED:
+    if step.SkinOn == lattices.CLOSED or lattices.fills_hollow(step):
         text += (" The skin is closed all round: loose powder or resin stays inside (open_faces lets it "
                  "out); for filament printing that is no matter.")
     if len(ctx.untied) < len(ctx.formulas):

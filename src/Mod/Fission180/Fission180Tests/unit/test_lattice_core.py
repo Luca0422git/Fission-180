@@ -5,7 +5,7 @@ Known from elsewhere: the area and the Euler number of one cell of the three min
 gyroid 3.0915 and -8, Schwarz P 2.3451 and -4, Schwarz D 3.8377 and -16), so by the tube formula a wall
 of thickness w round one fills A w + (pi / 6) chi w^3 of a cell of size 1; three round rods of radius r
 through a cell of size 1 fill 3 pi r^2 - 8 sqrt(2) r^3 (Steinmetz' solid of three cylinders). "Nothing
-crossing" is said by mesh_boolean_core.untangle, which works with whole numbers and knows no lattice."""
+crossing" is said by headless/crossings.py, which works with whole numbers and knows no lattice."""
 
 import math
 import subprocess
@@ -16,7 +16,7 @@ import numpy as np
 
 from fission180 import lattice_core as core
 from fission180 import lattice_cut_core as cutting
-from fission180 import mesh_boolean_core
+from Fission180Tests.headless.crossings import crossing
 
 SURFACES = {"Gyroid": (3.0915, -8), "Schwarz P": (2.3451, -4), "Schwarz D": (3.8377, -16)}
 
@@ -181,8 +181,7 @@ class Solidity(unittest.TestCase):
 class Closed(unittest.TestCase):
     def check(self, points, faces, name):
         self.assertTrue(is_closed(faces), name)
-        kept = points.astype(np.float32).astype(float)
-        self.assertIsNone(mesh_boolean_core.untangle(kept, faces), name + ": it crosses itself")
+        self.assertEqual(crossing(points, faces), [], name + ": it crosses itself")
 
     def test_nothing_crosses(self):
         points, faces = box(9, 8, 7)
@@ -241,6 +240,38 @@ class Closed(unittest.TestCase):
         self.assertGreater(len(f), 1000)
         self.assertGreater(shown.min(), 1.5)
         self.assertLess(shown.max(), 18.5)
+
+
+class TheCheckItself(unittest.TestCase):
+    def test_crossings_are_found(self):
+        """Two boxes: apart, touching, one through the other; and a triangle folded onto its neighbour."""
+        one, faces = box(2, 2, 2)
+        for at, some in (((3, 0, 0), False), ((2, 0.5, 0.5), True), ((1, 0.3, 0.4), True),
+                         ((0.5, 0.5, 0.5), False)):
+            other, _f = box(2, 2, 2) if at[0] != 0.5 else box(1, 1, 1)
+            points = np.concatenate([one, other + np.array(at)])
+            self.assertEqual(bool(crossing(points, np.concatenate([faces, faces + 8]))), some, at)
+        flap = np.array([(0, 0, 0), (1, 0, 0), (0, 1, 0), (0.2, 0.3, 0)], dtype=float)
+        self.assertTrue(crossing(flap, np.array([(0, 1, 2), (1, 0, 3)])))
+        self.assertFalse(crossing(flap, np.array([(0, 1, 3), (1, 2, 3), (2, 0, 3)])))
+
+
+class Hollow(unittest.TestCase):
+    def test_a_shelled_box_is_filled(self):
+        outer, faces = box(20, 18, 16)
+        inner, _f = box(16, 14, 12, (2, 2, 2))
+        points = np.concatenate([outer, inner])
+        faces = np.concatenate([faces, faces[:, ::-1] + 8])
+        for shape in ("Gyroid", "Cross"):
+            p, f, facts = core.fill_hollows(points, faces, core.Pattern(shape, (6.0,) * 3), core.Even(0.3), "Low")
+            self.assertTrue(is_closed(f))
+            self.assertEqual(crossing(p, f), [])
+            want = 20 * 18 * 16 - 0.7 * 16 * 14 * 12
+            self.assertAlmostEqual(volume(p, f) / want, 1.0, delta=0.01)
+            self.assertAlmostEqual(facts["share"], 0.3, delta=0.02)
+        with self.assertRaises(core.LatticeError) as said:
+            core.fill_hollows(outer, box(20, 18, 16)[1], core.Pattern("Gyroid", (6.0,) * 3), core.Even(0.3))
+        self.assertIn("no closed hollow", str(said.exception))
 
 
 class Graded(unittest.TestCase):

@@ -896,7 +896,13 @@ def cut(points, faces, grid, spaces, inside, progress=None):
     """The body less the empty spaces: a Result. `spaces`: for each kind of empty space its formula on
     the grid's points [k, j, i] in grid steps, more than 0 where it is empty (also outside the body, one
     cube round it at least); `inside`: which of these points are inside the body."""
+    def say(part):
+        if progress is not None:
+            progress(part)
+
+    say(0.2)
     body = Pieces(points, faces, grid.start, grid.step)
+    say(0.25)
     nx, ny, nz = grid.n
     low = body.strip[:, :3]
     if np.any(low < 0) or np.any(low >= np.array([nx, ny, nz]) - 1):
@@ -925,8 +931,7 @@ def cut(points, faces, grid, spaces, inside, progress=None):
     whole_faces = _uncut(v, of, body, np.asarray(faces, dtype=np.int64), ~hit)
     empty = []
     for i in range(len(spaces)):
-        if progress is not None:
-            progress(0.6 + 0.3 * i / len(spaces))
+        say(0.3)
         v, of, (a, b, t, new), lines = _kept(v, of, F, i, G, tet, body.strip, kind, body.face)
         G = np.concatenate([G, G[a] + (G[b] - G[a]) * t[:, None]])
         free = np.concatenate([free, new])
@@ -938,6 +943,8 @@ def cut(points, faces, grid, spaces, inside, progress=None):
     where_ = [G]
     total = len(G)
     for i, x in enumerate(values):
+        done = 0.35 + 0.35 * i / len(values)
+        say(done)
         tets = _grown(x, through)
         k, j, h = np.nonzero(tets)
         cubes = h + nx * (j + ny * k)
@@ -948,12 +955,14 @@ def cut(points, faces, grid, spaces, inside, progress=None):
         seen = G if base == len(G) else np.concatenate(where_)
         ring, owner, loop, slope, names, places = _patches(
             all_tets, is_cut, empty[i], x, inside, seen, F, (line_names, line_signs[i]), base)
+        say(done + 0.12 / len(values))
         everywhere = np.concatenate([seen, places])[:, :3]
         order = np.argsort(loop, kind="stable")
         ring, owner, loop = _single(ring[order], owner[order], loop[order], everywhere, slope)
         order = np.argsort(loop, kind="stable")
         ring, owner, loop = ring[order], owner[order], loop[order]
         by_loop = _renumber(loop)
+        say(done + 0.2 / len(values))
         first = np.flatnonzero(np.r_[True, loop[1:] != loop[:-1]]) if len(loop) else loop
         # the cubes inside
         rest = ~tets & inside[:-1, :-1, :-1]
@@ -963,6 +972,7 @@ def cut(points, faces, grid, spaces, inside, progress=None):
         out.append(triangles(ring, by_loop, everywhere, slope[owner[first]]))
         where_.append(places)
         total += len(places)
+        say(done + 0.27 / len(values))
         q, q_names, f = _cubes(x, rest)
         number = total + np.arange(len(q))
         at = np.minimum(np.searchsorted(names, q_names), max(len(names) - 1, 0))
@@ -993,13 +1003,17 @@ class Result:
     def __init__(self, points, faces, rest, free, step):
         self.points, self.faces, self.rest, self.free, self.step = points, faces, rest, free, step
 
-    def tidy(self):
+    def tidy(self, progress=None):
         """Without the shortest edges, which are only where the body was cut."""
         locked = np.zeros(len(self.points), dtype=bool)
         locked[self.rest] = True
         small = max(SHORT * self.step, 16 * 1.2e-7 * float(np.abs(self.points).max()))
-        self.faces = tidied(self.points, self.faces, self.free, small, self.step, locked)
+        self.faces = tidied(self.points, self.faces, self.free, small, self.step, locked, progress)
+        if progress is not None:
+            progress(0.95)
         self._look_over(small)
+        if progress is not None:
+            progress(0.98)
 
     def _look_over(self, small):
         """Raises Unlucky when, as a file keeps the points (with 7 digits), two of them are in one place,
@@ -1007,9 +1021,10 @@ class Result:
         kept = self.points.astype(np.float32)
         used = np.zeros(len(kept), dtype=bool)
         used[self.faces] = True
-        places = kept[used]
+        places, new = kept[used], self.free[used] > 0  # (what the body itself has twice may stay)
         order = np.lexsort(places.T)
-        if np.any((places[order[1:]] == places[order[:-1]]).all(axis=1)):
+        same = (places[order[1:]] == places[order[:-1]]).all(axis=1)
+        if np.any(same & (new[order[1:]] | new[order[:-1]])):
             raise Unlucky()
         kept = kept.astype(float)
         a, b = self.faces.reshape(-1), self.faces[:, (1, 2, 0)].reshape(-1)
@@ -1044,7 +1059,7 @@ def _normals(points, faces):
 
 
 # ------------------------------------------------------------------ no triangles too small to matter
-def tidied(points, faces, free, small, step, locked):
+def tidied(points, faces, free, small, step, locked, progress=None):
     """The same without edges shorter than `small`: one end is moved onto the other, the freer one (a
     corner of the body stays, a point on its edge goes along it), where the surface stays a surface and
     no triangle turns over or comes to cross another one (`step`: about as long as the triangles are).
@@ -1052,8 +1067,10 @@ def tidied(points, faces, free, small, step, locked):
     kept = np.asarray(points, dtype=np.float32).astype(float)  # (as a mesh keeps them)
     faces = np.asarray(faces, dtype=np.int64)
     refused = np.zeros(0, dtype=np.int64)
-    for _ in range(8):
-        found, to, merged = _merged(points, faces, free, small, locked, refused)
+    for turn in range(8):
+        found, to, merged = _merged(points, faces, free, small, locked, refused, progress)
+        if progress is not None:
+            progress(0.85 + 0.015 * turn)
         if not len(merged[0]):
             return found
         wrong = _crossing(kept, found, np.unique(to[merged[1]]), step)
@@ -1068,13 +1085,15 @@ def tidied(points, faces, free, small, step, locked):
     return found
 
 
-def _merged(points, faces, free, small, locked, refused):
+def _merged(points, faces, free, small, locked, refused, progress=None):
     size = len(points)
     faces = faces.copy()
     final = np.arange(size)
     done, ends = [], []
     now, turn, moved = refused, 0, False
     while True:
+        if progress is not None:
+            progress(0.75)
         a, b = faces.reshape(-1), faces[:, (1, 2, 0)].reshape(-1)
         gap = points[a] - points[b]
         short = np.flatnonzero((np.einsum("ij,ij->i", gap, gap) < small * small) & (a < b))
