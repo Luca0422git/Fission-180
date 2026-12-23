@@ -19,6 +19,9 @@ import FreeCAD as App
 from . import bodies, lattice_stiffness, log, warn
 from .simulation_core import SimulationError
 
+INSTEAD = " Or suppress it in the timeline and solve the solid part: that is heavier and stiffer."
+STATIC_ONLY = ("%s: a lattice can be in a Static Stress study only. Or suppress it in the timeline and solve "
+               "the solid part: that is heavier and stiffer.")
 PRINTED = ("%s: 3D-printed in Study Materials makes the body one with a printer's own infill, and a lattice "
            "is one already: a study takes one of the two. Untick 3D-printed there.")
 LEAST_SKIN = 10  # (a skin of a tenth of a cell: thinner ones were up to 16 % off)
@@ -121,13 +124,13 @@ def checks(study, found):
             out.append((
                 "error" if asked else "warning",
                 "%s cannot be in a study: %s.%s"
-                % (step.Label, why, "" if asked else " It is left out of this one."),
+                % (step.Label, why, INSTEAD if asked else " It is left out of this one."),
             ))
             continue
         if body.Name not in names:
             continue
         if simulation.study_data(study)["type"] != rules.STATIC:
-            out.append(("error", "%s: a lattice can be in a Static Stress study only." % step.Label))
+            out.append(("error", STATIC_ONLY % step.Label))
             continue
         if simulation.printing.options(study, body):
             out.append(("error", PRINTED % step.Label))

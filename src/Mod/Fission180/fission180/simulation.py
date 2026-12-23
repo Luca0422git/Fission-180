@@ -2345,30 +2345,10 @@ def not_held(study, touching=None, case="active"):
 
 
 # -- pre-check -------------------------------------------------------------------------------------
-LATTICE = (
-    "%s is filled with a lattice, and a study needs the solid part: suppress %s in the timeline, "
-    "solve, and unsuppress it afterwards. The numbers are then those of the solid part: with the "
-    "lattice it is lighter and less stiff."
-)
-
-
 def mesh_kind(obj):
     from . import mesh
 
     return mesh.kind(obj)
-
-
-def step_title(obj):
-    """A step as the timeline names it ("Volumetric Lattice 1")."""
-    try:
-        from . import timeline_ops
-
-        for item in timeline_ops.timeline(obj.Document, deps=False).items:
-            if item.name == obj.Name:
-                return item.display
-    except Exception:
-        pass
-    return obj.Label
 
 
 def _mesh_bodies(doc):
@@ -2464,10 +2444,10 @@ def precheck(study, case="active"):
         named = {step.Name for _b, step in lattices.of_design(study.Document)}
         meshes = [m for m in _mesh_bodies(study.Document) if m.Name not in named]
         if meshes:
-            lattices = [m for m in meshes if mesh_kind(m) == "Lattice"]
-            others = [m for m in meshes if m not in lattices]
-            for made in lattices:
-                checks.append(("error", LATTICE % (made.Label, step_title(made))))
+            filled = [m for m in meshes if mesh_kind(m) == "Lattice"]
+            others = [m for m in meshes if m not in filled]
+            for made in filled:  # (in a mesh body: the others are in lattices.checks)
+                checks.append(("error", "%s cannot be in a study: %s." % (made.Label, lattices.problem(made))))
             if others:
                 # (an imported STL is a mesh: a beginner sees "no solid body" and his part)
                 checks.append(
@@ -2656,6 +2636,8 @@ def _study_solids(study):
             why = lattices.problem(step)
             if why:
                 raise SimulationError("%s cannot be in a study: %s." % (step.Label, why))
+            if study_data(study)["type"] != rules.STATIC:
+                raise SimulationError(lattices.STATIC_ONLY % step.Label)
             if printing.options(study, body):
                 raise SimulationError(lattices.PRINTED % step.Label)
             facts = lattices.inside(study, body, step)

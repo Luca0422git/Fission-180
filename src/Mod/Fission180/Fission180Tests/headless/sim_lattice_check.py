@@ -407,6 +407,11 @@ def refused():
     m.call("create_study", name="Modes", type="modal")
     m.call("add_constraint", kind="fixed", on=at(x=-1))
     says("a modal study", "Static Stress study only")
+    block("Printed", size, **good)
+    held(x=-1)
+    m.call("add_load", kind="force", on=at(x=1), magnitude=100, direction="vector", vector=[0, 0, -1])
+    m.call("set_study_material", body=solid().Name, material="petg", printed={"infill": 30, "walls": 4})
+    says("a lattice in a body that is 3D-printed", "Untick 3D-printed")
 
 
 def refuses(what, words):

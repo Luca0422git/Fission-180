@@ -2859,7 +2859,7 @@ _PHOTO = re.compile(
     r"render(?:ed)? (?:picture|image|photo)|(?:picture|image) (?:like|as) a photo|product (?:photo|picture|shot)|"
     r"(?:nice|good|beautiful|pretty|real) (?:photo|picture|image|render\w*)|(?:photo|picture|image) of it)(?![a-z])"
 )
-# a study, a drawing and a STEP need the solid part, so the lattice comes after them
+# a drawing, a STEP and most studies need the solid part, so the lattice comes after them
 _IN_TURN = ("coded", "variants", "cnc", "strength", "drawing", "files", "animation", "lattice", "print", "picture")
 
 
@@ -2942,10 +2942,12 @@ def _route_lattice(text, facts, target):
         "questions": [],
         "avoid": ["convert_mesh of a lattice: thousands of faces."],
         "notes": [
-            "The lattice comes last: it makes a mesh body, and a study, a drawing and a STEP file need the solid "
-            "part. Do those first, or suppress_step the lattice for them. In a design with configurations: a "
+            "The lattice comes last: it makes a mesh body, and a drawing and a STEP file need the solid part. Do "
+            "those first, or suppress_step the lattice for them. In a design with configurations: a "
             "column of kind suppress for the lattice and one variant without it, for the drawing and the STEP.",
-            "A study is of the solid part: with the lattice it is lighter and less stiff.",
+            "A static_stress study takes the part with its lattice as a softer solid (a skin on all faces, one "
+            "solidity): how far it moves, to about 15 %, but not whether the lattice's own walls hold. The "
+            "other study types need the solid part: suppress_step the lattice.",
         ],
     }
 
