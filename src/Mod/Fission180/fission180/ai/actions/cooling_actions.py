@@ -150,12 +150,21 @@ def in_air(study, rows):
     return count
 
 
+def checked(study, out):
+    """precheck_study: what this type has no use for goes, its airflow comes."""
+    for key in ("constraints", "gravity", "contacts"):
+        out.pop(key, None)
+    out["airflow"] = _cooling().settings(study)
+
+
 def setup(study, out):
     """study_setup: this type's own rows instead of what holds and glues the bodies."""
     for key in ("gravity", "contacts", "contact_tolerance_mm", "overlapping", "touching_only_at_edge_or_corner",
                 "free_motions", "mesh"):
         out.pop(key, None)
     out["airflow"] = _cooling().settings(study)
+    keep = ("body", "id", "material", "from", "conductivity")
+    out["materials"] = [{k: row.get(k) for k in keep} for row in out["materials"]]
     count = len(out["items"])
     return json_result(
         out,

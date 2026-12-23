@@ -60,3 +60,28 @@ def face_of(body, pred):
 
 def round_hole(body):
     return face_of(body, lambda f: "Cylinder" in type(f.Surface).__name__)
+
+
+def by_ai(call):
+    """A vented case with a board, a chip and a fan opening, drawn and set up as an Electronics Cooling
+    study with the AI tools alone. call(tool, args) -> the answer's text."""
+    call("new_design", {"name": "ByAI"})
+    call("primitive", {"kind": "box", "x": 0, "y": 0, "length": 100, "width": 60, "height": 38, "name": "Case"})
+    call("shell", {"faces": {"normal": [0, 0, 1], "count": 1}, "thickness": 2})
+    call("create_sketch", {"plane": "YZ", "geometry": [{"circle": [30, 20, 12]}], "name": "Fan hole"})
+    call("extrude", {"profile": "Fan hole", "operation": "cut", "distance": 5})
+    call("create_sketch", {"plane": "YZ", "offset": 95, "name": "Slots",
+                           "geometry": [{"rect": [10, 12 + 8 * k, 50, 16 + 8 * k]} for k in range(3)]})
+    call("extrude", {"profile": "Slots", "operation": "cut", "distance": 10})
+    for name, x, y, z, length, width, height in (
+        ("Lid", 0, 0, 38, 100, 60, 2), ("Board", 10, 8, 10, 80, 44, 1.6), ("Chip", 42, 22, 11.6, 16, 16, 2)
+    ):
+        call("primitive", {"kind": "box", "x": x, "y": y, "offset": z, "length": length, "width": width,
+                           "height": height, "operation": "new_body", "name": name})
+    for name, stuff in (("Case", "abs"), ("Lid", "abs"), ("Board", "fibreglass"), ("Chip", "aluminium_6061")):
+        call("physical_material", {"body": name, "material": stuff})
+    call("create_study", {"type": "electronics_cooling", "label": "Is it cool enough"})
+    call("add_load", {"kind": "part_heat", "on": [{"body": "Chip"}], "options": {"power": 2, "limited": True, "limit": 85}})
+    call("add_load", {"kind": "circuit_board", "on": [{"body": "Board"}], "options": {"layers": 2}})
+    call("add_load", {"kind": "fan", "on": [{"face": {"type": "cylinder", "radius": 12, "count": 1}, "of": "Case"}],
+                      "options": {"flow": 3}})

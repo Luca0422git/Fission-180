@@ -705,6 +705,8 @@ def precheck_study(ctx, args):
         "bodies": [b.Label for b in sim.study_bodies(study)],
         "contacts": [[a.Label, b.Label, kind] for a, b, kind in sim.contacts(study)],
     }
+    if out["type"] == cooling_actions.KIND:
+        cooling_actions.checked(study, out)
     words = {
         "ready": "ready to solve",
         "caution": "it can solve, but read the warnings",
@@ -1286,6 +1288,7 @@ PROBE_TYPES = {  # (of the types without a safety factor)
     "modal": ("mode",),
     "buckling": ("mode",),
     "thermal": ("temperature", "heat_flux"),
+    cooling_actions.KIND: ("temperature",),
     "thermal_stress": PROBE_DEFAULT + ("temperature",),
 }
 
