@@ -115,6 +115,11 @@ class Verdict(unittest.TestCase):
         self.assertIn("2, and 1.8 with a finer mesh", both["notes"][0])
         self.assertEqual(score.verdict(both, 2.0)[0], score.WEAK)
         self.assertEqual(score.lower_of(first, dict(first, safety=2.3))["safety"], 2.0015)
+        state, text = score.verdict(dict(first, once="No mesh."), 2.0)  # (the second check failed: no green)
+        self.assertEqual(state, score.UNKNOWN)
+        self.assertIn("safety factor 2, wanted 2, is too close to rely on one mesh", text)
+        self.assertTrue(text.endswith("gave no answer: No mesh."))
+        self.assertEqual(score.verdict(dict(first, safety=1.5, once=""), 2.0)[0], score.WEAK)
 
     def test_advice(self):
         self.assertEqual(score.advice(0.3, {"safety": 1.5}, {"safety": 5}, 2)["percent"], 45)

@@ -463,6 +463,8 @@ def verdict(found, wanted, movement=0.0):
         return WEAK, "Weaker than you asked for: safety factor %s, wanted %s." % (fmt(safety, 2), fmt(wanted, 3))
     if movement and moved is not None and moved > movement * (1.0 + 1e-6):
         return WEAK, "It moves too far: %s mm, allowed %s mm." % (fmt(moved, 3), fmt(movement, 3))
+    if found.get("once") is not None:  # (a narrow pass whose second check failed: why it failed)
+        return UNKNOWN, ONCE % (fmt(safety, 3), fmt(wanted, 3), ": " + found["once"] if found["once"] else ".")
     return GOOD, "Strong enough: safety factor %s, wanted %s." % (fmt(safety, 3), fmt(wanted, 3))
 
 
@@ -470,7 +472,7 @@ NEAR = 1.25  # times the wanted safety factor: under it a pass is checked again 
 FINER = 0.6  # bracket: 2.00 of 2 wanted, and 1.80 on the finer mesh)
 
 
-ONCE = "This is close to the limit, and a second check with a finer mesh could not be made: see it as a guess."
+ONCE = "Not checked well enough: safety factor %s, wanted %s, is too close to rely on one mesh, and the second check with a finer mesh gave no answer%s"
 
 
 def near_limit(found, wanted, movement=0.0):
