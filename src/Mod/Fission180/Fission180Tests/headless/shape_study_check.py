@@ -342,17 +342,19 @@ def the_body():
     near("it says what the check said: safety", stats["safety"]["min"], done["new"]["safety"], 0.02)
     near("it says what the check said: movement", stats["displacement"]["max"], done["new"]["movement"], 0.02)
     check("making the body does not make the study out of date", not sim.out_of_date(study))
+    doc.openTransaction("Cut")
     cut = made.newObject("PartDesign::SubtractiveBox", "Cut")
     cut.Length, cut.Width, cut.Height = 5, 30, 2
     doc.recompute()
+    doc.commitTransaction()
     check("later steps go on it", made.Shape.isValid() and made.Shape.Volume < done["new"]["volume"] - 10, made.Shape.Volume)
-    doc.openTransaction("x")
-    doc.abortTransaction()
     while doc.UndoCount:
         doc.undo()
-    check("Undo takes all of it back", {o.Name for o in doc.Objects} <= names and bodies.alive(body), {o.Name for o in doc.Objects} - names)
+    # (what CalculiX gave the check's study, "Sim...", is not in the undo history: the next solve sweeps it out)
+    left = {o.Name for o in doc.Objects if not o.Name.startswith("Sim")} - names
+    check("Undo takes all of it back", not left and bodies.alive(body) and len(sim.studies(doc)) == 1, left)
     doc.redo()
-    check("Redo brings it again", len(sim.studies(doc)) == 2, doc.RedoNames)
+    check("Redo brings it again", len(sim.studies(doc)) == 2 and any(o.Label == "Bar, optimized" for o in doc.Objects), doc.RedoNames)
     mesh, none = shape_study_body.create(study, "mesh")
     check("a mesh body, closed", none is None and any(o.isDerivedFrom("Mesh::Feature") for o in doc.Objects), mesh.Label)
     App.closeDocument(doc.Name)
@@ -464,7 +466,78 @@ def the_whole():
     App.closeDocument(doc.Name)
 
 
-PARTS = {"whole": the_whole, "cubes": forces_on_cubes, "frames": frames, "check": the_check, "study": the_study, "body": the_body,
+def l_bracket(doc, down, sideways):
+    """A steel L of 80 x 40 x 80 mm, 20 mm thick, on four bolts; a hole at its end is pushed down, and in a second load case
+    sideways: (body, study, bolt holes, load hole)."""
+    import FreeCAD as App
+    import Part
+
+    from fission180 import material, simulation as sim
+
+    shape = Part.makeBox(80, 40, 20).fuse(Part.makeBox(20, 40, 80)).removeSplitter()
+    for y, z in ((10, 35), (30, 35), (10, 68), (30, 68)):
+        shape = shape.cut(Part.makeCylinder(3.5, 20, App.Vector(0, y, z), App.Vector(1, 0, 0)))
+    shape = shape.cut(Part.makeCylinder(6, 20, App.Vector(65, 20, 0)))
+    body = make_body(doc, shape, "Bracket")
+    material.assign(body, "steel")
+    round_ = [("Face%d" % i, f) for i, f in enumerate(body.Shape.Faces, 1) if f.Surface.TypeId == "Part::GeomCylinder"]
+    bolts = [n for n, f in round_ if f.Surface.Radius < 4]
+    hole = next(n for n, f in round_ if f.Surface.Radius > 4)
+    study = sim.create_study(doc, "shape_optimization", None, [body])
+    loads = []
+    for force, way in ((down, [0, 0, -1]), (sideways, [0, 1, 0])):
+        if loads:
+            sim.add_load_case(study, "Sideways")
+        sim.add_item(study, "constraint", "fixed", [(body, n) for n in bolts])
+        loads.append(sim.add_item(study, "load", "force", [(body, hole)], {"magnitude": force, "direction": "vector", "vector": way}))
+    return body, study, loads
+
+
+def the_bracket():
+    """The real thing on a harder part: bolt holes, two load cases; near its limit; too weak, and then what the advice says."""
+    import FreeCAD as App
+
+    from fission180 import shape_setup, shape_study, shape_study_check, simulation as sim
+
+    doc = new_doc("ShapeBracket")
+    body, study, loads = l_bracket(doc, 2000.0, 700.0)
+    shape_study.set_criteria(study, {"percent": 35.0, "detail": "coarse", "mirror": [False, True, False]})
+    sim.solve(study, timeout=1500)
+    first = shape_study.found(study)
+    print("   timings", sim.summary(study).get("timings"), "cube %.3g mm, %d" % (first["cube"], first["cubes"]), first["facts"], flush=True)
+    near("the weight asked for", first["part"], 0.35, 0.02)
+    check("both load cases are checked", len(first["new"]["cases"]) == 2, first["new"]["cases"])
+    near("movement: the check and the estimate", first["new"]["movement"], first["estimate"]["movement"], 0.15)
+    near("safety: the check and the estimate", first["new"]["safety"], first["estimate"]["safety"], 0.35)
+    solid = shape_study.solid_of(study)
+    rounds = [f for f in solid.Faces if f.Surface.TypeId == "Part::GeomCylinder"]
+    near("the bolt holes are whole", sum(f.Area for f in rounds if f.Surface.Radius < 4), 4 * 2 * math.pi * 3.5 * 20, 0.002)
+    near("the loaded hole is whole", sum(f.Area for f in rounds if f.Surface.Radius > 4), 2 * math.pi * 6 * 20, 0.002)
+    check("one closed body", solid.isValid() and len(solid.Solids) == 1 and solid.isClosed(), len(solid.Faces))
+    setup = shape_setup.setup_of(study)
+    fine = shape_study_check.Check(solid, setup, element_size=first["cube"])
+    fine.wait(900)
+    check("a finer mesh solves", fine.state == "done", fine.message)
+    near("safety: the same with a much finer mesh (%s nodes, was %s)" % (fine.result["nodes"], first["new"]["nodes"]),
+         first["new"]["safety"], fine.result["safety"], 0.15)
+    # as much load as makes the same shape reach only 1.7 of the 2 wanted
+    more = first["new"]["safety"] / 1.7
+    for load, force in zip(loads, (2000.0, 700.0)):
+        sim.update_item(load, None, {"magnitude": force * more})
+    sim.solve(study, timeout=1500)
+    weak = shape_study.found(study)
+    near("%.3g times the load: near its limit the safety factor falls just as much" % more, weak["new"]["safety"], 1.7, 0.05)
+    check("said to be too weak", weak["state"] == "weak" and "Weaker" in weak["text"], weak["text"])
+    percent = (weak["advice"] or {}).get("percent")
+    check("a heavier part is offered", bool(percent) and 35 < percent < 100, weak["advice"])
+    shape_study.set_criteria(study, {"percent": float(percent or 60)})
+    sim.solve(study, timeout=1500)
+    done = shape_study.found(study)
+    check("and that one is strong enough", done["state"] == "good", "%s %% : %s" % (percent, done["text"]))
+    App.closeDocument(doc.Name)
+
+
+PARTS = {"whole": the_whole, "bracket": the_bracket, "cubes": forces_on_cubes, "frames": frames, "check": the_check, "study": the_study, "body": the_body,
          "tools": the_tools}
 
 
