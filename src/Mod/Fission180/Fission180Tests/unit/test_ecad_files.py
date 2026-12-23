@@ -101,3 +101,15 @@ def test_a_library_goes_into_the_designs_own():
     assert files.add_library(design, library) == (0, 2)
     assert [(one.id, one.in_bom) for one in design.library.symbols] == [("A:R", False), ("A:C", True)]
     assert design.library.symbols[0] is not library.symbols[0]
+
+
+def test_an_eagle_design_with_its_pours(tmp_path):
+    from Fission180Tests.unit import test_ecad_eagle as eagle
+
+    pour = '<polygon width="0.2" layer="1"><vertex x="1" y="1"/><vertex x="29" y="1"/><vertex x="29" y="19"/><vertex x="1" y="19"/></polygon></signal>'
+    sch = eagle.saved(tmp_path, "a.sch", eagle.schematic(eagle.PARTS, eagle.SHEET))
+    brd = eagle.saved(tmp_path, "a.brd", eagle.BOARD.replace("</signal>", pour, 1))
+    design, report = files.read(sch)
+    assert not files.board_first(sch, design) and files.board_first(brd, design)
+    zones = [zone for zone in design.board.zones if zone.keepout is None]
+    assert zones and all(zone.filled for zone in zones) and files._NOT_POURED not in report.text()

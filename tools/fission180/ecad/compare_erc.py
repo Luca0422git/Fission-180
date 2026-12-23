@@ -32,6 +32,15 @@ OURS = set(erc.OURS) | {"duplicate_reference", "unannotated", "extra_units", "un
 PIN = re.compile(r"^Symbol (.*?) (?:Hidden )?[Pp]in (.+?)(?: \[.*)?$")
 
 
+LABEL = re.compile(r"^(?:Global |Hierarchical )?Label '(.*)'$", re.S)
+# about two names: which of the labels with these names is meant is chance, and KiCad says it again for each of them
+NAMES = {"multiple_net_names", "same_local_global_label", "similar_labels", "similar_label_and_power", "similar_power"}
+
+
+def _called(pin):
+    return "%s.%s" % (pin.reference, pin.pin.number)
+
+
 class Spy(erc._Check):
     """The check that also keeps, for every finding, the things as KiCad's report names them."""
 
@@ -39,8 +48,23 @@ class Spy(erc._Check):
         before = len(self.found)
         super().add(rule, text, use, items, place, about, level)
         if len(self.found) > before:
+            pins = [one for one in items if isinstance(one, netlist.PinAt)]
             things = ["%s.%s" % (one.reference, one.pin.number) if isinstance(one, netlist.PinAt) else one.uid for one in items]
             self.found[-1].things = things
+            if rule == "endpoint_off_grid":
+                self.found[-1].things = [one.symbol.uid if one in pins else one.uid for one in items]
+            if rule == "net_not_bus_member":
+                self.found[-1].things = [text.split('"')[1]]
+            if rule in NAMES:
+                self.found[-1].things = [one.power_name if one in pins else one.text for one in items]
+
+    @staticmethod
+    def powers_of(check):
+        """{"#PWR01.1": "GND"}: what the power symbols are called, for KiCad's report that names only the symbol (and the parts' uids)."""
+        pins = [pin for group in check.nets.groups for pin in group.pins]
+        return {_called(pin): pin.power_name for pin in pins if pin.power_name} | {
+            (_called(pin), round(pin.x / 1e6, 3), round(pin.y / 1e6, 3)): pin.symbol.uid for pin in pins
+        }
 
 
 def load(path):
@@ -55,13 +79,29 @@ def load(path):
 def ours(path):
     design = load(path)
     start = time.perf_counter()
-    spy = Spy(design)
+    spy = Spy(design, footprints=False)
     found = spy.run()
     names = {use.path: use.name for use in spy.nets.uses}
-    return [(f.rule, f.severity, names[f.sheet], tuple(sorted(set(f.things))), f.text, f.place) for f in found], time.perf_counter() - start
+    took = time.perf_counter() - start
+    out = [(f.rule, f.severity, names[f.sheet], tuple(sorted(set(f.things))), f.text, f.place) for f in found]
+    return _once(out), took, spy.powers_of(spy)
 
 
-def kicads(path, keep=None):
+def _once(found):
+    """The findings about names once for each pair of names."""
+    out, seen = [], set()
+    for f in found:
+        key = (f[0], f[2] if f[0] == "multiple_net_names" else "", f[3])
+        if f[0] in NAMES:
+            if key in seen:
+                continue
+            seen.add(key)
+            f = (f[0], f[1], key[1], *f[3:])
+        out.append(f)
+    return out
+
+
+def kicads(path, keep=None, powers=None):
     raw = files.kept(keep, Path(path).resolve(), "erc 2", lambda: kicad_run.erc(path, libraries=False))
     out = []
     for f in raw:
@@ -72,17 +112,25 @@ def kicads(path, keep=None):
             if one["text"].startswith("Field "):  # (the part it belongs to is named, too)
                 continue
             match = PIN.match(one["text"])
-            things.append("%s.%s" % match.groups() if match else one["uuid"])
+            label = LABEL.match(one["text"]) if f["type"] in NAMES else None
+            thing = "%s.%s" % match.groups() if match else label.group(1) if label else one["uuid"]
+            if f["type"] in NAMES:
+                thing = (powers or {}).get(thing, thing)
+            elif f["type"] == "endpoint_off_grid" and match:  # (one finding for a part: which of its pins is named, is chance)
+                thing = (powers or {}).get((thing, round(one["x"], 3), round(one["y"], 3)), thing)
+            things.append(thing)
+        if f["type"] == "net_not_bus_member":  # (which of the places where the net leaves the bus is named, too)
+            things = [f["text"].split(" is graphically")[0][4:].rsplit("/", 1)[-1]]
         place = (f["items"][0]["x"], f["items"][0]["y"]) if f["items"] else None
         text = f["text"] + " " + str([one["text"] for one in f["items"]])
         out.append((f["type"], f["severity"], f["sheet"], tuple(sorted(set(things))), text, place))
-    return out
+    return _once(out)
 
 
 def compare(path, keep=None):
     """(only KiCad's, only ours, same, seconds): lists of findings."""
-    mine, took = ours(path)
-    theirs = kicads(path, keep)
+    mine, took, powers = ours(path)
+    theirs = kicads(path, keep, powers)
 
     def left(one, two):
         count = collections.Counter(f[:4] for f in two)
@@ -95,6 +143,15 @@ def compare(path, keep=None):
         return out
 
     missing, extra = left(theirs, mine), left(mine, theirs)
+    # (kicad-cli files some findings of the lower sheets under "/": the things they are about have uids, which are enough)
+    for f in list(missing):
+        same = next((g for g in extra if f[2] == "/" and g[:2] == f[:2] and g[3] == f[3]), None)
+        if same:
+            missing.remove(f)
+            extra.remove(same)
+    # (and it says a thing on a sheet that is used several times once, we say it for each place)
+    told = {(f[0], f[3]) for f in theirs if f[0] not in NAMES}
+    extra = [f for f in extra if (f[0], f[3]) not in told]
     return missing, extra, len(theirs) - len(missing), took
 
 

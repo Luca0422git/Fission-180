@@ -1,0 +1,88 @@
+# Electronics: from a circuit to a board you can order
+
+A circuit board starts as a drawing of how the parts are connected (the **schematic**), becomes a plan of where they sit and
+where the copper runs (the **2D PCB**), and ends as a few files that a board maker turns into the real thing. Fission 180
+keeps all of it in one design: put a part into the schematic and it is on the board; move it on the board and it moves in 3D, next to
+the case you draw for it.
+
+It works the way Fusion's Electronics workspace does. No internet, no account and no other program are needed.
+
+## Half an hour: a lamp with an LED
+
+Three parts: a connector for 5 volts, a resistor, an LED. The resistor keeps the current small: (5 V - 2 V) / 330 ohm is
+about 9 mA, right for a small LED.
+
+### 1. The schematic
+
+1. Open the **workspace button** at the left end of the ribbon and choose **ELECTRONICS**. Click **New Electronics Design** and call
+   it `Lamp`. The tab **Lamp Schematic** opens beside your 3D view.
+2. **PLACE > Place Component** (key `A`). Type `header 1x02` in the search, choose *Pin header 1x02*, **Place**, and click on the left
+   side of the sheet. That is the connector, `J1`. **Esc** puts the tool away.
+3. The same with `resistor 0805` and `led 0805`, to the right of it. While a part hangs on the pointer, `R` turns it.
+   (0805 is a size: 2 x 1.25 mm, still good to solder by hand.)
+4. Click the resistor, then **MODIFY > Value** (key `V`): `330`.
+5. **CONNECT > Net** (key `R`): click pin 1 of the connector, then one end of the resistor. Click the other end of the
+   resistor, then the LED's **A** (the triangle's wide side). Click the LED's **K**, then pin 2 of the connector.
+6. Give the nets names: **CONNECT > Name** (key `N`), click the wire at pin 1: `+5V`; the one at pin 2: `GND`. Nets
+   of the same name are one net, also without a wire between them and on another sheet.
+7. **VALIDATE > ERC** (`Ctrl+E`) checks the circuit. It will say that nothing feeds +5V and GND: right, the current comes in
+   through the connector, which it cannot know. Place a `PWR_FLAG` on each of the two, and the list is empty.
+
+### 2. The board
+
+8. **SWITCH > Switch to PCB Document** (`Ctrl+2`). The three parts are there, joined by thin lines, the **airwires**: they
+   show what has to be connected.
+9. **PLACE > Board Shape**: click a corner, type `30 x 20`, **Enter**.
+10. **PLACE > Move** (key `M`): drag the parts onto the board, the connector to an edge. A right click turns the part. Turn them
+    until the airwires are short and do not cross.
+11. **ROUTE > Route Manual** (key `R`): click a pad, then corner by corner to the pad at the airwire's other end. The trace keeps
+    its distance from everything else by itself. When something is in the way: `Space` makes a **via**, a small copper hole, and you go
+    on below on the other side.
+12. **COPPER POUR > Copper Pour from Outline**, net `GND`, layer `B.Cu`: the whole back becomes ground. Most boards have that.
+13. **RULES > DRC** (`Ctrl+D`) looks for what a maker cannot make: gaps too narrow, traces too thin, and airwires you forgot.
+    Click a line and the board shows the place. Go on when no error is left.
+
+### 3. In 3D
+
+14. **SWITCH > Push to 3D PCB**: the board with its parts stands in your design as a component. Build the case round it as usual.
+    From now on it follows by itself: move the connector in 2D and it moves in 3D.
+
+### 4. The files for the maker
+
+15. In the 2D PCB, **MANUFACTURING > Export Gerber, NC Drill, Assembly and Drawing Outputs**. Choose a folder.
+    The **zip** is what a board maker asks you to upload.
+
+**Before you order:** look at the maker's own preview of your files, and compare the board's size with what you drew.
+Print the board at 1:1 on paper and lay your parts on it: that finds most mistakes for nothing.
+
+## What is what
+
+| Word | What it is |
+|---|---|
+| **Symbol** | a part in the schematic: what its pins do |
+| **Footprint** (package) | the same part on the board: its pads and its size |
+| **Net** | everything that is connected with each other, with a name: `GND`, `+5V`, `LED_A` |
+| **Airwire** | a connection that has no copper yet |
+| **Trace** | copper that connects; wider for more current |
+| **Via** | a copper hole that leads from one side to the other |
+| **Pour** | an area filled with the copper of one net, mostly ground |
+| **ERC, DRC** | the checks of the schematic (is the circuit sensible) and of the board (can it be made) |
+| **Gerber, drill** | the files a maker needs: a picture of every layer, and a list of the holes |
+
+## Good to know
+
+- **The library** has the usual parts: resistors, capacitors, LEDs, transistors, regulators, connectors, some chips. What
+  is missing you make from its data sheet, or bring in from a KiCad library. Check the size of the pads against the data sheet
+  before you order: a footprint that is a little wrong is the most common reason for a board that does not work.
+- **KiCad** projects open and are saved again. What Fission 180 does not understand in them it keeps and says so.
+- **Each side undoes the other:** `Ctrl+Z` in the schematic also takes back what it did to the board.
+- **More layers:** RULES > Layer Stack Manager, 2 or 4 copper layers.
+- **Net classes** (RULES > Net Classes) give a group of nets wider traces: 0.5 mm for supplies is a good habit.
+- **Mains voltage** is not for a first board. The checks here know distances, not what keeps a person safe.
+
+## Let the AI do it
+
+Ask the assistant in plain words: *"Make me a board with an NE555 that blinks an LED once a second, for a 9 V battery, 30 x 40 mm."*
+It draws the schematic, places and routes the board, checks both, and shows you pictures. Every step it takes is one step of
+Undo, and everything it made can be changed by hand. Two things stay yours: say which parts you really have, and
+look at the result before you order.

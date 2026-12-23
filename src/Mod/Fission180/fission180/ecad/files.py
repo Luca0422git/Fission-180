@@ -7,16 +7,17 @@
 
 `tell(fraction, text)` is called between the steps of a long reading; what it raises stops the reading.
 
-A new program is one line in READERS: its module has open_project(path, tell=None) -> (model.Design, report) and
-open_library(path) -> (model.Library, report), where `report.notes` are sentences for the person."""
+A new program is one line in READERS, with the names of two functions of its module: design(path) -> (model.Design, report)
+and library(path) -> (model.Library, report), where `report.notes` are sentences for the person."""
 
 import importlib
+import time
 from pathlib import Path
 
 DESIGN, LIBRARY = "design", "library"
-READERS = {  # program: (its name for the person, the module)
-    "kicad": ("KiCad", "kicad.project"),
-    "eagle": ("EAGLE", "eagle"),
+READERS = {  # program: (its name for the person, the module, its function for a design, for a library)
+    "kicad": ("KiCad", "kicad.project", "open_project", "open_library"),
+    "eagle": ("EAGLE", "eagle", "open_design", "read_library"),
 }
 # ending: (design or library, the program when the ending alone says it)
 ENDINGS = {
@@ -89,19 +90,16 @@ def kind_of(path):
     return ""
 
 
-def reader(path):
-    """(the program's name, its module) for a file. Raises FileError with a sentence."""
+def reader(path, what=DESIGN):
+    """The function that reads this file. Raises FileError with a sentence."""
     name = Path(str(path).rstrip("/\\")).name
     if not Path(path).exists():
         raise FileError("There is no file %s." % path)
     kind = kind_of(path)
     if not kind:
         raise FileError("%s is no electronics file that can be read here: KiCad's and EAGLE's can." % name)
-    title, module = READERS[kind]
-    try:
-        return title, importlib.import_module("." + module, __package__)
-    except ModuleNotFoundError as exc:
-        raise FileError("%s is a file of %s: those cannot be opened yet." % (name, title)) from exc
+    _title, module, design, library = READERS[kind]
+    return getattr(importlib.import_module("." + module, __package__), design if what == DESIGN else library)
 
 
 def _call(work, path):
@@ -119,16 +117,46 @@ def read(path, tell=None):
     """(Design, report) of a design's file, or of the project it belongs to. Raises FileError."""
     if is_library(path):
         raise FileError("%s is a library, not a design." % Path(path).name)
-    module = reader(path)[1]
-    return _call(lambda: module.open_project(path, tell), path)
+    work = reader(path)
+    if work.__name__ == "open_project":
+        return _call(lambda: work(path, tell), path)
+    if tell:
+        tell(0.05, "The files")
+    design, report = _call(lambda: work(path), path)
+    _pour(design, report, tell)
+    return design, report
+
+
+POUR_S = 60  # longer than this nobody waits for a file to open
+_NOT_POURED = "An EAGLE file holds only the outlines"  # (eagle_brd's note: not true any more once they are poured)
+
+
+def _pour(design, report, tell):
+    """EAGLE's files say where copper is poured, not what it covers: worked out here, so that the board is as it was."""
+    if not any(zone.keepout is None and not zone.filled for zone in design.board.zones):
+        return
+    from . import pour
+
+    end = time.monotonic() + POUR_S
+
+    def progress(done, steps, _text=""):
+        if tell:
+            tell(0.4 + 0.5 * done / max(steps, 1), "The copper pours")
+
+    try:
+        stopped = pour.fill(design, progress=progress, cancel=lambda: time.monotonic() > end).stopped
+    except Exception:
+        stopped = True
+    if not stopped:
+        report.notes = [one for one in report.notes if not one.startswith(_NOT_POURED)]
 
 
 def read_library(path):
     """(Library, report). Raises FileError."""
     if not is_library(path):
         raise FileError("%s is no library." % Path(path).name)
-    module = reader(path)[1]
-    return _call(lambda: module.open_library(path), path)
+    work = reader(path, LIBRARY)
+    return _call(lambda: work(path), path)
 
 
 def board_first(path, design):

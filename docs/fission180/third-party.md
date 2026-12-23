@@ -75,6 +75,8 @@ Not in Fission 180, and nothing of it is copied: tests of the Electronics worksp
 compare our design rule check, netlist and Gerber files with KiCad's. `tools/fission180/ecad/get_kicad.sh` fetches
 KiCad's official container image (`kicad/kicad` on Docker Hub) into the ignored cache folder and
 `kicad_run.py` starts its `kicad-cli` as a separate program, talking through files.
+The real boards the checks use (19 open-source projects and KiCad's demos) are fetched the same way, at a fixed commit,
+and never enter the repository; `tools/fission180/ecad/corpus.json` names the source and license of each.
 
 | Software | Version | License | What for |
 |---|---|---|---|
