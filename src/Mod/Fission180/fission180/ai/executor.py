@@ -934,6 +934,10 @@ class Context:
                 said += change_notes.pattern_words(made) + where_words.words(self.tool, made)
                 if self.tool == "create_sketch":
                     said += where_words.size_words(made, said)
+            if made is not None and _alive(made):  # (what the timeline shows in yellow at the new step)
+                yellow = str(getattr(made, "Fission180Warning", "") or "").strip()
+                if yellow and yellow.rstrip(".").lower() not in said.lower():
+                    said += " Look at it: %s." % yellow.rstrip(".")
             if self.tool == "set_parameter":
                 said += change_notes.own_value_words(doc, {s.get("name") for s in steps})
             said += _look(doc, through, places, pieces)

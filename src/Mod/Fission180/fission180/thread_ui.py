@@ -720,7 +720,7 @@ class ThreadPanel(Panel):
         return plain(preview.failure(self.target))
 
     def show_status(self):
-        text = self.problem()
+        text = self.problem() or getattr(self.target, "Fission180Warning", "")
         self.message.setText("⚠ " + text if text else "")
 
     # -- the length arrow -------------------------------------------------------------------
