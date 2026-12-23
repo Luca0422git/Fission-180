@@ -485,6 +485,8 @@ def compute(obj):
         raise MeshError(str(exc) + (" " + FILLED if _filled_before(obj) else ""))
 
 
+STOPPED = ("Cancelled: the lattice is not worked out, and the body stays solid until it is. To do it, press OK in this "
+           "step's dialog (a double-click on it in the timeline opens it).")
 FILLED = "This body has a lattice already: to change that one, double-click its step in the timeline."
 
 
