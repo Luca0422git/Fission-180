@@ -15,6 +15,7 @@ KIND = "shape_optimization"
 # together); this study's own checks set the variable (Fission180Tests/headless/shape_study_check.switch_on) before the tools load
 READY = True or bool(os.environ.get("FISSION180_TRY_SHAPE"))
 STUDY_KINDS = (KIND,) if READY else ()
+WAITING = () if READY else ("preserve_region", "create_optimized_body")  # (their handlers are there, no app is offered them)
 GOALS = ("stiff", "light")
 MAKES = ("any", "print", "mill", "cut")
 SIDES = ("+x", "-x", "+y", "-y", "+z", "-z")

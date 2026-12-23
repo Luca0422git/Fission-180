@@ -217,8 +217,8 @@ class Tools(unittest.TestCase):
         on = simulation_core.study_type_available(tools.KIND)
         self.assertEqual(tools.READY, on)
         for name in ("preserve_region", "create_optimized_body"):
-            self.assertEqual(name in catalog.TOOLS, on, name)
-        self.assertEqual(tools.KIND in str(catalog.TOOLS["create_study"]), on)
+            self.assertEqual(name in [t["name"] for t in catalog.TOOLS], on, name)
+        self.assertEqual([t["name"] for t in catalog.TOOLS if tools.KIND in str(t)] != [], on)
 
     def test_a_wrong_criterion_is_refused(self):
         from fission180.ai import catalog
