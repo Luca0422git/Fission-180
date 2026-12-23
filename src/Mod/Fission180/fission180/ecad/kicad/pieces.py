@@ -2,10 +2,11 @@
 """What KiCad's schematic and symbol files have in common: texts' looks, lines' looks, colours, drawings.
 
 Every reader here goes through a node's children one by one; what it does not know goes, as text, to the `extra` of the
-object, and the writer puts it back. The notation is that of KiCad 9 (version 20250114); `new=True` writes KiCad 10's."""
+object, and the writer puts it back. Which KiCad's notation is written: Notation."""
 
 import contextlib
 import math
+import re
 
 from .. import model
 from ..units import angle as tidy
@@ -37,6 +38,72 @@ def reading(node, what=""):
             shown = str(sexpr.name(node))
         shown = shown if len(shown) <= 120 else shown[:120] + "..."
         raise KiCadFileError("cannot read this%s: %s (%s)" % (" in " + what if what else "", shown, problem)) from problem
+
+
+class Notation:
+    """Which KiCad a file is written for. `newer`: what turned up in it that KiCad 9 has no words for (KiCad 9 does not
+    open a file with a word it does not know, so such a file is written for KiCad 10)."""
+
+    def __init__(self, version):
+        self.version = version
+        self.ten = version > KICAD_9
+        self.newer = []
+
+    def needs_10(self, what):
+        if not self.ten and what not in self.newer:
+            self.newer.append(what)
+
+    def text(self, tree):
+        """The file's text; for KiCad 9 words it does not know are noticed."""
+        text = sexpr.write(tree) + "\n"
+        if not self.ten:
+            unknown = set(_FIRST_WORD.findall(text)) - KNOWN_TO_9
+            for tag in sorted(unknown & set(_NEWER)):  # (what KiCad 10 does not know either stays as it was found)
+                self.needs_10(_NEWER[tag])
+        return text
+
+
+_FIRST_WORD = re.compile(r"^\t*\(([^\s()]+)", re.M)
+KNOWN_TO_9 = frozenset(
+    "alternate angles arc at bezier bold border bottom_right bus bus_alias bus_entry cells center checksum circle col_widths color"
+    " cols column_count column_widths columns comment company convert data date default_instance descr diameter dnp"
+    " do_not_autoplace effects embedded_files embedded_fonts end exclude_from_sim extends external face fields_autoplaced"
+    " file fill font footprint generator generator_version global_label header hide hierarchical_label href id image in_bom"
+    " instances italic iref junction justify kicad_sch kicad_symbol_lib label length lib_id lib_name lib_symbols line_spacing"
+    " margins members mid mirror name netclass_flag no_connect number offset on_board page paper path pin pin_names pin_numbers"
+    " polyline power project property pts radius rectangle reference rev row_heights rows rule_area scale separators shape"
+    " sheet sheet_instances show_name size span start stroke symbol symbol_instances table table_cell text text_box thickness"
+    " title title_block type unit unit_name uuid value version width wire xy".split()
+)
+_NEWER = {
+    "group": "groups", "variant": "variants of the design", "body_styles": "body styles with names of their own",
+    "duplicate_pin_numbers_are_jumpers": "pins of one number that are joined inside the part",
+    "jumper_pin_groups": "pins that are joined inside the part",
+}  # fmt: skip
+
+
+def without_newer(node):
+    """The tree without what KiCad 9 does not know."""
+    return [without_newer(one) if isinstance(one, list) else one for one in node
+            if not isinstance(one, list) or sexpr.name(one) in KNOWN_TO_9]  # fmt: skip
+
+
+def written(build, version, name, notes):
+    """The text of the file `name` whose tree is build(notation). `version`: the wish; 0 or older than KiCad 9: 9's
+    own, or 10's when something in it needs that. A wish for KiCad 9 is kept, and `notes` says what that costs."""
+    wish = version == KICAD_9
+    how = Notation(max(version, KICAD_9))
+    tree = build(how)
+    text = how.text(tree)
+    if not how.newer:
+        return text
+    things = ", ".join(how.newer)
+    if wish:
+        notes.append("%s: KiCad 9 does not know %s. That is left out or changed." % (name, things))
+        return sexpr.write(without_newer(tree)) + "\n"
+    notes.append("%s is written for KiCad 10: KiCad 9 does not know %s." % (name, things))
+    how = Notation(KICAD_10)
+    return how.text(build(how))
 
 
 def on(node):
@@ -146,7 +213,11 @@ def read_fill(node, one):
             keep(one.extra, ["fill", part])
 
 
-def fill(one):
+def fill(one, how):
+    if one.fill not in _FILL_WORDS and one.fill not in ("background", "color"):
+        how.needs_10("hatched areas")
+        if not how.ten:
+            return ["fill", ["type", "none"]]
     out = ["fill", ["type", _FILL_WORDS.get(one.fill, one.fill)]]
     if one.fill_color:
         out.append(color(one.fill_color))
@@ -248,10 +319,10 @@ def read_field(node):
     return one
 
 
-def field(one, new=False):
+def field(one, how):
     out = ["property"] + (["private"] if PRIVATE in one.extra else [])
     out += [q(one.name), q(one.value), at(one.x, one.y, one.angle)]
-    if new:
+    if how.ten:
         out.append(yes_no("show_name", one.show_name))
         if not kept_one(one.extra, "do_not_autoplace"):
             out.append(["do_not_autoplace", "no"])
@@ -259,7 +330,7 @@ def field(one, new=False):
             out.append(["hide", "yes"])
     elif one.show_name:
         out.append(["show_name", "yes"])
-    return out + kept(one.extra, without=("private",)) + [effects(one.style, one.hidden and not new)]
+    return out + kept(one.extra, without=("private",)) + [effects(one.style, one.hidden and not how.ten)]
 
 
 # ----------------------------------------------------------------------------------------------------- drawings
@@ -366,7 +437,7 @@ def _read_area(node, one):
     return one
 
 
-def graphic(one, symbol=False):
+def graphic(one, how, symbol=False):
     """The node of a drawing."""
     private = ["private"] if PRIVATE in one.extra else []
     rest = kept(one.extra, without=("private", "stroke", "fill", "pts", "rule_area"))
@@ -376,28 +447,30 @@ def graphic(one, symbol=False):
         node = kept(one.extra)[0]
         return [["uuid", q(one.uid)] if sexpr.name(part) == "uuid" and one.uid else part for part in node]
     if one.kind == "rule_area":
-        line = ["polyline", _pts(points, one.extra), stroke(one), fill(one)] + uid + rest
+        line = ["polyline", _pts(points, one.extra), stroke(one), fill(one, how)] + uid + rest
         head = ["rule_area"]
         for more in kept_one(one.extra, "rule_area"):
             head += more[1:]
         return head + [line]
     if one.kind in ("line", "polyline", "poly"):
         ring = points + points[:1] if one.kind == "poly" and points[0] != points[-1] else points
-        return ["polyline"] + private + [_pts(ring, one.extra), stroke(one), fill(one)] + uid + rest
+        return ["polyline"] + private + [_pts(ring, one.extra), stroke(one), fill(one, how)] + uid + rest
     if one.kind == "curve":
-        return ["bezier"] + private + [_pts(points, one.extra), stroke(one), fill(one)] + uid + rest
+        return ["bezier"] + private + [_pts(points, one.extra), stroke(one), fill(one, how)] + uid + rest
     if one.kind == "rect":
         out = ["rectangle"] + private + [_xy("start", points[0]), _xy("end", points[1])]
-        out += [["radius", mm_text(one.radius)]] if one.radius else []
-        return out + [stroke(one), fill(one)] + uid + rest
+        if one.radius:
+            how.needs_10("rectangles with rounded corners")
+        out += [["radius", mm_text(one.radius)]] if one.radius and how.ten else []
+        return out + [stroke(one), fill(one, how)] + uid + rest
     if one.kind == "circle":
         (x, y), (px, py) = points
         size = round(math.hypot(px - x, py - y))
         out = ["circle"] + private + [_xy("center", points[0]), ["radius", mm_text(size)]]
-        return out + [stroke(one), fill(one)] + uid + rest
+        return out + [stroke(one), fill(one, how)] + uid + rest
     if one.kind == "arc":
         out = ["arc"] + private + [_xy(name, p) for name, p in zip(("start", "mid", "end"), points, strict=True)]
-        return out + [stroke(one), fill(one)] + uid + rest
+        return out + [stroke(one), fill(one, how)] + uid + rest
     if one.kind == "image":
         scale = [["scale", number(one.scale)]] if one.scale != 1 else []
         lines = [q(one.text[i : i + 76]) for i in range(0, len(one.text), 76)]
@@ -413,7 +486,7 @@ def graphic(one, symbol=False):
         out = ["text_box"] + private + [q(one.text)] + simulated + [at(x, y, one.angle), _xy("size", (ex - x, ey - y))]
         margins = kept_one(one.extra, "margins")
         rest = [node for node in rest if node[0] != "margins"]
-        return out + margins + [stroke(one), fill(one), effects(style, one.hidden)] + uid + rest
+        return out + margins + [stroke(one), fill(one, how), effects(style, one.hidden)] + uid + rest
     raise ValueError("a drawing of the kind %r has no place in a schematic" % one.kind)
 
 

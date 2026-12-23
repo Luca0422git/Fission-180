@@ -119,7 +119,8 @@ class Picture:
 
     def _made(self, thing, make):
         """The thing's Items: the ones that are kept, or made anew."""
-        return self.state.of(thing.uid) if self.state is not None else make()
+        kept = self.state.of(thing.uid) if self.state is not None and thing.uid else None
+        return kept or make()  # (a trace that is only proposed is in no state yet)
 
     def items_of(self, kind, one):
         copper, item = self.copper, draw.Item
@@ -337,7 +338,7 @@ class Picture:
         self.scene._batches = {}
 
     # -- what is painted over it, only when it can be read
-    def paint_names(self, painter, view, palette, width, height):
+    def paint_names(self, painter, view, palette, width, height, without=()):
         """Pad numbers and nets on the pads, in the reader's own direction whatever way the board is seen."""
         if not self.look.names or view.scale * MM < 9:
             return
@@ -349,6 +350,8 @@ class Picture:
         look = self.look
         side = "B.Cu" if look.below else "F.Cu"
         for one in self.board.footprints:
+            if one.uid in without:
+                continue
             around = self._boxes.get(one.uid)
             if around is None:
                 around = self._boxes[one.uid] = board_ops.footprint_box(one, texts=False)
@@ -422,11 +425,12 @@ class Picture:
             role = "error" if one.severity == "error" else "warning"
             r = (11 if one is chosen else 7) / view.scale
             x, y = one.place
+            k, wide = r * math.sqrt(0.5), (2.6 if one is chosen else 1.8) / view.scale
             painter.setBrush(palette.colour(role, 0.25))
-            painter.setPen(QtGui.QPen(palette.colour(role), (2.6 if one is chosen else 1.8) / view.scale))
-            painter.drawEllipse(QtCore.QPointF(x, y), r, r)
-            k = r * math.sqrt(0.5)
-            painter.drawLine(QtCore.QLineF(x - k, y - k, x + k, y + k))
+            for pen in (QtGui.QPen(QtGui.QColor(0, 0, 0, 170), wide + 3 / view.scale), QtGui.QPen(palette.colour(role), wide)):  # (dark round it: seen on copper too)
+                painter.setPen(pen)
+                painter.drawEllipse(QtCore.QPointF(x, y), r, r)
+                painter.drawLine(QtCore.QLineF(x - k, y - k, x + k, y + k))
         painter.setBrush(QtCore.Qt.NoBrush)
 
 

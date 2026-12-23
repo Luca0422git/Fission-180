@@ -89,6 +89,15 @@ class ValueEdit(QtWidgets.QLineEdit):
         return super().event(event)
 
 
+def _see_through(area):
+    """A scroll area without a ground of its own: the panel's shows, in every look."""
+    inner = area.widget()
+    if inner is not None:
+        inner.setObjectName("Fission180PcbPanelInner")
+    area.setStyleSheet("QScrollArea { background: transparent; } QWidget#qt_scrollarea_viewport, QWidget#Fission180PcbPanelInner { background: transparent; }")
+    area.viewport().setAutoFillBackground(False)
+
+
 class Inspector(QtWidgets.QScrollArea):
     def __init__(self, editor):
         super().__init__()
@@ -142,6 +151,7 @@ class Inspector(QtWidgets.QScrollArea):
         self.boxes = [self._box(form, row) for row in rows]
         old = self.takeWidget()
         self.setWidget(inner)
+        _see_through(self)
         if old is not None:
             old.hide()
             old.deleteLater()
@@ -337,6 +347,7 @@ class Layers(QtWidgets.QScrollArea):
             self.filters[key] = box
         over.addStretch(1)
         self.setWidget(inner)
+        _see_through(self)
 
     def refresh(self):
         editor = self.editor

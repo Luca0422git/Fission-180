@@ -185,7 +185,7 @@ def test_pins_of_real_parts(name):
 def test_real_parts_say_where_their_pins_are_from():
     real = [one for one in parts.library().parts if one.fields.get("MPN") and not one.fields["MPN"].startswith("B")]
     assert len(real) > 100
-    assert all("KiCad 10's library and with" in one.source for one in real)
+    assert all(one.source.startswith("Pins compared with ") and " and with " in one.source for one in real)
 
 
 def test_units():

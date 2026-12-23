@@ -1,0 +1,204 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""A KiCad project as a whole: opened, saved, and nothing written where it should not be."""
+
+import json
+
+import pytest
+
+from fission180.ecad import model
+from fission180.ecad.kicad import pieces, project, sch, sexpr, sym
+
+MM = 1_000_000
+R = """(symbol "%s" (exclude_from_sim no) (in_bom yes) (on_board yes) (property "Reference" "R" (at 0 0 0))
+  (symbol "R_1_1" (pin passive line (at 0 3.81 270) (length 1.27) (name "~") (number "1"))))"""
+
+
+def sheet(uid, inside=""):
+    return '(kicad_sch (version 20250114) (generator "eeschema") (uuid "%s") (paper "A4") (lib_symbols %s) %s)' % (
+        uid, R % "Own:R", inside)  # fmt: skip
+
+
+def box(uid, name, file):
+    return ('(sheet (at 0 0) (size 9 9) (uuid "%s") (property "Sheetname" "%s" (at 0 0 0)) (property "Sheetfile" "%s" (at 0 0 0)))'
+            % (uid, name, file))  # fmt: skip
+
+
+PART = """(symbol (lib_id "%s") (at 10 10 0) (unit 1) (uuid "%s") (property "Reference" "R1" (at 0 0 0))
+  (instances (project "Amp" (path "/top" (reference "R1") (unit 1)))))"""
+
+
+@pytest.fixture()
+def folder(tmp_path):
+    """A project "Amp" with a sheet in a folder, a missing one, its own symbols, and KiCad's "Device" library."""
+    made = tmp_path / "Amp"
+    (made / "sub").mkdir(parents=True)
+    (made / "lib").mkdir()
+    inside = PART % ("Own:R", "p1") + PART % ("Device:C", "p2") + box("b1", "left", "sub\\\\Child.kicad_sch") + box("b2", "gone", "gone.kicad_sch")
+    (made / "Amp.kicad_sch").write_text(sheet("top", inside))
+    (made / "sub/child.kicad_sch").write_text(sheet("child"))
+    (made / "Amp.kicad_pro").write_text(json.dumps({"meta": {"filename": "Amp.kicad_pro", "version": 3},
+        "text_variables": {"REV": "7"}, "schematic": {"bus_aliases": {"USB": ["D+", "D-"]}}}))  # fmt: skip
+    (made / "Amp.kicad_dru").write_text('(version 1)\n(rule "a" (constraint clearance (min 0.3mm)))\n')
+    (made / "lib/own.kicad_sym").write_text(
+        '(kicad_symbol_lib (version 20241209) (generator "x") %s %s)' % (R % "R", (R % "R9").replace('"R_1_1"', '"R9_1_1"'))
+    )
+    (made / "sym-lib-table").write_text("""(sym_lib_table (version 7)
+      (lib (name "Own")(type "KiCad")(uri "${KIPRJMOD}/lib/own.kicad_sym")(options "")(descr "ours"))
+      (lib (name "Else")(type "KiCad")(uri "/home/x/else.kicad_sym")(options "")(descr "")(disabled)))""")
+    return made
+
+
+def test_open(folder):
+    design, report = project.open_project(folder)
+    assert (design.name, design.schematic.root, design.schematic.project) == ("Amp", "Amp.kicad_sch", "Amp")
+    assert sorted(design.schematic.sheets) == ["Amp.kicad_sch", "sub/Child.kicad_sch"]
+    assert design.schematic.top.bus_aliases == {"USB": ["D+", "D-"]}
+    assert design.rules.project["text_variables"] == {"REV": "7"} and "clearance" in design.rules.custom
+    assert [one.id for one in design.library.symbols] == ["Own:R", "Own:R9"]
+    said = report.text()
+    for word in ("gone.kicad_sch", "Else", "child.kicad_sch", "Amp.kicad_pcb"):
+        assert word in said
+    for file in ("Amp.kicad_pro", "Amp.kicad_sch"):
+        assert project.open_project(folder / file)[0].schematic.top.uid == "top"
+    assert model.Design.from_dict(json.loads(json.dumps(design.to_dict()))) == design
+
+
+def test_save_and_open_again(folder, tmp_path):
+    design, _report = project.open_project(folder)
+    before = design.copy()
+    report = project.save_project(design, tmp_path / "new", "Amp")
+    assert design == before  # (saving changes nothing in the design)
+    assert {"Amp.kicad_sch", "Amp.kicad_pcb", "Amp.kicad_pro", "Amp.kicad_dru", "sub/Child.kicad_sch", "lib/own.kicad_sym",
+            "sym-lib-table"} <= set(report.files)  # fmt: skip
+    assert "gone" in report.text()
+    again, _report = project.open_project(tmp_path / "new")
+    assert again.schematic == design.schematic and again.library == design.library
+    assert again.rules.custom == design.rules.custom and again.rules.classes == design.rules.classes
+    assert again.extra["kicad"]["elsewhere"] == ["Device"]
+    assert "Else" in (tmp_path / "new/sym-lib-table").read_text()
+    assert project.save_project(again, tmp_path / "new").files == []  # nothing new: no file is touched
+
+
+def test_save_under_another_name(folder, tmp_path):
+    design, _report = project.open_project(folder)
+    design.schematic.sheets["Mix.kicad_sch"] = model.Sheet(uid="m")
+    design.schematic.top.sheets.append(model.SheetBox(name="mix", file="Mix.kicad_sch"))
+    project.save_project(design, tmp_path / "new", "Mix")
+    again, _report = project.open_project(tmp_path / "new")
+    assert (again.schematic.root, again.schematic.project, again.schematic.top.uid) == ("Mix.kicad_sch", "Mix", "top")
+    assert again.schematic.top.symbols[0].instances == {"/top": ["R1", 1]}
+    assert again.schematic.top.sheets[-1].file == "Mix_2.kicad_sch" and again.schematic.sheets["Mix_2.kicad_sch"].uid == "m"
+    data = json.loads((tmp_path / "new/Mix.kicad_pro").read_text())
+    assert data["meta"]["filename"] == "Mix.kicad_pro" and data["sheets"][0] == ["top", "Root"] and len(data["sheets"]) == 3
+
+
+def test_a_design_made_here_brings_its_libraries(tmp_path):
+    design = model.new_design("Lamp")
+    symbol = sym.read_symbol(sexpr.parse(R % "Fission:R"))
+    design.schematic.symbols["Fission:R"] = symbol
+    top = design.schematic.top
+    top.symbols.append(model.SheetSymbol(symbol="Fission:R", instances={"/" + top.uid: ["R1", 1]}))
+    pad = model.Pad(number="1", width=MM, height=MM, layers=["F.Cu"])
+    design.library.footprints.append(model.Footprint(name="0603", library="Fission", pads=[pad]))
+    report = project.save_project(design, tmp_path / "Lamp")
+    assert {"libraries/Fission.kicad_sym", "libraries/Fission.pretty/0603.kicad_mod", "sym-lib-table", "fp-lib-table"} <= set(report.files)
+    again, said = project.open_project(tmp_path / "Lamp")
+    assert again.library.symbols[0].id == "Fission:R" and again.library.footprints[0].id == "Fission:0603"
+    assert said.notes == [] and len(again.board.layers) == len(design.board.layers)
+
+
+@pytest.mark.parametrize("name, wanted", [
+    ("../../etc/x.kicad_sch", "etc/x.kicad_sch"), ("/abs/x", "abs/x.kicad_sch"), ("C:\\dir\\x.kicad_sch", "C_/dir/x.kicad_sch"),
+    ("a/./b..", "a/b.kicad_sch"), ("con.kicad_sch", "_con.kicad_sch"), ("", "unnamed.kicad_sch"), ("..", "unnamed.kicad_sch"),
+    ("a\0b?.kicad_sch", "a_b_.kicad_sch"),
+])  # fmt: skip
+def test_safe_names(name, wanted):
+    assert project.safe_name(name, ".kicad_sch") == wanted
+
+
+def test_nothing_is_written_outside(tmp_path):
+    design = model.new_design("../../Evil")
+    schematic = design.schematic
+    for file in ("../up.kicad_sch", str(tmp_path / "abs.kicad_sch"), "..\\win.kicad_sch", "UP.kicad_sch"):
+        schematic.sheets[file] = model.Sheet()
+        schematic.top.sheets.append(model.SheetBox(name=file, file=file))
+    design.library.symbols.append(model.Symbol(name="X", library="../../lib"))
+    design.library.footprints.append(model.Footprint(name="../../foot", library="../../lib"))
+    design.extra["kicad"] = {"files": {"../more.kicad_sch": "(x)"}, "local": {"symbols": {"L": {"file": "../../l.kicad_sym"}}}}
+    design.library.symbols.append(model.Symbol(name="Y", library="L"))
+    goal = tmp_path / "a/b/c"
+    report = project.save_project(design, goal)
+    inside = {one for one in goal.rglob("*") if one.is_file()}
+    assert {one for one in tmp_path.rglob("*") if one.is_file()} == inside and len(inside) == len(report.files)
+    assert "up.kicad_sch" in report.text()
+    again, _said = project.open_project(goal)
+    assert len(again.schematic.sheets) == 5
+    # a folder in it that is a link to somewhere else
+    (tmp_path / "other").mkdir()
+    (tmp_path / "d").mkdir()
+    (tmp_path / "d/sub").symlink_to(tmp_path / "other")
+    schematic.sheets["sub/x.kicad_sch"] = model.Sheet()
+    with pytest.raises(pieces.KiCadFileError, match="outside"):
+        project.save_project(design, tmp_path / "d")
+    assert not list((tmp_path / "other").iterdir()) and len(list((tmp_path / "d").iterdir())) == 1
+
+
+def test_what_is_no_project(folder, tmp_path):
+    with pytest.raises(pieces.KiCadFileError, match="no KiCad project"):
+        project.open_project(tmp_path / "Amp/lib")
+    with pytest.raises(pieces.KiCadFileError, match="not there"):
+        project.open_project(tmp_path / "nowhere")
+    with pytest.raises(pieces.KiCadFileError, match="is no KiCad project"):
+        project.open_project(folder / "sym-lib-table")
+    for name, text in (("Amp.kicad_sch", "(kicad_sch"), ("Amp.kicad_pcb", "nonsense"), ("Amp.kicad_pro", "[1"), ("Amp.kicad_sch", "")):
+        old = (folder / name).read_text() if (folder / name).exists() else None
+        (folder / name).write_text(text)
+        with pytest.raises(ValueError, match=name.replace(".", r"\.")):
+            project.open_project(folder)
+        if old is None:
+            (folder / name).unlink()
+        else:
+            (folder / name).write_text(old)
+    (folder / "Amp.kicad_sch").write_bytes(b"\xff\xfe\x00")
+    with pytest.raises(pieces.KiCadFileError, match="not a text file"):
+        project.open_project(folder)
+
+
+def test_a_damaged_library_does_not_stop_the_project(folder):
+    (folder / "lib/own.kicad_sym").write_text("(kicad_symbol_lib")
+    design, report = project.open_project(folder)
+    assert design.library.symbols == [] and '"Own" cannot be read' in report.text()
+    (folder / "sym-lib-table").write_text("(((")
+    assert "sym-lib-table cannot be read" in project.open_project(folder)[1].text()
+
+
+def test_a_folder_of_schematics_without_a_project(tmp_path):
+    (tmp_path / "main.kicad_sch").write_text(sheet("top", box("b", "x", "a.kicad_sch")))
+    (tmp_path / "a.kicad_sch").write_text(sheet("a"))
+    assert project.open_project(tmp_path)[0].schematic.root == "main.kicad_sch"
+    (tmp_path / "b.kicad_sch").write_text(sheet("b"))
+    with pytest.raises(pieces.KiCadFileError, match="more than one"):
+        project.open_project(tmp_path)
+
+
+def test_further_top_sheets_are_kept(folder, tmp_path):
+    tops = [{"filename": "Amp.kicad_sch", "name": "Amp", "uuid": "top"}, {"filename": "two.kicad_sch", "name": "two", "uuid": "2"}]
+    (folder / "Amp.kicad_pro").write_text(json.dumps({"schematic": {"top_level_sheets": tops}}))
+    (folder / "two.kicad_sch").write_text(sheet("2", box("b", "x", "three.kicad_sch")))
+    (folder / "three.kicad_sch").write_text(sheet("3"))
+    design, report = project.open_project(folder)
+    assert "2 top sheets" in report.text()
+    project.save_project(design, tmp_path / "new", "Other")
+    for name in ("two.kicad_sch", "three.kicad_sch"):
+        assert (tmp_path / "new" / name).read_text() == (folder / name).read_text()
+    saved = json.loads((tmp_path / "new/Other.kicad_pro").read_text())["schematic"]["top_level_sheets"]
+    assert [one["filename"] for one in saved] == ["Other.kicad_sch", "two.kicad_sch"]
+
+
+def test_libraries_alone(folder):
+    library, _report = project.open_library(folder / "lib/own.kicad_sym")
+    assert library.name == "own" and [one.id for one in library.symbols] == ["own:R", "own:R9"]
+    assert len(project.open_library(folder / "lib")[0].symbols) == 2
+    with pytest.raises(pieces.KiCadFileError):
+        project.open_library(folder / "sub")
+    assert sch.clean("a\\.\\b") == "a/b"
