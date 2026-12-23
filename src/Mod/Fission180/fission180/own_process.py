@@ -132,13 +132,13 @@ def _beside(command, name, args, more, progress, stopped):
 def _start(command, folder):
     from . import os_files
 
-    how = os_files.no_window()
-    if how:  # (Windows: no console window, and the window's own work comes first)
-        how["creationflags"] |= getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
+    flags = os_files.no_window().get("creationflags", 0)
+    if flags:  # (Windows: no console window, and the window's own work comes first)
+        flags |= getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
     with open(os.path.join(folder, "worker.log"), "wb") as out:
         return subprocess.Popen(
             [command, os.path.abspath(__file__)], env=dict(os.environ, **{JOB: folder}), cwd=folder,
-            stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, **how
+            stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, creationflags=flags
         )
 
 
