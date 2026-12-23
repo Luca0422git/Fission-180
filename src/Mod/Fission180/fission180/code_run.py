@@ -246,7 +246,8 @@ class Job:
     def _here(self):
         STATE["here"] += 1
         self.number = None
-        self.result = run_here(self.text, self.values, self.seconds)
+        with _Lives() as lives:
+            self.result = run_here(self.text, self.values, self.seconds, stop=lives.stop, told=lives.at)
         STATE["last_s"] = self.result.seconds
 
     def over(self):
@@ -344,7 +345,63 @@ class Job:
             time.sleep(0.005)  # on purpose: at most STOP_S, then the other program is ended
 
 
-def _window():
+class _Lives:
+    """The window (in a headset: the picture) goes on while a program runs in its own process, between
+    two shapes: 300 small blocks with round edges, each far under the limit of one calculation, held
+    the headset's picture for 7 seconds (2026-12-23). From AFTER_S on there is the progress window
+    with Cancel, which keeps clicks and keys from everything else; before that nothing is let in."""
+
+    AFTER_S = 0.7
+    EVERY_S = 0.05
+
+    def __init__(self):
+        self.began = self.looked = time.monotonic()
+        self.window, self.line, self.inside_ai = None, 0, False
+
+    def __enter__(self):
+        try:
+            from .ai import progress
+
+            self.inside_ai = progress.can_pump()
+        except Exception:
+            pass
+        return self
+
+    def __exit__(self, *_exc):
+        if self.window is not None:
+            self.window.close()
+        return False
+
+    def at(self, line):
+        self.line = line
+        self._show()
+
+    def stop(self):
+        """True to end the program."""
+        self._show()
+        return self.window is not None and self.window.cancelled()
+
+    def _show(self):
+        now = time.monotonic()
+        if now - self.looked < self.EVERY_S:
+            return
+        if self.inside_ai:
+            from .ai import progress
+
+            progress.step("running the program (line %d)" % self.line)
+        elif now - self.began >= self.AFTER_S:
+            if self.window is None:
+                self.window = _window(0)
+                if self.window is None:
+                    self.looked = now + 3600.0  # (no window at all: the command line)
+                    return
+            self.window.tell("Working out the program: line %d\n%d s (it stops by itself after %d s)" % (
+                self.line, int(now - self.began), INSIDE_S))
+            self.window.pump()
+        self.looked = time.monotonic()
+
+
+def _window(after_ms=700):
     try:
         import FreeCAD as App
 
@@ -355,7 +412,7 @@ def _window():
 
         if QtWidgets.QApplication.instance() is None:
             return None
-        return ProgressWindow("Code", name="Fission180CodeProgress", after_ms=700)
+        return ProgressWindow("Code", name="Fission180CodeProgress", after_ms=after_ms)
     except Exception as exc:
         log("code: no progress window (%s)" % exc)
         return None

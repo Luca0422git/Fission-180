@@ -135,8 +135,16 @@ def _safely(what, fn, *args):
 
 
 def _later(what, fn, *args):
-    """fn(*args) from Qt's event loop, right after this VR frame."""
+    """fn(*args) from Qt's event loop, right after this VR frame. Not in the middle of a long piece of
+    work: VR goes on drawing then, and its menus are not held back by the progress window."""
+    from . import progress_window
+
     try:
+        if progress_window.working():
+            from . import commands
+
+            commands.tell("Fission 180 is still working: wait for it, or press Cancel.")
+            return
         QtCore.QTimer.singleShot(0, lambda: _safely(what, fn, *args))
     except Exception as exc:
         _warn_once(what, exc)
