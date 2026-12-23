@@ -148,7 +148,7 @@ def cantilever_3d(fine):
             opt.Blur = usual
         row(
             f"3D cantilever 48 x 24 x 24, 12 %, filter {words}: compliance after {len(result.history)} rounds",
-            "Ferrari and Sigmund 2020, Fig. 8, read", wanted, result.compliance, 0.02 if fine else 0.06, "", "a step of steepness 2, which the paper does not name for this part",
+            "Ferrari and Sigmund 2020, Fig. 8, read", wanted, result.compliance, 0.02 if fine else 0.06, "", "the steepness of the step, 2, is our assumption: the paper does not give it for this part",
         )
 
 
