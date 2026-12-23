@@ -89,7 +89,11 @@ class Air(unittest.TestCase):
     def test_a_fan_cools_and_what_goes_in_comes_out(self):
         still = ah.solve(box(vents=True), ag.Options(cells=6000, check=False))
         blown = ah.solve(box(fan=True), ag.Options(cells=6000, check=False))
-        self.assertTrue(blown.converged, blown.words)
+        # on so few cells this air may keep swinging: then it must be said, and not be called settled
+        self.assertTrue(blown.converged or "keeps swinging" in blown.words, blown.words)
+        self.assertNotEqual(blown.converged, "Not settled" in blown.words)
+        self.assertIn("may really be cooler than shown", blown.words)
+        self.assertNotIn("may really be cooler than shown", still.words)
         self.assertLess(blown.solid_result("Chip").highest, still.solid_result("Chip").highest - 5)
         fan, grille = blown.fan("Fan"), blown.vent("Grille")
         self.assertAlmostEqual(fan.flow, grille.flow_out - grille.flow_in, delta=0.01 * fan.flow)

@@ -614,14 +614,15 @@ def solve(case, options=None, progress=None):
             again.history, again.number, run = run.history, n, again
             settled = _iterate(run, options, tell, part, n, len(grids))
         before = run
-        one = _mean(run.samples) if len(run.samples) > 5 else _result(run, settled)
+        swings = len(run.samples) > 5
+        one = _mean(run.samples) if swings else _result(run, settled)
         one.converged = bool(settled)
         run.samples = []
         results.append(one)
     out = results[-1]
     if len(results) > 1:
         out.coarse = results[0]
-    _judge(out, options)
+    _judge(out, options, swings, bool(case.fans))
     out.seconds = time.time() - began
     tell(1.0, "Done", {}, force=True)
     return out
@@ -943,8 +944,9 @@ def _gap_notes(case, grid, label):
     ]
 
 
-def _judge(out, options):
-    """Says in words whether the numbers can be trusted, and by how much the grid may still move them."""
+def _judge(out, options, swings=False, blown=False):
+    """Says in words whether the numbers can be trusted, and by how much the grid may still move them.
+    swings: the numbers are a mean, the air never came to rest; blown: a fan moves the air."""
     rough = out.coarse
     unsure = 0.0
     for i, s in enumerate(out.solids):
@@ -955,10 +957,12 @@ def _judge(out, options):
     if b.missing > 0.02:
         out.converged = False
     swing = max((s.swing for s in out.solids), default=0.0)
-    if out.converged and swing > 0:
+    if swings:
+        # a mean of a flow that never rests is no steady state, however steady the mean is
+        out.converged = False
         words = (
-            f"Settled around a mean: the air keeps swinging, and the highest temperatures with it by about "
-            f"{swing:.1f} degrees up and down. The numbers are the mean."
+            f"Not settled: the air keeps swinging, and the highest temperatures with it by about {swing:.1f} "
+            f"degrees up and down. The numbers are only the mean of that."
         )
     elif out.converged:
         words = "Settled: the temperatures no longer change from round to round."
@@ -966,6 +970,12 @@ def _judge(out, options):
         words = "Not settled: the numbers were still moving when the calculation ended. Do not rely on them."
     if out.turbulence is not None and float(np.max(out.turbulence)) > 1.0:
         words += " Part of the air is turbulent; how it takes up heat there is known to about 20 %, up or down."
+    if blown and out.solids:
+        # air_benchmarks.block_in_channel, slow air and fast; the cause is not known, so it is said
+        words += (
+            " Parts that stand alone in a stream of air, slow or fast, may really be cooler than shown: a measured "
+            "heated bar warmed up to about 45 % less."
+        )
     if rough is not None and out.solids:
         words += f" Finer cells could still change the highest temperatures by about {unsure:.1f} degrees."
     out.words = words

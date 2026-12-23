@@ -251,7 +251,7 @@ class Result:
     vents: List[VentResult]
     sides: dict  # {"x-": {"flow_in", "flow_out", "heat"}}: heat = W that leaves there
     balance: Balance
-    converged: bool  # False: never show the numbers without `words`
+    converged: bool  # False (also when the air keeps swinging): never show the numbers without `words`
     words: str  # one or two sentences for a person: settled or not, how sure
     notes: List[str]  # what was simplified or looks doubtful, one sentence each
     history: List[dict]  # per round: {"round", "grid", "mass", "motion", "heat", "highest"}
