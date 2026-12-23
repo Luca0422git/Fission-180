@@ -569,8 +569,8 @@ BRIEF = {
     "smooth, combine, separate, reverse_normal, erase_and_fill, delete_faces, direct_edit.",
     "tessellate": "Make a mesh body from a solid (the solid is used up). To write an STL use "
     "export.",
-    "lattice": "Fill a body with a lattice inside a solid skin (Volumetric Lattice): light parts for 3D "
-    "printing. The result is a mesh body, so make fillets and holes first.",
+    "lattice": "Fill a body with a lattice inside a solid skin: light parts for 3D printing. "
+    "It becomes a mesh body: make fillets and holes first.",
     "mesh_section_sketch": "A sketch of where a plane cuts a mesh body, to trace. Redraw it "
     "with a few clean curves before you extrude.",
 }
@@ -582,12 +582,12 @@ _REFS = (
     '{"axis": "X"}, {"origin": true}, {"construct": id}, {"sketch": id, "curve": i | "at": [x, y]}'
 )
 ARGS = {
-    "lattice.body": "the body to fill (default: the only one)",
+    "lattice.body": "(default: the only one)",
     "lattice.lattice": "change this one (its id)",
     "lattice.fill": "hollow: the closed hollow of a shelled body",
     "lattice.cell_sizes": "along x, y and z",
     "lattice.solidity": "percent filled",
-    "lattice.thickness": "instead: the walls' or struts' thickness",
+    "lattice.thickness": "instead: of walls or struts",
     "lattice.blend": "radius where walls meet the skin (mm)",
     "lattice.drain": "a hole into each closed empty space (lets resin out); {}: 3 mm",
     "lattice.diameter": "0: no holes",
