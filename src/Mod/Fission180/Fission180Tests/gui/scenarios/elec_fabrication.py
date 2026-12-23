@@ -148,6 +148,14 @@ def c_maker():
     h.check("C2 a kind that is not wanted is gone", "Bill of materials" not in titles() and "Copper, top" in titles(), titles())
     tick("Fission180ElecFab_bom")
     h.check("C3 and comes back", "Bill of materials" in titles(), titles())
+    kinds = ["Fission180ElecFab_" + kind for kind in ("gerber", "bom", "positions", "drawing")]
+    for name in kinds:
+        tick(name)
+    h.check("C4 nothing wanted: nothing shown, nothing to save", not part("Fission180ElecFabCanvas").scene.items and not titles()
+            and not part("Fission180ElecFabSave").isEnabled(), titles())
+    for name in kinds:
+        tick(name)
+    h.check("C5 all again", part("Fission180ElecFabCanvas").scene.items and part("Fission180ElecFabSave").isEnabled(), titles())
 
 
 # ------------------------------------------------------------------------------------------------- D
@@ -213,6 +221,15 @@ def f_told():
     h.check("F3b and how it was saved", part("Fission180ElecFabTogether").currentData() is True)
     part("Fission180ElecFabTogether").setCurrentIndex(0)
     h.shot("not ready")
+    from fission180 import theme
+
+    before = theme.name()
+    for look in ("light", "neon"):
+        theme.set_theme(look)
+        h.settle()
+        h.shot("not ready " + look)
+    theme.set_theme(before)
+    h.settle()
     part("Fission180ElecFabFolder").setText(os.path.join(keep["folder"], "open"))
     press("Fission180ElecFabSave")
     h.check("F4 it writes all the same, and says so", "files in" in said() and "Not ready" in said(), said())

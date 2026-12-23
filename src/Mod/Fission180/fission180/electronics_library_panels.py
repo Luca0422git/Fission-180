@@ -977,7 +977,8 @@ class ImportWindow(LibWindow):
         form.addRow("License", self.license)
         form.addRow("Source", self.source)
         self.over.addLayout(form)
-        self.over.addWidget(_label("Both are kept with the parts and shown. Left empty, the parts say that nobody said.", quiet=True))
+        differ = "Some of them state their own: those keep it, this is for the others. " if lib_ops.says_different(opened) else ""
+        self.over.addWidget(_label(differ + "Both are kept with the parts and shown. Left empty, the parts say that nobody said.", quiet=True))
         self.replace = QtWidgets.QCheckBox("Replace the ones of the same name that are here")
         self.over.addWidget(self.replace)
         self.finish()

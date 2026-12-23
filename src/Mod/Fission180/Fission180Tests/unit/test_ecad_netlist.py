@@ -257,6 +257,12 @@ def test_a_hidden_supply_pin_is_weaker_than_a_supply_symbol():
         assert list(page.nets(all=True)).count(want) == 1
 
 
+def test_a_space_after_a_value_does_not_count():
+    page = Page(None)
+    page.part("R", "R1", 0, 0, value="10k ")
+    assert netlist.build(page.all).parts["R1"].value == "10k"
+
+
 def test_a_net_is_called_after_the_pin_not_after_the_function_it_was_given():
     """(glasgow: Net-(U5-~{FLT}), though the pin does PGTH.)"""
     page = Page(None)

@@ -185,14 +185,21 @@ def model_words(obj, one):
 
 # ------------------------------------------------------------------------------------------------- KiCad's files
 def open_files(path):
-    """(Library, [sentences]) of a .kicad_sym, .kicad_mod, .pretty or a folder. NotPossible in words."""
+    """(Library, [sentences]) of a .kicad_sym, .kicad_mod, .pretty, EAGLE's .lbr, or a folder of KiCad's. NotPossible in words."""
+    from .ecad import files
     from .ecad.kicad import project
 
     try:
-        library, report = project.open_library(path)
+        library, report = project.open_library(path) if os.path.isdir(path) else files.read_library(path)
+        notes = list(report.notes)
+        beside = os.path.splitext(path)[0] + ".pretty"
+        if path.lower().endswith(".kicad_sym") and os.path.isdir(beside):  # (KiCad's own way: symbols here, their footprints there)
+            more, report = project.open_library(beside)
+            library.footprints += more.footprints
+            notes += list(report.notes) + ["Its footprints were beside it, in %s." % os.path.basename(beside)]
     except (ValueError, OSError) as exc:
         raise NotPossible(str(exc)) from None
-    return library, list(report.notes)
+    return library, notes
 
 
 def export(obj, names, folder, nickname):
