@@ -9,9 +9,9 @@ they overlap in 10..20 (3000). Combine Join: Body1 = 21000, Body2 used up (hidde
   T2 right-click the Combine > Suppress Features: Body2 back; Unsuppress: hidden again.
   T3 right-click the Combine > Delete: Body2 back, Body1 12000; Ctrl+Z: joined again.
   T4 Split Body at the YZ square: Body1 keeps 0..50 (15000), a new body -20..0 (6000).
-     Right-click the Split Body > Delete: the new body goes with it. Undo twice: back.
+     Right-click the Split Body > Delete: the new body goes with it. One Undo: both are back.
   T5 Move/Copy with Create Copy, X Distance 100: a copy. Delete the Move in the timeline:
-     the copy goes. Undo twice: back.
+     the copy goes. One Undo: back.
   T6 Ctrl+Z while Move/Copy is open: the dialog closes and nothing moved.
   T7 save, close, open the file again: same bodies and volumes, no error; double-click the
      Combine: its dialog opens with the bodies; Cancel.
@@ -225,14 +225,10 @@ def t4_undo():
     s.undo()
 
 
-def t4_undo_again():
-    s.undo()
-
-
 def t4_undone():
-    h.check("undo twice: split back", len(s.steps_of_kind("SplitBody")) == 1)
+    h.check("one Undo: split back", len(s.steps_of_kind("SplitBody")) == 1)
     h.check(
-        "undo twice: two pieces", len(s.bodies()) == state["bodies"], [b.Label for b in s.bodies()]
+        "one Undo: two pieces", len(s.bodies()) == state["bodies"], [b.Label for b in s.bodies()]
     )
     h.check("Body1 = 15000", s.close(s.volume(body1()), 15000), s.volume(body1()))
 
@@ -281,13 +277,9 @@ def t5_undo():
     s.undo()
 
 
-def t5_undo_again():
-    s.undo()
-
-
 def t5_undone():
     h.check(
-        "undo twice: the copy is back",
+        "one Undo: the copy is back",
         len(s.bodies()) == state["bodies"] + 1,
         [b.Label for b in s.bodies()],
     )
@@ -410,7 +402,6 @@ h.run(
         t4_delete,
         t4_deleted,
         t4_undo,
-        t4_undo_again,
         t4_undone,
         t5_open,
         t5_body,
@@ -420,7 +411,6 @@ h.run(
         t5_delete,
         t5_deleted,
         t5_undo,
-        t5_undo_again,
         t5_undone,
         t6_open,
         t6_body,

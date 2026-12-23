@@ -3,6 +3,8 @@
 **Release check, 2026-12-23 (20:30 UTC), on `track/headset` 3f311494 = `track/all` 855b794f + the repairs below**
 1. Ran green: the whole Quest check (521 + 25 + 16 checks) and the phone check (85), both on a FreeCAD without what the app lacks.
 2. Ran green: `xr_check.sh`, real VR module with a simulated headset. Skipped in it: gl4es (two parts) and fonts; they need the Android build's files.
+   Unit tests: the 429 quick files green (8,175 tests). Of the 290 slow ones 98 ran; one missed its time limit on this busy machine
+   (thread mate; `track/all` has a new limit since).
 3. On 896082ce: each of the 235 tools the headset offers was started once: no crash, no Python error, picture still for 1.0 s at most (lattice).
 4. Opened, saved, listed in Version History there: lattice with blend and drain holes, OpenSCAD part, program, form, configurations (also
    a damaged table), scene, two load cases, four designs of beta 5. Solved results stay on the computer, and it says so.

@@ -2525,6 +2525,15 @@ def follow_offset_formulas(doc):
     joint changed (the caller recomputes). Never raises."""
     changed = False
     before = None
+    moved_origins = False
+    for origin in joint_origins(doc):
+        try:
+            data = offsets(origin)
+            if any(abs(v - data[k]) > 1e-9 for k, v in offset_formula_values(origin).items()):
+                place_joint_origin(origin)
+                moved_origins = True
+        except Exception as exc:
+            warn("%s: could not follow its offsets: %s" % (getattr(origin, "Label", "joint origin"), exc))
     for joint in joints(doc):
         try:
             values = offset_formula_values(joint)
@@ -2543,6 +2552,14 @@ def follow_offset_formulas(doc):
             changed = True
         except Exception as exc:
             warn("%s: could not follow its offsets: %s" % (getattr(joint, "Label", "joint"), exc))
+    if moved_origins:  # (a joint origin's own offsets: its joints follow it, as in joints_ui's watch)
+        try:
+            follow_geometry(doc)
+            if needs_solve(doc):
+                solve(doc)
+            changed = True
+        except Exception as exc:
+            warn("joint origins: %s" % exc)
     if changed and before:
         # where the joints put the parts now is where they belong (a model change, as an
         # edit of the joint: no pending move for Capture Position / Revert to ask about)

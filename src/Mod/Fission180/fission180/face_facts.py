@@ -58,6 +58,9 @@ def _surface(surface):
                 _numbers((surface.MajorRadius, surface.MinorRadius))]  # fmt: skip
     if kind == "OffsetSurface":
         return [b"O", _numbers(surface.OffsetValue), *_surface(surface.BasisSurface)]
+    if kind == "SurfaceOfExtrusion":  # (the wall of a sketch's spline: FreeCAD keeps the curve and the way it went)
+        curve = surface.BasisCurve
+        return [b"E", _points([surface.Direction]), *_curve(curve, curve.FirstParameter, curve.LastParameter)]
     raise ValueError(kind)
 
 
