@@ -144,10 +144,19 @@ def grille_not_drawn():
 @case
 def lost_on_the_grid():
     """What is drawn and not there on the grid is said, and nothing is solved with a wall missing. The grids are made
-    by hand, so this holds whatever the grid's maker does."""
-    import numpy as np
-
+    by hand and the solver's own care for thin walls is switched off: the pre-check does not lean on it."""
     ag = cooling._grid()
+    kept = ag.rasterize, ag._lost_walls
+    ag.rasterize = lambda case, grid, openings=True, thin=True: kept[0](case, grid, openings, thin=False)
+    ag._lost_walls = lambda *_of: []
+    try:
+        _lost_on_the_grid(ag)
+    finally:
+        ag.rasterize, ag._lost_walls = kept
+
+
+def _lost_on_the_grid(ag):
+    import numpy as np
 
     def lost(made, *edges):
         grid = ag.Grid(*[np.asarray(e, float) for e in edges])

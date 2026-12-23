@@ -30,7 +30,8 @@ in New Study stays grey until the last checks and a second pair of eyes are thro
 - **The closed case is only roughly confirmed**: its walls get 10.7 °C warmer than the room, 7.6 by a simple sum by hand.
 - **The checks ran on small grids** (12,000 cells) because the computer was shared. Only the fan's case also ran on Normal
   (194,000 cells, 2 min 44 s): its chip came out at 69.2 °C there and 77.9 °C on the small grid. So use Normal for numbers.
-- **Air gaps under about half a millimetre can get lost**: the two parts then count as touching and look cooler. A warning says so.
+- **Parts less than 0.1 mm apart count as touching**, and thin walls that stand slanted are worked out in steps: how much heat they
+  spread is a rough guess. The results say so.
 - **Fast, whirling air** takes up heat within about 20 % of what is calculated. Such a part is only green with that much to spare.
 - **Fine holes in a grille**: give the Vent its Hole Size, or parts may get warmer than shown. The study asks for it.
 - Not there: heat that comes and goes over time, paste and gaps between a chip and its cooler, a fan's swirl, water, sunshine.
