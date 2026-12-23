@@ -442,7 +442,13 @@ def one(tab, label, resolved, what, ending):
         _key(ending)
         h.settle("%s to end" % label)
     entry["left"] = left_open()
+    entry["form"] = _cancel_form(label)
     entry["changed"] = changed(s["base"], now())
+    if entry["form"] and s["doc"]:
+        # (Ctrl+Z after Cancel brings the form back: opening and cancelling are two undo steps)
+        steps = s["base"]["undo steps"]
+        if entry["changed"].get("undo steps") == "%s -> %s" % (steps, steps + 2):
+            del entry["changed"]["undo steps"]
     entry["errors"] = h.new_errors()
     entry["esc shortcuts after"] = esc_shortcuts()
     if ending == "enter":
@@ -455,6 +461,19 @@ def one(tab, label, resolved, what, ending):
     entry["wrong"] = judge(label, what, ending, entry)
     print("[Fission 180] sweep case: %s -> %s" % (case, entry["wrong"] or "ok"), flush=True)
     h.check(case, not entry["wrong"], entry["wrong"])
+
+
+def _cancel_form(label):
+    """Create Form opens the FORM workspace, which Esc does not leave (Finish Form or Cancel do, as
+    with a sketch): its Cancel, after which the design must be as it was. True when one was open."""
+    from fission180 import form_ui
+
+    if not form_ui.is_open():
+        return False
+    Gui.runCommand("Fission180_FormCancel")
+    h.settle("%s to be cancelled" % label)
+    h.check("%s: Cancel leaves the FORM workspace" % label, not form_ui.is_open())
+    return True
 
 
 def judge(label, what, ending, entry):
@@ -482,7 +501,8 @@ def judge(label, what, ending, entry):
         if left:
             wrong.append("one Esc left: %s" % ", ".join(left))
         if entry["changed"] and label not in AT_ONCE and not sketching:
-            wrong.append("Esc did not put back: %s" % entry["changed"])
+            how = "Cancel in the FORM workspace" if entry.get("form") else "Esc"
+            wrong.append("%s did not put back: %s" % (how, entry["changed"]))
     else:
         left = entry.get("left after esc") or []
         left = [x for x in left if not x.startswith("window ")]

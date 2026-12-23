@@ -10,7 +10,8 @@ D  Extrude's key E is refused while the form is open. Finish Form: one body, one
    timeline, the volume of the surface; the design's tabs are back.
 E  Ctrl+Z comes back into the form, Ctrl+Y finishes it again. A double click on the step opens it
    with its crease; UnCrease; Finish Form: another volume, still one step. Edited again and
-   cancelled: nothing changed."""
+   cancelled: nothing changed.
+F  Cancelled by mistake: Ctrl+Z brings the form back with the work in it, Ctrl+Y cancels it again."""
 
 import FreeCAD as App
 from PySide import QtCore
@@ -207,6 +208,7 @@ def e_changed():
 
 def e_cancel():
     keep["volume"] = volume()
+    keep["faces"] = len(f.cage().faces)
     f.click("edges", keep["seen"][0])
     h.press(QtCore.Qt.Key_Delete)
     s.menu("FINISH FORM", "Cancel Form")
@@ -214,10 +216,23 @@ def e_cancel():
 
 def e_end():
     h.check("cancelled: as it was", f.session() is None and abs(volume() - keep["volume"]) < 1e-6)
+    i.undo()
+
+
+def f_back():
+    h.check("Ctrl+Z after Cancel: the form again, its edge still deleted",
+            f.session() is not None and len(f.cage().faces) < keep["faces"],
+            f.session() and (len(f.cage().faces), keep["faces"]))  # fmt: skip
+    i.redo()
+
+
+def f_end():
+    h.check("Ctrl+Y: cancelled again", f.session() is None and abs(volume() - keep["volume"]) < 1e-6)
     h.shot("end")
 
 
 h.run("form_first",
       [i.new_design("FormFirst"), a_headset, a_open, a_tab, *f.make("Box", f.CUBE), a_shown, b_face, b_click, b_loop, c_crease,
        c_pick, c_more, c_cancel, c_again, c_ok, c_undo, c_redo, d_key, d_finish, d_done, e_back, e_edit,
-       e_uncrease, e_ok, e_finish, e_changed, e_cancel, e_end], paced_by="state")  # fmt: skip
+       e_uncrease, e_ok, e_finish, e_changed, e_cancel, e_end,
+       f_back, f_end], paced_by="state")  # fmt: skip
