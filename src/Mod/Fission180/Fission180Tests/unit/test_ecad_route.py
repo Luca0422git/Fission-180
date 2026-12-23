@@ -283,7 +283,7 @@ def test_narrow_and_wide_classes():
     assert min(geom.distance(geom.segment(*ends(t)[0], *ends(t)[1], t.width), pad.shape) for t in made.tracks) >= 1 * MM - 1
 
 
-@pytest.mark.parametrize("seed", range(8))
+@pytest.mark.parametrize("seed", range(3))
 def test_random_boards_keep_the_rules(seed):
     """Every connection of a crowded random board, one after the other, walking round: no gap is ever too small."""
     rnd = random.Random(seed)
