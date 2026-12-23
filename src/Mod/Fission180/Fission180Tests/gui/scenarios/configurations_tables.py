@@ -261,6 +261,25 @@ def d_done():
     h.check("D: the design stays", abs(h.solid_volume() - 20000) < 1e-6, h.solid_volume())
 
 
+def e_turned():
+    import Part
+
+    from fission180 import components, export
+
+    turned = App.newDocument("Turned")
+    part = components.new_component(turned, "Arm")
+    bar = components.new_body_in(turned, part, label="Bar").newObject("PartDesign::AdditiveBox", "Box")
+    bar.Length, bar.Width, bar.Height = 40, 10, 5
+    part.Placement = App.Placement(App.Vector(100, 0, 0), App.Rotation(App.Vector(0, 0, 1), 90))
+    turned.recompute()
+    path = export.export_step(export.exportable_bodies(turned), os.path.join(os.path.dirname(FILE), "bar.step"))
+    box = Part.read(path).BoundBox
+    got = [round(v, 3) + 0.0 for v in (box.XMin, box.XMax, box.YMin, box.YMax, box.ZLength)]
+    h.check("E: the bar stands where the component stands", got == [90, 100, 0, 40, 5], got)
+    App.closeDocument(turned.Name)
+    App.setActiveDocument(s["doc"])
+
+
 def end():
     QtWidgets.QFileDialog.getSaveFileName, QtWidgets.QFileDialog.getOpenFileName = s["save"], s["open"]
     cs.table().close()
@@ -289,6 +308,7 @@ h.run(
         d_damage,
         d_repair,
         d_done,
+        e_turned,
         end,
     ],
     paced_by="state",
