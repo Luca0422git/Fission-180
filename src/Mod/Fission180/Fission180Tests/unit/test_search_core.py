@@ -245,6 +245,7 @@ class WordsTests(unittest.TestCase):
 
     def test_every_command_exists(self):
         names = {n.replace("Fission180_", "") for n in self.names}
+        names |= {"RenderWorkspace", "SimulationWorkspace"}  # (in the workspace menu, not in a ribbon tab)
         self.assertEqual(sorted(set(self.words) - names), [])
 
     def test_a_word_for_what_it_does_finds_it(self):

@@ -1069,7 +1069,29 @@ class ShowMeshCommand(_SetupCommand):
         simulation_solve_dialog.toggle_mesh()
 
 
+class WorkspaceCommand:
+    """The Simulation workspace for the search: "vibration" or "stress" typed in Design found nothing."""
+
+    def GetResources(self):
+        return {
+            "MenuText": "Simulation Workspace",
+            "ToolTip": "Switch to the Simulation workspace: does it break, bend, shake, fold or get hot?",
+        }
+
+    def IsActive(self):
+        return App.ActiveDocument is not None
+
+    def Activated(self):
+        try:
+            from . import ribbon_ui
+
+            ribbon_ui.switch_workspace("simulation")
+        except Exception as exc:
+            warn("Simulation Workspace failed: %s" % exc)
+
+
 COMMANDS = {
+    "Fission180_SimulationWorkspace": WorkspaceCommand,
     "Fission180_SimNewStudy": NewStudyCommand,
     "Fission180_SimStudyMaterials": StudyMaterialsCommand,
     "Fission180_SimConstraints": ConstraintsCommand,

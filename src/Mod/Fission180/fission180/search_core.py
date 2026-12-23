@@ -237,6 +237,7 @@ WHY = {
     "Fission180_JointOrigin": "Needs a body or component in the design to put it on.",
     "Fission180_ConfigurationTable": CONFIGURED,
     "Fission180_ExportConfigurations": CONFIGURED,
+    "Fission180_CreateForm": "A form is open already: FINISH FORM first, or Cancel Form.",
     "Fission180_FindInBrowser": SELECTION,
     "Fission180_FindInWindow": SELECTION,
     "Fission180_CompareReference": REBUILD_ONLY,

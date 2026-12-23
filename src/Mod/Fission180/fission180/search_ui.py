@@ -136,7 +136,11 @@ def _build_entries():
             pass
         if name in ours:
             shortcut = ours[name]
-        entries.append({"name": name, "text": text, "shortcut": shortcut})
+        entry = {"name": name, "text": text, "shortcut": shortcut}
+        words = search_words.for_command(name)
+        if words:  # (a command that is in no ribbon tab too: "vibration" for Simulation Workspace)
+            entry["words"] = words
+        entries.append(entry)
     return entries
 
 
