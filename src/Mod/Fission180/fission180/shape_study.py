@@ -324,6 +324,7 @@ class ShapeJob(own.OwnJob):
         h = score.cube_size(setup.volume, (box.XLength, box.YLength, box.ZLength), self.opts)
         points, triangles = local.tessellate(0.05 * h)
         points = [tuple(p) for p in points]
+        self.middle = score.middle_of(points)
         self.text = local.exportBrepToString()
         faces = [f for _l, f, _p in setup.kept] if self.opts["keep_loaded"] else []
         faces += [f for r in setup.regions if r["shape"] == "faces" for f in r["faces"]]
@@ -344,6 +345,8 @@ class ShapeJob(own.OwnJob):
         self.problem = shape_setup.problem_of(self.setup, self.grid, solid, keep)
         self.solid = solid
         self.density = solid.astype(np.float32)
+        if not (solid & ~keep).any():
+            raise SimulationError(score.all_kept(self.opts["depth"] or score.KEEP_CUBES * self.grid.step, score.finer(self.opts)))
         if self.opts["goal"] == "stiff":
             asked = score.share(self.opts, self.setup.mass)
             least = score.least_share(self.problem, self.opts["thinnest"])
@@ -363,7 +366,7 @@ class ShapeJob(own.OwnJob):
         self.timings["shape"] = self.timings.get("shape", 0.0) + time.time() - started
 
     def _optimize(self):
-        options = score.engine_options(self.opts, self.setup.mass, self.asked)
+        options = score.engine_options(self.opts, self.setup.mass, self.asked, self.middle)
         first = "" if self.tries == 1 else "Try %d, a little stronger: " % self.tries
 
         def progress(share, words="", density=None, *_more):
@@ -496,6 +499,8 @@ class ShapeJob(own.OwnJob):
             state = score.UNKNOWN
             text = "The check says safety factor %s, wanted %s, but do not rely on it yet." % (
                 core.fmt(self.answer["safety"], 3), core.fmt(opts["safety"], 3))
+        if state == score.GOOD and not self.found.met:
+            text += score.NOT_MET
         advice = None
         if state == score.WEAK or damaged:
             advice = score.advice(part, self.answer, self.original, opts["safety"], opts["goal"], score.finer(opts) if damaged else None)
