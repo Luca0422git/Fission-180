@@ -28,7 +28,8 @@ in one moment after a change.
 - **It gives way:** with a simple design, a typed letter takes 14 ms instead of 10, drawing the view 18 instead of 14 (this machine draws with the processor
   too); with 500 bodies 12.4 instead of 11.4, and 49 instead of 38. No pause that was not there without it.
 - **In the picture in the view:** six colors, a Section Analysis, mesh bodies, a lattice, copied and turned components, 3 mm and 3 m, hidden bodies, 500
-  bodies (0.970: edge pixels), threads. Outlines 0.991 to 0.999. The assembly: 0.9458.
+  bodies (0.970: edge pixels), threads. Outlines 0.991 to 0.999. The assembly about 0.993 (the view draws components
+  that are not active see-through; counted as holes it was 0.946), and looked at: every part in its place.
 - **Surroundings:** CMYK, grey, 16 bit, black and white, with transparency, WebP, one pixel, 3000 x 2, umlauts and `&` in the path, a deleted file,
   empty and cut-off files.
 - **Lamps:** 24 at once, 0.01 mm small, 1 km big, 1 km away, inside the part, straight above and below, a cone of 1 and 170 degrees, 10000 %. 1000 lamps and size 0
