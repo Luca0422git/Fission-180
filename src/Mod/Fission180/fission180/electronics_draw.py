@@ -11,8 +11,10 @@ primitives, plain tuples in whole nanometres, x to the right and **y down** as e
     ("area", [ring, hole, ...], colour)               filled; a ring is [(x, y), ...]
     ("disc", x, y, radius, colour)
     ("ring", x, y, radius, width, colour)
-    ("text", x, y, text, height, colour, angle, across, up[, how])    across "left" "middle" "right", up "top" "middle"
-                                                      "bottom": the side of the text that is at (x, y); how: any of "bold", "italic", "mirror"
+    ("text", x, y, text, height, colour, angle, across, up[, how[, (width, pen, line spacing)]])
+                                                      across "left" "middle" "right", up "top" "middle" "bottom": which side of
+                                                      the text is at (x, y); how: a tuple of "bold", "italic", "mirror"; a width or pen of 0: the
+                                                      height's. text_of() makes it from a model.TextStyle
     ("picture", x, y, width, height, bytes)           (x, y): its middle
 
 `colour`: a role of the Palette ("wire", "F.Cu"), "#rrggbb" / "#rrggbbaa", or None: the item's layer's. A width of 0 is the thinnest
@@ -24,6 +26,9 @@ import functools
 import math
 
 from .compat import QtCore, QtGui
+from .ecad import stroke_font
+from .ecad.model import TextStyle
+from .ecad.place import cos_sin
 
 INF = float("inf")
 _DASH = {"dash": (6, 3), "dot": (1, 2.5), "dash_dot": (6, 2.5, 1, 2.5), "dash_dot_dot": (6, 2.5, 1, 2.5, 1, 2.5)}
@@ -124,81 +129,52 @@ class Palette:
 
 
 # ------------------------------------------------------------------------------------------------- text
-@functools.lru_cache(maxsize=1)
-def _stroke_font():
-    """ecad/stroke_font.py, the program's own letters (the ones Gerber files get), or None where it is not there."""
-    try:
-        from .ecad import stroke_font
-
-        stroke_font.strokes("A", _style(False, False))
-        return stroke_font
-    except Exception:
-        return None
-
-
-def _style(bold, italic, height=1_000_000):
-    from .ecad.model import TextStyle
-
-    return TextStyle(height=height, bold=bold, italic=italic, justify="left", vertical="bottom")
+_ACROSS = {"left": "left", "middle": "", "right": "right"}
+_UP = {"top": "top", "middle": "", "bottom": "bottom"}
+_ONE = 1_000_000
 
 
 @functools.lru_cache(maxsize=20000)
-def _letters(text, bold, italic):
-    """(chains, width, lines) of a text 1 000 000 high whose first line stands on y = 0 at x = 0 (y down); chains None: no
-    letters to be had (no font and no window system)."""
-    font = _stroke_font()
-    lines = text.count("\n") + 1
-    if font is not None:
-        chains = [[(float(x), float(y)) for x, y in chain] for chain in font.strokes(text, _style(bold, italic))]
-        xs = [x for chain in chains for x, _y in chain]
-        ys = [y for chain in chains for _x, y in chain]
-        if not xs:
-            return (), 0.3e6 * len(text), lines
-        left = min(xs)
-        shift = -(max(ys) if lines > 1 else 0)
-        chains = tuple(tuple((x - left, y + shift) for x, y in chain) for chain in chains)
-        return chains, max(xs) - left, lines
-    if QtGui.QGuiApplication.instance() is None:
-        return None, 0.62e6 * max(len(part) for part in text.split("\n")), lines
-    qfont = QtGui.QFont("DejaVu Sans")
-    qfont.setPixelSize(100)
-    qfont.setBold(bold)
-    qfont.setItalic(italic)
-    qfont.setHintingPreference(QtGui.QFont.PreferNoHinting)
-    path = QtGui.QPainterPath()
-    grow = 1e6 / 73.0  # (a capital letter is 73 of the font's 100 pixels)
-    for row, part in enumerate(text.split("\n")):
-        path.addText(0, (row - lines + 1) * 160, qfont, part)
-    chains = tuple(
-        tuple((p.x() * grow, p.y() * grow) for p in polygon) for polygon in path.toSubpathPolygons(QtGui.QTransform())
+def _letters(text, across, up, how=(), size=None):
+    """(chains, corners, pen) of a text 1 000 000 high at (0, 0), y down, in the program's own letters
+    (ecad/stroke_font.py: the ones the Gerber files get)."""
+    wide, pen, spacing = size or (1.0, 0.0, 1.0)
+    style = TextStyle(
+        height=_ONE, width=int(wide * _ONE), thickness=int(pen * _ONE), bold="bold" in how, italic="italic" in how,
+        justify=_ACROSS[across], vertical=_UP[up], mirror="mirror" in how, line_spacing=spacing,
     )
-    box = path.boundingRect()
-    return chains, box.right() * grow, lines
+    return stroke_font.strokes(text, style), stroke_font.corners(text, style), stroke_font.thickness(style)
 
 
 def text_width(text, height, bold=False, italic=False):
-    """How wide `text` is drawn (nm)."""
-    return _letters(text, bold, italic)[1] * height / 1e6 if text else 0
+    """The room `text` takes across (nm)."""
+    how = tuple(name for name, on in (("bold", bold), ("italic", italic)) if on)
+    corners = _letters(text, "left", "bottom", how)[1]
+    return (corners[1][0] - corners[0][0]) * height / _ONE if text else 0
 
 
-LINE = 1.6  # from one line of a text to the next, in heights
-
-
-def _text_frame(prim):
-    """((a, b, c, d, e, f), width, high) of a "text": from the letters' frame (1 000 000 high, standing on y = 0) to the sheet."""
+def _text_parts(prim):
+    """(chains, corners, pen, matrix) of a "text": the matrix brings the letters on the sheet."""
     _kind, x, y, text, height, _colour, angle, across, up = prim[:9]
-    how = prim[9] if len(prim) > 9 else ()
-    _chains, wide, lines = _letters(text, "bold" in how, "italic" in how)
-    high = 1e6 * (1 + LINE * (lines - 1))
-    dx = {"left": 0, "middle": -wide / 2, "right": -wide}[across]
-    dy = {"top": high, "middle": high / 2, "bottom": 0}[up]
-    k = height / 1e6
-    sx = -k if "mirror" in how else k
-    turn = math.radians(angle)
-    c, s = (math.cos(turn), math.sin(turn)) if angle % 90 else ((1, 0), (0, 1), (-1, 0), (0, -1))[int(angle // 90) % 4]
-    # letters -> moved by (dx, dy) -> scaled -> turned counter-clockwise as seen on the screen -> at (x, y)
-    a, b, cc, d = sx * c, -sx * s, k * s, k * c
-    return (a, b, cc, d, a * dx + cc * dy + x, b * dx + d * dy + y), wide, high
+    how = tuple(prim[9]) if len(prim) > 9 else ()
+    size = None
+    if len(prim) > 10 and prim[10]:
+        wide, pen, spacing = prim[10]
+        size = ((wide or height) / height, pen / height, spacing)
+    chains, corners, pen = _letters(text, across, up, how, size)
+    k = height / _ONE
+    c, s = cos_sin(angle)
+    return chains, corners, pen * k, (k * c, -k * s, k * s, k * c, x, y)
+
+
+def text_of(text, x, y, style, colour=None, angle=0):
+    """The "text" primitive of a model.TextStyle."""
+    how = tuple(name for name, on in (("bold", style.bold), ("italic", style.italic), ("mirror", style.mirror)) if on)
+    size = (style.width, style.thickness, style.line_spacing or 1.0)
+    return (
+        "text", x, y, text, style.height, colour, angle, style.justify or "middle", style.vertical or "middle", how,
+        size if any(size[:2]) or size[2] != 1.0 else None,
+    )
 
 
 def _on(matrix, x, y):
@@ -207,8 +183,14 @@ def _on(matrix, x, y):
 
 
 def text_corners(prim):
-    matrix, wide, high = _text_frame(prim)
-    return [_on(matrix, x, y) for x, y in ((0, 0), (wide, 0), (wide, -high), (0, -high))]
+    _chains, corners, _pen, matrix = _text_parts(prim)
+    return [_on(matrix, x, y) for x, y in corners]
+
+
+def text_lines(prim):
+    """The strokes of a "text" as chains of points on the sheet."""
+    chains, _corners, _pen, matrix = _text_parts(prim)
+    return [[_on(matrix, x, y) for x, y in chain] for chain in chains]
 
 
 # ------------------------------------------------------------------------------------------------- geometry
@@ -269,7 +251,7 @@ def box_of(prim):
     elif kind == "area":
         points, half = prim[1][0], 0
     elif kind == "text":
-        points, half = text_corners(prim), prim[4] * 0.1
+        points, half = text_corners(prim), 0
     elif kind == "picture":
         x, y, w, h = prim[1:5]
         return x - w / 2, y - h / 2, x + w / 2, y + h / 2
@@ -568,24 +550,14 @@ class _Batch:
                     self.pictures.append(prim)
 
     def _text(self, prim, colour):
-        line, how = QtCore.QLineF, prim[9] if len(prim) > 9 else ()
-        chains, _wide, _high = _letters(prim[3], "bold" in how, "italic" in how)
-        matrix, wide, high = _text_frame(prim)
-        strokes, fills, bars = self.texts.setdefault((colour, prim[4], "bold" in how), ([], [], []))
-        bars.append(line(*_on(matrix, 0, -high / 2), *_on(matrix, wide, -high / 2)))
-        if chains is None:
-            return
-        if _stroke_font() is not None:
-            for chain in chains:
-                put = [_on(matrix, x, y) for x, y in chain]
-                if len(put) == 1:
-                    put *= 2
-                strokes += [line(a[0], a[1], b[0], b[1]) for a, b in zip(put, put[1:])]
-            return
-        path = QtGui.QPainterPath()
+        line = QtCore.QLineF
+        chains, corners, pen, matrix = _text_parts(prim)
+        strokes, bars = self.texts.setdefault((colour, prim[4], pen), ([], []))
+        (ax, ay), (bx, by), (cx, cy), (dx, dy) = (_on(matrix, x, y) for x, y in corners)
+        bars.append(line((ax + dx) / 2, (ay + dy) / 2, (bx + cx) / 2, (by + cy) / 2))
         for chain in chains:
-            path.addPolygon(QtGui.QPolygonF([QtCore.QPointF(*_on(matrix, x, y)) for x, y in chain]))
-        fills.append(path)
+            put = [_on(matrix, x, y) for x, y in chain]
+            strokes += [line(a[0], a[1], b[0], b[1]) for a, b in zip(put, put[1:])]
 
     def paint(self, painter, palette, scale, recolour=None, grow=0.0, alpha=None):
         """`recolour`: everything in this colour, `grow` pixels thicker (what is chosen or under the pointer)."""
@@ -602,11 +574,8 @@ class _Batch:
                 made.setDashPattern([n * unit for n in _DASH[dash]])
             return made
 
-        def big(points):
-            return points if isinstance(points, list) else list(points)
-
-        for x_prim in self.pictures:
-            self._picture(painter, x_prim)
+        for prim in self.pictures:
+            self._picture(painter, prim)
         painter.setPen(QtCore.Qt.NoPen)
         for role, ring, path in self.areas:
             painter.setBrush(paint_of(role))
@@ -617,28 +586,20 @@ class _Batch:
         painter.setBrush(QtCore.Qt.NoBrush)
         for (role, width, dash), lines in self.lines.items():
             painter.setPen(pen(role, width, dash))
-            painter.drawLines(big(lines))
+            painter.drawLines(lines)
         for role, width, middle, radius in self.rings:
             painter.setPen(pen(role, width))
             painter.drawEllipse(middle, radius, radius)
         for (role, radius), points in self.discs.items():
             painter.setPen(pen(role, 2 * radius))
             painter.drawPoints(QtGui.QPolygonF(points))
-        for (role, height, bold), (strokes, fills, bars) in self.texts.items():
-            if height * scale < TEXT_BAR_PX or not (strokes or fills):
-                if height * scale >= 0.8:
-                    painter.setPen(QtGui.QPen(palette.colour(recolour or role, 0.4), height * 0.55))
-                    painter.drawLines(bars)
-                continue
-            if strokes:
-                painter.setPen(pen(role, height * (0.2 if bold else 0.13)))
+        for (role, height, width), (strokes, bars) in self.texts.items():
+            if height * scale >= TEXT_BAR_PX:
+                painter.setPen(pen(role, width))
                 painter.drawLines(strokes)
-            if fills:
-                painter.setPen(QtCore.Qt.NoPen)
-                painter.setBrush(paint_of(role))
-                for path in fills:
-                    painter.drawPath(path)
-                painter.setBrush(QtCore.Qt.NoBrush)
+            elif height * scale >= 0.8:
+                painter.setPen(QtGui.QPen(palette.colour(recolour or role, 0.4), height * 0.55))
+                painter.drawLines(bars)
 
     @staticmethod
     def _picture(painter, prim):
