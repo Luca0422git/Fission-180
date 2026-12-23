@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Fusion's RESULTS tab of a Static Stress study (SIMULATION workspace): the results shown on the
+"""Fusion's RESULTS tab of a study (SIMULATION workspace): the results shown on the
 model, the legend, the deformation scale and animation, min / max tags, surface probes, slice
 plane, display options, Results Details, the report and Finish Results. Owner: builder
 sim-results (beta 3). Spec: docs/fission180/parity/simulation.md, section "Results"; Fusion's
@@ -21,6 +21,7 @@ from . import commands, log, simulation, ui_icon_path, warn
 from . import simulation_results as results_data
 from . import simulation_results_core as core
 from . import simulation_results_view as view_mod
+from . import simulation_studies_core as rules
 from .compat import QtCore, QtWidgets
 
 RESULTS_TAB = "sim_results"
@@ -165,9 +166,7 @@ def study_changed(study):
             if session.active:
                 ACTIVE["session"] = session
             if session.legend is not None:
-                done = simulation.summary(study)
-                cases = sorted((done.get("cases") or {}).items(), key=lambda kv: kv[0])
-                session.legend.set_cases(cases, simulation.active_case(study))
+                session._fill_cases(study)
     except Exception as exc:
         warn("results: %s" % exc)
 
@@ -490,7 +489,8 @@ class Session:
     def __init__(self, study):
         self.doc_name = study.Document.Name
         self.study_name = study.Name
-        self.result = core.DEFAULT_RESULT
+        self.kind = results_data.kind_of(study)  # the study's type
+        self.result = core.default_result(self.kind)
         self.units = {}  # result kind -> unit chosen in the legend
         self.deformation = core.DEFORMATION_DEFAULT
         self.mesh = False
@@ -515,7 +515,7 @@ class Session:
             "step": 0,
             "speed": 1.0,
             "frames": 20,
-            "mode": "loop",
+            "mode": "mirror" if rules.has_modes(self.kind) else "loop",
         }
         self.data = None
         self.display = None
@@ -586,17 +586,13 @@ class Session:
                     "grey": lambda on: self.set_option("grey_outside", on),
                     "case": self.set_case,
                 },
+                core.groups(self.kind),
             )
             try:
                 done = simulation.summary(study)
                 if "contact_pressure" not in (done.get("stats") or {}):
                     self.legend.drop_group("contact")
-                # (a case deleted since the solve is not offered)
-                cases = simulation.solved_cases(study)
-                self.legend.set_cases(
-                    [(c, simulation.case_label(study, c)) for c in cases],
-                    simulation.active_case(study),
-                )
+                self._fill_cases(study)
             except Exception as exc:
                 warn("results: the load cases: %s" % exc)
             self.tags = view_mod.TagLayer(gl, self.view)
@@ -610,6 +606,16 @@ class Session:
         self._timer.timeout.connect(self._tick)
         self._timer.start()
         log("results shown: %s, %s" % (study.Label, core.result_name(self.result)))
+
+    def _fill_cases(self, study):
+        """The legend's selector: the solved load cases, or the modes (a case deleted since the
+        solve is not offered)."""
+        cases = simulation.solved_cases(study)
+        self.legend.set_cases(
+            [(c, simulation.case_label(study, c)) for c in cases],
+            simulation.shown_case(study),
+            "mode" if rules.has_modes(self.kind) else "load case",
+        )
 
     def set_case(self, case):
         """The Load Case selector: that load case's results shown (and its setup made the
@@ -914,13 +920,8 @@ class Session:
         )
         info["targets"] = self.targets
         info["grey"] = self._grey()
-        if self.result == "safety":
-            info["verdict"] = core.short_verdict(
-                results_data.min_safety(self.study),
-                self.targets[0],
-                self.targets[1],
-                results_data.doubt(self.study),
-            )
+        if self.result == "safety" or not rules.has_safety(self.kind):
+            info["verdict"] = results_data.short_verdict(self.study, *self.targets)
         self.legend_info = info
         if self.legend is not None and view_mod._alive(self.legend):
             self.legend.fill(info, self._study_text(), self.out_of_date, self._deform_text())
@@ -960,7 +961,11 @@ class Session:
         return study.Label if study is not None else ""
 
     def _deform_text(self):
+        if self.kind == "thermal":
+            return ""
         name = core.deformation_name(self.deformation)
+        if rules.has_modes(self.kind) and self.deformation != "undeformed":
+            return "Shape: %s (a mode has no true size)" % name
         f = self.factor()
         if self.deformation == "undeformed":
             return "Deformation: Undeformed"
@@ -1160,7 +1165,7 @@ class Session:
 
     # -- the choices
     def set_result(self, key):
-        if key not in core.result_keys():
+        if key not in core.result_keys(self.kind):
             return
         self.result = key
         self.apply()
@@ -1187,6 +1192,10 @@ class Session:
 
     def set_deformation(self, key):
         if key not in [k for k, _n in core.deformations()]:
+            return
+        why = core.no_deformation(self.kind, key)
+        if why:
+            commands.tell(why)
             return
         self.deformation = key
         if self.anim["playing"]:
@@ -1292,7 +1301,7 @@ class Session:
         where = self.data.locate(rest)
         if where is None:
             return out
-        for key in core.result_keys():
+        for key in core.result_keys(self.kind):
             try:
                 out[key] = self.data.at(where, key)
             except Exception:
@@ -1512,6 +1521,10 @@ class Session:
 
     # -- animation
     def toggle_animation(self):
+        why = core.no_deformation(self.kind)
+        if why:
+            commands.tell(why)
+            return
         if self.anim["shown"]:
             self.close_animation()
         else:
@@ -1614,7 +1627,9 @@ class Session:
             if full == 0.0:
                 full = self.factor("adjusted")  # Undeformed chosen: animate Adjusted
             frames, mode = self.anim["frames"], self.anim["mode"]
-            fraction = core.animation_fraction(self.anim["step"], frames, mode)
+            fraction = core.animation_fraction(
+                self.anim["step"], frames, mode, rules.has_modes(self.kind)
+            )
             self.display.set_factor(full * fraction)
             if self.slice is not None and len(self.data.tets) <= 20000:
                 self._apply_slice()
@@ -1869,6 +1884,9 @@ def start_compare(studies):
         if len(studies) < 2:
             commands.tell("Compare needs two studies with results: solve another study first.")
             return False
+        if not core.common_results([results_data.kind_of(s) for s in studies]):
+            commands.tell(core.NOTHING_IN_COMMON)
+            return False
         old = COMPARE["session"]
         if old is not None:
             old.deactivate()
@@ -1908,7 +1926,10 @@ class CompareSession:
     def __init__(self, studies):
         self.doc_name = studies[0].Document.Name
         self.study_names = [s.Name for s in studies]
-        self.result = core.DEFAULT_RESULT
+        kinds = [results_data.kind_of(s) for s in studies]
+        self.kind = kinds[0]
+        self.keys = core.common_results(kinds)  # the results all of them have
+        self.result = self.keys[0]
         self.units = {}
         self.deformation = core.DEFORMATION_DEFAULT
         self.mesh = False
@@ -2020,6 +2041,11 @@ class CompareSession:
                     "range": open_range,
                     "finish_compare": finish_compare,
                 },
+                [
+                    (group, name)
+                    for group, name in core.groups(self.kind)
+                    if any(key in self.keys for key, _part in core.components(group))
+                ],
             )
             self.legend.details_button.setEnabled(False)
             self.legend.options_button.setEnabled(False)
@@ -2255,10 +2281,17 @@ class CompareSession:
                 float(centre[1]) + shift[1],
                 float(top) + shift[2],
             )
-            text = "%s   min %s   max %s%s" % (
+            if rules.has_modes(self.kind):  # (a shape has no size: which mode it is instead)
+                study = item["study"]
+                said = simulation.case_label(study, simulation.shown_case(study))
+            else:
+                said = "min %s   max %s" % (
+                    core.with_unit(core.convert(st.get("min"), unit), unit),
+                    core.with_unit(core.convert(st.get("max"), unit), unit),
+                )
+            text = "%s   %s%s" % (
                 item["study"].Label,
-                core.with_unit(core.convert(st.get("min"), unit), unit),
-                core.with_unit(core.convert(st.get("max"), unit), unit),
+                said,
                 "   (out of date)" if item.get("stale") else "",
             )
             tags.append(
@@ -2285,7 +2318,7 @@ class CompareSession:
             layer.set_tags(mine)
 
     def set_result(self, key):
-        if key in core.result_keys():
+        if key in self.keys:
             self.result = key
             self.apply()
 
@@ -2295,6 +2328,10 @@ class CompareSession:
             self.apply()
 
     def set_deformation(self, key):
+        why = core.no_deformation(self.kind, key)
+        if why:
+            commands.tell(why)
+            return
         self.deformation = key
         self.apply()
 
@@ -2424,6 +2461,12 @@ def animation_on():
     return bool(session and session.anim["shown"])
 
 
+def shown_kind():
+    """The type of the study whose results show ("" when none do)."""
+    session = COMPARE["session"] if compare_on() else current()
+    return session.kind if session is not None else ""
+
+
 class _ResultsCommand:
     """A RESULTS tab command: active while results show."""
 
@@ -2466,6 +2509,9 @@ def _deform_command(key, icon):
         menu = core.deformation_name(key)
         in_compare = True
 
+        def IsActive(self):
+            return super().IsActive() and not core.no_deformation(shown_kind(), key)
+
         def run(self, session):
             session.set_deformation(key)
 
@@ -2483,8 +2529,14 @@ def _deform_command(key, icon):
 
 class AnimateCommand(_ResultsCommand):
     menu = "Animate"
-    tip = "Play the part bending from its unloaded shape to its loaded one (again to stop)"
+    tip = (
+        "Play the part bending from its unloaded shape to its loaded one, or a mode swinging "
+        "(again to stop)"
+    )
     icon = "simr_animate"
+
+    def IsActive(self):
+        return super().IsActive() and not core.no_deformation(shown_kind())
 
     def run(self, session):
         session.toggle_animation()
@@ -2492,7 +2544,10 @@ class AnimateCommand(_ResultsCommand):
 
 class DetailsCommand(_ResultsCommand):
     menu = "Results Details"
-    tip = "What the results mean: the lowest safety factor against your target, per body"
+    tip = (
+        "What the results mean: the lowest safety factor against your target, the list of modes, "
+        "the temperatures, per body"
+    )
     icon = "simr_details"
 
     def run(self, session):
@@ -2573,6 +2628,9 @@ class UndeformedCommand(_ToggleCommand):
     tip = "Show the part's unloaded shape, see-through, around the bent result"
     icon = "simr_ghost"
     option = "ghost"
+
+    def IsActive(self):
+        return super().IsActive() and not core.no_deformation(shown_kind())
 
 
 class LoadsCommand(_ToggleCommand):

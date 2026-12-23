@@ -20,6 +20,7 @@ import FreeCADGui as Gui
 from . import bodies, commands, log, ui_icon, warn
 from . import simulation_core as core
 from . import simulation_setup_core as score
+from . import simulation_studies_core as rules
 
 SimulationError = core.SimulationError
 from .compat import QtCore, QtWidgets
@@ -131,6 +132,13 @@ def _study_row(study, units=None):
         results_text = "Lowest safety factor %s; double-click to show the results" % core.fmt(
             stats["safety"]["min"], 3
         )
+    kind = sim.study_data(study).get("type")
+    if solved and not rules.has_safety(kind):
+        from . import simulation_results
+
+        results_text = "%s; double-click to show the results" % (
+            simulation_results.short_verdict(study, None, None)[1]
+        )
     if solved and not kept:
         results_text = (
             "Only the summary of the last solve is kept in the file (Study Settings > General): "
@@ -139,7 +147,7 @@ def _study_row(study, units=None):
     return {
         "name": study.Name,
         "label": study.Label,
-        "type": sim.study_data(study).get("type"),
+        "type": kind,
         "constraints": constraints,
         "loads": loads,
         "cases": cases,
@@ -554,6 +562,9 @@ def handlers(widget, node):
         ),
         "Structural Loads": lambda: _in_case(
             doc, study, node, simulation_panels.open_item, study, "load"
+        ),
+        "Thermal Loads": lambda: _in_case(
+            doc, study, node, simulation_panels.open_item, study, "load", None, "applied_temperature"
         ),
         "Activate Load Case": lambda: load_case(doc, study, "activate", node.get("case")),
         "New Load Case": lambda: load_case(doc, study, "new"),

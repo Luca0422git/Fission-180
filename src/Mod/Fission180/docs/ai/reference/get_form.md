@@ -6,7 +6,7 @@ Fusion: (the FORM workspace's view). Category: Form (free shapes). Read-only. Ne
 
 ## What it does
 
-What a form is like in numbers: size, volume, faces, open rims, symmetry, what is wrong with it; with list, where its faces, edges or points lie on the smooth surface and which way they look (where: a rule as in a pick). about: a tool's name lists what an edit with it takes, without a form.
+What a form is like in numbers: size, volume, faces, thinnest wall, tightest bend, open rims, symmetry, what is wrong with it; with list, where its faces, edges or points lie on the smooth surface and which way they look (where: a rule as in a pick). about: a tool's name lists what an edit with it takes, without a form.
 
 ## Arguments
 
@@ -19,7 +19,7 @@ What a form is like in numbers: size, volume, faces, open rims, symmetry, what i
 
 ## Answer
 
-A plain sentence, then JSON with: `body`, `name`, `step`, `faces`, `points`, `closed`, `from`, `to`, `size`, `volume`, `star points`, `faces (number, place, looks to)`. The example below shows a real one.
+A plain sentence, then JSON with: `body`, `name`, `step`, `faces`, `points`, `closed`, `from`, `to`, `size`, `volume`, `thinnest wall`, `tightest bend`, `star points`, `faces (number, place, looks to)`. The example below shows a real one.
 
 ## Errors
 
@@ -56,6 +56,8 @@ The answer:
 "to":[30,20,20],
 "size":[60,40,20],
 "volume":37767.7,
+"thinnest wall":{"mm":18.47,"at":[-22.25,-11.3,1.44]},
+"tightest bend":{"radius":4.76,"at":[-21.86,-16.69,3.52],"way":"out"},
 "star points":8,
 "faces (number, place, looks to)":[[20,[-14.29,-9.53,19.59],[-0.06,-0.09,0.99]],[21,[-14.29,9.53,19.59],[-0.06,0.09,0.99]],[22,[14.29,-9.53,19.59],[0.06,-0.09,0.99]],[23,[14.29,9.53,19.59],[0.06,0.09,0.99]]]}
 ```
@@ -69,4 +71,5 @@ The answer:
 
 ## See also
 
+- Recipe: [free shapes with a form (a mouse, a knob, a bottle with a handle, a chair shell)](fission180://docs/recipes/form-shapes.md)
 - [All tools](fission180://docs/tools.md), [the handbook](fission180://docs/handbook.md)

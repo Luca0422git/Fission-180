@@ -225,7 +225,13 @@ def plan(solid, faces, inside, outside, rounded):
     away, or round corners asked for where they differ from sharp ones)."""
     own = of(solid)
     if own is None:
-        return None
+        try:  # (a form with holes and roundings since)
+            from . import form_shell_after
+
+            return form_shell_after.plan(solid, faces, inside, outside, rounded, of)
+        except Exception as exc:
+            warn("the walls of the form under this part cannot be made: %s" % exc)
+            return None
     try:
         numbers = [i for i, f in enumerate(solid.Faces) if any(f.isSame(gone) for gone in faces)]
         opening = own.opening(numbers) if len(numbers) == len(faces) else None

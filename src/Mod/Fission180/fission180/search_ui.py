@@ -136,7 +136,11 @@ def _build_entries():
             pass
         if name in ours:
             shortcut = ours[name]
-        entries.append({"name": name, "text": text, "shortcut": shortcut})
+        entry = {"name": name, "text": text, "shortcut": shortcut}
+        words = search_words.for_command(name)
+        if words:  # (a command that is in no ribbon tab too: "vibration" for Simulation Workspace)
+            entry["words"] = words
+        entries.append(entry)
     return entries
 
 
@@ -173,6 +177,12 @@ def _facts():
         ribbon = shell.ribbon()
         button = ribbon.tab_buttons.get("sim_results") if ribbon is not None else None
         facts["results"] = bool(button is not None and button.isVisibleTo(ribbon))
+    except Exception:
+        pass
+    try:
+        from . import simulation_ui
+
+        facts["study"] = simulation_ui.active_kind()
     except Exception:
         pass
     return facts
@@ -428,6 +438,9 @@ class CommandSearchDialog(QtWidgets.QDialog):
                 if key in (QtCore.Qt.Key_Return, QtCore.Qt.Key_Enter):
                     item = self._list.currentItem()
                     if item is not None:
+                        from . import preview
+
+                        preview.enter_started_a_command()
                         self._run_item(item)
                     return True
         except Exception as exc:

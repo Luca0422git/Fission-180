@@ -249,7 +249,16 @@ class Catalogue(unittest.TestCase):
     def test_the_lists_are_the_workspaces_own(self):
         keys = tuple(k for k, _n, _u in simulation_core.RESULTS)
         self.assertEqual(simulate_tools.RESULT_KEYS, keys)
-        self.assertEqual(simulate_tools.PROBE_KEYS, tuple(simulation_results_core.result_keys()))
+        static, modal, thermal = (
+            tuple(simulation_results_core.result_keys(kind))
+            for kind in ("static_stress", "modal", "thermal")
+        )
+        self.assertEqual(simulate_tools.PROBE_KEYS, static + modal + thermal)
+        self.assertEqual(simulate_tools.TYPE_KEYS, modal + thermal)
+        solved = tuple(k for k, _title, ok in simulation_core.STUDY_TYPES if ok)
+        self.assertEqual(set(simulate_tools.STUDY_KINDS), set(solved))
+        loads = simulate_tools.LOAD_KINDS + simulate_tools.THERMAL_LOADS
+        self.assertEqual(set(loads), set(simulation_core.LOADS))
         self.assertEqual(
             simulate_tools.DEFORMATIONS, tuple(k for k, _n, _m in simulation_core.DEFORMATIONS)
         )

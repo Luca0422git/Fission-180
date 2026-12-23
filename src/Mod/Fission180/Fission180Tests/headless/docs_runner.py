@@ -51,6 +51,8 @@ _DRAWN_BY = re.compile(r'("DrawnBy":\s*)"[^"]*"')
 _TOOK = re.compile(r'(took |"seconds":\s*|"solve_seconds":\s*)\d+(?:\.\d+)?')
 # ... nor the random id a new library tool gets (cam_tool_library: a UUID, as FreeCAD's tool
 # bits have)
+# (what a tool adds where this computer has no renderer: true there, not on the reference page)
+_NO_RENDERER = re.compile(r" \(No picture can be rendered here: .*\)$", re.M)
 _UUID = re.compile(r"\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b")
 # ... and a written file's size is the size on the computer that ran the example: a STEP file
 # names the program that wrote it in its header (6,805 bytes from FreeCAD 1.1.4, 6,808 from
@@ -207,6 +209,7 @@ def same_answer(recorded, now, rel=1e-4, absolute=1e-3):
     a, b = _DRAWN_BY.sub(r'\1"<user>"', a), _DRAWN_BY.sub(r'\1"<user>"', b)
     a, b = _TOOK.sub(r"\1<s>", a), _TOOK.sub(r"\1<s>", b)
     a, b = _UUID.sub("<id>", a), _UUID.sub("<id>", b)
+    a, b = _NO_RENDERER.sub("", a), _NO_RENDERER.sub("", b)
     sizes_a = [int(size) for _key, size in _BYTES.findall(a)]
     sizes_b = [int(size) for _key, size in _BYTES.findall(b)]
     a, b = _BYTES.sub(r"\1<bytes>", a), _BYTES.sub(r"\1<bytes>", b)
@@ -449,6 +452,15 @@ def load_results(path=RESULTS):
         return {}
 
 
+def _gone(ex):
+    """Why this example cannot run here ("program": what it needs), or None."""
+    if ex.get("program") == "renderer":
+        from fission180 import render
+
+        return render.problem()
+    return None
+
+
 def run_examples(record=False, text_filter="", gui=False, path=RESULTS):
     """The tool examples (only those that need the window when gui, only the others
     otherwise). Returns the report rows; with record, rewrites the recorded answers."""
@@ -480,9 +492,16 @@ def run_examples(record=False, text_filter="", gui=False, path=RESULTS):
                     break
             if not problems:
                 answer = session.call(ex["tool"], ex["args"])
-                if answer["is_error"] and not ex.get("error"):
+                gone = _gone(ex)
+                if gone:  # (the program the tool runs is not on this computer: it must say so)
+                    print("[Fission 180] docs example %s skipped: %s" % (key, gone))
+                    if not answer["is_error"] or gone not in answer["text"]:
+                        problems.append("should have said %r: %s" % (gone, answer["text"][:300]))
+                elif answer["is_error"] and not ex.get("error"):
                     problems.append("failed: %s" % answer["text"][:600])
-                if record:
+                if gone:
+                    pass
+                elif record:
                     if not problems:
                         recorded[key] = dict(spec, note=ex.get("note", ""), answer=answer)
                         changed = True

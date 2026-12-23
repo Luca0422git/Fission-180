@@ -40,7 +40,7 @@ Bodies are named by a step that made them (its body): "e1" is the body of extrud
 import Part
 
 from . import selectors
-from .core import _AXIS_ROLE, _PLANE_ROLE, Builder, BuildError, sketch_edge, step_words, unknown_step
+from .core import _AXIS_ROLE, _PLANE_ROLE, Builder, BuildError, no_body, sketch_edge, step_words, unknown_step
 
 MOVE_KEYS = ("move_type", "dx", "dy", "dz", "rx", "ry", "rz", "angle", "px", "py", "pz", "copy")
 
@@ -58,7 +58,7 @@ def _body(builder, step_id):
         if move.is_copy(obj):
             body = move.copy_body(obj)
     if body is None:
-        raise BuildError("step %r is not in a body" % step_id)
+        raise no_body(step_id, obj)
     # (a body a step used up is still named here: deleting it, the golden models' checks and
     # measures take it; the tools that would change it refuse it with _in_design)
     return body

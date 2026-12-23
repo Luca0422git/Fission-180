@@ -79,6 +79,27 @@ Sketch keys (the SKETCH tab is open):
 - **Fission 180 menu** (top left): FreeCAD's own menus, Change Parameters, Diagnostics (the text
   to send when something misbehaves).
 
+## Configurations: one design, several variants
+
+| In Fusion | In Fission 180 |
+|---|---|
+| Configure (the design becomes a configured one) | SOLID > CONFIGURE > **Create Configured Design**: the Configuration Table opens at the bottom |
+| Add an aspect to the table | **Configure** in the table, or right-click a step, body or component > **Configure**: user parameters, sizes of steps and sketches, a step on or off, eyes, materials, appearances, which configuration an inserted design shows, sheet metal and plastic rules, a joint's limits and where it stands, a hole's and a thread's size, the words of a sketch's text, part number and description |
+| Activate a row | Click in front of it. The design **is** that row then: what you change in the design goes into it, and into no other |
+| Theme tables | Right-click a column > **Create Theme Table**: columns that change together, chosen by one name. Materials, appearances and rules have one from the start |
+| Many configurations at once | The table > **Add Series**: a column from 50 to 200 in steps of 25 or a list, every combination with a second column, names like `Arm {length} {material}`; the count, names and values show before anything is added |
+| Can every configuration be built? | The table > **Check All**: each one is built aside while you go on working; the list says which step fails and why, and the volume, mass and size of the others |
+| The table in Excel, LibreOffice or Google Sheets | The table > **Spreadsheet** > Export (XLSX, or CSV), change it, then > Import: what changes and what cannot be read is listed first. A size is a number in the unit of its heading; a new line is a new configuration |
+| A damaged table | **Configuration Table** offers Repair: what can be kept and what is lost is listed before anything is changed |
+| Insert a configuration | Insert Component and pick the row; later right-click the component > **Switch Configuration** |
+| A drawing of a configuration | Its dialog, and double-click a view, have a **Configuration** list; TABLES has the configuration table |
+| Export one | FILE > Export writes the active one; **Export Configurations** writes all you tick, a file each |
+
+- A row that cannot be built (a round too big for that size) says which step fails and why. It is not exported,
+  inserted or drawn; the other rows are not touched by it.
+- Deleting a step, body or parameter takes its column along; **Undo** brings both back with every row's values.
+- A step that is off only because the step under it is off comes back with it, unless its own cell says Suppressed.
+
 ## Files
 
 - Designs are FreeCAD documents (`.FCStd`), saved wherever you like (the NAS, a folder); no
@@ -89,7 +110,6 @@ Sketch keys (the SKETCH tab is open):
 
 ## Not the same as Fusion (yet)
 
-- One component per design (components, joints and versions are the next work items).
-- Sheet metal, plastic rules, simulation, rendering, CAM and the cloud do not exist here.
+- Turning and multi-axis CAM, nonlinear simulation, electronics and Fusion's cloud do not exist here.
 - Where a dialog differs from Fusion's, the gap is listed at the end of the matching
   `docs/fission180/parity/*.md`; tell Luca's assistant what Fusion does and it gets built.

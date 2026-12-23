@@ -54,6 +54,18 @@ SESSION = [
         "contains": ["120 x 80 x 40 mm"],
     },
     {"tool": "get_form", "check": _twice},
+    {
+        "tool": "edit_form",
+        "args": {"edits": [{"do": "brush", "kind": "inflate", "path": [[0, 0, 20]], "size": 8}]},
+        "expect": "error",
+    },
+    {
+        "tool": "edit_form",
+        "args": {
+            "edits": [{"do": "brush", "kind": "grab", "path": [[0, 0, 20]], "size": 100, "by": [0, 0, 5]}]
+        },
+        "contains": ["to (60, 40, 45)"],
+    },
 ]
 
 

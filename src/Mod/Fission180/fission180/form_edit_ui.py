@@ -46,6 +46,8 @@ class EditFormPanel(taskui.Panel):
         self._build()
         self.finish_layout()
         session.panel = self
+        if session.analysis is not None:  # (the clay is in colours: the numbers are said here)
+            session.analysis.told = self.message.setText
         self._filter_changed()
         self._begin()
 
@@ -53,7 +55,7 @@ class EditFormPanel(taskui.Panel):
     def _build(self):
         self.field = hole_common.SelectionField(self, "picks", "Select")
         self.field.button.setObjectName("Fission180EditForm_picks")
-        self.layout.addRow("Points, Edges, Faces", self.field.widget)
+        self.layout.addRow("Faces, Edges, Points", self.field.widget)
         self.field.set_active(True)
         self.mode = self._combo("mode", "Transform Mode", MODES, _KEPT["mode"], self._mode_changed)
         self.space = self._combo("space", "Coordinate Space", core.SPACES, _KEPT["space"], self._space_changed)
@@ -451,6 +453,8 @@ class EditFormPanel(taskui.Panel):
         self._drop_triad()
         self.value_boxes.discard()
         session = self.session
+        if session.analysis is not None:
+            session.analysis.told = None
         if session.panel is self:
             session.panel = None
             if session.view is not None:

@@ -56,13 +56,13 @@ def hole_face(body):
     return faces(body, lambda f: f.Surface.__class__.__name__ == "Cylinder")
 
 
-def bracket(constraint=True, load=True, extra=None):
+def bracket(constraint=True, load=True, extra=None, kind="static_stress"):
     """A new design with the bracket and a study (the design's own first body is empty)."""
     from fission180 import simulation as sim
 
     tp.new_design("Bracket")
     body = body_of_shape(bracket_shape(), "Bracket")
-    study = sim.create_study(tp.doc())
+    study = sim.create_study(tp.doc(), kind)
     if constraint:
         sim.add_item(study, "constraint", "fixed", [(body, n) for n in wall_face(body)])
     if load:
@@ -290,6 +290,27 @@ def constraints():
 @tp.picture("sim_loads.png")
 def loads():
     body, study = bracket(constraint=False)
+    enter()
+    try:
+        return glyph_picture(body, end_face(body))
+    finally:
+        leave()
+
+
+@tp.picture("sim_thermal_loads.png")
+def thermal_loads():
+    """Heat into the plate's end, air over the plate that takes it away."""
+
+    def heat(study, body):
+        from fission180 import simulation as sim
+
+        for kind, names, opts in (
+            ("heat_source", end_face(body), {"magnitude": 25.0}),
+            ("convection", _top(body), {"film": 25.0, "ambient": 20.0}),
+        ):
+            sim.add_item(study, "load", kind, [(body, n) for n in names], opts)
+
+    body, study = bracket(constraint=False, load=False, extra=heat, kind="thermal")
     enter()
     try:
         return glyph_picture(body, end_face(body))

@@ -49,6 +49,7 @@ from .vr_room_core import UI_DEPTH
 
 NO_TURN = (0.0, 0.0, 0.0, 1.0)
 MAX_TEXTURE = 4096
+REFUSED_BUZZ = (0.08, 0.15)  # seconds, strength: a press that clicked nothing (a click is short and firm)
 LASER_ON_PANEL = 0.5  # metres: the laser's length when a held panel's spot is unknown
 
 _PANELS = []  # every live panel, oldest first
@@ -62,6 +63,7 @@ STATE = {
     "last_press": None,  # {"point": room point, "time": frame time, "panel": Panel or None}
     "press_widget": None,  # the widget the last VR press went to (vr_keypad)
     "press_serial": 0,  # counts the VR presses on mirrored widgets
+    "presses": collections.deque(maxlen=6),  # what the last presses and releases did (last_presses)
     "shift": False,  # B is held (vr_input.shift): the mirrored widgets' mouse events carry Shift
     "grabs": 0,  # pictures grabbed of mirrored widgets (tests)
     "warned": set(),
@@ -77,6 +79,25 @@ def _warn_once(what, exc):
         STATE["warned"].clear()
     STATE["warned"].add(key)
     warn("VR panels: %s" % key)
+
+
+def _note(panel, what, spot, widget=None):
+    """One press or release for last_presses()."""
+    try:
+        name = ""
+        if widget is not None:
+            text = getattr(widget, "text", None)
+            name = " on %s %r" % (type(widget).__name__, str(text())[:20] if callable(text) else widget.objectName())
+        STATE["presses"].append("%.2f s, %s at %.0f, %.0f%s: %s" % (
+            panel._now, panel.name, spot.x(), spot.y(), name, what))
+    except Exception:
+        pass
+
+
+def last_presses():
+    """What the last presses and releases on the mirrored widgets did, oldest first (the tests'
+    failure messages: a press that did nothing says why)."""
+    return list(STATE["presses"])
 
 
 def alive(widget):
@@ -422,12 +443,15 @@ class _PaintWatch(QtCore.QObject):
     """Tells a mirror panel that its widget (or one inside it) repainted."""
 
     PAINTED = None
+    MOVED = None  # what can put another widget under a point of the panel
 
     def __init__(self, panel):
         super().__init__()
         self.panel = panel
         if _PaintWatch.PAINTED is None:
             _PaintWatch.PAINTED = (QtCore.QEvent.Paint, QtCore.QEvent.Resize)
+            _PaintWatch.MOVED = (QtCore.QEvent.Move, QtCore.QEvent.Resize, QtCore.QEvent.Show, QtCore.QEvent.Hide,
+                                 QtCore.QEvent.ChildAdded, QtCore.QEvent.ChildRemoved, QtCore.QEvent.ZOrderChange)
 
     def eventFilter(self, obj, event):
         try:
@@ -437,6 +461,8 @@ class _PaintWatch(QtCore.QObject):
                 # (until the next picture; the window system's own Show, a window that reached
                 # the screen a moment later, brings nothing new)
                 panel._unseen.add(_cpp(obj))
+            if kind in _PaintWatch.MOVED and not panel._grabbing:
+                panel._moved = True
             if kind in _PaintWatch.PAINTED:
                 if not panel._grabbing:
                     panel._dirty = True
@@ -557,6 +583,7 @@ class MirrorPanel(Panel):
     second press landing where the first one did."""
 
     GRAB_EVERY = 1.0 / 15.0  # at most 15 new pictures a second (a widget that keeps repainting)
+    _old_because = ""  # why _seen_at said None (last_presses)
     HOLD_FOR = 0.3  # seconds a click on another window waits for that window to be the active one
 
     def __init__(self, name, widget, width_m, parent, region=None, px_per_m=None, max_height=None, max_width=None,
@@ -580,6 +607,10 @@ class MirrorPanel(Panel):
         self._rescan = True
         self._watch = None
         self._unseen = set()  # widgets shown since the last picture (their keys)
+        self._moved = True  # something in the widget moved, came or went since self._places
+        self._places = []  # where each widget was in the last picture (_take_places)
+        self._ride = QtCore.QPointF(0.0, 0.0)  # how far the pressed widget had moved since then
+        self._ride_from = None  # where the pressed button was at the press (_carried)
         self._watched = {}  # widgets told to say when they repaint: key -> widget
         self._under = None  # the widget under the laser (it was sent Enter)
         self._grabber = None  # the widget a held button was pressed on
@@ -690,8 +721,11 @@ class MirrorPanel(Panel):
         self._unseen.clear()
         try:
             started = time.perf_counter()
-            rect = self._region()
+            # (while a button is pressed its panel keeps its size, or the button would slide away
+            # from under the laser and the click be lost: the rest shows once it is let go)
+            rect = self._rect if self._presses_button() else self._region()
             image = self.picture(rect)
+            self._take_places()
             STATE["grabs"] += 1
             spent = time.perf_counter() - started
             # a widget that repaints all the time and is slow to grab (a big dialog) gets a new
@@ -910,7 +944,7 @@ class MirrorPanel(Panel):
         try:
             if not self.usable():
                 return
-            local = self._local(x, y)
+            local = self._carried(x, y) if self._held else self._local(x, y)
             moved = (local - self._last_local).manhattanLength() >= 0.5
             if self._grabber is not None and self._held:
                 if alive(self._grabber) and moved:
@@ -936,20 +970,82 @@ class MirrorPanel(Panel):
         except Exception as exc:
             _warn_once("hover on %s" % self.name, exc)
 
-    def _picture_is_old(self, x, y):
-        """True when what is at panel pixel x, y now is not what the picture shows: no picture yet,
-        another part shown, or a widget that came after it (a dialog closed and the next one is in
-        its place). The second press of a double click never asks."""
+    def _take_places(self):
+        """Where each widget is in the picture just taken: (widget, its key, its parent's key, its
+        place in self.widget), parents first and what lies on top last, as Qt keeps them."""
+        if not self._moved:
+            return
+        self._moved = False
+        root, places, seen = self.widget, [], set()
+        try:
+            for widget in [root] + list(root.findChildren(QtWidgets.QWidget)):
+                parent = widget.parentWidget()
+                above = _cpp(parent) if widget is not root and parent is not None else None
+                if widget is not root and (above not in seen or widget.isWindow() or widget.isHidden()
+                                           or widget.testAttribute(QtCore.Qt.WA_TransparentForMouseEvents)):
+                    continue
+                key = _cpp(widget)
+                seen.add(key)
+                places.append((widget, key, above, self._place(widget)))
+        except RuntimeError:
+            self._moved = True  # (one went meanwhile: again with the next picture)
+        self._places = places
+
+    def _place(self, widget):
+        corner = QtCore.QPoint(0, 0)
+        return QtCore.QRect(corner if widget is self.widget else widget.mapTo(self.widget, corner), widget.size())
+
+    def _pictured(self, point):
+        """(widget, place) that the last picture shows at a point (QPoint) of self.widget, or None."""
+        holds, found = set(), None
+        for widget, key, above, place in self._places:
+            if (above is None or above in holds) and place.contains(point):
+                holds.add(key)
+                found = (widget, place)
+        return found
+
+    def _seen_at(self, local):
+        """What the person sees and presses at `local` (a point of the last picture): how far it has
+        moved since the picture (QPointF), or None when it is not there any more or something new
+        covers it (a dialog closed and the next one is in its place): nobody aims at what they have
+        not seen. A dialog that only grew, or moved its buttons, keeps the click: Extrude's OK did
+        nothing when a value typed a moment before had just made the dialog taller (2026-12-23).
+        The second press of a double click never asks."""
+        still = QtCore.QPointF(0.0, 0.0)
         last = self._clicks._last
         if last is not None and 0.0 <= self._now - last[0] <= QtWidgets.QApplication.doubleClickInterval() / 1000.0:
-            return False
-        if self._digest is None or self._region() != self._rect:
-            return True
+            return still
+        if self._digest is None:
+            self._old_because = "no picture yet"
+            return None
         if self._rescan:
             self._watch_tree_new()
-        if not self._unseen:
-            return False
-        return any(_cpp(widget) in self._unseen for widget in self._chain(self._target_at(self._local(x, y))))
+        if not self._moved and not self._unseen:
+            return still
+        pictured = self._pictured(local.toPoint())
+        if pictured is None or not alive(pictured[0]) or not pictured[0].isVisible():
+            self._old_because = "what the picture shows there is gone"
+            return None
+        widget, place = pictured
+        by = QtCore.QPointF(self._place(widget).topLeft() - place.topLeft())
+        target = self._target_at(local + by)
+        new = [w for w in self._chain(target) if _cpp(w) in self._unseen]
+        if new or target is not widget:
+            self._old_because = "%s is there now, the picture shows %s" % (
+                type(new[0] if new else target).__name__, type(widget).__name__)
+            return None
+        return by
+
+    def _presses_button(self):
+        return bool(self._held) and self._ride_from is not None and alive(self._grabber)
+
+    def _carried(self, x, y):
+        """The widget point under the laser while a button is held: with a pressed button (not a
+        slider or a splitter, which move because they are dragged) that the dialog has moved since."""
+        local = self._local(x, y) + self._ride
+        if self._presses_button():
+            local = local + QtCore.QPointF(self._place(self._grabber).topLeft() - self._ride_from)
+        return local
 
     def _watch_tree_new(self):
         """The widgets added since the last look: watched from now on, and not seen yet."""
@@ -964,8 +1060,9 @@ class MirrorPanel(Panel):
             local = self._local(x, y)
             self._last_local = local
             if self._blocked():
+                _note(self, "not taken: a dialog blocks this window", local)
                 QtWidgets.QApplication.beep()
-                return
+                return False
             popup = open_popup()
             window = self.widget.window()
             if popup is not None and (
@@ -976,12 +1073,19 @@ class MirrorPanel(Panel):
                 # (as on the desktop: a click outside an open menu, or on the see-through part
                 # round the marking menu's ring, closes it and goes no further)
                 popup.close()
+                _note(self, "closed the open pop-up", local)
                 return
-            if not self._held and self._picture_is_old(x, y):
-                # nobody aims at what they have not seen: the new picture at once, no click (a
-                # press on the last dialog's OK clicked the next one's button there)
-                self.refresh(self._now)
-                return
+            if not self._held:
+                by = self._seen_at(local)
+                if by is None:
+                    # the new picture at once, no click (a press on the last dialog's OK clicked the
+                    # next one's button there), and it does not feel like one
+                    _note(self, "not taken: %s" % self._old_because, local)
+                    self.refresh(self._now)
+                    return False
+                self._ride, self._ride_from = by, None
+            local = local + self._ride
+            self._last_local = local
             qt_button = QtCore.Qt.RightButton if button == "right" else QtCore.Qt.LeftButton
             interval = QtWidgets.QApplication.doubleClickInterval() / 1000.0
             slop = core.double_slop(self._rect.width(), self.width_m)
@@ -996,6 +1100,8 @@ class MirrorPanel(Panel):
                 self._set_under(target, local)
             self._activate(target)
             self._grabber = target
+            if not self._held:
+                self._ride_from = self._place(target).topLeft() if isinstance(target, QtWidgets.QAbstractButton) else None
             self._held.add(button)
             self._buttons = self._buttons | qt_button
             buttons = self._buttons
@@ -1007,6 +1113,7 @@ class MirrorPanel(Panel):
                     self._mouse(kind, target, local, qt_button, buttons)
 
             self._run(deliver)
+            _note(self, "pressed %s" % button, local, target)
             STATE["press_widget"] = target
             STATE["press_serial"] = STATE.get("press_serial", 0) + 1
         except RuntimeError:
@@ -1018,14 +1125,18 @@ class MirrorPanel(Panel):
         try:
             if not self.usable() or button not in self._held:
                 return
-            local = QtCore.QPointF(-10000.0, -10000.0) if away else self._local(x, y)
+            local = QtCore.QPointF(-10000.0, -10000.0) if away else self._carried(x, y)
             qt_button = QtCore.Qt.RightButton if button == "right" else QtCore.Qt.LeftButton
             target = self._grabber if alive(self._grabber) else self._target_at(local)
             self._held.discard(button)
             self._buttons = self._buttons & ~qt_button
             if not self._held:
-                self._grabber = None
-            _inside, world = self._mouse(QtCore.QEvent.MouseButtonRelease, target, local, qt_button)
+                self._grabber = self._ride_from = None
+                self._ride = QtCore.QPointF(0.0, 0.0)
+                self._dirty = True  # (what changed meanwhile: _presses_button)
+            inside, world = self._mouse(QtCore.QEvent.MouseButtonRelease, target, local, qt_button)
+            _note(self, "let go %s%s" % (button, "" if target.rect().contains(inside.toPoint()) else ", off it"),
+                  local, target)
             if qt_button == QtCore.Qt.RightButton and not away:
                 # (Windows opens context menus on the release; Qt sends this event after it)
                 inside, _scene, world = self._positions(target, local)
@@ -1073,7 +1184,7 @@ class MirrorPanel(Panel):
             for button in list(self._held):
                 self._release(button, 0, 0, away=away)
             self._held.clear()
-            self._grabber = None
+            self._grabber = self._ride_from = None
             self._buttons = QtCore.Qt.NoButton
             self._set_under(None, self._last_local)
         except RuntimeError:
@@ -1175,9 +1286,9 @@ def native_dialogs_back():
 def _call(panel, name, *args):
     fn = getattr(panel, name, None)
     if fn is None:
-        return
+        return None
     try:
-        fn(*args)
+        return fn(*args)
     except Exception as exc:
         _warn_once("%s of %s" % (name, panel.name), exc)
 
@@ -1358,9 +1469,9 @@ class Layer:
                 # panels (a mirrored window's panel does so itself: MirrorPanel._press)
                 self._closed_popup_on.add(event[1])
                 return True
-            _call(panel, "on_press", event[2], event[3], event[4])
+            taken = _call(panel, "on_press", event[2], event[3], event[4]) is not False
             try:
-                ctx.haptic(1, 0.015, 0.35)
+                ctx.haptic(1, *((0.015, 0.35) if taken else REFUSED_BUZZ))
             except Exception:
                 pass
             pose = room_pose(panel, ctx)

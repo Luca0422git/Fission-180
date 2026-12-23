@@ -1074,9 +1074,8 @@ def prompt_index(lib=None, max_chars=3000):
     if not lib.docs:
         return ""
     lines = [
-        "The documentation for you (search it with docs_search, read one or a "
-        "section with docs_read, tested examples with examples_search; read a tool's reference "
-        "page before its less common options):"
+        "The documentation for you (docs_search, docs_read, examples_search; read a tool's "
+        "reference page before its less common options):"
     ]
     recipes, reference, user, other = [], 0, 0, []
     for doc in lib.docs:

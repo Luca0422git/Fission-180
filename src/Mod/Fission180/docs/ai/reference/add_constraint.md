@@ -76,5 +76,6 @@ Done: Fixed 'Fixed 1' (id 'SimItem') in Study 1 - Static Stress, on Body.Face4.
 
 ## See also
 
+- Recipe: [how hot does it get, and at what speed does it hum? (Thermal, Modal, Thermal Stress, Buckling)](fission180://docs/recipes/heat-and-vibration.md)
 - Recipe: [is this bracket strong enough? (Static Stress)](fission180://docs/recipes/static-stress.md)
 - [All tools](fission180://docs/tools.md), [the handbook](fission180://docs/handbook.md)

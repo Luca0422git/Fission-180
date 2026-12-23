@@ -491,3 +491,114 @@ def _():
         x, y = 24 + 16 * _m.cos(a), 24 + 16 * _m.sin(a)
         out += line(24, 24, x, y, TEAL_D, 1.8) + circle(x, y, 2.2, TEAL)
     return out + circle(24, 24, 4, TEAL)
+
+
+# -- the study types besides Static Stress, and the thermal loads -----------------------------------
+HOT = "#ef6f6c"
+WARM = "#f2d24a"
+COLD = "#3b6fe0"
+
+
+@icon("sim_modal")
+def _():
+    bent = "M 8 24 C 18 24, 28 %d, 42 %d"
+    return (
+        rect(3, 12, 6, 24, GREY[2], 1)
+        + path(bent % (22, 8), GREY[2], 1.6, extra='stroke-dasharray="3 2.4"')
+        + path(bent % (26, 40), GREY[2], 1.6, extra='stroke-dasharray="3 2.4"')
+        + path(bent % (23, 14), BLUE[1], 5.0)
+        + path("M 36 21 L 39 25.5 L 42 21", PUSH, 2.0)
+        + line(39, 18, 39, 25, PUSH, 2.0)
+    )
+
+
+@icon("sim_buckling")
+def _():
+    return (
+        rect(12, 40, 24, 5, GREY[2], 1)
+        + line(24, 14, 24, 40, GREY[2], 1.4, 'stroke-dasharray="3 2.4"')
+        + path("M 24 40 C 38 32, 38 22, 24 14", BLUE[1], 5.0)
+        + arrow(24, 0, 24, 11, PUSH, 2.6, 6)
+    )
+
+
+@icon("sim_thermal")
+def _():
+    return (
+        rect(5, 16, 10, 18, HOT)
+        + rect(14.8, 16, 9.4, 18, WARM)
+        + rect(24, 16, 9.4, 18, "#36c3e0")
+        + rect(33.2, 16, 10, 18, COLD)
+        + arrow(8, 40, 40, 40, PUSH, 2.4, 6)
+        + path("M 10 12 C 7 9, 13 7, 10 3", HOT, 1.8)
+        + path("M 17 12 C 14 9, 20 7, 17 3", HOT, 1.8)
+    )
+
+
+@icon("sim_thermal_stress")
+def _():
+    return (
+        rect(3, 10, 6, 28, GREY[2], 1)
+        + rect(39, 10, 6, 28, GREY[2], 1)
+        + rect(9, 19, 10, 10, HOT)
+        + rect(18.8, 19, 10.4, 10, WARM)
+        + rect(29, 19, 10, 10, HOT)
+        + arrow(20, 36, 10, 36, PUSH, 2.2, 5)
+        + arrow(28, 36, 38, 36, PUSH, 2.2, 5)
+        + path("M 20 14 C 17 11, 23 9, 20 5", HOT, 1.8)
+        + path("M 28 14 C 25 11, 31 9, 28 5", HOT, 1.8)
+    )
+
+
+@icon("sim_applied_temperature")
+def _():
+    return (
+        rect(6, 34, 26, 8, GREY[1], 1)
+        + rect(19, 5, 8, 26, WHITE, 4)
+        + circle(23, 32, 7.5, HOT)
+        + rect(21, 14, 4, 16, HOT, 1)
+        + line(30, 10, 34, 10, DARK, 1.4)
+        + line(30, 16, 34, 16, DARK, 1.4)
+        + line(30, 22, 34, 22, DARK, 1.4)
+    )
+
+
+@icon("sim_heat_flux")
+def _():
+    return (
+        rect(6, 34, 36, 8, GREY[1], 1)
+        + arrow(13, 8, 13, 31, HOT, 2.6, 7)
+        + arrow(24, 8, 24, 31, HOT, 2.6, 7)
+        + arrow(35, 8, 35, 31, HOT, 2.6, 7)
+    )
+
+
+@icon("sim_convection")
+def _():
+    wave = "M 6 %d C 13 %d, 18 %d, 24 %d C 30 %d, 35 %d, 42 %d"
+    out = rect(6, 34, 36, 8, GREY[1], 1)
+    for y in (10, 18, 26):
+        out += path(wave % (y, y - 6, y - 6, y, y + 6, y + 6, y), COLD, 2.4)
+    return out
+
+
+@icon("sim_radiation")
+def _():
+    import math as _m
+
+    out = rect(6, 36, 36, 7, GREY[1], 1)
+    for i in range(5):
+        a = _m.radians(180 + 30 + i * 30)
+        x0, y0 = 24 + 13 * _m.cos(a), 32 + 13 * _m.sin(a)
+        x1, y1 = 24 + 24 * _m.cos(a), 32 + 24 * _m.sin(a)
+        out += line(x0, y0, x1, y1, PUSH, 2.4)
+    return out + poly([(15, 34), (16.5, 27), (20, 24), (24, 23), (28, 24), (31.5, 27), (33, 34)], HOT)
+
+
+@icon("sim_internal_heat")
+def _():
+    return (
+        block(-9, -7, 0, 18, 14, 16, GREY, 24, 32)
+        + circle(24, 27, 6.5, HOT)
+        + circle(24, 27, 3.2, WARM)
+    )

@@ -2344,6 +2344,17 @@ def _walls(shape, solid, faces, names, opts, join, tags, explain=True):
     if why:
         raise FormFolds(why)
     inside, outside = thicknesses(opts)
+    if hasattr(plan, "stuck"):  # (form_shell_after: holes and roundings since the form)
+        try:
+            made = plan.make(tags)
+            _check(solid, made, inside, outside)
+            return made
+        except (ShellError, ValueError) as exc:
+            why = plan.stuck or str(exc)
+        try:  # (the ways round about, as for any other part)
+            return _cut_walls(shape, solid, faces, names, opts, join, tags, False)
+        except ShellError:
+            raise FormFolds(why)
     try:
         made = plan.make(tags)
     except Exception as exc:
@@ -2706,7 +2717,9 @@ class ShellFeature:
         form._note(obj, _BUILT.get("note", ""))
         if obj.Refine:
             try:
-                result = merge_faces.refined(result)
+                merged = merge_faces.refined(result)
+                # (on a smooth ring with a hole merging the faces broke the solid: 2026-12-23)
+                result = merged if merged.isValid() or not result.isValid() else result
             except Exception:
                 pass
         obj.Shape = result

@@ -58,7 +58,7 @@ _SERVER_MODULES = (
 )
 _DOCS = ("docs", "ai")  # the documents for AI models (resources fission180://docs/...)
 _GOLDEN = ("Fission180Tests", "golden", "models")  # examples (fission180://examples/golden/...)
-_BESIDE = ("mesh_words.py",)
+_BESIDE = ("mesh_words.py", "code_words.py", "code_examples.py")
 _CATALOG = "catalog"  # a package: every .py file in it goes into the extension
 
 

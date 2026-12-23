@@ -276,7 +276,7 @@ CREASES = check("keep_creases", "Keep Creases", tip="Corners of the curve stay s
 TWO = {"shown": lambda v: v["direction"] == TWO_SIDES}
 ft.TOOLS["Extrude"] = Tool("Extrude", [
     Need("curves", "Profile", prompt="Select sketch curves"),
-    Need("plane", "Direction", least=0, most=1, prompt="Select a plane (for a straight line)"),
+    Need("plane", "Direction", least=0, most=1, prompt="Select a plane (optional)"),
 ], [
     SPACING, faces("faces", "Faces", 8), choice("direction", "Direction", (ONE_SIDE, TWO_SIDES, SYMMETRIC)),
     number("distance", "Distance", 20.0, handle=_distance), number("angle", "Angle", 0.0, "deg"), faces("front_faces", "Front Faces", 2),
@@ -453,7 +453,7 @@ ft.TOOLS["ClearSymmetry"] = Tool(
     symmetric=False)  # fmt: skip
 ft.TOOLS["IsolateSymmetry"] = Tool(
     "Isolate Symmetry",
-    [Need(("faces", "edges", "points"), "Faces, Edges, Points", prompt="Select what leaves the symmetry")], [],
+    [Need(("faces", "edges", "points"), "Faces, Edges, Points", prompt="Select faces or edges")], [],
     lambda cage, picks, values, context: (symmetry.isolate(cage, picks), {
         k: picks[k] for k in ("faces", "edges", "points")}), symmetric=False)  # fmt: skip
 
@@ -543,7 +543,7 @@ def _convert(cage, picks, values, context):
 
 
 ft.TOOLS["Convert"] = Tool("Convert", [
-    Need(("model faces", "models"), "Faces or Bodies", "from", prompt="Select faces or a body or a mesh"),
+    Need(("model faces", "models"), "Faces or Bodies", "from", prompt="Select faces or a body"),
 ], [
     number("tolerance", "Tolerance", 0.0, low=0.0, tip="How far the form may lie from the body; 0: by its size"),
     check("by_number", "Set the number of faces", tip="For one face with four sides"),
