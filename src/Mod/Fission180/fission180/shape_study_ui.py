@@ -489,12 +489,12 @@ def open_region(study, item=None):
     return _open(RegionPanel, study, item, initial)
 
 
-def try_again(study, percent):
-    """The button under a weak result: the stiffest part at this weight, solved at once."""
+def try_again(study, percent, detail=None):
+    """The button under a weak result: the stiffest part at this weight (or the same on finer cubes), solved at once."""
     from . import simulation_solve_dialog
 
-    dialogs._transaction(study.Document, "Shape Criteria", lambda: shape_study.set_criteria(
-        study, {"goal": "stiff", "target": "percent", "percent": float(percent)}))
+    new = {"detail": detail} if detail else {"goal": "stiff", "target": "percent", "percent": float(percent)}
+    dialogs._transaction(study.Document, "Shape Criteria", lambda: shape_study.set_criteria(study, new))
     simulation_solve_dialog.start([study])
 
 

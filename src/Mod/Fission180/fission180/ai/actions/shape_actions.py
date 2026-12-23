@@ -110,6 +110,8 @@ def solved(study):
     text = "The new shape has %.3g %% of the weight: %.4g g instead of %.4g g. " % (
         done["part"] * 100.0, done["new"]["mass"] * 1000.0, done["original"]["mass"] * 1000.0)
     text += "Checked with a Static Stress solve: %s" % done["text"]
+    if done.get("doubt"):
+        text += " %s" % done["doubt"]
     if done.get("advice"):
         text += " %s" % done["advice"]["text"]
     if done["state"] != "good":
@@ -132,7 +134,8 @@ def results(study):
         "strong_enough": done["state"] == "good", "verdict": done["text"], "advice": (done.get("advice") or {}).get("text"),
         "percent_of_weight": done["part"] * 100.0, "original": column(done["original"]), "target": column(done["target"]),
         "new": dict(column(done["new"]), at=done["new"].get("at"), load_cases=done["new"].get("cases")),
-        "cube_mm": done["cube"], "material": done["material"], "tries": done.get("tries", 1),
+        "estimate_on_cubes": done["estimate"], "doubt": done.get("doubt") or None, "cube_mm": done["cube"],
+        "material": done["material"], "tries": done.get("tries", 1),
         "seconds": sim.summary(study).get("timings"), "notes": sim.summary(study).get("notes"),
     }
     said = solved(study)
