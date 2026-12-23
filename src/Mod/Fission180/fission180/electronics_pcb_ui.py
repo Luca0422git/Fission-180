@@ -15,7 +15,8 @@ import FreeCAD as App
 
 from . import electronics, electronics_probe, electronics_ui, warn
 from . import electronics_pcb_dialogs as dialogs
-from .compat import QtCore, QtWidgets
+from . import electronics_pcb_tools as tools
+from .compat import QtCore
 from .ecad import board_ops
 from .electronics_canvas import design_unit
 from .electronics_pcb_editor import SECTIONS, BoardEditor
@@ -63,8 +64,10 @@ class PcbPage(BoardEditor):
         super().__init__(Held(obj), parent=parent)
         self._kept()
         self.commands = {
-            "pour": self.fill_pours, "outline_from_sketch": self.outline_from_sketch, "show_in_schematic": self.show_in_schematic,
+            "pour": self.fill_pours, "show_in_schematic": self.show_in_schematic, "outline_linked": self.edit_outline_sketch,
         }
+        if electronics_ui._module("electronics_sketch", "link") is not None:
+            self.commands["outline_from_sketch"] = self.outline_from_sketch
         self.on_open = lambda kind, one: self.open_window(dialogs.pour_form(self, one)) if kind == "zone" and not one.keepout else None
         self.on_edited = self._quick_pours
         electronics.watch(self._told)
@@ -290,20 +293,78 @@ class PcbPage(BoardEditor):
         if electronics_ui.open_editor("elec_schematic", self.obj) and paths:
             electronics_probe.say(self.obj, "board", paths, (), (), zoom=True)
 
+    # -- the autorouter
+    def _nets_chosen(self):
+        """The nets of the traces, vias and parts that are chosen."""
+        out = set()
+        for uid in self.chosen_uids():
+            kind, one = self.table()[uid]
+            out |= {one.net} if kind in ("track", "via", "zone") else {pad.net for pad in one.pads} if kind == "footprint" else set()
+        return sorted((net for net in out if net), key=board_ops.natural)
+
+    def autorouter(self, nets=None, ends=None, at_once=False):
+        if not self.open_count:
+            return self.say("Everything is routed already.")
+        nets = self._nets_chosen() if nets is None else nets
+        return self.open_window(dialogs.AutorouterWindow(self, nets, ends, at_once=at_once or ends is not None))
+
+    def quick_route(self, whole=False):
+        """QuickRoute: a click on an airwire routes it, or its whole net."""
+        def put(x, y):
+            wire = self.airwire_at(x, y, 8 / self.canvas.view.scale)
+            if wire is None:
+                return self.say("Click on an airwire.")
+            net, _a, _b, *uids = wire
+            if whole:
+                return self.autorouter([net], at_once=True)
+            pads = {}
+            for piece in self.live.wires.pieces.values():
+                if piece.uid in uids and piece.kind == "pad" and piece.owner is not None:
+                    pads.setdefault(piece.uid, (piece.owner, piece.thing))
+            if len(pads) < 2:
+                return self.say("This airwire begins at a trace: QuickRoute Signal routes the whole net, Route Manual goes on from there.")
+            return self.autorouter([net], [[pad] for pad in pads.values()])
+
+        return self.canvas.start(tools.SpotTool(self, "QuickRoute Signal" if whole else "QuickRoute Airwire",
+                                                "Click an airwire: its whole net is routed" if whole else "Click an airwire: it is routed", put, snap=False))
+
     def outline_from_sketch(self):
-        """The board's outline follows a sketch of the design (electronics_board3d)."""
-        module = electronics_ui._module("electronics_board3d", "outline_from_sketch")
-        if module is None:
-            return self.say("The outline cannot follow a sketch in this copy of Fission 180.")
-        sketches = [one for one in self.obj.Document.Objects if one.isDerivedFrom("Sketcher::SketchObject")]
+        """The board's outline follows a sketch of the design, or is made from it once (electronics_sketch)."""
+        module = electronics_ui._module("electronics_sketch", "link")
+        sketches = [one for one in self.obj.Document.findObjects("Sketcher::SketchObject") if not module.problem(one)]
+        self.canvas.stop()
         if not sketches:
-            return self.say("There is no sketch in this design yet.")
-        names = ["%s" % one.Label for one in sketches]
-        name, ok = QtWidgets.QInputDialog.getItem(self, "Board Outline from a Sketch", "The outline follows this sketch:", names, 0, False)
-        if ok:
-            module.outline_from_sketch(self.obj, sketches[names.index(name)])
-            self.canvas.stop()
-        return None
+            return self.say("No sketch of this design is a closed outline yet: draw one in Design first.")
+        how = {"sketch": sketches[0], "follow": True}
+
+        def rows():
+            return [dialogs.Row("Sketch", "choice", how["sketch"], lambda v: how.update(sketch=v), [(one, one.Label) for one in sketches]),
+                    dialogs.Row("The board follows the sketch", "bool", how["follow"], lambda v: how.update(follow=v),
+                                hint="Change the sketch and the board changes. Off: its outline as it is now")]
+
+        def done():
+            (module.link if how["follow"] else module.copy)(self.obj, how["sketch"])
+            self.reload()
+
+        return self.open_window(dialogs.Form(self, "Fission180ElecFromSketch", "Board Shape from a Sketch", rows, done))
+
+    def edit_outline_sketch(self):
+        """The outline follows a sketch: where it is changed."""
+        module = electronics_ui._module("electronics_sketch", "linked")
+        sketch = module.linked(self.obj) if module is not None else None
+        name = sketch.Label if sketch is not None else self.design.link.options.get("sketch_label") or self.design.link.outline
+
+        def done():
+            module.unlink(self.obj)
+            self.reload()
+
+        if module is None:
+            return self.say("The outline follows the sketch %s, which this copy of Fission 180 cannot change." % name)
+        return self.open_window(dialogs.Form(
+            self, "Fission180ElecOutlineLink", "Board Shape", lambda: [
+                dialogs.Row("The outline follows the sketch", "info", name),
+                dialogs.Row("The link", "info", "the sketch and the board follow each other. Broken, the outline is the board's own."),
+            ], done, "Break Link"))
 
     def closing(self):
         self.closed = True
@@ -362,7 +423,22 @@ def _command(label_, tip_, icon_, method_, *args_):
                 dict(label=label_, tip=tip_, icon=icon_, method=method_, args=args_))
 
 
+def _no_autorouter():
+    from .ecad import autoroute
+
+    return "" if hasattr(autoroute, "propose") else "The autorouter is not in this copy of Fission 180."
+
+
+def _auto(*args):
+    made = _command(*args)
+    made.why = lambda self: _no_autorouter() or super(made, self).why()
+    return made
+
+
 COMMANDS = {
+    "Fission180_ElecPcbAuto": _auto("Autorouter", "Find traces for what is open: all of it, or the nets of what is chosen", "elec_autorouter", "autorouter"),
+    "Fission180_ElecPcbQuickWire": _auto("QuickRoute Airwire", "Click an airwire: it is routed", "elec_quick_wire", "quick_route"),
+    "Fission180_ElecPcbQuickNet": _auto("QuickRoute Signal", "Click an airwire: its whole net is routed", "elec_quick_net", "quick_route", True),
     "Fission180_ElecPcbUpdate": _command("Update from Schematic", "Bring the schematic's new parts, values and nets to the board", "elec_update", "update_from_schematic"),
     "Fission180_ElecPcbShape": _command("Board Shape", "Draw the board's outline or a cutout, or take it from a sketch", "elec_board_shape", "start_outline"),
     "Fission180_ElecPcbMove": _command("Move", "Move parts; right-click turns, F turns them over, their airwires follow", "move", "start_move"),

@@ -150,3 +150,17 @@ def _():
 @icon("elec_below")
 def _():
     return poly([(5, 14), (24, 6), (43, 14), (24, 22)], E_BOARD[1], 'stroke="%s" stroke-width="1.4"' % E_BOARD[0]) + _e_trace([(16, 13.5), (24, 13.5), (31, 15)], 2) + path("M12 38 Q24 26 36 38 Q24 48 12 38 Z", WHITE, 2, DARK) + circle(24, 38, 3.6, BLUE[1]) + line(24, 31, 24, 26, BLUE[1], 2.6) + poly([(19.5, 27), (28.5, 27), (24, 21.5)], BLUE[1])
+
+
+def _p_flash(x, y, k=1.0):
+    return poly([(x + a * k, y + b * k) for a, b in ((2, -12), (-6, 2), (0, 2), (-3, 12), (8, -3), (2, -3), (6, -12))], WHITE, 'stroke="%s" stroke-width="1"' % DARK)
+
+
+@icon("elec_quick_wire")
+def _():
+    return _e_board() + _e_trace([(12, 32), (19, 32), (34, 17)], 3) + _e_pad(12, 32, 4) + _e_pad(35, 16, 4) + _p_flash(34, 31)
+
+
+@icon("elec_quick_net")
+def _():
+    return _e_board() + _e_trace([(12, 15), (12, 32), (27, 32)], 3) + _e_trace([(12, 15), (35, 15)], 3) + _e_pad(12, 15, 3.6) + _e_pad(12, 32, 3.6) + _e_pad(27, 32, 3.6) + _e_pad(35, 15, 3.6) + _p_flash(35, 29)

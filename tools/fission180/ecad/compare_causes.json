@@ -1,0 +1,3 @@
+[
+ {"step": "gerbers", "kind": "the shape of a letter", "whose": "wanted", "cause": "Fission 180 draws text with letters of its own (KiCad's are KiCad's work). Each text is checked to be there, as big and in the same place."}
+]

@@ -7,7 +7,7 @@ import os
 import sys
 
 from ... import log
-from ...ecad import board_ops, netlist, parts, sch_ops, script, script_board, script_sch, units
+from ...ecad import auto_place, board_ops, netlist, parts, sch_ops, script, script_board, script_sch, units
 from ...ecad import model as m
 from ..executor import UserError, bridge_core, json_result
 from . import action
@@ -541,7 +541,7 @@ def electronics_simulate(ctx, args):
         # (first the supplies alone: "dc +5V ..." means the source of that net)
         analysis = spice_told.named(spice_design.deck(design, supplies), args.get("analysis", "op"))
         deck, result = spice_design.simulate(design, analysis, supplies)
-        out = spice_told.tell(result, args.get("curves"), args.get("points", 40))
+        out = spice_told.tell(spice_told.with_supplies(deck, result), args.get("curves"), args.get("points", 40))
     except spice.Problem as exc:
         raise UserError(str(exc))
     kind = analysis.split()[0].lower()
@@ -620,10 +620,9 @@ def electronics_picture(ctx, args):
         uids = [symbol.uid for name in refs or () for use, symbol, _unit in nets.parts[name].placed if use.file == file] if refs else []
         if refs and not uids:
             raise UserError("%s is not on that sheet." % ", ".join(refs))
-        boxes = sch_ops.bounds(design, file)
-        box = _around([boxes.get(uid) for uid in uids]) or _around(list(boxes.values()))
+        box = scene.box(uids or [key for key in scene.keys]) or scene.bounds()
         marked = _of_nets(nets, file, chosen, design) if chosen else ()
-        image = electronics_draw.render(scene, wide, _height(wide, box or scene.bounds()), _wider(box) if box else None, chosen=marked)
+        image = electronics_draw.render(scene, wide, _height(wide, box), _wider(box), chosen=marked)
     else:
         if "sheet" in args:
             raise UserError("sheet goes with view schematic.")
@@ -701,21 +700,62 @@ def _only_nets(design, chosen):
 
 @action("electronics_to_design")
 def electronics_to_design(ctx, args):
-    from ... import electronics_board3d
+    from ... import electronics_board3d, electronics_sketch
+    from .sketch_actions import _sketch
 
     obj = the_design(ctx, args.get("design"))
-    design = _elec().read(obj)
-    if script_board.size(design) == "no outline yet":
-        raise UserError("The board has no outline yet: electronics_board outline (or arrange) draws one.")
+    elec, how, done = _elec(), args.get("outline"), ""
     try:
+        if how == "own":
+            if electronics_sketch.linked(obj) is None:
+                raise UserError("The outline follows no sketch: it is the board's own already.")
+            ctx.change(lambda: electronics_sketch.unlink(obj))
+            done = " The outline is the board's own again."
+        elif how:
+            sketch = _sketch(ctx, how)
+            take = electronics_sketch.link if args.get("follow", True) else electronics_sketch.copy
+            ctx.change(lambda: take(obj, sketch))
+            done = " Its outline %s the sketch %s." % ("follows" if args.get("follow", True) else "was taken from", sketch.Label)
+        if script_board.size(elec.read(obj)) == "no outline yet":
+            raise UserError("The board has no outline yet: electronics_board outline (or arrange) draws one, or outline here names a sketch.")
         report = ctx.change(lambda: electronics_board3d.update(obj))
-    except _elec().ElectronicsError as exc:
+    except elec.ElectronicsError as exc:
         raise UserError("Not done: %s" % exc)
+    design = elec.read(obj)
     board = electronics_board3d.component(obj)
-    out = {"component": board.Name, "label": board.Label, "parts": len(electronics_board3d.parts_in(board))}
+    out = {"component": board.Name, "label": board.Label, "parts": len(electronics_board3d.parts_in(board)), "for_a_case": _for_a_case(design, board)}
     if report.words:
         out["notes"] = report.words
-    return json_result(out, "The board is in the 3D design%s, and follows every change from now on." % ("" if report else " already"))
+    return json_result(out, "The board is in the 3D design%s, and follows every change from now on.%s" % ("" if report or done else " already", done))
+
+
+def _for_a_case(design, board):
+    """What a case has to leave room for, in the design's own coordinates (mm)."""
+    import Part
+
+    from ... import electronics_board3d as b3d
+    from ...ecad import place
+
+    def box_of(thing):
+        shape = Part.getShape(thing, transform=False)
+        if shape.isNull():
+            return None
+        shape = shape.copy()
+        shape.Placement = thing.getGlobalPlacement().multiply(shape.Placement)
+        box = shape.BoundBox
+        return [round(v, 2) for v in (box.XMin, box.YMin, box.ZMin, box.XMax, box.YMax, box.ZMax)]
+
+    out = {"boxes": "[x1, y1, z1, x2, y2, z2] mm", "all": box_of(board), "board_thickness": round(b3d.top_of(design), 3)}
+    by_uid = b3d.parts_in(board)
+    out["connectors"] = {fp.reference: box_of(by_uid[fp.uid]) for fp in design.board.footprints
+                         if fp.uid in by_uid and auto_place.CONNECTOR.match(fp.reference or "")}  # fmt: skip
+    out["screw_holes"] = []
+    for fp in design.board.footprints:
+        for pad in fp.pads:
+            if pad.drill >= 2_000_000 and (fp.board_only or len(fp.pads) == 1):
+                at = board.getGlobalPlacement().multVec(b3d.spot(design, *place.pad_position(fp, pad), b3d.top_of(design)))
+                out["screw_holes"].append({"at": [round(v, 3) for v in at], "diameter": mm(pad.drill)})
+    return {key: value for key, value in out.items() if value}
 
 
 # -------------------------------------------------------------------------------------------------------- the files
