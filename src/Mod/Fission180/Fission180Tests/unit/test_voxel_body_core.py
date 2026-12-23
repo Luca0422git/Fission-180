@@ -171,6 +171,19 @@ class Body(unittest.TestCase):
         self.assertTrue(facts["notes"])
         self.assertAlmostEqual(facts["volume"], 12 * 400 + 20 * 400, delta=5)
 
+    def test_a_rule_holds_in_the_final_surface(self):
+        class Below:  # (nothing above 6.5 of 12: as if a cutter had passed there)
+            def apply(self, depth, grid, pad, held):
+                self.seen = depth.shape, held.shape, pad
+                z = np.arange(depth.shape[2]) + 0.5 - pad
+                return np.minimum(depth, 6.5 - z)
+
+        inside, grid, rule = box((0, 0, 0), (24, 12, 12)), Grid((0, 0, 0), 1.0, (24, 12, 12)), Below()
+        p, t, facts = vb.body(grid, np.ones(grid.shape), inside, volume=24 * 12 * 6.5, rule=rule)
+        self.assertEqual(rule.seen[0], rule.seen[1])
+        self.assertAlmostEqual(p[:, 2].max(), 6.5, delta=0.05)
+        self.assertAlmostEqual(facts["volume"] / (24 * 12 * 6.5), 1.0, delta=0.01)
+
     def test_a_big_hollow_stays_and_is_told(self):
         grid = Grid((0, 0, 0), 1.0, (20, 20, 20))
         density = (np.linalg.norm(grid.centers() - 10, axis=-1) > 6).astype(float)
