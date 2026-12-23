@@ -57,5 +57,5 @@ guards that nobody changes Dark or Light without you, so it is not in: `all-wind
 9. After a solve, Enter does not close Job Status, which lies over the results.
 10. Appearance and Texture Map Controls share one icon; so do Physical Material, Manage Materials and Properties.
 
-All unit tests pass but two, which come from the join and not from here: the AI connector's texts are over their size limits
+Of 154 window tests round what I changed, all pass (one had to learn a reworded sentence). All unit tests pass but two, which come from the join and not from here: the AI connector's texts are over their size limits
 (`test_ai_docs_library` 368,139 of 360,000 letters, `test_ai_wire` 106 letters). `look_unchanged` fails only for the CREATE menu, as track G said. `MEMORY.md`, `CHANGELOG.md`, `VERSION` and the look pictures are not touched.
