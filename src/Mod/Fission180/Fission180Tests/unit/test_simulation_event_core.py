@@ -130,6 +130,20 @@ SAID = """
 """
 
 
+class DropTest(unittest.TestCase):
+    def test_height(self):
+        self.assertEqual(event.drop_problem(1000), "")
+        for height in (0, -1, float("nan"), None, "a", 1e9):
+            self.assertIn("Drop Test", event.drop_problem(height))
+
+    def test_floor(self):
+        corner, size = event.floor_under([(0, 0, 10, 20, 10, 30), (0, 0, 12, 40, 10, 20)], 5.0)
+        self.assertEqual(size, (60.0, 30.0, 6.0))
+        self.assertEqual(corner[:2], (-10.0, -10.0))
+        # (its top is just under the lowest point: they do not touch at the start)
+        self.assertAlmostEqual(corner[2] + size[2], 10 - 0.1)
+
+
 class Energies(unittest.TestCase):
     def test_read(self):
         text = SAID % "5.0e-01" + SAID.replace("=1.0", "=2.0") % "0.0"
