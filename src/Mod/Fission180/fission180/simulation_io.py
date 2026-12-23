@@ -499,7 +499,9 @@ def split_contacts(mesh, pairs, face_solids):
     model's bodies share their faces, so the two sides' nodes are the same: each node there
     gets a twin for the second body, at the same place).
 
-    pairs: [{"label", "type", "friction", "a": [model solid indexes], "b": [...]}]
+    pairs: [{"label", "type", "friction", "a": [model solid indexes], "b": [...]}], and where bodies on
+    the two sides have contacts of their own "own": [(solid of a, solid of b)] of this contact, "stay":
+    those of the ones glued to each other
     face_solids: {model face index: [model solid indexes it bounds]}: a face of the second
     body alone keeps its group (loads and constraints on it) with the twins.
 
@@ -508,23 +510,37 @@ def split_contacts(mesh, pairs, face_solids):
     normal out of the first body}, and the pair's "label", "type", "friction"."""
     out = []
     next_id = max(mesh.nodes) + 1 if mesh.nodes else 1
+    before = {}  # model solid index -> its nodes before any cut
+    for index in {i for pair in pairs for side in "ab" for i in pair[side]}:
+        found = before[index] = set()
+        for e in _volumes_of(mesh, [index]):
+            found.update(mesh.volumes[e])
+    first = {}  # twin -> the node it was made of
+
+    def where(couples):
+        return set().union(*(before[i] & before[j] for i, j in couples))
+
     for pair in pairs:
         a_vol = _volumes_of(mesh, pair["a"])
         b_vol = _volumes_of(mesh, pair["b"])
         if not a_vol or not b_vol:
             continue
+        own = pair.get("own") or [(i, j) for i in pair["a"] for j in pair["b"]]
+        meet, stay = where(own), where(pair.get("stay") or ())
         a_nodes = set()
         for e in a_vol:
             a_nodes.update(mesh.volumes[e])
         shared = set()
         for e in b_vol:
             shared.update(n for n in mesh.volumes[e] if n in a_nodes)
+        shared = {n for n in shared if first.get(n, n) in meet and first.get(n, n) not in stay}
         if not shared:
             continue
         twin = {}
         for node in sorted(shared):
             twin[node] = next_id
             mesh.nodes[next_id] = mesh.nodes[node]
+            first[next_id] = first.get(node, node)
             next_id += 1
         for e in b_vol:
             mesh.volumes[e] = tuple(twin.get(n, n) for n in mesh.volumes[e])
@@ -545,8 +561,20 @@ def split_contacts(mesh, pairs, face_solids):
                 if element in mesh.faces:
                     mesh.faces[element] = tuple(twin.get(n, n) for n in mesh.faces[element])
             mesh.groups["Face"][face] = (group[0], sorted(twin.get(n, n) for n in group[1]))
-        a_faces = _tet_faces_on(mesh, a_vol, shared)
-        b_faces = _tet_faces_on(mesh, b_vol, set(twin.values()))
+        # (the faces that reach the edge of a contact that stays glued have nodes there with no twin)
+        sides, places = [], []
+        for k in (0, 1):
+            solids = sorted({couple[k] for couple in own})
+            volumes = _volumes_of(mesh, solids)
+            nodes = {n for e in volumes for n in mesh.volumes[e] if first.get(n, n) in meet}
+            found = _tet_faces_on(mesh, volumes, nodes)
+            sides.append([f for f in found if not all(first.get(n, n) in stay for n in f[2])])
+            places.append({first.get(n, n): n for n in sorted(nodes, reverse=True)})
+        a_faces, b_faces = sides
+        # (where three bodies meet an earlier contact cut some already: they are this one's too)
+        for origin, node in places[0].items():
+            if origin not in stay and node not in twin and places[1].get(origin, node) != node:
+                twin[node] = places[1][origin]
         normals = {}
         for _volume, _number, corners, other in a_faces:
             p = [mesh.nodes[n] for n in corners]
