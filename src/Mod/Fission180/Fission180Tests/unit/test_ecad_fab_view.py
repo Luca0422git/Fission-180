@@ -122,3 +122,11 @@ def test_an_order_says_what_is_wrong_every_time():
     stopped = fab_view.Order(design)
     stopped.look_over(cancel=lambda: True)
     assert stopped.check_stopped and any("stopped" in one for one in stopped.files()[1].notes)
+
+
+def test_an_order_makes_what_is_alike_for_all_makers_once():
+    order = fab_view.Order(ecad_lamp.lamp())
+    first = order.files()[0]
+    assert order.sheets("jlcpcb") is order.sheets() and order.as_made("top", "jlcpcb") is order.as_made("top")
+    second = order.files("jlcpcb")[0]
+    assert second["Lamp-F_Cu.gtl"] is first["Lamp-F_Cu.gtl"] and second["Lamp-bom.csv"] != first["Lamp-bom.csv"]

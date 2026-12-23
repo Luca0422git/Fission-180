@@ -122,14 +122,13 @@ def _guarded(call):
 class FabricationWindow(QtWidgets.QDialog):
     """Left: for whom, what, and what the checks say. Right: every file as it was written. Below: where to."""
 
-    def __init__(self, order, start_folder, parent=None, key=""):
+    def __init__(self, order, start_folder, parent=None, key="", pdf=None):
         super().__init__(parent)
         self.order, self.key = order, key
         self.setObjectName("Fission180ElecFabrication")
         self.setWindowTitle("Files for the Board Maker: %s" % order.name)
         self.made, self.report, self.sheets, self.views = {}, fab.Report(), [], []
-        self._views = {}  # house -> what was read back
-        self._pdf = None
+        self._pdf = pdf  # the drawing: None: not made yet
         self._ready = False
         over = QtWidgets.QVBoxLayout(self)
         middle = QtWidgets.QHBoxLayout()
@@ -285,13 +284,10 @@ class FabricationWindow(QtWidgets.QDialog):
         try:
             wanted = [one for one in kinds if one != "drawing"] + (["drill"] if "gerber" in kinds else [])
             self.made, self.report = self.order.files(house, wanted)
-            if house not in self._views:
-                self._views[house] = fab_view.read(self.order.files(house, ("gerber", "drill"))[0])
-            whole = self._views[house]
-            self.sheets = [one for one in whole if one.name in self.made]
+            self.sheets = [one for one in self.order.sheets(house) if one.name in self.made]
             if "drawing" in kinds:
                 if self._pdf is None:
-                    self._pdf = drawing_pdf(whole, self.order.name)
+                    self._pdf = drawing_pdf(self.order.sheets(house), self.order.name)
                 if self._pdf:
                     self.made["%s-drawing.pdf" % fab.gerber.safe_name(self.order.name)] = self._pdf
                 else:
@@ -321,7 +317,7 @@ class FabricationWindow(QtWidgets.QDialog):
             item.setIcon(_dot(colour or QtGui.QColor(0, 0, 0, 0)))
             self.list.addItem(item)
 
-        if self.sheets and fab_view.outline(self.sheets):
+        if self.sheets and self.order.as_made("top", self.maker.currentData() or ""):
             mask = QtGui.QColor(fab_view.look(self.order.design)[0])
             add("The board from above", ("board", "top"), mask, "Put together from the files below")
             add("The board from below", ("board", "bottom"), mask, "Put together from the files below")
@@ -367,8 +363,7 @@ class FabricationWindow(QtWidgets.QDialog):
         layers, items, below = [], [], False
         if kind == "board":
             below = which == "bottom"
-            mask, silk = fab_view.look(self.order.design)
-            for name, colour, prims in fab_view.as_made(self.sheets, which, mask, silk):
+            for name, colour, prims in self.order.as_made(which, self.maker.currentData() or ""):
                 layers.append(draw.Layer(name, colour, pickable=False))
                 items.append(draw.Item(None, name, prims))
             self.caption.setText("As it comes back from the maker, seen from %s" % ("below" if below else "above"))
@@ -609,17 +604,30 @@ def open_fabrication(obj):
     design = _settle(obj)
     waiting = ProgressWindow("Making the files and checking the board...", cancel="Skip the Check", name="Fission180ElecChecking", after_ms=400)
 
-    def tell(done, what=""):
+    def tell(done, *_what):
+        waiting.set(0.4 + 0.6 * done)
+        waiting.pump()
+
+    def step(done):
         waiting.set(done)
         waiting.pump()
 
     try:
+        step(0)
         order = fab_view.Order(design, obj.Label)
+        step(0.1)
+        order.files()
+        step(0.2)
+        order.sheets()
+        order.as_made("top")
+        step(0.3)
+        pdf = drawing_pdf(order.sheets(), order.name)
+        tell(0)
         order.look_over(tell, waiting.cancelled)
     finally:
         waiting.close()
     folder = FOLDERS.get(_key(obj)) or os.path.join(_folder_of(obj), "%s fabrication" % fab.gerber.safe_name(obj.Label))
-    return _keep(FabricationWindow(order, folder, Gui.getMainWindow(), _key(obj)))
+    return _keep(FabricationWindow(order, folder, Gui.getMainWindow(), _key(obj), pdf))
 
 
 def open_list(obj, kind):

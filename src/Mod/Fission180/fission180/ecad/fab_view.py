@@ -222,6 +222,27 @@ class Order:
         self._state = items.Items(self.design.board)
         self.summary = fab.summary(self.design, self._state)
         self._made = {}
+        self._sheets, self._seen = {}, {}
+
+    @staticmethod
+    def _key(house, *kinds):
+        """What is made alike for several houses is made once: so far that is all but the lists' columns."""
+        own = {kind: getattr(fab.HOUSES[house], kind, {}) for kind in kinds}
+        return tuple((kind, repr(how)) for kind, how in own.items())
+
+    def sheets(self, house=""):
+        """The Gerber and drill files read back."""
+        key = self._key(house, "gerber", "drill")
+        if key not in self._sheets:
+            self._sheets[key] = read(self.files(house, ("gerber", "drill"))[0])
+        return self._sheets[key]
+
+    def as_made(self, side, house=""):
+        """as_made() of them in the board's own colours."""
+        key = self._key(house, "gerber", "drill") + (side,)
+        if key not in self._seen:
+            self._seen[key] = as_made(self.sheets(house), side, *look(self.design))
+        return self._seen[key]
 
     @property
     def problems(self):
@@ -247,10 +268,11 @@ class Order:
         for kind in self.KINDS:
             if kind not in kinds:
                 continue
-            if (house, kind) not in self._made:
+            key = self._key(house, kind)
+            if key not in self._made:
                 how = fab.Options(house=house, parts=(kind,), name=self.name, check=False, facts=False)
-                self._made[house, kind] = fab.make_all(self.design, how)
-            made, told = self._made[house, kind]
+                self._made[key] = fab.make_all(self.design, how)
+            made, told = self._made[key]
             out.update(made)
             report.notes += [one for one in told.notes if one not in report.notes]
             report.upload += told.upload

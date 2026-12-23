@@ -9,9 +9,9 @@ file is out of date.
 
 ## Headline
 
-**Fusion commands present: 788 / 857 (91.9%)**
+**Fusion commands present: 794 / 857 (92.6%)**
 
-In the areas Fission 180 builds (without the 16 entries left out on purpose, see the end): **787 / 841 (93.6%)**.
+In the areas Fission 180 builds (without the 16 entries left out on purpose, see the end): **793 / 841 (94.3%)**.
 
 What the number means:
 
@@ -168,22 +168,22 @@ What the number means:
 | | VIEW | 1 | 1 | 100.0% |
 | | PUBLISH | 1 | 1 | 100.0% |
 | **ELECTRONICS DESIGN** | all | **4** | **2** | **50.0%** |
-| **ELECTRONICS SCHEMATIC** | all | **49** | **40** | **81.6%** |
+| **ELECTRONICS SCHEMATIC** | all | **49** | **43** | **87.8%** |
 | | SWITCH | 1 | 1 | 100.0% |
 | | PLACE | 3 | 2 | 66.7% |
 | | CONNECT | 9 | 9 | 100.0% |
-| | MODIFY | 13 | 9 | 69.2% |
+| | MODIFY | 13 | 10 | 76.9% |
 | | DOCUMENT | 6 | 6 | 100.0% |
 | | VALIDATE | 3 | 3 | 100.0% |
 | | SIMULATE | 5 | 5 | 100.0% |
-| | AUTOMATE | 2 | 0 | 0.0% |
+| | AUTOMATE | 2 | 1 | 50.0% |
 | | LIBRARY | 2 | 1 | 50.0% |
-| | SELECT | 5 | 4 | 80.0% |
-| **ELECTRONICS 2D PCB** | all | **60** | **38** | **63.3%** |
+| | SELECT | 5 | 5 | 100.0% |
+| **ELECTRONICS 2D PCB** | all | **60** | **41** | **68.3%** |
 | | SWITCH | 3 | 2 | 66.7% |
 | | PLACE | 5 | 5 | 100.0% |
 | | ROUTE | 9 | 4 | 44.4% |
-| | QUICK ROUTE | 6 | 0 | 0.0% |
+| | QUICK ROUTE | 6 | 3 | 50.0% |
 | | UNROUTE | 4 | 4 | 100.0% |
 | | COPPER POUR | 3 | 3 | 100.0% |
 | | MODIFY | 12 | 6 | 50.0% |
@@ -215,19 +215,16 @@ Fusion commands Fission 180 does not have (the entries left out on purpose are a
 - CREATE > Reference a Schematic (greyed)
 - CREATE > Reference a PCB (greyed)
 
-### ELECTRONICS SCHEMATIC (9)
+### ELECTRONICS SCHEMATIC (6)
 
 - PLACE > Insert Electronic Design (greyed, not sure)
 - MODIFY > Pin Swap (greyed)
 - MODIFY > Miter (greyed)
 - MODIFY > Split (greyed)
-- MODIFY > Optimize (greyed)
 - AUTOMATE > Run ULP (greyed)
-- AUTOMATE > Run Script (greyed)
 - LIBRARY > Update Design from All Libraries (greyed)
-- SELECT > Display Layers (greyed, not sure)
 
-### ELECTRONICS 2D PCB (22)
+### ELECTRONICS 2D PCB (19)
 
 - SWITCH > Push to 3D PCB with Options (greyed)
 - ROUTE > Route Differential Pair (greyed)
@@ -235,12 +232,9 @@ Fusion commands Fission 180 does not have (the entries left out on purpose are a
 - ROUTE > Fanout Device (greyed)
 - ROUTE > Fanout Signal (greyed)
 - ROUTE > Meander (greyed)
-- QUICK ROUTE > QuickRoute Airwire (greyed)
-- QUICK ROUTE > QuickRoute Signal (greyed)
 - QUICK ROUTE > QuickRoute Multiple (greyed)
 - QUICK ROUTE > QuickRoute Guided (greyed)
 - QUICK ROUTE > QuickRoute Smooth (greyed)
-- QUICK ROUTE > Autorouter (greyed)
 - MODIFY > Align
 - MODIFY > Distribute
 - MODIFY > Replace (greyed)
