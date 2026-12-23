@@ -589,6 +589,33 @@ class Classes(Case):
         self.assertGreaterEqual(self.page.panels.minimumWidth(), self.page.panels.tabBar().sizeHint().width())
 
 
+class Order(Case):
+    def test_optimize_joins_the_pieces(self):
+        with electronics.edit(self.obj, "t") as design:
+            sch_ops.sheet_of(design, self.page.sheet).wires = [m.Wire([(a * G, 10 * G), (b * G, 10 * G)]) for a, b in ((10, 15), (15, 20), (20, 30))]
+        APP.processEvents()
+        self.assertTrue(self.page.optimize())
+        self.assertEqual(len(self.sheet.wires), 1)
+        self.doc.undo()
+        APP.processEvents()
+        self.assertEqual(len(self.sheet.wires), 3)
+
+    def test_layers_hide_and_come_back(self):
+        self.lamp()
+        steps, uid = self.doc.UndoCount, self.sheet.symbols[1].uid
+        x, y = self.sheet.symbols[1].x, self.sheet.symbols[1].y
+        self.assertTrue(self.canvas.pick(x, y))
+        self.page.show_layers("Symbols", False)
+        self.assertFalse([key for key in self.canvas.pick(x, y) if key == uid])
+        self.page.refresh()
+        self.assertFalse(next(one for one in self.canvas.scene.layers if one.name == "symbols").visible)
+        entries = [entry for entry in self.page.layer_entries() if entry]
+        self.assertEqual([entry[3] for entry in entries[:2]], [False, True])
+        entries[-1][1]()
+        self.assertTrue(self.canvas.pick(x, y))
+        self.assertEqual(self.doc.UndoCount, steps)
+
+
 class Drawing(Case):
     def test_every_symbol_has_a_picture(self):
         from fission180 import electronics_sch_draw as sch_draw

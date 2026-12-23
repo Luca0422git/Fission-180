@@ -2793,7 +2793,7 @@ ELEC_SCH_MODIFY = group(
         SEP,
         item("Miter", None),
         item("Split", None),
-        item("Optimize", None),
+        item("Optimize", "Fission180_ElecSchOptimize", "elec_optimize"),
         item("Renumber Designators", "Fission180_ElecSchRenumber", "elec_renumber"),
         item("Delete", "Fission180_ElecSchDelete", "delete", "Del"),
     ],
@@ -2860,7 +2860,7 @@ ELEC_SCH_SELECT = group(
         item("Info", "Fission180_ElecSchInfo", "elec_info"),
         item("Show", "Fission180_ElecSchFind", "elec_find"),
         item("Grid Settings", "Fission180_ElecSchGrid", "elec_grid"),
-        item("Display Layers", None),
+        item("Display Layers", "Fission180_ElecSchLayers", "elec_layers"),
     ],
 )
 TABS.append(

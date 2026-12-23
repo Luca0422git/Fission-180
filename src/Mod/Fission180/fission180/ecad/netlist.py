@@ -16,6 +16,7 @@ The rules are KiCad's, found by asking kicad-cli about small sheets (docs/fissio
   net everywhere, and takes in the local ones of that name on the sheets where it stands.
 """
 
+import functools
 import re
 from dataclasses import dataclass, field
 
@@ -543,6 +544,7 @@ def _drivers(group):
     return out
 
 
+@functools.lru_cache(maxsize=20_000)
 def natural(text):
     """The order of people: R2 before R10."""
     return [(0, int(p), "") if p.isdigit() else (1, 0, p) for p in re.split(r"(\d+)", text) if p]

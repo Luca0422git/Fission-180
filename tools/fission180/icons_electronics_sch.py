@@ -109,3 +109,8 @@ def _():
 @icon("elec_model")
 def _():
     return _es_chip(9, 8, 20, 24) + _es_wave(12, 20, 14, 7, BLUE[1], 2.4) + plus_badge(37, 36)
+
+
+@icon("elec_optimize")
+def _():
+    return path("M5 12 L16 12 L16 20 L28 20 L28 12 L43 12", GREY[2], 2.2) + path("M5 34 L43 34", "#4fc27a", 3.2) + circle(5, 34, 2.6, STROKE) + circle(43, 34, 2.6, STROKE) + path("M24 23 L24 30 M20.5 26.5 L24 30 L27.5 26.5", BLUE[1], 2.4)
