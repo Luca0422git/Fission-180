@@ -100,6 +100,20 @@ def amplitude(name, points):
     return ["*AMPLITUDE,NAME=%s" % name] + rows
 
 
+def amplitudes(text):
+    """{name: points} of the *AMPLITUDE cards of a CalculiX input."""
+    out, rows = {}, None
+    for line in (text or "").splitlines():
+        if line.startswith("*"):
+            rows = None
+            if line.upper().startswith("*AMPLITUDE,NAME="):
+                rows = out.setdefault(line.split("=", 1)[1].strip(), [])
+        elif rows is not None and line.strip():
+            time, share = line.split(",")[:2]
+            rows.append((float(time), float(share)))
+    return out
+
+
 def time_points(name, times):
     """*TIME POINTS: the solver stops exactly there, and writes its results there."""
     return ["*TIME POINTS,NAME=%s" % name] + ["%.13g" % t for t in times if t > 0]
@@ -261,6 +275,8 @@ def table_problem(name, props, table):
         return "%s: the table starts at plastic strain 0, with the stress where yielding begins." % name
     if any(b[1] <= a[1] for a, b in zip(rows, rows[1:])):
         return "%s: the plastic strain goes up from row to row." % name
+    if any(b[0] < a[0] for a, b in zip(rows, rows[1:])):
+        return "%s: the stress in the table never falls (this study cannot follow a part that tears)." % name
     return ""
 
 
@@ -321,8 +337,16 @@ MOST_INCREMENTS = 10000
 # *CONTROLS of a second try: CalculiX's own limits on what is left over (0.5 % and 1 %) made wider.
 # Measured on a strip rolled up by a moment: it then follows 145 instead of 97 degrees, and what it
 # finds is as close to the formula as before (0.02 %)
+# The first try's: a tenth of CalculiX's own limit on the forces left over (with 0.5 % a strip's first
+# step was 0.7 % off, with this 0.04 %, at no more work), and steps that may grow after 7 rounds in
+# place of 4, to twice in place of one and a half times their size (a strip rolled up: 238 rounds for 340)
+CLOSER = (
+    "*CONTROLS,PARAMETERS=FIELD\n0.0005,0.01\n"
+    "*CONTROLS,PARAMETERS=TIME INCREMENTATION\n6,10,9,16,14,7,,6\n0.25,0.5,0.75,0.85,,,2.0\n"
+)
 WIDER = "*CONTROLS,PARAMETERS=FIELD\n0.02,0.05\n"
-OUTPUT = "TIME POINTS=SFTIMES"
+TIMES = "SFTIMES"  # the *TIME POINTS of the results
+OUTPUT = "TIME POINTS=" + TIMES
 
 
 def static_step(times, large=True, inner="", wider=False, most=None, plastic=True, contact=False):
@@ -335,7 +359,7 @@ def static_step(times, large=True, inner="", wider=False, most=None, plastic=Tru
     first = min(FIRST_SHARE * end, min(gaps), most)
     out = "*STEP%s,INC=%d\n*STATIC\n" % (",NLGEOM" if large else "", MOST_INCREMENTS)
     out += "%.13g,%.13g,%.13g,%.13g\n" % (first, end, SMALLEST * end, most)
-    out += (WIDER if wider else "") + inner
+    out += (WIDER if wider else CLOSER) + inner
     out += "*NODE FILE,%s\nU,RF\n*EL FILE,%s\nS,E%s\n" % (OUTPUT, OUTPUT, ",PEEQ" if plastic else "")
     if contact:
         out += "*CONTACT FILE,%s\nCDIS,CSTR\n" % OUTPUT
@@ -357,6 +381,12 @@ def progress(sta):
         except ValueError:
             continue
     return time, count
+
+
+def gave_up(output):
+    """Whether the solver stopped because it found no balance (not for a fault in its input)."""
+    low = (output or "").lower()
+    return any(word in low for word in ("increment size smaller", "too many cutbacks", "divergence"))
 
 
 def kept_moments(found, times, reached):

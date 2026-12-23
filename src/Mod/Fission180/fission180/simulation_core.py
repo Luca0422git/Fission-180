@@ -35,6 +35,10 @@ STUDY_TYPES = (
     ("electronics_cooling", "Electronics Cooling", False),
     ("injection_molding", "Injection Molding", False),
 )
+MESH_NOT_TOLD = (
+    "The mesh does not say which elements are %s's: a study whose bodies behave differently needs the "
+    "mesher Gmsh."
+)
 NOT_AVAILABLE = "Fission 180 does not solve studies of this type yet."
 
 
@@ -116,6 +120,11 @@ DEFAULT_SETTINGS = {
     "start_temperature": 20.0,
     "duration": 600.0,
     "moments": 20,
+    # Nonlinear Static Stress (simulation_nonlinear_core.py): Fusion's Number of Steps; how the loads
+    # come on over them ("ramp", "unload" or "table": [[time 0..1, share of the load], ...])
+    "steps": 10,
+    "load_curve": "ramp",
+    "load_table": [[0.0, 0.0], [0.5, 1.0], [1.0, 0.0]],
 }
 ABSOLUTE_ZERO = -273.15  # °C
 STEFAN_BOLTZMANN = 5.670374419e-11  # mW/(mm2 K4): W/(m2 K4) x 1e-3
@@ -207,6 +216,12 @@ def settings(data=None):
         out["shake_direction"] = list(DEFAULT_SETTINGS["shake_direction"])
     out["duration"] = min(max(float(out["duration"]), 0.01), 1e9)
     out["moments"] = min(max(int(out["moments"]), 2), 100)
+    out["steps"] = min(max(int(out["steps"]), 1), 1000)
+    if out["load_curve"] not in ("ramp", "unload", "table"):
+        out["load_curve"] = DEFAULT_SETTINGS["load_curve"]
+    rows = out["load_table"]
+    if not all(isinstance(r, (list, tuple)) and len(r) == 2 and all(map(_number_ok, r)) for r in rows):
+        out["load_table"] = [list(r) for r in DEFAULT_SETTINGS["load_table"]]
     return out
 
 
@@ -1121,6 +1136,8 @@ HEAT_RESULTS = (
     ("heat_flux_z", "Heat Flux: Z", "kW/m²"),
     ("gradient", "Thermal Gradient", "°C/mm"),
 )
+# Of the studies that follow a model step by step: how far the material has stretched for good
+STEP_RESULTS = (("plastic_strain", "Strain: Equivalent Plastic", ""),)
 SAFETY_CAP = 15.0  # Fusion shows the safety factor capped at 15 (research 5.4)
 
 # Fusion's deformation scale (research 5.6): (key, name, multiple of "Adjusted"); Adjusted draws
@@ -1151,14 +1168,14 @@ def deformation_factor(key, max_displacement, diagonal):
 
 
 def result_title(key):
-    for k, title, _unit in RESULTS + MODE_RESULTS + HEAT_RESULTS:
+    for k, title, _unit in RESULTS + MODE_RESULTS + HEAT_RESULTS + STEP_RESULTS:
         if k == key:
             return title
     return key
 
 
 def result_unit(key):
-    for k, _title, unit in RESULTS + MODE_RESULTS + HEAT_RESULTS:
+    for k, _title, unit in RESULTS + MODE_RESULTS + HEAT_RESULTS + STEP_RESULTS:
         if k == key:
             return unit
     return ""
@@ -1708,9 +1725,9 @@ def _keyword(line):
     return parts[0].upper(), params
 
 
-def inp_loads_at(text, wanted):
+def inp_loads_at(text, wanted, amplitude=None):
     """{node: [fx, fy, fz]} of the loads of a CalculiX input (`text`) that act right at the
-    nodes `wanted`: *CLOAD lines, pressures on element faces (*DLOAD Pn) and gravity (*DLOAD
+    nodes `wanted` (`amplitude`: only of the cards that name this one): *CLOAD lines, pressures on element faces (*DLOAD Pn) and gravity (*DLOAD
     GRAV, each element with its section's *DENSITY), as consistent nodal loads of the C3D4 /
     C3D10 elements, the way CalculiX applies them."""
     wanted = set(wanted)
@@ -1734,6 +1751,9 @@ def inp_loads_at(text, wanted):
                 )
             continue
         fields = [f.strip() for f in line.split(",")]
+        if keyword in ("CLOAD", "DLOAD") and amplitude is not None:
+            if params.get("AMPLITUDE", "").upper() != amplitude.upper():
+                continue
         if keyword == "NODE":
             if len(fields) >= 4:
                 nodes[int(fields[0])] = (float(fields[1]), float(fields[2]), float(fields[3]))

@@ -13,6 +13,7 @@ Units: mm, N, MPa, tonnes, seconds."""
 import math
 
 from . import simulation_core as core
+from . import simulation_nonlinear_core as nl
 
 fmt = core.fmt
 
@@ -31,6 +32,7 @@ MOST_MODES = 100
 # fingerprint while they are at them (a study solved before they existed is not out of date).
 NEW_SETTINGS = ("modes", "preload", "frequency_min", "frequency_max", "stress_free")
 NEW_SETTINGS += ("over_time", "start_temperature", "duration", "moments")
+NEW_SETTINGS += ("steps", "load_curve", "load_table")
 NEW_SETTINGS += ("shake", "shake_hz", "damping", "shake_by", "shake_g", "shake_direction")
 
 
@@ -51,7 +53,7 @@ def has_heat(kind):
 
 def has_safety(kind):
     """Whether a study of this type is judged by a safety factor (it finds stresses)."""
-    return kind in (STATIC, "thermal_stress")
+    return kind in (STATIC, "thermal_stress") or nl.stepped(kind)
 
 
 def mode_count(kind, opts):
@@ -129,6 +131,8 @@ def next_step(kind, held, pushed, heated):
         if not heated:
             return "Next: LOADS > Thermal Loads, to click what is hot, cold or cooled by air."
         return "Ready: SOLVE finds the temperatures and the stress they cause."
+    if nl.stepped(kind) and held and pushed:
+        return "Ready: SOLVE puts the loads on step by step and follows how the parts move."
     if kind == "buckling" and held and pushed:
         return "Ready: SOLVE works out how many times these loads it carries."
     return core.next_step(held, pushed)
@@ -163,6 +167,11 @@ def no_adaptive(kind, over_time=False):
         return (
             "Adaptive refinement is not for Structural Buckling studies. Make the Average Element Size "
             "smaller and compare the load factors."
+        )
+    if nl.stepped(kind):
+        return (
+            "Adaptive refinement is not for a study that is solved step by step. Make the Average Element "
+            "Size smaller and compare the results."
         )
     if over_time:
         return (
@@ -244,6 +253,8 @@ def results_of(kind):
         return core.HEAT_RESULTS
     if kind == "thermal_stress":
         return core.RESULTS + core.HEAT_RESULTS
+    if nl.stepped(kind):
+        return core.RESULTS + core.STEP_RESULTS
     return core.RESULTS
 
 
@@ -262,6 +273,8 @@ def default_result(kind):
         return "displacement"
     if kind in MODE_STUDIES:
         return "mode"
+    if nl.stepped(kind):
+        return "displacement"
     return "temperature" if kind == "thermal" else "safety"
 
 
@@ -383,6 +396,7 @@ LIMITS_OF = {
         "(for a print tick 3D-printed in Study Materials). Results are a guide, not a guarantee."
     ),
 }
+LIMITS_OF.update(nl.LIMITS)
 USUAL_MARGIN = 3.0  # load factor: a usual margin against buckling
 
 

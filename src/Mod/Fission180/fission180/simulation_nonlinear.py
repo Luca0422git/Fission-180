@@ -1,0 +1,776 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Nonlinear Static Stress in a solve (simulation.Job): the load comes on in steps, and every moment
+that is kept is a result set of its own ("t4") on the mesh they share, as Heat over Time's are. The
+rules and the sentences are in simulation_nonlinear_core.py; spec: docs/fission180/dev/briefs/track-h.md.
+
+What a small-movement solve writes as equations in the directions of the start is wrong once a face
+turns, so here such a face is one stiff piece (*RIGID BODY) with a middle that moves and turns:
+- a Pin's face turns about its axis; what a Remote constraint holds, moves and turns with its point;
+- a Moment turns its face however far it went (forces that keep their direction would push less and
+  less; measured: 70 % off after a quarter turn); a Remote Force pulls at its point.
+
+When the solver stops before the end, the solve is tried once more with shorter steps and wider limits
+on what may be left over; if it stops again, the study keeps what it reached and says so."""
+
+import os
+import time
+
+from . import simulation_core as core
+from . import simulation_io as sio
+from . import simulation_nonlinear_core as nl
+from . import simulation_studies as studies
+from . import simulation_studies_core as rules
+
+SimulationError = core.SimulationError
+WATCH_SECONDS = 0.5
+OWN_SHARE = 0.5  # of a face's nodes that nothing else holds, for it to move as one stiff piece
+FINER = 4  # the second try stops at so many times as many moments
+STUDY_CURVE = "SFSTUDY"  # the amplitude of everything without a curve of its own
+
+
+NO_START = (
+    "The solver found no balance even for a small part of the load. Usually a body can still move or spin "
+    "freely: hold every body in X, Y and Z. Or the load is far too big: try a hundredth of it."
+)
+FACE_STIFF = "The face of %s moves and turns as one stiff piece: it does not bend or stretch itself."
+KEEPS_DIRECTION = (
+    "%s is put on as forces that keep their direction, because most of its face is held or turned by "
+    "something else too, or because each of its faces is pushed by itself: once a face turns more than "
+    "about 10 degrees they push less than it says."
+)
+PRINTED = "%s is set as 3D-printed: this study takes solid material only (Study Materials)."
+# What is carried by equations or beams in the directions of the start
+LEFT_OUT = ("rigid_connector", "bolt_connector")
+TURNS_WRONG = (
+    "a %s cannot be in this study yet: it keeps the directions of the start, which is wrong once parts "
+    "turn. Suppress it."
+)
+
+
+# -- the study's data ------------------------------------------------------------------------------
+def choice_of(study, body, data=None):
+    """What the person chose for a body's behaviour: {"model", "numbers", "table"}, {} for "from the
+    material"."""
+    data = data if data is not None else studies._sim().study_data(study)
+    found = (data.get("behaviours") or {}).get(body.Name)
+    return dict(found) if isinstance(found, dict) else {}
+
+
+def set_choice(study, body, choice):
+    """Choose what a body's material does in this study; None: from its material again."""
+    sim = studies._sim()
+    data = sim.study_data(study)
+    rows = dict(data.get("behaviours") or {})
+    if not choice or choice.get("model", "auto") == "auto":
+        rows.pop(body.Name, None)
+    else:
+        name, props, _source = sim.study_material(study, body)
+        wrong = nl.material_problem(name, props, choice)
+        if wrong:
+            raise SimulationError(wrong)
+        rows[body.Name] = {k: v for k, v in choice.items() if k in ("model", "numbers", "table") and v}
+    data.pop("behaviours", None)
+    if rows:
+        data["behaviours"] = rows
+    sim._save(study, sim.STUDY_PROP, data)
+
+
+def behaviour_of(study, body):
+    sim = studies._sim()
+    name, props, _source = sim.study_material(study, body)
+    wrong = nl.material_problem(name, props, choice_of(study, body))
+    if wrong:
+        raise SimulationError(wrong)
+    return nl.behaviour(name, props, choice_of(study, body))
+
+
+def item_curve(item):
+    """The load curve of an item of its own (points), None when it follows the study's."""
+    points = studies._sim().item_data(item).get("curve")
+    if nl.curve_problem(points or ()):
+        return None
+    return tuple((float(t), float(m)) for t, m in points) if points else None
+
+
+def set_item_curve(item, points):
+    """Give a load or a Prescribed Displacement a curve of its own; None: the study's."""
+    sim = studies._sim()
+    data = sim.item_data(item)
+    data.pop("curve", None)
+    if points:
+        wrong = nl.curve_problem(points, end_of(sim.study_of(item)))
+        if wrong:
+            raise SimulationError(wrong)
+        data["curve"] = [[float(t), float(m)] for t, m in points]
+    sim._save(item, sim.ITEM_PROP, data)
+
+
+def end_of(study):
+    """When the study's last step ends."""
+    return 1.0
+
+
+def study_curve(study, opts=None):
+    opts = opts or studies._sim().settings(study)
+    return nl.curve_points(opts["load_curve"], opts["load_table"])
+
+
+class Steps(studies.Side):
+    """The moments of a study that follows its model step by step."""
+
+    def __init__(self, job):
+        super().__init__(job)
+        self.opts = studies._sim().settings(job.study)
+        self.end = end_of(job.study)
+        self.curve = study_curve(job.study, self.opts)
+        self.tries = []  # [(input name, the times it keeps, time reached)]
+        self._looked = 0.0
+        self._fresh()
+
+    def _fresh(self):
+        self.curves = {}  # item label -> (amplitude name, points)
+        self.groups = []  # [(amplitude name, points, {node: force})]
+        self.moved = {}  # (node, dof) -> item label
+        self.later = []  # constraints that become stiff pieces once the others are known
+        self.stiff = set()  # the nodes of stiff pieces
+        self.pins = {}  # node set of a pin's middle -> its label
+        self.lines = []  # *RIGID BODY and what holds it
+        self.next = None  # number of the next node that is only the solver's
+        self.fields = None
+        self.reached = 0.0
+
+    def begin(self):
+        super().begin()
+        self.tries = []
+        self._fresh()
+
+    def note(self, text):
+        if text and text not in self.job.notes:
+            self.job.notes.append(text)
+
+    # -- the input: asked by simulation._solver_cards
+    def takes(self, item):
+        """The constraints written here (stiffen), after all the others."""
+        data = studies._sim().item_data(item)
+        opts = core.options("constraint", data["kind"], data["options"])
+        # (a Pin held along its axis only: a plane, right however far it moves)
+        if data["kind"] != "remote" and not (data["kind"] == "pin" and opts["radial"]):
+            return False
+        self.later.append(item)
+        return True
+
+    def _new_nodes(self, mesh, point, count):
+        if self.next is None:
+            self.next = max(mesh.plain.nodes) + 1
+        made = list(range(self.next, self.next + count))
+        self.next += count
+        self.lines += ["*NODE"] + ["%d,%.13g,%.13g,%.13g" % ((n,) + tuple(point)) for n in made]
+        return made
+
+    def _rigid(self, mesh, nodes, point):
+        """(middle, turn): the two nodes that move and turn `nodes` as one stiff piece."""
+        middle, turn = self._new_nodes(mesh, point, 2)
+        name = "SFSTIFF%d" % middle
+        self.lines.append("*NSET,NSET=%s" % name)
+        ordered = sorted(nodes)
+        for k in range(0, len(ordered), 16):
+            self.lines.append(",".join(str(n) for n in ordered[k : k + 16]))
+        self.lines.append("*RIGID BODY,NSET=%s,REF NODE=%d,ROT NODE=%d" % (name, middle, turn))
+        self.stiff |= set(nodes)
+        return middle, turn
+
+    @staticmethod
+    def _across(axis):
+        """Two directions square to `axis` and to each other."""
+        k = min(range(3), key=lambda i: abs(axis[i]))
+        a = [0.0, 0.0, 0.0]
+        a[k] = 1.0
+        dot = sum(p * q for p, q in zip(a, axis))
+        u = core.unit_vector([p - dot * q for p, q in zip(a, axis)])
+        v = (
+            axis[1] * u[2] - axis[2] * u[1],
+            axis[2] * u[0] - axis[0] * u[2],
+            axis[0] * u[1] - axis[1] * u[0],
+        )
+        return u, v
+
+    def _hold(self, node, directions):
+        """Cards that keep `node` from moving along these directions."""
+        whole = [k for k in range(3) if all(abs(d[k]) < 1e-9 for d in directions)]
+        if len(directions) == 3 or len(whole) == 3 - len(directions):
+            for k in range(3):
+                if k not in whole:
+                    self.lines += ["*BOUNDARY", "%d,%d,%d" % (node, k + 1, k + 1)]
+            return
+        used = set()
+        for d in directions:
+            order = sorted((k for k in range(3) if k not in used), key=lambda k: -abs(d[k]))
+            used.add(order[0])
+            terms = [(node, order[0] + 1, d[order[0]])]
+            terms += [
+                (node, k + 1, d[k]) for k in range(3) if k != order[0] and abs(d[k]) > 1e-12
+            ]
+            self.lines += sio._equation(terms)
+
+    def stiffen(self, model, mesh, subs, held):
+        """held: the nodes the other constraints hold (one on a shared edge stays theirs)."""
+        sim = studies._sim()
+        self.busy = set(held)
+        for item in self.later:
+            data = sim.item_data(item)
+            opts = core.options("constraint", data["kind"], data["options"])
+            faces = [s for s in subs[item.Name] if s.startswith("Face")]
+            if data["kind"] == "remote":
+                self._remote(item, opts, self._own_nodes(item, model, mesh, faces), mesh)
+                continue
+            for group, centre, axis in self._around(model, mesh, faces):
+                self._pin(item, opts, self._own_nodes(item, model, mesh, group), mesh, centre, axis)
+
+    def _own_nodes(self, item, model, mesh, faces):
+        nodes = set()
+        for sub in faces:
+            nodes.update(mesh.nodes_of(model, sub))
+        nodes -= self.busy | self.stiff
+        if len(nodes) < 3:
+            raise SimulationError(
+                "%s found no mesh nodes of its own to hold: make the mesh finer there, or take away what "
+                "else holds that face." % item.Label
+            )
+        return nodes
+
+    def _around(self, model, mesh, faces):
+        """[([faces], point on the axis, axis)] of a Pin's faces: the parts of one bore together, two
+        lugs on one axis each by itself (they may turn apart)."""
+        sim, out = studies._sim(), []
+        for sub in faces:
+            centre, axis, _sign = sim._cylinder_frame(sim._model_element(model, sub))
+            nodes = set(mesh.nodes_of(model, sub))
+            for row in out:
+                to = [centre[k] - row[1][k] for k in range(3)]
+                along = sum(to[k] * row[2][k] for k in range(3))
+                aside = sum((to[k] - along * row[2][k]) ** 2 for k in range(3)) ** 0.5
+                turned = abs(abs(sum(axis[k] * row[2][k] for k in range(3))) - 1.0)
+                if nodes & row[3] and aside < 1e-4 and turned < 1e-9:
+                    row[0].append(sub)
+                    row[3].update(nodes)
+                    break
+            else:
+                out.append([[sub], centre, axis, nodes])
+        return [row[:3] for row in out]
+
+    def _held_middle(self, item, middle):
+        name = "SFPIN%d" % middle
+        self.lines += ["*NSET,NSET=%s" % name, "%d" % middle]
+        self.pins[name] = item.Label
+
+    def _pin(self, item, opts, nodes, mesh, centre, axis):
+        points = [mesh.point(n) for n in nodes]
+        along = [sum((p[k] - centre[k]) * axis[k] for k in range(3)) for p in points]
+        mean = (min(along) + max(along)) / 2.0
+        middle, turn = self._rigid(mesh, nodes, [centre[k] + mean * axis[k] for k in range(3)])
+        across = list(self._across(axis))
+        self._hold(middle, across + [axis] if opts["axial"] else across)
+        self._hold(turn, across + [axis] if opts["tangential"] else across)
+        self._held_middle(item, middle)
+
+    def _remote(self, item, opts, nodes, mesh):
+        middle, turn = self._rigid(mesh, nodes, opts["point"])
+        for node, names in ((middle, ("x", "y", "z")), (turn, ("rx", "ry", "rz"))):
+            for k, name in enumerate(names):
+                if opts[name]:
+                    self.lines += ["*BOUNDARY", "%d,%d,%d" % (node, k + 1, k + 1)]
+        self._held_middle(item, middle)
+        self.note(FACE_STIFF % item.Label)
+
+    def forces(self, item, model, mesh, subs):
+        """A moment, or a force from a point away from the part, on a face that moves as one stiff
+        piece."""
+        sim = studies._sim()
+        kind = sim.item_data(item)["kind"]
+        if kind not in ("moment", "remote_moment", "remote_force"):
+            return None
+        opts = sim.current_options(item)
+        faces = [s for s in subs if s.startswith("Face")]
+        nodes = set()
+        for sub in faces:
+            nodes.update(mesh.nodes_of(model, sub))
+        # (what else holds a corner or an edge of the face keeps it: the rest of the face moves as one)
+        own = nodes - self.busy - self.stiff
+        if (opts.get("per_entity") and len(faces) > 1) or len(own) < max(OWN_SHARE * len(nodes), 3):
+            self.note(KEEPS_DIRECTION % item.Label)
+            return None
+        size = float(opts["magnitude"]) * (-1.0 if opts.get("flip") else 1.0)
+        if opts.get("direction") == "normal":
+            face = sim._model_element(model, faces[0])
+            if not sim._flat(face):
+                raise SimulationError("%s: Moment %s" % (item.Label, core.NORMAL_NEEDS_FLAT))
+            n = face.normalAt(*sim._middle_uv(face))
+            axis = core.unit_vector((n.x, n.y, n.z))
+        else:
+            axis = core.unit_vector(opts.get("vector") or [0, 0, 1])
+        if kind == "remote_force":
+            point = opts["point"]
+        else:
+            points = [mesh.point(n) for n in nodes]
+            point = [sum(p[k] for p in points) / len(points) for k in range(3)]
+        middle, turn = self._rigid(mesh, own, point)
+        self.note(FACE_STIFF % item.Label)
+        return {middle if kind == "remote_force" else turn: [size * c for c in axis]}
+
+    def cards(self, cards):
+        sim, job = studies._sim(), self.job
+        case = job._cases[job._case_index]
+        self.curves = {}
+        self.groups = []
+        for item in sim.items(job.study, case=case):
+            points = item_curve(item)
+            if points and not item.Suppressed:
+                self.curves[item.Label] = ("SFCURVE%d" % (len(self.curves) + 1), points)
+        by_item = cards.get("loads_by") or {}
+        for label, forces in by_item.items():
+            self.groups.append(self.curve_of(label) + (forces,))
+        self.moved = cards.get("moved") or {}
+        cards["model"] += self.lines
+        # (what the static study prints at its end is not asked for: the forces come with every moment)
+        cards["print"] = []
+        for name in self.pins:
+            cards["print"] += ["*NODE PRINT,NSET=%s,%s,TOTALS=ONLY" % (name, nl.OUTPUT), "RF"]
+        cards["stiff"] = self.stiff
+        self.held = cards.get("held") or {}
+        self.behaviours, self.materials, found = {}, [], {}
+        for index, body in enumerate(job._owners, 1):
+            name, props, _source = sim.study_material(job.study, body)
+            made = self.behaviours[body.Name] = behaviour_of(job.study, body)
+            self.note(made["said"])
+            key = (name, props.get("density"), made["cards"])
+            found.setdefault(key, (props, []))[1].append(index)
+        for (name, density, text), (props, solids) in found.items():
+            elements = None
+            if len(found) > 1:  # (two bodies of one steel can behave differently here)
+                elements = []
+                for index in solids:
+                    elements += sim._volumes_of_solid(
+                        job._plain, job._mesh.FemMesh, job._model_shape, index
+                    )
+                if not elements:
+                    raise SimulationError(core.MESH_NOT_TOLD % name)
+            density = float(density if density and density > 0 else 1000.0)
+            row = (name, float(props["youngs_mpa"]), float(props["poisson"]), density, elements)
+            self.materials.append((row, text + "*DENSITY\n%.13g\n" % (density * 1e-12)))
+
+    def curve_of(self, label):
+        return self.curves.get(label, (STUDY_CURVE, self.curve))
+
+    def times(self, count):
+        points = [self.curve] + [p for _n, p in self.curves.values()]
+        return nl.result_times(count, points, self.end)
+
+    # -- the input, in the background
+    def write(self, path, plain, materials, faces, gravity, extra):
+        self.kept = self.shown = self.times(self.opts["steps"])
+        self._given = (plain, faces, gravity, extra)
+        self._write(path)
+
+    def _write(self, path):
+        plain, faces, gravity, extra = self._given
+        cards = {id(row): text for row, text in self.materials}
+        extra = dict(extra, material=lambda row: cards[id(row)])
+        extra["write_steps"] = lambda f: self._steps(f, faces, gravity, extra)
+        rows = [row for row, _text in self.materials]
+        sio.write_input(path, plain, rows, faces, gravity, extra, self.job._cancelled_check)
+
+    def _steps(self, f, faces, gravity, extra):
+        groups = list(self.groups)
+        whole = {n: list(v) for n, v in (extra.get("loads") or {}).items()}
+        for _name, _points, forces in groups:
+            for node, force in forces.items():
+                acc = whole.setdefault(node, [0.0, 0.0, 0.0])
+                for k in range(3):
+                    acc[k] -= force[k]
+        size = max([abs(c) for v in (extra.get("loads") or {}).values() for c in v] + [0.0])
+        rest = {n: v for n, v in whole.items() if max(abs(c) for c in v) > 1e-9 * size}
+        if rest:  # (a part that turns: along the study's curve)
+            groups.append((STUDY_CURVE, self.curve, rest))
+        lines = nl.amplitude(STUDY_CURVE, self.curve)
+        for name, points in self.curves.values():
+            lines += nl.amplitude(name, points)
+        before, loads = nl.load_cards(groups)
+        lines += before + nl.time_points(nl.TIMES, self.kept)
+        f.write("\n".join(lines) + "\n")
+        inner = []
+        spc = extra.get("spc") or {}
+        still = {n: {d: v for d, v in row.items() if not v} for n, row in spc.items()}
+        still = {n: row for n, row in still.items() if row}
+        if still:
+            inner += ["*BOUNDARY"] + core.inp_boundaries(still)
+        by_curve = {}
+        for node, row in spc.items():
+            for dof, value in row.items():
+                if value:
+                    name = self.curve_of(self.moved.get((node, dof)))[0]
+                    by_curve.setdefault(name, {}).setdefault(node, {})[dof] = value
+        for name, rows in by_curve.items():
+            inner += ["*BOUNDARY,AMPLITUDE=%s" % name] + core.inp_boundaries(rows)
+        inner += loads
+        for label, value, rows in faces:
+            if rows:
+                inner.append("*DLOAD,AMPLITUDE=%s" % self.curve_of(label)[0])
+                inner += ["%d,P%d,%.13g" % (v, n, value) for v, n in rows]
+        if gravity is not None:
+            g, (dx, dy, dz) = gravity
+            inner.append("*DLOAD,AMPLITUDE=%s" % STUDY_CURVE)
+            inner.append("Eall,GRAV,%.13g,%.13g,%.13g,%.13g" % (float(g), dx, dy, dz))
+        inner.append(extra.get("print", "").rstrip("\n"))
+        text = "\n".join(line for line in inner if line) + "\n"
+        f.write(
+            nl.static_step(
+                self.kept,
+                True,
+                text,
+                bool(self.tries),
+                plastic=any(b["yield"] for b in self.behaviours.values()),
+                contact=bool(extra.get("contact_output")),
+            )
+        )
+
+    # -- while it solves
+    def _sta(self):
+        try:
+            with open(self.base(self.job._input + ".sta"), encoding="utf-8") as handle:
+                return nl.progress(handle.read())
+        except OSError:
+            return 0.0, 0
+
+    def watch(self):
+        now = time.time()
+        if now - self._looked < WATCH_SECONDS:
+            return
+        self._looked = now
+        reached, count = self._sta()
+        if count:
+            self.job.message = "Step by step: %s of the way, %d steps done%s" % (
+                nl.share_text(reached / self.end),
+                count,
+                " (second try, with shorter steps)" if self.tries else "",
+            )
+
+    # -- the results
+    def solved(self):
+        job = self.job
+        reached, _count = self._sta()
+        if reached < self.end * (1 - 1e-6):
+            if not reached and not self.tries and not nl.gave_up(job._output):
+                return self.failed()  # (it never came to solving)
+            self.tries.append((job._input, self.kept, reached))
+            if len(self.tries) == 1:
+                self.kept = self.times(min(FINER * self.opts["steps"], nl.MOST_RESULTS))
+                self.run(job._input + "B", job.message, self._write)
+                return True
+            job._input, self.kept, reached = max(self.tries, key=lambda row: row[2])
+            if not reached:
+                raise SimulationError(NO_START)
+        self.reached = min(reached, self.end)
+        job._background_call(self._read, "results")
+        job.message = "Reading the results"
+        return True
+
+    def _read(self):
+        import numpy as np
+
+        job, plain = self.job, self.job._plain
+        times = []
+        blocks = sio.read_fields(
+            self.base(job._input + ".frd"),
+            ("DISP", "STRESS", "TOSTRAIN", "PE", "FORC", "CONTACT"),
+            job._cancelled_check,
+            times,
+        )
+        found = {}  # time -> {name: (ids, values)}
+        for (name, _step, ids, values), t in zip(blocks, times):
+            found.setdefault(t, {}).setdefault(name, (ids, values))
+        stamps = sorted(found)
+        used = set()
+        for nodes in plain.volumes.values():
+            used.update(nodes)
+        self.fields, self.node_ids = [], []
+        moments = nl.kept_moments(stamps, self.kept, self.reached)
+        if len(self.kept) > len(self.shown):
+            # (the times asked for, and the last one it came to)
+            asked = [t for _k, t in moments if any(abs(t - s) < 1e-9 * self.end for s in self.shown)]
+            moments = [(k, t) for k, t in moments if t in asked or t == moments[-1][1]]
+        for k, t in moments:
+            tables = found[stamps[k]]
+            if "DISP" not in tables or "STRESS" not in tables:
+                continue
+            ids, values = tables["DISP"]
+            keep = [i for i, n in enumerate(ids) if n in used]
+            if not self.node_ids:
+                self.node_ids = [ids[i] for i in keep]
+            at = {n: i for i, n in enumerate(self.node_ids)}
+            row = {"seconds": t, "displacement": values[keep][:, :3]}
+            for name, key, width in (("STRESS", "stress", 6), ("TOSTRAIN", "strain", 6), ("PE", "plastic", 1)):
+                table = np.zeros((len(self.node_ids), width))
+                if name in tables:
+                    n_ids, n_values = tables[name]
+                    where = [(at[n], i) for i, n in enumerate(n_ids) if n in at]
+                    if where:
+                        to, frm = zip(*where)
+                        table[list(to)] = n_values[list(frm)][:, :width]
+                row[key] = table
+            if not np.isfinite(row["displacement"]).all():
+                continue
+            row["forces"] = tables.get("FORC")
+            row["contact"] = tables.get("CONTACT")
+            self.fields.append(row)
+        if not self.fields:
+            wrong = SimulationError(NO_START)
+            wrong.whole = True
+            raise wrong
+        self.pin_forces = nl.reactions_over(self.text())
+        self._applied()
+        self.ready = True
+
+    def _applied(self):
+        """[(curve, {node: force})] of the loads that act right at held nodes: the solver's force there
+        is the reaction plus those."""
+        with open(self.base(self.job._input + ".inp"), encoding="utf-8", errors="replace") as f:
+            text = f.read()
+        self.at_held = [
+            (points, core.inp_loads_at(text, set(self.held), name))
+            for name, points in nl.amplitudes(text).items()
+        ]
+
+    def _reactions(self, row):
+        """{constraint label: {"x", "y", "z", "total"}} at a moment."""
+        t = row["seconds"]
+        out = {}
+        if row["forces"] is not None and self.held:
+            ids, values = row["forces"]
+            forces = {n: values[i][:3].tolist() for i, n in enumerate(ids) if n in self.held}
+            applied = {}
+            for points, table in self.at_held:
+                share = nl.share_at(points, t)
+                for node, force in table.items():
+                    acc = applied.setdefault(node, [0.0, 0.0, 0.0])
+                    for k in range(3):
+                        acc[k] += share * force[k]
+            split = core.split_reactions(forces, applied, self.held, self.job._equation_nodes, {})
+            for label, (x, y, z) in split.items():
+                out[label] = [x, y, z]
+        for name, label in self.pins.items():
+            near = [f for when, f in self.pin_forces.get(name, ()) if abs(when - t) < 1e-5 * self.end]
+            if near:
+                acc = out.setdefault(label, [0.0, 0.0, 0.0])
+                for k in range(3):
+                    acc[k] += near[0][k]
+        return {
+            label: {"x": v[0], "y": v[1], "z": v[2], "total": sum(c * c for c in v) ** 0.5}
+            for label, v in out.items()
+        }
+
+    def _strengths(self):
+        """{basis: strength per node}: as Static Stress' safety factor takes them."""
+        import numpy as np
+
+        job, sim = self.job, studies._sim()
+        data = sim.study_data(job.study)
+        at = {n: k for k, n in enumerate(self.node_ids)}
+        out = {b: np.full(len(self.node_ids), np.nan) for b in core.SAFETY_BASES}
+        for index, body in enumerate(job._owners, 1):
+            basis = sim.body_basis(job.study, body, data)
+            _name, props, _source = sim.study_material(job.study, body)
+            made = self.behaviours[body.Name]
+            strength = core.strength(props, basis)
+            if basis == "yield" and made["yield"]:
+                strength = made["yield"]
+            if strength is None or made["model"] in nl.RUBBER_MODELS:
+                continue
+            nodes = job._solid_nodes.get(index)
+            if nodes is None:
+                nodes = self.node_ids if len(job._owners) == 1 else ()
+            rows = np.array([at[n] for n in nodes if n in at], dtype=np.int64)
+            if rows.size:
+                out[basis][rows] = np.fmin(out[basis][rows], strength)
+        return out
+
+    def columns_of(self, row, strengths):
+        """({result property: values}, {result key: values}) of a moment."""
+        import numpy as np
+
+        sim = studies._sim()
+        s, e, d = row["stress"], row["strain"], row["displacement"]
+        # (the file has XX YY ZZ XY YZ ZX; FreeCAD's objects XX YY ZZ XY XZ YZ)
+        order = [0, 1, 2, 3, 5, 4]
+        s, e = s[:, order], e[:, order]
+        vm, big, _mid, small, _shear = sio._of_stress(s)
+        safety = np.fmin(
+            sim._safety_array(vm, strengths["yield"], core.SAFETY_CAP),
+            sim._safety_array(np.maximum(big, -small), strengths["ultimate"], core.SAFETY_CAP),
+        )
+        lengths = np.sqrt((d * d).sum(axis=1))
+        plastic = np.maximum(row["plastic"][:, 0], 0.0)
+        strain = sio.equivalent_strain(e)
+        # (the strain's components are left out: a moment is a result set of its own, and there are many)
+        props = {"vonMises": vm, "PrincipalMax": big, "PrincipalMin": small, "UserDefined": safety}
+        props.update({"Peeq": plastic, sim.STRAIN_PROP: strain})
+        for k, name in enumerate(("XX", "YY", "ZZ", "XY", "XZ", "YZ")):
+            props["NodeStress" + name] = s[:, k]
+        keys = {
+            "safety": safety,
+            "von_mises": vm,
+            "principal_1": big,
+            "principal_3": small,
+            "sxx": s[:, 0],
+            "syy": s[:, 1],
+            "szz": s[:, 2],
+            "sxy": s[:, 3],
+            "syz": s[:, 5],
+            "szx": s[:, 4],
+            "displacement": lengths,
+            "dx": d[:, 0],
+            "dy": d[:, 1],
+            "dz": d[:, 2],
+            "strain": strain,
+            "plastic_strain": plastic,
+        }
+        if self._touches:
+            pressure = np.zeros(len(self.node_ids))
+            if row["contact"] is not None:
+                at = self._at
+                ids, values = row["contact"]
+                for i, n in enumerate(ids):
+                    if n in at and values.shape[1] >= 4:
+                        pressure[at[n]] = max(values[i][3], 0.0)
+            props[sim.CONTACT_PRESSURE_PROP] = keys["contact_pressure"] = pressure
+        return props, keys
+
+    def gather(self):
+        import numpy as np
+
+        job, sim = self.job, studies._sim()
+        case = job._cases[job._case_index]
+        self._at = {n: k for k, n in enumerate(self.node_ids)}
+        self._touches = any(r["contact"] is not None for r in self.fields)
+        strengths = self._strengths()
+        count = len(self.node_ids)
+        start = {"seconds": 0.0, "forces": None, "contact": None, "displacement": np.zeros((count, 3))}
+        start.update(stress=np.zeros((count, 6)), strain=np.zeros((count, 6)), plastic=np.zeros((count, 1)))
+        fields = [start] + self.fields
+        self.fields = None
+        full = max(abs(m) for _t, m in self.curve) or 1.0
+        rows, sets, by_case, spans = [], [], {}, {}
+        for k, field in enumerate(fields):
+            t = field["seconds"]
+            share = nl.share_at(self.curve, t)
+            row = {
+                "number": k,
+                "seconds": t,
+                "share": share,
+                "falling": bool(k and t > 0 and share < nl.share_at(self.curve, fields[k - 1]["seconds"])),
+                "off": bool(k and self._all_off(t, full)),
+            }
+            row["label"] = nl.moment_label(self.kind, row)
+            props, keys = self.columns_of(field, strengths)
+            stats = self.stats_of(keys)
+            row.update(
+                displacement=stats["displacement"]["max"],
+                von_mises=stats["von_mises"]["max"],
+                plastic=stats["plastic_strain"]["max"],
+                safety=(stats.get("safety") or {}).get("min"),
+            )
+            for key, st in stats.items():
+                low, high = spans.get(key, (st["min"], st["max"]))
+                spans[key] = (min(low, st["min"]), max(high, st["max"]))
+            reactions = self._reactions(field) if k else {}
+            row["reactions"] = {label: [v["x"], v["y"], v["z"]] for label, v in reactions.items()}
+            key = rules.moment_id(k, case)
+            sets.append(
+                {
+                    "case": key,
+                    "label": row["label"],
+                    "vectors": field["displacement"],
+                    "columns": props,
+                }
+            )
+            by_case[key] = {
+                "moment": k,
+                "stats": stats,
+                "bodies": self.body_rows(lambda at, keys=keys: self._body_row(at, keys)),
+                "reactions": reactions,
+            }
+            rows.append(row)
+            yield
+        for key, body_rows in ((i, by_case[i]["bodies"]) for i in by_case):
+            for body in body_rows.values():
+                made = self.behaviours.get(body["name"]) or {}
+                body["model"], body["yield"] = made.get("model"), made.get("yield")
+        first = next((r["seconds"] for r in rows if (r["plastic"] or 0.0) > nl.PERMANENT), None)
+        load = {
+            "moments": rows,
+            "spans": {key: list(span) for key, span in spans.items()},
+            "stepped": self.kind,
+            "reached": self.reached if self.reached < self.end * (1 - 1e-6) else self.end,
+            "end": self.end,
+            "yields_at": first,
+            "can_yield": any(b["yield"] for b in self.behaviours.values()),
+            "contact": self._touches,
+            "tries": len(self.tries),
+            "safety_basis": sim.study_basis(job.study),
+        }
+        ids = list(by_case)
+        self.part = {
+            "sets": sets,
+            "by_case": by_case,
+            "labels": {i: row["label"] for i, row in zip(ids, rows)},
+            "shown": ids[-1],
+            "load": load,
+            "judged": None,
+            "said": " ".join(nl.sentences(self.kind, load)),
+        }
+
+    def _all_off(self, t, full):
+        """Whether no load pushes any more at a time."""
+        curves = [self.curve] + [p for _n, p in self.curves.values()]
+        return all(abs(nl.share_at(p, t)) <= 1e-9 * full for p in curves)
+
+    @staticmethod
+    def _body_row(at, keys):
+        import numpy as np
+
+        safety = keys["safety"][at]
+        safety = safety[~np.isnan(safety)]
+        return {
+            "von_mises_max": float(np.nanmax(keys["von_mises"][at])),
+            "displacement_max": float(keys["displacement"][at].max()),
+            "plastic_max": float(keys["plastic_strain"][at].max()),
+            "safety_min": float(safety.min()) if safety.size else None,
+        }
+
+
+def checks(study, case):
+    """[(level, sentence)] of what a study that follows large movements cannot take."""
+    from . import simulation_lattice as lattices
+    from . import simulation_print as printing
+
+    sim = studies._sim()
+    out = []
+    opts = sim.settings(study)
+    wrong = nl.curve_problem(opts["load_table"], end_of(study)) if opts["load_curve"] == "table" else ""
+    if wrong:
+        out.append(("error", wrong))
+    printed = {b.Name for b in printing.printed_bodies(study)}
+    for body in sim.chosen_bodies(study):
+        if lattices.key(body) is not None:
+            out.append(("error", "%s has a lattice inside: this study cannot follow one." % body.Label))
+        if body.Name in printed:
+            out.append(("error", PRINTED % body.Label))
+        name, props, _source = sim.study_material(study, body)
+        wrong = nl.material_problem(name, props, choice_of(study, body))
+        if wrong:
+            out.append(("error", wrong))
+    for item in sim.items(study, case=case):
+        info = sim.item_data(item)
+        if not item.Suppressed and info["kind"] in LEFT_OUT:
+            title = core.kind_info(info["category"], info["kind"])["title"]
+            out.append(("error", "%s: %s" % (item.Label, TURNS_WRONG % title)))
+    return out

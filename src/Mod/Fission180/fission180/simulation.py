@@ -61,6 +61,7 @@ from . import simulation_extras as extras
 from . import simulation_extras_core as xcore
 from . import simulation_io as sio
 from . import simulation_lattice as lattices
+from . import simulation_nonlinear_core as nl_core
 from . import simulation_print as printing
 from . import simulation_print_core as print_core
 from . import simulation_shake_core as shake_core
@@ -80,6 +81,7 @@ RESULT_PROP = "Fission180SimResult"  # JSON: the summary of the last solve
 MESH_PROP = "Fission180SimMesh"  # JSON: the statistics of the last mesh (Generate Mesh or solve)
 CASE_PROP = "Fission180SimCase"  # a result object's load case id
 CONTACT_PRESSURE_PROP = "Fission180ContactPressure"  # per node (MPa), with such contacts
+STRAIN_PROP = "Fission180Strain"  # per node: the equivalent strain, of results without its components
 HEAT_PROPS = {  # per node, of the studies that find temperatures (°C, kW/m2, °C/mm)
     "temperature": "Fission180Temperature",
     "heat_flux_x": "Fission180HeatFluxX",
@@ -1349,7 +1351,8 @@ def card(mat, heat=False):
     """(name, {youngs_mpa, poisson, density (kg/m3), yield_mpa, ultimate_mpa}) of a FreeCAD
     material, with simulation_core.FALLBACK filling what the card lacks. heat: with
     "conductivity" (W/(m K)) and "expansion" (um/(m K)), None where it has none; "over_time":
-    with "specific_heat" (J/(kg K)) too."""
+    with "specific_heat" (J/(kg K)) too; "strain": with "ultimate_strain" alone, how far it stretches
+    before it breaks (0.4: by 40 %), for the studies that follow it past its yield point."""
     name = getattr(mat, "Name", "") or "Material"
     props = {
         "youngs_mpa": _number(mat, "YoungsModulus", "MPa"),
@@ -1363,7 +1366,10 @@ def card(mat, heat=False):
         if current is None or current != current:  # missing or NaN
             props[key] = value
             props.setdefault("filled", []).append(key)
-    if heat:
+    if heat == "strain":
+        percent = _number(mat, "UltimateStrain", None)
+        props["ultimate_strain"] = percent / 100.0 if percent and percent > 0 else None
+    elif heat:
         from . import material
 
         props.update(material.thermal_values(mat))
@@ -1443,6 +1449,8 @@ def study_material(study, body):
     heat = rules.has_heat(data["type"])  # (its thermal values too)
     if time_core.over_time(data["type"], data["settings"]):
         heat = "over_time"
+    if nl_core.stepped(data["type"]):
+        heat = "strain"
     key = data["materials"].get(body.Name)
     if key:
         row = material.entry(key)
@@ -3998,11 +4006,15 @@ def _middle_of(model, subs):
     return None
 
 
-def _solver_cards(study, model, femmesh, subs, groups=None, plain=None, case=None, owners=None):
+def _solver_cards(
+    study, model, femmesh, subs, groups=None, plain=None, case=None, owners=None, side=None
+):
     """The constraints, loads and reaction outputs Fission 180 writes into CalculiX's input:
     {"model": lines before *STEP, "spc": {node: {dof: value}}, "loads": {node: [fx, fy, fz]},
     "print": the outputs, "connectors": simulation_extras' cards or None, "reactions": {set
-    name: item label}, "notes": [sentences]}."""
+    name: item label}, "notes": [sentences]}. side: the study type's (simulation_studies.Side), which
+    may write a constraint or a load its own way; it gets "loads_by" {load label: its forces} and
+    "moved" {(node, direction 0..2): the constraint that moves it}."""
     mesh = _MeshData(femmesh, groups, plain)
     rows, reactions, notes = [], {}, []
     held = set()
@@ -4010,6 +4022,8 @@ def _solver_cards(study, model, femmesh, subs, groups=None, plain=None, case=Non
     model_lines, print_lines, remotes, tied = [], [], [], set()
     constraint_items = [i for i in extras.holding(study, case) if not i.Suppressed]
     for index, item in enumerate(constraint_items, 1):
+        if side is not None and side.takes(item):
+            continue
         item_rows, nodes = _constraint_rows(item, model, mesh, subs[item.Name])
         if not nodes:
             raise SimulationError(
@@ -4071,7 +4085,13 @@ def _solver_cards(study, model, femmesh, subs, groups=None, plain=None, case=Non
         model_lines += connectors.model_lines()
         print_lines += connectors.print_lines()
         notes += connectors.notes
-    loads = {}
+    moved = {}
+    for node, source, kind, data in rows:
+        if kind == "spc" and data[1]:
+            moved.setdefault((node, data[0]), source)
+    if side is not None:
+        side.stiffen(model, mesh, subs, set(directions) | {n for n, _dof in tied})
+    loads, loads_by = {}, {}
     for item in items(study, "load", case):
         kind = item_data(item)["kind"]
         if item.Suppressed or kind == "pressure":
@@ -4082,7 +4102,10 @@ def _solver_cards(study, model, femmesh, subs, groups=None, plain=None, case=Non
         if family == "point_mass":
             forces = extras.mass_forces(study, item, case, mesh, model, subs[item.Name])
         else:
-            forces = _load_forces(item, model, mesh, subs[item.Name])
+            forces = side.forces(item, model, mesh, subs[item.Name]) if side is not None else None
+            if forces is None:
+                forces = _load_forces(item, model, mesh, subs[item.Name])
+        loads_by[item.Label] = forces
         for node, f in forces.items():
             acc = loads.setdefault(node, [0.0, 0.0, 0.0])
             for i in range(3):
@@ -4105,6 +4128,8 @@ def _solver_cards(study, model, femmesh, subs, groups=None, plain=None, case=Non
         "model": model_lines,
         "spc": merged["spc"],
         "loads": loads,
+        "loads_by": loads_by,
+        "moved": moved,
         "print": print_lines,
         "connectors": connectors,
         "reactions": reactions,
@@ -5256,6 +5281,7 @@ class Job:
             plain=plain,
             case=case,
             owners=self._owners,
+            side=self._side,
         )
         connectors = self._connectors = cards["connectors"]
         if self._side is not None:
@@ -5290,6 +5316,9 @@ class Job:
         self._equation_nodes |= {n for n, _dof in cards["tied"]}
         taken = set(connectors.used) if connectors is not None else set()
         taken |= cards["tied"]
+        # (nodes of a face that moves as one stiff piece: no other equation may work one out)
+        stiff = {n: [("", (1.0, 1.0, 1.0))] for n in cards.get("stiff") or ()}
+        tied_down = {**cards.get("held", {}), **stiff}
         if self._contact_info is None and self._case_index == 0:
             self.notes.append(
                 "Netgen made the mesh, so Fission 180 could not tell the bodies' elements apart: "
@@ -5299,7 +5328,7 @@ class Job:
             youngs = max(m[1] for m in materials)
             penalty = core.contact_penalty(youngs, self.mesh_info.get("size") or 1.0)
             lines, nonlinear = sio.contact_cards(
-                self._contact_info, penalty, cards.get("held", {}), self._equation_nodes, taken
+                self._contact_info, penalty, tied_down, self._equation_nodes, taken
             )
             extra["model"] += "\n".join(lines) + "\n"
             extra["nonlinear"] = nonlinear
@@ -5319,7 +5348,7 @@ class Job:
             else:
                 glued_to = set()
                 lines, counts = sio.tie_cards(
-                    plain, self._offset, cards.get("held", {}), self._equation_nodes, glued_to
+                    plain, self._offset, tied_down, self._equation_nodes, glued_to
                 )
                 self._equation_nodes |= glued_to
                 self._glue_at_supports = bool(glued_to & set(cards.get("held", {})))
@@ -6223,11 +6252,15 @@ class Results:
         if key == "safety":
             return list(r.UserDefined)
         if key == "strain":
+            if STRAIN_PROP in r.PropertiesList:
+                return list(getattr(r, STRAIN_PROP))
             return _equivalent_strain(r)
         if key == "contact_pressure":
             if CONTACT_PRESSURE_PROP not in r.PropertiesList:
                 raise SimulationError("These results have no contact pressure.")
             return list(getattr(r, CONTACT_PRESSURE_PROP))
+        if key == "plastic_strain":
+            return list(r.Peeq)
         if key in HEAT_PROPS:
             if HEAT_PROPS[key] not in r.PropertiesList:
                 raise SimulationError("These results have no %s." % core.result_title(key))
