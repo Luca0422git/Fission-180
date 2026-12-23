@@ -176,8 +176,9 @@ def ok_when(problem):
         button.setEnabled(not problem)
 
 
-def _note(text, style=NOTE_STYLE):
-    label = QtWidgets.QLabel(text)
+def _note(text, style=NOTE_STYLE, tall=False):
+    """A wrapped text; tall: it keeps the height it needs when the rows above it come and go."""
+    label = simulation_print_ui.TallLabel(text) if tall else QtWidgets.QLabel(text)
     label.setWordWrap(True)
     label.setStyleSheet(style)
     return label
@@ -1216,7 +1217,7 @@ class MaterialsPanel(_SimPanel):
         if nl.stepped(self.kind):
             from . import simulation_steps_settings
 
-            simulation_steps_settings.no_prints(self.prints)
+            simulation_steps_settings.no_prints(self.prints, self.layout)
             self.behaviour = simulation_steps_settings.BehaviourRows(
                 self.layout,
                 study,
@@ -1230,12 +1231,12 @@ class MaterialsPanel(_SimPanel):
         self.props.setWordWrap(True)
         self.props.setTextInteractionFlags(QtCore.Qt.TextSelectableByMouse)
         self.layout.addRow(self.props)
-        self.layout.addRow(
-            _note(
-                "A study material is for this study only: the body's own material in the "
-                "design does not change. " + score.limits(self.kind)
-            )
+        note = _note(
+            "A study material is for this study only: the body's own material in the "
+            "design does not change. " + score.limits(self.kind),
+            tall=nl.stepped(self.kind),
         )
+        self.layout.addRow(note)
         self.finish_layout()
         if self.bodies:
             self.table.selectRow(0)

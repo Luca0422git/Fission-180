@@ -6,6 +6,12 @@ A  Study Settings: a table for the load curve; a wrong time greys OK and says wh
    off again" with 4 steps. One Undo takes it back, Redo brings it again.
 B  Study Materials: Advanced Properties, "Elastic, then yields" with a yield strength typed.
 C  The force's dialog: a table of its own, and back to the study's curve.
+D  Solve: the results open on Displacement at the last step, true size, with the slider naming the steps
+   and the verdict in amber (it yields); an earlier step moves further in the same colours; Play.
+E  Step Curve: the movement of a clicked point over the steps, then the force that holds the strip.
+F  Results Details lists the steps (a click shows one); the report has the settings, steps and curves.
+G  Save, close, reopen: the results and the choices came back.
+H  In an inch design Study Materials says it in psi.
 """
 
 import os
@@ -132,7 +138,7 @@ def b_material():
     said = field("Fission180SimBehaviourSaid")
     h.check("what its data gives, in words", "yields at" in said.text(), said.text())
     h.shot("materials-auto")
-    ui.choose(box, "Elastic, then a stress-strain table")
+    ui.choose(box, "Stress-strain table")
     table = field("Fission180SimStressTable")
     h.check("its table shows", table.isVisible() and table.rowCount() == 2)
     s.edit_cell(table, 0, 1, "0.01")
@@ -187,7 +193,7 @@ def c_own():
 
 def c_check():
     h.check("kept", _curve() == ((0.0, 0.0), (0.5, 0.5), (1.0, 0.0)), _curve())
-    text = " ".join(setup_steps.browser_labels())
+    text = setup_steps.browser_row("Force 1").toolTip(0)
     h.check("the browser says so", "own load curve" in text, text)
     h.shot("browser")
     setup_steps.undo()
@@ -195,6 +201,213 @@ def c_check():
 
 def c_undone():
     h.check("one Undo: the study's again", _curve() is None, _curve())
+    s.solve(s.study())
+
+
+# -- D ------------------------------------------------------------------------------------------
+def d_open():
+    from fission180 import simulation_ui
+
+    found = s.summary()
+    h.check("solved over 4 steps", len(found.get("moments") or []) == 5, found.get("moments"))
+    h.check("the results opened", simulation_ui.open_results(s.study()))
+
+
+def _bar():
+    session = s.session()
+    return session.time_bar if session is not None else None
+
+
+def _span():
+    lo, hi, _reverse = s.session().scale()
+    return round(lo, 4), round(hi, 4)
+
+
+def _moved():
+    """How far the free end is drawn from its place."""
+    session = s.session()
+    return session.factor() * float(abs(session.data.values("dz")).max())
+
+
+def d_check():
+    h.shot("results")
+    session, bar = s.session(), _bar()
+    if not h.check("the slider is in the view", bar is not None and bar.isVisible()):
+        return
+    h.check("it opens on Displacement", session.result == "displacement", session.result)
+    h.check("true size", session.deformation == "actual" and session.factor() == 1.0)
+    h.check("at the last step", bar.said.text() == "Load off", bar.said.text())
+    verdict = s.legend_text("Fission180SimLegendVerdict")
+    h.check("the verdict: it yields", "yield" in verdict.lower(), verdict)
+    h.check("in amber", session.legend_info["verdict"][0] == "meets", session.legend_info["verdict"])
+    state["span"], state["left"] = _span(), _moved()
+    h.check("something stays bent", state["left"] > 0.5, state["left"])
+    bar.slider.setFocus()
+    for _press in range(2):
+        QtTest.QTest.keyClick(bar.slider, QtCore.Qt.Key_Left)
+
+
+def d_full():
+    bar = _bar()
+    h.shot("full-load")
+    h.check("its name", bar.said.text() == "100 % of the load", bar.said.text())
+    h.check("the same colours", _span() == state["span"], _span())
+    h.check("bent further than after", _moved() > state["left"] + 1, (_moved(), state["left"]))
+    state["results"] = {}
+    strain = [name for _key, name in _components("strain")]
+    h.check("only the strains there are", strain == ["Equivalent", "Equivalent Plastic"], strain)
+    s.choose_result("Strain", "Equivalent Plastic")
+
+
+def _components(group):
+    from fission180 import simulation_results_core as core
+
+    return core.components(group, s.session().kind)
+
+
+def d_plastic():
+    h.shot("plastic-strain")
+    most = s.session().data.stats("plastic_strain")["max"]
+    h.check("permanent strain", 0.0005 < most < 0.2, most)
+    s.choose_result("Displacement", "Total")
+    s.click_widget(_bar().play_button)
+
+
+def d_playing():
+    h.check("it plays", _bar().playing())
+
+
+def _ended():
+    return not _bar().playing()
+
+
+def d_end():
+    h.check("to the last step", _bar().slider.value() == 4, _bar().slider.value())
+    s.click_widget(_bar().curve_button)
+
+
+# -- E ------------------------------------------------------------------------------------------
+def _panel():
+    panel = s.task_panel()
+    return panel if panel is not None and panel.title == "Step Curve" else None
+
+
+def e_point():
+    if h.check("Step Curve opened", _panel() is not None):
+        h.click(App.Vector(60, 5, 4))
+
+
+def e_curve():
+    chart = _panel().chart
+    h.shot("curve")
+    if not h.check("one curve", len(chart.data["series"]) == 1, chart.data["series"]):
+        return
+    values = chart.data["series"][0]["values"]
+    h.check("it rises and comes back part of the way", values[2] > values[4] > values[0] == 0, values)
+    whole = chart.data["band"][1]
+    h.check("below the whole part's most", all(a <= b + 1e-6 for a, b in zip(values, whole)))
+    ui.choose(_panel().what, "Force that holds Fixed 1")
+
+
+def e_reaction():
+    panel = _panel()
+    h.shot("reaction")
+    total = panel.chart.data["series"][0]["values"]
+    h.check("120 N at the full load, none after", _near(total[2], 120, 1) and _near(total[4], 0, 1), total)
+    said = panel.answer.text()
+    h.check("in words", said.startswith("The most it holds: 12"), said)
+    h.task_button("Close")
+
+
+def _near(value, wanted, within):
+    return abs(value - wanted) <= within
+
+
+# -- F ------------------------------------------------------------------------------------------
+def f_details():
+    s.big("Results Details")
+
+
+def f_details_check():
+    dialog = s.dialog("Fission180SimDetails")
+    if not h.check("Results Details open", dialog is not None):
+        return
+    h.shot("details")
+    h.check("a row for every step", dialog.steps.rowCount() == 4, dialog.steps.rowCount())
+    item = dialog.steps.item(0, 0)
+    QtTest.QTest.mouseClick(
+        dialog.steps.viewport(),
+        QtCore.Qt.LeftButton,
+        QtCore.Qt.NoModifier,
+        dialog.steps.visualItemRect(item).center(),
+    )
+
+
+def f_stepped():
+    h.check("a click shows the part there", _bar().said.text() == "50 % of the load", _bar().said.text())
+    s.dialog("Fission180SimDetails").close()
+
+
+def f_report():
+    from fission180 import simulation_results_panels as panels
+
+    panels.write(s.session(), PATH)
+    with open(PATH, encoding="utf-8") as handle:
+        text = handle.read()
+    for what in ("<th>Moment</th>", "Number of steps", "Comes on, then off again", "over the steps"):
+        h.check("the report has %s" % what, what in text)
+
+
+# -- G ------------------------------------------------------------------------------------------
+def g_save():
+    path = os.path.join(tempfile.mkdtemp(prefix="fission180-steps-"), "simres_nonlinear.FCStd")
+    state["path"], state["most"] = path, s.summary()["spans"]["displacement"][1]
+    s.doc().saveAs(path)
+    App.closeDocument(s.doc().Name)
+
+
+def g_reopen():
+    App.openDocument(state["path"])
+    h.fit()
+
+
+def g_enter():
+    s.workspace("Simulation")
+
+
+def g_results():
+    from fission180 import simulation_ui
+
+    s.close_new_study_dialog()
+    h.check("the results came back", simulation_ui.open_results(s.study()))
+
+
+def g_check():
+    session = s.session()
+    h.shot("reopened")
+    h.check("not out of date", not session.out_of_date)
+    h.check("5 places again", _bar() is not None and _bar().slider.maximum() == 4)
+    h.check("the same numbers", s.summary()["spans"]["displacement"][1] == state["most"])
+    h.check("and the choices", _choice().get("model") == "plastic" and _settings()["steps"] == 4)
+
+
+# -- H ------------------------------------------------------------------------------------------
+def h_inch():
+    from fission180 import browser_core, design_units
+
+    design_units.set_units(s.doc(), {row[0]: row[2] for row in browser_core.UNITS}["in"])
+    setup_steps.click_tab("sim_setup")
+    setup_steps.menu_item("MATERIALS", "Study Materials")
+
+
+def h_check():
+    said = s.panel_field("Fission180SimBehaviourSaid")
+    h.shot("inch")
+    if h.check("Study Materials open", said is not None):
+        h.check("psi in an inch design", "psi" in said.text(), said.text())
+        given = s.panel_field("Fission180SimBehaviour_yield").text()
+        h.check("the number too", given.startswith("29007"), given)
+    s.esc()
 
 
 h.run(
@@ -214,6 +427,27 @@ h.run(
         c_own,
         c_check,
         c_undone,
+        d_open,
+        d_check,
+        d_full,
+        d_plastic,
+        d_playing,
+        s.wait_until(_ended, "the end"),
+        d_end,
+        e_point,
+        e_curve,
+        e_reaction,
+        f_details,
+        f_details_check,
+        f_stepped,
+        f_report,
+        g_save,
+        g_reopen,
+        g_enter,
+        g_results,
+        g_check,
+        h_inch,
+        h_check,
     ],
     paced_by="state",
 )

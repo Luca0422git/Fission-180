@@ -157,7 +157,7 @@ MODELS = (
     ("auto", "From the material"),
     ("elastic", "Elastic"),
     ("plastic", "Elastic, then yields"),
-    ("curve", "Elastic, then a stress-strain table"),
+    ("curve", "Stress-strain table"),
     ("neo_hooke", "Rubber: Neo-Hookean"),
     ("mooney", "Rubber: Mooney-Rivlin"),
 )

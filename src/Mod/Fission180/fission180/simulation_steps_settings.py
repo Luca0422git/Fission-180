@@ -11,7 +11,8 @@ from . import simulation_steps_core as steps_core
 from . import warn
 from .simulation_dialogs import ERROR_STYLE, NOTE_STYLE, _note, _spin
 
-CHART_HEIGHT = 150
+CHART_HEIGHT = 158
+CHART_MARGINS = (58, 24, 40, 40)  # (room for "% of the load" above the topmost number)
 
 
 def _combo(name, rows, chosen, tip=""):
@@ -138,6 +139,7 @@ def _curve_chart(parent=None):
 
     chart = simulation_time_ui.CurveChart(chart_data(nl.RAMP), parent)
     chart.setObjectName("Fission180SimLoadCurveChart")
+    chart.MARGINS = CHART_MARGINS
     chart.setMinimumSize(200, CHART_HEIGHT)
     chart.setMaximumHeight(CHART_HEIGHT)
     return chart
@@ -194,7 +196,7 @@ class StepRows:
             "it, -1 the whole load the other way",
         )
         form.addRow(self.table)
-        self.wrong = _note("", ERROR_STYLE)
+        self.wrong = _note("", ERROR_STYLE, tall=True)
         self.wrong.setObjectName("Fission180SimLoadTableProblem")
         form.addRow(self.wrong)
         self.curve.currentIndexChanged.connect(self._follow)
@@ -290,11 +292,19 @@ def keep_curve(item, points):
         steps.set_item_curve(item, points)
 
 
-def no_prints(prints):
+def no_prints(prints, form):
     """These studies take solid material only: 3D-printed (simulation_print_ui.PrintRows) is grey with
-    the reason; a body that is set so already can be unticked."""
-    prints.on.setEnabled(any(prints.all.values()))
+    the reason, and its rows hidden; a body that is set so already can be unticked."""
+    printed = any(prints.all.values())
+    prints.on.setEnabled(printed)
     prints.on.setToolTip("This study takes solid material only, not printed layers and infill")
+    if printed:
+        return
+    for field in (prints.infill, prints.walls.parentWidget(), prints.layers.parentWidget(), prints.along):
+        field.hide()
+        label = form.labelForField(field)
+        if label is not None:
+            label.hide()
 
 
 class BehaviourRows:
@@ -326,7 +336,7 @@ class BehaviourRows:
             "stress is gone (0.01 is 1 %). The first row is where yielding begins, at plastic strain 0",
         )
         form.addRow(self.table)
-        self.said = _note("", NOTE_STYLE)
+        self.said = _note("", NOTE_STYLE, tall=True)
         self.said.setObjectName("Fission180SimBehaviourSaid")
         form.addRow(self.said)
         self.model.currentIndexChanged.connect(self._chosen)
@@ -342,6 +352,13 @@ class BehaviourRows:
         form.addRow(label, edit)
         return label, edit
 
+    def _named(self, body):
+        """(the name a person knows its material by, its props)"""
+        from . import simulation
+
+        name, props = self._material(body)
+        return simulation.material_label(name), props
+
     # -- what the rows hold
     def choice(self, name=None):
         return self.all.get(name or self.name) or {}
@@ -356,7 +373,7 @@ class BehaviourRows:
         choice = self.choice(name)
         if not choice:
             return ""
-        title, props = self._material(self.bodies[name])
+        title, props = self._named(self.bodies[name])
         return self._wrong_text(name) or steps_core.said(title, props, choice, self.unit)[1]
 
     def clean(self, name):
@@ -379,7 +396,7 @@ class BehaviourRows:
         before = self.choice()
         choice = {"model": model} if model != "auto" else {}
         if model == "curve":
-            _title, props = self._material(self.bodies[self.name])
+            _title, props = self._named(self.bodies[self.name])
             choice["table"] = before.get("table") or steps_core.starting_table(props)
         self.all[self.name] = choice
         self.show(self.bodies[self.name])
@@ -422,7 +439,7 @@ class BehaviourRows:
         self._filling = True
         try:
             self.model.setCurrentIndex(max(self.model.findData(model), 0))
-            _title, props = self._material(body)
+            _title, props = self._named(body)
             given, typed = choice.get("numbers") or {}, choice.get("typed") or {}
             known = steps_core.from_material(model, props) if model in nl.NUMBERS else {}
             fields = {f[0]: f for f in steps_core.number_fields(model, self.unit)}
@@ -448,7 +465,7 @@ class BehaviourRows:
         self._say()
 
     def _say(self):
-        title, props = self._material(self.bodies[self.name])
+        title, props = self._named(self.bodies[self.name])
         words, wrong = steps_core.said(title, props, self.clean(self.name), self.unit)
         wrong = self._wrong_text(self.name) or wrong
         self.said.setStyleSheet(ERROR_STYLE if wrong else NOTE_STYLE)

@@ -15,6 +15,7 @@ from . import simulation_results_panels as panels
 from . import simulation_steps_core as steps_core
 from . import simulation_time_ui as time_ui
 
+CHART_MARGINS = (58, 24, 40, 40)  # (the unit stays clear of the topmost number)
 AT_POINTS = ""  # what the curve shows: the result of the legend, or else a constraint's name
 NOT_STEPPED = "This study has no steps to draw: solve a Nonlinear Static Stress study first."
 
@@ -73,6 +74,12 @@ def result_curve(study, result, unit, session=None, now=None, paper=False):
     return data, [most]
 
 
+def _chart(data, parent=None, paper=False):
+    chart = time_ui.CurveChart(data, parent, paper=paper)
+    chart.MARGINS = CHART_MARGINS
+    return chart
+
+
 def curves(session, paper=False):
     """(chart data, [sentence]) of what a session's Step Curve shows."""
     study = session.study
@@ -106,7 +113,7 @@ class StepCurvePanel(panels.ProbePanel):
         self.what.currentIndexChanged.connect(self._chosen)
         box.insertWidget(0, self.what)
         self.listing.setMaximumHeight(84)
-        self.chart = time_ui.CurveChart(curves(session)[0], self.form)
+        self.chart = _chart(curves(session)[0], self.form)
         box.addWidget(self.chart, 1)
         self.answer = QtWidgets.QLabel("")
         self.answer.setObjectName("Fission180SimStepCurveAnswer")
@@ -186,7 +193,7 @@ def curve_picture(session, study, folder, size):
                 ("The force that holds %s over the steps" % name, reaction_curve(study, name, None, True)[0])
             )
         for k, (caption, data) in enumerate(rows):
-            chart = time_ui.CurveChart(data, paper=True)
+            chart = _chart(data, paper=True)
             chart.resize(max(460, int(size[0] * 0.8)), max(250, int(size[1] * 0.5)))
             path = os.path.join(folder, "steps%d.png" % k)
             chart.grab().save(path)

@@ -76,12 +76,17 @@ def set_choice(study, body, choice):
 
 
 def behaviour_of(study, body):
+    from . import simulation_results, simulation_steps_core
+
     sim = studies._sim()
     name, props, _source = sim.study_material(study, body)
-    wrong = nl.material_problem(name, props, choice_of(study, body))
+    name = sim.material_label(name)
+    # (the sentences in the design's units)
+    stress = simulation_steps_core.stress_text(simulation_results._step_units(study)[1])
+    wrong = nl.material_problem(name, props, choice_of(study, body), stress)
     if wrong:
         raise SimulationError(wrong)
-    return nl.behaviour(name, props, choice_of(study, body))
+    return nl.behaviour(name, props, choice_of(study, body), stress)
 
 
 def item_curve(item):
