@@ -696,7 +696,7 @@ def delete(cage, faces=(), edges=(), points=()):
         if len(stay) < 3 or len(stay) == len(f):
             continue
         sides, first = {}, f.index(stay[0])
-        turned = f[first:] + f[:first]
+        turned, last = f[first:] + f[:first], stay[0]
         for p in turned:
             if p in free:
                 sides[p] = last
