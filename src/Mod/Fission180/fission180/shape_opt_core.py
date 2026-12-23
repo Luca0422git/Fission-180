@@ -34,7 +34,7 @@ try:
 except ImportError:
     scipy = None
 
-FEWEST = 3.0  # cells across the thinnest rib
+FEWEST = 2.0  # cells across the thinnest rib
 
 
 class Tuning:
@@ -48,12 +48,12 @@ class Tuning:
         self.erode = 0.2  # the judged part is cut at 0.5 + this; 0 = the part itself
         self.sharp = (1.0, 1.0, 2.0, 4.0, 8.0, 16.0, 32.0)  # steepness, one stage after the other; 0 = no step at all
         self.slack = 0.3  # the cut may be this much under 0.5 in the first stage (less and less, 0 in the last one)
-        self.stage = 10  # rounds in each stage at most (Options.rounds shares them out evenly)
+        self.stage = 6  # rounds in each stage at most (Options.rounds shares them out evenly)
         self.settled = 0.002  # a stage ends when the goal changed less than this part of itself twice in a row; 0 = never
         self.move = 0.2  # the most a number changes in one round
-        self.tolerance = 1e-3  # of the forces left over in each round (the last look is finer)
+        self.tolerance = 3e-3  # of the forces left over in each round (the last look is finer)
         self.big = 20000  # more cells than this start on a grid of cubes twice as big
-        self.refine = (4.0, 8.0, 16.0, 32.0)  # and then go on with this steepness
+        self.refine = (8.0, 32.0)  # and then go on with this steepness
         self.join = True  # kept areas nothing is attached to get a rib
         self.start = None  # cells to start from
         for name, value in changes.items():
