@@ -106,11 +106,10 @@ parts that already touch (Bonded), or let two parts pass through each other (No 
 **What to read:**
 
 - **The largest force it takes**: the force of the Prescribed Translation, at its largest. That is how hard you must push. When it is pulled out
-  again, the largest force of step 2 is how well it holds. Pulling out is harder to solve than pushing in: the results can stop
-  before it is out, and then they say so. A finer mesh where the parts meet can help.
+  again, the largest force of step 2 is how well it holds.
 - **Strain: Equivalent Plastic** after the snap: 0 means it can be used again and again. A few percent: it stays bent. Near the material's strain at
   break: it cracks. Fission 180 does not know cracks, so you judge this.
-- **Contact Pressure**: where the parts rub.
+- **Contact Pressure**: where the parts press on each other, and how hard, on both parts.
 
 **When it stops early**, look at the last step. Often the hook is caught on an edge: give both parts a slope or a small radius where they meet, or a
 finer mesh (Local Mesh Control) on the hook and on the edge it slides over.

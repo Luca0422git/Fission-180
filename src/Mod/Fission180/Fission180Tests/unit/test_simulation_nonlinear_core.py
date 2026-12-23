@@ -169,6 +169,17 @@ class Sentences(unittest.TestCase):
         self.assertIn("Nothing yields: the highest stress is 100 MPa", text)
         self.assertEqual(nl.short(nl.NONLINEAR, done)[0], "above")
 
+    def test_past_the_yield_strength_in_a_body_told_to_stay_elastic(self):
+        rows = _moments((0, 0, 0, 0, 0), (1, 1, 2.0, 291.0, 0))
+        rows[-1]["safety"] = 0.71
+        done = {"moments": rows, "reached": 1.0, "end": 1.0, "can_yield": True, "safety_basis": "yield"}
+        text = " ".join(nl.sentences(nl.NONLINEAR, done))
+        self.assertNotIn("Nothing yields", text)
+        self.assertIn("291 MPa: past the yield strength", text)
+        self.assertEqual(nl.short(nl.NONLINEAR, done), ("meets", "Past the yield strength"))
+        done["safety_basis"] = "ultimate"  # (the factor is about breaking, not yielding)
+        self.assertIn("Nothing yields", " ".join(nl.sentences(nl.NONLINEAR, done)))
+
     def test_it_stopped_early(self):
         done = {"moments": _moments((0, 0, 0, 0, 0), (0.5, 0.5, 2.0, 250.0, 0.02)), "reached": 0.83, "end": 1.0}
         done.update(can_yield=True, yields_at=0.5)
