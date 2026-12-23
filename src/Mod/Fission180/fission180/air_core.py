@@ -184,7 +184,8 @@ class Level:
                 continue
             order = [a] + [b for b in range(3) if b != a]
             back = np.argsort(order)
-            d = self.diag.reshape(shape).transpose(order).copy()
+            # a row of cells with no neighbours beside it (a slot in a closed box) would divide by zero
+            d = self.diag.reshape(shape).transpose(order) * np.float32(1.0001)
             c = up[a].reshape(shape).transpose(order).astype(kind)
             low = np.zeros_like(d)  # first down[i-1], then down[i-1] * inv[i-1]
             low[1:] = down[a].reshape(shape).transpose(order)[:-1]
@@ -418,8 +419,9 @@ class Flow:
         self.flux = [np.zeros(n) for _ in range(3)]
         self.alpha = 0.8
         self.order = 1.0
-        self.calm = 0.0
+        self.calm = 1.0
         self.sweeps = 4
+        self.time_step = None  # s: with buoyancy, a round is no longer than this
         air_, kind = space.air, space.kind
         self.unknown, self.wet = [], []
         for a in range(3):
@@ -587,6 +589,11 @@ class Flow:
                 g += force[a:b]
             g *= area[a:b]
             r += g
+            if self.time_step:
+                slow = area[a:b] * (self.half[d][0][a:b] + self.half[d][1][a:b])
+                slow /= self.time_step
+                dia += slow
+                r += slow * phi[a:b]
             inv[a:b] = dia
             rhs[a:b] = r
         for at, size, number, drag, outside in self.loss[d]:
@@ -603,10 +610,13 @@ class Flow:
                 pressure, slope = ag.fan_pressure(fan["o"].what.curve, flow)
                 pressure /= self.density
                 stiff = max(-slope, 0.0) * fan["total"] / self.density * size
-                inv[at] += stiff
-                rhs[at] += stiff * phi[at] + way * pressure * size
+                # the blades push the air through evenly: a face that runs ahead of the mean is held back
+                mean = way * flow / fan["total"]
+                even = 5.0 * max(abs(mean), 0.05) * size
+                inv[at] += stiff + even
+                rhs[at] += stiff * phi[at] + even * mean + way * pressure * size
                 if fan["draws"]:
-                    rhs[at] += way * 0.5 * phi[at] ** 2 * size
+                    rhs[at] += way * 0.5 * mean**2 * size
         un = self.unknown[d]
         m = self.matrix[d][0]
         near = m @ self.unknown_f[d]

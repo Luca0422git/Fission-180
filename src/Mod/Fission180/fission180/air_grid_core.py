@@ -201,6 +201,7 @@ class SolidResult:
     radiated: float  # W sent to the surroundings
     unsure: Optional[float] = None  # K: how far `highest` may be off because of the grid
     cells: int = 0
+    swing: float = 0.0  # K: how far `highest` keeps moving up and down when the air never comes to rest
 
 
 @dataclass
@@ -524,7 +525,7 @@ class Grid:
         return out * inside.reshape((-1,) + tail)
 
     def nearest(self, values, mask, points, start=None):
-        """The value of the nearest cell in `mask` for each point (nan where there is none near)."""
+        """The value of the nearest cell in `mask` for each point (nan when the mask is empty)."""
         p = np.atleast_2d(np.asarray(points, float))
         i, j, k = start or self.find(p)
         out = np.where(mask[i, j, k], values[i, j, k], np.nan)
@@ -545,6 +546,13 @@ class Grid:
                         ok = mask[ii, jj, kk] & (d < best[todo])
                         best[todo[ok]] = d[ok]
                         out[todo[ok]] = values[ii, jj, kk][ok]
+        todo = np.flatnonzero(~np.isfinite(best))
+        some = np.argwhere(mask)
+        if len(todo) and len(some):
+            at = np.column_stack([cs[n][some[:, n]] for n in range(3)])
+            for part in np.array_split(todo, max(1, len(todo) * len(some) // 4_000_000)):
+                near = ((p[part, None, :] - at[None, :, :]) ** 2).sum(-1).argmin(axis=1)
+                out[part] = values[tuple(some[near].T)]
         return out
 
 
@@ -583,10 +591,11 @@ def _opening_axis(o):
 
 
 def _merge(planes, lo, hi, near, most=90):
-    """Planes (position, weight) closer than `near` become the heavier one; lo and hi always stay."""
+    """Planes (position, weight, near) closer than their `near` (or the common one, if that is less) to a
+    heavier one are left out; lo and hi always stay."""
     kept = [lo, hi]
-    for pos, _w in sorted(planes, key=lambda p: -p[1]):
-        if lo < pos < hi and min(abs(pos - k) for k in kept) >= near:
+    for pos, _w, own in sorted(planes, key=lambda p: -p[1]):
+        if lo < pos < hi and min(abs(pos - k) for k in kept) >= min(near, own):
             kept.append(pos)
             if len(kept) >= most:
                 break
@@ -629,17 +638,21 @@ def make_grid(case, options):
     hard = [[], [], []]
     for solid in case.solids:
         for n, found in enumerate(_solid_planes(solid)):
-            hard[n] += found
+            if found:
+                # the two ends of a body stay apart however thin it is: a chip must not vanish
+                ends = min(p for p, _a in found), max(p for p, _a in found)
+                own = 0.45 * (ends[1] - ends[0])
+                hard[n] += [(p, a, own if p in ends else math.inf) for p, a in found]
     soft = [[], [], []]
     for o in list(case.fans) + list(case.vents):
         axis = _opening_axis(o)
         for n in range(3):
             a, b = sorted((float(o.lo[n]), float(o.hi[n])))
             weight = float(np.prod(np.delete(np.abs(np.subtract(o.hi, o.lo)), axis)))
-            soft[n] += [((a + b) / 2, weight)] if n == axis and b - a < base else [(a, weight), (b, weight)]
+            soft[n] += [((a + b) / 2, weight, math.inf)] if n == axis and b - a < base else [(a, weight, math.inf), (b, weight, math.inf)]
     for r in case.refine:
         for n in range(3):
-            soft[n] += [(float(r.lo[n]), 0.0), (float(r.hi[n]), 0.0)]
+            soft[n] += [(float(r.lo[n]), 0.0, math.inf), (float(r.hi[n]), 0.0, math.inf)]
     size = hi - lo
     planes = [_merge(hard[n] + soft[n], lo[n], hi[n], max(0.12 * base, 2e-4 * size[n])) for n in range(3)]
     rough = rasterize(case, Grid(*planes), openings=False)[0]
@@ -661,11 +674,29 @@ def make_grid(case, options):
         limits.append(gap)
         sizes_at.append(face)
 
-    def build(largest, gap_cells):
+    hot = [[], [], []]
+    for solid in case.solids:
+        if solid.power:
+            boxes = np.array([np.sort(np.array(b, float), axis=0) for b in solid.boxes or ()]).reshape(-1, 2, 3)
+            low, high = boxes[:, 0], boxes[:, 1]
+            if solid.mesh is not None and len(solid.mesh[0]):
+                p = np.asarray(solid.mesh[0], float)
+                low, high = np.vstack([low, p.min(axis=0)]), np.vstack([high, p.max(axis=0)])
+            if len(low):
+                for n in range(3):
+                    hot[n].append((float(low[:, n].min()), float(high[:, n].max())))
+
+    def build(largest, gap_cells, growth):
         out = []
         for n in range(3):
             wide = np.diff(planes[n])
-            limit = np.where(limits[n], wide / gap_cells, np.inf)
+            # the narrowest gaps get fewer: four cells across a hair would cost the cells everything else needs
+            across = np.clip(np.ceil(wide / (0.35 * largest)), 1, gap_cells)
+            limit = np.where(limits[n], wide / across, np.inf)
+            mid = 0.5 * (planes[n][1:] + planes[n][:-1])
+            for a, b in hot[n]:  # whatever makes heat: three cells or more
+                inside = (mid > a) & (mid < b)
+                limit[inside] = np.minimum(limit[inside], max((b - a) / 3, 0.2 * largest))
             for o in list(case.fans) + list(case.vents):
                 if n != _opening_axis(o):
                     a, b = sorted((o.lo[n], o.hi[n]))
@@ -677,26 +708,37 @@ def make_grid(case, options):
                 inside = (mid > r.lo[n]) & (mid < r.hi[n])
                 limit[inside] = np.minimum(limit[inside], r.size)
             sizes = np.where(sizes_at[n], 0.4 * largest, np.inf)
-            out.append(_spread(planes[n], sizes, limit, largest, options.growth))
+            out.append(_spread(planes[n], sizes, limit, largest, growth))
         return out
 
     def count(edges):
         return int(np.prod([len(e) - 1 for e in edges]))
 
-    for gap_cells in range(max(1, options.gap_cells), 0, -1):
-        small, large = 0.05 * base, 50.0 * base
-        if count(build(large, gap_cells)) <= options.cells or gap_cells == 1:
-            for _ in range(30):
-                mid = math.sqrt(small * large)
-                if count(build(mid, gap_cells)) <= options.cells:
-                    large = mid
-                else:
-                    small = mid
-            break
-    edges = build(large, gap_cells)
-    if gap_cells < options.gap_cells:
+    # As fine as the number of cells allows. When thin walls and small parts use up the cells, let the cells
+    # grow faster and put fewer into the gaps, before the rest of the space becomes too coarse.
+    tries = [(options.gap_cells, options.growth), (options.gap_cells, 1.45), (3, 1.45), (3, 1.7), (2, 1.7), (2, 2.0), (1, 2.2)]
+    for gap_cells, growth in tries:
+        gap_cells = min(gap_cells, max(1, options.gap_cells))
+        growth = max(growth, options.growth)
+        small, large = 0.05 * base, 2.5 * base
+        if count(build(large, gap_cells, growth)) > options.cells and (gap_cells, growth) != tries[-1]:
+            continue
+        for _ in range(30):
+            mid = math.sqrt(small * large)
+            if count(build(mid, gap_cells, growth)) <= options.cells:
+                large = mid
+            else:
+                small = mid
+        break
+    edges = build(large, gap_cells, growth)
+    fewest = options.gap_cells
+    for n in range(3):
+        for a, b, gap in zip(planes[n][:-1], planes[n][1:], limits[n]):
+            if gap and b - a > 0.3 * base:
+                fewest = min(fewest, int(((edges[n] > a) & (edges[n] < b)).sum()) + 1)
+    if fewest < options.gap_cells:
         notes.append(
-            f"With about {options.cells} cells there is room for only {gap_cells} across the narrowest gaps "
+            f"With about {options.cells} cells there is room for only {fewest} across some gaps between parts "
             f"({options.gap_cells} are wanted): use more cells for a surer result."
         )
     grid = Grid(*edges, notes=notes)
@@ -884,6 +926,9 @@ def _place(o, fan, grid, label, case, notes):
         open_ &= lab[plane] < 0
     if not open_.any():
         notes.append(f"{o.name} is closed off by a body right behind it.")
+    across = [int(open_.any(axis=1 - n).sum()) for n in (0, 1)]
+    if open_.any() and min(across) < 4:
+        notes.append(f"{o.name} is only {min(across)} cells wide: the air through it is a rough guess. Use more cells.")
     faces_area = np.outer(np.diff(grid.edges[others[0]]), np.diff(grid.edges[others[1]]))
     shut = 1.0 - faces_area[open_].sum() / faces_area[faces].sum()
     if 0.02 < shut < 1.0:
