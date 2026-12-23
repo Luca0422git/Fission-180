@@ -536,7 +536,7 @@ def symmetry_nodes(shape, frame, on):
     axes = np.asarray(frame, float)
     local = np.array([tuple(p) for p in points]) @ axes.T
     low, high = local.min(0), local.max(0)
-    middle, half = (low + high) / 2.0, 0.6 * (high - low)
+    middle, half = score.middle_of(local), 0.6 * (high - low)
     for axis in range(3):
         if not on[axis]:
             continue

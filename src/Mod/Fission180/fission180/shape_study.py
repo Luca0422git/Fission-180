@@ -117,8 +117,23 @@ def fingerprint(study):
     return json.dumps(criteria(study), sort_keys=True)
 
 
+def spoken(doc):
+    """A function that puts a sentence's lengths in the unit the design shows."""
+    from . import simulation_browser as browser
+    from . import simulation_setup_core as setup_core
+
+    unit = browser._units(doc).get("length") or "mm"
+    factor = setup_core.unit_factor("length", unit)
+    return lambda text: score.in_units(text, unit, factor)
+
+
 def precheck(study, case="active"):
     """[(level, sentence)]: "error" (cannot solve) or "warning"."""
+    say = spoken(study.Document)
+    return [(level, say(text)) for level, text in _precheck(study, case)]
+
+
+def _precheck(study, case):
     sim = _sim()
     out = [("error", why) for why in (problem(),) if why]
     opts = criteria(study)
@@ -278,9 +293,11 @@ class ShapeJob(own.OwnJob):
         self.check = None
         self.original = None
         self.timings = {}
+        self.say = spoken(study.Document)
 
     def poll(self):
         state = super().poll()
+        self.message = self.say(self.message)
         if App.GuiUp:
             from . import shape_study_view
 
@@ -307,6 +324,7 @@ class ShapeJob(own.OwnJob):
         h = score.cube_size(setup.volume, (box.XLength, box.YLength, box.ZLength), self.opts)
         points, triangles = local.tessellate(0.05 * h)
         points = [tuple(p) for p in points]
+        self.middle = score.middle_of(points)
         self.text = local.exportBrepToString()
         faces = [f for _l, f, _p in setup.kept] if self.opts["keep_loaded"] else []
         faces += [f for r in setup.regions if r["shape"] == "faces" for f in r["faces"]]
@@ -327,6 +345,8 @@ class ShapeJob(own.OwnJob):
         self.problem = shape_setup.problem_of(self.setup, self.grid, solid, keep)
         self.solid = solid
         self.density = solid.astype(np.float32)
+        if not (solid & ~keep).any():
+            raise SimulationError(score.all_kept(self.opts["depth"] or score.KEEP_CUBES * self.grid.step, score.finer(self.opts)))
         if self.opts["goal"] == "stiff":
             asked = score.share(self.opts, self.setup.mass)
             least = score.least_share(self.problem, self.opts["thinnest"])
@@ -346,7 +366,7 @@ class ShapeJob(own.OwnJob):
         self.timings["shape"] = self.timings.get("shape", 0.0) + time.time() - started
 
     def _optimize(self):
-        options = score.engine_options(self.opts, self.setup.mass, self.asked)
+        options = score.engine_options(self.opts, self.setup.mass, self.asked, self.middle)
         first = "" if self.tries == 1 else "Try %d, a little stronger: " % self.tries
 
         def progress(share, words="", density=None, *_more):
@@ -479,6 +499,8 @@ class ShapeJob(own.OwnJob):
             state = score.UNKNOWN
             text = "The check says safety factor %s, wanted %s, but do not rely on it yet." % (
                 core.fmt(self.answer["safety"], 3), core.fmt(opts["safety"], 3))
+        if state == score.GOOD and not self.found.met:
+            text += score.NOT_MET
         advice = None
         if state == score.WEAK or damaged:
             advice = score.advice(part, self.answer, self.original, opts["safety"], opts["goal"], score.finer(opts) if damaged else None)
@@ -487,6 +509,9 @@ class ShapeJob(own.OwnJob):
         thin_at = [float(v) for v in (np.asarray(facts.get("thinnest_at") or (0, 0, 0)) @ np.asarray(setup.frame, float))]
         thin = score.too_thin(facts.get("thinnest"), thin_at, opts["thinnest"] or score.THIN_CUBES * self.grid.step)
         notes += ([thin] if thin else []) + list((self.answer or {}).get("notes", []))
+        notes, text, doubt = [self.say(n) for n in notes], self.say(text), self.say(doubt)
+        if advice:
+            advice = dict(advice, text=self.say(advice["text"]))
         shape = {
             "state": state, "text": text, "advice": advice, "body": self.body.Name, "body_label": self.body.Label,
             "original": dict(self.original or {}, mass=setup.mass, volume=setup.volume), "target": target, "new": new,
