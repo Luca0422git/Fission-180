@@ -994,3 +994,11 @@ def mode_rows(kind, rows):
         )
         out.append([str(r["number"]), text, period] + shares)
     return out
+
+
+# -- types with a solver of our own (simulation_own.py) -------------------------------------------
+# (their rules answer these for themselves; last in the file: every function is known here)
+from . import simulation_own  # noqa: E402
+
+for _name in simulation_own.ANSWERS:
+    globals()[_name] = simulation_own.answers(globals()[_name])

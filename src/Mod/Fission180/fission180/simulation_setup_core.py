@@ -141,6 +141,9 @@ def stage_rows(stage, state, stages=None):
     once the job is done)."""
     stages = stages or [k for k, _w in STAGE_WORDS]
     words = dict(STAGE_WORDS)
+    # (a study type with a solver of our own gives its stages with their words: simulation_own)
+    words.update(row for row in stages if isinstance(row, tuple))
+    stages = [row[0] if isinstance(row, tuple) else row for row in stages]
     rows = []
     try:
         at = stages.index(stage)
@@ -493,6 +496,7 @@ def study_node(study, active):
         ),
         mesh,
     ]
+    children += study.get("own_rows") or []
     if study.get("solved"):
         results = bcore._node(
             "sim_results:" + name,

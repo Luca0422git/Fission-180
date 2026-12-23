@@ -611,11 +611,20 @@ class Session:
             self.time_bar = simulation_time_ui.time_bar(self)
         except Exception as exc:
             warn("heat over time: %s" % exc)
+        self._own("shown", study)
         self._timer = QtCore.QTimer()
         self._timer.setInterval(70)
         self._timer.timeout.connect(self._tick)
         self._timer.start()
         log("results shown: %s, %s" % (study.Label, core.result_name(self.result)))
+
+    def _own(self, what, study):
+        """A type with a solver of our own draws more than the model: simulation_own.py."""
+        try:
+            if study is not None:
+                simulation.own_solver.ask(study, what, self)
+        except Exception as exc:
+            warn("results: %s" % exc)
 
     def _fill_cases(self, study):
         """The legend's selector: the solved load cases, or the modes (a case deleted since the
@@ -782,6 +791,7 @@ class Session:
 
     def deactivate(self):
         self.stop_animation(keep_bar=True)
+        self._own("hidden", self.study)
         for panel in list(self.panels):
             try:
                 panel.close()
