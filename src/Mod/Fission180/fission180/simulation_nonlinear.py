@@ -15,6 +15,7 @@ on what may be left over; if it stops again, the study keeps what it reached and
 import os
 import time
 
+from . import log
 from . import simulation_core as core
 from . import simulation_io as sio
 from . import simulation_motion_core as motion
@@ -154,6 +155,7 @@ class Steps(studies.Side):
         self.touching = False  # whether bodies can meet
         self.next = None  # number of the next node that is only the solver's
         self.fields = None
+        self.crushed = False  # whether moments were left out: a mesh element lost its volume there
         self.reached = 0.0
 
     def begin(self):
@@ -540,9 +542,38 @@ class Steps(studies.Side):
             wrong = SimulationError(NO_START)
             wrong.whole = True
             raise wrong
+        self._leave_out_crushed()
         self.pin_forces = nl.reactions_over(self.text())
         self._applied()
         self.ready = True
+
+    def _leave_out_crushed(self):
+        """The moments from the first one on where an element lost its volume are no results."""
+        import numpy as np
+
+        plain = self.job._plain
+        at = {n: i for i, n in enumerate(self.node_ids)}
+        xyz = np.array([plain.nodes[n] for n in self.node_ids], dtype=float)
+        rows = [[at.get(n, -1) for n in nodes[:4]] for nodes in plain.volumes.values()]
+        elements = np.array([r for r in rows if min(r) >= 0], dtype=int).reshape(-1, 4)
+        if not len(elements):
+            return
+        for k, row in enumerate(self.fields):
+            left = float(nl.volumes_left(xyz, row["displacement"], elements).min())
+            if left >= nl.LEAST_VOLUME:
+                continue
+            log(
+                "simulation: at %.4g a mesh element has %.3g of its volume: left out from there"
+                % (row["seconds"], left)
+            )
+            if not k:
+                wrong = SimulationError(nl.CRUSHED_AT_ONCE)
+                wrong.whole = True
+                raise wrong
+            self.crushed = True
+            self.fields = self.fields[:k]
+            self.reached = self.fields[-1]["seconds"]
+            return
 
     def _applied(self):
         """[(curve, {node: force})] of the loads that act right at held nodes, and at those a held middle
@@ -767,6 +798,7 @@ class Steps(studies.Side):
             "can_yield": any(b["yield"] for b in self.behaviours.values()),
             "contact": self._touches,
             "tries": len(self.tries),
+            "crushed": self.crushed,
             "safety_basis": sim.study_basis(job.study),
         }
         ids = list(by_case)

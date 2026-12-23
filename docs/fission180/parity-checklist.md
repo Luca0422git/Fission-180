@@ -9,9 +9,9 @@ file is out of date.
 
 ## Headline
 
-**Fusion commands present: 699 / 717 (97.5%)**
+**Fusion commands present: 699 / 718 (97.4%)**
 
-In the areas Fission 180 builds (without the 17 entries left out on purpose, see the end): **699 / 700 (99.9%)**.
+In the areas Fission 180 builds (without the 17 entries left out on purpose, see the end): **699 / 701 (99.7%)**.
 
 What the number means:
 
@@ -98,12 +98,13 @@ What the number means:
 | | TABLES | 6 | 6 | 100.0% |
 | | EXPORT | 4 | 4 | 100.0% |
 | | SHEET BAR | 3 | 3 | 100.0% |
-| **SIMULATION SETUP** | all | **26** | **26** | **100.0%** |
+| **SIMULATION SETUP** | all | **27** | **26** | **96.3%** |
 | | STUDY | 1 | 1 | 100.0% |
 | | SIMPLIFY | 2 | 2 | 100.0% |
 | | MATERIALS | 2 | 2 | 100.0% |
 | | CONSTRAINTS | 3 | 3 | 100.0% |
 | | LOADS | 7 | 7 | 100.0% |
+| | RIGID BODIES | 1 | 0 | 0.0% |
 | | CONTACTS | 3 | 3 | 100.0% |
 | | DISPLAY | 1 | 1 | 100.0% |
 | | SOLVE | 4 | 4 | 100.0% |
@@ -176,6 +177,10 @@ Fusion commands Fission 180 does not have (the entries left out on purpose are a
 ### MESH (1)
 
 - MODIFY > Convert Face Groups (not sure)
+
+### SIMULATION SETUP (1)
+
+- RIGID BODIES > Rigid Bodies
 
 ## Present in another place
 

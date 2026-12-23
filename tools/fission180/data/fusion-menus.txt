@@ -542,6 +542,8 @@ SIMULATION SETUP [in=tab:sim_setup]
     Toggle Gravity On/Off
     Point Mass (Auto)
     Point Mass (Manual)
+  RIGID BODIES
+    Rigid Bodies
   CONTACTS
     Automatic Contacts
     Manual Contacts

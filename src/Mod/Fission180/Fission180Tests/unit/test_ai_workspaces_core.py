@@ -260,7 +260,13 @@ class Catalogue(unittest.TestCase):
         solved = tuple(k for k, _title, ok in simulation_core.STUDY_TYPES if ok)
         self.assertEqual(set(simulate_tools.STUDY_KINDS), set(solved))
         loads = simulate_tools.LOAD_KINDS + simulate_tools.THERMAL_LOADS
-        self.assertEqual(set(loads), set(simulation_core.LOADS))
+        # (the speeds a body starts with come with Event Simulation)
+        speeds = {k for k, i in simulation_core.LOADS.items() if i.get("family") == "start"}
+        self.assertEqual(set(loads), set(simulation_core.LOADS) - speeds)
+        moves = {k for k, i in simulation_core.CONSTRAINTS.items() if i.get("family") == "motion"}
+        self.assertEqual(
+            set(simulate_tools.CONSTRAINT_KINDS) | moves, set(simulation_core.CONSTRAINTS)
+        )
         self.assertEqual(
             simulate_tools.DEFORMATIONS, tuple(k for k, _n, _m in simulation_core.DEFORMATIONS)
         )

@@ -15,11 +15,11 @@ TIPS = {
     "Fission180_SimNewStudy": {
         "summary": "Start a new simulation study of the design: stress, vibration, buckling, heat.",
         "what": (
-            "A study holds one simulation: materials, supports, loads, mesh, results. "
+            "A study holds one simulation: materials, supports, loads, results. "
             "Static Stress shows how a part bends and where it is stressed; Modal Frequencies how "
-            "fast it vibrates; Structural Buckling how much load until it suddenly gives way; "
+            "fast it vibrates; Structural Buckling when it suddenly gives way; "
             "Thermal how hot it gets; Thermal Stress what heat does to it; Nonlinear Static Stress "
-            "follows parts that bend far, yield or are rubber. Greyed: not there yet."
+            "follows parts that bend far or yield; Quasi-Static snap fits. Greyed: not there yet."
         ),
         "steps": [
             "Click New Simulation Study.",

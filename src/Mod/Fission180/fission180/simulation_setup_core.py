@@ -52,9 +52,9 @@ STUDY_TEXT = {
     ),
     "event": "Fast events over time: drops, impacts.",
     "quasi_static": (
-        "Parts that move and meet, slowly enough that nothing swings: a snap fit pushed in and out, a "
-        "tool pressed on a part. How they bend, where they touch and the force it takes at every step. "
-        "Solved on this computer."
+        "Parts that move and meet, slowly: a snap fit pushed in and out, a pin pressed into a hole. How "
+        "they bend, where they touch and the force it takes at every step. It takes minutes. Solved on "
+        "this computer."
     ),
     "shape_optimization": "Removes material where a part does not need it.",
     "electronics_cooling": "Board temperatures with air flowing over the parts.",

@@ -81,7 +81,10 @@ class SimStudies(unittest.TestCase):
         self._steps("sim_quasi_check", "quasi", "glued", "used", "pressed", "edge_on")
 
     def test_an_ai_follows_a_part_step_by_step(self):
-        self._check("sim_nonlinear_ai_check", "nonlinear ai", 1)
+        self._check("sim_nonlinear_ai_check", "nonlinear ai", 50)
+
+    def test_an_ai_pushes_parts_together(self):
+        self._check("sim_quasi_ai_check", "quasi ai", 45)
 
     def test_printed_bodies(self):
         self._check("sim_print_check", "print", 6)
