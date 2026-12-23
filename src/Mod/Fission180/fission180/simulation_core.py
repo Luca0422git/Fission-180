@@ -101,6 +101,12 @@ DEFAULT_SETTINGS = {
     "preload": False,
     # Thermal Stress: the temperature (°C) the parts were made and put together at, without stress
     "stress_free": 25.0,
+    # Thermal: the temperatures over time (simulation_time_core.py; Fusion has none) from this
+    # temperature (°C) on, for so many seconds, kept at so many moments
+    "over_time": False,
+    "start_temperature": 20.0,
+    "duration": 600.0,
+    "moments": 20,
 }
 ABSOLUTE_ZERO = -273.15  # °C
 STEFAN_BOLTZMANN = 5.670374419e-11  # mW/(mm2 K4): W/(m2 K4) x 1e-3
@@ -176,7 +182,10 @@ def settings(data=None):
     out["modes"] = min(max(int(out["modes"]), 0), 100)
     for key in ("frequency_min", "frequency_max"):
         out[key] = max(float(out[key]), 0.0)
-    out["stress_free"] = max(float(out["stress_free"]), ABSOLUTE_ZERO)
+    for key in ("stress_free", "start_temperature"):
+        out[key] = max(float(out[key]), ABSOLUTE_ZERO)
+    out["duration"] = min(max(float(out["duration"]), 1e-3), 1e9)
+    out["moments"] = min(max(int(out["moments"]), 2), 100)
     return out
 
 
@@ -2232,7 +2241,10 @@ def with_spooles(text):
     solver every Fission 180 accuracy test runs with; changed False when there is no such line."""
     out, changed = [], False
     others = ("*FREQUENCY", "*BUCKLE", "*HEAT TRANSFER")
+    iterative = ", SOLVER=ITERATIVE CHOLESKY"  # (heat over time asks for it: simulation_io)
     for line in text.splitlines(True):
+        if iterative in line:
+            line = line.replace(iterative, "")
         head = line.strip().upper()
         static = not changed and head.startswith("*STATIC")
         if (static or head.startswith(others)) and "SOLVER" not in head:

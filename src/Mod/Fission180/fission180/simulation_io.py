@@ -958,8 +958,18 @@ def slopes(mesh, node_ids, values, cancelled=None):
 def heat_step(f, heat):
     """The step of a steady heat solve. heat (mm, mW, kelvin): "fixed" {node: temperature},
     "films" and "radiation" [(label, [(volume, face)], film or emissivity, ambient)], "sources"
-    {node: mW}, "sets" {set name: (label, [nodes])} of the applied temperatures."""
-    f.write("*STEP, INC=500\n*HEAT TRANSFER, STEADY STATE\n1.0,1.0\n")
+    {node: mW}, "sets" {set name: (label, [nodes])} of the applied temperatures. "time" (over
+    time from the initial temperatures, simulation_time.py): {"duration" s, "steps" in all,
+    "every": results every so many steps}; the loads are whole from the first step on, and the
+    steps are too many for a direct solver at each (the iterative one is 4 times faster)."""
+    time, every = heat.get("time"), ""
+    if time:
+        every = ", FREQUENCY=%d" % time["every"]
+        f.write("*STEP, INC=%d, AMPLITUDE=STEP\n" % (time["steps"] + 1))
+        f.write("*HEAT TRANSFER, DIRECT, SOLVER=ITERATIVE CHOLESKY\n")
+        f.write("%.13g,%.13g\n" % (time["duration"] / time["steps"], time["duration"]))
+    else:
+        f.write("*STEP, INC=500\n*HEAT TRANSFER, STEADY STATE\n1.0,1.0\n")
     if heat["fixed"]:
         f.write("*BOUNDARY\n")
         for node, value in sorted(heat["fixed"].items()):
@@ -973,9 +983,9 @@ def heat_step(f, heat):
         f.write("*CFLUX\n")
         for node, value in sorted(heat["sources"].items()):
             f.write("%d,11,%.13g\n" % (node, value))
-    f.write("*NODE FILE\nNT\n*EL FILE\nHFL\n")
+    f.write("*NODE FILE%s\nNT\n*EL FILE%s\nHFL\n" % (every, every))
     for name in heat["sets"]:
-        f.write("*NODE PRINT, NSET=%s, TOTALS=ONLY\nRFL\n" % name)
+        f.write("*NODE PRINT, NSET=%s, TOTALS=ONLY%s\nRFL\n" % (name, every))
     f.write("*END STEP\n")
 
 

@@ -30,6 +30,7 @@ MOST_MODES = 100
 # The settings that came with these studies, with their defaults: left out of a study's
 # fingerprint while they are at them (a study solved before they existed is not out of date).
 NEW_SETTINGS = ("modes", "preload", "frequency_min", "frequency_max", "stress_free")
+NEW_SETTINGS += ("over_time", "start_temperature", "duration", "moments")
 
 
 def has_modes(kind):
@@ -191,6 +192,11 @@ def material_problems(kind, name, props):
         out.append("%s has no thermal conductivity: %s" % (name, TYPE_IT))
     if kind == "thermal_stress" and not core._number_ok(props.get("expansion")):
         out.append("%s has no thermal expansion: %s" % (name, TYPE_IT))
+    if kind == "thermal" and "specific_heat" in props:  # (asked for with heat over time)
+        if not core._positive(props["specific_heat"]):
+            out.append("%s has no specific heat, and heat over time needs it: %s" % (name, TYPE_IT))
+        if not core._positive(props.get("density")):
+            out.append("%s has no density, and heat over time needs it: %s" % (name, TYPE_IT))
     return out
 
 
@@ -224,21 +230,60 @@ def default_result(kind):
     return "temperature" if kind == "thermal" else "safety"
 
 
-# -- modes as result sets --------------------------------------------------------------------------
-MODE_PREFIX = "m"  # (a load case's id is a number)
+# -- result sets -----------------------------------------------------------------------------------
+# What a solve gives besides a plain load case (whose id is its number): modes and moments, each a
+# result of its own, named by a mark and a number: "m3", or "2:m3" of load case "2".
+MODE_PREFIX = "m"
+MOMENT_PREFIX = "t"
+FIRST_CASE = "1"  # (simulation.FIRST_CASE)
 
 
-def mode_id(number):
-    return "%s%d" % (MODE_PREFIX, number)
+def set_id(mark, number, case=None):
+    own = "%s%d" % (mark, number)
+    return own if case in (None, FIRST_CASE) else "%s:%s" % (case, own)
+
+
+def set_parts(text):
+    """(load case, mark, number) of a result set's id; a plain load case's mark is ""."""
+    case, colon, own = str(text or "").rpartition(":")
+    if own[:1] in (MODE_PREFIX, MOMENT_PREFIX) and own[1:].isdigit():
+        return (case if colon else FIRST_CASE), own[0], int(own[1:])
+    return str(text or FIRST_CASE), "", 0
+
+
+def set_order(ids):
+    """The ids in the order of their load cases and numbers."""
+    return sorted(ids, key=lambda i: (len(set_parts(i)[0]), set_parts(i)))
+
+
+def load_case_of(text):
+    """The load case a result set belongs to."""
+    return set_parts(text)[0]
+
+
+def is_set(text):
+    """Whether this is a mode's or a moment's id, not a plain load case's."""
+    return bool(set_parts(text)[1])
+
+
+def mode_id(number, case=None):
+    return set_id(MODE_PREFIX, number, case)
 
 
 def is_mode(case):
-    text = str(case or "")
-    return text[:1] == MODE_PREFIX and text[1:].isdigit()
+    return set_parts(case)[1] == MODE_PREFIX
 
 
 def mode_number(case):
-    return int(str(case)[1:]) if is_mode(case) else 0
+    return set_parts(case)[2] if is_mode(case) else 0
+
+
+def moment_id(number, case=None):
+    return set_id(MOMENT_PREFIX, number, case)
+
+
+def is_moment(case):
+    return set_parts(case)[1] == MOMENT_PREFIX
 
 
 def hz_text(value):
@@ -415,6 +460,11 @@ def buckling_rows(text):
 
 def heat_totals(text):
     """{NODE SET NAME: heat (mW) the solver had to put in there} of a heat solve's .dat file."""
+    return {name: values[-1] for name, values in heat_totals_over(text).items()}
+
+
+def heat_totals_over(text):
+    """{NODE SET NAME: [heat (mW) at each moment printed]} of a heat solve's .dat file."""
     out, name = {}, None
     for line in (text or "").splitlines():
         words = line.split()
@@ -423,7 +473,7 @@ def heat_totals(text):
         elif name is not None and len(words) == 1:
             row = _numbers(line)
             if row:
-                out[name] = row[0]
+                out.setdefault(name, []).append(row[0])
                 name = None
     return out
 

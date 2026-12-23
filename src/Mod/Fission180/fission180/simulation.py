@@ -63,6 +63,7 @@ from . import simulation_io as sio
 from . import simulation_simplify as simplify
 from . import simulation_studies as studies_side
 from . import simulation_studies_core as rules
+from . import simulation_time_core as time_core
 
 STUDY = "SimStudy"
 ITEM = "SimItem"
@@ -245,22 +246,44 @@ def active_case(study):
 
 
 def shown_case(study):
-    """The id of the result set shown: a mode of a study whose results are modes (the one chosen
-    last, else the first that is a vibration), the active load case of every other."""
-    if not rules.has_modes(study_data(study)["type"]):
-        return active_case(study)
-    rows = bodies.load_meta(study, RESULT_PROP).get("modes") or []
+    """The id of the result set shown: a mode (the one chosen last, else the first that is a
+    vibration) or a moment (else the last) of a study whose results are such, the active load
+    case of every other."""
+    done = bodies.load_meta(study, RESULT_PROP)
+    active = active_case(study)
+    found = [i for i in _solved_sets(study, done) if rules.load_case_of(i) == active]
+    if not found:
+        return active
     chosen = study_data(study).get("shown_mode")
-    if any(rules.mode_id(r["number"]) == chosen for r in rows):
+    if chosen in found:
         return chosen
-    return rules.mode_id(rules.first_mode(rows))
+    if rules.is_moment(found[-1]):
+        return found[-1]
+    rows = _of_case(done, active).get("modes") or []
+    first = rules.mode_id(rules.first_mode(rows), active)
+    return first if first in found else found[0]
+
+
+def _solved_sets(study, done):
+    """The ids of a solve's modes or moments, in order ([]: its results are plain load cases)."""
+    ids = [i for i in done.get("by_case") or () if rules.is_set(i)]
+    if not ids:
+        return []
+    known = {c["id"] for c in load_cases(study)}
+    return rules.set_order(i for i in ids if rules.load_case_of(i) in known)
+
+
+def _of_case(done, case):
+    """What a result summary says of a whole load case ("modes", "moments", "words"...): in its
+    "by_load" with several of them, else in the summary itself."""
+    return (done.get("by_load") or {}).get(case) or done
 
 
 def case_label(study, case):
-    """A load case's name, or a mode's with its frequency or load factor."""
-    if rules.is_mode(case):
+    """A load case's name, or a mode's with its frequency or load factor, or a moment's time."""
+    if rules.is_set(case):
         done = bodies.load_meta(study, RESULT_PROP).get("cases") or {}
-        return done.get(case, "Mode %d" % rules.mode_number(case))
+        return done.get(case, "Mode %d" % rules.mode_number(case) if rules.is_mode(case) else case)
     return next((c["label"] for c in load_cases(study) if c["id"] == case), str(case))
 
 
@@ -298,13 +321,22 @@ def case_of(item):
 
 def set_active_case(study, case):
     """Make load case `case` the active one (its setup, glyphs and results are shown); a mode's
-    id: the mode shown."""
-    if rules.is_mode(case):
+    or a moment's id: the one shown."""
+    if rules.is_set(case):
         if case not in solved_cases(study):
-            raise SimulationError("%s has no mode %d." % (study.Label, rules.mode_number(case)))
+            raise SimulationError(
+                "%s has no %s %d."
+                % (
+                    study.Label,
+                    "mode" if rules.is_mode(case) else "moment",
+                    rules.set_parts(case)[2],
+                )
+            )
         data = study_data(study)
         if shown_case(study) != case:
             data["shown_mode"] = case
+            if active_case(study) != rules.load_case_of(case):
+                data["active_case"] = rules.load_case_of(case)
             _save(study, STUDY_PROP, data)
         return
     if case not in [c["id"] for c in load_cases(study)]:
@@ -1249,7 +1281,8 @@ def _number(mat, prop, unit):
 def card(mat, heat=False):
     """(name, {youngs_mpa, poisson, density (kg/m3), yield_mpa, ultimate_mpa}) of a FreeCAD
     material, with simulation_core.FALLBACK filling what the card lacks. heat: with
-    "conductivity" (W/(m K)) and "expansion" (um/(m K)), None where it has none."""
+    "conductivity" (W/(m K)) and "expansion" (um/(m K)), None where it has none; "over_time":
+    with "specific_heat" (J/(kg K)) too."""
     name = getattr(mat, "Name", "") or "Material"
     props = {
         "youngs_mpa": _number(mat, "YoungsModulus", "MPa"),
@@ -1267,6 +1300,8 @@ def card(mat, heat=False):
         from . import material
 
         props.update(material.thermal_values(mat))
+        if heat == "over_time":
+            props["specific_heat"] = material.specific_heat(mat)
     return name, props
 
 
@@ -1337,6 +1372,8 @@ def study_material(study, body):
 
     data = study_data(study)
     heat = rules.has_heat(data["type"])  # (its thermal values too)
+    if time_core.over_time(data["type"], data["settings"]):
+        heat = "over_time"
     key = data["materials"].get(body.Name)
     if key:
         row = material.entry(key)
@@ -4324,6 +4361,8 @@ class Job:
         try:
             if self._thread is not None:
                 if self._thread.is_alive():
+                    if self._side is not None and self.stage == "solve":
+                        self._side.watch()
                     return self.state
                 self._thread = None
                 if self._cancel:
@@ -5881,8 +5920,9 @@ def summary(study, case=None):
         return done
     case = case or shown_case(study)
     if case not in per_case:
-        case = next(iter(per_case))
-    out = {k: v for k, v in done.items() if k != "by_case"}
+        case = rules.set_order(per_case)[0]
+    out = {k: v for k, v in done.items() if k not in ("by_case", "by_load")}
+    out.update((done.get("by_load") or {}).get(rules.load_case_of(case)) or {})
     out.update(per_case[case])
     out["case"] = case
     return out
@@ -5894,8 +5934,9 @@ def solved_cases(study):
     done = bodies.load_meta(study, RESULT_PROP)
     if not done:
         return []
-    if rules.has_modes(study_data(study)["type"]):
-        return [rules.mode_id(r["number"]) for r in done.get("modes") or []]
+    sets = _solved_sets(study, done)
+    if sets or rules.has_modes(study_data(study)["type"]):
+        return sets
     ids = [c["id"] for c in load_cases(study)]
     solved = set(done.get("by_case") or ())
     if not solved:

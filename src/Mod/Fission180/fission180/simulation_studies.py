@@ -16,6 +16,7 @@ from . import simulation_core as core
 from . import simulation_extras_core as xcore
 from . import simulation_io as sio
 from . import simulation_studies_core as rules
+from . import simulation_time_core as time_core
 
 SimulationError = core.SimulationError
 SLICE_ITEMS = 2000
@@ -41,6 +42,10 @@ def side_of(job):
     """The Side of a job's study type, None for Static Stress."""
     kinds = {"modal": Modal, "buckling": Buckling, "thermal": Heat, "thermal_stress": Heat}
     made = kinds.get(kind_of(job.study))
+    if made is Heat and time_core.over_time(kind_of(job.study), _sim().settings(job.study)):
+        from . import simulation_time
+
+        made = simulation_time.HeatOverTime
     return made(job) if made is not None and not job.mesh_only else None
 
 
@@ -63,6 +68,9 @@ class Side:
         """(caller's thread) turns that write the solver's input in place of the job's, or
         None."""
         return None
+
+    def watch(self):
+        """(caller's thread) asked while the solver runs: the message can say how far it is."""
 
     def goes_on(self):
         """(caller's thread) a background read is done and the side goes on to another solve."""
@@ -830,8 +838,7 @@ class Heat(Side):
                         continue
                     self._spread(item, opts, group, mesh, model, sources)
             yield
-        if not references:
-            raise SimulationError(rules.NO_THERMAL_LOADS % core.study_type_title(self.kind))
+        start = self.starts_at(references)
         materials = self._conductivities()
         yield
         lines = ["**", "** Fission 180: node sets, contacts and the temperature it starts from"]
@@ -841,7 +848,6 @@ class Heat(Side):
             nodes = nodes + [n for n in self.twins if self.twins[n] in set(nodes)]
             for i in range(0, len(nodes), 16):
                 lines.append(",".join(str(n) for n in nodes[i : i + 16]))
-        start = sum(references) / len(references)
         lines += ["*INITIAL CONDITIONS, TYPE=TEMPERATURE", "Nall,%.13g" % start, "**"]
         self.heat = {
             "fixed": fixed,
@@ -854,7 +860,7 @@ class Heat(Side):
             self._expansions()
         cancelled = job._cancelled_check
 
-        def before(path):
+        def prepare():
             for key in ("films", "radiation"):
                 self.heat[key] = [
                     (
@@ -874,6 +880,8 @@ class Heat(Side):
                     cancelled=cancelled,
                 )
                 self._add(label, {n: f[0] for n, f in shares.items()}, heat, sources)
+
+        def write(path):
             sio.write_input(
                 path,
                 plain,
@@ -882,8 +890,8 @@ class Heat(Side):
                 None,
                 {
                     "model": "\n".join(lines) + "\n",
-                    "material": lambda row: "*CONDUCTIVITY\n%.13g\n" % row[1],
-                    "write_steps": lambda f: sio.heat_step(f, self.heat),
+                    "material": self.material_cards,
+                    "write_steps": self.steps,
                 },
                 cancelled,
             )
@@ -892,12 +900,25 @@ class Heat(Side):
         job._solve_env = sim._solver_env()
         nodes = "{:,}".format(plain.node_count).replace(",", " ")
         job.stage = "solve"
+        self._write_heat = write
         self.run(
             "SimHeat",
             "Solving %s nodes for %sthe temperatures with CalculiX"
             % (nodes, "" if self.kind == "thermal" else "stress: first "),
-            before,
+            lambda path: (prepare(), write(path)),
         )
+
+    def starts_at(self, references):
+        """The temperature (K) the solve starts from; references: the ones the loads give."""
+        if not references:
+            raise SimulationError(rules.NO_THERMAL_LOADS % core.study_type_title(self.kind))
+        return sum(references) / len(references)
+
+    def material_cards(self, row):
+        return "*CONDUCTIVITY\n%.13g\n" % row[1]
+
+    def steps(self, f):
+        sio.heat_step(f, self.heat)
 
     def _note(self, text):
         if text not in self.job.notes:
@@ -1049,7 +1070,7 @@ class Heat(Side):
             {"label": label, "kind": "source", "watts": watts}
             for label, watts in self.watts.items()
         ]
-        totals = rules.heat_totals(self.text()) if heat["sets"] else {}
+        totals = self.heat_sums() if heat["sets"] else {}
         for name, (label, nodes) in heat["sets"].items():
             mine = set(nodes)
             mine |= {n for n, other in self.twins.items() if other in mine}
@@ -1057,6 +1078,10 @@ class Heat(Side):
             out.append({"label": label, "kind": "applied_temperature", "watts": given / 1000.0})
         order = {i.Label: k for k, i in enumerate(_sim().items(self.job.study, "load"))}
         return sorted(out, key=lambda r: order.get(r["label"], 0))
+
+    def heat_sums(self):
+        """{node set: the heat (mW) the solver put in there}."""
+        return rules.heat_totals(self.text())
 
     # -- the results
     def _columns(self):
@@ -1242,6 +1267,9 @@ def _heat_checks(study, kind, touching):
     kinds = {i.Name: sim.item_data(i)["kind"] for i in active}
     settles = ("applied_temperature", "convection", "radiation")
     title = core.study_type_title(kind)
+    settings = sim.settings(study)
+    if time_core.over_time(kind, settings):
+        return _over_time_checks(study, active, kinds, settings)
     if not any(k in settles for k in kinds.values()):
         return [("error", rules.NO_THERMAL_LOADS % title)]
     out = []
@@ -1291,21 +1319,43 @@ def _heat_checks(study, kind, touching):
         if left:
             label = body.Label if len(left) == len(own) else "a separate piece of %s" % body.Label
             out.append(("error", rules.NO_WAY_OUT % label))
-    if kind == "thermal" and not any(k in ("heat_source", "internal_heat") for k in kinds.values()):
-        given = set()
-        for item in active:
-            opts = core.options("load", kinds[item.Name], sim.item_data(item)["options"])
-            given.add(round(opts.get("temperature", opts.get("ambient", 0.0)), 6))
-        if len(given) == 1:
-            unit = "°C"
-            try:
-                from . import simulation_results
-
-                unit = simulation_results.heat_unit(study.Document)
-            except Exception:
-                pass
-            out.append(("warning", rules.SAME_EVERYWHERE % rules.degrees(given.pop(), unit)))
+    given = _given(active, kinds)
+    if kind == "thermal" and given is not None and len(given) == 1:
+        out.append(("warning", rules.SAME_EVERYWHERE % _shown_degrees(study, given.pop())))
     return out
+
+
+def _given(active, kinds):
+    """The temperatures (°C) that a study's thermal loads give, None when one of them adds heat."""
+    if any(k in ("heat_source", "internal_heat") for k in kinds.values()):
+        return None
+    given = set()
+    for item in active:
+        opts = core.options("load", kinds[item.Name], _sim().item_data(item)["options"])
+        given.add(round(opts.get("temperature", opts.get("ambient", 0.0)), 6))
+    return given
+
+
+def _shown_degrees(study, value):
+    unit = "°C"
+    try:
+        from . import simulation_results
+
+        unit = simulation_results.heat_unit(study.Document)
+    except Exception:
+        pass
+    return rules.degrees(value, unit)
+
+
+def _over_time_checks(study, active, kinds, settings):
+    """Heat over time needs no way out for the heat (a part only gets hotter then), but something
+    that changes the temperature it starts at."""
+    if not active:
+        return [("error", time_core.NEEDS_LOADS)]
+    start = round(settings["start_temperature"], 6)
+    if _given(active, kinds) == {start}:
+        return [("warning", time_core.SAME_AS_START % _shown_degrees(study, start))]
+    return []
 
 
 def _on_round(study, case):
