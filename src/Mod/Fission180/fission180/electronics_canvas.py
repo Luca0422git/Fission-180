@@ -1120,6 +1120,7 @@ class EditorPage(QtWidgets.QWidget):
         self.panels.setMinimumWidth(270)
         self.panels.setDocumentMode(True)
         self.panels.tabBar().setExpanding(False)
+        self.panels.tabBar().setDrawBase(False)
         self.split.addWidget(self.panels)
         self.split.setStretchFactor(0, 1)
         self.split.setStretchFactor(1, 0)

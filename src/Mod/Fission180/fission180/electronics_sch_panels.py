@@ -1004,6 +1004,7 @@ class SheetsBar(QtWidgets.QWidget):
         self.tabs.setObjectName("Fission180ElecSheetTabs")
         self.tabs.setExpanding(False)
         self.tabs.setDrawBase(False)
+        self.tabs.setSizePolicy(QtWidgets.QSizePolicy.Maximum, QtWidgets.QSizePolicy.Fixed)
         self.tabs.setUsesScrollButtons(True)
         self.tabs.setElideMode(QtCore.Qt.ElideRight)
         self.tabs.setFocusPolicy(QtCore.Qt.NoFocus)

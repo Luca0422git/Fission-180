@@ -210,9 +210,10 @@ class SchematicPage(EditorPage):
             did.notes += [note for note in board.notes if note not in did.notes]
 
     # -- choosing ------------------------------------------------------------------------------------------
-    def uids(self):
-        """The things that are chosen (without texts and marks)."""
-        return [key for key in self.canvas.selection if isinstance(key, str)]
+    def uids(self, texts=False):
+        """The things that are chosen (without marks). `texts`: a chosen text stands for its part."""
+        found = [key if isinstance(key, str) else key[1] for key in self.canvas.selection if isinstance(key, str) or texts and key[0] == "field"]
+        return list(dict.fromkeys(found))
 
     def movable(self, key):
         return isinstance(key, str) and key in self._things or (isinstance(key, tuple) and key[0] == "field")
@@ -676,7 +677,7 @@ class SchematicPage(EditorPage):
 
     def value_it(self):
         """Value (V): of the chosen part, or one after the other."""
-        parts = [uid for uid in self.uids() if isinstance(self.thing(uid), m.SheetSymbol)]
+        parts = [uid for uid in self.uids(True) if isinstance(self.thing(uid), m.SheetSymbol)]
         if len(parts) == 1:
             return self.edit_field(parts[0], "Value")
         if parts:
@@ -691,7 +692,7 @@ class SchematicPage(EditorPage):
 
     def name_it(self):
         """Name (N): of the chosen net or part, or one after the other."""
-        named = [uid for uid in self.uids() if not isinstance(self.thing(uid), (m.Graphic, m.NoConnect))]
+        named = [uid for uid in self.uids(True) if not isinstance(self.thing(uid), (m.Graphic, m.NoConnect))]
         if len(named) == 1:
             return self.edit_name(named[0])
         self.canvas.setFocus()
