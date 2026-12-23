@@ -76,6 +76,18 @@ class SimStudies(unittest.TestCase):
             "sim_quasi_check", "quasi", "friction", "pin_pushes", "turned", "rigid_slider", "glued", "used"
         )
 
+    def test_what_the_solver_makes_of_an_event(self):
+        self._check("sim_event_solver_check", "event solver", 4)
+
+    def test_parts_that_fly_and_hit(self):
+        self._steps("sim_event_check", "event", "throw", "wall", "spun", "sudden")
+
+    def test_parts_that_yield_bounce_and_slide(self):
+        self._steps("sim_event_check", "event", "crushed", "ball", "slides")
+
+    def test_a_drop_test(self):
+        self._steps("sim_event_check", "event", "on_a_beam", "used")
+
     def test_an_ai_follows_a_part_step_by_step(self):
         self._check("sim_nonlinear_ai_check", "nonlinear ai", 1)
 

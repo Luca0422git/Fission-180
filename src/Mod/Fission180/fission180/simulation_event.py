@@ -59,7 +59,9 @@ class Event(moving.Moving):
             cards["print"] += ["*NODE PRINT,NSET=%s,%s,TOTALS=ONLY" % (name, nl.OUTPUT), "RF"]
         # (CalculiX says the energies while it runs only when one of them is asked for)
         cards["print"] += ["*EL PRINT,ELSET=Eall,%s,TOTALS=ONLY" % nl.OUTPUT, "ELSE,ELKE"]
-        self.pushed = bool(any(self.groups)) or bool(cards.get("spc")) or bool(self.inside)
+        # (a starting speed has a group too, without a force)
+        forces = any(table for _name, _points, table in self.groups)
+        self.pushed = forces or bool(cards.get("spc")) or bool(self.inside)
 
     def _start_speeds(self, cards):
         """The speeds the bodies start with: of the items, and of the rigid bodies that are driven (one
