@@ -58,9 +58,58 @@ def current():
     return dialog
 
 
+class _CloseWatch:
+    """A design is closing (FreeCAD's GUI document observer: called BEFORE its 3D views and view
+    providers go). Its open dialog goes first. Left open, it was in the middle of it all: the
+    closing view takes the keyboard (MDIView::canClose), the value box beside the arrow lost it
+    and took the number still being typed, and the arrow asked the half-deleted view for its
+    camera: FreeCAD crashed, with every other open design (2026-12-23, Extrude, Fillet, Chamfer,
+    Press Pull, Offset Face; scenario close_with_dialog)."""
+
+    def slotDeletedDocument(self, gdoc):
+        try:
+            _design_closing(gdoc.Document)
+        except Exception as exc:
+            warn("the open dialog of a closing design: %s" % exc)
+
+
+_CLOSES = {"watch": None}
+
+
+def _watch_closes():
+    if _CLOSES["watch"] is not None:
+        return
+    try:
+        watch = _CloseWatch()
+        Gui.addDocumentObserver(watch)
+        _CLOSES["watch"] = watch
+    except Exception as exc:
+        warn("the watch for closing designs: %s" % exc)
+
+
+def _design_closing(doc):
+    dialog = _OPEN["dialog"]
+    if dialog is None or getattr(dialog, "_closed", False):
+        return
+    own = getattr(dialog, "doc", None)
+    try:
+        if own is None or own.Name != doc.Name:
+            return
+    except Exception:
+        return  # (its design is gone already)
+    from . import undo_leftover
+
+    undo_leftover.design_closing(doc)  # (its undo step, while the dialog can still be told)
+    drop = getattr(dialog, "_drop_with_design", None)
+    if drop is None:  # (Measure, Create Sketch's planes, Units...: closing them changes nothing)
+        drop = getattr(dialog, "reject", None) or dialog.finish
+    drop()
+
+
 def set_current(dialog):
     _OPEN["dialog"] = dialog
     if dialog is not None:
+        _watch_closes()
         try:  # (wave 7, components-2) Panel._close tells a kept step from a cancelled one
             dialog._undo_count_at_open = dialog.doc.UndoCount
             from . import components
@@ -2879,8 +2928,8 @@ class Panel:
             self.reject()
 
     def _drop_with_design(self):
-        """The design was closed under the dialog (a drawing's Table dialog open, the design
-        closed): there is nothing to keep or rebuild, the panel only goes. Accepting it
+        """The design was closed under the dialog, or is closing now (_design_closing; a drawing's
+        Table dialog open, the design closed): there is nothing to keep or rebuild, the panel only goes. Accepting it
         recomputed the deleted design ("Cannot access attribute 'Label' of deleted object",
         bug hunt round 7)."""
         for step in (
