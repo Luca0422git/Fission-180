@@ -1,0 +1,7 @@
+VDD d 0 5
+VIN g 0 0
+M1 o g 0 0 N W=10u L=1u
+M2 o g d d P W=20u L=1u
+.model N NMOS(VTO=1 KP=50u LAMBDA=0.02 GAMMA=0.4 PHI=0.65)
+.model P PMOS(VTO=-1 KP=25u LAMBDA=0.02)
+.dc VIN 0 5 0.1

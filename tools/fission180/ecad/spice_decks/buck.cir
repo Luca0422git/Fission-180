@@ -1,0 +1,14 @@
+V1 i 0 12
+VG g 0 PULSE(0 5 0 10n 10n 4u 10u)
+M1 sw g2 i i P
+R9 g2 i 1k
+M2 g2 g 0 0 N
+D1 0 sw D
+L1 sw o 47u
+C1 o 0 10u
+R1 o 0 5
+.model P PMOS(VTO=-2 KP=20 RD=0.02 CGSO=1u)
+.model N NMOS(VTO=2 KP=2)
+.model D D(IS=1e-7 N=1.05 RS=0.02 CJO=200p)
+.options reltol=1e-4
+.tran 200n 300u

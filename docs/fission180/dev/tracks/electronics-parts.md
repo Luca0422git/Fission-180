@@ -26,8 +26,8 @@ compare; none of their files or drawings is in Fission 180.
 ## Pins of the real parts
 
 A part gets in only when two public sources agree. The first is always KiCad's symbol, compared by the tool above, with
-one exception: the TIP31C and TIP32C, which KiCad 10 does not have (their order B C E was compared with onsemi's sheet
-and with Adafruit's TIP30). The second is in this table. **The makers' own sites could not be opened from here**, so
+one exception: the TIP31C and TIP32C, which KiCad 10 does not have (their order B C E: Adafruit's
+TIP30, a type of the same family, and the data sheets below). The second is in this table. **The makers' own sites could not be opened from here**, so
 "as quoted by a web search" means that the text of the data sheet was seen in a search result, not the PDF itself.
 
 | Parts | Second source |
@@ -37,15 +37,15 @@ and with Adafruit's TIP30). The second is in this table. **The makers' own sites
 | SMAJ5.0CA, SMBJ12CA | a part that is the same both ways |
 | USBLC6-2SC6 | ST's data sheet of the USBLC6-2SC6Y, as quoted by a web search |
 | 2N3904, MMBT3906, MMBT2222A, 2N7002, BSS138, TL431 | SparkFun's EAGLE libraries (DiscreteSemi) |
-| 2N3906 | the family of the 2N3904: E B C (DigiKey's article on it) |
+| 2N3906 | a maker's data sheet (1 emitter, 2 base, 3 collector), as quoted by a web search |
 | PN2222A | Adafruit's EAGLE library (2N2222, TO92-EBC; the P2N2222A is the other way round) |
 | BC547B | DigiKey's article on BC107/BC547/BC847 and Wikipedia on the BC548: C B E |
-| BC557B | DigiKey's article on BC107/BC547/BC847: C B E |
+| BC557B | components101 and a Motorola data sheet, as quoted by a web search: C B E (Philips counts the same leads from the other end) |
 | MMBT3904 | SparkFun's EAGLE libraries (DiscreteSemi, SOT23-3: B E C) |
 | BC847B | Nexperia's data sheet, as quoted by a web search |
 | BC857B | onsemi's data sheet BC856ALT1/D, as quoted by a web search |
 | TIP31C | onsemi's data sheet TIP31C/D, as quoted by a web search |
-| TIP32C | onsemi's data sheet TIP31C/D (both types), as quoted by a web search |
+| TIP32C | Central Semiconductor's data sheet, as quoted by a web search |
 | AO3400A | SparkFun's EAGLE libraries (DiscreteSemi, AO3404A; components101) |
 | AO3401A | SparkFun's EAGLE libraries (DiscreteSemi, the P-channel types in SOT23-3; components101) |
 | 2N7000 | onsemi's data sheet 2N7000/D, as quoted by a web search |
@@ -56,7 +56,7 @@ and with Adafruit's TIP30). The second is in this table. **The makers' own sites
 | LM358 SOIC-8, LM358 DIP-8, LM339 SOIC-14, LM339 DIP-14 | SparkFun's EAGLE libraries (IC-Amplifiers) |
 | LM324 SOIC-14, LM324 DIP-14, TL074 SOIC-14, TL074 DIP-14 | Adafruit's EAGLE library (QUAD_OPAMP) |
 | TL072 SOIC-8, TL072 DIP-8, NE5532 SOIC-8, NE5532 DIP-8, MCP6002 SOIC-8, MCP6002 DIP-8, LM393 SOIC-8, LM393 DIP-8 | SparkFun's EAGLE libraries (IC-Amplifiers, OPAMP-DUAL) |
-| MCP6001 | Microchip's data sheet, as quoted by a web search |
+| MCP6001 | Microchip's data sheet (MCP6001R and MCP6001U have other pins), as quoted by a web search |
 | LM741 DIP-8 | TI's data sheet SNOSC25D, as quoted by a web search |
 | AMS1117-3.3, AMS1117-5.0, AMS1117-1.8, AMS1117-ADJ | SparkFun's EAGLE libraries (IC-Power, LD1117 / LM1117 in SOT223) |
 | LM7805, LM7809, LM7812 | TI's data sheet LM340, as quoted by a web search |
@@ -65,10 +65,12 @@ and with Adafruit's TIP30). The second is in this table. **The makers' own sites
 | AP2112K-3.3, MCP73831-2 | SparkFun's EAGLE libraries (IC-Power) |
 | LM2596S-3.3, LM2596S-5.0 | onsemi's data sheet LM2596/D, as quoted by a web search |
 | TP4056 | UMW's data sheet, as quoted by a web search |
-| 74HC00 SOIC-14, 74HC00 DIP-14, 74HC08 SOIC-14, 74HC08 DIP-14, 74HC32 SOIC-14, 74HC32 DIP-14 | WikiChip's list of the 7400 series |
-| 74HC02 SOIC-14, 74HC02 DIP-14 | TI's data sheet SCLS076, as quoted by a web search |
+| 74HC00 SOIC-14, 74HC00 DIP-14 | WikiChip's and OpenHW Studio's pages on the 7400, as quoted by a web search |
+| 74HC02 SOIC-14, 74HC02 DIP-14 | build-electronic-circuits.com and TI's data sheet SCHS125, as quoted by a web search |
 | 74HC04 SOIC-14, 74HC04 DIP-14 | NESdev's page and TI's data sheet CD74HC04, as quoted by a web search |
+| 74HC08 SOIC-14, 74HC08 DIP-14 | NESdev's and build-electronic-circuits.com's pages, as quoted by a web search: all pins |
 | 74HC14 SOIC-14, 74HC14 DIP-14 | SparkFun's EAGLE libraries (IC-Logic, 74*7014, the same pins) |
+| 74HC32 SOIC-14, 74HC32 DIP-14 | TI's data sheet of the SN74HC32 and Futurlec's page, as quoted by a web search |
 | 74HC74 SOIC-14, 74HC74 DIP-14 | TI's data sheet SCLS094F, as quoted by a web search |
 | 74HC86 SOIC-14, 74HC86 DIP-14 | build-electronic-circuits.com, all pins |
 | 74HC125 SOIC-14, 74HC125 DIP-14, 74HC165 SOIC-16, 74HC165 DIP-16, 74HC595 SOIC-16, 74HC595 DIP-16 | SparkFun's EAGLE libraries (IC-Logic) |
@@ -77,8 +79,8 @@ and with Adafruit's TIP30). The second is in this table. **The makers' own sites
 | NE555 SOIC-8, NE555 DIP-8 | SparkFun's EAGLE libraries (IC-Special-Function) |
 | DS1307 SOIC-8, DS1307 DIP-8 | SparkFun's EAGLE libraries (Clocks) |
 | ULN2003A SOIC-16, ULN2003A DIP-16 | TI's data sheet SLRS027, as quoted by a web search |
-| L293D DIP-16 | TI's data sheet SLRS008D, as quoted by a web search |
-| PC817 | reversepcb.com and components101 |
+| L293D DIP-16 | TI's data sheet SLRS008D (outputs 3, 6, 11, 14; supplies 8, 16) and components101, as quoted by a web search |
+| PC817 | web pages on the PC817: 1 anode, 2 cathode, 3 emitter, and so 4 collector |
 | ATmega328P-PU, ATmega328P-AU, ATtiny85-20PU, ATtiny85-20SU, RP2040 | SparkFun's EAGLE libraries (IC-Microcontroller) |
 | STM32F103C8T6 | ST's own pin data (STM32_open_pin_data, STM32F103C(8-B)Tx.xml) |
 | ESP32-WROOM-32E | Espressif's own library (ESP32-WROOM-E) |
