@@ -1056,6 +1056,17 @@ def problem(obj, broken_before=None):
                 "Edit the sketch, delete that curve and project the edge again."
                 % ", ".join(frozen[:3])
             )
+        try:
+            from . import sketch_auto_project
+
+            gone = sketch_auto_project.sizes_gone(obj)
+        except Exception:
+            gone = ""
+        if gone:
+            return "warning", gone
+        across = _lost_across(obj)
+        if across:
+            return "warning", across
     for prop, kind in _link_props(obj):
         if "Sub" not in kind or prop in CHAIN_PROPS:
             continue
@@ -1078,6 +1089,26 @@ def problem(obj, broken_before=None):
 
     idle = idle_steps.problem(obj)
     return ("warning", idle) if idle else ("", "")
+
+
+def _lost_across(sketch):
+    """The words for a sketch on, or projected from, something of another component that is gone: its
+    hidden copy (components.reference_binder) stays as it was."""
+    from . import components
+
+    for ref in sketch.OutList:
+        if not components.is_reference(ref):
+            continue
+        source, subs = components.reference_source(ref)
+        lost = [s.lstrip("?") for s in subs if s.startswith("?")]
+        if lost or source is None or not components.alive(source):
+            what = "%s of %s" % (lost[0], source.Label) if lost else "a face or edge"
+            return (
+                "Lost a reference to %s in another component: the sketch stays where it was. "
+                "Edit the sketch, delete the projected curve and project it again, or put the "
+                "sketch on another face with Redefine Sketch Plane." % what
+            )
+    return ""
 
 
 def _repeats_nothing(obj):
@@ -2431,7 +2462,7 @@ def _stays_without(obj, step, off):
     before = _before(step, off)
     if before is None or before.Shape.isNull():
         return False
-    from . import move, sketch_external
+    from . import curves, move, sketch_auto_project, sketch_external
 
     faces = [
         sub
@@ -2449,11 +2480,14 @@ def _stays_without(obj, step, off):
             return False
         if not _same_flat_face(step.Shape.getElement(name), before.Shape):
             return False
+    follows = sketch_auto_project.source(obj) if curves.is_sketch(obj) else (None, None)
     for linked, subs in _entries(getattr(obj, "ExternalGeometry", None) or []):
         if linked != step.Name:
             continue
         for sub in subs:
             name = sketch_external.plain_sub(step, sub)
+            if follows == (step, name) and sketch_auto_project._followable(obj):
+                continue  # (projected again as it is without the step)
             kind = "".join(c for c in name if c.isalpha())
             element = step.Shape.getElement(name)
             if not sketch_external.same_element(before.Shape, element, kind):
@@ -2706,7 +2740,12 @@ def suppress(doc, names):
             newly = {n for n in newly if not is_suppressed(doc.getObject(n))}
             if not newly:
                 break
-            more = newly | dependents(doc, newly)
+            broken = {n for n in newly if "BaseFeature" in doc.getObject(n).PropertiesList}
+            still = _faces_that_stay(doc, group | broken)  # (the same for what stands on those)
+            stay |= still
+            # (red only because the step its face is on is: it has it when that one is off)
+            newly = (newly - {name for name, step in still if step in newly}) or newly
+            more = newly | dependents(doc, newly, _soft_links(doc) | still)
             more |= set(followers(doc, more))
             with quiet():
                 for n in more - group:
@@ -3142,7 +3181,7 @@ def move(doc, name, slot):
     moving = tl.find(name)
     _transaction(doc, "Move %s" % moving.display)
     try:
-        step_makers.before_move(doc, p.order)
+        step_makers.before_move(doc, p.order, [i.name for i in tl.items])
         if moving.body is not None:
             body = doc.getObject(moving.body)
             new = list(p.body_orders.get(moving.body, ()))
@@ -3279,7 +3318,7 @@ def move_group(doc, gid, slot):
     first = tl.find(moved[0])
     _transaction(doc, "Move %s" % (first.group_name or "Group"))
     try:
-        step_makers.before_move(doc, p.order)
+        step_makers.before_move(doc, p.order, [i.name for i in tl.items])
         for body_name, new in p.body_orders.items():
             body = doc.getObject(body_name)
             if body is None:

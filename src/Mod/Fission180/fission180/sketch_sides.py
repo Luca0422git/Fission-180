@@ -25,10 +25,20 @@ NEAR = 1e-7
 
 
 class _Side:
-    """`sign`: the side of the line (its own direction) the point, or the circle's middle, is on."""
+    """`sign`: the side of the line (its own direction) the point, or the circle's middle, is on;
+    `way`: the direction from the line to it."""
 
-    def __init__(self, kind, ends, sign):
-        self.kind, self.ends, self.sign = kind, ends, sign
+    def __init__(self, kind, ends, far, normal):
+        self.kind, self.ends = kind, ends
+        self.sign = 1 if far > 0 else -1
+        self.way = normal * self.sign
+
+    def now(self, ends, normal):
+        """The sign that side has on the line of `ends`: a size can be on another line by now, the
+        same edge projected again, which may run the other way (projected_curves.py)."""
+        if ends[1] == self.ends[1]:
+            return self.sign
+        return 1 if normal.dot(self.way) > 0 else -1
 
 
 def note(sketch, prop):
@@ -38,7 +48,7 @@ def note(sketch, prop):
     if not sketch.Document.Recomputing:
         return
     key = (sketch.Document.Name, sketch.Name)
-    if key in _NOTED or key in _SETTLING:
+    if key in _NOTED or key in _SETTLING or "Invalid" in sketch.State:
         return
     sides = sides_of(sketch)
     _NOTED[key] = (list(sketch.Geometry), sides) if sides else (None, {})
@@ -52,13 +62,17 @@ def forget(doc_name):
 def settle(sketch):
     """`sketch` was computed: a size that went to the other side of its edge is taken back. True when
     one was; the sketch is computed again then."""
-    geometry, sides = _NOTED.pop((sketch.Document.Name, sketch.Name), (None, None))
+    from . import picks
+
+    key = (sketch.Document.Name, sketch.Name)
+    # (a timeline operation computes it several times: what it was before the operation counts)
+    kept = picks.operating(sketch.Document)
+    geometry, sides = (_NOTED.get if kept else _NOTED.pop)(key, (None, None))
     if not sides or len(geometry) != len(sketch.Geometry) or "Invalid" in sketch.State:
         return False
     turned = _turned(sketch, sides)
     if not turned:
         return False
-    key = (sketch.Document.Name, sketch.Name)
     _SETTLING.add(key)
     came_out = list(sketch.Geometry)
     try:
@@ -136,11 +150,11 @@ def sides_of(sketch):
             ends = _ends(sketch, constraint)
             if ends is None:
                 continue
-            far, _normal = _across(sketch, ends)
+            far, normal = _across(sketch, ends)
         except Exception:
             continue
         if abs(far) > NEAR:
-            found[i] = _Side(constraint.Type, ends, 1 if far > 0 else -1)
+            found[i] = _Side(constraint.Type, ends, far, normal)
     return found
 
 
@@ -151,10 +165,11 @@ def _turned(sketch, sides):
     for i, side in sides.items():
         if i >= len(constraints) or constraints[i].Type != side.kind:
             continue
-        if _ends(sketch, constraints[i]) != side.ends:
+        ends = _ends(sketch, constraints[i])
+        if ends is None or ends[0] != side.ends[0]:
             continue
-        far, _normal = _across(sketch, side.ends)
-        if abs(far) > NEAR and (far > 0) != (side.sign > 0):
+        far, normal = _across(sketch, ends)
+        if abs(far) > NEAR and (far > 0) != (side.now(ends, normal) > 0):
             turned.append(i)
     return turned
 
@@ -184,10 +199,13 @@ def _moved_along(sketch, before, sides, turned):
     wanted = {}  # group -> [(normal, how far to go along it)]
     now = list(sketch.Geometry)
     for i in set(sides):
-        (curve, which), line = sides[i].ends
+        ends = _ends(sketch, constraints[i]) if i < len(constraints) else None
+        if ends is None or ends[0] != sides[i].ends[0]:
+            continue
+        (curve, which), line = ends
         if curve < 0 or line >= 0:
             continue
-        far, normal = _across(sketch, sides[i].ends)
+        far, normal = _across(sketch, ends)
         size = abs(constraints[i].Value) if constraints[i].Type == "Distance" else abs(far)
         if which == 3 and constraints[i].Type == "Distance" and 0 in (
             constraints[i].FirstPos, constraints[i].SecondPos) and constraints[i].FirstPos == constraints[i].SecondPos:  # fmt: skip
@@ -195,7 +213,7 @@ def _moved_along(sketch, before, sides, turned):
         stood = App.Vector(_point_of(before[curve], which))
         geo = _geo(sketch, line)
         was = (stood - App.Vector(geo.StartPoint)).dot(normal)
-        wanted.setdefault(groups[curve], []).append((normal, sides[i].sign * size - was))
+        wanted.setdefault(groups[curve], []).append((normal, sides[i].now(ends, normal) * size - was))
     moves = {group: _least(rows) for group, rows in wanted.items()}
     turned_groups = {groups[e] for i in turned for e in (sides[i].ends[0][0], sides[i].ends[1]) if e >= 0}
     drawn = []

@@ -970,7 +970,7 @@ def _on_other(name, other, h, radius):
     def run(b, _step):
         from fission180 import components, sketch_external
 
-        owner = b.objects[other]
+        owner = b.objects.get(other) or b.objects["e1"]  # (switched off: it is not built)
         tip = components.body_of(owner).Tip
         top = next(i for i, f in enumerate(tip.Shape.Faces, 1)
                    if f.Surface.TypeId == "Part::GeomPlane" and abs(f.CenterOfMass.z - h) < 1e-6)
@@ -1159,11 +1159,11 @@ def framed(p):
         extrude("e1", "s1", h, "new_body"),
         fillet("f1", line(UP, 1, x=0, y=0), p["r"]),
         {"op": "sketch", "id": "s2", "run": _on_whole_face("s2", h, right, line(X, 1, y=0, z=h), 9, 8)},
-        extrude("e2", "s2", 300, "cut", flip=True),
-        chamfer("c1", near(circle(3, z=h), a - 9, 8, h), 0.5),
+        dict(extrude("e2", "s2", 300, "cut", flip=True), regions=[[a - 9, 8]]),
+        dict(chamfer("c1", near(circle(3, z=h), a - 9, 8, h), 0.5), needs=["e2"]),
         {"op": "sketch", "id": "s3", "run": _on_whole_face("s3", h, line(Y, 1, x=0, z=h),
                                                           line(X, 1, y=0, z=h), 14, 12)},
-        extrude("e3", "s3", 3, "cut", flip=True),
+        dict(extrude("e3", "s3", 3, "cut", flip=True), regions=[[14, 12]]),
         sketch("s4", "XY", [rect("groove", 20, 3, 30, 5)], h, face(UP, z=h)),
         extrude("e4", "s4", 2, "cut", flip=True),
         {"op": "comp", "id": "cb", "run": _component("B")},
@@ -1204,7 +1204,7 @@ def _sized_across(name, other, level, one, dx, dy):
         from fission180.ai.ops import selectors
 
         _on_other(name, other, level, None)(b, step)
-        tip = b.objects["e4"]
+        tip = b.objects["e1"].getParentGeoFeatureGroup().Tip
         two = line(X, 1, y=0, z=level)
         edges = [tip.Shape.getElement(selectors.select(tip.Shape, e, "edges")[0]) for e in (one, two)]
         s = b.objects[name]
@@ -1252,7 +1252,7 @@ FRAMED = Part(
         ("corner_cut", {"shape": "cut"}), ("ell", {"shape": "ell"}), ("no_round", {"off": ("f1",)}),
         ("big_round", {"r": 11}), ("wide_ell", {"shape": "ell", "a": 150, "b": 90}),
         ("no_hole", {"off": ("e2",)}), ("all", {"a": 130, "b": 80, "h": 20, "shape": "cut"}),
-        ("groove_early", {"moved": (("s4", "before", "s2"), ("e4", "after", "s4"))}),
+        ("groove_early", {"moved": (("s4", "before", "c1"), ("e4", "after", "s4"))}),
     ],
 )  # fmt: skip
 

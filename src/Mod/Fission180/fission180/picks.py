@@ -49,8 +49,8 @@ code: the golden-model builder installs the watcher too.
 
 import FreeCAD as App
 
-from . import curves, lineage, log, params_recompute, pattern_copies, sketch_kept, sketch_sides
-from . import some_picks
+from . import curves, lineage, log, params_recompute, pattern_copies, projected_curves
+from . import sketch_kept, sketch_sides, some_picks
 
 PICKS = "Fission180Picks"
 BINDER = "PartDesign::SubShapeBinder"
@@ -236,6 +236,7 @@ def _remember_picks(obj):
     curves.remember(obj, props, memory=PICKS)
     if curves.is_sketch(obj) and "ExternalGeometry" in props:
         _remember_projected(obj)
+        projected_curves.remember(obj)
 
 
 def _remember_projected(sketch):
@@ -378,6 +379,7 @@ def operating(doc):
 
 def operation_ends(doc_name):
     _DURING.pop(doc_name, None)
+    sketch_sides.forget(doc_name)
 
 
 def _steps_of_bodies(doc):
@@ -600,6 +602,8 @@ def put_back(doc):
                 changed = some_picks.bring_back(obj) or changed
             changed = refind(obj, exact=True) or changed
             changed = sketch_kept.back(obj) or changed
+            if curves.is_sketch(obj) and watched(obj):
+                changed = projected_curves.check(obj) or changed
         except Exception as exc:
             log("%s: its picks stay as they are: %s" % (obj.Label, exc))
     return changed
@@ -639,6 +643,11 @@ def refind(obj, props=None, exact=False):
     for prop in lost if changed else ():
         _call_as_now(obj, prop)
     return bool(changed) or projected
+
+
+def found_projected(sketch):
+    """The projected faces and edges FreeCAD lost, projected again where they are found for sure."""
+    return watched(sketch) and PICKS in sketch.PropertiesList and _refind_projected(sketch, True)
 
 
 def _in_order(obj, prop, memory=PICKS):
@@ -683,6 +692,7 @@ def go_on_without(doc):
     for obj in _steps_of_bodies(doc):
         if watched(obj) and curves.is_sketch(obj):
             changed = sketch_kept.keep(obj) or changed
+            changed = projected_curves.check(obj, drop=True) or changed
         if some_picks.handles(obj) and watched(obj):
             before = ((_DURING.get(doc.Name) or ({}, None))[0].get(obj.Name) or {}).get("Base")
             records = _records(obj, each=True).get("Base")
@@ -830,7 +840,7 @@ def _refind_projected(sketch, exact=False):
     new copy and the lost curve goes. True when one was."""
     import json
 
-    from . import refind as finder
+    from . import refind as finder, sketch_auto_project
 
     try:
         import Sketcher
@@ -878,21 +888,10 @@ def _refind_projected(sketch, exact=False):
             try:
                 facade = Sketcher.ExternalGeometryFacade(geos[-old[0] - 1])
                 defining = bool(facade.testFlag("Defining"))
-                before = len(sketch.ExternalGeo)
-                sketch.addExternal(linked.Name, result.name, defining, bool(crossing))
-                made = len(sketch.ExternalGeo) - before
-                if made <= 0:
+                if sketch_auto_project.put_in_place(
+                    sketch, old, linked, result.name, defining, crossing
+                ) is None:
                     continue
-                remap = {g: -(before + j + 1) for j, g in enumerate(old[:made])}
-                moved = []
-                for constraint in sketch.Constraints:
-                    for attr in ("First", "Second", "Third"):
-                        value = getattr(constraint, attr)
-                        if value in remap:
-                            setattr(constraint, attr, remap[value])
-                    moved.append(constraint)
-                sketch.Constraints = moved
-                sketch.delExternal(max(old))  # (FreeCAD deletes every curve of the link)
                 geos = list(sketch.ExternalGeo)
                 done = True
             except Exception as exc:
@@ -970,6 +969,13 @@ class Keeper:
         if prop == "Shape":
             pattern_copies.shape_changed(obj)
         if prop in NOT_PICKS:
+            return
+        if prop == "ExternalGeo" and obj.Document.Recomputing:
+            try:  # (FreeCAD has projected it again and solves it next)
+                between = _busy(obj.Document) or operating(obj.Document)
+                projected_curves.check(obj, drop=not between)
+            except Exception as exc:
+                log("%s: its sizes stay as they are: %s" % (obj.Label, exc))
             return
         try:
             if prop == "Support" and _is_binder(obj):

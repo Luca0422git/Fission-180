@@ -275,19 +275,32 @@ def _made_after(user, step, places, at):
     return False
 
 
-def before_move(doc, order):
-    """The timeline is about to be in the `order` (step names): picks on a step that comes behind
+def before_move(doc, order, was):
+    """The timeline `was` in one order and is about to be in the `order` (step names): picks on a step that comes behind
     the one that picked them then are handed over to the step before it. So are the picks of a
     sketch or a plane on a step that is dragged before the one that made what was picked: a sketch
-    on a fin is linked to the bevel made last, and the bevel dragged before the fins has no fin."""
+    on a fin is linked to the bevel made last, and the bevel dragged before the fins has no fin.
+    And so is what somebody picked on the part as it was then, on a step that is dragged before
+    others: it is on the last of them (another component's sketch projects the finished top)."""
     places = {n: i for i, n in enumerate(order)}
+    before = {n: i for i, n in enumerate(was)}
 
-    def place(obj, depth=0):
+    def place(obj, depth=0, places=places):
         """Where `obj` is in the row; a hidden helper: where its first step is."""
         if obj.Name in places:
             return places[obj.Name]
-        found = [place(o, depth + 1) for o in _users(obj)] if depth < 4 else []
+        found = [place(o, depth + 1, places) for o in _users(obj)] if depth < 4 else []
         return min([p for p in found if p is not None], default=None)
+
+    def was_last(step, user):
+        """`user` picked on `step` when it was the newest step of its body."""
+        at, mine = place(user, places=before), before.get(step.Name)
+        if at is None or mine is None:
+            return False
+        body = step.getParentGeoFeatureGroup()
+        return not any(
+            is_step(o) and mine < before.get(o.Name, -1) < at for o in getattr(body, "Group", ())
+        )
 
     for name in order:
         step = doc.getObject(name)
@@ -298,7 +311,9 @@ def before_move(doc, order):
             if at is None:
                 continue
             if at > places[name]:
-                if not is_step(user) and _made_after(user, step, places, places[name]):
+                if is_step(user):
+                    continue
+                if _made_after(user, step, places, places[name]) or was_last(step, user):
                     new = _earlier(step, lambda s: places[name] < places.get(s.Name, -1) < at)
                     if new is not None:
                         hand_over(user, step, new)
