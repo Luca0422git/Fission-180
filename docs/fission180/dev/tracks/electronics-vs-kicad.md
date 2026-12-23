@@ -275,7 +275,7 @@ What is not the same:
 | --- | --- | --- | --- |
 | round texts on copper | a free rectangle, as wide as its letters | the same, as wide as our letters (up to 0.15 mm more or less) | our own stroke font |
 | a text cut out of copper ("knockout") | pours over it, and its own DRC then reports it | keeps the clearance | a pour may not touch it |
-| a spoke or strip that is only just wide enough | sometimes kept | sometimes left out (below 0.87 of the smallest width) | a few thousandths of a millimetre decide |
+| a small pocket between pads that one spoke would just reach | sometimes left out | sometimes kept, or the other way round | a few thousandths of a millimetre decide |
 | hatched pours, a via of the net | a ring and spokes | solid copper round it | connects at least as well |
 | hatched pours, very small slits | kept | closed when smaller than the smallest hole | |
 | texts in outline fonts without the shapes in the file | drawn with the font | our stroke letters | we do not read font files |
@@ -287,28 +287,33 @@ Custom rules for clearance, holes, the board's edge, thermal gap, spoke width an
 
 KiCad 10.0.9 does not finish filling `neapolitan` (it stands still for minutes): that board is **not compared**.
 
-In mm2, both sides filled on 2026-12-23. No pour of ours was nearer to anything than its clearance allows on any of them.
+In mm2, on 2026-12-23. Measured by our own check, no pour of ours was nearer to anything than its clearance allows on any of
+these 22 boards. KiCad's DRC on our pours has two findings that it does not have on its own: on custom_pads_test a text is
+0.486 mm away instead of 0.5 (KiCad's letters are a hair wider than ours), on view_base an arc of the edge that crosses itself
+is too near. It also counts a few more pads with fewer spokes than two ("starved_thermal") on some boards.
 
-| Board | Copper poured | off | thick |
-| --- | --- | --- | --- |
-| StickHub | 725 | 0.5 | 0.00 |
-| ecc83 | 1 254 | 0.3 | 0.00 |
-| xy-limit | 3 558 | 0.5 | 0.01 |
-| chainlinkDriver | 5 211 | 0.6 | 0.01 |
-| sonde xilinx | 2 108 | 0.4 | 0.02 |
-| complex_hierarchy | 5 353 | 9.9 | 0.04 |
-| video | 40 955 | 17.8 | 0.08 |
-| tomu-fpga | 129 | 0.7 | 0.09 |
-| fomu | 129 | 0.7 | 0.09 |
-| coldfire | 30 021 | 5.4 | 0.24 |
-| bitaxeGamma | 9 496 | 1.5 | 0.26 |
-| One-Air-Max | 15 238 | 4.2 | 0.28 |
-| pic_programmer | 10 617 | 4.8 | 0.37 |
-| custom_pads_test | 8 716 | 3.4 | 0.51 |
-| kopflos | 9 539 | 3.6 | 0.70 |
-| ESP32-C3-DevKit-Lipo | 738 | 2.4 | 0.75 |
-| multichannel_mixer | 17 775 | 4.2 | 1.03 (two spokes KiCad leaves out) |
-| view_base | 6 179 | 3.7 | 1.30 (its crossing edge) |
-| pico-ice | 2 263 | 4.7 | 1.45 (pockets KiCad drops) |
-| interf_u | 5 565 | 10.0 | 1.61 (widths of texts) |
+| Board | Copper poured | off | thick | time (processor) |
+| --- | --- | --- | --- | --- |
+| StickHub | 725 | 0.5 | 0.00 | 1.3 s |
+| ecc83-pp | 1254 | 0.3 | 0.00 | 0.1 s |
+| xy-limit | 3558 | 0.5 | 0.00 | 0.1 s |
+| solo-C | 1.25 | 0.0 | 0.00 | 0.1 s |
+| chainlinkDriver | 5211 | 0.6 | 0.00 | 0.4 s |
+| sonde xilinx | 2108 | 0.4 | 0.01 | 0.3 s |
+| complex_hierarchy | 5353 | 9.9 | 0.04 | 1.3 s |
+| video | 40955 | 17.8 | 0.08 | 6.8 s |
+| tomu-fpga (fomu) | 129 | 0.7 | 0.09 | 1.9 s |
+| kit-dev-coldfire-xilinx_5213 | 30021 | 5.3 | 0.16 | 4.3 s |
+| ESP32-C3-DevKit-Lipo_Rev_D | 737 | 1.8 | 0.25 | 2.4 s |
+| bitaxeGamma | 9496 | 1.5 | 0.25 | 0.7 s |
+| pic_programmer | 10617 | 4.7 | 0.27 | 0.9 s |
+| One-Air-Max | 15238 | 4.4 | 0.29 | 10.4 s |
+| feeder-mobo-ott | 8620 | 2.0 | 0.33 | 1.2 s |
+| custom_pads_test | 8716 | 3.4 | 0.51 | 0.2 s |
+| kopflos | 9539 | 4.0 | 0.70 | 4.4 s |
+| multichannel_mixer | 17775 | 4.1 | 1.02 (two spokes KiCad leaves out) | 2.2 s |
+| view_base | 6180 | 3.6 | 1.23 (its crossing edge) | 1.1 s |
+| mainboard (castor) | 20978 | 8.6 | 1.37 (pockets KiCad drops) | 8.6 s |
+| pico-ice | 2263 | 4.7 | 1.43 (pockets KiCad drops) | 3.9 s |
+| interf_u | 5565 | 10.0 | 1.61 (widths of texts) | 0.9 s |
 

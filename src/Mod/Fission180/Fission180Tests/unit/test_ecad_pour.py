@@ -391,3 +391,33 @@ def test_two_zones_of_one_net_that_share_a_line_are_one_copper():
     design = filled(first, second, pad(2, 5), pad(10, 5))
     one, two = (z.filled["F.Cu"] for z in design.board.zones)
     assert geom.touches(geom.area(one[0]), geom.area(two[0])) and len(poly.union(one, two)) == 1
+
+
+@pytest.mark.parametrize("ties, wanted", [(["1, 2"], True), ([], False)])
+def test_a_net_ties_copper_is_no_obstacle_for_its_nets(ties, wanted):
+    tie = pad(5, 4, "circle", 0.5, 0.5)
+    tie.pads.append(model.Pad(number="2", shape="circle", y=nm(1), width=nm(0.5), height=nm(0.5), net="GNDA", kind="smd", layers=["F.Cu"]))
+    tie.graphics = [model.Graphic(kind="poly", points=[(nm(-0.25), 0), (nm(0.25), 0), (nm(0.25), nm(1)), (nm(-0.25), nm(1))],
+                                  layer="F.Cu", fill="solid")]
+    tie.net_ties = ties
+    ring = square(0, 0, 10, 4.4)
+    design = filled(zone(ring=ring, connect="solid"), tie)
+    pieces = [geom.area(p) for p in design.board.zones[0].filled["F.Cu"]]
+    assert any(geom.contains(p, nm(5.4), nm(4)) for p in pieces) == wanted
+    other = zone(net="X", ring=ring, connect="solid")  # another net keeps away
+    assert not any(geom.contains(geom.area(p), nm(5.4), nm(4)) for p in filled(other, tie).board.zones[0].filled["F.Cu"])
+
+
+def test_round_things_get_their_whole_clearance():
+    """An arc is measured as straight pieces, which lie a little inside it: against the true circle nothing is too near."""
+    middle, radius = nm(5), nm(3)
+    arc = model.Track(middle - radius, middle, middle + radius, middle, nm(0.25), "F.Cu", "X", mid=(middle, middle - radius))
+    near = []
+    for p in filled(zone(), arc).board.zones[0].filled["F.Cu"]:
+        for ring in p:
+            for (x1, y1), (x2, y2) in zip(ring, ring[1:] + ring[:1]):
+                for n in range(8):
+                    x, y = x1 + (x2 - x1) * n / 8, y1 + (y2 - y1) * n / 8
+                    if y < middle - nm(0.5) and abs(x - middle) < nm(2.9):
+                        near.append(abs(math.dist((x, y), (middle, middle)) - radius))
+    assert min(near) >= nm(0.125) + nm(0.3)

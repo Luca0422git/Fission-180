@@ -121,6 +121,15 @@ def area_of(zone, error=5_000, beside=()):
     return found
 
 
+def _safe(one):
+    """How much farther than asked for a pour keeps from an Item: what is round is drawn with straight pieces, which lie
+    up to ARC_ERROR inside the true line."""
+    thing = one.thing
+    if one.kind == "arc" or getattr(thing, "kind", "") in ("arc", "circle", "curve") or getattr(thing, "radius", 0):
+        return SAFE + geom.ARC_ERROR
+    return SAFE
+
+
 # ----------------------------------------------------------------------------------------- what is in the way
 class _Job:
     """One call of fill(): the board's things by place, the rules, what is filled so far."""
@@ -220,7 +229,7 @@ class _Job:
         if self.custom is not None:
             for kind in ("clearance", "hole_clearance", "edge_clearance", "thermal_relief_gap"):
                 found += [max(one.min or 0, one.opt or 0) for _rule, one in self.custom.custom.of(kind)]
-        return max(found) + SAFE
+        return max(found) + SAFE + geom.ARC_ERROR
 
     def outline(self, zone):
         if zone.uid not in self.areas:
@@ -276,9 +285,10 @@ class _Job:
             frame = [(min(x1, b[0]) - wide, min(y1, b[1]) - wide), (max(x2, b[2]) + wide, max(y2, b[3]) + wide)]
             (fx1, fy1), (fx2, fy2) = frame
             poly._add(edges, [(fx1, fy1), (fx2, fy1), (fx2, fy2), (fx1, fy2)], 1)
+            off = self.rules.edge_clearance + max(map(_safe, self.edge), default=SAFE)
             for polygon in self.inside:
                 for ring in polygon:
-                    made = poly._offset_ring(ring, -(self.rules.edge_clearance + SAFE + half), self.error, True, "round")
+                    made = poly._offset_ring(ring, -(off + half), self.error, True, "round")
                     if made:
                         poly._add(edges, made, -1)
         bounds, margin = (x1, y1, x2, y2), self.reach
@@ -286,7 +296,7 @@ class _Job:
             by = self.beside_edge(zone, one, layer)
             if self.inside and one.owner is None and by <= self.rules.edge_clearance:
                 continue  # (it is in the board's outline)
-            by += SAFE + half
+            by += _safe(one) + half
             if not geom._boxes_apart(one.shape.bounds, bounds, by):
                 cut(geom.polygon(one.shape.grown(by), self.error))
         # copper and holes
@@ -294,7 +304,7 @@ class _Job:
         shapes = [geom.area(polygon) for polygon in area]
         for one in self.items.near(layer, bounds, margin):
             same = one.net == zone.net and bool(zone.net)
-            if one.kind == "zone" or (same and one.kind != "pad"):
+            if one.kind == "zone" or (same and one.kind != "pad") or self.ties(one, zone.net):
                 continue
             if same:
                 how = self.connection(zone, one, layer)
@@ -303,7 +313,7 @@ class _Job:
                 if how == "thermal":
                     own_pads.append(one)
                     continue
-            by = self.clearance(zone, one, layer) + SAFE + half
+            by = self.clearance(zone, one, layer) + _safe(one) + half
             if one.kind == "text":
                 if id(one.thing) not in texts:
                     texts.add(id(one.thing))
@@ -399,6 +409,14 @@ class _Job:
             if custom is not None and custom.min is not None:
                 return int(custom.min)
         return self.net_rules.clearance(zone.net, one.net, None, own, zone.clearance)
+
+    @staticmethod
+    def ties(one, net):
+        """Whether this is the copper of a net tie that joins the net with another one (both nets' pours may touch it)."""
+        if one.kind != "graphic" or one.owner is None or not one.owner.net_ties or not net:
+            return False
+        numbers = {pad.number for pad in one.owner.pads if pad.net == net}
+        return any(numbers & {n.strip() for n in group.split(",")} for group in one.owner.net_ties)
 
     def reaches(self, one, layer):
         """Whether this hole goes through the layer (a blind or buried via's does not go through all)."""
@@ -611,9 +629,11 @@ class _Job:
         """What is not free in `shape` for the spokes of the pad: the things of other nets with their clearance."""
         blocks = []
         for one in self.items.near(layer, shape.bounds, self.reach):
-            if one.thing is pad or one.kind == "zone" or (one.net == zone.net and zone.net and (one.kind != "pad" or self.connection(zone, one, layer) != "none")):
+            if one.thing is pad or one.kind == "zone" or self.ties(one, zone.net) or (
+                one.net == zone.net and zone.net and (one.kind != "pad" or self.connection(zone, one, layer) != "none")
+            ):
                 continue
-            by = self.clearance(zone, one, layer) + SAFE
+            by = self.clearance(zone, one, layer) + _safe(one)
             if one.kind == "text":
                 blocks.append([self.text_box(one, by)])
             elif geom.closer(shape, one.shape, by) is not None:
@@ -625,7 +645,7 @@ class _Job:
             if geom.closer(shape, one.shape, by) is not None:
                 blocks.append(geom.polygon(one.shape.grown(by), self.error))
         for one in self.edge:
-            by = self.beside_edge(zone, one, layer) + SAFE
+            by = self.beside_edge(zone, one, layer) + _safe(one)
             if geom.closer(shape, one.shape, by) is not None:
                 blocks.append(geom.polygon(one.shape.grown(by), self.error))
         for layers, polygons in self.keepouts:
