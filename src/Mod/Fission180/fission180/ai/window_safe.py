@@ -236,7 +236,7 @@ def come_back():
             ", ".join(back["designs"]) or "the design",
         )
         if back["stopped_at"]:
-            words = "Not everything came back: it stopped at %s." % back["stopped_at"]
+            words = journal.not_back_text(back["stopped_at"])
         elif not back["all"]:
             words += " Undo goes back only to the AI's steps since your last change."
         commands.tell(words)
@@ -251,6 +251,8 @@ def come_back():
             versions_ui._state["checked_after_ai"] = True
             versions_ui.startup_check()
     after()
+    if not _state["covered"]:
+        _state["mark"] = None  # (what is open now is copied before the next call)
 
 
 def _ready(folder, was, back):

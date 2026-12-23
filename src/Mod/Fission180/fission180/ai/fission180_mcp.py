@@ -261,7 +261,7 @@ class BridgeClient:
                         "steps since the person's last change.)"
                     )
                 if ready.get("stopped_at"):
-                    return "Not everything came back: it stopped at %s." % ready["stopped_at"]
+                    return journal.not_back_text(ready["stopped_at"])
                 return (
                     "%s, so Fission 180 was started again: the designs are as before that step."
                     % (again or {}).get("words", "It ended")
@@ -395,7 +395,10 @@ class BridgeClient:
         # call waits for the new one, "Fission 180 is not running" was the answer)
         info = self._bridge()
         end = time.monotonic() + STOP_WAIT
-        while self.session and self._bridge() == info and time.monotonic() < end:
+        # (gone already: _call_once waits until the new one is ready. "No window" was taken for the
+        # old one here: the call went to the new window before it had taken over, which asked the
+        # person whether this AI may control it, and waited: 2026-12-23)
+        while info is not None and self._bridge() == info and time.monotonic() < end:
             time.sleep(0.05)
         try:
             return self._call_once(name, args, call_id)

@@ -399,6 +399,36 @@ class Nurse(unittest.TestCase):
         client._send = send
         self.assertEqual(client.call_tool("primitive", {})["text"], "one body")
 
+    def test_a_refused_call_waits_until_the_new_window_has_the_designs(self):
+        """The old window was gone when it was looked for again: "none" was taken for the old one,
+        and the call went to the new one as soon as that had a line, before it had taken over: it
+        asked whether this AI may control it, with nobody there (seen 1 time in 90)."""
+        client = fission180_mcp.BridgeClient()
+        client.session = self.folder
+        said, line = [], [{"port": 1, "key": "k", "pid": 1}]  # (the first look finds the old one)
+        nurse.write(self.folder, "again.json", {"words": "it was stopped", "at": time.time()})
+        new = {"port": 2, "key": "k", "pid": 2}
+        ready = os.path.join(self.folder, "ready.json")
+
+        def bridge():
+            if line:
+                return line.pop()
+            looks.append(1)
+            return new if len(looks) > 6 else None  # (it has a line before it is ready)
+
+        def send(info, *_rest):
+            if info["pid"] == 1:
+                raise fission180_mcp._Refused("refused")
+            said.append(os.path.exists(ready))
+            return {"text": "one body"}
+
+        looks = []
+        client._bridge, client._send = bridge, send
+        later = threading.Timer(1.0, nurse.write, (self.folder, "ready.json", {"pid": 2}))
+        later.start()
+        self.assertEqual(client.call_tool("primitive", {})["text"], "one body")
+        self.assertEqual(said, [True])
+
     def test_a_question_asked_while_it_ends_is_answered_by_the_new_window(self):
         client = fission180_mcp.BridgeClient()
         client.session = self.folder

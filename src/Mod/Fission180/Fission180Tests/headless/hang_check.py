@@ -454,7 +454,9 @@ def _window_calls(check, app, sessions, flag):
     for pid in windows():
         os.kill(pid, KILL)
     text = app.text(ident)
-    check("Not everything came back" in text, "copies that are gone: it is said: %s" % text)
+    check("designs did not come back" in text, "copies that are gone: it is said: %s" % text)
+    found = app.call("get_design")[0]
+    check("Plate" not in found, "... and it is so: %s" % found)
     app.call("new_design", {"name": "Next"})
     app.call("primitive", {"kind": "box", "length": 10, "width": 10, "height": 10})
     check(volume() == 1000, "... and the AI goes on in that window")
