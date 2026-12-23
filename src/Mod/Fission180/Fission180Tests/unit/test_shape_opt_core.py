@@ -285,6 +285,37 @@ class TheOptimizer(unittest.TestCase):
                 self.assertGreater(result.efficiency, 0.4)
                 self.assertEqual(any("thinner than" in n for n in result.notes), result.thin > 0.05)
 
+    def test_more_material_is_stiffer(self):
+        """An arm of 80 x 16 x 40 mm, 2 mm cubes, 100 N at the free end, one share after the other: more material moves
+        less, and it does not work much worse for its weight (a run that ends in a poor shape shows here)."""
+        grid = Grid((0, 0, 0), 2.0, (40, 8, 20))
+        n = grid.nodes()
+        tip = np.flatnonzero((n[:, 0] > 80 - 1e-6) & (abs(n[:, 2] - 20) < 3))
+        case = Case("down").hold(np.flatnonzero(n[:, 0] < 1e-6)).push(tip, (0, 0, -100.0))
+        problem = Problem(grid, np.ones(grid.shape, bool), None, 70000.0, 0.33, 2.7e-9, 240.0, [case])
+        last = None
+        for part in (0.12, 0.2, 0.3, 0.5):
+            with self.subTest(part=part):
+                result = opt.optimize(problem, Options(part=part, mirror=(False, True, False)))
+                self.assertTrue(result.met)
+                self.assertGreater(result.efficiency, 1.0)
+                self.assertLess(result.thin, 0.05)
+                # the thinner, judged part still holds the load
+                self.assertLess(result.history[-1][1], 5 * result.compliance)
+                if last:
+                    self.assertLess(result.compliance, 0.8 * last.compliance)
+                    self.assertGreater(result.efficiency, 0.95 * last.efficiency)
+                last = result
+
+    def test_a_poor_shape_is_said(self):
+        """Without the hold on the loads' places the judged part comes apart: no such part is called good."""
+        problem = cantilever()
+        found = opt.Result(problem.keep, [(1, 5000.0, 0.3, 0.0)], 1.0, 0.3, full=0.3)
+        self.assertGreater(opt._softness(found, 2.0, opt.Tuning()), 1)
+        found.history = [(1, 2.0, 0.3, 0.0)]
+        self.assertLess(opt._softness(found, 2.0, opt.Tuning()), 1)
+        self.assertGreater(opt._softness(found, 0.5, opt.Tuning()), 1)
+
     def test_too_little_for_ribs_that_thick(self):
         problem = cantilever()
         try:
