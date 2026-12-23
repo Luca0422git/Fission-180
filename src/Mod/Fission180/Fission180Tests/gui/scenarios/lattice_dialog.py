@@ -366,9 +366,17 @@ e_open.done_what = "the dialog with the block picked before"
 
 def e_stop():
     p = m.panel()
-    value("size", "5")
+    value("size", "2.5")
     value("solidity", "20")
     h.caught_up(p)
+    h.check("E: too many triangles: said before OK", "million triangles" in p.message.text(), p.message.text())
+    value("size", "5")
+    h.caught_up(p)
+    h.check("E: the quick look shows one slice of so big a lattice", p.preview.isChecked()
+            and "at one slice" in p.info.text() and 0 < p.step.Mesh.CountFacets < 600000 and not p.message.text(),
+            (p.step.Mesh.CountFacets, p.info.text(), p.message.text()))
+    h.check("E: in the see-through block", bs.shown(s["body"]) and m.shown(p.step) and clear(s["body"]) > 50)
+    h.shot("6d-slice")
     h.check("E: says that it takes some time", "Esc stops it" in p.info.text(), p.info.text())
     s.update(press=True, pressed=0, timer=QtCore.QTimer())
     s["timer"].timeout.connect(look)

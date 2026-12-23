@@ -9,7 +9,7 @@ import FreeCADGui as Gui
 
 from . import bodies, commands, lattice, mesh, mesh_ui, opacity, preview, taskui, warn
 from .compat import QtCore, QtWidgets
-from .lattice_core import SHAPES, is_walls
+from .lattice_core import MOST, SHAPES, TOO_MANY, is_walls
 
 WAIT = "Click the solid body (or the closed mesh body) to fill with a lattice."
 SEE_THROUGH = 85  # percent: the body round the quick look of a lattice with a skin
@@ -271,7 +271,9 @@ class LatticePanel(mesh_ui.MeshPanel):
     def _inside(self):
         """Whether the quick look shows the lattice in the see-through body."""
         return (self.step is not None and lattice.is_draft(self.step) and self._preview_on()
-                and (self.step.SkinOn != lattice.BARE or lattice.fills_hollow(self.step)) and not mesh.problem(self.step))
+                and not mesh.problem(self.step)
+                and (self.step.SkinOn != lattice.BARE or lattice.fills_hollow(self.step)
+                     or bool((lattice.facts_of(self.step) or {}).get("slice"))))
 
     def kept_sources(self):
         on = self.step is not None and (self._picking() or self._inside())
@@ -345,6 +347,9 @@ class LatticePanel(mesh_ui.MeshPanel):
         if found is None:
             return
         lines = [self.info.text()] if self.info.text() else []
+        if found[0] > MOST:
+            self.message.setText("⚠ " + TOO_MANY % (found[0] * 1e-6, MOST * 1e-6))
+            return
         lines.append("OK makes about %s triangles." % rounded(found[0]))
         if found[1] > 5.0:
             lines[-1] += " That takes some time; Esc stops it."

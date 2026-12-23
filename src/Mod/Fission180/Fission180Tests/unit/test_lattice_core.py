@@ -242,6 +242,30 @@ class Closed(unittest.TestCase):
         self.assertLess(shown.max(), 18.5)
 
 
+    def test_the_quick_look_at_a_big_lattice_is_a_slice(self):
+        points, faces = box(100, 80, 60)
+        thin_up = core.Along(0.2, 0.5, (0, 0, 1), 0, 60)
+        p, f, facts = core.make(points, faces, core.Pattern("Gyroid", (5.0,) * 3), thin_up, 2.0, "Draft",
+                                look=True)
+        self.assertTrue(facts["slice"])
+        self.assertTrue(100000 < len(f) < 1.3 * core.LOOK, len(f))
+        low, high = p.min(axis=0), p.max(axis=0)
+        self.assertTrue(np.all(low >= 2.0 - 1e-6) and np.all(high <= np.array([98, 78, 58]) + 1e-6), (low, high))
+        self.assertAlmostEqual(float((high - low)[1]), 5.0, delta=1.5)  # one cell thick
+        self.assertTrue(np.all((high - low)[[0, 2]] > [93, 53]))  # and shows how the density changes
+        # it is the lattice: the walls take up what was asked for, at both ends
+        for z, want in ((7.5, 0.2375), (52.5, 0.4625)):
+            mine = p[np.abs(p[:, 2] - z) < 1.0]
+            half = np.abs(core.Pattern("Gyroid", (5.0,) * 3).at(mine[:, 0], mine[:, 1], mine[:, 2])[0])
+            level = float(core.Levels(core.Pattern("Gyroid", (5.0,) * 3), 0.2).level_of(want))
+            self.assertAlmostEqual(float(np.median(half)), level, delta=0.06)
+        # too big for one slice: only its middle
+        p, f, _facts = core.make(*box(140, 140, 50), core.Pattern("Gyroid", (4.5,) * 3), core.Even(0.3), 2.0,
+                                 "Draft", look=True)
+        self.assertLess(len(f), 1.3 * core.LOOK)
+        self.assertTrue(np.all(np.abs(p.mean(axis=0) - [70, 70, 25]) < 1.0))
+
+
 class TheCheckItself(unittest.TestCase):
     def test_crossings_are_found(self):
         """Two boxes: apart, touching, one through the other; and a triangle folded onto its neighbour."""

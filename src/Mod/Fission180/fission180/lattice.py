@@ -361,6 +361,8 @@ def estimate(obj, refinement=None):
         points, triangles = core.estimate(
             pattern_of(obj), refinement or refinement_of(obj), low, high, by_thickness(obj),
             wall_of(obj), volume, sides, bare, fills_hollow(obj))
+        if (refinement or refinement_of(obj)) == "Draft" and core.LOOK < triangles <= core.MOST:
+            return core.LOOK, 1.5  # (only a slice of it is made)
         each = SECONDS_A_TRIANGLE[1 if bare else 0]
         return triangles, 0.5 + SECONDS_A_POINT * points + each * triangles
     except Exception:
@@ -461,7 +463,8 @@ def size_words(facts, doc=None):
 def words(facts, draft=False, doc=None):
     """The line under the dialog's options, and what the step keeps about itself."""
     if draft:
-        return "%s; a quick look, coarser than the result" % size_words(facts, doc)
+        return "%s; a quick look%s, coarser than the result" % (
+            size_words(facts, doc), " at one slice of the lattice" if facts.get("slice") else "")
     text = "%s triangles, %.1f %% of the inside filled, %.0f %% of a solid body's volume, %s" % (
         format(facts["triangles"], ","), 100.0 * facts["share"],
         100.0 * facts["volume"] / facts["whole"], size_words(facts, doc)
