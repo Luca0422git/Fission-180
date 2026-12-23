@@ -37,6 +37,7 @@ def layers():
         Layer("wires", "wire"),
         Layer("symbols", "symbol"),
         Layer("joints", "junction"),
+        Layer("pins", "text"),  # (their numbers and names)
         Layer("texts", "text"),
         Layer("marks", "error"),
         Layer("values", "probe", pickable=False),
@@ -217,6 +218,8 @@ class Sheet:
         self.path = path or (sch_ops.paths_of(design, self.name) or [""])[0]
         self.ends = ends  # sch_ops.attached(): then the open ends are marked
         self._drawn = {}
+        use = next((one for one in netlist.uses(design.schematic) if one.path == self.path), None)
+        self.words = textvars.of_sheet(design, use) if use is not None else {}  # what ${TITLE}, ${#}... are here
 
     # -- one thing
     def of(self, one):
@@ -282,7 +285,7 @@ class Sheet:
             texts = [moved(p, x, y) for p in texts]
             matrix = place.symbol_matrix(one)
             for note in notes:
-                words = textvars.expand(note.text, self.design, one, more={"REFERENCE": reference})
+                words = textvars.expand(note.text, self.design, one, more={"REFERENCE": reference}, sheet=self.words)
                 front += graphic_prims(note, matrix, "symbol", text=words, stand=lambda *a: place.symbol_text(one, *a))[1]
             if zone:
                 zone = [(px + x, py + y) for px, py in zone]
@@ -291,7 +294,7 @@ class Sheet:
                 front += [("line", [(x1, y1), (x2, y2)], BODY * 2, "error"), ("line", [(x1, y2), (x2, y1)], BODY * 2, "error")]
             items.append(Item(one.uid, "symbols", front, 2, zone, self._tip(one, drawn, reference)))
             if texts:
-                items.append(Item(one.uid, "texts", texts, 2))
+                items.append(Item(one.uid, "pins", texts, 2))
             if self.ends is not None:
                 rings = [
                     ("ring", px, py, OPEN, 80_000, "pin_open")
@@ -299,7 +302,7 @@ class Sheet:
                     if not pin.hidden and len(self.ends.get((px, py), ())) < 2 and pin.kind not in ("no_connect", "free")
                 ]
                 if rings:
-                    items.append(Item(one.uid, "joints", rings, 2))
+                    items.append(Item(one.uid, "pins", rings, 2))
         return items + self._fields(one, reference, drawn)
 
     def _tip(self, one, drawn, reference):
@@ -323,7 +326,7 @@ class Sheet:
             elif isinstance(one, m.SheetBox) and low in ("sheetfile", "sheet file"):
                 words = one.file
             elif symbol:
-                words = textvars.expand(words, self.design, one, more={"REFERENCE": reference})
+                words = textvars.expand(words, self.design, one, more={"REFERENCE": reference}, sheet=self.words)
                 if low == "value" and drawn is not None and drawn.power:
                     role = "power"
             if text.show_name:
@@ -366,7 +369,7 @@ class Sheet:
         role = _colour(one.style.color, role)
         style = one.style.copy()
         turned = int(one.angle) % 360
-        words = textvars.expand(one.text, self.design)
+        words = textvars.expand(one.text, self.design, sheet=self.words)
         turn_ = place.turn(turned, one.x, one.y)
         at = lambda along, up: place.apply(turn_, int(along), int(-up))  # noqa: E731
         high = style.height
@@ -437,7 +440,7 @@ class Sheet:
     def _graphic(self, one):
         if one.hidden:
             return []
-        behind, front = graphic_prims(one, None, "note", fill_role="sheet_fill", text=textvars.expand(one.text, self.design) if one.text and one.kind != "image" else None)
+        behind, front = graphic_prims(one, None, "note", fill_role="sheet_fill", text=textvars.expand(one.text, self.design, sheet=self.words) if one.text and one.kind != "image" else None)
         out = [Item(one.uid, "fill", behind)] if behind else []
         return out + ([Item(one.uid, "notes", front, 1)] if front else [])
 
@@ -456,24 +459,24 @@ class Sheet:
         x1, y1, x2, y2 = edge, edge, wide - edge, high - edge
         box = lambda a, b, c, d: ("line", [(a, b), (c, b), (c, d), (a, d), (a, b)], FRAME, "frame")  # noqa: E731
         prims = [("line", [(0, 0), (wide, 0), (wide, high), (0, high), (0, 0)], 0, "frame"), box(x1, y1, x2, y2)]
-        title = sheet.title
+        known = self.words
         uses = netlist.uses(self.design.schematic)
         number = next((n for n, use in enumerate(uses, 1) if use.path == self.path), 1)
         use = uses[number - 1] if uses else None
-        name = title.title or (use.box.name if use is not None and use.box is not None else self.design.name)
+        name = known.get("TITLE") or (use.box.name if use is not None and use.box is not None else self.design.name)
         left, top, row = x2 - 100 * MM, y2 - 24 * MM, 8 * MM
         if left < x1:
             return prims
         prims += [box(left, top, x2, y2), ("line", [(left, top + row), (x2, top + row)], FRAME, "frame"), ("line", [(left, top + 2 * row), (x2, top + 2 * row)], FRAME, "frame")]
         cells = [
-            (left, top, name, 2_200_000, "text_dim"), (left, top + row, title.company, 1_700_000, "text_dim"),
-            (left, top + 2 * row, ("Date %s" % title.date) if title.date else "", 1_500_000, "text_dim"),
-            (left + 45 * MM, top + 2 * row, ("Rev %s" % title.revision) if title.revision else "", 1_500_000, "text_dim"),
-            (left + 72 * MM, top + 2 * row, "Sheet %d of %d" % (number, max(1, len(uses))), 1_500_000, "text_dim"),
+            (left, top, name, 2_200_000, "text_dim"), (left, top + row, known.get("COMPANY", ""), 1_700_000, "text_dim"),
+            (left, top + 2 * row, ("Date %s" % known["ISSUE_DATE"]) if known.get("ISSUE_DATE") else "", 1_500_000, "text_dim"),
+            (left + 45 * MM, top + 2 * row, ("Rev %s" % known["REVISION"]) if known.get("REVISION") else "", 1_500_000, "text_dim"),
+            (left + 72 * MM, top + 2 * row, "Sheet %s of %d" % ((use.page if use is not None else "") or number, max(1, len(uses))), 1_500_000, "text_dim"),
         ]
         for x, y, text, size, role in cells:
             if text:
-                text = textvars.expand(text, self.design)
+                text = textvars.expand(text, self.design, sheet=self.words)
                 room = (45 if x == left and y == top + 2 * row else 98 if x == left else 27) * MM - 3 * MM
                 size = min(size, size * room / max(draw.text_width(text, size), 1))
                 prims.append(("text", x + 2 * MM, y + row // 2, text, int(size), role, 0, "left", "middle"))

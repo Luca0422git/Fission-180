@@ -180,6 +180,38 @@ def more(c, folder):
     c.ok(data["name"] == "Lampe", "renamed")
 
 
+def in_3d(c, folder):
+    """The board's edge from a sketch, in a design where the board stands elsewhere; what a case needs to know."""
+    import FreeCAD as App
+
+    c.call("new_design", name="Case")
+    doc = App.ActiveDocument
+    c.call("electronics_design", action="new", name="Lamp")
+    c.call("electronics_schematic", ops=CIRCUIT)
+    c.refused("no outline yet", "electronics_to_design")
+    c.refused("follows no sketch", "electronics_to_design", outline="own")
+    c.call("create_sketch", plane="XY", name="Edge", geometry=[{"rect": [10, 5, 50, 30]}, {"circle": [15, 25, 1.6]}])
+    before, steps = same(doc), doc.UndoCount
+    _text, data = c.call("electronics_to_design", outline="Edge")
+    box = data["for_a_case"]
+    c.ok(doc.UndoCount == steps + 1, "an outline from a sketch is one undo step, not %d" % (doc.UndoCount - steps))
+    doc.undo()
+    c.ok(same(doc) == before, "its undo")
+    doc.redo()
+    _text, data = c.call("electronics_board", ops=[{"do": "arrange"}, {"do": "hole", "at": [35, 4], "diameter": 3.2}])
+    c.ok(data["board"]["size"] == [40, 25] and "outside_the_board" not in data, "the sketch's size: %s" % data)
+    _text, data = c.call("electronics_to_design")
+    case = data["for_a_case"]
+    c.ok(set(case["connectors"]) == {"J1"} and abs(case["all"][3] - case["all"][0] - 40) < 0.1 and case["all"][5] > 8
+         and abs(case["screw_holes"][0]["diameter"] - 3.2) < 1e-6, "for a case: %s, before %s" % (case, box))
+    x, y, _z = case["screw_holes"][0]["at"]
+    c.ok(case["all"][0] < x < case["all"][3] and case["all"][1] < y < case["all"][4], "the hole is in the board: %s" % case)
+    _text, data = c.call("electronics_to_design", outline="own")
+    from fission180 import electronics
+
+    c.ok(not electronics.read(electronics.designs(doc)[0]).link.outline, "the link is broken")
+
+
 def wrong(c, folder):
     """Nothing that is refused leaves a trace."""
     import FreeCAD as App
@@ -245,6 +277,7 @@ def main():
         path(c, folder)
         more(c, folder)
         wrong(c, folder)
+        in_3d(c, folder)
     except Exception:
         sys.stdout.write("%s BAD %s\n" % (WORDS, traceback.format_exc().replace("\n", " | ")))
     finally:

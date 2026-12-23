@@ -5,7 +5,7 @@ from . import electronics_draw as draw
 from . import electronics_sch_draw as sch_draw
 from . import warn
 from .compat import QtCore, QtGui, QtWidgets
-from .ecad import netlist, parts, sch_ops
+from .ecad import netlist, parts, sch_ops, textvars
 from .ecad import model as m
 from .electronics_canvas import fill_menu
 
@@ -748,7 +748,10 @@ class InspectorPanel(QtWidgets.QScrollArea):
             lying.append((sheet.paper, sheet.paper))
         self._combo("Paper", lying, sheet.paper, lambda value: change("paper", value))
         for name, key in (("Title", "title"), ("Company", "company"), ("Date", "date"), ("Revision", "revision")):
-            self._line(name, getattr(sheet.title, key), lambda text, key=key: change(key, text))
+            written = getattr(sheet.title, key)
+            self._line(name, written, lambda text, key=key: change(key, text))
+            if "${" in written:  # (what it says, under what is written)
+                self.form.addRow("", _label(page.said("${%s}" % {"title": "TITLE", "company": "COMPANY", "date": "ISSUE_DATE", "revision": "REVISION"}[key]), quiet=True))
         design = page.design
         parts_ = len(page.nets.parts)
         self.over.addWidget(_label("%d component%s, %d net%s in %s." % (
@@ -854,6 +857,12 @@ class ErrorsPanel(QtWidgets.QWidget):
         ran = self.page.findings or self.live
         open_ = len(groups["Errors"]) + len(groups["Warnings"])
         self.words.setText("The check has not run yet." if not ran else "Nothing found: the schematic follows the rules." if not open_ else "Click a line to go there.")
+        if ran and self.page.erc_notes:
+            self.words.setText("%s Not checked: %s" % (self.words.text(), " ".join(self.page.erc_notes)))
+
+    def old(self):
+        """The list is of the drawing before the last change (a check that takes long does not run by itself)."""
+        self.words.setText("The drawing has changed since. The check takes %.1f s here, so it does not run by itself: Run ERC." % self.page.erc_seconds)
 
     def _finding(self, item):
         key = item.data(0, ROLE)
@@ -992,6 +1001,15 @@ class FindPanel(QtWidgets.QWidget):
 
 
 # ------------------------------------------------------------------------------------------------- the sheets
+def by_page(uses):
+    """In the order of their page numbers, where every one has a number of its own; else as they come."""
+    pages = [use.page for use in uses]
+    return sorted(uses, key=lambda use: netlist.natural(use.page)) if all(pages) and len(set(pages)) == len(pages) else list(uses)
+
+
+LONG = 26  # letters of a sheet's name on its tab
+
+
 class SheetsBar(QtWidgets.QWidget):
     """The design's sheets as tabs under the picture, with + for a new one."""
 
@@ -1007,8 +1025,8 @@ class SheetsBar(QtWidgets.QWidget):
         self.tabs.setExpanding(False)
         self.tabs.setDrawBase(False)
         self.tabs.setSizePolicy(QtWidgets.QSizePolicy.Maximum, QtWidgets.QSizePolicy.Fixed)
-        self.tabs.setUsesScrollButtons(True)
-        self.tabs.setElideMode(QtCore.Qt.ElideRight)
+        self.tabs.setUsesScrollButtons(True)  # (names stay whole: the row scrolls, _short cuts very long ones)
+        self.tabs.setElideMode(QtCore.Qt.ElideNone)
         self.tabs.setFocusPolicy(QtCore.Qt.NoFocus)
         self.tabs.setContextMenuPolicy(QtCore.Qt.CustomContextMenu)
         self.plus = QtWidgets.QToolButton()
@@ -1017,6 +1035,14 @@ class SheetsBar(QtWidgets.QWidget):
         self.plus.setToolTip("New Sheet")
         self.plus.setAutoRaise(True)
         self.plus.setFocusPolicy(QtCore.Qt.NoFocus)
+        self.all = QtWidgets.QToolButton()
+        self.all.setObjectName("Fission180ElecAllSheets")
+        self.all.setArrowType(QtCore.Qt.UpArrow)
+        self.all.setToolTip("All sheets")
+        self.all.setAutoRaise(True)
+        self.all.setFocusPolicy(QtCore.Qt.NoFocus)
+        self.all.clicked.connect(lambda *_: self.show_all())
+        row.addWidget(self.all)
         row.addWidget(self.tabs)
         row.addWidget(self.plus)
         row.addStretch(1)
@@ -1028,23 +1054,68 @@ class SheetsBar(QtWidgets.QWidget):
 
     def refresh(self):
         page = self.page
-        uses = netlist.uses(page.design.schematic)
-        state = [(use.path, use.name, use.box.name if use.box else "") for use in uses] + [page.path, page.design.schematic.top.title.title]
-        if state == self._shown:
-            return
-        self._shown, self._filling = state, True
-        try:
-            while self.tabs.count():
-                self.tabs.removeTab(0)
-            for number, use in enumerate(uses, 1):
-                name = use.box.name if use.box is not None else (use.sheet.title.title or "Sheet 1")
-                index = self.tabs.addTab(name)
-                self.tabs.setTabData(index, use.path)
-                self.tabs.setTabToolTip(index, "%s\nRight click for more" % (use.name if use.name != "/" else name))
-                if use.path == page.path:
-                    self.tabs.setCurrentIndex(index)
-        finally:
-            self._filling = False
+        uses = by_page(netlist.uses(page.design.schematic))
+        names = [self.name(use) for use in uses]
+        state = [(use.path, use.name, use.page, name) for use, name in zip(uses, names)]
+        if state != self._shown:
+            self._shown, self._filling = state, True
+            try:
+                while self.tabs.count():
+                    self.tabs.removeTab(0)
+                for use, name in zip(uses, names):
+                    index = self.tabs.addTab(name if len(name) <= LONG else name[: LONG - 1].rstrip() + "…")
+                    self.tabs.setTabData(index, use.path)
+                    where = use.name.strip("/").replace("/", " > ")
+                    self.tabs.setTabToolTip(index, "%s%s\nRight click for more" % (
+                        ("Page %s: " % use.page) if use.page else "", where if where and where != name else name))
+            finally:
+                self._filling = False
+            self.all.setVisible(len(uses) > 1)
+        now = next((n for n in range(self.tabs.count()) if self.tabs.tabData(n) == page.path), -1)
+        if now >= 0 and now != self.tabs.currentIndex():
+            self._filling = True
+            try:
+                self.tabs.setCurrentIndex(now)
+            finally:
+                self._filling = False
+
+    def name(self, use):
+        """What a sheet is called: its box's name, the first one its title."""
+        known = textvars.of_sheet(self.page.design, use)
+        words = (known["TITLE"] if use.box is None else textvars.expand(use.box.name, self.page.design, sheet=known)).strip()
+        return words or ("Sheet %s" % (use.page or "1"))
+
+    def tree(self):
+        """[(the sheet's Use, its name, how deep)]: each sheet under the one its box stands on, side by side in the order of the pages."""
+        uses = netlist.uses(self.page.design.schematic)
+        inside = {}
+        for use in uses[1:]:
+            inside.setdefault(use.parent.path, []).append(use)
+
+        def go(use, deep):
+            yield use, self.name(use), deep
+            for one in by_page(inside.get(use.path, [])):
+                yield from go(one, deep + 1)
+
+        return list(go(uses[0], 0))
+
+    def all_entries(self):
+        def go(use):
+            return lambda: self.page.show_sheet(use.file, use.path)
+
+        return [
+            ("%s%s%s" % ("      " * deep, name.replace("&", "&&"), "\t%s" % use.page if use.page else ""), go(use), True, use.path == self.page.path)
+            for use, name, deep in self.tree()
+        ]
+
+    def show_all(self):
+        """The list of all sheets, the hierarchy as steps."""
+        menu = QtWidgets.QMenu(self)
+        menu.setObjectName("Fission180ElecSheetList")
+        menu.setAttribute(QtCore.Qt.WA_DeleteOnClose)
+        fill_menu(menu, self.all_entries())
+        menu.popup(self.all.mapToGlobal(QtCore.QPoint(0, -menu.sizeHint().height())))
+        return menu
 
     def _clicked(self, index):
         if self._filling or index < 0:
@@ -1065,7 +1136,9 @@ class SheetsBar(QtWidgets.QWidget):
         path = self.tabs.tabData(index)
         if self.editor is not None:
             self.editor.deleteLater()
-        box = self.editor = QtWidgets.QLineEdit(self.tabs.tabText(index), self.tabs)
+        use = next((one for one in netlist.uses(self.page.design.schematic) if one.path == path), None)
+        written = "" if use is None else use.box.name if use.box is not None else use.sheet.title.title  # (with its ${...})
+        box = self.editor = QtWidgets.QLineEdit(written or self.tabs.tabText(index), self.tabs)
         box.setObjectName("Fission180ElecSheetName")
         box.setGeometry(self.tabs.tabRect(index).adjusted(0, 0, 30, 0))
         box.selectAll()

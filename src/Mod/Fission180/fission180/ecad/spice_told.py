@@ -37,6 +37,15 @@ def supply_of(deck, axis):
     return axis
 
 
+def with_supplies(deck, result):
+    """The supplies' currents under their nets' names: "I(supply +5V)", below 0 when the supply gives (as in SPICE)."""
+    for number, net in enumerate(deck.supplies, 1):
+        curve = result.values.pop("I(Vsupply%d)" % number, None)
+        if curve is not None:
+            result.values["I(supply %s)" % net.strip("/")] = curve
+    return result
+
+
 def _find(result, name):
     """(its own name, the curve) of "V(OUT)", "OUT" or "I(R1)"."""
     asked = name.strip().lower().replace(" ", "")

@@ -12,6 +12,7 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 MODULE = os.path.dirname(os.path.dirname(HERE))
 CHECKS = {  # what it calls itself: (module, how many checks)
+    "ai": ("elec_ai_check", 64),
     "document": ("elec_document_check", 51),
 <<<<<<< HEAD
     "board3d": ("elec_board3d_check", 65),

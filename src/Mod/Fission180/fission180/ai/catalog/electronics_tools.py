@@ -17,7 +17,7 @@ SCHEMATIC = {
     "place": (("part",), ("ref", "value", "nets", "at", "angle", "mirror", "unit", "sheet", "footprint", "fields")),
     "connect": (("pins",), ("net", "how")),
     "disconnect": (("pins|net",), ()),
-    "no_connect": (("pins",), ()),
+    "no_connect": (("pins|refs",), ()),
     "wire": (("points",), ("sheet",)),
     "label": (("net", "pins|at"), ("kind", "sheet")),
     "name_net": (("net", "name"), ()),
@@ -325,7 +325,7 @@ def define_schematic():
         "power symbols for GND, +5V, VCC and the like, labels where a wire would be long. The board follows by itself.\n"
         "place: part (a name of electronics_library), ref (else the next free: R1), value, nets, at, angle, mirror, unit, "
         "fields. connect: pins, all on one net; net names it; how: auto, wire, label or power. disconnect: pins (or a whole net) "
-        "lose their wires. no_connect: pins left open on purpose. wire: along points. label: a net's name at a pin or a "
+        "lose their wires. no_connect: pins left open on purpose (refs: every pin of these parts that is still free). wire: along points. label: a net's name at a pin or a "
         "point; kind local (this sheet), global (every sheet), sheet (up to the sheet above). name_net: net gets another "
         "name. move: refs to at, or by [dx, dy], turned to angle; wires follow. set: value, footprint, name (another "
         "R number), fields, fitted. delete: parts, or a net's wires. sheet: a new sheet inside the first one. arrange: "
@@ -635,11 +635,23 @@ def define_3d():
         "Put the board with its parts into the 3D design as a component (outline, holes, thickness, a 3D model for each part), to "
         "measure it, joint it and build its case round it: then move_copy, joint, shell and the other tools take it like any "
         "component. Its underside lies on the XY plane, the board's zero on the origin, x and y as on the board. Once it is there it "
-        "follows every change of the board by itself; calling it again brings everything up to date.",
-        schema({"design": _which()}),
+        "follows every change of the board by itself; calling it again brings everything up to date. outline: a sketch of the design "
+        "whose closed curves become the board's edge (inner ones: cut-outs), and stay it: a change of the sketch changes the "
+        "board (follow false: taken once). own: the link ends, the outline stays. Then place the parts inside with electronics_board. "
+        "The answer's for_a_case has the boxes of the board and its connectors and the screw holes, in the design's coordinates.",
+        schema(
+            {
+                "outline": string('a sketch (its id or name) that gives the outline, or "own"'),
+                "follow": boolean("outline: the board follows the sketch from now on", default=True),
+                "design": _which(),
+            }
+        ),
         own_id=False,
         title_fn=lambda a: "AI: 3D PCB",
-        examples=[example({}, "the board as a component")],
+        examples=[
+            example({}, "the board as a component"),
+            example({"outline": "Board outline"}, "its edge from a sketch, and following it"),
+        ],
     )
 
 

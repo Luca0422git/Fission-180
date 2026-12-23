@@ -36,7 +36,8 @@ class Told(unittest.TestCase):
         self.assertEqual(spice_told.named(deck, "tran 1u 1m"), "tran 1u 1m")
 
     def test_rest_and_a_name_that_is_not_there(self):
-        _deck, result = spice_design.simulate(low_pass())
+        deck, result = spice_design.simulate(low_pass())
+        self.assertIn("I(supply +5V)", spice_told.tell(spice_told.with_supplies(deck, result))["rest"])
         self.assertEqual(spice_told.tell(result)["rest"]["V(OUT)"], 5.0)
         with self.assertRaises(spice.Problem) as caught:
             spice_told.tell(result, ["V(IN)"])

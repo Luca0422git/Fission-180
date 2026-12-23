@@ -49,6 +49,11 @@ class Changes:
         return len([one for one in self.changes if one.kind != "problem"])
 
     @property
+    def touched(self):
+        """Something of the board or the rules is another now (or will be, after apply())."""
+        return bool(self) or bool(self._last)
+
+    @property
     def problems(self):
         return [one.text for one in self.changes if one.kind == "problem"]
 
@@ -334,7 +339,8 @@ def _nets(out, nets, board, matched):
                     pad.net = nets.pads.get((one.reference, pad.number), "") if pad.number else ""
                     pad.pin_kind, pad.pin_name = kinds.get((one.reference, pad.number), ("", ""))
 
-    out._last.append(new_ones)
+    if replaced:
+        out._last.append(new_ones)
     copper = board.tracks + board.vias + board.zones + [g for g in board.graphics if g.net]
     used = {one.net for one in copper if one.net}
     for net in sorted(used):
