@@ -154,6 +154,12 @@ def _became(here, found, there):
 def remember(step, name):
     """{"step", "name", "was"} of face `name` of a step, for an entry."""
     out = {"step": step.Name}
+    try:
+        note = refind.made_note(step, name)
+        if note:
+            out["made"] = note
+    except Exception:
+        pass
     shape = step.Shape
     mapped = _mapped_name(shape, name)
     if mapped:
@@ -188,7 +194,7 @@ def for_copy(source):
         for i in sorted(covered(entry, steps)[-1]):
             name = "Face%d" % (i + 1)
             new = appearance.face_entry(last, name, entry.get("look"))
-            for key in ("step", "name", "was"):
+            for key in ("step", "name", "was", "made"):
                 new.pop(key, None)
             new["copied"] = _mapped_name(last.Shape, name) or name
             out.append(new)
@@ -258,6 +264,10 @@ def _at_home(part, entry, shift):
         except Exception:
             pass
     found = _at_point(part, entry, shift)
+    if len(found) > 1 and entry.get("was"):  # (a corner remembered: the faces that meet there)
+        pool = refind.pool_of(part.shape)
+        kind = {i for i in found if refind._shape_alike(entry["was"], pool.shape_rec("Face", i + 1))}
+        found = kind or found
     if found or not entry.get("was"):
         return found
     try:
@@ -349,7 +359,11 @@ def covered(entry, steps):
     if not home:  # an older entry, or its step was deleted
         return [by_point(k) for k in range(len(steps))]
     k = home[0]
-    found[k] = _at_home(parts[k], entry, appearance._shift(steps[k][2], entry))
+    found[k] = {
+        i
+        for i in _at_home(parts[k], entry, appearance._shift(steps[k][2], entry))
+        if not refind.made_otherwise(steps[k][0], "Face%d" % (i + 1), entry.get("made"))
+    }
     for j in range(k + 1, len(steps)):
         found[j] = _onward(steps, parts, found, j) or by_point(j)
     for j in range(k - 1, -1, -1):

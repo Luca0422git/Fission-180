@@ -895,6 +895,20 @@ def add_favorite(look):
 
 
 # -- faces found again -------------------------------------------------------------------------
+def _spot_on(face):
+    """A point well inside a face whose middle is cut out (a wall with a rib on it), or None. (Its corner
+    was taken: that lies on the round beside it too, which got the wall's look after an edit.)"""
+    from .appearance_faces import GRID
+
+    u0, u1, v0, v1 = face.ParameterRange
+    for a in GRID:
+        for b in GRID:
+            u, v = u0 + (u1 - u0) * a, v0 + (v1 - v0) * b
+            if face.isPartOfDomain(u, v):
+                return face.valueAt(u, v)
+    return None
+
+
 def _probe(face):
     """A point inside the face and its outward direction there."""
     u0, u1, v0, v1 = face.ParameterRange
@@ -906,7 +920,7 @@ def _probe(face):
         if not face.isInside(point, 1e-6, True):
             point = face.CenterOfMass
             if face.distToShape(Part.Vertex(point))[0] > 1e-6:
-                point = face.Vertexes[0].Point if face.Vertexes else point
+                point = _spot_on(face) or (face.Vertexes[0].Point if face.Vertexes else point)
         u, v = face.Surface.parameter(point)
     except Exception:
         pass
