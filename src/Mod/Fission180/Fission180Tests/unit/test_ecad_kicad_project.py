@@ -245,3 +245,13 @@ def test_libraries_alone(folder):
     with pytest.raises(pieces.KiCadFileError):
         project.open_library(folder / "sub")
     assert sch.clean("a\\.\\b") == "a/b"
+
+
+def test_saving_leaves_libraries_alone_that_nobody_changed(folder):
+    file = folder / "lib/own.kicad_sym"
+    before = file.read_text()
+    design, _report = project.open_project(folder)
+    assert "lib/own.kicad_sym" not in project.save_project(design, folder).files and file.read_text() == before
+    design.library.symbols[0].in_bom = False
+    assert "lib/own.kicad_sym" in project.save_project(design, folder).files
+    assert not project.open_project(folder)[0].library.symbols[0].in_bom

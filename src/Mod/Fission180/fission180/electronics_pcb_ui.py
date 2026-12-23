@@ -56,7 +56,7 @@ def _pour():
 class PcbPage(BoardEditor):
     def __init__(self, obj, parent=None):
         self.obj = obj
-        self.key = obj.Document.Name, obj.Name
+        self.whose = obj.Document.Name, obj.Name
         self.closed = False
         self.windows = []
         self._pour_time = 0.0  # what the last filling took
@@ -74,7 +74,7 @@ class PcbPage(BoardEditor):
     # -- others change the design
     def _told(self, obj, sections):
         try:
-            if self.closed or self.own_change or (obj.Document.Name, obj.Name) != self.key:
+            if self.closed or self.own_change or (obj.Document.Name, obj.Name) != self.whose:
                 return
             if sections is None or set(sections) & set(SECTIONS + ("rules", "design")):
                 self.reload()
@@ -83,7 +83,7 @@ class PcbPage(BoardEditor):
 
     def _heard(self, obj, source, chosen):
         try:
-            if source != "board" and not self.closed and (obj.Document.Name, obj.Name) == self.key:
+            if source != "board" and not self.closed and (obj.Document.Name, obj.Name) == self.whose:
                 self.hear(chosen.parts, chosen.nets, chosen.zoom)
         except (ReferenceError, RuntimeError):
             pass
@@ -196,7 +196,7 @@ class PcbPage(BoardEditor):
     # -- windows
     def open_window(self, window):
         """A window of electronics_pcb_dialogs; what it leaves to do afterwards (`then`) is done."""
-        self.windows = [one for one in self.windows if one.isVisible()] + [window]
+        self.windows.append(window)  # (kept while it is open)
 
         def finished(_result):
             try:
@@ -208,6 +208,8 @@ class PcbPage(BoardEditor):
                 self.say(str(exc))
             except Exception as exc:
                 warn("electronics, %s: %s" % (window.windowTitle(), exc))
+            if window in self.windows:
+                self.windows.remove(window)
             window.deleteLater()
 
         window.finished.connect(finished)
@@ -349,9 +351,9 @@ class _Command(electronics_ui.Command):
             getattr(page, self.method)(*self.args)
         except ValueError as exc:
             page.say(str(exc))
-        except RuntimeError:
-            pass  # (the tab was closed meanwhile)
         except Exception as exc:
+            if page.closed:
+                return  # (the tab was closed meanwhile)
             warn("%s failed: %s" % (self.label, exc))
 
 
