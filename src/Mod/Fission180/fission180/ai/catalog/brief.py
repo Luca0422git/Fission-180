@@ -572,8 +572,6 @@ ARGS = {
     "lattice.cell_sizes": "along x, y and z",
     "lattice.solidity": "percent filled",
     "lattice.thickness": "instead: the walls' or struts' thickness",
-    "lattice.grade.start": "between_faces: a face selector",
-    "lattice.grade.end": "between_faces: a face selector",
     "lattice.name": "the mesh body's name",
     "lattice.estimate": "only count the triangles",
     "edit_configurations.name": "create, add: the row's name; rename: the new one",
