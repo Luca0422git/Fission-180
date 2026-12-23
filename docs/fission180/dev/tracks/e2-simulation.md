@@ -50,8 +50,9 @@ Study Materials window changed; its three tests ran again. Not run: the program'
 
 ## What I decided
 
-- Print settings stay in mm in inch designs, as in every slicer. Without a known value the weaker one counts.
+- An inch design shows the print settings in inches too; `0.45 mm` can be typed. Without a known value the weaker one counts.
 - "Across the layers" has a strength of its own; the safety factor is the worse of plastic and layers.
-- The AI's short help may be 364,000 characters instead of 360,000 (a test's limit), for the new settings.
-- The ribbon's RESULT > INSPECT menu has two new entries and Study Materials new rows: look pictures (`look_baseline`) may need a new take.
+- The branch is joined with `track/all` (2026-12-23) and has both sides: the 13 repairs of track e-check also work in load cases,
+  heat over time, shaking and prints (`sim_cases_check`: a bolt warm in one case only, numbers of a millionth, a Remote on a fine face).
+- An inch design tells stored heat in BTU. The look pictures (`look_baseline`) show no simulation: they still match, none was taken again.
 - No new library, no change to FreeCAD's own files.

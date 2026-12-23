@@ -8,7 +8,6 @@ tests (SOURCES); across the layers a print is softer and much weaker than along 
 
 The solver side is simulation_print.py. Spec: docs/fission180/dev/briefs/track-e2.md, part 4."""
 
-import math
 
 from . import simulation_core as core
 

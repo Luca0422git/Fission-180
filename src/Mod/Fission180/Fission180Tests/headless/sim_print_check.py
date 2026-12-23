@@ -19,7 +19,7 @@ from fission180 import simulation as sim
 from fission180 import simulation_print as printing
 from fission180 import simulation_print_core as rules
 from fission180 import simulation_results as results_data
-from Fission180Tests.headless.sim_benchmarks import make_body, material
+from Fission180Tests.headless.sim_benchmarks import material
 from Fission180Tests.headless.sim_heat_check import at_x, box, load
 
 CASES = []

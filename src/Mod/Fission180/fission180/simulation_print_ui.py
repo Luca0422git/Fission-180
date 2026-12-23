@@ -12,6 +12,7 @@ from . import bodies, warn
 from . import simulation_core as core
 from . import simulation_print as printing
 from . import simulation_print_core as print_core
+from . import simulation_setup_core as core_setup
 
 AXES = (("X", [1.0, 0.0, 0.0]), ("Y", [0.0, 1.0, 0.0]), ("Z", [0.0, 0.0, 1.0]))
 LAYERS = (0.62, 0.36, 0.12)  # the layers' outlines: brown
@@ -22,7 +23,11 @@ class PrintRows:
     """The rows for the body chosen in the table. They hold every body's settings until OK (opts())."""
 
     def __init__(self, form, study, all_bodies, changed):
-        from .simulation_dialogs import _spin
+        from .simulation_dialogs import LengthSpin, _spin, design_units
+
+        unit = design_units(study.Document)["length"]
+        far = core_setup.unit_factor("length", unit) or 1.0  # mm per unit
+        text = lambda mm: "%s %s" % (core.fmt(mm / far, 3), unit)  # noqa: E731
 
         self.all = {b.Name: printing.options(study, b) for b in all_bodies}
         self._last = {}  # what a body had before 3D-printed was unticked
@@ -42,17 +47,17 @@ class PrintRows:
         self.walls = _spin(
             "Fission180SimPrintWalls", 0, 100, 3, 0, " walls", 1.0, "Walls (perimeters) round each layer"
         )
-        self.width = _spin(
-            "Fission180SimPrintWidth", 0.05, 5.0, 0.45, 2, " mm", 0.05,
-            "How wide one wall is (line width in the slicer; about 0.45 mm from a 0.4 mm nozzle)",
+        self.width = LengthSpin(
+            "Fission180SimPrintWidth", 0.05, 5.0, 0.45, unit, 0.05,
+            "How wide one wall is (line width in the slicer; about %s from the usual nozzle)" % text(0.45),
         )  # fmt: skip
         self._pair(form, "Walls", self.walls, self.width)
         self.layers = _spin(
             "Fission180SimPrintLayers", 0, 1000, 5, 0, " layers", 1.0,
             "Solid layers on top, and as many below",
         )  # fmt: skip
-        self.height = _spin(
-            "Fission180SimPrintHeight", 0.01, 5.0, 0.2, 2, " mm", 0.05, "Layer height in the slicer"
+        self.height = LengthSpin(
+            "Fission180SimPrintHeight", 0.01, 5.0, 0.2, unit, 0.05, "Layer height in the slicer"
         )
         self._pair(form, "Top and Bottom", self.layers, self.height)
         self.along = QtWidgets.QComboBox()
@@ -87,7 +92,7 @@ class PrintRows:
         try:
             self.on.setChecked(opts is not None)
             for box, key in zip(self.fields, ("infill", "walls", "line_width", "layers", "layer_height")):
-                box.setValue(float(shown[key]))
+                (getattr(box, "set_mm", None) or box.setValue)(float(shown[key]))
                 box.setEnabled(opts is not None)
             self.along.clear()
             at = None
@@ -117,9 +122,9 @@ class PrintRows:
                 {
                     "infill": float(self.infill.value()),
                     "walls": int(self.walls.value()),
-                    "line_width": float(self.width.value()),
+                    "line_width": self.width.mm(),
                     "layers": int(self.layers.value()),
-                    "layer_height": float(self.height.value()),
+                    "layer_height": self.height.mm(),
                     "direction": list(self.along.currentData()),
                 }
             )

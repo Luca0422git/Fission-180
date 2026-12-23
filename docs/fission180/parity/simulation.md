@@ -810,8 +810,8 @@ groups. The 10 minutes: the scaffold read the whole displacement list once per n
 `simulation_print_core.py`, solve `simulation_print.py`, window `simulation_print_ui.py`.
 
 - **Study Materials**, under the table, for the chosen body: 3D-printed (an estimate), Infill, Walls and their width, Top and
-  Bottom layers and their height, Up on the Printer (X, Y, Z; the AI also a slanted one). Print settings are in mm in every
-  design, as in slicers. Brown outlines on the body show how the layers lie, an arrow what was up.
+  Bottom layers and their height, Up on the Printer (X, Y, Z; the AI also a slanted one). Lengths are in the design's
+  units; "0.45 mm" can be typed in an inch design. Brown outlines on the body show how the layers lie, an arrow what was up.
 - **Solve**: each element is a mix of solid print (what lies within the walls or top layers of the surface) and
   infill, softer across the layers than along them; its weight and heat follow. All five study types.
 - **Safety factor**: the lower of two: the plastic itself (von Mises, or 1st principal with Ultimate), and the layers coming apart
