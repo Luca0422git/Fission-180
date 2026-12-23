@@ -1986,8 +1986,6 @@ def _drawn_box(shape):
     for known, box in _DRAWN:
         if known.isSame(shape):
             return box
-    import FreeCAD as App
-
     box = App.BoundBox()
     # (a copy: the triangles stay in a shape, and its BoundBox is then theirs)
     for point in shape.copy().tessellate(DRAWN_FINE)[0]:

@@ -386,7 +386,7 @@ class Walls:
         return self._made[key]
 
     def _inside(self, depth, opening):
-        near, fold, best = max(NEAR, SHARE * abs(depth)), None, None
+        near, fold, best, one = max(NEAR, SHARE * abs(depth)), None, None, None
         for finer in range(4):
             if finer and 4 * len(one.faces) > MOST:
                 break
