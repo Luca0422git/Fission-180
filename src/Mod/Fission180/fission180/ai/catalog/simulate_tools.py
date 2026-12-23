@@ -13,7 +13,11 @@ from .kit import array, boolean, enum, free_object, number, positive, schema, st
 from .registry import define, example
 
 CONNECTORS = ("rigid_connector", "bolt_connector")
-CONSTRAINT_KINDS = ("fixed", "pin", "frictionless", "displacement", "remote") + CONNECTORS
+# (the movements of the event studies: offered once such a study can be made)
+MOTION_KINDS = ("prescribed_translation", "prescribed_rotation") if study_kinds.moving() else ()
+CONSTRAINT_KINDS = (
+    ("fixed", "pin", "frictionless", "displacement", "remote") + MOTION_KINDS + CONNECTORS
+)
 MASS_LOADS = ("linear_global", "angular_global", "point_mass", "point_mass_auto")
 LOAD_KINDS = (
     "force",
@@ -85,7 +89,9 @@ def _mode():
 def _time():
     return number(
         "heat over time: the moment (s after the start) nearest to this; nonlinear_static: how far "
-        "through its steps, 0 to 1 (default: the one shown, at first the end)",
+        "through its steps, 0 to 1"
+        + study_kinds.when(nl.QUASI, "; quasi_static: in steps, 1.5 is half way through step 2")
+        + " (default: the one shown, at first the end)",
         minimum=0,
     )
 
@@ -94,6 +100,10 @@ CURVE_HELP = (
     "curve (nonlinear_static): how much of it is on along the steps, [[0, 0], [0.5, 1], [1, 0]]: rows "
     "of time 0 to 1 and share of its size; ramp, unload (on, and off again) or study (follows the "
     "study's own load_curve: the default)"
+) + study_kinds.when(
+    nl.QUASI,
+    "; quasi_static: the time counts steps (1 = the end of step 1), [[0, 0], [1, 1], [2, 0]] pushes in step 1 "
+    "and goes back in step 2 (unload); without one it comes on in step 1 and stays",
 )
 
 
@@ -176,15 +186,23 @@ def _extra_picks(args, problems, bodies_too=False):
 
 
 def _extra_constraint(args, problems):
-    _extra_picks(args, problems)
     kind = args.get("kind")
-    if "curve" in args and kind != "displacement":
-        problems.append("curve is for a displacement: what a constraint only holds has none")
+    _extra_picks(args, problems, bodies_too=kind in MOTION_KINDS)
+    if "curve" in args and kind not in ("displacement",) + MOTION_KINDS:
+        problems.append("curve is for a prescribed movement: what a constraint only holds has none")
     if kind in CONNECTORS:
         return _extra_family(args, problems, "constraint")
     if not args.get("on"):
         problems.append("on is missing: what the constraint holds")
-    if kind == "remote":
+    if kind in MOTION_KINDS:
+        _check_curve(args.get("curve"), "curve", problems)
+        if kind == "prescribed_rotation" and "angle" not in (args.get("options") or {}):
+            problems.append("a prescribed rotation needs options {angle, axis, point}")
+        if kind == "prescribed_translation" and not any(
+            kit.is_type(args.get(axis), "number") for axis in ("x", "y", "z")
+        ):
+            problems.append("a prescribed translation needs x, y or z (mm; 0 holds it there)")
+    if kind == "remote" or kind in MOTION_KINDS:
         return _extra_family(args, problems, "constraint")
     for axis in ("x", "y", "z"):
         if axis not in args:
@@ -263,7 +281,9 @@ define(
     "(add_constraint), what pushes on it or heats it (add_load, or gravity in study_settings), "
     "solve_study and study_results. The study uses each body's physical material (change it "
     "for the study only with set_study_material) and the bodies as they are now; bodies "
-    "that touch (or are closer than 0.1 mm) are glued. bodies: the bodies it simulates "
+    "that touch (or are closer than 0.1 mm) are glued"
+    + study_kinds.when(nl.QUASI, " (not in a quasi_static study: there they meet, slide and part)")
+    + ". bodies: the bodies it simulates "
     "(default: every solid body of the design, shown or hidden; not the tools a Combine "
     "used up). A body with a lattice is solved as a softer solid (static_stress; even solidity, "
     "equal cells): pick the faces of the solid it was made in. How far it moves is right to about "
@@ -318,8 +338,14 @@ define(
     "the solve fails with that reason. rigid_connector (as: anchor | to; options subtype "
     "rigid | interpolation) and bolt_connector (as: head = the hole's edge, nut; options "
     "subtype nut | threaded, diameter, preload none | axial | torque with force N or torque "
-    "N mm) join parts and hold nothing (not in a nonlinear_static study). A displacement there can have "
-    "its own " + CURVE_HELP + ".",
+    "N mm) join parts and hold nothing (not in a nonlinear_static study). "
+    + study_kinds.when(
+        nl.QUASI,
+        "quasi_static: prescribed_translation (on: faces, or a whole {body}; x / y / z in mm, left out = free, "
+        "0 = held there) and prescribed_rotation (on: a rigid {body}; options angle in degrees, axis "
+        "[x, y, z], point of the axis) move the parts; every body needs a constraint. ",
+    )
+    + "A prescribed movement there can have its own " + CURVE_HELP + ".",
     schema(
         {
             "study": _study(),
@@ -341,8 +367,8 @@ define(
             "radial": boolean("pin: the hole keeps its size and place", default=True),
             "axial": boolean("pin: no sliding along the pin", default=True),
             "tangential": boolean("pin: no turning about the pin", default=False),
-            "options": free_object("connectors: their options"),
-            "curve": _curve("displacement in a nonlinear_static study: how it comes on"),
+            "options": free_object("connectors, prescribed_rotation: their options"),
+            "curve": _curve("prescribed movements: how they come on"),
             "label": string("its name (default: Fixed 1)"),
         },
         required=("kind",),
@@ -376,7 +402,24 @@ define(
             },
             "the end face pushed 0.5 mm down",
         ),
-    ],
+    ]
+    + (
+        [
+            example(
+                {
+                    "kind": "prescribed_translation",
+                    "on": [{"body": "Body"}],
+                    "x": 0,
+                    "y": 0,
+                    "z": -6,
+                    "curve": [[0, 0], [1, 1], [2, 0]],
+                },
+                "quasi_static: a body pushed 6 mm down, then pulled out",
+            )
+        ]
+        if MOTION_KINDS
+        else []
+    ),
 )
 
 define(
@@ -555,7 +598,7 @@ def _extra_material(args, problems):
     asked = args.get("behaviour")
     if not isinstance(asked, dict):
         return
-    models = [key for key, _title in nl.MODELS]
+    models = [key for key, _title in nl.MODELS] + (["rigid"] if study_kinds.moving() else [])
     model = asked.get("model")
     if model not in models:
         problems.append("behaviour.model is one of %s" % ", ".join(models))
@@ -597,7 +640,13 @@ define(
     "yield strength yields, a rubber stretches, the rest springs back; elastic never yields; plastic "
     "{yield MPa, tangent MPa: the slope past it, 0 = level}, what is left out from the material; curve "
     "{table: [[true stress MPa, plastic strain], ...], the first at strain 0}; neo_hooke {c10 MPa, d1 "
-    "1/MPa} and mooney {c10, c01, d1}, rubbers (d1 = 2 / bulk modulus: small hardly changes volume). "
+    "1/MPa} and mooney {c10, c01, d1}, rubbers (d1 = 2 / bulk modulus: small hardly changes volume)"
+    + study_kinds.when(
+        nl.QUASI,
+        "; in a quasi_static study also rigid: the body moves but does not bend (faster: a stiff tool, a steel "
+        "pin in plastic), any other model lets it bend again",
+    )
+    + ". "
     "Answers the values the study uses (E, "
     "Poisson's ratio, density, yield and ultimate strength; for a thermal study conductivity "
     "and expansion). " + STUDY_HELP,
@@ -622,6 +671,7 @@ define(
             "behaviour": free_object(
                 "nonlinear_static: {model: auto | elastic | plastic | curve | neo_hooke | mooney, and its "
                 "numbers yield, tangent, c10, c01, d1, table}"
+                + study_kinds.when(nl.QUASI, "; quasi_static: also rigid")
             ),
         },
         required=("body",),
@@ -654,7 +704,7 @@ define(
     "accurate) or linear; curved_elements; gravity on / off (off by default) and "
     "gravity_direction; remove_rigid_body_modes: for a model held by nothing whose loads "
     "balance (off by default); contact_tolerance: bodies closer than this (mm, default 0.1) "
-    "touch; contact_type: the contact touching bodies get (Fusion's automatic contacts: "
+    "touch; contact_type: the contact touching bodies get (not in event studies; Fusion's automatic contacts: "
     "bonded = glued, the default; separation = may open and slide; sliding = slides, never "
     "opens; rough = may open, never slides; no_contact = no force between them; "
     "offset_bonded = glued, and bodies with a gap up to offset_search glued across it); "
@@ -678,7 +728,15 @@ define(
     "60); steps: a nonlinear_static study keeps its results at this many even moments (10; each is a part of "
     "the load, the solver takes smaller steps where it needs them); load_curve: how its loads come on over them: "
     "ramp (default), unload (on by half way, then off: what stays bent?) or a table [[time 0 to 1, share], ...] "
-    "(below 0 pushes the other way); gravity follows it too. " + STUDY_HELP,
+    "(below 0 pushes the other way); gravity follows it too. "
+    + study_kinds.when(
+        nl.QUASI,
+        "In a quasi_static study every two bodies can meet, slide and part, touching or not at the start: nothing "
+        "has to be set. friction (0.1) is for all of them; contacts changes one pair: separation with a "
+        "friction of its own, bonded (only bodies that touch at the start) or no_contact (they pass "
+        "through each other); step_intervals: results kept per step (10). ",
+    )
+    + STUDY_HELP,
     schema(
         {
             "study": _study(),
@@ -805,6 +863,16 @@ define(
                 maximum=nl.MOST_RESULTS,
             ),
             "load_curve": _curve("nonlinear_static: ramp, unload or [[time 0..1, share of the load], ...]"),
+            **(
+                {
+                    "friction": number("event studies: of all bodies that meet", minimum=0, maximum=10),
+                    "step_intervals": kit.integer(
+                        "quasi_static: results kept in every step", minimum=1, maximum=100
+                    ),
+                }
+                if MOTION_KINDS
+                else {}
+            ),
             "shake": {
                 "type": ["object", "boolean"],
                 "description": "modal: the steady swinging at a frequency, with what is given of "
@@ -1006,7 +1074,13 @@ define(
     "carry), followed_to (1: to the end; less: the solver could not follow it further, often because the "
     "part gave way there), yields_at, and the results at the moment at time (0 to 1 of the way; default "
     "the last). Its strain is the equivalent one; plastic_strain is what stays. "
-    "study_probe reads values at points, on faces and on a section. " + STUDY_HELP,
+    + study_kinds.when(
+        nl.QUASI,
+        "A quasi_static study the same, its time counted in steps (1.5: half way through step 2), and "
+        "forces: per constraint its force over the moments and the largest, with when: what it takes to push "
+        "a snap fit in. ",
+    )
+    + "study_probe reads values at points, on faces and on a section. " + STUDY_HELP,
     schema(
         {
             "study": _study(),
@@ -1198,7 +1272,9 @@ define(
     "Read a study's whole setup (Fusion's Load Case Attributes, Contact Manager and DOF "
     "View): every constraint, load and mesh control (id, kind, values, what it is on, status "
     "ok / suppressed / lost its faces), each body's study material, gravity, the bonded "
-    "contacts (bodies closer than the contact tolerance are glued), bodies that overlap or "
+    "contacts (bodies closer than the contact tolerance are glued"
+    + study_kinds.when(nl.QUASI, "; quasi_static: every two bodies and how they meet, with the friction")
+    + "), bodies that overlap or "
     "touch only along an edge or at a corner, how each piece could still move (free_motions: "
     "empty when everything is held), and the last mesh. contact_tolerance (mm): the contacts "
     "as Automatic Contacts' Generate would find them with that tolerance, with their gaps "

@@ -98,6 +98,7 @@ Sketch keys (the SKETCH tab is open):
 | A picture of every size (not in Fusion) | Workspace RENDER > **Render**: **Configurations** All or Choose...; all at the same scale, or each filling its picture. One file for each row |
 | How far does a part with a lattice bend? (not in Fusion) | SIMULATION > a **Static Stress** study: pick the faces of the solid you made the lattice in. The skin is solid, the inside as soft and light as its cells. Grey in the results = the lattice: its own stress is **not** worked out |
 | It bends a lot, stays bent, or is rubber | SIMULATION > New Simulation Study > **Nonlinear Static Stress**: follows the part step by step. Settings > Load Curve > Comes on, then off again shows what stays bent; Study Materials > Advanced Properties how it yields ([nonlinear.md](nonlinear.md)) |
+| How hard must I push the snap fit or the pin in, and does it survive? | SIMULATION > New Simulation Study > **Quasi-Static Event Simulation**: parts just before they touch, Fixed on one, Prescribed Translation on the other ([how](nonlinear.md#snap-fits-and-pressing-parts-together)) |
 | Lattices of several densities (not in Fusion) | Right-click the lattice in the timeline > **Configure**: Cell Size, Solidity, Wall Thickness, Skin Thickness and the rest are columns; **Export Configurations** writes an STL or 3MF for each row |
 
 - A row that cannot be built (a round too big for that size) says which step fails and why. It is not exported,

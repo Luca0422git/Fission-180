@@ -9,9 +9,9 @@ file is out of date.
 
 ## Headline
 
-**Fusion commands present: 699 / 717 (97.5%)**
+**Fusion commands present: 700 / 718 (97.5%)**
 
-In the areas Fission 180 builds (without the 17 entries left out on purpose, see the end): **699 / 700 (99.9%)**.
+In the areas Fission 180 builds (without the 17 entries left out on purpose, see the end): **700 / 701 (99.9%)**.
 
 What the number means:
 
@@ -98,12 +98,13 @@ What the number means:
 | | TABLES | 6 | 6 | 100.0% |
 | | EXPORT | 4 | 4 | 100.0% |
 | | SHEET BAR | 3 | 3 | 100.0% |
-| **SIMULATION SETUP** | all | **26** | **26** | **100.0%** |
+| **SIMULATION SETUP** | all | **27** | **27** | **100.0%** |
 | | STUDY | 1 | 1 | 100.0% |
 | | SIMPLIFY | 2 | 2 | 100.0% |
 | | MATERIALS | 2 | 2 | 100.0% |
 | | CONSTRAINTS | 3 | 3 | 100.0% |
 | | LOADS | 7 | 7 | 100.0% |
+| | RIGID BODIES | 1 | 1 | 100.0% |
 | | CONTACTS | 3 | 3 | 100.0% |
 | | DISPLAY | 1 | 1 | 100.0% |
 | | SOLVE | 4 | 4 | 100.0% |
@@ -193,6 +194,7 @@ Counted as present: Fission 180 has the command, in another place than Fusion's.
 - SHEET METAL > FLAT PATTERN > Export DXF: FLAT PATTERN > EXPORT > Export DXF
 - SHEET METAL > FLAT PATTERN > Finish Flat Pattern: FLAT PATTERN > FINISH FLAT PATTERN > Finish Flat Pattern
 - PLASTIC > MODIFY > Plastic Rules: PLASTIC > SETUP > Manage Plastic Rules
+- SIMULATION SETUP > RIGID BODIES > Rigid Bodies: SETUP > CONSTRAINTS > Rigid Bodies
 
 ## One Fission 180 entry for several Fusion entries
 
@@ -229,8 +231,8 @@ not cover, or a name the alias file should map. Greyed entries are left out.
 - `tab:mesh_direct`: Grow, Shrink, Invert, Expand To Face Group, Expand To Connected, Clear Selection, Finish Direct Editing
 - `tab:form`: Wrap Mesh, Sculpt, Cylindrify, Clay Analysis, User Coordinate System, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties, Insert Component, Insert STEP, Insert Catalogue Part..., Cancel Form
 - `tab:flat_pattern`: Edit Flat Pattern, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties, Export STEP
-- `tab:sim_setup`: Solve Configurations, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties
-- `tab:sim_results`: Legend Min/Max, Undeformed Model, Loads and Constraints, Heat Curve, Shake Curve
+- `tab:sim_setup`: Prescribed Translation, Prescribed Rotation, Initial Linear Velocity, Initial Angular Velocity, Solve Configurations, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties
+- `tab:sim_results`: Legend Min/Max, Undeformed Model, Loads and Constraints, Heat Curve, Shake Curve, Step Curve
 - `tab:cam_milling`: NC Program, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties
 - `tab:rnd_render`: Scene Settings, Lamps, Texture Map Controls, In-canvas Render, Render, Turntable
 - `file`: Home, Version History, Export Everything, Print, Insert Mesh, Insert STEP, Insert SVG, Insert DXF, Canvas, Insert Design, Project and Recovery Settings, Connect a Cloud or NAS, AI Panel, Add an AI App, AI Activity, AI Chat, FreeCAD Tools

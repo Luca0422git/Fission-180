@@ -15,6 +15,7 @@ from . import simulation_results_panels as panels
 from . import simulation_steps_core as steps_core
 from . import simulation_time_ui as time_ui
 
+CHART_MARGINS = (58, 24, 40, 40)  # (the unit stays clear of the topmost number)
 AT_POINTS = ""  # what the curve shows: the result of the legend, or else a constraint's name
 NOT_STEPPED = "This study has no steps to draw: solve a Nonlinear Static Stress study first."
 
@@ -39,12 +40,11 @@ def reaction_curve(study, name, now=None, paper=False):
     rows = done["moments"]
     data = dict(_axis(kind, rows, now), unit=unit)
     found = [[v / per for v in part] for part in steps_core.reaction_over(done, name)]
-    names = ("Total",) + steps_core.AXES
     data["series"] = [
         {"name": n, "colour": colour, "values": values}
-        for n, colour, values in zip(names, time_ui.colours(paper), found)
+        for (n, values), colour in zip(steps_core.reaction_lines(found), time_ui.colours(paper))
     ]
-    most = steps_core.curve_highest("The most it holds", data["x"], found[0], unit, kind, rows)
+    most = steps_core.curve_highest("The most", data["x"], found[0], unit, kind, rows)
     return data, [most]
 
 
@@ -71,6 +71,12 @@ def result_curve(study, result, unit, session=None, now=None, paper=False):
                 data["series"].append({"name": name, "colour": colour, "values": shown(values)})
     most = steps_core.curve_highest("The most of the whole part", data["x"], highs, unit, kind, rows)
     return data, [most]
+
+
+def _chart(data, parent=None, paper=False):
+    chart = time_ui.CurveChart(data, parent, paper=paper)
+    chart.MARGINS = CHART_MARGINS
+    return chart
 
 
 def curves(session, paper=False):
@@ -101,12 +107,12 @@ class StepCurvePanel(panels.ProbePanel):
         self.what.setMinimumContentsLength(14)
         self.what.addItem("", AT_POINTS)
         for name in steps_core.reaction_names(simulation.summary(session.study)):
-            self.what.addItem("Force that holds %s" % name, name)
+            self.what.addItem("Force of %s" % name, name)
         self.what.setCurrentIndex(max(self.what.findData(session.step_shown), 0))
         self.what.currentIndexChanged.connect(self._chosen)
         box.insertWidget(0, self.what)
         self.listing.setMaximumHeight(84)
-        self.chart = time_ui.CurveChart(curves(session)[0], self.form)
+        self.chart = _chart(curves(session)[0], self.form)
         box.addWidget(self.chart, 1)
         self.answer = QtWidgets.QLabel("")
         self.answer.setObjectName("Fission180SimStepCurveAnswer")
@@ -131,7 +137,8 @@ class StepCurvePanel(panels.ProbePanel):
             "Click on the part: the result chosen in the legend is drawn over the steps at each point. "
             "The grey area is the whole part, from its lowest to its highest value."
             if at_points
-            else "The force with which the constraint holds the part, and its share along X, Y and Z."
+            else "The force with which this constraint holds or moves the part. One line when it acts along one "
+            "axis, else its size and its shares along X, Y and Z."
         )
         data, said = curves(session)
         self.chart.set_data(data)
@@ -183,10 +190,10 @@ def curve_picture(session, study, folder, size):
         ]
         for name in steps_core.reaction_names(simulation.summary(study))[:3]:
             rows.append(
-                ("The force that holds %s over the steps" % name, reaction_curve(study, name, None, True)[0])
+                ("The force of %s over the steps" % name, reaction_curve(study, name, None, True)[0])
             )
         for k, (caption, data) in enumerate(rows):
-            chart = time_ui.CurveChart(data, paper=True)
+            chart = _chart(data, paper=True)
             chart.resize(max(460, int(size[0] * 0.8)), max(250, int(size[1] * 0.5)))
             path = os.path.join(folder, "steps%d.png" % k)
             chart.grab().save(path)

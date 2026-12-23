@@ -61,7 +61,8 @@ class TimeBar(QtWidgets.QFrame):
         row.setSpacing(6)
         stepped = nl.stepped(session.kind)
         load = session.kind == nl.NONLINEAR
-        row.addWidget(QtWidgets.QLabel("Load" if load else "Time"))
+        quasi = session.kind == nl.QUASI
+        row.addWidget(QtWidgets.QLabel("Load" if load else "Step" if quasi else "Time"))
         self.play_button = QtWidgets.QToolButton()
         self.play_button.setObjectName("Fission180SimTimePlay")
         self.play_button.clicked.connect(self.toggle)
@@ -71,7 +72,8 @@ class TimeBar(QtWidgets.QFrame):
         self.slider.setMinimumWidth(220)
         self.slider.setPageStep(1)
         self.slider.setToolTip(
-            "Drag to see the part at another %s" % ("step of the load" if load else "time")
+            "Drag to see the parts at another %s"
+            % ("step of the load" if load else "step" if quasi else "time")
             if stepped
             else "Drag to see the temperatures at another time"
         )

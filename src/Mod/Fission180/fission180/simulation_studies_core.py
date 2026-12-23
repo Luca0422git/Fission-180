@@ -91,10 +91,37 @@ _FORCES = (
 )
 
 
+# SETUP commands that open one kind of item an event study can have or not: (category, its key)
+_MOTION = {
+    "RigidBodies": (None, "Rigid Bodies"),
+    "PrescribedTranslation": ("constraint", "prescribed_translation"),
+    "PrescribedRotation": ("constraint", "prescribed_rotation"),
+    "LinearVelocity": ("load", "linear_velocity"),
+    "AngularVelocity": ("load", "angular_velocity"),
+    "RigidConnector": ("constraint", "rigid_connector"),
+    "BoltConnector": ("constraint", "bolt_connector"),
+    "PointMassAuto": ("load", "point_mass_auto"),
+    "PointMassManual": ("load", "point_mass"),
+}
+NO_MANUAL = (
+    "In the event studies every two bodies can meet already: Contact Manager changes one pair."
+)
+
+
 def refuses(kind, command):
     """Why a SETUP command ("Fission180_SimLoads") is greyed for a study type, "" when it is
     not."""
     name = str(command).replace("Fission180_Sim", "", 1)
+    if name in _MOTION:
+        category, item = _MOTION[name]
+        if category is None:
+            why = "" if motion.moving(kind) else motion.FOR_MOVING % item
+        else:
+            why = refused_item(kind, category, core.kind_info(category, item).get("family"), item)
+        if why:
+            return why
+    if name == "ManualContacts" and motion.moving(kind):
+        return NO_MANUAL
     if name == "ThermalLoads":
         return "" if kind in HEAT_STUDIES else THERMAL_LOADS_FOR
     if kind == "thermal" and name in _FORCES:
@@ -139,6 +166,13 @@ def next_step(kind, held, pushed, heated):
         if not heated:
             return "Next: LOADS > Thermal Loads, to click what is hot, cold or cooled by air."
         return "Ready: SOLVE finds the temperatures and the stress they cause."
+    if motion.moving(kind):
+        if not held and not pushed:
+            return "Next: CONSTRAINTS, to hold what stands still and to move the rest."
+        return (
+            "Go on until something holds or moves every body (Rigid Bodies: those that need not bend), "
+            "then SOLVE follows them."
+        )
     if nl.stepped(kind) and held and pushed:
         return "Ready: SOLVE puts the loads on step by step and follows how the parts move."
     if kind == "buckling" and held and pushed:

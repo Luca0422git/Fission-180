@@ -15,11 +15,11 @@ TIPS = {
     "Fission180_SimNewStudy": {
         "summary": "Start a new simulation study of the design: stress, vibration, buckling, heat.",
         "what": (
-            "A study holds one simulation: materials, supports, loads, mesh, results. "
+            "A study holds one simulation: materials, supports, loads, results. "
             "Static Stress shows how a part bends and where it is stressed; Modal Frequencies how "
-            "fast it vibrates; Structural Buckling how much load until it suddenly gives way; "
+            "fast it vibrates; Structural Buckling when it suddenly gives way; "
             "Thermal how hot it gets; Thermal Stress what heat does to it; Nonlinear Static Stress "
-            "follows parts that bend far, yield or are rubber. Greyed: not there yet."
+            "follows parts that bend far or yield; Quasi-Static snap fits. Greyed: not there yet."
         ),
         "steps": [
             "Click New Simulation Study.",
@@ -248,6 +248,82 @@ TIPS = {
             "The bolt's diameter is the hole's until you type one.",
         ],
         "picture": "sim_bolt_connector.png",
+    },
+    "Fission180_SimRigidBodies": {
+        "summary": "Choose the bodies that do not bend in an event study.",
+        "what": (
+            "A rigid body moves and turns but keeps its shape: a tool, a table, a part far stiffer than "
+            "the others. It still touches them. It has no stress of its own, and the study solves faster."
+        ),
+        "steps": [
+            "Click Rigid Bodies (under CONSTRAINTS).",
+            "Click the bodies, or tick them in the list. Click OK.",
+        ],
+        "tips": [
+            "A Fixed on any face of a rigid body holds the whole body.",
+            "Only rigid bodies can be turned with Prescribed Rotation.",
+        ],
+        "picture": "sim_rigid_bodies.png",
+    },
+    "Fission180_SimPrescribedTranslation": {
+        "summary": "Move a part by a distance, step by step.",
+        "what": (
+            "Drives faces, edges, corners or a whole body along X, Y and Z: how a snap fit is pushed in, "
+            "or a tool is pressed on a part. An axis with 0 is held, an axis that is off is free. The "
+            "results tell the force it takes at every step."
+        ),
+        "steps": [
+            "Click Prescribed Translation (under CONSTRAINTS).",
+            "Click what moves (a rigid body is taken whole).",
+            "Type how far it goes along each axis.",
+            "To push it in and pull it out, choose Own table for the Multiplier Curve: "
+            "0, 0; 1, 1; 2, 0. Click OK.",
+        ],
+        "tips": [
+            "The study has as many steps as its longest curve.",
+            "RESULTS > Step Curve > Force of Prescribed Translation 1 draws the push-in force.",
+        ],
+        "picture": "sim_prescribed_translation.png",
+    },
+    "Fission180_SimPrescribedRotation": {
+        "summary": "Turn a rigid body by an angle, step by step.",
+        "what": (
+            "Drives a rigid body about an axis: X, Y or Z through its middle, an edge, or the axis of a "
+            "round face. A value below 0 turns it the other way."
+        ),
+        "steps": [
+            "Make the body rigid first (Rigid Bodies).",
+            "Click Prescribed Rotation (under CONSTRAINTS) and click the body.",
+            "Type the Angle and choose the Axis. Click OK.",
+        ],
+        "tips": ["The Multiplier Curve turns it there and back."],
+        "picture": "sim_prescribed_rotation.png",
+    },
+    "Fission180_SimLinearVelocity": {
+        "summary": "Give bodies a speed at the start of an event.",
+        "what": (
+            "The bodies move at this speed when the event starts; nothing keeps it up afterwards. For "
+            "Event Simulation: in the other studies nothing has a speed."
+        ),
+        "steps": [
+            "Click Initial Linear Velocity (under LOADS).",
+            "Click the bodies and type the speed along X, Y and Z. Click OK.",
+        ],
+        "tips": ["Another unit can be typed with the number: 4.4 m/s."],
+        "picture": "sim_linear_velocity.png",
+    },
+    "Fission180_SimAngularVelocity": {
+        "summary": "Give bodies a turn at the start of an event.",
+        "what": (
+            "The bodies turn this fast when the event starts; nothing keeps it up afterwards. For Event "
+            "Simulation: in the other studies nothing has a speed."
+        ),
+        "steps": [
+            "Click Initial Angular Velocity (under LOADS).",
+            "Click the bodies, type how fast they turn and choose the Axis. Click OK.",
+        ],
+        "tips": ["Another unit can be typed with the number: 3000 rpm."],
+        "picture": "sim_angular_velocity.png",
     },
     "Fission180_SimGravity": {
         "summary": "Switch the weight of the bodies on or off for this study.",

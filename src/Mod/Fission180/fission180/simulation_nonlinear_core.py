@@ -163,7 +163,7 @@ MODELS = (
     ("auto", "From the material"),
     ("elastic", "Elastic"),
     ("plastic", "Elastic, then yields"),
-    ("curve", "Elastic, then a stress-strain table"),
+    ("curve", "Stress-strain table"),
     ("neo_hooke", "Rubber: Neo-Hookean"),
     ("mooney", "Rubber: Mooney-Rivlin"),
 )
@@ -423,6 +423,32 @@ def kept_moments(found, times, reached):
     return out
 
 
+# A solver can settle into a balance that is none: at a contact it squashed one element of a steel post
+# to 1 % of its volume, where the elastic law pushes back with nothing, and went on from there
+# (2026-12-23: 150 000 MPa in a post that was let go). That law holds down to 0.58 of a length
+# (1 / sqrt 3); no solid here loses half its volume, and rubber none.
+LEAST_VOLUME = 0.5
+
+
+def volumes_left(xyz, moved, elements):
+    """What is left of each tetrahedron's volume (its corners'), as a share of the start's: 1 when it
+    only moved or turned, 0 or less turned inside out. xyz, moved: numpy (nodes, 3), the start and the
+    movements; elements: numpy (elements, 4 or more), rows of xyz, corners first."""
+    import numpy as np
+
+    def six(points):
+        c = points[elements[:, :4]]
+        return np.einsum(
+            "ei,ei->e", c[:, 1] - c[:, 0], np.cross(c[:, 2] - c[:, 0], c[:, 3] - c[:, 0])
+        )
+
+    before = six(xyz)
+    out = np.ones(len(elements))
+    good = np.abs(before) > 0.0
+    out[good] = six(xyz + moved)[good] / before[good]
+    return out
+
+
 def reactions_over(text):
     """{node set: [(time, (fx, fy, fz))]} of the solver's printed totals, in the order of time."""
     out, head = {}, None
@@ -483,6 +509,17 @@ def moment_label(kind, row):
     return time_core.time_text(row["seconds"])
 
 
+CRUSHED = (
+    "The results stop at %s: after it the solver squashed a piece of the mesh to less than half its "
+    "volume, which no part does, so what it found from there on is left out. Make the mesh finer where "
+    "the parts meet, or keep results at more moments."
+)
+CRUSHED_AT_ONCE = (
+    "The solver squashed a piece of the mesh to less than half its volume right at the start, which no "
+    "part does: there is no result. Make the mesh finer where the parts meet."
+)
+
+
 def strain_text(value):
     """A strain in percent: "0.32 %"."""
     return "%s %%" % fmt(100.0 * value, 3)
@@ -526,7 +563,9 @@ def sentences(kind, done, length=None, stress=None):
     if not rows:
         return out
     end, reached = done.get("end", 1.0), done.get("reached", 1.0)
-    if reached < end * (1 - 1e-6):
+    if done.get("crushed"):
+        out.append(CRUSHED % moment_label(kind, rows[-1]).lower())
+    elif reached < end * (1 - 1e-6):
         out.append(
             stopped_sentence(kind, reached, end, bool(done.get("yields_at")), bool(done.get("contact")))
         )
