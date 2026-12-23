@@ -4051,9 +4051,12 @@ def _solver_cards(
     directions = {}  # node -> [(constraint label, direction it holds there)]
     model_lines, print_lines, remotes, tied = [], [], [], set()
     constraint_items = [i for i in extras.holding(study, case) if not i.Suppressed]
+    taken = set()  # the nodes of the constraints the study's type writes
     for index, item in enumerate(constraint_items, 1):
         if side is not None and side.takes(item):
             continue
+            for sub in subs[item.Name]:
+                taken.update(mesh.nodes_of(model, sub))
         item_rows, nodes = _constraint_rows(item, model, mesh, subs[item.Name])
         if not nodes:
             raise SimulationError(
@@ -4082,7 +4085,7 @@ def _solver_cards(
             model_lines.append(",".join(str(n) for n in ordered[i : i + 16]))
     if removes_rigid(study):
         rows += _rigid_rows(
-            study, model, mesh, held, extras.joined_solids(study, case, owners or [])
+            study, model, mesh, held | taken, extras.joined_solids(study, case, owners or [])
         )
     merged = core.node_constraints(rows)
     if merged["conflicts"]:
