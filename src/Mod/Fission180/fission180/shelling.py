@@ -168,6 +168,9 @@ def _native_breaks(shape, names, options):
         if offset < 0 and _smooth_faces(solid) >= SMOOTH_MANY and _skin(solid, faces, offset) is not None:
             _BREAKS[key] = True  # (OpenCASCADE takes twenty times as long over all of a finished form)
             return True
+        if plan is not None and _skin_folds(solid, offset):
+            _BREAKS[key] = True
+            return True
         if collapse(_kept(solid, faces), offset) is not None or (
             offset < 0 and _small_rounds(solid, faces, -offset)
         ):
@@ -396,7 +399,10 @@ def _thick(solid, faces, offset, join, what, first=False):
         if built is not None:
             return built
     _refuse_collapse(_kept(solid, faces), offset, what)  # (before OpenCASCADE: see collapse)
-    built = _skin(solid, faces, offset) or _past(solid, faces, offset) or _free_form(solid, faces, offset)
+    built = _skin(solid, faces, offset)
+    if first and built is None and _skin_folds(solid, offset):
+        raise ShellError(FOLDS)  # (a form makes its own wall then: see _walls)
+    built = built or _past(solid, faces, offset) or _free_form(solid, faces, offset)
     if built is not None:
         return built
     try:
@@ -1730,13 +1736,19 @@ def _skin(solid, faces, offset):
     for known, gone, wall, result in _SKINS:
         if known.isSame(solid) and wall == offset and len(gone) == len(faces):
             if all(a.isSame(b) for a, b in zip(gone, faces)):
-                return result
+                return None if result is FOLDED else result
     result = _skin_made(solid, faces, offset)
     _SKINS.insert(0, (solid, list(faces), offset, result))
     del _SKINS[2:]
-    return result
+    return None if result is FOLDED else result
 
 
+def _skin_folds(solid, offset):
+    """Did _skin, asked last, find that the wall folds over itself?"""
+    return bool(_SKINS) and _SKINS[0][0].isSame(solid) and _SKINS[0][2:] == (offset, FOLDED)
+
+
+FOLDED = "folded"
 _SKINS = []  # [(a part, the faces taken away, the wall, what _skin said)]: asked for by two in a row
 
 
@@ -1755,6 +1767,10 @@ def _skin_made(solid, faces, offset):
         result = result.Solids[0]
         if _unchanged(solid, result) or shape_checks.volume(solid) <= shape_checks.volume(result):
             return None
+        from . import form_shell
+
+        if form_shell.folds_over(result):  # (before it is measured: that took 43 s on a bottle with a handle)
+            return FOLDED
         if misplaced(solid, kept, result, offset, False, faces) is not None:
             return None
         if thin_spot(solid, kept, faces, result, -offset) is not None:
@@ -2270,6 +2286,7 @@ FORM_LATE = (
     "before them: drag the timeline's marker back to just after the Form step, make it there, and drag the "
     "marker to the end again."
 )
+FOLDS = "The form bends more tightly than this wall is thick."
 FORM_FIRST = " Of a finished form: put the Shell right after the form, before its holes and roundings."
 _PROBED = {}  # (part, faces, join, walls) -> True when OpenCASCADE gave up at PROBE as well
 PROBED_KEPT = 16
@@ -2364,7 +2381,7 @@ def _not_folded(walls):
     from . import form_shell
 
     if form_shell.folds_over(walls):
-        raise ShellError("The form bends more tightly than this wall is thick.")
+        raise ShellError(FOLDS)
     return walls
 
 

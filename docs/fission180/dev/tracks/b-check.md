@@ -14,8 +14,8 @@ solid without a word. What was wrong lay mostly just behind it, in the steps peo
    And FreeCAD's strict check found fault with nearly every hollow form (the track had taken that as unavoidable): edges
    claimed smaller gaps than they had. Now they say the real ones, at most 0.0005 mm, and all pass (`form_shell_check`). For
    every Shell made or worked out again from now on; a STEP file read back still shows the strict fault, as a valid solid.
-   One more, found last by an outside reader: where a form bends more tightly than its wall is thick (a knob, 1.5 mm), the
-   inside **folded over itself** unseen, and the 3MF had triangles through each other. Such a wall is made another way now.
+   Found last, by an outside reader: where a form bends more tightly than its wall is thick (a knob, the roots of a bottle's
+   handle), the inside **folded over itself** unseen, also in the track's own test. Now it is made another way or refused.
 4. **Shell after a rounding** searched for 40 to over 100 seconds and then said "too thick". Now it says within seconds what
    helps: make the Shell before the rounding, and how. I followed the sentence on two bodies: it works.
 5. **Shell refused a face mask** (a thick sheet with leaning edges) at every useful wall. 1 mm goes now. In a few places it is
@@ -57,4 +57,4 @@ solid without a word. What was wrong lay mostly just behind it, in the steps peo
 
 ## Decided without asking
 - Other workspaces wait for Finish Form; a bridge between two faces that look the same way bends (Fusion's help says
-  neither). A wall up to 6 hundredths off somewhere is made and said; before, more than 2 was refused.
+  neither). A wall up to a tenth off somewhere is made and said; before, more than 2 hundredths was refused.

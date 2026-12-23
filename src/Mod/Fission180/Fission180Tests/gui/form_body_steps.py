@@ -47,6 +47,7 @@ def wrong_steps():
         (o.Label, form.problem(o), o.getStatusString())
         for o in App.ActiveDocument.Objects
         if "Invalid" in o.State or "Error" in o.State or form.problem(o)
+        and not str(form.problem(o)).startswith("The wall is not quite even")  # (made, and said: no fault)
     ]
 
 
@@ -58,9 +59,9 @@ def nearest_edge(where):
     return min(found, key=lambda one: one[0])[1][0][0]
 
 
-def after(name, edge, radius, rect, depth, pull, view="viewIsometric", shell=None):
+def after(name, edge, radius, rect, depth, pull, view="viewIsometric", shell=None, shell_first=False):
     """Steps: Finish Form; a fillet of `radius` on the edge nearest to `edge`; a Shell (shell: the place
-    of the face that is taken away, the view it is seen from, the wall); Export as STL; a rectangle (x0,
+    of the face that is taken away, the view it is seen from, the wall; shell_first: before the fillet); Export as STL; a rectangle (x0,
     y0, x1, y1) on the XY plane cut `depth` deep; 3D Print to a file; the form again from the timeline,
     `pull` in it (the cage's own steps), Finish Form."""
     keep = {}
@@ -109,8 +110,9 @@ def after(name, edge, radius, rect, depth, pull, view="viewIsometric", shell=Non
 
     def filleted():
         keep["fillet"] = solid().Shape.Volume
-        h.check("rounded", solid().Shape.isValid() and abs(keep["fillet"] - keep["form"]) > 0.05,
-                (keep["form"], keep["fillet"]))  # fmt: skip
+        before = keep["shell"] if shell_first else keep["form"]
+        h.check("rounded", solid().Shape.isValid() and abs(keep["fillet"] - before) > 0.05,
+                (before, keep["fillet"]))  # fmt: skip
         h.check("nothing wrong after the fillet", not wrong_steps(), wrong_steps())
         gone, smooth = lines()
         h.check("the fillet's own edges are drawn", {n for n, so in smooth.items() if so} - gone, smooth)
@@ -126,7 +128,7 @@ def after(name, edge, radius, rect, depth, pull, view="viewIsometric", shell=Non
     def shell_type():
         panel = b.active_panel()
         h.check("a face picked for the Shell", panel is not None and panel.has_picks())
-        if name != "chair":  # (the fillet joins everything smoothly: all faces would be taken away)
+        if name != "chair" and not shell_first:  # (the fillet joins everything smoothly: all faces would be taken away)
             h.check("it says what to turn off", "every face" in str(panel.error), panel.error)
             s.toggle(panel.tangent)
             h.check("Tangent Chain off: that face alone", len(panel.names()) == 1, panel.names())
@@ -138,11 +140,15 @@ def after(name, edge, radius, rect, depth, pull, view="viewIsometric", shell=Non
         h.task_button("OK")
 
     def shelled():
+        from fission180 import form_shell
+
         now = solid().Shape
-        h.check("hollow", now.isValid() and len(now.Solids) == 1 and now.Volume < keep["fillet"] * 0.7,
-                (keep["fillet"], now.Volume))  # fmt: skip
+        before = keep["form"] if shell_first else keep["fillet"]
+        h.check("hollow", now.isValid() and len(now.Solids) == 1 and now.Volume < before * 0.7,
+                (before, now.Volume))  # fmt: skip
+        h.check("the wall does not fold over itself", not form_shell.folds_over(now))
         h.check("nothing wrong after the shell", not wrong_steps(), wrong_steps())
-        keep["fillet"] = now.Volume
+        keep["fillet"] = keep["shell"] = now.Volume
 
     def stl_open():
         keep["stl"] = os.path.join(i.OUT, name + ".stl")
@@ -259,8 +265,9 @@ def after(name, edge, radius, rect, depth, pull, view="viewIsometric", shell=Non
         h.shot("followed")
         b.no_popups(name)
 
-    steps = [finish, finished, fillet, fillet_pick, fillet_type, fillet_ok, filleted,
-             *((shell_open, shell_pick, shell_type, shell_ok, shelled) if shell else ()),
+    rounding = [fillet, fillet_pick, fillet_type, fillet_ok, filleted]
+    hollow = [shell_open, shell_pick, shell_type, shell_ok, shelled] if shell else []
+    steps = [finish, finished, *(hollow + rounding if shell_first else rounding + hollow),
              stl_open, stl_ok, stl_made, sketch, sketch_plane,
              draw, draw_done, cut, cut_values, cut_ok, cut_made, print_open, print_ok, printed, again,
              again_open, *pull, pulled, finish, followed]  # fmt: skip
