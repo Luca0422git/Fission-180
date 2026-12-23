@@ -51,9 +51,16 @@ installer (on Linux, the new AppImage), not the small update.
   All** builds every row while you go on working and says which one fails and why. A damaged table can be repaired.
 - **Render:** seven lights from a studio to an evening sun, a floor that catches the shadow, a see-through background, and
   a small picture that follows while you set the scene. Stop works at once. On the processor, not yet on the graphics card.
+- **In-canvas Render** lays the picture over the 3D view and makes it finer while you work. **Lamps** (soft boxes and spots), your own
+  photo as the surroundings, **Depth of Field**, and a **Turntable** video. Knurled metal, leather and wood have real grooves.
 - **Code** is a small language of its own that cannot reach your files or the internet, and opening a design runs nothing.
+  A program can read the design's bodies and sketches (`body("Lid")`) and follows them. It has threads, nuts, gears and snap hooks, helps
+  while you type, keeps your own programs under a name, and reads simple OpenSCAD files.
 - **Loads and results for the new studies:** temperatures, convection, radiation and heat sources, mode shapes you can
   animate, and a report for each.
+- **Heat over Time:** how long until it is hot? A slider plays it. **Shake at a Frequency:** a motor shakes it, how far does it swing?
+  **3D-printed** in Study Materials counts with walls, infill and layers that come apart: an estimate, on the careful side.
+- **Load cases and Adaptive Mesh Refinement** in the vibration and heat studies too.
 - **Claude and other AI apps** can build and change forms, fill bodies with lattices, write parts as code, render pictures and
   run the new studies. After Undo, Redo and opening a design they are told which steps fail in it.
 
@@ -63,6 +70,15 @@ installer (on Linux, the new AppImage), not the small update.
   command is finished first, with the number you were typing.
 - **STEP files of assemblies:** Export Configurations, Export Everything and an AI's export put moved or turned parts back at
   their own origin. They stand where they belong now.
+- **A bolt made shorter lost the chamfer on its threaded end** without a word. It keeps it now.
+- **A timeline you can trust.** After a big change of an early step, some later steps moved to another face or edge without a word:
+  rounds and bevels, sketch sizes to a projected edge, joints, milling paths, selection sets, and what stood on imported bodies.
+  They stay where you put them now. When a face or edge is really gone, the step says so.
+- **Unsuppress in another order, Undo, Redefine Sketch Plane, and Extrude or Shell turned to the other side** keep what stands on the
+  part in its place.
+- **A new study in a design with many parts** held the window for minutes. It takes seconds now, and can be cancelled.
+- **Drawings:** a split sculpted body seen from above could hang for good, and a wavy outline got a false radius.
+- **A body with its eye off** came back when Shell, Fillet, Hole and others opened, and stayed after Cancel.
 - **Suppress:** the bodies a Split Body, Mirror, Pattern or Move/Copy had made stayed when the step was switched off: seen,
   exported and weighed. They go and come back with their step now.
 - **A sketch or fillet jumped to another face without a word** when the face it was on disappeared through a changed number.
@@ -74,10 +90,12 @@ installer (on Linux, the new AppImage), not the small update.
   when the parts it holds are moved. A Remote constraint on a fine mesh takes seconds, not minutes.
 - **F6 (Fit)** fits the part, not the grid. **Small windows:** when OK is refused, the reason scrolls into view. **Greyed
   commands** say why they are grey in the first line of their tip. The **search** knows words like clay, vibration and realistic.
+  A command started from the search with Enter was finished before you saw it.
 - **Headset:** a press on a button counts also when the dialog has just changed its size.
 - **Shell, Press Pull, Delete Face and Split** next to smooth, free-form faces no longer hang, and Shell on them is up to
   three times faster.
-- **Weight and volume** of some smooth parts were up to 0.3 % wrong. Now they are right.
+- **Weight, volume and area** of some smooth and rounded parts were up to 0.3 % wrong. Now they are right, and steps after a sculpted
+  form are quicker.
 
 ### Good to know
 
