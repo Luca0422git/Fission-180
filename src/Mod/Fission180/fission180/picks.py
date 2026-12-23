@@ -1143,6 +1143,8 @@ class Keeper:
         else:
             self._name_changes(obj, prop)
             try:
+                if prop == "ExternalGeo" and "Recompute" in obj.State and computing(obj.Document):
+                    projected_curves.changes(obj)
                 sketch_sides.note(obj, prop)
             except Exception:
                 pass
@@ -1193,7 +1195,11 @@ class Keeper:
         if prop in NOT_PICKS:
             return
         if prop == "ExternalGeo" and computing(obj.Document):
+            if "Recompute" not in obj.State:
+                return  # (a curve is added or taken out by its number: no computing of the sketch)
             try:  # (FreeCAD has projected it again and solves it next)
+                if projected_curves.took_away(obj):
+                    return
                 between = _busy(obj.Document) or operating(obj.Document)
                 projected_curves.check(obj, drop=not between)
             except Exception as exc:
@@ -1332,6 +1338,7 @@ class Keeper:
 
             finder.forget(doc.Name)
             lineage.forget(doc.Name)
+            projected_curves.forget(doc.Name)
             sketch_sides.forget(doc.Name)
             _CHOSEN.difference_update([key for key in _CHOSEN if key[0] == doc.Name])
             pattern_copies.forget(doc.Name)

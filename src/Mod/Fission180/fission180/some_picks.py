@@ -7,7 +7,9 @@ many of them there are, as Fusion does it. No GUI code (picks.py calls it).
     went red too. Autodesk (Debugging Your Fusion 360 Design): a warning is a failure "not severe
     enough to prevent that feature from computing some result". The missing one is remembered:
     when it is back (Undo of nothing: the sketch put back, a step switched on again), it is picked
-    again. A step whose every pick is gone stays red.
+    again. A step whose every pick is gone stays red. When every pick it had before the first one
+    went is there again, it has those: on the way there and back (six corners, three, six again)
+    the others had moved to other corners (2026-12-23).
   * One was cut in pieces (a slot across a bevelled edge): the step takes all of them, when it
     had all of it before (Design.findEntityByToken: a split face is all its pieces).
 """
@@ -17,6 +19,7 @@ import json
 from . import curves, log
 
 MISSING = "Fission180MissingPicks"
+WHOLE = "Fission180WholePicks"  # the records of all its picks before the first one went
 WARNING = "Fission180Warning"  # (timeline_ops.WARNING)
 SAID = "no longer there"
 STEPS = {
@@ -31,16 +34,22 @@ def handles(obj):
     return getattr(obj, "TypeId", "") in STEPS and bool(obj.Base) and obj.Base[0] is not None
 
 
-def _missing(obj):
+def _missing(obj, prop=MISSING):
     try:
-        return json.loads(getattr(obj, MISSING, "") or "[]")
+        return json.loads(getattr(obj, prop, "") or "[]")
     except Exception:
         return []
 
 
-def _note(obj, rows, now):
-    """Remember the missing picks and say so (or stop saying so)."""
-    for prop, text in ((MISSING, json.dumps(rows) if rows else ""), (WARNING, None)):
+def _note(obj, rows, now, whole=None):
+    """Remember the missing picks and say so (or stop saying so). `whole`: the records of all of
+    them, when these are the first ones missing."""
+    whole = json.dumps(whole) if whole else getattr(obj, WHOLE, "")
+    for prop, text in (
+        (MISSING, json.dumps(rows) if rows else ""),
+        (WHOLE, whole if rows else ""),
+        (WARNING, None),
+    ):
         if prop not in obj.PropertiesList:
             if not rows:
                 continue
@@ -92,11 +101,12 @@ def go_on_without(obj, records):
     if not any(lost) or all(lost) or any(gone and not rec for gone, rec in zip(lost, records)):
         return False
     kept = [sub for sub, gone in zip(subs, lost) if not gone]
-    rows = _missing(obj) + [
+    before = _missing(obj)
+    rows = before + [
         [curves._element(sub), rec] for sub, gone, rec in zip(subs, lost, records) if gone
     ]
     obj.Base = (linked, kept)
-    _note(obj, rows, len(kept))
+    _note(obj, rows, len(kept), whole=None if before else records)
     log("%s: %s" % (obj.Label, getattr(obj, WARNING)))
     return True
 
@@ -119,11 +129,28 @@ def bring_back(obj):
             back.append(found.name)
         else:
             left.append([short, rec])
+    if left or any(_is_lost(linked, sub) for sub in subs):
+        whole = _all_there(pool, _missing(obj, WHOLE))
+        if whole:
+            subs, back, left = [], whole, []
     if not back:
         return False
     obj.Base = (linked, subs + back)
     _note(obj, left, len(subs + back))
     return True
+
+
+def _all_there(pool, records):
+    """The names of the elements remembered in `records`, when every one is there for sure."""
+    from . import refind
+
+    names = []
+    for rec in records:
+        found = refind.find_again(pool, rec, names)
+        if found.name is None or found.why not in (refind.SAME, refind.MADE):
+            return []
+        names.append(found.name)
+    return names
 
 
 def take_pieces(obj, records):

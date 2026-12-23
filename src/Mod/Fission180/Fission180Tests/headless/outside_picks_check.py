@@ -512,6 +512,52 @@ def _boss_elsewhere():
     App.closeDocument(doc.Name)
 
 
+def _corners():
+    """Six rounded corners, the outline drawn anew with three (with five, with eight), and with six
+    again: the round has all six again, by itself. The volumes by formula."""
+    from fission180 import timeline_ops
+    from Fission180Tests.headless import hard_edits as h
+    from Fission180Tests.headless.hard_parts import drawn, outline, poly
+
+    def corners(p):
+        turn, r = 2 * math.pi / p["n"], p["r"]
+        return [("c%d" % i, (r * math.cos(i * turn), r * math.sin(i * turn))) for i in range(p["n"])]
+
+    def volume(n, r, rounds):
+        half = math.pi / 2 - math.pi / n  # half the angle of a corner
+        off = 4 * (1 / math.tan(half) - (math.pi / 2 - half))
+        return 10 * (n / 2.0 * r * r * math.sin(2 * math.pi / n) - rounds * off)
+
+    six = {"n": 6, "r": 20.0}
+    b = h.build("Corners", [
+        sketch("s1", "XY", [poly("o", corners(six))]),
+        drawn("s1", corners(six)), extrude("e1", "s1", 10, "new_body"),
+        fillet("f1", {"type": "line", "parallel": UP, "count": 6}, 2),
+    ])  # fmt: skip
+    change, step = outline("s1", corners), b.objects["f1"]
+
+    def make(n, r):
+        with timeline_ops.joined(b.doc, "outline"):
+            change(b, {"n": n, "r": r})
+            timeline_ops.recompute(b.doc)
+
+    def right(n, r, rounds, what):
+        got, want = b.body.Shape.Volume, volume(n, r, rounds)
+        _say(abs(got - want) < 0.01, what, (got, want, timeline_ops.problem(step)))
+
+    right(6, 20.0, 6, "six rounded corners")
+    for n, r in ((3, 30.0), (8, 25.0), (5, 20.0), (3, 12.0)):
+        make(n, r)
+        rounds = len(step.Base[1])
+        _say(rounds <= n and bool(timeline_ops.problem(step)[1]) == (rounds < 6),
+             "%d corners: says which are gone" % n, (rounds, timeline_ops.problem(step)))  # fmt: skip
+        right(n, r, rounds, "...and rounds the others")
+        make(6, 20.0)
+        right(6, 20.0, 6, "...six again: all six")
+        _say(not timeline_ops.problem(step)[1], "...and says nothing", timeline_ops.problem(step))
+    App.closeDocument(b.doc.Name)
+
+
 def _closed():
     """A closed design leaves nothing behind that the next design of the same name would take for its
     own (2026-12-23: a round of a new design went to the edge the closed one's had been on)."""
@@ -591,7 +637,7 @@ def main():
             _revolves(older)
         except Exception:
             _say(False, "revolves ran", " | ".join(traceback.format_exc().split("\n")[-9:]))
-    for case in (_shell_turned, _turned_over, _boss_elsewhere, _closed):
+    for case in (_shell_turned, _turned_over, _boss_elsewhere, _corners, _closed):
         try:
             case()
         except Exception:

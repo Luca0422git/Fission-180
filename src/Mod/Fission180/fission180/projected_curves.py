@@ -20,6 +20,8 @@ SIZED = "Fission180SizedCurves"
 ENDS = (("First", "FirstPos"), ("Second", "SecondPos"), ("Third", "ThirdPos"))
 FIRST = -3  # the first projected curve's number (-1 and -2 are the sketch's axes)
 _CHECKING = set()
+_BEFORE = {}  # (document, sketch) -> the curves' own numbers before the change that is coming
+_CUT = {}  # (document, sketch) -> (its constraints, the curves' own numbers) before curves went
 
 
 def _facade(geo):
@@ -37,7 +39,9 @@ def _groups(sketch):
 
 
 def _on_projected(constraint):
-    return [(a, getattr(constraint, a)) for a, _p in ENDS if -2000 < getattr(constraint, a) <= FIRST]
+    return [
+        (a, getattr(constraint, a)) for a, _p in ENDS if -2000 < getattr(constraint, a) <= FIRST
+    ]
 
 
 def _lie(geo):
@@ -147,31 +151,91 @@ def remember(sketch):
     data = {}
     if ties:
         geos = sketch.ExternalGeo
-        for ref, numbers in _groups(sketch).items():
+        groups = _groups(sketch)
+        for place, (ref, numbers) in enumerate(groups.items()):
             mine = [t for t in ties if t[2] in numbers]
             if not mine or len(numbers) < 2:
                 continue
             made = _made_by(sketch, ref, {t[2] for t in mine})
             for i, attr, n in mine:
                 end = getattr(constraints[i], dict(ENDS)[attr])
-                on = [attr, end, made[n], _lie(geos[-n - 1]), len(numbers), n]
+                on = [
+                    attr,
+                    end,
+                    made[n],
+                    _lie(geos[-n - 1]),
+                    len(numbers),
+                    n,
+                    ref,
+                    place,
+                    len(groups),
+                ]
                 data.setdefault(str(i), [_what(constraints[i]), []])[1].append(on)
     text = json.dumps({"count": len(constraints), "on": data}, sort_keys=True) if data else ""
     if text == getattr(sketch, SIZED, ""):
         return
     if SIZED not in sketch.PropertiesList:
-        sketch.addProperty("App::PropertyString", SIZED, "Fission180", "Edges its sizes are from", 28)
+        sketch.addProperty(
+            "App::PropertyString", SIZED, "Fission180", "Edges its sizes are from", 28
+        )
     setattr(sketch, SIZED, text)
 
 
-def _noted(sketch):
-    """{number of a constraint: [[attribute, which end, made by, lay, how many curves, number]]} as remembered,
-    {} when the sketch's constraints are others by now (somebody edited it)."""
+def _own_numbers(sketch):
+    return [_facade(geo).Id for geo in sketch.ExternalGeo]
+
+
+def changes(sketch):
+    """The projected curves of a sketch that is being computed are about to change."""
+    if getattr(sketch, SIZED, ""):
+        _BEFORE[sketch.Document.Name, sketch.Name] = _own_numbers(sketch)
+
+
+def took_away(sketch):
+    """They changed. True when FreeCAD only took curves away: a face with fewer edges loses its last
+    curves first, and every size on those, before the others are put where the edges are now. The
+    constraints of before are kept then, for check() once the curves have come. (None may be set
+    here: FreeCAD still holds the ones it had, and crashed. Found 2026-12-23.)"""
+    key = (sketch.Document.Name, sketch.Name)
+    was = _BEFORE.pop(key, None)
+    if was is None or len(sketch.ExternalGeo) >= len(was):
+        return False
+    _CUT.setdefault(key, (list(sketch.Constraints), was))
+    return True
+
+
+def forget(doc_name):
+    for kept in (_BEFORE, _CUT):
+        for key in [k for k in kept if k[0] == doc_name]:
+            del kept[key]
+
+
+def _as_before(sketch, key):
+    """(constraints, ends on a curve that is gone: {(number of the constraint, attribute)}): with
+    those FreeCAD took away in this compute."""
+    constraints, own = _CUT.pop(key, (None, None))
+    if constraints is None:
+        return list(sketch.Constraints), set()
+    now = {ident: -i - 1 for i, ident in enumerate(_own_numbers(sketch))}
+    lost = set()
+    for i, constraint in enumerate(constraints):
+        for attr, number in _on_projected(constraint):
+            new = now.get(own[-number - 1]) if -number <= len(own) else None
+            if new is None:
+                lost.add((i, attr))
+            else:
+                setattr(constraint, attr, new)
+    return constraints, lost
+
+
+def _noted(sketch, constraints):
+    """{number of a constraint: [[attribute, which end, made by, lay, how many curves, number, the
+    face, its place among the projected ones, how many of those]]} as remembered, {} when the
+    sketch's constraints are others by now (somebody edited it)."""
     text = getattr(sketch, SIZED, "")
     if not text:
         return {}
     data = json.loads(text)
-    constraints = sketch.Constraints
     if data["count"] != len(constraints):
         return {}
     if any(_what(constraints[int(i)]) != was for i, (was, _on) in data["on"].items()):
@@ -236,24 +300,41 @@ def find(geos, known, made, lay, count, was):
     return -gaps[0][1]
 
 
+def _numbers_of(groups, number, was, ref="", place=0, count=0):
+    """The curves of the face a size was on. A face with one edge less than before moves every curve
+    after it up by one, so the number alone may be on the next face by now, or on nothing (the last
+    curve of all: the size went without a word, 2026-12-23)."""
+    if ref in groups:
+        return groups[ref]
+    if count == len(groups):
+        return list(groups.values())[place]
+    for one in (number, was):
+        for numbers in groups.values():
+            if one in numbers:
+                return numbers
+    return []
+
+
 def check(sketch, drop=False):
     """Each constraint on a projected face's curve is on the curve of its own edge. `drop`: one whose
     edge is gone goes. True when one changed."""
     key = (sketch.Document.Name, sketch.Name)
     if key in _CHECKING:
         return False
-    noted = _noted(sketch)
+    if not getattr(sketch, SIZED, ""):
+        return False
+    constraints, lost = _as_before(sketch, key)
+    noted = _noted(sketch, constraints)
     if not noted:
         return False
-    group_of = {n: numbers for numbers in _groups(sketch).values() for n in numbers}
+    groups = _groups(sketch)
     geos = sketch.ExternalGeo
-    constraints = list(sketch.Constraints)
     changed, gone = False, set()
     known = {}  # first number of a group -> what made its curves
     for i, ons in noted.items():
-        for attr, end, made, lay, count, was in ons:
+        for attr, end, made, lay, count, was, *face in ons:
             number = getattr(constraints[i], attr)
-            numbers = group_of.get(number) or group_of.get(was) or []
+            numbers = _numbers_of(groups, number, was, *face)
             if not numbers or _facade(geos[-numbers[0] - 1]).testFlag("Missing"):
                 continue
             if numbers[0] not in known:
@@ -264,21 +345,21 @@ def check(sketch, drop=False):
                 gone.add(i)  # (0: which one it is cannot be told, and FreeCAD only counted)
             if not now:
                 continue
+            lost.discard((i, attr))
             if end in (1, 2) and _same_way(lay, geos[-now - 1]) < 0:
                 end = 3 - end
             if (now, end) != (number, getattr(constraints[i], dict(ENDS)[attr])):
                 setattr(constraints[i], attr, now)
                 setattr(constraints[i], dict(ENDS)[attr], end)
                 changed = True
-    if gone and drop:
-        constraints = [c for i, c in enumerate(constraints) if i not in gone]
-        changed = True
-    if not changed:
+    gone = (gone if drop else set()) | {i for i, _attr in lost}
+    constraints = [c for i, c in enumerate(constraints) if i not in gone]
+    if not (changed or gone or len(constraints) != len(sketch.Constraints)):
         return False
     _CHECKING.add(key)
     try:
         sketch.Constraints = constraints
-        if gone and drop:
+        if gone:
             from . import sketch_auto_project
 
             sketch_auto_project._say_dropped(sketch, len(gone))

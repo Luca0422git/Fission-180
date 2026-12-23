@@ -16,6 +16,7 @@ Every place comes from the plate's own sizes (a wide, b deep, h high), never fro
               and the sizes from its left and front edge stay sizes from those edges
   gone        a size from the rim of a hole that is taken away: the sketch stays, says so in words;
               undo brings it back; a size given again takes the warning away
+  fewer       the projected face has an edge less than before: every size stays, whichever edge
   cut         a sketch across the plate, sized from where its top and its side cut it
   across      a sketch of another component sized from this plate's edges; its face taken away: it
               stays and says so
@@ -373,6 +374,62 @@ def round_deleted():
         App.closeDocument(plate.doc.Name)
 
 
+def fewer():
+    """A notch in a corner goes and comes: the projected top (and the bottom projected with it) has a
+    curve less, and FreeCAD takes its last one away before it puts the others where the edges are:
+    the size on that one went without a word, or FreeCAD crashed. Circles sized from every edge."""
+    from fission180 import timeline_ops
+
+    for both in (False, True):
+        plate = Plate()
+        drawn, _pocket = plate.cut("Notch", [(0, 0, 6), (50, 40, 3)])
+        s = plate.sketch("Whole")
+        faces = [s.AttachmentSupport[0][1][0]]
+        if both:
+            faces.append("Face%d" % next(i for i, f in enumerate(plate.body.Tip.Shape.Faces, 1)
+                                         if _flat(f) and near(f.CenterOfMass.z, 0)))  # fmt: skip
+        want = []
+        for face in faces:
+            first = len(s.ExternalGeo)
+            s.addExternal(plate.body.Tip.Name, face, True, False)
+            for i, geo in list(enumerate(s.ExternalGeo))[first:]:
+                m = geo.value(0.5 * (geo.FirstParameter + geo.LastParameter))
+                for on, x, y in ((near(m.y, 0), 30, 7), (near(m.x, 100), 92, 20),
+                                 (near(m.y, 60), 40, 51), (near(m.x, 0), 10, 30)):  # fmt: skip
+                    if on and geo.TypeId == "Part::GeomLineSegment":
+                        far = y if m.y == 0 else abs(100 - x) if near(m.x, 100) else 60 - y
+                        _circle(s, x, y, 1, [(-(i + 1), x if near(m.x, 0) else far)])
+                        want.append((x, y))
+        plate.compute()
+        what = "fewer: a notch%s" % (", two faces projected" if both else "")
+        count = len(s.Constraints)
+
+        def right_():
+            spots = [_center(s, i)[:2] for i in range(len(want))]
+            fine = all(near(a, c) and near(b, d) for (a, b), (c, d) in zip(spots, want))
+            fine = fine and len(s.Constraints) == count and not timeline_ops.problem(s)[0]
+            return fine, (spots, len(s.Constraints), count, timeline_ops.problem(s))
+
+        _print(len(want) == 4 * len(faces) and right_()[0], what, right_()[1])
+        notch = drawn.Geometry[0]
+        for turn in ("gone", "there again", "gone again"):
+            if "gone" in turn:
+                drawn.delGeometry(0)
+            else:
+                rest = list(drawn.Geometry)
+                drawn.Geometry = [notch] + rest
+            plate.compute()
+            _print(*right_()[:1], "%s %s" % (what, turn), right_()[1])
+        for a, b in ((160, 90), (70, 55), (100, 60)):
+            plate.size(a, b)
+            spots = [_center(s, i)[:2] for i in range(len(s.Geometry))]
+            far = [(a - 8, None), (None, b - 9), (10, None), (None, 7)]
+            fine = all(any((x is None or near(p[0], x)) and (y is None or near(p[1], y))
+                           for x, y in far) for p in spots)  # fmt: skip
+            _print(fine and not timeline_ops.problem(s)[0], "%s, %g x %g" % (what, a, b), spots)
+        App.closeDocument(plate.doc.Name)
+
+
 def cut_edges():
     plate = Plate()
     plane = next(o for o in plate.body.Origin.OriginFeatures if o.Role == "YZ_Plane")
@@ -441,8 +498,8 @@ def main():
     picks.install()
     count, seed = (os.environ.get("FISSION180_SIZES", "") or "12:3").split(":")
     rng = random.Random(int(seed))
-    for case in (lambda: sides(rng, int(count)), its_place, counted, gone, round_deleted, cut_edges,
-                 across):  # fmt: skip
+    for case in (lambda: sides(rng, int(count)), its_place, counted, gone, round_deleted,
+                 fewer, cut_edges, across):  # fmt: skip
         try:
             case()
         except Exception as exc:
