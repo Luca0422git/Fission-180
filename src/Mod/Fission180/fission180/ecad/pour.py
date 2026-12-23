@@ -1,0 +1,519 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Copper pours: what a zone's area is filled with once everything else has its room.
+
+    report = pour.fill(design)                     # every zone of the board: zone.filled, zone.fresh
+    report = pour.fill(design, [zone])             # this one, and those that make room for it
+    pour.fill(design, progress=lambda done, all, text: ..., cancel=lambda: stop)    # stopped: nothing is changed
+
+The rules are KiCad's, found out by letting kicad-cli fill small boards (the numbers are in the tests):
+
+- The zone with the higher priority comes first; with the same priority, the one with the bigger uid.
+- Room for other nets: netrules.clearance() with the zone's own as a lower bound; for bare holes and the holes of other
+  nets the board's hole clearance; for the board's edge its edge clearance, measured from the middle of the line. A higher
+  zone of another net keeps its clearance too, one of the same net is joined.
+- What is thinner than the zone's minimum width is left out, and corners come out as round as that width.
+- Pads of the zone's net: spokes over a gap ("thermal"), whole ("solid"), or apart ("none"); the pad's own word comes
+  first, then its footprint's, then the zone's. Vias and tracks are always joined. A spoke is only made where it
+  reaches copper.
+- Islands are pieces that hang on no pad, not even by a via and another layer. Where a zone has no piece at all on a layer
+  that hangs on a pad, all of them stay.
+
+How: the copper is shrunk by half the minimum width while everything is cut out of it (each thing that keeps its distance
+grown by that much more), then grown back. So a pour is never nearer to anything than it may be: every point of it is
+within half the width of a point that is farther from there by just that."""
+
+import dataclasses
+import math
+from dataclasses import dataclass, field
+
+from . import geom, items, netrules, place, poly
+from .geom import Shape
+
+SAFE = 500  # nm: so much more than asked for is kept (KiCad's own fills do the same)
+OVER = 5_000  # nm: so far a joined piece reaches into the other one
+_MANY = poly._MANY
+
+
+class Stopped(Exception):
+    """The person has pressed Cancel."""
+
+
+@dataclass
+class Report:
+    """What fill() has done. `notes`: sentences for the person. `zones`: the uids that were filled. `stopped`: it was
+    cancelled and nothing is changed."""
+
+    notes: list = field(default_factory=list)
+    zones: list = field(default_factory=list)
+    stopped: bool = False
+
+
+# ------------------------------------------------------------------------------------------------ the outline
+def rank(zone):
+    """Zones are filled from the biggest rank down."""
+    return zone.priority, zone.uid
+
+
+def _corner(ring, kind, radius, error):
+    """The ring with its outer corners cut or rounded."""
+    if poly.ring_area(ring) < 0:
+        ring = ring[::-1]
+    points = [tuple(p) for n, p in enumerate(ring) if tuple(p) != tuple(ring[n - 1])]
+    out, count = [], len(points)
+    for n in range(count):
+        (ax, ay), (x, y), (bx, by) = points[n - 1], points[n], points[(n + 1) % count]
+        ux, uy, vx, vy = ax - x, ay - y, bx - x, by - y
+        long1, long2 = math.hypot(ux, uy), math.hypot(vx, vy)
+        if vx * uy - vy * ux <= 0:  # a hollow corner stays
+            out.append((x, y))
+            continue
+        cosine = max(-1.0, min(1.0, (ux * vx + uy * vy) / long1 / long2))
+        half = math.acos(cosine) / 2
+        if half > math.pi / 2 - 1e-3:
+            out.append((x, y))
+            continue
+        if kind == "chamfer":
+            cut = min(radius, long1 / 2, long2 / 2)
+        else:
+            cut = min(radius / math.tan(half), long1 / 2, long2 / 2)
+        first = (x + ux / long1 * cut, y + uy / long1 * cut)
+        last = (x + vx / long2 * cut, y + vy / long2 * cut)
+        if kind == "chamfer":
+            out += [(round(first[0]), round(first[1])), (round(last[0]), round(last[1]))]
+            continue
+        r = cut * math.tan(half)
+        far = r / math.sin(half)
+        wx, wy = ux / long1 + vx / long2, uy / long1 + vy / long2
+        w = math.hypot(wx, wy)
+        cx, cy = x + wx / w * far, y + wy / w * far
+        start = math.atan2(first[1] - cy, first[0] - cx)
+        sweep = (math.atan2(last[1] - cy, last[0] - cx) - start) % (2 * math.pi)
+        steps = geom.arc_steps(r, sweep, error)
+        out += [(round(cx + r * math.cos(start + sweep * k / steps)), round(cy + r * math.sin(start + sweep * k / steps)))
+                for k in range(steps + 1)]
+    return out
+
+
+def area_of(zone, error=5_000):
+    """The zone's outline as proper polygons, with its corners chamfered or rounded where it says so."""
+    found = []
+    for rings in zone.outline:
+        found += poly.clean([ring for ring in rings if len(ring) > 2], "odd")
+    if len(found) > 1:
+        found = poly.union(found)
+    if zone.corners and zone.corner_radius > 0:
+        found = [[_corner(ring, zone.corners, zone.corner_radius, error) if not n else ring
+                  for n, ring in enumerate(polygon)] for polygon in found]
+    return found
+
+
+# ----------------------------------------------------------------------------------------- what is in the way
+class _Job:
+    """One call of fill(): the board's things by place, the rules, what is filled so far."""
+
+    def __init__(self, design, progress=None, cancel=None):
+        self.design, self.board, self.rules = design, design.board, design.rules
+        self.net_rules = netrules.NetRules(design.rules)
+        self.error = max(1_000, min(self.rules.max_error, 50_000))
+        self.progress, self.cancel = progress, cancel
+        self.items = items.Items(self.board, zones=False)
+        self.notes = []
+        self.filled = {}  # (zone uid, layer) -> polygons
+        self.areas = {}  # zone uid -> its outline as polygons
+        self.zones = [one for one in self.board.zones if not one.keepout]
+        for part in self.board.footprints:
+            self.zones += [one for one in part.zones if not one.keepout]
+        self.edge = items.edges(self.board)
+        self.inside, self.edge_problems = items.outline(self.board)
+        self.keepouts = self._keepouts()
+        self.reach = self._reach()
+
+    def check(self):
+        if self.cancel is not None and self.cancel():
+            raise Stopped()
+
+    def _keepouts(self):
+        """[(layers, polygons)] where nothing may be poured."""
+        out = []
+        for one in self.board.zones + [zone for part in self.board.footprints for zone in part.zones]:
+            if one.keepout and one.keepout.get("pour"):
+                out.append((set(place.expand_layers(one.layers, self.board.copper)), area_of(one)))
+        return out
+
+    def _reach(self):
+        """No thing keeps a zone farther away than this."""
+        found = [self.net_rules.biggest(), self.rules.hole_clearance, self.rules.edge_clearance]
+        found += [one.clearance for one in self.zones] + [one.thermal_gap for one in self.zones]
+        for part in self.board.footprints:
+            found.append(part.clearance)
+            for pad in part.pads:
+                found += [pad.clearance, pad.thermal_gap]
+        return max(found) + SAFE
+
+    def outline(self, zone):
+        if zone.uid not in self.areas:
+            self.areas[zone.uid] = area_of(zone, self.error)
+        return self.areas[zone.uid]
+
+    # ---- one zone on one layer
+    def pour(self, zone, layer):
+        """The polygons of the zone on the layer, islands included."""
+        self.check()
+        area = self.outline(zone)
+        if not area:
+            return []
+        half = max(1, zone.min_width // 2)
+        x1, y1, x2, y2 = poly.bounds(area)
+        edges = {}
+
+        def cut(polygon):
+            poly._add_polygon(edges, polygon, 1)
+
+        def grown(polygons, by):
+            """Rings that go round `polygons` at the distance `by`, as they are: they only have to count."""
+            for polygon in polygons:
+                for number, ring in enumerate(polygon):
+                    if len(ring) > 2:
+                        if (poly.ring_area(ring) > 0) != (number == 0):
+                            ring = ring[::-1]
+                        poly._add(edges, poly._offset_ring(ring, by, self.error, True, "round"), 1)
+
+        for polygon in area:
+            for ring in polygon:
+                made = poly._offset_ring(ring, -half, self.error, True, "round") if len(ring) > 2 else None
+                if made:
+                    poly._add(edges, made, _MANY)
+        # the board's edge
+        if self.inside:
+            wide = max(x2 - x1, y2 - y1) + 10 * (half + self.reach)
+            b = poly.bounds(self.inside)
+            frame = [(min(x1, b[0]) - wide, min(y1, b[1]) - wide), (max(x2, b[2]) + wide, max(y2, b[3]) + wide)]
+            (fx1, fy1), (fx2, fy2) = frame
+            poly._add(edges, [(fx1, fy1), (fx2, fy1), (fx2, fy2), (fx1, fy2)], 1)
+            for polygon in self.inside:
+                for ring in polygon:
+                    made = poly._offset_ring(ring, -(self.rules.edge_clearance + SAFE + half), self.error, True, "round")
+                    if made:
+                        poly._add(edges, made, -1)
+        bounds, margin = (x1, y1, x2, y2), self.reach
+        for one in self.edge:
+            if self.inside and one.owner is None:
+                continue
+            by = self.rules.edge_clearance + SAFE + half
+            if not geom._boxes_apart(one.shape.bounds, bounds, by):
+                cut(geom.polygon(one.shape.grown(by), self.error))
+        # copper and holes
+        own_pads = []
+        for one in self.items.near(layer, bounds, margin):
+            same = one.net == zone.net and bool(zone.net)
+            if one.kind == "zone" or (same and one.kind != "pad"):
+                continue
+            if same:
+                how = connection(zone, one)
+                if how == "solid":
+                    continue
+                if how == "thermal":
+                    own_pads.append(one)
+                    continue
+            by = self.clearance(zone, one) + SAFE + half
+            cut(geom.polygon(one.shape.grown(by), self.error))
+        for one in self.items.near("holes", bounds, margin):
+            if one.net == zone.net and zone.net and one.kind != "npth":
+                continue
+            by = self.rules.hole_clearance + SAFE + half
+            cut(geom.polygon(one.shape.grown(by), self.error))
+        for layers, polygons in self.keepouts:
+            if layer in layers:
+                grown(polygons, half)
+        # the zones that come first
+        mine = rank(zone)
+        for other in self.zones:
+            if other is zone or layer not in other.layers or rank(other) < mine:
+                continue
+            if other.net == zone.net and zone.net:
+                grown(self.outline(other), half - OVER)
+            else:
+                there = self.filled.get((other.uid, layer), ())
+                by = max(self.net_rules.clearance(zone.net, other.net), zone.clearance, other.clearance)
+                b = poly.bounds(there)
+                if b and not geom._boxes_apart(b, bounds, by + half):
+                    grown(there, by + SAFE + half)
+        # pads with spokes
+        gaps = {}
+        for one in own_pads:
+            gap = one.thing.thermal_gap or zone.thermal_gap
+            cut(geom.polygon(one.shape.grown(gap + half), self.error))
+            gaps.setdefault(one.uid, []).append(one)
+        self.check()
+        deep = _MANY >> 1
+
+        def wanted(winding):
+            second = (winding + deep) % _MANY - deep
+            return second <= 0 and (winding - second) // _MANY > 0
+
+        thin = poly._made(edges, wanted)
+        self.check()
+        if not thin:
+            return []
+        # grown back, together with the spokes that reach it
+        edges = {}
+        for polygon in thin:
+            for ring in polygon:
+                made = poly._offset_ring(ring, half - 1, self.error, False, "round")
+                if made:
+                    poly._add(edges, made, 1)
+        if gaps:
+            shapes = [geom.area(polygon) for polygon in thin]
+            for parts in gaps.values():
+                for polygon in self.spokes(zone, layer, parts, shapes, half):
+                    poly._add_polygon(edges, polygon, 1)
+        return poly._made(edges, lambda winding: winding > 0)
+
+    def clearance(self, zone, one):
+        own = netrules.own_clearance(one.thing, one.owner) if one.kind == "pad" else None
+        return self.net_rules.clearance(zone.net, one.net, None, own, zone.clearance)
+
+    # ---- spokes
+    def spokes(self, zone, layer, parts, thin, half):
+        """The spokes of one pad (its `parts`: the Items of its copper on the layer) as polygons."""
+        pad, part = parts[0].thing, parts[0].owner
+        gap = pad.thermal_gap or zone.thermal_gap
+        width = pad.thermal_width or zone.thermal_width
+        width = min(width, pad.width, pad.height) if pad.shape != "custom" else width
+        if width < zone.min_width:
+            return []
+        matrix = place.pad_matrix(part, pad)
+        turn = pad.thermal_angle
+        if turn < 0:
+            turn = 45 if pad.shape == "circle" or (pad.shape == "custom" and pad.anchor != "rect") else 90
+        voids = [geom.polygon(one.shape.grown(gap), self.error)[0] for one in parts]
+        x0, y0 = place.apply(matrix, pad.offset_x, pad.offset_y)
+        a, b, c, d, _, _ = matrix
+        out = []
+        for quarter in range(4):
+            angle = math.radians(turn + 90 * quarter)
+            ux, uy = math.cos(angle), -math.sin(angle)
+            ux, uy = a * ux + c * uy, b * ux + d * uy
+            far = max((_leaves(ring, x0, y0, ux, uy, width / 2) for ring in voids), default=0)
+            if far <= 0:
+                continue
+            far += 2 * OVER
+            ex, ey = round(x0 + ux * far), round(y0 + uy * far)
+            end = Shape(((ex, ey),), half - 1)
+            if not any(geom.touches(end, shape) for shape in thin):
+                continue
+            nx, ny = -uy * width / 2, ux * width / 2
+            ring = [(round(x0 + nx), round(y0 + ny)), (round(x0 - nx), round(y0 - ny)),
+                    (round(ex - nx), round(ey - ny)), (round(ex + nx), round(ey + ny))]
+            out += self._free(zone, layer, [ring], pad, (ex, ey))
+        return out
+
+    def _free(self, zone, layer, spoke, pad, end):
+        """The spoke, or what is left of it where something of another net needs room."""
+        shape = Shape(spoke[0], 0, True)
+        blocks = []
+        for one in self.items.near(layer, shape.bounds, self.reach):
+            if one.thing is pad or one.kind == "zone" or (one.net == zone.net and zone.net and (one.kind != "pad" or connection(zone, one) != "none")):
+                continue
+            by = self.clearance(zone, one) + SAFE
+            if geom.closer(shape, one.shape, by) is not None:
+                blocks.append(geom.polygon(one.shape.grown(by), self.error))
+        for one in self.items.near("holes", shape.bounds, self.reach):
+            if one.thing is pad or (one.net == zone.net and zone.net and one.kind != "npth"):
+                continue
+            by = self.rules.hole_clearance + SAFE
+            if geom.closer(shape, one.shape, by) is not None:
+                blocks.append(geom.polygon(one.shape.grown(by), self.error))
+        for one in self.edge:
+            by = self.rules.edge_clearance + SAFE
+            if geom.closer(shape, one.shape, by) is not None:
+                blocks.append(geom.polygon(one.shape.grown(by), self.error))
+        for layers, polygons in self.keepouts:
+            if layer in layers and any(geom.touches(shape, geom.area(polygon)) for polygon in polygons):
+                blocks += polygons
+        mine = rank(zone)
+        for other in self.zones:
+            if other is zone or layer not in other.layers or rank(other) < mine or (other.net == zone.net and zone.net):
+                continue
+            by = max(self.net_rules.clearance(zone.net, other.net), zone.clearance, other.clearance) + SAFE
+            for polygon in self.filled.get((other.uid, layer), ()):
+                if geom.closer(shape, geom.area(polygon), by) is not None:
+                    blocks += poly.offset([polygon], by, self.error)
+        outline = [geom.area(polygon) for polygon in self.outline(zone)]
+        if not blocks and any(all(one.contains(*p) for p in spoke[0]) for one in outline):
+            return [spoke]
+        left = poly.intersection([spoke], self.outline(zone))
+        left = poly.opened(poly.difference(left, blocks), zone.min_width // 2, self.error)
+        return [one for one in left if geom.touches(geom.area(one), Shape((end,), 2 * OVER))]
+
+    # ---- islands
+    def islands(self, zone, layer):
+        """Takes the pieces away that hang on nothing; True when there were some."""
+        pieces = self.filled.get((zone.uid, layer), [])
+        if not zone.net or zone.islands == "keep" or not pieces:
+            return False
+        held = self.held(zone.net)
+        keep = [n for n in range(len(pieces)) if (zone.uid, layer, n) in held]
+        if not keep:
+            return False
+        if zone.islands == "below":
+            keep = [n for n, piece in enumerate(pieces)
+                    if n in keep or poly.area([piece]) >= zone.island_area * 1e12]
+        if len(keep) == len(pieces):
+            return False
+        self.filled[zone.uid, layer] = [pieces[n] for n in keep]
+        return True
+
+    def held(self, net):
+        """What hangs on a pad of the net: uids of pads, tracks and vias, and (zone uid, layer, number) of pieces."""
+        joined, things, pads = {}, {}, set()
+
+        def root(key):
+            while joined.setdefault(key, key) != key:
+                joined[key] = joined[joined[key]]
+                key = joined[key]
+            return key
+
+        for layer in self.board.copper:
+            for one in self.items.on(layer):
+                if one.net == net and one.kind in ("pad", "track", "arc", "via", "graphic"):
+                    things.setdefault(layer, []).append((one.uid, one.shape))
+                    root(one.uid)
+                    if one.kind == "pad":
+                        pads.add(one.uid)
+        for other in self.zones:
+            if other.net == net:
+                for layer in other.layers:
+                    for number, piece in enumerate(self.filled.get((other.uid, layer), ())):
+                        key = (other.uid, layer, number)
+                        things.setdefault(layer, []).append((key, geom.area(piece)))
+                        root(key)
+        from .index import Grid
+
+        for there in things.values():
+            grid = Grid(1_000_000)
+            for number, (_, shape) in enumerate(there):
+                grid.add(number, shape.bounds)
+            for one, two in grid.pairs():
+                (key1, shape1), (key2, shape2) = there[one], there[two]
+                if root(key1) != root(key2) and geom.touches(shape1, shape2):
+                    joined[root(key1)] = root(key2)
+        good = {root(uid) for uid in pads}
+        return {key for key in joined if root(key) in good}
+
+
+def connection(zone, item):
+    """How the zone joins a pad of its net: "thermal", "solid" or "none"."""
+    pad, part = item.thing, item.owner
+    how = pad.zone_connect if pad.zone_connect >= 0 else part.zone_connect if part is not None else -1
+    if how >= 0:
+        how = {0: "none", 1: "thermal", 2: "solid", 3: "thru_thermal"}.get(how, "thermal")
+    else:
+        how = zone.connect
+    if how == "thru_thermal":
+        how = "thermal" if pad.drill > 0 else "solid"
+    return how
+
+
+def _leaves(ring, x, y, ux, uy, half):
+    """How far from (x, y) a strip in the direction (ux, uy), `half` wide to each side, is out of the ring."""
+    far = 0.0
+    p = ring[-1]
+    along1, across1 = (p[0] - x) * ux + (p[1] - y) * uy, (p[1] - y) * ux - (p[0] - x) * uy
+    for q in ring:
+        along2, across2 = (q[0] - x) * ux + (q[1] - y) * uy, (q[1] - y) * ux - (q[0] - x) * uy
+        if -half <= across2 <= half and along2 > far:
+            far = along2
+        for side in (-half, half):
+            if (across1 < side) != (across2 < side):
+                t = (side - across1) / (across2 - across1)
+                there = along1 + t * (along2 - along1)
+                if there > far:
+                    far = there
+        along1, across1 = along2, across2
+    return far
+
+
+# ------------------------------------------------------------------------------------------- what others call
+def compute(design, zones=None, progress=None, cancel=None):
+    """({(zone uid, layer): polygons}, notes) for the zones (None: all) and those that must make room for them; the design
+    is not changed. Raises Stopped when cancel() says so."""
+    job = _Job(design, progress, cancel)
+    copper = job.board.copper
+    order = sorted(job.zones, key=rank, reverse=True)
+    for one in order:
+        for layer, polygons in one.filled.items():
+            job.filled[one.uid, layer] = polygons
+    if zones is None:
+        todo = list(order)
+    else:
+        chosen = {one if isinstance(one, str) else one.uid for one in zones}
+        todo = []
+        for one in order:
+            if one.uid in chosen or any(_meet(job, one, first) for first in todo):
+                todo.append(one)
+    if job.edge_problems and todo:
+        job.notes.append("The pours reach over the board's edge where it is not closed: " + job.edge_problems[0].text)
+    steps = [(one, layer) for one in todo for layer in place.expand_layers(one.layers, copper) if layer in copper]
+    for one, layer in steps:
+        job.filled.pop((one.uid, layer), None)
+
+    def run(some, done, total):
+        for number, (one, layer) in enumerate(some):
+            if progress is not None:
+                progress(done + number, total, "%s on %s" % (one.name or one.net or "Zone", layer))
+            job.filled[one.uid, layer] = job.pour(one, layer)
+
+    run(steps, 0, len(steps))
+    # islands go, and what comes after them may flow in there
+    for _ in range(4):
+        job.check()
+        lost = [step for step in steps if job.islands(*step)]
+        again = []
+        for one, layer in steps:
+            if any(layer == other_layer and rank(first) > rank(one) and first.net != one.net and _meet(job, one, first)
+                   for first, other_layer in lost + again):
+                again.append((one, layer))
+        if not again:
+            break
+        run(again, len(steps), len(steps) + len(again))
+    if progress is not None:
+        progress(len(steps), len(steps), "")
+    for one, layer in steps:
+        if not job.filled.get((one.uid, layer)):
+            job.notes.append("%s has no room for copper on %s." % (_name(one), layer))
+    return {(one.uid, layer): job.filled.get((one.uid, layer), []) for one, layer in steps}, job.notes
+
+
+def _name(zone):
+    return "The zone %s" % zone.name if zone.name else "The zone of the net %s" % zone.net if zone.net else "A zone"
+
+
+def _meet(job, one, other):
+    """The two zones share a layer and are near enough to matter to each other."""
+    if not set(one.layers) & set(other.layers):
+        return False
+    a, b = poly.bounds(job.outline(one)), poly.bounds(job.outline(other))
+    return bool(a and b) and not geom._boxes_apart(a, b, job.reach)
+
+
+def fill(design, zones=None, progress=None, cancel=None):
+    """Fills the zones (None: every one of the board; a zone or a list of zones, or their uids) and those of a lower
+    priority beside them. Returns a Report; when cancel() became true nothing is changed."""
+    if zones is not None and not isinstance(zones, (list, tuple, set)):
+        zones = [zones]
+    try:
+        made, notes = compute(design, zones, progress, cancel)
+    except Stopped:
+        return Report(stopped=True)
+    board = design.board
+    by_uid = {one.uid: one for one in board.zones}
+    for part in board.footprints:
+        by_uid.update((one.uid, one) for one in part.zones)
+    done = {}
+    for (uid, layer), polygons in made.items():
+        done.setdefault(uid, {})[layer] = polygons
+    for uid, layers in done.items():
+        by_uid[uid].filled = layers
+        by_uid[uid].fresh = True
+    return Report(notes, list(done))
