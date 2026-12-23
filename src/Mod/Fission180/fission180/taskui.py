@@ -2200,6 +2200,7 @@ class NamesButton(QtWidgets.QPushButton):
         super().__init__(parent)
         self._full = ""
         self.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Fixed)
+        self.prompt = str(text)  # what it says while nothing is picked
         self.set_names(text)
 
     def set_names(self, text):
@@ -2216,7 +2217,10 @@ class NamesButton(QtWidgets.QPushButton):
 
     def _refit(self):
         measure = self.fontMetrics().horizontalAdvance
-        short = fit_names(self._full, min(self._room(), NAMES_WIDTH), measure)
+        # (what to pick is a sentence, not a list: "Click a corner, an edge or a face" became
+        # "Click a corner + 1 more")
+        separator = "\0" if self._full == self.prompt else ", "
+        short = fit_names(self._full, min(self._room(), NAMES_WIDTH), measure, separator)
         shown = shown_name(short)
         if shown != QtWidgets.QPushButton.text(self):
             QtWidgets.QPushButton.setText(self, shown)
