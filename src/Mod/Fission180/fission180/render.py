@@ -17,6 +17,7 @@ renderer. Whatever ends a job, its folder of temporary files and its process go 
 the file asked for appears only once it is complete.
 """
 
+import errno
 import json
 import math
 import os
@@ -158,7 +159,8 @@ def places():
 
 def program():
     """The path of the renderer, or None."""
-    return core.find_program(places(), os.name == "nt")
+    found = core.find_program(places(), os.name == "nt")
+    return os.path.abspath(found) if found else None  # (it is started in a folder of its own)
 
 
 def _runnable(path):
@@ -637,6 +639,50 @@ def checked_path(path):
     return path
 
 
+def _words(exc):
+    """What to tell a person about a file that could not be written."""
+    if getattr(exc, "errno", None) == errno.ENOSPC:
+        return "There is no space left on the disk."
+    return os_files.problem(exc)
+
+
+def _try_place(path):
+    """Refuse now, not after minutes of rendering, a place where the picture cannot be saved: a
+    folder that may not be written to (Windows tells only when it is tried), a picture of
+    this name that another program holds open."""
+    part = path + ".part"
+    try:
+        if os.path.exists(path):
+            with open(path, "r+b"):
+                pass
+        with open(part, "wb"):
+            pass
+        os.remove(part)
+    except OSError as exc:
+        if isinstance(exc, PermissionError) and os.path.isfile(path):
+            raise RenderError(os_files.held_text(path))
+        raise RenderError(
+            'No picture can be saved in the folder "%s": %s' % (os.path.dirname(path), _words(exc))
+        )
+
+
+LEFT_BEHIND = 2 * 86400.0  # seconds: a temporary folder this old belongs to no running program
+TEMPORARY = "fission180-render-"
+
+
+def _sweep():
+    """Temporary folders of a Fission 180 that ended without ending its pictures (a crash, the power):
+    up to a gigabyte each, and nobody else deletes them."""
+    top = tempfile.gettempdir()
+    try:
+        for name in os.listdir(top):
+            path = os.path.join(top, name)
+            if name.startswith(TEMPORARY) and time.time() - os.path.getmtime(path) > LEFT_BEHIND:
+                os_files.drop_folder(path)
+    except OSError:
+        pass
+
+
 class Job:
     """One picture. Make it, then call poll() (a timer, or wait()) until `finished`.
 
@@ -665,6 +711,8 @@ class Job:
         self.size = core.picture_size(options.get("width", 1280), options.get("height", 720))
         self.quality = "preview" if self.preview else options.get("quality") or "standard"
         core.samples(self.quality)
+        if self.path:
+            _try_place(self.path)
         self.transparent = bool(options.get("transparent"))
         self.denoise = bool(options.get("denoise", True))
         self.scene = core.settings(options.get("scene") or scene_settings(doc))
@@ -699,7 +747,12 @@ class Job:
         self._failure = None
         self._sky = None  # the light around the design, for the background
         self._output = ""
-        self.folder = tempfile.mkdtemp(prefix="fission180-render-")
+        self.note = ""  # what else the person has to know about a finished picture
+        _sweep()
+        try:
+            self.folder = tempfile.mkdtemp(prefix=TEMPORARY)
+        except OSError as exc:
+            raise RenderError("The picture's temporary files cannot be written: %s" % _words(exc))
         _LIVE.append(self)
 
     def _tolerance(self):
@@ -767,7 +820,7 @@ class Job:
         except RenderError as exc:
             return self._end("failed", str(exc))
         except OSError as exc:
-            return self._end("failed", os_files.problem(exc))
+            return self._end("failed", _words(exc))
         except Exception as exc:
             return self._end("failed", "The picture could not be made (%s)." % exc)
 
@@ -810,7 +863,7 @@ class Job:
             return self._start("render", self._run, "Rendering")
         if self.stage == "render":
             return self._start("picture", self._develop, "Saving the picture")
-        return self._end("done", "Done" if self.preview else "Saved %s" % self.path)
+        return self._end("done", "Done" if self.preview else self.note or "Saved %s" % self.path)
 
     def _file(self, name):
         return os.path.join(self.folder, name)
@@ -900,9 +953,11 @@ class Job:
 
     def _run(self):
         threads = max(1, (os.cpu_count() or 2) - 1)  # (one stays for the window)
-        command = core.command(
-            self.program, self._file("scene.xml"), self._file("picture.exr"), self.quality, threads
-        )
+        # (names without a folder: the program starts in that folder. On Windows it takes its words
+        # in the computer's old alphabet and opens files in the new one, so with the whole path no
+        # picture was possible for a person called Müller, whose temporary files are in
+        # that person's folder)
+        command = core.command(self.program, "scene.xml", "picture.exr", self.quality, threads)
         command, flags = _politely(command)
         self._process = subprocess.Popen(
             command,
@@ -962,16 +1017,41 @@ class Job:
         self.pixels = pixels = np.concatenate(rows)
         if self.preview:
             return
-        part = self.path + ".part"
+        data = images.png_bytes(pixels)
+        try:
+            self._save(data, self.path)
+        except OSError as exc:  # (a stick pulled out, a full disk: minutes of work are kept)
+            self._save_elsewhere(data, exc)
+
+    def _save(self, data, path):
+        part = path + ".part"
         try:
             with open(part, "wb") as handle:
-                handle.write(images.png_bytes(pixels))
+                handle.write(data)
             if self._cancel:
                 return
-            os_files.move_path(part, self.path)
+            os_files.move_path(part, path)
         finally:
             if os.path.isfile(part):
-                os.remove(part)
+                os_files.remove_file(part)
+
+    def _save_elsewhere(self, data, why):
+        """The picture could not be saved where it was asked for: into the person's own folder, or
+        the one of temporary files, under a free name."""
+        for folder in (os.path.expanduser("~"), tempfile.gettempdir()):
+            path = os.path.join(folder, os.path.basename(self.path))
+            if os.path.exists(path):
+                path = os_files.free_name(path)
+            try:
+                self._save(data, path)
+            except OSError:
+                continue
+            self.note = "The picture could not be saved as %s (%s). It is here instead: %s" % (
+                self.path, _words(why), path,
+            )
+            self.path = path
+            return
+        raise why
 
     def _end(self, state, message):
         self.finished = True

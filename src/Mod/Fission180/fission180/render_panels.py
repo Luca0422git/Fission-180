@@ -334,7 +334,7 @@ class RenderPanel(_Dialog):
             return
         if job.state == "done":
             super().reject()  # (nothing of the design changed: the undo step is dropped)
-            show_picture(job.path)
+            _show(job)
             return
         self._limit_ok(True)
         self.working.setVisible(False)
@@ -403,7 +403,7 @@ def _going_poll():
         _GOING["job"] = None
         _GOING["timer"].stop()
         if job.state == "done":
-            show_picture(job.path)
+            _show(job)
         elif job.state == "failed":
             commands.tell("The picture was not made: %s" % job.message)
     except Exception as exc:
@@ -462,6 +462,12 @@ class PictureWindow(QtWidgets.QDialog):
             versions_ui._show_in_folder(self.path)
         except Exception as exc:
             warn("Render: %s" % exc)
+
+
+def _show(job):
+    show_picture(job.path)
+    if job.note:  # (it is not where it was asked for)
+        commands.tell(job.note)
 
 
 def show_picture(path):
