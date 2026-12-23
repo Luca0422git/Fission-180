@@ -32,7 +32,7 @@ from .voxel_core import Grid, Stopped, VoxelError
 SMOOTH = 0.5  # of a cube: how far the surface may go from the cubes' own to become smooth
 PAD = 4  # empty cubes round the grid, for the material to run past the body
 ROUNDS = 300  # of the smoothing
-THIN = 0.6  # of a rib's half width: how much of it the smoothing may take at most
+THIN = 0.6  # of a rib's half width: how much of it may go at most
 WITHIN = 0.003  # of the volume asked for: near enough to stop looking
 HOLD = 1.3  # cubes: how thick the material under a kept face is at least
 BUBBLE = 8  # cubes: a closed space in the material smaller than this is filled
@@ -101,8 +101,7 @@ class Work:
         first = _depth(rho - 0.5)
         # (in a thin rib, and in a thin gap, less may change: the middle of either stays what it is)
         free = self.smooth * _guessed(rho, first)
-        lower = first - np.minimum(free, THIN * np.maximum(_deepest(first), 0.3))
-        upper = first + np.minimum(free, THIN * np.maximum(_deepest(-first), 0.3))
+        lower, upper = first - _may_give(first, free), first + _may_give(-first, free)
         for p, f in self.patches:
             under = HOLD - self._far_from(p, f, HOLD)
             lower = np.maximum(lower, under)
@@ -192,20 +191,22 @@ class Work:
     def joined(self, free, tick):
         """The free surface's body cut to the original, with the kept volumes: (points, triangles)."""
         p, t = free
-        # (a volume kept inside the original shares walls with it, a bolt hole's say, that are nearly but not exactly in one
-        # place: joined to the free surface first, which it meets at real angles, it is cut to the original last)
-        within = float(np.maximum(self.held - self.filled, 0.0).sum()) < 1e-3 * max(float(self.held.sum()), 1.0)
+        # A kept volume mostly has walls in common with the original, but not the same triangles on them: cut the
+        # original first, and the two walls run in and out of each other, a thousandth of a mm apart. So the volumes come
+        # first, where they meet the free surface at real angles. That is only the same if none sticks out.
+        within = bool((self.held <= self.filled + 0.02).all())
+        steps = [("Join", *own) for own in self.volumes]
+        steps.insert(0 if not within else len(steps), ("Intersect", *self.inside))
         try:
-            if len(t) and not within:
-                p, t = mesh_boolean_core.boolean(p, t, *self.inside, "Intersect", tick)
-            for q, g in self.volumes:
-                p, t = mesh_boolean_core.boolean(p, t, q, g, "Join", tick) if len(t) else (q, g)
-            if len(t) and within:
-                p, t = mesh_boolean_core.boolean(p, t, *self.inside, "Intersect", tick)
+            for what, q, g in steps:
+                if len(t):
+                    p, t = mesh_boolean_core.boolean(p, t, q, g, what, tick)
+                    p, t = _whole(p, t) if len(t) else (p, t)  # (new points in one place in floating point are one point)
+                elif what == "Join":
+                    p, t = q, g
         except mesh_boolean_core.BooleanError as exc:
             raise VoxelError("The smooth surface could not be cut to the original body: %s." % exc) from exc
-        # (new points that are one place in floating point are one point)
-        return _whole(p, t) if len(t) else (p, t)
+        return p, t
 
     def run(self, volume):
         self.say(0.03, "Smoothing the surface")
@@ -221,7 +222,8 @@ class Work:
         def at(shift):
             """The surface moved out by `shift` cubes, and the volume it gives."""
             self.say(min(0.55, 0.3 + 0.03 * len(tried)), "Finding the volume")
-            free = self.surface(field + (np.maximum(shift, -0.5 * half) if shift < 0 else shift))
+            moved = field + (np.maximum(shift, -0.5 * half) if shift < 0 else shift)
+            free = self.surface(np.where((field > 0) & (half < 1.2), np.maximum(moved, 0.4 * field), moved))
             have = self.volume_of(*free)
             tried.append((shift, have))
             return free, have
@@ -335,6 +337,15 @@ def _depth(f):
     along = np.sqrt(np.maximum(far**2 - flat**2, 0.0))
     far = np.where(along < 0.45, flat, far).reshape(f.shape)
     return np.where(f > 0, far, -far)
+
+
+def _may_give(first, free):
+    """How much shallower each cube may get, at most `free`: less in a thin rib, and in one of hardly more than two cubes
+    no cube that is in it may leave it (a slanted rod of single cubes would come apart)."""
+    deep = _deepest(first)
+    give = np.minimum(free, THIN * np.maximum(deep, 0.3))
+    thick = np.clip((deep - 0.9) / 0.6, 0.0, 1.0)
+    return np.where(first > 0, np.minimum(give, 0.75 * first + thick), give)
 
 
 def _guessed(rho, first):
@@ -585,6 +596,7 @@ def thinnest(p, t, step):
     some = np.arange(0, len(at), max(1, len(at) // 60000))
     q, n = at[some], normal[some]
     r = np.full(len(q), 0.5 * THICK * step)
+    lean = np.zeros(len(q))  # the tangent of half the angle between the two walls
     facing = np.ones(len(q))  # the cosine between the two places the ball touches, seen from its middle
     left = np.arange(len(q))
     for _ in range(40):
@@ -593,22 +605,25 @@ def thinnest(p, t, step):
         gap = q[left] - at[other]
         toward = _dot(gap, n[left])
         smaller = (far < r[left] * (1.0 - 1e-4)) & (toward > 1e-9 * step)
-        left, gap, toward, touch = left[smaller], gap[smaller], toward[smaller], at[other[smaller]]
+        left, gap, toward, other = left[smaller], gap[smaller], toward[smaller], other[smaller]
         new = np.minimum(_dot(gap, gap) / (2.0 * toward), r[left])
-        ways = touch - (q[left] - new[:, None] * n[left])
+        ways = at[other] - (q[left] - new[:, None] * n[left])
         cosine = _dot(n[left], ways) / np.maximum(np.linalg.norm(ways, axis=1), 1e-300)
         walls = cosine < 0.8  # (else it only touches beside where it stands: the surface's own bend or facets)
         left = left[walls]
         if not len(left):
             break
         r[left], facing[left] = new[walls], cosine[walls]
+        same = np.clip(_dot(n[left], normal[other[walls]]), -1.0, 1.0)
+        lean[left] = np.sqrt((1.0 + same) / np.maximum(1.0 - same, 1e-9))
     # (towards a sharp edge walls that are not parallel run together to nothing: that is the edge, not a thin wall)
     wide = facing < OPPOSITE
-    edge = _sharp(p, t, normal, who, apart)
-    if len(edge) and wide.any():
-        far = cKDTree(edge).query(q[wide], workers=2)[0]
-        lean = np.sqrt(np.maximum(1.0 + facing[wide], 0.0) / np.maximum(1.0 - facing[wide], 1e-9))  # tan of half the angle
-        wide[wide] = (r[wide] > 1.7 * far * lean + 1e-3 * step) & ((far > apart) | (r[wide] > apart))
+    for most, rule in ((60.0, lambda r, far, lean: r > 1.7 * far * lean + 1e-3 * step),
+                       (110.0, lambda r, far, lean: (far > apart) | (r > apart))):
+        edge = _sharp(p, t, normal, who, apart, most)
+        if len(edge) and wide.any():
+            far = cKDTree(edge).query(q[wide], workers=2)[0]
+            wide[wide] = rule(r[wide], far, lean[wide])
     wide = np.flatnonzero(wide)
     wide = wide[np.argsort(r[wide], kind="stable")][:4000]
     a, u, v = p[t[:, 0]], p[t[:, 1]] - p[t[:, 0]], p[t[:, 2]] - p[t[:, 0]]
@@ -622,8 +637,8 @@ def thinnest(p, t, step):
     return None, None
 
 
-def _sharp(p, t, normal, who, apart):
-    """Places along the edges where the material ends in an edge of less than about 110 degrees."""
+def _sharp(p, t, normal, who, apart, most):
+    """Places along the edges where the material ends in an edge of less than `most` degrees."""
     of = np.zeros((len(t), 3))
     of[who] = normal  # (every face has a sample)
     a, b = t.reshape(-1), np.roll(t, -1, axis=1).reshape(-1)
@@ -634,7 +649,7 @@ def _sharp(p, t, normal, who, apart):
     one, other = order[pair], order[pair + 1]
     f, g = one // 3, other // 3
     outside = _dot(of[f], p[t[g, (other % 3 + 2) % 3]] - p[a[one]]) < 0  # (the other face lies behind this one)
-    sharp = one[(_dot(of[f], of[g]) < 0.35) & outside]
+    sharp = one[(_dot(of[f], of[g]) < -math.cos(math.radians(most))) & outside]
     if not len(sharp):
         return np.zeros((0, 3))
     u, v = p[a[sharp]], p[b[sharp]]
