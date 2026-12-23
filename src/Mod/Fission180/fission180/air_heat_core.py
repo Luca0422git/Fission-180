@@ -411,6 +411,7 @@ class _Run:
         self.heat = Heat(self.space, air)
         self.history = []
         self.number = 0  # which of the grids: 0 the first, rough one
+        self.exact = False  # this round works the pressure out exactly
         self.warm = any(s.power or s.held is not None for s in case.solids) or any(
             case.side(k).held is not None or case.side(k).flux for k in ag.SIDES
         )
@@ -449,7 +450,7 @@ class _Run:
             rise = lift(self.heat.t, self.heat.ambient, case.air, self.air, self.room)
             self.flow.force = buoyancy(self.space, self.heat, case.gravity, rise)
             self.flow.time_step = self.heat.time_step = self.fall_time()
-            out.update(self.flow.round())
+            out.update(self.flow.round(EXACT if self.exact else 0.05))
             self.flow.fluxes()
         if self.heat.rays is not None and (len(self.history) % 10 == 0 or len(self.history) < 5):
             self.heat.rays.update()
@@ -657,6 +658,8 @@ def _iterate(run, options, tell, part, number, many):
     run.samples = []
     trend = []
     for n in range(most):
+        # air that keeps moving is only as well balanced as its pressure is worked out: exactly where it is noted down
+        run.exact = bool(run.samples) and n % 4 == 0
         live = run.round()
         if not math.isfinite(live["highest"]) or not math.isfinite(live["mass"]):
             raise ag.BadCase("The calculation ran away; try more cells or the laminar setting.")
@@ -685,6 +688,7 @@ def _iterate(run, options, tell, part, number, many):
     return settled
 
 
+EXACT = 0.003  # of a round's unbalanced air may be left when the pressure is worked out exactly
 STRETCH = 24  # samples, one every 4 rounds: the shortest stretch over which an average is taken
 STEP = 3.0  # of these times per round at most
 SWING_FROM = 100  # rounds before a flow may be called swinging

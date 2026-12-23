@@ -7,6 +7,7 @@ Units: mm, N, MPa; a material's density in kg/m3 (as the studies keep it), a mas
 
 import json
 import math
+import re
 
 from . import simulation_core as core
 
@@ -109,8 +110,17 @@ def share(opts, part_mass):
     return opts["percent"] / 100.0
 
 
-def engine_options(opts, part_mass, safety=None):
-    """voxel_core.Options for the criteria. safety: another one to aim at than the one asked for."""
+def middle_of(points):
+    """The middle of a part's box ((n, 3) points of its surface): where its Symmetry planes stand."""
+    import numpy as np
+
+    points = np.asarray(points, float)
+    return (points.min(0) + points.max(0)) / 2.0
+
+
+def engine_options(opts, part_mass, safety=None, middle=None):
+    """voxel_core.Options for the criteria. safety: another one to aim at than the one asked for; middle: middle_of() the part in
+    the cubes' axes."""
     from . import voxel_core
 
     make = None
@@ -121,6 +131,8 @@ def engine_options(opts, part_mass, safety=None):
     elif opts["make"] == "cut":
         make = voxel_core.Cut(direction(opts["along"]))
     more = {"mirror": opts["mirror"], "thinnest": opts["thinnest"], "make": make}
+    if middle is not None:
+        more["planes"] = tuple(float(m) for m in middle)
     if opts["goal"] == "light":
         return voxel_core.Options(voxel_core.LIGHT, safety=safety or opts["safety"], movement=opts["movement"], **more)
     return voxel_core.Options(voxel_core.STIFF, part=share(opts, part_mass), **more)
@@ -249,6 +261,12 @@ def least_share(problem, thinnest=0.0):
         longest = max(longest, steps)
     across = max(thinnest / grid.step, THIN_CUBES)
     return min((int((problem.keep & solid).sum()) + across**2 * longest) / count, 1.0)
+
+
+def all_kept(depth, finer_=None):
+    return (
+        "Nothing is left to take away: the Preserve Regions and what is held or loaded (%s mm deep) cover the whole part. "
+        "Make a region smaller%s." % (fmt(depth, 2), ", or choose Detail: %s" % finer_.capitalize() if finer_ else ""))
 
 
 def too_little(asked, least, h, finer_=None, thinnest=0.0):
@@ -445,6 +463,7 @@ def cells_in(grid, solid, region):
 # -- the verdict ---------------------------------------------------------------------------------------
 GOOD, WEAK, UNKNOWN = "good", "weak", "unknown"
 MOVEMENT_APART, SAFETY_APART = 1.5, 2.0  # times
+NOT_MET = " But it does not keep to everything you asked for: read the notes."
 
 
 def verdict(found, wanted, movement=0.0):
@@ -503,7 +522,7 @@ def damaged(found, estimate):
 
 
 def _place(at):
-    return " (at %s)" % ", ".join(fmt(v, 3) for v in at) if at else ""
+    return " (at %s mm)" % ", ".join(fmt(v, 3) for v in at) if at else ""
 
 
 FILLET = "the number there depends on the mesh. A fillet there makes the part stronger and the number reliable."
@@ -540,7 +559,7 @@ def too_thin(thinnest, at, wanted):
     """A sentence when the body's thinnest place is much thinner than the ribs asked for or promised by the dialog."""
     if not thinnest or not wanted or thinnest >= 0.6 * wanted:
         return ""
-    return "The thinnest place is only %s mm (at %s), the ribs were to be %s mm: too little weight for cubes this big." % (
+    return "The thinnest place is only %s mm (at %s mm), the ribs were to be %s mm: too little weight for cubes this big." % (
         fmt(thinnest, 2), ", ".join(fmt(v, 3) for v in at), fmt(wanted, 2))
 
 
@@ -775,6 +794,17 @@ def weight_unit(kg, imperial=False):
     if imperial:
         return "lb" if kg >= 0.45359237 else "oz"
     return "kg" if kg >= 1.0 else "g"
+
+
+_NUMBER = r"-?\d+(?:\.\d+)?(?:e[-+]?\d+)?"
+_LENGTHS = re.compile(r"(%s(?:(?:, | and )%s)*) mm\b" % (_NUMBER, _NUMBER))
+
+
+def in_units(text, unit, factor):
+    """`text` with its lengths ("20 mm", "5, 3.3 mm") in the design's unit; `factor`: mm in one of it."""
+    if not text or factor == 1.0:
+        return text
+    return _LENGTHS.sub(lambda m: "%s %s" % (re.sub(_NUMBER, lambda n: fmt(float(n[0]) / factor, 3), m[1]), unit), text)
 
 
 def weight_text(kg, imperial=False, digits=3):
