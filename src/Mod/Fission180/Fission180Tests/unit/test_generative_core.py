@@ -1,0 +1,266 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Generative Design's arithmetic (fission180/generative_core.py): settings, the list of outcomes, how well a body can be
+made against shapes whose answer is known, the recommendation, and a mesh packed for the file."""
+
+import math
+import unittest
+
+try:
+    import numpy as np
+
+    from fission180 import generative_core as core
+except ImportError:  # (NumPy comes with FreeCAD's Python)
+    np = None
+
+try:
+    import scipy  # noqa: F401
+except ImportError:
+    scipy = None
+
+
+def box(x0, y0, z0, x1, y1, z1):
+    """(points, triangles) of a box, its triangles seen from outside counter-clockwise."""
+    p = np.array([[x, y, z] for x in (x0, x1) for y in (y0, y1) for z in (z0, z1)], float)
+    quads = [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)]
+    t = [(q[0], q[1], q[2]) for q in quads] + [(q[0], q[2], q[3]) for q in quads]
+    return p, np.array(t)
+
+
+def prism(outline, depth):
+    """An outline [(x, z)], counter-clockwise, drawn out along y."""
+    n = len(outline)
+    p = np.array([[x, y, z] for y in (0.0, depth) for x, z in outline], float)
+    t = []
+    for i in range(n):
+        j = (i + 1) % n
+        t += [(i, j, n + j), (i, n + j, n + i)]
+    for a, b, c in _ears(outline):
+        t += [(a, c, b), (n + a, n + b, n + c)]
+    t = np.array(t)
+    ends = np.concatenate([t[: 2 * n], t[2 * n :][:, ::-1]])
+    best = max((t, t[:, ::-1], ends, ends[:, ::-1]), key=lambda s: _closed(p, s))
+    return p, best
+
+
+def _closed(p, t):
+    """The volume of a surface whose edges all run once each way, else -1."""
+    edges = {(int(a), int(b)) for tri in t for a, b in zip(tri, np.roll(tri, -1))}
+    return core.volume(p, t) if len(edges) == 3 * len(t) and all((b, a) in edges for a, b in edges) else -1.0
+
+
+def _ears(outline):
+    left, out = list(range(len(outline))), []
+    q = np.array(outline, float)
+
+    def turn(a, b, c):
+        return (q[b][0] - q[a][0]) * (q[c][1] - q[a][1]) - (q[b][1] - q[a][1]) * (q[c][0] - q[a][0])
+
+    while len(left) > 3:
+        for k in range(len(left)):
+            a, b, c = left[k - 1], left[k], left[(k + 1) % len(left)]
+            rest = [d for d in left if d not in (a, b, c)]
+            if turn(a, b, c) > 0 and not any(
+                turn(a, b, d) >= 0 and turn(b, c, d) >= 0 and turn(c, a, d) >= 0 for d in rest
+            ):
+                out.append((a, b, c))
+                left.pop(k)
+                break
+        else:
+            raise AssertionError("no ear")
+    return out + [tuple(left)]
+
+
+def refine(p, t, size):
+    """The same shape in triangles no longer than `size` (the measures judge each triangle at its middle)."""
+    p, t = np.asarray(p, float), np.asarray(t)
+    while True:
+        q = p[t]
+        longest = np.sqrt(((q - np.roll(q, -1, axis=1)) ** 2).sum(axis=2))
+        big = longest.max(axis=1) > size
+        if not big.any():
+            return q.reshape(-1, 3), np.arange(3 * len(t)).reshape(-1, 3)
+        cut, side = q[big], longest[big].argmax(axis=1)
+        rows = np.arange(len(cut))
+        a, b, c = cut[rows, side], cut[rows, (side + 1) % 3], cut[rows, (side + 2) % 3]
+        m = 0.5 * (a + b)
+        new = np.concatenate([q[~big], np.stack([a, m, c], 1), np.stack([m, b, c], 1)])
+        p, t = new.reshape(-1, 3), np.arange(3 * len(new)).reshape(-1, 3)
+
+
+@unittest.skipIf(np is None, "NumPy needed")
+class Settings(unittest.TestCase):
+    def test_defaults_are_ready(self):
+        self.assertEqual(core.missing(core.settings()), [])
+
+    def test_changes_go_on_top_of_what_was_saved(self):
+        first = core.settings(None, {"ways": {"print": {"on": True, "up": ["+x", "z"]}}})
+        self.assertEqual(first["ways"]["print"]["up"], ["+x", "+z"])
+        second = core.settings(first, {"light": {"safety": 3}})
+        self.assertEqual((second["light"]["safety"], second["ways"]["print"]["up"]), (3.0, ["+x", "+z"]))
+
+    def test_what_cannot_be_is_said_in_words(self):
+        for bad in (
+            {"light": {"safety": 0}},
+            {"light": {"safety": float("nan")}},
+            {"light": {"movement": -1}},
+            {"stiff": {"mass": 0}},
+            {"ways": {"print": {"up": ["up"]}}},
+            {"ways": {"mill": {"tool": -5}}},
+            {"margin": -2},
+            {"thinnest": 0},
+            {"detail": "enormous"},
+            {"clearance": "much"},
+        ):
+            with self.assertRaises(core.GenerativeError, msg=str(bad)):
+                core.settings(None, bad)
+
+    def test_nothing_chosen_is_missing(self):
+        none = core.settings(None, {"light": {"on": False}, "ways": {"free": {"on": False}}})
+        self.assertEqual(len(core.missing(none)), 2)
+
+    def test_the_plan(self):
+        ways = {"print": {"on": True, "up": ["+z", "+x"]}, "mill": {"on": True}, "cut": {"on": True}}
+        chosen = core.settings(None, {"stiff": {"on": True, "mass": 0.4}, "ways": ways})
+        rows = core.plan(chosen, [{"key": "a", "name": "A"}, {"key": "b", "name": "B"}])
+        self.assertEqual(len(rows), 2 * 5 * 2)  # two objectives, five ways (free, 2 prints, mill, cut), two materials
+        self.assertEqual(len({r["key"] for r in rows}), len(rows))
+        again = core.plan(core.settings(chosen), [{"key": "a", "name": "A"}])
+        self.assertEqual(again[0]["key"], rows[0]["key"])
+
+
+@unittest.skipIf(np is None, "NumPy needed")
+class Measures(unittest.TestCase):
+    def test_overhang_of_a_table(self):
+        # a slab 100 x 60 x 10 on a middle leg 20 x 60 x 40: its underside right and left of the leg hangs
+        p, t = prism([(40, 0), (60, 0), (60, 40), (100, 40), (100, 50), (0, 50), (0, 40), (40, 40)], 60)
+        self.assertAlmostEqual(core.volume(p, t), 20 * 60 * 40 + 100 * 60 * 10, places=6)
+        self.assertAlmostEqual(core.overhang(p, t, "+z", 45)[1], 80 * 60, places=6)
+        self.assertAlmostEqual(core.overhang(p, t, "-z", 45)[1], 0.0, places=9)  # upside down: nothing hangs
+        self.assertAlmostEqual(core.overhang(p, t, "+x", 45)[1], 40 * 60, places=6)  # on its side: the leg does
+
+    def test_overhang_angle(self):
+        # a wedge whose underside rises at 40 degrees from the plate
+        h = 50 * math.tan(math.radians(40))
+        p, t = prism([(0, 0), (10, 0), (60, h), (0, h)], 20)
+        slope = 20 * 50 / math.cos(math.radians(40))
+        self.assertAlmostEqual(core.overhang(p, t, "+z", 45)[1], slope, places=6)
+        self.assertEqual(core.overhang(p, t, "+z", 40)[1], 0.0)  # drawn at exactly the angle: it stands
+        self.assertEqual(core.overhang(p, t, "+z", 30)[1], 0.0)
+        self.assertEqual(core.overhang(p, t, "+z", 0)[1], 0.0)
+
+    @unittest.skipIf(scipy is None, "SciPy needed")
+    def test_a_block_and_a_step_can_be_milled(self):
+        p, t = box(0, 0, 0, 80, 60, 30)
+        self.assertEqual(core.mill_misses(p, t, ["+z"], 10)[0], 0.0)
+        p, t = refine(*prism([(0, 0), (80, 0), (80, 10), (30, 10), (30, 40), (0, 40)], 60), 5)
+        self.assertLess(core.mill_misses(p, t, ["+z"], 10)[0], 0.01)
+
+    @unittest.skipIf(scipy is None, "SciPy needed")
+    def test_an_undercut_cannot(self):
+        # a T: from above the two undersides (each 30 x 60) and the web's two sides (each 30 x 60) are out of reach
+        p, t = refine(*prism([(30, 0), (50, 0), (50, 30), (80, 30), (80, 40), (0, 40), (0, 30), (30, 30)], 60), 4)
+        self.assertAlmostEqual(core.mill_misses(p, t, ["+z"], 8)[1] / (4 * 30 * 60), 1.0, delta=0.05)
+        self.assertLess(core.mill_misses(p, t, ["+z", "-z"], 8)[0], 0.01)  # from below too: everything is reached
+
+    @unittest.skipIf(scipy is None, "SciPy needed")
+    def test_a_slot_narrower_than_the_cutter(self):
+        # a slot 6 wide and 20 deep in a block 60 x 40 x 30
+        p, t = refine(*prism([(0, 0), (60, 0), (60, 30), (33, 30), (33, 10), (27, 10), (27, 30), (0, 30)], 40), 2)
+        inside = 40 * (6 + 2 * 20)
+        self.assertLess(core.mill_misses(p, t, ["+z"], 5)[0], 0.01)
+        self.assertAlmostEqual(core.mill_misses(p, t, ["+z"], 10)[1] / inside, 1.0, delta=0.08)
+        # a cutter that reaches only 10 mm deep leaves the lower half and the floor
+        self.assertAlmostEqual(core.mill_misses(p, t, ["+z"], 5, depth=10)[1] / (40 * (6 + 20)), 1.0, delta=0.12)
+
+    def test_cut_through(self):
+        p, t = prism([(0, 0), (60, 0), (60, 30), (30, 50), (0, 30)], 12)
+        self.assertEqual(core.cut_misses(p, t, "y")[1], 0.0)
+        self.assertGreater(core.cut_misses(p, t, "z")[1], 0.0)
+
+
+def outcome(title, mass, state="meets", way="free", level=0, goal=None, **more):
+    row = {
+        "title": title, "mass": mass, "state": state, "making": {"way": way}, "material": "Steel", "safety": 2.1,
+        "movement": 0.1, "goal": goal or {"goal": "light", "safety": 2.0, "movement": None}, "stale": False,
+        "make": {"level": level, "words": "Words."},
+    }  # fmt: skip
+    row.update(more)
+    return row
+
+
+@unittest.skipIf(np is None, "NumPy needed")
+class Recommendation(unittest.TestCase):
+    def test_the_lightest_that_holds(self):
+        rows = [outcome("A", 0.5), outcome("B", 0.3), outcome("C", 0.1, state="below")]
+        best, why = core.reasons(rows)
+        self.assertEqual(best["title"], "B")
+        self.assertIn("40 % less", why)
+        self.assertIn("2.1", why)
+
+    def test_what_cannot_be_made_is_not_recommended(self):
+        best, why = core.reasons([outcome("A", 0.5), outcome("B", 0.3, way="mill", level=2)])
+        self.assertEqual(best["title"], "A")
+        self.assertIn("B is lighter but harder to make", why)
+        self.assertIsNone(core.reasons([outcome("B", 0.3, level=2)])[0])
+
+    def test_never_one_that_failed_or_is_out_of_date(self):
+        for state in ("below", "unchecked", "failed", "cancelled"):
+            self.assertIsNone(core.reasons([outcome("A", 0.5, state=state)])[0], state)
+        best, why = core.reasons([outcome("A", 0.5, stale=True)])
+        self.assertIsNone(best)
+        self.assertIn("Generate again", why)
+        self.assertIsNone(core.reasons([])[0])
+
+    def test_filter(self):
+        rows = [outcome("A", 1), outcome("B", 1, way="print"), outcome("C", 1, state="below", material="PLA")]
+        self.assertEqual([r["title"] for r in core.filtered(rows, ways=["print"])], ["B"])
+        self.assertEqual([r["title"] for r in core.filtered(rows, materials=["PLA"])], ["C"])
+        self.assertEqual([r["title"] for r in core.filtered(rows, meets=True)], ["A", "B"])
+
+
+@unittest.skipIf(np is None, "NumPy needed")
+class Tries(unittest.TestCase):
+    goal = {"goal": "light", "safety": 2.0, "movement": None}
+
+    def test_too_weak_asks_for_more(self):
+        asked = core.next_safety(self.goal, [{"asked": 2.0, "found": 1.6, "moved": 0.1, "good": False}])
+        self.assertAlmostEqual(asked, 2.0 * 2.0 / 1.6 * 1.05)
+
+    def test_right_is_enough(self):
+        self.assertIsNone(core.next_safety(self.goal, [{"asked": 2.0, "found": 2.2, "moved": 0.1, "good": True}]))
+
+    def test_far_too_strong_asks_for_less(self):
+        self.assertLess(core.next_safety(self.goal, [{"asked": 2.0, "found": 4.0, "moved": 0.1, "good": True}]), 1.1)
+
+    def test_movement_counts(self):
+        goal = dict(self.goal, movement=0.5)
+        self.assertGreater(core.next_safety(goal, [{"asked": 2.0, "found": 2.5, "moved": 1.0, "good": False}]), 4)
+        self.assertFalse(core.good(goal, {"safety": 2.5, "movement": 1.0}))
+        self.assertTrue(core.good(goal, {"safety": 2.0, "movement": 0.5}))
+
+    def test_an_end(self):
+        three = [{"asked": 2.0, "found": 1.0, "moved": 0.1, "good": False}] * 3
+        self.assertIsNone(core.next_safety(self.goal, three))
+
+
+@unittest.skipIf(np is None, "NumPy needed")
+class Packing(unittest.TestCase):
+    def test_there_and_back(self):
+        p, t = refine(*box(-30, 10, 5, 70, 60.12345, 9), 3)
+        p = p + np.random.default_rng(1).normal(0, 0.2, p.shape)
+        q, s = core.unpack(core.pack(p, t))
+        self.assertEqual((q.shape, s.shape), (p.shape, t.shape))
+        self.assertAlmostEqual(core.volume(q, s) / core.volume(p, t), 1.0, places=5)
+        a, b = p[t].reshape(-1, 9), q[s].reshape(-1, 9)  # the same triangles in another order
+        a, b = a[np.argsort(a[:, 0])], b[np.argsort(b[:, 0])]
+        self.assertLess(np.abs(np.sort(a, axis=0) - np.sort(b, axis=0)).max(), 1e-4)
+
+    def test_damaged(self):
+        text = core.pack(*box(0, 0, 0, 1, 2, 3))
+        for bad in ("", "1:", text[:40], "2:" + text[2:]):
+            with self.assertRaises(core.GenerativeError):
+                core.unpack(bad)
+
+
+if __name__ == "__main__":
+    unittest.main()
