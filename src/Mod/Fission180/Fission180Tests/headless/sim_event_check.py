@@ -25,6 +25,7 @@ from fission180 import simulation_nonlinear as steps
 from Fission180Tests.headless import sim_nonlinear_check as base
 from Fission180Tests.headless.sim_nonlinear_check import V, check, flat, hold, make_body, push, solve
 from Fission180Tests.headless.sim_nonlinear_check import materials
+from Fission180Tests.headless.sim_event_solver_check import lets_go
 from Fission180Tests.headless.sim_published_check import stuff
 
 KIND = "event"
@@ -112,7 +113,7 @@ def wall(doc):
     study = study_of(doc, [bar, floor], 5.0, event_duration=1.5 * there, event_intervals=30, friction=0.0)
     steps.set_choice(study, bar, {"model": "elastic"})
     motion.set_rigid(study, [floor])
-    stop = hold(study, [(floor, "")])
+    stop = hold(study, [flat(floor, 2, floor.Shape.BoundBox.ZMin)])
     thrown(study, bar, (0, 0, -speed))
     done = solve(study)
     force = done["forces"][stop.Label]
@@ -122,8 +123,9 @@ def wall(doc):
     push = sum((b[0] - a[0]) * (abs(a[3]) + abs(b[3])) / 2 for a, b in zip([[0] * 4] + force, force))
     mass = rho * 1e-12 * area * length
     check("Bar at a wall: push over time, N s", 2 * mass * speed, push, 2)
-    on = [f[0] for f in force if abs(f[3]) / area > 0.5 * full]
-    check("Bar at a wall: contact time 2 L / c, us", there * 1e6, (on[-1] - on[0]) * 1e6, 5)
+    # (it touches the wall from the start)
+    off = lets_go([(f[0], abs(f[3])) for f in force], 0.5 * full * area)
+    check("Bar at a wall: contact time 2 L / c, us", there * 1e6, off * 1e6, 4)
     ways = [middle(study, k)[2] for k in (28, 30)]
     times = [done["moments"][k]["seconds"] for k in (28, 30)]
     check("Bar at a wall: rebound, mm/s", speed, (ways[1] - ways[0]) / (times[1] - times[0]), 3)
@@ -188,7 +190,7 @@ def crushed(doc):
     study = study_of(doc, [bar, floor], 5.0, event_duration=1.5 * there, event_intervals=30, friction=0.0)
     steps.set_choice(study, bar, {"model": "plastic", "numbers": {"yield": strength, "tangent": 100.0}})
     motion.set_rigid(study, [floor])
-    stop = hold(study, [(floor, "")])
+    stop = hold(study, [flat(floor, 2, floor.Shape.BoundBox.ZMin)])
     thrown(study, bar, (0, 0, -speed))
     done = solve(study)
     level = [abs(f[3]) / 100.0 for f in done["forces"][stop.Label] if 0.2 * there < f[0] < 0.8 * there]
@@ -233,7 +235,7 @@ def slides(doc):
     end = speed / mu / g
     study = study_of(doc, [slider, floor], 5.0, event_duration=1.2 * end, event_intervals=12, friction=mu)
     motion.set_rigid(study, [floor])
-    stop = hold(study, [(floor, "")])
+    stop = hold(study, [flat(floor, 2, floor.Shape.BoundBox.ZMin)])
     thrown(study, slider, (speed, 0, 0))
     sim.set_settings(study, {"gravity": {"on": True, "g": g}})
     done = solve(study)
@@ -259,7 +261,7 @@ def ball(doc):
     study = study_of(doc, [body, floor], 1.5, event_duration=1.4 * there, event_intervals=28, friction=0.0)
     steps.set_choice(study, body, {"model": "elastic"})
     motion.set_rigid(study, [floor])
-    stop = hold(study, [(floor, "")])
+    stop = hold(study, [flat(floor, 2, floor.Shape.BoundBox.ZMin)])
     hold(study, [flat(body, 0, 0.0)], x=True, y=False, z=False)
     hold(study, [flat(body, 1, 0.0)], x=False, y=True, z=False)
     thrown(study, body, (0, 0, -speed))

@@ -288,14 +288,14 @@ def _number(text):
 def drift(rows):
     """[share] of the energy that came from nowhere (+) or was lost to the arithmetic (-), at each row
     of energies(): what is there and what friction and damping took, less what was there at the start
-    and what the loads put in. A share of the most energy there was up to then."""
-    out, most = [], 0.0
+    and what the loads put in. A share of the most energy there is in the whole event (of the little there
+    is in the first steps of a load, a few mJ would be a large share and mean nothing)."""
+    off, most = [], 0.0
     for r in rows:
         there = r["internal"] + r["kinetic"] + r["contact"]
         most = max(most, abs(r["start"]), abs(there), abs(r["work"]))
-        off = there + abs(r["friction"]) + abs(r.get("damping") or 0.0) - r["start"] - r["work"]
-        out.append(off / most if most > 0 else 0.0)
-    return out
+        off.append(there + abs(r["friction"]) + abs(r.get("damping") or 0.0) - r["start"] - r["work"])
+    return [v / most if most > 0 else 0.0 for v in off]
 
 
 def losing(rows):

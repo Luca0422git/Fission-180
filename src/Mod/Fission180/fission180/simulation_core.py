@@ -823,6 +823,7 @@ def check(category, kind, opts, picks, roles=None):
                 problems.append(LIMIT_NEEDS_DIRECTION)
             if opts.get("per_entity") or len(picks) > 1 or any(e != "faces" for e, _s in picks):
                 problems.append("Limit Target works on one face: make a force for each place.")
+        # (Initial Angular Velocity without one: the middle of the body)
         if "point" in opts and kind != "angular_velocity" and (kind != "force" or limit):
             point = opts.get("point")
             if not (
