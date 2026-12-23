@@ -424,6 +424,18 @@ def refinement_of(obj):
 
 def estimate(obj, refinement=None):
     """(triangles, seconds) the step comes to, about; None when it cannot be told."""
+    found = _size(obj, refinement)
+    return found[:2] if found else None
+
+
+def too_big(obj, refinement=None):
+    """Why the step is too big to be worked out ("": it is not, or that cannot be told)."""
+    found = _size(obj, refinement)
+    return found[2] if found else ""
+
+
+def _size(obj, refinement=None):
+    """(triangles, seconds, why that is too big or "")."""
     from . import mesh
 
     try:
@@ -446,10 +458,11 @@ def estimate(obj, refinement=None):
         points, triangles = core.estimate(
             pattern_of(obj), refinement or refinement_of(obj), low, high, by_thickness(obj),
             wall_of(obj), volume, sides, bare, fills_hollow(obj))
-        if (refinement or refinement_of(obj)) == "Draft" and core.LOOK < triangles <= core.MOST:
-            return core.LOOK, 1.5  # (only a slice of it is made)
+        said = core.too_big(points, triangles, pattern_of(obj), bool(bare))
+        if (refinement or refinement_of(obj)) == "Draft" and core.LOOK < triangles and not said:
+            return core.LOOK, 1.5, ""  # (only a slice of it is made)
         each = SECONDS_A_TRIANGLE[1 if bare else 0]
-        return triangles, 0.5 + SECONDS_A_POINT * points + each * triangles
+        return triangles, 0.5 + SECONDS_A_POINT * points + each * triangles, said
     except Exception:
         return None
 
@@ -469,7 +482,18 @@ def compute(obj):
     try:
         return _compute(obj)
     except LatticeError as exc:
-        raise MeshError(str(exc))
+        raise MeshError(str(exc) + (" " + FILLED if _filled_before(obj) else ""))
+
+
+FILLED = "This body has a lattice already: to change that one, double-click its step in the timeline."
+
+
+def _filled_before(obj):
+    """Whether the body it fills has a lattice in it already."""
+    from . import mesh
+
+    source = getattr(obj, "Source", None)
+    return mesh.is_mesh(source) and any(mesh.kind(step) == KIND for step in mesh.history(source))
 
 
 def _compute(obj):

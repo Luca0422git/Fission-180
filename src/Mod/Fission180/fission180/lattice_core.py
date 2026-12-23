@@ -750,6 +750,10 @@ def between_faces(one, other, first, last, lo, hi):
 MOST = 12e6  # triangles: more of them hardly a slicer reads, and they take about 5 GB while they are made
 TOO_MANY = ("This lattice would have about %.0f million triangles, more than the %.0f million a body may "
             "have here. Make the cells bigger, choose a coarser Refinement, or fill a smaller body.")
+MOST_MEMORY = 6.0  # GB: what the biggest lattices of 12 million triangles take, and a little more
+TOO_BIG = ("Working out this lattice would take about %.0f GB of memory, more than the %.0f GB it may take: the grid it "
+           "is worked out on goes through the whole box round the body, also where the body is not. Make the cells "
+           "bigger, choose a coarser Refinement, or turn the body so that it lies along X, Y or Z.")
 PHASE = (0.137, 0.291, 0.413)  # (the grid's points lie on none of the round numbers a part has)
 
 
@@ -834,9 +838,9 @@ def make(points, faces, pattern, density, skin, refinement="Medium", thickness=F
     _check_density(density, thickness)
     step = grid_step(pattern, refinement, _thinnest(pattern, density.low, thickness), skin)
     volume = abs(_volume(p, f))
-    many = estimate(pattern, refinement, density.low, density.high, thickness, skin, volume,
-                    np.ptp(p, axis=0), _part_open(p, f, skinned))[1]
-    _check_size(many)
+    grid, many = estimate(pattern, refinement, density.low, density.high, thickness, skin, volume,
+                          np.ptp(p, axis=0), _part_open(p, f, skinned))
+    _check_size(grid, many, pattern, through)
     if look and many > LOOK:
         found = slice_of(p, f, pattern, density, skin, thickness, skinned if skin > 0 else None, many, progress)
         if found is not None:
@@ -879,9 +883,26 @@ def _check_density(density, thickness):
         raise LatticeError("The thickness must be more than 0.")
 
 
-def _check_size(triangles):
+def memory(points, triangles, pattern, cut):
+    """About how many GB a lattice on so many grid points takes while it is made; `cut`: the body's faces cut
+    some of it off. (Measured 2026-12-23 on tilted rods, 12 to 110 million points: 17 bytes a point for
+    struts, 21 for a gyroid, 4 with a skin all round; and 330 for each triangle.)"""
+    each = 13.0 + 4.5 * pattern.spaces if cut else 4.0
+    return 1e-9 * (each * points + 330.0 * triangles)
+
+
+def too_big(points, triangles, pattern, cut):
+    """Why a lattice of this size (estimate) is not begun; "" when it can be made."""
     if triangles > MOST:
-        raise LatticeError(TOO_MANY % (triangles * 1e-6, MOST * 1e-6))
+        return TOO_MANY % (triangles * 1e-6, MOST * 1e-6)
+    need = memory(points, triangles, pattern, cut)
+    return TOO_BIG % (need, MOST_MEMORY) if need > MOST_MEMORY else ""
+
+
+def _check_size(points, triangles, pattern, cut):
+    said = too_big(points, triangles, pattern, cut)
+    if said:
+        raise LatticeError(said)
 
 
 def hollows(points, faces):
@@ -924,9 +945,9 @@ def fill_hollows(points, faces, pattern, density, refinement="Medium", thickness
     (p, f), (outer, outer_faces) = found
     step = grid_step(pattern, refinement, _thinnest(pattern, density.low, thickness), 0.0)
     volume = _volume(p, f)
-    many = estimate(pattern, refinement, density.low, density.high, thickness, 0.0, volume,
-                    np.ptp(p, axis=0), 1.0, True)[1]
-    _check_size(many)
+    grid, many = estimate(pattern, refinement, density.low, density.high, thickness, 0.0, volume,
+                          np.ptp(p, axis=0), 1.0, True)
+    _check_size(grid, many, pattern, True)
     if look and many > LOOK:
         shown = slice_of(p, f, pattern, density, 0.0, thickness, None, many, progress)
         if shown is not None:

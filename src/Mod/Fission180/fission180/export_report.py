@@ -279,6 +279,9 @@ def design_facts(doc, objects=None, fmt="step", unit="Millimeter", per_body=Fals
     out["pictures"] = _pictures(doc, history_scope, {b.Name for b in solids})
     if key in core.MESH_FORMATS:
         out["open_meshes"] = _open_meshes(mesh_bodies)
+        out["undone"] = _undone(mesh_bodies)
+        if history_scope == "design":
+            out["copies_without"] = _copies_without(doc)
         out["curved"] = _curved_faces(solids)
         try:
             out["deviation"] = export.refinement_values(
@@ -499,6 +502,34 @@ def _open_meshes(mesh_bodies):
         except Exception:
             continue
     return count
+
+
+def _undone(mesh_bodies):
+    """The steps behind these mesh bodies that could not be done, each with the reason: a lattice whose
+    body got too thin leaves the solid block, and the file holds that."""
+    from . import mesh
+
+    out = []
+    for obj in mesh_bodies:
+        try:
+            for step in mesh.history(obj):
+                why = mesh.problem(step)
+                if why:
+                    out.append("%s (%s)" % (step.Label, why.rstrip(".")))
+        except Exception:
+            continue
+    return out
+
+
+def _copies_without(doc):
+    """How many mesh bodies the linked copies of components lack."""
+    from . import components, instances
+
+    try:
+        parts = [p for p in components.of_type(doc, "App::Part") if instances.is_instance(p)]
+        return sum(len(instances.meshes_in(instances.source_of(p))) for p in parts)
+    except Exception:
+        return 0
 
 
 def _curved_faces(solids):

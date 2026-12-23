@@ -630,6 +630,27 @@ def source_bodies(source):
     return [b for b in found if not is_copy_body(b) or _nested_copy(b, source)]
 
 
+def meshes_in(source):
+    """The mesh bodies of a component: a linked copy of it does not have them (InstanceCopy holds a
+    solid), an independent one (paste_new) does."""
+    if source is None:
+        return []
+    from . import mesh
+
+    return [m for m in mesh.mesh_bodies(source.Document) if components.is_inside(m, source)]
+
+
+def without_words(source):
+    """What to tell about a linked copy of a component that holds mesh bodies ("": nothing)."""
+    source = repeated(source)
+    found = meshes_in(source)
+    if not found:
+        return ""
+    names = ", ".join(m.Label for m in found)
+    return ("The linked copy of %s is without its mesh %s %s: a linked copy has solid bodies only. Paste New "
+            "copies mesh bodies too." % (source.Label, "body" if len(found) == 1 else "bodies", names))
+
+
 def _nested_copy(body, source):
     """A copy body that belongs to an occurrence nested inside `source`, directly or in one of
     the occurrence's own components (a copied sub-assembly's rail: the copies of the assembly
