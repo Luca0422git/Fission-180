@@ -563,7 +563,7 @@ def create_drawing(ctx, args):
             if "scale" not in args:
                 drawing.set_scale(
                     base,
-                    drawing.automatic_scale(page, list(base.Source), drawing.orientation_of(base)),
+                    drawing.automatic_scale(page, drawing.drawing_light.real(base.Source), drawing.orientation_of(base)),
                 )
         doc.recompute()
         _idle(doc)
@@ -1639,7 +1639,7 @@ def add_drawing_view(ctx, args):
                     drawing.set_scale(
                         view,
                         drawing.automatic_scale(
-                            page, list(view.Source), drawing.orientation_of(view)
+                            page, drawing.drawing_light.real(view.Source), drawing.orientation_of(view)
                         ),
                     )
         elif kind == "projected":

@@ -1513,10 +1513,27 @@ def apply(obj, faces, options):
     if o.get("clearance") is not None:
         _set_clearance(obj, float(o["clearance"]))
     _apply_formulas(obj, o)
+    if obj.Modeled and faces is not None:
+        from . import drawing_light
+
+        drawing_light.prepare(owner_body(obj), axes_in_design(obj))
     if not o["full_length"] and float(o["length"]) <= 0:
         raise ThreadError("The thread length must be more than 0.")
     if float(o["offset"]) < 0:
         raise ThreadError("The offset cannot be negative.")
+
+
+def axes_in_design(obj):
+    """The directions of the axes of the faces this thread is on."""
+    found = []
+    try:
+        source, names = obj.Faces
+        turn = owner_body(obj).getGlobalPlacement().Rotation
+        for name in names:
+            found.append(turn.multVec(source.Shape.getElement(name.lstrip("?")).Surface.Axis))
+    except Exception:
+        pass
+    return found
 
 
 def clearance(obj):
