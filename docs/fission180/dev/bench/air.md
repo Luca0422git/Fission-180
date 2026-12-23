@@ -11,12 +11,12 @@ Jobs:
 
 | Job | State | Started | Ended | Seconds | Load at start (1, 5, 15 min) | Load at end |
 |---|---|---|---|---|---|---|
-| quick | running | 2026-12-23T22:17:14Z |  |  | 0.06 0.10 0.04 |  |
+| quick | finished | 2026-12-23T22:17:14Z | 2026-12-23T22:20:45Z | 211.7 | 0.06 0.10 0.04 | 3.96 2.16 0.89 |
 | fine-cavity_warm | running | 2026-12-23T22:17:14Z |  |  | 0.06 0.10 0.04 |  |
 | fine-cube_warm | running | 2026-12-23T22:17:14Z |  |  | 0.06 0.10 0.04 |  |
 | fine-gaps | finished | 2026-12-23T22:17:14Z | 2026-12-23T22:19:10Z | 116.7 | 0.06 0.10 0.04 | 3.61 1.44 0.54 |
 | fine-heat_sink_upright | running | 2026-12-23T22:19:10Z |  |  | 3.61 1.44 0.54 |  |
-| fine-heat_sink_blown | waiting |  |  |  |  |  |
+| fine-heat_sink_blown | running | 2026-12-23T22:20:45Z |  |  | 3.96 2.16 0.89 |  |
 | fine-step_back | waiting |  |  |  |  |  |
 | fine-cavity_lid | waiting |  |  |  |  |  |
 | fine-channels | waiting |  |  |  |  |  |
@@ -27,7 +27,7 @@ Jobs:
 
 ## Quick set
 
-37 rows so far, 6 marked MISS.
+48 rows so far, 8 marked MISS.
 
 | | Benchmark | What | Ours | Published | Difference | Tolerance | Source (how read) | Settled | Seconds |
 |---|---|---|---|---|---|---|---|---|---|
@@ -68,13 +68,25 @@ Jobs:
 | **MISS** | step_back | Step, Re 800: eddy at the top begins | 3.785 | 4.85 | -22.0 % | 15 % | Gartling, Int. J. Numer. Methods Fluids 11 (1990) 953 (in arXiv 2511.18820, table 3) (copied) | settled | 0.0 |
 | ok | step_back | Step, Re 800: eddy at the top ends | 9.459 | 10.48 | -9.7 % | 15 % | Gartling, Int. J. Numer. Methods Fluids 11 (1990) 953 (in arXiv 2511.18820, table 3) (copied) | settled | 0.0 |
 | ok | block_in_channel | Heated bar in a channel, Re 800: Nusselt number | 18.48 | 19.12 | -3.4 % | 25 % | measured: Young, Vafai, J. Heat Transfer 121 (1999) 34, equation 13 (+-4 to 9 %) (original) | settled | 9.7 |
+| **MISS** | block_in_channel | Heated bar in a channel, Re 3000: Nusselt number | 24.64 | 40.17 | -38.7 % | 25 % | measured: Young, Vafai, J. Heat Transfer 121 (1999) 34, equation 13 (+-4 to 9 %) (original) | settled; the solver's own words: "Settled: the air still moves a little, but the highest temperatures with it by 0.9 degrees at most. Parts that stand alone in a stream of air, slow or fast, may really be cooler than shown: a measured heated bar warmed up to about 45 % less." | 21.0 |
+| **MISS** | block_in_channel | Heated bar in a channel, Re 10000: Nusselt number | 47.73 | 79.01 | -39.6 % | 25 % | measured: Young, Vafai, J. Heat Transfer 121 (1999) 34, equation 13 (+-4 to 9 %) (original) | NOT SETTLED; the solver's own words: "Not settled: the numbers were still moving when the calculation ended. Do not rely on them. Bar went up and down between 97.0 and 105.2 degrees. Part of the air is turbulent; how it takes up heat there is known to about 20 %, up or down. Parts that stand alone in a stream of air, slow or fast, may really be cooler than shown: a measured heated bar warmed up to about 45 % less." | 31.1 |
+| ok | heat_sink_blown | Heat sink with 4 fins, air at 3.7 m/s: K/W | 1.692 | 1.48 | +14.3 % | 25 % | arXiv 2612.24937, table 4: a finer calculation (k-omega SST) (original) | settled | 7.6 |
+| ok | heat_sink_blown | Heat sink with 4 fins: pressure drop in Pa | 9.027 | 9.3 | -2.9 % | 40 % | arXiv 2612.24937, table 4: a finer calculation (k-omega SST) (original) | settled | 0.0 |
+| ok | heat_sink_blown | Heat sink with 7 fins, air at 3.7 m/s: K/W | 1.091 | 1.04 | +4.9 % | 25 % | arXiv 2612.24937, table 4: a finer calculation (k-omega SST) (original) | settled | 4.7 |
+| ok | heat_sink_blown | Heat sink with 7 fins: pressure drop in Pa | 11.11 | 11.2 | -0.8 % | 40 % | arXiv 2612.24937, table 4: a finer calculation (k-omega SST) (original) | settled | 0.0 |
+| ok | heat_sink_blown | The same with 7 fins: K/W against the measurement | 1.091 | 1.123 | -2.9 % | 25 % | measured: 8 % above the finer calculation, arXiv 2612.24937 (with 2 mm of plate and paste more; +-5 to 7 %) (original) | settled | 0.0 |
+| ok | heat_sink_upright | Upright heat sink, fins 25 mm, 25 W: degrees above the room | 23.66 | 20.6 | +14.9 % | 15 % | Tari, Mehrtash, Int. J. Heat Mass Transfer 56 (2013) 574, figures 8, read off the chart (original) | settled | 20.5 |
+| ok | heat_sink_upright | Upright heat sink, fins 25 mm, 25 W: W given to the air | 19.7 | 18.35 | +7.3 % | 15 % | Tari, Mehrtash, Int. J. Heat Mass Transfer 56 (2013) 574, figures 8, read off the chart (original) | settled | 0.0 |
+| ok | fan_and_grille | Fan against a grille: m3/h | 8.668 | 8.668 | -0.0 % | 1 % | hand calculation: fan line = grille loss (Idelchik) (formula) | settled; the solver's own words: "?? not matched" | 0.3 |
+| ok | fan_and_grille | Fan against a grille: Pa | 11.94 | 11.94 | +0.0 % | 1 % | the same (formula) | settled; the solver's own words: "?? not matched" | 0.0 |
 
 ## Fine
 
-13 rows so far, 0 marked MISS.
+14 rows so far, 0 marked MISS.
 
 | | Benchmark | What | Ours | Published | Difference | Tolerance | Source (how read) | Settled | Seconds |
 |---|---|---|---|---|---|---|---|---|---|
+| ok | cavity_warm | Warm and cold side, square, Ra 1e+03: Nusselt number | 1.118 | 1.118 | -0.0 % | 1 % | de Vahl Davis, Int. J. Numer. Methods Fluids 3 (1983) 249 (copied) | settled | 150.6 |
 | ok | cube_warm | Warm and cold side, cube, Ra 1e+05: Nusselt number | 4.341 | 4.337 | +0.1 % | 1.5 % | Tric, Labrosse, Betrouni, Int. J. Heat Mass Transfer 43 (2000) 4043 (in arXiv 1903.08882, table 2) (copied) | settled | 130.4 |
 | ok | gap_narrow | Gap of 1 mm between warm plates, 4 cells across: speed of the air (mm/s) | 6.932 | 6.165 | +12.4 % | 13 % | flow between parallel plates, g b dT s^2 / (12 nu); the heat follows it (Nu = Ra'/24) (formula) | settled | 0.3 |
 | ok | gap_narrow | Gap of 1 mm between warm plates, 6 cells across: speed of the air (mm/s) | 6.504 | 6.165 | +5.5 % | 6.06 % | flow between parallel plates, g b dT s^2 / (12 nu); the heat follows it (Nu = Ra'/24) (formula) | settled | 0.3 |
@@ -102,6 +114,12 @@ Jobs:
 - quick: plates_channel: 6.8 s
 - quick: plate_blown: 2.9 s
 - quick: step_back: 6.3 s
+- quick: block_in_channel: 61.8 s
+- quick: heat_sink_blown: 12.3 s
+- quick: heat_sink_upright: 20.5 s
+- quick: closed_cabinet: 0.0 s
+- quick: fan_and_grille: 0.3 s
+- quick: 40 of 48 within their tolerance, 211 s
 - fine-gaps: gap_narrow: 5.9 s
 - fine-gaps: plates_channel: 110.1 s
 - fine-gaps: 12 of 12 within their tolerance, 116 s
