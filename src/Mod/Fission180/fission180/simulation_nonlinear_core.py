@@ -80,6 +80,12 @@ def share_at(points, time):
     return points[-1][1]
 
 
+def falls(points, before, time):
+    """Whether less of the load is on at `time` than at `before` (a load turned round, -40 % after
+    -20 %, grows)."""
+    return abs(share_at(points, time)) < abs(share_at(points, before))
+
+
 def result_times(count, curves=(), end=1.0, most=MOST_RESULTS):
     """The times the results are kept at: 0, `count` even steps to the end, and every corner of a curve
     (the full load of one that comes off again is looked at, wherever it lies)."""

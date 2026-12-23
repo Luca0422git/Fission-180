@@ -34,6 +34,14 @@ FREE_BODY = (
     "Nothing holds %s: in a Quasi-Static study each body is held or moved by something. Hold it in the "
     "directions it should not move, with a Fixed or a Prescribed Translation of 0."
 )
+FREE_WAY = (
+    "%s can still %s. That is fine when a contact stops it from the start on; if not, hold it there with a "
+    "Prescribed Translation of 0."
+)
+OVERLAP = (
+    "%s and %s overlap at the start (%s mm3): they push each other apart from the first moment on, as a "
+    "shrunk-on ring does. Move them apart if that is not what you meant."
+)
 ALL_HELD = "Nothing moves in this study: add a Prescribed Translation or a load."
 NOTHING_MEETS = "Every contact between the bodies is off: they pass through each other."
 
@@ -92,6 +100,25 @@ def pairs(study):
             own = saved.get(core.contact_key(a.Name, b.Name))
             near = (a.Name, b.Name) in touch or (b.Name, a.Name) in touch
             out.append((a, b, motion.pair_type(own, data["settings"]["friction"], near)))
+    return out
+
+
+def held_whole(item, kind, opts, axes):
+    """simulation._held_rows of an item on a rigid body or on whole bodies: [(body, point, or None for a
+    turn, direction)]; None for one on faces, edges or corners of a body that bends."""
+    sim = studies._sim()
+    rigid, out = set(rigid_names(sim.study_of(item))), []
+    for obj, sub in sim._picks(item.References):
+        body = obj if bodies.is_body(obj) else (bodies.body_of(obj) or obj)
+        if body.Name not in rigid and sub:
+            return None
+        middle = bodies.global_shape(body, copy=False).BoundBox.Center
+        at = (middle.x, middle.y, middle.z)
+        if kind == "fixed":
+            out += [(body, at, axes[k]) for k, a in enumerate("xyz") if opts.get(a)]
+        elif kind == "prescribed_translation":
+            out += [(body, at, axes[k]) for k, a in enumerate("xyz") if opts.get(a) is not None]
+        out += [(body, None, axis) for axis in axes]  # (it does not turn unless it is told to)
     return out
 
 
@@ -167,6 +194,7 @@ class Moving(steps.Steps):
         super()._fresh()
         self.whole = {}  # rigid body name -> its driven directions (_drive)
         self.rigid_items = []  # the items that hold or move a rigid body
+        self.meet = []  # [(element faces of one side, of the other)]
         self.contacts = []  # [(label, faces of one side, faces of the other, options)]
 
     def times(self, count):
@@ -303,6 +331,7 @@ class Moving(steps.Steps):
                     self.lines.append(",".join(str(n) for n in nodes[i : i + 16]))
                 places = {k: (target, k + 1) for k in held}
                 self.pins[target] = tuple(row[k][0] for k in range(3))
+                self.carried[target] = set(nodes)
             else:
                 point = row["point"][1] if row.get("point") else self.middle_of(name)
                 self.stiff -= set(nodes)
@@ -315,6 +344,7 @@ class Moving(steps.Steps):
                     target = "SFMID%d" % number
                     self.lines += ["*NSET,NSET=%s" % target, "%d" % middle]
                     self.pins[target] = tuple(row.get(k, ("",))[0] for k in range(3))
+                    self.carried[target] = set(nodes)
                 self.middles = getattr(self, "middles", {})
                 self.middles[name] = (middle, turn)
             for k, place in places.items():
@@ -359,6 +389,9 @@ class Moving(steps.Steps):
                         ways[k] = (min(shares + [low]), max(shares + [high]))
         return ways if all(ways) else None
 
+    def sides_that_meet(self):
+        return self.meet
+
     def _contact_cards(self, cards):
         """The pairs of faces that can meet, as the solver takes them."""
         job, plain = self.job, self.job._plain
@@ -392,6 +425,7 @@ class Moving(steps.Steps):
             near_a, near_b = self._near(a.Name, b.Name, outer, boxes)
             if not near_a or not near_b:
                 continue
+            self.meet.append((near_a, near_b))
             self.contacts.append(("%s and %s" % (a.Label, b.Label), a.Name, b.Name))
             soft = [n for n in (a.Name, b.Name) if n not in self.rigid]
             lines += motion.contact_cards(
@@ -487,8 +521,14 @@ def checks(study, case, touching):
         for body in sim.study_bodies(study):
             if body.Name not in held:
                 out.append(("error", FREE_BODY % body.Label))
+        for piece, free in sim.not_held(study, touching, case):
+            if all(b.Name in held for b in piece):
+                names = ", ".join(b.Label for b in piece)
+                out.append(("warning", FREE_WAY % (names, " or ".join(free))))
         if not moves and not sim.settings(study)["gravity"]["on"]:
             out.append(("error", ALL_HELD))
+    for a, b, volume in sim._contact_data(study)[1] if len(sim.study_bodies(study)) > 1 else ():
+        out.append(("warning", OVERLAP % (a.Label, b.Label, core.fmt(volume, 3))))
     if touching and all(t == "no_contact" for _a, _b, t in touching):
         out.append(("warning", NOTHING_MEETS))
     return out

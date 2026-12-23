@@ -2118,6 +2118,12 @@ def _held_rows(item):
     kind = data["kind"]
     opts = core.options("constraint", kind, data["options"])
     axes = ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0))
+    if motion_core.moving(study_data(study_of(item))["type"]):
+        from . import simulation_motion
+
+        whole = simulation_motion.held_whole(item, kind, opts, axes)
+        if whole is not None:
+            return whole
     if kind == "remote":  # (its point, not its faces, is what does not move)
         at = tuple(float(c) for c in opts["point"])
         # (faces of two bodies are held as one patch, which keeps neither of them alone: only
@@ -2419,14 +2425,16 @@ def precheck(study, case="active"):
         except SimulationError:
             summary.setdefault("unbuilt", []).append(item.Label)
             continue
-        if d["category"] in ("constraint", "load") and info.get("family") is None:
-            # (connectors hold nothing; global loads and point masses act on mass: "gravity")
+        if d["category"] in ("constraint", "load") and info.get("family") in (None, motion_core.MOTION):
+            # (a Prescribed Translation holds as a Fixed does; connectors hold nothing; global loads and
+            # point masses act on mass: "gravity")
             row = (d["kind"], len(_picks(item.References)), bool(item.Suppressed))
             summary["constraints" if d["category"] == "constraint" else "loads"].append(row)
-            if d["kind"] == "displacement" and not item.Suppressed:
+            if d["kind"] in motion_core.MOVES and not item.Suppressed:
                 # (a face pushed 2 mm loads the model as a force does)
                 moves = [d["options"].get(axis) for axis in ("x", "y", "z")]
-                summary["moved"] = summary.get("moved") or any(moves)
+                turned = d["kind"] == "prescribed_rotation"
+                summary["moved"] = summary.get("moved") or turned or any(moves)
         if not item.Suppressed and not info.get("built"):
             summary.setdefault("unbuilt", []).append(item.Label)
     slight = []
@@ -2440,6 +2448,8 @@ def precheck(study, case="active"):
                 touching = contacts(study)  # (every two bodies can meet there)
             summary["overlaps"] = [(a.Label, b.Label, v) for a, b, v in overlapping]
             slight = slight_found
+            if motion_core.moving(study_data(study)["type"]):
+                summary["overlaps"] = []  # (simulation_motion.checks: they push each other apart)
         except Exception as exc:
             warn("simulation pre-check: %s" % exc)
             touching = []
@@ -2509,9 +2519,14 @@ def precheck(study, case="active"):
                 )
             )
     freely = summary["free"] or summary["remove_rigid"]
+    if motion_core.moving(data["type"]):
+        # (parts that meet hold each other: simulation_motion.checks says what is held too little)
+        freely, slight = freely or data["type"] == motion_core.EVENT, []
     try:
         held_badly = (
-            [] if summary["free"] else not_held(study, touching if len(found) > 1 else [], case)
+            []
+            if summary["free"] or motion_core.moving(data["type"])
+            else not_held(study, touching if len(found) > 1 else [], case)
         )
         for piece, free in held_badly:
             checks.append(
@@ -4036,9 +4051,12 @@ def _solver_cards(
     held = set()
     directions = {}  # node -> [(constraint label, direction it holds there)]
     model_lines, print_lines, remotes, tied = [], [], [], set()
+    taken = set()  # the nodes of the constraints the study's type writes
     constraint_items = [i for i in extras.holding(study, case) if not i.Suppressed]
     for index, item in enumerate(constraint_items, 1):
         if side is not None and side.takes(item):
+            for sub in subs[item.Name]:
+                taken.update(mesh.nodes_of(model, sub))
             continue
         item_rows, nodes = _constraint_rows(item, model, mesh, subs[item.Name])
         if not nodes:
@@ -4068,7 +4086,7 @@ def _solver_cards(
             model_lines.append(",".join(str(n) for n in ordered[i : i + 16]))
     if removes_rigid(study):
         rows += _rigid_rows(
-            study, model, mesh, held, extras.joined_solids(study, case, owners or [])
+            study, model, mesh, held | taken, extras.joined_solids(study, case, owners or [])
         )
     merged = core.node_constraints(rows)
     if merged["conflicts"]:
