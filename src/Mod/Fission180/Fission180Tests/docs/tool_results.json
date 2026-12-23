@@ -13251,6 +13251,79 @@
    "is_error": false
   }
  },
+ "edit_theme_tables#1": {
+  "setup": "configured",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "geometry": [
+      {
+       "rect": [
+        0,
+        0,
+        60,
+        40
+       ],
+       "name": "base"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch1",
+     "distance": 10
+    }
+   },
+   {
+    "tool": "edit_configurations",
+    "args": {
+     "action": "create"
+    }
+   },
+   {
+    "tool": "edit_configurations",
+    "args": {
+     "action": "add_columns",
+     "columns": [
+      {
+       "kind": "size",
+       "target": "Extrude1",
+       "size": "Distance"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "edit_configurations",
+    "args": {
+     "action": "add",
+     "name": "Thick"
+    }
+   }
+  ],
+  "args": {
+   "action": "make",
+   "columns": [
+    "c2"
+   ],
+   "name": "Thickness"
+  },
+  "note": "the column moves into a theme table; every configuration keeps its value",
+  "answer": {
+   "text": "The theme table 'Thickness' is made. The body's size and place are as before.",
+   "is_error": false
+  }
+ },
  "export_configurations#1": {
   "setup": "configured",
   "setup_calls": [

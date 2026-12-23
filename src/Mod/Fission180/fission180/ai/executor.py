@@ -946,6 +946,7 @@ class Context:
                     progress.step("building %s" % step.get("op", "a step"), n, len(steps))
                 builder.run(step)
             self._follow_formulas(doc, builder, steps, step_id, names_before)
+            self._link_to_rules(builder, steps)
             if self.args.get("keep_through"):
                 self._open_again(doc, through)
             self._name_step(builder.objects.get(step_id))
@@ -1020,6 +1021,20 @@ class Context:
         except Exception as exc:  # (the step stands with its numbers; the answer says so)
             warn("AI %s: a value was not tied to its parameter: %s" % (self.tool, exc))
         self.untied = left
+
+    def _link_to_rules(self, builder, steps):
+        """What a dialog does at OK: a wall as thick as the body's plastic rule says follows the
+        rule (a configuration's other rule changed nothing in a part an AI had shelled,
+        2026-12-23), and one given another thickness no longer does."""
+        from .. import plastic
+
+        for step in steps:
+            for key in ("id", "target"):
+                name = step.get(key)
+                made = builder.objects.get(name) if isinstance(name, str) else None
+                tool = plastic.tool_of(made) if made is not None else None
+                if tool is not None:
+                    plastic.remember_links(made, tool)
 
     def _name_step(self, made):
         """The step called what the call's "name" says (in the call's own Undo step): the

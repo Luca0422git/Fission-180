@@ -77,6 +77,15 @@ def stored(doc):
     return core.check(table)
 
 
+def _refuse_unreadable(doc):
+    """A table that is there but cannot be read is left alone, never written over."""
+    if store(doc) is not None and (store(doc).Table or "").strip() and stored(doc) is None:
+        raise Error(
+            "This design has a configuration table that cannot be read: a newer Fission 180 made it, "
+            "or it is damaged. It is left as it is."
+        )
+
+
 def is_configured(doc):
     try:
         return stored(doc) is not None
@@ -92,16 +101,21 @@ def load(doc):
     if table is None:
         return None
     core.drop_gone(table, lambda column: exists(doc, column))
+    _take_live(doc, table)
+    return table
+
+
+def _take_live(doc, table):
     for _theme, column in core.places(table):
-        if column["kind"] == "model":
+        if column["kind"] == "model" and exists(doc, column):
             column["path"] = _place(doc, column)[1]  # (renumbered, or the step's new kind)
     core.take_live(table, live(doc, table))
-    return table
 
 
 def need(doc):
     table = load(doc)
     if table is None:
+        _refuse_unreadable(doc)
         raise Error(
             "This design has no configurations yet: CONFIGURE > Create Configured Design makes "
             "its table."
@@ -121,6 +135,7 @@ def create(doc):
     the design. One undo step. Returns the table."""
     if is_configured(doc):
         raise Error("This design has a configuration table already.")
+    _refuse_unreadable(doc)
 
     def change():
         obj = store(doc) or doc.addObject("App::FeaturePython", STORE)
@@ -361,9 +376,12 @@ def live(doc, table):
     """{column id: what the design has now}. A value the table spells another way ("1 in" for
     25.4 mm) stays as it is spelled. A column that cannot be read now is left out."""
     now = core.resolve(table, table["active"])
-    along = _suppressed_along(doc)
+    # (off only because a step they need is: their own cell keeps what it says)
+    along = timeline_ops.suppressed_along(doc)
     found = {}
     for _theme, column in core.places(table):
+        if not exists(doc, column):
+            continue  # (deleted, and the table not written since: write_live)
         try:
             value = read_live(doc, column, now.get(column["id"]), along)
         except Exception as exc:
@@ -371,20 +389,6 @@ def live(doc, table):
             continue
         if value is not None:
             found[column["id"]] = value
-    return found
-
-
-def _suppressed_along(doc):
-    """Names of the steps that are off only because a step they need is (timeline_ops
-    .suppress takes them along): their own cell keeps what it says."""
-    found = set()
-    for obj in doc.Objects:
-        info = getattr(obj, timeline_ops.SUPPRESS_INFO, "")
-        if info and timeline_ops.is_suppressed(obj):
-            try:
-                found.update(json.loads(info).get("with", []))
-            except (ValueError, AttributeError):
-                pass
     return found
 
 
@@ -696,7 +700,7 @@ def _apply(doc, table, values):
     _set_rules(doc, by_kind)
     _set_sizes(doc, by_kind.get("parameter", []) + by_kind.get("model", []))
     if on:
-        timeline_ops.unsuppress(doc, on)
+        timeline_ops.unsuppress(doc, on, hold=True)
     wanted = {}
     for _theme, column in core.places(table):
         if column["kind"] == "suppress":
@@ -706,6 +710,7 @@ def _apply(doc, table, values):
     again = [n for n, v in wanted.items() if v and not timeline_ops.is_suppressed(doc.getObject(n))]
     if again:
         timeline_ops.suppress(doc, again)
+    timeline_ops.suppress_on_their_own(doc, [n for n, v in wanted.items() if v])
     # (a component's first: a body in it with a column of its own keeps that one)
     whole = lambda item: not components.is_component(doc.getObject(item[0]["object"]))
     for column, value in sorted(_with_bodies_inside(doc, table, by_kind.get("material", [])), key=whole):
@@ -716,6 +721,11 @@ def _apply(doc, table, values):
             raise Error(str(exc))
     for column, value in by_kind.get("appearance", []):
         _set_look(doc, doc.getObject(column["object"]), value)
+    if by_kind.get("visible"):
+        # FreeCAD opens an undo step at the first change made in it, and without a window an eye
+        # does not count as one: Undo gave the other row back and left the body hidden
+        # (2026-12-23). The table is written after this anyway.
+        store(doc).Table += " "
     for column, value in by_kind.get("visible", []):
         set_shown(doc.getObject(column["object"]), value)
 
@@ -852,8 +862,7 @@ def activate(doc, row_id):
     table = need(doc)
     item = core.row(table, row_id)
     if row_id == table["active"]:
-        return ""
-    before = parameters.broken_problems(doc)
+        return problems(doc)
 
     def change(table):
         _switch(doc, table, row_id)
@@ -865,7 +874,7 @@ def activate(doc, row_id):
     except ValueError as exc:
         raise Error(str(exc))
     log("configurations: %s is active" % item["name"])
-    return _broken_words(doc, item["name"], before)
+    return _broken_words(doc, item["name"])
 
 
 def _switch(doc, table, row_id):
@@ -879,7 +888,15 @@ def _switch(doc, table, row_id):
     table["active"] = row_id
 
 
-def _broken_words(doc, name, before):
+def problems(doc):
+    """"" or what fails in the active configuration, in words for the person."""
+    table = stored(doc)
+    return _broken_words(doc, core.active(table)["name"]) if table is not None else ""
+
+
+def _broken_words(doc, name, before=None):
+    """What fails in configuration `name`, the active one: everything, or, with `before`
+    (parameters.broken_problems), what did not fail then."""
     from . import instances
 
     # (the copies of a component that is off are empty on purpose: no step of theirs fails)
@@ -890,18 +907,40 @@ def _broken_words(doc, name, before):
         if instances.emptied(body)
         for step in [body] + list(body.Group)
     }
-    after = {k: v for k, v in parameters.broken_problems(doc).items() if k not in empty}
     labels = parameters._step_names(doc)
     parts = []
-    for step, found in after.items():
-        fresh = [why for key, why in found.items() if key not in before.get(step, {})]
-        if fresh and not timeline_ops.is_suppressed(doc.getObject(step)):
-            parts.append("%s: %s" % (labels.get(step) or doc.getObject(step).Label, fresh[0]))
+    for failed, found in parameters.broken_problems(doc).items():
+        fresh = [why for key, why in found.items() if key not in (before or {}).get(failed, {})]
+        if failed in empty or not fresh:
+            continue
+        for step in _told_at(doc, doc.getObject(failed), before is None):
+            why = fresh[0]
+            if step.Name != failed:  # (a Hole's own sketch: the Hole says it)
+                why = timeline_ops.problem(step)[1] or why
+            line = "%s: %s" % (labels.get(step.Name) or step.Label, why)
+            if line not in parts:
+                parts.append(line)
     if not parts:
         return ""
     words = "%s has a step that fails. %s" % (name, "; ".join(parts))
     warn("configurations: %s" % words)
     return words
+
+
+def _told_at(doc, obj, steps_only):
+    """The steps a failure of `obj` is told at: itself, or the steps a hidden helper belongs to.
+    None of them when it is off."""
+    if timeline_ops.is_suppressed(obj):
+        return []
+    if timeline_ops.is_helper(obj):
+        return [
+            user
+            for user in obj.InList
+            if timeline_ops._is_step(user) and not timeline_ops.is_suppressed(user)
+        ]
+    if steps_only and not timeline_ops._is_step(obj) and obj.TypeId != "App::VarSet":
+        return []  # (a drawing's view, say: no step of the design)
+    return [obj]
 
 
 # -- changing the table ------------------------------------------------------------------------
@@ -1138,8 +1177,11 @@ class Variants:
         return False
 
     def use(self, row_id):
-        """The copy becomes configuration `row_id`. Returns "" or what is broken in it."""
-        return activate(self.doc, row_id)
+        """The copy becomes configuration `row_id`. Raises Error with what fails in it: nobody
+        sees the copy, so a file, a part or a view made of it would be wrong without a word."""
+        broken = activate(self.doc, row_id)
+        if broken:
+            raise Error(broken)
 
     def table(self):
         return load(self.doc)
@@ -1262,10 +1304,34 @@ def parameter_users(doc, name):
 
 def write_live(doc):
     """What the design has now goes into the active configuration's cells (before a save: the
-    file is read by designs that insert a configuration of this one)."""
-    table = load(doc)
+    file is read by designs that insert a configuration of this one). In no undo step, so a
+    column whose step is gone stays written: Undo may bring the step back, and its column with
+    every configuration's values with it (lost after a save, 2026-12-23)."""
+    table = stored(doc)
     if table is not None:
+        _take_live(doc, table)
         _write(doc, table)
+
+
+def forget_deleted(doc):
+    """Steps, bodies, components or parameters were deleted (inside that undo step): their
+    columns go now. Left in the table, they were the columns of the next step that FreeCAD
+    gave the same name ("Fillet001"), with values the person never gave it. Never raises."""
+    try:
+        table = stored(doc)
+        if table is None:
+            return
+        names = set(parameters.own_names(doc))
+
+        def there(column):
+            if column["kind"] == "parameter":
+                return column["name"] in names
+            return not column.get("object") or doc.getObject(column["object"]) is not None
+
+        if core.drop_gone(table, there):
+            _write(doc, table)
+    except Exception as exc:
+        warn("configurations: the columns of what was deleted were not removed: %s" % exc)
 
 
 def step_replaced(old, new):

@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Configurations in real FreeCAD (fission180/configurations.py, gap G-66): runs
-Fission180Tests/headless/configurations_check.py without a window. Skipped when FreeCAD is not
-found (run_tests.sh gives its command in FISSION180_FC_CMD)."""
+"""Configurations in real FreeCAD (fission180/configurations.py, gap G-66), without a window:
+Fission180Tests/headless/configurations_check.py, configurations_matrix_check.py (every aspect with
+every tool, undone, saved, opened) and configurations_search_check.py (random switching, compared
+with designs built fresh), configurations_later_check.py (a form body, a study, a drawing).
+Skipped when FreeCAD is not found (run_tests.sh gives its command in FISSION180_FC_CMD)."""
 
 import os
 import re
@@ -18,24 +20,45 @@ def _command():
     return shlex.split(cmd) if cmd else None
 
 
-@unittest.skipUnless(_command(), "FreeCAD not given (FISSION180_FC_CMD)")
-class Configurations(unittest.TestCase):
+class _Check:
+    module, words, least = "", "", 0
+
     @classmethod
     def setUpClass(cls):
         code = (
             "import sys; sys.path.insert(0, %r); "
-            "from Fission180Tests.headless import configurations_check as c; c.main()" % MODULE
+            "from Fission180Tests.headless import %s as c; c.main()" % (MODULE, cls.module)
         )
-        run = subprocess.run(_command() + ["-c", code], capture_output=True, text=True, timeout=600)
+        run = subprocess.run(_command() + ["-c", code], capture_output=True, text=True, timeout=900)
         cls.output = (run.stdout + run.stderr).replace("\r", "\n")
 
     def test_every_case_ran(self):
-        done = re.search(r"configurations check done (\d+)", self.output)
+        done = re.search(r"%s done (\d+)" % self.words, self.output)
         self.assertIsNotNone(done, self.output[-3000:])
-        self.assertGreaterEqual(int(done.group(1)), 255, self.output[-2000:])
+        self.assertGreaterEqual(int(done.group(1)), self.least, self.output[-2000:])
 
     def test_every_check_passed(self):
-        self.assertEqual(re.findall(r"configurations check BAD (.*)", self.output), [])
+        self.assertEqual(re.findall(r"%s BAD (.*)" % self.words, self.output), [])
+
+
+@unittest.skipUnless(_command(), "FreeCAD not given (FISSION180_FC_CMD)")
+class Configurations(_Check, unittest.TestCase):
+    module, words, least = "configurations_check", "configurations check", 255
+
+
+@unittest.skipUnless(_command(), "FreeCAD not given (FISSION180_FC_CMD)")
+class ConfigurationsMatrix(_Check, unittest.TestCase):
+    module, words, least = "configurations_matrix_check", "configurations matrix", 320
+
+
+@unittest.skipUnless(_command(), "FreeCAD not given (FISSION180_FC_CMD)")
+class ConfigurationsSearch(_Check, unittest.TestCase):
+    module, words, least = "configurations_search_check", "configurations search", 700
+
+
+@unittest.skipUnless(_command(), "FreeCAD not given (FISSION180_FC_CMD)")
+class ConfigurationsLater(_Check, unittest.TestCase):
+    module, words, least = "configurations_later_check", "configurations later", 40
 
 
 if __name__ == "__main__":

@@ -303,7 +303,7 @@ GOALS = (
      ("get_timeline", "roll_timeline", "move_step", "suppress_step")),
     ("named parameters, user parameters, formulas", ("set_parameter", "list_parameters")),
     ("variants of one design, configurations, sizes S M L, a family of parts",
-     ("list_configurations", "edit_configurations", "export_configurations")),
+     ("list_configurations", "edit_configurations", "edit_theme_tables", "export_configurations")),
     ("open, save, new design, file", ("open_design", "save", "save_as", "new_design")),
     ("design units, inches, millimetres, imperial, metric", ("design_units", "new_design")),
     ("export STEP, STL, 3MF, IGES, DXF file", ("export",)),

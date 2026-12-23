@@ -156,20 +156,25 @@ def set_configuration(view, row_id):
             "the configuration."
         )
     doc = view.Document
+    copy = copy_of(view)
+    old, made = copy.Configuration if copy is not None else "", copy is None
     try:
         core.row(conf.need(doc), row_id)
-        if drawing_exploded.is_exploded(view) and copy_of(view) is None:
-            drawing_exploded.remove_exploded(view)  # (a storyboard's view: one or the other)
-        copy = copy_of(view)
-        if copy is None:
+        if made:
             copy = doc.addObject("Part::FeaturePython", "ConfigurationCopy")
             ConfigurationCopy(copy)
             drawing._mark(copy, "DrawingDepth")
             drawing._set_shown(copy, False)
         copy.Configuration = row_id
         _build(copy)
-    except core.ConfigurationError as exc:
+    except core.ConfigurationError as exc:  # (one that cannot be built: the view stays as it was)
+        if made and copy is not None:
+            doc.removeObject(copy.Name)
+        elif copy is not None:
+            copy.Configuration = old
         raise drawing.DrawingError(str(exc))
+    if made and drawing_exploded.is_exploded(view):
+        drawing_exploded.remove_exploded(view)  # (a storyboard's view: one or the other)
     copy.Label = "%s Configuration" % view.Label
     _follow(view, copy)
     copy.purgeTouched()
@@ -201,11 +206,11 @@ def set_for_drawing(page, row_id):
 
     count = 0
     for sheet in drawing_sheets.sheets(page):
-        drawing._add(sheet, "App::PropertyString", "Fission180Configuration", row_id or "")
         for view in drawing.base_views(sheet):
             if drawing_exploded.storyboard_of(view):
                 continue
             count += bool(set_configuration(view, row_id))
+        drawing._add(sheet, "App::PropertyString", "Fission180Configuration", row_id or "")
     return count
 
 
@@ -268,6 +273,8 @@ def _refresh_copy(copy, view):
         copy.purgeTouched()
     except Exception as exc:
         warn("the view %s keeps its last state: %s" % (view.Label, exc))
+        if isinstance(exc, conf.Error):  # (its configuration fails: again once that changes)
+            copy.Seen = json.dumps(dict(known, **{active: state}))
         return False
     finally:
         _QUIET.discard(doc.Name)

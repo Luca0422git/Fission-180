@@ -50,6 +50,7 @@ def _column(doc, table, text):
         lambda c: c["name"] == text,
         lambda c: c["name"].lower() == text.lower(),
         lambda c: c["name"].startswith("%s (" % text),  # ("d1" of "d1 (Extrude 1 Distance)")
+        lambda c: c["name"].startswith("%s: " % text),  # ("Hole 1" of "Hole 1: Suppress")
         lambda c: c.get("target") == text,
     ):
         hits = [c for c in found if test(c)]
@@ -152,6 +153,8 @@ def _described(doc):
                     },
                 }
             )
+        if table["themes"]:
+            data["theme_tables"] = [_theme_described(doc, table, t, columns) for t in table["themes"]]
     shown = [
         {"component": c.Name, "name": c.Label, "configuration": design_insert.configuration_of(c)[1]}
         for c in design_insert.linked_components(doc)
@@ -160,6 +163,32 @@ def _described(doc):
     if shown:
         data["inserted"] = shown
     return data
+
+
+def _theme_described(doc, table, holder, columns):
+    conf, core = _modules()
+    head = core.theme_column(table, holder["id"])["id"]
+    names = {c["id"]: c["name"] for c in columns}
+    return {
+        "id": holder["id"],
+        "name": holder["name"],
+        "columns": [c["id"] for c in holder["columns"]],
+        "themes": [
+            {
+                "name": item["name"],
+                "values": {
+                    names[c["id"]]: (
+                        conf.value_words(doc, c, item["cells"][c["id"]])
+                        if c["kind"] == "insert"
+                        else item["cells"][c["id"]]
+                    )
+                    for c in holder["columns"]
+                },
+                "used_by": [r["name"] for r in table["rows"] if r["cells"].get(head) == item["id"]],
+            }
+            for item in holder["rows"]
+        ],
+    }
 
 
 @action("list_configurations")
@@ -227,6 +256,8 @@ def edit_configurations(ctx, args):
                 text = "Added the columns %s." % ", ".join(made)
             elif what == "remove_column":
                 conf.remove_column(doc, _column(doc, conf.need(doc), args["column"]))
+            elif what == "move_column":
+                conf.move_column(doc, _column(doc, conf.need(doc), args["column"]), args["position"] - 1)
             elif what in ("add", "duplicate"):
                 conf.need(doc)
                 values = _values(doc, args.get("values"))
@@ -261,6 +292,84 @@ def edit_configurations(ctx, args):
     except core.ConfigurationError as exc:
         raise UserError(str(exc))
     except ValueError as exc:
+        raise UserError(str(exc))
+    ctx.host.after_change(doc)
+    return ctx.done(text, doc, before)
+
+
+def _named(items, text, what, where):
+    """The one of `items` ({"id", "name"}) called `text`."""
+    for test in (
+        lambda i: i["name"] == text,
+        lambda i: i["name"].lower() == str(text).lower(),
+        lambda i: i["id"] == text,
+    ):
+        hits = [i for i in items if test(i)]
+        if len(hits) == 1:
+            return hits[0]
+    raise UserError(
+        "%s has no %s %r. It has: %s."
+        % (where, what, text, ", ".join(repr(i["name"]) for i in items) or "none yet")
+    )
+
+
+@action("edit_theme_tables")
+def edit_theme_tables(ctx, args):
+    conf, core = _modules()
+    from ... import timeline_ops
+
+    doc = ctx.need_doc()
+    what = args["action"]
+    before = _broken(doc)
+    text = "Done."
+    try:
+        table = conf.need(doc)
+        holder = item = None
+        if "theme_table" in args and what != "make":
+            holder = _named(table["themes"], args["theme_table"], "theme table", "The table")
+        if "theme" in args and holder is not None:
+            item = _named(holder["rows"], args["theme"], "theme", holder["name"])
+        values = _values(doc, args["values"]) if args.get("values") else {}
+        for column_id in values:
+            if holder is not None and core.place_of(table, column_id)[0] is not holder:
+                label = conf.column_label(doc, core.place_of(table, column_id)[1])
+                raise UserError("%s is not in the theme table %s." % (label, holder["name"]))
+        # (add_theme does several things; for the others see edit_configurations)
+        whole = conf.one_step(doc, ctx.title) if what == "add_theme" else contextlib.nullcontext()
+        with timeline_ops.undo_title(ctx.title), whole:
+            if what == "make":
+                columns = [_column(doc, table, c) for c in args["columns"]]
+                made = conf.make_theme(doc, columns, args.get("name") or "Custom Theme")
+                text = "The theme table %r is made." % core.theme(conf.load(doc), made)["name"]
+            elif what == "move_in":
+                conf.move_to_theme(doc, _column(doc, table, args["column"]), holder["id"])
+            elif what == "move_out":
+                conf.move_to_top(doc, _column(doc, table, args["column"]))
+            elif what == "rename":
+                conf.rename_theme(doc, holder["id"], args["name"])
+            elif what == "remove":
+                conf.remove_column(doc, core.theme_column(table, holder["id"])["id"])
+            elif what == "add_theme":
+                like = None
+                if args.get("like"):
+                    like = _named(holder["rows"], args["like"], "theme", holder["name"])["id"]
+                made = conf.add_theme_row(doc, holder["id"], like)
+                if args.get("name"):
+                    conf.rename_theme_row(doc, holder["id"], made, args["name"])
+                if values:
+                    conf.set_cells(doc, [(made, c, v) for c, v in values.items()])
+                rows = core.theme(conf.load(doc), holder["id"])["rows"]
+                text = "Added the theme %r." % next(r["name"] for r in rows if r["id"] == made)
+            elif what == "set_theme":
+                conf.set_cells(doc, [(item["id"], c, v) for c, v in values.items()])
+            elif what == "rename_theme":
+                conf.rename_theme_row(doc, holder["id"], item["id"], args["name"])
+            elif what == "delete_theme":
+                conf.delete_theme_row(doc, holder["id"], item["id"])
+            elif what == "use":
+                row_id = _row(doc, args["configuration"])
+                conf.set_cell(doc, row_id, core.theme_column(table, holder["id"])["id"], item["id"])
+    except ValueError as exc:  # (core.ConfigurationError is one)
         raise UserError(str(exc))
     ctx.host.after_change(doc)
     return ctx.done(text, doc, before)

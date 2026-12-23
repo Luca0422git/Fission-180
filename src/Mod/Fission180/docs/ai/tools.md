@@ -2,7 +2,7 @@
 
 <!-- Generated from the tool catalogue (src/Mod/Fission180/fission180/ai/catalog) by tools/fission180/make_ai_docs.py: do not edit by hand. The unit test test_ai_docs_contract.py fails when this file and the catalogue differ. -->
 
-Fission 180 offers 242 tools to AI apps (through MCP, the built-in chat panel and the command line), listed here in the order tools/list gives them. All lengths are in millimetres (mm) and all angles in degrees. A length may also be given as a text with its unit, as a person types it ("1 1/2 in", "3/4 in", "38 mm"); a text without a unit is in the design's units (get_design: design_units). Every tool that changes the design is one undo step named "AI: ..."; errors come back as plain sentences. Each tool has a reference page (reference/<tool>.md: every argument, the answer, the errors and a complete example with its real answer); the resource fission180://tools has every schema as JSON.
+Fission 180 offers 243 tools to AI apps (through MCP, the built-in chat panel and the command line), listed here in the order tools/list gives them. All lengths are in millimetres (mm) and all angles in degrees. A length may also be given as a text with its unit, as a person types it ("1 1/2 in", "3/4 in", "38 mm"); a text without a unit is in the design's units (get_design: design_units). Every tool that changes the design is one undo step named "AI: ..."; errors come back as plain sentences. Each tool has a reference page (reference/<tool>.md: every argument, the answer, the errors and a complete example with its real answer); the resource fission180://tools has every schema as JSON.
 
 ## All tools
 
@@ -248,6 +248,7 @@ Fission 180 offers 242 tools to AI apps (through MCP, the built-in chat panel an
 | [`get_form`](fission180://docs/reference/get_form.md) | Look at a form | Form (free shapes) | (the FORM workspace's view) | read-only | nothing |
 | [`list_configurations`](fission180://docs/reference/list_configurations.md) | List configurations | Parameters | SOLID > CONFIGURE > Configuration Table | read-only | an open design |
 | [`edit_configurations`](fission180://docs/reference/edit_configurations.md) | Edit configurations | Parameters | SOLID > CONFIGURE > Create Configured Design, Configuration Table; browser > Switch Configuration | changes the design (one undo step) | an open design |
+| [`edit_theme_tables`](fission180://docs/reference/edit_theme_tables.md) | Edit theme tables | Parameters | SOLID > CONFIGURE > Configuration Table > right-click > Create Theme Table, Move to | changes the design (one undo step) | an open design |
 | [`export_configurations`](fission180://docs/reference/export_configurations.md) | Export configurations | Import and export | SOLID > CONFIGURE > Export Configurations | writes files | an open design |
 | [`run_steps`](fission180://docs/reference/run_steps.md) | Run several steps | Timeline (history) | Several commands in a row, as one Undo step | changes the design (one undo step) | nothing |
 
@@ -461,8 +462,9 @@ Fission 180 offers 242 tools to AI apps (through MCP, the built-in chat panel an
 - [`list_parameters`](fission180://docs/reference/list_parameters.md): List the design's parameters, as Change Parameters shows them: user parameters (name, formula, comment, value in mm or degrees; shown: what the person reads, for one in inches), parameters brought in by a Derive (read-only), and model parameters: every dimension in the design (each step's values and each sketch dimension: the step id, its label, its name when it is another (d7: a formula can use it), value, unit when it is not mm, and formula).
 - [`delete_parameter`](fission180://docs/reference/delete_parameter.md): Delete a user parameter.
 - [`set_model_parameter`](fission180://docs/reference/set_model_parameter.md): Change a model parameter: one value of a step (label as list_parameters shows it: "Distance", "Radius", "Set 1 Size", "Quantity"...) or a sketch dimension (its name or label).
-- [`list_configurations`](fission180://docs/reference/list_configurations.md): The variants (configurations) of the design: each one's name, whether it is the active one (the one the design shows now) and its values by column; the columns with their id, kind and name; and the components here that show a configuration of another design.
+- [`list_configurations`](fission180://docs/reference/list_configurations.md): The variants (configurations) of the design: each one's name, whether it is the active one (the one the design shows now) and its values by column; the columns with their id, kind and name; the theme tables (columns that change together) with their themes, each one's values and the configurations that use it; and the components here that show a configuration of another design.
 - [`edit_configurations`](fission180://docs/reference/edit_configurations.md): Make and change the variants of one design, kept in a table (Fusion's Configurations).
+- [`edit_theme_tables`](fission180://docs/reference/edit_theme_tables.md): A theme table holds columns of the configuration table that change together (a finish: colour and roughness; a size class: width, height and screw): its rows are themes, and each configuration names the theme it uses instead of every value.
 
 ## Import and export
 

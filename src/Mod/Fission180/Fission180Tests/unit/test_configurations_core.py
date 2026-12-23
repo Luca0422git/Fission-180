@@ -175,6 +175,19 @@ class Design(unittest.TestCase):
         for wrong in (None, {}, [], dict(t, active="r99"), dict(t, rows=[])):
             self.assertIsNone(core.check(wrong))
 
+    def test_a_newer_program_s_table_is_none(self):
+        """What it means cannot be known: it is left alone, not half understood."""
+        t = core.new_table("A")
+        self.assertIsNone(core.check(dict(t, version=core.VERSION + 1)))
+        t["columns"].append({"id": "c9", "kind": "thread", "object": "Hole"})
+        self.assertIsNone(core.check(t))
+
+    def test_a_column_named_twice_goes_into_a_theme_table_once(self):
+        t = core.new_table("A")
+        c = core.add_column(t, aspect("suppress", "Pad"), False)
+        made = core.make_theme(t, [c, c], "Two")
+        self.assertEqual([x["id"] for x in core.theme(t, made)["columns"]], [c])
+
 
 if __name__ == "__main__":
     unittest.main()

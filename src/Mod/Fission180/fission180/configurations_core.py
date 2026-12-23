@@ -323,7 +323,7 @@ def _new_theme(table, kind, name):
 def make_theme(table, column_ids, name="Custom Theme"):
     """The top table's columns `column_ids` moved into a new custom theme table. Every
     configuration keeps its values: configurations with the same values share a theme row."""
-    columns = [_movable(table, column_id) for column_id in column_ids]
+    columns = [_movable(table, column_id) for column_id in dict.fromkeys(column_ids)]
     if not columns:
         raise ConfigurationError("Pick one or more columns for the theme table.")
     name = check_name(table["themes"], free_name(table["themes"], name), what="theme table")
@@ -589,7 +589,11 @@ def copied(table):
 def check(table):
     """`table` read from a file, or None when it is not one this version can use."""
     try:
+        if table.get("version", VERSION) > VERSION:
+            return None  # (a newer Fission 180's: what it means cannot be known here)
         if not table["rows"] or _find(table["rows"], table["active"]) is None:
+            return None
+        if any(column["kind"] not in ASPECTS for _theme, column in places(table)):
             return None
         for column in table["columns"]:
             if column["kind"] == THEME:
@@ -597,5 +601,5 @@ def check(table):
         for item in table["rows"]:
             resolve(table, item["id"])
         return table
-    except (KeyError, TypeError, IndexError, ConfigurationError):
+    except (AttributeError, KeyError, TypeError, IndexError, ConfigurationError):
         return None

@@ -459,6 +459,18 @@ def remember_links(feature, tool, body=None):
         return {}
 
 
+def tool_of(feature):
+    """The key of LINKABLE for a step, or None."""
+    kind, type_id = getattr(feature, "Fission180Type", ""), getattr(feature, "TypeId", "")
+    if kind == "Shell" or type_id == "PartDesign::Thickness":
+        return "shell"
+    if kind == "Draft" or type_id == "PartDesign::Draft":
+        return "draft"
+    if kind in ("Rib", "Web"):
+        return "rib"
+    return "extrude" if hasattr(feature, "WallThickness") else None
+
+
 def _bodies_of(doc, component):
     return components.bodies_in(doc, component, recursive=component is not None)
 
