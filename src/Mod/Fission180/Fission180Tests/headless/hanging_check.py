@@ -210,7 +210,7 @@ class Hung:
             timeline_ops.recompute(self.doc)
             if joints.repair_references(self.doc):  # (joints_ui.Watch, a moment after a rebuild)
                 self.doc.recompute()
-            joints.lost_joints(self.doc)
+            joints.note_lost(self.doc)
             joints.follow_geometry(self.doc)
             if joints.needs_solve(self.doc):
                 joints.solve(self.doc)
