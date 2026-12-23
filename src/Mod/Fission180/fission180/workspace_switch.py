@@ -202,7 +202,7 @@ def _in_front(doc):
 
 
 _ENTERED = {}  # document name -> (workspace, the undo steps there were when it was entered)
-_MADE = {"New Drawing"}  # names of the undo steps made in a workspace in this session
+_MADE = {"New Drawing", "Push to 2D PCB"}  # names of the undo steps made in a workspace in this session
 
 
 def _follow_steps(workspace, on):

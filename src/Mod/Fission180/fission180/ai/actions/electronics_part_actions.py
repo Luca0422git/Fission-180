@@ -86,8 +86,12 @@ def _look(ctx, args):
         "symbols": [one.name for one in library.symbols[:MOST]], "footprints": [one.name for one in library.footprints[:MOST]],
         "of": {"symbols": len(library.symbols), "footprints": len(library.footprints)}, "license": license_, "source": source, "notes": notes,
     }
-    return json_result({k: v for k, v in out.items() if v}, "%s was only looked at%s." % (
-        os.path.basename(path), "" if license_ else "; it does not say its license: ask the person, never guess"))
+    said = "" if license_ else "; it does not say its license: ask the person, never guess"
+    if not license_ and lib_ops.stated(library):
+        out["licenses"] = lib_ops.stated(library)
+        said = "; its things state different licenses and keep them%s" % (
+            ": ask the person about the ones that state none" if "" in out["licenses"] else "")
+    return json_result({k: v for k, v in out.items() if v}, "%s was only looked at%s." % (os.path.basename(path), said))
 
 
 def _import(ctx, args):
