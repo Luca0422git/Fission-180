@@ -99,6 +99,9 @@ The two lists also have a place of their own in the same menu, as tables to look
   Click **Voltage Probe** and a net to see its curve. Resistors, capacitors, inductors, diodes, transistors and op-amps have a model
   built in. Chips such as the NE555 and the voltage regulators have none yet: the panel lists what it leaves out, and you can give a
   part a SPICE model from its maker.
+- **Tidy the drawing:** **MODIFY > Split** gives a wire a bend: click it and lay the bend where you want it. **Miter** cuts off a corner,
+  and a click on the slanted piece makes it square again. **Pin Swap** lets two pins of a part change places (click one, then the other):
+  the board follows, and the pins' names and numbers stay with them, so it is for pins that do the same job.
 - **Wider traces for one net:** right-click the net in the schematic, **Class**. The board takes it over.
 - **Title block:** click an empty place on the sheet; title, date and revision are in the Inspector. `${NAME}` stands for a variable of the
   project, as in KiCad.
