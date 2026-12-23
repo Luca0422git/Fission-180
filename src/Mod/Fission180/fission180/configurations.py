@@ -768,6 +768,11 @@ def _apply(doc, table, values):
             raise Error(str(exc))
     for column, value in by_kind.get("appearance", []):
         _set_look(doc, doc.getObject(column["object"]), value)
+    from . import joints
+
+    # (in this undo step, and before anybody reads the design: the hidden copy an export, an
+    # insert and a drawing are made from left a part where it was jointed in another row)
+    joints.after_rebuild(doc, now=True)
     if by_kind.get("visible"):
         # FreeCAD opens an undo step at the first change made in it, and without a window an eye
         # does not count as one: Undo gave the other row back and left the body hidden

@@ -74,6 +74,18 @@ class CellDelegate(QtWidgets.QStyledItemDelegate):
         super().setModelData(editor, model, index)
 
 
+def _style(text):
+    """A style sheet in the dark look's colours: theme gives it those of the look in use."""
+    from . import theme
+
+    return text.format(**theme.DARK)
+
+
+# (beside the last title was a white bar; an unticked box was black on black)
+HEADER_STYLE = "QHeaderView {{ background: {chrome}; border: none; }}"
+TICKS_STYLE = "QTreeView::indicator:unchecked {{ background: {check}; border: 1px solid {check_line}; }}"
+
+
 class Grid(QtWidgets.QTableWidget):
     """The top table, or one theme table: a row per configuration (theme), a column per
     aspect."""
@@ -90,6 +102,7 @@ class Grid(QtWidgets.QTableWidget):
         self.customContextMenuRequested.connect(self._cell_menu)
         header = self.horizontalHeader()
         header.setStretchLastSection(True)
+        header.setStyleSheet(_style(HEADER_STYLE))
         header.setContextMenuPolicy(QtCore.Qt.CustomContextMenu)
         header.customContextMenuRequested.connect(self._header_menu)
         # a column's title is dragged to its new place, a row by its name (Fusion moves both)
@@ -668,6 +681,7 @@ class ConfigureDialog(QtWidgets.QDialog):
         self.tree = QtWidgets.QTreeWidget()
         self.tree.setObjectName("Fission180ConfigureTree")
         self.tree.setHeaderHidden(True)
+        self.tree.setStyleSheet(_style(TICKS_STYLE))
         layout.addWidget(self.tree, 1)
         self.message = QtWidgets.QLabel("")
         self.message.setWordWrap(True)
@@ -806,6 +820,7 @@ class SelectDialog(QtWidgets.QDialog):
         self.list = QtWidgets.QTreeWidget()
         self.list.setObjectName("Fission180SelectConfigurationList")
         self.list.setRootIsDecorated(False)
+        self.list.setStyleSheet(_style(TICKS_STYLE + " " + HEADER_STYLE))
         layout.addWidget(self.list, 1)
         self.message = QtWidgets.QLabel("")
         self.message.setWordWrap(True)
@@ -970,7 +985,11 @@ class ExportConfigurationsDialog(SelectDialog):
             QtWidgets.QApplication.restoreOverrideCursor()
         if done["failed"]:
             self.message.setText(
-                "⚠ Not exported: %s" % "; ".join("%s: %s" % item for item in done["failed"])
+                "⚠ Not exported: %s"
+                % "; ".join(
+                    why if why.startswith(name) else "%s: %s" % (name, why)
+                    for name, why in done["failed"]
+                )
             )
             self._state()
             return
