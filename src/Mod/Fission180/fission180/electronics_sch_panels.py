@@ -3,7 +3,7 @@
 
 from . import electronics_draw as draw
 from . import electronics_sch_draw as sch_draw
-from . import warn
+from . import layout_items, warn
 from .compat import QtCore, QtGui, QtWidgets
 from .ecad import netlist, parts, sch_ops, textvars
 from .ecad import model as m
@@ -143,7 +143,7 @@ class PlacePanel(QtWidgets.QWidget):
         both = QtWidgets.QHBoxLayout()
         both.addWidget(self.symbol)
         both.addWidget(self.footprint)
-        over.addLayout(both, 1)
+        layout_items.add_layout(over, both, 1)
         over.addWidget(self.words)
         over.addWidget(self.button)
         self.part, self.instead = None, []
@@ -335,7 +335,7 @@ class InspectorPanel(QtWidgets.QScrollArea):
         self.form = QtWidgets.QFormLayout()
         self.form.setFieldGrowthPolicy(QtWidgets.QFormLayout.AllNonFixedFieldsGrow)
         self.form.setLabelAlignment(QtCore.Qt.AlignLeft)
-        over.addLayout(self.form)
+        layout_items.add_layout(over, self.form)
         self.over, self.rows = over, {}
 
     def _end(self):
@@ -818,7 +818,7 @@ class ErrorsPanel(QtWidgets.QWidget):
         top.addWidget(self.run)
         top.addWidget(self.keep)
         top.addStretch(1)
-        over.addLayout(top)
+        layout_items.add_layout(over, top)
         self.tree = QtWidgets.QTreeWidget()
         self.tree.setObjectName("Fission180ElecErrorList")
         self.tree.setHeaderHidden(True)
@@ -837,7 +837,7 @@ class ErrorsPanel(QtWidgets.QWidget):
         over.addWidget(self.fix)
         row.addWidget(self.approve)
         row.addWidget(self.disapprove)
-        over.addLayout(row)
+        layout_items.add_layout(over, row)
         self.words = _label("The check has not run yet.", quiet=True)
         over.addWidget(self.words)
         self.run.clicked.connect(lambda *_: self._run())
@@ -1255,10 +1255,9 @@ class Strip(QtWidgets.QFrame):
 
     def take(self, text):
         """As if the button `text` was clicked."""
-        for n in range(self.row.count()):
-            widget = self.row.itemAt(n).widget()
-            if isinstance(widget, QtWidgets.QPushButton) and widget.text() == text:
-                widget.click()
+        for button in self.findChildren(QtWidgets.QPushButton):
+            if self.row.indexOf(button) >= 0 and button.text() == text:
+                button.click()
                 return True
         return False
 

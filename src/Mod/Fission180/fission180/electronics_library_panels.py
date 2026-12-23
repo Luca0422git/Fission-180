@@ -4,7 +4,7 @@ windows. Rows to type in are electronics_pcb_panels.Row in an Inspector, as on t
 
 from . import electronics_library as library
 from . import electronics_library_draw as lib_draw
-from . import warn
+from . import layout_items, warn
 from .compat import QtCore, QtWidgets
 from .ecad import lib_ops
 from .ecad import model as m
@@ -90,7 +90,7 @@ class ListPanel(QtWidgets.QWidget):
         both = QtWidgets.QHBoxLayout()
         both.addWidget(self.symbol)
         both.addWidget(self.footprint)
-        over.addLayout(both, 1)
+        layout_items.add_layout(over, both, 1)
         over.addWidget(self.words)
         row = QtWidgets.QHBoxLayout()
         self.new = _button("New Part", "A part of your own: symbol, footprint, 3D model", page.new_component)
@@ -104,7 +104,7 @@ class ListPanel(QtWidgets.QWidget):
         self.more.setMenu(menu)
         for one in (self.new, self.edit, self.more):
             row.addWidget(one)
-        over.addLayout(row)
+        layout_items.add_layout(over, row)
         self._late = QtCore.QTimer(self)
         self._late.setSingleShot(True)
         self._late.setInterval(120)
@@ -256,7 +256,7 @@ class PartPanel(QtWidgets.QWidget):
         self.update_ = _button("Update Placed", "The ones that are placed become what the library has now", page.update_placed, "Update")
         row.addWidget(self.place)
         row.addWidget(self.update_)
-        over.addLayout(row)
+        layout_items.add_layout(over, row)
 
     def refresh(self):
         page, part = self.page, self.page.part
@@ -375,7 +375,7 @@ class PinsPanel(QtWidgets.QWidget):
         row.addWidget(_button("Paste Pins...", "A list from the data sheet or a spreadsheet: number, name, kind, side", lambda: PinsWindow(page).show_()))
         self.again = _button("Draw Box Again", "Every pin back to its place round the box; what you drew by hand stays", page.redraw_box)
         row.addWidget(self.again)
-        over.addLayout(row)
+        layout_items.add_layout(over, row)
         self.box = Inspector(page)
         over.addWidget(self.box, 2)
 
@@ -510,7 +510,7 @@ class PadsPanel(QtWidgets.QWidget):
         ]
         for n, one in enumerate(self.buttons):
             grid.addWidget(one, n // 2, n % 2)
-        over.addLayout(grid)
+        layout_items.add_layout(over, grid)
         self.box = Inspector(page)
         over.addWidget(self.box, 1)
 
@@ -608,7 +608,7 @@ class ModelPanel(QtWidgets.QWidget):
         ]
         for n, one in enumerate(self.buttons):
             grid.addWidget(one, n // 2, n % 2)
-        over.addLayout(grid)
+        layout_items.add_layout(over, grid)
         self.box = Inspector(page)
         over.addWidget(self.box, 1)
 
@@ -669,7 +669,7 @@ class ConnectPanel(QtWidgets.QWidget):
         self.by_name = _button("Connect by Name", "Every pin to the pad called as its number, or as its name", page.connect_by_name)
         row.addWidget(self.click)
         row.addWidget(self.by_name)
-        over.addLayout(row)
+        layout_items.add_layout(over, row)
 
     def refresh(self):
         page, part = self.page, self.page.part
@@ -791,7 +791,7 @@ class SpiceWindow(LibWindow):
         form.addRow("Pins", self.pins)
         form.addRow("Model", self.model)
         form.addRow("Model text", self.card)
-        self.over.addLayout(form, 1)
+        layout_items.add_layout(self.over, form, 1)
         self.over.addWidget(_label("R, C and L take the part's value and need no model.", quiet=True))
         self.finish()
         self.resize(460, 380)
@@ -868,7 +868,7 @@ class GeneratorWindow(LibWindow):
         self.ready.setObjectName("Fission180ElecLibPreset")
         form.addRow("Package", self.family)
         form.addRow("Ready-made", self.ready)
-        self.over.addLayout(form)
+        layout_items.add_layout(self.over, form)
         both = QtWidgets.QHBoxLayout()
         self.box = Inspector(self)
         self.box.setMinimumWidth(340)
@@ -876,7 +876,7 @@ class GeneratorWindow(LibWindow):
         self.picture.setMinimumWidth(260)
         both.addWidget(self.box, 1)
         both.addWidget(self.picture, 1)
-        self.over.addLayout(both, 1)
+        layout_items.add_layout(self.over, both, 1)
         self.finish()
         self.family.activated.connect(lambda *_: self._family())
         self.ready.activated.connect(lambda *_: self._ready())
@@ -976,7 +976,7 @@ class ImportWindow(LibWindow):
         self.source.setPlaceholderText("Who made it, where it is from")
         form.addRow("License", self.license)
         form.addRow("Source", self.source)
-        self.over.addLayout(form)
+        layout_items.add_layout(self.over, form)
         differ = "Some of them state their own: those keep it, this is for the others. " if lib_ops.says_different(opened) else ""
         self.over.addWidget(_label(differ + "Both are kept with the parts and shown. Left empty, the parts say that nobody said.", quiet=True))
         self.replace = QtWidgets.QCheckBox("Replace the ones of the same name that are here")
