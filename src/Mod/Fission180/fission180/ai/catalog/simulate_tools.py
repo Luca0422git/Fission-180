@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """AI tools for simulation (beta 3, builder sim-core): set up a study, solve it, read its results.
-Fusion's SIMULATION workspace (Static Stress, Modal Frequencies, Structural Buckling, Thermal and
-Thermal Stress studies, outline 7.18):
+Fusion's SIMULATION workspace (outline 7.18; the study types: study_kinds.py):
 create_study, add_constraint, add_load, local_mesh_control, set_study_material,
 study_settings, precheck_study, solve_study, study_results, delete_study. The work is in
 fission180/ai/actions/simulate_actions.py, on the same engine as the workspace

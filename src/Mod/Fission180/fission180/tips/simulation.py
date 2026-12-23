@@ -19,7 +19,7 @@ TIPS = {
             "Static Stress shows how a part bends and where it is stressed; Modal Frequencies how "
             "fast it vibrates; Structural Buckling how much load until it suddenly gives way; "
             "Thermal how hot it gets; Thermal Stress what heat does to it; Nonlinear Static Stress "
-            "follows parts that bend far, yield or are rubber. Greyed types are not there yet."
+            "follows parts that bend far, yield or are rubber. Greyed: not there yet."
         ),
         "steps": [
             "Click New Simulation Study.",

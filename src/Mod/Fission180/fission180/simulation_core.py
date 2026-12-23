@@ -2,7 +2,7 @@
 """Fusion's Simulation workspace, limited to the Static Stress study (outline 7.18): the rules,
 without FreeCAD and without Qt, so they are unit tested on their own.
 
-What lives here: the study types Fusion lists (only Static Stress is available in Fission 180),
+What lives here: the study types Fusion lists and which Fission 180 can solve,
 the study settings and their defaults, the kinds of constraints and loads with their options
 (checked and described in plain sentences), the mesh size rule, the units, the safety factor,
 result statistics, the colour scale of the results and its legend, and the pre-check (what is
