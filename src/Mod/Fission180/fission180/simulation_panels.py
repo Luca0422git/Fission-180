@@ -1376,6 +1376,10 @@ def edit_item(item):
     if not info.get("built"):
         commands.tell("%s is not in Fission 180 yet: suppress or delete it." % info["title"])
         return None
+    if info.get("family") == "molding":
+        from . import simulation_molding_ui
+
+        return simulation_molding_ui.open_locations(study, item)
     if data["category"] == "simplify":
         from . import simulation_simplify_ui
 

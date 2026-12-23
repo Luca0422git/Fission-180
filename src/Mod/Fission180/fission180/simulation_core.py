@@ -120,6 +120,14 @@ DEFAULT_SETTINGS = {
     "start_temperature": 20.0,
     "duration": 600.0,
     "moments": 20,
+    # Injection Molding (simulation_molding_core.py): 0 = Automatic, or the plastic's own
+    "molding": {
+        "injection_time": 0.0,  # s; Automatic: the time with the least pressure (Fusion's rule)
+        "melt_temperature": 0.0,  # °C
+        "mold_temperature": 0.0,  # °C
+        "max_pressure": 180.0,  # MPa the machine can give (the usual machine of Fusion's help)
+        "opening": "auto",  # the way the mold opens, for the clamp force: auto | x | y | z
+    },
     # Nonlinear Static Stress (simulation_nonlinear_core.py): Fusion's Number of Steps; how the loads
     # come on over them ("ramp", "unload" or "table": [[time 0..1, share of the load], ...])
     "steps": 10,
@@ -226,6 +234,9 @@ def settings(data=None):
         out["shake_direction"] = list(DEFAULT_SETTINGS["shake_direction"])
     out["duration"] = min(max(float(out["duration"]), 0.01), 1e9)
     out["moments"] = min(max(int(out["moments"]), 2), 100)
+    from . import simulation_molding_core  # (it imports this module)
+
+    out["molding"] = simulation_molding_core.clean(out["molding"])
     out["steps"] = min(max(int(out["steps"]), 1), 1000)
     out["step_intervals"] = min(max(int(out["step_intervals"]), 1), 100)
     out["event_intervals"] = min(max(int(out["event_intervals"]), 1), 100)
@@ -609,6 +620,15 @@ LOADS = {
         "options": {"magnitude": 10.0, "per_entity": False},
         "built": True,
     },
+    "injection_location": {
+        "title": "Injection Location",
+        "family": "molding",
+        "targets": TARGETS_ANY,
+        # where on the face or edge the plastic comes in: shares of its range ([u, v] or [u], so
+        # that it moves along when the face grows), None: its middle
+        "options": {"at": None},
+        "built": True,
+    },
 }
 
 
@@ -774,6 +794,13 @@ def check(category, kind, opts, picks, roles=None):
     opts = options(category, kind, opts)
     if info.get("family") == "thermal":
         return problems + _check_thermal(title, kind, opts, picks)
+    if info.get("family") == "molding":
+        if len(picks) > 1:
+            problems.append("%s is one place: make one for each." % title)
+        at = opts.get("at")
+        if at is not None and not (isinstance(at, (list, tuple)) and all(map(_number_ok, at))):
+            problems.append("%s needs a place on what was picked." % title)
+        return problems
     if category == "load":
         magnitude = opts.get("magnitude")
         if "magnitude" not in info["options"]:
@@ -1060,7 +1087,7 @@ def describe(category, kind, opts):
         return "%s %s" % (title, " and ".join(parts))
     if kind == "point_mass":
         return "%s %s kg" % (title, fmt(opts["mass"]))
-    if kind == "point_mass_auto":
+    if kind in ("point_mass_auto", "injection_location"):
         return title
     if kind == "applied_temperature":
         return "%s %s °C" % (title, fmt(opts["temperature"]))
@@ -1200,10 +1227,21 @@ HEAT_RESULTS = (
     ("heat_flux_z", "Heat Flux: Z", "kW/m²"),
     ("gradient", "Thermal Gradient", "°C/mm"),
 )
+MOLD_RESULTS = (
+    ("fill_time", "Fill Time", "s"),
+    ("fill_confidence", "Fill Confidence", "%"),
+    ("fill_pressure", "Injection Pressure", "MPa"),
+    ("solidified", "Solidified Plastic", "%"),
+    ("eject_time", "Time to Ejection Temperature", "s"),
+    ("weld_lines", "Weld Lines", "°"),
+    ("air_traps", "Air Traps", ""),
+    ("wall_thickness", "Wall Thickness", "mm"),
+)
 # Of the studies that follow a model step by step: how far the material has stretched for good
 STEP_RESULTS = (("plastic_strain", "Strain: Equivalent Plastic", ""),)
 # Of an Event Simulation besides
 EVENT_RESULTS = (("velocity", "Velocity", "mm/s"), ("acceleration", "Acceleration", "mm/s²"))
+_ALL_RESULTS = RESULTS + MODE_RESULTS + HEAT_RESULTS + MOLD_RESULTS + STEP_RESULTS + EVENT_RESULTS
 SAFETY_CAP = 15.0  # Fusion shows the safety factor capped at 15 (research 5.4)
 
 # Fusion's deformation scale (research 5.6): (key, name, multiple of "Adjusted"); Adjusted draws
@@ -1234,14 +1272,14 @@ def deformation_factor(key, max_displacement, diagonal):
 
 
 def result_title(key):
-    for k, title, _unit in RESULTS + MODE_RESULTS + HEAT_RESULTS + STEP_RESULTS + EVENT_RESULTS:
+    for k, title, _unit in _ALL_RESULTS:
         if k == key:
             return title
     return key
 
 
 def result_unit(key):
-    for k, _title, unit in RESULTS + MODE_RESULTS + HEAT_RESULTS + STEP_RESULTS + EVENT_RESULTS:
+    for k, _title, unit in _ALL_RESULTS:
         if k == key:
             return unit
     return ""
@@ -1331,6 +1369,8 @@ def scale_for(key, lo, hi):
     (red low), anything else from its min to its max (red high)."""
     if key == "safety":
         return 0.0, SAFETY_CAP, True
+    if key == "fill_confidence":  # (red: it may not fill there)
+        return 0.0, 100.0, True
     return lo, hi, False
 
 
@@ -2975,7 +3015,7 @@ def precheck(summary):
                 "%s wins." % (a, b, a),
             )
         )
-    if summary.get("order") == "linear" and bodies:
+    if summary.get("order") == "linear" and bodies and summary.get("type") != "injection_molding":
         # (measured: a cantilever bends 0.082 mm instead of 0.200 at the default size, 0.161
         # at 3 %; parabolic: 0.1995)
         out.append(

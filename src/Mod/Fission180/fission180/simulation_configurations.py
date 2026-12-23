@@ -414,10 +414,10 @@ def unit_words(doc):
 
 
 def _asked_unit(study):
-    """(family, unit) of what is asked of the study's type: only a temperature has one that
-    differs between designs."""
+    """(family, unit) of what is asked of the study's type: only a temperature and a pressure
+    have one that differs between designs."""
     family = core.COLUMNS[core.wish(kind_of(study))[0]][1]
-    if family == "temperature":
+    if family in ("temperature", "pressure"):
         return family, unit_words(study.Document).get(family)
     return None, "Hz" if family == "frequency" else ""
 

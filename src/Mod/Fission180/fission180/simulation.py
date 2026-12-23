@@ -94,6 +94,9 @@ HEAT_PROPS = {  # per node, of the studies that find temperatures (Â°C, kW/m2, Â
     "heat_flux_z": "Fission180HeatFluxZ",
     "gradient": "Fission180ThermalGradient",
 }
+HEAT_PROPS.update(  # (and what an Injection Molding study finds: "Fission180FillTime"...)
+    (key, "Fission180" + key.title().replace("_", "")) for key, _t, _u in core.MOLD_RESULTS
+)
 TYPE_PROP = "Fission180Type"
 GEOMETRY_TOL = 1e-3  # mm: a model face lies on a picked face when its points are this close
 
@@ -485,6 +488,10 @@ def create_study(doc, kind="static_stress", label=None, study_bodies=None):
     _save(obj, STUDY_PROP, {"type": kind, "settings": core.settings(), "materials": {}})
     if study_bodies:
         obj.SimBodies = list(study_bodies)
+    if kind == rules.MOLDING:
+        from . import simulation_molding
+
+        simulation_molding.begin(obj)
     _clean(obj)
     return obj
 
@@ -2020,8 +2027,8 @@ def _walls(shape, held):
 
 def _coarse_walls(study, found, kind, case):
     """The pre-check's sentences for bodies whose elements are too long for their walls."""
-    if kind == "thermal" or not found:
-        return []  # (heat goes through a wall right whatever its elements)
+    if kind in ("thermal", rules.MOLDING) or not found:
+        return []  # (heat and melt go through a wall right whatever its elements)
     opts = settings(study)["mesh"]
     shapes = {body.Name: simplify.shape_of(study, body) for body in found}
     whole = App.BoundBox()
@@ -6305,6 +6312,12 @@ class Results:
             return list(getattr(r, EVENT_PROPS[key]))
         if key in HEAT_PROPS:
             if HEAT_PROPS[key] not in r.PropertiesList:
+                if HEAT_PROPS["fill_time"] in r.PropertiesList:
+                    from . import simulation_molding
+
+                    found = simulation_molding.values(r, key)
+                    if found is not None:
+                        return found
                 raise SimulationError("These results have no %s." % core.result_title(key))
             return list(getattr(r, HEAT_PROPS[key]))
         if key == "heat_flux":

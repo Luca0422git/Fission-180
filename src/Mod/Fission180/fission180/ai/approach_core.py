@@ -1482,6 +1482,14 @@ def study_type(text):
     """The simulation study a request asks for, "" when it names none of its own: a vibration
     damper or a temperature sensor's holder is a part to make, "how does it vibrate" is not."""
     asked = has(text, *_STUDIED)
+    if has(text, "mou?ld ?flow", "mou?ld(?:ing)? fill\\w*", "fill (?:the|a|its) mou?ld", "weld lines?", "air traps?", "short shot",
+           "injection (?:pressure|locations?|time)") or (
+        asked and has(text, "injection mou?ld\\w*") and has(text, "simulat*", "stud(?:y|ies)", "fill*", "analys*", "analyz*")
+    ):  # fmt: skip
+        from .. import simulation_core
+
+        if simulation_core.study_type_available("injection_molding"):
+            return "injection_molding"
     heat = has(text, "thermal (?:study|analysis|simulation|behaviou?r|stress)", "heat transfer") or (
         asked and has(text, "thermal*", "temperatures?")
     )
@@ -1572,6 +1580,11 @@ _STUDY_GOALS = {  # study type: (goal, what the study finds, questions)
         "the temperatures, and the stress and movement they cause",
         ["material", "heat", "fixed_where", "safety"],
     ),
+    "injection_molding": (
+        "estimate how molten plastic fills it (Injection Molding)",
+        "whether it fills, the pressure, clamp force, weld lines and air traps: an estimate, say so",
+        ["material"],
+    ),
     nl.NONLINEAR: (
         "find out how it bends far, yields or stretches (Nonlinear Static Stress)",
         "every moment: how far it moves, its stress, the strain that stays, how far it could be followed",
@@ -1649,6 +1662,11 @@ def _route_strength(text, facts, target):
     goal, found, questions = _STUDY_GOALS[kind]
     steps = []
     notes = _study_notes(kind)
+    if kind == "injection_molding":
+        notes = [
+            "The fill is an estimate: a pressure is easily off by 30 %, and the runner, packing and "
+            "warping are left out. Say that with every number."
+        ]
     if studies:
         notes.append(
             "The design has %d stud%s already (%s): check it with precheck_study before making "
@@ -1676,6 +1694,13 @@ def _route_strength(text, facts, target):
         "modal": [held],
         "thermal": [heated],
         "thermal_stress": [heated, held],
+        "injection_molding": [
+            _step(
+                "add_load",
+                "where the melt comes in: near the middle, on a thick wall, on a side nobody sees",
+                {"kind": "injection_location"},
+            )
+        ],
     }.get(kind, [held, pushed])
     if kind == nl.QUASI:
         set_up = [
@@ -1703,11 +1728,20 @@ def _route_strength(text, facts, target):
             "the material the part is made of (its stiffness and "
             "yield strength set the safety factor)"
             if kind == "static_stress"
-            else "the material the part is made of",
+            else (
+                "abs, polypropylene or polystyrene: only their flow is known"
+                if kind == "injection_molding"
+                else "the material the part is made of"
+            ),
         ),
         *set_up,
         _step("precheck_study", "everything the solve needs, before the long part"),
-        _step("solve_study", "mesh and solve (CalculiX); the window waits meanwhile"),
+        _step(
+            "solve_study",
+            "mesh and estimate; the window waits meanwhile"
+            if kind == "injection_molding"
+            else "mesh and solve (CalculiX); the window waits meanwhile",
+        ),
         _step("study_results", found),
         _step(
             "study_probe",

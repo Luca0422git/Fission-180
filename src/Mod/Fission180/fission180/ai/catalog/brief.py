@@ -421,7 +421,8 @@ BRIEF = {
     "add_load": "Push on part of the model: force (N), pressure (MPa), moment (N mm), bearing "
     "(N, round faces), remote_force (N at point), remote_moment, hydrostatic. Several picks "
     "share a force unless per_entity. Heat: applied_temperature, heat_source (W), convection, "
-    "radiation, internal_heat.",
+    "radiation, internal_heat."
+    + study_kinds.when("injection_molding", " injection_location (point): where molten plastic comes in."),
     "local_mesh_control": "Finer mesh on picked faces, edges or bodies of a study.",
     "set_study_material": "Choose a body's material in one study only: steel, stainless, "
     "aluminium_6061, abs, pla, petg... or same_as_model; or as 3D-printed (infill, walls); how it yields"

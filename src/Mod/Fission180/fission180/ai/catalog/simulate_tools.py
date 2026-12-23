@@ -29,6 +29,9 @@ LOAD_KINDS = (
     "hydrostatic",
 ) + MASS_LOADS
 THERMAL_LOADS = ("applied_temperature", "heat_source", "convection", "radiation", "internal_heat")
+MOLDING = "injection_molding"
+# (what only a fill estimate has: offered once such a study can be made)
+MOLD_LOADS = ("injection_location",) if study_kinds.available(MOLDING) else ()
 STUDY_KINDS = study_kinds.kinds()  # (the types that can be solved: simulation_core.STUDY_TYPES)
 RESULT_KEYS = (
     "safety",
@@ -59,6 +62,20 @@ TYPE_KEYS = (  # (the results of the other study types)
     "heat_flux_y",
     "heat_flux_z",
     "gradient",
+)
+MOLD_KEYS = (
+    (
+        "fill_time",
+        "fill_confidence",
+        "fill_pressure",
+        "solidified",
+        "eject_time",
+        "weld_lines",
+        "air_traps",
+        "wall_thickness",
+    )
+    if study_kinds.available(MOLDING)
+    else ()
 )
 STEP_KEYS = ("plastic_strain",)  # (of the studies followed step by step)
 
@@ -91,6 +108,7 @@ def _time():
         "heat over time: the moment (s after the start) nearest to this; nonlinear_static: how far "
         "through its steps, 0 to 1"
         + study_kinds.when(nl.QUASI, "; quasi_static: in steps, 1.5 is half way through step 2")
+        + study_kinds.when(MOLDING, "; injection_molding: s after the start")
         + " (default: the one shown, at first the end)",
         minimum=0,
     )
@@ -226,8 +244,51 @@ def _extra_constraint(args, problems):
         problems.append("a prescribed displacement needs x, y or z (mm)")
 
 
+# study_settings molding: what may be given, and the most of it (0: automatic, the plastic's own)
+_MOLDING = {
+    "injection_time": 600,
+    "melt_temperature": 500,
+    "mold_temperature": 500,
+    "max_pressure": 500,
+}
+
+
+def _check_molding(opts, problems):
+    if not isinstance(opts, dict):
+        return
+    for key, value in opts.items():
+        if key == "opening":
+            if value not in ("auto", "x", "y", "z"):
+                problems.append("molding.opening is auto, x, y or z")
+        elif key not in _MOLDING:
+            problems.append(
+                "molding has no %s: it takes %s, opening" % (key, ", ".join(_MOLDING))
+            )
+        elif not kit.is_type(value, "number") or not 0 <= value <= _MOLDING[key]:
+            problems.append("molding.%s is a number from 0 to %d" % (key, _MOLDING[key]))
+        elif key == "max_pressure" and value < 1:
+            problems.append("molding.max_pressure is at least 1 MPa")
+
+
+def _extra_settings(args, problems):
+    _check_curve(args.get("load_curve"), "load_curve", problems, ("ramp", "unload"))
+    _check_molding(args.get("molding"), problems)
+
+
+def _extra_location(args, problems):
+    """An injection location: a point of the part, or the middle of what is picked."""
+    _extra_picks(args, problems)
+    if "point" not in args and not args.get("on"):
+        problems.append("an injection location needs point [x, y, z] (mm) or on (a pick)")
+    for key in ("magnitude", "vector", "direction", "limit", "flip", "per_entity", "options"):
+        if key in args:
+            problems.append("%s does not apply to an injection location" % key)
+
+
 def _extra_load(args, problems):
     kind = args.get("kind")
+    if kind in MOLD_LOADS:
+        return _extra_location(args, problems)
     thermal = kind in THERMAL_LOADS
     _extra_picks(args, problems, bodies_too=thermal or kind == "point_mass_auto")
     _check_curve(args.get("curve"), "curve", problems)
@@ -315,6 +376,11 @@ define(
         example({}, "a study of every body"),
         example({"label": "Bracket load", "bodies": ["Body"]}, "a study of one body"),
         example({"type": "modal"}, "at which frequencies it vibrates"),
+        *(
+            [example({"type": MOLDING, "bodies": ["Body"]}, "how a mold for it would fill")]
+            if MOLD_KEYS
+            else []
+        ),
         example({"copy_of": "Study 1 - Static Stress", "label": "In steel"}, "a copy to change"),
     ],
 )
@@ -453,12 +519,18 @@ define(
     "air 5 to 25, a fan 25 to 250, water 100 to 10000; ambient °C; faces, or a {body}: its whole outside but for the "
     "faces with a heat load of their own, also when it gets more faces later), radiation (options "
     "emissivity 0 to 1, ambient °C; faces or a {body}), internal_heat (magnitude W made inside a {body}). "
-    "Thermal takes only these. " + CURVE_HELP[0].upper() + CURVE_HELP[1:] + "; not for loads by mass.",
+    "Thermal takes only these. "
+    + study_kinds.when(
+        MOLDING,
+        "injection_location (injection_molding studies only): where the plastic comes in, the part's "
+        "nearest place to point (or on: the middle of a face or edge, a corner). ",
+    )
+    + CURVE_HELP[0].upper() + CURVE_HELP[1:] + "; not for loads by mass.",
     schema(
         {
             "study": _study(),
             "load_case": _load_case(),
-            "kind": enum(LOAD_KINDS + THERMAL_LOADS, "the kind of load"),
+            "kind": enum(LOAD_KINDS + THERMAL_LOADS + MOLD_LOADS, "the kind of load"),
             "on": _picks("where it pushes"),
             "magnitude": number(
                 "N (force, bearing, remote_force), MPa (pressure), N mm (moment, remote_moment), "
@@ -725,7 +797,9 @@ define(
     "thermal study finds how the temperatures change from the start on instead of where they end up (it "
     "then needs no way out for the heat; tens of seconds to minutes to solve); shake: a modal study also "
     "answers how far the held part swings, and its stress, at one frequency (a motor's turns a minute / "
-    "60); steps: a nonlinear_static study keeps its results at this many even moments (10; each is a part of "
+    "60); "
+    + study_kinds.when(MOLDING, "molding: an injection_molding study's Process Settings; ")
+    + "steps: a nonlinear_static study keeps its results at this many even moments (10; each is a part of "
     "the load, the solver takes smaller steps where it needs them); load_curve: how its loads come on over them: "
     "ramp (default), unload (on by half way, then off: what stays bent?) or a table [[time 0 to 1, share], ...] "
     "(below 0 pushes the other way); gravity follows it too. "
@@ -899,6 +973,16 @@ define(
                     "direction": dict(kit.vector3("holding: which way it shakes")),
                 },
             },
+            **(
+                {
+                    "molding": free_object(
+                        "injection_molding: injection_time s, melt_temperature and mold_temperature °C (0: "
+                        "automatic), max_pressure MPa of the machine (180), opening auto | x | y | z"
+                    )
+                }
+                if MOLD_LOADS
+                else {}
+            ),
             "heat_over_time": {
                 "type": ["object", "boolean"],
                 "description": "thermal: the temperatures over time, with what is given of these; "
@@ -923,9 +1007,7 @@ define(
             },
         }
     ),
-    extra=lambda args, problems: _check_curve(
-        args.get("load_curve"), "load_curve", problems, ("ramp", "unload")
-    ),
+    extra=_extra_settings,
     id_base="StudySettings",
     title_fn=lambda a: "AI: Study settings",
     examples=[
@@ -1069,7 +1151,12 @@ define(
     "the first place and all of it get to a temperature. "
     "Solved with shake, a modal study answers the swinging (shake, displacement and von_mises: the "
     "largest of a swing); mode shows one of its modes, at_hz other frequencies. "
-    "A nonlinear_static study answers every moment it kept (moments: how much of the load is on, the "
+    + study_kinds.when(
+        MOLDING,
+        "An injection_molding study answers molding, an estimate (say so; a pressure is easily off by 30 %): "
+        "whether it fills, time, pressure, clamp force, weight, cooling, weld lines and air traps with where. ",
+    )
+    +     "A nonlinear_static study answers every moment it kept (moments: how much of the load is on, the "
     "largest movement and stress, the permanent strain, the lowest safety factor, what the supports "
     "carry), followed_to (1: to the end; less: the solver could not follow it further, often because the "
     "part gave way there), yields_at, and the results at the moment at time (0 to 1 of the way; default "
@@ -1132,6 +1219,7 @@ PROBE_KEYS = (
     + ("contact_pressure",)
     + TYPE_KEYS
     + STEP_KEYS
+    + MOLD_KEYS
 )
 DEFORMATIONS = ("undeformed", "actual", "adjusted_half", "adjusted", "adjusted_2", "adjusted_5")
 

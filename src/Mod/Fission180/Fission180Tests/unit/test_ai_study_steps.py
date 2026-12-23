@@ -143,7 +143,7 @@ class WhichStudies(unittest.TestCase):
     def test_every_type_with_steps_has_its_words(self):
         rows = {row[0] for row in study_kinds.ROWS}
         self.assertLessEqual(set(nl.STEPPED), rows)
-        with switched_on(*nl.STEPPED):
+        with switched_on(*nl.STEPPED, "injection_molding"):
             self.assertEqual(set(study_kinds.kinds()), rows)
 
 
