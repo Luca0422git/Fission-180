@@ -1469,7 +1469,9 @@ def study_type(text):
         asked and has(text, "vibrat*")
     ):
         return "modal"
-    if has(text, "buckl(?:e|es|ed|ing)") and (asked or has(text, "buckling", "load*", "force*")):
+    if has(text, "buckl(?:e|es|ed|ing)") and (
+        asked or has(text, "buckling", "load*", "force*", "not buckle", "never buckle*", "kg", "kilos?", "newtons?")
+    ):
         return "buckling"
     return ""
 
@@ -2383,9 +2385,6 @@ def _route_inspect(text, facts, target):
 
 
 UNAVAILABLE = (
-    (("photoreal*", "realistic render*", "ray trac*", "render workspace"),
-     "Fission 180 has no photorealistic RENDER workspace: render gives a shaded picture of the "
-     "view."),
     (("generative design", "topology optimi*"), "Fission 180 has no generative design or "
      "topology optimisation: a Static Stress study shows where material is needed."),
     (("drop test", "impact", "fatigue", "nonlinear", "cfd", "airflow", "fluid*"),
@@ -2826,6 +2825,129 @@ def _detect(text, facts, target):
     return found
 
 
+# -- what the newer tools do, beside the part itself ----------------------------------------------
+_BY_CODE = re.compile(
+    r"(?<![a-z])(?:by|as|in|with|from|through|using) (?:a |an |some |its )?(?!qr|bar|colou?r|zip|g )(?:\w+ )?"
+    r"(?:code|program|script|formulas?|equation)(?![a-z])|(?<![a-z])(?:parametric|openscad) (?:code|script)"
+)
+_MANY = r"(?:two|three|four|five|six|seven|eight|nine|ten|several|\d+)"
+_VARIANTS = re.compile(
+    r"(?<![a-z])(?:configurations?|variants?|"
+    r"(?:in|as) " + _MANY + r" (?:\w+ )?(?:sizes|lengths|widths|heights|diameters|thicknesses|colou?rs)|"
+    + _MANY + r" (?:\w+ )?versions|small medium and large|s m (?:and )?l|"
+    r"with (?:\d+ ?,? ){2,}(?:and |or )\d+ (?!mm|cm|x\b|in\b|deg)[a-z]+s)(?![a-z])"
+)
+_LATTICE = ("lattice*", "gyroid*", "schwarz", "honeycomb (?:inside|infill|core)", "octet", "infill")
+_PHOTO = re.compile(
+    r"(?<![a-z])(?:photoreal\w*|realistic render\w*|ray trac\w*|render workspace|rendering of|"
+    r"render(?:ed)? (?:picture|image|photo)|(?:picture|image) (?:like|as) a photo|product (?:photo|picture|shot)|"
+    r"(?:nice|good|beautiful|pretty|real) (?:photo|picture|image|render\w*)|(?:photo|picture|image) of it)(?![a-z])"
+)
+# a study, a drawing and a STEP need the solid part, so the lattice comes after them
+_IN_TURN = ("coded", "variants", "cnc", "strength", "drawing", "files", "animation", "lattice", "print", "picture")
+
+
+def _beside(found, text, facts):
+    """The goals of `found` with those a request names beside its part: made by a program, in several
+    sizes, filled with a lattice, a photo of it, no buckling. (Planned as if nobody had said it: "a drone arm with a
+    gyroid inside, in three lengths" came out as a sketch, an extrude and a drawing, 2026-12-23.)"""
+    names = [g[0] for g in found]
+    more = []
+    if _BY_CODE.search(text) and "fix" not in names:
+        more.append(("coded", "words for a part by a program"))
+    if _VARIANTS.search(text):
+        more.append(("variants", "words for variants of one design"))
+    if has(text, *_LATTICE):
+        more.append(("lattice", "lattice words"))
+        if "print" not in names and has(text, "3mf", "printer", "3d print*"):
+            more.append(("print", "3D printing words"))
+    if _PHOTO.search(text) and not _FROM_SOURCE.search(text):
+        more.append(("picture", "words for a photo-like picture"))
+    if study_type(text) == "buckling" and "strength" not in names:
+        more.append(("strength", "it must not buckle"))
+    if not more:
+        return found
+    if ("coded", "words for a part by a program") in more:
+        found = [g for g in found if g[0] != "new_part"]  # (the program is the part)
+    rank = {goal: i + 1 for i, goal in enumerate(_IN_TURN)}
+    return sorted(found + more, key=lambda g: rank.get(g[0], 0))
+
+
+def _route_coded(text, facts, target):
+    part = not _HAS_A_PART(facts) and not has(text, "enclosure", "box", "case", "housing", "cover", "lid")
+    steps = _new_design_step(facts) if part else []
+    steps += [
+        _step("get_help", "the program's language, once, before the first program", {"topic": "code"}),
+        _step("code_part", "the program; param(...) for each value that changes later" + (
+            "" if part else "; operation cut or join puts it into the part"), None if part else {"operation": "cut"}),
+        _step("check_design", "valid solids, no failed step"),
+    ]
+    return {
+        "goal": "a part made by a short program" if part else "the pattern made by a short program",
+        "workspace": "design",
+        "steps": steps,
+        "questions": [],
+        "avoid": ["A program for the whole of an ordinary part: sketches are easier to change. Code is for rules: "
+                  "rows, rings, formulas."],
+        "notes": ["Another number for a program's param: code_part with step and values (no new program)."],
+    }
+
+
+def _HAS_A_PART(facts):
+    return bool((facts or {}).get("solids"))
+
+
+def _route_variants(text, facts, target):
+    return {
+        "goal": "variants of one design (configurations)",
+        "workspace": "design",
+        "steps": [
+            _step("edit_configurations", "the table in one call: the design as it is becomes the first variant, called "
+                  "name; columns are what differs (a parameter, a step's size, suppress...)",
+                  {"action": "create", "columns": [{"kind": "parameter", "target": "length"}]}),
+            _step("edit_configurations", "each other variant with its values (several in one run_steps)",
+                  {"action": "add"}),
+            _step("export_configurations", "a file of every variant in one call", when="when files are wanted"),
+        ],
+        "questions": [],
+        "avoid": ["A design for each size: one design with a table changes in one place."],
+        "notes": ["Check each variant once: edit_configurations activate, then what its answer says."],
+    }
+
+
+def _route_lattice(text, facts, target):
+    return {
+        "goal": "a lattice inside the part (Volumetric Lattice)",
+        "workspace": "design",
+        "steps": [
+            _step("lattice", "after every fillet and hole; solidity in percent or thickness, a skin of 0.8 to 1.6 mm"
+                  + (", open_faces to look into it" if has(text, "look into", "see (?:into|inside)*", "open") else "")),
+        ],
+        "questions": [],
+        "avoid": ["convert_mesh of a lattice: thousands of faces."],
+        "notes": [
+            "The lattice comes last: it makes a mesh body, and a study, a drawing and a STEP file need the solid "
+            "part. Do those first, or suppress_step the lattice for them. In a design with configurations: a "
+            "column of kind suppress for the lattice and one variant without it, for the drawing and the STEP.",
+            "A study is of the solid part: with the lattice it is lighter and less stiff.",
+        ],
+    }
+
+
+def _route_picture(text, facts, target):
+    return {
+        "goal": "a picture like a photo (RENDER workspace)",
+        "workspace": "render",
+        "steps": [
+            _step("appearance", "what each body is made of to the eye", when="when the material's own look is not enough"),
+            _step("scene_settings", "light, background, floor", when="when the studio light is not what is wanted"),
+            _step("render_picture", "the picture file; draft first, to see whether the view is right", {"quality": "draft"}),
+        ],
+        "questions": [],
+        "avoid": [],
+    }
+
+
 def _handed_over(found, text, facts):
     """The goals of a request for papers and files: no goal that would build something."""
     if not _hands_over(text, facts):
@@ -2863,6 +2985,10 @@ _ROUTES = {
     "files": _route_files,
     "animation": _route_animation,
     "inspect": _route_inspect,
+    "coded": _route_coded,
+    "variants": _route_variants,
+    "lattice": _route_lattice,
+    "picture": _route_picture,
 }
 ORDER = tuple(_ROUTES)
 GOAL_IDS = ORDER + ("single",)
@@ -2937,7 +3063,7 @@ def plan(request, facts=None, target=None, tools=None):
     """The approach for a request (module docstring). Never raises for odd input."""
     facts = dict(facts or {}, inches=in_inches(request))
     text = normalise(request)
-    goals = _handed_over(_detect(text, facts, target), text, facts)
+    goals = _beside(_handed_over(_detect(text, facts, target), text, facts), text, facts)
     parts = []
     notes = []
     for goal, _why in goals:
@@ -3078,7 +3204,7 @@ def plan(request, facts=None, target=None, tools=None):
 _NEEDS_A_DESIGN = ("fix", "mesh_to_solid", "editable", "edit", "single", "print", "cnc", "drawing",
                    "animation", "inspect", "strength")  # fmt: skip
 NOT_OPEN = "No design is open: open_design (or import_file) first, if this is about a file."
-_BUILDS = ("new_part", "outline", "plastic", "sheet", "assembly", "edit", "wish")
+_BUILDS = ("new_part", "coded", "outline", "plastic", "sheet", "assembly", "edit", "wish")
 TOGETHER = (
     "Send the steps you already know together: run_steps takes several tool calls in one call "
     "(one answer, one Undo; it says which step failed)."

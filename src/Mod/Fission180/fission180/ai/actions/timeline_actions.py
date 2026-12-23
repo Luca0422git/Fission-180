@@ -747,6 +747,30 @@ def _redefine_sketch_plane(ctx, sketch, plane, offset=0.0):
 MOVES_IT = " (edit_step offset moves it)"
 
 
+def _by_its_tool(ctx, obj, changes):
+    """A Code step's values and a lattice's sizes set by edit_step: done by the tool that made the
+    step, when that takes them as they are given (else None: the refusal names the tool)."""
+    from ... import code_step, mesh
+    from .. import catalog
+
+    if code_step.is_code(obj):
+        from .code_actions import code_part
+
+        own = ("code", "operation", "body", "name", "values")
+        given = {k: v for k, v in changes.items() if k in own}
+        values = dict(given.pop("values", None) or {}, **{k: v for k, v in changes.items() if k not in own})
+        return code_part(ctx, dict(given, step=obj.Name, **({"values": values} if values else {})))
+    if mesh.kind(obj) == "Lattice":
+        from .lattice_actions import lattice
+
+        given = {str(k).strip().lower().replace(" ", "_"): v for k, v in changes.items()}
+        given = {"skin" if k == "skin_thickness" else k: v for k, v in given.items()}
+        given["lattice"] = obj.Name
+        if not catalog.validate("lattice", given):
+            return lattice(ctx, given)
+    return None
+
+
 @action("edit_step")
 def edit_step(ctx, args):
     from ... import flatpattern, joints
@@ -764,6 +788,10 @@ def edit_step(ctx, args):
         return edit_joint(ctx, obj, changes)
     if flatpattern.is_flat_pattern(obj) and not others:
         return edit_flat(ctx, obj, changes)
+    if changes and not others:
+        done = _by_its_tool(ctx, obj, changes)
+        if done is not None:
+            return done
     if step_kind(obj) == "sketch" and changes and set(changes) <= {"plane", "offset"}:
         plane = changes.get("plane") or where_words.own_plane(obj)
         if plane:

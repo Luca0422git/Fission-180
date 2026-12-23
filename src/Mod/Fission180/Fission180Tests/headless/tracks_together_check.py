@@ -91,6 +91,9 @@ def check_lattice_off():
     _print(there() == ["Block"], "redo: %s" % there())
     must("suppress_step", step=step.Name, suppress=False)
     _print(there() == ["Light"], "on again: %s" % there())
+    must("edit_step", step=step.Name, set={"Solidity": 30})
+    _print(step.Solidity == 30, "edit_step changes it, by the names get_step shows")
+    must("undo")
 
     # a table: two lengths with the lattice, one row of the solid part
     must("edit_configurations", action="create", name="40",
@@ -174,6 +177,10 @@ def check_fins():
         low, high = temperatures()
         _print(low < hottest(n) and abs(high - hottest(n)) < 0.05 * (hottest(n) - 20),
                "%d fins: %.2f to %.2f degrees, by hand %.2f" % (n, low, high, hottest(n)))
+    must("edit_step", step="Code1", set={"fins": 4})
+    _print(near(App.ActiveDocument.getObject("Body").Shape.Volume, 60 * 50 * 5 + 4 * 1.5 * 50 * 25),
+           "edit_step changes a program's value")
+    must("undo")
     # the faces picked one by one: those that come later are not in it, and it says so
     must("edit_configurations", action="activate", configuration="9")
     must("create_study", type="thermal")
