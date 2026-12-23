@@ -298,7 +298,8 @@ def _ask(kicad, program, line, source, copied_in, libraries, timeout):
             else:
                 shutil.copy(path, box / "out")
         # The time counts from when it has its place, not while it waits for one.
-        command = [*_in_line(), "timeout", str(timeout), "unshare", "--mount", "--net"]
+        turn = ["nice", "-n", "10"] if line == ["version"] else _in_line()
+        command = [*turn, "timeout", str(timeout), "unshare", "--mount", "--net"]
         if os.getuid() != 0:
             command.append("--map-root-user")
         command += ["sh", "-c", _BOX, "sh", program] + line
