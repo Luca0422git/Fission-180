@@ -178,6 +178,84 @@ def parameter():
     )
 
 
+def _lettered(text):
+    """A plate with the text raised 1 mm on it."""
+    plate()
+    call("create_sketch", plane="XY", offset=10, geometry=[], name="Lettering")
+    sketch = [o for o in App.ActiveDocument.Objects if o.Label == "Lettering"][-1].Name
+    call("sketch_text", sketch=sketch, text=text, height=20, corner=[10, 5], font="DejaVu Sans")
+    call("extrude", profile=sketch, distance=1, operation="join")
+
+
+def text_parameter():
+    """A parameter that holds a text: the letter raised on the plate, another in each row."""
+    sizes = {}
+    for letter in ("S", "L"):
+        new("Letter %s" % letter)
+        _lettered("'%s'" % letter)
+        sizes[letter] = volume()
+        App.closeDocument(App.ActiveDocument.Name)
+    check(PLATE < sizes["L"] != sizes["S"] > PLATE, "text: letters of another size", sizes)
+    new("Lettered")
+    call("set_parameter", name="Size", value="'S'", unit="text")
+    _lettered("Size")
+    column = {"kind": "parameter", "target": "Size"}
+    aspect("text", column, "'S'", "'L'", volume, sizes["S"], sizes["L"])
+
+
+def text_formulas():
+    """A text made of another one and of a size: a drawing's table spells it out for each row, a
+    renamed parameter is followed, one that is used is not deleted, nonsense is refused."""
+    new("Words")
+    call("set_parameter", name="Size", value="'S'", unit="text")
+    call("set_parameter", name="width", value="60 mm")
+    call("set_parameter", name="plate", value="'Plate ' + Size", unit="text")
+    plate("width")
+    edit("create")
+    edit("add_columns", columns=[{"kind": "parameter", "target": n} for n in ("width", "Size", "plate")])
+    edit("add", name="Large", values={"width": 90, "Size": "'it\\'s L'"})
+    edit("add", name="Sized", values={"width": 90, "plate": "'Size ' + width + ' mm'"})
+    doc = App.ActiveDocument
+
+    def told(name):
+        data = conf.load(doc)
+        found = {c["name"]: c for _t, c in conf.core.places(data) if c["kind"] == "parameter"}
+        row = [r["id"] for r in data["rows"] if r["name"] == name][0]
+        return conf.cell_words(doc, data, row, found["plate"])
+
+    def all_told(what):
+        got = [told(n) for n in ("Words", "Large", "Sized")]
+        check(got == ["Plate S", "Plate it's L", "Size 90 mm"], "text, %s" % what, got)
+
+    all_told("told in the original")
+    edit("activate", configuration="Large")
+    all_told("told in Large")
+    from fission180 import parameters_text
+
+    check(parameters_text.value(doc, "plate") == "Plate it's L", "text, Large is the design")
+    call("rename", target="width", name="s")
+    edit("activate", configuration="Sized")
+    all_told("width renamed to s")
+    check(parameters_text.value(doc, "plate") == "Size 90 mm", "text, Sized is the design")
+    # a foot mark in a size opens no text: the parameter after it is found and followed
+    call("set_parameter", name="more", value="5 mm")
+    edit("set", configuration="Sized", values={"s": "0.25' + more"})
+    check(told("Sized") == "Size 81.2 mm", "text, 0.25' + more", told("Sized"))
+    call("rename", target="more", name="extra")
+    edit("activate", configuration="Words")
+    check(told("Sized") == "Size 81.2 mm", "text, 0.25' + extra", told("Sized"))
+    refused("used by", "text: extra is used after a foot mark", "delete_parameter", name="extra")
+    edit("activate", configuration="Sized")
+    check(parameters_text.value(doc, "plate") == "Size 81.2 mm", "text, Sized is 81.2 mm wide")
+    edit("set", configuration="Sized", values={"s": 90})
+    edit("activate", configuration="Words")
+    for name in ("s", "Size"):
+        refused("used by", "text: %s is used" % name, "delete_parameter", name=name)
+    refused("cannot be worked out from itself", "text, round in a circle", "edit_configurations",
+            action="set", configuration="Large", values={"Size": "'x' + plate"})  # fmt: skip
+    all_told("after what was refused")
+
+
 def step_size():
     new("Size")
     step = plate()
@@ -486,6 +564,8 @@ def theme_tables():
 def steps():
     return (
         parameter,
+        text_parameter,
+        text_formulas,
         step_size,
         suppress,
         visibility,

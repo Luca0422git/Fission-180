@@ -215,8 +215,34 @@ def drawing():
     # Long cannot be built any more: the view keeps what it shows, and follows again once it can
     conf.set_cell(doc, ids["Long"], _column(doc, "corner"), "35 mm")
     check(wide(chosen) == 90, "it broke: the view keeps its last state", wide(chosen))
+    check("Long cannot be built" in chosen.Caption, "and it is written under it", chosen.Caption)
+    check(live.Caption == "", "not under the other view", live.Caption)
     conf.set_values(doc, ids["Long"], {_column(doc, "corner"): "2 mm", _column(doc, "width"): "80 mm"})
     check(wide(chosen) == 80, "put right: it follows again", wide(chosen))
+    check(chosen.Caption == "", "and nothing under it", chosen.Caption)
+    # its row is deleted: the same, until Undo brings it back
+    conf.delete_rows(doc, [ids["Long"]])
+    check(wide(chosen) == 80, "deleted: the view keeps what it shows", wide(chosen))
+    check("was deleted" in chosen.Caption, "and it is written under it", chosen.Caption)
+    m.call("undo")
+    check((wide(chosen), chosen.Caption) == (80, ""), "undone", (wide(chosen), chosen.Caption))
+    # a view of the active one is the design as it stands: said when that breaks
+    conf.activate(doc, ids["Long"])
+    check((wide(live), wide(chosen), chosen.Caption) == (80, 80, ""), "Long is active", chosen.Caption)
+    conf.set_values(doc, ids["Bad"], {_column(doc, "width"): "70 mm"})
+    conf.activate(doc, ids["Bad"])
+    try:
+        dc.set_configuration(chosen, ids["Bad"])
+        check(False, "a view of Bad, the active one: not refused")
+    except dr.DrawingError as exc:
+        check("Fillet" in str(exc), "a view of Bad is refused when it is active too", exc)
+    check((wide(chosen), chosen.Caption) == (80, ""), "still Long", (wide(chosen), chosen.Caption))
+    conf.set_cell(doc, ids["Bad"], _column(doc, "corner"), "2 mm")
+    dc.set_configuration(chosen, ids["Bad"])
+    check((wide(chosen), chosen.Caption) == (70, ""), "Bad put right", (wide(chosen), chosen.Caption))
+    dc.set_configuration(chosen, "")
+    conf.activate(doc, ids["Drawn"])
+    check((wide(chosen), chosen.Caption) == (60, ""), "the design as it is", (wide(chosen), chosen.Caption))
 
 
 def inserted():

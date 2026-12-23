@@ -6,6 +6,7 @@ import unittest
 
 from fission180 import configurations_core as core
 from fission180.parameters_core import _replace
+from fission180.parameters_text import replace_names
 
 
 def aspect(kind, name):
@@ -161,6 +162,17 @@ class Design(unittest.TestCase):
         self.assertEqual(core.resolve(t, t["active"])[h], "width * 2 + wide")
         self.assertEqual(core.uses_parameter(t, "width", _replace), ["A"])
         self.assertEqual(core.uses_parameter(t, "w", _replace), [])
+
+    def test_a_renamed_parameter_is_followed_in_texts(self):
+        t = core.new_table("A")
+        # (a foot mark opens no text: 5' + w; an escaped quote does not end one)
+        size = core.add_column(t, aspect("parameter", "long"), "5' + w")
+        words = core.add_column(t, aspect("parameter", "label"), "'it\\'s w ' + w")
+        core.rename_parameter(t, "w", "width", replace_names, {"label"})
+        self.assertEqual(core.resolve(t, t["active"])[size], "5' + width")
+        self.assertEqual(core.resolve(t, t["active"])[words], "'it\\'s w ' + width")
+        self.assertEqual(core.uses_parameter(t, "width", replace_names, {"label"}), ["A"])
+        self.assertEqual(core.uses_parameter(t, "s", replace_names, {"label"}), [])
 
     def test_columns_of_gone_things_go(self):
         t = core.new_table("A")

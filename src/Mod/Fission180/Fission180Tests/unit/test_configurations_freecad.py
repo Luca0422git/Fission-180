@@ -48,7 +48,7 @@ class Configurations(_Check, unittest.TestCase):
 
 @unittest.skipUnless(_command(), "FreeCAD not given (FISSION180_FC_CMD)")
 class ConfigurationsMatrix(_Check, unittest.TestCase):
-    module, words, least = "configurations_matrix_check", "configurations matrix", 320
+    module, words, least = "configurations_matrix_check", "configurations matrix", 345
 
 
 @unittest.skipUnless(_command(), "FreeCAD not given (FISSION180_FC_CMD)")

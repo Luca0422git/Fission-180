@@ -2082,8 +2082,22 @@ def apply_caption(view):
     want = view_label(view) if label_shown(view) else ""
     if _get(view, CUT_OFF, False):
         want = "%s (cut line off the part)" % view_label(view)
+    wrong = _wrong_configuration(view)
+    if wrong:
+        want = "%s (%s)" % (view_label(view), wrong)
     if _get(view, "Caption", None) != want:
         view.Caption = want
+
+
+def _wrong_configuration(view):
+    """Why a view of a configuration does not show what the table says now, or ""."""
+    try:
+        from . import drawing_configuration
+
+        return drawing_configuration.wrong_words(view)
+    except Exception as exc:
+        warn("caption of %s: %s" % (view.Label, exc))
+        return ""
 
 
 def section_line_of(section):

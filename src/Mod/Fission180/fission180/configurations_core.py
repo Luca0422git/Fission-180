@@ -555,9 +555,10 @@ def drop_gone(table, exists):
     return gone
 
 
-def rename_parameter(table, old, new, replace):
+def rename_parameter(table, old, new, replace, texts=()):
     """A parameter is called `new` now: its column and every formula follow.
-    replace(text, fn): parameters_core._replace."""
+    replace(text, fn): parameters_core._replace; replace(text, fn, True) for a cell of a
+    parameter that holds a text, one of `texts` (their names now)."""
     for holder, column in places(table):
         if column["kind"] == "parameter" and column["name"] == old:
             column["name"] = column["label"] = new
@@ -565,18 +566,22 @@ def rename_parameter(table, old, new, replace):
             for item in (holder or table)["rows"]:
                 text = item["cells"].get(column["id"])
                 if isinstance(text, str):
-                    item["cells"][column["id"]] = replace(text, lambda w: new if w == old else w)
+                    swap = lambda w: new if w == old else w
+                    words = (True,) if column.get("name") in texts else ()
+                    item["cells"][column["id"]] = replace(text, swap, *words)
 
 
-def uses_parameter(table, name, replace):
-    """Names of the configurations (or themes) with a formula that names the parameter."""
+def uses_parameter(table, name, replace, texts=()):
+    """Names of the configurations (or themes) with a formula that names the parameter
+    (replace, texts: as in rename_parameter)."""
     found = []
     for holder, column in places(table):
         if column["kind"] not in ("parameter", "model"):
             continue
         for item in (holder or table)["rows"]:
             seen = []
-            replace(str(item["cells"].get(column["id"]) or ""), lambda w: seen.append(w) or w)
+            words = (True,) if column.get("name") in texts else ()
+            replace(str(item["cells"].get(column["id"]) or ""), lambda w: seen.append(w) or w, *words)
             if name in seen and item["name"] not in found:
                 found.append(item["name"])
     return found

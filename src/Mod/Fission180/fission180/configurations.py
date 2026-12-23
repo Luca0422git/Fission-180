@@ -22,7 +22,7 @@ import FreeCAD as App
 
 from . import appearance, bodies, body_visibility, components, log, material, parameters
 from . import configurations_core as core
-from . import parameters_core, primitive_sizes, timeline_ops, warn
+from . import parameters_core, parameters_text, primitive_sizes, text_core, timeline_ops, warn
 
 STORE = "Fission180Configurations"  # the hidden object's name (saved in designs: keep it)
 Error = core.ConfigurationError
@@ -396,6 +396,8 @@ def read_live(doc, column, kept=None, along=()):
     """What the design has for `column`; `kept`: the cell's text, given back when it is the
     same value. None: it cannot be told now (the cell stays)."""
     kind = column["kind"]
+    if _is_text(doc, column):
+        return parameters_text.source(doc, column["name"])
     if kind == "parameter":
         prop = parameters_core.prop_name(column["name"])
         obj = parameters.container(doc)
@@ -436,6 +438,11 @@ def read_live(doc, column, kept=None, along=()):
         return now[0]
     look = appearance.get(obj)["body"]
     return look["key"] if look else ""
+
+
+def _is_text(doc, column):
+    """A column of a parameter that holds a text (Unit "Text": 'Rev ' + Version)."""
+    return column["kind"] == "parameter" and parameters_text.is_text(doc, column["name"])
 
 
 def _size_text(doc, obj, path, kept, user=None):
@@ -504,6 +511,11 @@ _BARE = re.compile(r"^[-+]?[\d.,\s]+$")
 def checked_value(doc, column, value):
     """`value` as the cell keeps it, or Error with the reason."""
     kind = column["kind"]
+    if _is_text(doc, column):
+        try:
+            return parameters_text.read(doc, value, column["name"])[0]
+        except parameters_core.ParameterError as exc:
+            raise Error(str(exc))
     if kind in ("parameter", "model"):
         text = str(value if value is not None else "").strip()
         if not text:
@@ -603,6 +615,11 @@ def cell_words(doc, table, row_id, column):
     """A configuration's value as a drawing's table says it: a formula worked out with that
     configuration's own values ("width / 2" is "15 mm" where width is 30 mm)."""
     value = core.resolve(table, row_id).get(column["id"])
+    if _is_text(doc, column):
+        try:
+            return text_core.evaluate(value, _texts_of(doc, table, row_id, (column["name"],)))
+        except text_core.TextError:
+            return str(value)
     if column["kind"] not in ("parameter", "model") or parameters.is_plain_number(str(value)):
         return value_words(doc, column, value)
     try:
@@ -620,6 +637,36 @@ def cell_words(doc, table, row_id, column):
         return number_text(got.value, unit)
     except Exception:
         return str(value)
+
+
+def _texts_of(doc, table, row_id, _open=()):
+    """parameters_text.lookup with the values of configuration `row_id`."""
+    now = parameters_text.lookup(doc)
+    given = {
+        c["name"]: core.resolve(table, row_id)[c["id"]]
+        for _t, c in core.places(table)
+        if c["kind"] == "parameter"
+    }
+
+    def find(name):
+        short = name.split("Parameters.", 1)[-1]
+        if parameters_text.is_text(doc, short):
+            if short in _open:
+                raise text_core.TextError("'%s' cannot be worked out from itself." % short)
+            text = given.get(short, parameters_text.source(doc, short))
+            return text_core.evaluate(text, _texts_of(doc, table, row_id, _open + (short,)))
+        value = now(name)  # (KeyError: no parameter)
+        unit = parameters.unit_of_parameter(doc, short)
+        formula = _spelled_out(doc, table, row_id, short)
+        got = parameters.read(doc, formula, parameters_core.PARAMETER_UNITS.get(unit), unit=unit or None)
+        return App.Units.Quantity(got.value, value.Unit) if hasattr(value, "Unit") else got.value
+
+    def test(condition):
+        formula = _spelled_out(doc, table, row_id, "if(%s; 1; 0)" % condition)
+        return parameters.read(doc, formula, "number", unit="mm").value != 0
+
+    find.test = test
+    return find
 
 
 def _spelled_out(doc, table, row_id, text, depth=0):
@@ -645,7 +692,7 @@ def _spelled_out(doc, table, row_id, text, depth=0):
         got = parameters.read(doc, inner, kind, unit=units[word] or None)
         return "(%s)" % number_text(got.value, units[word])
 
-    return parameters_core._replace(text, put)
+    return parameters_text.replace_names(text, put)
 
 
 def column_label(doc, column):
@@ -1287,7 +1334,7 @@ def parameter_renamed(doc, old, new):
     table = stored(doc)
     if table is None:
         return
-    core.rename_parameter(table, old, new, parameters_core._replace)
+    core.rename_parameter(table, old, new, parameters_text.replace_names, parameters_text.names(doc))
     _write(doc, table)
 
 
@@ -1298,7 +1345,7 @@ def parameter_users(doc, name):
         return []
     return [
         "the configuration table (%s)" % n
-        for n in core.uses_parameter(table, name, parameters_core._replace)
+        for n in core.uses_parameter(table, name, parameters_text.replace_names, parameters_text.names(doc))
     ]
 
 
