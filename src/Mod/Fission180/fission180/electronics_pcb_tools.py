@@ -24,6 +24,9 @@ from .electronics_pcb_draw import _shape_prims, title
 MM = 1_000_000
 
 
+HEAVY = 150  # things
+
+
 class Draft:
     """`uids` as copies in a board that shares everything else with the real one. The editor's shapes, airwires and live
     check look at it until commit() or drop()."""
@@ -48,7 +51,8 @@ class Draft:
         self.uids = set(uids) | {one.uid for one in things}
         self.new = {one.uid for one in things}
         self.start = {one.uid for one in board.tracks}
-        self.touched = set(self.uids)
+        self.follow = board_ops.followers(design, uids) if uids else []  # (these ends of traces come along the whole way)
+        self.touched = set(self.uids) | {uid for uid, _end in self.follow}
         editor.look_at(design)
         if things:
             editor.live.update(self.new)
@@ -57,15 +61,27 @@ class Draft:
         """change(design) -> uids; the airwires follow."""
         self.touched |= set(change(self.design))
         self.touched |= self.start - {one.uid for one in self.design.board.tracks}
-        self.editor.live.update(self.touched)
+        if self.heavy:  # (the airwires follow when it rests)
+            state = self.editor.live.state
+            for kind, one in self.things():
+                state.update(one)
+        else:
+            self.editor.live.update(self.touched)
+
+    @property
+    def heavy(self):
+        """So much on the pointer that what hangs on it is worked out when it rests."""
+        return len(self.touched) > HEAVY
+
+    def things(self):
+        return [(kind, one) for kind, one in board_ops.everything(self.design.board) if one.uid in self.touched]
 
     def items(self):
         """What is painted on the pointer."""
         picture = self.editor.picture
         out = []
-        for kind, one in board_ops.everything(self.design.board):
-            if one.uid in self.touched:
-                out += picture.items_of(kind, one)
+        for kind, one in self.things():
+            out += picture.items_of(kind, one)
         return out
 
     def commit(self, name):
@@ -74,8 +90,11 @@ class Draft:
 
         def put(design):
             board = design.board
-            for group in ("footprints", "tracks", "vias", "zones", "graphics", "nets"):
-                setattr(board, group, getattr(made, group))
+            board_ops.drop_points(made)
+            for group in ("footprints", "tracks", "vias", "zones", "graphics"):  # (what was not touched stays the same thing)
+                was = {one.uid: one for one in getattr(board, group) if one.uid not in touched}
+                setattr(board, group, [was.get(one.uid, one) for one in getattr(made, group)])
+            board.nets = made.nets
             board_ops.stale(design)
             return touched
 
@@ -205,7 +224,7 @@ class MoveTool(BoardTool):
             self.draft.apply(lambda design: board_ops.move_field(design, uid, name, *goal))
         else:
             mine = list(self.draft.uids)
-            self.draft.apply(lambda design: board_ops.move(design, mine, dx, dy))
+            self.draft.apply(lambda design: board_ops.move(design, mine, dx, dy, self.draft.follow))
         self.last, self.moved, self._drawn = goal, True, None
         self.canvas.lift(self.editor.keys_of(self.draft.touched))
         self.editor.moving(self.draft)
@@ -266,7 +285,7 @@ class MoveTool(BoardTool):
             return bool(self.draft)
         design, uids = self.draft.design, list(self.draft.uids)
         about = self.last if len(uids) == 1 else board_ops.centre(design, uids)
-        self._do(lambda d: board_ops.turn(d, uids, degrees, about))
+        self._do(lambda d: board_ops.turn(d, uids, degrees, about, self.draft.follow))
         return True
 
     def _over(self):
@@ -277,6 +296,7 @@ class MoveTool(BoardTool):
         if not parts:
             self.editor.say("Only a part can be turned over.")
             return True
+        self.draft.follow = []  # (its traces are on the other side now)
         self._do(lambda d: board_ops.flip(d, uids))
         return True
 
@@ -312,7 +332,7 @@ class MoveTool(BoardTool):
         self.offset = (self.offset[0] + step[0] * grid, self.offset[1] + step[1] * grid)
         uids = list(self.draft.uids)
         self.last = (self.last[0] + step[0] * grid, self.last[1] + step[1] * grid)
-        self._do(lambda design: board_ops.move(design, uids, step[0] * grid, step[1] * grid))
+        self._do(lambda design: board_ops.move(design, uids, step[0] * grid, step[1] * grid, self.draft.follow))
         return True
 
     def cancel(self):

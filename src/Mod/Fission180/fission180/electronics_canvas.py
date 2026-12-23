@@ -398,6 +398,7 @@ class Canvas(QtWidgets.QWidget):
         self.scene = scene or Scene()
         self.grid = grid or Grid()
         self.closest = 6e-5  # go_to does not go closer (pixels for a nm)
+        self.fit_opening = False  # Fit shows that box first, and everything when it is shown already
         self.opening = None  # a function: the box it opens with (None: everything)
         self.look = look  # None: the program's
         self.palette_ = Palette(look)
@@ -554,7 +555,11 @@ class Canvas(QtWidgets.QWidget):
 
     # -- the view ------------------------------------------------------------------------------------------
     def fit(self, box=None, margin=24):
-        """Everything (or `box`) as big as it goes."""
+        """Everything (or `box`) as big as it goes. With `fit_opening`: what it opens with first, everything the second time."""
+        if box is None and self.fit_opening and self.opening is not None:
+            box = self.opening()
+            if box is not None and View.around(box, self.width(), self.height(), margin, self.view.flip) == self.view:
+                box = None
         box = box or self.scene.bounds()
         self._fit_wanted = not self.isVisible() or self.width() < 90
         if box is not None:
@@ -1169,6 +1174,7 @@ class EditorPage(QtWidgets.QWidget):
         self._said.timeout.connect(self._hint_back)
         canvas.moved.connect(self._moved)
         canvas.left.connect(lambda: self.place.setText(""))
+        canvas.tool_changed.connect(self._new_tool)
         canvas.hint_changed.connect(self._hint)
         canvas.told.connect(self.tell)
         self._grid_said()
@@ -1180,6 +1186,12 @@ class EditorPage(QtWidgets.QWidget):
         self.place.setText(
             "X %s   Y %s" % (length_text(x, self.unit, False), length_text(-y if self.y_up else y, self.unit))
         )
+
+    def _new_tool(self, tool):
+        """A new command says what it wants at once: what the last one said is over."""
+        if tool is not self.canvas.idle and self._said.isActive():
+            self._said.stop()
+            self._hint_back()
 
     def _hint(self, text):
         if not self._said.isActive():

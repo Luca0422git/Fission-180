@@ -56,4 +56,5 @@ Done: new body 'Insert' (id 'Body001'), the active body now.
 ## See also
 
 - Recipe: [enclosure with a lid](fission180://docs/recipes/enclosure-with-lid.md)
+- Recipe: [a circuit board, from the parts to the files for its maker](fission180://docs/recipes/first-circuit-board.md)
 - [All tools](fission180://docs/tools.md), [the handbook](fission180://docs/handbook.md)

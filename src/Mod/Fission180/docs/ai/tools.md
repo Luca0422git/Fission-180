@@ -267,7 +267,7 @@ Fission 180 offers 266 tools to AI apps (through MCP, the built-in chat panel an
 | [`electronics_schematic`](fission180://docs/reference/electronics_schematic.md) | Schematic | Electronics | ELECTRONICS > SCHEMATIC | changes the design (one undo step) | an open design |
 | [`electronics_board`](fission180://docs/reference/electronics_board.md) | 2D PCB | Electronics | ELECTRONICS > 2D PCB | changes the design (one undo step) | an open design |
 | [`electronics_check`](fission180://docs/reference/electronics_check.md) | ERC and DRC | Electronics | ELECTRONICS > VALIDATE > ERC, RULES > DRC | read-only | an open design |
-| [`electronics_simulate`](fission180://docs/reference/electronics_simulate.md) | Simulate Circuit | Electronics | ELECTRONICS > SIMULATION > Simulate | read-only | an open design |
+| [`electronics_simulate`](fission180://docs/reference/electronics_simulate.md) | Simulate Circuit | Electronics | ELECTRONICS > SIMULATE > Simulate | read-only | an open design |
 | [`electronics_picture`](fission180://docs/reference/electronics_picture.md) | Look at Schematic or Board | Electronics | ELECTRONICS > SCHEMATIC / 2D PCB | writes files | an open design |
 | [`electronics_to_design`](fission180://docs/reference/electronics_to_design.md) | 3D PCB | Electronics | ELECTRONICS > 3D PCB | changes the design (one undo step) | an open design |
 | [`electronics_export`](fission180://docs/reference/electronics_export.md) | Manufacturing Files | Electronics | ELECTRONICS > MANUFACTURING > Export | writes files | an open design |
@@ -595,12 +595,12 @@ Fission 180 offers 266 tools to AI apps (through MCP, the built-in chat panel an
 
 ## Electronics
 
-- [`electronics_design`](fission180://docs/reference/electronics_design.md): Start an electronics design (a schematic and its board, always linked) in the open design, or open a KiCad project as one.
+- [`electronics_design`](fission180://docs/reference/electronics_design.md): Start an electronics design (a schematic and its board, always linked) in the open design, or open a KiCad project or an EAGLE design as one.
 - [`electronics_info`](fission180://docs/reference/electronics_info.md): Read an electronics design: its parts, nets, sheets, the board's size and layers, what is not connected or routed yet.
 - [`electronics_library`](fission180://docs/reference/electronics_library.md): Find and make electronic parts.
 - [`electronics_schematic`](fission180://docs/reference/electronics_schematic.md): Draw or change the schematic: ops is a list, done in order as one undo step; when one cannot be done nothing is changed.
 - [`electronics_board`](fission180://docs/reference/electronics_board.md): Make or change the board: ops is a list, done in order as one undo step; when one cannot be done nothing is changed.
-- [`electronics_check`](fission180://docs/reference/electronics_check.md): Check an electronics design: drc (the board: clearances, widths, holes, edges, silkscreen, parts on each other, what is not routed).
+- [`electronics_check`](fission180://docs/reference/electronics_check.md): Check an electronics design: erc (the schematic: open pins, inputs nothing drives, outputs on each other, supplies nobody feeds), drc (the board: clearances, widths, holes, edges, silkscreen, parts on each other, what is not routed).
 - [`electronics_simulate`](fission180://docs/reference/electronics_simulate.md): Calculate what the drawn circuit does (SPICE), before a board is made: voltages of all nets against GND and the parts' currents.
 - [`electronics_picture`](fission180://docs/reference/electronics_picture.md): A picture of the schematic or the board, to see your own work: after every arrange and before every export.
 - [`electronics_to_design`](fission180://docs/reference/electronics_to_design.md): Put the board with its parts into the 3D design as a component (outline, holes, thickness, a 3D model for each part), to measure it, joint it and build its case round it: then move_copy, joint, shell and the other tools take it like any component.

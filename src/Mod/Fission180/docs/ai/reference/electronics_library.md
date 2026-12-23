@@ -31,12 +31,69 @@ Find and make electronic parts. search: words ("resistor 0805", "usb c", "attiny
 
 ## Answer
 
-A plain sentence. The example below shows a real one.
+A plain sentence, then JSON with: `part`, `is`, `value`, `category`, `pins`, `footprint`. The example below shows a real one.
 
 ## Errors
 
 - Arguments of the wrong type, out of their limits or not in the table are refused the same way, each problem in a sentence ("radius must be a number above 0").
 - When it cannot be done the answer says why in a sentence (isError true) and nothing changes.
+
+## Example 1: the names of parts, for electronics_schematic
+
+Starting from this design (made by these calls):
+
+```json
+[
+  {"tool": "new_design", "args": {"name": "Example"}},
+  {"tool": "electronics_design", "args": {"action": "new", "name": "Lamp"}}
+]
+```
+
+The call:
+
+```json
+{"tool": "electronics_library", "args": {"words": "led 0805"}}
+```
+
+The answer:
+
+```text
+5 parts:
+[
+{"part":"LED 0805","is":"Chip LED, size 0805, pad 1 is the cathode","footprint":"LED_0805"},
+{"part":"LED 0805 green","is":"Chip LED, size 0805, green, pad 1 is the cathode","footprint":"LED_0805"},
+{"part":"LED 0805 blue","is":"Chip LED, size 0805, blue, pad 1 is the cathode","footprint":"LED_0805"},
+{"part":"LED 0805 yellow","is":"Chip LED, size 0805, yellow, pad 1 is the cathode","footprint":"LED_0805"},
+{"part":"LED 0805 white","is":"Chip LED, size 0805, white, pad 1 is the cathode","footprint":"LED_0805"}]
+```
+
+## Example 2: its pins (A and K), its pads and its size
+
+Starting from this design (made by these calls):
+
+```json
+[
+  {"tool": "new_design", "args": {"name": "Example"}},
+  {"tool": "electronics_design", "args": {"action": "new", "name": "Lamp"}}
+]
+```
+
+The call:
+
+```json
+{"tool": "electronics_library", "args": {"action": "show", "part": "LED 0805"}}
+```
+
+The answer:
+
+```text
+{"part":"LED 0805",
+"is":"Chip LED, size 0805, pad 1 is the cathode",
+"value":"Red",
+"category":"Optoelectronics",
+"pins":[{"pin":"1","name":"K","kind":"passive"},{"pin":"2","name":"A","kind":"passive"}],
+"footprint":{"name":"LED_0805","needs_room":[3.38,1.92],"pads":[{"pad":"1","at":[-0.935,0],"size":[1,1.42]},{"pad":"2","at":[0.935,0],"size":[1,1.42]}]}}
+```
 
 ## More argument examples
 
