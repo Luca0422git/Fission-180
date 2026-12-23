@@ -342,7 +342,7 @@ def verdict(filled, pressure_share, set_share):
 
 
 # A fill slower than SLOW times the Automatic one comes out too low, and the more so the slower it is:
-# by up to too_low. Measured against our own full solution of a slot (Fission180Tests/unit/molding_reference.py;
+# by up to about too_low (455 of 468 cases). Measured against our own full solution of a slot (Fission180Tests/unit/molding_reference.py;
 # the parity page has the numbers). Every sentence with its pressure says so (is_slow).
 SLOW = 1.5
 FILLED = 0.995  # (what is left are the last corners of the mesh)
@@ -375,7 +375,7 @@ def pressure_text(fill, say):
 def slow_text(fill, say):
     return (
         "The injection time is %s times the Automatic one (%s). For a fill that slow this estimate comes out up "
-        "to %d %% too low: the pressure is at least %s, and can be %s."
+        "to about %d %% too low: the pressure is at least %s, and can be %s."
         % (
             fmt(fill["typed"] / fill["automatic"], 2),
             seconds(fill["automatic"]),

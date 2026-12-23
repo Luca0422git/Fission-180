@@ -14,9 +14,12 @@ still greyed in the list until somebody else has tried to break it.
 ## How sure is it?
 
 - Against textbook formulas it is a few per cent off (the table: [../../parity/simulation.md](../../parity/simulation.md)).
-- With the plastic cooling in the mold no formula exists. I compared it with a slower, complete calculation of my own: 13 % too
-  low to 6 % too high at normal filling speeds. If you type a filling time much longer than Automatic it can be up to 25 % too
-  low; the program then says "at least" in front of the pressure.
+- With the plastic cooling in the mold no formula exists. Compared with a slower, complete calculation it is 17 % too low to 14 % too
+  high at the Automatic filling time, and up to 44 % too high at a tenth of it. If you type a longer time it comes out too low: up to
+  about 27 % at twice the time, about half at five times. The program then says "at least", and how much it can be. (An independent
+  review found the first comparison wrong and corrected it.)
+- **The clamp force is only what the melt presses while it fills.** The machine also has to hold the packing after that, which is
+  much more, so the range molders count with stands next to it.
 - **It was never compared with a real molded part.** A real pressure can easily be 30 % off. Ask the molder before paying for a mold.
 
 ## What it does not do

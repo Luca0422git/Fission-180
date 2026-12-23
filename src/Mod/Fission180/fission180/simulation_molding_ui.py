@@ -417,7 +417,8 @@ class ProcessPanel(dialogs._SimPanel):
         self.opening.setCurrentIndex(max(self.opening.findData(self.base["opening"]), 0))
         self.opening.setToolTip(
             "The way the two halves of the mold come apart: for the force that holds them shut and for where "
-            "air can get out. Automatic: where the part is seen largest"
+            "air can get out. Automatic: X, Y or Z, where the part is seen largest; a component that is turned: "
+            "square to its largest flat side"
         )
         self.layout.addRow("Mold Opens Along", self.opening)
         for words, name in (
