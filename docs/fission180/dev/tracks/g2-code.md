@@ -55,3 +55,5 @@ there is one way to join and cut, and what the two programs say to each other ab
 
 `timeline_ops.py` (what a Code step looks at is followed before a recompute, as for Combine), `design_paste.py` (links to what stays behind),
 `remaining-gaps.md`, the AI documents. The compact AI file is near its limit.
+**The whole unit set on the joined code**: the Code tests pass. Eight other files fail, just as on `track/all` (`fed4e638`) without this
+branch: configurations, exact_volume, form_ai, form_entries, form_shell, lattice, same_answers_quicker, sim_studies. Not repaired here.
