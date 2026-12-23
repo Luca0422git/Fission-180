@@ -487,20 +487,110 @@ def _uvs(shape, look, mapped, old, points, triangles, of_face, normals):
     return out.reshape(-1, 2)
 
 
-class Part_:
-    """One body made ready: [(points, triangles, normals, look, uvs or None)] in design
-    coordinates, one per look on it."""
+def plain_threads(found):
+    """The bodies of `found` with a thread that is only noted on them, not cut (Modeled off): the 3D
+    view draws dashes there, the picture shows a smooth surface."""
+    from . import thread
 
-    def __init__(self, body, tolerance):
+    names = []
+    for body in found:
+        try:
+            steps = [] if _is_mesh(body) else body.Group
+            for step in steps:
+                if thread.is_thread(step) and not step.Modeled and not bodies.is_suppressed(step):
+                    names.append(body.Label)
+                    break
+        except Exception:
+            continue
+    return names
+
+
+def shown_cuts(doc):
+    """The Section Analyses the 3D view shows: [(a point of the plane, the direction that is cut
+    away, the cut faces' own color or None: the body's, the cut's placement)]."""
+    if not App.GuiUp:
+        return []
+    from . import section, section_ui
+
+    found = []
+    try:
+        for one in section_ui.visible_sections(doc):
+            place = one.CutPlacement
+            color = tuple(one.CustomColor)[:3] if one.SectionColor == "Custom" else None
+            found.append((tuple(place.Base), tuple(section.normal_of(place)), color, App.Placement(place)))
+    except Exception as exc:
+        warn("render: the section analysis is left out (%s)" % exc)
+    return found
+
+
+class Cut_:
+    """What a thing of the picture needs to be cut by the Section Analyses that show."""
+
+    cuts = ()
+    caps = ()  # [(points, triangles, normals, look, None, the number of its cut)]
+
+    def cut(self):
+        """The pieces without what is cut away, and the cut faces (once; no FreeCAD in it)."""
+        cuts, self.cuts = self.cuts, ()
+        if not cuts:
+            return self.pieces
+        pieces = [(piece, None) for piece in self.pieces]
+        pieces += [(cap[:5], cap[5]) for cap in self.caps]
+        self.pieces = []
+        for (points, triangles, normals, look, uvs), own in pieces:
+            for number, (base, away, _color, _place) in enumerate(cuts):
+                if number != own:
+                    points, triangles, normals, uvs = core.clipped(
+                        points, triangles, normals, uvs, base, away
+                    )
+            if len(triangles):
+                self.pieces.append((points, triangles, normals, look, uvs))
+        return self.pieces
+
+
+class Part_(Cut_):
+    """One body made ready: [(points, triangles, normals, look, uvs or None)] in design
+    coordinates, one per look on it. cuts: shown_cuts."""
+
+    def __init__(self, body, tolerance, cuts=()):
         self.label = body.Label
         self.pieces = []
+        self.cuts, self.caps = tuple(cuts), []
         self.smooth = True
         self.opacity = _opacity(body)
         if _is_mesh(body):
             self._mesh(body)
         else:
             self._brep(body, tolerance)
-        self.triangles = sum(len(p[1]) for p in self.pieces)
+        for number, one in enumerate(self.cuts):
+            self._cap(body, number, one, tolerance)
+        self.triangles = sum(len(p[1]) for p in self.pieces) + sum(len(c[1]) for c in self.caps)
+
+    def _cap(self, body, number, one, tolerance):
+        """The faces where a Section Analysis goes through the body, in the body's color."""
+        import numpy as np
+
+        from . import section, section_mesh
+
+        _base, away, color, place = one
+        try:
+            shape = section_mesh.of(body) if _is_mesh(body) else bodies.global_shape(body)
+            faces = section.cap_faces(shape, place)
+        except Exception as exc:
+            warn("render: the cut of %s: %s" % (body.Label, exc))
+            return
+        look = appearance.custom(color, 0.2, 0.0) if color else dict(looks_of(body, None, 0)[0], texture=None)
+        for face in faces:
+            points, triangles = face.tessellate(float(tolerance))
+            if not triangles:
+                continue
+            points = np.array([tuple(p) for p in points], dtype=np.float64)
+            triangles = np.array(triangles, dtype=np.int64).reshape(-1, 3)
+            a, b, c = (points[triangles[:, i]] for i in range(3))
+            wrong = np.cross(b - a, c - a) @ np.array(away) < 0.0
+            triangles = np.where(wrong[:, None], triangles[:, ::-1], triangles)
+            normals = np.tile(np.array(away, dtype=np.float64), (len(points), 1))
+            self.caps.append((points, triangles, normals, look, None, number))
 
     def _mesh(self, body):
         import numpy as np
@@ -521,7 +611,7 @@ class Part_:
                 for points, facets, _none, look, uvs in self.pieces
             ]
             self.smooth = True
-        return self.pieces
+        return self.cut()
 
     def _brep(self, body, tolerance):
         import numpy as np
@@ -572,16 +662,18 @@ class Part_:
             self.pieces.append((points, triangles, normals, look, uvs))
 
 
-class Decal_:
+class Decal_(Cut_):
     """One decal made ready, like Part_: its picture on its body and on the body's copies."""
 
     smooth = True
     opacity = 1.0  # (how solid the decal is stands in its look)
 
-    def __init__(self, obj, tolerance):
+    def __init__(self, obj, tolerance, cuts=()):
         import numpy as np
 
         from . import components, decal
+
+        self.cuts = tuple(cuts)
 
         self.label, self.pieces = obj.Label, []
         points = np.array([tuple(p) for p in obj.MeshPoints], dtype=np.float64)
@@ -603,7 +695,7 @@ class Decal_:
         self.triangles = len(triangles) * len(self.pieces)
 
     def smoothed(self):
-        return self.pieces
+        return self.cut()
 
 
 # -- one picture ----------------------------------------------------------------------------------------
@@ -643,6 +735,8 @@ def _words(exc):
     """What to tell a person about a file that could not be written."""
     if getattr(exc, "errno", None) == errno.ENOSPC:
         return "There is no space left on the disk."
+    if isinstance(exc, PermissionError) and not os.path.isfile(str(getattr(exc, "filename", ""))):
+        return "Your computer does not let Fission 180 write there."
     return os_files.problem(exc)
 
 
@@ -701,7 +795,7 @@ class Job:
         reason = problem()
         if reason is not None:
             raise RenderError(reason)
-        self.doc_name = doc.Name
+        self.doc_name, self.made_of = doc.Name, doc
         self.program = program()
         _runnable(self.program)
         self.preview = bool(options.get("preview"))
@@ -712,6 +806,8 @@ class Job:
         self.quality = "preview" if self.preview else options.get("quality") or "standard"
         core.samples(self.quality)
         if self.path:
+            if any(os.path.normcase(j.path or "") == os.path.normcase(self.path) for j in _LIVE):
+                raise RenderError("A picture with this name is being made now: choose another name.")
             _try_place(self.path)
         self.transparent = bool(options.get("transparent"))
         self.denoise = bool(options.get("denoise", True))
@@ -721,6 +817,7 @@ class Job:
         if box is None:
             raise RenderError("There is nothing to render: no body of the design is visible.")
         self.waiting += shown_decals(doc)
+        self.cuts = shown_cuts(doc)
         self.made = core.Scene(*box)
         view = options.get("camera")
         if view is None:
@@ -811,7 +908,7 @@ class Job:
                 return self._next()
             if self._cancel:
                 return self._end("cancelled", "Stopped: no picture was saved.")
-            if self.doc_name not in App.listDocuments():
+            if App.listDocuments().get(self.doc_name) is not self.made_of:
                 return self._end("cancelled", "The design was closed: no picture was saved.")
             if self.waiting:
                 self._read(self.waiting.pop(0))
@@ -831,7 +928,7 @@ class Job:
             from . import decal
 
             self.message = "Reading %s" % body.Label
-            part = (Decal_ if decal.is_decal(body) else Part_)(body, self.tolerance)
+            part = (Decal_ if decal.is_decal(body) else Part_)(body, self.tolerance, self.cuts)
             self.parts.append(part)
             if sum(p.triangles for p in self.parts) > MAX_TRIANGLES:
                 raise RenderError(
@@ -1047,7 +1144,7 @@ class Job:
             except OSError:
                 continue
             self.note = "The picture could not be saved as %s (%s). It is here instead: %s" % (
-                self.path, _words(why), path,
+                self.path, _words(why).rstrip("."), path,
             )
             self.path = path
             return
