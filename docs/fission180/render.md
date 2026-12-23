@@ -62,7 +62,8 @@ Another place can be named in the environment variable `FISSION180_RENDERER`.
 ## What it cannot do
 
 - Render on the graphics card; render inside the 3D view (the small picture in Scene Settings is there instead).
-- Use your own environment photo, blur what is far away (depth of field), glow (lamps inside a design).
+- Use your own environment photo, blur what is far away (depth of field), or place lamps. (A body with an LED
+  appearance does glow and lights what is near it.)
 - A pattern (wood, carbon...) is a color on the surface, not a relief. (Decals are in the picture, as they are laid.)
 - More than 6 million triangles: hide some bodies or reduce the mesh bodies; it says so.
 

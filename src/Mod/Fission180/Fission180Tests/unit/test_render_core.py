@@ -186,6 +186,21 @@ class SceneFile(unittest.TestCase):
         self.assertEqual(lamp.find("light").get("use_mis"), "true")
         self.assertEqual(root.find("transform/camera").get("camera_type"), "orthograph")
 
+    def test_pictures_on_a_body_keep_their_colours(self):
+        """A pattern's or a decal's file holds screen colours: read as amounts of light (what the
+        renderer does when nothing is said) they came out pale, measured on 2026-12-23."""
+        scene = self.scene()
+        wood = core.material({"color": (0.5, 0.3, 0.1), "texture": "wood_oak"})
+        scene.add_material("wood", wood, "wood.png")
+        scene.add_decal("sign", "sign.png", 0.5)
+        root = tree.fromstring(scene.text(self.camera(scene), (99, 99), core.settings()))
+        looks = {s.get("name"): s for s in root.findall("shader")}
+        for name, file in (("wood", "wood.png"), ("sign", "sign.png")):
+            picture = looks[name].find("image_texture")
+            self.assertEqual(picture.get("filename"), file)
+            self.assertEqual(picture.get("colorspace"), "__builtin_srgb")
+        self.assertEqual(float(looks["sign"].find("math").get("value2")), 0.5)
+
     def test_many_numbers_are_all_there(self):
         """(They are written in blocks, so that the window keeps moving.)"""
         values = np.arange(2 * core.BLOCK + 7)

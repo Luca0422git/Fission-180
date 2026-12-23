@@ -290,7 +290,8 @@ def _room(d, floor, wall, ceiling):
 
 
 def _studio(d):
-    out = _room(d, (0.30, 0.30, 0.31), (0.42, 0.42, 0.43), (0.55, 0.55, 0.56))
+    # (a light floor and walls: metal shows what is around it, and most designs are steel)
+    out = _room(d, (0.70, 0.70, 0.71), (0.66, 0.66, 0.67), (0.62, 0.62, 0.63))
     return out + _lit(
         d.shape[:2],
         (_box(d, -48, 42, 52, 44), (6.0, 5.9, 5.7)),  # the key light: front left, high
