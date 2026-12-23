@@ -505,7 +505,7 @@ def history(study, case=None, result="temperature"):
         for i in simulation.solved_cases(study)
         if rules.is_moment(i) and rules.load_case_of(i) == case
     ]
-    if not ids or kind_of(study) != "thermal":
+    if not ids or kind_of(study) == rules.MOLDING:
         raise SimulationError(NO_HISTORY)
     mark = (simulation.summary(study).get("solved"), len(ids), result) + tuple(
         getattr(simulation.result_object(study, i), "ID", None) for i in (ids[0], ids[-1])
