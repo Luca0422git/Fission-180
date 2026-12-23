@@ -236,6 +236,58 @@ def silent():
         ok(words in said, "a message in the program's unit", said)
 
 
+def letters():
+    """Raised and engraved letters, thick and thin: a sound part of just the letters' volume more or less."""
+    import string
+
+    for words, bold in (("Ägypten Ø 7!", "True"), ("Ägypten Ø 7!", "False"), (string.ascii_lowercase, "True"),
+                        (string.ascii_uppercase, "True"), (string.digits + "!?&%$#@()", "True")):
+        text = "t = text(%r, 12, bold=%s)\nplate = box(400, 40, 3).move(x=0.33 + t.center()[0], y=1.7)\n" % (words, bold)
+        ink = "h = %s\nprint(h.volume())\nmake(%s)"
+        up = code_run.run(text + ink % ("t.extrude(1).move(z=3)", "plate + h"))
+        down = code_run.run(text + ink % ("t.extrude(1).move(z=2)", "plate - h"))
+        for what, one, sign in (("raised", up, 1), ("engraved", down, -1)):
+            if ok(one.shape is not None, "%s %r bold=%s" % (what, words, bold), one.message):
+                ok(near(volume(one.shape), 48000 + sign * float(one.printed[0][1]), 1e-6) and one.shape.isValid(),
+                   "%s %r bold=%s" % (what, words, bold), (volume(one.shape), one.printed))
+    tag = code_examples.text_of("Name tag")
+    for name, sizes in (("Anna", (5.0, 12.0, 30.0)), ("Gordon Pym", (12.0,)), ("i", (5.0,))):
+        for size in sizes:
+            one = code_run.run(tag, {"name": name, "size": size})
+            ok(one.shape is not None and len(one.shape.Solids) == 1, "a tag for %r, %g" % (name, size), one.message)
+
+
+ODD = [  # (example, values, words of the refusal or "")
+    ("Block with a hole", dict(width=33.3, depth=12.0, height=0.5), ""),
+    ("Box with a lid", dict(width=20.0, depth=300.0, height=5.0, wall=6.0, gap=0.0), ""),
+    ("Box with a lid", dict(width=20.0, depth=20.0, height=200.0, wall=0.8, lid=True), ""),
+    ("Shelf bracket", dict(leg=30.0, width=26.0, thick=8.0, screw=5.0, holes=3.0), ""),
+    ("Shelf bracket", dict(leg=500.0, thick=3.0), ""),
+    ("Knob for a bolt", dict(size=20.0, height=8.0, grips=16.0, bolt=8.0), ""),
+    ("Knob for a bolt", dict(size=500.0), ""),
+    ("Honeycomb plate", dict(width=30.0, depth=300.0, cell=4.0, wall=0.4, frame=1.0), ""),
+    ("Honeycomb plate", dict(frame=40.0), ""),
+    ("Twisted vase", dict(height=20.0, width=200.0, sides=3.0, twist=180.0, lean=15.0, hollow=True, wall=4.0), ""),
+    ("Twisted vase", dict(height=500.0, width=20.0, lean=-5.0), "The sides meet before the top"),
+    ("Jar with a lid", dict(inside=15.0, height=20.0, wall=5.0, gap=2.0), ""),
+    ("Pulley", dict(size=40.0, groove=12.0, bore=16.0), "The groove reaches the bore"),
+    ("Pulley", dict(size=40.0, width=8.0, groove=2.0, angle=45.0), "The groove is wider"),
+    ("Pipe bend", dict(inside=35.0, wall=10.0, bend=30.0, bolts=12.0), ""),
+    ("Name tag", dict(name=""), "there are no letters"),
+]
+
+
+def odd():
+    """The examples with several values at the ends of what they allow at once."""
+    for title, values, words in ODD:
+        one = code_run.run(code_examples.text_of(title), values)
+        if words:
+            ok(words in one.message, "%s with %s" % (title, values), one.message or "it ran")
+        else:
+            ok(one.shape is not None and one.shape.isValid() and len(one.shape.Solids) == 1,
+               "%s with %s" % (title, values), one.message)
+
+
 def answers():
     """The other program's answer is not trusted: each of these is refused in words, and the next run works."""
     import hashlib
@@ -566,6 +618,64 @@ def later_steps():
     App.closeDocument(doc.Name)
 
 
+STEPPED = '''w = param("w", 60, "mm")
+h = param("h", 10, "mm")
+n = param("n", 3)
+step = param("step", 5, "mm")
+p = box(w, 40, h) + box(w / 3, 40, h + step).move(x=-w / 3)
+for i in range(n):
+    p -= cylinder(5, h + 20).move(x=(i - (n - 1) / 2) * 6 + w / 6, y=-10)
+make(p)'''
+
+
+def gone_and_back():
+    """A sketch on a face, and a fillet on an edge, that a value makes go away and come again. The face's number went to
+    another face: the sketch jumped to it, the fillet rounded a straight edge in place of a hole's rim, without a word."""
+    def plane_at(shape, way, at, axis):
+        return next("Face%d" % (i + 1) for i, f in enumerate(shape.Faces) if type(f.Surface).__name__ == "Plane"
+                    and f.normalAt(0, 0).dot(way) > 0.999 and abs(f.CenterOfMass[axis] - at) < 1e-6)
+
+    for what, way, axis, where in (("the high top", V(0, 0, 1), 2, lambda v: v["h"] + v["step"]),
+                                   ("the ledge", V(1, 0, 0), 0, lambda v: -v["w"] / 6),
+                                   ("the low top", V(0, 0, 1), 2, lambda v: v["h"])):
+        doc = App.newDocument("Gone")
+        step = code_step.build(doc, STEPPED)
+        doc.recompute()
+        now = {"w": 60, "h": 10, "n": 3, "step": 5}
+        sketch = bodies.body_of(step).newObject("Sketcher::SketchObject", "On")
+        sketch.AttachmentSupport = [(step, plane_at(step.Shape, way, where(now), axis))]
+        sketch.MapMode = "FlatFace"
+        sketch.addGeometry(Part.Circle(V(0, 0, 0), V(0, 0, 1), 1), False)
+        doc.recompute()
+        for name, value in (("n", 5), ("h", 14), ("w", 90), ("n", 0), ("step", 0), ("step", 5), ("n", 4), ("w", 60)):
+            before = sketch.getGlobalPlacement()
+            now[name] = value
+            setattr(step, "Value_" + name, value)
+            doc.recompute()
+            place = sketch.getGlobalPlacement()
+            if now["step"] == 0 and what != "the low top":
+                ok(place.isSame(before, 1e-7) and "is gone" in getattr(sketch, "Fission180Warning", ""),
+                   "a sketch on %s that is gone stays and says so" % what, (place, sketch.AttachmentSupport))
+                continue
+            ok(near(place.Base[axis], where(now)) and place.Rotation.multVec(V(0, 0, 1)).dot(way) > 0.999
+               and not getattr(sketch, "Fission180Warning", ""), "a sketch on %s with %s = %s" % (what, name, value),
+               (place, sketch.AttachmentSupport, sketch.State))
+        App.closeDocument(doc.Name)
+
+    doc = App.newDocument("Rim gone")
+    step = code_step.build(doc, STEPPED)
+    doc.recompute()
+    rims = _edges(step.Shape, lambda e: type(e.Curve).__name__ == "Circle" and near(e.Curve.Center.z, 10))
+    fillet = bodies.body_of(step).newObject("PartDesign::Fillet", "Fillet")
+    fillet.Base = (step, rims[:1])
+    fillet.Radius = 0.5
+    doc.recompute()
+    step.Value_n = 0
+    doc.recompute()
+    ok("Invalid" in fillet.State, "a fillet on a rim that is gone is red, not on another edge", (fillet.Base, fillet.State))
+    App.closeDocument(doc.Name)
+
+
 def rim():
     """The honeycomb plate with a fillet round its top: the rim keeps it whatever value changes."""
     doc = App.newDocument("Rim")
@@ -847,7 +957,7 @@ def main():
     folder = tempfile.mkdtemp(prefix="fission180-code-")
     picks.install()
     try:
-        for check in (parts, programs, silent, answers, orphan, inside, changed_files, examples, lambda: files(folder), same_as_ordinary_tools, later_steps, rim,
+        for check in (parts, programs, silent, answers, orphan, inside, changed_files, letters, odd, examples, lambda: files(folder), same_as_ordinary_tools, later_steps, gone_and_back, rim,
                       lambda: life(folder), operations, copies, running):
             began = time.monotonic()
             try:

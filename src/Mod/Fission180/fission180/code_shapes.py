@@ -121,17 +121,36 @@ def _union(shapes):
     return parts
 
 
+def _together(sign, base, others):
+    if sign == "+":
+        made = _union([base] + list(others))
+        return made[0].fuse(made[1:]) if len(made) > 1 else made[0]
+    if sign == "-":
+        return base.cut(_union(others))
+    made = base
+    for other in others:
+        made = made.common(other)
+    return made
+
+
+def _one_by_one(sign, base, others):
+    made = base
+    for other in others:
+        made = _refined(made.fuse(other) if sign == "+" else made.cut(other))
+    return made
+
+
 def _boolean(sign, base, others, kind):
+    if not others:
+        return base
     try:
-        if sign == "+":
-            made = _union([base] + list(others))
-            made = made[0].fuse(made[1:]) if len(made) > 1 else made[0]
-        elif sign == "-":
-            made = base.cut(_union(others))
-        else:
-            made = base
-            for other in others:
-                made = made.common(other)
+        try:
+            made = _together(sign, base, others)
+        except Exception:
+            # (the kernel gives up on some shapes all at once and does the same one after the other)
+            if sign == "&" or not 1 < len(others) <= 60:
+                raise
+            made = _one_by_one(sign, base, others)
     except Exception:
         raise CodeError("%s did not work on these shapes. Move one of them a little (0.01) or change a size."
                         % {"+": "Joining", "-": "Cutting", "&": "The common part"}[sign])
@@ -391,20 +410,71 @@ class Shapes:
         height = size * info.units_per_em / float(info.cap_height or 0.7 * info.units_per_em)
         thick = bold and font.strip().lower() == "plain"  # (the bundled plain font has no bold of its own)
         glyphs, lines = text_core.block(words, info, height, bold=thick)
-        shapes = text.font_glyphs(info, thick)
+        shapes = text.font_glyphs(info, False)
         faces, base = [], lines[0][2]
         scale = text_core.em_scale(info, height) * info.units_per_em / text.CACHE_EM
+        drawn = {}  # letter -> its faces, in their size, at (0, 0)
         for glyph in glyphs:
             if not glyph.char.isspace() and not info.has_char(glyph.char):
                 raise CodeError("text: the font has no letter %s." % glyph.char)
-            for face in shapes.get(glyph.char).faces:
+            if glyph.char not in drawn:
+                self.look()
+                drawn[glyph.char] = letter = []
+                for face in shapes.get(glyph.char).faces:
+                    copy = face.copy()
+                    copy.scale(scale)
+                    letter += self._thicker(copy, text.CACHE_EM / 48.0 * scale, size) if thick else [copy]
+            for face in drawn[glyph.char]:
                 copy = face.copy()
-                copy.scale(scale)
                 copy.translate(self.V(glyph.x, glyph.y - base, 0))
                 faces.append(copy)
         if not faces:
             raise CodeError("text: there are no letters.")
         return Thing("flat", faces[0] if len(faces) == 1 else self.Part.makeCompound(faces), self.App.Placement())
+
+    def _thicker(self, letter, by, size):
+        """The letter grown all round, its outline drawn anew: the kernel's own has edges a ten-thousandth of a mm long
+        and curves its joins and cuts go wrong with ("Anna" on a tag came out damaged)."""
+        Part = self.Part
+
+        def drawn(wire):
+            edges = [e for e in wire.OrderedEdges if e.Length > 0.004 * size]
+            rows = []
+            for edge in edges:
+                points = edge.discretize(2 if type(edge.Curve).__name__ == "Line" else 9)
+                if edge.Orientation == "Reversed" and rows and (points[0] - rows[-1][1][-1]).Length > (
+                        points[-1] - rows[-1][1][-1]).Length:
+                    points.reverse()
+                rows.append((type(edge.Curve).__name__, points))
+            first, following = rows[0][1], rows[1 % len(rows)][1]
+            if min((first[0] - p).Length for p in (following[0], following[-1])) < min(
+                    (first[-1] - p).Length for p in (following[0], following[-1])):
+                first.reverse()
+            for before, now in zip(rows, rows[1:]):
+                if (now[1][0] - before[1][-1]).Length > (now[1][-1] - before[1][-1]).Length:
+                    now[1].reverse()
+            made = []
+            for i, (kind, points) in enumerate(rows):
+                points[0] = rows[i - 1][1][-1]
+                if kind == "Line":
+                    made.append(Part.makeLine(points[0], points[-1]))
+                elif kind == "Circle":
+                    made.append(Part.Arc(points[0], points[4], points[-1]).toShape())
+                else:
+                    curve = Part.BSplineCurve()
+                    curve.interpolate(points)
+                    made.append(curve.toShape())
+            return Part.Face(Part.Wire(made))
+
+        found = []
+        for face in letter.makeOffset2D(by, 0, False, False, False).Faces:
+            outer = drawn(face.OuterWire)
+            holes = [drawn(w) for w in face.Wires if not w.isSame(face.OuterWire)]
+            new = outer.cut(holes).Faces if holes else [outer]
+            if len(new) != 1 or not new[0].isValid() or abs(new[0].Area - face.Area) > 2e-3 * face.Area:
+                new = [face]
+            found += new
+        return found
 
     # -- paths ---------------------------------------------------------------------------------------
     def w_line(self, points, round, smooth):  # noqa: A002

@@ -543,6 +543,8 @@ class Walker:
                 raise CodeError("Shapes know a + b (join), a - b (cut) and a & b (common part)."
                                 + (" To make one bigger: part.scale(2)." if op == "Mult" else ""))
             others = b if isinstance(b, (list, tuple)) else [b]
+            if not others and self.shapes.is_shape(a) and sign != "&":
+                return a
             if not self.shapes.is_shape(a) or not all(self.shapes.is_shape(one) for one in others):
                 odd = a if not self.shapes.is_shape(a) else next(o for o in others if not self.shapes.is_shape(o))
                 raise CodeError("%s works between shapes, and here is %s.%s" % (
@@ -980,7 +982,9 @@ class Walker:
         if kind == "shapes":
             if self.shapes.is_shape(value):
                 value = [value]
-            if not isinstance(value, (list, tuple)) or not value or not all(self.shapes.is_shape(v) for v in value):
+            if isinstance(value, (list, tuple)) and not value:
+                raise CodeError("%s: the list is empty. (part - [] is part: nothing is cut.)" % where)
+            if not isinstance(value, (list, tuple)) or not all(self.shapes.is_shape(v) for v in value):
                 raise CodeError("%s must be a list of shapes: [a, b, c]." % where)
             return list(value)
         if kind in (words.SOLID, words.FLAT, words.PATH, "shape"):
