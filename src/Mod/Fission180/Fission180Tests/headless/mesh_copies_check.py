@@ -279,7 +279,7 @@ def check_files():
         say("edit_configurations", action="activate", configuration="Files")
         _print(near(volumes(doc), [v] * 2, 0.01 * v), "the first one again: %s" % volumes(doc))
         ok, text = call("export", path=os.path.join(folder, "none.step"))
-        _print(not ok and "mesh" in text, "a STEP file of meshes alone is refused: %s" % text[:200])
+        _print(not ok and "holds solid bodies only" in text, "a STEP file of meshes alone is refused: %s" % text[:200])
         doc.removeObject(copies(doc)[0].Name)
         text = say("export", path=os.path.join(folder, "one.3mf"))
         _print("1 mesh body" in text and "lack" in text, "a copy without its mesh is told of: %s" % text[:300])

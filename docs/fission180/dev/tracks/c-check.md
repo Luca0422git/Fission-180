@@ -16,11 +16,14 @@ holes the closed skin was far too thin, or had the lattice sticking out of it. T
    later. Only a yellow mark in the timeline told of it. Now the message after an export, 3D Print through Claude and Claude's own answers say it.
 4. **Esc while the lattice was worked out again after a change of an earlier step** said "the body is as it was", but it had become solid. The
    words are right now, and say how to get the lattice back.
-5. **A linked copy (Ctrl+C, Ctrl+V) of a component does not have its lattice.** That is so for every mesh body, not only here. It is said
-   now when pasting and after an export. Paste New does copy it. Making linked copies carry mesh bodies is a job of its own: not done.
+5. **A linked copy (Ctrl+C, Ctrl+V) of a component was empty where the original had a lattice** or another mesh body. Second round: it has them now,
+   at its own place and turn, in patterns, mirrors and nested components too. It shows, exports, 3D prints and weighs them and follows every
+   change, undo, configuration, save and reopen. What you do to a copy is done to the original (places and volumes by hand: `mesh_copies_check`, 32 checks).
 6. **The red refusal in the dialog stood under the visible part**: OK seemed to do nothing. It now stands where the note was.
-7. The triangle count told before OK was less than half of the truth for frames. Claude's `estimate` did not say that a size would be refused.
-8. A second lattice on the same body was refused in words that did not help. They now name the lattice that is there.
+7. The triangle count told before OK could be half of the truth or less. Second round: within a factor of 1.5 for all 119 measured lattices of more
+   than 15,000 triangles. The time is within 2 for 48 of 55, at worst 3: how often it must be worked through is not known before. Claude's `estimate` did not say that a size would be refused.
+8. Round and slanted bodies without a skin were slow: a hollow ball 35 s, now 11, the same triangles. A body of two lumps is told as two.
+9. A second lattice on the same body was refused in words that did not help. They now name the lattice that is there.
 
 ## What was tried and held
 
@@ -38,12 +41,11 @@ holes the closed skin was far too thin, or had the lattice sticking out of it. T
 
 ## Still wrong
 
-- **Slow on slanted thin bodies without a skin** (minutes for a 120 mm rod with 2.5D X-Cell; the bent pipe 88 s where 8 were told). The
-  time goes into looking for crossing triangles (`_box_pairs`, long thin triangles). Esc stops it. Left to `track/c2-lattices` (speed).
-- On round bodies without a skin the count told before OK can still be half of the truth, and the time a tenth.
-- 3D Print does not mention linked copies that lack their lattice (Export does).
-- A body of two separate lumps with a skin: the text does not say "2 pieces".
-- Not tried: a real print, Windows, a headset, a switched-off suppress column in a configuration.
+- **Slow when a wall of the lattice runs exactly along a thin slanted body without a skin** (a 120 mm rod with 2.5D X-Cell: over a minute). Rare;
+  Esc stops it. Left to `track/c2-lattices` (`_box_pairs`).
+- Each linked copy keeps its own triangles: ten copies of a lattice of 5 million triangles make ten times the file and the memory.
+- Components linked from another design file (Insert) do not bring mesh bodies: not looked into.
+- Not tried: a real print, Windows, a headset.
 
 ## Decided without asking
 
@@ -52,8 +54,8 @@ holes the closed skin was far too thin, or had the lattice sticking out of it. T
 
 ## Tests
 
-New: `Skin` and `TooMuch` in `test_lattice_core`, the case `told` in `lattice_check`. Green here: all 119 lattice checks, `lattice_dialog`
-(103), `export_report` (62), the unit tests of lattice, mesh and export report. The whole test set was not run. For whoever joins the
+New: `Skin` and `TooMuch` in `test_lattice_core`, the case `told` in `lattice_check`. Green here: all 119 lattice checks, 32 of linked copies, `lattice_dialog`
+(103), `export_report` (62), five scenarios that copy components, the unit tests of lattice, mesh and export report. The whole test set was not run. For whoever joins the
 branches: `samples()` in `lattice_core.py` must be the one from here, also under track C's second version.
 
 Look at it: a box of 120 x 90 x 12 with a 36 mm hole, Volumetric Lattice, Skin 0.5, OK, then Section Analysis: the skin is whole.

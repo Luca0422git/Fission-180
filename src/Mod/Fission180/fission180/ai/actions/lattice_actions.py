@@ -211,7 +211,9 @@ def lattice(ctx, args):
         text += _weight(step)
         thick = lattices.size_words(made, doc)
         text += " %s%s." % (thick[0].upper(), thick[1:])
-        if made["pieces"] > 1:
+        if 1 < made["pieces"] == made["lumps"]:
+            text += " It is in %d separate pieces, as the body is." % made["pieces"]
+        elif made["pieces"] > 1:
             text += " It is in %d separate pieces that hang on nothing: a smaller cell or a skin joins them." % (
                 made["pieces"])
         if made["loose"]:
@@ -255,6 +257,6 @@ def _estimate(doc, make, body):
         raise UserError("How big it would be cannot be told: check the values.")
     if said:
         return "It would be refused: %s Nothing was made." % said
-    return "This lattice in %s would have about %s triangles and take about %s s. Nothing was made." % (
+    return "This lattice in %s would have about %s triangles and take about %s s (it can be half or twice that). Nothing was made." % (
         body.Label, _thousands(round(found[0], -3)), _num(max(1, round(found[1])))
     )

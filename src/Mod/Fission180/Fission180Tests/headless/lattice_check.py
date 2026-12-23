@@ -670,7 +670,7 @@ def check_ai():
         ok, text = call("mesh_modify", kind="separate", body="Handle")
         _print(not ok and "one piece" in text, text)
         ok, text = call("edit_step", step=step.Name, set={"solidity": 40})
-        _print(not ok and "The lattice tool changes this step" in text, text)
+        _print(ok and step.Solidity == 40, "edit_step does it with the lattice tool: %s" % text)
         # a shelled body, filled
         ok, text = call("primitive", kind="box", length=30, width=26, height=20, name="Case")
         call("physical_material", body="Case", material="PLA")
