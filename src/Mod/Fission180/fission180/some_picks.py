@@ -228,6 +228,38 @@ def _like(groups, flat):
     return [[next(rest) for _ in group] for group in groups]
 
 
+def note_every_piece(obj, name, rows, before=()):
+    """`rows` ([[object, element, record], ...], what `obj` is about to remember of its picks `name`): "al" in
+    the record of a piece of an edge or face that was cut, when the step (the set) has every piece of it.
+    Only those go on to the whole one when it is whole again (refind._whole_again). A step on one of two
+    pieces took the whole one too, without a word, and was on the other piece once it was cut again
+    (2026-12-23). A Variable set that had the whole edge (`before`: the rows until now) and is on one piece
+    of it since an earlier step cut it (say_cut) goes on to it as well."""
+    from . import refind
+
+    if not any(row[2] and (row[2].get("mc") or 1) > 1 for row in rows):
+        return
+    if not handles(obj) or prop(obj) != name:
+        return
+
+    def origin(rec):
+        return rec["k"], refind.origins_of(rec)
+
+    whole = []  # (what a Variable set had in one piece until an earlier step cut it)
+    if CUT in getattr(obj, WARNING, ""):
+        had = [row[2] for row in before if row[2]]
+        whole = [origin(rec) for rec in had if rec.get("mc") == 1 or rec.get("al")]
+    groups = _like(_groups(obj), [row[2] for row in rows]) or ()
+    for row, recs in zip((_settings(obj) or {}).get("sets") or [{}] * len(groups), groups):
+        made = [origin(rec) for rec in recs if rec]
+        for rec in recs:
+            if not rec or (rec.get("mc") or 1) < 2:
+                continue
+            kept = row.get("radius_type") == "variable" and origin(rec) in whole
+            if kept or made.count(origin(rec)) == rec["mc"]:
+                rec["al"] = 1
+
+
 def _one_again(linked, groups, known):
     """The lost picks that are a part of another pick now: an edge that was cut in two is whole again."""
     from . import refind
@@ -291,7 +323,7 @@ def go_on_without(obj, records):
 
 def bring_back(obj):
     """Pick the missing ones again that are there again. True when one was."""
-    from . import refind
+    from . import pattern_copies, refind
 
     if not handles(obj):
         return False
@@ -306,13 +338,13 @@ def bring_back(obj):
     left, back = [], []
     for row in rows:
         taken = {curves._element(s) for s in subs + [b[0] for b in back]}
-        found = refind.find_again(pool, row[1], taken)
+        found = pattern_copies.find_again(linked, pool, row[1], taken)
         if found.name is not None and found.why in (refind.SAME, refind.MADE):
             back.append((found.name, row))
         else:
             left.append(row)
     if left or any(_is_lost(linked, sub) for sub in subs):
-        whole = _all_there(pool, _whole(obj))
+        whole = _all_there(linked, pool, _whole(obj))
         if len(whole) == len(groups):
             _put(obj, whole)
             _note(obj, [], 0)
@@ -332,14 +364,14 @@ def bring_back(obj):
     return True
 
 
-def _all_there(pool, groups):
+def _all_there(linked, pool, groups):
     """The names of the elements remembered in `groups`, set by set, when every one is there for sure,
     else []."""
-    from . import refind
+    from . import pattern_copies, refind
 
     names = []
     for rec in (rec for group in groups for rec in group):
-        found = refind.find_again(pool, rec, names)
+        found = pattern_copies.find_again(linked, pool, rec, names)
         if found.name is None or found.why not in (refind.SAME, refind.MADE):
             return []
         names.append(found.name)

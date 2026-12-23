@@ -478,7 +478,11 @@ class Pool:
             return None
         if len(among) <= FEW:  # (not worth the grid, which needs the place of every element)
             return next(
-                (i for i in sorted(among) if i not in but and _same_place(rec, self.place_rec(kind, i), scale)),
+                (
+                    i
+                    for i in sorted(among)
+                    if i not in but and _same_place(rec, self.place_rec(kind, i), scale)
+                ),
                 None,
             )
         cell = 1e-3 * scale
@@ -1034,10 +1038,11 @@ def pieces(pool, rec, name):
 def _whole_again(pool, kind, rec, scale):
     """The name of the edge or flat face that the piece `rec` is a part of again (the slot that
     cut it was made shorter), or None: the only one left of those origins, bigger than the piece was and
-    where the piece was. (The other piece alone may be left too: that one lies beside it.)"""
+    where the piece was. (The other piece alone may be left too: that one lies beside it.) Only when the
+    step had every piece of it (some_picks.note_every_piece)."""
     import Part
 
-    if (rec.get("mc") or 1) < 2 or rec.get("cp") or getattr(pool, "owner", None) is None:
+    if not rec.get("al") or rec.get("cp") or getattr(pool, "owner", None) is None:
         return None
     if kind != "Edge" and rec.get("t") != PLANE:  # (its middle has to lie on it)
         return None

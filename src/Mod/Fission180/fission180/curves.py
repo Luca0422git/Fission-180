@@ -312,12 +312,16 @@ def remember(feature, props, memory=MEMORY, now=False):
     only once that has settled (picks.later), or `now`."""
     import json
 
-    from . import pattern_copies, picks
+    from . import pattern_copies, picks, some_picks
     from . import refind as finder
 
     if not now and picks.later(feature, memory):
         return
     data = {}
+    try:
+        was = json.loads(getattr(feature, memory, "") or "{}")
+    except ValueError:
+        was = {}
     for prop in props:
         rows = []
         for linked, subs in _items(getattr(feature, prop, None)):
@@ -337,6 +341,7 @@ def remember(feature, props, memory=MEMORY, now=False):
                     pattern_copies.mark(linked, short, rec)  # (on which copy of a pattern)
                     rows.append([linked.Name, short, rec])
         if rows:
+            some_picks.note_every_piece(feature, prop, rows, was.get(prop) or ())
             data[prop] = rows
     text = json.dumps(data, sort_keys=True)
     if memory not in feature.PropertiesList:
@@ -425,7 +430,8 @@ def refind(feature, props, memory=MEMORY, exact=False, copies=False):
                         rec = rows[sum(len(x) for _o, x in fixed) + len(new_subs)][2]
                     found = None
                     if rec:
-                        result = finder.find_again(finder.pool_of(linked.Shape, linked), rec, taken)
+                        pool = finder.pool_of(linked.Shape, linked)
+                        result = pattern_copies.find_again(linked, pool, rec, taken)
                         if exact and result.why not in finder.SURE:
                             result.name = None
                         elif not exact or result.name:
