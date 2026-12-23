@@ -1,5 +1,7 @@
 # Shape optimization engine: benchmark record, second run
 
+**Engine before its last fix:** the engine changes once more after this commit (it made one real part 25 to 30 % softer, says the coordinator); kept for comparison with shape-3.md.
+
 Commit benchmarked: `437216f1248ea82eb70a9df2c191a38a3baef757` (tip of `next/gen-a`; `shape_opt_benchmarks.py --fine`, one job per `--only` case).
 Machine: cloud container, 4 cores (Intel Xeon 2.10 GHz), 15 GB. Four jobs at a time, each pinned to one core (`taskset`), OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1, 2 hours per job at most. Load averages are in the job table.
 
