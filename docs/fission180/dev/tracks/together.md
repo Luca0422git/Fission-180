@@ -72,8 +72,8 @@ inside the round strut: Low 8 to 12 %, Medium 5 to 8 %, High 2 to 4 %. (It was s
 | A row that cannot be made | Named in the window with its reason; the others are made |
 | **Stop** | At once, while reading and while rendering; finished pictures stay; no program and no temporary file is left |
 
-Checked: 95 checks without a window with the real renderer, a window scenario of 71 checks, the RENDER scenario of
-track F again (90 checks).
+Checked: 95 checks without a window with the real renderer, a window scenario of 86 checks, the RENDER scenario of
+track F again (108 checks).
 
 ### 4. How far does a part with a lattice bend?
 
@@ -90,14 +90,14 @@ material), kept as a table in the program. *How much is filled* is measured on t
 |---|---|
 | **Against real lattices**, every wall there: 82 blocks, all 7 shapes, 12 to 55 % filled, half a cell to 3 cells across, the cells straight, moved and turned, with a Blend Distance and with drain holes, pressed and pushed aside | 121 of the 164 numbers within 6 %, 148 within 10 %, **all within 14.5 %**. We say "right to about 15 %" |
 | The same for lattices a study refuses | Up to 26 % off. That is why it refuses them |
-| The same softer block solved by another program | 0.0 to 1.1 % |
+| The same softer block solved by another program | 0.0 to 1.7 % |
 | A bar pulled; the same with cells turned by 45 degrees (textbook) | 0.9 and 0.7 % |
 | A beam that bends (textbook, two materials): movement; stress on its skin | 0.7 %; 0.1 % |
 | What the support carries under gravity, against the triangles of the file you print | 0.0 % |
 | Undo, redo, suppressed and back, saved and opened, a component moved and turned, a row of a table | The same number again |
 | Two bodies glued, inches, a cylinder, a part rounded all over, an L, one with a hole, an older design | Solved, in 1 to 70 s |
 
-Checked: 191 checks without a window, a window scenario of 26 checks, 13 of the numbers alone.
+Checked: 191 checks without a window, a window scenario of 26 checks, 17 of the numbers alone.
 
 **How the numbers of a real lattice were made.** By a second program without FreeCAD and CalculiX
 (`tools/fission180/measure_real_lattice.py`): the block is cut into up to 600,000 small cubes, twice, and the answer is where the two
