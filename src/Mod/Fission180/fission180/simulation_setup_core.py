@@ -45,7 +45,11 @@ STUDY_TEXT = {
         "How many times its loads a slender or thin part carries before it suddenly gives way "
         "sideways, and how it does. Solved on this computer."
     ),
-    "nonlinear_static": "Large movements, contacts that open and close, materials that yield.",
+    "nonlinear_static": (
+        "Loads that come on step by step, for a part that bends far, for metal that stays bent and "
+        "for rubber: how it moves at every step, where it yields and what stays when the load is off. "
+        "Slower than Static Stress. Solved on this computer."
+    ),
     "event": "Fast events over time: drops, impacts.",
     "quasi_static": "Slow loading with large movements, solved like an event over time.",
     "shape_optimization": "Removes material where a part does not need it.",
@@ -293,6 +297,7 @@ STUDY_ICONS = {
     "buckling": "sim_buckling",
     "thermal": "sim_thermal",
     "thermal_stress": "sim_thermal_stress",
+    "nonlinear_static": "sim_nonlinear",
 }
 ITEM_ICONS = {
     ("constraint", "fixed"): "sim_fixed",

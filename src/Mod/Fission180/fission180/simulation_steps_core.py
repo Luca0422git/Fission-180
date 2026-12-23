@@ -1,0 +1,318 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""The window side of the studies that follow a model step by step (Nonlinear Static Stress, later the
+event studies): the rules without FreeCAD and without Qt. What a typed table says, which loads can
+come on along a curve of their own, the fields of a material's behaviour in the design's units, the
+rows of the report, and a result or a reaction force over the steps.
+
+What the solver does with all this is in simulation_nonlinear_core.py."""
+
+import math
+
+from . import simulation_core as core
+from . import simulation_nonlinear_core as nl
+from . import simulation_results_core as rcore
+from . import simulation_setup_core as score
+
+FOLLOWS, OWN = "study", "own"
+CURVE_CHOICES = ((FOLLOWS, "Follows the study"), (OWN, "Own table"))
+# The columns of a load curve's table: (title, family of simulation_setup_core.QUANTITIES, unit shown)
+CURVE_COLUMNS = (("Time (0 to 1)", "number", None), ("Share (1 = all)", "number", None))
+MODEL_TIPS = {
+    "auto": "What its data allows: a rubber stretches as rubber, a material with a yield strength yields, "
+    "any other one stays elastic",
+    "elastic": "It springs back whatever the stress is",
+    "plastic": "It springs back up to its yield strength and stays bent past it",
+    "curve": "It springs back up to the table's first stress and then follows the table",
+    "neo_hooke": "A rubber in its simplest form: good up to about 50 % of stretch",
+    "mooney": "A rubber described by two numbers from its data sheet: good up to about 100 % of stretch",
+}
+NUMBER_TIPS = {
+    "yield": "The stress at which it starts to stay bent",
+    "tangent": "How fast the stress still rises past the yield point, over the whole strain. 0: it "
+    "stretches at the yield stress",
+    "c10": "The first stiffness of the rubber's data sheet: half its shear modulus (Neo-Hookean)",
+    "c01": "The second stiffness of the rubber's data sheet",
+    "d1": "How easily it changes volume: 2 / bulk modulus. Fusion's D1 is the bulk modulus / 2: enter "
+    "1 / that number here. Empty: from the material's Poisson's ratio",
+}
+
+
+# -- a table typed by hand -------------------------------------------------------------------------
+def table_rows(texts, columns):
+    """([[number, ...], ...], what is wrong or "") of a table's cells: texts one list per row, columns
+    as CURVE_COLUMNS. A cell nobody typed in is given as its number, exactly. The numbers are in the
+    engine's units; an empty row does not count."""
+    out = []
+    for number, row in enumerate(texts, 1):
+        if not any(str("" if t is None else t).strip() for t in row):
+            continue
+        values = []
+        for text, (title, family, shown) in zip(row, columns):
+            if isinstance(text, float):
+                values.append(text)
+                continue
+            try:
+                values.append(score.parse_quantity(text, family, shown))
+            except core.SimulationError as exc:
+                return out, "Row %d, %s: %s" % (number, title.split(" (")[0], exc)
+        out.append(values)
+    return out, ""
+
+
+def cell_text(value, family, shown):
+    """A number as a table's cell shows it: in the unit of its column, without the unit."""
+    return core.fmt(float(value) / score.unit_factor(family, shown), 6)
+
+
+def next_row(rows):
+    """The row Add Row puts under the others: a step further, the last value again."""
+    if not rows:
+        return [0.0, 0.0]
+    if len(rows) < 2:
+        return [rows[-1][0] + 1.0, rows[-1][1]]
+    return [2 * rows[-1][0] - rows[-2][0], rows[-1][1]]
+
+
+def stress_columns(unit):
+    """The columns of a stress-strain table in a design that shows stress in `unit`."""
+    return (("True Stress (%s)" % unit, "pressure", unit), ("Plastic Strain", "number", None))
+
+
+def next_stress_row(rows):
+    """Add Row of a stress-strain table: a bit further, the last stress again."""
+    if not rows:
+        return [0.0, 0.0]
+    if len(rows) < 2:
+        return [rows[-1][0], rows[-1][1] + 0.01]
+    return [rows[-1][0], 2 * rows[-1][1] - rows[-2][1]]
+
+
+# -- load curves -----------------------------------------------------------------------------------
+def own_curve(category, kind):
+    """Whether an item of this kind can come on along a curve of its own: the loads on picked faces,
+    edges and corners, and a Prescribed Displacement. Gravity and what acts on the whole model follow
+    the study."""
+    if category == "constraint":
+        return kind == "displacement"
+    return category == "load" and kind in core.LOADS and not core.LOADS[kind].get("family")
+
+
+def curve_title(name):
+    return next((title for key, title, _p in nl.CURVES if key == name), nl.CURVES[0][1])
+
+
+def full_of(points):
+    """The largest share of a curve."""
+    return max(abs(m) for _t, m in points) or 1.0
+
+
+# -- a material's behaviour ------------------------------------------------------------------------
+def number_fields(model, unit):
+    """[(key, title, family of its unit, unit shown)] of the numbers a model takes; unit: the design's
+    stress unit. (1/MPa has no family: read_number)"""
+    return [
+        (key, title, "pressure", unit) if one == "MPa" else (key, title, "", "1/" + unit)
+        for key, title, one in nl.NUMBERS.get(model, ())
+    ]
+
+
+def number_text(value, field, digits=6):
+    """A number of a model as its field shows it (a bare number in the unit beside it)."""
+    _key, _title, family, shown = field
+    if not family:
+        return core.fmt(value * score.unit_factor("pressure", shown[2:]), digits)
+    return core.fmt(value / score.unit_factor(family, shown), digits)
+
+
+def read_number(text, field):
+    """(what was typed in the engine's unit, None for an empty field; what is wrong or "")."""
+    _key, title, family, shown = field
+    if not str(text or "").strip():
+        return None, ""
+    try:
+        if family:
+            return score.parse_quantity(text, family, shown), ""
+        return score.parse_quantity(text, "number") / score.unit_factor("pressure", shown[2:]), ""
+    except core.SimulationError as exc:
+        return None, "%s: %s" % (title, exc)
+
+
+def from_material(model, props):
+    """{key: number} of a model when nothing is typed (what the material's data gives)."""
+    out = {}
+    if model == "plastic":
+        out["yield"] = props.get("yield_mpa")
+        out["tangent"] = nl.hardening(props)[0]
+    elif model == "neo_hooke" and 0 < float(props["poisson"]) < 0.5:
+        out["c10"], out["d1"] = nl.rubber_numbers(props)
+    elif model == "mooney" and 0 < float(props["poisson"]) < 0.5:
+        out["d1"] = nl.rubber_numbers(props)[1]
+    return {k: v for k, v in out.items() if v is not None}
+
+
+def stress_text(unit):
+    """A function that writes a MPa in the design's stress unit."""
+    return lambda value: score.format_quantity(value, "pressure", 4, unit)
+
+
+def said(name, props, choice, unit):
+    """(what a body will do in words, what is wrong or "")."""
+    stress = stress_text(unit)
+    wrong = nl.material_problem(name, props, choice, stress)
+    if wrong:
+        return "", wrong
+    made = nl.behaviour(name, props, choice, stress)
+    return made["said"] or "%s stays elastic: it springs back whatever the stress is." % name, ""
+
+
+def starting_table(props):
+    """The first rows of a new stress-strain table: where the card says it yields and breaks."""
+    first = props.get("yield_mpa") or 100.0
+    _tangent, known = nl.hardening(props)
+    if not known:
+        return [[first, 0.0], [first, 0.1]]
+    strain = props["ultimate_strain"]
+    top = props["ultimate_mpa"] * (1.0 + strain)
+    return [[first, 0.0], [top, math.log(1.0 + strain) - top / props["youngs_mpa"]]]
+
+
+def short_model(props, choice):
+    """The words of the button that opens a body's Advanced Properties."""
+    titles = dict(nl.MODELS)
+    model = (choice or {}).get("model", "auto")
+    if model != "auto":
+        return titles[model]
+    return "%s (%s)" % (titles["auto"], titles[nl.model_of(props, choice)].lower())
+
+
+# -- the results -----------------------------------------------------------------------------------
+def writers(length, stress):
+    """(mm in words, MPa in words) in the units of the results."""
+    return (
+        lambda v: rcore.with_unit(rcore.convert(v, length), length),
+        lambda v: rcore.with_unit(rcore.convert(v, stress), stress),
+    )
+
+
+def verdict(kind, done, length="mm", stress="MPa"):
+    """(state, headline, [more sentences]) of a solve; the headline says first when it stopped early."""
+    mm, mpa = writers(length, stress)
+    state = nl.short(kind, done, mm)[0]
+    words = nl.sentences(kind, done, mm, mpa)
+    return state, (words[0] if words else "No results."), words[1:]
+
+
+def largest(done, key="displacement"):
+    """The largest value of a result over all moments (None: not known)."""
+    span = (done.get("spans") or {}).get(key)
+    if span:
+        return max(abs(span[0]), abs(span[1]))
+    rows = [r.get(key) for r in done.get("moments") or []]
+    rows = [abs(v) for v in rows if v is not None]
+    return max(rows) if rows else None
+
+
+MOMENT_HEADS = ("Moment", "Largest movement (%s)", "Highest stress (%s)", "Permanent strain (%)")
+
+
+def moment_table(kind, done, length="mm", stress="MPa"):
+    """[[text]] of the list of moments, the headings first (Results Details, the report)."""
+    rows = [r for r in done.get("moments") or [] if r["seconds"] > 0]
+    yields = bool(done.get("can_yield"))
+    heads = [MOMENT_HEADS[0], MOMENT_HEADS[1] % length, MOMENT_HEADS[2] % stress]
+    if yields:
+        heads.append(MOMENT_HEADS[3])
+    out = [heads]
+    for r in rows:
+        row = [
+            r.get("label") or nl.moment_label(kind, r),
+            rcore.fmt(rcore.convert(r["displacement"], length)),
+            rcore.fmt(rcore.convert(r["von_mises"], stress)),
+        ]
+        if yields:
+            row.append(rcore.fmt(100.0 * (r.get("plastic") or 0.0), 3))
+        out.append(row)
+    return out
+
+
+def curve_words(kind, data):
+    """What the lists say of an item (its data) that comes on along a curve of its own ("" for one that
+    follows the study's)."""
+    return ", own load curve" if nl.stepped(kind) and data.get("curve") else ""
+
+
+def setting_rows(kind, opts):
+    """[(name, value)] of the settings only these studies have, for the report."""
+    if kind != nl.NONLINEAR:
+        return []
+    said = curve_title(opts["load_curve"])
+    if opts["load_curve"] == "table":
+        said += ": " + ", ".join(
+            "%s at %s" % (nl.share_text(m), core.fmt(t)) for t, m in opts["load_table"]
+        )
+    return [("Number of steps", core.fmt(opts["steps"])), ("Load curve", said)]
+
+
+AXES = ("X", "Y", "Z")
+
+
+def reaction_names(done):
+    """The constraints whose holding force is known at every moment."""
+    names = []
+    for row in done.get("moments") or []:
+        for name in row.get("reactions") or {}:
+            if name not in names:
+                names.append(name)
+    return names
+
+
+def reaction_over(done, name):
+    """[size of the force (N), its X, Y and Z parts] of a constraint, a list over the moments each. At a
+    moment without one (the start) it is 0."""
+    parts = [
+        list((row.get("reactions") or {}).get(name) or (0.0, 0.0, 0.0)) for row in done["moments"]
+    ]
+    out = [[math.sqrt(sum(c * c for c in p)) for p in parts]]
+    return out + [[p[k] for p in parts] for k in range(3)]
+
+
+def x_text(kind, rows):
+    """A function that names the moment nearest to a time."""
+
+    def said(time):
+        row = min(rows, key=lambda r: abs(r["seconds"] - time))
+        return row.get("label") or nl.moment_label(kind, row)
+
+    return said
+
+
+def x_unit(kind, rows):
+    """(name under the curve's bottom axis, its size in the moments' unit)."""
+    if kind == nl.NONLINEAR:
+        even = all(abs(r.get("share", r["seconds"]) - r["seconds"]) < 1e-6 for r in rows)
+        return ("% of the load" if even else "% of the way through the study"), 0.01
+    from . import simulation_time_core as time_core
+
+    end = rows[-1]["seconds"]
+    return next((u for u in reversed(time_core.UNITS) if end >= 2 * u[1]), time_core.UNITS[0])
+
+
+def reached_at(times, values, asked):
+    """The first time a curve over the steps reaches a value (None: never), between two moments on
+    the straight line."""
+    if not values:
+        return None
+    if abs(values[0] - asked) <= 1e-12 * max(abs(asked), 1e-300):
+        return times[0]
+    for (t0, a), (t1, b) in zip(zip(times, values), zip(times[1:], values[1:])):
+        if (a - asked) * (b - asked) <= 0 and a != b:
+            return t0 + (t1 - t0) * (asked - a) / (b - a)
+    return None
+
+
+def curve_highest(name, times, values, unit, kind, rows):
+    """ "The most of the whole part: 12 MPa at 40 % of the load."; values already in `unit`."""
+    k = max(range(len(values)), key=lambda i: values[i])
+    where = x_text(kind, rows)(times[k])
+    where = where[:1].lower() + where[1:]
+    return "%s: %s (%s)." % (name, rcore.with_unit(values[k], unit), where)

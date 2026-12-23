@@ -16,6 +16,7 @@ import html
 import math
 
 from . import simulation_core as sim
+from . import simulation_nonlinear_core as nl
 from . import simulation_studies_core as rules
 
 # -- the result list -------------------------------------------------------------------------------
@@ -81,7 +82,10 @@ SHAKE_LEGEND = tuple(
     for key, name, parts in LEGEND
     if key == want
 )
-ALL_LEGENDS = LEGEND + MODE_LEGEND + HEAT_LEGEND
+# A study solved step by step keeps every moment: of the strain only its size, and what stays of it
+_STEP_STRAIN = ("strain", "Strain", (("strain", "Equivalent"), ("plastic_strain", "Equivalent Plastic")))
+STEP_LEGEND = tuple(_STEP_STRAIN if group[0] == "strain" else group for group in LEGEND)
+ALL_LEGENDS = LEGEND + MODE_LEGEND + HEAT_LEGEND + (_STEP_STRAIN,)
 
 
 def legend_of(kind):
@@ -94,6 +98,8 @@ def legend_of(kind):
         return HEAT_LEGEND
     if kind == "thermal_stress":
         return LEGEND + HEAT_LEGEND
+    if nl.stepped(kind):
+        return STEP_LEGEND
     return LEGEND
 
 
@@ -447,7 +453,7 @@ def legend(result, stats, unit=None, count=9, banded=False, targets=None, span=N
         shown = convert(value, unit)
         ticks.append((shown, fmt(shown), pos))
     group = group_of(result)
-    component = next((c for r, c in components(group) if r == result), "")
+    component = next((c for _g, _n, parts in ALL_LEGENDS for r, c in parts if r == result), "")
     out = {
         "result": result,
         "title": result_name(result),
@@ -659,6 +665,9 @@ def body_table(kind, rows, stress="MPa", length="mm", heat="°C"):
             lambda r: fmt(r["safety_min"]),
             lambda r: fmt(convert(r["displacement_max"], length)),
         ]
+    if nl.stepped(kind):
+        head.append("Permanent strain (%)")
+        columns.append(lambda r: fmt(100.0 * (r.get("plastic_max") or 0.0), 3))
     if rules.has_heat(kind):
         head += [
             "Lowest temperature (%s)" % heat,
@@ -718,6 +727,12 @@ def combined_stats(stats_list):
 
 # -- deformation and animation ---------------------------------------------------------------------
 DEFORMATION_DEFAULT = "adjusted"  # Fusion draws Static Stress results Adjusted (research 5.6)
+
+
+def default_deformation(kinds):
+    """The deformation scale the results of these study types open with: true size where a study
+    follows large movements (an exaggerated one would show a shape that cannot be)."""
+    return "actual" if any(nl.stepped(k) for k in kinds) else DEFORMATION_DEFAULT
 
 
 def deformations():

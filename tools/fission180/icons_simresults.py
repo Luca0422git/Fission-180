@@ -293,3 +293,14 @@ def _():
     out += line(10, 40, 10, 8, DARK, 1.2) + line(10, 40, 40, 40, DARK, 1.2)
     out += path("M11 32 C18 31 21 28 23 11 C25 28 28 34 39 36", BLUE[2], 2.4)
     return out + circle(23, 11, 2.6, RED, DARK, 0.8)
+
+
+@icon("simr_step_curve")
+def _():
+    # a chart: a value that rises, flattens where the part yields and comes back beside itself
+    out = rect(6, 6, 36, 36, WHITE, 1.0, 'stroke="%s" stroke-width="1.2"' % STROKE)
+    out += line(10, 40, 10, 8, DARK, 1.2) + line(10, 40, 40, 40, DARK, 1.2)
+    out += path("M11 39 L20 18 C23 13 28 12 35 11 L27 39", BLUE[2], 2.4)
+    for x, y in ((15.5, 28.5), (20, 18), (35, 11), (31, 25)):
+        out += circle(x, y, 1.9, RED, DARK, 0.6)
+    return out
