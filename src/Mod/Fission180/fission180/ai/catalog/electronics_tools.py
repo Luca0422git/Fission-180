@@ -17,7 +17,7 @@ SCHEMATIC = {
     "place": (("part",), ("ref", "value", "nets", "at", "angle", "mirror", "unit", "sheet", "footprint", "fields")),
     "connect": (("pins",), ("net", "how")),
     "disconnect": (("pins|net",), ()),
-    "no_connect": (("pins",), ()),
+    "no_connect": (("pins|refs",), ()),
     "wire": (("points",), ("sheet",)),
     "label": (("net", "pins|at"), ("kind", "sheet")),
     "name_net": (("net", "name"), ()),
@@ -325,7 +325,7 @@ def define_schematic():
         "power symbols for GND, +5V, VCC and the like, labels where a wire would be long. The board follows by itself.\n"
         "place: part (a name of electronics_library), ref (else the next free: R1), value, nets, at, angle, mirror, unit, "
         "fields. connect: pins, all on one net; net names it; how: auto, wire, label or power. disconnect: pins (or a whole net) "
-        "lose their wires. no_connect: pins left open on purpose. wire: along points. label: a net's name at a pin or a "
+        "lose their wires. no_connect: pins left open on purpose (refs: every pin of these parts that is still free). wire: along points. label: a net's name at a pin or a "
         "point; kind local (this sheet), global (every sheet), sheet (up to the sheet above). name_net: net gets another "
         "name. move: refs to at, or by [dx, dy], turned to angle; wires follow. set: value, footprint, name (another "
         "R number), fields, fitted. delete: parts, or a net's wires. sheet: a new sheet inside the first one. arrange: "

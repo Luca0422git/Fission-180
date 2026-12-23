@@ -577,15 +577,24 @@ class Router:
         def guess(x, y):
             return min(abs(x - tx) + abs(y - ty) for tx, ty in rough) / G if not own else 0
 
-        blocked = {}
+        columns, texts = {}, {}  # x -> [(from, to)]: what lies over or under each other there
 
         def inside(x, y):
-            key = (x, y)
-            if key not in blocked:
-                blocked[key] = any(a < x < c and b < y < d for a, b, c, d in boxes)
-            return blocked[key]
+            if x not in columns:
+                columns[x] = [(b, d) for a, b, c, d in boxes if a < x < c]
+            for b, d in columns[x]:
+                if b < y < d:
+                    return True
+            return False
 
-        near = self.soft
+        def near(x, y):
+            if x not in texts:
+                texts[x] = [(b, d) for a, b, c, d in self.soft if a < x < c]
+            for b, d in texts[x]:
+                if b < y < d:
+                    return True
+            return False
+
         leave = pins.get(start)
         queue = [(guess(*start), 0, start[0], start[1], 0, 0, None)]
         best, came, count = {}, {}, 0
@@ -631,7 +640,7 @@ class Router:
                 way = targets.get((qx, qy))
                 if way is not None and (nx, ny) != (-way[0], -way[1]):
                     more += self.BEND - 1  # (into the pin's end from the side)
-                if near and any(a < qx < c and b < qy < d for a, b, c, d in near):
+                if near(qx, qy):
                     more += self.NEAR
                 state = (qx, qy, nx, ny)
                 total = cost + more
