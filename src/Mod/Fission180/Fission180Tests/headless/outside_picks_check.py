@@ -518,6 +518,77 @@ def _boss_elsewhere():
     App.closeDocument(doc.Name)
 
 
+def _mirrored():
+    """A hole and its mirror image, the rim of the image bevelled; the Mirror switched off and on, deleted
+    and undone, and the plate made longer meanwhile: the bevel is on the image or nowhere, never on the
+    first hole. The volumes, and where their middle is, by formula."""
+    from fission180 import timeline_ops
+    from Fission180Tests.headless import hard_edits as h
+    from Fission180Tests.headless.hard_parts import _mirror, size
+
+    b = h.build("Mirrored", [
+        sketch("s1", "XY", [rect("r", 0, 0, 100, 60)]), extrude("e1", "s1", 10, "new_body"),
+        sketch("s2", "XY", [disc("p", 20, 30, 4)], 10, face(UP, z=10)),
+        extrude("e2", "s2", 30, "cut", flip=True),
+        {"op": "construct", "id": "mid", "preset": "Midplane",
+         "refs": [{"face": face((-1, 0, 0), x=0)}, {"face": face((1, 0, 0), x=100)}]},
+        {"op": "sf_mirror_on", "id": "m1", "run": _mirror("m1", "e2", "mid"), "features": ["e2"]},
+        fillet("f1", circle(4, x=80, z=10), 1),
+    ])  # fmt: skip
+    doc, mirror, step = b.doc, b.objects["m1"].Name, b.objects["f1"].Name
+    hole = math.pi * 160
+    # what the round takes off the rim: a square less a quarter of a circle, once round (Pappus)
+    rim = 2 * math.pi * (5 * (1 - math.pi / 4) - 1 / 6.0)
+
+    def long(w):
+        with timeline_ops.joined(doc, "size"):
+            size("s1", r_width="w")(b, {"w": w})
+            timeline_ops.recompute(doc)
+
+    def looks(what, w, image, rounded):
+        taken = (
+            [(hole, 20)]
+            + ([(hole, w - 20)] if image else [])
+            + ([(rim, w - 20)] if rounded else [])
+        )
+        volume = 600.0 * w - sum(v for v, _x in taken)
+        middle = (600.0 * w * w / 2 - sum(v * x for v, x in taken)) / volume
+        shape = b.body.Shape
+        _say(
+            abs(shape.Volume - volume) < 0.01, "a mirrored hole, %s" % what, (shape.Volume, volume)
+        )
+        _say(abs(shape.CenterOfGravity.x - middle) < 1e-5, "...its middle",
+             (shape.CenterOfGravity.x, middle))  # fmt: skip
+        said = timeline_ops.problem(doc.getObject(step))[1] if doc.getObject(step) else ""
+        off = timeline_ops.is_suppressed(doc.getObject(step)) if doc.getObject(step) else True
+        _say(rounded != bool(off or said), "...the round says so", (rounded, off, said))
+
+    looks("round on the image", 100, True, True)
+    timeline_ops.suppress(doc, [mirror])
+    looks("the Mirror off", 100, False, False)
+    timeline_ops.unsuppress(doc, [mirror])
+    looks("on again", 100, True, True)
+    timeline_ops.suppress(doc, [step])
+    timeline_ops.suppress(doc, [mirror])
+    timeline_ops.unsuppress(doc, [step])
+    looks("the round on, the Mirror off", 100, False, False)
+    timeline_ops.unsuppress(doc, [mirror])
+    looks("the Mirror on again behind it", 100, True, True)
+    timeline_ops.suppress(doc, [mirror])
+    for w in (160, 100, 60, 100):
+        long(w)
+        looks("the Mirror off, %d long" % w, w, False, False)
+    long(160)
+    timeline_ops.unsuppress(doc, [mirror])
+    looks("on again, 160 long", 160, True, True)
+    long(100)
+    timeline_ops.delete(doc, [mirror])
+    looks("the Mirror deleted", 100, False, False)
+    h.undo(doc)
+    looks("undone", 100, True, True)
+    App.closeDocument(doc.Name)
+
+
 def _corners():
     """Six rounded corners, the outline drawn anew with three (with five, with eight), and with six
     again: the round has all six again, by itself. The volumes by formula."""
@@ -645,7 +716,7 @@ def main():
             _revolves(older)
         except Exception:
             _say(False, "revolves ran", " | ".join(traceback.format_exc().split("\n")[-9:]))
-    for case in (_shell_turned, _turned_over, _boss_elsewhere, _corners, _closed):
+    for case in (_shell_turned, _turned_over, _boss_elsewhere, _mirrored, _corners, _closed):
         try:
             case()
         except Exception:

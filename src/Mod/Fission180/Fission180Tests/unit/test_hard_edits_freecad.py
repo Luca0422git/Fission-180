@@ -18,13 +18,15 @@ from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
 MODULE = os.path.dirname(os.path.dirname(HERE))
 SHARES = 3
-ATONCE = int(os.environ.get("FISSION180_HARD_ATONCE", SHARES))  # (1 on a machine others work on too)
-PARTS, EDITS = 27, 71  # (of the shares together)
+ATONCE = int(
+    os.environ.get("FISSION180_HARD_ATONCE", SHARES)
+)  # (1 on a machine others work on too)
+PARTS, EDITS = 27, 72  # (of the shares together)
 MORE = [  # (what it runs, its parts and edits)
     ({"_CROSSED": "1", "": "bracket,duct,flush", "_EDITS": "e1,sf,e2"}, 3, 7),
-    ({"_DELETED": "1", "": "clamp,imported"}, 2, 9),
+    ({"_DELETED": "1", "": "clamp,imported,base"}, 3, 10),
     ({"_BETWEEN": "7", "": "chassis,tray"}, 2, 4),
-    ({"_AREAS": "1", "": "plate", "_EDITS": "two_wide,both", "_UNDO": "0"}, 1, 2),
+    ({"_AREAS": "1", "": "plate,framed", "_EDITS": "two_wide,both,corner_cut", "_UNDO": "0"}, 2, 3),
     ({"_TURNED": "1", "": "box,base,cap"}, 3, 4),
 ]
 DONE = r"hard done parts (\d+) edits (\d+)"
