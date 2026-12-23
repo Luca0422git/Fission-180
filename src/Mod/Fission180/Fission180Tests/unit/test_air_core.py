@@ -69,6 +69,39 @@ class PlainRules(unittest.TestCase):
 
 
 @needs_scipy
+class VentOnAWall(unittest.TestCase):
+    """A vent drawn flat on a wall without a hole opens the wall, not what stands behind it."""
+
+    def cut(self, lo, hi, boxes, axis=0):
+        case = ag.Case((0, 0, 0), (60, 40, 40), ambient=20.0)
+        case.solids = [ag.Solid("Case", boxes=boxes)]
+        case.vents = [ag.Vent("Vent", lo, hi, axis=axis)]
+        grid = ag.Grid(np.arange(0, 61, 1.0), np.arange(0, 41, 2.0), np.arange(0, 41, 2.0))
+        label, openings, notes = ag.rasterize(case, grid)
+        return label, openings[0], notes
+
+    def test_a_rib_behind_the_wall_stays(self):
+        wall, rib = ((10, 0, 0), (13, 40, 40)), ((13, 18, 0), (33, 22, 40))
+        for lo, hi in (((10, 10, 10), (10, 30, 30)), ((13, 10, 10), (13, 30, 30)), ((9.98, 10, 10), (13.02, 30, 30))):
+            label, opening, notes = self.cut(lo, hi, [wall, rib])
+            self.assertTrue((label[10:13, 5:15, 5:15] == -1).all(), "the wall is open")
+            self.assertTrue((label[13:33, 9:11, :] == 0).all(), (lo, "the rib stands"))
+            self.assertTrue((label[10:13, :5, :] == 0).all(), "the wall around it stands")
+            open_ = opening.faces[5:15, 5:15]
+            if lo[0] == 13:  # drawn on the wall's back: over the rib it is shut
+                self.assertEqual(open_.sum(), 80)
+            else:
+                self.assertTrue(open_.all())
+            if lo[0] != 9.98:  # with the wall's depth given there is nothing to find out
+                self.assertTrue(any("such as a rib" in n for n in notes), notes)
+
+    def test_a_wall_without_a_rib_opens_all_through(self):
+        label, _o, notes = self.cut((10, 10, 10), (10, 30, 30), [((10, 0, 0), (13, 40, 40))])
+        self.assertTrue((label[:, 5:15, 5:15] == -1).all())
+        self.assertFalse([n for n in notes if "such as a rib" in n])
+
+
+@needs_scipy
 class Swinging(unittest.TestCase):
     """The rule on a made-up series of temperatures, one per round."""
 
