@@ -403,6 +403,9 @@ def carry(up, down, q, c, spread, phi, g, a, b, s, order=1.0, calm=0.0):
         q[a:b] *= order
 
 
+LEFT = 0.05  # of a round's change in the velocities may be missing when the sweeps end
+
+
 class Flow:
     """The velocities (m/s, on the upper faces of the cells), the pressure (Pa over density) and one
     round of the iteration."""
@@ -420,7 +423,7 @@ class Flow:
         self.alpha = 0.8
         self.order = 1.0
         self.calm = 1.0
-        self.sweeps = 4
+        self.sweeps = 24  # at most, per round; fewer when LEFT is reached
         self.time_step = None  # s: with buoyancy, a round is no longer than this
         air_, kind = space.air, space.kind
         self.unknown, self.wet = [], []
@@ -630,12 +633,19 @@ class Flow:
             inv[:] = np.where(un, 1.0 / dia, 0.0)
             self.speedup[d][:] = np.where(un, area / (dia - near), 0.0)
             keep = np.where(un, 0.0, phi)
+        # Every sweep leaves up to `alpha` of the error. With too few of them (4 were tried) eddies behind a step
+        # or a block never come to rest, though the air there stands still.
         x = phi
-        for _ in range(self.sweeps):
+        for n in range(1, self.sweeps + 1):
+            before = x
             x = m @ x
             x += rhs
             x *= inv
             x += keep
+            if n % 4 == 0:
+                step, way = x - before, x - phi
+                if dot(step, step) <= (LEFT * (1 - alpha)) ** 2 * dot(way, way):
+                    break
         self.u[d] = x
 
     def spread(self):
@@ -740,12 +750,21 @@ class Flow:
             down[d][:] = up[d]
             link.append(ends)
         main[~sp_.air] = 0.0
-        if self.mg is None or self.mg_age >= self.mg_keep:
-            self.mg = Multigrid(sp_.S, main, link, link, sp_.w1)
-            self.mg_age = 0
-        self.mg_age += 1
+        diagonal = main.copy()  # 0 where nothing is to be solved, as the Multigrid wants it
         main[main <= 0] = 1.0
-        x, left, rounds = solve_symmetric(lambda v: m @ v, div, self.mg, tol, 12, dead=~sp_.air)
+        x, left, rounds = None, 2.0, 0
+        # The helper grids serve several rounds. When the flow has changed too much since (the first rounds), the
+        # answer they give can be worse than none: then with fresh ones.
+        if self.mg is not None and self.mg_age < self.mg_keep:
+            x, left, rounds = solve_symmetric(lambda v: m @ v, div, self.mg, tol, 6, dead=~sp_.air)
+            self.mg_age += 1
+        if left > tol:
+            self.mg = Multigrid(sp_.S, diagonal, link, link, sp_.w1)
+            self.mg_age = 1
+            x, left, more = solve_symmetric(lambda v: m @ v, div, self.mg, tol, 20, x=x if left < 1.0 else None, dead=~sp_.air)
+            rounds += more
+        if left > 1.0:  # no step is better than a wrong one; the next round tries again
+            x = np.zeros(n)
         self.p_rounds = rounds
         self.level_out(x)
         for d in range(3):

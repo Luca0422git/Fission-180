@@ -46,7 +46,7 @@ A Fan or a Vent is a flat rectangle or a box around one: it **cuts through every
 (a grille drawn as forty small slots is one Vent over the whole field with free=0.4). If it touches a
 side of the space, it leads outside; otherwise it stands inside the space.
 
-What is not in it: air that changes its density other than by the buoyancy term (Boussinesq), water
+What is not in it: air that takes more room as it warms up on its way (only its lift is counted), water
 or other liquids, sound, dust, changes over time, solder joints and wires. air_heat_core says when a
 result is not to be trusted.
 """
@@ -65,6 +65,7 @@ except ImportError:  # Quest, Android: the commands are grey there
 SIDES = ("x-", "x+", "y-", "y+", "z-", "z+")
 GRAVITY = 9.80665
 ZERO_C = 273.15
+GAP_SHARE = 0.15  # of the largest cell: how fine the cells in a gap may become to reach SURE_GAP
 SURE_GAP = 6  # cells across a gap between two warm faces for a sure result: see gap_error()
 
 
@@ -717,7 +718,8 @@ def make_grid(case, options):
         for n in range(3):
             wide = np.diff(planes[n])
             # the narrowest gaps get fewer: four cells across a hair would cost the cells everything else needs
-            across = np.clip(np.ceil(wide / (0.35 * largest)), 1, gap_cells)
+            # but before empty air: what a part gives off is decided in the gaps beside it
+            across = np.clip(np.ceil(wide / (GAP_SHARE * largest)), 1, gap_cells)
             limit = np.where(limits[n], wide / across, np.inf)
             mid = 0.5 * (planes[n][1:] + planes[n][:-1])
             for a, b in hot[n]:  # whatever makes heat: three cells or more

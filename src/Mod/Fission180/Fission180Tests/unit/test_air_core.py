@@ -100,6 +100,19 @@ class Air(unittest.TestCase):
         r = ah.solve(box(), ag.Options(cells=6000, check=False))
         self.assertGreater(float(r.velocity_at([(47.0, 29.0, 20.0)])[0][2]), 0.0)
 
+    def test_warm_air_in_a_narrow_gap_rises_as_fast_as_its_weight_says(self):
+        """No Boussinesq in the answer: weights, viscosity at the plates' temperature, ideal gas. The solver once
+        counted the thinning of the warm air twice and was 12 % too slow here."""
+        case = ag.Case((0, 0, 0), (1, 10, 100), ambient=20.0)
+        case.sides = {"x-": ag.Side(held=60.0), "x+": ag.Side(held=60.0), "y-": ag.Side("slip"),
+                      "y+": ag.Side("slip"), "z-": ag.Side("open"), "z+": ag.Side("open")}
+        e = (np.linspace(0, 1, 11), [0, 10], np.linspace(0, 100, 41))
+        r = ah.solve(case, ag.Options(edges=e, check=False, turbulence="laminar", tolerance=1e-5))
+        warm, room = ag.air_at(60.0), ag.air_at(20.0)
+        exact = (room.density - warm.density) * ag.GRAVITY * 1e-6 / 12 / warm.viscosity
+        ours = float(r.velocity[:, 0, 20, 2].mean())
+        self.assertAlmostEqual(ours / exact, 1.0 + ag.gap_error(10), delta=0.02)
+
     def test_a_creeping_flow_is_not_called_settled(self):
         """A lid-driven cavity at Re 100: it creeps to its answer, and was once taken for a swinging flow."""
         e = np.linspace(0, 1000.0, 34)
@@ -108,6 +121,23 @@ class Air(unittest.TestCase):
         r = ah.solve(case, ag.Options(edges=(e, e, [0, 100]), check=False, turbulence="laminar", tolerance=1e-4, rounds=1000))
         self.assertTrue(r.converged, r.words)
         self.assertAlmostEqual(float(r.velocity[16, 16, 0, 0]), -0.20581, delta=0.006)  # Ghia 1982, y = 0.5
+
+    def test_the_eddy_behind_a_step_stands_still(self):
+        """Gartling's step (1990). With too few sweeps per round the eddies wandered for ever, and their mean was
+        called settled. The grid is rough, so the place where the eddy ends (6.1) is only near."""
+        high, up, n = 100.0, 400.0, 20
+        y = np.linspace(0, high, n + 1)
+        x = np.concatenate([np.linspace(0, up, 21), up + np.linspace(0, 1500, 101)[1:], np.linspace(1950, 2900, 20)])
+        case = ag.Case((0, 0, 0), (x[-1], high, 10), gravity=(0, 0, 0), air=ag.Air(1.0, 0.1 / 800, 1.0, 1.0, 1.0))
+        case.sides = {"x+": ag.Side("open"), "z-": ag.Side("slip"), "z+": ag.Side("slip")}
+        case.solids = [ag.Solid("Step", boxes=[((0, 0, 0), (up, high / 2, 10))])]
+        case.fans = [ag.Fan("Fan", (0, high / 2, 0), (0, high, 10), flow=0.5e-3)]
+        r = ah.solve(case, ag.Options(edges=(x, y, [0, 10]), check=False, turbulence="laminar", tolerance=1e-3, rounds=800))
+        self.assertTrue(r.converged, r.words)
+        floor = r.velocity[21:120, 0, 0, 0]
+        turns = np.flatnonzero(floor[:-1] * floor[1:] < 0)
+        self.assertEqual(len(turns), 1, "one eddy on the floor, not a row of them")
+        self.assertAlmostEqual((x[21 + turns[0] + 1] - up) / high, 5.3, delta=0.9)
 
     def test_too_few_rounds_are_not_called_settled(self):
         r = ah.solve(box(), ag.Options(cells=4000, check=False, rounds=5))
@@ -118,6 +148,20 @@ class Air(unittest.TestCase):
         case = box()
         r = ah.solve(case, ag.Options(cells=4000, check=False))
         self.assertTrue(any("across it" in n and "warmer" in n for n in r.notes), r.notes)
+
+
+@needs_scipy
+class Grid(unittest.TestCase):
+    def test_the_gaps_between_fins_come_before_empty_air(self):
+        """A heat sink in a long empty duct: with 2 cells between the fins it came out 48 % too hot."""
+        case = ag.Case((0, 0, 0), (300, 50, 43))
+        case.sides = {"x+": ag.Side("open")}
+        fins = [((92, 7 + 5.67 * i, 3), (128, 9 + 5.67 * i, 41)) for i in range(7)]
+        case.solids = [ag.Solid("Sink", boxes=[((85, 0, 0), (135, 50, 3))] + fins, conductivity=130.0, power=25.0)]
+        case.fans = [ag.Fan("Fan", (0, 0, 3), (0, 50, 43), flow=0.0074)]
+        grid = ag.make_grid(case, ag.Options(cells=40000))
+        self.assertLessEqual(grid.cells, 40000)
+        self.assertGreaterEqual(int(((grid.y > 9.01) & (grid.y < 12.66)).sum()) + 1, 4)
 
 
 @needs_scipy
@@ -155,6 +199,16 @@ class Person(unittest.TestCase):
         points, speeds = r.airflow_lines([(10.0, 30.0, 20.0)])[0]
         self.assertGreater(len(points), 5)
         self.assertEqual(len(points), len(speeds))
+
+
+def report():
+    """For tools/fission180/run_tests.sh, inside FreeCAD: every test must run here, none may be skipped.
+    Writes "passed" or "failed" to the file FISSION180_AIR_OUT."""
+    result = unittest.TextTestRunner(verbosity=2).run(unittest.defaultTestLoader.loadTestsFromModule(sys.modules[__name__]))
+    good = result.wasSuccessful() and result.testsRun > 0 and not result.skipped
+    print("[Fission 180] air %s: %d tests, %d skipped" % ("passed" if good else "FAILED", result.testsRun, len(result.skipped)))
+    with open(os.environ["FISSION180_AIR_OUT"], "w") as f:
+        f.write("passed\n" if good else "failed\n")
 
 
 if __name__ == "__main__":

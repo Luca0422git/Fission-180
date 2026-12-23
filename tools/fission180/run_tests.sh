@@ -302,6 +302,14 @@ for row in report.get("problems", []):
     print("unexpected: %s %s: %s" % (row.get("design"), row.get("label"), row.get("answer", row.get("why", ""))[:300]))
 sys.exit(0 if report.get("passed") else 1)
 EOF5
+    # The air and heat solver (Electronics Cooling) needs SciPy, which the plain Python of the unit
+    # tests may not have: here it runs with FreeCAD's own, and a skipped test counts as failed.
+    echo "== [Fission 180] air and heat solver"
+    rm -f "${OUT}/air-core.txt"
+    FISSION180_AIR_OUT="${OUT}/air-core.txt" OMP_NUM_THREADS=1 timeout 900 "${FC_CMD[@]}" -c \
+        "from Fission180Tests.unit import test_air_core; test_air_core.report()" > "${OUT}/air-core.log" 2>&1
+    grep -aoE "\[Fission 180\] air .*" "${OUT}/air-core.log"
+    grep -qx "passed" "${OUT}/air-core.txt" 2>/dev/null || FAILED+=("air solver (air-core.log)")
 }
 
 # The Static Stress engine against hand calculations (beta 3, sim-core): every case at the
@@ -334,6 +342,14 @@ except Exception as exc:
     print("no simulation accuracy report: %s" % exc); sys.exit(1)
 sys.exit(0 if report.get("passed") else 1)
 EOF5
+    # The air and heat solver (Electronics Cooling) needs SciPy, which the plain Python of the unit
+    # tests may not have: here it runs with FreeCAD's own, and a skipped test counts as failed.
+    echo "== [Fission 180] air and heat solver"
+    rm -f "${OUT}/air-core.txt"
+    FISSION180_AIR_OUT="${OUT}/air-core.txt" OMP_NUM_THREADS=1 timeout 900 "${FC_CMD[@]}" -c \
+        "from Fission180Tests.unit import test_air_core; test_air_core.report()" > "${OUT}/air-core.log" 2>&1
+    grep -aoE "\[Fission 180\] air .*" "${OUT}/air-core.log"
+    grep -qx "passed" "${OUT}/air-core.txt" 2>/dev/null || FAILED+=("air solver (air-core.log)")
 }
 
 # run_gui_script NAME SCRIPT LOG RESULT: one GUI test in a real FreeCAD window.
