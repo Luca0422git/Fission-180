@@ -46,6 +46,11 @@ installer (on Linux, the new AppImage), not the small update.
 - **Shell after holes, pockets and roundings** on a sculpted part makes an even wall round them.
 - **Volumetric Lattice:** seven cells, density in percent or walls in millimetres, a skin all round, with open faces, or none.
   The closed hollow of a shelled body can be filled. The result is one watertight mesh body, checked for crossing walls.
+  **Blend Distance** rounds the corners where the walls meet the skin, and **Drain Holes** let resin or powder out.
+- **A part with a lattice in a Static Stress study:** it says how far the light part bends (right to about 15 %), not how strong
+  the lattice's own walls are.
+- **Which size is strong enough? Solve Configurations** (SIMULATION > SOLVE) solves every size of a configured design and names
+  the lightest one that holds. **Render** makes a picture of every size, and a lattice can differ from size to size.
 - **Configurations, big tables:** send the table to Excel or CSV and read it back, with a list of what would change first. Add a
   whole series at once (50 to 200 in steps of 25). New columns: joints, hole sizes, thread sizes and engraved words. **Check
   All** builds every row while you go on working and says which one fails and why. A damaged table can be repaired.
@@ -77,7 +82,9 @@ installer (on Linux, the new AppImage), not the small update.
 - **Unsuppress in another order, Undo, Redefine Sketch Plane, and Extrude or Shell turned to the other side** keep what stands on the
   part in its place.
 - **A new study in a design with many parts** held the window for minutes. It takes seconds now, and can be cancelled.
-- **Drawings:** a split sculpted body seen from above could hang for good, and a wavy outline got a false radius.
+- **Drawings of parts with modeled threads** take seconds for each view, not minutes; a bolt seen along its axis never finished.
+  A split sculpted body seen from above could hang for good, and a wavy outline got a false radius.
+- **A linked copy of a component** left out its mesh bodies. It has them now.
 - **A body with its eye off** came back when Shell, Fillet, Hole and others opened, and stayed after Cancel.
 - **Suppress:** the bodies a Split Body, Mirror, Pattern or Move/Copy had made stayed when the step was switched off: seen,
   exported and weighed. They go and come back with their step now.
@@ -91,6 +98,7 @@ installer (on Linux, the new AppImage), not the small update.
 - **F6 (Fit)** fits the part, not the grid. **Small windows:** when OK is refused, the reason scrolls into view. **Greyed
   commands** say why they are grey in the first line of their tip. The **search** knows words like clay, vibration and realistic.
   A command started from the search with Enter was finished before you saw it.
+- **Data Panel:** a file dropped on the panel right after it opened was opened instead of copied into the project.
 - **Headset:** a press on a button counts also when the dialog has just changed its size.
 - **Shell, Press Pull, Delete Face and Split** next to smooth, free-form faces no longer hang, and Shell on them is up to
   three times faster.

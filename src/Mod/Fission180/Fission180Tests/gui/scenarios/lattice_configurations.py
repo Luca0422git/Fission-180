@@ -139,7 +139,7 @@ def a_tick():
     names = [i.text(0) for i in dialog.items()]
     s["names"] = names
     for word in ("Cell Size", "Solidity", "Skin Thickness"):
-        found = [i for i in dialog.items() if i.text(0).endswith("%s)" % word) or i.text(0).endswith(word)]
+        found = [i for i in dialog.items() if i.text(0).split(": ")[0].endswith("%s)" % word)]  # ("d1 (Body Cell Size): 8 mm")
         if not h.check("A: %s is offered" % word, len(found) == 1, names):
             continue
         dialog.tree.scrollToItem(found[0])

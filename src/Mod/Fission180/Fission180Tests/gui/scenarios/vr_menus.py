@@ -726,15 +726,37 @@ def e_greyed():
     st = state()
     h.check("E Components is greyed", st.get("fan_enabled", {}).get("Components") is False, st.get("fan_enabled"))
     i = st["fan"].index("Components")
+    from fission180 import commands
+
+    commands.tell("before the greyed click")
     laser_click(palette().spot(("item", group_index("SELECT"), i)))
     tick()
 
 
 def e_nothing():
+    from fission180 import commands
+
+    said = commands._TOLD["msg"] or ""
+    h.check("E the greyed tool says why", said.startswith("Components is not part of"), said)
     h.check("E nothing ran", len(s["runs"]) == s["runs_before"], s["runs"][s["runs_before"]:])
     h.check("E no dialog", not Gui.Control.activeDialog())
     h.check("E the palette stays open", ctx().open_panel.name == "y" and state().get("palette_shown"))
     components_tool().resolved = s["resolved"]
+    # Create Form: the hands cannot pull on a form yet, greyed with that reason (it was offered,
+    # and refused only after the click)
+    form = [c for items in palette().items for c in items if c is not None and c.label == "Create Form"]
+    from fission180 import vr_view
+
+    was, vr_view.running = vr_view.running, lambda: True  # (this test drives the menus without VR)
+    for command in form:
+        command.refresh(False)
+    h.check("E Create Form is in the palette, greyed", form and not any(c.enabled for c in form), len(form))
+    vm()._refuse(ctx(), form[0])
+    vr_view.running = was
+    h.check("E it says why", "made with the mouse" in (commands._TOLD["msg"] or ""), commands._TOLD["msg"])
+    vm()._refuse(ctx(), next(c for items in palette().items for c in items
+                             if c is not None and c.label == "Joint" and c.resolved))
+    h.check("E Joint says what it needs", "two bodies" in (commands._TOLD["msg"] or ""), commands._TOLD["msg"])
     laser_click(palette().spot(("group", group_index("SELECT"))))
     tick()
     h.check("E SELECT picked again folds back", state().get("fanned") is None, state().get("fanned"))
