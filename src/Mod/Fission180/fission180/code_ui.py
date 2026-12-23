@@ -24,6 +24,7 @@ SLOW_S = 0.6  # a run longer than this says that it runs
 UNITS = {"length": "mm", "angle": "deg", "number": ""}
 FIRST = "Start from an example..."
 DROPPED = "The program you cancelled last"
+HINT = "Ctrl+Space: the words that fit at this place"  # below the program, where there is nothing else to say
 _LAST = {"dropped": ""}
 
 
@@ -112,7 +113,7 @@ class CodePanel(Panel):
         self.editor.textChanged.connect(self._typed)
         self.editor.left.connect(self._leave_editor)
         self.editor.names = {kind: lambda k=kind: self._view().names(k) for kind in code_design.KINDS}
-        self.about = QtWidgets.QLabel("")
+        self.about = QtWidgets.QLabel(HINT)
         self.about.setObjectName("Fission180Code_about")
         self.about.setWordWrap(True)
         self.about.setTextFormat(QtCore.Qt.RichText)  # (the table's own words and the program's names, escaped)
@@ -186,7 +187,7 @@ class CodePanel(Panel):
 
     @safe
     def _about(self, said):
-        self.about.setText(said)
+        self.about.setText(said or HINT)
         self.about.setToolTip(said)  # (whole there when it does not fit)
 
     @safe

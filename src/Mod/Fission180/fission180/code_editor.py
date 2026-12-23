@@ -125,7 +125,7 @@ class Fitting(QtWidgets.QListWidget):
             self.hide()
 
     def offer(self, start, rows):
-        from .parameters_complete import _look
+        from .parameters_complete import LOOK, _look
 
         _look(self)
         self.start = start
@@ -137,7 +137,8 @@ class Fitting(QtWidgets.QListWidget):
             self.addItem(item)
         self.setCurrentRow(0)
         self.blockSignals(False)
-        high = max(18, self.sizeHintForRow(0)) * min(ROWS, len(rows)) + 14
+        high = max(18, self.sizeHintForRow(0)) * min(ROWS, len(rows)) + (
+            4 if self.property("fission180Look") == LOOK else 14)
         wide = min(WIDEST, self.sizeHintForColumn(0) + 44)
         self.resize(wide, high)
         box = self.editor.cursorRect()

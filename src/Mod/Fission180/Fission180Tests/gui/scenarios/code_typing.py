@@ -88,8 +88,17 @@ def words_that_fit():
     h.check("Down goes down in it", box().fitting.currentRow() == first + 2, box().fitting.currentRow())
     h.check("the line below says what the lit word does", box().fitting.row().help[:20] in
             panel().about.text().replace("&nbsp;", ""), panel().about.text())
+
+
+def seen():
     h.shot("a-list")
     box().fitting.grab().save(h.os.path.join(h.OUT_DIR, "code_typing-list.png"))
+
+
+seen.ready = lambda: box().list_open()
+
+
+def take_one():
     key(Key.Key_Up)
     key(Key.Key_Up)
     write("o")
@@ -183,5 +192,5 @@ def back():
     h.check("Undo brings both back", abs(volume(s["step"]) - 2500) < 1e-6, volume(s["step"]))
 
 
-h.run("code_typing", [start, names_of_the_design, words_that_fit, brackets, escape, made, follows, gone, red, back],
+h.run("code_typing", [start, names_of_the_design, words_that_fit, seen, take_one, brackets, escape, made, follows, gone, red, back],
       paced_by="state")
