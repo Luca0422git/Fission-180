@@ -415,6 +415,8 @@ def _tessellated(shape, step):
 # -- before it runs --------------------------------------------------------------------------------
 def precheck(study):
     """[("error" | "warning", sentence)]: an error stops Generate."""
+    from . import shape_setup
+
     out, sim = [], _sim()
     chosen = settings(study)
     keep = kept(study)
@@ -434,6 +436,9 @@ def precheck(study):
             if item.Name in lost:
                 out.append(("error", "%s: what it was on is gone. Edit it and pick again, or delete it." % item.Label))
                 continue
+            cannot = shape_setup.refusal(data["category"], data["kind"], data.get("options") or {})
+            if cannot:
+                out.append(("error", shape_setup.NOT_USED % (item.Label, cannot)))
             on = {bodies.body_of(o).Name for o, _s in sim._picks(item.References) if bodies.body_of(o) is not None}
             if on and not on <= names:
                 out.append(("error", "%s is on a body that is not kept: only kept bodies can be held and loaded." % item.Label))

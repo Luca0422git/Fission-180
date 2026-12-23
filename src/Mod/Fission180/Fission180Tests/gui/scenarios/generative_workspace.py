@@ -19,6 +19,7 @@ from PySide import QtCore, QtWidgets
 from Fission180Tests.gui import blend_steps as bl
 from Fission180Tests.gui import harness as h
 from Fission180Tests.gui import simsetup_steps as st
+from Fission180Tests.gui import widget_input as w
 from Fission180Tests.gui import workspaces_steps as ws
 
 keep = {}
@@ -87,16 +88,46 @@ new_study.done = lambda: st.task_panel() is not None and field("Pick_keep") is n
 new_study.done_what = "the Design Space dialog"
 
 
-def keep_two():
+def picked(name):
+    box = field("Pick_" + name)
+    return box.text() if box is not None else None
+
+
+def keep_left():
     st.click_face(keep["left"], top(keep["left"]))
+
+
+keep_left.done = lambda: picked("keep") == "Left"
+keep_left.done_what = "Left in the Keep box"
+
+
+def keep_right():
     st.click_face(keep["right"], top(keep["right"]))
-    h.check("two clicks: two bodies to keep", field("Pick_keep").text() == "Left, Right", field("Pick_keep").text())
+
+
+keep_right.done = lambda: picked("keep") == "Left, Right"
+keep_right.done_what = "both in the Keep box"
+
+
+def avoid_one():
     st.click_widget(field("Pick_avoid"))
     st.click_face(keep["away"], top(keep["away"]))
-    h.check("the next box: one to avoid", field("Pick_avoid").text() == "Tool", field("Pick_avoid").text())
+
+
+avoid_one.done = lambda: picked("avoid") == "Tool"
+avoid_one.done_what = "the tool's room in the Avoid box"
+
+
+def space_set():
     h.shot("design space")
     st.ok()
     h.check("the study has them", names(gen().kept(study())) == ["Left", "Right"] and names(gen().avoided(study())) == ["Tool"])
+
+
+def tick(name):
+    """A click on the box itself (its row is as wide as the dialog, and only the box and its words take it)."""
+    box = field(name, QtWidgets.QCheckBox)
+    w.click(box, QtCore.QPoint(9, box.height() // 2))
 
 
 def loads():
@@ -132,8 +163,8 @@ def objective():
 
 
 def ways():
-    st.click_widget(field("Print", QtWidgets.QCheckBox))
-    st.click_widget(field("Mill", QtWidgets.QCheckBox))
+    tick("Print")
+    tick("Mill")
     h.shot("ways")
     st.ok()
     on = [k for k, v in gen().settings(study())["ways"].items() if v["on"]]
@@ -259,7 +290,7 @@ def in_design():
     h.shot("made")
 
 
-steps = [design] + ws.leg("menu", lambda: ws.menu("generative"), "generative") + [new_study, keep_two, loads]
+steps = [design] + ws.leg("menu", lambda: ws.menu("generative"), "generative") + [new_study, keep_left, keep_right, avoid_one, space_set, loads]
 steps += [dialog("Objective"), objective, dialog("Ways of Making"), ways, undone, dialog("Study Materials"), materials]
 steps += [dialog("Symmetry", "DESIGN SPACE"), look("symmetry"), dialog("Study Settings", "STUDY"), look("settings")]
 steps += [space, space_seen, generate, go, generated, explored, table, chart, close, make, made]

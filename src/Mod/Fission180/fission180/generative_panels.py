@@ -492,12 +492,13 @@ class SettingsPanel(_Panel):
         self.detail = QtWidgets.QComboBox()
         self.detail.setObjectName(PREFIX + "Detail")
         for key, words in (
-            ("draft", "Draft: a quick first look"),
+            ("draft", "Draft (quick)"),
             ("standard", "Standard"),
-            ("fine", "Fine: thinner ribs, several times slower"),
+            ("fine", "Fine (slow)"),
         ):
             self.detail.addItem(words, key)
         self.detail.setCurrentIndex(self.detail.findData(now["detail"]))
+        self.detail.setToolTip("Draft is a quick first look; Fine finds thinner ribs and takes several times longer")
         self.layout.addRow("Detail", self.detail)
         self.auto = self.tick("AutoMargin", "Work out the room round the kept bodies", now["margin"] is None,
                               "Without a starting shape the part may use a box round the kept bodies")
