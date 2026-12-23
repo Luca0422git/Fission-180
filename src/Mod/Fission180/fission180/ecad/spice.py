@@ -1136,7 +1136,15 @@ def _points(start, stop, step):
     return [start + index * step for index in range(count)]
 
 
-def sweep(circuit, source, start, stop, step):
+def _enough(result, stopped, text):
+    """The person stopped it: said in the notes."""
+    if stopped is None or not result.x or len(result.x) % 16 or not stopped():
+        return False
+    result.notes.append("Stopped at %s." % text)
+    return True
+
+
+def sweep(circuit, source, start, stop, step, stopped=None):
     """The resting state while one source goes from `start` to `stop`."""
     run = Run(circuit)
     part = circuit.part(source)
@@ -1146,6 +1154,8 @@ def sweep(circuit, source, start, stop, step):
     kept = part.signal
     try:
         for index, value in enumerate(_points(start, stop, step)):
+            if _enough(result, stopped, "%g" % value):
+                break
             part.signal = Signal(value)
             if index == 0 or not run.newton(100):
                 run.rest()
@@ -1156,7 +1166,7 @@ def sweep(circuit, source, start, stop, step):
     return result
 
 
-def frequency(circuit, start, stop, points=20, spacing="dec"):
+def frequency(circuit, start, stop, points=20, spacing="dec", stopped=None):
     """Small signals over the frequency: `points` per decade ("dec"), per octave ("oct") or in all ("lin")."""
     if not 0 < start <= stop or points < 1:
         raise Problem("A frequency sweep needs 0 < start <= end.")
@@ -1178,6 +1188,8 @@ def frequency(circuit, start, stop, points=20, spacing="dec"):
     rest = run.x
     matrix = run.matrix = Matrix(run.size)
     for rate in rates:
+        if _enough(result, stopped, "%g Hz" % rate):
+            break
         run.omega = 2 * math.pi * rate
         matrix.clear()
         run.x = rest
@@ -1596,7 +1608,7 @@ def _directive(circuit, scope, words):
         raise Problem("“%s” is not known here." % words[0])
 
 
-def run(circuit, kind, words):
+def run(circuit, kind, words, stopped=None):
     """One of the deck's own analyses: run(circuit, *circuit.analyses[0])."""
     plain = [word for word in words if word.lower() not in ("uic", "startup")]
     values = [number(word) for word in plain]
@@ -1604,12 +1616,12 @@ def run(circuit, kind, words):
         if kind == "op":
             return operating_point(circuit)
         if kind == "dc":
-            return sweep(circuit, plain[0], values[1], values[2], values[3])
+            return sweep(circuit, plain[0], values[1], values[2], values[3], stopped)
         if kind == "ac":
-            return frequency(circuit, values[2], values[3], int(values[1]), plain[0].lower())
+            return frequency(circuit, values[2], values[3], int(values[1]), plain[0].lower(), stopped)
         if len(values) == 1:
             values = [0.0, *values]
         step, stop, start, longest = (values + [None, None])[:4]
-        return transient(circuit, stop, step, start or 0.0, longest, from_zero=len(plain) != len(words))
+        return transient(circuit, stop, step, start or 0.0, longest, from_zero=len(plain) != len(words), stopped=stopped)
     except (IndexError, TypeError):
         raise Problem("“.%s %s” lacks a number." % (kind, " ".join(words))) from None

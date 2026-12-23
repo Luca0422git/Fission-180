@@ -2824,13 +2824,13 @@ ELEC_SCH_VALIDATE = group(
 ELEC_SCH_SIMULATE = group(
     "elec_sch_simulate",
     "SIMULATE",
-    [],
+    ["Simulate", "Voltage Probe"],
     [
-        item("Add Model", None),
-        item("Voltage Probe", None),
-        item("Phase Probe", None),
-        item("Source Setup", None),
-        item("Simulate", None),
+        item("Add Model", "Fission180_ElecSimModel", "elec_model"),
+        item("Voltage Probe", "Fission180_ElecSimVoltage", "elec_probe_v"),
+        item("Phase Probe", "Fission180_ElecSimPhase", "elec_probe_phase"),
+        item("Source Setup", "Fission180_ElecSimSource", "elec_source"),
+        item("Simulate", "Fission180_ElecSimulate", "elec_simulate"),
     ],
 )
 ELEC_SCH_AUTOMATE = group(

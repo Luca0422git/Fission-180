@@ -426,6 +426,139 @@ class Panels(Case):
             self.assertTrue(any(entry for entry in entries))
 
 
+class Simulating(Case):
+    """The Simulate panel (electronics_sim_ui.py) on J1 - R1 - D1 with +5V at J1."""
+
+    def setUp(self):
+        super().setUp()
+        self.lamp()
+        for a, b in ((("J1", 1), ("R1", 1)), (("R1", 2), ("D1", 2)), (("D1", 1), ("J1", 2))):
+            self.wire(self.pin(*a), self.pin(*b))
+            self.canvas.cancel()
+        self.page.do("t", sch_ops.label, "+5V", *self.pin("J1", 1), self.page.sheet)
+        self.page.do("t", sch_ops.label, "GND", *self.pin("J1", 2), self.page.sheet)
+        self.panel = self.page.simulation()
+        APP.processEvents()
+
+    def finish(self):
+        """Waits for the solver's own end."""
+        work = self.panel.work
+        self.assertIsNotNone(work, self.panel.said.text())
+        work.thread.join(60)
+        self.assertTrue(work.done())
+        self.panel._look()
+
+    def test_at_rest_the_nets_say_their_voltage(self):
+        self.assertTrue(self.panel.run())
+        self.assertFalse(self.panel.run())  # (one at a time)
+        self.finish()
+        self.assertEqual(self.page.net_values["+5V"], "5 V")
+        self.assertEqual(self.page.net_values["GND"], "0 V")
+        self.assertTrue(self.canvas.scene.has(("value", "+5V")))
+        self.assertIn("J1", [self.panel.out.item(n).data(QtCore.Qt.UserRole) for n in range(self.panel.out.count())])
+        tags = [item for item in self.canvas.scene.items if item.layer == "values"]
+        others = [item.box for item in self.canvas.scene.items if item.layer in ("symbols", "texts", "joints")]
+        for tag in tags:
+            x1, y1, x2, y2 = tag.box
+            self.assertFalse([b for b in others if b[0] < x2 and x1 < b[2] and b[1] < y2 and y1 < b[3]], tag.key)
+        steps = self.doc.UndoCount
+        self.page.show_net_values({})
+        self.assertFalse(self.canvas.scene.has(("value", "+5V")))
+        self.assertEqual(self.doc.UndoCount, steps)
+
+    def test_a_changed_drawing_takes_its_values_away(self):
+        self.panel.run()
+        self.finish()
+        self.put("Resistor 0805", 60, 30)
+        APP.processEvents()
+        self.assertEqual(self.page.net_values, {})
+        self.assertFalse(self.canvas.scene.has(("value", "+5V")))
+        self.assertIn("changed", self.panel.said.text())
+
+    def test_over_time_with_a_sine_and_a_probe(self):
+        self.panel._set(lambda setup: setup.update(kind="tran"))
+        self.assertEqual(set(self.panel.rows), {"stop", "step", "ground"})
+        self.panel.supply_at("+5V")
+        self.panel._set(lambda setup: setup["supplies"].update({"+5V": {"kind": "sine", "height": "5", "rate": "1k"}}))
+        self.assertIn("rate", self.panel.source_rows)
+        self.panel.run()
+        self.finish()
+        plot = self.page.results().plot
+        self.assertIn("V(+5V)", [one.name for one in plot.curves])
+        self.assertAlmostEqual(plot.x[-1], 5e-3)
+        self.assertGreater(max(next(one for one in plot.curves if one.name == "V(+5V)").values), 4.9)
+        self.panel.probe("I(R1)")
+        self.assertEqual(plot.units(), ["V", "A"])
+        self.panel.probe("I(R1)", on=False)
+        self.assertNotIn("I(R1)", [one.name for one in plot.curves])
+
+    def test_a_typed_field_is_kept_and_undone(self):
+        self.panel._set(lambda setup: setup.update(kind="tran"))
+        box = self.panel.rows["stop"]
+        box.setText("2 ms")
+        box.editingFinished.emit()
+        APP.processEvents()
+        self.assertEqual(self.panel.setup()["tran"]["stop"], "2 ms")
+        self.doc.undo()
+        APP.processEvents()
+        self.assertEqual(self.panel.setup()["tran"]["stop"], "5 ms")
+        self.assertEqual(self.panel.rows["stop"].text(), "5 ms")
+
+    def test_words_instead_of_a_wrong_number(self):
+        self.panel._set(lambda setup: (setup.update(kind="tran"), setup["tran"].update(stop="soon")))
+        self.assertFalse(self.panel.run())
+        self.assertIn("no number", self.panel.said.text())
+        self.assertTrue(self.panel.run_button.isEnabled())
+
+    def test_stop(self):
+        self.panel._set(lambda setup: (setup.update(kind="tran"), setup["tran"].update(stop="5", step="1u"), setup["supplies"].update({"+5V": {"kind": "sine", "rate": "1k"}})))
+        self.panel.run()
+        self.assertTrue(self.panel.stop_button.isEnabled())
+        self.panel.stop()
+        self.finish()
+        self.assertTrue(self.panel.run_button.isEnabled())
+        self.assertFalse(self.panel.stop_button.isEnabled())
+
+    def test_the_voltage_probe_reads_a_click(self):
+        self.page.probe_tool()
+        x, y = self.pin("R1", 1)
+        self.canvas.click(x - G, y)
+        self.canvas.cancel()
+        self.assertEqual(self.panel.setup()["probes"], ["V(+5V)"])
+
+    def test_add_model(self):
+        uid = sch_ops.symbol_called(self.page.design, "J1")[0][2].uid
+        self.panel.add_model(uid)
+        self.panel._put_model({"device": "R"})
+        self.assertIn("params", self.panel.model_rows)
+        self.panel._put_model({"params": "r=1k"})
+        self.panel.run()
+        self.finish()
+        self.assertAlmostEqual(self.panel.result["I(J1)"][0], 0.005, 6)
+        self.panel._put_model({"device": "-"})
+        self.assertFalse(sch_ops.find(self.page.design, uid)[1].in_simulation)
+        self.panel._put_model({"device": ""})
+        one = sch_ops.find(self.page.design, uid)[1]
+        self.assertTrue(one.in_simulation)
+        self.assertEqual(m.field_value(one, "Sim.Device"), "")
+
+    def test_the_plot(self):
+        from fission180.electronics_plot import Curve, Plot, ticks
+
+        plot = Plot()
+        plot.resize(600, 300)
+        xs = [10 * 1.01**n for n in range(1200)]
+        plot.set_curves(xs, [Curve("V(A)", "dB", [-n / 20 for n in range(1200)]), Curve("P(V(A))", "°", [0.0] * 1200, 1)], ("Frequency", "Hz"), True)
+        self.assertAlmostEqual(plot.x_at(plot.px(1000)), 1000, 3)
+        plot.zoom(4, plot.px(1000))
+        self.assertTrue(plot.window[0] < 1000 < plot.window[1])
+        self.assertFalse(plot.grab().isNull())
+        plot.show_all()
+        self.assertEqual(plot.seen(), (xs[0], xs[-1]))
+        self.assertEqual([round(v, 6) for v in ticks(0, 1, 5)], [0, 0.2, 0.4, 0.6, 0.8, 1.0])
+        self.assertEqual(plot.reading(10)[0][1], "V(A)  0 dB")
+
+
 class Drawing(Case):
     def test_every_symbol_has_a_picture(self):
         from fission180 import electronics_sch_draw as sch_draw

@@ -79,3 +79,33 @@ def _():
 def _():
     dots = "".join(circle(x, y, 1.7, GREY[2]) for x in (8, 18, 28, 38) for y in (8, 18, 28, 38))
     return dots + line(8, 28, 28, 28, BLUE[1], 2.6) + line(28, 28, 28, 8, BLUE[1], 2.6) + circle(28, 28, 3.4, BLUE[1])
+
+
+def _es_wave(x, y, w, h, color, width=2.8):
+    return path("M%.1f %.1f C%.1f %.1f %.1f %.1f %.1f %.1f C%.1f %.1f %.1f %.1f %.1f %.1f" % (
+        x, y, x + w * 0.18, y - h, x + w * 0.32, y - h, x + w / 2, y, x + w * 0.68, y + h, x + w * 0.82, y + h, x + w, y), color, width)
+
+
+@icon("elec_simulate")
+def _():
+    return rect(5, 8, 38, 30, DARK, 3, 'stroke="%s" stroke-width="2"' % GREY[2]) + line(10, 23, 38, 23, GREY[2], 1.2) + _es_wave(10, 23, 28, 13, BLUE[1], 3)
+
+
+@icon("elec_probe_v")
+def _():
+    return line(5, 38, 43, 38, "#4fc27a", 2.6) + line(18, 37, 29, 22, STROKE, 2.4) + line(28, 24, 39, 8, BLUE[1], 6) + circle(18, 38, 3, STROKE) + path("M7 9 L12 22 L17 9", BLUE[1], 2.8)
+
+
+@icon("elec_probe_phase")
+def _():
+    return line(5, 38, 43, 38, "#4fc27a", 2.6) + line(18, 37, 29, 22, STROKE, 2.4) + line(28, 24, 39, 8, BLUE[1], 6) + circle(18, 38, 3, STROKE) + path("M12.5 9 a6 6 0 1 0 0.01 0", BLUE[1], 2.4) + line(12.5, 6, 12.5, 24, BLUE[1], 2.4)
+
+
+@icon("elec_source")
+def _():
+    return line(24, 3, 24, 11) + line(24, 37, 24, 45) + path("M24 11 a13 13 0 1 0 0.01 0", STROKE, 2.4) + _es_wave(16, 24, 16, 8, BLUE[1], 2.8)
+
+
+@icon("elec_model")
+def _():
+    return _es_chip(9, 8, 20, 24) + _es_wave(12, 20, 14, 7, BLUE[1], 2.4) + plus_badge(37, 36)
