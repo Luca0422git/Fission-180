@@ -8,6 +8,36 @@ problems are in [docs/fission180/known-issues.md](docs/fission180/known-issues.m
 Fission 180 was called **SciForge** until 0.1.0-beta.3.2.1; the sections below that one describe
 releases published under the old name (their tags are `sciforge-v...`).
 
+## 0.1.0-beta.5.1
+
+**The Form workspace: sculpt soft, rounded shapes by pulling on them.** With it, 696 of the 715 commands on our list of
+Fusion's are there. A small update: **Update now** takes a moment.
+
+### Try this first
+
+**CREATE > Create Form**, then **Box** on a plane. **Edit Form**: click a face, an edge or a point and pull its arrow;
+the whole shape follows softly. **Finish Form** makes an ordinary solid of it: fillet it, cut it, print it. Double-click
+the form in the timeline to go back in and pull again: the steps after it follow.
+
+### Added
+
+- **Shapes to start from:** Box, Plane, Cylinder, Sphere, Torus, Quadball, Pipe along sketch lines, a Face drawn
+  corner by corner, and Extrude, Revolve, Sweep and Loft of sketches.
+- **Edit Form** moves, turns and scales points, edges and faces with one set of arrows. Hold Alt while you pull and new
+  faces grow. Double-click takes a whole loop. Soft Modification takes the points round about along.
+- **More detail where you need it:** Insert Edge, Subdivide, Insert Point; Simple is quick, Exact keeps the shape as it was.
+- **Sharp and soft:** Crease and UnCrease, Bevel Edge, Slide Edge, Smooth, Flatten, Straighten, Cylindrify.
+- **Joining and opening:** Bridge, Fill Hole, Erase and Fill, Weld Vertices, UnWeld Edges, Merge Edge, Thicken, Match.
+- **Symmetry:** work on one half, the other follows; also round an axis.
+- **Over a scan:** with Object Snap the points you draw or pull land on the scan or body under them, and Pull
+  brings a finished form onto it.
+- **Converting:** a solid's faces or a mesh of four-sided faces become a form you can pull on. Repair Body shows weak places.
+- **Claude and other AI apps** can build and change forms too.
+
+### Good to know
+
+- The Form workspace is new, so save often. It is for the computer: in the headset, Create Form tells you so.
+
 ## 0.1.0-beta.5.0
 
 **70 more of Fusion's commands, and an AI connector that makes far fewer mistakes.**

@@ -325,8 +325,19 @@ def _refresh_browser():
     mesh_ui._refresh_browser()
 
 
+def _in_vr():
+    """True (and it says so) in the headset: its hands cannot pull on a form yet."""
+    from . import vr_view
+
+    if not vr_view.running():
+        return False
+    commands.tell("Forms are made with the mouse: use the Form workspace on a computer. A finished form is an "
+                  "ordinary body here.")  # fmt: skip
+    return True
+
+
 def create_form(doc=None):
-    if not commands.finish_open_dialog():
+    if _in_vr() or not commands.finish_open_dialog():
         return None
     doc = doc or App.ActiveDocument
     if doc is None:
@@ -339,7 +350,7 @@ def create_form(doc=None):
 
 def edit_step(step):
     """Edit Feature on a finished form (timeline_ui, the browser)."""
-    if not commands.finish_open_dialog():
+    if _in_vr() or not commands.finish_open_dialog():
         return
     form_draft.open_step(step)
     sync()

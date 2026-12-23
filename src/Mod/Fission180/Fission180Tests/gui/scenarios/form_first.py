@@ -33,6 +33,19 @@ def surface_volume(cage):
     return form_subdiv.Refined(cage, 5).volume()
 
 
+def a_headset():
+    """In the headset Create Form only says where forms are made (VR is pretended for this one call)."""
+    from fission180 import commands, form_ui, vr_view
+
+    said, kept = [], (vr_view.running, commands.tell)
+    vr_view.running, commands.tell = (lambda: True), said.append
+    try:
+        form_ui.create_form()
+    finally:
+        vr_view.running, commands.tell = kept
+    h.check("in the headset: no form, and a word why", not form_ui.is_open() and "on a computer" in " ".join(said), said)
+
+
 def a_open():
     h.ribbon("Create Form")
 
@@ -205,6 +218,6 @@ def e_end():
 
 
 h.run("form_first",
-      [i.new_design("FormFirst"), a_open, a_tab, *f.make("Box", f.CUBE), a_shown, b_face, b_click, b_loop, c_crease,
+      [i.new_design("FormFirst"), a_headset, a_open, a_tab, *f.make("Box", f.CUBE), a_shown, b_face, b_click, b_loop, c_crease,
        c_pick, c_more, c_cancel, c_again, c_ok, c_undo, c_redo, d_key, d_finish, d_done, e_back, e_edit,
        e_uncrease, e_ok, e_finish, e_changed, e_cancel, e_end], paced_by="state")  # fmt: skip
