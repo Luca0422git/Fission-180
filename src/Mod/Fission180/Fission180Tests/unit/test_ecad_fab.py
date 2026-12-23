@@ -11,7 +11,7 @@ import zipfile
 
 import pytest
 
-from fission180.ecad import bom, cut_in, drawings, drill, fab, gerber, positions, textvars
+from fission180.ecad import bom, cut_in, drawings, drill, fab, gerber, positions, stroke_font, textvars
 from fission180.ecad.model import (
     BoardFootprint, Graphic, Pad, PadLayer, SheetBox, SheetSymbol, Sheet, Symbol, TextStyle, Track, Via, Zone, new_design,
     set_field,
@@ -383,6 +383,21 @@ def test_ranges_and_safe_cells():
     assert bom.ranges(["R1", "R2", "R3", "R5", "R6", "C1"]) == "R1-R3,R5,R6,C1"
     assert [bom.safe_cell(t) for t in ("-5", "+3V3", "-12 V", "=1+1", "@x", "+SUM(A1)", "", "-1+cmd|'/C'!A0")] == [
         "-5", "+3V3", "-12 V", "'=1+1", "'@x", "'+SUM(A1)", "", "'-1+cmd|'/C'!A0"]  # fmt: skip
+
+
+def test_a_line_end_at_the_end_of_a_text_moves_nothing():
+    style = TextStyle(height=MM, width=MM)
+    assert stroke_font.strokes("HH\n", style) == stroke_font.strokes("HH", style)
+    assert stroke_font.strokes("HH\n\n", style) != stroke_font.strokes("HH", style)
+
+
+def test_the_minimum_web_between_openings_of_every_direction():
+    design = board()
+    design.board.mask_min_width = MM // 4
+    for name, x, y, w, h in (("R1", 5, 5, 1.0, 0.3), ("R2", 5, 5.5, 1.0, 0.3), ("R3", 15, 5, 0.3, 1.0), ("R4", 15.5, 5, 0.3, 1.0)):
+        part(design, name, x, y, [pad(shape="roundrect", w=w, h=h, corner=0.25)])
+    ops = gerber.Layers(design).ops("F.Mask")
+    assert sum(1 for op in ops if op.kind == "area") == 2  # one bridge for each pair
 
 
 def test_a_check_that_was_stopped_is_told():
