@@ -13,6 +13,10 @@ import math
 
 from . import simulation_studies_core as studies
 
+# Whether a Quasi-Static study may use it (simulation_studies.side_of). Off: it has not passed its checks
+# yet. Those turn it on for themselves (sim_quasi_check.py, QUASI_SLOW=1).
+SECOND_TRY = False
+
 # -- how slowly ------------------------------------------------------------------------------------
 PERIODS = 20  # of the slowest swing, for a step of the study (10: a hook's force rang by 25 %)
 PER_STEP = 150  # solver steps for a step of the study, at the longest

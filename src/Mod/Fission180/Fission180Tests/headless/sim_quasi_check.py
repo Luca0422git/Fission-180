@@ -16,6 +16,7 @@ import FreeCAD as App
 import Part
 
 from fission180 import simulation as sim
+from fission180 import simulation_contact_core as contact_core
 from fission180 import simulation_motion as motion
 from fission180 import simulation_nonlinear as steps
 from fission180 import transactions
@@ -456,5 +457,7 @@ def tool_name(doc):
 
 def main():
     only = os.environ.get("QUASI_ONLY", "")
+    if os.environ.get("QUASI_SLOW"):  # the second try with the parts' mass, not in the product yet
+        contact_core.SECOND_TRY = True
     cases = CASES + [f for f in OPEN if f.__name__ in only.split()]
     base.run(cases, "quasi", KIND, only)

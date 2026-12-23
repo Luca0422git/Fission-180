@@ -13,6 +13,7 @@ import os
 import time
 
 from . import bodies, log, warn
+from . import simulation_contact_core as contact_core
 from . import simulation_core as core
 from . import simulation_extras_core as xcore
 from . import simulation_io as sio
@@ -67,7 +68,7 @@ def side_of(job):
             from . import simulation_event
 
             made = simulation_event.Event
-        else:
+        elif contact_core.SECOND_TRY:
             from . import simulation_slow
 
             made = simulation_slow.Quasi
