@@ -213,6 +213,15 @@ def f_told():
     h.check("F3b and how it was saved", part("Fission180ElecFabTogether").currentData() is True)
     part("Fission180ElecFabTogether").setCurrentIndex(0)
     h.shot("not ready")
+    from fission180 import theme
+
+    before = theme.name()
+    for look in ("light", "neon"):
+        theme.set_theme(look)
+        h.settle()
+        h.shot("not ready " + look)
+    theme.set_theme(before)
+    h.settle()
     part("Fission180ElecFabFolder").setText(os.path.join(keep["folder"], "open"))
     press("Fission180ElecFabSave")
     h.check("F4 it writes all the same, and says so", "files in" in said() and "Not ready" in said(), said())
