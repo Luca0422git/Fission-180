@@ -398,6 +398,75 @@ class StillLaser(unittest.TestCase):
         self.assertEqual(drv.pointer.names(), ["move", "leave", "move"])
 
 
+class DearLooks(unittest.TestCase):
+    """What is under the laser takes long to find (a lattice of a million triangles): the picture does not
+    wait for it each time, a click still goes where the laser is."""
+
+    def drive(self, cost):
+        drv, clock = Driver(), [0.0]
+        drv.layer.timer = lambda: clock[0]
+        make = drv.layer._make
+
+        def slow(view):
+            pointer = make(view)
+            move = pointer.move
+
+            def moved(*args):
+                clock[0] += cost[0]
+                return move(*args)
+
+            pointer.move = moved
+            return pointer
+
+        drv.layer._make = slow
+        return drv
+
+    def moves(self, drv, frames, start=0, **right):
+        before = drv.pointer.names().count("move") if drv.pointer else 0
+        for k in range(frames):
+            drv.frame(aim=turned_aim(0.3 * (start + k)), **right)
+        return drv.pointer.names().count("move") - before
+
+    def assert_aimed(self, drv, move, degrees):
+        wanted = drv.world.dir_to_design(m.forward(turned_aim(degrees)[3:]))
+        for got, want in zip(move[2], wanted):
+            self.assertAlmostEqual(got, want, places=9)
+
+    def test_a_quick_look_every_frame(self):
+        self.assertEqual(self.moves(self.drive([0.004]), 30), 30)
+
+    def test_a_dear_look_now_and_then(self):
+        drv = self.drive([0.028])
+        made = self.moves(drv, 72)  # one second
+        self.assertLess(made, 14)
+        self.assertGreater(made, 5)
+        self.assertAlmostEqual(drv.frame(aim=turned_aim(22)).laser.distance, 0.4)  # (the last hit stands)
+
+    def test_one_slow_look_changes_nothing(self):
+        cost = [0.004]
+        drv = self.drive(cost)
+        self.moves(drv, 5)
+        cost[0] = 0.2
+        self.moves(drv, 1, 5)
+        cost[0] = 0.004
+        self.assertEqual(self.moves(drv, 10, 6), 10)
+
+    def test_a_press_and_a_drag_look_at_once(self):
+        drv = self.drive([0.028])
+        self.moves(drv, 10)
+        drv.frame(aim=turned_aim(4), trigger=1.0)
+        self.assertEqual(drv.pointer.names()[-2:], ["move", ("left", True)])
+        self.assert_aimed(drv, drv.pointer.calls[-2], 4)
+        self.assertEqual(self.moves(drv, 10, 20, trigger=1.0), 10)
+
+    def test_the_laser_that_rests_gets_its_last_look(self):
+        drv = self.drive([0.028])
+        self.moves(drv, 10)
+        for _ in range(12):
+            drv.frame(aim=turned_aim(9))
+        self.assert_aimed(drv, [c for c in drv.pointer.calls if c[0] == "move"][-1], 9)
+
+
 def turned_aim(degrees):
     """AIM turned `degrees` to the left (about the room's up)."""
     return AIM[:3] + m.axis_angle((0.0, 1.0, 0.0), math.radians(degrees))

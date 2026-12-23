@@ -124,6 +124,10 @@ def _pieces_node(points, faces, order):
             box.addChild(piece)
             group.addChild(box)
         top.addChild(group)
+    # Coin leaves a piece out of a pick only when it knows the piece's box, and it learns the boxes as
+    # the desktop's view sets its clipping planes, at each picture. In a headset that view never draws:
+    # every move of the laser tried all the triangles (a lattice of 1.1 million: 3.4 pictures a second).
+    coin.SoGetBoundingBoxAction(coin.SbViewportRegion(100, 100)).apply(top)
     return top
 
 
