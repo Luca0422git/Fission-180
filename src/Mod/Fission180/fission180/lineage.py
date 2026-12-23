@@ -170,8 +170,10 @@ def origin(owner, name, sketches):
     """The origin of face `name` of `owner`'s shape, or "". `sketches`: {ID: name} of the design's
     sketches (sketches_of)."""
     doc = owner.Document
+    from . import picks
+
     tails = _tails.get(doc.Name)
-    if tails is None and doc.Recomputing:
+    if tails is None and picks.computing(doc):  # (also step by step, after one that failed)
         tails = _tails[doc.Name] = Tails()
     steps, began = history(owner.Shape, name, tails)
     if not began:
@@ -357,6 +359,15 @@ def alike(was, are, what=None):
 def an_end(origin):
     """True for the face an extrude starts from or ends with, by itself (merged with no other)."""
     return "|" not in origin and origin.partition("/")[2].startswith(_START[1:])
+
+
+def extruded_way(doc, origin):
+    """1 or -1 when the extrudes of the sketch an origin began in go to one side, all the same way; else 0."""
+    made = _extruded(doc.getObject(sketch(origin)))
+    if not made or any(getattr(one, "SideType", "") != "One side" for one in made):
+        return 0
+    ways = {-1 if one.Reversed else 1 for one in made}
+    return ways.pop() if len(ways) == 1 else 0
 
 
 def other_end(was, are):

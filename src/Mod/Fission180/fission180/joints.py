@@ -1501,6 +1501,8 @@ def _repair_side(joint, index):
     (see above), and remember where they are now for the next edit. An element whose name
     is lost, or now belongs to something else, is looked for where it was: exactly, then
     the most alike (find_alike). True when the reference was changed."""
+    from . import picks
+
     prop = "Reference1" if index == 0 else "Reference2"
     key = PROPS["snap1" if index == 0 else "snap2"]
     ref = getattr(joint, prop, None)
@@ -1510,7 +1512,7 @@ def _repair_side(joint, index):
     if record.get("kind") == "asbuilt":
         return _repair_as_built(joint, index)
     obj, path = _owner_and_path(ref)
-    if obj is None:
+    if obj is None or picks.half_built(obj):
         return False
     try:
         shape, _to_local = geometry(obj)
@@ -1530,6 +1532,15 @@ def _repair_side(joint, index):
         record.pop("p", None)
     subs = list(ref[1])
     wanted = _record_elements(record)
+    # (FreeCAD writes another number to a name it lost, "?Face3" for what was Face5: the record knows)
+    strange = {
+        element_name(sub).lstrip("?")
+        for sub in subs
+        if "?" in (sub or "") and element_name(sub).lstrip("?") not in wanted
+    }
+    # (a Planar joint names a flat face beside the element it was picked on: that is in "sigs" only)
+    beside = [name for name in sigs if name not in wanted] if strange else []
+    wanted += beside
     for sub in subs:
         name = element_name(sub).lstrip("?")
         if name and name not in wanted:
@@ -1591,7 +1602,8 @@ def _repair_side(joint, index):
         else:
             record.pop("lost", None)
         changed = True
-    if rename:
+    strange -= set(rename)
+    if rename or (strange and not gone):
         for old, new in rename.items():
             sigs[new] = made_signature(obj, shape, new) or sigs.get(old)
             if new != old:
@@ -1600,10 +1612,14 @@ def _repair_side(joint, index):
         for list_key in ("faces", "edges"):
             if record.get(list_key):
                 record[list_key] = [rename.get(n, n) for n in record[list_key]]
+        own = [rename.get(name, name) for name in beside] or _record_elements(record)
         new_subs = []
         for sub in subs:
             name = element_name(sub).lstrip("?")
-            new_subs.append(path + rename.get(name, name))
+            if name in strange:
+                new_subs.append(path + own[0] if own else sub)
+            else:
+                new_subs.append(path + rename.get(name, name))
         log(
             "joint %s: %s found again on %s (%s)"
             % (joint.Label, ", ".join(rename), obj.Label, ", ".join(rename.values()))

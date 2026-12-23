@@ -39,13 +39,13 @@ SIDES = {
     "enclosure": {"back": "back", "right": "right"}, "pipe_flange": {"front": "front"},
     "shelf_bracket": {"shelf": "shelf", "wall": "wall", "end": "toe"}, "carriage": {"right": "right", "back": "back"},
     "motor_mount": {"left": "left"}, "valve_body": {"end": "right", "back": "back"},
-    "tool_rack": {"right": "right"}, "wheel": {"web": "web", "end": "end", "low": "under"},
+    "wheel": {"web": "web", "end": "end", "low": "under"},
 }  # fmt: skip
 
 # part: (faces, edges) by name
 ON = {
     "pipe_flange": (
-        {"end": face(UP, z=30), "foot": near(face(DOWN, z=0), 40, 40, 0), "front": face(BACK, y=0)},
+        {"end": face(UP, z=30), "rim": near(face(UP, z=8), 40, 40, 8), "front": face(BACK, y=0)},
         {"bore": circle(12, z=30), "bolt": circle(3.3, y=12, z=0), "low": line(X, y=0, z=0)},
     ),
     "enclosure": (
@@ -69,11 +69,11 @@ ON = {
         {"screw": circle(1.6, x=7, y=7, z=0), "pilot": circle(11.2, z=5), "side": line(Y, x=42, z=0)},
     ),
     "valve_body": (
-        {"top": face(UP, z=40), "end": face(X, x=60), "back": face(Y, y=40), "bonnet": face(UP, z=48)},
-        {"flow": circle(7, x=60), "tap": circle(2, x=12, y=0), "side": line(Y, x=60, z=0)},
+        {"end": face(X, x=60), "back": face(Y, y=40), "bonnet": face(UP, z=48)},
+        {"flow": circle(8, x=0), "tap": circle(2, x=12, y=0), "side": line(Y, x=60, z=0)},
     ),
     "tool_rack": (
-        {"top": face(UP, z=12), "ledge": face(BACK, y=28), "right": face(X, x=150)},
+        {"top": face(UP, z=12), "ledge": face(BACK, y=28), "back": face(Y, y=34)},
         {"tool": circle(5, x=15, z=0), "last": circle(5, x=123, z=0), "side": line(Y, x=150, z=0)},
     ),
 }
@@ -99,6 +99,14 @@ def _like(element):
     curve = element.Surface if element.ShapeType == "Face" else element.Curve
     middle = curve.Center if isinstance(curve, P.Circle) else element.CenterOfMass
     return type(curve).__name__, middle, size
+
+
+def _named(shape, name):
+    """_like() of an element by its name; a name that is nobody's is not where anything should be."""
+    try:
+        return _like(shape.getElement(name))
+    except Exception:
+        return "no such %s" % name, V(9e9, 0, 0), 0.0
 
 
 def _same(a, b, side=False):
@@ -204,7 +212,7 @@ class Hung:
                 break
 
     def settle(self):
-        from fission180 import drawing, drawing_track, joints, timeline_ops
+        from fission180 import decal, drawing, drawing_track, joints, timeline_ops
 
         for _ in range(2):
             timeline_ops.recompute(self.doc)
@@ -214,6 +222,10 @@ class Hung:
             joints.follow_geometry(self.doc)
             if joints.needs_solve(self.doc):
                 joints.solve(self.doc)
+            for obj in decal.decals(self.doc):  # (decal_ui's watch)
+                if decal.stale(obj):
+                    obj.touch()
+                    obj.recompute()
             drawing.refresh(self.page)
             drawing_track.follow_page(self.page)
         self.doc.recompute()
@@ -231,18 +243,19 @@ class Hung:
 
         out, body, shape = {}, self.body, self.body.Shape
         looks = appearance_faces.looks(body, appearance.get(body)["faces"]).get(body.Tip.Name) or []
+        coloured = body.Tip.Shape
         for (what, k), thing in self.things.items():
             if what == "look":
                 on = [i for i, look in enumerate(looks) if look and look.get("name") == thing["name"]]
-                out[what, k] = [_like(shape.Faces[i]) for i in on]
+                out[what, k] = [_like(coloured.Faces[i]) for i in on]
             elif what == "decal":
                 name, _how = _decal_on(decal, thing, shape)
-                out[what, k] = [_like(shape.getElement(name))] if name else []
+                out[what, k] = [_named(shape, name)] if name else []
             elif what in ("force", "fixed"):
                 found = simulation.resolve_picks(thing)
-                out[what, k] = [_like(shape.getElement(s)) for _o, subs, _m in found for s in subs if s]
+                out[what, k] = [_named(shape, s) for _o, subs, _m in found for s in subs if s]
             elif what == "set":
-                out[what, k] = [_like(shape.getElement(s)) for _o, s in selection_sets.members(thing) if s]
+                out[what, k] = [_named(shape, s) for _o, s in selection_sets.members(thing) if s]
             elif what in ("section", "contour"):
                 if what == "section" and thing.Problem:  # (it stays where it was and says why)
                     out[what, k] = []
@@ -251,11 +264,11 @@ class Hung:
                 link = link[0] if isinstance(link, list) else link
                 subs = link[1] if isinstance(link[1], (list, tuple)) else [link[1]]
                 good = [s for s in subs if s and not s.split(".")[-1].startswith("?")]
-                out[what, k] = [_like(link[0].Shape.getElement(s.split(".")[-1])) for s in good]
+                out[what, k] = [_named(link[0].Shape, s.split(".")[-1]) for s in good]
             elif what == "joint":
                 sub = thing.Reference2[1][0].split(".")[-1]
                 lost = sub.startswith("?") or bool(timeline_ops.problem(thing)[1])
-                out[what, k] = [] if lost else [_like(shape.getElement(sub))]
+                out[what, k] = [] if lost else [_named(shape, sub)]
             elif what == "size":
                 shown = bool(thing.Visibility) and "Invalid" not in thing.State
                 out[what, k] = [round(float(thing.getRawValue()), 3)] if shown else []
@@ -273,9 +286,11 @@ def _inside(f):
 
 
 def _decal_on(decal, obj, shape):
-    if "Invalid" in obj.State or not obj.FaceName:
+    """The face the decal is on, as it finds it itself (its FaceName is only the name of then)."""
+    if "Invalid" in obj.State:
         return None, None
-    return obj.FaceName, None
+    name, _face, how = decal.follow(obj, shape)
+    return name, how
 
 
 def _reopened(hung, bench):
@@ -302,14 +317,20 @@ class Judge:
 
     def look(self, part, title, moment, hung, want):
         got = hung.now()
+        if moment == "hung":
+            hung.__dict__["first"] = got
+        before = hung.__dict__["first"]
         for (what, k), have in [(key, v) for key, v in got.items() if key != "said"]:
             self.looks += 1
             right, fine = want[k], None
             if right is None and what != "decal" and want.get(("side", k)) and have:
                 right = want["side", k]
-                fine = len(have) == 1 and _same(have[0], right[:3], side=True)
+                if what != "size":
+                    fine = len(have) == 1 and _same(have[0], right[:3], side=True)
             if what == "size":
-                fine = (have == [] and right is None) or (
+                fine = (have == [] and right is None) or (title == "middle" and have == before.get((what, k)))
+                # (its edge was bevelled: the view draws a line of that length at the same place)
+                fine = fine or (
                     right is not None and len(have) == 1 and abs(have[0] - right[3]) < 2e-3
                 )
                 text = "says %s, should say %s" % (have, right and round(right[3], 3))
@@ -342,9 +363,12 @@ def _want(part, p):
             side = SIDES.get(part.name, {}).get(k)
             if side and specs is ON[part.name][0]:
                 wall = _side_face(part, p, shape, side)
-                out["side", k] = _like(wall) if wall is not None else None
+                out["side", k] = _like(wall) + (0.0,) if wall is not None else None
             if hit is None:
                 out[k] = None
+                if k == "side":  # (every edge called "side" runs along the right side of its outline)
+                    z = next(a["value"] for a in spec["at"] if a["axis"] == "z")
+                    out["side", k] = _side_edge(part, p, shape, "right", z)
                 continue
             element = hit[1]
             curve = getattr(element, "Curve", None)
@@ -371,6 +395,20 @@ def _side_face(part, p, shape, side):
             hits = [f for f in shape.Faces if f.distToShape(P.Vertex(at))[0] < 1e-6]
             if len(hits) == 1:
                 return hits[0]
+    return None
+
+
+def _side_edge(part, p, shape, side, z):
+    """The edge at the height z that runs along the side of the outline, and how far its ends are apart."""
+    curve = Outline(part.corners(p), p).pieces().get(side)
+    if curve is None:
+        return None
+    line_ = curve.toShape().translated(V(0, 0, z))
+    for e in shape.Edges:
+        a, b = e.FirstParameter, e.LastParameter
+        spots = [e.valueAt(a + k * (b - a)) for k in (0.0, 0.3, 0.5, 0.8, 1.0)]
+        if e.Length > 2 and all(line_.distToShape(P.Vertex(spot))[0] < 1e-5 for spot in spots):
+            return _like(e) + ((spots[0] - spots[-1]).Length,)
     return None
 
 

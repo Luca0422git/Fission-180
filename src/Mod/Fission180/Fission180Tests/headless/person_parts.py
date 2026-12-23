@@ -879,7 +879,7 @@ PARTS = [ENCLOSURE, LID, BRACKET, GEARBOX, STAND, HINGE, CLAMP, FOLDED, PLASTIC,
 # sketch on another plane they are another part, as in Fusion.
 TIED = {
     "enclosure", "lid", "shelf_bracket", "gearbox", "hinge", "pipe_clamp", "carriage", "tool_rack", "battery_holder",
-    "cup", "bookend", "vent_cover", "rack_ear", "valve_body", "gadget", "lipped_case",
+    "cup", "bookend", "vent_cover", "rack_ear", "valve_body", "gadget", "lipped_case", "mirrored_bar",
 }  # fmt: skip
 
 # What the tests run on every push (test_person_edits_freecad.py): what broke something first.

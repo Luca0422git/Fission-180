@@ -181,7 +181,7 @@ class Pool:
         self.shape = shape
         self.owner = owner  # the object whose shape it is (its elements' history: lineage.py)
         self._origins = {}  # face index -> lineage.origin
-        self._by_origins = {}  # kind -> {origins: [index]}: made_by()'s
+        self._by_origins = {}  # (kind, type) -> {origins: [index]}: made_by()'s
         self._sketches = None
         self._box = None
         self._items = {}
@@ -287,10 +287,12 @@ class Pool:
         wanted = origins_of(rec)
         if not wanted or self.owner is None:
             return []
-        index = self._by_origins.get(kind)
+        index = self._by_origins.get((kind, rec.get("t")))
         if index is None:  # (once for the shape: a hundred rims each looked through them all)
-            index = self._by_origins[kind] = {}
+            index = self._by_origins[(kind, rec.get("t"))] = {}
             for i in range(1, self.count(kind) + 1):
+                if self.shape_rec(kind, i).get("t") != rec.get("t"):
+                    continue
                 made = self.origins(kind, i)
                 for way in lineage.ways(made) if made else ():
                     index.setdefault(way, []).append(i)
@@ -322,16 +324,10 @@ class Pool:
             found = close or found
         return found
 
-    def _walled(self, origin):
-        """True when the shape has both sides of a Shell's wall at the face `origin`: one of the two is
-        called as that face was, and they face opposite ways."""
-        from . import lineage
-
-        bare = lineage.without_side([origin])
-        if bare != (origin,):
-            return True
-        ones = {self.origin(i) for i in range(1, self.count("Face") + 1)}
-        return any(one != origin and lineage.without_side([one]) == bare for one in ones if one)
+    def sure_ends(self, rec):
+        """True when the extrude whose start or end `rec` was goes to one side, then and now. (To two sides,
+        or changed from one way to the other: which end FreeCAD calls which cannot be told that surely.)"""
+        return bool(self.owner is not None and rec.get("way") and self.extruded_way(origins_of(rec)))
 
     def _end_turned(self, kind, index, rec):
         """True for the start or the end of an extrude, or an edge of it, that faces the other way because the
@@ -342,14 +338,13 @@ class Pool:
         def opposite(a, b):
             return bool(a and b) and _dot(a, b) < -SAME_WAY
 
-        if not any(lineage.an_end(made) for made in origins_of(rec)) or self.owner is None:
+        if not self.sure_ends(rec) or self.extruded_way(origins_of(rec)) == rec["way"]:
+            return False
+        if tuple(self.origins(kind, index)) not in lineage.ways(origins_of(rec)):
             return False
         if kind == "Face":
             here = self.shape_rec(kind, index)
-            turned = here.get("t") == rec.get("t") == PLANE and opposite(
-                here.get("d"), rec.get("d")
-            )
-            return turned and not self._walled(self.origin(index))
+            return here.get("t") == rec.get("t") == PLANE and opposite(here.get("d"), rec.get("d"))
         faces, was = self.beside(index), rec.get("n") or []
         ends = [f for f in faces if lineage.an_end(self.origin(f))]
         if kind != "Edge" or len(faces) != 2 or len(was) != 2 or len(ends) != 1:
@@ -362,7 +357,7 @@ class Pool:
                 if other[0] == side.get("t") and (
                     not flat or _same_way(other[1], side.get("d"), True)
                 ):
-                    return not self._walled(self.origin(ends[0]))
+                    return True
         return False
 
     def _on_its_side(self, kind, index, rec):
@@ -385,13 +380,21 @@ class Pool:
             not turned(was[0], one) and not turned(was[1], other) for one, other in (now, now[::-1])
         ):
             return True
-        # (a side of the outline swapped for an arc: its wall is round now, and its corners are the corners
-        # they were; the wall that stayed tells)
-        flat, stays = [], []
-        for one in was:
-            (stays if any(not turned(one, other) for other in now) else flat).append(one)
-        changed = [other for other in now if all(turned(one, other) for one in stays)]
-        return len(flat) == len(stays) == len(changed) == 1 and flat[0][0] != changed[0][0]
+        # (a side of the outline swapped for an arc, or both that meet: a wall is round now, and the corners are
+        # the corners they were; a wall that stayed tells)
+        stays = [one for one in was if any(not turned(one, other) for other in now)]
+        went = [one for one in was if one not in stays]
+        came = [other for other in now if all(turned(one, other) for one in stays)]
+        return len(went) == len(came) and all(a[0] != b[0] for a in went for b in came)
+
+    def extruded_way(self, origins):
+        """1 or -1, the way it goes, when a start or an end is among the origins and its extrude goes to one
+        side; else 0."""
+        from . import lineage
+
+        doc = self.owner.Document
+        ways = {lineage.extruded_way(doc, made) for made in origins if lineage.an_end(made)}
+        return ways.pop() if len(ways) == 1 else 0
 
     def newest_curves(self, origins):
         """{sketch: the number of its newest curve} for the sketches some origins speak of."""
@@ -625,6 +628,9 @@ def describe(pool, name):
     if made:
         rec["m"] = made
         rec["mi"] = pool.newest_curves(made)
+        way = pool.extruded_way(made)
+        if way:
+            rec["way"] = way
         rec["mc"], copies = pool.pieces_now(kind, index, rec)
         if copies:
             rec["cp"] = copies
@@ -908,7 +914,7 @@ def _was_another(pool, kind, name, rec):
     was, are = origins_of(rec), pool.origins(kind, int(name[len(kind) :]))
     if not was or not are or "" in was or "" in are:
         return False
-    if lineage.other_end(was, are):
+    if pool.sure_ends(rec) and lineage.other_end(was, are):
         return True
     had = {lineage.root(one) for made in was for one in lineage.either(made)}
     new = {lineage.root(one) for made in are for one in lineage.either(made)}
@@ -930,7 +936,7 @@ def made_note(owner, name):
         return None
     note = {key: rec[key] for key in ("k", "t", "v", "c") if key in rec}
     if rec.get("m") and "" not in rec["m"]:
-        note["m"], note["mi"] = rec["m"], rec["mi"]
+        note.update({key: rec[key] for key in ("m", "mi", "way") if key in rec})
     note["o"] = sorted(rec.get("o") or [], key=lambda o: _gap(o[:3], rec["c"]))[:BESIDE]
     return note
 
@@ -1035,6 +1041,12 @@ def find_again(pool, rec, taken=()):
         if "%s%d" % (kind, i) in taken:
             return Found(None, "not sure: another pick of the step is there", len(alike))
         return Found("%s%d" % (kind, i), SAME, len(alike))
+    if kind == "Edge":  # (the outline drawn again with arcs: the corner is where it was, its walls are other ones)
+        there = {i for i in range(1, pool.count(kind) + 1) if _shape_alike(rec, pool.shape_rec(kind, i))}
+        i = pool.spot(kind, rec, scale, there - among)
+        name = "%s%d" % (kind, i or 0)
+        if i is not None and name not in taken and not _was_another(pool, kind, name, rec):
+            return Found(name, SAME, 1)
     others = rec.get("o")
     lost_others = []
     if others is not None:
