@@ -46,7 +46,7 @@ A Fan or a Vent is a flat rectangle or a box around one: it **cuts through every
 (a grille drawn as forty small slots is one Vent over the whole field with free=0.4). If it touches a
 side of the space, it leads outside; otherwise it stands inside the space.
 
-What is not in it: air that changes its density other than by the buoyancy term (Boussinesq), water
+What is not in it: air that takes more room as it warms up on its way (only its lift is counted), water
 or other liquids, sound, dust, changes over time, solder joints and wires. air_heat_core says when a
 result is not to be trusted.
 """

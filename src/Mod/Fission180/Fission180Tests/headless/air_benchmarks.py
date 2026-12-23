@@ -341,6 +341,34 @@ def block_in_channel(rows, fine):
 
 
 @bench
+def heat_sink_blown(rows, fine):
+    """Cast aluminium heat sinks with plate fins in a small wind tunnel (RF-4 and RF-7 of the paper)."""
+    air = ag.Air(1.204, 1.8e-5, 0.0255, 1005.0, 1 / 294.65)
+    paper = "arXiv 2612.24937, table 4: a finer calculation (k-omega SST)"
+    for fins, warm, drop in ((4, 1.48, 9.3), (7, 1.04, 11.2)):
+        thick = 19200.0 / (fins * 38 * 36)
+        pitch = (40 - 4 - thick) / (fins - 1)
+        first = 5 + 2.0  # the 40 mm footprint is in the middle of the 50 mm plate, with a 2 mm margin
+        plate = ((85, 0, 0), (135, 50, 3))
+        boxes = [plate] + [((92, first + i * pitch, 3), (128, first + i * pitch + thick, 41)) for i in range(fins)]
+        case = ag.Case((0, 0, 0), (300, 50, 43), ambient=21.5, gravity=(0, 0, 0), air=air)
+        case.sides = {"x+": ag.Side("open")}
+        case.solids = [ag.Solid("Floor", boxes=[((0, 0, 0), (300, 50, 3))], conductivity=1e-4),
+                       ag.Solid("Sink", boxes=boxes, conductivity=130.0, emissivity=0.0)]
+        # 25 W into the underside of the plate: a thin layer of the same metal makes them
+        case.solids.append(ag.Solid("Heater", boxes=[((85, 0, 0), (135, 50, 0.5))], conductivity=130.0, power=25.0))
+        case.fans = [ag.Fan("Fan", (0, 0, 3), (0, 50, 43), flow=3.7 * 0.05 * 0.04)]
+        case.refine = [ag.Refine((88, 0, 0), (132, 50, 43), 1.5 if fine else 3.0)]
+        r = ah.solve(case, ag.Options(cells=250000 if fine else 40000, check=False, radiation=False, rounds=800))
+        base = r.solid_result("Heater").mean
+        rows.add(f"Heat sink with {fins} fins, air at 3.7 m/s: K/W", (base - 21.5) / 25.0, warm, 0.25, paper, "original", r.converged)
+        rows.add(f"Heat sink with {fins} fins: pressure drop in Pa", r.fan("Fan").pressure, drop, 0.4, paper, "original", r.converged)
+        if fins == 7:
+            rows.add("The same with 7 fins: K/W against the measurement", (base - 21.5) / 25.0, 1.04 * 1.08, 0.25,
+                     "measured: 8 % above the finer calculation, arXiv 2612.24937 (with 2 mm of plate and paste more; +-5 to 7 %)", "original", r.converged)
+
+
+@bench
 def fan_and_grille(rows, fine):
     """The working point of a fan that blows through a box and out of a grille."""
     free = 0.4

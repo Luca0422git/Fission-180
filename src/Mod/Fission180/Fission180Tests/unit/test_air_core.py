@@ -100,6 +100,19 @@ class Air(unittest.TestCase):
         r = ah.solve(box(), ag.Options(cells=6000, check=False))
         self.assertGreater(float(r.velocity_at([(47.0, 29.0, 20.0)])[0][2]), 0.0)
 
+    def test_warm_air_in_a_narrow_gap_rises_as_fast_as_its_weight_says(self):
+        """No Boussinesq in the answer: weights, viscosity at the plates' temperature, ideal gas. The solver once
+        counted the thinning of the warm air twice and was 12 % too slow here."""
+        case = ag.Case((0, 0, 0), (1, 10, 100), ambient=20.0)
+        case.sides = {"x-": ag.Side(held=60.0), "x+": ag.Side(held=60.0), "y-": ag.Side("slip"),
+                      "y+": ag.Side("slip"), "z-": ag.Side("open"), "z+": ag.Side("open")}
+        e = (np.linspace(0, 1, 11), [0, 10], np.linspace(0, 100, 41))
+        r = ah.solve(case, ag.Options(edges=e, check=False, turbulence="laminar", tolerance=1e-5))
+        warm, room = ag.air_at(60.0), ag.air_at(20.0)
+        exact = (room.density - warm.density) * ag.GRAVITY * 1e-6 / 12 / warm.viscosity
+        ours = float(r.velocity[:, 0, 20, 2].mean())
+        self.assertAlmostEqual(ours / exact, 1.0 + ag.gap_error(10), delta=0.02)
+
     def test_a_creeping_flow_is_not_called_settled(self):
         """A lid-driven cavity at Re 100: it creeps to its answer, and was once taken for a swinging flow."""
         e = np.linspace(0, 1000.0, 34)
@@ -155,6 +168,16 @@ class Person(unittest.TestCase):
         points, speeds = r.airflow_lines([(10.0, 30.0, 20.0)])[0]
         self.assertGreater(len(points), 5)
         self.assertEqual(len(points), len(speeds))
+
+
+def report():
+    """For tools/fission180/run_tests.sh, inside FreeCAD: every test must run here, none may be skipped.
+    Writes "passed" or "failed" to the file FISSION180_AIR_OUT."""
+    result = unittest.TextTestRunner(verbosity=2).run(unittest.defaultTestLoader.loadTestsFromModule(sys.modules[__name__]))
+    good = result.wasSuccessful() and result.testsRun > 0 and not result.skipped
+    print("[Fission 180] air %s: %d tests, %d skipped" % ("passed" if good else "FAILED", result.testsRun, len(result.skipped)))
+    with open(os.environ["FISSION180_AIR_OUT"], "w") as f:
+        f.write("passed\n" if good else "failed\n")
 
 
 if __name__ == "__main__":

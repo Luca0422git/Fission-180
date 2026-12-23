@@ -364,17 +364,29 @@ def shrink(times, b, mg, tol, rounds):
     return x, left, done
 
 
-def buoyancy(space, heat, gravity, expansion):
-    """What pushes the air through each face (m2/s2), from the temperatures: Boussinesq."""
+def lift(t, ambient, given, air, room):
+    """How much lighter the air is than the room's, for the air's own weight: 0.1 = pulled up with a tenth of g.
+
+    From the weights themselves: (room.density - density at t) / air.density for an ideal gas. The usual short
+    form, expansion * (t - ambient) with all properties at a warm temperature, counts the thinning of the air
+    twice (10 % too little air in a narrow gap that is 40 degrees warmer). It is used only for an Air whose
+    density or expansion the caller gave."""
+    if given.density is not None or given.expansion is not None:
+        return air.expansion * (t - ambient)
+    return room.density / air.density * (t - ambient) / np.maximum(t + ag.ZERO_C, 1.0)
+
+
+def buoyancy(space, heat, gravity, rise):
+    """What pushes the air through each face (m2/s2), from the temperatures; rise: lift() of every cell."""
     out = []
-    warm = np.where(space.air, heat.t - heat.ambient, 0.0)
+    warm = np.where(space.air, rise, 0.0)
     for d in range(3):
         if not gravity[d]:
             out.append(None)
             continue
         w = 0.5 * space.full(d, space.w1) * warm
         w += ac.shifted(w, space.s[d])
-        out.append(-gravity[d] * expansion * w)
+        out.append(-gravity[d] * w)
     return out
 
 
@@ -388,6 +400,7 @@ class _Run:
         self.space = ac.Space(case, grid, self.label, self.openings)
         self.names = names
         self.air = air
+        self.room = ag.air_at(case.ambient, case.pressure, case.air)
         threads = options.threads or (min(3, _cores()) if grid.cells > 60000 else 1)
         self.flow = ac.Flow(self.space, air, threads=threads) if options.flow else None
         self.heat = Heat(self.space, air)
@@ -428,7 +441,8 @@ class _Run:
             if self.warm and max(before, self.turbulence.part.max()) > 0:
                 self.heat.conductances(self.turbulence)
         if self.moving:
-            self.flow.force = buoyancy(self.space, self.heat, case.gravity, self.air.expansion)
+            rise = lift(self.heat.t, self.heat.ambient, case.air, self.air, self.room)
+            self.flow.force = buoyancy(self.space, self.heat, case.gravity, rise)
             self.flow.time_step = self.fall_time()
             out.update(self.flow.round())
             self.flow.fluxes()
