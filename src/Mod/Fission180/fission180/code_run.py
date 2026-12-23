@@ -166,29 +166,37 @@ def mark_of(path):
     return found.hexdigest()
 
 
-def checked(said):
-    """The other program's answer when every part of it is what it must be; ValueError else."""
+def number(value):
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and abs(value) < 1e300
+
+
+def param_fits(p):
+    """True when the record of a param (code_lang.Param.record) is whole: from the other program or a design's file."""
     from .code_lang import PARAM_NAME
 
-    def number(value):
-        return isinstance(value, (int, float)) and not isinstance(value, bool) and abs(value) < 1e300
+    def one(value):
+        kind = {"truth": bool, "text": str}.get(p["kind"])
+        return number(value) if kind is None else isinstance(value, kind)
 
-    def one(value, kind):
-        return isinstance(value, {"truth": bool, "text": str}[kind]) if kind in ("truth", "text") else number(value)
+    try:
+        return bool(
+            isinstance(p["name"], str) and PARAM_NAME.match(p["name"]) and isinstance(p["note"], str)
+            and p["kind"] in ("length", "angle", "number", "truth", "text") and isinstance(p["unit"], str)
+            and one(p["start"]) and all(p[end] is None or number(p[end]) for end in ("low", "high"))
+            and (p["choices"] is None or isinstance(p["choices"], list) and all(one(c) for c in p["choices"])))
+    except (KeyError, TypeError, AttributeError):
+        return False
 
-    def param(p):
-        return (isinstance(p["name"], str) and PARAM_NAME.match(p["name"]) and isinstance(p["note"], str)
-                and p["kind"] in ("length", "angle", "number", "truth", "text") and isinstance(p["unit"], str)
-                and one(p["start"], p["kind"]) and one(p["value"], p["kind"]) and number(p["line"])
-                and all(p[end] is None or number(p[end]) for end in ("low", "high"))
-                and (p["choices"] is None or all(one(c, p["kind"]) for c in p["choices"])))
 
+def checked(said):
+    """The other program's answer when every part of it is what it must be; ValueError else."""
     try:
         error = said["error"]
         good = (
             (error is None and isinstance(said["mark"], str) or isinstance(error["text"], str) and number(
                 error["line"]) and all(number(n) for n in error["calls"]) and isinstance(error["stopped"], bool))
-            and all(param(p) for p in said["params"]) and all(
+            and all(param_fits(dict(p, start=p[which])) and number(p["line"]) for p in said["params"]
+                    for which in ("start", "value")) and all(
                 number(line) and isinstance(text, str) for line, text in said["printed"])
             and isinstance(said["unit"], str) and number(said["seconds"]) and number(said["line"]))
     except (KeyError, TypeError, ValueError, AttributeError):

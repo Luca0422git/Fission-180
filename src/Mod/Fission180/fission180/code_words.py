@@ -215,7 +215,7 @@ PLAIN = (
     "sqrt floor ceil sin cos tan asin acos atan atan2 hypot"
 ).split()
 CONSTANTS = {"pi": 3.141592653589793}
-LIST_METHODS = ("append", "extend")
+LIST_METHODS = ("append", "extend", "insert", "pop", "index")
 DICT_METHODS = ("keys", "values", "items", "get")
 TEXT_METHODS = ("upper", "lower", "join", "split")
 
@@ -235,6 +235,42 @@ EDGE_RULE = (
     'Words after each other must all fit ("top round": the round edges on top); a comma means or ("top, bottom"). '
     "near=(x, y, z) takes only the nearest one of those that fit."
 )
+
+# What people and AIs write from habit (other CAD languages, Python): what it is called here. A word that means one
+# thing only is taken as it is (EDGE_ALIKE); for the rest the message says what to write.
+_ROUND = "sizes of round things are diameters here: %s"
+INSTEAD = {
+    "cube": "Write box(width, depth, height)", "radians": "Angles are in degrees here: leave radians(...) out",
+    "degrees": "Angles are in degrees here already: leave degrees(...) out", "pow": "Write a ** b",
+    "divmod": "Write a // b and a % b", "prism": "Write regular_polygon(6, 10).extrude(5)",
+    "pyramid": "Write loft([rectangle(20, 20), rectangle(1, 1).move(z=15)]), or cone(20, 0, 15)",
+    "hull": "There is no hull here. A polygon round all of it, or loft([...]), often does the same",
+    "minkowski": "There is no minkowski here. Round the edges with .fillet(2), or make a flat shape bigger with .offset(2)",
+    "thread": "A thread is a coil that is joined or cut: polygon([(-0.2, -0.5), (0.6, 0), (-0.2, 0.5)])"
+              ".sweep(helix(diameter, pitch, height))",
+    "hole": "A hole is cut out: part - cylinder(4, 10)", "import_stl": "There are no files here",
+    "difference": "Write a - b", "cut": "Write a - b", "subtract": "Write a - b", "translate": "Write part.move(x=10)",
+    "rotate": 'Write part.turn(45, "z"), one axis at a time', "intersect": "Write a & b",
+    "linear_extrude": "Write shape.extrude(10)", "rotate_extrude": "Write shape.revolve()", "square": "Write rectangle(10, 10)",
+}
+INSTEAD_OF = {
+    "union": "Write a + b", "fuse": "Write a + b", "add": "Write a + b", "join": "Write a + b",
+    "cut": "Write a - b", "difference": "Write a - b", "subtract": "Write a - b", "intersect": "Write a & b",
+    "intersection": "Write a & b", "common": "Write a & b", "translate": "Write .move(x=10)",
+    "translated": "Write .move(x=10)", "rotate": 'Write .turn(45, "z"), one axis at a time',
+    "rotated": 'Write .turn(45, "z"), one axis at a time', "hole": "A hole is cut out: part - cylinder(4, 10)",
+    "color": "A part gets its colour in the design (Appearance), not here",
+    "copy": "It is not needed: a shape never changes, part.move(z=5) gives a new one", "round": "Write .fillet(2)",
+    "bevel": "Write .chamfer(1)", "rounded": "Write .fillet(2)", "pattern": "Write .repeat(4, x=10)",
+    "width": "Write .size()[0]", "depth": "Write .size()[1]", "height": "Write .size()[2]",
+    "bounding_box": "Write .size(), .low() or .high()", "bbox": "Write .size(), .low() or .high()",
+}
+INSTEAD_ARG = {
+    "r": _ROUND % "write the diameter, 2 * the radius", "radius": _ROUND % "write the diameter, 2 * the radius",
+    "d": _ROUND % "write diameter=", "h": "write height=", "center": "shapes stand centred on z = 0; .move(z=...) shifts them",
+    "centered": "shapes stand centred on z = 0; .move(z=...) shifts them", "amount": "write height=", "length": "write height=",
+}
+EDGE_ALIKE = {"vertical": "upright", "horizontal": "level", "edges": "", "edge": "", "faces": "", "face": ""}
 
 BY_NAME = {word.name: word for word in FUNCTIONS}
 METHOD_OF = {word.name: word for word in METHODS}

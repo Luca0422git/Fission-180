@@ -100,7 +100,7 @@ class _Return(Exception):
 
 # What a person may have meant by something the language does not have.
 NOT_THERE = {
-    "Import": "import is not part of this language. Everything it knows is there already: sin, cos, sqrt, pi, box ...",
+    "Import": "import is not part of this language. Everything it knows is there already: sin, cos, sqrt, pi, box",
     "Lambda": "lambda is not part of this language. Write a small def instead",
     "ClassDef": "class is not part of this language. Use def",
     "Try": "try is not part of this language. Check with if first",
@@ -158,7 +158,7 @@ def is_number(value):
 
 # Every kind of piece a program may be made of; parse() refuses all others before anything runs.
 KINDS = frozenset(
-    "Module Expr Assign AugAssign If For While FunctionDef Return Pass Break Continue arguments arg "
+    "Module Expr Assign AugAssign AnnAssign If For While FunctionDef Return Pass Break Continue arguments arg "
     "Constant Name List Tuple Dict UnaryOp BinOp BoolOp Compare IfExp Call keyword Attribute Subscript Slice "
     "ListComp GeneratorExp comprehension JoinedStr FormattedValue Load Store "
     "Add Sub Mult Div FloorDiv Mod Pow UAdd USub Not And Or Eq NotEq Lt LtE Gt GtE In NotIn Is IsNot BitAnd".split())
@@ -212,8 +212,19 @@ def _syntax(exc):
             "This line starts in a column no line above it starts in.",
         "invalid syntax. Perhaps you forgot a comma?": "A comma is missing on this line.",
         "invalid syntax. Maybe you meant '==' or ':=' instead of '='?": "To compare two values write ==, not =.",
+        "invalid decimal literal": "A name cannot start with a digit, and a unit is not written behind a number: 5, not "
+                                   "5mm.",
         "expected ':'": "A colon (:) is missing at the end of this line.",
     }
+    odd = re.match(r"invalid character '(.)'", said)
+    if odd:
+        return "The character %s is not used here.%s" % (odd.group(1), {
+            "“": ' Quotes are written ".', "”": ' Quotes are written ".', "„": ' Quotes are written ".',
+            "‘": " Quotes are written '.", "’": " Quotes are written '.", "–": " Minus is written -.",
+            "−": " Minus is written -.", "×": " Times is written *.", "·": " Times is written *.",
+            "÷": " Write / to divide.", "²": " Squared is written ** 2."}.get(odd.group(1), ""))
+    if said == "invalid syntax" and re.search(r"\d\s*(mm|cm|deg\b|°|in(?=\s*($|[,)#])))", exc.text or ""):
+        return "Numbers stand without a unit here: 5, not 5 mm (units(\"in\") at the top changes what they are)."
     return plain.get(said, said[:1].upper() + said[1:200] + ".")
 
 
@@ -298,8 +309,13 @@ class Walker:
 
     def _unknown(self, node):
         name = type(node).__name__
-        return CodeError(NOT_THERE.get(name, "%s is not part of this language." % name) + (
-            "" if NOT_THERE.get(name, ".").endswith((".", "...")) else "."), getattr(node, "lineno", self.line))
+        told = NOT_THERE.get(name, "%s is not part of this language" % name)
+        if name == "Attribute":
+            if isinstance(node.value, ast.Name) and node.value.id == "math":
+                told = "Leave out math: pi, sin, cos and sqrt are there (angles in degrees)"
+            else:
+                told = words.INSTEAD_OF.get(node.attr, told)
+        return CodeError(told[:1].upper() + told[1:] + ".", getattr(node, "lineno", self.line))
 
     def _expression(self, node, scope):
         self._ev(node.value, scope)
@@ -308,6 +324,11 @@ class Walker:
         value = self._ev(node.value, scope)
         for target in node.targets:
             self._store(target, value, scope)
+
+    def _annotated(self, node, scope):
+        """width: float = 5 (what is said of its kind is passed over)"""
+        if node.value is not None:
+            self._store(node.target, self._ev(node.value, scope), scope)
 
     def _augmented(self, node, scope):
         if isinstance(node.target, (ast.Tuple, ast.List)):
@@ -448,9 +469,13 @@ class Walker:
         known = set(words.BY_NAME) | set(words.PLAIN) | set(words.CONSTANTS)
         for names in scope:
             known.update(names)
-        near = difflib.get_close_matches(name[:40], sorted(known), 1, 0.75)
+        near = () if name in words.INSTEAD else difflib.get_close_matches(name[:40], sorted(known), 1, 0.75)
         if near:
             return " Did you mean %s?" % near[0]
+        if name in words.INSTEAD:
+            return " %s." % words.INSTEAD[name]
+        if name in words.METHOD_OF:
+            return " It goes after a shape: shape%s." % words.METHOD_OF[name].call()
         return "" if name != "math" else " Leave out math: sin, cos, sqrt and pi are there (angles in degrees)."
 
     def _list(self, node, scope):
@@ -520,7 +545,9 @@ class Walker:
             others = b if isinstance(b, (list, tuple)) else [b]
             if not self.shapes.is_shape(a) or not all(self.shapes.is_shape(one) for one in others):
                 odd = a if not self.shapes.is_shape(a) else next(o for o in others if not self.shapes.is_shape(o))
-                raise CodeError("%s works between shapes, and here is %s." % (sign, kind_of(odd)))
+                raise CodeError("%s works between shapes, and here is %s.%s" % (
+                    sign, kind_of(odd), " Collect shapes in a list with .append(shape) and join them with union(list)."
+                    if sign == "+" and (odd == 0 or odd == [] or isinstance(odd, list)) else ""))
             return self._shape_call(self.shapes.binary, sign, a, list(others))
         if op == "Add":
             for kind in (str, list, tuple):
@@ -780,6 +807,8 @@ class Walker:
         if isinstance(target, ast.Attribute):
             if isinstance(target.value, ast.Name) and target.value.id == "math" and not any(
                     "math" in names for names in scope):
+                if target.attr in ("radians", "degrees"):
+                    raise CodeError(words.INSTEAD[target.attr] + ".")
                 raise CodeError("Leave out math: sin, cos, sqrt and pi are there (angles in degrees).")
             owner = self._ev(target.value, scope)
             args, named = self._arguments(node, scope)
@@ -855,18 +884,33 @@ class Walker:
         """The word's arguments by name, checked and in mm."""
         said = word.signature()
         if word.rest:
+            if word.name == "print" and set(named) <= {"sep", "end"} and all(isinstance(v, str) for v in named.values()):
+                return {"rest": args, "sep": named.get("sep", " ")}
             if named:
                 raise CodeError("%s takes no named values." % word.name)
             return {"rest": args}
         given = {}
         if len(args) > len(word.args):
-            raise CodeError("%s: too many values." % said)
+            why = ""
+            if word.name in ("union", "intersection", "loft"):
+                why = " Put them in a list: %s([a, b, c])." % word.name
+            elif word.name == "make":
+                why = " Join the pieces: make(a + b)."
+            elif word.args and word.args[0].kind == "points":
+                why = " Put the points in a list: %s([(0, 0), (10, 0), (10, 5)])." % word.name
+            elif any(isinstance(v, int) and is_number(v) for v in args):
+                why = " (A decimal is written with a point: 10.5, not 10,5.)"
+            raise CodeError("%s: too many values.%s" % (said, why))
         for arg, value in zip(word.args, args):
             given[arg.name] = value
         by_name = {arg.name for arg in word.args}
         for key, value in named.items():
             if key not in by_name:
-                raise CodeError("%s: there is no %s." % (said, key))
+                why = words.INSTEAD_ARG.get(key, "")
+                if key in ("h", "amount", "length") and "height" not in by_name or key in ("r", "radius", "d") and (
+                        "diameter" not in by_name):
+                    why = ""
+                raise CodeError("%s: there is no %s%s." % (said, key, "; " + why if why else ""))
             if key in given:
                 raise CodeError("%s: %s is given twice." % (said, key))
             given[key] = value
@@ -892,7 +936,9 @@ class Walker:
             return value
         if kind in ("length", "size", "number", "angle", "count"):
             if not is_number(value):
-                raise CodeError("%s must be a number, and it is %s." % (where, kind_of(value)))
+                raise CodeError("%s must be a number, and it is %s.%s" % (
+                    where, kind_of(value), " Leave out the inner brackets: %s." % word.call()
+                    if isinstance(value, (list, tuple)) and len(value) > 1 else ""))
             if kind == "count":
                 if not float(value).is_integer() or not 1 <= value <= 10000:
                     raise CodeError("%s must be a whole number from 1 to 10,000, and it is %s."
@@ -901,14 +947,17 @@ class Walker:
             if kind == "size" and value <= 0:
                 raise CodeError("%s must be larger than 0, and it is %s." % (where, self.told_as(value)))
             if kind in ("length", "size"):
-                value = self.in_mm(value)
+                given, value = value, self.in_mm(value)
                 if abs(value) > 1e6 or (kind == "size" and value < 1e-4):
-                    raise CodeError("%s: %s is no size for a part (0.0001 mm to 1 km)." % (where, self.told_as(value)))
+                    raise CodeError("%s: %s %s is no size for a part (0.0001 mm to 1 km)." % (
+                        where, self.told_as(given), self.unit_name))
             return float(value)
         if kind == "truth":
             if not isinstance(value, bool):
                 raise CodeError("%s must be True or False." % where)
             return value
+        if kind == "edges" and isinstance(value, (list, tuple)) and value and all(isinstance(v, str) for v in value):
+            return ", ".join(value)  # (["top", "bottom"]: the comma that means or)
         if kind in ("text", "edges"):
             if not isinstance(value, str):
                 raise CodeError("%s must be a text in quotes, and it is %s." % (where, kind_of(value)))
@@ -916,7 +965,7 @@ class Walker:
         if kind == "point":
             return self.point(value, where)
         if kind == "points":
-            if not isinstance(value, (list, tuple)) or len(value) < 2:
+            if not isinstance(value, (list, tuple)) or len(value) < 2 or is_number(value[0]):
                 raise CodeError("%s must be a list of points: [(0, 0), (10, 0), (10, 5)]." % where)
             self._room(len(value) * 4)
             return [one if isinstance(one, Arc) else self.point(one, where) for one in value]
@@ -943,10 +992,16 @@ class Walker:
         raise CodeError("%s: unknown kind %s." % (where, kind))
 
     def _hint(self, kind, value):
+        if isinstance(value, (list, tuple)) and value and all(self.shapes.is_shape(one) for one in value):
+            return " Join them first: union([a, b, c])."
+        if kind == words.FLAT and getattr(value, "kind", "") == words.PATH:
+            return " Make a strip of it with .thicken(3), or its outline with polygon([...])."
         if kind == words.SOLID and getattr(value, "kind", "") == words.FLAT:
             return " Make it solid first: .extrude(5)."
         if kind == words.SOLID and getattr(value, "kind", "") == words.PATH:
             return " Send a flat shape along it: circle(4).sweep(path)."
+        if kind == words.PATH and isinstance(value, (list, tuple)):
+            return " Write line([...])."
         return ""
 
     def in_mm(self, value):
@@ -1059,13 +1114,13 @@ class Walker:
     def _word_make(self, shape):
         self.made.append((shape, self.line))
 
-    def _word_print(self, rest):
+    def _word_print(self, rest, sep=" "):
         if len(self.printed) < self.limits.prints:
-            told = " ".join(self.told_as(one, quotes=False) for one in rest)
+            told = sep.join(self.told_as(one, quotes=False) for one in rest)
             self.printed.append((self.line, told[:500]))
 
     def _word_stop(self, why):
-        raise CodeError(why[:500] or "The program stopped itself.")
+        raise CodeError("The program says: %s" % why[:500] if why.strip() else "The program stopped itself.")
 
     def _word_arc(self, through, to):
         return Arc(through, to)
@@ -1077,7 +1132,9 @@ class Walker:
                 import difflib
 
                 near = difflib.get_close_matches(name[:40], list(words.METHOD_OF), 1, 0.6)
-                raise CodeError("A shape has no .%s.%s" % (name, " Did you mean .%s?" % near[0] if near else ""))
+                if name in words.INSTEAD_OF:
+                    raise CodeError("A shape has no .%s. %s." % (name, words.INSTEAD_OF[name]))
+                raise CodeError("A shape has no .%s.%s" % (name[:40], " Did you mean .%s?" % near[0] if near else ""))
             if owner.kind not in word.of:
                 raise CodeError(".%s goes with %s, and this is %s.%s" % (
                     name, " or ".join({"solid": "a solid", "flat": "a flat shape", "path": "a path"}[one]
@@ -1088,6 +1145,8 @@ class Walker:
             return self._measured(name, found)
         if named:
             raise CodeError(".%s takes no named values." % name)
+        if isinstance(owner, list) and name in ("insert", "pop", "index"):
+            return self._list_method(owner, name, args)
         if isinstance(owner, list) and name in words.LIST_METHODS:
             if len(args) != 1:
                 raise CodeError(".%s takes one value." % name)
@@ -1106,7 +1165,31 @@ class Walker:
                     "items": [(k, v) for k, v in owner.items()]}[name]
         if isinstance(owner, str) and name in words.TEXT_METHODS:
             return self._text_method(owner, name, args)
-        raise CodeError("%s has no .%s here." % (kind_of(owner)[:1].upper() + kind_of(owner)[1:], name[:40]))
+        there = words.LIST_METHODS if isinstance(owner, list) else words.DICT_METHODS if isinstance(owner, dict) else \
+            words.TEXT_METHODS if isinstance(owner, str) else ()
+        why = " It has %s." % ", ".join("." + one for one in there) if there else ""
+        if name in ("sort", "reverse") and isinstance(owner, list):
+            why = " Write points = %s(points)." % {"sort": "sorted", "reverse": "reversed"}[name]
+        raise CodeError("%s has no .%s here.%s" % (kind_of(owner)[:1].upper() + kind_of(owner)[1:], name[:40], why))
+
+    def _list_method(self, owner, name, args):
+        if name == "index":
+            if len(args) != 1:
+                raise CodeError(".index takes the value to look for.")
+            for place, one in enumerate(owner):
+                if self._equal(one, args[0]):
+                    return place
+            raise CodeError(".index: the list has no %s." % self.told_as(args[0])[:60])
+        self.spend(1 + (len(owner) >> 4))
+        if name == "pop":
+            if len(args) > 1:
+                raise CodeError(".pop takes a place in the list, or nothing for the last one.")
+            return owner.pop(self._index(owner, args[0] if args else -1))
+        if len(args) != 2 or not is_number(args[0]):
+            raise CodeError(".insert takes a place and a value: points.insert(0, (5, 5)).")
+        self._room_one(len(owner) + 1)
+        owner.insert(self._whole(".insert", args[0]), args[1])
+        return None
 
     def _text_method(self, owner, name, args):
         if name in ("upper", "lower"):
@@ -1247,7 +1330,8 @@ class Walker:
         return self._number(math.hypot(*args))
 
     STATEMENTS = {
-        ast.Expr: _expression, ast.Assign: _assign, ast.AugAssign: _augmented, ast.If: _if, ast.For: _for,
+        ast.Expr: _expression, ast.Assign: _assign, ast.AnnAssign: _annotated, ast.AugAssign: _augmented,
+        ast.If: _if, ast.For: _for,
         ast.While: _while, ast.FunctionDef: _def, ast.Return: _return, ast.Pass: _pass, ast.Break: _break,
         ast.Continue: _continue,
     }

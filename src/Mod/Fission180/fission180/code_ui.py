@@ -48,6 +48,7 @@ make(part)
 class CodePanel(Panel):
     title = "Code"
     icon = "code"
+    DESIGN_UNIT_TEXTS = False  # (what a program says is in the program's own unit)
     last = None
 
     def __init__(self, doc, feature=None):
@@ -127,6 +128,7 @@ class CodePanel(Panel):
             button.setAutoDefault(False)
             buttons.addWidget(button)
         form.addRow(buttons)
+        self.under = form.rowCount()  # (what is wrong is said here: under many values nobody saw it)
         self.printed = QtWidgets.QLabel("")
         self.printed.setObjectName("Fission180Code_printed")
         self.printed.setWordWrap(True)
@@ -156,6 +158,8 @@ class CodePanel(Panel):
         form.addRow(self.info)
         self.message.setTextFormat(QtCore.Qt.PlainText)  # (it may say what a stranger's program says)
         self.finish_layout()
+        form.removeWidget(self.message)
+        form.insertRow(self.under, self.message)
         self._show_overridden()
 
     @safe
@@ -184,6 +188,7 @@ class CodePanel(Panel):
         self.window = _Window(self)
         self.window.layout().addWidget(self.editor)
         self.larger.setText("Back into the Panel")
+        _beside(self.window, self.form, "right")
         self.window.show()
         self.editor.setFocus()
 
@@ -201,6 +206,7 @@ class CodePanel(Panel):
     def _help(self, *_):
         if self.words is None:
             self.words = _Words(self)
+            _beside(self.words, self.form, "left")
         self.words.show()
         self.words.raise_()
 
@@ -606,6 +612,17 @@ def _choice_text(choice, p, doc):
     if p["kind"] == "length":
         return design_units.length_text(choice, doc)
     return "%g" % choice if isinstance(choice, float) else str(choice)
+
+
+def _beside(window, form, side):
+    """A new window at the left edge of the main window, or beside the dialog: the list of words does not cover the
+    program it puts words into."""
+    main = Gui.getMainWindow()
+    corner = main.mapToGlobal(QtCore.QPoint(0, 0))
+    x = corner.x() + 12
+    if side == "right":
+        x = max(x, form.mapToGlobal(QtCore.QPoint(0, 0)).x() - window.width() - 24)
+    window.move(x, corner.y() + max(0, min(150, main.height() - window.height())))
 
 
 class _Window(QtWidgets.QDialog):

@@ -170,6 +170,13 @@ class Shapes:
         """A length in mm as the program counts it."""
         return "%.4g %s" % (value / self.unit, self.unit_name)
 
+    def _in_unit(self, text):
+        """What another tool of Fission 180 says in mm, in the program's unit."""
+        import re
+
+        return text if self.unit == 1.0 else re.sub(
+            r"(?<![\w.])(\d+(?:\.\d+)?) mm\b", lambda found: self.told(float(found.group(1))), text)
+
     def told_point(self, point):
         return "(%.4g, %.4g)" % tuple(round(one / self.unit, 6) + 0.0 for one in (point.x, point.y))
 
@@ -618,7 +625,7 @@ class Shapes:
         try:
             return extrude_prism.tapered(face, way, taper, holes="fusion")
         except extrude_prism.PrismError as exc:
-            raise CodeError(".extrude: %s" % exc)
+            raise CodeError(".extrude: %s" % self._in_unit(str(exc)))
 
     def _twisted(self, face, way, twist):
         """Every outline pushed up along the axis while a helix turns it; the holes the same way, cut out."""
@@ -947,7 +954,7 @@ class Shapes:
         try:
             made = shelling.build(solid, names, {"inside": wall, "direction": "inside"})
         except shelling.ShellError as exc:
-            raise CodeError(".shell: %s" % exc)
+            raise CodeError(".shell: %s" % self._in_unit(str(exc)))
         return self._solid(made, clean=False)
 
     # -- measure -------------------------------------------------------------------------------------
@@ -1202,8 +1209,12 @@ def _terms(text, what, unit=1.0):
         words.SIDES)
     at = 0
     while at < len(pieces):
-        piece = pieces[at]
+        piece = words.EDGE_ALIKE.get(pieces[at], pieces[at])
         at += 1
+        if not piece:  # ("top edges")
+            if len(pieces) == 1:
+                raise CodeError('%s: say which: "top", "upright", or "all".' % what)
+            continue
         if piece == "not":
             turned = not turned
             continue

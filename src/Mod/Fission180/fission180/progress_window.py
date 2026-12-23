@@ -12,6 +12,8 @@ really wish to abort the current operation?" and could swallow the click. The fi
 later than FreeCAD's, so it is asked first.
 """
 
+import time
+
 from . import log
 from .compat import QtCore, QtWidgets
 
@@ -80,7 +82,9 @@ class ProgressWindow:
             dialog.setCancelButton(None)  # (an empty text leaves an empty button)
         dialog.setRange(0, 0)  # a busy bar until set() says how far
         dialog.setWindowModality(QtCore.Qt.ApplicationModal)
+        # (Qt starts its own wait of 4 s with the dialog, and with a busy bar never this shorter one: pump() shows it)
         dialog.setMinimumDuration(after_ms)
+        self.show_at = time.monotonic() + after_ms / 1000.0
         if width:
             dialog.setMinimumWidth(width)
         dialog.setAutoClose(False)
@@ -101,6 +105,8 @@ class ProgressWindow:
 
     def pump(self):
         """The window drawn, its clicks and keys taken (at most 50 ms)."""
+        if self.dialog.isHidden() and time.monotonic() >= self.show_at and not self.dialog.wasCanceled():
+            self.dialog.show()
         QtWidgets.QApplication.processEvents(QtCore.QEventLoop.AllEvents, 50)
 
     def cancelled(self):

@@ -178,6 +178,214 @@ def parts():
         code_run.HERE[0] = False
 
 
+def programs():
+    """Sixty programs as people and AIs write them: each makes one sound piece, of the volume worked out by hand."""
+    from Fission180Tests.headless.code_programs import PROGRAMS
+
+    for name, text, wanted, by in PROGRAMS:
+        result = code_run.run(text)
+        if ok(result.shape is not None, name, result.message):
+            made = volume(result.shape)
+            ok(len(result.shape.Solids) == 1 and result.shape.isValid(), name + ": one sound piece")
+            ok(wanted is None or near(made, wanted, by), name, "%r, by hand %r" % (made, wanted))
+
+
+# (program, words of the refusal): each came back as a part before, without a word
+SILENT = [
+    ("make(circle(5).sweep(helix(20, 3, 15)))", "turns of the coil touch"),
+    ("make(rectangle(1, 2).sweep(helix(10, 2, 20)))", "turns of the coil touch"),
+    ("make(circle(4).sweep(line([(0, 0), (40, 40), (40, 0), (0, 40)], round=3)))", "runs through itself"),
+    ("make(circle(10).sweep(line([(0, 0), (40, 0), (40, 8), (0, 8)], round=4)))", "runs through itself"),
+    ("make(circle(10).sweep(line([(0, 0), (40, 0), (42, 4), (40, 8), (0, 8)], smooth=True)))", "runs through itself"),
+    ("make(polygon([(0, 0), (20, 0), (20, 10), arc((10, -5), (0, 10))]).extrude(2))", "touches itself at (19.13, 0)"),
+    ("make(polygon([(0, 0), arc((5, 5), (10, 0)), arc((5, 5), (0, 0))]).extrude(2))", "touches itself"),
+    ("n = 2000\nmake(polygon([(20 * sin(360 * i / n + 1), 10 * sin(720 * i / n + 2)) for i in range(n)]).extrude(2))",
+     "touches itself"),
+    ("make(polygon([(0, 0), (10, 0), (5, 5), (10, 10), (0, 10), (5, 5)]).extrude(2))", "touches itself at (5, 5)"),
+    ("make(polygon([(0, 0), (10, 0), (5, 0), (5, 5)]).extrude(2))", "turns straight back at (10, 0)"),
+    ("make(polygon([(0, 0), (20, 0), (20, 20), (10, 0), (0, 20)]).extrude(2))", "touches itself at (10, 0)"),
+    ("n = 3001\nmake(polygon([(50 * cos(360 * i / n), 50 * sin(360 * i / n)) for i in range(n)]).extrude(2))", "too many"),
+]
+# (program, its volume by hand): near the same edge, and right
+STILL = [
+    ("make(polygon([(0, 0), arc((5, 5), (10, 0)), arc((5, -5), (0, 0))]).extrude(2))", 50 * pi),
+    ("make(polygon([(0, 0), arc((5, 5), (10, 0))]).extrude(2))", 25 * pi),
+    ("make(polygon([(0, 0), (5, 0), (10, 0), (10, 5)]).extrude(2))", 50),
+    ("make(circle(4).sweep(line([(0, 0), (40, 0), (40, 40), (0, 40), (0, 0)], round=6)))", 4 * pi * (112 + 12 * pi)),
+    ("make(rectangle(2, 1).move(x=1).sweep(helix(20, 1.1, 5.5)))", 2 * 5 * math.hypot(22 * pi, 1.1), 1e-4),
+    ("make(rectangle(2, 1).move(x=1).revolve())", 4 * pi),
+]
+
+
+def silent():
+    """What came back as a good part and was none; and what must not be refused with it."""
+    for text, words in SILENT:
+        said = code_run.run(text)
+        ok(said.shape is None and words in said.message, "refused: %r" % text[:90], said.message or "it ran")
+    for row in STILL:
+        made = code_run.run(row[0])
+        ok(made.shape is not None and near(volume(made.shape), row[1], row[2] if len(row) > 2 else 1e-6),
+           "%r" % row[0][:90], made.message or "%r, by hand %r" % (volume(made.shape), row[1]))
+    # the tip of a thread is at +x: out from the axis, whichever way the coil goes
+    for more in ("", ", left=True"):
+        made = code_run.run("make(polygon([(0, -0.5), (3, 0), (0, 0.5)]).sweep(helix(20, 2, 10%s)))" % more).shape
+        far = max(math.hypot(v.X, v.Y) for v in made.Vertexes)
+        ok(near(far, 13, 1e-3), "a thread's tip points out%s" % more, far)
+    for unit, words in (("in", "0.6 in inside wall"), ("mm", "0.6 mm inside wall")):
+        said = code_run.run("units('%s')\nmake(box(1, 1, 1).shell(0.6))" % unit).message
+        ok(words in said, "a message in the program's unit", said)
+
+
+def answers():
+    """The other program's answer is not trusted: each of these is refused in words, and the next run works."""
+    import hashlib
+    import json
+
+    block = os.path.join(tempfile.gettempdir(), "fission180-code-block-%d.bin" % os.getpid())
+    Part.makeBox(1, 2, 3).exportBinary(block)
+    with open(block, "rb") as handle:
+        whole = handle.read()
+    os.remove(block)
+    half = whole[: len(whole) // 2]
+    good = {"mark": hashlib.sha256(whole).hexdigest(), "error": None, "params": [], "printed": [], "unit": "mm",
+            "seconds": 1, "line": 1}
+    record = {"name": "w", "kind": "length", "unit": "mm", "start": 5, "value": 5, "low": None, "high": None,
+              "choices": None, "note": "", "line": 1}
+
+    def said(answer, shape):
+        job = code_run.Job("while True:\n    pass")
+        if job.number is None:
+            return None
+        if shape is not None:
+            with open(code_run.OUTSIDE.path("result-%d.bin" % job.number), "wb") as out:
+                out.write(shape)
+        code_run.write(code_run.OUTSIDE.path("answer-%d.json" % job.number),
+                       answer if isinstance(answer, str) else json.dumps(answer))
+        return job.poll()
+
+    first = said(good, whole)
+    if first is None:
+        return ok(False, "there is a command-line program")
+    ok(first.shape is not None and near(volume(first.shape), 6), "a whole answer is read", first.message)
+    first = said(dict(good, params=[record]), whole)
+    ok(first.shape is not None and first.params == [record], "a whole answer with a value", first.message)
+    for what, answer, shape in (
+            ("half a shape file", good, half), ("no shape file", good, None), ("another shape", good, whole + b" "),
+            ("half a file with its own mark", dict(good, mark=hashlib.sha256(half).hexdigest()), half),
+            ("no text", "", whole), ("a list", [], whole), ("null", "null", whole), ("deep", "[" * 99999, whole),
+            ("an error of another kind", dict(good, error={"text": 5}), whole),
+            ("a param that is none", dict(good, params=[5]), whole),
+            ("a param's name with a tag", dict(good, params=[dict(record, name="<b>w")]), whole),
+            ("a param of an unknown kind", dict(good, params=[dict(record, kind="shape")]), whole),
+            ("a param without a number", dict(good, params=[dict(record, value="5")]), whole),
+            ("a line that is no number", dict(good, line="x"), whole)):
+        found = said(answer, shape)
+        ok(found.shape is None and "could not be read" in found.message, "refused: " + what, found.message)
+    ok(near(volume(code_run.run("make(box(1, 2, 3))").shape), 6), "the next run works after them")
+    try:
+        with open("/proc/%d/limits" % code_run.OUTSIDE.process.pid, encoding="utf-8") as handle:
+            row = next(line for line in handle if line.startswith("Max address space"))
+        ok(0 < int(row.split()[3]) <= 8 * 1024**3, "its memory has a limit", row)
+    except (OSError, ValueError, StopIteration) as exc:
+        ok(not os.path.isdir("/proc/self"), "its memory has a limit", exc)
+
+
+ORPHAN = """import os, time
+from fission180 import code_run, code_worker
+job = code_run.Job("make(regular_polygon(1000, 100).extrude(5).fillet(0.01, 'top'))", None, 1)
+print("\\norphan %d" % code_run.OUTSIDE.process.pid, flush=True)
+time.sleep(1.5)
+os.kill(os.getpid(), 9)
+"""
+
+
+def orphan():
+    """Fission 180 is killed while a run hangs in one calculation of the kernel: the other program ends itself."""
+    if os.name == "nt":
+        return
+    import subprocess
+
+    from fission180 import code_worker, kernel_outside
+
+    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    run = subprocess.run([kernel_outside._command(), "-c", "import sys; sys.path.insert(0, %r); exec(%r)" % (root, ORPHAN)],
+                         capture_output=True, text=True, timeout=120)
+    found = [line for line in run.stdout.splitlines() if line.startswith("orphan ")]
+    if not ok(bool(found), "the other Fission 180 ran", run.stdout[-300:] + run.stderr[-300:]):
+        return
+    process = int(found[0].split()[1])
+    until = time.monotonic() + code_worker.OVER_S + 60
+
+    def alive():
+        try:
+            with open("/proc/%d/stat" % process, encoding="utf-8") as handle:
+                return handle.read().rsplit(")", 1)[1].split()[0] != "Z"
+        except OSError:
+            return False
+
+    ok(alive() or time.monotonic() > until - 60, "it was at work")
+    while alive() and time.monotonic() < until:
+        time.sleep(0.2)
+    ok(not alive(), "it ended by itself")
+
+
+def inside():
+    """In the window's own process (a headset): what would hold it up long is refused before it begins."""
+    code_run.HERE[0] = True
+    try:
+        for text in ("make(regular_polygon(1000, 100).extrude(5).fillet(0.01, 'top'))",
+                     "make(regular_polygon(200, 30).extrude(20, twist=3600))",
+                     "make(box(200, 200, 2) - cylinder(1, 2).repeat(40, x=2).repeat(40, y=2))",
+                     "make(rectangle(1, 1).sweep(helix(20, 2, 1000)))", "make(text('Ag8&' * 125, 10).extrude(2))",
+                     "make(loft([regular_polygon(1000, 30), regular_polygon(999, 20).move(z=5)]))",
+                     "n = 3000\nmake(polygon([((50 + i % 2) * cos(360 * i / n), (50 + i % 2) * sin(360 * i / n)) "
+                     "for i in range(n)]).extrude(2))"):
+            began = time.monotonic()
+            said = code_run.run(text)
+            ok(said.shape is None and "too much for one calculation" in said.message, "refused inside: %r" % text[:60],
+               said.message or "it ran")
+            ok(time.monotonic() - began < 20, "at once: %r" % text[:60], time.monotonic() - began)
+        for _title, _what, text in code_examples.EXAMPLES:
+            ok(code_run.run(text).shape is not None, "the example runs inside: %r" % text[:40])
+    finally:
+        code_run.HERE[0] = False
+
+
+def changed_files():
+    """A design's file somebody changed: the record of the values is not what it should be. No other property is
+    touched, and the step can be changed as before."""
+    from fission180 import parameters as params
+
+    fine = {"name": "w", "prop": "Value_w", "kind": "length", "unit": "mm", "start": 5, "note": "", "choices": None,
+            "low": None, "high": None}
+    for meta in ("[]", "5", "null", '{"params": 5}', '{"params": [5, {}, {"prop": "Label"}]}', '{"options": 7}',
+                 '{"options": {"operation": "explode"}}', "x" * 99, '{"params": [%s]}' % _json(dict(fine, prop="Code")),
+                 '{"params": [%s]}' % _json(dict(fine, prop="Shape")), '{"params": [%s]}' % _json(dict(fine, kind="text")),
+                 '{"params": [%s]}' % _json(dict(fine, name=["w"])), '{"params": [%s]}' % _json(dict(fine, start="x"))):
+        doc = App.newDocument("Changed")
+        step = code_step.build(doc, 'w = param("w", 5, "mm")\nmake(box(w, 5, 2))')
+        doc.recompute()
+        step.Fission180Code = meta
+        try:
+            step.touch()
+            doc.recompute()
+            params.feature_rows(doc)
+            code_step.read(step)
+            code_step.update(step, text='w = param("w", 7, "mm")\nmake(box(w, 5, 2))')
+            doc.recompute()
+            ok("Code" in step.PropertiesList and near(volume(step.Shape), 70), "a changed file: %s" % meta[:80],
+               step.getStatusString())
+        except Exception as exc:
+            ok(False, "a changed file: %s" % meta[:80], "%s: %s" % (type(exc).__name__, exc))
+        App.closeDocument(doc.Name)
+
+
+def _json(value):
+    import json
+
+    return json.dumps(value)
+
+
 def examples():
     """Each example at its own values and at the ends of each value; the plain ones by hand."""
     hexagon = math.sqrt(3) / 2 * 100
@@ -639,7 +847,7 @@ def main():
     folder = tempfile.mkdtemp(prefix="fission180-code-")
     picks.install()
     try:
-        for check in (parts, examples, lambda: files(folder), same_as_ordinary_tools, later_steps, rim,
+        for check in (parts, programs, silent, answers, orphan, inside, changed_files, examples, lambda: files(folder), same_as_ordinary_tools, later_steps, rim,
                       lambda: life(folder), operations, copies, running):
             began = time.monotonic()
             try:

@@ -502,7 +502,10 @@ def placing_points(doc, frame, limit=4000):
 def load_meta(obj, prop=META):
     try:
         text = getattr(obj, prop, "")
-        return json.loads(text) if text else {}
+        found = json.loads(text) if text else {}
+        if not isinstance(found, dict):  # (a file somebody changed)
+            return {}
+        return found if isinstance(found.get("options", {}), dict) else dict(found, options={})
     except Exception:
         return {}
 
