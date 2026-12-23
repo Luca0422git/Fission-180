@@ -44,6 +44,15 @@ def panel_picture(open_it):
         base.leave()
 
 
+def _solve(study):
+    """Here and now: the study's solver is a thread of this program, and tp.wait_for sleeps with Python's lock
+    held, so behind the Solve dialog it would hardly get a turn."""
+    from fission180 import simulation
+
+    simulation.solve(study, timeout=600)
+    tp.settle()
+
+
 @tp.picture("sim_cooling.png")
 def cooling_dialog():
     from fission180 import cooling_ui
@@ -70,7 +79,7 @@ def results():
     parts, study = demo()
     base.enter()
     try:
-        base.solve(study, 900)
+        _solve(study)
         session = base.results(study)
         ws.look((-1, 1, -0.75))
         layer = cooling_view.layer(session)

@@ -17,13 +17,15 @@ Fission 180 says how hot every part gets with the air moving round it, by itself
 ## What does not work, or not well
 
 - **With a fan the answer may be "did not settle".** Air behind a fan often keeps swinging. A little is fine: the study gives both
-  numbers and judges by the higher one. More than 5 % of the rise over the room shows red, and no part is judged. (NORMAL)
+  numbers and judges by the higher one. More than 5 % of the rise over the room shows red, and no part is judged. In the test case the air came to rest, on the small grid and on the Normal one.
 - **Parts that stand alone in a fan's air come out too hot.** A measured heated bar warmed up to about 45 % less than calculated.
   The cause is not found. It errs on the safe side, and the results of every case with a fan say it.
 - **Narrow slots and fins need the Normal or Fine grid.** On the Fast one parts beside them look cooler than they are. The results
   say so, and such a part is not called fine when it is near its limit.
 - **The closed case is only roughly confirmed**: its walls get 10.7 °C warmer than the room, 7.6 by a simple sum by hand.
-- The checks here ran on small grids (12,000 cells) because the computer was shared. Normal has about 200,000 and took 2 min 20 s.
+- **The checks ran on small grids** (12,000 cells) because the computer was shared. Only the fan's case also ran on Normal
+  (194,000 cells, 2 min 44 s): its chip came out at 69.2 °C there and 77.9 °C on the small grid. So use Normal for numbers.
+- **Fine holes in a grille**: give the Vent its Hole Size, or parts may get warmer than shown. The study asks for it.
 - Not there: heat that comes and goes over time, paste and gaps between a chip and its cooler, a fan's swirl, water, sunshine.
 - The program was only run on Linux, not on Windows.
 
@@ -47,7 +49,7 @@ It needs a build of this branch (there is none yet).
 4. COOLING > Cooling. Type is Heat Source. Click the chip, type `1 W`, tick the limit, type `85`, OK.
 5. COOLING > Cooling again, Type **Circuit Board**, click the board, OK.
 6. COOLING > Airflow Settings, Grid **Fast**, OK.
-7. SOLVE > Solve. (FIVE)
+7. SOLVE > Solve. It took 8 seconds here. The chip should get to about 64 °C, 21 °C under its limit, in green.
 8. In the results window choose On a Cut > **Air Speed** and tick **Airflow lines**: the warm air rises off the board.
 9. Change the chip to `3 W` (double-click Heat Source 1 in the browser) and solve again.
 
