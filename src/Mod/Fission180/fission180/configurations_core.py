@@ -41,6 +41,10 @@ ASPECTS = (
     "thread_size",
     "text",
 )
+# Kinds that 0.1.0-beta.5.0 does not have. It took such a column for an appearance and wrote its active
+# cell over with nothing, without a word. In a file they stand apart ("later", see pack): it carries that
+# along as it is and goes on with the columns it knows.
+LATER = ("joint_limit", "joint_value", "hole_size", "thread_size", "text")
 FORMULAS = ("parameter", "model", "joint_limit", "text")  # a cell may name parameters
 THEME = "theme"
 # aspects that go into a theme table of their own by themselves, and what it is called
@@ -624,6 +628,61 @@ def uses_parameter(table, name, replace, texts=()):
             if name in seen and item["name"] not in found:
                 found.append(item["name"])
     return found
+
+
+# -- in a file, for older versions too -----------------------------------------------------------
+def pack(table):
+    """`table` as it is written: the columns of LATER, with their cells, under "later":
+    {"active": the row whose values the design has in them, "at": [{"holder": theme's id or None,
+    "index", "column"}], "cells": {row id: {column id: value}}}."""
+    if not any(c["kind"] in LATER for _theme, c in places(table)):
+        packed = dict(table)
+        packed.pop("behind", None)
+        return packed
+    table = copied(table)
+    later = {"active": table.pop("behind", None) or table["active"], "at": [], "cells": {}}
+    for holder in [table] + table["themes"]:
+        gone = set()
+        for index, column in enumerate(holder["columns"]):
+            if column["kind"] in LATER:
+                where = None if holder is table else holder["id"]
+                later["at"].append({"holder": where, "index": index, "column": column})
+                gone.add(column["id"])
+        holder["columns"] = [c for c in holder["columns"] if c["id"] not in gone]
+        for item in holder["rows"]:
+            cells = {i: item["cells"].pop(i) for i in list(item["cells"]) if i in gone}
+            if cells:
+                later["cells"][item["id"]] = cells
+    table["later"] = later
+    return table
+
+
+def unpack(table):
+    """The other way, also after an older version changed the rest: a row it made has the values of the
+    row it copied, a theme table it deleted takes its columns along. When it made another row the active
+    one, the design still has the old row's values in these columns: table["behind"] is that row."""
+    if not isinstance(table, dict) or "later" not in table:
+        return table
+    table = copied(table)
+    later = table.pop("later")
+    try:
+        holders = {None: table}
+        holders.update({t["id"]: t for t in table["themes"]})
+        for entry in later["at"]:
+            holder, column = holders.get(entry["holder"]), entry["column"]
+            if holder is None:
+                continue
+            holder["columns"].insert(entry["index"], column)
+            known = [later["cells"][r["id"]] for r in holder["rows"] if r["id"] in later["cells"]]
+            like = later["cells"].get(later["active"]) or (known[0] if known else {})
+            for item in holder["rows"]:
+                cells = later["cells"].get(item["id"], {})
+                item["cells"][column["id"]] = cells.get(column["id"], like.get(column["id"], ""))
+        if later["at"] and later["active"] != table["active"]:
+            table["behind"] = later["active"]
+    except (KeyError, TypeError, AttributeError):
+        table["columns"].append({"id": "?", "kind": "?"})  # (damaged: check() says so)
+    return table
 
 
 def copied(table):
