@@ -301,9 +301,9 @@ def aspects(doc):
         label = "%s %s" % (owner, words)
         if item.get("name") and item["name"] != words:
             label = "%s (%s)" % (item["name"], label)
-        found.append(
-            {"group": owner, "label": label, "aspect": dict(aspect, kind="model", label=label)}
-        )
+        entry = {"group": owner, "label": label, "aspect": dict(aspect, kind="model", label=label)}
+        entry["now"] = item.get("shown") or ""
+        found.append(entry)
     found += more.aspects(doc, names)
     for name, label in core.PROPERTIES.items():
         found.append(_aspect("This Configuration", label, "property", name=name))
@@ -1076,14 +1076,19 @@ def _broken_words(doc, name, before=None):
     }
     labels = parameters._step_names(doc)
     parts = []
-    for failed, found in parameters.broken_problems(doc).items():
+    problems_now = parameters.broken_problems(doc)
+    for failed, found in problems_now.items():
         fresh = [why for key, why in found.items() if key not in (before or {}).get(failed, {})]
         if failed in empty or not fresh:
             continue
         for step in _told_at(doc, doc.getObject(failed), before is None):
+            if _only_its_sketch(step, set(problems_now) - empty):
+                continue  # (the sketch it was made from says what to do)
             why = fresh[0]
             if step.Name != failed:  # (a Hole's own sketch: the Hole says it)
                 why = timeline_ops.problem(step)[1] or why
+            if parts and why == timeline_ops.NOTHING_BEFORE:
+                continue  # (the step before it says what to do)
             line = "%s: %s" % (labels.get(step.Name) or step.Label, why)
             if line not in parts:
                 parts.append(line)
@@ -1092,6 +1097,20 @@ def _broken_words(doc, name, before=None):
     words = "%s has a step that fails. %s" % (name, "; ".join(parts))
     warn("configurations: %s" % words)
     return words
+
+
+def _only_its_sketch(step, failed):
+    """Whether `step` fails because the sketch it is made from does ("a curve was deleted" was said of an
+    Extrude whose sketch had a size of 0)."""
+    profile = getattr(step, "Profile", None)
+    sketch = profile[0] if isinstance(profile, (tuple, list)) and profile else profile
+    seen = 0
+    while sketch is not None and seen < 4:  # (an Extrude's own profile helper stands in between)
+        if sketch.Name in failed and sketch.isDerivedFrom("Sketcher::SketchObject"):
+            return not timeline_ops.is_helper(sketch)
+        inner = [o for o in sketch.OutList if o.isDerivedFrom("Sketcher::SketchObject")]
+        sketch, seen = (inner[0] if inner else None), seen + 1
+    return False
 
 
 def _told_at(doc, obj, steps_only):

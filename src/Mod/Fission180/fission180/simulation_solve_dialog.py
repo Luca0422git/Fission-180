@@ -651,8 +651,7 @@ def _finish_all():
         results = list(RUN["results"].values())
         if RUN["kind"] == "solve" and len(results) == 1 and results[0][0] == "done" and status_dialog().isVisible():
             _short(status_dialog(), True)
-        # (after the results showed: they give the main window the keyboard)
-        QtCore.QTimer.singleShot(0, lambda: _alive(RUN["status"]) and _take_the_keyboard(RUN["status"]))
+        _enter_closes(status_dialog(), status_dialog().isVisible())
     _ui().refresh()
     done = RUN["last_done"]
     RUN["last_done"] = None
@@ -728,6 +727,10 @@ class StatusDialog(FocusBack, QtWidgets.QDialog):
         layout_items.add_layout(layout, buttons)
         self.resize(460, 380)
 
+    def hideEvent(self, event):
+        _enter_closes(self, False)
+        super().hideEvent(event)
+
 
 def show_status():
     dialog = RUN["status"]
@@ -739,6 +742,7 @@ def show_status():
     if new:
         _short(dialog, False)
         _beside_the_model(dialog)
+    _enter_closes(dialog, not solving())
     dialog.raise_()
     _update_status()
     return dialog
@@ -774,20 +778,59 @@ def _short(dialog, on):
         log("job status: its size: %s" % exc)
 
 
-def _take_the_keyboard(dialog):
-    """The solve ended while the person watched it: Enter closes the window. Not while they type or
-    another dialog is open."""
-    try:
+class _EnterCloses(QtCore.QObject):
+    """The solve ended: Enter closes the window, also while the design has the keyboard. The keyboard itself
+    stays with the design (when the window took it, the next Ctrl+Z undid nothing). Enter in a field, a list,
+    a menu or another dialog is theirs. In place only from the end of a solve until the window is closed."""
+
+    KEYS = (QtCore.Qt.Key_Return, QtCore.Qt.Key_Enter)
+
+    def __init__(self, dialog):
+        super().__init__(dialog)
+        self.dialog = dialog
+
+    def eventFilter(self, watched, event):
+        try:
+            kind = event.type()
+            if kind not in (QtCore.QEvent.ShortcutOverride, QtCore.QEvent.KeyPress) or event.key() not in self.KEYS:
+                return False
+            if event.modifiers() & ~QtCore.Qt.KeypadModifier or not self._ours():
+                return False
+            event.accept()
+            if kind == QtCore.QEvent.KeyPress:
+                self.dialog.hide()
+            return True
+        except Exception as exc:
+            log("job status: Enter: %s" % exc)
+            return False
+
+    def _ours(self):
         from . import taskui
 
         app = QtWidgets.QApplication
-        typing = isinstance(app.focusWidget(), (QtWidgets.QLineEdit, QtWidgets.QAbstractSpinBox))
-        if dialog.isVisible() and not typing and app.activeModalWidget() is None and taskui.current() is None:
-            if app.activeWindow() in (None, Gui.getMainWindow(), dialog):
-                dialog.activateWindow()
-                dialog.close_button.setFocus()
+        if not _alive(self.dialog) or not self.dialog.isVisible() or taskui.current() is not None:
+            return False
+        if app.activeModalWidget() is not None or app.activePopupWidget() is not None:
+            return False
+        if app.activeWindow() is self.dialog:
+            return True
+        fields = (QtWidgets.QLineEdit, QtWidgets.QAbstractSpinBox, QtWidgets.QAbstractItemView)
+        fields += (QtWidgets.QAbstractButton, QtWidgets.QComboBox, QtWidgets.QTextEdit, QtWidgets.QPlainTextEdit)
+        return app.activeWindow() is Gui.getMainWindow() and not isinstance(app.focusWidget(), fields)
+
+
+def _enter_closes(dialog, on):
+    """Listen for Enter (on), or stop (the window was closed, or a solve runs again)."""
+    try:
+        old = getattr(dialog, "enter_closes", None)
+        if old is not None:
+            QtWidgets.QApplication.instance().removeEventFilter(old)
+            old.deleteLater()
+        dialog.enter_closes = _EnterCloses(dialog) if on else None
+        if on:
+            QtWidgets.QApplication.instance().installEventFilter(dialog.enter_closes)
     except Exception as exc:
-        log("job status: the keyboard: %s" % exc)
+        log("job status: Enter: %s" % exc)
 
 
 def status_dialog():

@@ -576,9 +576,9 @@ DISAGREE = (
     "one. A finer mesh usually settles it."
 )
 HALF_MODEL = (
-    "%s keeps a flat face in its plane, as where a symmetric part is cut in half. Then only the modes "
-    "that are the same on both sides are found: a part that %s across that plane is not seen, and the "
-    "lowest %s can be several times too high. Use the whole part to be sure."
+    "%s lets a flat face slide but not move in or out. That is right where half of a symmetric part was cut "
+    "away, but a part that %s sideways through that face is then missed, and the lowest %s shown can be "
+    "several times too high. To be sure, draw the whole part and hold it where it is really held (Fixed)."
 )
 RANGE_BACKWARDS = (
     "The frequency range ends at %s, not above its start at %s: change Highest Frequency (0: any) "
@@ -701,7 +701,7 @@ def heat_sentences(done, unit="°C"):
             through = [r for r in heat["rows"] if r["watts"] < -0.005 * heat["out"]]
             through.sort(key=lambda r: r["watts"])
             out.append(
-                "%s go in and out again, through %s."
+                "%s go in, and leave again through %s."
                 % (
                     watts(heat["into"], unit),
                     ", ".join(

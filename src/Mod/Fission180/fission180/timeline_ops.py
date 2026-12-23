@@ -105,6 +105,9 @@ class quiet:
 _settling = set()  # documents whose recompute is Fission 180's own (already quiet and settled)
 
 
+NOTHING_BEFORE = "There is no solid before it to build on."
+
+
 def recompute(doc):
     """doc.recompute() the Fusion way: quiet, then settle() (failed steps add nothing,
     steps whose base changed keep their edges)."""
@@ -1312,7 +1315,7 @@ def _no_solid_before(obj):
         if before is None or before.Shape.Solids:
             return ""
         if before.Shape.isNull() or not before.Shape.Faces:
-            return "There is no solid before it to build on." if not before.isValid() else ""
+            return NOTHING_BEFORE if not before.isValid() else ""
         return ("%s is no solid now but a surface body, so this step has nothing to work on. Put %s right and "
                 "this step is there again." % ((shown_label(before),) * 2))  # fmt: skip
     except Exception:
@@ -1401,7 +1404,7 @@ def _friendly_words(obj, text):
             "Redefine Sketch Plane for a sketch), or undo that change."
         )
     if "base feature's toposhape is invalid" in low or "no base" in low:
-        return "There is no solid before it to build on."
+        return NOTHING_BEFORE
     if "multiple solids" in low:
         return "The result would be separate pieces; a body must stay one solid."
     if not text or text in ("Valid", "Touched", "Error"):
