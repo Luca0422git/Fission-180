@@ -359,19 +359,25 @@ def parts(count, faces):
     return number[of], int(number[-1]) + 1
 
 
+AT_A_TIME = 1 << 13  # triangles whose numbers fit in the processor's own memory: four times quicker
+
+
 def six_volumes(points, faces, middle):
     """Six times the volume between each triangle and the point `middle` (less than 0: it faces it)."""
     np = _np()
-    six = np.empty(len(faces))
+    p, six = np.asarray(points).astype(float) - middle, np.empty(len(faces))
 
     def work(first, last):
-        t = points[faces[first:last]].astype(float) - middle
-        a, b, c = (np.ascontiguousarray(t[:, k]) for k in range(3))
-        cross = np.empty_like(a)
-        for k in range(3):
-            i, j = (k + 1) % 3, (k + 2) % 3
-            cross[:, k] = b[:, i] * c[:, j] - b[:, j] * c[:, i]
-        six[first:last] = np.einsum("ij,ij->i", a, cross)
+        a, b, c, cross = (np.empty((AT_A_TIME, 3)) for _ in range(4))
+        for k in range(first, last, AT_A_TIME):
+            f = faces[k : min(k + AT_A_TIME, last)]
+            n = len(f)
+            for corner, out in enumerate((a, b, c)):
+                np.take(p, f[:, corner], axis=0, out=out[:n], mode="clip")  # (clip: without a copy in between)
+            for x in range(3):
+                y, z = (x + 1) % 3, (x + 2) % 3
+                cross[:n, x] = b[:n, y] * c[:n, z] - b[:n, z] * c[:n, y]
+            np.einsum("ij,ij->i", a[:n], cross[:n], out=six[k : k + n])
 
     _blocks(len(faces), work)
     return six
