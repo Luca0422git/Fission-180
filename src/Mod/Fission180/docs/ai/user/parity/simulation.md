@@ -647,6 +647,8 @@ setup, mesh, contacts, browser, results tab and report are those of Static Stres
 | Neo-Hookean block to 0.75, 1.5 and 2 times its length: force (N) | -102.8, 105.6, 175 | -102.7, 105.5, 174.8 | at most 0.1 % |
 | Mooney-Rivlin block, the same | -109.6, 98.52, 157.5 | -109.6, 98.47, 157.4 | at most 0.1 % |
 | Two loads with a curve each: what holds the part at the end (N) | 2 | 2 | 0.0 % |
+| Steel on aluminium, pressed with 100 MPa through a smooth contact: how much shorter (mm) | 0.05354 | 0.05370 | +0.3 % |
+| Two leaves of a spring that slide on each other: how far the tip goes down (mm) | 0.4688 | 0.4619 | -1.5 % |
 
 The beam is 1.4 % off because the end face the moment turns cannot change its shape, which stiffens the beam next to it. A part
 that nothing holds is refused with a sentence. Through the AI's tools: `sim_nonlinear_ai_check.py`.
@@ -665,8 +667,8 @@ that nothing holds is refused with a sentence. Through the AI's tools: `sim_nonl
 - **A large permanent strain taken in few steps comes out a little small** (an error of about half the strain of one stride): on a bar
   stretched for good by 2.5 % the movement that stays was 1.5 % off with 4 steps, 1.0 % with 20 and 0.4 % with 80.
 - **Of the strain only the size is kept** at every moment, with the plastic part: no components, no principal strains.
-- **Contacts that open and slide** use Separation and Rough as Static Stress does; this section has no textbook check of them
-  under large movements yet.
+- **Contacts that open and slide** use Separation and Rough as Static Stress does; checked for a pressed and a sliding contact
+  (above), not under large movements.
 
 ### Quasi-Static Event Simulation
 
@@ -700,6 +702,11 @@ Proof, `Fission180Tests/headless/sim_quasi_check.py`:
 | Ring pressed on a shaft: pressure and push-in force | Lame, friction | **open**: its check is being written | |
 
 Through the AI's tools: `sim_quasi_ai_check.py`.
+
+**Open: pulling a part back out** (2026-12-23). A rigid pin that bent a post and went back was followed on one mesh
+(`sim_quasi_check.py`) and not on another of the same size: the contact was lost while solving, and the solver settled into a false
+balance with one mesh element squashed to 1 % of its volume. Moments from the first one on where an element has less than half
+its volume are now left out, and the result says so (`simulation_nonlinear_core.volumes_left`).
 
 **Known gaps**: no speeds, no mass (Event Simulation); no Remote constraints and loads, Point Masses, Rigid Body and Bolt Connectors (refused, with what to do instead);
 nothing cracks or wears; a hook that catches on a sharp edge can stop the solve, which then keeps what it reached.
