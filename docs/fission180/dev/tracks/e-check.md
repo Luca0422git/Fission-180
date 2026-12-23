@@ -18,6 +18,7 @@ repaired (the first, second, fourth and fifth row); two of them were in Static S
 | Thermal Stress, material without a strength | No warning that there will be no safety factor | Said in the pre-check |
 | Disk full while solving | "The model may not be a closed solid" | "The disk is full", the last results stay |
 | Heat that never settles (a gigawatt) | CalculiX's last lines | A sentence about the size of the heat |
+| Changed the design while the Pre-check is slow (big design, busy computer) | The light stayed on its old colour, green or red, until the next SETUP command. (Track E had repaired this for Undo only) | Right again once the design rests, after ten times as long as the check takes |
 | A design in inches | Heat in W, mesh size in mm | BTU/h and inches |
 
 ## See it in five minutes
@@ -55,6 +56,5 @@ The report's own steps work as written, every number too; I clicked them for rea
 
 1. A symmetry plane gets a warning, not a refusal: for a part resting on a smooth table the number is right.
 2. A bolt has the mean temperature of the faces under its head and nut, and the usual growth of its material (steel 12 µm/m·K).
-3. Less than 256 kB free counts as a full disk.
 
 For the merge: `simulation_io.py`, `simulation_extras.py` and `simulation.py` changed for Static Stress too (first two rows above).

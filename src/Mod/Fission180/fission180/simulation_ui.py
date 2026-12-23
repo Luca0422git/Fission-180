@@ -517,7 +517,11 @@ def _tick():
         if key != STATE["glyph_key"]:
             STATE["glyph_key"] = key
             simulation_glyphs.refresh(doc, study)
-        if not STATE.get("light_slow") or doc_epoch.undos() != STATE.get("light_undos"):
+        if (
+            not STATE.get("light_slow")
+            or doc_epoch.undos() != STATE.get("light_undos")
+            or _light_waited((epoch, study.Name if study is not None else None, STATE["on"]))
+        ):
             # the design, its study and the change counter just read (the glyphs change no
             # design): not read a second time every half second
             refresh_light((doc, study, epoch))
@@ -539,6 +543,23 @@ def precheck_state(study):
     return score.light(checks), checks
 
 
+_clock = time.monotonic  # (the tests give their own)
+
+
+def _light_waited(key):
+    """A slow pre-check: whether the design (key: refresh_light's) has changed since the light was
+    made and then stayed as it is for a while, ten times as long as the pre-check takes. So the
+    light is right again after any change, without stopping a person at every one."""
+    if key == STATE.get("light_key"):
+        STATE["light_wait"] = None
+        return False
+    wait = STATE.get("light_wait")
+    if wait is None or wait[0] != key:
+        STATE["light_wait"] = (key, _clock())
+        return False
+    return _clock() - wait[1] >= max(1.0, 10.0 * (STATE.get("light_cost") or 0.0))
+
+
 def refresh_light(known=None):
     """The Pre-check button's icon and tooltip show the active study's state. `known`:
     (design, its active study, doc_epoch.key()) the caller has just read (the tick)."""
@@ -557,13 +578,14 @@ def refresh_light(known=None):
             return
         STATE["light_key"] = key
         STATE["light_undos"] = doc_epoch.undos()
-        import time
-
+        STATE["light_wait"] = None
         started = time.perf_counter()
         state, checks = precheck_state(study) if STATE["on"] else (None, [])
         # a pre-check that takes long (many bodies: contacts, overlaps) is not redone after
-        # every change, only after a SETUP command (refresh()), an Undo or Redo and on Pre-check
-        STATE["light_slow"] = time.perf_counter() - started > 0.3
+        # every change, only after a SETUP command (refresh()), an Undo or Redo, on Pre-check
+        # and when the design has stayed as it is for a while (_light_waited)
+        STATE["light_cost"] = time.perf_counter() - started
+        STATE["light_slow"] = STATE["light_cost"] > 0.3
         STATE["light"] = (doc.Name if doc else None, study.Name if study else None, state)
         ribbon = _ribbon()
         if ribbon is None:
