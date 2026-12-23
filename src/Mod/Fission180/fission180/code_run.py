@@ -346,7 +346,10 @@ class Job:
         except Exception as exc:
             log("code: could not hand over a part of the design (%s)" % exc)
             said = {"error": "This part of the design could not be read (%s)." % str(exc)[:120]}
-        write(OUTSIDE.path(name + "json"), json.dumps(said))
+        try:
+            write(OUTSIDE.path(name + "json"), json.dumps(said))
+        except OSError as exc:  # (a full disk: the other program ends its run by its time, and this one is said)
+            log("code: could not answer the program (%s)" % exc)
 
     def over(self):
         return self.result is not None

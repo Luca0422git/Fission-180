@@ -30,12 +30,14 @@ def _size(text, what):
     """("iso" or "ansi", the size as the tables name it, the pitch or None) of "M6", "m6 x 0.75", "1/4-20 UNC", "#10"."""
     said = " ".join(text.replace("×", "x").split())
     metric = re.match(r"^M ?(\d+(?:\.\d+)?)(?: ?x ?(\d+(?:\.\d+)?))?$", said, re.I)
-    if metric:
+    if metric and len(metric.group(1)) < 9:
         size = "%g" % float(metric.group(1))
         return "iso", size, float(metric.group(2)) if metric.group(2) else None
     inch = re.match(r"^(#\d+|\d+(?: \d+/\d+|/\d+)?)(?:-(\d+))?(?: ?(UNC|UNF|UNEF))?$", said, re.I)
     if inch and (inch.group(1).startswith("#") or "/" in inch.group(1) or inch.group(2) or inch.group(3)):
-        return "ansi", inch.group(1), 25.4 / int(inch.group(2)) if inch.group(2) and int(inch.group(2)) else None
+        turns = int(inch.group(2)[:6]) if inch.group(2) else None
+        if turns != 0:
+            return "ansi", inch.group(1), 25.4 / turns if turns else None
     raise CodeError('%s: "%s" is no thread size. Write "M4", "M6x0.75", "1/4-20" or "#10".' % (what, said[:30]))
 
 
@@ -174,6 +176,8 @@ class Parts:
         if not 0.05 <= module <= 1000:
             raise CodeError("gear: the module is between 0.05 and 1000 mm (it is the size of a tooth: the diameter divided "
                             "by the number of teeth).")
+        if teeth > 400:  # (said at once: working out where they come to a point took 5 s first)
+            raise CodeError("gear: at most 400 teeth.")
         options = {"type": "internal" if inside else "spur", "module": module, "teeth": teeth, "pressure_angle": angle,
                    "backlash": room, "hole": 0.0, "rim": 2.0 * module}
         try:
@@ -196,6 +200,8 @@ class Parts:
         options.update(length=length, width=width, thickness=thick, tip_thickness=thick, catch_depth=catch,
                        catch_length=catch / math.tan(math.radians(30.0)) + 0.6 * thick, draft=0.0, fillet=0.0,
                        clearance=SNAP_ROOM if room is None else room)
+        if options["clearance"] < 0:
+            raise CodeError("snap: room must not be below 0.")
         wrong = core.validate(options)
         if wrong:
             raise CodeError("snap: the hook does not fit on so short an arm: its catch is %s high. Make it longer, or thick "

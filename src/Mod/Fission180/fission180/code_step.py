@@ -21,7 +21,7 @@ import re
 
 import FreeCAD as App
 
-from . import bodies, code_design, code_words, components, merge_faces, primitives, warn
+from . import bodies, code_design, code_shapes, code_words, components, primitives, warn
 from .extrude import owner_body
 
 TYPE = "PartDesign::FeaturePython"
@@ -196,7 +196,7 @@ class CodeFeature:
             result = tool
         else:
             result = {"cut": base.Shape.cut, "intersect": base.Shape.common}.get(operation, base.Shape.fuse)(tool)
-            result = merge_faces.refined(result)
+            result = code_shapes.refined(result)
         if result.isNull() or not result.Solids or result.Volume < 1e-7:
             raise CodeStepError("Nothing is left: the program's part takes the whole body away."
                                 if operation == "cut" else

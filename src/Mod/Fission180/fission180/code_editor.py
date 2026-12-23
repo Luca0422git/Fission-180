@@ -6,7 +6,7 @@ word at the keyboard does (code_help.py). Qt only."""
 import html
 import re
 
-from . import code_help, code_words, theme
+from . import code_help, code_words, screens, theme
 from .compat import QtCore, QtGui, QtWidgets
 
 # back, plain: the box and what has no colour of its own; gutter, lines: the line numbers; here, wrong: the line the
@@ -70,6 +70,25 @@ def coloured(line):
     return out
 
 
+# Qt counts an emoji (all beyond the first 65,536 letters) as two places, Python as one: after one in the program the
+# list of words replaced the wrong letters.
+def from_qt(text, at):
+    """The place in the text for Qt's place in the document."""
+    if text.isascii():
+        return at
+    seen = 0
+    for i, one in enumerate(text):
+        if seen >= at:
+            return i
+        seen += 2 if one > "\uffff" else 1
+    return len(text)
+
+
+def to_qt(text, at):
+    """Qt's place for a place in the text."""
+    return at if text.isascii() else at + sum(one > "\uffff" for one in text[:at])
+
+
 class Colours(QtGui.QSyntaxHighlighter):
     def __init__(self, document, look):
         super().__init__(document)
@@ -82,7 +101,8 @@ class Colours(QtGui.QSyntaxHighlighter):
     def highlightBlock(self, line):
         try:
             for start, length, kind in coloured(line):
-                self.setFormat(start, length, self.formats[kind])
+                first = to_qt(line, start)
+                self.setFormat(first, to_qt(line, start + length) - first, self.formats[kind])
         except Exception:
             pass  # (a line without colours)
 
@@ -144,7 +164,8 @@ class Fitting(QtWidgets.QListWidget):
         box = self.editor.cursorRect()
         view = self.editor.viewport()
         at = view.mapToGlobal(box.bottomLeft() + QtCore.QPoint(0, 3))
-        screen = self.editor.screen().availableGeometry() if self.editor.screen() is not None else None
+        screen = screens.of(self.editor)  # (never editor.screen(): Python's collector could delete it, screens.py)
+        screen = screen.availableGeometry() if screen is not None else None
         if screen is not None:
             if at.y() + high > screen.bottom():
                 at.setY(view.mapToGlobal(box.topLeft()).y() - high - 3)
@@ -247,12 +268,14 @@ class Editor(QtWidgets.QPlainTextEdit):
             self.close_list()
 
     def _bracket_marks(self):
-        pair, alone = code_help.marks(self.toPlainText(), self.textCursor().position())
+        text = self.toPlainText()
+        pair, alone = code_help.marks(text, from_qt(text, self.textCursor().position()))
         for places, colour in ((pair, self.look["pair"]), (alone[:40], self.look["alone"])):
             for place in places:
                 mark = QtWidgets.QTextEdit.ExtraSelection()
                 mark.format.setBackground(QtGui.QColor(colour))
                 mark.cursor = QtGui.QTextCursor(self.document())
+                place = to_qt(text, place)
                 mark.cursor.setPosition(place)
                 mark.cursor.setPosition(place + 1, QtGui.QTextCursor.KeepAnchor)
                 yield mark
@@ -300,8 +323,9 @@ class Editor(QtWidgets.QPlainTextEdit):
     def offer(self, asked=False):
         """Shows the words that fit here, or none."""
         try:
-            at = self.textCursor().position()
-            start, rows = code_help.suggest(self.toPlainText(), at, self.names, asked)
+            text = self.toPlainText()
+            start, rows = code_help.suggest(text, from_qt(text, self.textCursor().position()), self.names, asked)
+            start = to_qt(text, start)
             if not rows or self.textCursor().hasSelection() or not self.isVisible():
                 self.close_list()
                 return
@@ -334,7 +358,8 @@ class Editor(QtWidgets.QPlainTextEdit):
             if row is not None:
                 said = _help_line(row.shown, None, row.help or row.detail)
             else:
-                found = code_help.about(self.toPlainText(), self.textCursor().position())
+                text = self.toPlainText()
+                found = code_help.about(text, from_qt(text, self.textCursor().position()))
                 said = _help_line(*found) if found else ""
         except Exception:
             pass
@@ -432,7 +457,8 @@ class Editor(QtWidgets.QPlainTextEdit):
                 cursor.insertText(" " * (INDENT - cursor.positionInBlock() % INDENT))
             return True
         if key in (QtCore.Qt.Key_Return, QtCore.Qt.Key_Enter):
-            before = cursor.block().text()[:cursor.positionInBlock()]
+            before = cursor.block().text()
+            before = before[:from_qt(before, cursor.positionInBlock())]
             spaces = len(before) - len(before.lstrip(" "))
             if before.split("#")[0].rstrip().endswith(":"):
                 spaces += INDENT
@@ -440,7 +466,8 @@ class Editor(QtWidgets.QPlainTextEdit):
             self.ensureCursorVisible()
             return True
         if key == QtCore.Qt.Key_Backspace and not cursor.hasSelection() and not event.modifiers():
-            before = cursor.block().text()[:cursor.positionInBlock()]
+            before = cursor.block().text()
+            before = before[:from_qt(before, cursor.positionInBlock())]
             if before and not before.strip(" "):
                 back = (len(before) - 1) % INDENT + 1
                 cursor.movePosition(QtGui.QTextCursor.Left, QtGui.QTextCursor.KeepAnchor, back)

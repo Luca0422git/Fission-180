@@ -77,6 +77,23 @@ def names_of_the_design():
             box().toPlainText())
 
 
+def after_an_emoji():
+    """Qt counts one as two places: the list put its word a letter too late, over what stood there."""
+    key(Key.Key_A, Key.ControlModifier)
+    write("x")
+    box().replace_all("# \U0001f600\U0001f600 (a)\nx = (1)")
+    key(Key.Key_End, Key.ControlModifier)
+    marks = [m.cursor.selectedText() for m in box().extraSelections() if m.cursor.hasSelection()]
+    h.check("after emoji the brackets are marked where they are", sorted(marks) == ["(", ")"], marks)
+    write(" + bod")
+    key(Key.Key_Return)
+    h.check("and a word from the list stands where it was typed", box().toPlainText().endswith(")\nx = (1) + body("),
+            box().toPlainText())
+    key(Key.Key_A, Key.ControlModifier)
+    write("lid = body('Lid')")
+    key(Key.Key_Return)
+
+
 def words_that_fit():
     write("part = b")
     found = shown()
@@ -192,5 +209,5 @@ def back():
     h.check("Undo brings both back", abs(volume(s["step"]) - 2500) < 1e-6, volume(s["step"]))
 
 
-h.run("code_typing", [start, names_of_the_design, words_that_fit, seen, take_one, brackets, escape, made, follows, gone, red, back],
+h.run("code_typing", [start, names_of_the_design, after_an_emoji, words_that_fit, seen, take_one, brackets, escape, made, follows, gone, red, back],
       paced_by="state")

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Help while typing a program (fission180/code_help.py). A bar | in a program is the keyboard's place."""
 
+import ast
 import os
 import sys
 import unittest
@@ -129,6 +130,17 @@ class Brackets(unittest.TestCase):
         self.assertEqual(code_help.marks("a = (1", 6), ([], []))  # (still being typed)
         self.assertEqual(code_help.marks("a = (1\nb = 2", 12), ([], [4]))
         self.assertEqual(code_help.marks("a = 1)", 6), ([], [5]))
+
+
+class Odd(unittest.TestCase):
+    def test_a_name_taken_is_that_name(self):
+        for quote in "\"'":
+            for name in ("It's", 'a "b"', "a\\", "one\ntwo", '\\"', "<b>x</b>", "é\U0001f600"):
+                text = "body(%s%s)" % (quote, quote)
+                start, rows = code_help.suggest(text, 6, {"body": lambda: [name]}, True)
+                taken_ = ast.parse(text[:start] + rows[0].put + text[6:]).body[0].value.args[0].value
+                self.assertEqual(taken_, name)
+                self.assertNotIn("\n", rows[0].shown)
 
 
 if __name__ == "__main__":

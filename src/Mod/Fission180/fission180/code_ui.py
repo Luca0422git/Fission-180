@@ -183,6 +183,7 @@ class CodePanel(Panel):
         self.info = QtWidgets.QLabel("")
         self.info.setObjectName("Fission180Code_info")
         self.info.setWordWrap(True)
+        self.info.setTextFormat(QtCore.Qt.PlainText)  # (it may say what a body is called)
         self.info.setStyleSheet("color: #8cc4ff;")
         form.addRow(self.info)
         self.message.setTextFormat(QtCore.Qt.PlainText)  # (it may say what a stranger's program says)

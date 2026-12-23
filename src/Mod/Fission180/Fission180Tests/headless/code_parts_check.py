@@ -233,6 +233,10 @@ REFUSED = [
     ("make(gear(20, 1, angle=33).extrude(1))", "14.5, 20 or 25"), ("make(gear(20, 1, room=3).extrude(1))", "gear: "),
     ("make(gear(20, 1))", ".extrude(5)"), ("make(snap(2, 5, thick=2))", "snap: the hook does not fit"),
     ("make(snap(12, 5, catch=0))", "larger than 0"),
+    # (the second check: asked wrong and made something else, or said in the wrong words, or late)
+    ('make(thread("1/4-0", 5))', "is no thread size"), ('make(thread("M%s", 5))' % ("9" * 400), "is no thread size"),
+    ('make(screw_hole("M4", 6, "x" * 5000))', "Heads: button"), ("make(snap(12, 5, room=-1))", "room must not be below 0"),
+    ("make(gear(10000, 1).extrude(1))", "at most 400 teeth"),
 ]
 
 
