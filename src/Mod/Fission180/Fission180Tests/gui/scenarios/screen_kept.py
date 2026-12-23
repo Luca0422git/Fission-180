@@ -74,7 +74,7 @@ def shows(open_it):
 
         h.when(up, lambda: h.when(looked, look, "Fission 180's look at it"), "the window: %s" % kind)
         open_it()
-        del loop, up, looked, look
+        loop = up = looked = look = None  # (nothing here holds them any more: only the loop does)
         gc.collect()
         QtWidgets.QApplication.processEvents()
         area = QtGui.QGuiApplication.primaryScreen().geometry()
