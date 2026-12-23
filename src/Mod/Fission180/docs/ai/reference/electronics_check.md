@@ -6,13 +6,13 @@ Fusion: ELECTRONICS > VALIDATE > ERC, RULES > DRC. Category: Electronics. Read-o
 
 ## What it does
 
-Check an electronics design: drc (the board: clearances, widths, holes, edges, silkscreen, parts on each other, what is not routed). All when left out. Each finding: the rule, error or warning, a sentence, where it is and what usually helps. Errors must go before the board is ordered; a warning can be right as it is. rules narrows it to some rules.
+Check an electronics design: erc (the schematic: open pins, inputs nothing drives, outputs on each other, supplies nobody feeds), drc (the board: clearances, widths, holes, edges, silkscreen, parts on each other, what is not routed). All when left out. Each finding: the rule, error or warning, a sentence, where it is and what usually helps. Errors must go before the board is ordered; a warning can be right as it is. rules narrows it to some rules.
 
 ## Arguments
 
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
-| `which` | `all` \| `drc` |  | `"all"` |  | what to check |
+| `which` | `all` \| `erc` \| `drc` |  | `"all"` |  | what to check |
 | `rules` | array of strings |  |  | at least 1 item(s), at most 100 item(s) | only these, ["clearance", "unconnected_items"] |
 | `limit` | integer |  | `40` | >= 1, <= 1000 | findings answered at most |
 | `design` | string |  |  |  | which electronics design (its name); only needed with several |

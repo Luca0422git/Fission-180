@@ -336,10 +336,11 @@ class Item:
     hit though nothing is painted there (the inside of a symbol's box), after everything that is hit itself. `tip`: words
     for the pointer resting on it."""
 
-    __slots__ = ("key", "layer", "prims", "rank", "zone", "tip", "box")
+    __slots__ = ("key", "layer", "prims", "rank", "zone", "tip", "box", "areas")
 
     def __init__(self, key, layer, prims, rank=0, zone=None, tip=""):
         self.key, self.layer, self.prims, self.rank, self.zone, self.tip = key, layer, prims, rank, zone, tip
+        self.areas = None  # Qt's shapes of its areas, made when it is painted first (a pour has thousands of points)
         self.box = join([box_of(p) for p in prims] + ([box_of(("area", [zone], None))] if zone else []))
 
     def distance(self, x, y):
@@ -549,8 +550,12 @@ class _Batch:
 
     def __init__(self, items, own=None):
         self.areas, self.lines, self.rings, self.discs, self.texts, self.pictures = [], {}, [], {}, {}, []
-        line, point, polygon = QtCore.QLineF, QtCore.QPointF, QtGui.QPolygonF
+        line, point = QtCore.QLineF, QtCore.QPointF
         for item in items:
+            made = item.areas
+            if made is None:
+                made = item.areas = [self._area(prim) for prim in item.prims if prim[0] == "area"]
+            self.areas += [(role or own, ring, path) for role, ring, path in made]
             for prim in item.prims:
                 kind = prim[0]
                 if kind == "line":
@@ -561,16 +566,6 @@ class _Batch:
                         continue
                     into = self.lines.setdefault((colour, width, dash), [])
                     into += [line(a[0], a[1], b[0], b[1]) for a, b in zip(chain, chain[1:])]
-                elif kind == "area":
-                    rings = [polygon([point(x, y) for x, y in ring]) for ring in prim[1]]
-                    if len(rings) > 1:
-                        path = QtGui.QPainterPath()
-                        for ring in rings:
-                            path.addPolygon(ring)
-                            path.closeSubpath()
-                        self.areas.append((prim[2] or own, None, path))
-                    else:
-                        self.areas.append((prim[2] or own, rings[0], None))
                 elif kind == "disc":
                     self.discs.setdefault((prim[4] or own, prim[3]), []).append(point(prim[1], prim[2]))
                 elif kind == "ring":
@@ -579,6 +574,18 @@ class _Batch:
                     self._text(prim, prim[5] or own)
                 elif kind == "picture":
                     self.pictures.append(prim)
+
+    @staticmethod
+    def _area(prim):
+        point = QtCore.QPointF
+        rings = [QtGui.QPolygonF([point(x, y) for x, y in ring]) for ring in prim[1]]
+        if len(rings) == 1:
+            return prim[2], rings[0], None
+        path = QtGui.QPainterPath()
+        for ring in rings:
+            path.addPolygon(ring)
+            path.closeSubpath()
+        return prim[2], None, path
 
     def _text(self, prim, colour):
         line = QtCore.QLineF
