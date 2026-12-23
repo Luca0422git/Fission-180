@@ -108,6 +108,27 @@ def vents():
 
 
 @case
+def grilles():
+    """Two grilles that are not drawn, on a wall and on the lid: warm air leaves by the lid, as much as the wall lets in."""
+    study, parts = boxed(False, False)
+    low = designs.face_of(parts["case"], lambda f: abs(f.CenterOfMass.x) < 1e-6)
+    top = designs.face_of(parts["lid"], lambda f: f.CenterOfMass.z > 39.999)
+    for body, face in ((parts["case"], low), (parts["lid"], top)):
+        sim.add_item(study, "load", "vent", [(body, face)], {"free": 40.0, "hole": 2.0})
+    done = DONE["grilles"] = solve(study, 40000)
+    balanced(done, 2.0)
+    wall, lid = done["vents"]
+    come = wall["flow_in"] - wall["flow_out"]
+    leave = lid["flow_out"] - lid["flow_in"]
+    expect("in by the wall, out by the lid", come > 0 and leave > 0, str(done["vents"]))
+    near("what comes in goes out", leave, come, 0.03 * come)
+    expect("the air that leaves is warm", lid["temperature"] is not None and lid["temperature"] > 25.5, str(lid))
+    expect("the box is still there", {"Case", "Lid"} <= {p["label"] for p in done["parts"]})
+    if "closed" in DONE:
+        expect("cooler than closed", chip(done)["highest"] < chip(DONE["closed"])["highest"] - 2.0)
+
+
+@case
 def fan():
     """A fan that always moves the same air: what it carries off warms it by P / (rho c Q)."""
     study, _parts = boxed(True, True, flow=3.0)

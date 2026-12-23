@@ -481,6 +481,7 @@ class Plan:
         self.case, self.parts, self.turn = None, [], IDENTITY
         self.openings, self.notes, self.box = {}, [], None
         self.cells = 0
+        self.leads_out = set()  # the vents inside the space where +axis leads out of the case
         self.unsized = []  # grilles whose hole size nobody gave, where only warm air's lift moves the air
 
     def to_frame(self, points):
@@ -580,6 +581,8 @@ def plan(study, meshes=True):
             box_lo, box_hi, axis, way = _opening_box(opening, turn, (lo, hi), name)
             out.openings[name] = (item, opening)
             if kind == "vent":
+                if way < 0:
+                    out.leads_out.add(name)
                 if opening.body is not None:
                     grilles.add(opening.body.Name)
                 hole = opts["hole"] or getattr(opening, "hole", 0.0)  # (given, or as wide as they are drawn)
@@ -1094,8 +1097,8 @@ class Job(simulation_own.OwnJob):
                     for f in r.fans
                 ],
                 "vents": [
-                    {"label": v.name, "flow_in": number(v.flow_in), "flow_out": number(v.flow_out),
-                     "temperature": number(v.temperature_out), "pressure": number(v.pressure), "heat": number(v.heat)}
+                    dict({k: number(v) for k, v in vent_flow(r, self.plan, v).items()},
+                         label=v.name, pressure=number(v.pressure), heat=number(v.heat))
                     for v in r.vents
                 ],
                 "balance": {k: number(getattr(r.balance, k))
@@ -1169,6 +1172,28 @@ def read_msh(path):
 
 
 _CUBE = ((0, 1, 3, 4), (1, 2, 3, 6), (1, 4, 5, 6), (3, 4, 6, 7), (1, 3, 4, 6))
+
+
+def vent_flow(result, made, vent):
+    """{flow_in, flow_out (m³/s, into and out of the case), temperature (of the air that leaves it)} of a VentResult. For
+    a vent that is not at the space's own side the solver only knows +axis ("in") and -axis."""
+    one = next((v for v in made.case.vents if v.name == vent.name), None)
+    if one is None or vent.name not in made.leads_out or one.hi[one.axis] >= made.case.hi[one.axis] - 1e-6:
+        return {"flow_in": vent.flow_in, "flow_out": vent.flow_out, "temperature": vent.temperature_out}
+    np = _np()
+    axis, edges = one.axis, result.grid.edges
+    plane = int(np.argmin(np.abs(edges[axis] - 0.5 * (one.lo[axis] + one.hi[axis]))))
+    others = [n for n in range(3) if n != axis]
+    a, b = np.meshgrid(*(0.5 * (edges[n][1:] + edges[n][:-1]) for n in others), indexing="ij")
+    (ha, ma), (hb, mb) = ((0.5 * (one.hi[n] - one.lo[n]), 0.5 * (one.hi[n] + one.lo[n])) for n in others)
+    u, v = (a - ma) / ha, (b - mb) / hb
+    layer = max(plane - 1, 0)  # (the cells just before it: the air that leaves comes from there)
+    here = (np.hypot(u, v) < 1.0 if one.round else (np.abs(u) < 1.0) & (np.abs(v) < 1.0)) & (
+        result.solid.take(layer, axis=axis) < 0)
+    out = np.maximum(result.velocity[..., axis].take(layer, axis=axis), 0.0) * here
+    out = out * np.outer(*(np.diff(edges[n]) for n in others))
+    warm = float((out * result.temperature.take(layer, axis=axis)).sum() / out.sum()) if out.sum() > 0 else math.nan
+    return {"flow_in": vent.flow_out, "flow_out": vent.flow_in, "temperature": warm}
 
 
 def _with_blocks(found, missing, owners, result, made):
