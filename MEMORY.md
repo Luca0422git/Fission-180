@@ -17,9 +17,9 @@ out". 24 helpers, each with a report in `docs/fission180/dev/hunt-reports/`; les
   next push took inches, sheet metal 2, mesh speed 2, drawings, configurations (typed numbers), the app shell.
 - [x] Blind rounds 1 and 2 of the AI connector (`hunt-reports/ai-blind-round-1.md`, `-2.md`): fresh readers with one
   task each; 13 of 14 parts right in round 2. The jar lid: Press Pull on a modelled thread hung for 40 minutes.
-- [x] **FORM is built, not merged** (branch form/window; Luca, 2026-12-22, asked whether to: "are you working on this? if you arent, go for it").
+- [x] **FORM is built** (branch form/window; Luca, 2026-12-22, asked whether to: "are you working on this? if you arent, go for it").
   Plan and one owner per file: `docs/fission180/dev/briefs/form.md`. Branches form/solid, form/window, form/modify,
-  form/create, joined in form/window. It goes out after the release of everything else, unless Luca says otherwise.
+  form/create, joined in form/window.
 - [x] CI 51133606356 on 7c95e7df2f: of about 850 window tests 6 failed twice, and the base job; all fixed in the
   next push (19:50 UTC), which also has threads for printing, AI calls that hang, inches everywhere, sheet metal 3,
   the app shell and the shorter AI answers. Found on the way: Find Design raced with the search for moved designs;
@@ -37,10 +37,13 @@ out". 24 helpers, each with a report in `docs/fission180/dev/hunt-reports/`; les
   until then they were picked through random memory, and a click on the upright axis went to the origin
   (`fission180/sketch_axes.py`, `vr_grid.py`, core patch 36). 15 full rounds clean after it. The sketch's red and green
   axes now show in the headset. The Quest and phone checks run on every push (job "Quest and phone").
-- [ ] The final version: the full tests and the test build (`fission180-build.yml`, `linux_runner=home-server`) on the same
-  `develop` commit; when both are green **ask Luca, and release only on Luca's word**: `fission180-patch-release.yml` with
-  `build=<that run>`. Push nothing to `develop` in between.
-- [ ] After the release: merge **form/window** e349329246 (the whole Form workspace) into `develop`.
+- [x] **0.1.0-beta.5.0 released 2026-12-23 06:51 UTC** on Luca's word ("Release it"): tests 51239425005 and build 51239422843
+  green on 5e77b15822; `Release` and the tag are that commit; the update check of 4.5.3 finds it.
+- [ ] **0.1.0-beta.5.1: the Form workspace** (form/window merged; Fission 180's own files only, so a patch release): its window and
+  unit tests pass; Object Snap also in Face, Insert Edge, Subdivide and Insert Point (a form drawn over a scan); in the
+  headset Create Form says that forms are made on a computer. When the tests are green on `develop`: **ask Luca, release only on
+  Luca's word** (`fission180-patch-release.yml` without `build`).
+- Open in Form: no VR hands; some defaults are guesses (marked in `docs/fission180/parity/form-*.md`).
 - Waiting for Luca: `1,000` in a value box is refused as readable two ways (so is `2,125` for people who type a
   decimal comma); one place in the code (`typed_number.py`). Nobody has tried the Quest laser fix on a headset yet. DWG
   was not tried with a real converter. **Milling with 4.5.3: no Face, 2D Pocket or drilling on a real machine**
