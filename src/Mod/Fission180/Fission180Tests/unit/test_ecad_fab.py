@@ -381,8 +381,18 @@ def test_bom_from_the_board_alone():
 
 def test_ranges_and_safe_cells():
     assert bom.ranges(["R1", "R2", "R3", "R5", "R6", "C1"]) == "R1-R3,R5,R6,C1"
-    assert [bom.safe_cell(t) for t in ("-5", "+3V3", "-12 V", "=1+1", "@x", "+SUM(A1)", "")] == [
-        "-5", "+3V3", "-12 V", "'=1+1", "'@x", "'+SUM(A1)", ""]  # fmt: skip
+    assert [bom.safe_cell(t) for t in ("-5", "+3V3", "-12 V", "=1+1", "@x", "+SUM(A1)", "", "-1+cmd|'/C'!A0")] == [
+        "-5", "+3V3", "-12 V", "'=1+1", "'@x", "'+SUM(A1)", "", "'-1+cmd|'/C'!A0"]  # fmt: skip
+
+
+def test_a_field_dnp_counts_as_not_fitted():
+    design = board()
+    for name, field in (("R1", "DNP"), ("R2", "0"), ("R3", "")):
+        set_field(part(design, name, 5, 5, [pad()], value="1k"), "DNP", field)
+    assert [(row.references, row.fitted) for row in bom.rows(design)] == [(["R1"], False), (["R2", "R3"], True)]
+    assert "R1" not in positions.text(design, positions.Options(preset="jlcpcb"))
+    _made, report = fab.make_all(design, fab.Options(check=False))
+    assert [one for one in report.notes if "not fitted" in one and one.endswith(": R1.")]
 
 
 def test_positions():

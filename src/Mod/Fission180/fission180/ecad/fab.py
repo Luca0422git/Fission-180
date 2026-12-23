@@ -13,6 +13,7 @@ import zipfile
 from dataclasses import dataclass, field
 
 from . import bom, connect, drc, drill, geom, gerber, index, items, positions, pour
+from .model import field_value
 
 
 @dataclass
@@ -162,7 +163,7 @@ def summary(design):
     if pairs:
         out.append(("Blind and buried vias", ", ".join("L%d-L%d" % pair for pair in pairs)))
     sides = [
-        (name, sum(1 for one in board.footprints if one.side == side and one.fitted and one.in_positions))
+        (name, sum(1 for one in board.footprints if one.side == side and one.in_positions and one.fitted and not bom.marked_unfitted(one)))
         for name, side in (("front", "front"), ("back", "back"))
     ]
     out.append(("Parts to place", ", ".join("%d on the %s" % (count, name) for name, count in sides)))
@@ -213,6 +214,8 @@ def make_all(design, options=None):
         opts.date = opts.date or options.date
         made.update(drill.files(design, opts, name, report.notes))
     upload = list(made)
+    if asked & {"bom", "positions"}:
+        _tell_marked(design, report)
     if "bom" in asked:
         opts = options.bom or bom.Options(preset=house.bom)
         ending = "csv" if opts.format == "csv" else "txt"
@@ -225,6 +228,20 @@ def make_all(design, options=None):
     report.summary = summary(design)
     report.upload = upload
     return made, report
+
+
+def _tell_marked(design, report):
+    """Parts that only a field "DNP" says are not to be fitted: a person must know that it is taken seriously."""
+    owners = [one for sheet in design.schematic.sheets.values() for one in sheet.symbols] + design.board.footprints
+    names = set()
+    for one in owners:
+        if one.fitted and bom.marked_unfitted(one):  # (a sheet used twice: its parts have a name for each)
+            own = [each[0] for each in getattr(one, "instances", {}).values()]
+            names.update(own or [field_value(one, "Reference")])
+    if names:
+        names = sorted(names, key=bom.natural)
+        shown = ", ".join(names[:8]) + (" and %d more" % (len(names) - 8) if len(names) > 8 else "")
+        report.notes.append('Counted as not fitted, because their field "DNP" says so: %s.' % shown)
 
 
 def _tell_preset(report, preset, what):
