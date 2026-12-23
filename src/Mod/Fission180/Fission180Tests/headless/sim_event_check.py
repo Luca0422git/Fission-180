@@ -24,7 +24,7 @@ from fission180 import simulation_motion as motion
 from fission180 import simulation_motion_core as motion_core
 from fission180 import simulation_nonlinear as steps
 from Fission180Tests.headless import sim_nonlinear_check as base
-from Fission180Tests.headless.sim_nonlinear_check import V, check, flat, hold, make_body, push, solve
+from Fission180Tests.headless.sim_nonlinear_check import V, check, flat, hold, make_body, near, push, solve
 from Fission180Tests.headless.sim_nonlinear_check import materials
 from Fission180Tests.headless.sim_event_solver_check import lets_go
 from Fission180Tests.headless.sim_published_check import stuff
@@ -50,7 +50,7 @@ def block(doc, name, size, at, key="steel"):
 
 def study_of(doc, bodies, size, **settings):
     study = sim.create_study(doc, KIND, study_bodies=bodies)
-    sim.set_settings(study, dict(settings, mesh={"size_mm": size}))
+    sim.set_settings(study, dict(settings, mesh={"size_mm": size, "thin_walls": False}))
     return study
 
 
