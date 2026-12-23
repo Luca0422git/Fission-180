@@ -108,7 +108,7 @@ def _pair(node):
 
 
 # ------------------------------------------------------------------------------------------------- arcs
-def arc_points(start, mid, end, error=5_000):
+def arc_points(start, mid, end, error=500):
     """The points of an arc through three points, both ends included, off by at most `error` nm."""
     (x1, y1), (x2, y2), (x3, y3) = start, mid, end
     ax, ay, bx, by = x2 - x1, y2 - y1, x3 - x1, y3 - y1
