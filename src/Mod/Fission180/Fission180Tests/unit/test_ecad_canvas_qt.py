@@ -12,6 +12,13 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 MODULE = os.path.dirname(os.path.dirname(HERE))
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(MODULE)))
+# (FreeCAD's own end, in a Python that is not FreeCAD, ends with 1 whatever the tests said: it is left out)
+RUN = """import os, sys, unittest
+done = unittest.main(module=sys.argv[1], argv=["check"], exit=False).result.wasSuccessful()
+sys.stdout.flush()
+sys.stderr.flush()
+os._exit(0 if done else 1)
+"""
 CHECKS = ("elec_canvas_check", "elec_sch_check", "elec_pcb_check")
 
 
@@ -45,7 +52,7 @@ class WithoutAScreen(unittest.TestCase):
                 continue
             with self.subTest(name):
                 run = subprocess.run(
-                    [os.path.join(ROOT, "usr", "bin", "python"), "-m", "unittest", "Fission180Tests.headless." + name],
+                    [os.path.join(ROOT, "usr", "bin", "python"), "-c", RUN, "Fission180Tests.headless." + name],
                     capture_output=True, text=True, timeout=300, env=env, cwd=MODULE,
                 )
                 self.assertEqual(run.returncode, 0, (run.stdout + run.stderr)[-4000:])

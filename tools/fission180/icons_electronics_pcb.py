@@ -134,11 +134,6 @@ def _():
     return "".join(_e_trace([(5, y), (30, y)], w, c) for y, w, c in ((12, 6.5, E_CU), (24, 4, BLUE[2]), (36, 2.2, GREEN))) + "".join(rect(34, y - 4, 9, 8, c, 1.5) for y, c in ((12, E_CU), (24, BLUE[2]), (36, GREEN)))
 
 
-@icon("elec_info")
-def _():
-    return _e_board(4, 9, 30, 28) + _p_part(11, 18, 14, 9) + circle(35, 31, 10, BLUE[2], WHITE, 1.4) + circle(35, 26, 1.7, WHITE) + line(35, 30, 35, 36, WHITE, 3)
-
-
 @icon("elec_show")
 def _():
     return _e_board(4, 7, 36, 28) + _e_trace([(10, 28), (18, 28), (26, 17), (34, 17)], 2.6, WARN) + _e_pad(10, 28, 3) + circle(28, 26, 9, "none", WHITE, 2.8) + line(34.5, 32.5, 42, 41, WHITE, 4)
