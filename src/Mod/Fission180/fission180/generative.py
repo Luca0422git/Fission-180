@@ -1018,6 +1018,10 @@ class Run:
                 self.label, task.number, len(task.tries) + 1, box["shape"], core.fmt(found.get("safety"), 3),
                 core.fmt(task.wish["material"]["yield_mpa"] / high if high and task.wish["material"]["yield_mpa"] else None, 3),
                 core.fmt(found.get("movement"), 4), core.fmt(getattr(box["result"], "movement", None), 4), core.fmt(1e3 * (found.get("mass") or 0.0), 4)))
+            shape = box["result"]  # (of the search this body's shape came from: 0.8 and more is usual on simple parts)
+            log("%s: outcome %d, its search: efficiency %s, too thin %s, met %s%s" % (
+                self.label, task.number, core.fmt(getattr(shape, "efficiency", None), 3), core.fmt(getattr(shape, "thin", None), 3),
+                getattr(shape, "met", None), "".join(": " + str(n) for n in getattr(shape, "notes", None) or ())))
             task.tries.append(row)
             weight = (task.wish["material"]["density"] or 0.0) * 1e-9
             again = core.next_try(goal, task.tries, self.kept_volume * weight, self.whole_volume * weight)
