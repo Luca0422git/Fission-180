@@ -65,6 +65,12 @@ class Axis(unittest.TestCase):
             opts = core.options(category, kind, words.axis_of("y", None))
             self.assertEqual(core.check(category, kind, opts, body), [], kind)
 
+    def test_drop_test_in_words(self):
+        self.assertIn("4.43 m/s", words.drop_said(1000.0, 9806.65))
+        self.assertEqual(words.duration_problem(0.001), "")
+        for wrong in (0.0, -1.0, 11.0, float("nan"), None):
+            self.assertIn("1 µs to 10 s", words.duration_problem(wrong))
+
     def test_nothing_clicked_yet(self):
         self.assertIsNone(words.axis_of("pick", None))
 

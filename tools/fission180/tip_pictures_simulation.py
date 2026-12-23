@@ -514,6 +514,13 @@ def angular_velocity():
     return _event(_on_pin("load", "angular_velocity", {"velocity": 50.0, "axis": [0, 1, 0]}), "event")
 
 
+@tp.picture("sim_drop_test.png")
+def drop_test():
+    from fission180 import simulation_event_ui
+
+    return _event(None, "event", simulation_event_ui.open_drop)
+
+
 # -- SETUP: CONTACTS ---------------------------------------------------------------------------
 def two_bodies(study, body):
     """A pad under the plate's end: a second body touching the bracket (bonded)."""

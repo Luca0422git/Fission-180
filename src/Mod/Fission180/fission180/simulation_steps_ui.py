@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Step Curve in the RESULTS tab: a study solved step by step (Nonlinear Static Stress, later the event
-studies) drawn over its steps: the result shown in the legend at points a person clicks, or the force
-that holds a constraint. The slider over the moments is simulation_time_ui.TimeBar; the rules are in
+"""Step Curve in the RESULTS tab: a study solved step by step (Nonlinear Static Stress, the event
+studies) drawn over its steps: the result shown in the legend at points a person clicks, the force
+that holds a constraint, or the energies of an event. The slider over the moments is simulation_time_ui.TimeBar; the rules are in
 simulation_steps_core.py. Nothing here changes the document."""
 
 import os
@@ -33,19 +33,32 @@ def _axis(kind, rows, now):
     }
 
 
+def energy_curve(study, now=None, paper=False):
+    """(chart data, [sentence]) of the energies of an event over the time."""
+    kind, done = results_data.kind_of(study), simulation.summary(study)
+    data = dict(_axis(kind, done["moments"], now), unit="mJ")
+    data["x"] = [r["seconds"] for r in steps_core.energy_rows(done)]
+    data["series"] = [
+        {"name": n, "colour": colour, "values": values}
+        for (n, values), colour in zip(steps_core.energy_lines(done), time_ui.colours(paper))
+    ]
+    return data, [steps_core.energy_said(done)]
+
+
 def reaction_curve(study, name, now=None, paper=False):
     """(chart data, [sentence]) of the force at a constraint over the steps."""
     kind, done = results_data.kind_of(study), simulation.summary(study)
     unit, per = results_data.force_unit(study.Document)
     rows = done["moments"]
     data = dict(_axis(kind, rows, now), unit=unit)
+    data["x"] = [t for t, _f in steps_core.reaction_rows(done, name)]
     found = [[v / per for v in part] for part in steps_core.reaction_over(done, name)]
     data["series"] = [
         {"name": n, "colour": colour, "values": values}
         for (n, values), colour in zip(steps_core.reaction_lines(found), time_ui.colours(paper))
     ]
-    most = steps_core.curve_highest("The most", data["x"], found[0], unit, kind, rows)
-    return data, [most]
+    size, when = steps_core.highest_force(done, name)
+    return data, [steps_core.curve_highest("The most", [when], [size / per], unit, kind, rows)]
 
 
 def result_curve(study, result, unit, session=None, now=None, paper=False):
@@ -69,7 +82,9 @@ def result_curve(study, result, unit, session=None, now=None, paper=False):
             if all(np.isfinite(values)):
                 colour = time_ui.colours(paper)[k]
                 data["series"].append({"name": name, "colour": colour, "values": shown(values)})
-    most = steps_core.curve_highest("The most of the whole part", data["x"], highs, unit, kind, rows)
+    most = steps_core.curve_highest(
+        "The most of the whole part", data["x"], highs, unit, kind, rows
+    )
     return data, [most]
 
 
@@ -83,6 +98,8 @@ def curves(session, paper=False):
     """(chart data, [sentence]) of what a session's Step Curve shows."""
     study = session.study
     now = None if paper else time_ui.shown_number(session)
+    if session.step_shown == steps_core.ENERGY:
+        return energy_curve(study, now, paper)
     if session.step_shown in steps_core.reaction_names(simulation.summary(study)):
         return reaction_curve(study, session.step_shown, now, paper)
     return result_curve(study, session.result, session.unit(), session, now, paper)
@@ -108,6 +125,8 @@ class StepCurvePanel(panels.ProbePanel):
         self.what.addItem("", AT_POINTS)
         for name in steps_core.reaction_names(simulation.summary(session.study)):
             self.what.addItem("Force of %s" % name, name)
+        if steps_core.energy_rows(simulation.summary(session.study)):
+            self.what.addItem(steps_core.ENERGY, steps_core.ENERGY)
         self.what.setCurrentIndex(max(self.what.findData(session.step_shown), 0))
         self.what.currentIndexChanged.connect(self._chosen)
         box.insertWidget(0, self.what)
@@ -132,13 +151,18 @@ class StepCurvePanel(panels.ProbePanel):
             return
         session = self.session
         at_points = session.step_shown == AT_POINTS
+        over = steps_core.over(session.kind)
         self.what.setItemText(0, core.result_name(session.result))
         self.hint.setText(
-            "Click on the part: the result chosen in the legend is drawn over the steps at each point. "
-            "The grey area is the whole part, from its lowest to its highest value."
+            "Click on the part: the result chosen in the legend is drawn over %s at each point. "
+            "The grey area is the whole part, from its lowest to its highest value." % over
             if at_points
-            else "The force with which this constraint holds or moves the part. One line when it acts along one "
-            "axis, else its size and its shares along X, Y and Z."
+            else (
+                steps_core.ENERGY_NOTE
+                if session.step_shown == steps_core.ENERGY
+                else "The force with which this constraint holds or moves the part. One line when it acts along one "
+                "axis, else its size and its shares along X, Y and Z."
+            )
         )
         data, said = curves(session)
         self.chart.set_data(data)
@@ -149,7 +173,9 @@ class StepCurvePanel(panels.ProbePanel):
             now, unit = time_ui.shown_number(session), session.unit()
             texts = []
             for name, where in time_ui.places_of(session):
-                value = results_data.history_at(session.study, session.data, where, session.result)[now]
+                value = results_data.history_at(session.study, session.data, where, session.result)[
+                    now
+                ]
                 texts.append("%s: %s" % (name, core.with_unit(core.convert(value, unit), unit)))
             time_ui.fill_listing(self, texts)
 
@@ -180,18 +206,25 @@ def curve_picture(session, study, folder, size):
     out = []
     try:
         own = study is session.study
+        done = simulation.summary(study)
+        over = steps_core.over(results_data.kind_of(study))
         unit = session.unit("displacement")
         rows = [
             (
-                "How far the part moves over the steps (grey: from the place that moves least to the one "
-                "that moves most)",
+                "How far the part moves over %s (grey: from the place that moves least to the one "
+                "that moves most)" % over,
                 result_curve(study, "displacement", unit, session if own else None, None, True)[0],
             )
         ]
-        for name in steps_core.reaction_names(simulation.summary(study))[:3]:
+        for name in steps_core.reaction_names(done)[:3]:
             rows.append(
-                ("The force of %s over the steps" % name, reaction_curve(study, name, None, True)[0])
+                (
+                    "The force of %s over %s" % (name, over),
+                    reaction_curve(study, name, None, True)[0],
+                )
             )
+        if steps_core.energy_rows(done):
+            rows.append(("The energies over the time", energy_curve(study, None, True)[0]))
         for k, (caption, data) in enumerate(rows):
             chart = _chart(data, paper=True)
             chart.resize(max(460, int(size[0] * 0.8)), max(250, int(size[1] * 0.5)))

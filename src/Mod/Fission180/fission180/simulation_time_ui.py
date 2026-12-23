@@ -87,7 +87,8 @@ class TimeBar(QtWidgets.QFrame):
         self.curve_button.setObjectName("Fission180SimTimeCurve")
         self.curve_button.setText("Step Curve..." if stepped else "Heat Curve...")
         self.curve_button.setToolTip(
-            "The result shown at points you click, or what holds a constraint, drawn over the steps"
+            "The result shown at points you click, or what holds a constraint, drawn over %s"
+            % ("the time" if session.kind == nl.EVENT else "the steps")
             if stepped
             else "The temperature of points you click, drawn over the time"
         )

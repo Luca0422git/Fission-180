@@ -9,6 +9,7 @@ What the solver does with all this is in simulation_nonlinear_core.py."""
 import math
 
 from . import simulation_core as core
+from . import simulation_event_core as event
 from . import simulation_nonlinear_core as nl
 from . import simulation_results_core as rcore
 from . import simulation_setup_core as score
@@ -229,16 +230,20 @@ def largest(done, key="displacement"):
     return max(rows) if rows else None
 
 
+SPEED_HEAD = "Highest speed (%s)"
 MOMENT_HEADS = ("Moment", "Largest movement (%s)", "Highest stress (%s)", "Permanent strain (%)")
 
 
-def moment_table(kind, done, length="mm", stress="MPa"):
-    """[[text]] of the list of moments, the headings first (Results Details, the report)."""
+def moment_table(kind, done, length="mm", stress="MPa", speed="m/s"):
+    """[[text]] of the list of moments, the headings first (Results Details, the report). speed: the
+    unit of an event's velocities."""
     rows = [r for r in done.get("moments") or [] if r["seconds"] > 0]
     yields = bool(done.get("can_yield"))
     heads = [MOMENT_HEADS[0], MOMENT_HEADS[1] % length, MOMENT_HEADS[2] % stress]
     if yields:
         heads.append(MOMENT_HEADS[3])
+    if kind == nl.EVENT:
+        heads.append(SPEED_HEAD % speed)
     out = [heads]
     furthest = max((r["displacement"] for r in rows), default=0.0)
     hardest = max((r["von_mises"] for r in rows), default=0.0)
@@ -250,6 +255,8 @@ def moment_table(kind, done, length="mm", stress="MPa"):
         ]
         if yields:
             row.append(rcore.fmt(100.0 * (r.get("plastic") or 0.0), 3))
+        if kind == nl.EVENT:
+            row.append(rcore.fmt(rcore.convert(r.get("velocity"), speed)))
         out.append(row)
     return out
 
@@ -262,6 +269,24 @@ def curve_words(kind, data):
 
 def setting_rows(kind, opts):
     """[(name, value)] of the settings only these studies have, for the report."""
+    if kind == nl.QUASI:
+        return [
+            ("Result intervals per step", core.fmt(opts["step_intervals"])),
+            ("Friction", core.fmt(opts["friction"])),
+        ]
+    if kind == nl.EVENT:
+        damping = "none"
+        if opts["rayleigh"]:
+            damping = "Rayleigh, alpha %s 1/s, beta %s s" % (
+                core.fmt(opts["rayleigh_alpha"]),
+                core.fmt(opts["rayleigh_beta"]),
+            )
+        return [
+            ("Total event duration", event.time_text(opts["event_duration"])),
+            ("Result intervals", core.fmt(opts["event_intervals"])),
+            ("Friction", core.fmt(opts["friction"])),
+            ("Damping", damping),
+        ]
     if kind != nl.NONLINEAR:
         return []
     said = curve_title(opts["load_curve"])
@@ -277,7 +302,7 @@ AXES = ("X", "Y", "Z")
 
 def reaction_names(done):
     """The constraints whose holding force is known at every moment."""
-    names = []
+    names = list(done.get("forces") or {})
     for row in done.get("moments") or []:
         for name in row.get("reactions") or {}:
             if name not in names:
@@ -285,14 +310,70 @@ def reaction_names(done):
     return names
 
 
-def reaction_over(done, name):
-    """[size of the force (N), its X, Y and Z parts] of a constraint, a list over the moments each. At a
-    moment without one (the start) it is 0."""
-    parts = [
-        list((row.get("reactions") or {}).get(name) or (0.0, 0.0, 0.0)) for row in done["moments"]
+def reaction_rows(done, name):
+    """[(time, (X, Y, Z) in N)] of the force of a constraint: at every moment (0 at one without it, the
+    start), and in an event at the many times between them it is kept at: a hit is short."""
+    fine = (done.get("forces") or {}).get(name)
+    if fine:
+        return [(row[0], tuple(row[1:4])) for row in fine]
+    return [
+        (row["seconds"], tuple((row.get("reactions") or {}).get(name) or (0.0, 0.0, 0.0)))
+        for row in done["moments"]
     ]
+
+
+def reaction_over(done, name):
+    """[size of the force (N), its X, Y and Z parts] of a constraint, a list over reaction_rows() each."""
+    parts = [p for _t, p in reaction_rows(done, name)]
     out = [[math.sqrt(sum(c * c for c in p)) for p in parts]]
     return out + [[p[k] for p in parts] for k in range(3)]
+
+
+def highest_force(done, name):
+    """(size in N, time) of the highest force of a constraint (what is drawn may have passed over the top
+    of a short hit: the solve kept it)."""
+    top = done.get("peak") or {}
+    if top.get("label") == name:
+        return top["force"], top["seconds"]
+    sizes, rows = reaction_over(done, name)[0], reaction_rows(done, name)
+    k = max(range(len(sizes)), key=lambda i: sizes[i])
+    return sizes[k], rows[k][0]
+
+
+# -- the energies of an event ----------------------------------------------------------------------
+ENERGY = "Energy"
+ENERGY_NOTE = (
+    "What moves has kinetic energy, what is bent or squeezed has internal energy; friction and damping "
+    "take some for good. Without loads their sum stays as it was at the start."
+)
+
+
+def energy_rows(done):
+    return (done.get("energy") or {}).get("rows") or []
+
+
+def energy_lines(done):
+    """[(name, [mJ over energy_rows()])]: what moves, what is deformed, what friction and damping took,
+    and all of it together."""
+    rows = energy_rows(done)
+    taken = [abs(r.get("friction") or 0.0) + abs(r.get("damping") or 0.0) for r in rows]
+    kinetic = [r["kinetic"] for r in rows]
+    internal = [r["internal"] + (r.get("contact") or 0.0) for r in rows]
+    out = [("Kinetic", kinetic), ("Internal", internal)]
+    if max(taken, default=0.0) > 1e-3 * max(kinetic + internal, default=0.0):
+        out.append(("Lost", taken))
+    else:
+        taken = [0.0] * len(rows)
+    return out + [("Sum", [sum(v) for v in zip(kinetic, internal, taken)])]
+
+
+def energy_said(done):
+    """How far the solve can be trusted, by its energy."""
+    found = done.get("energy") or {}
+    return event.energy_sentence(found.get("drift", 0.0), found.get("at", 0.0)) or (
+        "The energy adds up within %s %%: the time steps are short enough."
+        % core.fmt(100.0 * event.DRIFT_SAID)
+    )
 
 
 def reaction_lines(found):
@@ -310,11 +391,22 @@ def reaction_lines(found):
 def x_text(kind, rows):
     """A function that names the moment nearest to a time."""
 
+    if kind == nl.EVENT:  # (its curves have more places than there are moments)
+        return lambda time: "The start" if time <= 0 else event.time_text(time)
+
     def said(time):
         row = min(rows, key=lambda r: abs(r["seconds"] - time))
         return row.get("label") or nl.moment_label(kind, row)
 
     return said
+
+
+TIME_UNITS = (("s", 1.0), ("ms", 1e-3), ("µs", 1e-6))  # an event's
+
+
+def over(kind):
+    """What a curve of a study runs over, in a sentence."""
+    return "the time" if kind == nl.EVENT else "the steps"
 
 
 def x_unit(kind, rows):
@@ -324,10 +416,8 @@ def x_unit(kind, rows):
         return ("% of the load" if even else "% of the way through the study"), 0.01
     if kind == nl.QUASI:
         return "Step", 1.0
-    from . import simulation_time_core as time_core
-
     end = rows[-1]["seconds"]
-    return next((u for u in reversed(time_core.UNITS) if end >= 2 * u[1]), time_core.UNITS[0])
+    return next((u for u in TIME_UNITS if end >= 2 * u[1]), TIME_UNITS[-1])
 
 
 def reached_at(times, values, asked):

@@ -607,6 +607,13 @@ def _():
     )
 
 
+@icon("sim_drop_test")
+def _():
+    out = arrow(24, 3, 24, 14, PUSH, 2.8, 6) + rect(15, 17, 18, 15, TEAL, 2)
+    out += line(11, 37, 6, 33, PUSH, 2.4) + line(37, 37, 42, 33, PUSH, 2.4)
+    return out + rect(5, 39, 38, 5, GREY[2], 1)
+
+
 @icon("sim_thermal")
 def _():
     return (

@@ -325,6 +325,23 @@ TIPS = {
         "tips": ["Another unit can be typed with the number: 3000 rpm."],
         "picture": "sim_angular_velocity.png",
     },
+    "Fission180_SimDropTest": {
+        "summary": "See what a fall from a height does to a part.",
+        "what": (
+            "Works out how fast the parts hit the floor, puts a stiff floor under them and switches the "
+            "gravity on. Only the hit is followed, not the fall. For Event Simulation."
+        ),
+        "steps": [
+            "Click Drop Test (under LOADS).",
+            "Type the Height. Click a body to use it as the floor, or let a plate be made. Click OK.",
+            "Click Solve.",
+        ],
+        "tips": [
+            "A hit is short: 1 ms is often enough for a small part.",
+            "Click Drop Test again to change the height.",
+        ],
+        "picture": "sim_drop_test.png",
+    },
     "Fission180_SimGravity": {
         "summary": "Switch the weight of the bodies on or off for this study.",
         "what": (

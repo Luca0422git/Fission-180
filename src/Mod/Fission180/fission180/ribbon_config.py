@@ -1979,6 +1979,7 @@ SIM_LOADS = group(
         SEP,
         item("Initial Linear Velocity", "Fission180_SimLinearVelocity", "sim_linear_velocity"),
         item("Initial Angular Velocity", "Fission180_SimAngularVelocity", "sim_angular_velocity"),
+        item("Drop Test", "Fission180_SimDropTest", "sim_drop_test"),
     ],
 )
 SIM_CONTACTS = group(

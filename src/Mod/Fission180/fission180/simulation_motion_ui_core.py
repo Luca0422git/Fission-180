@@ -4,6 +4,7 @@ without FreeCAD and without Qt (the windows: simulation_motion_ui.py; the studie
 simulation_motion_core.py)."""
 
 from . import simulation_core as core
+from . import simulation_event_core as event
 from . import simulation_motion_core as motion
 from . import simulation_setup_core as score
 
@@ -12,6 +13,10 @@ QUASI, EVENT = motion.QUASI, motion.EVENT
 RIGID_NOTE = (
     "A rigid body moves and turns but does not bend: a tool, a table, a part far stiffer than the "
     "others. It still touches them, has no stress of its own, and solves faster."
+)
+DROP_NOTE = (
+    "Only the hit is followed, not the fall: every part of the study starts just above the floor with the "
+    "speed of the fall. The floor is rigid and held. Turn the part in the design to drop it on an edge."
 )
 RIGID_WHOLE = "%s is rigid: this holds the whole body, wherever you click it."
 RIGID_MOVED = "%s is rigid: the whole body moves, wherever you click it."
@@ -92,6 +97,22 @@ def curve_form(kind, end, how):
         "axis": first,
         "end": lambda rows: max(end, rows[-1][0]) if kind == QUASI else end,
     }
+
+
+# -- Drop Test --------------------------------------------------------------------------------------
+def drop_said(height, g):
+    """How fast something hits after such a fall."""
+    return "The parts hit the floor at %s." % event.speed_text(motion.drop(height, g))
+
+
+def duration_problem(seconds):
+    """What is wrong with the length of an event ("" when nothing is)."""
+    if not core._number_ok(seconds) or not event.SHORTEST <= float(seconds) <= event.LONGEST:
+        return "Total Event Duration goes from %s to %s." % (
+            event.time_text(event.SHORTEST),
+            event.time_text(event.LONGEST),
+        )
+    return ""
 
 
 # -- the axis of a turn ----------------------------------------------------------------------------
