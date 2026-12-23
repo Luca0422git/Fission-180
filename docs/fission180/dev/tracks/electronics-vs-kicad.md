@@ -177,8 +177,9 @@ pins, and every part with its value, footprint, sheet and fields must be the sam
 
 | Designs | Nets | Differences |
 | --- | --- | --- |
-| KiCad's own demos: @DN@ | @DNN@ | @DND@ |
-| the open boards of the corpus: @CN@ | @CNN@ | @CND@ |
+| KiCad's own demos: 35 | 5361 | 0 |
+| open boards in their original files (KiCad 6 to 9): 11 | 2193 | 0 |
+| the corpus in KiCad 10's format: 26 without `vme-wren` | 4245 | 0, apart from the two damaged copies (283 pins, below) |
 
 How a net gets its members and its name is not written in KiCad's documentation in every detail. It was found by asking kicad-cli
 about small sheets, one for each question; the unit tests (`test_ecad_netlist.py`) hold the answers. In short:
@@ -186,10 +187,11 @@ about small sheets, one for each question; the unit tests (`test_ecad_netlist.py
 - Things touch at their ends. A wire that ends on the middle of another, a pin on the middle of a wire, wires that cross and
   wires that lie on one another without a common end are not joined; a junction joins them. A label counts on the middle, too.
   (Our own editor sets the junction by itself when a wire or a pin is put there: `sch_ops`.)
-- The strongest name wins: global label, global supply symbol, local supply symbol, local label, sheet label, sheet pin, pin;
-  among equals the sheet nearest to the top, then the alphabet. One exception: when a wire leaves by an entry a bus that has
-  no label of its own, the name from the sheet below wins.
+- The strongest name wins: global label, global supply symbol, hidden supply pin of a part, local supply symbol, local label, sheet label, sheet pin, pin;
+  among equals the sheet nearest to the top, then the alphabet. A net of a bus is called as the bus is; the labels on
+  its wires count only where no bus has a name.
 - A net without a name is called after a pin: `Net-(R1-Pad1)`, `Net-(U1-OUT)`; one pin alone: `unconnected-(U1-OUT-Pad3)`.
+  It is the pin's own name, also when the pin was given another function.
 - `~` as the name of a pin means "no name" in files older than version 20250318, and is a name since.
 - A bus may be written `D[0..2]`, `D[2..0]` (the same) or `X{A B C}`. Two names on one bus are joined by the order of the
   members, two groups by the names of the members, and through a sheet pin `D[0..2]` and `D[1..3]` by position.
@@ -205,7 +207,8 @@ What differs, on purpose:
 
 **`kicad-cli sch upgrade` damages old projects.** It turns one sheet at a time and loses what stands in the top sheet or the
 project: the numbers and units of KiCad 6 files (all nine units of the FPGA of `kopflos` become unit A) and the bus aliases
-(`cynthion`, `CM5_MINIMA_3`, `ESP32-C3-DevKit`). The corpus' `kicad10` folders were made that way. Our own reader takes the units
+(`cynthion`, `CM5_MINIMA_3`, `ESP32-C3-DevKit`). The corpus' `kicad10` folders were made that way; for these boards the
+original file is the measure. Our own reader takes the units
 and aliases of the originals as they are, and the comparison was made with the originals (`as-published`) as well.
 
 ## ERC (`ecad/erc.py`)
@@ -216,9 +219,9 @@ Compared with `tools/fission180/ecad/compare_erc.py --keep <folder> <folder or .
 | Designs | The same | Different |
 | --- | --- | --- |
 | test sheets, one case each (6 sheets, about 270 cases) | 394 | 5 |
-| KiCad's own demos: @DE@ | @DES@ | @DED@ |
-| the open boards of the corpus, KiCad 10 copies: @CE@ | @CES@ | @CED@ |
-| the same boards as published, KiCad 6 to 9 files | @AES@ | @AED@ |
+| KiCad's own demos: 33 (`jetson-agx-thor-baseboard` and `vme-wren` not yet) | 965 | 0 |
+| open boards in their original files: 11 | 2375 | 1 |
+| the corpus in KiCad 10's format: 26 without `vme-wren` | 3234 | 300, of which 290 in the two damaged copies |
 
 The rules have KiCad's names, its default severities and its table of pins that may meet (each pair of the 12 kinds was asked).
 Severities, the table and accepted findings of a KiCad project are read from its `.kicad_pro` and used.
@@ -239,7 +242,7 @@ What differs, and why:
 | which of the places where a net leaves a bus, which pin of a part that is off the grid | may be another one | the comparison looks past it |
 | `lib_symbol_issues`, `footprint_link_issues`: against the libraries installed beside KiCad | the first: the drawing of a symbol is missing; the second: the footprint is in no library here and not on the board | there is no such installation; set apart in the comparison |
 
-Rules that are not checked, with the reason, are in `erc.NOT_CHECKED` (shown to the user with the findings):
+Rules that are not checked, with the reason, are in `erc.NOT_CHECKED` (for the user interface to show):
 `lib_symbol_mismatch`, `overlapping_rule_areas`, `simulation_model_issue`, and four that kicad-cli 10 knows by name but gave
 on none of the test sheets made for them (`bus_entry_needed`, `bus_label_syntax`, `bus_to_bus_conflict`, `conflicting_netclasses`).
 
