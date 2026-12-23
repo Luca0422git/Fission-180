@@ -107,7 +107,7 @@ OUTCOMES = {
     "pair": ({"free": {"on": True}, "print": {"on": True, "up": ["+z"]}}, {"light": {"on": False}, "stiff": {"on": True}}, ()),
 }
 COARSE = 3500  # cubes: a try takes about a minute, and there are at most TRIES
-TRIES = 5
+TRIES = 6
 
 
 def one(name, cubes=COARSE, **settings):

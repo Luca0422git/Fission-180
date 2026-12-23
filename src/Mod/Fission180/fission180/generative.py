@@ -1050,7 +1050,13 @@ class Run:
     def _measure(self, task, best, box):
         try:
             made = best["made"]
-            box["make"] = core.makeability(made.points, made.triangles, task.wish["making"], self.meshes["keep"])
+            making = task.wish["making"]
+            box["make"] = core.makeability(made.points, made.triangles, making, self.meshes["keep"])
+            if making["way"] != core.FREE:  # (the solid's flat pieces are a little off the fine mesh: the worse one counts)
+                solid = core.makeability(*_tessellated(made.shape, self.step), making, self.meshes["keep"])
+                log("%s: outcome %d, out of reach or hanging: mesh %s %%, solid %s %%, the kept bodies' own %s %%" % (
+                    (self.label, task.number) + tuple(core.fmt(100 * v, 3) for v in (box["make"]["share"], solid["share"], solid["kept"]))))
+                box["make"] = max(box["make"], solid, key=lambda m: m["share"])
             box["text"] = core.pack(made.points, made.triangles)
             box["volume"] = core.volume(made.points, made.triangles)
         except BaseException as exc:

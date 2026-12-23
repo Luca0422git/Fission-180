@@ -55,8 +55,8 @@ DEFAULTS = {
 MARGIN = 0.2
 TRIES = 6  # bodies the real study may judge for one outcome at most
 SEARCHES = 3  # of them, found by the optimizer; the others are one of those with its ribs evenly thicker or thinner
-THICKER = 0.15  # the part of its grown material a shape may gain or lose that way: past it another shape is better
-KNOWN = 0.3  # the same once two of its bodies told how its strength goes with its weight
+THICKER = 0.6  # the part of its grown material a shape may gain or lose that way in all: past it another shape is searched
+STRIDE = 0.3  # and in the first go, before two of its bodies told how its strength goes with its weight
 SIDE_VECTORS = {
     "+x": (1.0, 0.0, 0.0), "-x": (-1.0, 0.0, 0.0), "+y": (0.0, 1.0, 0.0),
     "-y": (0.0, -1.0, 0.0), "+z": (0.0, 0.0, 1.0), "-z": (0.0, 0.0, -1.0),
@@ -278,25 +278,26 @@ def next_try(goal, tries, least=0.0, most=float("inf")):
         return None
     if any(t["good"] and near_limit(goal, t) >= NEAR for t in tries):
         return None
-    lines = []  # (mass at the limit, shape, its lightest and heaviest body, its tries)
+    lines = []  # (mass at the limit, shape, the mass to try, whether it may get to the limit, its tries)
     for shape in sorted({t["shape"] for t in tries}):
         mine = [t for t in tries if t["shape"] == shape]
-        grown, part = mine[0]["mass"] - least, THICKER if len(mine) == 1 else KNOWN
-        lines.append((min(_mass_at(mine, goal), most), shape, least + grown * (1 - part), least + grown * (1 + part), mine))
+        grown, wish = mine[0]["mass"] - least, min(_mass_at(mine, goal), most)
+        there = least + grown * (1 - THICKER) <= wish <= least + grown * (1 + THICKER)
+        part = STRIDE if len(mine) == 1 else THICKER
+        lines.append((wish, shape, min(max(wish, least + grown * (1 - part)), least + grown * (1 + part)), there, mine))
 
     def tried(mass, mine):  # (or it came out at another weight than it was asked for)
         return any(abs(mass / m - 1.0) < 0.004 for t in mine for m in (t["mass"], t.get("wanted")) if m)
 
     lines.sort(key=lambda line: line[0])
-    for mass, shape, low, high, mine in lines:
-        if low <= mass <= high and not tried(mass, mine):
+    for _wish, shape, mass, there, mine in lines:
+        if there and not tried(mass, mine):
             return {"mass": float(mass), "shape": shape}
-    mass, shape, low, high, mine = lines[0]
+    mass, shape, edge, _there, mine = lines[0]
     new = mass > 1.02 * least and all(abs(mass / t["mass"] - 1.0) > 0.02 for t in tries)
     if new and len(lines) < SEARCHES:
         return {"mass": float(mass), "shape": None}
-    mass = min(max(mass, low), high)
-    return None if tried(mass, mine) or mass <= least else {"mass": float(mass), "shape": shape}
+    return None if tried(edge, mine) or edge <= least else {"mass": float(edge), "shape": shape}
 
 
 def short_words(words):
