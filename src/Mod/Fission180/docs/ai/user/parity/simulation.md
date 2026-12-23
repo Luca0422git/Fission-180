@@ -928,6 +928,7 @@ and the inside), `simulation_lattice_ui.py` (what SIMULATION draws), `lattice_st
   other study type. Adaptive Mesh Refinement is left out with a note.
 - A changed solidity, cell, skin or angle makes the results out of date; Solve Configurations solves each row's lattice.
 - **How right it is**: 27 blocks of real lattices (all 7 shapes, 12 to 55 % filled, 1 to 4 cells across, pressed and
-  pushed aside) with every wall meshed: most within 6 %, all within 12.1 %, and the real one is mostly the stiffer one. We say
-  "about 15 %". With no skin it was up to 40 % off: refused.
+  pushed aside: 54 numbers) with every wall there: 45 within 6 %, all within 12.1 %, and the real one is the stiffer one there. We say
+  "about 15 %". With no skin it was up to 40 % off: refused. (`tools/fission180/measure_real_lattice.py` makes the
+  numbers again; `dev/tracks/together.md` says how they were checked.)
 - Not in it: buckling of the thin walls, and what a printer makes of them.
