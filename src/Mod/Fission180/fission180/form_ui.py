@@ -380,10 +380,14 @@ def _open_words(made):
     names = [bodies.body_of(step).Label for step in made if not form.cage_of(step).is_closed()]
     if not names:
         return ""
-    return "%s %s open, so %s, not %s. To close it: double-click the Form "
-            "step, then Fill Hole, or Thicken for a sheet." % (
-        ", ".join(names), *(("is", "it is a surface body", "a solid") if len(names) == 1 else
-                            ("are", "they are surface bodies", "solids")))  # fmt: skip
+    few = len(names) == 1
+    text = (
+        "%s is open, so it is a surface body, not a solid." if few else
+        "%s are open, so they are surface bodies, not solids."
+    )  # fmt: skip
+    return text % ", ".join(names) + (
+        " To close: double-click the Form step, then Fill Hole, or Thicken for a sheet."
+    )
 
 
 def cancel_form():
