@@ -30,6 +30,7 @@ COLUMN = QtCore.Qt.UserRole + 1  # the column's id ("" for the name)
 VALUE = QtCore.Qt.UserRole + 2  # what the cell holds (its text may be a label)
 CHOICES = QtCore.Qt.UserRole + 3  # [(value, label)] of a cell picked from a list
 PLAIN = QtCore.Qt.UserRole + 4  # a text cell that is no size (a part number)
+OFF_ALONG = "Off along"  # a step that is on by itself and off with one it stands on
 ACTIVE_MARK = "●"
 _open = {"dialog": None, "configure": None, "select": None}
 
@@ -198,6 +199,13 @@ class Grid(QtWidgets.QTableWidget):
                 cell.setToolTip("%s\nDouble-click to pick another one" % item["name"])
             if switch:
                 cell.setToolTip("%s\nClick to change it" % item["name"])
+                by = self.owner.along.get(item["id"], {}).get(column["id"])
+                if by and self.theme_id is None:
+                    cell.setText(OFF_ALONG)
+                    cell.setToolTip(
+                        "%s\nOff here because %s is suppressed. Its own cell says Unsuppressed, so it "
+                        "comes back with that one.\nClick to suppress it on its own" % (item["name"], by)
+                    )
 
     def _cell(self, r, c, text, row_id, column_id, edit=True):
         cell = QtWidgets.QTableWidgetItem(str(text))
@@ -469,6 +477,7 @@ class ConfigurationTable(QtWidgets.QDialog):
         self.resize(900, 420)
         self._shown = None
         self.marks = {}  # {configuration's id: why it cannot be built} (Check All)
+        self.along = {}
         self._gate = doc_epoch.Gate()
         self._choices = {}
         layout = QtWidgets.QVBoxLayout(self)
@@ -601,6 +610,7 @@ class ConfigurationTable(QtWidgets.QDialog):
             return
         self._shown = shown
         self._choices = {}
+        self.along = conf.off_along(self.doc, table)
         self.setWindowTitle("Configuration Table: %s" % self.doc.Label)
         self.marks = self.checker.marks() if self.checker is not None else {}
         self.top.fill(table)

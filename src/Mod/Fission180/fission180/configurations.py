@@ -22,6 +22,7 @@ import FreeCAD as App
 
 from . import appearance, bodies, body_visibility, components, log, material, parameters
 from . import configurations_core as core, configurations_more as more
+from . import configurations_original as original
 from . import parameters_core, parameters_text, primitive_sizes, text_core, timeline_ops, warn
 
 STORE = "Fission180Configurations"  # the hidden object's name (saved in designs: keep it)
@@ -195,6 +196,8 @@ def _edit(doc, title, change):
     """change(table) as one undo step; the table is written after it. Nothing changes when it
     raises."""
     table = need(doc)
+    original.note(doc, table)
+    _note_needs(doc, table)
     with timeline_ops.joined(doc, title):
         result = change(table)
         _write(doc, table)
@@ -800,6 +803,85 @@ def _spelled_out(doc, table, row_id, text, depth=0):
     return parameters_text.replace_names(text, put)
 
 
+def off_along(doc, table):
+    """{row id: {column id: name of the step that switches this one off}} for the Suppress cells that say
+    Unsuppressed although their step is off in that row: a step it stands on is (Fusion names it in
+    the cell's tip too)."""
+    columns = [c for _theme, c in core.places(table) if c["kind"] == "suppress"]
+    there = {c["object"]: c for c in columns if doc.getObject(c["object"]) is not None}
+    if len(there) < 2:
+        return {}
+    try:
+        stands = timeline_ops.StandsOn(doc, sorted(there), table.get("needs"))
+        seen = table.get("along") or {}
+        found = {}
+        for row in table["rows"]:
+            values = core.resolve(table, row["id"])
+            off = {name for name, column in there.items() if values.get(column["id"])}
+            why = seen.get(_off_key(off))
+            if why is None:
+                why = stands.off(off)
+            told = {
+                there[name]["id"]: _step_name(doc, there[by])
+                for name, by in why.items()
+                if name in there and name not in off and by in there
+            }
+            if told:
+                found[row["id"]] = told
+        return found
+    except Exception as exc:
+        warn("configurations: what each step stands on: %s" % exc)
+        return {}
+
+
+def _note_needs(doc, table):
+    """What each step with a Suppress column stands on, noted while it is on."""
+    names = {c["object"] for _t, c in core.places(table) if c["kind"] == "suppress"}
+    needs = {n: v for n, v in (table.get("needs") or {}).items() if n in names}
+    fresh = [
+        n
+        for n in (names if core.is_first(table, table["active"]) else names - set(needs))
+        if doc.getObject(n) is not None and not timeline_ops.is_suppressed(doc.getObject(n))
+    ]
+    if fresh:
+        found = timeline_ops.StandsOn(doc, sorted(n for n in names if doc.getObject(n) is not None))
+        needs.update({n: sorted(found.needs.get(n, ())) for n in fresh})
+    table.pop("needs", None)
+    if needs:
+        table["needs"] = needs
+
+
+def _off_key(names):
+    return "|".join(sorted(names))
+
+
+def _step_name(doc, column):
+    label = column_label(doc, column)
+    return label[: -len(": Suppress")] if label.endswith(": Suppress") else label
+
+
+def _note_along(doc, table, row):
+    """Which steps went off along in the row the design has now: the table's cells say it, also
+    for the rows with the same steps off, without working it out."""
+    columns = [c["object"] for _t, c in core.places(table) if c["kind"] == "suppress"]
+    if len(columns) < 2:
+        table.pop("along", None)
+        return
+
+    def key(row_id):
+        values = core.resolve(table, row_id)
+        return _off_key(
+            c["object"]
+            for _t, c in core.places(table)
+            if c["kind"] == "suppress" and values.get(c["id"])
+        )
+
+    along = timeline_ops.suppressed_along(doc)
+    seen = {k: v for k, v in (table.get("along") or {}).items() if k in {key(r["id"]) for r in table["rows"]}}
+    seen[key(row)] = {n: sorted(by)[0] for n, by in along.items() if n in columns}
+    table["along"] = seen
+
+
 def column_label(doc, column):
     """A column's name now (the step or body may have been renamed since)."""
     kind = column["kind"]
@@ -831,9 +913,11 @@ def column_label(doc, column):
 
 
 # -- the design takes the values of a configuration --------------------------------------------
-def _apply(doc, table, values):
+def _apply(doc, table, values, row=None, stood=None):
     """The design takes `values` ({column id: value}, only what differs). Inside an undo step.
     Raises Error when a value cannot be set at all: the caller's step takes it all back."""
+    if stood is None:
+        stood = original.before(doc, table)
     by_kind = {}
     for _theme, column in core.places(table):
         if column["id"] in values:
@@ -878,11 +962,9 @@ def _apply(doc, table, values):
             raise Error(str(exc))
     for column, value in by_kind.get("appearance", []):
         _set_look(doc, doc.getObject(column["object"]), value)
-    from . import joints
-
     # (in this undo step, and before anybody reads the design: the hidden copy an export, an
     # insert and a drawing are made from left a part where it was jointed in another row)
-    joints.after_rebuild(doc, now=True)
+    original.settle(doc, table, row or table["active"], stood)
     if by_kind.get("visible"):
         # FreeCAD opens an undo step at the first change made in it, and without a window an eye
         # does not count as one: Undo gave the other row back and left the body hidden
@@ -891,6 +973,8 @@ def _apply(doc, table, values):
     for column, value in by_kind.get("visible", []):
         set_shown(doc.getObject(column["object"]), value)
     more.apply_joints(doc, table, by_kind)
+    if switches:
+        _note_along(doc, table, row or table["active"])
 
 
 def _with_bodies_inside(doc, table, wanted):
@@ -1041,7 +1125,7 @@ def activate(doc, row_id):
     finally:
         ACTIVATING.discard(doc.Name)
     log("configurations: %s is active" % item["name"])
-    return _broken_words(doc, item["name"])
+    return problems(doc)
 
 
 def _switch(doc, table, row_id):
@@ -1049,7 +1133,7 @@ def _switch(doc, table, row_id):
     then = core.resolve(table, row_id)
     SWITCHING.add(doc.Name)  # (a drawing of the old one must not take the new one's solids)
     try:
-        _apply(doc, table, {k: v for k, v in then.items() if now.get(k) != v})
+        _apply(doc, table, {k: v for k, v in then.items() if now.get(k) != v}, row_id)
     finally:
         SWITCHING.discard(doc.Name)
     table["active"] = row_id
@@ -1058,10 +1142,12 @@ def _switch(doc, table, row_id):
 def problems(doc):
     """"" or what fails in the active configuration, in words for the person."""
     table = stored(doc)
-    return _broken_words(doc, core.active(table)["name"]) if table is not None else ""
+    if table is None:
+        return ""
+    return _broken_words(doc, core.active(table)["name"], signs=original.signs(doc, table))
 
 
-def _broken_words(doc, name, before=None):
+def _broken_words(doc, name, before=None, signs=None):
     """What fails in configuration `name`, the active one: everything, or, with `before`
     (parameters.broken_problems), what did not fail then."""
     from . import instances
@@ -1076,7 +1162,7 @@ def _broken_words(doc, name, before=None):
     }
     labels = parameters._step_names(doc)
     parts = []
-    for failed, found in parameters.broken_problems(doc).items():
+    for failed, found in parameters.broken_problems(doc, signs).items():
         fresh = [why for key, why in found.items() if key not in (before or {}).get(failed, {})]
         if failed in empty or not fresh:
             continue
@@ -1195,18 +1281,20 @@ def rewrite(doc, title, write, gone=()):
 def _write_and_follow(doc, write, title="Edit Configuration Table", after=None):
     def change(table):
         now, shown = core.resolve(table, table["active"]), table["active"]
+        stood = original.before(doc, table)
         write(table)
         then = core.resolve(table, table["active"])
         values = {k: v for k, v in then.items() if k not in now or now[k] != v}
         if values:
-            before = parameters.broken_problems(doc)
+            signs = original.signs(doc, table)
+            before = parameters.broken_problems(doc, signs)
             if table["active"] != shown:
                 SWITCHING.add(doc.Name)  # (as in _switch)
             try:
-                _apply(doc, table, values)
+                _apply(doc, table, values, stood=stood)
             finally:
                 SWITCHING.discard(doc.Name)
-            broken = _broken_words(doc, core.active(table)["name"], before)
+            broken = _broken_words(doc, core.active(table)["name"], before, signs)
             if broken:
                 raise Error(broken)
         if after is not None:
@@ -1499,6 +1587,7 @@ def write_live(doc):
     table = stored(doc)
     if table is not None:
         _take_live(doc, table)
+        original.note(doc, table)
         _write(doc, table)
 
 
@@ -1535,6 +1624,8 @@ def step_replaced(old, new):
         mine = [c for _theme, c in core.places(table) if c.get("object") == old.Name]
         for column in mine:
             column["object"] = new.Name
+        table.pop("along", None)  # (they name the old step)
+        table.pop("needs", None)
         if mine:
             _write(doc, table)
     except Exception as exc:

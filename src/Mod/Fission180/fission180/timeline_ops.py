@@ -2393,6 +2393,71 @@ def dependents(doc, names, soft=()):
     return found
 
 
+MAKERS = ("PartDesign::Pad", "PartDesign::Revolution", "PartDesign::Additive", "PartDesign::FeatureBase")
+
+
+class StandsOn:
+    """What each step stands on, read once, to say which steps go off with others (the configuration
+    table's cells): what it is made from, what made the edges and faces it picked on its body, and
+    a solid before it to work on. The design itself, once it is switched, is always right
+    (suppressed_along); this is for the rows not shown yet."""
+
+    def __init__(self, doc, names, known=None):
+        """names: the steps that may be switched off; known: `needs` as they were while a step that is
+        off now was on (what it picked is not there to be asked)."""
+        from . import picks
+
+        soft = set(_soft_links(doc))
+        for name in names:
+            if not is_suppressed(doc.getObject(name)):
+                soft |= _faces_that_stay(doc, {name})
+        self.needs, self.solids = {}, {}
+        inside = {}
+        for name in names:
+            for one in _inside_components(doc, [name]):
+                inside.setdefault(one, set()).add(name)
+        before = {}  # {body: the steps so far in it that make a solid by themselves}
+        for obj, body in steps(doc):
+            needs = {n for n in uses(obj) if (obj.Name, n) not in soft} | inside.get(obj.Name, set())
+            base = getattr(obj, "BaseFeature", None)
+            kept = _own_picks(obj)[0] if is_suppressed(obj) else {}
+            for prop, _kind in _link_props(obj) if base is not None and not kept else ():
+                if prop in ("Base", "Faces", "Edges", "Picks", "Picks2"):
+                    for linked, subs in picks.curves._items(getattr(obj, prop)):
+                        if linked is base and subs and not any(x.startswith("?") for x in subs):
+                            needs |= step_makers.makers(obj, prop, linked, list(subs))
+            if is_suppressed(obj):
+                needs |= set((known or {}).get(obj.Name, ()))
+            self.needs[obj.Name] = needs - {obj.Name}
+            if body is None or not _is_solid_step(obj):
+                continue
+            there = before.setdefault(body.Name, [])
+            if obj.TypeId.startswith(MAKERS) or not there:
+                there.append(obj.Name)
+            else:
+                self.solids[obj.Name] = list(there)
+
+    def off(self, named):
+        """{step: the one of `named` (steps switched off) it goes off with}."""
+        why = {}
+        cause = lambda n: n if n in named else why.get(n)
+        for _round in range(len(self.needs)):
+            fresh = {}
+            for name, needs in self.needs.items():
+                if name in named or name in why:
+                    continue
+                gone = sorted(n for n in needs if cause(n))
+                solids = self.solids.get(name)
+                if gone:
+                    fresh[name] = cause(gone[0])
+                elif solids and all(cause(n) for n in solids):
+                    fresh[name] = cause(solids[0])
+            if not fresh:
+                break
+            why.update(fresh)
+        return why
+
+
 def _soft_links(doc):
     try:
         from . import sketch_auto_project
