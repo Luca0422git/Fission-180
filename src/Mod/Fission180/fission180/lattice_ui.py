@@ -9,7 +9,7 @@ import FreeCADGui as Gui
 
 from . import bodies, commands, lattice, mesh, mesh_ui, opacity, preview, taskui, warn
 from .compat import QtCore, QtWidgets
-from .lattice_core import MOST, SHAPES, TOO_MANY, is_walls
+from .lattice_core import SHAPES, is_walls
 
 WAIT = "Click the solid body (or the closed mesh body) to fill with a lattice."
 SEE_THROUGH = 85  # percent: the body round the quick look of a lattice with a skin
@@ -63,6 +63,7 @@ class LatticePanel(mesh_ui.MeshPanel):
             start["CellSize" + axis] = start["CellSize"]
         self.numbers, self.formulas, self.formula_errors = {}, {}, {}
         self._hollow = (None, False)
+        self._note_fits = True
         self._look_down = False  # the text at the end comes into sight after the next quick look
         self._looks = {}  # body -> its Transparency before the quick look
         self.links = {"start": [], "end": [], "open": [], "drain": []}
@@ -106,6 +107,19 @@ class LatticePanel(mesh_ui.MeshPanel):
         for label, lines in ((self.note, NOTE_LINES), (self.info, INFO_LINES)):
             label.setMinimumHeight(label.fontMetrics().lineSpacing() * lines + 4)
             label.setAlignment(QtCore.Qt.AlignLeft | QtCore.Qt.AlignTop)
+        # why it cannot be done stands where the note is, not under everything: with all rows on show
+        # the dialog is taller than a small window, and the last lines are out of sight
+        self.layout.removeWidget(self.message)
+        self.layout.insertRow(self.layout.getWidgetPosition(self.note)[0], self.message)
+        self.message.setMinimumHeight(self.note.minimumHeight())
+        self.message.setText = self._refuse
+        self._refuse(self.message.text())
+
+    def _refuse(self, text):
+        """The warning, in the note's place."""
+        QtWidgets.QLabel.setText(self.message, text)
+        self.message.setVisible(bool(text))
+        self.note.setVisible(not text and self._note_fits)
 
     def _values(self, start, *keys):
         for key, prop, label, unit in VALUES:
@@ -131,7 +145,8 @@ class LatticePanel(mesh_ui.MeshPanel):
         self._row(self.drain, walled)
         self._row(self.fields["drain"].widget, walled and self.drain.isChecked())
         # (room for the drain holes' rows, so that what is said below them stays in sight)
-        self.note.setVisible(not (self.editing or walled and self.drain.isChecked()))
+        self._note_fits = not (self.editing or walled and self.drain.isChecked())
+        self.note.setVisible(self._note_fits and not self.message.text())
         shown = {
             "size": uniform, "size_x": not uniform, "size_y": not uniform, "size_z": not uniform,
             "solidity": not thick, "thickness": thick,
@@ -385,8 +400,9 @@ class LatticePanel(mesh_ui.MeshPanel):
         if found is None:
             return
         lines = [self.info.text()] if self.info.text() else []
-        if found[0] > MOST:
-            self.message.setText("⚠ " + TOO_MANY % (found[0] * 1e-6, MOST * 1e-6))
+        said = lattice.too_big(self.step, self.refinement.currentText())
+        if said:
+            self.message.setText("⚠ " + said)
             return
         lines.append("OK makes about %s triangles." % rounded(found[0]))
         if found[1] > 5.0:

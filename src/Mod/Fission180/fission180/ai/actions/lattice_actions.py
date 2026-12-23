@@ -276,11 +276,14 @@ def _estimate(doc, make, body):
 
     doc.openTransaction("Estimate")
     try:
-        found = lattices.estimate(make())
+        step = make()
+        found, said = lattices.estimate(step), lattices.too_big(step)
     finally:
         doc.abortTransaction()
     if found is None:
         raise UserError("How big it would be cannot be told: check the values.")
+    if said:
+        return "It would be refused: %s Nothing was made." % said
     return "This lattice in %s would have about %s triangles and take about %s s. Nothing was made." % (
         body.Label, _thousands(round(found[0], -3)), _num(max(1, round(found[1])))
     )

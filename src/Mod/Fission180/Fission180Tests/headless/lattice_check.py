@@ -1032,12 +1032,47 @@ def check_drain():
         shutil.rmtree(folder, ignore_errors=True)
 
 
+def check_told():
+    """Nothing is missing or solid without a word: a lattice that can no longer be made, a linked copy of
+    its component, a lattice on a lattice, one that would take too much memory."""
+    doc = App.newDocument("Told")
+    doc.UndoMode = 1
+    try:
+        call("new_component", label="Arm")
+        call("primitive", kind="box", length=30, width=20, height=15, name="Block")
+        box = [o for o in doc.Objects if o.TypeId == "PartDesign::AdditiveBox"][0].Name
+        call("lattice", body="Block", refinement="low", name="Light")
+        step = mesh.mesh_bodies(doc)[0]
+        ok, text = call("lattice", body=step.Name, cell_size=12, refinement="low")
+        _print(not ok and "has a lattice already" in text, "a second lattice: %s" % text)
+        ok, text = call("copy_component", component="Arm", dx=60)
+        _print(ok and "without its mesh body Light" in text, "a linked copy: %s" % text)
+        folder = tempfile.mkdtemp()
+        try:
+            ok, text = call("export", path=os.path.join(folder, "a.3mf"))
+            _print(ok and "1 mesh body in linked copies" in text, "and its export: %s" % text)
+            ok, text = call("edit_step", step=box, set={"length": 1.5})
+            _print(ok and "now fail" in text and "no room" in text, "the body too thin: %s" % text)
+            ok, text = call("export", path=os.path.join(folder, "b.3mf"))
+            _print(ok and "could not be done" in text and "no room" in text, "and its export: %s" % text)
+        finally:
+            shutil.rmtree(folder, ignore_errors=True)
+        rod = solid(doc, Part.makeCylinder(5, 600, V(), V(1, 1, 1)), "Rod")
+        ok, text = call("lattice", body=rod.Name, cell_shape="octet", solidity=10, skin=0, estimate=True)
+        _print(ok and "refused" in text and "GB" in text, "askew: %s" % text)
+        ok, text = call("lattice", body=rod.Name, cell_shape="octet", solidity=10, skin=0)
+        _print(not ok and "GB of memory" in text, "askew: %s" % text)
+    finally:
+        App.closeDocument(doc.Name)
+
+
 CASES = {
     "print": check_print, "follow": check_follow, "places": check_places, "values": check_values,
     "unclean": check_unclean,
     "open": check_open, "hollow": check_hollow, "grade": check_grade, "after": check_after,
     "inches": check_inches, "blend": check_blend, "drain": check_drain,
     "ai": check_ai,
+    "told": check_told,
 }
 
 
