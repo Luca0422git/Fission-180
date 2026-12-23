@@ -1007,17 +1007,20 @@ class Result:
         """Without the shortest edges, which are only where the body was cut."""
         locked = np.zeros(len(self.points), dtype=bool)
         locked[self.rest] = True
-        small = max(SHORT * self.step, 16 * 1.2e-7 * float(np.abs(self.points).max()))
+        least = 16 * 1.2e-7 * float(np.abs(self.points).max())  # (what a file cannot keep apart)
+        small = max(SHORT * self.step, least)
         self.faces = tidied(self.points, self.faces, self.free, small, self.step, locked, progress)
         if progress is not None:
             progress(0.95)
-        self._look_over(small)
+        faces, flat = without_flat(self.points, np.concatenate([self.faces, self.rest]), len(self.faces), least)
+        self.faces, self.rest = faces[: len(self.faces)], faces[len(self.faces) :]
+        self._look_over(small, flat)
         if progress is not None:
             progress(0.98)
 
-    def _look_over(self, small):
+    def _look_over(self, small, flat):
         """Raises Unlucky when, as a file keeps the points (with 7 digits), two of them are in one place,
-        or triangles cross where short edges had to stay."""
+        or triangles cross where short edges had to stay or triangles were `flat` (their points)."""
         kept = self.points.astype(np.float32)
         used = np.zeros(len(kept), dtype=bool)
         used[self.faces] = True
@@ -1030,10 +1033,9 @@ class Result:
         a, b = self.faces.reshape(-1), self.faces[:, (1, 2, 0)].reshape(-1)
         gap = kept[a] - kept[b]
         short = np.flatnonzero(np.einsum("ij,ij->i", gap, gap) < small * small)
-        if len(short):
-            faces = np.concatenate([self.faces, self.rest])
-            if len(_crossing(kept, faces, np.unique(a[short]), self.step)):
-                raise Unlucky()
+        look = np.unique(np.concatenate([a[short], flat]))
+        if len(look) and len(_crossing(kept, np.concatenate([self.faces, self.rest]), look, self.step)):
+            raise Unlucky()
 
     def mesh(self):
         """(points, faces), without the points no face has."""
@@ -1083,6 +1085,55 @@ def tidied(points, faces, free, small, step, locked, progress=None):
             return found
         refused = np.concatenate([refused, names[undo]])
     return found
+
+
+def without_flat(points, faces, some, small):
+    """(faces, the points of those that were or are flat): triangles with a corner nearly on the side
+    across from it (nearer than `small`), which have no short edge, are taken away: that side goes, and the
+    corner is joined with the one on its other side. `some`: only the first so many faces are looked at."""
+    kept = np.asarray(points, dtype=np.float32).astype(float)
+    faces = np.array(faces, dtype=np.int64)
+    look, seen = np.arange(some), []
+    for _turn in range(8):
+        high = _way(*(kept[faces[look, k]] for k in range(3)))[1]
+        flat = look[high < small]
+        if not len(flat):
+            break
+        seen.append(faces[flat].reshape(-1))
+        mark = np.zeros(len(kept), dtype=bool)
+        mark[faces[flat]] = True
+        near = np.flatnonzero(mark[faces].any(axis=1))
+        look = _turned(kept, faces, flat[np.argsort(high[high < small], kind="stable")], near)
+        if not len(look):
+            break
+    return faces, np.unique(np.concatenate(seen)) if seen else np.zeros(0, dtype=np.int64)
+
+
+def _turned(points, faces, flat, near):
+    """Turns the longest side of each of the `flat` faces, in place, where that makes them higher and
+    nothing turns over; the numbers of the faces that changed. `near`: the faces round them."""
+    sides = {}
+    for number, (a, b, c) in zip(near.tolist(), faces[near].tolist()):
+        sides[a, b] = sides[b, c] = sides[c, a] = number
+    changed = set()
+    for number in flat.tolist():
+        three = faces[number]
+        long = [float(((points[three[k]] - points[three[(k + 1) % 3]]) ** 2).sum()) for k in range(3)]
+        k = long.index(max(long))
+        u, v, c = (int(three[(k + i) % 3]) for i in range(3))
+        other = sides.get((v, u))
+        if other is None or number in changed or other in changed:
+            continue
+        d = int(faces[other].sum()) - u - v
+        if d == c or (c, d) in sides or (d, c) in sides:
+            continue
+        old, low = _way(*points[[(u, v), (v, u), (c, d)]])
+        new, high = _way(*points[[(u, d), (d, v), (c, c)]])
+        if high.min() > low.min() and (new @ old[1]).min() > 0.5:
+            faces[number], faces[other] = (u, d, c), (d, v, c)
+            changed.update((number, other))
+            sides[c, d] = sides[d, c] = number  # (none is made twice)
+    return np.array(sorted(changed), dtype=np.int64)
 
 
 def _merged(points, faces, free, small, locked, refused, progress=None):
@@ -1159,6 +1210,13 @@ def _merged(points, faces, free, small, locked, refused, progress=None):
     none = np.zeros(0, dtype=np.int64)
     merged = (np.concatenate(done), np.concatenate(ends)) if done else (none, none)
     return _without_doubles(faces, size), final, merged
+
+
+def crossing_corners(points, faces):
+    """The corners of all triangles that cross another one."""
+    kept = np.asarray(points, dtype=np.float32).astype(float)
+    faces = np.asarray(faces, dtype=np.int64)
+    return _crossing(kept, faces, np.unique(faces), float(np.ptp(kept, axis=0).max()) / 60.0)
 
 
 def _crossing(points, faces, changed, step):

@@ -266,6 +266,37 @@ class Closed(unittest.TestCase):
         self.assertTrue(np.all(np.abs(p.mean(axis=0) - [70, 70, 25]) < 1.0))
 
 
+class Flat(unittest.TestCase):
+    def test_a_triangle_too_flat_for_a_file_goes(self):
+        """A box whose top has a corner a hair beside the middle of its diagonal: the flat triangle there
+        goes, everything else stays."""
+        from fission180 import lattice_cut_core as cutting
+
+        points, faces = box(20, 20, 20)
+        top = [i for i, f in enumerate(faces) if np.all(points[f][:, 2] == 20)]
+        ends = sorted(set(faces[top[0]]) & set(faces[top[1]]))
+        middle = points[ends].mean(axis=0) + np.array([3e-7, 0, 0])
+        a, b = ends
+        for turn in range(3):  # (the flat one, and two on its side of the diagonal)
+            f = np.roll(faces[top[0]], turn)
+            if {f[0], f[1]} == {a, b}:
+                break
+        new = [(f[0], f[1], 8), (f[1], f[2], 8), (f[2], f[0], 8)]
+        dirty = np.concatenate([np.delete(faces, top[0], axis=0), np.array(new)])
+        points = np.concatenate([points, [middle]])
+        height = cutting._way(*(points[dirty[:, k]] for k in range(3)))[1]
+        self.assertEqual(int((height < 1e-5).sum()), 1)
+        found, seen = cutting.without_flat(points, dirty, len(dirty), 1e-5)
+        height = cutting._way(*(points[found[:, k]] for k in range(3)))[1]
+        self.assertGreater(height.min(), 1.0)
+        self.assertEqual(len(found), len(dirty))
+        self.assertTrue(set(seen.tolist()) >= {int(a), int(b), 8})
+        sides = {(x, y) for t in found.tolist() for x, y in ((t[0], t[1]), (t[1], t[2]), (t[2], t[0]))}
+        self.assertEqual(len(sides), 3 * len(found))
+        self.assertTrue(all((y, x) in sides for x, y in sides))  # closed, one way round
+        self.assertAlmostEqual(core._volume(points, found), 8000.0, delta=0.001)
+
+
 class TheCheckItself(unittest.TestCase):
     def test_crossings_are_found(self):
         """Two boxes: apart, touching, one through the other; and a triangle folded onto its neighbour."""

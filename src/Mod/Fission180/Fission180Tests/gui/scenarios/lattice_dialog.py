@@ -8,6 +8,8 @@ B  Its volume is what the asked solidity makes it: skin 1 mm, 30 %: 6000 - 28 x 
    3177.6 mm3.
 C  Double-click on the step: the values are back; another cell; Cancel leaves the step as it was; again
    with OK it changes. Undo and Redo.
+I  Looked into: INSPECT > Section Analysis, a click on the XZ square, 10 mm typed: the cut lattice shows,
+   filled in (300 - 224 x 0.7 = 143 mm2 on the average of all such cuts).
 D  Between two faces, both clicked on the block while the dialog is open. Then with the top face open
    (clicked too), and with no skin at all: volumes by hand.
 E  A bigger one stopped by Esc in its progress window: the dialog says so and stays, the block shows.
@@ -216,12 +218,65 @@ def c_undo():
     h.check("C: redo", made.CellShape == "Octet" and abs(m.volume(made) - s["octet"]) < 1e-3,
             m.volume(made))
     bs.undo()
-    bs.timeline_double_click(made)
+    h.ribbon("Section Analysis")
 
 
-c_undo.done = ready
-c_undo.done_what = "the dialog for editing"
+c_undo.done = lambda: section_panel() is not None
+c_undo.done_what = "the Section Analysis dialog"
 c_undo.timeout_s = 90
+
+
+# -- I: looked into -----------------------------------------------------------------------------
+def section_panel():
+    from fission180 import section_ui, taskui
+
+    p = taskui.current()
+    return p if isinstance(p, section_ui.SectionPanel) else None
+
+
+def i_square():
+    from Fission180Tests.gui import plane_input as pl
+
+    point = pl.square_point("XZ_Plane")
+    if h.check("I: the XZ square shows", point is not None):
+        h.click(point)
+
+
+i_square.done = lambda: bool(section_panel() and section_panel().analysis)
+i_square.done_what = "the section on the clicked square"
+
+
+def i_into():
+    p = section_panel()
+    n = p.analysis.CutPlacement.Rotation.multVec(V(0, 0, 1))
+    m.type_field(p.distance, "%g" % (10 * (1 if n.y > 0 else -1)))
+    h.caught_up(p)
+    y = p.analysis.CutPlacement.Base.y
+    h.check("I: it cuts through the middle of the block", abs(y - 10) < 1e-6, y)
+    want = 30 * 10 - 28 * 8 * 0.7
+    got = sum(face.Area for face in cut_faces(s["step"], p.analysis.CutPlacement))
+    h.check("I: the cut lattice is filled in: its area by hand", abs(got - want) < 0.12 * want, (got, want))
+    h.shot("3b-section")
+    h.task_button("Cancel")
+
+
+i_into.done = lambda: section_panel() is None
+i_into.done_what = "the section's dialog closed"
+
+
+def cut_faces(obj, placement):
+    from fission180 import section, section_mesh
+
+    shape = section_mesh.of(obj)
+    return shape.caps(placement) if hasattr(shape, "caps") else section.cut_faces(shape, placement)
+
+
+def i_back():
+    bs.timeline_double_click(s["step"])
+
+
+i_back.done = ready
+i_back.done_what = "the dialog for editing"
 
 
 # -- D: between two faces ----------------------------------------------------------------------
@@ -460,7 +515,7 @@ def end():
 
 h.run(
     "lattice_dialog",
-    [setup, a_open, a_pick, a_values, b_made, c_cancel, c_again, c_thickness, c_undo, d_faces, d_end,
+    [setup, a_open, a_pick, a_values, b_made, c_cancel, c_again, c_thickness, c_undo, i_square, i_into, i_back, d_faces, d_end,
      d_made, d_open, d_opened, d_bare, d_bared, e_open, e_stop, e_stopped, e_nothing,
      g_open, g_fill, g_made, end],
     paced_by="state",

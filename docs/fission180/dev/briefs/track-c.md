@@ -48,7 +48,8 @@ filled), that Cross is three struts along the axes and X-Cell the four diagonals
    comes to cross; if two points would still fall together in a file, the whole is done again with the grid moved a little.
 6. A closed hollow (Shell with no face picked) is filled the same way: the hollow's own surface takes the place of the
    body's faces in point 4, and the wall Shell made stays untouched.
-7. While the dialog is open the lattice alone is shown, on a coarse grid, inside the see-through body.
+7. While the dialog is open the lattice alone is shown, on a coarse grid, inside the see-through body. Of a big one
+   (more than 400,000 triangles) only a slice through the middle, one cell thick, so that it stays quick.
 
 No new library.
 

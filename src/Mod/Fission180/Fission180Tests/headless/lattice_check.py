@@ -299,6 +299,57 @@ def check_values():
         App.closeDocument(doc.Name)
 
 
+def check_unclean():
+    """FreeCAD's mesher does not always give clean triangles (faces that meet at a very flat angle): here
+    one that leaves a gap, one whose triangles cross at Low, and one that leaves a gap too big to close."""
+    doc = App.newDocument("Unclean")
+    real = mesh.tessellate_shape
+    try:
+        ball = Part.makeSphere(12)
+        body = solid(doc, ball)
+        asked = []
+
+        def gap(shape, *values):
+            asked.append(values)
+            m, groups = real(shape, *values)
+            m.removeFacets([5, 6])
+            return m, [g for i, g in enumerate(groups) if i not in (5, 6)]
+
+        def crossed(shape, *values):
+            asked.append(values)
+            m, groups = real(shape, *values)
+            if len(asked) == 1:  # a point pushed through the other side
+                points, facets = mesh._arrays(m)
+                points = points.copy()
+                points[facets[40][0]] *= -1.02
+                m = mesh.from_topology(points, facets)
+            return m, groups
+
+        def torn(shape, *values):
+            m, groups = real(shape, *values)
+            some = [i for i, f in enumerate(m.Facets) if f.Points[0][2] > 4]
+            m.removeFacets(some)
+            return m, groups[: m.CountFacets]
+
+        mesh.tessellate_shape = gap
+        step = fill(doc, body, CellSize=6, Solidity=30, SkinOn=lattice.BARE)
+        _print(not mesh.problem(step) and clean(step) and {v[0] for v in asked} == {0.127},
+               "a gap the mesher left is closed: %s" % (mesh.problem(step) or step.StepInfo))
+        del asked[:]
+        mesh.tessellate_shape = crossed
+        step.Solidity = 31
+        doc.recompute()
+        _print(not mesh.problem(step) and clean(step) and len(asked) == 2 and asked[1][0] < asked[0][0],
+               "triangles that cross: finer ones are taken: %s" % (mesh.problem(step) or asked))
+        mesh.tessellate_shape = torn
+        step.Solidity = 32
+        doc.recompute()
+        _print("leaves gaps" in (mesh.problem(step) or ""), "half of it missing: refused: %s" % mesh.problem(step))
+    finally:
+        mesh.tessellate_shape = real
+        App.closeDocument(doc.Name)
+
+
 def check_open():
     """No skin, and a skin with open faces: a block of 24 x 20 x 16 and the dome."""
     folder = tempfile.mkdtemp(prefix="fission180-lattice-")
@@ -730,6 +781,7 @@ def check_after():
 
 CASES = {
     "print": check_print, "follow": check_follow, "places": check_places, "values": check_values,
+    "unclean": check_unclean,
     "open": check_open, "hollow": check_hollow, "grade": check_grade, "after": check_after,
     "inches": check_inches,
     "ai": check_ai,

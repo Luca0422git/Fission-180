@@ -10,7 +10,9 @@ component that moves takes it along, and a body that grows gets more of the same
 
 import math
 
-from . import bodies, lattice_core as core
+import numpy as np
+
+from . import bodies, lattice_core as core, lattice_cut_core as cut_core, log
 from .lattice_core import LatticeError
 from .mesh_core import MeshError
 
@@ -110,8 +112,53 @@ def _skin(obj):
     shape = bodies.global_shape(source, copy=False)
     if shape.isNull() or not shape.Solids:
         raise MeshError("%s has no solid to put a lattice in." % source.Label)
-    level = "Low" if is_draft(obj) else obj.Refinement
-    return mesh.tessellate_shape(shape, *export.REFINEMENT[level]) + (shape,)
+    if is_draft(obj):
+        return _tessellated(shape, "Low", False) + (shape,)
+    return _tessellated(shape, obj.Refinement) + (shape,)
+
+
+MANY = 100000  # triangles: a body of more is not looked over for triangles that cross
+
+
+def _tessellated(shape, level, look_over=True):
+    """The solid's triangles, and which of its faces each is of. Where faces meet at a very flat angle,
+    FreeCAD's mesher can leave a gap or let triangles cross: then the finer ones, or the gap closed."""
+    from . import export, mesh, mesh_core
+
+    levels, best = list(export.REFINEMENT), None
+    for name in levels[levels.index(level) :]:
+        found, groups = mesh.tessellate_shape(shape, *export.REFINEMENT[name])
+        points, faces = mesh._arrays(found)
+        loops = mesh_core.boundary_loops(faces)
+        if loops:
+            try:
+                new = [three for loop in loops for three in mesh_core.fill_loop(points, loop)]
+            except MeshError:
+                continue
+            found = mesh.from_topology(points, np.vstack([faces, np.array(new, dtype=np.int64)]))
+            groups = list(groups) + [-1] * len(new)
+            slack = 3.0 * shape.Area * export.REFINEMENT[name][0]
+            if len(groups) != found.CountFacets or not mesh.is_closed(found) or (
+                    abs(found.Volume - shape.Volume) > min(slack, 0.01 * shape.Volume)):
+                continue
+            points, faces = mesh._arrays(found)
+        crossed = 0 if not look_over or len(faces) > MANY else len(cut_core.crossing_corners(points, faces))
+        if best is None or crossed < best[0]:
+            best = crossed, found, groups
+        if not crossed:
+            break
+    if best is None:
+        raise MeshError(NOT_CLOSED)
+    if best[0] or name != level or loops:
+        log("lattice: FreeCAD's triangles of the body were not clean at %s: taken from %s, %d gaps closed, "
+            "%d corners cross" % (level, name, len(loops), best[0]))
+    return best[1:]
+
+
+CROSSED = ("The body's own triangles cross each other somewhere, so the lattice cannot be cut off at its faces. "
+           "Choose Skin: All Faces, or repair the body first (a mesh body: MESH > Repair).")
+NOT_CLOSED = ("FreeCAD leaves gaps in this body when it makes triangles of it, so it has no inside to fill. That "
+              "comes from faces that meet at a very flat angle: change the body a little there.")
 
 
 def fills_hollow(obj):
@@ -154,8 +201,6 @@ def hollow_volume(body):
 
 def _skinned(obj, groups, solid):
     """Which of the triangles have a wall behind them; None: all of them."""
-    import numpy as np
-
     if obj.SkinOn != OPEN:
         return None
     if solid is None:
@@ -228,8 +273,6 @@ def cell_size(obj):
 
 def pattern_of(obj):
     """The cells in the component's coordinates: a corner of one at its origin, unless moved."""
-    import numpy as np
-
     return core.Pattern(
         obj.CellShape,
         cell_size(obj),
@@ -241,8 +284,6 @@ def pattern_of(obj):
 
 def turned(x, y, z):
     """Turned about X, then about Y, then about Z (degrees), as a 3 x 3 rotation."""
-    import numpy as np
-
     out = np.eye(3)
     for axis, angle in enumerate((x, y, z)):
         i, j = (axis + 1) % 3, (axis + 2) % 3
@@ -289,8 +330,6 @@ def density_of(obj, points, faces, inverse=None):
 
 def face_triangles(links, inverse=None):
     """(points, faces) of linked faces, in the component's coordinates; None: there are none."""
-    import numpy as np
-
     points, faces, count = [], [], 0
     for shape in _faces(links):
         if shape is None:
@@ -431,7 +470,13 @@ def _compute(obj):
         return core.make(points, faces, pattern, density, wall, refinement, thickness, report,
                          skinned, look)
 
-    points, faces, facts = mesh.aside(work)
+    body = points, faces
+    try:
+        points, faces, facts = mesh.aside(work)
+    except LatticeError as exc:
+        if str(exc) == cut_core.NOT_CLEAN and len(cut_core.crossing_corners(*body)):
+            raise MeshError(CROSSED) from None
+        raise
     result = mesh.from_topology(points, faces)
     if result.CountFacets != len(faces):
         raise MeshError("The lattice's triangles could not all be kept: try another refinement.")
