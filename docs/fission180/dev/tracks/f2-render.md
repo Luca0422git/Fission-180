@@ -17,7 +17,7 @@ First the two steps of [f.md](f.md): a quick update of this branch, and the rend
 
 ## What is new, and the proof
 
-Measured with the real renderer in FreeCAD 1.1.4 on Linux (`headless/render2_check.py`, 75 checks; four window scenarios with real input:
+Measured with the real renderer in FreeCAD 1.1.4 on Linux (`headless/render2_check.py`, 77 checks; four window scenarios with real input:
 `render_canvas`, `render_light`, `render_turntable`, `render_changes`). "By the formula" means a number known without our code.
 
 | What | The proof |

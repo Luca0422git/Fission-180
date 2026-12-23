@@ -547,11 +547,17 @@ def around():
             raise images.PictureError("packed in a way not read here")
         return real(path)
 
+    asked, command = [], render.core.command
+    render.core.command = lambda *a, **k: asked.append(command(*a, **k)) or asked[-1]
     images.read_exr = once
+    odd = os.path.join(folder, "M\u00fcller")
+    os.mkdir(odd)
     try:
-        other = render.read_picture(files["exr"], folder)[0]
+        other = render.read_picture(files["exr"], odd)[0]
     finally:
-        images.read_exr = real
+        images.read_exr, render.core.command = real, command
+    # (on Windows the renderer reads a folder with an umlaut wrongly: it must not be told one)
+    say(len(asked) == 1 and not [word for word in asked[0][1:] if os.sep in word], "the renderer is given names without folders", asked[0][1:])
     other = real(other)[..., :3]
     small = [render.core.images.np.asarray(_shrunk(m, 32)) for m in (other, maps["exr"])]
     if first.OUT:
@@ -808,6 +814,10 @@ def cut():
             live.design_changed()
             _until(live, lambda: not live.stale and live.paths > 0)
             wide[what] = float((live.light[80, :, 3] > 0.5).sum()) * 40.0 / 160
+        beside = os.path.join(first._folder(), "beside_live.png")
+        job = render.Job(doc, {"path": beside, "width": 64, "height": 64, "quality": "draft", "camera": camera, "scene": scene})
+        job.wait(60)
+        say(job.state == "done" and not live.finished, "Render makes a file while the picture in the 3D view is there", job.message)
         live.close()
     finally:
         render.shown_cuts = real
