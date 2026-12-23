@@ -726,11 +726,18 @@ def e_greyed():
     st = state()
     h.check("E Components is greyed", st.get("fan_enabled", {}).get("Components") is False, st.get("fan_enabled"))
     i = st["fan"].index("Components")
+    from fission180 import commands
+
+    commands.tell("before the greyed click")
     laser_click(palette().spot(("item", group_index("SELECT"), i)))
     tick()
 
 
 def e_nothing():
+    from fission180 import commands
+
+    said = commands._TOLD["msg"] or ""
+    h.check("E the greyed tool says why", said.startswith("Components is not part of"), said)
     h.check("E nothing ran", len(s["runs"]) == s["runs_before"], s["runs"][s["runs_before"]:])
     h.check("E no dialog", not Gui.Control.activeDialog())
     h.check("E the palette stays open", ctx().open_panel.name == "y" and state().get("palette_shown"))
