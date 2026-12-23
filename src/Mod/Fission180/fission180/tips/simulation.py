@@ -49,6 +49,8 @@ TIPS = {
         ],
         "tips": [
             "A body without a physical material gets one in DESIGN > Physical Material.",
+            "3D-printed takes its infill, walls and layers into account: an estimate. Brown lines on the "
+            "part show the layers.",
         ],
         "picture": "sim_study_materials.png",
     },

@@ -364,8 +364,8 @@ def first_mode(rows):
 LIMITS_OF = {
     "modal": (
         "Linear vibration: small movements, no damping, the material stays elastic and the same in "
-        "every direction (3D-printed parts are not). The shapes have no size: only the frequencies "
-        "are numbers. Results are a guide, not a guarantee."
+        "every direction (for a print tick 3D-printed in Study Materials). The shapes have no size: "
+        "only the frequencies are numbers. Results are a guide, not a guarantee."
     ),
     "buckling": (
         "Linear buckling: a perfectly straight, elastic model whose loads grow together. Real parts "
@@ -380,7 +380,7 @@ LIMITS_OF = {
     "thermal_stress": (
         "Steady temperatures and linear static stress: small deflections, the material stays "
         "elastic, its values do not change with temperature and are the same in every direction "
-        "(3D-printed parts are not). Results are a guide, not a guarantee."
+        "(for a print tick 3D-printed in Study Materials). Results are a guide, not a guarantee."
     ),
 }
 USUAL_MARGIN = 3.0  # load factor: a usual margin against buckling

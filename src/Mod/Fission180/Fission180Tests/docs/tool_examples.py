@@ -1300,6 +1300,12 @@ EXAMPLES = [
         "note": "the study in aluminium (the design stays steel)",
     },
     {
+        "tool": "set_study_material",
+        "setup": "sim_study",
+        "args": {"body": "Extrude1", "material": "petg", "printed": {"infill": 30, "walls": 4}},
+        "note": "printed in PETG with 30 % infill and 4 walls: an estimate",
+    },
+    {
         "tool": "study_settings",
         "setup": "sim_study",
         "args": {"mesh_size": 5, "gravity": True},

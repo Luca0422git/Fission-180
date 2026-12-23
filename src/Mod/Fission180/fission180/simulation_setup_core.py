@@ -54,8 +54,8 @@ STUDY_TEXT = {
 }
 LIMITS = (
     "Static Stress here is linear: small movements, the material stays elastic and is the same "
-    "in every direction (3D-printed parts are not), loads do not change. Treat the results as a "
-    "guide, not a guarantee."
+    "in every direction (for a print tick 3D-printed in Study Materials), loads do not change. "
+    "Treat the results as a guide, not a guarantee."
 )
 
 

@@ -771,3 +771,46 @@ reading of the solver's result file and the check of the curved elements; the wo
 document is split in turns of at most about 3 s, so a timer keeps ticking. (The 84 s: FreeCAD
 searched the mesh by geometry for the nodes of each picked face; Fission 180 reads them from Gmsh's
 groups. The 10 minutes: the scaffold read the whole displacement list once per node.)
+
+## 3D-printed bodies
+
+(track/e2-simulation, 2026-12-23. **(Fission 180)**: Fusion has no such row.) Rules and numbers
+`simulation_print_core.py`, solve `simulation_print.py`, window `simulation_print_ui.py`.
+
+- **Study Materials**, under the table, for the chosen body: 3D-printed (an estimate), Infill, Walls and their width, Top and
+  Bottom layers and their height, Up on the Printer (X, Y, Z; the AI also a slanted one). Print settings are in mm in every
+  design, as in slicers. Brown outlines on the body show how the layers lie, an arrow what was up.
+- **Solve**: each element is a mix of solid print (what lies within the walls or top layers of the surface) and
+  infill, softer across the layers than along them; its weight and heat follow. All five study types.
+- **Safety factor**: the lower of two: the plastic itself (von Mises, or 1st principal with Ultimate), and the layers coming apart
+  (pull across and shear along them, against the strength across). Vibration and buckling compare with the weaker one.
+- **Said everywhere**: the legend, Results Details, the report, the AI's answers: ESTIMATE. Metals get a warning.
+- **AI**: `set_study_material` printed.
+
+The numbers, all for FDM prints:
+
+| What | Value | From |
+|---|---|---|
+| Stiffness of a full print along its layers | 0.7 x the material's | PLA 2.3 to 2.4 GPa (Prusament data sheet), 2.65 GPa (Materials 2025, 18, 3262) of the card's 3.64 |
+| Across them | 0.8 x that | up to 25 % between print directions (NSF PAR 10087301) |
+| Strength across the layers | PLA 0.33, PETG 0.38, ABS 0.35, nylon 0.47, others 0.33 x along | 17 of 51 and 18 of 47 MPa (Prusament); CNC Kitchen; PA6-CF |
+| Infill of density r: stiffness | 0.651 r^1.74 | PLA gyroid, Biomimetics 11, 774 |
+| Infill: strength | 0.3 r^1.5 | Gibson and Ashby, Cellular Solids |
+
+**How they were read**: the sandbox could not open the papers' own pages; the values come from what search results quoted from
+them. Someone with a browser should check them once against the originals.
+
+Proof (`headless/sim_print_check.py`):
+
+| Case | Expected | Fission 180 | Off |
+|---|---|---|---|
+| Full print pulled along, across, at 45 degrees to its layers (MPa) | 2548, 2038, 2067 | 2548, 2038, 2067 | 0.0 % |
+| **Published**: PLA at 25 % infill, its stiffness as a share of the full print's (Materials 2025, 18, 3262) | 0.471 measured | 0.505 | +7 % |
+| The same, its weight | 0.60 measured | 0.606 | +1 % |
+| Hollow bar that bends, 2.6 mm of skin (box formula, mm) | 0.555 | 0.587 | +6 % |
+| The same with 1 mm of top layers, the mesh Fission 180 makes | 0.912 | 1.027 | +13 % (said) |
+| Weight held, hum, heat through infill, heat taken up, heat stress | formulas | | 0 to 0.2 % |
+
+The published test's number of walls is not known here (2 were taken). Elements larger than the walls
+smear them inwards, so a thin-walled print bends 10 to 25 % too much: automatic sizes follow the walls up to 40,000 elements,
+and a note says how far off it can be. The colours of the safety factor are grainy by about 10 % for the same reason.

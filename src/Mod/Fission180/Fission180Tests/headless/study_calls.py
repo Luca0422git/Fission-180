@@ -124,6 +124,15 @@ def _shape(answer, run):
     return _off("how far the end moves in its shape", 1.0, values["mode"], 0.01)
 
 
+def _printed(answer, run):
+    """Pulled across its layers: 0.7 and 0.8 of the plastic's stiffness, a third of its strength."""
+    data, props = _numbers(answer), _props(run)["printed"]["solid"]
+    stress = 400.0 / (WIDTH * HEIGHT)
+    grow = stress * LENGTH / (0.56 * props["youngs_mpa"])
+    problem = _off("how far a print stretches", grow, data["results"]["dx"]["max"], 0.03)
+    return problem or None if "ESTIMATE" in str(data) else "not said to be an estimate"
+
+
 FOOT = [{"face": {"normal": [-1, 0, 0], "count": 1}}]
 NEAR_FOOT = [20, WIDTH / 2, HEIGHT / 2]
 END = [{"face": {"normal": [1, 0, 0], "count": 1}}]
@@ -300,6 +309,32 @@ SESSION = [
     },
     {"tool": "solve_study", "args": {"study": "Grown"}, "contains": ["100 °C", "von Mises"]},
     {"tool": "study_results", "args": {"study": "Grown"}, "check": _grown},
+    # -- a 3D-printed bar pulled across its layers
+    {"tool": "create_study", "args": {"type": "static_stress", "label": "Printed"}},
+    {
+        "tool": "set_study_material",
+        "args": {
+            "body": "$types_bar",
+            "material": "pla",
+            "printed": {"infill": 100, "direction": [1, 0, 0]},
+        },
+        "contains": ["estimate", "across_layers", "Prusament"],
+    },
+    {"tool": "add_constraint", "args": {"kind": "fixed", "on": FOOT}},
+    {"tool": "add_load", "args": dict(PUSH, magnitude=400, vector=[1, 0, 0])},
+    {"tool": "solve_study", "args": {"study": "Printed"}, "contains": ["ESTIMATE"]},
+    {"tool": "study_results", "args": {"study": "Printed"}, "check": _printed},
+    {
+        "tool": "set_study_material",
+        "args": {"body": "$types_bar", "printed": {"on": False}},
+        "contains": ["Done"],
+    },
+    {
+        "tool": "set_study_material",
+        "args": {"body": "$types_bar"},
+        "expect": "error",
+        "contains": ["Say what to change"],
+    },
 ]
 
 

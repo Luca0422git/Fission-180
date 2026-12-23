@@ -335,6 +335,19 @@ def _material_row(name, props, source):
     row.update({k: props[k] for k in ("conductivity", "expansion") if k in props})
     if props.get("filled"):
         row["filled_in"] = list(props["filled"])
+    printed = props.get("printed")
+    if printed:
+        from ... import simulation_print_core as print_core
+
+        row["printed"] = {k: printed[k] for k in print_core.DEFAULTS}
+        row["printed"].update(
+            solid_share=round(printed["share"], 3),
+            across_layers={"stiffness": print_core.ACROSS_STIFF, "strength": printed["across"]},
+        )
+        row["estimate"] = (
+            "The values are the body's average along its layers, from published tests of other prints; "
+            "across_layers: times these. Sources: %s." % print_core.SOURCES
+        )
     return row
 
 
@@ -345,16 +358,22 @@ def set_study_material(ctx, args):
     body = ctx.body_of(args["body"])
     if body not in sim.study_bodies(study):
         raise UserError("%s is not in %s." % (body.Label, study.Label))
-    key = args["material"]
-    if key == "same_as_model":
-        key = None
-    else:
+    key, printed = args.get("material"), args.get("printed")
+    if key is None and printed is None and not args.get("safety_basis"):
+        raise UserError("Say what to change: material, printed or safety_basis.")
+    if key not in (None, "same_as_model"):
         from .assemble_actions import material_key
 
         key = material_key(key)
 
     def work():
-        sim.set_study_material(study, body, key)
+        from ... import simulation_print
+
+        if key is not None:
+            sim.set_study_material(study, body, None if key == "same_as_model" else key)
+        if printed is not None:
+            opts = {k: v for k, v in printed.items() if k != "on"}
+            simulation_print.set_options(study, body, opts if printed.get("on", True) else None)
         if args.get("safety_basis"):
             sim.set_body_basis(study, body, args["safety_basis"])
 

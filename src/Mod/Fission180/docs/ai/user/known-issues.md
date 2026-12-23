@@ -38,6 +38,9 @@ time you start it, but treat that as a safety net, not a plan.
   faces that glow (Radiation) do it to their surroundings, not to each other. A buckling factor is that
   of a perfectly straight part: real ones give way earlier, so 3 or more is a usual margin. Many modes
   (50 and more) of a small part take minutes.
+- **3D-printed bodies in a study are an estimate** (Study Materials > 3D-printed): the infill's pattern and the
+  printer's quality are not known, the numbers come from published tests of other prints, and a print with
+  walls thinner than the mesh's elements bends 10 to 25 % too much (a note says so).
 - **Static Stress**: a study can hold several load cases
   (right-click a Load Case in the browser: New Load Case), each with its own gravity. Bodies
   that touch are glued (Bonded) unless you pick

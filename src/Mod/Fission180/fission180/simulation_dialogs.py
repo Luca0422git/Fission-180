@@ -16,6 +16,8 @@ import FreeCADGui as Gui
 from . import bodies, log, ui_icon, warn
 from . import transactions
 from . import simulation_core as core
+from . import simulation_print, simulation_print_ui
+from . import simulation_print_core as print_core
 from . import simulation_setup_core as score
 from . import simulation_studies_core as rules
 from .compat import QtCore, QtWidgets
@@ -1031,6 +1033,7 @@ def _props_text(name, props, basis, units=None, kind="static_stress"):
             "No %s strength: the safety factor cannot be shown for this body."
             % ("yield" if basis == "yield" else "ultimate tensile")
         )
+    lines += simulation_print_ui.words(props)
     return "\n".join(lines)
 
 
@@ -1147,7 +1150,10 @@ class MaterialsPanel(_SimPanel):
         else:
             self.basis.setParent(self.form)
             self.basis.hide()
-        self.props = QtWidgets.QLabel()
+        self.prints = simulation_print_ui.PrintRows(
+            self.layout, study, self.bodies, lambda: self._show_props(self._row())
+        )
+        self.props = simulation_print_ui.TallLabel()
         self.props.setObjectName("Fission180SimMaterialProps")
         self.props.setWordWrap(True)
         self.props.setTextInteractionFlags(QtCore.Qt.TextSelectableByMouse)
@@ -1203,12 +1209,19 @@ class MaterialsPanel(_SimPanel):
             body = self.bodies[row]
             key = self._key(row)
             sim = _sim()
+            if self.prints.name != body.Name:
+                self.prints.show(body)
             if key:
                 from . import material
 
                 name, props = sim.card(material.material_of(material.entry(key)))
             else:
                 name, props = sim.model_material(body)
+            opts = self.prints.opts(body)
+            if opts:
+                share = simulation_print.rough_share(body, opts)
+                name, props = print_core.effective(name, props, opts, share)
+            self._show_layers()
             text = _props_text(
                 sim.material_label(name),
                 props,
@@ -1223,6 +1236,22 @@ class MaterialsPanel(_SimPanel):
             self.props.setText("")
             warn("study materials: %s" % exc)
 
+    def cleanup(self):
+        try:
+            from . import simulation_glyphs
+
+            simulation_glyphs.clear_preview()
+        except Exception as exc:
+            warn("study materials: %s" % exc)
+        super().cleanup()
+
+    def _show_layers(self):
+        """The layers of the printed bodies, drawn on them as the dialog has them now."""
+        from . import simulation_glyphs
+
+        rows = [(b, self.prints.opts(b)) for b, t in zip(self.bodies, self.ticks) if t.isChecked()]
+        simulation_glyphs.preview_layers(self.doc, [row for row in rows if row[1]])
+
     def apply(self):
         if not bodies.alive(self.study):
             return "The study is gone (undone or deleted)."
@@ -1232,6 +1261,8 @@ class MaterialsPanel(_SimPanel):
         sim = _sim()
         for body, combo in zip(self.bodies, self.combos):
             sim.set_study_material(self.study, body, combo.currentData())
+            if self.prints.opts(body) != simulation_print.options(self.study, body):
+                simulation_print.set_options(self.study, body, self.prints.opts(body))
         every = {b.Name for b in sim.design_bodies(self.doc)}
         names = {b.Name for b in ticked}
         current = list(getattr(self.study, "SimBodies", None) or [])

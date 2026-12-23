@@ -22,6 +22,15 @@ def options(study, body, data=None):
     return print_core.options((data.get(KEY) or {}).get(body.Name))
 
 
+def printed_bodies(study):
+    """[(body, settings)] of the printed bodies that are in the study."""
+    data = _sim().study_data(study)
+    if not data.get(KEY):
+        return []
+    rows = [(body, options(study, body, data)) for body in _sim().study_bodies(study)]
+    return [row for row in rows if row[1]]
+
+
 def set_options(study, body, opts):
     """Make a body 3D-printed in this study (a partial dict changes its settings), None: not."""
     sim = _sim()

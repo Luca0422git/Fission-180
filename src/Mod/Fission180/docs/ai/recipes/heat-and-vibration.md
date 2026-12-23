@@ -178,6 +178,26 @@ only when the load pulls the other way. Keep it at 3 or more: real parts are nev
 ]
 ```
 
+## 6. The same bar, 3D-printed
+
+A print is hollow inside, softer than its plastic, and comes apart between its layers at about a third
+of its strength. `printed` takes that into account from published tests of other prints. It is an
+estimate: tell the user so, and advise a test piece. `direction` is what was up on the printer.
+
+```json fission180-calls
+[
+  {"tool": "create_study", "args": {"type": "static_stress", "label": "Printed"}},
+  {"tool": "set_study_material", "args": {"body": "Body1", "material": "pla",
+    "printed": {"infill": 20, "walls": 3, "direction": [1, 0, 0]}},
+   "expect": {"contains": ["estimate", "across_layers"]}},
+  {"tool": "add_constraint", "args": {"kind": "fixed",
+    "on": [{"face": {"normal": [-1, 0, 0], "count": 1}}]}},
+  {"tool": "add_load", "args": {"kind": "force", "magnitude": 20, "direction": "vector", "vector": [1, 0, 0],
+    "on": [{"face": {"normal": [1, 0, 0], "count": 1}}]}},
+  {"tool": "solve_study", "args": {"study": "Printed"}, "expect": {"contains": ["ESTIMATE"]}}
+]
+```
+
 ## Variations
 
 - **Which cooler is enough?** `create_study {"copy_of": "Warm", "label": "With a fan"}`, then

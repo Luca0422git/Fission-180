@@ -51,6 +51,9 @@ class SimStudies(unittest.TestCase):
     def test_shaking_and_a_tightened_wire(self):
         self._check("sim_shake_check", "shake", 5)
 
+    def test_printed_bodies(self):
+        self._check("sim_print_check", "print", 6)
+
     def test_heat_over_time(self):
         self._check("sim_time_check", "time", 7)
 

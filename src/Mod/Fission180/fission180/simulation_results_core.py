@@ -600,8 +600,8 @@ def short_verdict(min_safety, lower, upper, doubt=""):
 
 LIMITS = (
     "Linear static stress: small deflections, the material stays elastic and the same in every "
-    "direction (3D-printed parts are not), loads do not change. Results are a guide, not a "
-    "guarantee."
+    "direction (for a print tick 3D-printed in Study Materials), loads do not change. Results are "
+    "a guide, not a guarantee."
 )
 
 

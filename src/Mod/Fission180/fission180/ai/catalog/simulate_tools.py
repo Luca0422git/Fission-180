@@ -235,8 +235,8 @@ define(
     "used up). copy_of: a study to copy (the browser's Clone Study: its bodies, settings, "
     "materials, constraints, loads and mesh controls, no results; its type too), to try another "
     "material or load side by side. Answers the study's id. Linear static only: small deflections, "
-    "materials that stay elastic and isotropic (3D-printed parts are not); results are a "
-    "guide.",
+    "materials that stay elastic and isotropic (set_study_material printed estimates a 3D "
+    "print); results are a guide.",
     schema(
         {
             "type": enum(STUDY_KINDS, "what it finds out", default="static_stress"),
@@ -516,7 +516,11 @@ define(
     "the body's physical material. safety_basis: what this body's safety factor "
     "divides (study_settings sets it for every body; yield: yield strength / von Mises, Fusion's default; ultimate: ultimate "
     "tensile strength / 1st principal stress, or the 3rd where the part is pushed together "
-    "harder than pulled). Answers the values the study uses (E, "
+    "harder than pulled). printed: the body is 3D-printed (FDM) in this study: infill %, walls, line_width "
+    "mm, layers (solid ones on top and as many below), layer_height mm, direction (what was up on the "
+    "printer; a print is weakest pulled along it); what is left out stays as it was, or 20 %, 3 of "
+    "0.45 mm, 5 of 0.2 mm, Z; {on: false}: solid again. Its stiffness, strength and weight are then an "
+    "ESTIMATE from published tests: say so. Answers the values the study uses (E, "
     "Poisson's ratio, density, yield and ultimate strength; for a thermal study conductivity "
     "and expansion). " + STUDY_HELP,
     schema(
@@ -525,14 +529,30 @@ define(
             "body": string("the body (or a step in it)"),
             "material": string("a material key, or same_as_model"),
             "safety_basis": enum(("yield", "ultimate"), "what the safety factor divides"),
+            "printed": kit.obj(
+                {
+                    "on": boolean("false: solid again"),
+                    "infill": number("%", minimum=0, maximum=100),
+                    "walls": kit.integer("walls round each layer", minimum=0, maximum=100),
+                    "line_width": number("mm", above=0, maximum=5),
+                    "layers": kit.integer("solid ones on top, and below", minimum=0, maximum=1000),
+                    "layer_height": number("mm", above=0, maximum=5),
+                    "direction": kit.vector3("up on the printer [x, y, z]"),
+                },
+                description="3D-printed, with these settings ({}: the usual ones)",
+            ),
         },
-        required=("body", "material"),
+        required=("body",),
     ),
     id_base="StudyMaterial",
     title_fn=lambda a: "AI: Study material",
     examples=[
         example({"body": "Body", "material": "aluminium_6061"}, "this study in aluminium 6061"),
         example({"body": "Body", "material": "same_as_model"}, "back to the body's material"),
+        example(
+            {"body": "Body", "material": "petg", "printed": {"infill": 30, "walls": 4}},
+            "printed in PETG, 30 % infill, 4 walls",
+        ),
     ],
 )
 
