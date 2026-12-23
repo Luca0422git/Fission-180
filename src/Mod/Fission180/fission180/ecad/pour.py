@@ -275,6 +275,9 @@ class _Job:
                 for polygon in self.spokes(zone, layer, parts, shapes, half):
                     poly._add_polygon(edges, polygon, 1)
         made = poly._made(edges, lambda winding: winding > 0)
+        if zone.fill == "hatch" and made:
+            self.check()
+            made = self.hatched(zone, layer, made)
         for there in joined:  # of the same net: only what the other one leaves
             if made and not geom._boxes_apart(poly.bounds(made), poly.bounds(there), 0):
                 made = poly.difference(made, there)
@@ -283,6 +286,48 @@ class _Job:
     def clearance(self, zone, one):
         own = netrules.own_clearance(one.thing, one.owner) if one.kind == "pad" else None
         return self.net_rules.clearance(zone.net, one.net, None, own, zone.clearance)
+
+    # ---- the hatch
+    def hatched(self, zone, layer, made):
+        """The filled polygons with the pattern's holes in them: a grid of lines, a border as wide as a line along every
+        edge, and copper round the net's own pads and vias."""
+        line, gap, turn, level, amount, least = hatch_of(zone)
+        if gap <= 0:
+            return made
+        c, s = place.cos_sin(turn)
+        corners = [p for polygon in self.outline(zone) for p in polygon[0]]
+        us = [x * c - y * s for x, y in corners]  # (counter-clockwise on the screen, y down)
+        vs = [x * s + y * c for x, y in corners]
+        step, half = line + gap, _half(zone)
+        first_u, first_v = min(us) + half - line, min(vs) + half - line
+        inner = [geom.area(polygon) for polygon in poly.offset(made, -line, self.error, outside=False)]
+        if not inner:
+            return made
+        room = poly.bounds([[one.points] for one in inner])
+        cut = min(max(amount, 0.0), 0.5) * gap if level else 0
+        ring = [(0, 0), (gap, 0), (gap, gap), (0, gap)]
+        if cut >= 1:
+            ring = _corner(ring, "chamfer" if level == 1 else "fillet", cut, self.error)
+        own = [one for one in self.items.near(layer, room, line)
+               if one.net == zone.net and zone.net and (one.kind == "via" or (
+                   one.kind == "pad" and connection(zone, one) != "none"))]
+        around = [geom.polygon(one.shape.grown(line), self.error) for one in own]
+        partly = []
+        for a in range(int((max(us) - first_u) // step) + 1):
+            for b in range(int((max(vs) - first_v) // step) + 1):
+                u, v = first_u + a * step, first_v + b * step
+                hole = [(round((u + p) * c + (v + q) * s), round((v + q) * c - (u + p) * s)) for p, q in ring]
+                shape = Shape(hole, 0, True)
+                if geom._boxes_apart(shape.bounds, room, 0):
+                    continue
+                partly.append([hole])
+        self.check()
+        holes = poly.intersection(partly, [[list(one.points)] + [list(h) for h in one.holes] for one in inner])
+        if around:
+            holes = poly.difference(holes, around)
+        limit = max(least * gap * gap, (2 * half) ** 2 / 4)
+        whole = [one for one in holes if poly.area([one]) >= limit]
+        return poly.difference(made, whole) if whole else made
 
     # ---- spokes
     def spokes(self, zone, layer, parts, thin, half):
@@ -300,6 +345,8 @@ class _Job:
         voids = [geom.polygon(one.shape.grown(gap), self.error)[0] for one in parts]
         x0, y0 = place.apply(matrix, pad.offset_x, pad.offset_y)
         a, b, c, d, _, _ = matrix
+        hole = items.hole_shape(pad, matrix)
+        hole = hole and geom.polygon(hole, self.error)[0]
         out = []
         for quarter in range(4):
             angle = math.radians(turn + 90 * quarter)
@@ -317,7 +364,9 @@ class _Job:
             ):  # neither copper nor the next pad of the net
                 continue
             nx, ny = -uy * width / 2, ux * width / 2
-            ring = [(round(x0 + nx), round(y0 + ny)), (round(x0 - nx), round(y0 - ny)),
+            near = _leaves(hole, x0, y0, ux, uy, width / 2) if hole else 0  # (none across the hole)
+            sx, sy = x0 + ux * near, y0 + uy * near
+            ring = [(round(sx + nx), round(sy + ny)), (round(sx - nx), round(sy - ny)),
                     (round(ex - nx), round(ey - ny)), (round(ex + nx), round(ey + ny))]
             out += self._free(zone, layer, [ring], pad, (ex, ey))
         return out
@@ -414,6 +463,27 @@ class _Job:
                     joined[root(key1)] = root(key2)
         good = {root(uid) for uid in pads}
         return {key for key in joined if root(key) in good}
+
+
+def hatch_of(zone):
+    """(line width, gap, turn in degrees, smoothing level 0 to 3, smoothing as a part of the gap, smallest hole as a part
+    of a whole one) of a hatched zone."""
+    from .units import MM
+
+    def number(name, otherwise):
+        value = zone.hatch.get(name, zone.hatch.get("hatch_" + name, otherwise))
+        try:
+            return float(value)
+        except (TypeError, ValueError):
+            return otherwise
+
+    def size(name, otherwise):  # whole nanometres, or a file's millimetres
+        value = number(name, otherwise)
+        return int(round(value * MM if 0 < value < 1000 else value))
+
+    line = max(size("thickness", 1 * MM), zone.min_width)
+    return (line, size("gap", 1_500_000), number("orientation", 0.0), int(number("smoothing_level", 0)),
+            number("smoothing_value", 0.1), number("min_hole_area", 0.3))
 
 
 def connection(zone, item):
