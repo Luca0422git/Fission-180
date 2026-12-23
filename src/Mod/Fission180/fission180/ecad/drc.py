@@ -1219,41 +1219,94 @@ def spokes(pad, fill, gap):
     return (crossings + 1) // 2
 
 
+def _right_way(polygon):
+    """The polygon as a Shape whose rings all have the copper on the same hand."""
+    rings = [ring if (poly.ring_area(ring) > 0) == (not number) else ring[::-1] for number, ring in enumerate(polygon)]
+    return Shape(rings[0], 0, True, rings[1:])
+
+
+def _cells_of(edge, size, more):
+    """The squares of a grid that an edge comes within `more` of (and a few beside them)."""
+    ax, ay, bx, by = edge
+    if abs(by - ay) > abs(bx - ax):
+        return [(x, y) for y, x in _cells_of((ay, ax, by, bx), size, more)]
+    if ax > bx:
+        ax, ay, bx, by = bx, by, ax, ay
+    slope = (by - ay) / (bx - ax) if bx != ax else 0
+    out = []
+    for column in range((ax - more) // size, (bx + more) // size + 1):
+        y1 = ay + slope * (max(column * size - more, ax) - ax)
+        y2 = ay + slope * (min((column + 1) * size + more, bx) - ax)
+        if y1 > y2:
+            y1, y2 = y2, y1
+        out += [(column, row) for row in range(int((y1 - more) // size), int((y2 + more) // size) + 1)]
+    return out
+
+
+def facing(shape, limit):
+    """[(width, (x, y))]: where two sides of a _right_way() shape face each other across less than `limit` of copper."""
+    out, edges, cells = [], shape.edges, {}
+    size = 2 * limit
+    for number, edge in enumerate(edges):
+        for key in _cells_of(edge, size, 0):
+            cells.setdefault(key, []).append(number)
+    for number, one in enumerate(edges):
+        ax, ay, bx, by = one
+        ux, uy = bx - ax, by - ay
+        uu = ux * ux + uy * uy
+        seen = set()
+        for key in _cells_of(one, size, limit):
+            seen.update(cells.get(key, ()))
+        for other in seen:
+            if other <= number:
+                continue
+            two = edges[other]
+            cx, cy, dx, dy = two
+            vx, vy = dx - cx, dy - cy
+            along = ux * vx + uy * vy
+            if along >= 0 or along * along < 0.1 * uu * (vx * vx + vy * vy):
+                continue
+            # one lies on the copper's side of the other
+            if ux * (cy - ay) <= uy * (cx - ax) and ux * (dy - ay) <= uy * (dx - ax):
+                continue
+            num, den = geom._edge_edge(one, two)
+            if not num or num >= limit * limit * den:
+                continue
+            (px, py), (qx, qy) = geom.nearest_pair(Shape((one[:2], one[2:])), Shape((two[:2], two[2:])))
+            wide = math.dist((px, py), (qx, qy))
+            if (ux * (qy - py) - uy * (qx - px)) < 0.5 * wide * math.sqrt(uu):
+                continue
+            if (vx * (py - qy) - vy * (px - qx)) < 0.5 * wide * math.hypot(vx, vy):
+                continue
+            out.append((wide, ((px + qx) // 2, (py + qy) // 2)))
+    return out
+
+
 def necks(shape, limit):
     """[((x, y), width)]: where two parts of a poured piece are held together by less than `limit` of copper. (Shrunk by
     half of it, the piece falls apart there; what a dead end has of narrow copper holds nothing together.)"""
-    half = limit // 2 - EPSILON
-    if half <= 0:
+    limit -= EPSILON
+    if limit <= 0 or not facing(_right_way(_polygon(shape)), limit):
         return []
-    whole = _polygon(shape)
-    pieces = [one for one in poly.offset([whole], -half) if poly.area([one]) > half * half]
-    if len(pieces) < 2:
-        return []
-    pieces = [geom.area(one) for one in pieces]
-    back = [poly.offset([_polygon(one)], half + 2 * EPSILON) for one in pieces]
-    rest = poly.difference([whole], poly.union(*back))
-    back = [[geom.area(polygon) for polygon in one] for one in back]
     out = []
-    for region in rest:
-        narrow = geom.area(region)
-        held = [n for n, one in enumerate(back) if any(geom.touches(narrow, area) for area in one)]
-        if len(held) < 2:
+    for polygon in poly.union([_polygon(shape)]):  # (a file's holes hang on the outline by a cut without a width)
+        narrow = facing(_right_way(polygon), limit)
+        if not narrow:
             continue
-        x1, y1, x2, y2 = narrow.bounds
-        near = [(x1 - limit, y1 - limit), (x2 + limit, y1 - limit), (x2 + limit, y2 + limit), (x1 - limit, y2 + limit)]
-        local = poly.intersection([whole], [[near]])
-        low, high = 0, half
-        while high - low > EPSILON:  # how much it may shrink until it falls apart
-            middle = (low + high) // 2
-            left = [geom.area(one) for one in poly.offset(local, -middle)]
-            if any(sum(geom.touches(one, pieces[n]) for n in held) > 1 for one in left):
-                low = middle
-            else:
-                high = middle
-        spot = geom.nearest(pieces[held[0]], pieces[held[1]])
-        if not geom.contains(narrow, *spot):
-            spot = min(narrow.points, key=lambda p: math.dist(p, spot))
-        out.append((spot, 2 * low))
+        half = limit // 2
+        pieces = [one for one in poly.offset([polygon], -half, EPSILON) if poly.area([one]) > half * half]
+        if len(pieces) < 2:
+            continue
+        back = [poly.offset([one], half + 2 * EPSILON, EPSILON) for one in pieces]
+        rest = poly.difference([polygon], poly.union(*back))
+        back = [[geom.area(ring) for ring in one] for one in back]
+        for region in rest:
+            region = geom.area(region)
+            held = [n for n, one in enumerate(back) if any(geom.touches(region, area) for area in one)]
+            here = [(wide, spot) for wide, spot in narrow if geom.closer(region, Shape([spot]), half) is not None]
+            if len(held) > 1 and here:
+                wide, spot = min(here)
+                out.append((spot, wide))
     return out
 
 

@@ -420,6 +420,20 @@ def test_a_board_of_300_parts_is_quick():
 
 
 def test_live_sees_what_the_whole_check_sees_of_the_moved_part():
+    made = big_board(45)
+    live = drc.Live(made)
+    moved = made.board.footprints[25]
+    for step in (0.3, 0.9, 1.4, 2.2, -3.0, 0.05):
+        moved.x += nm(step)
+        found = live.moved([moved.uid])
+        mine = {moved.uid} | {one.uid for one in moved.pads}
+        whole = [one for one in drc.check(made, only=set(drc.LIVE_RULES)) if mine & set(one.items) and "z" not in one.items]
+        assert names(found) == names(whole)
+        assert {one.key(): one.value for one in found} == pytest.approx({one.key(): one.value for one in whole})
+    assert names(drc.live(made, [moved])) == names(found)
+
+
+def test_live_is_quick_on_a_board_of_300_parts():
     made = big_board()
     live = drc.Live(made)
     moved = made.board.footprints[150]
@@ -427,11 +441,6 @@ def test_live_sees_what_the_whole_check_sees_of_the_moved_part():
     for step in (0.3, 0.9, 1.4, 2.2, -3.0, 0.05):
         moved.x += nm(step)
         start = time.perf_counter()
-        found = live.moved([moved.uid])
+        live.moved([moved.uid])
         best = min(best, time.perf_counter() - start)
-        mine = {moved.uid} | {one.uid for one in moved.pads}
-        whole = [one for one in drc.check(made, only=set(drc.LIVE_RULES)) if mine & set(one.items) and "z" not in one.items]
-        assert names(found) == names(whole)
-        assert {one.key(): one.value for one in found} == pytest.approx({one.key(): one.value for one in whole})
     assert best < 0.05  # (some milliseconds; room for a busy machine)
-    assert names(drc.live(made, [moved])) == names(found)
