@@ -8,18 +8,30 @@ In a parametric program every step stands on something an earlier step made: thi
 edge, this sketch on *that* face. Change something early and the program must find "that edge" again
 in the new part. When it cannot, it should say so. The worst thing it can do is to pick another edge
 and say nothing: you print the part and find out then. This track attacked exactly that, with
-@PARTS@ parts of 15 to 40 steps and @EDITS@ big early edits, and repaired what broke.
+27 parts of 15 to 40 steps and 349 big early edits, and repaired what broke.
 
 ## The numbers
 
 | | before | now |
 |---|---:|---:|
-| @TABLE@ | | |
+| Four parts (bracket, box, pulley, plate) that ran on the old code and the new, 67 edits: lost | 7 | 0 |
+| ... silently on another face | 6 | 0 |
+| ... another shape than the part built fresh | 8 | 0 |
+| All 27 parts, 349 edits: silently wrong | not run | 0 |
+| ... lost, and says so | not run | 1 edit |
+| Sizes to projected edges, 51 checks: wrong | 36 | 0 |
+| Things beside the timeline (milling, sections, component patterns...): wrong | 12 of 234 | 0 of 396 |
+| Mechanisms, linkages, gears, limits: wrong | 16 of 150 | 0 of 174 |
 
 How to read it: after every edit the changed part is compared with the same part **built fresh** with
 the new sizes. The fresh part never went through the repair code, so it is a fair judge.
 
 - **Lost**: a step says it lost its face or edge, although the face is there. Costs you a click.
+- **Not run**: on the old code one of the 27 parts hangs FreeCAD, and there was no time for the others one by one.
+- **When**: the 349 edits ran in the afternoon of 23 December, part by part, and what they found was repaired and tried again.
+  After the branches were joined, 72 of them (some of every part) ran at 17:39, and the plate and the base with all theirs
+  at 20:00: nothing lost, nothing wrong. The whole search has not run again on the joined version.
+- One more edit has no answer to compare with: a 2 mm wall of the machined part cannot be made fresh either.
 - **Silently wrong**: a step quietly sits on another face, or the part has another shape. Costs you a part.
 
 ## What works now, and did not before
@@ -129,6 +141,12 @@ All of these say so in words; none is silent.
   red and says so. Edit the Fillet and press OK: that tries it in other ways and often works.
 - **A Revolve whose axis ends up at right angles to its sketch** (the sketch moved to another plane, the axis an
   origin axis) goes red: there is no such shape.
+- **FreeCAD crashed once** in a long check of configurations (two parameters changed, a chamfer switched off). The same check
+  ran three times more without it. I did not find the cause.
+- **One check failed once and passed in all of about 70 runs after it** (`picks_renumbered_check`: a design from before steps
+  remembered their faces, where a body on another body's top stayed 2 mm too low). Not explained either.
+- **Not run on the joined version**: the golden models and the whole check of Code steps (of that one only the parts about
+  picked faces, 84 checks, at 16:30). Both should run on GitHub before this goes further.
 - FreeCAD's own naming of faces, in its compiled code, still has the faults it had. Everything here works
   around them in Python, so a step made by plain FreeCAD commands outside Fission 180 gets less help.
 
