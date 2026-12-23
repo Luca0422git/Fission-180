@@ -264,5 +264,68 @@ class Stayed(unittest.TestCase):
         self.assertEqual((found.name, found.why), ("Edge4", refind.STAYED), found)
 
 
+class MadePool(FakePool):
+    """A part whose faces' origins are given (what lineage.py would read out of FreeCAD's names)."""
+
+    def __init__(self, box, elements, origins, newest):
+        FakePool.__init__(self, box, elements)
+        self.owner, self.given, self.newest = object(), origins, newest
+
+    def origins(self, kind, index):
+        return [o for o in self.given[index - 1 : index] if o] if kind == "Face" else []
+
+    def made_by(self, kind, rec):
+        made = refind.origins_of(rec)
+        return [i for i in range(1, self.count(kind) + 1) if made and self.origins(kind, i) == made]
+
+    def newest_curves(self, origins):
+        return {"s1": self.newest}
+
+
+class AnotherLine(unittest.TestCase):
+    """A bracket's shelf (made by line 3 of its sketch) whose line is deleted: the only flat face like it now is
+    the slope that line 2 makes, the end of the foot before."""
+
+    def remembered(self):
+        shelf = MadePool([0, 0, 0, 200, 30, 20], [flat(0, 200, 20)], ["s1.g3/GXTR"], 6)
+        return remembered(shelf, "Face1")
+
+    def found(self, origin):
+        slope = dict(flat(0, 190, 18), d=[0.05, 0.0, math.sqrt(1 - 0.05**2)])
+        part = MadePool([0, 0, 0, 200, 30, 20], [slope], [origin], 6)
+        return refind.find_again(part, self.remembered())
+
+    def test_the_face_of_a_line_that_was_there_is_another_one(self):
+        self.assertIsNone(self.found("s1.g2/GXTR").name)
+
+    def test_the_face_of_a_line_drawn_since_is_it(self):
+        self.assertEqual(self.found("s1.g7/GXTR").name, "Face1")
+
+    def test_a_face_nobody_knows_the_origin_of_is_taken_as_before(self):
+        self.assertEqual(self.found("").name, "Face1")
+
+    def test_a_face_of_another_sketch_is_another_one(self):
+        self.assertIsNone(self.found("s2.g1/GXTR").name)
+
+
+class SideRound(unittest.TestCase):
+    """An upright edge whose one wall went from flat to round (a side swapped for an arc) stays the edge."""
+
+    def on_its_side(self, was, now):
+        pool = FakePool([0, 0, 0, 1, 1, 1], [dict(upright(0, 0), n=now)])
+        return pool._on_its_side("Edge", 1, dict(upright(0, 0), n=was))
+
+    def test_one_wall_round(self):
+        round_ = ["Part::GeomCylinder", [0.0, 0.0, 1.0]]
+        self.assertTrue(self.on_its_side([WALL_X, WALL_Y], [round_, WALL_Y]))
+
+    def test_a_wall_that_faces_the_other_way(self):
+        self.assertFalse(self.on_its_side([WALL_X, WALL_Y], [[PLANE, [-1.0, 0.0, 0.0]], WALL_Y]))
+
+    def test_both_walls_other_ones(self):
+        round_ = ["Part::GeomCylinder", [0.0, 0.0, 1.0]]
+        self.assertFalse(self.on_its_side([WALL_X, WALL_Y], [round_, [PLANE, [0.0, -1.0, 0.0]]]))
+
+
 if __name__ == "__main__":
     unittest.main()

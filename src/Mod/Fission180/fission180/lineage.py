@@ -377,6 +377,31 @@ def sketch(origin):
     return began.rpartition(".")[0] or began
 
 
+_ROOT = re.compile(r"\.g(\d+)(?:&(\d+))*$")
+
+
+def newest_curve(doc, name):
+    """The highest number a curve of the sketch `name` has (a new curve gets a higher one); 0: no sketch."""
+    drawn = doc.getObject(name)
+    if drawn is None or drawn.TypeId != "Sketcher::SketchObject":
+        return 0
+    return max((drawn.getGeometryId(i) for i in range(drawn.GeometryCount)), default=0)
+
+
+def _curves(origin):
+    """The numbers of the sketch curves an origin began with, [] when it is from something else."""
+    began = root(origin)
+    if "|" in origin or _ROOT.search(began) is None:
+        return []
+    return [int(k) for k in began.rpartition(".g")[2].split("&")]
+
+
+def was_there(origin, newest):
+    """True when the sketch curves an origin began with are no newer than `newest` ({sketch: number})."""
+    last, curves = newest.get(sketch(origin), 0), _curves(origin)
+    return bool(last and curves) and all(k <= last for k in curves)
+
+
 def designs(origins):
     """The designs some origins speak of: "" this one, else the solid taken over and the design it is
     from ("DerivedSolid:8a21bd29", taken_over.py). Origins of two designs cannot be compared."""
@@ -403,6 +428,9 @@ def _after(began, steps):
                 made.append(_START[1:])  # (one area of the sketch: the start, as of the whole sketch)
                 continue
             return ""
+        if (op.group(1) or "").startswith("L") and kind == "F":
+            return ""  # (called after one of its edges: the face on the other side of that edge began it.
+            # A motor mount's plate, made longer round the wall on it, "came from" the plate's back)
         made.append((op.group(1) or "") + op.group(2))
     return "|".join("/".join([one] + made[::-1]) for one in either(began))
 

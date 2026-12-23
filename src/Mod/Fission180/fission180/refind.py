@@ -333,10 +333,27 @@ class Pool:
         was, now = rec.get("n") or [], self.neighbours(kind, index) or []
         if len(was) != 2 or len(now) != 2:
             return True
-        return any(
+        if any(
             not turned(was[0], one) and not turned(was[1], other)
             for one, other in (now, now[::-1])
-        )
+        ):
+            return True
+        # (a side of the outline swapped for an arc: its wall is round now, and its corners are the corners
+        # they were; the wall that stayed tells)
+        flat, stays = [], []
+        for one in was:
+            (stays if any(not turned(one, other) for other in now) else flat).append(one)
+        changed = [other for other in now if all(turned(one, other) for one in stays)]
+        return len(flat) == len(stays) == len(changed) == 1 and flat[0][0] != changed[0][0]
+
+    def newest_curves(self, origins):
+        """{sketch: the number of its newest curve} for the sketches some origins speak of."""
+        from . import lineage
+
+        return {
+            name: lineage.newest_curve(self.owner.Document, name)
+            for name in {lineage.sketch(one) for made in origins for one in lineage.either(made)}
+        }
 
     def pieces_now(self, kind, index, rec):
         """How many pieces the element of `rec` (element `index`) is in: 1 for a whole one."""
@@ -556,6 +573,7 @@ def describe(pool, name):
     made = pool.origins(kind, index)
     if made:
         rec["m"] = made
+        rec["mi"] = pool.newest_curves(made)
         rec["mc"] = pool.pieces_now(kind, index, rec)
     others = []
     count = 0
@@ -766,6 +784,42 @@ def _of_other_sketches(pool, kind, name, rec):
     return not lineage.alike(was, are, lineage.sketch)
 
 
+def _was_another(pool, kind, name, rec):
+    """True when the element called `name` comes from sketch curves that were all there already when
+    `rec` was noted: it was another face then, or lies beside one, and is not the lost one drawn anew. (The line
+    under a bracket's shelf deleted and the end of the foot pulled over to the wall: a slot on the
+    shelf went on to that slope without a word.)"""
+    from . import lineage
+
+    was, are = origins_of(rec), pool.origins(kind, int(name[len(kind) :]))
+    if not was or not are or "" in was or "" in are:
+        return False
+    had = {lineage.root(one) for made in was for one in lineage.either(made)}
+    new = {lineage.root(one) for made in are for one in lineage.either(made)} - had
+    return bool(new) and all(lineage.was_there(one, rec.get("mi") or {}) for one in new)
+
+
+def made_note(owner, name):
+    """What says later that a face or edge found by its place is another one (made_otherwise): what made
+    element `name` of `owner`'s shape. None when that cannot be told."""
+    kind = kind_of(name)
+    pool = pool_of(owner.Shape, owner)
+    made = pool.origins(kind, int(name[len(kind) :])) if kind else []
+    if not made or "" in made:
+        return None
+    return {"k": kind, "v": VERSION, "m": made, "mi": pool.newest_curves(made)}
+
+
+def made_otherwise(owner, name, note):
+    """True when element `name` is not the one `note` (made_note) was taken of, however well it fits:
+    something else made it, that was there already or in another sketch. (The side of a box swapped for an arc: the load on it
+    went to the inside of the wall across, the nearest flat face looking the same way.)"""
+    if not note or kind_of(name) != note.get("k"):
+        return False
+    pool, kind = pool_of(owner.Shape, owner), note["k"]
+    return _was_another(pool, kind, name, note) or _of_other_sketches(pool, kind, name, note)
+
+
 def _pieces_of(pool, kind, index, among):
     """Those of `among` that lie on the same line, circle or surface as element `index`: pieces
     of one element (a pattern's copies come from the same sketch curves too, but lie beside)."""
@@ -860,7 +914,8 @@ def find_again(pool, rec, taken=()):
         return Found(stayed, STAYED, len(alike))
     moved = _moved_together(pool, kind, rec, lost_others, alike, scale, taken)
     if moved is not None and not _of_other_sketches(pool, kind, moved, rec):
-        return Found(moved, TOGETHER, len(alike))
+        if not _was_another(pool, kind, moved, rec):
+            return Found(moved, TOGETHER, len(alike))
     if box_old and box_new:
         here = _where(rec["c"], box_old)
 
@@ -903,6 +958,8 @@ def find_again(pool, rec, taken=()):
                 return Found(None, "not sure: another one like it was as near", len(alike))
     if _of_other_sketches(pool, kind, "%s%d" % (kind, best), rec):
         return Found(None, "gone: what is like it now comes from another sketch", len(alike))
+    if _was_another(pool, kind, "%s%d" % (kind, best), rec):
+        return Found(None, "gone: what is like it now was another one before", len(alike))
     why = "the only one like it" if len(alike) == 1 else "the nearest of %d like it" % len(alike)
     return Found("%s%d" % (kind, best), why, len(alike))
 
