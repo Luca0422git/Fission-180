@@ -124,6 +124,27 @@ def panel_beside(s, box, panel, size, begin=None):
     return out
 
 
+def scaled(s, box, panel, width, real=340, high=300):
+    """The same with a wide panel made smaller: `real` points wide on the screen, `width` in the picture."""
+    from PIL import Image
+
+    _core, _gui, widgets = tp._qt()
+    back = widgets.QFrame()
+    back.setObjectName("Fission180TipBack")
+    back.setStyleSheet("#Fission180TipBack { background: rgb(%d, %d, %d); }" % tp.PANEL)
+    over = widgets.QVBoxLayout(back)
+    over.setContentsMargins(0, 0, 0, 0)
+    over.addWidget(panel)
+    panel.show()
+    back.resize(real, high)
+    back.show()
+    tp.wait(80)
+    shot = tp.grab(back)
+    out = beside(s.look(box), shot.resize((tp.px(width), round(shot.height * tp.px(width) / shot.width)), Image.LANCZOS))
+    back.deleteLater()
+    return out
+
+
 def words(panel, text_):
     """The panel's label with these words."""
     return next(one for one in panel.findChildren(tp._qt()[2].QLabel) if one.text() == text_)
@@ -1052,7 +1073,30 @@ def quick_wire():
 
 @tp.picture("elec_quick_net.png")
 def quick_net():
-    return quick(True)
+    """One click on one airwire of a signal with three parts: all of it is routed."""
+    from fission180.ecad import parts
+
+    b = Board2D(routed=False, placed=False, outline=False)
+    spots = {"R1": (101, 5), "R2": (106, 11), "R3": (101, 17)}
+
+    def put(design):
+        got = []
+        for name, (x, y) in spots.items():
+            got += b.ops.place_footprint(design, parts.footprint("R_1206"), x * MM, y * MM, 0, reference=name) or []
+            b.part(name, design).pads[1].net = "SIG"
+        return got
+
+    b.do(put)
+    b.canvas.choose([])
+    (x1, y1), (x2, y2) = b.pad("R1", 2), b.pad("R2", 2)
+
+    def change():
+        b.page.quick_route(True)
+        b.click((x1 + x2) / 2, (y1 + y2) / 2)
+        tp.wait_for(lambda: not b.page.open_count, "the traces")
+        b.page.select()
+
+    return halves(b, (97, 1, 111, 21), change)
 
 
 @tp.picture("elec_autorouter.png")
@@ -1237,6 +1281,78 @@ def split():
         b.do(b.ops.move, [b.design.board.tracks[-1].uid], 0, -4 * MM)
 
     return halves(b, box, change)
+
+
+@tp.picture("elec_pcb_miter.png")
+def pcb_miter():
+    b = Board2D(routed=False, placed=False)
+    b.tracks([(4, 5), (15, 5), (15, 16)], "A")
+    box = (3, 1.5, 17, 18.5)
+
+    def change():
+        b.page.start_miter()
+        next(row for row in b.canvas.tool.options() if row.label == "Size").apply(4 * MM)
+        b.click(15, 5)
+        b.page.select()
+
+    return halves(b, box, change)
+
+
+@tp.picture("elec_pcb_optimize.png")
+def pcb_optimize():
+    """A trace of six pieces, two of them chosen; afterwards it is one."""
+    b = Board2D(routed=False, placed=False)
+    for x in range(4, 16, 2):
+        b.tracks([(x, 8), (x + 2, 8)], "A")
+    b.canvas.choose([one.uid for one in b.design.board.tracks[1::2]])
+    box = (3, 1.5, 17, 14.5)
+
+    def change():
+        b.page.optimize()
+        b.canvas.choose([one.uid for one in b.design.board.tracks])
+
+    return halves(b, box, change, ("6 pieces", "1 trace"))
+
+
+def fanned(signal):
+    """A small chip whose pads get vias."""
+    from fission180.ecad import parts
+
+    b = Board2D(routed=False, placed=False, outline=False)
+
+    def put(design):
+        got = b.ops.place_footprint(design, parts.footprint("SOIC-8"), 100 * MM, 10 * MM, 0, reference="U1")
+        for pad in b.part("U1", design).pads:
+            pad.net = "GND" if pad.number in "1458" else "S%s" % pad.number
+        return got
+
+    b.canvas.choose(b.do(put))
+
+    def change():
+        window = b.page.fanout(signal)
+        if signal:
+            next(row for row in window.box.rows if row.label == "Signal").apply("GND")
+        b.accept(window)
+        b.canvas.choose([])
+
+    return halves(b, (94, 1.5, 106, 16.5), change)
+
+
+@tp.picture("elec_fanout.png")
+def fanout():
+    return fanned(False)
+
+
+@tp.picture("elec_fanout_net.png")
+def fanout_net():
+    return fanned(True)
+
+
+@tp.picture("elec_pcb_grid.png")
+def pcb_grid():
+    b = Board2D(routed=False)
+    b.canvas.grid.style = "lines"
+    return b.look((8, 0.7, 24, 10.7))
 
 
 @tp.picture("elec_pcb_delete.png")
@@ -1468,7 +1584,7 @@ PINS = [
 ]
 
 
-class Library(Board):
+class Library(Board2D):
     """The library editor's real page, with a part of one's own made in it."""
 
     def __init__(self, pins=PINS, family="", sizes=None, name="Regulator", view="symbol"):
@@ -1510,7 +1626,7 @@ class Library(Board):
         return shot.resize((tp.px(width), round(shot.height * tp.px(width) / shot.width)), Image.LANCZOS)
 
 
-SYMBOL = (-16, -11, 16, 9)
+SYMBOL = (-17, -11, 17, 10.25)
 CHIP = (-5, -3.2, 5, 3.05)
 
 
@@ -1526,14 +1642,14 @@ def lib_component():
 @tp.picture("elec_lib_symbol.png")
 def lib_symbol():
     b = Library()
-    return b.beside(b.page.things, (190, 184), (-11, -13, 37, 17))
+    return scaled(b, (-11, -13, 37, 17), b.page.things, 200)
 
 
 @tp.picture("elec_lib_footprint.png")
 def lib_footprint():
     b = Library(family="soic")
     b.page.show_view("footprint")
-    return b.look(CHIP)
+    return b.look((-5.6, -4, 5.6, 3))
 
 
 @tp.picture("elec_lib_package.png")
@@ -1558,12 +1674,9 @@ def lib_pin():
 @tp.picture("elec_lib_pin_array.png")
 def lib_pin_array():
     b = Library(pins=None)
-    form = b.page.pin_array()
-    tp.wait(50)
-    shown = b.form(form, 170)
-    form = b.page.pin_array()
-    form._take()
-    return beside(b.look(None), shown)
+    shown = b.form(b.page.pin_array(), 170)
+    b.page.pin_array()._take()
+    return beside(b.look((-12, -13, 32, 14.5)), shown)
 
 
 def pads(kind, *spots, box=(-6, -4, 6, 3.5)):
@@ -1627,7 +1740,7 @@ def lib_pad_pth_array():
 def lib_align():
     b = Library(family="soic", view="model")
     tp.wait(50)
-    return b.beside(b.page.things, (180, 184), (-8, -10, 28, 12.5))
+    return scaled(b, (-5, -8, 27, 12), b.page.things, 170)
 
 
 @tp.picture("elec_lib_connect.png")
@@ -1638,7 +1751,7 @@ def lib_connect():
     b = Library(pins=[dict(one, number=letter) for one, letter in zip(PINS, "ABCDE")], family="sot23", sizes=five, view="footprint")
     b.page.connect_pads()
     tp.wait(50)
-    return b.beside(b.page.joins, (190, 184), (-2, -3.2, 8, 3.05))
+    return scaled(b, (-3, -3.2, 7, 3.05), b.page.joins, 170)
 
 
 @tp.picture("elec_lib_variant.png")
@@ -1655,7 +1768,7 @@ def about(label):
     b = Library(family="soic")
     b.page.look_at_row(label)
     tp.wait(80)
-    return b.beside(b.page.about, (200, 184), (-11, -13, 42, 20))
+    return scaled(b, (-11, -13, 42, 20), b.page.about, 200)
 
 
 @tp.picture("elec_lib_prefix.png")

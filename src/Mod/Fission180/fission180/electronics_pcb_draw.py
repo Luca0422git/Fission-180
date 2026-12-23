@@ -327,7 +327,7 @@ class Picture:
         order = copper if look.below else copper[::-1]  # the far side first
         if look.active in order:
             order = [one for one in order if one != look.active] + [look.active]
-        out = [layer("body", "board", pickable=False)]
+        out = [layer("body", "board", pickable=False, ground=True)]
         known = [one.name for one in self.board.layers if not one.name.endswith(".Cu")] or []
         rest = [name for name in ("Eco2.User", "Eco1.User", "Cmts.User", "Dwgs.User", "Margin") if name in known or not known]
         rest += [name for name in known if name not in rest and name != "Edge.Cuts" and not name.startswith(("F.", "B."))]

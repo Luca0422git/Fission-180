@@ -418,6 +418,19 @@ BOARD = {
         ["Make a pour of the same net on both layers.", "Click Via Stitching.", "Choose the signal and the distance, then OK."],
         "stitch", "2 to 5 mm is a usual distance.",
     ),
+    "Fission180_ElecPcbFanout": _tip(
+        "Give every surface pad of a part a short trace and a via.",
+        "For chips whose pads are to reach an inner layer or the back: each pad with a net gets its way through the board. What would come too close to "
+        "something else is left out and told.",
+        ["Click the part, or several.", "Click Fanout Device.", "Say how far from its pad a via may be, then click OK."],
+        "fanout", "Pads that are connected already can stay as they are.",
+    ),
+    "Fission180_ElecPcbFanoutNet": _tip(
+        "Give every surface pad of one signal a short trace and a via.",
+        "Useful for a supply that has a layer of its own: all its pads go down to the pour in one step.",
+        ["Click Fanout Signal.", "Choose the signal, for example GND.", "Click OK."],
+        "fanout_net", "Make the pour first: the vias join it when it is filled.",
+    ),
     "Fission180_ElecPcbRatsnest": _tip(
         "Fill the pours again and count what is still to be routed.",
         "An airwire is a thin line between two pads that belong together and have no copper between them yet. The number left to route also "
@@ -541,6 +554,18 @@ BOARD = {
         "Give a trace a corner.", "The piece becomes two that meet where you click. Drag either one to make the trace go another way.",
         ["Click Split.", "Click on the trace where it gets a corner.", "Press Esc, then drag a piece."], "split",
     ),
+    "Fission180_ElecPcbMiter": _tip(
+        "Cut off or round the corner of a trace.",
+        "The corner becomes a slanted piece or an arc of the size you type. The trace stays connected.",
+        ["Click Miter.", "Choose Straight or Rounded and the size in the Inspector.", "Click the corners, one after the other."],
+        "pcb_miter",
+    ),
+    "Fission180_ElecPcbOptimize": _tip(
+        "Take pieces of a trace that go straight on together.",
+        "After much changing a straight trace can be made of many pieces. They become one, so that a click takes all of it. The copper stays the same.",
+        ["Choose traces, or nothing for the whole board.", "Click Optimize."],
+        "pcb_optimize",
+    ),
     "Fission180_ElecPcbDelete": _tip(
         "Delete what is chosen.",
         "Traces and vias go back to airwires, drawings, pours and holes go. A part of the schematic is deleted there, and the board follows.",
@@ -638,6 +663,12 @@ BOARD = {
     "Fission180_ElecPcbMeasure": _tip(
         "Measure between two places on the board.", "The middles of pads and vias, ends of traces and corners of the outline are taken exactly.",
         ["Click Measure.", "Click the first place, then the second."], "measure",
+    ),
+    "Fission180_ElecPcbGrid": _tip(
+        "Choose the grid that parts, traces and drawings snap to.",
+        "A coarse grid keeps parts in line, a fine one is for narrow places. Pads are caught wherever they are.",
+        ["Click Grid Settings.", "Choose a step."],
+        "pcb_grid", "Hold Alt for the finer grid while you move.",
     ),
     "Fission180_ElecPcbLayers": _tip(
         "Choose which layers show, and in which colour.", "Click a layer's name to work on it: new traces go there. The panel also sets what a click takes.",
