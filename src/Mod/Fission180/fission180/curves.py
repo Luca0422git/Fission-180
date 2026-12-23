@@ -14,6 +14,7 @@ Every edge of a Path runs forward along it (pieces of reversed edges are rebuilt
 way round), so a Path's wire starts where the Path starts. OpenCASCADE's sweep follows the
 wire's own direction for twist, taper and guide rails.
 """
+
 import math
 
 import FreeCAD as App
@@ -342,6 +343,7 @@ def remember(feature, props, memory=MEMORY, now=False):
         # hidden, output, no recompute: writing it from execute() changes nothing else
         feature.addProperty("App::PropertyString", memory, "Fission180", "Picked elements", 28)
     if getattr(feature, memory) != text:
+        picks.noted_before(feature, getattr(feature, memory))
         setattr(feature, memory, text)
     pattern_copies.told(feature)
 
