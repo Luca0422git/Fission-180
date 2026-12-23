@@ -748,7 +748,7 @@ def report_data(
         "convergence": convergence,
         "results": results,
         "modes": rules.mode_rows(kind, done["modes"]) if done.get("modes") else None,
-        "heat": rules.heat_rows(done.get("heat")) if done.get("heat") else None,
+        "heat": rules.heat_rows(done.get("heat"), heat) if done.get("heat") else None,
         "limits": core.limits(kind),
         "material_columns": material_columns,
         "bodies": bodies_rows,

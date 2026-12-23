@@ -383,16 +383,18 @@ def tips_over(doc, size):
     ]
 
 
-@case("Timoshenko: thin tube pressed on its ends, 0.605 E t / R", 10, 5, tolerance=8.0)
+@case("Timoshenko: thin tube pressed on its ends, E t / (R sqrt(3 (1 - nu2)))", 10, 5, tolerance=4.0)
 def tube_pressed(doc, size):
+    """(Poisson's ratio 0: a tube that swells between its held ends buckles 5 % sooner, which the
+    formula leaves out: with 0.3 it comes out 6.5 to 7 % below it.)"""
     R, t, L = 50.0, 2.0, 60.0
-    part = body(doc, Part.makeCylinder(R + t / 2, L).cut(Part.makeCylinder(R - t / 2, L)))
+    part = body(doc, Part.makeCylinder(R + t / 2, L).cut(Part.makeCylinder(R - t / 2, L)), nu=0.0)
     study = study_of(doc, "buckling", [part], size, modes=1)
     hold(study, on(part, "z", 0))
     move(study, on(part, "z", L), x=0.0, y=0.0)
     area = 2 * math.pi * R * t
     push(study, on(part, "z", L), area, (0, 0, -1))
-    return [("stress (MPa)", 2e5 * t / R / math.sqrt(3 * (1 - 0.09)), factor(study))]
+    return [("stress (MPa)", 2e5 * t / R / math.sqrt(3), factor(study))]
 
 
 # -- heat ------------------------------------------------------------------------------------------

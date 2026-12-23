@@ -1499,7 +1499,7 @@ class DetailsDialog(QtWidgets.QDialog):
 
     def _fill_heat(self, study):
         heat = simulation.summary(study).get("heat")
-        rows = rules.heat_rows(heat) if heat else [[]]
+        rows = rules.heat_rows(heat, results_data.heat_unit(study.Document)) if heat else [[]]
         self.heat_title.setVisible(bool(heat))
         self.heat.setVisible(bool(heat))
         self._fill_table(self.heat, rows[0], rows[1:], 8)
@@ -1564,13 +1564,15 @@ class DetailsDialog(QtWidgets.QDialog):
                 self.results.setItem(r, c, QtWidgets.QTableWidgetItem(str(text)))
         done = simulation.summary(study)
         mesh = done.get("mesh") or {}
+        length = results_data.design_length_unit(study.Document)
         self.mesh.setText(
-            "Mesh: %s nodes, %s elements (%s), average size %s mm. Solved %s in %s s."
+            "Mesh: %s nodes, %s elements (%s), average size %s %s. Solved %s in %s s."
             % (
                 mesh.get("nodes", "-"),
                 mesh.get("elements", "-"),
                 "parabolic" if mesh.get("order") == "parabolic" else "linear",
-                core.fmt(mesh.get("size")),
+                core.fmt(core.convert(mesh.get("size"), length)),
+                length,
                 done.get("solved", "-"),
                 core.fmt(done.get("seconds")),
             )
