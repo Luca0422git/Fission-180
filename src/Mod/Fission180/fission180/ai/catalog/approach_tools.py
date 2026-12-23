@@ -102,7 +102,8 @@ define(
     ],
 )
 
-SHOW_TABS = approach_core.DESIGN_TABS + ("setup", "results")
+ELECTRONICS_TABS = ("schematic", "pcb", "library", "board_3d")
+SHOW_TABS = approach_core.DESIGN_TABS + ("setup", "results") + ELECTRONICS_TABS
 
 
 def _extra_show(args, problems):
@@ -112,8 +113,10 @@ def _extra_show(args, problems):
             problems.append("tab for design is one of %s" % ", ".join(approach_core.DESIGN_TABS))
         elif ws == "simulation" and tab not in ("setup", "results"):
             problems.append("tab for simulation is setup or results")
-        elif ws not in ("design", "simulation"):
-            problems.append("tab goes with workspace design or simulation")
+        elif ws == "electronics" and tab not in ELECTRONICS_TABS:
+            problems.append("tab for electronics is one of %s" % ", ".join(ELECTRONICS_TABS))
+        elif ws not in ("design", "simulation", "electronics"):
+            problems.append("tab goes with workspace design, simulation or electronics")
     if args.get("drawing") is not None and ws != "drawing":
         problems.append("drawing goes with workspace drawing")
 
@@ -122,11 +125,12 @@ define(
     "show_workspace",
     "Show workspace",
     "view",
-    "WORKSPACE menu (DESIGN, SIMULATION, MANUFACTURE, ANIMATION, DRAWING, VIEW) and the ribbon's "
+    "WORKSPACE menu (DESIGN, SIMULATION, MANUFACTURE, ANIMATION, ELECTRONICS, DRAWING, VIEW) and the ribbon's "
     "tabs",
     "Show a workspace in the Fission 180 window so the person sees what you do: design (tab "
     "solid, surface, mesh, sheet_metal, plastic or utilities), simulation (tab setup or "
-    "results; a study must exist: create_study), manufacture, animation, render, drawing (the newest "
+    "results; a study must exist: create_study), manufacture, animation, render, electronics (tab "
+    "schematic, pcb, library or board_3d; a circuit must exist: electronics_design), drawing (the newest "
     "drawing, or drawing), view (only the visible bodies, full screen on black, for "
     "see-through XR glasses; it hides everything else, this chat too: only when the person "
     "asks) or flat_pattern (the open sheet metal body's flat pattern: "
@@ -138,7 +142,7 @@ define(
             "workspace": enum(
                 approach_core.WORKSPACE_KEYS + ("flat_pattern",), "the workspace to show"
             ),
-            "tab": enum(SHOW_TABS, "the ribbon tab (design and simulation)"),
+            "tab": enum(SHOW_TABS, "the ribbon tab (design, simulation, electronics)"),
             "drawing": string("the drawing to show (workspace drawing; default the newest)"),
         },
         ["workspace"],

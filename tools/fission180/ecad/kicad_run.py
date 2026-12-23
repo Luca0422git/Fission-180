@@ -12,13 +12,21 @@ folder, the design's folder read-only, an empty home folder and an output folder
 network. So the files may lie anywhere, KiCad cannot change them, and nothing stays mounted
 afterwards. Works as root, and as a normal user where user namespaces are allowed.
 
-At most two run at once (`map_files`): the machine is shared. KiCad is GPL and stays a
-separate program; this module only starts it and reads the files it writes.
+At most two run at once here (`map_files`), and each waits for one of the machine's places
+(slot.sh), because helpers work side by side.
+
+An answer is kept (.fission180-cache/ecad/answers) under the KiCad version, the command and the
+contents of the design's files: the same question is asked once, by whichever worktree. The
+folder can be deleted at any time; FISSION180_KICAD_CACHE=0 asks KiCad again.
+
+KiCad is GPL and stays a separate program; this module only starts it and reads the files it
+writes.
 """
 
 import collections
 import concurrent.futures
 import csv
+import hashlib
 import io
 import json
 import os
@@ -31,15 +39,35 @@ import threading
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
-CACHE = REPO / ".fission180-cache"
+
+
+def _main_checkout():
+    """The checkout that all worktrees belong to: they share its (ignored) cache folder."""
+    try:
+        done = subprocess.run(
+            ["git", "-C", str(REPO), "rev-parse", "--path-format=absolute", "--git-common-dir"],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+    except (OSError, subprocess.CalledProcessError):
+        return REPO
+    folder = Path(done.stdout.strip())
+    return folder.parent if folder.name == ".git" else REPO
+
+
+MAIN = _main_checkout()
+CACHE = MAIN / ".fission180-cache"
+ANSWERS = CACHE / "ecad" / "answers"
 DEFAULT = 10
 AT_ONCE = 2
 _slots = threading.BoundedSemaphore(AT_ONCE)
 
 #: What kicad-cli's exit codes mean.
 CODES = {1: "arguments", 2: "unknown", 3: "input file", 4: "output file", 5: "rules violated"}
+CODES[124] = "stopped, too slow"
 
-#: code: exit code; text: everything it printed; files: {name: bytes} when no folder was given.
+#: code: exit code; text: everything it printed; files: {name: bytes}.
 Result = collections.namedtuple("Result", "code text files")
 
 
@@ -105,6 +133,91 @@ def available(version=DEFAULT):
     return True
 
 
+# --- kept answers ------------------------------------------------------------------------------
+
+#: What KiCad looks at besides the file it is given.
+_LOOKED_AT = (
+    ".kicad_pcb .kicad_sch .kicad_sym .kicad_mod .kicad_pro .kicad_dru .kicad_wks .sch .lib "
+    ".dcm .pro .mod"
+).split()
+#: A folder with more than this in it is not looked through, and nothing is kept.
+_TOO_MANY = 20_000
+#: So many answers are kept; then the oldest quarter goes.
+_MOST = 4_000
+
+
+def _key(kicad, program, args, source, libraries):
+    """The name an answer is kept under, or None when it should not be."""
+    if os.environ.get("FISSION180_KICAD_CACHE") == "0":
+        return None
+    about = kicad / "fission180-image.json"
+    image = about.read_text(encoding="utf-8") if about.exists() else str(kicad)
+    total = hashlib.sha256(repr(("1", image, program, args, bool(libraries))).encode())
+    # A board's answer does not depend on other boards, a schematic's not on boards.
+    asked = {word.split("/")[-1] for word in args}
+    boards = args[:1] == ["pcb"] and "--schematic-parity" not in args
+    skipped = (".kicad_pcb", ".kicad_sch", ".sch") if boards else (".kicad_pcb",)
+    seen = 0
+    for folder, folders, names in os.walk(source):
+        folders.sort()
+        seen += len(names) + len(folders)
+        if seen > _TOO_MANY:
+            return None
+        for name in sorted(names):
+            ending = os.path.splitext(name)[1]
+            if ending not in _LOOKED_AT and name not in ("fp-lib-table", "sym-lib-table"):
+                continue
+            if ending in skipped and name not in asked:
+                continue
+            path = os.path.join(folder, name)
+            try:
+                with open(path, "rb") as file:
+                    data = hashlib.file_digest(file, "sha256").hexdigest()
+            except OSError:
+                continue
+            total.update(("%s %s\n" % (os.path.relpath(path, source), data)).encode())
+    return total.hexdigest()[:40]
+
+
+def _kept(key):
+    folder = ANSWERS / key
+    try:
+        about = json.loads((folder / "answer.json").read_text(encoding="utf-8"))
+        files = {name: (folder / "out" / name).read_bytes() for name in about["files"]}
+    except (OSError, ValueError, KeyError):
+        return None
+    return Result(about["code"], about["text"], files)
+
+
+def _keep(key, result):
+    """Written beside and renamed: another run never sees half an answer."""
+    ANSWERS.mkdir(parents=True, exist_ok=True)
+    folder = Path(tempfile.mkdtemp(prefix="new-", dir=ANSWERS))
+    try:
+        for name, data in result.files.items():
+            goal = folder / "out" / name
+            goal.parent.mkdir(parents=True, exist_ok=True)
+            goal.write_bytes(data)
+        about = {"code": result.code, "text": result.text, "files": list(result.files)}
+        (folder / "answer.json").write_text(json.dumps(about, indent=1), encoding="utf-8")
+        folder.rename(ANSWERS / key)
+        kept = [(path.stat().st_mtime, path) for path in ANSWERS.iterdir()]
+        if len(kept) > _MOST:
+            for _, old in sorted(kept)[: _MOST // 4]:
+                shutil.rmtree(old, ignore_errors=True)
+    except OSError:  # somebody was faster, or the disk is full: only the keeping is lost
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+def _in_line():
+    """slot.sh, which waits for one of the machine's places; it runs at low priority."""
+    for repo in (REPO, MAIN):
+        script = repo / "tools/fission180/ecad/slot.sh"
+        if script.exists():
+            return [str(script)]
+    return ["nice", "-n", "10"]
+
+
 # --- one run -----------------------------------------------------------------------------------
 
 _BOX = """
@@ -134,7 +247,7 @@ def run(
     args    strings as they are; a pathlib.Path is a design file (it becomes its place in the
             box); "OUT" or "OUT/name" is the output folder or a file in it
     root    the folder the design may read (its libraries, sub-sheets); default: the file's own
-    outdir  where the output goes; without it, it comes back in Result.files
+    outdir  a folder the output is written to as well; it is in Result.files anyway
     copied_in  files, or folders (what is in them), put into the output folder first: for the
             calls of kicad-cli that change a file where it lies
     libraries  with KiCad's own libraries set up, as on a real KiCad. Only the checks look at
@@ -145,7 +258,35 @@ def run(
     paths = [Path(a).resolve() for a in args if isinstance(a, Path)]
     if root is None and paths:
         root = paths[0] if paths[0].is_dir() else paths[0].parent
-    with _slots, tempfile.TemporaryDirectory(prefix="fission180-kicad-") as box:
+    source = Path(root).resolve() if root else None
+    line = []
+    for one in args:
+        if isinstance(one, Path):
+            line.append("/mnt/in/" + str(one.resolve().relative_to(source)))
+        elif isinstance(one, str) and (one == "OUT" or one.startswith("OUT/")):
+            line.append("/mnt/out" + one[3:])
+        else:
+            line.append(str(one))
+    key = None
+    if source and not copied_in:
+        key = _key(kicad, program, line, source, libraries)
+    result = _kept(key) if key else None
+    if result is None:
+        with _slots:
+            result = _ask(kicad, program, line, source, copied_in, libraries, timeout)
+        # 0 done, 3 a file KiCad cannot read, 5 rules violated: it would say the same again.
+        if key and result.code in (0, 3, 5):
+            _keep(key, result)
+    if outdir is not None:
+        for name, data in result.files.items():
+            goal = Path(outdir) / name
+            goal.parent.mkdir(parents=True, exist_ok=True)
+            goal.write_bytes(data)
+    return result
+
+
+def _ask(kicad, program, line, source, copied_in, libraries, timeout):
+    with tempfile.TemporaryDirectory(prefix="fission180-kicad-") as box:
         box = Path(box)
         for name in ("in", "home", "tmp", "out"):
             (box / name).mkdir()
@@ -156,45 +297,32 @@ def run(
                 shutil.copytree(path, box / "out", dirs_exist_ok=True)
             else:
                 shutil.copy(path, box / "out")
-        source = Path(root).resolve() if root else box / "in"
-        line = []
-        for one in args:
-            if isinstance(one, Path):
-                line.append("/mnt/in/" + str(one.resolve().relative_to(source)))
-            elif isinstance(one, str) and (one == "OUT" or one.startswith("OUT/")):
-                line.append("/mnt/out" + one[3:])
-            else:
-                line.append(str(one))
-        command = ["nice", "-n", "10", "unshare", "--mount", "--net"]
+        # The time counts from when it has its place, not while it waits for one.
+        turn = ["nice", "-n", "10"] if line == ["version"] else _in_line()
+        command = [*turn, "timeout", str(timeout), "unshare", "--mount", "--net"]
         if os.getuid() != 0:
             command.append("--map-root-user")
         command += ["sh", "-c", _BOX, "sh", program] + line
-        environment = dict(os.environ, BOX=str(box), ROOT=str(kicad), SOURCE=str(source))
-        try:
-            done = subprocess.run(
-                command,
-                env=environment,
-                stdin=subprocess.DEVNULL,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                timeout=timeout,
-                check=False,
-            )
-            code, text = done.returncode, done.stdout.decode("utf-8", "replace")
-        except subprocess.TimeoutExpired as slow:
-            code, text = 124, (slow.stdout or b"").decode("utf-8", "replace") + "\ntoo slow"
-        files = {}
-        made = [p for p in sorted((box / "out").rglob("*")) if p.is_file()]
-        for path in made:
-            name = str(path.relative_to(box / "out"))
-            if outdir is None:
-                files[name] = path.read_bytes()
-            else:
-                goal = Path(outdir) / name
-                goal.parent.mkdir(parents=True, exist_ok=True)
-                shutil.move(str(path), str(goal))
-                files[name] = None
-    return Result(code, re.sub(r"\x1b\[[\d;]*m", "", text).strip(), files)
+        environment = dict(
+            os.environ, BOX=str(box), ROOT=str(kicad), SOURCE=str(source or box / "in")
+        )
+        done = subprocess.run(
+            command,
+            env=environment,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            check=False,
+        )
+        text = done.stdout.decode("utf-8", "replace")
+        if done.returncode == 124:
+            text += "\nstopped after %s seconds" % timeout
+        files = {
+            str(path.relative_to(box / "out")): path.read_bytes()
+            for path in sorted((box / "out").rglob("*"))
+            if path.is_file()
+        }
+    return Result(done.returncode, re.sub(r"\x1b\[[\d;]*m", "", text).strip(), files)
 
 
 def _must(result, *wanted):
@@ -384,6 +512,25 @@ def netlist(schematic, version=DEFAULT, root=None):
     return {"parts": dict(sorted(parts.items())), "nets": dict(sorted(nets.items()))}
 
 
+def net_difference(ours, theirs):
+    """What differs between two netlist() answers, whatever the nets are called.
+
+    {"parts": refs that only one has or that differ, "nets": sets of pins only one has,
+     "names": {ours: theirs} of nets with the same pins and another name}
+    """
+    parts = sorted(
+        ref
+        for ref in set(ours["parts"]) | set(theirs["parts"])
+        if ours["parts"].get(ref) != theirs["parts"].get(ref)
+    )
+    mine = {tuple(map(tuple, pins)): name for name, pins in ours["nets"].items()}
+    other = {tuple(map(tuple, pins)): name for name, pins in theirs["nets"].items()}
+    names = {mine[p]: other[p] for p in mine if p in other and mine[p] != other[p]}
+    only = [("ours", mine[p], p) for p in mine if p not in other]
+    only += [("theirs", other[p], p) for p in other if p not in mine]
+    return {"parts": parts, "nets": sorted(only), "names": names}
+
+
 def gerbers(board, outdir, version=DEFAULT, layers=None, root=None, args=()):
     """Plots the layers (all by default) as Gerber X2 into outdir; the paths of the files."""
     line = ["pcb", "export", "gerbers", "-o", "OUT", *args]
@@ -480,16 +627,18 @@ def upgrade(source, target, version=DEFAULT, force=True):
 def upgrade_project(folder, target, boards=(), schematics=(), version=DEFAULT):
     """Copies a design's folder to `target` and lets KiCad bring the named files up to date.
 
-    boards, schematics: names relative to `folder`; name every sheet, not only the first.
-    KiCad 5's schematics (.sch) come out as .kicad_sch beside the old file, where kicad-cli
-    can read them. Returns {name: "" or what KiCad said}.
+    boards, schematics: names relative to `folder`; name every sheet, KiCad saves only the one
+    it is given. KiCad 5's schematics (.sch) cannot be upgraded without its window. Nets can
+    get another name (KiCad 7 began to name power nets after the symbol's value, not its
+    pin): see net_difference. Returns {name: "" or what KiCad said}.
     """
     folder, target = Path(folder).resolve(), Path(target)
-    shutil.copytree(folder, target, dirs_exist_ok=True)
+    if target.resolve() != folder:
+        shutil.copytree(folder, target, dirs_exist_ok=True)
     said = {}
     for name in [*boards, *schematics]:
         line = _upgrade_line(version, name)
-        result = run(version, copied_in=[folder], outdir=target, **line)
+        result = run(version, copied_in=[target], outdir=target, **line)
         said[name] = "" if result.code == 0 else result.text[-600:]
     return said
 
