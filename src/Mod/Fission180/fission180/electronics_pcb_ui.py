@@ -13,7 +13,7 @@ import time
 
 import FreeCAD as App
 
-from . import electronics, electronics_probe, electronics_ui, warn
+from . import electronics, electronics_probe, electronics_tabs, electronics_ui, warn
 from . import electronics_pcb_dialogs as dialogs
 from . import electronics_pcb_tools as tools
 from .compat import QtCore
@@ -405,10 +405,8 @@ def _first_parts(obj):
 
 
 def page_of(obj):
-    for _sub, tab in electronics_ui.tabs(obj.Document):
-        if tab.kind == KIND and tab.object_name == obj.Name and isinstance(tab.editor, PcbPage):
-            return tab.editor
-    return None
+    page = electronics_tabs.page_of(obj, electronics_ui.EDITORS[KIND][1])
+    return page if isinstance(page, PcbPage) else None
 
 
 def current():

@@ -180,6 +180,10 @@ CASES = {
     "a wire and a bus with a dot": (
         lambda p: (p.wire((0, 0), (20, 0), bus=True), p.wire((9, 0), (9, 9)), p.pin("passive", 9, 9), p.pin("passive", 9, 9), p.dot(9, 0)),
         "bus_to_net_conflict"),
+    "ground on a wire that leaves a bus": (
+        lambda p: (p.wire((0, 0), (20, 0), bus=True), p.label("D[0..3]", 0, 0), p.entry(4, 0), p.wire((6, 2), (6, 5)), p.pin("passive", 6, 5),
+                   p.part("GND", "#PWR1", 6, 5)),
+        "power_pin_not_driven"),
     "a net that leaves a bus twice": (
         lambda p: (p.wire((0, 0), (40, 0), bus=True), p.label("D[0..3]", 0, 0),
                    [(p.entry(x, 0), p.wire((x + 2, 2), (x + 2, 5)), p.pin("passive", x + 2, 5), p.label("D7", x + 2, 2)) for x in (4, 24)]),
