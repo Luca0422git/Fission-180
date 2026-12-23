@@ -32,12 +32,13 @@ about 9 mA, right for a small LED.
 
 8. **SWITCH > Switch to PCB Document** (`Ctrl+2`). The three parts are there, joined by thin lines, the **airwires**: they
    show what has to be connected.
-9. **PLACE > Board Shape**: click a corner, type `30 x 20`, **Enter**.
+9. **PLACE > Board Shape**: click a corner, type `30 x 20`, **Enter**. (Or take the outline from a sketch of your design: then the
+   board follows the sketch, and a case drawn from the same sketch always fits.)
 10. **PLACE > Move** (key `M`): drag the parts onto the board, the connector to an edge. A right click turns the part. Turn them
     until the airwires are short and do not cross.
 11. **ROUTE > Route Manual** (key `R`): click a pad, then corner by corner to the pad at the airwire's other end. The trace keeps
     its distance from everything else by itself. When something is in the way: `Space` makes a **via**, a small copper hole, and you go
-    on below on the other side.
+    on below on the other side. **QUICK ROUTE > Autorouter** does what is left, or all of it.
 12. **COPPER POUR > Copper Pour from Outline**, net `GND`, layer `B.Cu`: the whole back becomes ground. Most boards have that.
 13. **RULES > DRC** (`Ctrl+D`) looks for what a maker cannot make: gaps too narrow, traces too thin, and airwires you forgot.
     Click a line and the board shows the place. Go on when no error is left.
@@ -49,8 +50,9 @@ about 9 mA, right for a small LED.
 
 ### 4. The files for the maker
 
-15. In the 2D PCB, **MANUFACTURING > Export Gerber, NC Drill, Assembly and Drawing Outputs**. Choose a folder.
-    The **zip** is what a board maker asks you to upload.
+15. Ask the assistant: *"Write the files for the board maker into a folder on my desktop, with a zip."* You get the Gerber and drill files,
+    the parts list and the places of the parts; the **zip** is what a board maker asks you to upload. (The button
+    **MANUFACTURING > Export Gerber, NC Drill, Assembly and Drawing Outputs** is grey: it has no window yet.)
 
 **Before you order:** look at the maker's own preview of your files, and compare the board's size with what you drew.
 Print the board at 1:1 on paper and lay your parts on it: that finds most mistakes for nothing.
@@ -75,6 +77,8 @@ Print the board at 1:1 on paper and lay your parts on it: that finds most mistak
   is missing you make from its data sheet, or bring in from a KiCad library. Check the size of the pads against the data sheet
   before you order: a footprint that is a little wrong is the most common reason for a board that does not work.
 - **Each side undoes the other:** `Ctrl+Z` in the schematic also takes back what it did to the board.
+- **Try it first:** SIMULATE > Simulate in the schematic calculates the voltages and currents, at rest or over time. It knows
+  resistors, capacitors, coils, diodes and transistors; for a part it has no model of, such as the NE555, it says so and leaves it out.
 - **More layers:** RULES > Layer Stack Manager, 2 or 4 copper layers.
 - **Net classes** (RULES > Net Classes) give a group of nets wider traces: 0.5 mm for supplies is a good habit.
 - **Mains voltage** is not for a first board. The checks here know distances, not what keeps a person safe.
