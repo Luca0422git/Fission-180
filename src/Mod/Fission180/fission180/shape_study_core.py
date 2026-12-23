@@ -220,28 +220,26 @@ def split_triangles(points, triangles, size):
     area = 0.5 * np.linalg.norm(cross, axis=1)
     good = area > 1e-14
     a, b, c, cross, area = a[good], b[good], c[good], cross[good], area[good]
-    longest = np.sqrt(np.max([((b - a) ** 2).sum(1), ((c - b) ** 2).sum(1), ((a - c) ** 2).sum(1)], axis=0))
-    cuts = np.clip(np.ceil(longest / size), 1, 200).astype(int) if len(longest) else np.zeros(0, int)
-    middles, areas, normals = [], [], []
-    for n in np.unique(cuts):
-        rows = cuts == n
-        u, v = [], []
-        for i in range(n):
-            for j in range(n - i):
-                u.append((i + 1.0 / 3.0) / n)
-                v.append((j + 1.0 / 3.0) / n)
-                if j < n - i - 1:
-                    u.append((i + 2.0 / 3.0) / n)
-                    v.append((j + 2.0 / 3.0) / n)
-        u, v = np.array(u)[None, :, None], np.array(v)[None, :, None]
-        A, B, C = a[rows][:, None, :], b[rows][:, None, :], c[rows][:, None, :]
-        middles.append((A + (B - A) * u + (C - A) * v).reshape(-1, 3))
-        k = u.shape[1]
-        areas.append(np.repeat(area[rows] / k, k))
-        normals.append(np.repeat(cross[rows] / (2.0 * area[rows][:, None]), k, axis=0))
-    if not middles:
+    if not len(area):
         return np.zeros((0, 3)), np.zeros(0), np.zeros((0, 3))
-    return np.concatenate(middles), np.concatenate(areas), np.concatenate(normals)
+    sides = np.stack([((c - b) ** 2).sum(1), ((a - c) ** 2).sum(1), ((b - a) ** 2).sum(1)], axis=1) ** 0.5
+    far, corners, rows = sides.argmax(axis=1), np.stack([a, b, c], axis=1), np.arange(len(area))
+    top, left, right = corners[rows, far], corners[rows, (far + 1) % 3], corners[rows, (far + 2) % 3]
+    base = sides[rows, far]
+    # rows along the longest side, each cut across: s is how far from the top (0..1), t how far along (0..1)
+    layers = np.clip(np.ceil(2.0 * area / base / size), 1, 1000).astype(int)
+    which = np.repeat(rows, layers)
+    k = np.arange(len(which)) - np.repeat(np.cumsum(layers) - layers, layers)
+    s0, s1 = k / layers[which], (k + 1.0) / layers[which]
+    cuts = np.clip(np.ceil(base[which] * s1 / size), 1, 1000).astype(int)
+    slab = np.repeat(np.arange(len(which)), cuts)
+    t = (np.arange(len(slab)) - np.repeat(np.cumsum(cuts) - cuts, cuts) + 0.5) / cuts[slab]
+    part = s1**2 - s0**2
+    s = (2.0 / 3.0) * (s1**3 - s0**3) / part
+    of, s, t = which[slab], s[slab][:, None], t[:, None]
+    middles = top[of] + s * (left[of] - top[of] + t * (right[of] - left[of]))
+    normals = cross / (2.0 * area)[:, None]
+    return middles, area[of] * part[slab] / cuts[slab], normals[of]
 
 
 def _outside_cells(solid):
