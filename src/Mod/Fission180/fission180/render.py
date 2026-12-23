@@ -40,6 +40,7 @@ FOLDER = "fission180-renderer"
 TEXTURE_SIZE = 512
 DECAL_SIZE = 4096  # pixels: a decal's picture is taken at most this big
 MAX_TRIANGLES = 6000000  # (about 3 GB for the renderer)
+ROWS = 256  # of the picture, turned into screen colours at once
 SLOW_NORMALS = 60000  # points of a free-form face whose normals are asked of the surface itself
 _LIVE = []  # the jobs not finished yet
 
@@ -691,6 +692,7 @@ class Job:
         self._process = None
         self._thread = None
         self._failure = None
+        self._sky = None  # the light around the design, for the background
         self._output = ""
         self.folder = tempfile.mkdtemp(prefix="fission180-render-")
         _LIVE.append(self)
@@ -829,6 +831,7 @@ class Job:
             raise RenderError("There is nothing to render: the visible bodies are empty.")
         sky = images.environment(self.scene["environment"], rotation=self.scene["rotation"])
         images.write_exr(self._file("environment.exr"), sky)
+        self._sky = sky * float(self.scene["brightness"] / 100.0)
         if self._cancel:
             return
         text = self.made.text(
@@ -836,7 +839,7 @@ class Job:
             self.size,
             self.scene,
             self.quality,
-            open_background=self.transparent or self.scene["background"] == "color",
+            open_background=True,
             denoise=self.denoise,
         )
         with open(self._file("scene.xml"), "w", encoding="utf-8") as handle:
@@ -925,14 +928,23 @@ class Job:
             )
 
     def _develop(self):
+        import numpy as np
+
         light = images.read_exr(self._file("picture.exr"))
         if light.shape[:2] != (self.size[1], self.size[0]):
             raise RenderError("The renderer gave a picture of another size.")
-        back = self.scene["color"] if self.scene["background"] == "color" else None
-        pixels = images.developed(
-            light, self.scene["exposure"], None if self.transparent else back, self.transparent
-        )
-        self.pixels = pixels
+        width, height = self.size
+        rows = []
+        for first in range(0, height, ROWS):  # (in strips: a big picture is a lot of memory)
+            last = min(height, first + ROWS)
+            back = None
+            if not self.transparent and self.scene["background"] == "color":
+                back = self.scene["color"]
+            elif not self.transparent:
+                back = images.seen(self._sky, self.camera.looks(width, height, first, last))
+            strip = images.developed(light[first:last], self.scene["exposure"], back, self.transparent)
+            rows.append(strip)
+        self.pixels = pixels = np.concatenate(rows)
         if self.preview:
             return
         part = self.path + ".part"

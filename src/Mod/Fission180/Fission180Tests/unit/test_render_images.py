@@ -80,6 +80,19 @@ class Developing(unittest.TestCase):
         bright = images.roll_off(np.array([0.9, 1.0, 2.0, 50.0]))
         self.assertTrue((np.diff(bright) > 0).all() and bright[-1] <= 1.0)
 
+    def test_the_environment_behind_the_design(self):
+        """Looked up by direction, between its pixels, round the back too; laid behind as light."""
+        d = images.directions(64)
+        light = np.stack([d[..., 0] + 1.0, d[..., 1] + 1.0, d[..., 2] + 1.0], axis=2) * 0.3
+        np.testing.assert_allclose(images.seen(light, d), light, atol=1e-5)
+        between = np.array([[[-0.999, 0.02, 0.04], [0.6, 0.0, 0.8], [0.0, 0.0, 1.0]]])
+        between /= np.linalg.norm(between, axis=2, keepdims=True)
+        np.testing.assert_allclose(images.seen(light, between), (between + 1.0) * 0.3, atol=0.02)
+        half = np.array([[[0.1, 0.1, 0.1, 0.5], [0.0, 0.0, 0.0, 0.0]]], dtype=np.float32)
+        behind = np.array([[[0.2, 0.2, 0.2], [0.25, 0.25, 0.25]]])
+        got = images.to_linear(images.developed(half, 1.0, behind)[0, :, 0] / 255.0)
+        np.testing.assert_allclose(got, [0.2 + 0.2, 0.5], atol=0.005)  # (one stop up)
+
     def test_background_and_alpha(self):
         # red covering half a pixel; nothing; red covering all of it
         rgba = np.array([[[0.25, 0, 0, 0.5], [0, 0, 0, 0], [0.5, 0, 0, 1]]], dtype=np.float32)

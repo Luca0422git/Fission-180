@@ -52,10 +52,12 @@ def roll_off(light):
 def developed(rgba, exposure=0.0, background=None, transparent=False):
     """The PNG's pixels (uint8, h x w x 3, or x 4 when transparent) of the renderer's linear
     picture (h x w x 4, colour already multiplied by its alpha). exposure: in stops.
-    background: a screen colour put behind what the picture leaves open."""
+    background: a screen colour put behind what the picture leaves open, or an amount of light
+    for every pixel (h x w x 3): the environment as the camera sees it."""
     rgba = np.nan_to_num(np.asarray(rgba, dtype=np.float32), nan=0.0, posinf=1e6, neginf=0.0)
     alpha = np.clip(rgba[..., 3:4], 0.0, 1.0)
-    light = rgba[..., :3] * float(2.0 ** float(exposure))
+    stop = float(2.0 ** float(exposure))
+    light = rgba[..., :3] * stop
     if not transparent and background is None:
         return _bytes(to_screen(roll_off(light)))
     # (what covers a pixel by half is developed at its full strength, then laid on by half)
@@ -63,9 +65,11 @@ def developed(rgba, exposure=0.0, background=None, transparent=False):
     seen = to_screen(roll_off(np.where(alpha > 1e-6, full, 0.0)))
     if transparent:
         return np.concatenate([_bytes(seen), _bytes(alpha)], axis=-1)
-    back = np.clip(np.asarray(background, dtype=np.float32), 0.0, 1.0)
     # laid on in light, as a camera's pixel would add them up
-    behind = to_linear(back).astype(np.float32)
+    if np.ndim(background) == 3:
+        behind = roll_off(np.asarray(background, dtype=np.float32) * stop)
+    else:
+        behind = to_linear(background).astype(np.float32)
     return _bytes(to_screen(np.minimum(1.0, _light_of(seen) * alpha + behind * (1.0 - alpha))))
 
 
@@ -239,6 +243,22 @@ def directions(width):
     return out
 
 
+def seen(light, d):
+    """The environment `light` in the directions d (... x 3, unit), between its pixels."""
+    height, width = light.shape[:2]
+    x = (math.pi - np.arctan2(d[..., 1], d[..., 0])) / (2.0 * math.pi) * width - 0.5
+    y = np.arccos(np.clip(d[..., 2], -1.0, 1.0)) / math.pi * height - 0.5
+    left, top = np.floor(x), np.floor(y)
+    right, down = (x - left)[..., None], (y - top)[..., None]
+    c0 = left.astype(np.int64) % width
+    r0 = top.astype(np.int64)
+    c1, r1 = (c0 + 1) % width, np.clip(r0 + 1, 0, height - 1)
+    r0 = np.clip(r0, 0, height - 1)
+    upper = light[r0, c0] * (1.0 - right) + light[r0, c1] * right
+    lower = light[r1, c0] * (1.0 - right) + light[r1, c1] * right
+    return (upper * (1.0 - down) + lower * down).astype(np.float32)
+
+
 def _step(low, high, value):
     t = np.clip((value - low) / (high - low), 0.0, 1.0)
     return t * t * (3.0 - 2.0 * t)
@@ -321,9 +341,11 @@ def _around(d, azimuth, elevation, power, color):
 
 
 def _day(d):
-    out = _sky(d, (0.16, 0.34, 0.80), (0.75, 0.88, 1.05), (0.30, 0.28, 0.25))
+    # (sun and sky together make white paper white, as a camera set to daylight sees it; the
+    # sky alone, in the shadow, is bluish)
+    out = _sky(d, (0.28, 0.43, 0.74), (0.80, 0.90, 1.02), (0.30, 0.28, 0.25))
     out += _around(d, -40, 48, 60.0, (1.2, 1.1, 0.9))
-    return out + _lit(d.shape[:2], (_disc(d, -40, 48, 2.6), (1650.0, 1540.0, 1360.0)))
+    return out + _lit(d.shape[:2], (_disc(d, -40, 48, 2.6), (1840.0, 1610.0, 1140.0)))
 
 
 def _overcast(d):
@@ -335,9 +357,9 @@ def _overcast(d):
 
 
 def _evening(d):
-    out = _sky(d, (0.10, 0.13, 0.30), (1.00, 0.52, 0.26), (0.14, 0.11, 0.10), haze=2.2)
-    out += _around(d, -62, 11, 14.0, (1.6, 0.75, 0.28))
-    return out + _lit(d.shape[:2], (_disc(d, -62, 11, 4.0), (520.0, 300.0, 130.0)))
+    out = _sky(d, (0.14, 0.18, 0.27), (1.00, 0.62, 0.36), (0.14, 0.12, 0.10), haze=2.2)
+    out += _around(d, -62, 11, 14.0, (1.5, 0.85, 0.38))
+    return out + _lit(d.shape[:2], (_disc(d, -62, 11, 4.0), (480.0, 330.0, 170.0)))
 
 
 def _dark(d):

@@ -328,6 +328,22 @@ class Camera:
         return np.stack([width / 2.0 + x * short, height / 2.0 - y * short], axis=1)
 
 
+    def looks(self, width, height, first=0, last=None):
+        """The direction each pixel looks in (rows first..last of a picture of this size): the
+        other way round of project."""
+        if last is None:
+            last = height
+        x = (np.arange(width) + 0.5 - width / 2.0) / (min(width, height) / 2.0)
+        y = (height / 2.0 - np.arange(first, last) - 0.5) / (min(width, height) / 2.0)
+        half = 0.0 if self.kind == "orthographic" else math.tan(self.extent / 2.0)
+        out = (
+            self.forward
+            + (x * half)[None, :, None] * self.right
+            + (y * half)[:, None, None] * self.up
+        )
+        return out / np.linalg.norm(out, axis=2, keepdims=True)
+
+
 def field_of_view(focal_length):
     """The angle (radians) the picture's shorter side covers with a lens of this length."""
     return 2.0 * math.atan(FILM / 2.0 / float(focal_length))
@@ -538,7 +554,9 @@ class Scene:
     def text(self, camera, size, scene, quality="standard", environment_file="environment.exr",
              open_background=None, denoise=True, seed=0):
         """The scene file's text. scene: Scene Settings; open_background: leave the background
-        out of the picture (its alpha says where nothing is), default: when it is a colour."""
+        out of the picture (its alpha says where nothing is), default: when it is a colour.
+        (render.py always does, and lays the environment behind it itself: where a body's edge
+        covers a pixel in part over the ground, Cycles 5.3 makes it darker than both.)"""
         width, height = size
         if open_background is None:
             open_background = scene["background"] == "color"

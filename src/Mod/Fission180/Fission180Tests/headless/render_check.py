@@ -458,6 +458,26 @@ def ground():
     App.closeDocument(doc.Name)
 
 
+def rim():
+    """A body before the environment has no dark line round it (2026-12-23: Cycles' own mixing of
+    the floor's shadow and the environment made the pixels along the edge 16 darker than both)."""
+    doc = design()
+    block(doc, (20, 20, 20), color=(0.62, 0.63, 0.65))
+    scene = {"environment": "studio", "ground": True, "background": "environment"}
+    seen, _camera = picture(doc, "rim", scene, (240, 180))
+    light = seen.astype(float).mean(axis=2)
+    dips = []
+    for x in range(80, 160, 4):
+        column = light[:, x]
+        steps = [y for y in range(8, 172) if abs(column[y] - column[4]) > 3]
+        if steps:
+            y = steps[0]
+            dips.append(min(column[y - 4], column[y + 5]) - column[y - 4 : y + 6].min())
+    say(len(dips) > 10 and max(dips) < 8, "no dark line round a body before the environment",
+        "%d places, %.0f darker at most" % (len(dips), max(dips or [255])))
+    App.closeDocument(doc.Name)
+
+
 def same():
     doc = design()
     block(doc, (20, 30, 10), color=(0.3, 0.5, 0.8), shine=0.7)
@@ -604,7 +624,7 @@ def settings():
     os.rmdir(os.path.dirname(path))
 
 
-CHECKS = (light, place, colour, decal, glass, metal, ground, same, stop, big, inches, settings)
+CHECKS = (light, place, colour, decal, glass, metal, ground, rim, same, stop, big, inches, settings)
 
 
 def main(names=None):

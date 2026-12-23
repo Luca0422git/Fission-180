@@ -97,6 +97,18 @@ class Cameras(unittest.TestCase):
         got = deep.project([(0, 0, 0), (10, 0, 0), (10, 10, 0)], 200, 100)
         np.testing.assert_allclose(got, [(100, 50), (150, 50), (125, 50)])
 
+    def test_where_a_pixel_looks(self):
+        """The other way round of project: a point far along a pixel's direction is in it."""
+        for kind, extent in (("perspective", 0.7), ("orthographic", 20.0)):
+            camera = core.Camera(kind, (3.0, -40.0, 9.0), (0.1, 1.0, -0.3), (0, 0, 1), extent)
+            looks = camera.looks(64, 40)
+            self.assertEqual(looks.shape, (40, 64, 3))
+            np.testing.assert_allclose(camera.looks(64, 40, 8, 20), looks[8:20])
+            for row, column in ((0, 0), (39, 63), (12, 50)):
+                point = camera.position + 100.0 * looks[row, column]
+                at = [column + 0.5, row + 0.5] if kind == "perspective" else [32.0, 20.0]
+                np.testing.assert_allclose(camera.project([point], 64, 40)[0], at, atol=1e-6)
+
     def test_another_lens_shows_the_middle_at_the_same_size(self):
         middle = np.array([3.0, 4.0, 5.0])
         camera = core.Camera("orthographic", (50, -60, 70), (-1, 1, -1), (0, 0, 1), 80.0)
