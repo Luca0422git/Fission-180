@@ -63,7 +63,9 @@ study's: 7 to 13 s each.
 | Two warm plates, 8 mm apart, 80 mm high | 6.26 W/(m² K) | 5.97, Bar-Cohen and Rohsenow 1984 (their formula, worked out here): +5 % | 0.0003 % |
 | A fan's case drawn, solved and read with the AI tools | chip 75.8 °C | within 12 K of the one above (a little smaller case) | |
 
-All five settled. Air that keeps swinging counts as not settled, however little it swings: no part is judged then.
+All five settled. The rule, per part, for the hottest place over the last rounds: it settled when the average no longer drifts and
+the swing (highest minus lowest) is at most 0.5 °C or 1 % of the rise over the room, whichever is larger. Up to 5 % of the rise the
+part is judged on the highest value and the swing is said. Above that, or while the average drifts, no part is judged.
 
 Time, on a busy machine of 4 cores, for the same case with a fan of 2 m³/h: 26 s on the Fast grid (60,000 cells), 140 s on the
 Normal one (197,000).

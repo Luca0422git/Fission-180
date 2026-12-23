@@ -16,9 +16,8 @@ Fission 180 says how hot every part gets with the air moving round it, by itself
 
 ## What does not work, or not well
 
-- **With a fan the answer may be "did not settle".** Air behind a fan often keeps swinging a little. Then the study shows red, gives
-  only averages and judges no part, even when the swing is small. In the test case the small grid settled. The Normal grid still
-  swung by 0.2 °C, in a run made before the last solver repairs, and has not been run again since.
+- **With a fan the answer may be "did not settle".** Air behind a fan often keeps swinging. A little is fine: the study gives both
+  numbers and judges by the higher one. More than 5 % of the rise over the room shows red, and no part is judged. (NORMAL)
 - **Parts that stand alone in a fan's air come out too hot.** A measured heated bar warmed up to about 45 % less than calculated.
   The cause is not found. It errs on the safe side, and the results of every case with a fan say it.
 - **Narrow slots and fins need the Normal or Fine grid.** On the Fast one parts beside them look cooler than they are. The results
@@ -32,7 +31,7 @@ Fission 180 says how hot every part gets with the air moving round it, by itself
 
 - **Radiation is on**, as in real life. In a closed plastic box it carries more than half of the heat.
 - **A part is amber when it has less than 10 °C to go**, or less than the calculation can be sure of.
-- **Not settled = red**, whatever the numbers say, and no part is called fine.
+- **Not settled = red**, whatever the numbers say, and no part is judged.
 - **A hole is a hole.** Vent is only for grilles and filters that are not drawn hole by hole.
 - **The case stands on a table** (no air under it) until Airflow Settings says it is free in the air.
 - Fusion's help pages could not be opened from here (blocked); its behaviour was read from search extracts. What is

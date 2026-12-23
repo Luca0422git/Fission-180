@@ -221,23 +221,40 @@ class Window(unittest.TestCase):
             self.assertEqual(cool.state_of(done), "below")
         self.assertEqual(cool.judged(self._cool(), self._cool()["parts"][0]), "ok")
 
-    def test_air_that_swings_is_not_settled(self):
-        done = self._cool(converged=False, words=cool.solver_words(
-            "Not settled: the air keeps swinging, and the highest temperatures with it by about 0.1 degrees up and down. "
-            "The numbers are only the mean of that."))
-        self.assertTrue(cool.swings(done))
-        self.assertFalse(cool.swings(self._cool()))
+    def test_air_that_swings_much_is_not_settled(self):
+        done = self._cool(converged=False, steady="moving", words="Not settled: the air keeps swinging.")
+        done["parts"][0]["swing"] = 9.0
+        self.assertFalse(cool.swings(done))
         self.assertEqual(cool.sentences(done)[0], cool.ONLY_AVERAGES)
         self.assertEqual((cool.state_of(done), cool.judged(done, done["parts"][0])), ("below", "unknown"))
         self.assertEqual(cool.short_headline({"cooling": done}), ("below", "Did not settle: only averages"))
+
+    def test_a_little_swing_is_judged_on_its_highest_and_said(self):
+        done = self._cool(steady="swings", words="Swings a little: the air does not come to rest.")
+        done["parts"][0].update(highest=71.7, peak=72.4, swing=1.3)
+        said = cool.sentences(done)
+        self.assertEqual(said[0], "Every part with a limit stays cool enough: Chip gets to 71.7 °C, up to 72.4 °C as the air swings, "
+                                  "and may have 85 °C.")
+        self.assertEqual(cool.table_rows(done)["parts"][0][1][1], "71.7 °C, up to 72.4 °C")
+        self.assertIn("(the air swings)", cool.short_headline({"cooling": done})[1])
+        done["parts"][0].update(highest=84.7, peak=85.6, state=cool.part_state(85.6, 85.0))
+        self.assertTrue(cool.sentences(done)[0].startswith("Chip is too hot: 84.7 °C, up to 85.6 °C as the air swings, 0.6 °C over"))
+        self.assertEqual(cool.state_of(done), "below")
+        plain = self._cool(steady="settled")
+        plain["parts"][0].update(peak=60.1, swing=0.2)
+        self.assertNotIn("up to", cool.sentences(plain)[0])
+
+    def test_green_needs_room_for_the_known_error(self):
+        self.assertEqual(cool.part_state(70.0, 85.0), "ok")
+        self.assertEqual(cool.part_state(70.0, 85.0, 16.0), "close")
+        self.assertEqual(cool.part_state(76.0, 85.0, 1.0), "close")
 
     def test_doubt_is_never_left_out(self):
         unknown = dict(self.DONE, parts=[dict(p, unsure=None) for p in self.DONE["parts"]])
         self.assertIn(cool.NO_DOUBT_KNOWN, cool.sure_words(unknown))
         swinging = dict(self.DONE, parts=[dict(p, swing=1.5) for p in self.DONE["parts"]])
-        self.assertIn("up and down by about 1.5 °C", " ".join(cool.sure_words(swinging)))
+        self.assertIn("move by up to 1.5 °C from lowest to highest", " ".join(cool.sure_words(swinging)))
         self.assertEqual(cool.solver_words("Settled: still. Finer cells could still change it by 2.0 degrees."), "Settled: still.")
-        self.assertEqual(cool.solver_words("Not settled: the air keeps swinging, by about 0.3 degrees up."), cool.SWINGS)
         rough = "Part of the air is turbulent; how it takes up heat there is known to about 20 %, up or down."
         self.assertEqual(cool.solver_words("Settled: still. Finer cells could still change it by 2.0 degrees. " + rough), "Settled: still. " + cool.FAST_AIR)
         self.assertEqual(cool.solver_words("Not settled: the air keeps swinging, by about 0.3 degrees up and down. The numbers are only the mean of that. " + rough),

@@ -250,15 +250,21 @@ def not_settled():
 
     answer, chip = told()
     expect("the AI is told", not answer["settled"] and chip["judged"] == cooling_core.STATES["unknown"], str(answer))
-    cooling.solver = lambda *a: cooling_stub.solve(*a, swing=0.3)
-    try:
-        sim.solve(study, timeout=300)
-    finally:
-        cooling.solver = cooling_stub.solve
-    state, head, _words = simulation_results.verdict(study)
-    answer, chip = told()
-    expect("swinging air in the headline", state == "below" and head == cooling_core.ONLY_AVERAGES, head)
-    expect("and in the AI's answer", not answer["settled"] and "average" in answer.get("average_only", "") and chip["goes_up_and_down_by_c"] == 0.3, str(answer))
+    for little in (True, False):
+        cooling.solver = lambda *a: cooling_stub.solve(*a, swing=1.0, converged=little)
+        try:
+            sim.solve(study, timeout=300)
+        finally:
+            cooling.solver = cooling_stub.solve
+        state, head, _words = simulation_results.verdict(study)
+        answer, chip = told()
+        if little:
+            expect("a little swing in the headline", "as the air swings" in head and "up to" in head, head)
+            expect("and judged on its top", answer["settled"] and abs(chip["up_to_c"] - chip["hottest_c"] - 0.5) < 0.11, str(chip))
+            expect("and said to the AI", "always say it" in answer["steady"], str(answer))
+        else:
+            expect("much swing is red", state == "below" and head == cooling_core.ONLY_AVERAGES, head)
+            expect("and no part judged", not answer["settled"] and chip["judged"] == cooling_core.STATES["unknown"], str(chip))
     count = len(doc.Objects)
     job = sim.Job(study)
     while job.stage in ("model",) and job.state == "running":

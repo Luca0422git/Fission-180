@@ -55,17 +55,20 @@ def solve(case, options=None, progress=None, kelvin_per_watt=8.0, converged=True
         fans.append(ag.FanResult(fan.name, flow, 5.0, 1.0, case.ambient + 2.0))
     vents = [ag.VentResult(v.name, 0.0, 0.001, case.ambient + 5.0, 0.4, 0.5 * made) for v in case.vents]
     words = "The airflow settled." if converged else "The airflow kept changing."
-    if swing:
-        words = "Not settled: the air keeps swinging, by some degrees. The numbers are only the mean of that."
-        converged = False
+    steady = "settled" if converged else "moving"
+    if swing:  # (the full width; `converged` says whether it is little enough for a verdict)
+        steady = "swings" if converged else "moving"
+        words = "Swings a little: about the same all the time." if converged else "Not settled: the air keeps swinging, by some degrees."
         for solid in solids:
-            solid.swing = swing
-    return ag.Result(
+            solid.swing, solid.peak = swing, solid.highest + swing / 2.0
+    out = ag.Result(
         grid=grid, solid=label, temperature=temperature, velocity=velocity, pressure=np.zeros(grid.shape),
         turbulence=np.zeros(grid.shape), solids=solids, fans=fans, vents=vents, sides={},
         balance=ag.Balance(made, 0.8 * made, 0.0, 0.2 * made, 0.001, 0.0),
         converged=converged, words=words, notes=notes, history=[], seconds=0.1,
     )
+    out.steady = steady
+    return out
 
 
 def install():
