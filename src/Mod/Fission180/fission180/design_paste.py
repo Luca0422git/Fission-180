@@ -258,6 +258,10 @@ def cut_loose(doc, tops, new):
     names = {o.Name for o in loose}
     _own_mirrored(doc, tops, new)
     for obj in [o for o in (doc.getObject(n) for n in new) if o is not None]:
+        if obj.Name not in names and getattr(obj, "SeenAs", ""):
+            from . import code_design
+
+            code_design.let_go(obj, names)  # (a Code step: it looks for the body by its name here)
         if obj.Name in names or not components.is_reference(obj):
             continue
         source, _subs = components.reference_source(obj)

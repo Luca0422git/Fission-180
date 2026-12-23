@@ -13,7 +13,10 @@ at), stop-N (stop, please), result-N.bin and answer-N.json, which comes last, so
   Job(text, values)     does not wait: the dialog's preview asks poll() now and then, and cancel()s it when
                         the text has changed meanwhile.
 
-Both give a Result. No Qt but the progress window.
+Both give a Result. What the program looks at in the design (body("Lid")) it asks for while it runs: ask-N-K.json with
+a name, and `design` (code_design.View) answers with give-N-K.json, the shape itself in give-N-K.bin. It gets nothing it
+did not ask for by name.
+No Qt but the progress window.
 """
 
 import atexit
@@ -37,10 +40,12 @@ class Result:
     """How a run went. `shape`: the solid (a compound: several pieces), made by `line`; or None and `error` =
     {"text", "line", "calls", "stopped"}."""
 
-    def __init__(self, shape=None, error=None, params=(), printed=(), unit="mm", seconds=0.0, line=0):
+    def __init__(self, shape=None, error=None, params=(), printed=(), unit="mm", seconds=0.0, line=0, design=None):
         self.shape, self.error, self.line = shape, error, line
         self.params, self.printed = list(params), [tuple(one) for one in printed]
         self.unit, self.seconds = unit, seconds
+        self.seen = design.records() if design is not None else []  # what it looked at (code_design.keep)
+        self.where = design.where if design is not None else None
 
     @property
     def message(self):
@@ -52,15 +57,30 @@ class Result:
         return str(CodeError(self.error["text"], self.error["line"], self.error["calls"]))
 
 
-def run_here(text, values=None, seconds=None, stop=None, told=None):
-    """The run itself, in this process."""
+def asked_here(design):
+    """How a program that runs in this process asks for what it looks at."""
+    def ask(kind, name):
+        from .code_design import NotThere
+
+        try:
+            made, shape, frame = design.give(kind, name)
+            return made, shape.copy(), frame
+        except NotThere as exc:
+            return str(exc)
+
+    return ask if design is not None else None
+
+
+def run_here(text, values=None, seconds=None, stop=None, told=None, design=None):
+    """The run itself, in this process. design(kind, name): what it may look at (code_lang.Walker)."""
     from . import code_lang, code_shapes
 
     started = time.monotonic()
     walker, shape, error = None, None, None
     try:
         limits = code_lang.Limits(seconds=SECONDS[0] if seconds is None else seconds)
-        walker = code_lang.Walker(code_lang.parse(text, limits), code_shapes.Shapes(), values, limits, stop, told)
+        walker = code_lang.Walker(code_lang.parse(text, limits), code_shapes.Shapes(), values, limits, stop, told,
+                                  design)
         shape = walker.run()
     except code_lang.CodeError as exc:
         error = {"text": exc.text, "line": exc.line, "calls": list(exc.calls),
@@ -154,8 +174,9 @@ def write(path, text):
 class Job:
     """One run that is not waited for. poll() gives its Result once it is there."""
 
-    def __init__(self, text, values=None, seconds=None):
+    def __init__(self, text, values=None, seconds=None, design=None):
         self.text, self.values = text, dict(values or {})
+        self.design, self.given = design, 0
         self.seconds = SECONDS[0] if seconds is None else seconds
         self.result = None
         self.started = time.monotonic()
@@ -173,7 +194,8 @@ class Job:
             OUTSIDE.number += 1
             self.number = OUTSIDE.number
             write(OUTSIDE.path("job-%d.json" % self.number), json.dumps(
-                {"text": self.text, "values": self.values, "seconds": self.seconds}))
+                {"text": self.text, "values": self.values, "seconds": self.seconds,
+                 "design": self.design is not None}))
             OUTSIDE.busy = self
             STATE["outside"] += 1
         except Exception as exc:
@@ -184,8 +206,37 @@ class Job:
     def _here(self):
         STATE["here"] += 1
         self.number = None
-        self.result = run_here(self.text, self.values, self.seconds)
+        self.result = run_here(self.text, self.values, self.seconds, design=asked_here(self.design))
+        self._saw()
         STATE["last_s"] = self.result.seconds
+
+    def _saw(self):
+        if self.design is not None:
+            self.result.seen, self.result.where = self.design.records(), self.design.where
+
+    def _give(self):
+        """Answers what the program asks for of the design, when it asked."""
+        ask = OUTSIDE.path("ask-%d-%d.json" % (self.number, self.given + 1))
+        if self.design is None or not os.path.isfile(ask):
+            return
+        from .code_design import NotThere
+
+        self.given += 1
+        name = "give-%d-%d." % (self.number, self.given)
+        said = {}
+        try:
+            with open(ask, "r", encoding="utf-8") as handle:
+                asked = json.load(handle)
+            os.remove(ask)
+            kind, shape, frame = self.design.give(str(asked["kind"]), str(asked["name"]))
+            shape.exportBinary(OUTSIDE.path(name + "bin"))
+            said = {"kind": kind, "frame": list(frame.toMatrix().A) if frame is not None else None}
+        except NotThere as exc:
+            said = {"error": str(exc)}
+        except Exception as exc:
+            log("code: could not hand over a part of the design (%s)" % exc)
+            said = {"error": "This part of the design could not be read (%s)." % str(exc)[:120]}
+        write(OUTSIDE.path(name + "json"), json.dumps(said))
 
     def over(self):
         return self.result is not None
@@ -211,6 +262,7 @@ class Job:
         answer = OUTSIDE.path("answer-%d.json" % self.number)
         if os.path.isfile(answer):
             return self._read(answer)
+        self._give()
         if OUTSIDE.process.poll() is not None:
             line = self.line()
             log("code: the command-line program ended in the middle of a run (line %d)" % line)
@@ -238,7 +290,7 @@ class Job:
                 if len(shape.Solids) == 1:
                     shape = shape.Solids[0]
             self.result = Result(shape, said.get("error"), said["params"], said["printed"], said["unit"],
-                                 said["seconds"], said["line"])
+                                 said["seconds"], said["line"], self.design)
         except Exception as exc:
             log("code: the answer could not be read (%s)" % exc)
             return self._gone("The result could not be read (%s)." % exc, 0)
@@ -292,12 +344,12 @@ def _window():
         return None
 
 
-def run(text, values=None, seconds=None):
+def run(text, values=None, seconds=None, design=None):
     """Runs the program and waits for it. In the window a progress window with Cancel shows when it takes long;
     in an AI call its own Stop works."""
     from .ai import progress
 
-    job = Job(text, values, seconds)
+    job = Job(text, values, seconds, design)
     result = job.poll()
     if result is not None:
         return result

@@ -27,7 +27,8 @@ LANGUAGE = 1  # goes up when a program could mean another part than before (code
 
 # what a call starts with (Word.call)
 CALLS = {
-    "param": 'param("width", 60, "mm")', "units": 'units("in")', "print": "print(width)", "stop": 'stop("Too thin.")',
+    "param": 'param("width", 60, "mm")', "units": 'units("in")', "body": 'body("Body1")', "sketch": 'sketch("Sketch1")',
+    "print": "print(width)", "stop": 'stop("Too thin.")',
     "cone": "cone(20, 10, 10)", "torus": "torus(30, 5)", "slot": "slot(30, 10)", "regular_polygon":
     "regular_polygon(6, 10, flats=True)", "helix": "helix(20, 5, 30)", "arc": "arc((5, 5), (10, 0))",
     "move": ".move(x=10)", "scale": ".scale(1.5)", "repeat": ".repeat(4, x=10)", "offset": ".offset(1)",
@@ -105,6 +106,7 @@ SOLID, FLAT, PATH = "solid", "flat", "path"
 ANY = (SOLID, FLAT, PATH)
 
 PROGRAM = "The program"
+DESIGN = "The design (as it is just before this step)"
 SOLIDS = "Solids"
 FLATS = "Flat shapes (they lie on z = 0)"
 PATHS = "Paths"
@@ -126,6 +128,13 @@ FUNCTIONS = [
          "This is the part. Used more than once, the pieces are joined"),
     Word(PROGRAM, "print", "", "", "Shows values below the code, to look for a mistake", rest="any"),
     Word(PROGRAM, "stop", "why:text", "", "Ends the program with this message as its error"),
+    # the design
+    Word(DESIGN, "body", "name:text", SOLID,
+         'A body of the design, where it stands: body("Lid").size(), or cut it, join it, measure it. The body itself stays '
+         "as it is. When it changes, the program runs again"),
+    Word(DESIGN, "sketch", "name:text, flat:truth=False", "a flat shape",
+         "The area a sketch encloses, where it was drawn: .extrude goes along its normal. flat: laid on z = 0, in the "
+         "sketch's own x and y. A sketch of one open line is a path"),
     # solids
     Word(SOLIDS, "box", "width:size, depth:size, height:size", SOLID,
          "A block along x, y and z: centred on the z axis, standing on z = 0"),
@@ -251,7 +260,7 @@ def groups():
     found = {}
     for word in FUNCTIONS + METHODS:
         found.setdefault(word.group, []).append(word)
-    order = (PROGRAM, SOLIDS, FLATS, PATHS, RAISE, JOIN, PLACE, EDGES, MEASURE)
+    order = (PROGRAM, DESIGN, SOLIDS, FLATS, PATHS, RAISE, JOIN, PLACE, EDGES, MEASURE)
     return [(name, found[name]) for name in order]
 
 

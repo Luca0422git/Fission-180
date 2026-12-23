@@ -32,6 +32,42 @@ def _newest(folder, done):
     return found if found > done else 0
 
 
+def _asker(path, stop, seconds):
+    """How the program asks the window for a body or sketch of the design: one name, one shape back."""
+    count = [0]
+    until = time.monotonic() + seconds
+
+    def ask(kind, name):
+        import FreeCAD as App
+        import Part
+
+        from fission180 import code_run
+        from fission180.code_lang import Stopped
+
+        count[0] += 1
+        files = "%s-%%d-" + "%d." % count[0]
+        code_run.write(path(files % "ask" + "json"), json.dumps({"kind": kind, "name": name}))
+        answer = path(files % "give" + "json")
+        while not os.path.isfile(answer):
+            if stop():
+                raise Stopped("Stopped.")
+            if time.monotonic() > until or not os.path.isdir(os.path.dirname(answer)):
+                return "The design did not answer in time."
+            time.sleep(0.002)  # on purpose: the pace of looking
+        with open(answer, "r", encoding="utf-8") as handle:
+            said = json.load(handle)
+        os.remove(answer)
+        if said.get("error"):
+            return said["error"]
+        shape = Part.Shape()
+        shape.importBinary(path(files % "give" + "bin"))
+        os.remove(path(files % "give" + "bin"))
+        frame = said["frame"]
+        return said["kind"], shape, App.Placement(App.Matrix(*frame)) if frame else None
+
+    return ask
+
+
 def work(folder, number):
     from fission180 import code_run
 
@@ -48,7 +84,12 @@ def work(folder, number):
         line.flush()
 
     stop = path("stop-%d")
-    result = code_run.run_here(job["text"], job["values"], job["seconds"], lambda: os.path.exists(stop), told)
+
+    def stopped():
+        return os.path.exists(stop)
+
+    design = _asker(path, stopped, job["seconds"]) if job.get("design") else None
+    result = code_run.run_here(job["text"], job["values"], job["seconds"], stopped, told, design)
     line.close()
     if result.shape is not None:
         result.shape.exportBinary(path("result-%d.bin"))

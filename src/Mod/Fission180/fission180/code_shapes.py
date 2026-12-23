@@ -265,6 +265,18 @@ class Shapes:
     def _box(self, thing):
         return self._exact(thing.shape())
 
+    # -- the design ----------------------------------------------------------------------------------
+    def from_design(self, found, flat):
+        """A body or sketch of the design (code_design.View.give): a sketch comes in its own coordinates and stands
+        where it was drawn, or with `flat` lies on the ground."""
+        self.count += 1
+        kind, shape, frame = found
+        if kind == "solid":
+            return self._solid(shape)
+        ground = self.App.Placement()
+        thing = self._flat(shape, ground) if kind == "flat" else Thing("path", shape, ground)
+        return thing if flat or frame is None else self._placed(thing, frame)
+
     # -- solids --------------------------------------------------------------------------------------
     def w_box(self, width, depth, height):
         return self._solid(self.Part.makeBox(width, depth, height, self.V(-width / 2.0, -depth / 2.0, 0)))

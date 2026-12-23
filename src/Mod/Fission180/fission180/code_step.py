@@ -5,8 +5,9 @@ docs/fission180/dev/briefs/track-g.md). No GUI code: the dialog (code_ui.py) and
 The step keeps the text (Code), one property for each value the program asks for with param() (Value_...:
 so Change Parameters, formulas and configurations see them), and the finished solid (Made) with what it was
 made from (MadeFrom). Opening a design runs nothing. The program runs again only when its text or a value is
-another than MadeFrom says (code_run.run: in a program of its own); when an earlier step of the body
-changed, the solid that is there is joined, cut or intersected again.
+another than MadeFrom says, or a body or sketch it looks at is another than at its last run (Seen, SeenAs:
+code_design.py). It runs in a program of its own (code_run.run); when an earlier step of the body changed, the
+solid that is there is joined, cut or intersected again.
 
 The program's (0, 0, 0) is the origin of the component it was made in (Place: where that is, seen from the
 step's body). The other bodies it cuts or joins: primitives.build_step and primitive_bodies.py, as for a Box.
@@ -20,7 +21,7 @@ import re
 
 import FreeCAD as App
 
-from . import bodies, code_words, components, merge_faces, primitives, warn
+from . import bodies, code_design, code_words, components, merge_faces, primitives, warn
 from .extrude import owner_body
 
 TYPE = "PartDesign::FeaturePython"
@@ -171,6 +172,7 @@ class CodeFeature:
         add("App::PropertyPlacement", "Place", "The program's origin, seen from the body", 4)
         add("Part::PropertyPartShape", "Made", "The program's solid", QUIET)
         add("App::PropertyString", "MadeFrom", "What Made was made from", QUIET)
+        code_design.ensure_properties(obj)
         primitives.mark_type(obj, KIND)
 
     def onDocumentRestored(self, obj):
@@ -232,18 +234,65 @@ def made_solid(obj):
 
     values = values_of(obj)
     key = key_of(obj.Code, values)
+    if obj.MadeFrom == key and not obj.Made.isNull() and owner_body(obj) is None:
+        return obj.Made  # (being copied: not in its body yet)
+    view = code_design.view_for(obj, where_of(obj))
     if obj.MadeFrom == key and not obj.Made.isNull():
-        return obj.Made
-    result = code_run.run(obj.Code, values)
+        if not view.known:
+            return obj.Made
+        same = True
+        for one in code_design.records_of(obj):
+            try:
+                view.give(one["kind"], one["name"])
+            except code_design.NotThere as exc:
+                line = code_design.line_of(obj.Code, one["kind"], one["name"])
+                raise CodeStepError("%s%s" % ("line %d: " % line if line else "", exc))
+            same = code_design.alike(view.seen_as(one["kind"], one["name"]), one["numbers"]) and same
+        if same:
+            code_design.keep(obj, view.records())
+            return obj.Made
+    result = code_run.run(obj.Code, values, design=view)
     if result.shape is None:
         raise CodeStepError(result.message, result)
     if [(one["name"], one["kind"]) for one in result.params] != [
             (one["name"], one["kind"]) for one in params_of(obj)]:
         _keep_params(obj, result.params, values)  # (a value the program asks for only now, as another one was changed)
         key = key_of(obj.Code, values_of(obj))
+    code_design.keep(obj, result.seen)
     obj.Made = result.shape
     obj.MadeFrom = key
     return obj.Made
+
+
+def where_of(step):
+    """The program's origin in the design."""
+    body = owner_body(step)
+    return body.getGlobalPlacement().multiply(step.Place) if body is not None else App.Placement(step.Place)
+
+
+def where_new(doc, options=None, component=None):
+    """The same for a step that is still to be made (home_body, but nothing is made)."""
+    asked = (options or {}).get("into")
+    body = doc.getObject(asked) if isinstance(asked, str) else asked
+    if bodies.is_body(body):
+        return body.getGlobalPlacement()
+    component = _component(doc, component)
+    there = components.bodies_in(doc, component)
+    body = next((b for b in there if bodies.is_empty(b)), there[0] if there else None)
+    if body is not None:
+        return body.getGlobalPlacement()
+    return component.getGlobalPlacement() if component is not None else App.Placement()
+
+
+def _component(doc, component):
+    return components.active_component(doc) if component is None and App.GuiUp else component
+
+
+def view(doc, step=None, options=None, component=None):
+    """What a program sees of the design: in this step, or in a new one with these options."""
+    if step is not None:
+        return code_design.view_for(step, where_of(step))
+    return code_design.View(doc, where_new(doc, options, component), None, _component(doc, component))
 
 
 def is_code(obj):
@@ -312,8 +361,7 @@ def home_body(doc, options, component=None):
     body = doc.getObject(asked) if isinstance(asked, str) else asked
     if bodies.is_body(body):
         return body, False
-    if component is None and App.GuiUp:
-        component = components.active_component(doc)
+    component = _component(doc, component)
     there = components.bodies_in(doc, component)
     empty = next((b for b in there if bodies.is_empty(b)), None)
     if empty is not None:
@@ -341,7 +389,7 @@ def build(doc, text, values=None, formulas=None, options=None, feature=None, res
     options = with_defaults(options)
     values = dict(values or {})
     if result is None:
-        result = code_run.run(text, values)
+        result = code_run.run(text, values, design=view(doc, feature, options, component))
     if result.shape is None:
         raise CodeStepError(result.message, result)
     made_new = False
@@ -352,6 +400,11 @@ def build(doc, text, values=None, formulas=None, options=None, feature=None, res
         home, made_new = home_body(doc, options, component)
         where = home.getGlobalPlacement()
     try:
+        if result.seen and not where.isSame(result.where, 1e-9):  # (it looked from another place than it stands at)
+            result = code_run.run(text, values, design=code_design.View(
+                doc, where, feature, components.container_of(home), result.seen))
+            if result.shape is None:
+                raise CodeStepError(result.message, result)
         step = _build(doc, home, where, text, values, formulas or {}, options, feature, result, name)
     except Exception:
         if made_new and bodies.alive(home) and not home.Group:
@@ -389,7 +442,9 @@ def _build(doc, home, where, text, values, formulas, options, feature, result, n
         if step.Operation != plain:
             step.Operation = plain
         key = key_of(text, values_of(step, {one["name"]: one["value"] for one in result.params}))
-        if step.MadeFrom != key or step.Made.isNull():
+        looked = code_design.records_of(step)
+        code_design.keep(step, result.seen)
+        if step.MadeFrom != key or step.Made.isNull() or looked or result.seen:
             step.Made = result.shape
             step.MadeFrom = key
             step.touch()

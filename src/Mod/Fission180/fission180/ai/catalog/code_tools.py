@@ -42,7 +42,9 @@ define(
     "z = 0, rectangle(w, d).extrude(h), a + b, a - b, .move(x=, y=, z=), .turn(angle, \"x\"), .repeat(n, x=), "
     ".fillet(r, \"top\"), and at the end make(part). Numbers are mm (units(\"in\") changes that) and degrees. "
     "param(\"width\", 60, \"mm\") makes a value that the person, values and set_model_parameter can change later without "
-    "touching the code; use it for every size that matters. The result is an ordinary solid: fillet, hole, pattern "
+    "touching the code; use it for every size that matters. body(\"Lid\") and sketch(\"Outline\") look at a body or sketch of "
+    "the design as it is before this step (its .size(), .high()...; or cut it, join it); the step follows when that changes. "
+    "The result is an ordinary solid: fillet, hole, pattern "
     "and the rest go on from it. A mistake answers with its line; nothing is made then.",
     schema(
         {

@@ -6,7 +6,7 @@ Fusion: SOLID > CREATE > Code. Category: Create (SOLID). Changes the design (one
 
 ## What it does
 
-Make a part from a short program, kept as one step of the timeline: best for parts with rules (rows, rings and honeycombs of features, shapes from formulas, families of sizes), where sketches would take many calls. The language looks like Python and is a small one of its own (no import, no files): READ get_help topic code ONCE before the first program; it has every word. In short: box(w, d, h) and cylinder(diameter, h) stand centred on z = 0, rectangle(w, d).extrude(h), a + b, a - b, .move(x=, y=, z=), .turn(angle, "x"), .repeat(n, x=), .fillet(r, "top"), and at the end make(part). Numbers are mm (units("in") changes that) and degrees. param("width", 60, "mm") makes a value that the person, values and set_model_parameter can change later without touching the code; use it for every size that matters. The result is an ordinary solid: fillet, hole, pattern and the rest go on from it. A mistake answers with its line; nothing is made then.
+Make a part from a short program, kept as one step of the timeline: best for parts with rules (rows, rings and honeycombs of features, shapes from formulas, families of sizes), where sketches would take many calls. The language looks like Python and is a small one of its own (no import, no files): READ get_help topic code ONCE before the first program; it has every word. In short: box(w, d, h) and cylinder(diameter, h) stand centred on z = 0, rectangle(w, d).extrude(h), a + b, a - b, .move(x=, y=, z=), .turn(angle, "x"), .repeat(n, x=), .fillet(r, "top"), and at the end make(part). Numbers are mm (units("in") changes that) and degrees. param("width", 60, "mm") makes a value that the person, values and set_model_parameter can change later without touching the code; use it for every size that matters. body("Lid") and sketch("Outline") look at a body or sketch of the design as it is before this step (its .size(), .high()...; or cut it, join it); the step follows when that changes. The result is an ordinary solid: fillet, hole, pattern and the rest go on from it. A mistake answers with its line; nothing is made then.
 
 ## Arguments
 
@@ -50,6 +50,30 @@ The answer:
 
 ```text
 Done: AI: Code. Its id is 'Code1'. The program's part: 18708.3 mm3, 80 x 40 x 6 mm, 26 faces, its lowest corner at (-40, -20, 0). Values: width = 80 mm, holes = 4. code_part with step 'Code1' and values changes them. Bodies now: Hole strip: 18708.3 mm3, 80 x 40 x 6 mm from (-40, -20, 0).
+```
+
+## Example 2: a cover for a body that is there: 3 mm wider all round, 0.2 mm play; it follows when the body changes
+
+Starting from this design (made by these calls):
+
+```json
+[
+  {"tool": "new_design", "args": {"name": "Example"}},
+  {"tool": "create_sketch", "args": {"plane": "XY", "geometry": [{"rect": [0, 0, 60, 40], "name": "base"}]}},
+  {"tool": "extrude", "args": {"profile": "Sketch1", "distance": 10}}
+]
+```
+
+The call:
+
+```json
+{"tool": "code_part", "args": {"code": "plate = body(\"Body1\")\nw, d, h = plate.size()\nx, y, z = plate.center()\nlid = box(w + 6, d + 6, h + 2).move(x=x, y=y)\nmake(lid - box(w + 0.4, d + 0.4, h).move(x=x, y=y))", "name": "Cover"}}
+```
+
+The answer:
+
+```text
+Done: AI: Code. Its id is 'Code1'. The program's part: 12030.4 mm3, 66 x 46 x 12 mm, 11 faces, its lowest corner at (-3, -3, 0). It looks at body Body1: when that changes, the program runs again. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm from (0, 0, 0); Cover: 12030.4 mm3, 66 x 46 x 12 mm from (-3, -3, 0).
 ```
 
 ## More argument examples

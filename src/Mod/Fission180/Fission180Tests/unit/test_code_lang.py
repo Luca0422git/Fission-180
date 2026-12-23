@@ -48,6 +48,10 @@ class Shapes:
         self.count += 1
         return owner
 
+    def from_design(self, found, _flat):
+        self.count += 1
+        return Shape(found[0], [])
+
     def binary(self, _sign, a, others):
         self.count += 1
         return Shape(a.kind, a.size)
@@ -297,6 +301,41 @@ class Words(unittest.TestCase):
             self.assertLessEqual(max(len(line) for line in text.split("\n")), 110, title)
             self.assertIn("param(", text)
             self.assertTrue(what)
+
+
+class Design(unittest.TestCase):
+    """body("Lid"): one shape by one name, asked for once."""
+
+    def walk(self, text, design):
+        limits = code_lang.Limits()
+        walker = code_lang.Walker(code_lang.parse(text, limits), Shapes(), None, limits, design=design)
+        walker.run()
+        return walker
+
+    def test_asked_once(self):
+        asked = []
+
+        def design(kind, name):
+            asked.append((kind, name))
+            return "solid" if kind == "body" else "flat", None, None
+
+        self.walk('for i in range(50):\n    b = body("Lid")\ns = sketch("Lid", flat=True)\nmake(b)', design)
+        self.assertEqual(asked, [("body", "Lid"), ("sketch", "Lid")])
+
+    def test_what_is_said(self):
+        for text, design, said in (
+                ('make(body("Lid"))', None, "no design to look at"),
+                ('make(body("Lid"))', lambda *_: "There is no body called Lid.", "line 1: There is no body called Lid."),
+                ('x = 1\nmake(body(" "))', lambda *_: ("solid", None, None), "line 2: body: write its name"),
+                ('for i in range(200):\n    b = body(str(i))\nmake(b)', lambda *_: ("solid", None, None), "at most"),
+                ('make(sketch("Outline"))', lambda *_: ("flat", None, None), ".extrude(5)"),
+                ('make(body("Lid").shape)', lambda *_: ("solid", None, None), "line 1")):
+            with self.assertRaises(CodeError) as caught:
+                self.walk(text, design)
+            self.assertIn(said, str(caught.exception))
+
+    def test_an_own_def_goes_first(self):
+        self.walk("def body(x):\n    return box(x, 1, 1)\nmake(body(3))", None)
 
 
 if __name__ == "__main__":

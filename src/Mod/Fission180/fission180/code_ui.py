@@ -11,7 +11,7 @@ import html
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import bodies_row_ui, code_examples, code_run, code_step, code_words, commands
+from . import bodies_row_ui, code_design, code_examples, code_run, code_step, code_words, commands, components
 from . import design_units, log, preview, primitive_bodies, primitives, ui_icon_path, warn
 from .code_editor import Editor
 from .compat import QtCore, QtWidgets
@@ -62,6 +62,7 @@ class CodePanel(Panel):
         self.options = dict(code_step.DEFAULTS)
         text = first_text(doc)
         if feature is not None:
+            code_design.follow_names(feature)
             now = code_step.read(feature)
             text, self.values, self.formulas = now["code"], now["values"], now["formulas"]
             self.options["operation"] = now["operation"]
@@ -228,9 +229,18 @@ class CodePanel(Panel):
         if self.ran == self._wanted():
             self._good()
             return
-        self.job = code_run.Job(*self._wanted())
+        self.job = code_run.Job(*self._wanted(), design=self._view())
         self._look_timer.start()
         self._look()
+
+    def _view(self):
+        """What the program may look at: the design as it is before this step."""
+        from .code_design import View
+
+        home = code_step.owner_body(self.target) if self.target is not None else self.body
+        component = components.container_of(home) if home is not None else components.active_component(self.doc)
+        records = code_design.records_of(self.target) if self.target is not None else ()
+        return View(self.doc, self._where(), self.target, component, records)
 
     @safe
     def _look(self):
@@ -440,7 +450,7 @@ class CodePanel(Panel):
     def _where(self):
         home = code_step.owner_body(self.target) if self.target is not None else self.body
         if home is None:
-            return App.Placement()
+            return code_step.where_new(self.doc)
         place = home.getGlobalPlacement()
         return place.multiply(self.target.Place) if self.target is not None else place
 
@@ -535,7 +545,7 @@ class CodePanel(Panel):
                 self._look_timer.stop()
                 self.job.cancel(wait=True)
                 self.job = None
-            self._ended(code_run.run(*wanted), wanted)
+            self._ended(code_run.run(*wanted, design=self._view()), wanted)
             self._timer.stop()
         if self.wrong is not None:
             self.show_status()

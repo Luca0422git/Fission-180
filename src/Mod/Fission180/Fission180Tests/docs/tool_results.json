@@ -17257,6 +17257,50 @@
    "is_error": false
   }
  },
+ "code_part#2": {
+  "setup": "plate",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "geometry": [
+      {
+       "rect": [
+        0,
+        0,
+        60,
+        40
+       ],
+       "name": "base"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch1",
+     "distance": 10
+    }
+   }
+  ],
+  "args": {
+   "code": "plate = body(\"Body1\")\nw, d, h = plate.size()\nx, y, z = plate.center()\nlid = box(w + 6, d + 6, h + 2).move(x=x, y=y)\nmake(lid - box(w + 0.4, d + 0.4, h).move(x=x, y=y))",
+   "name": "Cover"
+  },
+  "note": "a cover for a body that is there: 3 mm wider all round, 0.2 mm play; it follows when the body changes",
+  "answer": {
+   "text": "Done: AI: Code. Its id is 'Code1'. The program's part: 12030.4 mm3, 66 x 46 x 12 mm, 11 faces, its lowest corner at (-3, -3, 0). It looks at body Body1: when that changes, the program runs again. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm from (0, 0, 0); Cover: 12030.4 mm3, 66 x 46 x 12 mm from (-3, -3, 0).",
+   "is_error": false
+  }
+ },
  "mesh_section_sketch#1": {
   "setup": "mesh_plate",
   "setup_calls": [

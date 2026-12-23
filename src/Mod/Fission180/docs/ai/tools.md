@@ -719,6 +719,14 @@ Fission 180's documentation for AI models is searchable: docs_search finds the s
 
 
 
+## The design (as it is just before this step)
+
+- `body(name)`: A body of the design, where it stands: body("Lid").size(), or cut it, join it, measure it. The body itself stays as it is. When it changes, the program runs again
+
+- `sketch(name, flat=False)`: The area a sketch encloses, where it was drawn: .extrude goes along its normal. flat: laid on z = 0, in the sketch's own x and y. A sketch of one open line is a path
+
+
+
 ## Solids
 
 - `box(width, depth, height)`: A block along x, y and z: centred on the z axis, standing on z = 0

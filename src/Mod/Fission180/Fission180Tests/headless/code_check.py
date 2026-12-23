@@ -635,20 +635,29 @@ def running():
         ok(near(volume(code_run.run("make(box(1, 2, 3))").shape), 6), "and the next run works")
 
 
-def main():
+def report(checks, only=""):
+    """Runs the checks [(name, function)], or only those named ("parts,rim"), and prints how it went."""
+    for name, check in checks:
+        if only and name not in only.split(","):
+            continue
+        began = time.monotonic()
+        try:
+            check()
+        except Exception as exc:
+            import traceback
+
+            ok(False, "a check stopped", "%s\n%s" % (exc, traceback.format_exc()[-1500:]))
+        print("\ncode took %.1f s %s" % (time.monotonic() - began, name), flush=True)
+    print("\ncode done %d" % _count[0], flush=True)
+
+
+def main(only=""):
     folder = tempfile.mkdtemp(prefix="fission180-code-")
     picks.install()
     try:
-        for check in (parts, examples, lambda: files(folder), same_as_ordinary_tools, later_steps, rim,
-                      lambda: life(folder), operations, copies, running):
-            began = time.monotonic()
-            try:
-                check()
-            except Exception as exc:
-                import traceback
-
-                ok(False, "a check stopped", "%s\n%s" % (exc, traceback.format_exc()[-1500:]))
-            print("\ncode took %.1f s %s" % (time.monotonic() - began, getattr(check, "__name__", "")), flush=True)
+        report([("parts", parts), ("examples", examples), ("files", lambda: files(folder)),
+                ("ordinary", same_as_ordinary_tools), ("later", later_steps), ("rim", rim),
+                ("life", lambda: life(folder)), ("operations", operations), ("copies", copies), ("running", running)],
+               only)
     finally:
         shutil.rmtree(folder, ignore_errors=True)
-    print("\ncode done %d" % _count[0], flush=True)
