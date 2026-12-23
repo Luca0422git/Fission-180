@@ -74,6 +74,8 @@ def flat(node, path=(), out=None, own=("", ())):
         values[3] = "%.3f" % (round(float(values[3]) * 255) / 255) if float(values[3]) else "0"
     if tag == "project" and any(len(c) > 1 and str(c[1]) in own[1] for c in children):
         values = [own[0]]
+    if tag == "name" and values == ["~"]:  # (KiCad 9's name of a pin that has none)
+        values = [""]
     if tag == "data":
         values = ["".join(node[1:]).replace(" ", "")]
     if tag in ("power", "hide") and not values:
