@@ -203,6 +203,13 @@ def check_loft():
     _run("loft top -3", loft, top, -3.0, between(0.0, 0.9), 6)
     base = [f for f in loft.Faces if f.CenterOfMass.z < 1.0]
     _run("loft base -3", loft, base, -3.0, between(0.1, 1.0), 6)
+    rounded, notes = loft.makeFillet(1, top[0].Edges), []
+    flat = [f for f in rounded.Faces if f.CenterOfMass.z > 29.99]
+    pushed = pp.press_pull(rounded, flat, -3.0, report=notes)
+    _print(
+        pushed.isValid() and _close(pushed.Volume, between(0.0, 0.9)) and "rounding" in " ".join(notes),
+        "loft with a round top -3: the round goes, and it is said (%.4f, %s)" % (pushed.Volume, notes),
+    )
     notes = []
     pulled = pp.press_pull(loft, top, 3.0, report=notes)
     _print(

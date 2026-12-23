@@ -543,6 +543,8 @@ def _move(base, faces, distance, refine=True, report=None, pieces=None):
         whole = _cut_down(base, faces, distance, refine) if distance < 0 else None
         if whole is not None and _near_steps(result, whole, steps, distance):
             result, steps = whole, []
+            if report is not None and _pushed_away(base, faces, distance):
+                report.append(_ROUND_GONE)
     elif steps and not wound:
         healed = extend_neighbours(result, steps, refine)
         if healed is not None and not _near_steps(result, healed, steps, distance):
@@ -622,6 +624,32 @@ def _cut_down(base, faces, distance, refine=True):
     except Exception:
         return None
     return _without(base, faces, pieces, refine)
+
+
+_ROUND_GONE = (
+    "The narrow faces round the moved one (a rounding, a bevel) are gone: it was pushed deeper than "
+    "they reach. Put the Fillet or Chamfer after this step to have it on the new edge."
+)
+
+
+def _pushed_away(base, faces, distance):
+    """Does a neighbour of a pushed flat face lie wholly above the face's new place?"""
+    from . import presspull_blends
+
+    try:
+        index = presspull_blends._Index(base)
+        moved = [index.which(f) for f in faces]
+        for i in moved:
+            normal = face_normal(index.faces[i])
+            on = index.faces[i].Vertexes[0].Point + normal * distance
+            for j, _edge in index.neighbours(i):
+                if j not in moved and all(
+                    (v.Point - on).dot(normal) > 1e-6 for v in index.faces[j].Vertexes
+                ):
+                    return True
+    except Exception:
+        pass
+    return False
 
 
 def _square(middle, normal, size):

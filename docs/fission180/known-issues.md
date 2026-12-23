@@ -163,6 +163,11 @@ time you start it, but treat that as a safety net, not a plan.
   can have one face per turn after the blend. *Workaround:* Offset Face and Press Pull take the whole thread with one click;
   an old thread gets one face per side when One Face Per Side is ticked in its properties
   (steps after it made on its faces may need their faces picked again).
+- **The flat end of a loft or of a sculpted body, pulled out by Press Pull, goes straight on**, with a
+  small edge where it starts; Fusion lets the sides run on as they were (OpenCASCADE never finishes
+  that sum). The dialog says so. Pushing in is exact. Deleting such an end, or a rounding round it, may
+  be refused after a minute (there is a Cancel). *Workaround:* change the loft or the form itself (double
+  click its step), or delete the rounding's step in the timeline.
 - **Symmetric patterns count differently.** A sketch pattern's Quantity is all the instances (5
   gives 5, as in the book); a pattern of features, bodies or components counts each side (3
   gives 5; Fusion's rule there is not documented). *Workaround:* for 5 in all, type 3.
