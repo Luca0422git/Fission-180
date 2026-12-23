@@ -9,7 +9,7 @@ import time
 
 import FreeCADGui as Gui
 
-from . import commands, layout_items, log, render, taskui, ui_icon, warn
+from . import commands, layout_items, log, render, screens, taskui, ui_icon, warn
 from . import render_core as core
 from . import render_images as images
 from .compat import QtCore, QtGui, QtWidgets
@@ -458,8 +458,7 @@ class PictureWindow(QtWidgets.QDialog):
         self.picture.setAlignment(QtCore.Qt.AlignCenter)
         size = (picture.width(), picture.height())
         if not picture.isNull():
-            screen = self.screen() or QtWidgets.QApplication.primaryScreen()
-            room = screen.availableGeometry().size() * 0.7
+            room = screens.of(self.parentWidget() or self).availableGeometry().size() * 0.7
             sharp = self.devicePixelRatioF()
             fits = picture.size().scaled(room * sharp, QtCore.Qt.KeepAspectRatio)
             if fits.width() < picture.width():
