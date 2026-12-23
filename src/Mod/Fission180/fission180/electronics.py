@@ -133,10 +133,24 @@ def add_text(obj, name, value=""):
         setattr(obj, name, value)
 
 
+_CLOSING = set()  # documents whose undo step is being closed: what is edited now still belongs to it
+
+
+@contextlib.contextmanager
+def closing(doc):
+    """For a slotBeforeCloseTransaction: edits inside belong to the step that is being closed (FreeCAD says there that no
+    step is open, though it still takes changes)."""
+    _CLOSING.add(doc.Name)
+    try:
+        yield
+    finally:
+        _CLOSING.discard(doc.Name)
+
+
 @contextlib.contextmanager
 def _step(doc, name):
-    """An undo step of its own, or part of the one that is open (an AI tool's, a command's)."""
-    if App.getActiveTransaction() is not None:
+    """An undo step of its own, or part of the one that is open (an AI tool's, a command's) or just being closed."""
+    if App.getActiveTransaction() is not None or doc.Name in _CLOSING:
         yield
         return
     with transactions.undo_step(doc, name):
@@ -202,7 +216,20 @@ def read(obj):
         except (ValueError, TypeError, KeyError, AttributeError) as exc:
             raise ElectronicsError(str(exc))
         held = _CACHE[_key(obj)] = [design, texts]
+        _companions(obj, design)
     return held[0]
+
+
+def _companions(obj, design):
+    """What a design is joined to in 3D is watched from the moment it is read."""
+    if design.link.component:
+        from . import electronics_board3d
+
+        electronics_board3d.watch()
+    if design.link.outline:
+        from . import electronics_sketch
+
+        electronics_sketch.know(obj, design)
 
 
 @contextlib.contextmanager
@@ -266,8 +293,7 @@ def _write(obj, design, sections):
 
 def _follow(obj, design, changed):
     """The followers, each in the same undo step; what they change in the design is written too."""
-    if design.link.component:
-        from . import electronics_board3d  # noqa: F401  (its 3D board follows)
+    _companions(obj, design)
     everything = list(changed)
     for callback in list(_FOLLOWERS):
         more = callback(obj, design, list(everything))
@@ -320,6 +346,12 @@ def follow(callback):
     whole edit."""
     if callback not in _FOLLOWERS:
         _FOLLOWERS.append(callback)
+
+
+def follow_first(callback):
+    """As follow(), before the others: what it changes is news to them (the outline's sketch, then the 3D board)."""
+    if callback not in _FOLLOWERS:
+        _FOLLOWERS.insert(0, callback)
 
 
 def unfollow(callback):

@@ -230,6 +230,8 @@ class DragSession:
         self.start_places = joints.placements(doc)
         self.rest_before = joints.rest_values(doc)  # Fusion's Rest: see finish()
         self.view_dir = App.Vector(view.getViewDirection()).normalize()
+        if getattr(part, "ElecPart", ""):  # a part of a circuit board slides on the board (electronics_board3d)
+            self.view_dir = part.getGlobalPlacement().Rotation.multVec(App.Vector(0, 0, 1))
         joint = self.plan.get("joint")
         if joint is not None:
             self.joint = joint
