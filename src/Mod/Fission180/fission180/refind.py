@@ -319,6 +319,33 @@ class Pool:
             found = close or found
         return found
 
+    def _end_turned(self, kind, index, rec):
+        """True for the start or the end of an extrude, or an edge of it, that faces the other way because the
+        extrude was turned round: it is that end still. (A rack's top turned round: the round on its edge
+        went to the bottom's, which faced up now, and stayed there when it was turned back.)"""
+        from . import lineage
+
+        def opposite(a, b):
+            return bool(a and b) and _dot(a, b) < -SAME_WAY
+
+        if not any(lineage.an_end(made) for made in origins_of(rec)) or self.owner is None:
+            return False
+        if kind == "Face":
+            here = self.shape_rec(kind, index)
+            return here.get("t") == rec.get("t") == PLANE and opposite(here.get("d"), rec.get("d"))
+        faces, was = self.beside(index), rec.get("n") or []
+        ends = [f for f in faces if lineage.an_end(self.origin(f))]
+        if kind != "Edge" or len(faces) != 2 or len(was) != 2 or len(ends) != 1:
+            return False
+        end = self.shape_rec("Face", ends[0])
+        side = self.shape_rec("Face", next(f for f in faces if f != ends[0]))
+        for one, other in (was, was[::-1]):
+            if one[0] == end.get("t") == PLANE and opposite(one[1], end.get("d")):
+                flat = side.get("t") == PLANE
+                if other[0] == side.get("t") and (not flat or _same_way(other[1], side.get("d"), True)):
+                    return True
+        return False
+
     def _on_its_side(self, kind, index, rec):
         """False for the wall of a pocket where the wall of a boss was: the same sketch curve
         made it, but it faces the other way (an Extrude changed from Join to Cut)."""
@@ -327,6 +354,8 @@ class Pool:
             flat = a[0] == b[0] == PLANE and a[1] and b[1]
             return a[0] != b[0] or (flat and _dot(a[1], b[1]) < 1e-6)
 
+        if self._end_turned(kind, index, rec):
+            return True
         if kind == "Face":
             here = self.shape_rec(kind, index)
             return not turned([rec.get("t"), rec.get("d")], [here.get("t"), here.get("d")])
@@ -794,30 +823,44 @@ def _was_another(pool, kind, name, rec):
     was, are = origins_of(rec), pool.origins(kind, int(name[len(kind) :]))
     if not was or not are or "" in was or "" in are:
         return False
+    if lineage.other_end(was, are):
+        return True
     had = {lineage.root(one) for made in was for one in lineage.either(made)}
     new = {lineage.root(one) for made in are for one in lineage.either(made)} - had
     return bool(new) and all(lineage.was_there(one, rec.get("mi") or {}) for one in new)
 
 
+BESIDE = 12  # elements like it, the nearest, that a note keeps
+
+
 def made_note(owner, name):
     """What says later that a face or edge found by its place is another one (made_otherwise): what made
-    element `name` of `owner`'s shape. None when that cannot be told."""
-    kind = kind_of(name)
-    pool = pool_of(owner.Shape, owner)
-    made = pool.origins(kind, int(name[len(kind) :])) if kind else []
-    if not made or "" in made:
+    element `name` of `owner`'s shape, and where the ones like it stand. None when nothing can be told."""
+    rec = describe(pool_of(owner.Shape, owner), name)
+    if rec is None or "c" not in rec:
         return None
-    return {"k": kind, "v": VERSION, "m": made, "mi": pool.newest_curves(made)}
+    note = {key: rec[key] for key in ("k", "t", "v", "c") if key in rec}
+    if rec.get("m") and "" not in rec["m"]:
+        note["m"], note["mi"] = rec["m"], rec["mi"]
+    note["o"] = sorted(rec.get("o") or [], key=lambda o: _gap(o[:3], rec["c"]))[:BESIDE]
+    return note
 
 
 def made_otherwise(owner, name, note):
-    """True when element `name` is not the one `note` (made_note) was taken of, however well it fits:
-    something else made it, that was there already or in another sketch. (The side of a box swapped for an arc: the load on it
-    went to the inside of the wall across, the nearest flat face looking the same way.)"""
+    """True when element `name` is not the one `note` (made_note) was taken of, however well it fits: it is
+    one of those that stood beside it, or something else made it, that was there already or in another sketch.
+    (The side of a box swapped for an arc: the load on it went to the inside of the wall across, the nearest
+    flat face looking the same way. A row of holes made shorter: the screw of the last one went to the next.)"""
     if not note or kind_of(name) != note.get("k"):
         return False
     pool, kind = pool_of(owner.Shape, owner), note["k"]
-    return _was_another(pool, kind, name, note) or _of_other_sketches(pool, kind, name, note)
+    if _was_another(pool, kind, name, note) or _of_other_sketches(pool, kind, name, note):
+        return True
+    here = pool.place_rec(kind, int(name[len(kind) :]))
+    scale = _scale(pool.box())
+    if "c" not in here or _close(note.get("c", ()), here["c"], scale):
+        return False
+    return any(_same_place({"c": o[:3], "s": o[3]}, here, scale) for o in note.get("o") or [])
 
 
 def _pieces_of(pool, kind, index, among):

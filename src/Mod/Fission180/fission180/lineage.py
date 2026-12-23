@@ -354,6 +354,17 @@ def alike(was, are, what=None):
     return True
 
 
+def an_end(origin):
+    """True for the face an extrude starts from or ends with, by itself (merged with no other)."""
+    return "|" not in origin and origin.partition("/")[2].startswith(_START[1:])
+
+
+def other_end(was, are):
+    """True when origins differ in that one is the start of an extrude where the other is its end."""
+    ends = [{(root(o), "/".join(o.split("/")[1:3]) == "FAC/G0XTR") for o in side if an_end(o)} for side in (was, are)]
+    return any((name, not end) in ends[1] and (name, end) not in ends[1] for name, end in ends[0])
+
+
 def without_side(origins):
     """`origins` without which side of a Shell's wall it is (carried.INSIDE, OUTSIDE)."""
     from . import carried

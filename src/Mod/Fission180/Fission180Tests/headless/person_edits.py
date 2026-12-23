@@ -303,7 +303,9 @@ def flipped(part, count):
                 has = now["steps"].get(key)
                 cuts = had["volume"] and abs(had["volume"] - (before or 0.0)) > 1e-3
                 still = has is not None and has["volume"] and abs(has["volume"] - (since_ or 0.0)) > 1e-3
-                if cuts and has is not None and not still and not has["problem"]:
+                of = now["steps"].get(b.objects[key].Originals[0].Name, {}) if hasattr(
+                    b.objects[key], "Originals") and b.objects[key].Originals else {}  # fmt: skip
+                if cuts and has is not None and not still and not has["problem"] and not of.get("problem"):
                     bad.append(("SILENT", key, "it does nothing any more and says nothing"))
                 before = had["volume"] or before
                 since_ = (has and has["volume"]) or since_
