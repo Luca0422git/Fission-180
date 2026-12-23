@@ -2,15 +2,24 @@
 """An electronics design inside a design: the document side, without a window (feature-outline.md 7.28).
 
 An **electronics design** is an App::FeaturePython (Fission180Type "ElecDesign"): one hidden text property for each
-section of ecad/store.py. It is no step of the timeline. What it holds is an ecad.model.Design; the editors, the 3D
+section of ecad/store.py. It is no step of the timeline and no row of the browser's folders (the browser has an
+Electronics node of its own: electronics_browser.py). What it holds is an ecad.model.Design; the editors, the 3D
 board and the AI tools all go through here:
 
-    obj = create(doc, "Lamp")            a new one (inside the caller's undo step)
+    obj = create(doc, "Lamp")            a new one, one undo step (or part of the step that is open)
     found = designs(doc)                 every one of a document
     design = read(obj)                   the Design: the one in memory. Look, do not change it outside edit()
     with edit(obj, "Route") as design:   change it: one undo step, only the changed sections are written; an exception
         ...                              takes everything back
     watch(callback)                      callback(obj, sections) after every change, undo and redo too
+
+- read() can give another object after an edit was refused, an Undo or a Redo: ask it each time, keep uids, not Things.
+- edit() inside an undo step somebody has open (an AI tool, a command) joins it. edit() inside edit() of the same
+  design joins the outer one; an exception that leaves the inner one takes the outer one back too, even when it was
+  caught in between (what it had changed cannot be told apart).
+- A watcher hears of an Undo or Redo once, when all of it is done.
+- follow(callback): callback(obj, design, sections) INSIDE the undo step, after the sections were written: what must
+  change with the design in the same step (the 3D board).
 
 Undo and redo give the property texts back; the Design in memory is made anew from them when somebody reads it.
 Saved documents store "fission180.electronics.ElecDesignProxy": keep the name stable.
@@ -20,7 +29,7 @@ import contextlib
 
 import FreeCAD as App
 
-from . import transactions, warn
+from . import bodies, transactions, warn
 from .ecad import model, store
 
 TYPE = "ElecDesign"
@@ -28,6 +37,9 @@ PREFIX = "Elec_"  # Elec_board_tracks ...
 GROUP = "Electronics"
 _CACHE = {}  # (document name, object name) -> [Design, {section: text}]
 _WATCHERS = []
+_FOLLOWERS = []
+_LATER = {}  # document name -> {object name: [sections]}: changed by the Undo / Redo / abort that is running
+_OBSERVER = []
 
 
 class ElectronicsError(ValueError):
@@ -50,18 +62,54 @@ class ElecDesignProxy:
     def onChanged(self, obj, prop):
         try:
             if prop.startswith(PREFIX) and not getattr(self, "_writing", False):
-                _changed_outside(obj, prop[len(PREFIX):])
+                _changed_outside(obj, prop[len(PREFIX) :])
         except Exception as exc:
             warn("electronics: %s" % exc)
 
     def onDocumentRestored(self, obj):
         _CACHE.pop(_key(obj), None)
+        _observe()
 
     def dumps(self):
         return None
 
     def loads(self, state):
         return None
+
+
+class _Observer:
+    """Undo, Redo and a step taken back, once they are done; documents and designs that go."""
+
+    def slotUndoDocument(self, doc):
+        _tell_later(doc)
+
+    def slotRedoDocument(self, doc):
+        _tell_later(doc)
+
+    def slotAbortTransaction(self, doc):
+        _tell_later(doc)
+
+    def slotDeletedDocument(self, doc):
+        try:
+            name = doc.Name
+            _LATER.pop(name, None)
+            for key in [k for k in _CACHE if k[0] == name]:
+                del _CACHE[key]
+        except Exception as exc:
+            warn("electronics, a design closed: %s" % exc)
+
+    def slotDeletedObject(self, obj):
+        try:
+            if is_design(obj):
+                _CACHE.pop(_key(obj), None)
+        except Exception as exc:
+            warn("electronics, a design deleted: %s" % exc)
+
+
+def _observe():
+    if not _OBSERVER:
+        _OBSERVER.append(_Observer())
+        App.addDocumentObserver(_OBSERVER[0])
 
 
 def _key(obj):
@@ -73,34 +121,70 @@ def is_design(obj):
 
 
 def designs(doc):
-    return [] if doc is None else [one for one in doc.Objects if is_design(one)]
+    """The electronics designs of a document, the oldest first."""
+    if doc is None:
+        return []
+    return [one for one in doc.findObjects("App::FeaturePython") if is_design(one)]
 
 
 def add_text(obj, name, value=""):
-    obj.addProperty("App::PropertyString", name, GROUP, "", 4 | 16)  # hidden, no recompute
+    obj.addProperty("App::PropertyString", name, GROUP, "", 4 | 8)  # hidden; changing it asks for no recompute
     if value:
         setattr(obj, name, value)
 
 
+@contextlib.contextmanager
+def _step(doc, name):
+    """An undo step of its own, or part of the one that is open (an AI tool's, a command's)."""
+    if App.getActiveTransaction() is not None:
+        yield
+        return
+    with transactions.undo_step(doc, name):
+        yield
+
+
 def create(doc, name="Electronics", copper=2, design=None):
-    """A new electronics design in `doc` (the caller has the undo step open), with `design` or an empty one in it."""
+    """A new electronics design in `doc`, with `design` or an empty one in it: one undo step, or part of the open one."""
     design = design or model.new_design(name, copper)
     design.name = name
-    obj = doc.addObject("App::FeaturePython", "Electronics")
-    obj.addProperty("App::PropertyString", "Fission180Type", GROUP, "", 4 | 1).Fission180Type = TYPE
-    proxy = ElecDesignProxy(obj)
-    obj.Label = name
-    texts = store.dump(design)
-    proxy._writing = True
-    try:
-        for section in store.NAMES:
-            add_text(obj, _prop(section), texts[section])
-    finally:
-        proxy._writing = False
-    if App.GuiUp:
-        obj.ViewObject.Proxy = 0
-    _CACHE[_key(obj)] = [design, texts]
+    _observe()
+    with _step(doc, "New Electronics Design"):
+        obj = doc.addObject("App::FeaturePython", "Electronics")
+        obj.addProperty("App::PropertyString", "Fission180Type", GROUP, "", 4).Fission180Type = TYPE
+        proxy = ElecDesignProxy(obj)
+        bodies.hide_from_timeline(obj)
+        obj.Label = name
+        texts = store.dump(design)
+        proxy._writing = True
+        try:
+            for section in store.NAMES:
+                add_text(obj, _prop(section), texts[section])
+        finally:
+            proxy._writing = False
+        if App.GuiUp:
+            obj.ViewObject.Proxy = 0
+        obj.purgeTouched()
+        _CACHE[_key(obj)] = [design, texts]
+    _tell(obj, list(store.NAMES))
     return obj
+
+
+def remove(obj, name="Delete Electronics Design"):
+    """The electronics design goes, with its 3D board: one undo step."""
+    doc = obj.Document
+    with _step(doc, name):
+        part = doc.getObject(read(obj).link.component or "?")
+        if part is not None:
+            from . import components
+
+            components.remove(doc, part)
+        doc.removeObject(obj.Name)
+
+
+def rename(obj, name):
+    """Its name in the browser and on its tabs: one undo step."""
+    with edit(obj, "Rename %s" % obj.Label, ["design"]) as design:
+        design.name = name
 
 
 def texts_of(obj):
@@ -111,10 +195,11 @@ def read(obj):
     """The design's Design, read from the document when it is not in memory. Never change it outside edit()."""
     held = _CACHE.get(_key(obj))
     if held is None:
+        _observe()
         texts = texts_of(obj)
         try:
             design = store.load(texts)
-        except ValueError as exc:
+        except (ValueError, TypeError, KeyError, AttributeError) as exc:
             raise ElectronicsError(str(exc))
         held = _CACHE[_key(obj)] = [design, texts]
     return held[0]
@@ -123,28 +208,41 @@ def read(obj):
 @contextlib.contextmanager
 def edit(obj, name, sections=None):
     """Change the Design as one undo step `name`. `sections`: the ones that can have changed (store.NAMES), to spare
-    the writing of a big board's others; None: all are compared. Nested: the inner one joins the outer one."""
+    the writing of a big board's others; None: all are compared. See the module's text for steps inside steps."""
     proxy = obj.Proxy
     if getattr(proxy, "_editing", False):
-        yield read(obj)
-        if sections is None or proxy._sections is None:
-            proxy._sections = None
-        else:
-            proxy._sections = set(proxy._sections) | set(sections)
+        proxy._sections = None if sections is None or proxy._sections is None else set(proxy._sections) | set(sections)
+        try:
+            yield read(obj)
+        except BaseException as exc:
+            proxy._failed = proxy._failed or exc
+            raise
         return
     design = read(obj)
-    proxy._editing, proxy._sections = True, sections
+    held = _CACHE[_key(obj)]
+    proxy._editing, proxy._sections, proxy._failed = True, None if sections is None else set(sections), None
+    changed = []
     try:
-        with transactions.undo_step(obj.Document, name):
+        with _step(obj.Document, name):
             yield design
+            if proxy._failed is not None:
+                raise proxy._failed
+            _CACHE[_key(obj)] = held
             changed = _write(obj, design, proxy._sections)
+            if changed:
+                changed = _follow(obj, design, changed)
     except BaseException:
         _CACHE.pop(_key(obj), None)  # (half changed: read again from the document)
         raise
     finally:
-        proxy._editing = False
+        proxy._editing, proxy._failed = False, None
     if changed:
         _tell(obj, changed)
+
+
+def editing(obj):
+    """True inside edit() of this design."""
+    return bool(getattr(getattr(obj, "Proxy", None), "_editing", False))
 
 
 def _write(obj, design, sections):
@@ -159,17 +257,48 @@ def _write(obj, design, sections):
                 setattr(obj, _prop(section), text)
                 held[section] = text
                 changed.append(section)
+        if "design" in changed and design.name and obj.Label != design.name:
+            obj.Label = design.name
     finally:
         proxy._writing = False
     return changed
 
 
+def _follow(obj, design, changed):
+    """The followers, each in the same undo step; what they change in the design is written too."""
+    everything = list(changed)
+    for callback in list(_FOLLOWERS):
+        more = callback(obj, design, list(everything))
+        if more:
+            everything += [s for s in _write(obj, design, more) if s not in everything]
+    return everything
+
+
 def _changed_outside(obj, section):
     """An undo, a redo or a file being opened put another text there."""
     held = _CACHE.get(_key(obj))
-    if held is not None and held[1].get(section) != getattr(obj, _prop(section), ""):
+    if held is None or held[1].get(section) != getattr(obj, _prop(section), ""):
         _CACHE.pop(_key(obj), None)
-        _tell(obj, [section])
+        doc = obj.Document
+        if doc.Restoring:
+            return
+        if doc.Transacting:
+            found = _LATER.setdefault(doc.Name, {}).setdefault(obj.Name, [])
+            if section not in found:
+                found.append(section)
+        else:
+            _tell(obj, [section])
+
+
+def _tell_later(doc):
+    try:
+        for name, sections in _LATER.pop(doc.Name, {}).items():
+            obj = doc.getObject(name)
+            if obj is not None and is_design(obj):
+                _CACHE.pop(_key(obj), None)
+                _tell(obj, sections)
+    except Exception as exc:
+        warn("electronics after an undo: %s" % exc)
 
 
 def watch(callback):
@@ -183,6 +312,19 @@ def unwatch(callback):
         _WATCHERS.remove(callback)
 
 
+def follow(callback):
+    """callback(obj, design, [sections]) inside the undo step, right after the sections were written. It may change the
+    document and the design; it returns the names of the sections it changed (or None). What it raises refuses the
+    whole edit."""
+    if callback not in _FOLLOWERS:
+        _FOLLOWERS.append(callback)
+
+
+def unfollow(callback):
+    if callback in _FOLLOWERS:
+        _FOLLOWERS.remove(callback)
+
+
 def _tell(obj, sections):
     for callback in list(_WATCHERS):
         try:
@@ -192,7 +334,7 @@ def _tell(obj, sections):
 
 
 def forget(obj=None):
-    """Drops what is in memory (a closed document; tests)."""
+    """Drops what is in memory (tests)."""
     if obj is None:
         _CACHE.clear()
     else:

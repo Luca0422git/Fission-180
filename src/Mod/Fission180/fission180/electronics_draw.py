@@ -54,7 +54,7 @@ _BOARD_LIGHT = {
 _COMMON = {"error": "#ff5a4d", "warning": "#ffb02e", "accepted": "#8a94a3", "probe": "#ffd84d"}
 DARK = dict(
     _BOARD, **_COMMON,
-    board="#2d323a", paper="#23262b", grid="#454b55", grid_major="#5c6470", frame="#5f6875", text="#e8ebef", text_dim="#a9b1bd",
+    board="#2d323a", paper="#23262b", grid="#525a66", grid_major="#737d8b", frame="#5f6875", text="#e8ebef", text_dim="#a9b1bd",
     wire="#4fc47f", bus="#5a9bf0", junction="#4fc47f", symbol="#e08a7a", symbol_fill="#2f333a", pin="#e08a7a",
     pin_name="#8fc7d9", pin_number="#c39a92", pin_open="#e08a7a", reference="#e8ebef", value="#cfd6df", field="#97a1af",
     label="#e8ebef", label_global="#f0a35c", label_sheet="#c8b45a", label_class="#8fc7d9", power="#e08a7a", sheet="#c98fe0",
@@ -538,7 +538,7 @@ class _Batch:
                 if kind == "line":
                     chain, width, colour = prim[1], prim[2], prim[3] or own
                     dash = prim[4] if len(prim) > 4 else ""
-                    if len(chain) == 1:
+                    if len(chain) == 1 or (len(chain) == 2 and chain[0] == chain[1]):
                         self.discs.setdefault((colour, width / 2), []).append(point(*chain[0]))
                         continue
                     into = self.lines.setdefault((colour, width, dash), [])
@@ -565,11 +565,14 @@ class _Batch:
     def _text(self, prim, colour):
         line = QtCore.QLineF
         chains, corners, pen, matrix = _text_parts(prim)
-        strokes, bars = self.texts.setdefault((colour, prim[4], pen), ([], []))
+        strokes, bars, dots = self.texts.setdefault((colour, prim[4], pen), ([], [], []))
         (ax, ay), (bx, by), (cx, cy), (dx, dy) = (_on(matrix, x, y) for x, y in corners)
         bars.append(line((ax + dx) / 2, (ay + dy) / 2, (bx + cx) / 2, (by + cy) / 2))
         for chain in chains:
             put = [_on(matrix, x, y) for x, y in chain]
+            if len(put) == 1 or (len(put) == 2 and put[0] == put[1]):  # (Qt draws no line without a length)
+                dots.append(QtCore.QPointF(*put[0]))
+                continue
             strokes += [line(a[0], a[1], b[0], b[1]) for a, b in zip(put, put[1:])]
 
     def paint(self, painter, palette, scale, recolour=None, grow=0.0, alpha=None):
@@ -606,10 +609,12 @@ class _Batch:
         for (role, radius), points in self.discs.items():
             painter.setPen(pen(role, 2 * radius))
             painter.drawPoints(QtGui.QPolygonF(points))
-        for (role, height, width), (strokes, bars) in self.texts.items():
+        for (role, height, width), (strokes, bars, dots) in self.texts.items():
             if height * scale >= TEXT_BAR_PX:
                 painter.setPen(pen(role, width))
                 painter.drawLines(strokes)
+                if dots:
+                    painter.drawPoints(QtGui.QPolygonF(dots))
             elif height * scale >= 0.8:
                 painter.setPen(QtGui.QPen(palette.colour(recolour or role, 0.4), height * 0.55))
                 painter.drawLines(bars)

@@ -157,6 +157,10 @@ class Tool:
         """Esc: True: something half done was given up and the tool goes on; False: it ends."""
         return False
 
+    def half_done(self):
+        """Ctrl+Z would take back something of the tool's own (key("Ctrl+Z") does it)."""
+        return False
+
     def stop(self):
         """It loses the pointer (Esc, another tool, the window closing): nothing half done may stay."""
 
