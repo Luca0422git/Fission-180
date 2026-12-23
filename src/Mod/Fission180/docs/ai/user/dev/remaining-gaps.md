@@ -34,7 +34,7 @@ sometimes works differently or lacks an option; **Low** = rare, cosmetic or a co
 |---:|---|---|---|---|---|
 | 3 | G-04 | timeline | Narrowed 2026-12-22: later steps keep their face or edge after 60 big edits of an early step (12 lost something before: `edits_kept_check.py`), and a sketch whose face is gone stays where it was with a warning (`sketch_kept.py`). Left: parts whose faces do not come from a sketch (imports) are found by place and size only | Low | M |
 | 4 | G-95 | simulation | The new study types (Modal Frequencies, Structural Buckling, Thermal, Thermal Stress) work, but without: load cases, adaptive mesh refinement, heat that changes with time (Fusion has none either), radiation between parts, a contact that lets less heat through, a material that changes with temperature (`parity/simulation.md`, "Modal, buckling and thermal studies") | Low | M |
-| 5 | G-96 | implicit | No lattices: Fusion's Volumetric Lattice, strut lattices, graded density, infill inside a shelled body (outline 7.24; track C) | Medium | L |
+| 5 | G-96 | implicit | Volumetric Lattice works (branch `track/c-lattices`), but without: a blend from the lattice into solid material near the skin (Fusion's Blend Distance), cells that follow the shape of the body, cells drawn by the person, drain holes of its own (now: Open Faces, or MESH > Combine with a pin), a strength calculation of a lattice, and a solid (B-rep) of it: `tracks/c.md` | Low | M |
 | 6 | G-97 | render | Narrowed 2026-12-23 (track F, `docs/fission180/render.md`): the RENDER workspace makes pictures with Cycles (Scene Settings, Render, appearances, decals, denoiser). Left: the next full build must carry the renderer (prepared, not run); in-canvas rendering, the graphics card, depth of field, a person's own environment picture, reliefs in appearances, a picture gallery | Low | L |
 | 7 | G-98 | code | No part written as code and kept as a step of the timeline (Fission 180's own, outline 7.27; track G, if there is time) | Low | L |
 | 48 | G-59 | mesh | No Convert Face Groups (MODIFY): no sign was found that Fusion has it (`hunt-reports/mesh-parity.md`); the rest of this row was closed on 2026-12-22 | Low | M |
@@ -216,3 +216,6 @@ What the waves already closed, by area (kept from the survey of 2026-10-14; newe
 - **simulation** (2026-12-23, track/e-simulation): the larger part of G-95: Modal Frequencies, Structural
   Buckling, Thermal and Thermal Stress studies solve on this computer (`simulation_studies`), with LOADS >
   Thermal Loads; proven against formulas (`sim_modes_check`, `sim_heat_check`).
+- **implicit** (2026-12-23, track/c-lattices): the larger part of G-96: SOLID > MODIFY > Volumetric Lattice
+  (Fusion's six cell shapes and Octet, solidity in percent or wall thickness, graded, with a skin, with open
+  faces, without a skin, or in the closed hollow of a shelled body); proven against formulas (`lattice_check`).
