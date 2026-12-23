@@ -822,6 +822,12 @@ def _export_scene(
 
 
 # -- STEP ------------------------------------------------------------------------------------
+def _moved(body):
+    """The body is in a component that does not stand at the design's origin."""
+    part = body.getParentGeoFeatureGroup()
+    return part is not None and not part.getGlobalPlacement().isIdentity()
+
+
 def export_step(body_list, path):
     """STEP of the bodies (exact solids, names, colours when the GUI is up)."""
     import FreeCAD as App
@@ -835,6 +841,13 @@ def export_step(body_list, path):
             "Mesh), or export them as STL, 3MF or OBJ."
         )
     path = with_extension(path, ".step")
+    if any(_moved(body) for body in body_list):
+        # FreeCAD writes a body without the place of the component around it: every part of an
+        # assembly stood at its own origin in the file (found 2026-12-23)
+        from . import exchange
+
+        doc = body_list[0].Document
+        return exchange.export_cad(doc, "step", path, scope="bodies", chosen=list(body_list))
     writer = None
     if App.GuiUp:
         try:
