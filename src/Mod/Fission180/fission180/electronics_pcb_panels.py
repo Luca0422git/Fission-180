@@ -371,7 +371,7 @@ class Layers(QtWidgets.QScrollArea):
                 label.blockSignals(False)
         for key, box in self.checks.items():
             box.blockSignals(True)
-            box.setChecked(editor.live_on if key == "live" else getattr(look, key))
+            box.setChecked(editor.live_on if key == "live" else getattr(look, "fainter" if key == "dim" else key))
             box.blockSignals(False)
         for key, box in self.filters.items():
             box.blockSignals(True)

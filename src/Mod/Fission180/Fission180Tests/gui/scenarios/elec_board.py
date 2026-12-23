@@ -11,6 +11,8 @@
   H  F: from below, and back; Design Rules and Layer Stack windows; Dark, Light, Neon Lights
   I  Ctrl+1: the schematic, where a chosen part is chosen on the board too
   J  Saved, closed, opened: the same board
+  K  Ripup All, then the Autorouter: all routed again in one undo step
+  L  Board Shape from a sketch: the board is as big as the sketch; then the sketch grows and the board with it
 """
 
 import os
@@ -135,7 +137,8 @@ def a_checks():
     h.check("A1 the ribbon shows 2D PCB", electronics_ui.STATE["kind"] == "elec_pcb", electronics_ui.STATE["kind"])
     h.check("A2 the picture is large", canvas().width() > 500 and canvas().height() > 400, canvas().size())
     active = [name for name in ui().COMMANDS if name in Gui.listCommands() and Gui.Command.get(name).isActive()]
-    h.check("A3 its commands work", len(active) == len(ui().COMMANDS), sorted(set(ui().COMMANDS) - set(active)))
+    grey = set(ui().COMMANDS) - set(active) - (set() if _propose() else {"Fission180_ElecPcb" + one for one in ("Auto", "QuickWire", "QuickNet")})
+    h.check("A3 its commands work", not grey, sorted(grey))
     h.check("A4 it says what to do first", "Update from Schematic" in page().words.text(), page().words.text())
     h.shot("empty")
 
@@ -462,9 +465,113 @@ def j_same():
     h.shot("reopened")
 
 
+# ------------------------------------------------------------------------------------------------- K
+def _propose():
+    from fission180.ecad import autoroute
+
+    return hasattr(autoroute, "propose")
+
+
+def k_unroute():
+    run("Fission180_ElecPcbRipupAll")
+    h.check("K1 nothing is routed", not board().tracks and not board().vias, len(board().tracks))
+    if _propose():
+        run("Fission180_ElecPcbAuto")
+
+
+k_unroute.done = lambda: not _propose() or window("Fission180ElecAutorouter") is not None
+k_unroute.done_what = "the Autorouter's window"
+
+
+def k_route():
+    if _propose():
+        h.shot("autorouter")
+        ok("Fission180ElecAutorouter")
+
+
+k_route.done = lambda: window("Fission180ElecAutorouter") is None
+k_route.done_what = "the Autorouter is through"
+
+
+def k_routed():
+    if not _propose():
+        h.check("K2 the Autorouter is grey while it is missing", not Gui.Command.get("Fission180_ElecPcbAuto").isActive())
+        return
+    h.check("K2 all routed", page().open_count == 0, page().open_count)
+    h.shot("autorouted")
+    canvas().setFocus()
+    key(QtCore.Qt.Key_Z, QtCore.Qt.ControlModifier)
+    h.check("K3 one Ctrl+Z takes all of it back", not board().tracks, len(board().tracks))
+
+
+# ------------------------------------------------------------------------------------------------- L
+def l_sketch():
+    import Part
+    import Sketcher
+
+    doc = App.ActiveDocument
+    doc.openTransaction("Sketch")
+    sketch = doc.addObject("Sketcher::SketchObject", "Edge")
+    corners = [App.Vector(x, y, 0) for x, y in ((0, 0), (50, 0), (50, 35), (0, 35))]
+    for a, b in zip(corners, corners[1:] + corners[:1]):
+        sketch.addGeometry(Part.LineSegment(a, b), False)
+    for n in range(4):
+        sketch.addConstraint(Sketcher.Constraint("Coincident", n, 2, (n + 1) % 4, 1))
+    sketch.addConstraint([Sketcher.Constraint(kind, n) for n, kind in enumerate(("Horizontal", "Vertical", "Horizontal", "Vertical"))])
+    keep["wide"] = sketch.addConstraint(Sketcher.Constraint("DistanceX", 0, 1, 0, 2, 50.0))
+    keep["sketch"] = sketch.Name
+    doc.recompute()
+    doc.commitTransaction()
+    page().start_outline()
+    page().commands["outline_from_sketch"]()
+
+
+l_sketch.done = lambda: window("Fission180ElecFromSketch") is not None
+l_sketch.done_what = "the window that asks for the sketch"
+
+
+def l_take():
+    ok("Fission180ElecFromSketch")
+
+
+l_take.done = lambda: window("Fission180ElecFromSketch") is None
+l_take.done_what = "it is closed"
+
+
+def size():
+    from fission180.ecad import outline
+
+    x1, y1, x2, y2 = outline.box(outline.loops(board())[0])
+    return (x2 - x1) / MM, (y2 - y1) / MM
+
+
+def l_grow():
+    h.check("L1 the board is the sketch's", size() == (50, 35), size())
+    doc = App.ActiveDocument
+    doc.openTransaction("Wider")
+    doc.getObject(keep["sketch"]).setDatum(keep["wide"], App.Units.Quantity("60 mm"))
+    doc.recompute()
+    doc.commitTransaction()
+
+
+l_grow.done = lambda: abs(size()[0] - 60) < 0.01
+l_grow.done_what = "the board has grown with the sketch"
+
+
+def l_looks():
+    from fission180 import theme
+
+    h.shot("from_sketch")
+    for look in ("light", "neon", "dark"):
+        theme.set_theme(look)
+        h.settle()
+        h.shot("look_" + look)
+
+
 h.run(
     "elec_board",
     [a_open, a_checks, b_update, b_take, c_shape, d_place, e_route, e_undo, e_redo, f_ripup, f_back, f_delete, g_pour, g_take, g_check,
-     g_checked, h_below, h_rules, h_classes, h_stack, h_stacked, i_schematic, i_probe, j_save, j_open, j_same],
+     g_checked, h_below, h_rules, h_classes, h_stack, h_stacked, i_schematic, i_probe, j_save, j_open, j_same,
+     k_unroute, k_route, k_routed, l_sketch, l_take, l_grow, l_looks],
     paced_by="state",
 )

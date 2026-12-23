@@ -309,8 +309,8 @@ class Script:
         if name in known:
             return name
         for use in self.circuit.nets.uses:
-            if use.file in files and use.name.rstrip("/") + "/" + name in known:
-                return use.name.rstrip("/") + "/" + name
+            if use.file in files and use.prefix + name in known:
+                return use.prefix + name
         found = [n for n in known if n.rsplit("/", 1)[-1] == name]
         if len(found) > 1:
             raise Refused("several sheets have a net %s of their own: give this one another name, or join them with label, kind global" % name)
@@ -320,7 +320,14 @@ class Script:
         self._join(self.pins(op["pins"]), op.get("net"), op.get("how", "auto"), None)
 
     def do_no_connect(self, op):
-        for _file, pin in self.pins(op["pins"]):
+        spots = self.pins(op["pins"]) if "pins" in op else []
+        if "refs" in op:  # (every pin of these parts that is on no net)
+            wanted = {symbol.uid for one in op["refs"] for _file, symbol in self.symbols(one)}
+            for number, name in self.circuit.name.items():
+                pins = self.circuit.pins(number)
+                if len(pins) == 1 and not name and pins[0][0] in wanted and pins[0] not in self.open:
+                    spots.append((None, pins[0]))
+        for _file, pin in spots:
             if len(self.circuit.pins(self.circuit.of[pin])) > 1 or self.circuit.name[self.circuit.of[pin]]:
                 raise Refused("%s is connected: disconnect it first, or leave the cross away" % self.text_of(pin))
             self.open.append(pin)

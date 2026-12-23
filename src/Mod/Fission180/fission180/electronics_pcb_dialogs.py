@@ -3,6 +3,8 @@
 Schematic, and small forms (array, stitching vias, a drawing's numbers). Each changes the design in one undo step, through
 editor.edit(); a refusal stays in the window, in words."""
 
+import threading
+
 from . import warn
 from .compat import QtCore, QtWidgets
 from .ecad import board_ops, drc, model
@@ -652,3 +654,151 @@ def update(editor, window=None):
     if got is None and window is not None:
         raise ValueError(editor.refused)
     return got
+
+
+# ------------------------------------------------------------------------------------------------- the autorouter
+class Work(threading.Thread):
+    """autoroute.propose() beside the window: it has a copy of the design of its own, and touches nothing of Qt."""
+
+    def __init__(self, design, **how):
+        super().__init__(name="Fission180Autorouter", daemon=True)
+        self.design, self.how = design, how
+        self.enough = threading.Event()
+        self.dropped = threading.Event()  # nothing of it is wanted any more
+        self.part, self.words, self.made, self.error = 0.0, "", None, None
+        self.filled = {}  # {a pour's uid: its copper round the new traces}
+
+    def run(self):
+        from .ecad import autoroute, pour
+
+        try:
+            self.made = autoroute.propose(self.design, stopped=self.enough.is_set, progress=self._tell, **self.how)
+            if self.made.runs and any(zone.keepout is None for zone in self.design.board.zones):
+                self._tell(1.0, "Filling the copper pours...")
+                self.made.apply(self.design)  # (this thread's own copy)
+                if not pour.fill(self.design, cancel=self.dropped.is_set).stopped:
+                    self.filled = {zone.uid: zone.filled for zone in self.design.board.zones if zone.fresh}
+        except Exception as exc:  # (told by the window: nothing may leave a thread)
+            self.error = exc
+
+    def _tell(self, part, words=""):
+        self.part, self.words = part, words
+
+
+class AutorouterWindow(Window):
+    """Which nets and layers, then how far it is. Stop keeps what is found so far, Cancel nothing."""
+
+    def __init__(self, editor, nets=(), ends=None, at_once=False):
+        super().__init__(editor, "Fission180ElecAutorouter", "Autorouter", "Route")
+        self.ends, self.work, self.dropped = ends, None, False
+        board = editor.design.board
+        self.which = QtWidgets.QComboBox()
+        self.which.setObjectName("Fission180ElecAutorouterNets")
+        self.which.addItem("Everything that is open (%d)" % editor.open_count, None)
+        if nets:
+            self.which.addItem("Only %s" % (", ".join(nets[:3]) + (" and %d more" % (len(nets) - 3) if len(nets) > 3 else "")), list(nets))
+            self.which.setCurrentIndex(1)
+        form = QtWidgets.QFormLayout()
+        form.addRow("Signals", self.which)
+        self.over.addLayout(form)
+        self.layers = {}
+        for name in board.copper:
+            box = QtWidgets.QCheckBox(title(board, name))
+            box.setChecked(True)
+            self.layers[name] = box
+            form.addRow("Layers" if name == board.copper[0] else "", box)
+        self.bar = QtWidgets.QProgressBar()
+        self.bar.setObjectName("Fission180ElecAutorouterBar")
+        self.bar.setRange(0, 1000)
+        self.bar.hide()
+        self.said = QtWidgets.QLabel("Traces and vias that are there stay as they are.")
+        self.said.setWordWrap(True)
+        self.over.addWidget(self.said)
+        self.over.addWidget(self.bar)
+        self.finish()
+        self.ok = self.buttons.button(QtWidgets.QDialogButtonBox.Ok)
+        self.resize(400, 220)
+        self.timer = QtCore.QTimer(self)
+        self.timer.setInterval(60)
+        self.timer.timeout.connect(self._look)
+        if at_once:
+            QtCore.QTimer.singleShot(0, self._take)
+
+    def _take(self):
+        """Route, then the same button is Stop."""
+        if self.work is not None:
+            self.work.enough.set()
+            self.ok.setEnabled(False)
+            self.said.setText("Stopping...")
+            return
+        layers = [name for name, box in self.layers.items() if box.isChecked()]
+        if not layers:
+            self.say_wrong("Choose a layer.")
+            return
+        self.say_wrong("")
+        how = {"layers": layers if len(layers) < len(self.layers) else None}
+        if self.ends is not None:
+            how["ends"] = self.ends
+        else:
+            how["nets"] = self.which.currentData()
+        for one in [self.which, *self.layers.values()]:
+            one.setEnabled(False)
+        self.ok.setText("Stop")
+        self.ok.setToolTip("Keep what is found so far")
+        self.bar.show()
+        self.said.setText("Looking for ways...")
+        self.work = Work(self.editor.design.copy(), **how)
+        self.work.start()
+        self.timer.start()
+
+    def _lay(self, design):
+        uids = list(self.work.made.apply(design))
+        for zone in design.board.zones:
+            if zone.uid in self.work.filled:
+                zone.filled, zone.fresh = self.work.filled[zone.uid], True
+        return uids
+
+    def _look(self):
+        """How far it is; when it is through: its traces as one undo step."""
+        try:
+            work = self.work
+            if work.is_alive():
+                self.bar.setValue(int(1000 * work.part))
+                if work.words and not work.enough.is_set():
+                    self.said.setText(work.words)
+                return
+            self.timer.stop()
+            if self.dropped:
+                super().reject()
+                return
+            if work.error is not None:
+                raise work.error
+            made = work.made
+            if made.runs:
+                self.change("Autorouter", self._lay, None)
+                if not work.filled:
+                    self.editor.poured()
+            self.accept()
+            self.editor.say(made.words())
+        except Exception as exc:
+            self.timer.stop()
+            self.work = None
+            self.ok.setText("Route")
+            self.ok.setEnabled(True)
+            self.bar.hide()
+            for one in [self.which, *self.layers.values()]:
+                one.setEnabled(True)
+            self.said.setText("")
+            self.say_wrong(str(exc) if isinstance(exc, ValueError) else "That did not go: %s" % exc)
+            if not isinstance(exc, ValueError):
+                warn("electronics, the autorouter: %s" % exc)
+
+    def reject(self):
+        """Cancel, Esc, the window's cross: nothing of it is kept."""
+        if self.work is None or not self.timer.isActive():
+            super().reject()
+            return
+        self.dropped = True
+        self.work.dropped.set()
+        self.work.enough.set()
+        self.said.setText("Stopping...")

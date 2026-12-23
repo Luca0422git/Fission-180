@@ -49,6 +49,11 @@ class Changes:
         return len([one for one in self.changes if one.kind != "problem"])
 
     @property
+    def touched(self):
+        """Something of the board or the rules is another now (or will be, after apply())."""
+        return bool(self) or bool(self._last)
+
+    @property
     def problems(self):
         return [one.text for one in self.changes if one.kind == "problem"]
 
@@ -76,7 +81,7 @@ class Changes:
         return self
 
 
-def _finder(design, footprints):
+def finder(design, footprints):
     """A function that gives the library's Footprint for "library:name"."""
     from .sch_ops import find_footprint
 
@@ -94,14 +99,14 @@ def board_from_schematic(design, footprints=None, nets=None, remove=True, replac
     design's own (a list of Library, or a function name -> Footprint; None: Fission 180's). `remove`: footprints whose part is gone
     from the schematic; those that never had one (a hole, a logo) stay. `replace`: a part that has another package now."""
     nets = nets or netlist.build(design.schematic)
-    find, board = _finder(design, footprints), design.board
+    find, board = finder(design, footprints), design.board
     out = Changes(design)
     matched, taken_ = _match(nets, board)
     waiting = []
     for reference, part in nets.parts.items():
         if not part.on_board:
             continue
-        if not annotate.is_numbered(reference):
+        if not annotate.is_numbered(reference) and ("?" in reference or reference not in matched):  # (an EAGLE part may be called "PWR")
             out._add("problem", reference, "%s has no number yet: number the parts first." % reference)
             continue
         old = matched.get(reference)
@@ -334,7 +339,8 @@ def _nets(out, nets, board, matched):
                     pad.net = nets.pads.get((one.reference, pad.number), "") if pad.number else ""
                     pad.pin_kind, pad.pin_name = kinds.get((one.reference, pad.number), ("", ""))
 
-    out._last.append(new_ones)
+    if replaced:
+        out._last.append(new_ones)
     copper = board.tracks + board.vias + board.zones + [g for g in board.graphics if g.net]
     used = {one.net for one in copper if one.net}
     for net in sorted(used):

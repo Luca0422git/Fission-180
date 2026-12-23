@@ -36,6 +36,7 @@ TYPE = "ElecDesign"
 PREFIX = "Elec_"  # Elec_board_tracks ...
 GROUP = "Electronics"
 _CACHE = {}  # (document name, object name) -> [Design, {section: text}]
+_BEFORE = {}  # as _CACHE: what was in memory before the document changed under it (see _outdated)
 _WATCHERS = []
 _FOLLOWERS = []
 _LATER = {}  # document name -> {object name: [sections]}: changed by the Undo / Redo / abort that is running
@@ -68,6 +69,7 @@ class ElecDesignProxy:
 
     def onDocumentRestored(self, obj):
         _CACHE.pop(_key(obj), None)
+        _BEFORE.pop(_key(obj), None)
         _observe()
 
     def dumps(self):
@@ -93,8 +95,9 @@ class _Observer:
         try:
             name = doc.Name
             _LATER.pop(name, None)
-            for key in [k for k in _CACHE if k[0] == name]:
-                del _CACHE[key]
+            for held in (_CACHE, _BEFORE):
+                for key in [k for k in held if k[0] == name]:
+                    del held[key]
         except Exception as exc:
             warn("electronics, a design closed: %s" % exc)
 
@@ -102,6 +105,7 @@ class _Observer:
         try:
             if is_design(obj):
                 _CACHE.pop(_key(obj), None)
+                _BEFORE.pop(_key(obj), None)
         except Exception as exc:
             warn("electronics, a design deleted: %s" % exc)
 
@@ -212,7 +216,7 @@ def read(obj):
         _observe()
         texts = texts_of(obj)
         try:
-            design = store.load(texts)
+            design = store.load(texts, _BEFORE.pop(_key(obj), None))
         except (ValueError, TypeError, KeyError, AttributeError) as exc:
             raise ElectronicsError(str(exc))
         held = _CACHE[_key(obj)] = [design, texts]
@@ -259,7 +263,8 @@ def edit(obj, name, sections=None):
             if changed:
                 changed = _follow(obj, design, changed)
     except BaseException:
-        _CACHE.pop(_key(obj), None)  # (half changed: read again from the document)
+        _CACHE.pop(_key(obj), None)  # (half changed: read again from the document, all of it)
+        _BEFORE.pop(_key(obj), None)
         raise
     finally:
         proxy._editing, proxy._failed = False, None
@@ -302,11 +307,21 @@ def _follow(obj, design, changed):
     return everything
 
 
+def _outdated(obj):
+    """What is in memory is no longer what the document says. It is kept for read(), which takes over the sections that did not
+    change; not while an edit runs: then what is in memory is half changed."""
+    held = _CACHE.pop(_key(obj), None)
+    if editing(obj):
+        _BEFORE.pop(_key(obj), None)
+    elif held is not None:
+        _BEFORE[_key(obj)] = held
+
+
 def _changed_outside(obj, section):
     """An undo, a redo or a file being opened put another text there."""
     held = _CACHE.get(_key(obj))
     if held is None or held[1].get(section) != getattr(obj, _prop(section), ""):
-        _CACHE.pop(_key(obj), None)
+        _outdated(obj)
         doc = obj.Document
         if doc.Restoring:
             return
@@ -323,7 +338,7 @@ def _tell_later(doc):
         for name, sections in _LATER.pop(doc.Name, {}).items():
             obj = doc.getObject(name)
             if obj is not None and is_design(obj):
-                _CACHE.pop(_key(obj), None)
+                _outdated(obj)
                 _tell(obj, sections)
     except Exception as exc:
         warn("electronics after an undo: %s" % exc)
@@ -371,5 +386,7 @@ def forget(obj=None):
     """Drops what is in memory (tests)."""
     if obj is None:
         _CACHE.clear()
+        _BEFORE.clear()
     else:
         _CACHE.pop(_key(obj), None)
+        _BEFORE.pop(_key(obj), None)

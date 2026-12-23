@@ -418,10 +418,12 @@ def _place_on(x, y, edge):
     return (x - px) ** 2 + (y - py) ** 2, px, py
 
 
-def nearest_pair(a, b):
+def nearest_pair(a, b, gap=None):
     """((x, y) on the edge of a, (x, y) on the edge of b) where the gap is smallest; where they overlap: twice a place
-    that is in both, or nearly."""
-    num, den, one, two = _apart(a, b)
+    that is in both, or nearly. `gap`: what closer() or distance() has said about the two, which makes it much faster
+    for areas with many corners."""
+    found = None if gap is None else _apart(a, b, max(gap, 0) + a.radius + b.radius + 1)
+    num, den, one, two = found or _apart(a, b)
     ax, ay, bx, by = one
     cx, cy, dx, dy = two
     if not num:
@@ -454,9 +456,9 @@ def nearest_pair(a, b):
     return (round(px + ux * ra), round(py + uy * ra)), (round(qx - ux * rb), round(qy - uy * rb))
 
 
-def nearest(a, b):
-    """(x, y): the place where the two are nearest to each other, half way across the gap."""
-    (px, py), (qx, qy) = nearest_pair(a, b)
+def nearest(a, b, gap=None):
+    """(x, y): the place where the two are nearest to each other, half way across the gap. `gap`: as in nearest_pair."""
+    (px, py), (qx, qy) = nearest_pair(a, b, gap)
     return (px + qx) // 2, (py + qy) // 2
 
 

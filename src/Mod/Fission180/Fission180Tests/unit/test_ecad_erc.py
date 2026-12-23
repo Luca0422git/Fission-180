@@ -3,9 +3,9 @@
 
 import pytest
 
-from fission180.ecad import erc, netlist
+from fission180.ecad import advice, erc
 from fission180.ecad import model as m
-from Fission180Tests.unit.test_ecad_netlist import SYMBOLS, G, Page, symbol
+from Fission180Tests.unit.test_ecad_netlist import G, Page, symbol
 
 PINS = [symbol("P_" + kind, "U", [("1", "X", kind, 0, 0)]) for kind in erc.KINDS]
 DUAL = symbol(
@@ -15,13 +15,15 @@ DUAL = symbol(
     units=3,
 )
 SHARE = symbol("SHARE", "U", [("9", "EN", "passive", 0, 3, 0), ("1", "A", "passive", -3, 0, 1), ("2", "A", "passive", -3, 0, 2)], units=2)
+TWICE = symbol("TWICE", "U", [("1", "A", "output", 0, 0), ("2", "A", "output", 0, 0)])
+GROUND = symbol("GROUND", "U", [("1", "GND", "power_in", 0, 0), ("2", "GNDA", "power_in", 9, 0)])
 FLAG = symbol("FLAG", "#FLG", [("1", "", "power_out", 0, 0)], power="global")
 
 
 class Sheet(Page):
     def __init__(self, paths=None, schematic=None, name="top.kicad_sch"):
         super().__init__(paths, schematic, name)
-        for one in PINS + [DUAL, SHARE, FLAG]:
+        for one in PINS + [DUAL, SHARE, TWICE, GROUND, FLAG]:
             self.all.symbols["T:" + one.name] = one
         self.count = 0
 
@@ -92,6 +94,14 @@ def test_each_pin_is_named_once_with_its_nearest_enemy(kinds, pairs):
     assert sorted(f.about for f in page.check() if f.rule == "pin_to_pin") == pairs
 
 
+def test_the_second_name_is_the_first_other_one():
+    page = Sheet()
+    page.row("passive", "passive")
+    [page.label(text, x, 0) for x, text in ((1, "C3"), (2, "C1"), (3, "C2"))]
+    (one,) = page.check()
+    assert one.items == [page.sheet.labels[1].uid, page.sheet.labels[0].uid]
+
+
 CASES = {
     # pins and crosses
     "a pin alone": (lambda p: p.pin("passive", 0, 0), "pin_not_connected"),
@@ -106,6 +116,13 @@ CASES = {
     "and a flag": (lambda p: (p.pin("power_in", 0, 0), p.part("GND", "#PWR1", 0, 0), p.part("FLAG", "#FLG1", 0, 0)), ""),
     "inputs only": (lambda p: p.row("input", "input", "input"), "pin_not_driven"),
     "two supply pins": (lambda p: p.row("power_in", "passive", "power_in"), "power_pin_not_driven"),
+    "a cross on a wire with a name": (lambda p: (p.wire((0, 0), (4, 0)), p.cross(0, 0), p.label("A", 4, 0)), "label_dangling"),
+    "two pins of one part at one place": (lambda p: p.part("TWICE", "U9", 0, 0), "pin_not_connected"),
+    "two supply symbols of a name": (lambda p: [p.part("GND", "#PWR%d" % x, x, 0) for x in (1, 9)],
+                                     "pin_not_connected pin_not_connected power_pin_not_driven"),
+    "a ground pin on another net": (
+        lambda p: (p.part("GROUND", "U9", 0, 0), p.part("GND", "#PWR1", 0, 0, value="AGND"), p.label("VEE", 9, 0)),
+        "ground_pin_not_ground isolated_pin_label power_pin_not_driven power_pin_not_driven"),
     # labels
     "a label with one pin": (lambda p: (p.pin("passive", 0, 0), p.label("A", 0, 0)), "isolated_pin_label"),
     "a label on nothing": (lambda p: p.label("A", 0, 0), "label_dangling"),
@@ -141,6 +158,10 @@ CASES = {
     "two of a name": (lambda p: [p.part("P_free", "U9", x, 0) for x in (0, 9)], "duplicate_reference"),
     "no number": (lambda p: p.part("P_free", "U?", 0, 0), "unannotated"),
     "an unknown variable": (lambda p: p.part("P_free", "U9", 0, 0, value="${NOTHING}"), "unresolved_variable"),
+    "an unknown variable in a text": (lambda p: p.sheet.graphics.append(m.Graphic("text", [(0, 0)], text="by ${NOBODY}")), "unresolved_variable"),
+    "KiCad's own variables": (lambda p: p.sheet.graphics.append(m.Graphic("text", [(0, 0)], text="${TITLE} ${#} ${R9:Value}")), ""),
+    "a footprint of no library": (
+        lambda p: (p.part("P_free", "U9", 0, 0), m.set_field(p.sheet.symbols[0], "Footprint", "Nowhere:Nothing")), "footprint_link_issues"),
     "a known variable": (lambda p: p.part("P_free", "U9", 0, 0, value="${Footprint}"), ""),
     # buses
     "a net that is not of the bus": (
@@ -156,6 +177,13 @@ CASES = {
     "a wire on a bus": (
         lambda p: (p.wire((0, 0), (20, 0), bus=True), p.wire((9, 0), (9, 9)), p.pin("passive", 9, 9), p.pin("passive", 9, 9)),
         "unconnected_wire_endpoint"),
+    "a wire and a bus with a dot": (
+        lambda p: (p.wire((0, 0), (20, 0), bus=True), p.wire((9, 0), (9, 9)), p.pin("passive", 9, 9), p.pin("passive", 9, 9), p.dot(9, 0)),
+        "bus_to_net_conflict"),
+    "a net that leaves a bus twice": (
+        lambda p: (p.wire((0, 0), (40, 0), bus=True), p.label("D[0..3]", 0, 0),
+                   [(p.entry(x, 0), p.wire((x + 2, 2), (x + 2, 5)), p.pin("passive", x + 2, 5), p.label("D7", x + 2, 2)) for x in (4, 24)]),
+        "net_not_bus_member"),
 }  # fmt: skip
 
 
@@ -204,4 +232,4 @@ def test_two_pins_of_one_part_are_two_findings():
 def test_every_rule_has_a_severity_and_none_is_forgotten():
     assert not set(erc.SEVERITIES) & set(erc.NOT_CHECKED)
     assert set(erc.SEVERITIES.values()) <= {"error", "warning", "ignore"}
-    assert len(SYMBOLS) and netlist  # (shared with the netlist's tests)
+    assert all(advice.words(rule) for rule in erc.SEVERITIES if rule not in ("four_way_junction", "single_global_label"))

@@ -254,6 +254,12 @@ def in_pad(fp, pad, x, y, margin=0):
     return True
 
 
+def followers(design, uids):
+    """[(a track's uid, 1 or 2)]: what `follow` of move() and turn() takes, for a part that is carried in many small
+    steps: these ends come along the whole way, not those it passes over."""
+    return [(track.uid, end) for track, end in _followers(design, named(design, uids))]
+
+
 def _followers(design, found):
     """[(track, 1 or 2)]: the ends of other tracks that sit on what is about to move, and move along with it."""
     board, moved = design.board, {id(t) for _k, t in found}
@@ -262,7 +268,11 @@ def _followers(design, found):
     for kind, thing in found:
         if kind == "footprint":
             box = footprint_box(thing, texts=False)
-            pads.append((box, [(pad, set(pad_layers(pad, copper))) for pad in thing.pads if pad.kind != "npth"], thing))
+            by_net = {}
+            for pad in thing.pads:
+                if pad.kind != "npth":
+                    by_net.setdefault(pad.net, []).append((pad, set(pad_layers(pad, copper))))
+            pads.append((box, by_net, thing))
         elif kind == "via":
             spots.append((thing.x, thing.y, thing.size / 2, set(place.via_layers(thing, copper))))
         elif kind == "track":
@@ -277,7 +287,7 @@ def _followers(design, found):
             for box, those, fp in pads if not hit else ():
                 if not (box and box[0] <= x <= box[2] and box[1] <= y <= box[3]):
                     continue
-                if any(track.layer in layers and pad.net == track.net and in_pad(fp, pad, x, y) for pad, layers in those):
+                if any(track.layer in layers and in_pad(fp, pad, x, y) for pad, layers in those.get(track.net, ())):
                     hit = True
                     break
             if hit:
@@ -285,17 +295,25 @@ def _followers(design, found):
     return out
 
 
-def _with_followers(design, found, matrix):
-    changed = []
-    for track, end in _followers(design, found):
+def _with_followers(design, found, matrix, follow=True):
+    """`follow`: True, or what followers() gave: then a track that has no length for the moment stays (drop_points())."""
+    changed, given = [], follow is not True
+    if given:
+        wanted = {uid for uid, _end in follow}
+        there = {track.uid: track for track in design.board.tracks if track.uid in wanted}
+        follow = [(there[uid], end) for uid, end in follow if uid in there]
+    for track, end in follow if given else _followers(design, found):
         if end == 1:
             track.x1, track.y1 = place.apply(matrix, track.x1, track.y1)
         else:
             track.x2, track.y2 = place.apply(matrix, track.x2, track.y2)
         track.mid = None if track.mid and not _arc_ok(track) else track.mid
         changed.append(track.uid)
+    if given:
+        return changed
     drop_points(design.board)
-    return [uid for uid in changed if any(t.uid == uid for t in design.board.tracks)]
+    left = {track.uid for track in design.board.tracks}
+    return [uid for uid in changed if uid in left]
 
 
 def _arc_ok(track):
@@ -363,7 +381,7 @@ def move(design, uids, dx, dy, follow=True):
     _unlocked(found, "moved")
     _outline_free(design, found)
     matrix = (1, 0, 0, 1, int(dx), int(dy))
-    more = _with_followers(design, found, matrix) if follow else []
+    more = _with_followers(design, found, matrix, follow) if follow else []
     for kind, thing in found:
         _apply(kind, thing, matrix, 0)
     stale(design)
@@ -411,7 +429,7 @@ def turn(design, uids, degrees, about=None, follow=True):
     _outline_free(design, found)
     cx, cy = about or centre(design, uids)
     matrix = place.then((1, 0, 0, 1, -cx, -cy), place.turn(degrees, cx, cy))
-    more = _with_followers(design, found, matrix) if follow else []
+    more = _with_followers(design, found, matrix, follow) if follow else []
     for kind, thing in found:
         _apply(kind, thing, matrix, degrees)
     stale(design)
