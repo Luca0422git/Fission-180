@@ -990,10 +990,11 @@ class Heat(Side):
         self.node_ids = [ids[k] for k in keep]
         kelvin = temps[keep][:, 0]
         if not np.isfinite(kelvin).all() or (kelvin < -1.0).any():
-            raise SimulationError(
-                "the temperatures do not settle: check the sizes of the heat and of the ambient "
-                "temperatures."
+            wrong = SimulationError(
+                rules.TOO_COLD if np.isfinite(kelvin).all() else rules.NOT_SETTLED
             )
+            wrong.whole = True
+            raise wrong
         self.at = {n: k for k, n in enumerate(self.node_ids)}
         self.temps = kelvin - zero
         ids, flux = found["FLUX"]

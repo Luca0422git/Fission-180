@@ -600,7 +600,10 @@ FORCE_ONE_KIND = (
 
 
 class SimulationError(ValueError):
-    """Something the person (or the AI) has to change; the message is a plain sentence."""
+    """Something the person (or the AI) has to change; the message is a plain sentence.
+    whole: it says all there is to say (what was being done is not put before it)."""
+
+    whole = False
 
 
 def kind_info(category, kind):

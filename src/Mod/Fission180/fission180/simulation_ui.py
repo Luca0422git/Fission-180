@@ -517,7 +517,7 @@ def _tick():
         if key != STATE["glyph_key"]:
             STATE["glyph_key"] = key
             simulation_glyphs.refresh(doc, study)
-        if not STATE.get("light_slow"):
+        if not STATE.get("light_slow") or doc_epoch.undos() != STATE.get("light_undos"):
             # the design, its study and the change counter just read (the glyphs change no
             # design): not read a second time every half second
             refresh_light((doc, study, epoch))
@@ -556,12 +556,13 @@ def refresh_light(known=None):
         if key == STATE["light_key"]:
             return
         STATE["light_key"] = key
+        STATE["light_undos"] = doc_epoch.undos()
         import time
 
         started = time.perf_counter()
         state, checks = precheck_state(study) if STATE["on"] else (None, [])
         # a pre-check that takes long (many bodies: contacts, overlaps) is not redone after
-        # every change, only after a SETUP command (refresh()) and on Pre-check
+        # every change, only after a SETUP command (refresh()), an Undo or Redo and on Pre-check
         STATE["light_slow"] = time.perf_counter() - started > 0.3
         STATE["light"] = (doc.Name if doc else None, study.Name if study else None, state)
         ribbon = _ribbon()

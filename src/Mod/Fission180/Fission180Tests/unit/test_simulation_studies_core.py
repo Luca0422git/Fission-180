@@ -218,6 +218,9 @@ class Words(unittest.TestCase):
         self.assertEqual(said[1], "12.5 W go in and out again, through Air.")
         self.assertIn("68 °F to 212 °F", rules.heat_sentences(done, "°F")[0])
         self.assertEqual(rules.degrees(-0.001), "0 °C")
+        self.assertFalse(any("solid" in s for s in said))
+        done["stats"]["temperature"]["max"] = 1e13  # (watts typed for milliwatts, a forgotten fan)
+        self.assertIn("nothing is solid", rules.heat_sentences(done)[1])
         self.assertEqual(rules.watts(0.05), "50 mW")
         self.assertEqual(rules.watts(21000.0), "21 kW")
 

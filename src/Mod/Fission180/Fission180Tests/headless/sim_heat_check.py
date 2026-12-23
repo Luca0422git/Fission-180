@@ -371,6 +371,19 @@ def refusals(doc):
     except sim.SimulationError as exc:
         if "Thermal" not in str(exc):
             bad("a Heat Source: %s" % exc)
+    # heat that cannot be: more taken away than flows in, and a million times too much
+    sim.update_item(source, suppressed=False, opts={"magnitude": -5000.0})
+    try:
+        solve(study)
+        bad("colder than absolute zero is taken")
+    except sim.SimulationError as exc:
+        if str(exc) != rules.TOO_COLD:
+            bad("colder than absolute zero: %s" % exc)
+    sim.update_item(source, opts={"magnitude": 5e6})
+    said = rules.heat_sentences(solve(study))
+    if not any("nothing is solid" in t for t in said):
+        bad("5 MW: %s" % said)
+    sim.update_item(source, opts={"magnitude": 5.0})
     # two temperatures that meet at an edge: said; the first wins there
     under = one_face(one, lambda f: near(f.CenterOfMass.z, -5.0))
     load(study, "applied_temperature", [(one, under)], temperature=80.0)

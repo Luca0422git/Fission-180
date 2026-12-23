@@ -5364,7 +5364,8 @@ class Job:
             except sio.Cancelled:
                 pass
             except Exception as exc:
-                self._run_error = "%s: %s" % (problem, exc)
+                whole = getattr(exc, "whole", False)
+                self._run_error = str(exc) if whole else "%s: %s" % (problem, exc)
             finally:
                 self.timings[stage + "_read"] = time.time() - t
 

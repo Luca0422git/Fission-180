@@ -607,6 +607,18 @@ HEAT_UNEVEN = (
     "TAKE CARE: %s W go in and %s W go out. They should be the same, so the temperatures are not "
     "exact: solve again with a smaller Average Element Size."
 )
+TOO_COLD = (
+    "More heat is taken away than can flow in: some of the model would be colder than absolute zero "
+    "(-273.15 °C), which cannot be. Check the size, the sign and the unit of the heat."
+)
+NOT_SETTLED = (
+    "The temperatures do not settle. Check the sizes of the heat and of the ambient temperatures."
+)
+TOO_HOT = (
+    "TAKE CARE: nothing is solid at %s (the last metal melts at 3422 °C). Check the size and the unit "
+    "of the heat, and what takes it away."
+)
+HOTTEST = 3422.0  # °C, where tungsten melts
 HEAT_AGREES = 0.02  # heat in and out of a solve this close (share of the larger) are the same
 
 
@@ -650,6 +662,8 @@ def heat_sentences(done, unit="°C"):
             out.append(
                 "The temperatures go from %s to %s." % (degrees(low, unit), degrees(high, unit))
             )
+        if high > HOTTEST:
+            out.append(TOO_HOT % degrees(high, unit))
     heat = done.get("heat") or {}
     if heat.get("rows"):
         if not heat["ok"]:
