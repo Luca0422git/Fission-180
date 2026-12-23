@@ -177,6 +177,16 @@ def text_of(text, x, y, style, colour=None, angle=0):
     )
 
 
+def shifted(prim, dx, dy):
+    """The primitive, moved."""
+    kind = prim[0]
+    if kind == "line":
+        return (kind, [(x + dx, y + dy) for x, y in prim[1]]) + prim[2:]
+    if kind == "area":
+        return (kind, [[(x + dx, y + dy) for x, y in ring] for ring in prim[1]]) + prim[2:]
+    return (kind, prim[1] + dx, prim[2] + dy) + prim[3:]
+
+
 def _on(matrix, x, y):
     a, b, c, d, e, f = matrix
     return a * x + c * y + e, b * x + d * y + f
@@ -311,13 +321,14 @@ def _crosses(prim, box):
 
 # ------------------------------------------------------------------------------------------------- the scene
 class Layer:
-    """Painted in the scene's order. `opacity` is the whole layer's (what lies on itself does not get darker)."""
+    """Painted in the scene's order. `opacity` is the whole layer's (what lies on itself does not get darker). `lit`: what is
+    chosen or under the pointer is lit on it (False: the filling behind a symbol)."""
 
-    __slots__ = ("name", "colour", "opacity", "visible", "pickable")
+    __slots__ = ("name", "colour", "opacity", "visible", "pickable", "lit")
 
-    def __init__(self, name, colour=None, opacity=1.0, visible=True, pickable=True):
+    def __init__(self, name, colour=None, opacity=1.0, visible=True, pickable=True, lit=True):
         self.name, self.colour, self.opacity = name, colour or name, opacity
-        self.visible, self.pickable = visible, pickable
+        self.visible, self.pickable, self.lit = visible, pickable, lit
 
 
 class Item:
@@ -386,6 +397,11 @@ class Scene:
 
     def of(self, key):
         return self._by_key.get(key, [])
+
+    def lit(self, key):
+        """The items of `key` that light up with it."""
+        dark = {one.name for one in self.layers if not one.lit}
+        return [item for item in self.of(key) if item.layer not in dark]
 
     def box(self, keys):
         return join([item.box for key in keys for item in self.of(key)])

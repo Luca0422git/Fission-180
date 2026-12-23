@@ -685,12 +685,12 @@ class Canvas(QtWidgets.QWidget):
             painter.restore()
         for one in self.lit:
             key, role = one if isinstance(one, tuple) and len(one) == 2 and one[1] in palette.roles else (one, "probe")
-            draw.paint_items(painter, scene.of(key), palette, view.scale, role, 2.0)
+            draw.paint_items(painter, scene.lit(key), palette, view.scale, role, 2.0)
         for key in self.selection:
             if key not in lifted:
-                draw.paint_items(painter, scene.of(key), palette, view.scale, "select", 1.5)
+                draw.paint_items(painter, scene.lit(key), palette, view.scale, "select", 1.5)
         if self.under is not None and self.under not in self.selection and self.under not in lifted:
-            draw.paint_items(painter, scene.of(self.under), palette, view.scale, "hover", 1.0)
+            draw.paint_items(painter, scene.lit(self.under), palette, view.scale, "hover", 1.0)
         self.tool.paint(painter, view, palette)
         painter.restore()
         if self.crosshair and self.at is not None and self.tool is not self.idle and self.tool.cursor == QtCore.Qt.CrossCursor:

@@ -1025,6 +1025,18 @@ def move(design, uids, dx, dy, sheet=None, drag=True):
     return _change(design, uids, sheet, drag, lambda one, _middle: _shift(one, dx, dy))
 
 
+def move_field(design, uid, name, dx, dy, turns=0, sheet=None):
+    """Moves one text of a part, label or sheet box; `turns`: and turns it to the left by so many quarters."""
+    file, one, _many = find(design, uid) or (None, None, None)
+    text = m.find_field(one, name) if hasattr(one, "fields") else None
+    if text is None:
+        raise NotPossible("It is not in the schematic any more.")
+    text.x, text.y = text.x + dx, text.y + dy
+    if turns % 2:
+        text.angle = 0 if text.angle in (90, 270) else 90
+    return Did(file, changed=[one])
+
+
 def turn(design, uids, degrees=90, sheet=None, drag=True):
     """Turns things to the left by quarter turns: one about its own point, several about the middle of all."""
     degrees = units.angle(degrees)
