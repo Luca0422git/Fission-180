@@ -135,6 +135,11 @@ class _Job:
         self.edge = items.edges(self.board)
         self.inside, self.edge_problems = items.outline(self.board)
         self.keepouts = self._keepouts()
+        self.custom, self._fake = None, {}
+        if design.rules.custom.strip():
+            from . import drc  # (its reading of the custom rules)
+
+            self.custom = drc.Checker(design, state=self.items, texts=False)
         self.reach = self._reach()
 
     def check(self):
@@ -168,6 +173,9 @@ class _Job:
             found.append(part.clearance)
             for pad in part.pads:
                 found += [pad.clearance, pad.thermal_gap]
+        if self.custom is not None:
+            for kind in ("clearance", "hole_clearance", "edge_clearance", "thermal_relief_gap"):
+                found += [max(one.min or 0, one.opt or 0) for _rule, one in self.custom.custom.of(kind)]
         return max(found) + SAFE
 
     def outline(self, zone):
@@ -227,9 +235,10 @@ class _Job:
                         poly._add(edges, made, -1)
         bounds, margin = (x1, y1, x2, y2), self.reach
         for one in self.edge:
-            if self.inside and one.owner is None:
-                continue
-            by = self.rules.edge_clearance + SAFE + half
+            by = self.beside_edge(zone, one, layer)
+            if self.inside and one.owner is None and by <= self.rules.edge_clearance:
+                continue  # (it is in the board's outline)
+            by += SAFE + half
             if not geom._boxes_apart(one.shape.bounds, bounds, by):
                 cut(geom.polygon(one.shape.grown(by), self.error))
         # copper and holes
@@ -240,7 +249,7 @@ class _Job:
             if one.kind == "zone" or (same and one.kind != "pad"):
                 continue
             if same:
-                how = connection(zone, one)
+                how = self.connection(zone, one, layer)
                 if how == "solid" or not any(geom.touches(one.shape, shape) for shape in shapes):
                     continue
                 if how == "thermal":
@@ -251,7 +260,7 @@ class _Job:
         for one in self.items.near("holes", bounds, margin):
             if one.net == zone.net and zone.net and one.kind != "npth":
                 continue
-            by = self.rules.hole_clearance + SAFE + half
+            by = self.beside_hole(zone, one, layer) + SAFE + half
             cut(geom.polygon(one.shape.grown(by), self.error))
         for layers, polygons in self.keepouts:
             if layer in layers:
@@ -273,7 +282,7 @@ class _Job:
         # pads with spokes
         gaps = {}
         for one in own_pads:
-            gap = one.thing.thermal_gap or zone.thermal_gap
+            gap = self.gap_of(zone, one, layer)
             cut(geom.polygon(self.around(one).grown(gap + half), self.error))
             gaps.setdefault(one.uid, []).append(one)
         self.check()
@@ -308,10 +317,53 @@ class _Job:
                 made = poly.difference(made, there)
         return made
 
+    # ---- how much room
+    def custom_rule(self, kind, zone, one, layer):
+        """The Constraint of the custom rule (Rules.custom) for the zone and an Item on the layer, or None."""
+        if self.custom is None:
+            return None
+        fake = self._fake.get((zone.uid, layer))
+        if fake is None:
+            shape = geom.area(self.outline(zone)[0])
+            fake = self._fake[zone.uid, layer] = items.Item(zone.uid, zone.net, "zone", shape, self.part_of.get(zone.uid), zone, layer)
+        found = self.custom.custom_limit(kind, fake, one, layer)
+        return found and found[1]
+
     def clearance(self, zone, one, layer=""):
         """What the zone keeps from an Item of another net on the layer."""
         own = netrules.own_clearance(one.thing, one.owner) if one.kind == "pad" else None
+        if own is None:
+            custom = self.custom_rule("clearance", zone, one, layer)
+            if custom is not None and custom.min is not None:
+                return int(custom.min)
         return self.net_rules.clearance(zone.net, one.net, None, own, zone.clearance)
+
+    def beside_hole(self, zone, one, layer):
+        custom = self.custom_rule("hole_clearance", zone, one, layer)
+        return int(custom.min) if custom is not None and custom.min is not None else self.rules.hole_clearance
+
+    def beside_edge(self, zone, one, layer):
+        custom = self.custom_rule("edge_clearance", zone, one, layer)
+        return int(custom.min) if custom is not None and custom.min is not None else self.rules.edge_clearance
+
+    def connection(self, zone, one, layer):
+        custom = self.custom_rule("zone_connection", zone, one, layer)
+        if custom is not None and custom.words:
+            return {"none": "none", "thermal_reliefs": "thermal"}.get(custom.words[0], "solid")
+        return connection(zone, one)
+
+    def gap_of(self, zone, one, layer):
+        """The gap round a pad with spokes."""
+        custom = self.custom_rule("thermal_relief_gap", zone, one, layer)
+        if custom is not None and custom.min is not None:
+            return int(custom.min)
+        return one.thing.thermal_gap or zone.thermal_gap
+
+    def spoke_of(self, zone, one, layer):
+        custom = self.custom_rule("thermal_spoke_width", zone, one, layer)
+        if custom is not None and (custom.opt or custom.min):
+            return int(custom.opt or custom.min)
+        return one.thing.thermal_width or zone.thermal_width
 
     # ---- the hatch
     def hatched(self, zone, layer, made):
@@ -336,7 +388,7 @@ class _Job:
             ring = _corner(ring, "chamfer" if level == 1 else "fillet", cut, self.error)
         own = [one for one in self.items.near(layer, room, line)
                if one.net == zone.net and zone.net and (one.kind == "via" or (
-                   one.kind == "pad" and connection(zone, one) != "none"))]
+                   one.kind == "pad" and self.connection(zone, one, layer) != "none"))]
         around = [geom.polygon(one.shape.grown(line), self.error) for one in own]
         partly = []
         for a in range(int((max(us) - first_u) // step) + 1):
@@ -359,8 +411,7 @@ class _Job:
     def spokes(self, zone, layer, parts, thin, half):
         """The spokes of one pad (its `parts`: the Items of its copper on the layer) as polygons."""
         pad, part = parts[0].thing, parts[0].owner
-        gap = pad.thermal_gap or zone.thermal_gap
-        width = pad.thermal_width or zone.thermal_width
+        gap, width = self.gap_of(zone, parts[0], layer), self.spoke_of(zone, parts[0], layer)
         width = min(width, pad.width, pad.height) if pad.shape != "custom" else width
         if width < zone.min_width:
             return []
@@ -402,7 +453,7 @@ class _Job:
         shape = Shape(spoke[0], 0, True)
         blocks = []
         for one in self.items.near(layer, shape.bounds, self.reach):
-            if one.thing is pad or one.kind == "zone" or (one.net == zone.net and zone.net and (one.kind != "pad" or connection(zone, one) != "none")):
+            if one.thing is pad or one.kind == "zone" or (one.net == zone.net and zone.net and (one.kind != "pad" or self.connection(zone, one, layer) != "none")):
                 continue
             by = self.clearance(zone, one, layer) + SAFE
             if geom.closer(shape, one.shape, by) is not None:
@@ -410,11 +461,11 @@ class _Job:
         for one in self.items.near("holes", shape.bounds, self.reach):
             if one.thing is pad or (one.net == zone.net and zone.net and one.kind != "npth"):
                 continue
-            by = self.rules.hole_clearance + SAFE
+            by = self.beside_hole(zone, one, layer) + SAFE
             if geom.closer(shape, one.shape, by) is not None:
                 blocks.append(geom.polygon(one.shape.grown(by), self.error))
         for one in self.edge:
-            by = self.rules.edge_clearance + SAFE
+            by = self.beside_edge(zone, one, layer) + SAFE
             if geom.closer(shape, one.shape, by) is not None:
                 blocks.append(geom.polygon(one.shape.grown(by), self.error))
         for layers, polygons in self.keepouts:
