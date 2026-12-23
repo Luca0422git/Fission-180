@@ -16,7 +16,7 @@ can add it by hand in two minutes (below).
 2. Get the renderer once: on GitHub **Actions** > **Fission 180 renderer** > the newest green run of `track/f-render` >
    **Artifacts** > `fission180-renderer-windows-x64`. Unzip it so that this file exists:
    `%APPDATA%\Fission180\Fission180\fission180-renderer\cycles.exe` (paste `%APPDATA%\Fission180\Fission180` into the Explorer's address
-   bar, make the folder `fission180-renderer`, unzip into it).
+   bar and unzip there; the folder `fission180-renderer` is in the zip).
 3. Open a design. Workspace button (top left, **DESIGN**) > **Render**.
 4. **SETUP > Scene Settings**: pick *Sunny Day*, turn *Rotation*; the small picture follows. **OK**.
 5. **RENDER > Render**: Quality *Draft*, **OK**. The picture opens in a window. Try **Stop** too.
@@ -29,12 +29,36 @@ PROOF
 
 ## What does not
 
-LEFT
+- **No build has the renderer yet.** The full build is prepared (it makes the renderer, keeps it, puts it into the
+  Windows and Linux packages and renders a test picture with the packed one), but it was not run: that is the long
+  build, and it is yours to say when.
+- **Nobody has clicked through it on Windows.** The Windows renderer was built and tested by GitHub (it renders the
+  test scenes with the right brightness), the workspace itself was tested on Linux.
+- Only the **processor** works, not the graphics card. The makers' kits for graphics cards have their own terms.
+- No rendering inside the 3D view (Fusion has it). Instead Scene Settings shows a small picture that follows each change.
+- No depth of field, no environment photo of your own, no lamps to place, no picture gallery.
+- Patterns (wood, carbon, knurls) are colors, not reliefs. Frosted glass looks more like milk glass than like etched glass.
+- Quest and Android: the workspace is there, its two commands are grey and say that rendering needs a PC.
 
 ## What is next
 
-NEXT
+1. You say whether the branch goes in; the next full build then carries the renderer.
+2. A look at it on your Windows PC (the five minutes above).
+3. Then, by worth: rendering on the graphics card, your own environment pictures, depth of field.
 
 ## Decided without asking
 
-DECIDED
+- **A program of its own, not a library**: Fission 180 starts `cycles` with a file and reads the picture, as it does with
+  the simulation's solver. When it crashes, Fission 180 goes on.
+- **Two changes in Cycles.** One line: its lamps now also light the floor that catches shadows (without it a sun
+  gave no shadow there). And four small files in it say GPL, although Cycles as a whole is Apache-2.0: they are left
+  out, a file of our own does their work. No other GPL code is in the folder (the C++ compiler's own libraries are under the GPL
+  with the exception made for exactly this). The list: `third-party.md`.
+- **Our own lights**: seven environments, all computed. None is a photo, none is Fusion's.
+- **The names of the settings** follow Fusion as far as search results quote its help (the help pages themselves could not be opened
+  from here). The numbers are ours: exposure 0, brightness 100 %, three qualities.
+- **The camera is the 3D view** unless you choose otherwise: what you see is what you get.
+- **Decals are rendered**, too (not asked for, but the RENDER tab shows the decal command, and a picture without them would be wrong).
+- **The workspace menu has a new line** (Render), so the reference pictures of the look tests that show that menu
+  differ. I did not touch them: they need a refresh when the branch goes in.
+- I stopped the big test run that my three pushes for the renderer started by themselves; this branch's tests ran here, those that touch it.

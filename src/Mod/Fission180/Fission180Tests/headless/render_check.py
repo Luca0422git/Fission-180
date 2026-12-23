@@ -585,7 +585,7 @@ def settings():
     for options, words in (
         ({"width": 9000, "height": 100}, "16 to 8000"),
         ({}, "nothing to render"),
-        ({"path": "/nowhere/at/all.png"}, "does not exist"),
+        ({"path": os.path.join(_folder(), "no such folder", "never.png")}, "does not exist"),
     ):
         if "path" in options:
             block(doc, (1, 1, 1))
@@ -597,7 +597,8 @@ def settings():
             said = "nothing"
         except render.RenderError as exc:
             said = str(exc)
-        say(words in said, "%s is refused" % (options or "an empty design"), said)
+        what = "a folder that is not there" if "path" in options else options or "an empty design"
+        say(words in said, "%s is refused" % what, said)
     App.closeDocument(doc.Name)
     os.remove(path)
     os.rmdir(os.path.dirname(path))
