@@ -18248,8 +18248,220 @@
   },
   "note": "sunlight, turned 40 degrees, seen through a long lens",
   "answer": {
-   "text": "Done: environment, rotation, camera, focal_length changed.\n{\"environment\":\"day\",\"rotation\":40,\"brightness\":100,\"background\":\"color\",\"color\":\"#ffffff\",\"ground\":true,\"reflections\":false,\"camera\":\"perspective\",\"focal_length\":85,\"exposure\":0,\"aspect\":\"view\"}",
+   "text": "Done: environment, rotation, camera, focal_length changed.\n{\"environment\":\"day\",\n\"rotation\":40,\n\"brightness\":100,\n\"background\":\"color\",\n\"color\":\"#ffffff\",\n\"ground\":true,\n\"reflections\":false,\n\"camera\":\"perspective\",\n\"focal_length\":85,\n\"exposure\":0,\n\"blur\":false,\n\"f_number\":5.6,\n\"focus\":[],\n\"aspect\":\"view\",\n\"relief\":true,\n\"lamps\":[],\n\"picture\":\"\"}",
    "is_error": false
+  }
+ },
+ "render_lamp#1": {
+  "setup": "plate_boss",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "geometry": [
+      {
+       "rect": [
+        0,
+        0,
+        60,
+        40
+       ],
+       "name": "base"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch1",
+     "distance": 10
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "offset": 10,
+     "geometry": [
+      {
+       "circle": [
+        10,
+        20,
+        5
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch2",
+     "distance": 5
+    }
+   }
+  ],
+  "args": {
+   "action": "add",
+   "kind": "spot",
+   "azimuth": 60,
+   "elevation": 35,
+   "angle": 30,
+   "brightness": 150
+  },
+  "note": "a spot from the right, half as bright again as white paper needs",
+  "answer": {
+   "text": "Added Spot.\n{\"lamps\":[{\"name\":\"Spot\",\"kind\":\"spot\",\"at\":[30,20,7.5],\"azimuth\":60,\"elevation\":35,\"distance\":130,\"width\":59,\"height\":59,\"size\":5.5,\"angle\":30,\"brightness\":150,\"color\":\"#ffffff\",\"on\":true}]}",
+   "is_error": false
+  }
+ },
+ "render_turntable#1": {
+  "setup": "plate_boss",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "geometry": [
+      {
+       "rect": [
+        0,
+        0,
+        60,
+        40
+       ],
+       "name": "base"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch1",
+     "distance": 10
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "offset": 10,
+     "geometry": [
+      {
+       "circle": [
+        10,
+        20,
+        5
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch2",
+     "distance": 5
+    }
+   }
+  ],
+  "args": {
+   "only_time": true,
+   "view": "iso",
+   "width": 320,
+   "height": 240,
+   "quality": "draft"
+  },
+  "note": "how long 36 small pictures of the plate turning would take: asked before making them",
+  "answer": {
+   "text": "It would take about 4 minutes.\n{\"pictures\":36,\"seconds\":236.7,\"seconds_each\":6.57}",
+   "is_error": false
+  }
+ },
+ "canvas_render#1": {
+  "setup": "plate_boss",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "geometry": [
+      {
+       "rect": [
+        0,
+        0,
+        60,
+        40
+       ],
+       "name": "base"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch1",
+     "distance": 10
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "offset": 10,
+     "geometry": [
+      {
+       "circle": [
+        10,
+        20,
+        5
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch2",
+     "distance": 5
+    }
+   }
+  ],
+  "args": {
+   "action": "start",
+   "light_paths": 4
+  },
+  "note": "a first look at the picture in the 3D view (needs the Fission 180 window)",
+  "answer": {
+   "text": "Rendering  0:28   4 of 640 light paths, rough\n{\"state\":\"rendering\",\n\"light_paths\":4,\n\"of\":640,\n\"fineness\":\"rough\",\n\"seconds\":28.1,\n\"scene\":{\"environment\":\"studio\",\n\"rotation\":0,\n\"brightness\":100,\n\"background\":\"color\",\n\"color\":\"#ffffff\",\n\"ground\":true,\n\"reflections\":false,\n\"camera\":\"view\",\n\"focal_length\":50,\n\"exposure\":0,\n\"blur\":false,\n\"f_number\":5.6,\n\"focus\":[],\n\"aspect\":\"view\",\n\"relief\":true,\n\"lamps\":[],\n\"picture\":\"\"}}",
+   "is_error": false,
+   "image": [
+    600,
+    273
+   ]
   }
  },
  "render_picture#1": {
@@ -18318,7 +18530,7 @@
   },
   "note": "a first look at the plate, from the front right and above",
   "answer": {
-   "text": "Rendered /home/me/fission180/plate.png: 640 x 480 pixels in 74.0 s.\n{\"file\":\"/home/me/fission180/plate.png\",\n\"width\":640,\n\"height\":480,\n\"quality\":\"draft\",\n\"seconds\":74,\n\"bodies\":[\"Body1\"],\n\"triangles\":300,\n\"scene\":{\"environment\":\"studio\",\"rotation\":0,\"brightness\":100,\"background\":\"color\",\"color\":\"#ffffff\",\"ground\":true,\"reflections\":false,\"camera\":\"view\",\"focal_length\":50,\"exposure\":0,\"aspect\":\"view\"}}",
+   "text": "Rendered /home/me/fission180/plate.png: 640 x 480 pixels in 20.7 s.\n{\"file\":\"/home/me/fission180/plate.png\",\n\"width\":640,\n\"height\":480,\n\"quality\":\"draft\",\n\"seconds\":20.7,\n\"bodies\":[\"Body1\"],\n\"triangles\":300,\n\"scene\":{\"environment\":\"studio\",\n\"rotation\":0,\n\"brightness\":100,\n\"background\":\"color\",\n\"color\":\"#ffffff\",\n\"ground\":true,\n\"reflections\":false,\n\"camera\":\"view\",\n\"focal_length\":50,\n\"exposure\":0,\n\"blur\":false,\n\"f_number\":5.6,\n\"focus\":[],\n\"aspect\":\"view\",\n\"relief\":true,\n\"lamps\":[],\n\"picture\":\"\"}}",
    "is_error": false,
    "image": [
     640,

@@ -5,6 +5,8 @@ the workspace's dialogs (fission180/render.py)."""
 
 import base64
 import os
+import shutil
+import tempfile
 
 from .. import bridge_core
 from ..executor import UserError
@@ -19,11 +21,22 @@ def _render():
     return render
 
 
+def _ending(path):
+    try:
+        return _render().with_ending(path)
+    except _render().RenderError as exc:
+        raise UserError("Not done: %s" % exc)
+
+
 def _said(settings):
     """The settings in the tool's own words (aspect, color as #rrggbb)."""
     out = {}
     for key, value in settings.items():
-        if key == "shape":
+        if key == "lamps":
+            value = [_said(made) for made in value]
+        elif key == "picture":
+            value = value.get("name", "")
+        elif key == "shape":
             key = "aspect"
         elif key == "color":
             value = "#" + "".join("%02x" % int(round(c * 255)) for c in value)
@@ -42,11 +55,21 @@ def scene_settings(ctx, args):
         changes["shape"] = changes.pop("aspect")
     if args.get("reset"):
         changes = render.core.settings()
+        for kept in ("lamps", "picture"):  # (render_lamp's; a picture stays in the design, not used)
+            changes.pop(kept)
     before = render.scene_settings(doc)
+    folder, picture = None, None
     try:
-        after = render.change_scene(doc, changes, ctx.title) if changes else before
+        if "picture" in changes:
+            folder = tempfile.mkdtemp(prefix="fission180-surroundings-")
+            picture, changes["picture"] = render.read_picture(ctx.full_path(changes["picture"]), folder)
+            changes.setdefault("environment", render.core.OWN_PICTURE)
+        after = render.change_scene(doc, changes, ctx.title, picture=picture) if changes else before
     except render.RenderError as exc:
         raise UserError("Not done: %s" % exc)
+    finally:
+        if folder is not None:
+            shutil.rmtree(folder, ignore_errors=True)
     changed = [k for k in _said(after) if _said(after)[k] != _said(before)[k]]
     text = (
         "Done: %s changed." % ", ".join(changed)
@@ -57,6 +80,49 @@ def scene_settings(ctx, args):
     if reason:
         text += " (No picture can be rendered here: %s)" % reason
     return bridge_core.result("%s\n%s" % (text, bridge_core.compact_json(_said(after))))
+
+
+@action("render_lamp")
+def render_lamp(ctx, args):
+    render = _render()
+    from ... import render_light as light
+
+    doc = ctx.need_doc()
+    lamps = render.scene_settings(doc)["lamps"]
+    what = args.get("action", "list")
+    names = [made["name"] for made in lamps]
+    changes = {k: v for k, v in args.items() if k not in ("action", "name", "rename")}
+    text = "The design's lamps."
+    try:
+        if what == "add":
+            box = render.box_of(render.visible(doc))
+            if box is None:
+                raise UserError("Not done: there is nothing to light: no body of the design is visible.")
+            made = light.fitting(changes.get("kind", "box"), box, len(lamps))
+            made = light.lamp(changes, made)
+            made["name"] = light.free_name(args.get("name") or light.KINDS[made["kind"]], set(names))
+            lamps.append(made)
+            text = "Added %s." % made["name"]
+        elif what in ("change", "remove"):
+            name = args.get("name") or (names[0] if len(names) == 1 else None)
+            if name not in names:
+                raise UserError(
+                    "Not done: name says which lamp: %s." % (", ".join(names) or "there is none, add one first")
+                )
+            index = names.index(name)
+            if what == "remove":
+                del lamps[index]
+                text = "Removed %s." % name
+            else:
+                lamps[index] = light.lamp(changes, lamps[index])
+                if args.get("rename"):
+                    lamps[index]["name"] = args["rename"]
+                text = "Changed %s." % name
+        if what != "list":
+            lamps = render.change_scene(doc, {"lamps": lamps}, ctx.title)["lamps"]
+    except render.RenderError as exc:
+        raise UserError("Not done: %s" % exc)
+    return bridge_core.result("%s\n%s" % (text, bridge_core.compact_json({"lamps": [_said(m) for m in lamps]})))
 
 
 def _camera(ctx, doc, args, found, size):
@@ -102,8 +168,7 @@ def render_picture(ctx, args):
     if reason:
         raise UserError("Not done: %s" % reason)
     path = ctx.full_path(args["path"])
-    if os.path.splitext(path)[1].lower() != ".png":
-        path += ".png"
+    path = _ending(path)
     if not os.path.isdir(os.path.dirname(path)):
         raise UserError(
             "The folder %s does not exist: make it first, or give another path." % os.path.dirname(path)
@@ -172,6 +237,161 @@ def _small_copy(pixels):
         cells = pixels[:h, :w].reshape(h // step, step, w // step, step, -1).astype(np.float32)
         pixels = (cells.mean(axis=(1, 3)) + 0.5).astype(np.uint8)
     return base64.b64encode(render.images.png_bytes(pixels)).decode("ascii")
+
+
+@action("render_turntable")
+def render_turntable(ctx, args):
+    render = _render()
+    from ... import render_turntable as tables
+    from .document_actions import _check_overwrite
+
+    doc = ctx.need_doc()
+    reason = render.problem()
+    if reason:
+        raise UserError("Not done: %s" % reason)
+    found = render.visible(doc)
+    if not found or render.box_of(found) is None:
+        raise UserError("Not done: there is nothing to render: no body of the design is visible.")
+    kind, only_time = args.get("kind", "pictures"), args.get("only_time", False)
+    settings = render.scene_settings(doc)
+    fps = int(args.get("fps", 12))
+    count = int(args.get("count") or (6 * fps if kind == "video" else 36))
+    width = int(args.get("width", 1280))
+    height = int(args.get("height") or render.core.height_for(width, settings["shape"], (16, 9)))
+    camera, fit = _camera(ctx, doc, args, found, (width, height))
+    options = {
+        "kind": kind, "count": count, "fps": fps, "width": width, "height": height, "camera": camera,
+        "quality": args.get("quality", "standard"), "transparent": args.get("transparent", False),
+    }  # fmt: skip
+    try:
+        if fit is not None:  # (a standard view: what the turning design covers fills the picture)
+            box = render.box_of(found)
+            camera = camera.fitted(tables.geometry.swept(box), (width, height))
+            if fit != 1.0:
+                camera = camera.zoomed(fit, [(a + b) / 2.0 for a, b in zip(*box)])
+            options["camera"] = camera
+        if not only_time:
+            if not args.get("path"):
+                raise UserError("Not done: path says where it goes: a folder for pictures, an .mp4 file for a video.")
+            path = tables.checked_path(ctx.full_path(args["path"]), kind)
+            _check_overwrite(ctx, path)
+            options["path"] = path
+        timing = tables.Timing(doc, options)
+        if _wait(timing, 300.0) != "done":
+            raise UserError("Not done: %s" % timing.message)
+        if only_time:
+            data = {"pictures": count, "seconds": round(timing.seconds, 1), "seconds_each": round(timing.each, 2)}
+            return bridge_core.result(
+                "It would take about %s.\n%s" % (tables.geometry.in_words(timing.seconds), bridge_core.compact_json(data))
+            )
+        timeout = float(args.get("timeout", 1800))
+        if timing.seconds > timeout:
+            raise UserError(
+                "Not done: it would take about %s, longer than timeout allows. Give a longer timeout, fewer "
+                "pictures, a smaller size or quality draft." % tables.geometry.in_words(timing.seconds)
+            )
+        job = tables.Turntable(doc, options)
+    except render.RenderError as exc:
+        raise UserError("Not done: %s" % exc)
+    if _wait(job, timeout) != "done":
+        raise UserError("Not done (after %d s): %s" % (job.elapsed, job.message))
+    data = {"path": job.target, "kind": kind, "pictures": job.count, "width": job.size[0], "height": job.size[1],
+            "seconds": round(job.elapsed, 1), "said_before": round(timing.seconds, 1)}  # fmt: skip
+    if kind == "video":
+        data["length"] = round(job.count / float(job.fps), 2)
+    return bridge_core.result(
+        "Rendered %s: %d pictures in %s.\n%s"
+        % (job.target, job.count, tables.geometry.in_words(job.elapsed), bridge_core.compact_json(data)),
+        _small_copy(_four_of(job.frames)),
+    )
+
+
+def _four_of(frames):
+    """Up to four of a turntable's pictures side by side, for the AI to look at."""
+    import numpy as np
+
+    step = max(1, len(frames) // 4)
+    return np.concatenate(frames[::step][:4], axis=1)
+
+
+@action("canvas_render")
+def canvas_render(ctx, args):
+    """The picture in the 3D view (render_canvas.py): the same as the ribbon's command and the
+    bar's buttons, and a wait until it is fine enough."""
+    import time
+
+    from .. import workspaces_core as wc
+
+    render = _render()
+    doc = ctx.need_doc()
+    reason = render.problem()
+    if reason:
+        raise UserError("Not done: %s" % reason)
+    if not ctx.host.gui:
+        raise UserError("Not done: canvas_render shows the picture in the window's 3D view, and there "
+                        "is no window here. render_picture makes a file without one.")
+    from ... import render_canvas, render_ui
+
+    what = args.get("action", "start")
+    now = render_canvas.canvas(doc)
+    if what == "stop":
+        render_canvas.stop("the AI's call")
+        return bridge_core.result("Done: the 3D view shows the design as usual." if now else
+                                  "It was not running.")
+    if what == "start":
+        if not render_ui.in_workspace(doc) and not render_ui.enter_workspace():
+            raise UserError("Not done: Fission 180 could not show RENDER (a dialog is open?).")
+        try:
+            now = render_canvas.start(doc)
+        except render.RenderError as exc:
+            raise UserError("Not done: %s" % exc)
+        now.live.pause(False)
+    elif now is None:
+        raise UserError("Not done: there is no picture in the 3D view: start it first.")
+    if what in ("pause", "resume"):
+        now.live.pause(what == "pause")
+    wanted = args.get("light_paths", 32 if what in ("start", "save") else 0)
+    path = None
+    if what == "save":
+        from .document_actions import _check_overwrite
+
+        if not args.get("path"):
+            raise UserError("Not done: save needs path, the picture file to write.")
+        path = ctx.full_path(args["path"])
+        path = _ending(path)
+        _check_overwrite(ctx, path)
+    end = time.monotonic() + float(args.get("timeout", 120))
+    while wanted and not (now.current and (now.live.paths >= min(wanted, now.live.limit))):
+        if render_canvas.canvas(doc) is not now:
+            raise UserError("Not done: the picture in the 3D view was stopped.")
+        if now.live.state == "failed":
+            raise UserError("Not done: %s" % now.live.message)
+        if now.waits or now.live.paused or time.monotonic() > end:
+            break
+        now.tick()
+        wc.safe_point("rendering in the 3D view", now.live.paths, wanted)
+        time.sleep(0.02)
+    live = now.live
+    if path is not None:
+        try:
+            path = now.save(path)
+        except render.RenderError as exc:
+            raise UserError("Not done: %s" % exc)
+    data = {
+        "state": "waiting" if now.waits else live.state,
+        "light_paths": live.paths,
+        "of": live.limit,
+        "fineness": render.core.fineness(live.paths),
+        "seconds": round(live.seconds, 1),
+        "scene": _said(render.scene_settings(doc)),
+    }
+    if now.waits:
+        data["waits_for"] = now.waits
+    if path is not None:
+        data["file"] = path
+    picture = _small_copy(live.pixels) if now.current else None
+    text = "%s\n%s" % (now.words(), bridge_core.compact_json(data))
+    return bridge_core.result(text, picture) if picture else bridge_core.result(text)
 
 
 def _wait(job, timeout):
