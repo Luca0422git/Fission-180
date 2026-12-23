@@ -858,8 +858,11 @@ def read_fields(path, wanted, cancelled=None, times=None):
                     columns += 1
             elif head == " -3":
                 if name is not None:
-                    values = np.array(rows, dtype="S12").astype(float) if rows else np.zeros((0, 1))
-                    out.append((name, step, ids, values.reshape(len(ids), -1)))
+                    # (a moment at which nothing touches has a contact table without rows)
+                    values = np.zeros((0, columns))
+                    if rows:
+                        values = np.array(rows, dtype="S12").astype(float).reshape(len(ids), -1)
+                    out.append((name, step, ids, values))
                     if times is not None:
                         times.append(now)
                 name = None

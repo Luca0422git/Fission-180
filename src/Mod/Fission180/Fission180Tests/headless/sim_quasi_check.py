@@ -62,5 +62,54 @@ def friction(doc):
     check("Block dragged: what the floor carries, N", 1000.0, abs(last["reactions"]["Fixed 1"][2]))
 
 
+@case
+def pin_pushes(doc):
+    """A rigid pin 1 mm away from a springy post meets it and bends it 2 mm: F = 3 E I d / L3."""
+    post = block(doc, "Post", (4, 10, 95), (0, -5, 0))
+    pin = make_body(doc, Part.makeCylinder(3.0, 14.0, V(-4.0, -7.0, 90.0), V(0, 1, 0)), "Pin")
+    materials.assign(pin, "steel")
+    study = study_of(doc, [post, pin], 4.0, friction=0.0, step_intervals=3)
+    motion.set_rigid(study, [pin])
+    steps.set_choice(study, post, {"model": "elastic"})
+    hold(study, [flat(post, 2, 0.0)])
+    push = sim.add_item(
+        study, "constraint", "prescribed_translation", [(pin, "")], {"x": 3.0, "y": 0.0, "z": 0.0}
+    )
+    steps.set_item_curve(push, [[0, 0], [1, 1], [2, 0]])
+    done = solve(study)
+    young = base.material(study, post)["youngs_mpa"]
+    rows = done["moments"]
+    if [r["label"] for r in rows][2:5] != ["Step 0.667", "Step 1", "Step 1.33"]:
+        bad("the moments' names: %s" % [r["label"] for r in rows])
+    force = 3.0 * young * (10.0 * 4.0**3 / 12.0) * 2.0 / 90.0**3
+    check("Pin bends a post 2 mm: force, N", force, abs(rows[3]["reactions"][push.Label][0]), 3.0)
+    if abs(rows[1]["reactions"][push.Label][0]) > 1e-3 * force:
+        bad("the pin feels a force before it touches: %s" % rows[1]["reactions"])
+    if abs(rows[-1]["reactions"][push.Label][0]) > 1e-3 * force or rows[-1]["von_mises"] > 0.1:
+        bad("the pin went back and the post does not: %s" % rows[-1])
+
+
+@case
+def turned(doc):
+    """A rigid bar turned by a quarter about an axis at its end, and one held in part that slides."""
+    bar = block(doc, "Bar", (40, 6, 6), (0, -3, -3))
+    study = study_of(doc, [bar], 6.0, step_intervals=4)
+    motion.set_rigid(study, [bar])
+    hold(study, [flat(bar, 0, 0.0)])
+    sim.add_item(
+        study,
+        "constraint",
+        "prescribed_rotation",
+        [(bar, "")],
+        {"angle": 90.0, "axis": [0, 0, 1], "point": [0, 0, 0]},
+    )
+    done = solve(study)
+    x, y, _z = base.moved(study, "t4", (0, 40.0))
+    check("Bar turned by 90 degrees: its end in X, mm", -40.0, x, 0.1)
+    check("Bar turned by 90 degrees: its end in Y, mm", 40.0, y, 0.1)
+    if done["moments"][-1]["von_mises"] > 1e-3:
+        bad("a rigid body has a stress: %s" % done["moments"][-1])
+
+
 def main():
     base.run(CASES, "quasi", KIND, os.environ.get("QUASI_ONLY", ""))

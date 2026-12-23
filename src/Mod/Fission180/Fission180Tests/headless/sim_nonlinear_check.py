@@ -298,6 +298,49 @@ def rubber(doc):
             sim.delete_study(study)
 
 
+# -- contact ---------------------------------------------------------------------------------------
+@case
+def pressed(doc):
+    """Steel on aluminium, pressed together with a smooth contact: each shortens by its own p L / E."""
+    parts = [
+        box(doc, 20.0, 10.0, 10.0, 0.0, "Steel"),
+        box(doc, 30.0, 10.0, 10.0, 20.0, "Aluminium", "aluminium_6061"),
+    ]
+    study = study_of(doc, parts, 5.0, steps=2)
+    for body in parts:
+        steps.set_choice(study, body, {"model": "elastic"})
+    sim.set_contact(study, parts[0], parts[1], "separation", friction=0.0)
+    hold(study, [flat(parts[0], 0, 0.0)], "frictionless")
+    for body in parts:
+        hold(study, [flat(body, 1, -5.0)], "frictionless")
+        hold(study, [flat(body, 2, -5.0)], "frictionless")
+    push(study, "pressure", [flat(parts[1], 0, 50.0)], magnitude=100.0)
+    solve(study)
+    youngs = [material(study, b)["youngs_mpa"] for b in parts]
+    short = 100.0 * (20.0 / youngs[0] + 30.0 / youngs[1])
+    check("Steel on aluminium, 100 MPa: how much shorter, mm", short, -moved(study, "t2", (0, 50.0))[0])
+    check("Steel on aluminium: stress, MPa", 100.0, at_point(study, "t2", "von_mises", (40.0, 0.0, 0.0)))
+
+
+@case
+def leaves(doc):
+    """Two leaves of a spring, one on the other, free to slide: each carries half (F L3 / 3 E I)."""
+    length, b, h, force = 100.0, 10.0, 2.0, 10.0
+    parts = [box(doc, length, b, h, 0.0, "Lower"), box(doc, length, b, h, 0.0, "Upper")]
+    parts[1].Placement.Base = parts[1].Placement.Base + V(0, 0, h)
+    doc.recompute()
+    study = study_of(doc, parts, 4.0, steps=2)
+    for body in parts:
+        steps.set_choice(study, body, {"model": "elastic"})
+    sim.set_contact(study, parts[0], parts[1], "separation", friction=0.0)
+    hold(study, [flat(p, 0, 0.0) for p in parts])
+    push(study, "force", [flat(parts[1], 2, 1.5 * h)], magnitude=force, direction="vector", vector=[0, 0, -1])
+    solve(study)
+    stiff = 2.0 * material(study, parts[0])["youngs_mpa"] * b * h**3 / 12.0
+    down = -moved(study, "t2", (0, length))[2]
+    check("Two leaves that slide: the tip goes down, mm", force * length**3 / (8.0 * stiff), down, 2.0)
+
+
 # -- what a person does with it --------------------------------------------------------------------
 @case
 def used(doc):
