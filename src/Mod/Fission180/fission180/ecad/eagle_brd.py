@@ -246,7 +246,7 @@ class Source:
         self._copper_drawings(one)
         self._texts(node, one, key, turn)
         model.set_field(one, "Reference", name)
-        model.set_field(one, "Value", node.get("value"))
+        model.set_field(one, "Value", node.get("value").strip())
         self.out.footprints.append(one)
 
     def _copper(self):

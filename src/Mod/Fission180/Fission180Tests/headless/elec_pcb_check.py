@@ -463,6 +463,19 @@ class Board(unittest.TestCase):
         self.canvas.key("Esc")
         self.assertEqual(self.page.net, "")
 
+    def test_a_locked_part_shows_it(self):
+        uid = self.hold.now.board.footprints[0].uid
+
+        def shown():
+            return [prim for item in self.page.picture.items_of("footprint", self.hold.now.board.footprints[0]) if item.layer == "parts" for prim in item.prims]
+
+        self.assertFalse(shown())
+        self.canvas.choose([uid])
+        self.page.lock_chosen(True)
+        self.assertTrue(shown())
+        self.page.lock_chosen(False)
+        self.assertFalse(shown())
+
     def test_corners_joints_and_fanout(self):
         design = self.hold.now
         board_ops.add_track(design, [(3 * MM, 3 * MM), (6 * MM, 3 * MM), (9 * MM, 3 * MM), (9 * MM, 8 * MM)], "F.Cu", net="GND")

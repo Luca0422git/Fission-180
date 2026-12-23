@@ -277,6 +277,7 @@ def f_checks():
     QtTest.QTest.mouseClick(sheet, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, spot)
     key(QtCore.Qt.Key_Escape)
     h.check("F1 it is placed", sorted(sch().nets.parts) == ["U1"], sorted(sch().nets.parts))
+    h.check("F2 Place Component lists it too", sch().place_panel.choose("REG1"), "")
     h.shot("placed")
 
 

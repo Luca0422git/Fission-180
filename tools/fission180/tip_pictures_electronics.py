@@ -756,3 +756,190 @@ def layers():
     fill_menu(menu, s.page.layer_entries())
     menu.resize(menu.sizeHint())
     return beside(picture, tp.grab(menu))
+
+
+# -- the 3D board ----------------------------------------------------------------------------------------------------------
+class Board:
+    """A board in the 3D view: 50 x 30 mm, holes in its corners, a header at the left edge, a chip and small parts."""
+
+    def __init__(self, move=(), back=()):
+        from fission180 import electronics, electronics_board3d
+        from fission180.ecad import board_ops, model
+        from fission180.ecad.parts import packages
+
+        mm = 1_000_000
+        tp.new_design("Lamp")
+        tp.doc().UndoMode = 1
+        design = model.new_design("Lamp")
+        board_ops.set_outline(design, board_ops.rectangle(0, 0, 50 * mm, 30 * mm, 3 * mm))
+        for n, (x, y) in enumerate(((4, 4), (46, 4), (46, 26), (4, 26))):
+            board_ops.place_footprint(design, packages.make("MountingHole_M3_3.2mm"), x * mm, y * mm, reference="H%d" % (n + 1))
+        for name, reference, x, y, angle in (
+            ("PinHeader_1x04_2.54mm", "J1", 2.3, 15, 0), ("SOIC-8", "U1", 20, 15, 0), ("R_1206", "R1", 32, 9, 0),
+            ("C_1206", "C1", 32, 15, 0), ("LED_1206", "D1", 32, 21, 0),
+        ):  # fmt: skip
+            board_ops.place_footprint(design, packages.make(name), round(x * mm), y * mm, angle, reference=reference)
+        self.obj = electronics.create(tp.doc(), "Lamp", design=design)
+        self.b3d, self.ops, self.electronics = electronics_board3d, board_ops, electronics
+        self.b3d.update(self.obj)
+        self.ready()
+
+    def ready(self):
+        self.b3d.paint(tp.doc())
+        tp.recompute()
+        tp.settle()
+
+    def body(self, reference=None):
+        if reference is None:
+            return next(one for one in self.b3d.component(self.obj).Group if one.TypeId == "PartDesign::Body")
+        fp = self.ops.footprint(self.electronics.read(self.obj), reference)
+        return self.b3d.part_of(self.obj, fp.uid).Group[0]
+
+    def edit(self, change):
+        with self.electronics.edit(self.obj, "Picture") as design:
+            change(design)
+        self.ready()
+
+    def shot(self, *lit):
+        return tp.render(highlight={self.body(one): ["Face%d" % (n + 1) for n in range(len(self.body(one).Shape.Faces))] for one in lit})
+
+    def sheet(self, box):
+        """The 2D board."""
+        from fission180 import electronics_pcb_ui
+
+        s = Sheet.__new__(Sheet)
+        s.page = electronics_pcb_ui.PcbPage(self.obj)
+        s.page.resize(1500, 900)
+        s.page.show()
+        s.canvas = s.page.canvas
+        return s.look(tuple(v * 1_000_000 / G for v in box), HALF)
+
+
+def _outline_sketch():
+    """A board's outline as a sketch: a corner cut off, a round hole."""
+    from fission180 import bodies
+
+    sk = tp.sketch("XY", into=bodies.new_body(tp.doc(), "Outline"))
+    spots = [(0, 0), (50, 0), (50, 20), (40, 30), (0, 30)]
+    for a, b in zip(spots, spots[1:] + spots[:1]):
+        tp.line(sk, a, b)
+    tp.circle(sk, 10, 15, 4)
+    tp.recompute()
+    return sk
+
+
+def _create_pcb(sketch, linked):
+    from fission180 import electronics, electronics_board3d, electronics_sketch
+
+    obj = electronics.create(tp.doc(), "Lamp")
+    (electronics_sketch.link if linked else electronics_sketch.copy)(obj, sketch)
+    electronics_board3d.update(obj)
+    electronics_board3d.paint(tp.doc())
+    tp.recompute()
+    tp.settle()
+    return obj
+
+
+@tp.picture("elec_pcb_associative.png")
+def pcb_associative():
+    tp.new_design("Lamp")
+    sk = _outline_sketch()
+    tp.show(sk)
+    tp.camera()
+    before = tp.render()
+    _create_pcb(sk, True)
+    return tp.before_after(before, tp.render(), ("Sketch", "Board"))
+
+
+@tp.picture("elec_pcb_independent.png")
+def pcb_independent():
+    from fission180 import electronics_sketch
+
+    tp.new_design("Lamp")
+    block = tp.box(50, 30, 8)
+    tp.camera()
+    face = tp.face_at(block, (25, 15, 8))
+    before = tp.render(highlight={block: [face]})
+    sketch = electronics_sketch.sketch_of_face(block, face)
+    tp.recompute()
+    _create_pcb(sketch, False)
+    tp.hide(tp.body(), block, sketch)
+    return tp.before_after(before, tp.render(), ("Face", "Board"))
+
+
+@tp.picture("elec_link_outline.png")
+def link_outline():
+    from fission180 import electronics_sketch, electronics_board3d
+
+    b = Board()
+    tp.camera()
+    before = b.shot()
+    sk = _outline_sketch()
+    tp.hide(sk)
+    electronics_sketch.link(b.obj, sk)
+    electronics_board3d.update(b.obj)
+    b.ready()
+    return tp.before_after(before, b.shot(), ("Before", "Linked"))
+
+
+@tp.picture("elec_push2d.png")
+def push2d():
+    b = Board()
+    b.edit(lambda d: b.ops.move(d, [b.ops.footprint(d, "R1").uid], 8_000_000, 0))
+    tp.camera()
+    shot = b.shot("R1")
+    left = tp._frame(shot, shot.box, tuple(tp.px(n) for n in HALF))
+    return pair(left, b.sheet((-2, -3, 52, 33)), ("3D PCB", "2D PCB"))
+
+
+@tp.picture("elec_settings3d.png")
+def settings3d():
+    from fission180 import electronics_board3d_ui
+
+    b = Board()
+    tp.camera()
+    shot = b.shot()
+    electronics_board3d_ui._dialog(lambda: electronics_board3d_ui.SettingsPanel(tp.doc(), b.obj))
+    return tp.with_dialog(shot, tp.grab(tp.wait_for_panel()))
+
+
+@tp.picture("elec_hole3d.png")
+def hole3d():
+    mm = 1_000_000
+    b = Board()
+    tp.camera()
+    before = b.shot()
+    b.edit(lambda d: b.ops.add_mounting_hole(d, 41 * mm, 15 * mm, 5 * mm, 8 * mm))
+    return tp.before_after(before, b.shot())
+
+
+@tp.picture("elec_enclosure.png")
+def enclosure():
+    from fission180 import electronics_enclosure
+
+    b = Board()
+    tp.camera()
+    before = b.shot()
+    part = electronics_enclosure.make(b.obj)
+    data = electronics_enclosure._load(part)
+    tp.hide(tp.doc().getObject(data["lid"]))
+    b.ready()
+    return tp.before_after(before, b.shot(), ("Board", "Lid hidden"))
+
+
+@tp.picture("elec_part_move.png")
+def part_move():
+    b = Board()
+    tp.camera()
+    before = b.shot("U1")
+    b.edit(lambda d: b.ops.move(d, [b.ops.footprint(d, "U1").uid], -8_000_000, 0))
+    return tp.before_after(before, b.shot("U1"))
+
+
+@tp.picture("elec_part_flip.png")
+def part_flip():
+    b = Board()
+    tp.camera((0.6, 1, 0.55))  # (from below: the back shows)
+    before = b.shot()
+    b.edit(lambda d: b.ops.flip(d, [b.ops.footprint(d, "U1").uid]))
+    return tp.before_after(before, b.shot("U1"), ("Back, before", "Back, after"))
