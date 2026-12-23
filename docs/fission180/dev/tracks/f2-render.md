@@ -1,7 +1,7 @@
 # Track F, second version: the picture in the 3D view, real surfaces, your own light, focus and turntable
 
-Branch `track/f2-render`, made on `track/f-render` (the first version; its report is [f.md](f.md)). Nothing of it is on
-`develop`. For Luca, to decide whether it goes in. It uses the renderer that is built already: **no new build of it**.
+Branch `track/f2-render`, made on `track/f-render` (the first version: [f.md](f.md)) and joined with `track/all` and the first version's
+repairs ([f-check.md](f-check.md)). Nothing of it is on `develop`. For Luca, to decide whether it goes in. It uses the renderer that is built already: **no new build of it**.
 
 ## Look at it in five minutes
 
@@ -17,8 +17,8 @@ First the two steps of [f.md](f.md): a quick update of this branch, and the rend
 
 ## What is new, and the proof
 
-Measured with the real renderer in FreeCAD 1.1.4 on Linux (`headless/render2_check.py`, 69 checks; three window scenarios with real input:
-`render_canvas`, `render_light`, `render_turntable`). "By the formula" means a number known without our code.
+Measured with the real renderer in FreeCAD 1.1.4 on Linux (`headless/render2_check.py`, 75 checks; four window scenarios with real input:
+`render_canvas`, `render_light`, `render_turntable`, `render_changes`). "By the formula" means a number known without our code.
 
 | What | The proof |
 |---|---|
@@ -31,6 +31,7 @@ Measured with the real renderer in FreeCAD 1.1.4 on Linux (`headless/render2_che
 | Own surroundings | Plates facing front, left and up get the light the sum over the picture says (0.1 % apart). `.hdr`, `.exr` and `.png` of one sky agree. The file may be deleted: the design has the picture, also after saving and opening |
 | Depth of field | Edges before and behind the focus are as soft as the lens formula says (2 % apart), with two f-numbers, perspective and orthographic; so are the surroundings behind |
 | Turntable | Picture 2 of 4 against the design really turned by 90 degrees: 0.2 of 255 apart. Time said 39 s, taken 38 s. ffmpeg reads the video. Stop leaves nothing |
+| Left open by the check of the first version, done now | Ctrl+Z while a picture is made: it is finished and shown. A body hidden while Scene Settings is open leaves the small picture. `.jpg` writes a real JPEG, `.tif` and others are refused before the work. A Section Analysis cuts the picture in the 3D view too. Windows ends the renderer when Fission 180 crashes (asked of Windows by its documented functions; **not run on Windows**) |
 | Undo, save, inches, AI | Scene Settings and Lamps are one Undo step each; lamps in inches in an inch design; new AI tools `canvas_render`, `render_lamp`, `render_turntable`, more settings in `scene_settings` |
 
 I looked at every picture: they are good, knurl and leather best. The tooltips of the new commands show some.
@@ -55,6 +56,4 @@ I looked at every picture: they are good, knurl and leather best. The tooltips o
 - A lamp's brightness is said where it is aimed, so moving it does not make the picture darker.
 - Depth of field is a real lens in real millimetres: small parts blur more than big ones.
 - The video is our own MP4 writer's (it was there for animations): no new library, nothing downloaded.
-- One change that touches the first version's code: `render.py` has its "bodies into the scene" step as a function of its own, and Scene
-  Settings, Render and their tests know the new rows. The ribbon's Render tab has three more commands (the look pictures of that tab differ).
 - **Next**, by worth: the graphics card; lamps dragged in the view; open holes for the mesh patterns.

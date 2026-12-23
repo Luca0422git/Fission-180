@@ -18456,7 +18456,7 @@
   },
   "note": "a first look at the picture in the 3D view (needs the Fission 180 window)",
   "answer": {
-   "text": "Rendering  0:26   4 of 640 light paths, rough\n{\"state\":\"rendering\",\n\"light_paths\":4,\n\"of\":640,\n\"fineness\":\"rough\",\n\"seconds\":26.1,\n\"scene\":{\"environment\":\"studio\",\n\"rotation\":0,\n\"brightness\":100,\n\"background\":\"color\",\n\"color\":\"#ffffff\",\n\"ground\":true,\n\"reflections\":false,\n\"camera\":\"view\",\n\"focal_length\":50,\n\"exposure\":0,\n\"blur\":false,\n\"f_number\":5.6,\n\"focus\":[],\n\"aspect\":\"view\",\n\"relief\":true,\n\"lamps\":[],\n\"picture\":\"\"}}",
+   "text": "Rendering  0:28   4 of 640 light paths, rough\n{\"state\":\"rendering\",\n\"light_paths\":4,\n\"of\":640,\n\"fineness\":\"rough\",\n\"seconds\":28.1,\n\"scene\":{\"environment\":\"studio\",\n\"rotation\":0,\n\"brightness\":100,\n\"background\":\"color\",\n\"color\":\"#ffffff\",\n\"ground\":true,\n\"reflections\":false,\n\"camera\":\"view\",\n\"focal_length\":50,\n\"exposure\":0,\n\"blur\":false,\n\"f_number\":5.6,\n\"focus\":[],\n\"aspect\":\"view\",\n\"relief\":true,\n\"lamps\":[],\n\"picture\":\"\"}}",
    "is_error": false,
    "image": [
     600,
