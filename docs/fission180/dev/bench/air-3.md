@@ -9,13 +9,17 @@ A row is also marked MISS, beyond what the script itself prints, when the solver
 
 The step (step_back) is now worked out until it stands stiller (tolerance 1e-6 instead of 1e-4, at most 4000 rounds instead of 1500), so a change in its rows can come from that as well as from the solver.
 
+**Run stopped on 2026-12-23 at the coordinator's request:** sheet walls thinner than about 0.12 of the average cell are merged away when the grid is made, so the closed cabinet was not there at all in this solver, and the result still said settled. The solver changes again. What had finished is kept below; the rest is marked stopped or not run.
+
 ## Rows that moved by more than 2 % against air-2.md (commit ecf9da2942c)
 
-Measured on our own number (new / old), not on the difference from the published one. 70 rows so far; 69 moved by 2 % or less.
+Measured on our own number (new / old), not on the difference from the published one. 75 rows so far; 72 moved by 2 % or less.
 
 - quick, Heated bar in a channel, Re 10000: Nusselt number: 46.75 -> 47.82 (+2.3 %; published 79.01)
+- fine, Step, Re 800: eddy behind the step ends: 5.451 -> 5.929 (+8.8 %; published 6.1) (now worked out until it stands stiller)
+- fine, Step, Re 800: eddy at the top begins: 4.25 -> 4.689 (+10.3 %; published 4.85) (now worked out until it stands stiller)
 
-In air-2.md but not (yet) here: 51 rows.
+In air-2.md but not (yet) here: 46 rows.
 
 Jobs:
 
@@ -25,19 +29,19 @@ Jobs:
 | fine-cavity_warm | finished | 2026-12-23T23:06:19Z | 2026-12-23T23:10:29Z | 250.1 | 1.00 1.13 1.59 | 3.96 2.79 2.18 |
 | fine-cube_warm | finished | 2026-12-23T23:06:19Z | 2026-12-23T23:10:07Z | 228.1 | 1.00 1.13 1.59 | 3.95 2.71 2.14 |
 | fine-gaps | finished | 2026-12-23T23:07:01Z | 2026-12-23T23:08:27Z | 85.5 | 2.62 1.53 1.71 | 3.72 2.19 1.93 |
-| fine-heat_sink_upright | running | 2026-12-23T23:08:27Z |  |  | 3.72 2.19 1.93 |  |
-| fine-heat_sink_blown | running | 2026-12-23T23:08:47Z |  |  | 3.80 2.31 1.97 |  |
-| fine-step_back | running | 2026-12-23T23:10:07Z |  |  | 3.95 2.71 2.14 |  |
-| fine-cavity_lid | running | 2026-12-23T23:10:29Z |  |  | 3.96 2.79 2.18 |  |
-| fine-channels | waiting |  |  |  |  |  |
-| fine-block_in_channel | waiting |  |  |  |  |  |
-| fine-plates | waiting |  |  |  |  |  |
-| fine-small | waiting |  |  |  |  |  |
-| fine-closed_cabinet | waiting |  |  |  |  |  |
+| fine-heat_sink_upright | STOPPED on purpose | 2026-12-23T23:08:27Z | 2026-12-23T23:11:26Z | 179.6 | 3.72 2.19 1.93 | 3.99 3.00 2.29 |
+| fine-heat_sink_blown | STOPPED on purpose | 2026-12-23T23:08:47Z | 2026-12-23T23:11:26Z | 159.6 | 3.80 2.31 1.97 | 3.99 3.00 2.29 |
+| fine-step_back | finished | 2026-12-23T23:10:07Z | 2026-12-23T23:11:23Z | 75.6 | 3.95 2.71 2.14 | 3.99 3.00 2.29 |
+| fine-cavity_lid | STOPPED on purpose | 2026-12-23T23:10:29Z | 2026-12-23T23:11:26Z | 57.6 | 3.96 2.79 2.18 | 3.99 3.00 2.29 |
+| fine-channels | STOPPED on purpose | 2026-12-23T23:11:23Z | 2026-12-23T23:11:26Z | 3.6 | 3.99 3.00 2.29 | 3.99 3.00 2.29 |
+| fine-block_in_channel | not started (run stopped) |  |  |  |  |  |
+| fine-plates | not started (run stopped) |  |  |  |  |  |
+| fine-small | not started (run stopped) |  |  |  |  |  |
+| fine-closed_cabinet | not started (run stopped) |  |  |  |  |  |
 
 ## Quick set
 
-52 rows so far, 2 marked MISS.
+52 rows, 2 marked MISS.
 
 | | Benchmark | What | Ours | Published | Difference | Tolerance | Source (how read) | Settled | Seconds |
 |---|---|---|---|---|---|---|---|---|---|
@@ -96,7 +100,7 @@ Jobs:
 
 ## Fine
 
-18 rows so far, 0 marked MISS.
+23 rows, 0 marked MISS.
 
 | | Benchmark | What | Ours | Published | Difference | Tolerance | Source (how read) | Settled | Seconds |
 |---|---|---|---|---|---|---|---|---|---|
@@ -118,6 +122,19 @@ Jobs:
 | ok | plates_channel | Upright plates 12 mm apart, Ra' 638.3: Nusselt number | 3.093 | 2.947 | +4.9 % | 15 % | Bar-Cohen, Rohsenow, J. Heat Transfer 106 (1984) 116 (formula) | settled | 6.3 |
 | ok | plates_channel | Upright plates 16 mm apart, Ra' 2017.4: Nusselt number | 4.115 | 3.95 | +4.2 % | 15 % | Bar-Cohen, Rohsenow, J. Heat Transfer 106 (1984) 116 (formula) | settled | 8.0 |
 | ok | plates_channel | Upright plates 24 mm apart, Ra' 10213.1: Nusselt number | 6.002 | 5.93 | +1.2 % | 15 % | Bar-Cohen, Rohsenow, J. Heat Transfer 106 (1984) 116 (formula) | settled | 7.2 |
+| stopped | fine-heat_sink_upright | Stopped on purpose; the rows after this one were not reached | | | | | | no result | 179.6 |
+| ok | heat_sink_blown | Heat sink with 4 fins, air at 3.7 m/s: K/W | 1.622 | 1.48 | +9.6 % | 25 % | arXiv 2612.24937, table 4: a finer calculation (k-omega SST) (original) | swings a little; the solver's own words: "Swings a little: the air never comes to rest, but its average does. Floor is at 54.7 degrees on average and goes up to 55.4. Part of the air is turbulent; how it takes up heat there is known to about 20 %, up or down. Parts that stand alone in a stream of air, slow or fast, may really be cooler than shown: a measured heated bar warmed up to about 45 % less." | 137.5 |
+| ok | heat_sink_blown | Heat sink with 4 fins: pressure drop in Pa | 9.381 | 9.3 | +0.9 % | 40 % | arXiv 2612.24937, table 4: a finer calculation (k-omega SST) (original) | swings a little; the solver's own words: "Swings a little: the air never comes to rest, but its average does. Floor is at 54.7 degrees on average and goes up to 55.4. Part of the air is turbulent; how it takes up heat there is known to about 20 %, up or down. Parts that stand alone in a stream of air, slow or fast, may really be cooler than shown: a measured heated bar warmed up to about 45 % less." | 0.0 |
+| stopped | fine-heat_sink_blown | Stopped on purpose; the rows after this one were not reached | | | | | | no result | 159.6 |
+| ok | step_back | Step, Re 800: eddy behind the step ends | 5.929 | 6.1 | -2.8 % | 5 % | Gartling, Int. J. Numer. Methods Fluids 11 (1990) 953 (in arXiv 2511.18820, table 3) (copied) | settled | 75.3 |
+| ok | step_back | Step, Re 800: eddy at the top begins | 4.689 | 4.85 | -3.3 % | 5 % | Gartling, Int. J. Numer. Methods Fluids 11 (1990) 953 (in arXiv 2511.18820, table 3) (copied) | settled | 0.0 |
+| ok | step_back | Step, Re 800: eddy at the top ends | 10.38 | 10.48 | -1.0 % | 5 % | Gartling, Int. J. Numer. Methods Fluids 11 (1990) 953 (in arXiv 2511.18820, table 3) (copied) | settled | 0.0 |
+| stopped | fine-cavity_lid | Stopped on purpose; the rows after this one were not reached | | | | | | no result | 57.6 |
+| stopped | fine-channels | Stopped on purpose; the rows after this one were not reached | | | | | | no result | 3.6 |
+| not run | fine-block_in_channel | Not started, the run was stopped before | | | | | | no result | |
+| not run | fine-plates | Not started, the run was stopped before | | | | | | no result | |
+| not run | fine-small | Not started, the run was stopped before | | | | | | no result | |
+| not run | fine-closed_cabinet | Not started, the run was stopped before | | | | | | no result | |
 
 ## Totals as printed
 
@@ -146,3 +163,5 @@ Jobs:
 - fine-gaps: gap_narrow: 5.6 s
 - fine-gaps: plates_channel: 79.7 s
 - fine-gaps: 12 of 12 within their tolerance, 85 s
+- fine-step_back: step_back: 75.3 s
+- fine-step_back: 3 of 3 within their tolerance, 75 s
