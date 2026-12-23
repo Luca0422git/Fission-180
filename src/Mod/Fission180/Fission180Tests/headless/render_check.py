@@ -447,6 +447,33 @@ def metal():
         "light and dark differ by %.0f, on paint by %.0f" % (spread["chrome"], spread["paint"]))
 
 
+def fitted():
+    """What the picture shows fills it and stands in its middle: a knob on a board, whose box has empty
+    corners on top, with both kinds of camera; twice as close is twice as big."""
+    from fission180 import render
+
+    doc = design()
+    block(doc, (120, 90, 8), color=(0.6, 0.4, 0.2))
+    block(doc, (20, 20, 50), color=(0.7, 0.7, 0.7), at=(50, 35, 8))
+    size, scene = (320, 200), {"environment": "studio", "ground": False}
+    box = render.box_of(render.visible(doc))
+    for kind in ("orthographic", "perspective"):
+        camera = render.standard_camera(*box, view="iso", shape=size)
+        big = []
+        for zoom in (1.0, 0.5):
+            pixels, _c = picture(doc, "fitted_%s_%g" % (kind, zoom), dict(scene, camera=kind, focal_length=50),
+                                 size, camera=camera, transparent=True, fit=zoom)  # fmt: skip
+            solid = pixels[..., 3] > 127
+            rows, columns = solid.any(axis=1).nonzero()[0], solid.any(axis=0).nonzero()[0]
+            room = (rows[0], size[1] - 1 - rows[-1], columns[0], size[0] - 1 - columns[-1])
+            big.append(rows[-1] - rows[0] + 1)
+            if zoom == 1.0:
+                say(abs(room[0] - room[1]) <= 2 and abs(room[2] - room[3]) <= 2 and 6 <= min(room) <= 14,
+                    "%s: in the middle, filled" % kind, "room above, below, left, right: %s px" % (room,))
+        say(1.8 < big[0] / float(big[1]) < 2.3, "%s: half as close is half as big" % kind, "%d and %d px" % tuple(big))
+    App.closeDocument(doc.Name)
+
+
 def ground():
     doc = design()
     block(doc, (20, 20, 20), color=(0.7, 0.7, 0.7))
@@ -631,7 +658,7 @@ def settings():
     os.rmdir(os.path.dirname(path))
 
 
-CHECKS = (light, place, colour, decal, glass, metal, ground, rim, same, stop, big, inches, settings)
+CHECKS = (light, place, fitted, colour, decal, glass, metal, ground, rim, same, stop, big, inches, settings)
 
 
 def main(names=None):

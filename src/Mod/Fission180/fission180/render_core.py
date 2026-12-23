@@ -327,6 +327,42 @@ class Camera:
         need = across / (room * lens) - (p @ self.forward)[:, None]
         return float(max(0.0, need.max(initial=0.0)))
 
+    def fitted(self, points, size):
+        """The camera from the same side, moved so that these points fill a picture of this size,
+        with as much room on the left as on the right and above as below. (Fitted to the design's
+        box, a knob on a board stood low in the picture: the box's upper corners are empty.)"""
+        p = np.asarray(points, dtype=np.float64).reshape(-1, 3) - self.position
+        if not len(p):
+            return self
+        flat = np.stack([p @ self.right, p @ self.up], axis=1)
+        deep = p @ self.forward
+        sides = np.array(size, dtype=np.float64) / min(size)
+        low, high = flat.min(axis=0), flat.max(axis=0)
+        if self.kind == "orthographic":
+            move, back = (low + high) / 2.0, 0.0
+            extent = max(1e-6, FIT * float(((high - low) / sides).max()))
+        else:
+            # every point between the picture's four sides: |x - move| <= (depth + back) * slope
+            slope = math.tan(self.extent / 2.0) * sides / FIT
+            over = (flat - deep[:, None] * slope).max(axis=0)
+            under = (-flat - deep[:, None] * slope).max(axis=0)
+            move, extent = (over - under) / 2.0, self.extent
+            thick = float(max((high - low).max(), deep.max() - deep.min(), 1e-6))
+            back = max(float(((over + under) / (2.0 * slope)).max()), 0.02 * thick - float(deep.min()))
+            # in the direction that has room to spare: as much of it on both sides (what is near
+            # counts more there than what is far)
+            away = deep + back
+            for i in (0, 1):
+                for _round in range(40):
+                    seen = (flat[:, i] - move[i]) / away
+                    first, last = int(seen.argmin()), int(seen.argmax())
+                    off = seen[first] + seen[last]
+                    if abs(off) < 1e-10:
+                        break
+                    move[i] += off / (1.0 / away[first] + 1.0 / away[last])
+        place = self.position + self.right * move[0] + self.up * move[1] - self.forward * back
+        return Camera(self.kind, place, self.forward, self.up, extent)
+
     def zoomed(self, factor, middle):
         """The same view, the design's middle `factor` times as big."""
         if self.kind == "orthographic":
