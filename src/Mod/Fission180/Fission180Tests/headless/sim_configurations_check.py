@@ -14,6 +14,7 @@ import csv
 import json
 import math
 import os
+import random
 import traceback
 
 import FreeCAD as App
@@ -352,7 +353,7 @@ def refusals():
     with open(path, encoding="utf-8-sig", newline="") as handle:
         read = list(csv.reader(handle))
     check(read[0][0] == "Configuration" and read[0][1] == "Mass (kg)", "the file's head", read)
-    check(len(read) == 2 and abs(float(read[1][1]) - 0.079) < 1e-6 and read[1][-1] == "Solved", "the file", read)
+    check(len(read) == 2 and abs(float(read[1][1]) - 0.079) < 1e-6 and read[1][-1] == "Solved: strong enough", "the file", read)
 
 
 @case
@@ -438,6 +439,76 @@ def two_bodies_in_a_component():
         near("%s, two bodies: mass" % name, (100 * 10 * high * 7900 + 50 * 10 * high * aluminium) * 1e-9,
              rows[name]["mass_kg"], 0.5)
         near("%s, two bodies: movement" % name, timoshenko(high, steel()), rows[name]["max_movement_mm"], 2.0)
+
+
+@case
+def any_order():
+    """Six configurations with a size, a hole switched off, a material and a load's own size:
+    whatever the order they are solved in, the numbers are the same and all are still true. (To
+    0.01 %: a sketch's corner is off by 1e-15 mm, another one by every way it came there, and Gmsh
+    then cuts the part another way: 130.62386 or 130.62957 MPa for one and the same part.)"""
+    cantilever("Order")
+    outline = m.sketch([{"circle": [50, 5, "deep / 5"]}], name="Hole")
+    m.call("extrude", profile=outline, distance=100, direction="symmetric", operation="cut", name="Hole")
+    hole = m.last("PartDesign::Pocket")
+    m.edit("add_columns", columns=[
+        {"kind": "suppress", "target": hole},
+        {"kind": "material", "target": m.body("Bar").Name},
+        {"kind": "parameter", "target": "long"},
+    ])
+    by = {c["kind"] + c["name"]: c["id"] for c in m.table()["columns"]}
+    no_hole = [i for k, i in by.items() if k.startswith("suppress")][0]
+    stuff = [i for k, i in by.items() if k.startswith("material")][0]
+    m.edit("add", name="Whole", values={no_hole: True})
+    m.edit("add", name="Light", values={stuff: "Aluminium"})
+    m.edit("add", name="Long", values={"long": 150})
+    m.edit("add", name="Deep", values={"deep": 16, no_hole: True, stuff: "Aluminium"})
+    m.edit("add", name="Little", values={"deep": 8, "long": 60})
+    study = study_now()
+    ids = [r["id"] for r in sizes.rows(study)]
+    first, chance = None, random.Random(7)
+    for _turn in range(4):
+        chance.shuffle(ids)
+        for some in (ids[:2], ids[2:]):
+            sizes.solve(study, some)
+        found = {r["name"]: r["numbers"] for r in sizes.rows(study)}
+        first = first or found
+        same = all(
+            abs(found[n][k] - v) <= 1e-4 * abs(v) for n, row in first.items() for k, v in row.items()
+        )
+        check(same and len(found) == 6, "the order %s changes nothing" % ids, (first, found))
+        sizes._FRESH.clear()
+        fresh = {r["name"]: r["fresh"] for r in sizes.check(study)}
+        check(all(fresh.values()), "all still true after the order %s" % ids, fresh)
+    near("Whole: movement", timoshenko(10.0, steel()), first["Whole"]["movement"], 2.0)
+    near("Long: 1.5^3 as far as First", 1.5**3, first["Long"]["movement"] / first["First"]["movement"], 3.0)
+
+
+@case
+def noise_is_no_change():
+    """A size reached by other ways leaves other rounding noise in the sketch: the fingerprint
+    does not see it, also where a corner lies on the edge between two roundings (1/32 in), but it
+    sees a real change of 0.001 mm; what was solved before 2026-12-23 stays in date."""
+    for long in (150, 0.79375 * 120, 12.34565 * 5):
+        cantilever("Noise", length="%.12g mm" % long, column=None)
+        study = study_now()
+        sim.solve(study, timeout=600)
+        marks, chance = {sim.signature(study)}, random.Random(3)
+        for _turn in range(12):
+            for other in chance.sample([100, 60, 120, 33.3], 2):
+                m.call("set_parameter", name="long", value="%g mm" % other)
+            check(sim.out_of_date(study), "%g mm: another length is a change" % long)
+            m.call("set_parameter", name="long", value="%.12g mm" % long)
+            marks.add(sim.signature(study))
+        check(len(marks) == 1, "%g mm: one fingerprint, whatever the way" % long, marks)
+        check(not sim.out_of_date(study), "%g mm: still in date" % long)
+        before = sim._fingerprint(study)[1]
+        sim._save(study, "Fission180SimResult", dict(sim.summary(study), signature=before))
+        check(not sim.out_of_date(study), "%g mm: solved before the change" % long)
+        m.call("set_parameter", name="long", value="%.12g mm" % (long + 0.001))
+        check(sim.out_of_date(study), "%g mm: 0.001 mm more is a change" % long)
+        App.closeDocument(App.ActiveDocument.Name)
+    m.new("End")
 
 
 @case

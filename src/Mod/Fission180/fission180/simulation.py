@@ -5659,24 +5659,68 @@ def mesh_summary(study):
     of date ("stale")."""
     data = bodies.load_meta(study, MESH_PROP)
     if data:
-        data["stale"] = data.get("signature") != mesh_signature(study)
+        data["stale"] = data.get("signature") not in _mesh_signatures(study)
     return data
 
 
 def mesh_signature(study):
     """A fingerprint of what the mesh depends on: the bodies' shapes and places, the mesh
     settings and the local mesh controls."""
-    h = hashlib.sha1()
-    for body in study_bodies(study):
-        h.update(json.dumps(_shape_key(body)).encode())
-    h.update(json.dumps(_mesh_key(settings(study)["mesh"]), sort_keys=True).encode())
-    h.update(json.dumps(settings(study)["contact_tolerance"]).encode())
+    return _mesh_signatures(study)[0]
+
+
+def _mesh_signatures(study):
+    """[mesh_signature, the same as it was written until 2026-12-23]"""
+    parts = [_shape_facts(body) for body in study_bodies(study)]
+    parts.append(json.dumps(_mesh_key(settings(study)["mesh"]), sort_keys=True))
+    parts.append(json.dumps(settings(study)["contact_tolerance"]))
     for item in items(study, "mesh") + items(study, "simplify"):
-        h.update(json.dumps(_item_key(item), sort_keys=True).encode())
-    return h.hexdigest()
+        parts.append(json.dumps(_item_key(item), sort_keys=True))
+    return _hashes(parts)
 
 
-def _shape_key(body):
+def _hashes(parts):
+    """The fingerprint of texts and _shape_facts: [now, as it was written until 2026-12-23]."""
+    out = []
+    for before in (False, True):
+        h = hashlib.sha1()
+        for part in parts:
+            text = part if isinstance(part, str) else json.dumps(_shape_key(part, before))
+            h.update(text.encode())
+        out.append(h.hexdigest())
+    return out
+
+
+def _steady(value, digits=4):
+    """`value` rounded for a fingerprint so that the rounding noise of a sketch or of a turned
+    body (1e-15 mm, another one by every way the same size is reached) cannot change it: no
+    "-0.0", and no edge between two roundings where sizes really are (0.79375 mm is 1/32 in: at 4
+    decimals it went up or down by its noise)."""
+    if not abs(value) < 1e15:  # (the box of an empty shape; not a number)
+        return round(value, digits)
+    grid = 10.0**digits
+    return math.floor(value * grid + 0.7887) / grid + 0.0
+
+
+def _shape_key(facts, before=False):
+    """What a fingerprint takes of a body's _shape_facts. before: as it was rounded until
+    2026-12-23 (a "-0.0" was no "0.0"), for results solved by then."""
+    if facts[1] == "?":
+        return list(facts)
+    name, volume, area, faces, box, middle, place = facts
+    if before:
+        steady, size = lambda v, digits=4: round(v, digits) + 0.0, lambda v: round(v, 4)
+    else:
+        steady = size = _steady
+    key = [name, size(volume), size(area), faces] + [size(v) for v in box]
+    if middle is not None:
+        key.append(middle if middle == "?" else [steady(c) for c in middle])
+    if place is not None:
+        key.append([steady(v, 6) for v in place])
+    return key
+
+
+def _shape_facts(body):
     """What of a body the results depend on: its size, its box, where its material lies
     (centre of mass) and how it is turned (its place in the design, its component's too).
     The size and the box alone missed changes that keep them: a hole moved along a plate, a
@@ -5685,20 +5729,11 @@ def _shape_key(body):
     try:
         shape = bodies.global_shape(body, copy=False)
         box = shape.BoundBox
-        key = [
-            body.Name,
-            round(shape.Volume, 4),
-            round(shape.Area, 4),
-            len(shape.Faces),
-            round(box.XMin, 4),
-            round(box.YMin, 4),
-            round(box.ZMin, 4),
-            round(box.XMax, 4),
-            round(box.YMax, 4),
-            round(box.ZMax, 4),
-        ]
+        corners = [box.XMin, box.YMin, box.ZMin, box.XMax, box.YMax, box.ZMax]
+        volume, area, faces = shape.Volume, shape.Area, len(shape.Faces)
     except Exception:
         return [body.Name, "?"]
+    middle = None
     try:
         # (a body's shape is often a compound, which has no centre of mass of its own)
         # (each property is worked out again at every read: read each once)
@@ -5710,17 +5745,16 @@ def _shape_key(body):
             parts = [(solid.CenterOfMass, solid.Volume) for solid in solids]
             total = sum(w for _c, w in parts) or 1.0
             middle = [sum(getattr(c, a) * w for c, w in parts) / total for a in "xyz"]
-        if solids:
-            key.append([round(c, 4) + 0.0 for c in middle])
+        if not solids:
+            middle = None
     except Exception:
-        key.append("?")
+        middle = "?"
     try:
         place = body.getGlobalPlacement()
     except Exception:
         place = getattr(body, "Placement", None)
-    if place is not None:
-        key.append([round(v, 6) + 0.0 for v in place.toMatrix().A])
-    return key
+    place = None if place is None else list(place.toMatrix().A)
+    return [body.Name, volume, area, faces, corners, middle, place]
 
 
 # -- results ---------------------------------------------------------------------------------------
@@ -5910,12 +5944,22 @@ def solved_cases(study):
 def signature(study):
     """A fingerprint of everything a solve depends on: the bodies' shapes and places, the
     study's settings and materials, and its items. A study whose fingerprint differs from the
-    one saved at its last solve is out of date."""
-    h = hashlib.sha1()
+    one saved at its last solve is out of date (same_signature compares them)."""
+    return _fingerprint(study)[0]
+
+
+def same_signature(study, saved):
+    """Whether `saved`, the fingerprint kept with a result, is still the study's."""
+    return saved in _fingerprint(study)
+
+
+def _fingerprint(study):
+    """[signature, the same as it was written until 2026-12-23]"""
+    parts = []
     for body in chosen_bodies(study):  # (a body a point mass stands for gives its mass)
-        h.update(json.dumps(_shape_key(body)).encode())
+        parts.append(_shape_facts(body))
         name, props, _source = study_material(study, body)
-        h.update(json.dumps([name, props], sort_keys=True, default=str).encode())
+        parts.append(json.dumps([name, props], sort_keys=True, default=str))
     data = dict(study_data(study))
     # (whether the results are kept in the file changes nothing they say)
     data["settings"] = {k: v for k, v in data["settings"].items() if k != "keep_results"}
@@ -5930,10 +5974,10 @@ def signature(study):
     # (which load case is active, or which mode is shown, only changes what is shown)
     data.pop("active_case", None)
     data.pop("shown_mode", None)
-    h.update(json.dumps(data, sort_keys=True).encode())
+    parts.append(json.dumps(data, sort_keys=True))
     for item in items(study, "all"):
-        h.update(json.dumps(_item_key(item), sort_keys=True).encode())
-    return h.hexdigest()
+        parts.append(json.dumps(_item_key(item), sort_keys=True))
+    return _hashes(parts)
 
 
 def _mesh_key(mesh):
@@ -5960,7 +6004,7 @@ def _item_key(item):
 
 def out_of_date(study):
     done = summary(study)
-    return bool(done) and done.get("signature") != signature(study)
+    return bool(done) and not same_signature(study, done.get("signature"))
 
 
 def body_key(study, body):

@@ -248,7 +248,7 @@ class Run:
         try:
             sim.repair_picks(study)
             sim.refresh_signatures(study)
-            same = old.get("signature") == sim.signature(study)
+            same = sim.same_signature(study, old.get("signature"))
         except Exception as exc:
             warn("simulation, configurations: %s could not be compared: %s" % (self.name, exc))
             same = False

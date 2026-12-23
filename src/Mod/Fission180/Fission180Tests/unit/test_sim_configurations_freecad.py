@@ -14,7 +14,7 @@ from Fission180Tests.unit.test_configurations_freecad import _Check, _command  #
 
 @unittest.skipUnless(_command(), "FreeCAD not given (FISSION180_FC_CMD)")
 class SolvedConfigurations(_Check, unittest.TestCase):
-    module, words, least = "sim_configurations_check", "sizes", 105
+    module, words, least = "sim_configurations_check", "sizes", 160
 
 
 if __name__ == "__main__":
