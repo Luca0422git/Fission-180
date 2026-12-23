@@ -35,14 +35,18 @@ def read(text, name=""):
     return library
 
 
-def write(library, version=None):
-    """The text of a .kicad_sym file. `version`: pieces.KICAD_9_LIBRARY or newer; else the library's own when that is newer."""
-    version = version or max(pieces.KICAD_9_LIBRARY, library.version)
-    new = version > pieces.KICAD_9
-    tree = ["kicad_symbol_lib", ["version", str(version)], ["generator", q("fission180")]]
-    tree.append(["generator_version", q("10.0" if new else "9.0")])
-    tree += [symbol_node(one, one.name, new) for one in library.symbols]
-    return sexpr.write(tree + kept(library.extra)) + "\n"
+def write(library, version=0, notes=None):
+    """The text of a .kicad_sym file, in KiCad 9's notation, or a newer one when the library was read in that or needs
+    it. `version`: pieces.KICAD_9 for KiCad 9's whatever is lost; `notes`: a list that gets sentences for the person."""
+    notes = [] if notes is None else notes
+
+    def build(how):
+        number = how.version if how.ten else pieces.KICAD_9_LIBRARY
+        tree = ["kicad_symbol_lib", ["version", str(number)], ["generator", q("fission180")]]
+        tree.append(["generator_version", q("10.0" if how.ten else "9.0")])
+        return tree + [symbol_node(one, one.name, how) for one in library.symbols] + kept(library.extra)
+
+    return pieces.written(build, version or library.version, library.name or "The library", notes)
 
 
 # ------------------------------------------------------------------------------------------------------- reading
@@ -176,15 +180,17 @@ def _plain_size(node):
 
 
 # ------------------------------------------------------------------------------------------------------- writing
-def symbol_node(one, name, new=False):
+def symbol_node(one, name, how):
     """The node of a Symbol under this name ("Device:R" in a schematic)."""
     out = ["symbol", q(name)]
     if one.extends:
         out.append(["extends", q(one.extends)])
     if one.power:
-        out.append(["power", one.power] if new else ["power"])
-    if new and one.bodies > 1:
-        out += kept_one(one.extra, "body_styles") or [["body_styles", "demorgan"]]
+        out.append(["power", one.power] if how.ten else ["power"])
+        if one.power == "local":
+            how.needs_10("power symbols that count for one sheet only")
+    if how.ten:
+        out += kept_one(one.extra, "body_styles") or ([["body_styles", "demorgan"]] if one.bodies > 1 else [])
     names = [["offset", mm_text(one.pin_name_offset)]] if one.pin_name_offset != OFFSET else []
     for tag, hidden, inside in (("pin_numbers", one.pin_numbers_hidden, []), ("pin_names", one.pin_names_hidden, names)):
         inside = inside + ([["hide", "yes"]] if hidden else [])
@@ -196,15 +202,16 @@ def symbol_node(one, name, new=False):
         out.append(pieces.yes_no("exclude_from_sim", not one.in_simulation))
         out.append(pieces.yes_no("in_bom", one.in_bom))
         out.append(pieces.yes_no("on_board", one.on_board))
-    if new and not one.extends:
+    if how.ten and not one.extends:
         for tag, words in _DEFAULTS[1:]:
             out += kept_one(one.extra, tag) or [[tag] + words]
-    out += [pieces.field(field, new) for field in _fields(one)]
+    out += [pieces.field(field, how) for field in _fields(one)]
     if not one.extends or one.pins or one.graphics:
         base = name.split(":", 1)[-1]
-        out += [_unit_node(one, base, unit, body) for unit, body in _unit_keys(one)]
+        out += [_unit_node(one, base, unit, body, how) for unit, body in _unit_keys(one)]
     out += kept_one(one.extra, "embedded_fonts") or [["embedded_fonts", "no"]]
-    done = ("body_styles", "pin_numbers", "pin_names", "embedded_fonts") + (("in_pos_files", "duplicate_pin_numbers_are_jumpers") if new else ())
+    done = ["body_styles", "pin_numbers", "pin_names", "embedded_fonts"] if how.ten else ["pin_numbers", "pin_names", "embedded_fonts"]
+    done += [tag for tag, _words in _DEFAULTS[1:]] if how.ten else []
     return out + kept(one.extra, without=done)
 
 
@@ -226,12 +233,12 @@ def _unit_keys(one):
     return sorted(keys)
 
 
-def _unit_node(one, base, unit, body):
+def _unit_node(one, base, unit, body, how):
     out = ["symbol", q("%s_%d_%d" % (base, unit, body))]
     title = one.unit_names.get(str(unit))
     if title:
         out.append(["unit_name", q(title)])
-    out += [pieces.graphic(g, symbol=True) for g in one.graphics if (g.unit, g.body) == (unit, body)]
+    out += [pieces.graphic(g, how, symbol=True) for g in one.graphics if (g.unit, g.body) == (unit, body)]
     out += [pin_node(pin) for pin in one.pins if (pin.unit, pin.body) == (unit, body)]
     return out + kept(one.unit_extra.get("%d_%d" % (unit, body), ()))
 
