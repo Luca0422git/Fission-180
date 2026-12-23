@@ -20,7 +20,7 @@ files and arcs drawn as straight pieces are no findings).
 
 import math
 
-from . import connect, geom, items, place, poly
+from . import connect, geom, items, netlist, place, poly
 from .dru import read as read_custom
 from .finding import Finding, sort
 from .geom import Shape
@@ -41,6 +41,8 @@ SEVERITIES = {
     "drill_out_of_range": "error",
     "duplicate_footprints": "warning",
     "extra_footprint": "warning",
+    "footprint_symbol_field_mismatch": "warning",
+    "footprint_symbol_mismatch": "warning",
     "footprint_type_mismatch": "ignore",
     "hole_clearance": "error",
     "hole_to_hole": "warning",
@@ -89,8 +91,6 @@ NOT_CHECKED = {
     "creepage": "the way along the board's surface between high voltages is not measured",
     "diff_pair_uncoupled_length_too_long": "how far the two tracks of a pair run apart is not measured",
     "footprint_filters_mismatch": "a symbol's list of fitting footprints is not kept",
-    "footprint_symbol_field_mismatch": "the fields of a part and its symbol are brought together by Update PCB",
-    "footprint_symbol_mismatch": "the fields of a part and its symbol are brought together by Update PCB",
     "lib_footprint_issues": "a board keeps its own copy of each package and needs no library",
     "lib_footprint_mismatch": "a board keeps its own copy of each package and needs no library",
     "missing_tuning_profile": "there are no tuning profiles",
@@ -102,6 +102,8 @@ NOT_CHECKED = {
     "tuning_profile_track_geometries": "there are no tuning profiles",
 }
 
+PARITY_RULES = ("missing_footprint", "extra_footprint", "duplicate_footprints", "net_conflict", "footprint_symbol_mismatch",
+                "footprint_symbol_field_mismatch")
 COPPER_RULES = ("clearance", "shorting_items", "tracks_crossing")
 LIVE_RULES = COPPER_RULES + ("hole_clearance", "hole_to_hole", "copper_edge_clearance", "courtyards_overlap",
                              "items_not_allowed", "track_width", "via_diameter", "annular_width", "drill_out_of_range")
@@ -258,6 +260,7 @@ class Checker:
         self.state = state if state is not None else items.Items(self.board, ARC_ERROR, texts=texts)
         self.texts = texts
         self._wires = wires
+        self.netlist = None  # of the schematic as it is now, where it is there already
         self.env = _Env(self)
         self.found = {}
         self._courtyards = self._names = self._edges = None
@@ -373,8 +376,8 @@ class Checker:
                 if not (x1 <= spot[0] <= x2 and y1 <= spot[1] <= y2):
                     return
         key = (rule,) + tuple(sorted(uids))
-        if not uids or rule in ("isolated_copper", "connection_width", "unconnected_items", "invalid_outline"):
-            key += (spot, layer)
+        if not uids or rule in ("isolated_copper", "connection_width", "unconnected_items", "invalid_outline", "net_conflict"):
+            key += (spot, layer, text if rule == "net_conflict" else "")
         old = self.found.get(key)
         if old is not None and (value is None or old.value is None or old.value <= value):
             return
@@ -1074,6 +1077,8 @@ class Checker:
     def _mask_pair(self, a, b, side, reach, free, text):
         if a.thing is b.thing or (a.net == b.net and a.net):
             return
+        if _bare_hole(a) or _bare_hole(b):
+            return  # nothing there that solder could stick to
         if not a.net or not b.net:
             if a.kind != "pad" and b.kind != "pad" or a.owner is b.owner and a.owner is not None and a.net == b.net:
                 return
@@ -1088,6 +1093,77 @@ class Checker:
         if gap is not None:
             self.add("solder_mask_bridge", text % (self.called(a), self.called(b)), [a.uid, b.uid],
                      geom.nearest(a.shape, b.shape), side + ".Mask", max(gap, 0), reach)
+
+    # ----------------------------------------------------------------------------------------- against the schematic
+    def on_schematic(self):
+        """missing_footprint, extra_footprint, duplicate_footprints, net_conflict, footprint_symbol_mismatch and
+        footprint_symbol_field_mismatch, and footprint_type_mismatch, which needs the board alone."""
+        kinds = {"through_hole": "through-hole", "smd": "surface-mount"}
+        for one in self.board.footprints:
+            real = _packages_kind(one)
+            if one.kind and real and real != one.kind:
+                self.add("footprint_type_mismatch", "%s is marked as a %s part, but its pads are %s." % (
+                    one.reference or one.name, kinds.get(one.kind, one.kind), kinds[real]), [one.uid], (one.x, one.y))
+        schematic = self.design.schematic
+        if not self.wants(*PARITY_RULES) or schematic is None or not any(sheet.symbols for sheet in schematic.sheets.values()):
+            return
+        self.step(None, "board and schematic")
+        nets = self.netlist if self.netlist is not None else netlist.build(schematic)
+        from .sync import matches  # (what an Update PCB would take for the same part)
+
+        first = {}
+        for one in self.board.footprints:
+            name = one.reference
+            if not name or one.board_only:
+                continue
+            if name in first:
+                self.add("duplicate_footprints", "There are two parts called %s on the board." % name,
+                         [first[name].uid, one.uid], (one.x, one.y))
+            first.setdefault(name, one)
+        matched = matches(nets, self.board)
+        known = {id(one) for one in matched.values()}
+        for one in self.board.footprints:
+            if id(one) not in known and not one.board_only and first.get(one.reference, one) is one:
+                self.add("extra_footprint", "%s is on the board, but not in the schematic." % (one.reference or one.name),
+                         [one.uid], (one.x, one.y))
+        for name, part in nets.parts.items():
+            one = matched.get(name)
+            if one is not None:
+                self._against(name, part, one, nets)
+            elif part.on_board:
+                self.add("missing_footprint", "%s (%s) is in the schematic, but not on the board." % (name, part.value or "no value"),
+                         [part.path.rsplit("/", 1)[-1]])
+
+    def _against(self, name, part, one, nets):
+        spot = (one.x, one.y)
+        wrong = []
+        if part.footprint and part.footprint not in (one.id, one.name):
+            wrong.append("the package is %s and the schematic asks for %s" % (one.id, part.footprint))
+        for mine, other, text in ((one.fitted, part.fitted, "fitted or not"), (one.in_bom, part.in_bom, "in the parts list or not"),
+                                  (one.in_positions, part.in_positions, "in the placing file or not")):
+            if mine != other:
+                wrong.append("%s is not the same" % text)
+        if wrong:
+            self.add("footprint_symbol_mismatch", "%s: %s." % (name, "; ".join(wrong)), [one.uid], spot)
+        differ = []
+        for field, value in dict(part.fields, Value=part.value, Datasheet=part.datasheet, Description=part.description).items():
+            if field_value(one, field) != value:
+                differ.append(field)
+        if differ:
+            self.add("footprint_symbol_field_mismatch", "%s: %s %s not as in the schematic." % (
+                name, ", ".join(differ), "is" if len(differ) == 1 else "are"), [one.uid], spot)
+        there = {pad.number for pad in one.pads}
+        for pad in one.pads:
+            if not pad.number:
+                continue
+            want = nets.pads.get((name, pad.number), "")
+            if pad.net != want:
+                self.add("net_conflict", "Pad %s of %s is on %s; the schematic says %s." % (
+                    pad.number, name, pad.net or "no net", want or "no net"), [pad.uid], place.pad_position(one, pad))
+        for (reference, number), net in nets.pads.items():
+            if reference == name and number not in there:
+                self.add("net_conflict", "%s has no pad %s, which the schematic puts on %s." % (name, number, net or "no net"),
+                         [one.uid], spot)
 
     def texts_of(self):
         """[(uid, the Graphic or Field, its text, its layer, (x, y), the footprint or None)] of everything written."""
@@ -1219,41 +1295,108 @@ def spokes(pad, fill, gap):
     return (crossings + 1) // 2
 
 
+def _packages_kind(footprint):
+    """What the pads of a package say of it: "through_hole", "smd" or ""."""
+    kinds = {pad.kind for pad in footprint.pads}
+    return "through_hole" if "thru" in kinds else "smd" if "smd" in kinds else ""
+
+
+def _bare_hole(item):
+    """A hole without copper round it."""
+    if item.kind not in ("pad", "npth"):
+        return False
+    pad = item.thing
+    return pad.kind == "npth" and pad.width <= pad.drill and pad.height <= (pad.drill_height or pad.drill)
+
+
+def _right_way(polygon):
+    """The polygon as a Shape whose rings all have the copper on the same hand."""
+    rings = [ring if (poly.ring_area(ring) > 0) == (not number) else ring[::-1] for number, ring in enumerate(polygon)]
+    return Shape(rings[0], 0, True, rings[1:])
+
+
+def _cells_of(edge, size, more):
+    """The squares of a grid that an edge comes within `more` of (and a few beside them)."""
+    ax, ay, bx, by = edge
+    if abs(by - ay) > abs(bx - ax):
+        return [(x, y) for y, x in _cells_of((ay, ax, by, bx), size, more)]
+    if ax > bx:
+        ax, ay, bx, by = bx, by, ax, ay
+    slope = (by - ay) / (bx - ax) if bx != ax else 0
+    out = []
+    for column in range((ax - more) // size, (bx + more) // size + 1):
+        y1 = ay + slope * (max(column * size - more, ax) - ax)
+        y2 = ay + slope * (min((column + 1) * size + more, bx) - ax)
+        if y1 > y2:
+            y1, y2 = y2, y1
+        out += [(column, row) for row in range(int((y1 - more) // size), int((y2 + more) // size) + 1)]
+    return out
+
+
+def facing(shape, limit):
+    """[(width, (x, y))]: where two sides of a _right_way() shape face each other across less than `limit` of copper."""
+    out, edges, cells = [], shape.edges, {}
+    size = 2 * limit
+    for number, edge in enumerate(edges):
+        for key in _cells_of(edge, size, 0):
+            cells.setdefault(key, []).append(number)
+    for number, one in enumerate(edges):
+        ax, ay, bx, by = one
+        ux, uy = bx - ax, by - ay
+        uu = ux * ux + uy * uy
+        seen = set()
+        for key in _cells_of(one, size, limit):
+            seen.update(cells.get(key, ()))
+        for other in seen:
+            if other <= number:
+                continue
+            two = edges[other]
+            cx, cy, dx, dy = two
+            vx, vy = dx - cx, dy - cy
+            along = ux * vx + uy * vy
+            if along >= 0 or along * along < 0.1 * uu * (vx * vx + vy * vy):
+                continue
+            # one lies on the copper's side of the other
+            if ux * (cy - ay) <= uy * (cx - ax) and ux * (dy - ay) <= uy * (dx - ax):
+                continue
+            num, den = geom._edge_edge(one, two)
+            if not num or num >= limit * limit * den:
+                continue
+            (px, py), (qx, qy) = geom.nearest_pair(Shape((one[:2], one[2:])), Shape((two[:2], two[2:])))
+            wide = math.dist((px, py), (qx, qy))
+            if (ux * (qy - py) - uy * (qx - px)) < 0.5 * wide * math.sqrt(uu):
+                continue
+            if (vx * (py - qy) - vy * (px - qx)) < 0.5 * wide * math.hypot(vx, vy):
+                continue
+            out.append((wide, ((px + qx) // 2, (py + qy) // 2)))
+    return out
+
+
 def necks(shape, limit):
     """[((x, y), width)]: where two parts of a poured piece are held together by less than `limit` of copper. (Shrunk by
     half of it, the piece falls apart there; what a dead end has of narrow copper holds nothing together.)"""
-    half = limit // 2 - EPSILON
-    if half <= 0:
+    limit -= EPSILON
+    if limit <= 0 or not facing(_right_way(_polygon(shape)), limit):
         return []
-    whole = _polygon(shape)
-    pieces = [one for one in poly.offset([whole], -half) if poly.area([one]) > half * half]
-    if len(pieces) < 2:
-        return []
-    pieces = [geom.area(one) for one in pieces]
-    back = [poly.offset([_polygon(one)], half + 2 * EPSILON) for one in pieces]
-    rest = poly.difference([whole], poly.union(*back))
-    back = [[geom.area(polygon) for polygon in one] for one in back]
     out = []
-    for region in rest:
-        narrow = geom.area(region)
-        held = [n for n, one in enumerate(back) if any(geom.touches(narrow, area) for area in one)]
-        if len(held) < 2:
+    for polygon in poly.union([_polygon(shape)]):  # (a file's holes hang on the outline by a cut without a width)
+        narrow = facing(_right_way(polygon), limit)
+        if not narrow:
             continue
-        x1, y1, x2, y2 = narrow.bounds
-        near = [(x1 - limit, y1 - limit), (x2 + limit, y1 - limit), (x2 + limit, y2 + limit), (x1 - limit, y2 + limit)]
-        local = poly.intersection([whole], [[near]])
-        low, high = 0, half
-        while high - low > EPSILON:  # how much it may shrink until it falls apart
-            middle = (low + high) // 2
-            left = [geom.area(one) for one in poly.offset(local, -middle)]
-            if any(sum(geom.touches(one, pieces[n]) for n in held) > 1 for one in left):
-                low = middle
-            else:
-                high = middle
-        spot = geom.nearest(pieces[held[0]], pieces[held[1]])
-        if not geom.contains(narrow, *spot):
-            spot = min(narrow.points, key=lambda p: math.dist(p, spot))
-        out.append((spot, 2 * low))
+        half = limit // 2
+        pieces = [one for one in poly.offset([polygon], -half, EPSILON) if poly.area([one]) > half * half]
+        if len(pieces) < 2:
+            continue
+        back = [poly.offset([one], half + 2 * EPSILON, EPSILON) for one in pieces]
+        rest = poly.difference([polygon], poly.union(*back))
+        back = [[geom.area(ring) for ring in one] for one in back]
+        for region in rest:
+            region = geom.area(region)
+            held = [n for n, one in enumerate(back) if any(geom.touches(region, area) for area in one)]
+            here = [(wide, spot) for wide, spot in narrow if geom.closer(region, Shape([spot]), half) is not None]
+            if len(held) > 1 and here:
+                wide, spot = min(here)
+                out.append((spot, wide))
     return out
 
 
@@ -1274,14 +1417,15 @@ _PARTS = (
     ("on_mask", ("solder_mask_bridge",), 4),
     ("on_texts", ("text_height", "text_thickness", "mirrored_text_on_front_layer", "nonmirrored_text_on_back_layer",
                   "text_on_edge_cuts", "unresolved_variable"), 1),
+    ("on_schematic", PARITY_RULES + ("footprint_type_mismatch",), 2),
 )
 
 
-def check(design, only=None, area=None, progress=None, cancel=None, unit="mm", state=None, wires=None):
+def check(design, only=None, area=None, progress=None, cancel=None, unit="mm", state=None, wires=None, nets=None):
     """See the module's text. `only`: names of rules; `unit`: "mm" or "in" (the sentences then say mil). `state`, `wires`: an
-    items.Items (with its texts) and a connect.Connections of the board as it is now, where they are there already."""
+    items.Items (with its texts) and a connect.Connections of the board as it is now, `nets`: the schematic's netlist, where they are there already."""
     checker = Checker(design, unit, state, wires)
-    checker.area, checker.progress, checker.cancel = area, progress, cancel
+    checker.area, checker.progress, checker.cancel, checker.netlist = area, progress, cancel, nets
     wanted = set(only) if only is not None else set(SEVERITIES)
     levels = {rule.severity for rule in checker.custom.rules if rule.severity}
     checker.only = {rule for rule in wanted if severity(design.rules, rule) != "ignore" or levels}
