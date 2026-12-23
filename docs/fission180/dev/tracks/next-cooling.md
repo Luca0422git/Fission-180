@@ -7,10 +7,12 @@ Fission 180 says how hot every part gets with the air moving round it, by itself
 
 | What | Proof |
 |---|---|
-| New Study > Electronics Cooling, COOLING > Cooling (Heat Source, Fan, Vent, Circuit Board, Temperature Limit, Surface), Airflow Settings, Solve, the results | `sim_cooling`: real clicks in the real program from the ribbon to the results, 38 checks; its pictures looked at |
+| New Study > Electronics Cooling, COOLING > Cooling (Heat Source, Fan, Vent, Circuit Board, Temperature Limit, Surface), Airflow Settings, Solve, the results | `sim_cooling`: real clicks in the real program from the ribbon to the results, 42 checks; its pictures looked at |
 | The air is found from the drawn parts: nobody draws air | open, closed and turned designs in `cooling_setup_check` (9 cases) |
 | The numbers | two warm plates: 5 % above the published formula; the air behind a fan: 26.5 °C, 26.7 by hand; the solver's own comparisons with published measurements are in `parity/electronics-cooling.md` |
 | The heat that goes in comes out | within 0.03 % |
+| The window stays quick while it solves: the airflow is worked out by a second, invisible Fission 180 (`own_process.py`) | `sim_cooling`: the solve takes 10 s in the window (24 s before), the window never waited longer than 0.03 s; the same numbers to the last digit; Cancel, a crash and closing Fission leave nothing behind (`test_own_process`, on Linux) |
+| Numbers that do not add up are never judged | when more than 5 % of the heat is missing, no part is called fine or too hot, whatever the solver says of itself |
 | Undo, save and reopen, out of date, clone, Cancel, inches (°F, BTU/h, CFM) | `cooling_setup_check` |
 | Claude sets it up, solves it and reads it alone | `cooling_check`, case `by_ai`, and a recipe in the AI docs |
 
