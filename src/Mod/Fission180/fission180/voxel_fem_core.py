@@ -33,7 +33,8 @@ try:
 except ImportError:  # Quest, Android: the commands are grey there
     scipy = None
 
-EMPTY = 1e-9  # an empty design cell keeps this part of the stiffness, so that every node hangs on something
+EMPTY = 1e-6  # an empty design cell keeps this part of the stiffness, so that every node hangs on something (single
+# precision, in which the V-cycle runs, tells parts of 1e-7 apart: 1e-9 made it go wrong where nothing joined two pieces)
 CORNERS = np.array(list(itertools.product((0, 1), repeat=3)))  # corner c of a cell: x, y, z = CORNERS[c]
 THREADS = max(1, min(4, os.cpu_count() or 1))
 _pools = {}
@@ -374,11 +375,13 @@ class _Coarse:
 
     def bound(self):
         """The highest eigenvalue of (diagonal inverse) K, a little above (power iteration, from the last one)."""
+        noise = np.random.default_rng(1).standard_normal(self.size).astype(np.float32)
         v = self.guess
-        turns = 6
+        turns = 7
         if v is None:
-            v = np.random.default_rng(1).standard_normal(self.size).astype(np.float32)
-            turns = 14
+            v, turns = noise, 14
+        else:  # some of everything, or a new highest one could hide from the last one
+            v = v / np.float32(math.sqrt(dot(v, v))) + noise / np.float32(3 * math.sqrt(self.size))
         root = np.sqrt(self.inverse)
         for _ in range(turns):
             v = v / np.float32(math.sqrt(dot(v, v)))
@@ -629,26 +632,39 @@ class Solver:
             r = f - self._apply(u, e) * self.free64
             if dot(r, r) > size**2:
                 u, r = np.zeros_like(f), f.copy()
-        p = None
+        p = last = None
         before = 0.0
-        for turn in range(most):
-            left = float(np.sqrt(dot(r, r)))
+        best = math.inf
+        plain = 0  # rounds to go without the V-cycle, after it went wrong
+        for _turn in range(most):
+            left = math.sqrt(dot(r, r))
             if left <= tolerance * size:
                 break
-            z = self._cycle(r / left).astype(float) * left
+            if not left < 1e4 * max(best, size):  # (also what is not a number)
+                u, r, p, best, plain = np.zeros_like(f), f.copy(), None, math.inf, most
+                left = size
+            best = min(best, left)
+            z = r * self.inverse if plain else self._cycle(r / left).astype(float) * left
             now = dot(r, z)
+            if not now > 0:  # the V-cycle is no help here (or not a number): the diagonal always is
+                plain, p = max(plain, 20), None
+                z = r * self.inverse
+                now = dot(r, z)
+            plain = max(plain - 1, 0)
             if p is None:
                 p = z
             else:
-                p *= (now - dot(last, z)) / before  # noqa: F821 (Polak-Ribiere: the V-cycle is rounded)
+                p *= (now - dot(last, z)) / before  # (Polak-Ribiere: the V-cycle is rounded)
                 p += z
-            last = r.copy()  # noqa: F841
+            last = r.copy()
             before = now
             q = self._apply(p, e) * self.free64
             step = now / dot(p, q)
             u += step * p
             r -= step * q
             self.iterations += 1
+        else:
+            left = math.sqrt(dot(r, r))
         self.left = left / size
         return u if given is None else u + given
 

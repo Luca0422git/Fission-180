@@ -16,7 +16,7 @@ try:
 except ImportError:
     np = None
 try:
-    import scipy
+    import scipy.ndimage
 except ImportError:
     scipy = None
 
@@ -165,6 +165,26 @@ class TheSolver(unittest.TestCase):
         self.assertLess(loads.solvers[0].iterations, 60)
 
 
+    def test_pieces_that_do_not_touch(self):
+        """While it looks for a shape the optimizer meets parts with a gap, whose far end hangs on empty cells: that has
+        to be solved as well, whatever the part before looked like (it once ended in numbers that are none)."""
+        problem = cantilever((40, 16, 24))
+        loads = opt.Loads(problem, fem.Brick(0.3))
+        random = np.random.default_rng(0)
+        for turn in range(3):
+            gap, kept = np.zeros(problem.grid.shape), np.zeros(problem.grid.shape)
+            gap[:12] = gap[-6:] = 1
+            dust = (random.random(problem.grid.shape) > 0.6) * 1.0
+            for name, density in (("gap", gap), ("kept", kept), ("dust", dust), ("full", np.ones_like(gap))):
+                density[problem.keep] = 1
+                loads.solvers[0].iterations = 0
+                with self.subTest(name=name, turn=turn):
+                    value, slope, _each, _moves = loads.solve(density, opt.Tuning())
+                    self.assertTrue(np.isfinite(slope).all() and value > 0)
+                    self.assertLess(loads.solvers[0].left, 0.01)
+                    self.assertLess(loads.solvers[0].iterations, 100)
+
+
 @unittest.skipIf(scipy is None, "SciPy is not here")
 class TheSlope(unittest.TestCase):
     """d goal / d numbers against differences, through blur, step, mirror, the way of making, several load cases, own
@@ -224,8 +244,6 @@ class TheOptimizer(unittest.TestCase):
         self.assertGreater(result.compliance, result.full)
 
     def test_the_stiffest_part(self):
-        import scipy.ndimage  # noqa: F401
-
         problem = cantilever()
         options = Options(part=0.3, mirror=(False, True, True))
         said = []
