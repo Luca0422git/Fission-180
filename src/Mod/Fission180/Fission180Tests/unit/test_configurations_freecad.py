@@ -86,5 +86,10 @@ class ConfigurationsRepair(_Check, unittest.TestCase):
     module, words, least = "configurations_repair_check", "configurations repair", 41
 
 
+@unittest.skipUnless(_command(), "FreeCAD not given (FISSION180_FC_CMD)")
+class ConfigurationsJudge(_Check, unittest.TestCase):
+    module, words, least = "configurations_judge_check", "configurations judge", 60
+
+
 if __name__ == "__main__":
     unittest.main()

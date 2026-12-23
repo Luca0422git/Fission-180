@@ -401,6 +401,10 @@ def _compute_on_its_base(obj):
     """`obj` computed by itself; it passes on what came before it when it fails."""
     import Part
 
+    from . import picks
+
+    if obj.Document.Name in _picks_right or not picks.operating(obj.Document):
+        _compute_what_it_uses(obj)
     try:
         obj.touch()
         obj.recompute()
@@ -411,6 +415,55 @@ def _compute_on_its_base(obj):
         empty = base is None or base.Shape.isNull()
         try:
             obj.Shape = Part.Shape() if empty else _shape_at(base.Shape, obj.Placement)
+        except Exception:
+            pass
+
+
+_picks_right = set()  # designs in a timeline operation whose picks are put right: see below
+
+
+def _compute_the_skipped(doc):
+    """Near the end of a timeline operation: the sketches FreeCAD skipped after a failed step.
+    Not before the picks are put right (picks.put_back): computed on the face that had the
+    number half way, a sketch stood on the side of the plate, and was remembered there."""
+    left = [
+        o
+        for body in bodies(doc)
+        for o in body.Group
+        if "Touched" in o.State
+        and o.TypeId == "Sketcher::SketchObject"
+        and not is_suppressed(o)
+        and not _face_is_gone(o)
+    ]
+    if not left:
+        return
+    _picks_right.add(doc.Name)
+    try:
+        with quiet():
+            _pass_through_failures(doc)
+    finally:
+        _picks_right.discard(doc.Name)
+
+
+def _face_is_gone(obj):
+    subs = [s for _o, found in _entries(getattr(obj, "AttachmentSupport", None)) for s in found]
+    return any(s.startswith("?") for s in subs)
+
+
+def _compute_what_it_uses(obj, seen=None):
+    """The sketches, planes and hidden helpers `obj` is built from that FreeCAD skipped with it:
+    a sketch on the top of a plate stayed at the height of the plate as it was, and the boss on
+    it stood 3 mm deep in a plate that had grown (2026-12-23). What they need comes first."""
+    seen = seen if seen is not None else {obj.Name}
+    for used in obj.OutList:
+        if used.Name in seen or used.TypeId in ("PartDesign::Body", "App::Part", "App::Origin"):
+            continue
+        seen.add(used.Name)
+        if _is_solid_step(used) or "Touched" not in list(used.State) or _face_is_gone(used):
+            continue  # (a step before it: computed already; or FreeCAD has said what it misses)
+        _compute_what_it_uses(used, seen)
+        try:
+            used.recompute()
         except Exception:
             pass
 
@@ -916,8 +969,27 @@ def uses(obj):
         pass
     if body_pattern:
         _body_pattern_uses(obj, names)
+    # (what its hidden sketch lies on: a hole in a boss stayed on without the boss, and failed)
+    for helper in _own_sketches(obj):
+        names.discard(helper.Name)
+        names |= uses(helper)
+    from . import made_bodies
+
+    names |= made_bodies.makers_used(obj, [obj.Document.getObject(n) for n in names])
     names.discard(obj.Name)
     return names
+
+
+def _own_sketches(obj):
+    """The hidden sketches made for step `obj` alone (a Hole's, placed by a click on a face)."""
+    try:
+        return [
+            o
+            for o in obj.OutList
+            if o.TypeId == "Sketcher::SketchObject" and is_helper(o) and not is_helper(obj)
+        ]
+    except Exception:
+        return []
 
 
 # -- what the sheet metal steps pick on the step before them ------------------------------
@@ -2294,6 +2366,7 @@ def recompute_kept(doc):
             break
         recompute(doc)
     if picks.operating(doc):
+        _compute_the_skipped(doc)
         from . import shell_rescue
 
         shell_rescue.after_operation(doc)
@@ -2481,15 +2554,18 @@ def _faces_that_stay(doc, off):
     a sketch on the top of a part that was moved is on that top with the Move off too (G-44)."""
     found = set()
     for obj, _body in steps(doc):
-        if obj.Name in off or "AttachmentSupport" not in obj.PropertiesList:
+        if obj.Name in off:
             continue
-        for name in {n for n, _subs in _entries(obj.AttachmentSupport)} & set(off):
-            step = doc.getObject(name)
-            try:
-                if "Suppressed" in step.PropertiesList and _stays_without(obj, step, off):
-                    found.add((obj.Name, name))
-            except Exception as exc:
-                App.Console.PrintLog("[Fission 180] suppress: %s (%s)\n" % (obj.Name, exc))
+        for placed in [obj] + _own_sketches(obj):
+            if "AttachmentSupport" not in placed.PropertiesList:
+                continue
+            for name in {n for n, _subs in _entries(placed.AttachmentSupport)} & set(off):
+                step = doc.getObject(name)
+                try:
+                    if "Suppressed" in step.PropertiesList and _stays_without(placed, step, off):
+                        found.add((obj.Name, name))
+                except Exception as exc:
+                    App.Console.PrintLog("[Fission 180] suppress: %s (%s)\n" % (obj.Name, exc))
     return found
 
 
@@ -2498,9 +2574,10 @@ def _lost_their_face(doc, kept):
     lost = set()
     for name, _step in kept:
         obj = doc.getObject(name)
-        entries = _entries(getattr(obj, "AttachmentSupport", None))
-        if not entries or any(s.startswith("?") for _o, subs in entries for s in subs):
-            lost.add(name)
+        for placed in _own_sketches(obj) or [obj]:
+            entries = _entries(getattr(placed, "AttachmentSupport", None))
+            if not entries or any(s.startswith("?") for _o, subs in entries for s in subs):
+                lost.add(name)
     return lost
 
 
@@ -2645,6 +2722,14 @@ def _set_suppressed(obj, on):
             pass
 
 
+def _switch_off(obj):
+    """_set_suppressed, with the step's own hidden sketches: a hole's sketch whose face went with
+    a boss failed, and FreeCAD then computes nothing that comes after the hole."""
+    _set_suppressed(obj, True)
+    for sketch in _own_sketches(obj):
+        _set_suppressed(sketch, True)
+
+
 def _names(names):
     return [names] if isinstance(names, str) else list(names)
 
@@ -2691,7 +2776,7 @@ def suppress(doc, names):
         group |= set(followers(doc, group))  # a multi-body extrude goes off in every body
         with quiet():
             for n in group:
-                _set_suppressed(doc.getObject(n), True)
+                _switch_off(doc.getObject(n))
             if pressed:
                 recompute(doc)
                 _put_on(doc, pressed)
@@ -2707,7 +2792,7 @@ def suppress(doc, names):
             more |= set(followers(doc, more))
             with quiet():
                 for n in more - group:
-                    _set_suppressed(doc.getObject(n), True)
+                    _switch_off(doc.getObject(n))
             group |= more
             recompute_kept(doc)
         if any(rolls_back(doc.getObject(n)) for n in group if doc.getObject(n) is not None):
@@ -2936,7 +3021,7 @@ def unsuppress(doc, names, hold=False):
             restored = _restore_links(doc, links, group)
             _expect(doc, own)
         with quiet():
-            for obj in objs:
+            for obj in objs + [sketch for obj in objs for sketch in _own_sketches(obj)]:
                 if "Suppressed" not in obj.PropertiesList:
                     _set_suppressed(obj, False)
         recompute_kept(doc)
