@@ -144,14 +144,17 @@ def _shape_part(element, kind):
 
 
 def _place_part(element, kind):
-    """{c, s}: where the element is (its centre) and its size (area, length)."""
+    """{c, s}: where the element is (its centre) and its size (area, length); {} for one that is
+    nowhere (a face without an area: its centre is no number, and no later step was looked at)."""
     try:
         if kind == "Vertex":
-            return {"c": _vec(element.Point)}
-        if kind == "Edge":
+            place = {"c": _vec(element.Point)}
+        elif kind == "Edge":
             mid = 0.5 * (element.FirstParameter + element.LastParameter)
-            return {"c": _vec(element.valueAt(mid)), "s": float(element.Length)}
-        return {"c": _vec(element.CenterOfMass), "s": float(element.Area)}
+            place = {"c": _vec(element.valueAt(mid)), "s": float(element.Length)}
+        else:
+            place = {"c": _vec(element.CenterOfMass), "s": float(element.Area)}
+        return place if all(math.isfinite(x) for x in place["c"]) else {}
     except Exception:
         return {}
 
@@ -159,7 +162,8 @@ def _place_part(element, kind):
 def _box(shape):
     try:
         b = shape.BoundBox
-        return [b.XMin, b.YMin, b.ZMin, b.XMax, b.YMax, b.ZMax]
+        box = [b.XMin, b.YMin, b.ZMin, b.XMax, b.YMax, b.ZMax]
+        return box if all(math.isfinite(x) and abs(x) < 1e99 for x in box) else None  # (empty)
     except Exception:
         return None
 
@@ -275,6 +279,8 @@ class Pool:
     def made_by(self, kind, rec):
         """The indices of the elements with `rec`'s origins (of its kind of curve or surface;
         beside a face without an origin: with the same kind of face there)."""
+        from . import lineage
+
         wanted = origins_of(rec)
         if not wanted or self.owner is None:
             return []
@@ -283,11 +289,12 @@ class Pool:
             index = self._by_origins[kind] = {}
             for i in range(1, self.count(kind) + 1):
                 made = self.origins(kind, i)
-                if made:
-                    index.setdefault(tuple(made), []).append(i)
+                for way in lineage.ways(made) if made else ():
+                    index.setdefault(way, []).append(i)
+        hits = sorted({i for way in lineage.ways(wanted) for i in index.get(way, ())})
         found = [
             i
-            for i in index.get(tuple(wanted), [])
+            for i in hits
             if self.shape_rec(kind, i).get("t") == rec.get("t")
             and self._on_its_side(kind, i, rec)
             and ("" not in wanted or _neighbours_alike(rec.get("n"), self.neighbours(kind, i)))
@@ -371,7 +378,8 @@ class Pool:
                         continue
                 found.append(i)
             self._alike[key] = found
-        return [i for i in found if _size_alike(rec, self.place_rec(kind, i))]
+        places = ((i, self.place_rec(kind, i)) for i in found)
+        return [i for i, place in places if "c" in place and _size_alike(rec, place)]
 
     def spot(self, kind, rec, scale, among, but=()):
         """The first element of `among` (indices, rising) in the same place as `rec` and of
@@ -590,7 +598,7 @@ def strayed(pool, name, rec):
     now = pool.origins(kind, int(name[len(kind) :]))
     if len(now) != len(was) or "" in was or "" in now:
         return False
-    return sorted(lineage.root(m) for m in was) != sorted(lineage.root(m) for m in now)
+    return not lineage.alike(was, now, lineage.root)
 
 
 def the_same(pool, name, rec):
@@ -687,12 +695,28 @@ def _stayed(pool, kind, rec, lost_others, alike, scale, taken):
         if _gap(place["c"], rec["c"]) >= 0.5 * (place.get("s", 0.0) + rec.get("s", 0.0)):
             return None
     was, are = origins_of(rec), pool.origins(kind, here[0])
-    if was and are and "" not in was and "" not in are and not set(was) & set(are):
+    if was and are and "" not in was and "" not in are:
         from . import lineage
 
-        if lineage.designs(was) == lineage.designs(are):
+        one, other = ({o for made in side for o in lineage.either(made)} for side in (was, are))
+        if not one & other and lineage.designs(was) == lineage.designs(are):
             return None  # (made by something else)
     return "%s%d" % (kind, here[0])
+
+
+def _of_other_sketches(pool, kind, name, rec):
+    """True when the element called `name` comes from another sketch than the remembered one did (both
+    known): then it is not that one, moved and of another size, however alike and near it is. (The
+    first body of a bracket suppressed: the gusset's sides are "the only ones like" its own, and a
+    plane half way between those stood half way between these from then on.)"""
+    from . import lineage
+
+    was, are = origins_of(rec), pool.origins(kind, int(name[len(kind) :]))
+    if not was or not are or "" in was or "" in are or len(was) != len(are):
+        return False
+    if lineage.designs(was) != lineage.designs(are):
+        return False
+    return not lineage.alike(was, are, lineage.sketch)
 
 
 def _pieces_of(pool, kind, index, among):
@@ -788,7 +812,7 @@ def find_again(pool, rec, taken=()):
     if stayed is not None:
         return Found(stayed, STAYED, len(alike))
     moved = _moved_together(pool, kind, rec, lost_others, alike, scale, taken)
-    if moved is not None:
+    if moved is not None and not _of_other_sketches(pool, kind, moved, rec):
         return Found(moved, TOGETHER, len(alike))
     if box_old and box_new:
         here = _where(rec["c"], box_old)
@@ -830,6 +854,8 @@ def find_again(pool, rec, taken=()):
         for o in lost_others:
             if gap_old(o, c_new) < MARGIN * mine + 1e-9:
                 return Found(None, "not sure: another one like it was as near", len(alike))
+    if _of_other_sketches(pool, kind, "%s%d" % (kind, best), rec):
+        return Found(None, "gone: what is like it now comes from another sketch", len(alike))
     why = "the only one like it" if len(alike) == 1 else "the nearest of %d like it" % len(alike)
     return Found("%s%d" % (kind, best), why, len(alike))
 

@@ -1418,7 +1418,7 @@ PARTS = [BRACKET, BOX, PULLEY, HEATSINK, BLOCK, ELBOW, COVER, CLAMP, KNOB, CHASS
 # What the tests run on every push (test_hard_edits_freecad.py): of each part a few of its edits, the
 # ones that broke something before 2026-12-23 first.
 QUICK = {
-    "bracket": ("all", "toe_again", "no_ring", "bevel_early"),
+    "bracket": ("all", "toe_again", "no_ring", "bevel_early", "empty_s5"),
     "box": ("ell", "corner_cut", "no_rounds", "vents_late"),
     "pulley": ("everything", "no_holes", "key_early"),
     "heatsink": ("big", "no_rounds", "bevel_early"),

@@ -43,7 +43,7 @@ def origins(body):
             return []
         design = body.Document.Uid[:8]
         found = [
-            "%s:%s" % (design, made) if made else ""
+            "|".join("%s:%s" % (design, one) for one in lineage.either(made))
             for made in lineage.all_of(owner, time.monotonic() + SECONDS)
         ]
         _ORIGINS.append((shape, found))
@@ -81,6 +81,8 @@ def knows(shape, name):
 
 def origin(doc, steps, name):
     """The origin of the face that was called `name` when it was taken over (lineage.origin)."""
+    from . import lineage
+
     tags = {tag for tag, _did, _kind in steps[-2:] if tag}  # (the first may be without one)
     holder = next((o for o in doc.Objects if o.ID in tags and is_one(o)), None)
     if holder is None:
@@ -88,7 +90,7 @@ def origin(doc, steps, name):
     text = next(
         (text for text in getattr(holder, MADE_BY) if text and _call(FACE, text) == name), ""
     )
-    return "%s:%s" % (holder.Name, text) if text else ""
+    return "|".join("%s:%s" % (holder.Name, one) for one in lineage.either(text))
 
 
 def _nameless(shape):

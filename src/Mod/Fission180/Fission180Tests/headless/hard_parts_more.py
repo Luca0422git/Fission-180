@@ -80,7 +80,7 @@ DUCT = Part(
         ("high", {"h": 120}), ("low", {"h": 20}), ("no_shell", {"off": ("sh",)}),
         ("no_mark", {"off": ("em",)}), ("no_split", {"off": ("sf", "pp")}),
         ("all", {"a": 90, "b": 60, "h": 30}), ("no_flange_round", {"off": ("f1",)}),
-        ("mark_late", {"moved": (("s5", "after", "p1"), ("em", "after", "s5"))}),
+        ("mark_late", {"moved": (("em", "after", "p1"), ("s5", "before", "em"))}),
     ],
 )  # fmt: skip
 
@@ -271,8 +271,49 @@ WEDGE = Part(
 )  # fmt: skip
 
 
-PARTS = [DUCT, CASE, TRAY, SPROCKET, WEDGE]
+def flush(p):
+    """A plate with two pads flush with it, above and below: one top, one bottom, on which all the rest
+    stands."""
+    w, d, h, u = p["w"], p["d"], p["h"], p["u"]
+    return [
+        sketch("s1", "XY", [rect("plate", 0, 0, w, d)]),
+        extrude("e1", "s1", h),
+        sketch("s2", "XY", [rect("pad", w - 5, 8, w + 25, d - 8)]),
+        extrude("e2", "s2", u),
+        sketch("s3", "XY", [rect("ear", -18, 5, 4, 20)]),
+        extrude("e3", "s3", u),
+        fillet("f1", line(UP, 2, x=w + 25, z=u / 2.0), 4),
+        sketch("s4", "XY", [disc("boss", 24, 25, 7)], h, near(face(UP, z=h), w / 2.0, d / 2.0, h)),
+        extrude("e4", "s4", 6),
+        sketch("s5", "XY", [disc("bore", 24, 25, 3)], 0, face(DOWN, z=0)),
+        extrude("e5", "s5", 60, "cut"),
+        fillet("f2", circle(7, z=h), 1.5),
+        chamfer("c1", circle(3, z=0), 0.6),
+        chamfer("c2", line(X, y=d, z=0), 1),
+        {"op": "press_pull", "id": "pp", "distance": 1.5, "faces": face(DOWN, z=0)},
+        chamfer("c3", circle(7, z=h + 6), 0.5),
+    ]
+
+
+FLUSH = Part(
+    "flush", flush, {"w": 60, "d": 50, "h": 10, "u": 10},
+    {"w": each(size("s1", plate_width=lambda p: p["w"]), size("s2", pad_x=lambda p: p["w"] - 5)),
+     "d": each(size("s1", plate_height=lambda p: p["d"]), size("s2", pad_height=lambda p: p["d"] - 16)),
+     "h": deep("e1", "h"), "u": each(deep("e2", "u"), deep("e3", "u"))},
+    [
+        ("wide", {"w": 130}), ("deep", {"d": 110}), ("thick", {"h": 24, "u": 24}),
+        ("thin", {"h": 4, "u": 4}), ("pads_lower", {"u": 6}), ("pads_higher", {"u": 17}),
+        ("no_pad", {"off": ("e2", "f1")}), ("no_ear", {"off": ("e3",)}),
+        ("no_pads", {"off": ("e2", "e3", "f1")}), ("no_round", {"off": ("f1",)}),
+        ("thick_no_ear", {"h": 24, "u": 24, "off": ("e3",)}),
+        ("all", {"w": 110, "d": 80, "h": 22, "u": 22}), ("all_lower", {"w": 110, "h": 22, "u": 12}),
+        ("ear_late", {"moved": (("e3", "after", "f1"), ("s3", "before", "e3"))}),
+    ],
+)  # fmt: skip
+
+
+PARTS = [DUCT, CASE, TRAY, SPROCKET, WEDGE, FLUSH]
 QUICK = {
     "duct": ("all",), "case": ("all",), "tray": ("both",), "sprocket": ("all_wide",),
-    "wedge": ("both_cut",),
+    "wedge": ("both_cut",), "flush": ("all", "no_pads"),
 }  # fmt: skip

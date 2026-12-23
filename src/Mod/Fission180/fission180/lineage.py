@@ -13,6 +13,8 @@ More ways to an origin, since FreeCAD's names do not lead back to it:
     curve is the line of the sketch that turns into it (_revolved);
   * a corner of the sketch is told by the curves that meet in it (_corner);
   * a revolve of a face of the part begins with that face's edges (_from_a_face);
+  * two flush faces are one once FreeCAD has merged them, and it is called after one of them, now the
+    first and now the last: its origin is all of them, "Sketch1.g1/FAC|Sketch3.g1/FAC" (_merged);
   * a step that keeps no names (Press Pull, Delete Face, Split...) numbers its faces anew. A face of
     it is the face of the step before it that lies on the same surface there (carried.py), and so on
     back to the sketch, or to an imported body: "ImportedShape.f12", its twelfth face.
@@ -21,13 +23,18 @@ Only what can be told without doubt has an origin. A face whose name was mixed u
 loft made: "" (looked for by place and size, as always). No GUI code.
 """
 
+import itertools
 import re
 
 _CURVE = re.compile(r"^g(\d+)(v[12])?;SKT$")
 _CODE = re.compile(r"^#([0-9a-f]+)(?::([0-9a-f]+))?$")
 _TAG = re.compile(r";:H(-?)([0-9a-f]*)(?::([0-9a-f]+))?,([A-Z])$")
-# "": taken over as it was; ;:M;CUT: trimmed; ;_2 a pattern's second copy
-_SAME = re.compile(r"^(;:M\d*;[A-Z0-9]+)?(;_\d+)?$")
+# "": taken over as it was; ;:M;CUT: trimmed; ;:M#b1;RFI: merged with the faces #b1 names; ;_2 a
+# pattern's second copy
+_SAME = re.compile(r"^(;:M\d*(?:#[0-9a-f]+(?::[0-9a-f]+)?)?;[A-Z0-9]+)?(;_\d+)?$")
+_MERGED = re.compile(r"^;:M\d*#([0-9a-f]+)(?::([0-9a-f]+))?;")
+_PIECE = re.compile(r"/K\d+")
+MERGED = 6  # flush faces merged into one that are told at most
 _COPY = re.compile(r";_(\d+)$")
 # ;:G;XTR the side of an extrude, ;:G0;XTR its end, ;FAC its start, ;:U;XTR an edge of its end...
 _MADE = re.compile(r"^;(?::([A-Z]\d*)(?:#[0-9a-f]+)?;)?([A-Z0-9]+)")
@@ -81,10 +88,14 @@ def history(shape, name, tails=None):
     models, 2026-12-22): do not call it.
 
     `tails`: Tails, to read what several names share once."""
-    hasher = shape.Hasher
     text = shape.getElementMappedName(name)
     if not isinstance(text, str):
         return [], ""
+    return _history(shape.Hasher, text, tails)
+
+
+def _history(hasher, text, tails=None):
+    """history() of what is called `text`."""
     # (no hasher: a fillet on a shape without names calls its faces "Face2;:M;FLT;:H41f:7,F")
     known = tails.of(hasher) if tails is not None and hasher is not None else {}
     steps, seen = [], {}  # seen: code -> (steps, reads) before it
@@ -156,8 +167,6 @@ def _keep(known, seen, steps, began, reads):
 def origin(owner, name, sketches):
     """The origin of face `name` of `owner`'s shape, or "". `sketches`: {ID: name} of the design's
     sketches (sketches_of)."""
-    from . import taken_over
-
     doc = owner.Document
     tails = _tails.get(doc.Name)
     if tails is None and doc.Recomputing:
@@ -167,6 +176,47 @@ def origin(owner, name, sketches):
         if owner.Shape.getElementMappedName(name) not in ("", name, None):
             return ""  # (it has a name, and that name cannot be read)
         steps, began = [], name  # (a shape without names: its own numbers)
+    return _merged(owner, name, steps, began, sketches, tails)
+
+
+def _merged(owner, name, steps, began, sketches, tails, depth=0):
+    """The origin of a face, or those of all the flush faces that were merged into it."""
+    found = {_origin(owner, name, steps, began, sketches)}
+    hasher = owner.Shape.Hasher
+    for i, (_tag, did, _kind) in enumerate(steps):
+        code = _MERGED.match(did)
+        if code is None or depth > 3 or len(found) >= MERGED:
+            continue
+        _data, text = _read(hasher, int(code.group(1), 16), int(code.group(2) or "0", 16))
+        for other in _several(text):
+            older, first = _history(hasher, other, tails)
+            if first and not _ANEW.match(first):
+                made = _merged(owner, name, older, first, sketches, tails, depth + 1)
+                found |= {_after(made, steps[:i])}
+    found = {one for made in found for one in either(made)}
+    if len(found) > 1:  # (pieces of one face, "/K2", are one again)
+        found = {_PIECE.sub("", one) for one in found}
+    return "|".join(sorted(found)[:MERGED])
+
+
+def _several(text):
+    """The names in "(name|name)", or the one name `text` is."""
+    if not (text.startswith("(") and text.endswith(")")):
+        return [text] if text else []
+    names, depth = [""], 0
+    for letter in text[1:-1]:
+        depth += (letter == "(") - (letter == ")")
+        if letter == "|" and depth == 0:
+            names.append("")
+        else:
+            names[-1] += letter
+    return names
+
+
+def _origin(owner, name, steps, began, sketches):
+    from . import taken_over
+
+    doc = owner.Document
     if began.startswith("Edge") and steps and steps[-1][1] in (_SWEPT, _LAST):
         return _after(_from_a_face(doc, steps[-1], began, sketches), steps)
     if _ANEW.match(began):
@@ -219,15 +269,49 @@ def _spot(point):
     return tuple(round(v, 5) + 0.0 for v in point)
 
 
+def either(origin):
+    """The origins of the flush faces that are merged into one ([origin] for a face by itself)."""
+    return [one for one in origin.split("|") if one]
+
+
+def ways(origins):
+    """[(origin, ...)]: `origins` with one of each merged face's, in every combination (64 at most)."""
+    sides = [either(made) or [""] for made in origins]
+    some = itertools.islice(itertools.product(*sides), 64)
+    return sorted({tuple(sorted(way)) for way in some})
+
+
+def alike(was, are, what=None):
+    """True when two lists of origins pair up, one by one (merged faces: when they have one in
+    common). `what`: root or sketch, to compare only that of them."""
+    if len(was) != len(are):
+        return False
+    a, b = ([{what(o) if what else o for o in either(made)} for made in side] for side in (was, are))
+    if len(a) == 2:
+        return bool(a[0] & b[0] and a[1] & b[1]) or bool(a[0] & b[1] and a[1] & b[0])
+    for one in a:
+        hit = next((other for other in b if one & other), None)
+        if hit is None:
+            return False
+        b.remove(hit)
+    return True
+
+
 def root(origin):
     """What an origin began with ("Sketch1.g4" of "Sketch1.g4/GXTR/GTHK")."""
     return origin.split("/", 1)[0]
 
 
+def sketch(origin):
+    """The sketch an origin began in ("Sketch1" of "Sketch1.g4/GXTR/GTHK"; or what else made it)."""
+    began = root(origin)
+    return began.rpartition(".")[0] or began
+
+
 def designs(origins):
     """The designs some origins speak of: "" this one, else the solid taken over and the design it is
     from ("DerivedSolid:8a21bd29", taken_over.py). Origins of two designs cannot be compared."""
-    return {o.rpartition(":")[0] for o in origins}
+    return {one.rpartition(":")[0] for o in origins for one in either(o)}
 
 
 def _after(began, steps):
@@ -248,7 +332,7 @@ def _after(began, steps):
         if op is None:
             return ""
         made.append((op.group(1) or "") + op.group(2))
-    return "/".join([began] + made[::-1])
+    return "|".join("/".join([one] + made[::-1]) for one in either(began))
 
 
 def _from_a_face(doc, step, began, sketches):
@@ -268,7 +352,7 @@ def _from_a_face(doc, step, began, sketches):
         for i, other in enumerate(owner.Shape.Faces, start=1):
             if not other.isSame(face) and any(e.isSame(edge) for e in other.Edges):
                 made = origin(owner, "Face%d" % i, sketches)
-                return "%s.%s" % (link.Name, made.replace("/", "+")) if made else ""
+                return "|".join("%s.%s" % (link.Name, o.replace("/", "+")) for o in either(made))
     except Exception:
         pass
     return ""

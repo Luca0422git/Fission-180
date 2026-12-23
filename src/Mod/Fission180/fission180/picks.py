@@ -560,6 +560,26 @@ def _put_right(obj, prop, records, **how):
     return True
 
 
+def switched_on(obj, restored=()):
+    """A suppressed step comes back (timeline_ops.unsuppress), its links as they were: a name can be
+    another element's by now. (A Press Pull of one half of a split wall switched on before the split
+    was: "Face7" was a round of the plate's corner, and that was pulled.) `restored`: the properties
+    given the names of then just now, which what is remembered need not have. True when one changed."""
+    changed = False
+    memory = curves.MEMORY if curves.MEMORY in obj.PropertiesList else PICKS
+    if memory not in obj.PropertiesList or (memory == PICKS and not watched(obj, also_off=True)):
+        return False
+    for prop, records in _records(obj, memory, each=True).items():
+        try:
+            if prop in restored:
+                records = _in_order(obj, prop, memory) or records
+            if prop != "ExternalGeometry":  # (read-only: refind projects it again)
+                changed = _put_right(obj, prop, records) or changed
+        except Exception as exc:
+            log("%s: its picks stay as they are: %s" % (obj.Label, exc))
+    return changed
+
+
 def _of_before(obj):
     """Its picks were remembered by an older Fission 180, that read their origins otherwise
     (refind.VERSION)."""

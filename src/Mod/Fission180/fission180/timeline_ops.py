@@ -2637,6 +2637,16 @@ def _lost_their_face(doc, kept):
     return lost
 
 
+def _lost_a_pick(obj):
+    """An edge or a face that `obj` names is gone ("?Edge2")."""
+    for prop, kind in _link_props(obj):
+        if "Sub" in kind and prop not in CHAIN_PROPS:
+            for _name, subs in _entries(getattr(obj, prop, None)):
+                if any(s.startswith("?") for s in subs):
+                    return True
+    return False
+
+
 def _link_snapshot(doc):
     """{object: {property: (kind, [[linked name, [subs]], ...])}} of every reference to
     edges/faces, so references FreeCAD marks lost while a step is off come back."""
@@ -2669,12 +2679,14 @@ def _entries(value):
     return [e for e in entries if e[1]]
 
 
-def _restore_links(doc, snap):
-    """Put back references that went missing ('?Edge2'); True if any was restored."""
-    restored = False
+def _restore_links(doc, snap, back):
+    """Put back references that went missing ('?Edge2'); {(object, property)} of those. Not those of a
+    step that is still off (one not in `back`): what it stands on is not there yet, and "Face8" is
+    another face until then; what is noted for the step it went off with has them."""
+    restored = set()
     for obj_name, props in snap.items():
         obj = doc.getObject(obj_name)
-        if obj is None:
+        if obj is None or (is_suppressed(obj) and obj_name not in back):
             continue
         for prop, (kind, entries) in props.items():
             try:
@@ -2691,10 +2703,55 @@ def _restore_links(doc, snap):
                     setattr(obj, prop, [(t, tuple(s)) for t, s in targets])
                 else:
                     setattr(obj, prop, (targets[0][0], targets[0][1]))
-                restored = True
+                restored.add((obj_name, prop))
             except Exception:
                 pass
     return restored
+
+
+def _suppress_info(obj):
+    """What was noted when a step was suppressed: what went off with it, and the links of then."""
+    try:
+        return json.loads(getattr(obj, SUPPRESS_INFO, "") or "{}")
+    except ValueError:
+        return {}
+
+
+def _wait_for_others(doc, along, back):
+    """{step: those of `along` that stand on it too} for the suppressed steps that are not in `back`:
+    a hole that went off with its sketch, whose plate was suppressed after that, does not come back
+    before the plate does."""
+    found = {}
+    for obj, _body in steps(doc) if along else ():
+        if obj.Name in back or not is_suppressed(obj):
+            continue
+        info = _suppress_info(obj)
+        waits = along & (set(info.get("with", ())) | set(info.get("also", ())))
+        if waits:
+            found[obj.Name] = waits
+    return found
+
+
+def _hand_over(obj, along, links):
+    """The steps `along` come back with the suppressed step `obj` now, with their links of `links`."""
+    info = _suppress_info(obj)
+    info["with"] = sorted(set(info.get("with", ())) | along)
+    info["also"] = sorted(set(info.get("also", ())) - along)
+    kept = info.setdefault("links", {})
+    for name in along & set(links):
+        kept[name] = dict(links[name], **kept.get(name, {}))
+    _note_suppressed(obj, json.dumps(info))
+
+
+def _own_picks(objs, restored):
+    """The steps just switched on stand on their own faces and edges, or say that those are gone
+    (picks.switched_on). True when a pick changed."""
+    from . import picks
+
+    named = {}
+    for name, prop in restored:
+        named.setdefault(name, set()).add(prop)
+    return any([picks.switched_on(obj, named.get(obj.Name, ())) for obj in objs])
 
 
 def can_suppress(obj):
@@ -2802,6 +2859,7 @@ def suppress(doc, names):
         return []
     links = _link_snapshot(doc)
     broken_before = _errors(doc)
+    off_before = {obj.Name for obj, _body in steps(doc) if is_suppressed(obj)}
     title = ", ".join(_label(doc, n) for n in names[:3])
     _transaction(doc, "Suppress %s" % title)
     try:
@@ -2823,12 +2881,15 @@ def suppress(doc, names):
                 _put_on(doc, pressed)
         recompute_kept(doc)
         # Steps that only break now (their edges were made by it) go off too.
-        for _round in range(6):
+        for _round in range(12):
             newly = (_errors(doc) - broken_before) - group
             newly |= _lost_their_face(doc, stay)
             newly = {n for n in newly if not is_suppressed(doc.getObject(n))}
             if not newly:
                 break
+            # (those that lost an edge or a face first: another may only be red because the part
+            # failed before it, and is fine once they are off)
+            newly = {n for n in newly if _lost_a_pick(doc.getObject(n))} or newly
             broken = {n for n in newly if "BaseFeature" in doc.getObject(n).PropertiesList}
             still = _faces_that_stay(doc, group | broken)  # (the same for what stands on those)
             stay |= still
@@ -2845,7 +2906,12 @@ def suppress(doc, names):
             _follow_root_steps(doc)  # a suppressed move of a component puts it back
             recompute(doc)
         _copies_follow(doc)  # the screws Hardware put in the other holes go too
-        info = json.dumps({"with": sorted(group - set(names)), "links": links, "pressed": pressed})
+        along = group - set(names)
+        # (those that were off before stay off when this one comes back; they wait for it too)
+        info = json.dumps(
+            {"with": sorted(along - off_before), "also": sorted(along & off_before),
+             "links": links, "pressed": pressed}
+        )  # fmt: skip
         for n in names:
             obj = doc.getObject(n)
             _note_suppressed(obj, info)
@@ -2866,14 +2932,13 @@ def unsuppress(doc, names):
         return []
     group, links, pressed = list(names), {}, {}
     for n in names:
-        try:
-            info = json.loads(getattr(doc.getObject(n), SUPPRESS_INFO, "") or "{}")
-        except ValueError:
-            info = {}
+        info = _suppress_info(doc.getObject(n))
         pressed.update(info.get("pressed", {}))
         group += [m for m in info.get("with", []) if m not in group and doc.getObject(m)]
         for k, props in info.get("links", {}).items():
             links.setdefault(k, {}).update({p: tuple(v) for p, v in props.items()})
+    waiting = _wait_for_others(doc, set(group) - set(names), group)
+    group = [n for n in group if not any(n in along for along in waiting.values())]
     title = ", ".join(_label(doc, n) for n in names[:3])
     _transaction(doc, "Unsuppress %s" % title)
     try:
@@ -2885,7 +2950,8 @@ def unsuppress(doc, names):
                 if "Suppressed" in obj.PropertiesList:
                     _set_suppressed(obj, False)
         recompute(doc)
-        if _put_on(doc, pressed, back=True) | _restore_links(doc, links):
+        moved, restored = _put_on(doc, pressed, back=True), _restore_links(doc, links, group)
+        if _own_picks(objs, restored) or moved or restored:
             recompute(doc)
         with quiet():
             for obj in objs:
@@ -2897,6 +2963,8 @@ def unsuppress(doc, names):
             recompute(doc)
         _copies_follow(doc)
         show_marker_state(doc)  # (a sketch or plane after the marker stays hidden)
+        for n, along in waiting.items():
+            _hand_over(doc.getObject(n), along, links)
         for n in names:
             obj = doc.getObject(n)
             if SUPPRESS_INFO in obj.PropertiesList:

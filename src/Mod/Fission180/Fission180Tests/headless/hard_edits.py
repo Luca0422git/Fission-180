@@ -11,6 +11,7 @@ step holds on to afterwards (gaps G-01, G-04; real FreeCAD, no window).
     FISSION180_HARD_QUICK=1               only hard_parts.QUICK, as the tests on GitHub do
     FISSION180_HARD_PART=2/3              the second of every three parts
     FISSION180_HARD_EMPTY=1               only: every sketch wiped once, so its step fails (with_empty)
+    FISSION180_HARD_CROSSED=1             only: steps switched on again before what they stand on (crossed)
 
 A part is `steps(p)`: its steps for the values `p`, each pick worked out from the values. An edit
 gives some values another size (or draws an outline anew, switches a step off, drags one to
@@ -534,6 +535,46 @@ def there_and_back(part, count, only=(), undo=True):
     bench.close()
 
 
+def crossed(part, count, only=()):
+    """Each step switched off after the steps that stand on it, one by one, and those switched on again
+    first, while what they stand on is not there: they may only be red then, and all is as it was
+    once it is back."""
+    from fission180 import timeline_ops
+
+    bench = Bench(part)
+    base = dict(part.values)
+    bench.start(base)
+    count.parts += 1
+    print("\nhard part %s" % part.name, flush=True)
+    for step in [s["id"] for s in standing(part, base)[0]][1:]:
+        if only and step not in only:
+            continue
+        since, doc = time.time(), bench.b.doc
+        name = getattr(bench.b.objects.get(step), "Name", None)
+        if name is None or not timeline_ops.can_suppress(doc.getObject(name)):
+            continue
+        try:
+            with_it = timeline_ops.suppress(doc, [name])
+            timeline_ops.unsuppress(doc, [name])
+            order = [obj.Name for obj, _body in timeline_ops.steps(doc) if obj.Name in with_it]
+            order = [n for n in order if timeline_ops.can_suppress(doc.getObject(n))][:5]
+            if not order:
+                continue
+            count.edits += 1
+            for n in order[::-1] + [name]:
+                timeline_ops.suppress(doc, [n])
+            for n in order + [name]:
+                timeline_ops.unsuppress(doc, [n])
+            bad = bench.compare(base)
+        except Exception as exc:
+            traceback.print_exc()
+            bad = [("LOST", "", "%s: %s" % (type(exc).__name__, exc))]
+        _say(count, part.name, "crossed " + step, "back", bad, since)
+        if bad:
+            bench.start(base)
+    bench.close()
+
+
 def walk(part, count, length, seed):
     """`length` random edits on top of each other, now and then undone, or saved and reopened."""
     rnd = random.Random("%s %s" % (part.name, seed))
@@ -608,15 +649,19 @@ def main():
     ]
     for one in itertools.islice(chosen, part - 1, None, parts):
         began = time.time()
+        if os.environ.get("FISSION180_HARD_QUICK"):
+            edits = quick[one.name]
         if os.environ.get("FISSION180_HARD_EMPTY"):
             one.edits = with_empty(one)
-        if walks:
+        elif any(name.startswith("empty_") for name in edits):
+            one.edits = list(one.edits) + with_empty(one)
+        if os.environ.get("FISSION180_HARD_CROSSED"):
+            crossed(one, count, edits)
+        elif walks:
             length, _colon, seeds = walks.partition(":")
             for seed in (seeds or "1").split("+"):
                 walk(one, count, int(length), int(seed))
         else:
-            if os.environ.get("FISSION180_HARD_QUICK"):
-                edits = quick[one.name]
             there_and_back(one, count, edits, os.environ.get("FISSION180_HARD_UNDO", "1") == "1")
         for doc in list(App.listDocuments()):
             App.closeDocument(doc)

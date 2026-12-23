@@ -71,6 +71,38 @@ class ReadTests(unittest.TestCase):
 
     def test_root(self):
         self.assertEqual(lineage.root("Sketch1.g4/GXTR/GTHK"), "Sketch1.g4")
+        self.assertEqual(lineage.sketch("Sketch1.g4/GXTR/GTHK"), "Sketch1")
+        self.assertEqual(lineage.sketch("RevolveFace.Sketch1.g4+GXTR/GRVL"), "RevolveFace.Sketch1")
+
+
+class MergedTests(unittest.TestCase):
+    """Flush faces that FreeCAD made one: called after one of them, all of them are its origin."""
+
+    ONE, OTHER = "Sketch1.g1/FAC", "Sketch3.g1/FAC"
+    WALL, FAR = "Sketch1.g2/GXTR", "Sketch3.g2/GXTR"
+
+    def test_the_names_in_a_code(self):
+        self.assertEqual(lineage._several("(#45:1;:M#43;FUS|#5;:L(a|b);RVL)"),
+                         ["#45:1;:M#43;FUS", "#5;:L(a|b);RVL"])  # fmt: skip
+        self.assertEqual(lineage._several("#45:1;FAC"), ["#45:1;FAC"])
+
+    def test_a_merged_face_is_the_same_face(self):
+        self.assertTrue(lineage._SAME.match(";:M#b1;RFI") and lineage._SAME.match(";:M2#a7;FUS"))
+        self.assertFalse(lineage._SAME.match(";:G;XTR"))
+
+    def test_an_edge_beside_it(self):
+        both = "%s|%s" % (self.ONE, self.OTHER)
+        self.assertEqual(lineage.ways([both, self.WALL]),
+                         [(self.ONE, self.WALL), tuple(sorted((self.OTHER, self.WALL)))])  # fmt: skip
+        self.assertTrue(lineage.alike([both, self.WALL], [self.WALL, self.ONE]))
+        self.assertFalse(lineage.alike([both, self.WALL], [self.ONE, self.FAR]))
+        self.assertTrue(lineage.alike([self.ONE], ["Sketch1.g7/FAC"], lineage.sketch))
+        self.assertFalse(lineage.alike([both, self.WALL], [self.ONE]))
+
+    def test_a_step_after_it(self):
+        both = "%s|%s" % (self.ONE, self.OTHER)
+        self.assertEqual(lineage._after(both, [(7, ";:G;THK", "F")]),
+                         "%s/GTHK|%s/GTHK" % (self.ONE, self.OTHER))  # fmt: skip
 
 
 if __name__ == "__main__":
