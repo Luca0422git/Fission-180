@@ -112,7 +112,7 @@ def look_over(design, report, state=None, seconds=0, progress=None, cancel=None)
 
     size = gerber.board_size(design)
     if not size[0] or not size[1]:
-        report.problems.append("The board has no outline: draw one on Edge.Cuts, or take it from a sketch.")
+        report.problems.append("The board has no outline: draw it with PLACE > Board Shape, or take it from a sketch.")
     else:
         report.problems += ["The outline: %s" % one.text for one in items.outline(board)[1]]
     if not board.footprints and not board.tracks:

@@ -487,6 +487,34 @@ def test_first_offset(design):
         lib.set_model(design, "M", offset=[1, 2, 3])
 
 
+def test_a_library_with_parts_of_its_own_comes_in_as_it_is(design):
+    """EAGLE's devices say which pin goes to which pad and may share a drawing: all of that stays."""
+    other = m.Design()
+    lib.new_part(other, "AMP", "U")
+    lib.set_pins(other, "AMP", [{"number": "1", "name": "IN"}, {"number": "2", "name": "OUT"}])
+    lib.use_footprint(other, "AMP", "Fission180:R_0805")
+    lib.draw_courtyard(other, "AMP", 300_000)
+    lib.connect(other, "AMP", "1", ["2"])
+    lib.connect(other, "AMP", "2", ["1"])
+    library = other.library
+    second = library.parts[0].copy()
+    second.name, second.value = "AMP-B", "B"
+    library.parts.append(second)
+    for one in library.symbols + library.footprints:
+        one.library, one.origin = "mine", {}
+    for one in library.parts:
+        one.symbol, one.footprint = library.symbols[0].id, library.footprints[0].id
+        one.origin, one.source = {}, "mine.lbr (EAGLE)"
+    library.license, library.source = "License: CC-BY 4.0", "mine.lbr (EAGLE)"
+    assert lib.said_origin(library) == ("License: CC-BY 4.0", "mine.lbr (EAGLE)")
+    did = lib.take_in(design, library, None, *lib.said_origin(library))
+    assert [part.name for part in did.added if isinstance(part, m.Part)] == ["AMP", "AMP-B"]
+    part = lib.find(design, "AMP-B")
+    assert part.pads == {"1": ["2"], "2": ["1"]} and lib.footprint_of(design, part) is not None and part.source == ""
+    assert lib.origin_of(design, part) == ("License: CC-BY 4.0", "mine.lbr (EAGLE)") and not lib.why_not(design, part)
+    assert len(lib.take_in(design, library, None, "x", "y", True).added) >= 2 and len(design.library.parts) == 2
+
+
 # ------------------------------------------------------------------------- script_part.py: the operations of the AI's tool
 def by_list(design, *ops, models=None):
     return script_part.run(design, list(ops), models).report()

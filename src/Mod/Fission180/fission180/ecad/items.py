@@ -527,6 +527,8 @@ def of_pad(pad, footprint, board, copper, ends=None, uid=None, error=geom.ARC_ER
         elif layer.endswith(".Paste"):
             ratio, grow = paste_ratio_of(board, footprint, pad), margin_of(board, footprint, pad, "paste")
             grow, grow_y = grow + int(ratio * pad.width), grow + int(ratio * pad.height)
+        elif layer.endswith(".SilkS"):  # (older libraries print the pad too)
+            grow = 0
         else:
             continue
         for shape in pad_shapes(pad, matrix, grow, error, layer[0] + ".Cu", grow_y):

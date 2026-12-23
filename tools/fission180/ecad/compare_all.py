@@ -147,21 +147,41 @@ def erc(design):
 @functools.cache
 def _design(path):
     """The board with its rules, as a Design: those of the project beside it, or (KiCad 5) those in the board's own file."""
-    import compare_drc
-    from fission180.ecad.kicad import pcb
+    from fission180.ecad import model
+    from fission180.ecad.kicad import pcb, pro
 
-    made = compare_drc.load(path)
-    if not path.with_suffix(".kicad_pro").exists():
-        made.rules = pcb.load(path.read_text(encoding="utf-8")).rules or made.rules
+    made = model.new_design(path.stem)
+    found = pcb.load(path.read_text(encoding="utf-8"))
+    made.board = found.board
+    project, custom = path.with_suffix(".kicad_pro"), path.with_suffix(".kicad_dru")
+    if project.exists():
+        made.rules = pro.read(project.read_text(encoding="utf-8"))
+    elif found.rules:
+        made.rules = found.rules
+    if custom.exists():
+        made.rules.custom = custom.read_text(encoding="utf-8")
     return made
+
+
+def _any_board(design, notes):
+    """The Design of a board; of one that is older than KiCad 5, KiCad 10's save of it."""
+    from fission180.ecad.kicad.mod import BoardFileError
+
+    try:
+        return _design(design.board)
+    except BoardFileError:
+        notes.append("KiCad 4 or older, which we do not open: KiCad 10's save of the board, with a new design's rules")
+        made = _design(design.new_board)
+        made.name = design.board.stem
+        return made
 
 
 def drc(design):
     import baseline
     import compare_drc
 
-    board = design.board
-    made, notes = _design(board), []
+    board, notes = design.board, []
+    made = _any_board(design, notes)
     if design.board.with_suffix(".kicad_pro").exists():
         known = baseline.load(design).drc
         if known is None:
@@ -304,7 +324,8 @@ def gerbers(design):
     theirs = {path.name: path for path in baseline.load(design).gerbers if path.suffix != ".gbrjob"}
     if not theirs:
         raise NotCompared("KiCad plotted nothing")
-    mine = _design(design.board)
+    notes = []
+    mine = _any_board(design, notes)
     names = list(mine.board.copper) + ["%s.%s" % (side, kind) for side in "FB" for kind in
                                        ("Adhes", "Paste", "SilkS", "Mask", "CrtYd", "Fab")]  # fmt: skip
     names += ["Dwgs.User", "Cmts.User", "Eco1.User", "Eco2.User", "Edge.Cuts", "Margin"]
@@ -377,15 +398,15 @@ def gerbers(design):
                 more = {"area": place["area"], "layer": layer}
                 side = _letters(place, boxes, sides) or side
                 out.append(finding("%s: %s" % (_kind_of(layer), side), text, [place["x"], -place["y"]], **more))
-    return {"what": "layers", "same": same, "found": out, "facts": facts, "of": len(theirs)}
+    return {"what": "layers", "same": same, "found": out, "facts": facts, "of": len(theirs), "notes": notes}
 
 
 def _plain_board(design):
     from fission180.ecad import model
 
     made = model.Design(name=design.board.stem)
-    made.board = _design(design.board).board
-    made.rules = _design(design.board).rules
+    read = _any_board(design, [])
+    made.board, made.rules = read.board, read.rules
     return made
 
 
@@ -483,14 +504,15 @@ USES = {  # the comparing scripts each step is made of (their imports are follow
     "netlist": ["compare_netlist"],
     "erc": ["compare_erc"],
     "drc": ["compare_drc"],
-    "gerbers": ["compare_drc", "compare_gerbers"],
-    "drill": ["compare_drc", "fab_vs_kicad"],
-    "positions": ["compare_drc", "fab_vs_kicad"],
+    "gerbers": ["compare_gerbers"],
+    "drill": ["fab_vs_kicad"],
+    "positions": ["fab_vs_kicad"],
     "bom": ["fab_vs_kicad"],
     "board": ["board_through"],
     "schematic": ["kicad_files"],
 }
-MORE = {"gerbers": [MODULE / "fission180/ecad/gerber.py"]}
+BOARD = [MODULE / "fission180/ecad/kicad" / name for name in ("pcb.py", "pro.py")]
+MORE = {"gerbers": [MODULE / "fission180/ecad/gerber.py"] + BOARD, "drc": BOARD, "drill": BOARD, "positions": BOARD}
 # asking KiCad and fetching designs: a change there does not change an answer
 QUIET = {"kicad_run", "kicad_image", "corpus", "baseline"}
 
@@ -542,6 +564,8 @@ def _code(step):
             "_texts",
             "_letters",
             "_design",
+            "_any_board",
+            "_plain_board",
         ):
             mark.update(ast.unparse(node).encode())
     return mark.hexdigest()

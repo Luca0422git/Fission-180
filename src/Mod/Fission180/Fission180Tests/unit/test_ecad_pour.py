@@ -367,3 +367,11 @@ def test_a_corner_inside_the_nets_next_pour_stays_sharp():
     both = filled(first, beside)
     assert any(geom.contains(geom.area(p), nm(5.9), nm(0.1)) for z in both.board.zones for p in z.filled["F.Cu"])
     assert poly.area(poly.union(*[z.filled["F.Cu"] for z in both.board.zones])) / 1e12 == pytest.approx(84 + 50 - 0.8584 * 2, abs=0.3)
+
+
+@pytest.mark.parametrize("x, y, wanted", [  # KiCad's areas; a hair nearer and it leaves the spoke out
+    (7.0, 5.35, 92.4792), (7.0, 5.4, 93.1257), (7.05, 5.3, 92.4593), (7.05, 5.35, 93.1108),
+    (7.1, 5.25, 92.4460), (7.1, 5.3, 93.1043), (7.15, 5.2, 92.4467), (7.15, 5.25, 93.1090)])  # fmt: skip
+def test_a_spoke_that_just_gets_past_something(x, y, wanted):
+    design = filled(zone(), pad(5, 5, "rect", 2, 2), pad(x, y, "circle", 0.4, 0.4, "X"))
+    assert sum(areas(design)) == pytest.approx(wanted, abs=0.006)

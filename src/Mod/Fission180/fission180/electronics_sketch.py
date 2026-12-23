@@ -221,7 +221,7 @@ def unlink(obj):
 
 def sketch_of_face(shape_object, face_name):
     """A new sketch with the edges of a flat face, on its plane (it does not follow the face). -> the sketch"""
-    from . import bodies, components
+    from . import bodies, component_move
 
     doc = shape_object.Document
     face = bodies.global_shape(shape_object).getElement(face_name)
@@ -233,7 +233,7 @@ def sketch_of_face(shape_object, face_name):
     x_axis = App.Vector(1, 0, 0) if abs(normal.x) < 0.9 else App.Vector(0, 1, 0)
     turn = App.Rotation(x_axis - normal * x_axis.dot(normal), App.Vector(), normal, "ZXY")
     there = App.Placement(middle, turn)
-    around = components.container_placement(body) if hasattr(components, "container_placement") else App.Placement()
+    around = component_move.container_placement(body)
     sketch.Placement = body.Placement.inverse().multiply(around.inverse()).multiply(there)
     back = there.inverse()
     for wire in face.Wires:

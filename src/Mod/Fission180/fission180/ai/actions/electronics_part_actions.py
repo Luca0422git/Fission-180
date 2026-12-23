@@ -118,7 +118,7 @@ def _import(ctx, args):
 def _export(ctx, args):
     obj = the_design(ctx, args.get("design"))
     design = _elec().read(obj)
-    names = args.get("names") or [one.name for one in design.library.parts]
+    names = args.get("names") or [one.name for one in design.library.parts if lib_ops.is_own(design, one)]
     if not names:
         raise UserError("The design has no parts of its own yet: say in names which ones of Fission 180's.")
     folder, title = ctx.full_path(args["path"]), args.get("name") or obj.Label

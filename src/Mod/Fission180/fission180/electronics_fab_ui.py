@@ -12,7 +12,7 @@ import os
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import electronics, electronics_ui, export_ui, warn
+from . import electronics, electronics_ui, export_ui, layout_items, theme, warn
 from . import electronics_draw as draw
 from .compat import QtCore, QtGui, QtWidgets
 from .ecad import bom, fab, fab_view, positions
@@ -28,7 +28,14 @@ KINDS = (
 )
 FOLDERS = {}  # object name in its document -> the folder the person chose
 _OPEN = []  # the windows that are open (kept from being thrown away)
-RED, AMBER = "#ef6f6c", "#ffb74d"
+
+
+def _red():
+    return "#b3261e" if theme.name() == "light" else "#ef6f6c"
+
+
+def _amber():
+    return "#8a5200" if theme.name() == "light" else "#ffb74d"
 
 
 def _params():
@@ -133,10 +140,10 @@ class FabricationWindow(QtWidgets.QDialog):
         over = QtWidgets.QVBoxLayout(self)
         middle = QtWidgets.QHBoxLayout()
         middle.setSpacing(12)
-        over.addLayout(middle, 1)
+        layout_items.add_layout(over, middle, 1)
         middle.addWidget(self._left())
-        middle.addLayout(self._right(), 1)
-        over.addLayout(self._below(start_folder))
+        layout_items.add_layout(middle, self._right(), 1)
+        layout_items.add_layout(over, self._below(start_folder))
         self._recall()
         self._ready = True
         self.changed()
@@ -201,8 +208,8 @@ class FabricationWindow(QtWidgets.QDialog):
         self.place = QtWidgets.QLabel("")
         line.addWidget(self.caption, 1)
         line.addWidget(self.place)
-        column.addLayout(line)
-        right.addLayout(column, 1)
+        layout_items.add_layout(column, line)
+        layout_items.add_layout(right, column, 1)
         return right
 
     def _below(self, start_folder):
@@ -223,7 +230,7 @@ class FabricationWindow(QtWidgets.QDialog):
         self.together.addItem("One zip with everything", True)
         self.together.currentIndexChanged.connect(self._folder_words)
         line.addWidget(self.together)
-        rows.addLayout(line)
+        layout_items.add_layout(rows, line)
         line = QtWidgets.QHBoxLayout()
         self.said = QtWidgets.QLabel("")
         self.said.setObjectName("Fission180ElecFabSaid")
@@ -239,6 +246,7 @@ class FabricationWindow(QtWidgets.QDialog):
         self.write = QtWidgets.QPushButton("Save Files")
         self.write.setObjectName("Fission180ElecFabSave")
         self.write.setDefault(True)
+        self.write.setMinimumWidth(110)  # (bold in Neon Lights)
         self.write.clicked.connect(self.save)
         line.addWidget(self.write)
         self.shut = QtWidgets.QPushButton("Close")
@@ -246,7 +254,7 @@ class FabricationWindow(QtWidgets.QDialog):
         self.shut.setAutoDefault(False)
         self.shut.clicked.connect(self.reject)
         line.addWidget(self.shut)
-        rows.addLayout(line)
+        layout_items.add_layout(rows, line)
         return rows
 
     # -- what the person chose last time
@@ -270,7 +278,7 @@ class FabricationWindow(QtWidgets.QDialog):
 
     # -- the files
     def say_wrong(self, text):
-        self.said.setStyleSheet("color: %s;" % RED)
+        self.said.setStyleSheet("color: %s;" % _red())
         self.said.setText(text)
         self.show_folder.hide()
 
@@ -337,9 +345,11 @@ class FabricationWindow(QtWidgets.QDialog):
         parts = []
         if self.report.problems:
             parts.append("<p><b style='color:%s'>Not ready to be made</b></p><ul>%s</ul>" % (
-                RED, "".join("<li>%s</li>" % _plain(one) for one in self.report.problems)))
+                _red(), "".join("<li>%s</li>" % _plain(one) for one in self.report.problems)))
+            if self.report.rule_errors > 1:
+                parts.append("<p>RULES &gt; DRC in the 2D PCB lists every error and shows where it is.</p>")
         elif self.order.check_stopped:
-            parts.append("<p><b style='color:%s'>The rule check was stopped</b></p>" % AMBER)
+            parts.append("<p><b style='color:%s'>The rule check was stopped</b></p>" % _amber())
         else:
             parts.append("<p><b>The checks found nothing wrong.</b></p>")
         if self.report.notes:
@@ -353,6 +363,9 @@ class FabricationWindow(QtWidgets.QDialog):
     def show_chosen(self):
         what = [one.data(QtCore.Qt.UserRole) for one in self.list.selectedItems()]
         if not what:
+            self.stack.setCurrentWidget(self.canvas)
+            self.canvas.changed(draw.Scene(paper="paper"))
+            self.caption.setText("Nothing to show: tick what you want on the left." if not self.kinds() else "")
             return
         kind, which = what[0]
         self.place.setText("")
@@ -433,7 +446,7 @@ class FabricationWindow(QtWidgets.QDialog):
             words += " Not ready to be made: see the list on the left."
         if report.notes:
             words += " " + " ".join(report.notes)
-        self.said.setStyleSheet("color: %s;" % AMBER if self.report.problems or report.notes else "")
+        self.said.setStyleSheet("color: %s;" % _amber() if self.report.problems or report.notes else "")
         self.said.setText(words)
         self.show_folder.setVisible(export_ui.DESKTOP)
         App.Console.PrintLog("[Fission 180] fabrication files: %s\n" % words)
@@ -483,7 +496,7 @@ class ListWindow(QtWidgets.QDialog):
             box("smd", "Without through-hole parts", "Most machines place only parts that sit on the surface")
             box("fitted", "Only parts that are fitted", "Leaves out what is marked as not to be fitted (DNP)")
         line.addStretch(1)
-        over.addLayout(line)
+        layout_items.add_layout(over, line)
         self.table = _table("Fission180ElecListTable", [["", ""]])
         over.addWidget(self.table, 1)
         self.note = QtWidgets.QLabel("")
@@ -501,13 +514,13 @@ class ListWindow(QtWidgets.QDialog):
             button.setAutoDefault(False)
             button.clicked.connect(call)
             line.addWidget(button)
-        over.addLayout(line)
+        layout_items.add_layout(over, line)
         self.preset.currentIndexChanged.connect(self.fill)
         self.fill()
         self.resize(860, 480)
 
     def say_wrong(self, text):
-        self.said.setStyleSheet("color: %s;" % RED)
+        self.said.setStyleSheet("color: %s;" % _red())
         self.said.setText(text)
 
     def options(self):
