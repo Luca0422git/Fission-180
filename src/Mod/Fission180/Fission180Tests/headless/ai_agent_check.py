@@ -453,7 +453,8 @@ def case_answers():
 
 def _exact_measuring(mass_exact):
     """How often solids are cut to measure them exactly: once when FreeCAD's own number was
-    right (it was twice), and only the free-form faces of a solid with few of them."""
+    right (it was twice), and only the free-form faces of a solid with few of them; not at all where
+    volume_exact can read the faces (since 2026-12-23)."""
     import FreeCAD as App
     import Part
 
@@ -468,7 +469,7 @@ def _exact_measuring(mass_exact):
     try:
         gear = [o for o in App.ActiveDocument.Objects if o.Label == "Gear"][0].Shape
         exact = mass_exact.volume(gear)
-        _print(cuts == [("Solid", 4)], "a gear is cut once to measure it: %s" % cuts)
+        _print(cuts in ([], [("Solid", 4)]), "a gear is cut once at most to measure it: %s" % cuts)
         _print(abs(exact - gear.Volume) < 1e-6 * exact, "the gear's volume: %.9g" % exact)
         del cuts[:]
         # (a spring: its wire is one long spline face, its ends are flat)
@@ -477,7 +478,7 @@ def _exact_measuring(mass_exact):
         spring = Part.Wire(helix).makePipeShell([ring], True, True).Solids[0]
         exact = mass_exact.volume(spring)
         faces = [c for c in cuts if c[0] == "Face"]
-        _print(cuts and faces == cuts, "only a spring's free-form faces are cut: %s" % cuts)
+        _print(faces == cuts, "at most a spring's free-form faces are cut: %s" % cuts)
         # (a round wire of 1 mm radius, 4 turns of 8 mm radius: section x way, Pappus)
         wire = math.pi * 4 * 2 * math.pi * 8
         _print(abs(exact - wire) < 1e-6 * wire, "the spring's volume: %.9g, %.9g" % (exact, wire))

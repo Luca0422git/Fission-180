@@ -1072,7 +1072,7 @@ def _largest_edit(ctx, doc, kind, changes, work, per_try=0.0):
         doc.openTransaction("AI: trying a value")
         try:
             work(new)
-            return not executor.broke_text(doc, before)
+            return not executor.breaks(doc, before)
         except Exception:
             return False
         finally:

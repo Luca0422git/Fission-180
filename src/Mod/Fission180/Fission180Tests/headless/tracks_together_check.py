@@ -220,7 +220,48 @@ make(rim.extrude(10) - cylinder(8, 10))""")
     App.closeDocument(App.ActiveDocument.Name)
 
 
-CASES = {"wavy": check_wavy, "lattice_off": check_lattice_off, "fins": check_fins}
+def check_snaps():
+    """An enclosure of 100 x 60 x 30 mm with a lid on snap hooks and vents by code: a hook that only touches the wall is
+    told of; hooks placed by a formula follow the box; those placed by numbers say when they lose it."""
+    vents = "make(slot(30, 2.5).turn(90).extrude(4).move(x=-20, z=27).repeat(9, x=5))"
+    must("run_steps", steps=[
+        {"tool": "new_design", "args": {"name": "Case"}},
+        {"tool": "set_parameter", "args": {"parameters": {"wide": 60, "wall": 2}}},
+        {"tool": "create_sketch", "args": {"plane": "XY", "geometry": [{"center_rect": [0, 0, 100, "wide"]}]}},
+        {"tool": "extrude", "args": {"profile": "$3", "distance": 28, "operation": "new_body", "name": "Box"}},
+        {"tool": "shell", "args": {"faces": {"normal": [0, 0, 1], "count": 1}, "thickness": "wall", "body": "Box"}},
+        {"tool": "create_sketch", "args": {"plane": "XY", "offset": 28,
+                                           "geometry": [{"center_rect": [0, 0, 100, "wide"]}]}},
+        {"tool": "extrude", "args": {"profile": "$6", "distance": 2, "operation": "new_body", "name": "Lid"}},
+        {"tool": "code_part", "args": {"name": "Vents", "operation": "cut", "body": "Lid", "code": vents}}])
+    doc = App.ActiveDocument
+
+    def volume(label):
+        return next(b for b in doc.Objects if b.TypeId == "PartDesign::Body" and b.Label == label).Shape.Volume
+
+    empty = 100 * 60 * 28 - 96 * 56 * 26
+    slots = 9 * 2 * (27.5 * 2.5 + math.pi * 1.25 ** 2)
+    _print(near(volume("Box"), empty) and near(volume("Lid"), 12000 - slots), "box and vented lid by hand")
+    snap = dict(offset=28, hook_body="Lid", groove_body="Box", rotation="independent", angles=[90, -90], name="Snaps")
+    text = must("snap_fit", points=[[0, 27], [0, -27]], **snap)
+    _print("does not hold" in text and "0.9 mm toward the wall" in text, "a catch that only touches: %s" % text[-190:])
+    must("undo")
+    text = must("snap_fit", points=[[0, "wide/2 - wall - 0.1"], [0, "-(wide/2 - wall - 0.1)"]], **snap)
+    grooves = empty - volume("Box")
+    _print("does not hold" not in text and grooves > 40, "at the wall it holds: grooves of %.1f mm3" % grooves)
+    text = must("set_parameter", name="wide", value=70)
+    wider = 100 * 70 * 28 - 96 * 66 * 26
+    _print(near(wider - volume("Box"), grooves, 1e-4) and "Look at" not in text, "a wider box: the hooks went along")
+    must("set_parameter", name="wide", value=60)
+    must("delete_step", steps=["SnapFit1"])
+    must("snap_fit", points=[[0, 27.9], [0, -27.9]], **snap)
+    text = must("set_parameter", name="wide", value=70)
+    _print("Look at" in text and "found nothing of this body" in text, "hooks by numbers: the answer says it: %s" % (
+        text[text.index("Look at"):][:110] if "Look at" in text else text))
+    App.closeDocument(doc.Name)
+
+
+CASES = {"snaps": check_snaps, "wavy": check_wavy, "lattice_off": check_lattice_off, "fins": check_fins}
 
 
 def main(names=None):
