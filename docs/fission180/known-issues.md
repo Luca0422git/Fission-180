@@ -56,7 +56,7 @@ time you start it, but treat that as a safety net, not a plan.
   two grids and says how far the temperatures may be off; the Fast grid can be 10 °C and more off in a tight case, and in
   slots and between fins only a few mm apart it lets too much air through, which makes parts look cooler than they are (it says
   so). Use Normal or Fine before you trust a chip that is close to its limit. In fast,
-  turbulent air chips and fins come out too hot (their rise over the room up to 1.7 times the measured one), so "too hot" there
+  turbulent air chips and fins came out too hot in comparisons with measurements (by how much is still open), so "too hot" there
   may be too strict; the result says when air is turbulent. When it says that the airflow did not settle, do
   not use its numbers ([electronics-cooling.md](electronics-cooling.md)).
 - **A part with a lattice in a study is a softer solid**: Static Stress says how far it bends (right to

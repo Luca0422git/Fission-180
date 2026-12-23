@@ -16,8 +16,11 @@ Fission 180 says how hot every part gets with the air moving round it, by itself
 
 ## What does not work, or not well
 
-- **Fast air (a strong fan) is rough.** A chip or fins in it come out too hot: up to 1.7 times the real rise over the room in one
-  comparison. The results say when the air is that fast.
+- **Open: a fault in the solver when air makes eddies** (behind a chip or a step, so mostly with a fan). The air stays restless
+  where it should stand still, and the average is called settled. It is found and being repaired; until then the numbers with a
+  fan, also the ones here, may move.
+- **Fast air (a strong fan) is rough.** A chip or fins in it came out too hot next to measurements. By how much is open until
+  that fault is repaired. The results say when the air is that fast.
 - **Narrow slots and fins need the Normal or Fine grid.** On the Fast one parts beside them look cooler than they are. The results
   say so, and such a part is not called fine when it is near its limit.
 - **The closed case is only roughly confirmed**: its walls get 10.7 °C warmer than the room, 7.6 by a simple sum by hand.

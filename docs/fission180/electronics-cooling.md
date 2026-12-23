@@ -62,7 +62,7 @@ through). A real case is in between. Choose **Data sheet** in the Fan's dialog a
 - Parts that touch pass heat perfectly. Real chips sit on solder, paste or a thin gap, which makes them a little hotter.
 - The board is one even plate: no single traces.
 - A fan blows straight. Real ones swirl.
-- Fast air (a strong fan) is worked out roughly. A chip or fins standing in it may really be much cooler than shown. The results say
+- Fast air (a strong fan) is worked out roughly. A chip or fins standing in it may really be cooler than shown. The results say
   when the air is that fast.
 - Narrow slots and fins need a fine grid. With a coarse one too much air goes through and parts look cooler than they are. The
   results say so, and a part near its limit is amber then, not green.

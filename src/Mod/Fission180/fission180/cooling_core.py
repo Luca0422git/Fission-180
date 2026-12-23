@@ -365,8 +365,8 @@ _TURBULENT = "Part of the air is turbulent"
 # look cooler than they are; a bar and fins in fast air come out clearly too hot. Only the first is a doubt when a part is judged.
 TURBULENT_DOUBT = 0.10
 FAST_AIR = (
-    "Part of the air is turbulent, which is worked out roughly: a chip or fins standing in fast air may really be much cooler "
-    "than shown (their rise over the room was up to 1.7 times too high in tests), parts elsewhere up to 10 % of their rise warmer."
+    "Part of the air is turbulent, which is worked out roughly: a chip or fins standing in fast air may really be cooler "
+    "than shown, parts elsewhere up to 10 % of their rise over the room warmer."
 )
 
 
