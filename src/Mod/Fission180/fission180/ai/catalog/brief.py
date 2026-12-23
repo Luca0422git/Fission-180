@@ -419,6 +419,9 @@ BRIEF = {
     "to fix.",
     "solve_study": "Solve a study on this computer: seconds for a simple part, minutes for "
     "thousands of faces (study_mesh tells the size first).",
+    "solve_configurations": "Solve a study for every configuration: one table of mass, safety factor, "
+    "stress and movement (or frequency, load factor, temperature), the worst, and the lightest "
+    "that is strong enough.",
     "study_results": "A solved study's numbers: lowest safety factor, largest stress and "
     "displacement with where, reactions; frequencies, load factors or temperatures; the verdict.",
     "delete_study": "Delete a study with everything in it.",

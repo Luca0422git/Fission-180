@@ -172,6 +172,7 @@ WORDS = {
     "SimThermalLoads": "heat, temperature, hot, cold, cooling, convection, radiation, watt",
     "SimConstraints": "fixed, held, support",
     "SimSolve": "run, calculate, start",
+    "SimSolveConfigurations": "which size is strong enough, compare variants, lightest, strength of every size",
     "CamNewSetup": "cnc, milling, machining, toolpath, stock",
     "CamPostProcess": "g-code, gcode, nc file, cnc",
     "CamSimulate": "preview the toolpath, cnc",

@@ -746,6 +746,45 @@ define(
 )
 
 define(
+    "solve_configurations",
+    "Solve configurations",
+    "simulate",
+    "SIMULATION > SETUP > SOLVE > Solve Configurations",
+    "Which size is strong enough: solve a study for every configuration of the design (or those "
+    "named), one after the other, and get one table: each configuration's mass (kg) and the "
+    "study's main numbers (static and thermal stress: lowest safety factor, largest von Mises "
+    "stress MPa, largest displacement mm; modal: lowest frequency Hz; buckling: load factor; "
+    "thermal: hottest and coldest \u00b0C), which one is the worst, which reach the target and the "
+    "lightest of those. A configuration that cannot be built or solved keeps its row with the "
+    "reason. The design is not changed: the active configuration stays the active one, and it "
+    "is not an undo step. The table is kept with the study; solve false reads it again without "
+    "solving and says which rows are out of date. csv: also write it as a CSV file. Needs a design "
+    "with configurations (edit_configurations) and a study that is set up; it takes as long as "
+    "solve_study for each of them. " + STUDY_HELP,
+    schema(
+        {
+            "study": _study(),
+            "configurations": array(string("a configuration's name"), "default: all", min_items=1),
+            "target": number(
+                "what is asked of the part, kept with the study: the least safety factor or load "
+                "factor (default 3), the least frequency in Hz, or the highest temperature in "
+                "\u00b0C, by the study's type"
+            ),
+            "solve": boolean("false: only read the table that is kept", default=True),
+            "csv": string("also write the table to this CSV file (a full path)"),
+            "timeout": positive("stop after this many seconds", default=1800, maximum=36000),
+        }
+    ),
+    writes_files=True,
+    confirm_overwrite=True,
+    title_fn=lambda a: "AI: Solve configurations",
+    examples=[
+        example({"target": 2}, "the newest study, every configuration"),
+        example({"solve": False, "csv": "~/reports/sizes.csv"}, "the kept table as a file"),
+    ],
+)
+
+define(
     "study_results",
     "Study results",
     "simulate",

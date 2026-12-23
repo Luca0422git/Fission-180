@@ -861,6 +861,93 @@ def solve_study(ctx, args):
     return bridge_core.result(text)
 
 
+@action("solve_configurations")
+def solve_configurations(ctx, args):
+    """The study solved for every configuration (simulation_configurations): one table."""
+    import os
+    import time
+
+    from ... import configurations, configurations_core
+    from ... import simulation_configurations as sizes
+    from ... import simulation_configurations_core as sizes_core
+    from .document_actions import _check_overwrite
+
+    study = _study(ctx, args.get("study"))
+    doc = study.Document
+    why = sizes.problem(doc)
+    if why:
+        raise UserError(why)
+    kind, start = _type(study), time.time()
+    path = None
+    if args.get("csv"):
+        path = ctx.full_path(args["csv"])
+        if not path.lower().endswith(".csv"):
+            path += ".csv"
+        folder = os.path.dirname(path)
+        if not os.path.isdir(folder):
+            raise UserError("The folder %s does not exist: make it first, or give another path." % folder)
+        _check_overwrite(ctx, path)  # (before the long part)
+    try:
+        table = configurations.need(doc)
+        chosen = [
+            configurations_core.row_named(table, name)["id"] for name in args.get("configurations") or []
+        ]
+        if "target" in args:
+            sizes.set_target(study, args["target"])
+        asked = sizes.target(study)
+    except (configurations_core.ConfigurationError, ValueError) as exc:
+        raise UserError(str(exc))
+    said = ""
+    if args.get("solve", True):
+        run = sizes.Run(study, chosen or None)
+        state = _wait(run, float(args.get("timeout", 1800)), "solving %s" % study.Label)
+        done = len(run.solved) + len(run.failed)
+        if state == "failed" or not done:
+            raise UserError("Not solved (after %s s): %s" % (_seconds(start), run.message))
+        said = "%s: solved %d of %d configurations in %s s." % (
+            study.Label, len(run.solved), run.count, _seconds(start),
+        )
+        if state == "cancelled":
+            said += " " + run.message
+        rows = sizes.rows(study)
+    else:
+        if not any(r.get("state") for r in sizes.rows(study)):
+            raise UserError(
+                "%s has not been solved for its configurations yet: leave solve out." % study.Label
+            )
+        rows = sizes.check(study)
+        said = "%s, as it was solved for its configurations." % study.Label
+    said = " ".join([said] + sizes.answer(study, rows, asked))
+    if path:
+        try:
+            sizes.write_csv(study, path, rows)
+        except _core().SimulationError as exc:
+            raise UserError(str(exc))
+        said += " Written: %s." % path
+    worst = sizes_core.worst(kind, rows)[None]
+    names = {"stress": "max_stress_mpa", "movement": "max_movement_mm", "safety": "safety_factor",
+             "hz": "lowest_frequency_hz", "factor": "load_factor", "hot": "hottest_c", "cold": "coldest_c"}
+    out = []
+    for row in rows:
+        entry = {"configuration": row["name"], "status": sizes_core.status(row)}
+        if row.get("state") == "done":
+            entry["mass_kg"] = _rounded(row.get("mass"))
+            for key in sizes_core.keys(kind):
+                entry[names[key]] = _rounded((row.get("numbers") or {}).get(key))
+            reached = sizes_core.reaches(kind, row, asked)
+            if reached is not None:
+                entry["good_enough"] = reached
+            entry["worst"] = row["id"] in worst
+        if row.get("state"):
+            entry["out_of_date"] = row.get("fresh") is False
+        out.append(entry)
+    return json_result({"study": study.Label, "type": kind, "target": asked, "configurations": out}, said)
+
+
+def _rounded(value):
+    return None if value is None else float("%.5g" % value)
+
+
 @action("study_results")
 def study_results(ctx, args):
     sim = _sim()

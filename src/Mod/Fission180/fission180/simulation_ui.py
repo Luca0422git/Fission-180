@@ -698,9 +698,14 @@ def active_kind():
 
 
 def refused(command):
-    """Why a SETUP command is not for the active study's type, "" when it is (or no study)."""
+    """Why a SETUP command is not for the active study's type (or for this design), "" when it
+    is (or no study)."""
     from . import simulation_studies_core as rules
 
+    if command == "Fission180_SimSolveConfigurations" and _doc() is not None:
+        from . import simulation_configurations
+
+        return simulation_configurations.problem(_doc())
     kind = active_kind()
     return rules.refuses(kind, command) if kind else ""
 
@@ -1031,6 +1036,19 @@ class SolveCommand(_SetupCommand):
             simulation_solve_dialog.open_solve()
 
 
+class SolveConfigurationsCommand(_SetupCommand):
+    TEXT = "Solve Configurations"
+    TIP = "Solve the active study for every configuration of the design and compare them in a table"
+    ICON = "sim_solve_configurations"
+
+    def run(self):
+        from . import simulation_configurations_ui
+
+        study = require_study()
+        if study is not None:
+            simulation_configurations_ui.open_dialog(study)
+
+
 class GenerateMeshCommand(_SetupCommand):
     TEXT = "Generate Mesh"
     TIP = "Make the mesh now and show it on the model (it is made at solve time otherwise)"
@@ -1093,6 +1111,7 @@ COMMANDS = {
     "Fission180_SimAttributes": AttributesCommand,
     "Fission180_SimPrecheck": PrecheckCommand,
     "Fission180_SimSolve": SolveCommand,
+    "Fission180_SimSolveConfigurations": SolveConfigurationsCommand,
     "Fission180_SimGenerateMesh": GenerateMeshCommand,
     "Fission180_SimJobStatus": JobStatusCommand,
     "Fission180_SimShowMesh": ShowMeshCommand,

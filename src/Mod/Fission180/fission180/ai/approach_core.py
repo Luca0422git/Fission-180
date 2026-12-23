@@ -267,6 +267,8 @@ GOALS = (
     ("will it break, strength, stress, load, force, safety factor, simulation, FEA, natural "
      "frequency, vibration, resonance, buckling, temperature, heat, cooling",
      ("create_study", "add_constraint", "add_load", "solve_study", "study_results")),
+    ("which size is strong enough, compare variants by strength and weight, lightest configuration",
+     ("edit_configurations", "create_study", "solve_configurations")),
     ("CNC, milling, machining, toolpaths, G-code, post process",
      ("cam_setup", "cam_operation", "cam_generate", "cam_simulate", "cam_post")),
     ("parts list, bill of materials, BOM, quantities, CSV",
@@ -460,6 +462,7 @@ COSTS = {
     "mesh_modify": (0.5, 0, 0.3, 0),  # guess
     "convert_mesh": (0.5, 0, 0.7, 0),  # guess: about 6 s for 8,500 triangles
     "solve_study": (5.0, 293.0, 0, 0),  # sim: 112 s at 366 faces, a few s on a plain part
+    "solve_configurations": (20.0, 1200.0, 0, 0),  # guess: solve_study four times
     "precheck_study": (0.3, 3.0, 0, 0),  # guess
     "study_results": (0.3, 2.0, 0, 0),  # guess
     "cam_generate": (0.6, 2.0, 0, 0.4),  # manufacture.md: 3 operations 1.1 s + 0.5 s start

@@ -2006,6 +2006,7 @@ SIM_SOLVE = group(
     [
         item("Pre-check", "Fission180_SimPrecheck", "sim_precheck"),  # owner: sim-ui
         item("Solve", "Fission180_SimSolve", "sim_solve"),  # owner: sim-ui
+        item("Solve Configurations", "Fission180_SimSolveConfigurations", "sim_solve_configurations"),
         item("Generate Mesh", "Fission180_SimGenerateMesh", "sim_mesh"),  # owner: sim-ui
         item("Job Status", "Fission180_SimJobStatus", "sim_job_status"),  # owner: sim-ui
     ],

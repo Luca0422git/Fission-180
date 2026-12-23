@@ -438,6 +438,28 @@ TIPS = {
         ],
         "picture": "sim_solve.png",
     },
+    "Fission180_SimSolveConfigurations": {
+        "summary": "Solve the study for every configuration: which size is strong enough?",
+        "what": (
+            "For a design with configurations (sizes or variants in a table). Solves the study "
+            "for each one you tick and shows them in one table: mass, safety factor, largest "
+            "stress and movement (or the frequency, load factor or temperature, by the study's "
+            "type), and says which ones are good enough and which of those is the lightest."
+        ),
+        "steps": [
+            "Make the configurations first: DESIGN > SOLID > CONFIGURE.",
+            "Set the study up and click Solve Configurations.",
+            "Type what the part must reach, for example a safety factor of 2.",
+            "Tick the configurations and click Solve N Configurations.",
+            "Select a row and click Show to see its coloured results.",
+        ],
+        "tips": [
+            "Your design stays on the configuration it shows, and there is nothing to undo.",
+            "A size that cannot be built or solved keeps its row and says why.",
+            "The table is saved with the design; a row that is no longer true says Out of date.",
+        ],
+        "picture": "sim_solve_configurations.png",
+    },
     "Fission180_SimGenerateMesh": {
         "summary": "Make the mesh now and show it on the model, before solving.",
         "what": (
