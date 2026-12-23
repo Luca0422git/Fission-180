@@ -123,7 +123,7 @@ def cases_only(cases, seed):
                 wrong = "%s: %s: %s" % (name, type(error).__name__, error)
             if wrong:
                 bad += 1
-                print("seed %d: %s: %s" % (number, name, wrong))
+                print("seed %d: %s: %s" % (number, name, wrong), flush=True)
     return bad
 
 

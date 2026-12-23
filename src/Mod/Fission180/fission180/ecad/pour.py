@@ -30,8 +30,13 @@ from . import geom, items, netrules, place, poly
 from .geom import Shape
 
 SAFE = 500  # nm: so much more than asked for is kept (KiCad's own fills do the same)
-OVER = 5_000  # nm: so far a joined piece reaches into the other one
+OVER = 5_000  # nm: so far a spoke reaches into the copper, twice
 _MANY = poly._MANY
+
+
+def _half(zone):
+    """Half the minimum width, a little less, so that what is just as wide as it may be stays."""
+    return max(1, zone.min_width // 2 - 1_000)
 
 
 class Stopped(Exception):
@@ -162,7 +167,7 @@ class _Job:
         area = self.outline(zone)
         if not area:
             return []
-        half = max(1, zone.min_width // 2)
+        half = _half(zone)
         x1, y1, x2, y2 = poly.bounds(area)
         edges = {}
 
@@ -204,13 +209,14 @@ class _Job:
                 cut(geom.polygon(one.shape.grown(by), self.error))
         # copper and holes
         own_pads = []
+        shapes = [geom.area(polygon) for polygon in area]
         for one in self.items.near(layer, bounds, margin):
             same = one.net == zone.net and bool(zone.net)
             if one.kind == "zone" or (same and one.kind != "pad"):
                 continue
             if same:
                 how = connection(zone, one)
-                if how == "solid":
+                if how == "solid" or not any(geom.touches(one.shape, shape) for shape in shapes):
                     continue
                 if how == "thermal":
                     own_pads.append(one)
@@ -226,14 +232,15 @@ class _Job:
             if layer in layers:
                 grown(polygons, half)
         # the zones that come first
-        mine = rank(zone)
+        mine, joined = rank(zone), []
         for other in self.zones:
             if other is zone or layer not in other.layers or rank(other) < mine:
                 continue
+            there = self.filled.get((other.uid, layer), ())
             if other.net == zone.net and zone.net:
-                grown(self.outline(other), half - OVER)
+                if there:
+                    joined.append(there)
             else:
-                there = self.filled.get((other.uid, layer), ())
                 by = max(self.net_rules.clearance(zone.net, other.net), zone.clearance, other.clearance)
                 b = poly.bounds(there)
                 if b and not geom._boxes_apart(b, bounds, by + half):
@@ -267,7 +274,11 @@ class _Job:
             for parts in gaps.values():
                 for polygon in self.spokes(zone, layer, parts, shapes, half):
                     poly._add_polygon(edges, polygon, 1)
-        return poly._made(edges, lambda winding: winding > 0)
+        made = poly._made(edges, lambda winding: winding > 0)
+        for there in joined:  # of the same net: only what the other one leaves
+            if made and not geom._boxes_apart(poly.bounds(made), poly.bounds(there), 0):
+                made = poly.difference(made, there)
+        return made
 
     def clearance(self, zone, one):
         own = netrules.own_clearance(one.thing, one.owner) if one.kind == "pad" else None
@@ -300,7 +311,10 @@ class _Job:
             far += 2 * OVER
             ex, ey = round(x0 + ux * far), round(y0 + uy * far)
             end = Shape(((ex, ey),), half - 1)
-            if not any(geom.touches(end, shape) for shape in thin):
+            if not any(geom.touches(end, shape) for shape in thin) and not any(
+                one.kind == "pad" and one.net == zone.net and one.thing is not pad and one.shape.contains(ex, ey)
+                for one in self.items.near(layer, end.bounds)
+            ):  # neither copper nor the next pad of the net
                 continue
             nx, ny = -uy * width / 2, ux * width / 2
             ring = [(round(x0 + nx), round(y0 + ny)), (round(x0 - nx), round(y0 - ny)),
@@ -343,7 +357,7 @@ class _Job:
         if not blocks and any(all(one.contains(*p) for p in spoke[0]) for one in outline):
             return [spoke]
         left = poly.intersection([spoke], self.outline(zone))
-        left = poly.opened(poly.difference(left, blocks), zone.min_width // 2, self.error)
+        left = poly.opened(poly.difference(left, blocks), _half(zone), self.error)
         return [one for one in left if geom.touches(geom.area(one), Shape((end,), 2 * OVER))]
 
     # ---- islands
