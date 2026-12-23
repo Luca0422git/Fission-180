@@ -54,13 +54,13 @@ NAMES = {
     "rotation": "Rotation",
     "brightness": "Brightness",
     "background": "Background",
-    "color": "Colour",
+    "color": "Color",
     "ground": "Ground Plane",
     "reflections": "Reflections",
     "camera": "Camera",
     "focal_length": "Focal Length",
     "exposure": "Exposure",
-    "shape": "Picture Shape",
+    "shape": "Aspect Ratio",
 }
 
 # (key, name, light paths per pixel, tip)
@@ -69,6 +69,7 @@ QUALITIES = (
     ("standard", "Standard", 160, "Good for most pictures"),
     ("final", "Final", 640, "The cleanest: glass and small lamps without specks"),
 )
+PREVIEW_SAMPLES = 24  # the Scene Settings dialog's little picture
 MIN_PIXELS, MAX_PIXELS, MAX_AREA = 16, 8000, 40000000
 FILM = 24.0  # mm: the shorter side of the camera's picture
 
@@ -78,6 +79,8 @@ class RenderError(ValueError):
 
 
 def samples(quality):
+    if quality == "preview":
+        return PREVIEW_SAMPLES
     for key, _name, count, _tip in QUALITIES:
         if key == quality:
             return count
@@ -139,14 +142,14 @@ def _color(value):
     if isinstance(value, str):
         text = value.strip().lstrip("#")
         if not re.fullmatch(r"[0-9a-fA-F]{6}", text):
-            raise RenderError("A colour is written #rrggbb, for example #ffffff for white.")
+            raise RenderError("A color is written #rrggbb, for example #ffffff for white.")
         return [int(text[i : i + 2], 16) / 255.0 for i in (0, 2, 4)]
     try:
         out = [float(c) for c in value]
     except (TypeError, ValueError):
         out = []
     if len(out) != 3 or not all(0.0 <= c <= 1.0 for c in out):
-        raise RenderError("A colour is three numbers from 0 to 1 (red, green, blue), or #rrggbb.")
+        raise RenderError("A color is three numbers from 0 to 1 (red, green, blue), or #rrggbb.")
     return out
 
 
@@ -289,6 +292,14 @@ class Camera:
         away = seen / 2.0 / math.tan(angle / 2.0)
         place = self.position + self.forward * (self.depth(middle) - away)
         return Camera("perspective", place, self.forward, self.up, angle)
+
+    def zoomed(self, factor, middle):
+        """The same view, the design's middle `factor` times as big."""
+        if self.kind == "orthographic":
+            return Camera(self.kind, self.position, self.forward, self.up, self.extent / factor)
+        away = self.depth(middle)
+        place = self.position + self.forward * (away - away / factor)
+        return Camera(self.kind, place, self.forward, self.up, self.extent)
 
     def outside(self, middle, reach):
         """An orthographic camera moved back until the whole design is in front of it (what it
@@ -507,7 +518,7 @@ class Scene:
             'use_denoise="%s" denoiser_type="openimagedenoise" denoise_use_gpu="false" />'
             % (
                 int(seed),
-                "0.02" if quality == "draft" else ("0.01" if quality == "standard" else "0.004"),
+                "0.02" if quality in ("draft", "preview") else ("0.01" if quality == "standard" else "0.004"),
                 "true" if denoise else "false",
             )
         )

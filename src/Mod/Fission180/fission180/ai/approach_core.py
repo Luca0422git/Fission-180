@@ -23,7 +23,7 @@ plan(request, facts, target, tools) answers:
 
 facts (what the action read from the open design; every key optional):
   {"design": bool, "name": str, "units": "mm" | "in", "workspace": "design" | "simulation" |
-   "manufacture" | "animation" | "drawing" | "flat_pattern", "gui": bool,
+   "manufacture" | "animation" | "render" | "drawing" | "flat_pattern", "gui": bool,
    "meshes": [{"id", "label", "triangles", "closed": bool | None}],
    "solids": [{"id", "label", "faces", "steps": features in its timeline, "base": "features" |
                "import" | "mesh" | "empty", "sheet_metal": bool, "thin": bool,
@@ -51,6 +51,7 @@ WORKSPACES = (
     ("simulation", "SIMULATION", "Static Stress studies: SETUP and RESULTS"),
     ("manufacture", "MANUFACTURE", "milling: setups, 2D / 3D / drilling operations, posts"),
     ("animation", "ANIMATION", "storyboards, explode, transforms, callouts, video"),
+    ("render", "RENDER", "photo-like pictures: light, background, camera"),
     ("drawing", "DRAWING", "drawings of the design: views, dimensions, tables, PDF / DXF"),
     ("view", "VIEW", "nothing but the visible bodies, full screen on black (see-through XR glasses)"),
 )
@@ -85,6 +86,7 @@ CATEGORY_WORKSPACE = {
     "simulate": "simulation",
     "manufacture": "manufacture",
     "animation": "animation",
+    "render": "render",
 }
 # The design workspace's ribbon tabs (show_workspace's tab), as ribbon_config.TABS names them.
 DESIGN_TABS = ("solid", "surface", "mesh", "sheet_metal", "plastic", "utilities")
@@ -283,6 +285,8 @@ GOALS = (
                                                         "drawing_sheet")),
     ("technical drawing, 2D drawing, dimensions on paper, PDF, title block, parts list",
      ("create_drawing", "add_drawing_view", "add_drawing_dimension", "export_drawing")),
+    ("a photo-like picture, photorealistic render, product picture, for the web or a brochure",
+     ("render_picture", "scene_settings", "appearance")),
     ("animation, exploded view, assembly instructions video, storyboard",
      ("anim_storyboard", "anim_explode", "anim_publish_video")),
     ("assembly, joints, hinge, slider, make parts move together, components",
@@ -461,6 +465,7 @@ COSTS = {
     "cam_simulate": (1.0, 3.0, 0, 0.5),  # guess
     "cam_post": (0.3, 0, 0, 0.1),  # runner
     "anim_publish_video": (2.0, 0, 0, 1.0),  # guess: about a second per second of video
+    "render_picture": (20.0, 2.0, 0.005, 0),  # RENDER_COST
     "add_drawing_view": (0.5, 3.0, 0, 0),  # guess: TechDraw's projection is linear in edges
     "export_drawing": (0.5, 1.0, 0, 0),  # runner, guess per face
     "check_print": (1.0, 8.0, 0, 0),

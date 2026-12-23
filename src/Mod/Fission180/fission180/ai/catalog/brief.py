@@ -522,6 +522,11 @@ BRIEF = {
     "window.",
     "anim_view": "Record a camera move that ends at `at` seconds.",
     "anim_action": "Change actions of a storyboard: start, end, shift or delete.",
+    # -- render -------------------------------------------------------------------------------
+    "scene_settings": "Read or change the light, background, floor and camera of the design's "
+    "photo-like pictures. No arguments: read.",
+    "render_picture": "Make a photo-like picture (PNG) of the visible bodies: seconds (draft) to "
+    "minutes. Set appearances and scene_settings first. To check your own work use render.",
     # -- form ---------------------------------------------------------------------------------
     "create_form": "Make a free, smooth shape by pushing and pulling (Create Form, T-spline-like): "
     "mouse, handle, bottle, seat. Closed: a solid; open: a surface body. Flat, round or straight parts: "

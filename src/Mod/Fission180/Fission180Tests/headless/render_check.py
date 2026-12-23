@@ -1,0 +1,547 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Pictures of the RENDER workspace measured, not looked at (fission180/render.py with the real
+renderer), without a window:
+
+    FISSION180_RENDERER=<folder of the renderer> \\
+    freecadcmd -c "from Fission180Tests.headless import render_check as c; c.main()"
+
+  light     a matt ball of a known grey under an even light of 1 is as bright as physics says, all
+            over; one stop more exposure doubles it; half the brightness halves it
+  place     a ball and a turned block cover the pixels that a drawing by hand says they cover,
+            orthographic and perspective; so do parts in components moved and turned
+  colour    red is red, and the other colours too: solids, a mesh body, a form body, a face with its
+            own appearance; a hidden body and one in a hidden component are not there
+  glass     a red ball is seen through a glass plate, not through a painted one
+  metal     chrome shows what is around it, a painted block shows its own colour
+  ground    the floor is darker where the design shades it, the transparent picture has the shadow
+  same      the same scene twice: the same picture, byte for byte
+  stop      stopped in the middle: no file, no program, no temporary folder, and the file that was
+            there before is untouched
+  big       a mesh body of a million triangles
+  inches    a design in inches gives the same picture
+  settings  saved, opened again, undone; what is refused, and with which words
+
+Prints "[Fission 180] render check ok|BAD <what>" and "[Fission 180] render check done <n>"; without a
+renderer "[Fission 180] render check skipped: <why>"."""
+
+import os
+import sys
+import tempfile
+import time
+
+import FreeCAD as App
+
+V = App.Vector
+_count = [0]
+OUT = os.environ.get("FISSION180_RENDER_OUT")  # a folder: the pictures stay there to be looked at
+
+
+def say(ok, what, detail=""):
+    _count[0] += 1
+    print(
+        "[Fission 180] render check %s %s%s" % ("ok" if ok else "BAD", what, " (%s)" % (detail,) if detail != "" else ""),
+        flush=True,
+    )
+
+
+def _folder():
+    if OUT:
+        os.makedirs(OUT, exist_ok=True)
+        return OUT
+    if not _KEPT:
+        _KEPT.append(tempfile.mkdtemp(prefix="fission180-render-check-"))
+    return _KEPT[0]
+
+
+_KEPT = []
+
+
+# -- designs -----------------------------------------------------------------------------------------
+def design(name="RenderCheck"):
+    doc = App.newDocument(name)
+    doc.UndoMode = 1
+    return doc
+
+
+def solid(doc, kind, sizes, at=(0, 0, 0), color=None, comp=None, shine=0.0, clear=0.0, turn=None):
+    """A body with one primitive in it, with a look of that colour."""
+    from fission180 import appearance, components
+
+    body = components.new_body_in(doc, comp, None)
+    step = body.newObject("PartDesign::Additive" + kind, kind)
+    for key, value in sizes.items():
+        setattr(step, key, value)
+    body.Placement.Base = V(*at)
+    if turn is not None:
+        body.Placement.Rotation = App.Rotation(*turn)
+    doc.recompute()
+    if color is not None:
+        appearance.set_body(body, appearance.custom(color, shine, clear))
+    return body
+
+
+def block(doc, size, **how):
+    return solid(doc, "Box", dict(zip(("Length", "Width", "Height"), size)), **how)
+
+
+def ball(doc, radius, **how):
+    return solid(doc, "Sphere", {"Radius": radius}, **how)
+
+
+def picture(doc, name, scene=None, size=(240, 180), camera=None, quality="draft", transparent=False, view="iso",
+            kind="orthographic", **more):
+    """The picture's pixels (h x w x 3 or 4, 0..255), read back from its file."""
+    from fission180 import render
+
+    if camera is None:
+        camera = render.standard_camera(*render.box_of(render.visible(doc)), view=view, kind=kind, shape=size)
+    path = os.path.join(_folder(), name + ".png")
+    options = {"path": path, "width": size[0], "height": size[1], "camera": camera, "quality": quality}
+    options.update(transparent=transparent, scene=dict(render.scene_settings(doc), **(scene or {})), **more)
+    job = render.Job(doc, options)
+    state = job.wait(600.0)
+    if state != "done":
+        say(False, name, job.message)
+        return None, camera
+    return read(path), camera
+
+
+def read(path):
+    """The file as Qt reads it: another reader than the writer's own."""
+    import numpy as np
+    from PySide import QtGui
+
+    image = QtGui.QImage(path)
+    alpha = image.hasAlphaChannel()
+    image = image.convertToFormat(QtGui.QImage.Format_RGBA8888)
+    data = np.frombuffer(bytes(image.constBits()), dtype=np.uint8).reshape(image.height(), image.width(), 4)
+    return data if alpha else data[..., :3]
+
+
+def linear(values):
+    import numpy as np
+
+    from fission180 import render_images as images
+
+    return images.to_linear(np.asarray(values, dtype=np.float64) / 255.0)
+
+
+EVEN = {"environment": "even", "background": "environment", "ground": False}
+
+
+# -- the checks ----------------------------------------------------------------------------------------
+def light():
+    import numpy as np
+
+    from fission180 import render_core as core
+
+    doc = design()
+    grey = 0.5  # as the screen shows it: 0.2140 of the light
+    ball(doc, 20.0, color=(grey, grey, grey))
+    albedo = float(linear(grey * 255.0))
+    # a matt plastic: what the surface itself throws back (4 to 9 % at ior 1.5, more at the rim)
+    # and, of the rest, the colour's share
+    low, high = albedo, albedo + (1.0 - albedo) * 0.10
+    pixels, _camera = picture(doc, "light", EVEN)
+    middle = float(linear(pixels[80:100, 110:130]).mean())
+    say(low < middle < high, "the matt ball's brightness", "%.4f, between %.4f and %.4f" % (middle, low, high))
+    side = float(linear(pixels[80:100, 60:70]).mean())
+    say(abs(side - middle) < 0.02, "as bright at its side", "%.4f and %.4f" % (side, middle))
+    say(abs(float(linear(pixels[2:8, 2:8]).mean()) - 1.0) < 0.12, "the light itself is white", pixels[4, 4])
+    brighter, _camera = picture(doc, "light_exposure", dict(EVEN, exposure=1.0))
+    got = float(linear(brighter[80:100, 110:130]).mean()) / middle
+    say(abs(got - 2.0) < 0.05, "one stop is twice the light", "%.3f times" % got)
+    darker, _camera = picture(doc, "light_half", dict(EVEN, brightness=50.0))
+    got = float(linear(darker[80:100, 110:130]).mean()) / middle
+    say(abs(got - 0.5) < 0.02, "half the brightness is half the light", "%.3f times" % got)
+    App.closeDocument(doc.Name)
+    # colour strengths come out in proportion: the three channels of one ball
+    doc = design()
+    color = (0.8, 0.5, 0.3)
+    ball(doc, 20.0, color=color)
+    pixels, _camera = picture(doc, "light_channels", EVEN)
+    got = linear(pixels[80:100, 110:130]).reshape(-1, 3).mean(axis=0)
+    want = linear(np.array(color) * 255.0)
+    extra = (got - want) / (1.0 - want)
+    say(extra.max() - extra.min() < 0.015 and 0 < extra.min() and extra.max() < 0.1,
+        "each channel is the colour's own", [round(float(c), 4) for c in got])
+    say(core.samples("draft") < core.samples("final"), "final takes more light paths than draft")
+    App.closeDocument(doc.Name)
+
+
+def _inside(points, shape):
+    """Which pixels' middles lie in the convex outline of these points (h x w)."""
+    import numpy as np
+
+    h, w = shape
+    p = np.unique(np.asarray(points, dtype=np.float64), axis=0)
+    order = p[np.lexsort((p[:, 1], p[:, 0]))]
+
+    def chain(rows):
+        out = []
+        for q in rows:
+            while len(out) > 1 and np.cross(out[-1] - out[-2], q - out[-2]) <= 0:
+                out.pop()
+            out.append(q)
+        return out[:-1]
+
+    hull = np.array(chain(order) + chain(order[::-1]))
+    y, x = np.mgrid[0:h, 0:w] + 0.5
+    inside = np.ones((h, w), dtype=bool)
+    for a, b in zip(hull, np.roll(hull, -1, axis=0)):
+        inside &= (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0]) >= 0
+    return inside
+
+
+def _corners(body):
+    from fission180 import bodies
+
+    return [tuple(v.Point) for v in bodies.global_shape(body).Vertexes]
+
+
+def _overlap(a, b):
+    return float((a & b).sum()) / float((a | b).sum())
+
+
+def place():
+    import numpy as np
+
+    size = (480, 360)
+    for kind in ("orthographic", "perspective"):
+        doc = design()
+        ball(doc, 20.0, color=(0.2, 0.4, 0.8))
+        pixels, camera = picture(doc, "ball_" + kind, dict(EVEN), size, transparent=True, kind=kind, view="front")
+        seen = pixels[..., 3] / 255.0
+        count = float(seen.sum())
+        if kind == "orthographic":
+            radius = 20.0 * min(size) / camera.extent
+            want = np.pi * radius ** 2
+        else:  # (a ball seen from close shows a little less than half of itself)
+            away = float(np.linalg.norm(camera.position))
+            angle = np.arcsin(20.0 / away)
+            radius = np.tan(angle) / np.tan(camera.extent / 2.0) * min(size) / 2.0
+            want = np.pi * radius ** 2
+        say(abs(count / want - 1.0) < 0.005, "the ball's area, " + kind, "%.0f of %.0f pixels" % (count, want))
+        y, x = np.mgrid[0 : size[1], 0 : size[0]] + 0.5
+        middle = (float((x * seen).sum()) / count, float((y * seen).sum()) / count)
+        say(abs(middle[0] - size[0] / 2) < 0.3 and abs(middle[1] - size[1] / 2) < 0.3,
+            "the ball's place, " + kind, "%.2f, %.2f" % middle)
+        App.closeDocument(doc.Name)
+        doc = design()
+        body = block(doc, (40, 25, 15), at=(7, -3, 11), color=(0.8, 0.4, 0.2), turn=(V(1, 2, 3), 40))
+        pixels, camera = picture(doc, "block_" + kind, dict(EVEN), size, transparent=True, kind=kind)
+        want = _inside(camera.project(_corners(body), *size), (size[1], size[0]))
+        got = _overlap(pixels[..., 3] > 127, want)
+        say(got > 0.99, "a turned block's outline, " + kind, "%.4f of it" % got)
+        App.closeDocument(doc.Name)
+
+
+def _color_at(pixels, camera, point, size):
+    x, y = camera.project([point], *size)[0]
+    here = pixels[int(y) - 2 : int(y) + 3, int(x) - 2 : int(x) + 3]
+    return here.reshape(-1, here.shape[-1]).mean(axis=0)
+
+
+def _is(got, want):
+    """The colour's kind: its strong channels are strong, its weak ones weak."""
+    strong = [float(g) for g, w in zip(got, want) if w > 0.5]
+    weak = [float(g) for g, w in zip(got, want) if w <= 0.5]
+    return min(strong) > 1.6 * max(weak + [1.0]) if weak else min(strong) > 150
+
+
+RED, GREEN, BLUE, YELLOW, CYAN = (0.85, 0.1, 0.1), (0.1, 0.7, 0.15), (0.1, 0.2, 0.85), (0.9, 0.8, 0.1), (0.1, 0.8, 0.8)
+
+
+def colour():
+    import Mesh
+
+    from fission180 import appearance, bodies, components, form, form_cage
+
+    doc = design()
+    size = (480, 360)
+    red = block(doc, (10, 10, 10), color=RED)
+    outer = components.new_component(doc, "Outer")
+    outer.Placement = App.Placement(V(40, 0, 0), App.Rotation(V(0, 0, 1), 90))
+    inner = components.new_component(doc, "Inner", outer)
+    inner.Placement = App.Placement(V(0, 20, 0), App.Rotation(V(1, 0, 0), 90))
+    moved = block(doc, (10, 10, 10), at=(3, 0, 0), color=GREEN, comp=inner)
+    gone = block(doc, (10, 10, 10), at=(20, 40, 0), color=YELLOW)
+    bodies.set_shown(gone, False)
+    dark = components.new_component(doc, "Hidden")
+    in_dark = block(doc, (10, 10, 10), at=(-20, 40, 0), color=YELLOW, comp=dark)
+    bodies.set_shown(dark, False)
+    mesh = doc.addObject("Mesh::Feature", "MeshBody")
+    mesh.Mesh = Mesh.createBox(10, 10, 10)
+    mesh.Placement.Base = V(60, 30, 5)
+    if mesh.ViewObject is not None:
+        mesh.ViewObject.ShapeColor = CYAN
+    two = block(doc, (10, 10, 10), at=(0, 40, 0), color=BLUE)
+    step = two.Tip
+    top = [n for n in range(1, 7) if step.Shape.Faces[n - 1].CenterOfMass.z > 9.9][0]
+    appearance.set_faces(two, step, ["Face%d" % top], appearance.custom(RED, 0.0))
+    form.make(doc, [("Form", None, form_cage.box(12, 12, 12, (2, 2, 2)))])
+    doc.recompute()
+    lump = [b for b in bodies.present_bodies(doc) if any("Cage" in o.PropertiesList for o in b.Group)][0]
+    lump.Placement.Base = V(60, 0, 0)
+    appearance.set_body(lump, appearance.custom(YELLOW, 0.0))
+    doc.recompute()
+    pixels, camera = picture(doc, "colours", dict(EVEN), size, transparent=True)
+
+    def top_of(body):
+        box = bodies.global_box(body)
+        return (box.Center.x, box.Center.y, box.ZMax)
+
+    for what, body, want in (
+        ("a red block", red, RED),
+        ("a green block in a component in a component, both moved and turned", moved, GREEN),
+        ("the red top of a blue block", two, RED),
+        ("a form body", lump, YELLOW),
+    ):
+        got = _color_at(pixels, camera, top_of(body), size)
+        say(got[3] > 250 and _is(got[:3], want), "%s is that colour" % what, [int(c) for c in got])
+    box = bodies.global_box(two)
+    got = _color_at(pixels, camera, (box.Center.x, box.YMin, box.Center.z), size)
+    say(_is(got[:3], BLUE), "the blue block's side is blue", [int(c) for c in got])
+    got = _color_at(pixels, camera, (60, 30, 10), size)
+    say(got[3] > 250, "the mesh body is there", [int(c) for c in got])
+    for what, body in (("a hidden body", gone), ("a body in a hidden component", in_dark)):
+        got = _color_at(pixels, camera, top_of(body), size)
+        say(got[3] < 5, "%s is not there" % what, [int(c) for c in got])
+    App.closeDocument(doc.Name)
+
+
+def glass():
+    from fission180 import appearance
+
+    seen = {}
+    for what in ("glass", "paint"):
+        doc = design()
+        ball(doc, 8.0, color=RED, at=(0, 20, 0))
+        plate = block(doc, (40, 3, 40), at=(-20, -10, -20), color=(0.8, 0.8, 0.8))
+        if what == "glass":
+            appearance.set_body(plate, appearance.find("glass_clear") or _clear_glass())
+        pixels, _camera = picture(doc, "through_" + what, dict(EVEN), view="front", quality="standard")
+        seen[what] = [float(c) for c in pixels[85:95, 115:125].reshape(-1, 3).mean(axis=0)]
+        App.closeDocument(doc.Name)
+    say(seen["glass"][0] > 2.0 * seen["glass"][1], "red is seen through glass", [int(c) for c in seen["glass"]])
+    say(seen["paint"][0] < 1.1 * seen["paint"][1], "and not through paint", [int(c) for c in seen["paint"]])
+
+
+def _clear_glass():
+    from fission180 import appearance
+
+    for look in appearance.library():
+        if look.get("group") == "Glass":
+            return look
+    return None
+
+
+def metal():
+    import numpy as np
+
+    from fission180 import appearance
+
+    looks = {look["key"]: look for look in appearance.library()}
+    chrome = looks.get("chrome") or [l for l in looks.values() if "hrome" in l.get("label", l["key"])][0]
+    spread = {}
+    for what in ("chrome", "paint"):
+        doc = design()
+        body = ball(doc, 20.0, color=(0.75, 0.75, 0.75))
+        if what == "chrome":
+            appearance.set_body(body, chrome)
+        pixels, _camera = picture(doc, "metal_" + what, {"environment": "studio", "ground": False}, transparent=True)
+        inside = pixels[60:120, 90:150, :3].astype(float).mean(axis=2)
+        spread[what] = float(np.percentile(inside, 95) - np.percentile(inside, 5))
+        App.closeDocument(doc.Name)
+    say(spread["chrome"] > 1.5 * spread["paint"], "chrome mirrors the lamps",
+        "light and dark differ by %.0f, on paint by %.0f" % (spread["chrome"], spread["paint"]))
+
+
+def ground():
+    doc = design()
+    block(doc, (20, 20, 20), color=(0.7, 0.7, 0.7))
+    size = (320, 240)
+    scene = {"environment": "day", "ground": True, "background": "color", "color": [1.0, 1.0, 1.0]}
+    lit, camera = picture(doc, "ground", scene, size)
+    far = lit[4:10, 4:10].astype(float).mean()
+    darkest = lit[200:].astype(float).min(), lit[:, :40].astype(float).min(), lit[:, -40:].astype(float).min()
+    say(far > 250 and min(darkest) < 200, "the shadow on the floor", "white %.0f, shadow %.0f" % (far, min(darkest)))
+    clear, _camera = picture(doc, "ground_transparent", scene, size, camera=camera, transparent=True)
+    alpha = clear[..., 3]
+    half = ((alpha > 25) & (alpha < 230)).mean()
+    say(alpha[4, 4] < 5 and half > 0.01, "a transparent picture keeps the shadow", "%.1f %% half open" % (100 * half))
+    none, _camera = picture(doc, "ground_none", dict(scene, ground=False), size, camera=camera, transparent=True)
+    say(((none[..., 3] > 25) & (none[..., 3] < 230)).mean() < 0.01, "no floor, no shadow")
+    App.closeDocument(doc.Name)
+
+
+def same():
+    doc = design()
+    block(doc, (20, 30, 10), color=(0.3, 0.5, 0.8), shine=0.7)
+    ball(doc, 9.0, color=(0.9, 0.9, 0.9), at=(20, 0, 9), shine=0.9)
+    made = [picture(doc, "same_%d" % n, {"environment": "studio"}, quality="draft")[0] for n in (1, 2)]
+    worst = int(abs(made[0].astype(int) - made[1].astype(int)).max())
+    say(worst == 0, "the same scene twice", "the largest difference is %d of 255" % worst)
+    App.closeDocument(doc.Name)
+
+
+def _runs(pid):
+    try:
+        os.kill(pid, 0)
+        with open("/proc/%d/stat" % pid) as handle:
+            return handle.read().split(")")[-1].split()[0] != "Z"
+    except OSError:
+        return False
+
+
+def stop():
+    from fission180 import render
+
+    doc = design()
+    ball(doc, 20.0, color=(0.6, 0.6, 0.6), shine=0.8)
+    folder = tempfile.mkdtemp(prefix="fission180-render-stop-")
+    path = os.path.join(folder, "stopped.png")
+    camera = render.standard_camera(*render.box_of(render.visible(doc)))
+    options = {"path": path, "width": 1600, "height": 1200, "quality": "final", "camera": camera}
+    job = render.Job(doc, options)
+    while not job.poll() and job.done <= 0.0 and job.elapsed < 120:
+        time.sleep(0.02)
+    process, inside = job._process, job.folder
+    pid = process.pid if process is not None else None
+    say(pid is not None and _runs(pid) and 0.0 < job.done < 1.0, "it was in the middle", "%.0f %%" % (100 * job.done))
+    asked = time.time()
+    job.cancel()
+    job.wait(20.0)
+    say(job.state == "cancelled", "it says it was stopped", job.message)
+    say(time.time() - asked < 2.0, "at once", "%.2f s" % (time.time() - asked))
+    say(os.listdir(folder) == [] and not os.path.exists(inside), "no file is left", os.listdir(folder))
+    say(pid is not None and not _runs(pid), "no program is left")
+    with open(path, "w") as handle:
+        handle.write("mine")
+    job = render.Job(doc, dict(options, quality="draft"))
+    while not job.poll() and job.stage != "render" and job.elapsed < 120:
+        time.sleep(0.02)
+    job.cancel()
+    job.wait(20.0)
+    with open(path) as handle:
+        say(handle.read() == "mine", "the file from before is untouched")
+    render._LIVE.clear() if not render._LIVE else say(False, "a job is still listed", len(render._LIVE))
+    os.remove(path)
+    os.rmdir(folder)
+    App.closeDocument(doc.Name)
+
+
+def big():
+    import Mesh
+
+    doc = design()
+    mesh = doc.addObject("Mesh::Feature", "Big")
+    mesh.Mesh = Mesh.createSphere(50.0, 1000)
+    count = mesh.Mesh.CountFacets
+    began = time.time()
+    pixels, camera = picture(doc, "big", dict(EVEN), (480, 360), transparent=True, view="front")
+    took = time.time() - began
+    if pixels is not None:
+        want = 3.14159265 * (50.0 * 360 / camera.extent) ** 2
+        got = float((pixels[..., 3] / 255.0).sum())
+        say(count > 900000 and abs(got / want - 1) < 0.01, "a big mesh body",
+            "%d triangles in %.0f s, %.0f of %.0f pixels" % (count, took, got, want))
+    App.closeDocument(doc.Name)
+
+
+def inches():
+    from fission180 import design_units
+
+    made = []
+    for schema in (0, 3):  # mm, inches
+        doc = design()
+        design_units.set_units(doc, schema)
+        block(doc, (25.4, 50.8, 12.7), color=(0.3, 0.5, 0.8))
+        made.append(picture(doc, "units_%d" % schema, {"environment": "studio"})[0])
+        App.closeDocument(doc.Name)
+    App.Units.setSchema(0)
+    say((made[0] == made[1]).all(), "a design in inches gives the same picture")
+
+
+def settings():
+    from fission180 import render
+
+    doc = design()
+    say(render.store(doc) is None, "a design without settings has no object for them")
+    say(render.scene_settings(doc) == render.core.settings(), "it has the defaults")
+    render.change_scene(doc, {"environment": "day", "focal_length": 85, "color": "#102030"})
+    say(doc.UndoNames[:1] == ["Scene Settings"], "one undo step", doc.UndoNames)
+    path = os.path.join(tempfile.mkdtemp(prefix="fission180-render-save-"), "scene.FCStd")
+    doc.saveAs(path)
+    App.closeDocument(doc.Name)
+    doc = App.openDocument(path)
+    got = render.scene_settings(doc)
+    say(got["environment"] == "day" and got["focal_length"] == 85 and abs(got["color"][2] - 0x30 / 255.0) < 1e-6,
+        "saved and opened again", got["environment"])
+    doc.UndoMode = 1
+    render.change_scene(doc, {"environment": "dark"})
+    doc.undo()
+    say(render.scene_settings(doc)["environment"] == "day", "undone")
+    doc.redo()
+    say(render.scene_settings(doc)["environment"] == "dark", "and redone")
+    steps = len(doc.UndoNames)
+    for changes, words in (
+        ({"focal_length": 5}, "Focal Length is between 10 and 500"),
+        ({"environment": "moon"}, "Environment is one of"),
+        ({"color": "white"}, "#rrggbb"),
+        ({"sun": 1}, "no scene setting called sun"),
+    ):
+        try:
+            render.change_scene(doc, changes)
+            said = "nothing"
+        except render.RenderError as exc:
+            said = str(exc)
+        say(words in said, "%s is refused" % changes, said)
+    say(len(doc.UndoNames) == steps, "and nothing was changed")
+    for options, words in (
+        ({"width": 9000, "height": 100}, "16 to 8000"),
+        ({"path": "/nowhere/at/all.png"}, "does not exist"),
+        ({}, "nothing to render"),
+    ):
+        whole = {"path": os.path.join(_folder(), "never.png"), "width": 100, "height": 100}
+        whole.update(options)
+        try:
+            render.Job(doc, whole)
+            said = "nothing"
+        except render.RenderError as exc:
+            said = str(exc)
+        say(words in said, "%s is refused" % (options or "an empty design"), said)
+    App.closeDocument(doc.Name)
+    os.remove(path)
+    os.rmdir(os.path.dirname(path))
+
+
+CHECKS = (light, place, colour, glass, metal, ground, same, stop, big, inches, settings)
+
+
+def main(names=None):
+    import shutil
+    import traceback
+
+    from fission180 import render
+
+    reason = render.problem()
+    if reason:
+        print("[Fission 180] render check skipped: %s" % reason, flush=True)
+        return
+    names = names or os.environ.get("FISSION180_RENDER_CHECKS", "").split()
+    for check in CHECKS:
+        if names and check.__name__ not in names:
+            continue
+        began = time.time()
+        try:
+            check()
+        except Exception:
+            say(False, check.__name__, traceback.format_exc())
+        for name in list(App.listDocuments()):
+            App.closeDocument(name)
+        print("[Fission 180] render check %s took %.1f s" % (check.__name__, time.time() - began), flush=True)
+    if _KEPT:
+        shutil.rmtree(_KEPT[0], ignore_errors=True)
+    print("[Fission 180] render check done %d" % _count[0], flush=True)
+    sys.stdout.flush()

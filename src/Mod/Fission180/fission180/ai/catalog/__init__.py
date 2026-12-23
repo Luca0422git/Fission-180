@@ -50,6 +50,7 @@ from . import plastic_tools  # noqa: F401  (the PLASTIC tab)
 from . import manufacture_tools  # noqa: F401  (the MANUFACTURE workspace, wave 7)
 from . import wire  # noqa: F401  (what is sent of a tool: the short copy)
 from . import animation_tools  # noqa: F401  (the ANIMATION workspace, wave 7)
+from . import render_tools  # noqa: F401  (the RENDER workspace, track F)
 
 # wave 8, ai-workspaces
 from . import make_tools  # noqa: F401,E402  (UTILITIES > MAKE: 3D Print, Export Everything)

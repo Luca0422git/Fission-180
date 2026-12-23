@@ -2627,6 +2627,56 @@ ANIM_MARKING_LIST = [
     item("Reset Orbit Center", "Fission180_ResetOrbitCenter", "orbit_center"),
 ]
 
+# -- RENDER workspace (track F: photo-like pictures, docs/fission180/render.md) -------------------
+# Fusion's RENDER toolbar: SETUP, RENDER (its IN-CANVAS RENDER is not here: the Scene Settings
+# dialog has a small live picture instead). owner: render_ui.py; the tab is added to TABS here,
+# in a block of its own.
+RENDER_SETUP = group(
+    "rnd_setup",
+    "SETUP",
+    ["Appearance", "Scene Settings"],
+    [
+        item("Appearance", ("Fission180_Appearance", "Std_SetAppearance"), "appearance", "A"),
+        item("Scene Settings", "Fission180_RenderScene", "render_scene"),
+        item("Decal", "Fission180_Decal", "decal", note="A picture on a face, flat or curved."),
+        _same(SOLID_MODIFY, "Texture Map Controls"),
+    ],
+)
+RENDER_RENDER = group(
+    "rnd_render",
+    "RENDER",
+    ["Render"],
+    [
+        item("Render", "Fission180_RenderPicture", "render_picture"),
+    ],
+)
+TABS.append(
+    {
+        "id": "rnd_render",
+        "title": "RENDER",
+        "contextual": True,
+        "groups": [RENDER_SETUP, RENDER_RENDER, SELECT],
+    }
+)
+# The right-click marking menu in the RENDER workspace (render_ui.open_marking_menu)
+RENDER_MARKING_MENU = [
+    item("Repeat", "__repeat__", "compute"),
+    item("Render", "Fission180_RenderPicture", "render_picture"),
+    item("Scene Settings", "Fission180_RenderScene", "render_scene"),
+    item("Undo", "Std_Undo", "qa_undo", "Ctrl+Z"),
+    item("Appearance", ("Fission180_Appearance", "Std_SetAppearance"), "appearance", "A"),
+    item("Decal", "Fission180_Decal", "decal"),
+    item("Look At", ("Fission180_LookAt", "Std_AlignToSelection"), "nav_lookat"),
+    item("Fit", "Std_ViewFitAll", "nav_fit", "F6"),
+]
+RENDER_MARKING_LIST = [
+    item("Redo", "Std_Redo", "qa_redo", "Ctrl+Y"),
+    _same(SOLID_MODIFY, "Texture Map Controls"),
+    SEP,
+    item("Set Orbit Center", "Fission180_SetOrbitCenter", "orbit_center"),
+    item("Reset Orbit Center", "Fission180_ResetOrbitCenter", "orbit_center"),
+]
+
 # Fusion's File menu (the application menu), in its order; cloud-only entries (upload,
 # share, recover documents) are left out. Shown first by the quick-access Menu button,
 # above FreeCAD's own menus (ribbon_ui).

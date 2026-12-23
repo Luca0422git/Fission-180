@@ -311,6 +311,9 @@ def info_for(entry):
 
     tip = tips.for_entry(entry)  # (a greyed command shows its tooltip too, as in Fusion)
     note = entry.get("note") or ""
+    from . import search_core
+
+    note = search_core.why_never(tips.command_id(entry)) or note  # (greyed on this computer: why)
     if not ribbon_ui.resolve(entry.get("command"), _available()):
         note = note or "Not available in Fission 180 yet"
     return {

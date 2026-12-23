@@ -192,12 +192,15 @@ def camera_of_view(view):
 
 
 def standard_camera(low, high, view="iso", kind="orthographic", shape=(4, 3)):
-    """A camera that shows the whole box from one of the standard views (no window needed)."""
+    """A camera that shows the whole box from one of the standard views, or from (direction, up);
+    no window needed."""
     from .ai import render_core as views
 
-    if view not in views.VIEWS:
-        raise RenderError("There is no view called %s: %s." % (view, ", ".join(views.VIEW_NAMES)))
-    away, up = views.VIEWS[view]
+    if isinstance(view, str):
+        if view not in views.VIEWS:
+            raise RenderError("There is no view called %s: %s." % (view, ", ".join(views.VIEW_NAMES)))
+        view = views.VIEWS[view]
+    away, up = view
     low, high = App.Vector(*low), App.Vector(*high)
     middle, size = (low + high) * 0.5, max(1e-6, (high - low).Length)
     away = App.Vector(*away).normalize()
@@ -560,7 +563,10 @@ class Job:
 
     options: "path" (a .png), "width", "height", "quality", "transparent" (leave the
     background open), "camera" (render_core.Camera; needed), "scene" (Scene Settings to use
-    instead of the design's), "denoise"."""
+    instead of the design's), "denoise".
+    A preview (the Scene Settings dialog's little picture): "preview" True, no path; its pixels
+    are in `pixels` when it is done. "parts": the bodies as an earlier job read them (its
+    `parts`), so that they are read once."""
 
     def __init__(self, doc, options):
         if doc is None:
@@ -570,9 +576,12 @@ class Job:
             raise RenderError(reason)
         self.doc_name = doc.Name
         self.program = program()
-        self.path = checked_path(options.get("path"))
+        self.preview = bool(options.get("preview"))
+        self.path = None if self.preview else checked_path(options.get("path"))
+        self.pixels = None
+        self.triangles = 0
         self.size = core.picture_size(options.get("width", 1280), options.get("height", 720))
-        self.quality = options.get("quality") or "standard"
+        self.quality = "preview" if self.preview else options.get("quality") or "standard"
         core.samples(self.quality)
         self.transparent = bool(options.get("transparent"))
         self.denoise = bool(options.get("denoise", True))
@@ -587,7 +596,9 @@ class Job:
             raise RenderError("Say where the picture is taken from.")
         self.camera = view.changed(self.scene["camera"], self.scene["focal_length"], self.made.middle)
         self.tolerance = self._tolerance()
-        self.parts = []
+        self.parts = list(options.get("parts") or [])
+        if self.parts:
+            self.waiting = []
         self.total = len(self.waiting)
         self.state, self.stage, self.message = "running", "model", "Reading the design"
         self.started = time.time()
@@ -710,7 +721,7 @@ class Job:
             return self._start("render", self._run, "Rendering")
         if self.stage == "render":
             return self._start("picture", self._develop, "Saving the picture")
-        return self._end("done", "Saved %s" % self.path)
+        return self._end("done", "Done" if self.preview else "Saved %s" % self.path)
 
     def _file(self, name):
         return os.path.join(self.folder, name)
@@ -745,7 +756,9 @@ class Job:
         with open(self._file("scene.xml"), "w", encoding="utf-8") as handle:
             handle.write(text)
         self.triangles = self.made.triangles
-        self.parts, self.made.meshes = [], []  # (the memory is the renderer's now)
+        self.made.meshes = []  # (the memory is the renderer's now)
+        if not self.preview:
+            self.parts = []
 
     def _texture(self, look, name):
         """The look's pattern in its colours as a picture file; its name."""
@@ -818,6 +831,9 @@ class Job:
         pixels = images.developed(
             light, self.scene["exposure"], None if self.transparent else back, self.transparent
         )
+        self.pixels = pixels
+        if self.preview:
+            return
         part = self.path + ".part"
         try:
             with open(part, "wb") as handle:
@@ -837,11 +853,14 @@ class Job:
         else:
             self.error = message
         os_files.drop_folder(self.folder)
-        self.parts, self.waiting = [], []
+        self.waiting = []
+        if not self.preview:
+            self.parts = []
         if self in _LIVE:
             _LIVE.remove(self)
-        text = "render %s after %.1f s: %s" % (state, self.elapsed, message)
-        (warn if state == "failed" else log)(text)
+        if not self.preview or state == "failed":
+            text = "render %s after %.1f s: %s" % (state, self.elapsed, message)
+            (warn if state == "failed" else log)(text)
         return True
 
 
