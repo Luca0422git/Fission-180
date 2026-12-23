@@ -53,7 +53,9 @@ DEFAULTS = {
     "detail": "standard",
 }
 MARGIN = 0.2
-TRIES = 4  # how often the optimizer works at most: again (three times) when the real study finds the part too weak or too strong
+TRIES = 6  # bodies the real study may judge for one outcome at most
+SEARCHES = 3  # of them, found by the optimizer; the others are one of those with its ribs evenly thicker or thinner
+THICKER = 0.15  # the part of its grown material a shape may gain or lose that way: past it another shape is better
 SIDE_VECTORS = {
     "+x": (1.0, 0.0, 0.0), "-x": (-1.0, 0.0, 0.0), "+y": (0.0, 1.0, 0.0),
     "-y": (0.0, -1.0, 0.0), "+z": (0.0, 0.0, 1.0), "-z": (0.0, 0.0, -1.0),
@@ -240,26 +242,64 @@ def near_limit(goal, row):
     return near
 
 
-def next_safety(goal, tries):
-    """The safety factor to ask of the optimizer in the next try, or None when no other try is worth it.
-    tries: [{"asked", "found" (the real study's), "moved", "mass", "good"}], the newest last. The real study is judged; the
-    optimizer's own estimate on cubes can be off by a corner's stress."""
+AIM = 0.95  # how near its limits the next try should come: a little to the safe side
+NEAR = 0.9  # so near is near enough
+STEEP = 4.0  # to begin with: 1 % more weight makes a part about so many % stronger (measured: 4 to 6)
+
+
+def _mass_at(rows, goal):
+    """The mass where these tries say that the limits are just kept, None when another mass would change nothing."""
+    known = [(r["mass"], near_limit(goal, r), r["good"]) for r in rows]
+    fine, weak = [k for k in known if k[2]], [k for k in known if not k[2]]
+    mass, near, _good = known[-1]
+    if fine and weak:  # between the two: along a straight line in logarithms
+        (m, n, _g), (light, more, _w) = min(fine, key=lambda k: k[0]), max(weak, key=lambda k: k[0])
+        if m <= 1.01 * light or more <= n:
+            return None
+        return float(light * (m / light) ** min(max(np.log(more / AIM) / np.log(more / n), 0.15), 0.85))
+    steep = STEEP
+    if len(known) > 1:
+        m, n, _g = known[-2]
+        if abs(n / near - 1.0) < 0.02:
+            return None  # (the weakest place is not the optimizer's to change)
+        if abs(np.log(mass / m)) > 0.01:
+            steep = float(np.clip(np.log(n / near) / np.log(mass / m), 1.5, 8.0))
+    return mass * float(min(max((near / AIM) ** (1.0 / steep), 0.6), 1.7))
+
+
+def next_try(goal, tries, least=0.0, most=float("inf")):
+    """{"mass": kg, "shape": number or None} of the next try, or None when no other one is worth it.
+    tries: [{"shape": which search it came from, "found" (the real study's safety factor), "moved", "mass", "wanted" (the mass
+    asked for), "good"}], the newest last. least, most: kg, what the kept
+    bodies and the whole space weigh.
+
+    The optimizer knows the highest stress from its cubes only, and that can be off by two; the real study leads. Every
+    search ends in another shape, so its strength jumps. One shape with its ribs evenly thicker or thinner (shape: its number)
+    gets steadily stronger with its weight: that is how the limit is met. Far from it (shape None) a new search is made
+    for the mass."""
     if goal["goal"] != LIGHT or not tries or len(tries) >= TRIES:
         return None
-    known = [(t["asked"], near_limit(goal, t), t["good"]) for t in tries]
-    asked, near, _good = known[-1]
-    if near is None or any(g and n >= 0.87 for _a, n, g in known):
-        return None  # (as asked, at most 15 % stronger)
-    fine = [k for k in known if k[2]]
-    weak = [k for k in known if not k[2]]
-    if fine and weak:  # between the two: along a straight line in logarithms, a little to the safe side
-        (a, n, _g), (c, m, _w) = min(fine, key=lambda k: k[0]), max(weak, key=lambda k: k[0])
-        if a <= 1.05 * c or m <= n:
+    if any(not t["mass"] or near_limit(goal, t) is None for t in tries):
+        return None
+    if any(t["good"] and near_limit(goal, t) >= NEAR for t in tries):
+        return None
+    shape = tries[-1]["shape"]
+    mine = [t for t in tries if t["shape"] == shape]
+    mass = _mass_at(mine, goal)
+    if mass is None:
+        return None
+    mass, grown = min(mass, most), mine[0]["mass"] - least
+    change = (mass - least) / grown - 1.0 if grown > 1e-3 * mine[0]["mass"] else np.inf
+    if abs(change) > THICKER:
+        new = all(abs(mass / t["mass"] - 1.0) > 0.02 for t in tries)  # (not when it is all the space already)
+        if new and len({t["shape"] for t in tries}) < SEARCHES and mass > 1.02 * least:
+            return {"mass": float(mass), "shape": None}
+        if not np.isfinite(change):
             return None
-        return float(c * (a / c) ** min(max(np.log(m / 0.95) / np.log(m / n), 0.15), 0.85))
-    if len(known) > 1 and abs(known[-2][1] / near - 1.0) < 0.05:
-        return None  # (asking for more or less changes nothing: the weakest place is not the optimizer's to change)
-    return asked * min(max(1.05 * near, 0.4), 2.5)
+        mass = least + grown * (1.0 + (THICKER if change > 0 else -THICKER))
+    if any(abs(mass / m - 1.0) < 0.004 for t in mine for m in (t["mass"], t.get("wanted")) if m):
+        return None  # (it was tried: the body came out at another weight than it was asked for)
+    return {"mass": float(mass), "shape": shape}
 
 
 def short_words(words):

@@ -105,12 +105,13 @@ OUTCOMES = {
     "mill": ({"mill": {"on": True, "ways": ["+z", "-z"], "tool": 6}}, {}, ("solid",)),
     "cut": ({"cut": {"on": True, "along": ["z"]}}, {}, ("solid",)),
 }
-COARSE = 6000  # cubes in the space
+COARSE = 3500  # cubes: a try takes about a minute, and there are at most TRIES
+TRIES = 5
 
 
 def one(name, cubes=COARSE, **settings):
     ways, goals, kinds = OUTCOMES[name]
-    core.DETAILS["draft"] = cubes
+    core.DETAILS["draft"], core.TRIES = cubes, TRIES
     doc, study, left, right, away = studied(name, ways=dict({"free": {"on": False}}, **ways), **dict(goals, **settings))
     run = worked(study)
     rows = gen.rows(study)

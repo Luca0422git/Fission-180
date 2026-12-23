@@ -43,8 +43,9 @@ minutes, on your computer only; nothing is sent anywhere. The shape grows in the
 The cross beside a part cancels that one only.
 
 At the end every part is checked with an **ordinary Static Stress study** of the finished body. The safety factor you read in
-Explore is that study's answer, not the search's own guess. When the study says too weak, the part is made again
-stronger, up to three times; when it says much too strong, lighter. The lightest one that passed stays. When none passes, the
+Explore is that study's answer, not the search's own guess. When the study says too weak, its ribs get a little
+thicker, or another shape is searched, and it is checked again, five times at most; when it says much too strong, lighter. The
+lightest one that passed stays. When none passes, the
 part says so and is never recommended.
 
 ## Explore

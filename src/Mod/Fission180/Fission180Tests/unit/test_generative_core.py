@@ -222,38 +222,64 @@ class Recommendation(unittest.TestCase):
 class Tries(unittest.TestCase):
     goal = {"goal": "light", "safety": 2.0, "movement": None}
 
-    def test_too_weak_asks_for_more(self):
-        asked = core.next_safety(self.goal, [{"asked": 2.0, "found": 1.6, "moved": 0.1, "good": False}])
-        self.assertAlmostEqual(asked, 2.0 * 2.0 / 1.6 * 1.05)
+    def tries(self, *rows, moved=0.1):
+        return [{"shape": s, "mass": m, "found": f, "moved": moved, "good": f >= 2.0} for s, m, f in rows]
 
-    def test_right_is_enough(self):
-        self.assertIsNone(core.next_safety(self.goal, [{"asked": 2.0, "found": 2.2, "moved": 0.1, "good": True}]))
+    def test_near_the_limit_the_same_shape_gets_thicker(self):
+        new = core.next_try(self.goal, self.tries((1, 37.4, 1.93)), 18.9)
+        self.assertEqual(new["shape"], 1)
+        self.assertAlmostEqual(new["mass"], 37.4 * (2.0 / 1.93 / 0.95) ** 0.25)
+        self.assertTrue(37.4 < new["mass"] < 39.0)
 
-    def test_far_too_strong_asks_for_less(self):
-        self.assertLess(core.next_safety(self.goal, [{"asked": 2.0, "found": 4.0, "moved": 0.1, "good": True}]), 1.1)
+    def test_far_from_it_another_shape_is_searched(self):
+        new = core.next_try(self.goal, self.tries((1, 33.4, 0.95)), 18.9)
+        self.assertIsNone(new["shape"])
+        self.assertAlmostEqual(new["mass"], 33.4 * (2.0 / 0.95 / 0.95) ** 0.25)
+        new = core.next_try(self.goal, self.tries((1, 51.2, 4.94)), 18.9)
+        self.assertIsNone(new["shape"])
+        self.assertLess(new["mass"], 51.2)
+
+    def test_near_enough_is_the_end(self):
+        self.assertIsNone(core.next_try(self.goal, self.tries((1, 1.0, 2.1))))
+        self.assertIsNone(core.next_try(self.goal, self.tries((1, 1.0, 2.1), (1, 0.95, 1.8))))
+
+    def test_strong_and_weak_of_one_shape(self):
+        rows = self.tries((1, 1.0, 1.5), (1, 1.1, 2.6))
+        for order in (rows, rows[::-1]):
+            new = core.next_try(self.goal, order)
+            self.assertEqual(new["shape"], 1)
+            self.assertAlmostEqual(new["mass"], 1.1 ** (np.log(2 / 0.95 / 1.5) / np.log(2.6 / 1.5)))
+
+    def test_another_shape_starts_its_own_line(self):
+        rows = self.tries((1, 1.0, 1.0), (2, 1.2, 1.9))
+        self.assertAlmostEqual(core.next_try(self.goal, rows)["mass"], 1.2 * (2.0 / 1.9 / 0.95) ** 0.25)
+
+    def test_no_more_searches_than_three_then_the_edge_of_what_a_shape_may_gain(self):
+        rows = self.tries((1, 1.0, 0.9), (2, 1.2, 0.8), (3, 1.4, 1.0))
+        new = core.next_try(self.goal, rows, 0.4)
+        self.assertEqual(new["shape"], 3)
+        self.assertAlmostEqual(new["mass"], 0.4 + 1.0 * 1.15)
+        self.assertIsNone(core.next_try(self.goal, rows + self.tries((3, 1.55, 1.2)), 0.4))
+
+    def test_never_lighter_than_the_kept_bodies(self):
+        self.assertIsNone(core.next_try(self.goal, self.tries((1, 1.0, 40.0)), 0.9999))
+        new = core.next_try(self.goal, self.tries((1, 1.0, 40.0)), 0.9)
+        self.assertGreater(new["mass"], 0.9)
 
     def test_movement_counts(self):
         goal = dict(self.goal, movement=0.5)
-        self.assertGreater(core.next_safety(goal, [{"asked": 2.0, "found": 2.5, "moved": 1.0, "good": False}]), 4)
+        new = core.next_try(goal, [{"shape": 1, "mass": 1.0, "found": 2.5, "moved": 0.52, "good": False}])
+        self.assertAlmostEqual(new["mass"], (1.04 / 0.95) ** 0.25)
         self.assertFalse(core.good(goal, {"safety": 2.5, "movement": 1.0}))
         self.assertTrue(core.good(goal, {"safety": 2.0, "movement": 0.5}))
 
     def test_an_end(self):
-        found = [(2.0, 0.6), (4.0, 0.8), (8.0, 1.1), (16.0, 1.5)]
-        tries = [{"asked": a, "found": f, "moved": 0.1, "good": False} for a, f in found]
-        self.assertIsNotNone(core.next_safety(self.goal, tries[:3]))
-        self.assertIsNone(core.next_safety(self.goal, tries))
+        rows = self.tries(*((1, 1.0 + 0.03 * n, 1.0 + 0.1 * n) for n in range(core.TRIES)))
+        self.assertIsNotNone(core.next_try(self.goal, rows[:-1]))
+        self.assertIsNone(core.next_try(self.goal, rows))
 
-    def test_no_other_try_when_asking_for_more_changes_nothing(self):
-        tries = [{"asked": a, "found": f, "moved": 0.1, "good": False} for a, f in ((2.0, 0.65), (5.0, 0.66))]
-        self.assertIsNone(core.next_safety(self.goal, tries))
-
-    def test_between_a_weak_one_and_a_strong_one(self):
-        tries = [{"asked": a, "found": f, "moved": 0.1, "good": f >= 2} for a, f in ((2.0, 1.0), (4.2, 4.0))]
-        for order in (tries, tries[::-1]):
-            asked = core.next_safety(self.goal, order)
-            self.assertAlmostEqual(asked, 2.0 * 2.1 ** (np.log(2 / 0.95) / np.log(4)))
-            self.assertTrue(2.0 < asked < 4.2)
+    def test_no_other_try_when_more_material_changes_nothing(self):
+        self.assertIsNone(core.next_try(self.goal, self.tries((1, 1.0, 1.9), (1, 1.05, 1.91))))
 
 
 @unittest.skipIf(np is None, "NumPy needed")

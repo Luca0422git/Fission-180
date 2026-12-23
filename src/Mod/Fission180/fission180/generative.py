@@ -763,6 +763,7 @@ class Run:
         }
         self.step = step
         self.kept_volume = sum(s.Volume for s in self.space.keep)
+        self.whole_volume = max(self.space.shape.Volume, self.kept_volume)
         self.texts = (self.space.shape.exportBrepToString(), [s.exportBrepToString() for s in self.space.keep])
         self.ground = None  # (grid, design, keep) once made: the same for every outcome
         self.now = None  # the task being worked on
@@ -837,8 +838,7 @@ class Run:
                 log("%s: %s in %.0f s" % (self.label, ", ".join(t.state for t in self.tasks), time.time() - self.started))
                 return
             self.now, task.state, task.started = task, WORKING, time.time()
-            asked = task.wish["goal"].get("safety")
-            self._start(task, asked)
+            self._start(task)
             return
         if self._thread is not None:
             if self._thread.is_alive():
@@ -877,14 +877,15 @@ class Run:
                 return
             self._judge(task, state, check)
 
-    def _start(self, task, asked):
-        """The long work of one try in a thread of its own."""
-        self._box = {"asked": asked}
+    def _start(self, task, new=None):
+        """The long work of one try in a thread of its own. new: None = the first; else core.next_try's row."""
+        base = next((t for t in task.tries if new and t["shape"] == new["shape"]), None)
+        self._box = {"base": base, "wanted": new and new["mass"], "shape": base["shape"] if base else 1 + len({t["shape"] for t in task.tries})}
         setup = self.setups[task.wish["material"]["key"]]
-        self._thread = threading.Thread(target=self._work, args=(task, asked, setup, self._box), daemon=True)
+        self._thread = threading.Thread(target=self._work, args=(task, new and new["mass"], setup, self._box), daemon=True)
         self._thread.start()
 
-    def _work(self, task, asked, setup, box):
+    def _work(self, task, mass, setup, box):
         try:
             import numpy as np
 
@@ -907,7 +908,7 @@ class Run:
             # (on the kept bodies alone: a face held can lie inside the space, with room for material on both sides)
             problem_.cases = ENGINE["cases"](setup, grid, keep)
             off = (self.kept_volume - float(keep.sum()) * grid.cell_volume) * problem_.density
-            options = _options(voxel_core, task.wish, self.chosen, self.space.planes, asked, off)
+            options = _options(voxel_core, task.wish, self.chosen, self.space.planes, off, mass and min(mass, 0.9999e3 * (problem_.mass + off)))
             number = len(task.tries) + 1
             # (up to three tries: the bar never runs back)
             first = 0.0 if number == 1 else task.share
@@ -923,12 +924,17 @@ class Run:
                     task.view = (grid, density)
                 return not task.stopped
 
-            result = ENGINE["optimize"](problem_, options, progress, *_from_before(task, asked))
+            if box["base"] is not None:  # (the same shape, its ribs evenly thicker or thinner: only another body)
+                result = box["base"]["density"]
+            else:
+                result = ENGINE["optimize"](problem_, options, progress, *_from_before(task, mass))
             if task.stopped:
                 return
             task.words = "Making a smooth body"
             # (the kept bodies exactly, not as cubes, and what grew between them)
             volume = self.kept_volume + float(np.asarray(result.density)[design].sum()) * grid.cell_volume
+            if mass and box["base"] is not None:
+                volume = mass / (problem_.density * 1e3)
             box["result"] = result
             box["made"] = ENGINE["solid"](
                 grid, result.density, self.texts[0], self.texts[1], volume, problem_.solid, progress
@@ -970,19 +976,21 @@ class Run:
         box, goal = self._box, task.wish["goal"]
         found = dict(getattr(check, "result", None) or {}) if state == "done" else {}
         if found:
-            row = {"asked": box["asked"], "found": found.get("safety"), "moved": found.get("movement"), "mass": found.get("mass")}
+            row = {"shape": box["shape"], "wanted": box["wanted"], "found": found.get("safety"), "moved": found.get("movement"), "mass": found.get("mass")}
             row["good"] = core.good(goal, found)
             row.update(found=found.get("safety"), result=found, made=box["made"], density=box["result"])
             row["apart"] = _apart(found, box["result"])
             high = getattr(box["result"], "highest", None)
-            log("%s: outcome %d, %s asked: safety factor %s (estimate %s), movement %s mm (estimate %s), %s g" % (
-                self.label, task.number, core.fmt(box["asked"] or 0.0, 3), core.fmt(found.get("safety"), 3),
+            log("%s: outcome %d, body %d of shape %d: safety factor %s (estimate %s), movement %s mm (estimate %s), %s g" % (
+                self.label, task.number, len(task.tries) + 1, box["shape"], core.fmt(found.get("safety"), 3),
                 core.fmt(task.wish["material"]["yield_mpa"] / high if high and task.wish["material"]["yield_mpa"] else None, 3),
                 core.fmt(found.get("movement"), 4), core.fmt(getattr(box["result"], "movement", None), 4), core.fmt(1e3 * (found.get("mass") or 0.0), 4)))
             task.tries.append(row)
-            again = core.next_safety(goal, task.tries)
+            weight = (task.wish["material"]["density"] or 0.0) * 1e-9
+            again = core.next_try(goal, task.tries, self.kept_volume * weight, self.whole_volume * weight)
             if again is not None:
-                log("%s: outcome %d, safety factor %s found, asked again with %.3g" % (self.label, task.number, core.fmt(found.get("safety"), 3), again))
+                log("%s: outcome %d, next: %s g, %s" % (
+                    self.label, task.number, core.fmt(1e3 * again["mass"], 4), "the same shape" if again["shape"] else "another shape"))
                 task.words = "Trying again: the check found a safety factor of %s" % core.fmt(found.get("safety"), 3)
                 self._start(task, again)
                 return
@@ -1150,20 +1158,21 @@ def _voxel_error():
     return VoxelError
 
 
-def _from_before(task, asked):
+def _from_before(task, mass):
     """(None or the engine's tuning): another try near the last one begins with that one's density."""
     if not task.tries:
         return ()
-    last = task.tries[-1]
-    if not 2 / 3 <= asked / last["asked"] <= 1.5:
+    last = min(task.tries, key=lambda t: abs(t["mass"] - mass))
+    if not 0.8 <= mass / last["mass"] <= 1.25:
         return ()  # (far from it the old shape would only be in the way)
     from .shape_opt_core import Tuning
 
     return (Tuning(start=last["density"].density),)
 
 
-def _options(voxel_core, wish, chosen, planes, asked, off=0.0):
-    """voxel_core.Options for one outcome. off: tonne that the kept bodies weigh more than their cubes."""
+def _options(voxel_core, wish, chosen, planes, off=0.0, mass=None):
+    """voxel_core.Options for one outcome. off: tonne that the kept bodies weigh more than their cubes.
+    mass: kg, for another search: the stiffest part of that weight."""
     making, goal = wish["making"], wish["goal"]
     make = None
     if making["way"] == core.PRINT:
@@ -1175,8 +1184,10 @@ def _options(voxel_core, wish, chosen, planes, asked, off=0.0):
     elif making["way"] == core.CUT:
         make = voxel_core.Cut(way=core.SIDE_VECTORS["+" + making["along"]])
     more = {}
-    if goal["goal"] == core.LIGHT:
-        more = {"goal": voxel_core.LIGHT, "safety": asked, "movement": goal.get("movement")}
+    if mass:
+        more = {"goal": voxel_core.STIFF, "mass": mass * 1e-3 - off}
+    elif goal["goal"] == core.LIGHT:
+        more = {"goal": voxel_core.LIGHT, "safety": goal["safety"], "movement": goal.get("movement")}
     else:
         more = {"goal": voxel_core.STIFF, "part": 0.3}
         if goal.get("mass"):
