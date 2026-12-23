@@ -997,6 +997,7 @@ class Context:
         solids_before = _bodies_with_solid(doc)
         builder.given, builder.tied = dict(self.formulas or {}), {}
         shots = parameters._sketch_shots(doc) if self.tool == "set_parameter" else {}
+        signs = parameters.signs_of(doc) if shots else None
         doc.openTransaction(self.title)
         try:
             for n, step in enumerate(steps):
@@ -1013,7 +1014,7 @@ class Context:
             settled_recompute(doc)  # (in this undo step: it can point later steps elsewhere)
             if shots:
                 # (as Change Parameters: a fixed curve that a size pulled along was "Done")
-                held = parameters.keep_sketches(doc, shots)
+                held = parameters.keep_sketches(doc, shots, signs)
                 if held:
                     raise BuildError(held)
             lost = _lost_solids(doc, before, solids_before)

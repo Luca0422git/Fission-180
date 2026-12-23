@@ -1572,11 +1572,11 @@ def set_model_parameter(ctx, args):
         except parameters_core.ParameterError as exc:
             raise UserError(str(exc))
         doc.recompute()
-        held = parameters.keep_sketches(doc, shots)
+        held = parameters.keep_sketches(doc, shots, signs)
         if held:
             raise UserError(held)
 
-    shots = parameters._sketch_shots(doc)
+    shots, signs = parameters._sketch_shots(doc), parameters.signs_of(doc)
     try:
         ctx.change(work)
     except BaseException:
