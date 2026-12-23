@@ -52,6 +52,8 @@ def _column(doc, table, text):
         lambda c: c["name"].startswith("%s (" % text),  # ("d1" of "d1 (Extrude 1 Distance)")
         lambda c: c["name"].startswith("%s: " % text),  # ("Hole 1" of "Hole 1: Suppress")
         lambda c: c.get("target") == text,
+        # ("Code 1 width", or "width" alone, of "d1 (Code 1 width)")
+        lambda c: c["name"].lower().endswith(("(%s)" % text.lower(), " %s)" % text.lower())),
     ):
         hits = [c for c in found if test(c)]
         if len(hits) == 1:
