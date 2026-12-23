@@ -157,7 +157,17 @@ class Drain(Lattices):
         self.assertGreater(facts["spaces"], 20)
         self.assertLessEqual(facts["holes"] + facts["left"], facts["spaces"])  # (one hole may open two)
         self.assertEqual(facts["why"], {"narrow": facts["left"]})
-        self.assertLess(facts["left"], 0.25 * facts["spaces"])
+        self.assertLess(facts["left"], 0.4 * facts["spaces"])
+
+    def test_the_skin_beside_a_hole_stays(self):
+        """A wide hole into a pipe at the side took the skin there with it: 0.22 mm of 1.5 were left."""
+        p, _f, facts = core.make(*box(*BOX), core.Pattern("2.5D X-Cell", (6.0,) * 3), core.Even(0.3), 1.5, "Low",
+                                 drain=draining.Drain(4.5))
+        self.assertGreater(facts["holes"], 5)
+        x, y, z = p.T
+        side = np.minimum.reduce([x, BOX[0] - x, y, BOX[1] - y])
+        within = (side > 0.02) & (z > 0.02) & (z < BOX[2] - 0.02)  # (neither on the box's sides nor its ends)
+        self.assertGreater(side[within].min(), 0.85 * 1.5)
 
     def test_the_holes_are_round_and_as_wide_as_asked(self):
         p, f, facts = self.drained(*box(*BOX), "Gyroid", draining.Drain(3.0))

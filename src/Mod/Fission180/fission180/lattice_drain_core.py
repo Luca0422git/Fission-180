@@ -7,7 +7,7 @@
 2. Where a hole can go (`Places`): the mesh as small cubes, each of which knows what it is in: outside,
    material, or which empty space. From places on the picked faces a line goes straight in, from the
    lowest points of a space (nothing picked) straight down; a hole's round is tried round it. It must open
-   into the space, leave the outer wall standing at its side, and stay clear of the other holes.
+   into the space, leave the outer wall at its side as thick as the skin is, and stay clear of the other holes.
 3. The holes are cut by the exact mesh boolean of MESH > Combine (mesh_boolean_core.cut_part), all in one go,
    on the triangles round them alone; the rest of the mesh stays as it is, to the last digit.
 4. Afterwards the empty spaces are counted again: `left` is what the finished mesh says."""
@@ -21,6 +21,7 @@ from .lattice_core import Grid, LatticeError, _spread
 
 LEAST_WALL = 0.4  # mm: what a hole leaves standing at its side, at least (one line of a filament printer)
 MOST = 400  # holes
+FINE = 0.3  # mm: its small cubes, at most (unless they get too many): the skin beside a hole is right to about half of one
 CUBES = 1.2e7  # of the grid that knows which space is where, at most
 AROUND = 24  # corners of a hole's round, at least
 SPACE = 2  # the number of the first empty space in the grid (0: outside, 1: material)
@@ -123,6 +124,7 @@ class Places:
         weight = np.ones(len(held), dtype=np.int32)
         weight[self.spaces] = -(np.arange(len(self.spaces)) + SPACE - 1)
         self.label = _crossed(p, f, self.grid, weight[of])
+        self.whole = self  # the places of the body without any drain holes yet
 
     def at(self, q):
         """The label at any points."""
@@ -304,6 +306,7 @@ def _best(places, drain, space, at, way, deep, far, holes):
         return None, AWAY
     r, h = drain.radius, 0.75 * places.step
     wall = max(LEAST_WALL, 0.7 * places.step)
+    skin = max(wall, deep.min() - 0.5 * places.step)  # (as thick as where it is thinnest in front of a hole)
     level = np.round((deep - deep.min()) / r)
     some = np.lexsort((far, level))
     if len(some) > TRIED:
@@ -329,6 +332,12 @@ def _best(places, drain, space, at, way, deep, far, holes):
     upto = down[None] <= long[:, None]
     lower = upto & (down[None] >= 0.5 * deep[:, None])
     out = ((label == 0) & lower[:, None]).any(axis=(1, 2))  # (it would break out at its side)
+    # past the skin it goes through, the skin at its side stays whole too
+    rim = (r + skin) * np.stack([np.cos(turn), np.sin(turn)], axis=1)
+    beside = (at[:, None] + rim[:, 0][None, :, None] * one[:, None] + rim[:, 1][None, :, None] * two[:, None])
+    beside = beside[:, :, None] + down[None, None, :, None] * way[:, None, None]
+    past = upto & (down[None] >= deep[:, None] - 1e-9)
+    out |= ((places.whole.at(beside) == 0) & past[:, None]).any(axis=(1, 2))
     others = ((label[:, : len(disc)] >= SPACE) & (label[:, : len(disc)] != space) & upto[:, None]).any(axis=(1, 2))
     # where it can begin: all of its round outside
     up = h * np.arange(0, int(3.0 * r / h) + 3)
@@ -688,10 +697,13 @@ def drained(points, faces, drain, cell, step, off=0.05, look=False, progress=Non
     would go; the mesh stays."""
     start, holes = (points, faces), []
     facts = {"spaces": 0, "left": 0, "why": {}, "holes": 0}
-    fine = min(drain.radius / 3.0, cell / 10.0)
+    fine = min(drain.radius / 3.0, cell / 10.0, FINE)
     for again in range(3):
         places = Places(points, faces, fine)
-        if not again:
+        if again:
+            places.whole = whole
+        else:
+            whole = places
             facts["spaces"] = facts["left"] = len(places.spaces)
         order = np.argsort(-places.held, kind="stable")
         wanted = (order[: MOST - len(holes)] + SPACE).tolist()

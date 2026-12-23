@@ -73,7 +73,7 @@ A block of 100 x 100 x 60 mm, 6 mm gyroid cells, 20 %:
 
 Second round, a cube of 100 mm with 6 mm gyroid cells of 20 % and a skin (8.5 million triangles): 18 s of computing before, 14 s now,
 the same mesh to the last digit. The largest part was sorting out and weighing the separate empty spaces. Waiting for it took 22 to
-24 s on this busy computer, 24 to 40 s before. Drain holes add about 1 s, more for the many pipes of a 2.5D X-Cell.
+26 s on this busy computer, 24 to 40 s before. Drain holes add about 1 s, more for the many pipes of a 2.5D X-Cell.
 
 A window shows the progress; Esc stops it and leaves the dialog as it was. Above 12 million triangles it refuses, and
 says what to change. For most parts a cell of 8 mm or more is kinder to your slicer.
