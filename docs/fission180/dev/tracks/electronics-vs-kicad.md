@@ -168,6 +168,19 @@ out. A board read from a KiCad 10 file is written in KiCad 10's format and keeps
 
 KiCad's order of findings and which of two equally near things an "unconnected" line names depend on the order in the
 file: `multichannel_mixer-unrouted` (a KiCad 9 test version's file) names a track instead of the via on its end, 3 times.
+`fomu` (KiCad 5): 200 instead of 207 edge findings, because of each net KiCad names the track it meets first; the original
+itself gives 200 to 207 when only its tracks are put in another order, and its hole findings change by one from run to
+run. Its zone gaps that KiCad calls 0.099999 mm (six) become 0.1 mm in ours. `orangecrab` (KiCad 5): 10 clearance findings
+instead of 13, not looked into one by one.
+
+What a board cannot hold, told in a sentence when it is written: a hidden text that is not part of a footprint (left out),
+and text boxes "in a box" for KiCad 9 (written without).
+
+KiCad 9 does not open a file with a line of about a million characters (embedded 3D models): ours are written on short
+lines, as KiCad's.
+
+Footprints: all 30,887 of KiCad 9.0.9's and 10.0.9's libraries go through ours without a refusal; for 606 of them (300 of each,
+chosen by chance, and the Raspberry Pi Picos) KiCad opened ours and saved the same footprint as from the original.
 
 ## Netlist (`ecad/netlist.py`)
 

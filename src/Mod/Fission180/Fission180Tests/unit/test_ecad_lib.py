@@ -6,7 +6,7 @@ import pytest
 
 from fission180.ecad import lib_ops as lib
 from fission180.ecad import model as m
-from fission180.ecad import netlist, parts, sch_ops, store, sync
+from fission180.ecad import netlist, parts, sch_ops, script, script_part, store, sync
 from fission180.ecad.kicad import mod, project, sym
 from fission180.ecad.sch_ops import NotPossible
 
@@ -77,6 +77,20 @@ def test_the_box_draws_itself(design):
     assert by_number(symbol)["4"].name == "EN" and lib.side_of(by_number(symbol)["4"]) == "left"
     assert len(symbol.graphics) == 1 and lib.draws_itself(symbol)
     assert all(p.x % (STEP // 2) == 0 and p.y % (STEP // 2) == 0 for p in symbol.pins)
+
+
+def test_one_box_whatever_is_typed(design):
+    """Typed cell by cell, as in the table: the box of before goes each time (a longer name makes it wider)."""
+    lib.new_part(design, "REG1", "U")
+    for number, name in (("1", "VCC"), ("2", "OUT_WITH_A_LONG_NAME"), ("3", "GND")):
+        lib.add_pin(design, "REG1", number=number)
+        symbol = lib.symbol_of(design, lib.find(design, "REG1"))
+        place = next(n for n, pin in enumerate(symbol.pins) if pin.number == number)
+        lib.set_pin(design, "REG1", place, name=name)
+        lib.set_pin(design, "REG1", next(n for n, pin in enumerate(symbol.pins) if pin.number == number), length=5_080_000, side="right")
+        assert len(symbol.graphics) == 1 and lib.draws_itself(symbol)
+    lib.delete(design, "REG1", "symbol", [("pin", 1)])
+    assert len(lib.symbol_of(design, lib.find(design, "REG1")).graphics) == 1
 
 
 def test_drawings_by_hand_stay(design):
@@ -471,3 +485,56 @@ def test_first_offset(design):
     lib.remove_model(design, "M")
     with pytest.raises(NotPossible):
         lib.set_model(design, "M", offset=[1, 2, 3])
+
+
+# ------------------------------------------------------------------------- script_part.py: the operations of the AI's tool
+def by_list(design, *ops, models=None):
+    return script_part.run(design, list(ops), models).report()
+
+
+def test_a_part_by_a_list_of_operations():
+    design = m.Design()
+    said = by_list(
+        design, {"do": "copy", "part": "led 0805", "name": "Status"}, {"do": "variant", "part": "Status", "name": "Status big"},
+        {"do": "package", "part": "Status big", "footprint": "LED_1206"},
+        {"do": "set", "part": "Status big", "license": "mine", "source": "me", "fields": {"MPN": "X"}},
+    )
+    by = {one["part"]: one for one in said["parts"]}
+    assert set(by) == {"Status", "Status big"} and by["Status big"]["can_be_placed"]
+    assert (by["Status big"]["license"], by["Status big"]["source"]) == ("mine", "me")
+    assert "LGPL" in by["Status"]["license"]
+
+
+def test_pads_by_hand_and_their_pins_by_a_list():
+    design = m.Design()
+    lib.new_part(design, "PLUG", "J")
+    said = by_list(
+        design, {"do": "pins", "part": "PLUG", "pins": [{"number": "1", "name": "A"}, {"number": "2", "name": "B"}]},
+        {"do": "pads", "part": "PLUG", "pads": [{"number": "P1", "at": [-2, 1], "size": [1, 2]}, {"number": "P2", "at": [2, 1], "size": [2, 2], "kind": "thru", "drill": 1}]},
+        {"do": "outline", "part": "PLUG", "size": [8, 5]}, {"do": "connect", "part": "PLUG", "pads": {"1": "P1", "2": ["P2"]}},
+    )
+    assert said["parts"][0]["pin_to_pads"] == {"1": ["P1"], "2": ["P2"]} and said["parts"][0]["can_be_placed"]
+    footprint = lib.footprint_of(design, lib.find(design, "PLUG"))
+    assert [(pad.x, pad.y, pad.drill) for pad in footprint.pads] == [(-2_000_000, -1_000_000, 0), (2_000_000, -1_000_000, 1_000_000)]
+    said = by_list(design, {"do": "pins", "part": "PLUG", "keep": True, "pins": [{"number": "3", "name": "C"}]})
+    assert said["parts"][0]["pins"] == 3 and not said["parts"][0]["can_be_placed"] and said["parts"][0]["open"]
+
+
+@pytest.mark.parametrize("op, words", [
+    ({"do": "set", "part": "LED 0805", "value": "x"}, "copy"), ({"do": "set", "part": "PLAG", "value": "x"}, "PLUG"),
+    ({"do": "package", "part": "PLUG", "footprint": "LED_0806"}, "LED_0805"), ({"do": "package", "part": "PLUG", "package": {"family": "soik"}}, "soi"),
+    ({"do": "model", "part": "PLUG", "file": "/x.step"}, "FreeCAD"), ({"do": "pads", "part": "PLUG", "pads": [{"number": "1", "at": [0, 0]}]}, "size"),
+])
+def test_a_refused_operation_says_where(op, words):
+    design = m.Design()
+    lib.new_part(design, "PLUG", "J")
+    with pytest.raises(script.Refused) as told:
+        by_list(design, {"do": "set", "part": "PLUG", "value": "1"}, op)
+    assert told.value.at == 1 and words.lower() in str(told.value).lower()
+
+
+def test_update_rename_and_delete_by_a_list(design):
+    by_list(design, {"do": "copy", "part": "Resistor 0805", "name": "RX"})
+    sch_ops.place_part(design, "RX", 0, 0)
+    assert "placed_changed" in by_list(design, {"do": "set", "part": "RX", "description": "another"}, {"do": "update", "parts": ["RX"]})
+    assert by_list(design, {"do": "rename", "part": "RX", "name": "RY"}, {"do": "delete", "part": "RY"})["deleted"] == ["RY"]

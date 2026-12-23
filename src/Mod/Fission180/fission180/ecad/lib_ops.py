@@ -139,8 +139,8 @@ def origin_of(design, one):
     """(license, source) in words of a Part, Symbol or Footprint, "" where nobody said. Fission 180's own say theirs."""
     if isinstance(one, m.Part):
         if not is_own(design, one) and _theirs(one.name) is not None:
-            return parts.LICENSE, one.source or parts.SOURCE
-        return one.origin.get("license", ""), one.origin.get("source", "") or one.source
+            return parts.LICENSE, parts.SOURCE  # (Part.source says what its pins were checked against: not where it is from)
+        return one.origin.get("license", ""), one.origin.get("source", "")
     if one.library == FISSION and not one.origin:
         return parts.LICENSE, parts.SOURCE
     return one.origin.get("license", ""), one.origin.get("source", "")
@@ -407,10 +407,16 @@ def _outer(pin, length):
     return pin.x + dx * more, pin.y + dy * more
 
 
-def draw_box(symbol, rows=None):
-    """The box and the pins' places anew; drawings made by hand stay. `rows`: the pins there are to be (see pin_rows)."""
-    before = _boxed(symbol)
-    old = before.graphics[0] if before is not None else None
+def _own_box(symbol):
+    """The box these pins are drawn with, as a Graphic, or None."""
+    made = _boxed(symbol)
+    return made.graphics[0] if made is not None else None
+
+
+def draw_box(symbol, rows=None, old=None):
+    """The box and the pins' places anew; drawings made by hand stay. `rows`: the pins there are to be (see pin_rows). `old`: the
+    _own_box() from before, when the pins are changed already."""
+    old = old or _own_box(symbol)
     if rows is not None:
         have = {}
         for pin in symbol.pins:
@@ -565,6 +571,7 @@ def set_pin(design, name, index, /, **values):
     symbol = own_symbol(design, name, did)
     many = [index] if isinstance(index, int) else list(index)
     itself = draws_itself(symbol) and not {"x", "y", "angle"} & set(values)
+    old = _own_box(symbol)
     renamed = {}
     for n in many:
         pin = symbol.pins[n]
@@ -589,7 +596,7 @@ def set_pin(design, name, index, /, **values):
         if values.get("side"):
             for n in many:
                 rows[n]["side"] = values["side"]
-        draw_box(symbol, rows)
+        draw_box(symbol, rows, old)
     elif values.get("side"):
         for n in many:
             pin = symbol.pins[n]
@@ -972,11 +979,14 @@ def move(design, name, side, keys, dx=0, dy=0, turns=0, flip=False, about=None):
     """Moves things (nm, in the drawing's own frame), first turned by `turns` x 90 degrees counter-clockwise as seen, and turned
     over left to right, about `about`."""
     did = Did()
-    owner = _side(design, name, side, did)
+    did.changed += move_things(_side(design, name, side, did), keys, dx, dy, turns, flip, about)
+    return did
+
+
+def move_things(owner, keys, dx=0, dy=0, turns=0, flip=False, about=None):
+    """move() of a Symbol or Footprint itself: the things that were moved."""
     many = [one for one in (thing(owner, key) for key in keys) if one is not None]
-    if not many:
-        return did
-    down = side == "footprint"
+    down = isinstance(owner, m.Footprint)
     ax, ay = about or (0, 0)
     turns %= 4
 
@@ -1008,8 +1018,7 @@ def move(design, name, side, keys, dx=0, dy=0, turns=0, flip=False, about=None):
                 one.offset_x = -one.offset_x
         else:
             one.angle = (one.angle + 90 * turns) % 360
-    did.changed += many
-    return did
+    return many
 
 
 def delete(design, name, side, keys):
