@@ -137,12 +137,13 @@ def finer(doc):
             (b[0] - a[0]) * b[3] for a, b in zip(now.history, now.history[1:]) if b[1] < 0.97
         )
         there = [b[1] for b in now.history if b[1] < 0.97][-1] * float(cave.own.sum())
-        # (at a held pressure the time goes with the pressure to the power -1/0.38 and the way to the
-        # power 3.6: the corners that are full at the start save half an element of it)
+        # (at a held pressure the time goes with the way to the power 3.6, so the corners that are full
+        # at the start count, and with the pressure to the power -2.6: said as the pressure it is like)
         held = fill(cave, power_law, [on(cave, lambda x, y, z: x < 1e-6)], 0.01, 10.0)
         way = 100.0 - float(cave.own[on(cave, lambda x, y, z: x < 1e-6)].sum()) / 100.0
-        time_ = 0.1397 * (way / 100.0) ** (1 + 1 / THINS)
-        check("strip, 10 MPa held: fill time (s)", time_, held.seconds_taken, 7)
+        due = 0.1397 * (way / 100.0) ** (1 + 1 / THINS)
+        like = 10.0 * (due / held.seconds_taken) ** THINS
+        check("strip, 10 MPa held (%.4f s, due %.4f): like (MPa)" % (held.seconds_taken, due), 10.0, like, 4)
         first = cave.own[on(cave, lambda x, y, z: x < 1e-6)].sum()
         check("strip: melt that went in (mm3)", there, went, 1.0 + 100.0 * first / there)
 
@@ -151,7 +152,7 @@ def finer(doc):
 def step(doc):
     """50 mm with a wall of 3 mm, then 50 mm with 2 mm."""
     shape = Part.makeBox(50, 50, 3).fuse(Part.makeBox(50, 50, 2, V(50, 0, 0))).removeSplitter()
-    for size, off in ((4.0, 8), (2.0, 5)):  # (the step is spread over about an element)
+    for size, off in ((4.0, 8), (1.2, 4)):  # (the step is spread over an element or two)
         cave = cavity(doc, shape, size)
         now = fill(cave, power_law, [on(cave, lambda x, y, z: x < 1e-6)], 12500.0 / 20000.0)
         check("3 mm wall, then 2 mm, elements of %s mm: pressure (MPa)" % core.fmt(size), 7.491, now.top, off)

@@ -63,6 +63,9 @@ class SimStudies(unittest.TestCase):
     def test_heat_over_time(self):
         self._check("sim_time_check", "time", 7)
 
+    def test_injection_molding(self):
+        self._check("sim_molding_check", "molding", 15)
+
     def test_the_second_round(self):
         self._check("sim_second_check", "second", 14)
 

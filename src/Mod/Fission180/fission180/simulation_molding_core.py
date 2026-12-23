@@ -24,7 +24,7 @@ LIMITS = (
     "packing, shrinkage and warping. Ask the molder before a mold is made."
 )
 LEFT_OUT = (
-    "Runner, sprue and gate, packing, shrinkage, warping, fibres, heat from shearing, jetting and cooling "
+    "Runner, sprue and gate, packing, shrinkage, warping, fibres, jetting and cooling "
     "channels are left out."
 )
 
@@ -132,6 +132,20 @@ def thicker(plastic, melt):
         return np.exp(np.clip(_log_still(plastic, celsius) - hot, 0.0, 200.0))
 
     return law
+
+
+# How much more than evenly the heat of shearing works: it arises where the melt shears, and that is
+# where it thins. Found by comparing with a full numerical solution of the flow, the conduction and the
+# shearing across a wall (Fission180Tests/unit/molding_reference.py): the same number for all plastics.
+HEAT_COUNTS = 1.33
+
+
+def softens(plastic, celsius):
+    """MPa: the pressure whose shearing makes the melt e times as thin (Melt.softens)."""
+    n, _tau, _d1, d2, a1, a2 = plastic["viscosity"]
+    steep = a1 * a2 / (a2 + celsius + 273.15 - d2) ** 2  # (1/K: how the melt at rest thins)
+    warms = plastic["dense"] * plastic["heat"] * 1e-6  # MPa per K
+    return warms / (HEAT_COUNTS * n * steep)
 
 
 # -- the settings ----------------------------------------------------------------------------------------
@@ -257,7 +271,7 @@ MEANS = {
 HALF = 0.5  # of the machine's pressure: Fusion's help asks to stay below it
 HARD = 0.8  # of it: difficult
 SET_LEAST, SET_MOST = 0.25, 0.5  # share of the wall that has set: fine below, no confidence above
-WELD = 45.0  # degrees between two fronts from where it counts as a line
+WELD = 60.0  # degrees between two fronts from where it counts as a line
 
 
 def confidence(pressure_share, set_share):
@@ -395,9 +409,10 @@ def next_steps(fill, length=None):
                 ),
             )
         )
+    traps = [t for t in traps if t["place"] != (fill.get("last") or {}).get("place")]
     if traps and state != "short":
         out.append(
-            "%s where air can be shut in: %s."
+            "%s more where air can be shut in: %s."
             % (_count(len(traps), "place", "places"), "; ".join(place_text(t["place"], length) for t in traps[:3]))
         )
     if fill.get("chunky"):
@@ -450,6 +465,16 @@ FAR = 6.0  # times the thickness: how far back the flows are followed that meet 
 PLACES = 12  # most weld lines and air traps that are listed
 
 
+def melt_of(plastic, now):
+    """The flow's Melt of a plastic at the temperatures of a process."""
+    from . import simulation_molding_flow as flow
+
+    cold = flow.Cold(
+        now["melt"], now["mold"], plastic["eject"], spread(plastic), thicker(plastic, now["melt"])
+    )
+    return flow.Melt(viscosity(plastic, now["melt"]), cold, softens(plastic, now["melt"]))
+
+
 def estimate(points, tets, places, key, opts, solid=None, cancelled=None, told=None):
     """The whole estimate for a mesh. places: where melt comes in ([x, y, z] mm); key: of PLASTICS; opts:
     the molding settings; solid: density of the plastic when cold (kg/m3), for the weight.
@@ -468,8 +493,7 @@ def estimate(points, tets, places, key, opts, solid=None, cancelled=None, told=N
     gates = [cavity.gate(place) for place in places]
     if not gates:
         raise flow.FlowError(NO_LOCATION)
-    cold = flow.Cold(now["melt"], now["mold"], plastic["eject"], spread(plastic), thicker(plastic, now["melt"]))
-    melt = flow.Melt(viscosity(plastic, now["melt"]), cold)
+    melt = melt_of(plastic, now)
     far, _near = cavity.reach(sorted({p for g in gates for p in g}))
     if not np.isfinite(far[cavity.own > 0]).all():
         raise flow.FlowError(
@@ -497,7 +521,7 @@ def estimate(points, tets, places, key, opts, solid=None, cancelled=None, told=N
         cavity.points[cavity.edges[:, 0]] - cavity.points[cavity.edges[:, 1]], axis=1)))
     met = flow.welds(cavity, np.where(got, fill.times, np.inf), max(FAR * thick, 2.5 * edge), WELD)
     until = cavity.to_points(
-        flow.cooling(cavity.half, cavity.d, cold.spread, now["melt"], now["mold"], plastic["eject"])
+        flow.cooling(cavity.half, cavity.d, spread(plastic), now["melt"], now["mold"], plastic["eject"])
     )
     volume = float(cavity.own.sum())
     longest = _top_share(until, cavity.own, 0.99)
@@ -605,6 +629,6 @@ def _air(cavity, fill, flow, edge):
         for rows in flow.groups(cavity, late):
             if point in rows:
                 marks[rows] = 1.0
-        if k and len(traps) < PLACES:
+        if len(traps) < PLACES:
             traps.append(row)
     return traps, marks, last

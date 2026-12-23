@@ -29,6 +29,7 @@ STEP_SHARE = 0.02  # at most so much of the part's volume in one step
 FRONT_SHARE = 0.5  # about so many of the pieces at the front fill in one step
 ROUNDS = 6  # at most so many solves for the thickness of the melt in one step
 SETTLED = 0.02  # the pressures change by less than this share of the highest: enough
+AROUND = 2  # so many elements around count for how fast the melt goes by (_layer)
 SLOWEST = 1e-3  # of the usual speed: slower melt is as thick as at this speed
 CLOSED = 1e-7  # a channel that has set lets so much through (the numbers need some)
 
@@ -60,14 +61,20 @@ class Melt:
     viscosity(rate 1/s): MPa s at the melt temperature. Colder melt (cold: Cold) is thicker by
     cold.thicker(temperature), as a longer time does the same as a higher temperature (its curve moves
     along lines of the same stress, which the Cross-WLF law does exactly), and stands still below the
-    no-flow temperature. Without `cold` it is as hot at the wall as in the middle."""
+    no-flow temperature. Without `cold` it is as hot at the wall as in the middle.
+
+    softens (MPa, or None): shearing heats the melt by the pressure it has lost since the gate, over its
+    density x specific heat, and that makes it thinner: the slope of the pressure falls to
+    exp(-pressure lost / softens) of what it would be (soft)."""
 
     ACROSS = 160
     STRESSES = 700
     LAYERS = 64
 
-    def __init__(self, viscosity, cold=None, slowest=1e-6, fastest=1e8):
+    def __init__(self, viscosity, cold=None, softens=None, slowest=1e-6, fastest=1e8):
         import numpy as np
+
+        self.softens = softens
 
         rate = np.geomspace(slowest, fastest, 4000)
         eta = np.asarray(viscosity(rate), dtype=float)
@@ -156,6 +163,20 @@ class Melt:
 
         apparent = np.atleast_1d(np.asarray(apparent, dtype=float))
         return self._read(self.backs, self.first, self.pace, apparent, d, layer)
+
+    def soft(self, lost):
+        """How thick the melt still is (1: as at the gate) after the shearing of so many MPa."""
+        import numpy as np
+
+        if self.softens is None:
+            return np.ones(np.shape(lost))
+        return np.exp(-np.maximum(lost, 0.0) / self.softens)
+
+    def softened(self, needs):
+        """The MPa a way needs that would need `needs` without that heat (soft, added up along it)."""
+        if self.softens is None:
+            return needs
+        return self.softens * math.log(1.0 + needs / self.softens)
 
     def skin(self, layer):
         """The share of the way from the wall to the middle that has set at a cold layer."""
@@ -355,6 +376,28 @@ class Cavity:
     def smooth(self, values):
         """Per element the mean of what is around it."""
         return self.to_points(values)[self.tets].mean(axis=1)
+
+    def outside(self, places, least):
+        """Whether each place is outside the part and at least `least` mm from its points."""
+        import numpy as np
+        from scipy.spatial import cKDTree
+
+        if not len(places):
+            return np.zeros(0, dtype=bool)
+        used = np.flatnonzero(self.own > 0)
+        far, near = cKDTree(self.points[used]).query(places, k=min(8, len(used)))
+        out = far[:, 0] >= least
+        order = np.argsort(self.tets.ravel(), kind="stable")
+        first = np.searchsorted(self.tets.ravel()[order], np.arange(len(self.points) + 1))
+        for k in np.flatnonzero(out).tolist():
+            around = np.unique(
+                np.concatenate([order[first[p] : first[p + 1]] for p in used[near[k]].tolist()]) // 4
+            )
+            offset = places[k] - self.points[self.tets[around, 0]]
+            shares = np.einsum("eik,ek->ei", self.slopes[around, 1:], offset)
+            inside = (shares > -1e-6).all(axis=1) & (shares.sum(axis=1) < 1.0 + 1e-6)
+            out[k] = not inside.any()
+        return out
 
     def gate(self, place, size=0.0):
         """The points of the part where melt comes in at `place`: the nearest one and those within
@@ -563,10 +606,13 @@ class Fill:
         slope = np.where(there == 0, usual / ease, slope)
         slope = np.maximum(slope, SLOWEST * self.usual / ease)
         # (speed = ease x slope / viscosity, viscosity = stress / rate, stress = length x slope)
-        by_slope = self.ease * melt.apparent(self.length * slope, d, layer) / (self.length * slope)
+        soft = melt.soft(pressure[0] - pressure[self.tets].mean(axis=1))
+        soft = np.where(there == 0, 1.0, soft)
+        stress = self.length * slope
+        by_slope = self.ease * melt.apparent(stress / soft, d, layer) / stress
         speed = ease * slope
         self.rate = speed * self.length / self.ease
-        by_speed = speed * self.length / melt.stress(self.rate, d, layer)
+        by_speed = speed * self.length / (melt.stress(self.rate, d, layer) * soft)
         n = melt.thins
         share = (1.0 - n) / ((1.0 - n) + (1.0 / n - 1.0) + 1e-12)
         return np.exp(share * np.log(by_slope) + (1.0 - share) * np.log(by_speed))
@@ -597,7 +643,7 @@ class Fill:
         self.history = [(0.0, 0.0, 0.0, rate)]
         fields = [(0.0, np.zeros(count))]  # [(s, the pressures)]
         kept = calm = None
-        layer = np.zeros(len(self.tets))
+        layer, self.passed = np.zeros(len(self.tets)), np.zeros(len(self.tets))
         self.steps = 0
         nothing, recent = np.zeros(count), []
         self.solver = _Again(count, self.cancelled)
@@ -683,7 +729,7 @@ class Fill:
                 break
             if now > LONGEST * self.seconds:
                 break
-            layer = self._layer(now, at)
+            layer = self._layer(now, at, step)
         if kept is None:
             kept = calm
         self.top = max(p for _s, _f, p, _q in self.history)
@@ -709,8 +755,11 @@ class Fill:
         self.frozen = c.to_points(closed)
         return self
 
-    def _layer(self, now, at):
-        """The cold layer (Cold.layer) in every element."""
+    def _layer(self, now, at, step):
+        """The cold layer (Cold.layer) in every element. What counts is how fast the melt has gone by on
+        average since it got there, there and just around: a layer does not melt at once when more comes
+        by. (With the rate of the moment, a place a little ahead drew all of the flow into a few hot
+        lanes, and the rest of a wide wall set.)"""
         import numpy as np
 
         cold = self.melt.cold
@@ -718,7 +767,12 @@ class Fill:
             return np.zeros(len(self.tets))
         since = now - at[self.tets]
         since = np.where(np.isfinite(since), np.maximum(since, 0.0), 0.0).mean(axis=1)
-        return cold.layer(since, self.far, self.rate, self.half)
+        self.passed = np.where(since > 0.0, self.passed + step * self.rate, 0.0)
+        went = np.zeros(len(self.use))
+        went[self.use] = np.where(since > 0.0, self.passed / np.maximum(since, step), self.rate)
+        for _k in range(AROUND):
+            went = self.cavity.smooth(went)
+        return cold.layer(since, self.far, went[self.use], self.half)
 
     def _solve(self, matrix, wet, empty, step, rate, held, last, tight=1e-5):
         """The pressures of the wet pieces, 0 elsewhere: (pressure, what flows into each piece mm3/s,
@@ -802,7 +856,41 @@ def welds(cavity, times, back, angle=MEET_ANGLE):
     out = np.zeros(n)
     np.maximum.at(out, a[met], between[met])
     np.maximum.at(out, b[met], between[met])
-    return _without_specks(c, out, back)
+    out = _without_specks(c, out, back)
+    return np.maximum(out, _behind_holes(c, times, back))
+
+
+HOLE_ANGLE = 15.0  # degrees between the two ways round a hole, from where they are looked at
+
+
+def _behind_holes(cavity, times, back):
+    """The same behind a hole too small for that: two neighbours whose melt went by on the two sides
+    of it, so that what is halfway between the places it came from is not in the part."""
+    import numpy as np
+
+    c = cavity
+    out = np.zeros(len(c.points))
+    a, b = c.edges.T
+    ok = np.isfinite(times[a]) & np.isfinite(times[b])
+    a, b = a[ok], b[ok]
+    edge = np.linalg.norm(c.points[a] - c.points[b], axis=1)
+    for far in (back / 2.0, back):
+        from_ = c.points[upstream(c, times, far)]
+        came = c.points - from_
+        came /= np.maximum(np.linalg.norm(came, axis=1), 1e-12)[:, None]
+        apart = np.linalg.norm(from_[a] - from_[b], axis=1)
+        between = np.degrees(np.arccos(np.clip((came[a] * came[b]).sum(axis=1), -1.0, 1.0)))
+        # (they came nearer to each other on the way)
+        rows = np.flatnonzero((between > HOLE_ANGLE) & (apart > 1.2 * edge))
+        middle = 0.5 * (from_[a[rows]] + from_[b[rows]])
+        rows = rows[c.outside(middle, 0.2 * apart[rows])]
+        np.maximum.at(out, a[rows], between[rows])
+        np.maximum.at(out, b[rows], between[rows])
+    many = np.zeros(len(out), dtype=int)  # (one pair alone is the mesh's doing)
+    both = (out[a] > 0) & (out[b] > 0)
+    np.add.at(many, a[both], 1)
+    np.add.at(many, b[both], 1)
+    return np.where(many >= 2, out, 0.0)
 
 
 def _without_specks(cavity, values, least):
@@ -1002,7 +1090,7 @@ def easiest_seconds(cavity, melt, far, fastest_rate, shortest=0.05, longest=60.0
         layer = 0.0
         if melt.cold is not None:
             layer = melt.cold.layer(seconds * after / volume, way, rate, half)
-        needs = float((melt.stress(rate, d, layer) / length).sum() * long)
+        needs = melt.softened(float((melt.stress(rate, d, layer) / length).sum() * long))
         tried.append((float(seconds), needs))
         if float(np.percentile(rate, 90)) > fastest_rate and seconds < longest * 0.99:
             continue
