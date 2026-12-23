@@ -1,5 +1,7 @@
 # Shape Optimization: take away what a part does not need
 
+**Not available yet**: the study is still greyed out in Fission 180 while the parts it makes are checked for strength.
+
 You say where a part is held, what pushes on it and how light it should get. Fission 180 works out where material is really
 needed, takes the rest away and gives you a smooth, closed body to print or go on with. Every new part is then checked with an
 ordinary Static Stress study, and you see the numbers beside those of the part you started from.

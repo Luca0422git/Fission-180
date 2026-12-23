@@ -13,7 +13,7 @@ from .registry import define, example
 KIND = "shape_optimization"
 # as the study's card in simulation_core.STUDY_TYPES (which the AI app's extension does not carry; test_shape_study_core holds the two
 # together); this study's own checks set the variable (Fission180Tests/headless/shape_study_check.switch_on) before the tools load
-READY = True or bool(os.environ.get("FISSION180_TRY_SHAPE"))
+READY = False or bool(os.environ.get("FISSION180_TRY_SHAPE"))
 STUDY_KINDS = (KIND,) if READY else ()
 WAITING = () if READY else ("preserve_region", "create_optimized_body")  # (their handlers are there, no app is offered them)
 GOALS = ("stiff", "light")
