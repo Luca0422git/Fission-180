@@ -253,8 +253,10 @@ class Catalogue(unittest.TestCase):
             tuple(simulation_results_core.result_keys(kind))
             for kind in ("static_stress", "modal", "thermal")
         )
-        self.assertEqual(simulate_tools.PROBE_KEYS, static + modal + thermal)
+        steps = tuple(k for k, _n, _u in simulation_core.STEP_RESULTS)
+        self.assertEqual(simulate_tools.PROBE_KEYS, static + modal + thermal + steps)
         self.assertEqual(simulate_tools.TYPE_KEYS, modal + thermal)
+        self.assertEqual(simulate_tools.STEP_KEYS, steps)
         solved = tuple(k for k, _title, ok in simulation_core.STUDY_TYPES if ok)
         self.assertEqual(set(simulate_tools.STUDY_KINDS), set(solved))
         loads = simulate_tools.LOAD_KINDS + simulate_tools.THERMAL_LOADS

@@ -55,10 +55,17 @@ _SERVER_MODULES = (
     "everyday.py",  # (approach_core reads it: requests in everyday words)
     "progress.py",  # (wave 8, ai-speed: fission180_mcp's progress notifications import it)
     "reply.py",  # (bridge_core and mcp_resources write JSON with it)
+    "study_kinds.py",  # (the catalogue and approach_core: which simulation studies there are)
 )
 _DOCS = ("docs", "ai")  # the documents for AI models (resources fission180://docs/...)
 _GOLDEN = ("Fission180Tests", "golden", "models")  # examples (fission180://examples/golden/...)
-_BESIDE = ("mesh_words.py", "code_words.py", "code_examples.py")
+_BESIDE = (
+    "mesh_words.py",
+    "code_words.py",
+    "code_examples.py",
+    "simulation_core.py",  # (study_kinds.py: the study types)
+    "simulation_nonlinear_core.py",
+)
 _CATALOG = "catalog"  # a package: every .py file in it goes into the extension
 
 
@@ -289,7 +296,7 @@ def mcpb_files(mod_root):
     files["server/fission180/os_files.py"] = os.path.join(mod_root, "fission180", "os_files.py")
     for name in _SERVER_MODULES:
         files["server/fission180/ai/" + name] = os.path.join(mod_root, "fission180", "ai", name)
-    # what the catalogue takes from beside it (a module without imports of its own)
+    # what the catalogue takes from beside it (modules that import nothing but each other)
     for name in _BESIDE:
         files["server/fission180/" + name] = os.path.join(mod_root, "fission180", name)
     # the tool catalogue (tools_core and the server read it): the whole package

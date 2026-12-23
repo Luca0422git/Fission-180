@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Heat over time in the RESULTS tab: the time slider at the bottom of the view, and Heat Curve, the
+"""Results at several moments in the RESULTS tab: the time slider at the bottom of the view (heat over
+time, and the studies solved step by step: simulation_steps_ui.py has their curve), and Heat Curve, the
 temperatures of picked points drawn over the time with when they reach a temperature. The rules
 are simulation_time_core.py; the numbers simulation_results.history(). Nothing here changes the
 document but which moment is shown."""
@@ -10,6 +11,7 @@ from PySide import QtCore, QtGui, QtWidgets
 
 from . import layout_items, log, simulation, warn
 from . import simulation_core as sim
+from . import simulation_nonlinear_core as nl
 from . import simulation_results as results_data
 from . import simulation_results_core as core
 from . import simulation_results_panels as panels
@@ -29,6 +31,11 @@ def rows_of(session):
         return simulation.summary(study, case).get("moments") or [] if study is not None else []
     except Exception:
         return []
+
+
+def label_of(kind, row):
+    """The name of a moment of a study of this type."""
+    return nl.moment_label(kind, row) if nl.stepped(kind) else time_core.moment_label(row)
 
 
 def shown_number(session):
@@ -52,7 +59,9 @@ class TimeBar(QtWidgets.QFrame):
         row = QtWidgets.QHBoxLayout(self)
         row.setContentsMargins(8, 4, 8, 4)
         row.setSpacing(6)
-        row.addWidget(QtWidgets.QLabel("Time"))
+        stepped = nl.stepped(session.kind)
+        load = session.kind == nl.NONLINEAR
+        row.addWidget(QtWidgets.QLabel("Load" if load else "Time"))
         self.play_button = QtWidgets.QToolButton()
         self.play_button.setObjectName("Fission180SimTimePlay")
         self.play_button.clicked.connect(self.toggle)
@@ -61,7 +70,11 @@ class TimeBar(QtWidgets.QFrame):
         self.slider.setObjectName("Fission180SimTimeSlider")
         self.slider.setMinimumWidth(220)
         self.slider.setPageStep(1)
-        self.slider.setToolTip("Drag to see the temperatures at another time")
+        self.slider.setToolTip(
+            "Drag to see the part at another %s" % ("step of the load" if load else "time")
+            if stepped
+            else "Drag to see the temperatures at another time"
+        )
         self.slider.valueChanged.connect(self._moved)
         self.slider.sliderReleased.connect(self.keep)
         row.addWidget(self.slider)
@@ -70,8 +83,12 @@ class TimeBar(QtWidgets.QFrame):
         row.addWidget(self.said)
         self.curve_button = QtWidgets.QToolButton()
         self.curve_button.setObjectName("Fission180SimTimeCurve")
-        self.curve_button.setText("Heat Curve...")
-        self.curve_button.setToolTip("The temperature of points you click, drawn over the time")
+        self.curve_button.setText("Step Curve..." if stepped else "Heat Curve...")
+        self.curve_button.setToolTip(
+            "The result shown at points you click, or what holds a constraint, drawn over the steps"
+            if stepped
+            else "The temperature of points you click, drawn over the time"
+        )
         self.curve_button.clicked.connect(lambda: open_curve(self.session))
         if session.kind == rules.MOLDING:
             self.slider.setToolTip("Drag to see how far the plastic has got")
@@ -96,7 +113,7 @@ class TimeBar(QtWidgets.QFrame):
                 self.slider.setValue(number)
             # (as wide as the longest time, so that the bar does not jump about)
             metrics = self.said.fontMetrics()
-            texts = [time_core.moment_label(r) for r in rows] or [""]
+            texts = [label_of(self.session.kind, r) for r in rows] or [""]
             self.said.setMinimumWidth(max(metrics.horizontalAdvance(t) for t in texts) + 8)
             self.said.setText(texts[min(number, len(texts) - 1)])
             self.play_button.setText("Stop" if self.playing() else "Play")
@@ -115,14 +132,14 @@ class TimeBar(QtWidgets.QFrame):
             if not self.slider.isSliderDown():
                 self.keep()
         except Exception as exc:
-            warn("heat over time: %s" % exc)
+            warn("results over time: %s" % exc)
 
     def keep(self):
         """The moment drawn is the study's shown one from now on (the report, the AI's answers)."""
         try:
             keep_moment(self.session)
         except Exception as exc:
-            warn("heat over time: %s" % exc)
+            warn("results over time: %s" % exc)
 
     def toggle(self):
         if self.playing():
@@ -132,7 +149,7 @@ class TimeBar(QtWidgets.QFrame):
             show_moment(self.session, 0)  # (from the start again)
         self.timer.start()
         self.fill()
-        log("results: heat over time playing")
+        log("results: the moments playing")
 
     def stop(self):
         if self.playing():
@@ -150,7 +167,7 @@ class TimeBar(QtWidgets.QFrame):
                 self.stop()
         except Exception as exc:
             self.timer.stop()
-            warn("heat over time: %s" % exc)
+            warn("results over time: %s" % exc)
 
     def eventFilter(self, obj, event):
         try:
@@ -169,7 +186,7 @@ class TimeBar(QtWidgets.QFrame):
             self.move(view_mod.in_parent(self.gl, 12, top))
             self.raise_()
         except Exception as exc:
-            warn("heat over time: %s" % exc)
+            warn("results over time: %s" % exc)
 
     def remove(self):
         try:
@@ -629,6 +646,10 @@ class CurvePanel(panels.ProbePanel):
 def open_curve(session):
     from . import commands
 
+    if nl.stepped(session.kind):
+        from . import simulation_steps_ui
+
+        return simulation_steps_ui.open_curve(session)
     if not rows_of(session):
         commands.tell(results_data.NO_HISTORY)
         return None
@@ -647,6 +668,10 @@ def curve_picture(session, study, folder, size):
 
     if not simulation.summary(study).get("moments"):
         return []
+    if nl.stepped(results_data.kind_of(study)):
+        from . import simulation_steps_ui
+
+        return simulation_steps_ui.curve_picture(session, study, folder, size)
     try:
         if study is session.study:
             data = curves(session, None, paper=True)[0]

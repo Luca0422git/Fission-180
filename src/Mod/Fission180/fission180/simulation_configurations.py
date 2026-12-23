@@ -27,6 +27,7 @@ from . import configurations as conf
 from . import configurations_core
 from . import simulation as sim
 from . import simulation_configurations_core as core
+from . import simulation_nonlinear_core as nl
 
 PROP = "Fission180SimConfigurations"  # on the study, JSON (saved in designs: keep the name)
 _FRESH = {}  # (design, study) -> (doc_epoch's counter, {row id: whether its results are true})
@@ -326,7 +327,7 @@ def _numbers(study):
     found, case, note = core.numbers(kind, summaries)
     doubt = ""
     for each in list(cases) or [None]:
-        doubt = doubt or results.doubt(study, each)
+        doubt = doubt or results.doubt(study, each) or _stopped(kind, sim.summary(study, each))
     if kind == "modal":
         doubt = ""  # (shapes without a size: how far it "moves" means nothing)
     return {
@@ -340,6 +341,18 @@ def _numbers(study):
         "case": case,
         "nodes": (done.get("mesh") or {}).get("nodes"),
     }
+
+
+def _stopped(kind, done):
+    """Why a size a stepped study could not follow to the end is not called good enough ("" when it
+    came there)."""
+    if not nl.stepped(kind) or not done.get("stepped"):
+        return ""
+    if done["reached"] >= done["end"] * (1.0 - 1e-6):
+        return ""
+    return nl.stopped_sentence(
+        kind, done["reached"], done["end"], bool(done.get("yields_at")), bool(done.get("contact"))
+    )
 
 
 def mass(study):

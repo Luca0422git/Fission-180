@@ -221,6 +221,9 @@ What the waves already closed, by area (kept from the survey of 2026-10-14; newe
 - **simulation** (2026-12-23, track/e-simulation): the larger part of G-95: Modal Frequencies, Structural
   Buckling, Thermal and Thermal Stress studies solve on this computer (`simulation_studies`), with LOADS >
   Thermal Loads; proven against formulas (`sim_modes_check`, `sim_heat_check`).
+  The same day (next/simulation): Nonlinear Static Stress, load steps with large bending, yielding and rubber
+  (`simulation_nonlinear`), proven against formulas (`sim_nonlinear_check`). Left: the event studies, a face with a moment or a pin that can change
+  its own shape, textbook checks of contacts that open and slide (`parity/simulation.md`, "Nonlinear studies").
 - **implicit** (2026-12-23, track/c-lattices): the larger part of G-96: SOLID > MODIFY > Volumetric Lattice
   (Fusion's six cell shapes and Octet, solidity in percent or wall thickness, graded, with a skin, with open
   faces, without a skin, or in the closed hollow of a shelled body); proven against formulas (`lattice_check`).

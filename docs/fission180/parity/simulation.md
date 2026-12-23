@@ -1,8 +1,9 @@
-# Parity spec: Simulation workspace, linear studies (outline 7.18)
+# Parity spec: Simulation workspace (outline 7.18)
 
-Fusion's Simulation workspace limited to its linear studies: Static Stress (beta 3), and since
+Fusion's Simulation workspace: first its linear studies, Static Stress (beta 3), and since
 2026-12-23 Modal Frequencies, Structural Buckling, Thermal and Thermal Stress (their own section,
-"Modal, buckling and thermal studies", says where they part from the rest). Fusion's behaviour with
+"Modal, buckling and thermal studies", says where they part from the rest); then Nonlinear Static Stress
+("Nonlinear studies"). Fusion's behaviour with
 sources: `docs/fission180/dev/research/fusion-simulation.md`. Plan: `docs/fission180/plan-beta3.md`.
 Fission 180 solves on the person's own computer (FreeCAD's FEM module: Gmsh meshes, CalculiX
 solves); Fusion has solved Static Stress only in Autodesk's cloud since September 2022, so local
@@ -158,7 +159,7 @@ G = guess (the Fission 180 choice when the sources are silent).
 | S3 | First visit without a study: the New Study dialog opens by itself; with studies the active one | Same (the last active study, else the newest) | T[104]; G |
 | S4 | Each open document keeps its own workspace | Each design remembers it; switching design tabs shows that design's workspace; closing a design forgets it (a SETUP dialog of it ends without touching it, and its undo step is closed: it no longer went on in the next design nor held a solve there; its Solve, Pre-check, Load Case Attributes and Contact Manager windows close with it); a reopened design opens in DESIGN | G (mem) |
 | S5 | Leaving: Design in the same drop-down; studies and results stay | Same; the command or sketch open is finished first (as when a command starts), the selection is cleared | A[71] A[65] |
-| S6 | New Study: study types as pictures, the picked one described, Settings gear, Create Study | Tiles of all 11 types; Static Stress available; the others greyed "Not in Fission 180 yet"; the gear opens Study Settings for the new study; the limits sentence (linear, isotropic, a guide) | A[79] A[6]; outline 7.18 |
+| S6 | New Study: study types as pictures, the picked one described, Settings gear, Create Study | Tiles of all 11 types; six can be made (Static Stress, Modal Frequencies, Structural Buckling, Thermal, Thermal Stress, Nonlinear Static Stress); the others greyed "Not in Fission 180 yet"; the gear opens Study Settings for the new study; the limits sentence (linear, isotropic, a guide) | A[79] A[6]; outline 7.18 |
 | S7 | Study named "Study 1 - Static Stress", renamed in the browser | Same (the engine numbers it); F2 / Rename in the browser | G (mem) |
 | S8 | Study Settings: General (Remove rigid body modes, off), Mesh (Average Element Size 10 %, Parabolic, curved, turn angle, adjacent ratio, aspect ratio, minimum size, Scale Mesh Size Per Part), Adaptive Mesh Refinement (None), contacts tolerance | All of these, plus an absolute element size and "keep the results in the design file"; Adaptive Mesh Refinement: None / Low / Medium / High (their numbers shown) / Custom (refinements, convergence tolerance, portion refined, the result watched) | A[6] A[37] A[39] T[107] |
 | S9 | Study Materials: a row per body, "(Same as Model)" default, a material for this study only, safety factor on Yield (default) or Ultimate; double-click shows the properties | A row per body (a body inside a component named "<component> / <body>": a design of inserted parts has a "Body1" in every component; the same in the browser's Simulation Model; VEX journey) with In Study, the model's material and the study material; the properties used (E, nu, density, yield, UTS) shown, saying which value Fission 180 filled in where FreeCAD's card had none; the basis is per study (see gaps) | A[9] A[29] A[30] |
@@ -645,6 +646,91 @@ Proof (`headless/sim_shake_check.py`, `study_calls.py`):
 
 Known gaps: one damping for all vibrations; no start or end of a shaking (only the steady swing), no random shaking, no fatigue life.
 
+## Nonlinear studies
+
+(next/simulation, 2026-12-23; spec `docs/fission180/dev/briefs/track-h.md`, sources
+`docs/fission180/dev/research/fusion-nonlinear.md`; for people: [nonlinear.md](../nonlinear.md).) **Nonlinear Static
+Stress**: the load comes on in steps, and the part is followed as it changes. Rules and sentences
+`simulation_nonlinear_core.py` (no FreeCAD), the solve `simulation_nonlinear.py` (`simulation.Job` calls it, as Heat over Time);
+setup, mesh, contacts, browser, results tab and report are those of Static Stress. The event studies are to use the same parts.
+
+### Behaviour
+
+| # | Fusion behaviour | Fission 180 |
+|---|---|---|
+| N1 | Number of Steps | The number of even moments the results are kept at (10; at most 100 kept), and every corner of a load curve; the solver takes its own, smaller steps between them |
+| N2 | Load curves in the study's settings and on a load | Study: comes on evenly; comes on, then off again; a table of time (0 to 1) and share of the load. A load or a Prescribed Displacement can have a table of its own. Gravity and the Linear and Angular Global Load follow the study's |
+| N3 | Advanced Properties of a study material | From the material, Elastic, yields with a Tangent Modulus, stress-strain table (true stress over plastic strain), Neo-Hookean, Mooney-Rivlin. "From the material": rubber for a card softer than 100 MPa with a Poisson's ratio from 0.45, yielding for one with a yield strength, elastic for the rest **(Fission 180)** |
+| N4 | (nothing is kept of a solve that stops) | A solve that stops keeps what it reached and says how far that is, and what it often means: the part gives way, snaps over or loses its contact **(Fission 180)** |
+| N5 | - | Every moment is a result set ("40 % of the load", "Back to 50 %", "Load off"); drawn at true size; a result of its own, **Strain: Equivalent Plastic**, is what stays **(Fission 180)** |
+
+### What CalculiX does with each card, measured
+
+- **Large movements**: `*STEP, NLGEOM` with `*STATIC`, its results at `*TIME POINTS`. The limit on the forces left over is a tenth of
+  CalculiX's own (`*CONTROLS, PARAMETERS=FIELD` 0.0005): with 0.5 % a strip's first step was 0.7 % off, with this 0.04 %, at no more
+  work. Steps may grow after 7 rounds and to twice their size: a strip rolled up took 238 rounds for 340.
+- **A solve that stops** is tried once more, with four times as many stops and wider limits on what is left over (2 %). On a strip
+  rolled up by a moment that came to 145 degrees in place of 97, as near the formula as before (0.02 %). What the better of the two
+  reached is kept.
+- **Equations** (`*EQUATION`) keep the directions of the start: right for small movements, wrong once a face turns. So a Pin, a Remote
+  constraint, a Moment and a Remote Force hold or turn their face by `*RIGID BODY`: the face is **one stiff piece**. A moment as
+  forces that keep their direction was 70 % off after a quarter turn.
+- **Pressure** follows the face as it turns; a Force keeps its direction. `*CLOAD` refuses one direction of a node that is loaded along two
+  curves: there the two are added up into a curve of their own.
+- **Yielding**: `*PLASTIC` with the true stress over the plastic strain, isotropic hardening. The Tangent Modulus (over the whole
+  strain) is turned into the slope over the plastic strain. Left out, it is the line from the yield strength to the tensile
+  strength at the card's strain at break; without that strain it is level.
+- **Rubber**: `*HYPERELASTIC`, NEO HOOKE and MOONEY-RIVLIN. CalculiX's D1 is 2 / bulk modulus, Fusion's is half the bulk modulus.
+
+### Proof
+
+`Fission180Tests/headless/sim_nonlinear_check.py`, 2026-12-23 (steel unless said; one load each):
+
+| Case | Formula | Fission 180 | Off |
+|---|---|---|---|
+| Strip 200 x 2 x 1 mm, force at its end 1, 3 and 5 EI/L2 (Bisshopp and Drucker; Mattiasson): its end down, of its length | 0.3017, 0.6033, 0.7138 | 0.3014, 0.6028, 0.7134 | -0.1 % |
+| The same: its end inward, of its length | 0.0564, 0.2544, 0.3876 | 0.0563, 0.2541, 0.3873 | -0.1 % |
+| Strip 100 x 4 x 1 mm rolled by a moment to 30 and 60 degrees: along | 0.9549, 0.8270 | 0.9551, 0.8278 | 0.0, +0.1 % |
+| The same: up | 0.2559, 0.4775 | 0.2551, 0.4762 | -0.3 % |
+| Lever on a pin turned by 38.4 degrees: its end (mm) | -10.836, 31.084 | -10.836, 31.084 | 0.0 % |
+| Beam bent to 1.375 times its first yield: turn of its end (Chakrabarty) | 0.02993 | 0.02952 | -1.4 % |
+| Let go again: the turn that stays (off in % of the full turn) | 0.00930 | 0.00893 | -1.2 % |
+| Let go again: stress left at its surface (MPa; off in % of the yield strength) | 93.75 | 90.14 | -1.4 % |
+| Bar stretched by 2.625 %, yield 250 MPa, tangent modulus 2000 MPa: true stress (MPa) | 300 | 300.2 | +0.1 % |
+| The same: permanent strain; the force (N) | 0.02475; 29240 | 0.02485; 29259 | +0.4; +0.1 % |
+| Thick ball 10 / 20 mm, pressure inside (Hill): gives way at (MPa) | 332.7 | 330.5 | -0.7 % |
+| The same at 279 MPa: the outside moves (mm) | 0.006540 | 0.006584 | +0.7 % |
+| Neo-Hookean block to 0.75, 1.5 and 2 times its length: force (N) | -102.8, 105.6, 175 | -102.7, 105.5, 174.8 | at most 0.1 % |
+| Mooney-Rivlin block, the same | -109.6, 98.52, 157.5 | -109.6, 98.47, 157.4 | at most 0.1 % |
+| Two loads with a curve each: what holds the part at the end (N) | 2 | 2 | 0.0 % |
+
+The beam is 1.4 % off because the end face the moment turns cannot change its shape, which stiffens the beam next to it. A part
+that nothing holds is refused with a sentence. Through the AI's tools: `sim_nonlinear_ai_check.py`.
+
+### Known gaps
+
+- **A strip one element thick rolled by a moment** is followed to about 70 degrees; then CalculiX finds no balance and the study says
+  how far it came.
+- **A face with a Moment, a Remote Force, a Remote constraint or a Pin does not change its own shape** (above). Where most of the face
+  is held by something else too, or each face takes the whole moment, the moment is put on as forces that keep their direction: past
+  about 10 degrees they push less than asked, and a note says so.
+- **Hardening comes from the library's data**: one straight line to the tensile strength, at best. A real curve is typed as a table.
+- **Not in the study**: lattices, 3D-printed bodies, Rigid Body and Bolt Connectors (errors in the pre-check), adaptive
+  refinement, thermal loads. Nothing tears, creeps or cracks; no kinematic hardening: a part bent to and fro many times is not
+  followed right.
+- **Of the strain only the size is kept** at every moment, with the plastic part: no components, no principal strains.
+- **Contacts that open and slide** use Separation and Rough as Static Stress does; this section has no textbook check of them
+  under large movements yet.
+
+### For an AI
+
+`create_study` type nonlinear_static, `study_settings` steps and load_curve, `set_study_material` behaviour, `add_load` /
+`add_constraint` / `edit_study_item` curve (one undo step each). `study_results` answers every moment, followed_to, yields_at and
+the results at `time` (0 to 1 of the way); `study_probe` a place's results at every moment; `show_study_results` time. Asked for a strain
+component they say that only the equivalent one is kept. `plan_approach` names the study when a question is about large bending,
+yielding or rubber, and Static Stress's own answers point to it. The types offered follow `simulation_core.STUDY_TYPES`
+(`fission180/ai/study_kinds.py`); what is specific to them is in `ai/actions/simulate_steps.py`, by `nl.stepped`, for the event studies too.
+
 ## A study solved for every configuration
 
 (track/together, 2026-12-23; spec `docs/fission180/dev/briefs/track-together.md`, part 1. Fusion has no such command:
@@ -928,7 +1014,7 @@ groups. The 10 minutes: the scaffold read the whole displacement list once per n
   Bottom layers and their height, Up on the Printer (X, Y, Z; the AI also a slanted one). Lengths are in the design's
   units; "0.45 mm" can be typed in an inch design. Brown outlines on the body show how the layers lie, an arrow what was up.
 - **Solve**: each element is a mix of solid print (what lies within the walls or top layers of the surface) and
-  infill, softer across the layers than along them; its weight and heat follow. All five study types.
+  infill, softer across the layers than along them; its weight and heat follow. All study types but Nonlinear Static Stress.
 - **Safety factor**: the lower of two: the plastic itself (von Mises, or 1st principal with Ultimate), and the layers coming apart
   (pull across and shear along them, against the strength across). Vibration and buckling compare with the weaker one.
 - **Said everywhere**: the legend, Results Details, the report, the AI's answers: ESTIMATE. Metals get a warning.

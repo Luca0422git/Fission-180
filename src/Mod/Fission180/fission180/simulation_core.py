@@ -2,7 +2,7 @@
 """Fusion's Simulation workspace, limited to the Static Stress study (outline 7.18): the rules,
 without FreeCAD and without Qt, so they are unit tested on their own.
 
-What lives here: the study types Fusion lists (only Static Stress is available in Fission 180),
+What lives here: the study types Fusion lists and which Fission 180 can solve,
 the study settings and their defaults, the kinds of constraints and loads with their options
 (checked and described in plain sentences), the mesh size rule, the units, the safety factor,
 result statistics, the colour scale of the results and its legend, and the pre-check (what is
@@ -34,6 +34,10 @@ STUDY_TYPES = (
     ("shape_optimization", "Shape Optimization", False),
     ("electronics_cooling", "Electronics Cooling", False),
     ("injection_molding", "Injection Molding", False),
+)
+MESH_NOT_TOLD = (
+    "The mesh does not say which elements are %s's: a study whose bodies behave differently needs the "
+    "mesher Gmsh."
 )
 NOT_AVAILABLE = "Fission 180 does not solve studies of this type yet."
 
@@ -124,6 +128,21 @@ DEFAULT_SETTINGS = {
         "max_pressure": 180.0,  # MPa the machine can give (the usual machine of Fusion's help)
         "opening": "auto",  # the way the mold opens, for the clamp force: auto | x | y | z
     },
+    # Nonlinear Static Stress (simulation_nonlinear_core.py): Fusion's Number of Steps; how the loads
+    # come on over them ("ramp", "unload" or "table": [[time 0..1, share of the load], ...])
+    "steps": 10,
+    "load_curve": "ramp",
+    "load_table": [[0.0, 0.0], [0.5, 1.0], [1.0, 0.0]],
+    # The event studies (simulation_motion_core.py): Quasi-Static's results per step; Event Simulation's
+    # length (s) and results in all; the friction of every pair of bodies that can meet; Rayleigh
+    # damping (alpha 1/s, beta s)
+    "step_intervals": 10,
+    "event_duration": 0.001,
+    "event_intervals": 20,
+    "friction": 0.1,
+    "rayleigh": False,
+    "rayleigh_alpha": 0.0,
+    "rayleigh_beta": 0.0,
 }
 ABSOLUTE_ZERO = -273.15  # °C
 STEFAN_BOLTZMANN = 5.670374419e-11  # mW/(mm2 K4): W/(m2 K4) x 1e-3
@@ -218,6 +237,18 @@ def settings(data=None):
     from . import simulation_molding_core  # (it imports this module)
 
     out["molding"] = simulation_molding_core.clean(out["molding"])
+    out["steps"] = min(max(int(out["steps"]), 1), 1000)
+    out["step_intervals"] = min(max(int(out["step_intervals"]), 1), 100)
+    out["event_intervals"] = min(max(int(out["event_intervals"]), 1), 100)
+    out["event_duration"] = min(max(float(out["event_duration"]), 1e-9), 1e4)
+    out["friction"] = min(max(float(out["friction"]), 0.0), 10.0)
+    for key in ("rayleigh_alpha", "rayleigh_beta"):
+        out[key] = max(float(out[key]), 0.0)
+    if out["load_curve"] not in ("ramp", "unload", "table"):
+        out["load_curve"] = DEFAULT_SETTINGS["load_curve"]
+    rows = out["load_table"]
+    if not all(isinstance(r, (list, tuple)) and len(r) == 2 and all(map(_number_ok, r)) for r in rows):
+        out["load_table"] = [list(r) for r in DEFAULT_SETTINGS["load_table"]]
     return out
 
 
@@ -323,6 +354,30 @@ CONSTRAINTS = {
             "ry": True,
             "rz": True,
             "point": [0.0, 0.0, 0.0],
+        },
+        "built": True,
+    },
+    # Prescribed movements of the event studies (simulation_motion_core.py). None = free in that
+    # direction, 0 = held; by: displacement (mm) or velocity (mm/s, Event Simulation only). When: the
+    # item's own curve (simulation_nonlinear.item_curve)
+    "prescribed_translation": {
+        "title": "Prescribed Translation",
+        "family": "motion",
+        "targets": ("faces", "edges", "vertices", "bodies"),
+        "options": {"x": 0.0, "y": None, "z": None, "by": "displacement"},
+        "built": True,
+    },
+    # rigid bodies only; point: one of the axis (mm, design coordinates; [] = the body's middle)
+    "prescribed_rotation": {
+        "title": "Prescribed Rotation",
+        "family": "motion",
+        "targets": ("bodies",),
+        "options": {
+            "by": "angle",
+            "angle": 90.0,
+            "velocity": 10.0,
+            "axis": [0.0, 0.0, 1.0],
+            "point": [],
         },
         "built": True,
     },
@@ -504,6 +559,21 @@ LOADS = {
         "family": "point_mass",
         "targets": ("faces",),
         "options": {"mass": 1.0, "point": [0.0, 0.0, 0.0]},  # kg, mm (design coordinates)
+        "built": True,
+    },
+    # The speed a body starts with in Event Simulation (simulation_motion_core.py): mm/s, rad/s
+    "linear_velocity": {
+        "title": "Initial Linear Velocity",
+        "family": "start",
+        "targets": ("bodies",),
+        "options": {"vector": [0.0, 0.0, -1000.0]},
+        "built": True,
+    },
+    "angular_velocity": {
+        "title": "Initial Angular Velocity",
+        "family": "start",
+        "targets": ("bodies",),
+        "options": {"velocity": 10.0, "axis": [0.0, 0.0, 1.0], "point": []},
         "built": True,
     },
     # Thermal Loads (Fusion's own dialog): for Thermal and Thermal Stress studies only
@@ -819,6 +889,10 @@ def check(category, kind, opts, picks, roles=None):
             problems.append("Prescribed Displacement needs a value in X, Y or Z.")
         elif any(v is not None and not _number_ok(v) for v in values):
             problems.append("Prescribed Displacement needs numbers (mm) or nothing (free).")
+    if info.get("family") in ("motion", "start"):
+        from . import simulation_motion_core as motion
+
+        problems += motion.check(kind, opts, title)
     if category == "constraint" and kind == "rigid_connector":
         if not any(opts.get(axis) for axis in ("x", "y", "z")):
             problems.append("%s joins nothing with X, Y and Z all off: switch one on." % title)
@@ -973,6 +1047,10 @@ def describe(category, kind, opts):
     info = kind_info(category, kind)
     opts = options(category, kind, opts)
     title = info["title"]
+    if info.get("family") in ("motion", "start"):
+        from . import simulation_motion_core as motion
+
+        return motion.summary(kind, opts, title)
     if category == "constraint":
         if kind == "fixed":
             axes = [a.upper() for a in ("x", "y", "z") if opts.get(a)]
@@ -1158,6 +1236,8 @@ MOLD_RESULTS = (
     ("air_traps", "Air Traps", ""),
     ("wall_thickness", "Wall Thickness", "mm"),
 )
+# Of the studies that follow a model step by step: how far the material has stretched for good
+STEP_RESULTS = (("plastic_strain", "Strain: Equivalent Plastic", ""),)
 SAFETY_CAP = 15.0  # Fusion shows the safety factor capped at 15 (research 5.4)
 
 # Fusion's deformation scale (research 5.6): (key, name, multiple of "Adjusted"); Adjusted draws
@@ -1188,14 +1268,14 @@ def deformation_factor(key, max_displacement, diagonal):
 
 
 def result_title(key):
-    for k, title, _unit in RESULTS + MODE_RESULTS + HEAT_RESULTS + MOLD_RESULTS:
+    for k, title, _unit in RESULTS + MODE_RESULTS + HEAT_RESULTS + MOLD_RESULTS + STEP_RESULTS:
         if k == key:
             return title
     return key
 
 
 def result_unit(key):
-    for k, _title, unit in RESULTS + MODE_RESULTS + HEAT_RESULTS + MOLD_RESULTS:
+    for k, _title, unit in RESULTS + MODE_RESULTS + HEAT_RESULTS + MOLD_RESULTS + STEP_RESULTS:
         if k == key:
             return unit
     return ""
@@ -1747,9 +1827,9 @@ def _keyword(line):
     return parts[0].upper(), params
 
 
-def inp_loads_at(text, wanted):
+def inp_loads_at(text, wanted, amplitude=None):
     """{node: [fx, fy, fz]} of the loads of a CalculiX input (`text`) that act right at the
-    nodes `wanted`: *CLOAD lines, pressures on element faces (*DLOAD Pn) and gravity (*DLOAD
+    nodes `wanted` (`amplitude`: only of the cards that name this one): *CLOAD lines, pressures on element faces (*DLOAD Pn) and gravity (*DLOAD
     GRAV, each element with its section's *DENSITY), as consistent nodal loads of the C3D4 /
     C3D10 elements, the way CalculiX applies them."""
     wanted = set(wanted)
@@ -1773,6 +1853,9 @@ def inp_loads_at(text, wanted):
                 )
             continue
         fields = [f.strip() for f in line.split(",")]
+        if keyword in ("CLOAD", "DLOAD") and amplitude is not None:
+            if params.get("AMPLITUDE", "").upper() != amplitude.upper():
+                continue
         if keyword == "NODE":
             if len(fields) >= 4:
                 nodes[int(fields[0])] = (float(fields[1]), float(fields[2]), float(fields[3]))

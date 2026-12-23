@@ -14,6 +14,8 @@ import math
 
 from . import simulation_core as core
 from . import simulation_molding_core as molding
+from . import simulation_motion_core as motion
+from . import simulation_nonlinear_core as nl
 
 fmt = core.fmt
 
@@ -33,6 +35,9 @@ MOST_MODES = 100
 # fingerprint while they are at them (a study solved before they existed is not out of date).
 NEW_SETTINGS = ("modes", "preload", "frequency_min", "frequency_max", "stress_free")
 NEW_SETTINGS += ("over_time", "start_temperature", "duration", "moments")
+NEW_SETTINGS += ("steps", "load_curve", "load_table")
+NEW_SETTINGS += ("step_intervals", "event_duration", "event_intervals", "friction")
+NEW_SETTINGS += ("rayleigh", "rayleigh_alpha", "rayleigh_beta")
 NEW_SETTINGS += ("shake", "shake_hz", "damping", "shake_by", "shake_g", "shake_direction")
 NEW_SETTINGS += ("molding",)
 
@@ -54,7 +59,7 @@ def has_heat(kind):
 
 def has_safety(kind):
     """Whether a study of this type is judged by a safety factor (it finds stresses)."""
-    return kind in (STATIC, "thermal_stress")
+    return kind in (STATIC, "thermal_stress") or nl.stepped(kind)
 
 
 def mode_count(kind, opts):
@@ -107,13 +112,18 @@ def refuses(kind, command):
     return ""
 
 
-def refused_item(kind, category, family):
+def refused_item(kind, category, family, item=""):
     """Why a constraint or load cannot be in a study of this type, "" when it can. family:
-    its simulation_core table entry's."""
+    its simulation_core table entry's; item: its key there."""
     if family == molding.FAMILY:
         return "" if kind == MOLDING else molding.LOCATIONS_FOR
     if kind == MOLDING and category in ("constraint", "load"):
         return molding.NO_LOADS
+    if item and category in ("constraint", "load"):
+        title = core.kind_info(category, item)["title"]
+        refused = motion.refused_item(kind, item, title, family)
+        if refused:
+            return refused
     if family == "thermal":
         return "" if kind in HEAT_STUDIES else THERMAL_LOADS_FOR
     if kind == "thermal" and category in ("constraint", "load"):
@@ -145,6 +155,8 @@ def next_step(kind, held, pushed, heated):
         if not heated:
             return "Next: LOADS > Thermal Loads, to click what is hot, cold or cooled by air."
         return "Ready: SOLVE finds the temperatures and the stress they cause."
+    if nl.stepped(kind) and held and pushed:
+        return "Ready: SOLVE puts the loads on step by step and follows how the parts move."
     if kind == "buckling" and held and pushed:
         return "Ready: SOLVE works out how many times these loads it carries."
     return core.next_step(held, pushed)
@@ -184,6 +196,11 @@ def no_adaptive(kind, over_time=False):
         )
     if kind == MOLDING:
         return molding.NO_ADAPTIVE
+    if nl.stepped(kind):
+        return (
+            "Adaptive refinement is not for a study that is solved step by step. Make the Average Element "
+            "Size smaller and compare the results."
+        )
     if over_time:
         return (
             "Adaptive refinement is left out with Heat over Time, which already solves many times. "
@@ -270,6 +287,8 @@ def results_of(kind):
         return core.RESULTS + core.HEAT_RESULTS
     if kind == MOLDING:
         return core.MOLD_RESULTS
+    if nl.stepped(kind):
+        return core.RESULTS + core.STEP_RESULTS
     return core.RESULTS
 
 
@@ -290,6 +309,8 @@ def default_result(kind):
         return "mode"
     if kind == MOLDING:
         return "fill_time"
+    if nl.stepped(kind):
+        return "displacement"
     return "temperature" if kind == "thermal" else "safety"
 
 
@@ -412,6 +433,7 @@ LIMITS_OF = {
     ),
     MOLDING: molding.LIMITS,
 }
+LIMITS_OF.update(nl.LIMITS)
 USUAL_MARGIN = 3.0  # load factor: a usual margin against buckling
 
 

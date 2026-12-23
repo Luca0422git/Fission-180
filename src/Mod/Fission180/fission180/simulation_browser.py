@@ -19,7 +19,9 @@ import FreeCADGui as Gui
 
 from . import bodies, commands, log, ui_icon, warn
 from . import simulation_core as core
+from . import simulation_nonlinear_core as nl
 from . import simulation_setup_core as score
+from . import simulation_steps_core as steps_core
 from . import simulation_studies_core as rules
 
 SimulationError = core.SimulationError
@@ -48,13 +50,14 @@ def _units(doc):
     return simulation_panels.doc_units(doc)
 
 
-def _item_row(item, lost, units=None):
+def _item_row(item, lost, units=None, kind="static_stress"):
     sim = _sim()
     data = sim.item_data(item)
     try:
         info = core.kind_info(data["category"], data["kind"])
         built = bool(info.get("built"))
         text = score.describe(data["category"], data["kind"], data["options"], units)
+        text += steps_core.curve_words(kind, data)
     except Exception:
         built, text = False, data.get("kind", "")
     return {
@@ -79,6 +82,7 @@ def _gravity_text(gravity, units):
 def _study_row(study, units=None):
     sim = _sim()
     units = units or _units(study.Document)
+    kind = sim.study_data(study).get("type")
     lost = {i.Name for i in sim.lost_items(study)}
     constraints, loads, local = [], [], []
     active = sim.active_case(study)
@@ -97,7 +101,7 @@ def _study_row(study, units=None):
         )
     by_id = {c["id"]: c for c in cases}
     for item in sim.items(study):
-        row = _item_row(item, lost, units)
+        row = _item_row(item, lost, units, kind)
         if row["category"] in ("constraint", "load"):
             case = by_id.get(sim.case_of(item)) or cases[0]
             case["constraints" if row["category"] == "constraint" else "loads"].append(row)
@@ -132,8 +136,7 @@ def _study_row(study, units=None):
         results_text = "Lowest safety factor %s; double-click to show the results" % core.fmt(
             stats["safety"]["min"], 3
         )
-    kind = sim.study_data(study).get("type")
-    if solved and not rules.has_safety(kind):
+    if solved and (nl.stepped(kind) or not rules.has_safety(kind)):
         from . import simulation_results
 
         results_text = "%s; double-click to show the results" % (

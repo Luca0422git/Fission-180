@@ -57,6 +57,28 @@ class SimStudies(unittest.TestCase):
     def test_shaking_and_a_tightened_wire(self):
         self._check("sim_shake_check", "shake", 5)
 
+    def _steps(self, module, word, *cases):
+        self._check(module, word, len(cases), **{word.upper() + "_ONLY": " ".join(cases)})
+
+    def test_large_bending(self):
+        self._steps("sim_nonlinear_check", "nonlinear", "elastica", "rolled", "swings")
+
+    def test_yielding_and_rubber(self):
+        self._steps(
+            "sim_nonlinear_check", "nonlinear", "bent_past_yield", "stretched", "ball_gives_way", "rubber"
+        )
+
+    def test_contacts_that_open_and_using_it(self):
+        self._steps("sim_nonlinear_check", "nonlinear", "pressed", "leaves", "used", "loose")
+
+    def test_parts_that_meet_slowly(self):
+        self._steps(
+            "sim_quasi_check", "quasi", "friction", "pin_pushes", "turned", "rigid_slider", "glued", "used"
+        )
+
+    def test_an_ai_follows_a_part_step_by_step(self):
+        self._check("sim_nonlinear_ai_check", "nonlinear ai", 1)
+
     def test_printed_bodies(self):
         self._check("sim_print_check", "print", 6)
 

@@ -19,6 +19,8 @@ test (test_ai_wire) says the list grew too big.
 Pure data: no FreeCAD, no Qt.
 """
 
+from .. import study_kinds
+
 _SF = "Sizes left out follow the design's plastic rule and keep following it."
 _ANIM = "The action ENDS at `at` seconds; at 0 sets how the storyboard starts."
 _SHEET_EDGE = (
@@ -410,9 +412,7 @@ BRIEF = {
     "sheet.",
     "export_drawing": "Export a drawing: pdf, dxf, dwg or csv (a table).",
     # -- simulate -----------------------------------------------------------------------------
-    "create_study": "Make a study: static_stress, modal (frequencies), buckling, thermal, "
-    "thermal_stress or injection_molding (an estimate of how a mold fills: add_load "
-    "injection_location, study_settings molding); then add_constraint (where it is held), add_load, solve_study, study_results. "
+    "create_study": "Make a study: " + study_kinds.short_text() + "; then add_constraint (where it is held), add_load, solve_study, study_results. "
     "A lattice counts as a softer solid: pick faces of the solid it came from.",
     "add_constraint": "Hold part of the model in a study: fixed, pin (round faces), "
     "frictionless, displacement, remote. The part must not be free to move or spin.",
@@ -422,9 +422,9 @@ BRIEF = {
     "radiation, internal_heat. injection_location (point): where molten plastic comes in.",
     "local_mesh_control": "Finer mesh on picked faces, edges or bodies of a study.",
     "set_study_material": "Choose a body's material in one study only: steel, stainless, "
-    "aluminium_6061, abs, pla, petg... or same_as_model; or as 3D-printed (infill, walls).",
+    "aluminium_6061, abs, pla, petg... or same_as_model; or as 3D-printed (infill, walls); how it yields.",
     "study_settings": "Read or change a study's settings: mesh size, gravity, contacts, "
-    "safety basis, adaptive refinement, number of modes.",
+    "safety basis, adaptive refinement, number of modes, how the load comes on.",
     "load_case": "Load cases of a study: list, new, clone, rename, delete, activate.",
     "precheck_study": "Check a study before solving: ready, caution or cannot solve, and what "
     "to fix.",
@@ -773,7 +773,7 @@ ARGS = {
     "docs_search.scope": "all, recipes, reference, user, examples or a document path",
     "docs_read.path": "handbook.md, recipes/bracket.md#anchor, golden/<id>",
     "study_settings.by": "loads: its loads swing (default); holding: what holds it shakes",
-    "study_settings.g": "holding: largest acceleration (1 = 9.81 m/s2)",
+    "study_settings.g": "holding: its most (1 = 9.81 m/s2)",
     "study_settings.molding": "injection_molding: Process Settings",
     "study_settings.injection_time": "s (0: automatic)",
     "study_settings.melt_temperature": "°C (0: the plastic's)",
@@ -789,15 +789,51 @@ ARGS = {
     "study_settings.stress_free_temperature": "thermal_stress: °C without stress",
     "study_results.load_case": "its name (default: the active one)",
     "study_results.mode": "modal / buckling: which one",
-    "study_results.time": "heat over time / filling: seconds after the start",
+    "study_results.time": "heat over time / filling: s after the start; nonlinear: 0..1 of the way",
     "study_results.reaches": "heat over time: also when it reaches this (°C)",
     "study_results.at_hz": "solved with shake: the swing at these frequencies",
     "study_probe.mode": "modal / buckling: which one",
-    "study_probe.time": "heat over time / filling: seconds after the start",
+    "study_probe.time": "as study_results",
     "study_probe.reaches": "heat over time: also when it reaches this (°C)",
     "study_probe.at_hz": "solved with shake: the swing at these frequencies",
     "show_study_results.mode": "modal / buckling: which one",
-    "show_study_results.time": "heat over time: seconds after the start",
+    "show_study_results.time": "as study_results",
+    "study_settings.steps": "nonlinear: moments kept (10)",
+    "study_settings.load_curve": "nonlinear: ramp, unload or [[time 0..1, share], ...]",
+    "add_load.curve": "nonlinear: as study_settings load_curve; study: that one",
+    "add_constraint.curve": "displacement, nonlinear: as add_load",
+    "edit_study_item.curve": "as add_load; null: the study's",
+    "set_study_material.behaviour": "nonlinear: {model: auto | elastic | plastic | curve | neo_hooke | "
+    "mooney, yield, tangent, c10, c01, d1, table}",
+    "add_constraint.y": "as x",
+    "add_constraint.z": "as x",
+    "study_report.title": "",
+    "study_report.target": "the safety factor to reach",
+    "study_report.upper": "above it: stronger than needed",
+    "study_report.path": "the file or its folder (a full path)",
+    "study_probe.on": "read the results over these",
+    "show_study_results.result": "",
+    "show_study_results.deformation": "",
+    "show_study_results.animate": "play the bending, or the moments",
+    "create_study.type": "",
+    "create_study.bodies": "default: every solid body",
+    "create_study.copy_of": "a study to copy (id or name)",
+    "add_constraint.kind": "",
+    "add_load.kind": "",
+    "study_report.author": "",
+    "study_report.approver": "",
+    "study_report.summary": "for the cover",
+    "edit_study_item.radial": "pin",
+    "edit_study_item.axial": "pin",
+    "edit_study_item.tangential": "pin",
+    "edit_study_item.per_entity": "as add_load",
+    "edit_study_item.flip": "",
+    "edit_study_item.label": "",
+    "edit_study_item.delete": "",
+    "edit_study_item.item": "its id or label",
+    "show_study_results.mesh": "",
+    "show_study_results.loads": "",
+    "show_study_results.min_max": "",
     "show_study_results.wireframe": "coloured lines, no faces",
     "show_study_results.undeformed_model": "the unloaded part as a ghost",
     "show_study_results.view": "the part fitted",
@@ -824,6 +860,18 @@ ARGS = {
     "scene_settings.camera": "",
     "scene_settings.aspect": "view: as the 3D view",
     "study_settings.element_order": "",
+    "study_settings.axis": "the cylinder's",
+    "study_settings.thin_walls": "finer in thin walls",
+    "study_settings.penetration": "separation / rough: who is kept out of whom",
+    "add_load.limit": "force: within this radius of point",
+    "add_load.per_entity": "each pick gets all of it",
+    "edit_study_item.magnitude": "as add_load",
+    "edit_study_item.suppressed": "left out of the solve",
+    "edit_study_item.direction": "",
+    "edit_study_item.vector": "[x, y, z]",
+    "edit_study_item.options": "as add_load",
+    "study_report.pictures": "of the results (needs the window)",
+    "show_study_results.legend_range": "[min, max] in the result's unit, null: its own",
     "study_settings.simplify": "SIMPLIFY: what this study leaves out",
     "study_settings.remove_rigid_body_modes": "",
     "study_settings.contact_type": "of touching bodies",

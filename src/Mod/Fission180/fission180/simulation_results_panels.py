@@ -16,8 +16,10 @@ import FreeCADGui as Gui
 from . import length_spin
 from . import log, screens, simulation, taskui, ui_icon, warn
 from . import simulation_core as sim
+from . import simulation_nonlinear_core as nl
 from . import simulation_results as results_data
 from . import simulation_results_core as core
+from . import simulation_steps_core as steps_core
 from . import simulation_studies_core as rules
 from .compat import QtCore, QtGui, QtWidgets
 from . import layout_items
@@ -1383,6 +1385,14 @@ class DetailsDialog(QtWidgets.QDialog):
             self.modes.setSelectionMode(QtWidgets.QAbstractItemView.SingleSelection)
             self.modes.cellClicked.connect(self._mode_clicked)
             box.addWidget(self.modes, 1)
+        self.steps = None
+        if nl.stepped(kind):
+            box.addWidget(QtWidgets.QLabel("Steps (click one to see the part there)"))
+            self.steps = self._table("Fission180SimDetailsSteps")
+            self.steps.setSelectionBehavior(QtWidgets.QAbstractItemView.SelectRows)
+            self.steps.setSelectionMode(QtWidgets.QAbstractItemView.SingleSelection)
+            self.steps.cellClicked.connect(self._step_clicked)
+            box.addWidget(self.steps)
         if rules.has_heat(kind) or kind == rules.MOLDING:
             self.heat_title = QtWidgets.QLabel("Heat" if rules.has_heat(kind) else "Fill Estimate")
             box.addWidget(self.heat_title)
@@ -1528,6 +1538,25 @@ class DetailsDialog(QtWidgets.QDialog):
         except Exception as exc:
             warn("Results Details: %s" % exc)
 
+    def _fill_steps(self, study):
+        """The moments solved, the one shown marked."""
+        done, session = simulation.summary(study), self.session
+        rows = steps_core.moment_table(
+            session.kind, done, session.unit("displacement") or "mm", session.unit("von_mises") or "MPa"
+        )
+        self._fill_table(self.steps, rows[0], rows[1:], 6)
+        number = rules.set_parts(simulation.shown_case(study))[2]
+        self.steps.clearSelection()
+        if number > 0:  # (the start has no row: nothing has moved there)
+            self.steps.selectRow(number - 1)
+
+    def _step_clicked(self, row, _column):
+        try:
+            case = rules.load_case_of(simulation.shown_case(self.session.study))
+            self.session.set_case(rules.moment_id(row + 1, case))
+        except Exception as exc:
+            warn("Results Details: %s" % exc)
+
     def _fill_heat(self, study):
         heat, most = simulation.summary(study).get("heat"), 8
         rows = rules.heat_rows(heat, results_data.heat_unit(study.Document)) if heat else [[]]
@@ -1560,6 +1589,8 @@ class DetailsDialog(QtWidgets.QDialog):
             self._fill_modes(study)
         if self.heat is not None:
             self._fill_heat(study)
+        if self.steps is not None:
+            self._fill_steps(study)
         headers, cells, safety = core.body_table(
             session.kind,
             rows,
@@ -3071,7 +3102,7 @@ def _pictures_of(session, study, folder, size, case=None):
             own.detach()
         for view in views:
             other.attach(view)
-        factor = core.deformation_factor(session.deformation, data.max_displacement, data.diagonal)
+        factor = core.deformation_factor(session.deformation, data.largest_movement(), data.diagonal)
         other.set_factor(factor)
         np = view_mod._np()
         kind = results_data.shown_kind(study, case)

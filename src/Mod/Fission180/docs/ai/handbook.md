@@ -21,8 +21,8 @@ FreeCAD's PartDesign and OpenCASCADE do the geometry. The AI tools are the same 
 Fission 180's own dialogs: an `extrude` call builds exactly what the Extrude dialog builds, and
 the result is a step in the timeline that the person can double-click and edit.
 
-What Fission 180 does not have (yet): T-spline sculpting, simulation studies other than Static
-Stress, photorealistic rendering, turning and additive CAM (MANUFACTURE mills), electronics,
+What Fission 180 does not have (yet): T-spline sculpting, drop, impact and
+flow simulation, photorealistic rendering, turning and additive CAM (MANUFACTURE mills), electronics,
 `.f3d` files (Fusion's format is closed: STEP comes in fine). Every workspace has its tools:
 DESIGN (with its SOLID, SURFACE, MESH, SHEET METAL, PLASTIC and UTILITIES tabs), SIMULATION,
 MANUFACTURE, ANIMATION and DRAWING ([workspaces](#workspaces)). The person's own documentation
@@ -168,7 +168,7 @@ AI copies a mesh facet by facet), the answers say so and name the faster route.
 | Workspace | What is in it | Its tools (list_tools with `workspace`) |
 |---|---|---|
 | DESIGN | the SOLID, SURFACE, MESH, SHEET METAL, PLASTIC and UTILITIES tabs: sketches, features, meshes, sheet metal, plastic rules, assemblies, the timeline | `create_sketch`, `extrude`, `fillet`... `flange`, `flat_pattern`, `boss`, `snap_fit`, `joint`, `start_rebuild` |
-| SIMULATION | Static Stress studies (SETUP and RESULTS tabs) | `create_study`, `add_constraint`, `add_load`, `solve_study`, `study_results` |
+| SIMULATION | stress, vibration, buckling, heat, and parts that bend far or yield (SETUP and RESULTS tabs) | `create_study`, `add_constraint`, `add_load`, `solve_study`, `study_results` |
 | MANUFACTURE | milling: setups, 2D / 3D / drilling operations, simulation, post processing | `cam_setup`, `cam_operation`, `cam_generate`, `cam_simulate`, `cam_post` |
 | ANIMATION | storyboards: explode, transform, show / hide, callouts, video | `anim_storyboard`, `anim_explode`, `anim_publish_video` |
 | DRAWING | drawings of the design: views, dimensions, annotations, tables, PDF / DXF | `create_drawing`, `add_drawing_view`, `add_drawing_dimension`, `export_drawing` |

@@ -533,6 +533,15 @@ def _():
     )
 
 
+@icon("sim_nonlinear")
+def _():
+    # a strip held at the left that bends far, through three steps of its way
+    out = rect(5, 6, 5, 22, GREY[2], 1)
+    out += path("M 10 12 C 22 12, 32 13, 43 17", GREY[2], 2.2, "none", 'stroke-dasharray="3 2.4"')
+    out += path("M 10 12 C 22 12, 32 17, 39 28", BLUE[2], 3.2)
+    return out + path("M 10 12 C 22 12, 28 21, 28 38", BLUE[1], 5.0) + arrow(37, 32, 32, 42, PUSH, 2.6, 6)
+
+
 @icon("sim_thermal")
 def _():
     return (

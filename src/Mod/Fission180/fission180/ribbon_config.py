@@ -2239,6 +2239,12 @@ SIMR_INSPECT = group(
             note="Fission 180's own: how far points swing at every frequency",
         ),
         item(
+            "Step Curve",
+            "Fission180_SimResultsStepCurve",
+            "simr_step_curve",
+            note="a result or a reaction force over the steps of a nonlinear study",
+        ),
+        item(
             "Solver Data", "Fission180_SimResultsSolverData", "simr_solver_data"
         ),  # owner: sim-results
         SEP,

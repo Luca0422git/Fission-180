@@ -826,14 +826,16 @@ def tie_cards(mesh, ties, held=(), in_equations=None, glued_to=None):
 
 
 # -- results -----------------------------------------------------------------------------------
-def read_fields(path, wanted, cancelled=None):
+def read_fields(path, wanted, cancelled=None, times=None):
     """[(name, step number, [node ids], (nodes, columns) array)] of the result blocks of an frd
     file whose name is in `wanted` ("DISP", "NDTEMP", "FLUX"), in the file's order (FreeCAD's
-    reader keeps one block of a kind per mode and drops the rest)."""
+    reader keeps one block of a kind per mode and drops the rest). times: a list that gets the time
+    (or frequency) each of them belongs to."""
     import numpy as np
 
     out = []
     name, step, columns, ids, rows, seen = None, 0, 0, [], [], 0
+    now = 0.0
     with open(path, encoding="utf-8", errors="replace") as handle:
         for line in handle:
             head = line[:3]
@@ -856,9 +858,16 @@ def read_fields(path, wanted, cancelled=None):
                     columns += 1
             elif head == " -3":
                 if name is not None:
-                    values = np.array(rows, dtype="S12").astype(float) if rows else np.zeros((0, 1))
-                    out.append((name, step, ids, values.reshape(len(ids), -1)))
+                    # (a moment at which nothing touches has a contact table without rows)
+                    values = np.zeros((0, columns))
+                    if rows:
+                        values = np.array(rows, dtype="S12").astype(float).reshape(len(ids), -1)
+                    out.append((name, step, ids, values))
+                    if times is not None:
+                        times.append(now)
                 name = None
+            elif line.startswith("  100C"):
+                now = float(line[12:24])
             elif line.startswith("    1PSTEP"):
                 step = int(line.split()[-1]) if line.split()[-1].isdigit() else step
     return out

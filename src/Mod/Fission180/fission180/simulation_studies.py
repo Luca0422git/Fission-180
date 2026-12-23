@@ -16,6 +16,8 @@ from . import bodies, log, warn
 from . import simulation_core as core
 from . import simulation_extras_core as xcore
 from . import simulation_io as sio
+from . import simulation_motion_core as motion
+from . import simulation_nonlinear_core as nl
 from . import simulation_print_core as print_core
 from . import simulation_shake_core as shake_core
 from . import simulation_studies_core as rules
@@ -53,6 +55,14 @@ def side_of(job):
         from . import simulation_molding
 
         made = simulation_molding.Molding
+    if kind_of(job.study) == nl.NONLINEAR:
+        from . import simulation_nonlinear
+
+        made = simulation_nonlinear.Steps
+    if motion.moving(kind_of(job.study)):
+        from . import simulation_motion
+
+        made = simulation_motion.Moving
     return made(job) if made is not None and not job.mesh_only else None
 
 
@@ -93,6 +103,17 @@ class Side:
 
     def cards(self, cards):
         """(caller's thread) the constraints' and loads' cards of the load case, to change."""
+
+    def takes(self, item):
+        """(caller's thread) whether the type writes this constraint its own way (stiffen)."""
+        return False
+
+    def stiffen(self, model, mesh, subs, held):
+        """(caller's thread) the constraints it takes, once the nodes the others hold are known."""
+
+    def forces(self, item, model, mesh, subs):
+        """(caller's thread) {node: force} of a load written its own way, None: as every type."""
+        return None
 
     def write(self, path, plain, materials, faces, gravity, extra):
         """(background) the solver's input."""
@@ -1580,6 +1601,14 @@ def checks(study, case, touching, summary):
         out += _heat_checks(study, kind, touching, case)
     if kind == "buckling" or opts["preload"]:
         out += [("warning", rules.ROUND_PRESSURE % label) for label in _on_round(study, case)]
+    if nl.stepped(kind):
+        from . import simulation_nonlinear
+
+        out += simulation_nonlinear.checks(study, case)
+    if motion.moving(kind):
+        from . import simulation_motion
+
+        out += simulation_motion.checks(study, case, touching)
     if kind in rules.MODE_STUDIES:
         out += [("warning", text) for text in _half_model(study, kind, case)]
         title = core.study_type_title(kind)

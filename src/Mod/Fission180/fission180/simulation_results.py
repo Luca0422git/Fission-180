@@ -18,8 +18,10 @@ import FreeCAD as App
 from . import simulation, simulation_balance, warn
 from . import simulation_core as sim
 from . import simulation_molding_core as molding_core
+from . import simulation_nonlinear_core as nl
 from . import simulation_results_core as core
 from . import simulation_shake_core as shake_core
+from . import simulation_steps_core as steps_core
 from . import simulation_studies_core as rules
 from . import simulation_time_core as time_core
 from . import simulation_setup_core as setup_core
@@ -166,10 +168,16 @@ class ResultData:
         return out
 
     def whole_range(self, key):
-        """(lowest, highest) of a result over every moment of heat over time (one colour scale
-        for all of them), None for other results."""
+        """(lowest, highest) of a result over every moment of a solve that has several (one colour
+        scale for all of them), None for other results."""
         span = (simulation.summary(self.study, self.case).get("spans") or {}).get(key)
         return tuple(span) if span else None
+
+    def largest_movement(self):
+        """The largest movement, of every moment together where there are several: the deformation is
+        drawn to one scale over all of them."""
+        span = self.whole_range("displacement")
+        return span[1] if span else self.max_displacement
 
     def place(self, index):
         try:
@@ -331,12 +339,32 @@ def _shake_units(study):
     return length, core.convert(1.0, length), stress, core.convert(1.0, stress)
 
 
+def _step_units(study):
+    """(length unit, stress unit) of the sentences on a study solved step by step."""
+    length = design_length_unit(study.Document)
+    return core.design_unit("displacement", length), core.design_unit("von_mises", length)
+
+
+def _step_verdict(study, case=None):
+    """verdict() of a study solved step by step: how far it came, moved and yielded. Its safety factor
+    does not judge it: past the yield point the stress hardly rises any more."""
+    done = simulation.summary(study, case)
+    state, head, more = steps_core.verdict(kind_of(study), done, *_step_units(study))
+    more += _solve_words(done)
+    wrong = doubt(study, case)
+    if wrong:
+        return "doubt", wrong, ["As it was solved: %s" % head] + more
+    return state, head, more
+
+
 def verdict(study, lower=None, upper=None, case=None, rows=None):
     """(state, headline, [sentences]) of a study's results: the safety factor against the
     targets, or for a study without one what its frequencies, load factors or temperatures mean
     (simulation_studies_core.headline)."""
     kind = kind_of(study)
     lower, upper = core.targets(lower, upper)
+    if nl.stepped(kind):
+        return _step_verdict(study, case)
     if rules.has_safety(kind):
         state, head, advice = core.verdict(
             min_safety(study, case),
@@ -372,6 +400,11 @@ def short_verdict(study, lower, upper, case=None):
 
 def _short_verdict(study, lower, upper, case=None):
     kind = kind_of(study)
+    if nl.stepped(kind):
+        if doubt(study, case):
+            return core.short_verdict(None, lower, upper, doubt(study, case))
+        length = _step_units(study)[0]
+        return nl.short(kind, simulation.summary(study, case), steps_core.writers(length, "MPa")[0])
     if rules.has_safety(kind):
         return core.short_verdict(
             min_safety(study, case), lower, upper, doubt(study, case), breaks(study, case),
@@ -388,6 +421,15 @@ def _short_verdict(study, lower, upper, case=None):
     return rules.short_headline(kind, dict(done, words=said(study, case)))
 
 
+def _solve_words(done):
+    words = [str(w) for w in done.get("words") or []]
+    words += [n for n in done.get("notes") or [] if "ESTIMATE" in n]
+    first = [label for label, b in (done.get("bodies") or {}).items() if b.get("breaks_first")]
+    if first:
+        words.append(sim.BREAKS_FIRST % (", ".join(first), "The safety factor"))
+    return words
+
+
 def said(study, case=None):
     """What the solve said about its results in the design's units: the sentences of a mode
     study, the temperatures and the heat of a thermal one."""
@@ -395,11 +437,10 @@ def said(study, case=None):
     if done.get("molding"):
         shown = molding_core.sentences(done["molding"], *mold_units(study.Document)[1:])
         return shown + [str(n) for n in done.get("notes") or []]
-    words = [str(w) for w in done.get("words") or []]
-    words += [n for n in done.get("notes") or [] if "ESTIMATE" in n]
-    first = [label for label, b in (done.get("bodies") or {}).items() if b.get("breaks_first")]
-    if first:
-        words.append(sim.BREAKS_FIRST % (", ".join(first), "The safety factor"))
+    words = _solve_words(done)
+    if done.get("stepped"):
+        mm, mpa = steps_core.writers(*_step_units(study))
+        return nl.sentences(done["stepped"], done, mm, mpa) + words
     if done.get("shake"):
         return shake_core.sentences(done["shake"], *_shake_units(study)) + words
     if done.get("moments"):
@@ -439,7 +480,9 @@ def heat_unit(doc):
 
 def limits(study, case=None):
     """What the study leaves out: the sentence under its results and in its report."""
-    if simulation.summary(study, case).get("moments") and kind_of(study) != rules.MOLDING:
+    if simulation.summary(study, case).get("moments") and not (
+        nl.stepped(kind_of(study)) or kind_of(study) == rules.MOLDING
+    ):
         return time_core.LIMITS
     if shown_kind(study, case) == rules.SHAKE:
         return shake_core.LIMITS
@@ -447,12 +490,12 @@ def limits(study, case=None):
 
 
 # -- heat over time --------------------------------------------------------------------------------
-_HISTORY = {}  # (document, study) -> (stamp, times, temperatures)
+_HISTORY = {}  # (document, study, load case) -> (stamp, times, values) of the result last asked for
 
 
-def history(study, case=None):
-    """(times (s), temperatures (°C): a row per moment, a column per node) of a study solved for
-    heat over time; case: a load case's (the active one's by default)."""
+def history(study, case=None, result="temperature"):
+    """(times (s), a result's values: a row per moment, a column per node) of a study solved over
+    several moments; case: a load case's (the active one's by default)."""
     import numpy as np
 
     case = case or simulation.active_case(study)
@@ -464,7 +507,7 @@ def history(study, case=None):
     ]
     if not ids or kind_of(study) != "thermal":
         raise SimulationError(NO_HISTORY)
-    mark = (simulation.summary(study).get("solved"), len(ids)) + tuple(
+    mark = (simulation.summary(study).get("solved"), len(ids), result) + tuple(
         getattr(simulation.result_object(study, i), "ID", None) for i in (ids[0], ids[-1])
     )
     found = _HISTORY.get(key)
@@ -475,7 +518,7 @@ def history(study, case=None):
             results = simulation.results(study, i)
             if results is None:
                 raise SimulationError(DROPPED)
-            fields.append(results.values("temperature"))
+            fields.append(results.values(result))
         found = (mark, [r["seconds"] for r in rows], np.asarray(fields, dtype=float))
         _HISTORY[key] = found
     return found[1], found[2]
@@ -487,9 +530,9 @@ NO_HISTORY = (
 )
 
 
-def history_at(study, data, where):
-    """[°C per moment] at ResultData.locate()'s place, or at a node (its number)."""
-    _times, fields = history(study, rules.load_case_of(data.case) if data.case else None)
+def history_at(study, data, where, result="temperature"):
+    """[value per moment] at ResultData.locate()'s place, or at a node (its number)."""
+    _times, fields = history(study, rules.load_case_of(data.case) if data.case else None, result)
     if isinstance(where, int):
         return fields[:, where].tolist()
     row, weights = where
@@ -625,7 +668,7 @@ def out_of_date(study):
 
 # -- what Results Details and the report show ------------------------------------------------------
 # (what the other study types keep per body)
-OTHER_BODY_KEYS = ("breaks_first", "mode_max", "temperature_min", "temperature_max", "conductivity")
+OTHER_BODY_KEYS = ("plastic_max", "breaks_first", "mode_max", "temperature_min", "temperature_max", "conductivity")
 OTHER_BODY_KEYS += ("fill_time_max", "wall_thickness_max")
 
 
@@ -647,6 +690,8 @@ def body_rows(study, case=None):
             used = "yield"
         if entry.get("strength") is not None:
             strength = entry["strength"]
+        elif entry.get("yield") and used == "yield":  # (Advanced Properties: a yield strength typed)
+            strength = entry["yield"]
         elif body is not None:
             try:
                 name, props, _source = simulation.study_material(study, body)
@@ -858,6 +903,7 @@ def report_data(
             if time_core.over_time(kind, settings)
             else []
         ),
+        *steps_core.setting_rows(kind, settings),
         *(shake_core.setting_rows(settings) if shake_core.shakes(kind, settings) else []),
         *(
             []
@@ -922,6 +968,7 @@ def report_data(
         try:
             title_kind = sim.kind_info(info["category"], info["kind"])["title"]
             detail = sim.describe(info["category"], info["kind"], info["options"])
+            detail += steps_core.curve_words(kind, info)
         except Exception:
             title_kind, detail = info.get("kind", "?"), ""
         if item.Suppressed:
@@ -1026,6 +1073,8 @@ def report_data(
         "modes": (
             rules.mode_rows(kind, done["modes"])
             if done.get("modes")
+            else steps_core.moment_table(kind, done, length, stress)
+            if done.get("stepped")
             else (
                 time_core.moment_rows(done["moments"], lambda t: rules.degrees(t, heat))
                 if done.get("moments") and not done.get("molding")
