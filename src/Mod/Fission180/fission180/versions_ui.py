@@ -29,6 +29,7 @@ The logic that needs no Qt or FreeCAD (stores, recovery files, summaries) is ver
 
 import os
 import shutil
+import sys
 import tempfile
 import time
 
@@ -2587,7 +2588,7 @@ class MoveCopyDialog(QtWidgets.QDialog):
 def _has_views(doc):
     """False for a design FreeCAD read only for another design's links (no tab of its own)."""
     try:
-        return bool(gui_doc(doc).mdiViewsOfType("Gui::MDIView"))
+        return bool(gui_doc(doc).mdiViewsOfType("Gui::MDIView") or _electronics_tabs(doc))
     except Exception:
         return True
 
@@ -3779,9 +3780,16 @@ def _doc_of_view(widget):
 def _last_view(doc):
     """True when closing one view closes the design (FreeCAD asks only then)."""
     try:
-        return len(gui_doc(doc).mdiViewsOfType("Gui::MDIView")) <= 1
+        return len(gui_doc(doc).mdiViewsOfType("Gui::MDIView")) + _electronics_tabs(doc) <= 1
     except Exception:
         return True
+
+
+def _electronics_tabs(doc):
+    """How many schematic and board tabs of the design are open (FreeCAD's list of views by type does not have the
+    views made in Python)."""
+    tabs = sys.modules.get(__package__ + ".electronics_tabs")
+    return tabs.count(doc) if tabs is not None else 0
 
 
 def close_without_asking(doc):

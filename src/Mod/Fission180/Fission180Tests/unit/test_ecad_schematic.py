@@ -352,3 +352,27 @@ def test_with_our_own_parts():
     assert not changes.problems and len(design.board.footprints) == 3
     assert nets(design)["GND"] == [("D1", "1"), ("J1", "2")]
     assert len([n for n in design.board.nets if not n.startswith("unconnected")]) == 3
+
+
+def test_a_turned_and_mirrored_symbol_stands_as_in_kicad():
+    """Read from the pictures of kicad-cli 10 (2026-12-23): a pin at (-5.08, 0) of the library, and a text written to the
+    right, for each turn and each way of turning over."""
+    from fission180.ecad import model as m
+    from fission180.ecad import place
+
+    pins = {
+        (0, ""): (-1, 0), (0, "x"): (-1, 0), (0, "y"): (1, 0), (90, ""): (0, 1), (90, "x"): (0, -1), (90, "y"): (0, 1),
+        (180, ""): (1, 0), (180, "x"): (1, 0), (180, "y"): (-1, 0), (270, ""): (0, -1), (270, "x"): (0, 1), (270, "y"): (0, -1),
+    }
+    texts = {
+        (0, ""): (0, "left", "bottom"), (0, "x"): (0, "left", "top"), (0, "y"): (0, "right", "bottom"),
+        (90, ""): (90, "left", "bottom"), (90, "x"): (90, "right", "bottom"), (90, "y"): (90, "left", "top"),
+        (180, ""): (0, "right", "top"), (180, "x"): (0, "right", "bottom"), (180, "y"): (0, "left", "top"),
+        (270, ""): (90, "right", "top"), (270, "x"): (90, "left", "top"), (270, "y"): (90, "right", "bottom"),
+    }
+    for (angle, mirror), (x, y) in pins.items():
+        placed = m.SheetSymbol(x=100, y=200, angle=angle, mirror=mirror)
+        assert place.apply(place.symbol_matrix(placed), -5_080_000, 0) == (100 + 5_080_000 * x, 200 + 5_080_000 * y), (angle, mirror)
+        assert place.symbol_text(placed, 0, "left", "bottom") == texts[angle, mirror], (angle, mirror)
+        for want in ((0, "left", ""), (90, "right", "top"), (0, "", "")):
+            assert place.symbol_text(placed, *place.symbol_text_for(placed, *want)) == want

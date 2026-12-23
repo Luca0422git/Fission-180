@@ -111,7 +111,7 @@ class Thing:
                 value = {key: one.to_dict() for key, one in value.items()}
             elif kind == "thing" and value is not None:
                 value = value.to_dict()
-                if not value:
+                if not value and f.default is dataclasses.MISSING:  # (a maybe() that is there, all at its defaults: {})
                     continue
             out[f.name] = value
         out.update(getattr(self, "_more", None) or {})
@@ -217,14 +217,15 @@ class Graphic(Thing):
     """A drawn thing, on a sheet, a symbol, a footprint or a board. `points` by kind:
     line: its 2 ends; polyline: all; poly: a closed area's corners; rect: 2 opposite corners; circle: the centre and a
     point on it; arc: start, middle, end (on the arc); curve: a Bezier's 4 points; text: its place (`text`, `angle`,
-    `style`); textbox: 2 corners; image: its middle (`text`: the file's bytes, base64; `scale`); dimension and what else
+    `style`); textbox: 2 corners; rule_area: a closed area of a sheet (a net class label on its border counts for all in it),
+    its corners; image: its middle (`text`: the file's bytes, base64; `scale`); dimension and what else
     has its own notation: kept whole in `extra` with kind "other"."""
 
     kind: str = "line"
     points: list = points()
     width: int = 0  # the line's; 0: the default of the place
-    fill: str = ""  # "": none, "solid": in the line's colour, "background": the sheet's light yellow, "color"
-    line: str = ""  # "": solid, "dash", "dot", "dash_dot", "dash_dot_dot"
+    fill: str = ""  # "": none, "solid": in the line's colour, "background": the sheet's light yellow, "color"; "hatch"...
+    line: str = ""  # "": as usual there (solid), "solid", "dash", "dot", "dash_dot", "dash_dot_dot"
     color: str = ""  # "#rrggbbaa", "": the layer's
     fill_color: str = ""
     layer: str = ""  # boards and footprints
@@ -469,6 +470,7 @@ class Library(Thing):
     symbols: list = things(Symbol)
     footprints: list = things(Footprint)
     parts: list = things(Part)
+    version: int = 0  # the notation of the KiCad symbol file it was read from (20241209: KiCad 9), 0: none
     extra: list = plain(list)
     footprints_extra: dict = plain(dict)
 
@@ -577,7 +579,8 @@ class SheetPin(Thing):
 
 @dataclass
 class SheetBox(Thing):
-    """A sheet inside a sheet: the box with its pins. `file` is the key in Schematic.sheets."""
+    """A sheet inside a sheet: the box with its pins. `file` is the key in Schematic.sheets; a project whose file is missing
+    has the box but not the key (ask with .get)."""
 
     name: str = ""
     file: str = ""
@@ -587,7 +590,7 @@ class SheetBox(Thing):
     height: int = 25_400_000
     pins: list = things(SheetPin)
     fields: list = things(Field)  # further ones, and the places of "Sheetname" and "Sheetfile"
-    pages: dict = plain(dict)  # {sheet path: page number text}
+    pages: dict = plain(dict)  # {path of the sheet the box stands on: page number text}
     line_width: int = 0
     color: str = ""
     fill_color: str = ""
@@ -615,6 +618,7 @@ class Sheet(Thing):
     sheets: list = things(SheetBox)
     graphics: list = things(Graphic)
     bus_aliases: dict = plain(dict)  # {name: [members]}
+    version: int = 0  # the notation of the KiCad file it was read from (20250114: KiCad 9), 0: none
     extra: list = plain(list)
 
 

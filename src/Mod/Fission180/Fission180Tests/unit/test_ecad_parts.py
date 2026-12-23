@@ -48,7 +48,7 @@ def test_every_package(name):
     copper = [(pad, box) for pad, box in found if pad.kind != "npth" and "F.Cu" in pad.layers or "*.Cu" in pad.layers]
     for k, (a, box_a) in enumerate(copper):
         for b, box_b in copper[k + 1:]:
-            if a.number != b.number:
+            if a.number != b.number and box_a != box_b:  # (USB-C: two joined contacts have one land)
                 gap = max(box_b[0] - box_a[2], box_a[0] - box_b[2], box_b[1] - box_a[3], box_a[1] - box_b[3])
                 if a.shape == b.shape == "circle":
                     gap = max(gap, math.hypot(a.x - b.x, a.y - b.y) / 1e6 - (a.width + b.width) / 2e6)
@@ -70,7 +70,7 @@ def test_every_package(name):
         half = line.width / 2e6
         for x, y in _walk(line):
             for pad in one.pads:
-                assert not draft._covers(pad, half + 0.19, x, y), (line.kind, x, y, pad.number)
+                assert not draft.covers(pad, half + 0.19, x, y), (line.kind, x, y, pad.number)
     # the 3D shape stands on its pads
     if one.models:
         shapes = packages3d.solids(one.models[0].path)
