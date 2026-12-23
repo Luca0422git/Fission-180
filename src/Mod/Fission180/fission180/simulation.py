@@ -459,6 +459,14 @@ def settings(study):
     return out
 
 
+def removes_rigid(study):
+    """Whether Remove rigid body modes holds the model in this study. A free part of a Modal
+    Frequencies study is not held by it, whatever the setting says (it may come from a study of
+    another type): three corners held would give other frequencies."""
+    data = study_data(study)
+    return bool(data["settings"]["remove_rigid"]) and not rules.no_rigid(data["type"])
+
+
 def set_settings(study, new):
     """Change a study's settings (a partial dict is merged into the current settings)."""
     new = dict(new or {})
@@ -2128,7 +2136,7 @@ def precheck(study, case="active"):
         "safety_basis": opts["safety_basis"],
         "bases": {b.Label: body_basis(study, b, data) for b in found},
         "lost": [i.Label for i in lost_items(study)],
-        "remove_rigid": bool(opts["remove_rigid"]),
+        "remove_rigid": removes_rigid(study),
         "twice": _twice(study, case),
         "order": opts["mesh"]["order"],
         "held_loads": _held_loads(study, case),
@@ -2219,7 +2227,7 @@ def precheck(study, case="active"):
                     ),
                 )
             )
-    freely = summary["free"] or bool(opts["remove_rigid"])
+    freely = summary["free"] or summary["remove_rigid"]
     try:
         held_badly = (
             [] if summary["free"] else not_held(study, touching if len(found) > 1 else [], case)
@@ -3683,7 +3691,7 @@ def _solver_cards(study, model, femmesh, subs, groups=None, plain=None, case=Non
         ordered = sorted(nodes)
         for i in range(0, len(ordered), 16):
             model_lines.append(",".join(str(n) for n in ordered[i : i + 16]))
-    if settings(study)["remove_rigid"]:
+    if removes_rigid(study):
         rows += _rigid_rows(
             study, model, mesh, held, extras.joined_solids(study, case, owners or [])
         )
@@ -5224,7 +5232,7 @@ class Job:
         when either is not known."""
         asked = self._meant.get(case)
         took = {k: v for k, v in reactions.items() if "origin" in v}
-        remove = settings(self.study)["remove_rigid"]
+        remove = removes_rigid(self.study)
         if asked is None or len(took) != len(reactions) or not (took or remove):
             return None
         if self._glue_at_supports:

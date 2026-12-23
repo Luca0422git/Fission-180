@@ -886,6 +886,10 @@ BOLT_MATERIALS = {
 }
 
 
+# their thermal expansion (um/(m K), 20 to 100 °C: Machinery's Handbook, EN 10088-1 for 1.4301)
+BOLT_EXPANSION = {"steel": 12.0, "stainless": 16.0, "aluminum": 23.6, "titanium": 8.6}
+
+
 def _number_ok(value):
     return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
 
@@ -2663,6 +2667,7 @@ def precheck(summary):
     free = bool(summary.get("free"))
     loadless = bool(summary.get("loadless"))
     static = summary.get("type", "static_stress") == "static_stress"
+    judged = static or summary.get("type") == "thermal_stress"  # (by a safety factor)
     if not bodies:
         out.append(("error", "The study has no solid body to simulate."))
     for body, (name, props) in sorted((summary.get("materials") or {}).items()):
@@ -2678,7 +2683,7 @@ def precheck(summary):
                 )
             )
         basis = (summary.get("bases") or {}).get(body) or summary.get("safety_basis", "yield")
-        if static and strength(props, basis) is None:
+        if judged and strength(props, basis) is None:
             out.append(
                 (
                     "warning",

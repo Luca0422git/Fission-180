@@ -537,6 +537,10 @@ def in_range(row, low, high):
     return row["hz"] >= (low or 0.0) and (not high or row["hz"] <= high)
 
 
+BELOW = 30.0  # the first factor is looked for once more in loads this much smaller
+MOST_TRIES = 3
+
+
 def agrees(first, second):
     return abs(first - second) <= AGREE * max(abs(first), abs(second))
 
@@ -568,8 +572,13 @@ ROUND_PRESSURE = (
     "then gives way at down to three quarters of the factor shown."
 )
 DISAGREE = (
-    "CalculiX gave two different first load factors (%s and %s): the smaller one is shown, treat "
-    "it with care. A finer mesh usually settles it."
+    "TAKE CARE: CalculiX gave two different first load factors (%s and %s): count on the smaller "
+    "one. A finer mesh usually settles it."
+)
+HALF_MODEL = (
+    "%s keeps a flat face in its plane, as where a symmetric part is cut in half. Then only the modes "
+    "that are the same on both sides are found: a part that %s across that plane is not seen, and the "
+    "lowest %s can be several times too high. Use the whole part to be sure."
 )
 RANGE_BACKWARDS = (
     "The frequency range ends at %s, not above its start at %s: change Highest Frequency (0: any) "
@@ -607,6 +616,10 @@ HEAT_UNEVEN = (
     "TAKE CARE: %s W go in and %s W go out. They should be the same, so the temperatures are not "
     "exact: solve again with a smaller Average Element Size."
 )
+WARM_BOLT = (
+    "%s is taken at %s, the middle between the faces it presses on, and grows as its material does "
+    "(%s µm/m·K). No heat flows through it."
+)
 TOO_COLD = (
     "More heat is taken away than can flow in: some of the model would be colder than absolute zero "
     "(-273.15 °C), which cannot be. Check the size, the sign and the unit of the heat."
@@ -620,6 +633,12 @@ TOO_HOT = (
 )
 HOTTEST = 3422.0  # °C, where tungsten melts
 HEAT_AGREES = 0.02  # heat in and out of a solve this close (share of the larger) are the same
+
+
+def cannot_settle(output):
+    """Whether CalculiX gave up on the temperatures because they do not settle."""
+    text = (output or "").lower()
+    return "too many cutbacks" in text or "divergence" in text
 
 
 def heat_balance(rows):

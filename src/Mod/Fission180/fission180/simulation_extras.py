@@ -388,6 +388,7 @@ class _Cards:
             for _label, d in rows:
                 self.blocked.update((node, i + 1) for i in range(3) if abs(d[i]) > 1e-9)
         self.bolts, self.preload, self.tightened, self.notes = [], [], [], []
+        self.heat = False  # (Thermal Stress: a warm bolt gets longer)
 
     def node(self, point):
         number, self.next_node = self.next_node, self.next_node + 1
@@ -446,6 +447,7 @@ def connector_cards(study, model, mesh, subs, case, held):
         for b in _sim().study_bodies(study)
     )
     out = _Cards(mesh, model, held, youngs)
+    out.heat = _sim().rules.has_heat(_sim().study_data(study)["type"])
     for item in items:
         if kind_of(item) == "rigid_connector":
             _rigid(out, item, subs[item.Name])
@@ -625,7 +627,7 @@ def _bolt(out, item, subs):
     frame = bolt_frame(item)
     mesh = out.mesh
     threaded = opts["subtype"] == "threaded"
-    ends = []
+    ends, under = [], []
     for role, at in (("head", frame["head"]), ("nut", frame["nut"])):
         names = subs[role]
         if role == "nut" and threaded:
@@ -639,6 +641,7 @@ def _bolt(out, item, subs):
             raise SimulationError(
                 "%s found too little mesh under its %s: make the mesh finer there." % (label, role)
             )
+        under.append(weights)
         ends.append(
             xcore.average_terms(nodes, [mesh.point(n) for n in nodes], [weights[n] for n in nodes], at)
         )
@@ -653,6 +656,8 @@ def _bolt(out, item, subs):
     for number, (terms, k) in enumerate(zip(modes, (axial, twist, bend, sway, bend, sway))):
         node, dof = slots[number]
         extra = [(turned, 1, -1.0)] if number == 0 else []
+        if extra and out.heat:  # (how much longer the bolt is for being warm)
+            extra.append((turned, 2, -1.0))
         out.equation([(node, dof, -1.0)] + terms + extra)
         out.spring(node, dof, k)
     force = xcore.bolt_force(opts, diameter)
@@ -669,6 +674,9 @@ def _bolt(out, item, subs):
             "length": length,
             "diameter": diameter,
             "preload": force,
+            "material": opts["material"],
+            "grows_at": (turned, 2),
+            "under": under,  # [{node: weight}] below the head and the nut
             # what the bolt does at the nodes a constraint holds (their reactions need it)
             "at_held": [
                 [t for t in terms if (t[0], t[1]) in out.blocked] for terms in modes
