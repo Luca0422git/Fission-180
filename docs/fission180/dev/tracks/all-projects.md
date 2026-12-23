@@ -32,7 +32,7 @@ Each was drawn, photographed (a renderer was built here), read back from STEP an
 6. **Exact volumes** of some coded parts were 0.002 % off and took 54 s; now right, in 1.7 s (track B).
 7. **Drawings** gave a wavy outline a false radius, and a row of fins one size each. Now no radius, and "8x 7.31".
 8. **Snap Fit** and **Thread** say when a catch does not hold, or a thread leaves almost no wall.
-9. **The AI connector:** 17 of 157 calls were refused; the causes of 13 are repaired. It makes a table of versions in one call,
+9. **The AI connector:** 17 of 157 calls were refused; 14 of these now work or say what to do instead. It makes a table of versions in one call,
    knows code, lattices, buckling and photos when it plans, and tells you when an *earlier* step now needs a look.
 10. A lattice shows and renders the colour of its solid (tracks C and F).
 
