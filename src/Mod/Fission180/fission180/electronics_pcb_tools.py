@@ -1148,16 +1148,16 @@ class RoundTool(BoardTool):
 class SpotTool(BoardTool):
     """One click, one thing: done(x, y). `ghost(x, y)` -> primitives shown on the pointer."""
 
-    def __init__(self, editor, name, hint, done, ghost=None, rows=None):
+    def __init__(self, editor, name, hint, done, ghost=None, rows=None, exact=False):
         super().__init__(editor)
-        self.name, self.hint, self.done, self.ghost, self.rows = name, hint, done, ghost, rows
+        self.name, self.hint, self.done, self.ghost, self.rows, self.exact = name, hint, done, ghost, rows, exact
         self.at = None
 
     def move(self, x, y, mods=frozenset()):
         self.at = self.snap(x, y, mods)
 
     def press(self, x, y, mods=frozenset()):
-        self.at = self.snap(x, y, mods)
+        self.at = (int(x), int(y)) if self.exact else self.snap(x, y, mods)
         self.done(*self.at)
 
     def paint(self, painter, view, palette):

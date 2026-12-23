@@ -192,8 +192,8 @@ pins, and every part with its value, footprint, sheet and fields must be the sam
 | Designs | Nets | Differences |
 | --- | --- | --- |
 | KiCad's own demos: 35 | 5361 | 0 |
-| open boards in their original files (KiCad 6 to 9): 11 | 2193 | 0 |
-| the corpus in KiCad 10's format: 26 without `vme-wren` | 4245 | 0, apart from the two damaged copies (283 pins, below) |
+| open boards in their original files (KiCad 6 to 10): 16 | 2553 | 0 |
+| the corpus in KiCad 10's format: 27 | 6598 | 0, apart from the two damaged copies (283 pins, below) |
 
 How a net gets its members and its name is not written in KiCad's documentation in every detail. It was found by asking kicad-cli
 about small sheets, one for each question; the unit tests (`test_ecad_netlist.py`) hold the answers. In short:
@@ -233,9 +233,9 @@ Compared with `tools/fission180/ecad/compare_erc.py --keep <folder> <folder or .
 | Designs | The same | Different |
 | --- | --- | --- |
 | test sheets, one case each (6 sheets, about 270 cases) | 394 | 5 |
-| KiCad's own demos: 33 (`jetson-agx-thor-baseboard` and `vme-wren` not yet) | 965 | 0 |
+| KiCad's own demos: 35 | 2048 | 0 |
 | open boards in their original files: 11 | 2375 | 1 |
-| the corpus in KiCad 10's format: 26 without `vme-wren` | 3234 | 300, of which 290 in the two damaged copies |
+| the corpus in KiCad 10's format: 27 | 6431 | 300, of which 290 in the two copies that lost units |
 
 The rules have KiCad's names, its default severities and its table of pins that may meet (each pair of the 12 kinds was asked).
 Severities, the table and accepted findings of a KiCad project are read from its `.kicad_pro` and used.
@@ -253,7 +253,7 @@ What differs, and why:
 | a label 0.1 micrometre beside the corner of a wire: `label_multiple_wires` | nothing | `tinytapeout-demo`; the label is on one wire |
 | the unit placed twice: `different_unit_net` for each pin and pair (283 in the damaged copy of `kopflos`) | `duplicate_reference`, `missing_unit` | that is what is wrong |
 | a sheet used twice: what is about its drawing is told once, under "/" | told at each place, with the sheet's name | the comparison counts it once |
-| which of the places where a net leaves a bus, which pin of a part that is off the grid | may be another one | the comparison looks past it |
+| which of the places where a net leaves a bus, which pin of a part that is off the grid, which pin that a cross should keep open | may be another one | the comparison looks past it |
 | `lib_symbol_issues`, `footprint_link_issues`: against the libraries installed beside KiCad | the first: the drawing of a symbol is missing; the second: the footprint is in no library here and not on the board | there is no such installation; set apart in the comparison |
 
 Rules that are not checked, with the reason, are in `erc.NOT_CHECKED` (for the user interface to show):
