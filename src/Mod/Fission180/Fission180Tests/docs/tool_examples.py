@@ -1316,13 +1316,13 @@ EXAMPLES = [
     {
         "tool": "study_results",
         "setup": "sim_hum_solved",
-        "args": {},
+        "args": {"results": ["mode"]},
         "note": "the modes of a Modal Frequencies study",
     },
     {
         "tool": "study_results",
         "setup": "sim_warm_solved",
-        "args": {"results": ["temperature", "heat_flux"]},
+        "args": {"results": ["temperature"]},
         "note": "the temperatures of a Thermal study, and where the heat goes",
     },
     {

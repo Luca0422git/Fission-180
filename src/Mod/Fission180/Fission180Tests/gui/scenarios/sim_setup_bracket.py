@@ -4,7 +4,7 @@ its two holes with a force on its arm, solved on this computer.
 
 A  Workspace > Simulation on a design without a study: the SETUP / RESULTS tabs replace the
    design's, the workspace button says SIMULATION, the timeline steps aside, and Fusion's New
-   Study dialog opens by itself: every study type listed, Static Stress available, the others
+   Study dialog opens by itself: every study type listed, those it solves available, the others
    greyed with "Not in Fission 180 yet".
 B  Create Study: "Study 1 - Static Stress" is the active study; the browser shows Fusion's study
    tree (Study Materials, Load Case 1 with Constraints and Loads, Contacts, Mesh); the
@@ -62,8 +62,16 @@ def a_check():
         for i in range(types.count())
         if types.item(i).flags() & QtCore.Qt.ItemIsEnabled
     ]
-    h.check("only Static Stress available", enabled == ["Static Stress"], enabled)
-    tip = types.item(1).toolTip()
+    solved = [
+        "Static Stress",
+        "Modal Frequencies",
+        "Thermal",
+        "Thermal Stress",
+        "Structural Buckling",
+    ]
+    h.check("the types it solves are available", enabled == solved, enabled)
+    greyed = [i for i in range(types.count()) if types.item(i).text() not in solved]
+    tip = types.item(greyed[0]).toolTip()
     h.check("a greyed type says it is not in Fission 180 yet", "Not in Fission 180 yet" in tip, tip)
     h.check("Create Study is enabled for Static Stress", dialog.create_button.isEnabled())
 

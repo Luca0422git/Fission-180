@@ -287,6 +287,13 @@ def turned(vector, angles):
 
 
 # -- the study tree of the browser (research 4) -----------------------------------------------
+# a study's picture in the browser by its type (Static Stress: the plain "sim_study")
+STUDY_ICONS = {
+    "modal": "sim_modal",
+    "buckling": "sim_buckling",
+    "thermal": "sim_thermal",
+    "thermal_stress": "sim_thermal_stress",
+}
 ITEM_ICONS = {
     ("constraint", "fixed"): "sim_fixed",
     ("constraint", "pin"): "sim_pin",
@@ -400,6 +407,8 @@ def _case_node(study, name, case, first, count):
             ),
         ),
     ]
+    if study.get("type") == "thermal" and not constraints:
+        del children[0]  # (nothing moves in it: nothing to hold)
     node = bcore._node(
         "sim_loadcase:" + name + suffix,
         case["label"],
@@ -506,7 +515,7 @@ def study_node(study, active):
     node = bcore._node(
         "sim_study:" + name,
         study["label"],
-        "sim_study",
+        STUDY_ICONS.get(study.get("type"), "sim_study"),
         "sim_study",
         name,
         None,

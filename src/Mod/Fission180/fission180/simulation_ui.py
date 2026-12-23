@@ -569,6 +569,7 @@ def refresh_light(known=None):
             return
         from . import ui_icon
 
+        _grey_refused(ribbon)
         icon = score.light_icon(state)
         lines = [score.light_text(state)] + [text for _level, text in checks]
         for button in ribbon.findChildren(QtWidgets.QToolButton):
@@ -579,6 +580,15 @@ def refresh_light(known=None):
                 button.setToolTip("Pre-check\n" + "\n".join(lines))
     except Exception as exc:
         warn("pre-check light: %s" % exc)
+
+
+def _grey_refused(ribbon):
+    """The big icons of the commands the active study's type has no use for are greyed (their
+    tooltip says why)."""
+    for button in ribbon.findChildren(QtWidgets.QToolButton):
+        name = button.property("fission180Command")
+        if name and name in COMMANDS and name.startswith("Fission180_Sim"):
+            button.setEnabled(not (STATE["on"] and refused(name)))
 
 
 def light():

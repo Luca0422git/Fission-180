@@ -996,7 +996,7 @@ def _type_results(study, case, summary, results):
             if kind == "modal":
                 row.update(hz=wc.sig(r["hz"]), moves_as_a_whole=bool(r["rigid"]))
                 if r.get("mass"):
-                    row["mass_share_xyz"] = [wc.sig(m, 3) for m in r["mass"]]
+                    row["mass_share_xyz"] = [round(float(m), 3) + 0.0 for m in r["mass"]]
             else:
                 row["load_factor"] = wc.sig(r["factor"])
             rows.append(row)

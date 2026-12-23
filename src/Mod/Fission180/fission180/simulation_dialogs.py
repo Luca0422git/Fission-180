@@ -226,13 +226,7 @@ class _SimPanel(Panel):
 
 
 # -- New Study ----------------------------------------------------------------------------------
-STUDY_ICONS = {
-    "static_stress": "sim_static_stress",
-    "modal": "sim_modal",
-    "buckling": "sim_buckling",
-    "thermal": "sim_thermal",
-    "thermal_stress": "sim_thermal_stress",
-}
+STUDY_ICONS = dict(score.STUDY_ICONS, static_stress="sim_static_stress")
 
 
 class NewStudyDialog(FocusBack, QtWidgets.QDialog):
