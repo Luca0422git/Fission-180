@@ -11,7 +11,7 @@ Spec and sources: docs/fission180/parity/form-window.md."""
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import commands, form_draft, form_look, form_mouse, form_pick, hole_common, log, taskui, warn
+from . import commands, form, form_draft, form_look, form_mouse, form_pick, hole_common, log, taskui, warn
 from . import form_cage as fc
 from . import form_tools as ft
 from .compat import QtCore, QtWidgets
@@ -362,10 +362,14 @@ def finish_form():
         return False
     QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.WaitCursor)
     try:
-        form_draft.finish(session.draft)
+        made = form_draft.finish(session.draft)
     finally:
         QtWidgets.QApplication.restoreOverrideCursor()
     sync()
+    # (no solid came of it: said here too, not by the timeline's yellow step alone)
+    trouble = next((text for text in map(form.problem, made) if text), "")
+    if trouble:
+        commands.tell(trouble)
     return True
 
 
