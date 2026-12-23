@@ -1421,7 +1421,7 @@ class Session:
     def see_through(self):
         """The result is drawn see-through around a slice shown alone or an iso-surface."""
         alone = self.slice is not None and self.slice.get("style", "clip") == "slice"
-        return bool(alone or self.iso_on)
+        return bool(alone or self.iso_on or getattr(self, "air_shown", False))  # (cooling_view.py)
 
     def _cut(self, origin, normal):
         np = view_mod._np()
@@ -2918,6 +2918,9 @@ COMMANDS = {
     "Fission180_SimResultsReactions": ReactionsCommand,
     "Fission180_SimResultsFinish": FinishCommand,
 }
+from . import cooling_core  # noqa: E402
+
+COMMANDS.update(cooling_core.results_commands(_ResultsCommand))
 
 
 try:  # hook the tab watcher up once the ribbon exists (this module loads before it)

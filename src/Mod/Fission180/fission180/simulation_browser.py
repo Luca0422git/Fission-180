@@ -559,7 +559,7 @@ def _later(fn, *args):
 
 def handlers(widget, node):
     """{menu entry: function} for a simulation row."""
-    from . import simulation_contact_ui, simulation_dialogs, simulation_panels
+    from . import cooling_ui, simulation_contact_ui, simulation_dialogs, simulation_panels
     from . import simulation_solve_dialog
 
     doc = widget._doc
@@ -585,6 +585,8 @@ def handlers(widget, node):
         "Thermal Loads": lambda: _in_case(
             doc, study, node, simulation_panels.open_item, study, "load", None, "applied_temperature"
         ),
+        "Cooling": lambda: cooling_ui.open_cooling(study),
+        "Airflow Settings": lambda: cooling_ui.open_airflow(study),
         "Activate Load Case": lambda: load_case(doc, study, "activate", node.get("case")),
         "New Load Case": lambda: load_case(doc, study, "new"),
         "Clone Load Case": lambda: load_case(doc, study, "clone", node.get("case")),

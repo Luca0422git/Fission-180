@@ -1191,5 +1191,8 @@ COMMANDS = {
     "Fission180_SimJobStatus": JobStatusCommand,
     "Fission180_SimShowMesh": ShowMeshCommand,
 }
+from . import cooling_core  # noqa: E402
+
+COMMANDS.update(cooling_core.setup_commands(_SetupCommand))
 for _name, _command in COMMANDS.items():
     _command.NAME = _name

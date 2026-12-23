@@ -304,6 +304,12 @@ def _box_in(shape, turn):
     return (box.XMin, box.YMin, box.ZMin), (box.XMax, box.YMax, box.ZMax)
 
 
+def sizes_of(shape):
+    """A body's sizes along its own sides (a board's thickness is the smallest)."""
+    lo, hi = _box_in(shape, frame_of([shape]))
+    return [b - a for a, b in zip(lo, hi)]
+
+
 def _matrix(turn):
     m = App.Matrix()
     for i in range(3):
@@ -923,6 +929,15 @@ class Job(simulation_own.OwnJob):
                 "cells": int(r.grid.cells),
                 "turn": [list(row) for row in self.plan.turn],
                 "box": [list(c) for c in self.plan.box],
+                "openings": [
+                    {
+                        "label": name,
+                        "middle": _turned(self.plan.turn, o.middle + o.along * (sum(o.depth) / 2.0)),
+                        "a": _turned(self.plan.turn, o.across[0] * o.half[0]),
+                        "b": _turned(self.plan.turn, o.across[1] * o.half[1]),
+                    }
+                    for name, (_item, o) in self.plan.openings.items()
+                ],
             },
             "seconds": round(time.time() - self.started, 2),
             "results_kept": bool(simulation.settings(self.study)["keep_results"]),

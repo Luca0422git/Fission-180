@@ -617,6 +617,8 @@ MENUS = {
         "Structural Constraints",
         "Structural Loads",
         "Thermal Loads",
+        "Cooling",
+        "Airflow Settings",
         "-",
         "New Load Case",
         "Clone Load Case",
@@ -640,6 +642,8 @@ _COMMAND_OF = {
     "Structural Constraints": "Fission180_SimConstraints",
     "Structural Loads": "Fission180_SimLoads",
     "Thermal Loads": "Fission180_SimThermalLoads",
+    "Cooling": "Fission180_SimCooling",
+    "Airflow Settings": "Fission180_SimAirflow",
 }
 
 

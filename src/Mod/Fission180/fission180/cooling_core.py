@@ -234,6 +234,13 @@ def describe(kind, opts, units=None):
     return "%s %s" % (title, text)
 
 
+def area_words(mm2, units=None):
+    """An area in the design's units: "12 cm²" or "1.9 in²"."""
+    if str((units or {}).get("length", "")) in ("in", "ft"):
+        return "%s in²" % _fmt(mm2 / 645.16, 3)
+    return "%s mm²" % _fmt(mm2, 3) if mm2 < 1000 else "%s cm²" % _fmt(mm2 / 100.0, 3)
+
+
 def _fmt(value, digits=3):
     from .simulation_core import fmt
 
@@ -473,6 +480,72 @@ def sentences(cooling, units=None):
     return out
 
 
+# -- the Cooling Results window (cooling_ui.py) and the AI tools say the same ----------------------------
+PART_HEADERS = ("Part", "Hottest", "May have", "Heat", "")
+OPENING_HEADERS = ("Fan or vent", "Air", "Pressure", "Air leaves at")
+
+
+def table_rows(cooling, units=None):
+    """{"parts": [(state, cells)], "openings": [cells]} of a solve, in the design's units."""
+    from .simulation_setup_core import format_quantity
+
+    units = units or {}
+
+    def shown(value, family, digits=3):
+        if value is None or value != value:
+            return "-"
+        return format_quantity(value, family, digits, units.get(family))
+
+    parts = [
+        (
+            part["state"],
+            (
+                part["label"],
+                shown(part["highest"], "temperature"),
+                shown(part["limit"], "temperature"),
+                shown(part["power"], "power") if part.get("power") else "-",
+                STATES[part["state"]] if part["state"] != "none" else "",
+            ),
+        )
+        for part in cooling.get("parts") or []
+    ]
+    openings = [
+        (fan["label"], shown((fan["flow"] or 0.0) / FLOW_SI, "airflow"), shown(fan["pressure"], "air pressure", 2),
+         shown(fan["temperature"], "temperature"))
+        for fan in cooling.get("fans") or []
+    ]
+    for vent in cooling.get("vents") or []:
+        into, out = float(vent["flow_in"] or 0.0), float(vent["flow_out"] or 0.0)
+        # (air can go in below and out above in one vent)
+        both = min(into, out) > 0.1 * max(into, out)
+        words = " + ".join(
+            "%s %s" % (shown(flow / FLOW_SI, "airflow"), way)
+            for flow, way in ((into, "in"), (out, "out"))
+            if both or flow == max(into, out)
+        ) if max(into, out) > 0 else "no air"
+        leaves = vent["temperature"] if out > 0 and (both or out >= into) else None
+        openings.append((vent["label"], words, shown(vent["pressure"], "air pressure", 2), shown(leaves, "temperature")))
+    return {"parts": parts, "openings": openings}
+
+
+def middle_words(cooling, units=None):
+    """The sentences of `sentences` that neither the headline, the tables nor sure_words say."""
+    said = sentences(cooling, units)
+    skip = set(said[:1]) | set(sure_words(cooling, units))
+    names = tuple("%s moves " % fan["label"] for fan in cooling.get("fans") or [])
+    return [text for text in said if text not in skip and not (names and text.startswith(names))]
+
+
+def sure_words(cooling, units=None):
+    """How sure a solve is: the grid comparison, the solver's own words, and what is left out."""
+    said = [text for text in sentences(cooling, units) if text.startswith("The temperatures may be off by")]
+    words = str(cooling.get("words") or "")
+    return ([words] if words else said) + [LIMITS_SHORT]
+
+
+LIMITS_SHORT = "Steady air and heat on a grid of small boxes: a good guide, not a measurement. Check a critical part on the real thing."
+
+
 # -- what simulation_own.py asks a study type --------------------------------------------------------
 NOT_HERE = (
     "Nothing moves or bends in an Electronics Cooling study: use COOLING for its heat sources, fans and vents."
@@ -597,3 +670,61 @@ LIMITS = (
     "is one even plate; every part radiates to the room only; air is a gas of nearly even weight, slow against sound. "
     "Results are a guide, not a guarantee: measure a real case before you rely on it."
 )
+
+
+# -- the commands: classes only (this file is read when Fission 180 starts, the dialogs are not) ------------
+def setup_commands(base):
+    """{name: class} of this study's SETUP commands; `base` is simulation_ui._SetupCommand."""
+
+    class CoolingCommand(base):
+        TEXT = "Cooling"
+        TIP = "Chips that make heat, fans, vents and the parts that must stay cool (Electronics Cooling study)"
+        ICON = "sim_cooling"
+
+        def run(self):
+            from . import cooling_ui, simulation_ui
+
+            study = simulation_ui.require_study()
+            if study is not None:
+                cooling_ui.open_cooling(study)
+
+    class AirflowCommand(base):
+        TEXT = "Airflow Settings"
+        TIP = "The room temperature, which way is down, what the case stands on, how fine the grid is"
+        ICON = "sim_airflow"
+
+        def run(self):
+            from . import cooling_ui, simulation_ui
+
+            study = simulation_ui.require_study()
+            if study is not None:
+                cooling_ui.open_airflow(study)
+
+    return {"Fission180_SimCooling": CoolingCommand, "Fission180_SimAirflow": AirflowCommand}
+
+
+def results_commands(base):
+    """{name: class} for the RESULTS tab; `base` is simulation_results_ui._ResultsCommand."""
+
+    class CoolingResultsCommand(base):
+        menu = "Cooling Results"
+        tip = "Is every part cool enough, what fans and vents move, and the air on a cut or as lines"
+        icon = "simr_cooling"
+
+        def IsActive(self):
+            from . import simulation_results_ui as shown
+
+            session = shown.current()
+            return session is not None and session.kind == KIND
+
+        def run(self, session):
+            if session.kind != KIND:
+                from . import commands
+
+                commands.tell("Cooling Results: only for an Electronics Cooling study.")
+                return
+            from . import cooling_ui
+
+            cooling_ui.open_results(session)
+
+    return {"Fission180_SimResultsCooling": CoolingResultsCommand}

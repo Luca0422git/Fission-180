@@ -90,6 +90,8 @@ def refuses(kind, command):
     """Why a SETUP command ("Fission180_SimLoads") is greyed for a study type, "" when it is
     not."""
     name = str(command).replace("Fission180_Sim", "", 1)
+    if name in core.cooling_core.OWN_COMMANDS:
+        return core.cooling_core.COOLING_ONLY
     if name == "ThermalLoads":
         return "" if kind in HEAT_STUDIES else THERMAL_LOADS_FOR
     if kind == "thermal" and name in _FORCES:

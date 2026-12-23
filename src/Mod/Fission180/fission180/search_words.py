@@ -191,6 +191,8 @@ WORDS = {
     "frequency, resonance, buckling, heat, temperature",
     "SimLoads": "force, pressure, weight, push",
     "SimThermalLoads": "heat, temperature, hot, cold, cooling, convection, radiation, watt",
+    "SimCooling": "electronics, chip, fan, vent, grille, airflow, heat sink, overheating, pcb, circuit board, enclosure",
+    "SimAirflow": "room temperature, natural convection, gravity, altitude, radiation",
     "SimConstraints": "fixed, held, support",
     "SimSolve": "run, calculate, start",
     "SimSolveConfigurations": "which size is strong enough, compare variants, lightest, strength of every size",

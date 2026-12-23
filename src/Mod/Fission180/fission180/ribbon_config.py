@@ -1974,6 +1974,20 @@ SIM_LOADS = group(
         item("Point Mass (Manual)", "Fission180_SimPointMassManual", "sim_point_mass_manual"),
     ],
 )
+SIM_COOLING = group(
+    "sim_cooling",
+    "COOLING",
+    ["Cooling"],
+    [
+        item(
+            "Cooling",
+            "Fission180_SimCooling",
+            "sim_cooling",
+            note="Electronics Cooling: heat sources, fans, vents, circuit boards (cooling_ui.py)",
+        ),
+        item("Airflow Settings", "Fission180_SimAirflow", "sim_airflow"),
+    ],
+)
 SIM_CONTACTS = group(
     "sim_contacts",
     "CONTACTS",
@@ -2218,6 +2232,7 @@ SIMR_INSPECT = group(
             note="The force each constraint takes (when the solve worked them out)",
         ),  # owner: sim-results
         item("Slice Plane", "Fission180_SimResultsSlice", "simr_slice"),  # owner: sim-results
+        item("Cooling Results", "Fission180_SimResultsCooling", "simr_cooling"),  # cooling_ui.py
         SEP,
         item(
             "Point Probes", "Fission180_SimResultsPointProbes", "simr_point_probe"
@@ -2402,6 +2417,7 @@ TABS = [
             SIM_MATERIALS,
             SIM_CONSTRAINTS,
             SIM_LOADS,
+            SIM_COOLING,
             SIM_CONTACTS,
             SIM_DISPLAY,
             SIM_MANAGE,
