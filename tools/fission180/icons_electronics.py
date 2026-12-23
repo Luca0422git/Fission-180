@@ -40,6 +40,20 @@ def _():
     return _e_board() + _e_trace([(12, 17), (20, 17), (27, 24), (27, 30)]) + _e_pad(12, 17) + _e_pad(27, 30) + plus_badge(37, 36)
 
 
+def _e_file():
+    return _e_board() + _e_trace([(12, 17), (20, 17), (27, 24), (27, 30)]) + _e_pad(12, 17) + _e_pad(27, 30)
+
+
+@icon("elec_import")
+def _():
+    return _e_file() + arrow(46, 38, 27, 38, WHITE, 3, 7)
+
+
+@icon("elec_export_kicad")
+def _():
+    return _e_file() + arrow(27, 38, 46, 38, WHITE, 3, 7)
+
+
 @icon("elec_schematic")
 def _():
     return _e_sheet() + _e_resistor(17, 17, 14, 7) + line(11, 17, 11, 31) + line(37, 17, 37, 31) + line(11, 31, 20, 31) + line(28, 31, 37, 31) + poly([(20, 26), (28, 31), (20, 36)], BLUE[1]) + line(28.5, 26, 28.5, 36, BLUE[1], 2.2)
@@ -176,6 +190,24 @@ def _():
 @icon("elec_gerber")
 def _():
     return _e_board(4, 6, 32, 25) + _e_trace([(10, 13), (18, 13), (26, 21)]) + _e_pad(10, 13, 3) + _e_pad(27, 22, 3) + arrow(25, 40, 44, 40, GREEN, 3.0, 6.0) + line(25, 33, 25, 40, GREEN, 3)
+
+
+@icon("elec_cam_preview")
+def _():
+    return _e_board(4, 6, 32, 25) + _e_trace([(10, 13), (18, 13), (26, 21)]) + _e_pad(10, 13, 3) + circle(29, 28, 10.5, DARK, WHITE, 2.4) + _e_pad(29, 28, 5, 2.2) + line(37, 36, 43.5, 42.5, WHITE, 4)
+
+
+@icon("elec_bom")
+def _():
+    out = _e_sheet()
+    for y in (15, 24, 33):
+        out += rect(11, y - 2.8, 6, 5.6, E_CU if y == 15 else E_CHIP[0], 1) + line(21, y, 37, y, WHITE, 2.4)
+    return out
+
+
+@icon("elec_positions")
+def _():
+    return _e_board(5, 17, 38, 26) + rect(17, 24, 14, 12, E_CHIP[1], 1.5, 'stroke="%s" stroke-width="1.6"' % WHITE) + arrow(24, 3, 24, 22, BLUE[1], 3, 6) + line(10, 30, 14, 30, E_CU, 2.4) + line(34, 30, 38, 30, E_CU, 2.4)
 
 
 @icon("elec_symbol")

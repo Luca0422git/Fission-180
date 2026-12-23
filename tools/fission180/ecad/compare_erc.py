@@ -29,7 +29,7 @@ from fission180.ecad.kicad import pro  # noqa: E402
 LIBRARIES = {"lib_symbol_issues", "footprint_link_issues", "footprint_filter"}
 # found by us; kicad-cli says nothing of them (KiCad's window wants the numbers in order before it starts the ERC)
 OURS = set(erc.OURS) | {"duplicate_reference", "unannotated", "extra_units", "unit_value_mismatch"}
-PIN = re.compile(r"^Symbol (.*?) (?:Hidden )?[Pp]in (.+?)(?: \[.*)?$")
+PIN = re.compile(r"^Symbol (\S+) (?:Hidden )?[Pp]in +(\S*?)(?: ?\[.*)?$")
 
 
 LABEL = re.compile(r"^(?:Global |Hierarchical )?Label '(.*)'$", re.S)
@@ -53,8 +53,12 @@ class Spy(erc._Check):
             self.found[-1].things = things
             if rule == "endpoint_off_grid":
                 self.found[-1].things = [one.symbol.uid if one in pins else one.uid for one in items]
+            if rule == "no_connect_connected" and len(items) > 1 and isinstance(items[1], model.NoConnect):  # (which of the pins, too)
+                self.found[-1].things = [items[1].uid]
+            if rule == "label_multiple_wires":  # (which of the wires is named, is chance)
+                self.found[-1].things = [items[0].uid]
             if rule == "net_not_bus_member":
-                self.found[-1].things = [text.split('"')[1]]
+                self.found[-1].things = [next(g.net for g in self.nets.groups if g.use is use and items[0] in g.entries)]
             if rule in NAMES:
                 self.found[-1].things = [one.power_name if one in pins else one.text for one in items]
 
@@ -82,8 +86,9 @@ def ours(path):
     spy = Spy(design, footprints=False)
     found = spy.run()
     names = {use.path: use.name for use in spy.nets.uses}
+    files_ = {use.path: use.file for use in spy.nets.uses}
     took = time.perf_counter() - start
-    out = [(f.rule, f.severity, names[f.sheet], tuple(sorted(set(f.things))), f.text, f.place) for f in found]
+    out = [(f.rule, f.severity, names[f.sheet], tuple(sorted(set(f.things))), f.text, f.place, files_[f.sheet]) for f in found]
     return _once(out), took, spy.powers_of(spy)
 
 
@@ -119,8 +124,12 @@ def kicads(path, keep=None, powers=None):
             elif f["type"] == "endpoint_off_grid" and match:  # (one finding for a part: which of its pins is named, is chance)
                 thing = (powers or {}).get((thing, round(one["x"], 3), round(one["y"], 3)), thing)
             things.append(thing)
+        if f["type"] == "no_connect_connected" and f["items"][-1]["text"] == "No Connect":
+            things = [f["items"][-1]["uuid"]]
+        if f["type"] == "label_multiple_wires":
+            things = things[:1]
         if f["type"] == "net_not_bus_member":  # (which of the places where the net leaves the bus is named, too)
-            things = [f["text"].split(" is graphically")[0][4:].rsplit("/", 1)[-1]]
+            things = [f["text"].split(" is graphically")[0][4:]]
         place = (f["items"][0]["x"], f["items"][0]["y"]) if f["items"] else None
         text = f["text"] + " " + str([one["text"] for one in f["items"]])
         out.append((f["type"], f["severity"], f["sheet"], tuple(sorted(set(things))), text, place))
@@ -151,7 +160,8 @@ def compare(path, keep=None):
             extra.remove(same)
     # (and it says a thing on a sheet that is used several times once, we say it for each place)
     told = {(f[0], f[3]) for f in theirs if f[0] not in NAMES}
-    extra = [f for f in extra if (f[0], f[3]) not in told]
+    same = {(f[0], f[5], f[6]) for f in mine if f not in extra}  # (the nets have another name at each place)
+    extra = [f for f in extra if (f[0], f[3]) not in told and (f[0], f[5], f[6]) not in same]
     return missing, extra, len(theirs) - len(missing), took
 
 

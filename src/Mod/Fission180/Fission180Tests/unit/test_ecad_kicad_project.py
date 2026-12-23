@@ -5,7 +5,7 @@ import json
 
 import pytest
 
-from fission180.ecad import model
+from fission180.ecad import board_ops, model, parts
 from fission180.ecad.kicad import pieces, project, sch, sexpr, sym
 
 MM = 1_000_000
@@ -255,3 +255,47 @@ def test_saving_leaves_libraries_alone_that_nobody_changed(folder):
     design.library.symbols[0].in_bom = False
     assert "lib/own.kicad_sym" in project.save_project(design, folder).files
     assert not project.open_project(folder)[0].library.symbols[0].in_bom
+
+
+def test_a_save_that_fails_changes_nothing(folder, monkeypatch):
+    design, _report = project.open_project(folder)
+    before = {one: one.read_bytes() for one in folder.rglob("*") if one.is_file()}
+    count = []
+
+    def full(*given):
+        count.append(given)
+        if len(count) == 3:
+            raise OSError("no space left")
+
+    monkeypatch.setattr(project.os, "chmod", full)
+    with pytest.raises(OSError, match="no space"):
+        project.save_project(design, folder)
+    assert {one: one.read_bytes() for one in folder.rglob("*") if one.is_file()} == before
+
+
+def test_packages_that_are_only_on_the_board_get_a_library(tmp_path):
+    design = model.new_design("Blink")
+    board_ops.add_mounting_hole(design, 5_000_000, 5_000_000)
+    board_ops.place_footprint(design, parts.footprint("R_0805"), 20_000_000, 5_000_000, 90, "back", "R1", "10k", nets={"1": "GND"})
+    design.board.footprints[1].library = "Mine"  # (a name we do not make ourselves)
+    project.save_project(design, tmp_path, "Blink")
+    library, _report = project.open_library(tmp_path / "libraries" / "Mine.pretty")
+    one, theirs = library.footprints[0], parts.footprint("R_0805")
+    assert [(p.number, p.x, p.y, sorted(p.layers), p.net) for p in one.pads] == [(p.number, p.x, p.y, sorted(p.layers), "") for p in theirs.pads]
+    assert model.field_value(one, "Reference") == "REF**" and model.field_value(one, "Value") == "R_0805"
+    assert (tmp_path / "libraries" / "Fission180.pretty" / "MountingHole_3.2mm.kicad_mod").is_file()
+    assert [row["name"] for row in project.read_table((tmp_path / "fp-lib-table").read_text())] == ["Fission180", "Mine"]
+
+
+def test_a_persons_library_table_is_only_added_to(tmp_path):
+    theirs = '(fp_lib_table\n  (version 7)\n  (lib (name "Own")(type "KiCad")(uri "${MY_LIBS}/Own.pretty")(options "")(descr "do not lose me"))\n)\n'
+    (tmp_path / "fp-lib-table").write_text(theirs)
+    design = model.new_design("Blink")
+    board_ops.add_mounting_hole(design, 5_000_000, 5_000_000)
+    project.save_project(design, tmp_path, "Blink")
+    rows = project.read_table((tmp_path / "fp-lib-table").read_text())
+    assert [(row["name"], row["descr"]) for row in rows] == [("Own", "do not lose me"), ("Fission180", "Made with Fission 180")]
+    assert not project.save_project(design, tmp_path, "Blink").files
+    (tmp_path / "fp-lib-table").write_text(theirs.replace('"Own"', '"Fission180"'))
+    report = project.save_project(design, tmp_path, "Blink")
+    assert 'has a library "Fission180" at another place' in report.text() and "fp-lib-table" not in report.files

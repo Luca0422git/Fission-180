@@ -101,7 +101,9 @@ def names_of(path, design):
         spots[one.uid] = (one.x1, one.y1)
     for one in design.board.vias:
         spots[one.uid] = (one.x, one.y)
-    new = {one.uid: "new [%s]" % one.net for one in design.board.zones if not count[one.uid]}
+    # (a zone with the id 0, as KiCad 4 wrote it: KiCad names any of them, so it is left out)
+    zero = count["00000000-0000-0000-0000-000000000000"]
+    new = {one.uid: "0" if zero else "new [%s]" % one.net for one in design.board.zones if not count[one.uid]}
 
     def ours(uid):
         if uid in new:
@@ -114,7 +116,9 @@ def names_of(path, design):
             return "new [%s]" % (re.findall(r"\[(.*?)\]", item["text"]) or [""])[0]
         if not count[item["uuid"]] and re.search(r" on (Edge\.Cuts|Margin)", item["text"]):
             return "edge"
-        return item["uuid"] if count[item["uuid"]] == 1 or not item["uuid"].strip("0-") else _at(round(item["x"] * 1e6), round(item["y"] * 1e6))
+        if count[item["uuid"]] == 1 or not item["uuid"].strip("0-") or item["text"].startswith("Dimension"):
+            return item["uuid"]
+        return _at(round(item["x"] * 1e6), round(item["y"] * 1e6))
 
     return ours, other, {uid for uid in _edge_uids(design)} | {ours(uid) for uid in _edge_uids(design)} | {"edge"}
 

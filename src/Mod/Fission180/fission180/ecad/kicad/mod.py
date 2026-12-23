@@ -108,7 +108,7 @@ def _pair(node):
 
 
 # ------------------------------------------------------------------------------------------------- arcs
-def arc_points(start, mid, end, error=5_000):
+def arc_points(start, mid, end, error=500):
     """The points of an arc through three points, both ends included, off by at most `error` nm."""
     (x1, y1), (x2, y2), (x3, y3) = start, mid, end
     ax, ay, bx, by = x2 - x1, y2 - y1, x3 - x1, y3 - y1
@@ -623,11 +623,11 @@ def _shape_part(rd, out, one, key):
         out.width = length(one[1])
         out.height = length(one[2]) if len(one) > 2 else out.width
     elif key == "roundrect_rratio":
-        out.corner = round(number(one[1]), 10)
+        out.corner = round(number(one[1]), 12)
     elif key == "rect_delta":
         out.delta_y, out.delta_x = length(one[1]), length(one[2])
     elif key == "chamfer_ratio":
-        out.chamfer = round(number(one[1]), 10)
+        out.chamfer = round(number(one[1]), 12)
     elif key == "chamfer":
         out.chamfers = [str(x) for x in one[1:]]
     elif key == "options":

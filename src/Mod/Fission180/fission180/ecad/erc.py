@@ -290,6 +290,12 @@ class _Check:
                 spot = (flag.x, flag.y)
                 if group.bus or not (group.pins or group.sheet_pins or any(one.kind != "class" for one in group.labels)):
                     self.add("no_connect_dangling", "This no-connect cross is on no pin.", group.use, [flag], spot)
+                    continue
+                on_it = [pin for pin in group.pins if _at(pin) == spot]
+                if on_it and len({(pin.symbol.uid, pin.x, pin.y) for pin in group.pins}) > 1:
+                    pin = on_it[0]
+                    self.add("no_connect_connected", "A no-connect cross says that %s stays open, but something is joined to it."
+                             % _pin(pin).replace("Pin", "pin", 1), group.use, [pin, flag], spot)  # fmt: skip
                 elif len({pin.symbol.uid for pin in group.pins if not pin.drawn.power}) > 1:
                     pin = min(reversed([pin for pin in group.pins if not pin.drawn.power]), key=lambda pin: abs(pin.x - flag.x) + abs(pin.y - flag.y))
                     self.add("no_connect_connected", "A no-connect cross says that %s stays open, but something is joined to it."
@@ -300,11 +306,16 @@ class _Check:
         for net, groups in self.by_net.items():
             count = self._pin_count(net)
             bare = False
+            here = {}  # {sheet: its groups of this net}
+            for group in groups:
+                here.setdefault(group.use.path, []).append(group)
             for group in groups:
                 texts = [one for one in group.labels if one.kind != "class"]
                 alone = not (group.pins or group.wires or group.sheet_pins or group.entries)
                 bare = bare or (alone and bool(texts))
                 lost = alone or group.bus or (count == 0 and not any(g.sheet_pins or _is_member(g) for g in groups))
+                around = here[group.use.path]  # (a name that joins nothing on its own sheet is as good as none)
+                lost = lost or not any(g.pins or g.sheet_pins or any(one.kind != "local" for one in g.labels) for g in around)
                 for one in texts if lost else ():
                     self.add("label_dangling", 'The net name "%s" is on nothing.' % one.text, group.use, [one], (one.x, one.y))
             if count == 1 and not bare and not any(g.no_connects for g in groups):
@@ -411,6 +422,10 @@ class _Check:
             spot = next((tuple(p) for p in (wire.points[0], wire.points[-1]) if off(*p)), None)
             if spot:
                 self.add("endpoint_off_grid", "This wire's end is off the grid: others will not meet it.", use, [wire], spot)
+        for entry in use.sheet.entries:
+            for spot in (_spot(entry), (entry.x + entry.dx, entry.y + entry.dy)):
+                if off(*spot):
+                    self.add("endpoint_off_grid", "This end of the bus entry is off the grid: wires will not meet it.", use, [entry], spot)
         done = set()  # (once for each part)
         for pin, _group in sorted(pins, key=lambda one: one[0].pin.number):
             if off(pin.x, pin.y) and pin.symbol.uid not in done:
@@ -489,7 +504,9 @@ class _Check:
         for group in self.nets.groups:
             if group.bus:
                 continue
-            texts = [one.text for one in group.labels if one.kind != "class"] + [pin.power_name for pin in group.pins if pin.power_name]
+            texts = [one.text for one in group.labels if one.kind != "class"]
+            if any(everywhere for other in self.by_net[group.net] for _strength, _text, everywhere, _one in _givers(other)):
+                continue  # (GND or a global label: the net has its name from elsewhere)
             for bus in group.buses:
                 if any(text in bus.nets for text in texts) or (group.net, bus.net) in told:
                     continue
@@ -716,7 +733,8 @@ def _givers(group):
     for pin in group.pins:
         if pin.power_name:
             local = pin.drawn.power == "local"
-            out.append((netlist.LOCAL_POWER if local else netlist.GLOBAL_POWER, pin.power_name, not local, pin))
+            strength = netlist.LOCAL_POWER if local else netlist.GLOBAL_POWER if pin.drawn.power else netlist.HIDDEN
+            out.append((strength, pin.power_name, not local, pin))
     return out
 
 

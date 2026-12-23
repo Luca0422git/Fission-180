@@ -33,7 +33,7 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(ROOT / "src/Mod/Fission180"))
 
 import kicad_run as kicad  # noqa: E402
-from fission180.ecad import connect, drc, eagle, eagle_brd, eagle_xml, geom, items, netlist, place, pour, sync  # noqa: E402
+from fission180.ecad import connect, drc, eagle, eagle_brd, eagle_xml, geom, items, model, netlist, place, pour, sync  # noqa: E402
 from fission180.ecad.kicad import pcb, project  # noqa: E402
 
 # (their licences: docs/fission180/dev/tracks/electronics-eagle.md; the files stay in the cache, never in this repository)
@@ -123,11 +123,19 @@ def kicads_import(path):
     result = kicad.run(10, ["pcb", "import", "--format", "eagle", "-o", "OUT/a.kicad_pcb", Path(path)])
     if "a.kicad_pcb" not in result.files:
         return None, (result.text.strip().splitlines() or ["exit code %d" % result.code])[-1]
-    return pcb.load(result.files["a.kicad_pcb"].decode("utf-8")).board, ""
+    return pcb.load(result.files["a.kicad_pcb"].decode("utf-8").replace("UNDEFINED", "User.45")).board, ""
 
 
 def beside(ours, theirs):
     """Our board and KiCad's of the same file: a sentence and the differences."""
+    known = {one.reference for one in ours.footprints}
+    for one in theirs.footprints:  # (a name without a number: KiCad's import calls "PWR" PWR0, "3/5V" UNK3/5V0, "3V1" UNK3V1)
+        name = one.reference
+        if name.startswith("UNK_HOLE_"):
+            model.set_field(one, "Reference", "HOLE%d" % (int(name[9:]) + 1))
+        elif name not in known:
+            plain = name.removeprefix("UNK")
+            model.set_field(one, "Reference", next((other for other in (name[:-1], plain, plain[:-1]) if other in known), name))
     dx, dy = ours.origin
     here, nets = spots(ours, dx, dy)
     there, their_nets = spots(theirs)
@@ -158,6 +166,8 @@ def _area(board, layer, dx=0, dy=0):
     for one in items.everything(board, texts=False):
         if one.layer != layer or one.kind in ("zone", "text"):
             continue
+        if getattr(one.thing, "kind", "") == "npth" and not layer.endswith(".Paste"):
+            continue  # (a hole: KiCad's import gives it a ring of copper around, which EAGLE's has not)
         shape = one.shape
         if shape.filled and len(shape.points) > 2:
             made.append(Polygon(shape.points, shape.holes).buffer(shape.radius))
