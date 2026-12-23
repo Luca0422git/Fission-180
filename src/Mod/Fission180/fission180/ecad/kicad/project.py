@@ -6,7 +6,7 @@
     library, report = project.open_library("Mine.kicad_sym")  # or a .pretty folder, or one .kicad_mod
 
 `Report.notes`: sentences for the person, about what is missing or was changed. Raises KiCadFileError (a ValueError) with
-a sentence where a file cannot be read, OSError where one cannot be written; then nothing has been written yet.
+a sentence where a file cannot be read, OSError where one cannot be written; the project is then as it was.
 
 What the Design has no place for is in design.extra["kicad"]: the library tables as they were, where the project's own
 libraries lie, files of further top sheets. Nothing is ever written outside the folder that was asked for."""
@@ -591,8 +591,9 @@ def _longer_table(text, tag, rows):
 
 # ------------------------------------------------------------------------------------------------- writing files
 def _write_all(folder, texts, look=False):
-    """Writes the texts, each whole or not at all; the names of those that are new or different. `look`: writes nothing,
-    the names of the files that would be replaced."""
+    """Writes the texts; the names of those that are new or different. All are written beside their places first and only
+    then put there, so a full disk or a refused folder leaves the project as it was. `look`: writes nothing, the names of
+    the files that would be replaced."""
     if not look:
         folder.mkdir(parents=True, exist_ok=True)
     top = folder.resolve()
@@ -601,27 +602,29 @@ def _write_all(folder, texts, look=False):
         goal = top / name
         if not goal.parent.resolve().is_relative_to(top) or ".." in Path(name).parts or Path(name).is_absolute():
             raise KiCadFileError("%s would lie outside of the folder %s: nothing was saved" % (name, folder))
-        goals[goal] = text.encode("utf-8", "surrogatepass")
-    written = []
-    for goal, data in goals.items():
+        data = text.encode("utf-8", "surrogatepass")
         try:
             if goal.is_file() and not goal.is_symlink() and goal.read_bytes() == data:
                 continue
         except OSError:
             pass
-        if look:
-            if goal.exists():
-                written.append(goal.relative_to(top).as_posix())
-            continue
-        goal.parent.mkdir(parents=True, exist_ok=True)
-        handle, made = tempfile.mkstemp(prefix=".fission180-", dir=goal.parent)
-        try:
+        goals[goal] = data
+    if look:
+        return [goal.relative_to(top).as_posix() for goal in goals if goal.exists()]
+    ready = {}
+    try:
+        for goal, data in goals.items():
+            goal.parent.mkdir(parents=True, exist_ok=True)
+            handle, made = tempfile.mkstemp(prefix=".fission180-", dir=goal.parent)
+            ready[goal] = made
             with os.fdopen(handle, "wb") as file:
                 file.write(data)
             os.chmod(made, 0o644)
+            if goal.is_dir():
+                raise KiCadFileError("%s is a folder, a file has to go there: nothing was saved" % goal.name)
+        for goal, made in ready.items():
             os.replace(made, goal)
-        except BaseException:
+    finally:
+        for made in ready.values():
             Path(made).unlink(missing_ok=True)
-            raise
-        written.append(goal.relative_to(top).as_posix())
-    return written
+    return [goal.relative_to(top).as_posix() for goal in goals]
