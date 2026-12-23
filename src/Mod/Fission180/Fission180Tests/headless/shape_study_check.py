@@ -732,7 +732,7 @@ def the_ways():
 
 
 CUBE = 2.5  # mm: about 7000 cubes for the bracket
-MORE = 1.6  # times the load of the_bracket: with 35 % of the weight it then holds, but not as safely as wanted
+MORE = 2.4  # times the load of the_bracket: with 35 % of the weight it then holds, but not as safely as wanted
 
 
 def the_bracket():
