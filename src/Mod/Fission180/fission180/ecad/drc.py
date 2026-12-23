@@ -29,7 +29,7 @@ from .model import field_value
 from .netrules import NetRules, own_clearance, pair_base, pair_partner
 
 EPSILON = 500  # nm
-COURTYARD_SLACK = 10_000  # nm: courtyards that share no more than this are taken as touching (KiCad 10 does the same)
+COURTYARD_SLACK = 10_000  # nm: courtyards that share less than this are taken as touching (KiCad 10 does the same)
 ARC_ERROR = 200  # nm: how far the straight pieces that stand for an arc may be off (two arcs side by side: twice)
 
 # how bad each finding is where the person has not said otherwise: as in a new KiCad 10 project
@@ -153,10 +153,10 @@ class _Accepted:
 class _Node:
     """An Item as dru.py's conditions see it."""
 
-    __slots__ = ("type", "net", "layers", "obj", "owner", "item")
+    __slots__ = ("type", "net", "layers", "obj", "owner", "item", "memo")
 
     def __init__(self, item, copper):
-        self.item, self.net, self.owner, self.obj = item, item.net, item.owner, item.thing
+        self.item, self.net, self.owner, self.obj, self.memo = item, item.net, item.owner, item.thing, {}
         kind = item.kind
         self.type = {"track": "Track", "arc": "Track", "via": "Via", "zone": "Zone", "text": "Text"}.get(kind, "Graphic")
         thing = item.thing
@@ -210,6 +210,19 @@ class _Env:
         return found
 
     def in_area(self, node, layer, name, whole):
+        """(Asked for every pair it is part of: the answer stays with the node.)"""
+        key = "area", name, whole
+        if key not in node.memo:
+            node.memo[key] = self._in_area(node, name, whole)
+        return node.memo[key]
+
+    def in_courtyard(self, node, name, side, whole):
+        key = "courtyard", name, side
+        if key not in node.memo:
+            node.memo[key] = self._in_courtyard(node, name, side)
+        return node.memo[key]
+
+    def _in_area(self, node, name, whole):
         shapes = self.checker.shapes_of(node)
         for zone, areas in self._named(name):
             if zone is node.obj:
@@ -224,7 +237,7 @@ class _Env:
                     return True
         return False
 
-    def in_courtyard(self, node, name, side, whole):
+    def _in_courtyard(self, node, name, side):
         if self._yards is None:
             self._yards = {}
             for item in self.checker.courtyards()[0]:
@@ -267,7 +280,7 @@ class Checker:
         self.env = _Env(self)
         self.found = {}
         self._courtyards = self._names = self._edges = None
-        self._nodes, self._shapes, self._pads = {}, {}, None
+        self._nodes, self._shapes, self._pads, self.let = {}, {}, None, set()
         self._custom_of = {}
         self.area = None
         self.progress = self.cancel = None
@@ -296,15 +309,16 @@ class Checker:
         return self._courtyards
 
     def edges(self):
-        """A Grid of the board's edge lines, and the lines."""
+        """A Grid of the board's edge lines, and the lines. What is drawn on the layer Margin is an edge as well, but one
+        that begins at the side of its line, not in the middle."""
         if self._edges is None:
             from .index import Grid
 
             grid, lines = Grid(5_000_000), []
-            for item in items.edges(self.board):
+            for item in items.edges(self.board, layers=("Edge.Cuts", "Margin")):
                 chain = item.shape.points
                 for a, b in zip(chain, chain[1:]) if len(chain) > 1 else [(chain[0], chain[0])]:
-                    piece = Shape((a, b) if a != b else (a,))
+                    piece = Shape((a, b) if a != b else (a,), item.shape.radius if item.layer == "Margin" else 0)
                     grid.add(len(lines), piece.bounds)
                     lines.append((item, piece))
             self._edges = grid, lines
@@ -369,7 +383,8 @@ class Checker:
 
     def add(self, rule, text, uids, spot=None, layer="", value=None, limit=None, level=None):
         """Keeps the finding; of the same things and rule, the worst one."""
-        level = level or severity(self.rules, rule)
+        let = level == "accepted"  # a custom rule's "exclusion"
+        level = severity(self.rules, rule) if let or not level else level
         if level == "ignore":
             return
         if spot is not None:
@@ -385,6 +400,7 @@ class Checker:
         if old is not None and (value is None or old.value is None or old.value <= value):
             return
         self.found[key] = Finding(rule, level, text, list(uids), spot, layer, "", value, limit)
+        (self.let.add if let else self.let.discard)(key)
 
     def wants(self, *rules):
         """Is one of these to be looked for? (Not when all are set to "ignore" or left out by `only`.)"""
@@ -753,10 +769,10 @@ class Checker:
         elif not geom.touches(a.shape, b.shape):
             return
         else:
-            shared = poly.intersection([_polygon(a.shape)], [_polygon(b.shape)])
-            if not shared or poly.area(shared) < 1e6:  # (a square of a micrometre: rounding)
-                return
-            if max(min(_wide(one)) for one in shared) <= max(COURTYARD_SLACK, -want):
+            # each drawn in by half of what they may share
+            half = max(COURTYARD_SLACK, -want) // 2
+            inner = [poly.offset([_polygon(one.shape)], -half) for one in (a, b)]
+            if not any(geom.touches(geom.area(one), geom.area(two)) for one in inner[0] for two in inner[1]):
                 return
             gap = 0
         self.add("courtyards_overlap", "%s and %s are in each other's way: their courtyards overlap." % (self.called(a), self.called(b)),
@@ -977,7 +993,7 @@ class Checker:
         for zone in zones:
             if not zone.net:
                 continue
-            held = {}  # (pad, layer) -> [its Item, the zone's, spokes]: over all the pieces that the pour is made of
+            held = {}  # (pad, layer) -> [its Item, the zone's, spokes, of them to a scrap]: over all pieces of the pour
             for item in self.state.of(zone.uid):
                 self.step(None, "thermal pads")
                 fill = item.shape
@@ -986,18 +1002,49 @@ class Checker:
                         continue
                     if not geom.touches(pad.shape, fill):
                         continue
-                    count = spokes(pad.shape, fill, pad.thing.thermal_gap or zone.thermal_gap)
-                    old = held.setdefault((id(pad.thing), item.layer), [pad, item, 0])
-                    old[2] += 99 if count is None else count
-            for pad, item, count in held.values():
+                    there = spokes(pad.shape, fill, pad.thing.thermal_gap or zone.thermal_gap)
+                    old = held.setdefault((id(pad.thing), item.layer), [pad, item, 0, 0])
+                    old[2] += 99 if there is None else there + self._leading_in(pad, item)
+                    old[3] += there if there and self._holds_only(item, pad) else 0
+            for pad, item, count, scrap in held.values():
                 want, level = self.rules.spokes, None
                 found = self.custom_limit("min_resolved_spokes", pad, item, item.layer)
                 if found is not None and found[1].min is not None:
                     want, level = found[1].min, found[0].severity or None
+                place_of = place.pad_position(pad.owner, pad.thing)
                 if 0 < count < want:
                     self.add("starved_thermal", "%s is held by %d thermal spoke%s on %s; %d are needed." % (
                         _big(self.called(pad)), count, "" if count == 1 else "s", item.layer, want),
-                        [zone.uid, pad.uid], place.pad_position(pad.owner, pad.thing), item.layer, count, want, level)
+                        [zone.uid, pad.uid], place_of, item.layer, count, want, level)
+                elif 0 < count - scrap < want:
+                    self.add("starved_thermal", "%s: %d of its thermal spokes on %s lead%s to a scrap of the pour that touches nothing else." % (
+                        _big(self.called(pad)), scrap, item.layer, "s" if scrap == 1 else ""),
+                        [zone.uid, pad.uid], place_of, item.layer, count - scrap, want, level)
+
+    def _leading_in(self, pad, item):
+        """How many tracks lead from the pad into this piece of the pour, and vias stand in both: each holds the pad like
+        a spoke."""
+        count = 0
+        for other in self.state.near(item.layer, pad.shape.bounds):
+            if other.kind in ("track", "arc") and other.net == pad.net:
+                track, half = other.thing, other.shape.radius
+                ends = (track.x1, track.y1), (track.x2, track.y2)
+                for near, far in (ends, ends[::-1]):
+                    if geom.touches(Shape([near], half), pad.shape) and geom.touches(Shape([far]), item.shape):
+                        count += 1
+                        break
+            elif other.kind == "via" and other.net == pad.net:
+                spot = Shape(other.shape.points[:1])
+                count += geom.touches(spot, pad.shape) and geom.touches(spot, item.shape)
+        return count
+
+    def _holds_only(self, item, pad):
+        """Does this piece of a pour touch nothing of its net but the pad?"""
+        return not any(
+            other.kind in ("pad", "via", "track", "arc") and other.net == item.net and other.thing is not pad.thing
+            and geom.touches(other.shape, item.shape)
+            for other in self.state.near(item.layer, item.shape.bounds)
+        )  # fmt: skip
 
     @staticmethod
     def thermal(zone, pad):
@@ -1027,17 +1074,20 @@ class Checker:
     def on_silk(self):
         rules = self.rules
         for side in ("F", "B"):
-            silk = self.state.on(side + ".SilkS")
+            silk, bare = self.state.on(side + ".SilkS"), {}
             self.step(None, "the silkscreen")
             if self.wants("silk_over_copper"):
                 most = max(rules.silk_clearance, self.custom_most("silk_clearance"))
                 for one in silk:
-                    for mask in self.state.near(side + ".Mask", one.shape.bounds, most):
-                        self._silk_on_mask(one, mask, most)
-                    if self.custom_most("silk_clearance"):
-                        for via in self.state.near(side + ".Cu", one.shape.bounds, most):
-                            if via.kind == "via":
-                                self._silk_on_mask(one, via, most, True)
+                    seen = set()
+                    for mask in self.state.near(side + ".Mask", one.shape.bounds, most + max(0, -self.board.mask_margin)):
+                        if mask.kind != "pad":
+                            self._silk_on_mask(one, mask)
+                        elif id(mask.thing) not in seen:
+                            seen.add(id(mask.thing))
+                            if id(mask.thing) not in bare:
+                                bare[id(mask.thing)] = self._bare_pad(mask, side)
+                            any(self._silk_on_mask(one, shape) for shape in bare[id(mask.thing)])  # (once is enough)
             if self.wants("silk_overlap"):
                 order = {id(one): number for number, one in enumerate(silk)}
                 for number, one in enumerate(silk):
@@ -1049,18 +1099,25 @@ class Checker:
                     self.near_edge(one, rules.silk_clearance, "silk_edge_clearance", "silk_clearance",
                                    lambda gap, want, one=one: "%s runs over the board's edge." % _big(self.called(one)))
 
-    def _silk_on_mask(self, silk, mask, most, custom_only=False):
+    @staticmethod
+    def _bare_pad(mask, side):
+        """The pad itself counts, not the margin that the mask leaves around it (KiCad 10 measures so too; the minimum
+        distance of the silkscreen says how far it stays away)."""
+        pad, owner = mask.thing, mask.owner
+        shapes = items.pad_shapes(pad, place.pad_matrix(owner, pad), 0, layer=side + ".Cu")
+        return [items.Item(mask.uid, mask.net, "pad", shape, owner, pad, mask.layer) for shape in shapes]
+
+    def _silk_on_mask(self, silk, mask):
         want, level = self.rules.silk_clearance, None
         found = self.custom_limit("silk_clearance", silk, mask, silk.layer)
         if found is not None and found[1].min is not None:
             want, level = found[1].min, found[0].severity or None
-        elif custom_only:
-            return
         gap = geom.closer(silk.shape, mask.shape, want - EPSILON) if want > EPSILON else (
             0 if _overlap(silk.shape, mask.shape) else None)
         if gap is not None:
             self.add("silk_over_copper", "%s runs over %s, where nothing is printed." % (_big(self.called(silk)), self.called(mask)),
                      [silk.uid, mask.uid], geom.nearest(silk.shape, mask.shape), silk.layer, max(gap, 0), want, level)
+        return gap is not None
 
     def _silk_pair(self, a, b):
         if a.thing is b.thing:
@@ -1357,6 +1414,10 @@ class Checker:
         from . import stroke_font
         from .model import TextStyle
 
+        for one in self.board.graphics:
+            if one.kind == "dimension" and one.layer == "Edge.Cuts":
+                self.add("text_on_edge_cuts", "A dimension is on the layer of the board's edge.", [one.uid],
+                         one.points[0] if one.points else (0, 0), one.layer)
         for uid, one, text, layer, spot, footprint in self.texts_of():
             style = one.style or TextStyle()
             shown = items.shown_text(text, self.board, footprint)
@@ -1407,6 +1468,9 @@ def _overlap(a, b):
         return geom.touches(a, b.grown(-EPSILON))
     if not a.filled or not b.filled:
         return True
+    if len(a.points) + len(b.points) > 300:  # a pour: ask with the other one, drawn in by that much
+        small, big = sorted((a, b), key=lambda one: len(one.points) + sum(map(len, one.holes)))
+        return any(geom.touches(geom.area(part), big) for part in poly.offset([_polygon(small)], -EPSILON))
     shared = poly.intersection([_polygon(a)], [_polygon(b)])
     return poly.area(shared) > 1e6
 
@@ -1414,10 +1478,6 @@ def _overlap(a, b):
 def _polygon(shape):
     return geom.polygon(shape, 5_000, False)
 
-
-def _wide(polygon):
-    xs, ys = [p[0] for p in polygon[0]], [p[1] for p in polygon[0]]
-    return max(xs) - min(xs), max(ys) - min(ys)
 
 
 def _deep(shape, x, y):
@@ -1656,8 +1716,9 @@ def check(design, only=None, area=None, progress=None, cancel=None, unit="mm", s
         out.stopped = True
         out.notes.append("The check was stopped before its end.")
     taken = _Accepted(design.rules)
+    let = {id(checker.found[key]) for key in checker.let}
     for one in sort(finding for finding in checker.found.values() if finding.rule in wanted):
-        (out.accepted if taken.has(one) else out).append(one)
+        (out.accepted if id(one) in let or taken.has(one) else out).append(one)
     return out
 
 
@@ -1702,7 +1763,7 @@ class Live:
         if update:
             self.wires.update(moved)
         look = self._base
-        look.found, look._nodes, look._shapes = {}, {}, {}
+        look.found, look._nodes, look._shapes, look.let = {}, {}, {}, set()
         look._courtyards = (self._courtyards(moved), [])
         state, most = self.state, self._most
         order = {}

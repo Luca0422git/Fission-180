@@ -297,6 +297,11 @@ def test_islands_and_thermal_pads():
     assert check("starved_thermal", p, poured("n")) == [("p", "z")]
     assert check("starved_thermal", p, poured("n", "s")) == [] == check("starved_thermal", p, poured("n", "s", "e", "w"))
     assert check("starved_thermal", p, poured("n"), rules=m.Rules(spokes=1)) == []
+    # a track into the pour and a via in both hold the pad like a spoke; a track that ends in the gap does not
+    assert check("starved_thermal", p, poured("n"), track("t", 10, 10, 13, 10, "GND")) == []
+    assert check("starved_thermal", p, poured("n"), track("t", 10, 10, 10.8, 10, "GND", w=0.1)) == [("p", "z")]
+    assert check("starved_thermal", p, poured("n"), track("t", 10, 10, 13, 10, "GND", layer="B.Cu")) == [("p", "z")]
+    assert check("starved_thermal", p, poured("n"), via("v", 10, 9.6, "GND")) == []
     solid = poured("n")
     solid.connect = "solid"
     assert check("starved_thermal", p, solid) == []
@@ -575,3 +580,21 @@ def test_courtyards_that_share_a_hair_and_pads_in_pieces():
     assert names(drc.check(made, only={"padstack_invalid"})) == [("padstack_invalid", "odd")]
     made.board.footprints[0].pads[0].width = made.board.footprints[0].pads[0].height = nm(0.3)
     assert not drc.check(made, only={"padstack_invalid"})
+
+
+def test_custom_rules_by_component_class_that_let_things_pass():
+    made = design(part("a", 10, 10, pad("p1")), part("b", 30, 10, pad("p2")))
+    made.board.footprints[0].extra = ['(component_classes (class "HOLDER"))']
+    made.rules.custom = """(version 1)
+        (rule none (constraint disallow pad) (condition "A.hasComponentClass('hold*')"))"""
+    assert names(drc.check(made, only={"items_not_allowed"})) == [("items_not_allowed", "p1")]
+    made.rules.custom = made.rules.custom.replace("(constraint", "(severity exclusion) (constraint")
+    found = drc.check(made, only={"items_not_allowed"})
+    assert not found and names(found.accepted) == [("items_not_allowed", "p1")]
+
+
+def test_the_edge_on_the_layer_margin_counts_from_its_side():
+    there = design(track("t", 50, 50, 60, 50, "N", w=0.2), line("m", 50, 50.64, 60, 50.64, layer="Margin", w=0.1))
+    assert names(drc.check(there, only={"copper_edge_clearance"})) == [("copper_edge_clearance", "m", "t")]
+    next(one for one in there.board.graphics if one.uid == "m").width = nm(0.06)
+    assert not drc.check(there, only={"copper_edge_clearance"})

@@ -50,7 +50,10 @@ def load(path):
     custom = path.with_suffix(".kicad_dru")
     if custom.exists():
         design.rules.custom = custom.read_text(encoding="utf-8")
-    design.board = pcb.read(path.read_text(encoding="utf-8"))
+    found = pcb.load(path.read_text(encoding="utf-8"))
+    design.board = found.board
+    if not beside.exists() and getattr(found, "rules", None):  # (KiCad 5 kept its rules in the board's file)
+        design.rules = found.rules
     return design
 
 
@@ -88,12 +91,17 @@ def names_of(path, design):
         spots[footprint.uid] = (footprint.x, footprint.y)
         for pad in footprint.pads:
             spots[pad.uid] = place.pad_position(footprint, pad)
+    new = {one.uid: "new [%s]" % one.net for one in design.board.zones if not count[one.uid]}
 
     def ours(uid):
+        if uid in new:
+            return new[uid]
         spot = spots.get(uid)
         return uid if count[uid] == 1 or spot is None else _at(*spot)
 
     def other(item):
+        if not count[item["uuid"]] and re.match("Zone|Teardrop", item["text"]):
+            return "new [%s]" % (re.findall(r"\[(.*?)\]", item["text"]) or [""])[0]
         placed = re.match(r"(\w+ )?[Pp]ad |Footprint ", item["text"])
         return item["uuid"] if count[item["uuid"]] == 1 or not placed else _at(round(item["x"] * 1e6), round(item["y"] * 1e6))
 
@@ -101,8 +109,8 @@ def names_of(path, design):
 
 
 def _edge_uids(design):
-    yield from (one.uid for one in design.board.graphics if one.layer == "Edge.Cuts")
-    yield from (one.uid for part in design.board.footprints for one in part.graphics if one.layer == "Edge.Cuts")
+    yield from (one.uid for one in design.board.graphics if one.layer in ("Edge.Cuts", "Margin"))
+    yield from (one.uid for part in design.board.footprints for one in part.graphics if one.layer in ("Edge.Cuts", "Margin"))
 
 
 def _at(x, y):
@@ -111,7 +119,7 @@ def _at(x, y):
 
 def things(names, rule, edges):
     """What a finding is about. Of the board's edge each program names one of the pieces that are too near: left out."""
-    names = frozenset(name for name in names if name)
+    names = frozenset(name for name in names if name.strip("0-"))  # (all zeros: KiCad says "no second thing")
     return (names - edges or names) if "edge_clearance" in rule else names
 
 

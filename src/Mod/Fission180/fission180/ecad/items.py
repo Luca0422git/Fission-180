@@ -637,11 +637,24 @@ def join(chains, tolerance=JOIN, what="The board's edge", rule="invalid_outline"
     return rings, problems
 
 
+def _without_jogs(ring, least=100):
+    """The ring without points that are nearer than 0.1 micrometre to the one before: two lines that miss each other by
+    a nanometre make a step there, which can look like a crossing."""
+    out = []
+    for point in ring:
+        if not out or abs(point[0] - out[-1][0]) > least or abs(point[1] - out[-1][1]) > least:
+            out.append(point)
+    while len(out) > 1 and abs(out[0][0] - out[-1][0]) <= least and abs(out[0][1] - out[-1][1]) <= least:
+        out.pop()
+    return out
+
+
 def nested(rings, what="The board's edge", rule="invalid_outline"):
     """Closed rings, one inside the other, as polygons: [(ring, uids)] -> ([[outer, hole, ...]], [Problem]). Rings that
     cross themselves or each other are named, and each place that is inside an odd number of them counts as board."""
     from . import poly
 
+    rings = [(_without_jogs(ring), uids) for ring, uids in rings]
     rings = [(ring, uids) for ring, uids in rings if len(ring) > 2]
     problems = []
     found = poly.crossings([ring for ring, _ in rings])
@@ -678,16 +691,16 @@ def outline(board, tolerance=JOIN, error=geom.ARC_ERROR):
     return polygons, problems + more
 
 
-def edges(board, error=geom.ARC_ERROR):
-    """The lines of the board's edge, one Item each, without their width."""
+def edges(board, error=geom.ARC_ERROR, layers=("Edge.Cuts",)):
+    """The lines of the board's edge, one Item each, without their width (`layers`: "Margin" too where that counts)."""
     copper = board.copper
     out = []
     for one in board.graphics:
-        if one.layer == "Edge.Cuts" and one.kind not in ("text", "textbox"):
+        if one.layer in layers and one.kind not in ("text", "textbox"):
             out += of_graphic(one, copper, error)
     for footprint in board.footprints:
         for number, one in enumerate(footprint.graphics):
-            if one.layer == "Edge.Cuts" and one.kind not in ("text", "textbox"):
+            if one.layer in layers and one.kind not in ("text", "textbox"):
                 out += of_graphic(one, copper, error, footprint, place.footprint_matrix(footprint), board,
                                   one.uid or "%s/g%d" % (footprint.uid, number))
     return out
