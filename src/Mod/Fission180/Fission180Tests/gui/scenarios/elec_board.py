@@ -313,6 +313,8 @@ def g_take():
     box = window("Fission180ElecPour").box.box("Signal")
     h.check("G1 GND is offered first", box.currentText() == "GND", box.currentText())
     h.shot("pour_window")
+    bar = h.Gui.getMainWindow().findChild(QtWidgets.QWidget, "Fission180NavBar")
+    h.check("G  the 3D view's bar is away", bar is None or not bar.isVisible(), bar)
     ok("Fission180ElecPour")
 
 
@@ -323,7 +325,8 @@ g_take.done_what = "the pour is there"
 def g_check():
     from fission180.ecad import drc
 
-    h.check("G2 it is filled", board().zones[0].fresh and board().zones[0].filled.get("F.Cu"), board().zones[0].fresh)
+    zone = board().zones[0]
+    h.check("G2 it is filled", zone.fresh and all(zone.filled.get(name) for name in zone.layers), (zone.fresh, zone.layers, list(zone.filled)))
     canvas().setFocus()
     key(QtCore.Qt.Key_D, QtCore.Qt.ControlModifier)
     keep["drc"] = drc
