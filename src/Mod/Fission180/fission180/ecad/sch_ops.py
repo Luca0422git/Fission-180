@@ -1057,7 +1057,7 @@ def _turned(design, one, middle, degrees):
     about = lambda x, y: tuple(a + b for a, b in zip(place.apply(matrix, x - middle[0], y - middle[1]), middle))  # noqa: E731
     _apply(design, one, about, lambda a: units.angle(a + degrees), degrees % 180 == 90)
     if isinstance(one, m.SheetSymbol):
-        one.angle = units.angle(one.angle + degrees)
+        one.angle = units.angle(one.angle + (-degrees if one.mirror else degrees))
 
 
 def _mirrored(design, one, middle, axis):
@@ -1066,7 +1066,6 @@ def _mirrored(design, one, middle, axis):
     angle = (lambda a: units.angle(180 - a)) if axis == "y" else (lambda a: units.angle(-a))
     _apply(design, one, about, angle, False)
     if isinstance(one, m.SheetSymbol):
-        one.angle = units.angle(-one.angle)
         if not one.mirror:
             one.mirror = axis
         else:
