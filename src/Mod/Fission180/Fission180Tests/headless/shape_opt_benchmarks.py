@@ -63,7 +63,7 @@ def row(what, source, wanted, got, near, unit="", note=""):
 def plain(radius, rounds, **more):
     """What the published codes do: density filter only, no thin-rib rule, no steps, power 3 all the time."""
     settings = dict(
-        brick="plain", radius=radius, erode=0, sharp=(0,), stage=rounds, settled=0, join=False, big=10**9,
+        brick="plain", radius=radius, erode=0, sharp=(0,), stage=rounds, settled=0, join=False, big=10**9, powers=(), edge=0,
         tolerance=1e-5,
     )
     settings.update(more)
@@ -98,7 +98,7 @@ def beams(fine):
 class Symmetric(opt.Blur):
     """Their "Neumann" filter: beyond the edge the numbers go on as in a mirror."""
 
-    def __init__(self, cells, radius):
+    def __init__(self, cells, radius, _edge=0):
         n = math.ceil(radius) - 1
         line = np.arange(-n, n + 1)
         far = np.sqrt(line[:, None, None] ** 2 + line[None, :, None] ** 2 + line[None, None, :] ** 2)
@@ -222,7 +222,7 @@ def michell(fine):
     case = Case().push(load, (0, -0.5, 0), share).hold(np.flatnonzero(i == 0), (True, False, False))
     case.hold(np.flatnonzero((i >= a - pad) & (j == 0))).hold(np.flatnonzero(k == 0), (False, False, True))
     problem = Problem(grid, np.ones(shape, bool), keep, e=1.0, nu=0.3, cases=[case])
-    tuning = opt.Tuning(big=10**9, stage=40 if fine else 15, erode=0.1, radius=2.5)
+    tuning = opt.Tuning(big=10**9, edge=0, stage=40 if fine else 15, erode=0.1, radius=2.5)
     result = opt.optimize(problem, Options(part=part), None, tuning)
     volume = 2 * result.density.sum()  # both halves
     bound = (1 + math.pi / 2) ** 2 * a**2 / volume
