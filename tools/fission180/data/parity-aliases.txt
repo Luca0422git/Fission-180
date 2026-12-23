@@ -54,3 +54,7 @@ PLASTIC > MODIFY > Plastic Rules = Manage Plastic Rules
 
 # A submenu in Fission 180 (Box, Control Frame, Smooth), as in Fusion's dialog
 FORM > UTILITIES > Display Mode = Control Frame
+
+# Electronics: one New Electronics Design makes the schematic and the board, linked
+ELECTRONICS DESIGN > CREATE > New Schematic = New Electronics Design
+ELECTRONICS DESIGN > CREATE > New PCB = New Electronics Design
