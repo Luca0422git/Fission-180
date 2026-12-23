@@ -445,6 +445,8 @@ class ShapeJob(own.OwnJob):
         log("%s: %s %s" % (self.study.Label, shape["text"], shape["facts"]))
 
     def _summary(self):
+        import numpy as np
+
         opts, setup, new = self.opts, self.setup, dict(self.answer or {})
         density = float(setup.material["density"]) * 1e-9
         new["mass"], new["volume"] = self.new.Volume * density, self.new.Volume
@@ -465,7 +467,9 @@ class ShapeJob(own.OwnJob):
             advice = score.advice(part, self.answer, self.original, opts["safety"], opts["goal"], score.finer(opts) if doubt else None)
         facts = dict(self.made["facts"])
         notes = ([doubt] if doubt else []) + list(self.notes) + list(getattr(self.found, "notes", [])) + list(facts.pop("notes", []) or [])
-        notes += list((self.answer or {}).get("notes", []))
+        thin_at = [float(v) for v in (np.asarray(facts.get("thinnest_at") or (0, 0, 0)) @ np.asarray(setup.frame, float))]
+        thin = score.too_thin(facts.get("thinnest"), thin_at, max(opts["thinnest"], score.LEAST_ACROSS * self.grid.step))
+        notes += ([thin] if thin else []) + list((self.answer or {}).get("notes", []))
         shape = {
             "state": state, "text": text, "advice": advice, "body": self.body.Name, "body_label": self.body.Label,
             "original": dict(self.original or {}, mass=setup.mass, volume=setup.volume), "target": target, "new": new,

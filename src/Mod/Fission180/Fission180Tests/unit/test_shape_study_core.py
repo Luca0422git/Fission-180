@@ -86,6 +86,11 @@ class Verdict(unittest.TestCase):
         self.assertIsNone(score.finer(score.options({"detail": "fine"})))
         self.assertEqual(score.advice(0.12, {"safety": 0.2}, {"safety": 15}, 2, detail="medium")["detail"], "medium")
 
+    def test_a_rib_thinner_than_promised_is_said(self):
+        self.assertIn("only 0.93 mm (at 53.6, 19.5, 31.2)", score.too_thin(0.932, (53.615, 19.534, 31.203), 5.0))
+        self.assertEqual(score.too_thin(4.0, (0, 0, 0), 5.0), "")
+        self.assertEqual(score.too_thin(None, (0, 0, 0), 5.0), "")
+
     def test_advice(self):
         self.assertEqual(score.advice(0.3, {"safety": 1.5}, {"safety": 5}, 2)["percent"], 45)
         self.assertEqual(score.advice(0.3, {"safety": 1.99}, {"safety": 5}, 2)["percent"], 35)
