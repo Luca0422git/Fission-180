@@ -4036,6 +4036,10 @@ class NewDrawingCommand(_Base):
     from_animation = False
 
     def run(self):
+        from . import form_ui
+
+        if form_ui.holds_design():  # (its body is not there yet to draw)
+            return
         doc = App.ActiveDocument
         if doc is None:
             commands.tell("Open or make a design first.")

@@ -412,6 +412,14 @@ def refuses(name):
     return True
 
 
+def holds_design():
+    """True (and it says why) while a form is open: the other workspaces and drawings need its body."""
+    if not is_open():
+        return False
+    commands.tell("A form is open: Finish Form first, then you can change to another workspace.")
+    return True
+
+
 # ---------------------------------------------------------------- the dialog of a tool
 class ToolPanel(taskui.Panel):
     """What a form_tools entry looks like: a selection box for each need, a row for each option,

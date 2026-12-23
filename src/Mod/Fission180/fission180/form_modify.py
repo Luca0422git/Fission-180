@@ -157,7 +157,7 @@ class Clicks:
         pass
 
 
-_tool("InsertPoint", [ft.Need(("edges", "points"), least=2, prompt="Click places on edges, one after another")], [
+_tool("InsertPoint", [ft.Need(("edges", "points"), least=2, prompt="Click places on edges")], [
     ft.choice("mode", "Insertion Mode", MODES), *form_snap.ROWS,
     ft.Option("places", "", "check", False, shown=lambda _values: False),
 ], lambda c, p, v, _x: insert_point(c, places_in_order(c, p, v["places"] or ()), v["mode"].lower()),
@@ -474,7 +474,7 @@ def _match(cage, picks, values, context):
 
 
 _LATER = {"shown": lambda v: v["continuity"] != "Connected (G0)"}
-_tool("Match", [ft.Need("edges", "T-Spline Edges", "rim"),
+_tool("Match", [ft.Need("edges", "Form Edges", "rim"),
                 ft.Need("curves", "Match Edges", "match", prompt="Select a sketch curve or an edge")], [
     ft.choice("continuity", "Continuity", tuple(_GAPS)),
     ft.number("weight", "Tangency Weight", 1, unit="", low=0.01, high=100, **_LATER),
@@ -513,7 +513,7 @@ def _thicken(cage, picks, values, _context):
     return made, after
 
 
-_tool("Thicken", [ft.Need("bodies", "T-Spline Body"),
+_tool("Thicken", [ft.Need("bodies", "Form Body"),
                   ft.Need("axis", "Axis", "axis", least=0, most=1, prompt="For Direction: Axis")], [
     ft.number("thickness", "Thickness", 2, handle="arrow"),
     ft.choice("kind", "Thicken Type", tuple(_THICK)),
