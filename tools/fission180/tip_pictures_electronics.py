@@ -1571,8 +1571,12 @@ def hole3d():
 def move_part():
     b = Board3D()
     before = b.shot("D1")
-    with_ = b.flat
-    with_.do(with_.ops.move, [with_.part("D1").uid], 0, 5 * MM)
+    b.pick("D1")
+    tp.run_command("Fission180_ElecMovePart")  # (its dialog opens; the move itself is what the 2D board does too)
+    tp.wait_for_panel()
+    tp._gui().Control.closeDialog()
+    tp.settle()
+    b.flat.do(b.flat.ops.move, [b.flat.part("D1").uid], 0, 5 * MM)
     b.update()
     return tp.before_after(before, b.shot("D1"))
 
@@ -1590,7 +1594,26 @@ def flip_part():
 
 @tp.picture("elec_enclosure.png")
 def enclosure():
-    return Board3D().dialog("Fission180_ElecEnclosure", 150)
+    """The box round the board, its lid lifted off; the connector stands at the edge and has its cut-out."""
+    from fission180 import electronics_enclosure, electronics_enclosure_ui
+
+    b = Board3D()
+    b.flat.do(b.flat.ops.move, [b.flat.part("J1").uid], round(-3.2 * MM), 0)
+    b.update()
+    tp.camera((-1, 1, -0.9))
+    before = b.shot()
+    tp.run_command("Fission180_ElecEnclosure")
+    tp.wait_for_panel()
+    panel = electronics_enclosure_ui.EnclosurePanel.last
+    if not panel.accept():
+        raise RuntimeError(panel.message.text())
+    tp.settle()
+    tp.recompute()
+    for part in electronics_enclosure.enclosures(b.obj):
+        for body in part.Group:
+            if "lid" in body.Label.lower():
+                body.ViewObject.Visibility = False
+    return tp.before_after(before, tp.render())
 
 
 # -- the library -----------------------------------------------------------------------------------------------------------
