@@ -888,7 +888,7 @@ class Run:
                 # (nothing stronger or lighter can be made: the best of the tries before stays, with what the check found)
                 known = isinstance(error, (_voxel_error(), GenerativeError))
                 (log if known else warn)("%s: outcome %d, no other try: %s" % (self.label, task.number, error))
-                task.notes.append("Another try was not possible%s" % (": %s" % error if known else "."))
+                task.notes.append("Another try%s was not possible%s" % (" with less weight" if any(t["good"] for t in task.tries) else "",": %s" % error if known else "."))
                 self._settle(task)
                 return
             if error is not None:
@@ -1068,7 +1068,7 @@ class Run:
             if again is not None:
                 log("%s: outcome %d, next: %s g, %s" % (
                     self.label, task.number, core.fmt(1e3 * again["mass"], 4), "the same shape" if again["shape"] else "another shape"))
-                task.words = "Trying again: the check found a safety factor of %s" % core.fmt(found.get("safety"), 3)
+                task.words = ("It holds, trying a lighter one: a safety factor of %s was found" if row["good"] else "Trying again: the check found a safety factor of %s") % core.fmt(found.get("safety"), 3)
                 self._start(task, again)
                 return
             best = None
@@ -1113,7 +1113,7 @@ class Run:
         found, material = best["result"], wish["material"]
         state = core.UNCHECKED if not found or found.get("once") is not None else core.MEETS if best["good"] else core.BELOW
         notes = task.notes + ([best["apart"]] if best.get("apart") else []) + list(getattr(best["density"], "notes", None) or []) + list(found.get("notes") or []) + self.space.notes
-        notes = _thickened(best) + notes
+        notes = _weights(task, state) + _thickened(best) + notes
         why = ""
         if state == core.UNCHECKED:
             why = shape_study_core.verdict(found, *core.asked_of(wish["goal"]))[1] if found else "The Static Stress check could not be done: %s" % best.get("why", "")
@@ -1241,6 +1241,15 @@ def _apart(found, result):
     from . import shape_study_core
 
     return shape_study_core.disagree({"movement": found.get("movement")}, {"movement": getattr(result, "movement", None)})
+
+
+def _weights(task, state):
+    """[] or a sentence: a light part is the lightest of the weights tried, and no lighter than that is claimed."""
+    if task.wish["goal"]["goal"] != core.LIGHT or state != core.MEETS:
+        return []
+    count = len(task.tries)
+    return ["%s; a finer Detail may find a lighter one." % (
+        "Only this weight was tried" if count == 1 else "%d weights were tried and this is the lightest of them that holds" % count)]
 
 
 def _thickened(best):

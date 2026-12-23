@@ -94,7 +94,7 @@ def _visible(body):
 def objective_text(chosen, units):
     out = []
     if chosen["light"]["on"]:
-        words = "lightest, safety factor %s" % core.fmt(chosen["light"]["safety"], 3)
+        words = "light, safety factor %s" % core.fmt(chosen["light"]["safety"], 3)
         if chosen["light"]["movement"]:
             words += ", at most %s" % score.format_quantity(chosen["light"]["movement"], "length", 3, units["length"])
         out.append(words)

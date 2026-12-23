@@ -145,7 +145,7 @@ def missing(chosen):
     """What the settings still lack, in sentences ([] = ready)."""
     out = []
     if not (chosen["light"]["on"] or chosen["stiff"]["on"]):
-        out.append("Choose an objective: the lightest part, the stiffest part, or both.")
+        out.append("Choose an objective: a light part, the stiffest part, or both.")
     ways = chosen["ways"]
     if not any(row["on"] for row in ways.values()):
         out.append("Choose at least one way of making the part.")
@@ -249,7 +249,8 @@ def near_aim(goal, row):
 # where the next try should come: a little above the band in which a pass is in doubt until a finer mesh says so too
 OVER = 1.04 * shape_study_core.NEAR  # times the safety factor asked
 UNDER = 1.07  # the movement allowed is so many times what is aimed at
-NEAR = 0.92  # so near is near enough (1.41 times what was asked)
+WORTH = 0.98  # with a body that holds, another try has to promise at least so much less weight (5 % less strength)
+LOWER = 0.85  # of its weight: what another search is asked for then
 STEEP = 3.0  # to begin with: 1 % more weight makes a shape about so many % stronger
 
 
@@ -276,14 +277,13 @@ def next_try(goal, tries, least=0.0, most=float("inf")):
     The optimizer knows the highest stress from its cubes only, and that can be off by two; the real study leads. Every
     search ends in another shape, so its strength jumps. One shape with its ribs evenly thicker or thinner (shape: its number)
     gets steadily stronger with its weight: that is how the limit is met, with the shape that gets there lightest. Where none
-    does (shape None) a new search is made for the mass."""
+    does (shape None) a new search is made for the mass. A body that holds is not the end while tries are left: a thinner one, and
+    then another search with less material, may hold too."""
     if goal["goal"] != LIGHT or not tries or len(tries) >= TRIES:
         return None
     if any(not t["mass"] or near_aim(goal, t) is None for t in tries):
         return None
-    if any(t["good"] and near_aim(goal, t) >= NEAR for t in tries):
-        return None
-    lines = []  # (mass at the limit, shape, the mass to try, whether it may get to the limit, its tries)
+    lines = []  # (mass where it should come, shape, the mass to try, whether it may get there, its tries)
     for shape in sorted({t["shape"] for t in tries}):
         mine = [t for t in tries if t["shape"] == shape]
         grown, wish = mine[0]["mass"] - least, min(_mass_at(mine, goal), most)
@@ -295,14 +295,22 @@ def next_try(goal, tries, least=0.0, most=float("inf")):
         return any(abs(mass / m - 1.0) < 0.004 for t in mine for m in (t["mass"], t.get("wanted")) if m)
 
     lines.sort(key=lambda line: line[0])
+    best = min((t for t in tries if t["good"]), key=lambda t: t["mass"], default=None)
     for _wish, shape, mass, there, mine in lines:
-        if there and not tried(mass, mine):
+        # (with one that holds, only what would be worth it: some lighter)
+        if there and not tried(mass, mine) and (best is None or mass < WORTH * best["mass"]):
             return {"mass": float(mass), "shape": shape}
     mass, shape, edge, _there, mine = lines[0]
+    if best is not None:  # (a shape with less in it may hold as well: its strength is another one's)
+        mass = max(min(mass, LOWER * best["mass"]), least + (1 - THICKER) * (best["mass"] - least))
+        if mass >= WORTH * best["mass"]:
+            return None
     new = mass > 1.02 * least and all(abs(mass / t["mass"] - 1.0) > 0.02 for t in tries)
     if new and len(lines) < SEARCHES:
         return {"mass": float(min(mass, most)), "shape": None}
-    return None if tried(edge, mine) or not least < edge <= most else {"mass": float(edge), "shape": shape}
+    if best is not None or tried(edge, mine) or not least < edge <= most:
+        return None
+    return {"mass": float(edge), "shape": shape}
 
 
 def short_words(words):
@@ -593,7 +601,7 @@ def reasons(rows, say_mass=None, say_length=None):
     same = [r for r in best if r["goal"]["goal"] == row["goal"]["goal"]]
     words = "%s: " % row["title"]
     if light:
-        words += "the lightest" if len(same) > 1 and row["mass"] <= min(r["mass"] for r in same) else "light"
+        words += "the lightest of these" if len(same) > 1 and row["mass"] <= min(r["mass"] for r in same) else "light"
         if len(same) == 1:
             words = "%s: the only one that keeps the limits" % row["title"]
         words += " at %s" % say_mass(row["mass"])
