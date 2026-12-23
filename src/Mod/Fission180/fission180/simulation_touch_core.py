@@ -10,6 +10,7 @@ and the share of the other side's face right across from it, where the parts are
 import numpy as np
 
 REACH = 0.2  # x the size of an element face: a face farther away than that is not across from a node
+SHARP = 0.7  # the cosine of the angle from which on two faces meet at an edge, not on a round
 CHUNK = 4_000_000  # numbers in one table at most
 
 
@@ -26,18 +27,46 @@ def triangles(faces):
     return out
 
 
+def rims(points, own, faces):
+    """`own` at the rim of a pressed face, where the body turns a sharp edge. CalculiX's number is the
+    force at the node over the area of all faces round it, the free side face's too: the pressure is that
+    force over the area that is pressed."""
+    every = np.asarray([f for f in faces if len(f) == 6], dtype=int)
+    if not len(every):
+        return own
+    a, b, c = (points[every[:, k]] for k in range(3))
+    cross = np.cross(b - a, c - a)
+    area = np.linalg.norm(cross, axis=1)
+    normal = cross / np.maximum(area, 1e-300)[:, None]
+    pressed = (own[every[:, 3:]] > 0).sum(axis=1) >= 2
+    on, facing = np.zeros(len(own)), np.zeros((len(own), 3))
+    for k in (3, 4, 5):
+        rows = every[pressed, k]
+        np.add.at(on, rows, area[pressed])
+        facing[rows] = normal[pressed]
+    out = np.array(own, dtype=float)
+    for k in (3, 4, 5):
+        rows = every[:, k]
+        side = ~pressed & (on[rows] > 0) & ((normal * facing[rows]).sum(axis=1) < SHARP)
+        out[rows[side]] = own[rows[side]] * (1.0 + area[side] / on[rows[side]])
+    return out
+
+
 def corners(values, faces):
-    """`values` with the corners of curved element faces taken from the middles next to them."""
+    """`values` with the corners of curved element faces taken from the middles next to them: of the
+    faces that are pressed (two middles at least), not of one round the edge that shares one."""
     curved = [f for f in faces if len(f) == 6]
     if not curved:
         return values
-    f = np.asarray(curved, dtype=int)
+    every = np.asarray(curved, dtype=int)
+    f = every[(values[every[:, 3:]] > 0).sum(axis=1) >= 2]
     total, count = np.zeros(len(values)), np.zeros(len(values))
     for corner, mids in ((0, (3, 5)), (1, (3, 4)), (2, (4, 5))):
         for mid in mids:
             np.add.at(total, f[:, corner], values[f[:, mid]])
             np.add.at(count, f[:, corner], 1.0)
     out = np.array(values, dtype=float)
+    out[every[:, :3]] = 0.0
     out[count > 0] = total[count > 0] / count[count > 0]
     return out
 
@@ -109,6 +138,9 @@ def pressure(points, own, pairs):
     if not own.any():
         return own
     touching = [f for sides in pairs for side in sides for f in side]
+    for sides in pairs:
+        for side in sides:
+            own = rims(points, own, side)
     own = corners(own, touching)
     for sides in pairs:
         for k in (0, 1):
