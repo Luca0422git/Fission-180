@@ -2818,7 +2818,7 @@ ELEC_SCH_VALIDATE = group(
     [
         item("ERC", "Fission180_ElecSchERC", "elec_erc", "Ctrl+E"),
         item("Errors", "Fission180_ElecSchErrors", "elec_errors"),
-        item("Class", None),
+        item("Class", "Fission180_ElecSchClass", "elec_classes"),
     ],
 )
 ELEC_SCH_SIMULATE = group(

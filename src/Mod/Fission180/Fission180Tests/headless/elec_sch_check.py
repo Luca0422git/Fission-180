@@ -559,6 +559,36 @@ class Simulating(Case):
         self.assertEqual(plot.reading(10)[0][1], "V(A)  0 dB")
 
 
+class Classes(Case):
+    def test_a_net_gets_a_class_from_the_menu(self):
+        self.lamp()
+        self.wire(self.pin("J1", 1), self.pin("R1", 1))
+        self.canvas.cancel()
+        uid = self.sheet.wires[0].uid
+        self.assertEqual(self.page.class_of(uid), "Default")
+        self.assertIsNone(self.page._refused("Net Class", sch_ops.net_class, uid, "Power", self.page.path, None))
+        self.assertEqual(self.page.class_of(uid), "Power")
+        entries = {entry[0]: entry for entry in self.page.class_entries(uid) if entry}
+        self.assertTrue(entries["Power"][3])
+        flag = next(one for one in self.sheet.labels if one.kind == "class")
+        self.assertTrue(self.canvas.scene.has(flag.uid))
+        entries["Default"][1]()
+        self.assertEqual(self.page.class_of(uid), "Default")
+        self.assertFalse(self.canvas.scene.has(flag.uid))
+        self.doc.undo()
+        APP.processEvents()
+        self.assertEqual(self.page.class_of(uid), "Power")
+        self.canvas.choose([uid])
+        self.page.net_class()
+        menu = self.page.findChild(QtWidgets.QMenu, "Fission180ElecClassMenu")
+        self.assertIn("New Class...", [action.text() for action in menu.actions()])
+        menu.close()
+
+    def test_the_panels_are_as_wide_as_their_tabs(self):
+        self.page.simulation()
+        self.assertGreaterEqual(self.page.panels.minimumWidth(), self.page.panels.tabBar().sizeHint().width())
+
+
 class Drawing(Case):
     def test_every_symbol_has_a_picture(self):
         from fission180 import electronics_sch_draw as sch_draw

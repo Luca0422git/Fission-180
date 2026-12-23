@@ -446,6 +446,8 @@ class SchematicPage(EditorPage):
                 ("Name...\tN", lambda: self.edit_name(nets[0].uid)),
                 ("Label...", lambda: self.start_label(_x, _y)),
             ]
+            if self.net_name(nets[0].uid):
+                entries.append(("Class", self.class_entries(nets[0].uid)))
         if len(things) == 1 and isinstance(things[0], m.SheetBox):
             box = things[0]
             entries += [("Open Sheet", lambda: self.enter(box)), ("Update Sheet Pins", lambda: self.update_sheet_pins(box.uid))]
@@ -720,6 +722,50 @@ class SchematicPage(EditorPage):
             self, "Name", "Name: click a net or a part", lambda key, _x, _y: self.edit_name(key),
             lambda key: isinstance(self.thing(key), (m.Wire, m.Label, m.Junction, m.SheetPin, m.SheetSymbol, m.SheetBox)),
         ))
+
+    def class_of(self, uid):
+        """The net class of a net: as a flag says, else as the rules say, else the first one."""
+        rules, name = self.design.rules, self.net_name(uid)
+        return (self.nets.classes.get(name) or rules.assignments.get(name) or [rules.classes[0].name])[0]
+
+    def net_class(self):
+        """Class: the net class of the chosen net, or of one after the other."""
+        def may(key):
+            return isinstance(self.thing(key), (m.Wire, m.Label, m.Junction, m.SheetPin)) and bool(self.net_name(key))
+
+        named = [uid for uid in self.uids() if may(uid)]
+        if len({self.net_name(uid) for uid in named}) == 1:
+            return self.ask_class(named[0])
+        self.canvas.setFocus()
+        return self.canvas.start(tools.PickTool(self, "Class", "Class: click a net", lambda key, x, y: self.ask_class(key, x, y), may))
+
+    def class_entries(self, uid, spot=None):
+        """The menu's lines: every class, the net's own one ticked, and New Class."""
+        now = self.class_of(uid)
+        put = lambda name: self.do("Net Class", sch_ops.net_class, uid, name, self.path, spot, connects=True)  # noqa: E731
+        entries = [(one.name, lambda name=one.name: put(name), True, one.name == now) for one in self.design.rules.classes]
+
+        def new():
+            x, y = spot or self.box_of([uid])[:2]
+            self.canvas.ask(x, y, "", lambda typed: self._refused("Net Class", sch_ops.net_class, uid, typed, self.path, spot), hint="name of the class")
+
+        return entries + [None, ("New Class...", new)]
+
+    def ask_class(self, uid, x=None, y=None):
+        """The classes as a menu at the pointer."""
+        from .electronics_canvas import fill_menu
+
+        spot = None
+        one = self.thing(uid)
+        if x is not None and isinstance(one, m.Wire):
+            spot = min(one.points, key=lambda p: abs(p[0] - x) + abs(p[1] - y))
+        menu = QtWidgets.QMenu(self)
+        menu.setObjectName("Fission180ElecClassMenu")
+        menu.setAttribute(QtCore.Qt.WA_DeleteOnClose)
+        fill_menu(menu, [("Net %s" % self.net_name(uid).strip("/"), None, False), None] + self.class_entries(uid, spot))
+        at = self.canvas.view.to_px(*(spot or (x, y) if x is not None else self.box_of([uid])[:2]))
+        menu.popup(self.canvas.mapToGlobal(QtCore.QPoint(round(at[0]), round(at[1]))))
+        return True
 
     # -- labels and marks
     def start_label(self, x=None, y=None, kind="global", text="", shape="passive"):
@@ -1198,6 +1244,7 @@ class SchematicPage(EditorPage):
         self.canvas.choose([])
         self._views[self.path] = self.canvas.view
         self.sheet, self.path = use.file, use.path
+        self._hint("")  # (it spoke of the other sheet)
         self.refresh()
         if self.path in self._views:
             self.canvas.set_view(self._views[self.path])
@@ -1434,6 +1481,7 @@ COMMANDS = {
     "Fission180_ElecSchAlign": _command("Align", "Bring parts into line, or onto the grid", "elec_align", "align"),
     "Fission180_ElecSchNetBreakout": _command("Net Breakout", "Short nets with names on the open pins of a part", "elec_net_breakout", "net_breakout"),
     "Fission180_ElecSchBusBreakout": _command("Bus Breakout", "Bring the single nets out of a bus, each with its name", "elec_bus_breakout", "bus_breakout"),
+    "Fission180_ElecSchClass": _command("Class", "Puts a net into a net class: its own widths and clearances on the board", "elec_classes", "net_class"),
     "Fission180_ElecSchInfo": _command("Info", "What is chosen: its name, its value, its pins and their nets", "elec_info", "info"),
     "Fission180_ElecSchSelect": _command("Select", "Leave the tool and choose things", "select", "select"),
     "Fission180_ElecSchGrid": _command("Grid Settings", "The grid that things snap to", "elec_grid", "grid_settings"),
