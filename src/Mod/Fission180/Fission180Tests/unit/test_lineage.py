@@ -105,6 +105,24 @@ class MergedTests(unittest.TestCase):
                          "%s/GTHK|%s/GTHK" % (self.ONE, self.OTHER))  # fmt: skip
 
 
+class CurveTests(unittest.TestCase):
+    """The sketch curves an origin began with."""
+
+    def test_was_it_there(self):
+        self.assertTrue(lineage.was_there("Sketch1.g4/GXTR", {"Sketch1": 4}))
+        self.assertFalse(lineage.was_there("Sketch1.g5/GXTR", {"Sketch1": 4}))
+        self.assertTrue(lineage.was_there("Sketch1.g2&4/GFLT", {"Sketch1": 4}))
+        self.assertFalse(lineage.was_there("Sketch1.g2&5/GFLT", {"Sketch1": 4}))
+
+    def test_not_known(self):
+        self.assertFalse(lineage.was_there("Sketch2.g1/GXTR", {"Sketch1": 4}))
+        self.assertFalse(lineage.was_there("ImportedShape.f12", {"ImportedShape": 0}))
+
+    def test_a_face_called_after_its_edge(self):
+        steps = [(9, ";:L#4b;RFI", "F"), (9, ";:U;XTR", "E"), (9, "", "E")]
+        self.assertEqual(lineage._after("s.g3", steps), "")
+
+
 class ExtrudeTests(unittest.TestCase):
     """The start and the end of an extrude."""
 

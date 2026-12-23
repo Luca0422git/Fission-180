@@ -927,7 +927,7 @@ def _with_places(record, pick):
         return record
     try:
         shape, _to_local = geometry(pick.obj)
-        sigs = {name: element_signature(shape, name) for name in _record_elements(record)}
+        sigs = {name: made_signature(pick.obj, shape, name) for name in _record_elements(record)}
         sigs = {name: sig for name, sig in sigs.items() if sig is not None}
         if sigs:
             record["sigs"], record["count"] = sigs, _counts(shape)
@@ -1063,6 +1063,31 @@ def element_signature(shape, element):
     except Exception:
         return None
     return None
+
+
+def made_signature(obj, shape, element):
+    """element_signature() of an element of `obj`, and what made it (refind.made_note): so that another
+    face that happens to be the most alike is not taken for it."""
+    sig = element_signature(shape, element)
+    if sig is not None:
+        try:
+            from . import refind
+
+            note = refind.made_note(obj, element)
+            if note:
+                sig["made"] = note
+        except Exception:
+            pass
+    return sig
+
+
+def _made_otherwise(obj, name, sig):
+    from . import refind
+
+    try:
+        return obj is not None and refind.made_otherwise(obj, name, sig.get("made"))
+    except Exception:
+        return False
 
 
 def _fits(shape, element, sig):
@@ -1228,10 +1253,11 @@ def _same_corner(shape, element, sig):
     return (element_signature(shape, element) or {}).get("corner") == normals
 
 
-def find_alike(shape, sig):
+def find_alike(shape, sig, obj=None):
     """The element of `shape` most like what `sig` describes (likeness), or None, also when
     another one is about as alike (refind.clear_best: the joint then says its reference is
-    lost, "pick it again", rather than jump onto the wrong face)."""
+    lost, "pick it again", rather than jump onto the wrong face). `obj`: whose shape it is; its elements
+    that are known to be made by something else are left out."""
     from . import refind
 
     if not sig:
@@ -1246,7 +1272,7 @@ def find_alike(shape, sig):
     for i in range(1, len(items) + 1):
         name = "%s%d" % (kind, i)
         score = likeness(shape, name, sig, size)
-        if score is not None:
+        if score is not None and not _made_otherwise(obj, name, sig):
             scored.append((score, name))
     return refind.clear_best(_one_per_axis(shape, scored))
 
@@ -1523,7 +1549,7 @@ def _repair_side(joint, index):
             # an element named before signatures were kept: its own place now, while it is
             # still found (a lost one cannot be told without it)
             if not lost:
-                sig = element_signature(shape, name)
+                sig = made_signature(obj, shape, name)
                 if sig is not None:
                     sigs[name] = sig
                     changed = True
@@ -1540,12 +1566,12 @@ def _repair_side(joint, index):
                 # the same element, changed by an edit: FreeCAD kept its name (it follows
                 # the names through the body's history), or it still looks like itself.
                 # Where it is now is what the next edit is compared with
-                fresh = element_signature(shape, name)
+                fresh = made_signature(obj, shape, name)
                 if fresh is not None and fresh != sig:
                     sigs[name] = fresh
                     changed = True
                 continue
-            found = find_alike(shape, sig)
+            found = find_alike(shape, sig, obj)
         if found is None and lost and same_count and _same_corner(shape, name, sig):
             found = name  # (a corner a resize moved far: FreeCAD lost its name, 2026-12-23)
         if found is None:
@@ -1567,7 +1593,7 @@ def _repair_side(joint, index):
         changed = True
     if rename:
         for old, new in rename.items():
-            sigs[new] = element_signature(shape, new) or sigs.get(old)
+            sigs[new] = made_signature(obj, shape, new) or sigs.get(old)
             if new != old:
                 sigs.pop(old, None)
         record["element"] = rename.get(record.get("element", ""), record.get("element", ""))

@@ -354,6 +354,17 @@ def alike(was, are, what=None):
     return True
 
 
+def an_end(origin):
+    """True for the face an extrude starts from or ends with, by itself (merged with no other)."""
+    return "|" not in origin and origin.partition("/")[2].startswith(_START[1:])
+
+
+def other_end(was, are):
+    """True when origins differ in that one is the start of an extrude where the other is its end."""
+    ends = [{(root(o), "/".join(o.split("/")[1:3]) == "FAC/G0XTR") for o in side if an_end(o)} for side in (was, are)]
+    return any((name, not end) in ends[1] and (name, end) not in ends[1] for name, end in ends[0])
+
+
 def without_side(origins):
     """`origins` without which side of a Shell's wall it is (carried.INSIDE, OUTSIDE)."""
     from . import carried
@@ -375,6 +386,31 @@ def sketch(origin):
     """The sketch an origin began in ("Sketch1" of "Sketch1.g4/GXTR/GTHK"; or what else made it)."""
     began = root(origin)
     return began.rpartition(".")[0] or began
+
+
+_ROOT = re.compile(r"\.g(\d+)(?:&(\d+))*$")
+
+
+def newest_curve(doc, name):
+    """The highest number a curve of the sketch `name` has (a new curve gets a higher one); 0: no sketch."""
+    drawn = doc.getObject(name)
+    if drawn is None or drawn.TypeId != "Sketcher::SketchObject":
+        return 0
+    return max((drawn.getGeometryId(i) for i in range(drawn.GeometryCount)), default=0)
+
+
+def _curves(origin):
+    """The numbers of the sketch curves an origin began with, [] when it is from something else."""
+    began = root(origin)
+    if "|" in origin or _ROOT.search(began) is None:
+        return []
+    return [int(k) for k in began.rpartition(".g")[2].split("&")]
+
+
+def was_there(origin, newest):
+    """True when the sketch curves an origin began with are no newer than `newest` ({sketch: number})."""
+    last, curves = newest.get(sketch(origin), 0), _curves(origin)
+    return bool(last and curves) and all(k <= last for k in curves)
 
 
 def designs(origins):
@@ -403,6 +439,9 @@ def _after(began, steps):
                 made.append(_START[1:])  # (one area of the sketch: the start, as of the whole sketch)
                 continue
             return ""
+        if (op.group(1) or "").startswith("L") and kind == "F":
+            return ""  # (called after one of its edges: the face on the other side of that edge began it.
+            # A motor mount's plate, made longer round the wall on it, "came from" the plate's back)
         made.append((op.group(1) or "") + op.group(2))
     return "|".join("/".join([one] + made[::-1]) for one in either(began))
 

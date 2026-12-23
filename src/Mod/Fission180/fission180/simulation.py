@@ -964,8 +964,31 @@ def _signatures(refs):
                 sig = _signature(shapes[obj.Name].getElement(name))
             except Exception:
                 sig = None
+            if sig is not None:
+                note = _made_note(obj, name)
+                if note:
+                    sig["made"] = note
         out.append([obj.Name, name, sig])
     return out
+
+
+def _made_note(obj, name):
+    from . import refind
+
+    try:
+        return refind.made_note(obj, name)
+    except Exception:
+        return None
+
+
+def _is_other(obj, name, sig):
+    """True when a face that fits is known to be another one than the picked one."""
+    from . import refind
+
+    try:
+        return refind.made_otherwise(obj, name, sig.get("made"))
+    except Exception:
+        return False
 
 
 def _signature_of(sigs, index, obj, name, positional=True):
@@ -1012,9 +1035,10 @@ def _fits(element, sig, tol):
     return True
 
 
-def _refind(shape, sig, tol):
+def _refind(shape, sig, tol, other=lambda name: False):
     """Names of the elements of `shape` that are the picked one by its shape: the same face
-    where it was (all its pieces when an edit split it), else the face it moved to."""
+    where it was (all its pieces when an edit split it), else the face it moved to. `other(name)`:
+    that face is known to be another one."""
     kind = sig.get("kind")
     if kind == "Vertex":
         best = None
@@ -1082,8 +1106,11 @@ def _refind(shape, sig, tol):
         moved.sort()
         size = max(sig["box"][3] - sig["box"][0], sig["box"][4] - sig["box"][1])
         size = max(size, sig["box"][5] - sig["box"][2], 1.0)
-        if moved[0][0] <= 0.5 * size:
-            return [moved[0][1]]
+        for far, name in moved:
+            if far > 0.5 * size:
+                break
+            if not other(name):
+                return [name]
     return []
 
 
@@ -1124,13 +1151,15 @@ def resolve_picks(item):
                     element = None
             except Exception:
                 element = None
-        if element is not None and (sig is None or _fits(element, sig, tol)):
+        if element is not None and (
+            sig is None or (_fits(element, sig, tol) and not _is_other(obj, name, sig))
+        ):
             out.append((obj, [name], False))
             continue
         if sig is None:
             out.append((obj, [], False))
             continue
-        found = _refind(shape, sig, tol)
+        found = _refind(shape, sig, tol, lambda one, o=obj, s=sig: _is_other(o, one, s))
         out.append((obj, found, bool(found)))
     return out
 
