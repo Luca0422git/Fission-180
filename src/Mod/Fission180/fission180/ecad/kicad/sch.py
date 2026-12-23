@@ -471,7 +471,9 @@ def _sheet_node(schematic, name, sheet, how):
     drawn, symbols = _lib_symbols(schematic, sheet, how)
     tree.append(symbols)
     tree += [["bus_alias", q(key), ["members"] + [q(one) for one in members]] for key, members in sheet.bus_aliases.items()]
-    tree += [pieces.graphic(one, how) for one in sheet.graphics]
+    # the order of the kinds is KiCad's own: then a file changes little, and KiCad's ERC says the same of it (it drops
+    # the second of two findings whose places are each other's mirror image: which one that is depends on the order)
+    tree += _drawings(sheet, how, _FIRST)
     for one in sheet.junctions:
         node = ["junction", at(one.x, one.y), ["diameter", mm_text(one.diameter)], pieces.color(one.color)]
         tree.append(node + [_uid(one)] + kept(one.extra))
@@ -483,13 +485,27 @@ def _sheet_node(schematic, name, sheet, how):
         ends = ["pts"] + [["xy", mm_text(x), mm_text(y)] for x, y in one.points]
         node = ["bus" if one.bus else "wire", ends, pieces.stroke(one), _uid(one)]
         tree.append(node + kept(one.extra, without=("stroke",)))
-    tree += [_label_node(one, how) for one in sheet.labels]
+    tree += _drawings(sheet, how, ("line", "polyline", "poly", "image", "other"))
+    tree += [_label_node(one, how) for kind in ("local", "global", "sheet") for one in sheet.labels if one.kind == kind]
+    tree += _drawings(sheet, how, ("rule_area",))
+    tree += [_label_node(one, how) for one in sheet.labels if one.kind == "class"]
     tree += [_symbol_node(schematic, one, drawn, how) for one in sheet.symbols]
     tree += [_box_node(schematic, name, one, how) for one in sheet.sheets]
     if name == schematic.root:
         tree.append(["sheet_instances", ["path", q("/"), ["page", q(schematic.page)]]])
     tree += kept_one(sheet.extra, "embedded_fonts") or [["embedded_fonts", "no"]]
     return tree + kept(sheet.extra, without=("lib_symbols", "embedded_fonts"))
+
+
+_FIRST = ("rect", "circle", "arc", "curve", "text", "textbox")
+
+
+def _drawings(sheet, how, kinds):
+    found = [one for kind in kinds for one in sheet.graphics if one.kind == kind]
+    if kinds is _FIRST:  # (a kind that has no place in a schematic: graphic() says so)
+        known = _FIRST + ("line", "polyline", "poly", "image", "other", "rule_area")
+        found += [one for one in sheet.graphics if one.kind not in known]
+    return [pieces.graphic(one, how) for one in found]
 
 
 def _uid(one):

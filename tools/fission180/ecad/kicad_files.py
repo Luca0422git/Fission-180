@@ -70,6 +70,8 @@ def flat(node, path=(), out=None, own=("", ())):
         if hidden and effects is not None:
             children = [c for c in children if c[0] != "hide"]
             children = [c + hidden if c is effects else c for c in children]
+    if tag == "property" and not any(c[0] == "effects" for c in children):  # (KiCad 6: the usual size is not said)
+        children.append(["effects", ["font", ["size", "1.27", "1.27"]]])
     if tag == "color" and len(values) == 4:
         values[3] = "%.3f" % (round(float(values[3]) * 255) / 255) if float(values[3]) else "0"
     if tag == "project" and any(len(c) > 1 and str(c[1]) in own[1] for c in children):
@@ -113,6 +115,37 @@ def missing(before, after, own=("", ())):
     return ["lost: " + show(k) for k in (a - b)] + ["added: " + show(k) for k in (b - a)]
 
 
+def modern(trees, schematic):
+    """Brings KiCad 6's trees {file: tree} into the later order: the references and pages that stood in the root's file go
+    to the symbols and sheets they are of. Gives back how many were of nothing that is there."""
+    root = trees[schematic.root]
+    pages = sexpr.child(root, "sheet_instances")
+    references = sexpr.child(root, "symbol_instances")
+    if references is None:
+        return 0
+    root.remove(references)
+    start, own = "/" + schematic.top.uid, {}
+    for where, file, _name in sch.paths(schematic):
+        for node in sexpr.children(trees[file]):
+            if node[0] in ("symbol", "sheet"):
+                own["%s/%s" % (where, sexpr.value(node, "uuid"))] = (where, node)
+    nowhere = 0
+    for given in references[1:] + pages[1:]:
+        path = given[1] if given[1].startswith(start) else start + given[1].rstrip("/")
+        if path == start:
+            continue
+        if path not in own:
+            nowhere += 1
+            continue
+        where, node = own[path]
+        if sexpr.child(node, "instances") is None:
+            node.append(["instances", ["project", sexpr.Quoted(schematic.project)]])
+        known = [part for part in given[2:] if part[0] not in ("value", "footprint")]  # (they are the symbol's fields)
+        sexpr.child(node, "instances")[1].append(["path", sexpr.Quoted(where)] + known)
+    pages[1:] = [given for given in pages[1:] if given[1] == "/"]
+    return nowhere
+
+
 # ---------------------------------------------------------------------------------------------- the three checks
 class Folder:
     """The files of a folder, read when they are asked for."""
@@ -139,8 +172,12 @@ def check_schematic(path, with_kicad=True, with_erc=True):
         sheet.version = max(sheet.version, pieces.KICAD_9)
     answer = {"sheets": len(texts), "notes": notes, "same": second == wanted, "lost": [], "netlist": "", "erc": ""}
     own = first.project, {place for place, _file, _name in sch.paths(first)}
+    trees = {name: sexpr.parse(files.get(name)) for name in texts}
+    nowhere = modern(trees, first)
+    if nowhere:
+        notes.append("%d references in the file are of parts that are not there" % nowhere)
     for name, text in texts.items():
-        answer["lost"] += ["%s: %s" % (name, one) for one in missing(sexpr.parse(files.get(name)), sexpr.parse(text), own)]
+        answer["lost"] += ["%s: %s" % (name, one) for one in missing(trees[name], sexpr.parse(text), own)]
     if with_kicad:
         newest = max(sheet.version for sheet in first.sheets.values())
         version = 10 if newest > pieces.KICAD_9 else 9
