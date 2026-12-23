@@ -134,6 +134,8 @@ def solve(study):
     notes = [n for n in done["notes"] if "straight-sided" not in n]
     if notes:
         bad("%s: %s" % (study.Label, notes))
+    if done["moments"][0]["energy"] != 0.0:
+        bad("%s: heat taken up at the start: %s J" % (study.Label, done["moments"][0]["energy"]))
     return done
 
 

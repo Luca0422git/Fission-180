@@ -38,7 +38,7 @@ Pushed to `track/e-check` (the only branch this session may push to), on top of 
 
    Also held: impossible settings, a material without a specific heat, printed steel, undo, clone, save and reopen, the report, 59 AI calls.
    Repaired too: heat over time at "Start" said "has taken up 31.3 J since the start" (it is 0); the note on a print's thin walls said "up to
-   about 25 %", but 37 bars measured gave 16 to 82 % by the elements' size: it now says 20, 35, 50, 70 or 85.
+   about 25 %", but 37 bars measured gave 16 to 82 % by the elements' size: it now says 20 to 85.
 4. **The lower strength counts.** Ten cards (PLA 35.9 over 26.4 MPa, ABS, PET, polycarbonate, acetal, both rubbers, silicone, foam, leather) have
    a yield strength above the ultimate one. The safety factor used the higher: PLA pulled at 30 MPa said 1.2, though it breaks at 26.4. Now it uses the
    lower, solid or printed, in all study types and load cases, and says so in Study Materials (both numbers shown), Results Details, Solver Data,

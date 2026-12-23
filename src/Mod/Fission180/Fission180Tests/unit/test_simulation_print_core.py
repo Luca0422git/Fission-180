@@ -72,8 +72,12 @@ class Values(unittest.TestCase):
         big = rules.wall_sizes([("a", usual, 1e6)])["a"]
         self.assertAlmostEqual(8.5 * 1e6 / big**3, rules.WALL_ELEMENTS)
         self.assertIsNone(rules.wall_note("A", usual, 1.4))
-        for size, off in ((1.6, 20), (2.4, 35), (4.0, 50), (6.0, 70), (9.0, 85)):
+        for size, off in ((1.6, 20), (2.4, 35), (4.0, 50), (6.0, 65), (8.0, 70), (9.0, 85)):
             self.assertIn("up to about %d %%" % off, rules.wall_note("A", usual, size))
+        # (measured: elements so many times the skin, how much too soft)
+        for times, measured in ((1.6, 12), (2.1, 21), (3.03, 32), (5.6, 53)):
+            said = int(rules.wall_note("A", usual, times).split("up to about ")[1].split(" ")[0])
+            self.assertTrue(measured <= said <= measured + 15, (times, said))
 
 
 class Shares(unittest.TestCase):

@@ -132,7 +132,7 @@ def wall_note(label, opts, size):
     thin = thinnest(opts)
     if not thin or size <= 1.5 * thin:
         return None
-    steps = ((1.7, 20), (2.5, 35), (4.0, 50), (8.0, 70))
+    steps = ((1.7, 20), (2.5, 35), (3.1, 40), (4.0, 50), (6.0, 65), (8.0, 70))
     off = next((most for times, most in steps if size <= times * thin), 85)
     return WALL_NOTE % (label, fmt(thin, 3), fmt(size, 3), off)
 
