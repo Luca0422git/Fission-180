@@ -348,9 +348,6 @@ class _Check:
         for many in (sheet.labels, sheet.junctions, sheet.no_connects, sheet.entries, [p for box in sheet.sheets for p in box.pins]):
             there |= {(one.x, one.y) for one in many}
         there |= {(one.x + one.dx, one.y + one.dy) for one in sheet.entries}
-        there_pins = {(pin.x, pin.y) for pin, _group in pins}
-        for one in list(sheet.labels) + [p for box in sheet.sheets for p in box.pins]:
-            there_pins.add((one.x, one.y))
         entry_ends = {}
         for one in sheet.entries:
             for spot in ((one.x, one.y), (one.x + one.dx, one.y + one.dy)):
@@ -370,7 +367,7 @@ class _Check:
             for which, spot in (("start", _spot(entry)), ("end", (entry.x + entry.dx, entry.y + entry.dy))):
                 touched = [sheet.wires[n] for n in lines.at(*spot)]
                 on_bus = on_bus or any(wire.bus for wire in touched)
-                if not touched and spot not in there_pins and entry_ends[spot] < 2:
+                if not touched and entry_ends[spot] < 2:
                     open_ends.append((which, spot))
             if not open_ends and not on_bus:
                 open_ends = [("start", _spot(entry))]
@@ -519,6 +516,8 @@ class _Check:
         for group in self.nets.groups:
             if group.sheet_pins and not (group.wires or group.pins or group.no_connects or group.labels or len(group.sheet_pins) > 1):
                 box, pin = group.sheet_pins[0]
+                if netlist.Lines(list(enumerate(group.use.sheet.wires))).at(pin.x, pin.y):
+                    continue  # (a wire on a bus's pin, or the other way round: that is said above)
                 self.add("pin_not_connected", 'The pin "%s" of the sheet "%s" is not connected.' % (pin.text, box.name), group.use, [pin],
                          (pin.x, pin.y))  # fmt: skip
 

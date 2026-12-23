@@ -144,11 +144,11 @@ CASES = {
     "a known variable": (lambda p: p.part("P_free", "U9", 0, 0, value="${Footprint}"), ""),
     # buses
     "a net that is not of the bus": (
-        lambda p: (p.wire((0, 0), (20, 0), bus=True), p.label("D[0..3]", 0, 0), p.entry(4, 0), p.pin("passive", 6, 2), p.pin("passive", 6, 2),
+        lambda p: (p.wire((0, 0), (20, 0), bus=True), p.label("D[0..3]", 0, 0), p.entry(4, 0), p.wire((6, 2), (6, 5)), p.pin("passive", 6, 5), p.pin("passive", 6, 5),
                    p.label("D7", 6, 2)),
         "net_not_bus_member"),
     "a net of the bus": (
-        lambda p: (p.wire((0, 0), (20, 0), bus=True), p.label("D[0..3]", 0, 0), p.entry(4, 0), p.pin("passive", 6, 2), p.pin("passive", 6, 2),
+        lambda p: (p.wire((0, 0), (20, 0), bus=True), p.label("D[0..3]", 0, 0), p.entry(4, 0), p.wire((6, 2), (6, 5)), p.pin("passive", 6, 5), p.pin("passive", 6, 5),
                    p.label("D3", 6, 2)),
         ""),
     "a net's name on a bus": (lambda p: (p.wire((0, 0), (20, 0), bus=True), p.label("D", 0, 0)), "bus_to_net_conflict label_dangling"),

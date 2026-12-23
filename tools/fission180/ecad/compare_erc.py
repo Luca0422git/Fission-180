@@ -95,6 +95,12 @@ def compare(path, keep=None):
         return out
 
     missing, extra = left(theirs, mine), left(mine, theirs)
+    # (kicad-cli files some findings of the lower sheets under "/": the things they are about have uids, which are enough)
+    for f in list(missing):
+        same = next((g for g in extra if f[2] == "/" and g[:2] == f[:2] and g[3] == f[3]), None)
+        if same:
+            missing.remove(f)
+            extra.remove(same)
     return missing, extra, len(theirs) - len(missing), took
 
 
