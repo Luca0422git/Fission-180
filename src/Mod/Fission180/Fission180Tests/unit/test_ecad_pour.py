@@ -131,10 +131,10 @@ def test_priority():
     assert areas(design) == pytest.approx([51.4228], abs=0.06) and areas(design, "a") == pytest.approx([14.2915], abs=0.04)
 
 
-def test_two_zones_of_one_net_join_without_overlapping():
+def test_two_zones_of_one_net_join():
     design = filled(zone(ring=LEFT), zone(ring=RIGHT, uid="a", priority=2), pad(1, 5, w=0.5), pad(9, 5, w=0.5))
     one, two = design.board.zones[0].filled["F.Cu"], design.board.zones[1].filled["F.Cu"]
-    assert poly.area(poly.intersection(one, two)) < 1e6 and geom.touches(geom.area(one[0]), geom.area(two[0]))
+    assert 0 < poly.area(poly.intersection(one, two)) < 2.1e3 * nm(12) and geom.touches(geom.area(one[0]), geom.area(two[0]))
     assert len(poly.union(one, two)) == 1
 
 
@@ -375,3 +375,19 @@ def test_a_corner_inside_the_nets_next_pour_stays_sharp():
 def test_a_spoke_that_just_gets_past_something(x, y, wanted):
     design = filled(zone(), pad(5, 5, "rect", 2, 2), pad(x, y, "circle", 0.4, 0.4, "X"))
     assert sum(areas(design)) == pytest.approx(wanted, abs=0.006)
+
+
+@pytest.mark.parametrize("apart, joined", [(0.195, True), (0.2425, True), (0.3, True)])
+def test_the_spokes_of_two_pads_meet_across_a_narrow_place(apart, joined):
+    """As KiCad: the strip between the two gaps is narrower than the smallest width, the spokes go through all the same."""
+    design = filled(zone(thermal_gap=nm(0.5), thermal_width=nm(0.5)), pad(4 - apart / 2, 5, "rect", 1, 1),
+                    pad(6 + apart / 2, 5, "rect", 1, 1))
+    assert any(geom.contains(geom.area(p), nm(5), nm(5)) for p in design.board.zones[0].filled["F.Cu"]) == joined
+
+
+def test_two_zones_of_one_net_that_share_a_line_are_one_copper():
+    first = zone(ring=[(0, 0), (nm(7), 0), (nm(6.3), nm(10)), (0, nm(10))])
+    second = zone(ring=[(nm(7), 0), (nm(12), 0), (nm(12), nm(10)), (nm(6.3), nm(10))], uid="b", priority=1)
+    design = filled(first, second, pad(2, 5), pad(10, 5))
+    one, two = (z.filled["F.Cu"] for z in design.board.zones)
+    assert geom.touches(geom.area(one[0]), geom.area(two[0])) and len(poly.union(one, two)) == 1

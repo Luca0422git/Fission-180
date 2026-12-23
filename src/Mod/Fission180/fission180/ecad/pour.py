@@ -29,6 +29,7 @@ from dataclasses import dataclass, field
 from . import geom, items, netrules, place, poly
 from .geom import Shape
 
+LAP = 2_000  # nm: so far two pours of one net lie over each other
 SAFE = 500  # nm: so much more than asked for is kept (KiCad's own fills do the same)
 OVER = 5_000  # nm: so far a spoke reaches into the copper, twice
 _MANY = poly._MANY
@@ -357,7 +358,8 @@ class _Job:
         edges = {}
         for polygon in thin:
             for ring in polygon:
-                made = poly._offset_ring(ring, half - 1, self.error, False, "round")
+                # (a hair more than was taken off, so that two pours of a net whose outlines share a line touch)
+                made = poly._offset_ring(ring, half + 2, self.error, False, "round")
                 if made:
                     poly._add(edges, made, 1)
         if gaps:
@@ -372,9 +374,9 @@ class _Job:
         if zone.fill == "hatch" and made:
             self.check()
             made = self.hatched(zone, layer, made)
-        for there in joined:  # of the same net: only what the other one leaves
+        for there in joined:  # of the same net: only what the other one leaves, and a hair more, so that they are one copper
             if made and not geom._boxes_apart(poly.bounds(made), poly.bounds(there), 0):
-                made = poly.difference(made, there)
+                made = poly.difference(made, poly.offset(there, -LAP, self.error))
         return made
 
     # ---- how much room
@@ -519,6 +521,9 @@ class _Job:
                 made = self._free(zone, layer, [ring], pad, (ex, ey))
                 if made:
                     out += made
+                    # (where something stands close by, spoke and copper together may be wide enough where neither is alone)
+                    if self._blocks(zone, layer, Shape((ring[2], ring[3]), 2 * half), pad):
+                        out += self._squeezed(zone, layer, parts, voids, ring, (ex, ey), thin, half) or []
                     continue
             # (KiCad takes it when it ends in the copper grown back with square corners; measured on real boards)
             wide = Shape(((ex, ey),), int(math.sqrt(2) * (half + 1_000)))
@@ -534,8 +539,10 @@ class _Job:
         """The spokes of two neighbouring pads that run into each other, though there is no other copper between them."""
         from .index import Grid
 
-        def longer(ring, by=15_000):
-            """The spoke, longer by `by` at its end (KiCad still joins two that end 0.022 mm from each other)."""
+        by = zone.min_width // 2
+
+        def longer(ring):
+            """The spoke, longer at its end (KiCad joins two whose ends are not farther apart than the smallest width)."""
             (ax, ay), (bx, by_) = ring[1], ring[2]
             long = math.hypot(bx - ax, by_ - ay) or 1
             dx, dy = round((bx - ax) / long * by), round((by_ - ay) / long * by)
