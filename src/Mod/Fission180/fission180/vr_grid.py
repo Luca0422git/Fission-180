@@ -12,7 +12,10 @@ Each VR frame, while a sketch with the adaptive grid is open: the spacing that s
 (vr_grid_core.spacing); when it is not the one drawn, FreeCAD draws its grid again while the
 view's camera holds one that gives that spacing (nobody is told of the camera, as for a pointer
 event), and pointer.grid_step() answers it to the snap (sketch_infer._grid_size). When the sketch
-closes or VR ends the grid is FreeCAD's own again. Never lets an exception out.
+closes or VR ends the grid is FreeCAD's own again.
+
+The sketch's two axis lines are FreeCAD's sum over that camera too: here they run past the
+sketch's origin and the laser, however VR is zoomed (sketch_axes.run). Never lets an exception out.
 """
 
 import FreeCAD as App
@@ -25,6 +28,9 @@ GENERAL = "User parameter:BaseApp/Preferences/Mod/Sketcher/General"
 NODE = "GridRoot"  # FreeCAD's name for the grid's node
 OFF_CENTRE = 0.3  # the grid is drawn again round the laser once that is this part of it off its middle
 
+AXES_EVERY = 10  # the axis lines are looked at every so many frames (they reach twice as far as needed)
+
+_AXES = {"session": None, "box": None, "nodes": {}, "frame": 0}
 _STATE = {"session": None, "root": None, "step": None, "first": None, "centre": None, "span": None, "told": set()}
 
 
@@ -126,8 +132,35 @@ def _spot(ctx, placement):
     return placement.multVec(start + along * (-start.z / along.z)), side
 
 
+def _axes(ctx):
+    """The open sketch's axis lines, long enough for what VR shows of it."""
+    from . import sketch_axes, sketch_mode
+
+    session = sketch_mode.current()
+    if session is None or session.closed or session.view is None or ctx.view is None:
+        _AXES.update(session=None, box=None, nodes={})
+        return
+    if _AXES["session"] is not session:
+        _AXES.update(session=session, box=None, nodes={}, frame=0)
+    _AXES["frame"] += 1
+    if _AXES["frame"] % AXES_EVERY != 1:
+        return
+    placement = session.sketch.getGlobalPlacement()
+    spot, _side = _spot(ctx, placement)
+    if spot is not None:
+        spot = placement.inverse().multVec(spot)
+    box = core.axis_box(ctx.world.scale, spot, _AXES["box"])
+    if box is not None:
+        _AXES["box"] = box
+        sketch_axes.run(session.view, box, _AXES["nodes"])
+
+
 def update(ctx):
     """One VR frame (vr_view, before the layers)."""
+    try:
+        _axes(ctx)
+    except Exception as exc:
+        _once(exc)
     try:
         wanted = _wanted(ctx)
         if wanted is None:
@@ -171,6 +204,18 @@ def _draw(session, placement, step, centre, side):
     _STATE.update(session=session, step=step, centre=centre, span=span)
     _hold_first()
     pointer.set_grid_step(step)
+
+
+def leave():
+    """VR ended: the open sketch's grid and axis lines are measured for the desktop's camera again."""
+    session = _AXES["session"]
+    _AXES.update(session=None, box=None, nodes={})
+    try:
+        if session is not None and not session.closed:
+            session.view.getCameraNode().touch()  # (FreeCAD's own sum follows the camera)
+    except Exception as exc:
+        _once(exc)
+    release()
 
 
 def release():

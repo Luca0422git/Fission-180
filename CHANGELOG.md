@@ -94,7 +94,8 @@ carved with a V tool. Your own operation templates and tool presets. Coolant and
 
 **Meta Quest:** sketching with a hand that is not perfectly still. The laser trembles about a third as much, a click
 lands where you saw it, and a point caught on a guide, a direction or a curve stays there instead of jumping to and
-fro. The last click of slots and rectangles goes onto the grid as well.
+fro. The last click of slots and rectangles goes onto the grid as well. A sketch shows its two axis lines, however far
+you zoom.
 
 **Files:** opens and inserts FBX and USD, SAT with flat faces; exports FBX, USDA, SAT. DWG in and out once a free
 converter is installed (Fission 180 says which). Out-of-Date button. Find Design for a part whose file you
@@ -143,6 +144,8 @@ used in an empty design say in plain words what is missing.
   out bent too much.
 - Sketch: mirrors, patterns and circles inside each other keep their shape when you drag or change a size. Drawing a
   shape twice on the same spot leaves no hidden second one. A selection box takes 3D curves too.
+- Quest: an arc, ellipse, polygon or slot started on the middle of a sketch now and then stayed away after its last
+  click.
 - Clicks and keys are no longer lost while a design computes, and a quick typist loses no digits.
 - Esc stops a long calculation while a dialog is open, too.
 - Polygon: Tab after the size goes to the number of sides, Tab again to the angle.

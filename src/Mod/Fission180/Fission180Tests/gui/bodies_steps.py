@@ -80,8 +80,6 @@ def box_steps(name, rect, height, click, new_body=False, check_volume=None):
     def pick_xy():
         # where the XY square shows (`click` is where it was aimed at when the squares
         # were 1.3 x the part; since view-3 they are 0.6 x and placed by plane_input)
-        from Fission180Tests.gui import plane_input as pl
-
         if pl.square_point("XY_Plane") is not None:
             pl.click_square("XY_Plane")
         else:

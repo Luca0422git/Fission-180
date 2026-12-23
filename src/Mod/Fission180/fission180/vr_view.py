@@ -1175,7 +1175,7 @@ def stop(now=False):
         pointer.set_vr_shift(False)  # (the left trigger's Shift: none stays held on the desktop)
         from . import vr_grid
 
-        vr_grid.release()  # (an open sketch's grid is spaced for the desktop again)
+        vr_grid.leave()  # (an open sketch's grid and axis lines are the desktop's again)
     except Exception:
         pass
     xr = STATE.get("xr")
