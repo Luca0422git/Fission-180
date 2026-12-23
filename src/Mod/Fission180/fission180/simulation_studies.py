@@ -58,6 +58,7 @@ class Side:
         self.sets = []  # the results: [{"number", ..., "shape": array}]
         self.node_ids = []
         self.ready = False  # the results are read: slices() makes the objects
+        self.parts = []  # what each load case solved so far gives (gather)
 
     # -- asked by the job
     def contact_pairs(self, pairs):
@@ -99,9 +100,68 @@ class Side:
         """(caller's thread) the job read a static solve: True when the side goes on from it."""
         return False
 
+    def begin(self):
+        """(caller's thread) the next load case is solved on the same mesh."""
+        self.ready = False
+
+    def gather(self):
+        """(turns on the caller's thread) what the load case just solved gives, in self.part: "sets"
+        (result_objects'), "by_case" {result set: its own summary}, "labels" {result set: name},
+        "load" (what the summary says of the whole load case), "judged" (value, {node: value},
+        what: for adaptive refinement) and "said" (for the log). None: another solve was started."""
+        self.part = None
+        yield
+
     def slices(self):
-        """(turns on the caller's thread) the result objects and the summary."""
-        return None
+        """(turns on the caller's thread) the result objects and the summary, once every load case
+        is solved and the mesh is fine enough."""
+        job, sim = self.job, _sim()
+        yield from self.gather()
+        if self.part is None:
+            return
+        case = job._cases[job._case_index]
+        self.parts.append((case, self.part))
+        if job.next_case():
+            self.begin()
+            return
+        judged = sim.active_case(job.study)
+        judged = dict(self.parts).get(judged, self.parts[0][1])["judged"]
+        plan = core.adaptive_plan(sim.settings(job.study)["adaptive"]) if judged else None
+        if plan is not None and job.refine(*judged, plan):
+            return
+        yield from self.result_objects([row for _case, part in self.parts for row in part["sets"]])
+        many = len(self.parts) > 1
+        by_case, labels = {}, {}
+        for case, part in self.parts:
+            by_case.update(part["by_case"])
+            for key, label in part["labels"].items():
+                head = sim.case_label(job.study, case)
+                labels[key] = "%s, %s" % (head, label) if many and label else label or head
+        done = self.summary(dict(self.parts[0][1]["load"], notes=list(job.notes)))
+        first = self.parts[0][1]
+        done.update({k: v for k, v in first["by_case"][first["shown"]].items() if k != "moment"})
+        if len(by_case) > 1 or any(rules.is_set(key) for key in by_case):
+            done.update(by_case=by_case, cases=labels)
+        if many:
+            done["by_load"] = {case: part["load"] for case, part in self.parts}
+        if job.passes:
+            key = rules.adaptive_result(self.kind, sim.settings(job.study)["adaptive"]["result"])
+            done["adaptive"] = {"result": key, "passes": list(job.passes)}
+        yield
+        data = sim.study_data(job.study)
+        if data.pop("shown_mode", None) is not None:
+            sim._save(job.study, sim.STUDY_PROP, data)  # (the first mode, the last moment again)
+        sim._save(job.study, sim.RESULT_PROP, done)
+        job.summary = sim.summary(job.study)
+        log(
+            "simulation %s solved: %d nodes. %s"
+            % (
+                job.study.Label,
+                done["mesh"]["nodes"],
+                " ".join(part["said"] for _case, part in self.parts),
+            )
+        )
+        job.keep_run()
 
     # -- helpers
     def base(self, name):
@@ -182,6 +242,27 @@ class Side:
             shapes.append(values[keep][:, :3])
         return shapes
 
+    def read_stresses(self, count):
+        """(background) the von Mises stress of the last `count` stress fields at self.node_ids."""
+        import numpy as np
+
+        fields = sio.read_fields(
+            self.base(self.job._input + ".frd"), ("STRESS",), self.job._cancelled_check
+        )[-count:]
+        out = []
+        for _name, _step, ids, values in fields:
+            rows = {n: k for k, n in enumerate(ids)}
+            x, y, z, xy, yz, zx = values[[rows[n] for n in self.node_ids]][:, :6].T
+            out.append(
+                np.sqrt(
+                    0.5 * ((x - y) ** 2 + (y - z) ** 2 + (z - x) ** 2)
+                    + 3.0 * (xy * xy + yz * yz + zx * zx)
+                )
+            )
+        if len(out) < count:
+            raise SimulationError("The solver's result file has fewer stresses than modes.")
+        return out
+
     def result_objects(self, sets):
         """(turns on the caller's thread) one FreeCAD result object per row of `sets` ({"case",
         "label", "vectors": (n, 3) array or None, "columns": {property: list}}), on one mesh
@@ -238,7 +319,7 @@ class Side:
                 for name, values in (row.get("columns") or {}).items():
                     if name not in result.PropertiesList:
                         result.addProperty("App::PropertyFloatList", name, "Fission180", "per node")
-                    setattr(result, name, values)
+                    setattr(result, name, values if isinstance(values, list) else values.tolist())
                     yield
                 result.addProperty("App::PropertyString", sim.CASE_PROP, "Fission180", "result set")
                 setattr(result, sim.CASE_PROP, row["case"])
@@ -366,47 +447,34 @@ class _Modes(Side):
         top = float(np.sqrt((shape * shape).sum(axis=1)).max()) if len(shape) else 0.0
         return shape / top if top > 0 else shape
 
-    def slices(self):
-        job, sim, kind = self.job, _sim(), self.kind
-        yield from self.result_objects(
-            [
-                {
-                    "case": rules.mode_id(row["number"]),
-                    "label": rules.mode_label(kind, row),
-                    "vectors": row["shape"],
-                }
-                for row in self.sets
-            ]
-        )
-        by_case, rows = {}, []
+    def gather(self):
+        kind = self.kind
+        case = self.job._cases[self.job._case_index]
+        sets, by_case, rows = [], {}, []
         for row in self.sets:
-            shape = row["shape"]
+            shape, key = row["shape"], rules.mode_id(row["number"], case)
             sizes = (shape * shape).sum(axis=1) ** 0.5
-            by_case[rules.mode_id(row["number"])] = {
+            label = rules.mode_label(kind, row)
+            sets.append({"case": key, "label": label, "vectors": shape})
+            by_case[key] = {
                 "stats": shape_stats(self, shape),
                 "bodies": self.body_rows(lambda at, v=sizes: {"mode_max": float(v[at].max())}),
             }
-            rows.append({k: v for k, v in row.items() if k != "shape"})
+            rows.append({k: v for k, v in row.items() if k not in ("shape", "stress")})
             yield
-        first = rules.mode_id(rules.first_mode(rows))
-        done = self.summary({"modes": rows, "notes": list(job.notes), **self.words(rows)})
-        done.update(by_case[first])
-        done["by_case"] = by_case
-        done["cases"] = {rules.mode_id(r["number"]): rules.mode_label(kind, r) for r in rows}
-        data = sim.study_data(job.study)
-        if data.pop("shown_mode", None) is not None:
-            sim._save(job.study, sim.STUDY_PROP, data)  # (the first mode again)
-        sim._save(job.study, sim.RESULT_PROP, done)
-        job.summary = sim.summary(job.study)
-        log(
-            "simulation %s solved: %d nodes, %s"
-            % (
-                job.study.Label,
-                done["mesh"]["nodes"],
-                ", ".join(rules.mode_label(kind, r) for r in rows[:12]) or "no modes",
-            )
-        )
-        job.keep_run()
+        labels = {rules.mode_id(r["number"], case): rules.mode_label(kind, r) for r in rows}
+        self.part = {
+            "sets": sets,
+            "by_case": by_case,
+            "labels": labels,
+            "shown": rules.mode_id(rules.first_mode(rows), case),
+            "load": {"modes": rows, **self.words(rows)},
+            "judged": self.judged(),
+            "said": ", ".join(list(labels.values())[:12]) or "no modes",
+        }
+
+    def judged(self):
+        return None
 
     def words(self, rows):
         """What the modes mean and what else the summary keeps."""
@@ -423,6 +491,8 @@ class Modal(_Modes):
         self.preload = bool(opts["preload"])
         self.low, self.high = opts["frequency_min"], opts["frequency_max"]
         self.solving = self.asked
+        # (how much each shape bends where: for adaptive refinement)
+        self.stresses = core.adaptive_plan(opts["adaptive"]) is not None
         self.masses = []  # [(label, tonnes, place, [nodes], [weights])] of the point masses
         self.deck = None
 
@@ -491,7 +561,7 @@ class Modal(_Modes):
                 held = sio._boundary(still, extra)
                 if held:
                     f.write("\n".join(held) + "\n")
-            f.write("*NODE FILE\nU\n*END STEP\n")
+            f.write("*NODE FILE\nU\n%s*END STEP\n" % ("*EL FILE\nS\n" if self.stresses else ""))
 
         extra["write_steps"] = steps
         sio.write_input(path, plain, materials, [], None, extra, self.job._cancelled_check)
@@ -546,6 +616,7 @@ class Modal(_Modes):
         found = rules.frequency_rows(text)
         masses, total = rules.effective_masses(text)
         shapes = self.read_shapes(len(found))
+        stresses = self.read_stresses(len(found)) if self.stresses else [None] * len(found)
         plain = self.job._plain
         at = {n: k for k, n in enumerate(self.node_ids)}
         points = np.array([plain.nodes[n] for n in self.node_ids], dtype=float).reshape(-1, 3)
@@ -554,7 +625,7 @@ class Modal(_Modes):
         )
         pieces = rules.pieces_of(table, len(points))
         rows = []
-        for row, shape in zip(found, shapes):
+        for row, shape, stress in zip(found, shapes, stresses):
             shape = self.normal(shape)
             rows.append(
                 {
@@ -564,6 +635,7 @@ class Modal(_Modes):
                     "buckled": row["hz"] < 0,
                     "mass": rules.participation(masses, total, row["mode"]),
                     "shape": shape,
+                    "stress": stress,
                 }
             )
         for row in rows:
@@ -588,7 +660,8 @@ class Modal(_Modes):
         self.sets = rows
         return True
 
-    def slices(self):
+    def gather(self):
+        self.part = None
         if not self.take():
             return
         if not self.sets:
@@ -598,7 +671,18 @@ class Modal(_Modes):
                 if self.low or self.high
                 else rules.NO_MODES
             )
-        yield from super().slices()
+        yield from super().gather()
+
+    def begin(self):
+        super().begin()
+        self.solving = self.asked = rules.mode_count("modal", _sim().settings(self.job.study))
+
+    def judged(self):
+        """The first vibration's frequency, and where the part bends the most in it."""
+        real = [r for r in self.sets if not r["rigid"] and not r["buckled"]]
+        if not real or not self.stresses:
+            return None
+        return real[0]["hz"], dict(zip(self.node_ids, real[0]["stress"].tolist()))
 
     def words(self, rows):
         return {
@@ -729,10 +813,14 @@ class Buckling(_Modes):
         ]
         self.ready = True
 
-    def slices(self):
+    def gather(self):
         if not self.sets:
             raise SimulationError(rules.NO_MODES)
-        yield from super().slices()
+        yield from super().gather()
+
+    def begin(self):
+        super().begin()
+        self.phase, self.scale, self.scan, self.reverse, self.yields = "static", None, None, None, None
 
     def words(self, rows):
         words = rules.buckling_sentences(rows, self.reverse, self.stress, self.yields)
@@ -758,6 +846,7 @@ class Heat(Side):
         self.rows = []  # what each thermal load gives (simulation_studies_core.heat_balance)
         self.temps = self.flux = self.slope = None  # °C, kW/m2, °C/mm per node of node_ids
         self.at = {}  # node -> its row
+        self.kept = {}  # Thermal Stress: {load case: the above}
         self.unsure = False  # (glue across a gap at a kept temperature: its heat is not known)
 
     def contact_pairs(self, pairs):
@@ -784,7 +873,7 @@ class Heat(Side):
             "Face%d" % k for k, solids in sim._face_solids(model).items() if len(solids) == 1
         }
         references = []
-        for item in sim.items(study, "load"):
+        for item in sim.items(study, "load", job._cases[job._case_index]):
             if item.Suppressed or not sim.is_thermal(item):
                 continue
             data = sim.item_data(item)
@@ -1118,37 +1207,42 @@ class Heat(Side):
         heat["ok"] = heat["ok"] or self.unsure
         return heat
 
-    def slices(self):
+    def begin(self):
+        super().begin()
+        self.phase = "heat"
+
+    def gather(self):
         """The results of a Thermal study."""
-        job, sim = self.job, _sim()
-        yield from self.result_objects(
-            [
-                {
-                    "case": sim.FIRST_CASE,
-                    "label": "",
-                    "columns": {
-                        sim.HEAT_PROPS[key]: values.tolist()
-                        for key, values in self._columns().items()
-                    },
+        case, stats = self.job._cases[self.job._case_index], self._stats()
+        columns = {_sim().HEAT_PROPS[key]: values for key, values in self._columns().items()}
+        load = {"heat": self._balance()}
+        self.part = {
+            "sets": [{"case": case, "label": "", "columns": columns}],
+            "by_case": {
+                case: {
+                    "stats": stats,
+                    "bodies": self._with_conductivity(self.body_rows(self._body_row)),
                 }
-            ]
-        )
-        done = self.summary(
-            {
-                "stats": self._stats(),
-                "bodies": self._with_conductivity(self.body_rows(self._body_row)),
-                "heat": self._balance(),
-                "notes": list(job.notes),
-            }
-        )
+            },
+            "labels": {case: ""},
+            "shown": case,
+            "load": load,
+            "judged": self.judged(stats),
+            "said": " ".join(rules.heat_sentences(dict(load, stats=stats, type=self.kind))),
+        }
         yield
-        sim._save(job.study, sim.RESULT_PROP, done)
-        job.summary = sim.summary(job.study)
-        log(
-            "simulation %s solved: %d nodes. %s"
-            % (job.study.Label, done["mesh"]["nodes"], " ".join(rules.heat_sentences(done)))
-        )
-        job.keep_run()
+
+    def judged(self, stats):
+        """What adaptive refinement watches: the range of the temperatures, or the heat flux."""
+        chosen = _sim().settings(self.job.study)["adaptive"]["result"]
+        key = rules.adaptive_result(self.kind, chosen)
+        if key == "heat_flux":
+            values = (self.flux * self.flux).sum(axis=1) ** 0.5
+            value = stats[key]["max"]
+        else:
+            values = self.temps
+            value = stats["temperature"]["max"] - stats["temperature"]["min"]
+        return value, dict(zip(self.node_ids, values.tolist()))
 
     # -- Thermal Stress: the static solve with the temperatures
     def goes_on(self):
@@ -1186,9 +1280,19 @@ class Heat(Side):
         rows = [self.at[n] for n in node_ids]
         return {sim.HEAT_PROPS[key]: values[rows] for key, values in self._columns().items()}
 
+    def static_done(self):
+        """What finish() needs of this load case, once they are all solved."""
+        job = self.job
+        case = job._cases[job._case_index]
+        self.kept[case] = (self.at, self.temps, self.flux, self.slope, self.rows, self.unsure)
+        return False
+
     def finish(self, done, rows, arrays):
         import numpy as np
 
+        self.at, self.temps, self.flux, self.slope, self.rows, self.unsure = self.kept[
+            self.job.finishing
+        ]
         done["type"] = self.kind
         done["stats"].update(self._stats())
         done["heat"] = self._balance()
@@ -1242,7 +1346,7 @@ def checks(study, case, touching, summary):
     elif kind == "buckling" and summary["bodies"] and not pushed and not on_mass:
         out.append(("error", rules.BUCKLING_NEEDS_LOADS))
     if kind in rules.HEAT_STUDIES and summary["bodies"]:
-        out += _heat_checks(study, kind, touching)
+        out += _heat_checks(study, kind, touching, case)
     if kind == "buckling" or opts["preload"]:
         out += [("warning", rules.ROUND_PRESSURE % label) for label in _on_round(study, case)]
     if kind in rules.MODE_STUDIES:
@@ -1259,17 +1363,20 @@ def checks(study, case, touching, summary):
     return out
 
 
-def _heat_checks(study, kind, touching):
+def _heat_checks(study, kind, touching, case):
     """What a thermal study's loads leave open: every part that is not joined to the others needs
     something that sets how hot it gets."""
     sim = _sim()
-    active = [i for i in sim.items(study, "load") if not i.Suppressed and sim.is_thermal(i)]
+    active = [i for i in sim.items(study, "load", case) if not i.Suppressed and sim.is_thermal(i)]
     kinds = {i.Name: sim.item_data(i)["kind"] for i in active}
     settles = ("applied_temperature", "convection", "radiation")
     title = core.study_type_title(kind)
     settings = sim.settings(study)
     if time_core.over_time(kind, settings):
-        return _over_time_checks(study, active, kinds, settings)
+        out = _over_time_checks(study, active, kinds, settings)
+        if core.adaptive_plan(settings["adaptive"]) is not None:
+            out.append(("warning", rules.no_adaptive(kind, True)))
+        return out
     if not any(k in settles for k in kinds.values()):
         return [("error", rules.NO_THERMAL_LOADS % title)]
     out = []

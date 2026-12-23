@@ -130,15 +130,17 @@ def _shown(study, args):
     sim, rules = _sim(), _rules()
     title = _core().study_type_title(_type(study))
     if rules.has_modes(_type(study)):
-        if args.get("load_case"):
-            raise UserError("A %s study has modes, not load cases: give mode." % title)
+        own = _case(study, args.get("load_case"))
+        found = [c for c in sim.solved_cases(study) if rules.load_case_of(c) == own]
+        if not found:
+            _case_solved(study, own)
         if args.get("mode") is None:
-            return sim.shown_case(study)
-        case = rules.mode_id(int(args["mode"]))
-        if case not in sim.solved_cases(study):
+            return sim.shown_case(study, own)
+        case = rules.mode_id(int(args["mode"]), own)
+        if case not in found:
             raise UserError(
                 "%s has no mode %d: it has %d (study_settings modes finds more)."
-                % (study.Label, int(args["mode"]), len(sim.solved_cases(study)))
+                % (study.Label, int(args["mode"]), len(found))
             )
         return case
     if args.get("mode") is not None:
@@ -447,8 +449,11 @@ def _settings_fit(study, args):
                     title,
                 )
             )
-    if args.get("adaptive_refinement", "none") != "none" and rules.no_adaptive(kind):
-        raise UserError(rules.no_adaptive(kind))
+    if args.get("adaptive_refinement", "none") != "none":
+        timed = args.get("heat_over_time", _sim().settings(study)["over_time"]) is not False
+        why = rules.no_adaptive(kind, kind == "thermal" and timed)
+        if why:
+            raise UserError(why)
     if args.get("remove_rigid_body_modes") and rules.no_rigid(kind):
         raise UserError(rules.no_rigid(kind))
     if args.get("gravity") and kind == "thermal":
@@ -584,8 +589,6 @@ def load_case(ctx, args):
     sim = _sim()
     study = _study(ctx, args.get("study"))
     action_name = args["action"]
-    if action_name in ("new", "clone") and _type(study) != "static_stress":
-        raise UserError(_rules().ONLY_STATIC_CASES)
     if action_name == "list":
         rows = _cases_rows(study)
         return json_result(
@@ -973,15 +976,7 @@ def study_results(ctx, args):
         out["solve_seconds"] = round(float(summary["seconds"]), 1)
     adaptive = summary.get("adaptive")
     if adaptive and adaptive.get("passes"):
-        tolerance = None  # (the Convergence Plot's own rule: convergence_data)
-        try:
-            plan = core.adaptive_plan(sim.settings(study).get("adaptive"))
-            tolerance = plan[1] if plan is not None else None
-        except Exception:
-            tolerance = None
-        plot = rcore.convergence(adaptive, tolerance)
-        if plot is not None:
-            out["convergence"] = plot
+        out["convergence"] = _convergence(study, adaptive)
     text = " ".join([verdict] + _results_module().said(study, case))
     if case == sim.active_case(study) and not out["out_of_date"]:
         out["worth"], said = _worth(study, summary, target)
@@ -989,6 +984,15 @@ def study_results(ctx, args):
     if out["out_of_date"]:
         text = "OUT OF DATE (the design or the study changed since the solve: solve again). " + text
     return json_result(out, text)
+
+
+def _convergence(study, adaptive):
+    """The Convergence Plot's numbers of a study solved with adaptive refinement."""
+    try:
+        plan = _core().adaptive_plan(_sim().settings(study).get("adaptive"))
+    except Exception:
+        plan = None
+    return _results_core().convergence(adaptive, plan[1] if plan is not None else None)
 
 
 def _heat(heat):
@@ -1049,6 +1053,12 @@ def _type_results(study, case, summary, results, reaches=None):
         if reaches is not None:
             out["reaches"], said = _reached(study, rules.load_case_of(case), float(reaches))
             out["verdict"] += " " + said
+    if len(sim.load_cases(study)) > 1:
+        out["load_case"] = sim.case_label(study, rules.load_case_of(case))
+        out["load_cases"] = [c["label"] for c in sim.load_cases(study)]
+    adaptive = summary.get("adaptive")
+    if adaptive:
+        out["convergence"] = _convergence(study, adaptive)
     out.update(
         results=results,
         bodies=summary.get("bodies", {}),
@@ -1122,7 +1132,7 @@ def _case_solved(study, case):
     """A load case made after the solve has no results: said, instead of another case's."""
     sim = _sim()
     solved = sim.solved_cases(study)
-    if case not in solved:
+    if case not in solved and case not in [_rules().load_case_of(c) for c in solved]:
         raise UserError(
             "Load case %s of %s has not been solved: call solve_study%s."
             % (

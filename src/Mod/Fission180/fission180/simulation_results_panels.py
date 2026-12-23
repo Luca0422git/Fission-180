@@ -1485,14 +1485,15 @@ class DetailsDialog(QtWidgets.QDialog):
         self._fill_table(self.modes, rows[0], rows[1:], 10)
         shown = simulation.shown_case(study)
         for r, row in enumerate(done.get("modes") or []):
-            if rules.mode_id(row["number"]) == shown:
+            if rules.mode_id(row["number"], rules.load_case_of(shown)) == shown:
                 self.modes.selectRow(r)
 
     def _mode_clicked(self, row, _column):
         try:
             item = self.modes.item(row, 0)
             if item is not None:
-                self.session.set_case(rules.mode_id(int(item.text())))
+                case = rules.load_case_of(simulation.shown_case(self.session.study))
+                self.session.set_case(rules.mode_id(int(item.text()), case))
                 self.fill()
         except Exception as exc:
             warn("Results Details: %s" % exc)
@@ -2490,8 +2491,8 @@ class ConvergenceDialog(QtWidgets.QDialog):
         box.addWidget(heading)
         unit = data.get("unit") or ""
         axis = QtWidgets.QLabel(
-            "%s: the %s value in the part%s, at each solve of the adaptive mesh refinement"
-            % (data["title"], data["extreme"], " (%s)" % unit if unit else "")
+            "%s: %s%s, at each solve of the adaptive mesh refinement"
+            % (data["title"], data["said"], " (%s)" % unit if unit else "")
         )
         axis.setObjectName("Fission180SimConvergenceAxis")
         axis.setWordWrap(True)
@@ -2510,7 +2511,7 @@ class ConvergenceDialog(QtWidgets.QDialog):
             ]
         )
         self.table.horizontalHeaderItem(3).setToolTip(
-            "%s: the %s value in the part" % (data["title"], data["extreme"])
+            "%s: %s" % (data["title"], data["said"])
         )
         self.table.verticalHeader().setVisible(False)
         self.table.setEditTriggers(QtWidgets.QAbstractItemView.NoEditTriggers)
@@ -2882,7 +2883,11 @@ def write(
                 if rules.is_moment(shown):  # (the curve shows the others)
                     solved = [shown]
                 elif rules.has_modes(results_data.kind_of(study)):
-                    solved = [c for c in solved if c != shown][: MODES_PICTURED - 1]
+                    solved = [
+                        c
+                        for c in solved
+                        if c != shown and rules.load_case_of(c) == rules.load_case_of(shown)
+                    ][: MODES_PICTURED - 1]
                     solved = [shown] + solved
                 if solved and shown not in solved:  # (made after the solve)
                     shown = solved[0]

@@ -58,11 +58,6 @@ def mode_count(kind, opts):
 
 # -- what a type offers ----------------------------------------------------------------------------
 # What the menus, the dialogs and the AI connector refuse for a type, with the reason.
-ONLY_STATIC_CASES = (
-    "Load cases are for Static Stress studies. Clone the study to compare other loads."
-)
-
-
 THERMAL_LOADS_FOR = (
     "Thermal loads are for a Thermal or a Thermal Stress study (New Simulation Study)."
 )
@@ -155,19 +150,46 @@ def contact_note(kind):
     return ""
 
 
-def no_adaptive(kind):
-    """Why a study of this type has no adaptive mesh refinement ("" when it has)."""
-    if kind in HEAT_STUDIES:
+def no_adaptive(kind, over_time=False):
+    """Why a study of this type has no adaptive mesh refinement ("" when it has). over_time: its
+    Heat over Time is on."""
+    if kind == "buckling":
         return (
-            "Adaptive refinement is for Static Stress studies. Make the Average Element Size smaller "
-            "and compare the results."
+            "Adaptive refinement is not for Structural Buckling studies. Make the Average Element Size "
+            "smaller and compare the load factors."
         )
-    if kind in MODE_STUDIES:
+    if over_time:
         return (
-            "Adaptive refinement follows a stress or a displacement, and a mode has none (only a "
-            "shape). Make the Average Element Size smaller and compare the modes."
+            "Adaptive refinement is left out with Heat over Time, which already solves many times. "
+            "Refine the steady study first, or make the Average Element Size smaller."
         )
     return ""
+
+
+# What adaptive refinement can watch in each type: (key, name); the first is its own choice
+_STRESSES = (
+    ("von_mises", "Von Mises Stress"),
+    ("displacement", "Displacement"),
+    ("principal_1", "1st Principal Stress"),
+    ("principal_3", "3rd Principal Stress"),
+)
+_HEAT = (("temperature", "Temperature (hottest less coldest)"), ("heat_flux", "Heat Flux"))
+ADAPTIVE_RESULTS = {
+    "modal": (("frequency", "Lowest Frequency"),),
+    "thermal": _HEAT,
+    "thermal_stress": _STRESSES + _HEAT[1:],
+}
+
+
+def adaptive_results(kind):
+    return ADAPTIVE_RESULTS.get(kind, _STRESSES)
+
+
+def adaptive_result(kind, chosen):
+    """What a study's refinement watches: the setting, or the type's own when it has no such
+    result."""
+    known = [key for key, _name in adaptive_results(kind)]
+    return chosen if chosen in known else known[0]
 
 
 def uses_loads(kind, opts):

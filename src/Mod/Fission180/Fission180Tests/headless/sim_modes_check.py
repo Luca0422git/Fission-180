@@ -368,11 +368,6 @@ def a_study_lives(doc):
         bad("clone: %s" % sim.study_data(copy))
     if sim.summary(copy):
         bad("clone: it has results")
-    try:
-        sim.add_load_case(bar.study)
-        bad("a load case was added to a modal study")
-    except sim.SimulationError:
-        pass
     label = sim.case_label(bar.study, "m2")
     path = os.path.join(tempfile.mkdtemp(prefix="modes_"), "modes.FCStd")
     doc.saveAs(path)

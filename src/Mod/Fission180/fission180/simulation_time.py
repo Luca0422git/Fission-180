@@ -9,7 +9,6 @@ Every moment is a result set of its own ("t5") on the mesh they share; the first
 import os
 import time
 
-from . import log
 from . import simulation_core as core
 from . import simulation_extras_core as xcore
 from . import simulation_io as sio
@@ -197,29 +196,21 @@ class HeatOverTime(studies.Heat):
         """The moment that columns and stats are asked for."""
         self.temps, self.flux, self.slope = self.fields[k], self.fluxes[k], self.slopes[k]
 
-    def slices(self):
-        job, sim = self.job, studies._sim()
-        case = job._cases[job._case_index]
-        ids = [rules.moment_id(k, case) for k in range(len(self.times))]
+    def begin(self):
+        super().begin()
+        self.solves, self.limits = [], None
+
+    def gather(self):
+        case = self.job._cases[self.job._case_index]
         rows = [{"number": k, "seconds": t} for k, t in enumerate(self.times)]
-        sets = []
+        ids = [rules.moment_id(k, case) for k in range(len(rows))]
+        names = studies._sim().HEAT_PROPS
+        sets, by_case, spans = [], {}, {}
         for k, row in enumerate(rows):
             self._choose(k)
-            sets.append(
-                {
-                    "case": ids[k],
-                    "label": time_core.moment_label(row),
-                    "columns": {
-                        sim.HEAT_PROPS[key]: values.tolist()
-                        for key, values in self._columns().items()
-                    },
-                }
-            )
-            yield
-        yield from self.result_objects(sets)
-        by_case, spans = {}, {}
-        for k, row in enumerate(rows):
-            self._choose(k)
+            label = time_core.moment_label(row)
+            columns = {names[key]: values for key, values in self._columns().items()}
+            sets.append({"case": ids[k], "label": label, "columns": columns})
             stats = self._stats()
             row.update(
                 min=stats["temperature"]["min"],
@@ -237,33 +228,20 @@ class HeatOverTime(studies.Heat):
             }
             yield
         self._notes(spans["temperature"])
-        done = self.summary(
-            {
-                "moments": rows,
-                "spans": {key: list(span) for key, span in spans.items()},
-                "settling": time_core.settling(self.times, self.fields),
-                "notes": list(job.notes),
-                "by_case": by_case,
-                "cases": {i: time_core.moment_label(row) for i, row in zip(ids, rows)},
-            }
-        )
-        done.update({k: v for k, v in by_case[ids[-1]].items() if k != "moment"})
-        yield
-        data = sim.study_data(job.study)
-        if data.pop("shown_mode", None) is not None:
-            sim._save(job.study, sim.STUDY_PROP, data)  # (the last moment)
-        sim._save(job.study, sim.RESULT_PROP, done)
-        job.summary = sim.summary(job.study)
-        log(
-            "simulation %s solved: %d nodes, %d moments. %s"
-            % (
-                job.study.Label,
-                done["mesh"]["nodes"],
-                len(rows),
-                " ".join(time_core.sentences(job.summary)),
-            )
-        )
-        job.keep_run()
+        load = {
+            "moments": rows,
+            "spans": {key: list(span) for key, span in spans.items()},
+            "settling": time_core.settling(self.times, self.fields),
+        }
+        self.part = {
+            "sets": sets,
+            "by_case": by_case,
+            "labels": {i: time_core.moment_label(row) for i, row in zip(ids, rows)},
+            "shown": ids[-1],
+            "load": load,
+            "judged": None,
+            "said": " ".join(time_core.sentences(dict(load, **by_case[ids[-1]]))),
+        }
 
     def _heat_at(self, k):
         """What each load gives at a moment, and what of it stays in the model."""

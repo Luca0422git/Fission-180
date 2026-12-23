@@ -118,6 +118,8 @@ ADAPTIVE_LEVELS = {
     "high": (6, 2.0, 15.0),
 }
 ADAPTIVE_RESULTS = ("von_mises", "displacement", "principal_1", "principal_3")
+# (what the other study types can watch: simulation_studies_core.adaptive_results)
+ADAPTIVE_RESULTS += ("temperature", "heat_flux", "frequency")
 
 MESH_ORDERS = ("parabolic", "linear")
 SAFETY_BASES = ("yield", "ultimate")

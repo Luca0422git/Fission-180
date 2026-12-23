@@ -245,12 +245,12 @@ def active_case(study):
     return chosen if chosen in ids else ids[0]
 
 
-def shown_case(study):
+def shown_case(study, active=None):
     """The id of the result set shown: a mode (the one chosen last, else the first that is a
     vibration) or a moment (else the last) of a study whose results are such, the active load
-    case of every other."""
+    case of every other. active: of this load case instead of the active one."""
     done = bodies.load_meta(study, RESULT_PROP)
-    active = active_case(study)
+    active = active or active_case(study)
     found = [i for i in _solved_sets(study, done) if rules.load_case_of(i) == active]
     if not found:
         return active
@@ -350,8 +350,6 @@ def set_active_case(study, case):
 def add_load_case(study, label=None, copy_from=None):
     """A new load case (Fusion: New Load Case; with `copy_from`, a case's id, its copy with
     the same constraints and loads: Clone Load Case), made active. Returns its id."""
-    if study_data(study)["type"] != rules.STATIC:
-        raise SimulationError(rules.ONLY_STATIC_CASES)
     cases = load_cases(study)
     labels = [c["label"] for c in cases]
     new_id = str(max(int(c["id"]) if c["id"].isdigit() else 0 for c in cases) + 1)
@@ -390,6 +388,7 @@ def add_load_case(study, label=None, copy_from=None):
             obj.Label = "%s %d" % (title, _label_number(_all_item_labels(doc, obj), title))
             obj.Suppressed = bool(item.Suppressed)
             _save(obj, ITEM_PROP, d)
+            _copy_direction(item, obj)
             _clean(obj)
     _clean(study)
     return new_id
@@ -4024,12 +4023,10 @@ def _size_fields(study, model, owners, subs, global_size, view=None):
     return ["// Fission 180: local mesh controls"] + lines + [""]
 
 
-def _write_size_view(path, mesh, result, key, portion):
+def _write_size_view(path, mesh, by_node, portion):
     """A Gmsh view (.pos) of the element sizes for the next adaptive pass: every element of
     this mesh with its size at its corners, halved on the `portion` % of the elements where
-    the result `key` changes the most across the element."""
-    values = Results(result)
-    by_node = dict(zip(values.node_ids, values.values(key)))
+    the result ({node: value}) changes the most across the element."""
     nodes = mesh.Nodes
     elements = []
     for e in mesh.Volumes:
@@ -4336,6 +4333,7 @@ class Job:
         self._cases = [c["id"] for c in load_cases(study)] if not mesh_only else [FIRST_CASE]
         self._case_index = 0
         self._case_results = {}
+        self.finishing = None  # the load case whose summary is being made (_results_finish_all)
         self._side = None  # where the study's type parts from Static Stress (simulation_studies)
         self.turns = []  # (seconds, stage) of the longest turns on the caller's thread
         self.slice_step = None  # where the work cut into turns is (tests stop it there)
@@ -5215,15 +5213,22 @@ class Job:
         self._case_bolts[case] = dict(self._bolts_now or {})
         self.slice_step = "results: finish"
         yield
-        if self._case_index + 1 < len(self._cases):
-            # the next load case on the same mesh
-            self._case_index += 1
-            self.stage = "input"
-            self.message = "Writing the solver input of %s" % case_label(
-                self.study, self._cases[self._case_index]
-            )
+        if self.next_case():
+            if self._side is not None:
+                self._side.begin()
             return
         self._results_finish_all()
+
+    def next_case(self):
+        """The next load case on the same mesh: False when they are all solved."""
+        if self._case_index + 1 >= len(self._cases):
+            return False
+        self._case_index += 1
+        self.stage = "input"
+        self.message = "Writing the solver input of %s" % case_label(
+            self.study, self._cases[self._case_index]
+        )
+        return True
 
     def _reactions_now(self):
         """{constraint label: {"x", "y", "z", "total"}} from the solver's printed forces."""
@@ -5317,21 +5322,18 @@ class Job:
         many = len(self._cases) > 1
         for case in self._cases:
             self.check_held(case, self._case_results[case][2])
-        plan = None
-        if self._side is None:  # (adaptive refinement is for Static Stress)
-            plan = core.adaptive_plan(settings(self.study)["adaptive"])
+        plan = core.adaptive_plan(settings(self.study)["adaptive"])
         judged = active_case(self.study)
         if judged not in self._case_results:
             judged = self._cases[0]
         if plan is not None and self._adapt(self._case_results[judged][0], plan):
-            # (another pass, on a mesh refined where the result changes the most)
-            self._case_index, self._case_results = 0, {}
-            return
+            return  # (another pass, on a mesh refined where the result changes the most)
         _close_open_transaction(self.doc)
         self.timings["results"] = self.timings.get("results", 0.0) + time.time() - t
         per_case = {}
         for case in self._cases:
             result, reactions, arrays = self._case_results[case]
+            self.finishing = case
             per_case[case] = _finish(
                 self.study,
                 result,
@@ -5359,10 +5361,19 @@ class Job:
         mesh made finer where the result changes the most across an element, False when it
         is done (the change of the result's extreme between two passes is within the
         tolerance, or the passes are used up)."""
-        passes, tolerance, portion = plan
-        key = settings(self.study)["adaptive"]["result"]
-        values = Results(result).values(key)
+        kind, opts = study_data(self.study)["type"], settings(self.study)
+        key = rules.adaptive_result(kind, opts["adaptive"]["result"])
+        found = Results(result)
+        values = found.values(key)
         extreme = min(values) if key == "principal_3" else max(values)
+        return self.refine(extreme, dict(zip(found.node_ids, values)), plan)
+
+    def refine(self, extreme, by_node, plan):
+        """One pass of the refinement (_adapt): extreme: the value watched; by_node: the result
+        whose change across an element says where to make them smaller."""
+        passes, tolerance, portion = plan
+        kind, opts = study_data(self.study)["type"], settings(self.study)
+        key = rules.adaptive_result(kind, opts["adaptive"]["result"])
         mesh = self._mesh.FemMesh
         self.passes.append(
             {"nodes": mesh.NodeCount, "elements": mesh.VolumeCount, "value": extreme}
@@ -5376,7 +5387,9 @@ class Job:
                 "Adaptive mesh refinement: %d solves, %s %s (%s)."
                 % (
                     len(self.passes),
-                    core.result_title(key),
+                    dict(rules.adaptive_results(kind))[key]
+                    if kind != rules.STATIC
+                    else core.result_title(key),
                     " -> ".join(core.fmt(p["value"]) for p in self.passes),
                     (
                         "converged within %s %%" % core.fmt(tolerance)
@@ -5389,12 +5402,14 @@ class Job:
             return False
         t = time.time()
         path = os.path.join(self.work, "sizes%d.pos" % len(self.passes))
-        _write_size_view(path, mesh, result, key, portion)
+        _write_size_view(path, mesh, by_node, portion)
         self.timings["refine"] = self.timings.get("refine", 0.0) + time.time() - t
         if self._previous_run is not None:
             _remove_objects(self.doc, list(reversed(_run_members(self._previous_run))))
         self._previous_run, self._analysis = self._analysis, None
         self._pos = os.path.basename(path)
+        self._case_index, self._case_results = 0, {}
+        self._side = studies_side.side_of(self)
         self.stage = "model"
         self.message = "Refining the mesh (solve %d of up to %d)" % (len(self.passes) + 1, passes)
         return False if self._cancel else True
@@ -5843,6 +5858,8 @@ def result_object(study, case=None):
     if not found:
         return None
     case = case or shown_case(study)
+    if not rules.is_set(case):  # (a load case of modes or moments: the one shown of it)
+        case = shown_case(study, case)
     for obj in found:
         if getattr(obj, CASE_PROP, FIRST_CASE) == case:
             return obj
@@ -5919,6 +5936,8 @@ def summary(study, case=None):
     if not per_case:
         return done
     case = case or shown_case(study)
+    if case not in per_case and not rules.is_set(case):  # (a load case of modes or moments)
+        case = shown_case(study, case)
     if case not in per_case:
         case = rules.set_order(per_case)[0]
     out = {k: v for k, v in done.items() if k not in ("by_case", "by_load")}
@@ -6192,7 +6211,9 @@ def _finish(
         "results_kept": bool(data["settings"]["keep_results"]),
         "adaptive": (
             {
-                "result": data["settings"]["adaptive"]["result"],
+                "result": rules.adaptive_result(
+                    data["type"], data["settings"]["adaptive"]["result"]
+                ),
                 "passes": list(job.passes),
             }
             if job.passes

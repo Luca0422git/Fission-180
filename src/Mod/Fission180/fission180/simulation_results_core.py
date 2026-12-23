@@ -1576,6 +1576,17 @@ def convergence(adaptive, tolerance=None, unit=None):
     is_known = is_result(key)
     if unit is None or not is_known or not unit_ok(key, unit):
         unit = base_unit(key) if is_known else ""
+    shown = (lambda v: convert(v, unit)) if unit else (lambda v: v)  # noqa: E731
+    title = result_name(key) if is_known else str(key)
+    extreme = "lowest" if key == "principal_3" else "highest"
+    said = "the %s value in the part" % extreme
+    if key == "temperature":  # (a difference: hottest less coldest)
+        extreme, said = "range", "the hottest less the coldest place of the part"
+        shown = lambda v: None if v is None else v * _PER_BASE.get(unit, 1.0)  # noqa: E731
+    elif key == "frequency":
+        title, extreme, unit = "Frequency", "lowest", "Hz"
+        said = "the lowest vibration of the part"
+        shown = lambda v: v  # noqa: E731
     solves = []
     previous = None
     for number, step in enumerate(passes, 1):
@@ -1586,7 +1597,7 @@ def convergence(adaptive, tolerance=None, unit=None):
                 "solve": number,
                 "nodes": int(step.get("nodes") or 0),
                 "elements": int(step.get("elements") or 0),
-                "value": convert(value, unit) if unit else value,
+                "value": shown(value),
                 "change": change_pct(previous, value),
             }
         )
@@ -1612,8 +1623,9 @@ def convergence(adaptive, tolerance=None, unit=None):
         )
     return {
         "result": key,
-        "title": result_name(key) if is_known else str(key),
-        "extreme": "lowest" if key == "principal_3" else "highest",
+        "title": title,
+        "extreme": extreme,
+        "said": said,
         "unit": unit,
         "solves": solves,
         "tolerance": None if tolerance is None else float(tolerance),

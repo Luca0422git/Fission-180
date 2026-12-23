@@ -449,9 +449,20 @@ as long as thick, 0.9 % at 40 times and 0.4 % at 80 times. What Static Stress so
 holes, fillets and tubes at three mesh sizes in all five types, 180 of 180 (`sim_shapes_check.py`, by hand: half an hour);
 in 11 of the 36 meshes curved elements that turned inside out were made straight first. In the window: `sim_study_types.py`, `simres_study_types.py`.
 
+### Load cases and mesh refinement
+
+(track/e2-simulation, 2026-12-23.) Every type has **load cases** as Static Stress has: solved one after the other on the same
+mesh (`Side.begin` / `gather`), each with its own modes, temperatures or moments. The legend lists them
+("Winter, Mode 1: 204.4 Hz"), the report has a part for each. **Adaptive mesh refinement** watches the lowest
+frequency (Modal; finer where that shape is stressed most), the range of the temperatures or the heat flux (Thermal), the
+stresses or the heat flux (Thermal Stress); not in Buckling and not with Heat over Time.
+
+Proof (`headless/sim_cases_check.py`): every case gives, node by node, what the study gives with that case alone, in all five
+ways to solve, and its formula. Refined from a mesh far too coarse: a thin strip's hum 1.57 % off, then 0.76, then 0.74 %.
+
 ### Known gaps
 
-- **Load cases, adaptive refinement, a safety factor** (but in Thermal Stress): refused or greyed with the reason.
+- **Adaptive refinement in Buckling, a safety factor** (but in Thermal Stress): greyed with the reason.
 - **Separation and Rough contacts, a bolt's preload** in Modal and Buckling: contacts that open have no single
   stiffness (the pre-check says so); a bolt counts with its stiffness, a note says that its tightening is left out.
 - **Heat**: over time only in a Thermal study (next section); no radiation from face to face, no resistance in a contact, no value that changes with the

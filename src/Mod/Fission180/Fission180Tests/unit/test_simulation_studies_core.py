@@ -126,11 +126,19 @@ class Types(unittest.TestCase):
         self.assertIn("temperature", rules.result_keys("thermal_stress"))
         self.assertNotIn("temperature", rules.result_keys("static_stress"))
 
+    def test_what_refinement_watches(self):
+        self.assertEqual(rules.adaptive_result("modal", "von_mises"), "frequency")
+        self.assertEqual(rules.adaptive_result("thermal", "von_mises"), "temperature")
+        self.assertEqual(rules.adaptive_result("thermal", "heat_flux"), "heat_flux")
+        self.assertEqual(rules.adaptive_result("thermal_stress", "principal_1"), "principal_1")
+        self.assertEqual(rules.adaptive_result(rules.STATIC, "temperature"), "von_mises")
+        self.assertTrue(rules.no_adaptive("thermal", True))
+
     def test_every_available_type_has_its_words(self):
         for kind, title, available in core.STUDY_TYPES:
             if available and kind != rules.STATIC:
                 self.assertIn(kind, rules.LIMITS_OF, title)
-                self.assertTrue(rules.no_adaptive(kind), title)
+                self.assertEqual(bool(rules.no_adaptive(kind)), kind == "buckling", title)
                 self.assertTrue(rules.next_step(kind, False, False, False), title)
 
 

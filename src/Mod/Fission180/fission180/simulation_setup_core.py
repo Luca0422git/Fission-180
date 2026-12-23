@@ -649,8 +649,6 @@ def menu_for(node):
             entries = [e for e in entries if e != "Delete Load Case"]
         kind = node.get("study_type") or rules.STATIC
         left_out = {e for e, name in _COMMAND_OF.items() if rules.refuses(kind, name)}
-        if kind != rules.STATIC:  # (rules.ONLY_STATIC_CASES)
-            left_out |= {"New Load Case", "Clone Load Case"}
         entries = [e for e in entries if e not in left_out]
         while entries and entries[-1] == "-":
             entries.pop()

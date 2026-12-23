@@ -465,14 +465,6 @@ def _adaptive_built():
         return False
 
 
-ADAPTIVE_RESULT_NAMES = (
-    ("von_mises", "Von Mises Stress"),
-    ("displacement", "Displacement"),
-    ("principal_1", "1st Principal Stress"),
-    ("principal_3", "3rd Principal Stress"),
-)
-
-
 class SettingsForm(QtWidgets.QTabWidget):
     """Fusion's Study Settings tabs (research 2.3): General, Mesh, Adaptive Mesh Refinement,
     Contacts. What Fission 180's mesher or solver cannot do is shown greyed with the reason."""
@@ -647,9 +639,9 @@ class SettingsForm(QtWidgets.QTabWidget):
         form.addRow("Portion of elements to refine", self.portion)
         self.judge = QtWidgets.QComboBox()
         self.judge.setObjectName("Fission180SimAdaptiveResult")
-        for key, label in ADAPTIVE_RESULT_NAMES:
+        for key, label in rules.adaptive_results(self.kind):
             self.judge.addItem(label, key)
-        index = self.judge.findData(adaptive.get("result", "von_mises"))
+        index = self.judge.findData(rules.adaptive_result(self.kind, adaptive.get("result")))
         self.judge.setCurrentIndex(max(index, 0))
         form.addRow("Result to watch", self.judge)
         self._adaptive_changed()

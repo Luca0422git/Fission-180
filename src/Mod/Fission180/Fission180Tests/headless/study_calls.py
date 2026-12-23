@@ -139,12 +139,6 @@ SESSION = [
         "contains": ["Thermal Stress"],
     },
     {
-        "tool": "load_case",
-        "args": {"action": "new"},
-        "expect": "error",
-        "contains": ["Static Stress"],
-    },
-    {
         "tool": "add_load",
         "args": {"kind": "heat_source", "on": END, "magnitude": 5},
         "expect": "error",

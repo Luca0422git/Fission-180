@@ -30,8 +30,9 @@ time you start it, but treat that as a safety net, not a plan.
   [parity/sheet-metal-flat.md](parity/sheet-metal-flat.md) and
   [parity/plastic-2.md](parity/plastic-2.md).
 - **Simulation has Fusion's linear studies only**: Static Stress, Modal Frequencies, Structural
-  Buckling, Thermal and Thermal Stress. The last four have no load cases and no adaptive mesh
-  refinement. Heat is steady (the temperatures after a long time), parts that touch pass it freely, and
+  Buckling, Thermal and Thermal Stress. Structural Buckling has no adaptive mesh refinement. A
+  Thermal study finds the temperatures after a long time, or over time (Study Settings > Heat over Time)
+  under loads that stay the same; the stress over time is not worked out. Parts that touch pass it freely, and
   faces that glow (Radiation) do it to their surroundings, not to each other. A buckling factor is that
   of a perfectly straight part: real ones give way earlier, so 3 or more is a usual margin. Many modes
   (50 and more) of a small part take minutes.

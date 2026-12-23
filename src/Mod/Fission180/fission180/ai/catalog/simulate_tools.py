@@ -551,7 +551,8 @@ define(
     "design file (on; off keeps only the numbers, the file stays small); adaptive_refinement "
     "(Fusion's Adaptive Mesh Refinement, none by default): solve, refine where the stress "
     "changes the most, solve again until the peak von Mises stress changes by less than "
-    "10 / 5 / 2 % (low / medium / high; Static Stress only). modes: how many modes a modal (8) "
+    "10 / 5 / 2 % (low / medium / high; a modal study watches its lowest frequency, a thermal one its "
+    "range of temperatures; not for buckling or heat over time). modes: how many modes a modal (8) "
     "or buckling (3) study finds; preload: a modal study pulled or pressed by its loads vibrates "
     "faster or slower (off); frequency_range [lowest, highest] Hz of a modal study (0: no limit); "
     "stress_free_temperature (°C, 25): where a thermal_stress study has no stress; heat_over_time: a "
@@ -718,7 +719,7 @@ define(
     "Load case",
     "simulate",
     "SIMULATION > SETUP browser > Load Case (right-click)",
-    "Fusion's load cases (Static Stress studies only): one study can hold several sets of constraints and "
+    "Fusion's load cases: one study can hold several sets of constraints and "
     "loads (load cases) that share its bodies, materials, contacts and mesh; solve_study "
     "solves every one, study_results answers one at a time. action: list (the cases, which "
     "is active, their constraints and loads), new (an empty case, made active: add_constraint "

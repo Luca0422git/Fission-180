@@ -812,8 +812,14 @@ def report_data(
         "version": __version__,
         "design": study.Document.Label,
         "study": (
-            "%s, %s" % (study.Label, simulation.case_label(study, case))
-            if len(done.get("cases") or {}) > 1 and not rules.is_mode(case)
+            "%s, %s"
+            % (
+                study.Label,
+                simulation.case_label(
+                    study, case if rules.is_moment(case) else rules.load_case_of(case)
+                ),
+            )
+            if len(simulation.load_cases(study)) > 1 or rules.is_moment(case)
             else study.Label
         ),
         "study_type": sim.study_type_title(simulation.study_data(study).get("type")),
@@ -923,9 +929,17 @@ def write_report(
         shown = simulation.shown_case(one)
         if shown not in solved:  # (made after the solve: it has no results)
             shown = solved[0]
-        if rules.is_set(shown):  # (one part: its list of modes or moments and their pictures)
-            solved = [shown]
-            embedded_by = {shown: [p for rows in embedded_by.values() for p in rows]}
+        if rules.is_set(shown):  # (a part per load case: its list of modes or moments, its pictures)
+            of_case = {}
+            for case in solved:
+                own = rules.load_case_of(case)
+                of_case.setdefault(own, simulation.shown_case(one, own))
+            solved = [of_case.pop(rules.load_case_of(shown))] + list(of_case.values())
+            pictured = {}
+            for case, rows in embedded_by.items():
+                own = rules.load_case_of(case or shown)
+                pictured.setdefault(simulation.shown_case(one, own), []).extend(rows)
+            embedded_by = pictured
         for case in [shown] + [c for c in solved if c != shown]:
             studies.append(
                 report_data(
