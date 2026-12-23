@@ -59,7 +59,7 @@ class Plans(unittest.TestCase):
 
     def test_a_long_event_says_it_is_coarse(self):
         made = event.plan(0.1, 20, bar(20.0), 500, 1000, True, way=event.IMPLICIT)
-        self.assertEqual(made["steps"], event.MOST_STEPS)
+        self.assertEqual(made["steps"], event.LONG_STEPS)
         self.assertTrue(made["coarse"])
 
     def test_the_way_follows_the_cost(self):

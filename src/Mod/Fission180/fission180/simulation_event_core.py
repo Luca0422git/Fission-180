@@ -31,6 +31,7 @@ SHARE_OF_SOUND = 0.1  # a part faster than this share of its own speed of sound:
 IMPLICIT, EXPLICIT = "implicit", "explicit"
 PER_CROSSING = 50  # implicit steps while sound goes through a part and back (2 L / c)
 FEWEST_STEPS, MOST_STEPS = 50, 1000  # implicit steps of a whole event
+LONG_STEPS = 300  # of one too long to follow the waves in it (200 and 500 gave the same way down to 0.1 %)
 TURN = 0.1  # rad: the most a part may turn in one implicit step (0.6 % of its energy off at 0.1)
 # Steps that add up to a result's time exactly miss it by a rounding error now and then: the solver then
 # takes a step of no length and finds no balance. A little longer, the last one is cut to fit.
@@ -96,7 +97,8 @@ def plan(
         step = min(step, TURN / abs(spin))
     count = int(math.ceil(duration / step - 1e-9))
     wanted = count
-    count = min(count, max(MOST_STEPS, int(intervals)))
+    if count > MOST_STEPS:
+        count = max(LONG_STEPS, int(intervals))
     step = duration / count
     passes = count * PASSES * (CONTACT_PASSES if touches else 1.0)
     slow = passes * PASS_SECONDS * (max(nodes, 100) / PASS_NODES) ** PASS_POWER

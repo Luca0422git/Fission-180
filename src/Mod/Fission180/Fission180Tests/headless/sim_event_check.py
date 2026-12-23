@@ -244,13 +244,17 @@ def crushed(doc):
 
 @case
 def on_a_beam(doc):
-    """1 kg falls from 100 mm on the end of a beam that gives 100 N/mm: it goes down by 4.53 mm and the
-    hold takes 453 N (m g h + m g d = k d2 / 2)."""
+    """1 kg falls from 100 mm on the end of a beam that gives 100 N/mm: m g h + m g d = k d2 / 2 for a beam
+    without mass (4.53 mm). This one has some: 33/140 of it counts at the end of a cantilever and has to be
+    set moving, which takes that share of the energy (Roark's correction)."""
     length, b, k, mass = 100.0, 20.0, 100.0, 1e-3
     h = (4 * k * length**3 / (210000.0 * b)) ** (1 / 3.0)
-    beam = block(doc, "Beam", (length + 5, b, h), (0, -b / 2, -h))
-    weight = block(doc, "Weight", (10, b, 20), (length - 5, -b / 2, 0), stuff(210.0, 0.3, mass / 4000.0 * 1e9))
-    study = study_of(doc, [beam, weight], 8.0, event_duration=6e-3, event_intervals=24, friction=0.0)
+    beam = block(doc, "Beam", (length + 1, b, h), (0, -b / 2, -h), stuff(210.0, 0.3, 7.85))
+    # (narrow: one that is wide tips on its inner edge and presses nearer to the hold)
+    weight = block(
+        doc, "Weight", (2, b, 20), (length - 1, -b / 2, 0), stuff(210.0, 0.3, mass / (2 * b * 20) * 1e9)
+    )
+    study = study_of(doc, [beam, weight], 12.0, event_duration=6e-3, event_intervals=24, friction=0.0)
     steps.set_choice(study, beam, {"model": "elastic"})
     motion.set_rigid(study, [weight])
     hold(study, [flat(beam, 0, 0.0)])
@@ -258,8 +262,10 @@ def on_a_beam(doc):
     sim.set_settings(study, {"gravity": {"on": True}})
     done = solve(study)
     down = max(-base.at_point(study, "t%d" % i, "dz", (length, 0, 0)) for i in range(10, 25))
-    full = (mass * G + math.sqrt((mass * G) ** 2 + 2 * k * mass * G * 100.0)) / k
+    share = 1.0 / (1.0 + 33.0 / 140.0 * 7850e-12 * length * b * h / mass)
+    full, plain = ((mass * G + math.sqrt((mass * G) ** 2 + 2 * k * mass * G * 100.0 * s)) / k for s in (share, 1))
     check("1 kg from 100 mm on a beam: way down, mm", full, down, 3)
+    print("  (a beam without mass: %.4g mm, off %.2f %%)" % (plain, 100 * (down / plain - 1)))
     print("  (energy %.2f %%)" % (100 * done["energy"]["drift"]))
 
 
