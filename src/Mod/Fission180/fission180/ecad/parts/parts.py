@@ -8,13 +8,39 @@ Pin and pad numbers are the same in every part (Part.pads is empty): the symbols
 Fission 180's own, fitted by hand to a few numbers of the data sheet (forward voltage, gain, threshold, capacitance): good
 for bias points and switching, not for the last percent. No maker's model file is in here.
 
-`Part.source` says how a real part's pins were checked; the list with the details: docs/fission180/dev/tracks/electronics-parts.md."""
+`Part.source` names the two public sources a real part's pins were compared with (`SECOND`; the first is always KiCad's own library,
+read as numbers by tools/fission180/ecad/compare_parts.py, never copied). A part without two agreeing sources does not get in."""
 
 from .. import model as m
 
 LIBRARY = "Fission180"
 PARTS = []
-CHECKED = "pins from the maker's data sheet, checked pin by pin against two published libraries (docs/fission180/dev/tracks/electronics-parts.md)"
+
+_SF = "SparkFun's EAGLE libraries (%s)"
+_AF = "Adafruit's EAGLE library (%s)"
+_SHEET = "%s, as quoted by a web search"
+# The second source of each real part's pins: {name, or its beginning: text}. The longest name that fits counts.
+SECOND = {
+    "1N": "the cathode band is pin 1 (IEC 60617, IPC-7351)", "M7": "the cathode band is pin 1", "SS": "the cathode band is pin 1", "BZT52": "the cathode band is pin 1", "SMAJ": "a part that is the same both ways", "SMBJ": "a part that is the same both ways",
+    "USBLC6-2SC6": _SHEET % "ST's data sheet of the USBLC6-2SC6Y",
+    "2N3904": _SF % "DiscreteSemi", "2N3906": "the family of the 2N3904: E B C (DigiKey's article on it)", "PN2222A": _AF % "2N2222, TO92-EBC; the P2N2222A is the other way round",
+    "BC547B": "DigiKey's article on BC107/BC547/BC847 and Wikipedia on the BC548: C B E", "BC557B": "DigiKey's article on BC107/BC547/BC847: C B E",
+    "MMBT3904": _SF % "DiscreteSemi, SOT23-3: B E C", "MMBT3906": _SF % "DiscreteSemi", "MMBT2222A": _SF % "DiscreteSemi", "BC847B": _SHEET % "Nexperia's data sheet", "BC857B": _SHEET % "onsemi's data sheet BC856ALT1/D",
+    "TIP31C": _SHEET % "onsemi's data sheet TIP31C/D", "TIP32C": _SHEET % "onsemi's data sheet TIP31C/D (both types)",
+    "2N7002": _SF % "DiscreteSemi", "BSS138": _SF % "DiscreteSemi", "AO3400A": _SF % "DiscreteSemi, AO3404A; components101", "AO3401A": _SF % "DiscreteSemi, the P-channel types in SOT23-3; components101",
+    "2N7000": _SHEET % "onsemi's data sheet 2N7000/D", "BS170": _SHEET % "onsemi's data sheet BS170/D",
+    "IRF540N": _SHEET % "Fairchild's data sheet", "IRLZ44N": _SF % "DiscreteSemi, TO220V: G D S", "IRF9540N": _SF % "DiscreteSemi, NDP6020P, TO220V: G D S",
+    "LM358": _SF % "IC-Amplifiers", "LM324": _AF % "QUAD_OPAMP", "TL072": _SF % "IC-Amplifiers, OPAMP-DUAL", "TL074": _AF % "QUAD_OPAMP", "NE5532": _SF % "IC-Amplifiers, OPAMP-DUAL", "MCP6001": _SHEET % "Microchip's data sheet", "MCP6002": _SF % "IC-Amplifiers, OPAMP-DUAL",
+    "LM741": _SHEET % "TI's data sheet SNOSC25D", "LM339": _SF % "IC-Amplifiers", "LM393": _SF % "IC-Amplifiers, OPAMP-DUAL",
+    "AMS1117": _SF % "IC-Power, LD1117 / LM1117 in SOT223", "LM78": _SHEET % "TI's data sheet LM340", "LM79": "components101 and circuits-diy: 1 ground, 2 input, 3 output", "LM317": _SF % "IC-Power, V_REG_317",
+    "AP2112K": _SF % "IC-Power", "LM2596S": _SHEET % "onsemi's data sheet LM2596/D", "TL431": _SF % "DiscreteSemi", "MCP73831": _SF % "IC-Power", "TP4056": _SHEET % "UMW's data sheet",
+    "74HC00": "WikiChip's list of the 7400 series", "74HC02": _SHEET % "TI's data sheet SCLS076", "74HC04": _SHEET % "NESdev's page and TI's data sheet CD74HC04", "74HC08": "WikiChip's list of the 7400 series", "74HC14": _SF % "IC-Logic, 74*7014, the same pins",
+    "74HC32": "WikiChip's list of the 7400 series", "74HC74": _SHEET % "TI's data sheet SCLS094F", "74HC86": "build-electronic-circuits.com, all pins", "74HC125": _SF % "IC-Logic", "74HC138": _SHEET % "TI's data sheet SCLS107G", "74HC165": _SF % "IC-Logic",
+    "74HC595": _SF % "IC-Logic", "74HC245": _AF % "74*245", "NE555": _SF % "IC-Special-Function", "DS1307": _SF % "Clocks", "ULN2003A": _SHEET % "TI's data sheet SLRS027", "L293D": _SHEET % "TI's data sheet SLRS008D", "PC817": "reversepcb.com and components101",
+    "ATmega328P": _SF % "IC-Microcontroller", "ATtiny85": _SF % "IC-Microcontroller", "STM32F103C8T6": "ST's own pin data (STM32_open_pin_data, STM32F103C(8-B)Tx.xml)", "RP2040": _SF % "IC-Microcontroller", "ESP32-WROOM-32E": "Espressif's own library (ESP32-WROOM-E)",
+    "24LC256": _SF % "IC-Memory", "W25Q128JVS": _SF % "IC-Memory", "CH340": _SF % "IC-Comms", "FT232RL": _SF % "IC-Comms", "MAX232": _SF % "IC-Comms, MAX2323", "PCF8574": _SHEET % "NXP's data sheet", "MCP3008": _AF % "MCP3008",
+    "LM35": _SHEET % "TI's data sheet SNIS159", "TMP36": _SHEET % "Analog Devices' data sheet TMP35_36_37", "DS18B20": _SF % "Sensors", "USB-C receptacle": _SF % "Connectors, USB_C",
+}
 
 
 def _id(name):
@@ -30,11 +56,12 @@ def add(name, category, symbol, footprint="", value="", description="", spice=No
 def real(name, category, symbol, footprint, description, value="", maker="", spice=None, sheet=""):
     """A real part whose pins count: one entry for each package {suffix: footprint} or one footprint."""
     packages = footprint if isinstance(footprint, dict) else {"": footprint}
+    source = "Pins compared with KiCad 10's library and with %s." % SECOND[max((one for one in SECOND if name.startswith(one)), key=len)]
     for suffix, package in packages.items():
         fields = {"MPN": name}
         if maker:
             fields["Manufacturer"] = maker
-        add(name + (" " + suffix if suffix else ""), category, symbol, package, value or name, description, spice, fields=fields, source=CHECKED, datasheet=sheet)
+        add(name + (" " + suffix if suffix else ""), category, symbol, package, value or name, description, spice, fields=fields, source=source, datasheet=sheet)
 
 
 # ================================================================================================ SPICE
@@ -182,7 +209,6 @@ for _name, _order, _type, _print, _numbers, _text in (
     ("IRF540N", "GDS", "NMOS", "TO-220-3_Vertical", "VTO=3.3 KP=25 LAMBDA=0.005 RD=0.03 RS=0.005 CBD=1n CGSO=1.9e-5 CGDO=4e-7 IS=1e-12", "100 V, 33 A"),
     ("IRLZ44N", "GDS", "NMOS", "TO-220-3_Vertical", "VTO=1.7 KP=40 LAMBDA=0.005 RD=0.013 RS=0.004 CBD=1.5n CGSO=1.6e-5 CGDO=1.5e-6 IS=1e-12", "55 V, 47 A, for 5 V levels"),
     ("IRF9540N", "GDS", "PMOS", "TO-220-3_Vertical", "VTO=-3.3 KP=12 LAMBDA=0.005 RD=0.08 RS=0.01 CBD=1n CGSO=1.2e-5 CGDO=2.4e-6 IS=1e-12", "-100 V, -23 A"),
-    ("IRLR024N", "GDS", "NMOS", "TO-252-2_DPAK", "VTO=1.6 KP=15 LAMBDA=0.005 RD=0.045 RS=0.008 CBD=400p CGSO=4.2e-6 CGDO=6e-7 IS=1e-12", "55 V, 17 A, for 5 V levels, DPAK"),
 ):
     real(_name, "Transistors", "Q_%s_%s" % (_type, _order), _print, "%s-channel MOSFET, %s" % (_type[0], _text), spice=_mosfet(_name, _order, _numbers, _type))
 
@@ -199,6 +225,7 @@ real("NE5532", "Amplifiers", "OpAmp_Dual", _EIGHT, "Two operational amplifiers f
 real("MCP6002", "Amplifiers", "OpAmp_Dual", _EIGHT, "Two operational amplifiers, 1.8 to 6 V, rail to rail, 1 MHz", maker="Microchip", spice=_amplifier("MCP6002", 2, 112, 1e6, 0.02, 0.02, 0.1e-3, _DUAL))
 real("MCP6001", "Amplifiers", "OpAmp_Single_SOT-23-5", "SOT-23-5", "Operational amplifier, 1.8 to 6 V, rail to rail, 1 MHz, SOT-23-5", maker="Microchip", spice=_amplifier("MCP6001", 1, 112, 1e6, 0.02, 0.02, 0.1e-3, ([(3, 4, 1)], 5, 2)))
 real("LM741", "Amplifiers", "OpAmp_Single_741", {"DIP-8": "DIP-8"}, "Operational amplifier, the classic, +-5 to +-18 V, 1.5 MHz", spice=_amplifier("LM741", 1, 106, 1.5e6, 1.5, 1.5, 1.7e-3, ([(3, 2, 6)], 7, 4), -80e-9))
+# (LM393: the pins of every dual op amp of 8 pins)
 real("LM393", "Amplifiers", "Comparator_Dual_OC", _EIGHT, "Two comparators with open collector outputs")
 real("LM339", "Amplifiers", "Comparator_Quad_OC", _FOURTEEN, "Four comparators with open collector outputs")
 
@@ -261,7 +288,8 @@ add("Push button 6 x 6 mm", "Switches", "SW_Push", "SW_Push_6x6mm", "Push", "Pus
 add("Push button 6 x 6 mm SMD", "Switches", "SW_Push", "SW_Push_SMD_6x6mm", "Push", "Push button, SMD, 6 x 6 mm")
 add("Slide switch", "Switches", "SW_SPDT", "SW_Slide_SPDT_P2.00mm", "SPDT", "Slide switch, change-over, pins 2.0 mm apart (C&K OS102011MS2Q); pin 2 is common")
 add("Slide switch 2.5 mm", "Switches", "SW_SPDT", "SW_Slide_SPDT_P2.50mm", "SPDT", "Slide switch, change-over, pins 2.5 mm apart; pin 2 is common")
-add("Relay SRD-05VDC-SL-C", "Switches", "Relay_SPDT", "Relay_SPDT_SRD", "SRD-05VDC-SL-C", "Relay, change-over, 10 A, coil 5 V (Songle)", fields={"MPN": "SRD-05VDC-SL-C", "Manufacturer": "Songle"}, source=CHECKED)
+add("Relay SRD size", "Switches", "Relay_SPDT", "Relay_SPDT_SRD", "SRD-05VDC", "Relay, change-over, 10 A, SRD size: which of the two contacts 3 and 4 closes, please compare with the data sheet of your relay",
+    source="Places compared with KiCad 10's library only (Sanyou SRD, form C): one source, so no maker's name is given.")
 add("Coin cell CR2032 holder", "Power", "Battery_Cell", "BatteryHolder_CR2032_SMD", "CR2032", "Retainer for a CR2032, SMD (Keystone 3034 kind); pin 1 is +")
 
 # ================================================================================================ connectors

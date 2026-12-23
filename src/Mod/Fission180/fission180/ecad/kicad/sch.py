@@ -104,6 +104,9 @@ def _read_tree(tree, name, schematic, old):
     for node in tree[1:]:
         with pieces.reading(node):
             _read_item(node, sheet, name, old)
+    if sheet.version < sym.EMPTY:
+        for drawn, _node in keys.values():
+            sym.no_tilde(drawn)
     for one in sheet.symbols:
         used = one.drawn_as or one.symbol
         if used in keys:
