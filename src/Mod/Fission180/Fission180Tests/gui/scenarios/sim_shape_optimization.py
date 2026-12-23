@@ -206,7 +206,7 @@ def f_create():
     ui.click(card().create)
 
 
-f_create.done = lambda: s.body("Bar, optimized") is not None and not s.solving()
+f_create.done = lambda: s.body("Bar, optimized (too weak)") is not None and not s.solving()
 f_create.timeout_s = 240
 
 
@@ -231,7 +231,7 @@ def f_undo():
     s.undo()
 
 
-f_undo.done = lambda: s.body("Bar, optimized") is None
+f_undo.done = lambda: s.body("Bar, optimized (too weak)") is None
 
 
 def f_undone():

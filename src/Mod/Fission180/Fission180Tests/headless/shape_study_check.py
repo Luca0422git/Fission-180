@@ -356,7 +356,7 @@ def the_body():
     import FreeCAD as App
     import Part
 
-    from fission180 import bodies, shape_study, shape_study_body, simulation as sim
+    from fission180 import bodies, shape_study, shape_study_body, shape_study_check, simulation as sim, simulation_core as core
 
     doc = new_doc("ShapeBody")
     doc.UndoMode = 1
@@ -391,6 +391,24 @@ def the_body():
     check("Undo takes all of it back", not left and bodies.alive(body) and len(sim.studies(doc)) == 1, left)
     doc.redo()
     check("Redo brings it again", len(sim.studies(doc)) == 2 and any(o.Label == "Bar, optimized" for o in doc.Objects), doc.RedoNames)
+    old, text = shape_study_check.make_study, shape_study.found(study)
+
+    def no_study(d, new, *_args, **_more):
+        sim.create_study(d, "static_stress", "Half", [new])
+        raise core.SimulationError("The face of Force 1 is gone.")
+
+    # the check could not run: the person can still take the body, it is called what it is
+    was = sim.summary(study)
+    sim._save(study, sim.RESULT_PROP, dict(was, shape=dict(text, state="unknown", new={"mass": 0.1, "volume": 12800.0})))
+    shape_study_check.make_study = no_study
+    try:
+        unsure, none = shape_study_body.create(study)
+    finally:
+        shape_study_check.make_study = old
+        sim._save(study, sim.RESULT_PROP, was)
+    check("a body without a check is called so, with no half study", none is None and unsure.Label == "Bar, optimized (not checked)"
+          and len(sim.studies(doc)) == 2, (unsure.Label, [s.Label for s in sim.studies(doc)]))
+    doc.undo()
     mesh, none = shape_study_body.create(study, "mesh")
     check("a mesh body, closed", none is None and any(o.isDerivedFrom("Mesh::Feature") for o in doc.Objects), mesh.Label)
     path = os.path.join(tempfile.mkdtemp(), "made.FCStd")
