@@ -896,8 +896,7 @@ class Job(simulation_own.OwnJob):
         for n, solved in enumerate(r.solids):
             part = by_index[n]
             highest = solved.highest if solved.highest == solved.highest else None
-            # (air that swings: judged on the top of the swing)
-            peak = max(highest, getattr(solved, "peak", None) or highest) if highest is not None else None
+            peak = solved.peak if solved.steady == "swings" else highest  # (a part that swings is judged on its highest)
             unsure = solved.unsure if solved.unsure is not None and solved.unsure == solved.unsure else None
             rows[part.key] = {
                 "name": part.body.Name,
@@ -955,7 +954,7 @@ class Job(simulation_own.OwnJob):
             "notes": list(dict.fromkeys(self.notes + [words for _note, words in said if words])),
             "cooling": {
                 "converged": bool(r.converged),
-                "steady": getattr(r, "steady", "settled" if r.converged else "moving"),
+                "steady": r.steady,
                 "words": core.solver_words(r.words),
                 "rough": list(dict.fromkeys(words for note, words in said if words and words != note)),
                 "parts": sorted(parts, key=lambda p: -p["highest"]),

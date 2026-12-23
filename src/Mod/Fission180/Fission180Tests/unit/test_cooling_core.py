@@ -241,8 +241,8 @@ class Window(unittest.TestCase):
         self.assertTrue(cool.sentences(done)[0].startswith("Chip is too hot: 84.7 °C, up to 85.6 °C as the air swings, 0.6 °C over"))
         self.assertEqual(cool.state_of(done), "below")
         plain = self._cool(steady="settled")
-        plain["parts"][0].update(peak=60.1, swing=0.2)
-        self.assertNotIn("up to", cool.sentences(plain)[0])
+        plain["parts"][0].update(peak=60.0, swing=0.2)
+        self.assertNotIn("up to", " ".join(cool.sentences(plain)[:2]))
 
     def test_green_needs_room_for_the_known_error(self):
         self.assertEqual(cool.part_state(70.0, 85.0), "ok")
@@ -257,8 +257,12 @@ class Window(unittest.TestCase):
         self.assertEqual(cool.solver_words("Settled: still. Finer cells could still change it by 2.0 degrees."), "Settled: still.")
         rough = "Part of the air is turbulent; how it takes up heat there is known to about 20 %, up or down."
         self.assertEqual(cool.solver_words("Settled: still. Finer cells could still change it by 2.0 degrees. " + rough), "Settled: still. " + cool.FAST_AIR)
-        self.assertEqual(cool.solver_words("Not settled: the air keeps swinging, by about 0.3 degrees up and down. The numbers are only the mean of that. " + rough),
-                         cool.SWINGS + " " + cool.FAST_AIR)
+        for start, more in (
+            ("Swings a little: the air never comes to rest, but its average does.", " Chip is at 81.7 degrees on average and goes up to 82.4. "),
+            ("Not settled: the numbers were still moving when the calculation ended. Do not rely on them.",
+             " U 1 went up and down between 80.1 and 95.0 degrees. "),
+        ):
+            self.assertEqual(cool.solver_words(start + more + rough), start + " " + cool.FAST_AIR)
 
     def test_every_kind_has_its_words(self):
         for kind in cool.KINDS:

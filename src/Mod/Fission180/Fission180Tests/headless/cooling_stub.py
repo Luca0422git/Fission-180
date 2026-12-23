@@ -60,15 +60,13 @@ def solve(case, options=None, progress=None, kelvin_per_watt=8.0, converged=True
         steady = "swings" if converged else "moving"
         words = "Swings a little: about the same all the time." if converged else "Not settled: the air keeps swinging, by some degrees."
         for solid in solids:
-            solid.swing, solid.peak = swing, solid.highest + swing / 2.0
-    out = ag.Result(
+            solid.swing, solid.peak, solid.steady = swing, solid.highest + swing / 2.0, steady
+    return ag.Result(
         grid=grid, solid=label, temperature=temperature, velocity=velocity, pressure=np.zeros(grid.shape),
         turbulence=np.zeros(grid.shape), solids=solids, fans=fans, vents=vents, sides={},
         balance=ag.Balance(made, 0.8 * made, 0.0, 0.2 * made, 0.001, 0.0),
-        converged=converged, words=words, notes=notes, history=[], seconds=0.1,
+        converged=converged, words=words, notes=notes, history=[], seconds=0.1, steady=steady,
     )
-    out.steady = steady
-    return out
 
 
 def install():

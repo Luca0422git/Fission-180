@@ -340,6 +340,8 @@ def grid_words(note, grid):
     gaps, narrow = _GAPS.search(note), _NARROW.search(note)
     if _PLANNED in note:
         return ""
+    if note.startswith("The airflow itself was still changing"):
+        return "The temperatures came to rest, but the airflow was still changing a little when the calculation ended."
     if gaps:
         cells = max(1, int(gaps.group(1)))
         if cells >= GAP_ENOUGH:
@@ -472,7 +474,7 @@ NO_DOUBT_KNOWN = (
     "How far off the temperatures are is not known: no second grid could be compared. Solve again with a finer grid."
 )
 NOT_SETTLED = "The airflow did not settle: do not trust these numbers."
-ONLY_AVERAGES = "The airflow did not settle, it keeps swinging: these numbers are only averages."
+ONLY_AVERAGES = "The airflow did not settle, the temperatures keep moving: these numbers are only averages."
 
 
 def state_of(cooling):
@@ -503,12 +505,12 @@ def sentences(cooling, units=None):
     def hot(part):
         """A part's hottest place, with the top of its swing where the air swings."""
         mean = shown(part["highest"], "temperature")
-        return "%s, up to %s as the air swings" % (mean, shown(peak(part), "temperature")) if swings(cooling) else mean
+        return "%s, up to %s as the air swings" % (mean, shown(peak(part), "temperature")) if peak(part) > part["highest"] else mean
 
     parts = cooling.get("parts") or []
     out = []
     if not trusted(cooling):
-        out.append(ONLY_AVERAGES if _moved(parts) else NOT_SETTLED)
+        out.append(ONLY_AVERAGES if _moved(parts) and cooling.get("steady") == "moving" else NOT_SETTLED)
         if cooling.get("words"):
             out.append(cooling["words"])
     over = sorted((p for p in parts if judged(cooling, p) == "over"), key=lambda p: p["limit"] - peak(p))
@@ -527,7 +529,7 @@ def sentences(cooling, units=None):
                 "Under the limit, but close" if close else "Every part with a limit stays cool enough",
                 closest["label"],
                 hot(closest),
-                "," if swings(cooling) else "",
+                "," if peak(closest) > closest["highest"] else "",
                 shown(closest["limit"], "temperature"),
             )
         )
@@ -586,7 +588,7 @@ def table_rows(cooling, units=None):
             (
                 part["label"],
                 shown(part["highest"], "temperature")
-                + (", up to " + shown(peak(part), "temperature") if swings(cooling) else ""),
+                + (", up to " + shown(peak(part), "temperature") if peak(part) > part["highest"] and trusted(cooling) else ""),
                 shown(part["limit"], "temperature"),
                 shown(part["power"], "power") if part.get("power") else "-",
                 STATES[judged(cooling, part)] if part["state"] != "none" else "",
@@ -634,12 +636,11 @@ _DOUBTS = ("The temperatures may be off by", "The air never comes to rest", NO_D
 def solver_words(words):
     """The solver's own words without its numbers in degrees: `sentences` says those, in the design's unit."""
     said = [text for text in re.split(r"(?<=[.])\s+(?=[A-Z])", str(words or "").strip()) if text]
-    said = [text for text in said if not text.startswith(("Finer cells could", "The numbers are only the mean"))]
-    ours = {"Not settled: the air keeps swinging": SWINGS, _TURBULENT: FAST_AIR}
-    return " ".join(next((new for old, new in ours.items() if text.startswith(old)), text) for text in said)
+    said = [text for text in said if not _DEGREES.search(text)]
+    return " ".join(FAST_AIR if text.startswith(_TURBULENT) else text for text in said)
 
 
-SWINGS = "Not settled: the air keeps swinging, and the numbers are the mean of that."
+_DEGREES = re.compile(r"^Finer cells could| is at \S+ degrees on average | went up and down between ")
 
 
 LIMITS_SHORT = "Steady air and heat on a grid of small boxes: a good guide, not a measurement. Check a critical part on the real thing."
@@ -755,7 +756,7 @@ def short_headline(done):
     cooling = done.get("cooling") or {}
     state, parts = state_of(cooling), cooling.get("parts") or []
     if not trusted(cooling):
-        return state, "Did not settle: only averages" if _moved(parts) else "Did not settle: not to be trusted"
+        return state, "Did not settle: only averages" if _moved(parts) and cooling.get("steady") == "moving" else "Did not settle: not to be trusted"
     over, closest = [p for p in parts if p["state"] == "over"], _closest(parts)
     if over:
         worst = min(over, key=lambda p: p["limit"] - peak(p))
