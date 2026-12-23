@@ -33,6 +33,9 @@ Boards of KiCad 5 to 8, against KiCad's own upgrade of the same file:
   with round corners off by at most 0.001 mm; KiCad's corners differ in the points, not in the shape.
 - A text with height 0 stays 0; KiCad makes 0.001 mm of it.
 - Shapes of outline-font texts are those in the file (KiCad draws them anew with the fonts of the computer it runs on).
+- The reference "in a box" (knockout) of a KiCad 7 part stays; KiCad 10 keeps it too, KiCad 9 forgets it (its DRC of the
+  original therefore has one silkscreen overlap less: esp32-c3).
+- Arcs of KiCad 5 (centre, start, angle) become three whole points: up to 0.00005 mm off in the Gerber files.
 - KiCad 4 and older (before format 20171130): not read; a sentence says to save the board in a newer KiCad first.
 
 Boards written for KiCad 9 that hold what only KiCad 10 knows (each is told in a sentence): rectangles with round corners become an outline of
