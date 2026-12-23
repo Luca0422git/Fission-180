@@ -153,8 +153,14 @@ def drc(design):
     import baseline
     import compare_drc
 
-    board = design.board
-    made, notes = _design(board), []
+    from fission180.ecad.kicad.mod import BoardFileError
+
+    board, notes = design.board, []
+    try:
+        made = _design(board)
+    except BoardFileError:  # KiCad 4 or older: KiCad 10's save of it, with the rules of a new design
+        made = _design(design.new_board)
+        notes.append("the old file's rules could not be read: a new design's rules")
     if design.board.with_suffix(".kicad_pro").exists():
         known = baseline.load(design).drc
         if known is None:
