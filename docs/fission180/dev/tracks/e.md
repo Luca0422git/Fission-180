@@ -35,7 +35,7 @@ sink get with 15 W on the bottom and a small fan?"
 ## What works, with the proof
 
 Every number below comes from a textbook formula and from Fission 180, side by side (`sim_modes_check`, `sim_heat_check`:
-26 cases, all in the parity document):
+26 cases; the table is in the parity document):
 
 - **Vibration**: a bar held at one end 0.6 % off, a free bar 0.8 %, with a weight on its end 0.5 %. A finer mesh comes
   nearer (0.5 % to 0.1 %). A free part's six movements as a whole are named as such, not shown as vibrations.
@@ -49,6 +49,7 @@ Every number below comes from a textbook formula and from Fission 180, side by s
 - **In the window**: two test walks with real clicks (`sim_study_types`, `simres_study_types`), 98 checks.
 - **AI connector**: the tools that were there take the new types (no new tool); 36 calls and a worked example are tested.
 - **Report**: every type writes its own numbers and pictures.
+- **Static Stress is as before**: its own checks were run again (228 comparisons with formulas among them), none differs.
 
 ## What does not work
 
@@ -57,7 +58,7 @@ Every number below comes from a textbook formula and from Fission 180, side by s
   is left out (a note says it).
 - **Heat over time** ("how long until it is hot?"): no, only how hot it ends up.
 - **Two hot faces that glow at each other**, a contact that lets less heat through, a material that changes when hot: no.
-- **3D-printed parts**: the numbers are for solid, even material. A print with infill is weaker, slower and warmer than that.
+- **3D-printed parts**: the numbers are for solid, even material. A print with infill is weaker, hums lower and lets less heat through.
 - **50 or more vibrations at once** on a small part take minutes.
 
 ## Found on the way
@@ -80,7 +81,7 @@ Every number below comes from a textbook formula and from Fission 180, side by s
 
 ## Next
 
-1. Your look at the four pictures: is the word for a red buckling result clear enough?
+1. Your look at it (the steps above): are the words clear, above all the red one of a part that buckles?
 2. Compare one part of yours with your Fusion (the study types there need its cloud).
 3. Load cases for Thermal Stress (hot and cold day), then adaptive refinement for it.
 4. Heat over time, if you miss it: CalculiX can do it; Fusion's Thermal study cannot.
