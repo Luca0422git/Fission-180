@@ -527,6 +527,8 @@ def known(name, step):
 # -------------------------------------------------------------------------------------------------- doing them
 def one_step(name, step):
     """In a process of its own: does it and keeps the answer."""
+    from fission180.ecad.kicad import mod
+
     design = corpus.design(name)
     start = time.monotonic()
     try:
@@ -535,6 +537,8 @@ def one_step(name, step):
         answer = {"state": "not compared", "why": str(why)}
     except kicad_run.KiCadError as why:
         answer = {"state": "not compared", "why": "KiCad: " + str(why).strip()[-300:]}
+    except mod.BoardFileError as why:
+        answer = {"state": "not compared", "why": "Fission 180 does not open it: %s" % why}
     except Exception as why:  # (a fault of ours is a finding, not the end of the list)
         traceback.print_exc()
         answer = {"state": "failed", "why": "%s: %s" % (type(why).__name__, str(why)[:300])}
