@@ -112,8 +112,32 @@ def the_form_and_the_scene():
     App.closeDocument(doc.Name)
 
 
+def off_and_on_again():
+    """Whole parts, their first steps switched off and on one after the other: each time the part it was,
+    to the face. (The case for a Pi went wrong in beta.5.0 and here: a chamfer on another edge, silently.)"""
+    from Fission180Tests.golden import runner
+    from Fission180Tests.golden.builder import Builder
+    from fission180 import timeline_ops
+
+    models = {model["id"]: model for model in runner.load_models(text_filter="deep_edit_")}
+    for name in ("deep_edit_pi5_case", "deep_edit_flange", "deep_edit_motor_bracket"):
+        builder = Builder(App.newDocument(name))
+        for step in models[name]["steps"]:
+            if step["op"] != "check":
+                builder.run(step)
+        doc = builder.doc
+        measure = lambda: [(round(b.Shape.Volume, 3), len(b.Shape.Faces)) for b in doc.findObjects("PartDesign::Body")]
+        was = measure()
+        steps = [s.Name for s, _body in timeline_ops.steps(doc) if timeline_ops.can_suppress(s)][:7]
+        for step in steps:
+            timeline_ops.suppress(doc, [step])
+            timeline_ops.unsuppress(doc, [step])
+            check(measure() == was, "%s: %s off and on" % (name, step), (measure(), was))
+        App.closeDocument(doc.Name)
+
+
 def main():
-    for part in (the_table, the_code_part, the_form_and_the_scene):
+    for part in (the_table, the_code_part, the_form_and_the_scene, off_and_on_again):
         try:
             part()
         except Exception:

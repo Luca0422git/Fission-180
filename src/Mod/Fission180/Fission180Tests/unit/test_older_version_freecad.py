@@ -16,7 +16,7 @@ PACKAGE = os.path.join(os.path.dirname(os.path.dirname(HERE)), "fission180")
 
 @unittest.skipUnless(_command(), "FreeCAD not given (FISSION180_FC_CMD)")
 class OlderVersion(_Check, unittest.TestCase):
-    module, words, least = "older_version_check", "older version", 19
+    module, words, least = "older_version_check", "older version", 40
 
 
 class Known(unittest.TestCase):
