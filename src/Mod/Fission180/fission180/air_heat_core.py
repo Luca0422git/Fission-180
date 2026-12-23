@@ -79,7 +79,7 @@ class Heat:
         self.q = [np.zeros(n) for _ in range(3)]
         self.order = 1.0
         self.calm = 1.0
-        self.alpha = 1.0
+        self.time_step = None  # s: with buoyancy the air's temperature and its speed go forward together
         self.first, self.last = space.s[0], n - 2 * space.s[0]
         self.mg = None
         self.mg_age = 0
@@ -156,6 +156,13 @@ class Heat:
         r *= self.free_f
         return r
 
+    def inertia(self):
+        """W/K that hold a cell's temperature back in one round, or None. It counts for the way to the answer only,
+        never for the answer: it acts on what changes, and in the end nothing changes any more."""
+        if self.time_step is None:
+            return None
+        return self.capacity * self.space.volume * self.space.air * self.free_f / self.time_step
+
     def prepare_solver(self):
         sp_, s = self.space, self.space.s
         self.free_f = self.free.astype(float)
@@ -169,7 +176,8 @@ class Heat:
                 d[: -s[e]] = down[e]
                 ups.append(u * both)
                 downs.append(d * both)
-            self.mg = ac.Multigrid(sp_.S, np.where(self.free, main / self.alpha, 0.0), ups, downs, sp_.w1)
+            rest = self.inertia()
+            self.mg = ac.Multigrid(sp_.S, np.where(self.free, main if rest is None else main + rest, 0.0), ups, downs, sp_.w1)
             self.mg_age = 0
         self.mg_age += 1
 
@@ -181,10 +189,7 @@ class Heat:
         r = self.residual(self.t)
         size = max(float(np.abs(self.source).sum()), float(np.abs(main * (self.t - self.ambient) * self.free_f).sum()) * 1e-3, 1e-30)
         lack = float(np.abs(r).sum()) / size
-        if self.alpha < 1.0:
-            rest = (1.0 / self.alpha - 1.0) * main * self.free_f
-        else:
-            rest = None
+        rest = self.inertia()
 
         def times(x):
             y = self.matrix[0] @ x
@@ -443,7 +448,7 @@ class _Run:
         if self.moving:
             rise = lift(self.heat.t, self.heat.ambient, case.air, self.air, self.room)
             self.flow.force = buoyancy(self.space, self.heat, case.gravity, rise)
-            self.flow.time_step = self.fall_time()
+            self.flow.time_step = self.heat.time_step = self.fall_time()
             out.update(self.flow.round())
             self.flow.fluxes()
         if self.heat.rays is not None and (len(self.history) % 10 == 0 or len(self.history) < 5):
@@ -616,20 +621,8 @@ def solve(case, options=None, progress=None):
             again.history, again.number, run = run.history, n, again
             settled = _iterate(run, options, tell, part, n, len(grids))
         before = run
-        swings = len(run.samples) >= STRETCH
-        one = _mean(run) if swings else _result(run, settled)
-        one.steady = "settled" if settled else "moving"
-        for s in one.solids:
-            if not swings:
-                s.peak = s.valley = s.highest
-                s.steady = one.steady
-        if swings and one.solids:
-            one.steady = max((s.steady for s in one.solids), key=ag.STEADY.index)
-            if not settled and one.steady != "moving":
-                one.notes.append("The airflow itself was still changing a little when the calculation ended.")
-        elif swings and settled:
-            one.steady = "swings"
-        one.converged = one.steady != "moving"
+        one = _mean(run) if len(run.samples) >= STRETCH else _result(run, settled)
+        _state(run, one, settled)
         run.samples = []
         results.append(one)
     out = results[-1]
@@ -723,11 +716,63 @@ def _per_part(run):
     ]
 
 
+SURE = 0.02  # this part of the heat, or of the air, may be missing at most
+
+
+def _state(run, one, settled):
+    """`steady` of every part and of the whole, and `converged`: the only place where they are decided."""
+    b = one.balance
+    if len(run.samples) < STRETCH:  # the numbers stand still, or the rounds ran out before anything could be said
+        one.steady = "settled" if settled else "moving"
+        for s in one.solids:
+            s.peak = s.valley = s.highest
+            s.steady = one.steady
+    elif any(s.cells for s in one.solids):
+        one.steady = max((s.steady for s in one.solids), key=ag.STEADY.index)
+        if not settled and one.steady != "moving":
+            one.notes.append("The airflow itself was still changing a little when the calculation ended.")
+    else:
+        one.steady = _no_parts(run)
+    if not (b.missing <= SURE and b.air_missing <= SURE):  # also when one is nan
+        one.steady = "moving"
+        for s in one.solids:
+            s.steady = "moving"
+    one.converged = one.steady != "moving"
+
+
+def _no_parts(run):
+    """The rule for a case without bodies: the heat through every side, the flow through every opening and the mean
+    speed may drift by 1 % of the largest of their kind; swinging by 1 % is settled, by 5 % is a little."""
+    k = len(run.samples)
+    if k < STRETCH:
+        return "moving"
+    kinds = [
+        [[v["heat"] for v in r.sides.values()] for r in run.samples],
+        [[f.flow for f in r.fans] + [v.flow_in - v.flow_out for v in r.vents] for r in run.samples],
+        [[float(np.sqrt((r.velocity.astype(float) ** 2).sum(-1).mean()))] for r in run.samples],
+    ]
+    state = "settled"
+    for values in kinds:
+        a = np.array(values)
+        size = float(np.abs(a).max()) if a.size else 0.0
+        if size <= 0.0:
+            continue
+        drift = float(np.abs(a[k // 2 :].mean(axis=0) - a[: k // 2].mean(axis=0)).max()) / size
+        swing = float(np.ptp(a, axis=0).max()) / size
+        if not drift < ag.STILL_PART or not swing <= ag.SWING_PART:
+            return "moving"
+        if swing > ag.STILL_PART:
+            state = "swings"
+    return state
+
+
 def _parts_rest(run):
     """True when more rounds would tell nothing new: no body's average drifts any more, and none swings too widely.
     One that does gets a second stretch, without the rounds in which the swinging began, before that is believed."""
     if len(run.samples) < STRETCH:
         return False
+    if not any(len(b) for b in run.bodies):
+        return _no_parts(run) != "moving"
     parts = _per_part(run)
     if any(ag.steadiness(m - run.heat.ambient, 0.0, d) == "moving" for m, _l, _h, d, _s in parts):
         return False
@@ -1006,11 +1051,10 @@ def _judge(out, options, blown=False):
             s.unsure = 0.7 * abs(s.highest - rough.solids[i].highest)
             unsure = max(unsure, s.unsure)
     b = out.balance
-    adds_up = b.missing <= 0.02
-    out.converged = out.steady != "moving" and adds_up
     wide = max((s for s in out.solids if s.steady == out.steady), key=lambda s: s.swing, default=None)
-    if not adds_up:
-        words = f"Not settled: {100 * b.missing:.0f} % of the heat is unaccounted for. Do not rely on the numbers."
+    if not (b.missing <= SURE and b.air_missing <= SURE):
+        lost, what = max((b.missing, "heat"), (b.air_missing, "air"))
+        words = f"Not settled: {100 * lost:.0f} % of the {what} is unaccounted for. Do not rely on the numbers."
     elif out.steady == "settled":
         words = "Settled: the temperatures no longer change from round to round."
         if wide is not None and wide.swing > 0.05:

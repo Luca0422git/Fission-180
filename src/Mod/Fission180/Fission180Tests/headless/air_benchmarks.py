@@ -383,20 +383,23 @@ def plate_blown(rows, fine):
 @bench
 def step_back(rows, fine):
     """Air over a step down, twice the height behind it: where the eddies begin and end (in channel heights)."""
-    high, up, n = 100.0, 800.0, 40 if fine else 20
+    high, n = 100.0, 40 if fine else 20
     y = np.linspace(0, high, n + 1)
-    x = np.concatenate([grown(up, 1.5 * high / n, 1.2, 0.0), up + np.linspace(0, 1500, 5 * n + 1)[1:], grown(up + 1500, 30.0, 1.2, up + 3000)[1:]])
+    x = np.concatenate([np.linspace(0, 1500, 5 * n + 1), grown(1500, 30.0, 1.2, 3000)[1:]])
     case = ag.Case((0, 0, 0), (x[-1], high, 10), gravity=(0, 0, 0), air=ag.Air(1.0, 0.1 / 800, 1.0, 1.0, 1.0))
     case.sides = {"x+": ag.Side("open"), "z-": ag.Side("slip"), "z+": ag.Side("slip")}
-    case.solids = [ag.Solid("Step", boxes=[((0, 0, 0), (up, high / 2, 10))])]
-    # Re 800 is made with the mean speed in the inlet, which has half the height
-    case.fans = [ag.Fan("Fan", (0, high / 2, 0), (0, high, 10), flow=0.5e-3)]
+    # As published, there is no channel in front of the step: the air comes in over it with its finished profile,
+    # 24 y (1/2 - y), mean speed 1. One fan for every row of cells.
+    s = (y[n // 2:] - high / 2) / high
+    flow = np.diff(6 * s**2 - 8 * s**3)
+    case.fans = [ag.Fan(f"Row {i}", (0, y[n // 2 + i], 0), (0, y[n // 2 + i + 1], 10), flow=float(q) * 1e-3)
+                 for i, q in enumerate(flow)]
     r = ah.solve(case, options((x, y, [0, 10]), tolerance=1e-4))
     middle = 0.5 * (x[1:] + x[:-1])
 
     def turns(u):
-        k = [i for i in range(len(u) - 1) if middle[i] > up + 5 and u[i] * u[i + 1] < 0]
-        return [(middle[i] + (middle[i + 1] - middle[i]) * u[i] / (u[i] - u[i + 1]) - up) / high for i in k] + [math.nan] * 3
+        k = [i for i in range(len(u) - 1) if middle[i] > 5 and u[i] * u[i + 1] < 0]
+        return [(middle[i] + (middle[i + 1] - middle[i]) * u[i] / (u[i] - u[i + 1])) / high for i in k] + [math.nan] * 3
 
     low, top = turns(r.velocity[:, 0, 0, 0]), turns(r.velocity[:, -1, 0, 0])
     source = "Gartling, Int. J. Numer. Methods Fluids 11 (1990) 953 (in arXiv 2511.18820, table 3)"
