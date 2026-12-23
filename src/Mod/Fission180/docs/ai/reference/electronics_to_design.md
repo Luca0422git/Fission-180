@@ -6,17 +6,19 @@ Fusion: ELECTRONICS > 3D PCB. Category: Electronics. Changes the design (one und
 
 ## What it does
 
-Put the board with its parts into the 3D design as a component (outline, holes, thickness, a 3D model for each part), to measure it, joint it and build its case round it: then move_copy, joint, shell and the other tools take it like any component. Its underside lies on the XY plane, the board's zero on the origin, x and y as on the board. Once it is there it follows every change of the board by itself; calling it again brings everything up to date.
+Put the board with its parts into the 3D design as a component (outline, holes, thickness, a 3D model for each part), to measure it, joint it and build its case round it: then move_copy, joint, shell and the other tools take it like any component. Its underside lies on the XY plane, the board's zero on the origin, x and y as on the board. Once it is there it follows every change of the board by itself; calling it again brings everything up to date. outline: a sketch of the design whose closed curves become the board's edge (inner ones: cut-outs), and stay it: a change of the sketch changes the board (follow false: taken once). own: the link ends, the outline stays. Then place the parts inside with electronics_board. The answer's for_a_case has the boxes of the board and its connectors and the screw holes, in the design's coordinates.
 
 ## Arguments
 
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
+| `outline` | string |  |  |  | a sketch (its id or name) that gives the outline, or "own" |
+| `follow` | boolean |  | `true` |  | outline: the board follows the sketch from now on |
 | `design` | string |  |  |  | which electronics design (its name); only needed with several |
 
 ## Answer
 
-A plain sentence. The example below shows a real one.
+A plain sentence, then JSON with: `component`, `label`, `parts`. The example below shows a real one.
 
 ## Errors
 
@@ -24,10 +26,38 @@ A plain sentence. The example below shows a real one.
 - Arguments of the wrong type, out of their limits or not in the table are refused the same way, each problem in a sentence ("radius must be a number above 0").
 - When it cannot be done the answer says why in a sentence (isError true) and nothing changes.
 
+## Example 1: the board with its parts as a component, to build a case round it
+
+Starting from this design (made by these calls):
+
+```json
+[
+  {"tool": "new_design", "args": {"name": "Example"}},
+  {"tool": "electronics_design", "args": {"action": "new", "name": "Lamp"}},
+  {"tool": "electronics_schematic", "args": {"ops": [{"do": "place", "part": "Pin header 1x02", "ref": "J1", "nets": {"1": "+5V", "2": "GND"}}, {"do": "place", "part": "Resistor 0805", "ref": "R1", "value": "330", "nets": {"1": "+5V", "2": "LED_A"}}, {"do": "place", "part": "LED 0805", "ref": "D1", "nets": {"A": "LED_A", "K": "GND"}}]}},
+  {"tool": "electronics_board", "args": {"ops": [{"do": "outline", "size": [30, 20], "radius": 2}, {"do": "arrange"}, {"do": "pour", "net": "GND", "layers": ["B.Cu"]}, {"do": "autoroute"}]}}
+]
+```
+
+The call:
+
+```json
+{"tool": "electronics_to_design", "args": {}}
+```
+
+The answer:
+
+```text
+The board is in the 3D design, and follows every change from now on.
+{"component":"Component","label":"Lamp PCB","parts":3}
+```
+
 ## More argument examples
 
 - the board as a component:
   `{}`
+- its edge from a sketch, and following it:
+  `{"outline": "Board outline"}`
 
 ## See also
 

@@ -20,13 +20,73 @@ Calculate what the drawn circuit does (SPICE), before a board is made: voltages 
 
 ## Answer
 
-A plain sentence. The example below shows a real one.
+A plain sentence, then JSON with: `rest`, `supplies`, `left_out`, `notes`, `over`, `points_calculated`, `from`, `to`, `curves`. The example below shows a real one.
 
 ## Errors
 
 - Without an open design: `No design is open: call new_design or open_design first (or create_sketch, which starts a new design).`
 - Arguments of the wrong type, out of their limits or not in the table are refused the same way, each problem in a sentence ("radius must be a number above 0").
 - When it cannot be done the answer says why in a sentence (isError true) and nothing changes.
+
+## Example 1: at rest: the LED gets 9.5 mA
+
+Starting from this design (made by these calls):
+
+```json
+[
+  {"tool": "new_design", "args": {"name": "Example"}},
+  {"tool": "electronics_design", "args": {"action": "new", "name": "Lamp"}},
+  {"tool": "electronics_schematic", "args": {"ops": [{"do": "place", "part": "Pin header 1x02", "ref": "J1", "nets": {"1": "+5V", "2": "GND"}}, {"do": "place", "part": "Resistor 0805", "ref": "R1", "value": "330", "nets": {"1": "+5V", "2": "LED_A"}}, {"do": "place", "part": "LED 0805", "ref": "D1", "nets": {"A": "LED_A", "K": "GND"}}]}}
+]
+```
+
+The call:
+
+```json
+{"tool": "electronics_simulate", "args": {}}
+```
+
+The answer:
+
+```text
+At rest, in V and A. Not simulated: J1.
+{"rest":{"I(D1)":0.009472,"I(R1)":0.009472,"I(Vsupply1)":-0.009472,"V(+5V)":5,"V(LED_A)":1.874},
+"supplies":{"+5V":"DC 5"},
+"left_out":{"J1":"a connector or test point does nothing by itself; supply its nets"},
+"notes":["+5V is supplied with 5 V, as its name says."]}
+```
+
+## Example 2: the current while the supply rises from 0 to 5 V
+
+Starting from this design (made by these calls):
+
+```json
+[
+  {"tool": "new_design", "args": {"name": "Example"}},
+  {"tool": "electronics_design", "args": {"action": "new", "name": "Lamp"}},
+  {"tool": "electronics_schematic", "args": {"ops": [{"do": "place", "part": "Pin header 1x02", "ref": "J1", "nets": {"1": "+5V", "2": "GND"}}, {"do": "place", "part": "Resistor 0805", "ref": "R1", "value": "330", "nets": {"1": "+5V", "2": "LED_A"}}, {"do": "place", "part": "LED 0805", "ref": "D1", "nets": {"A": "LED_A", "K": "GND"}}]}}
+]
+```
+
+The call:
+
+```json
+{"tool": "electronics_simulate", "args": {"analysis": "dc +5V 0 5 0.1", "curves": ["I(R1)"], "points": 8}}
+```
+
+The answer:
+
+```text
+A supply swept. Not simulated: J1.
+{"over":"+5V, V",
+"points_calculated":51,
+"from":0,
+"to":5,
+"curves":{"I(R1)":{"min":0,"max":0.009472,"last":0.009472,"points":[[0,0],[1.5,1.046e-05],[1.6,5.685e-05],[1.7,0.0001822],[2,0.0008502],[2.6,0.002486],[3.6,0.005365],[5,0.009472]]}},
+"supplies":{"+5V":"DC 5"},
+"left_out":{"J1":"a connector or test point does nothing by itself; supply its nets"},
+"notes":["+5V is supplied with 5 V, as its name says."]}
+```
 
 ## More argument examples
 
