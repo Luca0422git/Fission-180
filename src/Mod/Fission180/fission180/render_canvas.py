@@ -267,17 +267,37 @@ class Canvas:
             raise core.RenderError("There is no picture in the 3D view yet.")
         return write(self.live.pixels, path)
 
+    def _asked(self, doc):
+        """What the picture has to show now: (camera, size, Scene Settings, the view as a word, all of it as
+        a word)."""
+        camera = render.camera_of_view(self.view)
+        sharp = self.gl.devicePixelRatioF()
+        size = (int(self.gl.width() * sharp), int(self.gl.height() * sharp))
+        place = json.dumps([camera.kind, camera.extent, *map(list, (camera.position, camera.forward, camera.up)), size])
+        scene = self.scene(doc)
+        key = place + json.dumps([scene, self.surroundings(doc)], sort_keys=True)
+        return camera, size, scene, place, key
+
     @property
     def current(self):
         """The picture shows the view, the light and the design as they are now."""
         return (
             self.picture.image is not None
-            and self._seen == self._shown
+            and self._as_asked()
             and self.touched is None
             and self.live.passes > 0
             and not self.live.stale
             and self.live.state != "failed"
         )
+
+    def _as_asked(self):
+        """The view and the light are still those of the picture: asked now, not at the last turn (a
+        change was not known for 50 ms, and Save Picture saved the old light for the new)."""
+        try:
+            doc = App.getDocument(self.live.doc_name)
+            return self._seen == self._shown == self._asked(doc)[-1]
+        except Exception:
+            return False
 
     # -- every turn
     def _tick(self):
@@ -353,15 +373,10 @@ class Canvas:
             self._say()
             return
         self.bar.show()
-        camera = render.camera_of_view(self.view)
-        sharp = self.gl.devicePixelRatioF()
-        size = (int(self.gl.width() * sharp), int(self.gl.height() * sharp))
-        place = json.dumps([camera.kind, camera.extent, *map(list, (camera.position, camera.forward, camera.up)), size])
-        scene = self.scene(doc)
+        camera, size, scene, place, key = self._asked(doc)
         if place != self._place:  # (turning: the ordinary view shows, the processor is free)
             self._place = place
             self.picture.hide()
-        key = place + json.dumps([scene, self.surroundings(doc)], sort_keys=True)
         if key != self._seen:
             if self._seen is not None:
                 self.live._stop_work()
