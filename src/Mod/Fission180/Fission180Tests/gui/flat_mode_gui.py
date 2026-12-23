@@ -553,9 +553,9 @@ def h_idle():
 # -- I --------------------------------------------------------------------------------------------
 # what Fission names its workspaces (ribbon_ui.WORKSPACES, the Drawing submenu)
 PHONE_WORKSPACES = ("Design", "Animation", "Drawing", "View")
-GONE_WORKSPACES = ("Simulation", "Manufacture")
-GONE_TABS = ("sim_setup", "sim_results", "cam_milling")
-GONE_KINDS = re.compile(r"^Fission180_(Sim|Cam(?!era)|DrawingExportDWG$|DrawingPrint$)")
+GONE_WORKSPACES = ("Simulation", "Manufacture", "Generative Design")
+GONE_TABS = ("sim_setup", "sim_results", "cam_milling", "gen_design")
+GONE_KINDS = re.compile(r"^Fission180_(Sim|Gen(?=[A-Z])|Cam(?!era)|DrawingExportDWG$|DrawingPrint$)")
 
 
 def _phone():

@@ -338,9 +338,21 @@ def again(doc, study, left, right):
     before = gen.rows(study)
     name = doc.Name
     App.closeDocument(name)
-    doc = App.openDocument(path)
-    study = gen.studies(doc)[0]
-    check(gen.rows(study) == before, "read back the same")
+    # a headset has no SciPy: the design opens there, is recomputed and keeps its outcomes
+    kept = {n: sys.modules.pop(n) for n in list(sys.modules) if n.partition(".")[0] == "scipy"}
+    sys.modules["scipy"] = None
+    try:
+        doc = App.openDocument(path)
+        for obj in doc.Objects:
+            obj.touch()
+        doc.recompute()
+        study = gen.studies(doc)[0]
+        check(gen.rows(study) == before, "read back the same, without SciPy too")
+        wrong = [o.Label for o in doc.Objects if "Invalid" in o.State or "Error" in o.State]
+        check(not wrong and gen.solid_of(gen.outcomes(study)[0]).isValid(), "nothing in the design needs it", wrong)
+    finally:
+        del sys.modules["scipy"]
+        sys.modules.update(kept)
     check([b.Label for b in gen.kept(study)] == ["Left", "Right"] and len(gen.avoided(study)) == 1, "and what it keeps and avoids")
     obj = gen.outcomes(study)[0]
     check(gen.solid_of(obj) is not None and gen.solid_of(obj).isValid(), "the solid too")
