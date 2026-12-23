@@ -33,6 +33,11 @@ def solid(grid, density, shape, keep=(), volume=None, known=None, faces=FACES, s
     """The material of `density` as a Solid. `shape`: the original (one solid); `keep`: Part shapes: faces of the
     original that stay, or solids that are part of the result whatever the density says. The rest as in
     voxel_body_core.body. Raises VoxelError with a sentence for the person, or Stopped."""
+    volumes = [k for k in keep if k.Solids]
+    # (a kept volume that sticks out of the original belongs to it from here on: walls they share become one)
+    out_of_it = [k for k in volumes if k.cut(shape).Volume > 1e-6 * k.Volume]
+    if out_of_it:
+        shape = shape.fuse(out_of_it).removeSplitter()
     inside = mesh_of(shape, grid.step)
     kept = [mesh_of(k, grid.step) for k in keep]
 
@@ -47,7 +52,6 @@ def solid(grid, density, shape, keep=(), volume=None, known=None, faces=FACES, s
             raise core.Stopped()
 
     say(0.7)
-    volumes = [k for k in keep if k.Solids]
     # (the first try is off by what the bigger, flat facets cut away: the second one makes up for it)
     out, off = None, 0.0
     for turn in range(2):
