@@ -63,6 +63,7 @@ class SchematicPage(EditorPage):
         canvas = Canvas(Scene(sch_draw.layers()), None, Grid(2_540_000, 1_270_000))
         super().__init__(canvas, parent, design_unit(obj.Document))
         canvas.drag_tool = self._drag
+        canvas.opening = self.drawing_box
         canvas.menu = self._menu
         canvas.on_key = self._key
         canvas.keys = {
@@ -91,7 +92,18 @@ class SchematicPage(EditorPage):
         electronics.watch(self._told)
         electronics_probe.hear(self._probed)
         self.refresh()
+        canvas.fit_first()
         self.show_panel(self.inspector if design.schematic.top.symbols else self.place_panel)
+
+    def drawing_box(self):
+        """What is drawn, with a margin; None on an empty sheet (then all of it shows)."""
+        box = self.box_of(list(self._things)) if self._things else None
+        if box is None:
+            return None
+        edge = 4 * 2_540_000
+        wide, high = max(box[2] - box[0] + 2 * edge, 40 * 2_540_000), max(box[3] - box[1] + 2 * edge, 25 * 2_540_000)
+        x, y = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
+        return x - wide / 2, y - high / 2, x + wide / 2, y + high / 2
 
     # -- the design ----------------------------------------------------------------------------------------
     @property
@@ -1081,7 +1093,7 @@ class SchematicPage(EditorPage):
         if self.path in self._views:
             self.canvas.set_view(self._views[self.path])
         elif fit:
-            self.canvas.fit()
+            self.canvas.fit_first()
 
     def _above(self):
         use = next((one for one in netlist.uses(self.design.schematic) if one.path == self.path), None)

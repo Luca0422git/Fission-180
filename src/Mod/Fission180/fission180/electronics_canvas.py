@@ -397,6 +397,7 @@ class Canvas(QtWidgets.QWidget):
         self.setObjectName("Fission180ElecCanvas")
         self.scene = scene or Scene()
         self.grid = grid or Grid()
+        self.opening = None  # a function: the box it opens with (None: everything)
         self.look = look  # None: the program's
         self.palette_ = Palette(look)
         self.view = View()
@@ -556,6 +557,11 @@ class Canvas(QtWidgets.QWidget):
         self._fit_wanted = not self.isVisible() or self.width() < 90
         if box is not None:
             self.set_view(View.around(box, self.width(), self.height(), margin, self.view.flip))
+
+    def fit_first(self):
+        """How it opens, and follows the window's size until the person moves the picture: `opening()` gives the box."""
+        self.fit(self.opening() if self.opening is not None else None)
+        self._fit_wanted = True
 
     def go_to(self, box, part=0.35):
         """`box` in the middle; zoomed only when it would be hard to see or does not fit."""
@@ -731,8 +737,7 @@ class Canvas(QtWidgets.QWidget):
     def resizeEvent(self, event):
         super().resizeEvent(event)
         if self._fit_wanted:
-            self.fit()
-            self._fit_wanted = True  # (until the person moves the picture, it fits)
+            self.fit_first()
         if self.box is not None:
             self.box.follow()
 
