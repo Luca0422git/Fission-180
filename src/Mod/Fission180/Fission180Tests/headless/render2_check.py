@@ -29,6 +29,7 @@ FISSION180_RENDER_CHECKS="live ..." runs some of them; FISSION180_RENDER_OUT kee
 Prints "[Fission 180] render check ok|BAD <what>" and "[Fission 180] render check done <n>"."""
 
 import os
+import tempfile
 import time
 
 import FreeCAD as App
@@ -541,7 +542,7 @@ def around():
     say(float(np.percentile(np.abs(flat - want), 99)) < 0.02, "a .png is seen as it is", "shown %.2f times its light" % _show)
     real, first_time = images.read_exr, [True]
 
-    def once(path):
+    def once(path, *_most):
         if first_time[0]:
             first_time[0] = False
             raise images.PictureError("packed in a way not read here")
@@ -856,7 +857,44 @@ def first_file(pixels, name):
             handle.write(images.png_bytes(pixels))
 
 
-CHECKS = (live, relief, lamps, around, focus, turntable, cut)
+def rough_use():
+    """What a person's files and folders do to it (track F's second check, 2026-12-23): a damaged .exr is
+    refused (the renderer shows such a picture pink, and the design was lit pink), a text with that name
+    too; a folder nobody may write to is refused before the turntable begins; a body whose color
+    alone changed keeps its triangles (a bolt froze the window for 4 seconds)."""
+    from fission180 import appearance, render, render_turntable
+
+    doc = design()
+    body = block(doc, (20, 20, 10))
+    folder = tempfile.mkdtemp(prefix="fission180-rough-")
+    for name, data in (("damaged.exr", b"\x76\x2f\x31\x01" + bytes(40)), ("text.exr", b"hello")):
+        path = os.path.join(folder, name)
+        with open(path, "wb") as handle:
+            handle.write(data)
+        try:
+            say(False, "%s is refused" % name, render.read_picture(path, folder))
+        except render.RenderError as exc:
+            say("OpenEXR" in str(exc), "%s is refused" % name, exc)
+    camera = render.standard_camera(*render.box_of(render.visible(doc)))
+    try:
+        render_turntable.Turntable(doc, {"path": "/proc/turn", "width": 64, "height": 48, "count": 4, "camera": camera})
+        say(False, "a turntable's folder that cannot be written")
+    except render.RenderError as exc:
+        say("/proc" in str(exc) and not render._LIVE, "a turntable's folder that cannot be written", exc)
+    first = render.tessellated(body.Tip.Shape, 0.05)
+    appearance.set_body(body, appearance.custom((0.9, 0.1, 0.1), 0.3, 0.0))
+    say(render.tessellated(body.Tip.Shape, 0.05) is first, "another color: the same triangles")
+    body.Tip.Height = 12
+    doc.recompute()
+    high = max(face[0][:, 2].max() for face in render.tessellated(body.Tip.Shape, 0.05))
+    say(abs(high - 12.0) < 1e-6, "another height: new ones", "%.3f mm" % high)
+    import shutil
+
+    shutil.rmtree(folder, ignore_errors=True)
+    App.closeDocument(doc.Name)
+
+
+CHECKS = (live, relief, lamps, around, focus, turntable, cut, rough_use)
 
 
 def main(names=None):
