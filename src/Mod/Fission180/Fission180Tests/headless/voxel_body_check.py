@@ -126,6 +126,33 @@ def solid_too(name, made, original, size, step, percent=1.0):
     print("\nvoxel info %s: solid %.2f mm at most from the mesh" % (name, made.facts["solid_deviation"]), flush=True)
 
 
+def form_too(name, made, original):
+    """The editable form: FreeCAD's own words about the cage, the finished clay and the part cut from it."""
+    from fission180 import form_cage, form_check
+
+    try:
+        got = voxel_solid.form(made)
+    except VoxelError as exc:
+        _print(False, "%s: no form (%s)" % (name, exc))
+        return None
+    cage = form_cage.Cage.from_text(got.cage.to_text())  # (as the timeline keeps it)
+    _print(cage.is_closed() and not form_check.note(cage), "%s: a closed form of %d faces that does not cross itself" % (
+        name, len(cage.faces)))
+    s = got.shape
+    _print(got.clay.isValid() and s.isValid() and len(s.Solids) == made.facts["pieces"], "%s: a valid part from the form, %d faces" % (
+        name, len(s.Faces)))
+    near("%s: the form's part's volume" % name, made.facts["asked"], s.Volume, 2.0)
+    _print(s.cut(original).Volume < 1e-4 * s.Volume, "%s: the form's part lies in the original" % name)
+    # as many holes as the mesh has: the part's own mesh, by Euler
+    p, t = s.tessellate(0.05 * made.work.step)
+    q, f = vb._whole(np.array([tuple(x) for x in p]), np.array(t))
+    e, want = len(np.unique(f)) - len(f) // 2, len(np.unique(made.triangles)) - len(made.triangles) // 2
+    _print(e == want, "%s: the form's part has the holes of the mesh (Euler %d, %d)" % (name, e, want))
+    print("\nvoxel info %s: form %.2f mm on average, %.2f mm at most from the mesh" % (
+        name, got.facts["average"], got.facts["largest"]), flush=True)
+    return got
+
+
 def picture(name, made):
     folder = os.environ.get("VOXEL_PICTURES")
     if not folder:
@@ -252,6 +279,7 @@ def check_bracket():
     sound("bracket", made.points, made.triangles, made.facts["asked"], original)
     solid_too("bracket", made, original, 4.0, 2.0)
     holes_kept("bracket", made, original)
+    form_too("bracket", made, original)
     picture("bracket", made)
 
 
@@ -300,6 +328,7 @@ def check_bosses():
     s = made.shape
     holes = [f for f in round_faces(s) if abs(f.Surface.Radius - 4) < 1e-9]
     _print(len(holes) == 2 and all(abs(f.Area - 80 * math.pi) < 0.01 for f in holes), "bosses: both holes, round, %d faces" % len(holes))
+    form_too("bosses", made, space)
     picture("bosses", made)
 
 
@@ -326,6 +355,7 @@ def check_beam():
     solid_too("beam", made, original, 3.0, 1.0)
     middle = made.shape.CenterOfMass
     _print(abs(middle.y - 6) < 0.05, "beam: as mirrored as asked for (middle %.3f mm off)" % abs(middle.y - 6))
+    form_too("beam", made, original)
     picture("beam", made)
 
 
@@ -354,6 +384,7 @@ def check_wall():
     solid_too("wall", made, original, 4.0, 2.0)
     holes_kept("wall", made, original)
     near("wall: the share asked for", 0.35 * original.Volume, made.shape.Volume, 3.0)
+    form_too("wall", made, original)
     picture("wall", made)
 
 
