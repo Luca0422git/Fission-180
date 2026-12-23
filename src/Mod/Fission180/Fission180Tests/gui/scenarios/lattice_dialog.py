@@ -423,6 +423,9 @@ def g_fill():
     p = m.panel()
     h.check("G: a body with a closed hollow has the Fill row", row(p.fill))
     m.choose(p.fill, "Closed Hollow")
+    h.check("G: it says all it has to say", p.info.height() >= p.info.heightForWidth(p.info.width())
+            and p.note.height() >= p.note.heightForWidth(p.note.width()),
+            (p.info.height(), p.info.heightForWidth(p.info.width())))
     h.check("G: its own wall is the skin", not row(p.skin_on) and not row(p.numbers["skin"].widget))
     value("size", "5")
     value("solidity", "25")

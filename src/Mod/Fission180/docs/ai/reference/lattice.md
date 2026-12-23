@@ -6,7 +6,7 @@ Fusion: SOLID > MODIFY > Volumetric Lattice. Category: Modify. Changes the desig
 
 ## What it does
 
-Fill a solid body (or a closed mesh body) with a lattice inside a solid skin: lighter parts for 3D printing. The outside stays exactly as it is. cell_shape gyroid (default; strong every way, prints without supports), schwarz_p, schwarz_d (walls), cross, x_cell, octet (struts: cubic, body centred, octet truss) or x_cell_2_5d (standing walls). solidity (percent of the inside that is filled, met within 2 %) or thickness (mm of the walls or struts). grade changes the density through the body: along an axis, from_skin inward, or between_faces; to_solidity / to_thickness is where it ends. The result is a MESH body (closed, for export and mesh_modify); the solid body is used up, so finish fillets, holes and the like first: solid tools refuse a mesh. lattice: the id of an existing one changes only what you give. estimate true: only says how many triangles it would have, changes nothing.
+Fill a solid body (or a closed mesh body) with a lattice inside a solid skin: lighter parts for 3D printing. The outside stays exactly as it is. open_faces leaves the skin away on some faces, skin 0 everywhere: the lattice then ends in the body's own flat faces and sharp edges. cell_shape gyroid (default; strong every way, prints without supports), schwarz_p, schwarz_d (walls), cross, x_cell, octet (struts: cubic, body centred, octet truss) or x_cell_2_5d (standing walls). solidity (percent of the inside that is filled, met within 2 %) or thickness (mm of the walls or struts). grade changes the density through the body: along an axis, from_skin inward, or between_faces; to_solidity / to_thickness is where it ends. The result is a MESH body (closed, for export and mesh_modify); the solid body is used up, so finish fillets, holes and the like first: solid tools refuse a mesh. lattice: the id of an existing one changes only what you give. estimate true: only says how many triangles it would have, changes nothing.
 
 ## Arguments
 
@@ -16,6 +16,7 @@ A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the desi
 |---|---|---|---|---|---|
 | `body` | string |  |  |  | the solid or mesh body to fill (default: the only one) |
 | `lattice` | string |  |  |  | change this lattice (its id) instead of making one |
+| `fill` | `body` \| `hollow` |  | `"body"` |  | hollow: fill the closed hollow of a shelled body (shell with no open face); its own wall stays as it is and is the skin |
 | `cell_shape` | `gyroid` \| `schwarz_p` \| `schwarz_d` \| `cross` \| `x_cell` \| `x_cell_2_5d` \| `octet` |  | `"gyroid"` |  |  |
 | `cell_size` | number or string |  | `6` | > 0 | the cell's size (mm) |
 | `cell_sizes` | array of 3 number or strings |  |  |  | the cell's size along x, y and z (mm) |
@@ -29,7 +30,9 @@ A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the desi
 | `grade.within` | number or string |  | `10` | > 0 | from_skin: how deep the change goes (mm) |
 | `grade.start` | object |  |  |  | between_faces: where solidity / thickness is met (a face selector: filters type, normal, along, radius, at, all, count, any_of; see get_help topic selectors). Give count. |
 | `grade.end` | object |  |  |  | between_faces: where to_solidity / to_thickness is met (a face selector: filters type, normal, along, radius, at, all, count, any_of; see get_help topic selectors). Give count. |
-| `skin` | number or string |  | `1.2` | > 0 | how thick the solid wall round the lattice is (mm) |
+| `skin` | number or string |  | `1.2` | >= 0 | how thick the solid wall round the lattice is (mm); 0: none, the body's faces cut the lattice off |
+| `open_faces` | object |  |  |  | faces without that wall: the lattice reaches them and is open there (powder and resin can run out) (a face selector: filters type, normal, along, radius, at, all, count, any_of; see get_help topic selectors). Give count. |
+| `skin_on` | `all_faces` \| `open_faces` \| `none` |  |  |  | only to change a lattice back: which faces have the wall |
 | `move` | array of 3 number or strings |  |  |  | the cells moved by [x, y, z] (mm) |
 | `turn` | array of 3 numbers | deg |  |  | the cells turned about x, then y, then z (degrees) |
 | `refinement` | `low` \| `medium` \| `high` |  | `"medium"` |  |  |
@@ -67,8 +70,8 @@ The call:
 The answer:
 
 ```text
-Done: AI: Lattice in Body. The mesh body Light plate (id 'VolumetricLattice'): 232,736 triangles, 60 x 40 x 10 mm, closed (watertight), 11665.3 mm3. 30.1 % of its inside is filled (asked: 30 %); it weighs 48.6 % of the solid body. Body1 is used up by it (hidden; undo brings it back). It is a mesh body: export or print_3d writes it, mesh_modify changes it; fillet, hole and the other solid tools cannot. No solid body yet.
-Took about 4 s.
+Done: AI: Lattice in Body. The mesh body Light plate (id 'VolumetricLattice'): 232,736 triangles, 60 x 40 x 10 mm, closed (watertight), 11665.3 mm3. 30.1 % of its inside is filled (asked: 30 %); it weighs 48.6 % of a solid body. Walls 0.48 mm thick. The skin is closed all round: loose powder or resin stays inside (open_faces lets it out); for filament printing that is no matter. Body1 is used up by it (hidden; undo brings it back). It is a mesh body: export or print_3d writes it, mesh_modify changes it; fillet, hole and the other solid tools cannot. No solid body yet.
+Took about 3 s.
 ```
 
 ## More argument examples
@@ -79,6 +82,8 @@ Took about 4 s.
   `{"body": "Body", "cell_shape": "octet", "cell_size": 10, "thickness": 1.5, "skin": 2}`
 - denser at the bottom:
   `{"body": "Body", "solidity": 40, "grade": {"kind": "along", "axis": "z", "to_solidity": 15}}`
+- open at the bottom, so that resin or powder runs out:
+  `{"body": "Body", "solidity": 20, "skin": 2, "open_faces": {"type": "plane", "normal": [0, 0, -1]}}`
 - change one that is there:
   `{"lattice": "VolumetricLattice", "solidity": 35}`
 

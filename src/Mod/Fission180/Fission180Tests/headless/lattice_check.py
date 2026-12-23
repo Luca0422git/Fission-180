@@ -38,6 +38,8 @@ def solid(doc, shape, label="Part", part=None):
     body.Label = label
     feature = doc.addObject("Part::Feature", "Solid")
     feature.Shape = shape
+    if App.GuiUp:
+        feature.ViewObject.Visibility = False
     body.BaseFeature = feature
     doc.recompute()
     return body

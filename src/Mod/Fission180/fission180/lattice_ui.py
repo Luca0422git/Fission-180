@@ -8,7 +8,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import bodies, commands, lattice, mesh, mesh_ui, opacity, preview, taskui, warn
-from .compat import QtWidgets
+from .compat import QtCore, QtWidgets
 from .lattice_core import SHAPES, is_walls
 
 WAIT = "Click the solid body (or the closed mesh body) to fill with a lattice."
@@ -38,6 +38,7 @@ VALUES = (
     ("turn_z", "TurnZ", "Turn about Z", "deg"),
 )
 LINKS = (("start", "StartFaces"), ("end", "EndFaces"), ("open", "OpenFaces"))
+NOTE_LINES, INFO_LINES = 4, 5
 PLACE = tuple(key for key, _p, _l, _u in VALUES if key[:4] in ("move", "turn"))
 
 
@@ -90,6 +91,14 @@ class LatticePanel(mesh_ui.MeshPanel):
         self.formula_inputs = [
             preview.FormulaInput(self, key, field) for key, field in self.numbers.items()]
         self._rows()
+
+    def finish_layout(self):
+        """Room for the longest texts from the start (as pickpanel does it): a text that gets longer while
+        the dialog is open is cut off at the bottom."""
+        super().finish_layout()
+        for label, lines in ((self.note, NOTE_LINES), (self.info, INFO_LINES)):
+            label.setMinimumHeight(label.fontMetrics().lineSpacing() * lines + 4)
+            label.setAlignment(QtCore.Qt.AlignLeft | QtCore.Qt.AlignTop)
 
     def _values(self, start, *keys):
         for key, prop, label, unit in VALUES:
