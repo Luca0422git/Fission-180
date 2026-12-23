@@ -489,7 +489,7 @@ def upgrade_project(folder, target, boards=(), schematics=(), version=DEFAULT):
     said = {}
     for name in [*boards, *schematics]:
         line = _upgrade_line(version, name)
-        result = run(version, copied_in=[folder], outdir=target, **line)
+        result = run(version, copied_in=[target], outdir=target, **line)  # (what is done already stays)
         said[name] = "" if result.code == 0 else result.text[-600:]
     return said
 
