@@ -1085,7 +1085,7 @@ def _near_itself(wire, reach):
     import numpy
 
     length = wire.Length
-    points, at, gone = [], [], 0.0
+    points, at, gone, before = [], [], 0.0, None
     for edge in wire.OrderedEdges:
         count = max(2, min(400, int(edge.Length / max(reach, length / 3000.0) * 2) + 2))
         curved = type(edge.Curve).__name__ != "Line"
