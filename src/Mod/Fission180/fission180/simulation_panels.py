@@ -904,13 +904,13 @@ class ItemPanel(pickpanel.PickPanel):
         except Exception as exc:
             warn("%s: %s" % (self.title, exc))
 
-    def _row(self, form, key, text, field):
+    def _row(self, form, key, text, field, width=70):
         """A row of a label and a field that can be hidden as a whole."""
         holder = QtWidgets.QWidget()
         row = QtWidgets.QHBoxLayout(holder)
         row.setContentsMargins(0, 0, 0, 0)
         label = QtWidgets.QLabel(text)
-        label.setMinimumWidth(70)
+        label.setMinimumWidth(width)
         row.addWidget(label)
         row.addWidget(field, 1)
         form.addRow(holder)
