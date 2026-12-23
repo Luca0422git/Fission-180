@@ -1060,3 +1060,16 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   only for a workflow that is on `develop`. A push that starts one workflow of a branch starts **Fission 180 tests** as
   well: cancel that run when it is not wanted.
 - A test that needs a folder that does not exist makes the name itself: `/nowhere/at` did exist on the sandbox.
+- **Code that works on triangle meshes is tested on real CAD bodies** (2026-12-23, lattices): FreeCAD's mesher leaves
+  gaps, doubled edges and crossings at fillets and threads that a box or a ball never shows. Every such tool needs a few
+  random parts with fillets, holes and thin walls, and a count of open and doubled edges after it.
+- **Random tables against fresh designs** (2026-12-23, configurations): switch a design through random rows in random order
+  and compare each with a new design made with those values. It found what hand-written tests did not.
+- **"Edge3" put back on another shape is silently another edge.** Store a pick by what it is (its place, its neighbours),
+  and find it again; never write the old index back.
+- **Without a window a change of visibility opens no undo step**, so a tool that only hides something cannot be undone in
+  a headless run unless it opens the step itself.
+- **A camera with perspective is fitted with depth counted**: what is nearer looks larger, so fitting the outline as seen
+  from far away cuts off the nearest corner (2026-12-23, Render: found by looking at the picture, no test saw it).
+- **CalculiX leaves out every buckling factor below 1 without a word**, exactly the dangerous ones (2026-12-23). Fission 180
+  solves in two steps for that reason (`dev/tracks/e.md` on track E). A solver's silence is not a "fine": test the case that must fail.
