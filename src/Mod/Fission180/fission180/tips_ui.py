@@ -313,6 +313,11 @@ def info_for(entry):
     note = entry.get("note") or ""
     if not ribbon_ui.resolve(entry.get("command"), _available()):
         note = note or "Not available in Fission 180 yet"
+    elif str(tips.command_id(entry)).startswith("Fission180_Sim"):
+        # (greyed for the active study's type: why)
+        from . import simulation_ui
+
+        note = simulation_ui.refused(tips.command_id(entry)) or note
     return {
         "label": entry.get("label", ""),
         "key": ribbon_ui.shown_key(entry),

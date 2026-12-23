@@ -164,8 +164,10 @@ WORDS = {
     "Std_HideSelection": "invisible, switch off, eye",
     "FullScreen": "maximize, bigger window",
     "LayoutGrid": "background lines",
-    "SimNewStudy": "stress, strength, load, force, fea, fem, will it break, analysis",
+    "SimNewStudy": "stress, strength, load, force, fea, fem, will it break, analysis, vibration, "
+    "frequency, buckling, heat, temperature",
     "SimLoads": "force, pressure, weight, push",
+    "SimThermalLoads": "heat, temperature, hot, cold, cooling, convection, radiation, watt",
     "SimConstraints": "fixed, held, support",
     "SimSolve": "run, calculate, start",
     "CamNewSetup": "cnc, milling, machining, toolpath, stock",

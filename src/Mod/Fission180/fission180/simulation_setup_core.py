@@ -17,6 +17,7 @@ import re
 
 from . import browser_core as bcore
 from . import simulation_core as core
+from . import simulation_studies_core as rules
 from . import typed_number
 
 # -- New Study -------------------------------------------------------------------------------
@@ -27,10 +28,23 @@ STUDY_TEXT = {
         "How a part bends and how close it comes to breaking under loads that do not change: "
         "displacement, stress and safety factor. Solved on this computer."
     ),
-    "modal": "The frequencies a part vibrates at by itself, and how it moves at each.",
-    "thermal": "How heat spreads through the parts and the temperatures they reach.",
-    "thermal_stress": "Stress caused by heating and cooling, from a temperature study.",
-    "buckling": "The load at which a slender part suddenly gives way sideways.",
+    "modal": (
+        "The frequencies a part vibrates at by itself, and how it moves at each: keep motors and "
+        "shaking away from them. It needs no loads, and a part held by nothing works too. Solved "
+        "on this computer."
+    ),
+    "thermal": (
+        "The temperatures the parts settle at and how heat flows through them: heated or cooled "
+        "faces, air that takes heat away, heat made inside. Solved on this computer."
+    ),
+    "thermal_stress": (
+        "The stress and the movement heating and cooling cause, with forces and pressures on top "
+        "if you like. It finds the temperatures first. Solved on this computer."
+    ),
+    "buckling": (
+        "How many times its loads a slender or thin part carries before it suddenly gives way "
+        "sideways, and how it does. Solved on this computer."
+    ),
     "nonlinear_static": "Large movements, contacts that open and close, materials that yield.",
     "event": "Fast events over time: drops, impacts.",
     "quasi_static": "Slow loading with large movements, solved like an event over time.",
@@ -43,6 +57,11 @@ LIMITS = (
     "in every direction (3D-printed parts are not), loads do not change. Treat the results as a "
     "guide, not a guarantee."
 )
+
+
+def limits(kind="static_stress"):
+    """What a study type leaves out, for the setup's dialogs."""
+    return rules.LIMITS_OF.get(kind, LIMITS)
 
 
 def study_rows():
@@ -160,7 +179,8 @@ def solve_button_text(count):
 def repair_step(info):
     """Fusion's Repair button (research 3.10) for a study that cannot solve: where to take the
     person first, as (what, name, sentence). `info`: {"lost": [item labels that lost their
-    picks], "held": count of constraints not suppressed, "remove_rigid": bool, "loose": [body
+    picks], "held": count of constraints not suppressed, "remove_rigid": bool, "free": the study
+    needs no holding (a free part's modes, a thermal study), "loose": [body
     labels nothing holds], "materials": [body labels whose study material lacks what the solve
     needs], "outside": [(item label, body label) of items on bodies the study leaves out],
     "suppressed": [labels of suppressed constraints]}.
@@ -180,7 +200,7 @@ def repair_step(info):
             lost[0],
             "%s lost what it was on (the design changed): pick it again and press OK." % lost[0],
         )
-    if not info.get("held") and not info.get("remove_rigid"):
+    if not info.get("held") and not info.get("remove_rigid") and not info.get("free"):
         off = info.get("suppressed") or []
         if off:
             return (
@@ -197,7 +217,7 @@ def repair_step(info):
             "press OK.",
         )
     loose = info.get("loose") or []
-    if loose and not info.get("remove_rigid"):
+    if loose and not info.get("remove_rigid") and not info.get("free"):
         return (
             "dof",
             loose[0],
@@ -286,6 +306,11 @@ ITEM_ICONS = {
     ("load", "point_mass"): "sim_point_mass_manual",
     ("constraint", "rigid_connector"): "sim_rigid_connector",
     ("constraint", "bolt_connector"): "sim_bolt",
+    ("load", "applied_temperature"): "sim_applied_temperature",
+    ("load", "heat_source"): "sim_heat_flux",
+    ("load", "convection"): "sim_convection",
+    ("load", "radiation"): "sim_radiation",
+    ("load", "internal_heat"): "sim_internal_heat",
 }
 
 
@@ -368,7 +393,11 @@ def _case_node(study, name, case, first, count):
             None,
             children=loads,
             study=name,
-            tip="What pushes on the model",
+            tip=(
+                "What heats and cools the model"
+                if study.get("type") == "thermal"
+                else "What pushes on the model"
+            ),
         ),
     ]
     node = bcore._node(
@@ -397,6 +426,7 @@ def _case_node(study, name, case, first, count):
     node["case"] = case["id"]
     node["active"] = bool(case.get("active")) and count > 1
     node["only_case"] = count == 1
+    node["study_type"] = study.get("type") or rules.STATIC
     return node
 
 
@@ -571,6 +601,7 @@ MENUS = {
         "-",
         "Structural Constraints",
         "Structural Loads",
+        "Thermal Loads",
         "-",
         "New Load Case",
         "Clone Load Case",
@@ -590,6 +621,13 @@ MENUS = {
 }
 
 
+_COMMAND_OF = {
+    "Structural Constraints": "Fission180_SimConstraints",
+    "Structural Loads": "Fission180_SimLoads",
+    "Thermal Loads": "Fission180_SimThermalLoads",
+}
+
+
 def menu_for(node):
     """Right-click entries for a row of the SIMULATION browser ("-" is a separator)."""
     entries = list(MENUS.get(node.get("kind"), []))
@@ -600,6 +638,13 @@ def menu_for(node):
             entries = [e for e in entries if e != "Activate Load Case"]
         if node.get("only_case"):
             entries = [e for e in entries if e != "Delete Load Case"]
+        kind = node.get("study_type") or rules.STATIC
+        left_out = {e for e, name in _COMMAND_OF.items() if rules.refuses(kind, name)}
+        if kind != rules.STATIC:  # (rules.ONLY_STATIC_CASES)
+            left_out |= {"New Load Case", "Clone Load Case"}
+        entries = [e for e in entries if e not in left_out]
+        while entries and entries[-1] == "-":
+            entries.pop()
     if node.get("kind") == "sim_body" and node.get("status") == "suppressed":
         entries = ["Include in Study" if e == "Exclude from Study" else e for e in entries]
     if node.get("kind") == "sim_item" and node.get("status") == "suppressed":
@@ -742,9 +787,25 @@ QUANTITIES = {
         {"rad/s2": 1.0, "deg/s2": math.pi / 180.0, "rev/s2": 2.0 * math.pi},
     ),
     "mass": ("kg", {"kg": 1.0, "g": 0.001, "t": 1000.0, "lb": 0.45359237, "lbm": 0.45359237, "oz": 0.028349523125}),
+    "temperature": ("°C", {"°c": 1.0, "c": 1.0, "degc": 1.0, "k": 1.0, "°f": 5.0 / 9.0,
+                           "f": 5.0 / 9.0, "degf": 5.0 / 9.0}),
+    "power": ("W", {"w": 1.0, "kw": 1000.0, "btu/h": 0.29307107, "btu/hr": 0.29307107,
+                    "hp": 745.699872}),
+    "heat flux": (
+        "W/m²",
+        {"w/m2": 1.0, "kw/m2": 1000.0, "w/cm2": 1e4, "w/mm2": 1e6, "btu/(hft2)": 3.15459075,
+         "btu/hft2": 3.15459075, "btu/h/ft2": 3.15459075},
+    ),
+    "convection": (
+        "W/(m² K)",
+        {"w/(m2k)": 1.0, "w/m2k": 1.0, "w/m2/k": 1.0, "w/(m2°c)": 1.0, "w/m2°c": 1.0,
+         "btu/(hft2°f)": 5.67826334, "btu/hft2°f": 5.67826334, "btu/(hft2f)": 5.67826334},
+    ),
     "percent": ("%", {"%": 1.0}),
     "number": ("", {}),
 }
+# what 0 °C is in the other temperature units
+ZERO_AT = {"k": 273.15, "°f": 32.0, "f": 32.0, "degf": 32.0}
 FAMILY_OF_UNIT = {"N": "force", "MPa": "pressure", "N mm": "moment", "mm": "length"}
 
 
@@ -756,7 +817,8 @@ def _unit_key(text):
 
 
 # "5 MN" and "5 mN" differ by a billion: these are read as they are written
-_CASED = {"MN": ("force", 1e6), "mN": ("force", 1e-3), "MNm": ("moment", 1e9)}
+_CASED = {"MN": ("force", 1e6), "mN": ("force", 1e-3), "MNm": ("moment", 1e9),
+          "MW": ("power", 1e6), "mW": ("power", 1e-3)}
 
 
 def parse_quantity(text, family, shown=None):
@@ -775,6 +837,10 @@ def parse_quantity(text, family, shown=None):
         value = typed_number.worked_out(typed)
     except ValueError as exc:
         raise core.SimulationError(str(exc))
+    if family == "temperature":
+        key = _unit_key(rest or shown or unit)
+        if key in factors:
+            return (value - ZERO_AT.get(key, 0.0)) * factors[key]
     if not rest:
         return value * unit_factor(family, shown)
     key = _unit_key(rest)
@@ -801,7 +867,10 @@ def format_quantity(value, family, digits=6, shown=None):
     """`value` (in the engine's unit of `family`) as a field shows it, in `shown` (the engine's
     unit when None): "100 N", "22.48 lbf"."""
     unit = shown or QUANTITIES.get(family, ("", {}))[0]
-    text = core.fmt(value / unit_factor(family, unit), digits)
+    value = value / unit_factor(family, unit)
+    if family == "temperature":
+        value += ZERO_AT.get(_unit_key(unit), 0.0)
+    text = core.fmt(value, digits)
     return text + (" " + unit if unit else "")
 
 
@@ -863,6 +932,43 @@ UNIT_SETS = {
         "mass": "lb",
     }
 }
+for _length, _set in UNIT_SETS.items():
+    _imperial = _length in ("in", "ft")
+    _set["temperature"] = "°F" if _imperial else "°C"
+    _set["power"] = "BTU/h" if _imperial else "W"
+    _set["heat flux"] = "BTU/(h ft²)" if _imperial else "W/m²"
+    _set["convection"] = "BTU/(h ft² °F)" if _imperial else "W/(m² K)"
+
+# The values of the thermal loads, for the dialog and the browser: (option, label, family, tip)
+THERMAL_VALUES = {
+    "applied_temperature": (
+        ("temperature", "Temperature", "temperature", "What the picks are kept at"),
+    ),
+    "heat_source": (
+        ("magnitude", "Heat", "power", "Heat into the picks (below 0: out of them)"),
+        ("flux", "Heat per area", "heat flux", "Heat into every picked face, per area"),
+    ),
+    "convection": (
+        (
+            "film",
+            "Convection Value",
+            "convection",
+            "How well the air or liquid takes heat: still air 5 to 10 W/(m² K), a fan 25 to 100, "
+            "water 500 and more",
+        ),
+        ("ambient", "Ambient Temperature", "temperature", "The air's or liquid's temperature"),
+    ),
+    "radiation": (
+        (
+            "emissivity",
+            "Emissivity",
+            "number",
+            "From 0 to 1: polished metal 0.05, oxidised metal 0.6, paint and plastic 0.9",
+        ),
+        ("ambient", "Ambient Temperature", "temperature", "What is around the part"),
+    ),
+    "internal_heat": (("magnitude", "Heat", "power", "The heat made inside the bodies"),),
+}
 MAGNITUDE_FAMILY = {  # (the other loads: force)
     "pressure": "pressure",
     "moment": "moment",
@@ -887,6 +993,14 @@ def describe(category, kind, opts, units=None):
         title = core.kind_info(category, kind)["title"]
         if category == "load" and kind == "point_mass":
             return "%s %s" % (title, format_quantity(opts["mass"], "mass", 4, units.get("mass")))
+        if kind in THERMAL_VALUES:
+            area = opts.get("spread") == "area"
+            shown = [
+                format_quantity(opts[key], family, 4, units.get(family))
+                for key, _label, family, _tip in THERMAL_VALUES[kind]
+                if key not in ("magnitude", "flux") or (key == "flux") == area
+            ]
+            return "%s %s" % (title, ", ".join(shown))
         if category == "load" and "magnitude" not in opts:
             return text  # (rad/s: the same in every design)
         if category == "constraint" and kind == "bolt_connector":

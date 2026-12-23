@@ -18,6 +18,7 @@ fmt = core.fmt
 
 STATIC = "static_stress"
 MODE_STUDIES = ("modal", "buckling")
+HEAT_STUDIES = ("thermal", "thermal_stress")
 
 # How many modes a study solves for until it is told otherwise (its "modes" setting is 0 then).
 # Buckling's 3 is Fusion's; its help does not say Modal's.
@@ -26,12 +27,22 @@ MOST_MODES = 100
 
 # The settings that came with these studies, with their defaults: left out of a study's
 # fingerprint while they are at them (a study solved before they existed is not out of date).
-NEW_SETTINGS = ("modes", "preload", "frequency_min", "frequency_max")
+NEW_SETTINGS = ("modes", "preload", "frequency_min", "frequency_max", "stress_free")
 
 
 def has_modes(kind):
     """Whether the results of a study of this type are modes."""
     return kind in MODE_STUDIES
+
+
+def has_heat(kind):
+    """Whether a study of this type finds temperatures."""
+    return kind in HEAT_STUDIES
+
+
+def has_safety(kind):
+    """Whether a study of this type is judged by a safety factor (it finds stresses)."""
+    return kind in (STATIC, "thermal_stress")
 
 
 def mode_count(kind, opts):
@@ -49,8 +60,102 @@ ONLY_STATIC_CASES = (
 )
 
 
+THERMAL_LOADS_FOR = (
+    "Thermal loads are for a Thermal or a Thermal Stress study (New Simulation Study)."
+)
+NO_FORCES = (
+    "Only heat moves in a Thermal study: no forces, and nothing to hold. Use Thermal Loads, or make "
+    "a Thermal Stress study."
+)
+# SETUP commands a Thermal study has no use for (their names without "Fission180_Sim")
+_FORCES = (
+    "Constraints",
+    "BoltConnector",
+    "RigidConnector",
+    "Loads",
+    "Gravity",
+    "LinearLoad",
+    "AngularLoad",
+    "PointMassAuto",
+    "PointMassManual",
+    "DOFView",
+)
+
+
+def refuses(kind, command):
+    """Why a SETUP command ("Fission180_SimLoads") is greyed for a study type, "" when it is
+    not."""
+    name = str(command).replace("Fission180_Sim", "", 1)
+    if name == "ThermalLoads":
+        return "" if kind in HEAT_STUDIES else THERMAL_LOADS_FOR
+    if kind == "thermal" and name in _FORCES:
+        return NO_FORCES
+    return ""
+
+
+def refused_item(kind, category, family):
+    """Why a constraint or load cannot be in a study of this type, "" when it can. family:
+    its simulation_core table entry's."""
+    if family == "thermal":
+        return "" if kind in HEAT_STUDIES else THERMAL_LOADS_FOR
+    if kind == "thermal" and category in ("constraint", "load"):
+        return NO_FORCES
+    return ""
+
+
+def next_step(kind, held, pushed, heated):
+    """What a person who makes a first study does next."""
+    if kind == "modal":
+        if not held:
+            return (
+                "Next: CONSTRAINTS, to click where the part is held; or SOLVE now, to see how it "
+                "vibrates by itself."
+            )
+        return "Ready: SOLVE finds the frequencies it vibrates at."
+    if kind == "thermal":
+        if not heated:
+            return "Next: LOADS > Thermal Loads, to click what is hot, cold or cooled by air."
+        return (
+            "Go on with Thermal Loads until heat can come in and go out, then SOLVE finds the "
+            "temperatures."
+        )
+    if kind == "thermal_stress":
+        if not held:
+            return "Next: CONSTRAINTS, to click where the part is held."
+        if not heated:
+            return "Next: LOADS > Thermal Loads, to click what is hot, cold or cooled by air."
+        return "Ready: SOLVE finds the temperatures and the stress they cause."
+    if kind == "buckling" and held and pushed:
+        return "Ready: SOLVE works out how many times these loads it carries."
+    return core.next_step(held, pushed)
+
+
+def no_rigid(kind):
+    """Why "Remove rigid body modes" is not for a type ("" when it is)."""
+    if kind == "modal":
+        return (
+            "A Modal Frequencies study needs no holding: a free part vibrates too, and its modes at "
+            "0 Hz are it moving as a whole."
+        )
+    if kind == "thermal":
+        return "Nothing moves in a Thermal study."
+    return ""
+
+
+def no_contact_choice(kind):
+    """Why the type of a contact does not matter in a study type ("" when it does)."""
+    if kind == "thermal":
+        return "Parts that touch pass heat freely in a Thermal study, whatever their contact is."
+    return ""
+
+
 def no_adaptive(kind):
     """Why a study of this type has no adaptive mesh refinement ("" when it has)."""
+    if kind in HEAT_STUDIES:
+        return (
+            "Adaptive refinement is for Static Stress studies. Make the Average Element Size smaller "
+            "and compare the results."
+        )
     if kind in MODE_STUDIES:
         return (
             "Adaptive refinement follows a stress or a displacement, and a mode has none (only a "
@@ -66,23 +171,41 @@ def uses_loads(kind, opts):
 
 def needs_holding(kind, opts):
     """Whether a model that can still move cannot be solved (a free part vibrates too, but it
-    cannot carry loads)."""
+    cannot carry loads; in a thermal study nothing moves)."""
+    if kind == "thermal":
+        return False
     return kind != "modal" or bool(opts.get("preload"))
 
 
-# -- results ---------------------------------------------------------------------------------------
-MODE_RESULTS = (
-    # (key, name, unit): a mode is a shape, its size means nothing (the largest movement is 1)
-    ("mode", "Mode Shape: Total", ""),
-    ("mode_x", "Mode Shape: X", ""),
-    ("mode_y", "Mode Shape: Y", ""),
-    ("mode_z", "Mode Shape: Z", ""),
+def material_problems(kind, name, props):
+    """Sentences for what a study of this type cannot do with a material."""
+    out = [] if kind == "thermal" else core.material_problems(name, props)
+    if kind == "modal" and not core._positive(props.get("density")):
+        out.append("%s has no density, and a vibration needs one: %s" % (name, OTHER_MATERIAL))
+    if kind in HEAT_STUDIES and not core._positive(props.get("conductivity")):
+        out.append("%s has no thermal conductivity: %s" % (name, TYPE_IT))
+    if kind == "thermal_stress" and not core._number_ok(props.get("expansion")):
+        out.append("%s has no thermal expansion: %s" % (name, TYPE_IT))
+    return out
+
+
+OTHER_MATERIAL = "choose another study material."
+TYPE_IT = (
+    "choose another study material, or make a copy of it with the value typed in (Physical "
+    "Material)."
 )
 
 
+# -- results ---------------------------------------------------------------------------------------
 def results_of(kind):
     """The results a study of this type has, as simulation_core.RESULTS."""
-    return MODE_RESULTS if kind in MODE_STUDIES else core.RESULTS
+    if kind in MODE_STUDIES:
+        return core.MODE_RESULTS
+    if kind == "thermal":
+        return core.HEAT_RESULTS
+    if kind == "thermal_stress":
+        return core.RESULTS + core.HEAT_RESULTS
+    return core.RESULTS
 
 
 def result_keys(kind):
@@ -91,7 +214,9 @@ def result_keys(kind):
 
 def default_result(kind):
     """The result shown first."""
-    return "mode" if kind in MODE_STUDIES else "safety"
+    if kind in MODE_STUDIES:
+        return "mode"
+    return "temperature" if kind == "thermal" else "safety"
 
 
 # -- modes as result sets --------------------------------------------------------------------------
@@ -136,6 +261,70 @@ def first_mode(rows):
         if not row.get("rigid"):
             return row["number"]
     return rows[0]["number"] if rows else 1
+
+
+# -- what the results mean, in one line ------------------------------------------------------------
+LIMITS_OF = {
+    "modal": (
+        "Linear vibration: small movements, no damping, the material stays elastic and the same in "
+        "every direction (3D-printed parts are not). The shapes have no size: only the frequencies "
+        "are numbers. Results are a guide, not a guarantee."
+    ),
+    "buckling": (
+        "Linear buckling: a perfectly straight, elastic model whose loads grow together. Real parts "
+        "buckle earlier. The shapes have no size: only the load factors are numbers. Results are a "
+        "guide, not a guarantee."
+    ),
+    "thermal": (
+        "Steady heat: the temperatures after a long time under the same loads, with a conductivity "
+        "that does not change with temperature. Parts that touch pass heat freely. Results are a "
+        "guide, not a guarantee."
+    ),
+    "thermal_stress": (
+        "Steady temperatures and linear static stress: small deflections, the material stays "
+        "elastic, its values do not change with temperature and are the same in every direction "
+        "(3D-printed parts are not). Results are a guide, not a guarantee."
+    ),
+}
+USUAL_MARGIN = 3.0  # load factor: a usual margin against buckling
+
+
+def headline(kind, done):
+    """(state, headline, [sentences]) of a solved study whose results are not judged by a safety
+    factor; state as simulation_results_core.verdict: "below" (red), "meets" (amber), "above"
+    (blue), "none". done: its result summary."""
+    words = [str(w) for w in done.get("words") or []]
+    head, rest = (words[0], words[1:]) if words else ("", [])
+    state = "none"
+    if kind == "buckling":
+        rows = done.get("modes") or []
+        factor = rows[0]["factor"] if rows else None
+        if factor is not None:
+            state = "below" if factor < 1.0 else "meets" if factor < USUAL_MARGIN else "above"
+    elif any(r.get("buckled") for r in done.get("modes") or []):
+        state = "below"
+    return state, head, rest
+
+
+def short_headline(kind, done):
+    """(state, a few words) for the legend."""
+    state, head, _rest = headline(kind, done)
+    rows = done.get("modes") or []
+    if kind == "buckling":
+        if not rows:
+            return state, "Does not buckle"
+        factor = rows[0]["factor"]
+        if factor < 1.0:
+            return state, "Buckles at %s times the loads: too weak" % fmt(factor)
+        return state, "Buckles at %s times the loads" % fmt(factor)
+    if kind == "modal":
+        real = [r for r in rows if not r.get("rigid")]
+        if not real:
+            return state, "No vibration found"
+        if real[0].get("buckled"):
+            return state, "Buckles under these loads"
+        return state, "Lowest vibration: %s" % hz_text(real[0]["hz"])
+    return state, head
 
 
 # -- CalculiX's tables -----------------------------------------------------------------------------
@@ -357,7 +546,6 @@ DISAGREE = (
     "CalculiX gave two different first load factors (%s and %s): the smaller one is shown, treat "
     "it with care. A finer mesh usually settles it."
 )
-NO_DENSITY = "%s: %s has no density, and a vibration needs one: choose another study material."
 NO_MODES = "CalculiX found no modes in this model."
 MOVES_THROUGH = (
     "%s and %s have a %s contact, which opens and closes: a %s study needs parts whose stiffness "
@@ -452,6 +640,30 @@ def buckling_sentences(rows, reversed_factor=None, stress=0.0, yields=None):
             % fmt(reversed_factor)
         )
     return out
+
+
+def setting_rows(kind, opts, convert=None, heat="°C"):
+    """[(name, value)] of a study type's own settings for the report. convert(value, unit):
+    simulation_results_core's, for the temperatures in unit `heat`."""
+    rows = []
+    if has_modes(kind):
+        rows.append(("Number of modes", str(mode_count(kind, opts))))
+    if kind == "modal":
+        low, high = opts.get("frequency_min") or 0.0, opts.get("frequency_max") or 0.0
+        if low or high:
+            rows.append(
+                ("Frequency range", "%s to %s" % (hz_text(low), hz_text(high) if high else "any"))
+            )
+        rows.append(("Preloaded modes", "Yes" if opts.get("preload") else "No"))
+    if kind == "thermal_stress":
+        free = opts.get("stress_free")
+        rows.append(
+            (
+                "Stress-free temperature",
+                "%s %s" % (fmt(convert(free, heat) if convert else free), heat),
+            )
+        )
+    return rows
 
 
 def mode_rows(kind, rows):

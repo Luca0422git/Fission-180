@@ -127,8 +127,8 @@ def free_beam(doc):
     rigid = [r for r in done["modes"] if r["rigid"]]
     if len(rigid) != 6 or len(hz(done)) != 8:
         bad("free beam: %d rigid and %d other modes" % (len(rigid), len(hz(done))))
-    if not any("moving or turning as a whole" in n for n in done["notes"]):
-        bad("free beam: the notes do not say what the 0 Hz modes are: %s" % done["notes"])
+    if not any("moving or turning as a whole" in n for n in done["words"]):
+        bad("free beam: the notes do not say what the 0 Hz modes are: %s" % done["words"])
     check("free beam, 1st bending (Hz)", bar.beam_hz(4.7300), hz(done)[0])
     if sim.shown_case(bar.study) != "m7":
         bad("free beam: shows %s first" % sim.shown_case(bar.study))
@@ -186,8 +186,8 @@ def preload(doc):
     check("pulled with half the buckling load", base * math.sqrt(1.5), hz(bar.solve())[0], 4.0)
     change(load, magnitude=1.5 * P)
     done = bar.solve()
-    if not done["modes"][0]["buckled"] or not any("buckles" in n for n in done["notes"]):
-        bad("pressed beyond buckling: %s %s" % (done["modes"][0], done["notes"]))
+    if not done["modes"][0]["buckled"] or not any("buckles" in n for n in done["words"]):
+        bad("pressed beyond buckling: %s %s" % (done["modes"][0], done["words"]))
 
 
 @case
@@ -231,8 +231,8 @@ def too_much(doc):
     load = bar.push(5.0 * P)
     done = bar.solve()
     check("5 times the buckling load", 0.2, done["modes"][0]["factor"])
-    if not any("BUCKLES" in n for n in done["notes"]):
-        bad("5 times the buckling load: %s" % done["notes"])
+    if not any("BUCKLES" in n for n in done["words"]):
+        bad("5 times the buckling load: %s" % done["words"])
     change(load, magnitude=-P)
     try:
         bar.solve()

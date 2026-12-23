@@ -1888,7 +1888,7 @@ DRAWING_EXPORT = group(
     ],
 )
 
-# -- SIMULATION workspace (beta 3, outline 7.18: Static Stress only) ----------------------------
+# -- SIMULATION workspace (beta 3, outline 7.18) ------------------------------------------------
 # Fusion's SETUP and RESULTS tabs (docs/fission180/dev/research/fusion-simulation.md, 3.1 and 5.13;
 # group order partly a guess there). Scaffold: every command None (greyed) until its builder
 # wires it; "# owner:" says who. Entries Fusion has that Fission 180 will not build in beta 3 keep
@@ -1940,6 +1940,7 @@ SIM_LOADS = group(
     ["Structural Loads"],
     [
         item("Structural Loads", "Fission180_SimLoads", "sim_loads"),  # owner: sim-ui
+        item("Thermal Loads", "Fission180_SimThermalLoads", "sim_heat_flux"),
         item(
             "Toggle Gravity On/Off",
             "Fission180_SimGravity",

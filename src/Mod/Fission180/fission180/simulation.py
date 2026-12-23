@@ -801,6 +801,9 @@ def add_item(study, category, kind, refs, opts=None, label=None, case=None, role
     info = core.kind_info(category, kind)
     if not info.get("built"):
         raise SimulationError("%s is not in Fission 180 yet." % info["title"])
+    refused = rules.refused_item(study_data(study)["type"], category, info.get("family"))
+    if refused:
+        raise SimulationError(refused)
     given = opts
     opts = _bearing_direction(kind, given, core.options(category, kind, opts), refs)
     problems = core.check(category, kind, opts, describe_picks(refs), roles)
@@ -871,6 +874,14 @@ def _link_list(refs):
             grouped[obj.Name][1].append(sub)
     # (a whole object is the element "": FreeCAD drops an entry with no element at all)
     return [(grouped[n][0], grouped[n][1] or [""]) for n in order]
+
+
+def is_thermal(item):
+    """True for a thermal load (a temperature, heat, air)."""
+    data = item_data(item)
+    if data["category"] != "load":
+        return False
+    return core.kind_info("load", data["kind"]).get("family") == "thermal"
 
 
 def is_holding(item):
@@ -1228,9 +1239,10 @@ def _number(mat, prop, unit):
         return None
 
 
-def card(mat):
+def card(mat, heat=False):
     """(name, {youngs_mpa, poisson, density (kg/m3), yield_mpa, ultimate_mpa}) of a FreeCAD
-    material, with simulation_core.FALLBACK filling what the card lacks."""
+    material, with simulation_core.FALLBACK filling what the card lacks. heat: with
+    "conductivity" (W/(m K)) and "expansion" (um/(m K)), None where it has none."""
     name = getattr(mat, "Name", "") or "Material"
     props = {
         "youngs_mpa": _number(mat, "YoungsModulus", "MPa"),
@@ -1244,6 +1256,10 @@ def card(mat):
         if current is None or current != current:  # missing or NaN
             props[key] = value
             props.setdefault("filled", []).append(key)
+    if heat:
+        from . import material
+
+        props.update(material.thermal_values(mat))
     return name, props
 
 
@@ -1286,11 +1302,11 @@ def material_label(name):
     return name
 
 
-def model_material(body):
+def model_material(body, heat=False):
     """The body's own physical material as a card (Fusion's "Same as Model")."""
     was = _touched(body)
     try:
-        return card(_material_object(body))
+        return card(_material_object(body), heat)
     finally:
         # (a material only this file has is read from the body's own property, which marks
         # the body as changed: taken away again when the body had no such mark)
@@ -1312,13 +1328,15 @@ def study_material(study, body):
     """(name, props, "model" | "study") of the material the study uses for `body`."""
     from . import material
 
-    key = study_data(study)["materials"].get(body.Name)
+    data = study_data(study)
+    heat = rules.has_heat(data["type"])  # (its thermal values too)
+    key = data["materials"].get(body.Name)
     if key:
         row = material.entry(key)
         if row is not None:
-            name, props = card(material.material_of(row))
+            name, props = card(material.material_of(row), heat)
             return name, props, "study"
-    name, props = model_material(body)
+    name, props = model_material(body, heat)
     return name, props, "model"
 
 
@@ -2113,6 +2131,10 @@ def precheck(study, case="active"):
     for body in found:
         name, props, _source = study_material(study, body)
         summary["materials"][body.Label] = (name, props)
+        if data["type"] != rules.STATIC:
+            summary.setdefault("material_problems", {})[body.Label] = rules.material_problems(
+                data["type"], name, props
+            )
     for item in items(study, case=case):
         d = item_data(item)
         try:
@@ -2226,7 +2248,16 @@ def precheck(study, case="active"):
             )
     except Exception as exc:
         warn("simulation pre-check (separate pieces): %s" % exc)
-    for a, b, kind in slight:
+    for a, b, kind in slight if data["type"] == "thermal" else ():
+        checks.append(
+            (
+                "warning",
+                "%s and %s touch only %s: hardly any heat passes there. Let them share a face if "
+                "it should."
+                % (a.Label, b.Label, "along an edge" if kind == "edge" else "at a corner"),
+            )
+        )
+    for a, b, kind in slight if data["type"] != "thermal" else ():
         checks.append(
             (
                 "warning",
@@ -2237,6 +2268,8 @@ def precheck(study, case="active"):
             )
         )
     for a, b, kind in touching:
+        if data["type"] == "thermal":
+            break  # (nothing moves)
         if kind in ("separation", "sliding", "rough"):
             checks.append(
                 (

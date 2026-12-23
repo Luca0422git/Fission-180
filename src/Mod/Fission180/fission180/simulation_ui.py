@@ -665,18 +665,48 @@ def _setup_active():
     return App.ActiveDocument is not None and in_workspace()
 
 
+_KINDS = {}  # (design, study, its ID) -> study type (it never changes)
+
+
+def active_kind():
+    """The type of the active study, "" without one."""
+    try:
+        from . import simulation
+
+        study = active_study()
+        if study is None:
+            return ""
+        key = (study.Document.Name, study.Name, study.ID)
+        if key not in _KINDS:
+            if len(_KINDS) > 500:
+                _KINDS.clear()
+            _KINDS[key] = simulation.study_data(study)["type"]
+        return _KINDS[key]
+    except Exception:
+        return ""
+
+
+def refused(command):
+    """Why a SETUP command is not for the active study's type, "" when it is (or no study)."""
+    from . import simulation_studies_core as rules
+
+    kind = active_kind()
+    return rules.refuses(kind, command) if kind else ""
+
+
 class _SetupCommand:
-    """A SETUP command: active in the SIMULATION workspace."""
+    """A SETUP command: active in the SIMULATION workspace, for the study types it is for."""
 
     TEXT = ""
     TIP = ""
     ICON = "workspace_simulation"
+    NAME = ""  # (its key in COMMANDS)
 
     def GetResources(self):
         return {"MenuText": self.TEXT, "ToolTip": self.TIP, "Pixmap": ui_icon_path(self.ICON)}
 
     def IsActive(self):
-        return _setup_active()
+        return _setup_active() and not refused(self.NAME)
 
     def Activated(self):
         _run(self.run)
@@ -687,7 +717,10 @@ class _SetupCommand:
 
 class NewStudyCommand(_SetupCommand):
     TEXT = "New Simulation Study"
-    TIP = "Make a new study of the design: pick the study type (Static Stress)"
+    TIP = (
+        "Make a new study of the design: pick the study type (Static Stress, Modal Frequencies, "
+        "Structural Buckling, Thermal, Thermal Stress)"
+    )
     ICON = "sim_new_study"
 
     def IsActive(self):
@@ -741,6 +774,22 @@ class LoadsCommand(_SetupCommand):
         study = require_study()
         if study is not None:
             simulation_panels.open_item(study, "load")
+
+
+class ThermalLoadsCommand(_SetupCommand):
+    TEXT = "Thermal Loads"
+    TIP = (
+        "Heat or cool the model: a temperature, a heat source, air that takes heat away "
+        "(Thermal and Thermal Stress studies)"
+    )
+    ICON = "sim_heat_flux"
+
+    def run(self):
+        from . import simulation_panels
+
+        study = require_study()
+        if study is not None:
+            simulation_panels.open_item(study, "load", kind="applied_temperature")
 
 
 class SimplifyCommand(_SetupCommand):
@@ -1014,6 +1063,7 @@ COMMANDS = {
     "Fission180_SimStudyMaterials": StudyMaterialsCommand,
     "Fission180_SimConstraints": ConstraintsCommand,
     "Fission180_SimLoads": LoadsCommand,
+    "Fission180_SimThermalLoads": ThermalLoadsCommand,
     "Fission180_SimGravity": GravityCommand,
     "Fission180_SimSimplify": SimplifyCommand,
     "Fission180_SimReplacePrimitives": ReplacePrimitivesCommand,
@@ -1036,3 +1086,5 @@ COMMANDS = {
     "Fission180_SimJobStatus": JobStatusCommand,
     "Fission180_SimShowMesh": ShowMeshCommand,
 }
+for _name, _command in COMMANDS.items():
+    _command.NAME = _name

@@ -17,6 +17,7 @@ import FreeCADGui as Gui
 from . import bodies, commands, hole_common, log, pickpanel, warn
 from . import simulation_core as core
 from . import simulation_setup_core as score
+from . import simulation_studies_core as rules
 from .compat import QtCore, QtWidgets
 
 ERROR_STYLE = "color: #ff8a80;"
@@ -199,10 +200,14 @@ TITLES = {
 ICONS = {"constraint": "sim_constraints", "load": "sim_loads", "mesh": "sim_local_mesh"}
 
 
-def _table(category):
+THERMAL_TITLE, THERMAL_ICON = "Thermal Loads", "sim_heat_flux"
+
+
+def _table(category, family=None):
+    """The types a dialog lists: a category's own, or its thermal loads (family "thermal")."""
     tables = getattr(core, "TABLES", None) or {"constraint": core.CONSTRAINTS, "load": core.LOADS}
     # (the global loads, point masses and connectors have dialogs of their own)
-    return {k: info for k, info in tables[category].items() if not info.get("family")}
+    return {k: info for k, info in tables[category].items() if info.get("family") == family}
 
 
 def _global_size(study):
@@ -259,6 +264,16 @@ KIND_NOTES = {
     "hydrostatic": "A fluid against the faces: the pressure grows with the depth below the "
     "surface and is nothing above it. The surface point starts at the top of the picked faces; "
     "Down is the way the fluid pulls.",
+    "applied_temperature": "Keeps the picked faces, edges, corners or bodies at this temperature, "
+    "however much heat that takes.",
+    "heat_source": "Heat going into the picks. Total: shared by them, by area or length, unless "
+    "Heat Per Entity.",
+    "convection": "The air or liquid at the picked faces takes heat away, more the hotter they are "
+    "(or warms them when it is hotter).",
+    "radiation": "The picked faces glow heat away to what is around the part. It matters when they "
+    "are hot, or in a vacuum. Heat glowing from one face of the part to another is not counted.",
+    "internal_heat": "Heat made inside the bodies, evenly: a chip, a wire with a current. Several "
+    "bodies share it by their volume, unless Heat Per Entity.",
     "local": "Smaller (or larger) elements on the picked faces, edges or bodies, blending into "
     "the study's size. The mesh is made again by Generate Mesh or the next solve.",
 }
@@ -271,8 +286,14 @@ class ItemPanel(pickpanel.PickPanel):
     last = None
 
     def __init__(self, doc, study, category, item=None, kind=None, initial=()):
+        wanted = _sim().item_data(item)["kind"] if item is not None else kind
+        self.family = None
+        if category == "load" and wanted in core.LOADS:
+            self.family = "thermal" if core.LOADS[wanted].get("family") == "thermal" else None
         self.title = TITLES.get(category, "Structural Loads")
         self.icon = ICONS.get(category, "sim_loads")
+        if self.family:
+            self.title, self.icon = THERMAL_TITLE, THERMAL_ICON
         transaction = ("Edit %s" % item.Label) if item is not None else self.title
         super().__init__(doc, transaction)
         ItemPanel.last = self
@@ -282,7 +303,7 @@ class ItemPanel(pickpanel.PickPanel):
         self.item = item
         self.editing = item is not None
         self.made = None
-        table = _table(category)
+        table = _table(category, self.family)
         self.reference = None  # Bearing Load, Direction Type Reference: (object, element name)
         self.active = 0  # the box that takes the clicks: 0 the targets, 1 the reference
         self.whole = False  # Local Mesh Control's Body Selection: a click picks the body
@@ -332,7 +353,8 @@ class ItemPanel(pickpanel.PickPanel):
         self.select.button.setObjectName("Fission180SimItemSelect")
         self.select.clear.setObjectName("Fission180SimItemClear")
         self.layout.addRow("Targets", self.select.widget)
-        if "bodies" in self.info()["targets"]:
+        self.body_mode = None
+        if any("bodies" in info["targets"] for info in table.values()):
             self.body_mode = QtWidgets.QPushButton("Body Selection")
             self.body_mode.setObjectName("Fission180Sim_body_selection")
             self.body_mode.setCheckable(True)
@@ -347,12 +369,13 @@ class ItemPanel(pickpanel.PickPanel):
         self.layout.addRow(self.options_box)
         self.fields = {}
         self.finish_layout()
+        self._offer_bodies()
         self._build_options()
         self.start_picking()
         self.select.set_active(True)
         for obj, short, _point in initial or ():
             if self.allow(obj, short):
-                found = body_pick(obj, short)
+                found = self._pick_of(obj, short)
                 if found is not None and found not in self.picks:
                     self.picks.append(found)
         self._sync()
@@ -400,6 +423,20 @@ class ItemPanel(pickpanel.PickPanel):
             body = bodies.body_of(obj)
             return (body, "") if body is not None else None
         return body_pick(obj, short)
+
+    def _offer_bodies(self):
+        """Body Selection as the type can take it: a choice, always on (it takes only bodies),
+        or not there."""
+        if self.body_mode is None:
+            return
+        targets = self.info()["targets"]
+        only = tuple(targets) == ("bodies",)
+        self.whole = only or (self.whole and "bodies" in targets)
+        self.body_mode.blockSignals(True)
+        self.body_mode.setChecked(self.whole)
+        self.body_mode.blockSignals(False)
+        self.body_mode.setVisible("bodies" in targets)
+        self.body_mode.setEnabled(not only)
 
     def _body_mode(self, on):
         try:
@@ -521,9 +558,15 @@ class ItemPanel(pickpanel.PickPanel):
                 return
             self.kind = key
             self.opts = core.options(self.category, key)
+            self._offer_bodies()
             # picks the new type cannot take are dropped (Fusion keeps what still fits)
             keep = []
             for body, sub in self.picks:
+                if self.whole != (not sub):
+                    continue
+                if self.whole:
+                    keep.append((body, sub))
+                    continue
                 tip = getattr(body, "Tip", None) or body
                 if self.allow(tip, sub):
                     keep.append((body, sub))
@@ -609,6 +652,8 @@ class ItemPanel(pickpanel.PickPanel):
             form.addRow("Length", field)
             self.fields["size"] = field
             self.fields["size_slider"] = slider
+        elif self.family == "thermal":
+            self._thermal_rows(form, opts)
         else:
             bearing = kind == "bearing"
             if "direction" in opts or bearing:
@@ -729,6 +774,44 @@ class ItemPanel(pickpanel.PickPanel):
             label.setStyleSheet(HINT_STYLE)
             form.addRow(label)
         self._update_text()
+
+    def _thermal_rows(self, form, opts):
+        """The values of a thermal load (simulation_setup_core.THERMAL_VALUES)."""
+        if "spread" in opts:
+            box = QtWidgets.QComboBox()
+            box.setObjectName("Fission180Sim_spread")
+            box.addItem("Total heat", "total")
+            box.addItem("Heat per area", "area")
+            box.setCurrentIndex(max(0, box.findData(opts["spread"])))
+            box.setToolTip("The heat as a whole (W), or as much on every square metre (W/m²)")
+            box.currentIndexChanged.connect(lambda _i: (self._show_heat_rows(), self.schedule()))
+            form.addRow("Given as", box)
+            self.fields["spread"] = box
+        for key, label, family, tip in score.THERMAL_VALUES[self.kind]:
+            field = _number_field(key, opts[key], family, tip, self.units.get(family))
+            field.editingFinished.connect(self._value_typed)
+            self._row(form, key, label, field)
+        if "per_entity" in opts:
+            per = QtWidgets.QCheckBox("Heat Per Entity")
+            per.setObjectName("Fission180Sim_per_entity")
+            per.setChecked(bool(opts["per_entity"]))
+            per.setToolTip(
+                "Off: the heat is shared by the picks. On: every pick gets the whole heat (3 at "
+                "10 W make 30 W)."
+            )
+            per.toggled.connect(lambda _on: self.schedule())
+            form.addRow(per)
+            self.fields["per_entity"] = per
+        self._show_heat_rows()
+
+    def _show_heat_rows(self):
+        box = self.fields.get("spread")
+        if box is None:
+            return
+        area = box.currentData() == "area"
+        self.rows["magnitude"].setVisible(not area)
+        self.rows["flux"].setVisible(area)
+        self.fields["per_entity"].setVisible(not area)
 
     def _toggle_row(self, form, title, keys, opts):
         holder = QtWidgets.QWidget()
@@ -926,6 +1009,14 @@ class ItemPanel(pickpanel.PickPanel):
         engine as the vector it gives (the angles are kept beside it: keep_angles)."""
         opts = dict(self.opts)
         try:
+            if self.family == "thermal":
+                spread = self.fields.get("spread")
+                if spread is not None:
+                    opts["spread"] = spread.currentData()
+                unused = {"total": "flux", "area": "magnitude"}.get(opts.get("spread"))
+                for key, _label, _family, _tip in score.THERMAL_VALUES[self.kind]:
+                    if key != unused:  # (the value of the other choice stays as it was)
+                        opts[key] = _value(self.fields[key])
             for key in ("x", "y", "z", "rx", "ry", "rz", "radial", "axial", "tangential"):
                 widget = self.fields.get(key)
                 if isinstance(widget, QtWidgets.QPushButton):
@@ -1174,9 +1265,12 @@ def say_next(study, category=None):
     case = sim.active_case(study)
     held = [i for i in sim.items(study, "constraint", case) if sim.is_holding(i)]
     pushed = sim.items(study, "load", case)
+    heated = [i for i in pushed if sim.is_thermal(i)]
     first = {"constraint": held, "load": pushed, None: sim.studies(study.Document)}[category]
     if len(first) == 1:
-        commands.tell(core.next_step(held, pushed or sim.settings(study)["gravity"]["on"]))
+        kind = sim.study_data(study)["type"]
+        forces = len(pushed) > len(heated) or sim.settings(study)["gravity"]["on"]
+        commands.tell(rules.next_step(kind, held, forces, heated))
 
 
 def keep_angles(item, angles):
@@ -1214,7 +1308,8 @@ def _initial_picks(doc):
 
 
 def open_item(study, category, item=None, kind=None):
-    """Structural Constraints / Structural Loads for `study` (Edit when `item` is given)."""
+    """Structural Constraints / Structural Loads / Thermal Loads (a thermal `kind`) for `study`
+    (Edit when `item` is given)."""
     from . import simulation_dialogs
 
     doc = study.Document
@@ -1245,7 +1340,7 @@ def edit_item(item):
         from . import simulation_simplify_ui
 
         return simulation_simplify_ui.open_simplify(study)
-    if info.get("family"):
+    if info.get("family") and info["family"] != "thermal":
         from . import simulation_extras_ui
 
         return simulation_extras_ui.open_extra(study, data["category"], data["kind"], item=item)

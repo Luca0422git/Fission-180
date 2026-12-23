@@ -230,7 +230,8 @@ class Side:
             },
             "stats": {},
             "bodies": {},
-            "safety_basis": data["settings"]["safety_basis"],
+            "safety_basis": None,
+            "words": [],  # (what the results mean: simulation_studies_core.headline)
             "reactions": {},
             "bolts": {},
             "balance": None,
@@ -346,8 +347,7 @@ class _Modes(Side):
             rows.append({k: v for k, v in row.items() if k != "shape"})
             yield
         first = rules.mode_id(rules.first_mode(rows))
-        done = self.summary({"modes": rows, **self.words(rows)})
-        done["notes"] += list(job.notes)
+        done = self.summary({"modes": rows, "notes": list(job.notes), **self.words(rows)})
         done.update(by_case[first])
         done["by_case"] = by_case
         done["cases"] = {rules.mode_id(r["number"]): rules.mode_label(kind, r) for r in rows}
@@ -367,7 +367,8 @@ class _Modes(Side):
         job.keep_run()
 
     def words(self, rows):
-        return {"notes": []}
+        """What the modes mean and what else the summary keeps."""
+        return {}
 
 
 class Modal(_Modes):
@@ -561,7 +562,7 @@ class Modal(_Modes):
 
     def words(self, rows):
         return {
-            "notes": rules.modal_sentences(rows, self.low, self.high),
+            "words": rules.modal_sentences(rows, self.low, self.high),
             "preload": self.preload,
         }
 
@@ -694,16 +695,16 @@ class Buckling(_Modes):
         yield from super().slices()
 
     def words(self, rows):
-        notes = rules.buckling_sentences(rows, self.reverse, self.stress, self.yields)
+        words = rules.buckling_sentences(rows, self.reverse, self.stress, self.yields)
         first = rows[0]["factor"]
         if not rules.agrees(first, self.scan):
-            notes.insert(1, rules.DISAGREE % (core.fmt(first), core.fmt(self.scan)))
+            words.insert(1, rules.DISAGREE % (core.fmt(first), core.fmt(self.scan)))
         from . import simulation_balance
 
         said = simulation_balance.sentence(self.more.get("balance"))
         if said:
-            notes.append(said)
-        return dict(self.more, notes=notes, reversed_factor=self.reverse, yields_at=self.yields)
+            words.append(said)
+        return dict(self.more, words=words, reversed_factor=self.reverse, yields_at=self.yields)
 
 
 class _Lines:
@@ -735,9 +736,6 @@ def checks(study, case, touching, summary):
     pushed = [r for r in summary["loads"] if not r[2]] or summary.get("moved")
     on_mass = bool(summary["gravity"])
     if kind == "modal":
-        for body, (name, props) in sorted(summary["materials"].items()):
-            if not props.get("density") or props["density"] <= 0:
-                out.append(("error", rules.NO_DENSITY % (body, name)))
         if opts["preload"] and summary["bodies"] and not pushed and not on_mass:
             out.append(("warning", rules.PRELOAD_NEEDS_LOADS))
         elif not opts["preload"] and pushed:

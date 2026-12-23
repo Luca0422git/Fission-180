@@ -16,6 +16,7 @@ import html
 import math
 
 from . import simulation_core as sim
+from . import simulation_studies_core as rules
 
 # -- the result list -------------------------------------------------------------------------------
 # Fusion's legend: a first drop-down picks the result type, a second one its component (research
@@ -61,6 +62,32 @@ LEGEND = (
     # Fusion's Contact Pressure (a study with a contact that can open: Separation, Rough)
     ("contact", "Contact Pressure", (("contact_pressure", "Pressure"),)),
 )
+MODE_LEGEND = (
+    ("mode", "Mode Shape", (("mode", "Total"), ("mode_x", "X"), ("mode_y", "Y"), ("mode_z", "Z"))),
+)
+HEAT_LEGEND = (
+    ("temperature", "Temperature", (("temperature", "Temperature"),)),
+    (
+        "heat_flux",
+        "Heat Flux",
+        (("heat_flux", "Total"), ("heat_flux_x", "X"), ("heat_flux_y", "Y"), ("heat_flux_z", "Z")),
+    ),
+    ("gradient", "Thermal Gradient", (("gradient", "Total"),)),
+)
+ALL_LEGENDS = LEGEND + MODE_LEGEND + HEAT_LEGEND
+
+
+def legend_of(kind):
+    """The result groups of a study type, in the legend's order."""
+    if rules.has_modes(kind):
+        return MODE_LEGEND
+    if kind == "thermal":
+        return HEAT_LEGEND
+    if kind == "thermal_stress":
+        return LEGEND + HEAT_LEGEND
+    return LEGEND
+
+
 # results Fission 180 works out itself from the solve's strain tensor at each node (the engine lists
 # the equivalent strain): (key, Fusion's name)
 EXTRA_RESULTS = (
@@ -76,14 +103,14 @@ EXTRA_RESULTS = (
 DEFAULT_RESULT = "safety"  # Fusion opens a Static Stress study's results on Safety Factor
 
 
-def groups():
-    """[(group key, name)] in the legend's order."""
-    return [(key, name) for key, name, _parts in LEGEND]
+def groups(kind=rules.STATIC):
+    """[(group key, name)] of a study type in the legend's order."""
+    return [(key, name) for key, name, _parts in legend_of(kind)]
 
 
 def components(group):
     """[(result key, component name)] of a result group."""
-    for key, _name, parts in LEGEND:
+    for key, _name, parts in ALL_LEGENDS:
         if key == group:
             return list(parts)
     return []
@@ -91,21 +118,38 @@ def components(group):
 
 def group_of(result):
     """The group key a result key belongs to ("von_mises" -> "stress")."""
-    for key, _name, parts in LEGEND:
+    for key, _name, parts in ALL_LEGENDS:
         if any(r == result for r, _c in parts):
             return key
     return None
 
 
 def group_name(group):
-    for key, name, _parts in LEGEND:
+    for key, name, _parts in ALL_LEGENDS:
         if key == group:
             return name
     return str(group)
 
 
-def result_keys():
-    return [r for _k, _n, parts in LEGEND for r, _c in parts]
+def result_keys(kind=rules.STATIC):
+    """The results of a study type, in the legend's order."""
+    return [r for _k, _n, parts in legend_of(kind) for r, _c in parts]
+
+
+def is_result(result):
+    """Whether this is a result of any study type."""
+    return group_of(result) is not None
+
+
+def common_results(kinds):
+    """The results every one of these study types has, in the legend's order (Compare)."""
+    kinds = list(kinds)
+    return [k for k in result_keys(kinds[0]) if all(k in result_keys(o) for o in kinds[1:])]
+
+
+def default_result(kind=rules.STATIC):
+    """The result a study's legend opens on."""
+    return rules.default_result(kind)
 
 
 def result_name(result):
@@ -139,6 +183,10 @@ UNIT_CHOICES = {
     "displacement": ("mm", "cm", "m", "in"),
     "safety": ("",),
     "strain": ("",),
+    "mode": ("",),
+    "temperature": ("°C", "K", "°F"),
+    "heat_flux": ("kW/m²", "W/m²", "W/mm²", "BTU/(h ft²)"),
+    "gradient": ("°C/mm", "K/m", "°F/in"),
 }
 # how many of each unit make one of the base unit (MPa, mm)
 _PER_BASE = {
@@ -152,11 +200,23 @@ _PER_BASE = {
     "m": 0.001,
     "in": 1.0 / 25.4,
     "": 1.0,
+    "°C": 1.0,
+    "K": 1.0,
+    "°F": 1.8,
+    "kW/m²": 1.0,
+    "W/m²": 1000.0,
+    "W/mm²": 0.001,
+    "BTU/(h ft²)": 316.998331,
+    "°C/mm": 1.0,
+    "K/m": 1000.0,
+    "°F/in": 45.72,
 }
+_ZERO_AT = {"K": 273.15, "°F": 32.0}  # what 0 °C is in the other temperature units
 
 
 def kind_of(result):
-    """ "stress" | "displacement" | "safety" | "strain" for a result key."""
+    """ "stress" | "displacement" | "safety" | "strain" | "mode" | "temperature" | "heat_flux" |
+    "gradient" for a result key."""
     group = group_of(result)
     if group == "contact":
         return "stress"  # (a pressure: the stress units)
@@ -172,10 +232,18 @@ def base_unit(result):
 
 
 def convert(value, unit):
-    """A value in Fission 180's base unit (MPa, mm) given in `unit`. None stays None."""
+    """A value in Fission 180's base unit (MPa, mm, °C) given in `unit`. None stays None."""
     if value is None:
         return None
-    return float(value) * _PER_BASE.get(unit, 1.0)
+    return float(value) * _PER_BASE.get(unit, 1.0) + _ZERO_AT.get(unit, 0.0)
+
+
+def to_base(value, unit):
+    """convert() the other way: a value in `unit` in Fission 180's base unit."""
+    return (float(value) - _ZERO_AT.get(unit, 0.0)) / _PER_BASE.get(unit, 1.0)
+
+
+_IMPERIAL = {"temperature": "°F", "heat_flux": "BTU/(h ft²)", "gradient": "°F/in"}
 
 
 def design_unit(result, length):
@@ -191,6 +259,8 @@ def design_unit(result, length):
         return length if length in UNIT_CHOICES["displacement"] else "mm"
     if kind == "stress":
         return "psi" if imperial else "MPa"
+    if imperial and kind in _IMPERIAL:
+        return _IMPERIAL[kind]
     return base_unit(result)
 
 
@@ -524,11 +594,66 @@ LIMITS = (
     "direction (3D-printed parts are not), loads do not change. Results are a guide, not a "
     "guarantee."
 )
+
+
+def limits(kind=rules.STATIC):
+    """What a study type leaves out: the sentence under its results and in its report."""
+    return rules.LIMITS_OF.get(kind, LIMITS)
+
+
 OUT_OF_DATE = (
     "These results are out of date: the design or the study changed after the solve. Solve "
     "again to see results for the design as it is now."
 )
+NOTHING_IN_COMMON = (
+    "These studies have no result in common to compare: choose studies of the same type (a "
+    "Thermal Stress study also compares with a Static Stress or a Thermal one)."
+)
 NO_RESULTS = "This study has no results yet: solve it (SETUP > Solve)."
+
+
+# -- the tables of Results Details and the report --------------------------------------------------
+def body_table(kind, rows, stress="MPa", length="mm", heat="°C"):
+    """(headers, [cell texts], column of the safety factor or None) of the table per body.
+    rows: simulation_results.body_rows; the units the numbers are shown in."""
+    head, columns, safety = ["Body", "Material"], [], None
+    if rules.has_modes(kind):
+        head.append("Largest movement (% of the shape's largest)")
+        columns.append(lambda r: fmt(100.0 * (r.get("mode_max") or 0.0), 3))
+    if rules.has_safety(kind):
+        safety = 4
+        head += [
+            "Strength (%s)" % stress,
+            "Max von Mises (%s)" % stress,
+            "Min safety factor",
+            "Max displacement (%s)" % length,
+        ]
+        columns += [
+            lambda r: "%s (%s)"
+            % (
+                fmt(convert(r["strength"], stress)),
+                "yield" if r["basis"] == "yield" else "ultimate",
+            ),
+            lambda r: fmt(convert(r["von_mises_max"], stress)),
+            lambda r: fmt(r["safety_min"]),
+            lambda r: fmt(convert(r["displacement_max"], length)),
+        ]
+    if rules.has_heat(kind):
+        head += [
+            "Lowest temperature (%s)" % heat,
+            "Highest temperature (%s)" % heat,
+            "Conductivity (W/(m K))",
+        ]
+        columns += [
+            lambda r: fmt(convert(r.get("temperature_min"), heat)),
+            lambda r: fmt(convert(r.get("temperature_max"), heat)),
+            lambda r: fmt_plain(r.get("conductivity")),
+        ]
+    out = [
+        [str(r["body"]), str(r["material"] or "-")] + [column(r) for column in columns]
+        for r in rows
+    ]
+    return head, out, safety
 
 
 # -- compare ---------------------------------------------------------------------------------------
@@ -579,6 +704,15 @@ def deformations():
     return [(k, n) for k, n, _m in sim.DEFORMATIONS]
 
 
+def no_deformation(kind, key=None):
+    """Why a study type does not draw its results bent (by scale `key`), "" when it does."""
+    if kind == "thermal":
+        return "A Thermal study finds temperatures, not movements: make a Thermal Stress study."
+    if key == "actual" and rules.has_modes(kind):
+        return "A mode is a shape without a size: it has no true size to draw."
+    return ""
+
+
 def deformation_name(key):
     for k, n, _m in sim.DEFORMATIONS:
         if k == key:
@@ -597,11 +731,15 @@ ANIMATION_FRAMES = (10, 20, 40, 60, 100)  # Fusion: up to 100 steps
 SECONDS_PER_PASS = 1.2  # undeformed to deformed at 1x
 
 
-def animation_fraction(step, frames, mode):
+def animation_fraction(step, frames, mode, swings=False):
     """How much of the deformation is drawn at animation step `step` (0, 1, 2, ...): "once"
-    goes 0 -> 1 and stays; "loop" 0 -> 1 then starts again; "mirror" 0 -> 1 -> 0 ..."""
+    goes 0 -> 1 and stays; "loop" 0 -> 1 then starts again; "mirror" 0 -> 1 -> 0 ... `swings`
+    (a vibration): "mirror" swings to both sides, 0 -> 1 -> 0 -> -1 -> 0 ..., slower at the
+    ends, as the part does."""
     frames = max(int(frames), 2)
     last = frames - 1
+    if swings and mode == "mirror":
+        return math.sin(math.pi / 2.0 * (step % (4 * last)) / last)
     if mode == "once":
         return min(step, last) / float(last)
     if mode == "mirror":
@@ -611,10 +749,13 @@ def animation_fraction(step, frames, mode):
     return (step % frames) / float(last)
 
 
-def animation_cycle(frames, mode):
+def animation_cycle(frames, mode, swings=False):
     """The deformation drawn in each frame of the animation as saved: Play Once and Loop go
-    0 -> 1, Mirror Loop 0 -> 1 -> back (the turning points once, so it loops smoothly)."""
+    0 -> 1, Mirror Loop 0 -> 1 -> back (the turning points once, so it loops smoothly), and
+    to the other side too when it `swings`."""
     frames = max(int(frames), 2)
+    if swings and mode == "mirror":
+        return [animation_fraction(k, frames, mode, True) for k in range(4 * (frames - 1))]
     up = [k / float(frames - 1) for k in range(frames)]
     if mode == "mirror":
         return up + up[-2:0:-1]
@@ -1315,7 +1456,8 @@ def solver_rows(summary, mesh=None):
     meshed = []
     if info.get("nodes") is not None:
         meshed.append(("Nodes", "{:,}".format(int(info["nodes"]))))
-        meshed.append(("Degrees of freedom", "{:,}".format(3 * int(info["nodes"]))))
+        per_node = 1 if summary.get("type") == "thermal" else 3
+        meshed.append(("Degrees of freedom", "{:,}".format(per_node * int(info["nodes"]))))
     if info.get("elements") is not None:
         meshed.append(("Elements", "{:,}".format(int(info["elements"]))))
     order = info.get("order")
@@ -1350,7 +1492,7 @@ def solver_rows(summary, mesh=None):
     if passes:
         key = adaptive.get("result")
         title = result_name(key) if key else "Result"
-        unit = base_unit(key) if key in result_keys() else ""
+        unit = base_unit(key) if is_result(key) else ""
         steps = []
         for number, step in enumerate(passes, 1):
             steps.append(
@@ -1431,9 +1573,9 @@ def convergence(adaptive, tolerance=None, unit=None):
     if not passes:
         return None
     key = adaptive.get("result") or "von_mises"
-    known = key in result_keys()
-    if unit is None or not known or not unit_ok(key, unit):
-        unit = base_unit(key) if known else ""
+    is_known = is_result(key)
+    if unit is None or not is_known or not unit_ok(key, unit):
+        unit = base_unit(key) if is_known else ""
     solves = []
     previous = None
     for number, step in enumerate(passes, 1):
@@ -1470,7 +1612,7 @@ def convergence(adaptive, tolerance=None, unit=None):
         )
     return {
         "result": key,
-        "title": result_name(key) if known else str(key),
+        "title": result_name(key) if is_known else str(key),
         "extreme": "lowest" if key == "principal_3" else "highest",
         "unit": unit,
         "solves": solves,
@@ -1578,6 +1720,18 @@ def report_html(data):
     return "\n".join(parts) + "\n"
 
 
+MATERIAL_COLUMNS = [
+    "Body",
+    "Study material",
+    "Young's modulus (MPa)",
+    "Poisson's ratio",
+    "Density (kg/m3)",
+    "Yield strength (MPa)",
+    "Ultimate strength (MPa)",
+    "Safety factor based on",
+]
+
+
 def _study_html(data):
     """One study's part of the report."""
     esc = html.escape
@@ -1591,7 +1745,7 @@ def _study_html(data):
         if advice:
             parts.append("<ul>%s</ul>" % "".join("<li>%s</li>" % esc(a) for a in advice))
         parts.append("</div>")
-    parts.append('<p class="limits">%s</p>' % esc(LIMITS))
+    parts.append('<p class="limits">%s</p>' % esc(data.get("limits") or LIMITS))
 
     parts.append("<h2>Study</h2>")
     rows = [("Study type", data.get("study_type") or "Static Stress")]
@@ -1600,19 +1754,7 @@ def _study_html(data):
 
     parts.append("<h2>Materials</h2>")
     parts.append(
-        _table(
-            [
-                "Body",
-                "Study material",
-                "Young's modulus (MPa)",
-                "Poisson's ratio",
-                "Density (kg/m3)",
-                "Yield strength (MPa)",
-                "Ultimate strength (MPa)",
-                "Safety factor based on",
-            ],
-            data.get("materials") or [],
-        )
+        _table(data.get("material_columns") or MATERIAL_COLUMNS, data.get("materials") or [])
     )
     parts.append("<h2>Constraints and loads</h2>")
     parts.append("<h3>Constraints</h3>")
@@ -1663,27 +1805,23 @@ def _study_html(data):
         parts.append("<p>%s</p>" % esc(convergence["sentence"]))
 
     parts.append("<h2>Results</h2>")
+    if data.get("modes"):
+        parts.append(_table(data["modes"][0], data["modes"][1:]))
     result_rows = [
         (result_name(key), fmt(lo), fmt(hi), unit or "-")
         for key, lo, hi, unit in data.get("results") or []
     ]
-    parts.append(_table(["Result", "Min", "Max", "Unit"], result_rows))
+    if result_rows or not data.get("modes"):
+        parts.append(_table(["Result", "Min", "Max", "Unit"], result_rows))
     if data.get("bodies"):
         parts.append("<h3>Per body</h3>")
-        stress, length = data.get("body_units") or ("MPa", "mm")
-        parts.append(
-            _table(
-                [
-                    "Body",
-                    "Material",
-                    "Strength (%s)" % stress,
-                    "Max von Mises (%s)" % stress,
-                    "Min safety factor",
-                    "Max displacement (%s)" % length,
-                ],
-                data["bodies"],
-            )
-        )
+        columns = data.get("body_columns") or body_table(
+            rules.STATIC, [], *(data.get("body_units") or ())
+        )[0]
+        parts.append(_table(columns, data["bodies"]))
+    if data.get("heat"):
+        parts.append("<h3>Heat</h3>")
+        parts.append(_table(data["heat"][0], data["heat"][1:]))
     if data.get("reactions"):
         parts.append("<h3>Reaction force</h3>")
         parts.append(
