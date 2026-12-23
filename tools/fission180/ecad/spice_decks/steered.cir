@@ -1,0 +1,13 @@
+V1 a 0 AC 1
+R1 a b 50
+L1 b 0 1u
+C1 b 0 1n
+E1 o 0 b 0 10
+R2 o p 1k
+G1 0 q p 0 1m
+R3 q 0 1k
+F1 0 r V1 2
+R4 r 0 1
+H1 s 0 V1 3
+R5 s 0 1
+.ac dec 20 100k 100meg

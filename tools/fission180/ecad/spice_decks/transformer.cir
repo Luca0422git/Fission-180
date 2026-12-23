@@ -1,0 +1,7 @@
+V1 a 0 SIN(0 10 1k)
+R1 a b 1
+L1 b 0 10m
+L2 c 0 100u
+K1 L1 L2 0.98
+R2 c 0 100
+.tran 10u 5m

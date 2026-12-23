@@ -1,0 +1,14 @@
+.model N NPN(IS=1e-14 BF=200 VAF=100 RB=10 CJE=10p CJC=5p TF=300p)
+.model P PNP(IS=1e-14 BF=150 VAF=50 IKF=0.3 CJE=20p CJC=10p TF=500p)
+VP p 0 9
+VM m 0 -9
+V1 i 0 SIN(0 5 1k)
+R1 p x 2.2k
+D1 x i D
+D2 i y D
+R2 y m 2.2k
+Q1 p x o N
+Q2 m y o P
+RL o 0 47
+.model D D(IS=1e-14 N=1)
+.tran 10u 2m

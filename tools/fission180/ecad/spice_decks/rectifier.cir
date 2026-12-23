@@ -1,0 +1,10 @@
+V1 a 0 SIN(0 10 50)
+D1 a p D
+D2 b p D
+D3 0 a D
+D4 0 b D
+Rb b 0 1meg
+C1 p 0 100u
+R1 p 0 1k
+.model D D(IS=2.5n N=1.75 RS=0.05 CJO=20p TT=4n BV=100)
+.tran 100u 100m
