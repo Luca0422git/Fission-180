@@ -44,6 +44,7 @@ SESSION = [
     {"tool": "code_part", "args": {"step": "$code_strip", "values": {"wide": 3}}, "expect": "error",
      "contains": ["width"]},
     {"tool": "set_parameter", "args": {"name": "code_len", "value": 40}},
+    {"tool": "get_step", "args": {"step": "$code_strip"}, "contains": ['"kind":"code"', "repeat(n", "2 * code_len"]},
     {"tool": "list_parameters", "args": {}, "contains": ["width", "holes"]},
     {"tool": "set_model_parameter", "args": {"step": "$code_strip", "label": "holes", "value": 5},
      "check": _strip(80, 5)},

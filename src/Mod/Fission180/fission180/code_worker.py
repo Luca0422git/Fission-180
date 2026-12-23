@@ -70,17 +70,20 @@ def main():
     import Part  # noqa: F401
 
     idle = float(os.environ.get("FISSION180_CODE_IDLE", "180"))
-    done, last = 0, time.monotonic()
+    done, last, failed = 0, time.monotonic(), 0
     while os.path.isdir(folder):
         try:
             number = _newest(folder, done)
             if number:
-                done = number
                 work(folder, number)
-                last = time.monotonic()
+                done, last, failed = number, time.monotonic(), 0
                 continue
-        except FileNotFoundError:
-            continue  # (the folder went, or the job was taken back)
+        except OSError:  # (the folder went, the job was taken back, or a virus scanner holds the file a moment)
+            failed += 1
+            if failed > 50:
+                return 1
+            time.sleep(0.02)  # on purpose: a moment later it is free
+            continue
         waited = time.monotonic() - last
         if waited > idle:
             shutil.rmtree(folder, ignore_errors=True)

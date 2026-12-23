@@ -20,6 +20,8 @@ make(part.fillet(1, "top"))'''
 def _extra(args, problems):
     if "code" not in args and "step" not in args:
         problems.append("give code (a new step) or step (one to change)")
+    elif "code" not in args and not {"values", "operation", "body", "name"} & set(args):
+        problems.append("say what to change: code, values, operation, body or name (get_step shows the program)")
     if "code" in args and not args["code"].strip():
         problems.append("code is empty")
     if "body" in args and args.get("operation") in ("new_body", "new_component"):
@@ -45,7 +47,8 @@ define(
     schema(
         {
             "code": string("the whole program, lines separated by \\n"),
-            "step": string("change this Code step (its id) instead of making one; what you leave out stays"),
+            "step": string("change this Code step (its id) instead of making one; what you leave out stays "
+                           "(get_step shows its program)"),
             "values": free_object(
                 '{name: value} of the program\'s params: a number (in the unit the program gives it), a formula of '
                 'user parameters ("wall * 2"), true / false or a text'

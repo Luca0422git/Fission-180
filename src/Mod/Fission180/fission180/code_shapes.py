@@ -19,6 +19,7 @@ from .code_lang import Arc, CodeError
 TOL = 1e-6  # mm: two points nearer than this are one
 AT = 1e-5  # mm: "on top", "z=10"
 WORDS = {"solid": "a solid", "flat": "a flat shape", "path": "a path"}
+TOGETHER = 8  # so many shapes are joined or cut in one go whether they meet or not
 FONTS = {("plain", False): "DejaVuSans.ttf", ("plain", True): "DejaVuSans.ttf",
          ("tech", False): "ChakraPetch-Regular.ttf", ("tech", True): "ChakraPetch-Bold.ttf"}
 
@@ -76,12 +77,45 @@ def _empty(shape, kind):
     return not shape.Faces or shape.Area < 1e-9
 
 
+def _union(shapes):
+    """All the shapes as few as they can be, joined: a list of one, or of a few that may meet.
+
+    The kernel joins many shapes that are apart in one go, much faster than one by one. A hundred that all run
+    through each other it cannot (it works out where each meets each: minutes, gigabytes and a crash). So first
+    groups whose members do not reach into each other, then the groups two and two, their split faces merged at
+    once: they would slow every next join down (60 crossing bars: 5 s, without it 32 s)."""
+    if len(shapes) <= TOGETHER:
+        return shapes
+    import numpy
+
+    boxes = [shape.BoundBox for shape in shapes]
+    low = numpy.array([(b.XMin, b.YMin, b.ZMin) for b in boxes]) + AT
+    high = numpy.array([(b.XMax, b.YMax, b.ZMax) for b in boxes]) - AT
+    group = numpy.zeros(len(shapes), dtype=int)
+    for i in range(1, len(shapes)):
+        meets = numpy.all((low[:i] < high[i]) & (high[:i] > low[i]), axis=1)
+        taken = set(group[:i][meets].tolist())
+        while group[i] in taken:
+            group[i] += 1
+    if not group.any():
+        return shapes
+    parts = []
+    for number in range(group.max() + 1):
+        some = [shapes[i] for i in numpy.flatnonzero(group == number)]
+        parts.append(some[0].fuse(some[1:]) if len(some) > 1 else some[0])
+    while len(parts) > 1:
+        parts = [_refined(parts[i].fuse(parts[i + 1])) if i + 1 < len(parts) else parts[i]
+                 for i in range(0, len(parts), 2)]
+    return parts
+
+
 def _boolean(sign, base, others, kind):
     try:
         if sign == "+":
-            made = base.fuse(others)
+            made = _union([base] + list(others))
+            made = made[0].fuse(made[1:]) if len(made) > 1 else made[0]
         elif sign == "-":
-            made = base.cut(others)
+            made = base.cut(_union(others))
         else:
             made = base
             for other in others:

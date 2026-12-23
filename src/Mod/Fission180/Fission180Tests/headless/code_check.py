@@ -19,7 +19,8 @@ import FreeCAD as App
 import Part
 
 from fission180 import (
-    bodies, code_examples, code_run, code_step, components, mass_exact, parameters, picks, primitives, timeline_core, timeline_ops,
+    bodies, code_examples, code_run, code_step, components, idle_steps, mass_exact, parameters, picks, primitives,
+    timeline_core, timeline_ops,
 )
 
 pi = math.pi
@@ -123,6 +124,17 @@ PARTS = [
     ("make(box(rectangle(3, 4).area(), line([(0, 0), (3, 4)]).length(), 1))", 60),
 ]
 
+# forty holes that all run through each other: a slot whose sides are arcs, 1/40 apart
+_ARC = 1.5**2 * math.asin(1 / 80 / 1.5) + 1 / 80 * math.sqrt(1.5**2 - 1 / 80**2)
+PARTS.append(("b = box(9, 9, 9)\nfor i in range(40):\n    b = b - cylinder(3, 9).move(x=i / 40)\nmake(b)",
+              729 - 9 * (2.25 * pi + 39 * 2 * _ARC)))
+_SIDE = 1.5**2 * math.asin(0.5 / 2 / 1.5) + 0.25 * math.sqrt(1.5**2 - 0.25**2)  # (1/2 apart)
+PARTS.append(("make(union([circle(3).move(x=i / 2) for i in range(20)]).extrude(2))", 2 * (2.25 * pi + 19 * 2 * _SIDE)))
+PARTS.append(("make(union([cylinder(3, 2).move(x=i / 2) for i in range(20)]))", 2 * (2.25 * pi + 19 * 2 * _SIDE)))
+PARTS.append(("make(union([box(3, 3, 3).move(x=3 * i, y=3 * j) for i in range(12) for j in range(12)]))", 27 * 144))
+PARTS.append(("make(box(100, 100, 4) - cylinder(2, 4).move(x=-45, y=-45).repeat(18, x=5).repeat(18, y=5))",
+              40000 - 324 * pi * 4))
+
 # (program, words of what it says)
 REFUSED = [
     ("make(box(10, 10, 10).fillet(6, 'upright'))", "line 1"),
@@ -151,6 +163,19 @@ def parts():
         result = code_run.run(text)
         ok(result.shape is None and words in result.message, "refused: %r" % text[:80], result.message or "it ran")
         ok(time.monotonic() - began < 70, "refused in time: %r" % text[:80])
+
+
+    code_run.HERE[0] = True  # (as on a headset, which has no command-line program)
+    try:
+        before = code_run.STATE["here"]
+        for text, wanted in [row[:2] for row in PARTS[::6]]:
+            made = code_run.run(text).shape
+            ok(made is not None and near(volume(made), wanted, 1e-3), "in this process: %r" % text)
+        for text, words in REFUSED[:4]:
+            ok(words in code_run.run(text).message, "refused in this process: %r" % text)
+        ok(code_run.STATE["here"] == before + len(PARTS[::6]) + 4, "they ran here")
+    finally:
+        code_run.HERE[0] = False
 
 
 def examples():
@@ -207,12 +232,13 @@ def files(folder):
     App.closeDocument(doc.Name)
 
 
-def same_as_ordinary_tools(rounds=14):
+def same_as_ordinary_tools(rounds=30):
     """Random parts, made by a program and by the Box, Cylinder and Fillet tools."""
     from fission180.ai import headless
 
     dice = random.Random(727)
     host = headless.HeadlessHost()
+    compared = 0
     for number in range(rounds):
         w, d, h = [dice.randint(20, 60) for _ in range(3)]
         lines = ["part = box(%d, %d, %d)" % (w, d, h)]
@@ -245,14 +271,18 @@ def same_as_ordinary_tools(rounds=14):
         if wrong:  # (a cut that misses, a cut in two: the ordinary tool says no; not this check's matter)
             App.closeDocument(doc.Name)
             continue
-        shape = bodies.solid_bodies(doc)[0].Shape
+        made = [body.Shape for body in bodies.solid_bodies(doc)]  # (a join that touches nothing: a body of its own)
+        shape = made[0].fuse(made[1:]) if len(made) > 1 else made[0]
+        compared += 1
         result = code_run.run(text)
         if ok(result.shape is not None, "random part %d" % number, result.message + "\n" + text):
             mine = result.shape
-            ok(near(volume(mine), volume(shape), 1e-7) and near(mine.Area, shape.Area, 1e-7)
+            ok(near(volume(mine), volume(shape)) and near(mine.Area, shape.Area)
                and (mine.CenterOfGravity - shape.CenterOfGravity).Length < 1e-5, "random part %d" % number,
                "%r and %r\n%s" % (volume(mine), volume(shape), text))
         App.closeDocument(doc.Name)
+    print("\ncode compared %d of %d random parts" % (compared, rounds), flush=True)
+    ok(compared >= rounds // 3, "enough random parts were compared", compared)
 
 
 PLATE = """w = param("width", 60, "mm")
@@ -325,6 +355,32 @@ def later_steps():
     code_step.update(step, text=PLATE)
     doc.recompute()
     ok(near(step.Value_width.Value, 60) or near(step.Value_width.Value, 90), "the values are there again")
+    App.closeDocument(doc.Name)
+
+
+def rim():
+    """The honeycomb plate with a fillet round its top: the rim keeps it whatever value changes."""
+    doc = App.newDocument("Rim")
+    step = code_step.build(doc, code_examples.HONEYCOMB)
+    doc.recompute()
+
+    def outer(e):
+        box = e.optimalBoundingBox(False, False)
+        return abs(box.ZMin - 3) < 1e-6 and abs(box.ZMax - 3) < 1e-6 and (
+            max(abs(box.XMin), abs(box.XMax)) > step.Value_width.Value / 2 - 0.1
+            or max(abs(box.YMin), abs(box.YMax)) > step.Value_depth.Value / 2 - 0.1)
+
+    fillet = bodies.body_of(step).newObject("PartDesign::Fillet", "Fillet")
+    fillet.Base = (step, _edges(step.Shape, outer))
+    fillet.Radius = 1
+    doc.recompute()
+    ok(len(fillet.Base[1]) == 8 and "Invalid" not in fillet.State, "eight edges round the plate", fillet.Base[1])
+    for name, value in (("cell", 14), ("cell", 7), ("cell", 10), ("width", 120), ("width", 60), ("width", 200),
+                        ("depth", 90), ("depth", 45), ("wall", 3)):
+        setattr(step, "Value_" + name, value)
+        doc.recompute()
+        ok(sorted(fillet.Base[1]) == sorted(_edges(step.Shape, outer)) and "Invalid" not in fillet.State,
+           "the rim's fillet with %s = %s" % (name, value), fillet.Base[1])
     App.closeDocument(doc.Name)
 
 
@@ -452,6 +508,18 @@ def operations():
         ok(True, "a cut that reaches nothing")
     App.closeDocument(doc.Name)
 
+    doc = App.newDocument("Idle")
+    code_step.build(doc, "make(box(20, 20, 10))")
+    doc.recompute()
+    drill = code_step.build(doc, "x = param('x', 0, 'mm')\nmake(cylinder(4, 10).move(x=x))",
+                            options={"operation": "cut", "bodies": "auto"})
+    doc.recompute()
+    ok(not idle_steps.problem(drill), "a cut that cuts is not marked", idle_steps.problem(drill))
+    drill.Value_x = 50
+    doc.recompute()
+    ok("cuts nothing" in idle_steps.problem(drill), "a cut that misses is marked", idle_steps.problem(drill))
+    App.closeDocument(doc.Name)
+
     doc = App.newDocument("Component")
     part = components.new_component(doc, "Arm")
     part.Placement = App.Placement(V(100, 50, 7), App.Rotation(V(0, 0, 1), 90))
@@ -571,7 +639,7 @@ def main():
     folder = tempfile.mkdtemp(prefix="fission180-code-")
     picks.install()
     try:
-        for check in (parts, examples, lambda: files(folder), same_as_ordinary_tools, later_steps,
+        for check in (parts, examples, lambda: files(folder), same_as_ordinary_tools, later_steps, rim,
                       lambda: life(folder), operations, copies, running):
             began = time.monotonic()
             try:

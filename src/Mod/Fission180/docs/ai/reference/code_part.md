@@ -13,7 +13,7 @@ Make a part from a short program, kept as one step of the timeline: best for par
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `code` | string |  |  |  | the whole program, lines separated by \n |
-| `step` | string |  |  |  | change this Code step (its id) instead of making one; what you leave out stays |
+| `step` | string |  |  |  | change this Code step (its id) instead of making one; what you leave out stays (get_step shows its program) |
 | `values` | object |  |  |  | {name: value} of the program's params: a number (in the unit the program gives it), a formula of user parameters ("wall * 2"), true / false or a text |
 | `operation` | `new_body` \| `join` \| `cut` \| `intersect` \| `new_component` |  | `"new_body"` |  | what it does with the bodies it touches |
 | `body` | string |  |  |  | join, cut, intersect: only this body (default: every body it reaches) |

@@ -339,6 +339,10 @@ def get_step(ctx, args):
         info["note"] = "drive_joint moves it." + (" " + way if way else "")
     elif kind == "sketch":
         info["note"] = "A sketch: read it with get_sketch."
+    elif getattr(obj, "Fission180Type", "") == "Code":
+        from .code_actions import told
+
+        info.update(told(obj))
     elif flatpattern.is_flat_pattern(obj):
         from .sheetmetal_actions import flat_definition
 
