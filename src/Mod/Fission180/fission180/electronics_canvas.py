@@ -551,7 +551,7 @@ class Canvas(QtWidgets.QWidget):
         box = box or self.scene.bounds()
         self._fit_wanted = not self.isVisible() or self.width() < 90
         if box is not None:
-            self.set_view(View.around(box, self.width(), self.height(), margin))
+            self.set_view(View.around(box, self.width(), self.height(), margin, self.view.flip))
 
     def go_to(self, box, part=0.35):
         """`box` in the middle; zoomed only when it would be hard to see or does not fit."""
@@ -561,7 +561,8 @@ class Canvas(QtWidgets.QWidget):
         fitted = View.around(box, self.width() * part, self.height() * part, 0).scale
         scale = min(max(self.view.scale, min(fitted, 6e-5)), max(fitted / part * 0.8, View.SMALLEST))
         x, y = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
-        self.set_view(View(scale, x - self.width() / 2 / scale, y - self.height() / 2 / scale))
+        half = -self.width() / 2 if self.view.flip else self.width() / 2
+        self.set_view(View(scale, x - half / scale, y - self.height() / 2 / scale, self.view.flip))
 
     def set_view(self, view):
         if view != self.view:
@@ -574,6 +575,11 @@ class Canvas(QtWidgets.QWidget):
         px, py = self.width() / 2 if px is None else px, self.height() / 2 if py is None else py
         self._fit_wanted = False
         self.set_view(self.view.zoomed(px, py, factor))
+
+    def turn_over(self, flip=None):
+        """Seen from behind (a board from below), or from the front again; None: the other way. The middle stays."""
+        if flip is None or flip != self.view.flip:
+            self.set_view(self.view.turned(self.width()))
 
     def pan(self, dx, dy):
         """The picture moves by pixels."""
@@ -631,9 +637,9 @@ class Canvas(QtWidgets.QWidget):
         """The view only moved: the picture is pushed along and just the uncovered edges are painted. False: it cannot be."""
         image, was, state = self._picture
         width, height, ratio = self.width(), self.height(), self.devicePixelRatioF()
-        if was.scale != self.view.scale:
+        if was.scale != self.view.scale or was.flip != self.view.flip:
             return False
-        dx, dy = ((a - b) * was.scale * ratio for a, b in ((was.x0, self.view.x0), (was.y0, self.view.y0)))
+        dx, dy = (was.x0 - self.view.x0) * was.across * ratio, (was.y0 - self.view.y0) * was.scale * ratio
         nx, ny = round(dx), round(dy)
         if max(abs(dx - nx), abs(dy - ny)) > 0.02 or abs(nx) > width * ratio / 2 or abs(ny) > height * ratio / 2:
             return False
@@ -651,7 +657,7 @@ class Canvas(QtWidgets.QWidget):
                     part = draw.new_image(w, h, self.palette_.colour(self.scene.paper), ratio)
                     inner = QtGui.QPainter(part)
                     inner.setRenderHint(QtGui.QPainter.Antialiasing)
-                    view = View(self.view.scale, self.view.x0 + x / self.view.scale, self.view.y0 + y / self.view.scale)
+                    view = View(self.view.scale, *self.view.to_nm(x, y), self.view.flip)
                     self.grid.paint(inner, view, w, h, self.palette_)
                     draw.paint_scene(inner, self.scene, view, w, h, self.palette_, self.lifted)
                     inner.end()
@@ -704,7 +710,7 @@ class Canvas(QtWidgets.QWidget):
         width, height = width or self.width(), height or self.height()
         if box is None and not fit and (width, height) != (self.width(), self.height()):
             box = self.view.box(self.width(), self.height())
-        view = View.around(box or self.scene.bounds() or (0, 0, 100e6, 70e6), width, height) if fit or box else self.view
+        view = View.around(box or self.scene.bounds() or (0, 0, 100e6, 70e6), width, height, flip=self.view.flip) if fit or box else self.view
         image = draw.new_image(width, height, self.palette_.colour(self.scene.paper))
         painter = QtGui.QPainter(image)
         try:
