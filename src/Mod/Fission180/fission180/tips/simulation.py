@@ -18,8 +18,8 @@ TIPS = {
             "A study holds one simulation: materials, what holds the part, loads, mesh, results. "
             "Static Stress shows how a part bends and where it is stressed; Modal Frequencies how "
             "fast it vibrates; Structural Buckling how much load until it suddenly gives way; "
-            "Thermal how hot it gets; Thermal Stress what heat does to it. The other types are "
-            "shown greyed."
+            "Thermal how hot it gets; Thermal Stress what heat does to it; Nonlinear Static Stress "
+            "follows a part that bends far, stays bent or is rubber. The other types are shown greyed."
         ),
         "steps": [
             "Click New Simulation Study.",

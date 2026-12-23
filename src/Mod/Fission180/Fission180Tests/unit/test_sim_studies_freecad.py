@@ -57,6 +57,12 @@ class SimStudies(unittest.TestCase):
     def test_shaking_and_a_tightened_wire(self):
         self._check("sim_shake_check", "shake", 5)
 
+    def test_large_bending_yielding_and_rubber(self):
+        self._check("sim_nonlinear_check", "nonlinear", 9)
+
+    def test_an_ai_follows_a_part_step_by_step(self):
+        self._check("sim_nonlinear_ai_check", "nonlinear ai", 1)
+
     def test_printed_bodies(self):
         self._check("sim_print_check", "print", 6)
 

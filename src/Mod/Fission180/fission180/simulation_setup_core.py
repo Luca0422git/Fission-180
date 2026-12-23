@@ -45,7 +45,10 @@ STUDY_TEXT = {
         "How many times its loads a slender or thin part carries before it suddenly gives way "
         "sideways, and how it does. Solved on this computer."
     ),
-    "nonlinear_static": "Large movements, contacts that open and close, materials that yield.",
+    "nonlinear_static": (
+        "Follows the parts step by step while the load comes on: large movements, material that yields "
+        "and stays bent, rubber, contacts that open and close. Solved on this computer."
+    ),
     "event": "Fast events over time: drops, impacts.",
     "quasi_static": "Slow loading with large movements, solved like an event over time.",
     "shape_optimization": "Removes material where a part does not need it.",
