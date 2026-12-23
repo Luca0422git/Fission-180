@@ -266,6 +266,8 @@ def _write(obj, design, sections):
 
 def _follow(obj, design, changed):
     """The followers, each in the same undo step; what they change in the design is written too."""
+    if design.link.component:
+        from . import electronics_board3d  # noqa: F401  (its 3D board follows)
     everything = list(changed)
     for callback in list(_FOLLOWERS):
         more = callback(obj, design, list(everything))

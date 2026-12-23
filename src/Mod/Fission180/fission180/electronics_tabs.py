@@ -318,3 +318,9 @@ def _watch():
     if area is not None and _state["area"] is not area:
         area.subWindowActivated.connect(_activated)
         _state["area"] = area
+    try:
+        from . import electronics_ui
+
+        electronics_ui._connect()  # (the ribbon follows the tab in front, whoever opened it)
+    except Exception as exc:
+        warn("electronics tabs, workspace: %s" % exc)
