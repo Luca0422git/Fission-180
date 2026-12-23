@@ -58,6 +58,34 @@ class Verdict(unittest.TestCase):
         self.assertEqual(score.verdict(None, 2)[0], "unknown")
         self.assertEqual(score.verdict({"safety": None}, 2)[0], "unknown")
 
+    @unittest.skipIf(np is None, "needs NumPy and SciPy")
+    def test_the_least_that_can_carry(self):
+        from fission180 import voxel_core as vc
+
+        grid = vc.Grid((0, 0, 0), 1.0, (20, 6, 6))
+        solid = np.ones(grid.shape, bool)
+        keep = np.zeros(grid.shape, bool)
+        keep[0] = keep[-1] = True
+        n = np.arange(grid.node_count).reshape(grid.node_shape)
+        end = n[-1].ravel()
+        case = vc.Case("", 1.0, end, np.tile((0, 0, 1.0), (len(end), 1)), n[0].ravel())
+        problem = vc.Problem(grid, solid, keep, e=1.0, nu=0.3, density=1.0, yield_=1.0, cases=[case])
+        # both ends (36 each) and a rib of 9 through what is between (18 cubes and the step onto the far end)
+        self.assertAlmostEqual(score.least_share(problem), (72 + 9 * 19) / 720)
+        self.assertIn("at least 34 %", score.too_little(0.1, score.least_share(problem), 1.0, "medium"))
+
+    def test_the_check_and_the_estimate_disagree(self):
+        near = {"safety": 9.15, "movement": 0.0228}
+        self.assertEqual(score.disagree(near, {"safety": 9.16, "movement": 0.0237}), "")
+        self.assertEqual(score.disagree(near, {"safety": None, "movement": 0.0237}), "")
+        said = score.disagree({"safety": 0.23, "movement": 1.254}, {"safety": 3.0, "movement": 0.07})
+        self.assertIn("movement 1.25 mm, estimated 0.07 mm", said)
+        self.assertIn("safety factor 0.23, estimated 3", said)
+        self.assertNotIn("safety", score.disagree({"safety": 2, "movement": 1.0}, {"safety": 3, "movement": 0.5}))
+        self.assertEqual(score.finer(score.options({"detail": "coarse"})), "medium")
+        self.assertIsNone(score.finer(score.options({"detail": "fine"})))
+        self.assertEqual(score.advice(0.12, {"safety": 0.2}, {"safety": 15}, 2, detail="medium")["detail"], "medium")
+
     def test_advice(self):
         self.assertEqual(score.advice(0.3, {"safety": 1.5}, {"safety": 5}, 2)["percent"], 45)
         self.assertEqual(score.advice(0.3, {"safety": 1.99}, {"safety": 5}, 2)["percent"], 35)

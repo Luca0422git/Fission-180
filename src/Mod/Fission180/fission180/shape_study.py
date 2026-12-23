@@ -327,6 +327,11 @@ class ShapeJob(own.OwnJob):
         self.problem = shape_setup.problem_of(self.setup, self.grid, solid, keep)
         self.solid = solid
         self.density = solid.astype(np.float32)
+        if self.opts["goal"] == "stiff":
+            asked = score.share(self.opts, self.setup.mass)
+            least = score.least_share(self.problem)
+            if asked < least:
+                raise SimulationError(score.too_little(asked, least, self.grid.step, score.finer(self.opts)))
 
     # -- the shape
     def stage_shape(self):
@@ -449,16 +454,24 @@ class ShapeJob(own.OwnJob):
         if self.answer is None and self.unchecked:
             text += " The Static Stress study said: %s" % self.unchecked
         part = self.new.Volume / max(setup.volume, 1e-9)
-        advice = score.advice(part, self.answer, self.original, opts["safety"], opts["goal"]) if state == score.WEAK else None
+        estimate = {"safety": self.found.safety, "movement": self.found.movement}
+        doubt = score.disagree(self.answer, estimate)
+        if doubt and state == score.GOOD:
+            state = score.UNKNOWN
+            text = "The check says safety factor %s, wanted %s, but do not rely on it yet." % (
+                core.fmt(self.answer["safety"], 3), core.fmt(opts["safety"], 3))
+        advice = None
+        if state == score.WEAK or doubt:
+            advice = score.advice(part, self.answer, self.original, opts["safety"], opts["goal"], score.finer(opts) if doubt else None)
         facts = dict(self.made["facts"])
-        notes = list(self.notes) + list(getattr(self.found, "notes", [])) + list(facts.pop("notes", []) or [])
+        notes = ([doubt] if doubt else []) + list(self.notes) + list(getattr(self.found, "notes", [])) + list(facts.pop("notes", []) or [])
         notes += list((self.answer or {}).get("notes", []))
         shape = {
             "state": state, "text": text, "advice": advice, "body": self.body.Name, "body_label": self.body.Label,
             "original": dict(self.original or {}, mass=setup.mass, volume=setup.volume), "target": target, "new": new,
             "part": part, "wanted": opts["safety"], "criteria": opts, "material": setup.material.get("name"),
             "cube": self.grid.step, "cubes": int(self.solid.sum()), "tries": self.tries, "facts": facts,
-            "estimate": {"safety": self.found.safety, "movement": self.found.movement}, "met": bool(self.found.met),
+            "estimate": estimate, "doubt": doubt, "met": bool(self.found.met),
         }
         return {
             "solved": time.strftime("%Y-%m-%d %H:%M:%S"),

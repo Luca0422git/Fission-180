@@ -189,9 +189,10 @@ def the_check():
 class StandIns:
     """A shape worked out in no time: a slot through the bar's middle, `width` mm high (a list: one for each try)."""
 
-    def __init__(self, widths=(6.0,), length=60.0):
+    def __init__(self, widths=(6.0,), length=60.0, safety=None):
         from fission180 import shape_study, shape_study_make
 
+        self.safety = safety  # what it estimates (None: nothing, so the check has nothing to disagree with)
         self.widths, self.length, self.asked = list(widths), length, []
         self.places = [(shape_study, "optimize", self.optimize), (shape_study_make, "made", self.made)]
         self.now = None
@@ -220,7 +221,7 @@ class StandIns:
         for i in range(5):
             if progress(i / 5.0, "Round %d" % i, density) is False:
                 raise voxel_core.Stopped("stopped")
-        return voxel_core.Result(density, part=float(density.sum() / solid.sum()), stress=density * 10.0, safety=9.0)
+        return voxel_core.Result(density, part=float(density.sum() / solid.sum()), stress=density * 10.0, safety=self.safety)
 
     def made(self, folder, grid, density, shape, keep=(), volume=None, known=None, tell=None, **_more):
         import FreeCAD as App
@@ -296,6 +297,22 @@ def the_study():
         check("Clone Study takes the criteria and regions", shape_study.criteria(two) == shape_study.criteria(study)
               and len(shape_study.regions(two)) == 1 and not sim.summary(two))
         check("a solve is no undo step", doc.UndoCount == 0, doc.UndoNames)
+    with StandIns(safety=9.0):
+        old = shape_study.criteria(study)
+        shape_study.set_criteria(study, {"goal": "stiff", "percent": 60.0, "safety": 1.5, "detail": "coarse"})
+        sim.solve(study)
+        off = shape_study.found(study)
+        check("an estimate far from the check: not said to be strong, with the reason, a finer detail offered",
+              off["state"] == "unknown" and "9" in off["doubt"] and off["advice"]["detail"] == "medium", (off["text"], off["doubt"]))
+        shape_study.set_criteria(study, {"percent": 5.0})
+        job = sim.Job(study)
+        job.wait(100)
+        check("too little for the cubes: said before anything is worked out", job.state == "failed" and "at least" in job.message,
+              (job.state, job.message))
+        shape_study.set_criteria(study, old)
+    with StandIns():
+        sim.solve(study)
+        done = shape_study.found(study)
     points, triangles, stress = shape_study.mesh_of(study)
     check("its surface is kept", len(points) > 10 and len(triangles) > 10 and stress.max() == 10.0)
     path = os.path.join(tempfile.mkdtemp(), "shape.FCStd")
