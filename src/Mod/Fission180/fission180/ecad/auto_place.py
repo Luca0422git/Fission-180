@@ -293,6 +293,8 @@ def propose(board, uids=None, rings=None, corner=(100 * MM, 100 * MM), work=1.0)
     _start(field_, free, rng)
     _anneal(field_, free, rng, work)
     crowded = [p.uid for p in free if not _settle(field_, p)]
+    if not own and not crowded and all(p.hole for p in parts if p not in free):
+        _amid(field_, free)
     for part in free:
         _level(part)
     result = Proposal({p.uid: (p.x, p.y, p.angle) for p in parts if p.uid in chosen}, None, 0, crowded)
@@ -414,6 +416,29 @@ def _settle(field_, part):
     _cost, part.x, part.y, part.angle = best
     field_.redo(part)
     return True
+
+
+def _amid(field_, free):
+    """The parts as one group to the middle of a board that has room to spare; connectors stay at their edges."""
+    boxes = [p.here() for p in free]
+    box = min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes)
+    dx, dy = (field_.x1 + field_.x2 - box[0] - box[2]) // 2, (field_.y1 + field_.y2 - box[1] - box[3]) // 2
+    for part, b in zip(free, boxes):
+        if part.edge:
+            sides = (b[0] - field_.x1, field_.x2 - b[2], b[1] - field_.y1, field_.y2 - b[3])
+            near = min(sides)
+            if near < 3 * MM:
+                dx, dy = (0, dy) if near in sides[:2] else (dx, 0)
+    for share in (1, 0.5):
+        shift = _snap(dx * share), _snap(dy * share)
+        for part in free:
+            part.x, part.y = part.x + shift[0], part.y + shift[1]
+        if not any(field_.clash(part) for part in free):
+            break
+        for part in free:
+            part.x, part.y = part.x - shift[0], part.y - shift[1]
+    for part in free:
+        field_.redo(part)
 
 
 def _level(part):

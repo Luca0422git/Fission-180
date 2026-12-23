@@ -346,6 +346,32 @@ def odd():
     App.closeDocument(doc.Name)
 
 
+def copper():
+    """Copper as bodies: a trace of 1 mm on the back, a pad with a hole."""
+    doc = new_doc("Coil")
+    design = model.new_design("Coil")
+    board_ops.set_outline(design, board_ops.rectangle(0, 0, 30 * MM, 20 * MM))
+    design.board.tracks.append(model.Track(5 * MM, 5 * MM, 15 * MM, 5 * MM, 1 * MM, "B.Cu", uid="t"))
+    board_ops.add_mounting_hole(design, 20 * MM, 10 * MM, 2 * MM, 4 * MM)
+    obj = electronics.create(doc, "Coil", design=design)
+    b3d.update(obj)
+    count = len(doc.Objects)
+    with electronics.edit(obj, "3D PCB Settings") as design:
+        design.link.copper = True
+    body = next((one for one in b3d.component(obj).Group if one.Label == "Copper"), None)
+    want = 0.035 * (10 * 1 + math.pi * 0.25 + 2 * math.pi * (4 - 1))
+    say(body is not None and close(shape_of(body).Volume, want, want * 0.005), "copper as a body", body and (shape_of(body).Volume, want))
+    b = box(shape_of(body))
+    say(close(b.ZMin, -0.035) and close(b.ZMax, 1.635), "on both sides", b)
+    with electronics.edit(obj, "Wider") as design:
+        design.board.tracks[0].width = 2 * MM
+    say(shape_of(body).Volume > want * 1.3, "it follows a trace", shape_of(body).Volume)
+    with electronics.edit(obj, "3D PCB Settings") as design:
+        design.link.copper = False
+    say(len(doc.Objects) == count, "switched off: gone", (len(doc.Objects), count))
+    App.closeDocument(doc.Name)
+
+
 def many():
     doc = new_doc("Many")
     design = model.new_design("Many")
@@ -381,7 +407,7 @@ def many():
 
 
 def main():
-    for part_ in (first, turned, assembly, back, models, odd, many):
+    for part_ in (first, turned, assembly, back, models, odd, copper, many):
         try:
             part_()
         except Exception as exc:

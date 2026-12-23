@@ -2288,6 +2288,10 @@ def main():
         from Fission180Tests.headless import study_calls
 
         run_session(run, study_calls.SESSION, os.environ.get("FISSION180_HEADLESS_FILTER", ""))
+        # the ELECTRONICS workspace (elec_calls.py)
+        from Fission180Tests.headless import elec_calls
+
+        run_session(run, elec_calls.SESSION, os.environ.get("FISSION180_HEADLESS_FILTER", ""))
         # Volumetric Lattice (lattice_calls.py)
         from Fission180Tests.headless import lattice_calls
 

@@ -1,0 +1,650 @@
+{
+ "10": {
+  "neapolitan": {
+   "erc": null,
+   "drc": {
+    "clearance": 20,
+    "copper_edge_clearance": 18,
+    "hole_clearance": 1,
+    "lib_footprint_issues": 21,
+    "lib_footprint_mismatch": 199,
+    "nonmirrored_text_on_back_layer": 1,
+    "shorting_items": 1,
+    "silk_edge_clearance": 6,
+    "silk_over_copper": 199,
+    "silk_overlap": 199,
+    "solder_mask_bridge": 1,
+    "text_height": 199,
+    "text_thickness": 12,
+    "via_dangling": 1
+   },
+   "unconnected": 0,
+   "parts": null,
+   "nets": null,
+   "placed": 290,
+   "gerbers": 18,
+   "drill": 2,
+   "problems": {
+    "erc": "kicad-cli loses the symbols of KiCad 5's .sch",
+    "netlist": "kicad-cli loses the symbols of KiCad 5's .sch"
+   }
+  },
+  "solo": {
+   "erc": null,
+   "drc": {
+    "annular_width": 74,
+    "clearance": 16,
+    "copper_edge_clearance": 199,
+    "hole_clearance": 110,
+    "lib_footprint_issues": 45,
+    "lib_footprint_mismatch": 3,
+    "shorting_items": 25,
+    "silk_edge_clearance": 31,
+    "silk_over_copper": 6,
+    "silk_overlap": 3,
+    "solder_mask_bridge": 199,
+    "text_height": 44,
+    "track_dangling": 9,
+    "via_dangling": 1
+   },
+   "unconnected": 0,
+   "parts": null,
+   "nets": null,
+   "placed": 48,
+   "gerbers": 22,
+   "drill": 2,
+   "problems": {
+    "erc": "kicad-cli loses the symbols of KiCad 5's .sch",
+    "netlist": "kicad-cli loses the symbols of KiCad 5's .sch"
+   }
+  },
+  "fomu": {
+   "erc": null,
+   "drc": {
+    "annular_width": 196,
+    "clearance": 38,
+    "copper_edge_clearance": 199,
+    "courtyards_overlap": 1,
+    "hole_clearance": 199,
+    "hole_to_hole": 47,
+    "lib_footprint_issues": 55,
+    "silk_over_copper": 1,
+    "solder_mask_bridge": 100,
+    "track_dangling": 10
+   },
+   "unconnected": 0,
+   "parts": null,
+   "nets": null,
+   "placed": 40,
+   "gerbers": 23,
+   "drill": 5,
+   "problems": {
+    "erc": "kicad-cli loses the symbols of KiCad 5's .sch",
+    "netlist": "kicad-cli loses the symbols of KiCad 5's .sch"
+   }
+  },
+  "splitflap": {
+   "erc": null,
+   "drc": {
+    "clearance": 13,
+    "copper_edge_clearance": 29,
+    "lib_footprint_issues": 23,
+    "lib_footprint_mismatch": 35,
+    "silk_edge_clearance": 6,
+    "silk_overlap": 26,
+    "track_dangling": 2
+   },
+   "unconnected": 0,
+   "parts": null,
+   "nets": null,
+   "placed": 58,
+   "gerbers": 21,
+   "drill": 2,
+   "problems": {
+    "erc": "kicad-cli loses the symbols of KiCad 5's .sch",
+    "netlist": "kicad-cli loses the symbols of KiCad 5's .sch"
+   }
+  },
+  "orangecrab": {
+   "erc": null,
+   "drc": {
+    "annular_width": 199,
+    "clearance": 55,
+    "copper_edge_clearance": 121,
+    "courtyards_overlap": 68,
+    "hole_clearance": 199,
+    "hole_to_hole": 13,
+    "lib_footprint_issues": 111,
+    "lib_footprint_mismatch": 51,
+    "malformed_courtyard": 1,
+    "solder_mask_bridge": 6,
+    "text_height": 39,
+    "track_dangling": 3,
+    "via_dangling": 5,
+    "zones_intersect": 1
+   },
+   "unconnected": 0,
+   "parts": null,
+   "nets": null,
+   "placed": 151,
+   "gerbers": 25,
+   "drill": 2,
+   "problems": {
+    "erc": "kicad-cli loses the symbols of KiCad 5's .sch",
+    "netlist": "kicad-cli loses the symbols of KiCad 5's .sch"
+   }
+  },
+  "smartknob": {
+   "erc": {
+    "lib_symbol_issues": 4,
+    "lib_symbol_mismatch": 104,
+    "multiple_net_names": 1
+   },
+   "drc": {
+    "footprint_type_mismatch": 12,
+    "lib_footprint_mismatch": 58,
+    "silk_edge_clearance": 4,
+    "zones_intersect": 1
+   },
+   "unconnected": 0,
+   "parts": 107,
+   "nets": 90,
+   "placed": 86,
+   "gerbers": 21,
+   "drill": 2,
+   "problems": {}
+  },
+  "hackrf-one": {
+   "erc": {
+    "endpoint_off_grid": 18,
+    "footprint_link_issues": 23,
+    "lib_symbol_issues": 12,
+    "lib_symbol_mismatch": 40,
+    "same_local_global_label": 1
+   },
+   "drc": {
+    "footprint_type_mismatch": 7,
+    "lib_footprint_issues": 23,
+    "lib_footprint_mismatch": 199,
+    "nonmirrored_text_on_back_layer": 1,
+    "padstack": 2,
+    "silk_edge_clearance": 13,
+    "starved_thermal": 13,
+    "text_height": 199,
+    "text_thickness": 13
+   },
+   "unconnected": 0,
+   "parts": 418,
+   "nets": 379,
+   "placed": 309,
+   "gerbers": 19,
+   "drill": 2,
+   "problems": {}
+  },
+  "kopflos": {
+   "erc": {
+    "endpoint_off_grid": 728,
+    "footprint_link_issues": 9,
+    "isolated_pin_label": 1,
+    "lib_symbol_issues": 41,
+    "lib_symbol_mismatch": 82,
+    "pin_not_connected": 100,
+    "pin_to_pin": 8,
+    "power_pin_not_driven": 7,
+    "same_local_global_label": 1,
+    "unconnected_wire_endpoint": 152
+   },
+   "drc": {
+    "footprint_type_mismatch": 5,
+    "lib_footprint_issues": 11,
+    "lib_footprint_mismatch": 132,
+    "silk_edge_clearance": 62,
+    "solder_mask_bridge": 84,
+    "starved_thermal": 1,
+    "text_height": 18,
+    "zones_intersect": 7
+   },
+   "unconnected": 0,
+   "parts": 151,
+   "nets": 257,
+   "placed": 144,
+   "gerbers": 25,
+   "drill": 2,
+   "problems": {}
+  },
+  "esp32-c3": {
+   "erc": {
+    "footprint_link_issues": 53,
+    "lib_symbol_issues": 94,
+    "net_not_bus_member": 2
+   },
+   "drc": {
+    "hole_clearance": 6,
+    "lib_footprint_issues": 61,
+    "silk_edge_clearance": 75,
+    "silk_overlap": 15,
+    "starved_thermal": 4
+   },
+   "unconnected": 0,
+   "parts": 53,
+   "nets": 56,
+   "placed": 58,
+   "gerbers": 21,
+   "drill": 2,
+   "problems": {}
+  },
+  "cynthion": {
+   "erc": {
+    "footprint_link_issues": 1,
+    "lib_symbol_issues": 13,
+    "lib_symbol_mismatch": 33
+   },
+   "drc": {
+    "copper_edge_clearance": 3,
+    "courtyards_overlap": 5,
+    "footprint_type_mismatch": 3,
+    "lib_footprint_issues": 1,
+    "lib_footprint_mismatch": 199,
+    "nonmirrored_text_on_back_layer": 1,
+    "npth_inside_courtyard": 3,
+    "shorting_items": 4
+   },
+   "unconnected": 0,
+   "parts": 348,
+   "nets": 375,
+   "placed": 282,
+   "gerbers": 26,
+   "drill": 2,
+   "problems": {}
+  },
+  "launch": {
+   "erc": {
+    "footprint_link_issues": 12,
+    "lib_symbol_mismatch": 265,
+    "pin_to_pin": 2,
+    "same_local_global_label": 1
+   },
+   "drc": {
+    "footprint_type_mismatch": 5,
+    "lib_footprint_issues": 12,
+    "nonmirrored_text_on_back_layer": 3,
+    "silk_edge_clearance": 2
+   },
+   "unconnected": 0,
+   "parts": 385,
+   "nets": 400,
+   "placed": 384,
+   "gerbers": 23,
+   "drill": 2,
+   "problems": {}
+  },
+  "xy-limit": {
+   "erc": {
+    "endpoint_off_grid": 6,
+    "footprint_link_issues": 2,
+    "power_pin_not_driven": 2
+   },
+   "drc": {
+    "lib_footprint_issues": 3,
+    "lib_footprint_mismatch": 1
+   },
+   "unconnected": 0,
+   "parts": 3,
+   "nets": 4,
+   "placed": 4,
+   "gerbers": 30,
+   "drill": 2,
+   "problems": {}
+  },
+  "pico-ice": {
+   "erc": {
+    "endpoint_off_grid": 449,
+    "footprint_link_issues": 2,
+    "lib_symbol_issues": 103,
+    "lib_symbol_mismatch": 54,
+    "power_pin_not_driven": 7,
+    "unconnected_wire_endpoint": 4
+   },
+   "drc": {
+    "footprint_type_mismatch": 2,
+    "lib_footprint_issues": 2,
+    "lib_footprint_mismatch": 78,
+    "silk_edge_clearance": 4,
+    "silk_over_copper": 13,
+    "starved_thermal": 8
+   },
+   "unconnected": 0,
+   "parts": 101,
+   "nets": 97,
+   "placed": 88,
+   "gerbers": 23,
+   "drill": 2,
+   "problems": {}
+  },
+  "castor": {
+   "erc": {
+    "endpoint_off_grid": 508,
+    "footprint_link_issues": 124,
+    "isolated_pin_label": 1,
+    "lib_symbol_issues": 47,
+    "lib_symbol_mismatch": 134,
+    "multiple_net_names": 1,
+    "pin_to_pin": 2,
+    "unconnected_wire_endpoint": 1
+   },
+   "drc": {
+    "footprint_type_mismatch": 1,
+    "lib_footprint_issues": 166,
+    "lib_footprint_mismatch": 17,
+    "silk_edge_clearance": 4,
+    "solder_mask_bridge": 4,
+    "starved_thermal": 5,
+    "text_height": 147,
+    "track_dangling": 21
+   },
+   "unconnected": 2,
+   "parts": 191,
+   "nets": 150,
+   "placed": 178,
+   "gerbers": 19,
+   "drill": 2,
+   "problems": {}
+  },
+  "bitaxe": {
+   "erc": {
+    "endpoint_off_grid": 67,
+    "lib_symbol_issues": 4,
+    "lib_symbol_mismatch": 4,
+    "multiple_net_names": 5,
+    "pin_not_connected": 1,
+    "pin_to_pin": 22,
+    "power_pin_not_driven": 13,
+    "same_local_global_label": 1,
+    "unconnected_wire_endpoint": 8
+   },
+   "drc": {
+    "clearance": 1,
+    "copper_edge_clearance": 2,
+    "copper_sliver": 1,
+    "footprint_type_mismatch": 1,
+    "mirrored_text_on_front_layer": 1,
+    "shorting_items": 1
+   },
+   "unconnected": 0,
+   "parts": 145,
+   "nets": 101,
+   "placed": 105,
+   "gerbers": 32,
+   "drill": 2,
+   "problems": {}
+  },
+  "feeder": {
+   "erc": {
+    "endpoint_off_grid": 243,
+    "footprint_link_issues": 8,
+    "isolated_pin_label": 3,
+    "lib_symbol_issues": 8,
+    "lib_symbol_mismatch": 84,
+    "pin_not_connected": 15,
+    "power_pin_not_driven": 4
+   },
+   "drc": {
+    "courtyards_overlap": 2,
+    "lib_footprint_issues": 10,
+    "lib_footprint_mismatch": 51,
+    "silk_edge_clearance": 9,
+    "silk_over_copper": 10,
+    "silk_overlap": 1,
+    "starved_thermal": 3,
+    "text_height": 81
+   },
+   "unconnected": 0,
+   "parts": 83,
+   "nets": 67,
+   "placed": 63,
+   "gerbers": 21,
+   "drill": 2,
+   "problems": {}
+  },
+  "macropad": {
+   "erc": {
+    "footprint_link_issues": 1,
+    "label_dangling": 1,
+    "lib_symbol_issues": 1,
+    "pin_not_connected": 10,
+    "power_pin_not_driven": 1
+   },
+   "drc": {
+    "lib_footprint_issues": 1,
+    "silk_edge_clearance": 3,
+    "silk_over_copper": 17,
+    "text_on_edge_cuts": 1
+   },
+   "unconnected": 1,
+   "parts": 4,
+   "nets": 14,
+   "placed": 4,
+   "gerbers": 25,
+   "drill": 2,
+   "problems": {}
+  },
+  "tt-demo": {
+   "erc": {
+    "footprint_link_issues": 27,
+    "label_multiple_wires": 1,
+    "lib_symbol_issues": 28,
+    "lib_symbol_mismatch": 43,
+    "multiple_net_names": 1,
+    "no_connect_dangling": 1,
+    "pin_not_connected": 4,
+    "pin_to_pin": 2,
+    "power_pin_not_driven": 3,
+    "same_local_global_label": 21,
+    "similar_labels": 6
+   },
+   "drc": {
+    "courtyards_overlap": 6,
+    "items_not_allowed": 2,
+    "lib_footprint_issues": 187,
+    "lib_footprint_mismatch": 105
+   },
+   "unconnected": 0,
+   "parts": 167,
+   "nets": 149,
+   "placed": 166,
+   "gerbers": 29,
+   "drill": 2,
+   "problems": {}
+  },
+  "glasgow": {
+   "erc": {
+    "footprint_link_issues": 35,
+    "hier_label_mismatch": 1,
+    "lib_symbol_issues": 23,
+    "multiple_net_names": 4,
+    "net_not_bus_member": 16,
+    "pin_to_pin": 4,
+    "power_pin_not_driven": 23,
+    "same_local_global_label": 1,
+    "unconnected_wire_endpoint": 8,
+    "wire_dangling": 4
+   },
+   "drc": {
+    "hole_clearance": 1,
+    "holes_co_located": 1,
+    "lib_footprint_issues": 47,
+    "lib_footprint_mismatch": 6,
+    "silk_edge_clearance": 77,
+    "silk_over_copper": 5,
+    "silk_overlap": 2,
+    "starved_thermal": 18
+   },
+   "unconnected": 0,
+   "parts": 782,
+   "nets": 598,
+   "placed": 777,
+   "gerbers": 34,
+   "drill": 2,
+   "problems": {}
+  },
+  "demo-ecc83": {
+   "erc": {},
+   "drc": {
+    "silk_edge_clearance": 2
+   },
+   "unconnected": 0,
+   "parts": 15,
+   "nets": 13,
+   "placed": 11,
+   "gerbers": 21,
+   "drill": 2,
+   "problems": {}
+  },
+  "demo-pic-programmer": {
+   "erc": {},
+   "drc": {},
+   "unconnected": 0,
+   "parts": 63,
+   "nets": 111,
+   "placed": 63,
+   "gerbers": 21,
+   "drill": 2,
+   "problems": {}
+  },
+  "demo-complex-hierarchy": {
+   "erc": {},
+   "drc": {
+    "silk_edge_clearance": 4,
+    "silk_overlap": 1
+   },
+   "unconnected": 0,
+   "parts": 68,
+   "nets": 53,
+   "placed": 68,
+   "gerbers": 21,
+   "drill": 2,
+   "problems": {}
+  },
+  "demo-video": {
+   "erc": {},
+   "drc": {},
+   "unconnected": 0,
+   "parts": 189,
+   "nets": 588,
+   "placed": 189,
+   "gerbers": 23,
+   "drill": 2,
+   "problems": {}
+  },
+  "demo-mixer": {
+   "erc": {
+    "footprint_link_issues": 32,
+    "pin_not_connected": 1,
+    "power_pin_not_driven": 3
+   },
+   "drc": {
+    "clearance": 24,
+    "connection_width": 4,
+    "lib_footprint_mismatch": 81,
+    "nonmirrored_text_on_back_layer": 1,
+    "silk_edge_clearance": 1,
+    "silk_over_copper": 4
+   },
+   "unconnected": 0,
+   "parts": 114,
+   "nets": 80,
+   "placed": 114,
+   "gerbers": 30,
+   "drill": 2,
+   "problems": {}
+  },
+  "demo-coldfire": {
+   "erc": {},
+   "drc": {},
+   "unconnected": 0,
+   "parts": 160,
+   "nets": 278,
+   "placed": 160,
+   "gerbers": 21,
+   "drill": 2,
+   "problems": {}
+  },
+  "demo-royalblue": {
+   "erc": {
+    "endpoint_off_grid": 4,
+    "footprint_link_issues": 2,
+    "lib_symbol_issues": 4,
+    "lib_symbol_mismatch": 28,
+    "power_pin_not_driven": 5,
+    "same_local_global_label": 1
+   },
+   "drc": {
+    "annular_width": 2,
+    "clearance": 13,
+    "copper_edge_clearance": 28,
+    "courtyards_overlap": 11,
+    "drill_out_of_range": 183,
+    "holes_co_located": 1,
+    "lib_footprint_issues": 2,
+    "lib_footprint_mismatch": 43
+   },
+   "unconnected": 0,
+   "parts": 71,
+   "nets": 95,
+   "placed": 50,
+   "gerbers": 36,
+   "drill": 2,
+   "problems": {}
+  },
+  "demo-cm5": {
+   "erc": {
+    "footprint_link_issues": 1
+   },
+   "drc": {
+    "copper_edge_clearance": 2,
+    "courtyards_overlap": 2,
+    "holes_co_located": 2,
+    "isolated_copper": 1,
+    "silk_edge_clearance": 17,
+    "silk_over_copper": 11,
+    "silk_overlap": 30,
+    "solder_mask_bridge": 54,
+    "text_height": 27,
+    "text_thickness": 27,
+    "via_dangling": 3
+   },
+   "unconnected": 0,
+   "parts": 84,
+   "nets": 221,
+   "placed": 71,
+   "gerbers": 34,
+   "drill": 2,
+   "problems": {}
+  },
+  "demo-custom-pads": {
+   "erc": {},
+   "drc": {
+    "clearance": 4,
+    "lib_footprint_mismatch": 1
+   },
+   "unconnected": 0,
+   "parts": 4,
+   "nets": 3,
+   "placed": 5,
+   "gerbers": 21,
+   "drill": 2,
+   "problems": {}
+  },
+  "demo-pads-inside-pads": {
+   "erc": {},
+   "drc": {},
+   "unconnected": 0,
+   "parts": 4,
+   "nets": 2,
+   "placed": 4,
+   "gerbers": 21,
+   "drill": 2,
+   "problems": {}
+  }
+ }
+}
