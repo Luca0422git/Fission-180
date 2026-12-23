@@ -2425,8 +2425,9 @@ def precheck(study, case="active"):
         except SimulationError:
             summary.setdefault("unbuilt", []).append(item.Label)
             continue
-        if d["category"] in ("constraint", "load") and info.get("family") is None:
-            # (connectors hold nothing; global loads and point masses act on mass: "gravity")
+        if d["category"] in ("constraint", "load") and info.get("family") in (None, motion_core.MOTION):
+            # (a Prescribed Translation holds as a Fixed does; connectors hold nothing; global loads and
+            # point masses act on mass: "gravity")
             row = (d["kind"], len(_picks(item.References)), bool(item.Suppressed))
             summary["constraints" if d["category"] == "constraint" else "loads"].append(row)
             if d["kind"] in motion_core.MOVES and not item.Suppressed:
