@@ -5,7 +5,7 @@
 Fusion's Simulation workspace: first its linear studies, Static Stress (beta 3), and since
 2026-12-23 Modal Frequencies, Structural Buckling, Thermal and Thermal Stress (their own section,
 "Modal, buckling and thermal studies", says where they part from the rest); then Nonlinear Static Stress
-("Nonlinear studies"). Fusion's behaviour with
+and Quasi-Static Event Simulation ("Nonlinear studies"). Fusion's behaviour with
 sources: `docs/fission180/dev/research/fusion-simulation.md`. Plan: `docs/fission180/plan-beta3.md`.
 Fission 180 solves on the person's own computer (FreeCAD's FEM module: Gmsh meshes, CalculiX
 solves); Fusion has solved Static Stress only in Autodesk's cloud since September 2022, so local
@@ -161,7 +161,7 @@ G = guess (the Fission 180 choice when the sources are silent).
 | S3 | First visit without a study: the New Study dialog opens by itself; with studies the active one | Same (the last active study, else the newest) | T[104]; G |
 | S4 | Each open document keeps its own workspace | Each design remembers it; switching design tabs shows that design's workspace; closing a design forgets it (a SETUP dialog of it ends without touching it, and its undo step is closed: it no longer went on in the next design nor held a solve there; its Solve, Pre-check, Load Case Attributes and Contact Manager windows close with it); a reopened design opens in DESIGN | G (mem) |
 | S5 | Leaving: Design in the same drop-down; studies and results stay | Same; the command or sketch open is finished first (as when a command starts), the selection is cleared | A[71] A[65] |
-| S6 | New Study: study types as pictures, the picked one described, Settings gear, Create Study | Tiles of all 11 types; six can be made (Static Stress, Modal Frequencies, Structural Buckling, Thermal, Thermal Stress, Nonlinear Static Stress); the others greyed "Not in Fission 180 yet"; the gear opens Study Settings for the new study; the limits sentence (linear, isotropic, a guide) | A[79] A[6]; outline 7.18 |
+| S6 | New Study: study types as pictures, the picked one described, Settings gear, Create Study | Tiles of all 11 types; seven can be made (Static Stress, Modal Frequencies, Structural Buckling, Thermal, Thermal Stress, Nonlinear Static Stress, Quasi-Static Event Simulation); the others greyed "Not in Fission 180 yet"; the gear opens Study Settings for the new study; the limits sentence (linear, isotropic, a guide) | A[79] A[6]; outline 7.18 |
 | S7 | Study named "Study 1 - Static Stress", renamed in the browser | Same (the engine numbers it); F2 / Rename in the browser | G (mem) |
 | S8 | Study Settings: General (Remove rigid body modes, off), Mesh (Average Element Size 10 %, Parabolic, curved, turn angle, adjacent ratio, aspect ratio, minimum size, Scale Mesh Size Per Part), Adaptive Mesh Refinement (None), contacts tolerance | All of these, plus an absolute element size and "keep the results in the design file"; Adaptive Mesh Refinement: None / Low / Medium / High (their numbers shown) / Custom (refinements, convergence tolerance, portion refined, the result watched) | A[6] A[37] A[39] T[107] |
 | S9 | Study Materials: a row per body, "(Same as Model)" default, a material for this study only, safety factor on Yield (default) or Ultimate; double-click shows the properties | A row per body (a body inside a component named "<component> / <body>": a design of inserted parts has a "Body1" in every component; the same in the browser's Simulation Model; VEX journey) with In Study, the model's material and the study material; the properties used (E, nu, density, yield, UTS) shown, saying which value Fission 180 filled in where FreeCAD's card had none; the basis is per study (see gaps) | A[9] A[29] A[30] |
@@ -596,7 +596,7 @@ Known gaps: one damping for all vibrations; no start or end of a shaking (only t
 `docs/fission180/dev/research/fusion-nonlinear.md`; for people: [nonlinear.md](../nonlinear.md).) **Nonlinear Static
 Stress**: the load comes on in steps, and the part is followed as it changes. Rules and sentences
 `simulation_nonlinear_core.py` (no FreeCAD), the solve `simulation_nonlinear.py` (`simulation.Job` calls it, as Heat over Time);
-setup, mesh, contacts, browser, results tab and report are those of Static Stress. The event studies are to use the same parts.
+setup, mesh, contacts, browser, results tab and report are those of Static Stress.
 
 ### Behaviour
 
@@ -662,9 +662,41 @@ that nothing holds is refused with a sentence. Through the AI's tools: `sim_nonl
 - **Not in the study**: lattices, 3D-printed bodies, Rigid Body and Bolt Connectors (errors in the pre-check), adaptive
   refinement, thermal loads. Nothing tears, creeps or cracks; no kinematic hardening: a part bent to and fro many times is not
   followed right.
+- **A large permanent strain taken in few steps comes out a little small** (an error of about half the strain of one stride): on a bar
+  stretched for good by 2.5 % the movement that stays was 1.5 % off with 4 steps, 1.0 % with 20 and 0.4 % with 80.
 - **Of the strain only the size is kept** at every moment, with the plastic part: no components, no principal strains.
 - **Contacts that open and slide** use Separation and Rough as Static Stress does; this section has no textbook check of them
   under large movements yet.
+
+### Quasi-Static Event Simulation
+
+(2026-12-23; research `docs/fission180/dev/research/fusion-event.md`; rules `simulation_motion_core.py`, the solve
+`simulation_motion.py`, on top of Nonlinear Static Stress's.) Bodies that move and meet, slowly: nothing has mass here.
+
+| # | Fusion behaviour | Fission 180 |
+|---|---|---|
+| Q1 | Prescribed Translation, Prescribed Rotation, with a curve | The same: X, Y, Z in mm (left out = free, 0 = held there) on faces, edges, corners or whole bodies; an angle about an axis, for rigid bodies only. The curve counts **steps** (step 1 runs from 0 to 1, up to 20). Without one: evenly over step 1, then it stays |
+| Q2 | Number of Result Intervals | Results kept in every step (10); named "Step 1.5" |
+| Q3 | Contacts, one friction for all | Every two bodies can meet, slide and part, whether they touch at the start or not: nothing has to be generated. Friction 0.1 for all; the Contact Manager gives one pair a friction of its own, glues it (Bonded, only where they touch at the start) or switches it off (No Contact) |
+| Q4 | Rigid bodies | A rigid body moves and turns but does not bend. Two rigid bodies pass through each other |
+| Q5 | - | Every body needs a constraint, or is glued to one that has it: refused before the solve, with its name |
+| Q6 | - | **The largest force it takes** at every constraint, with its step: what it takes to push a part in and pull it out **(Fission 180)** |
+
+**In CalculiX**: `*CONTACT PAIR, TYPE=NODE TO SURFACE` with `*SURFACE BEHAVIOR, PRESSURE-OVERCLOSURE=LINEAR`, its stiffness 5 times Young's
+modulus over the size of the elements that touch; `*FRICTION` with a tenth of that before it slides. The finer side's nodes are kept out of the other side's
+faces, never those of a rigid body. The faces of bodies that touch are kept apart (not shared, as in the other studies), so they can open.
+
+Proof, `Fission180Tests/headless/sim_quasi_check.py`:
+
+| Case | Formula | Fission 180 | Off |
+|---|---|---|---|
+QUASIROWS| Snap hook pushed in: the largest force | beam formula, `fusion-event.md` part 7 | **open**: its check is being written | |
+| Ring pressed on a shaft: pressure and push-in force | Lame, friction | **open**: its check is being written | |
+
+Through the AI's tools: `sim_quasi_ai_check.py`.
+
+**Known gaps**: no speeds, no mass (Event Simulation); no Remote constraints and loads, Point Masses, Rigid Body and Bolt Connectors (refused, with what to do instead);
+nothing cracks or wears; a hook that catches on a sharp edge can stop the solve, which then keeps what it reached.
 
 ### For an AI
 
@@ -673,7 +705,11 @@ that nothing holds is refused with a sentence. Through the AI's tools: `sim_nonl
 the results at `time` (0 to 1 of the way); `study_probe` a place's results at every moment; `show_study_results` time. Asked for a strain
 component they say that only the equivalent one is kept. `plan_approach` names the study when a question is about large bending,
 yielding or rubber, and Static Stress's own answers point to it. The types offered follow `simulation_core.STUDY_TYPES`
-(`fission180/ai/study_kinds.py`); what is specific to them is in `ai/actions/simulate_steps.py`, by `nl.stepped`, for the event studies too.
+(`fission180/ai/study_kinds.py`).
+
+`create_study` type quasi_static: `add_constraint` prescribed_translation / prescribed_rotation with a curve in steps, `set_study_material` behaviour
+`{model: rigid}`, `study_settings` friction, step_intervals and contacts (separation with its friction, bonded, no_contact; contact_type is refused).
+`study_results` time counts steps; forces has every constraint's force over the moments, the largest and when. What is specific to them is in `ai/actions/simulate_steps.py`, by `nl.stepped`, for the event studies too.
 
 ## A study solved for every configuration
 
@@ -958,7 +994,7 @@ groups. The 10 minutes: the scaffold read the whole displacement list once per n
   Bottom layers and their height, Up on the Printer (X, Y, Z; the AI also a slanted one). Lengths are in the design's
   units; "0.45 mm" can be typed in an inch design. Brown outlines on the body show how the layers lie, an arrow what was up.
 - **Solve**: each element is a mix of solid print (what lies within the walls or top layers of the surface) and
-  infill, softer across the layers than along them; its weight and heat follow. All study types but Nonlinear Static Stress.
+  infill, softer across the layers than along them; its weight and heat follow. All study types but Nonlinear Static Stress and the event studies.
 - **Safety factor**: the lower of two: the plastic itself (von Mises, or 1st principal with Ultimate), and the layers coming apart
   (pull across and shear along them, against the strength across). Vibration and buckling compare with the weaker one.
 - **Said everywhere**: the legend, Results Details, the report, the AI's answers: ESTIMATE. Metals get a warning.

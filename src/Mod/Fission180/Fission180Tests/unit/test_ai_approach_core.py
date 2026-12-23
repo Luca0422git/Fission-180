@@ -26,14 +26,22 @@ def only_study_types(*more):
     """Only the small movement studies can be solved, and these."""
     kept = simulation_core.STUDY_TYPES
     types = TOOLS["create_study"]["input_schema"]["properties"]["type"]
-    known = types["enum"]
+    holds = TOOLS["add_constraint"]["input_schema"]["properties"]["kind"]
+    settings = TOOLS["study_settings"]["input_schema"]["properties"]
+    known, held, set_before = types["enum"], holds["enum"], dict(settings)
     first = ("static_stress", "modal", "thermal", "thermal_stress", "buckling")
     simulation_core.STUDY_TYPES = tuple((k, t, k in first + more) for k, t, _ok in kept)
     types["enum"] = list(first + more)
+    if "quasi_static" in more:  # (what the catalogue has once the type is switched on)
+        holds["enum"] = list(held) + ["prescribed_translation", "prescribed_rotation"]
+        settings.setdefault("friction", {"type": "number"})
     try:
         yield
     finally:
         simulation_core.STUDY_TYPES, types["enum"] = kept, known
+        holds["enum"] = held
+        settings.clear()
+        settings.update(set_before)
 
 
 def _catalogue():
@@ -609,6 +617,30 @@ class Workspaces(unittest.TestCase):
             self.assertIn("Nonlinear Static Stress", told)
             for text in ("make a box with a rubber gasket", "make a holder for my impact driver"):
                 self.assertNotIn("strength", goals(plan(text, PLATE_FACTS)))
+        with only_study_types("nonlinear_static", "quasi_static"):
+            for text in (
+                "how much force does it take to push the snap fit in?",
+                "will the snap hook break when the lid clips on?",
+                "simulate the press fit of the pin in this hole",
+                "is the clip too stiff? it snaps onto a 20 mm pipe",
+            ):
+                with self.subTest(text=text):
+                    r = plan(text, PLATE_FACTS)
+                    self.assertEqual(goals(r)[0], "strength")
+                    made = [s for s in r["route"] if s["tool"] == "create_study"][0]
+                    self.assertEqual(made["args"], {"type": "quasi_static"})
+                    moved = [s for s in r["route"] if s["tool"] == "add_constraint"][1]
+                    self.assertEqual(moved["args"], {"kind": "prescribed_translation"})
+                    self.assertIn("not by a force", " ".join(r["notes"]))
+            for text in (
+                "a plastic enclosure with snap fits and screw bosses",
+                "a box with a lid that clips on, 60 x 40 x 20 mm",
+                "make the hole a press fit for a 6 mm pin",
+            ):
+                with self.subTest(text=text):
+                    self.assertNotIn("strength", goals(plan(text, EMPTY)))
+            r = plan("will this bracket hold 50 kg?", PLATE_FACTS)
+            self.assertIn("a quasi_static one", " ".join(r["notes"]))
         with only_study_types("nonlinear_static", "quasi_static", "event"):
             r = plan("will it survive a drop from 1 m?", PLATE_FACTS)
             made = [s for s in r["route"] if s["tool"] == "create_study"][0]

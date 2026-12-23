@@ -234,6 +234,13 @@ def _add(ctx, args, category, kind, opts, bodies_too=False):
     text = _core().describe(category, kind, sim.item_data(item)["options"])
     if curve:
         text += " with a curve of its own"
+    if kind == "prescribed_rotation":
+        soft = {b.Label for b, _s in refs} - {b.Label for b in _steps().rigid(study)}
+        if soft:
+            text = "NOT TURNING YET (make %s rigid: set_study_material behaviour {model: rigid}): %s" % (
+                ", ".join(sorted(soft)),
+                text,
+            )
     where = ", ".join("%s.%s" % (b.Name, s) if s else b.Name for b, s in refs)
     return item, study, text, where
 
@@ -285,6 +292,8 @@ _NEXT = {
     "nonlinear_static": "add_constraint (where it is held), add_load (what pushes on it) or a displacement "
     "constraint (what moves it), set_study_material behaviour (how it yields), study_settings load_curve "
     "unload to see what stays bent",
+    "quasi_static": "set_study_material behaviour {model: rigid} for a stiff part, add_constraint fixed for "
+    "what is held and prescribed_translation for what moves (every body needs one), study_settings friction",
 }
 _NEXT_ANY = "add_constraint (where it is held), add_load (what pushes on it)"
 
@@ -301,6 +310,12 @@ def _made(added):
 def add_constraint(ctx, args):
     kind = args["kind"]
     opts = {}
+    if _core().kind_info("constraint", kind).get("family") == "motion":
+        opts = dict(args.get("options") or {})
+        if kind == "prescribed_translation":  # (what is not given is free)
+            opts.update({axis: args.get(axis) for axis in ("x", "y", "z")})
+        _steps().refuse_speed(_study(ctx, args.get("study")), opts)
+        return _made(_add(ctx, args, "constraint", kind, opts, bodies_too=True))
     if _core().kind_info("constraint", kind).get("family"):
         opts = dict(args.get("options") or {})
         opts.update({axis: args[axis] for axis in ("x", "y", "z") if axis in args})
@@ -414,7 +429,7 @@ def set_study_material(ctx, args):
         if args.get("safety_basis"):
             sim.set_body_basis(study, body, args["safety_basis"])
         if behaviour is not None:  # (last: its numbers are checked against the new material)
-            _steps().steps.set_choice(study, body, behaviour)
+            _steps().set_choice(study, body, behaviour)
 
     try:
         ctx.change(work)
@@ -508,17 +523,7 @@ def _settings_fit(study, args):
     """A setting the study's type does not have is refused, not kept unseen."""
     rules, kind = _rules(), _type(study)
     title = _core().study_type_title(kind)
-    stepped = _steps().nl.STEPPED
-    if kind not in stepped and ("steps" in args or "load_curve" in args):
-        raise UserError(
-            "%s is for %s studies; %s is a %s study: its loads are simply on."
-            % (
-                "steps" if "steps" in args else "load_curve",
-                _steps().studies_named(),
-                study.Label,
-                title,
-            )
-        )
+    _steps().refuse_settings(study, args)
     for key, kinds in (
         ("modes", ("modal", "buckling")),
         ("preload", ("modal",)),
@@ -608,7 +613,10 @@ def study_settings(ctx, args):
             raise UserError(
                 "%s: %s" % (core.contact_title(kind), core.CONTACT_NOT_AVAILABLE)
             )
-        pairs.append((a, b, kind, row.get("friction"), row.get("penetration")))
+        friction, penetration = row.get("friction"), row.get("penetration")
+        if _steps().is_moving(study):
+            kind = _steps().pair_choice(study, a, b, kind, friction, penetration)
+        pairs.append((a, b, kind, friction, penetration))
     gone = _taken_off(ctx, args["simplify"]) if "simplify" in args else None
     stand_ins = _stand_ins(ctx, study, args)
     if change or pairs or gone is not None or stand_ins is not None:
@@ -652,7 +660,9 @@ def study_settings(ctx, args):
         "contact_tolerance": s["contact_tolerance"],
         "contact_type": s["contacts"],
         "offset_search": s["offset_search"],
-        "contacts": [
+        "contacts": _steps().pairs(study)
+        if _steps().is_moving(study)
+        else [
             dict(
                 {"bodies": [a.Label, b.Label]},
                 **sim.contact_options(study, a, b),
@@ -680,7 +690,9 @@ def study_settings(ctx, args):
         names = ("start_temperature", "duration", "moments")
         out["heat_over_time"] = {k: s[k] for k in names} if s["over_time"] else False
     if _steps().is_stepped(study):
-        out.update(_steps().settings_row(s))
+        out.update(_steps().settings_row(s, kind))
+    if _steps().is_moving(study):
+        out.pop("contact_type")  # (every two bodies can meet: contacts)
     return json_result(out, text)
 
 
@@ -745,7 +757,9 @@ def precheck_study(ctx, args):
         "loads": [i.Label for i in sim.items(study, "load") if not i.Suppressed],
         "gravity": sim.settings(study)["gravity"]["on"],
         "bodies": [b.Label for b in sim.study_bodies(study)],
-        "contacts": [[a.Label, b.Label, kind] for a, b, kind in sim.contacts(study)],
+        "contacts": [r["bodies"] + [r["type"]] for r in _steps().pairs(study)]
+        if _steps().is_moving(study)
+        else [[a.Label, b.Label, kind] for a, b, kind in sim.contacts(study)],
     }
     words = {
         "ready": "ready to solve",
@@ -1907,7 +1921,9 @@ def _item_row(item):
         pass  # (what gave its direction is gone: the pre-check says so)
     options = {k: v for k, v in options.items() if v is not None}
     study = sim.study_of(item)
-    curved = data["category"] == "load" or data["kind"] == "displacement"
+    if data["kind"] == "prescribed_translation":  # (null: free that way)
+        options.update({axis: data["options"].get(axis) for axis in ("x", "y", "z")})
+    curved = _steps().takes_curve(data["category"], data["kind"])
     if curved and study is not None and _steps().is_stepped(study):
         options["curve"] = _steps().curve_row(item)
     return {
@@ -1946,7 +1962,10 @@ def study_setup(ctx, args):
             materials[-1]["behaviour"] = _steps().behaviour_row(study, body)
     settings = sim.settings(study)
     tolerance = float(args.get("contact_tolerance", settings["contact_tolerance"]))
-    if "contact_tolerance" in args:
+    moving = _steps().is_moving(study)
+    if moving:
+        contacts = _steps().pairs(study)
+    elif "contact_tolerance" in args:
         contacts = _contacts_at(study, tolerance)
     else:
         contacts = [{"bodies": [a.Label, b.Label], "type": k} for a, b, k in sim.contacts(study)]
@@ -1979,7 +1998,7 @@ def study_setup(ctx, args):
         "items": rows,
         "load_cases": _cases_rows(study),
         "gravity": {"on": bool(gravity["on"]), "direction": gravity["direction"]},
-        **(_steps().settings_row(settings) if _steps().is_stepped(study) else {}),
+        **(_steps().settings_row(settings, _type(study)) if _steps().is_stepped(study) else {}),
         "contact_tolerance_mm": tolerance,
         "contacts": contacts,
         "overlapping": [
@@ -2001,13 +2020,14 @@ def study_setup(ctx, args):
             "" if len(motions) == 1 else "s",
         )
     )
-    text = "%s: %d constraint%s and load%s, %d bonded contact%s, %s." % (
+    text = "%s: %d constraint%s and load%s, %d %s%s, %s." % (
         study.Label,
         len(rows),
         "" if len(rows) == 1 else "s",
         "" if len(rows) == 1 else "s",
         len(contacts),
-        "" if len(contacts) == 1 else "s",
+        "pair of bodies that can meet (contacts)" if moving else "bonded contact",
+        "" if moving or len(contacts) == 1 else "s",
         held,
     )
     return json_result(out, text, compact=True)
@@ -2078,14 +2098,17 @@ def edit_study_item(ctx, args):
         if key in args:
             opts[key] = [float(c) for c in args[key]]
     if "options" in args:
-        if _core().kind_info(category, kind).get("family") != "thermal":
-            raise UserError("options is for thermal loads: %s is a %s." % (label, kind))
+        if _core().kind_info(category, kind).get("family") not in ("thermal", "motion"):
+            raise UserError(
+                "options is for thermal loads and prescribed movements: %s is a %s." % (label, kind)
+            )
         opts.update(args["options"])
     if "direction" in args:
         opts["direction"] = args["direction"]
     for axis in ("x", "y", "z"):
         if axis in args:
-            opts[axis] = args[axis] if kind == "displacement" else bool(args[axis])
+            moved = kind in ("displacement", "prescribed_translation")
+            opts[axis] = args[axis] if moved else bool(args[axis])
     known = set(_core().options(category, kind, {}))
     wrong = [k for k in opts if k not in known]
     if wrong:
@@ -2098,7 +2121,10 @@ def edit_study_item(ctx, args):
                 ", ".join(sorted(known)) or "no options",
             )
         )
-    whole = category == "mesh" or _core().kind_info(category, kind).get("family") == "thermal"
+    whole = category == "mesh" or _core().kind_info(category, kind).get("family") in (
+        "thermal",
+        "motion",
+    )
     refs = _refs(ctx, args["on"], bodies_too=whole) if "on" in args else None
     given = {"suppressed", "label", "curve"} & set(args)
     if not opts and refs is None and not given:

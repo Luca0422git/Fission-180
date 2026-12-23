@@ -173,7 +173,9 @@ def session(youngs, poisson):
         },
         {
             "tool": "study_settings",
-            "args": {"study": "Pulled", "steps": 4, "load_curve": "unload", "mesh_size_mm": 5},
+            # (many steps: a permanent strain taken in one stride comes out up to half of itself too small. The
+            # movement that stays: 1.5 % off with 4 steps, 1.0 % with 20, 0.4 % with 80)
+            "args": {"study": "Pulled", "steps": 80, "load_curve": "unload", "mesh_size_mm": 5},
             "contains": ['"load_curve": "unload"'],
         },
     ]

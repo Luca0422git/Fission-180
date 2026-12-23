@@ -51,7 +51,10 @@ STUDY_TEXT = {
         "Slower than Static Stress. Solved on this computer."
     ),
     "event": "Fast events over time: drops, impacts.",
-    "quasi_static": "Slow loading with large movements, solved like an event over time.",
+    "quasi_static": (
+        "Parts that move and meet, slowly: a snap fit pushed in, a pin pressed into a hole. The force it "
+        "takes, and what stays bent. It takes minutes. Solved on this computer."
+    ),
     "shape_optimization": "Removes material where a part does not need it.",
     "electronics_cooling": "Board temperatures with air flowing over the parts.",
     "injection_molding": "How molten plastic fills a mould.",

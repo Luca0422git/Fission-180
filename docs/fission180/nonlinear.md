@@ -15,6 +15,9 @@ you let go. Take **Nonlinear Static Stress** when:
 - the part is rubber, silicone or another material that stretches a lot;
 - parts open, close or slide a long way against each other.
 
+Parts that start apart and are **pushed together** (a snap fit, a clip, a pin in a hole) have a study of their own:
+[Snap fits and pressing parts together](#snap-fits-and-pressing-parts-together).
+
 It takes longer: seconds to minutes in place of seconds. So start with Static Stress, and go on only when it tells you to.
 
 Not for drops and impacts: this study is always slow and calm, nothing swings or bounces.
@@ -74,7 +77,43 @@ A spring steel clip is pushed open by 20 N.
   that hardly changes its volume.
 - **A face with a Moment, a Remote Force or a Pin on it is stiff**: it moves and turns, but it does not change its own shape.
 - **Not in this study**: 3D-printed bodies, lattices, Rigid Body Connectors and Bolt Connectors. Fission 180 says so before it solves.
+- **More steps, better numbers for what stays bent.** Where a part is stretched for good by a few percent, too few steps make
+  what stays come out a little small: 1.5 % with 4 steps, 0.4 % with 80, on a bar stretched by 2.5 %.
 - **A finer mesh** matters where a part yields: solve again with a smaller element size there and compare what stays.
+
+## Snap fits and pressing parts together
+
+SIMULATION > New Simulation Study > **Quasi-Static Event Simulation** follows parts that move and meet, slowly: does the hook
+break when the lid clicks on? How hard must I push? Does the pin stay in?
+
+1. Put the parts where they are **just before they touch** (Move, or a joint), each a body of its own.
+2. New Simulation Study > **Quasi-Static Event Simulation** > Create Study. Choose the materials.
+3. Is one part much stiffer than the other, such as a steel pin in a plastic hole? Make it a **rigid body** (SETUP > Rigid Bodies): it moves but does not
+   bend, and the study is faster.
+4. **Fixed** on the part that stays where it is, at a place away from the snap.
+5. **Prescribed Translation** on the part that moves: how many millimetres in X, Y and Z. 0 keeps it from moving that way; an
+   empty direction is free. Every body needs a constraint, or it could float away.
+6. In the same dialog, the curve says when: step 1 ends at time 1, step 2 at time 2. *0 at 0, 1 at 1* pushes it in; add *0 at 2* and it is pulled out again.
+7. **Settings**: Friction between the parts. Dry plastic on plastic is about 0.2 to 0.4, oiled steel 0.1. Number of Result Intervals is how many
+   pictures you get of each step.
+8. **Solve**. This takes minutes, more than any other study here.
+
+The parts find each other by themselves: nothing has to be set for contacts. In the Contact Manager you can give one pair a friction of its own, glue two
+parts that already touch (Bonded), or let two parts pass through each other (No Contact).
+
+**What to read:**
+
+- **The largest force it takes**: the force of the Prescribed Translation, at its largest. That is how hard you must push. When it is pulled out
+  again, the largest force of step 2 is how well it holds.
+- **Strain: Equivalent Plastic** after the snap: 0 means it can be used again and again. A few percent: it stays bent. Near the material's strain at
+  break: it cracks. Fission 180 does not know cracks, so you judge this.
+- **Contact Pressure**: where the parts rub.
+
+**When it stops early**, look at the last step. Often the hook is caught on an edge: give both parts a slope or a small radius where they meet, or a
+finer mesh (Local Mesh Control) on the hook and on the edge it slides over.
+
+Good to know: move a part by a distance, not by a force. Past its tightest point a snap fit lets go, and a force would throw the part. Two
+rigid bodies pass through each other. Nothing swings in this study: a drop or a blow is not for it.
 
 What it was checked against: [parity/simulation.md](parity/simulation.md), "Nonlinear studies". What Fission 180's studies leave
 out: [known-issues.md](known-issues.md).

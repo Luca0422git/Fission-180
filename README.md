@@ -177,7 +177,7 @@ plastic parts (bosses, snap fits, lips, rests, design advice), mesh tools, 2D dr
 (3MF / STL / send to your slicer), a hardware library (screws, nuts, washers), measuring and
 analysis, parameters, version history for each design, STEP / DXF / SVG / mesh import and export,
 **stress simulation** (Fusion's Simulation workspace: static stress, vibration, buckling, heat, and
-parts that [bend far, yield or are rubber](docs/fission180/nonlinear.md); solved on your own computer; safety factor,
+parts that [bend far, yield, are rubber or snap together](docs/fission180/nonlinear.md); solved on your own computer; safety factor,
 stresses and displacements, probes, compare and a report), robotics assemblies (snaps at the centre of square holes for VEX parts,
 many STEP files at once), and **AI connectors** (a chat panel that uses your own key from Claude,
 ChatGPT, Gemini or a local model; and a connector so AI apps like Claude Desktop can build in
