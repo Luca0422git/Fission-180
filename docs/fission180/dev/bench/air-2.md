@@ -11,7 +11,7 @@ Cases that changed between the two commits: the step (step_back) now has the pub
 
 ## Rows that moved by more than 1 % against air.md
 
-Measured on our own number (new / old), not on the difference from the published one. 119 rows so far; 92 moved by 1 % or less.
+Measured on our own number (new / old), not on the difference from the published one. 121 rows so far; 94 moved by 1 % or less.
 
 - quick, Warm and cold side, cube, Ra 1e+06: Nusselt number: 8.119 -> 8.793 (+8.3 %; published 8.641)
 - quick, Square duct, Re 500: friction times Re: -0 -> 56.66 (no percentage: the old number was 0 or nan; published 56.91)
@@ -41,8 +41,6 @@ Measured on our own number (new / old), not on the difference from the published
 - fine, Two black squares face to face, the other: degrees above the room: new row, not in air.md, 17.14
 - fine, Slow air through a grille with 2 mm holes: Pa: new row, not in air.md, 0.1086
 
-In air.md but not (yet) here: 2 rows.
-
 Jobs:
 
 | Job | State | Started | Ended | Seconds | Load at start (1, 5, 15 min) | Load at end |
@@ -51,7 +49,7 @@ Jobs:
 | fine-cavity_warm | finished | 2026-12-23T22:41:05Z | 2026-12-23T22:45:39Z | 273.9 | 1.00 1.18 1.43 | 4.06 2.96 2.14 |
 | fine-cube_warm | finished | 2026-12-23T22:41:05Z | 2026-12-23T22:44:38Z | 212.8 | 1.00 1.18 1.43 | 3.98 2.70 2.01 |
 | fine-gaps | finished | 2026-12-23T22:44:01Z | 2026-12-23T22:45:42Z | 100.7 | 3.96 2.54 1.93 | 4.06 2.98 2.15 |
-| fine-heat_sink_upright | running | 2026-12-23T22:44:38Z |  |  | 3.98 2.70 2.01 |  |
+| fine-heat_sink_upright | finished | 2026-12-23T22:44:38Z | 2026-12-23T23:07:01Z | 1343.4 | 3.98 2.70 2.01 | 2.62 1.53 1.71 |
 | fine-heat_sink_blown | finished | 2026-12-23T22:45:17Z | 2026-12-23T22:49:13Z | 236.2 | 3.99 2.87 2.09 | 4.00 3.50 2.53 |
 | fine-step_back | finished | 2026-12-23T22:45:39Z | 2026-12-23T22:45:56Z | 16.8 | 4.06 2.96 2.14 | 4.04 3.03 2.18 |
 | fine-cavity_lid | finished | 2026-12-23T22:45:42Z | 2026-12-23T22:48:38Z | 176.2 | 4.06 2.98 2.15 | 4.00 3.44 2.48 |
@@ -122,7 +120,7 @@ Jobs:
 
 ## Fine
 
-67 rows so far, 11 marked MISS.
+69 rows so far, 12 marked MISS.
 
 | | Benchmark | What | Ours | Published | Difference | Tolerance | Source (how read) | Settled | Seconds |
 |---|---|---|---|---|---|---|---|---|---|
@@ -150,6 +148,8 @@ Jobs:
 | ok | heat_sink_upright | Upright heat sink, fins 25 mm, 125 W: W given to the air | 103 | 97.5 | +5.7 % | 10 % | Tari, Mehrtash, Int. J. Heat Mass Transfer 56 (2013) 574, figures 18, read off the chart (original) | settled | 0.0 |
 | **MISS** | heat_sink_upright | Upright heat sink, fins 5 mm, 25 W: degrees above the room | 44.54 | 34.5 | +29.1 % | 10 % | Tari, Mehrtash, Int. J. Heat Mass Transfer 56 (2013) 574, figures 8, read off the chart (original) | settled | 328.9 |
 | ok | heat_sink_upright | Upright heat sink, fins 5 mm, 25 W: W given to the air | 15.06 | 15.55 | -3.1 % | 10 % | Tari, Mehrtash, Int. J. Heat Mass Transfer 56 (2013) 574, figures 8, read off the chart (original) | settled | 0.0 |
+| **MISS** | heat_sink_upright | Upright heat sink, fins 5 mm, 125 W: degrees above the room | 162.8 | 132 | +23.3 % | 10 % | Tari, Mehrtash, Int. J. Heat Mass Transfer 56 (2013) 574, figures 18, read off the chart (original) | settled | 343.1 |
+| ok | heat_sink_upright | Upright heat sink, fins 5 mm, 125 W: W given to the air | 78.21 | 81.5 | -4.0 % | 10 % | Tari, Mehrtash, Int. J. Heat Mass Transfer 56 (2013) 574, figures 18, read off the chart (original) | settled | 0.0 |
 | ok | heat_sink_blown | Heat sink with 4 fins, air at 3.7 m/s: K/W | 1.622 | 1.48 | +9.6 % | 25 % | arXiv 2612.24937, table 4: a finer calculation (k-omega SST) (original) | swings a little; the solver's own words: "Swings a little: the air never comes to rest, but its average does. Floor is at 54.7 degrees on average and goes up to 55.4. Part of the air is turbulent; how it takes up heat there is known to about 20 %, up or down. Parts that stand alone in a stream of air, slow or fast, may really be cooler than shown: a measured heated bar warmed up to about 45 % less." | 118.0 |
 | ok | heat_sink_blown | Heat sink with 4 fins: pressure drop in Pa | 9.382 | 9.3 | +0.9 % | 40 % | arXiv 2612.24937, table 4: a finer calculation (k-omega SST) (original) | swings a little; the solver's own words: "Swings a little: the air never comes to rest, but its average does. Floor is at 54.7 degrees on average and goes up to 55.4. Part of the air is turbulent; how it takes up heat there is known to about 20 %, up or down. Parts that stand alone in a stream of air, slow or fast, may really be cooler than shown: a measured heated bar warmed up to about 45 % less." | 0.0 |
 | ok | heat_sink_blown | Heat sink with 7 fins, air at 3.7 m/s: K/W | 1.047 | 1.04 | +0.7 % | 25 % | arXiv 2612.24937, table 4: a finer calculation (k-omega SST) (original) | swings a little; the solver's own words: "Swings a little: the air never comes to rest, but its average does. Floor is at 42.5 degrees on average and goes up to 43.1. Part of the air is turbulent; how it takes up heat there is known to about 20 %, up or down. Parts that stand alone in a stream of air, slow or fast, may really be cooler than shown: a measured heated bar warmed up to about 45 % less." | 118.0 |
@@ -221,6 +221,8 @@ Jobs:
 - fine-gaps: gap_narrow: 6.4 s
 - fine-gaps: plates_channel: 94.1 s
 - fine-gaps: 12 of 12 within their tolerance, 101 s
+- fine-heat_sink_upright: heat_sink_upright: 1343.1 s
+- fine-heat_sink_upright: 4 of 8 within their tolerance, 1343 s
 - fine-heat_sink_blown: heat_sink_blown: 236.0 s
 - fine-heat_sink_blown: 5 of 5 within their tolerance, 236 s
 - fine-step_back: step_back: 16.6 s
