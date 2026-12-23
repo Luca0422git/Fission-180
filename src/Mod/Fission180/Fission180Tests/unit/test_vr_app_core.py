@@ -443,3 +443,14 @@ class HangWatch(unittest.TestCase):
         self.assertFalse(core.watch_due(100.5, 100.0))
         self.assertTrue(core.watch_due(101.0, 100.0))
         self.assertTrue(core.watch_due(99.0, 100.0))  # (a clock that went back: arm again)
+
+
+class StartProblem(unittest.TestCase):
+    def test_a_vr_program_that_does_not_run_is_said_in_plain_words(self):
+        said = core.start_problem("starting OpenXR (xrCreateInstance) failed: XrResult -2")
+        self.assertTrue(said.startswith("your headset's program did not answer (XrResult -2). Start "), said)
+        self.assertNotIn("xrCreateInstance", said)
+
+    def test_what_is_plain_already_stays(self):
+        for text in ("no VR runtime found (XrResult -51). Start SteamVR first.", "", None):
+            self.assertEqual(core.start_problem(text), text or "")

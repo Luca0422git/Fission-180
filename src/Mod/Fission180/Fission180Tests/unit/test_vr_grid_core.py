@@ -44,5 +44,29 @@ class Spacing(unittest.TestCase):
         self.assertIsNone(core.camera_span(10.0, 5, 5, 15))
 
 
+class AxisLines(unittest.TestCase):
+    def test_at_true_size_they_run_60_cm_each_way(self):
+        self.assertEqual(core.axis_box(1.0), (-600.0, 600.0, -600.0, 600.0))
+        self.assertEqual(core.axis_box(10.0), (-60.0, 60.0, -60.0, 60.0))
+
+    def test_they_run_on_past_the_laser(self):
+        self.assertEqual(core.axis_box(1.0, (5000.0, -300.0)), (-600.0, 5600.0, -900.0, 600.0))
+
+    def test_the_box_on_show_is_kept_while_it_reaches(self):
+        shown = core.axis_box(1.0)
+        self.assertIs(core.axis_box(1.0, (290.0, -290.0), shown), shown)
+        self.assertIs(core.axis_box(0.6, None, shown), shown)
+        self.assertIsNot(core.axis_box(1.0, (310.0, 0.0), shown), shown)
+
+    def test_a_box_far_too_long_or_too_short_is_not_kept(self):
+        shown = core.axis_box(1.0)
+        self.assertEqual(core.axis_box(10.0, None, shown), core.axis_box(10.0))
+        self.assertEqual(core.axis_box(0.1, None, shown), core.axis_box(0.1))
+
+    def test_numbers_that_make_no_sense(self):
+        for scale, spot in ((0.0, None), (-1.0, None), (None, None), (float("nan"), None), (1.0, (float("inf"), 0.0))):
+            self.assertIsNone(core.axis_box(scale, spot))
+
+
 if __name__ == "__main__":
     unittest.main()

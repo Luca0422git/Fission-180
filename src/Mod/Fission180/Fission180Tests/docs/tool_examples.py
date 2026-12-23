@@ -523,7 +523,8 @@ EXAMPLES = [
     {
         "tool": "sketch_text",
         "setup": "sketch",
-        "args": {"sketch": "Sketch1", "text": "SF", "height": 8, "corner": [5, 5]},
+        # (a font FreeCAD brings along: the default one differs from computer to computer, and so the size)
+        "args": {"sketch": "Sketch1", "text": "SF", "height": 8, "corner": [5, 5], "font": "DejaVu Sans"},
         "note": "the letters SF, 8 mm high",
     },
     # -- create ---------------------------------------------------------------------------------

@@ -67,7 +67,7 @@ POLL_MS = 15  # how often a wait looks at the app again (the event loop runs in 
 # this much. It never changes a wait.
 SLOWDOWN = float(os.environ.get("FISSION180_SLOWDOWN") or 1)
 checks = []
-state = {"name": "scenario", "errors_seen": 0}
+state = {"name": "scenario", "errors_seen": {}}
 # Report-view lines that are not problems (start-up chatter of stock FreeCAD).
 IGNORED_ERRORS = (
     re.compile(r"Migrating Start Workbench"),
@@ -169,12 +169,22 @@ def _report_errors():
     return found
 
 
+# What the VR command says on a machine without a headset, where the program has its VR module (a full
+# build; the add-on on a plain FreeCAD has none and its VR command is off): the right answer there.
+NO_HEADSET = ("| OpenXR-Loader]", "VR: VR did not start: no VR runtime found",
+              "VR: VR did not start: your headset's program did not answer")
+
+
 def new_errors():
     """Errors that appeared since the last call (Report view + console tap)."""
-    lines = _report_errors() + (_tap.lines if _tap else [])
-    fresh = lines[state["errors_seen"] :]
-    state["errors_seen"] = len(lines)
-    return fresh
+    # (counted apart: in one list a new line of the Report view pushed the tap's old ones past the
+    # count, and those were named instead of the new one: 2026-12-23)
+    fresh = []
+    for where, lines in (("report", _report_errors()), ("tap", _tap.lines if _tap else [])):
+        seen = state["errors_seen"].get(where, 0)
+        fresh += lines[seen if seen <= len(lines) else 0 :]  # (fewer: the view was cleared)
+        state["errors_seen"][where] = len(lines)
+    return [line for line in fresh if not any(words in line for words in NO_HEADSET)]
 
 
 def expect_no_errors(where):

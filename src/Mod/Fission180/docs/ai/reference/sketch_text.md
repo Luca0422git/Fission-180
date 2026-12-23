@@ -56,13 +56,13 @@ Starting from this design (made by these calls):
 The call:
 
 ```json
-{"tool": "sketch_text", "args": {"sketch": "Sketch1", "text": "SF", "height": 8, "corner": [5, 5]}}
+{"tool": "sketch_text", "args": {"sketch": "Sketch1", "text": "SF", "height": 8, "corner": [5, 5], "font": "DejaVu Sans"}}
 ```
 
 The answer:
 
 ```text
-Done: AI: Text 'SF'. Its id is 'Text1': extrude it with profile 'Text1'. Its letters lie from (5.36, 6.61) to (14.9, 12.3) in the sketch. No solid body yet.
+Done: AI: Text 'SF'. Its id is 'Text1': extrude it with profile 'Text1'. Its letters lie from (5.53, 6.77) to (14.2, 12.8) in the sketch. No solid body yet.
 ```
 
 ## More argument examples

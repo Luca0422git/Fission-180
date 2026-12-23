@@ -1013,3 +1013,14 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   counted as the old one, and 1 call in 90 reached the new window before it had taken over. A rare failure in a loop of
   runs (`hang_check.py --window`, three at a time) with `faulthandler.register(SIGUSR1)` in the program under test shows
   where every thread is; without that this one would have been called flaky.
+- **A fault that comes one time in eight can be memory nobody set** (2026-12-23). FreeCAD's sketch axes are two lines of
+  two points, but the node had one point until the desktop's camera moved, which it never does in VR: Coin drew and
+  picked the lines through the bytes after it. When those ran a line up the upright axis, clicks on it went to the
+  origin. Load, seeds and mouse events were ruled out one by one for hours; what found it was writing down **what the
+  program itself held at that moment** (what was lit, the lines' ends) in the failing check's detail, and comparing a
+  good round with a bad one. Record state first, guess second. The check then puts the bad bytes in on purpose.
+- **"N frames later" is a fixed wait too**: Extrude reads a click 30 ms after it, four VR frames can be shorter.
+- **The finished program has parts the add-on on a plain FreeCAD does not** (the VR module), so its window tests can go
+  red where the ones of a push are green: "no headset found" is the right answer on GitHub's machine
+  (`harness.NO_HEADSET`). To try that here: copy `Fission180XR.so` (made by `xr_check.sh`) into `src/Mod/Fission180/`, run
+  the scenario, take it out again.
