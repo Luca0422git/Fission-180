@@ -1,0 +1,200 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Parts that slide far and snap: the slow way through time, for a Quasi-Static study whose static solve
+finds no balance (a hook that jumps over its catch has none for a moment). Without FreeCAD, without Qt.
+
+The same movement is followed with the parts' own mass, so slowly that the mass hardly matters: MANY times
+the period of the slowest swing of a part for each step. What was measured, and what does not work:
+docs/fission180/dev/research/calculix-contact.md. The contact cards themselves are
+simulation_motion_core.contact_cards.
+
+Units: mm, N, MPa, tonnes, seconds, mJ."""
+
+import math
+
+from . import simulation_studies_core as studies
+
+# -- how slowly ------------------------------------------------------------------------------------
+PERIODS = 20  # of the slowest swing, for a step of the study (10: a hook's force rang by 25 %)
+PER_STEP = 150  # solver steps for a step of the study, at the longest
+SMALLEST = 100  # the shortest is this much shorter (4 was too coarse where a hook lets go)
+LOSSY = -0.3  # CalculiX's ALPHA: the most damping its time stepping has, of quick swings only
+MODES = 10
+STILL = 1e-3  # a swing this much slower than the next is a free movement of the whole part, not one
+
+
+def stretch(period):
+    """How many seconds a step of the study takes."""
+    return PERIODS * float(period)
+
+
+def beam_period(youngs, density, length, thickness):
+    """The slowest swing (s) of a strip held at one end: for when the solver cannot tell. density:
+    kg/m^3; length: the part's longest side, thickness: its shortest (mm)."""
+    speed = math.sqrt(float(youngs) / (float(density) * 1e-12))
+    return float(length) ** 2 / (0.1615 * float(thickness) * speed)
+
+
+def still(lines):
+    """The *BOUNDARY lines of a step with every movement 0: what a part swings about."""
+    out, held = [], False
+    for line in lines:
+        if line.startswith("*"):
+            held = line.upper().startswith("*BOUNDARY")
+            if held:
+                out.append("*BOUNDARY")
+        elif held:
+            out.append(",".join(line.split(",")[:3]))
+    return out
+
+
+def frequency_step(inner=""):
+    """The step that asks for the slowest swings of the parts as they are held. inner: what holds them."""
+    return "*STEP\n*FREQUENCY\n%d\n%s*END STEP\n" % (MODES, inner)
+
+
+def slowest(dat):
+    """The period (s) of the slowest swing in the solver's .dat file, None without one. Free movements
+    (frequency 0) are none."""
+    found = sorted(m["hz"] for m in studies.frequency_rows(dat or "") if m["hz"] > 0)
+    for k, low in enumerate(found):
+        if k + 1 == len(found) or low > STILL * found[k + 1]:
+            return 1.0 / low
+    return None
+
+
+LEAST_STATIC = 1e-3  # of a step: with shorter ones a static solve only creeps up to where it stops
+
+
+# -- the solver's cards ----------------------------------------------------------------------------
+# At a new touch CalculiX compares its sum of energies with that at the start, and asks for ever shorter
+# steps when it is off. The work of a prescribed movement is not in that sum, so with a driven part it is
+# off from the first moment, and every driven part stopped at its first touch, in balance as it was. The
+# ballast is one free element far away whose own energy is so large that the sum stays right in percent.
+# It touches nothing. It takes that check away, it does not repair it: judge() looks at the energies.
+STRAIN = 0.05  # the ballast has the energy of all that bends stretched this much
+FLOAT = 1.0  # mm/s: its speed. Slow, for the solver measures its steps by the largest movement
+_CORNERS = ((0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1))
+_MIDDLES = ((0, 1), (1, 2), (0, 2), (0, 3), (1, 3), (2, 3))
+
+
+def ballast_energy(parts):
+    """mJ. parts: [(Young's modulus MPa, volume mm3)] of what bends."""
+    return max(sum(0.5 * e * v for e, v in parts) * STRAIN**2, 1.0)
+
+
+def ballast_cards(node, element, box, energy):
+    """The ballast's lines, before the step. node, element: the first free numbers (10 nodes, 1 element);
+    box: (x0, y0, z0, x1, y1, z1) of the model."""
+    size = max(max(box[k + 3] - box[k] for k in range(3)), 1.0)
+    edge = 0.05 * size
+    at = [box[k] - size for k in range(3)]
+    places = [tuple(at[k] + edge * c[k] for k in range(3)) for c in _CORNERS]
+    places += [tuple((places[i][k] + places[j][k]) / 2.0 for k in range(3)) for i, j in _MIDDLES]
+    heavy = 2.0 * energy / FLOAT**2 / (edge**3 / 6.0)
+    lines = ["** one free element far away: see simulation_contact_core.ballast_cards"]
+    lines += ["*NODE,NSET=SFBALLASTN"]
+    lines += ["%d,%.13g,%.13g,%.13g" % ((node + k,) + p) for k, p in enumerate(places)]
+    lines += ["*ELEMENT,TYPE=C3D10,ELSET=SFBALLAST"]
+    lines += [",".join(str(n) for n in [element] + [node + k for k in range(10)])]
+    lines += ["*MATERIAL,NAME=SFBALLASTM", "*ELASTIC", "1000,0.3", "*DENSITY", "%.13g" % heavy]
+    lines += ["*SOLID SECTION,ELSET=SFBALLAST,MATERIAL=SFBALLASTM"]
+    lines += ["*INITIAL CONDITIONS,TYPE=VELOCITY", "SFBALLASTN,1,%.13g" % FLOAT]
+    return lines
+
+
+def slow_step(end, seconds, controls=""):
+    """The first lines of the slow step. end: how many steps the study has; seconds: what each takes."""
+    # (1.001: never a whole number of steps between two results. The solver then lands beside a result's
+    # time by rounding and takes a step of no length, which ended a solve in the event studies' trials)
+    longest = 1.001 * seconds / PER_STEP
+    return "*STEP,NLGEOM,INC=1000000\n*DYNAMIC,ALPHA=%g\n%.13g,%.13g,%.13g,%.13g\n%s" % (
+        LOSSY,
+        longest,
+        end * seconds,
+        longest / SMALLEST,
+        longest,
+        controls,
+    )
+
+
+# -- is it true ------------------------------------------------------------------------------------
+QUICK = 0.05  # kinetic energy above this share of the strain energy: too fast to be called slow
+PEAK = 3.0  # a force so many times both its neighbours is no force of the part
+
+
+def energies(text, name):
+    """([kinetic mJ], [strain mJ]) of an element set, one of each per moment, from the solver's .dat."""
+    found = {"internal": [], "kinetic": []}
+    key = None
+    for line in (text or "").splitlines():
+        words = line.split()
+        if len(words) > 5 and words[0] == "total" and words[2] == "energy":
+            key = words[1] if words[5].upper() == name.upper() else None
+        elif key in found and len(words) == 1:
+            try:
+                found[key].append(float(words[0]))
+            except ValueError:
+                pass
+            key = None
+    return found["kinetic"], found["internal"]
+
+
+def judge(kinetic, strain, forces=()):
+    """What is wrong with the moments of a slow solve: {"quick": [index], "peaks": [index]}. kinetic,
+    strain: mJ per moment, of the parts alone; forces: [N per moment] of each held or driven part.
+
+    Kinetic energy is held against the most strain energy there has been up to then: a part that runs
+    free before it touches has none of its own."""
+    most, quick = 0.0, []
+    whole = max(list(strain) + [0.0])
+    for k, (moving, bent) in enumerate(zip(kinetic, strain)):
+        most = max(most, bent)
+        if most > 0.01 * whole and moving > QUICK * most:
+            quick.append(k)
+    peaks = set()
+    for row in forces:
+        top = max([abs(f) for f in row] + [0.0])
+        for k in range(1, len(row) - 1):
+            beside = max(abs(row[k - 1]), abs(row[k + 1]))
+            if abs(row[k]) > PEAK * beside and abs(row[k]) > 0.05 * top:
+                peaks.add(k)
+    return {"quick": quick, "peaks": sorted(peaks)}
+
+
+NOTE = (
+    "The parts snap or jump somewhere on their way, where nothing is in balance for a moment. So the "
+    "movement was followed very slowly with the parts' own mass."
+)
+WRONG = {
+    "quick": "The parts swing by themselves at %s: the forces there are not those of a slow movement.",
+    "peaks": "The force at %s stands alone, far above the moments beside it: do not rely on it.",
+}
+
+
+# -- why it stopped --------------------------------------------------------------------------------
+TOUCH, SLIP, BALANCE, TIME = "touch", "slip", "balance", "time"
+WHY = {
+    TOUCH: "The parts had just met or come apart: where they touch changed in every round.",
+    SLIP: "The parts were touching at the same places, but it found no balance there: often they were "
+    "about to slide or to snap over.",
+    BALANCE: "Nothing was touching: a part gave way or moved freely there.",
+    TIME: "It ran out of time.",
+}
+
+
+def why(cvg, timed_out=False):
+    """Which of WHY fits the end of a solve, from the solver's .cvg file (one line per round, with the
+    number of places that touch)."""
+    if timed_out:
+        return TIME
+    rows = []
+    for line in (cvg or "").splitlines():
+        words = line.split()
+        if len(words) >= 7 and all(w.isdigit() for w in words[:5]):
+            rows.append(tuple(int(w) for w in words[:5]))
+    if not rows:
+        return BALANCE
+    last = [r[4] for r in rows if r[:3] == rows[-1][:3]]
+    if not any(last):
+        return BALANCE
+    return SLIP if len(set(last[len(last) // 2 :])) == 1 else TOUCH

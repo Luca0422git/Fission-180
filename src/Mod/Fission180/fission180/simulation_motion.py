@@ -203,6 +203,7 @@ class Moving(steps.Steps):
         self.whole = {}  # rigid body name -> its driven directions (_drive)
         self.rigid_items = []  # the items that hold or move a rigid body
         self.looked = []  # [((body name, its ways), the same of the other, mm looked at beyond them)]
+        self.contact_lines = []  # their cards
         self.meet = []  # [(element faces of one side, of the other)]
         self.contacts = []  # [(label, faces of one side, faces of the other, options)]
 
@@ -448,6 +449,7 @@ class Moving(steps.Steps):
                 self.kind,
             )
         self.touching = bool(self.contacts)
+        self.contact_lines = lines
         cards["model"] += lines
 
     def _face_boxes(self, faces):

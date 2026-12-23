@@ -159,6 +159,7 @@ class Steps(studies.Side):
         self.fields = None
         self.crushed = False  # whether moments were left out: a mesh element lost its volume there
         self.reached = 0.0
+        self.pace = 1.0  # how long the solver's clock takes for 1 of the study's (simulation_slow.py)
 
     def begin(self):
         super().begin()
@@ -413,11 +414,11 @@ class Steps(studies.Side):
         rest = {n: v for n, v in whole.items() if max(abs(c) for c in v) > 1e-9 * size}
         if rest:  # (a part that turns: along the study's curve)
             groups.append((STUDY_CURVE, self.curve, rest))
-        lines = nl.amplitude(STUDY_CURVE, self.curve)
+        lines = nl.amplitude(STUDY_CURVE, self._paced(self.curve))
         for name, points in self.curves.values():
-            lines += nl.amplitude(name, points)
-        before, loads = nl.load_cards(groups)
-        lines += before + nl.time_points(nl.TIMES, self.kept)
+            lines += nl.amplitude(name, self._paced(points))
+        before, loads = nl.load_cards([(name, self._paced(p), g) for name, p, g in groups])
+        lines += before + nl.time_points(nl.TIMES, [t * self.pace for t in self.kept])
         f.write("\n".join(lines) + "\n")
         inner = []
         spc = extra.get("spc") or {}
@@ -447,6 +448,10 @@ class Steps(studies.Side):
         plastic = any(b["yield"] for b in self.behaviours.values())
         f.write(self.step(text, plastic, self.touching or bool(extra.get("contact_output"))))
 
+    def _paced(self, points):
+        """A curve on the solver's clock."""
+        return points if self.pace == 1.0 else tuple((t * self.pace, m) for t, m in points)
+
     def step(self, inner, plastic, contact):
         """The solver's step. inner: what is in it; contact: whether bodies touch."""
         return nl.static_step(self.kept, True, inner, bool(self.tries), plastic=plastic, contact=contact)
@@ -455,7 +460,8 @@ class Steps(studies.Side):
     def _sta(self):
         try:
             with open(self.base(self.job._input + ".sta"), encoding="utf-8") as handle:
-                return nl.progress(handle.read())
+                reached, count = nl.progress(handle.read())
+                return reached / self.pace, count
         except OSError:
             return 0.0, 0
 
@@ -516,7 +522,7 @@ class Steps(studies.Side):
         blocks = self._blocks(self.base(job._input + ".frd"), times)
         found = {}  # time -> {name: (ids, values)}
         for (name, _step, ids, values), t in zip(blocks, times):
-            found.setdefault(t, {}).setdefault(name, (ids, values))
+            found.setdefault(t / self.pace, {}).setdefault(name, (ids, values))
         stamps = sorted(found)
         used = set()
         for nodes in plain.volumes.values():
@@ -552,7 +558,10 @@ class Steps(studies.Side):
             wrong.whole = True
             raise wrong
         self._leave_out_crushed()
-        self.pin_forces = nl.reactions_over(self.text())
+        self.pin_forces = {
+            name: [(t / self.pace, force) for t, force in rows]
+            for name, rows in nl.reactions_over(self.text()).items()
+        }
         self._applied()
         self.ready = True
 
