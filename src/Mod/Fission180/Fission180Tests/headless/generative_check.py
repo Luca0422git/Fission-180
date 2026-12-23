@@ -131,7 +131,7 @@ class Check:
         self.poll = lambda: "cancelled"
 
 
-STATE = {"asked": [], "problems": [], "slow": 0.0, "options": []}
+STATE = {"asked": [], "problems": [], "slow": 0.0, "options": [], "refuse": False}
 
 
 def stand_in():
@@ -139,6 +139,10 @@ def stand_in():
         STATE["problems"].append(problem)
         STATE["options"].append(options)
         STATE["asked"].append(options.safety)
+        if STATE["refuse"] and len(STATE["asked"]) > 1:
+            from fission180.voxel_core import VoxelError
+
+            raise VoxelError("Even the whole part is too weak.")
         for i in range(5):
             if not progress(i / 5.0, "round %d" % i, None):
                 raise type("Stopped", (Exception,), {})()
@@ -245,7 +249,7 @@ def the_space():
     run.wait(60)
     grid, room, keep = run.ground
     near(keep.sum() * grid.cell_volume, 2 * (4000 - math.pi * 160), "the kept cubes", 0.13)
-    near((room | keep).sum() * grid.cell_volume, space.shape.Volume, "all cubes", 0.06)
+    near((room | keep).sum() * grid.cell_volume, space.shape.Volume, "all cubes", 0.12)  # (whole cubes: up to one more each way)
     centres = grid.centers()[room]
     inside = (abs(centres[:, 0] - 30) < 5) & (abs(centres[:, 1]) < 5)
     check(not inside.any(), "no cube where the avoided body is")
@@ -343,12 +347,24 @@ def corrected():
     check(len(STATE["asked"]) == 2, "too weak: asked again once", STATE["asked"])
     near(STATE["asked"][1], 2.0 / 0.8 * 1.05, "with the ratio the study found")
     check(row["state"] == core.MEETS and row["tries"] == 2, "then it holds", row["state"])
-    Check.ratio, STATE["asked"] = 0.1, []
+    Check.ratio, STATE["asked"] = 0.05, []
     gen.generate(study).wait(60)
     row = gen.rows(study)[0]
     check(row["state"] == core.BELOW and len(STATE["asked"]) == core.TRIES, "never strong enough is said", (row["state"], STATE["asked"]))
     check("was found where 2 was asked" in row["why"], "with the numbers", row["why"])
     check(core.reasons(gen.rows(study))[0] is None, "and not recommended")
+    Check.ratio, STATE["asked"] = 2.0, []
+    gen.generate(study).wait(60)
+    row = gen.rows(study)[0]
+    check(len(STATE["asked"]) == 2 and STATE["asked"][1] < 1.1, "much too strong: asked for less", STATE["asked"])
+    check(row["state"] == core.MEETS and row["safety"] == 4.0, "and the lightest that passed stays (the stand-in's first)", row)
+    Check.ratio, STATE["asked"], STATE["refuse"] = 0.8, [], True
+    run = gen.generate(study)
+    run.wait(60)
+    row = gen.rows(study)[0]
+    check(run.tasks[0].state == gen.DONE and row["state"] == core.BELOW and row["tries"] == 1, "no stronger one possible: the first stays, marked", row)
+    check(any("Even the whole part" in n for n in row["notes"]), "with the reason", row["notes"])
+    STATE["refuse"] = False
     Check.ratio = None
     gen.generate(study).wait(60)
     row = gen.rows(study)[0]
