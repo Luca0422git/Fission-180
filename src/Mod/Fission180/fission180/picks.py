@@ -22,6 +22,11 @@ lost curve move to the new one and the lost (frozen) curve goes (_refind_project
 2026-12-18 a lost projected curve stayed frozen where it was, silently: a hole constrained to
 the edge of a part made wider stayed behind.
 
+FreeCAD can also follow a name to an element that is not the one picked, and says nothing: the
+corner of an outline cut off, and the round on its upright edge stood on the near end of the cut.
+Each pick on a step just computed is compared with the faces it lay between (refind.strayed): one
+that lies between others goes back, or is lost, and the step says so.
+
 A step whose shape has no element names at all (a modeled thread, a coil, a loft, a sweep, a
 fillet built another way than by FreeCAD's one run...) loses nothing: FreeCAD keeps "Edge12" of
 it by the number, which is another edge once an edit numbers them anew. A corner cut off the
@@ -396,12 +401,17 @@ def remember_now(doc):
             _remember_picks(obj)
 
 
-def _wrong(obj, prop, records, only=None, skip=None, strict=False, near=False):
+def _wrong(
+    obj, prop, records, only=None, skip=None, strict=False, near=False, gone=None, strays=False
+):
     """[(entry, place in it, linked object, name now, name it should be)] of the picks of
     `prop` that are lost, or are another element than the one remembered (`records`), and
     whose own element is found (refind.another_now, find_again). `only`: picks on this object;
     `skip(record)`: left alone; `strict`: only an element that is where it was, or that moved
-    with all the others like it; `near`: a lost one also where only one like it is near."""
+    with all the others like it; `near`: a lost one also where only one like it is near.
+    `gone`: a list that takes the picks that are another element now while their own is nowhere
+    [(entry, place in it, linked object, name)]: never kept in silence (_put_right). `strays`:
+    FreeCAD followed the names: only picks between other faces than before (refind.strayed)."""
     from . import refind as finder
 
     entries = _entries(obj, prop)
@@ -422,7 +432,10 @@ def _wrong(obj, prop, records, only=None, skip=None, strict=False, near=False):
                 taken.setdefault(linked.Name, set()).add(short)
             continue
         lost = sub.startswith("?") or not curves._exists(linked, short)
-        if lost or finder.another_now(finder.pool_of(linked.Shape, linked), short, rec):
+        another = finder.strayed if strays else finder.another_now
+        if (lost and not strays) or (
+            not lost and another(finder.pool_of(linked.Shape, linked), short, rec)
+        ):
             wrong.append((e, k, linked, short, rec, lost))
         else:
             taken.setdefault(linked.Name, set()).add(short)
@@ -432,6 +445,12 @@ def _wrong(obj, prop, records, only=None, skip=None, strict=False, near=False):
         # (a lost one whose own step went stays lost, whatever is near: the timeline says so)
         sure = result.why in (finder.SAME, finder.MADE, finder.TOGETHER)
         if result.name is None or ((strict or (lost and not near)) and not sure):
+            if gone is not None and not lost and not strict and result.name is None:
+                finder.tell(obj, linked, short, result)
+                gone.append((e, k, linked, short))
+            continue
+        if result.name == short:
+            used.add(short)
             continue
         finder.tell(obj, linked, short, result)
         used.add(result.name)
@@ -442,10 +461,13 @@ def _wrong(obj, prop, records, only=None, skip=None, strict=False, near=False):
 def _put_right(obj, prop, records, **how):
     """The picks of `prop` that are lost, or are another element than the one they were when the
     operation began (_wrong), pointed at that one. True when one changed."""
-    found = _wrong(obj, prop, records, **how)
-    if not found:
+    gone = []
+    found = _wrong(obj, prop, records, gone=gone, **how)
+    if not found and not gone:
         return False
     fixed = [(linked, list(subs)) for linked, subs in _entries(obj, prop)]
+    for e, k, _linked, short in gone:
+        fixed[e][1][k] = "?" + short  # (FreeCAD's own way to say that a pick is lost)
     for e, k, _linked, _short, name in found:
         fixed[e][1][k] = name
     if _is_binder(obj):
@@ -453,7 +475,17 @@ def _put_right(obj, prop, records, **how):
         fixed = [(o, tuple("" if s.startswith("?") else s for s in subs)) for o, subs in fixed]
     single = curves._single(getattr(obj, prop, None))
     setattr(obj, prop, fixed[0] if single else fixed)
+    _call_as_now(obj, prop, curves.MEMORY if curves.MEMORY in obj.PropertiesList else PICKS)
     return True
+
+
+def _of_before(obj):
+    """Its picks were remembered by an older Fission 180, that read their origins otherwise
+    (refind.VERSION)."""
+    from . import refind as finder
+
+    text = getattr(obj, PICKS, "")
+    return bool(text) and '"v": %d' % finder.VERSION not in text
 
 
 def _numbering(shape):
@@ -464,18 +496,21 @@ def _numbering(shape):
 
 
 def _renumbered(obj, before, skip=None, below=None, renamed=()):
-    """`obj` was computed and FreeCAD could not follow its elements by name (its shape has none
+    """`obj` was computed: the later steps' picks on it that FreeCAD took to an element between other
+    faces go back to their own (refind.strayed), or are lost when that is nowhere. And where FreeCAD
+    could not follow its elements by name (its shape has none
     now, or had none `before`: _numbering; or a step under it has none: `below`, True when that
-    one has as many as before): the later steps' picks on it that are another element now go
-    back to the one they were on (_wrong). `renamed`: (document, step, property) of the picks
+    one has as many as before): all the picks on it that are another element now go back to the
+    one they were on (_wrong). `renamed`: (document, step, property) of the picks
     FreeCAD itself gave another name in this recompute, after such numbers: maybe a wrong one."""
     now = _numbering(obj.Shape)
-    if now is None or (below is None and before is not None and before[0] and now[0]):
+    if now is None:
         return
+    named = below is None and before is not None and before[0] and now[0]
     # (as many faces and edges as before: most likely numbered as before, so what moved and
     # turned is still what it was; only one like it standing in its very place says otherwise)
-    strict = before is not None and before[1:] == now[1:] and below is not False
-    how = {"only": obj, "skip": skip, "strict": strict}
+    strict = before is not None and before[1:] == now[1:] and below is not False and not named
+    how = {"only": obj, "skip": skip, "strict": strict, "strays": named}
     for user in {user.Name: user for user in obj.InList}.values():
         own = curves.MEMORY in user.PropertiesList
         memory = curves.MEMORY if own else PICKS
@@ -501,6 +536,25 @@ def _renumbered(obj, before, skip=None, below=None, renamed=()):
             how["strict"] = strict
             if changed:  # (it is not computed while it is off, so nothing else notes it)
                 _note_again(user, memory)
+
+
+def _call_as_now(obj, prop, memory=PICKS):
+    """The picks of `prop` were given other names (found again, or followed by FreeCAD) and the step
+    may fail for another reason: what is remembered is known by the names of now. Else the next edit
+    that loses one of them finds nothing remembered under its name, and it is lost for good."""
+    import json
+
+    try:
+        data = json.loads(getattr(obj, memory, "") or "{}")
+        rows, picked = data.get(prop) or [], _picks(obj, prop)
+        if not rows or len(rows) != len(picked):
+            return
+        named = [[o.Name, curves._element(sub), row[2]] for (o, sub), row in zip(picked, rows)]
+        if named != rows:
+            data[prop] = named
+            setattr(obj, memory, json.dumps(data, sort_keys=True))
+    except Exception as exc:
+        log("%s: its picks are remembered by their old names: %s" % (obj.Label, exc))
 
 
 def _note_again(obj, memory):
@@ -554,6 +608,8 @@ def refind(obj, props=None, exact=False):
         lost.remove("ExternalGeometry")  # (read-only: projected again instead)
         projected = _refind_projected(obj, exact)
     changed = curves.refind(obj, lost, memory=PICKS, exact=exact) if lost else {}
+    for prop in lost if changed else ():
+        _call_as_now(obj, prop)
     return bool(changed) or projected
 
 
@@ -808,13 +864,15 @@ class Keeper:
         if prop == "Shape":
             pattern_copies.shape_changes(obj)
             self._shape_changes(obj)
-        elif self._numbered:
+        else:
             self._name_changes(obj, prop)
 
     def _name_changes(self, obj, prop):
         """FreeCAD is about to rename picks of `obj`: noted when they are the remembered ones."""
         try:
             if prop in NOT_PICKS or not obj.Document.Recomputing:
+                return
+            if (obj.Document.Name, obj.Name, prop) in self._renamed:
                 return
             memory = curves.MEMORY if curves.MEMORY in obj.PropertiesList else PICKS
             if memory not in obj.PropertiesList:
@@ -835,7 +893,9 @@ class Keeper:
             if self._before[key] is not None:
                 # (a design made before its steps were watched: their picks are still right now)
                 for user in {user.Name: user for user in obj.InList}.values():
-                    if PICKS not in user.PropertiesList and not operating(obj.Document):
+                    if operating(obj.Document):
+                        break
+                    if PICKS not in user.PropertiesList or _of_before(user):
                         _remember_picks(user)
         except Exception:
             pass
@@ -868,31 +928,53 @@ class Keeper:
 
     def slotRecomputedObject(self, obj):
         try:
-            doc = obj.Document
-            if self._pending:
-                self._fix(doc, obj)
-            if pattern_copies.repeats(obj):
-                self._patterned.add(doc.Name)
-            if doc.Name in self._patterned:
-                self._follow(doc, obj)
-            key = (doc.Name, obj.Name)
-            if key in self._before:
-                before = self._before.pop(key)
-                # (a timeline operation puts them right once it has settled: put_back)
-                if not _busy(doc) and not operating(doc):
-                    on_copy = None
-                    if doc.Name in self._patterned:
-                        on_copy = lambda rec: "p" in rec  # noqa: E731  (_follow's)
-                    now = _numbering(obj.Shape)
-                    if now is not None and not (now[0] and before is not None and before[0]):
-                        self._numbered[key] = before is not None and before[1:] == now[1:]
-                    _renumbered(obj, before, on_copy, self._numbers_below(obj), self._renamed)
-                    how_many(doc, obj, bool(before and now and now[1:] > before[1:]))
+            self.has_shape(obj)
             remember(obj)
         except Exception as exc:
             from . import _remember
 
             _remember("info", "picks: %s" % exc)
+
+    def has_shape(self, obj):
+        """`obj` was computed, or got the shape of the step before it because it failed
+        (timeline_ops): the picks of the steps on it are put right before they are computed."""
+        doc = obj.Document
+        self._look_again(obj)
+        if self._pending:
+            self._fix(doc, obj)
+        if pattern_copies.repeats(obj):
+            self._patterned.add(doc.Name)
+        if doc.Name in self._patterned:
+            self._follow(doc, obj)
+        key = (doc.Name, obj.Name)
+        if key not in self._before:
+            return
+        before = self._before.pop(key)
+        # (a timeline operation puts them right once it has settled: put_back)
+        if _busy(doc) or operating(doc):
+            return
+        on_copy = None
+        if doc.Name in self._patterned:
+            on_copy = lambda rec: "p" in rec  # noqa: E731  (_follow's)
+        now = _numbering(obj.Shape)
+        if now is not None and not (now[0] and before is not None and before[0]):
+            self._numbered[key] = before is not None and before[1:] == now[1:]
+        _renumbered(obj, before, on_copy, self._numbers_below(obj), self._renamed)
+        if self._pending:  # (lost now, by our own word: the step goes on without)
+            self._fix(doc, obj)
+        how_many(doc, obj, bool(before and now and now[1:] > before[1:]))
+
+    def _look_again(self, obj):
+        """Steps that stayed red because every pick of theirs was gone: looked for again on what
+        was computed now (the rim drawn again, the hole back in the sketch)."""
+        if _busy(obj.Document):
+            return
+        for user in {user.Name: user for user in obj.InList}.values():
+            if "Invalid" not in user.State or PICKS not in user.PropertiesList:
+                continue
+            for prop in _link_props(user):
+                if any(linked is obj and sub.startswith("?") for linked, sub in _picks(user, prop)):
+                    self._pending.add((user.Document.Name, user.Name, prop))
 
     def _numbers_below(self, obj):
         """None: no step under `obj` without element names was computed in this recompute; True:
@@ -914,6 +996,10 @@ class Keeper:
         try:
             for key in [key for key in self._numbered if key[0] == doc.Name]:
                 del self._numbered[key]
+            for name, prop in [key[1:] for key in self._renamed if key[0] == doc.Name]:
+                obj = doc.getObject(name)
+                if obj is not None and "Invalid" in obj.State and watched(obj):
+                    _call_as_now(obj, prop)  # (it failed: nothing else notes the new names)
             self._renamed = {key for key in self._renamed if key[0] != doc.Name}
             self._pending = {p for p in self._pending if p[0] != doc.Name}
             self._patterned.discard(doc.Name)
@@ -930,6 +1016,7 @@ class Keeper:
             from . import refind as finder
 
             finder.forget(doc.Name)
+            lineage.forget(doc.Name)
             _CHOSEN.difference_update([key for key in _CHOSEN if key[0] == doc.Name])
             pattern_copies.forget(doc.Name)
         except Exception:
@@ -967,6 +1054,16 @@ def _to_come(target, prop, just_computed):
 
 
 _keeper = {"observer": None}
+
+
+def passed_through(obj):
+    """`obj` failed and has the shape of the step before it now (timeline_ops): the steps after it
+    find what they picked on that."""
+    if _keeper["observer"] is not None:
+        try:
+            _keeper["observer"].has_shape(obj)
+        except Exception as exc:
+            log("%s: the picks on it stay as they are: %s" % (obj.Label, exc))
 
 
 def install():

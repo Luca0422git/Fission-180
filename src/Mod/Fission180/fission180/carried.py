@@ -1,0 +1,272 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""The faces of a step that keeps no names (Press Pull, Delete Face, Split Body, Scale, Move of a
+body...), told by the faces of the step before it.
+
+FreeCAD numbers the faces of such a step anew, so nothing above it knew where a face came from: a
+fillet on an imported bracket was found again by its place and size only, and after a Press Pull put
+before it, or an edit of one, it stood on whatever was nearest. Here a face of the step is the face
+of the step before it on the same surface, at the same spot. One that was moved (the face that was
+pushed) is the one between the same neighbours. A body that was only moved or scaled has its faces in
+the same order. What cannot be told without doubt is "". lineage.py asks; no GUI code.
+"""
+
+from . import lineage
+
+_KEPT = {}  # (document, step) -> _Step
+TOL = 1e-6
+# An imported body (Insert's too), and the shapes with faces in a fixed order: "Box.f3".
+SOURCES = ("Part::Feature",) + tuple(
+    "PartDesign::%s%s" % (way, shape)
+    for way in ("Additive", "Subtractive")
+    for shape in ("Box", "Cylinder", "Cone", "Sphere", "Torus", "Ellipsoid", "Prism", "Wedge")
+)
+
+
+def forget(doc_name):
+    for key in [key for key in _KEPT if key[0] == doc_name]:
+        del _KEPT[key]
+
+
+def origin(owner, name, steps, began, sketches):
+    """The origin of the face of a nameless step that face `name` of `owner` goes back to: `began`
+    is what it was called there, `steps` what was done to it since (lineage.history)."""
+    if any(kind != "F" for _tag, _did, kind in steps):
+        return ""  # (made from an edge: a round, a bevel)
+    if steps and steps[-1][0]:
+        maker = _by_number(owner.Document, steps[-1][0])
+        if maker is not None and maker.TypeId in SOURCES:
+            return "%s.f%s" % (maker.Name, began[4:]) if began[4:].isdigit() else ""
+    step, seen = owner, 0
+    while step is not None and seen < 10000:
+        seen += 1
+        here = _step(step)
+        if here is not None:
+            index = here.called(began)
+            if index:
+                return here.origin(index, sketches)
+        step = getattr(step, "BaseFeature", None)
+    return ""
+
+
+def _by_number(doc, number):
+    return next((o for o in doc.Objects if o.ID == number), None)
+
+
+def _step(step):
+    """The _Step of a step, a new one when its shape or the one before it changed."""
+    shape = getattr(step, "Shape", None)
+    if shape is None or shape.isNull():
+        return None
+    key = (step.Document.Name, step.Name)
+    kept = _KEPT.get(key)
+    base = getattr(step, "BaseFeature", None)
+    before = base.Shape if base is not None else None
+    if kept is None or not kept.is_of(shape, before):
+        kept = _KEPT[key] = _Step(step, shape, base, before)
+    return kept
+
+
+def _surface_key(face):
+    """[numbers] that two faces on the same surface share, by the kind of surface, or None."""
+    from . import refind
+
+    surface = face.Surface
+    kind = surface.TypeId
+    if kind != refind.PLANE and refind._flat(face):
+        plane = face.findPlane()
+        kind, at, axis = refind.PLANE, plane.Position, plane.Axis
+    elif kind == refind.PLANE:
+        at, axis = surface.Position, surface.Axis
+    if kind == refind.PLANE:
+        axis = _one_way(axis)
+        return kind, [axis.x, axis.y, axis.z, at.dot(axis)]
+    if kind in ("Part::GeomCylinder", "Part::GeomCone", "Part::GeomToroid"):
+        axis = _one_way(surface.Axis)
+        centre = surface.Apex if kind == "Part::GeomCone" else surface.Center
+        numbers = [axis.x, axis.y, axis.z]
+        if kind == "Part::GeomCylinder":
+            centre = centre - axis * centre.dot(axis)
+            numbers.append(surface.Radius)
+        elif kind == "Part::GeomCone":
+            numbers.append(abs(surface.SemiAngle))
+        else:
+            numbers += [surface.MajorRadius, surface.MinorRadius]
+        return kind, numbers + [centre.x, centre.y, centre.z]
+    if kind == "Part::GeomSphere":
+        c = surface.Center
+        return kind, [surface.Radius, c.x, c.y, c.z]
+    return kind, None
+
+
+def _one_way(axis):
+    for value in (axis.x, axis.y, axis.z):
+        if abs(value) > 1e-9:
+            return axis if value > 0 else axis * -1.0
+    return axis
+
+
+class _Step:
+    def __init__(self, step, shape, base, before):
+        self.step, self.shape, self.base, self.before = step, shape, base, before
+        self._names = None
+        self._befores = None
+        self._origins = {}
+
+    def is_of(self, shape, before):
+        if not self.shape.isSame(shape):
+            return False
+        return before is None if self.before is None else before is not None and self.before.isSame(before)
+
+    def called(self, began):
+        """The number of the face that later steps' names call `began`, or 0. Only of a step that
+        numbers its faces anew."""
+        if self._names is None:
+            self._names = {}
+            count = self.shape.countElement("Face")
+            if self.shape.ElementMapSize == 0:
+                self._names = {"Face%d" % i: i for i in range(1, count + 1)}
+            else:
+                twice = set()
+                for i in range(1, count + 1):
+                    steps, text = lineage.history(self.shape, "Face%d" % i)
+                    if len(steps) > 1 or not lineage._ANEW.match(text):
+                        continue
+                    if text in self._names:
+                        twice.add(text)
+                    self._names[text] = i
+                for text in twice:
+                    del self._names[text]
+        return self._names.get(began, 0)
+
+    def origin(self, index, sketches):
+        if self.base is None or self.before is None or self.before.isNull():
+            if self.step.TypeId in SOURCES:
+                return "%s.f%d" % (self.step.Name, index)
+            return ""
+        if index not in self._origins:
+            if self._befores is None:
+                self._befores = faces_before(self.step, self.shape, self.before)
+            was = self._befores.get(index, 0)
+            self._origins[index] = (
+                lineage.origin(self.base, "Face%d" % was, sketches) if was else ""
+            )
+        return self._origins[index]
+
+
+def faces_before(step, shape, before):
+    """{number of a face of `shape`: the number of the face of `before` it is}: `step` made the one
+    of the other. Only what is sure."""
+    now, old = shape.Faces, before.Faces
+    if only_placed(step) and _same_order(now, old):
+        return {i: i for i in range(1, len(now) + 1)}
+    size = max(1.0, before.BoundBox.DiagonalLength)
+    found = _on_the_same(now, old, size)
+    _between_the_same(shape, before, now, old, found)
+    return found
+
+
+def only_placed(step):
+    """A step that only moves, turns or scales the body."""
+    from . import bodies, move, scale
+
+    return bodies.kind(step) == move.FISSION180_TYPE or scale.is_scale(step)
+
+
+def _same_order(now, old):
+    """The faces one by one of the same kind, with as many edges."""
+    return len(now) == len(old) and all(
+        a.Surface.TypeId == b.Surface.TypeId and len(a.Edges) == len(b.Edges)
+        for a, b in zip(now, old)
+    )
+
+
+def _on_the_same(now, old, size):
+    """The faces that lie on the surface of just one face of the other, and over it."""
+    grid = {}
+    for i, face in enumerate(old, start=1):
+        kind, numbers = _surface_key(face)
+        grid.setdefault(kind, []).append((i, numbers))
+    found = {}
+    for i, face in enumerate(now, start=1):
+        kind, numbers = _surface_key(face)
+        near = [
+            k
+            for k, other in grid.get(kind, ())
+            if (numbers is None) == (other is None)
+            and (numbers is None or all(abs(a - b) <= TOL * size for a, b in zip(numbers, other)))
+        ]
+        if numbers is not None and len(near) == 1:
+            found[i] = near[0]
+        elif near:
+            over = [k for k in near if _over(face, old[k - 1], size)]
+            if len(over) == 1:
+                found[i] = over[0]
+    return found
+
+
+def _over(face, other, size):
+    """A point of `face` lies on `other`, or one of `other` on `face`."""
+    for one, two in ((face, other), (other, face)):
+        spot = _inside(one)
+        if spot is not None and two.isInside(spot, TOL * size, True):
+            return True
+    return False
+
+
+def _inside(face):
+    """A point inside a face (the middle of its largest triangle, back on the surface)."""
+    import Part
+
+    points, triangles = face.tessellate(max(0.05, face.BoundBox.DiagonalLength / 50.0))
+    if not triangles:
+        return None
+    a, b, c = max(
+        triangles,
+        key=lambda t: (points[t[1]] - points[t[0]]).cross(points[t[2]] - points[t[0]]).Length,
+    )
+    middle = (points[a] + points[b] + points[c]) / 3.0
+    try:
+        return face.Surface.projectPoint(middle, "NearestPoint")
+    except Exception:
+        return Part.Vertex(middle).distToShape(face)[1][0][1]
+
+
+def _beside(shape):
+    """{number of a face: {numbers of the faces it shares an edge with}}"""
+    by_edge, beside = {}, {}
+    for i, face in enumerate(shape.Faces, start=1):
+        beside[i] = set()
+        for edge in face.Edges:
+            by_edge.setdefault(edge.hashCode(), set()).add(i)
+    for faces in by_edge.values():
+        for i in faces:
+            beside[i] |= faces - {i}
+    return beside
+
+
+def _between_the_same(shape, before, now, old, found):
+    """What was moved: the face among the same neighbours, facing the same way."""
+    left = [i for i in range(1, len(now) + 1) if i not in found]
+    spare = [k for k in range(1, len(old) + 1) if k not in set(found.values())]
+    if not left or not spare:
+        return
+    beside, were = _beside(shape), _beside(before)
+    known = set(found.values())
+    pairs = {}
+    for i in left:
+        mine = {found[n] for n in beside[i] if n in found}
+        if len(mine) < 2:
+            continue
+        fits = [k for k in spare if were[k] & known == mine and _alike(now[i - 1], old[k - 1])]
+        if len(fits) == 1:
+            pairs.setdefault(fits[0], []).append(i)
+    for k, mine in pairs.items():
+        if len(mine) == 1:
+            found[mine[0]] = k
+
+
+def _alike(face, other):
+    a, b = _surface_key(face), _surface_key(other)
+    if a[0] != b[0] or a[1] is None or b[1] is None:
+        return False
+    return a[0] == "Part::GeomSphere" or all(abs(x - y) <= 1e-6 for x, y in zip(a[1][:3], b[1][:3]))

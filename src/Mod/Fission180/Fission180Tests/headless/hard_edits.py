@@ -1,0 +1,552 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Whole parts (hard_parts.py) changed again and again at an early step, and what every later
+step holds on to afterwards (gaps G-01, G-04; real FreeCAD, no window).
+
+    freecadcmd -c "from Fission180Tests.headless import hard_edits as h; h.main()"
+    FISSION180_HARD=bracket,box           only these parts
+    FISSION180_HARD_EDITS=wide,no_rounds  only these edits
+    FISSION180_HARD_WALK=20:7             a walk of 20 random edits in a row, seed 7, on every part
+    FISSION180_HARD_SAY=1                 say every edit, not only what went wrong
+    FISSION180_HARD_UNDO=0                without the undo and redo of every edit (quicker)
+
+A part is `steps(p)`: its steps for the values `p`, each pick worked out from the values. An edit
+gives some values another size (or draws an outline anew, switches a step off, drags one to
+another place). After each edit the design is compared with the same part built from the start with
+the new values, so what is right comes from building the part, not from the code that finds
+faces and edges again:
+
+  LOST    a step is red, or says that it lost something, that the fresh part has
+  WRONG   a step says nothing, but holds another face or edge than in the fresh part
+  SILENT  a step whose face or edge is not in the fresh part any more, and that does not say so
+  SHAPE   nothing said and nothing found, but the part has another volume, area or middle
+
+Then the edit is undone (the part must be as it was), redone, and edited back the way a person
+does it. Prints "hard BAD <part>/<edit>: ..." and "hard done parts <n> edits <n> lost <n> wrong
+<n> silent <n> shape <n>".
+"""
+
+import itertools
+import json
+import os
+import random
+import time
+import traceback
+
+import FreeCAD as App
+
+KINDS = ("LOST", "WRONG", "SILENT", "SHAPE", "TEST")
+TOL = 2e-4
+
+
+class Part:
+    """`steps(p)`, the values it begins with, `change`: {value's name: how a person changes it:
+    f(builder, new values)}, `edits`: [(name, {value: new value})]."""
+
+    def __init__(self, name, steps, values, change, edits):
+        self.name, self.steps, self.values = name, steps, values
+        self.change, self.edits = change, edits
+
+
+# -- building ------------------------------------------------------------------------------------
+def standing(part, p):
+    """The steps of the part for the values p: in the order they are dragged to, without the ones
+    switched off and what stands on them ("needs")."""
+    steps = [dict(s) for s in part.steps(p)]
+    for name, way, other in p.get("moved", ()):
+        one = next(s for s in steps if s["id"] == name)
+        steps.remove(one)
+        at = next(i for i, s in enumerate(steps) if s["id"] == other)
+        steps.insert(at + (way == "after"), one)
+    gone = set(p.get("off", ()))
+    out = []
+    for s in steps:
+        needs = set(s.pop("needs", ()))
+        needs |= {s.get("profile")} | set(s.get("features", ()))
+        if s["id"] in gone or needs & gone:
+            gone.add(s["id"])
+            continue
+        out.append(s)
+    return out, gone
+
+
+def build(name, steps):
+    from fission180.ai import ops  # noqa: F401  (every step kind registered)
+    from Fission180Tests.golden.builder import Builder
+
+    builder = Builder(App.newDocument(name))
+    builder.doc.UndoMode = 1
+    for one in steps:
+        special = one.get("run")
+        try:
+            if special is not None:
+                special(builder, one)
+            else:
+                builder.run(one)
+        except Exception as exc:
+            App.closeDocument(builder.doc.Name)
+            raise RuntimeError("step %s of %s: %s" % (one.get("id"), name, exc))
+    return builder
+
+
+def switch(b, part, was, now):
+    """Steps switched off and on, and dragged, from the values `was` to `now`."""
+    off, on = set(was.get("off", ())), set(now.get("off", ()))
+    for name in sorted(off - on):
+        b.run({"op": "unsuppress", "target": name})
+    before, after = list(was.get("moved", ())), list(now.get("moved", ()))
+    if before != after:
+        order = [s["id"] for s in part.steps(now) if s["id"] in b.objects]
+        dragged = {name for name, _way, _other in before}
+        for name, _way, _other in before[::-1]:  # (each back to where it was)
+            stayed = [o for o in order[: order.index(name)] if o not in dragged]
+            b.run({"op": "move", "target": name, "after": stayed[-1]})
+        for name, way, other in after:
+            b.run({"op": "move", "target": name, way: other})
+    for name in sorted(on - off):
+        b.run({"op": "suppress", "target": name})
+
+
+# -- looking -------------------------------------------------------------------------------------
+def _alive(obj):
+    try:
+        return obj is not None and bool(obj.Name)
+    except Exception:
+        return False
+
+
+def picks_of(obj):
+    """[(property, kind, type, centre, size)] of what `obj` picked, or (property, "lost", name)."""
+    from fission180 import curves, picks, refind
+
+    found = []
+    for prop in picks._link_props(obj):
+        for linked, sub in picks._picks(obj, prop):
+            short = curves._element(sub)
+            if sub.startswith("?") or not curves._exists(linked, short):
+                found.append((prop, "lost", short))
+                continue
+            kind = refind.kind_of(short)
+            element = linked.Shape.getElement(short)
+            shape, place = refind._shape_part(element, kind), refind._place_part(element, kind)
+            c = place.get("c", [])
+            found.append((prop, kind, shape.get("t", ""), c, place.get("s", 0.0), linked.Name,
+                          _lies(shape, c)))  # fmt: skip
+    return found
+
+
+def _lies(shape, c):
+    """The plane, line or circle an element lies on, whatever was cut off it: a sketch on a face
+    keeps the step it was drawn on when another is dragged between the two."""
+    d = shape.get("d")
+    if d is None:
+        return c
+    n = App.Vector(*d)
+    if n.x < -1e-9 or (abs(n.x) < 1e-9 and (n.y < -1e-9 or (abs(n.y) < 1e-9 and n.z < 0))):
+        n = n * -1.0 if shape["k"] == "Edge" else n
+    at_ = App.Vector(*c)
+    along = at_.dot(n)
+    if shape["k"] == "Face":
+        return [n.x, n.y, n.z, along]
+    if "r" in shape:
+        return [n.x, n.y, n.z, along, shape["r"]]
+    foot = at_ - n * along
+    return [n.x, n.y, n.z, foot.x, foot.y, foot.z]
+
+
+def _plane_of(obj):
+    """Where a sketch lies: its normal and how far out its plane is."""
+    if obj.TypeId != "Sketcher::SketchObject":
+        return None
+    n = obj.Placement.Rotation.multVec(App.Vector(0, 0, 1))
+    return [n.x, n.y, n.z, obj.Placement.Base.dot(n)]
+
+
+def _drawn_in(obj):
+    """The middles of what a sketch draws itself (sizes to projected edges move it)."""
+    if obj.TypeId != "Sketcher::SketchObject":
+        return None
+    return sorted([round(x, 3) + 0.0 for x in e.CenterOfMass] for e in obj.Shape.Edges)
+
+
+def look(b):
+    """What the design is now, in plain numbers: {"steps": {id: ...}, "bodies": {...}}."""
+    from fission180 import timeline_ops
+
+    steps = {}
+    for key, obj in b.objects.items():
+        if not _alive(obj):
+            continue
+        kind, said = timeline_ops.problem(obj)
+        off = timeline_ops.is_suppressed(obj)
+        shape = getattr(obj, "Shape", None)
+        solid = shape is not None and not shape.isNull() and bool(shape.Solids) and not off
+        steps[key] = {
+            "problem": kind,
+            "said": said,
+            "off": off,
+            "picks": [] if off else picks_of(obj),
+            "volume": shape.Volume if solid else None,
+            "plane": None if off else _plane_of(obj),
+            "drawn": None if off else _drawn_in(obj),
+            "on": [k for k, o in b.objects.items() if _alive(o) and o in obj.OutList
+                   and o is not getattr(obj, "BaseFeature", None)],
+        }
+    bodies = {}
+    for body in b.doc.Objects:
+        if body.TypeId != "PartDesign::Body" or body.Shape.isNull() or not body.Shape.Solids:
+            continue
+        shape = body.Shape
+        c = App.Vector(shape.CenterOfGravity)
+        bodies[body.Name] = (shape.Volume, shape.Area, [c.x, c.y, c.z], len(shape.Solids))
+    return {"steps": steps, "bodies": bodies}
+
+
+def _same(a, b, scale):
+    if a[:3] != b[:3] or len(a[3]) != len(b[3]):
+        return False
+    if a[5] != b[5] and len(a[6]) == len(b[6]):
+        return all(abs(x - y) <= TOL * scale for x, y in zip(a[6], b[6]))
+    near = all(abs(x - y) <= TOL * scale for x, y in zip(a[3], b[3]))
+    return near and abs(a[4] - b[4]) <= TOL * max(1.0, abs(b[4]))
+
+
+def _pick_text(pick):
+    if pick[1] == "lost":
+        return "lost %s" % pick[2]
+    where = ", ".join("%.4g" % (v + 0.0) for v in pick[3])
+    return "%s %s at (%s) size %.5g" % (pick[1], pick[2].split("Geom")[-1], where, pick[4])
+
+
+def _other_picks(got, want):
+    """(picks of `got` not in `want`, picks of `want` not in `got`)."""
+    scale = max([1.0] + [abs(v) for p in want for v in (p[3] if p[1] != "lost" else ())])
+    left, more = list(want), []
+    for pick in got:
+        hit = next((w for w in left if pick[1] != "lost" and w[1] != "lost" and _same(pick, w, scale)),
+                   None)  # fmt: skip
+        if hit is None:
+            more.append(pick)
+        else:
+            left.remove(hit)
+    return more, left
+
+
+def compare(got, want, off=()):
+    """[(kind, step, text)]: what is not as in the fresh part."""
+    bad = []
+    warned = False
+    for key, now in got["steps"].items():
+        fresh = want["steps"].get(key)
+        if fresh is None:
+            if key in off or now["off"]:
+                continue
+            if any(got["steps"][k]["problem"] for k in now["on"] if k in got["steps"]):
+                warned = True  # (the sketch it is made from says it)
+            elif not now["problem"]:
+                bad.append(("SILENT", key, "its pick is gone and it says nothing: %s"
+                            % "; ".join(_pick_text(p) for p in now["picks"][:3])))  # fmt: skip
+            else:
+                warned = True
+            continue
+        if now["off"]:
+            bad.append(("LOST", key, "it went off"))
+            continue
+        more, missing = _other_picks(now["picks"], fresh["picks"])
+        said = now["problem"] and not fresh["problem"]
+        if now["problem"] == "error" and not fresh["problem"]:
+            bad.append(("LOST", key, "red: %s" % now["said"][:150]))
+        elif more or missing:
+            text = "%s instead of %s" % (
+                "; ".join(_pick_text(p) for p in more[:3]) or "nothing",
+                "; ".join(_pick_text(p) for p in missing[:3]) or "nothing",
+            )
+            bad.append(("LOST" if said else "WRONG", key, text + (" (says: %s)" % now["said"][:120] if said else "")))
+        elif said:
+            warned = True
+        elif now["drawn"] is not None and _elsewhere(now["drawn"], fresh["drawn"]):
+            bad.append(("WRONG", key, "the sketch draws at %s instead of %s" % (
+                now["drawn"][:4], fresh["drawn"][:4])))  # fmt: skip
+        elif _other_plane(now["plane"], fresh["plane"]):
+            bad.append(("WRONG", key, "the sketch lies at %s instead of %s" % (
+                now["plane"], fresh["plane"])))  # fmt: skip
+    for key in want["steps"]:
+        if key not in got["steps"]:
+            bad.append(("LOST", key, "the step is not there"))
+    shape = _bodies(got["bodies"], want["bodies"])
+    if shape and not warned:  # (a step that lost its face and says so still cuts where it was)
+        first = _first_other(got, want)
+        if first:
+            shape += "; first other step: %s" % first
+        bad.append(("SHAPE", "", shape))
+    return bad
+
+
+def _elsewhere(a, b):
+    return len(a) != len(b) or any(
+        abs(x - y) > 3e-3 for one, two in zip(a, b) for x, y in zip(one, two)
+    )
+
+
+def _other_plane(a, b):
+    if a is None or b is None:
+        return a is not b
+    return any(abs(x - y) > TOL for x, y in zip(a, b))
+
+
+def _bodies(got, want):
+    if len(got) != len(want):
+        return "%d bodies, fresh %d" % (len(got), len(want))
+    left = list(want.values())
+    for one in got.values():
+        fit = min(left, key=lambda w: abs(w[0] - one[0]) + App.Vector(*w[2]).distanceToPoint(App.Vector(*one[2])))  # fmt: skip
+        left.remove(fit)
+        size = max(1.0, abs(fit[1]) ** 0.5)
+        if abs(one[0] - fit[0]) > 2e-5 * max(1.0, fit[0]) or abs(one[1] - fit[1]) > 2e-5 * fit[1]:
+            return "volume %.3f, fresh %.3f; area %.3f, fresh %.3f" % (one[0], fit[0], one[1], fit[1])
+        off = App.Vector(*fit[2]).distanceToPoint(App.Vector(*one[2]))
+        if off > 1e-4 * size:
+            return "its middle is %.4f mm off" % off
+        if one[3] != fit[3]:
+            return "%d solids, fresh %d" % (one[3], fit[3])
+    return ""
+
+
+def _first_other(got, want):
+    for key, fresh in want["steps"].items():
+        now = got["steps"].get(key)
+        if now is None or (now["volume"] is None) != (fresh["volume"] is None):
+            return key
+        if fresh["volume"] is not None:
+            if abs(now["volume"] - fresh["volume"]) > 2e-5 * max(1.0, fresh["volume"]):
+                return "%s (%.3f, fresh %.3f)" % (key, now["volume"], fresh["volume"])
+    return ""
+
+
+# -- editing -------------------------------------------------------------------------------------
+class Bench:
+    """One part: the design that is edited, and the fresh ones it is compared with."""
+
+    def __init__(self, part):
+        self.part = part
+        self.fresh = {}
+        self.b = None
+        self.p = None
+
+    def want(self, p):
+        key = json.dumps(p, sort_keys=True, default=list)
+        if key not in self.fresh:
+            steps, gone = standing(self.part, p)
+            b = build("Fresh", steps)
+            self.fresh[key] = (look(b), gone)
+            App.closeDocument(b.doc.Name)
+        return self.fresh[key]
+
+    def start(self, p):
+        self.close()
+        steps, _gone = standing(self.part, dict(p, off=(), moved=()))
+        self.b, self.p = build("Edited", steps), dict(p, off=(), moved=())
+        if p.get("off") or p.get("moved"):
+            self.edit(p, "start")
+
+    def close(self):
+        if self.b is not None:
+            App.closeDocument(self.b.doc.Name)
+            self.b = None
+
+    def edit(self, p, title):
+        """The values made `p`, as one undo step."""
+        from fission180 import timeline_ops
+
+        b, was = self.b, self.p
+        with timeline_ops.joined(b.doc, title):
+            names = [n for n in p if n not in ("off", "moved") and p[n] != was.get(n)]
+            done = set()
+            for name in names:
+                f = self.part.change[name]
+                if f not in done:
+                    done.add(f)
+                    f(b, p)
+            if names:
+                timeline_ops.recompute(b.doc)
+            switch(b, self.part, was, p)
+            if p.get("off") != was.get("off") or p.get("moved") != was.get("moved"):
+                timeline_ops.recompute(b.doc)
+        self.p = p
+
+    def compare(self, p):
+        want, gone = self.want(p)
+        return compare(look(self.b), want, gone)
+
+    def undo(self, redo=False):
+        """As the window does it (timeline_ui.after_undo)."""
+        from fission180 import picks, timeline_ops, undo_fast
+
+        doc = self.b.doc
+        (doc.redo if redo else doc.undo)()
+        stale = bool(undo_fast.touched(doc))
+        if (stale and not undo_fast.settle_without_rebuild(doc)) or picks.waiting(doc):
+            timeline_ops.recompute_kept(doc)
+        timeline_ops.remember_references(doc)
+
+
+class Count:
+    def __init__(self):
+        self.parts = self.edits = self.looks = 0
+        self.bad = {}  # (part, edit) -> {kinds}
+
+    def add(self, where, bad):
+        self.looks += 1
+        if bad:
+            self.bad.setdefault(where, set()).update(kind for kind, _s, _t in bad)
+
+    def of(self, kind):
+        return sum(kind in kinds for kinds in self.bad.values())
+
+
+SAY = [os.environ.get("FISSION180_HARD_SAY", "") == "1"]
+
+
+def _say(count, part, edit, moment, bad, since):
+    count.add((part, edit), bad)
+    if bad:
+        for kind, step, text in bad:
+            print("\nhard BAD %s/%s %s %s %s: %s" % (part, edit, moment, kind, step, text), flush=True)
+    elif SAY[0]:
+        print("\nhard ok %s/%s %s %.1f s" % (part, edit, moment, time.time() - since), flush=True)
+
+
+def there_and_back(part, count, only=(), undo=True):
+    """Every edit of the part by itself: made, undone, redone, and made back."""
+    bench = Bench(part)
+    base = dict(part.values)
+    try:
+        bench.start(base)
+        _say(count, part.name, "built", "built", bench.compare(base), time.time())
+    except Exception as exc:
+        print("\nhard BAD %s TEST: %s" % (part.name, exc), flush=True)
+        count.add((part.name, "built"), [("TEST", "", "")])
+        bench.close()
+        return
+    count.parts += 1
+    print("\nhard part %s" % part.name, flush=True)
+    for name, values in part.edits:
+        if only and name not in only:
+            continue
+        count.edits += 1
+        p, since = dict(base, **values), time.time()
+        ok = True
+        try:
+            bench.want(p)
+        except Exception as exc:
+            print("\nhard BAD %s/%s TEST: %s" % (part.name, name, exc), flush=True)
+            count.add((part.name, name), [("TEST", "", "")])
+            continue
+        try:
+            for moment, values_then, act in (
+                ("edited", p, lambda: bench.edit(p, name)),
+                ("undone", base, bench.undo),
+                ("redone", p, lambda: bench.undo(True)),
+                ("back", base, lambda: bench.edit(base, name + " back")),
+            ):
+                if not undo and moment in ("undone", "redone"):
+                    continue
+                since = time.time()
+                act()
+                bench.p = values_then
+                bad = bench.compare(values_then)
+                _say(count, part.name, name, moment, bad, since)
+                if bad:
+                    ok = False
+                    if moment != "edited":
+                        break
+        except Exception as exc:
+            traceback.print_exc()
+            _say(count, part.name, name, "edit", [("LOST", "", "%s: %s" % (type(exc).__name__, exc))], since)  # fmt: skip
+            ok = False
+        if not ok:
+            bench.start(base)  # (what went wrong is not carried into the next edit)
+    bench.close()
+
+
+def walk(part, count, length, seed):
+    """`length` random edits on top of each other, now and then undone, or saved and reopened."""
+    rnd = random.Random("%s %s" % (part.name, seed))
+    bench = Bench(part)
+    p = dict(part.values)
+    try:
+        bench.start(p)
+    except Exception as exc:
+        print("\nhard BAD %s TEST: %s" % (part.name, exc), flush=True)
+        count.add((part.name, "built"), [("TEST", "", "")])
+        bench.close()
+        return
+    count.parts += 1
+    for k in range(length):
+        name, values = rnd.choice(part.edits)
+        if all(p.get(n) == v for n, v in values.items()):
+            values = {n: part.values.get(n, ()) for n in values}  # (it is so already: back)
+            name += " back"
+        new = dict(p, **values)
+        where = "walk %s:%d %s" % (seed, k, name)
+        try:
+            bench.want(new)
+        except Exception:
+            continue  # (these values do not go together: nobody's fault)
+        count.edits += 1
+        since, was = time.time(), p
+        try:
+            if rnd.random() < 0.15:
+                bench.b.run({"op": "reopen"})
+                where += " (reopened)"
+            bench.edit(new, name)
+            p = new
+            bad = bench.compare(p)
+            _say(count, part.name, where, "edited", bad, since)
+            if not bad and rnd.random() < 0.3:
+                bench.undo()
+                bench.p = was
+                bad = bench.compare(was)
+                _say(count, part.name, where, "undone", bad, since)
+                if not bad:
+                    bench.undo(True)
+                    bench.p = p
+                    bad = bench.compare(p)
+                    _say(count, part.name, where, "redone", bad, since)
+        except Exception as exc:
+            traceback.print_exc()
+            bad = [("LOST", "", "%s: %s" % (type(exc).__name__, exc))]
+            _say(count, part.name, where, "edit", bad, since)
+        if bad:
+            print("\nhard at %s: %s" % (part.name, json.dumps(was, default=list)), flush=True)
+            p = dict(part.values)
+            bench.start(p)
+    bench.close()
+
+
+def _list(name):
+    return [n for n in os.environ.get(name, "").split(",") if n]
+
+
+def main():
+    from Fission180Tests.headless import hard_parts
+    from fission180 import picks
+
+    picks.install()
+    count, since = Count(), time.time()
+    names, edits = _list("FISSION180_HARD"), _list("FISSION180_HARD_EDITS")
+    walks = os.environ.get("FISSION180_HARD_WALK", "")
+    part, parts = (int(x) for x in os.environ.get("FISSION180_HARD_PART", "1/1").split("/"))
+    chosen = [q for q in hard_parts.PARTS if not names or q.name in names]
+    for one in itertools.islice(chosen, part - 1, None, parts):
+        if walks:
+            length, _colon, seeds = walks.partition(":")
+            for seed in (seeds or "1").split("+"):
+                walk(one, count, int(length), int(seed))
+        else:
+            there_and_back(one, count, edits, os.environ.get("FISSION180_HARD_UNDO", "1") == "1")
+        for doc in list(App.listDocuments()):
+            App.closeDocument(doc)
+    print("\nhard done parts %d edits %d looks %d %s in %.0f s" % (
+        count.parts, count.edits, count.looks,
+        " ".join("%s %d" % (k.lower(), count.of(k)) for k in KINDS), time.time() - since),
+        flush=True)  # fmt: skip

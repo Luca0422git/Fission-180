@@ -53,7 +53,7 @@ MARGIN = 2.0  # the nearest must be this much nearer than the next
 RADIUS = 2.0  # a radius up to this many times smaller or bigger
 SIZE = 5.0  # an area or a length up to this many times smaller or bigger
 OTHERS = 400  # alike elements remembered with an element at most (beyond: counted only)
-VERSION = 2
+VERSION = 3  # (3: the origins of 2026-12-23, lineage.py; those of an older record are not used)
 TOGETHER = "moved with the others like it"
 MADE = "made by the same sketch curves"
 SAME = "in the same place"  # (Found.why: the alike element at the same place, of the same size)
@@ -256,7 +256,7 @@ class Pool:
     def made_by(self, kind, rec):
         """The indices of the elements with `rec`'s origins (of its kind of curve or surface;
         beside a face without an origin: with the same kind of face there)."""
-        wanted = rec.get("m")
+        wanted = origins_of(rec)
         if not wanted or self.owner is None:
             return []
         index = self._by_origins.get(kind)
@@ -553,6 +553,36 @@ class Found:
         return "Found(%r, %r)" % (self.name, self.why)
 
 
+def origins_of(rec):
+    """The origins `rec` remembers, [] when it is from before they could be read rightly."""
+    return (rec.get("m") or []) if rec.get("v", 0) >= VERSION else []
+
+
+def strayed(pool, name, rec):
+    """True when the element called `name` has other origins than the one `rec` remembers: it lies
+    between other faces of the sketch, or is another face. FreeCAD follows an upright edge by the
+    corner of the sketch it stands on, and gives that corner's name to the end of the line that is
+    left when the corner is cut off: a round moved on to another edge without a word."""
+    from . import lineage
+
+    was, kind = origins_of(rec), kind_of(name)
+    if not was or rec.get("k") != kind:
+        return False
+    now = pool.origins(kind, int(name[len(kind) :]))
+    if len(now) != len(was) or "" in was or "" in now:
+        return False
+    return sorted(lineage.root(m) for m in was) != sorted(lineage.root(m) for m in now)
+
+
+def the_same(pool, name, rec):
+    """True when the element called `name` has the very origins `rec` remembers, all known, and no
+    other element has them."""
+    was, kind = origins_of(rec), kind_of(name)
+    if not was or "" in was or rec.get("mc") != 1:
+        return False
+    return pool.made_by(kind, rec) == [int(name[len(kind) :])]
+
+
 def another_now(pool, name, rec):
     """True when the element called `name` is not the one `rec` remembers but another: of
     another kind or size, facing another way, between other faces; one of those like it, where that one was all
@@ -562,6 +592,10 @@ def another_now(pool, name, rec):
     kind = kind_of(name)
     if not kind or rec.get("k") != kind or "c" not in rec:
         return False
+    if the_same(pool, name, rec):
+        return False
+    if strayed(pool, name, rec):
+        return True
     index = int(name[len(kind) :])
     here = pool.place_rec(kind, index)
     scale = _scale(pool.box() or rec.get("b"))
@@ -627,7 +661,7 @@ def _pieces_of(pool, kind, index, among):
 def pieces(pool, rec, name):
     """The names of all the pieces of the element that was `rec` and is called `name` now."""
     kind = rec.get("k") if rec else None
-    if not rec or not rec.get("m") or getattr(pool, "owner", None) is None:
+    if not rec or not origins_of(rec) or getattr(pool, "owner", None) is None:
         return []
     index = int(name[len(kind) :])
     found = pool.made_by(kind, rec)
@@ -637,7 +671,7 @@ def pieces(pool, rec, name):
 def _by_origin(pool, kind, rec, taken, scale):
     """Found for the element made by the same sketch curves, or None (not known by them, or one
     of several that were alike before: told by place and size)."""
-    if not rec.get("m") or getattr(pool, "owner", None) is None:
+    if not origins_of(rec) or getattr(pool, "owner", None) is None:
         return None
     found = [i for i in pool.made_by(kind, rec) if "%s%d" % (kind, i) not in taken]
     if not found or (len(found) > 1 and rec.get("mc") != 1):

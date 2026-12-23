@@ -354,47 +354,85 @@ def _shape_at(shape, placement):
 def _pass_through_failures(doc):
     """Fusion: a step in error adds nothing, and the steps after it still build on
     what came before it. FreeCAD keeps a failed step's old shape (the 3D view would
-    still show it) and skips everything after it. So a failed step passes its base
-    shape through, and the steps after it are computed again on that."""
+    still show it) and skips everything after it, in the other bodies too. So a failed
+    step passes its base shape through, and what was skipped (the steps, and the sketches
+    and planes between them) is computed again on that."""
+    every = bodies(doc)
+    for _round in range(len(every) + 1):  # (a body that uses another one waits for it)
+        waiting = False
+        for body in every:
+            waiting = _pass_through_body(body) or waiting
+        if not waiting:
+            break
+
+
+def _skipped(obj):
+    """FreeCAD left it out of the recompute: something it depends on failed."""
+    state = list(obj.State)
+    return "Touched" in state and not ("Invalid" in state or "Error" in state)
+
+
+def _pass_through_body(body):
+    """The steps of one body: True when some still wait for another body."""
     import Part
 
-    for body in bodies(doc):
-        failed = False
-        for obj in body.Group:
-            if not _is_solid_step(obj) or is_suppressed(obj):
-                continue
-            state = list(obj.State)
-            if "Invalid" in state or "Error" in state:
-                base = getattr(obj, "BaseFeature", None)
-                try:
-                    if base is not None and not base.Shape.isNull():
-                        obj.Shape = _shape_at(base.Shape, obj.Placement)
-                    else:
-                        obj.Shape = Part.Shape()
-                except Exception:
-                    pass
-                failed = True
-            elif failed:  # FreeCAD skipped it: build it again on the passed-through shape
-                try:
-                    obj.touch()
-                    obj.recompute()
-                except Exception:
-                    pass
-                if "Invalid" in list(obj.State):
-                    base = getattr(obj, "BaseFeature", None)
-                    try:
-                        passed = _shape_at(base.Shape, obj.Placement) if base else Part.Shape()
-                        obj.Shape = passed
-                    except Exception:
-                        pass
-        if failed:
+    from . import picks
+
+    failed, waiting, again = False, False, set()
+
+    def compute(obj):
+        again.add(obj)
+        try:
+            obj.touch()
+            obj.recompute()
+        except Exception:
+            pass
+        return "Invalid" not in list(obj.State)
+
+    group = list(body.Group)
+    for obj in group:
+        if is_suppressed(obj):
+            continue
+        skipped = _skipped(obj)
+        if skipped and any(o not in group and o is not body and _skipped(o) for o in obj.OutList):
+            waiting = True
+            continue
+        if not _is_solid_step(obj):
+            if skipped or (failed and any(o in again for o in obj.OutList)):
+                compute(obj)
+            continue
+        state = list(obj.State)
+        if "Invalid" in state or "Error" in state:
+            base = getattr(obj, "BaseFeature", None)
+            again.add(obj)
             try:
-                body.recompute()
+                if base is not None and not base.Shape.isNull():
+                    obj.Shape = _shape_at(base.Shape, obj.Placement)
+                else:
+                    obj.Shape = Part.Shape()
             except Exception:
                 pass
-            from . import flatpattern
+            picks.passed_through(obj)
+            failed = True
+        elif failed or skipped:  # FreeCAD skipped it: built again on the passed-through shape
+            if not compute(obj):
+                base = getattr(obj, "BaseFeature", None)
+                try:
+                    passed = _shape_at(base.Shape, obj.Placement) if base else Part.Shape()
+                    obj.Shape = passed
+                except Exception:
+                    pass
+                picks.passed_through(obj)
+            failed = True
+    if failed:
+        try:
+            body.recompute()
+        except Exception:
+            pass
+        from . import flatpattern
 
-            flatpattern.follow(body)  # (FreeCAD leaves it as it was before the failure)
+        flatpattern.follow(body)  # (FreeCAD leaves it as it was before the failure)
+    return waiting
 
 
 def _clear_empty_bodies(doc):

@@ -138,7 +138,7 @@ def take_pieces(obj, records):
     pool = refind.pool_of(linked.Shape, linked)
     more = []
     for name, rec in zip(names, records):
-        if not (rec and rec.get("m") and rec.get("mc")) or not name.startswith(rec["k"]):
+        if not (rec and refind.origins_of(rec) and rec.get("mc")) or not name.startswith(rec["k"]):
             continue
         if pool.origins(rec["k"], int(name[len(rec["k"]) :])) != rec["m"]:
             continue  # (another element by now)

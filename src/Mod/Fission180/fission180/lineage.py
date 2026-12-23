@@ -8,14 +8,21 @@ made it mostly does. An edge is then what lies between two such faces, however f
 however much it grew: the way Fusion keeps a fillet on "its" edge. refind.py asks for it before it
 compares places and sizes.
 
-Only what can be told without doubt has an origin: a face whose history ends at a sketch's curve.
-A face from an import, one whose name was mixed up: "" (looked for by place and size, as
-always). No GUI code.
+More ways to an origin, since FreeCAD's names do not lead back to it:
+  * a flat side of a revolve ("the end of the hub") has a name made of whichever corners it has; its
+    curve is the line of the sketch that turns into it (_revolved);
+  * a corner of the sketch is told by the curves that meet in it (_corner);
+  * a step that keeps no names (Press Pull, Delete Face, Split...) numbers its faces anew. A face of
+    it is the face of the step before it that lies on the same surface there (carried.py), and so on
+    back to the sketch, or to an imported body: "ImportedShape.f12", its twelfth face.
+
+Only what can be told without doubt has an origin. A face whose name was mixed up, one a sweep or a
+loft made: "" (looked for by place and size, as always). No GUI code.
 """
 
 import re
 
-_CURVE = re.compile(r"^g(\d+);SKT$")
+_CURVE = re.compile(r"^g(\d+)(v[12])?;SKT$")
 _CODE = re.compile(r"^#([0-9a-f]+)(?::([0-9a-f]+))?$")
 _TAG = re.compile(r";:H(-?)([0-9a-f]*)(?::([0-9a-f]+))?,([A-Z])$")
 # "": taken over as it was; ;:M;CUT: trimmed; ;_2 a pattern's second copy
@@ -23,6 +30,8 @@ _SAME = re.compile(r"^(;:M\d*;[A-Z0-9]+)?(;_\d+)?$")
 _COPY = re.compile(r";_(\d+)$")
 # ;:G;XTR the side of an extrude, ;:G0;XTR its end, ;FAC its start, ;:U;XTR an edge of its end...
 _MADE = re.compile(r"^;(?::([A-Z]\d*)(?:#[0-9a-f]+)?;)?([A-Z0-9]+)")
+_ANEW = re.compile(r"^(Face|Edge|Vertex)\d+")  # numbered anew: a step that keeps no names
+_FLAT = ";:L;RVL"  # a revolve's flat side, called after its corners
 LONGEST = 400  # steps back at most
 
 
@@ -49,6 +58,16 @@ _tails = {}  # document name -> Tails, while it recomputes
 def recomputed(doc_name):
     """The recompute is over (picks.py): the next one reads the names again."""
     _tails.pop(doc_name, None)
+
+
+def forget(doc_name):
+    """The design is closed (picks.py)."""
+    from . import carried
+
+    carried.forget(doc_name)
+    for kept in (_turned, _corners):
+        for key in [key for key in kept if key[0] == doc_name]:
+            del kept[key]
 
 
 def history(shape, name, tails=None):
@@ -79,12 +98,11 @@ def history(shape, name, tails=None):
                 _keep(known, seen, steps, tail[1], reads + tail[2])
                 return steps, tail[1]
             seen[text] = (len(steps), reads)
-            data = hasher.getID(int(code.group(1), 16), int(code.group(2) or "0", 16))
-            if data is None or data.IsHashed or data.IsBinary:
+            data, text = _read(hasher, int(code.group(1), 16), int(code.group(2) or "0", 16))
+            if data is None:
                 return [], ""
             if tails is not None:
                 tails.held.append(data)
-            text = data.Data
             continue
         tag = _TAG.search(text)
         if tag is None:
@@ -104,6 +122,27 @@ def history(shape, name, tails=None):
     return [], ""
 
 
+def _read(hasher, number, index):
+    """(FreeCAD's StringID, the text) of a code; (None, "") when it cannot be read. The number after
+    the colon stands where the text has a place for it, and nowhere else: "#1e:a" is "#19:a;:H5,V"
+    where "#1e" is "#19:;:H5,V", but "#c;:H5,V" where it is "#c;:H5,V". StringID.Data writes "10"
+    behind either, and "#19:10" and "#c10" are other names altogether: from the eleventh curve of a
+    sketch on, and for all that came from a corner, the history was lost or another one's, and
+    could go round in circles (2026-12-23)."""
+    plain = hasher.getID(number, 0)
+    if plain is None or plain.IsHashed or plain.IsBinary:
+        return None, ""
+    text = plain.Data
+    if not index:
+        return plain, text
+    first, semi, rest = text.partition(";")
+    if first.endswith(":"):
+        return plain, "%s%x%s%s" % (first, index, semi, rest)
+    if first.startswith("#") or first[-1:].isdigit():
+        return plain, text
+    return plain, "%s%d%s%s" % (first, index, semi, rest)
+
+
 def _keep(known, seen, steps, began, reads):
     for code, (before, read) in seen.items():
         known[code] = (steps[before:], began, reads - read)
@@ -114,10 +153,65 @@ def origin(owner, name, sketches):
     sketches (sketches_of)."""
     doc = owner.Document
     tails = _tails.setdefault(doc.Name, Tails()) if doc.Recomputing else None
-    steps, curve = history(owner.Shape, name, tails)
-    found = _CURVE.match(curve)
+    steps, began = history(owner.Shape, name, tails)
+    if not began:
+        steps, began = [], name  # (a shape without names: its own numbers)
+    if _ANEW.match(began):
+        from . import carried
+
+        return _after(carried.origin(owner, name, steps, began, sketches), steps)
+    flat = next((i for i, (_tag, did, _kind) in enumerate(steps) if did.startswith(_FLAT)), None)
+    if flat:
+        return _after(_revolved(doc, steps[flat - 1][0], (tuple(steps[flat:]), began)), steps[:flat])
+    found = _CURVE.match(began)
     sketch = sketches.get(steps[-1][0]) if steps else None
     if found is None or sketch is None:
+        return ""
+    curve = found.group(1)
+    if found.group(2):  # (a round on an upright edge: made from a corner of the sketch)
+        curve = _corner(doc.getObject(sketch), int(curve), int(found.group(2)[1]))
+        if not curve:
+            return ""
+    return _after("%s.g%s" % (sketch, curve), steps)
+
+
+_corners = {}  # (document, sketch) -> (its shape, {(curve, 1 start | 2 end): the curves there})
+
+
+def _corner(sketch, curve, end):
+    """ "2&3": the curves that meet where curve 2 ends. FreeCAD calls that corner after one of them
+    and keeps the name when the other goes: with the corner cut off the outline, the edge that stood
+    on it was silently the one at the near end of the cut."""
+    key = (sketch.Document.Name, sketch.Name)
+    kept = _corners.get(key)
+    if kept is None or not kept[0].isSame(sketch.Shape):
+        ends = []
+        for i, geo in enumerate(sketch.Geometry):
+            if not sketch.getConstruction(i) and hasattr(geo, "StartPoint"):
+                number = sketch.getGeometryId(i)
+                ends += [(number, 1, geo.StartPoint), (number, 2, geo.EndPoint)]
+        places = {}
+        for number, _which, point in ends:
+            places.setdefault(_spot(point), set()).add(number)
+        kept = _corners[key] = (
+            sketch.Shape,
+            {(n, w): "&".join(str(k) for k in sorted(places[_spot(p)])) for n, w, p in ends},
+        )
+    return kept[1].get((curve, end), "")
+
+
+def _spot(point):
+    return tuple(round(v, 5) + 0.0 for v in point)
+
+
+def root(origin):
+    """What an origin began with ("Sketch1.g4" of "Sketch1.g4/GXTR/GTHK")."""
+    return origin.split("/", 1)[0]
+
+
+def _after(began, steps):
+    """The origin of what `began` was, after `steps` (newest first), or ""."""
+    if not began:
         return ""
     made = []
     for i, (_tag, did, kind) in enumerate(steps):
@@ -133,7 +227,76 @@ def origin(owner, name, sketches):
         if op is None:
             return ""
         made.append((op.group(1) or "") + op.group(2))
-    return "/".join(["%s.g%s" % (sketch, found.group(1))] + made[::-1])
+    return "/".join([began] + made[::-1])
+
+
+_turned = {}  # (document, revolve) -> (the shape read, {the end of a flat side's name: origin})
+
+
+def _revolved(doc, number, key):
+    """The origin of a revolve's flat side: the line of the sketch that sweeps over it."""
+    from . import carried
+
+    revolve = carried._by_number(doc, number)
+    if revolve is None or not hasattr(revolve, "AddSubShape"):
+        return ""
+    shape = revolve.AddSubShape
+    kept = _turned.get((doc.Name, revolve.Name))
+    if kept is None or not kept[0].isSame(shape):
+        try:
+            sides = _flat_sides(revolve, shape)
+        except Exception:
+            sides = {}
+        kept = _turned[(doc.Name, revolve.Name)] = (shape, sides)
+    return kept[1].get(key, "")
+
+
+def _flat_sides(revolve, shape):
+    profile = revolve.Profile
+    sketch = profile[0] if isinstance(profile, tuple) else profile
+    if sketch is None or sketch.TypeId != "Sketcher::SketchObject":
+        return {}
+    at, along = revolve.Base, revolve.Axis
+    into = sketch.Placement
+
+    def seen(point):
+        """(how far along the axis, how far from it)"""
+        d = point - at
+        z = d.dot(along)
+        return z, (d - along * z).Length
+
+    lines = []
+    for i, geo in enumerate(sketch.Geometry):
+        if geo.TypeId != "Part::GeomLineSegment" or sketch.getConstruction(i):
+            continue
+        (z1, r1), (z2, r2) = seen(into.multVec(geo.StartPoint)), seen(into.multVec(geo.EndPoint))
+        if abs(z1 - z2) < 1e-6:
+            lines.append((z1, min(r1, r2), max(r1, r2), sketch.getGeometryId(i)))
+    sides, doubled = {}, set()
+    for i, face in enumerate(shape.Faces, start=1):
+        if face.Surface.TypeId != "Part::GeomPlane":
+            continue
+        steps, began = history(shape, "Face%d" % i)
+        flat = next((k for k, s in enumerate(steps) if s[1].startswith(_FLAT)), None)
+        if flat is None:
+            continue
+        key = (tuple(steps[flat:]), began)
+        spots = [seen(revolve.Placement.multVec(v.Point)) for v in face.Vertexes]
+        z, near, far = spots[0][0], min(r for _z, r in spots), max(r for _z, r in spots)
+        if any(abs(one[0] - z) > 1e-6 for one in spots):
+            continue  # (the end of a part turn: not made by one line)
+        if len(face.Wires) == 1 and len(face.Edges) == 1:
+            near = 0.0  # (a whole disc: its rim only)
+        fits = [
+            number
+            for z1, r1, r2, number in lines
+            if abs(z1 - z) < 1e-6 and abs(r2 - far) < 1e-6 and abs(r1 - near) < 1e-6
+        ]
+        if key in sides:
+            doubled.add(key)
+        elif len(fits) == 1:
+            sides[key] = "%s.g%d/GRVL" % (sketch.Name, fits[0])
+    return {key: made for key, made in sides.items() if key not in doubled}
 
 
 def sketches_of(doc):
