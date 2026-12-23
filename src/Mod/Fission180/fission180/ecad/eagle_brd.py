@@ -228,23 +228,24 @@ class Source:
             layers = place.expand_layers(pad.layers, self._copper())
             spots += [(pad, layers, shape) for shape in items.pad_shapes(pad, matrix)]
         todo = [(g, items.graphic_shapes(g)) for g in drawings]
-        groups = []  # what hangs together, piece by piece: [nets, [(graphic, shapes)]]
+        groups = []  # what hangs together, piece by piece: [{(net, number of the pad)}, [(graphic, shapes)]]
         for graphic, shapes in todo:
-            nets = {pad.net for pad, layers, spot in spots if graphic.layer in layers and any(geom.touches(spot, s) for s in shapes)}
-            mine, rest = [nets, [(graphic, shapes)]], []
+            pads = [pad for pad, layers, spot in spots if graphic.layer in layers and any(geom.touches(spot, s) for s in shapes)]
+            mine, rest = [{(pad.net, pad.number) for pad in pads}, [(graphic, shapes)]], []
             for other in groups:
                 if any(g.layer == graphic.layer and any(geom.touches(a, b) for a in ss for b in shapes) for g, ss in other[1]):
                     mine = [mine[0] | other[0], other[1] + mine[1]]
                 else:
                     rest.append(other)
             groups = rest + [mine]
-        for nets, many in groups:
-            nets.discard("")
+        for pads, many in groups:
+            nets = {net for net, _number in pads if net}
             if len(nets) == 1:
                 for graphic, _shapes in many:
                     graphic.net = next(iter(nets))
             elif len(nets) > 1:
                 self.counts["packages whose copper joins two nets"] += 1
+                one.net_ties.append(", ".join(sorted(number for _net, number in pads if number)))
 
     def _texts(self, node, one, key, turn):
         """Every text gets the place and the turn it has in EAGLE; a moved one is an <attribute> of the element."""
@@ -457,7 +458,7 @@ class Source:
         if counts["vias"]:
             report.say("%s drawn square or octagonal in EAGLE: ours are round, of the same width." % number_of(counts.pop("vias"), "via is", "vias are"))
         if counts["packages whose copper joins two nets"]:
-            report.say("%s copper that touches pads of two nets (a jumper that is closed on the board): the rule check will show it as a short."
+            report.say("%s copper that touches pads of two nets (a jumper that is closed on the board, an antenna): they are kept as net ties."
                        % number_of(counts.pop("packages whose copper joins two nets"), "part has", "parts have"))
         counts.pop("variants", 0)
         say_counts(self.shelf.counts, report)
