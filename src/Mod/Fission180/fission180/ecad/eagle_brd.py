@@ -61,6 +61,8 @@ class Source:
         for plain_part in node.all("plain"):
             for one in plain_part:
                 self._plain(one)
+        self._edge_once()
+        self._thin_pads()
         out.layers = self.layers.made()
         self._stack()
         rules = self._rules()
@@ -177,6 +179,41 @@ class Source:
             one.outline = [polygon]
             self.out.zones.append(one)
 
+    def _edge_once(self):
+        """Lines of the board's edge that are drawn twice in one place (often once in a part's package too) are kept once: an
+        edge whose ends meet more than one other is no closed one."""
+        def key(one, matrix=(1, 0, 0, 1, 0, 0)):
+            spots = [place.apply(matrix, *spot) for spot in one.points]
+            return one.kind, tuple(sorted((round(x / 2000), round(y / 2000)) for x, y in spots))
+
+        seen, kept = set(), []
+        for part in self.out.footprints:
+            matrix = place.footprint_matrix(part)
+            seen |= {key(one, matrix) for one in part.graphics if one.layer == "Edge.Cuts" and one.kind in ("line", "arc")}
+        for one in self.out.graphics:
+            if one.layer == "Edge.Cuts" and one.kind in ("line", "arc"):
+                this = key(one)
+                if this in seen:
+                    self.counts["edges twice"] += 1
+                    continue
+                seen.add(this)
+            kept.append(one)
+        self.out.graphics = kept
+
+    def _thin_pads(self):
+        """Pads that are thinner than the line of their net's pour: EAGLE joins them with spokes of the pour's line, wider
+        than the pad. Ours are never wider than the pad and never thinner than the line: such a pad is joined whole."""
+        lines = {}
+        for zone in self.out.zones:
+            if zone.net and zone.connect == "thermal":
+                for layer in zone.layers:
+                    lines[zone.net, layer] = max(zone.min_width, lines.get((zone.net, layer), 0))
+        for part in self.out.footprints:
+            for pad in part.pads:
+                if pad.zone_connect < 0 and pad.kind == "smd" and any(min(pad.width, pad.height) < lines.get((pad.net, one), 0) for one in pad.layers):
+                    pad.zone_connect = 2
+                    self.counts["thin pads"] += 1
+
     def _cutout(self, ring, width, layer):
         polygons = poly.clean([ring], "nonzero") if len(ring) > 2 else []
         for polygon in poly.offset(polygons, width // 2, draw.ERROR) if polygons else []:
@@ -286,12 +323,15 @@ class Source:
                 if name.upper() in ("NAME", "VALUE"):
                     field.hidden = True
                 continue
-            if name.upper() in taken:
-                self.counts["texts shown twice"] += 1
-                continue
-            taken.add(name.upper())
             own = turn_of(text)
             angle, style = draw.stand(draw.style_of(text), own)
+            if name.upper() in taken:  # (shown a second time: a text of the part's that says the same)
+                words = "${%s}" % {"NAME": "REFERENCE"}.get(name.upper(), name.upper() if name.upper() == "VALUE" else name)
+                more = model.Graphic("text", layer=self.layers.name(int(text.number("layer"))), text=words)
+                put(more, angle, style, self.frame(text.point()), own.spin)
+                one.graphics.append(more)
+                continue
+            taken.add(name.upper())
             put(field, angle, style, self.frame(text.point()), own.spin)
             field.layer, field.hidden = self.layers.name(int(text.number("layer"))), False
             field.show_name = text.get("display") in ("name", "both")
