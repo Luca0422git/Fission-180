@@ -204,7 +204,8 @@ METHODS = [
          of=(FLAT,)),
     Word(RAISE, "sweep", "path:path", SOLID,
          "Pushed along a path; it is stood across the start of the path by itself", of=(FLAT,)),
-    Word(FLATS, "offset", "distance:length", FLAT, "Bigger all round (+) or smaller (-)", of=(FLAT,)),
+    Word(FLATS, "offset", "distance:length, round:truth=False", FLAT,
+         "Bigger all round (+) or smaller (-). round: new corners become arcs", of=(FLAT,)),
     Word(PATHS, "thicken", "width:size", FLAT, "A flat strip of this width along a flat path, with round ends",
          of=(PATH,)),
     # place and repeat

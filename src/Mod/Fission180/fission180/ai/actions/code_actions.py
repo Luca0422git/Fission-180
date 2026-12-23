@@ -103,6 +103,22 @@ def _options(ctx, args, step, now):
     return options
 
 
+def _program(args, now):
+    """(the program asked for, what could not be read of an OpenSCAD file)."""
+    from ... import code_programs
+
+    try:
+        if args.get("saved"):
+            return code_programs.load(args["saved"]), ""
+        if args.get("scad"):
+            text, found = code_programs.from_scad(args["scad"])
+            rows = code_programs.told(found)
+            return text, " Of the OpenSCAD file: %s." % ("; ".join(rows[:30]) if rows else "everything was read")
+    except code_programs.ProgramError as exc:
+        raise UserError("Not done: %s Nothing was changed." % exc)
+    return args.get("code", now), ""
+
+
 def _looks_at(records):
     if not records:
         return ""
@@ -112,12 +128,12 @@ def _looks_at(records):
 
 @action("code_part")
 def code_part(ctx, args):
-    from ... import bodies, code_run, code_step, components, timeline_ops
+    from ... import bodies, code_programs, code_run, code_step, components, timeline_ops
 
     doc = ctx.need_doc(create=True)
     step = _step(ctx, args["step"]) if args.get("step") else None
     now = code_step.read(step) if step is not None else {"code": "", "values": {}, "formulas": {}}
-    text = args.get("code", now["code"])
+    text, read = _program(args, now["code"])
     given = dict(args.get("values") or {})
 
     # a first run tells which values there are; a second one has the values given
@@ -128,7 +144,7 @@ def code_part(ctx, args):
     formulas = dict(now["formulas"])
     if given:
         if result.shape is None and not result.params:
-            raise UserError(_mistake(text, result))
+            raise UserError(_mistake(text, result) + read)
         try:
             typed, tied = code_step.typed_values(doc, result.params, given)
         except code_step.CodeStepError as exc:
@@ -140,14 +156,14 @@ def code_part(ctx, args):
         result = code_run.run(text, values, design=code_step.view(
             doc, step, options, components.active_component(doc)))
     if result.shape is None:
-        raise UserError(_mistake(text, result))
+        raise UserError(_mistake(text, result) + (read and read + " The program it became:\n" + text[:6000]))
     asked = {one["name"] for one in result.params}
     unasked = sorted(set(given) - asked)
     values = {name: value for name, value in values.items() if name in asked}
     formulas = {name: value for name, value in formulas.items() if name in asked}
     if args.get("check"):
-        return bridge_core.result("The program works: %s.%s%s Nothing was made or changed (check)." % (
-            _facts(result.shape), _values(result.params, formulas), _printed(result)))
+        return bridge_core.result("The program works: %s.%s%s Nothing was made or changed (check).%s" % (
+            _facts(result.shape), _values(result.params, formulas), _printed(result), read))
 
     operation = options.get("operation", now.get("operation"))
     if operation in ("cut", "intersect") and step is None and not bodies.solid_bodies(doc):
@@ -181,6 +197,12 @@ def code_part(ctx, args):
     text = "Done: %s. Its id is '%s'. The program's part: %s." % (
         ctx.title, made.Name, _facts(result.shape))
     text += _values(result.params, formulas) + _looks_at(result.seen) + _printed(result)
+    text += read
+    if args.get("save_as"):
+        try:
+            text += " Saved as %s among the person's programs." % code_programs.save(args["save_as"], made.Code)
+        except code_programs.ProgramError as exc:
+            text += " It was not saved: %s" % exc
     if unasked:
         text += " With these values the program did not ask for %s." % ", ".join(unasked)
     if result.params and step is None:

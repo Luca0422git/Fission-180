@@ -665,13 +665,13 @@ class Shapes(Parts):
                             "shape.")
         return made
 
-    def m_offset(self, flat, distance):
+    def m_offset(self, flat, distance, round):  # noqa: A002
         if abs(distance) < 1e-7:
             return flat
         faces = []
         for face in flat.whole().Faces:
             try:
-                made = face.makeOffset2D(distance, 2, False, False, False)
+                made = face.makeOffset2D(distance, 0 if round else 2, False, False, False)
                 if not made.Faces or made.Area < 1e-9 or not made.isValid():
                     raise ValueError()
             except Exception:

@@ -7,11 +7,12 @@ runs in a process of its own (code_run.Job) and nothing waits for it: the part i
 a mistake is said with its line. OK runs what is there now, with a progress window that Esc or Cancel stops."""
 
 import html
+import os
 
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import bodies_row_ui, code_design, code_examples, code_run, code_step, code_words, commands, components
+from . import bodies_row_ui, code_design, code_examples, code_programs, code_run, code_step, code_words, commands, components
 from . import design_units, log, preview, primitive_bodies, primitives, ui_icon_path, warn
 from .code_editor import Editor
 from .compat import QtCore, QtWidgets
@@ -78,7 +79,7 @@ class CodePanel(Panel):
         self.row_key = None
         self.dirty = False
         self._quiet = False
-        self.window = self.words = self.observer = None
+        self.window = self.words = self.missing = self.observer = None
         self._build_form(text)
         if feature is not None:
             try:
@@ -100,15 +101,27 @@ class CodePanel(Panel):
         form = self.layout
         self.examples = QtWidgets.QComboBox()
         self.examples.setObjectName("Fission180Code_examples")
-        self.examples.addItem(FIRST)
-        for title, what, _text in code_examples.EXAMPLES:
-            self.examples.addItem(title)
-            self.examples.setItemData(self.examples.count() - 1, what, QtCore.Qt.ToolTipRole)
-        if _LAST["dropped"]:
-            self.examples.addItem(DROPPED)
+        self._fill_examples()
         self.examples.setToolTip("Puts another program in the box. Ctrl+Z in the box brings yours back.")
         self.examples.activated.connect(self._example)
-        form.addRow(self.examples)
+        self.files = QtWidgets.QToolButton()
+        self.files.setObjectName("Fission180Code_files")
+        self.files.setText("Programs")
+        self.files.setToolTip("Save this program under a name, delete one of yours; import and export as a text file; read an "
+                              "OpenSCAD file")
+        self.files.setPopupMode(QtWidgets.QToolButton.InstantPopup)
+        menu = QtWidgets.QMenu(self.files)
+        for title, how in (("Save as...", self._save_as), ("Delete One of Yours...", self._delete_own), (None, None),
+                           ("Import (also OpenSCAD)...", self._import), ("Export as a Text File...", self._export)):
+            if title is None:
+                menu.addSeparator()
+            else:
+                menu.addAction(title).triggered.connect(how)
+        self.files.setMenu(menu)
+        row = QtWidgets.QHBoxLayout()
+        row.addWidget(self.examples, 1)
+        row.addWidget(self.files)
+        form.addRow(row)
         self.editor = Editor(text)
         self.editor.textChanged.connect(self._typed)
         self.editor.left.connect(self._leave_editor)
@@ -173,17 +186,123 @@ class CodePanel(Panel):
         self.finish_layout()
         self._show_overridden()
 
+    def _fill_examples(self):
+        """The person's own programs first, then the examples; each row knows which it is."""
+        self.examples.clear()
+        self.examples.addItem(FIRST)
+        for name in code_programs.names():
+            self.examples.addItem(name, "own")
+            self.examples.setItemData(self.examples.count() - 1, "Your own program", QtCore.Qt.ToolTipRole)
+        if self.examples.count() > 1:
+            self.examples.insertSeparator(self.examples.count())
+        for title, what, _text in code_examples.EXAMPLES:
+            self.examples.addItem(title, "example")
+            self.examples.setItemData(self.examples.count() - 1, what, QtCore.Qt.ToolTipRole)
+        if _LAST["dropped"]:
+            self.examples.addItem(DROPPED, "dropped")
+
     @safe
     def _example(self, index):
-        title = self.examples.itemText(index)
+        title, kind = self.examples.itemText(index), self.examples.itemData(index)
         self.examples.setCurrentIndex(0)
-        if title == FIRST:
+        if not kind:
             return
-        text = _LAST["dropped"] if title == DROPPED else code_examples.text_of(title)
+        if kind == "own":
+            try:
+                text = code_programs.load(title)
+            except code_programs.ProgramError as exc:
+                self._say(str(exc))
+                self._fill_examples()
+                return
+        else:
+            text = _LAST["dropped"] if kind == "dropped" else code_examples.text_of(title)
+        self._start_with(text)
+
+    def _start_with(self, text):
+        """Another program in the box, with its own values."""
         self.values, self.formulas, self.formula_errors = {}, {}, {}
         self.row_key = None
         self.editor.replace_all(text)
         self._run()
+
+    # -- the person's own programs --
+    def _say(self, text):
+        QtWidgets.QMessageBox.information(Gui.getMainWindow(), "Code", text)
+
+    def _tried(self, how, *args):
+        """Does it, or says why not. None when it could not be done."""
+        try:
+            return how(*args)
+        except code_programs.ProgramError as exc:
+            self._say(str(exc))
+            return None
+
+    @safe
+    def _save_as(self, *_):
+        name, good = QtWidgets.QInputDialog.getText(Gui.getMainWindow(), "Save Program", "Name:")
+        if not good or self._closed:
+            return
+        name = self._tried(code_programs.checked, name)
+        if name is None or name in code_programs.names() and not self._sure(
+                "There is a program of yours called %s already. Replace it?" % name):
+            return
+        self.save_as(name)
+
+    @staticmethod
+    def _sure(question):
+        yes, no = QtWidgets.QMessageBox.Yes, QtWidgets.QMessageBox.No
+        return QtWidgets.QMessageBox.question(Gui.getMainWindow(), "Code", question, yes | no, no) == yes
+
+    def save_as(self, name):
+        if self._tried(code_programs.save, name, self.editor.toPlainText()) is not None:
+            self._fill_examples()
+            self.info.setText("Saved as %s. It is in the list \"Start from\" now." % name)
+
+    @safe
+    def _delete_own(self, *_):
+        own = code_programs.names()
+        if not own:
+            self._say("There is no program of yours yet. Save as... keeps the one in the box under a name.")
+            return
+        name, good = QtWidgets.QInputDialog.getItem(Gui.getMainWindow(), "Delete Program", "Delete for good:", own, 0, False)
+        if good and not self._closed:
+            self._tried(code_programs.remove, name)
+            self._fill_examples()
+
+    @safe
+    def _import(self, *_):
+        path, _kind = QtWidgets.QFileDialog.getOpenFileName(
+            Gui.getMainWindow(), "Import a Program", "",
+            "Programs (*%s *.scad *.txt);;OpenSCAD (*.scad);;All files (*)" % code_programs.SUFFIX)
+        if path and not self._closed:
+            self.import_file(path)
+
+    def import_file(self, path):
+        found = self._tried(code_programs.read, path)
+        if found is None:
+            return
+        text, translation = found
+        self._start_with(text)
+        rows = code_programs.told(translation) if translation is not None else []
+        if self.missing is not None:
+            self.missing.close()
+            self.missing = None
+        if rows:
+            self.missing = _Missing(translation)
+            self.missing.show()
+
+    @safe
+    def _export(self, *_):
+        path, _kind = QtWidgets.QFileDialog.getSaveFileName(
+            Gui.getMainWindow(), "Export the Program", "program" + code_programs.SUFFIX,
+            "Programs (*%s);;Text (*.txt)" % code_programs.SUFFIX)
+        if path and not self._closed:
+            self.export_file(path)
+
+    def export_file(self, path):
+        if not os.path.splitext(path)[1]:
+            path += code_programs.SUFFIX
+        self._tried(code_programs.write, path, self.editor.toPlainText())
 
     @safe
     def _about(self, said):
@@ -626,7 +745,7 @@ class CodePanel(Panel):
         except Exception as exc:
             warn("Code bodies: %s" % exc)
         super().cleanup()
-        for window in (self.window, self.words):
+        for window in (self.window, self.words, self.missing):
             if window is not None:
                 window.close()
 
@@ -659,6 +778,28 @@ class _Window(QtWidgets.QDialog):
             self.panel.window_closed()
         except Exception as exc:
             warn("Code window: %s" % exc)
+
+
+class _Missing(QtWidgets.QDialog):
+    """What of an OpenSCAD file is not in the program, or is another way there."""
+
+    def __init__(self, translation):
+        super().__init__(Gui.getMainWindow())
+        self.setObjectName("Fission180CodeMissing")
+        self.setWindowTitle("The OpenSCAD file")
+        self.setWindowFlags(self.windowFlags() | QtCore.Qt.Tool)
+        layout = QtWidgets.QVBoxLayout(self)
+        count = len(translation.missing)
+        top = QtWidgets.QLabel(
+            "%d thing%s of the file could not be read. The part is made without %s; the lines are those of the file. In the "
+            "program each has a comment: not read." % (count, "" if count == 1 else "s", "it" if count == 1 else "them")
+            if count else "Everything in the file was read. This is a little different here:")
+        top.setWordWrap(True)
+        layout.addWidget(top)
+        self.rows = QtWidgets.QPlainTextEdit("\n".join(code_programs.told(translation)))
+        self.rows.setReadOnly(True)
+        layout.addWidget(self.rows)
+        self.resize(560, 300)
 
 
 class _Words(QtWidgets.QDialog):

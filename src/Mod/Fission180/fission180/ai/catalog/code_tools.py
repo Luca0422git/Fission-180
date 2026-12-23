@@ -18,15 +18,18 @@ make(part.fillet(1, "top"))'''
 
 
 def _extra(args, problems):
-    if "code" not in args and "step" not in args:
+    texts = [one for one in ("code", "saved", "scad") if one in args]
+    if len(texts) > 1:
+        problems.append("give one of code, saved and scad")
+    if not texts and "step" not in args:
         problems.append("give code (a new step) or step (one to change)")
-    elif "code" not in args and not {"values", "operation", "body", "name"} & set(args):
+    elif not texts and "save_as" not in args and not {"values", "operation", "body", "name"} & set(args):
         problems.append("say what to change: code, values, operation, body or name (get_step shows the program)")
     if "code" in args and not args["code"].strip():
         problems.append("code is empty")
     if "body" in args and args.get("operation") in ("new_body", "new_component"):
         problems.append("body is for join, cut and intersect: a new body needs none")
-    if args.get("check") and "step" in args and "code" not in args and "values" not in args:
+    if args.get("check") and "step" in args and not texts and "values" not in args:
         problems.append("check needs code or values to try")
 
 
@@ -63,6 +66,11 @@ define(
             ),
             "body": string("join, cut, intersect: only this body (default: every body it reaches)"),
             "name": string("the name of the new body (join, cut, intersect: of the step)"),
+            "saved": string("instead of code: the name of one of the person's own saved programs"),
+            "scad": string("instead of code: the text of an OpenSCAD file; it is translated as far as it goes, and the answer "
+                           "lists what could not be read"),
+            "save_as": string("also keep the program under this name among the person's own programs (Start from in the "
+                              "dialog); only when they ask for it"),
             "check": boolean("true: only run it and say what it gives; the design stays as it is", default=False),
         }
     ),

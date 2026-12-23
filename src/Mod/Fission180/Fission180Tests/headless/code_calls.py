@@ -69,6 +69,14 @@ SESSION = [
     {"tool": "get_step", "args": {"step": "$code_lid"}, "contains": ["looks_at", "body Strip"]},
     {"tool": "physical_properties", "args": {}, "contains": ["10368"]},  # (108 x 48 x 2)
     {"tool": "code_part", "args": {"step": "$code_strip", "values": {"width": 80}}, "check": _strip(80, 4)},
+    # an OpenSCAD file: 20 x 20 x 5 with a hole of 4 mm; hull is not read, and said
+    {"tool": "code_part", "args": {"scad": "difference() { cube([20, 20, 5]); translate([10, 10, -1]) cylinder(h=7, d=4); "
+                                           "hull() cube(1); }", "name": "Tile", "save_as": "Test tile"},
+     "contains": ["1937.17 mm3", "line 1: hull", "Saved as Test tile"]},
+    {"tool": "code_part", "args": {"scad": "cube([1, 2, 3)"}, "expect": "error", "contains": ["line 1", "OpenSCAD"]},
+    {"tool": "code_part", "args": {"saved": "Test tile", "check": True}, "contains": ["1937.17 mm3"]},
+    {"tool": "code_part", "args": {"saved": "No such"}, "expect": "error", "contains": ["Test tile"]},
+    {"tool": "undo", "args": {}},
     # a parameter called as a value of the program is another thing: said, with how to tie them; tied, it drives it
     {"tool": "set_parameter", "args": {"name": "holes", "value": 3, "unit": ""},
      "contains": ["a value of its own called holes (4)", "ties them together"]},
