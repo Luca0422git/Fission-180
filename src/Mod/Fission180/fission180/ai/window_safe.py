@@ -26,9 +26,10 @@ from . import journal, progress, recorder
 
 RESTORE = "FISSION180_AI_RESTORE"  # the folder a window started by the nurse takes over
 COPY_LIMIT = 3.0  # seconds copies may take before a call
+SLOW_REST = 20.0  # after slower ones: none for so many times what they took (5 % of the time)
 BIG_FILE = 40e6  # bytes: a changed design from a file this big is not copied
 TOUCH_MS = 1000
-_state = {"mark": None, "covered": False, "nurse": None, "timer": None, "slow": False}
+_state = {"mark": None, "covered": False, "nurse": None, "timer": None, "slow": 0.0}  # (until when)
 _state["was_nursed"] = 0  # the pid of the nurse that started this window
 
 
@@ -67,11 +68,12 @@ def before(tool, call_id, consent):
         if recorder.folder() is None:
             recorder.begin(journal.new_folder(), kind="window")
             _state.update(mark=None, covered=False)
-        if _state["mark"] != _looks():
+        changed = _state["mark"] != _looks()
+        if changed or not _state["covered"]:
             _state["covered"] = _copies()
-            if not _state["covered"]:
+            if changed and not _state["covered"]:
                 recorder.gap()
-        elif recorder.copy_wanted() and not _state["slow"]:
+        elif recorder.copy_wanted() and time.monotonic() >= _state["slow"]:
             recorder.save_copies(write=_write)
         write_json(_file("window.json"), _window(consent))
         design = App.ActiveDocument.Label if App.ActiveDocument is not None else ""
@@ -116,12 +118,13 @@ def _copies():
             big = 0
         if big > BIG_FILE and versions_ui.is_modified(doc):
             return False
-    if _state["slow"]:
-        return False
+    if time.monotonic() < _state["slow"]:
+        return False  # (for a while: one slow moment made no step stoppable for the whole session)
     progress.step("saving copies of the open designs")
     began = time.monotonic()
     done = recorder.save_copies(must=True, write=_write)
-    _state["slow"] = time.monotonic() - began > COPY_LIMIT
+    took = time.monotonic() - began
+    _state["slow"] = time.monotonic() + SLOW_REST * took if took > COPY_LIMIT else 0.0
     return done
 
 
@@ -251,8 +254,6 @@ def come_back():
             versions_ui._state["checked_after_ai"] = True
             versions_ui.startup_check()
     after()
-    if not _state["covered"]:
-        _state["mark"] = None  # (what is open now is copied before the next call)
 
 
 def _ready(folder, was, back):
