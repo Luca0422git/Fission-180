@@ -118,7 +118,7 @@ In the schematic's or the board's ribbon: `LIBRARY > Open Library Manager`. On t
 4. **Connect.** Says which pin goes to which pad. `Connect by Name` does all that have the same number. What is missing is listed.
 5. **3D model.** The generator's, a STEP file, or a body you drew in the same design. Move and turn it until it sits on the pads. It is
    kept in your design; the STEP file is no longer needed.
-6. **License and source.** Write down where the drawing is from. If nobody says it, the part shows "nobody said".
+6. **License and source.** Write down where the drawing is from. Left empty, the part shows "not stated".
 7. `Place` hangs it on the pointer in the schematic.
 
 **Change one of Fission 180's parts:** choose it, then `Edit a Copy`. The original stays as it is.

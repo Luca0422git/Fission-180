@@ -222,12 +222,17 @@ def d_model():
     canvas().fit()
     h.settle()
     h.check("D2 the file's shape stands on the board", abs(page().models.box[2]) < 1e-3 and abs(page().models.box[5] - 2) < 1e-3, page().models.box)
+    x1, y1, _z1, x2, y2, _z2 = page().models.box
+    h.check("D2 over the middle of the pads", abs(x1 + x2) < 1e-3 and abs(y1 + y2) < 1e-3, page().models.box)
     spot = page().models.spots()["front"]
     x, y = (spot[0] + spot[2]) / 2, (spot[1] + spot[3]) / 2
     canvas().drag(x, y, x, y - MM)
     h.settle()
     h.check("D3 dragged up by a millimetre", abs(page().models.box[2] - 1) < 0.06, page().models.box)
     h.shot("step")
+    App.ActiveDocument.undo()
+    h.settle()
+    h.check("D4 Undo puts it back on the board", abs(page().models.box[2]) < 1e-3, page().models.box)
 
 
 def e_copy():
