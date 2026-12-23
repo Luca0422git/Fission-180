@@ -497,7 +497,8 @@ def h_attributes():
 
 def i_undone():
     h.check("Undo: the Fixed is gone", not s.items(), [i.Label for i in s.items()])
-    h.check("its glyphs went too", list(s.glyph_counts()) == ["gravity"], s.glyph_counts())
+    # (the marks follow an Undo with the workspace's next look at the design, half a second)
+    h.wait_for(lambda: list(s.glyph_counts()) == ["gravity"], "the Fixed's marks to go too")
     s.redo()
 
 
