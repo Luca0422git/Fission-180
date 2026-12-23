@@ -212,6 +212,48 @@ def wall_only(rows, fine):
     rows.add("Layered wall with an air film: W through it", r.sides["x+"]["heat"], heat, 1e-3, "resistances in a row", "formula", r.steady)
 
 
+def squares_see(side, gap):
+    """The part of what one square sends out that reaches an equal one opposite (view factor)."""
+    x = side / gap
+    a = math.sqrt(1 + x * x)
+    return 2 / (math.pi * x * x) * (math.log((1 + x * x) / math.sqrt(1 + 2 * x * x)) + 2 * x * a * math.atan(x / a) - 2 * x * math.atan(x))
+
+
+@bench
+def radiation(rows, fine):
+    """Radiation alone: the air conducts next to nothing and stands still."""
+    book = "Howell, Menguc, Siegel, Thermal Radiation Heat Transfer: "
+    sigma, room = 5.670374e-8, 293.15
+    still = ag.Air(density=1.0, viscosity=1e-5, heat=1000.0, conductivity=1e-9, expansion=0.003)
+    o = dict(flow=False, check=False, turbulence="laminar", tolerance=1e-6)
+
+    def space(*size):
+        case = ag.Case((-100, -100, -100), [100 + s for s in size], ambient=20.0, air=still)
+        case.sides = {k: ag.Side("open") for k in ag.SIDES}
+        return case
+
+    case = space(40, 40, 40)
+    case.solids = [ag.Solid("Cube", boxes=[((0, 0, 0), (40, 40, 40))], conductivity=1e4, power=5.0, emissivity=0.6)]
+    r = ah.solve(case, ag.Options(cells=40000 if fine else 8000, **o))
+    warm = (5.0 / (0.6 * sigma * 6 * 0.04**2) + room**4) ** 0.25 - room
+    rows.add("Cube in a room, radiation alone: degrees above it", r.solid_result("Cube").mean - 20, warm, 0.01,
+             book + "e s A (T^4 - T0^4)", "formula", r.steady)
+
+    side, gap, thick = 0.1, 0.05, 0.001
+    case = space(100, 100, 52)
+    case.solids = [ag.Solid("Warm", boxes=[((0, 0, 0), (100, 100, 1))], conductivity=1e5, power=10.0, emissivity=1.0),
+                   ag.Solid("Other", boxes=[((0, 0, 51), (100, 100, 52))], conductivity=1e5, emissivity=1.0)]
+    r = ah.solve(case, ag.Options(cells=60000 if fine else 15000, **o))
+    seen = side * side * squares_see(side, gap)
+    whole = 2 * side * side + 4 * side * thick
+    # whole * T1^4 - seen * T2^4 = 10 W / sigma, whole * T2^4 = seen * T1^4 (all fourth powers minus the room's)
+    first = 10.0 / sigma / (whole - seen * seen / whole)
+    for name, fourth in (("the heated one", first), ("the other", first * seen / whole)):
+        got = r.solid_result("Warm" if name == "the heated one" else "Other").mean - 20
+        rows.add(f"Two black squares face to face, {name}: degrees above the room", got, (fourth + room**4) ** 0.25 - room, 0.02,
+                 book + "view factor of two equal squares", "formula", r.steady)
+
+
 @bench
 def plate_upright(rows, fine):
     """One warm upright plate in open air."""
