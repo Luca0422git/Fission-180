@@ -244,6 +244,9 @@ def drag_far():
     s["drag"].run()
 
 
+drag_far.timeout_s = 120  # (the search for the limit is all work: 27 s on four cores with ten FreeCADs)
+
+
 def dragged():
     p = panel()
     if p is None:
