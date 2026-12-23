@@ -741,6 +741,8 @@ class Layers:
 
     def other(self, one, layer, matrix, placed):
         """A dimension or an alignment mark; what else is only kept as KiCad wrote it is told."""
+        if one.text == "point":  # (a snap point: no program plots it)
+            return []
         drawn = None
         for text in one.extra:
             if text.startswith("(dimension"):
