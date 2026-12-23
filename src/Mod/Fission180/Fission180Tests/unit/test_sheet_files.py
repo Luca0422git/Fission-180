@@ -110,6 +110,35 @@ class ByOthers(unittest.TestCase):
         sheet = sheets.read_csv("Name\tL\r\nÄ\t2\r\n".encode("utf-16"))
         self.assertEqual(texts(sheet), [["Name", "L"], ["Ä", "2"]])
 
+    def test_a_german_sheet_copied_out_with_tabs(self):
+        sheet = sheets.read_csv("Name\tl\nA\t77,5\nB\t1.250\n".encode("utf-16"))
+        self.assertTrue(sheet.comma)
+        self.assertFalse(sheets.read_csv(b"Name\tl\nA\t77.5\nB\t1,250\n").comma)
+
+    def test_merged_cells_and_two_tables(self):
+        """The tab in front is read, and it is said that another has a table too."""
+        row = lambda n, a, b: '<row r="%d"><c r="A%d" t="inlineStr"><is><t>%s</t></is></c>%s</row>' % (
+            n, n, a, '<c r="B%d"><v>%s</v></c>' % (n, b) if b else "")  # fmt: skip
+        head = '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>'
+        rows = row(1, "Name", "1") + row(2, "A", "70") + row(3, "B", "")
+        merged = '<mergeCells><mergeCell ref="B2:B3"/></mergeCells></worksheet>'
+        links = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+        data = packed(
+            **{
+                "xl/workbook.xml": '<workbook xmlns:r="%s"><bookViews><workbookView activeTab="1"/></bookViews>'
+                '<sheets><sheet name="Old" r:id="a"/><sheet name="New" r:id="b"/></sheets></workbook>' % links,
+                "xl/_rels/workbook.xml.rels": '<Relationships><Relationship Id="a" Target="worksheets/1.xml"/>'
+                '<Relationship Id="b" Target="worksheets/2.xml"/></Relationships>',
+                "xl/worksheets/1.xml": head + row(1, "Name", "1") + "</sheetData></worksheet>",
+                "xl/worksheets/2.xml": head + rows + "</sheetData>" + merged,
+            }
+        )
+        sheet = sheets.read_xlsx(data, lambda lines: lines[0][0].text == "Name")
+        self.assertEqual([line[0].text for line in sheet.lines], ["Name", "A", "B"])
+        self.assertIn("merged with B2 (70)", sheet.lines[2][1].problem)
+        self.assertEqual(sheet.lines[1][1].text, "70")
+        self.assertIn("'New' is read, not 'Old'", sheet.note)
+
     def test_lines_keep_their_number(self):
         self.assertEqual(texts(sheets.read_csv(b"a,b\n\n\nc,d\n"))[3], ["c", "d"])
 

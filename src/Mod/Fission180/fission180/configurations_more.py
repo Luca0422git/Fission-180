@@ -12,6 +12,7 @@ import re
 
 from . import hole, hole_tables, joints, joints_core, parameters, parameters_core
 from . import configurations_core as core
+from . import configurations_original as original
 from . import text, text_core, thread, thread_tables, timeline_ops
 
 Error = core.ConfigurationError
@@ -39,8 +40,12 @@ def _picked(value, choices, what):
 
 
 def _resting(obj):
-    """A step or joint that is off, or after the history marker: it says nothing now."""
-    return timeline_ops.is_suppressed(obj) or timeline_ops.hidden_by_marker(obj)
+    """A step or joint that is off, or after the history marker, and a joint of a part with nothing in it
+    now: it says nothing."""
+    if timeline_ops.is_suppressed(obj) or timeline_ops.hidden_by_marker(obj):
+        return True
+    parts = (joints.part1(obj), joints.part2(obj)) if joints.is_joint(obj) else ()
+    return any(part is not None and original.is_off(part) for part in parts)
 
 
 # -- joints ------------------------------------------------------------------------------------

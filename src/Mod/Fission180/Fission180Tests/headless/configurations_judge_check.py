@@ -110,7 +110,7 @@ class Design:
         call("new_design", name=name)
         self.doc = App.ActiveDocument
         self.doc.UndoMode = 1
-        u = {k: ("%.10g" % x) for k, x in self.v.items() if k not in ("qty", "cut")}
+        u = {k: ("%.10g" % x) for k, x in self.v.items() if k not in ("qty", "cut", "fits")}
         call("set_parameter", parameters=u, unit="mm")
         call("set_parameter", name="qty", value=str(self.v["qty"]), unit="")
 
@@ -1097,6 +1097,31 @@ def a_part_nothing_holds():
         check(height() == wanted, "moved by hand in row 3, now row %d" % at, height())
 
 
+def an_angle_while_the_joint_rests():
+    """45 degrees; then a row at 0 without the post the arm is jointed to; then one at 0 with it: the arm
+    came back at 45, and the cell said so too. With the arm's one body off its angle was refused, and
+    the row could not be shown."""
+    from fission180 import joints
+
+    off = [{}, {"Post": True}, {}, {"Arm": True}]
+    d, first, made, ids = _table([(f_joint, None, 1)], ["Post", "Arm"], off)
+    doc = d.doc
+    (joint,) = joints.joints(doc)
+    angle = next(e["aspect"] for e in conf.aspects(doc) if e["aspect"]["kind"] == "joint_value")
+    (column,) = conf.add_columns(doc, [angle])
+    conf.set_cell(doc, made[0], column, "45")
+    conf.set_cell(doc, made[3], column, "30")
+    orders = ((0, 1, 2), (0, 1, -1), (2, 1, 0), (0, 3, 2), (2, 3, 0))
+    for order in [[made[at] if at >= 0 else first for at in order] for order in orders]:
+        for row in order:
+            conf.activate(doc, row)
+        wanted = 45 if order[-1] == made[0] else 0
+        check(abs(joints.value(joint)[0] - wanted) < 1e-4, "at %d" % wanted, joints.value(joint))
+        said = core.resolve(conf.load(doc), order[-1])[column]
+        check(core.resolve(conf.load(doc), made[3])[column].split()[0] == "30", "the resting one's stays")
+        check(said.split()[0] == str(wanted), "the cell: %d" % wanted, said)
+
+
 def negative_sizes():
     """A width of -20 mm turns a sketch inside out: refused by the AI connector, Change Parameters and
     the table. An offset of -30 mm moves the part, and stays allowed in all three."""
@@ -1162,6 +1187,85 @@ def cells_say_what_is_off_along():
             check(said == {i for i in off if not cells[i]}, "seed %d: off along" % seed, said)
 
 
+FITS = {
+    "Screw": ("M5", "M4", "M8", "M10"),
+    "Tap": ("M6x1", "M8x1.25", "M10x1.5"),
+    "words": ("'S'", "'XL'", "'LONG 12'", "'i'"),
+    "Thread": ("M8x1.25", "M8x1"),
+}
+
+
+def fittings(d, _spot, _r):
+    """A block with a hole for a screw, a modeled tapped one and letters, and a pin with a thread."""
+    from fission180 import text
+
+    fits = d.v["fits"]
+    d.sketch("S block", [], plane="XY", geometry=[{"rect": [0, 300, 80, 340], "name": "x"}])
+    d.step("Block", ["S block"], "extrude", profile=d.o.get("S block"), distance=12, name="Block")
+    at = lambda p: dict(face=TOP(12, p), at=p, through_all=True)
+    d.step("Screw", ["Block"], "hole", tap_type="clearance", size=fits["Screw"], **at([15, 320, 12]))
+    tap = dict(tap_type="tapped", designation=fits["Tap"], modeled=True)
+    d.step("Tap", ["Block"], "hole", **tap, **at([35, 320, 12]))
+    d.sketch("S text", ["S block"], plane="XY", offset=12, geometry=[])
+    if "S text" in d.o:
+        call("sketch_text", sketch=d.o["S text"], text=fits["words"], height=8, corner=[48, 315])
+        d.o["words"] = text.texts_of(d.doc.getObject(d.o["S text"]))[0].Name
+    d.step("Text", ["S text", "Block"], "extrude", profile=d.o.get("words"), distance=1, operation="join")
+    d.sketch("S pin", [], plane="XY", geometry=[{"circle": [0, 400, 4]}])
+    pin = dict(profile=d.o.get("S pin"), distance=10, name="Pin", operation="new_body")
+    d.step("Pin", ["S pin"], "extrude", **pin)
+    faces = {"type": "cylinder", "count": 1}
+    d.step("Thread", ["Pin"], "thread", faces=faces, designation=fits["Thread"], modeled=True)
+
+
+def holes_threads_and_letters():
+    """Sizes of holes and threads and the words of a text, with steps off and on at the same switch: every
+    row is the design made new. A longer word was broken over two lines in the frame of the first; a hole
+    whose block came back in the same switch could not take its size at all; the letters stayed without
+    the sketch they are in."""
+    from fission180 import text
+
+    first_of = {k: v[0] for k, v in FITS.items()}
+    recipe, off_too = [(fittings, None, 0)], ("Block", "S text", "Tap", "Pin")
+    d = build(recipe, {"fits": first_of})
+    doc = d.doc
+    conf.create(doc)
+    kinds = {"words": "text", "Thread": "thread_size"}
+    aspects = [
+        next(
+            e["aspect"]
+            for e in conf.aspects(doc)
+            if e["aspect"]["kind"] == kinds.get(k, "hole_size") and e["aspect"]["object"] == d.o[k]
+        )
+        for k in FITS
+    ] + [conf.aspect_for(doc, "suppress", doc.getObject(d.o[k])) for k in off_too]
+    ids = dict(zip(list(FITS) + ["off " + k for k in off_too], conf.add_columns(doc, aspects)))
+    rng = random.Random(3)
+    rows = {conf.load(doc)["rows"][0]["id"]: (first_of, set())}
+    frame = lambda: text.read_frame(doc.getObject(d.o["S text"]), list(doc.getObject(d.o["words"]).FrameIds))
+    was = frame()
+    for number, row in enumerate(conf.add_rows(doc, 7)):
+        fits = {k: rng.choice(v) for k, v in FITS.items()}
+        off = {k for k in off_too if number and rng.random() < 0.3}
+        off |= {"S text"} if "Block" in off else set()  # (letters can stand alone, and do)
+        conf.set_values(doc, row, dict({ids[k]: v for k, v in fits.items()}, **{ids["off " + k]: True for k in off}))
+        rows[row] = (fits, off)
+    want = {}
+    for row, (fits, off) in rows.items():
+        new = build(recipe, {"fits": fits}, off, "Fresh")
+        want[row] = look(new.doc)
+        App.closeDocument(new.doc.Name)
+    order = list(rows)[1:] + [rng.choice(list(rows)) for _n in range(14)] + list(rows)[:1]
+    for row in order:
+        conf.activate(doc, row)
+        check(diff(look(doc), want[row]) == [], "fits %s without %s" % rows[row], diff(look(doc), want[row]))
+    check(all(near(a, b) for a, b in zip(frame()[2:], was[2:])), "the first frame again", (frame(), was))
+
+
+def near(a, b):
+    return abs(a - b) < 1e-6
+
+
 def random_designs():
     seeds = os.environ.get("FISSION180_SEEDS", "5 12").split()
     for seed in seeds:
@@ -1177,8 +1281,10 @@ PARTS = (
     column_for_a_step_off_along,
     zero_keeps_the_side,
     a_part_nothing_holds,
+    an_angle_while_the_joint_rests,
     negative_sizes,
     cells_say_what_is_off_along,
+    holes_threads_and_letters,
     random_designs,
 )
 

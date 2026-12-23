@@ -978,9 +978,20 @@ def _apply(doc, table, values, row=None, stood=None):
         store(doc).Table += " "
     for column, value in by_kind.get("visible", []):
         set_shown(doc.getObject(column["object"]), value)
+    if switches:
+        # (a joint that rested took neither: it came back where it was let go, and the cell followed it)
+        for column, value in _joint_cells(table, row or table["active"]):
+            if column["id"] not in values and value is not None:
+                by_kind.setdefault(column["kind"], []).append((column, value))
     more.apply_joints(doc, table, by_kind)
     if switches:
         _note_along(doc, table, row or table["active"])
+
+
+def _joint_cells(table, row_id):
+    cells = core.resolve(table, row_id)
+    kinds = ("joint_limit", "joint_value")
+    return [(c, cells.get(c["id"])) for _theme, c in core.places(table) if c["kind"] in kinds]
 
 
 def _with_bodies_inside(doc, table, wanted):

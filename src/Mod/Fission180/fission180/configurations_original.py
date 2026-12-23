@@ -127,7 +127,8 @@ def _jointed(doc):
     return list(found.values())
 
 
-def _off(part):
+def is_off(part):
+    """The part is switched off, or everything it is made of is."""
     from . import bodies, components, timeline_ops
 
     around = [part] if components.is_component(part) else []
@@ -147,7 +148,7 @@ def loose(doc):
     parts = _jointed(doc)
     if not parts:
         return []
-    off = {p.Name for p in parts if _off(p)}
+    off = {p.Name for p in parts if is_off(p)}
     group = {p.Name: p.Name for p in parts}
 
     def root(name):
