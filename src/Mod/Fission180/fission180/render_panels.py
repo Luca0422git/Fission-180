@@ -39,7 +39,7 @@ PREVIEW_WAIT = 0.35  # seconds without a change before the little picture is mad
 PREVIEW_TRIANGLES = 600000  # more: no little picture (it would take too long each time)
 PREVIEW_SIZE = (300, 200)  # the most it fills, in points
 _LAST = {"size": "Medium", "quality": "standard", "transparent": False}  # this session's choices
-_GOING = {"job": None, "timer": None}  # a picture whose dialog went
+_GOING = {"jobs": [], "timer": None}  # pictures whose dialog went
 _WINDOW = [None]  # the finished picture's window
 
 
@@ -126,6 +126,7 @@ class RenderPanel(_Dialog):
         self.job = None
         self._replace = None  # the file that is there already and may be replaced
         self.scene = render.scene_settings(doc)
+        self._threads = None  # the bodies with a thread the picture does not show
         self.size = self.choice("size", [(n, n, "") for n, _side in LONG_SIDES], _LAST["size"])
         self.size.currentIndexChanged.connect(lambda *_a: self._size_changed())
         self.layout.addRow("Picture Size", self.size)
@@ -177,7 +178,7 @@ class RenderPanel(_Dialog):
         self.poller.timeout.connect(lambda: self._safely(self._poll))
         self.finish_layout()
         self._size_changed()
-        going = _taken_back()
+        going = _taken_back(doc)
         if going is not None:  # (the picture whose dialog went is shown again, with its Stop)
             self.path.setText(going.path)
             self._watch(going)
@@ -222,6 +223,7 @@ class RenderPanel(_Dialog):
         self._say()
 
     def _side_changed(self, which):
+        self.message.setText("")  # (what was wrong with the number before)
         if self.lock.isChecked():
             ratio = self._ratio
             if which == "width":
@@ -234,10 +236,19 @@ class RenderPanel(_Dialog):
         self._say()
 
     def _say(self):
-        self.info.setText(
-            "The picture shows what the 3D view shows now, with the light and background of "
-            "Scene Settings (%s)." % ENVIRONMENT_NAMES.get(self.scene["environment"], "")
+        text = (
+            "The picture shows the bodies as the 3D view shows them now, with the light and "
+            "background of Scene Settings (%s)." % ENVIRONMENT_NAMES.get(self.scene["environment"], "")
         )
+        if self._threads is None:
+            self._threads = render.plain_threads(render.visible(self.doc))
+        if self._threads:
+            names = ", ".join(self._threads[:3]) + ("..." if len(self._threads) > 3 else "")
+            text += (
+                " A thread that is not modeled looks smooth in it (%s): to see the thread, edit its "
+                "step and tick Modeled." % names
+            )
+        self.info.setText(text)
 
     def _browse(self):
         start = self.path.text().strip() or render.default_path(self.doc)
@@ -334,7 +345,7 @@ class RenderPanel(_Dialog):
             return
         if job.state == "done":
             super().reject()  # (nothing of the design changed: the undo step is dropped)
-            show_picture(job.path)
+            _show(job)
             return
         self._limit_ok(True)
         self.working.setVisible(False)
@@ -376,9 +387,24 @@ class RenderPanel(_Dialog):
         if not self.keep_rendering():
             self.reject()
 
+    def cleanup(self):
+        """The design is being closed (hole_common.abandon): its picture is finished when the design
+        was read already, and given up when not. (It went on with nobody looking: no picture,
+        no word, the renderer busy until its end, its files left.)"""
+        super().cleanup()
+        job, self.job = self.job, None
+        self.poller.stop()
+        if job is None or job.finished:
+            return
+        if job.stage == "model":
+            job.cancel()
+        _go_on(job)
+        if job.stage != "model":
+            commands.tell("The design was closed; its picture goes on being made and is shown when it is saved.")
+
 
 def _go_on(job):
-    _GOING["job"] = job
+    _GOING["jobs"].append(job)
     if _GOING["timer"] is None:
         _GOING["timer"] = QtCore.QTimer()
         _GOING["timer"].setInterval(100)
@@ -386,26 +412,28 @@ def _go_on(job):
     _GOING["timer"].start()
 
 
-def _taken_back():
-    """The job whose dialog went, for the dialog opened now (None: there is none)."""
-    job, _GOING["job"] = _GOING["job"], None
-    return job if job is not None and not job.finished else None
+def _taken_back(doc):
+    """This design's job whose dialog went, for the dialog opened now (None: there is none).
+    Another design's goes on by itself."""
+    for job in _GOING["jobs"]:
+        if job.doc_name == doc.Name and job.made_of is doc and not job.finished:
+            _GOING["jobs"].remove(job)
+            return job
+    return None
 
 
 def _going_poll():
     try:
-        job = _GOING["job"]
-        if job is None:
+        if not _GOING["jobs"]:
             _GOING["timer"].stop()
-            return
-        if not job.poll():
-            return
-        _GOING["job"] = None
-        _GOING["timer"].stop()
-        if job.state == "done":
-            show_picture(job.path)
-        elif job.state == "failed":
-            commands.tell("The picture was not made: %s" % job.message)
+        for job in list(_GOING["jobs"]):
+            if not job.poll():
+                continue
+            _GOING["jobs"].remove(job)
+            if job.state == "done":
+                _show(job)
+            else:
+                commands.tell("The picture was not made: %s" % job.message)
     except Exception as exc:
         warn("Render: %s" % exc)
 
@@ -462,6 +490,12 @@ class PictureWindow(QtWidgets.QDialog):
             versions_ui._show_in_folder(self.path)
         except Exception as exc:
             warn("Render: %s" % exc)
+
+
+def _show(job):
+    show_picture(job.path)
+    if job.note:  # (it is not where it was asked for)
+        commands.tell(job.note)
 
 
 def show_picture(path):
@@ -734,6 +768,10 @@ class ScenePanel(_Dialog):
         self.no_preview = why
         self.picture.setPixmap(QtGui.QPixmap())
         self.picture.setText(why)
+
+    def cleanup(self):
+        super().cleanup()
+        self._end_preview()
 
     # -- OK / Cancel
     def _end_preview(self):

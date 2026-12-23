@@ -38,6 +38,7 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import time
 import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -164,6 +165,19 @@ def stop(text):
     sys.exit(1)
 
 
+def again(work, what, tries=4):
+    """work(), tried again a minute later when a server did not answer (conda-forge's was down for a
+    moment on 2026-12-22, and a build of hours must not end for that)."""
+    for number in range(1, tries + 1):
+        try:
+            return work()
+        except (OSError, subprocess.CalledProcessError) as exc:
+            if number == tries:
+                raise
+            say("%s did not work (%s), try %d: again in %d s" % (what, exc, number, 60 * number))
+            time.sleep(60 * number)
+
+
 # -- licenses ---------------------------------------------------------------------------------
 def says_gpl(text):
     """True for a source file that puts itself under the GPL (the Lesser one is another license)."""
@@ -232,17 +246,24 @@ class Build:
         env.update(MAMBA_ROOT_PREFIX=self.root, CONDA_OVERRIDE_CUDA="0")
         return env
 
-    def run(self, command, log, inside=True, **kwargs):
+    def run(self, command, log, inside=True, tries=1, **kwargs):
         """Run a program (inside the environment); its output goes to a file, whose end is
-        shown when it fails."""
+        shown when it fails. tries: for one that fetches (a server may not answer)."""
         if inside:
             command = [self.mamba, "run", "-p", self.env] + command
         path = os.path.join(self.work, log + ".log")
         say("%s (%s)" % (" ".join(command[:6]), path))
-        with open(path, "w", encoding="utf-8", errors="replace") as handle:
-            code = subprocess.call(
-                command, stdout=handle, stderr=subprocess.STDOUT, env=self.environ(), **kwargs
-            )
+        def call():
+            with open(path, "w", encoding="utf-8", errors="replace") as handle:
+                subprocess.check_call(
+                    command, stdout=handle, stderr=subprocess.STDOUT, env=self.environ(), **kwargs
+                )
+
+        code = 0
+        try:
+            again(call, log, tries)
+        except subprocess.CalledProcessError as exc:
+            code = exc.returncode
         if code:
             with open(path, encoding="utf-8", errors="replace") as handle:
                 lines = handle.read().splitlines()
@@ -259,8 +280,7 @@ class Build:
         program = os.path.join(folder, *name.split("/"))
         if not os.path.isfile(program):
             say("fetching %s" % address)
-            with urllib.request.urlopen(address, timeout=300) as answer:
-                data = answer.read()
+            data = again(lambda: urllib.request.urlopen(address, timeout=300).read(), address)
             if hashlib.sha256(data).hexdigest() != digest:
                 stop("%s is not the file it was (its sha256 differs)" % address)
             with tarfile.open(fileobj=io.BytesIO(data), mode="r:bz2") as packed:
@@ -281,6 +301,7 @@ class Build:
             + PACKAGES,
             "env",
             inside=False,
+            tries=4,
         )
         self.run(
             [self.mamba, "install", "-y", "-p", self.env, "-c", "conda-forge"]
@@ -288,6 +309,7 @@ class Build:
             + ALONE,
             "env-alone",
             inside=False,
+            tries=4,
         )
         bad = [
             name
@@ -302,12 +324,14 @@ class Build:
             folder = os.path.join(self.work, name)
             if not os.path.isdir(folder):
                 say("fetching %s %s" % (name, tag))
-                subprocess.check_call(
+                command = (
                     ["git", "-c", "core.autocrlf=false", "clone", "-q", "--depth", "1"]
                     + ["-c", "core.autocrlf=false", "-c", "advice.detachedHead=false", "-b", tag]
-                    + [address, folder],
-                    env=dict(os.environ, GIT_LFS_SKIP_SMUDGE="1"),
+                    + [address, folder]
                 )
+                # (git takes its folder away again when a clone fails)
+                quiet = dict(os.environ, GIT_LFS_SKIP_SMUDGE="1")
+                again(lambda: subprocess.check_call(command, env=quiet), "git clone")
             got = subprocess.check_output(["git", "-C", folder, "rev-parse", "HEAD"], text=True)
             if got.strip() != commit:
                 stop("%s %s is commit %s, not %s" % (name, tag, got.strip(), commit))

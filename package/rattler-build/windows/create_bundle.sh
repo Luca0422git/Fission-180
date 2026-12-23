@@ -111,6 +111,8 @@ if [[ "${WINDOWS_SIGN_RELEASE:-0}" == "1" ]]; then
       "$SIGN_DIR"/bin/*.exe
       "$SIGN_DIR"/bin/*.dll
       "$SIGN_DIR"/bin/*.pyd
+      "$SIGN_DIR"/fission180-renderer/*.exe  # FISSION180
+      "$SIGN_DIR"/fission180-renderer/*.dll
     )
 
     count=0

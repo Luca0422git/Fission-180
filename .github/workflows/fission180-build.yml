@@ -570,7 +570,7 @@ jobs:
         id: renderer_cache
         continue-on-error: true
         timeout-minutes: 10
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: package/rattler-build/renderer
           key: fission180-renderer-${{ matrix.target }}-${{ hashFiles('tools/fission180/render/build_renderer.py', 'tools/fission180/render/*.patch', 'tools/fission180/render/*.h') }}
@@ -582,9 +582,20 @@ jobs:
         shell: bash
         run: |
           python="$(command -v python3 || command -v python || echo package/rattler-build/.pixi/envs/default/bin/python)"
+          # (3 GB of work: gone also when the build of it fails, the packages need the room; a file
+          # Windows still holds must not make a finished renderer a failed one)
+          trap 'rm -rf "$RUNNER_TEMP/r" || true' EXIT
           "$python" tools/fission180/render/build_renderer.py \
             --work "$RUNNER_TEMP/r" --out package/rattler-build/renderer
-          rm -rf "$RUNNER_TEMP/r"
+      # Right after it is made: a failing test later in the job must not lose it.
+      - name: Save the renderer to the cache
+        if: steps.renderer.outcome == 'success' && github.ref_type == 'branch'
+        continue-on-error: true
+        timeout-minutes: 10
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: package/rattler-build/renderer
+          key: ${{ steps.renderer_cache.outputs.cache-primary-key }}
 
       # Windows: the portable .7z and then the NSIS installer from the same folder
       # (package/rattler-build/windows/create_bundle.sh, package/WindowsInstaller).

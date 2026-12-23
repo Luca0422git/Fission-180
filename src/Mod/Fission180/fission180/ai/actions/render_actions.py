@@ -152,8 +152,11 @@ def render_picture(ctx, args):
         "scene": _said(settings),
     }
     return bridge_core.result(
-        "Rendered %s: %d x %d pixels in %.1f s.\n%s"
-        % (job.path, job.size[0], job.size[1], job.elapsed, bridge_core.compact_json(data)),
+        "Rendered %s: %d x %d pixels in %.1f s.%s\n%s"
+        % (
+            job.path, job.size[0], job.size[1], job.elapsed,
+            " " + job.note if job.note else "", bridge_core.compact_json(data),
+        ),
         _small_copy(job.pixels),
     )
 

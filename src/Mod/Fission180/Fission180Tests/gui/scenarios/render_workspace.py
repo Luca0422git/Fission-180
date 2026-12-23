@@ -15,6 +15,9 @@ R  The same file again: the dialog says there is one, a second OK replaces it.
 X  Stop in the middle of a big picture: no file, no program left, the dialog stays; then Esc in the
    middle of one: the dialog is gone, no file, no program.
 T  Another design's tab while a picture is made: the dialog goes, the picture is finished.
+O  The same, and Render is opened for the other design meanwhile: that dialog is about its own
+   design, and its Esc leaves the first picture alone. Then a picture of the other design, which is
+   closed while it is made: the picture is finished and shown, no program and no folder is left.
 N  Without a renderer (its places are empty): Render and Scene Settings are greyed, and say why.
 
 Where no renderer is there, W and N run and the rest says "skipped"."""
@@ -386,6 +389,54 @@ finished_behind.done = lambda: ws.where() == "render"
 finished_behind.done_what = "the design is in Render again"
 
 
+# -- O: a second design's dialog, a design closed ----------------------------------------------------
+def long_one():
+    keep["path"] = os.path.join(FOLDER, "long %s.png" % App.ActiveDocument.Name)
+    fill(keep["path"], (900, 700), "Standard")
+    h.task_button("OK")
+
+
+def dialog_of_its_own():
+    p = panel()
+    h.check("the other design's dialog is its own", p.job is None and OTHER in field("path").text(),
+            (p.job is None, field("path").text()))  # fmt: skip
+    h.check("... and can be used", ok_button().isEnabled() and field("quality").isEnabled())
+    h.press(QtCore.Qt.Key_Escape)
+
+
+dialog_of_its_own.done = lambda: window() is not None and panel() is None
+dialog_of_its_own.done_what = "the first design's picture is finished all the same"
+
+
+def first_is_whole():
+    h.check("it is the first design's", window().path == keep["path"] and os.path.isfile(keep["path"]))
+    window().close()
+
+
+first_is_whole.done = lambda: window() is None
+first_is_whole.done_what = "the picture's window closed"
+
+
+def close_it():
+    keep["folder"] = live()[0][0].folder
+    App.closeDocument(OTHER)
+
+
+close_it.done = lambda: window() is not None
+close_it.done_what = "the closed design's picture is shown"
+
+
+def closed_whole():
+    h.check("the closed design's picture is there", os.path.isfile(keep["path"]) and window().path == keep["path"], window().path)  # fmt: skip
+    h.check("... no program, no folder", live() == ([], []) and not os.path.exists(keep["folder"]), live())
+    window().close()
+    ws.tab(NAME)
+
+
+closed_whole.done = lambda: window() is None and ws.where() == "render"
+closed_whole.done_what = "the first design is in Render again"
+
+
 # -- N: no renderer --------------------------------------------------------------------------------
 def big_buttons():
     found = {}
@@ -434,7 +485,18 @@ def skipped():
            % rm().problem())  # fmt: skip
 
 
-for slow in (scene_open, scene_change, again, big, stop, leave_running, other_tab):
+def other_front():
+    ws.tab(OTHER)
+
+
+other_front.done = lambda: panel() is None and App.ActiveDocument.Name == OTHER
+other_front.done_what = "the other design in front, no dialog"
+long_one.done = leave_running.done
+long_one.done_what = leave_running.done_what
+
+
+for slow in (scene_open, scene_change, again, big, stop, leave_running, other_tab, long_one,
+             dialog_of_its_own, close_it):  # fmt: skip
     slow.timeout_s = 300  # (a picture: a busy machine without a graphics card)
 
 steps = [other_design, st.new_bracket(NAME)]
@@ -448,6 +510,10 @@ if rm().problem() is None:
     steps += picture_steps("Orthographic", "viewIsometric", "Orthographic")
     steps += [render_open, again, replaced, render_open, big, stop, escape, escaped]
     steps += [render_open, leave_running, other_tab, finished_behind]
+    steps += [render_open, long_one, other_front]
+    steps += ws.leg("menu_render_other", lambda: ws.menu("render"), "render")
+    steps += [render_open, dialog_of_its_own, first_is_whole]
+    steps += [render_open, long_one, close_it, closed_whole]
 else:
     steps += [skipped]
 steps += [no_renderer, says_why]

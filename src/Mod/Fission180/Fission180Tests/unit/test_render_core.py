@@ -221,6 +221,44 @@ class Normals(unittest.TestCase):
         self.assertGreater(cos[inner].min(), 0.995)
 
 
+class SectionCut(unittest.TestCase):
+    """core.clipped: what a Section Analysis leaves (sizes by the formulas of a school book)."""
+
+    @staticmethod
+    def area(points, triangles):
+        a, b, c = (points[triangles[:, i]] for i in range(3))
+        return np.linalg.norm(np.cross(b - a, c - a), axis=1).sum() / 2.0
+
+    def test_a_cube(self):
+        for level in (0.25, 0.6):
+            points, triangles, normals, uvs = core.clipped(
+                CUBE, CUBE_TRIANGLES, CUBE - 0.5, None, (9, 9, level), (0, 0, 1)
+            )
+            self.assertIsNone(uvs)
+            used = points[np.unique(triangles)]
+            self.assertAlmostEqual(used[:, 2].max(), level)
+            self.assertAlmostEqual(self.area(points, triangles), 1.0 + 4.0 * level)  # floor and walls
+            self.assertEqual(len(points), len(normals))
+
+    def test_the_way_round_and_the_pattern_stay(self):
+        corners = np.array([[0, 0, 0], [4, 0, 0], [0, 4, 0]], dtype=float)
+        up = np.tile([0.0, 0.0, 1.0], (3, 1))
+        for turn in range(3):
+            triangle = np.roll([[0, 1, 2]], turn, axis=1)
+            for away in ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (1, 1, 0)):
+                points, triangles, _n, uvs = core.clipped(
+                    corners, triangle, up, corners[triangle[0], :2], (1, 1, 0), away
+                )
+                a, b, c = (points[triangles[:, i]] for i in range(3))
+                self.assertTrue((np.cross(b - a, c - a)[:, 2] > 0).all())
+                np.testing.assert_allclose(uvs, points[triangles.ravel(), :2], atol=1e-12)
+
+    def test_all_of_it_and_nothing(self):
+        whole = core.clipped(CUBE, CUBE_TRIANGLES, CUBE, None, (0, 0, 2), (0, 0, 1))
+        self.assertEqual(whole[1].tolist(), CUBE_TRIANGLES.tolist())
+        self.assertEqual(len(core.clipped(CUBE, CUBE_TRIANGLES, CUBE, None, (0, 0, -1), (0, 0, 1))[1]), 0)
+
+
 class SceneFile(unittest.TestCase):
     def scene(self, low=(0, 0, 0), high=(1, 1, 1)):
         scene = core.Scene(low, high)
