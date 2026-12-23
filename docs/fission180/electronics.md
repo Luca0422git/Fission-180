@@ -26,7 +26,8 @@ about 9 mA, right for a small LED.
 6. Give the nets names: **CONNECT > Name** (key `N`), click the wire at pin 1: `+5V`; the one at pin 2: `GND`. Nets
    of the same name are one net, also without a wire between them and on another sheet.
 7. **VALIDATE > ERC** (`Ctrl+E`) checks the circuit. It will say that nothing feeds +5V and GND: right, the current comes in
-   through the connector, which it cannot know. Place a `PWR_FLAG` on each of the two, and the list is empty.
+   through the connector, which it cannot know. Click each of the two lines, then **Add Power Flag** under the list: that says "power
+   comes in here", and the list is empty.
 
 ### 2. The board
 
@@ -76,6 +77,16 @@ Print the board at 1:1 on paper and lay your parts on it: that finds most mistak
   before you order: a footprint that is a little wrong is the most common reason for a board that does not work.
 - **KiCad** projects open and are saved again. What Fission 180 does not understand in them it keeps and says so.
 - **Each side undoes the other:** `Ctrl+Z` in the schematic also takes back what it did to the board.
+- **Larger circuits** go on several sheets: the **+** beside the sheet's tab at the bottom makes one, the small arrow at the left lists
+  them all. A net called `OUT` on one sheet is the same net as `OUT` on another.
+- **A pin that stays open on purpose** gets a cross: **CONNECT > No Connect**, or click its line in the ERC list, then **Mark as Unused**.
+- **Try the circuit before you build it:** **SIMULATE > Simulate** works out the voltages and currents, at rest, over time or over frequency.
+  Click **Voltage Probe** and a net to see its curve. Resistors, capacitors, inductors, diodes, transistors and op-amps have a model
+  built in. Chips such as the NE555 and the voltage regulators have none yet: the panel lists what it leaves out, and you can give a
+  part a SPICE model from its maker.
+- **Wider traces for one net:** right-click the net in the schematic, **Class**. The board takes it over.
+- **Title block:** click an empty place on the sheet; title, date and revision are in the Inspector. `${NAME}` stands for a variable of the
+  project, as in KiCad.
 - **More layers:** RULES > Layer Stack Manager, 2 or 4 copper layers.
 - **Net classes** (RULES > Net Classes) give a group of nets wider traces: 0.5 mm for supplies is a good habit.
 - **Mains voltage** is not for a first board. The checks here know distances, not what keeps a person safe.
