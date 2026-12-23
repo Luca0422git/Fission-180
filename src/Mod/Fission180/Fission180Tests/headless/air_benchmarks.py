@@ -394,7 +394,7 @@ def step_back(rows, fine):
     flow = np.diff(6 * s**2 - 8 * s**3)
     case.fans = [ag.Fan(f"Row {i}", (0, y[n // 2 + i], 0), (0, y[n // 2 + i + 1], 10), flow=float(q) * 1e-3)
                  for i, q in enumerate(flow)]
-    r = ah.solve(case, options((x, y, [0, 10]), tolerance=1e-4))
+    r = ah.solve(case, options((x, y, [0, 10]), tolerance=1e-6, rounds=4000))
     middle = 0.5 * (x[1:] + x[:-1])
 
     def turns(u):
