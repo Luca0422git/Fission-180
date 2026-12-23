@@ -528,6 +528,15 @@ DIMENSION = """(dimension (type aligned) (layer "Dwgs.User") (pts (xy 10 50) (xy
  (style (thickness 0.2) (arrow_length 1.27) (text_position_mode 2) (extension_height 0.58642) (extension_offset 0.5)))"""
 
 
+def test_a_dimension_of_kicad_5_is_drawn_from_its_lines():
+    pieces = [("feature1", 30, 50, 30, 44), ("feature2", 10, 50, 10, 44), ("crossbar", 10, 45, 30, 45),
+              ("arrow1a", 30, 45, 29, 46), ("arrow1b", 30, 45, 29, 44), ("arrow2a", 10, 45, 11, 46)]  # fmt: skip
+    text = '(dimension 20 (width 0.15) (layer Cmts.User) (gr_text "20 mm" (at 20 43 -90) (layer Cmts.User) (effects (font (size 1 1)))) %s)'
+    drawn = drawings.dimension(text % " ".join("(%s (pts (xy %d %d) (xy %d %d)))" % one for one in pieces))
+    assert drawn.lines == [(150_000, [(a * MM, b * MM), (c * MM, d * MM)]) for _, a, b, c, d in pieces]
+    assert drawn.layer == "Cmts.User" and drawn.texts[0][0] == "20 mm" and drawn.texts[0][2:] == (20 * MM, 43 * MM, -90)
+
+
 def test_a_dimension_is_drawn_and_its_line_leaves_room_for_the_text():
     drawn = drawings.dimension(DIMENSION % "43")
     lines = [points for _, points in drawn.lines]
