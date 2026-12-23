@@ -37,7 +37,7 @@ independent component named "<source> (1)".
 
 import FreeCAD as App
 
-from . import bodies, components, log, warn
+from . import bodies, components, log, made_bodies, warn
 from . import components_core as core
 
 INSTANCE_OF = "Fission180InstanceOf"  # on an instance part: the component it repeats
@@ -292,8 +292,9 @@ def suppressed_away(body):
 
 
 def emptied(body):
-    """True for an occurrence's copy body whose original is suppressed away: it holds nothing
-    (follow_suppressed), and no list, export, measure or drawing takes it."""
+    """True for an occurrence's copy body whose original is suppressed away, and for a body
+    whose maker is suppressed (made_bodies): it holds nothing (follow_suppressed), and no list,
+    export, measure or drawing takes it."""
     try:
         base = getattr(body, "BaseFeature", None)
         if base is None:
@@ -301,7 +302,7 @@ def emptied(body):
         if getattr(base, "Fission180Aside", False):  # design_insert._put_aside
             return True
         if bodies.kind(base) != COPY_TYPE:
-            return False
+            return made_bodies.is_off(body)
         return suppressed_away(_link(base, "Source"))
     except Exception:
         return False
@@ -341,6 +342,15 @@ def _follow_suppressed(doc):
                 _set_emptied(feature, False)
                 feature.touch()  # its original is back: built from it again
                 refill.append(feature)
+    # (the bodies a Split Body, a Mirror, a Pattern... made go and come back with that step)
+    for body, feature, maker in made_bodies.made(doc):
+        if made_bodies.is_off(body):
+            _empty(feature, body)
+        elif getattr(feature, EMPTIED, False):
+            _set_emptied(feature, False)
+            maker.touch()
+            feature.touch()
+            refill.append(feature)
     if refill:
         doc.recompute()
 

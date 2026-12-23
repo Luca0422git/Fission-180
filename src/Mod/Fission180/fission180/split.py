@@ -28,7 +28,7 @@ and delete.py), as in Fusion.
 import FreeCAD as App
 import Part
 
-from . import bodies, flat_faces, split_core
+from . import bodies, flat_faces, made_bodies, split_core
 
 TYPE = "PartDesign::FeaturePython"
 PIECE_TYPE = "Part::FeaturePython"
@@ -371,6 +371,9 @@ class SplitPiece:
         split = obj.Split
         if split is None:
             return  # the body that was split is gone: this body keeps its shape
+        if made_bodies.off_of(obj):
+            obj.Shape = Part.Shape()  # (the split is suppressed: there is no such piece)
+            return
         others = _pieces_in(split.OtherPieces)
         if obj.Index - 1 >= len(others):
             return  # fewer pieces now: keeps its last shape (the dialog says so)
