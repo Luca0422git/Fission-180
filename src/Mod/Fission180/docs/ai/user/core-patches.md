@@ -120,6 +120,36 @@ The C++ features still do both.
 against 78.67 s for the 320-hole chamfer). In C++ the guard's edge matching is a hash of
 rounded middle points, so it is linear in the number of edges.
 
+## Planned (not in a build yet): a Hole's modeled thread with one face per side
+
+Today it has one face per turn (known-issues.md). In `src/Mod/PartDesign/App/FeatureHole.cpp`,
+`FeatureHole::makeThread` sweeps the profile along `TopoShape().makeLongHelix(...)` (one edge
+per turn) with `BRepOffsetAPI_MakePipeShell`, giving one face per turn. Build it the way
+`src/Mod/Fission180/fission180/thread.py` does (proved there, 2026-12-18):
+1. For each corner (r, z) of the thread profile, one B-spline helix for the whole length:
+   degree 11, knots every half turn with multiplicity 9 (C2), least-squares fitted to the
+   helix (about 16 samples per span; 1e-9 of the radius). All corners use the same
+   parameters (s = turns from the start), so their poles line up. A taper: the radius grows
+   with s.
+2. Each side of the profile = the ruled surface between its two corners' helices
+   (`Geom_BSplineSurface`, degree 1 across, the helix's knots along): exactly the swept
+   side, ONE surface per side (per 24 turns at most).
+3. For the booleans, cut each surface into one face per turn, each starting at angle 0 (the
+   cylinders' seam), and sew them (`BRepBuilderAPI_Sewing`) with the two end faces into the
+   groove solid. A face of many turns made the booleans lose whole grooves (M33, M36).
+4. After the cut, join the faces that share a surface with
+   `ShapeUpgrade_UnifySameDomain(shape, true, true, false)` and `KeepShapes(the vertices of
+   the B-spline faces)`, so edges stay one turn long: BRepGProp samples an edge at 61 points
+   at most, and an edge of many turns measures volumes wrong (13 % on 40 turns).
+5. The crest (the bored cylinder, cut by its seam once a turn): put each piece on a ruled
+   surface between the helices where the crest meets the flanks (exactly on the cylinder,
+   a little wider than the crest), same edges (`BRepTools_ReShape` / `replaceShape`), then
+   step 4 joins them into one face.
+6. Keep holes saved before as they were (a property, as the Thread step's `OneFacePerSide`):
+   later features refer to the old faces.
+Checks to port: `Fission180Tests/headless/thread_faces_check.py` (face counts, the face
+spans, volumes against the ISO 68-1 formula within 2e-5).
+
 ## Merging a new FreeCAD release
 
 1. `git fetch upstream refs/tags/1.1.X:refs/tags/1.1.X`

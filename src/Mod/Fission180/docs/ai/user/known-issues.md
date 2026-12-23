@@ -1,6 +1,6 @@
 <!-- A copy of docs/fission180/known-issues.md for AI models, made by tools/fission180/make_ai_docs.py: edit the original, then run the script. -->
 
-# Known issues in Fission 180 0.1.0-beta.4
+# Known issues in Fission 180 0.1.0-beta.5
 
 This is a beta: it works, but it is not finished. These are the things you are most likely to
 run into, each with what you can do about it. The list is kept short on purpose and is updated
@@ -16,8 +16,8 @@ time you start it, but treat that as a safety net, not a plan.
 - **After you let go of a Move on a big part, the exact result takes a moment** (about 2.5 s
   on a part of 600 faces, about 16 s on a 3,000-face solid). Dragging itself is live, and the
   part stays where you dropped it meanwhile. Most of the wait is FreeCAD drawing a hidden copy
-  of the body again after every change; removing it needs a change inside FreeCAD and a full
-  build, so it is planned for a full release, not a patch.
+  of the body again after every change; removing it needs a change inside FreeCAD that is not
+  made yet.
 - **A design without components shows no Origin in the browser after its only body is
   deleted** (until you make the next body). A design with components keeps its Origin.
   *Workaround:* Undo the Delete, or start the next sketch: its body brings the Origin back.
@@ -48,11 +48,12 @@ time you start it, but treat that as a safety net, not a plan.
   minutes and a lot of memory; the solve's message warns first.
   *Workaround:* start coarse, then refine where the colours change most (Local Mesh Control)
   and compare.
-- **The ANIMATION workspace is new in this beta.** As in Fusion it moves components (a design
+- **The ANIMATION workspace** moves components, as in Fusion (a design
   of plain bodies is offered Create Components from Bodies in one click). Publish Video's MP4
   is at most 4096 x 2304 pixels (what Windows' players play). *Workaround:* for a larger
   video choose AVI or PNG pictures.
-- **The MANUFACTURE workspace is new in this beta** and mills only. 3D Adaptive Clearing uses
+- **The MANUFACTURE workspace** mills only, and most of its paths were only tried in the simulation,
+  not on a real machine. 3D Adaptive Clearing uses
   a FreeCAD feature FreeCAD itself calls experimental (its dialog says so). Compensation "In
   control", "Wear" and "Inverse wear" (G41 / G42) are written by the LinuxCNC, Mach3 / Mach4
   and Fanuc post processors only (Grbl, Marlin, Smoothieware and RepRapFirmware have no cutter
@@ -66,11 +67,15 @@ time you start it, but treat that as a safety net, not a plan.
   read" for you or the AI to build by hand, and a mesh over 10,000 triangles is refused.
   *Workaround:* MESH > Reduce, or export the mesh coarser, and build the free-form parts
   yourself; Stop Rebuild (UTILITIES > AI) gives a rebuild up.
-- **Big robots open slowly.** A 300-part VEX robot takes about half a minute to open on the
-  test machine (it took over two minutes in beta 2). Much of what is left is FreeCAD building
-  a small axis marker for every body, which needs a change to the compiled program. On such a
-  robot the browser can take a second or so to catch up after Ctrl+Z.
+- **Big designs take a while to open.** A design of 300 components takes about 12 seconds on the
+  test machine. On such a design the browser can take a second or so to catch up after Ctrl+Z.
   *Workaround:* none needed; once open, hovering, joints and Drive Joints are quick.
+- **Object shadow, ambient occlusion, ground reflection and anti-aliasing** (new in 0.1.0-beta.5.0)
+  were tried on computers without a graphics card only. What your card cannot draw switches itself
+  off and says why. *Workaround:* if the 3D view looks wrong or gets slow, switch them off in
+  Display Settings > Effects (the bar under the 3D view), and tell us which card you have.
+- **Esc cannot stop the very first long calculation of a design while a dialog is open** (Fission 180
+  does not know yet that it will be a long one); it can from the second on.
 - **Some steps of the book still take a while** (Fusion: seconds). The 25-groove knurl takes
   about 11 seconds on the test machine when you press OK (it took 18.5 there before; about
   12 to 30 seconds on a home computer, where it took 20 to 50), with a progress window and
@@ -111,12 +116,12 @@ time you start it, but treat that as a safety net, not a plan.
 - **Not all of Fusion's features.** Fission 180 covers the Design workspace: sketches, solid and
   surface modeling, patterns, components and joints, mesh, drawings, 3D printing, and more;
   the Simulation workspace's Static Stress study; Animation; and Manufacture's milling. It
-  does **not** have Render (scenes, environments, rendered pictures), sculpting (T-splines),
+  does **not** have Render (rendered pictures), sculpting (T-splines),
   the other simulation studies (thermal, vibration modes, buckling, nonlinear, event, shape
-  optimization), turning, multi-axis or additive CAM, thread milling, electronics, Generative
+  optimization), turning, multi-axis or additive CAM, electronics, Generative
   Design, or cloud collaboration. Some options inside the tools that do exist are shown greyed
-  out with the reason. For example, the Fillet options Setback corners, Curvature (G2)
-  continuity and Asymmetric radius, and the Chamfer corner types Miter and Blend, need work
+  out with the reason. For example, the Fillet options Setback corners and Curvature (G2)
+  continuity, and the Chamfer corner types Miter and Blend, need work
   that OpenCASCADE (FreeCAD's geometry engine) does not do yet.
 - **No `.f3d` files.** Fusion's own file format is closed, so Fission 180 cannot open it. *Workaround:*
   in Fusion, export **STEP** (solid parts) or **3MF / STL** (meshes) and open it from Home (Open...) or
@@ -137,8 +142,9 @@ time you start it, but treat that as a safety net, not a plan.
 - **Drawings.** An exploded view shows the end of its storyboard, as Fusion's does: for another
   stage, make a storyboard that ends at that stage. A title block layout is edited as a list of
   fields (MODIFY > Title Block Layout), not drawn freehand on the sheet.
-- **Export DWG needs a converter program** (LibreDWG, the ODA File Converter or QCAD) installed
-  on the computer; with one, each sheet is its own DWG. *Workaround:* without one, take the DXF
+- **DWG files need a converter program** (LibreDWG, the ODA File Converter or QCAD) installed
+  on the computer, to open one and to export one; with one, each sheet is its own DWG. This was
+  not tried with every version of these programs: tell us if yours does not work. *Workaround:* without one, take the DXF
   the dialog offers: AutoCAD and other DWG programs open it.
 - **Fusion's keyboard layout is copied, not all of it.** The cheat sheet lists what works:
   [cheat-sheet.md](cheat-sheet.md).
@@ -158,33 +164,6 @@ time you start it, but treat that as a safety net, not a plan.
   can have one face per turn after the blend. *Workaround:* Offset Face and Press Pull take the whole thread with one click;
   an old thread gets one face per side when One Face Per Side is ticked in its properties
   (steps after it made on its faces may need their faces picked again).
-  *Core change, for the next full build (group 2):* in `src/Mod/PartDesign/App/FeatureHole.cpp`,
-  `FeatureHole::makeThread` sweeps the profile along `TopoShape().makeLongHelix(...)` (one edge
-  per turn) with `BRepOffsetAPI_MakePipeShell`, giving one face per turn. Build it the way
-  `src/Mod/Fission180/fission180/thread.py` does (proved there, 2026-12-18):
-  1. For each corner (r, z) of the thread profile, one B-spline helix for the whole length:
-     degree 11, knots every half turn with multiplicity 9 (C2), least-squares fitted to the
-     helix (about 16 samples per span; 1e-9 of the radius). All corners use the same
-     parameters (s = turns from the start), so their poles line up. A taper: the radius grows
-     with s.
-  2. Each side of the profile = the ruled surface between its two corners' helices
-     (`Geom_BSplineSurface`, degree 1 across, the helix's knots along): exactly the swept
-     side, ONE surface per side (per 24 turns at most).
-  3. For the booleans, cut each surface into one face per turn, each starting at angle 0 (the
-     cylinders' seam), and sew them (`BRepBuilderAPI_Sewing`) with the two end faces into the
-     groove solid. A face of many turns made the booleans lose whole grooves (M33, M36).
-  4. After the cut, join the faces that share a surface with
-     `ShapeUpgrade_UnifySameDomain(shape, true, true, false)` and `KeepShapes(the vertices of
-     the B-spline faces)`, so edges stay one turn long: BRepGProp samples an edge at 61 points
-     at most, and an edge of many turns measures volumes wrong (13 % on 40 turns).
-  5. The crest (the bored cylinder, cut by its seam once a turn): put each piece on a ruled
-     surface between the helices where the crest meets the flanks (exactly on the cylinder,
-     a little wider than the crest), same edges (`BRepTools_ReShape` / `replaceShape`), then
-     step 4 joins them into one face.
-  6. Keep holes saved before as they were (a property, as the Thread step's `OneFacePerSide`):
-     later features refer to the old faces.
-  Checks to port: `Fission180Tests/headless/thread_faces_check.py` (face counts, the face
-  spans, volumes against the ISO 68-1 formula within 2e-5).
 - **Symmetric patterns count differently.** A sketch pattern's Quantity is all the instances (5
   gives 5, as in the book); a pattern of features, bodies or components counts each side (3
   gives 5; Fusion's rule there is not documented). *Workaround:* for 5 in all, type 3.
