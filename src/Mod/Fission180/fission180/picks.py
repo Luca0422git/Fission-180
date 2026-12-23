@@ -999,11 +999,14 @@ def how_many(doc, base, more):
             refind(user, ["AttachmentSupport"])
             sketch_kept.back(user)
             continue
-        if not some_picks.handles(user) or user.Base[0] is not base or not watched(user):
+        if not some_picks.handles(user) or not watched(user):
+            continue
+        prop = some_picks.prop(user)
+        if getattr(user, prop)[0] is not base:
             continue
         some_picks.bring_back(user)
-        if more and not _lost(_picks(user, "Base")):
-            some_picks.take_pieces(user, _in_order(user, "Base"))
+        if more and not _lost(_picks(user, prop)):
+            some_picks.take_pieces(user, _in_order(user, prop))
 
 
 def waiting(doc):
@@ -1025,8 +1028,9 @@ def go_on_without(doc):
             changed = sketch_kept.keep(obj) or changed
             changed = projected_curves.check(obj, drop=True) or changed
         if some_picks.handles(obj) and watched(obj):
-            before = ((_DURING.get(doc.Name) or ({},))[0].get(obj.Name) or {}).get("Base")
-            records = _records(obj, each=True).get("Base")
+            prop = some_picks.prop(obj)
+            before = ((_DURING.get(doc.Name) or ({},))[0].get(obj.Name) or {}).get(prop)
+            records = _records(obj, each=True).get(prop)
             if not records or not all(records):
                 records = before
             changed = some_picks.go_on_without(obj, records) or changed
@@ -1394,7 +1398,8 @@ class Keeper:
         _renumbered(obj, before, on_copy, self._numbers_below(obj), self._renamed)
         if self._pending:  # (lost now, by our own word: the step goes on without)
             self._fix(doc, obj)
-        how_many(doc, obj, bool(before and now and now[1:] > before[1:]))
+        # (a step just put in, before a chamfer, has no numbers of before: it can have cut its edge too)
+        how_many(doc, obj, bool(now and (before is None or now[1:] > before[1:])))
 
     def _still_that_one(self, obj, lost):
         """The picks on `obj` that were lost until now (`lost`) and that FreeCAD found by their old
@@ -1497,8 +1502,8 @@ class Keeper:
                     continue
                 if item[2] == "AttachmentSupport" and _PAUSED[0] == 0 and watched(target):
                     sketch_kept.keep(target)
-                if item[2] == "Base" and _PAUSED[0] == 0 and watched(target):
-                    some_picks.go_on_without(target, _records(target, each=True).get("Base"))
+                if item[2] == some_picks.prop(target) and _PAUSED[0] == 0 and watched(target):
+                    some_picks.go_on_without(target, _records(target, each=True).get(item[2]))
 
 
 def _to_come(target, prop, just_computed):

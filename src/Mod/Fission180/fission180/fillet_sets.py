@@ -1639,6 +1639,9 @@ def make(body, base, spec, refs, refs2=(), features=(), features2=(), name=None)
 
 
 def update(obj, base, spec, refs, refs2=(), features=(), features2=()):
+    from . import some_picks
+
+    some_picks.forget(obj)  # (what was missing: the person has picked anew)
     write_spec(obj, spec)
     set_picks(obj, base, refs, refs2, features, features2)
     return obj
@@ -1693,7 +1696,7 @@ def rescue(feature):
     with split faces: fillet_robust): replaced by that step, in the same place of the
     timeline and under the same label. Returns the new step, or None when the plain step
     is fine, or nothing builds it."""
-    from . import fillet_robust
+    from . import fillet_robust, some_picks
 
     kind = blend.kind_of(feature)
     if kind is None:
@@ -1726,7 +1729,13 @@ def rescue(feature):
         custom = not timeline_core.is_default_label(label, feature.Name)
     except Exception:
         pass
-    new, _expressions = replace(feature, lambda body: make(body, base, spec, refs))
+
+    def build(body):
+        new = make(body, base, spec, refs)
+        some_picks.taken_over(new, feature)  # (the edges it goes on without)
+        return new
+
+    new, _expressions = replace(feature, build)
     if custom:  # a name the user gave stays; "Chamfer 1" is numbered again by its kind
         try:
             new.Label = label
