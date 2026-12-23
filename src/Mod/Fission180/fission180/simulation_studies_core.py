@@ -173,6 +173,8 @@ def no_rigid(kind):
         return "Nothing moves in a Thermal study."
     if kind == MOLDING:
         return molding.NO_LOADS
+    if motion.moving(kind):
+        return "In an event study a body moves until something holds it: hold or move each one yourself."
     return ""
 
 
