@@ -96,6 +96,13 @@ def moved(study, moment, where, tolerance=1e-4):
     return [sum(d[k] for d in rows) / len(rows) for k in range(3)]
 
 
+def in_plane(study, moment, key, where, tolerance=1e-4):
+    """A result at every node of a plane (axis, place) of the undeformed model."""
+    res = sim.results(study, moment)
+    axis, at = where
+    return [v for v, p in zip(res.values(key), res.points) if abs(p[axis] - at) < tolerance]
+
+
 def at_point(study, moment, key, point):
     """A result at the node nearest a point."""
     res = sim.results(study, moment)
@@ -362,6 +369,10 @@ def pressed(doc):
     youngs = [material(study, b)["youngs_mpa"] for b in parts]
     short = 100.0 * (20.0 / youngs[0] + 30.0 / youngs[1])
     check("Steel on aluminium, 100 MPa: how much shorter, mm", short, -moved(study, "t2", (0, 50.0))[0])
+    felt = in_plane(study, "t2", "contact_pressure", (0, 20.0))  # (the nodes of both bodies there)
+    check("Steel on aluminium: contact pressure, MPa", 100.0, sum(felt) / len(felt), 2.0)
+    if min(felt) < 70.0:
+        bad("a node between the two shows only %.1f MPa" % min(felt))
     check("Steel on aluminium: stress, MPa", 100.0, at_point(study, "t2", "von_mises", (40.0, 0.0, 0.0)))
 
 

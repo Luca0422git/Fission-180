@@ -178,6 +178,52 @@ def rigid_slider(doc):
 
 
 @case
+def pressed(doc):
+    """A column of two halves under 10 MPa: 10 MPa between them, shown on both; and it shortens by p L / E."""
+    low = block(doc, "Low", (10, 10, 20), (0, 0, -20))
+    top = block(doc, "Top", (10, 10, 20), (0, 0, 0), "aluminium_6061")
+    study = study_of(doc, [low, top], 4.0, friction=0.0, step_intervals=1)
+    hold(study, [flat(low, 2, -20.0)], "frictionless")
+    sim.add_item(
+        study, "constraint", "prescribed_translation", [flat(low, 2, -20.0)], {"x": 0.0, "y": 0.0, "z": None}
+    )
+    held = sim.add_item(
+        study, "constraint", "prescribed_translation", [flat(top, 2, 20.0)], {"x": 0.0, "y": 0.0, "z": -0.02}
+    )
+    last = solve(study)["moments"][-1]
+    youngs = [base.material(study, b)["youngs_mpa"] for b in (low, top)]
+    stress = 0.02 / (20.0 / youngs[0] + 20.0 / youngs[1])
+    check("Two halves pressed 0.02 mm: force, N", 100.0 * stress, abs(last["reactions"][held.Label][2]), 3.0)
+    felt = base.in_plane(study, "t1", "contact_pressure", (2, 0.0))
+    check("Two halves: contact pressure on both, MPa", stress, sum(felt) / len(felt), 3.0)
+    if min(felt) < 0.8 * stress:
+        bad("a node between the two shows only %.1f of %.1f MPa" % (min(felt), stress))
+
+
+@case
+def edge_on(doc):
+    """A rigid square bar on its edge pressed into a plate with elements far wider than the edge: it does
+    not sink in between the nodes, and by symmetry nothing pushes it sideways."""
+    plate = block(doc, "Plate", (18, 12, 6), (-9, -6, -6))
+    shape = Part.makeBox(6, 12, 6, V(0, -6, 0))
+    shape.rotate(V(0, 0, 0), V(0, 1, 0), -45)
+    shape.translate(V(0, 0, 0.02 - shape.BoundBox.ZMin))
+    tool = make_body(doc, shape, "Tool")
+    materials.assign(tool, "steel")
+    study = study_of(doc, [plate, tool], 3.0, friction=0.0, step_intervals=1)
+    motion.set_rigid(study, [tool])
+    hold(study, [flat(plate, 2, -6.0)])
+    down = sim.add_item(
+        study, "constraint", "prescribed_translation", [(tool, "")], {"x": 0.0, "y": 0.0, "z": -0.07}
+    )
+    x, y, z = solve(study)["moments"][-1]["reactions"][down.Label]
+    if abs(z) < 5000.0:
+        bad("the edge sinks in: only %.0f N" % abs(z))
+    if max(abs(x), abs(y)) > 0.06 * abs(z):
+        bad("the edge is pushed sideways: %.0f and %.0f N of %.0f" % (x, y, z))
+
+
+@case
 def glued(doc):
     """Two halves of a beam glued in the Contact Manager bend as one beam: F = 3 E I d / L3."""
     parts = [block(doc, "Root", (50, 10, 5), (0, -5, 0)), block(doc, "Tip", (50, 10, 5), (50, -5, 0))]
