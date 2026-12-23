@@ -128,7 +128,7 @@ def live():
     say(live.reads == reads + 1, "only that body was read again", live.reads - reads)
     bodies.set_shown(top, False)
     live.design_changed()
-    _until(live, lambda: not live.stale and live.passes > 1)
+    _until(live, lambda: not live.stale and live.paths > 0)
     seen = live.pixels[tuple(int(v) for v in camera.project([(20, 15, 15)], *size)[0][::-1])]
     say(abs(int(seen[2]) - int(seen[0])) < 25, "a hidden body goes", [int(c) for c in seen])
     bodies.set_shown(base, False)
@@ -137,8 +137,8 @@ def live():
     say("nothing to render" in live.message, "everything hidden: it says so", live.message)
     bodies.set_shown(base, True)
     live.design_changed()
-    _until(live, lambda: live.state == "rendering" and not live.stale and live.passes > 1)
-    say(live.state == "rendering" and live.passes > 1, "and comes back", live.state)
+    _until(live, lambda: live.state == "rendering" and not live.stale and live.paths > 0)
+    say(live.state == "rendering" and live.paths > 0, "and comes back", live.state)
 
     # another view: how soon it answers; pause; the end
     for n, view in enumerate(("front", "top", "iso")):

@@ -129,13 +129,13 @@ def live_size(width, height):
 
 def next_pass(done, setup, per_path, limit=LIVE_PATHS, turn=4.0):
     """How many light paths the next pass takes: as many as were done before (each pass makes the
-    picture a good deal finer, however many there were), but no longer than `turn` seconds, or four
-    times what starting the program costs (setup seconds; per_path: seconds of one path)."""
+    picture a good deal finer, however many there were), but no longer than `turn` seconds, or 2.5
+    times what a pass costs besides (setup seconds; per_path: seconds of one path)."""
     if done >= limit:
         return 0
     want = max(4, done)
-    if per_path > 0.0:
-        want = min(want, int(max(turn, 4.0 * setup) / per_path))
+    if per_path > 0.0 and done:  # (the first one takes its four: with less it is no picture)
+        want = min(want, int(max(turn, 2.5 * setup) / per_path))
     return max(1, min(want, limit - done))
 
 
@@ -815,9 +815,11 @@ class Scene:
         )
 
     def text(self, camera, size, scene, quality="standard", environment_file="environment.exr",
-             open_background=None, denoise=True, seed=0, model_file=None):
+             open_background=None, denoise=True, seed=0, model_file=None, quick=0):
         """The scene file's text. model_file: the bodies stand in this file already
-        (model_text), so that the next picture of the same design has only its few lines to write. scene: Scene Settings; open_background: leave the background
+        (model_text), so that the next picture of the same design has only its few lines to write.
+        quick: for a picture somebody waits for, the size of the light's map (its bright places are
+        found on it) and the quick way of cleaning; the paths themselves are the same. scene: Scene Settings; open_background: leave the background
         out of the picture (its alpha says where nothing is), default: when it is a colour.
         (render.py always does, and lays the environment behind it itself: where a body's edge
         covers a pixel in part over the ground, Cycles 5.3 makes it darker than both.)"""
@@ -831,13 +833,15 @@ class Scene:
             '<integrator seed="%d" max_bounce="16" max_diffuse_bounce="5" max_glossy_bounce="8" '
             'max_transmission_bounce="16" transparent_max_bounce="24" sample_clamp_indirect="20" '
             'filter_glossy="0.3" use_adaptive_sampling="%s" adaptive_threshold="%s" '
-            'use_denoise="%s" denoiser_type="openimagedenoise" denoise_use_gpu="false" />'
+            'use_denoise="%s" denoiser_type="openimagedenoise" denoiser_quality="%s" '
+            'denoise_use_gpu="false" />'
             % (
                 int(seed),
                 # (a pass counts as many light paths everywhere: they are averaged by their number)
                 "false" if isinstance(quality, int) else "true",
                 "0.02" if quality in ("draft", "preview") else ("0.01" if quality == "standard" else "0.004"),
                 "true" if denoise else "false",
+                "fast" if quick else "high",
             )
         )
         out.append(
@@ -862,7 +866,7 @@ class Scene:
         out.append(
             '<state shader="default_background">\n'
             '<light light_type="background" use_mis="true" map_resolution="%d" />\n</state>'
-            % images.ENV_WIDTH
+            % (quick or images.ENV_WIDTH)
         )
         if model_file is None:
             out += self._looks()

@@ -22,7 +22,7 @@ Measured with the real renderer in FreeCAD 1.1.4 on Linux (`headless/render2_che
 
 | What | The proof |
 |---|---|
-| In-canvas Render | The rough picture is there 0.4 seconds after the view rests (240 x 180) and 1.5 s after the first click. The passes' mean is the light of one long run (0.999 of it); noise falls 4.9 times from 8 to 128 light paths (3.7 by the root of n). The body stands where FreeCAD draws it (99.9 % the same) |
+| In-canvas Render | Measured on 4 slow cores in a view of 1540 x 820: a rough picture after 2 seconds, a better one after 4 (6 with the floor), the first of full size after 9 (18), then finer every 5 to 10 seconds. The passes' mean is the light of one long run (0.999 of it); noise falls 5 times from 8 to 128 light paths (3.7 by the root of n). The body stands where FreeCAD draws it (99.9 % the same) |
 | It starts again, and only then | After a view, a color, a body hidden, Scene Settings, Undo. Only the changed body is read again. Nothing changed: it goes on |
 | It stops | A modeling dialog, another design, Pause: no program runs. Stop or leaving the workspace: nothing is left |
 | Relief at the right size | A knurl's grooves are 1.414 mm apart (1.414 by its design), 2.828 at Scale 200 %; its flanks get 0.70 of the light of a flat plate, by the cosine of 45 degrees 0.71 |
@@ -33,7 +33,7 @@ Measured with the real renderer in FreeCAD 1.1.4 on Linux (`headless/render2_che
 | Turntable | Picture 2 of 4 against the design really turned by 90 degrees: 0.2 of 255 apart. Time said 39 s, taken 38 s. ffmpeg reads the video. Stop leaves nothing |
 | Undo, save, inches, AI | Scene Settings and Lamps are one Undo step each; lamps in inches in an inch design; new AI tools `canvas_render`, `render_lamp`, `render_turntable`, more settings in `scene_settings` |
 
-I looked at every picture. Good: knurl, leather, carbon, brushed metal, wood, lamps, blur.
+I looked at every picture: they are good, knurl and leather best. The tooltips of the new commands show some.
 
 ## What does not work, or not yet
 
@@ -44,7 +44,7 @@ I looked at every picture. Good: knurl, leather, carbon, brushed metal, wood, la
 - The picture in the view has at most 1.5 million pixels; on a 4K screen it is shown enlarged, and the bar says so.
 - An ordinary photo as surroundings gives soft light only: its lamps are no brighter than white paper. Use `.hdr` for hard shadows.
 - Lamps are placed by numbers and a click on the part, not by dragging them in the view.
-- The turntable's time is measured on a small piece: it can be off when the machine does something else at the same time.
+- The turntable's time is measured on a small piece: wrong when the computer does something else meanwhile. Bright, blurred edges are grainy at Draft.
 - Only the processor renders, not the graphics card.
 
 ## Decided without asking
@@ -57,7 +57,4 @@ I looked at every picture. Good: knurl, leather, carbon, brushed metal, wood, la
 - The video is our own MP4 writer's (it was there for animations): no new library, nothing downloaded.
 - One change that touches the first version's code: `render.py` has its "bodies into the scene" step as a function of its own, and Scene
   Settings, Render and their tests know the new rows. The ribbon's Render tab has three more commands (the look pictures of that tab differ).
-
-## Next, by worth
-
-Rendering on the graphics card; lamps dragged in the view; open holes for the mesh patterns.
+- **Next**, by worth: the graphics card; lamps dragged in the view; open holes for the mesh patterns.

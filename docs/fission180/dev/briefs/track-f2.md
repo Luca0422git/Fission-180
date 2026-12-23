@@ -9,8 +9,8 @@ one that is built already: everything here is done with its scene file and with 
   They turn the view: the ordinary view shows while it moves, then the picture starts again. The same after a color, Scene Settings, Undo, a
   body hidden. A bar at the bottom shows the time and the fineness (light paths per pixel, and which quality that is), with
   Pause, Save Picture and Stop. A dialog of a modeling command, another workspace or another design puts it away.
-- **Inside**: the program gives a picture only when it ends. So it is run again and again: first a small picture (a
-  third of the size), then passes of 4, 8, 16, 32... light paths, each with other random numbers, and the passes are averaged in
+- **Inside**: the program gives a picture only when it ends. So it is run again and again: first two small pictures (a
+  third, then half of the size), then passes of 4, 8, 16, 32... light paths, each with other random numbers, and the passes are averaged in
   linear light by their number of paths. Nothing is thrown away: after n passes the picture is as fine as one of the same number of paths. The
   design is read once and stands in a file of its own that the scene file includes: only a changed design is read again.
 - It ends at the Final quality's number of paths. The picture is at most 1.5 million pixels; a bigger view gets it enlarged, and the bar says so.

@@ -32,6 +32,7 @@ fine as Draft, 160 as Standard, and at 640, as Final, it is finished.
 - **Pause** frees the processor and keeps the picture; **Save Picture** saves what you see; **Stop** gives the ordinary view back.
 - It waits while a dialog of a modeling command is open, while Render makes a file and while another design shows. Leaving
   the workspace ends it.
+- With the floor it takes about twice as long to get as fine: turn **Ground Plane** off while you try things.
 - It fills the 3D view: Scene Settings' Aspect Ratio is for picture files.
 - The picture has at most 1.5 million pixels. On a bigger view it is shown enlarged, and the bar says so: use **Render**
   for a picture of any size.

@@ -39,8 +39,8 @@ class Passes(unittest.TestCase):
 
     def test_no_pass_keeps_a_person_waiting(self):
         for setup, per_path in ((0.3, 0.05), (20.0, 0.2), (0.3, 9.0)):
-            for count in self.all_of(setup, per_path):
-                self.assertLessEqual((count - 1) * per_path, max(4.0, 4.0 * setup))
+            for count in self.all_of(setup, per_path)[1:]:  # (the first takes four paths, whatever they cost)
+                self.assertLessEqual((count - 1) * per_path, max(4.0, 2.5 * setup))
 
     def test_the_fineness_in_words(self):
         said = [core.fineness(n) for n in (0, 47, 48, 160, 639, 640)]

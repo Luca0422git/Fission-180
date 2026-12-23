@@ -9,8 +9,8 @@ docs/fission180/dev/briefs/track-f2.md, 1. render_canvas.py lays it over the 3D 
     live.poll()                         one turn of work; True when `pixels` is a new picture
     live.pause(True/False), close()
 
-The renderer gives a picture only when it ends, so it is started again and again: a small, rough
-picture first, then passes of the whole size with a few light paths each, every one with other
+The renderer gives a picture only when it ends, so it is started again and again: two small, rough
+pictures first, then passes of the whole size with a few light paths each, every one with other
 random numbers. Their light is averaged by the number of paths: after 160 paths the picture is as
 fine as one made with 160 at once, and nothing is thrown away. The bodies stand in a file of their
 own (model.xml) that every pass includes: they are read once, and again only when they change.
@@ -28,8 +28,9 @@ from . import appearance, bodies, os_files, render, warn
 from . import render_core as core
 from . import render_images as images
 
-ROUGH = 3  # the first picture is this many times smaller
-ROUGH_PATHS = 8
+# the first pictures: (how many times smaller, light paths, the size of the light's map)
+ROUGH = ((3, 8, 512), (2, 8, 1024))
+LIGHT_MAP = 1024
 READ_TURN = 0.03  # seconds of reading bodies in one turn
 MODEL, SCENE, PICTURE = "model.xml", "scene.xml", "picture.exr"
 
@@ -364,9 +365,10 @@ class Live:
                 self._stale = True  # (zoomed far in or out: finer or coarser triangles)
                 self._fresh = False
                 return False
-        first = self._total is None and not self.passes
+        first, light_map = self._total is None and self.passes < len(ROUGH), LIGHT_MAP
         if first:
-            size, paths = [max(core.MIN_PIXELS, side // ROUGH) for side in size], ROUGH_PATHS
+            less, paths, light_map = ROUGH[self.passes]
+            size = [max(core.MIN_PIXELS, side // less) for side in size]
         else:
             paths = core.next_pass(self.paths, self._setup, self._per_path, self.limit)
         if not paths:
@@ -376,7 +378,7 @@ class Live:
             return False
         self._fresh = False
         work = _Work(self.folder, self.program, paths)
-        work.first, work.size, work.seed = first, tuple(size), self.passes
+        work.first, work.size, work.seed, work.light_map = first, tuple(size), self.passes, light_map
         work.asked, work.scene = self._camera(self._written), scene
         work.made, work.picture = self._written, self._surroundings
         self._kind, self.state, self.small = "pass", "rendering", first
@@ -400,7 +402,7 @@ class Live:
         sky = self._sky(work, work.scene)
         text = work.made.text(
             work.asked, work.size, work.scene, work.quality, open_background=True,
-            denoise=self.denoise, seed=work.seed, model_file=MODEL,
+            denoise=self.denoise, seed=work.seed, model_file=MODEL, quick=work.light_map,
         )  # fmt: skip
         with open(work._file(SCENE), "w", encoding="utf-8") as handle:
             handle.write(text)
@@ -434,7 +436,8 @@ class Live:
         self.small = work.first
         if work.first:
             # (what one path of the whole size will cost, by this small one)
-            self._per_path = max(0.0, work.took - 0.3) / work.quality * ROUGH ** 2 * 0.6
+            whole = self._view[1][0] * self._view[1][1] / float(work.size[0] * work.size[1])
+            self._per_path = max(0.0, work.took - 0.8) / work.quality * whole * 0.6
             return
         self.paths, self._total = work.count, work.total
         # took = setup + paths x per_path: the setup is what the renderer spent before its first path
