@@ -512,6 +512,11 @@ def run_examples(record=False, text_filter="", gui=False, path=RESULTS):
                     elif {k: old.get(k) for k in spec} != json.loads(json.dumps(spec)):
                         problems.append("recorded for other arguments: record again")
                     else:
+                        if ex.get("view_sized"):  # (that there is a picture, not its size)
+                            old, answer = (
+                                dict(old, answer=dict(old["answer"], image=bool(old["answer"].get("image")))),
+                                dict(answer, image=bool(answer.get("image"))),
+                            )
                         if ex.get("volatile"):  # (answers about the documentation itself)
                             difference = same_answer(
                                 _first_line(old["answer"]), _first_line(answer)

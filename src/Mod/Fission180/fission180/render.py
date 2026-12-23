@@ -36,6 +36,7 @@ from . import render_images as images
 RenderError = core.RenderError
 STORE_TYPE = "RenderScene"
 PROP = "Fission180RenderScene"
+PICTURE_PROP = "Fission180RenderPicture"  # the design's own surroundings, an OpenEXR file kept in it
 PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180/Render"
 FOLDER = "fission180-renderer"
 TEXTURE_SIZE = 512
@@ -57,6 +58,7 @@ class SceneProxy:
     @staticmethod
     def ensure(obj):
         bodies.add_prop(obj, "App::PropertyString", PROP, "Fission180")
+        bodies.add_prop(obj, "App::PropertyFileIncluded", PICTURE_PROP, "Fission180")
 
     def onDocumentRestored(self, obj):
         SceneProxy.ensure(obj)
@@ -105,20 +107,112 @@ def scene_settings(doc):
     return core.settings(data if isinstance(data, dict) else {})
 
 
-def change_scene(doc, changes, step="Scene Settings"):
-    """Change Scene Settings in one undo step (step None: the caller has one open). Returns
+def picture_file(doc):
+    """The file with the design's own surroundings (read_picture made it), or None."""
+    obj = store(doc)
+    path = getattr(obj, PICTURE_PROP, "") if obj is not None else ""
+    return path if path and os.path.isfile(path) else None
+
+
+def read_picture(path, folder):
+    """A person's picture (.hdr, .exr, or one of the ordinary kinds) made ready as surroundings: a file
+    in `folder`, for change_scene(picture=...) and Job's "picture". Returns (that file, the setting
+    "picture": its name and how it is shown). RenderError says why not."""
+    from . import render_light as light
+
+    path = os.path.abspath(os.path.expanduser(str(path or "").strip()))
+    kind = os.path.splitext(path)[1].lower()
+    try:
+        if not os.path.isfile(path):
+            raise RenderError('There is no file "%s".' % path)
+        if kind in (".hdr", ".pic"):
+            with open(path, "rb") as handle:
+                pixels = light.read_hdr(handle.read())
+        elif kind == ".exr":
+            pixels = _exr_of_any_kind(path, folder)
+        else:
+            pixels = _ordinary(path)
+        around, show = light.surroundings(pixels, ordinary=kind not in (".hdr", ".pic", ".exr"))
+    except images.PictureError as exc:
+        raise RenderError(str(exc))
+    except OSError as exc:
+        raise RenderError(os_files.problem(exc))
+    except MemoryError:
+        raise RenderError("The picture is too big for this computer's memory.")
+    out = os.path.join(folder, "surroundings%d.exr" % (time.time_ns() % 10**12))
+    images.write_exr(out, around)
+    return out, {"name": os.path.basename(path), "show": show}
+
+
+def _ordinary(path):
+    """An ordinary picture's light (what its screen colors stand for), by Qt."""
+    import numpy as np
+
+    from .compat import QtCore, QtGui
+
+    reader = QtGui.QImageReader(path)
+    reader.setAutoTransform(True)  # (a phone's photo lies as it was taken)
+    if hasattr(reader, "setAllocationLimit"):
+        reader.setAllocationLimit(2048)
+    size = reader.size()
+    if size.isValid() and max(size.width(), size.height()) > 8192:
+        reader.setScaledSize(size.scaled(8192, 8192, QtCore.Qt.KeepAspectRatio))
+    image = reader.read()
+    if image.isNull():
+        raise images.PictureError("This picture cannot be read: %s." % (reader.errorString() or "unknown kind"))
+    image = image.convertToFormat(QtGui.QImage.Format_RGB888)
+    data = np.frombuffer(bytes(image.constBits()), dtype=np.uint8).reshape(image.height(), image.bytesPerLine())
+    curve = images.to_linear(np.arange(256) / 255.0).astype(np.float32)
+    return curve[data[:, : 3 * image.width()].reshape(image.height(), image.width(), 3)]
+
+
+def _exr_of_any_kind(path, folder):
+    """An OpenEXR picture; what our own reader does not know (another packing, tiles) the renderer
+    turns into one it does: it looks at nothing but the picture, all round."""
+    try:
+        return images.read_exr(path)[..., :3]
+    except images.PictureError as exc:
+        if program() is None:
+            raise images.PictureError(str(exc).replace("The renderer's picture", "The picture"))
+    names = ("source.exr", "source.xml", "round.exr")
+    source, scene, made = (os.path.join(folder, n) for n in names)
+    shutil.copyfile(path, source)
+    with open(scene, "w", encoding="utf-8") as handle:
+        handle.write(core.all_round("source.exr", 2 * images.ENV_WIDTH))
+    command, flags = _politely(core.command(program(), names[1], names[2], 4))  # (no folder: see _run)
+    try:
+        subprocess.run(command, cwd=folder, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                       stderr=subprocess.DEVNULL, env=os_files.program_environment(os.environ),
+                       creationflags=flags, timeout=120)  # fmt: skip
+        return images.read_exr(made)[..., :3]
+    except (subprocess.TimeoutExpired, OSError, images.PictureError):
+        raise images.PictureError("This OpenEXR picture cannot be read: save it as .hdr.")
+    finally:
+        for name in (source, scene, made):
+            if os.path.isfile(name):
+                os.remove(name)
+
+
+def change_scene(doc, changes, step="Scene Settings", picture=None):
+    """Change Scene Settings in one undo step (step None: the caller has one open). picture: the
+    file read_picture made, to be kept in the design (changes then has its "picture"). Returns
     them all. RenderError: what is wrong, and nothing is changed."""
     if doc is None:
         raise RenderError("Open a design first.")
     before = scene_settings(doc)
     after = core.changed(before, changes)
-    if after == before:
+    if after["environment"] == core.OWN_PICTURE and picture is None and picture_file(doc) is None:
+        raise RenderError("The design has no picture of its own yet: choose one for its surroundings first.")
+    if after == before and picture is None:
         return after
     text = json.dumps(after, sort_keys=True)
     if step is not None:
         doc.openTransaction(step)
     try:
         obj = store(doc, create=True)
+        if picture is not None:
+            SceneProxy.ensure(obj)  # (an object from before there were pictures)
+            setattr(obj, PICTURE_PROP, picture)
         setattr(obj, PROP, text)
         obj.purgeTouched()
     except Exception:
@@ -561,6 +655,7 @@ class Part_(Cut_):
         self.cuts, self.caps = tuple(cuts), []
         self.smooth = True
         self.opacity = _opacity(body)
+        self.map_scale = 100.0  # (Texture Map Controls' Scale, for how deep a pattern is)
         if _is_mesh(body):
             self._mesh(body)
         else:
@@ -595,6 +690,12 @@ class Part_(Cut_):
             normals = np.tile(np.array(away, dtype=np.float64), (len(points), 1))
             self.caps.append((points, triangles, normals, look, None, number))
 
+    def pattern_scale(self, look):
+        """How many times its natural size the look's pattern is laid on this body."""
+        from . import appearance_mapping as mapping
+
+        return mapping.repeat_mm(1.0, appearance._field(look, "scale"), self.map_scale)
+
     def _mesh(self, body):
         import numpy as np
 
@@ -619,12 +720,15 @@ class Part_(Cut_):
     def _brep(self, body, tolerance):
         import numpy as np
 
+        from . import appearance_mapping as mapping
+
         step = _step_of(body)
         shape = step.Shape if step is not None else body.Shape
         placement = body.getGlobalPlacement() if step is not None else App.Placement()
         if step is None:
             shape = bodies.global_shape(body)
         data = appearance.get(body)
+        self.map_scale = mapping.with_defaults(data.get("map"))["scale"]
         whole, per_face = looks_of(body, step, len(shape.Faces))
         faces = tessellated(shape, tolerance)
         groups, order = {}, []
@@ -701,6 +805,30 @@ class Decal_(Cut_):
         return self.cut()
 
 
+_SKIES = {}  # environment -> its light, not turned (the last few: making one takes a second)
+
+
+def light_around(scene, picture=None):
+    """The light around the design as the Scene Settings say, turned (not yet its brightness).
+    picture: the file of the design's own surroundings."""
+    key = scene["environment"]
+    if key == core.OWN_PICTURE:
+        if picture is None or not os.path.isfile(picture):
+            raise RenderError("The picture of the design's surroundings is gone: choose one in Scene Settings.")
+        facts = os.stat(picture)
+        key = (picture, facts.st_mtime_ns, facts.st_size)
+    light = _SKIES.get(key)
+    if light is None:
+        if isinstance(key, tuple):
+            light = images.read_exr(picture)[..., :3]
+        else:
+            light = images.environment(key)
+        while len(_SKIES) >= 3:
+            _SKIES.pop(next(iter(_SKIES)))
+        _SKIES[key] = light
+    return images.turned(light, scene["rotation"])
+
+
 # -- one picture ----------------------------------------------------------------------------------------
 STAGES = ("model", "scene", "render", "picture")
 
@@ -719,13 +847,41 @@ def default_path(doc):
     return os_files.free_name(path) if os.path.exists(path) else path
 
 
+JPEGS = (".jpg", ".jpeg")
+OTHER_KINDS = (".bmp", ".exr", ".gif", ".hdr", ".pdf", ".svg", ".tga", ".tif", ".tiff", ".webp")
+
+
+def with_ending(path):
+    """The path with the ending of a kind of picture that can be saved: .png when it has none ("Arm
+    v1.2" has none). RenderError: it ends like a picture of a kind that is not written here."""
+    ending = os.path.splitext(path)[1].lower()
+    if ending in OTHER_KINDS:
+        raise RenderError("A picture is saved as PNG or JPEG, not as %s: end the name in .png or .jpg." % ending)
+    return path if ending == ".png" or ending in JPEGS else path + ".png"
+
+
+def picture_bytes(pixels, path):
+    """The file for these pixels, of the kind the path's ending says."""
+    if os.path.splitext(path)[1].lower() not in JPEGS:
+        return images.png_bytes(pixels)
+    from .compat import QtCore, QtGui
+
+    height, width = pixels.shape[:2]
+    rows = pixels[..., :3].tobytes()
+    image = QtGui.QImage(rows, width, height, 3 * width, QtGui.QImage.Format_RGB888)
+    data = QtCore.QByteArray()
+    buffer = QtCore.QBuffer(data)
+    buffer.open(QtCore.QIODevice.WriteOnly)
+    if not image.save(buffer, "JPEG", 95):
+        raise RenderError("The JPEG picture could not be made: save it as .png.")
+    return bytes(data.data())
+
+
 def checked_path(path):
     path = str(path or "").strip()
     if not path:
         raise RenderError("Say where to save the picture.")
-    path = os.path.abspath(os.path.expanduser(path))
-    if os.path.splitext(path)[1].lower() != ".png":
-        path += ".png"
+    path = with_ending(os.path.abspath(os.path.expanduser(path)))
     folder = os.path.dirname(path)
     if not os.path.isdir(folder):
         raise RenderError('The folder "%s" does not exist.' % folder)
@@ -799,9 +955,10 @@ def _sweep():
 class Job:
     """One picture. Make it, then call poll() (a timer, or wait()) until `finished`.
 
-    options: "path" (a .png), "width", "height", "quality", "transparent" (leave the
+    options: "path" (a .png or .jpg), "width", "height", "quality", "transparent" (leave the
     background open), "camera" (render_core.Camera; needed), "scene" (Scene Settings to use
-    instead of the design's), "denoise", "fit" (a number: the camera, one of the standard views,
+    instead of the design's), "picture" (the file of its own surroundings, default: the
+    design's), "denoise", "fit" (a number: the camera, one of the standard views,
     is moved until what the picture shows fills it and stands in its middle, then that many
     times closer).
     A preview (the Scene Settings dialog's little picture): "preview" True, no path; its pixels
@@ -829,8 +986,11 @@ class Job:
                 raise RenderError("A picture with this name is being made now: choose another name.")
             _try_place(self.path)
         self.transparent = bool(options.get("transparent"))
+        if self.transparent and self.path and os.path.splitext(self.path)[1].lower() in JPEGS:
+            raise RenderError("A JPEG picture cannot have a transparent background: end the name in .png.")
         self.denoise = bool(options.get("denoise", True))
         self.scene = core.settings(options.get("scene") or scene_settings(doc))
+        self.surroundings = options.get("picture") or picture_file(doc)
         self.waiting = visible(doc)
         box = box_of(self.waiting)
         if box is None:
@@ -986,29 +1146,13 @@ class Job:
         return os.path.join(self.folder, name)
 
     def _write_scene(self):
-        names = {}
-        for part in self.parts:
-            for points, triangles, normals, look, uvs in part.smoothed():
-                key = json.dumps([look, part.opacity], sort_keys=True)
-                if key not in names:
-                    names[key] = "look%d" % len(names)
-                    if "decal" in look:
-                        texture = self._decal(look, names[key])
-                        self.made.add_decal(names[key], texture, look["opacity"])
-                    else:
-                        made = core.material(look, part.opacity)
-                        texture = self._texture(look, names[key]) if uvs is not None else None
-                        self.made.add_material(names[key], made, texture)
-                self.made.add_mesh(points, triangles, normals, names[key], uvs)
-                if self._cancel:
-                    return
-        if not self.made.triangles:
-            raise RenderError("There is nothing to render: the visible bodies are empty.")
+        if not self._fill():
+            return
         if self.fit:
             self._fit_camera(float(self.fit))
-        sky = images.environment(self.scene["environment"], rotation=self.scene["rotation"])
+        sky = light_around(self.scene, self.surroundings)
         images.write_exr(self._file("environment.exr"), sky)
-        self._sky = sky * float(self.scene["brightness"] / 100.0)
+        self._sky = sky * core.shown_light(self.scene)
         if self._cancel:
             return
         text = self.made.text(
@@ -1026,6 +1170,31 @@ class Job:
         if not self.preview:
             self.parts = []
 
+    def _fill(self):
+        """The bodies and their looks into the scene (their pictures into the folder); False:
+        stopped meanwhile."""
+        names = {}
+        for part in self.parts:
+            for points, triangles, normals, look, uvs in part.smoothed():
+                key = json.dumps([look, part.opacity], sort_keys=True)
+                if key not in names:
+                    names[key] = "look%d" % len(names)
+                    if "decal" in look:
+                        texture = self._decal(look, names[key])
+                        self.made.add_decal(names[key], texture, look["opacity"])
+                    else:
+                        made = core.material(look, part.opacity)
+                        texture = self._texture(look, names[key]) if uvs is not None else None
+                        if uvs is not None and self.scene["relief"]:
+                            made["relief"] = self._relief(look, part)
+                        self.made.add_material(names[key], made, texture)
+                self.made.add_mesh(points, triangles, normals, names[key], uvs)
+                if self._cancel:
+                    return False
+        if not self.made.triangles:
+            raise RenderError("There is nothing to render: the visible bodies are empty.")
+        return True
+
     def _fit_camera(self, zoom):
         import numpy as np
 
@@ -1039,19 +1208,65 @@ class Job:
         import numpy as np
 
         from . import appearance_textures as textures
+        from . import render_relief as reliefs
 
         color = tuple(look["color"][:3])
-        dark, light = textures.inks(look["texture"], color, appearance._field(look, "pattern_color"))
-        data = textures.colored_pixels(look["texture"], dark, light, TEXTURE_SIZE)
-        if data is None:
-            return None
-        ink = np.frombuffer(data, dtype=np.uint8).reshape(TEXTURE_SIZE, TEXTURE_SIZE, 4) / 255.0
-        shows = ink[..., 3:4]
-        mixed = ink[..., :3] * shows + np.array(color) * (1.0 - shows)
+        own = appearance._field(look, "pattern_color")
+        dark, light = textures.inks(look["texture"], color, own)
+        bumps = reliefs.relief(look["texture"]) if self.scene["relief"] else None
+        if bumps is not None:  # (its light and shadow are real now, not painted; a color of its own stays)
+            light = tuple(c + (i - c) * bumps.ink for c, i in zip(color, light))
+            if not own:
+                dark = tuple(c + (i - c) * bumps.ink for c, i in zip(color, dark))
+        grain = reliefs.grain(look["texture"]) if bumps is not None else None
+        if grain is not None:  # (a wood, its pores as fine as its relief's)
+            low, high = textures.value_range(look["texture"])
+            shows = np.where(grain < 0.0, grain / min(low, -1e-9), grain / max(high, 1e-9))
+            shows = np.clip(shows, 0.0, 1.0)[..., None]
+            mixed = np.where(grain[..., None] < 0.0, dark, light)
+        else:
+            data = textures.colored_pixels(look["texture"], dark, light, TEXTURE_SIZE)
+            if data is None:
+                return None
+            ink = np.frombuffer(data, dtype=np.uint8).reshape(TEXTURE_SIZE, TEXTURE_SIZE, 4) / 255.0
+            shows, mixed = ink[..., 3:4], ink[..., :3]
+        mixed = mixed * shows + np.array(color) * (1.0 - shows)
         pixels = (np.clip(mixed, 0.0, 1.0) * 255.0 + 0.5).astype(np.uint8)[::-1]  # (top row first)
         with open(self._file(name + ".png"), "wb") as handle:
             handle.write(images.png_bytes(pixels))
         return name + ".png"
+
+    def _relief(self, look, part):
+        """What the renderer needs for the heights of a look's pattern (render_core._relief), the
+        height picture written once; None: this pattern is flat."""
+        import numpy as np
+
+        from . import render_relief as reliefs
+
+        key = look["texture"]
+        bumps = reliefs.relief(key)
+        if bumps is None:
+            return None
+        files = {}
+        for kind, make in (("heights", reliefs.heights), ("turns", reliefs.turns)):
+            files[kind] = "%s_%s.exr" % (kind, key)
+            if os.path.isfile(self._file(files[kind])):
+                continue
+            values = make(key)
+            if values is None:
+                files[kind] = None
+                continue
+            if kind == "turns":
+                values = values * 0.25  # (a quarter of a turn)
+            images.write_exr(self._file(files[kind]), values[::-1], whole=kind == "heights")
+        return {
+            "file": files["heights"],
+            "turns": files["turns"],
+            "depth": bumps.depth * part.pattern_scale(look),
+            "duller": bumps.duller,
+            "stretch": bumps.stretch,
+            "lacquer": bumps.under_lacquer,
+        }
 
     def _decal(self, look, name):
         """A decal's picture as a PNG file of its own (any kind of picture Qt reads); its name."""
@@ -1085,6 +1300,7 @@ class Job:
             env=os_files.program_environment(os.environ),
             creationflags=flags,
         )
+        leash = _on_a_leash(self._process)
         try:
             if self._cancel:  # (stopped while it was starting: cancel() saw no process)
                 self._process.kill()
@@ -1105,6 +1321,8 @@ class Job:
                 process.kill()
                 process.wait()
             process.stdout.close()
+            if leash is not None:
+                leash()
         if self._cancel:
             return
         if code != 0 or not os.path.isfile(self._file("picture.exr")):
@@ -1126,11 +1344,17 @@ class Job:
             raise RenderError("The renderer gave a picture of another size.")
         width, height = self.size
         rows = []
+        far = core.far_blur(self.camera, self.scene, self.made.middle, self.size)
+        around = None
+        if far >= 0.5 and not self.transparent and self.scene["background"] != "color":
+            around = images.behind(self._sky, self.camera, self.size, far)
         for first in range(0, height, ROWS):  # (in strips: a big picture is a lot of memory)
             last = min(height, first + ROWS)
             back = None
             if not self.transparent and self.scene["background"] == "color":
                 back = self.scene["color"]
+            elif around is not None:
+                back = around[first:last]
             elif not self.transparent:
                 back = images.seen(self._sky, self.camera.looks(width, height, first, last))
             strip = images.developed(light[first:last], self.scene["exposure"], back, self.transparent)
@@ -1138,7 +1362,7 @@ class Job:
         self.pixels = pixels = np.concatenate(rows)
         if self.preview:
             return
-        data = images.png_bytes(pixels)
+        data = picture_bytes(pixels, self.path)
         try:
             self._save(data, self.path)
         except OSError as exc:  # (a stick pulled out, a full disk: minutes of work are kept)
@@ -1200,6 +1424,52 @@ def _politely(command):
         return command, os_files.CREATE_NO_WINDOW | 0x00004000  # (BELOW_NORMAL_PRIORITY_CLASS)
     nice = shutil.which("nice")  # (it becomes the program it starts: Stop still ends it)
     return ([nice, "-n", "10"] + command if nice else command), 0
+
+
+def _on_a_leash(process):
+    """Windows: the renderer in a job object that only this program holds, so that Windows ends it
+    when Fission 180 is gone, however it went (a crash too; on Linux the renderer ends by itself
+    when nobody reads what it says). Returns what lets go of it afterwards, or None."""
+    if os.name != "nt":
+        return None
+    try:
+        import ctypes
+
+        return leashed(process, ctypes.WinDLL("kernel32", use_last_error=True))
+    except Exception as exc:  # (it renders without, as before)
+        warn("render: the renderer is not tied to this program (%s)" % exc)
+        return None
+
+
+def leashed(process, kernel):
+    """_on_a_leash with Windows' kernel32 (the tests give another)."""
+    import ctypes
+
+    word, number, pointer = ctypes.c_uint32, ctypes.c_size_t, ctypes.c_void_p
+
+    class Basic(ctypes.Structure):  # JOBOBJECT_BASIC_LIMIT_INFORMATION
+        _fields_ = [("process_time", ctypes.c_int64), ("job_time", ctypes.c_int64), ("flags", word),
+                    ("least", number), ("most", number), ("active", word), ("affinity", number),
+                    ("priority", word), ("scheduling", word)]  # fmt: skip
+
+    class Extended(ctypes.Structure):  # JOBOBJECT_EXTENDED_LIMIT_INFORMATION
+        _fields_ = [("basic", Basic), ("io", ctypes.c_uint64 * 6), ("memory", number * 4)]
+
+    kernel.CreateJobObjectW.restype = pointer
+    kernel.CreateJobObjectW.argtypes = [pointer, pointer]
+    kernel.SetInformationJobObject.argtypes = [pointer, ctypes.c_int, pointer, word]
+    kernel.AssignProcessToJobObject.argtypes = [pointer, pointer]
+    kernel.CloseHandle.argtypes = [pointer]
+    job = kernel.CreateJobObjectW(None, None)
+    if not job:
+        raise OSError("CreateJobObject")
+    limits = Extended()
+    limits.basic.flags = 0x2000  # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+    done = kernel.SetInformationJobObject(job, 9, ctypes.byref(limits), ctypes.sizeof(limits))
+    if not done or not kernel.AssignProcessToJobObject(job, int(process._handle)):
+        kernel.CloseHandle(job)
+        raise OSError("SetInformationJobObject or AssignProcessToJobObject")
+    return lambda: kernel.CloseHandle(job)
 
 
 def stop_all():

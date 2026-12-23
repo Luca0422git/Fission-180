@@ -8,6 +8,7 @@ design is moved to the middle of the scene and made about 1 large there, so that
 0.1 mm nor a 100 m part, nor one far from the origin, meets the limits of its 32 bit numbers.
 """
 
+import copy
 import math
 import os
 import re
@@ -29,6 +30,7 @@ SHAPES = {  # picture shapes: (width, height) shares; None: the 3D view's own sh
     "2:3": (2, 3),
     "9:16": (9, 16),
 }
+OWN_PICTURE = "picture"  # the environment that is the design's own picture
 DEFAULTS = {
     "environment": "studio",
     "rotation": 0.0,  # degrees, counter-clockwise from above
@@ -40,15 +42,22 @@ DEFAULTS = {
     "camera": "view",
     "focal_length": 50.0,  # mm, on a 36 x 24 mm picture
     "exposure": 0.0,  # stops
+    "blur": False,  # depth of field
+    "f_number": 5.6,  # the lens' opening is its length over this
+    "focus": [],  # mm: the point that is sharp; none: the design's middle
     "shape": "view",
+    "relief": True,  # the patterns' heights (render_relief.py)
+    "lamps": [],  # lamps placed in the scene (render_light.LAMP)
+    "picture": {},  # the design's own surroundings: {"name": the file's, "show": render_light}
 }
 LIMITS = {
     "rotation": (-360.0, 360.0),
     "brightness": (0.0, 1000.0),
     "focal_length": (10.0, 500.0),
     "exposure": (-10.0, 10.0),
+    "f_number": (0.5, 1000.0),
 }
-UNITS = {"rotation": "deg", "brightness": "%", "focal_length": "mm", "exposure": "stops"}
+UNITS = {"rotation": "deg", "brightness": "%", "focal_length": "mm", "exposure": "stops", "f_number": "(the f-number)"}
 NAMES = {
     "environment": "Environment",
     "rotation": "Rotation",
@@ -60,7 +69,13 @@ NAMES = {
     "camera": "Camera",
     "focal_length": "Focal Length",
     "exposure": "Exposure",
+    "blur": "Depth of Field",
+    "f_number": "F-Number",
+    "focus": "Focus",
     "shape": "Aspect Ratio",
+    "relief": "Surface Relief",
+    "lamps": "Lamps",
+    "picture": "Picture",
 }
 
 # (key, name, light paths per pixel, tip)
@@ -69,6 +84,8 @@ QUALITIES = (
     ("standard", "Standard", 160, "Good for most pictures"),
     ("final", "Final", 640, "The cleanest: glass and small lamps without specks"),
 )
+LIVE_PATHS = 640  # the picture in the 3D view is done after so many light paths per pixel (as Final)
+LIVE_AREA = 1500000  # pixels: the biggest it is made; a bigger view shows it enlarged
 PREVIEW_SAMPLES = 24  # the Scene Settings dialog's little picture
 MIN_PIXELS, MAX_PIXELS, MAX_AREA = 16, 8000, 40000000
 # (a picture's numbers are what a screen shows, not amounts of light: without this word for it the
@@ -82,6 +99,8 @@ class RenderError(ValueError):
 
 
 def samples(quality):
+    if isinstance(quality, int):  # (a pass of the picture in the 3D view: so many light paths)
+        return max(1, quality)
     if quality == "preview":
         return PREVIEW_SAMPLES
     for key, _name, count, _tip in QUALITIES:
@@ -92,9 +111,37 @@ def samples(quality):
     )
 
 
+def fineness(paths):
+    """What so many light paths per pixel are as good as, in the Render dialog's words."""
+    name = "rough"
+    for _key, label, count, _tip in QUALITIES:
+        if paths >= count:
+            name = "as fine as " + label
+    return name
+
+
+def live_size(width, height):
+    """The size the picture in a 3D view of width x height pixels is made at."""
+    width, height = max(MIN_PIXELS, int(width)), max(MIN_PIXELS, int(height))
+    less = min(1.0, math.sqrt(LIVE_AREA / float(width * height)))
+    return max(MIN_PIXELS, int(width * less)), max(MIN_PIXELS, int(height * less))
+
+
+def next_pass(done, setup, per_path, limit=LIVE_PATHS, turn=4.0):
+    """How many light paths the next pass takes: as many as were done before (each pass makes the
+    picture a good deal finer, however many there were), but no longer than `turn` seconds, or 2.5
+    times what a pass costs besides (setup seconds; per_path: seconds of one path)."""
+    if done >= limit:
+        return 0
+    want = max(4, done)
+    if per_path > 0.0 and done:  # (the first one takes its four: with less it is no picture)
+        want = min(want, int(max(turn, 2.5 * setup) / per_path))
+    return max(1, min(want, limit - done))
+
+
 def settings(data=None):
     """Complete Scene Settings from what is stored: what is missing or no sense is the default."""
-    out = {k: (list(v) if isinstance(v, list) else v) for k, v in DEFAULTS.items()}
+    out = copy.deepcopy(DEFAULTS)
     for key, value in (data or {}).items():
         try:
             out.update(changed({}, {key: value}))
@@ -122,15 +169,23 @@ def changed(current, changes):
                 raise RenderError(
                     "%s is between %g and %g %s." % (name, low, high, UNITS[key])
                 )
-        elif key in ("ground", "reflections"):
+        elif key in ("ground", "reflections", "relief", "blur"):
             if not isinstance(value, (bool, int)):
                 raise RenderError("%s is on or off." % name)
             value = bool(value)
         elif key == "color":
             value = _color(value)
+        elif key == "focus":
+            value = _point(value)
+        elif key == "lamps":
+            from . import render_light
+
+            value = render_light.lamps(value)
+        elif key == "picture":
+            value = _picture(value)
         else:
             choices = {
-                "environment": images.ENVIRONMENT_KEYS,
+                "environment": images.ENVIRONMENT_KEYS + (OWN_PICTURE,),
                 "background": BACKGROUNDS,
                 "camera": CAMERAS,
                 "shape": tuple(SHAPES),
@@ -139,6 +194,52 @@ def changed(current, changes):
                 raise RenderError("%s is one of: %s." % (name, ", ".join(choices)))
         out[key] = value
     return out
+
+
+def shown_light(scene):
+    """What the light around the design is multiplied with where it is seen behind the design."""
+    show = scene["picture"].get("show", 1.0) if scene["environment"] == OWN_PICTURE else 1.0
+    return float(scene["brightness"] / 100.0 * show)
+
+
+def all_round(picture_file, width):
+    """A scene file that shows nothing but a picture of surroundings, all round: how the renderer
+    turns a kind of picture only it reads into one of ours."""
+    # (a camera that sees all round takes its directions as the map has them, when it is not turned)
+    matrix = "1 0 0 0  0 1 0 0  0 0 1 0  0 0 0 1"
+    return (
+        '<cycles>\n<integrator use_adaptive_sampling="false" use_denoise="false" />\n'
+        '<film filter_type="box" filter_width="1" />\n'
+        '<transform matrix="%s">\n<camera width="%d" height="%d" camera_type="panorama" '
+        'panorama_type="equirectangular" />\n</transform>\n<background>\n'
+        '<environment_texture name="sky" filename="%s" colorspace="scene_linear" />\n'
+        '<background name="light" strength="1" />\n<connect from="sky color" to="light color" />\n'
+        '<connect from="light background" to="output surface" />\n</background>\n</cycles>\n'
+        % (matrix, width, width // 2, picture_file)
+    )
+
+
+def _point(value):
+    try:
+        out = [float(c) for c in value or []]
+    except (TypeError, ValueError):
+        out = [0.0]
+    if len(out) not in (0, 3) or not all(math.isfinite(c) and abs(c) < 1e9 for c in out):
+        raise RenderError("The point in focus is three numbers (x, y, z), or none for the design's middle.")
+    return out
+
+
+def _picture(value):
+    """What is known of the design's own surroundings (the picture itself is a file in the design)."""
+    if not value:
+        return {}
+    try:
+        name, show = str(value["name"])[:200], float(value.get("show", 1.0))
+    except (TypeError, KeyError, ValueError, AttributeError):
+        raise RenderError("The picture of the surroundings is said by its file.")
+    if not (math.isfinite(show) and 0.0 < show <= 1.0):
+        show = 1.0
+    return {"name": name, "show": show}
 
 
 def _color(value):
@@ -395,12 +496,12 @@ class Camera:
         return np.stack([width / 2.0 + x * short, height / 2.0 - y * short], axis=1)
 
 
-    def looks(self, width, height, first=0, last=None):
-        """The direction each pixel looks in (rows first..last of a picture of this size): the
-        other way round of project."""
+    def looks(self, width, height, first=0, last=None, beside=0):
+        """The direction each pixel looks in (rows first..last of a picture of this size, and so
+        many columns `beside` it on both sides): the other way round of project."""
         if last is None:
             last = height
-        x = (np.arange(width) + 0.5 - width / 2.0) / (min(width, height) / 2.0)
+        x = (np.arange(-beside, width + beside) + 0.5 - width / 2.0) / (min(width, height) / 2.0)
         y = (height / 2.0 - np.arange(first, last) - 0.5) / (min(width, height) / 2.0)
         half = 0.0 if self.kind == "orthographic" else math.tan(self.extent / 2.0)
         out = (
@@ -409,6 +510,35 @@ class Camera:
             + (y * half)[:, None, None] * self.up
         )
         return out / np.linalg.norm(out, axis=2, keepdims=True)
+
+
+FLAT_LENS = 50.0  # mm: an orthographic view is blurred as by this lens, standing where it sees as much
+
+
+def lens(camera, scene, middle):
+    """(the radius (mm) of the lens' opening, how far (mm) it is to what is sharp), or None: all is
+    sharp. The lens is a real one in the design's own millimetres: 50 mm at f/5.6 opens 8.9 mm wide,
+    so a small part taken from near is blurred much and a machine hardly."""
+    if not scene["blur"]:
+        return None
+    away = camera.depth(scene["focus"] or middle)
+    length = FLAT_LENS
+    if camera.kind == "orthographic":
+        away = camera.extent / 2.0 / math.tan(field_of_view(FLAT_LENS) / 2.0)
+    else:
+        length = focal_length(camera.extent)
+    if away <= 1e-9:
+        raise RenderError("The point in focus is behind the camera: pick another one.")
+    return length / scene["f_number"] / 2.0, away
+
+
+def far_blur(camera, scene, middle, size):
+    """How many pixels the edge of something endlessly far away is spread to each side."""
+    found = lens(camera, scene, middle)
+    if found is None or camera.kind == "orthographic":
+        return 0.0  # (an orthographic picture sees one direction of the surroundings: one color)
+    radius, away = found
+    return radius / (away * math.tan(camera.extent / 2.0)) * min(size) / 2.0
 
 
 def field_of_view(focal_length):
@@ -487,6 +617,20 @@ def corner_normals(points, triangles, keep=math.cos(math.radians(35.0))):
         back.reshape(-1, 3),
         normals.reshape(-1, 3)[first],
     )
+
+
+def across_strokes(points, triangles, uvs):
+    """The direction (unit, one per corner) in which a pattern's v grows on each triangle: strokes
+    run along u, the light they stretch goes across them."""
+    p = np.asarray(points, dtype=np.float64)[np.asarray(triangles)]
+    uv = np.asarray(uvs, dtype=np.float64).reshape(-1, 3, 2)
+    e1, e2 = p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]
+    d1, d2 = uv[:, 1] - uv[:, 0], uv[:, 2] - uv[:, 0]
+    turn = np.sign(d1[:, 0] * d2[:, 1] - d2[:, 0] * d1[:, 1])
+    across = (e2 * d1[:, :1] - e1 * d2[:, :1]) * turn[:, None]
+    size = np.linalg.norm(across, axis=1, keepdims=True)
+    across = np.where(size > 1e-12, across / np.maximum(size, 1e-300), (1.0, 0.0, 0.0))
+    return np.repeat(across, 3, axis=0)
 
 
 def clipped(points, triangles, normals, uvs, base, away):
@@ -596,6 +740,9 @@ class Scene:
         if made["glow"] > 0.0:
             parts["emission_color"] = " ".join(_num(c) for c in made["glow_color"])
             parts["emission_strength"] = _num(made["glow"])
+        relief = made.get("relief")
+        if relief:
+            parts["anisotropic"] = _num(relief["stretch"])
         lines = ['<shader name="%s">' % name]
         lines.append(
             '<principled_bsdf name="look" distribution="multi_ggx" %s />'
@@ -607,9 +754,43 @@ class Scene:
                 'extension="periodic" />' % (texture_file, SCREEN_COLORS)
             )
             lines.append('<connect from="pattern color" to="look base_color" />')
+        if relief:
+            lines += self._relief(made, relief)
         lines.append('<connect from="look bsdf" to="output surface" />')
         lines.append("</shader>")
         return "\n".join(lines)
+
+    def _relief(self, made, relief):
+        """The nodes that give a look its pattern's heights: {"file" (0..1), "depth" (mm),
+        "duller", "stretch", "turns" (a file: where the strokes run the other way), "lacquer"}."""
+        lines = [
+            '<image_texture name="heights" filename="%s" colorspace="scene_linear" '
+            'interpolation="cubic" extension="periodic" />' % relief["file"],
+            '<bump name="bumps" distance="%s" />' % _num(relief["depth"] * self.scale),
+            '<connect from="heights color" to="bumps height" />',
+            '<connect from="bumps normal" to="look normal" />',
+        ]
+        if made["coat"] > 0.0 and not relief["lacquer"]:
+            lines.append('<connect from="bumps normal" to="look coat_normal" />')
+        if relief["duller"] > 0.0:  # (the deeper, the duller)
+            lines += [
+                '<math name="duller" math_type="multiply_add" value2="%s" value3="%s" use_clamp="true" />'
+                % (_num(-relief["duller"]), _num(made["roughness"] + relief["duller"])),
+                '<connect from="heights color" to="duller value1" />',
+                '<connect from="duller value" to="look roughness" />',
+            ]
+        if relief["stretch"] > 0.0:
+            lines += [
+                '<tangent name="across" direction_type="uv_map" />',
+                '<connect from="across tangent" to="look tangent" />',
+            ]
+            if relief["turns"]:
+                lines += [
+                    '<image_texture name="turns" filename="%s" colorspace="scene_linear" '
+                    'interpolation="closest" extension="periodic" />' % relief["turns"],
+                    '<connect from="turns color" to="look anisotropic_rotation" />',
+                ]
+        return lines
 
     def _decal_shader(self, name, picture_file, opacity):
         return "\n".join(
@@ -635,12 +816,27 @@ class Scene:
             text.append(' N="%s"' % _floats(normals))
         if uvs is not None:
             text.append(' UV="%s"' % _floats(uvs))
+            relief = self.materials.get(material, ({},))[0].get("relief")
+            if relief and relief["stretch"] > 0.0:
+                across = across_strokes(points, triangles, uvs)
+                text.append(' tangent="%s" tangent_sign="%s"' % (_floats(across), "1 " * len(across)))
         text.append(' verts="%s"' % _ints(triangles))
         text.append(' nverts="%s"' % " ".join(["3"] * len(triangles)))
         text.append(" />\n</state>")
         return "".join(text)
 
-    def _camera(self, camera, width, height):
+    def _camera(self, camera, width, height, scene):
+        # (an orthographic camera was moved out of the design, but its lens stands where it stood)
+        opening = lens(camera, scene, self.middle)
+        blur = ""
+        if opening is not None:
+            sharp = camera.depth(scene["focus"] or self.middle)
+            if sharp <= 1e-9:
+                raise RenderError("The point in focus is behind the camera: pick another one.")
+            radius = opening[0] * sharp / opening[1] * self.scale
+            if camera.kind == "orthographic":  # (its matrix makes the picture's half 1 long)
+                radius /= camera.extent / 2.0 * self.scale
+            blur = ' aperturesize="%s" focaldistance="%.9g"' % (_num(radius), sharp * self.scale)
         place = self.placed(camera.position)[0:3]
         size = 1.0
         kind = 'camera_type="perspective" fov="%s"' % _num(camera.extent)
@@ -651,8 +847,8 @@ class Scene:
         rows += [list(camera.forward) + [0], list(place) + [1]]
         matrix = " ".join("%.9g" % v for row in rows for v in row)
         return (
-            '<transform matrix="%s">\n<camera width="%d" height="%d" %s nearclip="1e-4" '
-            'farclip="1e5" />\n</transform>' % (matrix, width, height, kind)
+            '<transform matrix="%s">\n<camera width="%d" height="%d" %s%s nearclip="1e-4" '
+            'farclip="1e5" />\n</transform>' % (matrix, width, height, kind, blur)
         )
 
     def _ground(self, reflections):
@@ -674,8 +870,11 @@ class Scene:
         )
 
     def text(self, camera, size, scene, quality="standard", environment_file="environment.exr",
-             open_background=None, denoise=True, seed=0):
-        """The scene file's text. scene: Scene Settings; open_background: leave the background
+             open_background=None, denoise=True, seed=0, model_file=None, quick=0):
+        """The scene file's text. model_file: the bodies stand in this file already
+        (model_text), so that the next picture of the same design has only its few lines to write.
+        quick: for a picture somebody waits for, the size of the light's map (its bright places are
+        found on it) and the quick way of cleaning; the paths themselves are the same. scene: Scene Settings; open_background: leave the background
         out of the picture (its alpha says where nothing is), default: when it is a colour.
         (render.py always does, and lays the environment behind it itself: where a body's edge
         covers a pixel in part over the ground, Cycles 5.3 makes it darker than both.)"""
@@ -688,19 +887,23 @@ class Scene:
         out.append(
             '<integrator seed="%d" max_bounce="16" max_diffuse_bounce="5" max_glossy_bounce="8" '
             'max_transmission_bounce="16" transparent_max_bounce="24" sample_clamp_indirect="20" '
-            'filter_glossy="0.3" use_adaptive_sampling="true" adaptive_threshold="%s" '
-            'use_denoise="%s" denoiser_type="openimagedenoise" denoise_use_gpu="false" />'
+            'filter_glossy="0.3" use_adaptive_sampling="%s" adaptive_threshold="%s" '
+            'use_denoise="%s" denoiser_type="openimagedenoise" denoiser_quality="%s" '
+            'denoise_use_gpu="false" />'
             % (
                 int(seed),
+                # (a pass counts as many light paths everywhere: they are averaged by their number)
+                "false" if isinstance(quality, int) else "true",
                 "0.02" if quality in ("draft", "preview") else ("0.01" if quality == "standard" else "0.004"),
                 "true" if denoise else "false",
+                "fast" if quick else "high",
             )
         )
         out.append(
             '<film filter_type="blackman_harris" filter_width="1.5" '
             'use_approximate_shadow_catcher="true" />'
         )
-        out.append(self._camera(camera, width, height))
+        out.append(self._camera(camera, width, height, scene))
         out.append(
             '<background transparent="%s">\n'
             '<environment_texture name="sky" filename="%s" colorspace="scene_linear" />\n'
@@ -718,18 +921,32 @@ class Scene:
         out.append(
             '<state shader="default_background">\n'
             '<light light_type="background" use_mis="true" map_resolution="%d" />\n</state>'
-            % images.ENV_WIDTH
+            % (quick or images.ENV_WIDTH)
         )
-        for name in sorted(self.materials):
-            out.append(self._shader(name, *self.materials[name]))
-        for name in sorted(self.decals):
-            out.append(self._decal_shader(name, *self.decals[name]))
+        if model_file is None:
+            out += self._looks()
+        else:
+            out.append('<include src="%s" />' % model_file)
         if ground:
             out.append(self._ground(scene["reflections"]))
-        for mesh in self.meshes:
-            out.append(self._mesh(*mesh))
+        lit = [made for made in scene["lamps"] if made["on"] and made["brightness"] > 0.0]
+        for number, made in enumerate(lit):
+            from . import render_light
+
+            out.append(render_light.lamp_text(made, "lamp%d" % number, self.placed, self.scale))
+        if model_file is None:
+            out += [self._mesh(*mesh) for mesh in self.meshes]
         out.append("</cycles>\n")
         return "\n".join(out)
+
+    def _looks(self):
+        out = [self._shader(name, *self.materials[name]) for name in sorted(self.materials)]
+        return out + [self._decal_shader(name, *self.decals[name]) for name in sorted(self.decals)]
+
+    def model_text(self):
+        """The bodies and their looks alone, as a file of its own (text's model_file)."""
+        parts = ["<cycles>"] + self._looks() + [self._mesh(*mesh) for mesh in self.meshes]
+        return "\n".join(parts + ["</cycles>\n"])
 
     def above_ground(self, camera):
         """False when the picture is taken from under the ground: the plane would hide the
