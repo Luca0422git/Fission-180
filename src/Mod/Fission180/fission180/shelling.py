@@ -39,6 +39,7 @@ import json
 import math
 import time
 
+from . import kernel_offset
 from . import edge_faces, edge_kind
 from . import flat_faces
 from . import merge_faces, shape_checks
@@ -556,7 +557,7 @@ def _kernel_offset(solid, offset, join):
     """OpenCASCADE's offset of the whole of `solid`; raises where it must not be asked."""
     if join == 2 and _meets_twice(solid):
         raise ShellError("not offset as it is")  # (crashes FreeCAD: see above)
-    return solid.makeOffsetShape(offset, TOL, False, False, 0, join, False)
+    return kernel_offset.offset(solid, offset, TOL, False, False, 0, join, False)
 
 
 def _split_curved(solid, faces, cuts):
@@ -740,9 +741,9 @@ def _by_splitting(solid, faces, offset, join):
         for one in joins:
             try:
                 if chosen:
-                    result = part.makeThickness(chosen, offset, TOL, False, False, 0, one)
+                    result = kernel_offset.thickness(part, chosen, offset, TOL, False, False, 0, one)
                 else:
-                    result = part.makeOffsetShape(offset, TOL, False, False, 0, one, False)
+                    result = kernel_offset.offset(part, offset, TOL, False, False, 0, one, False)
                 if len(result.Solids) != 1 or not _sound(result, solid, offset):
                     continue
                 result = result.Solids[0]
@@ -1188,14 +1189,14 @@ def _kernel_thick(solid, faces, offset, join, bake=True):
     if join == 2 and _meets_twice(solid):
         raise ShellError("not shelled as it is")  # (its sharp offset crashes FreeCAD)
     try:
-        result = solid.makeThickness(faces, offset, TOL, False, False, 0, join)
+        result = kernel_offset.thickness(solid, faces, offset, TOL, False, False, 0, join)
     except Exception:
         result = None
     if bake and (result is None or result.isNull() or not _sound(result, solid, offset)):
         baked = _baked(solid, faces)
         if baked is not None:
             try:
-                again = baked[0].makeThickness(baked[1], offset, TOL, False, False, 0, join)
+                again = kernel_offset.thickness(baked[0], baked[1], offset, TOL, False, False, 0, join)
                 if again is not None and not again.isNull() and _sound(again, solid, offset):
                     return again
             except Exception:
@@ -1683,7 +1684,7 @@ def _free_form(solid, faces, offset):
         return None
     for within in (TOL, LOOSE):
         try:
-            result = solid.makeThickness(faces, offset, within, False, False, 0, 0)
+            result = kernel_offset.thickness(solid, faces, offset, within, False, False, 0, 0)
             if (
                 len(result.Solids) == 1
                 and _sound(result, solid, offset)
@@ -1747,7 +1748,7 @@ def _skin_made(solid, faces, offset):
             return None
         if _rim_exact(solid, faces) is None:
             return None
-        result = Part.Shell(kept).makeOffsetShape(offset, TOL, False, False, 0, 0, True)
+        result = kernel_offset.offset(Part.Shell(kept), offset, TOL, False, False, 0, 0, True)
         if len(result.Solids) != 1 or not _sound(result, solid, offset):
             return None
         result = result.Solids[0]

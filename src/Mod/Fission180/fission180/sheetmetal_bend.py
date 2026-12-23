@@ -26,6 +26,7 @@ Also here: the helpers the other forming tools share (frames, strips of sheet, e
 
 import FreeCAD as App
 
+from . import kernel_offset
 from . import bodies, log, sheetmetal, sheetmetal_bend_core as core
 from . import merge_faces
 
@@ -486,7 +487,7 @@ def _bend_zone_solid(
         slid.update(pushed_corners(piece.OuterWire))
         edges = [_map_edge(e, to_uv, surface) for e in piece.OuterWire.OrderedEdges]
         mapped = Part.Face(surface, Part.Wire(edges))
-        plug = mapped.makeOffsetShape(reach, 1e-6, fill=True)
+        plug = kernel_offset.offset(mapped, reach, 1e-6, fill=True)
         if plug.isNull() or not plug.Solids:
             raise SheetMetalError("A hole or notch in the bend zone could not be bent.")
         cutters += list(plug.Solids)

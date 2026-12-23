@@ -18,6 +18,7 @@ A rip opens a closed or overlapping sheet (a tube, a box) so it can be laid flat
 import FreeCAD as App
 import Part
 
+from . import kernel_offset
 from . import bodies, sheetmetal
 from . import sheetmetal_unfold as unfolder
 from . import merge_faces
@@ -75,7 +76,7 @@ def _face_slab(solid, face):
         n = unfolder.normal_at(face, unfolder.inner_point(face))
         return face.extrude(n * (-T))
     try:
-        slab = face.makeOffsetShape(-T, 1e-6, fill=True)
+        slab = kernel_offset.offset(face, -T, 1e-6, fill=True)
         if slab.Volume < 0:
             slab.reverse()
         return slab
@@ -176,7 +177,7 @@ def _slab_between(p0, p1, o0, o1, gap, T):
         Part.LineSegment(shifted[0], shifted[3]).toShape(),
         Part.LineSegment(shifted[1], shifted[2]).toShape(),
     )
-    slab = face.makeOffsetShape(gap, 1e-6, fill=True)
+    slab = kernel_offset.offset(face, gap, 1e-6, fill=True)
     if slab.Volume < 0:
         slab.reverse()
     if not slab.isValid() or abs(slab.Volume) < 1e-9:
