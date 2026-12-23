@@ -200,6 +200,8 @@ class PcbPage(BoardEditor):
 
         def finished(_result):
             try:
+                self.window().activateWindow()  # (the keys are the board's again)
+                self.canvas.setFocus()
                 if window.result() and getattr(window, "then", None):
                     window.then()
             except ValueError as exc:

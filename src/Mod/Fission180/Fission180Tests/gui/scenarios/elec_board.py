@@ -92,7 +92,7 @@ def drag(x1, y1, x2, y2):
 
 
 def key(which, mods=QtCore.Qt.NoModifier):
-    QtTest.QTest.keyClick(QtWidgets.QApplication.focusWidget() or canvas(), which, mods)
+    QtTest.QTest.keyClick(h.keyboard_target() if QtWidgets.QApplication.focusWidget() else canvas(), which, mods)
     h.settle()
 
 
@@ -171,8 +171,11 @@ def c_shape():
     click(0, 0)
     to(20 * MM, 15 * MM)
     key(QtCore.Qt.Key_3)
-    QtTest.QTest.keyClicks(QtWidgets.QApplication.focusWidget(), "0 x 20")
-    key(QtCore.Qt.Key_Return)
+    box = canvas().box
+    h.check("C  a number opens a box to type in, with the keyboard", box is not None and box.hasFocus(), QtWidgets.QApplication.focusWidget())
+    QtTest.QTest.keyClicks(box, "0 x 20")
+    QtTest.QTest.keyClick(box, QtCore.Qt.Key_Return)
+    h.settle()
     box = ops().outline_box(page().design)
     h.check("C2 30 x 20 mm", box and [round(v / MM) for v in box] == [0, 0, 30, 20], box)
     h.check("C3 the tool is over", canvas().tool is canvas().idle, canvas().tool.name)
