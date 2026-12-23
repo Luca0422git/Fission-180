@@ -641,6 +641,15 @@ def troubles():
             os.environ["HOME"] = home or ""
         say(job.state == "done" and os.path.isfile(job.path) and "no space" in job.message and job.path in job.message
             and job.path != os.path.join(folder, "full.png"), "a full disk: the picture is kept elsewhere", job.message)
+        usage, render.shutil = render.shutil, type("Full", (), {"disk_usage": staticmethod(
+            lambda _folder: type("Usage", (), {"free": 90000000}))})  # fmt: skip
+        try:
+            render.Job(doc, dict(options, path=os.path.join(folder, "big.png"), width=8000, height=5000))
+            say(False, "no room for the renderer's files is told before the work")
+        except render.RenderError as exc:
+            say("90 MB free, about 451 MB" in str(exc), "no room for the renderer's files is told before the work", exc)
+        finally:
+            render.shutil = usage
         try:
             render.Job(doc, dict(options, path="/proc/none.png"))
             say(False, "a folder that cannot be written is refused before the work")

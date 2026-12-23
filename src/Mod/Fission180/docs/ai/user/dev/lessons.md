@@ -1055,6 +1055,10 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   word is `orthograph`), `extension="extend"` repeated a decal's picture (the word is `clamp`), a picture without
   `colorspace="__builtin_srgb"` is read as linear light (pale colors). So a new setting is only done when a number in the
   picture shows it.
+- **The Windows installer names every folder it installs** (`package/WindowsInstaller/setup/install.nsh`): a new folder in
+  the bundle is in the portable build and not in the installed program until it is named there too (2026-12-23, found by reading).
+- **A program from outside gets bare file names** and its folder as the working folder: on Windows many (Cycles too) read their
+  command line in the old code page and open files as UTF-8, so a path with an umlaut fails.
 - **Its shadow floor** (`is_shadow_catcher`) needs three things: the light of the background named as a light of its own (or a
   sun gives specks), our patch (or a scene file's lamps leave no shadow on it), and the environment laid behind the picture by us (Cycles'
   own mixing draws a dark line round every body).
