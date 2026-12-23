@@ -6,7 +6,7 @@ import math
 
 import pytest
 
-from fission180.ecad import drc, eagle, eagle_xml, items, model, netlist, place, sync
+from fission180.ecad import drc, eagle, eagle_lib, eagle_xml, items, model, netlist, place, sync
 from fission180.ecad.units import nm
 
 HEAD = '<?xml version="1.0" encoding="utf-8"?>\n<!DOCTYPE eagle SYSTEM "eagle.dtd">\n<eagle version="7.7.0"><drawing>%s</drawing></eagle>'
@@ -168,6 +168,10 @@ def test_numbers_that_are_none(tmp_path):
 @pytest.mark.parametrize("name, ours", [("!RESET", "~{RESET}"), ("R/!W", "R/~{W}"), ("!CS!/A", "~{CS}/A"), ("a\\!b", "a!b"), ("PLAIN", "PLAIN")])
 def test_a_bar_over_a_name(name, ours):
     assert eagle_xml.barred(name) == ours
+
+
+def test_names_that_kicad_opens():
+    assert [eagle_lib.clean(one) for one in ('10UF"', 'A:B/C\\D', "<x>", '""', "0.1UF-25V(+80/-20%)")] == ["10UF", "A_B_C_D", "_x_", "_", "0.1UF-25V(+80_-20%)"]
 
 
 @pytest.mark.parametrize("one, owner", [("R90", "R0"), ("MR90", "R30"), ("R45", "MR90"), ("MR30", "MR60"), ("R0", "MR270")])

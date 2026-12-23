@@ -26,8 +26,8 @@ _VARIABLES = {
 
 
 def clean(name):
-    """A name for a library entry: ":" and "/" have a meaning in our ids."""
-    return re.sub(r"\s+", " ", re.sub(r"[:/\\]", "_", name)).strip() or "_"
+    """A name for a library entry: ":" and "/" have a meaning in our ids, and KiCad opens no schematic with one of \\<>" in them."""
+    return re.sub(r"\s+", " ", re.sub(r"[:/\\<>]", "_", name.replace('"', ""))).strip() or "_"
 
 
 class Shelf:
