@@ -938,13 +938,8 @@ def hollows(points, faces):
     from . import mesh_fast_core
 
     p, f = np.asarray(points, dtype=float), np.asarray(faces, dtype=np.int64)
-    part = mesh_fast_core.labels(
-        len(p), np.concatenate((f[:, 0], f[:, 1])), np.concatenate((f[:, 1], f[:, 2])))
-    names, of = np.unique(part[f[:, 0]], return_inverse=True)
-    of = of.reshape(-1)
-    q = p - p.mean(axis=0)
-    a, b, c = (q[f[:, k]] for k in range(3))
-    held = np.bincount(of, weights=np.einsum("ij,ij->i", a, np.cross(b, c)))
+    of, _many = mesh_fast_core.parts(len(p), f)
+    held = np.bincount(of, weights=mesh_fast_core.six_volumes(p, f, p.mean(axis=0)))
     within = (held < 0)[of]
     if not within.any():
         return None
@@ -1355,13 +1350,8 @@ def _without_loose(points, faces, small, pocket):
     if not len(faces):
         return (points, faces, 0, 0, 0), 0
     f = faces.astype(np.int64)
-    part = mesh_fast_core.labels(
-        len(points), np.concatenate((f[:, 0], f[:, 1])), np.concatenate((f[:, 1], f[:, 2])))
-    names, of = np.unique(part[f[:, 0]], return_inverse=True)
-    of = of.reshape(-1)
-    p = points.astype(float) - points.mean(axis=0)
-    a, b, c = (p[f[:, k]] for k in range(3))
-    held = np.bincount(of, weights=np.einsum("ij,ij->i", a, np.cross(b, c))) / 6.0
+    of, _many = mesh_fast_core.parts(len(points), f)
+    held = np.bincount(of, weights=mesh_fast_core.six_volumes(points, f, points.mean(axis=0))) / 6.0
     keep = np.where(held > 0, held >= small, -held >= pocket)
     if not np.any(keep & (held > 0)):
         return (points, faces[:0], 0, len(held), 0), 0
@@ -1428,9 +1418,9 @@ def _empty_spaces(pattern, density, levels, depth, own, progress):
             space.layer(f)
     small = pocket(pattern, own.blend) / grid.step**3
     results = [without_pockets(*space.result(), small) for space in spaces]
-    count = sum(many for _q, _g, many in results)
-    results = [(q, g) for q, g, _many in results]
-    empty = sum(_volume(q, g) for q, g in results)
+    count = sum(many for _q, _g, many, _empty in results)
+    empty = sum(result[3] for result in results)
+    results = [(q, g) for q, g, _many, _empty in results]
     cube = grid.step**3
     facts = {
         "region": region * cube,
@@ -1444,46 +1434,44 @@ def _empty_spaces(pattern, density, levels, depth, own, progress):
 
 POCKET = 0.02  # an empty space of less than this part of a cell is filled in: closed on all sides, no
 # use to anybody (tips of the cells that the skin cuts off)
-
-
 POCKET_BLENDED = 0.1  # with a blend: it closes the narrow ways into the corners that the skin cuts off the cells
 
 
 def pocket(pattern, blend=0.0):
     """The size (mm3) from which an empty space counts."""
-    return (POCKET_BLENDED if blend else POCKET) * float(np.prod(pattern.size))
+    # (the 2.5D X-Cell's spaces are pipes of their own, slim ones at the skin too: no way in is closed by the blend)
+    part = POCKET_BLENDED if blend and pattern.shape != "2.5D X-Cell" else POCKET
+    return part * float(np.prod(pattern.size))
 
 
 def without_pockets(points, faces, small):
-    """The surface without its separate parts that enclose less than `small`, and how many are left."""
+    """The surface without its separate parts that enclose less than `small`, how many are left, and what they
+    enclose together."""
     from . import mesh_fast_core
 
     if not len(faces):
-        return points, faces, 0
-    f = faces.astype(np.int64)
-    part = mesh_fast_core.labels(
-        len(points), np.concatenate((f[:, 0], f[:, 1])), np.concatenate((f[:, 1], f[:, 2]))
-    )
-    names, of = np.unique(part[f[:, 0]], return_inverse=True)
-    p = points.astype(float) - points.mean(axis=0)
-    a, b, c = (p[f[:, k]] for k in range(3))
-    held = np.bincount(of, weights=np.einsum("ij,ij->i", a, np.cross(b, c))) / 6.0
+        return points, faces, 0, 0.0
+    of, _many = mesh_fast_core.parts(len(points), faces)
+    six = mesh_fast_core.six_volumes(points, faces, points.mean(axis=0))
+    held = np.bincount(of, weights=six) / 6.0
     many = int(np.sum(held >= small))
     if many == len(held):
-        return points, faces, many
-    f = f[held[of] >= small]
+        return points, faces, many, _sum(six)
+    f = faces[held[of] >= small].astype(np.int64)
     used = np.zeros(len(points), dtype=bool)
     used[f] = True
     number = np.cumsum(used) - 1
-    return points[used], number[f].astype(np.int32), many
+    points, faces = points[used], number[f].astype(np.int32)
+    return points, faces, many, _volume(points, faces)
 
 
 def _volume(points, faces):
+    from . import mesh_fast_core
+
     if not len(faces):
         return 0.0
-    p = points.astype(float) - points.mean(axis=0)
-    total = 0.0
-    for k in range(0, len(faces), PAIRS):
-        a, b, c = (p[faces[k : k + PAIRS, i]] for i in range(3))
-        total += float(np.einsum("ij,ij->i", a, np.cross(b, c)).sum())
-    return total / 6.0
+    return _sum(mesh_fast_core.six_volumes(points, faces, points.mean(axis=0)))
+
+
+def _sum(six):
+    return sum((float(six[k : k + PAIRS].sum()) for k in range(0, len(six), PAIRS)), 0.0) / 6.0

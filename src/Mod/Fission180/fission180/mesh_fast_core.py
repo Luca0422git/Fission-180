@@ -303,6 +303,80 @@ def labels(count, a, b):
     return lab
 
 
+def parts(count, faces):
+    """For the triangles of a mesh of `count` points: (which separate part each is of, how many parts there are),
+    the parts numbered by their lowest point. The same as labels() of their sides, several times quicker for a big
+    mesh whose neighbours have numbers near each other: block by block, then what the blocks share."""
+    np = _np()
+    lab = np.arange(count, dtype=np.int64)
+    if not len(faces):
+        return np.zeros(0, dtype=np.int64), 0
+
+    def block(span):
+        f = np.asarray(faces[span[0] : span[1]], dtype=np.int64)
+        low = int(f.min())
+        f = f - low
+        return low, labels(int(f.max()) + 1, np.concatenate((f[:, 0], f[:, 1])), np.concatenate((f[:, 1], f[:, 2])))
+
+    spans = [(k, min(len(faces), k + BLOCK)) for k in range(0, len(faces), BLOCK)]
+    one, two = [], []
+    for k in range(0, len(spans), 8):  # (not all at a time: that would be a second copy of everything)
+        for low, new in on_threads(block, spans[k : k + 8]):
+            own = np.arange(low, low + len(new))
+            old, new = lab[low : low + len(new)], new + low
+            both = (old != own) & (new != own) & (old != new)
+            if both.any():
+                pair = np.unique(old[both] * count + new[both])
+                one.append(pair // count)
+                two.append(pair % count)
+            # (always to a lower number, so no circles: old names stay, and lead on to lower ones)
+            fresh = np.where(old == own, new, old)
+            lab[low : low + len(new)] = fresh
+            lab[low : low + len(new)] = lab[fresh]
+
+    def to_the_end(lab):
+        while True:
+            up = lab[lab]
+            if np.array_equal(up, lab):
+                return lab
+            lab = up
+
+    lab = to_the_end(lab)
+    if one:
+        a, b = np.concatenate(one), np.concatenate(two)
+        while True:
+            la, lb = lab[a], lab[b]
+            apart = la != lb
+            if not apart.any():
+                break
+            a, b, la, lb = a[apart], b[apart], la[apart], lb[apart]
+            lab[np.maximum(la, lb)] = np.minimum(la, lb)
+            lab = to_the_end(lab)
+    of = lab[np.asarray(faces)[:, 0]]
+    there = np.zeros(count, dtype=bool)
+    there[of] = True
+    number = np.cumsum(there) - 1
+    return number[of], int(number[-1]) + 1
+
+
+def six_volumes(points, faces, middle):
+    """Six times the volume between each triangle and the point `middle` (less than 0: it faces it)."""
+    np = _np()
+    six = np.empty(len(faces))
+
+    def work(first, last):
+        t = points[faces[first:last]].astype(float) - middle
+        a, b, c = (np.ascontiguousarray(t[:, k]) for k in range(3))
+        cross = np.empty_like(a)
+        for k in range(3):
+            i, j = (k + 1) % 3, (k + 2) % 3
+            cross[:, k] = b[:, i] * c[:, j] - b[:, j] * c[:, i]
+        six[first:last] = np.einsum("ij,ij->i", a, cross)
+
+    _blocks(len(faces), work)
+    return six
+
+
 def _edges(faces, count):
     """Every triangle's three edges as one number each: as it runs, and the other way."""
     np = _np()
@@ -365,24 +439,22 @@ def _inside_out(p, f):
     if not len(f):
         return 0, 0
     middle = p.mean(axis=0)
+    part, many = parts(len(p), f)
+    volumes = np.bincount(part, weights=six_volumes(p, f, middle), minlength=many) / 6.0
+    if many == 1 or np.all(volumes >= 0):
+        return many, int(np.count_nonzero(volumes < 0)) if many == 1 else 0
+    if many > MANY_PARTS:  # (each part's place takes a look at every triangle)
+        return many, 0 if volumes[np.argmax(np.abs(volumes))] > 0 else many
     a, b, c = (p[f[:, k]] - middle for k in range(3))
-    six = np.einsum("ij,ij->i", a, np.cross(b, c))
-    lab = labels(len(p), np.concatenate((f[:, 0], f[:, 1])), np.concatenate((f[:, 1], f[:, 2])))
-    names, part = np.unique(lab[f[:, 0]], return_inverse=True)
-    volumes = np.bincount(part, weights=six, minlength=len(names)) / 6.0
-    if len(names) == 1 or np.all(volumes >= 0):
-        return len(names), int(np.count_nonzero(volumes < 0)) if len(names) == 1 else 0
-    if len(names) > MANY_PARTS:  # (each part's place takes a look at every triangle)
-        return len(names), 0 if volumes[np.argmax(np.abs(volumes))] > 0 else len(names)
-    first = np.full(len(names), -1, dtype=np.int64)
+    first = np.full(many, -1, dtype=np.int64)
     first[part[::-1]] = f[::-1, 0]
     turn = 0
-    for i in range(len(names)):
-        around = _around(p[first[i]], a, b, c, part, len(names), middle)
+    for i in range(many):
+        around = _around(p[first[i]], a, b, c, part, many, middle)
         around = [j for j in around if j != i and abs(volumes[j]) >= abs(volumes[i])]
         outermost = max(around, key=lambda j: abs(volumes[j])) if around else i
         turn += bool(volumes[outermost] < 0)
-    return len(names), turn
+    return many, turn
 
 
 MANY_PARTS = 40

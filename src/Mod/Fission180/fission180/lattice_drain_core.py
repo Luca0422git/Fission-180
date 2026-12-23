@@ -96,14 +96,9 @@ def shells(points, faces):
     space)."""
     from . import mesh_fast_core
 
-    f = np.asarray(faces, dtype=np.int64)
-    part = mesh_fast_core.labels(
-        len(points), np.concatenate((f[:, 0], f[:, 1])), np.concatenate((f[:, 1], f[:, 2])))
-    _names, of = np.unique(part[f[:, 0]], return_inverse=True)
-    of = of.reshape(-1)
-    p = np.asarray(points, dtype=float) - np.mean(points, axis=0)
-    a, b, c = (p[f[:, k]] for k in range(3))
-    return of, np.bincount(of, weights=np.einsum("ij,ij->i", a, np.cross(b, c))) / 6.0
+    p, f = np.asarray(points), np.asarray(faces, dtype=np.int64)
+    of, _many = mesh_fast_core.parts(len(p), f)
+    return of, np.bincount(of, weights=mesh_fast_core.six_volumes(p, f, p.mean(axis=0))) / 6.0
 
 
 class Places:

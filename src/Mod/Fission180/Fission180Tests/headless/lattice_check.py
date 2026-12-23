@@ -925,7 +925,7 @@ def shut(step, pitch=0.1):
     """How many empty spaces of this body water cannot get out of (flood.py); a pocket of less than a fiftieth of a
     cell (with a blend a tenth) does not count."""
     points, facets = mesh._arrays(step.Mesh)
-    small = (0.1 if step.Blend.Value else 0.02) * math.prod(lattice.cell_size(step))
+    small = (0.1 if step.Blend.Value and step.CellShape != "2.5D X-Cell" else 0.02) * math.prod(lattice.cell_size(step))
     return len([v for v in closed_spaces(points, facets, pitch) if v > small])
 
 
