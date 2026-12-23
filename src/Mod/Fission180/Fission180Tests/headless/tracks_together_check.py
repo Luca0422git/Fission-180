@@ -197,7 +197,22 @@ def check_fins():
     App.closeDocument(App.ActiveDocument.Name)
 
 
-CASES = {"lattice_off": check_lattice_off, "fins": check_fins}
+def check_wavy():
+    """A part by code with a rim of 8 waves and a round hole: TechDraw shows the rim as a circle; the sheet must not
+    call it one, and must still give the hole."""
+    must("new_design", name="Knob")
+    must("code_part", name="Knob", code="""rim = polygon([((20 + cos(8 * a)) * cos(a), (20 + cos(8 * a)) * sin(a))
+               for a in [i * 3.75 for i in range(96)]], smooth=True)
+make(rim.extrude(10) - cylinder(8, 10))""")
+    text = must("create_drawing", automatic=True, dimensions=True, sheet="A4")
+    _print("\u23008" in text, "the hole's size is there: %s" % text[-420:-200])
+    _print("\u230042" not in text and "R42" not in text and "R21" not in text, "the wavy rim gets no diameter")
+    text = must("get_drawing")
+    _print("the part's outline is wavy" in text, "and it says that the view shows it wrong")
+    App.closeDocument(App.ActiveDocument.Name)
+
+
+CASES = {"wavy": check_wavy, "lattice_off": check_lattice_off, "fins": check_fins}
 
 
 def main(names=None):

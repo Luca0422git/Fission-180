@@ -3759,7 +3759,7 @@ def sheet_picture(page, width=1200):
 def _faults(sheets):
     """get_drawing's "to_correct" (what lies over what, or outside the frame) and
     "sizes_not_given" (drawing_check.py)."""
-    from ... import drawing_check, drawing_sheets
+    from ... import drawing, drawing_check, drawing_rounds, drawing_sheets
 
     row = {}
     try:
@@ -3767,6 +3767,12 @@ def _faults(sheets):
         for sheet in sheets:
             before = "%s: " % drawing_sheets.sheet_name(sheet) if len(sheets) > 1 else ""
             found += [before + p["text"] for p in drawing_check.problems(sheet)]
+            for view in drawing.all_views(sheet):
+                if drawing_rounds.false_circles(view):
+                    found.append(
+                        "%s%s shows a round circle where the part's outline is wavy (FreeCAD draws it so): do "
+                        "not make it by this view; send a STEP file along" % (before, view.Label)
+                    )
         if found:
             row["to_correct"] = found[:12]
         missing = drawing_check.missing_sizes(sheets)
