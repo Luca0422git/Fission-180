@@ -2633,7 +2633,7 @@ ANIM_MARKING_LIST = [
     item("Manual Explode", "Fission180_AnimManualExplode", "anim_explode_manual"),
     item("New Storyboard", "Fission180_AnimNewStoryboard", "anim_storyboard"),
     SEP,
-    item("Fit", "Std_ViewFitAll", "nav_fit", "F6"),
+    item("Fit", ("Fission180_Fit", "Std_ViewFitAll"), "nav_fit", "F6"),
     item("Look At", ("Fission180_LookAt", "Std_AlignToSelection"), "nav_lookat"),
     SEP,
     item("Set Orbit Center", "Fission180_SetOrbitCenter", "orbit_center"),
@@ -2680,7 +2680,7 @@ RENDER_MARKING_MENU = [
     item("Appearance", ("Fission180_Appearance", "Std_SetAppearance"), "appearance", "A"),
     item("Decal", "Fission180_Decal", "decal"),
     item("Look At", ("Fission180_LookAt", "Std_AlignToSelection"), "nav_lookat"),
-    item("Fit", "Std_ViewFitAll", "nav_fit", "F6"),
+    item("Fit", ("Fission180_Fit", "Std_ViewFitAll"), "nav_fit", "F6"),
 ]
 RENDER_MARKING_LIST = [
     item("Redo", "Std_Redo", "qa_redo", "Ctrl+Y"),

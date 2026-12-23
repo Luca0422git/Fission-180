@@ -42,6 +42,12 @@ def _glyphs():
     return simulation_glyphs
 
 
+def _or_list(words):
+    """"faces, edges or corners"."""
+    words = list(words)
+    return " or ".join([", ".join(words[:-1])] * (len(words) > 1) + words[-1:])
+
+
 class _Gate:
     """FreeCAD names the top object and a path ("Body.Pad.Face6"): the panel is asked about
     the element itself."""
@@ -1159,11 +1165,11 @@ class ItemPanel(pickpanel.PickPanel):
                 error=True,
             )
         elif not self.picks:
-            words = " / ".join(
+            words = _or_list(
                 {"faces": "faces", "edges": "edges", "vertices": "corners", "bodies": "bodies"}[t]
                 for t in self.info()["targets"]
             )
-            self.say("Click the %s to put the %s on." % (words, self.info()["title"]))
+            self.say("%s: click the %s." % (self.info()["title"], words))
         else:
             self.say("")
         return count

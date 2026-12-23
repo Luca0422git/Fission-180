@@ -53,7 +53,7 @@ class EditFormPanel(taskui.Panel):
     def _build(self):
         self.field = hole_common.SelectionField(self, "picks", "Select")
         self.field.button.setObjectName("Fission180EditForm_picks")
-        self.layout.addRow("T-Spline Vertex/Edge/Face", self.field.widget)
+        self.layout.addRow("Faces, Edges, Points", self.field.widget)
         self.field.set_active(True)
         self.mode = self._combo("mode", "Transform Mode", MODES, _KEPT["mode"], self._mode_changed)
         self.space = self._combo("space", "Coordinate Space", core.SPACES, _KEPT["space"], self._space_changed)

@@ -830,6 +830,7 @@ def _with_refused_values(accept):
         if accept in running and not getattr(self, "_ending_for_another", False):
             return False
         if self._refused_ok():
+            self._message_in_sight()
             return False
         held = _held_note(self) if not running else None
         running.append(accept)
@@ -839,6 +840,8 @@ def _with_refused_values(accept):
             running.remove(accept)
         if held is not None:
             _tell_held(self, held)
+        if done is False and not running:
+            self._message_in_sight()
         return done
 
     return wrapped
@@ -2240,12 +2243,13 @@ class NamesButton(QtWidgets.QPushButton):
     room for ("Arm, Base + 5 more"), "&" kept, and never asks its dialog for more room than
     the panel has (it takes what the row leaves and shortens its text to that)."""
 
-    PADDING = 22  # px round the text inside the button
+    PADDING = 34  # px round the text inside the button
 
     def __init__(self, text="", parent=None):
         super().__init__(parent)
         self._full = ""
         self.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Fixed)
+        self.prompt = str(text)  # what it says while nothing is picked
         self.set_names(text)
 
     def set_names(self, text):
@@ -2262,7 +2266,10 @@ class NamesButton(QtWidgets.QPushButton):
 
     def _refit(self):
         measure = self.fontMetrics().horizontalAdvance
-        short = fit_names(self._full, min(self._room(), NAMES_WIDTH), measure)
+        # (what to pick is a sentence, not a list: "Click a corner, an edge or a face" became
+        # "Click a corner + 1 more")
+        separator = "\0" if self._full == self.prompt else ", "
+        short = fit_names(self._full, min(self._room(), NAMES_WIDTH), measure, separator)
         shown = shown_name(short)
         if shown != QtWidgets.QPushButton.text(self):
             QtWidgets.QPushButton.setText(self, shown)
@@ -2498,6 +2505,26 @@ class Panel:
             QtCore.QTimer.singleShot(0, say)
         except Exception as exc:
             warn("what to make first: %s" % exc)
+
+    def _message_in_sight(self):
+        """OK was refused: the line that says why is the dialog's last one, and on a small window
+        (1366 x 768) it was below the edge, so a click on OK seemed to do nothing."""
+
+        def scroll():
+            try:
+                if self._closed or not self.message.isVisible() or not self.message.text():
+                    return
+                area = self.message.parentWidget()
+                while area is not None and not isinstance(area, QtWidgets.QScrollArea):
+                    area = area.parentWidget()
+                if area is not None:
+                    area.ensureWidgetVisible(self.message, 0, 12)
+            except RuntimeError:
+                pass  # (closed meanwhile)
+            except Exception as exc:
+                warn("showing why OK was refused: %s" % exc)
+
+        QtCore.QTimer.singleShot(0, scroll)  # (once a longer text has its place)
 
     def _refused_ok(self):
         """True (and the dialog says why) when this OK or Enter ends the typing of something

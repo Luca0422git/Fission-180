@@ -76,7 +76,8 @@ def unfreeze(cage, points=(), edges=(), faces=(), everything=False):
     """UnFreeze: what Freeze did for the same picks, or everything. -> (Cage, the picks)."""
     free = set(cage.frozen) if everything else _held_by(cage, points, edges, faces)
     if not free & cage.frozen:
-        raise fc.FormError("Nothing that is picked is frozen.")
+        raise fc.FormError("Nothing in this form is frozen." if not cage.frozen
+                           else "Nothing that is picked is frozen.")
     out = cage.copy()
     out.frozen -= free
     return out, fb.picked(points, fb.pick_edges(cage, edges, 0), faces)
