@@ -108,7 +108,6 @@ ROOT = (
     + LOOKS
     + """)
     (instances (project "Board" (path "/root-uid" (page "3")))))
-  (group "G" (uuid "g1") (members "s1" "w1"))
   (from_the_future (a 1 (b "two words")) yes)
   (sheet_instances (path "/" (page "1")))
   (embedded_fonts no))"""
@@ -183,7 +182,9 @@ def test_a_symbol(design):
 
 
 def test_nothing_is_lost(design):
-    texts = sch.write(design)
+    notes = []
+    texts = sch.write(design, notes=notes)
+    assert notes == []
     assert set(texts) == set(TEXTS)
     own = design.project, {where for where, _file, _name in sch.paths(design)}
     for name, before in TEXTS.items():
@@ -218,14 +219,44 @@ def test_paths(design):
 
 def test_kicad_10_keeps_its_notation():
     new = ROOT.replace("20250114", "20260306").replace("(dnp yes)", '(in_pos_files no) (dnp yes) (body_style 1)')
+    new = new[:-1] + '(group "G" (uuid "g1") (members "s1" "w1")))'
     new = new.replace('"/root-uid" (reference "R2") (unit 1)', '"/root-uid" (reference "R2") (unit 1) (variant (name "V") (dnp yes))')
     schematic = sch.read({**TEXTS, "Board.kicad_sch": new}, "Board.kicad_sch")
     assert not schematic.top.symbols[0].in_positions
-    texts = sch.write(schematic)
-    assert "(version 20260306)" in texts["Board.kicad_sch"] and "(version 20250114)" in texts["sub/child.kicad_sch"]
+    notes = []
+    texts = sch.write(schematic, notes=notes)
+    assert notes == [] and "(version 20260306)" in texts["Board.kicad_sch"] and "(version 20250114)" in texts["sub/child.kicad_sch"]
     own = "Board", {"/root-uid"}
     assert kicad_files.missing(sexpr.parse(new), sexpr.parse(texts["Board.kicad_sch"]), own) == []
-    assert "in_pos_files" not in sch.write(schematic, version=pieces.KICAD_9)["Board.kicad_sch"]
+    assert "in_pos_files" not in sch.write(schematic, version=pieces.KICAD_9, notes=notes)["Board.kicad_sch"]
+    assert "variants" in notes[0] and "place files" in notes[0]
+
+
+def test_kicad_9_unless_something_needs_10():
+    design = model.new_design("New").schematic
+    symbol = design.symbols["Device:R"] = sym.read_symbol(sexpr.parse(device()))
+    part = model.SheetSymbol(symbol="Device:R")
+    design.top.symbols.append(part)
+    notes = []
+
+    def number(**more):
+        del notes[:]
+        return sexpr.value(sexpr.parse(sch.write(design, notes=notes, **more)["New.kicad_sch"]), "version")
+
+    assert number() == "20250114" and notes == []
+    box = model.Graphic("rect", [(0, 0), (MM, MM)])
+    for owner, name, value, words in (
+        (part, "in_positions", False, "place files"), (symbol, "power", "local", "one sheet"),
+        (symbol, "extra", ["(body_styles a b)"], "body styles"), (box, "radius", 1000, "rounded"), (box, "fill", "hatch", "hatched"),
+    ):  # fmt: skip
+        before = getattr(owner, name)
+        design.top.graphics = [box] if owner is box else []
+        setattr(owner, name, value)
+        assert number() == str(pieces.KICAD_10) and words in notes[0], words
+        assert number(version=pieces.KICAD_9) == "20250114" and words in notes[0] and "left out" in notes[0]
+        setattr(owner, name, before)
+    design.top.graphics, part.locked = [], True
+    assert number() == "20250114" and "locked" in notes[0]
 
 
 def test_kicad_6_files_references_in_the_root():
@@ -373,3 +404,26 @@ def test_colours_come_back():
 def test_an_arc_that_says_its_centre():
     node = sexpr.parse("(arc (start 0 1) (end 0 -1) (radius (at 0 0) (length 1) (angles 89.9 -89.9)) (stroke (width 0)))")
     assert pieces.read_graphic(node).points == [(0, MM), (MM, 0), (0, -MM)]
+
+
+def test_wires_and_lines_stand_in_one_row_as_in_kicad():
+    lines = "".join('(%s (pts (xy 0 0) (xy 1 1)) (stroke (width 0) (type default)) (uuid "%s"))' % one
+                    for one in (("wire", "a"), ("polyline", "b"), ("bus", "c"), ("polyline", "d")))  # fmt: skip
+    text = '(kicad_sch (version 20250114) (generator "eeschema") (uuid "t") (paper "A4") (lib_symbols) %s)' % lines
+    tree = sexpr.parse(sch.write(sch.read({"t": text}, "t"))["t"])
+    assert [node[0] for node in tree[1:] if node[0] in ("wire", "bus", "polyline")] == ["wire", "polyline", "bus", "polyline"]
+
+
+def test_a_damaged_embedded_file_is_kept():
+    text = '(kicad_sch (version 20250114) (uuid "t") (paper "A4") (lib_symbols) (embedded_files (file (data (x) |aa| |bb| |cc|))))'
+    made = sch.write(sch.read({"t": text}, "t"))["t"]
+    assert "|aa|" in made and "|cc|" in made
+
+
+def test_a_tables_cells_can_be_drawn():
+    cell = '(table_cell "%s" (at %d 2 0) (size 5 3) (margins 1 1 1 1) (span %s) (effects (font (size 1.27 1.27))) (uuid "%s"))'
+    text = '(kicad_sch (version 20250114) (uuid "t") (paper "A4") (lib_symbols) (table (column_count 2) (cells %s %s (table_cell))))' % (
+        cell % ("a", 1, "2 1", "u1"), cell % ("b", 6, "0 0", "u2"))  # fmt: skip
+    sheet = sch.read({"t": text}, "t").top
+    (found,) = pieces.table_cells(sheet.graphics[0])
+    assert (found.kind, found.text, found.points, found.margins) == ("textbox", "a", [(MM, 2 * MM), (6 * MM, 5 * MM)], [MM] * 4)

@@ -54,6 +54,15 @@ def courtyard(footprint):
             max(b[2] for b in boxes) + more, max(b[3] for b in boxes) + more)  # fmt: skip
 
 
+def _with_print(footprint, box):
+    """The courtyard, and what is printed outside it (the mark of pin 1): that must not lie on a neighbour's pads."""
+    side = "F.SilkS" if getattr(footprint, "side", "front") == "front" else "B.SilkS"
+    boxes = [_box(g) for g in footprint.graphics if g.layer == side and g.points and g.kind not in ("text", "textbox")]
+    for a, b, c, d in boxes:
+        box = min(box[0], a + GAP // 2), min(box[1], b + GAP // 2), max(box[2], c - GAP // 2), max(box[3], d - GAP // 2)
+    return box
+
+
 def _box(graphic):
     points = graphic.points
     if graphic.kind == "circle" and len(points) > 1:
@@ -71,7 +80,7 @@ class _Part:
         self.reference = footprint.reference
         self.through = any(p.kind in ("thru", "npth") for p in footprint.pads)
         self.side = footprint.side
-        self.box = courtyard(footprint)
+        self.box = _with_print(footprint, courtyard(footprint))
         self.pads = [(p.x, p.y, p.net) for p in footprint.pads if p.net]
         self.edge = bool(CONNECTOR.match(self.reference)) and not fixed
         self.hole = bool(HOLE.match(self.reference)) and not self.pads
@@ -135,32 +144,33 @@ class _Board:
         for number, part in enumerate(self.nets[net]):
             for x, y in part.frame(part.angle)[1].get(net, ()):
                 spots.append((x + part.x, y + part.y, number))
-        first, rest = spots[0], spots[1:]
-        near = [(self._far(first, s), first) for s in rest]
-        out = []
+        out, here = [], spots[0]
+        rest = [[1 << 62, here, spot] for spot in spots[1:]]  # [how far, from which, the spot]
         while rest:
-            i = min(range(len(rest)), key=lambda k: near[k][0])
-            far, start = near.pop(i)
-            spot = rest.pop(i)
-            if far:
-                out.append((start[0], start[1], spot[0], spot[1]))
-            for k, other in enumerate(rest):
-                d = self._far(spot, other)
-                if d < near[k][0]:
-                    near[k] = (d, spot)
+            hx, hy, who = here
+            best = None
+            for one in rest:
+                x, y, part = one[2]
+                far = 0 if part == who else (x - hx if x > hx else hx - x) + (y - hy if y > hy else hy - y)
+                if far < one[0]:
+                    one[0], one[1] = far, here
+                if best is None or one[0] < best[0]:
+                    best = one
+            rest.remove(best)
+            here = best[2]
+            if best[0]:
+                out.append((best[1][0], best[1][1], here[0], here[1]))
         return out
-
-    @staticmethod
-    def _far(a, b):
-        return 0 if a[2] == b[2] else abs(a[0] - b[0]) + abs(a[1] - b[1])
 
     def length(self, nets):
         return sum(self.sums[n] for n in nets)
 
     def crossings(self, nets):
-        mine = [(e, n) for n in nets for e in self.edges[n]]
+        mine = [(e, n) for n in nets if self.weight[n] >= 1 for e in self.edges[n]]
         count = 0
-        for other, edges in self.edges.items():
+        for other, edges in self.edges.items():  # (supplies mostly become areas of copper: what they cross counts little)
+            if self.weight[other] < 1:
+                continue
             for e, n in mine:
                 if other == n or (other in nets and other < n):
                     continue
@@ -318,7 +328,7 @@ def _start(field_, free, rng):
 
 
 def _anneal(field_, free, rng, work):
-    rounds = int(min(24_000, 1_200 * len(free) + 1_500) * work)
+    rounds = int(min(12_000, 500 * len(free) + 1_500) * work)
     size = max(field_.x2 - field_.x1, field_.y2 - field_.y1)
     hot, cold = 25.0, 0.05
     for turn in range(rounds):

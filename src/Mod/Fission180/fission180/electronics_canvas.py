@@ -397,6 +397,8 @@ class Canvas(QtWidgets.QWidget):
         self.setObjectName("Fission180ElecCanvas")
         self.scene = scene or Scene()
         self.grid = grid or Grid()
+        self.closest = 6e-5  # go_to does not go closer (pixels for a nm)
+        self.opening = None  # a function: the box it opens with (None: everything)
         self.look = look  # None: the program's
         self.palette_ = Palette(look)
         self.view = View()
@@ -415,6 +417,7 @@ class Canvas(QtWidgets.QWidget):
         self.menu = None  # (x, y, keys there) -> [(text, function or None[, enabled or why not[, ticked]])]; None: a line
         self.on_key = None  # (name) -> True: taken: the editor's own keys, those named in `keys`
         self.keys = set()  # key names that belong to the editor while the picture has the keyboard
+        self.over_alpha = None  # how solid what is chosen or under the pointer is painted over the picture (None: wholly)
         self.overlays = []  # functions (painter, view, palette) that paint over the picture, under the tool (airwires, marks)
         self._fit_wanted = True
         self._picture = None  # (image, view, stamp, size, lifted, palette)
@@ -555,7 +558,12 @@ class Canvas(QtWidgets.QWidget):
         box = box or self.scene.bounds()
         self._fit_wanted = not self.isVisible() or self.width() < 90
         if box is not None:
-            self.set_view(View.around(box, self.width(), self.height(), margin))
+            self.set_view(View.around(box, self.width(), self.height(), margin, self.view.flip))
+
+    def fit_first(self):
+        """How it opens, and follows the window's size until the person moves the picture: `opening()` gives the box."""
+        self.fit(self.opening() if self.opening is not None else None)
+        self._fit_wanted = True
 
     def go_to(self, box, part=0.35):
         """`box` in the middle; zoomed only when it would be hard to see or does not fit."""
@@ -563,9 +571,10 @@ class Canvas(QtWidgets.QWidget):
             return
         self._fit_wanted = False
         fitted = View.around(box, self.width() * part, self.height() * part, 0).scale
-        scale = min(max(self.view.scale, min(fitted, 6e-5)), max(fitted / part * 0.8, View.SMALLEST))
+        scale = min(max(self.view.scale, min(fitted, self.closest)), max(fitted / part * 0.8, View.SMALLEST))
         x, y = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
-        self.set_view(View(scale, x - self.width() / 2 / scale, y - self.height() / 2 / scale))
+        half = -self.width() / 2 if self.view.flip else self.width() / 2
+        self.set_view(View(scale, x - half / scale, y - self.height() / 2 / scale, self.view.flip))
 
     def set_view(self, view):
         if view != self.view:
@@ -578,6 +587,11 @@ class Canvas(QtWidgets.QWidget):
         px, py = self.width() / 2 if px is None else px, self.height() / 2 if py is None else py
         self._fit_wanted = False
         self.set_view(self.view.zoomed(px, py, factor))
+
+    def turn_over(self, flip=None):
+        """Seen from behind (a board from below), or from the front again; None: the other way. The middle stays."""
+        if flip is None or flip != self.view.flip:
+            self.set_view(self.view.turned(self.width()))
 
     def pan(self, dx, dy):
         """The picture moves by pixels."""
@@ -635,9 +649,9 @@ class Canvas(QtWidgets.QWidget):
         """The view only moved: the picture is pushed along and just the uncovered edges are painted. False: it cannot be."""
         image, was, state = self._picture
         width, height, ratio = self.width(), self.height(), self.devicePixelRatioF()
-        if was.scale != self.view.scale:
+        if was.scale != self.view.scale or was.flip != self.view.flip:
             return False
-        dx, dy = ((a - b) * was.scale * ratio for a, b in ((was.x0, self.view.x0), (was.y0, self.view.y0)))
+        dx, dy = (was.x0 - self.view.x0) * was.across * ratio, (was.y0 - self.view.y0) * was.scale * ratio
         nx, ny = round(dx), round(dy)
         if max(abs(dx - nx), abs(dy - ny)) > 0.02 or abs(nx) > width * ratio / 2 or abs(ny) > height * ratio / 2:
             return False
@@ -655,7 +669,7 @@ class Canvas(QtWidgets.QWidget):
                     part = draw.new_image(w, h, self.palette_.colour(self.scene.paper), ratio)
                     inner = QtGui.QPainter(part)
                     inner.setRenderHint(QtGui.QPainter.Antialiasing)
-                    view = View(self.view.scale, self.view.x0 + x / self.view.scale, self.view.y0 + y / self.view.scale)
+                    view = View(self.view.scale, *self.view.to_nm(x, y), self.view.flip)
                     self.grid.paint(inner, view, w, h, self.palette_)
                     draw.paint_scene(inner, self.scene, view, w, h, self.palette_, self.lifted)
                     inner.end()
@@ -679,18 +693,24 @@ class Canvas(QtWidgets.QWidget):
         painter.save()
         painter.setTransform(view.transform(), True)
         scene, lifted = self.scene, self.lifted
+        shown = {layer.name for layer in scene.layers if layer.visible}
+
+        def seen(key):
+            """Its items on the layers that show."""
+            return [item for item in scene.lit(key) if item.layer in shown]
+
         for overlay in self.overlays:
             painter.save()
             overlay(painter, view, palette)
             painter.restore()
         for one in self.lit:
             key, role = one if isinstance(one, tuple) and len(one) == 2 and one[1] in palette.roles else (one, "probe")
-            draw.paint_items(painter, scene.of(key), palette, view.scale, role, 2.0)
+            draw.paint_items(painter, seen(key), palette, view.scale, role, 2.0)
         for key in self.selection:
             if key not in lifted:
-                draw.paint_items(painter, scene.of(key), palette, view.scale, "select", 1.5)
+                draw.paint_items(painter, seen(key), palette, view.scale, "select", 1.5, self.over_alpha)
         if self.under is not None and self.under not in self.selection and self.under not in lifted:
-            draw.paint_items(painter, scene.of(self.under), palette, view.scale, "hover", 1.0)
+            draw.paint_items(painter, seen(self.under), palette, view.scale, "hover", 1.0, self.over_alpha)
         self.tool.paint(painter, view, palette)
         painter.restore()
         if self.crosshair and self.at is not None and self.tool is not self.idle and self.tool.cursor == QtCore.Qt.CrossCursor:
@@ -708,7 +728,7 @@ class Canvas(QtWidgets.QWidget):
         width, height = width or self.width(), height or self.height()
         if box is None and not fit and (width, height) != (self.width(), self.height()):
             box = self.view.box(self.width(), self.height())
-        view = View.around(box or self.scene.bounds() or (0, 0, 100e6, 70e6), width, height) if fit or box else self.view
+        view = View.around(box or self.scene.bounds() or (0, 0, 100e6, 70e6), width, height, flip=self.view.flip) if fit or box else self.view
         image = draw.new_image(width, height, self.palette_.colour(self.scene.paper))
         painter = QtGui.QPainter(image)
         try:
@@ -725,8 +745,7 @@ class Canvas(QtWidgets.QWidget):
     def resizeEvent(self, event):
         super().resizeEvent(event)
         if self._fit_wanted:
-            self.fit()
-            self._fit_wanted = True  # (until the person moves the picture, it fits)
+            self.fit_first()
         if self.box is not None:
             self.box.follow()
 
@@ -1114,6 +1133,8 @@ class EditorPage(QtWidgets.QWidget):
         self.panels.setMinimumWidth(270)
         self.panels.setDocumentMode(True)
         self.panels.tabBar().setExpanding(False)
+        self.panels.tabBar().setDrawBase(False)
+        self.panels.tabBar().setUsesScrollButtons(False)
         self.split.addWidget(self.panels)
         self.split.setStretchFactor(0, 1)
         self.split.setStretchFactor(1, 0)
@@ -1256,6 +1277,7 @@ class EditorPage(QtWidgets.QWidget):
             "#Fission180ElecFoot QLabel, #Fission180ElecFoot QToolButton { color: #c3cad4; font-size: 12px; }"
             "#Fission180ElecFoot QToolButton { border: none; padding: 1px 14px 1px 4px; }"
             "#Fission180ElecFoot QToolButton:hover { background: #56647a; }"
+            "#Fission180ElecPanels QTabBar::tab { padding-left: 9px; padding-right: 9px; min-width: 0px; }"
             "#Fission180ElecHint[told=\"true\"] { color: #ffb74d; }"
             "#Fission180ElecInline { background: #2f3540; color: #f5f5f5; border: 1px solid #3fa9f5; padding: 1px 3px; }"
         )

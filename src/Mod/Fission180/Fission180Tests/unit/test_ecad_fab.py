@@ -11,9 +11,10 @@ import zipfile
 
 import pytest
 
-from fission180.ecad import bom, cut_in, drill, fab, gerber, positions, textvars
+from fission180.ecad import bom, cut_in, drawings, drill, fab, gerber, positions, textvars
 from fission180.ecad.model import (
-    BoardFootprint, Graphic, Pad, SheetBox, SheetSymbol, Sheet, Symbol, Track, Via, Zone, new_design, set_field,
+    BoardFootprint, Graphic, Pad, PadLayer, SheetBox, SheetSymbol, Sheet, Symbol, TextStyle, Track, Via, Zone, new_design,
+    set_field,
 )  # fmt: skip
 
 MM = 1_000_000
@@ -151,12 +152,12 @@ def test_mask_and_paste():
 
 def test_vias_tented_or_not():
     design = board()
-    design.board.vias = [Via(MM, MM), Via(3 * MM, MM, extra=["(tenting (front no) (back yes))"])]
+    design.board.vias = [Via(MM, MM), Via(3 * MM, MM, tented={"front": False, "back": True})]
     assert [f[0] for f in layer(design, "F.Cu").flashes] == ["C,0.600000"] * 2
     assert layer(design, "F.Mask").flashes == [("C,0.600000", 3 * MM, -MM)]
     assert layer(design, "B.Mask").flashes == []
     assert len(layer(design, "F.Mask", tent_vias=False).flashes) == 2
-    design.board.setup_extra = ["(tenting (front no) (back no))"]
+    design.board.tented = []
     assert len(layer(design, "B.Mask").flashes) == 1
 
 
@@ -380,8 +381,18 @@ def test_bom_from_the_board_alone():
 
 def test_ranges_and_safe_cells():
     assert bom.ranges(["R1", "R2", "R3", "R5", "R6", "C1"]) == "R1-R3,R5,R6,C1"
-    assert [bom.safe_cell(t) for t in ("-5", "+3V3", "-12 V", "=1+1", "@x", "+SUM(A1)", "")] == [
-        "-5", "+3V3", "-12 V", "'=1+1", "'@x", "'+SUM(A1)", ""]  # fmt: skip
+    assert [bom.safe_cell(t) for t in ("-5", "+3V3", "-12 V", "=1+1", "@x", "+SUM(A1)", "", "-1+cmd|'/C'!A0")] == [
+        "-5", "+3V3", "-12 V", "'=1+1", "'@x", "'+SUM(A1)", "", "'-1+cmd|'/C'!A0"]  # fmt: skip
+
+
+def test_a_field_dnp_counts_as_not_fitted():
+    design = board()
+    for name, field in (("R1", "DNP"), ("R2", "0"), ("R3", "")):
+        set_field(part(design, name, 5, 5, [pad()], value="1k"), "DNP", field)
+    assert [(row.references, row.fitted) for row in bom.rows(design)] == [(["R1"], False), (["R2", "R3"], True)]
+    assert "R1" not in positions.text(design, positions.Options(preset="jlcpcb"))
+    _made, report = fab.make_all(design, fab.Options(check=False))
+    assert [one for one in report.notes if "not fitted" in one and one.endswith(": R1.")]
 
 
 def test_positions():
@@ -430,6 +441,21 @@ def test_what_is_wrong_is_said(tmp_path):
         fab.make_all(design, fab.Options(house="nobody"))
 
 
+def test_the_check_before_the_files():
+    design = board()
+    for n, x in enumerate((5, 7.05, 20)):
+        part(design, "R%d" % n, x, 5, [pad(net="A" if n != 1 else "B")])
+    zone = Zone(net="A", layers=["B.Cu"], outline=[[[(MM, MM), (29 * MM, MM), (29 * MM, 19 * MM), (MM, 19 * MM)]]],
+                islands="keep")
+    design.board.zones.append(zone)
+    made, report = fab.make_all(design)
+    assert report.open_connections == 1 and report.rule_errors >= 1
+    assert "1 connection is" in report.problems[0] and "0.05 mm apart" in report.problems[-1]
+    assert dict(report.summary)["Smallest gap"] == "0.05 mm"
+    assert not zone.filled and "G36*" in made["Blinker-B_Cu.gbl"]  # (filled for the files only)
+    assert any("filled anew" in one for one in report.notes)
+
+
 def test_text_variables():
     design = board()
     design.board.title.title = "Lamp"
@@ -437,3 +463,126 @@ def test_text_variables():
     assert textvars.expand("${TITLE} ${VALUE} ${NOPE} ${R1:Value}", design, one) == "Lamp 1k ${NOPE} 1k"
 
 
+
+# ------------------------------------------------------------------- what is made of several strokes; mask and paste
+def test_openings_without_copper_are_as_drawn():
+    design = board()
+    design.board.mask_margin, design.board.paste_margin, design.board.paste_ratio = -100_000, -50_000, -0.1
+    part(design, "U1", 5, 5, [pad(layers=["F.Mask", "F.Paste"], mask_margin=200_000)])
+    part(design, "U2", 15, 5, [pad()])
+    assert [f[0] for f in layer(design, "F.Mask").flashes] == ["R,2.000000X1.000000", "R,1.800000X0.800000"]
+    assert [f[0] for f in layer(design, "F.Paste").flashes] == ["R,2.000000X1.000000", "R,1.500000X0.700000"]
+
+
+def test_text_box_breaks_lines_and_draws_its_border():
+    style = TextStyle(height=MM, width=MM, justify="left", vertical="top")
+    text = drawings.box_lines("HHH HHH HHH\nH", style, 8 * MM)
+    assert text == "HHH HHH\nHHH\nH"
+    assert drawings.box_lines("HHHHHHHHHHHHHH H", style, 3 * MM) == "HHHHHHHHHHHHHH\nH"  # (a long word stands out)
+    # KiCad: 3/4 of the letters without margins of its own, else the margin less half the border
+    assert drawings.text_box("H", style, [(0, 0), (10 * MM, 10 * MM)])[1:] == (750_000, 750_000)
+    assert drawings.text_box("H", style, [(0, 0), (10 * MM, 10 * MM)], 0, [MM] * 4, 200_000)[1:] == (900_000, 900_000)
+    design = board()
+    box = Graphic("textbox", [(MM, MM), (9 * MM, 5 * MM)], 100_000, layer="F.SilkS", text="H", style=style)
+    design.board.graphics.append(box)
+    assert len(layer(design, "F.SilkS").strokes) == 4 + 3
+    box.border = False
+    assert len(layer(design, "F.SilkS").strokes) == 3
+
+
+DIMENSION = """(dimension (type aligned) (layer "Dwgs.User") (pts (xy 10 50) (xy 30 50)) (height -5)
+ (gr_text "HHH" (at 20 %s 0) (layer "Dwgs.User") (effects (font (size 1 1) (thickness 0.15))))
+ (format (units 2) (units_format 0) (precision 4))
+ (style (thickness 0.2) (arrow_length 1.27) (text_position_mode 2) (extension_height 0.58642) (extension_offset 0.5)))"""
+
+
+def test_a_dimension_is_drawn_and_its_line_leaves_room_for_the_text():
+    drawn = drawings.dimension(DIMENSION % "43")
+    lines = [points for _, points in drawn.lines]
+    # the numbers are those of kicad-cli's file
+    assert lines[:3] == [
+        [(10 * MM, 49_500_000), (10 * MM, 44_413_580)], [(30 * MM, 49_500_000), (30 * MM, 44_413_580)],
+        [(10 * MM, 45 * MM), (30 * MM, 45 * MM)],
+    ]  # fmt: skip
+    assert [abs(a - b) <= 2 for a, b in zip(lines[3][1], (11_126_504, 45_586_421))] == [True, True]
+    cut = [points for _, points in drawings.dimension(DIMENSION % "45").lines][2:4]
+    assert cut == [[(10 * MM, 45 * MM), (17_803_572, 45 * MM)], [(22_196_429, 45 * MM), (30 * MM, 45 * MM)]]
+    design = board()
+    design.board.graphics.append(Graphic("other", layer="Dwgs.User", text="dimension", extra=[DIMENSION % "43"]))
+    design.board.graphics.append(Graphic("other", layer="Dwgs.User", text="barcode", extra=["(barcode)"]))
+    layers = gerber.Layers(design)
+    assert len(layers.ops("Dwgs.User")) == 7 + 9
+    assert "barcode" in " ".join(layers.notes)
+
+
+def test_text_cut_out_of_a_box():
+    design = board()
+    text = Graphic("text", [(5 * MM, 5 * MM)], layer="F.SilkS", text="H", style=TextStyle(), knockout=True)
+    design.board.graphics.append(text)
+    (op,) = gerber.Layers(design).ops("F.SilkS")
+    covered = sum(cut_area(ring) for ring in op.rings)
+    solid = abs(cut_area(drawings.knockout_box("H", text.style, 5 * MM, 5 * MM)))
+    assert op.kind == "area" and 0.5 * solid < abs(covered) < 0.85 * solid
+
+
+def cut_area(ring):
+    return sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(ring, ring[1:] + ring[:1])) / 2
+
+
+def test_dashes_run_on_round_an_arc():
+    straight = gerber.dashes([(0, 0), (10 * MM, 0), (10 * MM, 10 * MM)], "dash", 200_000)
+    assert straight[0] == [(0, 0), (2_200_000, 0)] and [(10 * MM, 0), (10 * MM, 2_200_000)] in straight
+    fine = [(n * 100_000, 0) for n in range(101)]
+    assert [(p[0], p[-1]) for p in gerber.dashes(fine, "dash", 200_000, True)][:2] == [
+        ((0, 0), (2_200_000, 0)), ((3 * MM, 0), (5_200_000, 0)),
+    ]  # fmt: skip
+
+
+def test_custom_pad_shrinks_as_a_whole():
+    made = pad(shape="custom", w=1, h=1, anchor="rect")
+    made.primitives = [Graphic("poly", [(0, -500_000), (2 * MM, -500_000), (2 * MM, 500_000), (0, 500_000)], 0, fill="solid")]
+    (ring,) = [shape[0] for shape in gerber.pad_shapes(made, -100_000, -100_000)]
+    assert abs(abs(cut_area(ring)) - 2.3 * 0.8 * MM * MM) < 0.01 * MM * MM
+
+
+def test_narrow_bridges_of_the_mask_are_taken_away():
+    design = board()
+    design.board.mask_min_width = 100_000
+    for number, gap in enumerate((50_000, 100_000)):  # (less than the minimum; just enough)
+        x = 5 + 10 * number
+        part(design, "A%d" % number, x, 5, [pad()])
+        part(design, "B%d" % number, x + 2 + gap / MM, 5, [pad()])
+    layers = gerber.Layers(design)
+    ops = layers.ops("F.Mask")
+    assert [op.kind for op in ops] == ["flash"] * 4 + ["area"]
+    xs = [p[0] for ring in ops[4].rings for p in ring]
+    ys = [p[1] for ring in ops[4].rings for p in ring]
+    assert 5_998_000 <= min(xs) <= 6 * MM and 6_050_000 <= max(xs) <= 6_052_000
+    assert abs(min(ys) - 4_500_000) < 2 and abs(max(ys) - 5_500_000) < 2
+    design.board.mask_min_width = 0
+    assert len(gerber.Layers(design).ops("F.Mask")) == 4
+
+
+def test_pads_and_vias_that_differ_by_layer():
+    design = board(4)
+    round_, long = PadLayer("Inner", "circle", MM, MM), PadLayer("B.Cu", "oval", 3 * MM, MM)
+    thru = pad(layers=["*.Cu", "*.Mask"], kind="thru", drill=600_000, stack_mode="front_inner_back", stack=[round_, long])
+    part(design, "J1", 5, 5, [thru])
+    small = PadLayer("Inner", width=500_000, height=500_000)
+    design.board.vias = [Via(MM, MM, size=900_000, stack_mode="front_inner_back", stack=[small])]
+    seen = {name: [f[0] for f in layer(design, name).flashes] for name in ("F.Cu", "In1.Cu", "B.Cu", "B.Mask")}
+    assert seen == {
+        "F.Cu": ["R,2.000000X1.000000", "C,0.900000"], "In1.Cu": ["C,1.000000", "C,0.500000"],
+        "B.Cu": ["O,3.000000X1.000000", "C,0.900000"], "B.Mask": ["O,3.000000X1.000000"],
+    }  # fmt: skip
+
+
+def test_hatched_areas_have_kicads_lines():
+    square = [(0, 0), (4 * MM, 0), (4 * MM, 4 * MM), (0, 4 * MM)]
+    lines = gerber.hatched(square, "hatch", 100_000, {})
+    assert sorted(sum(op.points[0]) for op in lines) == [n * MM for n in range(1, 9)][:7]
+    bars = gerber.hatched(square, "cross_hatch", 100_000, {})
+    assert {op.kind for op in bars} == {"area"}
+    design = board()
+    design.board.graphics.append(Graphic("rect", [(0, 0), (4 * MM, 4 * MM)], 100_000, fill="hatch", layer="Dwgs.User"))
+    assert len(layer(design, "Dwgs.User").strokes) >= 7 + 1

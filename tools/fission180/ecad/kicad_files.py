@@ -36,12 +36,7 @@ DEFAULTS = {
     ("offset", "0.508"), ("scale", "1"), ("type", "default"), ("body_styles", "demorgan"), ("fields_autoplaced", "no"),
     ("type", "none"),
 }  # fmt: skip
-WRITER = {
-    "version",
-    "generator",
-    "generator_version",
-    "id",
-}  # who wrote it; KiCad 6's numbers of the fields
+WRITER = {"version", "generator", "generator_version", "id"}  # who wrote it; KiCad 6's numbers of the fields
 FLAGS = {"hide", "bold", "italic", "fields_autoplaced", "power", "do_not_autoplace", "show_name"}
 NAMED = {"property", "project", "path", "pin", "symbol", "label", "global_label", "hierarchical_label", "bus_alias", "sheet",
          "table_cell", "comment", "alternate"}  # fmt: skip
@@ -51,11 +46,7 @@ NUMBER = re.compile(r"-?\d+(\.\d+)?([eE]-?\d+)?\Z")
 
 def _atom(value, plain=False):
     if not plain and NUMBER.match(value):
-        return (
-            ("%.6f" % float(value)).rstrip("0").rstrip(".").replace("-0", "0")
-            if float(value) == 0
-            else "%.6g" % float(value)
-        )
+        return ("%.6f" % float(value)).rstrip("0").rstrip(".").replace("-0", "0") if float(value) == 0 else "%.6g" % float(value)
     return str(value)
 
 
@@ -79,10 +70,14 @@ def flat(node, path=(), out=None, own=("", ())):
         if hidden and effects is not None:
             children = [c for c in children if c[0] != "hide"]
             children = [c + hidden if c is effects else c for c in children]
+    if tag == "property" and not any(c[0] == "effects" for c in children):  # (KiCad 6: the usual size is not said)
+        children.append(["effects", ["font", ["size", "1.27", "1.27"]]])
     if tag == "color" and len(values) == 4:
         values[3] = "%.3f" % (round(float(values[3]) * 255) / 255) if float(values[3]) else "0"
     if tag == "project" and any(len(c) > 1 and str(c[1]) in own[1] for c in children):
         values = [own[0]]
+    if tag == "name" and values == ["~"]:  # (KiCad 9's name of a pin that has none)
+        values = [""]
     if tag == "data":
         values = ["".join(node[1:]).replace(" ", "")]
     if tag in ("power", "hide") and not values:
@@ -91,19 +86,14 @@ def flat(node, path=(), out=None, own=("", ())):
         values = ["global"]
     if tag in FLAGS and not values:
         values = ["yes"]
-    if tag == "arc" and any(
-        c[0] == "radius" for c in children
-    ):  # KiCad 5's arcs: we write the middle in its place
+    if tag == "arc" and any(c[0] == "radius" for c in children):  # KiCad 5's arcs: we write the middle in its place
         children = [c for c in children if c[0] != "radius"] + [_middle(node)]
     if tag in WRITER or (tag, *values) in DEFAULTS:
         return out
     uid = next((str(c[1]) for c in children if c[0] == "uuid" and len(c) > 1), "")
     here = path + ((tag, uid or (values[0] if tag in NAMED and values else "")),)
     if values or not children:
-        if not (
-            tag in ("fill", "stroke", "font", "effects", "pin_names", "pin_numbers")
-            and not children
-        ):
+        if not (tag in ("fill", "stroke", "font", "effects", "pin_names", "pin_numbers") and not children):
             out[(here, " ".join(values))] += 1
     for one in children:
         if one:
@@ -122,13 +112,40 @@ def missing(before, after, own=("", ())):
 
     def show(key):
         path, values = key
-        return (
-            "/".join(tag + ("[%s]" % name if name else "") for tag, name in path[1:])
-            + " = "
-            + values
-        )
+        return "/".join(tag + ("[%s]" % name if name else "") for tag, name in path[1:]) + " = " + values
 
     return ["lost: " + show(k) for k in (a - b)] + ["added: " + show(k) for k in (b - a)]
+
+
+def modern(trees, schematic):
+    """Brings KiCad 6's trees {file: tree} into the later order: the references and pages that stood in the root's file go
+    to the symbols and sheets they are of. Gives back how many were of nothing that is there."""
+    root = trees[schematic.root]
+    pages = sexpr.child(root, "sheet_instances")
+    references = sexpr.child(root, "symbol_instances")
+    if references is None:
+        return 0
+    root.remove(references)
+    start, own = "/" + schematic.top.uid, {}
+    for where, file, _name in sch.paths(schematic):
+        for node in sexpr.children(trees[file]):
+            if node[0] in ("symbol", "sheet"):
+                own["%s/%s" % (where, sexpr.value(node, "uuid"))] = (where, node)
+    nowhere = 0
+    for given in references[1:] + pages[1:]:
+        path = given[1] if given[1].startswith(start) else start + given[1].rstrip("/")
+        if path == start:
+            continue
+        if path not in own:
+            nowhere += 1
+            continue
+        where, node = own[path]
+        if sexpr.child(node, "instances") is None:
+            node.append(["instances", ["project", sexpr.Quoted(schematic.project)]])
+        known = [part for part in given[2:] if part[0] not in ("value", "footprint")]  # (they are the symbol's fields)
+        sexpr.child(node, "instances")[1].append(["path", sexpr.Quoted(where)] + known)
+    pages[1:] = [given for given in pages[1:] if given[1] == "/"]
+    return nowhere
 
 
 # ---------------------------------------------------------------------------------------------- the three checks
@@ -155,36 +172,44 @@ def check_schematic(path, with_kicad=True, with_erc=True):
     wanted = first.copy()
     for sheet in wanted.sheets.values():
         sheet.version = max(sheet.version, pieces.KICAD_9)
-    answer = {
-        "sheets": len(texts),
-        "notes": notes,
-        "same": second == wanted,
-        "lost": [],
-        "netlist": "",
-        "erc": "",
-    }
+    answer = {"sheets": len(texts), "notes": notes, "same": second == wanted, "lost": [], "netlist": "", "erc": ""}
     own = first.project, {place for place, _file, _name in sch.paths(first)}
+    trees = {name: sexpr.parse(files.get(name)) for name in texts}
+    nowhere = modern(trees, first)
+    if nowhere:
+        notes.append("%d references in the file are of parts that are not there" % nowhere)
     for name, text in texts.items():
-        answer["lost"] += [
-            "%s: %s" % (name, one)
-            for one in missing(sexpr.parse(files.get(name)), sexpr.parse(text), own)
-        ]
+        answer["lost"] += ["%s: %s" % (name, one) for one in missing(trees[name], sexpr.parse(text), own)]
     if with_kicad:
         newest = max(sheet.version for sheet in first.sheets.values())
         version = 10 if newest > pieces.KICAD_9 else 9
         with tempfile.TemporaryDirectory(prefix="fission180-files-") as folder:
             goal = Path(folder) / "p"
-            shutil.copytree(
-                path.parent,
-                goal,
-                ignore=shutil.ignore_patterns("*.kicad_pcb", "*.step", "*.wrl", "*.pdf"),
-            )
+            shutil.copytree(path.parent, goal, ignore=shutil.ignore_patterns("*.kicad_pcb", "*.step", "*.wrl", "*.pdf"))
             for name, text in texts.items():
                 (goal / name).write_text(text, "utf-8")
             answer["netlist"] = _same(path, goal / path.name, lambda p: _netlist(p, version))
             if with_erc:
                 answer["erc"] = _same(path, goal / path.name, lambda p: _erc(p, version))
+                if answer["erc"]:  # does it come from the order of the items alone? then nothing is lost
+                    for name, text in texts.items():
+                        (goal / name).write_text(ordered_as(files.get(name), text), "utf-8")
+                    if not _same(path, goal / path.name, lambda p: _erc(p, version)):
+                        notes.append("ERC is the same only with the items in the original's order: " + answer["erc"][:90])
+                        answer["erc"] = ""
     return answer
+
+
+def ordered_as(original, text):
+    """`text` with its items in the order they have in `original`: KiCad's ERC reports only the first of two findings that it
+    takes for the same, so what it says depends on the order (KiCad 7 and older have another one than KiCad 9)."""
+    ids = [sexpr.value(node, "uuid") for node in sexpr.children(sexpr.parse(original))]
+    place = {uid: n for n, uid in enumerate(ids) if uid}
+    tree = sexpr.parse(text)
+    known = [node for node in tree[1:] if isinstance(node, list) and node[0] != "uuid" and sexpr.value(node, "uuid") in place]
+    moved = {id(node) for node in known}
+    rest = [node for node in tree if id(node) not in moved]
+    return sexpr.write(rest + sorted(known, key=lambda node: place[sexpr.value(node, "uuid")]))
 
 
 def _netlist(path, version):
@@ -194,13 +219,7 @@ def _netlist(path, version):
     tree = kicad_run._parse(result.files["x.net"].decode("utf-8"))
     lines = []
     for part in tree[1:]:
-        if isinstance(part, list) and part[0] in (
-            "components",
-            "libparts",
-            "nets",
-            "groups",
-            "variants",
-        ):
+        if isinstance(part, list) and part[0] in ("components", "libparts", "nets", "groups", "variants"):
             lines += [part[0] + " " + str(_sorted_stamps(one)) for one in part[1:]]
     return sorted(lines)
 
@@ -209,23 +228,13 @@ def _sorted_stamps(node):
     """The uids of a part's units come in the order of the file: that says nothing."""
     if not isinstance(node, list):
         return node
-    return (
-        node[:1] + sorted(node[1:])
-        if node[:1] == ["tstamps"]
-        else [_sorted_stamps(one) for one in node]
-    )
+    return node[:1] + sorted(node[1:]) if node[:1] == ["tstamps"] else [_sorted_stamps(one) for one in node]
 
 
 def _erc(path, version):
     found = kicad_run.erc(path, version)
     return sorted(
-        "%s %s %s %s"
-        % (
-            f["type"],
-            f["severity"],
-            f["sheet"],
-            sorted((i["uuid"], i["text"], i["x"], i["y"]) for i in f["items"]),
-        )
+        "%s %s %s %s" % (f["type"], f["severity"], f["sheet"], sorted((i["uuid"], i["text"], i["x"], i["y"]) for i in f["items"]))
         for f in found
     )
 
@@ -247,16 +256,9 @@ def _same(original, ours, ask):
     if len(a - b) == len(b - a) == 1:
         a, b = (next(iter(one)) for one in (a - b, b - a))
         start = next((i for i, (x, y) in enumerate(zip(a, b)) if x != y), 0)
-        return "%s... ORIGINAL %s OURS %s" % (
-            a[:60],
-            a[max(0, start - 100) : start + 100],
-            b[max(0, start - 100) : start + 100],
-        )
+        return "%s... ORIGINAL %s OURS %s" % (a[:60], a[max(0, start - 100) : start + 100], b[max(0, start - 100) : start + 100])
     differ = ["- " + one for one in (a - b)] + ["+ " + one for one in (b - a)]
-    return "%d differ: %s" % (
-        len(differ),
-        "\n      ".join(one[:300] for one in sorted(differ, key=lambda s: s[2:])[:6]),
-    )
+    return "%d differ: %s" % (len(differ), "\n      ".join(one[:300] for one in sorted(differ, key=lambda s: s[2:])[:6]))
 
 
 def check_library(path, with_kicad=True):
@@ -279,12 +281,7 @@ def projects(folder):
     """The root schematics under a folder: those with a .kicad_pro beside them (and any that stands alone)."""
     found = sorted(Path(folder).rglob("*.kicad_sch"))
     roots = [one for one in found if one.with_suffix(".kicad_pro").exists()]
-    alone = [
-        one
-        for one in found
-        if not list(one.parent.glob("*.kicad_pro"))
-        and not list(one.parent.parent.glob("*.kicad_pro"))
-    ]
+    alone = [one for one in found if not list(one.parent.glob("*.kicad_pro")) and not list(one.parent.parent.glob("*.kicad_pro"))]
     return roots + alone
 
 
@@ -310,16 +307,10 @@ def main(argv):
             bad += 1
             continue
         lost = answer.pop("lost")
-        wrong = [k for k, v in answer.items() if k in ("netlist", "erc", "opens") and v] + [
-            "lost"
-        ] * bool(lost)
+        wrong = [k for k, v in answer.items() if k in ("netlist", "erc", "opens") and v] + ["lost"] * bool(lost)
         wrong += ["same"] * (not answer["same"])
         bad += bool(wrong)
-        print(
-            "%s %s: %s, %d nodes differ"
-            % ("FAIL" if wrong else "ok  ", path.name, answer, len(lost)),
-            flush=True,
-        )
+        print("%s %s: %s, %d nodes differ" % ("FAIL" if wrong else "ok  ", path.name, answer, len(lost)), flush=True)
         for one in lost[: given.show]:
             print("      " + one[:300])
     print("%d files, %d with differences" % (len(todo), bad))

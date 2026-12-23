@@ -92,7 +92,7 @@ def _write(node, indent, out):
             if not lines:
                 out.append(" ".join(inside))
                 lines = True
-            if node[0] == "pts" and all(not isinstance(x, list) for x in one):
+            if node[:1] == ["pts"] and all(not isinstance(x, list) for x in one):
                 out.append("\n%s\t(%s)" % (pad, " ".join(atom(x) for x in one)))
             else:
                 out.append("\n")
@@ -101,7 +101,7 @@ def _write(node, indent, out):
             out.append("\n%s\t%s" % (pad, atom(one)))
         else:
             inside.append(atom(one))
-    if node[0] == "data" and len(inside) > 2:  # a picture or an embedded file: lines of base64
+    if node[:1] == ["data"] and len(inside) > 2 and not lines:  # a picture or an embedded file: lines of base64
         out.append(("\n%s\t" % pad).join([" ".join(inside[:2])] + inside[2:]) + "\n%s)" % pad)
     elif lines:
         out.append("\n%s)" % pad)

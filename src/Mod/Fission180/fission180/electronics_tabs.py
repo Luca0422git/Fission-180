@@ -143,7 +143,7 @@ def open_tab(obj, kind, make, icon=None):
         if icon is not None:
             view.setWindowIcon(icon)
             tab.sub.setWindowIcon(icon)
-        page.destroyed.connect(lambda *_: _open.pop(key, None) if _open.get(key) is tab else None)
+        page.destroyed.connect(lambda *_: (_closing(tab), _forget(tab)))
         _name(tab)
         try:
             from . import versions_ui
@@ -163,8 +163,7 @@ def _bring(tab):
         if tab.sub.isHidden():
             tab.sub.show()
         area.setActiveSubWindow(tab.sub)
-    canvas = getattr(tab.page, "canvas", tab.page)
-    canvas.setFocus()
+    (getattr(tab.page, "canvas", None) or tab.page).setFocus()
 
 
 def _name(tab):
@@ -318,3 +317,9 @@ def _watch():
     if area is not None and _state["area"] is not area:
         area.subWindowActivated.connect(_activated)
         _state["area"] = area
+    try:
+        from . import electronics_ui
+
+        electronics_ui._connect()  # (the ribbon follows the tab in front, whoever opened it)
+    except Exception as exc:
+        warn("electronics tabs, workspace: %s" % exc)

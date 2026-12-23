@@ -1,0 +1,6 @@
+V1 in 0 0
+R1 in z 470
+D1 0 z Z
+R2 z 0 10k
+.model Z D(IS=1e-14 BV=5.1 RS=2)
+.dc V1 0 15 0.25
