@@ -83,8 +83,9 @@ Press on the clay and drag. The ring under the mouse shows how wide the brush is
 - **"Reduced Star does not come out the same on every side"** (Fill Hole on a round form with circular symmetry):
   choose *Fill Star* or *Collapse*.
 - **Shell says the wall does not go here, and names the thickest that does**: somewhere the form bends more tightly than the
-  wall is thick. Take a thinner wall, or make that bend wider. Do the Shell **before** small roundings and
-  holes; that way round it nearly always works.
+  wall is thick. Take a thinner wall, or make that bend wider. Holes, pockets and roundings made since the form are fine:
+  the wall goes round them with the same thickness, also where it is thicker than the rounding. If Shell names a step it
+  cannot follow (one that adds material, a rounding round the face you take away), drag the Shell in front of it.
 
 ## With an AI app
 
