@@ -35,6 +35,14 @@ SESSION = [
     {"tool": "electronics_picture", "args": {"view": "schematic", "width": 600}},
     {"tool": "electronics_to_design", "args": {}, "contains": ["3D design"]},
     {"tool": "electronics_info", "args": {"show": ["parts", "routing"]}, "contains": ["R1", "330"]},
+    {
+        "tool": "electronics_part",
+        "args": {"ops": [{"do": "copy", "part": "LED 0805", "name": "Status LED"}, {"do": "set", "part": "Status LED", "value": "Green", "fields": {"MPN": "none"}}]},
+        "contains": ["Status LED", "can_be_placed"],
+    },
+    {"tool": "electronics_part", "args": {"ops": [{"do": "set", "part": "LED 0805", "value": "Green"}]}, "expect": "error"},
+    {"tool": "electronics_library_files", "args": {"action": "export", "path": "{tmp}/lamp-parts", "name": "mine"}, "contains": ["mine.kicad_sym"]},
+    {"tool": "electronics_library_files", "args": {"action": "look", "path": "{tmp}/lamp-parts/mine.kicad_sym"}, "contains": ["Status LED", "LGPL"]},
     {"tool": "electronics_export", "args": {"folder": "{tmp}/lamp-board", "zip": True}, "contains": [".zip"]},
 ]
 

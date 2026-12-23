@@ -1177,7 +1177,10 @@ class _Watch:
     def _later(self, doc):
         try:
             name = doc.Name
-            if name in self._pending or not _any_instance(doc):
+            if name in self._pending:
+                return
+            # (300 parts are being added: not asked for each of them, sync() looks once afterwards)
+            if name not in timeline_ops._ADDING and not _any_instance(doc):
                 return
             self._pending.add(name)
             from .compat import QtCore
