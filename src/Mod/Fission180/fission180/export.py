@@ -822,18 +822,30 @@ def _export_scene(
 
 
 # -- STEP ------------------------------------------------------------------------------------
+def no_solid_for(kind, body_list):
+    """Why a file of solids cannot be made of these mesh bodies, and what to do instead."""
+    lattices = [b for b in body_list if getattr(b, "Fission180Type", "") == "Lattice"]
+    if lattices and len(lattices) == len(body_list):
+        return (
+            "%s holds solid bodies only, and %s is filled with a lattice (triangles): export it as "
+            "3MF, STL or OBJ, or suppress the lattice step to export the solid part it was made of."
+            % (kind, ", ".join(b.Label for b in lattices))
+        )
+    return (
+        "%s holds solid bodies only: convert the mesh bodies first (MESH > Convert Mesh), or "
+        "export them as STL, 3MF or OBJ." % kind
+    )
+
+
 def export_step(body_list, path):
     """STEP of the bodies (exact solids, names, colours when the GUI is up)."""
     import FreeCAD as App
 
     if not body_list:
         raise ExportError("Pick at least one body to export.")
-    body_list = solid_bodies(body_list)
+    given, body_list = body_list, solid_bodies(body_list)
     if not body_list:
-        raise ExportError(
-            "STEP holds solid bodies only: convert the mesh bodies first (MESH > Convert "
-            "Mesh), or export them as STL, 3MF or OBJ."
-        )
+        raise ExportError(no_solid_for("STEP", given))
     path = with_extension(path, ".step")
     writer = None
     if App.GuiUp:

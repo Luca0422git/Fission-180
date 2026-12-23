@@ -122,9 +122,12 @@ def rolled_back(obj):
 
 
 def empty_piece(obj):
-    """A piece its step does not make now (the step is suppressed or cannot be done, or the
-    body has fewer shells): no body, until the step makes it again."""
+    """No body now, until its step makes it again: a suppressed step's own (what it was made of is
+    the body then; a suppressed lattice was listed and exported beside its solid), or a piece its
+    step does not make (it is suppressed or cannot be done, or the body has fewer shells)."""
     try:
+        if is_mesh(obj) and bodies.is_suppressed(obj):
+            return True
         return is_piece(obj) and obj.Mesh.CountFacets == 0
     except Exception:
         return False

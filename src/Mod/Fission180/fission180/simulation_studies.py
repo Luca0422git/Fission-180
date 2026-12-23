@@ -776,6 +776,11 @@ class Heat(Side):
             "Face%d" % k for k, solids in sim._face_solids(model).items() if len(solids) == 1
         }
         references = []
+        given = {}  # item -> the faces of the model it is on itself (not by its whole body)
+        for item in sim.items(study, "load"):
+            if not item.Suppressed and sim.is_thermal(item):
+                kind = sim.item_data(item)["kind"]
+                given[item.Name] = kind, {s for s in job._subs[item.Name] if s.startswith("Face")}
         for item in sim.items(study, "load"):
             if item.Suppressed or not sim.is_thermal(item):
                 continue
@@ -805,6 +810,19 @@ class Heat(Side):
                 sets["SHT%d" % (len(sets) + 1)] = (item.Label, mine)
             elif kind in ("convection", "radiation"):
                 faces = [s for s in subs if s in open_faces]
+                whole = [int(s[5:]) for s in subs if s.startswith("Solid")]
+                if whole:
+                    # (its whole outside, but for what has a load of its own: the heated foot of a
+                    # heat sink, a side in stronger wind)
+                    others = set()
+                    for name, (other, on) in given.items():
+                        if other in ("applied_temperature", "heat_source", kind):
+                            others |= on - (set(faces) if name == item.Name else set())
+                    faces += [
+                        s
+                        for s in _outside_faces(model, whole)
+                        if s in open_faces and s not in others and s not in faces
+                    ]
                 if not faces:
                     raise SimulationError(rules.COVERED % item.Label)
                 ambient = opts["ambient"] + zero
@@ -1234,6 +1252,21 @@ def checks(study, case, touching, summary):
     return out
 
 
+def _outside_faces(model, solids):
+    """The model's faces ("Face3") on the outside of its solids of these numbers: a closed hollow
+    inside one has no air to cool it."""
+    numbers = {}
+    for k, face in enumerate(model.Faces, 1):
+        numbers.setdefault(face.hashCode(), []).append((k, face))
+    out = []
+    for n in solids:
+        for face in model.Solids[n - 1].OuterShell.Faces:
+            out += [
+                "Face%d" % k for k, own in numbers.get(face.hashCode(), ()) if own.isSame(face)
+            ]
+    return out
+
+
 def _heat_checks(study, kind, touching):
     """What a thermal study's loads leave open: every part that is not joined to the others needs
     something that sets how hot it gets."""
@@ -1245,6 +1278,18 @@ def _heat_checks(study, kind, touching):
     if not any(k in settles for k in kinds.values()):
         return [("error", rules.NO_THERMAL_LOADS % title)]
     out = []
+    for item in active:
+        if kinds[item.Name] in sim.SURFACES:
+            for body, more in sim.new_faces(item):
+                many = more != 1
+                out.append(
+                    (
+                        "warning",
+                        rules.MORE_FACES
+                        % (body.Label, more, "s" if many else "", item.Label,
+                           "they are" if many else "it is", item.Label),
+                    )
+                )
     set_on = set()  # {(body name, solid number)} with a load that settles its temperature
     solids = {}
     for body in sim.study_bodies(study):

@@ -268,9 +268,11 @@ KIND_NOTES = {
     "however much heat that takes.",
     "heat_source": "Heat going into the picks. Total: shared by them, by area or length, unless "
     "Heat Per Entity.",
-    "convection": "The air or liquid at the picked faces takes heat away, more the hotter they are "
+    "convection": "The air or liquid at the picked faces (a body: its whole outside but for the faces "
+    "with a load of their own) takes heat away, more the hotter they are "
     "(or warms them when it is hotter).",
-    "radiation": "The picked faces glow heat away to what is around the part. It matters when they "
+    "radiation": "The picked faces (or a body's whole outside) glow heat away to what is around the part. "
+    "It matters when they "
     "are hot, or in a vacuum. Heat glowing from one face of the part to another is not counted.",
     "internal_heat": "Heat made inside the bodies, evenly: a chip, a wire with a current. Several "
     "bodies share it by their volume, unless Heat Per Entity.",

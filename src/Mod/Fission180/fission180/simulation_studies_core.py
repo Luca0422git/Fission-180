@@ -593,6 +593,10 @@ NO_WAY_OUT = (
     "Nothing sets how hot %s gets: its heat has nowhere to go (or to come from). Add an Applied "
     "Temperature, Convection or Radiation on it, or let it touch a part that has one."
 )
+MORE_FACES = (
+    "%s has %d face%s more than when %s was put on faces of it, and %s not in it: edit %s and add "
+    "them, or put it on the whole body (Body Selection), then new faces are in it by themselves."
+)
 SAME_EVERYWHERE = (
     "Every temperature given is %s and nothing adds heat, so the whole model will be at it: give "
     "another part another temperature, or add a heat source."
