@@ -1813,7 +1813,7 @@ def _lost_joint(doc, name):
     return joints.is_joint(obj) and joints.lost_reference(obj)
 
 
-def broke_text(doc, before, tl=None):
+def broke_text(doc, before, tl=None, words="These steps now fail"):
     """ " These steps now fail: ..." for steps that broke with this change. tl: the timeline
     just read (the design unchanged since)."""
     now = _broken(doc, tl)
@@ -1824,7 +1824,7 @@ def broke_text(doc, before, tl=None):
     for name, why in new.items():
         obj = doc.getObject(name)
         names.append("%s (%s)" % (obj.Label if obj is not None else name, why))
-    return " These steps now fail: %s." % "; ".join(names)
+    return " %s: %s." % (words, "; ".join(names))
 
 
 # -- JSON helpers -----------------------------------------------------------------------------
