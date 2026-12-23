@@ -726,10 +726,11 @@ def _still_shut(points, faces, corners):
 
 
 def tubes(holes, off=0.05):
-    """The holes' round walls alone, to be shown: (points, faces)."""
+    """The holes' round walls alone, to be shown: (points, faces). They stand out of the body, to be seen."""
     points, faces, count = [np.zeros((0, 3))], [np.zeros((0, 3), dtype=np.int64)], 0
     for hole in holes:
         p, f, n = hole.prism(off)
+        p[:n] -= 2.0 * hole.radius * hole.way
         points.append(p)
         faces.append(f[: 2 * n] + count)
         count += len(p)

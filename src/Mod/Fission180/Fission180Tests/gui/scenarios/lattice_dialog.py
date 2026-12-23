@@ -536,8 +536,11 @@ def h_values():
     h.check("H: the dialog says what it makes", "2 drain holes of 2.5 mm" in p.info.text(), p.info.text())
     h.check("H: it says all it has to say", p.info.height() >= p.info.heightForWidth(p.info.width()),
             (p.info.height(), p.info.heightForWidth(p.info.width())))
-    h.check("H: they are at the bottom", p.step.Mesh.BoundBox.ZMin < 0 and p.step.Mesh.BoundBox.ZMax < 16.01,
+    h.check("H: they stand out at the bottom", p.step.Mesh.BoundBox.ZMin < -2 and p.step.Mesh.BoundBox.ZMax < 16.01,
             str(p.step.Mesh.BoundBox))
+    h.settle()
+    h.check("H: and that is in sight", p.info.visibleRegion().boundingRect().height() > 0.9 * p.info.heightForWidth(
+        p.info.width()), (p.info.visibleRegion().boundingRect().height(), p.info.heightForWidth(p.info.width())))
     h.shot("9-drain")
     bs.click_box("drain")
     h.settle()

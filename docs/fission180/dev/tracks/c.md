@@ -1,6 +1,8 @@
 # Track C: lattices inside your parts
 
-Branch `track/c-lattices`, 2026-12-23. Nothing of it is in `develop`. Spec: [briefs/track-c.md](../briefs/track-c.md).
+Branches `track/c-lattices` (first round) and `track/c2-lattices` (second round, on top of it: the blend at the skin and the
+drain holes), 2026-12-23. Nothing of it is in `develop`. Spec: [briefs/track-c.md](../briefs/track-c.md). The page
+for people who use it: [lattices.md](../../lattices.md).
 
 **In one line:** SOLID > MODIFY > **Volumetric Lattice** fills a body with a gyroid, a honeycomb or a grid of struts, as
 dense as you say, and makes one watertight body of it that goes to your printer as 3MF or STL.
@@ -20,6 +22,14 @@ and you can leave it open to look at. A part gets much lighter and keeps its out
 6. Double-click again. Skin **None**: the whole box is lattice, cut off sharp at its faces. Cell Shape **Octet** gives struts.
 7. Double-click the Box step at the left and make it 80 long: the lattice follows. Ctrl+Z.
 8. UTILITIES > 3D Print, or File > Export: 3MF or STL.
+
+New in the second round:
+
+9. Double-click the lattice step again. Skin: **All Faces**, Cell Shape **Gyroid**. The grey text now says "2 separate empty spaces,
+   closed all round": a gyroid's wall has two sides that never meet.
+10. **Blend Distance** `1 mm`. Tick **Drain Holes**. Two short tubes show at the bottom: where the holes will be. The text says
+    "2 drain holes of 3 mm". Want them elsewhere? Click in the Drain Faces box, then a side of the box.
+11. OK. Look at the bottom: two round holes. Section Analysis as in step 4 shows the walls flowing into the skin.
 
 With Claude connected: "Make this bracket 40 % lighter with a gyroid inside, denser at the bottom, and save it as 3MF."
 

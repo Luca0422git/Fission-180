@@ -63,6 +63,7 @@ class LatticePanel(mesh_ui.MeshPanel):
             start["CellSize" + axis] = start["CellSize"]
         self.numbers, self.formulas, self.formula_errors = {}, {}, {}
         self._hollow = (None, False)
+        self._look_down = False  # the text at the end comes into sight after the next quick look
         self._looks = {}  # body -> its Transparency before the quick look
         self.links = {"start": [], "end": [], "open": [], "drain": []}
         self.drain_near = []  # where the drain faces were clicked, in the component
@@ -81,9 +82,9 @@ class LatticePanel(mesh_ui.MeshPanel):
         self.skin_on = self.combo("Skin", lattice.SKINS, lattice.CLOSED, self.changed)
         self.add_field("open", "Open Faces", "Select faces")
         self._values(start, "skin", "blend")
-        self.drain = self.check("Drain Holes", False, self.changed)
+        self.drain = self.check("Drain Holes", False, self._drain_ticked)
         self._values(start, "drain_size")
-        self.add_field("drain", "Drain Faces", "Lowest places, or select faces")
+        self.add_field("drain", "Drain Faces", "Lowest places")
         self.place = self.check("Move or Turn the Cells", False, self.changed)
         self._values(start, *PLACE)
         self.refinement = self.combo(
@@ -129,6 +130,8 @@ class LatticePanel(mesh_ui.MeshPanel):
         walled = hollow or skin_on != lattice.BARE
         self._row(self.drain, walled)
         self._row(self.fields["drain"].widget, walled and self.drain.isChecked())
+        # (room for the drain holes' rows, so that what is said below them stays in sight)
+        self.note.setVisible(not (self.editing or walled and self.drain.isChecked()))
         shown = {
             "size": uniform, "size_x": not uniform, "size_y": not uniform, "size_z": not uniform,
             "solidity": not thick, "thickness": thick,
@@ -229,6 +232,21 @@ class LatticePanel(mesh_ui.MeshPanel):
         if self.formula_errors:
             return
         super().changed()
+
+    def _drain_ticked(self):
+        self._look_down = self.drain.isChecked()  # (it says how many holes, and what stays closed)
+        self.changed()
+
+    def _show_end(self):
+        """The text under the rows scrolled into sight (a small window has no room for all of the dialog)."""
+        try:
+            area = self.info.parentWidget()
+            while area is not None and not isinstance(area, QtWidgets.QScrollArea):
+                area = area.parentWidget()
+            if area is not None:
+                area.ensureWidgetVisible(self.info, 0, 4)
+        except Exception as exc:  # (the dialog may be gone by now)
+            warn("%s: %s" % (self.title, exc))
 
     def formula_typed(self, key, text, _value):
         self.formula_errors.pop(key, None)
@@ -374,6 +392,9 @@ class LatticePanel(mesh_ui.MeshPanel):
         if found[1] > 5.0:
             lines[-1] += " That takes some time; Esc stops it."
         self.say("\n".join(lines))
+        if self._look_down:
+            self._look_down = False
+            QtCore.QTimer.singleShot(0, self._show_end)  # (when the new rows have their places)
 
     def result_health(self):
         return ""  # (the quick look is not the result)
