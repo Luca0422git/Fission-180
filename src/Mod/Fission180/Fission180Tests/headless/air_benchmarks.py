@@ -416,6 +416,33 @@ def heat_sink_blown(rows, fine):
 
 
 @bench
+def heat_sink_upright(rows, fine):
+    """An aluminium heat sink with 13 upright fins on a heater plate and a block of aerated concrete, cooled by the
+    air that rises by itself. The paper's calculation has 2.8 million cells, and its concrete block was chosen so that
+    the temperatures match those measured by Yazicioglu; so this is a comparison with a calibrated calculation."""
+    source = "Tari, Mehrtash, Int. J. Heat Mass Transfer 56 (2013) 574, figures {}, read off the chart"
+    cases = [(25, 25.0, 40.6, 18.35, "8")]
+    if fine:
+        cases += [(25, 125.0, 91.0, 97.5, "18"), (5, 25.0, 54.5, 15.55, "8"), (5, 125.0, 152.0, 81.5, "18")]
+    pitch = (180.0 - 3) / 12
+    for high, watt, warm, by_air, figure in cases:
+        # x along the wall, y away from it, z up; the back of the heater plate is y = 0
+        case = ag.Case((-330, -300, -350), (510, 400, 700), ambient=20.0)
+        case.sides = {k: ag.Side("open") for k in ag.SIDES}
+        fins = [((i * pitch, 10, 0), (i * pitch + 3, 10 + high, 250)) for i in range(13)]
+        case.solids = [
+            ag.Solid("Concrete", boxes=[((-80, -100, -100), (260, 0, 350))], conductivity=0.15, emissivity=0.9),
+            ag.Solid("Heater", boxes=[((0, 0, 0), (180, 5, 250))], conductivity=130.0, power=watt, emissivity=0.2),
+            ag.Solid("Sink", boxes=[((0, 5, 0), (180, 10, 250))] + fins, conductivity=130.0, emissivity=0.2),
+        ]
+        r = ah.solve(case, ag.Options(cells=400000 if fine else 40000, check=False))
+        s = r.solid_result("Sink")
+        name = f"Upright heat sink, fins {high} mm, {watt:.0f} W"
+        rows.add(f"{name}: degrees above the room", s.mean - 20.0, warm - 20.0, 0.1 if fine else 0.15, source.format(figure), "original", r.converged)
+        rows.add(f"{name}: W given to the air", s.to_air + r.solid_result("Heater").to_air, by_air, 0.1 if fine else 0.15, source.format(figure), "original", r.converged)
+
+
+@bench
 def closed_cabinet(rows, fine):
     """A closed sheet aluminium cabinet with eight warm boards in a room, as measured. Assumed, as
     the paper does not say it: the boards radiate with 0.9 and stand 180 mm high, the inside of the sheet radiates like
