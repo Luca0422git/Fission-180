@@ -6,14 +6,16 @@ program asks for with param(), then Operation and the bodies it acts on, as in P
 runs in a process of its own (code_run.Job) and nothing waits for it: the part in the view follows a moment later, and
 a mistake is said with its line. OK runs what is there now, with a progress window that Esc or Cancel stops."""
 
+import html
+
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import bodies, bodies_row_ui, code_examples, code_run, code_step, code_words, commands
+from . import bodies_row_ui, code_examples, code_run, code_step, code_words, commands
 from . import design_units, log, preview, primitive_bodies, primitives, ui_icon_path, warn
 from .code_editor import Editor
 from .compat import QtCore, QtWidgets
-from .primitives_ui import OPERATION_LABELS, SelectionField, _plain, combo, safe, set_combo, start
+from .primitives_ui import OPERATION_LABELS, SelectionField, _plain, combo, safe, start
 from .taskui import DistanceField, Panel
 
 TYPED_MS = 450  # the program runs when nothing was typed for this long
@@ -311,7 +313,7 @@ class CodePanel(Panel):
                 field.input = preview.FormulaInput(self, name, field)
             widget.setObjectName("Fission180Code_value_%d" % number)
             if p.get("note"):
-                widget.setToolTip(p["note"])
+                widget.setToolTip("<p>%s</p>" % html.escape(p["note"]))  # (a stranger's text: never read as HTML)
             label = QtWidgets.QLabel(name)
             label.setTextFormat(QtCore.Qt.PlainText)
             self.params_form.addRow(label, widget)

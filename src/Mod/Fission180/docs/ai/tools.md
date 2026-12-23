@@ -2,7 +2,7 @@
 
 <!-- Generated from the tool catalogue (src/Mod/Fission180/fission180/ai/catalog) by tools/fission180/make_ai_docs.py: do not edit by hand. The unit test test_ai_docs_contract.py fails when this file and the catalogue differ. -->
 
-Fission 180 offers 242 tools to AI apps (through MCP, the built-in chat panel and the command line), listed here in the order tools/list gives them. All lengths are in millimetres (mm) and all angles in degrees. A length may also be given as a text with its unit, as a person types it ("1 1/2 in", "3/4 in", "38 mm"); a text without a unit is in the design's units (get_design: design_units). Every tool that changes the design is one undo step named "AI: ..."; errors come back as plain sentences. Each tool has a reference page (reference/<tool>.md: every argument, the answer, the errors and a complete example with its real answer); the resource fission180://tools has every schema as JSON.
+Fission 180 offers 243 tools to AI apps (through MCP, the built-in chat panel and the command line), listed here in the order tools/list gives them. All lengths are in millimetres (mm) and all angles in degrees. A length may also be given as a text with its unit, as a person types it ("1 1/2 in", "3/4 in", "38 mm"); a text without a unit is in the design's units (get_design: design_units). Every tool that changes the design is one undo step named "AI: ..."; errors come back as plain sentences. Each tool has a reference page (reference/<tool>.md: every argument, the answer, the errors and a complete example with its real answer); the resource fission180://tools has every schema as JSON.
 
 ## All tools
 
@@ -249,13 +249,14 @@ Fission 180 offers 242 tools to AI apps (through MCP, the built-in chat panel an
 | [`list_configurations`](fission180://docs/reference/list_configurations.md) | List configurations | Parameters | SOLID > CONFIGURE > Configuration Table | read-only | an open design |
 | [`edit_configurations`](fission180://docs/reference/edit_configurations.md) | Edit configurations | Parameters | SOLID > CONFIGURE > Create Configured Design, Configuration Table; browser > Switch Configuration | changes the design (one undo step) | an open design |
 | [`export_configurations`](fission180://docs/reference/export_configurations.md) | Export configurations | Import and export | SOLID > CONFIGURE > Export Configurations | writes files | an open design |
+| [`code_part`](fission180://docs/reference/code_part.md) | Code | Create (SOLID) | SOLID > CREATE > Code | changes the design (one undo step) | nothing |
 | [`run_steps`](fission180://docs/reference/run_steps.md) | Run several steps | Timeline (history) | Several commands in a row, as one Undo step | changes the design (one undo step) | nothing |
 
 ## Help
 
 - [`plan_approach`](fission180://docs/reference/plan_approach.md): Plan a job before you build: give the person's request in their own words (and the body, mesh, component or drawing it is about).
 - [`ask_person`](fission180://docs/reference/ask_person.md): Ask the person questions as a form in the AI app (MCP elicitation), where the app can show one (Claude Code in a terminal does): the answer is what they filled in, or that they declined.
-- [`get_help`](fission180://docs/reference/get_help.md): Read Fission 180's rules for AI tools: overview, approach (before you build: plan, ask, pick the cheapest tool), workspaces (where every workspace's tools are), selectors (how to pick faces and edges), picks (planes, axes, faces, edges, corners), body_picks, sketches (planes and coordinates), geometry (sketch shapes), curves (paths and rails), steps (ids), assemblies (components, joints, limits, gears), expressions (parameters in fields), workflow (how to build and check a part), checking (the tools that check your work with numbers and pictures), docs (where the documentation is and how to search it), tools (every tool by category with its Fusion command).
+- [`get_help`](fission180://docs/reference/get_help.md): Read Fission 180's rules for AI tools: overview, approach (before you build: plan, ask, pick the cheapest tool), workspaces (where every workspace's tools are), selectors (how to pick faces and edges), picks (planes, axes, faces, edges, corners), body_picks, sketches (planes and coordinates), geometry (sketch shapes), curves (paths and rails), steps (ids), assemblies (components, joints, limits, gears), expressions (parameters in fields), workflow (how to build and check a part), checking (the tools that check your work with numbers and pictures), docs (where the documentation is and how to search it), code (the language of code_part), tools (every tool by category with its Fusion command).
 - [`list_tools`](fission180://docs/reference/list_tools.md): Find tools: by goal in plain words (goal "round the edges", "make it hollow", "turn a mesh into a solid": the best tools first), by workspace (design, simulation, manufacture, animation, drawing; any: help, files, the view) or by category; each with its purpose, its Fusion command, whether it changes the design and whether it can run now (and why not).
 - [`docs_search`](fission180://docs/reference/docs_search.md): Search Fission 180's documentation for AI models: the handbook (how Fission 180 works, Fusion's ideas mapped to Fission 180, coordinates, the timeline, undo, checking your work, failures and how to recover), the selector cookbook, tested recipes for common parts, one reference page per tool (every argument, errors, a real example) and Fission 180's own user documentation (cheat sheet, known issues, one Fusion parity spec per feature).
 - [`docs_read`](fission180://docs/reference/docs_read.md): Read one document of Fission 180's documentation for AI models, or one section of it: path is what docs_search answers (handbook.md, recipes/bracket.md, reference/extrude.md, user/known-issues.md), optionally with #anchor for one section (or give section).
@@ -333,6 +334,7 @@ Fission 180 offers 242 tools to AI apps (through MCP, the built-in chat panel an
 - [`circular_pattern`](fission180://docs/reference/circular_pattern.md): Fusion's Circular Pattern dialog: repeat features, faces or the whole body around an axis: X | Y | Z, {"edge": selector} (a straight edge) or {"face": selector} (a round face's axis).
 - [`pattern_on_path`](fission180://docs/reference/pattern_on_path.md): Fusion's Pattern on Path: repeat features, faces or the body along a sketch curve.
 - [`mirror`](fission180://docs/reference/mirror.md): Fusion's Mirror: mirror features, faces or the whole body about a plane: XY | XZ | YZ or {"face": selector} (a flat face of the part).
+- [`code_part`](fission180://docs/reference/code_part.md): Make a part from a short program, kept as one step of the timeline: best for parts with rules (rows, rings and honeycombs of features, shapes from formulas, families of sizes), where sketches would take many calls.
 
 ## Modify
 
@@ -684,3 +686,279 @@ Check your work with numbers before trusting a picture. inspect_design: every bo
 ### docs
 
 Fission 180's documentation for AI models is searchable: docs_search finds the sections that match a few words (with a snippet and a path#anchor), docs_read reads a document or one section, examples_search finds tested recipes and golden models by words, tool, op or tag. Start with handbook.md (how Fission 180 works, Fusion's ideas mapped to it, coordinates, undo, checking, recovering from failures), selectors.md (the selector cookbook) and recipes/index.md (step-by-step parts); reference/<tool>.md has every argument of a tool with a real example; user/ has Fission 180's documentation for people. Over MCP the same documents are resources fission180://docs/<path>, and fission180://handbook is all of them in one file.
+
+<a id="help-code"></a>
+
+### code
+
+# The Code step's language
+
+
+
+- It looks like Python and is a small language of its own: variables, + - * / // % **, comparisons, if, for, while, def with return, lists, dicts, comprehensions and f"{x:.2f}". No import, no classes, no files.
+
+- Lengths are in mm unless the program says units("in"); angles are in degrees, in sin and cos too. Sizes of round things are diameters.
+
+- a + b joins, a - b cuts, a & b keeps what both have. A shape never changes: part.move(z=5) gives a new one, so write part = part.move(z=5).
+
+- The program ends with make(part): one solid in one piece (a program that only cuts or joins may make several).
+
+
+
+## The program
+
+- `param(name, value, unit="", min=None, max=None, choices=None, note="")`: A value that can be changed without touching the code: param("width", 60, "mm"). Units: mm, cm, m, in, ft, deg; leave the unit out for a count. True or False gives a tick box, a text a text box
+
+- `units(name)`: The unit of every bare number below it: "mm" (also without this line), "cm", "m", "in" or "ft"
+
+- `make(shape)`: This is the part. Used more than once, the pieces are joined
+
+- `print(...)`: Shows values below the code, to look for a mistake
+
+- `stop(why)`: Ends the program with this message as its error
+
+
+
+## Solids
+
+- `box(width, depth, height)`: A block along x, y and z: centred on the z axis, standing on z = 0
+
+- `cylinder(diameter, height)`: A round bar on the z axis, standing on z = 0
+
+- `cone(bottom, top, height)`: Like a cylinder, with a diameter at the bottom and one at the top (0: a point)
+
+- `sphere(diameter)`: A ball round (0, 0, 0)
+
+- `torus(diameter, thickness)`: A ring round (0, 0, 0), lying flat: diameter of its middle line, thickness of the ring
+
+
+
+## Flat shapes (they lie on z = 0)
+
+- `rectangle(width, depth, round=0)`: Centred; round: radius of its corners
+
+- `circle(diameter)`: Centred
+
+- `ellipse(width, depth)`: Centred
+
+- `slot(length, width)`: A strip along x with round ends, centred; length over all
+
+- `regular_polygon(sides, diameter, flats=False)`: All sides alike, centred, a corner on the x axis. diameter: over the corners, or with flats=True from side to side (6 sides: a wrench size)
+
+- `polygon(points, round=0, smooth=False)`: The outline through these points [(x, y), ...], closed by itself. round: radius of its corners; smooth: a curve through the points
+
+- `text(words, size=10, font="plain", bold=False)`: Letters, size: height of a capital, from (0, 0) to the right. Fonts: "plain", "tech"
+
+- `.offset(distance)`: Bigger all round (+) or smaller (-)
+
+
+
+## Paths
+
+- `line(points, round=0, smooth=False)`: An open path through points (x, y) or (x, y, z). round: radius of its corners
+
+- `arc(through, to)`: Only between the points of line and polygon: an arc from the point before, through one point, to another
+
+- `helix(diameter, pitch, height, top=None, left=False)`: A coil's path, from (diameter / 2, 0, 0) up. top: its diameter at the top end
+
+- `.thicken(width)`: A flat strip of this width along a flat path, with round ends
+
+
+
+## From flat to solid
+
+- `loft(shapes, straight=False)`: A solid through flat shapes at different heights (move them up first). straight: with flat sides between them
+
+- `.extrude(height, taper=0, twist=0, both=False)` (of a flat): Pulls it straight up (a negative height: down). taper: the sides lean out (+) or in (-); twist: turned that much on the way up; both: half up, half down
+
+- `.revolve(angle=360)` (of a flat): Turned round the z axis like on a lathe. In the flat shape x is the distance from the axis, y the height
+
+- `.sweep(path)` (of a flat): Pushed along a path; it is stood across the start of the path by itself
+
+
+
+## Join and cut
+
+- `union(shapes)`: One shape of all in the list; the same as a + b + c
+
+- `intersection(shapes)`: Only what all of them have in common; the same as a & b
+
+
+
+## Place and repeat
+
+- `.move(x=0, y=0, z=0)`: Moved that far
+
+- `.turn(angle, axis="z", about=(0, 0, 0))`: Turned round an axis through a point (right-handed: +90 about z takes x to y)
+
+- `.mirror(axis, at=0)`: Its mirror image: "x" swaps left and right. The shape itself is not kept: shape + shape.mirror("x")
+
+- `.scale(x, y=None, z=None)`: Bigger or smaller from (0, 0, 0); one number for all three directions
+
+- `.repeat(count, x=0, y=0, z=0)` (of a solid or flat): In a row: count of them with the first, each that far from the one before
+
+- `.repeat_round(count, angle=360, axis="z", about=(0, 0, 0))` (of a solid or flat): In a circle: count of them with the first, spread over the angle
+
+
+
+## Edges and walls
+
+- `.fillet(radius, edges="all", near=None)`: Rounds edges
+
+- `.chamfer(size, edges="all", near=None)`: Cuts edges off at 45 degrees
+
+- `.shell(wall, open="", near=None)`: Hollow, with walls inside the shape. open: the faces to leave out ("top"); none: closed all round
+
+
+
+## Measure
+
+- `.size()`: How big it is
+
+- `.low()`: The lowest x, y and z it reaches
+
+- `.high()`: The highest x, y and z it reaches
+
+- `.center()`: The middle between low and high
+
+- `.volume()` (of a solid)
+
+- `.area()` (of a solid or flat): Of a solid: all its faces
+
+- `.length()` (of a path)
+
+
+
+## Which edges, which faces
+
+- `all`: every edge
+
+- `top, bottom, left, right, front, back`: wholly on that side of the shape (front: the lowest y)
+
+- `upright, level`: straight up; or all at one height
+
+- `along x (y, z)`: straight, in that direction
+
+- `straight, round, curved`: lines; circles and their arcs (a face: a cylinder); all that is not straight
+
+- `outside, inside`: edges that stick out; edges in a corner between two walls
+
+- `z=10, x>5, y<0`: wholly there (any of x, y, z; =, <, >)
+
+- `not`: turns the next word round
+
+
+
+Words after each other must all fit ("top round": the round edges on top); a comma means or ("top, bottom"). near=(x, y, z) takes only the nearest one of those that fit.
+
+
+
+## Numbers and lists
+
+
+
+abs, min, max, sum, round, int, float, str, len, list, range, sorted, reversed, enumerate, zip, any, all, sqrt, floor, ceil, sin, cos, tan, asin, acos, atan, atan2, hypot, pi; lists: .append, .extend; dicts: .keys, .values, .items, .get; texts: .upper, .lower, .join, .split.
+
+
+
+## Two programs
+
+
+
+```
+
+# A knob to turn by hand, for a hexagon bolt pushed in from below.
+
+size = param("size", 40, "mm", min=20)
+
+height = param("height", 15, "mm", min=8)
+
+grips = param("grips", 8, min=3, max=16)
+
+bolt = param("bolt", 6, "mm", choices=[4, 5, 6, 8], note="M4, M5, M6 or M8")
+
+
+
+across = {4: 7, 5: 8, 6: 10, 8: 13}[bolt]    # the wrench size of its head
+
+head = {4: 2.8, 5: 3.5, 6: 4, 8: 5.3}[bolt]
+
+
+
+part = cylinder(size, height)
+
+dent = size / grips * 1.6
+
+part -= cylinder(dent, height).move(x=size / 2 + dent * 0.2).repeat_round(grips)
+
+part = part.fillet(1.5, "top, bottom")
+
+
+
+part -= cylinder(bolt + 0.4, height)
+
+part -= regular_polygon(6, across + 0.3, flats=True).extrude(head + 0.5)
+
+
+
+make(part)
+
+```
+
+
+
+```
+
+# A plate with a honeycomb of holes: light, and air goes through.
+
+width = param("width", 100, "mm", min=30)
+
+depth = param("depth", 60, "mm", min=30)
+
+thick = param("thick", 3, "mm", min=0.4)
+
+cell = param("cell", 10, "mm", min=4, note="From side to side of a hole")
+
+wall = param("wall", 1.6, "mm", min=0.4)
+
+frame = param("frame", 5, "mm", min=1)
+
+
+
+step = cell + wall
+
+row = step * sqrt(3) / 2
+
+hole = regular_polygon(6, cell, flats=True).turn(30).extrude(thick)
+
+
+
+part = rectangle(width, depth, round=4).extrude(thick)
+
+rows = int((depth - 2 * frame - cell * 2 / sqrt(3)) / row) + 1
+
+columns = int((width - 2 * frame - cell) / step) + 1
+
+
+
+holes = []
+
+for j in range(rows):
+
+    count = columns - j % 2       # every other row has one less, so it lies between
+
+    for i in range(count):
+
+        x = (i - (count - 1) / 2) * step
+
+        y = (j - (rows - 1) / 2) * row
+
+        holes.append(hole.move(x=x, y=y))
+
+
+
+print(len(holes), "holes")
+
+make(part - union(holes))
+
+```

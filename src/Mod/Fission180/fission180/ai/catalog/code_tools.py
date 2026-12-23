@@ -65,7 +65,7 @@ define(
     title_fn=lambda a: "AI: Code",
     examples=[
         example({"code": PLATE, "name": "Hole strip"}, "a rounded plate with a row of holes"),
-        example({"step": "Code", "values": {"width": 90, "holes": 6}}, "the same plate, longer, six holes"),
+        example({"step": "Code1", "values": {"width": 90, "holes": 6}}, "the same plate, longer, six holes"),
         example(
             {"code": "make(cylinder(3.4, 40).move(x=15).repeat_round(6))", "operation": "cut", "body": "Lid"},
             "a ring of six holes cut into the body Lid",

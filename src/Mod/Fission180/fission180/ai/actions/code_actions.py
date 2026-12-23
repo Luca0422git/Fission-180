@@ -146,8 +146,8 @@ def code_part(ctx, args):
         return made
 
     made = ctx.change(work)
-    text = "Done: %s, a step in %s. Its id is '%s'. The program's part: %s." % (
-        ctx.title, code_step.owner_body(made).Label, made.Name, _facts(result.shape))
+    text = "Done: %s. Its id is '%s'. The program's part: %s." % (
+        ctx.title, made.Name, _facts(result.shape))
     text += _values(result.params, formulas) + _printed(result)
     if unasked:
         text += " With these values the program did not ask for %s." % ", ".join(unasked)

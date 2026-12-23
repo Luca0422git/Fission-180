@@ -652,9 +652,8 @@ TIPS = {
     "Fission180_Code": {
         "summary": "Makes a part from a short program: Fission 180's own, Fusion has no such command.",
         "what": "Best for parts with rules: rows, rings and honeycombs of holes, shapes from formulas, one part "
-        "in many sizes. The program stays in the timeline as one step. Its param() values are shown as value "
-        "boxes, and changing one rebuilds the part. The result is an ordinary solid, so Fillet, Hole and the "
-        "other tools go on from it.",
+        "in many sizes. The program stays in the timeline as one step: its param() values are shown as value "
+        "boxes, and changing one rebuilds the part. Fillet, Hole and the other tools go on from it.",
         "steps": [
             "Click Code.",
             "Choose an example under Start from, or write your own.",

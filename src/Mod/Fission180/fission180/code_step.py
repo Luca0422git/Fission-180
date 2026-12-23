@@ -323,14 +323,6 @@ def home_body(doc, options, component=None):
     return components.new_body_in(doc, component), True
 
 
-def place_in(home, body):
-    """Where `home`'s origin is, seen from `body`."""
-    if home is body:
-        return App.Placement()
-    found = body.getGlobalPlacement().inverse().multiply(home.getGlobalPlacement())
-    return App.Placement() if found.isIdentity(1e-12) else found
-
-
 def in_design(shape, place):
     moved = shape.copy()
     if not place.isIdentity():

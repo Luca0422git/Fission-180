@@ -242,7 +242,7 @@ RULES = (
     "things are diameters.",
     "a + b joins, a - b cuts, a & b keeps what both have. A shape never changes: part.move(z=5) gives a new one, so "
     "write part = part.move(z=5).",
-    "The program ends with make(part): one solid in one piece.",
+    "The program ends with make(part): one solid in one piece (a program that only cuts or joins may make several).",
 )
 
 

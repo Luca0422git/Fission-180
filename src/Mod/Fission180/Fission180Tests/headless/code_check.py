@@ -19,8 +19,7 @@ import FreeCAD as App
 import Part
 
 from fission180 import (
-    bodies, code_examples, code_lang, code_run, code_step, components, mass_exact, parameters, picks, preview,
-    primitives, timeline_core, timeline_ops,
+    bodies, code_examples, code_run, code_step, components, mass_exact, parameters, picks, primitives, timeline_core, timeline_ops,
 )
 
 pi = math.pi
@@ -410,6 +409,9 @@ def life(folder):
     doc = App.openDocument(other)
     step = doc.getObject("Code")
     ok(near(volume(step.Shape), 80 * 240 - 6 * HOLE), "without our code the shape is still there", volume(step.Shape))
+    step.touch()
+    doc.recompute()
+    ok(near(volume(step.Shape), 80 * 240 - 6 * HOLE), "and after a rebuild there", volume(step.Shape))
     App.closeDocument(doc.Name)
 
 
@@ -470,6 +472,64 @@ def operations():
     App.closeDocument(doc.Name)
 
 
+def copies():
+    """A pasted component, a body pasted into another design, a body moved to a component, configurations, inches."""
+    from fission180 import configurations, design_paste, design_units, instances
+
+    doc = App.newDocument("Copies")
+    doc.UndoMode = 1
+    part = components.new_component(doc, "Plate")
+    step = code_step.build(doc, PLATE, component=part)
+    code_step.update(step, values={"width": 70.0})
+    doc.recompute()
+    body = bodies.body_of(step)
+    other = instances.paste_new(part)
+    doc.recompute()
+    copied = next(o for o in other.OutListRecursive if code_step.is_code(o))
+    copied.Value_width = 50
+    doc.recompute()
+    ok(copied is not step and near(volume(copied.Shape), 50 * 240 - 4 * HOLE), "Paste New", volume(copied.Shape))
+    ok(near(volume(step.Shape), 70 * 240 - 4 * HOLE), "the original keeps its value", volume(step.Shape))
+
+    second = App.newDocument("Second")
+    made = design_paste.paste(second, [body])
+    second.recompute()
+    there = [o for o in second.Objects if code_step.is_code(o)]
+    if ok(len(there) == 1, "pasted into another design", made):
+        there[0].Value_holes = 3
+        second.recompute()
+        ok(near(volume(there[0].Shape), 70 * 240 - 3 * HOLE), "and it is a program there", volume(there[0].Shape))
+    App.closeDocument(second.Name)
+
+    App.setActiveDocument(doc.Name)
+    configurations.create(doc)
+    column = configurations.add_columns(doc, [
+        configurations.aspect_for(doc, "model", step, "Value_width")])[0]
+    row = configurations.add_rows(doc)
+    row = row[0] if isinstance(row, (list, tuple)) else row
+    configurations.set_values(doc, row, {column: "90 mm"})
+    configurations.activate(doc, row)
+    doc.recompute()
+    ok(near(volume(step.Shape), 90 * 240 - 4 * HOLE), "a configuration changes a value", volume(step.Shape))
+    App.closeDocument(doc.Name)
+
+    doc = App.newDocument("Inches")
+    design_units.set_units(doc, 3)
+    step = code_step.build(doc, "w = param('w', 2)\nl = param('l', 25.4, 'mm')\nmake(box(w, l, 1))")
+    doc.recompute()
+    ok(near(volume(step.Shape), 2 * 25.4), "a bare number is a millimetre in an inch design too", volume(step.Shape))
+    code_step.update(step, "units('in')\nw = param('w', 2, 'in')\nmake(box(w, 1, 1))")
+    doc.recompute()
+    ok(near(volume(step.Shape), 2 * 25.4**3) and near(step.Value_w.Value, 50.8), "units('in')", volume(step.Shape))
+    params = code_step.params_of(step)
+    typed, _formulas = code_step.typed_values(doc, params, {"w": "3"})
+    ok(near(typed["w"], 76.2), "3 typed for a value in inches", typed)
+    typed, _formulas = code_step.typed_values(doc, params, {"w": "10 mm"})
+    ok(near(typed["w"], 10), "10 mm typed there", typed)
+    design_units.set_units(doc, 0)
+    App.closeDocument(doc.Name)
+
+
 def _crossing(radius, small, places, steps=4000):
     """What cylinders of radius `small` along z share with one of `radius` along x (Simpson), at these y."""
     total = 0.0
@@ -512,7 +572,7 @@ def main():
     picks.install()
     try:
         for check in (parts, examples, lambda: files(folder), same_as_ordinary_tools, later_steps,
-                      lambda: life(folder), operations, running):
+                      lambda: life(folder), operations, copies, running):
             began = time.monotonic()
             try:
                 check()
