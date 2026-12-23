@@ -22,7 +22,7 @@ Pure Python: no FreeCAD, no Qt.
 
 import ast
 
-LANGUAGE = 1  # goes up when a program could mean another part than before (code_step's key)
+LANGUAGE = 2  # goes up when a program could mean another part than before (code_step's key)
 
 
 # what a call starts with (Word.call)
@@ -150,7 +150,8 @@ FUNCTIONS = [
          'Letters, size: height of a capital, from (0, 0) to the right. Fonts: "plain", "tech"'),
     # paths
     Word(PATHS, "line", "points:points, round:length=0, smooth:truth=False", PATH,
-         "An open path through points (x, y) or (x, y, z). round: radius of its corners"),
+         "A path through points (x, y) or (x, y, z). round: radius of its corners. It closes when the last point is the "
+         "first one"),
     Word(PATHS, "arc", "through:point, to:point", "arc",
          "Only between the points of line and polygon: an arc from the point before, through one point, to another"),
     Word(PATHS, "helix", "diameter:size, pitch:size, height:size, top:length=None, left:truth=False", PATH,
@@ -172,7 +173,10 @@ METHODS = [
          "Turned round the z axis like on a lathe. In the flat shape x is the distance from the axis, y the height",
          of=(FLAT,)),
     Word(RAISE, "sweep", "path:path", SOLID,
-         "Pushed along a path; it is stood across the start of the path by itself", of=(FLAT,)),
+         "Pushed along a path; it is stood across the start of the path by itself. Its (0, 0) is on the path, its y points "
+         "up and its x to the right, seen along the path. On a helix x points away from the axis and y along it, so a "
+         "thread's tip is at +x; keep it lower than the pitch. On a path that starts straight up x and y stay x and y",
+         of=(FLAT,)),
     Word(FLATS, "offset", "distance:length", FLAT, "Bigger all round (+) or smaller (-)", of=(FLAT,)),
     Word(PATHS, "thicken", "width:size", FLAT, "A flat strip of this width along a flat path, with round ends",
          of=(PATH,)),

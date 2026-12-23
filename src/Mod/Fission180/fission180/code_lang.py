@@ -224,6 +224,7 @@ class Walker:
         """shapes: what makes and changes the shapes (code_shapes.Shapes). values: {param's name: the value
         it has now; a length in mm}. stop(): True to end the run. told(line): called as a shape word starts."""
         self.tree, self.shapes = tree, shapes
+        shapes.look = self.look  # (between two steps of one long word)
         self.values = dict(values or {})
         self.limits = limits or Limits()
         self.stop, self.told = stop, told
@@ -333,7 +334,7 @@ class Walker:
             whole, key = self._ev(target.value, scope), self._ev(target.slice, scope)
             if isinstance(whole, dict):
                 whole[self._key(key)] = value
-                self._room(len(whole))
+                self._room_one(len(whole))
             elif isinstance(whole, list):
                 whole[self._index(whole, key)] = value
             else:
@@ -1114,7 +1115,9 @@ class Walker:
             by = args[0] if args else None
             if by is not None and (not isinstance(by, str) or not by):
                 raise CodeError('.split takes the text to split at: "a,b".split(",").')
-            return [self._text(one) for one in owner.split(by)]
+            pieces = owner.split(by)
+            self._room(len(pieces) * 4)  # (many short texts take far more memory than the one they come from)
+            return [self._text(one) for one in pieces]
         if len(args) != 1:
             raise CodeError('.join takes a list of texts: ", ".join(names).')
         pieces = list(self._items(args[0]))

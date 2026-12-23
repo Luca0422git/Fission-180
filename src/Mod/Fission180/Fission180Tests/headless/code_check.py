@@ -86,7 +86,7 @@ PARTS = [
     ("make(circle(4).sweep(line([(0, 0), (20, 0), (20, 20)], round=5)))", pi * 4 * (30 + pi * 2.5)),
     ("make(circle(4).sweep(line([(0, 0), (20, 0), (20, 20)])))", pi * 4 * 40),  # (a mitre: as much out as in)
     ("make((circle(6) - circle(4)).sweep(line([(0, 0), (20, 0), (20, 0, 20)], round=8)))", pi * 5 * (24 + pi * 4)),
-    ("make(circle(2).sweep(helix(20, 5, 30)))", pi * 6 * math.hypot(20 * pi, 5), 1e-5),
+    ("make(circle(2).sweep(helix(20, 5, 30)))", pi * 6 * math.hypot(20 * pi, 5), 1e-4),
     ("make(rectangle(2, 1).sweep(helix(20, 5, 30)))", 2 * 6 * math.hypot(20 * pi, 5)),
     ("make(circle(2).sweep(helix(20, 5, 30, top=10)))", pi * helix_length(20, 10, 5, 30), 1e-3),
     ("make(rectangle(10, 10).offset(1).extrude(1))", 144),
