@@ -14,13 +14,10 @@ CELLS = 40000
 
 
 def demo(items=True):
-    from fission180 import cooling, cooling_core, simulation_core
+    from fission180 import cooling, cooling_core
     from fission180 import simulation as sim
     from Fission180Tests.headless import cooling_designs as designs
 
-    simulation_core.STUDY_TYPES = tuple(
-        (k, t, True if k == cooling_core.KIND else ok) for k, t, ok in simulation_core.STUDY_TYPES
-    )
     cooling_core.GRIDS = tuple((key, words, CELLS) for key, words, _n in cooling_core.GRIDS)
     tp.new_design("Case")
     parts = designs.boxed(tp.doc(), vents=True, fan=True)

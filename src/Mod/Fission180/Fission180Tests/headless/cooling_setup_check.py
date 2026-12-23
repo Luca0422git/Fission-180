@@ -291,7 +291,8 @@ def with_ai():
 
     designs.by_ai(call)
     told = data(call("precheck_study"))
-    expect("ready", told["verdict"] == "ready", str(told["messages"]))
+    expect("nothing in the way, the narrow slots said", told["verdict"] == "caution" and "narrowest gaps" in str(told["messages"]),
+           str(told))
     call("study_settings", {"airflow": {"room": 30}})
     call("study_settings", {"mesh_size": 5}, fails=True)
     call("add_load", {"kind": "part_heat", "on": [{"body": "Chip"}], "magnitude": 3}, fails=True)
@@ -328,11 +329,6 @@ def inches():
 
 
 def main():
-    from fission180 import simulation_core
-
-    simulation_core.STUDY_TYPES = tuple(
-        (k, t, True if k == cooling_core.KIND else ok) for k, t, ok in simulation_core.STUDY_TYPES
-    )
     cooling_stub.install()
     only = os.environ.get("COOLING_ONLY", "").split()
     done = 0

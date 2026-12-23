@@ -8,6 +8,7 @@ simulation_own.py asks a study type. The document side is cooling.py, the solver
 Units: mm, W, °C, m³/h for a fan's airflow (as typed; the solver takes m³/s), Pa, m/s."""
 
 import math
+import re
 
 KIND = "electronics_cooling"
 FAMILY = "cooling"
@@ -326,6 +327,36 @@ def air_problems(new):
     return out
 
 
+_GAPS = re.compile(r"room for only (\d+) across some gaps|A gap of .* has only (\d+) cells? across it")
+_NARROW = re.compile(r"^(.*) is only (\d+) cells wide")
+GAP_ENOUGH = 6  # cells across a gap; with n fewer about 2 / n^2 too much air goes through it (the solver's own error)
+
+
+def grid_words(note, grid):
+    """What the solver says of its grid, for a person: with what to do in the program. "" for what needs no word."""
+    finer = {"fast": "choose Normal or Fine", "normal": "choose Fine"}.get(grid)
+    finer = " Airflow Settings: %s for a surer result." % finer if finer else " This is the finest grid: allow for it."
+    gaps, narrow = _GAPS.search(note), _NARROW.search(note)
+    if gaps:
+        cells = max(1, int(gaps.group(1) or gaps.group(2)))
+        if cells >= GAP_ENOUGH:
+            return ""
+        return (
+            "The grid is too coarse for the narrowest gaps (slots, fins, parts close together): up to %d %% too much air can go "
+            "through them, so the parts there may really be warmer than shown.%s" % (min(100, round(200.0 / cells**2)), finer)
+        )
+    if narrow:
+        return "%s is small for the grid: the air through it is a rough guess.%s" % (narrow.group(1), finer)
+    return note
+
+
+def grid_doubt(notes):
+    """How much too much air (0 .. 1) the coarse gaps and openings in the solver's notes may let through."""
+    found = [m for note in notes for m in (_GAPS.search(note), _NARROW.search(note)) if m]
+    cells = [int([g for g in m.groups() if g and g.isdigit()][-1]) for m in found]
+    return max([min(1.0, 2.0 / max(1, n) ** 2) for n in cells if n < GAP_ENOUGH] or [0.0])
+
+
 def cells_of(grid):
     return dict((row[0], row[2]) for row in GRIDS)[grid]
 
@@ -400,6 +431,9 @@ def _closest(parts):
     return min(judged, key=lambda p: p["limit"] - p["highest"]) if judged else None
 
 
+NO_DOUBT_KNOWN = (
+    "How far off the temperatures are is not known: no second grid could be compared. Solve again with a finer grid."
+)
 NOT_SETTLED = "The airflow did not settle: do not trust these numbers."
 
 
@@ -460,6 +494,9 @@ def sentences(cooling, units=None):
     unsure = max([float(p.get("unsure") or 0.0) for p in parts] or [0.0])
     if unsure > 0:
         out.append("The temperatures may be off by about %s because of the grid." % apart(unsure))
+    elif parts and all(p.get("unsure") is None for p in parts):
+        out.append(NO_DOUBT_KNOWN)
+    out += [text for text in cooling.get("rough") or [] if text]
     swing = max([float(p.get("swing") or 0.0) for p in parts] or [0.0])
     if swing >= 0.5:
         out.append("The air never comes to rest: the hottest places go up and down by about %s round these numbers."
@@ -542,9 +579,22 @@ def middle_words(cooling, units=None):
 
 def sure_words(cooling, units=None):
     """How sure a solve is: the grid comparison, the solver's own words, and what is left out."""
-    said = [text for text in sentences(cooling, units) if text.startswith("The temperatures may be off by")]
+    said = [text for text in sentences(cooling, units) if text.startswith(_DOUBTS) or text in (cooling.get("rough") or [])]
     words = str(cooling.get("words") or "")
-    return ([words] if words else said) + [LIMITS_SHORT]
+    return ([words] if words else []) + said + [LIMITS_SHORT]
+
+
+_DOUBTS = ("The temperatures may be off by", "The air never comes to rest", NO_DOUBT_KNOWN)
+
+
+def solver_words(words):
+    """The solver's own words without its numbers in degrees: `sentences` says those, in the design's unit."""
+    said = [text for text in re.split(r"(?<=[.])\s+(?=[A-Z])", str(words or "").strip()) if text]
+    said = [text for text in said if not text.startswith(("Finer cells could", "The numbers are the mean"))]
+    return " ".join(SWINGS if text.startswith("Settled around a mean") else text for text in said)
+
+
+SWINGS = "Settled around a mean: the air keeps swinging, and the numbers are the mean."
 
 
 LIMITS_SHORT = "Steady air and heat on a grid of small boxes: a good guide, not a measurement. Check a critical part on the real thing."
@@ -581,8 +631,6 @@ GROUPS = ("sim_cooling", "simr_cooling")
 NO_GROUPS = ("sim_constraints", "sim_loads", "sim_contacts", "simr_deformation")
 NO_ROWS = ("sim_contacts", "sim_mesh")
 COMMANDS = {name: FAMILIES[FAMILY] for name in ("Fission180_SimCooling", "Fission180_SimAirflow")}
-COOLING_ONLY = FAMILIES[FAMILY]
-OWN_COMMANDS = ("Cooling", "Airflow")
 
 
 def refuses(command):

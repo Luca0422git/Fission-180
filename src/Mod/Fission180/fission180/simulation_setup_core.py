@@ -49,7 +49,10 @@ STUDY_TEXT = {
     "event": "Fast events over time: drops, impacts.",
     "quasi_static": "Slow loading with large movements, solved like an event over time.",
     "shape_optimization": "Removes material where a part does not need it.",
-    "electronics_cooling": "Board temperatures with air flowing over the parts.",
+    "electronics_cooling": (
+        "How hot the chips in a case get with the air moving round them, by itself or with fans, and "
+        "whether they stay cool enough. Solved on this computer."
+    ),
     "injection_molding": "How molten plastic fills a mould.",
 }
 LIMITS = (
@@ -410,12 +413,12 @@ def _case_node(study, name, case, first, count):
             study=name,
             tip=(
                 "What heats and cools the model"
-                if study.get("type") == "thermal"
+                if study.get("type") in rules.HEAT_ONLY
                 else "What pushes on the model"
             ),
         ),
     ]
-    if study.get("type") == "thermal" and not constraints:
+    if study.get("type") in rules.HEAT_ONLY and not constraints:
         del children[0]  # (nothing moves in it: nothing to hold)
     node = bcore._node(
         "sim_loadcase:" + name + suffix,
@@ -501,8 +504,8 @@ def study_node(study, active):
         ),
         mesh,
     ]
-    if study.get("own_rows"):  # (a type with a solver of its own: no elements, no touching bodies)
-        children = [c for c in children if c["kind"] not in study.get("own_without", ())] + study["own_rows"]
+    if study.get("own_rows") or study.get("own_without"):  # (a solver of its own: no elements, no touching bodies)
+        children = [c for c in children if c["kind"] not in study.get("own_without", ())] + list(study.get("own_rows") or [])
     if study.get("solved"):
         results = bcore._node(
             "sim_results:" + name,

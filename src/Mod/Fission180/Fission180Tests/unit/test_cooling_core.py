@@ -167,7 +167,46 @@ class Window(unittest.TestCase):
         self.assertNotIn("Fan 1 moves", said)
         self.assertNotIn("too hot", said)
         self.assertIn("moving air takes", said)
-        self.assertEqual(cool.sure_words(self.DONE), ["Settled.", cool.LIMITS_SHORT])
+        self.assertNotIn("may be off", said)
+        sure = cool.sure_words(self.DONE)
+        self.assertEqual((sure[0], sure[-1], len(sure)), ("Settled.", cool.LIMITS_SHORT, 3))
+        self.assertIn("off by about 2 °C", sure[1])
+        self.assertIn("3.6 °F", " ".join(cool.sure_words(self.DONE, {"temperature": "°F"})))
+
+    def test_the_grid_in_words_with_what_to_do(self):
+        gaps = "With about 60000 cells there is room for only %d across some gaps between parts (4 are wanted): use more cells."
+        self.assertEqual(cool.grid_words(gaps % 6, "fast"), "")
+        self.assertIn("up to 22 % too much air", cool.grid_words(gaps % 3, "fast"))
+        self.assertIn("choose Normal or Fine", cool.grid_words(gaps % 1, "fast"))
+        one = "A gap of 8 mm has only 2 cells across it (6 are wanted): up to 50 % too much air can go through it, so the parts."
+        self.assertEqual(cool.grid_words(one, "normal"), cool.grid_words(gaps % 2, "normal"))
+        self.assertIn("really be warmer than shown", cool.grid_words(one, "normal"))
+        self.assertIn("the finest grid", cool.grid_words(gaps % 2, "fine"))
+        said = cool.grid_words("Fan 1 is only 2 cells wide: the air through it is a rough guess. Use more cells.", "normal")
+        self.assertEqual(said, "Fan 1 is small for the grid: the air through it is a rough guess. Airflow Settings: choose Fine "
+                               "for a surer result.")
+        self.assertEqual(cool.grid_words("Vent 1 is closed off by a body right behind it.", "fast"),
+                         "Vent 1 is closed off by a body right behind it.")
+
+    def test_coarse_gaps_count_as_doubt(self):
+        self.assertEqual(cool.grid_doubt(["A gap of 8 mm has only 2 cells across it (6 are wanted): up to 50 % too much."]), 0.5)
+        self.assertAlmostEqual(cool.grid_doubt(["Fan 2 is only 3 cells wide: a rough guess.", "Lid is thin."]), 2.0 / 9.0)
+        self.assertEqual(cool.grid_doubt(["there is room for only 6 across some gaps"]), 0.0)
+        rough = cool.grid_words("A gap of 8 mm has only 2 cells across it", "fast")
+        self.assertIn(rough, cool.sure_words(dict(self.DONE, rough=[rough])))
+        self.assertNotIn(rough, cool.middle_words(dict(self.DONE, rough=[rough])))
+
+    def test_doubt_is_never_left_out(self):
+        unknown = dict(self.DONE, parts=[dict(p, unsure=None) for p in self.DONE["parts"]])
+        self.assertIn(cool.NO_DOUBT_KNOWN, cool.sure_words(unknown))
+        swinging = dict(self.DONE, parts=[dict(p, swing=1.5) for p in self.DONE["parts"]])
+        self.assertIn("up and down by about 1.5 °C", " ".join(cool.sure_words(swinging)))
+        self.assertEqual(cool.solver_words("Settled: still. Finer cells could still change it by 2.0 degrees."), "Settled: still.")
+        self.assertEqual(cool.solver_words("Settled around a mean: it swings by about 0.3 degrees up."), cool.SWINGS)
+        rough = "Part of the air is turbulent; how it takes up heat there is known to about 20 %, up or down."
+        self.assertEqual(cool.solver_words("Settled: still. Finer cells could still change it by 2.0 degrees. " + rough), "Settled: still. " + rough)
+        self.assertEqual(cool.solver_words("Settled around a mean: by about 0.3 degrees up and down. The numbers are the mean. " + rough),
+                         cool.SWINGS + " " + rough)
 
     def test_every_kind_has_its_words(self):
         for kind in cool.KINDS:
@@ -189,6 +228,7 @@ class Tools(unittest.TestCase):
                     self.assertIn(option.split("_")[0], tools._LOAD, "%s: %s" % (kind, option))
         self.assertEqual({k: set(v) for k, v in tools.OPTIONS.items()}, {k: set(v["options"]) for k, v in cool.KINDS.items()})
         self.assertEqual(tools.KIND, cool.KIND)
+        self.assertEqual(tools.READY, dict((k, ok) for k, _t, ok in core.STUDY_TYPES)[cool.KIND])
         self.assertEqual((tools.GRIDS, tools.STANDS), (tuple(r[0] for r in cool.GRIDS), tuple(r[0] for r in cool.STANDS)))
         self.assertEqual(set(tools.AIRFLOW_KEYS), set(cool.AIR))
         out = []

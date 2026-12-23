@@ -5,7 +5,7 @@ the published channel correlation, and a whole study made, solved and read with 
 
     COOLING_ONLY="closed fan" freecadcmd -c "from Fission180Tests.headless import cooling_check; cooling_check.main()"
 
-runs only those cases. The grids are small (a test, not a study): what is asked of the numbers says so."""
+runs only those cases, COOLING_CELLS=15000 on another grid. The grids are small (a test, not a study): what is asked of the numbers says so."""
 
 import math
 import os
@@ -33,6 +33,7 @@ def case(function):
 
 def solve(study, cells, timeout=1500):
     """The study solved on about `cells` cells; its numbers printed and returned."""
+    cells = int(os.environ.get("COOLING_CELLS", cells))
     kept = cooling_core.GRIDS
     cooling_core.GRIDS = tuple((key, words, cells) for key, words, _n in kept)
     start = time.time()
@@ -192,9 +193,9 @@ def by_ai():
 
     expect("the tools offer the study", cooling_tools.READY)
     designs.by_ai(call)
-    expect("ready", data(call("precheck_study"))["verdict"] == "ready")
+    expect("nothing in the way", data(call("precheck_study"))["verdict"] != "cannot solve")
     kept = cooling_core.GRIDS
-    cooling_core.GRIDS = tuple((key, words, 40000) for key, words, _n in kept)
+    cooling_core.GRIDS = tuple((key, words, int(os.environ.get("COOLING_CELLS", 40000))) for key, words, _n in kept)
     try:
         call("solve_study")
     finally:
@@ -210,11 +211,6 @@ def by_ai():
 
 
 def main():
-    from fission180 import simulation_core
-
-    simulation_core.STUDY_TYPES = tuple(
-        (k, t, True if k == cooling_core.KIND else ok) for k, t, ok in simulation_core.STUDY_TYPES
-    )
     only = os.environ.get("COOLING_ONLY", "").split()
     done = 0
     for function in CASES:

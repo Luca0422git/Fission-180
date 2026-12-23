@@ -23,7 +23,6 @@ notes, summary, so the Solve dialog, the AI connector and the scripts treat both
 makes one by itself for a study of such a type."""
 
 import importlib
-import os
 import tempfile
 import threading
 import time

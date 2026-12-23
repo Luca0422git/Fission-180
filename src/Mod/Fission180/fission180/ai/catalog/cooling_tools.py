@@ -1,17 +1,12 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Electronics Cooling for an AI: what catalog/simulate_tools.py says and checks about this study
-type, its fans, vents and chips, and its airflow settings. Nothing is offered while the study's card
-is grey (simulation_core.STUDY_TYPES). The work is in ../actions/cooling_actions.py. Pure Python."""
+type, its fans, vents and chips, and its airflow settings. Nothing is offered with READY
+False (the study's card grey, simulation_core.STUDY_TYPES). The work is in ../actions/cooling_actions.py. Pure Python."""
 
 from . import brief
 
 KIND = "electronics_cooling"  # (cooling_core.KIND; its tables are checked against cooling_core's by the tests)
-try:  # (the card is grey until the study works: then nothing here is offered)
-    from ... import simulation_core
-
-    READY = dict((row[0], row[2]) for row in simulation_core.STUDY_TYPES)[KIND]
-except ImportError:  # (the Claude extension's server carries no simulation)
-    READY = False
+READY = True  # (as the study's card in simulation_core.STUDY_TYPES, which the Claude extension's server does not carry)
 STUDY_KINDS = (KIND,) if READY else ()
 OPTIONS = {
     "part_heat": ("power", "limited", "limit"),

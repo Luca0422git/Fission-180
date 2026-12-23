@@ -499,7 +499,7 @@ def glyphs_for(
             count += 1
         return sep, count
     if category == "preserve":
-        from . import shape_study_view
+        from . import shape_study_view, simulation
 
         elements = [bodies.global_shape(o, copy=False).getElement(s) for o, s in simulation._picks(refs)]
         sep.addChild(shape_study_view.region_nodes(None, opts, elements))

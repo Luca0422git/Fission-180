@@ -45,5 +45,10 @@ the simulate_* tools say and do for this type), `simulation_own.py` (the hook fo
 - `unit/test_cooling_core.py`: options, units, sentences, a board's conductivity, the verdicts.
 - `headless/cooling_setup_check.py` (a quick stand-in for the solver): what a click on a hole, face or body means, a turned
   design, the pre-check's sentences, results kept, copied, undone, out of date, saved and reopened, Cancel, inches.
-- `headless/cooling_check.py` (the real solver, from a design): below.
-- `gui/scenarios/sim_cooling.py`: the study from the ribbon to its results with real clicks.
+- `headless/cooling_check.py` (the real solver, from a design): the table below.
+- `gui/scenarios/sim_cooling.py`: the study from the ribbon to its results with real clicks and the real solver.
+- `docs/ai/recipes/electronics-cooling.md`: a vented case with a fan, drawn, solved and read with the AI tools alone.
+
+## From a design to its numbers
+
+`cooling_check.py`, what a person would get from the drawn parts (COOLING_TABLE)

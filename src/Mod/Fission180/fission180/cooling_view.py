@@ -12,8 +12,8 @@ import math
 import FreeCAD as App
 
 from . import cooling, log, warn
-from . import cooling_core as core
 
+ARROW = 2.2  # sizes: how long simulation_glyphs' big arrow is
 LAYERS = {}  # (design, study) -> AirLayer
 CUTS = ("nothing", "speed", "temperature")
 
@@ -470,7 +470,9 @@ def glyphs(sep, doc, kind, opts, refs, color=None, transparency=0.0):
             if kind == "fan":
                 way = cooling.fan_way(study, opening, opts["flip"]) if study is not None else opening.along
                 thick = abs(opening.depth[1] - opening.depth[0])
-                sep.addChild(signs._place(middle + way * (thick / 2.0 + size * 1.1), way, signs._model("big_arrow")))
+                # its tip is where one sees it: at the hole when it blows in, outside when it blows out
+                tip = -thick / 2.0 if not opts["flip"] else thick / 2.0 + size * ARROW
+                sep.addChild(signs._place(middle + way * tip, way, signs._model("big_arrow")))
             else:  # (air goes both ways)
                 for way in (opening.along, opening.along * -1.0):
                     sep.addChild(signs._place(middle + way * (size * 0.85), way, signs._model("short_arrow")))

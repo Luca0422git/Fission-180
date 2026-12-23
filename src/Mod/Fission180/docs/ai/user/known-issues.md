@@ -53,6 +53,13 @@ time you start it, but treat that as a safety net, not a plan.
   faces that glow (Radiation) do it to their surroundings, not to each other. A buckling factor is that
   of a perfectly straight part: real ones give way earlier, so 3 or more is a usual margin. Many modes
   (50 and more) of a small part take minutes.
+- **Electronics Cooling is a good guide, not a measurement**: it finds the state after a long time, parts that touch
+  pass heat perfectly (no solder, paste or thin gap), a board is one even plate, a fan blows straight. It works on
+  two grids and says how far the temperatures may be off; the Fast grid can be 10 °C and more off in a tight case, and in
+  slots and between fins only a few mm apart it lets too much air through, which makes parts look cooler than they are (it says
+  so). Use Normal or Fine before you trust a chip that is close to its limit. Fast, turbulent air takes up heat within about
+  20 % of what is calculated. When it says that the airflow did not settle, do
+  not use its numbers ([electronics-cooling.md](electronics-cooling.md)).
 - **A part with a lattice in a study is a softer solid**: Static Stress says how far it bends (right to
   about 15 %), and the stress in its skin and in the solid parts round it. It does **not** say whether the
   lattice's own thin walls hold: they are grey in the results, and no answer calls such a part strong
@@ -147,7 +154,7 @@ time you start it, but treat that as a safety net, not a plan.
   surface modeling, patterns, components and joints, mesh, drawings, 3D printing, and more;
   the Form workspace (sculpting: [sculpting.md](sculpting.md));
   the Simulation workspace's linear studies (Static Stress, Modal Frequencies, Structural Buckling,
-  Thermal, Thermal Stress); Render ([render.md](render.md): its renderer comes with the next full build);
+  Thermal, Thermal Stress) and Electronics Cooling; Render ([render.md](render.md): its renderer comes with the next full build);
   Animation; and Manufacture's milling. It does **not** have
   the other simulation studies (nonlinear, event, shape optimization), turning, multi-axis or additive CAM, electronics, Generative
   Design, or cloud collaboration. Some options inside the tools that do exist are shown greyed

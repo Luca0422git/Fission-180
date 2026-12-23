@@ -29,6 +29,10 @@ def _grid():
 
     if air_grid_core.np is None:
         raise SimulationError("Electronics Cooling needs numpy, which this Fission 180 does not have.")
+    try:
+        import scipy.sparse.linalg  # noqa: F401
+    except ImportError:
+        raise SimulationError("Electronics Cooling needs scipy, which this Fission 180 does not have.")
     return air_grid_core
 
 
@@ -591,16 +595,15 @@ def precheck(study, case="active"):
     return list(dict.fromkeys(out))
 
 
-CHECK_CELLS = 40000
-
-
 def _air_checks(made, air):
-    """What a coarse look at the air says: closed off places, openings that lead nowhere."""
+    """What the grid says before anything is solved: closed off places, openings that lead nowhere, gaps too
+    narrow for it."""
     ag, np = _grid(), _np()
     case, out = made.case, []
-    grid = ag.make_grid(case, ag.Options(cells=CHECK_CELLS, gap_cells=2))
+    grid = ag.make_grid(case, ag.Options(cells=made.cells))
     label, openings, notes = ag.rasterize(case, grid)
-    warned = [n for n in notes if "one cell thick" not in n]
+    warned = [core.grid_words(n, air["grid"]) for n in list(grid.notes) + list(notes) if "one cell thick" not in n]
+    warned = [n for n in dict.fromkeys(warned) if n]
     out += [("error" if "closed off" in n else "warning", n) for n in warned]
     if not case.fans and not air["natural"]:
         out.append(("warning", "The air stands still: there is no fan, and warm air does not rise (Airflow Settings). Heat "
@@ -882,6 +885,9 @@ class Job(simulation_own.OwnJob):
         np = _np()
         r = self.result
         by_index = {p.index: p for p in self.plan.parts if p.index is not None}
+        grid, room = settings(self.study)["grid"], self.plan.case.ambient
+        said = [(note, core.grid_words(note, grid)) for note in r.notes]
+        air_doubt = core.grid_doubt(r.notes)  # (coarse gaps let too much air through: parts may be warmer)
         parts, rows = [], {}
         for n, solved in enumerate(r.solids):
             part = by_index[n]
@@ -910,7 +916,9 @@ class Job(simulation_own.OwnJob):
                     "limit": part.limit,
                     "unsure": unsure,
                     "swing": solved.swing,
-                    "state": core.part_state(highest, part.limit, (unsure or 0.0) + solved.swing),
+                    "state": core.part_state(
+                        highest, part.limit, (unsure or 0.0) + solved.swing + air_doubt * max(0.0, highest - room)
+                    ),
                 }
             )
         lowest, hottest = int(np.argmin(temperatures)), int(np.argmax(temperatures))
@@ -937,10 +945,11 @@ class Job(simulation_own.OwnJob):
             "safety_basis": None,
             "words": [],
             "reactions": {},
-            "notes": list(dict.fromkeys(self.notes + list(r.notes))),
+            "notes": list(dict.fromkeys(self.notes + [words for _note, words in said if words])),
             "cooling": {
                 "converged": bool(r.converged),
-                "words": str(r.words or ""),
+                "words": core.solver_words(r.words),
+                "rough": list(dict.fromkeys(words for note, words in said if words and words != note)),
                 "parts": sorted(parts, key=lambda p: -p["highest"]),
                 "fans": [
                     {"label": f.name, "flow": number(f.flow), "pressure": number(f.pressure), "speed": number(f.speed),
