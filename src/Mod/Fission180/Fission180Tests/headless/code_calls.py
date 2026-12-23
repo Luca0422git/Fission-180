@@ -29,6 +29,10 @@ def _strip(width, holes, less=0.0):
     return check
 
 
+def _tied(answer, run):
+    return "said as if it were not tied" if "of its own" in answer["text"] else _strip(80, 5)(answer, run)
+
+
 RING = 6 * math.pi * 2.25 * 6  # six holes of 3 mm through 6 mm
 SESSION = [
     {"tool": "new_design", "args": {"name": "Code"}},
@@ -53,6 +57,11 @@ SESSION = [
     {"tool": "code_part", "args": {"code": "make(cylinder(3, 40).move(y=100))", "operation": "cut"}, "expect": "error"},
     {"tool": "undo", "args": {}},
     {"tool": "code_part", "args": {"step": "$code_strip", "values": {"holes": 4}}, "check": _strip(80, 4)},
+    # a parameter called as a value of the program is another thing: said, with how to tie them; tied, it drives it
+    {"tool": "set_parameter", "args": {"name": "holes", "value": 3, "unit": ""},
+     "contains": ["a value of its own called holes (4)", "ties them together"]},
+    {"tool": "code_part", "args": {"step": "$code_strip", "values": {"holes": "holes"}}, "check": _strip(80, 3)},
+    {"tool": "set_parameter", "args": {"name": "holes", "value": 5, "unit": ""}, "check": _tied},
 ]
 
 
