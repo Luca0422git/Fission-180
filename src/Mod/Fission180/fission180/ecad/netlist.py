@@ -24,7 +24,8 @@ from . import model as m
 from . import place, textvars
 
 # who names a net: the lowest number wins, then the name's order in the alphabet
-GLOBAL, GLOBAL_POWER, LOCAL_POWER, LOCAL, SHEET_LABEL, SHEET_PIN, PIN, NOTHING = range(8)
+# (HIDDEN: the hidden supply pin of an ordinary part)
+GLOBAL, GLOBAL_POWER, HIDDEN, LOCAL_POWER, LOCAL, SHEET_LABEL, SHEET_PIN, PIN, NOTHING = range(9)
 
 _VECTOR = re.compile(r"^(.*[^\s{}])?\[(\d+)\.\.(\d+)\](.*)$", re.S)
 _STACK = re.compile(r"^\[(.*)\]$")
@@ -229,8 +230,9 @@ class PinAt:
 
     @property
     def named(self):
-        """The pin has a name of its own (its number again is none)."""
-        return self.name not in ("", self.pin.number)
+        """The pin has a name of its own (its number again is none). For the names of nets its own name counts, not that of
+        the function it was given."""
+        return self.pin.name not in ("", self.pin.number)
 
     @property
     def called(self):
@@ -545,7 +547,7 @@ def _drivers(group):
         text = pin.power_name
         if text:
             local = pin.drawn.power == "local"
-            out.append((LOCAL_POWER if local else GLOBAL_POWER, text, not local))
+            out.append((LOCAL_POWER if local else GLOBAL_POWER if pin.drawn.power else HIDDEN, text, not local))
     return out
 
 
@@ -570,7 +572,7 @@ def _pin_net(pin, twice, lonely):
     """("unconnected-(U1-NC-Pad3)", or "Net-(U1-OUT)")."""
     number = pin_numbers(pin.pin.number)[0]
     if pin.named:
-        text = pin.called + "-" + _escape(pin.name) + ("-Pad" + number if lonely or twice else "")
+        text = pin.called + "-" + _escape(pin.pin.name) + ("-Pad" + number if lonely or twice else "")
     else:
         text = pin.known_as + "-Pad" + number
     return ("unconnected-(%s)" if lonely else "Net-(%s)") % text
@@ -653,48 +655,32 @@ def _name_nets(result, sets, names, drivers, aliases):
     for group in result.groups:
         if not group.bus:
             nets.setdefault(sets.top(group.node), []).append(group)
-    best = {}  # {node: ((strength, depth, full name), full name)}
+    best = {}  # {node: ((rank, strength, depth, full name), full name)}
 
-    def offer(node, strength, depth, full):
+    def offer(node, rank, strength, depth, full):
         top = sets.top(node)
-        key = (strength, depth, full)
+        key = (rank, strength, depth, full)
         if top not in best or key < best[top][0]:
             best[top] = (key, full)
 
-    # (a wire that leaves a bus which itself has only sheets' pins and no name: the sheets below name the net)
-    weak = {
-        (group.use.path, text)
-        for group in result.groups
-        if any(not bus.labels for bus in group.buses)
-        for _strength, text, everywhere in drivers[id(group)]
-        if not everywhere
-    }
+    # (a net of a bus is called as the bus is; the labels on its wires count only where no bus has a name)
     for group in result.groups:
         use = group.use
-        for strength, text, everywhere in drivers[id(group)]:
-            depth = 99 if (use.path, text) in weak and not everywhere else use.path.count("/")
+        depth = use.path.count("/")
+        for strength, text, everywhere in drivers[id(group)] + [(SHEET_PIN, pin.text, False) for _box, pin in group.sheet_pins]:
             if group.bus:
                 for one in members(text, aliases):
                     node = names.get(("b", id(group), text, one))
                     if node is not None:
-                        offer(node, strength, depth, one if everywhere else use.prefix + _escape(one))
+                        offer(node, 0 if everywhere else 1, strength, depth, one if everywhere else use.prefix + _escape(one))
             else:
-                offer(group.node, strength, depth, text if everywhere else use.prefix + _escape(text))
-        depth = use.path.count("/")
-        for _box, pin in group.sheet_pins:
-            if group.bus:
-                for one in members(pin.text, aliases):
-                    node = names.get(("b", id(group), pin.text, one))
-                    if node is not None:
-                        offer(node, SHEET_PIN, depth, use.prefix + _escape(one))
-            else:
-                offer(group.node, SHEET_PIN, depth, use.prefix + _escape(pin.text))
+                offer(group.node, 0 if everywhere else 2, strength, depth, text if everywhere else use.prefix + _escape(text))
 
     counts = {}  # how often a part has a pin of that name
     for group in result.groups:
         for pin in group.pins:
             if pin.named:
-                key = (pin.called, pin.name)
+                key = (pin.called, pin.pin.name)
                 counts.setdefault(key, set()).add(pin.pin.number)
     made_up = {}
     for node, groups in nets.items():
@@ -703,7 +689,7 @@ def _name_nets(result, sets, names, drivers, aliases):
         pins = [pin for group in groups for pin in group.pins if pin.is_part]
         flagged = any(group.no_connects for group in groups)
         lonely = flagged or len({(pin.reference, pin.pin.number, pin.symbol.uid) for pin in pins}) == 1
-        offers = [_pin_net(pin, len(counts.get((pin.called, pin.name), ())) > 1, lonely) for pin in pins]
+        offers = [_pin_net(pin, len(counts.get((pin.called, pin.pin.name), ())) > 1, lonely) for pin in pins]
         if offers:
             text = min(offers, key=lambda text: ("-Pad" in text, text))
             made_up[text] = made_up.get(text, -1) + 1
