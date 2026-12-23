@@ -12,7 +12,7 @@ import os
 
 import FreeCADGui as Gui
 
-from . import bodies, ui_icon, warn
+from . import bodies, layout_items, ui_icon, warn
 from . import simulation_configurations as sizes
 from . import simulation_configurations_core as core
 from . import simulation_core
@@ -46,7 +46,7 @@ class SolveConfigurationsDialog(FocusBack, QtWidgets.QDialog):
         head.setWordWrap(True)
         head.setStyleSheet(NOTE_STYLE)
         layout.addWidget(head)
-        layout.addLayout(self._asked())
+        layout_items.add_layout(layout, self._asked())
         self.table = QtWidgets.QTableWidget(0, 0)
         self.table.setObjectName("Fission180SimConfigurationsTable")
         self.table.verticalHeader().setVisible(False)
@@ -74,7 +74,7 @@ class SolveConfigurationsDialog(FocusBack, QtWidgets.QDialog):
         self.message.setObjectName("Fission180SimConfigurationsMessage")
         self.message.setWordWrap(True)
         layout.addWidget(self.message)
-        layout.addLayout(self._buttons())
+        layout_items.add_layout(layout, self._buttons())
         self.timer = QtCore.QTimer(self)
         self.timer.setInterval(TURN_MS)
         self.timer.timeout.connect(self._turn)

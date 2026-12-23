@@ -41,11 +41,12 @@ have one; the 2.5D X-Cell has a separate pipe for every opening.
 
 Tick **Drain Holes** and each of them gets one:
 
-- **Hole Diameter**: 3 mm to start with. Bigger holes drain better.
-- **Drain Faces**: nothing picked, the holes go into the lowest places, from below. Or click the faces they may go through;
+- **Hole Diameter**: 3 mm to start with. Bigger holes drain better. A hole goes straight in through the skin, and is not made where
+  it would leave the skin, or the wall to the next pipe, thinner than asked.
+- **Drain Faces**: nothing picked, the holes go into the lowest places, from below, as the part stands when you tick the box. Or click the faces they may go through;
   they come as near as they can to where you clicked.
 - The text says how many holes there are, and how many empty spaces stay closed and why: "there is no room for a hole of that
-  size" (try a smaller one), or "no straight way leads in from the picked faces" (pick others).
+  size that leaves the walls and the skin beside it whole" (try a smaller one), or "no straight way leads in from the picked faces" (pick others).
 
 One hole for each space lets resin out slowly, because air has to come in through the same hole. Turn the part while it
 drains, or leave a whole face open (Skin: With Open Faces).

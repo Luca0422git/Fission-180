@@ -3077,7 +3077,7 @@ class MeshStep:
 # what a step writes itself, and what has no part in its result
 _NOT_ASKED = {
     "Mesh", "FaceGroups", "FaceColors", "StepInfo", "Label", "Label2", "Visibility", "Proxy",
-    "ExpressionEngine", STEP_LABEL, WARNING, "Source", "Tools", "Plane",
+    "ExpressionEngine", STEP_LABEL, WARNING, "Source", "Tools", "Plane", "DrainUp",
 }
 
 

@@ -1138,3 +1138,8 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   component that was moved. Put `mesh.container_placement(obj)` in front, and test a picked face in a moved, turned component.
 - **Two branches that each add an argument to the same function merge without a conflict and call it wrongly**: a value given by
   its place lands in the other branch's new argument (`lattice_core.estimate`). Give new arguments by name, and search the calls after a merge.
+- **`doc.UndoMode = 0` empties the undo list**, not only stops it, and **FreeCAD first tells of a NEW design being activated when one
+  comes back to it from another** (2026-12-23): what ran "once after opening" with Undo off would have wiped every step made so far.
+  Switch it off only where the list is empty, and test with two designs open.
+- **A test job near its time limit cuts off what comes last without saying so**: the job is "cancelled", not red. Look at the minutes of
+  every part when many tests were added. Side by side, give CalculiX one processor each (`OMP_NUM_THREADS=1`).

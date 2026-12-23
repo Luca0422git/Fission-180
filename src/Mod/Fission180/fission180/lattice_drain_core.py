@@ -21,6 +21,7 @@ from .lattice_core import Grid, LatticeError, _spread
 
 LEAST_WALL = 0.4  # mm: what a hole leaves standing at its side, at least (one line of a filament printer)
 MOST = 400  # holes
+LOOKED = 24  # places for a hole that are looked at to the last hundredth of a millimetre
 FINE = 0.3  # mm: its small cubes, at most (unless they get too many): the skin beside a hole is right to about half of one
 CUBES = 1.2e7  # of the grid that knows which space is where, at most
 AROUND = 24  # corners of a hole's round, at least
@@ -29,7 +30,10 @@ SPACE = 2  # the number of the first empty space in the grid (0: outside, 1: mat
 
 class Drain:
     """What is asked: the holes' `diameter` in mm; `faces`: (points, faces) of the picked faces, or None: at
-    the lowest points; `at`: a point they should be near (or None); `up`: which way is up."""
+    the lowest points; `at`: a point they should be near (or None); `up`: which way is up. `skin`, `wall`: how
+    thick the skin is (None: as it is found) and the lattice's walls: a hole leaves both as thick beside it. `strict`: of pipes side
+    by side each keeps its walls, or gets no hole. A gyroid's two spaces lie round each other everywhere: there a hole
+    that cuts into the wall between them is made where nothing better is found (THIN)."""
 
     def __init__(self, diameter, faces=None, at=None, up=(0.0, 0.0, 1.0)):
         self.radius = 0.5 * float(diameter)
@@ -38,6 +42,7 @@ class Drain:
         self.faces = faces
         self.at = None if at is None else np.asarray(at, dtype=float)
         self.up = np.asarray(up, dtype=float) / np.linalg.norm(up)
+        self.skin, self.wall, self.strict = None, LEAST_WALL, False
 
 
 class Hole:
@@ -45,7 +50,7 @@ class Hole:
     goes through the outside."""
 
     def __init__(self, start, way, length, radius, space, turn=0.0, mouth=None):
-        self.mouth = start if mouth is None else mouth
+        self.mouth, self.what = start if mouth is None else mouth, 0
         self.start, self.way = np.asarray(start, dtype=float), np.asarray(way, dtype=float)
         self.length, self.radius, self.space, self.turn = float(length), float(radius), int(space), turn
 
@@ -176,6 +181,118 @@ def _crossed(p, f, grid, weight):
     return label[:nz]
 
 
+KEPT = 0.88  # the part of a wall or of the skin a hole must leave: a lattice's walls are not evener by themselves
+WHOLE, THIN, OUT = 0, 1, 2  # what a hole does to what is beside it: nothing, to the walls, to the skin
+
+
+class Beside:
+    """What is beside a hole, by the mesh's own triangles (the small cubes of Places are half a cube off)."""
+
+    def __init__(self, points, faces, places, radius):
+        self.points, self.faces = np.asarray(points, dtype=float), np.asarray(faces, dtype=np.int64)
+        self.places = places
+        self.of, held = shells(points, faces)
+        self.space = np.zeros(len(held), dtype=np.int64)  # (0: the outside)
+        self.space[places.spaces] = np.arange(len(places.spaces)) + SPACE
+        self.side = max(2.0 * radius, 1.0)
+        t = [self.points[self.faces[:, k]] for k in range(3)]
+        low, high = np.minimum(np.minimum(t[0], t[1]), t[2]), np.maximum(np.maximum(t[0], t[1]), t[2])
+        self.big = np.flatnonzero((high - low).max(axis=1) > self.side)
+        self.start = self.points.min(axis=0)
+        self.n = np.floor((self.points.max(axis=0) - self.start) / self.side).astype(np.int64) + 1
+        small = np.ones(len(self.faces), dtype=bool)
+        small[self.big] = False
+        small = np.flatnonzero(small)
+        i = np.floor((low[small] - self.start) / self.side).astype(np.int64)
+        key = i[:, 0] + self.n[0] * (i[:, 1] + self.n[1] * i[:, 2])
+        order = np.argsort(key, kind="stable")
+        self.keys, self.small = key[order], small[order]
+        self.low, self.high = low[self.big], high[self.big]
+
+    def near(self, lo, hi):
+        """(the small triangles that may reach into a box, the big ones)."""
+        a = np.maximum(np.floor((lo - self.start) / self.side).astype(np.int64) - 1, 0)
+        b = np.minimum(np.floor((hi - self.start) / self.side).astype(np.int64), self.n - 1)
+        rows = [self.n[0] * (j + self.n[1] * k) for k in range(a[2], b[2] + 1) for j in range(a[1], b[1] + 1)]
+        if a[0] > b[0] or not rows:
+            some = self.small[:0]
+        else:
+            rows = np.array(rows)
+            first = np.searchsorted(self.keys, rows + a[0], side="left")
+            last = np.searchsorted(self.keys, rows + b[0], side="right")
+            some = np.concatenate([self.small[i:j] for i, j in zip(first, last)])
+        return some, self.big[np.all((self.low <= hi) & (self.high >= lo), axis=1)]
+
+    def surface(self, at, way, long, radius, more):
+        """Points of the mesh round a hole: (how far along it, how far from its axis, which space they face)."""
+        from .lattice_core import samples
+        from .mesh_distance_core import _closest
+
+        reach = radius + more
+        end = at + long * way
+        lo, hi = np.minimum(at, end) - reach, np.maximum(at, end) + reach
+        small, big = self.near(lo, hi)
+        t = self.points[self.faces[small]]
+        small = small[np.all((t.min(axis=1) <= hi) & (t.max(axis=1) >= lo), axis=1)]
+        q, on = samples(self.points, self.faces[small], min(0.25, 0.1 + 0.1 * radius))
+        found, whose = [q, self.points[self.faces[small]].reshape(-1, 3)], [small[on], np.repeat(small, 3)]
+        if len(big):  # (the nearest point of each to points on the hole's wall and its axis)
+            one, two = across(way)
+            turn = 2.0 * math.pi * np.arange(24) / 24
+            ring = np.concatenate([[(0.0, 0.0)], np.stack([np.cos(turn), np.sin(turn)], axis=1) * radius])
+            z = np.linspace(0.0, long, int(math.ceil(long / 0.3)) + 1)
+            wall = (at + z[:, None, None] * way + ring[:, 0][None, :, None] * one
+                    + ring[:, 1][None, :, None] * two).reshape(-1, 3)
+            t = np.repeat(self.points[self.faces[big]], len(wall), axis=0)
+            found.append(_closest(np.tile(wall, (len(big), 1)), t))
+            whose.append(np.repeat(big, len(wall)))
+        q, whose = np.concatenate(found) - at, np.concatenate(whose)
+        along = q @ way
+        wide = np.linalg.norm(q - along[:, None] * way, axis=1)
+        return along, wide, self.space[self.of[whose]]
+
+    def left(self, at, way, deep, longs, radius, skin, wall):
+        """(what the best of a hole's lengths does (WHOLE, THIN, OUT), that length)."""
+        along, wide, space = self.surface(at, way, max(longs), radius, 1.05 * max(skin, wall))
+        best = OUT, longs[0]
+        for long in longs:
+            own = self.places.at(at + long * way)
+            own = own if own >= SPACE else self.places.at(at + (deep + 0.6 * (long - deep)) * way)
+            first = (space != 0) & (wide < 0.4 * radius) & (along > 0)  # (past the skin: in whichever comes first)
+            enters = min(float(along[first].min()), deep) if first.any() else deep
+            side = np.maximum(wide - radius, 0.0)
+
+            def nearest(some, begin):
+                z, d = along[some], side[some]
+                far = np.hypot(d, np.maximum(np.maximum(begin - z, z - long), 0.0))
+                return float(far.min()) if len(far) else math.inf
+
+            if nearest(space == 0, enters) < KEPT * skin:
+                continue
+            what = WHOLE if nearest((space != 0) & (space != own), 0.0) >= KEPT * wall else THIN
+            if what < best[0]:
+                best = what, long
+            if what == WHOLE:
+                break
+        return best
+
+    def outward(self, at):
+        """The way out of the body at a point on its outside (None: it is not clear)."""
+        from .mesh_distance_core import _closest
+
+        small, big = self.near(at - self.side, at + self.side)
+        some = np.concatenate([small, big])
+        some = some[self.space[self.of[some]] == 0]
+        if not len(some):
+            return None
+        t = self.points[self.faces[some]]
+        q = _closest(np.broadcast_to(at, (len(some), 3)), t)
+        t = t[np.linalg.norm(q - at, axis=1).argmin()]
+        normal = np.cross(t[1] - t[0], t[2] - t[0])
+        size = np.linalg.norm(normal)
+        return normal / size if size > 0 else None
+
+
 # ------------------------------------------------------------------ where the holes go
 TRIED = 300  # places looked at closely for one empty space
 SPOTS = 4000  # places on the picked faces
@@ -266,7 +383,7 @@ def _lowest(places, drain, space, holes):
     high = at @ drain.up
     order = np.argsort(high, kind="stable")
     middle = grid.start + 0.5 * places.size if drain.at is None else drain.at
-    reason = NARROW
+    reason, kept = NARROW, None
     for much in (0.35, 1.0, 3.0, math.inf):
         some = order[: np.searchsorted(high[order], high[order[0]] + max(1.5 * grid.step, much * drain.radius))]
         far = at[some] - middle
@@ -295,8 +412,24 @@ def _lowest(places, drain, space, holes):
         good = first == space
         far = np.linalg.norm(start - middle, axis=1)
         hole, reason = _best(places, drain, space, start[good], way[good], deep[good], far[good], holes)
-        if hole is not None:
+        if hole is None or hole.what != WHOLE:
+            # straight in through the skin where that lies askew: a slanting hole leaves a sharp thin edge of it
+            some = np.linspace(0, len(start) - 1, min(len(start), 60)).astype(int)
+            out = [(n, places.beside.outward(start[n])) for n in some.tolist()]
+            out = [(n, -w) for n, w in out if w is not None and 0.3 < -(w @ drain.up) < 0.9995]
+            if out:
+                rows, ways = np.array([n for n, _w in out]), np.array([w for _n, w in out])
+                begin = start[rows] - 0.3 * grid.step * ways
+                deep, first = _first_space(places, begin, ways)
+                good = first == space
+                other, _why = _best(places, drain, space, begin[good], ways[good], deep[good], far[rows][good], holes)
+                if other is not None and (hole is None or other.what < hole.what):
+                    hole = other
+        if hole is not None and hole.what == WHOLE:
             return hole, None
+        kept = kept or hole
+    if kept is not None:
+        return kept, None
     return None, reason
 
 
@@ -335,7 +468,8 @@ def _best(places, drain, space, at, way, deep, far, holes):
     lower = upto & (down[None] >= 0.5 * deep[:, None])
     out = ((label == 0) & lower[:, None]).any(axis=(1, 2))  # (it would break out at its side)
     # past the skin it goes through, the skin at its side stays whole too
-    rim = (r + skin) * np.stack([np.cos(turn), np.sin(turn)], axis=1)
+    turn = 2.0 * math.pi * np.arange(24) / 24  # (so far out that the round between two points is looked at too)
+    rim = (r + skin) / math.cos(math.pi / 24) * np.stack([np.cos(turn), np.sin(turn)], axis=1)
     beside = (at[:, None] + rim[:, 0][None, :, None] * one[:, None] + rim[:, 1][None, :, None] * two[:, None])
     beside = beside[:, :, None] + down[None, None, :, None] * way[:, None, None]
     past = upto & (down[None] >= deep[:, None] - 1e-9)
@@ -348,6 +482,8 @@ def _best(places, drain, space, at, way, deep, far, holes):
     free = free & np.concatenate([free[:, 1:], free[:, -1:]], axis=1)
     begin = free.argmax(axis=1)
     good = ~out & (most >= 0.3) & free.any(axis=1)
+    if drain.strict:
+        good &= ~others  # (it would break into the pipe beside it)
     along = at[:, None] + np.linspace(0.0, 1.0, 9)[None, :, None] * (long[:, None] * way)[:, None]
     for hole in holes:  # (how far from its axis)
         off = along - hole.start
@@ -357,9 +493,25 @@ def _best(places, drain, space, at, way, deep, far, holes):
     if not len(some):
         return None, NARROW
     rank = np.where(others | (most < 0.7), 2, np.where(most < 0.95, 1, 0))
-    k = some[np.lexsort((far[some], np.round((long[some] - long[some].min()) / r), rank[some]))[0]]
-    back = up[begin[k]] + max(1.5 * places.step, 0.2 * r)
-    return Hole(at[k] - back * way[k], way[k], back + long[k] + 0.5 * h, r, space, mouth=at[k]), None
+    order = some[np.lexsort((far[some], np.round((long[some] - long[some].min()) / r), rank[some]))]
+    # the best of them that leaves the walls and the skin beside it as they are
+    thin = None
+    if len(order) > LOOKED:  # (the first ones, and some of all the others)
+        order = np.concatenate([order[: LOOKED // 2], order[LOOKED // 2 :: 1 + 2 * len(order) // LOOKED]])
+    for k in order.tolist():
+        end = 0.5 * h
+        longs = sorted({float(down[(open_[k] >= part * most[k]).argmax()]) + end for part in (0.4, 0.7)}
+                       | {float(long[k]) + end}, reverse=True)
+        what, best = places.beside.left(at[k], way[k], float(deep[k]), longs, r, drain.skin or skin, drain.wall)
+        if what == OUT or what == THIN and (thin is not None or drain.strict):
+            continue
+        back = up[begin[k]] + max(1.5 * places.step, 0.2 * r)
+        hole = Hole(at[k] - back * way[k], way[k], back + best, r, space, mouth=at[k])
+        hole.what = what
+        if what == WHOLE:
+            return hole, None
+        thin = hole
+    return (thin, None) if thin is not None else (None, NARROW)
 
 
 # ------------------------------------------------------------------ the cut
@@ -440,7 +592,8 @@ def _near(points, faces, lo, hi):
 
 
 def bored(points, faces, holes, step, off=0.05, progress=None):
-    """The mesh with the holes cut into it: (points, faces). The points and faces away from them stay."""
+    """The mesh with the holes cut into it: (points, faces). The points and faces away from them stay. A hole that
+    cannot be cut cleanly is not made: it is taken out of `holes`."""
     faces = np.asarray(faces, dtype=np.int64)
     # (only what is near the holes, and what has a corner with it)
     kept = np.asarray(points, dtype=np.float32).astype(float)
@@ -452,26 +605,39 @@ def bored(points, faces, holes, step, off=0.05, progress=None):
     number = np.zeros(len(points), dtype=np.int64)
     number[own] = np.arange(len(own))
     q, g = _parted(kept[own], number[faces[part]], holes)
+    missed = []
     for first in range(0, len(holes), AT_ONCE):
         if progress is not None:
             progress(first / float(len(holes)))
         some = holes[first : first + AT_ONCE]
-        for again in range(8):
-            try:
-                q, g = _bored(q, g, some, step, off, 0.1 * off * 0.5**again)
-                break
-            except Unclean as found:  # (a point of the mesh just on a hole's wall or end: a little aside, then)
-                for k in found.which:
-                    some[k].aside(again + 1)
+        done = _together(q, g, some, step, off)
+        if done is None and len(some) > 1:  # (one after the other, then)
+            for hole in some:
+                q, g = _together(q, g, [hole], step, off) or _missed(q, g, hole, missed)
+        elif done is None:
+            _missed(q, g, some[0], missed)
         else:
-            raise LatticeError(NOT_CUT)
+            q, g = done
+    holes[:] = [hole for hole in holes if hole not in missed]
     names = np.concatenate([own, len(points) + np.arange(len(q) - len(own))])
     return (np.concatenate([np.asarray(points, dtype=float), q[len(own) :]]),
             np.concatenate([faces[~part], names[g]]))
 
 
-NOT_CUT = ("The drain holes could not be cut cleanly into this lattice. Try another diameter, or pick another face "
-           "for them.")
+def _together(q, g, holes, step, off):
+    """The mesh with these holes, all in one go; None: not cleanly."""
+    for again in range(8):
+        try:
+            return _bored(q, g, holes, step, off, 0.1 * off * 0.5**again)
+        except Unclean as found:  # (a point of the mesh just on a hole's wall or end: a little aside, then)
+            for k in found.which:
+                holes[k].aside(again + 1)
+    return None
+
+
+def _missed(q, g, hole, missed):
+    missed.append(hole)
+    return q, g
 
 
 def _bored(kept, faces, holes, step, off, short):
@@ -702,13 +868,16 @@ def _beside(q, hole):
 def drained(points, faces, drain, cell, step, off=0.05, look=False, progress=None):
     """The mesh with a drain hole into each closed empty space: (points, faces, holes, facts): `spaces`: how many
     there were, `left`: how many are closed still, `why`: {reason: how many of these}. `look`: only where the holes
-    would go; the mesh stays."""
+    would go; the mesh stays. `thin`: how many holes cut into a wall between two empty spaces."""
     start, holes, whole = (points, faces), [], None
     facts = {"spaces": 0, "left": 0, "why": {}, "holes": 0}
     fine = min(drain.radius / 3.0, cell / 10.0, FINE)
     for again in range(3):
         places = Places(points, faces, fine)
-        whole = whole or places
+        if whole is None:
+            whole = places
+            beside = Beside(points, faces, places, drain.radius)
+        places.beside = beside
         places.whole = whole
         if not again:
             facts["spaces"] = facts["left"] = len(places.spaces)
@@ -727,6 +896,7 @@ def drained(points, faces, drain, cell, step, off=0.05, look=False, progress=Non
         facts["why"] = {reason: list(why.values()).count(reason) for reason in sorted(set(why.values()))}
         if look or not found or facts["left"] <= len(why):
             break
+    facts["thin"] = sum(hole.what == THIN for hole in holes)
     facts["holes"], facts["holes_at"] = len(holes), [tuple(float(v) for v in hole.mouth) for hole in holes]
     return points, faces, holes, facts
 

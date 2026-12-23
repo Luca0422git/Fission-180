@@ -1123,6 +1123,27 @@ def check_saved_mid_solve(doc, out):
         App.closeDocument(again.Name)
 
 
+@engine_check("saved in the headset's app in between")
+def check_saved_without_fem(doc, out):
+    """The app for headsets and phones has no Fem: a solved design saved there loses the run, its
+    mesh and its results, but kept the run's material, one more after every such round trip."""
+    from fission180 import simulation as sim
+
+    def materials():
+        return [o.Name for o in doc.Objects if o.TypeId == "App::MaterialObjectPython"]
+
+    body, study = _cantilever(doc)
+    sim.solve(study, timeout=600)
+    before = len(materials())
+    study.SimRun = None
+    for obj in [o for o in doc.Objects if o.TypeId.startswith("Fem::")]:
+        doc.removeObject(obj.Name)
+    out.append(("the material alone is left", before == 1 and len(materials()) == 1, materials()))
+    sim.solve(study, timeout=600)
+    out.append(("the next solve takes it away", len(materials()) == 1, materials()))
+    out.append(("and solves", sim.results(study) is not None, ""))
+
+
 @engine_check("undo steps opened while it solves")
 def check_steps_between_turns(doc, out):
     """Someone opens an undo step before every turn of the solve (a command running between

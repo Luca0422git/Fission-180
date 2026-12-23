@@ -160,14 +160,89 @@ class Drain(Lattices):
         self.assertLess(facts["left"], 0.4 * facts["spaces"])
 
     def test_the_skin_beside_a_hole_stays(self):
-        """A wide hole into a pipe at the side took the skin there with it: 0.22 mm of 1.5 were left."""
-        p, _f, facts = core.make(*box(*BOX), core.Pattern("2.5D X-Cell", (6.0,) * 3), core.Even(0.3), 1.5, "Low",
-                                 drain=draining.Drain(4.5))
+        """A wide hole into a pipe at the side took the skin there with it: 0.22 mm of 1.5 were left. One wider than
+        the pipes (3.5 mm) would take their walls: none is made, and that is told."""
+        pattern = core.Pattern("2.5D X-Cell", (6.0,) * 3)
+        _p, _f, facts = core.make(*box(*BOX), pattern, core.Even(0.3), 1.5, "Low", drain=draining.Drain(4.5))
+        self.assertEqual((facts["holes"], facts["why"]), (0, {"narrow": facts["spaces"]}))
+        p, _f, facts = core.make(*box(*BOX), pattern, core.Even(0.3), 1.5, "Low", drain=draining.Drain(3.0))
         self.assertGreater(facts["holes"], 5)
         x, y, z = p.T
         side = np.minimum.reduce([x, BOX[0] - x, y, BOX[1] - y])
         within = (side > 0.02) & (z > 0.02) & (z < BOX[2] - 0.02)  # (neither on the box's sides nor its ends)
         self.assertGreater(side[within].min(), 0.85 * 1.5)
+
+    def beside(self, points, faces, holes):
+        """(the thinnest wall to another empty space, the thinnest skin past the first space it comes to) beside
+        the holes, from points all over the mesh as it was before them."""
+        of, held = draining.shells(points, faces)
+        out = core.samples(points, faces[(held > 0)[of]], 0.2)[0]
+        some = np.flatnonzero((held < 0)[of])
+        inner, on = core.samples(points, faces[some], 0.15)
+        whose = of[some][on]
+        walls, skins = [], []
+        for hole in holes:
+            z = (inner - hole.start) @ hole.way
+            wide = np.linalg.norm(inner - hole.start - z[:, None] * hole.way, axis=1)
+            first = np.where((wide < 0.4 * hole.radius) & (z > 0), z, np.inf).argmin()
+            others = whose != whose[first]
+            walls.append(np.hypot(np.maximum(wide - hole.radius, 0), np.maximum(z - hole.length, 0))[others].min())
+            begin = z[first]
+            z = (out - hole.start) @ hole.way
+            wide = np.linalg.norm(out - hole.start - z[:, None] * hole.way, axis=1)
+            skins.append(np.hypot(np.maximum(wide - hole.radius, 0),
+                                  np.maximum(np.maximum(begin - z, z - hole.length), 0)).min())
+        return min(walls), min(skins)
+
+    def test_a_crowded_plate_keeps_its_walls(self):
+        """Pipes side by side, the plate askew: 0.1 mm to the next pipe and 0.84 mm of skin were left (2026-12-23)."""
+        points, faces = box(34.0, 28.0, 9.0)
+        c, s = math.cos(math.radians(25.0)), math.sin(math.radians(25.0))
+        points = points @ np.array([[1, 0, 0], [0, c, s], [0, -s, c]])
+        pattern = core.Pattern("2.5D X-Cell", (6.0,) * 3)
+        p, f, facts = core.make(points, faces, pattern, core.Even(0.3), 1.2, "Low")
+        drain = draining.Drain(2.0)
+        drain.skin, drain.wall = 1.2, core.thick(pattern, core.Even(0.3), False, facts["step"])[0]
+        drain.strict = True
+        q, g, holes, found = draining.drained(p, f, drain, 6.0, facts["step"], 0.127)
+        self.clean(q, g)
+        self.assertGreater(len(holes), 0.6 * found["spaces"])
+        self.assertEqual(found["left"], int((draining.shells(q, g)[1] < 0).sum()))
+        self.assertEqual(found["thin"], 0)
+        thinnest, skin = self.beside(p, f, holes)
+        self.assertGreater(thinnest, 0.85 * drain.wall)
+        self.assertGreater(skin, 0.85 * 1.2)
+
+    def test_two_gyroids_are_drained_as_one_is(self):
+        """Four empty spaces are not pipes side by side: a rule for pipes left three of them closed."""
+        points, faces = box(20.0, 20.0, 20.0)
+        two, both = np.concatenate([points, points + (30.0, 0, 0)]), np.concatenate([faces, faces + 8])
+        self.drained(two, both, "Gyroid", draining.Drain(3.0), cell=7.0, spaces=4)
+        _p, _f, facts = core.make(two, both, core.Pattern("Gyroid", (7.0,) * 3), core.Even(0.3), 1.2, "Medium",
+                                  drain=draining.Drain(3.0))
+        self.assertEqual((facts["holes"], facts["left"]), (4, 0))
+
+    def test_a_hole_that_cannot_be_cut_is_left_out(self):
+        """One hole that came out unclean made the whole lattice fail."""
+        points, faces = box(*BOX)
+        pattern = core.Pattern("Gyroid", (6.0,) * 3)
+        real, bad = draining._bored, []
+
+        def bored(kept, faces_, holes, *more):
+            bad.append(holes[0]) if not bad else None
+            if bad[0] in holes:
+                raise draining.Unclean(range(len(holes)))
+            return real(kept, faces_, holes, *more)
+
+        draining._bored = bored
+        try:
+            q, g, facts = core.make(points, faces, pattern, core.Even(0.3), 1.2, "Low", drain=draining.Drain(2.0))
+        finally:
+            draining._bored = real
+        self.clean(q, g)
+        self.assertEqual(facts["left"], int((draining.shells(q, g)[1] < 0).sum()))
+        self.assertGreaterEqual(facts["holes"], 1)
+        self.assertEqual(sum(facts["why"].values()), facts["left"])
 
     def test_the_holes_are_round_and_as_wide_as_asked(self):
         p, f, facts = self.drained(*box(*BOX), "Gyroid", draining.Drain(3.0))

@@ -751,6 +751,12 @@ def split(base, faces, options):
         for _try in range(4):
             result, _map = base.generalFuse([Part.makeCompound(edges)])
             dividing = _dividing(base, result)
+            if dividing is not None and len(edges) > 1:
+                # (curves that meet inside a face, a closed outline of several: as one compound
+                # their ends are not joined, and nothing is divided; one by one they are)
+                apart, _map = base.generalFuse(list(edges))
+                if _dividing(base, apart) is None:
+                    result, dividing = apart, None
             if dividing is None:
                 break
             edges = dividing  # (again without the loose ends: a stub can hang on a stub)
