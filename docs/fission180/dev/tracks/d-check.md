@@ -37,8 +37,8 @@ every row. Renamed rows kept old names in assemblies. The window: invisible tick
 - Letters whose sketch lies free, not on a face, stay when the block under them goes off: they need only the sketch.
 ## Tried, and it held
 
-- **The judge**: @N@ designs, @T@ switches, the last on 52 designs with holes, threads, texts, joint angles and limits as columns; Undo, Redo,
-  Save, wrong values, rows and columns added and removed between. No difference left.
+- **The judge**: 881 switches on 6 designs in round one; 828 switches on 65 designs in round two, with holes, threads, texts, joint
+  angles and limits as columns; Undo, Redo, Save, wrong values, rows and columns added and removed between. No difference left.
 - 24 odd spreadsheets (German numbers, dates, formulas never worked out, empty rows, umlauts in the path, cut off, locked):
   read rightly or refused in words. 2000 rows: read in 1.5 s, in the table in 0.5 s, one Undo.
 - 4,752 odd inputs in Add Series and 432 damaged tables in Repair: no error of the program's own.
@@ -47,6 +47,8 @@ every row. Renamed rows kept old names in assemblies. The window: invisible tick
 ## Still open
 
 - Tick boxes in other lists (drawings, Derive) are hard to see. Not tried: Windows, a real headset, real Excel (LibreOffice was).
+- Seven unit test files fail on `track/all` itself, before this round's work too: exact_volume (a coil), form_ai, form_entries,
+  form_shell, lattice, screens, sim_studies. Not repaired here: they are other tracks'.
 - Not confirmed: what Fusion does when the active row is deleted.
 ## See it in five minutes
 

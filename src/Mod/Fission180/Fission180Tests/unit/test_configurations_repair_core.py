@@ -25,6 +25,11 @@ def text(t):
     return json.dumps(t, sort_keys=True)  # (as configurations._write)
 
 
+def filler(t, column_id):
+    """What the caller puts into a lost cell: a switch for a switch, as configurations_repair._fill."""
+    return False if core.place_of(t, column_id)[1]["kind"] in core.SWITCHES else "x"
+
+
 class Salvage(unittest.TestCase):
     def test_a_whole_table_loses_nothing(self):
         t = table()
@@ -49,7 +54,7 @@ class Salvage(unittest.TestCase):
                 if kept is not None and row["name"] in values:
                     self.assertEqual(kept, values[row["name"]])
             for theme, row_id, column_id in got.empty:  # (the caller's part)
-                core.set_cell(got.table, row_id, column_id, "x")
+                core.set_cell(got.table, row_id, column_id, filler(got.table, column_id))
             self.assertIsNotNone(core.check(json.loads(json.dumps(got.table))), end)
             most = max(most, len(got.table["rows"]))
             self.assertTrue(got.lost, end)
@@ -91,7 +96,7 @@ class Salvage(unittest.TestCase):
             if got.table is None:
                 continue
             for _theme, row_id, column_id in got.empty:
-                core.set_cell(got.table, row_id, column_id, "x")
+                core.set_cell(got.table, row_id, column_id, filler(got.table, column_id))
             self.assertIsNotNone(core.check(got.table), "".join(letters))
             ids = [r["id"] for h in [got.table] + got.table["themes"] for r in h["rows"] + h["columns"]]
             self.assertEqual(len(ids), len(set(ids)))
