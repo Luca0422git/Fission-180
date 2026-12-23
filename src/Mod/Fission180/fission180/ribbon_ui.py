@@ -23,9 +23,13 @@ CONTEXTUAL += MANUFACTURE_TABS
 # The ANIMATION workspace's tab (animation_ui, wave 7 animation): shown instead of the design's.
 ANIMATION_TABS = ("anim_animation",)
 CONTEXTUAL += ANIMATION_TABS
+# The RENDER workspace's tab (render_ui, track F): shown instead of the design's.
+RENDER_TABS = ("rnd_render",)
+CONTEXTUAL += RENDER_TABS
 # The workspace button: its fixed size and every text it shows (each must fit it in every look)
 WORKSPACE_SIZE = (136, 74)
 WORKSPACE_LABELS = ("DESIGN ▾", "DRAWING ▾", "SIMULATION ▾", "MANUFACTURE ▾", "ANIMATION ▾")
+WORKSPACE_LABELS += ("RENDER ▾",)  # (track F)
 # PHONE HOOK (fission180/quest_shell.py sets it to quest_shell_core.PHONE on a phone or tablet,
 # flat mode; None on a PC, and on the Quest, whose VR reads this ribbon only as data): what the
 # phone cannot do is not offered: its workspaces are not in the workspace menu (one line there says
@@ -40,6 +44,7 @@ LEAVE_OUT = None
 # offers the same through switch_workspace.
 WORKSPACES = (
     ("design", "Design"),
+    ("render", "Render"),
     ("animation", "Animation"),
     ("simulation", "Simulation"),
     ("manufacture", "Manufacture"),
@@ -54,7 +59,10 @@ WORKSPACE_STEPS = {
         ("drawing_ui", "show_design"),
         ("view_ui", "leave_workspace"),
         ("simulation_ui", "leave_workspace"),
+        ("render_ui", "leave_workspace"),
     ),
+    # Render (render_ui) and the others leave each other themselves (workspace_switch.leave_others)
+    "render": (("render_ui", "enter_workspace"),),
     "simulation": (
         ("manufacture_ui", "leave_workspace"),
         ("animation_ui", "leave_workspace"),
@@ -720,6 +728,11 @@ class RibbonWidget(QtWidgets.QWidget):
         for tid in ANIMATION_TABS:
             if tid in self.tab_buttons:
                 self.tab_buttons[tid].setVisible(False)
+        # The RENDER tab shows only in the RENDER workspace (render_ui).
+        self._render_mode = False
+        for tid in RENDER_TABS:
+            if tid in self.tab_buttons:
+                self.tab_buttons[tid].setVisible(False)
         self.select_tab("solid")
 
         self._timer = QtCore.QTimer(self)
@@ -927,6 +940,16 @@ class RibbonWidget(QtWidgets.QWidget):
         design.setChecked(design.isChecked() and not animation.isChecked())
         menu.removeAction(animation)
         menu.insertAction(simulation, animation)
+        # Fusion's RENDER workspace (track F, render_ui): after Design in the list, as in Fusion.
+        rendering = menu.addAction(ui_icon("workspace_render"), "Render")
+        rendering.setObjectName("Fission180WorkspaceRender")
+        rendering.setCheckable(True)
+        rendering.setChecked(getattr(self, "_render_mode", False) and not self._drawing_mode)
+        rendering.setProperty("fission180Icon", "workspace_render")  # (redrawn for a new look)
+        design.setChecked(design.isChecked() and not rendering.isChecked())
+        menu.removeAction(rendering)
+        menu.insertAction(animation, rendering)
+        rendering.triggered.connect(lambda *_a: switch_workspace("render"))
         drawings = menu.addMenu(ui_icon("dw_base_view"), "Drawing")
         try:
             from . import drawing_ui
@@ -945,7 +968,7 @@ class RibbonWidget(QtWidgets.QWidget):
 
             view.setChecked(view_ui.active())
             if view_ui.active():
-                for other in (design, simulation, manufacture, animation):
+                for other in (design, simulation, manufacture, animation, rendering):
                     other.setChecked(False)
             drawings.triggered.connect(lambda *_a: view_ui.leave_workspace())
         except Exception as exc:
@@ -1168,7 +1191,7 @@ class RibbonWidget(QtWidgets.QWidget):
 
     def _keep_form_tab(self):
         """After any mode drew the tabs: the FORM tab alone while a form is open in the design."""
-        busy = [getattr(self, "_%s_mode" % m, False) for m in ("drawing", "sim", "cam", "anim", "flat")]
+        busy = [getattr(self, "_%s_mode" % m, False) for m in ("drawing", "sim", "cam", "anim", "flat", "render")]
         if "form" not in self.tab_buttons:
             return
         on = self._form_mode and not any(busy)
@@ -1353,8 +1376,12 @@ class RibbonWidget(QtWidgets.QWidget):
         if on:
             self._keep_animation_tabs()
             return
+        self._tabs_of_the_mode_left(ANIMATION_TABS)
+
+    def _tabs_of_the_mode_left(self, gone):
+        """The workspace whose tabs are `gone` was left (ANIMATION, RENDER)."""
         # the tabs as the mode that is left wants them: its own setter draws them again
-        for tid in ANIMATION_TABS:
+        for tid in gone:
             self.tab_buttons[tid].setVisible(False)
         if getattr(self, "_drawing_mode", False):
             self._drawing_mode = False
@@ -1391,6 +1418,7 @@ class RibbonWidget(QtWidgets.QWidget):
         for tid in ANIMATION_TABS:
             if tid in self.tab_buttons:
                 self.tab_buttons[tid].setVisible(on and not drawing)
+        self._keep_render_tabs()  # (track F)
         if not on or drawing or ANIMATION_TABS[0] not in self.tab_buttons:
             return
         for tid, button in self.tab_buttons.items():
@@ -1398,6 +1426,31 @@ class RibbonWidget(QtWidgets.QWidget):
                 button.setVisible(False)
         self.workspace.setText("ANIMATION ▾")
         self.select_tab(ANIMATION_TABS[0])
+
+    def set_render_mode(self, on):
+        """Fusion's RENDER workspace (render_ui): its RENDER tab is the only one shown (the
+        workspace button says RENDER); back to the tabs of whatever is shown after. Track F."""
+        if RENDER_TABS[0] not in self.tab_buttons or on == getattr(self, "_render_mode", False):
+            return
+        self._render_mode = on
+        log("ribbon: render mode %s" % ("on" if on else "off"))
+        if on:
+            self._keep_render_tabs()
+        else:
+            self._tabs_of_the_mode_left(RENDER_TABS)
+
+    def _keep_render_tabs(self):
+        """After any mode drew the tabs: in the RENDER workspace only its tab shows (a
+        drawing's tab in front keeps DRAWING); outside it its tab is hidden."""
+        on = getattr(self, "_render_mode", False) and not getattr(self, "_drawing_mode", False)
+        for tid, button in self.tab_buttons.items():
+            if tid in RENDER_TABS:
+                button.setVisible(on)
+            elif on:
+                button.setVisible(False)
+        if on and RENDER_TABS[0] in self.tab_buttons:
+            self.workspace.setText("RENDER ▾")
+            self.select_tab(RENDER_TABS[0])
 
     def current_tab(self):
         for tid, button in self.tab_buttons.items():

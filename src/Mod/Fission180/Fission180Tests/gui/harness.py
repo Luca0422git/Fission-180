@@ -39,6 +39,7 @@ $FISSION180_SMOKE_OUT/<name>-*.png.
 import json
 import os
 import re
+import sys
 import time
 import traceback
 import weakref
@@ -1041,6 +1042,12 @@ def seen_now():
     except Exception:
         pass
     parts.append("busy: %s" % ("; ".join(busy()) or "no"))
+    try:
+        vr_panels = sys.modules.get("fission180.vr_panels")
+        if vr_panels is not None and vr_panels.last_presses():
+            parts.append("the last VR presses: %s" % " | ".join(vr_panels.last_presses()))
+    except Exception:
+        pass
     return "; ".join(parts)
 
 

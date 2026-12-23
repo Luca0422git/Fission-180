@@ -163,7 +163,7 @@ class Edits(unittest.TestCase):
             with open(os.path.join(RECIPES, name), encoding="utf-8") as handle:
                 blocks += re.findall(r"```json fission180-calls\n(.*?)```", handle.read(), re.S)
         sizes = {"Mouse": ([110, 62, 40], [115, 62, 38]), "Knob": ([40, 40, 17.81],), "Bottle": None,
-                 "Chair shell": None, "Knife handle": ([110, 22, 32.7],), "Saddle": None}  # fmt: skip
+                 "Chair shell": None, "Knife handle": ([110, 22, 32.7],), "Saddle": None, "Pebble": None}  # fmt: skip
         seen = set()
         for block in blocks:
             for one in json.loads(block):

@@ -514,7 +514,7 @@ LOADS = {
     "convection": {
         "title": "Convection",
         "family": "thermal",
-        "targets": ("faces",),
+        "targets": ("faces", "bodies"),  # (a body: outside_faces, also faces it gets later)
         # heat to a fluid at `ambient` (°C): film (W/(m2 K)) x (surface - ambient)
         "options": {"film": 10.0, "ambient": 20.0},
         "built": True,
@@ -522,7 +522,7 @@ LOADS = {
     "radiation": {
         "title": "Radiation",
         "family": "thermal",
-        "targets": ("faces",),
+        "targets": ("faces", "bodies"),
         # heat to surroundings at `ambient` (°C): emissivity x 5.67e-8 x (T4 - Tambient4)
         "options": {"emissivity": 0.9, "ambient": 20.0},
         "built": True,
@@ -688,7 +688,7 @@ def check(category, kind, opts, picks, roles=None):
     if info.get("roles"):
         problems += _check_roles(info, picks, roles)
     elif not picks and not info.get("optional"):
-        problems.append("Click where the %s goes first: %s." % (title, _places(info["targets"])))
+        problems.append("Click %s for the %s first." % (_places(info["targets"]), title))
     for element, surface in picks:
         if element not in info["targets"]:
             problems.append(
@@ -911,6 +911,10 @@ BOLT_MATERIALS = {
     "aluminum": ("Aluminum", 69000.0, 0.33),
     "titanium": ("Titanium", 114000.0, 0.34),
 }
+
+
+# their thermal expansion (um/(m K), 20 to 100 °C: Machinery's Handbook, EN 10088-1 for 1.4301)
+BOLT_EXPANSION = {"steel": 12.0, "stainless": 16.0, "aluminum": 23.6, "titanium": 8.6}
 
 
 def _number_ok(value):
@@ -2175,6 +2179,14 @@ def solver_crashed(code):
         return False
 
 
+DISK_LEFT = 256 * 1024  # bytes: less than this free, a file of the solve may be cut short
+DISK_FULL = (
+    "The disk is full: a solve writes its files to %s and there is no room left. Your study and its "
+    "last results are as they were. Make room on that disk, or make the Average Element Size "
+    "larger, and solve again."
+)
+
+
 def solver_failure(output, code=None):
     """CalculiX's complaint (its printed output) as a sentence a person can act on. `code`: its
     exit code, when known."""
@@ -2693,6 +2705,7 @@ def precheck(summary):
     free = bool(summary.get("free"))
     loadless = bool(summary.get("loadless"))
     static = summary.get("type", "static_stress") == "static_stress"
+    judged = static or summary.get("type") == "thermal_stress"  # (by a safety factor)
     if not bodies:
         out.append(("error", "The study has no solid body to simulate."))
     for body, (name, props) in sorted((summary.get("materials") or {}).items()):
@@ -2708,7 +2721,7 @@ def precheck(summary):
                 )
             )
         basis = (summary.get("bases") or {}).get(body) or summary.get("safety_basis", "yield")
-        if static and strength(props, basis) is None:
+        if judged and strength(props, basis) is None:
             out.append(
                 (
                     "warning",

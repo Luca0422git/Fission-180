@@ -78,10 +78,15 @@ run() {
         grep -a -A 8 "Traceback (most recent call last)" "${dir}/${result}.log" | head -40
         ok=0
     fi
-    python3 -c "import json,sys; r=json.load(open(sys.argv[1])); print('[Fission 180] quest_mode_check: %s: %d checks, %d failed' % (sys.argv[2], len(r['checks']), sum(not c['ok'] for c in r['checks']))); sys.exit(0 if r['passed'] else 1)" \
+    python3 -c "import json,sys; r=json.load(open(sys.argv[1])); bad=[c for c in r['checks'] if not c['ok']]; print('[Fission 180] quest_mode_check: %s: %d checks, %d failed' % (sys.argv[2], len(r['checks']), len(bad))); [print('[Fission 180] quest_mode_check: failed in %s: %s: %s' % (c.get('step'), c['name'], str(c['detail'])[:1500])) for c in bad]; r['finished'] or print('[Fission 180] quest_mode_check: it ended in the middle of the step %s' % r.get('step')); sys.exit(0 if r['passed'] else 1)" \
         "${dir}/${result}-result.json" "${name}" 2>/dev/null || ok=0
     if [ "${rc}" != 0 ]; then
         echo "[Fission 180] quest_mode_check: ${name}: FreeCAD ended with exit code ${rc}"
+        # (a crash says so there, and nowhere else: the log is only an artifact)
+        echo "[Fission 180] quest_mode_check: ${name}: the end of its log:"
+        tail -n 40 "${dir}/${result}.log" | tr -d '\r' | cut -c1-300
+        # (a long trace: its top, where it crashed, is what the end leaves out)
+        grep -a -m 1 -A 30 "Program received signal" "${dir}/${result}.log" | tr -d '\r' | cut -c1-300
         ok=0
     fi
     if compgen -G "${profile}/Fission180/crash/running-*.json" > /dev/null; then

@@ -304,7 +304,10 @@ LIMITS = (
 )
 
 
-def joules(value):
+def joules(value, unit="°C"):
+    """Heat (J) as a text; in BTU in a design whose temperatures are in °F."""
+    if unit == "°F":
+        return "%s BTU" % fmt(value / 1055.05585, 3)
     size = abs(value)
     if size >= 1e6:
         return "%s MJ" % fmt(value / 1e6, 3)
@@ -354,7 +357,7 @@ def sentences(done, unit="°C"):
     if abs(heat) > 1e-9:
         out.append(
             "Since the start it has %s %s of heat."
-            % ("taken up" if heat > 0 else "given off", joules(abs(heat)))
+            % ("taken up" if heat > 0 else "given off", joules(abs(heat), unit))
         )
     return out
 

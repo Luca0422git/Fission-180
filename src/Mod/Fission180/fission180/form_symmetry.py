@@ -26,6 +26,10 @@ import numpy as np
 from . import form_cage as fc, form_create
 
 FormError = fc.FormError
+
+
+class Uneven(FormError):
+    """A tool's answer that cannot be made the same way on every side."""
 NEAR = 1e-6  # of the form's size: partners' places differ by less
 MOST = 400  # alike parts in all
 
@@ -592,8 +596,8 @@ def _new_faces(tool, cage, partners, picks, numbers, vectors, places, matrices):
         made = _from_one_side(one, group, middle, _tolerance(cage))
         made = made and form_create.added(made, two)[0]
     if made is None:
-        raise FormError("This cannot be done the same way on every side. Clear the symmetry first, or "
-                        "pick something that lies on one side only.")  # fmt: skip
+        raise Uneven("This cannot be done the same way on every side. Clear the symmetry first, or "
+                     "pick something that lies on one side only.")  # fmt: skip
     return made, None
 
 

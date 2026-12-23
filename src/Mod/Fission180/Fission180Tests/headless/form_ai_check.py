@@ -183,10 +183,62 @@ def case_while_a_person_edits():
     check("and finish it", len(steps()) == 1 and steps()[0].Shape.isValid())
 
 
+def case_in_a_moved_component():
+    """The clay keeps its component's coordinates; the answers say so, and where the component stands."""
+    from fission180 import bodies
+
+    call("new_design", name="Six")
+    call("create_form", name="Pebble", edits=[BOX])
+    call("components_from_bodies", bodies=["Pebble"])
+    text = said("its component moved", "move_copy", "from (70, -20, 0)", components=["Component"],
+                move_type="translate", dx=100)  # fmt: skip
+    check("no warning that nothing moved", "Warning" not in text, text)
+    where = "own coordinates; the component stands at (100, 0, 0) in the design"
+    said("get_form says whose places these are", "get_form", where, '"from":[-30,-20,0]')
+    said("a place of the design finds nothing, and why", "edit_form", "Nothing was changed", where, bad=True,
+         edits=[{"do": "move", "pick": {"faces": [[130, 0, 10]]}, "by": [9, 0, 0]}])  # fmt: skip
+    said("a place of the component does", "edit_form", where, edits=[
+        {"do": "move", "pick": {"faces": {"facing": [1, 0, 0], "within": 40}}, "by": [9, 0, 0]}])  # fmt: skip
+    box = bodies.global_shape(bodies.body_of(steps()[0])).optimalBoundingBox(True)
+    check("the body where it belongs", abs(box.XMin - 70) < 1e-3 and abs(box.XMax - 139) < 1e-3, box)
+
+
+def case_in_a_new_component_in_inches():
+    """A new component is where the next form goes, also without a window; lengths as texts are read."""
+    from fission180 import bodies
+
+    call("new_design", name="Seven")
+    call("new_component", label="Grip")
+    call("design_units", units="in")
+    said("a box in inches", "create_form", "50.8 x 25.4 x 12.7", name="Handle", edits=[
+        {"do": "box", "length": "2 in", "width": "1", "height": "12.7 mm", "x": "1 1/2 in"},
+        {"do": "move", "pick": {"faces": "all"}, "by": ["-1.5 in", 0, 0]}])  # fmt: skip
+    home = bodies.body_of(steps()[0]).getParentGeoFeatureGroup()
+    check("it stands in the new component", home is not None and home.Label == "Grip", home and home.Label)
+    box = steps()[0].Shape.optimalBoundingBox(True)
+    check("and where the words say", abs(box.XMin + 25.4) < 1e-3 and abs(box.XMax - 25.4) < 1e-3, box)
+    said("what is no length", "create_form", "is not a length", bad=True, edits=[{"do": "box", "length": "2 kg"}])
+
+
+def case_a_solid_beside_an_open_form():
+    """An extrude never becomes the next step of an open form: the sheet was gone without a word."""
+    from fission180 import bodies
+
+    call("new_design", name="Eight")
+    call("create_form", name="Sheet", edits=[{"do": "plane", "length": 40, "width": 40}])
+    call("create_sketch", plane="XY", offset=30, name="Disc", geometry=[{"circle": [0, 0, 5]}])
+    call("extrude", profile="Disc", operation="join", distance=5)
+    sheet = bodies.body_of(steps()[0]).Shape
+    check("the sheet is there still", len(sheet.Faces) == 1 and not sheet.Solids, len(sheet.Faces))
+    volumes = [round(b.Shape.Volume, 2) for b in bodies.list_bodies(App.ActiveDocument) if b.Shape.Solids]
+    check("the disc is a body of its own", volumes == [392.7], volumes)
+
+
 def main():
     os.environ.setdefault("FISSION180_AI_NAMES", "off")
     for case in (case_made_changed_undone, case_looked_at, case_from_the_design, case_several_bodies,
-                 case_while_a_person_edits):  # fmt: skip
+                 case_while_a_person_edits, case_in_a_moved_component, case_in_a_new_component_in_inches,
+                 case_a_solid_beside_an_open_form):  # fmt: skip
         try:
             case()
         except Exception as exc:

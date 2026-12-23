@@ -34,6 +34,7 @@ from . import rebuild_actions  # noqa: E402,F401  (beta 3)
 from . import sheetmetal_actions  # noqa: E402,F401  (SHEET METAL and PLASTIC)
 from . import manufacture_actions  # noqa: E402,F401  (the MANUFACTURE workspace, wave 7)
 from . import animation_actions  # noqa: E402,F401  (the ANIMATION workspace, wave 7)
+from . import render_actions  # noqa: E402,F401  (the RENDER workspace, track F)
 
 # wave 8, ai-behaviour
 from . import approach_actions  # noqa: E402,F401  (plan_approach, ask_person, show_workspace)
@@ -45,6 +46,8 @@ from . import design2_actions  # noqa: E402,F401
 from . import analysis_actions  # noqa: E402,F401
 # wave 8, ai-mesh: the MESH tab
 from . import mesh_actions  # noqa: E402,F401
+from . import lattice_actions  # noqa: E402,F401
+from . import code_actions  # noqa: E402,F401
 # the FORM workspace
 from . import form_actions  # noqa: E402,F401
 # gap G-66: the CONFIGURE panel

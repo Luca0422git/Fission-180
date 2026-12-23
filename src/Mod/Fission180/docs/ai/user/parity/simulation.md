@@ -460,8 +460,42 @@ stresses or the heat flux (Thermal Stress); not in Buckling and not with Heat ov
 Proof (`headless/sim_cases_check.py`): every case gives, node by node, what the study gives with that case alone, in all five
 ways to solve, and its formula. Refined from a mesh far too coarse: a thin strip's hum 1.57 % off, then 0.76, then 0.74 %.
 
+### Published benchmarks (track/e-check, 2026-12-23)
+
+`Fission180Tests/headless/sim_published_check.py`: 31 cases, each on a coarse and a finer mesh; the finer one is held to the
+published value (run by `unit/test_sim_studies_freecad.py`). "NAFEMS" values were checked against the solver makers' public
+pages that quote them, the others are formulas of the books named.
+
+| Case | Published | Off, coarse mesh | Off, finer mesh |
+|---|---|---|---|
+| NAFEMS FV12, free thin plate, modes 7 to 12 (Hz) | 1.622 to 7.416 | +1.0 to +4.7 % | -0.4 to +0.3 % |
+| NAFEMS FV16, thin plate held on one side, modes 1 to 6 (Hz) | 0.421 to 6.555 | +0.9 to +13 % | -0.3 to +1.4 % |
+| NAFEMS FV32, tapered membrane, modes 1 to 6 (Hz) | 44.623 to 391.44 | +0.2 to +0.4 % | 0.0 to +0.1 % |
+| NAFEMS FV52, thick plate on its lower edges, modes 4 to 9 (Hz) | 45.897 to 206.19 | -3.9 to 0 % | -4.2 to 0 % (1) |
+| Clamped disc, three modes (Leissa) | 246 to 840 Hz | +2.1 to +5.7 % | +0.5 % |
+| Beams on two pins, held and pinned, held at both ends (Blevins) | 113 to 257 Hz | -0.1 to +0.3 % | -0.1 to +0.1 % |
+| Rod lengthwise and twisting; free ring; Lame's cube | formula | -0.3 to +0.4 % | -0.4 to +0.2 % |
+| Plates pressed: both ways, 3 : 1, one side free (Timoshenko) | k = 2, 4, 1.44 | +3.2 to +4.2 % | -0.2 to +0.3 % |
+| Plate clamped all round | k = 10.07 | **+17 %** (elements 12 times as long as the plate is thick) | +2.0 % |
+| Ring pressed from outside; pole under its own weight (Greenhill) | formula | -2.1, +0.3 % | -2.1, +0.1 % |
+| Deep cantilever tipping over; thin tube pressed on its ends | formula | +4.4, +6.7 % | +2.4, -1.7 % (2) |
+| NAFEMS T2, glowing bar: 927.0 K; NAFEMS T4, cooled plate: 18.25 °C | - | 0.0, +0.4 % | 0.0, 0.0 % |
+| ISO 10211 case 2, wall with a thermal bridge: 9.5 W/m | - | +0.1 % | -0.1 % |
+| Square with one hot side, hollow ball, pipe off the middle, insulated pipe, hot wire, round fin, air with radiation | formula | at most 0.1 % | at most 0.1 % |
+| Bar between walls, flat wall, warm disc, strip of two metals 1 : 3 | formula | at most 0.1 % | at most 0.3 % |
+| Hollow ball, hot inside: stress inside, outside | 195.9, 78.4 MPa | -7.5, +2.4 % | -3.3, +0.7 % |
+| Warm sleeve on a rod; bolt in a flange that grows more | 91.6 MPa; 17.5 kN | +4.3, +0.6 % | +1.4, +0.6 % |
+
+(1) The published value is the thin plate's formula; this plate is a tenth as thick as wide and held on its lower edges only.
+A frequency below it is right, and another program's page gives 44.09 Hz for the first mode (here 44.02).
+(2) With Poisson's ratio 0, as the formula has no held ends: with 0.3 the tube swells between them and buckles 6.5 % sooner.
+
+A coarse mesh makes a thin part seem stiffer: hum higher, carry more. The default mesh follows thin walls; a size typed by
+hand with "thin walls" off does not.
+
 ### Known gaps
 
+- **Symmetry planes** in Modal and Buckling hide the modes that differ on the two sides: a warning and a note say so.
 - **Adaptive refinement in Buckling, a safety factor** (but in Thermal Stress): greyed with the reason.
 - **Separation and Rough contacts, a bolt's preload** in Modal and Buckling: contacts that open have no single
   stiffness (the pre-check says so); a bolt counts with its stiffness, a note says that its tightening is left out.

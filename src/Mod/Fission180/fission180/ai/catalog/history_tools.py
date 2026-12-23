@@ -696,6 +696,7 @@ HELP_TOPICS = (
     "workflow",
     "checking",
     "docs",
+    "code",
     "tools",
 )
 define(
@@ -711,7 +712,7 @@ define(
     "(components, joints, limits, gears), "
     "expressions (parameters in fields), workflow (how to build and check a part), checking "
     "(the tools that check your work with numbers and pictures), docs (where the documentation "
-    "is and how to search it), tools (every tool by category with its Fusion command). "
+    "is and how to search it), code (the language of code_part), tools (every tool by category with its Fusion command). "
     "A tool's name as topic gives that tool's description, arguments and examples. Without "
     "topic: overview.",
     schema(
@@ -733,7 +734,7 @@ define(
     "(Fission 180's command list)",
     "Find tools: by goal in plain words (goal \"round the edges\", \"make it hollow\", \"turn a "
     "mesh into a solid\": the best tools first), by workspace (design, simulation, "
-    "manufacture, animation, drawing; any: help, files, the view) or by category; each with its "
+    "manufacture, animation, render, drawing; any: help, files, the view) or by category; each with its "
     "purpose, its Fusion command, whether it changes the design and whether it can run now "
     "(and why not). Every tool works from any workspace. Without arguments: every tool, by "
     "category (no purposes: filter for those).",
@@ -742,7 +743,7 @@ define(
             # (wave 8, ai-behaviour: every category of the catalogue, also those added later)
             "category": enum(list(registry.CATEGORY_KEYS)),
             "workspace": enum(
-                ["design", "simulation", "manufacture", "animation", "drawing", "any"],
+                ["design", "simulation", "manufacture", "animation", "render", "drawing", "any"],
                 "the workspace whose tools to list",
             ),
             "goal": string("what you want to do, in plain words"),

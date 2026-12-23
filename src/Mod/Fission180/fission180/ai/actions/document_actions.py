@@ -10,7 +10,7 @@ import FreeCAD as App
 
 from ... import warn
 from .. import bridge_core, executor, where_words
-from ..executor import UserError, json_result, summary
+from ..executor import UserError, _broken, broke_text, json_result, summary
 from . import action
 
 MESH_LABELS = {"stl": "STL (Binary)", "stl_ascii": "STL (ASCII)", "3mf": "3MF", "obj": "OBJ"}
@@ -63,13 +63,16 @@ def _undo_redo(ctx, which):
         raise UserError("There is nothing to %s." % which)
     from ... import undo_groups
 
+    before = _broken(doc)
     title, count = undo_groups.step(doc, which == "undo")
     _settle_after_undo(doc)
     ctx.host.after_change(doc)
     mark_modified(doc)
     if count > 1:
         title += " (%d steps)" % count
-    return bridge_core.result("%s: %s. %s" % (which.capitalize(), title, summary(doc)))
+    # (a redo that broke a later step again said only the new sizes, 2026-12-23)
+    text = "%s: %s.%s %s" % (which.capitalize(), title, broke_text(doc, before), summary(doc))
+    return bridge_core.result(text)
 
 
 def _settle_after_undo(doc):
@@ -320,7 +323,8 @@ def open_design(ctx, args):
     if body is not None:
         ctx.host.set_active_body(body)
     return bridge_core.result(
-        "Opened %s as design %r (id %r). %s%s" % (path, doc.Label, doc.Name, summary(doc), notes)
+        "Opened %s as design %r (id %r).%s %s%s"
+        % (path, doc.Label, doc.Name, broke_text(doc, {}, words="These steps fail in it"), summary(doc), notes)
     )
 
 

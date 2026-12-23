@@ -383,8 +383,10 @@ def _empty_body(body):
     The body a rebuild is made in stays listed from the start (its right-click holds the
     rebuild's own entries, REBUILD_ENTRIES)."""
     try:
-        from . import bodies
+        from . import bodies, made_bodies
 
+        if made_bodies.is_off(body):
+            return True  # (a Mirror's copy, a Split's piece... while that step is suppressed)
         return bodies.is_empty(body) and not _rebuilt_body(body)
     except Exception:
         return False

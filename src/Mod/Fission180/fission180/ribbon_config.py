@@ -94,6 +94,12 @@ SOLID_CREATE = group(
         item("Coil", ("Fission180_Coil", "PartDesign_AdditiveHelix"), "coil"),
         item("Gear", "Fission180_Gear", "gear"),
         item("Pipe", "Fission180_Pipe", "pipe"),
+        item(
+            "Code",
+            "Fission180_Code",
+            "code",
+            note="A part written as a short program: its numbers can be changed, later steps go on from it.",
+        ),
         SEP,
         sub(
             "Pattern",
@@ -146,6 +152,12 @@ SOLID_MODIFY = group(
         item("Draft", ("Fission180_Draft", "PartDesign_Draft"), "draft"),
         item("Scale", "Fission180_Scale", "scale"),
         item("Combine", ("Fission180_Combine", "PartDesign_Boolean"), "combine"),
+        item(
+            "Volumetric Lattice",
+            "Fission180_VolumetricLattice",
+            "lattice",
+            note="Fills a body with a lattice inside a solid skin: a mesh body, for 3D printing.",
+        ),
         item("Offset Face", "Fission180_OffsetFace", "offset_face"),
         item("Replace Face", "Fission180_ReplaceFace", "replace_face"),
         item("Split Face", "Fission180_SplitFace", "split_face"),
@@ -877,15 +889,20 @@ FORM_CREATE = group(
              note="Clay from a sketch curve along a path."),
         item("Loft", "Fission180_FormLoft", "form_loft",
              note="Clay through two or more sketch curves."),
+        SEP,
+        item("Wrap Mesh", "Fission180_FormWrapMesh", "form_wrap_mesh",
+             note="Clay laid around a scan and pulled onto it."),
     ],
 )
 FORM_MODIFY = group(
     "form_modify",
     "MODIFY",
-    ["Edit Form", "Insert Edge", "Subdivide", "Crease", "Bridge", "Fill Hole", "Thicken"],
+    ["Edit Form", "Sculpt", "Insert Edge", "Subdivide", "Crease", "Bridge", "Fill Hole", "Thicken"],
     [
         item("Edit Form", "Fission180_FormEditForm", "form_edit_form",
              note="Push, pull, turn and scale faces, edges and points."),
+        item("Sculpt", "Fission180_FormSculpt", "form_sculpt",
+             note="Brushes for the clay: grab, inflate, smooth, flatten, pinch."),
         SEP,
         item("Insert Edge", "Fission180_FormInsertEdge", "form_insert_edge",
              note="A new edge beside the picked ones."),
@@ -966,7 +983,7 @@ FORM_SYMMETRY = group(
 FORM_UTILITIES = group(
     "form_utilities",
     "UTILITIES",
-    ["Repair Body", "Convert"],
+    ["Clay Analysis", "Repair Body", "Convert"],
     [
         sub(
             "Display Mode",
@@ -981,6 +998,8 @@ FORM_UTILITIES = group(
             "form_display_mode",
         ),
         SEP,
+        item("Clay Analysis", "Fission180_FormAnalysis", "form_analysis",
+             note="Thin walls, tight bends or the distance from a mesh in colours, while you shape."),
         item("Repair Body", "Fission180_FormRepairBody", "form_repair_body",
              note="Star points, T points and crossings found and put right."),
         item("Make Uniform", "Fission180_FormMakeUniform", "form_make_uniform",
@@ -1020,9 +1039,9 @@ FORM_MARKING_LIST = [
     item("Bridge", "Fission180_FormBridge", "form_bridge"),
     item("Fill Hole", "Fission180_FormFillHole", "form_fill_hole"),
     SEP,
-    item("Box", "Fission180_FormDisplayBox", "form_display_box", "Alt+1"),
-    item("Control Frame", "Fission180_FormDisplayFrame", "form_display_frame", "Alt+2"),
-    item("Smooth", "Fission180_FormDisplaySmooth", "form_display_smooth", "Alt+3"),
+    item("Show as Box", "Fission180_FormDisplayBox", "form_display_box", "Alt+1"),
+    item("Show Control Frame", "Fission180_FormDisplayFrame", "form_display_frame", "Alt+2"),
+    item("Show Smooth", "Fission180_FormDisplaySmooth", "form_display_smooth", "Alt+3"),
     SEP,
     item("Fit", ("Fission180_Fit", "Std_ViewFitAll"), "nav_fit", "F6"),
     item("Cancel Form", "Fission180_FormCancel", "form_cancel"),
@@ -2633,8 +2652,58 @@ ANIM_MARKING_LIST = [
     item("Manual Explode", "Fission180_AnimManualExplode", "anim_explode_manual"),
     item("New Storyboard", "Fission180_AnimNewStoryboard", "anim_storyboard"),
     SEP,
-    item("Fit", "Std_ViewFitAll", "nav_fit", "F6"),
+    item("Fit", ("Fission180_Fit", "Std_ViewFitAll"), "nav_fit", "F6"),
     item("Look At", ("Fission180_LookAt", "Std_AlignToSelection"), "nav_lookat"),
+    SEP,
+    item("Set Orbit Center", "Fission180_SetOrbitCenter", "orbit_center"),
+    item("Reset Orbit Center", "Fission180_ResetOrbitCenter", "orbit_center"),
+]
+
+# -- RENDER workspace (track F: photo-like pictures, docs/fission180/render.md) -------------------
+# Fusion's RENDER toolbar: SETUP, RENDER (its IN-CANVAS RENDER is not here: the Scene Settings
+# dialog has a small live picture instead). owner: render_ui.py; the tab is added to TABS here,
+# in a block of its own.
+RENDER_SETUP = group(
+    "rnd_setup",
+    "SETUP",
+    ["Appearance", "Scene Settings"],
+    [
+        item("Appearance", ("Fission180_Appearance", "Std_SetAppearance"), "appearance", "A"),
+        item("Scene Settings", "Fission180_RenderScene", "render_scene"),
+        item("Decal", "Fission180_Decal", "decal", note="A picture on a face, flat or curved."),
+        _same(SOLID_MODIFY, "Texture Map Controls"),
+    ],
+)
+RENDER_RENDER = group(
+    "rnd_render",
+    "RENDER",
+    ["Render"],
+    [
+        item("Render", "Fission180_RenderPicture", "render_picture"),
+    ],
+)
+TABS.append(
+    {
+        "id": "rnd_render",
+        "title": "RENDER",
+        "contextual": True,
+        "groups": [RENDER_SETUP, RENDER_RENDER, SELECT],
+    }
+)
+# The right-click marking menu in the RENDER workspace (render_ui.open_marking_menu)
+RENDER_MARKING_MENU = [
+    item("Repeat", "__repeat__", "compute"),
+    item("Render", "Fission180_RenderPicture", "render_picture"),
+    item("Scene Settings", "Fission180_RenderScene", "render_scene"),
+    item("Undo", "Std_Undo", "qa_undo", "Ctrl+Z"),
+    item("Appearance", ("Fission180_Appearance", "Std_SetAppearance"), "appearance", "A"),
+    item("Decal", "Fission180_Decal", "decal"),
+    item("Look At", ("Fission180_LookAt", "Std_AlignToSelection"), "nav_lookat"),
+    item("Fit", ("Fission180_Fit", "Std_ViewFitAll"), "nav_fit", "F6"),
+]
+RENDER_MARKING_LIST = [
+    item("Redo", "Std_Redo", "qa_redo", "Ctrl+Y"),
+    _same(SOLID_MODIFY, "Texture Map Controls"),
     SEP,
     item("Set Orbit Center", "Fission180_SetOrbitCenter", "orbit_center"),
     item("Reset Orbit Center", "Fission180_ResetOrbitCenter", "orbit_center"),

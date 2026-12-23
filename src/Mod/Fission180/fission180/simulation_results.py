@@ -950,7 +950,7 @@ def report_data(
                 else None
             )
         ),
-        "heat": rules.heat_rows(done.get("heat")) if done.get("heat") else None,
+        "heat": rules.heat_rows(done.get("heat"), heat) if done.get("heat") else None,
         "limits": limits(study, case),
         "material_columns": material_columns,
         "bodies": bodies_rows,

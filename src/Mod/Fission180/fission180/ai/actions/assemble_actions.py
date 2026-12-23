@@ -1382,12 +1382,23 @@ def physical_material(ctx, args):
     )
 
 
+def bodies_there(ctx):
+    from ... import bodies
+
+    return bool(bodies.solid_bodies(ctx.need_doc()))
+
+
 @action("appearance")
 def appearance(ctx, args):
     from ... import appearance as looks
+    from ... import mesh
     from ..ops import selectors
 
-    body = _body(ctx, args)
+    given = ctx.resolve(args["body"], "body") if args.get("body") else None
+    if given is None:
+        meshes = [m for m in mesh.mesh_bodies(ctx.need_doc())]
+        given = meshes[0] if len(meshes) == 1 and not bodies_there(ctx) else None
+    body = given if mesh.is_mesh(given) else _body(ctx, args)
     look = None
     if "look" in args:
         look = looks.find(args["look"])
@@ -1397,6 +1408,17 @@ def appearance(ctx, args):
         look = looks.custom(
             args["color"], args.get("shininess", 0.5), args.get("transparency", 0.0)
         )
+    if mesh.is_mesh(body):
+        if look is None or "faces" in args or "texture_map" in args:
+            raise UserError("%s is a mesh body: it takes one look for all of it, without a pattern." % body.Label)
+
+        def paint():
+            looks.set_body(body, look)
+            if ctx.host.gui:
+                looks.sync_meshes(body.Document)
+
+        ctx.change(paint)
+        return ctx.done("Done: %s in %s." % (body.Label, look["label"]), body.Document)
     mapping = _texture_map(args.get("texture_map"), body)
 
     def work():

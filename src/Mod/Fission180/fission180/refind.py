@@ -52,10 +52,12 @@ FAR = 0.25  # (of the part's size, relative to its box) farther is no longer the
 MARGIN = 2.0  # the nearest must be this much nearer than the next
 RADIUS = 2.0  # a radius up to this many times smaller or bigger
 SIZE = 5.0  # an area or a length up to this many times smaller or bigger
+FAR_AWAY = 1e100  # (no part is there)
 OTHERS = 400  # alike elements remembered with an element at most (beyond: counted only)
 VERSION = 2
 TOGETHER = "moved with the others like it"
 MADE = "made by the same sketch curves"
+STRETCHED = "on the same line, longer or shorter"
 SAME = "in the same place"  # (Found.why: the alike element at the same place, of the same size)
 
 LINE_TYPES = ("Part::GeomLine", "Part::GeomLineSegment")
@@ -155,7 +157,9 @@ def _place_part(element, kind):
 def _box(shape):
     try:
         b = shape.BoundBox
-        return [b.XMin, b.YMin, b.ZMin, b.XMax, b.YMax, b.ZMax]
+        box = [b.XMin, b.YMin, b.ZMin, b.XMax, b.YMax, b.ZMax]
+        # (an empty part's box is -1.8e308 wide: nothing could be compared by it)
+        return box if all(-FAR_AWAY < v < FAR_AWAY for v in box) else None
     except Exception:
         return None
 
@@ -576,6 +580,19 @@ def another_now(pool, name, rec):
     return any(_same_place(rec, pool.place_rec(kind, i), scale) for i in alike)
 
 
+def surely_another(pool, name, rec):
+    """True when the element called `name` cannot be the one `rec` remembers, whatever its size and place: another kind
+    of surface or curve, one that faces or runs another way, or an edge between other faces."""
+    kind = kind_of(name)
+    if kind not in ("Face", "Edge") or rec.get("k") != kind or "t" not in rec:
+        return False
+    index = int(name[len(kind) :])
+    then, now = ({k: v for k, v in one.items() if k != "r"} for one in (rec, pool.shape_rec(kind, index)))
+    if not _shape_alike(then, now):
+        return True
+    return kind == "Edge" and rec.get("n") is not None and not _neighbours_alike(rec["n"], pool.neighbours(kind, index))
+
+
 def _moved_together(pool, kind, rec, lost_others, alike, scale, taken):
     """The name of the element the remembered one is when it and every other lost one like it
     moved the same way to the new ones (a plate made thicker lifts the mouth and the bottom
@@ -603,6 +620,28 @@ def _moved_together(pool, kind, rec, lost_others, alike, scale, taken):
         else:
             fits.append("%s%d" % (kind, i))
     return fits[0] if len(fits) == 1 and fits[0] not in taken else None
+
+
+def _on_the_line(pool, kind, rec, alike, scale):
+    """The one straight edge of `alike` that lies on the line of the remembered one and shares
+    some of it (the corner of a plate whose top a Press Pull no longer raises), else None."""
+    if kind != "Edge" or rec.get("t") not in LINE_TYPES or not rec.get("d") or not rec.get("s"):
+        return None
+    found = None
+    for i in alike:
+        here = pool.place_rec(kind, i)
+        way = pool.shape_rec(kind, i).get("d")
+        if not way or "c" not in here or abs(_dot(way, rec["d"])) < 1.0 - 1e-9:
+            continue
+        off = [a - b for a, b in zip(here["c"], rec["c"])]
+        along = _dot(off, rec["d"])
+        beside = math.sqrt(max(0.0, _dot(off, off) - along * along))
+        if beside > 1e-6 * scale or abs(along) > 0.5 * (rec["s"] + here["s"]) - 1e-6 * scale:
+            continue
+        if found is not None:
+            return None  # (cut in two: no telling)
+        found = i
+    return found
 
 
 def _pieces_of(pool, kind, index, among):
@@ -679,6 +718,9 @@ def find_again(pool, rec, taken=()):
         if "%s%d" % (kind, i) in taken:
             return Found(None, "not sure: another pick of the step is there", len(alike))
         return Found("%s%d" % (kind, i), SAME, len(alike))
+    i = _on_the_line(pool, kind, rec, alike, scale)
+    if i is not None and "%s%d" % (kind, i) not in taken:
+        return Found("%s%d" % (kind, i), STRETCHED, len(alike))
     others = rec.get("o")
     lost_others = []
     if others is not None:

@@ -11,7 +11,9 @@ FISSION180_DOCS_RECORD the runner checks that every answer is still what the pag
 "{tmp}" in a path is a fresh temporary folder (shown as /home/me/fission180 on the pages).
 An example with "gui": True needs the Fission 180 window and is recorded by the GUI scenario
 ai_docs_gui; one with "volatile": True answers about the documentation itself, so only its
-first line (numbers masked) is compared. Plain Python data.
+first line (numbers masked) is compared; one with "program" needs a program that is not in every
+Fission 180 (render_picture's renderer) and is skipped, in words, where it is missing. Plain
+Python data.
 """
 
 TOP = {"normal": [0, 0, 1], "at": {"axis": "z", "value": "max"}, "count": 1}
@@ -301,6 +303,19 @@ SETUPS = {
             columns=[{"kind": "size", "target": "Extrude1", "size": "Distance"}],
         ),
         call("edit_configurations", action="add", name="Thick"),
+    ],
+    "table_damaged": [call("open_design", path="{tmp}/plates.FCStd")],
+    "table_in_a_file": PLATE
+    + [
+        call("edit_configurations", action="create"),
+        call(
+            "edit_configurations",
+            action="add_columns",
+            columns=[{"kind": "size", "target": "Extrude1", "size": "Distance"}],
+        ),
+        call("edit_configurations", action="add", name="Thick", values={"d1": 15}),
+        call("export_configuration_table", path="{tmp}/plates.csv"),
+        call("edit_configurations", action="set", configuration="Thick", values={"d1": 20}),
     ],
     "parameter": PLATE + [call("set_parameter", name="gap", value=2, unit="mm")],
     "surface_line": EMPTY
@@ -1868,10 +1883,47 @@ EXAMPLES += [
         "note": "the design becomes a configuration",
     },
     {
+        "tool": "edit_theme_tables",
+        "setup": "configured",
+        "args": {"action": "make", "columns": ["c2"], "name": "Thickness"},
+        "note": "the column moves into a theme table; every configuration keeps its value",
+    },
+    {
         "tool": "export_configurations",
         "setup": "configured",
         "args": {"folder": "{tmp}/plates"},
         "note": "a STEP file of each configuration",
+    },
+    {
+        "tool": "add_configuration_series",
+        "setup": "configured",
+        "args": {"series": [{"column": "d1", "from": 12, "to": 20, "step": 4}], "name": "Plate {d1}"},
+        "note": "three more thicknesses, 4 mm apart",
+    },
+    {
+        "tool": "check_configurations",
+        "setup": "configured",
+        "args": {},
+        "note": "each one built aside and measured",
+    },
+    {
+        "tool": "export_configuration_table",
+        "setup": "configured",
+        "args": {"path": "{tmp}/plates.xlsx"},
+        "note": "the table as a spreadsheet",
+    },
+    {
+        "tool": "import_configuration_table",
+        "setup": "table_in_a_file",
+        "args": {"path": "{tmp}/plates.csv", "preview": True},
+        "note": "what a file would change; nothing is done yet",
+    },
+    {
+        "tool": "repair_configuration_table",
+        "setup": "table_damaged",
+        "files": {"plates.FCStd": "configurations_damaged.FCStd"},
+        "args": {"preview": True},
+        "note": "a design whose table lost a value and its end: what can be kept",
     },
 ]
 
@@ -2376,6 +2428,26 @@ EXAMPLES += [
         "note": "the plate as a mesh body, one face group per face",
     },
     {
+        "tool": "lattice",
+        "setup": "plate",
+        "volatile": True,
+        "args": {"body": "Body", "solidity": 30, "skin": 1, "cell_size": 5, "name": "Light plate"},
+        "note": "a gyroid fills 30 % of the plate's inside, under a skin of 1 mm",
+    },
+    {
+        "tool": "code_part",
+        "setup": "empty",
+        "args": {
+            "code": 'w = param("width", 60, "mm")\nn = param("holes", 4, min=1, max=20)\n'
+            "part = rectangle(w, 40, round=5).extrude(6)\n"
+            "part -= cylinder(4, 6).move(x=-w / 2 + 6).repeat(n, x=(w - 12) / max(n - 1, 1))\n"
+            'make(part.fillet(1, "top"))',
+            "values": {"width": 80},
+            "name": "Hole strip",
+        },
+        "note": "a rounded strip with a row of holes, its width changed from 60 to 80",
+    },
+    {
         "tool": "mesh_section_sketch",
         "setup": "mesh_plate",
         "args": {"plane": "XY", "distance": 5},
@@ -2386,5 +2458,25 @@ EXAMPLES += [
         "setup": "mesh_plate_section",
         "args": {},
         "note": "four lines and a circle on that section, ready to extrude",
+    },
+    {
+        "tool": "scene_settings",
+        "setup": "plate_boss",
+        "args": {"environment": "day", "rotation": 40, "camera": "perspective", "focal_length": 85},
+        "note": "sunlight, turned 40 degrees, seen through a long lens",
+    },
+    {
+        "tool": "render_picture",
+        "setup": "plate_boss",
+        "program": "renderer",
+        "volatile": True,  # (it says how long it took)
+        "args": {
+            "path": "{tmp}/plate.png",
+            "view": "iso",
+            "width": 640,
+            "height": 480,
+            "quality": "draft",
+        },
+        "note": "a first look at the plate, from the front right and above",
     },
 ]

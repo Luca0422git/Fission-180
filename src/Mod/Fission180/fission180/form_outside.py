@@ -264,9 +264,12 @@ class Picker:
         if panel is None or panel._closed or doc != panel.doc.Name:
             return
         try:
-            from . import hole_common
+            from . import bodies, hole_common
 
-            obj, short = hole_common.resolve(panel.doc.getObject(name), sub)
+            obj = panel.doc.getObject(name)
+            if bodies.is_body(obj) and not sub and bodies.is_empty(obj):
+                return  # (the empty body the origin's planes stand in was picked, by no hand)
+            obj, short = hole_common.resolve(obj, sub)
             self.gui.Selection.clearSelection()
             self.use(obj, short)
         except Exception as exc:
@@ -285,13 +288,13 @@ class Picker:
             chain = panel.values.get(need.chain, True) if isinstance(need.chain, str) else need.chain
             found = read(obj, short, wanted, panel.session.placement, chain)
             if found is None:
-                panel.message.setText("⚠ Select %s." % " or ".join(WORDS[k] for k in wanted))
+                panel._say("⚠ Select %s." % " or ".join(WORDS[k] for k in wanted))
                 return
             panel.picked({found.kind: [found]}, "set")
             self.show()
             self.offer()
         except fc.FormError as exc:
-            panel.message.setText("⚠ %s" % exc)
+            panel._say("⚠ %s" % exc)
         except Exception as exc:
             warn("Form, a pick in the design: %s" % exc)
 
