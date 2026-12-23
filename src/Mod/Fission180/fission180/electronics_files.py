@@ -187,7 +187,7 @@ def import_into(doc, path):
         found = active(doc)
         if found is None:
             raise FileError(NO_PLACE % os.path.basename(path))
-        add_library_file(found, path)
+        _library_into(found, path)
         return found
     started = time.perf_counter()
     try:
@@ -239,8 +239,21 @@ def _open_library(path):
     obj = active() if App.ActiveDocument is not None else None
     if obj is None:
         raise FileError(NO_PLACE % os.path.basename(path))
-    add_library_file(obj, path)
+    _library_into(obj, path)
     return obj.Document
+
+
+def _library_into(obj, path):
+    """With a window the Library tab asks what of it, its license and its source; without one all of it goes in."""
+    if not App.GuiUp:
+        add_library_file(obj, path)
+        return
+    from . import electronics_library_ui
+
+    try:
+        electronics_library_ui.open_editor(obj).import_library(path=path)
+    except ValueError as exc:
+        raise FileError(str(exc)) from None
 
 
 # ------------------------------------------------------------------------------------------------------------- export
