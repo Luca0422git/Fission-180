@@ -24,13 +24,40 @@ A picture of the schematic or the board, to see your own work: after every arran
 
 ## Answer
 
-A plain sentence. The example below shows a real one.
+A plain sentence, and the picture as a PNG image. The example below shows a real one.
 
 ## Errors
 
 - Without an open design: `No design is open: call new_design or open_design first (or create_sketch, which starts a new design).`
 - Arguments of the wrong type, out of their limits or not in the table are refused the same way, each problem in a sentence ("radius must be a number above 0").
 - When it cannot be done the answer says why in a sentence (isError true) and nothing changes.
+
+## Example 1: the board as an image
+
+Starting from this design (made by these calls):
+
+```json
+[
+  {"tool": "new_design", "args": {"name": "Example"}},
+  {"tool": "electronics_design", "args": {"action": "new", "name": "Lamp"}},
+  {"tool": "electronics_schematic", "args": {"ops": [{"do": "place", "part": "Pin header 1x02", "ref": "J1", "nets": {"1": "+5V", "2": "GND"}}, {"do": "place", "part": "Resistor 0805", "ref": "R1", "value": "330", "nets": {"1": "+5V", "2": "LED_A"}}, {"do": "place", "part": "LED 0805", "ref": "D1", "nets": {"A": "LED_A", "K": "GND"}}]}},
+  {"tool": "electronics_board", "args": {"ops": [{"do": "outline", "size": [30, 20], "radius": 2}, {"do": "arrange"}, {"do": "pour", "net": "GND", "layers": ["B.Cu"]}, {"do": "autoroute"}]}}
+]
+```
+
+The call:
+
+```json
+{"tool": "electronics_picture", "args": {"view": "board", "width": 600}}
+```
+
+The answer:
+
+```text
+The board of Lamp, 600 x 478.
+```
+
+With it, the picture itself: a 600 x 478 PNG (MCP image content).
 
 ## More argument examples
 

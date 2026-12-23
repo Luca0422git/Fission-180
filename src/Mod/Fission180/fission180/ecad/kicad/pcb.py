@@ -572,7 +572,7 @@ def save(board, rules=None):
         put(mod.group_node(wr, one))
     for text in board.extra:
         if not text.startswith("(general ") and wr.knows(text):
-            out.append("\t%s\n" % text)
+            out.append("\t%s\n" % mod.lines(text))
     out.append(")\n")
     return "".join(out), wr.notes
 
