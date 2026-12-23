@@ -1,0 +1,511 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""The actions of the ELECTRONICS workspace's AI tools (catalog/electronics_tools.py). A schematic and a board are changed
+by lists of operations (ecad/script_sch.py, ecad/script_board.py) inside electronics.edit(): one undo step, all of them or
+none; the editors' windows follow by themselves. Needs no window."""
+
+import os
+
+from ... import log
+from ...ecad import board_ops, netlist, parts, sch_ops, script, script_board, script_sch, units
+from ...ecad import model as m
+from ..executor import UserError, bridge_core, json_result
+from . import action
+from .document_actions import _check_overwrite
+
+mm = script.mm
+MOST = 200  # parts, nets or findings told in one answer
+
+
+def _elec():
+    from ... import electronics
+
+    return electronics
+
+
+def the_design(ctx, ident=None):
+    """The electronics design a call means: the one named, else the only one."""
+    doc = ctx.need_doc()
+    found = _elec().designs(doc)
+    if not found:
+        raise UserError("This design has no electronics yet: electronics_design starts it (action new).")
+    if not ident:
+        if len(found) == 1:
+            return found[0]
+        raise UserError("There are %d electronics designs (%s): say which with design." % (
+            len(found), ", ".join(o.Label for o in found)))
+    for test in (lambda o: ident in (o.Label, o.Name), lambda o: o.Label.lower() == ident.lower()):
+        hits = [o for o in found if test(o)]
+        if len(hits) == 1:
+            return hits[0]
+    raise UserError("There is no electronics design %r here; there is %s." % (ident, ", ".join(o.Label for o in found)))
+
+
+def _script(ctx, module, args):
+    """Runs the operations of a call: (the electronics design, the report)."""
+    obj = the_design(ctx, args.get("design"))
+    electronics = _elec()
+
+    def work():
+        try:
+            with electronics.edit(obj, ctx.title) as design:
+                return module.run(design, args["ops"]).report()
+        except script.Refused as exc:
+            where = "ops[%d] (%s): " % (exc.at, args["ops"][exc.at].get("do")) if exc.at is not None else ""
+            raise UserError("Not done: %s%s. Nothing was changed." % (where, str(exc).rstrip(".")))
+        except electronics.ElectronicsError as exc:
+            raise UserError("Not done: %s" % exc)
+
+    return obj, ctx.change(work)
+
+
+# ------------------------------------------------------------------------------------------------------ the design
+@action("electronics_design")
+def electronics_design(ctx, args):
+    what = args.get("action", "new")
+    electronics = _elec()
+    if what == "rename":
+        obj = the_design(ctx, args.get("design"))
+        old = obj.Label
+        ctx.change(lambda: electronics.rename(obj, args["name"]))
+        return bridge_core.result("%s is called %s now." % (old, obj.Label))
+    design, told = None, {}
+    if what == "open":
+        design, told = _opened(ctx, args)
+    doc = ctx.need_doc(create=True)
+    names = {o.Label for o in electronics.designs(doc)}
+    name = args.get("name") or (design.name if design is not None else "") or "Electronics"
+    if args.get("name") in names:
+        raise UserError("There is an electronics design %s already: give another name, or go on with that one." % name)
+    base, n = name, 2
+    while name in names:
+        name, n = "%s %d" % (base, n), n + 1
+    obj = ctx.change(lambda: electronics.create(doc, name, args.get("layers", 2), design))
+    made = electronics.read(obj)
+    if what == "new":
+        return bridge_core.result(
+            "%s is there: an empty schematic and an empty board with %d copper layers. Next: electronics_schematic with the "
+            "parts and their nets." % (obj.Label, len(made.board.copper)))
+    told = dict({"name": obj.Label}, **told)
+    told.update(_summary(made))
+    return json_result(told, "The KiCad project is open as %s. The files themselves stay as they are." % obj.Label)
+
+
+def _opened(ctx, args):
+    path = ctx.full_path(args["path"])
+    if not os.path.exists(path):
+        raise UserError("There is no file %s." % path)
+    from ...ecad.kicad import project
+
+    try:
+        design = project.open_project(path)
+    except (ValueError, OSError) as exc:
+        raise UserError("%s could not be opened: %s" % (os.path.basename(path), exc))
+    return design, {}
+
+
+# ------------------------------------------------------------------------------------------------------ reading
+def _summary(design):
+    nets = netlist.build(design.schematic)
+    board = design.board
+    out = {
+        "parts": len(nets.parts),
+        "nets": len([n for n in nets.nets if not n.rsplit("/", 1)[-1].startswith("unconnected-(")]),
+        "sheets": len(design.schematic.sheets),
+        "open_pins": script_sch.open_pins(nets)[:40],
+        "board": {"outline": script_board.size(design), "layers": list(board.copper), "parts": len(board.footprints),
+                  "tracks": len(board.tracks), "vias": len(board.vias),
+                  "pours": len([z for z in board.zones if z.keepout is None])},
+    }
+    outside = script_board.outside_board(design)
+    if outside:
+        out["board"]["outside_the_board"] = outside[:60]
+    left = script_board.open_connections(design)
+    if left is not None:
+        out["not_routed"] = left
+    without = [r for r, part in nets.parts.items() if not part.footprint and part.on_board]
+    if without:
+        out["without_a_footprint"] = without
+    return out
+
+
+def _wanted(design, nets, args):
+    refs = args.get("refs")
+    if refs:
+        known = {r.lower(): r for r in list(nets.parts) + [f.reference for f in design.board.footprints if f.reference]}
+        missing = [r for r in refs if r.lower() not in known]
+        if missing:
+            raise UserError("There is no part %s%s." % (missing[0], script.near(missing[0], list(known.values()))))
+        refs = [known[r.lower()] for r in refs]
+    chosen = None
+    if args.get("nets"):
+        try:
+            chosen = [script_sch.need_net(nets, n) for n in args["nets"]]
+        except script.Refused as exc:
+            raise UserError(str(exc).capitalize() + ".")
+    return refs, chosen
+
+
+@action("electronics_info")
+def electronics_info(ctx, args):
+    doc = ctx.need_doc()
+    if not args.get("design") and len(_elec().designs(doc)) > 1:
+        return json_result({"designs": {o.Label: _summary(_elec().read(o)) for o in _elec().designs(doc)}},
+                           "Several electronics designs: name one with design.")
+    obj = the_design(ctx, args.get("design"))
+    design = _elec().read(obj)
+    show = args.get("show")
+    if not show:
+        return json_result(dict({"name": obj.Label}, **_summary(design)))
+    nets = netlist.build(design.schematic)
+    refs, chosen = _wanted(design, nets, args)
+    out = {}
+    for one in show:
+        out[one] = {
+            "parts": _parts, "nets": _nets, "pins": _pins, "board": _board, "routing": _routing, "rules": _rules, "sheets": _sheets,
+        }[one](design, nets, refs, chosen)
+    return json_result(out)
+
+
+def _cut(found, what):
+    """Not more than a person or an AI can read at once."""
+    if len(found) <= MOST:
+        return found
+    if isinstance(found, dict):
+        short = dict(list(found.items())[:MOST])
+        short["..."] = "%d more: narrow it down with %s" % (len(found) - MOST, what)
+        return short
+    return found[:MOST] + ["%d more: narrow it down with %s" % (len(found) - MOST, what)]
+
+
+def _parts(design, nets, refs, chosen):
+    where = {f.reference: f for f in design.board.footprints}
+    out = {}
+    for name, part in nets.parts.items():
+        if refs and name not in refs:
+            continue
+        if chosen and not any((name == p[0]) for n in chosen for p in nets.nets[n]):
+            continue
+        use, symbol, _unit = part.placed[0]
+        high = script_sch.paper_size(use.sheet)[1]
+        one = {"value": part.value, "footprint": part.footprint.split(":")[-1], "on_sheet": [mm(symbol.x), mm(high - symbol.y)]}
+        if use.box is not None:
+            one["sheet"] = use.box.name
+        if part.fields:
+            one["fields"] = part.fields
+        if not part.fitted:
+            one["fitted"] = False
+        fp = where.get(name)
+        if fp is not None:
+            one["on_board"] = script_board.told(fp.x, fp.y) + [fp.angle, fp.side]
+        out[name] = one
+    for name, fp in where.items():
+        if name and name not in nets.parts and (not refs or name in refs) and not chosen:
+            out[name] = {"footprint": fp.name, "on_board": script_board.told(fp.x, fp.y) + [fp.angle, fp.side], "only_on_the_board": True}
+    return _cut(out, "refs")
+
+
+def _nets(design, nets, refs, chosen):
+    out = {}
+    for name, pins in nets.nets.items():
+        if chosen and name not in chosen or refs and not any(p[0] in refs for p in pins):
+            continue
+        if not chosen and not refs and len(pins) == 1 and script_sch.made_up(name):
+            continue
+        out[script_sch.shown(name)] = " ".join("%s.%s" % p[:2] for p in pins)
+    return _cut(out, "nets or refs")
+
+
+def _pins(design, nets, refs, chosen):
+    if not refs:
+        return "say of which parts, with refs"
+    pads = {}
+    for fp in design.board.footprints:
+        if fp.reference in refs:
+            for pad in fp.pads:
+                if pad.number:
+                    from ...ecad import place
+
+                    pads[(fp.reference, pad.number)] = script_board.told(*place.pad_position(fp, pad))
+    out = {}
+    for name in refs:
+        part = nets.parts.get(name)
+        if part is None:
+            continue
+        rows = []
+        for number, pin_name, kind in part.pins:
+            for each in netlist.pin_numbers(number):
+                net = nets.pads.get((name, each), "")
+                row = {"pin": each, "name": pin_name, "kind": kind,
+                       "net": "" if net.rsplit("/", 1)[-1].startswith("unconnected-(") else script_sch.shown(net)}
+                if (name, each) in pads:
+                    row["pad_at"] = pads[(name, each)]
+                rows.append({k: v for k, v in row.items() if v not in ("", "~")})
+        out[name] = rows
+    return out
+
+
+def _board(design, nets, refs, chosen):
+    board = design.board
+    return {
+        "outline": script_board.size(design), "layers": list(board.copper), "thickness": mm(board.thickness),
+        "cutouts": max(0, len([1 for _u, _p, closed in board_ops.edge_loops(board) if closed]) - 1),
+        "pours": [{"net": script_sch.shown(z.net), "layers": z.layers, "filled": bool(z.fresh)} for z in board.zones if z.keepout is None],
+        "keepouts": len([z for z in board.zones if z.keepout is not None]),
+        "holes": {f.reference or f.name: script_board.told(f.x, f.y) for f in board.footprints if f.board_only},
+        "outside_the_board": script_board.outside_board(design),
+    }
+
+
+def _routing(design, nets, refs, chosen):
+    out = {}
+    for t in design.board.tracks:
+        if t.net and (not chosen or t.net in chosen):
+            row = out.setdefault(script_sch.shown(t.net), {"tracks": [], "vias": []})
+            row["tracks"].append([t.layer, mm(t.width)] + script_board.told(t.x1, t.y1) + script_board.told(t.x2, t.y2))
+    for v in design.board.vias:
+        if v.net and (not chosen or v.net in chosen):
+            out.setdefault(script_sch.shown(v.net), {"tracks": [], "vias": []})["vias"].append(script_board.told(v.x, v.y) + [mm(v.size), mm(v.drill)])
+    if not chosen:
+        out = {net: {"tracks": len(row["tracks"]), "vias": len(row["vias"])} for net, row in out.items()}
+    left = script_board.open_connections(design)
+    return {"track": "[layer, width, x1, y1, x2, y2]", "via": "[x, y, diameter, drill]", "nets": out, "not_routed": left} if chosen else {
+        "nets": out, "not_routed": left}
+
+
+def _rules(design, nets, refs, chosen):
+    rules = design.rules
+    return {
+        "smallest": {"clearance": mm(rules.clearance), "width": mm(rules.track), "edge": mm(rules.edge_clearance),
+                     "annular": mm(rules.annular), "via": mm(rules.via), "drill": mm(rules.drill)},
+        "net_classes": {c.name: {"clearance": mm(c.clearance), "width": mm(c.track), "via": mm(c.via), "drill": mm(c.via_drill),
+                                 "nets": [script_sch.shown(n) for n, names in rules.assignments.items() if c.name in names]} for c in rules.classes},
+    }
+
+
+def _sheets(design, nets, refs, chosen):
+    out = {}
+    for use in nets.uses:
+        wide, high = script_sch.paper_size(use.sheet)
+        out[use.box.name if use.box is not None else "(the first)"] = {
+            "paper": use.sheet.paper, "size": [mm(wide), mm(high)],
+            "parts": [r for r, part in nets.parts.items() if any(u.path == use.path for u, _s, _n in part.placed)]}
+    return out
+
+
+# ------------------------------------------------------------------------------------------------------ the library
+def _own(ctx, args):
+    """The Design whose own library counts too, or None."""
+    doc = ctx.doc
+    found = _elec().designs(doc) if doc is not None else []
+    if args.get("design") or len(found) == 1:
+        return the_design(ctx, args.get("design"))
+    return None
+
+
+def _all_parts(ctx, args):
+    own = _own(ctx, args)
+    mine = list(_elec().read(own).library.parts) if own is not None else []
+    return mine, parts.library().parts
+
+
+@action("electronics_library")
+def electronics_library(ctx, args):
+    return {"search": _search, "show": _show, "make": _make, "families": _families}[args.get("action", "search")](ctx, args)
+
+
+def _search(ctx, args):
+    words, category = args.get("words", ""), args.get("category")
+    if category and category not in parts.categories():
+        raise UserError("There is no category %r: %s." % (category, ", ".join(parts.categories())))
+    if not words and not category:
+        library = parts.library()
+        count = {c: sum(1 for p in library.parts if p.category == c) for c in parts.categories()}
+        return json_result({"categories": count, "parts": len(library.parts)}, "Search with words, or one category.")
+    found = parts.find(words, category)
+    names = {p.name for p in found}
+    mine = [p for p in _all_parts(ctx, args)[0] if p.name not in names and all(
+        w in " ".join([p.name, p.value, p.description, p.category]).lower() for w in words.lower().split())]
+    if not found and not mine:
+        return bridge_core.result(
+            "No part fits all of %r. Try fewer words, or make one: electronics_library action make, with the sizes and pins of its data "
+            "sheet (families lists the packages)." % words)
+    rows = [dict({"part": p.name, "is": p.description, "footprint": p.footprint.split(":")[-1]}, **({"of_this_design": True} if p in mine else {}))
+            for p in mine + found]
+    text = "%d parts%s:" % (len(rows), ", the 40 closest" if len(rows) > 40 else "")
+    return json_result([{k: v for k, v in row.items() if v} for row in rows[:40]], text)
+
+
+def _show(ctx, args):
+    name = args["part"]
+    mine, theirs = _all_parts(ctx, args)
+    for same in (lambda p: p.name == name, lambda p: p.name.lower() == name.lower()):
+        part = next((p for p in list(mine) + list(theirs) if same(p)), None)
+        if part is not None:
+            break
+    if part is None:
+        near = [p.name for p in parts.find(name)][:8]
+        raise UserError("There is no part %r%s." % (name, "; there is " + ", ".join(near) if near else ": search finds the names"))
+    own = _own(ctx, args)
+    shelves = ([_elec().read(own).library] if own is not None else []) + [parts.library()]
+    symbol, library = sch_ops.find_symbol(shelves, part.symbol)
+    footprint = sch_ops.find_footprint(shelves, part.footprint) if part.footprint else None
+    out = {"part": part.name, "is": part.description, "value": part.value, "category": part.category}
+    if symbol is not None:
+        flat = sch_ops.flat(symbol, library)
+        out["pins"] = [{k: v for k, v in {"pin": p.number, "name": "" if p.name == "~" else p.name, "kind": p.kind,
+                                           "unit": p.unit if flat.units > 1 else 0}.items() if v} for p in flat.pins]
+        if flat.units > 1:
+            out["units"] = flat.units
+    if footprint is not None:
+        out["footprint"] = _footprint_told(footprint)
+    else:
+        out["footprint"] = "none: it cannot go on a board"
+    out.update({k: v for k, v in {"fields": part.fields, "datasheet": part.datasheet, "source": part.source}.items() if v})
+    return json_result({k: v for k, v in out.items() if v})
+
+
+def _footprint_told(footprint):
+    from ...ecad import auto_place
+
+    x1, y1, x2, y2 = auto_place.courtyard(footprint)
+    pads = [{"pad": p.number, "at": [mm(p.x), mm(-p.y) + 0], "size": [mm(p.width), mm(p.height)], **({"drill": mm(p.drill)} if p.drill else {})}
+            for p in footprint.pads]
+    return {"name": footprint.name, "needs_room": [mm(x2 - x1), mm(y2 - y1)], "pads": pads[:80], **({"more_pads": len(pads) - 80} if len(pads) > 80 else {})}
+
+
+def _families(ctx, args):
+    from ...ecad.parts import packages
+
+    words = args.get("words", "").lower().split()
+    out = {}
+    for name, family in packages.FAMILIES.items():
+        if not all(w in " ".join([name, family.title, family.category] + list(family.presets)).lower() for w in words):
+            continue
+        if words:
+            sizes = {}
+            for one in family.fields:
+                text = one.label + (" (mm)" if one.unit == "mm" else "")
+                text += ": one of %s" % ", ".join(str(c) for c in one.choices) if one.choices else ", %g to %g" % (one.low, one.high) if one.low is not None else ""
+                sizes[one.key] = "%s, else %s" % (text, one.default)
+            out[name] = {"is": family.title, "sizes": sizes, "ready_made": list(family.presets)[:20]}
+        else:
+            out[name] = "%s (%d ready-made)" % (family.title, len(family.presets))
+    if not out:
+        raise UserError("No package family fits %r. Without words all of them are listed." % args.get("words"))
+    return json_result(out, None if words else "The families; with words (a family's name) also the sizes each takes.")
+
+
+def _make(ctx, args):
+    from ...ecad import auto_symbol
+    from ...ecad.parts import packages
+
+    obj = the_design(ctx, args.get("design"))
+    electronics, name = _elec(), args["name"].strip()
+    shelves = [electronics.read(obj).library, parts.library()]
+    if any(p.name.lower() == name.lower() for shelf in shelves for p in shelf.parts):
+        raise UserError("There is a part %r already: give this one another name." % name)
+    notes = []
+    footprint = None
+    if "package" in args:
+        family = packages.FAMILIES.get(args["package"]["family"])
+        if family is None:
+            raise UserError("There is no package family %r%s." % (args["package"]["family"], script.near(args["package"]["family"], packages.FAMILIES)))
+        try:
+            footprint = family.make(args["package"].get("sizes"), "")
+        except (ValueError, TypeError) as exc:
+            raise UserError("Not done: %s. electronics_library families, words %r, lists the sizes." % (str(exc).rstrip("."), family.name))
+        footprint.library = "Design"
+    elif "footprint" in args:
+        footprint = sch_ops.find_footprint(shelves, args["footprint"])
+        if footprint is None:
+            raise UserError("There is no footprint %r%s." % (args["footprint"], script.near(args["footprint"], [f.name for s in shelves for f in s.footprints])))
+    symbol, fresh = None, False
+    if "pins" in args:
+        try:
+            symbol, fresh = auto_symbol.box(name, args["pins"], args.get("prefix", "U"), "Design"), True
+        except ValueError as exc:
+            raise UserError("Not done: %s" % exc)
+    else:
+        symbol, _library = sch_ops.find_symbol(shelves, args["symbol"])
+        if symbol is None:
+            raise UserError("There is no symbol %r%s." % (args["symbol"], script.near(args["symbol"], [s.name for shelf in shelves for s in shelf.symbols])))
+    if footprint is not None:
+        pads = {p.number for p in footprint.pads if p.number}
+        pins = {n for p in symbol.pins for n in netlist.pin_numbers(p.number)}
+        if pins - pads:
+            raise UserError("Not done: the footprint %s has no pad for pin %s (its pads: %s)." % (
+                footprint.name, ", ".join(sorted(pins - pads, key=board_ops.natural)), ", ".join(sorted(pads, key=board_ops.natural))))
+        if pads - pins:
+            notes.append("Pads without a pin: %s." % ", ".join(sorted(pads - pins, key=board_ops.natural)))
+    else:
+        notes.append("It has no footprint: it can stand in the schematic, not on the board.")
+    if not args.get("source"):
+        notes.append("Nobody said where its sizes are from: compare them with the data sheet before a board is ordered.")
+    part = m.Part(name=name, description=args.get("description", ""), category="Own parts", symbol=symbol.id,
+                  footprint=footprint.id if footprint is not None else "", value=args.get("value", name), source=args.get("source", ""))
+
+    def work():
+        with electronics.edit(obj, ctx.title, ["library"]) as design:
+            library = design.library
+            if fresh:
+                library.symbols.append(symbol)
+            if footprint is not None and sch_ops.find_footprint([library], footprint.id) is None:
+                library.footprints.append(footprint.copy())
+            library.parts.append(part)
+
+    ctx.change(work)
+    out = {"part": name, "pins": len(symbol.pins), "notes": notes}
+    if footprint is not None:
+        out["footprint"] = _footprint_told(footprint)
+    return json_result({k: v for k, v in out.items() if v}, "%s is in the library of %s: place it by this name." % (name, obj.Label))
+
+
+# --------------------------------------------------------------------------------------------- schematic and board
+@action("electronics_schematic")
+def electronics_schematic(ctx, args):
+    obj, report = _script(ctx, script_sch, args)
+    return json_result(report, "%s: the schematic is changed (one undo step)." % obj.Label)
+
+
+@action("electronics_board")
+def electronics_board(ctx, args):
+    obj, report = _script(ctx, script_board, args)
+    return json_result(report, "%s: the board is changed (one undo step)." % obj.Label)
+
+
+# -------------------------------------------------------------------------------------------------------- the files
+@action("electronics_export")
+def electronics_export(ctx, args):
+    from ...ecad import fab
+
+    obj = the_design(ctx, args.get("design"))
+    design = _elec().read(obj)
+    folder = ctx.full_path(args["folder"])
+    if os.path.exists(folder) and not os.path.isdir(folder):
+        raise UserError("%s is a file, not a folder." % folder)
+    what = args.get("what") or ["gerber", "bom", "positions"]
+    out = {"folder": folder, "files": []}
+    makers = tuple(k for k in what if k != "kicad")
+    try:
+        if makers:
+            wanted = makers + (("drill",) if "gerber" in makers else ()) + (("zip",) if args.get("zip") else ())
+            made, _report = fab.make_all(design, fab.Options(parts=wanted))
+            _check_overwrite(ctx, [os.path.join(folder, name) for name in made])
+            report = fab.write_all(design, folder, fab.Options(parts=wanted))
+            out["files"] += list(report.files) + ([report.zip] if report.zip and report.zip not in report.files else [])
+            for key in ("problems", "notes"):
+                if getattr(report, key):
+                    out[key] = getattr(report, key)
+            out["order_form"] = {k: v for k, v in report.summary}
+        if "kicad" in what:
+            from ...ecad.kicad import project
+
+            out["files"] += [os.path.relpath(p, folder) for p in _save_kicad(ctx, project, design, folder)]
+    except OSError as exc:
+        raise UserError("The files could not be written into %s: %s" % (folder, exc))
+    except ValueError as exc:
+        raise UserError("Not done: %s" % exc)
+    log("AI: %d electronics files" % len(out["files"]))
+    bad = out.get("problems")
+    return json_result(out, "The files are written%s." % (", but this board cannot be made like this yet (problems)" if bad else ""))
+

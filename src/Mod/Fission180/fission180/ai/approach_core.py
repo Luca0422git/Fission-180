@@ -52,6 +52,7 @@ WORKSPACES = (
     ("manufacture", "MANUFACTURE", "milling: setups, 2D / 3D / drilling operations, posts"),
     ("animation", "ANIMATION", "storyboards, explode, transforms, callouts, video"),
     ("render", "RENDER", "photo-like pictures: light, background, camera"),
+    ("electronics", "ELECTRONICS", "circuits and boards: schematic, 2D PCB, 3D PCB, parts library, files for the maker"),
     ("drawing", "DRAWING", "drawings of the design: views, dimensions, tables, PDF / DXF"),
     ("view", "VIEW", "nothing but the visible bodies, full screen on black (see-through XR glasses)"),
 )
@@ -87,6 +88,7 @@ CATEGORY_WORKSPACE = {
     "manufacture": "manufacture",
     "animation": "animation",
     "render": "render",
+    "electronics": "electronics",
 }
 # The design workspace's ribbon tabs (show_workspace's tab), as ribbon_config.TABS names them.
 DESIGN_TABS = ("solid", "surface", "mesh", "sheet_metal", "plastic", "utilities")
@@ -335,6 +337,16 @@ GOALS = (
      ("show_workspace",)),
     ("construction plane, offset plane, axis, point", ("construct_plane", "construct_axis",
                                                        "construct_point")),
+    ("electronics, circuit, circuit board, pcb, schematic, kicad, start an electronics design",
+     ("electronics_design", "electronics_schematic", "electronics_board", "electronics_info")),
+    ("draw a schematic, wire parts, connect pins, net label, resistor value",
+     ("electronics_schematic", "electronics_library")),
+    ("lay out a board, board outline, place parts, route tracks, traces, via, copper pour, ground plane, net class, layers",
+     ("electronics_board", "electronics_picture")),
+    ("find a resistor, capacitor, LED, connector, chip, footprint, make an electronic part",
+     ("electronics_library",)),
+    ("check a circuit, ERC, DRC, clearance errors, unrouted connections", ("electronics_check", "electronics_info")),
+    ("order a board, gerber, drill files, parts list BOM, pick and place", ("electronics_export",)),
     ("plan the job, what tools to use, how to start", ("plan_approach",)),
     ("ask the person questions", ("ask_person",)),
     ("documentation, how does a tool work, examples, recipes",
@@ -2408,11 +2420,6 @@ UNAVAILABLE = (
      "Static Stress, Modal Frequencies, Structural Buckling, Thermal and Thermal Stress)."),
     (("lathe", "turning", "turned on a lathe"), "MANUFACTURE mills only (no turning): a round "
      "part can still be milled or its drawing made for a lathe."),
-    (("electronics (?:workspace|design)", "schematic", "(?:pcb|circuit board)s? (?:layouts?|design|traces?|routing)",
-      "(?:design|lay out|route|make|create|draw)(?: me)?(?: an?| the| my)?(?: \\w+)? (?:pcb|circuit board)"
-      "(?! (?:cover|case|box|holder|mount|housing|enclosure|bracket|stand|tray))"),
-     "Fission 180 has no electronics "
-     "workspace: model the board's outline as a part."),
     ((".f3d", "f3d file", "fusion file"), "Fusion's .f3d files cannot be opened (a closed "
      "format): export STEP from Fusion and import_file it."),
 )  # fmt: skip
@@ -2516,8 +2523,19 @@ def _checked_once(route):
 _SAID_BY_A_WISH = ("fix", "edit", "new_part", "plastic", "assembly", "strength", "print")
 
 
+# a circuit to draw or a board to make; not a case, holder or cut-out for a board that somebody has
+_ELECTRONIC = re.compile(
+    r"(?<![a-z])(?:schematics?|kicad|gerbers?|net ?list|solder mask|electronics (?:workspace|design)|"
+    r"(?:pcb|circuit(?: board)?)s? (?:layouts?|design|traces?|routing|tracks)|"
+    r"(?:design|lay out|route|make|create|draw|build|need|want)(?: me)?(?: an?| the| my)?(?: \w+){0,3}? (?:pcbs?|circuits?(?: boards?)?)"
+    r"(?! (?:cover|case|box|holder|mount|housing|enclosure|bracket|stand|tray|standoff|clip|rack)s?))(?![a-z])"
+)
+
+
 def _detect(text, facts, target):
     """The goals the request names, in working order: [(goal id, why)]."""
+    if _ELECTRONIC.search(text):
+        return [("electronics", "a circuit or a circuit board")]
     if _from_a_source(text) and not _is_mesh_words(text):
         return [("new_part", "a part to model from a drawing or a picture")]
     kind = (target or {}).get("kind")
@@ -2966,6 +2984,39 @@ def _route_picture(text, facts, target):
     }
 
 
+def _route_electronics(text, facts, target):
+    """A circuit: drawn, laid out, checked, written for the maker, put into the 3D design."""
+    order = has(text, "gerber*", "order", "manufactur*", "jlc*", "pcbway", "make it", "made", "production")
+    in_3d = has(text, "enclosure", "case", "housing", "3d", "fits?", "box")
+    steps = [_step("docs_read", "a whole small board, call by call", {"path": "recipes/first-circuit-board.md"})]
+    if has(text, "kicad"):
+        steps.append(_step("electronics_design", "the KiCad project comes in", {"action": "open"}))
+    else:
+        steps.append(_step("electronics_design", "an empty schematic and board", {"action": "new"}))
+    steps += [
+        _step("electronics_library", "the names of the parts (and their pins); make what is not there from its data sheet"),
+        _step("electronics_schematic", "every part with its nets in one call: places and wires come by themselves"),
+        _step("electronics_picture", "look at it", {"view": "schematic"}),
+        _step("electronics_check", "the circuit's rules first", {"which": "erc"}),
+        _step("electronics_board", "outline, arrange, a ground pour, tracks: one call; then place what should stand elsewhere"),
+        _step("electronics_picture", "look at the board", {"view": "board"}),
+        _step("electronics_check", "nothing open, no error"),
+    ]
+    if in_3d:
+        steps.append(_step("electronics_3d", "the board in the 3D design, for its case"))
+    steps.append(_step("electronics_export", "the files for the board maker", when=None if order else "when it is to be ordered"))
+    return {
+        "goal": "a circuit and its board (ELECTRONICS workspace)",
+        "workspace": "electronics",
+        "steps": steps,
+        "questions": [],
+        "asks": [("supply", "What feeds it, and how many volts?", "5 V on a 2-pin connector")]
+        if not re.search(r"\d ?v(?:olts?)?\b|usb|batter|lipo", text) and not has(text, "kicad") else [],
+        "avoid": ["Values and pins from memory: a chip's pins and its footprint come from its data sheet."],
+        "size": {},
+    }
+
+
 def _handed_over(found, text, facts):
     """The goals of a request for papers and files: no goal that would build something."""
     if not _hands_over(text, facts):
@@ -3007,6 +3058,7 @@ _ROUTES = {
     "variants": _route_variants,
     "lattice": _route_lattice,
     "picture": _route_picture,
+    "electronics": _route_electronics,
 }
 ORDER = tuple(_ROUTES)
 GOAL_IDS = ORDER + ("single",)
