@@ -104,7 +104,8 @@ wider.
 
 ## 4. A microcontroller on four layers
 
-Two copper layers inside, one for ground and one for the supply, make room outside: `layers` before the pours. The
+Two copper layers inside, one for ground and one for the supply, make room outside: `layers` before the pours. The USB
+data pins stay open on purpose, and `no_connect` says so: the check then knows it was not forgotten. The
 answer of `autoroute` names what found no way; then move a part or give the board more room, and route again.
 
 ```json fission180-calls
@@ -123,6 +124,7 @@ answer of `autoroute` names what found no way; then move a part or give the boar
     {"do": "place", "part": "Resistor 0603", "ref": "R5", "value": "10k", "nets": {"1": "+5V", "2": "BTN"}},
     {"do": "place", "part": "Pin header 2x03", "ref": "J2", "nets": {"1": "MISO", "2": "+5V", "3": "SCK", "4": "MOSI", "5": "RESET", "6": "GND"}},
     {"do": "place", "part": "Pin header 1x02", "ref": "J3", "nets": {"1": "BTN", "2": "GND"}},
+    {"do": "no_connect", "pins": ["J1.A6", "J1.A7", "J1.B6", "J1.B7", "J1.A8", "J1.B8"]},
     {"do": "place", "part": "PWR_FLAG", "nets": {"1": "+5V"}},
     {"do": "place", "part": "PWR_FLAG", "nets": {"1": "GND"}}]}},
   {"tool": "electronics_board", "args": {"ops": [
@@ -131,7 +133,7 @@ answer of `autoroute` names what found no way; then move a part or give the boar
     {"do": "pour", "net": "+5V", "layers": ["In2.Cu"]},
     {"do": "autoroute"}]},
    "expect": {"contains": ["nothing"]}},
-  {"tool": "electronics_check", "args": {"which": "drc"}, "expect": {"contains": ["Nothing to complain about"]}},
+  {"tool": "electronics_check", "args": {}, "expect": {"contains": ["Nothing to complain about"]}},
   {"tool": "electronics_info", "args": {"show": ["board"]}, "expect": {"contains": ["In1.Cu"]}}
 ]
 ```

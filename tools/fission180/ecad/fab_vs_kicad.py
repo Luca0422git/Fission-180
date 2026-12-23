@@ -112,7 +112,7 @@ def compare_bom(path, version):
     folder = path.parent
     root = path.with_suffix(".kicad_sch")
     if not root.exists():
-        return "no schematic beside it", []
+        return "no schematic beside it", None  # (nothing was compared)
 
     class Files:
         def get(self, name):
@@ -144,7 +144,7 @@ def main(argv):
     ask.add_argument("--version", type=int, default=kicad.DEFAULT)
     ask.add_argument("--only", default="drill,pos,bom")
     given = ask.parse_args(argv)
-    bad = 0
+    tally = collections.Counter()
     for path in given.boards:
         path = path.resolve()
         design = Design(name=path.stem)
@@ -156,13 +156,15 @@ def main(argv):
                 else:
                     size, found = {"drill": compare_drill, "pos": compare_positions}[what](design, path, given.version)
             except kicad.KiCadError as error:
-                size, found = "KiCad: %s" % str(error).strip()[-200:], []
-            print("%-28s %-6s %-26s %s" % (path.stem[:28], what, size, "%d differences" % len(found) if found else "same"))
-            for one in found[:6]:
+                size, found = "KiCad: %s" % str(error).strip()[-200:], None
+            said = "NOT COMPARED" if found is None else "%d differences" % len(found) if found else "same"
+            tally[said if found is None or not found else "different"] += 1
+            print("%-28s %-6s %-26s %s" % (path.stem[:28], what, size, said))
+            for one in (found or [])[:6]:
                 print("      " + one[:300])
-            bad += bool(found)
         sys.stdout.flush()
-    return 1 if bad else 0
+    print(", ".join("%s: %d" % one for one in sorted(tally.items())))
+    return 1 if tally["different"] else 0
 
 
 if __name__ == "__main__":
