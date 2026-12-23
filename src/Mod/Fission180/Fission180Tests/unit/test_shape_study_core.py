@@ -103,6 +103,19 @@ class Verdict(unittest.TestCase):
         self.assertEqual(score.too_thin(4.0, (0, 0, 0), 5.0), "")
         self.assertEqual(score.too_thin(None, (0, 0, 0), 5.0), "")
 
+    def test_a_narrow_pass_is_checked_again(self):
+        first = {"safety": 2.0015, "movement": 0.0517, "notes": ["a"], "element": 0.0}
+        self.assertTrue(score.near_limit(first, 2.0))
+        self.assertFalse(score.near_limit(dict(first, safety=1.9), 2.0))  # (too weak already)
+        self.assertFalse(score.near_limit(dict(first, safety=2.6), 2.0))
+        self.assertTrue(score.near_limit(dict(first, safety=2.6), 2.0, 0.052))
+        self.assertFalse(score.near_limit(None, 2.0))
+        both = score.lower_of(first, {"safety": 1.804, "movement": 0.0515, "notes": ["b"], "element": 2.5})
+        self.assertEqual((both["safety"], both["movement"], both["element"]), (1.804, 0.0517, 2.5))
+        self.assertIn("2, and 1.8 with a finer mesh", both["notes"][0])
+        self.assertEqual(score.verdict(both, 2.0)[0], score.WEAK)
+        self.assertEqual(score.lower_of(first, dict(first, safety=2.3))["safety"], 2.0015)
+
     def test_advice(self):
         self.assertEqual(score.advice(0.3, {"safety": 1.5}, {"safety": 5}, 2)["percent"], 45)
         self.assertEqual(score.advice(0.3, {"safety": 1.99}, {"safety": 5}, 2)["percent"], 35)

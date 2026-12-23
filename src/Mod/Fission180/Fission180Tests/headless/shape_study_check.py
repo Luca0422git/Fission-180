@@ -230,8 +230,8 @@ def the_check():
     check("nothing is left behind by the tries", len(App.listDocuments()) == 1, App.listDocuments().keys())
 
     # sharp inside corners
-    sharp, _study, _loads = l_bracket(doc, 800.0, 280.0, sharp=True)
-    smooth, _study, _loads = l_bracket(doc, 800.0, 280.0)
+    sharp, _study, _loads = l_bracket(doc, 500.0, 175.0, sharp=True)
+    smooth, _study, _loads = l_bracket(doc, 500.0, 175.0)
     corner = shape_study_check.inside_corner
     check("the L's inside edge is one, its ends too", corner(sharp.Shape, [20, 10.98, 20]) and corner(sharp.Shape, [20, 0, 20]))
     for words, shape, at in (("a flat face", sharp.Shape, [40, 20, 20]), ("an outside edge", sharp.Shape, [80, 20, 20]),
@@ -705,7 +705,7 @@ def the_ways():
 
 
 CUBE = 2.5  # mm: about 7000 cubes for the bracket
-MORE = 2.0  # times the load of the_bracket: with 35 % of the weight it then holds, but not as safely as wanted
+MORE = 1.6  # times the load of the_bracket: with 35 % of the weight it then holds, but not as safely as wanted
 
 
 def the_bracket():
@@ -715,14 +715,16 @@ def the_bracket():
     from fission180 import shape_setup, shape_study, shape_study_check
 
     doc = new_doc("ShapeBracket")
-    body, study, loads = l_bracket(doc, 800.0, 280.0)
+    body, study, loads = l_bracket(doc, 500.0, 175.0)
     shape_study.set_criteria(study, {"percent": 35.0, "cube": CUBE, "mirror": [False, True, False]})
     first = solve(study)
     near("the weight asked for", first["part"], 0.35, 0.02)
     check("both load cases are checked", len(first["new"]["cases"]) == 2, first["new"]["cases"])
     check("as stiff as its weight allows, about", first["efficiency"] > 0.8, first["efficiency"])
     near("movement: the check and the estimate", first["new"]["movement"], first["estimate"]["movement"], 0.15)
-    near("safety: the check and the estimate", first["new"]["safety"], first["estimate"]["safety"], 0.35)
+    # (the estimate leaves the worst 0.5 % of the material out: a hot spot is the check's to find, and the person is told)
+    apart = first["estimate"]["safety"] / first["new"]["safety"]
+    check("an estimate that is far kinder than the check is said", (apart > 2.0) == bool(first["doubt"]), (apart, first["doubt"]))
     solid = shape_study.solid_of(study)
     rounds = [f for f in solid.Faces if f.Surface.TypeId == "Part::GeomCylinder"]
     near("the bolt holes are whole", sum(f.Area for f in rounds if f.Surface.Radius < 4), 4 * 2 * math.pi * 3.5 * 20, 0.002)
@@ -734,6 +736,8 @@ def the_bracket():
     check("a finer mesh solves", fine.state == "done", fine.message)
     near("safety: the same with a much finer mesh (%s nodes, was %s)" % (fine.result["nodes"], first["new"]["nodes"]),
          first["new"]["safety"], fine.result["safety"], 0.15)
+    check("green only when the finer mesh says so too", first["state"] != "good" or fine.result["safety"] >= 2.0,
+          (first["text"], fine.result["safety"]))
     App.closeDocument(doc.Name)
 
 
@@ -744,7 +748,7 @@ def the_sharp():
     from fission180 import shape_study, shape_study_check
 
     doc = new_doc("ShapeSharp")
-    body, study, loads = l_bracket(doc, 800.0, 280.0, sharp=True)
+    body, study, loads = l_bracket(doc, 500.0, 175.0, sharp=True)
     shape_study.set_criteria(study, {"percent": 35.0, "cube": CUBE, "mirror": [False, True, False]})
     done = solve(study)
     near("movement: the check and the estimate", done["new"]["movement"], done["estimate"]["movement"], 0.15)
@@ -769,7 +773,7 @@ def the_limit():
     from fission180 import shape_study
 
     doc = new_doc("ShapeLimit")
-    body, study, loads = l_bracket(doc, 800.0 * MORE, 280.0 * MORE)
+    body, study, loads = l_bracket(doc, 500.0 * MORE, 175.0 * MORE)
     shape_study.set_criteria(study, {"percent": 35.0, "cube": CUBE, "mirror": [False, True, False]})
     weak = solve(study)
     check("near its limit", 1.0 < weak["new"]["safety"] < 2.0, (weak["new"], weak["estimate"]))

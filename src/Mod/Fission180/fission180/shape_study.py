@@ -391,7 +391,7 @@ class ShapeJob(own.OwnJob):
             self.original = self.answer
             if self.original is not None:
                 _ORIGINALS[self.key] = self.original
-        yield from self._checked(self.new, "The new body", 0.3, 0.7)
+        yield from self._checked_well("The new body")
         while self._too_weak() and self.tries < TRIES:
             # (the estimate on cubes was kinder than the real check: ask the engine for that much more)
             self.asked *= max(self.opts["safety"] / self.answer["safety"], 1.0) * 1.05
@@ -400,7 +400,7 @@ class ShapeJob(own.OwnJob):
             try:
                 yield from self._shape()
                 yield from self._make()
-                yield from self._checked(self.new, "The new body, try %d" % self.tries, 0.3, 0.7)
+                yield from self._checked_well("The new body, try %d" % self.tries)
             except SimulationError as exc:  # (it cannot be made stronger: the last one stays, with its verdict)
                 self.found, self.made, self.new, self.answer = kept
                 self.notes.append("A stronger shape could not be found: %s" % exc)
@@ -413,10 +413,24 @@ class ShapeJob(own.OwnJob):
         return (self.opts["goal"] == "light" and safety is not None and safety < self.opts["safety"]
                 and whole is not None and whole > self.opts["safety"])
 
-    def _checked(self, shape, words, start, share):
+    def _checked_well(self, words):
+        """The new body's check; a narrow pass is checked again on a finer mesh."""
+        yield from self._checked(self.new, words, 0.3, 0.4)
+        first = self.answer
+        if self._cancel or not score.near_limit(first, self.opts["safety"], self.opts["movement"]):
+            return
+        size = score.FINER * (first["element"] or first["usual"])
+        yield from self._checked(self.new, words + ", once more with a finer mesh", 0.7, 0.3, size)
+        if self.answer is not None and self.answer["safety"] is not None:
+            self.answer = score.lower_of(first, self.answer)
+        elif not self._cancel:
+            self.answer = dict(first, notes=[score.ONCE] + list(first["notes"]))
+        self.unchecked = ""
+
+    def _checked(self, shape, words, start, share, element_size=0.0):
         """self.answer: the check's numbers, or None (self.unchecked says why)."""
         self.answer, self.unchecked = None, ""
-        self.check = check = checking.Check(shape, self.setup)
+        self.check = check = checking.Check(shape, self.setup, element_size)
         while check.poll() == "running":
             if not self.tell(start + share * check.share, "%s: %s" % (words, check.message)):
                 return

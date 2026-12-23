@@ -135,9 +135,10 @@ def put(study, kind="solid", check=True):
     checked = None
     if kind == "solid" and check and original is not None:
         setup = shape_setup.setup_of(study, [original])
+        size = float((shape_study.found(study).get("new") or {}).get("element") or 0.0)  # (the mesh its numbers come from)
         there = {s.Name for s in sim.studies(doc)}
         try:
-            checked, _notes = shape_study_check.make_study(doc, body, setup, "Check of %s" % body.Label)
+            checked, _notes = shape_study_check.make_study(doc, body, setup, "Check of %s" % body.Label, element_size=size)
         except SimulationError as exc:
             if state != score.UNKNOWN:
                 raise
