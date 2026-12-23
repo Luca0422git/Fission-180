@@ -573,6 +573,32 @@ def describe(pool, name):
     return rec
 
 
+def turned(rec, turn):
+    """The record of an element of a part that was moved as a whole by the Placement `turn`."""
+    import FreeCAD as App
+
+    def at(v):
+        return _vec(turn.multVec(App.Vector(*v)))
+
+    def way(v):
+        return _vec(turn.Rotation.multVec(App.Vector(*v)))
+
+    new = dict(rec)
+    if "c" in rec:
+        new["c"] = at(rec["c"])
+    if "d" in rec:
+        new["d"] = way(rec["d"])
+    if rec.get("n"):
+        new["n"] = [[way(x) if isinstance(x, list) and len(x) == 3 else x for x in n] for n in rec["n"]]
+    if rec.get("o"):
+        new["o"] = [at(o[:3]) + list(o[3:]) for o in rec["o"]]
+    box = rec.get("b")
+    if box:
+        corners = [at((x, y, z)) for x in box[0::3] for y in box[1::3] for z in box[2::3]]
+        new["b"] = [f(c[i] for c in corners) for f in (min, max) for i in range(3)]
+    return new
+
+
 # -- finding again --------------------------------------------------------------------------------
 class Found:
     """What find_again found: `name` ("Edge7") or None, and `why` in words."""

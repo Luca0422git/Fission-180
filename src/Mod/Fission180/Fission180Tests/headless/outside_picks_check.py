@@ -8,7 +8,8 @@ The body ends with a step that keeps no element names (a Press Pull): FreeCAD it
 a pick by its number alone, and a toolpath was silently on another face after the edit.
 
 Also: a Revolve about an upright edge, and what stands on the walls of a Shell that turns from Inside
-to Outside.
+to Outside; a boss's sketch put on
+another face or plane; and that a closed design leaves nothing behind for the next one of its name.
 """
 
 import math
@@ -20,7 +21,18 @@ import traceback
 import FreeCAD as App
 import Part as P
 
-from Fission180Tests.headless.edits_kept_check import UP, X, disc, extrude, face, rect, sketch
+from Fission180Tests.headless.edits_kept_check import (
+    UP,
+    X,
+    circle,
+    disc,
+    extrude,
+    face,
+    fillet,
+    line,
+    rect,
+    sketch,
+)
 
 V = App.Vector
 KINDS = {"Face": "Faces", "Edge": "Edges", "Vertex": "Vertexes"}
@@ -457,6 +469,93 @@ def _turned_over():
     App.closeDocument(b.doc.Name)
 
 
+def _boss_elsewhere():
+    """The sketch of a boss put on another face or plane: its round and the hole in its top go along,
+    the plate's own steps stay. The volumes by formula."""
+    from fission180 import sketch_plane, timeline_ops
+    from Fission180Tests.headless import hard_edits as h
+
+    b = h.build("Boss", [
+        sketch("s1", "XY", [rect("r", 0, 0, 100, 60)]), extrude("e1", "s1", 10, "new_body"),
+        fillet("f0", line(UP, 1, x=0, y=0), 6),
+        sketch("s2", "XY", [disc("boss", 70, 30, 8)], 10, face(UP, z=10)), extrude("e2", "s2", 12),
+        fillet("f1", circle(8, z=22), 1),
+        sketch("s3", "XY", [disc("bore", 70, 32, 3)], 22, face(UP, z=22)),
+        extrude("e3", "s3", 5, "cut", flip=True),
+        sketch("s4", "XY", [disc("hole", 20, 30, 4)], 10, face(UP, z=10)),
+        extrude("e4", "s4", 30, "cut", flip=True), fillet("f2", circle(4, z=10), 1),
+    ])  # fmt: skip
+    drawn, doc = b.objects["s2"], b.doc
+    # what a round of 1 mm takes off a rim: a square less a quarter of a circle, once round (Pappus)
+    corner = 1 - math.pi / 4
+    rim, in_hole = 2 * math.pi * (7 * corner + 1 / 6.0), 2 * math.pi * (5 * corner - 1 / 6.0)
+    plate = 60000 - 36 * (1 - math.pi / 4) * 10 - math.pi * 160 - in_hole
+    whole = plate + math.pi * 64 * 12 - rim - math.pi * 45
+
+    def looks(what, volume, top):
+        shape, said = b.body.Shape, [timeline_ops.problem(o)[1] for o in b.objects.values()]
+        _say(abs(shape.Volume - volume) < 0.01, "a boss %s: its volume" % what, (shape.Volume, volume))
+        _say(abs(shape.BoundBox.ZMax - top) < 1e-6, "...its top", shape.BoundBox.ZMax)
+        _say(not any(said), "...nothing lost", [s for s in said if s])
+
+    looks("on the plate", whole, 22)
+    below = _find(b.objects["f0"].Shape, "Face", _flat((0, 0, -1), z=0.0))
+    sketch_plane.redefine(drawn, (b.objects["f0"], below))
+    looks("below it", whole, 10)
+    _say(abs(b.body.Shape.BoundBox.ZMin + 12) < 1e-6, "...its end", b.body.Shape.BoundBox.ZMin)
+    ground = next(o for o in doc.Objects if getattr(o, "Role", "") == "XY_Plane")
+    sketch_plane.redefine(drawn, (ground, ""))
+    looks("on the ground plane", plate + math.pi * 128 - rim - math.pi * 45, 12)
+    for redo, what, volume, top in ((False, "undone", whole, 10), (True, "redone", None, 12)):
+        h.undo(doc, redo)
+        looks(what, volume or plate + math.pi * 128 - rim - math.pi * 45, top)
+    App.closeDocument(doc.Name)
+
+
+def _closed():
+    """A closed design leaves nothing behind that the next design of the same name would take for its
+    own (2026-12-23: a round of a new design went to the edge the closed one's had been on)."""
+    from fission180 import (
+        carried,
+        lineage,
+        refind,
+        sketch_auto_project,
+        sketch_external,
+        sketch_sides,
+        timeline_ops,
+    )
+    from Fission180Tests.headless import hard_edits as h
+    from Fission180Tests.headless.edits_kept_check import edit_extrude
+
+    b = h.build("Closed", [
+        sketch("s1", "XY", [rect("r", 0, 0, 80, 50)]), extrude("e1", "s1", 12, "new_body"),
+        fillet("f1", line(UP, 1, x=0, y=0), 5),
+        sketch("s2", "XY", [disc("p", 20, 25, 4)], 12, face(UP, z=12)),
+        extrude("e2", "s2", 3, "cut", flip=True), fillet("f2", circle(4, z=9), 1),
+    ])  # fmt: skip
+    edit_extrude("e1", distance=20)(b, None)
+    timeline_ops.recompute(b.doc)
+    timeline_ops.settle(b.doc)
+    name = b.doc.Name
+
+    def kept():
+        found = []
+        for module in (timeline_ops, sketch_auto_project, sketch_external, sketch_sides, carried,
+                       lineage, refind):  # fmt: skip
+            for what, store in vars(module).items():
+                if what.startswith("__") or not isinstance(store, (dict, set)):
+                    continue
+                for key in store:
+                    if key == name or (isinstance(key, tuple) and key[:1] == (name,)):
+                        found.append("%s.%s" % (module.__name__, what))
+                        break
+        return found
+
+    _say(bool(kept()), "a design that is open is remembered")
+    App.closeDocument(name)
+    _say(not kept(), "a design that was closed is not", kept())
+
+
 def main():
     from fission180 import timeline_ops
 
@@ -492,7 +591,7 @@ def main():
             _revolves(older)
         except Exception:
             _say(False, "revolves ran", " | ".join(traceback.format_exc().split("\n")[-9:]))
-    for case in (_shell_turned, _turned_over):
+    for case in (_shell_turned, _turned_over, _boss_elsewhere, _closed):
         try:
             case()
         except Exception:

@@ -429,6 +429,69 @@ def operation_begins(doc):
     _DURING[doc.Name] = (before, set(), set())
 
 
+def moved_along(sketch, turn):
+    """`sketch` was moved to another plane by the Placement `turn`, and what is built on it goes there:
+    what the later steps picked on that is remembered at its new place. Not an element that only
+    another sketch made, nor one between the two: the plate stays when the boss on it goes."""
+    import json
+
+    from . import refind as finder
+
+    doc = sketch.Document
+    along = {o.Name for o in sketch.InListRecursive} | {sketch.Name}
+    whole = {}
+
+    def goes(linked, rec):
+        made = {part.split(".", 1)[0] for name in rec.get("m") or () for part in name.split("|")}
+        if made and made <= {sketch.Name}:
+            return True
+        if linked.Name not in whole:
+            whole[linked.Name] = linked.Name in along and all(
+                o.Name in along for o in linked.OutListRecursive if curves.is_sketch(o)
+            )
+        return whole[linked.Name]
+
+    for name in sorted(along):
+        obj = doc.getObject(name)
+        for memory in (PICKS, curves.MEMORY):
+            if memory not in obj.PropertiesList:
+                continue
+            kept, changed = json.loads(getattr(obj, memory) or "{}"), False
+            for prop, rows in kept.items():
+                for row in rows if prop in obj.PropertiesList else ():
+                    linked = doc.getObject(row[0]) if row[2] else None
+                    if linked is not None and goes(linked, row[2]):
+                        row[2], changed = finder.turned(row[2], turn), True
+            if changed:
+                setattr(obj, memory, json.dumps(kept, sort_keys=True))
+        stands = [o for prop in _link_props(obj) for o, _sub in _picks(obj, prop)]
+        stands = stands or [getattr(obj, "BaseFeature", None)]
+        if all(o is not None and goes(o, {}) for o in stands):
+            _points_along(obj, turn)
+
+
+# (where a step was clicked: the side of a Bend that stays, a hole's spot on a round wall, a
+# construction on a round face, the two edges of a closed corner)
+_CLICKED = ("StationaryPoint", "Last", "Seat", "PickedLines")
+
+
+def _points_along(obj, turn):
+    """The points a step remembers of the part it was picked on, moved with that part."""
+    import json
+
+    from . import surfmod
+
+    for prop in _CLICKED + (("Points",) if "Seat" in obj.PropertiesList else ()):
+        if prop in obj.PropertiesList:
+            now = getattr(obj, prop)
+            one = isinstance(now, App.Vector)
+            setattr(obj, prop, turn.multVec(now) if one else [turn.multVec(p) for p in now])
+    rows = json.loads(getattr(obj, surfmod.MEMORY, "") or "[]")
+    if rows:
+        rows = [[kind, *turn.multVec(App.Vector(*point))] for kind, *point in rows]
+        setattr(obj, surfmod.MEMORY, json.dumps(rows))
+
+
 def placed(obj, prop):
     """The running operation has just found the picks of `prop` itself, by their geometry (a chamfer
     that now stands on a thread, the rim a little narrower): they are not lost for being another."""
@@ -1265,13 +1328,17 @@ class Keeper:
     def slotDeletedDocument(self, doc):
         try:
             self.slotRecomputedDocument(doc)
-            from . import refind as finder
+            from . import refind as finder, sketch_auto_project, timeline_ops
 
             finder.forget(doc.Name)
             lineage.forget(doc.Name)
             sketch_sides.forget(doc.Name)
             _CHOSEN.difference_update([key for key in _CHOSEN if key[0] == doc.Name])
             pattern_copies.forget(doc.Name)
+            # (without a window nothing else does it, and the next design of the same name took over
+            # what the closed one's steps stood on)
+            timeline_ops.forget(doc.Name)
+            sketch_auto_project.forget(doc.Name)
         except Exception:
             pass
 

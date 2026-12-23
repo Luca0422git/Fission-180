@@ -591,7 +591,7 @@ COVER = Part(
 def clamp(p):
     """A shaft clamp: bored, split in two bodies, one half's face pushed, screws through both."""
     w, h, d, r = p["w"], p["h"], p["d"], p["r"]
-    mid = 20
+    mid, low = 20, 0 if "mf" in p.get("off", ()) else -5
     return [
         sketch("s1", "XZ", [rect("base", 0, 0, w, h)]),
         extrude("e1", "s1", d, "new_body", flip=True),
@@ -609,7 +609,7 @@ def clamp(p):
         {"op": "split_on", "id": "x1", "run": _split("x1", "e1", "cutter"), "needs": ["cutter"]},
         {"op": "move_face", "id": "mf", "faces": face(DOWN, z=0), "move": [0, 0, -5]},
         dict(chamfer("c3", line(X, y=0, z=-5), 1), needs=["mf"]),
-        dict(fillet("f2", line(UP, 1, x=0, y=d, z=(mid - 5) / 2.0), 2), needs=["mf"]),
+        fillet("f2", line(UP, 1, x=0, y=d, z=(mid + low) / 2.0), 2),
         {"op": "hole_at", "id": "h1", "face": face(LEFT, x=0), "at": [0, d / 2.0, 6], "depth": 6,
          "diameter": 3},
     ]  # fmt: skip

@@ -260,6 +260,33 @@ def _remember_frames(doc):
     _FRAMES[doc.Name] = found
 
 
+def frames(doc):
+    """How the design's sketches lie on their faces now (goes_along)."""
+    _remember_frames(doc)
+    return dict(_FRAMES[doc.Name])
+
+
+def goes_along(doc, sketch, before, turn):
+    """`sketch` was put on another plane, moved by `turn`, and what is built on it goes there as a
+    whole. What the later steps picked is looked for at its new place (picks.moved_along), and the
+    sketches on its faces lie on them as they did (`before`: frames()): OpenCASCADE turns the axes of
+    some of these faces by a quarter or a half on the way, and the drawing with them. (A box drawn on
+    the wrong plane and put right had its vents beside it and lost its rounds; 2026-12-23.)"""
+    from . import picks
+
+    try:
+        picks.moved_along(sketch, turn)
+        lain = {
+            name: (turn.multiply(lay), offset, (turn.multVec(centre), area))
+            for name, (lay, offset, (centre, area)) in before.items()
+            if name != sketch.Name
+        }
+    except Exception as exc:
+        log("sketch plane: what is built on it is looked for where it was: %s" % exc)
+        lain = {}
+    _compute_there(doc, lain)
+
+
 def _hold_frames(doc):
     """Turn back every sketch that only turned (or slid) in the plane it was in before. True
     when one was."""
@@ -2427,6 +2454,18 @@ def _picks_paused(fn):
     return run
 
 
+@_picks_paused
+def _compute_there(doc, lain, rounds=12):
+    """goes_along: the recompute, with every sketch lying as `lain` says ({name: its frame})."""
+    _FRAMES[doc.Name] = lain  # (what every recompute compares with: settle)
+    recompute_kept(doc)
+    for _round in range(rounds):  # (what stands on a sketch put right is right after it)
+        if not _hold_frames(doc):
+            break
+        recompute_kept(doc)
+    _remember_frames(doc)
+
+
 def recompute_kept(doc):
     """recompute() in a timeline operation and after Undo / Redo: the steps after what changed keep the faces and edges
     they picked that are still there (picks.put_back), round by round (a step put right
@@ -3846,6 +3885,7 @@ def forget(doc_name):
     """A closed document: its remembered references must not apply to the next
     document opened under the same name."""
     _REFS.pop(doc_name, None)
+    _FRAMES.pop(doc_name, None)
     step_makers.forget(doc_name)
     _TRIED.pop(doc_name, None)
 

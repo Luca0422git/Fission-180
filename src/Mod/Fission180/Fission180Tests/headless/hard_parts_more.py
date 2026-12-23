@@ -368,8 +368,130 @@ PLATE = Part(
 )  # fmt: skip
 
 
-PARTS = [DUCT, CASE, TRAY, SPROCKET, WEDGE, FLUSH, PLATE]
+# ---- a base whose steps get other options: the kind of a hole, a taper, "All", the plane it stands on
+def _hole_kind(b, p):
+    from fission180 import hole
+
+    drilled = b.objects["h1"]
+    hole.apply(drilled, dict(hole.read(drilled), **HOLES[p["hole"]]))
+
+
+HOLES = {
+    "simple": {"hole_type": "simple"},
+    "counterbore": {"hole_type": "counterbore", "cbore_diameter": 9, "cbore_depth": 3},
+    "countersink": {"hole_type": "countersink", "csink_diameter": 10, "csink_angle": 90},
+}
+
+
+def base(p):
+    """A base on a plane that can be lifted: a hole, a boss that can taper, a bore in the boss that can go
+    right through, ribs beside it, a groove below, something behind a Press Pull."""
+    z, h, w = p["lift"], p["h"], 90
+    top, up, far = z + h, z + h + 12, w + (0 if "pp" in p.get("off", ()) else 3)
+    return [
+        sketch("s1", "XY", [rect("base", 0, 0, w, 60)], z),
+        extrude("e1", "s1", h, "new_body"),
+        fillet("f0", {"any_of": [line(UP, x=0, y=0), line(UP, x=w, y=0)]}, 6),
+        dict({"op": "hole_at", "id": "h1", "face": face(UP, z=top), "at": [18, 30, top],
+              "extent": "all", "diameter": 5}, **HOLES[p["hole"]]),
+        chamfer("c1", circle(2.5, z=z), 0.5),
+        sketch("s2", "XY", [disc("boss", 58, 30, 11)], top, face(UP, z=top)),
+        extrude("e2", "s2", 12, taper=p["taper"]),
+        fillet("f1", circle(11, z=top), 2),
+        sketch("s3", "XY", [disc("bore", 58, 30, 4)], up, near(face(UP, z=up), 58, 30, up)),
+        extrude("e3", "s3", 60 if p["through"] else 5, "cut", flip=True),
+        chamfer("c2", circle(4, z=up), 0.8),
+        sketch("s4", "XY", [rect("rib", 30, 27, 40, 33)], top, face(UP, z=top)),
+        extrude("e4", "s4", 5),
+        chamfer("c3", line(X, 2, z=top + 5), 0.6),
+        {"op": "press_pull", "id": "pp", "distance": 3, "faces": face(X, x=w)},
+        sketch("s5", "YZ", [disc("eye", 30, z + 6, 2.5)], far, face(X, x=far)),
+        extrude("e5", "s5", 4, "cut", flip=True),
+        chamfer("c4", circle(2.5, x=far), 0.5),
+        sketch("s6", "XY", [rect("groove", 30, 0, 34, 60)], z, face(DOWN, z=z)),
+        extrude("e6", "s6", 2, "cut"),
+        fillet("f2", line(X, y=60, z=top), 1),
+    ]  # fmt: skip
+
+
+def _tapers(b, p):
+    edit_extrude("e2", taper=p["taper"])(b, p)
+
+
+def _through(b, p):
+    edit_extrude("e3", distance=-60.0 if p["through"] else -5.0)(b, p)
+
+
+BASE = Part(
+    "base", base, {"h": 14, "lift": 0, "hole": "simple", "taper": 0, "through": False},
+    {"h": deep("e1", "h"), "hole": of("h1", _hole_kind),
+     "lift": each(lift("s1", "lift"), size("s5", eye_y=lambda p: p["lift"] + 6)),
+     "taper": of("e2", _tapers), "through": of("e3", _through)},
+    [
+        ("counterbore", {"hole": "counterbore"}), ("countersink", {"hole": "countersink"}),
+        ("lifted", {"lift": 25}), ("lowered", {"lift": -4}), ("tapered", {"taper": -8}),
+        ("through", {"through": True}), ("thick", {"h": 35}), ("thin", {"h": 9}),
+        ("lifted_thick", {"lift": 25, "h": 30}), ("tapered_through", {"taper": -5, "through": True}),
+        ("all", {"h": 25, "lift": 10, "hole": "counterbore", "taper": -6, "through": True}),
+        ("sink_no_round", {"hole": "countersink", "off": ("f0",)}), ("no_pull", {"off": ("pp",)}),
+    ],
+)  # fmt: skip
+
+
+# ---- a turned cap that is a part turn sometimes
+def _cap_profile(p):
+    r, h = p["r"], p["h"]
+    return [("low", (5, 0)), ("rim", (r, 0)), ("step", (r, 6)), ("neck", (r - 8, 6)), ("top", (r - 8, h)),
+            ("bore", (5, h))]  # fmt: skip
+
+
+def cap(p):
+    """A cap turned from its half outline, whole or as a part turn: bevels on its rims, holes, a mark, a
+    collar, and a flat filed on."""
+    r, h, a = p["r"], p["h"], p["angle"]
+    return [
+        sketch("s1", "XZ", [poly("half", _cap_profile(p))]),
+        drawn("s1", _cap_profile(p)),
+        {"op": "sf_revolve", "id": "r1", "profile": "s1", "axis": "Z", "type": "angle", "angle": a},
+        chamfer("c1", circle(r, z=0), 1),
+        fillet("f1", circle(r - 8, z=6), 1.5),
+        chamfer("c2", circle(5, z=h), 0.7),
+        sketch("s2", "XY", [disc("hole", 0, r - 3.5, 1.5)], 6, face(UP, z=6)),
+        extrude("e2", "s2", 20, "cut", flip=True),
+        chamfer("c3", circle(1.5, z=6), 0.4),
+        sketch("s3", "XY", [disc("pin", 0, r - 11, 1.2)], h, face(UP, z=h)),
+        extrude("e3", "s3", 3),
+        fillet("f2", circle(1.2, z=h + 3), 0.3),
+        fillet("f3", circle(r - 8, z=h), 0.8),
+        sketch("s4", "XY", [disc("dent", 0, 7, 1)], 0, face(DOWN, z=0)),
+        extrude("e4", "s4", 1.5, "cut"),
+        chamfer("c4", circle(1, z=0), 0.2),
+    ]
+
+
+CAP = Part(
+    "cap", cap, {"r": 24, "h": 16, "angle": 360},
+    {"r": outline("s1", _cap_profile), "h": outline("s1", _cap_profile),
+     "angle": edit("sf_revolve_edit", "r1", angle="angle")},
+    [
+        ("most", {"angle": 300}), ("half", {"angle": 180}), ("third", {"angle": 120}),
+        ("high", {"h": 40}), ("low", {"h": 11}), ("half_high", {"angle": 180, "h": 34}),
+        ("no_bevel", {"off": ("c1",)}), ("most_no_neck", {"angle": 300, "off": ("f1",)}),
+    ],
+)  # fmt: skip
+
+
+PARTS = [DUCT, CASE, TRAY, SPROCKET, WEDGE, FLUSH, PLATE, BASE, CAP]
+# Parts that turn as a whole when their first sketch goes to another origin plane, and to which: every
+# later step stands on the part. (In the others a sketch lies on an origin plane, a pattern runs along
+# an origin axis or a face is moved along one: those stay where they are, as they should.)
+TURNED = {
+    "box": ("XZ",), "heatsink": ("XZ",), "clamp": ("YZ",), "chassis": ("XZ",), "bottle": ("XZ", "YZ"),
+    "vise": ("XZ", "YZ"), "framed": ("XZ", "YZ"), "case": ("XZ",), "tray": ("XZ", "YZ"),
+    "wedge": ("XZ", "YZ"), "plate": ("XZ", "YZ"), "base": ("XZ", "YZ"), "cap": ("YZ",),
+}  # fmt: skip
 QUICK = {
     "duct": ("all",), "case": ("all",), "tray": ("both",), "sprocket": ("all_wide",),
     "wedge": ("both_cut",), "flush": ("all", "no_pads"), "plate": ("two_wide", "whole"),
+    "base": ("all", "lifted"), "cap": ("half_high",),
 }  # fmt: skip

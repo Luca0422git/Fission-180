@@ -3,7 +3,8 @@
 had, and the part is the one built from the start with the new sizes (gaps G-01, G-04). Runs a few of
 the edits of Fission180Tests/headless/hard_edits.py without a window, three FreeCADs side by side:
 sizes and outlines on all the parts; on a few of them steps switched off and on again crosswise,
-steps deleted, and a step put in before others. All of them, and the long random walks, are run by
+steps deleted, a step put in before others, Extrudes made of clicked areas, and the
+first sketch put on another plane. All of them, and the long random walks, are run by
 hand (that file says how). Skipped when FreeCAD is not found (run_tests.sh gives its command in
 FISSION180_FC_CMD)."""
 
@@ -16,12 +17,15 @@ from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MODULE = os.path.dirname(os.path.dirname(HERE))
-ATONCE = 3
-PARTS, EDITS = 24, 66  # (of the first three runs together)
+SHARES = 3
+ATONCE = int(os.environ.get("FISSION180_HARD_ATONCE", SHARES))  # (1 on a machine others work on too)
+PARTS, EDITS = 27, 71  # (of the shares together)
 MORE = [  # (what it runs, its parts and edits)
-    ({"_CROSSED": "1", "": "bracket,duct,flush", "_EDITS": "e1,sf,e2"}, 3, 6),
-    ({"_DELETED": "1", "": "clamp,imported"}, 2, 0),
-    ({"_BETWEEN": "7", "": "chassis,tray"}, 2, 8),
+    ({"_CROSSED": "1", "": "bracket,duct,flush", "_EDITS": "e1,sf,e2"}, 3, 7),
+    ({"_DELETED": "1", "": "clamp,imported"}, 2, 9),
+    ({"_BETWEEN": "7", "": "chassis,tray"}, 2, 4),
+    ({"_AREAS": "1", "": "plate", "_EDITS": "two_wide,both", "_UNDO": "0"}, 1, 2),
+    ({"_TURNED": "1", "": "box,base,cap"}, 3, 4),
 ]
 DONE = r"hard done parts (\d+) edits (\d+)"
 
@@ -40,8 +44,8 @@ class HardEdits(unittest.TestCase):
             "from Fission180Tests.headless import hard_edits as h; h.main()" % MODULE
         )
         given = [
-            {"_QUICK": "1", "_UNDO": "0", "_PART": "%d/%d" % (share, ATONCE)}
-            for share in range(1, ATONCE + 1)
+            {"_QUICK": "1", "_UNDO": "0", "_PART": "%d/%d" % (share, SHARES)}
+            for share in range(1, SHARES + 1)
         ]
 
         def run(env):
@@ -61,7 +65,7 @@ class HardEdits(unittest.TestCase):
             found = re.search(DONE, said)
             self.assertIsNotNone(found, said[-3000:])
             done.append(tuple(int(n) for n in found.groups()))
-        shares, more = done[:ATONCE], done[ATONCE:]
+        shares, more = done[:SHARES], done[SHARES:]
         self.assertEqual((sum(p for p, _e in shares), sum(e for _p, e in shares)), (PARTS, EDITS))
         self.assertEqual(more, [(parts, edits) for _env, parts, edits in MORE])
 

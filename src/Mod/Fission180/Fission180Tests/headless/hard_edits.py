@@ -16,6 +16,7 @@ step holds on to afterwards (gaps G-01, G-04; real FreeCAD, no window).
     FISSION180_HARD_CROSSED=1             only: steps switched on again before what they stand on (crossed)
     FISSION180_HARD_DELETED=1             only: steps deleted instead of switched off (deleted)
     FISSION180_HARD_BETWEEN=7             only: a hole put in between at four places, seed 7 (between)
+    FISSION180_HARD_TURNED=1              only: the first sketch put on another origin plane (turned)
 
 A part is `steps(p)`: its steps for the values `p`, each pick worked out from the values. An edit
 gives some values another size (or draws an outline anew, switches a step off, drags one to
@@ -292,7 +293,9 @@ def look(b):
 
 
 def _same(a, b, scale):
-    if a[:3] != b[:3] or len(a[3]) != len(b[3]):
+    if a[1:3] != b[1:3] or len(a[3]) != len(b[3]):
+        return False
+    if a[0] != b[0] and {a[0], b[0]} != {"Base", "Picks"}:  # (a round made one way or the other)
         return False
     if a[5] != b[5] and len(a[6]) == len(b[6]):
         return all(abs(x - y) <= TOL * scale for x, y in zip(a[6], b[6]))
@@ -774,6 +777,82 @@ def between(part, count, seed, places=4):
         shut(b)
 
 
+def _measures(b):
+    """What does not change when a part is turned as a whole: of each step the volume, of each body the
+    volume, the area, the number of faces and the three main moments of inertia; and what is said. Also
+    where the sketches draw, for when it is back."""
+    from fission180 import bodies as all_bodies
+    from fission180 import timeline_ops
+
+    steps, whole, drawn = {}, {}, {}
+    for key, obj in b.objects.items():
+        if _alive(obj):
+            drawn[key] = _drawn_in(obj) or []
+            shape = getattr(obj, "Shape", None)
+            solid = shape is not None and not shape.isNull() and shape.Solids
+            steps[key] = (timeline_ops.problem(obj), shape.Volume if solid else 0.0)
+    for body in all_bodies.present_bodies(b.doc):
+        solids = body.Shape.Solids if not body.Shape.isNull() else ()
+        if solids:
+            moments = [sum(ms) for ms in zip(*(s.PrincipalProperties["Moments"] for s in solids))]
+            whole[body.Name] = [body.Shape.Volume, body.Shape.Area, float(len(body.Shape.Faces))]
+            whole[body.Name] += sorted(moments)
+    return steps, whole, drawn
+
+
+def turned(part, count, planes):
+    """The first sketch put on another origin plane (Redefine Sketch Plane): the part turns as a whole,
+    and is the same part. Nothing is built fresh here: what has to stay equal needs no other part."""
+    from fission180 import sketch_plane
+
+    def differs(was, now, back):
+        bad = [
+            ("WRONG", key, "the sketch draws at %s instead of %s" % (now[2].get(key), place))
+            for key, place in was[2].items()
+            if back and _elsewhere(now[2].get(key, []), place)
+        ]
+        for key, (said, volume) in was[0].items():
+            says, there = now[0].get(key, (("", "gone"), 0.0))
+            if says != said:
+                bad.append(("LOST", key, "%s: %s" % says))
+            elif abs(there - volume) > 2e-6 * abs(volume) and not any(k == "SHAPE" for k, _s, _t in bad):
+                bad.append(("SHAPE", key, "volume %.3f instead of %.3f" % (there, volume)))
+        for name, numbers in was[1].items():
+            new = now[1].get(name)
+            if new is None or any(abs(x - y) > 2e-5 * abs(x) for x, y in zip(numbers, new)):
+                bad.append(("SHAPE", "", "%s: %s instead of %s" % (name, new, numbers)))
+        return bad
+
+    count.parts += 1
+    print("\nhard part %s" % part.name, flush=True)
+    bench = Bench(part)
+    for plane in planes:
+        bench.start(dict(part.values))
+        count.edits += 1
+        b = bench.b
+        first = next(o for o in b.objects.values() if o.TypeId == "Sketcher::SketchObject")
+        home, was = first.AttachmentSupport[0][0], _measures(b)
+        origin = next(o for o in home.InList if o.TypeId == "App::Origin")
+        other = next(o for o in origin.OutList if getattr(o, "Role", "") == plane + "_Plane")
+        for moment, act in (
+            ("edited", lambda: sketch_plane.redefine(first, (other, ""))),
+            ("undone", lambda: undo(b.doc)),
+            ("redone", lambda: undo(b.doc, True)),
+            ("back", lambda: sketch_plane.redefine(first, (home, ""))),
+        ):
+            since = time.time()
+            try:
+                act()
+                bad = differs(was, _measures(b), moment in ("undone", "back"))
+            except Exception as exc:
+                traceback.print_exc()
+                bad = [("LOST", "", "%s: %s" % (type(exc).__name__, exc))]
+            _say(count, part.name, "on " + plane, moment, bad, since)
+            if bad:
+                break
+    bench.close()
+
+
 def walk(part, count, length, seed):
     """`length` random edits on top of each other, now and then undone, or saved and reopened."""
     rnd = random.Random("%s %s" % (part.name, seed))
@@ -859,6 +938,9 @@ def main():
             deleted(one, count, edits)
         elif os.environ.get("FISSION180_HARD_BETWEEN"):
             between(one, count, os.environ["FISSION180_HARD_BETWEEN"])
+        elif os.environ.get("FISSION180_HARD_TURNED"):
+            if one.name in hard_parts_more.TURNED:
+                turned(one, count, hard_parts_more.TURNED[one.name])
         elif walks:
             length, _colon, seeds = walks.partition(":")
             for seed in (seeds or "1").split("+"):
