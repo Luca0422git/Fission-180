@@ -41,7 +41,7 @@ BUBBLE = 8  # cubes: a closed space in the material smaller than this is filled
 FINE = 2.0**-17  # mm: the free surface's corners lie on multiples of this (keeps the exact cutting's numbers short)
 
 
-def body(grid, density, inside, keep=(), volume=None, smooth=SMOOTH, known=None, faces=None, progress=None):
+def body(grid, density, inside, keep=(), volume=None, smooth=SMOOTH, known=None, faces=None, progress=None, rule=None):
     """(points, triangles, facts): the material of `density` (cubes of `grid`, 0..1, solid from 0.5 on) as one closed
     mesh.
 
@@ -53,10 +53,13 @@ def body(grid, density, inside, keep=(), volume=None, smooth=SMOOTH, known=None,
     known     bool cubes: the ones the density was worked out for (problem.solid); None: at least half in the original
     faces     about how many triangles the free surface may have; None: as many as it needs to be within 0.03 cubes
     progress  progress(fraction, words); it gives False to stop (Stopped is raised)
+    rule      a way of making that must hold for the final surface: rule.apply(depth, grid, pad, held) -> depth. depth:
+              cubes, how deep each cube's middle lies in the material, with `pad` cubes more on every side, already moved
+              for the volume (so the volume is met with the rule in force); held: the kept volumes' share of the same cubes
 
     facts: see `measure`, and: asked (volume), pieces, dropped (mm3 of loose pieces left out), keep_deviation (mm),
     shift (mm: how far the surface was moved for the volume), notes [sentence, ...]."""
-    work = Work(grid, density, inside, keep, smooth, known, faces, progress)
+    work = Work(grid, density, inside, keep, smooth, known, faces, progress, rule)
     return work.run(volume)
 
 
@@ -64,8 +67,9 @@ class Work:
     """One body being made (`body`). After `run`: `free` (points in cubes, triangles) is the free surface before it was
     cut to the original, for voxel_solid's coarser one."""
 
-    def __init__(self, grid, density, inside, keep, smooth, known, faces, progress):
+    def __init__(self, grid, density, inside, keep, smooth, known, faces, progress, rule=None):
         self.grid, self.step = grid, grid.step
+        self.rule = rule
         self.tell = progress
         self.faces = faces
         density = np.asarray(density, dtype=float)
@@ -233,7 +237,7 @@ class Work:
             """The surface moved out by `shift` cubes, and the volume it gives."""
             self.say(min(0.55, 0.3 + 0.03 * len(tried)), "Finding the volume")
             moved = field + (np.maximum(shift, -0.5 * half) if shift < 0 else shift)
-            free = self.surface(np.where((field > 0) & (half < 1.2), np.maximum(moved, 0.4 * field), moved))
+            free = self.surface(self.ruled(np.where((field > 0) & (half < 1.2), np.maximum(moved, 0.4 * field), moved)))
             have = self.volume_of(*free)
             tried.append((shift, have))
             return free, have
@@ -268,6 +272,15 @@ class Work:
             self.notes.append("The body is in %d pieces." % pieces)
         self.say(1.0, "Done")
         return p, t, facts
+
+    def ruled(self, depth):
+        """The field as the way of making allows it."""
+        if self.rule is None:
+            return depth
+        out = np.asarray(self.rule.apply(depth.copy(), self.grid, PAD, np.pad(self.held, PAD)), dtype=float)
+        if out.shape != depth.shape or not np.isfinite(out).all():
+            raise ValueError("The rule gave a field of another size, or one with holes in it.")
+        return out
 
     def one_piece(self, p, t):
         """Without loose pieces: (points, triangles, how many pieces are left, mm3 left out). The biggest piece stays and
