@@ -53,6 +53,27 @@ class Opening(unittest.TestCase):
         e.deleted("B")
         self.assertFalse(e.read("B", False))
 
+    def test_undo_steps_are_never_lost(self):
+        """Switching UndoMode off empties the list: only a design without undo steps is treated so."""
+        from fission180 import doc_opened
+
+        class Doc:
+            Name, UndoMode = "Nowhere", 1
+
+            def __init__(self, steps):
+                self.UndoCount = steps
+                self.seen = []
+
+            def __setattr__(self, name, value):
+                if name == "UndoMode":
+                    self.seen.append(value)
+                object.__setattr__(self, name, value)
+
+        used, empty = Doc(2), Doc(0)
+        doc_opened._run_untracked(used)
+        doc_opened._run_untracked(empty)
+        self.assertEqual((used.seen, empty.seen[:1]), ([], [0]))
+
 
 if __name__ == "__main__":
     unittest.main()
