@@ -89,6 +89,18 @@ def _is_lost(linked, sub):
     return sub.startswith("?") or not curves._exists(linked, curves._element(sub))
 
 
+def _remembered(obj, count):
+    """The records of all its picks as they were before this compute moved any, or None."""
+    from . import picks
+
+    try:
+        rows = json.loads(getattr(obj, picks.PICKS, "") or "{}").get("Base") or []
+    except Exception:
+        return None
+    records = [row[2] for row in rows]
+    return records if len(records) == count and all(records) else None
+
+
 def go_on_without(obj, records):
     """Leave out the picks of `obj` that are gone, when others are there. `records`: what is
     remembered of each pick, in order (picks._records), or None. True when some were left out."""
@@ -106,7 +118,7 @@ def go_on_without(obj, records):
         [curves._element(sub), rec] for sub, gone, rec in zip(subs, lost, records) if gone
     ]
     obj.Base = (linked, kept)
-    _note(obj, rows, len(kept), whole=None if before else records)
+    _note(obj, rows, len(kept), whole=None if before else _remembered(obj, len(subs)))
     log("%s: %s" % (obj.Label, getattr(obj, WARNING)))
     return True
 

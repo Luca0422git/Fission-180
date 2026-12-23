@@ -802,7 +802,8 @@ def _measures(b):
 
 def turned(part, count, planes):
     """The first sketch put on another origin plane (Redefine Sketch Plane): the part turns as a whole,
-    and is the same part. Nothing is built fresh here: what has to stay equal needs no other part."""
+    and is the same part. Nothing is built fresh here: what has to stay equal needs no other part.
+    """
     from fission180 import sketch_plane
 
     def differs(was, now, back):
@@ -815,7 +816,9 @@ def turned(part, count, planes):
             says, there = now[0].get(key, (("", "gone"), 0.0))
             if says != said:
                 bad.append(("LOST", key, "%s: %s" % says))
-            elif abs(there - volume) > 2e-6 * abs(volume) and not any(k == "SHAPE" for k, _s, _t in bad):
+            elif abs(there - volume) > 2e-6 * abs(volume) and not any(
+                k == "SHAPE" for k, _s, _t in bad
+            ):
                 bad.append(("SHAPE", key, "volume %.3f instead of %.3f" % (there, volume)))
         for name, numbers in was[1].items():
             new = now[1].get(name)

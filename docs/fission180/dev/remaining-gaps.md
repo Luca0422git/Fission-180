@@ -123,7 +123,7 @@ What the waves already closed, by area (kept from the survey of 2026-10-14; newe
   older revolve or a pattern from the timeline rolls the design back to it while its dialog
   is open, and forward after OK / Cancel (`edit_rollback.py`; checked by
   `gaps_edit_rollback.py`). What is left of G-07 is the double-click in the 3D view.
-- **reliability** (2026-12-23, track A, `tracks/a.md`): G-01, G-02, G-04 and G-05 tried again with 24 whole
+- **reliability** (2026-12-23, track A, `tracks/a.md`): G-01, G-02, G-04 and G-05 tried again with 27 whole
   parts of 15 to 40 steps, each after every big early edit compared with the same part built fresh
   (`headless/hard_edits.py`, `hard_parts.py`, `hard_parts_more.py`; also `outside_picks_check.py`,
   `sizes_kept_check.py`, `mechanisms_hard_check.py`, `last_step_off_check.py`). G-01, G-02 and G-05 were not

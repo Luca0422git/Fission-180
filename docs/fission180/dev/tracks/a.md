@@ -30,7 +30,7 @@ The silent ones, worst first (each was a wrong part without a word):
    another corner went to a different edge without a word.
 2. **Sizes that jumped to the other side.** A sketch size to an edge of the part (Project) changed sides when
    the part changed a lot, and with a whole face projected, a hole added before it moved the sizes to
-   other edges.
+   other edges. When the projected face lost a corner, the size on one of its edges was gone without a word.
 3. **Joints that jumped.** Round a crank's corners and the joint sat on another circle; a pin in a
    linked design (Insert, linked; then Get Latest) went from the top of its hole to the bottom, 30 mm off,
    and a sketch on it 33 mm off.
@@ -62,6 +62,11 @@ The silent ones, worst first (each was a wrong part without a word):
     afterwards (a sketch 2 mm deep in the wall, a round on the inner corner instead of the outer one).
 15. **An Extrude changed from One Side to Two Sides**: everything on its top went to its bottom, and the
     other way round. A round on the top edge was on the bottom edge, without a word.
+16. **Redefine Sketch Plane of the first sketch**: sketches on the part's faces were turned by 90 or 180 degrees and
+    rounds were lost. Now everything built on that sketch turns with it as one piece. (A step along an
+    origin axis, a pattern along X and a sketch on an origin plane stay where they are: that is what they are for.)
+17. **Undo that was not an undo.** After Ctrl+Z a sketch on the right side of a box could still lie on the left side,
+    100 mm off, and the timeline said all was well.
 
 And the loud ones (a step was red or switched off although its face was there):
 
@@ -82,6 +87,9 @@ And the loud ones (a step was red or switched off although its face was there):
 - **An Extrude whose direction is reversed** turns the sketch on its end over with that face, which mirrors
   the drawing (a hole 25 mm up is 25 mm down). FreeCAD does that and it is a matter of taste what is
   right, so it stays, but the sketch has a yellow note now that says so.
+- **Six rounded corners, the outline drawn with three, then with six again**: the Fillet had three of the six left.
+  It has all six again now, by itself.
+- **A crash** of FreeCAD: a sketch sized from a projected face, when that face got an edge less.
 - **A hang**: Shell of a tapered box with rounded corners never ended; it takes 1.2 s now (its inside is
   80 877.0 mm3; the formula says 80 877.5).
 
@@ -106,6 +114,10 @@ All of these say so in words; none is silent.
 - **An imported STEP file cannot be swapped for a newer one.** Fission 180 has no such command (Derive + Update and
   Insert linked + Get Latest do that for designs, and their steps keep their faces). Nothing to repair,
   but something you may expect.
+- **A round that the geometry kernel cannot make** after a change (a 0.33 mm hole next to a bottle's neck round) goes
+  red and says so. Edit the Fillet and press OK: that tries it in other ways and often works.
+- **A Revolve whose axis ends up at right angles to its sketch** (the sketch moved to another plane, the axis an
+  origin axis) goes red: there is no such shape.
 - FreeCAD's own naming of faces, in its compiled code, still has the faults it had. Everything here works
   around them in Python, so a step made by plain FreeCAD commands outside Fission 180 gets less help.
 
@@ -118,6 +130,8 @@ All of these say so in words; none is silent.
 
 ## Decisions I took without asking
 
+- **Redefine Sketch Plane takes along what is built on the sketch**, and a sketch on a side wall goes along when an
+  Extrude's start moves. FreeCAD left them where they were.
 - **When it is not sure, it asks.** Where two faces fit equally well, the step goes red and says so. The
   program guessed in several of those places before.
 - **Steps you switched off by hand stay off** when another step they came with is switched on again.
