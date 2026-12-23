@@ -8,6 +8,7 @@ import pytest
 
 from fission180.ecad import drc
 from fission180.ecad import model as m
+from fission180.ecad import netlist
 from fission180.ecad.units import nm
 
 THRU = {"kind": "thru", "shape": "circle", "layers": ["*.Cu", "*.Mask"]}
@@ -444,3 +445,36 @@ def test_live_is_quick_on_a_board_of_300_parts():
         live.moved([moved.uid])
         best = min(best, time.perf_counter() - start)
     assert best < 0.05  # (some milliseconds; room for a busy machine)
+
+
+# ------------------------------------------------------------------------------------- against the schematic
+def test_board_and_schematic():
+    r1 = part("r1", 10, 10, pad("a", -1, net="VCC"), pad("b", 1, net="X", number="2"), path="/s1", library="R")
+    r2 = part("r2", 20, 10, pad("c", net="GND"), path="/s2", library="R")
+    twin = part("twin", 30, 10, pad("d", net="GND"))
+    m.set_field(twin, "Reference", "R2")
+    logo = part("logo", 50, 10, board_only=True)
+    lost = part("lost", 60, 10)
+    r1.name = r2.name = "R_0603"
+    made = design(r1, r2, twin, logo, lost)
+    rules = set(drc.PARITY_RULES)
+    assert not drc.check(made, only=rules)  # a board without a schematic is nothing to complain about
+    made.schematic.top.symbols.append(m.SheetSymbol(uid="s1"))
+    said = lambda name, path, **more: netlist.PartInfo(name, footprint="R:R_0603", path=path, paths=[path], **more)
+    nets = netlist.Netlist(
+        parts={"R1": said("R1", "/s1", value="10k"), "R2": said("R2", "/s2", fitted=False), "R3": said("R3", "/box/s3", value="1k")},
+        pads={("R1", "1"): "VCC", ("R1", "2"): "GND", ("R2", "1"): "GND", ("R2", "2"): "GND"})
+    found = drc.check(made, only=rules, nets=nets)
+    assert names(found) == [
+        ("duplicate_footprints", "r2", "twin"), ("extra_footprint", "lost"), ("footprint_symbol_field_mismatch", "r1"),
+        ("footprint_symbol_mismatch", "r2"), ("missing_footprint", "s3"), ("net_conflict", "b"), ("net_conflict", "r2")]
+    assert "Pad 2 of R1 is on X; the schematic says GND." in [one.text for one in found]
+
+
+def test_a_filled_shape_without_a_line_and_a_hole_without_copper():
+    on_edge = m.Graphic("poly", [(nm(98), nm(10)), (nm(99.98), nm(10)), (nm(99.98), nm(11))], 0, layer="F.SilkS", fill="solid", uid="fine")
+    hole = pad("h", w=4, drill=4, number="", mask_margin=nm(0.1), **NPTH)
+    made = design(on_edge, part("p", 50, 50, hole), zone("z", (52.001, 40, 60, 60)))
+    assert names(drc.check(made, only={"silk_edge_clearance", "solder_mask_bridge"})) == []
+    hole.width = hole.height = nm(4.1)  # now there is a ring of copper that solder may join to the pour
+    assert names(drc.check(made, only={"solder_mask_bridge"})) == [("solder_mask_bridge", "h", "z")]
