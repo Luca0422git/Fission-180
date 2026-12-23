@@ -208,6 +208,7 @@ class PlacePanel(QtWidgets.QWidget):
         """The list for what is typed: whole categories closed, a search's finds open."""
         self._late.stop()
         text = self.search.text().strip()
+        self._filled = self._own()
         self.tree.blockSignals(True)
         try:
             self.tree.clear()
@@ -230,6 +231,25 @@ class PlacePanel(QtWidgets.QWidget):
             self.tree.setCurrentItem(first)
         else:
             self._show(None, "" if groups else "Nothing found for %s." % text)
+
+    def _own(self):
+        library = self.page.design.library
+        return [(one.name, id(one)) for one in library.parts + library.symbols]
+
+    def renew(self):
+        """The design's own parts changed (the Library tab, an undo, a part placed): the list has them; what is open and chosen stays."""
+        if self._own() == self._filled or self._late.isActive():
+            return
+        heads = [self.tree.topLevelItem(n) for n in range(self.tree.topLevelItemCount())]
+        shut = {one.text(0).rsplit(" (", 1)[0]: one.isExpanded() for one in heads}
+        chosen, spot = self.part.name if self.part is not None else "", self.tree.verticalScrollBar().value()
+        self.fill()
+        for n in range(self.tree.topLevelItemCount()):
+            one = self.tree.topLevelItem(n)
+            one.setExpanded(shut.get(one.text(0).rsplit(" (", 1)[0], one.isExpanded()))
+        if chosen:
+            self.choose(chosen)
+        self.tree.verticalScrollBar().setValue(spot)
 
     def _show(self, item, words=""):
         part = item.data(0, ROLE) if item is not None else None
