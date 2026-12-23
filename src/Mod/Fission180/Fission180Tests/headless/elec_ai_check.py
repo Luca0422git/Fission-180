@@ -131,6 +131,11 @@ def path(c, folder):
         c.ok(1.5 < data["rest"]["V(LED_A)"] < 2.5 and abs(data["rest"]["I(R1)"] - (5 - data["rest"]["V(LED_A)"]) / 330) < 1e-5, "at rest: %s" % data)
         _text, data = c.call("electronics_simulate", analysis="dc +5V 0 5 0.1", curves=["I(R1)"], points=10)
         c.ok(data["over"] == "+5V, V" and 3 < len(data["curves"]["I(R1)"]["points"]) <= 10, "a supply swept: %s" % data)
+        with electronics.edit(electronics.designs(doc)[0], "Source Setup") as design:  # (as the window's panel keeps it)
+            design.simulation = {"supplies": {"+5V": {"kind": "dc", "v": "3"}}}
+        _text, data = c.call("electronics_simulate")
+        c.ok(data["supplies"] == {"+5V": "DC 3"} and abs(data["rest"]["I(R1)"] - (3 - data["rest"]["V(LED_A)"]) / 330) < 1e-5, "the person's source: %s" % data)
+        doc.undo()
     if "electronics_to_design" in names:
         steps = doc.UndoCount
         _text, data = c.call("electronics_to_design")
@@ -142,6 +147,10 @@ def path(c, folder):
     zips = [n for n in names_ if n.endswith(".zip")]
     c.ok(len(zips) == 1 and len(zipfile.ZipFile(os.path.join(folder, "maker", zips[0])).namelist()) >= 8, "the zip: %s" % zips)
     c.refused("already exist|overwrite", "electronics_export", folder=os.path.join(folder, "maker"))
+    _text, data = c.call("electronics_export", folder=os.path.join(folder, "jlc"), what=["positions", "drawing"], maker="jlcpcb")
+    c.ok(sorted(n.rpartition(".")[2] for n in data["files"]) == ["csv", "pdf"], "two kinds for one maker: %s" % data)
+    with open(os.path.join(folder, "jlc", next(n for n in data["files"] if n.endswith("csv")))) as made:
+        c.ok(made.readline().startswith("Designator,Mid X"), "the maker's own columns")
     if "kicad" in _kinds("electronics_export"):
         _text, data = c.call("electronics_export", folder=os.path.join(folder, "kicad"), what=["kicad"])
         c.ok(sum(n.endswith((".kicad_pro", ".kicad_sch", ".kicad_pcb")) for n in data["files"]) == 3, "a KiCad project: %s" % data)
@@ -198,7 +207,7 @@ def in_3d(c, folder):
     doc.undo()
     c.ok(same(doc) == before, "its undo")
     doc.redo()
-    _text, data = c.call("electronics_board", ops=[{"do": "arrange"}, {"do": "hole", "at": [35, 4], "diameter": 3.2}])
+    _text, data = c.call("electronics_board", ops=[{"do": "arrange"}, {"do": "hole", "at": [45, 9], "diameter": 3.2}])
     c.ok(data["board"]["size"] == [40, 25] and "outside_the_board" not in data, "the sketch's size: %s" % data)
     _text, data = c.call("electronics_to_design")
     case = data["for_a_case"]

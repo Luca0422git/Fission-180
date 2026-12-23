@@ -258,3 +258,23 @@ on none of the test sheets made for them (`bus_entry_needed`, `bus_label_syntax`
 
 Time (one core): netlist 0.28 s and ERC 0.36 s for 15 sheets with 1855 symbols (`jetson-agx-thor-baseboard`), 0.54 s and
 0.62 s for 73 sheets with 2876 symbols (`vme-wren`), 0.01 to 0.03 s for one sheet: it can run after every edit.
+
+## Copper pours (`ecad/pour.py`)
+
+Compared with `tools/fission180/ecad/pour_check.py --drc board...`: KiCad 10 fills a copy anew, we fill the same board,
+and the areas are laid over each other. "off" is the area only one of the two has, leaving out what lies under the net's
+own pads, tracks and vias; "thick" is the part of it that is wider than 0.02 mm (the rest is how round edges are cut into
+straight pieces). Then each pour is measured against everything of another net, and KiCad's DRC looks at our fill.
+
+What is not the same:
+
+| Where | KiCad | Fission 180 | Why |
+| --- | --- | --- | --- |
+| round texts on copper | a free rectangle, as wide as its letters | the same, as wide as our letters (up to 0.15 mm more or less) | our own stroke font |
+| a text cut out of copper ("knockout") | pours over it, and its own DRC then reports it | keeps the clearance | a pour may not touch it |
+| a spoke or strip that is only just wide enough | sometimes kept | sometimes left out (below 0.87 of the smallest width) | a few thousandths of a millimetre decide |
+| hatched pours, a via of the net | a ring and spokes | solid copper round it | connects at least as well |
+| hatched pours, very small slits | kept | closed when smaller than the smallest hole | |
+| texts in outline fonts without the shapes in the file | drawn with the font | our stroke letters | we do not read font files |
+
+Custom rules for clearance, holes, the board's edge, thermal gap, spoke width and "zone_connection" are kept.

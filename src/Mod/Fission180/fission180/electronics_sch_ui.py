@@ -213,10 +213,12 @@ class SchematicPage(EditorPage):
                 did = function(design, *args, **more)
                 self._board_follows(design, did, name, connects or _counts(did))
         except (sch_ops.NotPossible, electronics.ElectronicsError) as exc:
+            self._ready = None
             self.tell(str(exc))
             self.refresh()
             return None
         except Exception as exc:
+            self._ready = None
             warn("%s: %s" % (name, exc))
             self.tell("%s did not work: nothing was changed." % name)
             self.refresh()
@@ -512,6 +514,7 @@ class SchematicPage(EditorPage):
 
     def net(self, bus=False):
         self.canvas.setFocus()
+        self.canvas.choose([])
         return self.canvas.start(tools.WireTool(self, bus))
 
     def join_net(self, points, bus=False, kind=""):
@@ -658,8 +661,10 @@ class SchematicPage(EditorPage):
                 did = function(design, *args, **more)
                 self._board_follows(design, did, name)
         except (sch_ops.NotPossible, electronics.ElectronicsError) as exc:
+            self._ready = None
             return str(exc)
         except Exception as exc:
+            self._ready = None
             warn("%s: %s" % (name, exc))
             return "That did not work: nothing was changed."
         self.refresh()
@@ -1485,6 +1490,27 @@ class SchematicPage(EditorPage):
 
         did = self.do("Approve" if yes else "Disapprove", work)
         self.errors.refresh()
+        return did
+
+    def fix_of(self, one):
+        """(words, what it does) where one click can put a finding right, else None."""
+        if one is None or not one.place:
+            return None
+        file = next((use.file for use in self.nets.uses if one.sheet in (use.path, use.name)), None)
+        if file is None:
+            return None
+        if one.rule == "power_pin_not_driven":
+            return "Add Power Flag", lambda: self._fix("Power Flag", sch_ops.power_flag, one, file)
+        if one.rule == "pin_not_connected" and any(kind == "pin" for kind, _o in sch_ops.attached(self.design, file).get(tuple(one.place), ())):
+            return "Mark as Unused", lambda: self._fix("No Connect", sch_ops.no_connect, one, file)
+        return None
+
+    def _fix(self, name, function, one, file):
+        did = self.do(name, function, one.place[0], one.place[1], file, connects=True)
+        self.check(show=False)
+        if did is not None:
+            self.tell("%s placed. %s" % ({"Power Flag": "A power flag was", "No Connect": "The cross for an unused pin was"}[name],
+                                         "The rules are followed now." if not self.findings else "%d left to look at." % len(self.findings)))
         return did
 
     def show_errors(self):

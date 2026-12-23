@@ -13,6 +13,7 @@ never a row (browser_ui._never_a_row)."""
 from . import browser_core as core
 from . import commands, electronics, ui_icon, warn
 from .compat import QtWidgets
+from .ecad import netlist, textvars
 
 RENAMABLE = ("elec_design",)
 OPENS = {"elec_schematic": "elec_schematic", "elec_sheet": "elec_schematic", "elec_pcb": "elec_pcb"}
@@ -59,9 +60,9 @@ def rows(obj):
 
     sheets = []
     if len(design.schematic.sheets) > 1:
-        sheets = [node("sheet:" + file, _sheet_name(design, file), "elec_schematic", "elec_sheet", sheet=file,
+        sheets = [node("sheet:" + file, name, "elec_schematic", "elec_sheet", sheet=file,
                        tip="Double-click opens this sheet")
-                  for file in design.schematic.sheets]  # fmt: skip
+                  for file, name in _sheets(design).items()]  # fmt: skip
     parts = _parts(design)
     unplaced = [p[0] for p in parts if p[2]]
     tip = "Double-click opens the circuit board"
@@ -86,14 +87,12 @@ def rows(obj):
                       tip="An electronics design: schematic and circuit board, linked")  # fmt: skip
 
 
-def _sheet_name(design, file):
-    if file == design.schematic.root:
-        return "Sheet 1"
-    for sheet in design.schematic.sheets.values():
-        for box in sheet.sheets:
-            if box.file == file and box.name:
-                return box.name
-    return file
+def _sheets(design):
+    """{file: its name}, in the order of the pages."""
+    found = {}
+    for use in netlist.by_page(netlist.uses(design.schematic)):
+        found.setdefault(use.file, textvars.sheet_name(design, use))
+    return {**found, **{file: file for file in design.schematic.sheets if file not in found}}
 
 
 def with_electronics(doc, tree):

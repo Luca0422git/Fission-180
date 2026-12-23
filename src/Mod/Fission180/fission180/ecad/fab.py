@@ -5,7 +5,8 @@ of what it wants uploaded. Before writing, the board is looked at; the Report sa
     report = write_all(design, folder, Options(house="jlcpcb"))
     report.files, report.zip, report.problems, report.notes, report.summary, report.text()
 
-make_all(design, options) gives the texts without writing anything."""
+make_all(design, options) gives the texts without writing anything; save(made, report, folder) writes them. A window that shows
+the files before it writes them does the steps by itself: filled(), make_all(check=False), look_over(), save()."""
 
 import io
 import math
@@ -46,6 +47,7 @@ class Options:
     name: str = ""  # the files' first part; "": the design's name
     fill: bool = True  # areas that are not up to date are filled anew for the files (the design is not changed)
     check: bool = True
+    facts: bool = True  # the summary
     check_seconds: float = 60  # the rule check of a very big board is stopped then, and that is said; 0: never
     date: str = ""  # as in gerber.Options
 
@@ -76,7 +78,7 @@ class Report:
         return "\n".join(out) + "\n"
 
 
-def _with_fill(design, report, fill):
+def filled(design, report, fill=True):
     """The design with its copper areas filled (a copy when they had to be), and what is told about it."""
     stale = [zone for zone in design.board.zones if zone.keepout is None and not (zone.fresh and zone.filled)]
     if not stale:
@@ -98,7 +100,10 @@ def _with_fill(design, report, fill):
     return design
 
 
-def _check(design, report, state, seconds=0, progress=None, cancel=None):
+def look_over(design, report, state=None, seconds=0, progress=None, cancel=None):
+    """What keeps the board from being made goes into the report: no outline, open connections, errors of the rule check
+    (stopped after `seconds`, if any). `state`: an items.Items of the board."""
+    state = state or items.Items(design.board)
     board = design.board
     until = time.monotonic() + seconds if seconds else None
 
@@ -222,10 +227,10 @@ def make_all(design, options=None, progress=None, cancel=None):
         raise ValueError("no such board house: %s (there are: %s)" % (options.house, ", ".join(k for k in HOUSES if k)))
     house = HOUSES[options.house]
     report = Report()
-    design = _with_fill(design, report, options.fill)
-    state = items.Items(design.board)
+    design = filled(design, report, options.fill)
+    state = items.Items(design.board) if options.check or options.facts else None
     if options.check:
-        _check(design, report, state, options.check_seconds, progress, cancel)
+        look_over(design, report, state, options.check_seconds, progress, cancel)
     name = options.name or design.name
     made = {}
     asked = set(options.parts)
@@ -250,7 +255,8 @@ def make_all(design, options=None, progress=None, cancel=None):
         opts = options.positions or positions.Options(preset=house.positions)
         made.update(positions.files(design, opts, name))
         _tell_preset(report, positions.PRESETS[opts.preset], "position file")
-    report.summary = summary(design, state)
+    if options.facts:
+        report.summary = summary(design, state)
     report.upload = upload
     return made, report
 
@@ -285,23 +291,56 @@ def zipped(made, names):
             info = zipfile.ZipInfo(name, (2026, 1, 1, 0, 0, 0))
             info.compress_type = zipfile.ZIP_DEFLATED
             info.external_attr = 0o644 << 16
-            pack.writestr(info, made[name].encode("utf-8"))
+            pack.writestr(info, _bytes(made[name]))
     return out.getvalue()
+
+
+def _bytes(content):
+    return content if isinstance(content, bytes) else content.encode("utf-8")
+
+
+def _older(folder, base, names):
+    """What an earlier export of this board left in the folder and this one does not replace."""
+    try:
+        there = os.listdir(folder)
+    except OSError:
+        return []
+    known = ("gbr", "gbrjob", "drl", "gtl", "gbl", "gto", "gbo", "gtp", "gbp", "gts", "gbs", "gm1", "gta", "gba")
+    ours = lambda end: end in known or (end[:1] == "g" and end[1:].isdigit())  # noqa: E731
+    return sorted(one for one in there if one.startswith(base + "-") and ours(one.rpartition(".")[2]) and one not in names)
+
+
+def save(made, report, folder, name, together=False, upload=True):
+    """Writes the files of make_all() into `folder` (made when it is not there) and tells the report. `name`: the files'
+    first part. `upload`: the zip of what a board house wants uploaded, too; `together`: nothing but one zip with every file.
+    Raises OSError as open() does."""
+    base = gerber.safe_name(name)
+    os.makedirs(folder, exist_ok=True)
+    report.folder, report.files, out = str(folder), [], {}
+    if together:
+        report.zip = "%s-fabrication.zip" % base
+        out[report.zip] = zipped(made, made)
+    else:
+        out.update((one, _bytes(content)) for one, content in made.items())
+        report.zip = ""
+        if upload and report.upload:
+            report.zip = "%s-gerbers.zip" % base
+            out[report.zip] = zipped(made, report.upload)
+        left = _older(folder, base, out)
+        if left:
+            report.notes.append(
+                "Still in the folder, from an earlier export and not of the board as it is now: %s%s."
+                % (", ".join(left[:6]), " and %d more" % (len(left) - 6) if len(left) > 6 else "")
+            )
+    for one, content in out.items():
+        with open(os.path.join(folder, one), "wb") as file:
+            file.write(content)
+        report.files.append(one)
+    return report
 
 
 def write_all(design, folder, options=None, progress=None, cancel=None):
     """Writes the files into `folder` (made when it is not there) and returns the Report. Raises OSError as open() does."""
     options = options or Options()
     made, report = make_all(design, options, progress, cancel)
-    os.makedirs(folder, exist_ok=True)
-    report.folder = str(folder)
-    for name, text in made.items():
-        with open(os.path.join(folder, name), "w", encoding="utf-8", newline="") as out:
-            out.write(text)
-        report.files.append(name)
-    if "zip" in options.parts and report.upload:
-        report.zip = "%s-gerbers.zip" % gerber.safe_name(options.name or design.name)
-        with open(os.path.join(folder, report.zip), "wb") as out:
-            out.write(zipped(made, report.upload))
-        report.files.append(report.zip)
-    return report
+    return save(made, report, folder, options.name or design.name, upload="zip" in options.parts)

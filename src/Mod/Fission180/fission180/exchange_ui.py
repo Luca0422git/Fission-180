@@ -20,10 +20,10 @@ PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180"
 OPEN_FILTER = (
     "Designs, CAD and mesh files (*.FCStd *.fcstd *.step *.stp *.STEP *.STP *.iges *.igs *.IGES "
     "*.IGS *.sat *.SAT *.stl *.STL *.obj *.OBJ *.3mf *.3MF *.ply *.PLY *.fbx *.FBX *.usdz *.USDZ *.usda "
-    "*.USDA *.usdc *.USDC *.usd *.USD);;Designs (*.FCStd *.fcstd);;STEP files (*.step "
+    "*.USDA *.usdc *.USDC *.usd *.USD *.kicad_pro *.kicad_sch *.kicad_pcb *.pro *.sch *.brd);;Designs (*.FCStd *.fcstd);;STEP files (*.step "
     "*.stp *.STEP *.STP);;IGES files (*.iges *.igs *.IGES *.IGS);;SAT files (*.sat *.SAT);;Mesh "
     "files (*.stl *.STL *.obj *.OBJ *.3mf *.3MF *.ply *.PLY *.fbx *.FBX *.usdz *.USDZ *.usda *.USDA *.usdc "
-    "*.USDC *.usd *.USD);;All files (*)"
+    "*.USDC *.usd *.USD);;KiCad and EAGLE designs (*.kicad_pro *.kicad_sch *.kicad_pcb *.pro *.sch *.brd);;All files (*)"
 )
 
 
@@ -87,7 +87,7 @@ def pick_open_file():
 
 
 def open_file(path):
-    """Open a design, or a STEP / IGES file as a new design with its components, or an STL /
+    """Open a design, or a STEP / IGES file as a new design with its components, or a KiCad / EAGLE design, or an STL /
     OBJ / 3MF file as a new design holding it as a mesh body (Fusion uploads such a file and
     opens it as a design). Returns the document."""
     kind = core.file_kind(path)
@@ -97,6 +97,13 @@ def open_file(path):
         return versions_ui.open_design(path)  # an open one comes to the front
     if kind == "mesh":
         return _open_mesh(path)
+    if kind == "electronics":
+        from . import electronics_files
+
+        try:
+            return electronics_files.open_file(path)
+        except electronics_files.FileError as exc:
+            raise core.ExchangeError(str(exc))
     from . import step_import
 
     name = core.base_name(path)
@@ -217,7 +224,7 @@ class OpenCommand:
         return {
             "MenuText": "Open",
             "ToolTip": "Open a design, a STEP / IGES / SAT file as a new design with its components, "
-            "or an STL / OBJ / 3MF / PLY / FBX / USD file as a new design with a mesh body",
+            "an STL / OBJ / 3MF / PLY / FBX / USD file as a new design with a mesh body, or a KiCad or EAGLE design",
             "Pixmap": ui_icon_path("qa_open"),
         }
 

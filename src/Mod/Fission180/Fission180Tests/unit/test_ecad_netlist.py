@@ -235,6 +235,39 @@ def test_a_bus_through_two_sheets(one, nets_one, two, nets_two, name, found):
     assert top.nets() == found
 
 
+def test_a_bus_names_its_nets_before_the_labels_on_the_wires():
+    """(cynthion: the sheet that holds the wires' labels is not the one whose bus names the nets.)"""
+    top = Page(None)
+    a, b = top.inside("A", "a", 10, [("P{X}", 12)]), top.inside("B", "b", 40, [("P{X}", 42)])
+    top.wire((10, 12), (5, 12), (5, 42), (10, 42), bus=True)
+    a.wire((0, 0), (10, 0), bus=True), a.label("P{X}", 0, 0, "sheet")
+    c = a.inside("C", "c", 0, [("Q{X}", 0)])
+    for page, bus, net, name in ((b, "P{X}", "P.X", "R1"), (c, "Q{X}", "Q.X", "R2")):
+        page.wire((10, 60), (60, 60), bus=True), page.label(bus, 10, 60, "sheet"), page.entry(98, 15)
+        page.wire((60, 60), (60, 15), (98, 15), bus=True), page.wire((100, 17), (100, 20))
+        page.r(name, "l:" + net, x=100)
+    assert top.nets() == {"/A/P.X": "R1.2 R2.2"}
+
+
+def test_a_hidden_supply_pin_is_weaker_than_a_supply_symbol():
+    """(glasgow: AVDD is a hidden pin, VDDA the symbol.)"""
+    for name, want in (("GND", "ZZ"), ("LOC", "HP")):
+        page = Page(None)
+        page.part("IC", "U1", 0, 0), page.part(name, "#PWR1", 0, -3, value="ZZ")
+        assert list(page.nets(all=True)).count(want) == 1
+
+
+def test_a_net_is_called_after_the_pin_not_after_the_function_it_was_given():
+    """(glasgow: Net-(U5-~{FLT}), though the pin does PGTH.)"""
+    page = Page(None)
+    page.all.symbols["T:ALT"] = symbol("ALT", "U", [("4", "FLT", "output", 0, 3)])
+    page.all.symbols["T:ALT"].pins[0].alternates.append(("PGTH", "input", "line"))
+    page.part("ALT", "U1", 0, 0), page.part("R", "R1", 0, -6)
+    page.sheet.symbols[0].alternates["4"] = "PGTH"
+    (pins,) = (pins for name, pins in netlist.build(page.all).nets.items() if name == "Net-(U1-FLT)")
+    assert ("U1", "4", "input", "PGTH") in [tuple(pin) for pin in pins]
+
+
 def test_classes_from_the_sheet_and_lookups():
     page = Page(None)
     page.r("R1", "l:FAST", x=10)

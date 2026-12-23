@@ -267,7 +267,7 @@ Fission 180 offers 266 tools to AI apps (through MCP, the built-in chat panel an
 | [`electronics_schematic`](fission180://docs/reference/electronics_schematic.md) | Schematic | Electronics | ELECTRONICS > SCHEMATIC | changes the design (one undo step) | an open design |
 | [`electronics_board`](fission180://docs/reference/electronics_board.md) | 2D PCB | Electronics | ELECTRONICS > 2D PCB | changes the design (one undo step) | an open design |
 | [`electronics_check`](fission180://docs/reference/electronics_check.md) | ERC and DRC | Electronics | ELECTRONICS > VALIDATE > ERC, RULES > DRC | read-only | an open design |
-| [`electronics_simulate`](fission180://docs/reference/electronics_simulate.md) | Simulate Circuit | Electronics | ELECTRONICS > SIMULATION > Simulate | read-only | an open design |
+| [`electronics_simulate`](fission180://docs/reference/electronics_simulate.md) | Simulate Circuit | Electronics | ELECTRONICS > SIMULATE > Simulate | read-only | an open design |
 | [`electronics_picture`](fission180://docs/reference/electronics_picture.md) | Look at Schematic or Board | Electronics | ELECTRONICS > SCHEMATIC / 2D PCB | writes files | an open design |
 | [`electronics_to_design`](fission180://docs/reference/electronics_to_design.md) | 3D PCB | Electronics | ELECTRONICS > 3D PCB | changes the design (one undo step) | an open design |
 | [`electronics_export`](fission180://docs/reference/electronics_export.md) | Manufacturing Files | Electronics | ELECTRONICS > MANUFACTURING > Export | writes files | an open design |
@@ -604,7 +604,7 @@ Fission 180 offers 266 tools to AI apps (through MCP, the built-in chat panel an
 - [`electronics_simulate`](fission180://docs/reference/electronics_simulate.md): Calculate what the drawn circuit does (SPICE), before a board is made: voltages of all nets against GND and the parts' currents.
 - [`electronics_picture`](fission180://docs/reference/electronics_picture.md): A picture of the schematic or the board, to see your own work: after every arrange and before every export.
 - [`electronics_to_design`](fission180://docs/reference/electronics_to_design.md): Put the board with its parts into the 3D design as a component (outline, holes, thickness, a 3D model for each part), to measure it, joint it and build its case round it: then move_copy, joint, shell and the other tools take it like any component.
-- [`electronics_export`](fission180://docs/reference/electronics_export.md): Write an electronics design's files into a folder: gerber (the copper, mask, silkscreen and outline layers with the drill files: what a board maker needs; zip true packs them into the one file most makers take), bom (the parts list, CSV), positions (where a machine puts the parts, CSV), kicad (the whole project as KiCad files).
+- [`electronics_export`](fission180://docs/reference/electronics_export.md): Write an electronics design's files into a folder: gerber (the copper, mask, silkscreen and outline layers with the drill files: what a board maker needs; zip true packs them into the one file most makers take), bom (the parts list, CSV), positions (where a machine puts the parts, CSV), drawing (both sides in real size, PDF, to print and lay the parts on), kicad (the whole project as KiCad files).
 
 ## Rebuild with a timeline
 
