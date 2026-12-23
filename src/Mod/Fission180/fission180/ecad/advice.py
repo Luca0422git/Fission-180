@@ -27,7 +27,7 @@ ADVICE = {
     "hier_label_mismatch": "The pin on the sheet's box and the label on the sheet need the same name.",
     "no_connect_connected": "The pin is marked as open but has a wire: take one of the two away.",
     "no_connect_dangling": "The mark is on no pin: delete it.",
-    "line_on_pin": "The wire runs over a pin without joining it: end the wire there, or lead it round.",
+    "line_on_pin": "A drawn line connects nothing: draw a wire (Net) in its place.",
     "pin_on_wire": "The pin lies on a wire without joining it: end the wire there, or move the part.",
     # -- the board
     "unconnected_items": "Route a track between the two, or pour copper of this net over both.",
