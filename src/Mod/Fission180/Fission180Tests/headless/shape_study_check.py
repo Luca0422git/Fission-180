@@ -12,7 +12,7 @@ import os
 import time
 import traceback
 
-from .sim_benchmarks import faces, make_body, one_face
+from .sim_benchmarks import make_body, one_face
 
 CHECKS = []
 

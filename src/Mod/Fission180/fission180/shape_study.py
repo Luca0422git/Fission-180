@@ -198,7 +198,7 @@ def browser_rows(study):
     lost = {i.Name for i in _sim().lost_items(study)}
     name = study.Name
     rows = [setup_core._item_node(name, browser._item_row(i, lost, units)) for i in regions(study)]
-    words = score.words(criteria(study), lambda kg: setup_core.format_quantity(kg, "mass", 3, units.get("mass")),
+    words = score.words(criteria(study), lambda kg: score.weight_text(kg, units.get("mass") == "lb"),
                         lambda mm: setup_core.format_quantity(mm, "length", 3, units.get("length")))
     node = setup_core.bcore._node
     return [
