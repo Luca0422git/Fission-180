@@ -144,10 +144,13 @@ def no_rigid(kind):
     return ""
 
 
-def no_contact_choice(kind):
-    """Why the type of a contact does not matter in a study type ("" when it does)."""
+def contact_note(kind):
+    """What a contact type means in a study of this type, "" when nothing special."""
     if kind == "thermal":
-        return "Parts that touch pass heat freely in a Thermal study, whatever their contact is."
+        return (
+            "In a Thermal study parts that touch pass heat freely, whatever their contact type; "
+            "only No Contact stops it."
+        )
     return ""
 
 

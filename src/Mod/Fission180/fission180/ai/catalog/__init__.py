@@ -510,7 +510,7 @@ CHEAPEST_HELP = (
 )
 WORKSPACES_HELP = (
     "Workspaces, as in Fusion: DESIGN (the SOLID, SURFACE, MESH, SHEET METAL, PLASTIC and "
-    "UTILITIES tabs), SIMULATION (Static Stress: create_study, add_constraint, add_load, "
+    "UTILITIES tabs), SIMULATION (stress, vibration, buckling and heat: create_study, add_constraint, add_load, "
     "solve_study, study_results), MANUFACTURE (milling: cam_setup, cam_operation, "
     "cam_generate, cam_post), ANIMATION (anim_storyboard, anim_explode, anim_publish_video) and "
     "DRAWING (create_drawing, add_drawing_view, add_drawing_dimension, export_drawing). Every "
@@ -747,7 +747,7 @@ ESSENTIALS = (
     + " "
     + CHEAPEST_HELP
     + " Finding tools: Fission 180 has over 200 (sketch, solid, surface, mesh, sheet metal, "
-    "plastic, assembly and joints, parameters, drawings, stress simulation, milling, "
+    "plastic, assembly and joints, parameters, drawings, simulation (stress, heat), milling, "
     "animation, import and export): list_tools with goal in plain words, or search them by "
     "Fusion's command name. The list's texts are short: get_help with a tool's name as topic "
     "has its every rule, argument and examples. Every tool works from any workspace; "

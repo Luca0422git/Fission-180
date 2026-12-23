@@ -399,25 +399,26 @@ BRIEF = {
     "sheet.",
     "export_drawing": "Export a drawing: pdf, dxf, dwg or csv (a table).",
     # -- simulate -----------------------------------------------------------------------------
-    "create_study": "Make a Static Stress study: then add_constraint (where it is held), "
-    "add_load, solve_study, study_results. Linear elastic only.",
+    "create_study": "Make a study: static_stress, modal (frequencies), buckling, thermal or "
+    "thermal_stress; then add_constraint (where it is held), add_load, solve_study, study_results.",
     "add_constraint": "Hold part of the model in a study: fixed, pin (round faces), "
     "frictionless, displacement, remote. The part must not be free to move or spin.",
     "add_load": "Push on part of the model: force (N), pressure (MPa), moment (N mm), bearing "
     "(N, round faces), remote_force (N at point), remote_moment, hydrostatic. Several picks "
-    "share a force unless per_entity.",
+    "share a force unless per_entity. Heat: applied_temperature, heat_source (W), convection, "
+    "radiation, internal_heat.",
     "local_mesh_control": "Finer mesh on picked faces, edges or bodies of a study.",
     "set_study_material": "Choose a body's material in one study only: steel, stainless, "
     "aluminium_6061, abs, pla, petg... or same_as_model.",
     "study_settings": "Read or change a study's settings: mesh size, gravity, contacts, "
-    "safety basis, adaptive refinement.",
+    "safety basis, adaptive refinement, number of modes.",
     "load_case": "Load cases of a study: list, new, clone, rename, delete, activate.",
     "precheck_study": "Check a study before solving: ready, caution or cannot solve, and what "
     "to fix.",
     "solve_study": "Solve a study on this computer: seconds for a simple part, minutes for "
     "thousands of faces (study_mesh tells the size first).",
     "study_results": "A solved study's numbers: lowest safety factor, largest stress and "
-    "displacement with where, reactions, and the verdict.",
+    "displacement with where, reactions; frequencies, load factors or temperatures; the verdict.",
     "delete_study": "Delete a study with everything in it.",
     "study_probe": "Results at points, on picks or on a section plane of a solved study.",
     "study_report": "Write a solved study's report as an HTML file.",

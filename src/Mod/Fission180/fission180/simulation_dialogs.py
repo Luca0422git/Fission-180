@@ -690,9 +690,8 @@ class SettingsForm(QtWidgets.QTabWidget):
         index = kind.findData(self.base.get("contacts", "bonded"))
         kind.setCurrentIndex(max(index, 0))
         self.contact_kind = kind
-        if rules.no_contact_choice(self.kind):
-            kind.setEnabled(False)
-            kind.setToolTip(rules.no_contact_choice(self.kind))
+        if rules.contact_note(self.kind):
+            kind.setToolTip(rules.contact_note(self.kind))
         form.addRow("Automatic Contacts", kind)
         self.tolerance = LengthSpin(
             "Fission180SimContactTolerance",

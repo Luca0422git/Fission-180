@@ -91,6 +91,31 @@ SIM_READY = SIM_HELD + [
     )
 ]
 SIM_SOLVED = SIM_READY + [call("solve_study")]
+# ... and the plate as a Thermal study (hot at one end, air over its top) and a Modal one
+SIM_WARM = PLATE + [
+    call("create_study", type="thermal"),
+    call(
+        "add_load",
+        kind="applied_temperature",
+        on=[{"face": {"normal": [-1, 0, 0], "count": 1}}],
+        options={"temperature": 80},
+    ),
+]
+SIM_WARM_SOLVED = SIM_WARM + [
+    call(
+        "add_load",
+        kind="convection",
+        on=[{"face": {"normal": [0, 0, 1], "count": 1}}],
+        options={"film": 25, "ambient": 20},
+    ),
+    call("solve_study"),
+]
+SIM_HUM_SOLVED = PLATE + [
+    call("create_study", type="modal"),
+    call("add_constraint", kind="fixed", on=[{"face": {"normal": [-1, 0, 0], "count": 1}}]),
+    call("study_settings", modes=3),
+    call("solve_study"),
+]
 
 # --- SHEET METAL, PLASTIC, SURFACE > MODIFY: the parts of their golden models -------------------
 TOP_Z_MIN = {"type": "plane", "normal": [0, 0, 1], "at": {"axis": "z", "value": "min"}, "count": 1}
@@ -284,6 +309,9 @@ SETUPS = {
     "grouped": PLATE_HOLE + [call("fillet", edges=TOP4, radius=2)],
     # --- sim-core (beta 3)
     "sim_study": SIM_STUDY,
+    "sim_warm": SIM_WARM,
+    "sim_warm_solved": SIM_WARM_SOLVED,
+    "sim_hum_solved": SIM_HUM_SOLVED,
     "sim_held": SIM_HELD,
     "sim_ready": SIM_READY,
     "sim_solved": SIM_SOLVED,
@@ -1220,6 +1248,12 @@ EXAMPLES = [
     # --- sim-core (beta 3): Static Stress simulation --------------------------------------------
     {"tool": "create_study", "setup": "plate", "args": {}, "note": "a study of the plate"},
     {
+        "tool": "create_study",
+        "setup": "plate",
+        "args": {"type": "modal", "label": "Hum"},
+        "note": "at which frequencies the plate vibrates",
+    },
+    {
         "tool": "add_constraint",
         "setup": "sim_study",
         "args": {"kind": "fixed", "on": [{"face": {"normal": [-1, 0, 0], "count": 1}}]},
@@ -1236,6 +1270,16 @@ EXAMPLES = [
             "vector": [0, 0, -1],
         },
         "note": "2 kN down on its right end",
+    },
+    {
+        "tool": "add_load",
+        "setup": "sim_warm",
+        "args": {
+            "kind": "convection",
+            "on": [{"face": {"normal": [0, 0, 1], "count": 1}}],
+            "options": {"film": 25, "ambient": 20},
+        },
+        "note": "room air over the top of a plate that is hot at one end (a Thermal study)",
     },
     {
         "tool": "local_mesh_control",
@@ -1268,6 +1312,18 @@ EXAMPLES = [
         "setup": "sim_solved",
         "args": {"results": ["safety", "von_mises", "displacement"], "target": 2},
         "note": "three results and the verdict",
+    },
+    {
+        "tool": "study_results",
+        "setup": "sim_hum_solved",
+        "args": {},
+        "note": "the modes of a Modal Frequencies study",
+    },
+    {
+        "tool": "study_results",
+        "setup": "sim_warm_solved",
+        "args": {"results": ["temperature", "heat_flux"]},
+        "note": "the temperatures of a Thermal study, and where the heat goes",
     },
     {
         "tool": "delete_study",
