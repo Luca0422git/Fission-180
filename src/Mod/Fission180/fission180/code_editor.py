@@ -6,7 +6,7 @@ word at the keyboard does (code_help.py). Qt only."""
 import html
 import re
 
-from . import code_help, code_words, theme
+from . import code_help, code_words, screens, theme
 from .compat import QtCore, QtGui, QtWidgets
 
 # back, plain: the box and what has no colour of its own; gutter, lines: the line numbers; here, wrong: the line the
@@ -164,7 +164,8 @@ class Fitting(QtWidgets.QListWidget):
         box = self.editor.cursorRect()
         view = self.editor.viewport()
         at = view.mapToGlobal(box.bottomLeft() + QtCore.QPoint(0, 3))
-        screen = self.editor.screen().availableGeometry() if self.editor.screen() is not None else None
+        screen = screens.of(self.editor)  # (never editor.screen(): Python's collector could delete it, screens.py)
+        screen = screen.availableGeometry() if screen is not None else None
         if screen is not None:
             if at.y() + high > screen.bottom():
                 at.setY(view.mapToGlobal(box.topLeft()).y() - high - 3)
