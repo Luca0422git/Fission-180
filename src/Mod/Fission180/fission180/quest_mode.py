@@ -112,6 +112,7 @@ Never lets an exception out of a timer or handler: one report line, Fission goes
 """
 
 import os
+import sys
 import time
 
 from . import log, warn
@@ -1213,9 +1214,8 @@ def _keep_work_and_close(why):
 def _still_working():
     """A long piece of work is going on (a lattice, a mesh step): it is stopped, and no design closes
     before it has ended (FreeCAD crashed: the design went while it was being worked out)."""
-    from . import progress_window
-
-    if not progress_window.working():
+    progress_window = sys.modules.get(__package__ + ".progress_window")  # (never opened: nothing goes on)
+    if progress_window is None or not progress_window.working():
         return False
     progress_window.stop_all()
     return True
