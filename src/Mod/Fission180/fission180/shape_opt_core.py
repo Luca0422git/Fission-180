@@ -19,12 +19,13 @@ Everything on the way from the numbers to the part (Chain) has its exact derivat
 differences.
 """
 
+import copy
 import math
 
 import numpy as np
 
 from . import voxel_fem_core as fem
-from .voxel_core import LIGHT, STIFF, Options, Result, Stopped, VoxelError
+from .voxel_core import LIGHT, STIFF, Case, Grid, Options, Problem, Result, Stopped, VoxelError
 
 try:
     import scipy.fft
@@ -47,9 +48,11 @@ class Tuning:
         self.erode = 0.2  # the judged part is cut at 0.5 + this; 0 = the part itself
         self.sharp = (1.0, 1.0, 2.0, 4.0, 8.0, 16.0, 32.0)  # steepness, one stage after the other; 0 = no step at all
         self.stage = 10  # rounds in each stage at most (Options.rounds shares them out evenly)
-        self.settled = 0.01  # a stage ends when nothing changed more than this
+        self.settled = 0.002  # a stage ends when the goal changed less than this part of itself twice in a row
         self.move = 0.2  # the most a number changes in one round
-        self.tolerance = 1e-4
+        self.tolerance = 1e-3  # of the forces left over in each round (the last look is finer)
+        self.big = 20000  # more cells than this start on a grid of cubes twice as big
+        self.refine = (4.0, 8.0, 16.0, 32.0)  # and then go on with this steepness
         self.join = True  # kept areas nothing is attached to get a rib
         self.start = None  # cells to start from
         for name, value in changes.items():
@@ -90,6 +93,11 @@ class Blur:
         return self._spread(g * self.cells / self.weight) * self.cells
 
 
+def _middle(grid, cells):
+    where = np.array(np.nonzero(cells))
+    return grid.origin + grid.step * (where.min(axis=1) + where.max(axis=1) + 1) / 2
+
+
 class Mirrors:
     """The same number on both sides of up to three planes, exactly. A cell whose image is no design cell is on
     its own."""
@@ -100,7 +108,7 @@ class Mirrors:
             return
         where = np.array(np.nonzero(cells))
         if planes is None:
-            planes = grid.origin + grid.step * (where.min(axis=1) + where.max(axis=1) + 1) / 2
+            planes = _middle(grid, cells)
         flat = np.ravel_multi_index(tuple(where), grid.shape)
         lowest = flat.copy()
         size = np.array(grid.shape)[:, None]
@@ -169,15 +177,21 @@ class Chain:
     def __init__(self, design, keep, mirrors, blur, make):
         self.design, self.keep, self.mirrors, self.blur, self.make = design, keep, mirrors, blur, make
 
+    def even(self, x):
+        """The same on both sides of the planes, and all along the way a part is cut through."""
+        x = self.mirrors.even(x)
+        return self.make.even(x) if hasattr(self.make, "even") else x
+
     def blurred(self, x):
-        return self.blur.forward(np.where(self.keep, 1.0, self.mirrors.even(x)))
+        return self.blur.forward(np.where(self.keep, 1.0, self.even(x)))
 
     def part(self, blurred, at=0.5, sharp=1.0):
         return Part(self, blurred, at, sharp)
 
     def back(self, g):
         """From d/d blurred to d/d numbers."""
-        return self.mirrors.even(np.where(self.design, self.blur.back(g), 0.0))
+        g = np.where(self.design, self.blur.back(g), 0.0)
+        return self.mirrors.even(self.make.even(g) if hasattr(self.make, "even") else g)
 
 
 # ------------------------------------------------------------------ the load cases
@@ -528,7 +542,79 @@ def _tell(progress, fraction, words, density):
         raise Stopped()
 
 
+def _halved(problem):
+    """The same on cubes twice as big; only a place to start from: a big cell counts as soon as one of its eight does."""
+    grid = problem.grid
+    big = Grid(grid.origin, 2 * grid.step, tuple(-(-n // 2) for n in grid.shape))
+
+    def some(cells):
+        full = np.zeros(tuple(2 * n for n in big.shape), bool)
+        full[tuple(slice(0, n) for n in cells.shape)] = cells
+        x, y, z = big.shape
+        return full.reshape(x, 2, y, 2, z, 2).any(axis=(1, 3, 5))
+
+    def ends(nodes, *more):
+        """Each node's place on the big grid: itself or, in between, all it lies between, with its part of each."""
+        at = np.array(np.unravel_index(nodes, grid.node_shape))
+        out, share = [], []
+        for corner in fem.CORNERS:
+            here = np.where(corner[:, None], (at + 1) // 2, at // 2)
+            fits = ~((corner[:, None] == 1) & (at % 2 == 0)).any(axis=0)
+            out.append(np.ravel_multi_index(tuple(np.minimum(here, np.array(big.shape)[:, None])), big.node_shape))
+            share.append(np.where(fits, 0.5 ** (at % 2).sum(axis=0), 0.0))
+        out, share = np.concatenate(out), np.concatenate(share)
+        used = share > 0
+        return (out[used], share[used], *(np.concatenate([m] * 8)[used] for m in more))
+
+    cases = []
+    for case in problem.cases:
+        nodes, share, forces = ends(case.nodes, case.forces)
+        held, _share, axes, moved = ends(case.held, case.axes, case.moved)
+        new = Case(case.name, case.weight, nodes, forces * share[:, None], held, axes, moved, case.pull)
+        guided, _share, along = ends(case.guided, case.along)
+        cases.append(new.guide(guided, along) if len(guided) else new)
+    keep = some(problem.keep)
+    return Problem(big, some(problem.design), keep, problem.e, problem.nu, problem.density, problem.yield_, cases)
+
+
+def _start(problem, options, tuning, progress):
+    """(numbers from a run on bigger cubes, or None; its history)."""
+    grid = problem.grid
+    if tuning.start is not None or problem.solid.sum() <= tuning.big or min(grid.shape) < 4:
+        return tuning.start, []
+    small = _halved(problem)
+    more = copy.copy(tuning)
+    more.radius = max(_radius(options, grid, tuning) / 2, 1.2)
+    more.sharp, more.refine = tuple(tuning.sharp[:-1]), tuple(tuning.refine[:-1])
+    ask = copy.copy(options)
+    ask.mass = None
+    share = _target(problem, options) / problem.solid.sum()
+    ask.part = min(max(share, 1.05 * small.keep.sum() / small.solid.sum()), 1.0)
+    if options.planes is None and any(options.mirror):
+        ask.planes = tuple(_middle(grid, problem.design))
+    try:
+        loads = Loads(small, fem.Brick(problem.nu, tuning.brick))
+        out = _rounds(small, ask, more, loads, lambda f, w, d: progress is None or progress(0.4 * f, w, d))
+    except VoxelError:
+        return None, []
+    x = np.where(out.chain.keep, 1.0, out.x)
+    for axis in range(3):
+        x = np.repeat(x, 2, axis=axis)
+    x = scipy.ndimage.uniform_filter(x, 3, mode="nearest")
+    return x[tuple(slice(0, n) for n in grid.shape)], out.history
+
+
 def _stiffest(problem, options, tuning, loads, progress):
+    out = _rounds(problem, options, tuning, loads, progress)
+    return _finish(problem, options, tuning, loads, out)
+
+
+class _Run:
+    """What _rounds hands over."""
+
+
+def _rounds(problem, options, tuning, loads, progress):
+    out = _Run()
     target = _target(problem, options)
     grid = problem.grid
     whole = float(problem.solid.sum())
@@ -541,8 +627,10 @@ def _stiffest(problem, options, tuning, loads, progress):
 
     full = loads.solve(np.where(problem.solid, 1.0, 0.0), tuning)[0]
     even = float(np.clip((target - kept) / max(design.sum(), 1), 0.0, 1.0))
-    if tuning.start is not None:
-        x = np.where(design, np.clip(tuning.start, 0, 1), 0.0)
+    begin, history = _start(problem, options, tuning, progress)
+    before = 0.4 if history else 0.0
+    if begin is not None:
+        x = np.where(design, np.clip(begin, 0, 1), 0.0)
     else:
         x = np.where(design, even, 0.0)
         if options.seed:
@@ -550,16 +638,18 @@ def _stiffest(problem, options, tuning, loads, progress):
             noise = scipy.ndimage.gaussian_filter(noise, 2 * radius)
             noise /= max(noise[design].std(), 1e-12)
             x = np.where(design, np.clip(even * (1 + 0.35 * noise), 0.01, 1), 0.0)
-    x = mirrors.even(x)
+    x = chain.even(x)
 
-    stages = list(tuning.sharp)
+    stages = list(tuning.refine if history else tuning.sharp)
     each = tuning.stage
+    most = len(history) + each * len(stages)
     if options.rounds:
-        stages = stages[-options.rounds :]
-        each = -(-options.rounds // len(stages))
-    most = options.rounds or each * len(stages)
-    history = []
-    scale = 1.0
+        left = max(options.rounds - len(history), options.rounds // 3, 1)
+        stages = stages[-left:]
+        each = -(-left // len(stages))
+        most = len(history) + left
+    scale = 0.0
+    calm = 0
     sharp = 0.0
     for stage, now in enumerate(stages):
         if tuning.join and now and stage and stage == max(len(stages) - 2, 1):
@@ -575,21 +665,25 @@ def _stiffest(problem, options, tuning, loads, progress):
             share = float(part.density.sum())
             slope = chain.back(judged.back(slope))
             cost = chain.back(part.back(np.ones_like(x)))
-            if not history:
-                scale = abs(value) or 1.0
+            scale = scale or abs(value) or 1.0
             new = better(x, slope / scale, cost, target, share, tuning.move, chain.design)
-            new = mirrors.even(np.where(chain.design, new, 0.0))
+            new = chain.even(np.where(chain.design, new, 0.0))
             change = float(np.abs(new - x).max())
+            still = turn and abs(value - history[-1][1]) < tuning.settled * abs(value) and abs(share - target) < 0.01 * target
+            calm = calm + 1 if still else 0
             history.append((len(history) + 1, value, share / whole, change))
             x = new
             _tell(
-                progress, 0.98 * (stage + (turn + 1) / each) / len(stages),
+                progress, before + (0.97 - before) * (stage + (turn + 1) / each) / len(stages),
                 f"Round {len(history)}: {share / whole * 100:.1f} % of the material",
                 part.density.astype(np.float32),
             )
-            if change < tuning.settled:
+            if calm >= 2 or change < 1e-3:
+                calm = 0
                 break
-    return _finish(problem, options, tuning, loads, chain, x, sharp, radius, target, full, history, notes)
+    out.chain, out.x, out.sharp, out.radius, out.target = chain, x, sharp, radius, target
+    out.full, out.history, out.notes = full, history, notes
+    return out
 
 
 def _join(problem, chain, x, sharp, radius, notes):
@@ -608,8 +702,9 @@ def _join(problem, chain, x, sharp, radius, notes):
     )
 
 
-def _finish(problem, options, tuning, loads, chain, x, sharp, radius, target, full, history, notes):
+def _finish(problem, options, tuning, loads, out):
     """The step cut where the share is exactly right, loose bits away, then judged once more."""
+    chain, x, sharp, radius, target, notes = out.chain, out.x, out.sharp, out.radius, out.target, out.notes
     whole = float(problem.solid.sum())
     blurred = chain.blurred(x)
     low, high = 0.02, 0.98
@@ -657,7 +752,7 @@ def _finish(problem, options, tuning, loads, chain, x, sharp, radius, target, fu
             f"{share / whole * 100:.3g} % of the material stayed, not the {target / whole * 100:.3g} % asked for."
         )
     return Result(
-        density.astype(np.float32), history, value, share / whole, stress, full=full,
+        density.astype(np.float32), out.history, value, share / whole, stress, full=out.full,
         mass=share * problem.grid.cell_volume * problem.density, highest=highest,
         safety=problem.yield_ / highest if problem.yield_ and highest > 0 else None,
         movement=loads.furthest(moves), met=met, notes=notes,

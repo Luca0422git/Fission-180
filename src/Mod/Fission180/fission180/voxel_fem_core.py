@@ -35,6 +35,14 @@ except ImportError:  # Quest, Android: the commands are grey there
 EMPTY = 1e-9  # an empty design cell keeps this part of the stiffness, so that every node hangs on something
 CORNERS = np.array(list(itertools.product((0, 1), repeat=3)))  # corner c of a cell: x, y, z = CORNERS[c]
 THREADS = max(1, min(4, os.cpu_count() or 1))
+_pools = {}
+
+
+def pool(threads):
+    """One set of helpers for everybody (made once: a Solver is made often)."""
+    if threads not in _pools:
+        _pools[threads] = ThreadPoolExecutor(threads, "fission180-voxels")
+    return _pools[threads]
 
 
 def available():
@@ -126,7 +134,7 @@ class Bricks:
         thick = max(1, min(-(-self.shape[0] // threads), max(1, 24000 // max(layer, 1))))
         self.slabs = [(a, min(a + thick, self.shape[0])) for a in range(0, self.shape[0], thick)]
         cells = layer * self.shape[0]
-        self.pool = ThreadPoolExecutor(threads) if threads > 1 and len(self.slabs) > 1 and cells > 20000 else None
+        self.pool = pool(threads) if threads > 1 and len(self.slabs) > 1 and cells > 20000 else None
 
     def _patterns(self, u, a, b):
         """The sums and differences of cells a..b along x: (2, 2, 2, 3, b - a, ny, nz), [dx, dy, dz, axis, ...]."""
@@ -290,7 +298,7 @@ HALVES = np.array([np.kron(h, np.eye(3)) for h in _halves()])  # (8, 24, 24)
 class _Coarse:
     """One coarser grid: its matrix as rows of 3 x 3 blocks, single precision."""
 
-    def __init__(self, cells):
+    def __init__(self, cells, threads):
         self.cells = cells
         self.nodes = tuple(n + 1 for n in cells)
         count = int(np.prod(self.nodes))
@@ -303,29 +311,60 @@ class _Coarse:
         self.rows = np.concatenate([[0], np.cumsum(self.inside.sum(axis=1))]).astype(np.int32)
         self.size = 3 * count
         self.guess = None
+        self.pool = pool(threads) if threads > 1 and count > 3000 else None
+        layer = self.nodes[1] * self.nodes[2]
+        parts = min(threads, self.nodes[0]) if self.pool else 1
+        cuts = [round(n * self.nodes[0] / parts) * layer for n in range(parts + 1)]
+        self.cuts = list(zip(cuts[:-1], cuts[1:]))
 
     def fill(self, bricks):
         """bricks: (cells, 24, 24), one matrix for each cell."""
         nx, ny, nz = self.cells
         blocks = np.zeros((*self.nodes, 27, 3, 3), np.float32)
         parts = bricks.reshape(nx, ny, nz, 8, 3, 8, 3)
-        for a, (i, j, k) in enumerate(CORNERS):
-            for b, other in enumerate(CORNERS):
-                step = other - CORNERS[a] + 1
-                n = step[0] * 9 + step[1] * 3 + step[2]
-                blocks[i : i + nx, j : j + ny, k : k + nz, n] += parts[:, :, :, a, :, b, :]
+
+        def one(first, last):
+            for a, (i, j, k) in enumerate(CORNERS):
+                low, high = max(first - i, 0), min(last - i, nx)
+                if low >= high:
+                    continue
+                for b, other in enumerate(CORNERS):
+                    step = other - CORNERS[a] + 1
+                    n = step[0] * 9 + step[1] * 3 + step[2]
+                    blocks[low + i : high + i, j : j + ny, k : k + nz, n] += parts[low:high, :, :, a, :, b, :]
+
+        layer = self.nodes[1] * self.nodes[2]
+        thick = max(1, 3000 // layer)
+        self._each(one, [(a, min(a + thick, nx + 1)) for a in range(0, nx + 1, thick)])
         blocks = blocks.reshape(-1, 27, 3, 3)
         diagonal = blocks[:, 13, range(3), range(3)]
         top = diagonal.max()
         loose = diagonal <= top * 1e-14  # touches nothing: it gets a 1 and stays 0
         blocks[:, 13, range(3), range(3)] = np.where(loose, top, diagonal)
         self.inverse = 1 / blocks[:, 13, range(3), range(3)].reshape(-1)
-        self.matrix = scipy.sparse.bsr_matrix(
-            (blocks[self.inside], self.columns, self.rows), shape=(self.size, self.size), copy=False
-        )
+        self.slices = [None] * len(self.cuts)
+
+        def rows(n, first, last):
+            start, end = self.rows[first], self.rows[last]
+            self.slices[n] = scipy.sparse.bsr_matrix(
+                (blocks[first:last][self.inside[first:last]], self.columns[start:end], self.rows[first : last + 1] - start),
+                shape=(3 * (last - first), self.size), copy=False,
+            )
+
+        self._each(rows, [(n, *cut) for n, cut in enumerate(self.cuts)])
+
+    def _each(self, work, jobs):
+        if self.pool and len(jobs) > 1:
+            return list(self.pool.map(lambda j: work(*j), jobs))
+        return [work(*j) for j in jobs]
 
     def apply(self, u):
-        return self.matrix @ u
+        if len(self.slices) == 1:
+            return self.slices[0] @ u
+        return np.concatenate(list(self.pool.map(lambda m: m @ u, self.slices)))
+
+    def whole(self):
+        return scipy.sparse.vstack(self.slices).toarray()
 
     def bound(self):
         """The highest eigenvalue of (diagonal inverse) K, a little above (power iteration, from the last one)."""
@@ -337,7 +376,7 @@ class _Coarse:
         root = np.sqrt(self.inverse)
         for _ in range(turns):
             v = v / np.linalg.norm(v)
-            w = root * (self.matrix @ (root * v))
+            w = root * self.apply(root * v)
             value = float(v @ w)
             v = w
         self.guess = v
@@ -345,7 +384,7 @@ class _Coarse:
 
 
 CORNERS_27 = np.array(list(itertools.product((-1, 0, 1), repeat=3)))
-DENSE = 1200  # a grid with at most so many unknowns is solved directly
+DENSE = 500  # a grid with at most so many unknowns is solved directly
 
 
 class Solver:
@@ -383,7 +422,7 @@ class Solver:
         cells = self.shape
         while True:
             cells = tuple(-(-n // 2) for n in cells)
-            self.levels.append(_Coarse(cells))
+            self.levels.append(_Coarse(cells, threads or THREADS))
             if self.levels[-1].size <= DENSE or max(cells) == 1:
                 break
 
@@ -461,12 +500,12 @@ class Solver:
             if n + 1 < len(self.levels):
                 self.bounds.append(level.bound())
                 bricks = self._bigger(bricks, level.cells, self.levels[n + 1].cells)
-        whole = self.levels[-1].matrix.toarray().astype(float)
+        whole = self.levels[-1].whole().astype(float)
         whole = (whole + whole.T) / 2
         root = 1 / np.sqrt(np.diag(whole))
         whole *= root[:, None] * root
         whole[np.diag_indices_from(whole)] += 1e-7
-        self.direct = np.linalg.inv(whole).astype(np.float32)
+        self.direct = scipy.linalg.inv(whole, overwrite_a=True, check_finite=False).astype(np.float32)
         self.direct = (self.direct + self.direct.T) / 2 * (root[:, None] * root).astype(np.float32)
         if self.bounds[0] is None:
             self.bounds[0] = self._bound()
@@ -539,7 +578,7 @@ class Solver:
             rho = new
         return u
 
-    TURNS = (2, 3)  # smoothing on the fine grid and on the coarser ones, before and after
+    TURNS = (1, 1, 3)  # smoothing before and after: on the fine grid, on the next one, on the others
 
     def _cycle(self, r):
         """One V-cycle: about K^-1 r, single precision."""
@@ -557,7 +596,7 @@ class Solver:
         level = self.levels[n]
         if n + 1 == len(self.levels):
             return self.direct @ f
-        turns = self.TURNS[1]
+        turns = self.TURNS[min(n + 1, 2)]
         u = self._smooth(level.apply, level.inverse, self.bounds[n + 1], f, None, turns)
         rest = f - level.apply(u)
         down = coarser(rest.reshape(*level.nodes, 3), 0).reshape(-1)
