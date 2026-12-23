@@ -742,7 +742,7 @@ Fission 180's documentation for AI models is searchable: docs_search finds the s
 
 ## The design (as it is just before this step)
 
-- `body(name)`: A body of the design, where it stands: body("Lid").size(), or cut it, join it, measure it. The body itself stays as it is. When it changes, the program runs again
+- `body(name)`: A body of the design, where it stands: body("Lid").size(), or cut it, join it, measure it. When it changes, the program runs again
 
 - `sketch(name, flat=False)`: The area a sketch encloses, where it was drawn: .extrude goes along its normal. flat: laid on z = 0, in the sketch's own x and y. A sketch of one open line is a path
 
@@ -768,7 +768,7 @@ Fission 180's documentation for AI models is searchable: docs_search finds the s
 
 - `screw_hole(size, depth, head="", fit="normal")`: To cut away: a screw's way through, z = 0 up to the depth, its head sunk in at the top. Heads: "flat", "socket", "button", "hex", "pan", "low", "cheese", "flange", or none. fit: "close", "normal", "loose"
 
-- `nut_pocket(size, depth=None, room=None)`: To cut away: the place of a hexagon nut, standing on z = 0, a corner on the x axis. depth: as deep as the nut is high; room: 0.1 mm wider all round
+- `nut_pocket(size, depth=None, room=None)`: To cut away: a hexagon nut's place on z = 0, a corner on the x axis. depth: the nut's height; room: 0.1 mm all round
 
 - `gear(teeth, module, inside=False, room=0, angle=20)`: The outline of a gear, flat: .extrude(8), or .extrude(8, twist=15) for slanted teeth. module: the size of a tooth, in mm always; the diameter is teeth x module. inside=True: what is cut out of a ring for teeth inside. room: how much thinner each tooth is
 

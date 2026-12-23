@@ -28,7 +28,8 @@ The rules held: the program is never given to Python, and opening a design runs 
 
 **Joining many shapes could lose some without a word.** A rounded box from 23 pieces came out 2,880 mm3 too small: the geometry kernel had
 dropped 12. Points of each piece are now looked for in the result; when one is missing the join is made again piece by piece, or
-refused. Very large joins are only checked at a few points. `track/g-check` works on the same file: this is commit `30af93fe`.
+refused. Very large joins are only checked at a few points. `track/all` with `track/g-check` is joined in here: both sides' repairs are kept,
+there is one way to join and cut, and what the two programs say to each other about the design is checked as well (50 checks).
 
 ## What does not work
 
@@ -53,4 +54,4 @@ refused. Very large joins are only checked at a few points. `track/g-check` work
 ## Changed outside the new files
 
 `timeline_ops.py` (what a Code step looks at is followed before a recompute, as for Combine), `design_paste.py` (links to what stays behind),
-`remaining-gaps.md`, the AI documents. The compact AI file is less than 100 characters under its limit: the next track that adds words has to raise it.
+`remaining-gaps.md`, the AI documents. The compact AI file is near its limit.

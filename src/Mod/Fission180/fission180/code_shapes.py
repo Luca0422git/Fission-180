@@ -145,10 +145,23 @@ def _probes(shape, count):
     return [point for point in found if shape.isInside(point, 1e-7, False)]
 
 
+def _apart_all(shapes):
+    """True when no box of these shapes reaches into another's."""
+    import numpy
+
+    boxes = [shape.BoundBox for shape in shapes]
+    low = numpy.array([(b.XMin, b.YMin, b.ZMin) for b in boxes]) + AT
+    high = numpy.array([(b.XMax, b.YMax, b.ZMax) for b in boxes]) - AT
+    return not any(numpy.all((low[:i] < high[i]) & (high[:i] > low[i]), axis=1).any() for i in range(1, len(shapes)))
+
+
 def _holds(made, sign, base, others):
     """Is every piece in the join, and nothing of what was cut away in the rest? Asked at points of each piece."""
     pieces = [base] + others if sign == "+" else others
-    left = max(1, PROBES // max(1, len(made.Faces)))
+    if sign == "+" and len(pieces) > TOGETHER and _apart_all(pieces):  # (none reaches into another: their volumes add up)
+        whole = sum(piece.Volume for piece in pieces)
+        return abs(made.Volume - whole) < 1e-4 * whole
+    left = max(1, (PROBES if sign == "+" else PROBES // 4) // max(1, len(made.Faces)))
     each = max(1, min(24, left // len(pieces)))
     if left < len(pieces):
         pieces = [pieces[i * len(pieces) // left] for i in range(left)]

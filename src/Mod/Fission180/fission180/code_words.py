@@ -133,8 +133,8 @@ FUNCTIONS = [
     Word(PROGRAM, "stop", "why:text", "", "Ends the program with this message as its error"),
     # the design
     Word(DESIGN, "body", "name:text", SOLID,
-         'A body of the design, where it stands: body("Lid").size(), or cut it, join it, measure it. The body itself stays '
-         "as it is. When it changes, the program runs again"),
+         'A body of the design, where it stands: body("Lid").size(), or cut it, join it, measure it. When it changes, '
+         "the program runs again"),
     Word(DESIGN, "sketch", "name:text, flat:truth=False", "a flat shape",
          "The area a sketch encloses, where it was drawn: .extrude goes along its normal. flat: laid on z = 0, in the "
          "sketch's own x and y. A sketch of one open line is a path"),
@@ -155,8 +155,7 @@ FUNCTIONS = [
          "To cut away: a screw's way through, z = 0 up to the depth, its head sunk in at the top. Heads: "
          '"flat", "socket", "button", "hex", "pan", "low", "cheese", "flange", or none. fit: "close", "normal", "loose"'),
     Word(SMALL, "nut_pocket", "size:text, depth:size=None, room:length=None", SOLID,
-         "To cut away: the place of a hexagon nut, standing on z = 0, a corner on the x axis. depth: as deep as the nut is "
-         "high; room: 0.1 mm wider all round"),
+         "To cut away: a hexagon nut's place on z = 0, a corner on the x axis. depth: the nut's height; room: 0.1 mm all round"),
     Word(SMALL, "gear", "teeth:count, module:number, inside:truth=False, room:length=0, angle:angle=20", FLAT,
          "The outline of a gear, flat: .extrude(8), or .extrude(8, twist=15) for slanted teeth. module: the size of a tooth, "
          "in mm always; the diameter is teeth x module. inside=True: "
