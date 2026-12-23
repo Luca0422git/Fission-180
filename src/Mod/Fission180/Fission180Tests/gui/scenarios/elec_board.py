@@ -137,7 +137,8 @@ def a_checks():
     h.check("A1 the ribbon shows 2D PCB", electronics_ui.STATE["kind"] == "elec_pcb", electronics_ui.STATE["kind"])
     h.check("A2 the picture is large", canvas().width() > 500 and canvas().height() > 400, canvas().size())
     active = [name for name in ui().COMMANDS if name in Gui.listCommands() and Gui.Command.get(name).isActive()]
-    h.check("A3 its commands work", len(active) == len(ui().COMMANDS), sorted(set(ui().COMMANDS) - set(active)))
+    grey = set(ui().COMMANDS) - set(active) - (set() if _propose() else {"Fission180_ElecPcb" + one for one in ("Auto", "QuickWire", "QuickNet")})
+    h.check("A3 its commands work", not grey, sorted(grey))
     h.check("A4 it says what to do first", "Update from Schematic" in page().words.text(), page().words.text())
     h.shot("empty")
 

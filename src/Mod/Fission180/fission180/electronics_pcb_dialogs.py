@@ -664,13 +664,20 @@ class Work(threading.Thread):
         super().__init__(name="Fission180Autorouter", daemon=True)
         self.design, self.how = design, how
         self.enough = threading.Event()
+        self.dropped = threading.Event()  # nothing of it is wanted any more
         self.part, self.words, self.made, self.error = 0.0, "", None, None
+        self.filled = {}  # {a pour's uid: its copper round the new traces}
 
     def run(self):
-        from .ecad import autoroute
+        from .ecad import autoroute, pour
 
         try:
             self.made = autoroute.propose(self.design, stopped=self.enough.is_set, progress=self._tell, **self.how)
+            if self.made.runs and any(zone.keepout is None for zone in self.design.board.zones):
+                self._tell(1.0, "Filling the copper pours...")
+                self.made.apply(self.design)  # (this thread's own copy)
+                if not pour.fill(self.design, cancel=self.dropped.is_set).stopped:
+                    self.filled = {zone.uid: zone.filled for zone in self.design.board.zones if zone.fresh}
         except Exception as exc:  # (told by the window: nothing may leave a thread)
             self.error = exc
 
@@ -744,6 +751,13 @@ class AutorouterWindow(Window):
         self.work.start()
         self.timer.start()
 
+    def _lay(self, design):
+        uids = list(self.work.made.apply(design))
+        for zone in design.board.zones:
+            if zone.uid in self.work.filled:
+                zone.filled, zone.fresh = self.work.filled[zone.uid], True
+        return uids
+
     def _look(self):
         """How far it is; when it is through: its traces as one undo step."""
         try:
@@ -761,8 +775,9 @@ class AutorouterWindow(Window):
                 raise work.error
             made = work.made
             if made.runs:
-                self.change("Autorouter", lambda design: made.apply(design), None)
-                self.editor.poured()
+                self.change("Autorouter", self._lay, None)
+                if not work.filled:
+                    self.editor.poured()
             self.accept()
             self.editor.say(made.words())
         except Exception as exc:
@@ -784,5 +799,6 @@ class AutorouterWindow(Window):
             super().reject()
             return
         self.dropped = True
+        self.work.dropped.set()
         self.work.enough.set()
         self.said.setText("Stopping...")

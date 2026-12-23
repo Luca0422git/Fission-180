@@ -65,6 +65,10 @@ class BoardEditor(EditorPage):
         self._checks.setSingleShot(True)
         self._checks.setInterval(25)
         self._checks.timeout.connect(self._check_moving)
+        self._resting = QtCore.QTimer(self)  # a big part on the pointer: its airwires, when it does not move for a moment
+        self._resting.setSingleShot(True)
+        self._resting.setInterval(150)
+        self._resting.timeout.connect(self._rested)
         self._reloads = QtCore.QTimer(self)
         self._reloads.setSingleShot(True)
         self._reloads.setInterval(0)
@@ -121,6 +125,7 @@ class BoardEditor(EditorPage):
         self.live = drc.Live(design, "mm" if self.unit == "mm" else "in")
         if self.look.active not in design.board.copper:
             self.look.active = design.board.copper[0]
+        self.look.many = len(design.board.copper) > 2
         fresh = self.picture is None
         if fresh:
             self.picture = picture_.Picture(design.board, self.look, self.live.state)
@@ -128,11 +133,30 @@ class BoardEditor(EditorPage):
             self.picture.set_board(design.board, self.live.state)
         self.canvas.changed(self.picture.scene)
         if fresh:
-            self.canvas.fit()
+            self.canvas.opening, self.canvas.fit_opening = self.outline_box, True  # (notes beside the board come second)
+            self.canvas.fit_first()
         self.marks = []
         self._lights()
         self._counted()
         self._layer_box()
+
+    def outline_box(self):
+        """The board's own box, with the parts that wait beside it; None without an outline."""
+        try:
+            found = [outline.box(one) for one in outline.loops(self.board) if one.closed]
+        except ValueError:
+            found = []
+        if not found:
+            return None
+        waiting = [self.picture.scene.box([fp.uid]) for fp in self._waiting(draw.join(found))]
+        return draw.join(found + [box for box in waiting if box])
+
+    def _waiting(self, box):
+        """The parts that stand outside the board's box with nothing routed to them yet: they are still to be placed."""
+        x1, y1, x2, y2 = box
+        joined = {one.net for one in self.board.tracks}
+        return [fp for fp in self.board.footprints if not (x1 <= fp.x <= x2 and y1 <= fp.y <= y2)
+                and any(pad.net for pad in fp.pads) and not any(pad.net in joined for pad in fp.pads)]
 
     def reload(self):
         """Somebody else changed the design: read it as soon as the program is idle."""
@@ -224,12 +248,26 @@ class BoardEditor(EditorPage):
         self._moving = draft
         if draft is None:
             self._checks.stop()
+            self._resting.stop()
             self.marks = []
+        elif draft.heavy:
+            self._resting.start()  # (anew with every step)
         elif self.live_on and not self._checks.isActive():
             self._checks.start()
         self._net_items = []
         self._counted()
         self.options_changed()
+
+    def _rested(self):
+        try:
+            draft = getattr(self, "_moving", None)
+            if draft is not None:
+                self.live.update(draft.touched)
+                self._net_items = []
+                self._counted()
+                self.canvas.update()
+        except Exception as exc:
+            warn("electronics, airwires: %s" % exc)
 
     def _check_moving(self):
         try:
@@ -242,7 +280,7 @@ class BoardEditor(EditorPage):
 
     def _check_live(self, changed):
         """After an edit: what is wrong with what was changed."""
-        if len(changed) > 400:
+        if len(changed) > tools.HEAVY:  # (a second and more: Check Design Rules says it)
             self.marks = []
             return
         self.marks = self.live.moved(changed, update=False)
@@ -1249,6 +1287,7 @@ class BoardEditor(EditorPage):
     # --------------------------------------------------------------------------------------------- closing
     def closing(self):
         """The tab goes: nothing half done may stay."""
+        self._resting.stop()
         self._checks.stop()
         self._reloads.stop()
         self.canvas.start(self.canvas.idle.__class__(self.canvas))
