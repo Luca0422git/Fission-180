@@ -51,10 +51,7 @@ def has_breakout(view):
 
 def real_sources(view):
     """The parts a view shows (not the trimmed copy it may draw)."""
-    cut = [s for s in (drawing._get(view, "Fission180CutSources", []) or []) if drawing.alive(s)]
-    if cut:
-        return cut
-    return [s for s in view.Source if drawing.alive(s) and drawing.kind(s) != "DrawingDepth"]
+    return drawing._view_sources(view)
 
 
 def inside(points, p):
@@ -74,7 +71,7 @@ def _parts_shape(sources):
         except Exception:
             shape = src.Shape.copy()
         if not shape.isNull():
-            shapes.append(shape)
+            shapes.append(drawing.drawing_light.light(shape))
     return Part.makeCompound(shapes) if shapes else None
 
 

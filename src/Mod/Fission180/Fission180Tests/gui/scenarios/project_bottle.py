@@ -7,8 +7,7 @@ B  A neck of 30 x 18 on its top (by hand), a Shell of 2 mm open at the neck: wha
    outside 2 mm further in; an M30x1.5 thread cut into the neck, by its profile.
 C  STEP and 3MF read back, a photo.
 D  Saved, closed, opened; the form opened again and pulled: neck, wall and thread follow and nothing is red.
-E  The drawing, with the thread suppressed: FreeCAD takes minutes to work out which lines of a modeled one are
-   hidden, and does so again with every change.
+E  The drawing, with its modeled thread (drawing_light.py: it took FreeCAD minutes).
 """
 
 import math
@@ -305,6 +304,7 @@ def c_printed():
 def c_sheet(view):
     wide, high = ps.extent(view)
     h.check("E: the sheet shows it 108 high", abs(high - 108) < 0.05, (wide, high))
+    h.check("E: with the thread's lines", len(view.getVisibleEdges()) > 60, len(view.getVisibleEdges()))
 
 
 def d_again():
@@ -327,14 +327,6 @@ def d_followed():
     h.shot("pulled")
 
 
-def e_suppress():
-    hs.timeline_menu("Thread 1", "Suppress Features")
-
-
-e_suppress.done = lambda: abs(exact() - s["before"]) > 500
-e_suppress.done_what = "the neck without its thread"
-
-
 h.run(
     "project_bottle",
     [a_start, a_open]
@@ -346,7 +338,7 @@ h.run(
     + [c_files, c_print_open, c_print, c_printed]
     + ps.picture("bottle.png")
     + ps.reopened("Bottle")
-    + [d_again, edit] + thumb(6) + [finish_form, d_followed, e_suppress]
+    + [d_again, edit] + thumb(6) + [finish_form, d_followed]
     + ps.drawing("E", c_sheet, orientation="Front"),
     paced_by="state",
 )  # fmt: skip
