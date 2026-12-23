@@ -437,6 +437,59 @@ def leaves(doc):
     check("Two leaves that slide: the tip goes down, mm", force * length**3 / (8.0 * stiff), down, 2.0)
 
 
+@case
+def leaves_slide(doc):
+    """Two leaves with a Sliding contact, bent far together: they slide along each other and stay on each
+    other. Bent a little they do what Static Stress says."""
+    length, b, h = 60.0, 6.0, 2.0
+    lower, upper = box(doc, length, b, h, name="Lower"), box(doc, length, b, h, name="Upper")
+    upper.Placement.Base = upper.Placement.Base + V(0, 0, h)
+    doc.recompute()
+    small = {}
+    for kind, force in ((KIND, 1200.0), (KIND, 1.0), ("static_stress", 1.0)):
+        study = sim.create_study(doc, kind, study_bodies=[lower, upper])
+        sim.set_settings(study, {"mesh": {"size_mm": 6.0}})
+        if kind == KIND:
+            sim.set_settings(study, {"steps": 2})
+            for body in (lower, upper):
+                steps.set_choice(study, body, {"model": "elastic"})
+        sim.set_contact(study, lower, upper, "sliding")
+        hold(study, [flat(lower, 0, 0.0), flat(upper, 0, 0.0)])
+        push(study, "force", [flat(upper, 0, length)], magnitude=force, direction="vector", vector=[0, 0, -1])
+        done = sim.solve(study, timeout=600)
+        if force == 1.0:
+            small[kind] = done["stats"]["displacement"]["max"]
+            continue
+        for moment in ("t1", "t2"):
+            apart = _apart(sim.results(study, moment), h / 2)
+            print("| Leaves that slide: farthest apart, mm | 0 | %.4f | |" % apart, flush=True)
+            if apart > 0.05:
+                bad("the leaves are %.3f mm apart or in each other (%s)" % (apart, moment))
+    check("Leaves that slide, bent a little, mm", small["static_stress"], small[KIND], 0.2)
+
+
+def _apart(res, height):
+    """The farthest that a node of the upper leaf is from the lower leaf's face, both at `height` at the
+    start and seen from the side; those past its end are left out."""
+    twins = {}
+    for p, d in zip(res.points, res.displacements()):
+        if near(p.z, height):
+            twins.setdefault((round(p.x, 3), round(p.y, 3)), []).append(p + d)
+    pairs = [(x, both) for (x, _y), both in sorted(twins.items()) if len(both) == 2]
+    lower = sorted((both[0].x, both[0].z) for _x, both in pairs)
+    worst = 0.0
+    for _x, both in pairs:
+        q = (both[1].x, both[1].z)
+        for a, c in zip(lower, lower[1:]):
+            if a[0] <= q[0] <= c[0] and c[0] - a[0] > 1e-6:
+                along = (c[0] - a[0], c[1] - a[1])
+                worst = max(
+                    worst, abs((q[0] - a[0]) * along[1] - (q[1] - a[1]) * along[0]) / math.hypot(*along)
+                )
+                break
+    return worst
+
+
 # -- what a person does with it --------------------------------------------------------------------
 @case
 def used(doc):

@@ -140,6 +140,8 @@ def study_curve(study, opts=None):
 class Steps(meeting.Meeting, studies.Side):
     """The moments of a study that follows its model step by step."""
 
+    bends = True
+
     def __init__(self, job):
         super().__init__(job)
         self.opts = studies._sim().settings(job.study)
@@ -460,6 +462,28 @@ class Steps(meeting.Meeting, studies.Side):
             density = float(density if density and density > 0 else 1000.0)
             row = (name, float(props["youngs_mpa"]), float(props["poisson"]), density, elements)
             self.materials.append((row, text + "*DENSITY\n%.13g\n" % (density * 1e-12)))
+
+    def reaching(self, contacts, cards):
+        """The contacts (simulation_io.split_contacts): a Sliding one with all of the surface it is on, not
+        only what touches at the start."""
+        outer, out = self._outer(), []
+        for c in contacts:
+            skins, touching = {}, (c["a_faces"], c["b_faces"])
+            if c["type"] != "sliding" or not all(touching):
+                if c["type"] in core.CONTACT_NONLINEAR:
+                    self.meet.append(touching)
+                out.append(c)
+                continue
+            for solids, faces in zip((c["a"], c["b"]), touching):
+                names = tuple(dict.fromkeys(self.job._owners[k - 1].Name for k in solids))
+                skins[names] = sorted(set(faces).union(*(outer.get(n, ()) for n in names)))
+            sides = [
+                sio.smooth_faces(self.job._plain, faces, skin)
+                for faces, skin in zip(touching, skins.values())
+            ]
+            self.meet.append(tuple(sides))
+            out.append(dict(c, a_faces=sides[0], b_faces=sides[1]))
+        return out
 
     def curve_of(self, label):
         return self.curves.get(label, (STUDY_CURVE, self.curve))
@@ -800,12 +824,8 @@ class Steps(meeting.Meeting, studies.Side):
         return props, keys
 
     def sides_that_meet(self):
-        """[(element faces of one side, of the other)] of the contacts that open and close."""
-        return [
-            (c["a_faces"], c["b_faces"])
-            for c in self.job._contact_info or ()
-            if c["type"] in core.CONTACT_NONLINEAR
-        ]
+        """[(element faces of one side, of the other)] of the contacts that can carry a pressure."""
+        return self.meet
 
     def _face_rows(self, faces):
         """The rows (in node_ids) of the nodes of element faces [(volume, CalculiX face number)]."""

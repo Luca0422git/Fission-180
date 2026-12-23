@@ -5379,8 +5379,12 @@ class Job:
         elif self._contact_info:
             youngs = max(m[1] for m in materials)
             penalty = core.contact_penalty(youngs, self.mesh_info.get("size") or 1.0)
+            follows = self._side is not None and self._side.bends
+            found = self._contact_info
+            if follows:
+                found = self._side.reaching(found, cards)
             lines, nonlinear = sio.contact_cards(
-                self._contact_info, penalty, tied_down, self._equation_nodes, taken
+                found, penalty, tied_down, self._equation_nodes, taken, bends=follows
             )
             extra["model"] += "\n".join(lines) + "\n"
             extra["nonlinear"] = nonlinear
