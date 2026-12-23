@@ -716,7 +716,10 @@ class Layout:
         return out
 
     def _planes(self, flat):
-        q = self.s.quads
+        """Flat neighbours become one plane, over a crease between them too: it folds nothing there (a box
+        with all its lines creased had 24 faces, and its bottom four, instead of 6)."""
+        q, spot = self.s.quads, self.s.spot[self.s.quads.faces]
+        near = FLAT * (float(np.ptp(self.s.base.points, axis=0).max()) or 1.0)
         for face in flat:
             if self.region_of[face] >= 0:
                 continue
@@ -727,8 +730,9 @@ class Layout:
                 faces.append(f)
                 for side in range(4 * f, 4 * f + 4):
                     g = q.twin[side] // 4
-                    if (not q.border[side] and self.region_of[g] < 0 and g in flat
-                            and flat[g][1] @ flat[face][1] > 0.5):  # fmt: skip
+                    if (q.twin[side] >= 0 and self.region_of[g] < 0 and g in flat
+                            and flat[g][1] @ flat[face][1] > 0.5
+                            and np.abs((spot[g] - flat[face][0]) @ flat[face][1]).max() <= 10 * near):  # fmt: skip
                         self.region_of[g] = number
                         todo.append(int(g))
             self.regions.append(("plane", sorted(faces)) + flat[face])
@@ -835,7 +839,7 @@ class Layout:
         s, q = self.s, self.s.quads
         faces = np.arange(len(q.twin)) // 4
         other = np.where(q.twin >= 0, self.region_of[q.twin // 4], -1)
-        cut = q.border | (other != self.region_of[faces])
+        cut = other != self.region_of[faces]  # (a rim too)
         start = q.faces.ravel()
         lines = np.zeros(len(s.base.points), dtype=np.int64)
         np.add.at(lines, start[cut], 1)
@@ -843,6 +847,8 @@ class Layout:
         np.add.at(lines, start[_next(np.nonzero(rim)[0])], 1)
         stop = lines != 2
         stop[start[~s.regular]] = True
+        folded = q.border & ~cut  # (a crease in a plane ends the lines it meets: they may turn there)
+        stop[start[folded]] = True
         for region in self.regions:
             if region[0] == "patch":
                 for row in self.around(region[1]):
