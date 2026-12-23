@@ -96,6 +96,10 @@ Sketch keys (the SKETCH tab is open):
 | Insert a configuration | Insert Component and pick the row; later right-click the component > **Switch Configuration** |
 | A drawing of a configuration | Its dialog, and double-click a view, have a **Configuration** list; TABLES has the configuration table |
 | Export one | FILE > Export writes the active one; **Export Configurations** writes all you tick, a file each |
+| Which size is strong enough? (not in Fusion) | SIMULATION > SOLVE > **Solve Configurations**: solves the study for every row you tick and compares them in one table: mass, safety factor, stress, movement (or frequency, load factor, temperature), which are good enough and the lightest of those. **Show** makes a row the active one with its coloured results; **Export CSV** for Excel |
+| A picture of every size (not in Fusion) | Workspace RENDER > **Render**: **Configurations** All or Choose...; all at the same scale, or each filling its picture. One file for each row |
+| How far does a part with a lattice bend? (not in Fusion) | SIMULATION > a **Static Stress** study: pick the faces of the solid you made the lattice in. The skin is solid, the inside as soft and light as its cells. Grey in the results = the lattice: its own stress is **not** worked out |
+| Lattices of several densities (not in Fusion) | Right-click the lattice in the timeline > **Configure**: Cell Size, Solidity, Wall Thickness, Skin Thickness and the rest are columns; **Export Configurations** writes an STL or 3MF for each row |
 
 - A row that cannot be built (a round too big for that size) says which step fails and why. It is not exported,
   inserted or drawn; the other rows are not touched by it.

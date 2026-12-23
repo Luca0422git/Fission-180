@@ -377,7 +377,7 @@ def script(agent, out_dir=None):
         ("inspect_design", 2200),
         ("get_timeline", 1100),
         ("check_design", 650),
-        ("list_tools", 4500),
+        ("list_tools", 4800),  # (the names of 255 tools; 4500 when there were fewer)
     ):
         size = len(text_of(a.call(tool)))
         a.check("%s answers under %d characters" % (tool, most), size < most, size)

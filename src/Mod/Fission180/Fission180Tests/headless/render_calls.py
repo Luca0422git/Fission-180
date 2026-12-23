@@ -46,6 +46,13 @@ def _red(answer, run):
     return None
 
 
+def _two(answer, run):
+    data = _data(answer)
+    if len(data["files"]) != 2 or data["not_done"]:
+        return "not a picture of both: %s" % data
+    return next(filter(None, (_red(dict(answer, text=json.dumps(f)), run) for f in data["files"])), None)
+
+
 def _lamp(**wanted):
     def check(answer, run):
         lamps = _data(answer)["lamps"]
@@ -173,6 +180,37 @@ def session():
         },
         {"tool": "scene_settings", "args": {"reset": True}, "check": _defaults},
         {"tool": "render_lamp", "args": {"action": "remove"}, "contains": ["Removed Key", '"lamps":[]']},
+        # (one picture for each configuration; more: render_configurations_check.py)
+        {
+            "tool": "render_picture",
+            "args": {"path": "{tmp}/sizes.png", "configurations": ["all"]},
+            "expect": "error",
+            "contains": ["Not done: "],
+        },
+        {
+            "tool": "render_picture",
+            "args": {"path": "{tmp}/sizes.png", "scale": "each"},
+            "expect": "error",
+            "contains": ["scale goes with configurations"],
+        },
+        {"tool": "scene_settings", "args": {"environment": "even", "ground": False}},  # (no shadow)
+        {"tool": "edit_configurations", "args": {"action": "create"}},
+        {"tool": "edit_configurations", "args": {"action": "add", "name": "Second"}},
+        dict(
+            {
+                "tool": "render_picture",
+                "args": {
+                    "path": "{tmp}/sizes.png",
+                    "configurations": ["all"],
+                    "view": "iso",
+                    "width": 160,
+                    "height": 120,
+                    "quality": "draft",
+                    "transparent": True,
+                },
+            },
+            **(dict(good, check=_two) if reason is None else good)
+        ),
     ]
 
 

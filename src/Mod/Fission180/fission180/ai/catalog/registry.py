@@ -45,6 +45,8 @@ NEEDS = {
     "which starts a new design).",
     "solid": "The design has no solid body yet: make one first (create_sketch + extrude, or "
     "primitive).",
+    "study_body": "The design has no solid body yet: make one first (create_sketch + extrude, or "
+    "primitive).",
     "gui": "This needs the Fission 180 window, and Fission 180 is running without one (headless / "
     "command line).",
     "drawing": "The design has no drawing yet: call create_drawing first.",

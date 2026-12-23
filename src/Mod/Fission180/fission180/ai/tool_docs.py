@@ -66,6 +66,7 @@ SHARED = (
 NEED_WORDS = {
     "design": "an open design",
     "solid": "a solid body",
+    "study_body": "a solid body (one with a lattice in it will do)",
     "gui": "the Fission 180 window",
     "drawing": "a drawing",
     "reference": "a rebuild going on (start_rebuild)",

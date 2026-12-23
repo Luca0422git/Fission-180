@@ -401,6 +401,7 @@ class _Watch:
     def slotUndoDocument(self, doc):
         try:
             ledger(doc.Name).undone(doc.UndoCount)
+            lie_on_support(doc)
             self._keep_rested(doc)
         except Exception:
             pass
@@ -408,6 +409,7 @@ class _Watch:
     def slotRedoDocument(self, doc):
         try:
             ledger(doc.Name).redone(doc.UndoCount)
+            lie_on_support(doc)
             self._keep_rested(doc)
         except Exception:
             pass
@@ -426,6 +428,29 @@ class _Watch:
             _ledgers.pop(doc.Name, None)
         except Exception:
             pass
+
+
+def lie_on_support(doc):
+    """After an Undo / Redo: every sketch and plane lies on the face it is on. FreeCAD places one when
+    its face is put back, on the part as it is at that moment: before the part itself is put back, the
+    face of that number can be another one, and the sketch stayed there, "up to date", on the far side
+    of the box (found 2026-12-23). What is not computed or was touched stays touched."""
+    for obj in doc.Objects:
+        if not getattr(obj, "AttachmentSupport", None) or getattr(obj, "MapMode", "") == "Deactivated":
+            continue
+        state = obj.State
+        if "Invalid" in state:
+            continue
+        key = (doc.Name, obj.Name)
+        _quiet.add(key)
+        try:
+            obj.positionBySupport()
+        except Exception:
+            pass  # (its face is gone: it stays where it was, and says so)
+        finally:
+            _quiet.discard(key)
+        if "Touched" not in state:
+            obj.purgeTouched()
 
 
 def _opened(doc):

@@ -33,7 +33,7 @@ import uuid
 
 import FreeCAD as App
 
-from . import bodies, log, warn
+from . import bodies, log, taken_over, warn
 from . import derive_core as core
 from . import parameters_core, parameters_text, text_core
 
@@ -189,6 +189,7 @@ def read_doc(doc):
         items[key] = {
             "label": body.Label,
             "shape": solid,
+            "made_by": taken_over.origins(body),
             "global": glob,
             "local": local,
             "material": _material_of(body),
@@ -350,6 +351,7 @@ class _Copy:
             self._write(self.copy)
         try:
             self.doc = App.openDocument(self.copy, True)  # hidden: no tab of its own
+            self.doc.UndoMode = 0  # (only read: nothing done to it is part of an undo step)
         except Exception as exc:
             self._remove_file()
             raise DeriveError(
@@ -566,7 +568,8 @@ def _build_body(master, data, component, structured=False):
     bodies.mark(holder, SOLID_TYPE)
     bodies.hide_from_timeline(holder)
     _mark_derived(holder, master)
-    holder.Shape = _solid_shape(data, True if structured else master.PlaceAtOrigin)
+    shape = _solid_shape(data, True if structured else master.PlaceAtOrigin)
+    taken_over.put(holder, shape, data.get("made_by"))
     body = _new_body(doc, data["label"], component)
     _mark_derived(body, master)
     body.BaseFeature = holder
@@ -1036,7 +1039,8 @@ def update(master, data=None):
             holder = _solid_holder(body) if body is not None else None
             if holder is not None:
                 structured = key in inside or _in_derived_component(master, body)
-                holder.Shape = _solid_shape(item, True if structured else master.PlaceAtOrigin)
+                shape = _solid_shape(item, True if structured else master.PlaceAtOrigin)
+                taken_over.put(holder, shape, item.get("made_by"))
                 holder.touch()
                 _copy_look(body, item)
         elif kind == "sketch":

@@ -16,6 +16,9 @@ E  A bigger one stopped by Esc in its progress window: the dialog says so and st
 F  Only the rows that count are shown.
 G  A box of 30 x 20 x 16 mm with a closed hollow (walls of 2 mm): Fill shows, the hollow is filled, 25 %:
    9600 - 26 x 16 x 12 x 0.75 = 5856 mm3.
+H  The same edited: Blend Distance 0.6 (the volume stays), Drain Holes ticked: the dialog says how many empty spaces
+   there are and how many holes they get, the quick look shows where. A face clicked for them, OK: two round holes of
+   2.5 mm in the top, 2 x 4.909 mm2. Undo takes both away.
 """
 
 import FreeCAD as App
@@ -372,6 +375,7 @@ def d_bare():
     m.choose(p.skin_on, "None")
     h.check("F: no Skin Thickness without a skin",
             not row(p.numbers["skin"].widget) and not row(p.fields["open"].widget))
+    h.check("F: and nothing to blend into or to drain", not row(p.numbers["blend"].widget) and not row(p.drain))
     h.caught_up(p)
     h.check("D: no skin: the block is not shown round it", not bs.shown(s["body"]) and m.shown(p.step))
     h.shot("6c-bare")
@@ -507,6 +511,66 @@ def g_made():
     made, want = step(), 30 * 20 * 16 - 0.75 * 26 * 16 * 12
     h.check("G: the hollow is filled: the volume by hand", m.closed(made)
             and abs(m.volume(made) - want) < 0.02 * want, (m.volume(made), want))
+    s["plain"] = m.volume(made)
+    bs.timeline_double_click(made)
+
+
+g_made.done = ready
+g_made.done_what = "the dialog for editing"
+g_made.timeout_s = 60
+
+
+# -- H: a blend and drain holes ------------------------------------------------------------------
+def h_values():
+    p = m.panel()
+    h.check("H: Blend Distance and Drain Holes have their rows", row(p.numbers["blend"].widget) and row(p.drain))
+    h.check("H: no more rows until it is ticked",
+            not row(p.numbers["drain_size"].widget) and not row(p.fields["drain"].widget))
+    h.check("H: the empty spaces that are closed are counted", "2 separate empty spaces, closed all round"
+            in p.info.text(), p.info.text())
+    value("blend", "0.6")
+    p.drain.click()
+    h.check("H: the diameter and the faces", row(p.numbers["drain_size"].widget) and row(p.fields["drain"].widget))
+    value("drain_size", "2.5")
+    h.caught_up(p)
+    h.check("H: the dialog says what it makes", "2 drain holes of 2.5 mm" in p.info.text(), p.info.text())
+    h.check("H: it says all it has to say", p.info.height() >= p.info.heightForWidth(p.info.width()),
+            (p.info.height(), p.info.heightForWidth(p.info.width())))
+    h.check("H: they stand out at the bottom", p.step.Mesh.BoundBox.ZMin < -2 and p.step.Mesh.BoundBox.ZMax < 16.01,
+            str(p.step.Mesh.BoundBox))
+    h.settle()
+    h.check("H: and that is in sight", p.info.visibleRegion().boundingRect().height() > 0.9 * p.info.heightForWidth(
+        p.info.width()), (p.info.visibleRegion().boundingRect().height(), p.info.heightForWidth(p.info.width())))
+    h.shot("9-drain")
+    bs.click_box("drain")
+    h.settle()
+    h.click(V(20, 12, 16))
+    h.settle()
+    h.check("H: a face is picked, and where", len(p.links["drain"]) == 1 and len(p.drain_near) == 1
+            and (p.drain_near[0] - V(20, 12, 16)).Length < 1.0, (p.links, p.drain_near))
+    h.caught_up(p)
+    h.check("H: no refusal", not p.message.text(), p.message.text())
+    h.task_button("OK")
+
+
+h_values.done = lambda: m.panel() is None
+h_values.done_what = "the dialog closed"
+h_values.timeout_s = 60
+
+
+def h_made():
+    import math
+    from Fission180Tests.headless.lattice_check import filled
+
+    made = step()
+    gone = 600 - filled(made.Mesh, (0, 0, 15.5))
+    want = 2 * math.pi * 1.25**2
+    h.check("H: two round holes of 2.5 mm in the top", m.closed(made) and abs(gone - want) < 0.02 * want, (gone, want))
+    h.check("H: the volume stays, less the holes", 0 < s["plain"] - m.volume(made) < 0.01 * s["plain"],
+            (m.volume(made), s["plain"]))
+    h.shot("10-drained")
+    bs.undo()
+    h.check("H: undo", abs(m.volume(made) - s["plain"]) < 1e-3 and not made.Drain, m.volume(made))
 
 
 def end():
@@ -517,6 +581,6 @@ h.run(
     "lattice_dialog",
     [setup, a_open, a_pick, a_values, b_made, c_cancel, c_again, c_thickness, c_undo, i_square, i_into, i_back, d_faces, d_end,
      d_made, d_open, d_opened, d_bare, d_bared, e_open, e_stop, e_stopped, e_nothing,
-     g_open, g_fill, g_made, end],
+     g_open, g_fill, g_made, h_values, h_made, end],
     paced_by="state",
 )

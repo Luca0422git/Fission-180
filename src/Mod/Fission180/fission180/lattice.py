@@ -36,10 +36,12 @@ DEFAULTS = {
     "EndThickness": 0.4,
     "GradeLength": 10.0,
     "Skin": 1.2,
+    "Blend": 0.0,
+    "DrainDiameter": 3.0,
     "Refinement": "Medium",
 }
 LENGTHS = ("CellSize", "CellSizeX", "CellSizeY", "CellSizeZ", "Thickness", "EndThickness",
-           "GradeLength", "Skin")
+           "GradeLength", "Skin", "Blend", "DrainDiameter")
 DRAFTS = set()  # "document/step" of the steps a dialog shows quickly, on a coarse grid (draft)
 
 
@@ -74,6 +76,16 @@ def ensure_properties(obj, group, add, enum):
         "How thick the solid wall round the lattice is", DEFAULTS["Skin"])
     add(obj, "App::PropertyLinkSubListGlobal", "OpenFaces", group,
         "With Open Faces: the faces without a wall, which the lattice reaches")
+    add(obj, "App::PropertyLength", "Blend", group,
+        "The radius with which walls and struts run into the skin (0: a sharp corner)", DEFAULTS["Blend"])
+    add(obj, "App::PropertyBool", "Drain", group,
+        "A hole into each empty space that is closed all round, to let resin or powder out", False)
+    add(obj, "App::PropertyLength", "DrainDiameter", group, "The drain holes' diameter",
+        DEFAULTS["DrainDiameter"])
+    add(obj, "App::PropertyLinkSubListGlobal", "DrainFaces", group,
+        "The faces the drain holes go through (none: into the lowest places)")
+    add(obj, "App::PropertyVectorList", "DrainNear", group,
+        "Where the drain holes should be near to, in the component (none: the middle)")
     enum(obj, "Refinement", group, "How fine the triangles are", REFINEMENTS, DEFAULTS["Refinement"])
 
 
@@ -217,6 +229,43 @@ def wall_of(obj):
     return 0.0 if obj.SkinOn == BARE or fills_hollow(obj) else float(obj.Skin)
 
 
+def has_wall(obj):
+    """Whether there is a wall round the lattice: its own skin, or that of the hollow it fills."""
+    return obj.SkinOn != BARE or fills_hollow(obj)
+
+
+def blend_of(obj):
+    return float(obj.Blend) if has_wall(obj) else 0.0
+
+
+def drain_of(obj, container):
+    """What the step asks of drain holes (lattice_drain_core.Drain); None: nothing. `container`: the component's
+    place in the design (up is the design's Z)."""
+    if not obj.Drain or not has_wall(obj):
+        return None
+    from . import lattice_drain_core as draining
+
+    import FreeCAD as App
+
+    back = container.inverse()
+    faces = None
+    if any(True for _face in _faces(obj.DrainFaces)):
+        faces = face_triangles(obj.DrainFaces, back)
+        if faces is None:
+            raise MeshError("Some of the faces picked for the drain holes are gone from the body: edit the step and "
+                            "pick them again.")
+    near = [tuple(q) for q in obj.DrainNear][:1]
+    return draining.Drain(float(obj.DrainDiameter), faces, near[0] if near else None,
+                          tuple(back.Rotation.multVec(App.Vector(0, 0, 1))))
+
+
+def _at(container, point):
+    """A point of the component, in the design."""
+    import FreeCAD as App
+
+    return tuple(container.multVec(App.Vector(*point)))
+
+
 def hollow_volume(body):
     """How much the closed hollows of a body hold, the box round them, their surface; (0.0, None, 0.0): it has
     none."""
@@ -281,7 +330,10 @@ def _faces(links):
     """The faces (shapes in the design) of a link's picks; None for one that is gone."""
     import Part
 
+    from . import mesh
+
     for obj, subs in links or []:
+        place = mesh.container_placement(obj)  # (Part.getShape leaves out where the component stands)
         for sub in [subs] if isinstance(subs, str) else subs:
             if not sub.split(".")[-1].startswith("Face"):
                 continue
@@ -289,13 +341,17 @@ def _faces(links):
                 shape = Part.getShape(obj, sub, needSubElement=True)
             except Exception:
                 shape = None
-            yield shape if shape is not None and not shape.isNull() and shape.ShapeType == "Face" else None
+            if shape is None or shape.isNull() or shape.ShapeType != "Face":
+                yield None
+                continue
+            shape.Placement = place.multiply(shape.Placement)
+            yield shape
 
 
 def source_stamp(obj):
     """What the bodies it reads are now: the same again, the same lattice."""
     read = [obj.Source]
-    for prop in ("StartFaces", "EndFaces", "OpenFaces"):
+    for prop in ("StartFaces", "EndFaces", "OpenFaces", "DrainFaces"):
         read += [o for o, _subs in getattr(obj, prop) or []]
     return tuple(_stamp(o) for o in read)
 
@@ -405,6 +461,8 @@ def uses(obj, prop):
         "Solidity": not thick, "Thickness": thick, "EndSolidity": graded and not thick,
         "EndThickness": graded and thick, "GradeLength": obj.Grading == INWARD,
         "Skin": obj.SkinOn != BARE and not fills_hollow(obj),
+        "Blend": has_wall(obj) and (float(obj.Blend) > 0 or prop in dict(obj.ExpressionEngine)),
+        "DrainDiameter": has_wall(obj) and bool(obj.Drain),
     }.get(prop, True)
 
 
@@ -461,21 +519,66 @@ def _size(obj, refinement=None):
         points, triangles = core.estimate(
             pattern_of(obj), refinement or refinement_of(obj), low, high, by_thickness(obj),
             wall_of(obj), volume, sides, bare, fills_hollow(obj), area,
-            first if obj.Grading == INWARD else None)
+            first if obj.Grading == INWARD else None, blend_of(obj),
+            _part_left(obj, low, high, volume, area, bare, box, sides, (refinement or refinement_of(obj)) == "Draft"))
         said = core.too_big(points, triangles, pattern_of(obj), bool(bare))
         if (refinement or refinement_of(obj)) == "Draft" and core.LOOK < triangles and not said:
             return core.LOOK, 1.5, ""  # (only a slice of it is made)
         draft = (refinement or refinement_of(obj)) == "Draft"
         inside = points * volume / max(sides[0] * sides[1] * sides[2], 1e-9)  # (the grid's points in the body)
         each = SECONDS_A_TRIANGLE[0 if not bare else 1 if draft else 2]
-        return triangles, 0.4 + SECONDS_A_POINT[0] * points + SECONDS_A_POINT[1] * inside + each * triangles, said
+        took = 0.4 + SECONDS_A_POINT[0] * points + SECONDS_A_POINT[1] * inside + each * triangles
+        if blend_of(obj) and not by_thickness(obj):
+            step = core.first_step(pattern_of(obj), blend_of(obj), sides)
+            took += SECONDS_A_GUESS * float(np.prod(sides)) / step**3
+        if obj.Drain and has_wall(obj) and not draft:
+            size = cell_size(obj)
+            pipes = 2.0 * sides[0] * sides[1] / (size[0] * size[1]) if obj.CellShape == "2.5D X-Cell" else 2.0
+            took += SECONDS_A_DRAIN[0] * triangles + SECONDS_A_DRAIN[1] * min(pipes, 400.0)
+        return triangles, took, said
     except Exception:
         return None
+
+
+def _asked(obj):
+    """What decides how much of its solidity a blend leaves the lattice: the same again, the same part."""
+    names = ["CellShape", "Fill", "SkinOn", "Skin", "Blend", "DensityBy", "Grading", "GradeDirection", "GradeLength",
+             "Solidity", "EndSolidity"] + [w + axis for w in ("Move", "Turn") for axis in "XYZ"]
+    faces = tuple((o.Name, tuple(subs)) for prop in ("StartFaces", "EndFaces", "OpenFaces")
+                  for o, subs in getattr(obj, prop) or [])
+    return (tuple(cell_size(obj)), faces, source_stamp(obj)) + tuple(
+        getattr(v, "Value", v) for v in (getattr(obj, name) for name in names))
+
+
+def _part_left(obj, low, high, volume, area, bare, box, sides, look):
+    """How much of its solidity the blend leaves the lattice: what the last computing (the quick look too) found,
+    else about, from a small block (lattice_core.part_left). `look`: before a quick look, which is to stay quick."""
+    from . import mesh
+
+    blend = blend_of(obj)
+    if not blend or by_thickness(obj):
+        return 1.0
+    asked, facts = _asked(obj), facts_of(obj)
+    if facts and facts.get("for") == asked:
+        return facts["part"]
+    if look:
+        return 1.0
+    known = mesh._cache(obj).get("lattice_part")
+    if known is None or known[0] != asked:
+        hollow = fills_hollow(obj)  # (`bare`: how much of the surface has no skin; all of a hollow's has one)
+        middle = np.array([box.XMin + box.XMax, box.YMin + box.YMax, box.ZMin + box.ZMax]) / 2.0
+        known = asked, core.part_left(pattern_of(obj), low, high, wall_of(obj), blend, volume,
+                                      area * (1.0 if hollow else 1.0 - bare), middle - np.asarray(sides) / 2.0,
+                                      sides, hollow)
+        mesh._cache(obj)["lattice_part"] = known
+    return known[1]
 
 
 # Measured 2026-12-23 on 119 lattices, one at a time on one core. Right within a factor of 2: where the faces cut
 # the lattice off it is worked out one to three times, until the solidity is right and no triangle is too thin.
 SECONDS_A_POINT = (0.25e-6, 2e-6)  # of the grid, and once more for those in the body
+SECONDS_A_DRAIN = (1.3e-6, 0.2)  # with drain holes: for each triangle (which space is where), and for each hole
+SECONDS_A_GUESS = 6e-6  # of the first look at how much of the solidity the blend takes
 SECONDS_A_TRIANGLE = (0.8e-6, 3e-6, 9e-6)  # with a skin all round; cut off by the faces: a quick look, the result
 
 
@@ -543,12 +646,14 @@ def _compute(obj):
         skinned = _skinned(obj, groups, solid)
     density = density_of(obj, *room, container.inverse() if moved else None)
     look = refinement == "Draft"  # (the dialog shows the lattice alone, in the see-through body)
+    blend, drain = blend_of(obj), drain_of(obj, container)
 
     def work(report):  # (plain numbers only: it may run beside the window)
         if in_hollow:
-            return core.fill_hollows(points, faces, pattern, density, refinement, thickness, report, look)
+            return core.fill_hollows(points, faces, pattern, density, refinement, thickness, report, look,
+                                     blend, drain)
         return core.make(points, faces, pattern, density, wall, refinement, thickness, report,
-                         skinned, look)
+                         skinned, look, blend, drain)
 
     body = points, faces
     try:
@@ -566,9 +671,13 @@ def _compute(obj):
     if in_hollow or skinned is None and wall > 0:  # (each in its skin, whole)
         facts["pieces"] = facts["lumps"]
     facts["whole"] = whole + (facts["region"] if in_hollow else 0.0)  # (solid through and through)
-    facts["volume"] = facts["whole"] - facts["empty"]
+    facts["volume"] = facts["whole"] - facts["empty"] - facts.get("bored", 0.0)
     facts["triangles"], facts["thickness"] = len(faces), thickness
-    facts["sizes"], facts["walls"] = core.thick(pattern, density, thickness, facts["step"]), pattern.walls
+    facts["sizes"], facts["walls"] = core.thick(
+        pattern, density, thickness, facts["step"], facts["part"]), pattern.walls
+    facts["holes_at"] = [_at(container, q) for q in facts.get("holes_at", ())]
+    facts["drain"] = None if drain is None else (2.0 * drain.radius, drain.faces is not None)
+    facts["for"] = _asked(obj)
     mesh._cache(obj)["lattice"] = facts
     return result, None, words(facts, refinement == "Draft", obj.Document)
 
@@ -590,9 +699,11 @@ def size_words(facts, doc=None):
 
 def words(facts, draft=False, doc=None):
     """The line under the dialog's options, and what the step keeps about itself."""
+    drains = drain_words(facts, doc)
     if draft:
-        return "%s; a quick look%s, coarser than the result" % (
-            size_words(facts, doc), " at one slice of the lattice" if facts.get("slice") else "")
+        return "%s; a quick look%s, coarser than the result%s" % (
+            size_words(facts, doc), " at one slice of the lattice" if facts.get("slice") else "",
+            drains and ". " + drains)
     text = "%s triangles, %.1f %% of the inside filled, %.0f %% of a solid body's volume, %s" % (
         format(facts["triangles"], ","), 100.0 * facts["share"],
         100.0 * facts["volume"] / facts["whole"], size_words(facts, doc)
@@ -605,7 +716,35 @@ def words(facts, draft=False, doc=None):
     asked = facts["asked"]
     if not facts["thickness"] and abs(facts["share"] - asked) > 0.02:
         text += ". It is not the %.1f %% asked for: the inside has room for only a few cells" % (100.0 * asked)
-    return text
+    return text + (drains and ". " + drains)
+
+
+def drain_words(facts, doc=None):
+    """How many empty spaces there are, how many got a hole, how many stay closed and why; "": none is closed."""
+    from . import design_units
+
+    asked, spaces = facts.get("drain"), facts.get("spaces")
+    if spaces is None:  # (only a slice was looked at)
+        return "OK makes the drain holes" if asked else ""
+    if not spaces:
+        return "No empty space is closed all round, so no drain hole is needed" if asked else ""
+    many = "1 empty space" if spaces == 1 else "%d separate empty spaces" % spaces
+    if not asked:
+        return "%s, closed all round" % many
+    size, picked = design_units.length_text(asked[0], doc), asked[1]
+    text = "%s, %s drain hole%s of %s" % (
+        many, facts["holes"] or "no", "" if facts["holes"] == 1 else "s", size)
+    if not facts["left"]:
+        return text
+    why = {
+        "narrow": "there is no room for a hole of that size",
+        "away": "no straight way leads in from the picked faces" if picked else "no straight way leads up into them",
+        "many": "more holes than that are not made in one body",
+    }
+    parts = ["%d: %s" % (n, why[k]) for k, n in facts["why"].items()] if len(facts["why"]) > 1 else [
+        why[k] for k in facts["why"]]
+    return "%s; %d stay%s closed%s" % (
+        text, facts["left"], "s" if facts["left"] == 1 else "", " (%s)" % "; ".join(parts) if parts else "")
 
 
 def facts_of(obj):

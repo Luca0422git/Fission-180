@@ -1607,6 +1607,15 @@ bodies.CONSUMERS["Stitch"] = _stitched_bodies
 bodies.CONSUMERS["BoundaryFill"] = _fill_tools
 
 
+def _pieces_not_there(step, active):
+    """The bodies an Unstitch or Untrim made, while it is suppressed or rolled back (bodies.MAKERS)."""
+    found = [] if active else [piece_body(piece) for piece in pieces_of(step)]
+    return [body for body in found if body is not None]
+
+
+bodies.MAKERS["Unstitch"] = bodies.MAKERS["Untrim"] = _pieces_not_there
+
+
 # -- helpers for the dialogs and the browser -------------------------------------------------------
 def hide_sketches(step):
     """The sketches a CREATE step was made from are hidden on OK (Fusion hides a sketch

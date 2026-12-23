@@ -304,15 +304,18 @@ def _items(value):
     return out
 
 
-def remember(feature, props, memory=MEMORY):
+def remember(feature, props, memory=MEMORY, now=False):
     """Store where the part elements linked by `props` are now (after a good compute), in the
     hidden property `memory` (saved with the file): refind.describe's records (what each
-    element is, where, and where the elements like it are)."""
+    element is, where, and where the elements like it are). In the middle of a timeline operation
+    only once that has settled (picks.later), or `now`."""
     import json
 
-    from . import pattern_copies
+    from . import pattern_copies, picks
     from . import refind as finder
 
+    if not now and picks.later(feature, memory):
+        return
     data = {}
     for prop in props:
         rows = []
@@ -352,11 +355,12 @@ def refind(feature, props, memory=MEMORY, exact=False, copies=False):
     `copies`: only those are looked at."""
     import json
 
+    name_of_memory = memory
     try:
         memory = json.loads(getattr(feature, memory, "") or "{}")
     except Exception:
         return {}
-    from . import pattern_copies
+    from . import pattern_copies, picks
     from . import refind as finder
 
     changed = {}
@@ -398,7 +402,12 @@ def refind(feature, props, memory=MEMORY, exact=False, copies=False):
                     new_subs.append(sub)
                     continue
                 if lost and linked is not None and not is_sketch(linked):
-                    rec = next((r for n, s, r in rows if n == linked.Name and s == short), None)
+                    # (its own row first: a lost "?Face14" beside a pick that was renamed to Face14)
+                    at = sum(len(x) for _o, x in fixed) + len(new_subs)
+                    own = rows[at : at + 1] if len(rows) == sum(len(x) for _o, x in entries) else []
+                    rec = next(
+                        (r for n, s, r in own + rows if n == linked.Name and s == short), None
+                    )
                     if rec is None:
                         # The step it was picked on was rebuilt as a new object (an extrude
                         # made thin): the link moved there with the old name.
@@ -415,7 +424,7 @@ def refind(feature, props, memory=MEMORY, exact=False, copies=False):
                     found = None
                     if rec:
                         result = finder.find_again(finder.pool_of(linked.Shape, linked), rec, taken)
-                        if exact and result.why not in (finder.SAME, finder.MADE):
+                        if exact and result.why not in finder.SURE:
                             result.name = None
                         elif not exact or result.name:
                             finder.tell(feature, linked, short, result)
@@ -435,6 +444,8 @@ def refind(feature, props, memory=MEMORY, exact=False, copies=False):
                     else:
                         setattr(feature, prop, [(o, s) for o, s in fixed])
                 changed.update(renames)
+                if picks.later(feature, name_of_memory):
+                    picks._call_as_now(feature, prop, name_of_memory)
             except Exception:
                 pass
     return changed

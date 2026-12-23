@@ -23,7 +23,8 @@ import FreeCAD as App
 from . import appearance, bodies, body_visibility, components, log, material, parameters
 from . import configurations_core as core, configurations_more as more
 from . import configurations_original as original
-from . import parameters_core, parameters_text, primitive_sizes, text_core, timeline_ops, warn
+from . import parameters_core, parameters_text, primitive_sizes, taken_over, text_core
+from . import timeline_ops, warn
 
 STORE = "Fission180Configurations"  # the hidden object's name (saved in designs: keep it)
 Error = core.ConfigurationError
@@ -1509,6 +1510,10 @@ class Variants:
     def use(self, row_id):
         """The copy becomes configuration `row_id`. Raises Error with what fails in it: nobody
         sees the copy, so a file, a part or a view made of it would be wrong without a word."""
+        # (FreeCAD gives the active design an undo step of its own, "-> Activate Configuration",
+        # when another design opens one: the copy is the active one until this one is done)
+        if App.ActiveDocument is not self.doc:
+            App.setActiveDocument(self.doc.Name)
         broken = activate(self.doc, row_id)
         if broken:
             raise Error(broken)
@@ -1535,6 +1540,7 @@ class Variants:
                     "label": body.Label,
                     "shape": bodies.global_shape(body).copy(),
                     "local": bodies.baked(body.Shape).copy(),
+                    "made_by": taken_over.origins(body),
                     "inside": [
                         (c.Name, c.Label, App.Placement(c.Placement))
                         for c in design_insert._chain(body)

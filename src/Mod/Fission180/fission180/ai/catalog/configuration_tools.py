@@ -93,7 +93,7 @@ define(
     "List configurations",
     "parameters",
     "SOLID > CONFIGURE > Configuration Table",
-    "The variants (configurations) of the design: each one's name, whether it is the active one "
+    "The variants (configurations) of the design. Each one's name, whether it is the active one "
     "(the one the design shows now) and its values by column; the columns with their id, kind "
     "and name; off_with: steps that are off in it because one they stand on is suppressed; the theme "
     "tables (columns that change together) with their themes, each one's "

@@ -274,8 +274,8 @@ def bodies_mass(study, picked, label="Point Mass (Auto)"):
                 % (label, name, body.Label)
             )
         shape = bodies.global_shape(body, copy=False)
-        for solid in shape.Solids:
-            mass = solid.Volume * 1e-9 * float(density)
+        for solid, part in _sim().lattices.weighed(study, body, shape):
+            mass = solid.Volume * 1e-9 * float(density) * part
             centre = solid.CenterOfMass
             total += mass
             for k, c in enumerate((centre.x, centre.y, centre.z)):

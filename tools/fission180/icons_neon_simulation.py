@@ -126,6 +126,20 @@ def _():
     )
 
 
+@neon_icon("sim_solve_configurations")
+def _():
+    # one part in three sizes, each with its answer: too weak, strong enough, strong enough
+    out = ""
+    for y, high, good in ((8, 4, False), (18, 7, True), (31, 11, True)):
+        middle = y + high / 2.0
+        out += npoly([(4, y), (29, y), (29, y + high), (4, y + high)], NP, NW, fo=0.14)
+        if good:
+            out += nb_check(38.5, middle, 7, NB_S, 1.8)
+        else:
+            out += nl("M35 %g l7 7 M42 %g l-7 7" % (middle - 3.5, middle - 3.5), NA, NW, glow=0.24)
+    return out
+
+
 @neon_icon("sim_results")
 def _():
     # the bracket in result bands (hot at the root) and the scale beside it

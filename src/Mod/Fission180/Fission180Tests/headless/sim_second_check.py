@@ -602,5 +602,10 @@ def main():
             bad("%s: %s" % (function.__name__, traceback.format_exc()))
         for name in list(App.listDocuments()):
             App.closeDocument(name)
+    from fission180 import material as materials
+
+    for row in materials.user_entries():  # (none stays behind in this profile's own materials)
+        if row["label"] == "Brittle of my own":
+            materials.delete_user_material(row["key"])
     print("\nsecond done %d" % done, flush=True)
     os._exit(0)

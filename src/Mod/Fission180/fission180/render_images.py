@@ -105,6 +105,31 @@ def png_bytes(pixels):
     )
 
 
+# -- smaller copies ---------------------------------------------------------------------------------
+def shrunk(pixels, most):
+    """A copy whose longer side has at most `most` pixels: the mean of each square of them."""
+    step = max(1, -(-max(pixels.shape[:2]) // int(most)))
+    if step == 1:
+        return pixels
+    h, w = pixels.shape[0] // step * step, pixels.shape[1] // step * step
+    cells = pixels[:h, :w].reshape(h // step, step, w // step, step, -1).astype(np.float32)
+    return (cells.mean(axis=(1, 3)) + 0.5).astype(np.uint8)
+
+
+def side_by_side(pictures, most, gap=6):
+    """Pictures of one size in rows, from the left and from the top, in one no bigger than
+    `most`."""
+    across = int(math.ceil(math.sqrt(len(pictures))))
+    small = [shrunk(p, max(16, most // across - gap)) for p in pictures]
+    h, w, deep = small[0].shape
+    down = -(-len(small) // across)
+    out = np.full((down * (h + gap) - gap, across * (w + gap) - gap, deep), 255, dtype=np.uint8)
+    for i, one in enumerate(small):
+        y, x = i // across * (h + gap), i % across * (w + gap)
+        out[y : y + h, x : x + w] = one
+    return out
+
+
 # -- OpenEXR ----------------------------------------------------------------------------------------
 def write_exr(path, rgb, whole=False):
     """Write linear light (h x w x 3, floats) as an OpenEXR file: 16 bit numbers, packed (whole:

@@ -98,7 +98,7 @@ WORDS = {
     "SurfaceMerge": "join, combine faces",
     "MeshTessellate": "make a mesh, stl, triangles",
     "VolumetricLattice": "gyroid, infill, honeycomb, lightweight, lighter, foam, sponge, truss, octet, "
-    "tpms, implicit, sparse, hollow, fill a body, 3d print",
+    "tpms, implicit, sparse, hollow, fill a body, 3d print, drain hole, blend",
     "MeshRepair": "fix, heal, close holes",
     "MeshReduce": "simplify, fewer triangles, decimate, smaller file",
     "MeshRemesh": "even triangles",
@@ -193,6 +193,7 @@ WORDS = {
     "SimThermalLoads": "heat, temperature, hot, cold, cooling, convection, radiation, watt",
     "SimConstraints": "fixed, held, support",
     "SimSolve": "run, calculate, start",
+    "SimSolveConfigurations": "which size is strong enough, compare variants, lightest, strength of every size",
     "CamNewSetup": "cnc, milling, machining, toolpath, stock",
     "CamPostProcess": "g-code, gcode, nc file, cnc",
     "CamSimulate": "preview the toolpath, cnc",

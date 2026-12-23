@@ -84,7 +84,7 @@ def fillet_edge_gone():
     m.call("fillet", edges=TOP_EDGES, radius=2)
     step = newest()
     timeline_ops.delete(doc(), [made])
-    return step, "no longer exist", "pick them again"
+    return step, "edges are gone", "pick them again"
 
 
 def chamfer_after_thinner_plate():
@@ -107,7 +107,7 @@ def shell_face_gone():
     m.call("shell", faces=TOP, thickness=2)
     step = newest()
     timeline_ops.delete(doc(), [made])
-    return step, "no longer exist", "pick them again"
+    return step, "face is gone", "pick it again"
 
 
 def draft_too_steep():
@@ -248,11 +248,24 @@ def thread_too_thick():
     return newest(), "thicker than the rod", "size that fits"
 
 
+def thread_too_small():
+    sleeve = m.sketch([{"circle": [0, 0, 24]}, {"circle": [0, 0, 16.5]}], "Sleeve Sketch")
+    m.call("extrude", profile=sleeve, distance=20, name="Sleeve")
+    m.call("thread", faces={"type": "cylinder", "radius": 16.5, "count": 1}, modeled=True)
+    said = timeline_ops.problem(newest())  # (M33 in a bore of 33 mm, as it is offered)
+    check(said[0] in ("", "ok"), "a thread of the hole's own size is no misfit", said)
+    sketch = doc().getObject(sleeve)
+    inner = [i for i, c in enumerate(sketch.Constraints) if c.Type in ("Radius", "Diameter") and c.Value in (16.5, 33.0)][0]
+    sketch.setDatum(inner, App.Units.Quantity("%s mm" % (20 if sketch.Constraints[inner].Type == "Radius" else 40)))
+    return newest(), "smaller than the hole", "size that fits"
+
+
 FAILURES = (
     fillet_too_big, fillet_edge_gone, chamfer_after_thinner_plate, wall_too_thick, shell_face_gone,
     draft_too_steep, hole_beside, hole_places_gone, cut_beside, cut_takes_all, extrude_open, extrude_empty,
     extrude_nothing, revolve_across_the_axis, sweep_path_empty, loft_flat, loft_section_empty,
     pattern_of_nothing, combine_apart, combine_covered, split_beside, thread_too_thick,
+    thread_too_small,
 )  # fmt: skip
 
 

@@ -450,7 +450,7 @@ def _slack(obj):
         return 0.0
 
 
-def _moved_plane(obj, shape, normal, slack=0.0):
+def _moved_plane(obj, shape, normal, slack=0.0, rec=None):
     """A flat face moved along its normal (pushed / pulled, the body made thicker): the face
     with the same normal under the decal's middle, nearest first. (name, face, the middle
     put onto it) or (None, None, None)."""
@@ -474,7 +474,8 @@ def _moved_plane(obj, shape, normal, slack=0.0):
         except Exception:
             continue
         if best_d is None or abs(offset) < best_d - 1e-9:
-            best, best_d = (name, face, projected), abs(offset)
+            if not _is_other(obj, rec, name):
+                best, best_d = (name, face, projected), abs(offset)
     return best
 
 
@@ -832,7 +833,7 @@ def follow(obj, shape):
         movers = []
         for name, face in faces:  # the same face, moved
             place = _rigid(rec, face, tol)
-            if place is not None:
+            if place is not None and not _is_other(obj, rec, name):
                 movers.append((name, face, place))
         if movers:
             name, face, place, whole = _likeliest(obj, rec, shape, movers, tol)
@@ -843,15 +844,25 @@ def follow(obj, shape):
             # decal sits is trusted first; the turn only when nothing else fits.
             found = _by_history(obj, rec, shape)
             if found[1] is None:
-                found = _in_place(obj, shape)
+                found = _in_place(obj, shape, rec)
             return found if found[1] is not None else (name, face, ("moved", place))
         found = _by_history(obj, rec, shape)
         if found[1] is not None:
             return found
-    return _in_place(obj, shape)
+    return _in_place(obj, shape, rec)
 
 
-def _in_place(obj, shape):
+def _is_other(obj, rec, name):
+    """True when a face is known to be another one than the decal's (refind.made_otherwise)."""
+    from . import refind
+
+    try:
+        return bool(rec) and refind.made_otherwise(obj.Body, name, rec.get("made"))
+    except Exception:
+        return False
+
+
+def _in_place(obj, shape, rec=None):
     """follow() without a remembered face, or when it does not tell: the face under the
     decal's middle, a flat face pushed / pulled under it, a cylinder made thicker / thinner."""
     anchor = obj.Anchor
@@ -861,7 +872,7 @@ def _in_place(obj, shape):
     if face is not None:
         return name, face, ("same", None)
     if obj.Surface == "Plane":
-        name, face, point = _moved_plane(obj, shape, normal, slack)
+        name, face, point = _moved_plane(obj, shape, normal, slack, rec)
         if face is not None:
             return name, face, ("plane", point)
     if obj.Surface == "Cylinder":
@@ -921,7 +932,15 @@ def remember_face(obj, face=None, shape=None):
             return False
     if shape is None:
         shape = body_shape(obj.Body)
-    text = json.dumps(face_record(face, obj.Anchor.Base, shape), sort_keys=True)
+    rec = face_record(face, obj.Anchor.Base, shape)
+    try:
+        from . import refind
+
+        name = next("Face%d" % i for i, f in enumerate(shape.Faces, 1) if f.isSame(face))
+        rec["made"] = refind.made_note(obj.Body, name)
+    except Exception:
+        pass
+    text = json.dumps(rec, sort_keys=True)
     if getattr(obj, RECORD, "") != text:
         setattr(obj, RECORD, text)
     return True

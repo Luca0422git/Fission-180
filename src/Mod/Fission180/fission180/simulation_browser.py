@@ -190,14 +190,17 @@ def tree(doc):
     model = []
     from .simulation_dialogs import body_title
 
-    for body in bodies.solid_bodies(doc):
+    filled = {body.Name: step for body, step in sim.lattices.of_design(doc)}
+    for body in sim.lattices.solid_bodies(doc):
+        # (a body with a lattice in it: the eye is the lattice's, which the design shows)
+        seen = filled.get(body.Name, body)
         try:
-            visible = bool(body.ViewObject.Visibility) if body.ViewObject is not None else None
+            visible = bool(seen.ViewObject.Visibility) if seen.ViewObject is not None else None
         except Exception:
             visible = None
         model.append(
             {
-                "name": body.Name,
+                "name": seen.Name,
                 # inside a component "<component> / <body>": a design of inserted parts has a
                 # "Body1" in every component (Fusion shows them under their components)
                 "label": body_title(body),
@@ -229,6 +232,12 @@ def starts_open(key):
 def _object(doc, node):
     name = node.get("object") or node.get("study")
     return doc.getObject(name) if doc is not None and name else None
+
+
+def _solid(obj):
+    """The body a "Bodies" row stands for in a study: of a lattice, the solid body it fills."""
+    lattices = _sim().lattices
+    return obj.Source if obj is not None and lattices.is_lattice(obj) else obj
 
 
 def _study_of(doc, node):
@@ -306,7 +315,7 @@ def only_highlight(doc, picks):
 def _references(doc, node):
     """[(object, [element names])] of a row: a body, or what a constraint or load is on."""
     if node.get("kind") == "sim_body":
-        obj = _object(doc, node)
+        obj = _solid(_object(doc, node))
         return [(obj, [])] if obj is not None else []
     if node.get("kind") != "sim_item":
         return []
@@ -333,6 +342,8 @@ def hover(doc, node):
         if not bodies.alive(obj):
             continue
         try:
+            if node.get("kind") == "sim_body" and node.get("visible"):
+                return (obj, "")
             if obj.ViewObject is None or not obj.ViewObject.Visibility:
                 body = bodies.body_of(obj)
                 if body is None or body.ViewObject is None or not body.ViewObject.Visibility:
@@ -587,8 +598,8 @@ def handlers(widget, node):
         "Show Results": lambda: _show_results(study),
         "Solve": lambda: (_ui().set_active_study(study), simulation_solve_dialog.open_solve()),
         "Show/Hide": lambda: widget._set_visible(node, not node["visible"]),
-        "Exclude from Study": lambda: set_in_study(doc, obj, False),
-        "Include in Study": lambda: set_in_study(doc, obj, True),
+        "Exclude from Study": lambda: set_in_study(doc, _solid(obj), False),
+        "Include in Study": lambda: set_in_study(doc, _solid(obj), True),
     }
 
 
