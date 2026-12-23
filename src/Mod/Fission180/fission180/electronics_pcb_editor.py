@@ -59,6 +59,7 @@ class BoardEditor(EditorPage):
         self.picture = None
         self.copied = None
         self.on_open = None  # (kind, thing): a double click
+        self.on_edited = None  # (design): inside every undo step, last (pours that are filled quickly)
         self.commands = {}  # what the menu calls that is not the editor's own (electronics_pcb_ui)
         self._checks = QtCore.QTimer(self)
         self._checks.setSingleShot(True)
@@ -84,9 +85,11 @@ class BoardEditor(EditorPage):
         self.canvas.menu = self.menu_at
         self.canvas.on_key = self.key
         self.canvas.keys = {"Del", "Backspace", "Ctrl+A", "Ctrl+C", "Ctrl+V", "Ctrl+X", "Ctrl+Up", "Ctrl+Down", "Tab", "Enter"}
+        self.canvas.cancel = self._cancel
+        self.canvas.over_alpha = 0.55  # (the pads' names are read through it)
         self.canvas.chosen.connect(self._chosen)
         self.canvas.opened.connect(self._opened)
-        self.canvas.tool_changed.connect(lambda _tool: self.options_changed())
+        self.canvas.tool_changed.connect(lambda _tool: (self.canvas.hover(None), self.options_changed()))
         self.canvas.hovered.connect(self._hovered)
         self.inspector = self.add_panel("Inspector", Inspector(self))
         self.layers = self.add_panel("Layers", Layers(self))
@@ -155,6 +158,8 @@ class BoardEditor(EditorPage):
         try:
             with self.hold.edit(name, sections) as design:
                 got = change(design)
+                if self.on_edited is not None and (sections is None or "board_zones" in sections):
+                    self.on_edited(design)
         except ValueError as exc:
             self.own_change, self.refused = False, str(exc)
             if not quiet:
@@ -359,7 +364,7 @@ class BoardEditor(EditorPage):
             shown = [one for one in self._net_items if self.look.shows(one.layer)]
             draw.paint_items(painter, shown, palette, view.scale, "probe", 1.0, 0.6)
         painter.save()
-        self.picture.paint_names(painter, view, palette, width, height)
+        self.picture.paint_names(painter, view, palette, width, height, self.canvas.lifted)
         painter.restore()
         strong = (self.net,) if self.net else ()
         self.picture.paint_airwires(painter, view, palette, self.live.wires.airwires(), strong=strong)
@@ -373,6 +378,13 @@ class BoardEditor(EditorPage):
                 if one.net == net and one.kind != "zone":
                     out.append(draw.Item(None, layer, picture_._shape_prims(one.shape)))
         return out
+
+    def _cancel(self):
+        """Esc; with nothing in hand and nothing chosen it puts the lit net and the live marks out."""
+        if self.canvas.tool is self.canvas.idle and self.canvas.box is None and not self.canvas.selection:
+            self.light_net("")
+            self.marks, self.at_finding = [], None
+        Canvas.cancel(self.canvas)
 
     def light_net(self, net):
         """All copper of the net lit up; "": none."""
@@ -718,6 +730,67 @@ class BoardEditor(EditorPage):
     def split_at(self, key, x, y):
         return self.edit("Split", lambda design: board_ops.split_track(design, key, x, y))
 
+    def lock_all(self):
+        """Every part is locked, or, when all are, none."""
+        uids = [one.uid for one in self.board.footprints]
+        if not uids:
+            return self.say("There are no parts on the board yet.")
+        on = not all(one.locked for one in self.board.footprints)
+        if self.edit("Lock All" if on else "Unlock All", lambda design: board_ops.lock(design, uids, on)):
+            self.say("All parts are locked." if on else "All parts can be moved again.")
+
+    def lock_chosen_or_not(self):
+        things = [self.thing(uid) for uid in self.chosen_uids()]
+        return self.lock_chosen(not (things and all(one.locked for one in things)))
+
+    def start_split(self):
+        """A corner in a trace: the piece becomes two."""
+        def put(x, y):
+            for key in self.canvas.pick(x, y):
+                if self.kind_of(key) == "track":
+                    return self.split_at(key, x, y)
+            return self.say("Click on a trace.")
+
+        return self.canvas.start(tools.SpotTool(self, "Split", "Click on a trace where it gets a corner", put))
+
+    def name_chosen(self, value=False):
+        """Name (N) and Value (V)."""
+        uids = self.chosen_uids()
+        if len(uids) != 1:
+            return self.say("Choose one part or one trace first.")
+        kind, one = self.table()[uids[0]]
+        if kind == "footprint":
+            fields = [("field", one.uid, "Value" if value else "Reference")]
+            return self.edit_text(fields[0]) if model.find_field(one, fields[0][2]) else None
+        if value:
+            return self.say("Only parts have a value.")
+        if kind == "graphic":
+            return self.edit_text(one.uid) if one.kind == "text" else self.say("A drawing has no name.")
+        self.show_panel(self.inspector)
+        return self.say("Its net is %s: choose another one beside Signal." % (one.net or "not named"))
+
+    def show_by_name(self):
+        """Show: a part or a net by its name."""
+        def take(text):
+            words = text.strip().lower()
+            parts = [fp.uid for fp in self.board.footprints if fp.reference.lower() == words]
+            nets = [net for net in self.net_names() if net.lower() in (words, "/" + words)]
+            if not parts and not nets:
+                return "There is no part and no net %s on this board." % text.strip()
+            self.canvas.choose(parts)
+            if parts:
+                self.canvas.go_to(self.picture.scene.box(parts))
+            else:
+                self.light_net(nets[0])
+                box = draw.join([one.box for one in self._items_of_net(nets[0])])
+                if box:
+                    self.canvas.go_to(box)
+                self.say("%s is lit up. Esc puts it out." % nets[0])
+            return None
+
+        x1, y1, x2, y2 = self.canvas.view.box(self.canvas.width(), self.canvas.height())
+        return self.canvas.ask((x1 + x2) / 2, (y1 + y2) / 2, "", take, width=180, hint="Part or net, for example R1 or GND")
+
     def copy_chosen(self):
         uids = self._needs()
         if not uids:
@@ -766,12 +839,21 @@ class BoardEditor(EditorPage):
                 self.canvas.fit()
 
         def rows():
-            return [Row("Corner radius", "length", how["radius"], lambda v: how.update(radius=v), hint="0: sharp corners")]
+            def again(**new):
+                new = dict(dict(shape=shape, radius=how["radius"], cutout=cutout), **new)
+                QtCore.QTimer.singleShot(0, lambda: self.start_outline(**new))  # (not from inside the row's own signal)
+
+            out = [Row("Makes", "choice", cutout, lambda v: again(cutout=v), [(False, "The board's outline"), (True, "A cutout")]),
+                   Row("Shape", "choice", shape, lambda v: again(shape=v), [("rectangle", "Rectangle"), ("circle", "Circle"), ("polygon", "Polygon")])]
+            if shape == "rectangle":
+                out.append(Row("Corner radius", "length", how["radius"], lambda v: how.update(radius=v), hint="0: sharp corners"))
+            call = self.commands.get("outline_from_sketch")
+            return out + ([Row("From a Sketch...", "button", None, call)] if call and not cutout else [])
 
         if shape == "circle":
-            tool = tools.RoundTool(self, name, lambda x, y, r: put(board_ops.circle(x, y, r)), "Edge.Cuts")
+            tool = tools.RoundTool(self, name, lambda x, y, r: put(board_ops.circle(x, y, r)), "Edge.Cuts", rows)
         elif shape == "polygon":
-            tool = tools.ShapeTool(self, name, lambda points: put(board_ops.polygon(points)), True, "Edge.Cuts")
+            tool = tools.ShapeTool(self, name, lambda points: put(board_ops.polygon(points)), True, "Edge.Cuts", rows)
         else:
             tool = tools.BoxTool(self, name, lambda *box: put(board_ops.rectangle(*box, how["radius"])), "Edge.Cuts", rows)
         self.show_panel(self.inspector)
@@ -831,7 +913,7 @@ class BoardEditor(EditorPage):
 
         def rows():
             out = [self._layer_row(how), Row("Line width", "length", how["width"], lambda v: how.update(width=v))]
-            return out + ([Row("Filled", "bool", how["fill"], lambda v: how.update(fill=v))] if kind != "line" else [])
+            return out + ([Row("Filled", "bool", how["fill"], lambda v: how.update(fill=v))] if kind not in ("line", "arc") else [])
 
         def on():
             return how["layer"]
@@ -840,6 +922,9 @@ class BoardEditor(EditorPage):
             tool = tools.RoundTool(self, "Circle", lambda x, y, r: add("Circle", "circle", [(x, y), (x + r, y)]), on, rows)
         elif kind == "rectangle":
             tool = tools.BoxTool(self, "Rectangle", lambda *b: add("Rectangle", "rect", [b[:2], b[2:]]), on, rows)
+        elif kind == "arc":
+            tool = tools.ShapeTool(self, "Arc", lambda points: add("Arc", "arc", points), False, on, rows,
+                                   "Click where the arc starts, then a point on it, then its end", most=3)
         elif kind == "polygon":
             tool = tools.ShapeTool(self, "Polygon", lambda points: add("Polygon", "poly", points), True, on, rows)
         else:

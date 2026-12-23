@@ -64,23 +64,33 @@ def pad_uid(footprint, pad, number=None):
     return "%s/%d" % (footprint.uid, number)
 
 
-def pad_shapes(pad, matrix=None, grow=0, error=geom.ARC_ERROR):
+def on_layer(pad, layer="", copper=()):
+    """The pad (or via) as it is on that copper layer: itself, or what its `stack` says of the layer."""
+    if not pad.stack or not layer.endswith(".Cu"):
+        return pad
+    for name in (layer, "Inner" if layer not in ("F.Cu", "B.Cu") else ""):
+        for one in pad.stack:
+            if name and one.layer == name:
+                return one
+    return pad
+
+
+def pad_shapes(pad, matrix=None, grow=0, error=geom.ARC_ERROR, layer="", grow_y=None):
     """The pad's copper as [Shape], in the pad's own frame or placed by `matrix` (place.pad_matrix(footprint, pad)).
-    `grow`: every side out (below zero: in) by so much, the corners in the pad's own style, as for a mask opening. Mostly
-    one shape; a custom pad has several that belong together."""
+    `grow`: every side out (below zero: in) by so much, as for a mask opening (`grow_y`: another amount for its height, a
+    paste opening's). `layer`: for a pad that is not the same on all. Mostly one shape; a custom pad has several that
+    belong together."""
+    pad = on_layer(pad, layer)
     if pad.shape == "custom":
         shapes = []
         if pad.width > 0 and pad.height > 0:
-            if pad.anchor == "rect":
-                shapes.append(_centred(pad.width + 2 * grow, pad.height + 2 * grow))
-            else:
-                shapes.append(Shape(((0, 0),), max(0, pad.width // 2 + grow)))
+            shapes.append(_centred(pad.width, pad.height) if pad.anchor == "rect" else Shape(((0, 0),), pad.width // 2))
         for one in pad.primitives:
-            for shape in graphic_shapes(one, None, error, thick=one.width):
-                shapes.append(shape.grown(grow) if grow else shape)
-        shapes = [s for s in shapes if s is not None]
+            shapes += graphic_shapes(one, None, error)
+        if grow:
+            shapes = [one.grown(grow) for one in shapes if one.radius + grow >= 0 or one.filled]
     else:
-        one = _plain_pad(pad, pad.width + 2 * grow, pad.height + 2 * grow, grow, error)
+        one = _plain_pad(pad, grow, grow if grow_y is None else grow_y, error)
         shapes = [one] if one is not None else []
     if pad.offset_x or pad.offset_y:
         shapes = [one.moved(pad.offset_x, pad.offset_y) for one in shapes]
@@ -94,7 +104,8 @@ def _centred(width, height, radius=0):
     return geom.box(x, y, x + width, y + height, radius)
 
 
-def _plain_pad(pad, width, height, grow, error):
+def _plain_pad(pad, grow_x, grow_y, error):
+    width, height = pad.width + 2 * grow_x, pad.height + 2 * grow_y
     if width <= 0 or height <= 0:
         return None
     if pad.shape == "circle":
@@ -105,25 +116,32 @@ def _plain_pad(pad, width, height, grow, error):
             return Shape(((0, 0),), r)
         x, y = (width - 2 * r) // 2, (height - 2 * r) // 2
         return Shape(((-x, -y), (x, y)), r)
+    even = grow_x == grow_y
     if pad.shape == "trapezoid" and (pad.delta_x or pad.delta_y):
-        # delta_x: the left side is longer than the right one by it (each end moves by half); delta_y: the lower side
-        # is longer than the upper one
+        # delta_x: the lower side is longer than the upper one, delta_y: the left side longer than the right one
         w, h, dx, dy = pad.width // 2, pad.height // 2, pad.delta_x // 2, pad.delta_y // 2
-        corners = [(-w - dy, h + dx), (-w + dy, -h - dx), (w - dy, -h + dx), (w + dy, h - dx)]
-        if grow:
-            from . import poly
-
-            made = poly.offset([[corners]], grow, join="miter")
-            return Shape(made[0][0], 0, True) if made else None
-        return Shape(corners, 0, True)
+        corners = [(-w + dx, -h - dy), (w - dx, -h + dy), (w + dx, h - dy), (-w - dx, h + dy)]
+        return _outline_grown(corners, min(grow_x, grow_y))
     if pad.shape == "roundrect":
         small = min(pad.width, pad.height)
-        radius = max(0, min(int(pad.corner * small + 0.5) + grow, min(width, height) // 2))
         if pad.chamfers and pad.chamfer > 0:
-            cut = max(0, int(pad.chamfer * small + 0.5))
-            return _cut_corners(width, height, radius, cut, pad.chamfers, error)
-        return _centred(width, height, radius)
+            radius, cut = int(min(pad.corner, 0.5) * small + 0.5), int(pad.chamfer * small + 0.5)
+            shape = _cut_corners(pad.width, pad.height, radius, cut, pad.chamfers, error)
+            return _outline_grown(shape.points, min(grow_x, grow_y))
+        radius = max(0, int(min(pad.corner, 0.5) * small + 0.5) + (grow_x if even else 0))
+        return _centred(width, height, min(radius, width // 2, height // 2))
+    if even and grow_x > 0:
+        return _centred(pad.width, pad.height).grown(grow_x)
     return _centred(width, height)
+
+
+def _outline_grown(points, by):
+    if by >= 0:
+        return Shape(points, by, True)
+    from . import poly
+
+    made = poly.offset([[points]], by, join="miter")
+    return Shape(made[0][0], 0, True) if made else None
 
 
 def _cut_corners(width, height, radius, cut, corners, error):
@@ -178,7 +196,7 @@ def margin_of(board, footprint, pad, which="mask"):
     for owner in (pad, footprint):
         if owner is None:
             continue
-        if which in owner.margins:
+        if which in owner.margins:  # (a number below zero, or a given one)
             return owner.margins[which]
         value = getattr(owner, which + "_margin")
         if value != -1:
@@ -188,7 +206,7 @@ def margin_of(board, footprint, pad, which="mask"):
 
 def paste_ratio_of(board, footprint, pad):
     for owner in (pad, footprint):
-        if owner is not None and owner.paste_ratio:
+        if owner is not None and (owner.paste_ratio or "paste_ratio" in owner.margins):
             return owner.paste_ratio
     return board.paste_ratio
 
@@ -201,9 +219,9 @@ def graphic_shapes(one, matrix=None, error=geom.ARC_ERROR, thick=None, text=None
     kind = one.kind
     if kind in ("text", "textbox"):
         return _text_shapes(one, matrix, one.text if text is None else text)
-    width = (one.width or DEFAULT_LINE) if thick is None else thick
-    half = max(0, width) // 2
     full = bool(one.fill)
+    width = (one.width or (0 if full else DEFAULT_LINE)) if thick is None else thick  # (a filled shape needs no line)
+    half = max(0, width) // 2
     if matrix is not None and kind != "rect":
         points = [place.apply(matrix, *p) for p in points]
     if kind == "line" or kind == "polyline":
@@ -262,17 +280,71 @@ def _strokes(text, style, x, y, angle):
             for chain in stroke_font.strokes(text, style, x, y, angle) if chain]
 
 
+def written(one, text, style, x, y, angle):
+    """What a text covers: its strokes, the areas its outline font covers where the file has them, or the box it is cut
+    out of. `one`: the Graphic or Field."""
+    drawn = one.shape
+    if drawn is not None and drawn.polygons and drawn.source in (text, getattr(one, "text", None), getattr(one, "value", None)) \
+            and abs((drawn.angle - angle + 180) % 360 - 180) < 0.01:
+        shapes = [Shape([(px + x, py + y) for px, py in polygon[0]], 0, True,
+                        [[(px + x, py + y) for px, py in ring] for ring in polygon[1:]])
+                  for polygon in drawn.polygons if len(polygon[0]) > 2]
+    else:
+        shapes = _strokes(text, style, x, y, angle)
+    if not one.knockout or not shapes:
+        return shapes
+    from . import poly
+
+    edge = max(stroke_font.thickness(style), style.height // 9)
+    box = geom.polygon(Shape(stroke_font.corners(text, style, x, y, angle), edge, True), 5_000)
+    left = poly.difference([box], [geom.polygon(shape, 5_000) for shape in shapes])
+    return [geom.area(polygon) for polygon in left]
+
+
 def _text_shapes(one, matrix, text):
     from .model import TextStyle
 
     style = one.style or TextStyle()
     points = [place.apply(matrix, *p) for p in one.points] if matrix is not None else list(one.points)
-    if not points or not text:
+    if not points:
         return []
     angle = one.angle + (_turn_of(matrix) if matrix is not None else 0)
     if one.kind == "text" or len(points) < 2:
-        return _strokes(text, style, points[0][0], points[0][1], angle)
-    return _strokes(text, style, (points[0][0] + points[1][0]) // 2, (points[0][1] + points[1][1]) // 2, angle)
+        return written(one, text, *standing(style, angle, one.upright and matrix is not None, points[0])) if text else []
+    return _box_shapes(one, matrix, text, style, points, angle)
+
+
+def standing(style, angle, upright_too, at):
+    """(style, x, y, angle) of a text at `at`: turned round about its place where it would stand on its head."""
+    if upright_too and 90 < angle % 360 <= 270:
+        angle, style = angle + 180, style.copy()
+        style.justify = {"left": "right", "right": "left"}.get(style.justify, style.justify)
+        style.vertical = {"top": "bottom", "bottom": "top"}.get(style.vertical, style.vertical)
+    return style, at[0], at[1], angle % 360
+
+
+def _box_shapes(one, matrix, text, style, points, angle):
+    """A text box: its edge and the text in its corner."""
+    if len(points) == 2 and matrix is not None:
+        (x1, y1), (x2, y2) = one.points
+        points = [place.apply(matrix, *p) for p in ((x1, y1), (x2, y1), (x2, y2), (x1, y2))]
+    elif len(points) == 2:
+        (x1, y1), (x2, y2) = points
+        points = [(x1, y1), (x2, y1), (x2, y2), (x1, y2)]
+    out = [Shape(_closed(points), max(0, one.width) // 2)] if one.border else []
+    if not text:
+        return out
+    # the box in the text's own frame
+    c, s = place.cos_sin(angle)
+    us, vs = [x * c - y * s for x, y in points], [x * s + y * c for x, y in points]
+    margins = one.margins or [one.width // 2 + int(0.75 * style.height)] * 4
+    left, right, top, bottom = min(us) + margins[0], max(us) - margins[2], min(vs) + margins[1], max(vs) - margins[3]
+    side = style.justify
+    if style.mirror:
+        side = {"left": "right", "right": "left"}.get(side, side)
+    u = left if side == "left" else right if side == "right" else (left + right) / 2
+    v = top if style.vertical == "top" else bottom if style.vertical == "bottom" else (top + bottom) / 2
+    return out + written(one, text, style, round(u * c + v * s), round(v * c - u * s), angle)
 
 
 def _turn_of(matrix):
@@ -285,38 +357,19 @@ def upright(angle):
     return (angle + 180) % 360 if 90 < angle <= 270 else angle
 
 
-def shown_text(text, board=None, footprint=None):
-    """The text with its variables filled in: ${REFERENCE}, ${VALUE}, a field's name, the board's own ones."""
+def upright(angle):
+    """The angle, turned round where a text would stand on its head (see standing(): what it hangs on turns too)."""
+    angle %= 360
+    return (angle + 180) % 360 if 90 < angle <= 270 else angle
+
+
+def shown_text(text, board=None, footprint=None, layer=""):
+    """The text with its variables filled in (textvars.expand()): ${REFERENCE}, a field's name, the board's own ones."""
     if "${" not in text:
         return text
-    out, at = [], 0
-    while True:
-        start = text.find("${", at)
-        end = text.find("}", start) if start >= 0 else -1
-        if end < 0:
-            return "".join(out) + text[at:]
-        name = text[start + 2 : end]
-        out += [text[at:start], _variable(name, board, footprint, text[start : end + 1])]
-        at = end + 1
+    from . import model, textvars
 
-
-def _variable(name, board, footprint, otherwise):
-    low = name.lower()
-    if footprint is not None:
-        for one in footprint.fields:
-            if one.name.lower() == low:
-                return one.value
-        if low == "footprint_name":
-            return footprint.name
-    if board is not None:
-        if name in board.fields:
-            return str(board.fields[name])
-        title = {"title": "title", "issue_date": "date", "revision": "revision", "company": "company"}.get(low)
-        if title:
-            return getattr(board.title, title)
-        if low.startswith("comment"):
-            return board.title.comments.get(low[7:], "")
-    return otherwise
+    return textvars.expand(text, model.Design(board=board, name="${PROJECTNAME}") if board is not None else None, footprint, layer)
 
 
 # -------------------------------------------------------------------------------------------- thing by thing
@@ -360,30 +413,57 @@ def _rings(thing, layers, copper, shapes, ends):
     return keep
 
 
-def of_track(one, error=geom.ARC_ERROR):
+def _bare(one, shapes, board):
+    """The openings in the solder mask over a track or drawing on outer copper that is to be free of it."""
+    if not one.mask or not one.layer in ("F.Cu", "B.Cu"):
+        return []
+    margin = board.mask_margin if board is not None else 0
+    return [Item(one.uid, one.net, "graphic", shape.grown(margin), None, one, one.layer[0] + ".Mask") for shape in shapes]
+
+
+def of_track(one, error=geom.ARC_ERROR, board=None):
     if one.mid:
-        shape = Shape(geom.arc_points((one.x1, one.y1), one.mid, (one.x2, one.y2), error), one.width // 2)
-        return [Item(one.uid, one.net, "arc", shape, None, one, one.layer)]
-    return [Item(one.uid, one.net, "track", geom.segment(one.x1, one.y1, one.x2, one.y2, one.width), None, one, one.layer)]
+        kind, shape = "arc", Shape(geom.arc_points((one.x1, one.y1), one.mid, (one.x2, one.y2), error), one.width // 2)
+    else:
+        kind, shape = "track", geom.segment(one.x1, one.y1, one.x2, one.y2, one.width)
+    return [Item(one.uid, one.net, kind, shape, None, one, one.layer)] + _bare(one, [shape], board)
 
 
-def of_via(one, copper, ends=None):
-    shape = geom.disc(one.x, one.y, one.size)
-    layers = _rings(one, place.via_layers(one, copper), copper, [shape], ends)
-    out = [Item(one.uid, one.net, "via", shape, None, one, layer) for layer in layers]
+def of_via(one, copper, ends=None, board=None):
+    """Its rings, its hole and, where it is not covered, the openings in the solder mask."""
+    span = place.via_layers(one, copper)
+    shapes = {layer: _via_shape(one, layer) for layer in span}
+    out = [Item(one.uid, one.net, "via", shapes[layer], None, one, layer)
+           for layer in _rings(one, span, copper, [shapes[span[0]]], ends)]
     if one.drill > 0:
         out.append(Item(one.uid, one.net, "hole", geom.disc(one.x, one.y, one.drill), None, one, "holes"))
+    if board is not None:
+        for side, layer, mask in (("front", copper[0], "F.Mask"), ("back", copper[-1], "B.Mask")):
+            if layer in span and not one.tented.get(side, side in board.tented):
+                out.append(Item(one.uid, one.net, "via", shapes[layer].grown(board.mask_margin), None, one, mask))
     return out
 
 
-def of_zone(one):
+def _via_shape(via, layer):
+    for name in (layer, "Inner" if layer not in ("F.Cu", "B.Cu") else ""):
+        for one in via.stack:
+            if name and one.layer == name:
+                return geom.disc(via.x, via.y, one.width)
+    return geom.disc(via.x, via.y, via.size)
+
+
+def of_zone(one, footprint=None):
     """What was poured (`filled`), a keep-out nothing."""
     if one.keepout:
         return []
-    return [
-        Item(one.uid, one.net, "zone", Shape(polygon[0], 0, True, polygon[1:]), None, one, layer)
-        for layer, polygons in one.filled.items() for polygon in polygons if polygon and len(polygon[0]) > 2
-    ]
+    out = []
+    matrix = place.footprint_matrix(footprint) if footprint is not None else None
+    for layer, polygons in one.filled.items():
+        for polygon in polygons:
+            if polygon and len(polygon[0]) > 2:
+                shape = Shape(polygon[0], 0, True, polygon[1:])
+                out.append(Item(one.uid, one.net, "zone", shape.placed(matrix) if matrix else shape, footprint, one, layer))
+    return out
 
 
 def of_graphic(one, copper, error=geom.ARC_ERROR, footprint=None, matrix=None, board=None, uid=None):
@@ -392,14 +472,14 @@ def of_graphic(one, copper, error=geom.ARC_ERROR, footprint=None, matrix=None, b
     if one.layer == "Edge.Cuts":
         kind, shapes = "edge", [Shape(s.points, 0) for s in graphic_shapes(_hollow(one), matrix, error, thick=0)]
     else:
-        text = shown_text(one.text, board, footprint) if one.kind in ("text", "textbox") else None
+        text = shown_text(one.text, board, footprint, one.layer) if one.kind in ("text", "textbox") else None
         kind = "text" if one.kind in ("text", "textbox") else "graphic"
         shapes = graphic_shapes(one, matrix, error, text=text)
     uid = uid or one.uid
     return [
         Item(uid, one.net, kind, shape, footprint, one, layer)
-        for layer in place.expand_layers([one.layer], copper) for shape in shapes
-    ]
+        for layer in place.expand_layers(one.layer.split(","), copper) for shape in shapes
+    ] + _bare(one, shapes, board)
 
 
 def _hollow(one):
@@ -415,15 +495,11 @@ def of_field(one, footprint, matrix, board=None, uid=None):
     """A footprint's field as it is written on its layer."""
     if one.hidden or not one.value:
         return []
-    x, y = place.apply(matrix, one.x, one.y)
-    angle = footprint.angle + one.angle
-    text = shown_text(one.value, board, footprint)
+    text = shown_text(one.value, board, footprint, one.layer)
     if one.show_name:
         text = "%s: %s" % (one.name, text)
-    return [
-        Item(uid or one.uid, "", "text", shape, footprint, one, one.layer)
-        for shape in _strokes(text, one.style, x, y, upright(angle) if one.upright else angle)
-    ]
+    place_of = standing(one.style, footprint.angle + one.angle, one.upright, place.apply(matrix, one.x, one.y))
+    return [Item(uid or one.uid, "", "text", shape, footprint, one, one.layer) for shape in written(one, text, *place_of)]
 
 
 def of_pad(pad, footprint, board, copper, ends=None, uid=None, error=geom.ARC_ERROR):
@@ -438,19 +514,22 @@ def of_pad(pad, footprint, board, copper, ends=None, uid=None, error=geom.ARC_ER
             shapes = pad_shapes(pad, matrix, 0, error)
             if pad.drill > 0:
                 on = _rings(pad, sorted(on, key=copper.index), copper, shapes, ends)
-            out += [Item(uid, pad.net, "pad", shape, footprint, pad, layer) for layer in on for shape in shapes]
+            for layer in on:
+                there = shapes if on_layer(pad, layer) is pad else pad_shapes(pad, matrix, 0, error, layer)
+                out += [Item(uid, pad.net, "pad", shape, footprint, pad, layer) for shape in there]
     hole = hole_shape(pad, matrix)
     if hole is not None:
         out.append(Item(uid, pad.net, "npth" if pad.kind == "npth" else "hole", hole, footprint, pad, "holes"))
     for layer in layers:
+        grow_y = None
         if layer.endswith(".Mask"):
             grow = margin_of(board, footprint, pad, "mask")
         elif layer.endswith(".Paste"):
-            ratio = paste_ratio_of(board, footprint, pad)
-            grow = margin_of(board, footprint, pad, "paste") + int(ratio * min(pad.width, pad.height))
+            ratio, grow = paste_ratio_of(board, footprint, pad), margin_of(board, footprint, pad, "paste")
+            grow, grow_y = grow + int(ratio * pad.width), grow + int(ratio * pad.height)
         else:
             continue
-        for shape in pad_shapes(pad, matrix, grow, error):
+        for shape in pad_shapes(pad, matrix, grow, error, layer[0] + ".Cu", grow_y):
             out.append(Item(uid, pad.net, "pad", shape, footprint, pad, layer))
     return out
 
@@ -469,7 +548,7 @@ def of_footprint(one, board, copper, ends=None, error=geom.ARC_ERROR, texts=True
         for field in one.fields:
             out += of_field(field, one, matrix, board, field.uid or "%s/%s" % (one.uid, field.name))
     for zone in one.zones:
-        out += of_zone(zone)
+        out += of_zone(zone, one)
     return out
 
 
@@ -650,9 +729,9 @@ def everything(board, error=geom.ARC_ERROR, texts=True):
     for one in board.footprints:
         out += of_footprint(one, board, copper, ends, error, texts)
     for one in board.tracks:
-        out += of_track(one, error)
+        out += of_track(one, error, board)
     for one in board.vias:
-        out += of_via(one, copper, ends)
+        out += of_via(one, copper, ends, board)
     for one in board.zones:
         out += of_zone(one)
     for one in board.graphics:
@@ -688,9 +767,10 @@ def holes(board):
 
 class Items:
     """The board's Items, kept and found by place. Tell it what was changed: update(thing), remove(uid); a change of the
-    layers, or of everything (undo), needs a new one. `texts`: with the texts that are not on copper."""
+    layers, or of everything (undo), needs a new one. `texts`: with the texts that are not on copper. `zones`: with what is
+    poured."""
 
-    def __init__(self, board, error=geom.ARC_ERROR, texts=False):
+    def __init__(self, board, error=geom.ARC_ERROR, texts=False, zones=True):
         self.board, self.error, self.texts = board, error, texts
         self.copper = board.copper
         self._ends = _Ends(board)
@@ -701,11 +781,13 @@ class Items:
         for one in board.footprints:
             self._put(one.uid, self._footprint(one))
         for one in board.tracks:
-            self._put(one.uid, of_track(one, error))
+            self._put(one.uid, of_track(one, error, board))
         for one in board.vias:
-            self._put(one.uid, of_via(one, self.copper, self._ends))
-        for one in board.zones:
-            self._put(one.uid, of_zone(one))
+            self._put(one.uid, of_via(one, self.copper, self._ends, board))
+        self._zones = zones
+        if zones:
+            for one in board.zones:
+                self._put(one.uid, of_zone(one))
         for one in board.graphics:
             self._put(one.uid, self._graphic(one))
 
@@ -748,9 +830,9 @@ class Items:
         if isinstance(thing, model.BoardFootprint):
             made = self._footprint(thing)
         elif isinstance(thing, model.Track):
-            made = of_track(thing, self.error)
+            made = of_track(thing, self.error, self.board)
         elif isinstance(thing, model.Via):
-            made = of_via(thing, self.copper, _Ends(self.board) if thing.unused_layers else None)
+            made = of_via(thing, self.copper, _Ends(self.board) if thing.unused_layers else None, self.board)
         elif isinstance(thing, model.Zone):
             made = of_zone(thing)
         else:

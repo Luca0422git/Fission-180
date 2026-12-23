@@ -25,7 +25,7 @@ except Exception:  # (a test's stand-in for Qt: the module must still load)
 
 class NavBar(QtWidgets.QWidget):
     def setVisible(self, on):
-        """Shown only while the person wants it and no flat sheet is in front (Home and a drawing show it again after them)."""
+        """Shown only while the person wants it and nobody holds it away (Home and a drawing show it again after them)."""
         super().setVisible(bool(on) and wanted() and not _AWAY)
 
     def __init__(self, area):
