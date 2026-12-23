@@ -151,7 +151,7 @@ class Words(unittest.TestCase):
         self.assertEqual(short["note"], "does not fill")
         self.assertEqual(slow["note"], sizes.SLOW_FILL)
         good = [sizes.reaches(molding.KIND, r, 90.0) for r in (easy, hard, short, slow)]
-        self.assertEqual(good, [True, False, False, False])  # (slow: 80 can be 143)
+        self.assertEqual(good, [True, False, False, False])  # (slow: 80 can be 152)
 
 
 @unittest.skipUnless(HAS, "numpy and SciPy are not here")
@@ -388,6 +388,18 @@ class Flow(unittest.TestCase):
         self.assertAlmostEqual(head_on[0]["place"][0], 60.0, delta=4.0)
         self.assertGreater(head_on[0]["angle"], 150)
 
+    def test_clamp_force_on_a_coarse_mesh(self):
+        """The last corners to fill do not throw the clamp force up: over the pressure at the gate it is the
+        same on a coarse and on a finer mesh (measured: +6 %; it was +64 %)."""
+        row = molding.PLASTICS["abs"]
+        melt = molding.melt_of(row, molding.process({}, row))
+        felt = []
+        for size in (8, 3):
+            cave = self.flow.Cavity(*self.shapes.plate(120, 80, 2, size))
+            fill = self.flow.Fill(cave, melt, [cave.gate((60, 40, 2))], 0.92, 1e4).run()
+            felt.append(self.flow.most_force(cave, fill, (0, 0, 1)) / fill.top)
+        self.near(felt[0], felt[1], 0.12)
+
     def test_air_shut_in(self):
         """A plate filled from its whole rim: the air ends up in the middle."""
         points, tets = self.shapes.plate(80, 80, 2, 4)
@@ -398,6 +410,23 @@ class Flow(unittest.TestCase):
         self.assertTrue(done["traps"])
         for axis in (0, 1):
             self.assertAlmostEqual(done["last"]["place"][axis], 40.0, delta=8.0)
+
+    def test_a_corner_is_no_trap(self):
+        """The last place 3 mm beside a corner that was full 1 % earlier: air gets out at the corner."""
+        points, tets = self.shapes.plate(60, 60, 2, 3)
+        cave = self.flow.Cavity(points, tets)
+
+        class Filled:
+            times = self.np.hypot(points[:, 0], points[:, 1]) / 85.0
+            filled = 1.0
+
+        beside = self.np.hypot(points[:, 0] - 57, points[:, 1] - 57) < 1
+        Filled.times[beside] = 1.01
+        edge = self.flow.at_edge(cave, (0, 0, 1.0))
+        self.assertFalse(edge[beside].any())
+        traps, marks, last = molding._air(cave, Filled, self.flow, edge)
+        self.assertEqual((traps, float(marks.max())), ([], 0.0))
+        self.assertTrue(last["edge"])
 
     def test_a_short_shot(self):
         points, tets = self.shapes.plate(300, 20, 0.6, 5)

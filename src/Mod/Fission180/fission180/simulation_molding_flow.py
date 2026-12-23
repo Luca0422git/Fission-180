@@ -1264,15 +1264,34 @@ def opening_force(cavity, pressure, direction):
     return float((pressure[cavity.skin].mean(axis=1) * seen).sum())
 
 
+CALM, SURE = (0.75, 0.95), 0.95  # (most_force: shares of the part that are filled)
+
+
 def most_force(cavity, fill, direction):
     """The largest opening_force while the machine fills the part (what it presses after the switch-over,
-    to pack it, is left out)."""
+    to pack it, is left out).
+
+    In the last few per cent the front is only some corners of the mesh, and each that fills throws the
+    pressure of the whole part up: on a coarse mesh that doubled the force. The share of the pressure at the
+    gate that the part feels on average grows evenly before, so there it is carried on along that line."""
+    import numpy as np
+
     end = fill.switched if fill.switched is not None else fill.seconds_taken
-    return max(
-        opening_force(cavity, pressure, direction)
-        for seconds, pressure in fill.fields
+    rows = [
+        (row[1], float(pressure.max()), opening_force(cavity, pressure, direction))
+        for row, (seconds, pressure) in zip(fill.history, fill.fields)
         if seconds <= end or not seconds
-    )
+    ]
+    share, gate, force = np.array(rows).T
+    late = share > SURE
+    before = (share >= CALM[0]) & (share <= CALM[1]) & (gate > 0)
+    if late.any() and before.sum() >= 4:
+        x, felt = share[before], force[before] / gate[before]
+        a, b = np.triu_indices(len(x), 1)
+        slope = float(np.median((felt[b] - felt[a]) / np.maximum(x[b] - x[a], 1e-9)))
+        start = float(np.median(felt - slope * x))
+        force = np.where(late, np.minimum(force, gate * (start + slope * share)), force)
+    return float(force.max())
 
 
 def seen_area(cavity, direction):

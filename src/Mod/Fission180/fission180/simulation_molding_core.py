@@ -358,7 +358,7 @@ def too_low(fill):
     """The share by which the pressure of a slow fill can be too low, 0 for one that is not slow."""
     if not is_slow(fill):
         return 0.0
-    return min(0.12 + 0.2 * math.log(fill["typed"] / fill["automatic"]), 0.75)
+    return min(0.12 + 0.22 * math.log(fill["typed"] / fill["automatic"]), 0.8)
 
 
 def most_pressure(fill):
@@ -743,7 +743,10 @@ def _air(cavity, fill, flow, edge):
     traps, last = [], None
     for k, (point, wait) in enumerate(flow.last_places(cavity, fill.times)):
         row = {"place": _spot(cavity.points[point]), "seconds": float(fill.times[point])}
-        row["edge"] = bool(edge[point])
+        # (the front is ragged on the mesh: a corner of the part can be full a moment before a place beside it)
+        with_it = got & (fill.times >= fill.times[point] - flow.LATER * end)
+        around = next(rows for rows in flow.groups(cavity, with_it) if point in rows)
+        row["edge"] = bool(edge[around].any())
         if k == 0:
             last = row
         if row["edge"] or fill.filled < FILLED:  # (a front that has set is full of last places)
