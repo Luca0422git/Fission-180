@@ -36,20 +36,22 @@ pictures a second leave 33. Drawing them on a real graphics card cannot be measu
 
 ## What was wrong and is repaired
 
-- **Shell** gave up on most rough forms, after a whole minute: one sharp line that runs out into a smooth face was enough.
-  Now the wall is made from the clay itself. It is as thick as you typed to within a hundredth of it. Where the form bends
+- **Shell** gave up on most rough forms, on some only after a minute: one sharp line that runs out into a smooth face was enough.
+  Now the wall is made from the clay itself, as thick as you typed (see "Decided without asking" for how exactly). Where the form bends
   more tightly than the wall is thick there is still none, but you are told so in seconds, with the thickest that goes.
-- **Shell on a bottle with a handle** took 23 seconds, now 8.
+- **Shell on a bottle** with a handle and a rounded bottom took 10 seconds, now 3.
 - **Cutting a form in half** along its middle, **Press Pull** and **Delete Face** on a flat end between smooth sides: the
   program hung for good. Now they take seconds. Delete Face may say after a minute that it cannot; Cancel works.
-- **Weight and volume** of smooth parts were wrong in FreeCAD, by up to 2 %. Now they are right.
+- **Weight and volume** of some smooth parts were up to 0.3 % wrong in FreeCAD: enough for a Join to be refused as impossible.
+  Now they are right.
 - An AI app working in a component you had moved got its places wrong; it is now told where the component stands.
 - The mouse in the beginner's page `docs/fission180/sculpting.md` was made step by step, and the page corrected.
 
 ## What does not work
 
-- **Shell after a hole or a rounding** on such a rough form. Do the Shell first; the message says so. On ordinary forms both ways
-  round work, but not with a wall thicker than the rounding.
+- **Shell after a hole or a rounding** on such a rough form. Do the Shell first; the message says so. Or drag the marker at
+  the end of the timeline back to just after the form, make the Shell there, and drag it to the end again. On ordinary
+  forms both ways round work, but not with a wall thicker than the rounding.
 - A curved face cannot be taken away by Shell on such a form, only a flat one with sharp edges.
 - Rounding the rim of an opened mouse goes up to 0.7 mm on a 1.5 mm wall: there is no more room.
 - Display Mode and Enable Better Performance have no AI tool. They change only how the clay is drawn.
@@ -72,9 +74,11 @@ pictures a second leave 33. Drawing them on a real graphics card cannot be measu
 ## Look at it in five minutes
 
 1. **SOLID > CREATE > Create Form**, then **CREATE > Sphere**, click the **XY** plane, Diameter `60`, **OK**.
-2. Double-click nothing yet: click **one** edge on the top. **MODIFY > Crease**, **OK**. The ball has one sharp line that fades out.
+2. **MODIFY > Crease**, click **one** edge at the top, **OK**. The ball has one sharp line that fades out.
 3. **MODIFY > Edit Form**, click a face on the side, pull its arrow out by `15`. **OK**. **Finish Form**.
-4. **MODIFY > Shell**, click the body in the browser, `2`, **OK**. Before, this was refused.
+4. **MODIFY > Shell**, click the body in the browser, type `40`: it says that this does not go, and how thick would.
+   Type `2`, wait some seconds, **OK**. Before, every thickness was refused here, with a reason that was wrong.
 5. **INSPECT > Section Analysis**, click the **XZ** plane: look at the wall. It is even, under the sharp line too.
 6. Double-click the form in the timeline, pull something, **Finish Form**: the wall follows.
-7. **MODIFY > Shell** again on a new ball with `40`: it says that this does not go, and how thick would.
+
+The window test `form_body_ball` does nearly the same with clicks of its own.

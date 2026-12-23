@@ -168,6 +168,11 @@ time you start it, but treat that as a safety net, not a plan.
   that sum). The dialog says so. Pushing in is exact. Deleting such an end, or a rounding round it, may
   be refused after a minute (there is a Cancel). *Workaround:* change the loft or the form itself (double
   click its step), or delete the rounding's step in the timeline.
+- **Shell on a sculpted body: do it right after the form.** Where the form bends more tightly than the
+  wall is thick there is no wall; the dialog names the thickest that goes. On a form with a sharp line
+  that runs out into a smooth face, Shell is refused after a hole or a rounding, and a curved face cannot
+  be taken away. *Workaround:* drag the marker at the end of the timeline back to just after the
+  form, make the Shell there, and drag the marker to the end again.
 - **Symmetric patterns count differently.** A sketch pattern's Quantity is all the instances (5
   gives 5, as in the book); a pattern of features, bodies or components counts each side (3
   gives 5; Fusion's rule there is not documented). *Workaround:* for 5 in all, type 3.

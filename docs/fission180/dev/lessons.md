@@ -889,6 +889,22 @@ test there only checks that the border is asked for.
 - `shape.copy()` drops the triangles the view made; `Mesh.Mesh((points, facets))` silently drops faces on an edge that
   four share.
 
+## Finished forms and OpenCASCADE (2026-12-23, the sculpting track)
+
+- **`Shape.Volume` is up to 0.3 % off on a finished form** (large patches of many spans). Compare with
+  `volume_exact.volume(solid)`; a Join that comes out "bigger than both together" is this.
+- **Never cut a smooth body exactly along its middle plane**: the plane runs along the borders of the patches and the
+  boolean may not come back, or answers with a broken solid. `split._ways`: a fuzzy value at the exact place first,
+  then a hair beside it.
+- **`defeaturing` next to two bounded free-form neighbours never comes back**: another process with a limit
+  (`kernel_worker.py`), and a Cancel.
+- **A hollow form is not an offset**: OpenCASCADE's thick solid gives up as soon as one crease fades out.
+  `form_inner.py` makes a second cage instead, `form_shell.py` the solid.
+- **The (u, v) of an edge's point on a face: `face.curveOnSurface(edge)`, not `Surface.parameter(point)`**
+  (six times faster for all lines of a form). It gives a `Base.Vector2d`: `.x`, `.y`; `tuple()` of it fails.
+- **Measure "before" and "after" with the same script on the same busy machine**: `git archive <commit>` into the
+  scratch folder and run both in turn. Two of my numbers were the machine's load, not the code.
+
 ## Building for the Quest (Android) (2026-12-14)
 
 The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
