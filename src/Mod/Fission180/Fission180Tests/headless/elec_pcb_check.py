@@ -12,6 +12,7 @@ from fission180.compat import QtWidgets  # noqa: E402
 
 APP = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
 
+from fission180 import electronics_pcb_dialogs as dialogs  # noqa: E402
 from fission180 import electronics_pcb_editor as ed  # noqa: E402
 from fission180 import electronics_pcb_tools as tools  # noqa: E402
 from fission180.ecad import board_ops, drc, model, parts, store  # noqa: E402
@@ -334,6 +335,133 @@ class Board(unittest.TestCase):
         self.canvas.key("Del")
         self.assertIsNotNone(self.part("R1"))
         self.assertIn("schematic", self.said[-1])
+
+    def test_the_rules_window(self):
+        window = dialogs.RulesWindow(self.page)
+        box = window.values["track"][0]
+        box.setText("0.2")
+        window.new_class("Power")
+        row = window.classes.rowCount() - 1
+        window.classes.item(row, 2).setText("0.8 mm")
+        nets = {window.nets.item(n, 0).text(): window.nets.cellWidget(n, 1) for n in range(window.nets.rowCount())}
+        nets["VCC"].setCurrentText("Power")
+        window._take()
+        rules = self.hold.now.rules
+        self.assertEqual(rules.track, 200_000)
+        self.assertEqual(self.page.nets.width("VCC"), 800_000)
+        self.assertNotEqual(self.page.nets.width("GND"), 800_000)
+        self.assertEqual(self.hold.names, ["Design Rules"])
+        window = dialogs.RulesWindow(self.page, 1)  # renamed, and the net goes along
+        window.classes.item(1, 0).setText("Supply")
+        window._take()
+        self.assertEqual([one.name for one in self.hold.now.rules.classes][1:], ["Supply"])
+        self.assertEqual(self.page.nets.width("VCC"), 800_000)
+        window = dialogs.RulesWindow(self.page, 1)
+        window.classes.item(1, 2).setText("wide")
+        window._take()
+        self.assertIn("Supply", window.wrong.text())
+        window.classes.setCurrentCell(1, 0)
+        window.remove_class()
+        window._take()
+        self.assertEqual(len(self.hold.now.rules.classes), 1)
+        self.assertNotEqual(self.page.nets.width("VCC"), 800_000)
+
+    def test_the_layer_stack(self):
+        window = dialogs.StackWindow(self.page)
+        self.assertEqual(window.total.text(), "1.6 mm")
+        window.count.setCurrentIndex(window.count.findData(4))
+        window._other_count()
+        window._take()
+        board = self.hold.now.board
+        self.assertEqual(board.copper, ["F.Cu", "In1.Cu", "In2.Cu", "B.Cu"])
+        self.assertEqual(self.page.on_layer.count(), 4)
+        self.assertIn("In1.Cu", self.page.layers.rows)
+        self.page.start_route()
+        self.canvas.click(*self.pad("J1", "1"))
+        self.canvas.move(12 * MM, 20 * MM)
+        self.canvas.key("Space")
+        self.assertEqual(self.page.look.active, "In1.Cu")
+        self.canvas.key("Esc")
+        self.canvas.key("Esc")
+
+    def test_the_pour_window(self):
+        window = dialogs.pour_form(self.page)
+        names = [row.label for row in window.rows()]
+        self.assertEqual(names[:3], ["Signal", "Top", "Bottom"])
+        self.assertEqual(window.box.box("Signal").currentText(), "GND")
+        window._take()
+        window.then()
+        for x, y in ((1, 1), (39, 1), (39, 29), (1, 29)):
+            self.canvas.click(x * MM, y * MM)
+        self.canvas.key("Enter")
+        zone = self.hold.now.board.zones[0]
+        self.assertEqual((zone.net, zone.layers), ("GND", ["F.Cu"]))
+        window = dialogs.pour_form(self.page, zone)
+        window.box.type_into("Isolate", "0.4")
+        window._take()
+        self.assertEqual(self.hold.now.board.zones[0].clearance, 400_000)
+        window = dialogs.pour_form(self.page, from_outline=True)
+        window._take()
+        self.assertEqual(len(self.hold.now.board.zones), 2)
+        window = dialogs.keepout_form(self.page)
+        window._take()
+        window.then()
+        self.canvas.key("Esc")
+
+    def test_the_array_window(self):
+        self.page.start_via()
+        self.canvas.click(15 * MM, 25 * MM)
+        self.canvas.key("Esc")
+        window = dialogs.array_form(self.page, [self.hold.now.board.vias[0].uid])
+        window.box.type_into("Columns", "3")
+        window.box.type_into("Distance across", "2")
+        window._take()
+        self.assertEqual(sorted(one.x for one in self.hold.now.board.vias), [15 * MM, 17 * MM, 19 * MM])
+
+    def test_update_from_the_schematic(self):
+        from fission180.ecad import sync
+        from Fission180Tests import ecad_lamp
+
+        self.hold.now = ecad_lamp.schematic() if hasattr(ecad_lamp, "schematic") else self.hold.now
+        self.page.read()
+        changes = sync.board_from_schematic(self.hold.now)
+        if not changes:
+            self.skipTest("the lamp has no schematic here")
+        window = dialogs.UpdateWindow(self.page, changes)
+        self.assertGreater(window.list.topLevelItemCount(), 0)
+        window._take()
+        self.assertEqual(self.hold.names, ["Update from Schematic"])
+        self.assertFalse(sync.board_from_schematic(self.hold.now))
+        self.assertGreater(self.page.open_count, 0)
+
+    def test_more_tools(self):
+        self.canvas.choose([self.part("R1").uid, self.part("D1").uid])
+        self.page.align("top")
+        self.page.lock_chosen_or_not()
+        self.assertTrue(self.part("R1").locked)
+        self.page.lock_chosen_or_not()
+        self.assertFalse(self.part("R1").locked)
+        self.route(("R1", "2"), ("D1", "2"))
+        self.canvas.key("Esc")
+        track = max(self.hold.now.board.tracks, key=board_ops.track_length)
+        count = len(self.hold.now.board.tracks)
+        self.page.start_split()
+        self.canvas.click((track.x1 + track.x2) // 2, (track.y1 + track.y2) // 2)
+        self.assertEqual(len(self.hold.now.board.tracks), count + 1)
+        self.page.start_ripup("net")
+        self.canvas.click((track.x1 + track.x2) // 2, (track.y1 + track.y2) // 2)
+        self.assertEqual(self.hold.now.board.tracks, [])
+        self.page.start_drawing("arc")
+        for x, y in ((5, 25), (7, 23), (9, 25)):
+            self.canvas.click(x * MM, y * MM)
+        self.assertEqual(self.hold.now.board.graphics[-1].kind, "arc")
+        self.canvas.key("Esc")
+        self.page.show_by_name()
+        self.canvas.box.setText("led")
+        self.canvas.box.take()
+        self.assertEqual(self.page.net, "LED")
+        self.canvas.key("Esc")
+        self.assertEqual(self.page.net, "")
 
 
 if __name__ == "__main__":

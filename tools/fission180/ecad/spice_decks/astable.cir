@@ -1,0 +1,13 @@
+.model N NPN(IS=1e-14 BF=200 VAF=100 RB=10 CJE=10p CJC=5p TF=300p)
+VCC c 0 5
+R1 c q1 1k
+R2 c q2 1k
+R3 c b1 47k
+R4 c b2 47k
+C1 q1 b2 10n
+C2 q2 b1 10n
+Q1 q1 b1 0 N
+Q2 q2 b2 0 N
+.ic v(b1)=0 v(q2)=5
+.options reltol=1e-5
+.tran 2u 2m

@@ -12,7 +12,8 @@ import os
 import zipfile
 from dataclasses import dataclass, field
 
-from . import bom, drill, gerber, positions
+from . import bom, connect, drc, drill, geom, gerber, index, items, positions, pour
+from .model import field_value
 
 
 @dataclass
@@ -55,6 +56,7 @@ class Report:
     problems: list = field(default_factory=list)  # the same, but the board cannot be made like this
     summary: list = field(default_factory=list)  # [(what, value)]
     open_connections: int = None  # None: not counted
+    rule_errors: int = 0  # of the design rule check
     upload: list = field(default_factory=list)  # the names that go into the zip
 
     def text(self):
@@ -77,18 +79,13 @@ def _with_fill(design, report, fill):
         return design
     empty = [zone for zone in stale if not zone.filled]
     if fill:
-        try:
-            from . import pour
-        except ImportError:
-            pour = None
-        if pour is not None:
-            design = design.copy()
-            told = pour.fill(design)
-            report.notes.append(
-                "The copper areas were filled anew for these files. Fill them in the design too, to see the same there."
-            )
-            report.notes += [str(one) for one in getattr(told, "notes", None) or ()]
-            return design
+        design = design.copy()
+        told = pour.fill(design)
+        report.notes.append(
+            "The copper areas were filled anew for these files. Fill them in the design too, to see the same there."
+        )
+        report.notes += told.notes
+        return design
     if empty:
         report.problems.append(
             "%d copper area%s not filled: %s copper is missing in the files."
@@ -103,25 +100,22 @@ def _check(design, report):
     if not size[0] or not size[1]:
         report.problems.append("The board has no outline: draw one on Edge.Cuts, or take it from a sketch.")
     else:
-        try:
-            from . import items
-
-            _polygons, found = items.outline(board)
-            report.problems += ["The outline: %s" % (getattr(one, "text", None) or one) for one in found]
-        except ImportError:
-            pass
+        report.problems += ["The outline: %s" % one.text for one in items.outline(board)[1]]
     if not board.footprints and not board.tracks:
         report.notes.append("There are no parts and no tracks on the board.")
-    try:
-        from . import connect
-
-        report.open_connections = connect.Connections(board).open_count
-    except ImportError:
-        pass
-    if report.open_connections:
-        count = report.open_connections
+    wires = connect.Connections(board)
+    count = report.open_connections = wires.open_count
+    if count:
         report.problems.append(
             "%d connection%s still open: the airwires show where." % (count, " is" if count == 1 else "s are")
+        )
+    told = {"unconnected_items", "invalid_outline"}
+    found = [one for one in drc.check(design, wires=wires) if one.severity == "error" and one.rule not in told]
+    if found:
+        report.rule_errors = len(found)
+        report.problems.append(
+            "The rule check finds %s: %s"
+            % ("an error" if len(found) == 1 else "%d errors, the first one" % len(found), found[0].text)
         )
 
 
@@ -169,7 +163,7 @@ def summary(design):
     if pairs:
         out.append(("Blind and buried vias", ", ".join("L%d-L%d" % pair for pair in pairs)))
     sides = [
-        (name, sum(1 for one in board.footprints if one.side == side and one.fitted and one.in_positions))
+        (name, sum(1 for one in board.footprints if one.side == side and one.in_positions and one.fitted and not bom.marked_unfitted(one)))
         for name, side in (("front", "front"), ("back", "back"))
     ]
     out.append(("Parts to place", ", ".join("%d on the %s" % (count, name) for name, count in sides)))
@@ -178,10 +172,6 @@ def summary(design):
 
 def smallest_gap(design):
     """(nm, layer, (x, y)) of the smallest gap between copper of two nets, or None."""
-    try:
-        from . import geom, index, items
-    except ImportError:
-        return None
     best = None
     for layer in design.board.copper:
         grid, found = index.Grid(), items.copper(design.board, layer)
@@ -190,12 +180,14 @@ def smallest_gap(design):
             grid.add(number, one.shape.bounds)
         for a, b in grid.pairs(limit):
             one, two = found[a], found[b]
-            if one.net == two.net and one.net or (one.owner and one.owner == two.owner and not one.net and not two.net):
+            if one.uid == two.uid or (one.net == two.net and one.net):
                 continue
+            if not one.net and not two.net and not (one.kind == two.kind == "pad" and one.owner is not two.owner):
+                continue  # (letters and drawings among themselves)
             gap = geom.closer(one.shape, two.shape, limit)
             if gap is not None and 0 < gap < limit:
                 limit = gap
-                best = (int(gap), layer, geom.nearest(one.shape, two.shape)[0])
+                best = (int(gap), layer, tuple(geom.nearest(one.shape, two.shape)))
     return best
 
 
@@ -222,6 +214,8 @@ def make_all(design, options=None):
         opts.date = opts.date or options.date
         made.update(drill.files(design, opts, name, report.notes))
     upload = list(made)
+    if asked & {"bom", "positions"}:
+        _tell_marked(design, report)
     if "bom" in asked:
         opts = options.bom or bom.Options(preset=house.bom)
         ending = "csv" if opts.format == "csv" else "txt"
@@ -234,6 +228,20 @@ def make_all(design, options=None):
     report.summary = summary(design)
     report.upload = upload
     return made, report
+
+
+def _tell_marked(design, report):
+    """Parts that only a field "DNP" says are not to be fitted: a person must know that it is taken seriously."""
+    owners = [one for sheet in design.schematic.sheets.values() for one in sheet.symbols] + design.board.footprints
+    names = set()
+    for one in owners:
+        if one.fitted and bom.marked_unfitted(one):  # (a sheet used twice: its parts have a name for each)
+            own = [each[0] for each in getattr(one, "instances", {}).values()]
+            names.update(own or [field_value(one, "Reference")])
+    if names:
+        names = sorted(names, key=bom.natural)
+        shown = ", ".join(names[:8]) + (" and %d more" % (len(names) - 8) if len(names) > 8 else "")
+        report.notes.append('Counted as not fitted, because their field "DNP" says so: %s.' % shown)
 
 
 def _tell_preset(report, preset, what):

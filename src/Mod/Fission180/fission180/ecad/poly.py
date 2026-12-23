@@ -74,6 +74,25 @@ def moved(polygons, dx, dy):
     return [[[(x + dx, y + dy) for x, y in ring] for ring in polygon] for polygon in polygons]
 
 
+def hull(points):
+    """The smallest convex ring round some points."""
+    points = sorted(set(points))
+    if len(points) < 3:
+        return points
+    out = []
+    for way in (points, points[::-1]):
+        side = []
+        for x, y in way:
+            while len(side) > 1:
+                (ax, ay), (bx, by) = side[-2:]
+                if (bx - ax) * (y - ay) - (by - ay) * (x - ax) > 0:
+                    break
+                side.pop()
+            side.append((x, y))
+        out += side[:-1]
+    return out
+
+
 # ------------------------------------------------------------------------------------------- 1. rings to edges
 def _add(edges, ring, weight):
     """The ring's edges, from the smaller point to the bigger one; `weight` for those that go that way."""
@@ -111,7 +130,7 @@ class _Cells:
         total = 0
         for ax, ay, bx, by in segments:
             total += bx - ax + (by - ay if by > ay else ay - by)
-        self.size = size = max(int(1.5 * total / len(segments)), 4, (xs2 - xs1 + ys2 - ys1) // 100_000)
+        self.size = size = max(int(total / len(segments)), 4, (xs2 - xs1 + ys2 - ys1) // 100_000)
         self.x, self.y = xs1 - 2, ys1 - 2
         self.rows = (ys2 + 2 - self.y) // size + 2
 

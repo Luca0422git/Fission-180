@@ -130,22 +130,18 @@ def _span(x1, y1, x2, y2):
 
 
 def text_box(body, pins, letters):
-    """Where the reference and the value stand: beside a symbol whose pins go up and down, over it otherwise."""
+    """Where the reference and the value stand (sch_ops.place_fields puts them there): over a symbol with a pin at its
+    right, beside one that has none there or has one up as well."""
     x1, y1, x2, y2 = body
-    wide = max(3, letters) * TEXT
-    if beside(pins):
-        middle = (y1 + y2) // 2
-        return x2 + G // 2, middle - 2 * G, x2 + G // 2 + wide, middle + 2 * G
-    middle = (x1 + x2) // 2
-    if len(list(pins)) <= 2:  # (one over it, one under it)
-        return middle - wide // 2, y1 - 2 * G, middle + wide // 2, y2 + 2 * G
-    return x1, y1 - 4 * G, max(x2, x1 + wide), y1
-
-
-def beside(pins):
-    """Whether a symbol's texts stand at its right (its pins go up and down only)."""
-    pins = list(pins)
-    return bool(pins) and all(dx == 0 for _x, _y, dx, _dy in pins)
+    wide, pins = max(3, letters) * TEXT, list(pins)
+    right, above = any(p[2] > 0 for p in pins), any(p[3] < 0 for p in pins)
+    if right and above:
+        return x2 + G // 2, y1 - 4 * G, x2 + G + wide, y1
+    if right or not pins:
+        middle = (x1 + x2) // 2
+        return middle - wide // 2, y1 - 4 * G, middle + wide // 2, y1
+    middle = (y1 + y2) // 2
+    return x2 + G // 2, middle - 2 * G, x2 + G + wide, middle + 2 * G
 
 
 def power_route(net, pin):
@@ -182,6 +178,8 @@ def _ways(block):
     outs = [way for _x, _y, way in block.pins.values()]
     if len(outs) == 2 and outs[0][0] == -outs[1][0] and outs[0][1] == -outs[1][1]:
         return [(0, ""), (90, ""), (180, ""), (270, "")]
+    if len(outs) == 1 and outs[0][0] == 0:  # (a flag, a test point: up or down)
+        return [(0, ""), (180, "")]
     if len(outs) <= 3 or len(set(outs)) == 1:
         return [(0, ""), (0, "y")]
     return [(0, "")]
@@ -480,7 +478,7 @@ class Router:
     """Wires at right angles on a sheet. `boxes`: what no wire may cross. `pins`: {(x, y): (dx, dy, group)}: the ends of
     the pins. `wires`: [((x1, y1), (x2, y2), group)]. A group is what hangs together (any value)."""
 
-    BEND, CROSS, NEAR = 4, 6, 1
+    BEND, CROSS, NEAR = 4, 6, 2
 
     def __init__(self, boxes=(), pins=None, wires=(), soft=()):
         self.boxes, self.soft = list(boxes), list(soft)

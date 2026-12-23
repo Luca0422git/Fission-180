@@ -17,13 +17,14 @@ import math
 from dataclasses import dataclass
 
 from .. import __version__
-from . import cut_in, stroke_font, textvars
-from .kicad import sexpr
+from . import cut_in, drawings, geom, poly, stroke_font, textvars
+from .index import Grid
 from .model import TextStyle, copper_order
 from .place import apply, expand_layers, footprint_matrix, pad_matrix, via_layers
 
 SOFTWARE = ("Fission 180", "Electronics")
 ARC_ERROR = 2_000  # nm: where an arc has to be straight pieces (inside pads and areas)
+DEFAULT_LINE = 100_000  # a drawing that says no width
 MACRO_LIMIT = 160  # a pad of more corners is written as an area
 
 
@@ -265,6 +266,47 @@ def _oval(w, h):
     return ([(-(w / 2 - r), 0), (w / 2 - r, 0)], r, False) if w > h else ([(0, -(h / 2 - r)), (0, h / 2 - r)], r, False)
 
 
+HATCHES = ("hatch", "reverse_hatch", "cross_hatch")
+
+
+def hatched(ring, style, width, common):
+    """The slanting lines in an area, as many as KiCad draws and in the same places: 10 line widths apart, counted from
+    the board's corner."""
+    out, half = [], math.sqrt(0.5)
+    if width <= 0 or len(ring) < 3:
+        return out
+    xs, ys = [p[0] for p in ring], [p[1] for p in ring]
+    x0, y0, x1, y1 = min(xs), min(ys), max(xs), max(ys)
+    if style == "cross_hatch":
+        step, bars, far = 10 * width / half, [], (x1 - x0) + (y1 - y0) + 2 * width
+        for sign in (1, -1):  # x + y, x - y
+            low, high = (x0 + y0, x1 + y1) if sign > 0 else (x0 - y1, x1 - y0)
+            for n in range(int(low // step), int(high // step) + 2):
+                a, b = step * n - 2 * width * half, step * n
+                bars.append(
+                    [[
+                        (_whole((v + u) / 2), _whole(sign * (v - u) / 2))
+                        for v, u in ((a, x0 - y1 - far), (b, x0 - y1 - far), (b, x1 + y1 + far), (a, x1 + y1 + far))
+                    ]]
+                )  # fmt: skip
+        for polygon in poly.intersection(poly.union(bars), poly.clean([ring], "nonzero")):
+            out.append(Op("area", rings=cut_in.contours(polygon), **common))
+        return out
+    sign, step = (1, 10 * width) if style == "hatch" else (-1, 10 * width)
+    values = [x + sign * y for x, y in ring]
+    for n in range(int(math.floor(min(values) / step)), int(math.ceil(max(values) / step)) + 1):
+        here, spots = step * n, []
+        for (a, va), (b, vb) in zip(zip(ring, values), zip(ring[1:] + ring[:1], values[1:] + values[:1])):
+            if (va > here) != (vb > here):
+                spots.append(a[0] + (b[0] - a[0]) * (here - va) / (vb - va))
+        spots.sort()
+        for a, b in zip(spots[::2], spots[1::2]):
+            ends = [(_whole(x), _whole(sign * (here - x))) for x in (a, b)]
+            if ends[0] != ends[1]:
+                out.append(Op("draw", width=width, points=ends, **common))
+    return out
+
+
 def _rounded(w, h, r):
     hw, hh = w / 2 - r, h / 2 - r
     if hw < 0.5 and hh < 0.5:
@@ -301,6 +343,28 @@ def shrink(points, by):
     return out
 
 
+def op_shapes(op):
+    """An op as geom.Shapes."""
+    if op.kind == "area":
+        return [geom.Shape(ring, 0, True) for ring in op.rings]
+    if op.kind == "draw":
+        return [geom.Shape(_apart(op.points), op.width // 2)]
+    if op.kind == "arc":
+        return [geom.Shape(arc_points(*op.points), op.width // 2)]
+    (x, y), kind = op.at, op.aperture[0]
+    if kind == "C":
+        return [geom.disc(x, y, op.aperture[1])]
+    if kind == "R" or kind == "O":
+        w, h = op.aperture[1:3]
+        return [geom.box(x - w // 2, y - h // 2, x - w // 2 + w, y - h // 2 + h, min(w, h) // 2 if kind == "O" else 0)]
+    out = [
+        geom.Shape([(px + x, py + y) for px, py in points], size // 2, piece == "poly")
+        for piece, size, points in op.aperture[1]
+        if piece != "dot" or len(op.aperture[1]) == 1
+    ]
+    return out
+
+
 def _custom_shapes(pad, grow):
     shapes = []
     if pad.anchor == "rect":
@@ -309,7 +373,14 @@ def _custom_shapes(pad, grow):
         shapes.append(([(0, 0)], pad.width / 2, False))
     for one in pad.primitives:
         shapes += _graphic_shapes(one)
-    return [(points, radius + grow, filled) for points, radius, filled in shapes if radius + grow >= 0 or filled]
+    if grow >= 0:
+        return [(points, radius + grow, filled) for points, radius, filled in shapes]
+    whole = [
+        poly.grown_chain(geom.Shape(_apart([(_whole(x), _whole(y)) for x, y in points]), _whole(radius), filled))
+        for points, radius, filled in shapes
+    ]
+    less = poly.offset(poly.union(whole), grow, error=1_000)
+    return [(ring, 0, True) for polygon in less for ring in cut_in.contours(polygon)]
 
 
 def _graphic_shapes(one):
@@ -403,7 +474,6 @@ class Layers:
         self.design, self.board, self.options = design, design.board, options or Options()
         self.copper = list(self.board.copper)
         self.notes = []
-        self.tenting = _tenting(self.board.setup_extra, (True, True))
         self.connected = None
 
     def note(self, text):
@@ -434,6 +504,9 @@ class Layers:
 
     # -- pads and vias
     def mask_margin(self, placed, pad, kind="mask"):
+        """How much an opening is bigger than the pad. An opening that belongs to no copper is drawn as it is."""
+        if not _on_copper(pad):
+            return 0
         for owner in (pad, placed):
             if kind in owner.margins:
                 return owner.margins[kind]
@@ -441,6 +514,14 @@ class Layers:
             if own >= 0:
                 return own
         return getattr(self.board, kind + "_margin")
+
+    def paste_ratio(self, placed, pad):
+        if not _on_copper(pad):
+            return 0
+        for owner in (pad, placed):
+            if owner.paste_ratio or "paste_ratio" in owner.margins:
+                return owner.paste_ratio
+        return self.board.paste_ratio
 
     def pads(self, placed, layer):
         out = []
@@ -453,13 +534,16 @@ class Layers:
                     continue
                 if pad.drill and pad.unused_layers and not self.has_copper(placed, pad, layer):
                     continue
+                pad = on_layer(pad, layer)
                 shapes = pad_shapes(pad)
             elif side == "Mask":
                 grow = self.mask_margin(placed, pad)
+                pad = on_layer(pad, layer[:2] + "Cu")
                 shapes = pad_shapes(pad, grow, grow)
             elif side == "Paste":
                 grow = self.mask_margin(placed, pad, "paste")
-                ratio = pad.paste_ratio or placed.paste_ratio or self.board.paste_ratio
+                ratio = self.paste_ratio(placed, pad)
+                pad = on_layer(pad, layer[:2] + "Cu")
                 shapes = pad_shapes(
                     pad, grow + _whole(ratio * pad.width), grow + _whole(ratio * pad.height), bool(ratio)
                 )
@@ -503,16 +587,17 @@ class Layers:
                     continue
                 tented = self.options.tent_vias
                 if tented is None:
-                    tented = _tenting(via.extra, self.tenting)[0 if front else 1]
+                    side = "front" if front else "back"
+                    tented = via.tented.get(side, side in self.board.tented)
                 if tented:
                     continue
-                size = via.size + 2 * self.board.mask_margin
+                size = _via_size(via, layer[:2] + "Cu") + 2 * self.board.mask_margin
                 out.append(Op("flash", (via.x, via.y), ("C", size), function="Material", owner=via.uid))
                 continue
             if layer not in spans or (via.unused_layers and not self.has_copper(None, via, layer)):
                 continue
             out.append(
-                Op("flash", (via.x, via.y), ("C", via.size), function="ViaPad", net=via.net, owner=via.uid)
+                Op("flash", (via.x, via.y), ("C", _via_size(via, layer)), function="ViaPad", net=via.net, owner=via.uid)
             )
         return out
 
@@ -533,10 +618,9 @@ class Layers:
             if one.layer != layer:
                 if not layer.endswith(".Mask") or one.layer[:2] != layer[:2] or not one.layer.endswith(".Cu"):
                     continue
-                opened = _track_mask(one, layer)
-                if opened is None:
+                if not one.mask:
                     continue
-                grow = self.board.mask_margin if opened is _BOARDS else opened
+                grow = _own_margin(one, self.board.mask_margin)
             ends = (one.x1, one.y1), (one.x2, one.y2)
             op = Op("draw", width=one.width + 2 * grow, points=list(ends), owner=one.uid)
             if one.mid:
@@ -589,7 +673,7 @@ class Layers:
             if (low == "reference" and not opt.references) or (low == "value" and not opt.values):
                 continue
             text = ("%s: %s" % (one.name, one.value)) if one.show_name else one.value
-            out += self.text(text, one.style, one.x, one.y, one.angle, layer, matrix, placed, one.upright, one.extra)
+            out += self.text(one, text, one.x, one.y, layer, matrix, placed)
         out += self.zones_of_footprint(placed, layer, matrix)
         for op in out:
             op.ref = placed.reference
@@ -602,55 +686,117 @@ class Layers:
             op.rings = [[apply(matrix, x, y) for x, y in ring] for ring in op.rings]
         return out
 
-    def text(self, text, style, x, y, angle, layer, matrix, placed, upright=False, extra=()):
-        text = textvars.expand(text, self.design, placed, layer)
+    def text(self, one, text, x, y, layer, matrix, placed):
+        """The strokes of a text (a Graphic or a Field) that stands at (x, y)."""
+        style, angle = one.style or TextStyle(), one.angle
         if matrix is not None:
             x, y = apply(matrix, x, y)
             angle += placed.angle
-        style = style or TextStyle()
-        if upright:
-            angle = angle % 360
-            if 90 < angle <= 270:
-                angle -= 180
-                style = style.copy()
-                style.justify = {"left": "right", "right": "left"}.get(style.justify, style.justify)
-                style.vertical = {"top": "bottom", "bottom": "top"}.get(style.vertical, style.vertical)
+            if one.upright:
+                style, angle = _upright(style, angle)
+        return self.letters(textvars.expand(text, self.design, placed, layer), style, x, y, angle, layer, one)
+
+    def letters(self, text, style, x, y, angle, layer, one=None, knockout=False):
+        function = "Conductor" if layer.endswith(".Cu") else ""
+        shape = getattr(one, "shape", None)
+        knockout = knockout or getattr(one, "knockout", False)
+        if style.face and shape is not None and shape.polygons and shape.text == text:
+            if not knockout and (shape.angle - angle) % 360 == 0:
+                rings = [cut_in.contours([[(px + x, py + y) for px, py in ring] for ring in p]) for p in shape.polygons]
+                return [Op("area", rings=[ring for polygon in rings for ring in polygon], function=function)]
         if style.face:
             self.note(
-                'The font "%s" of a text on %s is not drawn: the text is written in Fission 180\'s own letters.'
-                % (style.face, layer)
+                'The font "%s" of the text "%s" on %s is not known here: the text is written in Fission 180\'s own letters.'
+                % (style.face, text.replace("\n", " ")[:40], layer)
             )
         pen = stroke_font.thickness(style)
+        chains = stroke_font.strokes(text, style, x, y, angle)
+        if knockout:
+            box = drawings.knockout_box(text, style, x, y, angle)
+            if not box:
+                return []
+            letters = [poly.grown_chain(geom.Shape(_apart(chain), pen // 2), outside=False) for chain in chains]
+            left = poly.difference([[box]], poly.union(letters))
+            return [Op("area", rings=[ring for p in left for ring in cut_in.contours(p)], function=function)]
+        return [Op("draw", width=pen, points=chain, function=function) for chain in chains]
+
+    def text_box(self, one, layer, matrix, placed):
+        place = (lambda p: tuple(p)) if matrix is None else (lambda p: apply(matrix, *p))
+        corners = [tuple(p) for p in one.points]
+        if len(corners) == 2:
+            (x0, y0), (x1, y1) = corners
+            corners = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+        corners = [place(p) for p in corners]
+        out = []
         function = "Conductor" if layer.endswith(".Cu") else ""
-        return [
-            Op("draw", width=pen, points=chain, function=function)
-            for chain in stroke_font.strokes(text, style, x, y, angle)
-        ]
+        if one.border and one.width:
+            for piece in dashes(corners + corners[:1], one.line, one.width):
+                out.append(Op("draw", width=one.width, points=piece, function=function, owner=one.uid))
+        text = textvars.expand(one.text, self.design, placed, layer)
+        if not text:
+            return out
+        style, angle = one.style or TextStyle(), one.angle + (placed.angle if placed is not None else 0)
+        text, x, y = drawings.text_box(text, style, corners, angle, one.margins or None, one.width)
+        return out + self.letters(text, style, x, y, angle, layer, one)
+
+    def other(self, one, layer, matrix, placed):
+        """A dimension or an alignment mark; what else is only kept as KiCad wrote it is told."""
+        if one.text == "point":  # (a snap point: no program plots it)
+            return []
+        drawn = None
+        for text in one.extra:
+            if text.startswith("(dimension"):
+                drawn = drawings.dimension(text)
+            elif text.startswith("(target"):
+                drawn = drawings.target(text)
+        if drawn is None:
+            self.note("A %s on %s is not written to the Gerber file." % (one.text or "drawing", layer))
+            return []
+        place = (lambda p: tuple(p)) if matrix is None else (lambda p: apply(matrix, *p))
+        out = [Op("draw", width=width, points=[place(p) for p in points]) for width, points in drawn.lines]
+        for width, x, y, r in drawn.circles:
+            ends = [place((_whole(x + r), y)), place((_whole(x - r), y))]
+            for up, (a, b) in ((-r, ends), (r, ends[::-1])):
+                out.append(Op("arc", width=width, points=[a, place((x, _whole(y + up))), b]))
+        for text, style, x, y, angle in drawn.texts:
+            x, y = place((x, y))
+            out += self.letters(text, style, x, y, angle + (placed.angle if placed is not None else 0), layer)
+        for op in out:
+            op.owner = one.uid
+        return out
 
     def drawing(self, one, layer, matrix, ref, placed=None):
         if one.hidden and one.kind == "text" and not self.options.hidden_text:
             return []
-        if layer not in (expand_layers(one.layer.split(","), self.copper) if one.layer else ()):
-            return []
+        grow = 0
+        if one.layer != layer:
+            if not one.mask or not one.layer.endswith(".Cu") or layer != one.layer[:2] + "Mask":
+                return []
+            grow = _own_margin(one, self.board.mask_margin)
         if one.kind == "text":
             at = one.points[0] if one.points else (0, 0)
-            return self.text(one.text, one.style, at[0], at[1], one.angle, layer, matrix, placed, False, one.extra)
-        if one.kind in ("textbox", "image", "other", "dimension", "table"):
-            self.note("A %s on %s is not written to the Gerber file yet." % (_what(one), layer))
+            return self.text(one, one.text, at[0], at[1], layer, matrix, placed)
+        if one.kind == "textbox":
+            return self.text_box(one, layer, matrix, placed)
+        if one.kind == "other" and one.extra:
+            return self.other(one, layer, matrix, placed)
+        if one.kind in ("image", "other"):
+            # (KiCad does not plot a picture either: it is there to be traced)
+            self.note("A %s on %s is not part of the Gerber file." % (_what(one), layer))
             return []
         function = "Conductor" if layer.endswith(".Cu") else "Profile" if layer == "Edge.Cuts" else ""
         net = one.net if layer.endswith(".Cu") else None
-        width = one.width
+        width = one.width + 2 * grow if one.width or one.fill else DEFAULT_LINE + 2 * grow
         points = [tuple(p) if matrix is None else apply(matrix, *p) for p in one.points]
         common = {"function": function, "net": net, "owner": one.uid}
-        out = []
+        out, round_ = [], False
         if one.kind == "rect":
             place = (lambda x, y: (_whole(x), _whole(y))) if matrix is None else (lambda x, y: apply(matrix, x, y))
             (x0, y0), (x1, y1) = one.points
             x0, x1, y0, y1 = min(x0, x1), max(x0, x1), min(y0, y1), max(y0, y1)
             r = min(one.radius, (x1 - x0) / 2, (y1 - y0) / 2)
-            if r > 0 and not one.fill and one.line in ("", "solid"):
-                return self.rounded_frame(x0, y0, x1, y1, r, place, width, common)
+            if r > 0 and not one.fill:
+                return self.rounded_frame(x0, y0, x1, y1, r, place, width, common, one.line)
             points = [place(*p) for p in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))]
             if r > 0:
                 shape = _corner_outline(x1 - x0, y1 - y0, r, 0, ())
@@ -658,34 +804,42 @@ class Layers:
         if one.kind == "circle":
             (cx, cy), (px, py) = points
             r = math.hypot(px - cx, py - cy)
-            if one.fill:
+            if one.fill in HATCHES:
+                out += hatched(circle_points(cx, cy, r), one.fill, width, common)
+            elif one.fill:
                 return [Op("flash", (cx, cy), ("C", _whole(2 * r + width)), **common)]
             far = (2 * cx - px, 2 * cy - py)
             if one.line in ("", "solid"):
                 up, down = (cx + (py - cy), cy - (px - cx)), (cx - (py - cy), cy + (px - cx))
-                return [
+                return out + [
                     Op("arc", width=width, points=[(px, py), up, far], **common),
                     Op("arc", width=width, points=[far, down, (px, py)], **common),
                 ]
-            chain = arc_points((px, py), far, (px, py))
+            chain = circle_points(cx, cy, r)
+            chain, round_ = _from(chain, (px, py)), True
         elif one.kind == "arc":
             if one.line in ("", "solid"):
                 return [Op("arc", width=width, points=points, **common)]
-            chain = arc_points(*points)
+            chain, round_ = arc_points(*points), True
+            (sx, sy), (cx, cy), (ex, ey) = points
+            if (sx - cx) * (ey - cy) - (sy - cy) * (ex - cx) > 0:  # (the pattern begins where the arc runs clockwise)
+                chain.reverse()
         elif one.kind == "curve":
             chain = curve_points(points)
         elif one.kind in ("poly", "rect"):
             chain = points + points[:1] if points and points[0] != points[-1] else points
-            if one.fill and len(points) > 2:
+            if one.fill in HATCHES and len(points) > 2:
+                out += hatched(_clean(points, True), one.fill, width, common)
+            elif one.fill and len(points) > 2:
                 out.append(Op("area", rings=[_clean(points, True)], **common))
         else:
             chain = points
         if width > 0 or not out:
-            for piece in dashes(chain, one.line, width):
+            for piece in dashes(chain, one.line, width, round_):
                 out.append(Op("draw", width=width, points=piece, **common))
         return out
 
-    def rounded_frame(self, x0, y0, x1, y1, r, place, width, common):
+    def rounded_frame(self, x0, y0, x1, y1, r, place, width, common, line=""):
         """A frame with round corners, the corners as true arcs."""
         d = r * (1 - math.sqrt(0.5))
         corners = [
@@ -694,19 +848,116 @@ class Layers:
         ]  # fmt: skip
         out = []
         for here, following in zip(corners, corners[1:] + corners[:1]):
-            out.append(Op("arc", width=width, points=[place(*p) for p in here], **common))
-            ends = [place(*here[2]), place(*following[0])]
+            bend, ends = [place(*p) for p in here], [place(*here[2]), place(*following[0])]
+            if line in _PATTERNS:
+                for piece in dashes(arc_points(*bend), line, width, True) + dashes(ends, line, width):
+                    out.append(Op("draw", width=width, points=piece, **common))
+                continue
+            out.append(Op("arc", width=width, points=bend, **common))
             if ends[0] != ends[1]:
                 out.append(Op("draw", width=width, points=ends, **common))
         return out
 
     # -- the narrow bridges of the solder mask
     def with_minimum_web(self, ops):
-        return ops
+        """Where less mask than the board's minimum would stand between two openings, or in a slot of one, the bridge is
+        taken away: it would come off anyway, and then lie somewhere on the board."""
+        width = self.board.mask_min_width
+        if width <= 0 or not ops:
+            return ops
+        shapes = [op_shapes(op) for op in ops]
+        grid = Grid()
+        for number, those in enumerate(shapes):
+            for shape in those:
+                grid.add(number, shape.bounds)
+        group = list(range(len(ops)))
+
+        def root(n):
+            while group[n] != n:
+                group[n] = group[group[n]]
+                n = group[n]
+            return n
+
+        wanted = {n for n, those in enumerate(shapes) if len(those) > 1 or ops[n].kind == "area"}
+        for a, b in grid.pairs(width):
+            if any(geom.closer(one, two, width) is not None for one in shapes[a] for two in shapes[b]):
+                wanted.add(a)
+                group[root(a)] = root(b)
+        groups = {}
+        for n in range(len(ops)):
+            groups.setdefault(root(n), []).append(n)
+        out, half = list(ops), width / 2 - 500
+        for members in groups.values():
+            if not wanted.intersection(members):
+                continue
+            whole = poly.union([geom.polygon(shape, 1_000, False) for n in members for shape in shapes[n]])
+            closed = poly.offset(poly.offset(whole, _whole(half), 1_000), -_whole(half), 1_000)
+            added = poly.opened(poly.difference(closed, whole), 2_000)
+            if added:
+                # (a little way into the openings, so that no hair is left between them and the bridge)
+                added = poly.intersection(poly.offset(added, 2_000), poly.union(closed, whole))
+                rings = [ring for polygon in added for ring in cut_in.contours(polygon)]
+                out.append(Op("area", rings=rings, function="Material"))
+        return out
 
 
 def _what(one):
     return {"textbox": "text box", "image": "picture"}.get(one.kind, one.kind if one.kind != "other" else "drawing")
+
+
+def _upright(style, angle):
+    """A text of a footprint that would stand on its head is turned round, in its place."""
+    angle = angle % 360
+    if 90 < angle <= 270:
+        angle -= 180
+        style = style.copy()
+        style.justify = {"left": "right", "right": "left"}.get(style.justify, style.justify)
+        style.vertical = {"top": "bottom", "bottom": "top"}.get(style.vertical, style.vertical)
+    return style, angle
+
+
+def _apart(chain):
+    """The chain without points that follow each other in the same place."""
+    return [p for n, p in enumerate(chain) if not n or p != chain[n - 1]]
+
+
+def _of_stack(one, layer):
+    """The PadLayer of a pad or via for this copper layer; None: it is as on the first layer."""
+    if not one.stack_mode or layer == "F.Cu":
+        return None
+    for name in (layer, "Inner" if layer.startswith("In") else layer):
+        for piece in one.stack:
+            if piece.layer == name:
+                return piece
+    return None
+
+
+def on_layer(pad, layer):
+    """The pad as it is on one copper layer."""
+    piece = _of_stack(pad, layer)
+    if piece is None:
+        return pad
+    pad = pad.copy()
+    for name in ("shape", "width", "height", "offset_x", "offset_y", "corner", "chamfer", "chamfers", "delta_x", "delta_y",
+                 "anchor", "primitives"):  # fmt: skip
+        setattr(pad, name, getattr(piece, name))
+    return pad
+
+
+def _via_size(via, layer):
+    piece = _of_stack(via, layer)
+    return piece.width if piece is not None else via.size
+
+
+def _on_copper(pad):
+    return any(name.endswith(".Cu") for name in pad.layers)
+
+
+def _from(ring, start):
+    """The closed ring as a chain that begins and ends at the point nearest to `start`."""
+    first = min(range(len(ring)), key=lambda n: (ring[n][0] - start[0]) ** 2 + (ring[n][1] - start[1]) ** 2)
+    ring = ring[first:] + ring[:first]
+    return [tuple(start)] + ring[1:] + [tuple(start)]
 
 
 def _all_hole(pad):
@@ -745,11 +996,37 @@ def _as_areas(op):
 _PATTERNS = {"dash": (11, 4), "dot": (0.2, 4), "dash_dot": (11, 4, 0.2, 4), "dash_dot_dot": (11, 4, 0.2, 4, 0.2, 4)}
 
 
-def dashes(chain, style, width):
-    """The chain in the pieces that are drawn; every straight piece of it starts the pattern anew, as in KiCad."""
+def _dashed_round(chain, pattern, width):
+    """A fine chain that stands for an arc: the pattern runs on over its corners."""
+    out, now = [], [chain[0]]
+    index, left = 0, pattern[0] * width
+    for (x0, y0), (x1, y1) in zip(chain, chain[1:]):
+        long = math.hypot(x1 - x0, y1 - y0)
+        done = 0.0
+        while long - done > left:
+            done += left
+            spot = (_whole(x0 + (x1 - x0) * done / long), _whole(y0 + (y1 - y0) * done / long))
+            if index % 2 == 0:
+                out.append(now + [spot])
+            now = [spot]
+            index += 1
+            left = pattern[index % len(pattern)] * width
+        left -= long - done
+        if index % 2 == 0:
+            now.append((x1, y1))
+    if index % 2 == 0 and len(now) > 1:
+        out.append(now)
+    return out
+
+
+def dashes(chain, style, width, round_=False):
+    """The chain in the pieces that are drawn. Every straight piece of it starts the pattern anew, as in KiCad; on an arc
+    (`round_`) it runs on."""
     pattern = _PATTERNS.get(style)
     if not pattern or width <= 0:
         return [chain] if chain else []
+    if round_:
+        return _dashed_round(chain, pattern, width)
     out = []
     for (x0, y0), (x1, y1) in zip(chain, chain[1:]):
         long = math.hypot(x1 - x0, y1 - y0)
@@ -769,35 +1046,11 @@ def dashes(chain, style, width):
     return out
 
 
-def _tenting(extra, default):
-    """(front, back): whether vias are covered by the mask, from KiCad's "(tenting ...)" kept in `extra`."""
-    for text in extra:
-        if not text.startswith("(tenting"):
-            continue
-        node = sexpr.parse(text)
-        words = [one for one in node[1:] if not isinstance(one, list)]
-        if words:
-            return ("front" in words, "back" in words)
-        sides = list(default)
-        for one in sexpr.children(node):
-            if one[0] in ("front", "back") and len(one) > 1 and one[1] in ("yes", "no"):
-                sides[0 if one[0] == "front" else 1] = one[1] == "yes"
-        return tuple(sides)
-    return default
-
-
-_BOARDS = object()
-
-
-def _track_mask(track, layer):
-    """The opening over a track that has one: its margin, _BOARDS when none is given, None when it is covered."""
-    opened, margin = False, _BOARDS
-    for text in track.extra:
-        if text.startswith("(layers"):
-            opened = layer in sexpr.parse(text)
-        elif text.startswith("(solder_mask_margin"):
-            margin = _whole(float(sexpr.parse(text)[1]) * 1e6)
-    return margin if opened else None
+def _own_margin(one, otherwise):
+    for text in one.extra:
+        if text.startswith("(solder_mask_margin"):
+            return _whole(float(text.strip("()").split()[1]) * 1e6)
+    return otherwise
 
 
 class _Touching:

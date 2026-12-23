@@ -177,6 +177,16 @@ def text_of(text, x, y, style, colour=None, angle=0):
     )
 
 
+def shifted(prim, dx, dy):
+    """The primitive, moved."""
+    kind = prim[0]
+    if kind == "line":
+        return (kind, [(x + dx, y + dy) for x, y in prim[1]]) + prim[2:]
+    if kind == "area":
+        return (kind, [[(x + dx, y + dy) for x, y in ring] for ring in prim[1]]) + prim[2:]
+    return (kind, prim[1] + dx, prim[2] + dy) + prim[3:]
+
+
 def _on(matrix, x, y):
     a, b, c, d, e, f = matrix
     return a * x + c * y + e, b * x + d * y + f
@@ -311,13 +321,14 @@ def _crosses(prim, box):
 
 # ------------------------------------------------------------------------------------------------- the scene
 class Layer:
-    """Painted in the scene's order. `opacity` is the whole layer's (what lies on itself does not get darker)."""
+    """Painted in the scene's order. `opacity` is the whole layer's (what lies on itself does not get darker). `lit`: what is
+    chosen or under the pointer is lit on it (False: the filling behind a symbol)."""
 
-    __slots__ = ("name", "colour", "opacity", "visible", "pickable")
+    __slots__ = ("name", "colour", "opacity", "visible", "pickable", "lit")
 
-    def __init__(self, name, colour=None, opacity=1.0, visible=True, pickable=True):
+    def __init__(self, name, colour=None, opacity=1.0, visible=True, pickable=True, lit=True):
         self.name, self.colour, self.opacity = name, colour or name, opacity
-        self.visible, self.pickable = visible, pickable
+        self.visible, self.pickable, self.lit = visible, pickable, lit
 
 
 class Item:
@@ -387,6 +398,11 @@ class Scene:
     def of(self, key):
         return self._by_key.get(key, [])
 
+    def lit(self, key):
+        """The items of `key` that light up with it."""
+        dark = {one.name for one in self.layers if not one.lit}
+        return [item for item in self.of(key) if item.layer not in dark]
+
     def box(self, keys):
         return join([item.box for key in keys for item in self.of(key)])
 
@@ -437,6 +453,8 @@ class Scene:
             if zone == 0 and far > reach:
                 continue
             size = (item.box[2] - item.box[0]) * (item.box[3] - item.box[1]) if zone else 0
+            if not zone and far > 0 and all(prim[0] == "text" for prim in item.prims):
+                zone = 2  # (beside a text: what the pointer is inside of comes first)
             place = (zone, -item.rank, far > 0, size, far, -order[item.layer])
             if item.key not in best or place < best[item.key]:
                 best[item.key] = place
@@ -581,8 +599,8 @@ class _Batch:
         def paint_of(role):
             return palette.colour(recolour or role, alpha)
 
-        def pen(role, width, dash=""):
-            width = max(width, THIN / scale) + grow / scale
+        def pen(role, width, dash="", most=None):
+            width = max(width, THIN / scale) + (grow / scale if most is None else min(grow / scale, most))
             made = QtGui.QPen(paint_of(role), width, QtCore.Qt.SolidLine, QtCore.Qt.RoundCap, QtCore.Qt.RoundJoin)
             if dash in _DASH:
                 made.setCapStyle(QtCore.Qt.FlatCap)
@@ -611,7 +629,7 @@ class _Batch:
             painter.drawPoints(QtGui.QPolygonF(points))
         for (role, height, width), (strokes, bars, dots) in self.texts.items():
             if height * scale >= TEXT_BAR_PX:
-                painter.setPen(pen(role, width))
+                painter.setPen(pen(role, width, most=0.07 * height))  # (thicker letters run together)
                 painter.drawLines(strokes)
                 if dots:
                     painter.drawPoints(QtGui.QPolygonF(dots))

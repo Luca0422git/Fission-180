@@ -1015,6 +1015,10 @@ def place_fields(design, placed):
     right = any(px >= x2 and y1 <= py <= y2 for _p, px, py in pins)
     above = any(py <= y1 and x1 <= px <= x2 for _p, px, py in pins)
     step = 2_540_000
+    if drawn is not None and not drawn.pin_numbers_hidden:  # (a number stands over its pin's line: the texts keep clear of it)
+        tops = [py - pin.number_size - 254_000 for pin, px, py in pins if not pin.hidden and pin.angle in (0, 90, 180, 270) and not x1 <= px <= x2]
+        if tops and min(tops) < y1:
+            y1 -= GRID
     if right and not above:
         x, y, justify = (x1 + x2) // 2, y1 - GRID - step * (len(shown) - 1), ""
     elif right:
@@ -1041,9 +1045,7 @@ def set_field(design, uid, name, value, hidden=None):
         return set_reference(design, uid, value)
     did = Did(sheet)
     if isinstance(one, m.SheetBox) and name.lower() in ("sheetname", "name"):
-        one.name = str(value)
-        did.changed.append(one)
-        return did
+        return rename_sheet(design, uid, str(value))
     if not hasattr(one, "fields"):
         raise NotPossible("That has no fields.")
     group = [one]
@@ -1120,6 +1122,116 @@ def change_footprint(design, uid, name, libraries=None):
     return did
 
 
+def replace_part(design, uid, what, libraries=None):
+    """Another part in the place of one (all its units): place, turn, name and the fields that only the old one has stay. The
+    value stays when the drawing is the same (a resistor of another size), else the new part brings its own."""
+    file, one, _many = find(design, uid) or (None, None, None)
+    if not isinstance(one, m.SheetSymbol):
+        raise NotPossible("That is no part.")
+    path = paths_of(design, file)[0]
+    reference = netlist.reference_of(one, path)
+    did = Did(file)
+    many = [(sheet, other) for sheet, _path, other in symbol_called(design, reference)] or [(file, one)]
+    done, before, after = set(), 0, 0
+    renamed = {}  # {old reference: the new one, when the new part has another letter}
+    for sheet, old in many:
+        if id(old) in done:
+            continue
+        done.add(id(old))
+        here = sheet_of(design, sheet)
+        ends = attached(design, sheet)
+        before += sum(1 for _p, x, y in pin_places(design, old) if len(ends.get((x, y), ())) > 1)
+        try:
+            made = place_part(design, what, old.x, old.y, sheet, old.angle, old.mirror, old.unit, libraries=libraries).thing
+        except NotPossible:
+            if len(many) > 1:
+                raise NotPossible("%s has %d placed units: the new part has fewer." % (reference, len(many)))
+            raise
+        here.symbols.remove(made)
+        same = made.symbol == old.symbol
+        for path_, (name, unit) in old.instances.items():
+            prefix = annotate.split(name)[0]
+            new = annotate.split(netlist.reference_of(made, next(iter(made.instances))))[0]
+            if prefix != new and name not in renamed:
+                renamed[name] = annotate.next_reference(design, new)
+            made.instances[path_] = [renamed.get(name, name), unit]
+        made.uid, made.fitted, made.in_bom, made.on_board = old.uid, old.fitted, old.in_bom, old.on_board
+        text = m.find_field(made, "Reference")
+        if text is not None:
+            text.value = next(iter(made.instances.values()))[0]
+        if same:
+            m.set_field(made, "Value", m.field_value(old, "Value"))
+        for field in old.fields:
+            if m.find_field(made, field.name) is None:
+                made.fields.append(field)
+        here.symbols[next(n for n, thing in enumerate(here.symbols) if thing is old)] = made
+        place_fields(design, made)
+        ends = attached(design, sheet)
+        after += sum(1 for _p, x, y in pin_places(design, made) if len(ends.get((x, y), ())) > 1)
+        did.changed.append(made)
+    if after < before:
+        lost = before - after
+        did.notes.append("%s has its pins at other places: %d net%s no longer end%s on it." % (reference, lost, "" if lost == 1 else "s", "s" if lost == 1 else ""))
+    for old, new in renamed.items():
+        did.notes.append("%s is %s now." % (old, new))
+    return did
+
+
+def net_breakout(design, uid, sheet=None, length=5_080_000):
+    """Every open pin of a part gets a short net with a name: the pin's own for supplies, else <part>_<pin>."""
+    file, one, _many = find(design, uid) or (None, None, None)
+    if not isinstance(one, m.SheetSymbol):
+        raise NotPossible("That is no part.")
+    did = Did(file)
+    reference = netlist.reference_of(one, paths_of(design, file)[0])
+    ends, matrix, seen = attached(design, file), place.symbol_matrix(one), set()
+    for pin, x, y in pin_places(design, one):
+        if (x, y) in seen or pin.hidden or len(ends.get((x, y), ())) > 1:
+            continue
+        seen.add((x, y))
+        c, s = place.cos_sin(pin.angle)
+        dx, dy = round(-(matrix[0] * c + matrix[2] * s)), round(-(matrix[1] * c + matrix[3] * s))
+        plain = "" if pin.name in ("", "~") else pin.name
+        name = plain if pin.kind == "power_in" and plain else "%s_%s" % (reference, plain or pin.number)
+        end = (x + dx * length, y + dy * length)
+        did.added += wire(design, [(x, y), end], file).added
+        angle = {(1, 0): 0, (0, -1): 90, (-1, 0): 180, (0, 1): 270}.get((dx, dy), 0)
+        did.added += label(design, name, *end, file, "global", angle).added
+    if not did.added:
+        raise NotPossible("%s has no open pin." % reference)
+    return did
+
+
+def bus_breakout(design, uid, x, y, path=None, length=5_080_000):
+    """The nets of a bus come out of it, each with its name, one below the other from (x, y) on."""
+    file, one, _many = find(design, uid) or (None, None, None)
+    if not isinstance(one, m.Wire) or not one.bus:
+        raise NotPossible("That is no bus.")
+    group = netlist.build(design.schematic).group_of(uid, path or paths_of(design, file)[0])
+    names = list(group.nets) if group is not None else []
+    if not names:
+        raise NotPossible("The bus has no name yet: Name it like D[0..7] first.")
+    (x1, y1), (x2, y2) = one.points[0], one.points[-1]
+    kind = "global" if any(one.kind == "global" for one in group.labels) else "local"
+    did, step = Did(file), 2 * GRID
+    names = [name.rsplit("/", 1)[-1] for name in names]
+    upright = x1 == x2
+    room = abs(y2 - y1) if upright else abs(x2 - x1)
+    if room < step * len(names):
+        raise NotPossible("This piece of the bus is too short for its %d nets: it needs %.4g mm." % (len(names), step * len(names) / 1e6))
+    low, start = (min(y1, y2), y) if upright else (min(x1, x2), x)
+    start = low + max(0, min(round((start - low) / step) * step, room - step * len(names)))
+    for n, name in enumerate(names):
+        at = (x1, start + n * step) if upright else (start + n * step, y1)
+        d = GRID * 2
+        did.added += entry(design, *at, d, d, file).added
+        a = (at[0] + d, at[1] + d)
+        end = (a[0] + length, a[1]) if upright else (a[0], a[1] + length)
+        did.added += wire(design, [a, end], file).added
+        did.added += label(design, name, *end, file, kind, 0 if upright else 270).added
+    return did
+
+
 # ------------------------------------------------------------------------------------------------------- sheets
 def add_sheet(design, name, x, y, width=25_400_000, height=25_400_000, file=None, sheet=None, pins=()):
     """A sheet in a sheet: the box, and a new empty page behind it (or a page that is there: `file`; then its parts get
@@ -1167,6 +1279,23 @@ def add_sheet(design, name, x, y, width=25_400_000, height=25_400_000, file=None
     for pin_name, shape in pins:
         add_sheet_pin(design, box.uid, pin_name, shape)
     return did
+
+
+def rename_sheet(design, uid, name):
+    """Another name for a sheet box; no two on one page have the same."""
+    sheet, box, many = find(design, uid) or (None, None, None)
+    if not isinstance(box, m.SheetBox):
+        raise NotPossible("That is no sheet box.")
+    name = name.strip()
+    if not name or "/" in name:
+        raise NotPossible("A sheet needs a name without /.")
+    if any(one is not box and one.name.lower() == name.lower() for one in many):
+        raise NotPossible("There is a sheet %s here already." % name)
+    box.name = name
+    for one in box.fields:
+        if one.name.lower() in ("sheetname", "sheet name"):
+            one.value = name
+    return Did(sheet, changed=[box])
 
 
 def _files_below(schematic, file, seen=None):
@@ -1256,6 +1385,18 @@ def _sheet_for(design, uids, sheet):
 def move(design, uids, dx, dy, sheet=None, drag=True):
     """Moves things. `drag`: the wires that hang on them follow at right angles; without it they stay where they are."""
     return _change(design, uids, sheet, drag, lambda one, _middle: _shift(one, dx, dy))
+
+
+def move_field(design, uid, name, dx, dy, turns=0, sheet=None):
+    """Moves one text of a part, label or sheet box; `turns`: and turns it to the left by so many quarters."""
+    file, one, _many = find(design, uid) or (None, None, None)
+    text = m.find_field(one, name) if hasattr(one, "fields") else None
+    if text is None:
+        raise NotPossible("It is not in the schematic any more.")
+    text.x, text.y = text.x + dx, text.y + dy
+    if turns % 2:
+        text.angle = 0 if text.angle in (90, 270) else 90
+    return Did(file, changed=[one])
 
 
 def turn(design, uids, degrees=90, sheet=None, drag=True):
