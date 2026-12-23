@@ -12,15 +12,15 @@ Jobs:
 | Job | State | Started | Ended | Seconds | Load at start (1, 5, 15 min) | Load at end |
 |---|---|---|---|---|---|---|
 | quick | finished | 2026-12-23T22:17:14Z | 2026-12-23T22:20:45Z | 211.7 | 0.06 0.10 0.04 | 3.96 2.16 0.89 |
-| fine-cavity_warm | running | 2026-12-23T22:17:14Z |  |  | 0.06 0.10 0.04 |  |
+| fine-cavity_warm | finished | 2026-12-23T22:17:14Z | 2026-12-23T22:22:08Z | 294.2 | 0.06 0.10 0.04 | 4.11 2.65 1.17 |
 | fine-cube_warm | finished | 2026-12-23T22:17:14Z | 2026-12-23T22:21:32Z | 258.5 | 0.06 0.10 0.04 | 4.20 2.48 1.06 |
 | fine-gaps | finished | 2026-12-23T22:17:14Z | 2026-12-23T22:19:10Z | 116.7 | 0.06 0.10 0.04 | 3.61 1.44 0.54 |
 | fine-heat_sink_upright | running | 2026-12-23T22:19:10Z |  |  | 3.61 1.44 0.54 |  |
 | fine-heat_sink_blown | running | 2026-12-23T22:20:45Z |  |  | 3.96 2.16 0.89 |  |
 | fine-step_back | finished | 2026-12-23T22:21:32Z | 2026-12-23T22:22:02Z | 30.0 | 4.20 2.48 1.06 | 4.12 2.62 1.15 |
 | fine-cavity_lid | running | 2026-12-23T22:22:02Z |  |  | 4.12 2.62 1.15 |  |
-| fine-channels | waiting |  |  |  |  |  |
-| fine-block_in_channel | waiting |  |  |  |  |  |
+| fine-channels | finished | 2026-12-23T22:22:08Z | 2026-12-23T22:24:35Z | 147.0 | 4.11 2.65 1.17 | 4.01 3.20 1.60 |
+| fine-block_in_channel | running | 2026-12-23T22:24:35Z |  |  | 4.01 3.20 1.60 |  |
 | fine-plates | waiting |  |  |  |  |  |
 | fine-small | waiting |  |  |  |  |  |
 | fine-closed_cabinet | waiting |  |  |  |  |  |
@@ -82,13 +82,14 @@ Jobs:
 
 ## Fine
 
-20 rows so far, 2 marked MISS.
+38 rows so far, 5 marked MISS.
 
 | | Benchmark | What | Ours | Published | Difference | Tolerance | Source (how read) | Settled | Seconds |
 |---|---|---|---|---|---|---|---|---|---|
 | ok | cavity_warm | Warm and cold side, square, Ra 1e+03: Nusselt number | 1.118 | 1.118 | -0.0 % | 1 % | de Vahl Davis, Int. J. Numer. Methods Fluids 3 (1983) 249 (copied) | settled | 150.6 |
 | ok | cavity_warm | Warm and cold side, square, Ra 1e+04: Nusselt number | 2.245 | 2.243 | +0.1 % | 1 % | de Vahl Davis, Int. J. Numer. Methods Fluids 3 (1983) 249 (copied) | settled | 79.0 |
 | ok | cavity_warm | Warm and cold side, square, Ra 1e+05: Nusselt number | 4.523 | 4.519 | +0.1 % | 1 % | de Vahl Davis, Int. J. Numer. Methods Fluids 3 (1983) 249 (copied) | settled | 46.8 |
+| ok | cavity_warm | Warm and cold side, square, Ra 1e+06: Nusselt number | 8.837 | 8.8 | +0.4 % | 1 % | de Vahl Davis, Int. J. Numer. Methods Fluids 3 (1983) 249 (copied) | settled | 17.0 |
 | ok | cube_warm | Warm and cold side, cube, Ra 1e+05: Nusselt number | 4.341 | 4.337 | +0.1 % | 1.5 % | Tric, Labrosse, Betrouni, Int. J. Heat Mass Transfer 43 (2000) 4043 (in arXiv 1903.08882, table 2) (copied) | settled | 130.4 |
 | ok | cube_warm | Warm and cold side, cube, Ra 1e+06: Nusselt number | 8.566 | 8.641 | -0.9 % | 1.5 % | Tric, Labrosse, Betrouni, Int. J. Heat Mass Transfer 43 (2000) 4043 (in arXiv 1903.08882, table 2) (copied) | swings a little; the solver's own words: "Swings a little: the air never comes to rest, but its average does." | 127.3 |
 | ok | gap_narrow | Gap of 1 mm between warm plates, 4 cells across: speed of the air (mm/s) | 6.932 | 6.165 | +12.4 % | 13 % | flow between parallel plates, g b dT s^2 / (12 nu); the heat follows it (Nu = Ra'/24) (formula) | settled | 0.3 |
@@ -103,9 +104,26 @@ Jobs:
 | ok | plates_channel | Upright plates 12 mm apart, Ra' 638.3: Nusselt number | 3.093 | 2.947 | +4.9 % | 15 % | Bar-Cohen, Rohsenow, J. Heat Transfer 106 (1984) 116 (formula) | settled | 8.5 |
 | ok | plates_channel | Upright plates 16 mm apart, Ra' 2017.4: Nusselt number | 4.115 | 3.95 | +4.2 % | 15 % | Bar-Cohen, Rohsenow, J. Heat Transfer 106 (1984) 116 (formula) | settled | 7.3 |
 | ok | plates_channel | Upright plates 24 mm apart, Ra' 10213.1: Nusselt number | 6.002 | 5.93 | +1.2 % | 15 % | Bar-Cohen, Rohsenow, J. Heat Transfer 106 (1984) 116 (formula) | settled | 7.7 |
+| ok | heat_sink_blown | Heat sink with 4 fins, air at 3.7 m/s: K/W | 1.622 | 1.48 | +9.6 % | 25 % | arXiv 2612.24937, table 4: a finer calculation (k-omega SST) (original) | swings a little; the solver's own words: "Swings a little: the air never comes to rest, but its average does. Floor is at 54.7 degrees on average and goes up to 55.4. Part of the air is turbulent; how it takes up heat there is known to about 20 %, up or down. Parts that stand alone in a stream of air, slow or fast, may really be cooler than shown: a measured heated bar warmed up to about 45 % less." | 136.0 |
+| ok | heat_sink_blown | Heat sink with 4 fins: pressure drop in Pa | 9.382 | 9.3 | +0.9 % | 40 % | arXiv 2612.24937, table 4: a finer calculation (k-omega SST) (original) | swings a little; the solver's own words: "Swings a little: the air never comes to rest, but its average does. Floor is at 54.7 degrees on average and goes up to 55.4. Part of the air is turbulent; how it takes up heat there is known to about 20 %, up or down. Parts that stand alone in a stream of air, slow or fast, may really be cooler than shown: a measured heated bar warmed up to about 45 % less." | 0.0 |
 | **MISS** | step_back | Step, Re 800: eddy behind the step ends | 5.247 | 6.1 | -14.0 % | 5 % | Gartling, Int. J. Numer. Methods Fluids 11 (1990) 953 (in arXiv 2511.18820, table 3) (copied) | settled | 29.7 |
 | **MISS** | step_back | Step, Re 800: eddy at the top begins | 4.061 | 4.85 | -16.3 % | 5 % | Gartling, Int. J. Numer. Methods Fluids 11 (1990) 953 (in arXiv 2511.18820, table 3) (copied) | settled | 0.0 |
 | ok | step_back | Step, Re 800: eddy at the top ends | 10.16 | 10.48 | -3.1 % | 5 % | Gartling, Int. J. Numer. Methods Fluids 11 (1990) 953 (in arXiv 2511.18820, table 3) (copied) | settled | 0.0 |
+| ok | cavity_lid | Sliding lid, Re 100: largest speed difference on the middle line (part of the lid's speed) | 0.004573 | 0 | 0.0046 (absolute) | 0.012 (absolute) | Ghia, Ghia, Shin, J. Comput. Phys. 48 (1982) 387, table I (copied) | settled | 74.3 |
+| ok | cavity_lid | Sliding lid, Re 400: largest speed difference on the middle line (part of the lid's speed) | 0.001756 | 0 | 0.0018 (absolute) | 0.012 (absolute) | Ghia, Ghia, Shin, J. Comput. Phys. 48 (1982) 387, table I (copied) | settled | 62.1 |
+| ok | channel_slow | Two plates, Re 500: friction times Re | 95.89 | 96 | -0.1 % | 1 % | Shah, London, Laminar Flow Forced Convection in Ducts (1978); the numbers as in Incropera, table 8.1 (formula) | settled | 5.3 |
+| ok | channel_slow | Two plates, walls at one temperature: Nusselt number | 7.545 | 7.541 | +0.0 % | 1 % | Shah, London, Laminar Flow Forced Convection in Ducts (1978); the numbers as in Incropera, table 8.1 (formula) | settled | 0.0 |
+| ok | channel_slow | Two plates, even heating: Nusselt number | 8.239 | 8.235 | +0.0 % | 1 % | Shah, London, Laminar Flow Forced Convection in Ducts (1978); the numbers as in Incropera, table 8.1 (formula) | settled | 6.0 |
+| **MISS** | channel_slow | Square duct, Re 500: friction times Re | -0 | 56.91 | -100.0 % | 1 % | Shah, London, Laminar Flow Forced Convection in Ducts (1978); the numbers as in Incropera, table 8.1 (formula) | swings a little; the solver's own words: "Not settled: 200 % of the heat is unaccounted for. Do not rely on the numbers." | 109.7 |
+| **MISS** | channel_slow | Square duct, walls at one temperature: Nusselt number | nan | 2.976 | +nan % | 1.5 % | Shah, London, Laminar Flow Forced Convection in Ducts (1978); the numbers as in Incropera, table 8.1 (formula) | swings a little; the solver's own words: "Not settled: 200 % of the heat is unaccounted for. Do not rely on the numbers." | 0.0 |
+| ok | channel_fast | Two plates, Re 10000: friction factor | 0.03627 | 0.0292 | +24.2 % | 28 % | Dean, J. Fluids Eng. 100 (1978) 215 (formula) | settled | 2.0 |
+| ok | channel_fast | Two plates, Re 10000: Nusselt number | 32.21 | 30.03 | +7.3 % | 20 % | Gnielinski, Int. Chem. Eng. 16 (1976) 359, with Petukhov's friction (formula) | settled | 0.0 |
+| ok | channel_fast | Two plates, Re 30000: friction factor | 0.02539 | 0.02219 | +14.4 % | 28 % | Dean, J. Fluids Eng. 100 (1978) 215 (formula) | settled | 1.9 |
+| ok | channel_fast | Two plates, Re 30000: Nusselt number | 74.13 | 70.82 | +4.7 % | 20 % | Gnielinski, Int. Chem. Eng. 16 (1976) 359, with Petukhov's friction (formula) | settled | 0.0 |
+| ok | channel_fast | Two plates, Re 100000: friction factor | 0.01915 | 0.01642 | +16.6 % | 28 % | Dean, J. Fluids Eng. 100 (1978) 215 (formula) | settled | 2.7 |
+| ok | channel_fast | Two plates, Re 100000: Nusselt number | 191.7 | 180.2 | +6.4 % | 20 % | Gnielinski, Int. Chem. Eng. 16 (1976) 359, with Petukhov's friction (formula) | settled | 0.0 |
+| **MISS** | channel_fast | Square duct, Re 10000: friction factor | -0 | 0.03148 | -100.0 % | 20 % | Petukhov (1970) on the hydraulic diameter (formula) | settled; the solver's own words: "Not settled: 64 % of the heat is unaccounted for. Do not rely on the numbers. Part of the air is turbulent; how it takes up heat there is known to about 20 %, up or down." | 19.1 |
+| ok | channel_fast | Square duct, Re 10000: Nusselt number | 25.53 | 30.03 | -15.0 % | 25 % | Gnielinski (1976) (formula) | settled; the solver's own words: "Not settled: 64 % of the heat is unaccounted for. Do not rely on the numbers. Part of the air is turbulent; how it takes up heat there is known to about 20 %, up or down." | 0.0 |
 
 ## Totals as printed
 
@@ -126,6 +144,8 @@ Jobs:
 - quick: closed_cabinet: 0.0 s
 - quick: fan_and_grille: 0.3 s
 - quick: 40 of 48 within their tolerance, 211 s
+- fine-cavity_warm: cavity_warm: 293.4 s
+- fine-cavity_warm: 4 of 4 within their tolerance, 293 s
 - fine-cube_warm: cube_warm: 257.7 s
 - fine-cube_warm: 2 of 2 within their tolerance, 258 s
 - fine-gaps: gap_narrow: 5.9 s
@@ -133,3 +153,6 @@ Jobs:
 - fine-gaps: 12 of 12 within their tolerance, 116 s
 - fine-step_back: step_back: 29.7 s
 - fine-step_back: 1 of 3 within their tolerance, 30 s
+- fine-channels: channel_slow: 121.0 s
+- fine-channels: channel_fast: 25.8 s
+- fine-channels: 10 of 13 within their tolerance, 147 s
