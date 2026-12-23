@@ -11,11 +11,14 @@ Jobs:
 |---|---|---|---|---|---|---|
 | shape-mbb | running | 2026-12-23T23:18:51Z |  |  | 0.17 0.05 0.01 |  |
 | shape-cantilever | running | 2026-12-23T23:18:51Z |  |  | 0.17 0.05 0.01 |  |
-| shape-michell | running | 2026-12-23T23:18:51Z |  |  | 0.17 0.05 0.01 |  |
+| shape-michell | finished | 2026-12-23T23:18:51Z | 2026-12-23T23:21:06Z | 134.6 | 0.17 0.05 0.01 | 5.90 2.36 0.88 |
 | shape-beams | finished | 2026-12-23T23:18:51Z | 2026-12-23T23:18:58Z | 6.8 | 0.17 0.05 0.01 | 0.47 0.11 0.04 |
 
 | | Case | What | Ours | Published | Difference | Tolerance | Source | Note | Settled | Seconds (whole case) |
 |---|---|---|---|---|---|---|---|---|---|---|
+| ok | mbb | MBB beam 150 x 50, half full, filter 6: compliance after 300 rounds | 235.82  | 235.73  | +0.04 % | +-2 % | He, Wei and Tian 2025 (SOPTX), Fig. 10, read | with their flat squares; 235.7 with our own cubes | not reported |  |
+| ok | cantilever | 3D cantilever 48 x 24 x 24, 12 %, filter zero beyond the edge: compliance after 100 rounds | 4055.5  | 4074.3  | -0.46 % | +-2 % | Ferrari and Sigmund 2020, Fig. 8, read | the steepness of the step, 2, is our assumption: the paper does not give it for this part | not reported |  |
+| ok | michell | Load between two fixed points, 12 % of 160 x 140 cells: compliance | 36.097  | 31.471  | +14.70 % | -3 % to +25 % | Michell 1904, formula | his frame is the limit for ever thinner bars | not reported | 128 |
 | ok | beams | Beam, 2 cubes high, bending brick: movement of the end | 4.025 mm | 4.0312 mm | -0.15 % | +-2 % | beam formula with shear |  | not reported | 1 |
 | ok | beams | Beam, 2 cubes high, plain brick: movement of the end | 3.5492 mm | 4.0312 mm | -11.96 % | -40 % to 0 % | beam formula with shear | the ordinary brick is too stiff; not used for parts | not reported | 1 |
 | ok | beams | Beam, 4 cubes high, bending brick: movement of the end | 4.0301 mm | 4.0312 mm | -0.03 % | +-2 % | beam formula with shear |  | not reported | 1 |
