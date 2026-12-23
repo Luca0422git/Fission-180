@@ -593,6 +593,15 @@ class Classes(Case):
 
 
 class Order(Case):
+    def test_a_step_runs_without_the_sweep(self):
+        import gc
+
+        during = []
+        self.page.do("Look", lambda design: during.append(gc.isenabled()) or sch_ops.Did(self.page.sheet))
+        self.page.do("Fail", lambda design: 1 / 0)
+        self.assertEqual(during, [False])
+        self.assertTrue(gc.isenabled())
+
     def test_optimize_joins_the_pieces(self):
         with electronics.edit(self.obj, "t") as design:
             sch_ops.sheet_of(design, self.page.sheet).wires = [m.Wire([(a * G, 10 * G), (b * G, 10 * G)]) for a, b in ((10, 15), (15, 20), (20, 30))]
@@ -602,6 +611,63 @@ class Order(Case):
         self.doc.undo()
         APP.processEvents()
         self.assertEqual(len(self.sheet.wires), 3)
+
+    def test_two_pins_change_places(self):
+        self.lamp()
+        self.wire(self.pin("J1", 1), self.pin("R1", 1))
+        self.canvas.cancel()
+        old, one, two = self.nets(), self.pin("R1", 1), self.pin("R1", 2)
+        self.page.pin_swap()
+        self.canvas.click(*one)
+        self.canvas.click(*self.pin("D1", 1))  # (another part: refused, and the first pin has to be clicked again)
+        self.canvas.click(*one)
+        self.canvas.tool.move(*two)
+        self.canvas.grab()
+        self.canvas.click(*two)
+        nets = self.nets()
+        self.assertEqual(nets.get(("R1", "2")), nets[("J1", "1")])
+        self.assertNotIn(("R1", "1"), nets)
+        self.assertEqual((self.pin("R1", 2), self.pin("R1", 1)), (one, two))
+        self.doc.undo()
+        APP.processEvents()
+        self.assertEqual(self.nets(), old)
+
+    def test_a_wire_is_split(self):
+        self.page.net()
+        self.canvas.click(10 * G, 10 * G)
+        self.canvas.click(30 * G, 10 * G)
+        self.canvas.tool.double(30 * G, 10 * G)
+        self.canvas.cancel()
+        self.assertEqual(len(self.sheet.wires), 1)
+        self.page.start_split()
+        self.canvas.click(24 * G, 10 * G)
+        self.assertTrue(self.canvas.tool.half_done())
+        self.canvas.tool.move(24 * G, 14 * G)
+        self.canvas.grab()
+        self.canvas.click(24 * G, 14 * G)
+        ends = {point for wire in self.sheet.wires for point in map(tuple, wire.points)}
+        self.assertEqual(ends, {(10 * G, 10 * G), (24 * G, 10 * G), (24 * G, 14 * G), (30 * G, 14 * G), (30 * G, 10 * G)})
+        self.canvas.click(12 * G, 10 * G)  # the next one; right click: the other end goes along
+        side = self.canvas.tool.side
+        self.canvas.tool.right(0, 0)
+        self.assertNotEqual(self.canvas.tool.side, side)
+        self.canvas.cancel()
+        self.assertFalse(self.canvas.tool.half_done())
+        self.doc.undo()
+        APP.processEvents()
+        self.assertEqual(len(self.sheet.wires), 1)
+
+    def test_a_corner_is_cut_off_and_made_again(self):
+        with electronics.edit(self.obj, "t") as design:
+            sch_ops.wire(design, [(10 * G, 10 * G), (20 * G, 10 * G), (20 * G, 20 * G)])
+        APP.processEvents()
+        self.page.miter()
+        self.canvas.click(20 * G, 10 * G)
+        self.assertEqual(len(self.sheet.wires), 3)
+        self.canvas.click(int(19.5 * G), int(10.5 * G))
+        self.assertEqual(sorted(sorted(map(tuple, wire.points)) for wire in self.sheet.wires), [[(10 * G, 10 * G), (20 * G, 10 * G)], [(20 * G, 10 * G), (20 * G, 20 * G)]])
+        self.canvas.click(10 * G, 10 * G)
+        self.assertEqual(len(self.sheet.wires), 2)
 
     def test_layers_hide_and_come_back(self):
         self.lamp()

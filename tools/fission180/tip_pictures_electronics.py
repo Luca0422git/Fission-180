@@ -1797,3 +1797,66 @@ def lib_prefix():
 @tp.picture("elec_lib_attribute.png")
 def lib_attribute():
     return about("Manufacturer")
+
+
+@tp.picture("elec_pin_swap.png")
+def pin_swap():
+    s = tall()
+    s.choose(s.uid("R1"))
+    box = (0, 1, 15, 21)
+    before = s.look(box, HALF)
+    s.do(s.ops.swap_pins, s.uid("R1"), 1, 2)
+    s.choose(s.uid("R1"))
+    return pair(before, s.look(box, HALF))
+
+
+def wire_changed(change):
+    s = Sheet()
+    first = s.wire((2, 5), (12, 5))
+    s.choose(first.uid)
+    box = (0, 1, 14, 20)
+    before = s.look(box, HALF)
+    change(s, first)
+    s.choose(*[one.uid for one in s.ops.sheet_of(s.page.design).wires])
+    return pair(before, s.look(box, HALF))
+
+
+@tp.picture("elec_sch_split.png")
+def sch_split():
+    return wire_changed(lambda s, one: s.page.split_wire(one.uid, (7 * G, 11 * G), "b", False))
+
+
+@tp.picture("elec_sch_miter.png")
+def sch_miter():
+    s = Sheet()
+    s.wire((2, 5), (12, 5), (12, 14))
+    box = (0, 1, 14, 20)
+    before = s.look(box, HALF)
+    s.page.miter()
+    s.canvas.click(12 * G, 5 * G)
+    s.canvas.cancel()
+    return pair(before, s.look(box, HALF))
+
+
+@tp.picture("elec_lib_update_all.png")
+def lib_update_all():
+    b = Library(pins=PINS[:3], family="sot23")
+    from fission180 import electronics
+    from fission180.ecad import sch_ops
+
+    with electronics.edit(b.obj, "Place") as design:
+        sch_ops.place_part(design, "Regulator", 10 * G, 10 * G)
+    from fission180 import electronics_sch_ui
+
+    s = Sheet.__new__(Sheet)
+    s.ops, s.obj, s.page = sch_ops, b.obj, electronics_sch_ui.SchematicPage(b.obj)
+    s.page.resize(1500, 900)
+    s.page.show()
+    s.canvas = s.page.canvas
+    s.page.show_layers("Frame", False)
+    box = (2, 1, 18, 21)
+    before = s.look(box, HALF)
+    b.page.step("Pins", b.lib.set_pins, [dict(one, was=one["number"]) if one["number"] in "123" else one for one in PINS])
+    b.page.update_all()
+    s.page.refresh()
+    return pair(before, s.look(box, HALF))

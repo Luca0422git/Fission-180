@@ -22,8 +22,8 @@ from . import electronics_sch_tools as tools
 from .compat import QtCore, QtGui, QtWidgets
 from .ecad import annotate, netlist, sch_ops, textvars
 from .ecad import model as m
-from .electronics_canvas import Canvas, EditorPage, design_unit
-from .electronics_draw import Grid, Scene
+from .electronics_canvas import Canvas, EditorPage, design_unit, unswept
+from .electronics_draw import Grid, Item, Scene
 
 KIND = "elec_schematic"
 SLOW = 0.4  # s: an ERC that takes longer does not run by itself after each change
@@ -169,7 +169,8 @@ class SchematicPage(EditorPage):
         if not self.alive():
             return
         try:
-            self._refresh()
+            with unswept():
+                self._refresh()
         except electronics.ElectronicsError as exc:
             self.tell(str(exc))
         except Exception as exc:
@@ -210,7 +211,7 @@ class SchematicPage(EditorPage):
         if not self.alive():
             return None
         try:
-            with electronics.edit(self.obj, name, SIDE) as design:
+            with unswept(), electronics.edit(self.obj, name, SIDE) as design:
                 did = function(design, *args, **more)
                 self._board_follows(design, did, name, connects or _counts(did))
         except (sch_ops.NotPossible, electronics.ElectronicsError) as exc:
@@ -1085,6 +1086,58 @@ class SchematicPage(EditorPage):
         self.canvas.setFocus()
         return self.canvas.start(tools.PickTool(self, "Gate Swap", "Click two units of the same part: they change places", take, may))
 
+    def pin_swap(self):
+        """Pin Swap: two pins of one part that do the same change places, and their nets with them."""
+        state = {}
+
+        def take(spot, kind, _x, _y):
+            found = [(one, pin.number) for one in sch_ops.sheet_of(self.design, self.sheet).symbols for pin, x, y in sch_ops.pin_places(self.design, one) if (x, y) == spot]
+            if not found:
+                self.tell("Click the end of a pin.")
+                return
+            first = state.pop("first", None)
+            if first is None or self.thing(first[0]) is None:
+                state["first"] = found[0][0].uid, found[0][1], spot
+                self.tell("Click the pin it changes places with.")
+                return
+            same = next((number for one, number in found if one.uid == first[0]), None)
+            if same is None:
+                self.tell("Pin Swap works between two pins of one part.")
+                return
+            if same != first[1]:
+                self.do("Pin Swap", sch_ops.swap_pins, first[0], first[1], same, self.path, connects=True)
+
+        def items(_spot):
+            first = state.get("first")
+            return [Item(None, "marks", [("disc", *first[2], tools.G // 3, "select")])] if first else []
+
+        self.canvas.choose([])
+        self.canvas.setFocus()
+        return self.canvas.start(tools.PointTool(self, "Pin Swap", "Click two pins of the same part: they change places, and so do their nets", take, items))
+
+    def start_split(self):
+        """Split: a wire gets a corner."""
+        self.canvas.choose([])
+        self.canvas.setFocus()
+        return self.canvas.start(tools.SplitTool(self))
+
+    def split_wire(self, uid, at, side, free):
+        return self.do("Split", sch_ops.split, uid, *at, self.sheet, side, free) is not None
+
+    def miter(self):
+        """Miter: a click cuts a corner off; a click on such a piece makes the corner again."""
+        def take(spot, _kind, x, y):
+            for key in self.canvas.pick(x, y):
+                one = self.thing(key)
+                if isinstance(one, m.Wire) and not sch_ops._flat(one):
+                    self.do("Miter", sch_ops.sharpen, key)
+                    return
+            self.do("Miter", sch_ops.miter, *spot, sheet=self.sheet)
+
+        self.canvas.choose([])
+        self.canvas.setFocus()
+        return self.canvas.start(tools.PointTool(self, "Miter", "Click a corner of a wire: it is cut off; click the slanted piece to get the corner back", take))
+
     def align(self):
         """Align: a small menu for what is chosen."""
         uids = [uid for uid in self.uids() if isinstance(self.thing(uid), (m.SheetSymbol, m.SheetBox, m.Label, m.Graphic))]
@@ -1620,6 +1673,9 @@ COMMANDS = {
     "Fission180_ElecSchAttribute": _command("Attribute", "The further fields of a part: MPN, manufacturer, your own", "elec_attribute", "attribute"),
     "Fission180_ElecSchReplace": _command("Replace", "Put another part from the library in the place of one", "elec_replace", "replace"),
     "Fission180_ElecSchGateSwap": _command("Gate Swap", "Two units of one part change places", "elec_gate_swap", "gate_swap"),
+    "Fission180_ElecSchPinSwap": _command("Pin Swap", "Two pins of a part that do the same change places, and their nets with them", "elec_pin_swap", "pin_swap"),
+    "Fission180_ElecSchMiter": _command("Miter", "Cut a wire's corner off, or make it a corner again", "elec_miter", "miter"),
+    "Fission180_ElecSchSplit": _command("Split", "Put a corner into a wire and lead it another way", "elec_split", "start_split"),
     "Fission180_ElecSchAlign": _command("Align", "Bring parts into line, or onto the grid", "elec_align", "align"),
     "Fission180_ElecSchNetBreakout": _command("Net Breakout", "Short nets with names on the open pins of a part", "elec_net_breakout", "net_breakout"),
     "Fission180_ElecSchBusBreakout": _command("Bus Breakout", "Bring the single nets out of a bus, each with its name", "elec_bus_breakout", "bus_breakout"),

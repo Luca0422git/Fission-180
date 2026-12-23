@@ -17,6 +17,8 @@ ten thousand items follow the pointer.
 A tool is fed the place as it is, not snapped: `self.snap(x, y)` puts it on the grid. Tests drive one with
 canvas.press / move / release / click / drag / key: the same way in as the mouse, without a pixel or a clock."""
 
+import contextlib
+import gc
 import sys
 import time
 
@@ -61,13 +63,27 @@ def theme_changed():
         one.new_look()
 
 
+@contextlib.contextmanager
+def unswept():
+    """While a step runs Python does not look for forgotten objects: in a design of 800 parts there are half a million to look at,
+    which took half a second in the middle of every move. It does that as before once the step is over."""
+    was = gc.isenabled()
+    gc.disable()
+    try:
+        yield
+    finally:
+        if was:
+            gc.enable()
+
+
 def _guard(what):
     """No exception leaves an event handler."""
 
     def around(fn):
         def run(self, *args):
             try:
-                return fn(self, *args)
+                with unswept():
+                    return fn(self, *args)
             except RuntimeError as exc:
                 if _alive(self):  # (else: closed under the event)
                     warn("electronics, %s: %s" % (what, exc))

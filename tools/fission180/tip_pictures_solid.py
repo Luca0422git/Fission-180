@@ -1692,3 +1692,34 @@ def code():
     code_ui.edit(step)
     panel = tp.wait_for_panel()
     return tp.with_dialog(render, tp.grab(panel.findChild(code_editor.Editor)))
+
+
+# -- circuit boards ----------------------------------------------------------------------------
+def pcb_from_sketch(command):
+    """A sketch with a round cut-out, and the board the command makes of it."""
+    from fission180 import electronics_board3d_ui
+
+    tp.new_design()
+    sketch = tp.sketch("XY")
+    tp.rect(sketch, 0, 0, 40, 26)
+    tp.circle(sketch, 32, 13, 4)
+    tp.recompute()
+    tp.camera()
+    before = tp.render()
+    tp.run_command(command)
+    tp.wait_for_panel()
+    if not electronics_board3d_ui.CreatePCBPanel.last.accept():
+        raise RuntimeError(electronics_board3d_ui.CreatePCBPanel.last.message.text())
+    tp.settle()
+    tp.recompute()
+    return before, tp.render()
+
+
+@picture("solid_associative_pcb.png")
+def associative_pcb():
+    return tp.before_after(*pcb_from_sketch("Fission180_ElecAssociativePCB"), labels=("Sketch", "Board"))
+
+
+@picture("solid_independent_pcb.png")
+def independent_pcb():
+    return tp.before_after(*pcb_from_sketch("Fission180_ElecIndependentPCB"), labels=("Sketch", "Board"))

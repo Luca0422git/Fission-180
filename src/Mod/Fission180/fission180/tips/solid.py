@@ -2053,4 +2053,33 @@ TIPS = {
         "tips": [],
         "picture": "solid_component_drag.png",
     },
+    "Fission180_ElecAssociativePCB": {
+        "summary": "Makes a circuit board whose outline follows a sketch.",
+        "what": "The sketch is the board's edge; closed curves inside it become cut-outs. Change the sketch, or the "
+        "case it was drawn from, and the board follows on both sides: the 3D board in this design and the 2D PCB "
+        "where its parts and traces are.",
+        "steps": [
+            "Draw the board's outline as a sketch, or use a flat face.",
+            "Click Create Associative PCB and click the sketch or the face.",
+            "Type the thickness if it is not 1.6 mm.",
+            "Click OK: the board stands in the 3D view.",
+        ],
+        "tips": [
+            "The parts come from the schematic: open it from the board's entry in the browser.",
+            "Link to 2D PCB in the 3D PCB tab breaks the link again.",
+        ],
+        "picture": "solid_associative_pcb.png",
+    },
+    "Fission180_ElecIndependentPCB": {
+        "summary": "Makes a circuit board with the outline a sketch has now.",
+        "what": "The board gets a copy of the sketch's outline and cut-outs. Later changes of the sketch do not reach "
+        "it: its outline is changed in the 2D PCB. Take this for a board whose size is fixed.",
+        "steps": [
+            "Draw the board's outline as a sketch, or use a flat face.",
+            "Click Create Independent PCB and click the sketch or the face.",
+            "Type the thickness and click OK.",
+        ],
+        "tips": ["Create Associative PCB makes a board that follows the sketch."],
+        "picture": "solid_independent_pcb.png",
+    },
 }

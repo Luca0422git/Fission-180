@@ -58,7 +58,7 @@ SCHEMATIC = {
         "picture shows the result while you move.",
         ["Click a part, or drag a window round several.", "Click Move (M), then click where to take hold.", "Click the new place."],
         "move", "Dragging a part does the same without the command.", "While moving, a right click turns it.",
-        "The arrow keys move what is chosen by one step of the grid.",
+        "The arrow keys move what hangs on the pointer by one step of the grid.",
     ),
     # ------------------------------------------------------------------ CONNECT
     "Fission180_ElecSchNet": _tip(
@@ -185,6 +185,26 @@ SCHEMATIC = {
         "takes the new names over.",
         ["Click Renumber Designators.", "Check the new names; Ctrl+Z brings the old ones back."],
         "renumber", "Do it before you order: the numbers are printed on the board.",
+    ),
+    "Fission180_ElecSchPinSwap": _tip(
+        "Let two pins of a part change places, and their nets with them.",
+        "Many parts have pins that do the same: the inputs of a gate, the ends of a resistor, the free pins of a controller. Where two nets cross on the "
+        "board, swapping such pins can uncross them.",
+        ["Look in the data sheet whether the part allows it.", "Click Pin Swap.", "Click the end of one pin, then the end of the other."],
+        "pin_swap", "Only pins of the same kind can be swapped.", "For whole gates of a chip there is Gate Swap.", "Update Design from All Libraries draws the part as its library has it: it tells which pins moved back.",
+    ),
+    "Fission180_ElecSchSplit": _tip(
+        "Put a corner into a wire and lead it another way.",
+        "One end of the wire stays as it is, the other part moves over with right angles. What the wire is joined to stays the same: a place where it "
+        "would touch another net is refused.",
+        ["Click Split.", "Click the wire where the corner should be.", "Click where it should go."],
+        "sch_split", "A right click takes the other end along instead.", "Hold Shift for a slanted wire straight to the pointer.",
+    ),
+    "Fission180_ElecSchMiter": _tip(
+        "Cut the corner of a wire off, or make it a corner again.",
+        "The corner becomes a short slanted piece. It is only the drawing: the net stays the same.",
+        ["Click Miter.", "Click the corner of a wire.", "Click the slanted piece to get the corner back."],
+        "sch_miter",
     ),
     "Fission180_ElecSchOptimize": _tip(
         "Put this sheet's wires in order; no connection changes.",
@@ -357,7 +377,7 @@ BOARD = {
         "A click picks a part up, the next click puts it down on the grid. The airwires show while you move which way is short. "
         "What comes too close to something else is marked at once.",
         ["Press M, or drag a part directly.", "Right-click turns it by 90 degrees.", "Click where it goes."],
-        "pcb_move", "F turns the part over to the other side.", "The arrow keys move what is chosen by a step of the grid.",
+        "pcb_move", "The middle mouse button turns the part over to the other side.", "While it hangs on the pointer the arrow keys move it by a step of the grid.",
     ),
     "Fission180_ElecPcbHole": _tip(
         "Make a hole for a screw, bare or with a ring of copper.",
@@ -653,6 +673,14 @@ BOARD_3D = {
         "Move or turn parts on the board in the 3D view.", "The 2D board and its traces follow. Good to bring a connector to the opening of a case.",
         ["Click the part in the 3D view.", "Click Move Component.", "Drag it, or type the distance, then OK."], "move_part",
     ),
+    "Fission180_ElecEnclosure": _tip(
+        "Make a box with a lid round the board, with cut-outs for its connectors.",
+        "The sizes are parameters you can change any time. When a connector moves or the board gets another outline, the walls, the cut-outs and the "
+        "screw posts follow.",
+        ["Give the board its outline and place the connectors.", "Click Create Enclosure from Board.", "Check the wall and the gap round the board.",
+         "Tick the parts that get a cut-out, then click OK."],
+        "enclosure", "A connector needs to stand near the board's edge for a cut-out.", "Mounting holes in the board become posts for screws.",
+    ),
     "Fission180_ElecFlipPart": _tip(
         "Put parts on the other side of the board.", "The part turns over in place; the 2D board follows.",
         ["Click the part in the 3D view.", "Click Flip Component."], "flip_part",
@@ -662,7 +690,7 @@ LIBRARY = {
     "Fission180_ElecLibComponent": _tip(
         "Make a part of your own: symbol, footprint, 3D model and data.",
         "The symbol is what you see in the schematic, the footprint the pads on the board. The part belongs to this design; Export takes it to others.",
-        ["Click Create New Component.", "Type its name and prefix.", "Fill in the pins, then choose a footprint."], "lib_component",
+        ["Click Create New Component.", "Type its name and prefix, then click Make It.", "Fill in the pins, then choose a footprint."], "lib_component",
         "The data sheet has everything you need: pin table and pad sizes.",
     ),
     "Fission180_ElecLibSymbol": _tip(
@@ -683,7 +711,14 @@ LIBRARY = {
     "Fission180_ElecLibGenerator": _tip(
         "Make footprint and 3D shape from the package's sizes.", "Choose the family, such as SOIC or QFN, and a ready-made size, or type the numbers of the data sheet. The picture "
         "follows as you type.",
-        ["Click Package Generator.", "Choose the family and size.", "Compare with the data sheet.", "Click OK."], "lib_generator",
+        ["Click Package Generator.", "Choose the family and size.", "Compare with the data sheet.", "Click Make Footprint."], "lib_generator",
+    ),
+    "Fission180_ElecLibUpdateAll": _tip(
+        "Bring the placed parts up to date with their library.",
+        "Every part on the sheet and on the board gets the symbol, the package and the data its library has now. Place, name, value and traces stay as they are.",
+        ["Change your part in the library.", "Click Update Design from All Libraries.", "Read what it says: pins at a new place need their wire drawn anew.",
+         "Run the ERC and the DRC."],
+        "lib_update_all", "Fission 180's own parts are brought to their present version too.",
     ),
     "Fission180_ElecLibPin": _tip(
         "Put a pin on the symbol by hand.", "Each click makes the next one, numbered on. In the table on the right the box draws itself instead.",

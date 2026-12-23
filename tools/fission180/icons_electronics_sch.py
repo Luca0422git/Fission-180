@@ -42,6 +42,12 @@ def _():
     return gate(8, 6, GREY[1]) + gate(8, 28, BLUE[1]) + path("M29 13 C40 14 40 34 29 35", STROKE, 2.4) + poly([(32, 9), (25, 13), (32, 17)], STROKE) + poly([(32, 31), (25, 35), (32, 39)], STROKE)
 
 
+@icon("elec_pin_swap")
+def _():
+    pin = lambda y, c: line(6, y, 19, y, c, 2.8) + circle(7, y, 2.6, c)
+    return rect(19, 7, 23, 34, E_CHIP[1], 2, 'stroke="%s" stroke-width="2"' % STROKE) + pin(16, GREY[0]) + pin(32, BLUE[1]) + path("M28 16 C37 18 37 30 28 32", WHITE, 2.4) + poly([(30, 11.5), (23.5, 16), (30, 20.5)], WHITE) + poly([(30, 27.5), (23.5, 32), (30, 36.5)], WHITE)
+
+
 @icon("elec_align")
 def _():
     return line(9, 5, 9, 43, BLUE[1], 2.6) + rect(12, 9, 16, 9, GREY[1], 1) + rect(12, 21, 29, 9, GREY[0], 1) + rect(12, 33, 21, 9, GREY[1], 1)
