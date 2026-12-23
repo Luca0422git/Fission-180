@@ -369,7 +369,7 @@ def face_weights(x, xf, s, good, both):
     return [np.where(both, g, 0.0) for g in (g1p, g2p, g1m, g2m)]
 
 
-def carry(up, down, q, c, spread, phi, g, a, b, s, order=1.0):
+def carry(up, down, q, c, spread, phi, g, a, b, s, order=1.0, calm=0.0):
     """Cells a..b: the matrix entries (first-order upwind + spreading) and the correction q to the
     quadratic value, for the flow c (m3/s) through the upper face along the direction with step s."""
     neg = np.minimum(c, 0.0)
@@ -381,6 +381,16 @@ def carry(up, down, q, c, spread, phi, g, a, b, s, order=1.0):
     dm = here - phi[a - s : b - s]
     dp = phi[a + 2 * s : b + 2 * s] - there
     g1p, g2p, g1m, g2m = g
+    if calm:
+        # where the slopes before and behind differ, less of the correction (the form of G. D. van Albada,
+        # B. van Leer, W. W. Roberts, Astron. Astrophys. 108 (1982) 76)
+        sq = d0 * d0
+        lp = 2.0 * d0 * dm / (sq + dm * dm + 1e-30)
+        lm = 2.0 * d0 * dp / (sq + dp * dp + 1e-30)
+        lp = np.where(g2p[a:b] > 0, 1.0 - calm + calm * np.maximum(lp, 0.0), 1.0)
+        lm = np.where(g2m[a:b] > 0, 1.0 - calm + calm * np.maximum(lm, 0.0), 1.0)
+        pos = pos * lp
+        neg = neg * lm
     dm *= g2p[a:b]
     dm += g1p[a:b] * d0
     dm *= pos
@@ -408,6 +418,7 @@ class Flow:
         self.flux = [np.zeros(n) for _ in range(3)]
         self.alpha = 0.8
         self.order = 1.0
+        self.calm = 0.0
         self.sweeps = 4
         air_, kind = space.air, space.kind
         self.unknown, self.wet = [], []
@@ -556,7 +567,7 @@ class Flow:
                 if e == d:
                     # in the room behind an opening nothing more happens to the air
                     c *= self.inside[d][a:b]
-                carry(up[e], down[e], q[e], c, self.visc[d][e][a:b], phi, self.g[d][e], a, b, s[e], self.order)
+                carry(up[e], down[e], q[e], c, self.visc[d][e][a:b], phi, self.g[d][e], a, b, s[e], self.order, self.calm)
         inv, rhs = self.inv[d], self.rhs[d]
         area, p, force, push = self.space.area[d], self.p, self.force[d], self.push[d]
         alpha = self.alpha
