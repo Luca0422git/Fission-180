@@ -137,6 +137,7 @@ WORKSPACE_TABS = {
     "simulation": ("sim_setup", "sim_results"),
     "manufacture": ("cam_milling",),
     "animation": ("anim_animation",),
+    "render": ("rnd_render",),
 }
 # FreeCAD's own commands under their own names (beyond Fusion) belong to the workspace their
 # workbench is for: a modelling workbench's to Design (UTILITIES > FREECAD TOOLS), TechDraw's to
@@ -253,6 +254,27 @@ def is_sketch_command(name):
     return name.startswith("Sketcher_") or name.startswith("Fission180_Sketch")
 
 
+# Commands that something on this computer can switch off for good, and the function (module of
+# fission180, name) that says why: a sentence, or None while they work
+NEVER_HERE = {
+    "Fission180_RenderPicture": ("render_ui", "problem"),
+    "Fission180_RenderScene": ("render_ui", "problem"),
+}
+
+
+def why_never(name):
+    """Why `name` cannot run on this computer at all ("" when it can)."""
+    where = NEVER_HERE.get(name)
+    if where is None:
+        return ""
+    try:
+        import importlib
+
+        return getattr(importlib.import_module("." + where[0], __package__), where[1])() or ""
+    except Exception:
+        return ""
+
+
 def why_greyed(name, note="", facts=None):
     """Why the command `name` cannot run now, in plain words for the search's greyed row.
     `note`: its menu entry's note (the ribbon's tooltip line); `facts`: what the window shows
@@ -271,6 +293,9 @@ def why_greyed(name, note="", facts=None):
         said = simulation_studies_core.refuses(facts["study"], name)
         if said:
             return said
+    never = why_never(name)
+    if never:
+        return never
     if name in WHY:
         return WHY[name]
     note = (note or "").strip()

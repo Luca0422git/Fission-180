@@ -55,9 +55,10 @@ class Need:
     (needed with two boxes of the same kind). least / most: how many picks make it full. chain: for
     curves: a click takes all curves joined to the one clicked (True), that one alone (False), or as
     the option of this name says (a string: Fusion's Chain Selection). prompt: the words in the box
-    while it is empty."""
+    while it is empty. shown(values): whether the box is there for these values (None: always)."""
 
-    def __init__(self, kinds, label=None, name=None, least=1, most=None, prompt=None, chain=True):
+    def __init__(self, kinds, label=None, name=None, least=1, most=None, prompt=None, chain=True,
+                 shown=None):  # fmt: skip
         kinds = (kinds,) if isinstance(kinds, str) else tuple(kinds)
         self.kinds = tuple(ALIASES.get(k, k) for k in kinds)
         wrong = [k for k in self.kinds if k not in KINDS]
@@ -67,6 +68,10 @@ class Need:
         self.label = label or self.name.capitalize()
         self.least, self.most, self.chain = int(least), most, chain
         self.prompt = prompt or "Select " + " or ".join(self.kinds)
+        self.shown = shown
+
+    def is_shown(self, values):
+        return self.shown is None or bool(self.shown(values))
 
     def full(self, picks):
         return sum(len(picks.get(k, ())) for k in self.kinds) >= self.least
@@ -76,8 +81,8 @@ class Option:
     """One row of the dialog. kind: number, count, choice or check. shown(values): whether the row
     is there for these values (None: always). handle: a number's arrow in the 3D view: "arrow": on
     the picks, out of the surface; or a function (cage, picks, values, context) -> (origin, direction)
-    in the form's coordinates, or None (no arrow now). A tool with handles of another kind has
-    Tool.handles."""
+    in the form's coordinates (a third entry: how many mm 1 is, for a number that is a part of the way), or
+    None (no arrow now). A tool with handles of another kind has Tool.handles."""
 
     def __init__(self, name, label, kind, default, unit="", choices=(), low=None, high=None,
                  shown=None, handle=None, tip=""):  # fmt: skip
@@ -143,13 +148,15 @@ class Tool:
         selection box; False for one that sees to it itself or has nothing to do with it (the
         SYMMETRY tools). vectors, places, matrices: the options that are a direction, a place or a
         move: they are turned with the partner.
+    uneven(values) -> what to try instead when the result would not be alike on every side of a form with
+        a symmetry ("" for the usual sentence).
     settle(cage before, cage after, values, context) -> cage: a last touch to the result, once, also
         with a symmetry (form_snap.settle)."""
 
     def __init__(self, title, needs, options, run, begin=None, handles=None, needs_cage=True,
-                 changes=True, symmetric=None, vectors=(), places=(), matrices=(), settle=None):  # fmt: skip
+                 changes=True, symmetric=None, vectors=(), places=(), matrices=(), settle=None, uneven=None):  # fmt: skip
         self.title, self.run, self.begin, self.handles = title, run, begin, handles
-        self.settle = settle
+        self.settle, self.uneven = settle, uneven
         self.needs = [n if isinstance(n, Need) else Need(n) for n in needs]
         names = [n.name for n in self.needs]
         if len(set(names)) != len(names):
@@ -186,8 +193,14 @@ class Tool:
         if cage.symmetry and self.symmetric:
             from . import form_symmetry
 
-            given = form_symmetry.apply(lambda c, p, v: self.run(c, p, v, context), cage,
-                                        together(boxes), whole, **self.turned)  # fmt: skip
+            try:
+                given = form_symmetry.apply(lambda c, p, v: self.run(c, p, v, context), cage,
+                                            together(boxes), whole, **self.turned)  # fmt: skip
+            except form_symmetry.Uneven:
+                better = self.uneven(whole) if self.uneven else ""
+                if better:
+                    raise fc.FormError(better) from None
+                raise
         else:
             given = self.run(cage, together(boxes), whole, context)
         new, after = given if isinstance(given, tuple) else (given, {})
@@ -373,7 +386,7 @@ def missing():
 
 _LOADED = {"done": False}
 NOT_TOOLS = ("_ui.py", "_view.py", "_pick.py", "_edit.py", "_mouse.py", "_look.py", "_visit.py", "_draft.py",
-             "_outside.py", "_tools.py")  # fmt: skip
+             "_outside.py", "_tools.py", "_shell.py")  # fmt: skip
 
 
 def load(warn=None):

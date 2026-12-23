@@ -432,6 +432,15 @@ def _():
     )
 
 
+@icon("code")
+def _():
+    # a small block between the angle brackets of a program
+    out = path("M13 13 L4 24 L13 35", STROKE, 3.2) + path("M35 13 L44 24 L35 35", STROKE, 3.2)
+    out += poly([(24, 13), (33, 18), (24, 23), (15, 18)], BLUE[0])
+    out += poly([(15, 18), (24, 23), (24, 35), (15, 30)], BLUE[1])
+    return out + poly([(33, 18), (24, 23), (24, 35), (33, 30)], BLUE[2])
+
+
 @icon("thicken")
 def _():
     return path("M8 26 Q24 14 40 26", STROKE, 1.6, extra='stroke-dasharray="3 2"') + path(
@@ -2234,6 +2243,19 @@ def _():
     out = block(0, 0, 0, 12, 12, 12, GREY, 12, 30, 0.9)
     out += arrow(21, 24, 28, 24, WHITE, 2.0, 4.5)
     out += mesh_patch([(30, 14), (44, 14), (44, 36), (30, 36)], inner=[(30, 25, 44, 25)])
+    return out
+
+
+@icon("lattice")
+def _():
+    # a block cut open: a solid skin round a lattice of crossing struts
+    out = poly([(7, 13), (13, 7), (41, 7), (35, 13)], GREY[0])
+    out += poly([(35, 13), (41, 7), (41, 35), (35, 41)], GREY[2])
+    out += poly([(7, 13), (35, 13), (35, 41), (7, 41)], GREY[1])
+    out += poly([(11, 17), (31, 17), (31, 37), (11, 37)], DARK)
+    for a, b, c, d in ((11, 27, 21, 17), (11, 37, 31, 17), (21, 37, 31, 27),
+                       (11, 27, 21, 37), (11, 17, 31, 37), (21, 17, 31, 27)):
+        out += line(a, b, c, d, BLUE[1], 2.2)
     return out
 
 

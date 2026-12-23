@@ -487,7 +487,7 @@ LOADS = {
     "convection": {
         "title": "Convection",
         "family": "thermal",
-        "targets": ("faces",),
+        "targets": ("faces", "bodies"),  # (a body: outside_faces, also faces it gets later)
         # heat to a fluid at `ambient` (°C): film (W/(m2 K)) x (surface - ambient)
         "options": {"film": 10.0, "ambient": 20.0},
         "built": True,
@@ -495,7 +495,7 @@ LOADS = {
     "radiation": {
         "title": "Radiation",
         "family": "thermal",
-        "targets": ("faces",),
+        "targets": ("faces", "bodies"),
         # heat to surroundings at `ambient` (°C): emissivity x 5.67e-8 x (T4 - Tambient4)
         "options": {"emissivity": 0.9, "ambient": 20.0},
         "built": True,

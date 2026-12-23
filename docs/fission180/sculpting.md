@@ -1,0 +1,82 @@
+# Sculpting: shapes like clay
+
+Some things have no straight sides: a computer mouse, a handle, a chair seat. For those there is the FORM
+workspace. You start with a simple shape of a few faces, pull at it as if it were clay, and get an ordinary solid at
+the end that you can hollow, round, cut and print.
+
+It works the way Fusion's Create Form does. No headset, no AI and no internet are needed.
+
+## Ten minutes: a computer mouse
+
+1. **SOLID > CREATE > Create Form.** The tabs change to **FORM**: from here on you are working on clay.
+2. **CREATE > Box**, click the **XY** plane. Type Length `110`, Width `62`, Height `38`; Length Faces `4`,
+   Width Faces `2`, Height Faces `2`. Set **Symmetry** to *Mirror*, tick only **Width Symmetry**: now both sides do
+   the same. **OK**.
+   The form is round, though it was a box: every face is pulled smooth between its neighbours.
+3. Look from the side: click **FRONT** on the ViewCube. **MODIFY > Edit Form**, and drag a box with the mouse around the
+   upper points at the right end (that is where the fingers go). Pull the blue arrow that points up **down** by 14 mm, or
+   type `-14`. The mouse gets its nose.
+4. Click the point in the middle of the side that faces you and push it 5 mm in: that is where the thumb goes. The other
+   side follows. **OK**.
+5. Turn the view so that you see the underside. Double-click an edge of its rim: the line of edges on that side is
+   picked. Hold **Ctrl** and do the same on the other three sides. **MODIFY > Crease**, **OK**. Creased edges are sharp, all
+   others stay round: the mouse stands flat now.
+6. **Finish Form.** In the timeline there is one step more, and in the browser an ordinary body.
+7. **MODIFY > Shell**, click the bottom face, `2` mm: hollow and open below.
+
+**You can always go back:** a double click on the form's step in the timeline opens the clay again. When you press Finish
+Form, everything after it (the shell, holes, roundings) is worked out again.
+
+## What is what
+
+| You want to | Tool |
+|---|---|
+| start with a shape | CREATE: Box, Plane, Cylinder, Sphere, Torus, Quadball, Pipe, Face; or from sketch lines: Extrude, Revolve, Sweep, Loft |
+| push, pull, turn, make bigger | **Edit Form**. Hold **Alt** while you pull a face: new faces grow out of it, like a spout |
+| more places to pull at | **Insert Edge** (a new line beside the picked one), **Subdivide**, **Insert Point** |
+| a sharp edge | **Crease**; back to round: **UnCrease** |
+| a tight rounding instead of a sharp edge | **Bevel Edge**, or **Slide Edge** to bring two lines closer together |
+| a handle or a hole through | **Bridge**: a face here, a face there, and faces between them |
+| close an opening | **Fill Hole** |
+| both sides alike | the **SYMMETRY** group, or Symmetry in the first shape's dialog |
+| a sheet with a thickness | **Thicken** |
+| a flat place, to stand on or to drill | **Flatten**, then Crease round it |
+
+| Key | |
+|---|---|
+| `Alt` + `1`, `2`, `3` | see the box, both, or only the smooth shape |
+| double click | on an edge: the whole line of edges; on a face: the whole body |
+| `Shift` + `Up`, `Down` | the picked part grows, shrinks |
+| `Ctrl` + `Z` | one tool back, inside the form too |
+
+Start with **few faces**. A mouse needs about 40. With few faces every pull gives a calm, even surface; with hundreds it gets
+bumpy, and each bump has to be smoothed by hand.
+
+## When it says something
+
+- **It says the form is open** when you finish it: there is a hole in the clay, and it becomes a surface body, not a solid. Fill Hole closes it; or
+  leave it, if a surface is what you want.
+- **"The form crosses itself ..."** One part was pushed right through another. That cannot be a solid thing, so it is kept
+  as a surface body until you pull the parts away from each other. Steps after it wait, and are there again then.
+- **"... has nothing to work on"** in the timeline: the form before that step crosses itself. Put the form right, not the step.
+- **"Reduced Star does not come out the same on every side"** (Fill Hole on a round form with circular symmetry):
+  choose *Fill Star* or *Collapse*.
+- **Shell says the wall does not go here, and names the thickest that does**: somewhere the form bends more tightly than the
+  wall is thick. Take a thinner wall, or make that bend wider. Do the Shell **before** small roundings and
+  holes; that way round it nearly always works.
+
+## With an AI app
+
+"Make a pebble 60 x 40 x 20 mm and hollow it" is enough. The app uses `create_form`, looks with `get_form` and changes with
+`edit_form`, and what it makes is the same clay: you can open it by a double click and pull at it yourself.
+
+## What it does not do
+
+- Fusion's `.f3d` files with forms in them cannot be opened: the format is closed.
+- Freeform edges that curve inside one face, as in some special T-spline files, are not there. Every form is made of faces
+  with mostly four corners.
+- In VR the FORM workspace does not open: forms are made with the mouse, on a computer. A finished form is an ordinary body
+  there.
+
+More detail, tool by tool, and where Fusion's behaviour had to be guessed: `parity/form-window.md`, `parity/form-create.md`,
+`parity/form-modify.md`, `parity/form-solid.md`.

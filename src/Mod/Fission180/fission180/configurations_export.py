@@ -59,9 +59,7 @@ def export_configurations(
             if progress is not None and progress(i, len(todo), name) is False:
                 break
             try:
-                broken = variants.use(row_id)
-                if broken:
-                    raise conf.Error(broken)
+                variants.use(row_id)
                 files += _write(variants.doc, path, fmt, level, surface, normal, unit)
             except Exception as exc:
                 failed.append((name, str(exc) or exc.__class__.__name__))

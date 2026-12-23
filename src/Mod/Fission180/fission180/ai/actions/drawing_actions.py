@@ -508,6 +508,10 @@ def create_drawing(ctx, args):
         from .configuration_actions import _row
 
         chosen = _row(doc, args["configuration"])
+        if not sources:  # (what the design shows now is a lattice: the solid it is made of)
+            from ... import bodies
+
+            sources = [b for b in bodies.list_bodies(doc) if bodies.has_solid(b)]
 
     # as the Create Drawing dialog: an inch design is drawn in inches, to ASME (an AI's drawing
     # of one came out in millimetres on an ISO sheet, 2026-12-22)

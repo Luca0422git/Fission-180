@@ -9,9 +9,9 @@ file is out of date.
 
 ## Headline
 
-**Fusion commands present: 697 / 716 (97.3%)**
+**Fusion commands present: 699 / 717 (97.5%)**
 
-In the areas Fission 180 builds (without the 18 entries left out on purpose, see the end): **696 / 698 (99.7%)**.
+In the areas Fission 180 builds (without the 18 entries left out on purpose, see the end): **698 / 699 (99.9%)**.
 
 What the number means:
 
@@ -44,13 +44,13 @@ What the number means:
 | | New Drawing | 2 | 2 | 100.0% |
 | | Share | 2 | 0 | 0.0% |
 | | View | 8 | 7 | 87.5% |
-| **WORKSPACES** | all | **8** | **6** | **75.0%** |
-| | (top level) | 6 | 4 | 66.7% |
+| **WORKSPACES** | all | **8** | **7** | **87.5%** |
+| | (top level) | 6 | 5 | 83.3% |
 | | Drawing | 2 | 2 | 100.0% |
-| **SOLID** | all | **135** | **131** | **97.0%** |
+| **SOLID** | all | **136** | **132** | **97.1%** |
 | | CREATE | 27 | 26 | 96.3% |
 | | FINISH BASE FEATURE | 1 | 1 | 100.0% |
-| | MODIFY | 21 | 21 | 100.0% |
+| | MODIFY | 22 | 22 | 100.0% |
 | | CONFIGURE | 2 | 2 | 100.0% |
 | | CONSTRUCT | 20 | 20 | 100.0% |
 | | INSPECT | 12 | 12 | 100.0% |
@@ -173,10 +173,6 @@ What the number means:
 Fusion commands Fission 180 does not have (the entries left out on purpose are at the end).
 "greyed": Fission180's menu already shows the entry, greyed out.
 
-### WORKSPACES (1)
-
-- Render
-
 ### MESH (1)
 
 - MODIFY > Convert Face Groups (not sure)
@@ -223,7 +219,7 @@ Each of these Fusion entries counts as present through the same Fission 180 entr
 Fission 180's own additions (beyond Fusion), entries Fusion has in a place the list does
 not cover, or a name the alias file should map. Greyed entries are left out.
 
-- `tab:solid`: Gear, Texture Map Controls, Export Configurations, User Coordinate System, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties, Insert Component, Insert STEP, Insert Catalogue Part...
+- `tab:solid`: Gear, Code, Texture Map Controls, Export Configurations, User Coordinate System, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties, Insert Component, Insert STEP, Insert Catalogue Part...
 - `tab:surface`: Merge, Export Configurations, User Coordinate System, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties, Insert Component, Insert STEP, Insert Catalogue Part...
 - `tab:mesh`: Scale Mesh, Delete Faces, User Coordinate System, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties
 - `tab:sheet_metal`: Lofted Flange, Join by Bend, Corner Closure, Export Configurations, User Coordinate System, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties, Insert Component, Insert STEP, Insert Catalogue Part...
@@ -237,6 +233,7 @@ not cover, or a name the alias file should map. Greyed entries are left out.
 - `tab:sim_setup`: Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties
 - `tab:sim_results`: Legend Min/Max, Undeformed Model, Loads and Constraints
 - `tab:cam_milling`: NC Program, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties
+- `tab:rnd_render`: Scene Settings, Texture Map Controls, Render
 - `file`: Home, Version History, Export Everything, Print, Insert Mesh, Insert STEP, Insert SVG, Insert DXF, Canvas, Insert Design, Project and Recovery Settings, Connect a Cloud or NAS, AI Panel, Add an AI App, AI Activity, AI Chat, FreeCAD Tools
 - `quick`: Menu, New, Open
 - `nav`: Theme, River Rubicon, Cool Light, Rim Highlights, Ground Plane, Show All, Two Views Horizontal, Two Views Vertical

@@ -58,9 +58,58 @@ def current():
     return dialog
 
 
+class _CloseWatch:
+    """A design is closing (FreeCAD's GUI document observer: called BEFORE its 3D views and view
+    providers go). Its open dialog goes first. Left open, it was in the middle of it all: the
+    closing view takes the keyboard (MDIView::canClose), the value box beside the arrow lost it
+    and took the number still being typed, and the arrow asked the half-deleted view for its
+    camera: FreeCAD crashed, with every other open design (2026-12-23, Extrude, Fillet, Chamfer,
+    Press Pull, Offset Face; scenario close_with_dialog)."""
+
+    def slotDeletedDocument(self, gdoc):
+        try:
+            _design_closing(gdoc.Document)
+        except Exception as exc:
+            warn("the open dialog of a closing design: %s" % exc)
+
+
+_CLOSES = {"watch": None}
+
+
+def _watch_closes():
+    if _CLOSES["watch"] is not None:
+        return
+    try:
+        watch = _CloseWatch()
+        Gui.addDocumentObserver(watch)
+        _CLOSES["watch"] = watch
+    except Exception as exc:
+        warn("the watch for closing designs: %s" % exc)
+
+
+def _design_closing(doc):
+    dialog = _OPEN["dialog"]
+    if dialog is None or getattr(dialog, "_closed", False):
+        return
+    own = getattr(dialog, "doc", None)
+    try:
+        if own is None or own.Name != doc.Name:
+            return
+    except Exception:
+        return  # (its design is gone already)
+    from . import undo_leftover
+
+    undo_leftover.design_closing(doc)  # (its undo step, while the dialog can still be told)
+    drop = getattr(dialog, "_drop_with_design", None)
+    if drop is None:  # (Measure, Create Sketch's planes, Units...: closing them changes nothing)
+        drop = getattr(dialog, "reject", None) or dialog.finish
+    drop()
+
+
 def set_current(dialog):
     _OPEN["dialog"] = dialog
     if dialog is not None:
+        _watch_closes()
         try:  # (wave 7, components-2) Panel._close tells a kept step from a cancelled one
             dialog._undo_count_at_open = dialog.doc.UndoCount
             from . import components
@@ -781,6 +830,7 @@ def _with_refused_values(accept):
         if accept in running and not getattr(self, "_ending_for_another", False):
             return False
         if self._refused_ok():
+            self._message_in_sight()
             return False
         held = _held_note(self) if not running else None
         running.append(accept)
@@ -790,6 +840,8 @@ def _with_refused_values(accept):
             running.remove(accept)
         if held is not None:
             _tell_held(self, held)
+        if done is False and not running:
+            self._message_in_sight()
         return done
 
     return wrapped
@@ -2191,12 +2243,13 @@ class NamesButton(QtWidgets.QPushButton):
     room for ("Arm, Base + 5 more"), "&" kept, and never asks its dialog for more room than
     the panel has (it takes what the row leaves and shortens its text to that)."""
 
-    PADDING = 22  # px round the text inside the button
+    PADDING = 34  # px round the text inside the button
 
     def __init__(self, text="", parent=None):
         super().__init__(parent)
         self._full = ""
         self.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Fixed)
+        self.prompt = str(text)  # what it says while nothing is picked
         self.set_names(text)
 
     def set_names(self, text):
@@ -2213,7 +2266,10 @@ class NamesButton(QtWidgets.QPushButton):
 
     def _refit(self):
         measure = self.fontMetrics().horizontalAdvance
-        short = fit_names(self._full, min(self._room(), NAMES_WIDTH), measure)
+        # (what to pick is a sentence, not a list: "Click a corner, an edge or a face" became
+        # "Click a corner + 1 more")
+        separator = "\0" if self._full == self.prompt else ", "
+        short = fit_names(self._full, min(self._room(), NAMES_WIDTH), measure, separator)
         shown = shown_name(short)
         if shown != QtWidgets.QPushButton.text(self):
             QtWidgets.QPushButton.setText(self, shown)
@@ -2449,6 +2505,26 @@ class Panel:
             QtCore.QTimer.singleShot(0, say)
         except Exception as exc:
             warn("what to make first: %s" % exc)
+
+    def _message_in_sight(self):
+        """OK was refused: the line that says why is the dialog's last one, and on a small window
+        (1366 x 768) it was below the edge, so a click on OK seemed to do nothing."""
+
+        def scroll():
+            try:
+                if self._closed or not self.message.isVisible() or not self.message.text():
+                    return
+                area = self.message.parentWidget()
+                while area is not None and not isinstance(area, QtWidgets.QScrollArea):
+                    area = area.parentWidget()
+                if area is not None:
+                    area.ensureWidgetVisible(self.message, 0, 12)
+            except RuntimeError:
+                pass  # (closed meanwhile)
+            except Exception as exc:
+                warn("showing why OK was refused: %s" % exc)
+
+        QtCore.QTimer.singleShot(0, scroll)  # (once a longer text has its place)
 
     def _refused_ok(self):
         """True (and the dialog says why) when this OK or Enter ends the typing of something
@@ -2879,8 +2955,8 @@ class Panel:
             self.reject()
 
     def _drop_with_design(self):
-        """The design was closed under the dialog (a drawing's Table dialog open, the design
-        closed): there is nothing to keep or rebuild, the panel only goes. Accepting it
+        """The design was closed under the dialog, or is closing now (_design_closing; a drawing's
+        Table dialog open, the design closed): there is nothing to keep or rebuild, the panel only goes. Accepting it
         recomputed the deleted design ("Cannot access attribute 'Label' of deleted object",
         bug hunt round 7)."""
         for step in (

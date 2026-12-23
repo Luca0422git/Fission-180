@@ -348,8 +348,9 @@ define(
     "that carry it). Thermal and Thermal Stress studies: applied_temperature (options "
     "temperature °C; faces, edges, corners or a {body}), heat_source (magnitude W, below 0 takes "
     "heat away; or options spread area with flux W/m2), convection (options film W/(m2 K): still "
-    "air 5 to 25, a fan 25 to 250, water 100 to 10000; ambient °C; faces), radiation (options "
-    "emissivity 0 to 1, ambient °C; faces), internal_heat (magnitude W made inside a {body}). "
+    "air 5 to 25, a fan 25 to 250, water 100 to 10000; ambient °C; faces, or a {body}: its whole outside but for the "
+    "faces with a heat load of their own, also when it gets more faces later), radiation (options "
+    "emissivity 0 to 1, ambient °C; faces or a {body}), internal_heat (magnitude W made inside a {body}). "
     "Thermal takes only these.",
     schema(
         {
@@ -448,6 +449,10 @@ define(
                 "options": {"film": 10, "ambient": 25},
             },
             "still room air over the top face",
+        ),
+        example(
+            {"kind": "convection", "on": [{"body": "Extrude1"}], "options": {"film": 40}},
+            "a small fan blowing over a whole heat sink",
         ),
     ],
 )

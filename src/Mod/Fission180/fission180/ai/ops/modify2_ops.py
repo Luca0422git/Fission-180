@@ -6,7 +6,7 @@ Fission180Tests/golden/modify2_schema.py.
 """
 
 from . import selectors
-from .core import _PLANE_ROLE, Builder, BuildError, sketch_edge, unknown_step
+from .core import _PLANE_ROLE, Builder, BuildError, no_body, sketch_edge, unknown_step
 
 
 def _select_faces(tip, spec, what):
@@ -24,7 +24,7 @@ def _body_of_step(builder, name):
         raise unknown_step(name)
     body = bodies.body_of(obj) or (obj if bodies.is_body(obj) else None)
     if body is None:
-        raise BuildError("%r is not in a body" % name)
+        raise no_body(name, obj)
     return body
 
 

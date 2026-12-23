@@ -302,6 +302,8 @@ class Smoothing:
     ROWS = 3  # poles moved along each line, counted from the star point
     SAMPLES = 6  # places looked at in each of the cells 0-1, 1-2, 2-4, 4-8
     DAMPING = 3e-3  # radians a move of one corner cell counts for: what holds the poles back
+    NARROW = 1e-3  # the sine of an angle below which two directions count as one line
+    MOST = 1.0  # corner cells a pole may move
     _tables = None
 
     @classmethod
@@ -380,8 +382,11 @@ class Smoothing:
             right.append(np.einsum("a,xb,qabc->qxc", out_, b, two) / size)
         along, left, right = (np.concatenate(v, axis=1) for v in (along, left, right))
         tl, tr, lr = np.cross(along, left), np.cross(along, right), np.cross(left, right)
-        long = np.linalg.norm(tl, axis=2) * np.linalg.norm(tr, axis=2)
-        weight = np.where(long > 0, np.linalg.norm(along, axis=2) / np.where(long > 0, long, 1.0), 0.0)
+        size = [np.linalg.norm(v, axis=2) for v in (along, left, right, tl, tr)]
+        # (where the directions fall into one line, as at a point of two edges, there is no angle to read)
+        open_ = (size[3] > cls.NARROW * size[0] * size[1]) & (size[4] > cls.NARROW * size[0] * size[2])
+        long = np.where(open_, size[3] * size[4], 1.0)
+        weight = np.where(open_, size[0] / long, 0.0)
         if fan.first:  # the crease that ends here stays one, but for the star point itself
             weight[0, 1:] = 0.0
         off = np.einsum("qxc,qxc->qx", tl, right) * weight
@@ -421,6 +426,8 @@ class Smoothing:
         if not np.isfinite(square).all():
             return out
         height = np.append(np.linalg.solve(square, -(a.T @ off.ravel())) * scale, 0.0)
+        if not np.abs(height).max() < cls.MOST * scale:  # (a small angle is better than a dent)
+            return out
         for s in range(k):
             for i in range(4):
                 for j in range(4):
@@ -668,8 +675,8 @@ class Layout:
     outlines, each a list of (chain number, along: the chain's own way or against it). chains: rows
     of sides. region_of: for each four-cornered face its region."""
 
-    def __init__(self, surface):
-        self.s, q = surface, surface.quads
+    def __init__(self, surface, longest=LONGEST):
+        self.s, q, self.longest = surface, surface.quads, longest
         count = len(q.faces)
         self.region_of = np.full(count, -1)
         self.regions = []
@@ -709,7 +716,10 @@ class Layout:
         return out
 
     def _planes(self, flat):
-        q = self.s.quads
+        """Flat neighbours become one plane, over a crease between them too: it folds nothing there (a box
+        with all its lines creased had 24 faces, and its bottom four, instead of 6)."""
+        q, spot = self.s.quads, self.s.spot[self.s.quads.faces]
+        near = FLAT * (float(np.ptp(self.s.base.points, axis=0).max()) or 1.0)
         for face in flat:
             if self.region_of[face] >= 0:
                 continue
@@ -720,8 +730,9 @@ class Layout:
                 faces.append(f)
                 for side in range(4 * f, 4 * f + 4):
                     g = q.twin[side] // 4
-                    if (not q.border[side] and self.region_of[g] < 0 and g in flat
-                            and flat[g][1] @ flat[face][1] > 0.5):  # fmt: skip
+                    if (q.twin[side] >= 0 and self.region_of[g] < 0 and g in flat
+                            and flat[g][1] @ flat[face][1] > 0.5
+                            and np.abs((spot[g] - flat[face][0]) @ flat[face][1]).max() <= 10 * near):  # fmt: skip
                         self.region_of[g] = number
                         todo.append(int(g))
             self.regions.append(("plane", sorted(faces)) + flat[face])
@@ -750,7 +761,7 @@ class Layout:
 
     def _widen(self, rows, way, end, seed):
         """One more row (way "v") or column ("u") at the far end or the near one, when it goes."""
-        if way in self._capped or (len(rows) if way == "v" else len(rows[0])) >= LONGEST:
+        if way in self._capped or (len(rows) if way == "v" else len(rows[0])) >= self.longest:
             return False
         s, q = self.s, self.s.quads
         if way == "v":
@@ -828,7 +839,7 @@ class Layout:
         s, q = self.s, self.s.quads
         faces = np.arange(len(q.twin)) // 4
         other = np.where(q.twin >= 0, self.region_of[q.twin // 4], -1)
-        cut = q.border | (other != self.region_of[faces])
+        cut = other != self.region_of[faces]  # (a rim too)
         start = q.faces.ravel()
         lines = np.zeros(len(s.base.points), dtype=np.int64)
         np.add.at(lines, start[cut], 1)
@@ -836,6 +847,8 @@ class Layout:
         np.add.at(lines, start[_next(np.nonzero(rim)[0])], 1)
         stop = lines != 2
         stop[start[~s.regular]] = True
+        folded = q.border & ~cut  # (a crease in a plane ends the lines it meets: they may turn there)
+        stop[start[folded]] = True
         for region in self.regions:
             if region[0] == "patch":
                 for row in self.around(region[1]):

@@ -998,9 +998,12 @@ def meshes(doc):
 
 
 def _mesh_key(obj):
-    """The material given to a mesh body: on its newest step, or on one before it."""
+    """The material given to a mesh body: on its newest step, on one before it, or on the solid
+    body its first step was made of (Tessellate, Volumetric Lattice)."""
     seen = set()
     while obj is not None and obj.Name not in seen:
+        if bodies.is_body(obj):
+            return key_of(obj)
         seen.add(obj.Name)
         key = getattr(obj, MESH_MATERIAL, "")
         if key and entry(key):

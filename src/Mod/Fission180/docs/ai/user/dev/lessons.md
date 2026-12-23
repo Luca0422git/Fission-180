@@ -896,6 +896,22 @@ test there only checks that the border is asked for.
 - `shape.copy()` drops the triangles the view made; `Mesh.Mesh((points, facets))` silently drops faces on an edge that
   four share.
 
+## Finished forms and OpenCASCADE (2026-12-23, the sculpting track)
+
+- **`Shape.Volume` is up to 0.3 % off on a finished form** (large patches of many spans). Compare with
+  `volume_exact.volume(solid)`; a Join that comes out "bigger than both together" is this.
+- **Never cut a smooth body exactly along its middle plane**: the plane runs along the borders of the patches and the
+  boolean may not come back, or answers with a broken solid. `split._ways`: a fuzzy value at the exact place first,
+  then a hair beside it.
+- **`defeaturing` next to two bounded free-form neighbours never comes back**: another process with a limit
+  (`kernel_worker.py`), and a Cancel.
+- **A hollow form is not an offset**: OpenCASCADE's thick solid gives up as soon as one crease fades out.
+  `form_inner.py` makes a second cage instead, `form_shell.py` the solid.
+- **The (u, v) of an edge's point on a face: `face.curveOnSurface(edge)`, not `Surface.parameter(point)`**
+  (six times faster for all lines of a form). It gives a `Base.Vector2d`: `.x`, `.y`; `tuple()` of it fails.
+- **Measure "before" and "after" with the same script on the same busy machine**: `git archive <commit>` into the
+  scratch folder and run both in turn. Two of my numbers were the machine's load, not the code.
+
 ## Building for the Quest (Android) (2026-12-14)
 
 The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
@@ -1034,3 +1050,37 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
 - **Some of FreeCAD's files end their lines with CRLF** (2026-12-23): a script that reads such a file as text and writes it
   back changes every line (`git diff --stat` showed 2,468 for a fix of 6), and the next FreeCAD merge would conflict all
   over it. Look at `git diff --stat` after editing one; `open(p, newline="")` keeps the endings.
+
+## The renderer, Cycles 5.3 (2026-12-23, track F)
+
+- **A license on the front page is not the license of every file.** Cycles is Apache-2.0, but four header files in it
+  said GPL. `build_renderer.py` now reads every source file it compiles and stops at a GPL notice; do the same for the
+  next library that is built from source.
+- **Its scene file takes a wrong word without a complaint**: `camera_type="orthographic"` gave a perspective picture (the
+  word is `orthograph`), `extension="extend"` repeated a decal's picture (the word is `clamp`), a picture without
+  `colorspace="__builtin_srgb"` is read as linear light (pale colors). So a new setting is only done when a number in the
+  picture shows it.
+- **The Windows installer names every folder it installs** (`package/WindowsInstaller/setup/install.nsh`): a new folder in
+  the bundle is in the portable build and not in the installed program until it is named there too (2026-12-23, found by reading).
+- **A program from outside gets bare file names** and its folder as the working folder: on Windows many (Cycles too) read their
+  command line in the old code page and open files as UTF-8, so a path with an umlaut fails.
+- **Its shadow floor** (`is_shadow_catcher`) needs three things: the light of the background named as a light of its own (or a
+  sun gives specks), our patch (or a scene file's lamps leave no shadow on it), and the environment laid behind the picture by us (Cycles'
+  own mixing draws a dark line round every body).
+- `[skip ci]` in the last commit of a push keeps every workflow quiet, also one with `paths`; `workflow_dispatch` works
+  only for a workflow that is on `develop`. A push that starts one workflow of a branch starts **Fission 180 tests** as
+  well: cancel that run when it is not wanted.
+- A test that needs a folder that does not exist makes the name itself: `/nowhere/at` did exist on the sandbox.
+- **Code that works on triangle meshes is tested on real CAD bodies** (2026-12-23, lattices): FreeCAD's mesher leaves
+  gaps, doubled edges and crossings at fillets and threads that a box or a ball never shows. Every such tool needs a few
+  random parts with fillets, holes and thin walls, and a count of open and doubled edges after it.
+- **Random tables against fresh designs** (2026-12-23, configurations): switch a design through random rows in random order
+  and compare each with a new design made with those values. It found what hand-written tests did not.
+- **"Edge3" put back on another shape is silently another edge.** Store a pick by what it is (its place, its neighbours),
+  and find it again; never write the old index back.
+- **Without a window a change of visibility opens no undo step**, so a tool that only hides something cannot be undone in
+  a headless run unless it opens the step itself.
+- **A camera with perspective is fitted with depth counted**: what is nearer looks larger, so fitting the outline as seen
+  from far away cuts off the nearest corner (2026-12-23, Render: found by looking at the picture, no test saw it).
+- **CalculiX leaves out every buckling factor below 1 without a word**, exactly the dangerous ones (2026-12-23). Fission 180
+  solves in two steps for that reason (`dev/tracks/e.md` on track E). A solver's silence is not a "fine": test the case that must fail.

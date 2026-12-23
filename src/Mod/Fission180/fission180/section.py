@@ -19,7 +19,7 @@ try:
 except ImportError:
     App = V = None
 
-from . import labels  # noqa: E402
+from . import flat_faces, labels  # noqa: E402
 
 KIND = "SectionAnalysis"
 COLOR_MODES = ["From Body", "Custom"]
@@ -154,6 +154,32 @@ def misses(box, place):
     return min(apart) > clear or max(apart) < -clear
 
 
+HAIRS = (1e-4, 1e-3)  # mm, tried in this order
+
+
+def crosses(shape, base, normal):
+    """Whether the plane has points of `shape` on both sides of it, clear of it: a solid is cut in two there."""
+    points = [v.Point for v in shape.Vertexes]
+    for face in shape.Faces:
+        if not flat_faces.flat(face):  # (a hollow in a seat has no corner)
+            u0, u1, v0, v1 = face.ParameterRange
+            for a in range(1, 8):
+                for b in range(1, 8):
+                    u, v = u0 + (u1 - u0) * a / 8.0, v0 + (v1 - v0) * b / 8.0
+                    if face.isPartOfDomain(u, v):
+                        points.append(face.valueAt(u, v))
+    apart = [(p - base).dot(normal) for p in points]
+    return bool(apart) and min(apart) < -10 * HAIRS[-1] and max(apart) > 10 * HAIRS[-1]
+
+
+def beside(place):
+    """The cut plane moved by a hair (HAIRS), one after the other. Where a plane only just touches a curved face
+    and cuts the part elsewhere (the origin plane along the underside of a finished form), OpenCASCADE's cut
+    comes back empty; beside it all is well."""
+    for hair in HAIRS:
+        yield App.Placement(place.Base + normal_of(place) * hair, place.Rotation)
+
+
 def cap_faces(shape, place):
     """The faces where the cut plane passes through `shape` (global), [] if it misses."""
     if shape is None or shape.isNull():
@@ -166,10 +192,15 @@ def cap_faces(shape, place):
     if not solid:
         return shape.caps(place)
     try:
-        common = shape.common(_big_face(place, shape.BoundBox))
+        found = [f for f in shape.common(_big_face(place, shape.BoundBox)).Faces if f.Area > 1e-9]
+        if not found and crosses(shape, place.Base, normal_of(place)):
+            for near in beside(place):
+                found = [f for f in shape.common(_big_face(near, shape.BoundBox)).Faces if f.Area > 1e-9]
+                if found:
+                    break
     except Exception:
         return []
-    return [f for f in common.Faces if f.Area > 1e-9]
+    return found
 
 
 def hatch_lines(faces, place, spacing):
@@ -412,6 +443,13 @@ def kept_volume(shape, place):
 
     box = shape.BoundBox
     size = 2.0 * box.DiagonalLength + (box.Center - place.Base).Length + 10.0
-    half = Part.makeBox(2 * size, 2 * size, 2 * size)
-    half.Placement = place.multiply(App.Placement(V(-size, -size, -2 * size), App.Rotation()))
-    return shape.common(half).Volume
+
+    def half(at):
+        block = Part.makeBox(2 * size, 2 * size, 2 * size)
+        block.Placement = at.multiply(App.Placement(V(-size, -size, -2 * size), App.Rotation()))
+        return shape.common(block).Volume
+
+    kept = half(place)
+    if kept <= 0 and crosses(shape, place.Base, normal_of(place)):
+        kept = next((v for v in map(half, beside(place)) if v > 0), 0.0)
+    return kept

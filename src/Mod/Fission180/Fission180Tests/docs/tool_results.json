@@ -13558,6 +13558,79 @@
    "is_error": false
   }
  },
+ "edit_theme_tables#1": {
+  "setup": "configured",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "geometry": [
+      {
+       "rect": [
+        0,
+        0,
+        60,
+        40
+       ],
+       "name": "base"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch1",
+     "distance": 10
+    }
+   },
+   {
+    "tool": "edit_configurations",
+    "args": {
+     "action": "create"
+    }
+   },
+   {
+    "tool": "edit_configurations",
+    "args": {
+     "action": "add_columns",
+     "columns": [
+      {
+       "kind": "size",
+       "target": "Extrude1",
+       "size": "Distance"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "edit_configurations",
+    "args": {
+     "action": "add",
+     "name": "Thick"
+    }
+   }
+  ],
+  "args": {
+   "action": "make",
+   "columns": [
+    "c2"
+   ],
+   "name": "Thickness"
+  },
+  "note": "the column moves into a theme table; every configuration keeps its value",
+  "answer": {
+   "text": "The theme table 'Thickness' is made. The body's size and place are as before.",
+   "is_error": false
+  }
+ },
  "export_configurations#1": {
   "setup": "configured",
   "setup_calls": [
@@ -13624,6 +13697,327 @@
   "note": "a STEP file of each configuration",
   "answer": {
    "text": "{\"files\":[{\"file\":\"/home/me/fission180/plates/Example-Example.step\",\"bytes\":6805},{\"file\":\"/home/me/fission180/plates/Example-Thick.step\",\"bytes\":6805}],\"not_done\":[]}",
+   "is_error": false
+  }
+ },
+ "add_configuration_series#1": {
+  "setup": "configured",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "geometry": [
+      {
+       "rect": [
+        0,
+        0,
+        60,
+        40
+       ],
+       "name": "base"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch1",
+     "distance": 10
+    }
+   },
+   {
+    "tool": "edit_configurations",
+    "args": {
+     "action": "create"
+    }
+   },
+   {
+    "tool": "edit_configurations",
+    "args": {
+     "action": "add_columns",
+     "columns": [
+      {
+       "kind": "size",
+       "target": "Extrude1",
+       "size": "Distance"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "edit_configurations",
+    "args": {
+     "action": "add",
+     "name": "Thick"
+    }
+   }
+  ],
+  "args": {
+   "series": [
+    {
+     "column": "d1",
+     "from": 12,
+     "to": 20,
+     "step": 4
+    }
+   ],
+   "name": "Plate {d1}"
+  },
+  "note": "three more thicknesses, 4 mm apart",
+  "answer": {
+   "text": "3 new configurations. They are: Plate 12, Plate 16, Plate 20. The body's size and place are as before.",
+   "is_error": false
+  }
+ },
+ "check_configurations#1": {
+  "setup": "configured",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "geometry": [
+      {
+       "rect": [
+        0,
+        0,
+        60,
+        40
+       ],
+       "name": "base"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch1",
+     "distance": 10
+    }
+   },
+   {
+    "tool": "edit_configurations",
+    "args": {
+     "action": "create"
+    }
+   },
+   {
+    "tool": "edit_configurations",
+    "args": {
+     "action": "add_columns",
+     "columns": [
+      {
+       "kind": "size",
+       "target": "Extrude1",
+       "size": "Distance"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "edit_configurations",
+    "args": {
+     "action": "add",
+     "name": "Thick"
+    }
+   }
+  ],
+  "args": {},
+  "note": "each one built aside and measured",
+  "answer": {
+   "text": "{\"summary\":\"2 of 2 configurations can be built.\",\n\"configurations\":[\n{\"configuration\":\"Example\",\"can_be_built\":true,\"volume_mm3\":24000,\"mass_g\":189.6,\"size_mm\":[60,40,10],\"bodies\":1},\n{\"configuration\":\"Thick\",\"can_be_built\":true,\"volume_mm3\":24000,\"mass_g\":189.6,\"size_mm\":[60,40,10],\"bodies\":1}]}",
+   "is_error": false
+  }
+ },
+ "export_configuration_table#1": {
+  "setup": "configured",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "geometry": [
+      {
+       "rect": [
+        0,
+        0,
+        60,
+        40
+       ],
+       "name": "base"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch1",
+     "distance": 10
+    }
+   },
+   {
+    "tool": "edit_configurations",
+    "args": {
+     "action": "create"
+    }
+   },
+   {
+    "tool": "edit_configurations",
+    "args": {
+     "action": "add_columns",
+     "columns": [
+      {
+       "kind": "size",
+       "target": "Extrude1",
+       "size": "Distance"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "edit_configurations",
+    "args": {
+     "action": "add",
+     "name": "Thick"
+    }
+   }
+  ],
+  "args": {
+   "path": "{tmp}/plates.xlsx"
+  },
+  "note": "the table as a spreadsheet",
+  "answer": {
+   "text": "{\"path\":\"/home/me/fission180/plates.xlsx\",\"configurations\":2,\"columns\":1,\"bytes\":2336}",
+   "is_error": false
+  }
+ },
+ "import_configuration_table#1": {
+  "setup": "table_in_a_file",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "geometry": [
+      {
+       "rect": [
+        0,
+        0,
+        60,
+        40
+       ],
+       "name": "base"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch1",
+     "distance": 10
+    }
+   },
+   {
+    "tool": "edit_configurations",
+    "args": {
+     "action": "create"
+    }
+   },
+   {
+    "tool": "edit_configurations",
+    "args": {
+     "action": "add_columns",
+     "columns": [
+      {
+       "kind": "size",
+       "target": "Extrude1",
+       "size": "Distance"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "edit_configurations",
+    "args": {
+     "action": "add",
+     "name": "Thick",
+     "values": {
+      "d1": 15
+     }
+    }
+   },
+   {
+    "tool": "export_configuration_table",
+    "args": {
+     "path": "{tmp}/plates.csv"
+    }
+   },
+   {
+    "tool": "edit_configurations",
+    "args": {
+     "action": "set",
+     "configuration": "Thick",
+     "values": {
+      "d1": 20
+     }
+    }
+   }
+  ],
+  "args": {
+   "path": "{tmp}/plates.csv",
+   "preview": true
+  },
+  "note": "what a file would change; nothing is done yet",
+  "answer": {
+   "text": "{\"summary\":\"1 value changes in 1 configuration.\",\"changes\":[{\"configuration\":\"Thick\",\"column\":\"d1 (Extrude 1 Distance)\",\"old\":\"20 mm\",\"new\":\"15 mm\"}],\"done\":false}",
+   "is_error": false
+  }
+ },
+ "repair_configuration_table#1": {
+  "setup": "table_damaged",
+  "setup_calls": [
+   {
+    "tool": "open_design",
+    "args": {
+     "path": "{tmp}/plates.FCStd"
+    }
+   }
+  ],
+  "args": {
+   "preview": true
+  },
+  "note": "a design whose table lost a value and its end: what can be kept",
+  "answer": {
+   "text": "{\"done\":false,\n\"kept\":\"3 configurations, 1 column: Plates, Thick, Thin.\",\n\"lost\":[\"The text of the table is damaged: only its whole pieces are read.\",\"Thick, d1 (Extrude 1 Distance): lost, it has 10 mm now, as the design.\"]}",
    "is_error": false
   }
  },
@@ -17541,6 +17935,76 @@
    "is_error": false
   }
  },
+ "lattice#1": {
+  "setup": "plate",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "geometry": [
+      {
+       "rect": [
+        0,
+        0,
+        60,
+        40
+       ],
+       "name": "base"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch1",
+     "distance": 10
+    }
+   }
+  ],
+  "args": {
+   "body": "Body",
+   "solidity": 30,
+   "skin": 1,
+   "cell_size": 5,
+   "name": "Light plate"
+  },
+  "note": "a gyroid fills 30 % of the plate's inside, under a skin of 1 mm",
+  "answer": {
+   "text": "Done: AI: Lattice in Body. The mesh body Light plate (id 'VolumetricLattice'): 232,736 triangles, 60 x 40 x 10 mm, closed (watertight), 11665.3 mm3. 30.1 % of its inside is filled (asked: 30 %); it weighs 48.6 % of a solid body. Walls 0.48 mm thick. The skin is closed all round: loose powder or resin stays inside (open_faces lets it out); for filament printing that is no matter. Body1 is used up by it (hidden; undo brings it back). It is a mesh body: export or print_part writes it, mesh_modify changes it; fillet, hole and the other solid tools cannot. No solid body yet.\nTook about 3 s.",
+   "is_error": false
+  }
+ },
+ "code_part#1": {
+  "setup": "empty",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   }
+  ],
+  "args": {
+   "code": "w = param(\"width\", 60, \"mm\")\nn = param(\"holes\", 4, min=1, max=20)\npart = rectangle(w, 40, round=5).extrude(6)\npart -= cylinder(4, 6).move(x=-w / 2 + 6).repeat(n, x=(w - 12) / max(n - 1, 1))\nmake(part.fillet(1, \"top\"))",
+   "values": {
+    "width": 80
+   },
+   "name": "Hole strip"
+  },
+  "note": "a rounded strip with a row of holes, its width changed from 60 to 80",
+  "answer": {
+   "text": "Done: AI: Code. Its id is 'Code1'. The program's part: 18708.3 mm3, 80 x 40 x 6 mm, 26 faces, its lowest corner at (-40, -20, 0). Values: width = 80 mm, holes = 4. code_part with step 'Code1' and values changes them. Bodies now: Hole strip: 18708.3 mm3, 80 x 40 x 6 mm from (-40, -20, 0).",
+   "is_error": false
+  }
+ },
  "mesh_section_sketch#1": {
   "setup": "mesh_plate",
   "setup_calls": [
@@ -17717,6 +18181,149 @@
   "answer": {
    "text": "Done: AI: Fit Curves to Mesh Section. Mesh Section plate now has 4 lines, 1 circle on 2 section lines, within 0.00831058 mm (tolerance 0.08 mm): line (60, 40) to (0, 40); line (0, 40) to (0, 0); line (0, 0) to (60, 0); line (60, 0) to (60, 40); circle r 3.99991 at (29.9998, 20). No solid body yet.",
    "is_error": false
+  }
+ },
+ "scene_settings#1": {
+  "setup": "plate_boss",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "geometry": [
+      {
+       "rect": [
+        0,
+        0,
+        60,
+        40
+       ],
+       "name": "base"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch1",
+     "distance": 10
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "offset": 10,
+     "geometry": [
+      {
+       "circle": [
+        10,
+        20,
+        5
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch2",
+     "distance": 5
+    }
+   }
+  ],
+  "args": {
+   "environment": "day",
+   "rotation": 40,
+   "camera": "perspective",
+   "focal_length": 85
+  },
+  "note": "sunlight, turned 40 degrees, seen through a long lens",
+  "answer": {
+   "text": "Done: environment, rotation, camera, focal_length changed.\n{\"environment\":\"day\",\"rotation\":40,\"brightness\":100,\"background\":\"color\",\"color\":\"#ffffff\",\"ground\":true,\"reflections\":false,\"camera\":\"perspective\",\"focal_length\":85,\"exposure\":0,\"aspect\":\"view\"}",
+   "is_error": false
+  }
+ },
+ "render_picture#1": {
+  "setup": "plate_boss",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "geometry": [
+      {
+       "rect": [
+        0,
+        0,
+        60,
+        40
+       ],
+       "name": "base"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch1",
+     "distance": 10
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "offset": 10,
+     "geometry": [
+      {
+       "circle": [
+        10,
+        20,
+        5
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch2",
+     "distance": 5
+    }
+   }
+  ],
+  "args": {
+   "path": "{tmp}/plate.png",
+   "view": "iso",
+   "width": 640,
+   "height": 480,
+   "quality": "draft"
+  },
+  "note": "a first look at the plate, from the front right and above",
+  "answer": {
+   "text": "Rendered /home/me/fission180/plate.png: 640 x 480 pixels in 74.0 s.\n{\"file\":\"/home/me/fission180/plate.png\",\n\"width\":640,\n\"height\":480,\n\"quality\":\"draft\",\n\"seconds\":74,\n\"bodies\":[\"Body1\"],\n\"triangles\":300,\n\"scene\":{\"environment\":\"studio\",\"rotation\":0,\"brightness\":100,\"background\":\"color\",\"color\":\"#ffffff\",\"ground\":true,\"reflections\":false,\"camera\":\"view\",\"focal_length\":50,\"exposure\":0,\"aspect\":\"view\"}}",
+   "is_error": false,
+   "image": [
+    640,
+    480
+   ]
   }
  }
 }

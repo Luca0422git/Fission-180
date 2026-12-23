@@ -137,6 +137,20 @@ class Pull(unittest.TestCase):
         up = fe.Move(new, {"faces": lid}, fe.Frame((0, 0, 0))).points(values(movez=7))
         self.assertEqual((up[:, 2] == 17).sum(), 16)
 
+    def test_faces_that_meet_at_a_corner_only(self):
+        """Two faces of the lid across from each other: each comes away on its own, no four walls share
+        an edge (found by form_solid_search: a ball's faces at its pole, with a mirror)."""
+        cage = fc.box(20, 20, 20, (2, 2, 2))
+        lid = [f for f, c in enumerate(cage.faces) if (cage.points[list(c)][:, 2] == 10).all()]
+        two = [f for f in lid if cage.points[list(cage.faces[f])].mean(0)[:2].prod() > 0]
+        for keep in (False, True):
+            new, after = fe.extrude(cage, {"faces": two}, keep)
+            self.assertEqual((new.problems(), len(new.faces), len(new.points)), ([], 32, 34))
+            self.assertTrue(new.is_closed())
+            self.assertEqual(after["faces"], two)
+        # three of the four: they hang together over edges, so it is one block as before
+        self.assertEqual(len(fe.extrude(cage, {"faces": lid[:3]})[0].points), 26 + 8)
+
     def test_creases_go_along_with_ctrl(self):
         cage = fc.box(20, 20, 20, (1, 1, 1))
         lid = next(f for f, c in enumerate(cage.faces) if (cage.points[list(c)][:, 2] == 10).all())

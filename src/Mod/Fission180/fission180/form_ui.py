@@ -11,7 +11,7 @@ Spec and sources: docs/fission180/parity/form-window.md."""
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import commands, form_draft, form_look, form_mouse, form_pick, hole_common, log, taskui, warn
+from . import commands, form, form_draft, form_look, form_mouse, form_pick, hole_common, log, taskui, warn
 from . import form_cage as fc
 from . import form_tools as ft
 from .compat import QtCore, QtWidgets
@@ -225,6 +225,11 @@ def nothing(picks=None):
     return out
 
 
+def need_filled(box):
+    """Something is picked in this selection box."""
+    return any(len(some) for some in box.values())
+
+
 def merged(old, found, add):
     """Picks after a click or a box: "set", "add" or "toggle" (what is there goes, the rest comes)."""
     if add == "set":
@@ -362,10 +367,14 @@ def finish_form():
         return False
     QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.WaitCursor)
     try:
-        form_draft.finish(session.draft)
+        made = form_draft.finish(session.draft)
     finally:
         QtWidgets.QApplication.restoreOverrideCursor()
     sync()
+    # (no solid came of it: said here too, not by the timeline's yellow step alone)
+    trouble = next((text for text in map(form.problem, made) if text), "")
+    if trouble:
+        commands.tell(trouble)
     return True
 
 
@@ -421,14 +430,15 @@ class ToolPanel(taskui.Panel):
         self.boxes = {n.name: nothing() for n in self.tool.needs}
         self.fields, self.rows = {}, {}
         self.touched, self.result, self.active = set(), None, None
-        self.handles, self.arrows, self._still = None, {}, None
+        self.handles, self.arrows, self._still, self._long = None, {}, None, {}
         self.value_boxes = taskui.ValueBoxes(self)
         self._take_first_picks()
         for need in self.tool.needs:
             field = hole_common.SelectionField(self, need.name, need.prompt)
             field.button.setObjectName("Fission180Form_" + need.name.replace(" ", "_"))
             self.fields[need.name] = field
-            self.layout.addRow(QtWidgets.QLabel(need.label), field.widget)
+            field.label = QtWidgets.QLabel(need.label)
+            self.layout.addRow(field.label, field.widget)
         self.values = self.tool.defaults()
         self._begin()
         for option in self.tool.options:
@@ -486,6 +496,18 @@ class ToolPanel(taskui.Panel):
             widget.setVisible(on)
             if label is not None:
                 label.setVisible(on)
+        for need in self.tool.needs:
+            if need.shown is None:
+                continue
+            field, on = self.fields[need.name], need.is_shown(self.values)
+            if on == field.widget.isVisibleTo(self.form):
+                continue
+            field.widget.setVisible(on)
+            field.label.setVisible(on)
+            if on and not need_filled(self.boxes[need.name]) and self.tool.waiting(self.boxes) is None:
+                self.activate(need.name)  # (what was just asked for is what the next click picks)
+            elif not on and self.active == need.name:
+                self.activate(self.tool.needs[0].name)
 
     def changed(self, name):
         """The person changed a value."""
@@ -657,12 +679,13 @@ class ToolPanel(taskui.Panel):
             stand = self.session.placement
             origin = stand.multVec(App.Vector(*map(float, at[0])))
             way = stand.Rotation.multVec(App.Vector(*map(float, at[1])))
+            self._long[option.name] = long = float(at[2]) if len(at) > 2 else 1.0
             if arrow is None:
                 self.arrows[option.name] = self._arrow(option, origin, way)
             else:
                 arrow.set_line(origin, way)
-                if abs(arrow.value() - self.values[option.name]) > 1e-9:
-                    arrow.set_value(self.values[option.name])
+                if abs(arrow.value() - self.values[option.name] * long) > 1e-9 * long:
+                    arrow.set_value(self.values[option.name] * long)
 
     def _arrow_at(self, handle):
         picks = self.picks()
@@ -682,7 +705,7 @@ class ToolPanel(taskui.Panel):
         name, view = option.name, self.session.view3d
 
         def dragged(value):
-            low, high = option.low, option.high
+            low, high, value = option.low, option.high, value / self._long[name]
             value = max(value, low) if low is not None else value
             self.set_value(name, round(min(value, high) if high is not None else value, 3))
 
@@ -695,8 +718,8 @@ class ToolPanel(taskui.Panel):
                 self._say("⚠ %s" % exc)
                 return False
 
-        arrow = handles3d.LinearHandle(origin, way, self.values[name], taskui.handle_size_at(view, origin),
-                                       on_drag=dragged, view=view)  # fmt: skip
+        arrow = handles3d.LinearHandle(origin, way, self.values[name] * self._long[name],
+                                       taskui.handle_size_at(view, origin), on_drag=dragged, view=view)  # fmt: skip
         self.value_boxes.attach(arrow, name, lambda: self.rows[name][1].text(), typed)
         return arrow
 
@@ -713,6 +736,7 @@ class ToolPanel(taskui.Panel):
         if self.result is None:
             need = self.tool.waiting(self.boxes)
             if need is not None:
+                self.activate(need.name)  # (the next click fills the box the words are about)
                 self._say("⚠ %s first." % need.prompt)
             return False
         cage, after = self.result

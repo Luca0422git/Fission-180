@@ -1006,6 +1006,7 @@ def remove(doc, component, _top=True, _leaving=None):
         raise
     if _top:
         ops.recompute(doc)
+        ops._columns_go(doc)
         ops.end_transaction(doc)
     return True
 

@@ -40,6 +40,7 @@ class _Lazy:
 
 bodies = _Lazy("bodies")
 insert = _Lazy("insert")
+lattice = _Lazy("lattice")
 
 STEP_TYPE = "Mesh::FeaturePython"
 MESH_TYPES = ("Mesh::Feature", "Mesh::FeaturePython")
@@ -65,6 +66,7 @@ KINDS = {
     "MeshCreateFaceGroup": ("CreateFaceGroup", "Create Face Group"),
     "MeshCombineFaceGroups": ("CombineFaceGroups", "Combine Face Groups"),
     "Tessellate": ("Tessellate", "Tessellate"),
+    "Lattice": ("VolumetricLattice", "Volumetric Lattice"),  # lattice.py
 }
 PIECE = "MeshPiece"  # a body made beside a step's own (not a timeline step)
 STEP_LABEL = "Fission180StepLabel"
@@ -120,9 +122,12 @@ def rolled_back(obj):
 
 
 def empty_piece(obj):
-    """A piece its step does not make now (the step is suppressed or cannot be done, or the
-    body has fewer shells): no body, until the step makes it again."""
+    """No body now, until its step makes it again: a suppressed step's own (what it was made of is
+    the body then; a suppressed lattice was listed and exported beside its solid), or a piece its
+    step does not make (it is suppressed or cannot be done, or the body has fewer shells)."""
     try:
+        if is_mesh(obj) and bodies.is_suppressed(obj):
+            return True
         return is_piece(obj) and obj.Mesh.CountFacets == 0
     except Exception:
         return False
@@ -299,6 +304,8 @@ def _inside_out(mesh, info):
         info["flat"] = info["flat"] and all(volume(p) <= 1e-9 * size**3 for p in parts)
         info["inside_out"] = turn == len(parts)
         info["inside_out_parts"] = 0 if info["inside_out"] else turn
+        if not turn:  # (the shells of the empty spaces inside it are no parts of their own)
+            info["hollows"] = sum(1 for p in parts if signed_volume(p) < 0)
 
 
 def _analyze_big(mesh, info):
@@ -786,6 +793,22 @@ def outward(mesh):
     except Exception as exc:
         log("mesh: the faces could not be turned outward (%s)" % exc)
         return mesh
+
+
+def _apart(mesh):
+    """The separate pieces of a mesh, each with the hollows inside it (a shelled box, a lattice): a
+    hollow by itself would be a body that is inside out. An open mesh: shell by shell."""
+    parts = list(mesh.getSeparateComponents())
+    if len(parts) < 2 or not is_closed(mesh) or _inside_out_parts(parts):
+        return parts
+    if all(signed_volume(p) >= 0 for p in parts):
+        return parts
+    pieces = []
+    for outside, hollows in lumps(mesh):
+        for hollow in hollows:
+            outside.addMesh(hollow)
+        pieces.append(outside)
+    return pieces
 
 
 def lumps(mesh):
@@ -2051,7 +2074,7 @@ def _region_face(polys):
 def separate_mesh(mesh, separate_type="Mesh Shells", groups=None, selected=None):
     """Separate: one mesh per shell, per face group, or one per chosen group plus the rest."""
     if separate_type == "Mesh Shells":
-        parts = list(mesh.getSeparateComponents())
+        parts = _apart(mesh)
         parts.sort(
             key=lambda m: (
                 -m.CountFacets,
@@ -2060,6 +2083,11 @@ def separate_mesh(mesh, separate_type="Mesh Shells", groups=None, selected=None)
                 round(m.BoundBox.ZMin, 6),
             )
         )
+        if len(parts) < 2 and mesh.countComponents() > 1:
+            raise MeshError(
+                "The body is one piece: its other shells are the walls of the empty spaces inside "
+                "it. There is nothing to separate."
+            )
         if len(parts) < 2:
             raise MeshError(
                 "The body is one shell: there is nothing to separate. (Separate by face groups "
@@ -2755,6 +2783,8 @@ def ensure_properties(obj, step_kind):
          "Where the step's component stood when its picks and plane were set", hidden=True)
     if step_kind == "Tessellate":
         _add(obj, "App::PropertyLink", "Source", group, "The solid body it is made from")
+    elif step_kind == "Lattice":
+        _add(obj, "App::PropertyLink", "Source", group, "The body it fills")
     else:
         _add(obj, "App::PropertyLink", "Source", group, "The mesh body as the step before left it")
     _add(obj, "App::PropertyString", "StepInfo", group, "What the step did", hidden=True)
@@ -2974,6 +3004,8 @@ def ensure_properties(obj, step_kind):
             obj, "App::PropertyAngle", "NormalDeviation", group, "Largest angle between faces", 15.0
         )
         _add(obj, "App::PropertyLength", "MaximumEdgeLength", group, "0: no limit", 0.0)
+    elif step_kind == "Lattice":
+        lattice.ensure_properties(obj, group, _add, _enum)
     elif step_kind == PIECE:
         _add(obj, "App::PropertyInteger", "Index", group, "Which piece of its step", 0)
 
@@ -3054,6 +3086,8 @@ def _asked(obj, step_kind):
         return value if isinstance(value, (str, int, float, bool, type(None))) else repr(value)
 
     def body(source):
+        if step_kind == "Lattice":
+            return lattice.source_stamp(obj), lattice.is_draft(obj)
         state = _mesh_state(source)
         if state is None:
             raise LookupError("meshes are not watched")
@@ -3164,6 +3198,9 @@ def _pass_through(obj):
         if is_piece(obj) or source is None or not is_mesh(source):
             if is_piece(obj) and source is not None and obj.Mesh.CountFacets:
                 return  # keep what it had: its step is only changing
+            if kind(obj) == "Lattice":  # (a solid body it cannot fill: the body as it is)
+                _set_result(obj, lattice.skin_mesh(obj))
+                return
             _set_result(obj, Mesh.Mesh())
             return
         _set_result(obj, global_mesh(source))
@@ -3243,6 +3280,8 @@ def compute(obj, step_kind):
     source = getattr(obj, "Source", None)
     count = source.Mesh.CountFacets if step_kind != "Tessellate" and is_mesh(source) else 0
     seconds = 1e-6 * count * SECONDS_A_MILLION.get(step_kind, 0.0)
+    if step_kind == "Lattice":
+        seconds = lattice.seconds(obj) or 0.0
     if (
         PROGRESS is None or seconds < 1.0 or _RUNNING[0] is not None or held(obj)
         or bodies.is_suppressed(obj)
@@ -3252,6 +3291,8 @@ def compute(obj, step_kind):
     try:
         progress = PROGRESS()
         progress.title = "%s: %s faces..." % (KINDS[step_kind][1], format(count, ","))
+        if step_kind == "Lattice":
+            progress.title = "Working out the lattice..."
         if hasattr(progress, "show"):
             progress.show()
     except Exception as exc:
@@ -3273,6 +3314,8 @@ def _compute(obj, step_kind):
         return _piece(obj)
     if step_kind == "Tessellate":
         return _tessellate(obj)
+    if step_kind == "Lattice":
+        return lattice.compute(obj)
     if step_kind == "MeshDirectEdit" and not (bodies.is_suppressed(obj) or held(obj)):
         _source_body(obj)
         return _direct_edit(obj)
@@ -3839,6 +3882,7 @@ ICONS = {
     "MeshCreateFaceGroup": "mesh_create_group",
     "MeshCombineFaceGroups": "mesh_combine_groups",
     "Tessellate": "mesh_tessellate",
+    "Lattice": "lattice",
     PIECE: "insert_mesh",
 }
 
@@ -3891,8 +3935,17 @@ def attach_view(obj):
 
         if App.GuiUp and obj.ViewObject is not None:
             MeshStepView(obj.ViewObject)
-            if obj.ViewObject.DisplayMode != "Shaded":
-                obj.ViewObject.DisplayMode = "Shaded"
+            _shaded(obj)
+    except Exception as exc:
+        warn("mesh step look: %s" % exc)
+
+
+def _shaded(obj):
+    """Shown without the triangles' edges (GUI only)."""
+    view = getattr(obj, "ViewObject", None)
+    try:
+        if view is not None and view.DisplayMode != "Shaded":
+            view.DisplayMode = "Shaded"
     except Exception as exc:
         warn("mesh step look: %s" % exc)
 
@@ -3936,6 +3989,8 @@ def new_step(doc, step_kind, source, label=None):
             pass
     setattr(obj, CONTAINER_AT, container_placement(obj))
     _copy_look(source, obj)
+    if step_kind == "Lattice":
+        _shaded(obj)  # (its many small triangles' edges would be all one sees)
     place_at_marker(obj)
     if App.GuiUp:
         log("%s step added to %s" % (KINDS.get(step_kind, (name, name))[1], obj.Label))

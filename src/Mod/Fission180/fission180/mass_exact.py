@@ -11,7 +11,11 @@ adaptive measuring. Cut into slabs, each face spans less of its splines and the 
 integration is exact: a 40 x 6 mm spline wall was 2.7e-4 off in one piece, 2e-11 in four
 (0.03 s).
 
-So a shape with free-form geometry (a surface other than plane, cylinder, cone, sphere and
+First volume_exact reads the faces one by one, along their knots: 0.1 s for a finished form of 20 faces,
+right to 1e-8 (the slabs below stayed 2e-3 off there, 2026-12-23). Where it cannot (a kind of surface it does
+not know, faces that do not close), the slabs do it:
+
+A shape with free-form geometry (a surface other than plane, cylinder, cone, sphere and
 torus, or an edge other than a line or circle) is cut by planes across the longest side of its
 box into 4, then 8 (then 16) pieces, until a count agrees with the one before (the first with
 FreeCAD's own number, else across the two longest sides at once: most shapes with a text, a thread's cone or a tapered wall were right
@@ -43,6 +47,7 @@ GRID_COUNTS = (4, 6)  # cuts across each side of the box (0.4 and 0.8 s for a cy
 GRID_OFF = 0.037  # ... this part of a slab off the even places
 GRID_AGREE = 1e-6
 _GRIDS = {}  # the last solid cut so and its pieces: volume, area and mass ask one after another
+_KNOTS = {}  # the solid read last along its knots (volume_exact) and what came of it
 GRID_SANE = 0.03  # (OpenCASCADE's own number there is up to 1 % off)
 
 
@@ -288,10 +293,28 @@ def _face_area(face):
     return _converged(face, lambda pieces: sum(p.Area for p in pieces), plain)[0]
 
 
+def _by_knots(solid, plain=None):
+    """volume_exact's numbers for a solid, or None; kept for the one asked last (volume, area and mass
+    are asked one after another)."""
+    from . import volume_exact
+
+    last = _KNOTS.get("solid")
+    if last is None or not last.isSame(solid) or last.Orientation != solid.Orientation:
+        found = volume_exact.measure(solid)
+        plain = solid.Volume if plain is None else plain
+        if found is not None and abs(found.volume - plain) > GRID_SANE * abs(plain):
+            found = None
+        _KNOTS.update(solid=solid, found=found)
+    return _KNOTS["found"]
+
+
 def _solid_area(solid):
     plain = solid.Area
     if plain <= 0 or not _worth_it(solid):
         return plain
+    own = _by_knots(solid)
+    if own is not None:
+        return own.area
     parted = None if _stretched(solid) else _by_face(solid)
     if parted:
         rest = sum(face.Area for face in parted[1])
@@ -307,6 +330,9 @@ def _solid_volume(solid):
     plain = solid.Volume
     if plain <= 0 or not _worth_it(solid):
         return plain
+    own = _by_knots(solid, plain)
+    if own is not None:
+        return own.volume
     parted = None if _stretched(solid) else _by_face(solid)
     if parted:
         import Part
@@ -367,6 +393,9 @@ def solid_properties(solid):
     }
     if plain["volume"] <= 0 or not _worth_it(solid):
         return plain
+    own = _by_knots(solid, plain["volume"])
+    if own is not None:
+        return {"volume": own.volume, "area": own.area, "center": own.center, "inertia": own.inertia}
     total, pieces = _solid_converged(solid, _volumes, plain["volume"])
     if not pieces or total <= 0:
         return plain

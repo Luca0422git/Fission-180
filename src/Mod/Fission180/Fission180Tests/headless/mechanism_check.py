@@ -73,13 +73,21 @@ class Drag:
         self.part = part
         self.at = joints_of().global_placement(part).inverse().multVec(grab)
         self.session = joints_drag.DragSession(part.Document, self.eye, self.eye, part, grab)
-        self.slowest = 0.0
+        self.times = []
 
     def to(self, point):
         began = time.process_time()  # (its own work: not what a busy machine adds to it)
         self.session.follow(Pixel(self.eye, point))
-        self.slowest = max(self.slowest, time.process_time() - began)
+        self.times.append(time.process_time() - began)
         return joints_of().global_placement(self.part).multVec(self.at)
+
+    @property
+    def slowest(self):
+        """What the slow moves took: the third slowest of many. One or two stand out on a machine
+        that does other things beside (65 ms among 50 of 20, on GitHub's, 2026-12-23): slow code
+        is slow every time."""
+        times = sorted(self.times, reverse=True)
+        return times[2 if len(times) > 20 else 0] if times else 0.0
 
     def off(self, point):
         """How far the pressed point ends beside the pointer."""

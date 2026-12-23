@@ -24,6 +24,7 @@ WORDS = {
     "Coil": "spring, helix, spiral",
     "Gear": "cog, teeth, sprocket",
     "Pipe": "tube, hose, hollow",
+    "Code": "program, script, python, openscad, cadquery, parametric, write a part, formula",
     "RectangularPattern": "array, repeat, copies, rows, columns, grid of, duplicate, linear pattern",
     "CircularPattern": "array, repeat, copies, around, polar, radial, duplicate",
     "PatternOnPath": "array, repeat, copies along a curve, duplicate",
@@ -93,6 +94,8 @@ WORDS = {
     "Unstitch": "explode, take surfaces apart",
     "SurfaceMerge": "join, combine faces",
     "MeshTessellate": "make a mesh, stl, triangles",
+    "VolumetricLattice": "gyroid, infill, honeycomb, lightweight, lighter, foam, sponge, truss, octet, "
+    "tpms, implicit, fill a body, 3d print",
     "MeshRepair": "fix, heal, close holes",
     "MeshReduce": "simplify, fewer triangles, decimate, smaller file",
     "MeshRemesh": "even triangles",

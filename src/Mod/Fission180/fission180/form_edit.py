@@ -282,35 +282,57 @@ def _lift(cage, faces, keep_creases):
     if not border:
         raise fc.FormError("The whole body is picked: there is nothing to pull it out of.")
     points = cage.points.tolist()
-    top = {}  # old point -> its copy that goes along
-    for a, b in border:
-        for p in (a, b):
-            if p not in top:
-                top[p] = len(points)
-                points.append(list(points[p]))
+    top = {}  # (picked face, old point) -> its copy that goes along
+    for p in sorted({p for way in border for p in way}):
+        # (faces that meet at a corner only come away each on its own, else four walls would share an edge)
+        for group in _fans_at(cage, p, faces):
+            top.update({(f, p): len(points) for f in group})
+            points.append(list(points[p]))
     new = list(cage.faces)
     for f in faces:
-        new[f] = tuple(top.get(p, p) for p in cage.faces[f])
+        new[f] = tuple(top.get((f, p), p) for p in cage.faces[f])
+    owner = {fc.edge(a, cage.faces[f][(i + 1) % len(cage.faces[f])]): f
+             for f in faces for i, a in enumerate(cage.faces[f])}  # fmt: skip
+    up = lambda e: fc.edge(*(top.get((owner[e], p), p) for p in e))  # noqa: E731
     creases = set()
     flat = {fc.edge(a, b) for a, b in border}
     for e in cage.creases:
         if e in sides and e not in flat:
-            creases.add(fc.edge(top.get(e[0], e[0]), top.get(e[1], e[1])))
+            creases.add(up(e))
         else:
             creases.add(e)
             if e in flat and keep_creases:
-                creases.add(fc.edge(top[e[0]], top[e[1]]))
+                creases.add(up(e))
     for a, b in border:
-        new.append((a, b, top[b], top[a]))
+        f = owner[fc.edge(a, b)]
+        new.append((a, b, top[f, b], top[f, a]))
     if keep_creases:
-        for p in top:
+        for (_f, p), q in top.items():
             if any(p in e for e in cage.creases):
-                creases.add(fc.edge(p, top[p]))
+                creases.add(fc.edge(p, q))
     knots = dict(cage.knots)  # (the sides of the lifted faces count as much as they did)
-    knots.update({fc.edge(top.get(a, a), top.get(b, b)): k for (a, b), k in cage.knots.items()
-                  if (a, b) in sides})  # fmt: skip
+    knots.update({up(e): k for e, k in cage.knots.items() if e in sides})
     out = fc.Cage(points, new, creases, cage.corners, cage.tees, cage.frozen, cage.symmetry, knots)
     return out, {"faces": faces, "edges": [], "points": []}
+
+
+def _fans_at(cage, point, faces):
+    """The picked faces at a point, as groups that hang together over edges between two of them."""
+    left, there, out = {f for f in faces if point in cage.faces[f]}, cage.edges(), []
+    while left:
+        group, todo = set(), [min(left)]
+        while todo:
+            f = todo.pop()
+            if f not in left:
+                continue
+            left.discard(f)
+            group.add(f)
+            face = cage.faces[f]
+            k = face.index(point)
+            for other in (face[k - 1], face[(k + 1) % len(face)]):
+                todo += [g for g in there[fc.edge(point, other)] if g in left]
+        out.append(sorted(group))
+    return out
 
 
 def _hem(cage, edges, keep_creases):

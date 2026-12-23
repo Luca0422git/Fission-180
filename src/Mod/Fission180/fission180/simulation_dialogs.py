@@ -13,12 +13,12 @@ docs/fission180/dev/research/fusion-simulation.md (sections 2, 3.3, 3.6, 3.9, 3.
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import bodies, log, ui_icon, warn
+from . import bodies, log, theme, ui_icon, warn
 from . import transactions
 from . import simulation_core as core
 from . import simulation_setup_core as score
 from . import simulation_studies_core as rules
-from .compat import QtCore, QtWidgets
+from .compat import QtCore, QtGui, QtWidgets
 from . import layout_items
 from .taskui import Panel
 from .number_box import NumberBox
@@ -229,6 +229,27 @@ class _SimPanel(Panel):
 STUDY_ICONS = dict(score.STUDY_ICONS, static_stress="sim_static_stress")
 
 
+def _study_icon(icon, available):
+    """A study type's picture as the list shows it: the chosen one in its own colours (Qt tints it,
+    which looked switched off), one that is not there yet faint."""
+    size = QtCore.QSize(96, 96)
+    plain = icon.pixmap(size)
+    if available:
+        out = QtGui.QIcon(plain)
+        out.addPixmap(plain, QtGui.QIcon.Selected)
+        return out
+    faint = QtGui.QPixmap(plain.size())
+    faint.setDevicePixelRatio(plain.devicePixelRatio())
+    faint.fill(QtCore.Qt.transparent)
+    painter = QtGui.QPainter(faint)
+    painter.setOpacity(0.35)
+    painter.drawPixmap(0, 0, plain)
+    painter.end()
+    out = QtGui.QIcon(faint)
+    out.addPixmap(faint, QtGui.QIcon.Disabled)
+    return out
+
+
 class NewStudyDialog(FocusBack, QtWidgets.QDialog):
     """Fusion's New Study: the study types as pictures, the one picked described in big on the
     right with a Settings gear, Create Study. A type Fission 180 cannot solve is shown greyed with
@@ -254,14 +275,16 @@ class NewStudyDialog(FocusBack, QtWidgets.QDialog):
         self.types.setResizeMode(QtWidgets.QListView.Adjust)
         self.types.setWordWrap(True)
         self.types.setMinimumSize(400, 330)
+        self.types.setViewportMargins(0, 8, 0, 0)
         for key, title, available, text in score.study_rows():
             item = QtWidgets.QListWidgetItem(
-                ui_icon(STUDY_ICONS.get(key, "sim_study_other")), title
+                _study_icon(ui_icon(STUDY_ICONS.get(key, "sim_study_other")), available), title
             )
             item.setData(QtCore.Qt.UserRole, key)
             item.setToolTip(text)
             if not available:
                 item.setFlags(item.flags() & ~QtCore.Qt.ItemIsEnabled & ~QtCore.Qt.ItemIsSelectable)
+                item.setForeground(QtGui.QColor(theme.TEXT_DIM))
             self.types.addItem(item)
         self.types.currentItemChanged.connect(lambda *_a: self._picked())
         self.types.itemDoubleClicked.connect(lambda *_a: self.create())
@@ -303,7 +326,7 @@ class NewStudyDialog(FocusBack, QtWidgets.QDialog):
         buttons.addWidget(self.create_button)
         buttons.addWidget(cancel)
         layout_items.add_layout(outer, buttons)
-        self.resize(760, 430)
+        self.resize(760, 480)  # (all rows, no scroll bar)
         self.types.setCurrentRow(0)
         self._picked()
 
@@ -1199,9 +1222,11 @@ class MaterialsPanel(_SimPanel):
             if key:
                 from . import material
 
-                name, props = sim.card(material.material_of(material.entry(key)))
+                name, props = sim.card(
+                    material.material_of(material.entry(key)), rules.has_heat(self.kind)
+                )
             else:
-                name, props = sim.model_material(body)
+                name, props = sim.model_material(body, rules.has_heat(self.kind))
             text = _props_text(
                 sim.material_label(name),
                 props,

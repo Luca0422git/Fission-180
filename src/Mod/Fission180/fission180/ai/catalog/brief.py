@@ -147,6 +147,9 @@ BRIEF = {
     "pipe": 'Pipe along a path: {"sketch": id, "curve": i} (get_sketch index) or {"edges": '
     "selector}; solid or hollow.",
     "gear": "Involute gear: spur, internal or rack; metric module or english " "diametral_pitch.",
+    "code_part": "Make a part from a short program, kept as one step: for parts with rules (rows, rings, "
+    "honeycombs, formulas, families of sizes). Its own small language, close to Python: read get_help topic "
+    "code once first. param(...) values stay changeable (values, set_model_parameter).",
     "rectangular_pattern": "Rectangular Pattern of steps, faces or bodies in one or two "
     "directions. quantity counts the original; distance is the whole span (extent) or between "
     "copies (spacing).",
@@ -248,7 +251,15 @@ BRIEF = {
     "list_configurations": "The design's variants (configurations): names, the active one, values.",
     "edit_configurations": "Make and change the design's variants (configurations), a table: "
     "create, add_columns (what differs), add, set, activate... (rules: get_help).",
+    "edit_theme_tables": "Columns of the configuration table that change together, as named "
+    "themes: make, add_theme, use...",
     "export_configurations": "Write each configuration to its own file.",
+    "add_configuration_series": "Many configurations at once: a range (from, to, step), a list, every "
+    "combination of columns, named by a pattern.",
+    "check_configurations": "Build every configuration aside: which fail and why, volume, mass, size.",
+    "repair_configuration_table": "A damaged configuration table: keep what is whole, say what is lost.",
+    "export_configuration_table": "The configuration table as a spreadsheet (.xlsx, .csv).",
+    "import_configuration_table": "Read that spreadsheet back; preview: true only tells what changes.",
     "run_steps": "Several tools in one call and one Undo step: the way to build a planned part. "
     'An earlier step: its name, its id or "$2". A failing step stops the run (what came before '
     'stands, unless on_error "undo"). Not in it: deleting, undo, get_help.',
@@ -523,6 +534,11 @@ BRIEF = {
     "window.",
     "anim_view": "Record a camera move that ends at `at` seconds.",
     "anim_action": "Change actions of a storyboard: start, end, shift or delete.",
+    # -- render -------------------------------------------------------------------------------
+    "scene_settings": "Read or change the light, background, floor and camera of the design's "
+    "photo-like pictures. No arguments: read.",
+    "render_picture": "Make a photo-like picture (PNG) of the visible bodies: seconds (draft) to "
+    "minutes. Set appearances and scene_settings first. To check your own work use render.",
     # -- form ---------------------------------------------------------------------------------
     "create_form": "Make a free, smooth shape by pushing and pulling (Create Form, T-spline-like): "
     "mouse, handle, bottle, seat. Closed: a solid; open: a surface body. Flat, round or straight parts: "
@@ -543,6 +559,8 @@ BRIEF = {
     "smooth, combine, separate, reverse_normal, erase_and_fill, delete_faces, direct_edit.",
     "tessellate": "Make a mesh body from a solid (the solid is used up). To write an STL use "
     "export.",
+    "lattice": "Fill a body with a lattice inside a solid skin (Volumetric Lattice): light parts for 3D "
+    "printing. The result is a mesh body, so make fillets and holes first.",
     "mesh_section_sketch": "A sketch of where a plane cuts a mesh body, to trace. Redraw it "
     "with a few clean curves before you extrude.",
 }
@@ -554,6 +572,18 @@ _REFS = (
     '{"axis": "X"}, {"origin": true}, {"construct": id}, {"sketch": id, "curve": i | "at": [x, y]}'
 )
 ARGS = {
+    "lattice.body": "the body to fill (default: the only one)",
+    "lattice.lattice": "change this one (its id)",
+    "lattice.fill": "hollow: the closed hollow of a shelled body",
+    "lattice.cell_sizes": "along x, y and z",
+    "lattice.solidity": "percent filled",
+    "lattice.thickness": "instead: the walls' or struts' thickness",
+    "lattice.start": "between_faces: a face selector",
+    "lattice.end": "between_faces: a face selector",
+    "lattice.name": "the mesh body's name",
+    "lattice.estimate": "only count the triangles",
+    "edit_configurations.name": "create, add: the row's name; rename: the new one",
+    "add_load.on": "picks; convection, radiation: {body} is all of its outside",
     "create_form.edits": "[{do: tool, ...its dialog's rows}], in order, all or none. Shapes: box, plane, "
     "cylinder (open ends), sphere, torus, quadball: length, width, height, diameter = the smooth body's "
     "size, length_faces..., plane, x, y, symmetry: mirror (width_symmetry: true: left = right along Y) | "
