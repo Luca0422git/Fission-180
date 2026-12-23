@@ -194,8 +194,8 @@ class PinAt:
 
     @property
     def named(self):
-        """The pin has a name of its own ("~" and "" are none)."""
-        return self.name not in ("", "~")
+        """The pin has a name of its own (its number again is none)."""
+        return self.name not in ("", self.pin.number)
 
     @property
     def power_name(self):
@@ -522,8 +522,6 @@ def _pin_net(pin, twice, lonely):
         text += _escape(pin.name)
         if lonely or twice:
             text += "-Pad" + number
-    elif pin.name == "~" and not lonely and not twice:
-        text += "~"
     else:
         text += "Pad" + number
     return ("unconnected-(%s)" if lonely else "Net-(%s)") % text

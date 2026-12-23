@@ -49,11 +49,14 @@ _FLIP = {"": (1, 1), "x": (1, -1), "y": (-1, 1)}
 
 
 def symbol_matrix(placed):
-    """From the library symbol's frame (y up) to the sheet (y down) for a SheetSymbol: turned first, then turned over
-    (KiCad's order: it matters at 90 and 270 degrees)."""
-    a, b, c, d, _e, _f = turn(placed.angle)
-    across, down = _FLIP[placed.mirror]
-    return (across * a, down * b, -across * c, -down * d, placed.x, placed.y)
+    """From the library symbol's frame (y up) to the sheet (y down) for a SheetSymbol: turned first, then turned over as
+    seen on the sheet (asked of kicad-cli for all twelve)."""
+    a, b, c, d, _e, _f = then((1, 0, 0, -1, 0, 0), turn(placed.angle))
+    if placed.mirror == "x":
+        b, d = -b, -d
+    elif placed.mirror == "y":
+        a, c = -a, -c
+    return a, b, c, d, placed.x, placed.y
 
 
 def pins_of(placed, symbol):
