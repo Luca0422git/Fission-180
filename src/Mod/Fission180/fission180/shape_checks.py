@@ -106,7 +106,7 @@ _KEEP_VOLUMES = 8
 
 
 def volume(shape):
-    """shape.Volume, remembered for the last few shapes. The Hole dialog asks after every
+    """shape.Volume (exact where it has smooth faces), remembered for the last few shapes. The Hole dialog asks after every
     preview whether the hole misses the part: the part's volume and the result's, 28 ms each
     on a plate of 200 faces, 0.45 s on one of 3000, though the part does not change while the
     dialog is open; Hardware asked twice for each of its holes (sweep S06-02). Confirmed with
@@ -118,7 +118,14 @@ def volume(shape):
     for k, kept, found in _VOLUMES:
         if k == key and kept.isEqual(shape):
             return found
-    found = shape.Volume
+    found = None
+    try:  # (a finished form's many patches: exact, and only those that changed are summed)
+        from . import mass_exact
+
+        found = mass_exact.plain_numbers(shape, "Volume")
+    except Exception:
+        pass
+    found = shape.Volume if found is None else found
     _VOLUMES.append((key, shape, found))
     del _VOLUMES[:-_KEEP_VOLUMES]
     return found

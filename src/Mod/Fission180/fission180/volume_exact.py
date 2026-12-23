@@ -159,6 +159,7 @@ def _share(face, origin):
     way = np.full(SUMS, -1.0 if face.Orientation == "Reversed" else 1.0)
     way[1] = 1.0  # (an area has no direction)
     if kind != "Plane" and _whole(face, patch):
+        face_facts.put(face, "sane", True)  # (no outline to read)
         return way * patch.all()
     outline = _outline(face, patch)
     if outline is None:

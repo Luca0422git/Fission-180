@@ -39,9 +39,11 @@ import json
 import math
 import time
 
+import numpy as np
+
 from . import edge_faces, edge_kind
 from . import flat_faces
-from . import merge_faces, shape_checks
+from . import face_facts, merge_faces, near_faces, shape_checks
 
 NATIVE = "PartDesign::Thickness"
 FP_TYPE = "PartDesign::FeaturePython"
@@ -674,8 +676,6 @@ def _all_moved(solid, kept, result, depth, openings):
     far it is from its faces a tenth of that: 8 s became 1 s for a knob of 42 faces.)"""
     if not _curved(solid):
         return False
-    import Part
-
     try:
         old = _by_hash(solid.Faces)
         planes = [(f.CenterOfMass, n) for f in openings for n in (_plane_normal(f),) if n is not None]
@@ -691,9 +691,11 @@ def _all_moved(solid, kept, result, depth, openings):
                 new.append(face)  # (not a rim)
         if len(new) != len(kept):
             return False
-        skin = Part.Compound(list(kept))
+        skin = near_faces.Near(kept, _padded_box)
+        if len(skin.faces) != len(kept):
+            return False
         for face in new:
-            off = [skin.distToShape(_vertex(p))[0] - depth for p, _normal in _face_spots(face)]
+            off = [skin.distance(p) - depth for p, _normal in _face_spots(face)]
             if not off or min(off) < -ON_SURFACE or min(off) > ON_SURFACE:
                 return False
         return True
@@ -1567,7 +1569,7 @@ def _hollow(outer, inner):
         return outer.cut(inner)
     outer, inner = outer.Solids[0], inner.Solids[0]
     made = Part.Solid(Part.Compound(list(outer.Shells) + [s.reversed() for s in inner.Shells]))
-    if made.Volume <= 0 or not made.Volume < outer.Volume:
+    if not 0 < shape_checks.volume(made) < shape_checks.volume(outer):
         return outer.cut(inner)
     made.mapSubElement([outer, inner])
     return made
@@ -1792,11 +1794,8 @@ def _thin_spot(solid, kept, removed, wall, thickness):
     spots = _spots(solid, wall)
     if not spots:
         return None
-    boxes = []
-    for face in kept:
-        box = _padded_box(face)
-        if box is not None:
-            boxes.append(box + (_lower_bound(face), face))
+    around = near_faces.Near(kept, _padded_box)
+    bounds = [_lower_bound(face) for face in around.faces]
     openings = []
     for face in removed:
         try:
@@ -1809,15 +1808,10 @@ def _thin_spot(solid, kept, removed, wall, thickness):
         limit = thickness - touch
         if limit <= touch:
             continue  # (a wall about as thin as the point's own tolerance: nothing to tell)
-        x, y, z = point.x, point.y, point.z
-        near = []  # (distance to its box squared, face): the faces that may be nearer than limit
-        for x0, y0, z0, x1, y1, z1, bound, face in boxes:
-            dx = x0 - x if x < x0 else (x - x1 if x > x1 else 0.0)
-            dy = y0 - y if y < y0 else (y - y1 if y > y1 else 0.0)
-            dz = z0 - z if z < z0 else (z - z1 if z > z1 else 0.0)
-            d2 = dx * dx + dy * dy + dz * dz
-            if d2 < limit * limit and (bound is None or bound(point) < limit):
-                near.append((d2, face))
+        far = around.bounds(point)
+        # (distance to its box, face): the faces that may be nearer than limit
+        near = [(far[i], around.faces[i]) for i in np.nonzero(far < limit)[0].tolist()
+                if bounds[i] is None or bounds[i](point) < limit]  # fmt: skip
         if not near or any(_on_surface(s, point, touch) for s in openings):
             continue
         near.sort(key=lambda item: item[0])
@@ -1941,8 +1935,8 @@ def _small_box(faces):
     """The box of places on `faces`: a little smaller than their own."""
     import FreeCAD as App
 
-    box = App.BoundBox()
-    for face in faces:
+    def of(face):
+        box = App.BoundBox()
         for edge in face.Edges:
             if not edge_kind.is_degenerate(edge):
                 for point in edge.discretize(9):
@@ -1954,6 +1948,11 @@ def _small_box(faces):
                     u, v = u0 + (u1 - u0) * i / 8.0, v0 + (v1 - v0) * j / 8.0
                     if face.isPartOfDomain(u, v):
                         box.add(face.valueAt(u, v))
+        return box
+
+    box = App.BoundBox()
+    for face in faces:
+        box.add(face_facts.kept(face, "small box", lambda face=face: of(face)))
     return box
 
 
