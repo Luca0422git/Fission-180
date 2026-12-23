@@ -219,9 +219,10 @@ def come_back():
     from .. import commands, versions, versions_ui
     from . import bridge
 
+    was = {}
     try:
-        was = json.load(open(os.path.join(folder, "window.json"), encoding="utf-8"))
-        why = json.load(open(os.path.join(folder, "again.json"), encoding="utf-8"))
+        was = os_files.read_json(os.path.join(folder, "window.json"))
+        why = os_files.read_json(os.path.join(folder, "again.json")) or {}
         bridge._load()
         back = recorder.restore(folder, bridge.host(), opened=_opened)
         recorder.begin(folder, kind="window")
@@ -235,20 +236,48 @@ def come_back():
             ", ".join(back["designs"]) or "the design",
         )
         if back["stopped_at"]:
-            words = "Not everything came back: it stopped at %s." % back["stopped_at"]
+            words = journal.not_back_text(back["stopped_at"])
         elif not back["all"]:
             words += " Undo goes back only to the AI's steps since your last change."
         commands.tell(words)
         log("AI: %s" % words)
-        write_json(os.path.join(folder, "ready.json"), dict(back, pid=os.getpid()))
+        _ready(folder, was, back)
     except Exception as exc:
         warn("AI: the designs of the ended window could not be brought back: %s" % exc)
+        _not_back(folder, was or {}, exc)
     finally:
         os.environ.pop(RESTORE, None)
         if not versions_ui._state.get("checked_after_ai"):
             versions_ui._state["checked_after_ai"] = True
             versions_ui.startup_check()
     after()
+    if not _state["covered"]:
+        _state["mark"] = None  # (what is open now is copied before the next call)
+
+
+def _ready(folder, was, back):
+    """Said to the nurse and the MCP server. window.json first, by this window itself: the nurse
+    changed only the pid in the ended window's, and could write that over what this one had just
+    written for its first call (the ended one's recovery copies, its crash marker)."""
+    write_json(os.path.join(folder, "window.json"), _window(was.get("consent")))
+    write_json(os.path.join(folder, "ready.json"), dict(back, pid=os.getpid()))
+
+
+def _not_back(folder, was, exc):
+    """It went wrong: the AI is told now (it waited 90 s for a window that was there), and this
+    window goes on from what is open in it."""
+    from . import bridge
+
+    try:
+        if recorder.folder() is None:
+            recorder.begin(folder, kind="window")
+        recorder.gap()
+        bridge.took_over(was.get("consent"))
+        designs = [d.Label for d in App.listDocuments().values()]
+        back = {"designs": designs, "calls": 0, "all": False}
+        _ready(folder, was, dict(back, stopped_at="opening the designs again (%s)" % exc))
+    except Exception as more:
+        warn("AI: the AI app could not be told of it: %s" % more)
 
 
 def _opened(doc, row):

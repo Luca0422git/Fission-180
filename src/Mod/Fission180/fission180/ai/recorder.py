@@ -139,6 +139,10 @@ def restore(into, host, tell=None, opened=None):
 
     base, calls, everything = journal.plan(journal.rows(into))
     out = {"designs": [], "calls": 0, "all": everything, "stopped_at": ""}
+    if base is None and not everything:
+        # (a big design is not copied before every step: "the designs are as before it" was said
+        # with none open, and Fission 180's recovery copies of them were thrown away)
+        out["stopped_at"] = journal.NO_COPIES
     _state["quiet"] = True
     try:
         for copy in (base or {}).get("copies") or []:

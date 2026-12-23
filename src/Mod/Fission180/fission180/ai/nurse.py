@@ -144,8 +144,9 @@ class Nurse:
         ready = read(self.folder, "ready.json")
         if ready is not None:
             window = read(self.folder, "window.json") or {}
-            window["pid"] = ready["pid"]
-            write(self.folder, "window.json", window)
+            if window.get("pid") != ready["pid"]:  # (the window writes its own before "ready")
+                window["pid"] = ready["pid"]
+                write(self.folder, "window.json", window)
             self.new = None
             return True
         if process is not None and process.poll() is None and time.time() - since < START:

@@ -346,6 +346,19 @@ class Nurse(unittest.TestCase):
                 self.look(lambda: "failed" in (nurse.read(self.folder, "again.json") or {}))
             )
 
+    def test_what_the_new_window_wrote_of_itself_stays(self):
+        """Its own crash marker and recovery copies, not the ended window's: the next end would
+        leave the wrong ones, and its window ask about unsaved work with nobody there."""
+        ended = nurse.read(self.folder, "window.json")
+        own = dict(ended, pid=os.getpid(), marker="its own")
+        nurse.write(self.folder, "window.json", own)
+        nurse.write(self.folder, "ready.json", {"pid": os.getpid()})
+        self.nurse.new = (None, time.time(), 1)
+        with mock.patch.object(nurse, "write") as write:
+            self.assertTrue(self.nurse.look())
+        write.assert_not_called()
+        self.assertIsNone(self.nurse.new)
+
     def test_the_app_is_not_told_of_an_earlier_end(self):
         """The window broke, and its nurse has not looked yet: what it wrote the last time is
         still there (the window's own pid too, on a busy computer)."""
@@ -385,6 +398,36 @@ class Nurse(unittest.TestCase):
 
         client._send = send
         self.assertEqual(client.call_tool("primitive", {})["text"], "one body")
+
+    def test_a_refused_call_waits_until_the_new_window_has_the_designs(self):
+        """The old window was gone when it was looked for again: "none" was taken for the old one,
+        and the call went to the new one as soon as that had a line, before it had taken over: it
+        asked whether this AI may control it, with nobody there (seen 1 time in 90)."""
+        client = fission180_mcp.BridgeClient()
+        client.session = self.folder
+        said, line = [], [{"port": 1, "key": "k", "pid": 1}]  # (the first look finds the old one)
+        nurse.write(self.folder, "again.json", {"words": "it was stopped", "at": time.time()})
+        new = {"port": 2, "key": "k", "pid": 2}
+        ready = os.path.join(self.folder, "ready.json")
+
+        def bridge():
+            if line:
+                return line.pop()
+            looks.append(1)
+            return new if len(looks) > 6 else None  # (it has a line before it is ready)
+
+        def send(info, *_rest):
+            if info["pid"] == 1:
+                raise fission180_mcp._Refused("refused")
+            said.append(os.path.exists(ready))
+            return {"text": "one body"}
+
+        looks = []
+        client._bridge, client._send = bridge, send
+        later = threading.Timer(1.0, nurse.write, (self.folder, "ready.json", {"pid": 2}))
+        later.start()
+        self.assertEqual(client.call_tool("primitive", {})["text"], "one body")
+        self.assertEqual(said, [True])
 
     def test_a_question_asked_while_it_ends_is_answered_by_the_new_window(self):
         client = fission180_mcp.BridgeClient()

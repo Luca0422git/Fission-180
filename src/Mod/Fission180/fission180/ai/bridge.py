@@ -478,6 +478,8 @@ def _pump():
         _flush_notes()
     if _state["running"]:
         return  # (a question of this call is open: its own event loop calls the timer)
+    if os.environ.get("FISSION180_AI_RESTORE"):
+        return  # (window_safe.come_back first: the designs, and that the person allowed this AI)
     while True:
         try:
             job = _state["jobs"].get_nowait()
