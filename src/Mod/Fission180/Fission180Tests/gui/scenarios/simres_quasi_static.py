@@ -13,6 +13,8 @@ F  Prescribed Rotation: only rigid bodies, about an edge clicked. The starting s
 G  Solve: the slider names the steps, true size; the arm touches after half of step 1.
 H  Step Curve: the push-in force, against the formula. Results Details.
 I  Save, close, reopen: the results and the setup came back.
+J  The same windows in an Event Simulation: its duration and damping, a starting speed, a movement
+   by velocity over the time. (Not solved here.)
 """
 
 import os
@@ -29,6 +31,7 @@ from Fission180Tests.gui import simres_steps as s
 from Fission180Tests.gui import simsetup_steps as setup_steps
 
 KIND = "quasi_static"
+EVENT = "event"
 LONG = 85.0  # mm from the wall to the pin
 state = {}
 
@@ -37,8 +40,8 @@ def setup():
     from fission180 import material, simulation
     from fission180 import simulation_core as core
 
-    # (this type is offered once it is finished: switched on here only)
-    core.STUDY_TYPES = tuple((k, t, ok or k == KIND) for k, t, ok in core.STUDY_TYPES)
+    # (these types are offered once they are finished: switched on here only)
+    core.STUDY_TYPES = tuple((k, t, ok or k in (KIND, EVENT)) for k, t, ok in core.STUDY_TYPES)
     Gui.activateWorkbench("Fission180Workbench")
     doc = App.newDocument("SnapArm")
     arm = s.beam(doc, "Arm", (95.0, 10.0, 4.0))
@@ -81,9 +84,7 @@ def _click_pin():
     """A click on the pin's round face, near its front end."""
     pin = s.body("Pin")
     faces = [
-        "Face%d" % i
-        for i, f in enumerate(pin.Shape.Faces, 1)
-        if "Cylinder" in f.Surface.TypeId
+        "Face%d" % i for i, f in enumerate(pin.Shape.Faces, 1) if "Cylinder" in f.Surface.TypeId
     ]
     return setup_steps.click_face(pin, faces[0])
 
@@ -102,7 +103,10 @@ def a_type():
     h.check("no load curve", field("Fission180SimLoadCurve") is None)
     ui.type_into(count, "3")
     kind = field("Fission180SimContactType")
-    h.check("contacts are not chosen here", not kind.isEnabled() and "every two bodies" in kind.toolTip())
+    h.check(
+        "contacts are not chosen here",
+        not kind.isEnabled() and "every two bodies" in kind.toolTip(),
+    )
     adaptive = field("Fission180SimAdaptive")
     h.check("no refinement", not adaptive.isEnabled())
     h.shot("settings")
@@ -147,7 +151,7 @@ def b_clicked():
 def b_check():
     h.check("the pin is rigid", _rigid() == [s.body("Pin").Name], _rigid())
     row = setup_steps.row_node("Rigid Bodies")
-    h.check("the browser has it", row is not None and row["children"][0]["label"] == "Pin", row)
+    h.check("the browser has it", row is not None and row["study"] == s.study().Name, row)
     h.shot("browser")
     setup_steps.undo()
 
@@ -196,7 +200,11 @@ def d_pick():
 
 def d_type():
     panel = s.task_panel()
-    h.check("the whole pin", [(b.Label, sub) for b, sub in panel.picks["to"]] == [("Pin", "")], panel.picks)
+    h.check(
+        "the whole pin",
+        [(b.Label, sub) for b, sub in panel.picks["to"]] == [("Pin", "")],
+        panel.picks,
+    )
     setup_steps.type_in("Fission180Sim_z", "-2")
     ui.choose(s.panel_field("Fission180SimItemCurve", QtWidgets.QComboBox), "Own table")
     table = s.panel_field("Fission180SimItemCurveTable")
@@ -289,7 +297,9 @@ def e_manager():
     ui.choose(box, "Separation")
     ui.type_into(dialog.frictions[0], "0")
     h.shot("manager")
-    s.click_widget(dialog.findChild(QtWidgets.QDialogButtonBox).button(QtWidgets.QDialogButtonBox.Ok))
+    s.click_widget(
+        dialog.findChild(QtWidgets.QDialogButtonBox).button(QtWidgets.QDialogButtonBox.Ok)
+    )
 
 
 def e_kept():
@@ -362,6 +372,16 @@ def g_check():
 def g_pushed():
     h.shot("pushed")
     h.check("pushed in", _bar().said.text() == "Step 1", _bar().said.text())
+    s.choose_result("Contact Pressure", None)
+
+
+def g_pressure():
+    h.shot("contact-pressure")
+    most = s.session().data.stats("contact_pressure")["max"]
+    h.check(
+        "the pin presses on the arm", s.session().result == "contact_pressure" and most > 1, most
+    )
+    s.choose_result("Displacement", "Total")
     s.click_widget(_bar().curve_button)
 
 
@@ -380,10 +400,13 @@ def h_force():
     young = simulation.study_material(s.study(), s.body("Arm"))[1]["youngs_mpa"]
     wanted = 3.0 * young * (10.0 * 4.0**3 / 12.0) * 1.0 / LONG**3
     rows = panel.chart.data["series"]
-    h.check("one line: it acts along Z", [r["name"] for r in rows] == ["Z"], [r["name"] for r in rows])
-    values = rows[0]["values"]
+    names = [r["name"] for r in rows]
+    h.check("its size and its shares", names == ["Total", "X", "Z"], names)
+    values = rows[-1]["values"]  # (the arm slopes a little, so a small share is along X)
     state["force"] = max(abs(v) for v in values)
-    h.check("the push-in force", abs(state["force"] - wanted) < 0.05 * wanted, (state["force"], wanted))
+    h.check(
+        "the push-in force", abs(state["force"] - wanted) < 0.05 * wanted, (state["force"], wanted)
+    )
     h.check("at step 1", abs(values[3]) == state["force"], values)
     h.check("none before it touches", abs(values[1]) < 0.01 * wanted, values)
     h.check("none when it is back", abs(values[6]) < 0.01 * wanted, values)
@@ -436,6 +459,76 @@ def i_check():
     h.check("the settings too", _settings()["step_intervals"] == 3)
 
 
+# -- J ------------------------------------------------------------------------------------------
+def j_leave():
+    s.big("Finish Results")
+
+
+def j_make():
+    from fission180 import simulation, simulation_motion, simulation_ui
+
+    study = simulation.create_study(s.doc(), EVENT)
+    simulation_motion.set_rigid(study, [s.body("Pin")])
+    simulation_ui.set_active_study(study)
+    setup_steps.menu_item("MANAGE", "Settings")
+
+
+def j_settings():
+    length = s.panel_field("Fission180Sim_event_duration")
+    if not h.check("Total Event Duration is there", length is not None, s.study().Label):
+        return
+    ui.type_into(length, "2 ms")
+    ui.type_into(s.panel_field("Fission180SimEventIntervals"), "8")
+    h.check("no damping: no numbers", not s.panel_field("Fission180Sim_rayleigh_alpha").isEnabled())
+    s.click_widget(s.panel_field("Fission180SimRayleigh"))
+    h.check("with damping: they open", s.panel_field("Fission180Sim_rayleigh_alpha").isEnabled())
+    h.shot("event-settings")
+    setup_steps.ok()
+
+
+def j_kept():
+    now = _settings()
+    h.check("2 ms, 8 moments", (now["event_duration"], now["event_intervals"]) == (0.002, 8), now)
+    h.check("damping on", now["rayleigh"] is True, now)
+    setup_steps.menu_item("LOADS", "Initial Linear Velocity")
+
+
+def j_speed():
+    if h.check("Initial Linear Velocity opens", s.panel_field("Fission180Sim_vz") is not None):
+        _click_pin()
+
+
+def j_typed():
+    setup_steps.type_in("Fission180Sim_vz", "-500")
+    h.shot("linear-velocity")
+    setup_steps.ok()
+
+
+def j_made():
+    from fission180 import simulation
+
+    made = [simulation.item_data(i) for i in simulation.items(s.study())]
+    found = [d["options"]["vector"] for d in made if d["kind"] == "linear_velocity"]
+    h.check("500 mm/s down", found == [[0, 0, -500]], found)
+    setup_steps.menu_item("CONSTRAINTS", "Prescribed Translation")
+
+
+def j_by():
+    box = s.panel_field("Fission180Sim_by", QtWidgets.QComboBox)
+    if h.check("Moves by Velocity can be chosen", box is not None and _enabled(box, "velocity")):
+        _click_pin()
+        ui.choose(box, "Velocity")
+        ui.choose(s.panel_field("Fission180SimItemCurve", QtWidgets.QComboBox), "Own table")
+
+
+def j_curve():
+    h.shot("by-velocity")
+    table = s.panel_field("Fission180SimItemCurveTable")
+    title = table.horizontalHeaderItem(0).text() if table is not None else None
+    h.check("the curve runs over the time", title == "Time (s)", title)
+    setup_steps.cancel()
+
+
 h.run(
     "simres_quasi_static",
     [
@@ -474,6 +567,7 @@ h.run(
         g_open,
         g_check,
         g_pushed,
+        g_pressure,
         h_choose,
         h_force,
         h_details,
@@ -483,6 +577,15 @@ h.run(
         i_enter,
         i_results,
         i_check,
+        j_leave,
+        j_make,
+        j_settings,
+        j_kept,
+        j_speed,
+        j_typed,
+        j_made,
+        j_by,
+        j_curve,
     ],
     paced_by="state",
 )

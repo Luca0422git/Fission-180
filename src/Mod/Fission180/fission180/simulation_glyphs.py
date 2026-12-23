@@ -733,31 +733,32 @@ def _outside(pick, way):
 
 def _movement(sep, doc, kind, opts, picks):
     """Arrows the way a Prescribed Translation or a starting speed goes; where it only holds (0), the
-    ground of a Fixed. A whole body has one, outside it."""
+    ground of a Fixed. A whole body has one long arrow, behind it."""
     if kind == "linear_velocity":
         way = App.Vector(*opts["vector"])
     else:
         way = App.Vector(*[float(opts.get(a) or 0.0) for a in "xyz"])
     moves = way.Length > 0
     way = way.normalize() if moves else App.Vector(0, 0, -1)
-    found = [(_outside(p, way), None) for p in picks if not p[1]]
-    if moves:
-        found = [(p + way * (STATE["size"] or 5.0), None) for p, _n in found if p is not None]
-    found += [(p, n) for p, n, _k in _anchors([p for p in picks if p[1]], _spacing(doc))]
     count = 0
-    for at, normal in found:
-        if at is None:
-            continue
+    for pick in (p for p in picks if not p[1]):
+        at = _outside(pick, way * -1.0 if moves else way)
+        if at is not None:
+            sep.addChild(
+                _place(at, way if moves else way * -1.0, _model("big_arrow" if moves else "ground"))
+            )
+            count += 1
+    for at, normal, _k in _anchors([p for p in picks if p[1]], _spacing(doc)):
         if moves:
             sep.addChild(_push(at, normal, way, "arrow", 1.0))
         else:
-            sep.addChild(_place(at, normal * -1.0 if normal else way * -1.0, _model("ground")))
+            sep.addChild(_place(at, normal * -1.0 if normal else way, _model("ground")))
         count += 1
     return count
 
 
 def _turn(sep, kind, opts, picks, color, size):
-    """The axis a body turns about, and the way it turns."""
+    """The axis a body turns about, and the way it turns, at both its ends (the body hides one)."""
     axis = App.Vector(*opts["axis"])
     whole = [p for p in picks if not p[1]]
     if axis.Length == 0 or not whole:
@@ -774,7 +775,8 @@ def _turn(sep, kind, opts, picks, color, size):
     turns = opts["angle"] if kind == "prescribed_rotation" and opts["by"] == "angle" else opts["velocity"]
     ends = (back - axis * size * 0.4, out + axis * size * 0.4)
     sep.addChild(_polyline([tuple(p) for p in ends], color, 1.5))
-    return _moment(sep, ends[1], axis if float(turns or 0) >= 0 else axis * -1.0)
+    way = axis if float(turns or 0) >= 0 else axis * -1.0
+    return sum(_moment(sep, end, way) for end in ends)
 
 
 def _inward(point, normal, centre, axis):

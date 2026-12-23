@@ -163,6 +163,16 @@ class Results(unittest.TestCase):
         self.assertEqual(nl.short(KIND, done, steps.writers("in", "psi")[0]), ("none", "Moves 1 in"))
         self.assertEqual(nl.short(KIND, done), ("none", "Moves 25.4 mm"))
 
+    def test_rounding_left_over_shows_as_nothing(self):
+        done = _done()
+        most = max(m["displacement"] for m in done["moments"])
+        done["moments"][-1]["displacement"] = most * 1e-13
+        self.assertEqual(steps.moment_table(KIND, done)[-1][1], "0")
+        self.assertEqual(rcore.quiet(1e-6, 1.0), 1e-6)
+        self.assertIsNone(rcore.quiet(None, 1.0))
+        info = rcore.legend("displacement", {"min": 0.0, "max": 1e-13}, span=(0.0, 2.0))
+        self.assertEqual(info["max_text"], "0 mm")
+
     def test_moment_table(self):
         rows = steps.moment_table(KIND, _done(), "in", "MPa")
         self.assertEqual(

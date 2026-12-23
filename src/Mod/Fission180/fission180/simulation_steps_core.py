@@ -240,11 +240,13 @@ def moment_table(kind, done, length="mm", stress="MPa"):
     if yields:
         heads.append(MOMENT_HEADS[3])
     out = [heads]
+    furthest = max((r["displacement"] for r in rows), default=0.0)
+    hardest = max((r["von_mises"] for r in rows), default=0.0)
     for r in rows:
         row = [
             r.get("label") or nl.moment_label(kind, r),
-            rcore.fmt(rcore.convert(r["displacement"], length)),
-            rcore.fmt(rcore.convert(r["von_mises"], stress)),
+            rcore.fmt(rcore.convert(rcore.quiet(r["displacement"], furthest), length)),
+            rcore.fmt(rcore.convert(rcore.quiet(r["von_mises"], hardest), stress)),
         ]
         if yields:
             row.append(rcore.fmt(100.0 * (r.get("plastic") or 0.0), 3))

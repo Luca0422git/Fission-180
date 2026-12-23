@@ -265,9 +265,13 @@ def _components(group):
 
 
 def d_plastic():
+    from fission180 import simulation_nonlinear_core as nl
+
     h.shot("plastic-strain")
     most = s.session().data.stats("plastic_strain")["max"]
-    h.check("permanent strain", 0.0005 < most < 0.2, most)
+    verdict = s.legend_text("Fission180SimLegendVerdict")
+    h.check("the permanent strain the verdict names", nl.strain_text(most) in verdict, (most, verdict))
+    h.check("more than rounding", most > nl.PERMANENT, most)
     s.choose_result("Displacement", "Total")
     s.click_widget(_bar().play_button)
 

@@ -59,6 +59,12 @@ class Axis(unittest.TestCase):
         self.assertEqual(picked, {"axis": [0.0, 0.0, 1.0], "point": [1.0, 2.0, 3.0]})
         self.assertEqual(words.axis_choice(picked), "pick")
 
+    def test_both_turns_take_the_middle_of_the_body(self):
+        body = [("bodies", None)]
+        for category, kind in (("constraint", "prescribed_rotation"), ("load", "angular_velocity")):
+            opts = core.options(category, kind, words.axis_of("y", None))
+            self.assertEqual(core.check(category, kind, opts, body), [], kind)
+
     def test_nothing_clicked_yet(self):
         self.assertIsNone(words.axis_of("pick", None))
 

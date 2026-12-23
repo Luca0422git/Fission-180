@@ -8,7 +8,7 @@ from PySide import QtCore, QtWidgets
 from . import simulation_core as core
 from . import simulation_nonlinear_core as nl
 from . import simulation_steps_core as steps_core
-from . import warn
+from . import layout_items, warn
 from .simulation_dialogs import ERROR_STYLE, NOTE_STYLE, _note, _spin
 
 CHART_HEIGHT = 158
@@ -61,7 +61,7 @@ class TableEditor(QtWidgets.QWidget):
         self.drop.clicked.connect(self.remove_row)
         line.addWidget(self.add)
         line.addWidget(self.drop)
-        box.addLayout(line)
+        layout_items.add_layout(box, line)
         self.fill(rows)
 
     def _put(self, at, values):

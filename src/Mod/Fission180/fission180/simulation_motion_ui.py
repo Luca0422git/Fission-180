@@ -4,7 +4,8 @@ Prescribed Translation and Rotation, the speeds a body starts with, Global Conta
 pairs, and the rows of Study Settings. The words and rules without a window are in
 simulation_motion_ui_core.py and simulation_motion_core.py, the engine is simulation_motion.py.
 
-An event study's own additions hook in here: HOOKS["linear_velocity"](panel) adds rows to that dialog."""
+An event study's own additions hook in here: HOOKS["linear_velocity"](panel) adds rows to that dialog.
+"""
 
 import FreeCADGui as Gui
 
@@ -64,7 +65,9 @@ class MotionPanel(extras_ui.ExtraPanel):
     """The dialog of one of the four, new or Edit."""
 
     BOXES = {
-        "prescribed_translation": [("to", "Objects", "Click faces, edges, corners or a rigid body")],
+        "prescribed_translation": [
+            ("to", "Objects", "Click faces, edges, corners or a rigid body")
+        ],
         "prescribed_rotation": [_BODY, _AXIS],
         "linear_velocity": [_START],
         "angular_velocity": [_START, _AXIS],
@@ -94,7 +97,10 @@ class MotionPanel(extras_ui.ExtraPanel):
             self.opts.update(x=0.0, y=0.0, z=0.0)
         self._box("to")
         self.whole = panels._toggle(
-            "whole", "Body Selection", False, "Pick whole bodies; a rigid body is always taken whole"
+            "whole",
+            "Body Selection",
+            False,
+            "Pick whole bodies; a rigid body is always taken whole",
         )
         self.whole.toggled.connect(lambda _on: self._sync())
         self.layout.addRow(self.whole)
@@ -128,7 +134,9 @@ class MotionPanel(extras_ui.ExtraPanel):
     def _build_prescribed_rotation(self):
         self._box("body")
         self._by_row("Turns by", (("Angle", "angle"), ("Rotational Velocity", "velocity")))
-        self._number("angle", "Angle", self.opts["angle"], "angle", "How far it has turned at the end")
+        self._number(
+            "angle", "Angle", self.opts["angle"], "angle", "How far it has turned at the end"
+        )
         self._number(
             "velocity", "Rotational Velocity", self.opts["velocity"], "angular velocity",
             "rad/s, rpm or deg/s: 3000 rpm",
@@ -223,6 +231,13 @@ class MotionPanel(extras_ui.ExtraPanel):
             warn("%s: %s" % (self.title, exc))
 
     # -- picking
+    def allow(self, obj, short):
+        if obj is not None and not short:  # (a body taken whole lights up whole)
+            return any(
+                (body, "") == (obj, sub) for rows in self.picks.values() for body, sub in rows
+            )
+        return super().allow(obj, short)
+
     def _fits(self, role, obj, short):
         if role == "axis":
             try:
@@ -295,7 +310,9 @@ class MotionPanel(extras_ui.ExtraPanel):
         on = {b.Name: b for b, _s in self.picks[self.boxes[0][0]]}
         if self.kind != "prescribed_translation" or not on or not set(on) <= self.rigid:
             return ""
-        return words.picked_whole(self.category, self.kind, [dialogs.body_title(b) for b in on.values()])
+        return words.picked_whole(
+            self.category, self.kind, [dialogs.body_title(b) for b in on.values()]
+        )
 
     def _keep(self):
         if self.curve is not None:
@@ -370,7 +387,7 @@ class RigidPanel(pickpanel.PickPanel):
             warn("%s: %s" % (self.title, exc))
 
     def allow(self, obj, short):
-        body = bodies.body_of(obj) if obj is not None and short else None
+        body = bodies.body_of(obj) if obj is not None else None
         return body is not None and body.Name in self.all
 
     def picks_changed(self, added, dropped):
@@ -582,7 +599,8 @@ class PairManager(dialogs.ContactManager):
 # -- Study Settings --------------------------------------------------------------------------------
 class MotionRows:
     """Study Settings > General of the event studies: how many moments are kept, and in Event Simulation
-    how long it takes and its damping. changed(problem) is called when what is wrong with it changes."""
+    how long it takes and its damping. changed(problem) is called when what is wrong with it changes.
+    """
 
     def __init__(self, form, kind, base, changed):
         self.kind, self.base, self._changed = kind, base, changed
@@ -619,7 +637,9 @@ class MotionRows:
         self.damping.setChecked(bool(base["rayleigh"]))
         self.damping.setToolTip("Lets the shaking of the parts die out")
         form.addRow(self.damping)
-        self.alpha = _coefficient("rayleigh_alpha", base, "1/s: calms slow movements of whole parts")
+        self.alpha = _coefficient(
+            "rayleigh_alpha", base, "1/s: calms slow movements of whole parts"
+        )
         self.beta = _coefficient("rayleigh_beta", base, "s: calms fast shaking; it slows the solve")
         form.addRow("Alpha (mass)", self.alpha)
         form.addRow("Beta (stiffness)", self.beta)
@@ -676,7 +696,10 @@ def _coefficient(key, base, tip):
 def grey_contacts(form):
     """Study Settings > Contacts in an event study (simulation_dialogs.SettingsForm): what every pair
     does is not chosen there."""
-    for widget, why in ((form.contact_kind, words.AUTOMATIC_CONTACTS), (form.search, words.NO_OFFSET)):
+    for widget, why in (
+        (form.contact_kind, words.AUTOMATIC_CONTACTS),
+        (form.search, words.NO_OFFSET),
+    ):
         widget.setEnabled(False)
         widget.setToolTip(why)
 
