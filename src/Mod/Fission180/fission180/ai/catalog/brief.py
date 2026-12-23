@@ -542,6 +542,8 @@ BRIEF = {
     "smooth, combine, separate, reverse_normal, erase_and_fill, delete_faces, direct_edit.",
     "tessellate": "Make a mesh body from a solid (the solid is used up). To write an STL use "
     "export.",
+    "lattice": "Fill a body with a lattice inside a solid skin (Volumetric Lattice): light parts for 3D "
+    "printing. The result is a mesh body, so make fillets and holes first.",
     "mesh_section_sketch": "A sketch of where a plane cuts a mesh body, to trace. Redraw it "
     "with a few clean curves before you extrude.",
 }

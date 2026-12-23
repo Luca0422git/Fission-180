@@ -30,7 +30,7 @@ SPACES = {"Gyroid": 2, "Schwarz P": 2, "Schwarz D": 2, "2.5D X-Cell": 4}  # (Pat
 BEND = {"Gyroid": 0.35, "Schwarz P": 0.1, "Schwarz D": 0.46}
 # how far the triangles may be from the true surface, in mm: what MESH > Tessellate means by the
 # same words (export.REFINEMENT). A draft is what the dialog shows while its values change.
-DEVIATION = {"Draft": 0.25, "Low": 0.1, "Medium": 0.0508, "High": 0.02}
+DEVIATION = {"Draft": 0.25, "Low": 0.127, "Medium": 0.0508, "High": 0.0254}
 FEWEST = {"Draft": 7, "Low": 7, "Medium": 8, "High": 10}  # grid steps along a cell's side, at least
 ACROSS = {"Draft": 1.0, "Low": 1.2, "Medium": 1.5, "High": 2.0}  # and across half a strut
 THIN = 0.6  # a wall is at least this part of a step thick: on a coarser grid the triangles of its two
@@ -681,10 +681,11 @@ def by_depth(points, faces, first, last, length, skin):
     return Between(lo, hi, value)
 
 
-def between_faces(points, one, other, first, last, lo, hi):
-    """From `first` on some faces to `last` on some others: by how far a point is from both."""
+def between_faces(one, other, first, last, lo, hi):
+    """From `first` on some faces to `last` on some others, by how far a point is from both; `one` and
+    `other`: (points, faces)."""
     step = max(float((np.asarray(hi) - np.asarray(lo)).max()) / NODES, 1e-9)
-    near, away = distances(points, one, step), distances(points, other, step)
+    near, away = distances(*one, step), distances(*other, step)
 
     def value(q):
         a, b = near(q), away(q)
@@ -694,7 +695,9 @@ def between_faces(points, one, other, first, last, lo, hi):
 
 
 # ------------------------------------------------------------------ all of it
-MOST = 12000000  # triangles: more of them no slicer reads, and FreeCAD needs over 2 GB to hold them
+MOST = 12e6  # triangles: more of them hardly a slicer reads, and they take about 5 GB while they are made
+TOO_MANY = ("This lattice would have about %.0f million triangles, more than the %.0f million a body may "
+            "have here. Make the cells bigger, choose a coarser Refinement, or fill a smaller body.")
 PHASE = (0.137, 0.291, 0.413)  # (the grid's points lie on none of the round numbers a part has)
 
 
@@ -719,6 +722,34 @@ def grid_step(pattern, refinement, thinnest, skin):
     return small / math.ceil(small / step - 1e-9)
 
 
+def _thinnest(pattern, value, thickness):
+    """Half the thinnest wall, or the radius of the thinnest strut."""
+    if thickness:
+        return 0.5 * value
+    return float(Levels(pattern, min(pattern.size) / 24.0).level_of(value))
+
+
+def estimate(pattern, refinement, low, high, thickness, skin, volume, sides):
+    """About how many (grid points, triangles) a lattice in a body of this volume and these sides
+    comes to, before it is made; `low`, `high`: its density."""
+    step = grid_step(pattern, refinement, _thinnest(pattern, low, thickness), skin)
+    levels = Levels(pattern, step)
+    at = 0.25 * (low + high) if thickness else float(levels.level_of(0.5 * (low + high)))
+    # the walls' surface in a piece of the lattice: how fast its filled part grows with half their
+    # thickness; and where the skin cuts the empty spaces off, its inner side
+    under, over = max(at - 0.02 * min(pattern.size), 0.0), at + 0.02 * min(pattern.size)
+    grown = float(levels.share_of(over) - levels.share_of(under)) / (over - under)
+    a, b, c = sides = np.asarray(sides, dtype=float)
+    inner = np.maximum(sides - 2.0 * skin, 0.0)
+    region = volume * float(np.prod(inner / sides))
+    round_ = 2.0 * (a * b + b * c + c * a) * (region / float(np.prod(sides))) ** (2.0 / 3.0)
+    surface = grown * region + round_ * (1.0 - float(levels.share_of(at)))
+    return float(np.prod(sides / step)), FACES_A_STEP * surface / step**2
+
+
+FACES_A_STEP = 3.1  # triangles that marching cubes make of a surface of one step by one step
+
+
 def make(points, faces, pattern, density, skin, refinement="Medium", thickness=False,
          progress=None):
     """The body with the lattice in it: (points, faces, facts).
@@ -734,11 +765,11 @@ def make(points, faces, pattern, density, skin, refinement="Medium", thickness=F
         raise LatticeError("The solidity must be more than 0 % and less than 100 %.")
     if thickness and not density.low > 0:
         raise LatticeError("The thickness must be more than 0.")
-    if thickness:
-        thinnest = 0.5 * density.low
-    else:
-        thinnest = float(Levels(pattern, min(pattern.size) / 24.0).level_of(density.low))
-    step = grid_step(pattern, refinement, thinnest, skin)
+    step = grid_step(pattern, refinement, _thinnest(pattern, density.low, thickness), skin)
+    many = estimate(pattern, refinement, density.low, density.high, thickness, skin,
+                    abs(_volume(p, f)), p.max(axis=0) - p.min(axis=0))[1]
+    if many > MOST:
+        raise LatticeError(TOO_MANY % (many * 1e-6, MOST * 1e-6))
     first = np.floor((lo - pattern.origin) / step).astype(np.int64) - 2
     start = pattern.origin + (first + np.array(PHASE)) * step
     grid = Grid(start, step, np.ceil((hi - start) / step).astype(np.int64) + 2)

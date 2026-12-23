@@ -104,6 +104,25 @@ FISSION180_PROPS["MoveCopy"] = [
     ("FormulaPy", "Y Position"),
     ("FormulaPz", "Z Position"),
 ]
+# Volumetric Lattice (lattice.py): the numbers its rows show now (lattice.uses)
+FISSION180_PROPS["Lattice"] = [
+    ("CellSize", "Cell Size"),
+    ("CellSizeX", "Cell Size X"),
+    ("CellSizeY", "Cell Size Y"),
+    ("CellSizeZ", "Cell Size Z"),
+    ("Solidity", "Solidity"),
+    ("Thickness", "Thickness"),
+    ("EndSolidity", "Solidity at the End"),
+    ("EndThickness", "Thickness at the End"),
+    ("GradeLength", "Change Within"),
+    ("Skin", "Skin Thickness"),
+    ("MoveX", "Move X"),
+    ("MoveY", "Move Y"),
+    ("MoveZ", "Move Z"),
+    ("TurnX", "Turn about X"),
+    ("TurnY", "Turn about Y"),
+    ("TurnZ", "Turn about Z"),
+]
 DIMENSION_TYPES = {"Distance", "DistanceX", "DistanceY", "Radius", "Diameter", "Angle"}
 # A coil's sizes as its dialog shows them (coil.py keeps each in more than one property and
 # works some out from the others: they are read and written through coil.read / coil.update)
@@ -2254,6 +2273,7 @@ def _props_of(obj):
             if prop in have
             and not obj.getEditorMode(prop)
             and not (kind == "Thread" and not _thread_uses(obj, prop))
+            and not (kind == "Lattice" and not _lattice_uses(obj, prop))
         ]
     if not (kind or _is_construction(obj)):
         return []
@@ -2280,6 +2300,12 @@ def _thread_uses(obj, prop):
     if prop == "FaceOffset":
         return bool(getattr(obj, "Modeled", False))
     return not getattr(obj, "FullLength", False)
+
+
+def _lattice_uses(obj, prop):
+    from . import lattice
+
+    return lattice.uses(obj, prop)
 
 
 def _is_construction(obj):

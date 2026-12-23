@@ -40,6 +40,7 @@ class _Lazy:
 
 bodies = _Lazy("bodies")
 insert = _Lazy("insert")
+lattice = _Lazy("lattice")
 
 STEP_TYPE = "Mesh::FeaturePython"
 MESH_TYPES = ("Mesh::Feature", "Mesh::FeaturePython")
@@ -65,6 +66,7 @@ KINDS = {
     "MeshCreateFaceGroup": ("CreateFaceGroup", "Create Face Group"),
     "MeshCombineFaceGroups": ("CombineFaceGroups", "Combine Face Groups"),
     "Tessellate": ("Tessellate", "Tessellate"),
+    "Lattice": ("VolumetricLattice", "Volumetric Lattice"),  # lattice.py
 }
 PIECE = "MeshPiece"  # a body made beside a step's own (not a timeline step)
 STEP_LABEL = "Fission180StepLabel"
@@ -2755,6 +2757,8 @@ def ensure_properties(obj, step_kind):
          "Where the step's component stood when its picks and plane were set", hidden=True)
     if step_kind == "Tessellate":
         _add(obj, "App::PropertyLink", "Source", group, "The solid body it is made from")
+    elif step_kind == "Lattice":
+        _add(obj, "App::PropertyLink", "Source", group, "The body it fills")
     else:
         _add(obj, "App::PropertyLink", "Source", group, "The mesh body as the step before left it")
     _add(obj, "App::PropertyString", "StepInfo", group, "What the step did", hidden=True)
@@ -2974,6 +2978,8 @@ def ensure_properties(obj, step_kind):
             obj, "App::PropertyAngle", "NormalDeviation", group, "Largest angle between faces", 15.0
         )
         _add(obj, "App::PropertyLength", "MaximumEdgeLength", group, "0: no limit", 0.0)
+    elif step_kind == "Lattice":
+        lattice.ensure_properties(obj, group, _add, _enum)
     elif step_kind == PIECE:
         _add(obj, "App::PropertyInteger", "Index", group, "Which piece of its step", 0)
 
@@ -3054,6 +3060,8 @@ def _asked(obj, step_kind):
         return value if isinstance(value, (str, int, float, bool, type(None))) else repr(value)
 
     def body(source):
+        if step_kind == "Lattice":
+            return lattice.source_stamp(obj), lattice.is_draft(obj)
         state = _mesh_state(source)
         if state is None:
             raise LookupError("meshes are not watched")
@@ -3164,6 +3172,9 @@ def _pass_through(obj):
         if is_piece(obj) or source is None or not is_mesh(source):
             if is_piece(obj) and source is not None and obj.Mesh.CountFacets:
                 return  # keep what it had: its step is only changing
+            if kind(obj) == "Lattice":  # (a solid body it cannot fill: the body as it is)
+                _set_result(obj, lattice.skin_mesh(obj))
+                return
             _set_result(obj, Mesh.Mesh())
             return
         _set_result(obj, global_mesh(source))
@@ -3243,6 +3254,8 @@ def compute(obj, step_kind):
     source = getattr(obj, "Source", None)
     count = source.Mesh.CountFacets if step_kind != "Tessellate" and is_mesh(source) else 0
     seconds = 1e-6 * count * SECONDS_A_MILLION.get(step_kind, 0.0)
+    if step_kind == "Lattice":
+        seconds = lattice.seconds(obj) or 0.0
     if (
         PROGRESS is None or seconds < 1.0 or _RUNNING[0] is not None or held(obj)
         or bodies.is_suppressed(obj)
@@ -3252,6 +3265,8 @@ def compute(obj, step_kind):
     try:
         progress = PROGRESS()
         progress.title = "%s: %s faces..." % (KINDS[step_kind][1], format(count, ","))
+        if step_kind == "Lattice":
+            progress.title = "Working out the lattice..."
         if hasattr(progress, "show"):
             progress.show()
     except Exception as exc:
@@ -3273,6 +3288,8 @@ def _compute(obj, step_kind):
         return _piece(obj)
     if step_kind == "Tessellate":
         return _tessellate(obj)
+    if step_kind == "Lattice":
+        return lattice.compute(obj)
     if step_kind == "MeshDirectEdit" and not (bodies.is_suppressed(obj) or held(obj)):
         _source_body(obj)
         return _direct_edit(obj)
@@ -3839,6 +3856,7 @@ ICONS = {
     "MeshCreateFaceGroup": "mesh_create_group",
     "MeshCombineFaceGroups": "mesh_combine_groups",
     "Tessellate": "mesh_tessellate",
+    "Lattice": "lattice",
     PIECE: "insert_mesh",
 }
 

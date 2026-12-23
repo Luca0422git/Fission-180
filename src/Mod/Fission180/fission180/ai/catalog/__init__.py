@@ -62,6 +62,7 @@ from . import mesh_tools  # noqa: F401,E402
 from . import form_tools  # noqa: F401,E402  (the FORM workspace: create_form, edit_form, get_form)
 # gap G-66: the CONFIGURE panel (list / edit / export_configurations)
 from . import configuration_tools  # noqa: F401,E402
+from . import lattice_tools  # noqa: F401,E402  (SOLID > MODIFY > Volumetric Lattice)
 from . import batch_tools  # noqa: F401,E402  (run_steps: several calls in one)
 from .kit import (  # noqa: F401  (the shared texts, re-exported)
     BODY_PICK_HELP,

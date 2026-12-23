@@ -1,0 +1,355 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Volumetric Lattice (SOLID > MODIFY): the step in the design (no Qt). The numbers behind it are
+lattice_core's; spec: docs/fission180/dev/briefs/track-c.md.
+
+The step is one of the MESH tab's (mesh.MeshStep, its kind "Lattice"): it reads a solid body (or a
+closed mesh body) through its Source, uses it up as Tessellate does, and holds the body with the
+lattice in it as one closed mesh. So the timeline, the browser, Export, 3D Print, undo and the MESH
+tools treat it like every other mesh step. The lattice stands in the component's own coordinates: a
+component that moves takes it along, and a body that grows gets more of the same cells."""
+
+import math
+
+from . import bodies, lattice_core as core
+from .lattice_core import LatticeError
+from .mesh_core import MeshError
+
+KIND = "Lattice"
+TITLE = "Volumetric Lattice"
+SIZINGS = ("Uniform", "Non Uniform")
+DENSITIES = ("Solidity", "Thickness")
+EVEN, ALONG, INWARD, FACES = GRADINGS = (
+    "Even", "Along a Direction", "From the Skin Inward", "Between Faces")
+DIRECTIONS = ("X", "Y", "Z")
+REFINEMENTS = ("Low", "Medium", "High")
+
+DEFAULTS = {
+    "CellShape": "Gyroid",
+    "CellSize": 6.0,
+    "Solidity": 30.0,
+    "EndSolidity": 15.0,
+    "Thickness": 0.8,
+    "EndThickness": 0.4,
+    "GradeLength": 10.0,
+    "Skin": 1.2,
+    "Refinement": "Medium",
+}
+LENGTHS = ("CellSize", "CellSizeX", "CellSizeY", "CellSizeZ", "Thickness", "EndThickness",
+           "GradeLength", "Skin")
+DRAFTS = set()  # "document/step" of the steps a dialog shows quickly, on a coarse grid (draft)
+
+
+def ensure_properties(obj, group, add, enum):
+    """The step's own properties (mesh.ensure_properties calls it; add and enum are its helpers)."""
+    enum(obj, "CellShape", group, "The lattice's cell", core.SHAPES, DEFAULTS["CellShape"])
+    enum(obj, "CellSizing", group, "One size, or one for X, Y and Z", SIZINGS, SIZINGS[0])
+    add(obj, "App::PropertyLength", "CellSize", group, "Uniform: the cell's size", DEFAULTS["CellSize"])
+    for axis in "XYZ":
+        add(obj, "App::PropertyLength", "CellSize" + axis, group,
+            "Non Uniform: the cell's size along " + axis, DEFAULTS["CellSize"])
+        add(obj, "App::PropertyDistance", "Move" + axis, group, "The cells moved along " + axis, 0.0)
+        add(obj, "App::PropertyAngle", "Turn" + axis, group, "The cells turned about " + axis, 0.0)
+    enum(obj, "DensityBy", group, "Solidity or wall and strut thickness", DENSITIES, DENSITIES[0])
+    add(obj, "App::PropertyFloat", "Solidity", group,
+        "How much of the inside is filled, in percent", DEFAULTS["Solidity"])
+    add(obj, "App::PropertyLength", "Thickness", group,
+        "How thick the walls or struts are", DEFAULTS["Thickness"])
+    enum(obj, "Grading", group, "The same everywhere, or changing through the body", GRADINGS, EVEN)
+    add(obj, "App::PropertyFloat", "EndSolidity", group,
+        "The solidity where the change ends, in percent", DEFAULTS["EndSolidity"])
+    add(obj, "App::PropertyLength", "EndThickness", group,
+        "The thickness where the change ends", DEFAULTS["EndThickness"])
+    enum(obj, "GradeDirection", group, "Along a Direction: which", DIRECTIONS, "Z")
+    add(obj, "App::PropertyLength", "GradeLength", group,
+        "From the Skin Inward: how deep the change goes", DEFAULTS["GradeLength"])
+    add(obj, "App::PropertyLinkSubListGlobal", "StartFaces", group, "Between Faces: where it starts")
+    add(obj, "App::PropertyLinkSubListGlobal", "EndFaces", group, "Between Faces: where it ends")
+    add(obj, "App::PropertyLength", "Skin", group,
+        "How thick the solid wall round the lattice is", DEFAULTS["Skin"])
+    enum(obj, "Refinement", group, "How fine the triangles are", REFINEMENTS, DEFAULTS["Refinement"])
+
+
+# ------------------------------------------------------------------ the body it fills
+def can_fill(obj):
+    """Whether a lattice can go into this body: a solid body or a mesh body."""
+    from . import mesh
+
+    if mesh.is_mesh(obj):
+        return True
+    try:
+        return bodies.is_body(obj) and bodies.has_solid(obj)
+    except Exception:
+        return False
+
+
+def _source(obj):
+    source = getattr(obj, "Source", None)
+    if source is None or not bodies.alive(source):
+        raise MeshError("Its body is gone (deleted?): edit the step and pick a body.")
+    return source
+
+
+def skin_mesh(obj):
+    """The body the step fills, as triangles in the design, at the step's refinement."""
+    from . import export, mesh
+
+    source = _source(obj)
+    if mesh.is_mesh(source):
+        return mesh.global_mesh(source)
+    shape = bodies.global_shape(source, copy=False)
+    if shape.isNull() or not shape.Solids:
+        raise MeshError("%s has no solid to put a lattice in." % source.Label)
+    level = "Low" if is_draft(obj) else obj.Refinement
+    return mesh.tessellate_shape(shape, *export.REFINEMENT[level])[0]
+
+
+def source_stamp(obj):
+    """What the bodies it reads are now: the same again, the same lattice."""
+    read = [obj.Source]
+    for prop in ("StartFaces", "EndFaces"):
+        read += [o for o, _subs in getattr(obj, prop) or []]
+    return tuple(_stamp(o) for o in read)
+
+
+def _stamp(source):
+    from . import mesh
+
+    if source is None:
+        return None
+    if mesh.is_mesh(source):
+        return source.Name, mesh.mesh_stamp(source), tuple(mesh.global_placement(source).toMatrix().A)
+    shape = source.Shape
+    if shape.isNull():
+        return source.Name, None
+    return source.Name, shape.hashCode(), tuple(source.getGlobalPlacement().toMatrix().A)
+
+
+# ------------------------------------------------------------------ the lattice
+def cell_size(obj):
+    if obj.CellSizing == SIZINGS[0]:
+        return (float(obj.CellSize),) * 3
+    return tuple(float(getattr(obj, "CellSize" + axis)) for axis in "XYZ")
+
+
+def pattern_of(obj):
+    """The cells in the component's coordinates: a corner of one at its origin, unless moved."""
+    import numpy as np
+
+    return core.Pattern(
+        obj.CellShape,
+        cell_size(obj),
+        [float(getattr(obj, "Move" + axis)) for axis in "XYZ"],
+        turned(*(float(getattr(obj, "Turn" + axis)) for axis in "XYZ")) if any(
+            float(getattr(obj, "Turn" + axis)) for axis in "XYZ") else np.eye(3),
+    )
+
+
+def turned(x, y, z):
+    """Turned about X, then about Y, then about Z (degrees), as a 3 x 3 rotation."""
+    import numpy as np
+
+    out = np.eye(3)
+    for axis, angle in enumerate((x, y, z)):
+        i, j = (axis + 1) % 3, (axis + 2) % 3
+        c, s = math.cos(math.radians(angle)), math.sin(math.radians(angle))
+        m = np.eye(3)
+        m[i, i], m[i, j], m[j, i], m[j, j] = c, -s, s, c
+        out = m @ out
+    return out
+
+
+def by_thickness(obj):
+    return obj.DensityBy == "Thickness"
+
+
+def values_of(obj):
+    """(first, last) density: parts of 1, or mm."""
+    if by_thickness(obj):
+        return float(obj.Thickness), float(obj.EndThickness)
+    return float(obj.Solidity) / 100.0, float(obj.EndSolidity) / 100.0
+
+
+def density_of(obj, points, faces, inverse=None):
+    """The density (lattice_core.Even and the others) in the component's coordinates, for a body of
+    these points and faces there. `inverse`: from the design to the component."""
+    first, last = values_of(obj)
+    if obj.Grading == EVEN or first == last:
+        return core.Even(first)
+    lo, hi, skin = points.min(axis=0), points.max(axis=0), float(obj.Skin)
+    if obj.Grading == ALONG:
+        axis = DIRECTIONS.index(obj.GradeDirection)
+        return core.Along(first, last, [float(axis == i) for i in range(3)],
+                          float(lo[axis]) + skin, float(hi[axis]) - skin)
+    if obj.Grading == INWARD:
+        return core.by_depth(points, faces, first, last, float(obj.GradeLength), skin)
+    ends = []
+    for prop, where in (("StartFaces", "starts"), ("EndFaces", "ends")):
+        found = face_triangles(getattr(obj, prop), inverse)
+        if found is None:
+            raise MeshError("Pick the faces where the change of density %s (their faces are gone, or "
+                            "none was picked)." % where)
+        ends.append(found)
+    return core.between_faces(ends[0], ends[1], first, last, lo, hi)
+
+
+def face_triangles(links, inverse=None):
+    """(points, faces) of linked faces, in the component's coordinates; None: there are none."""
+    import numpy as np
+    import Part
+
+    points, faces, count = [], [], 0
+    for obj, subs in links or []:
+        for sub in [subs] if isinstance(subs, str) else subs:
+            if not sub.split(".")[-1].startswith("Face"):
+                continue
+            try:
+                shape = Part.getShape(obj, sub, needSubElement=True)
+            except Exception:
+                return None
+            if shape is None or shape.isNull() or shape.ShapeType != "Face":
+                return None
+            p, f = shape.tessellate(0.05)
+            if inverse is not None:
+                p = [inverse.multVec(q) for q in p]
+            points.append(np.array([(q.x, q.y, q.z) for q in p]))
+            faces.append(np.array(f, dtype=np.int64) + count)
+            count += len(p)
+    if not count:
+        return None
+    return np.concatenate(points), np.concatenate(faces)
+
+
+def uses(obj, prop):
+    """Whether one of the step's numbers has a part in the lattice as it is asked now."""
+    graded, thick = obj.Grading != EVEN, by_thickness(obj)
+    if prop.startswith("CellSize"):
+        return (prop == "CellSize") == (obj.CellSizing == SIZINGS[0])
+    if prop.startswith(("Move", "Turn")):
+        return abs(float(getattr(obj, prop))) > 1e-12 or prop in dict(obj.ExpressionEngine)
+    return {
+        "Solidity": not thick, "Thickness": thick, "EndSolidity": graded and not thick,
+        "EndThickness": graded and thick, "GradeLength": obj.Grading == INWARD,
+    }.get(prop, True)
+
+
+def is_draft(obj):
+    return _key(obj) in DRAFTS
+
+
+def draft(obj, on):
+    """A dialog shows the step quickly, on a coarse grid, until OK."""
+    (DRAFTS.add if on else DRAFTS.discard)(_key(obj))
+
+
+def _key(obj):
+    return "%s/%s" % (obj.Document.Name, obj.Name)
+
+
+def refinement_of(obj):
+    return "Draft" if is_draft(obj) else obj.Refinement
+
+
+def estimate(obj, refinement=None):
+    """(triangles, seconds) the step comes to, about; None when it cannot be told."""
+    from . import mesh
+
+    try:
+        source = _source(obj)
+        if mesh.is_mesh(source):
+            volume, box = abs(source.Mesh.Volume), source.Mesh.BoundBox
+        else:
+            volume, box = source.Shape.Volume, source.Shape.BoundBox
+        first, last = values_of(obj)
+        low, high = (first, first) if obj.Grading == EVEN else sorted((first, last))
+        points, triangles = core.estimate(
+            pattern_of(obj), refinement or refinement_of(obj), low, high, by_thickness(obj),
+            float(obj.Skin), volume, (box.XLength, box.YLength, box.ZLength))
+        return triangles, 0.5 + SECONDS_A_POINT * points + SECONDS_A_TRIANGLE * triangles
+    except Exception:
+        return None
+
+
+SECONDS_A_POINT = 0.5e-6  # (measured 2026-12-23: 3.7 million points and 4.7 million triangles in 10 s)
+SECONDS_A_TRIANGLE = 1.5e-6
+
+
+def seconds(obj):
+    """About how long the step takes to work out (mesh.compute shows the progress from a second on)."""
+    found = estimate(obj)
+    return found[1] if found else None
+
+
+def compute(obj):
+    """(mesh in the design, None, what to say) of a step: called by mesh._compute."""
+    from . import mesh
+
+    skin = skin_mesh(obj)
+    if bodies.is_suppressed(obj) or mesh.held(obj):
+        return skin, None, ""
+    from . import mesh_fast_core
+
+    container = mesh.container_placement(obj)
+    moved = not container.isIdentity()
+    if moved:
+        skin = skin.copy()
+        skin.transform(container.inverse().toMatrix())
+    points, faces = mesh._arrays(skin)
+    found = mesh_fast_core.check(points, faces)
+    if not found["closed"]:
+        raise MeshError("The body is not closed (%s), so it has no inside to fill. MESH > Repair can "
+                        "close a mesh body." % (mesh_fast_core.note(found) or "it has gaps"))
+    if found["inside_out"]:
+        raise MeshError("The body's faces point inward: MESH > Reverse Normal, or Repair, first.")
+    whole = abs(core._volume(points, faces))
+    pattern = pattern_of(obj)
+    density = density_of(obj, points, faces, container.inverse() if moved else None)
+    thickness, wall, refinement = by_thickness(obj), float(obj.Skin), refinement_of(obj)
+
+    def work(report):  # (plain numbers only: it may run beside the window)
+        return core.make(points, faces, pattern, density, wall, refinement, thickness, report)
+
+    try:
+        points, faces, facts = mesh.aside(work)
+    except LatticeError as exc:
+        raise MeshError(str(exc))
+    result = mesh.from_topology(points, faces)
+    if result.CountFacets != len(faces):
+        raise MeshError("The lattice's triangles could not all be kept: try another refinement.")
+    if moved:
+        result.transform(container.toMatrix())
+    facts["volume"], facts["whole"] = whole - facts["empty"], whole
+    facts["triangles"] = len(faces)
+    mesh._cache(obj)["lattice"] = facts
+    return result, None, words(facts, draft=refinement == "Draft")
+
+
+def words(facts, draft=False):
+    """The line under the dialog's options, and what the step keeps about itself."""
+    if draft:
+        return "a quick look, coarser than the result"
+    return "%s triangles, %.1f %% of the inside filled, %.0f %% of the solid body's volume" % (
+        format(facts["triangles"], ","), 100.0 * facts["share"], 100.0 * facts["volume"] / facts["whole"]
+    )
+
+
+def facts_of(obj):
+    """What the last computing of the step came to (None: not computed since the design was opened)."""
+    from . import mesh
+
+    return mesh._cache(obj).get("lattice")
+
+
+def check_values(shape, size, density_by, solidity, thickness, skin):
+    """What is wrong with the values, in words ('': nothing)."""
+    if shape not in core.SHAPES:
+        return "There is no cell shape %s." % shape
+    if not all(math.isfinite(s) and s > 0 for s in size):
+        return "The cell size must be more than 0."
+    if density_by == "Thickness":
+        if not thickness > 0:
+            return "The thickness must be more than 0."
+    elif not 0 < solidity < 100:
+        return "The solidity must be more than 0 % and less than 100 %."
+    if not skin > 0:
+        return "The skin must be more than 0."
+    return ""
