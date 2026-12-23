@@ -73,6 +73,12 @@ def set_current(dialog):
             dialog._last_id_at_open = components.last_id(dialog.doc)
         except Exception:
             pass
+        try:  # (bodies that are on only to draw a sketch of them: Panel._close)
+            from . import body_visibility
+
+            dialog._solids_off_at_open = body_visibility.solids_off(dialog.doc)
+        except Exception:
+            pass
         try:  # Fusion: starting a command stops the timeline's playback
             from . import timeline_ui
 
@@ -2952,6 +2958,14 @@ class Panel:
             commands.leave_edit()
         except Exception as exc:
             warn("could not finish editing: %s" % exc)
+        # A cancelled command shows the solid it worked on again (FreeCAD hides the step before a preview): not that of
+        # a body whose eye was off when the command started (some do so right after this: once more then)
+        off = getattr(self, "_solids_off_at_open", None)
+        if off:
+            from . import body_visibility
+
+            body_visibility.keep_off(self.doc, off)
+            QtCore.QTimer.singleShot(0, lambda doc=self.doc: body_visibility.keep_off(doc, off))
 
     def cleanup(self):
         """Remove draggers/observers (override, call super)."""

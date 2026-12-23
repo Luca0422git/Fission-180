@@ -75,6 +75,34 @@ def body_shown(body):
     return tip is None or _on(tip)
 
 
+def solid_off(body):
+    """True for a body that is on only to draw a sketch of it, its eye off. (A dialog that takes it up unasked must
+    not draw it with makeTemporaryVisible: it would lie over the parts one wants to click.)"""
+    return is_body(body) and _on(body) and not body_shown(body)
+
+
+_shown_since = set()  # bodies shown by their eye since solids_off was asked (while a dialog was open)
+
+
+def solids_off(doc):
+    """{body's name: its Tip's name} of the bodies that solid_off is true for."""
+    _shown_since.clear()
+    return {o.Name: o.Tip.Name for o in doc.findObjects("PartDesign::Body") if o.Tip is not None and solid_off(o)}
+
+
+def keep_off(doc, off):
+    """What solids_off gave, off again: a body with a new Tip is left (something was made on it)."""
+    try:
+        for name, tip in off.items():
+            if name in _shown_since:
+                continue
+            body = doc.getObject(name)
+            if body is not None and body.Tip is not None and body.Tip.Name == tip and shown_sketches(body):
+                _set(body.Tip, False)
+    except Exception:
+        pass  # (the design was closed meanwhile)
+
+
 def drawn(obj):
     """True when `obj`'s solid is on the screen: a body by its solid (body_shown; a body on
     only to draw a sketch of it is hidden), anything else by its own eye."""
@@ -87,6 +115,7 @@ def show_body(body, visible):
     """The body's eye. Hiding keeps the body on (its solid off) while a sketch of it shows."""
     tip = _tip(body)
     if visible:
+        _shown_since.add(body.Name)
         _set(body, True)
         if tip is not None:
             _set(tip, True)
