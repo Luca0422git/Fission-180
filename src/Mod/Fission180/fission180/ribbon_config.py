@@ -2930,13 +2930,13 @@ ELEC_PCB_QUICK = group(
     "QUICK ROUTE",
     ["Autorouter"],
     [
-        item("QuickRoute Airwire", None),
-        item("QuickRoute Signal", None),
+        item("QuickRoute Airwire", "Fission180_ElecPcbQuickWire", "elec_quick_wire"),
+        item("QuickRoute Signal", "Fission180_ElecPcbQuickNet", "elec_quick_net"),
         item("QuickRoute Multiple", None),
         item("QuickRoute Guided", None),
         item("QuickRoute Smooth", None),
         SEP,
-        item("Autorouter", None, "elec_autorouter"),
+        item("Autorouter", "Fission180_ElecPcbAuto", "elec_autorouter"),
     ],
 )
 ELEC_PCB_UNROUTE = group(
