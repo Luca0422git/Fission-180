@@ -1,5 +1,7 @@
 # Shape Optimization: take away what a part does not need
 
+**Not available yet**: the study is still greyed out in Fission 180 while the parts it makes are checked for strength.
+
 You say where a part is held, what pushes on it and how light it should get. Fission 180 works out where material is really
 needed, takes the rest away and gives you a smooth, closed body to print or go on with. Every new part is then checked with an
 ordinary Static Stress study, and you see the numbers beside those of the part you started from.
@@ -29,6 +31,8 @@ Faces that are held or loaded stay by themselves. For everything else (the wall 
 ## Green or red
 
 - **Green**: the check says the new part reaches the safety factor you wanted (2 at first).
+- **Just enough** is checked twice, the second time with a finer mesh, and the lower number counts. So a part that seems to pass
+  may still turn out red.
 - **Red**: it does not. The card then offers a heavier part, for example "Try again with 45 % of the weight": one click.
 - If the part you started from is already too weak, taking material away cannot help. It says that too.
 - **Do not rely on it yet**: the check and the estimate the shape was worked out by are far apart. Something is wrong with the

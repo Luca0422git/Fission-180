@@ -92,6 +92,7 @@ class Verdict(unittest.TestCase):
         self.assertNotIn("fillet", said)
         sharp = score.disagree(corner, {"safety": 4.19, "movement": 0.0554}, True)
         self.assertIn("sharp inside corner of the original (at 20, 11, 20): the number there depends on the mesh. A fillet", sharp)
+        self.assertEqual(score.disagree({"safety": 15.0, "movement": 1}, {"safety": 60.0, "movement": 1}), "")
         self.assertIn("stronger", score.disagree({"safety": 9, "movement": 1}, {"safety": 3, "movement": 1}))
         self.assertEqual(score.finer(score.options({"detail": "coarse"})), "medium")
         self.assertIsNone(score.finer(score.options({"detail": "fine"})))
@@ -101,6 +102,19 @@ class Verdict(unittest.TestCase):
         self.assertIn("only 0.93 mm (at 53.6, 19.5, 31.2)", score.too_thin(0.932, (53.615, 19.534, 31.203), 5.0))
         self.assertEqual(score.too_thin(4.0, (0, 0, 0), 5.0), "")
         self.assertEqual(score.too_thin(None, (0, 0, 0), 5.0), "")
+
+    def test_a_narrow_pass_is_checked_again(self):
+        first = {"safety": 2.0015, "movement": 0.0517, "notes": ["a"], "element": 0.0}
+        self.assertTrue(score.near_limit(first, 2.0))
+        self.assertFalse(score.near_limit(dict(first, safety=1.9), 2.0))  # (too weak already)
+        self.assertFalse(score.near_limit(dict(first, safety=2.6), 2.0))
+        self.assertTrue(score.near_limit(dict(first, safety=2.6), 2.0, 0.052))
+        self.assertFalse(score.near_limit(None, 2.0))
+        both = score.lower_of(first, {"safety": 1.804, "movement": 0.0515, "notes": ["b"], "element": 2.5})
+        self.assertEqual((both["safety"], both["movement"], both["element"]), (1.804, 0.0517, 2.5))
+        self.assertIn("2, and 1.8 with a finer mesh", both["notes"][0])
+        self.assertEqual(score.verdict(both, 2.0)[0], score.WEAK)
+        self.assertEqual(score.lower_of(first, dict(first, safety=2.3))["safety"], 2.0015)
 
     def test_advice(self):
         self.assertEqual(score.advice(0.3, {"safety": 1.5}, {"safety": 5}, 2)["percent"], 45)
@@ -191,9 +205,30 @@ class Tools(unittest.TestCase):
             self.assertIn(key, tools.SHORT)
         self.assertIn(tools.KIND, [row[0] for row in simulation_core.STUDY_TYPES])
 
+    def test_claude_is_offered_it_when_people_are(self):
+        import os
+
+        from fission180 import simulation_core
+        from fission180.ai import catalog
+        from fission180.ai.catalog import shape_tools as tools
+
+        if os.environ.get("FISSION180_TRY_SHAPE"):
+            self.skipTest("switched on for its own checks")
+        on = simulation_core.study_type_available(tools.KIND)
+        self.assertEqual(tools.READY, on)
+        for name in ("preserve_region", "create_optimized_body"):
+            self.assertEqual(name in [t["name"] for t in catalog.TOOLS], on, name)
+        self.assertEqual([t["name"] for t in catalog.TOOLS if tools.KIND in str(t)] != [], on)
+
     def test_a_wrong_criterion_is_refused(self):
         from fission180.ai import catalog
+        from fission180.ai.catalog import shape_tools
 
+        problems = []
+        shape_tools.check_shape({"shape": {"percent": 400}}, problems)
+        self.assertTrue(problems)
+        if not shape_tools.READY:
+            self.skipTest("study_settings has no shape while the study is grey")
         self.assertEqual(catalog.validate("study_settings", {"shape": {"percent": 35, "mirror": ["y"], "cube": 2.5}}), [])
         for wrong in ({"percent": 400}, {"weight": 3}, {"make": "cast"}, {"mirror": ["up"]}, {"safety": "high"}):
             self.assertTrue(catalog.validate("study_settings", {"shape": wrong}), wrong)
