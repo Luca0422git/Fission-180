@@ -88,5 +88,5 @@ in them. 4 cores and 15 GB for all: tests with `nice`, one FreeCAD at a time per
 Python for unit tests: `python3 -m pytest -p no:cacheprovider`; FreeCAD's own Python 3.11 (`.fission180-cache/freecad/squashfs-root/usr/bin/python`)
 must run the code too. The cache folder is the main checkout's, `/home/user/Fission-180/.fission180-cache`: pass `--freecad
 /home/user/Fission-180/.fission180-cache/freecad` to `run_tests.sh`, and never write into it.
-KiCad for checks: `FISSION180_KICAD_DIR=/tmp/claude-0/s/745143929420/scratchpad/kc9.0.9` (10.0.9 beside it).
+KiCad for checks: `FISSION180_KICAD_DIR=/tmp/claude-0/s/745143929420/scratchpad/kicad-clean` with `tools/fission180/ecad/kicad_run.py` (9 and 10).
 Not yours: `MEMORY.md`, `CHANGELOG.md`, `VERSION`, `CLAUDE.md`, `fixtures/look_baseline/`.
