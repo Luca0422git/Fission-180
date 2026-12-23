@@ -19,13 +19,44 @@ Check an electronics design: erc (the schematic: open pins, inputs nothing drive
 
 ## Answer
 
-A plain sentence. The example below shows a real one.
+A plain sentence, then JSON with: `drc`, `findings`, `more`, `what_helps`. The example below shows a real one.
 
 ## Errors
 
 - Without an open design: `No design is open: call new_design or open_design first (or create_sketch, which starts a new design).`
 - Arguments of the wrong type, out of their limits or not in the table are refused the same way, each problem in a sentence ("radius must be a number above 0").
 - When it cannot be done the answer says why in a sentence (isError true) and nothing changes.
+
+## Example 1: a board nobody has routed yet: what is open, and what helps
+
+Starting from this design (made by these calls):
+
+```json
+[
+  {"tool": "new_design", "args": {"name": "Example"}},
+  {"tool": "electronics_design", "args": {"action": "new", "name": "Lamp"}},
+  {"tool": "electronics_schematic", "args": {"ops": [{"do": "place", "part": "Pin header 1x02", "ref": "J1", "nets": {"1": "+5V", "2": "GND"}}, {"do": "place", "part": "Resistor 0805", "ref": "R1", "value": "330", "nets": {"1": "+5V", "2": "LED_A"}}, {"do": "place", "part": "LED 0805", "ref": "D1", "nets": {"A": "LED_A", "K": "GND"}}]}}
+]
+```
+
+The call:
+
+```json
+{"tool": "electronics_check", "args": {"which": "drc", "limit": 3}}
+```
+
+The answer:
+
+```text
+4 errors, 0 warnings.
+{"drc":{"errors":4,"warnings":0},
+"findings":[
+{"check":"drc","rule":"invalid_outline","is":"error","text":"The board has no edge: nothing is drawn on the layer Edge.Cuts.","at":[0,0],"layer":"Edge.Cuts"},
+{"check":"drc","rule":"unconnected_items","is":"error","text":"GND is not connected yet: pad 1 of D1 (GND) to pad 2 of J1 (GND).","at":[-14.835,-1]},
+{"check":"drc","rule":"unconnected_items","is":"error","text":"/LED_A is not connected yet: pad 2 of D1 (/LED_A) to pad 2 of R1 (/LED_A).","at":[-12.965,-1]}],
+"more":1,
+"what_helps":{"invalid_outline":"The board's outline has to be one closed line: draw it anew, or close the gap.","unconnected_items":"Route a track between the two, or pour copper of this net over both."}}
+```
 
 ## More argument examples
 

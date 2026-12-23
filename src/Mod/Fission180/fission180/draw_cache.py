@@ -19,7 +19,7 @@ phone (their OpenGL keeps such lists in the processor's memory).
 
 import FreeCAD as App
 
-from . import warn
+from . import doc_epoch, warn
 
 MOST = 400000  # triangles: a bigger body is not kept twice over in the card's memory
 _STATE = {"on": False, "observer": None, "pending": {}, "armed": False}
@@ -147,6 +147,8 @@ def _arm():
 
 
 def _run():
+    if doc_epoch.held(_run):
+        return
     _STATE["armed"] = False
     pending, _STATE["pending"] = _STATE["pending"], {}
     for name, objects in pending.items():

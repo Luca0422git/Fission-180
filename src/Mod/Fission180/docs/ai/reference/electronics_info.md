@@ -19,13 +19,64 @@ Read an electronics design: its parts, nets, sheets, the board's size and layers
 
 ## Answer
 
-A plain sentence. The example below shows a real one.
+A plain sentence, then JSON with: `name`, `parts`, `nets`, `sheets`, `open_pins`, `board`, `not_routed`, `pins`, `routing`. The example below shows a real one.
 
 ## Errors
 
 - Without an open design: `No design is open: call new_design or open_design first (or create_sketch, which starts a new design).`
 - Arguments of the wrong type, out of their limits or not in the table are refused the same way, each problem in a sentence ("radius must be a number above 0").
 - When it cannot be done the answer says why in a sentence (isError true) and nothing changes.
+
+## Example 1: the summary
+
+Starting from this design (made by these calls):
+
+```json
+[
+  {"tool": "new_design", "args": {"name": "Example"}},
+  {"tool": "electronics_design", "args": {"action": "new", "name": "Lamp"}},
+  {"tool": "electronics_schematic", "args": {"ops": [{"do": "place", "part": "Pin header 1x02", "ref": "J1", "nets": {"1": "+5V", "2": "GND"}}, {"do": "place", "part": "Resistor 0805", "ref": "R1", "value": "330", "nets": {"1": "+5V", "2": "LED_A"}}, {"do": "place", "part": "LED 0805", "ref": "D1", "nets": {"A": "LED_A", "K": "GND"}}]}},
+  {"tool": "electronics_board", "args": {"ops": [{"do": "outline", "size": [30, 20], "radius": 2}, {"do": "arrange"}, {"do": "pour", "net": "GND", "layers": ["B.Cu"]}, {"do": "autoroute"}]}}
+]
+```
+
+The call:
+
+```json
+{"tool": "electronics_info", "args": {}}
+```
+
+The answer:
+
+```text
+{"name":"Lamp","parts":3,"nets":3,"sheets":1,"open_pins":[],"board":{"outline":{"size":[30,20],"lower_left":[0,0]},"layers":["F.Cu","B.Cu"],"parts":3,"tracks":5,"vias":1,"pours":1},"not_routed":[]}
+```
+
+## Example 2: the pins of a part and the copper of a net
+
+Starting from this design (made by these calls):
+
+```json
+[
+  {"tool": "new_design", "args": {"name": "Example"}},
+  {"tool": "electronics_design", "args": {"action": "new", "name": "Lamp"}},
+  {"tool": "electronics_schematic", "args": {"ops": [{"do": "place", "part": "Pin header 1x02", "ref": "J1", "nets": {"1": "+5V", "2": "GND"}}, {"do": "place", "part": "Resistor 0805", "ref": "R1", "value": "330", "nets": {"1": "+5V", "2": "LED_A"}}, {"do": "place", "part": "LED 0805", "ref": "D1", "nets": {"A": "LED_A", "K": "GND"}}]}},
+  {"tool": "electronics_board", "args": {"ops": [{"do": "outline", "size": [30, 20], "radius": 2}, {"do": "arrange"}, {"do": "pour", "net": "GND", "layers": ["B.Cu"]}, {"do": "autoroute"}]}}
+]
+```
+
+The call:
+
+```json
+{"tool": "electronics_info", "args": {"show": ["pins", "routing"], "refs": ["R1"], "nets": ["LED_A"]}}
+```
+
+The answer:
+
+```text
+{"pins":{"R1":[{"pin":"1","kind":"passive","net":"+5V","pad_at":[17,17.435]},{"pin":"2","kind":"passive","net":"LED_A","pad_at":[17,15.565]}]},
+"routing":{"track":"[layer, width, x1, y1, x2, y2]","via":"[x, y, diameter, drill]","nets":{"LED_A":{"tracks":[["F.Cu",0.25,19.5,15.565,17,15.565]],"vias":[]}},"not_routed":[]}}
+```
 
 ## More argument examples
 
