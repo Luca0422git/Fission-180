@@ -46,7 +46,12 @@ SESSION = [
     {
         "tool": "lattice",
         "args": {"lattice": "Light cube", "cell_shape": "gyroid", "solidity": 25, "refinement": "low"},
-        "contains": ["(asked: 25 %)", "closed (watertight)"],
+        "contains": ["(asked: 25 %)", "closed (watertight)", "2 separate empty spaces, closed all round"],
+    },
+    {
+        "tool": "lattice",
+        "args": {"lattice": "Light cube", "blend": 0.6, "drain": {"diameter": 2.5}, "refinement": "low"},
+        "contains": ["(asked: 25 %)", "closed (watertight)", "2 separate empty spaces, 2 drain holes of 2.5 mm"],
     },
     {
         "tool": "lattice",

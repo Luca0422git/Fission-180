@@ -263,5 +263,35 @@ class Check(unittest.TestCase):
         self.assertFalse(core.labels(10000, mixed + 1, mixed).any())
 
 
+class BlockByBlock(unittest.TestCase):
+    """What is worked out in blocks is what working it out in one go gives, to the last digit."""
+
+    def test_parts(self):
+        whole = core.BLOCK
+        self.addCleanup(setattr, core, "BLOCK", whole)
+        for seed in range(60):
+            r = np.random.RandomState(seed)
+            core.BLOCK = int(r.choice([40, 200, whole]))
+            count, many, near = r.randint(3, 1500), r.randint(1, 2000), r.choice([3, 20, 1500])
+            first = np.sort(r.randint(0, count, many)) if seed % 3 else r.randint(0, count, many)
+            f = np.stack([first] + [first + r.randint(-near, near + 1, many) for _ in "bc"], axis=1)
+            f = np.clip(f, 0, count - 1)
+            lab = core.labels(count, np.concatenate((f[:, 0], f[:, 1])), np.concatenate((f[:, 1], f[:, 2])))
+            names, of = np.unique(lab[f[:, 0]], return_inverse=True)
+            got, parts = core.parts(count, f)
+            self.assertEqual(parts, len(names))
+            self.assertTrue(np.array_equal(got, of.reshape(-1)), seed)
+        self.assertEqual(core.parts(5, np.zeros((0, 3), dtype=int))[1], 0)
+
+    def test_six_volumes(self):
+        r = np.random.RandomState(1)
+        points = r.normal(size=(9000, 3)).astype(np.float32) * 30
+        faces = r.randint(0, 9000, (20001, 3)).astype(np.int32)
+        middle = points.mean(axis=0)
+        a, b, c = (points[faces[:, k]].astype(float) - middle for k in range(3))
+        self.assertTrue(np.array_equal(
+            core.six_volumes(points, faces, middle), np.einsum("ij,ij->i", a, np.cross(b, c))))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -17786,7 +17786,7 @@
   },
   "note": "a gyroid fills 30 % of the plate's inside, under a skin of 1 mm",
   "answer": {
-   "text": "Done: AI: Lattice in Body. The mesh body Light plate (id 'VolumetricLattice'): 232,736 triangles, 60 x 40 x 10 mm, closed (watertight), 11665.3 mm3. 30.1 % of its inside is filled (asked: 30 %); it weighs 48.6 % of a solid body. Walls 0.48 mm thick. The skin is closed all round: loose powder or resin stays inside (open_faces lets it out); for filament printing that is no matter. Body1 is used up by it (hidden; undo brings it back). It is a mesh body: export or print_part writes it, mesh_modify changes it; fillet, hole and the other solid tools cannot. No solid body yet.\nTook about 3 s.",
+   "text": "Done: AI: Lattice in Body. The mesh body Light plate (id 'VolumetricLattice'): 232,736 triangles, 60 x 40 x 10 mm, closed (watertight), 11665.3 mm3. 30.1 % of its inside is filled (asked: 30 %); it weighs 48.6 % of a solid body. Walls 0.48 mm thick. 2 separate empty spaces, closed all round. Loose powder or resin stays inside a closed space (drain or open_faces lets it out); for filament printing that is no matter. Body1 is used up by it (hidden; undo brings it back). It is a mesh body: export or print_part writes it, mesh_modify changes it; fillet, hole and the other solid tools cannot. No solid body yet.\nTook about 1 s.",
    "is_error": false
   }
  },

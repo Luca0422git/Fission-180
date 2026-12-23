@@ -69,12 +69,17 @@ The silent ones, worst first (each was a wrong part without a word):
     100 mm off, and the timeline said all was well.
 18. **A mirrored hole.** Bevel the rim of the mirrored one, suppress the Mirror: the bevel went to the *first* hole
     without a word, and stayed there when the Mirror was switched on again. Now it goes off and comes back with the Mirror.
+19. **Suppress a Split Body**: a Move, a Press Pull or a construction plane behind it went to another face and stayed there
+    after Unsuppress.
+20. **A slot put in right before a bevel**: only one of the two pieces of the edge was bevelled afterwards.
 
 And the loud ones (a step was red or switched off although its face was there):
 
 - Sketches, bevels, planes and holes on: a shelled floor, a copy made by a pattern, a face whose rim was
   bevelled, a cover made in place, a body from another design (Derive, Insert linked), an extruded
   face. Construction planes standing on a face were not looked after at all.
+- **A Fillet or Chamfer with several sets** went red as a whole when one of its edges was cut off. It goes on with the
+  others now, says which one is gone, and has it back, in its own set, when the edge is back.
 - More than six steps in a row that keep no names (Press Pull, Delete Face, Move, Scale...): the seventh was
   switched off.
 - **Imported bodies (STEP)**: a fillet, sketch, hole, Press Pull, shell or joint on one keeps its place when a
@@ -113,6 +118,8 @@ All of these say so in words; none is silent.
   I decided against a guess: half of the guesses would be wrong ones.
 - **A pattern of several steps, one of which failed**, goes red as a whole. Fusion does the same for a
   pattern of features; it could keep the good ones.
+- **A Variable or Asymmetric fillet set that loses one of several edges** is red as a whole and says so: its radii are
+  counted from its first edge on, so leaving one out would move them.
 - **Faces of a form (sculpt) body** are found again by their place and size only, not by the patch of the cage
   they come from. Enough for the sizes and edits tried here; not for a form that is remodelled.
 - **An imported STEP file cannot be swapped for a newer one.** Fission 180 has no such command (Derive + Update and
@@ -142,6 +149,8 @@ All of these say so in words; none is silent.
 - **A pattern of a step that failed is red too**, instead of going on with copies of something that is not
   there any more.
 - **Deleting a Split Body or a Move with Create Copy** takes the bodies it made in the same undo step.
+- **Two other tracks had repaired some of the same places** (steps switched off by hand and by a configuration). I
+  joined the three versions: where two repairs did the same, one is left; their checks and mine all run on the result.
 - **No new library, no new command, no change to FreeCAD's own files.** Old designs open as before; their steps
   learn their faces the first time they are computed.
 - **The long search is not run on GitHub** (it takes over an hour). GitHub runs a part of it, under three

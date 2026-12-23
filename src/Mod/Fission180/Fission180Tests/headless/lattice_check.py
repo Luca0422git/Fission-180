@@ -21,6 +21,7 @@ import Part
 from fission180 import bodies, components, export, lattice, mesh, parameters
 from Fission180Tests.headless import print_files_check as files
 from Fission180Tests.headless.crossings import crossing
+from Fission180Tests.headless.flood import closed_spaces
 
 _count = [0]
 _HOST = []
@@ -206,6 +207,38 @@ def check_follow():
     finally:
         App.closeDocument(doc.Name)
         shutil.rmtree(folder, ignore_errors=True)
+
+
+def check_moved():
+    """Faces picked in a component that does not stand at the design's origin (Part.getShape leaves that out)."""
+    made = []
+    for where in (App.Placement(), App.Placement(V(500, 20, -3), App.Rotation(V(1, 2, 3), 40))):
+        doc = App.newDocument("Moved")
+        try:
+            part = doc.addObject("App::Part", "Component")
+            body = solid(doc, Part.makeBox(24, 20, 16), part=part)
+            part.Placement = where
+            doc.recompute()
+            side = {tuple(round(v) for v in f.CenterOfMass): "Face%d" % (n + 1)
+                    for n, f in enumerate(Part.makeBox(24, 20, 16).Faces)}
+            low, high, right = side[12, 10, 0], side[12, 10, 16], side[24, 10, 8]
+            found = []
+            step = fill(doc, body, SkinOn=lattice.OPEN, OpenFaces=[(body, [right])])
+            found.append((mesh.problem(step), step.Mesh.CountFacets, volume(step)))
+            step.SkinOn, step.Drain, step.DrainFaces = "All Faces", True, [(body, [right])]
+            doc.recompute()
+            found.append((mesh.problem(step), lattice.facts_of(step)["holes"], volume(step)))
+            step.Drain, step.Grading, step.EndSolidity = False, lattice.FACES, 50.0
+            step.StartFaces, step.EndFaces = [(body, [low])], [(body, [high])]
+            doc.recompute()
+            found.append((mesh.problem(step), step.Mesh.CountFacets, volume(step)))
+            made.append(found)
+        finally:
+            App.closeDocument(doc.Name)
+    for what, here, there in zip(("an open face", "drain holes in a face", "denser from face to face"), *made):
+        _print(not here[0] and not there[0] and here[1] and abs(here[1] - there[1]) <= 0.01 * here[1]
+               and abs(here[2] - there[2]) < 1e-3 * here[2],
+               "%s in a component moved and turned, the same as at the origin: %s, %s" % (what, here, there))
 
 
 def check_places():
@@ -654,6 +687,18 @@ def check_ai():
         _print(not ok and "no closed hollow" in text and step.Fill == lattice.WHOLE, text)
         ok, text = call("lattice", body="Nobody")
         _print(not ok, text)
+        # a blend and drain holes; a word where they have no place
+        ok, text = call("lattice", lattice=step.Name, blend=0.8, drain={})
+        _print(ok and step.Blend == 0.8 and step.Drain and step.DrainDiameter == 3 and shut(step) == 0
+               and "2 separate empty spaces, 2 drain holes of 3 mm" in text and "stays inside" not in text, text)
+        ok, text = call("lattice", lattice=step.Name, drain={"diameter": 2, "faces": {"normal": [1, 0, 0], "count": 1},
+                                                            "at": [24, 5, 8]})
+        _print(ok and shut(step) == 0 and len(step.DrainFaces) == 1 and (step.DrainNear[0] - V(24, 5, 8)).Length < 1e-9,
+               text)
+        ok, text = call("lattice", lattice=step.Name, drain={"diameter": 0}, blend=0)
+        _print(ok and not step.Drain and step.Blend == 0 and "drain or open_faces lets it out" in text, text)
+        ok, text = call("lattice", lattice=step.Name, skin=0, drain={})
+        _print(not ok and "without a skin the lattice is open" in text, text)
         # the name it shares with the solid it was made of means the lattice, which is in the design
         ok, text = call("lattice", lattice=step.Name, name="Handle", solidity=30)
         folder = tempfile.mkdtemp()
@@ -698,12 +743,17 @@ def check_inches():
     try:
         design_units.set_units(doc, 3)
         start = design_units.start_values(lattice.DEFAULTS, lattice.LENGTHS, doc)
-        shown = [start[key] / 25.4 for key in ("CellSize", "Skin", "Thickness")]
+        shown = [start[key] / 25.4 for key in ("CellSize", "Skin", "Thickness", "DrainDiameter")]
         _print(all(abs(v * 100 - round(v * 100)) < 1e-6 or abs(v * 64 - round(v * 64)) < 1e-6 for v in shown),
                "a new lattice starts with %s in" % ", ".join("%g" % v for v in shown))
         one = fill(doc, solid(doc, Part.makeBox(25.4, 25.4, 25.4), "One"), CellSize=6.35, Skin=1.27)
         text = lattice.words(lattice.facts_of(one), False, doc)
         _print("in thick" in text and "mm" not in text, text)
+        one.Blend, one.Drain, one.DrainDiameter = 0.635, True, 3.175
+        doc.recompute()
+        text = lattice.words(lattice.facts_of(one), False, doc)
+        _print(clean(one) and "2 drain holes of 0.125 in" in text and "mm" not in text, text)
+        one.Blend, one.Drain = 0.0, False
         preview.set_formula(one, "CellSize", "0.5 in")
         doc.recompute()
         _print(abs(one.CellSize.Value - 12.7) < 1e-9 and clean(one), "a cell of 0.5 in is 12.7 mm")
@@ -801,6 +851,259 @@ def check_after():
         App.closeDocument(doc.Name)
 
 
+def fillet(rod, r):
+    """What a corner rounded with r between a round rod (radius `rod`) and a flat wall holds (Pappus)."""
+    corner = r * r * (1 - math.pi / 4)
+    return 2 * math.pi * (rod + r * (10 - 3 * math.pi) / (12 - 3 * math.pi)) * corner
+
+
+def told_right(step, what):
+    """The count told before OK: from the quick look (or the last computing), and with nothing computed yet."""
+    count, told = step.Mesh.CountFacets, []
+    for known in (True, False):
+        if not known:
+            mesh._cache(step).pop("lattice", None)
+        told.append(lattice.estimate(step, step.Refinement)[0])
+    _print(all(count / 1.5 < t < 1.5 * count for t in told),
+           "%s: %d triangles; told before %d, and %d without a look" % (what, count, *told))
+
+
+def check_blend():
+    """Blend Distance. A cube of 34 mm with a skin of 1 mm has room for 4 x 4 x 4 cells of 8 mm: of the Cross 96
+    struts end square on the skin, so what the blend adds, and how thick a strut is just above the skin, are known
+    by hand."""
+    folder = tempfile.mkdtemp(prefix="fission180-lattice-")
+    doc = App.newDocument("Blend")
+    doc.UndoMode = 1
+    try:
+        cube = solid(doc, Part.makeBox(34, 34, 34), "Cube")
+        step = fill(doc, cube, CellShape="Cross", CellSize=8.0, DensityBy="Thickness", Thickness=2.0, Skin=1.0,
+                    Refinement="High")
+        sharp, names = volume(step), step.StepInfo
+        rim = 34**2 - 32**2
+        for r in (0.5, 1.0):
+            doc.openTransaction("Blend")
+            step.Blend = r
+            doc.recompute()
+            doc.commitTransaction()
+            # every point of the mesh in the corners: how far from the middle of the ball that rounds them
+            points = mesh._arrays(step.Mesh)[0]
+            aside = (points[:, :2] % 8.0) - 4.0
+            out, up = (aside**2).sum(axis=1) ** 0.5, points[:, 2] - 1.0
+            corner = (up > 1e-4) & (up < r) & (out < 1 + r)
+            far = ((out[corner] - 1 - r) ** 2 + (up[corner] - r) ** 2) ** 0.5
+            _print(clean(step) and corner.sum() > 16 * 50 and abs(far - r).max() < 0.03,
+                   "a blend of %g mm: %d points in 16 corners, %.3f to %.3f mm from the middle of the round" % (
+                       r, corner.sum(), far.min(), far.max()))
+        # (the struts alone, of the same mesh, are what is filled a little higher)
+        struts = filled(step.Mesh, (0, 0, 2.47)) - rim
+        got = sum(filled(step.Mesh, (0, 0, 1 + (k + 0.5) / 12)) - rim - struts for k in range(12)) / 12
+        by_hand = 16 * fillet(1.0, 1.0)
+        _print(0.97 * by_hand < got < 1.15 * by_hand,
+               "the 16 corners hold %.1f mm3, by hand %.1f (flat triangles in a hollow round: a little more)" % (
+                   got, by_hand))
+        doc.undo()
+        doc.undo()
+        _print(step.Blend.Value == 0 and abs(volume(step) - sharp) < 1e-9 and step.StepInfo == names,
+               "undone: the sharp corners again")
+        # the solidity asked for stays, the walls get thinner for it
+        for shape in ("Gyroid", "Octet"):
+            step.CellShape, step.DensityBy, step.Solidity, step.Refinement = shape, "Solidity", 30.0, "Low"
+            step.Blend = 0.0
+            doc.recompute()
+            before = lattice.facts_of(step)["sizes"][0]
+            step.Blend = 1.0
+            doc.recompute()
+            by_hand = 34**3 - 0.7 * 32**3
+            after = lattice.facts_of(step)["sizes"][0]
+            _print(clean(step) and abs(volume(step) - by_hand) < 0.01 * by_hand and after < before - 0.02,
+                   "%s of 30 %% with a blend: volume %.1f, by hand %.1f; %.2f mm thick for %.2f" % (
+                       shape, volume(step), by_hand, after, before))
+            told_right(step, "%s with a blend" % shape)
+        blended = volume(step)
+        _print([r["label"] for r in parameters._object_rows(step, {})]
+               == ["Cell Size", "Solidity", "Skin Thickness", "Blend Distance"], "Change Parameters lists it")
+        # saved, opened, worked out again; and a design from before there was a blend
+        path = os.path.join(folder, "blend.FCStd")
+        doc.saveAs(path)
+        name, own = doc.Name, step.Name
+        App.closeDocument(name)
+        doc = App.openDocument(path)
+        step = doc.getObject(own)
+        step.touch()
+        doc.recompute()
+        _print(step.Blend.Value == 1 and abs(volume(step) - blended) < 1e-6, "saved, opened, worked out again: the same")
+        step.CellShape, step.DensityBy, step.Refinement = "Cross", "Thickness", "High"
+        step.Blend = 0.0
+        doc.recompute()
+        for prop in ("Blend", "Drain", "DrainDiameter", "DrainFaces", "DrainNear"):
+            step.removeProperty(prop)
+        doc.save()
+        App.closeDocument(doc.Name)
+        doc = App.openDocument(path)
+        step = doc.getObject(own)
+        step.touch()
+        doc.recompute()
+        _print(not mesh.problem(step) and step.Blend.Value == 0 and abs(volume(step) - sharp) < 1e-9,
+               "a design from before the blend: the same mesh as it had %s" % mesh.problem(step))
+        # too much of it, none without a skin, less than nothing
+        step.CellShape, step.DensityBy, step.Solidity, step.Refinement = "Gyroid", "Solidity", 15.0, "Low"
+        step.Blend = 4.0
+        doc.recompute()
+        _print("Blend Distance smaller" in mesh.problem(step), mesh.problem(step))
+        step.Solidity, step.SkinOn = 30.0, lattice.BARE
+        doc.recompute()
+        bare = volume(step)
+        step.Blend = 0.0
+        doc.recompute()
+        _print(abs(volume(step) - bare) < 1e-9 and not mesh.problem(step), "without a skin there is nothing to blend into")
+        # in the closed hollow of a body, into its own wall
+        case = solid(doc, Part.makeBox(30, 26, 20).cut(Part.makeBox(26, 22, 16, V(2, 2, 2))), "Case")
+        inner = fill(doc, case, Fill=lattice.HOLLOW, Solidity=30.0, Blend=0.8)
+        by_hand = 30 * 26 * 20 - 0.7 * 26 * 22 * 16
+        _print(clean(inner) and abs(volume(inner) - by_hand) < 0.01 * by_hand,
+               "in a hollow: volume %.1f, by hand %.1f %s" % (volume(inner), by_hand, mesh.problem(inner)))
+        check_plate(doc)
+        wall = filled(inner.Mesh, (0, 0, 2.1)) - filled(inner.Mesh, (0, 0, 3.6))
+        _print(wall > 60, "it widens onto the body's own wall: %.1f mm2 more just above it than 1.5 mm higher" % wall)
+    finally:
+        App.closeDocument(doc.Name)
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+def check_plate(doc):
+    """A big flat plate with holes in it, which FreeCAD cuts into long thin triangles: how much skin is left, by the
+    formulas of its planes and cylinders, with a blend and with drain holes (a fault there until 2026-12-23)."""
+    import numpy as np
+
+    a, b, c = 90.0, 70.0, 12.0
+    holes = [(45, 35, 12), (12, 12, 4)]
+    shape = Part.makeBox(a, b, c)
+    for x, y, r in holes:
+        shape = shape.cut(Part.makeCylinder(r, c, V(x, y, 0)))
+    step = fill(doc, solid(doc, shape, "Plate"), CellSize=10.0, Solidity=30.0, Skin=1.2, Blend=1.0, Drain=True)
+    x, y, z = mesh._arrays(step.Mesh)[0].astype(float).T
+    deep = np.minimum.reduce([x, a - x, y, b - y, z, c - z] + [np.hypot(x - u, y - v) - r for u, v, r in holes])
+    facts = lattice.facts_of(step)
+    aside = np.minimum.reduce([np.hypot(x - q[0], y - q[1]) for q in facts["holes_at"]])
+    deep = deep[(deep > 0.02) & (aside > 1.8)]  # (not the plate's own faces, not a drain hole's wall)
+    _print(clean(step) and deep.min() > 0.85 * 1.2 and facts["spaces"] == 2 and facts["left"] == 0,
+           "a plate with holes: %.2f mm of skin at the thinnest place, 1.2 asked; %s" % (deep.min(), step.StepInfo))
+
+
+def shut(step, pitch=0.1):
+    """How many empty spaces of this body water cannot get out of (flood.py); a pocket of less than a fiftieth of a
+    cell (with a blend a tenth) does not count."""
+    points, facets = mesh._arrays(step.Mesh)
+    small = (0.1 if step.Blend.Value and step.CellShape != "2.5D X-Cell" else 0.02) * math.prod(lattice.cell_size(step))
+    return len([v for v in closed_spaces(points, facets, pitch) if v > small])
+
+
+def check_drain():
+    """Drain Holes: which empty spaces are closed is asked of flood.py, which knows nothing of the lattice."""
+    folder = tempfile.mkdtemp(prefix="fission180-lattice-")
+    doc = App.newDocument("Drain")
+    doc.UndoMode = 1
+    try:
+        part = doc.addObject("App::Part", "Component")
+        block = solid(doc, Part.makeBox(30, 24, 18), "Block", part)
+        step = fill(doc, block, CellSize=7.0, Skin=1.2)
+        whole = volume(step)
+        _print(shut(step) == 2 and "2 separate empty spaces, closed all round" in step.StepInfo, step.StepInfo)
+        doc.openTransaction("Drain")
+        step.Drain = True
+        doc.recompute()
+        doc.commitTransaction()
+        _print(clean(step) and shut(step) == 0 and "2 drain holes of 3 mm" in step.StepInfo, "low: %s" % step.StepInfo)
+        round_ = math.pi * 1.5**2
+        gone = 30 * 24 - filled(step.Mesh, (0, 0, 0.6))
+        _print(abs(gone - 2 * round_) < 0.03 * round_ and whole - 2.6 * 2 * round_ < volume(step) < whole - 1.2 * 1.97 * round_,
+               "two round holes of 3 mm in the bottom: %.2f mm2, by hand %.2f; %.1f mm3 gone" % (
+                   gone, 2 * round_, whole - volume(step)))
+        _print(abs(filled(step.Mesh, (0, 0, 17.4)) - 30 * 24) < 0.01, "none in the top")
+        # the component upside down: the lowest places are at its other end
+        part.Placement = App.Placement(V(100, 0, 50), App.Rotation(V(1, 0, 0), 180))
+        step.touch()
+        doc.recompute()
+        at = lattice.facts_of(step)["holes_at"]
+        _print(clean(step) and shut(step) == 0 and abs(filled(step.Mesh, (0, 0, 0.6)) - 30 * 24) < 0.01
+               and filled(step.Mesh, (0, 0, 17.4)) < 30 * 24 - 13 and max(abs(q[2] - 32) for q in at) < 0.5,
+               "the component upside down: the holes are at the design's low side: %s" % [
+                   [round(v, 1) for v in q] for q in at])
+        part.Placement = App.Placement()
+        doc.recompute()
+        # where the person picks: a side, near a point of it
+        side = [n for n, f in enumerate(block.Shape.Faces) if f.CenterOfMass.x > 30 - 1e-6][0]
+        step.DrainFaces = [(block, ["Face%d" % (side + 1)])]
+        step.DrainNear = [V(30, 5, 14)]
+        step.DrainDiameter = 2.5
+        doc.recompute()
+        holes = lattice.facts_of(step)["holes_at"]
+        near = [math.hypot(q[1] - 5, q[2] - 14) for q in holes]
+        _print(clean(step) and shut(step) == 0 and abs(filled(step.Mesh, (0, 0, 0.6)) - 720) < 0.01
+               and len(holes) == 2 and max(near) < 7.0,
+               "in the picked side, near the point: %s mm from it: %s" % ([round(d, 1) for d in near], step.StepInfo))
+        cut = volume(step)
+        path = os.path.join(folder, "drain.FCStd")
+        doc.saveAs(path)
+        names = block.Name, step.Name
+        App.closeDocument(doc.Name)
+        doc = App.openDocument(path)
+        doc.UndoMode = 1
+        block, step = (doc.getObject(n) for n in names)
+        same = abs(volume(step) - cut) < 1e-6
+        step.touch()
+        doc.recompute()
+        _print(same and step.Drain and abs(volume(step) - cut) < 1e-6 and not mesh.problem(step),
+               "saved, opened, worked out again: the same holes")
+        _print([r["label"] for r in parameters._object_rows(step, {})]
+               == ["Cell Size", "Solidity", "Skin Thickness", "Hole Diameter"], "Change Parameters lists the diameter")
+        # taken away again
+        step.Drain = False
+        doc.recompute()
+        _print(abs(volume(step) - whole) < 1e-6 and shut(step) == 2, "no drain holes: as before")
+        # one that cannot be: far too big; and none at all
+        step.Drain, step.DrainFaces, step.DrainNear, step.DrainDiameter = True, [], [], 30.0
+        doc.recompute()
+        _print(clean(step) and shut(step) == 2 and "no drain holes of 30 mm; 2 stay closed (there is no room for a hole "
+               "of that size)" in step.StepInfo, step.StepInfo)
+        step.DrainDiameter = 0.0
+        doc.recompute()
+        _print("diameter" in mesh.problem(step).lower(), mesh.problem(step))
+        step.DrainDiameter = 2.0
+        # with a blend, other cells, an open face
+        for shape in ("Octet", "Schwarz D"):
+            step.CellShape, step.Blend = shape, 0.6
+            doc.recompute()
+            _print(clean(step) and shut(step) == 0, "%s with a blend: %s" % (shape, step.StepInfo))
+            told_right(step, "%s blended and drained" % shape)
+        step.CellShape, step.Blend = "Gyroid", 0.0
+        step.SkinOn, step.OpenFaces = lattice.OPEN, [(block, ["Face%d" % (side + 1)])]
+        doc.recompute()
+        _print(clean(step) and shut(step) == 0 and "no drain hole is needed" in step.StepInfo, step.StepInfo)
+        step.SkinOn = lattice.CLOSED
+        from fission180 import timeline_ops
+
+        timeline_ops.suppress_many(doc, [step.Name], True)
+        doc.recompute()
+        timeline_ops.suppress_many(doc, [step.Name], False)
+        doc.recompute()
+        _print(clean(step) and shut(step) == 0 and lattice.facts_of(step)["holes"] == 2, "suppressed and back")
+        # the hollow of a shelled body, and a round one with a mesh of its own
+        case = solid(doc, Part.makeBox(30, 26, 20).cut(Part.makeBox(26, 22, 16, V(2, 2, 2))), "Case")
+        inner = fill(doc, case, Fill=lattice.HOLLOW, CellSize=7.0, Blend=0.5)
+        _print(shut(inner) == 2, "a hollow: %s" % inner.StepInfo)
+        inner.Drain = True
+        doc.recompute()
+        _print(clean(inner) and shut(inner) == 0 and "2 drain holes" in inner.StepInfo, "drained: %s" % inner.StepInfo)
+        told_right(inner, "a hollow blended and drained")
+        domed = fill(doc, solid(doc, dome(), "Dome"), CellShape="Schwarz P", Drain=True)
+        _print(clean(domed) and shut(domed) == 0, "a dome: %s" % domed.StepInfo)
+    finally:
+        App.closeDocument(doc.Name)
+        shutil.rmtree(folder, ignore_errors=True)
+
+
 def check_told():
     """Nothing is missing or solid without a word: a lattice that can no longer be made, a lattice on a
     lattice, one that would take too much memory. A linked copy has the lattice (mesh_copies_check)."""
@@ -836,10 +1139,10 @@ def check_told():
 
 
 CASES = {
-    "print": check_print, "follow": check_follow, "places": check_places, "values": check_values,
+    "print": check_print, "follow": check_follow, "places": check_places, "moved": check_moved, "values": check_values,
     "unclean": check_unclean,
     "open": check_open, "hollow": check_hollow, "grade": check_grade, "after": check_after,
-    "inches": check_inches,
+    "inches": check_inches, "blend": check_blend, "drain": check_drain,
     "ai": check_ai,
     "told": check_told,
 }
