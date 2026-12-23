@@ -1,0 +1,6 @@
+V1 in 0 0
+R1 in z 470
+D1 0 z Z
+R2 z 0 10k
+.model Z D(IS=1e-14 N=1.05 RS=1 BV=9.1 IBV=5m NBV=4 CJO=200p)
+.dc V1 -5 15 0.25
