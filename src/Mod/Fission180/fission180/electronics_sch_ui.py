@@ -63,6 +63,7 @@ class SchematicPage(EditorPage):
         super().__init__(canvas, parent, design_unit(obj.Document))
         canvas.drag_tool = self._drag
         canvas.opening = self.drawing_box
+        canvas.closest = 1.3e-5  # (a symbol and what is around it)
         canvas.menu = self._menu
         canvas.on_key = self._key
         canvas.keys = {
@@ -234,6 +235,8 @@ class SchematicPage(EditorPage):
 
     def _chosen(self, keys):
         self._light()
+        if keys and self.canvas.tool is self.canvas.idle and self.panels.currentWidget() is self.place_panel and not self.place_panel.instead:
+            self.show_panel(self.inspector)
         self.inspector.refresh()
         self._speak(keys)
 

@@ -397,6 +397,7 @@ class Canvas(QtWidgets.QWidget):
         self.setObjectName("Fission180ElecCanvas")
         self.scene = scene or Scene()
         self.grid = grid or Grid()
+        self.closest = 6e-5  # go_to does not go closer (pixels for a nm)
         self.opening = None  # a function: the box it opens with (None: everything)
         self.look = look  # None: the program's
         self.palette_ = Palette(look)
@@ -570,7 +571,7 @@ class Canvas(QtWidgets.QWidget):
             return
         self._fit_wanted = False
         fitted = View.around(box, self.width() * part, self.height() * part, 0).scale
-        scale = min(max(self.view.scale, min(fitted, 6e-5)), max(fitted / part * 0.8, View.SMALLEST))
+        scale = min(max(self.view.scale, min(fitted, self.closest)), max(fitted / part * 0.8, View.SMALLEST))
         x, y = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
         half = -self.width() / 2 if self.view.flip else self.width() / 2
         self.set_view(View(scale, x - half / scale, y - self.height() / 2 / scale, self.view.flip))
@@ -1133,6 +1134,7 @@ class EditorPage(QtWidgets.QWidget):
         self.panels.setDocumentMode(True)
         self.panels.tabBar().setExpanding(False)
         self.panels.tabBar().setDrawBase(False)
+        self.panels.tabBar().setUsesScrollButtons(False)
         self.split.addWidget(self.panels)
         self.split.setStretchFactor(0, 1)
         self.split.setStretchFactor(1, 0)
@@ -1275,6 +1277,7 @@ class EditorPage(QtWidgets.QWidget):
             "#Fission180ElecFoot QLabel, #Fission180ElecFoot QToolButton { color: #c3cad4; font-size: 12px; }"
             "#Fission180ElecFoot QToolButton { border: none; padding: 1px 14px 1px 4px; }"
             "#Fission180ElecFoot QToolButton:hover { background: #56647a; }"
+            "#Fission180ElecPanels QTabBar::tab { padding-left: 9px; padding-right: 9px; min-width: 0px; }"
             "#Fission180ElecHint[told=\"true\"] { color: #ffb74d; }"
             "#Fission180ElecInline { background: #2f3540; color: #f5f5f5; border: 1px solid #3fa9f5; padding: 1px 3px; }"
         )
