@@ -179,6 +179,15 @@ def test_a_turned_footprint_keeps_its_places_to_the_nanometre():
         assert frame.local(*frame.board(*there)) == there
 
 
+def test_a_locked_drawing_names_its_points_first():
+    """KiCad does not open a board that says (locked yes) before them."""
+    board = model.Board(layers=model.default_layers(2))
+    board.graphics.append(model.Graphic("arc", [(0, 0), (nm(1), nm(1)), (nm(2), 0)], layer="F.SilkS", locked=True))
+    drawn = sexpr.child(sexpr.parse(pcb.write(board)), "gr_arc")
+    assert [x[0] for x in drawn[1:]] == ["start", "mid", "end", "stroke", "locked", "layer", "uuid"]
+    assert pcb.read(pcb.write(board)).graphics[0].locked
+
+
 def test_pieces_stored_on_the_board_move_with_the_footprint():
     text = FOOTPRINT[:-1] + '(dimension (type aligned) (layer "F.Fab") (uuid "dd") (pts (xy 10 20) (xy 10 18)) (height 1)' \
         ' (gr_text "2" (at 11 19 90) (layer "F.Fab"))))'
