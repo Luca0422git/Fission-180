@@ -57,10 +57,10 @@ study's: 7 to 13 s each.
 
 | Case | Found | To compare with | Heat missing |
 |---|---|---|---|
-| Closed case | chip 109.5 °C, walls 10.7 K over the room | walls 7.6 K by hand (5 W/(m² K) of still air, radiation at 0.9, all walls even) | 0.0003 % |
-| Slots in both ends | chip 106.3 °C | must be cooler than closed | 0.001 % |
-| Fan, 3 m³/h | chip 77.9 °C; the air leaves at 26.5 °C | 26.7 °C by P / (rho c Q) | 0.004 % |
-| Two warm plates, 8 mm apart, 80 mm high | 6.25 W/(m² K) | 5.97, Bar-Cohen and Rohsenow 1984 (their formula, worked out here): +5 % | 0.0003 % |
+| Closed case | chip 109.3 °C, walls 10.7 K over the room | walls 7.6 K by hand (5 W/(m² K) of still air, radiation at 0.9, all walls even) | 0.002 % |
+| Slots in both ends | chip 106.3 °C | must be cooler than closed | 0.003 % |
+| Fan, 3 m³/h | chip 77.9 °C; the air leaves at 26.5 °C | 26.7 °C by P / (rho c Q) | 0.03 % |
+| Two warm plates, 8 mm apart, 80 mm high | 6.26 W/(m² K) | 5.97, Bar-Cohen and Rohsenow 1984 (their formula, worked out here): +5 % | 0.0003 % |
 | A fan's case drawn, solved and read with the AI tools | chip 75.8 °C | within 12 K of the one above (a little smaller case) | |
 
 Time, on a busy machine of 4 cores, for the same case with a fan of 2 m³/h: 26 s on the Fast grid (60,000 cells), 140 s on the
