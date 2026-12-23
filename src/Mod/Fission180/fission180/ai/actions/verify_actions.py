@@ -2052,12 +2052,14 @@ def _since_step(ctx, doc, ident):
             "%s has no solid of its own (a sketch or a plane?): give a step that makes or "
             "changes a solid, or a snapshot id." % ident
         )
+    from ... import mass_exact
+
     before = body_row(body, full=False)
     before.update(_shape_counts(old_shape))
     before.update(
         solid=bool(old_shape.Solids),
-        volume_mm3=_r(sum(s.Volume for s in old_shape.Solids)) if old_shape.Solids else 0.0,
-        area_mm2=_r(old_shape.Area),
+        volume_mm3=_r(mass_exact.volume(old_shape)) if old_shape.Solids else 0.0,
+        area_mm2=_r(mass_exact.area(old_shape)),
         bbox_mm=_bbox(geometry_facts.tight_box(old_shape)),
     )
     now = body_row(body, full=False)
