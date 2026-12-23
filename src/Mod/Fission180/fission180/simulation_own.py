@@ -9,8 +9,8 @@ A type has two modules, named in MODULES:
   simulation_studies_core.ANSWERS it has answers for its type in place of the shared one, called
   without the type: refuses(command), refused_item(category, family), next_step(held, pushed,
   heated), headline(done), short_headline(done), results_of(), default_result(), ... It may also have
-  legend_of() (simulation_results_core's groups) and FAMILIES {item family: the sentence other study
-  types refuse it with}.
+  legend_of() (simulation_results_core's groups), FAMILIES {item family: the sentence other study
+  types refuse it with} and COMMANDS {"Fission180_Sim...": the same for a command}.
 - its document side: make_job(study) -> an OwnJob; precheck(study, case) -> [(level, sentence)];
   and, where it needs them: fingerprint(study) -> text, clone(study, copy), browser_rows(study) ->
   [nodes of the browser, browser_core._node], show(study) -> True when it shows its results itself,
@@ -99,6 +99,8 @@ def answers(shared):
         own = getattr(module, name, None) if module is not None else None
         if own is not None:
             return own(*args, **kwargs)
+        if name == "refuses" and refused_command(kind, args[0]):
+            return refused_command(kind, args[0])
         if name == "refused_item" and len(args) > 1:
             why = refused_family(kind, args[1])
             if why:
@@ -108,6 +110,17 @@ def answers(shared):
     asked.__name__, asked.__doc__ = name, shared.__doc__
     asked.shared = shared
     return asked
+
+
+def refused_command(kind, command):
+    """Why a command made for one of our types (its rules' COMMANDS {name: sentence}) is greyed in a study of another
+    type, "" when it is not."""
+    for other in MODULES:
+        module = rules_of(other) if other != kind else None
+        why = getattr(module, "COMMANDS", {}).get(command)
+        if why:
+            return why
+    return ""
 
 
 def refused_family(kind, family):

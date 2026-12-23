@@ -1191,5 +1191,8 @@ COMMANDS = {
     "Fission180_SimJobStatus": JobStatusCommand,
     "Fission180_SimShowMesh": ShowMeshCommand,
 }
+from . import shape_study_ui  # noqa: E402  (Shape Optimization's; it uses _SetupCommand above)
+
+COMMANDS.update(shape_study_ui.COMMANDS)
 for _name, _command in COMMANDS.items():
     _command.NAME = _name

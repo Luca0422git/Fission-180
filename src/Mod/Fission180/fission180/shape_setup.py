@@ -78,7 +78,7 @@ class _Surface:
             count = max(int(element.Length / self.step) + 1, 2)
             points = element.discretize(2 * count + 1)
             return self._add(sub, [tuple(p) for p in points[1::2]], [element.Length / count] * count)
-        middles, areas, normals = sample_face(element, max(self.step, (2.0 * element.Area / self.MOST) ** 0.5))
+        middles, areas, normals = sample_face(element, max(self.step, 2.0 * (element.Area / self.MOST) ** 0.5))
         return self._add(sub, middles.tolist(), areas.tolist(), normals)
 
     def nodes_of(self, _model, sub):
