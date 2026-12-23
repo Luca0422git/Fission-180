@@ -359,6 +359,12 @@ def an_end(origin):
     return "|" not in origin and origin.partition("/")[2].startswith(_START[1:])
 
 
+def one_sided(doc, origin):
+    """True when the extrudes of the sketch an origin began in go to one side."""
+    made = _extruded(doc.getObject(sketch(origin)))
+    return bool(made) and all(getattr(one, "SideType", "") == "One side" for one in made)
+
+
 def other_end(was, are):
     """True when origins differ in that one is the start of an extrude where the other is its end."""
     ends = [{(root(o), "/".join(o.split("/")[1:3]) == "FAC/G0XTR") for o in side if an_end(o)} for side in (was, are)]

@@ -319,6 +319,15 @@ class Pool:
             found = close or found
         return found
 
+    def sure_ends(self, rec):
+        """True when the extrude whose start or end `rec` was goes to one side, then and now. (To two sides,
+        or changed from one way to the other: which end FreeCAD calls which cannot be told that surely.)"""
+        from . import lineage
+
+        if self.owner is None or not rec.get("one"):
+            return False
+        return self.one_sided(origins_of(rec))
+
     def _end_turned(self, kind, index, rec):
         """True for the start or the end of an extrude, or an edge of it, that faces the other way because the
         extrude was turned round: it is that end still. (A rack's top turned round: the round on its edge
@@ -328,7 +337,8 @@ class Pool:
         def opposite(a, b):
             return bool(a and b) and _dot(a, b) < -SAME_WAY
 
-        if not any(lineage.an_end(made) for made in origins_of(rec)) or self.owner is None:
+        ends = [made for made in origins_of(rec) if lineage.an_end(made)]
+        if not ends or not self.sure_ends(rec):
             return False
         if kind == "Face":
             here = self.shape_rec(kind, index)
@@ -374,6 +384,13 @@ class Pool:
             (stays if any(not turned(one, other) for other in now) else flat).append(one)
         changed = [other for other in now if all(turned(one, other) for one in stays)]
         return len(flat) == len(stays) == len(changed) == 1 and flat[0][0] != changed[0][0]
+
+    def one_sided(self, origins):
+        """True when a start or an end is among the origins, and its extrude goes to one side."""
+        from . import lineage
+
+        ends = [made for made in origins if lineage.an_end(made)]
+        return bool(ends) and all(lineage.one_sided(self.owner.Document, made) for made in ends)
 
     def newest_curves(self, origins):
         """{sketch: the number of its newest curve} for the sketches some origins speak of."""
@@ -603,6 +620,8 @@ def describe(pool, name):
     if made:
         rec["m"] = made
         rec["mi"] = pool.newest_curves(made)
+        if pool.one_sided(made):
+            rec["one"] = True
         rec["mc"] = pool.pieces_now(kind, index, rec)
     others = []
     count = 0
@@ -823,7 +842,7 @@ def _was_another(pool, kind, name, rec):
     was, are = origins_of(rec), pool.origins(kind, int(name[len(kind) :]))
     if not was or not are or "" in was or "" in are:
         return False
-    if lineage.other_end(was, are):
+    if pool.sure_ends(rec) and lineage.other_end(was, are):
         return True
     had = {lineage.root(one) for made in was for one in lineage.either(made)}
     new = {lineage.root(one) for made in are for one in lineage.either(made)} - had
@@ -841,7 +860,7 @@ def made_note(owner, name):
         return None
     note = {key: rec[key] for key in ("k", "t", "v", "c") if key in rec}
     if rec.get("m") and "" not in rec["m"]:
-        note["m"], note["mi"] = rec["m"], rec["mi"]
+        note.update({key: rec[key] for key in ("m", "mi", "one") if key in rec})
     note["o"] = sorted(rec.get("o") or [], key=lambda o: _gap(o[:3], rec["c"]))[:BESIDE]
     return note
 

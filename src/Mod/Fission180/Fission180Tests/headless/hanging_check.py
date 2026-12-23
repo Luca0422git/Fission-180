@@ -39,7 +39,7 @@ SIDES = {
     "enclosure": {"back": "back", "right": "right"}, "pipe_flange": {"front": "front"},
     "shelf_bracket": {"shelf": "shelf", "wall": "wall", "end": "toe"}, "carriage": {"right": "right", "back": "back"},
     "motor_mount": {"left": "left"}, "valve_body": {"end": "right", "back": "back"},
-    "tool_rack": {"right": "right"}, "wheel": {"web": "web", "end": "end", "low": "under"},
+    "wheel": {"web": "web", "end": "end", "low": "under"},
 }  # fmt: skip
 
 # part: (faces, edges) by name
@@ -73,7 +73,7 @@ ON = {
         {"flow": circle(7, x=60), "tap": circle(2, x=12, y=0), "side": line(Y, x=60, z=0)},
     ),
     "tool_rack": (
-        {"top": face(UP, z=12), "ledge": face(BACK, y=28), "right": face(X, x=150)},
+        {"top": face(UP, z=12), "ledge": face(BACK, y=28), "back": face(Y, y=34)},
         {"tool": circle(5, x=15, z=0), "last": circle(5, x=123, z=0), "side": line(Y, x=150, z=0)},
     ),
 }
