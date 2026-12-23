@@ -13,6 +13,7 @@ Units: mm, N, MPa, tonnes, seconds."""
 import math
 
 from . import simulation_core as core
+from . import simulation_motion_core as motion
 from . import simulation_nonlinear_core as nl
 
 fmt = core.fmt
@@ -33,6 +34,8 @@ MOST_MODES = 100
 NEW_SETTINGS = ("modes", "preload", "frequency_min", "frequency_max", "stress_free")
 NEW_SETTINGS += ("over_time", "start_temperature", "duration", "moments")
 NEW_SETTINGS += ("steps", "load_curve", "load_table")
+NEW_SETTINGS += ("step_intervals", "event_duration", "event_intervals", "friction")
+NEW_SETTINGS += ("rayleigh", "rayleigh_alpha", "rayleigh_beta")
 NEW_SETTINGS += ("shake", "shake_hz", "damping", "shake_by", "shake_g", "shake_direction")
 
 
@@ -99,9 +102,14 @@ def refuses(kind, command):
     return ""
 
 
-def refused_item(kind, category, family):
+def refused_item(kind, category, family, item=""):
     """Why a constraint or load cannot be in a study of this type, "" when it can. family:
-    its simulation_core table entry's."""
+    its simulation_core table entry's; item: its key there."""
+    if item and category in ("constraint", "load"):
+        title = core.kind_info(category, item)["title"]
+        refused = motion.refused_item(kind, item, title, family)
+        if refused:
+            return refused
     if family == "thermal":
         return "" if kind in HEAT_STUDIES else THERMAL_LOADS_FOR
     if kind == "thermal" and category in ("constraint", "load"):

@@ -46,8 +46,8 @@ STUDY_TEXT = {
         "sideways, and how it does. Solved on this computer."
     ),
     "nonlinear_static": (
-        "Loads that come on step by step, for a part that bends far, for metal that stays bent and "
-        "for rubber: how it moves at every step, where it yields and what stays when the load is off. "
+        "Follows the parts step by step while the load comes on: large movements, material that yields "
+        "and stays bent, rubber, contacts that open and close. "
         "Slower than Static Stress. Solved on this computer."
     ),
     "event": "Fast events over time: drops, impacts.",

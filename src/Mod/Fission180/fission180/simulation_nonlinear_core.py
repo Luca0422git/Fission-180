@@ -80,10 +80,10 @@ def share_at(points, time):
     return points[-1][1]
 
 
-def result_times(count, curves=(), end=1.0):
+def result_times(count, curves=(), end=1.0, most=MOST_RESULTS):
     """The times the results are kept at: 0, `count` even steps to the end, and every corner of a curve
     (the full load of one that comes off again is looked at, wherever it lies)."""
-    count = min(max(int(count), LEAST_RESULTS), MOST_RESULTS)
+    count = min(max(int(count), LEAST_RESULTS), most)
     times = [end * k / count for k in range(count + 1)]
     for points in curves:
         times += [float(t) for t, _m in points if 0.0 < t < end]
@@ -346,10 +346,11 @@ MOST_INCREMENTS = 10000
 # The first try's: a tenth of CalculiX's own limit on the forces left over (with 0.5 % a strip's first
 # step was 0.7 % off, with this 0.04 %, at no more work), and steps that may grow after 7 rounds in
 # place of 4, to twice in place of one and a half times their size (a strip rolled up: 238 rounds for 340)
-CLOSER = (
-    "*CONTROLS,PARAMETERS=FIELD\n0.0005,0.01\n"
-    "*CONTROLS,PARAMETERS=TIME INCREMENTATION\n6,10,9,16,14,7,,6\n0.25,0.5,0.75,0.85,,,2.0\n"
-)
+CLOSER = "*CONTROLS,PARAMETERS=FIELD\n0.0005,0.01\n"
+GROWING = "*CONTROLS,PARAMETERS=TIME INCREMENTATION\n6,10,9,16,14,7,,6\n0.25,0.5,0.75,0.85,,,2.0\n"
+# Where bodies touch: more rounds before a step is given up. A pin that bent a post was not followed
+# back off it with the numbers above, however small the steps; with these it is, at the same tolerance.
+PATIENT = "*CONTROLS,PARAMETERS=TIME INCREMENTATION\n10,14,9,20,20,7,,10\n0.25,0.5,0.75,0.85,,,2.0\n"
 WIDER = "*CONTROLS,PARAMETERS=FIELD\n0.02,0.05\n"
 TIMES = "SFTIMES"  # the *TIME POINTS of the results
 OUTPUT = "TIME POINTS=" + TIMES
@@ -365,7 +366,7 @@ def static_step(times, large=True, inner="", wider=False, most=None, plastic=Tru
     first = min(FIRST_SHARE * end, min(gaps), most)
     out = "*STEP%s,INC=%d\n*STATIC\n" % (",NLGEOM" if large else "", MOST_INCREMENTS)
     out += "%.13g,%.13g,%.13g,%.13g\n" % (first, end, SMALLEST * end, most)
-    out += (WIDER if wider else CLOSER) + inner
+    out += (WIDER if wider else CLOSER) + (PATIENT if wider or contact else GROWING) + inner
     out += "*NODE FILE,%s\nU,RF\n*EL FILE,%s\nS,E%s\n" % (OUTPUT, OUTPUT, ",PEEQ" if plastic else "")
     if contact:
         out += "*CONTACT FILE,%s\nCDIS,CSTR\n" % OUTPUT
@@ -455,9 +456,11 @@ def share_text(share):
 
 def moment_label(kind, row):
     """A moment as the lists name it: the share of the load in a Nonlinear Static Stress study
-    ("40 % of the load"), the time in the others."""
+    ("40 % of the load"), the step in a Quasi-Static one ("Step 1.5"), the time in an Event one."""
     if row["seconds"] <= 0:
         return "Start"
+    if kind == QUASI:
+        return "Step %s" % fmt(row["seconds"], 3)
     if kind == NONLINEAR:
         share = row.get("share", row["seconds"])
         if row.get("falling"):
@@ -475,7 +478,7 @@ def strain_text(value):
 
 def stopped_sentence(kind, reached, end, yielding, contact):
     """What it means that the solver stopped before the end."""
-    if kind == NONLINEAR:
+    if kind in (NONLINEAR, QUASI):
         head = "It could be followed only up to %s of the way." % share_text(reached / end)
     else:
         from . import simulation_time_core as time_core
@@ -492,7 +495,7 @@ def stopped_sentence(kind, reached, end, yielding, contact):
     if contact:
         return head + (
             " Often a body lost its contact there and nothing else holds it, or it snapped over: hold it "
-            "in the directions it should not move, or move it by a Prescribed Displacement."
+            "in the directions it should not move, or move it a given way in place of pushing it."
         )
     return head + (
         " Often that is the moment the part snaps or buckles to another shape: push it there by a "

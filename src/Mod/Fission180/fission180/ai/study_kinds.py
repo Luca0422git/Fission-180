@@ -1,0 +1,87 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""The study types an AI can make, in its own words: one row a type, for create_study's texts and
+plan_approach's advice. Only the types Fission 180 can solve are shown
+(simulation_core.STUDY_TYPES): switching one on there switches it on here. Then
+tools/fission180/make_ai_docs.py writes the tool reference again. Pure Python."""
+
+from .. import simulation_core as core
+from .. import simulation_nonlinear_core as nl
+
+STEPPED = nl.STEPPED  # (their results are moments of a movement)
+
+# (type, its line in create_study's full text, in the list an AI reads first)
+ROWS = (
+    (
+        "static_stress",
+        "static_stress (default: how a part bends and where it is stressed)",
+        "static_stress",
+    ),
+    (
+        "modal",
+        "modal (the frequencies it vibrates at; needs no load, may be free)",
+        "modal (frequencies)",
+    ),
+    (
+        "buckling",
+        "buckling (how many times its loads make it suddenly give way)",
+        "buckling",
+    ),
+    ("thermal", "thermal (how hot it gets, steady state)", "thermal"),
+    (
+        "thermal_stress",
+        "thermal_stress (that, and the stress of it growing, with constraints and loads)",
+        "thermal_stress",
+    ),
+    (
+        nl.NONLINEAR,
+        "nonlinear_static (static_stress followed step by step: large movements, metal and plastic "
+        "that yields and stays bent, rubber, parts that open, close or slide a lot; slower)",
+        "nonlinear_static (bends far, yields, rubber)",
+    ),
+    (
+        nl.QUASI,
+        "quasi_static (a slow movement over a time in seconds, such as a snap fit pushed in)",
+        "quasi_static (a slow movement)",
+    ),
+    (nl.EVENT, "event (a drop or an impact, over a very short time)", "event (drop, impact)"),
+)
+
+
+def kinds():
+    """The types that can be made, in the order of the texts."""
+    return tuple(kind for kind, _long, _short in ROWS if core.study_type_available(kind))
+
+
+def _listed(column):
+    texts = [row[column] for row in ROWS if core.study_type_available(row[0])]
+    return "%s or %s" % (", ".join(texts[:-1]), texts[-1])
+
+
+def long_text():
+    return _listed(1)
+
+
+def short_text():
+    return _listed(2)
+
+
+def names(join=" and "):
+    """The types' names as the window has them: "Static Stress, Modal Frequencies and Thermal"."""
+    titles = [core.study_type_title(kind) for kind in kinds()]
+    return join.join([", ".join(titles[:-1]), titles[-1]])
+
+
+def available(kind):
+    return core.study_type_available(kind)
+
+
+def beyond_static():
+    """What Static Stress cannot say, for its texts: with the study that can, once there is one."""
+    text = (
+        "A static_stress study takes small movements and a material that springs back: once a part "
+        "bends more than about a tenth of its length or half the thickness of a thin plate, or is "
+        "stressed past its yield strength, its numbers are wrong"
+    )
+    if available(nl.NONLINEAR):
+        return text + ": make a nonlinear_static study then."
+    return text + "."

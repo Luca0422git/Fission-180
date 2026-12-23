@@ -67,6 +67,7 @@ from . import simulation_print_core as print_core
 from . import simulation_shake_core as shake_core
 from . import simulation_simplify as simplify
 from . import simulation_studies as studies_side
+from . import simulation_motion_core as motion_core
 from . import simulation_studies_core as rules
 from . import simulation_time_core as time_core
 
@@ -876,7 +877,7 @@ def add_item(study, category, kind, refs, opts=None, label=None, case=None, role
     info = core.kind_info(category, kind)
     if not info.get("built"):
         raise SimulationError("%s is not in Fission 180 yet." % info["title"])
-    refused = rules.refused_item(study_data(study)["type"], category, info.get("family"))
+    refused = rules.refused_item(study_data(study)["type"], category, info.get("family"), kind)
     if refused:
         raise SimulationError(refused)
     given = opts
@@ -1680,6 +1681,10 @@ def contacts(study):
     (the study's automatic type, "bonded" by default, or the pair's own: contact_options),
     then the pairs glued across a gap (Offset Bonded: farther apart than the tolerance, within
     the search distance)."""
+    if motion_core.moving(study_data(study)["type"]):
+        from . import simulation_motion
+
+        return [(a, b, opts["type"]) for a, b, opts in simulation_motion.pairs(study)]
     out = [(a, b, contact_options(study, a, b)["type"]) for a, b, _k in _contact_data(study)[0]]
     return out + _glued_across(study)
 
@@ -2153,7 +2158,7 @@ def _held_rows(item):
                 point = (p.x, p.y, p.z)
                 if kind == "fixed":
                     dirs = [axes[i] for i, a in enumerate("xyz") if opts.get(a)]
-                elif kind == "displacement":
+                elif kind in ("displacement", "prescribed_translation"):
                     dirs = [axes[i] for i, a in enumerate("xyz") if opts.get(a) is not None]
                 elif kind == "pin" and frame is not None:
                     centre, axis, _sign = frame
@@ -2431,6 +2436,8 @@ def precheck(study, case="active"):
             touching, overlapping, slight_found = _contact_data(study)
             touching = [(a, b, contact_options(study, a, b)["type"]) for a, b, _k in touching]
             touching += _glued_across(study)
+            if motion_core.moving(study_data(study)["type"]):
+                touching = contacts(study)  # (every two bodies can meet there)
             summary["overlaps"] = [(a.Label, b.Label, v) for a, b, v in overlapping]
             slight = slight_found
         except Exception as exc:
@@ -2630,6 +2637,7 @@ class Owners(list):
     def __init__(self, owners=()):
         super().__init__(owners)
         self.inside = {}
+        self.apart = False  # the bodies keep faces of their own where they touch (event studies)
 
 
 def _study_solids(study):
@@ -2663,6 +2671,10 @@ def build_model(study):
     pieces = _study_solids(study)
     if not pieces:
         raise SimulationError("The study has no solid body to simulate.")
+    if motion_core.moving(study_data(study)["type"]):
+        from . import simulation_motion
+
+        return simulation_motion.build_model(study, pieces)
     if len(pieces) == 1:
         return Part.makeCompound([pieces[0][1]]), Owners([pieces[0][0]])
     tol = float(settings(study)["contact_tolerance"])
@@ -2799,6 +2811,10 @@ def map_picks(item, model, owners=None, index=None):
     picked = []
     for obj, found, _moved in resolve_picks(item):
         picked += [(obj, n) for n in found]
+    if getattr(owners, "apart", False):
+        from . import simulation_motion
+
+        return simulation_motion.map_picks(picked, model, owners, index, study_of(item))
     return _map_onto(picked, model, owners, index, study_of(item))
 
 
@@ -3351,7 +3367,7 @@ def _contact_plan(study, model, owners):
     """([{"label", "type", "friction", "a", "b"}], {model face index: [model solid indexes]})
     of the study's contacts other than Bonded (simulation_io.split_contacts cuts the mesh
     apart there): ([], {}) when every contact is Bonded."""
-    if len(set(b.Name for b in owners)) < 2:
+    if len(set(b.Name for b in owners)) < 2 or getattr(owners, "apart", False):
         return [], {}
     pairs = []
     touching = contacts(study)
@@ -3705,12 +3721,12 @@ def _constraint_rows(item, model, mesh, subs):
     opts = core.options("constraint", kind, data["options"])
     source = item.Label
     rows = []
-    if kind in ("fixed", "displacement"):
+    if kind in ("fixed", "displacement", "prescribed_translation"):
         values = {}
         for dof, axis in enumerate(("x", "y", "z")):
             if kind == "fixed" and opts.get(axis):
                 values[dof] = 0.0
-            elif kind == "displacement" and opts.get(axis) is not None:
+            elif kind != "fixed" and opts.get(axis) is not None:
                 values[dof] = float(opts[axis])
         nodes = set()
         for sub in subs:

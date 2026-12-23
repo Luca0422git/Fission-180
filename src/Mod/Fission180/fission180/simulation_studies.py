@@ -16,6 +16,7 @@ from . import bodies, log, warn
 from . import simulation_core as core
 from . import simulation_extras_core as xcore
 from . import simulation_io as sio
+from . import simulation_motion_core as motion
 from . import simulation_nonlinear_core as nl
 from . import simulation_print_core as print_core
 from . import simulation_shake_core as shake_core
@@ -54,6 +55,10 @@ def side_of(job):
         from . import simulation_nonlinear
 
         made = simulation_nonlinear.Steps
+    if motion.moving(kind_of(job.study)):
+        from . import simulation_motion
+
+        made = simulation_motion.Moving
     return made(job) if made is not None and not job.mesh_only else None
 
 
@@ -1592,6 +1597,10 @@ def checks(study, case, touching, summary):
         from . import simulation_nonlinear
 
         out += simulation_nonlinear.checks(study, case)
+    if motion.moving(kind):
+        from . import simulation_motion
+
+        out += simulation_motion.checks(study, case, touching)
     if kind in rules.MODE_STUDIES:
         out += [("warning", text) for text in _half_model(study, kind, case)]
         title = core.study_type_title(kind)

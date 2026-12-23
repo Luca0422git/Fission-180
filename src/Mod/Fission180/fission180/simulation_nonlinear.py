@@ -17,6 +17,7 @@ import time
 
 from . import simulation_core as core
 from . import simulation_io as sio
+from . import simulation_motion_core as motion
 from . import simulation_nonlinear_core as nl
 from . import simulation_studies as studies
 from . import simulation_studies_core as rules
@@ -112,11 +113,17 @@ def set_item_curve(item, points):
 
 def end_of(study):
     """When the study's last step ends."""
-    return 1.0
+    from . import simulation_motion
+
+    end = simulation_motion.end_of(study)
+    return 1.0 if end is None else end
 
 
 def study_curve(study, opts=None):
     opts = opts or studies._sim().settings(study)
+    kind = studies.kind_of(study)
+    if motion.moving(kind):
+        return motion.default_curve(kind, opts["event_duration"], "load")
     return nl.curve_points(opts["load_curve"], opts["load_table"])
 
 
@@ -128,6 +135,7 @@ class Steps(studies.Side):
         self.opts = studies._sim().settings(job.study)
         self.end = end_of(job.study)
         self.curve = study_curve(job.study, self.opts)
+        self.count = int(self.opts["steps"])  # how many moments its results are kept at
         self.tries = []  # [(input name, the times it keeps, time reached)]
         self._looked = 0.0
         self._fresh()
@@ -140,6 +148,8 @@ class Steps(studies.Side):
         self.stiff = set()  # the nodes of stiff pieces
         self.pins = {}  # node set of a pin's middle -> its label
         self.lines = []  # *RIGID BODY and what holds it
+        self.inside = []  # what the step itself holds of them
+        self.touching = False  # whether bodies can meet
         self.next = None  # number of the next node that is only the solver's
         self.fields = None
         self.reached = 0.0
@@ -372,7 +382,7 @@ class Steps(studies.Side):
 
     # -- the input, in the background
     def write(self, path, plain, materials, faces, gravity, extra):
-        self.kept = self.shown = self.times(self.opts["steps"])
+        self.kept = self.shown = self.times(self.count)
         self._given = (plain, faces, gravity, extra)
         self._write(path)
 
@@ -416,7 +426,7 @@ class Steps(studies.Side):
                     by_curve.setdefault(name, {}).setdefault(node, {})[dof] = value
         for name, rows in by_curve.items():
             inner += ["*BOUNDARY,AMPLITUDE=%s" % name] + core.inp_boundaries(rows)
-        inner += loads
+        inner += self.inside + loads
         for label, value, rows in faces:
             if rows:
                 inner.append("*DLOAD,AMPLITUDE=%s" % self.curve_of(label)[0])
@@ -427,16 +437,12 @@ class Steps(studies.Side):
             inner.append("Eall,GRAV,%.13g,%.13g,%.13g,%.13g" % (float(g), dx, dy, dz))
         inner.append(extra.get("print", "").rstrip("\n"))
         text = "\n".join(line for line in inner if line) + "\n"
-        f.write(
-            nl.static_step(
-                self.kept,
-                True,
-                text,
-                bool(self.tries),
-                plastic=any(b["yield"] for b in self.behaviours.values()),
-                contact=bool(extra.get("contact_output")),
-            )
-        )
+        plastic = any(b["yield"] for b in self.behaviours.values())
+        f.write(self.step(text, plastic, self.touching or bool(extra.get("contact_output"))))
+
+    def step(self, inner, plastic, contact):
+        """The solver's step. inner: what is in it; contact: whether bodies touch."""
+        return nl.static_step(self.kept, True, inner, bool(self.tries), plastic=plastic, contact=contact)
 
     # -- while it solves
     def _sta(self):
@@ -468,7 +474,7 @@ class Steps(studies.Side):
                 return self.failed()  # (it never came to solving)
             self.tries.append((job._input, self.kept, reached))
             if len(self.tries) == 1:
-                self.kept = self.times(min(FINER * self.opts["steps"], nl.MOST_RESULTS))
+                self.kept = self.times(min(FINER * self.count, max(nl.MOST_RESULTS, self.count)))
                 self.run(job._input + "B", job.message, self._write)
                 return True
             job._input, self.kept, reached = max(self.tries, key=lambda row: row[2])
@@ -564,10 +570,11 @@ class Steps(studies.Side):
                 out[label] = [x, y, z]
         for name, label in self.pins.items():
             near = [f for when, f in self.pin_forces.get(name, ()) if abs(when - t) < 1e-5 * self.end]
-            if near:
-                acc = out.setdefault(label, [0.0, 0.0, 0.0])
-                for k in range(3):
-                    acc[k] += near[0][k]
+            for k in range(3) if near else ():
+                # (a rigid body can be held by one constraint in X and moved by another in Z)
+                whose = label if isinstance(label, str) else label[k]
+                if whose:
+                    out.setdefault(whose, [0.0, 0.0, 0.0])[k] += near[0][k]
         return {
             label: {"x": v[0], "y": v[1], "z": v[2], "total": sum(c * c for c in v) ** 0.5}
             for label, v in out.items()
@@ -760,7 +767,8 @@ def checks(study, case):
     sim = studies._sim()
     out = []
     opts = sim.settings(study)
-    wrong = nl.curve_problem(opts["load_table"], end_of(study)) if opts["load_curve"] == "table" else ""
+    own = opts["load_curve"] == "table" and not motion.moving(studies.kind_of(study))
+    wrong = nl.curve_problem(opts["load_table"], end_of(study)) if own else ""
     if wrong:
         out.append(("error", wrong))
     printed = {b.Name for b in printing.printed_bodies(study)}
