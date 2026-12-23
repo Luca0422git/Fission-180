@@ -145,13 +145,14 @@ def body_of(part):
 
 
 # -- picking -----------------------------------------------------------------------------------------
-def rim(part, x, y=0.0, top=True):
-    """(pick, snap) of the round edge about (x, y) of the part, on its top or its underside: what
-    a click on the hole's edge gives."""
+def rim(part, x, y=0.0, top=True, z=None):
+    """(pick, snap) of the round edge about (x, y) of the part, on its top or its underside (or at the
+    height `z`): what a click on the hole's edge gives."""
     joints = J()
     body = body_of(part)
     shape = body.Shape
     level = shape.BoundBox.ZMax if top else shape.BoundBox.ZMin
+    level = level if z is None else z
     best = None
     for i, edge in enumerate(shape.Edges, 1):
         if edge.Curve.TypeId != "Part::GeomCircle":

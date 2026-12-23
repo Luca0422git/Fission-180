@@ -749,9 +749,11 @@ class ReferenceCopy:
 
 
 def _element(source, sub):
-    """A copy of the element ``sub`` of ``source``, or None. FreeCAD marks a reference whose
-    history changed as missing ("?Edge3": the sketch behind the step was redrawn): the
-    element with that number is taken then, as FreeCAD's own dialogs show it."""
+    """A copy of the element ``sub`` of ``source``, or None. One that is lost ("?Edge3") has been
+    looked for by then (picks.py): the edge with that number is another one now, and the copy stays as
+    it was (until 2026-12-23 it became that other edge without a word)."""
+    if (sub or "").startswith("?"):
+        return None
     names = [sub]
     plain = (sub or "").lstrip("?").rsplit(".", 1)[-1]
     if plain.startswith(";") or ":" in plain:

@@ -44,6 +44,7 @@ Sources:
 | W5 | Picking an operation draws its toolpath: blue cutting moves, yellow rapids, green lead-in / lead-out and ramps, red plunges | Same colours. FreeCAD's engine does not mark lead-ins: every cutting move that also changes height (ramp, helix, lead arc that goes down) is green, a straight plunge red | G |
 | W6 | Switching workspace never changes the design | Same: setups and operations are objects of their own, not timeline steps; the modelling keys (E, Q, F, Delete...) are off in Manufacture; scenarios check the body's volume throughout | G |
 | W7 | Toolpaths are generated in the background with progress | Same: FreeCAD's CAM runs in a command-line FreeCAD of its own (`manufacture.Run`); the window stays usable | G |
+| W8 | The part is changed after the toolpaths were made: setups and operations keep what was picked, and need regenerating | Same since track A (2026-12-23): the faces, edges and corners an operation or a setup stands on are kept as a step's are (`picks.OUTSIDE`), also behind a Press Pull, which numbers its faces anew: a contour round a hole was silently on the plate's straight edge after a hole was added to the first sketch. One that is gone is said ("1 of the picks is gone"), never another one (`outside_picks_check.py`) | G |
 
 ### Setup (SETUP > New Setup)
 

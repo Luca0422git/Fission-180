@@ -1012,7 +1012,7 @@ def _sharp_outward(solid, depth):
     if not rounds or _rounds(solid, side=-1):
         return None  # (inside rounds shrink outward: not built this way)
     try:
-        plain = solid.defeaturing(rounds)
+        plain = solid.defeaturing(_with_corners(solid, rounds))
         if plain is None or plain.isNull() or len(plain.Solids) != 1:
             return None
         plain = plain.Solids[0]
@@ -1077,6 +1077,34 @@ def _outside_sharp(solid, faces, offset, join):
         return None
 
 
+def _with_corners(solid, rounds, around=None):
+    """`rounds` with the corner patches between them that are free surfaces: where the bottom's
+    round goes round the corner of drafted walls, FreeCAD makes a spline there, which has no
+    radius. The straight rounds taken off without those corners never came back from OpenCASCADE's
+    defeaturing: a drafted box with 5 mm corners and a 2 mm round at the bottom, shelled 2 mm,
+    stopped the program (2026-12-23); with them it takes 0.1 s."""
+    mine = _by_hash(rounds)
+    corners = []
+    for face in solid.Faces:
+        if _known(face, mine) or face.Surface.TypeId not in FREE_SURFACES:
+            continue
+        if around is None:
+            around = _around(solid)
+        joined = 0
+        for edge in face.Edges:
+            if edge_kind.is_degenerate(edge):
+                continue
+            beside = [f for f in _beside(around, face, edge) if _known(f, mine)]
+            if beside and smooth_edge(face, beside[0], edge):
+                joined += 1
+        if joined >= 2:
+            corners.append(face)
+    return list(rounds) + corners
+
+
+FREE_SURFACES = ("Part::GeomBSplineSurface", "Part::GeomBezierSurface")
+
+
 def _inward_rerounded(solid, depth):
     """`solid` offset `depth` inward where OpenCASCADE's offset fails just under the size of
     its outside rounds (2.99 mm under 3 mm: a 0.01 mm round inside): offset without them,
@@ -1085,7 +1113,7 @@ def _inward_rerounded(solid, depth):
     if not rounds or any(_round_radius(f) <= depth for f in rounds):
         return None
     try:
-        plain = solid.defeaturing(rounds)
+        plain = solid.defeaturing(_with_corners(solid, rounds))
         if plain is None or plain.isNull() or len(plain.Solids) != 1:
             return None
         plain = plain.Solids[0]
@@ -1146,7 +1174,7 @@ def _plain(solid, depth, faces=()):
     them grown to meet), checked: it holds the whole part and has no such round left. None
     when FreeCAD's defeaturing cannot do that."""
     try:
-        plain = solid.defeaturing(_small_rounds(solid, list(faces), depth))
+        plain = solid.defeaturing(_with_corners(solid, _small_rounds(solid, list(faces), depth)))
         if plain is None or plain.isNull() or len(plain.Solids) != 1:
             return None
         plain = plain.Solids[0]
@@ -3026,21 +3054,36 @@ def _swap(value, old, new, rename=None):
     return value, False
 
 
+def _finder(old, new):
+    """Old element name -> the same face/edge/corner on the new feature, or None (the two kinds of
+    feature number their faces differently). What made it tells first: the outside edge of a wall
+    that grew 3 mm outwards and 1 mm inwards lies nearer to the new inside one."""
+    from . import follow, refind
+
+    def find(name):
+        try:
+            rec = refind.describe(refind.pool_of(old.Shape, old), name)
+            again = refind.find_again(refind.pool_of(new.Shape, new), rec) if rec else None
+            if again is not None and again.name and again.why in refind.SURE:
+                return again.name
+        except Exception:
+            pass
+        try:
+            return follow.find(new.Shape, old.Shape.getElement(name))
+        except Exception:
+            return None
+
+    return find
+
+
 def _renamer(old, new):
-    """Old element name -> the same face/edge/corner on the new feature (found by where
-    it is: the two kinds of feature number their faces differently)."""
-    from . import follow
+    find = _finder(old, new)
 
     def rename(sub):
         name = (sub or "").split(".")[-1].lstrip("?")
         if not name.startswith(("Face", "Edge", "Vertex")):
             return sub
-        try:
-            element = old.Shape.getElement(name)
-            found = follow.find(new.Shape, element)
-        except Exception:
-            found = None
-        return found or name
+        return find(name) or name
 
     return rename
 
@@ -3048,15 +3091,10 @@ def _renamer(old, new):
 def _repoint(old, new):
     """Steps that used `old` (a sketch on one of its faces, a later fillet...) use `new`,
     and the same faces of it."""
-    from . import follow, sketch_external
+    from . import sketch_external
 
     rename = _renamer(old, new)
-
-    def projected(name):  # a sketch's projected edge on `new` (None: not there)
-        try:
-            return follow.find(new.Shape, old.Shape.getElement(name))
-        except Exception:
-            return None
+    projected = _finder(old, new)  # a sketch's projected edge on `new` (None: not there)
 
     for dep in list(old.InList):
         if dep is new or dep.TypeId == "PartDesign::Body":

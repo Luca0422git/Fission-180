@@ -27,6 +27,7 @@ then "shell freeze done <n> checks"):
     rounds are built since 2026-12-17: shelling._rim);
   * rounds that meet smoothly (a box rounded all round, hollow 3 mm: a sharp box inside) are
     built; an outside wall on convex rounds is not refused for that reason;
+  * a tapered cover with rounded corners and bottom, walls as thick as the bottom's round;
   * the AI: shell (faces) and shell body (hollow) with 3 mm on a block whose top edges were
     rounded 3 mm with the fillet tool: built; 2.99 mm built;
   * a hollow shell step (Fission 180's own feature) whose rounds become 3 mm: the recompute
@@ -174,6 +175,57 @@ def check_kernel():
         _print(False, "rounded all round, hollow 3 mm refused: %s" % exc)
 
 
+def _drafted_cavity(angle, high, wall, corner):
+    """The inside of an 80 x 50 box tapered `angle` degrees on all sides, its uprights rounded
+    `corner`, `wall` thick, `high` up to its open top: the tapered box less 4 rounds along slanted
+    edges, whose section is corner^2 (tan(p/2) - p/2), p the angle between the sides' normals."""
+    a = math.radians(angle)
+    off, steps = 2 * wall / math.cos(a), 2000
+    dz = (high - wall) / steps
+    levels = [wall + (i + 0.5) * dz for i in range(steps)]
+    box = sum((80 - 2 * z * math.tan(a) - off) * (50 - 2 * z * math.tan(a) - off) for z in levels) * dz
+    p, r = math.acos(math.sin(a) ** 2), corner - wall
+    slant = math.cos(a) / math.sqrt(1 + math.sin(a) ** 2)  # (of the edge between two sides)
+    return box - 4 * r * r * (math.tan(p / 2) - p / 2) * (high - wall) / slant
+
+
+def check_drafted():
+    """A cover as people draw it: a tapered box, its uprights rounded 5 mm, its bottom 2 mm, 2 mm
+    walls. Its bottom round is a spline at the tapered corners, not a round: the others taken off
+    without those never came back (2026-12-23)."""
+    from fission180.ai import ops  # noqa: F401
+    from Fission180Tests.golden.builder import Builder
+
+    for angle, wall in ((2, 2.0), (5, 3.5)):
+        what = "a cover tapered %g degrees, walls of %g mm" % (angle, wall)
+        _start(what)
+        b = Builder(App.newDocument("Cover"))
+        t0 = work_clock.start()
+        try:
+            for step in (
+                {"op": "sketch", "id": "s1", "plane": "XY", "geometry": [{"rect": [0, 0, 80, 50]}]},
+                {"op": "extrude", "id": "e1", "profile": "s1", "distance": 26, "operation": "new_body"},
+                {"op": "sf_draft", "id": "d1", "plane": "XY", "angle": angle,
+                 "faces": {"type": "plane", "along": [0, 0, 1], "count": 4}},
+                {"op": "blend_fillet", "id": "f1", "radius": 5,
+                 "edges": {"type": "line", "count": 4, "not_on_faces": {"any_of": [
+                     {"normal": [0, 0, 1]}, {"normal": [0, 0, -1]}]}}},
+                {"op": "blend_fillet", "id": "f2", "radius": 2,
+                 "edges": {"type": "line", "parallel": [1, 0, 0], "count": 1,
+                           "at": [{"axis": "y", "value": "min"}, {"axis": "z", "value": 0}]}},
+            ):  # fmt: skip
+                b.run(step)
+            outside = b.objects["f2"].Shape.Volume
+            b.run({"op": "sf_shell", "id": "sh", "faces": TOP, "inside": wall})
+            got, want = outside - b.objects["sh"].Shape.Volume, _drafted_cavity(angle, 26, wall, 5)
+            seconds = work_clock.since(t0)
+            _print(abs(got - want) < 1e-5 * outside and seconds < QUICK,
+                   "%s: %.2f mm3 inside (by hand %.2f) in %.1f s" % (what, got, want, seconds))  # fmt: skip
+        except Exception as exc:
+            _print(False, "%s: %s" % (what, exc))
+        App.closeDocument(b.doc.Name)
+
+
 def _state():
     doc = App.ActiveDocument
     volumes = tuple(
@@ -277,7 +329,7 @@ def check_recompute():
 
 
 def main():
-    for part in (check_kernel, check_ai, check_recompute):
+    for part in (check_kernel, check_drafted, check_ai, check_recompute):
         try:
             part()
         except Exception as exc:

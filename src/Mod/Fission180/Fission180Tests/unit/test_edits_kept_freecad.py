@@ -12,7 +12,7 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 MODULE = os.path.dirname(os.path.dirname(HERE))
 PARTS = 3
-CASES = 63
+CASES = 68
 
 
 def _command():

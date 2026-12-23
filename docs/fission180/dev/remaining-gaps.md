@@ -30,7 +30,7 @@ sometimes works differently or lacks an option; **Low** = rare, cosmetic or a co
 
 | Rank | ID | Area | Gap | Impact | Effort |
 |---:|---|---|---|---|---|
-| 3 | G-04 | timeline | Narrowed 2026-12-22: later steps keep their face or edge after 60 big edits of an early step (12 lost something before: `edits_kept_check.py`), and a sketch whose face is gone stays where it was with a warning (`sketch_kept.py`). Left: parts whose faces do not come from a sketch (imports) are found by place and size only | Low | M |
+| 3 | G-04 | timeline | Narrowed again 2026-12-23 (track A, `tracks/a.md`): steps on imported bodies keep their faces too. Left, and said in words when it happens: two flush faces that had become one and are pulled apart and resized by one and the same edit (the step asks for its face); a face of a form (sculpt) body is found again by its place and size only | Low | S |
 | 4 | G-95 | simulation | The new study types (Modal Frequencies, Structural Buckling, Thermal, Thermal Stress) work, but without: adaptive mesh refinement in Structural Buckling, radiation between parts, a contact that lets less heat through, a material that changes with temperature (`parity/simulation.md`, "Modal, buckling and thermal studies") | Low | M |
 | 5 | G-96 | implicit | Volumetric Lattice works (branch `track/c-lattices`), but without: a blend from the lattice into solid material near the skin (Fusion's Blend Distance), cells that follow the shape of the body, cells drawn by the person, drain holes of its own (now: Open Faces, or MESH > Combine with a pin), a strength calculation of a lattice, and a solid (B-rep) of it: `tracks/c.md` | Low | M |
 | 6 | G-97 | render | Narrowed 2026-12-23 (track F, `docs/fission180/render.md`): the RENDER workspace makes pictures with Cycles (Scene Settings, Render, appearances, decals, denoiser); second version (track F2): In-canvas Render, reliefs in millimetres, own surroundings, lamps, depth of field, turntable. Left: the next full build must carry the renderer (prepared, not run); the graphics card, a picture gallery | Low | L |
@@ -123,6 +123,11 @@ What the waves already closed, by area (kept from the survey of 2026-10-14; newe
   older revolve or a pattern from the timeline rolls the design back to it while its dialog
   is open, and forward after OK / Cancel (`edit_rollback.py`; checked by
   `gaps_edit_rollback.py`). What is left of G-07 is the double-click in the 3D view.
+- **reliability** (2026-12-23, track A, `tracks/a.md`): G-01, G-02, G-04 and G-05 tried again with 27 whole
+  parts of 15 to 40 steps, each after every big early edit compared with the same part built fresh
+  (`headless/hard_edits.py`, `hard_parts.py`, `hard_parts_more.py`; also `outside_picks_check.py`,
+  `sizes_kept_check.py`, `mechanisms_hard_check.py`, `last_step_off_check.py`). G-01, G-02 and G-05 were not
+  as closed as they looked and are now; G-04 is narrowed to what its row says.
 - **drawings** (2026-12-22, parity/drawings): G-21 Hole and Thread Note, G-24 a sheet's own size
   (Sheet Settings), G-41 Leader / Text (Fusion has no separate Note) and Welding Symbol, G-42 Export
   DWG (through an installed converter; without one a DXF is offered), G-62 Exploded View, G-85

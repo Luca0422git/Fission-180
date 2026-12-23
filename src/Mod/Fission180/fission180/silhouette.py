@@ -292,6 +292,9 @@ def build(options, feature=None, name="SilhouetteSplit"):
     return feature
 
 
+bodies.MAKERS[FISSION180_TYPE] = split.not_there
+
+
 def remove(feature):
     split.remove(feature)
 

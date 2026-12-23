@@ -194,6 +194,17 @@ def picks(value):
     return out
 
 
+def _still_there(value, what):
+    """The picks of a setup's orientation or origin, or its error in plain words when one is gone."""
+    found = picks(value)
+    if any(sub.split(".")[-1].startswith("?") for _obj, sub in found):
+        raise CamError(
+            "What was picked for the setup's %s is gone (the design changed): edit the setup and "
+            "pick it again." % what
+        )
+    return found
+
+
 def _next_label(doc, stem, skip=None):
     taken = {o.Label for o in doc.Objects if is_cam_object(o) and o is not skip}
     n = 1
@@ -391,8 +402,8 @@ class Frame:
         if not self.bodies:
             raise CamError("There is no solid body to machine: model the part first.")
         wcs = opts["wcs"]
-        z = picks(setup.CamZ)
-        x = picks(setup.CamX)
+        z = _still_there(setup.CamZ, "orientation")
+        x = _still_there(setup.CamX, "orientation")
         z_dir = _direction(*z[0]) if z and wcs["orientation"] in ("z_x", "z_y") else None
         x_dir = y_dir = None
         if x:
@@ -509,7 +520,7 @@ class Frame:
         elif origin_mode == "model_point":
             origin = core.box_point(model_box, wcs["box_point"])
         elif origin_mode == "selected":
-            point = picks(setup.CamPoint)
+            point = _still_there(setup.CamPoint, "origin")
             if not point:
                 raise CamError(
                     "Origin Selected point: click a corner, an edge or a face for the origin."
