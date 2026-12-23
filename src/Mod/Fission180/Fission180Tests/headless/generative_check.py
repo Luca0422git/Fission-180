@@ -459,8 +459,14 @@ def the_real_study():
 
 
 def main():
+    import inspect
     import traceback
 
+    try:
+        inspect.signature(gen.ENGINE["optimize"]).bind("problem", "options", "progress", "tuning")
+        check(True, "the real optimizer takes what a second try gives it")
+    except TypeError as exc:
+        check(False, "the real optimizer takes what a second try gives it", exc)
     stand_in()
 
     for one in (studies_apart, checks_before, the_space, outcomes_made, corrected, cancelled, the_real_study, undone):

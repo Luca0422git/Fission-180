@@ -598,10 +598,10 @@ def delete_outcome(obj):
 
 
 # -- working them out ------------------------------------------------------------------------------
-def _optimize(problem_, options, progress):
+def _optimize(problem_, options, progress, tuning=None):
     from . import shape_opt_core
 
-    return shape_opt_core.optimize(problem_, options, progress)
+    return shape_opt_core.optimize(problem_, options, progress, tuning)
 
 
 class _Made:
@@ -845,10 +845,11 @@ class Run:
                 return
             self._thread = None
             error = self._box.pop("error", None)
-            if error is not None and task.tries and not task.stopped and isinstance(error, (_voxel_error(), GenerativeError)):
+            if error is not None and task.tries and not task.stopped:
                 # (nothing stronger or lighter can be made: the best of the tries before stays, with what the check found)
-                log("%s: outcome %d, no other try: %s" % (self.label, task.number, error))
-                task.notes.append("Another try was not possible: %s" % error)
+                known = isinstance(error, (_voxel_error(), GenerativeError))
+                (log if known else warn)("%s: outcome %d, no other try: %s" % (self.label, task.number, error))
+                task.notes.append("Another try was not possible%s" % (": %s" % error if known else "."))
                 self._settle(task)
                 return
             if error is not None:
@@ -972,10 +973,12 @@ class Run:
             row = {"asked": box["asked"], "found": found.get("safety"), "moved": found.get("movement"), "mass": found.get("mass")}
             row["good"] = core.good(goal, found)
             row.update(found=found.get("safety"), result=found, made=box["made"], density=box["result"])
-            row["apart"] = _apart(found, box["result"], task.wish["material"]["yield_mpa"])
-            log("%s: outcome %d, %s asked: safety factor %s, movement %s mm. %s" % (
-                self.label, task.number, core.fmt(box["asked"] or 0.0, 3), core.fmt(found.get("safety") or 0.0, 3),
-                core.fmt(found.get("movement") or 0.0, 4), row["apart"] or "The estimate says about the same"))
+            row["apart"] = _apart(found, box["result"])
+            high = getattr(box["result"], "highest", None)
+            log("%s: outcome %d, %s asked: safety factor %s (estimate %s), movement %s mm (estimate %s), %s g" % (
+                self.label, task.number, core.fmt(box["asked"] or 0.0, 3), core.fmt(found.get("safety"), 3),
+                core.fmt(task.wish["material"]["yield_mpa"] / high if high and task.wish["material"]["yield_mpa"] else None, 3),
+                core.fmt(found.get("movement"), 4), core.fmt(getattr(box["result"], "movement", None), 4), core.fmt(1e3 * (found.get("mass") or 0.0), 4)))
             task.tries.append(row)
             again = core.next_safety(goal, task.tries)
             if again is not None:
@@ -1133,13 +1136,12 @@ def _below(goal, found):
     return "Checked with a Static Stress study: %s." % (", and ".join(out) or "the limits are not kept")
 
 
-def _apart(found, result, yield_mpa):
-    """A sentence when the real study and the optimizer's estimate are far apart (a rib nearly cut through?), or ""."""
+def _apart(found, result):
+    """A sentence when the real study and the optimizer's estimate are far apart in how far the part moves (a rib nearly cut
+    through?), or "". (The highest stress alone sits in one corner and is the real study's to say: the next try answers it.)"""
     from . import shape_study_core
 
-    highest = getattr(result, "highest", None)
-    estimate = {"movement": getattr(result, "movement", None), "safety": yield_mpa / highest if highest and yield_mpa else None}
-    return shape_study_core.disagree(found, estimate)
+    return shape_study_core.disagree({"movement": found.get("movement")}, {"movement": getattr(result, "movement", None)})
 
 
 def _voxel_error():
