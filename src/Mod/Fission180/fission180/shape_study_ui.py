@@ -116,6 +116,7 @@ class CriteriaPanel(dialogs._SimPanel):
         self.up.setToolTip("Which side of the part looks up in the printer")
         add("Printed with", self.up)
         self.overhang = panels._number_field("overhang", now["overhang"], "angle", "The flattest underside your printer makes without support")
+        self.overhang.setObjectName("Fission180Shape_overhang")
         add("Steepest overhang", self.overhang)
         self.ways = QtWidgets.QWidget()
         grid = QtWidgets.QGridLayout(self.ways)

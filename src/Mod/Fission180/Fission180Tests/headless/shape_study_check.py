@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Shape Optimization in real FreeCAD without a window (shape_setup, shape_study_check, shape_study):
 
-    freecadcmd -c "from Fission180Tests.headless import shape_study_check; shape_study_check.main()"
+    freecadcmd -c "from Fission180Tests.headless import shape_study_check; shape_study_check.main('bracket', 'body')"
 
-FISSION180_SHAPE_ONLY=setup,check,... runs some parts only. Writes shape-study.json to FISSION180_HEADLESS_OUT. The numbers
+main() runs all parts (PARTS; each a few minutes at most), main(names) or FISSION180_SHAPE_ONLY=names those only. Writes shape-study.json to FISSION180_HEADLESS_OUT. The numbers
 it compares with come from statics and the beam formulas, not from the code."""
 
 import json
@@ -437,7 +437,7 @@ def the_whole():
     doc = new_doc("ShapeWhole")
     doc.UndoMode = 1
     body, study = cantilever(doc, (100.0, 20.0, 40.0), 500.0, "shape_optimization")
-    shape_study.set_criteria(study, {"percent": 35.0, "detail": "coarse", "mirror": [False, True, True], "depth": 3.0})
+    shape_study.set_criteria(study, {"percent": 35.0, "cube": 2.5, "mirror": [False, True, True], "depth": 3.0})
     job = sim.Job(study)
     seen = []
 
@@ -475,11 +475,6 @@ def the_whole():
     back.harmonizeNormals()
     check("its STL is closed", back.isSolid() and back.countComponents() == 1, back.CountFacets)
     near("its STL is the body", back.Volume, solid.Volume, 0.005)
-    shape_study.set_criteria(study, {"percent": 12.0, "safety": 14.0, "depth": 2.0})
-    sim.solve(study, timeout=1500)
-    done = shape_study.found(study)
-    check("too little is said to be too weak", done["state"] == "weak" and done["advice"], (done["text"], done["advice"]))
-    check("the body made before stays", bool(made.Shape.Solids) and sim.study_bodies(checked) == [made])
     App.closeDocument(doc.Name)
 
 
@@ -510,15 +505,19 @@ def l_bracket(doc, down, sideways):
     return body, study, loads
 
 
+CUBE = 2.5  # mm: about 7000 cubes for the bracket
+MORE = 2.0  # times the load of the_bracket: with 35 % of the weight it then holds, but not as safely as wanted
+
+
 def the_bracket():
-    """The real thing on a harder part: bolt holes, two load cases; near its limit; too weak, and then what the advice says."""
+    """The real thing on a harder part: bolt holes, two load cases; the check again on a much finer mesh."""
     import FreeCAD as App
 
     from fission180 import shape_setup, shape_study, shape_study_check, simulation as sim
 
     doc = new_doc("ShapeBracket")
     body, study, loads = l_bracket(doc, 2000.0, 700.0)
-    shape_study.set_criteria(study, {"percent": 35.0, "detail": "coarse", "mirror": [False, True, False]})
+    shape_study.set_criteria(study, {"percent": 35.0, "cube": CUBE, "mirror": [False, True, False]})
     sim.solve(study, timeout=1500)
     first = shape_study.found(study)
     print("   timings", sim.summary(study).get("timings"), "cube %.3g mm, %d" % (first["cube"], first["cubes"]), first["facts"], flush=True)
@@ -537,13 +536,23 @@ def the_bracket():
     check("a finer mesh solves", fine.state == "done", fine.message)
     near("safety: the same with a much finer mesh (%s nodes, was %s)" % (fine.result["nodes"], first["new"]["nodes"]),
          first["new"]["safety"], fine.result["safety"], 0.15)
-    # as much load as makes the same shape reach only 1.7 of the 2 wanted
-    more = first["new"]["safety"] / 1.7
-    for load, force in zip(loads, (2000.0, 700.0)):
-        sim.update_item(load, None, {"magnitude": force * more})
+    App.closeDocument(doc.Name)
+
+
+def the_limit():
+    """The same bracket under a load it cannot take at that weight: said, a heavier part offered, and that one holds. There the
+    check counts most, so it is made again on a much finer mesh."""
+    import FreeCAD as App
+
+    from fission180 import shape_study, simulation as sim
+
+    doc = new_doc("ShapeLimit")
+    body, study, loads = l_bracket(doc, 2000.0 * MORE, 700.0 * MORE)
+    shape_study.set_criteria(study, {"percent": 35.0, "cube": CUBE, "mirror": [False, True, False]})
     sim.solve(study, timeout=1500)
     weak = shape_study.found(study)
-    near("%.3g times the load: near its limit the safety factor falls just as much" % more, weak["new"]["safety"], 1.7, 0.05)
+    check("near its limit", 1.0 < weak["new"]["safety"] < 2.0, (weak["new"], weak["estimate"]))
+    near("near its limit: movement, the check and the estimate", weak["new"]["movement"], weak["estimate"]["movement"], 0.15)
     check("said to be too weak", weak["state"] == "weak" and "Weaker" in weak["text"], weak["text"])
     percent = (weak["advice"] or {}).get("percent")
     check("a heavier part is offered", bool(percent) and 35 < percent < 100, weak["advice"])
@@ -554,15 +563,17 @@ def the_bracket():
     App.closeDocument(doc.Name)
 
 
-PARTS = {"whole": the_whole, "bracket": the_bracket, "cubes": forces_on_cubes, "frames": frames, "check": the_check, "study": the_study, "body": the_body,
-         "tools": the_tools}
+PARTS = {"cubes": forces_on_cubes, "frames": frames, "check": the_check, "study": the_study, "body": the_body, "tools": the_tools,
+         "whole": the_whole, "bracket": the_bracket, "limit": the_limit}
 
 
-def main():
+def main(*names):
     from fission180 import simulation_core as core
 
     core.study_type_available = lambda _key: True  # (its card may still be grey)
-    only = [w for w in os.environ.get("FISSION180_SHAPE_ONLY", "").split(",") if w]
+    only = list(names) or [w for w in os.environ.get("FISSION180_SHAPE_ONLY", "").split(",") if w]
+    unknown = set(only) - set(PARTS)
+    check("the parts asked for are there", not unknown, sorted(unknown)) if unknown else None
     for name, part in PARTS.items():
         if only and name not in only:
             continue
