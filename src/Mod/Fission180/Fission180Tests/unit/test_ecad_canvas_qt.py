@@ -12,7 +12,7 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 MODULE = os.path.dirname(os.path.dirname(HERE))
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(MODULE)))
-CHECKS = ("elec_canvas_check", "elec_sch_check")
+CHECKS = ("elec_canvas_check", "elec_sch_check", "elec_pcb_check")
 
 
 def _root():
