@@ -148,6 +148,15 @@ class Shaking:
             },
         ]
 
+    def _short_of(self, modes_hz, number):
+        """{"looked_to", "modes"} when the vibrations found end too low for the frequency (more than
+        rules.MOST_MODES of them, or more than the mesh has): others can be near it."""
+        real = [f for f in modes_hz if f > 0]
+        top = max(real or [0.0])
+        if not number or top >= shake_core.REACH * self.hz:
+            return {}
+        return {"looked_to": top, "modes": len(real)}
+
     def part(self, case, modes_hz):
         """(caller's thread) ([result_objects' rows], {id: summary}, {id: label})."""
         import numpy as np
@@ -198,6 +207,7 @@ class Shaking:
                     "safety": min(known) if known else None,
                     "nearest": min(modes_hz, key=lambda f: abs(f - self.hz)) if number else None,
                     "against_holding": self.held,
+                    **self._short_of(modes_hz, number),
                 },
             }
             sets.append(

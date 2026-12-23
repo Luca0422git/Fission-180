@@ -203,6 +203,86 @@ def beam_shaken_at_its_end(doc):
             bad("shaken at %g Hz: says %s at most" % (hz, done["shake"]["most"]))
 
 
+@case
+def shaken_too_fast(doc):
+    """Faster than the vibrations that were looked for: said, and no "nearest vibration" that is not."""
+    from fission180 import simulation_results as results_data
+
+    part = body(doc, Part.makeBox(30, 10, 10))
+    study = study_of(doc, "modal", [part], 15, shake=True, shake_hz=1e6, damping=1.0)
+    hold(study, on(part, "x", 0))
+    push(study, on(part, "x", 30), 1.0, (0, 0, 1))
+    solve(study)
+    state, _head, words = results_data.verdict(study)
+    if state == "above" or not any("looked for only up to" in w for w in words):
+        bad("1 MHz: %s, %s" % (state, words))
+    if any("nearest vibration" in w for w in words):
+        bad("1 MHz: a nearest vibration is named: %s" % words)
+    sim.set_settings(study, {"shake_hz": 200.0})
+    solve(study)
+    if any("looked for only" in w for w in results_data.verdict(study)[2]):
+        bad("200 Hz: %s" % results_data.verdict(study)[2])
+
+
+@case
+def heat_in_few_steps(doc):
+    """Two moments for the whole time, short, middling and long: a bar in hot air at its end against
+    the series (Heisler), at its far end."""
+    L, film = 0.060, 1000.0
+    part = body(doc, Part.makeBox(60, 10, 10))
+    study = study_of(doc, "thermal", [part], 4)
+    load(study, "convection", on(part, "x", 0), film=film, ambient=120.0)
+    biot, terms = film * L / 50.0, []
+    for n in range(40):
+        low, high = n * math.pi, n * math.pi + math.pi / 2
+        for _k in range(60):
+            z = (low + high) / 2
+            if (z * math.sin(z) - biot * math.cos(z)) * (-1) ** n > 0:
+                high = z
+            else:
+                low = z
+        terms.append((z, 4 * math.sin(z) / (2 * z + math.sin(2 * z))))
+    for duration in (20.0, 300.0, 3000.0):
+        over_time(study, 20.0, duration, 2)
+        solve(study)
+        fourier = 50.0 / heat_store(study, part) * duration / L**2
+        left = sum(c * math.exp(-z * z * fourier) for z, c in terms)
+        found = at(study, "temperature", x=60)
+        check("two moments in %g s" % duration, 20 + 100 * (1 - left), found, 1.0, 100)
+
+
+@case
+def print_is_never_flattered(doc):
+    """The lowest safety factor of a bent print is not above the one of a sandwich beam whose solid skin
+    breaks first, whatever the infill, the walls and the way up."""
+    from fission180 import material as materials
+
+    L, b, h = 120.0, 16.0, 12.0
+    for infill, walls, layers, up in ((20, 3, 5, "z"), (60, 0, 5, "z"), (20, 3, 5, "x"), (100, 3, 5, "x")):
+        direction = [1.0, 0, 0] if up == "x" else [0, 0, 1.0]
+        opts = dict(infill=float(infill), walls=walls, layers=layers, direction=direction)
+        part, study = _printed(doc, Part.makeBox(L, b, h), 4.0, **opts)
+        materials.assign(part, "pla")
+        hold(study, on(part, "x", 0))
+        push(study, on(part, "x", L), 20.0, (0, 0, -1))
+        solve(study)
+        printed = sim.study_material(study, part)[1]["printed"]
+        side, flat = print_core.skins(printed)
+        _r, share, _s = print_core.infill_shares(printed)
+        high = side if up == "x" else flat
+        inside = max(b - 2 * side, 0) * max(h - 2 * high, 0) ** 3 / 12
+        whole = b * h**3 / 12
+        skin = 20.0 * (L / 2) * (h / 2) / (whole - inside + share * inside)
+        strong = printed["solid"]["yield_mpa"] * (printed["across"] if up == "x" else 1.0)
+        res = sim.results(study)
+        found = min(
+            v for p, v in zip(res.points, res.values("safety")) if abs(p.x - L / 2) < 4
+        )
+        print("| print %d %%, %s up | %.3g | %.3g |" % (infill, up, strong / skin, found), flush=True)
+        if found > 1.03 * strong / skin:
+            bad("a print of %d %%, %s up, is flattered: %s, on paper %s" % (infill, up, found, strong / skin))
+
+
 # -- 3D-printed bodies -----------------------------------------------------------------------------
 def _printed(doc, shape, size, **options):
     part = body(doc, shape, gpa=3.0, nu=0.35, density=1.24)

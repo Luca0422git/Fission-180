@@ -13,7 +13,7 @@ Pushed to `track/e-check` (the only branch this session may push to), on top of 
    same to 0.01 %. A part that only a bolt cools can now be solved. A note says how much flows, and from which end.
 
 3. **Heat over time, load cases, shaking and 3D-printed bodies (`track/e2-simulation`) checked, on the code joined with everything here.**
-   Every number held. Ten cases of my own (`sim_second_check`), none of them in its own tests:
+   Every number held but one sentence (below). Thirteen cases of my own (`sim_second_check`), none of them in its own tests:
 
 | What | Paper | Off |
 |---|---|---|
@@ -26,6 +26,15 @@ Pushed to `track/e-check` (the only branch this session may push to), on top of 
 | Print of infill only; layers 0, 30, 60, 90 degrees to the pull | its own law | 0.0 %; at most 1.0 % |
 | Print with solid top layers as a sandwich beam, bent | 2.17 mm | +8 % (to the safe side; the mesh's) |
 | Printed column: buckling, vibration, held and warmed | Euler and others | at most 0.5 % |
+
+   **Was wrong, is right now:** shaken faster than the vibrations that were looked for (the first 100 at most), a part was told "The nearest vibration of
+   its own is at 15.9 kHz, 60 % away" at 40 kHz, though others can lie between. Now an amber TAKE CARE, and no nearest one is named.
+
+   **Is the print estimate on the safe side?** In all seven bent bars tried, yes: safety factors 3.4 to 4.8 where a sandwich beam on paper gives 5.7 to 6.7
+   (layers across the pull: 1.6 for 2.4), so up to 45 % too careful. At 100 % infill 5 % below paper. Infill's stiffness and strength stay below the
+   theoretical upper bound (Hashin and Shtrikman) at every infill, and 100 % gives the solid's numbers. This tests the formulas, not a real print.
+
+   **Few time steps:** two moments for the whole time are at most 0.4 of 100 degrees off. **Solver files:** no number over 20 characters.
 
    Also held: impossible settings, a material without a specific heat, printed steel, undo, clone, save and reopen, the report, 59 AI calls.
    Told to its session, not repaired here: at "Start" the results say the part "has taken up 31.3 J since the start" (it is 0); the note on a print's
