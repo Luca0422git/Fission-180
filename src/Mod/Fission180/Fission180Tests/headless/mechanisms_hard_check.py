@@ -597,6 +597,9 @@ CASES = (jansen_leg, coupled_wheels, machine_in_a_component, crane, planet_gears
 
 
 def main(only=None):
+    from fission180 import picks
+
+    picks.install()  # (as the program does when it starts)
     only = only or [n for n in os.environ.get("FISSION180_MECHANISMS", "").split(",") if n]
     for case in CASES:
         if only and case.__name__ not in only:

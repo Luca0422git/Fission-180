@@ -1168,7 +1168,9 @@ def likeness(shape, element, sig, size=None):
             if off > ALIKE_RADIUS * max(sig["radius"], 1e-9):
                 return None
             d = (_vec(other["centre"]) - _vec(sig["centre"])).Length
-            return d + off if d <= reach else None
+            # (a joint is on its centre: of the two rims a bevel makes of one, the one there. Told
+            # apart by neither, one joint of a linkage went 0.5 mm in, 2026-12-23)
+            return d + 0.25 * off if d <= reach else None
         if "dir" in sig and "dir" in other:
             if abs(_vec(other["dir"]).dot(_vec(sig["dir"]))) < ALIKE_DOT:
                 return None
