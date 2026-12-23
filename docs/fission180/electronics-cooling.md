@@ -1,5 +1,7 @@
 # Electronics Cooling: does it get too hot?
 
+**Not switched on yet:** its card in New Simulation Study is grey until its results are checked and reviewed.
+
 SIMULATION > New Simulation Study > **Electronics Cooling** finds out how hot the parts of a box with electronics get, with
 the air moving around them: by itself (warm air rises) or pushed by a fan. You do not draw any air. Fission 180 finds it: it is
 the space your parts leave free.

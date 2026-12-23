@@ -59,7 +59,6 @@ Done: Body1 is Aluminium, 64.8 g.
 ## See also
 
 - Recipe: [L bracket with mounting holes](fission180://docs/recipes/bracket.md)
-- Recipe: [does the fan keep the chip cool enough? (Electronics Cooling)](fission180://docs/recipes/electronics-cooling.md)
 - Recipe: [how hot does it get, and at what speed does it hum? (Thermal, Modal, Thermal Stress, Buckling)](fission180://docs/recipes/heat-and-vibration.md)
 - Recipe: [is this bracket strong enough? (Static Stress)](fission180://docs/recipes/static-stress.md)
 - Golden models built with its steps (read one with docs_read golden/<id>): `export_report_design`, `inspect_com_materials`

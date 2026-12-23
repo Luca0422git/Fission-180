@@ -10,7 +10,7 @@ from . import brief
 KIND = "electronics_cooling"  # (cooling_core.KIND; its tables are checked against cooling_core's by the tests)
 # as the study's card in simulation_core.STUDY_TYPES (which the Claude extension's server does not carry); the checks of
 # this study set the variable (Fission180Tests/headless/cooling_designs.switch_on), so they run while the card is grey
-READY = True or bool(os.environ.get("FISSION180_TRY_COOLING"))
+READY = False or bool(os.environ.get("FISSION180_TRY_COOLING"))
 STUDY_KINDS = (KIND,) if READY else ()
 OPTIONS = {
     "part_heat": ("power", "limited", "limit"),

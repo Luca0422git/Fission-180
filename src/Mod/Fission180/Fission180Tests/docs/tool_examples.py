@@ -1612,18 +1612,6 @@ EXAMPLES = [
                  "distance": -5},
         "note": "push the floor of an open box of surfaces 5 mm down: the walls grow",
     },
-    {
-        "tool": "add_load",
-        "setup": "cool_board",
-        "args": {"kind": "part_heat", "on": [{"body": "Chip"}], "options": {"power": 1, "limited": True, "limit": 85}},
-        "note": "a chip that makes 1 W and may get 85 °C hot (an Electronics Cooling study)",
-    },
-    {
-        "tool": "study_settings",
-        "setup": "cool_ready",
-        "args": {"airflow": {"room": 35, "stands": "free", "grid": "fast"}},
-        "note": "an Electronics Cooling study: a warm room, air under the board too, a first look",
-    },
 ]
 
 # -- MANUFACTURE and ANIMATION (wave 7, builder workspaces-2) -----------------------------------
