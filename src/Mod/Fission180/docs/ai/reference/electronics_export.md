@@ -6,14 +6,15 @@ Fusion: ELECTRONICS > MANUFACTURING > Export. Category: Electronics. Writes file
 
 ## What it does
 
-Write an electronics design's files into a folder: gerber (the copper, mask, silkscreen and outline layers with the drill files: what a board maker needs; zip true packs them into the one file most makers take), bom (the parts list, CSV), positions (where a machine puts the parts, CSV), kicad (the whole project as KiCad files). Left out: gerber, bom, positions. The answer names every file. A board with errors is written all the same and the answer says so: run electronics_check first.
+Write an electronics design's files into a folder: gerber (the copper, mask, silkscreen and outline layers with the drill files: what a board maker needs; zip true packs them into the one file most makers take), bom (the parts list, CSV), positions (where a machine puts the parts, CSV), drawing (both sides in real size, PDF, to print and lay the parts on), kicad (the whole project as KiCad files). Left out: gerber, bom, positions, drawing. The answer names every file. A board with errors is written all the same and the answer says so: run electronics_check first.
 
 ## Arguments
 
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `folder` (required) | string |  |  |  | where (a full path; made when it is not there) |
-| `what` | array of strings |  |  | at least 1 item(s), at most 4 item(s) | the files |
+| `what` | array of strings |  |  | at least 1 item(s), at most 5 item(s) | the files |
+| `maker` | `any` \| `jlcpcb` \| `pcbway` \| `seeed` |  | `"any"` |  | whose columns the two lists get |
 | `zip` | boolean |  | `false` |  | also one .zip for the board maker |
 | `design` | string |  |  |  | which electronics design (its name); only needed with several |
 | `overwrite` | boolean |  | `false` |  | replace a file that is already there (left out: such a file is refused, naming it; nobody is asked) |
@@ -70,6 +71,8 @@ The files are written.
 
 - everything to order the board and its parts:
   `{"folder": "~/boards/lamp", "zip": true}`
+- the same for one maker's order page:
+  `{"folder": "~/boards/lamp", "maker": "jlcpcb", "zip": true}`
 - as a KiCad project:
   `{"folder": "~/boards/lamp/kicad", "what": ["kicad"]}`
 
