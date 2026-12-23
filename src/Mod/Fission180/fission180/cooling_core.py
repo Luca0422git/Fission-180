@@ -637,7 +637,11 @@ def solver_words(words):
     """The solver's own words without its numbers in degrees: `sentences` says those, in the design's unit."""
     said = [text for text in re.split(r"(?<=[.])\s+(?=[A-Z])", str(words or "").strip()) if text]
     said = [text for text in said if not _DEGREES.search(text)]
-    return " ".join(FAST_AIR if text.startswith(_TURBULENT) else text for text in said)
+    ours = {_TURBULENT: FAST_AIR, "Settled: the air still moves a little": HARDLY_MOVES}
+    return " ".join(next((new for old, new in ours.items() if text.startswith(old)), text) for text in said)
+
+
+HARDLY_MOVES = "Settled: the air still moves a little, but the temperatures hardly change with it."
 
 
 _DEGREES = re.compile(r"^Finer cells could| is at \S+ degrees on average | went up and down between ")

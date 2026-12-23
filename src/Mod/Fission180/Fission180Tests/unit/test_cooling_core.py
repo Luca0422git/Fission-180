@@ -257,6 +257,8 @@ class Window(unittest.TestCase):
         self.assertEqual(cool.solver_words("Settled: still. Finer cells could still change it by 2.0 degrees."), "Settled: still.")
         rough = "Part of the air is turbulent; how it takes up heat there is known to about 20 %, up or down."
         self.assertEqual(cool.solver_words("Settled: still. Finer cells could still change it by 2.0 degrees. " + rough), "Settled: still. " + cool.FAST_AIR)
+        still = cool.solver_words("Settled: the air still moves a little, but the highest temperatures with it by 0.3 degrees at most. " + rough)
+        self.assertEqual(still, cool.HARDLY_MOVES + " " + cool.FAST_AIR)
         for start, more in (
             ("Swings a little: the air never comes to rest, but its average does.", " Chip is at 81.7 degrees on average and goes up to 82.4. "),
             ("Not settled: the numbers were still moving when the calculation ended. Do not rely on them.",
