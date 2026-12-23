@@ -45,12 +45,17 @@ def _name(path):
     return out
 
 
-def _drc(path, version):
+def _uids(text):
+    return collections.Counter(re.findall(r'\((?:uuid|tstamp) "?([^")]+)"?\)', text))
+
+
+def _drc(path, version, known):
+    """`known`: the uuids to compare; one that a file has twice is a new one in ours, one that it lacks is made."""
     found = kicad.drc(path, version=version, libraries=False)
     out = collections.Counter()
     for part, findings in found.items():
         for one in findings:
-            items = tuple(sorted((x["text"], x["uuid"], x["x"], x["y"]) for x in one["items"]))
+            items = tuple(sorted((x["text"], x["uuid"] if x["uuid"] in known else "", x["x"], x["y"]) for x in one["items"]))
             out[(part, one["type"], one["severity"], one["text"], one["excluded"], items)] += 1
     return out
 
@@ -108,7 +113,9 @@ def compare(path, version, drc=True):
                     % (name, sum(gone.values()), sum(new.values()), list(gone)[:3], list(new)[:3])
                 )
         if drc:
-            a, b = (_drc(side, version) for side in sides)
+            before, after = _uids(text), _uids(made)
+            known = {uid for uid, count in before.items() if count == 1 and after[uid] == 1}
+            a, b = (_drc(side, version, known) for side in sides)
             gone, new = a - b, b - a
             if gone or new:
                 kinds = collections.Counter(), collections.Counter()
