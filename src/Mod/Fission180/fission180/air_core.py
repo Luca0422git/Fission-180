@@ -27,6 +27,7 @@ from concurrent.futures import ThreadPoolExecutor
 try:
     import numpy as np
     import scipy.sparse as sp
+    from scipy.sparse.csgraph import connected_components
 except ImportError:
     np = sp = None
 
@@ -135,6 +136,12 @@ class Space:
         i[others[1]] = f[1] + self.pad[others[1]]
         i[o.axis] = np.full(len(f[0]), o.plane - 1 + self.pad[o.axis])
         return np.ravel_multi_index(i, self.S)
+
+
+def dot(a, b):
+    """Sum of a * b. Not a @ b: that starts the BLAS library's own threads, which on a busy computer wait for
+    each other longer than the sum takes."""
+    return float(np.einsum("i,i->", a, b))
 
 
 def shifted(a, s, fill=0):
@@ -280,7 +287,7 @@ class Multigrid:
         lv = self.levels[at]
         if at == len(self.levels) - 1:
             if self.bottom is not None:
-                return self.bottom @ b
+                return np.einsum("ij,j->i", self.bottom, b)
             return self.smooth(lv, np.zeros_like(b), b, range(len(lv.lines)))
         x = self.damping * lv.line_solve(len(lv.lines) - 1, b)
         x = self.smooth(lv, x, b, range(len(lv.lines) - 2, -1, -1))
@@ -300,24 +307,24 @@ def solve_symmetric(matvec, b, mg, tol=1e-2, rounds=30, x=None, dead=None):
     """Conjugate gradients behind one multigrid cycle. Returns (x, relative residual, rounds)."""
     x = np.zeros_like(b) if x is None else x
     r = b - matvec(x) if x.any() else b.copy()
-    start = float(np.sqrt(b @ b))
+    start = math.sqrt(dot(b, b))
     if start == 0.0:
         return np.zeros_like(b), 0.0, 0
     p, rz_old, r_old = None, 1.0, None
-    left = float(np.sqrt(r @ r)) / start
+    left = math.sqrt(dot(r, r)) / start
     done = 0
     while left > tol and done < rounds:
         z = mg.cycle(r.astype(np.float32)).astype(float)
         if dead is not None:
             z[dead] = 0.0
-        rz = float(r @ z)
-        p = z if p is None else z + max((rz - float(z @ r_old)) / rz_old, 0.0) * p
+        rz = dot(r, z)
+        p = z if p is None else z + max((rz - dot(z, r_old)) / rz_old, 0.0) * p
         q = matvec(p)
-        step = rz / max(float(p @ q), 1e-300)
+        step = rz / max(dot(p, q), 1e-300)
         x = x + step * p
         r_old, rz_old = r, rz
         r = r - step * q
-        left = float(np.sqrt(r @ r)) / start
+        left = math.sqrt(dot(r, r)) / start
         done += 1
     return x, left, done
 
@@ -395,6 +402,7 @@ class Flow:
     def __init__(self, space, air, laminar=True, threads=1):
         self.space, self.air = space, air
         self.nu = air.viscosity / air.density
+        self.density = air.density
         sp_, s, n = space, space.s, space.size
         self.first, self.last = s[0], n - 2 * s[0]
         self.pool = ThreadPoolExecutor(threads) if threads > 1 else None
@@ -411,11 +419,11 @@ class Flow:
             open_ = (air_ & (next_ == AIR)) | (air_ & (next_ == OUT)) | ((kind == OUT) & (next_ == AIR))
             self.unknown.append(open_.copy())
             self.wet.append(open_)
-            for end in (0, 1):  # walls that slide
-                side = space.case.side(ag.SIDES[2 * [b for b in range(3) if b != a][0]])
-        self.loss = [None] * 3  # (faces, loss number) per direction
+        self.loss = [[] for _ in range(3)]  # per direction: Loss
+        self.fans = []
         self.push = [np.zeros(n) for _ in range(3)]  # m2/s2: what a fan adds (pressure over density)
         self._sliding_walls()
+        self._openings()
         self.solid_like = np.isin(kind, (SOLID, SLIP))
         self._geometry()
         self.matrix = [seven_points(n, s, diag=False) for _ in range(3)]
@@ -426,6 +434,53 @@ class Flow:
         self.nut = None
         self.force = [None] * 3
         self.mg, self.mg_age = None, 0
+
+    def _openings(self):
+        """Fans, vents and open sides: on which faces, and what they do to the pressure."""
+        sp_ = self.space
+        taken = [np.zeros(sp_.size, bool) for _ in range(3)]
+        self.places = []  # (opening, faces, sizes m2, way) in the order of Case.fans + Case.vents
+        for o in sp_.openings:
+            at = sp_.opening_faces(o)
+            at = at[self.unknown[o.axis][at] & ~taken[o.axis][at]]
+            taken[o.axis][at] = True
+            size = sp_.area[o.axis][at]
+            self.places.append((o, at, size))
+            total = float(size.sum())
+            if not len(at):
+                continue
+            stretch = total / (o.area * 1e-6) if o.area > 0 else 1.0  # a circle made of squares
+            if o.fan:
+                way = 1.0 if o.what.way >= 0 else -1.0
+                if o.what.curve is None:
+                    self.unknown[o.axis][at] = False
+                    self.u[o.axis][at] = way * float(o.what.flow) / total
+                else:
+                    top = max(float(q) for q, _p in o.what.curve)
+                    fan = {"o": o, "at": at, "size": size, "total": total, "way": way, "top": top}
+                    fan["draws"] = not (o.outside and way == -o.outside)  # it sucks from inside the space
+                    self.fans.append(fan)
+                    self.u[o.axis][at] = way * 0.5 * top / total
+            else:
+                v = o.what
+                number = float(v.loss if v.loss is not None else ag.grille_loss(v.free)) * stretch**2
+                drag = float(v.resistance) * stretch / self.density
+                self.loss[o.axis].append((at, size, number, drag, o.outside))
+        for a in range(3):
+            for end in (0, 1):
+                if sp_.case.side(ag.SIDES[2 * a + end]).kind != "open":
+                    continue
+                at = np.full(sp_.S, False)
+                spot = [slice(None)] * 3
+                spot[a] = sp_.layer(a, 0) if end == 0 else sp_.layer(a, 1) - 1
+                at[tuple(spot)] = True
+                at = np.flatnonzero(at.ravel() & self.unknown[a] & ~taken[a])
+                if len(at):
+                    self.loss[a].append((at, sp_.area[a][at], 0.0, 0.0, -1 if end == 0 else 1))
+
+    def fan_flow(self, fan):
+        """m3/s through a fan, in its direction."""
+        return fan["way"] * dot(self.u[fan["o"].axis][fan["at"]], fan["size"])
 
     def _sliding_walls(self):
         sp_ = self.space
@@ -527,11 +582,24 @@ class Flow:
             r += g
             inv[a:b] = dia
             rhs[a:b] = r
-        if self.loss[d] is not None:
-            at, number = self.loss[d]
+        for at, size, number, drag, outside in self.loss[d]:
             v = phi[at]
-            inv[at] += number * np.abs(v) * area[at]
-            rhs[at] += 0.5 * number * np.abs(v) * v * area[at]
+            # air at rest outside is sped up on its way in: its pressure drops by rho v^2 / 2
+            whole = number + (v * outside < 0) if outside else number
+            fast = np.abs(v) * size
+            inv[at] += whole * fast + drag * size
+            rhs[at] += 0.5 * whole * fast * v
+        for fan in self.fans:
+            if fan["o"].axis == d:
+                at, size, way = fan["at"], fan["size"], fan["way"]
+                flow = self.fan_flow(fan)
+                pressure, slope = ag.fan_pressure(fan["o"].what.curve, flow)
+                pressure /= self.density
+                stiff = max(-slope, 0.0) * fan["total"] / self.density * size
+                inv[at] += stiff
+                rhs[at] += stiff * phi[at] + way * pressure * size
+                if fan["draws"]:
+                    rhs[at] += way * 0.5 * phi[at] ** 2 * size
         un = self.unknown[d]
         m = self.matrix[d][0]
         near = m @ self.unknown_f[d]
@@ -569,10 +637,19 @@ class Flow:
             self.inside[d] = (shifted(self.space.kind, s[d], SOLID) == AIR).astype(float)
         self.unknown_f = [u.astype(float) for u in self.unknown]
         self.lack = [(0.0, 1.0)] * 3
-        from scipy import ndimage
-
-        lab, count = ndimage.label(self.space.kind3 == AIR)
-        self.region = lab.ravel()
+        n = self.space.size
+        rows, cols = [], []
+        for d in range(3):
+            at = np.flatnonzero(self.unknown[d] & self.space.air & shifted(self.space.air, s[d], False))
+            rows.append(at)
+            cols.append(at + s[d])
+        rows, cols = np.concatenate(rows), np.concatenate(cols)
+        graph = sp.coo_matrix((np.ones(len(rows), np.int8), (rows, cols)), shape=(n, n)).tocsr()
+        _count, lab = connected_components(graph, directed=False)
+        lab = np.where(self.space.air, lab + 1, 0)
+        _u, self.region = np.unique(np.append(lab, 0), return_inverse=True)
+        self.region = self.region[:-1]
+        count = int(self.region.max())
         self.regions = count
         vents = np.zeros(count + 1, bool)
         for d in range(3):
@@ -583,6 +660,21 @@ class Flow:
         self.closed = ~vents  # regions whose pressure is only known up to a number
         self.closed[0] = False
         self.region_size = np.bincount(self.region, minlength=count + 1).astype(float)
+        # a fan that always moves the same air needs a way for it to come from and go to
+        net = np.zeros(n)
+        for o, at, size in self.places:
+            if o.fan and o.what.curve is None and len(at):
+                f = self.u[o.axis][at] * size
+                net[at] -= f
+                net[at + s[o.axis]] += f
+        sums = np.abs(np.bincount(self.region, net, minlength=count + 1)) * self.closed
+        gross = np.bincount(self.region, np.abs(net), minlength=count + 1)
+        if (sums > 1e-6 * np.maximum(gross, 1e-30)).any():
+            names = ", ".join(o.what.name for o, at, _ in self.places if o.fan and o.what.curve is None and len(at))
+            raise ag.BadCase(
+                f"The air moved by {names} has nowhere to come from or to go to: "
+                "a fan needs a second opening (a vent or an open side)."
+            )
 
     def level_out(self, b):
         """Takes the mean of b out of every closed region (what a closed space cannot take in)."""
