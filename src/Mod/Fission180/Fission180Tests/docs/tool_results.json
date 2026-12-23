@@ -17622,6 +17622,77 @@
    "is_error": false
   }
  },
+ "canvas_render#1": {
+  "setup": "plate_boss",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "geometry": [
+      {
+       "rect": [
+        0,
+        0,
+        60,
+        40
+       ],
+       "name": "base"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch1",
+     "distance": 10
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "offset": 10,
+     "geometry": [
+      {
+       "circle": [
+        10,
+        20,
+        5
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch2",
+     "distance": 5
+    }
+   }
+  ],
+  "args": {
+   "action": "start",
+   "light_paths": 4
+  },
+  "note": "a first look at the picture in the 3D view (needs the Fission 180 window)",
+  "answer": {
+   "text": "Rendering  0:26   4 of 640 light paths, rough\n{\"state\":\"rendering\",\n\"light_paths\":4,\n\"of\":640,\n\"fineness\":\"rough\",\n\"seconds\":26.1,\n\"scene\":{\"environment\":\"studio\",\n\"rotation\":0,\n\"brightness\":100,\n\"background\":\"color\",\n\"color\":\"#ffffff\",\n\"ground\":true,\n\"reflections\":false,\n\"camera\":\"view\",\n\"focal_length\":50,\n\"exposure\":0,\n\"blur\":false,\n\"f_number\":5.6,\n\"focus\":[],\n\"aspect\":\"view\",\n\"relief\":true,\n\"lamps\":[],\n\"picture\":\"\"}}",
+   "is_error": false,
+   "image": [
+    600,
+    273
+   ]
+  }
+ },
  "render_picture#1": {
   "setup": "plate_boss",
   "setup_calls": [

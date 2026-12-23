@@ -2339,8 +2339,9 @@ EXAMPLES += [
         "tool": "canvas_render",
         "setup": "plate_boss",
         "program": "renderer",
-        "args": {"action": "start", "light_paths": 48},
-        "note": "the picture in the 3D view, as fine as Draft (needs the Fission 180 window)",
+        "volatile": True,  # (it says how long it took)
+        "args": {"action": "start", "light_paths": 4},
+        "note": "a first look at the picture in the 3D view (needs the Fission 180 window)",
         "gui": True,
     },
     {

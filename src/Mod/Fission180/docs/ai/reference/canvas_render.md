@@ -20,7 +20,7 @@ The photo-like picture in the window's 3D view itself, finer from second to seco
 
 ## Answer
 
-A plain sentence. The example below shows a real one.
+A plain sentence, then JSON with: `state`, `light_paths`, `of`, `fineness`, `seconds`, `scene`, and the picture as a PNG image. The example below shows a real one.
 
 ## Errors
 
@@ -28,6 +28,56 @@ A plain sentence. The example below shows a real one.
 - Without the Fission 180 window: `This needs the Fission 180 window, and Fission 180 is running without one (headless / command line).`
 - Arguments of the wrong type, out of their limits or not in the table are refused the same way, each problem in a sentence ("radius must be a number above 0").
 - When it cannot be done the answer says why in a sentence (isError true) and nothing changes.
+
+## Example 1: a first look at the picture in the 3D view (needs the Fission 180 window)
+
+Starting from this design (made by these calls):
+
+```json
+[
+  {"tool": "new_design", "args": {"name": "Example"}},
+  {"tool": "create_sketch", "args": {"plane": "XY", "geometry": [{"rect": [0, 0, 60, 40], "name": "base"}]}},
+  {"tool": "extrude", "args": {"profile": "Sketch1", "distance": 10}},
+  {"tool": "create_sketch", "args": {"plane": "XY", "offset": 10, "geometry": [{"circle": [10, 20, 5]}]}},
+  {"tool": "extrude", "args": {"profile": "Sketch2", "distance": 5}}
+]
+```
+
+The call:
+
+```json
+{"tool": "canvas_render", "args": {"action": "start", "light_paths": 4}}
+```
+
+The answer:
+
+```text
+Rendering  0:26   4 of 640 light paths, rough
+{"state":"rendering",
+"light_paths":4,
+"of":640,
+"fineness":"rough",
+"seconds":26.1,
+"scene":{"environment":"studio",
+"rotation":0,
+"brightness":100,
+"background":"color",
+"color":"#ffffff",
+"ground":true,
+"reflections":false,
+"camera":"view",
+"focal_length":50,
+"exposure":0,
+"blur":false,
+"f_number":5.6,
+"focus":[],
+"aspect":"view",
+"relief":true,
+"lamps":[],
+"picture":""}}
+```
+
+With it, the picture itself: a 600 x 273 PNG (MCP image content).
 
 ## More argument examples
 
