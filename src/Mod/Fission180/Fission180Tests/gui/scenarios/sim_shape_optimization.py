@@ -191,13 +191,14 @@ def e_solve():
     d_solve()
 
 
-e_solve.done = lambda: card() is not None and card().again.isVisible()
+# (the old card says "out of date" until the new result is there)
+e_solve.done = lambda: not s.solving() and card() is not None and not card().warning.isVisible()
 e_solve.timeout_s = 240
 
 
 def e_look():
     h.shot("weak")
-    h.check("a heavier part is offered", "%" in card().again.text(), card().again.text())
+    h.check("a heavier part is offered", card().again.isVisible() and "%" in card().again.text(), card().again.text())
     h.check("said in red", card().verdict.text() != "", card().verdict.text())
 
 

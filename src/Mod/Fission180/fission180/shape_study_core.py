@@ -535,8 +535,11 @@ def advice(part, found, original, wanted, goal="stiff", detail=None):
     if detail:
         return {"percent": None, "detail": detail, "text": "Try again with Detail: %s." % detail.capitalize()}
     percent = heavier(part, safety, wanted)
+    if percent >= 100 and whole and safety and whole > wanted > safety:
+        # (the rule of thumb runs past the whole part, but the whole part is stronger than wanted: the way between the two known)
+        percent = 5 * math.ceil((part + (1.0 - part) * (wanted - safety) / (whole - safety)) * 20.0 - 1e-6)
     if percent >= 100:
-        return {"percent": None, "text": "There is nothing to take away here: the part needs all its material."}
+        return {"percent": None, "text": "There is next to nothing to take away here: the part needs almost all its material."}
     text = "Try again with %d %% of the weight." if goal == "stiff" else "Try the stiffest part at %d %% of the weight instead."
     return {"percent": percent, "text": text % percent}
 

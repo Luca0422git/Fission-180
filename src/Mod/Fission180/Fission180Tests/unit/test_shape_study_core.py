@@ -104,6 +104,8 @@ class Verdict(unittest.TestCase):
         self.assertEqual(score.advice(0.3, {"safety": 1.99}, {"safety": 5}, 2)["percent"], 35)
         self.assertIsNone(score.advice(0.3, {"safety": 1.5}, {"safety": 1.7}, 2)["percent"])
         self.assertIsNone(score.advice(0.95, {"safety": 1.0}, {"safety": 2.1}, 2)["percent"])
+        # 2.51 at 72 %, 5.52 whole, 4 wanted: something in between does it
+        self.assertEqual(score.advice(0.72, {"safety": 2.51}, {"safety": 5.52}, 4)["percent"], 90)
         self.assertIn("stiffest", score.advice(0.3, {"safety": 1.5}, {"safety": 5}, 2, "light")["text"])
 
     def test_headlines(self):

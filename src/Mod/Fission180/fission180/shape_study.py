@@ -36,10 +36,10 @@ def _sim():
 
 
 def optimize(problem, options, progress):
-    """The engine (a place for the tests to put another one)."""
-    from . import shape_opt_core
+    """The engine, in a program of its own: the window keeps answering (a place for the tests to put another one)."""
+    from . import own_process, shape_opt_core, voxel_core
 
-    return shape_opt_core.optimize(problem, options, progress)
+    return own_process.run(shape_opt_core.optimize, problem, options, progress=progress, stopped=voxel_core.Stopped)
 
 
 # -- criteria and regions ------------------------------------------------------------------------------

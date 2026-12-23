@@ -23,7 +23,6 @@ notes, summary, so the Solve dialog, the AI connector and the scripts treat both
 makes one by itself for a study of such a type."""
 
 import importlib
-import os
 import tempfile
 import threading
 import time
@@ -43,6 +42,7 @@ ANSWERS = (
     "no_adaptive",
     "uses_loads",
     "needs_holding",
+    "has_heat",
     "material_problems",
     "results_of",
     "default_result",
@@ -173,7 +173,8 @@ class OwnJob:
     """One solve of a study by a solver of our own. A subclass names its STAGES and has for each key
     a generator stage_<key>(): it runs on the caller's thread and touches the design; a plain
     `yield` ends the turn (when it has taken SLICE_SECONDS), `yield self.background(fn)` waits for
-    fn() to run in the background thread, whose result `self.given` then is. fn calls
+    fn() to run in the background thread, whose result `self.given` then is; `yield self.beside(function, ...)`
+    has a long calculation done in a program of its own (always better than a thread: see there). fn calls
     self.tell(share, words) now and then: False means stop (Cancel). A SimulationError (from
     either side) stops the job with its sentence."""
 
@@ -211,6 +212,21 @@ class OwnJob:
     # -- for the subclass
     def background(self, fn):
         return Background(fn)
+
+    def beside(self, function, *args, progress=None, stopped=None, **more):
+        """background(), with `function` (one of a module of ours that takes progress=) run in a program of its own: the
+        window keeps answering and the solve does not wait for it (own_process.run; it says what can go in). After Cancel
+        self.given is None."""
+        from . import own_process
+
+        def work():
+            try:
+                return own_process.run(function, *args, progress=progress or (lambda share, words=None, *_more: self.tell(share, words)),
+                                       stopped=own_process.Stopped, **more)
+            except (own_process.Stopped,) + ((stopped,) if stopped else ()):  # (`stopped`: its own, where it ran here)
+                return None
+
+        return Background(work)
 
     def tell(self, share=None, words=None):
         """(either thread) how far the stage is; False when the person cancelled."""
