@@ -1064,6 +1064,104 @@ def zero_keeps_the_side():
         check(box() == [low, low + 120], "%s again after the row with 0" % text, box())
 
 
+def a_part_nothing_holds():
+    """The post an arm is jointed to is off in two rows: there the arm stands where the original has
+    it, whatever row was shown before; moved by hand it keeps that place in that row only; an angle
+    it was turned to is there again when the post is."""
+    from fission180 import joints
+
+    rows = [{"boxh": "28 mm"}, {"boxh": "15 mm"}, {"Post": True}, {"Post": True, "boxh": "28 mm"}]
+    d, first, made, _ids = _table([(f_joint, None, 1)], ["boxh", "Post"], rows)
+    doc, every = d.doc, [first] + made
+    height = lambda: round(doc.getObject(d.o["C arm"]).Placement.Base.z, 4)
+    rng = random.Random(1)
+    for _n in range(25):
+        at = rng.randrange(5)
+        conf.activate(doc, every[at])
+        check(height() == (20, 28, 15, 20, 20)[at], "row %d: where the arm stands" % at, height())
+        if rng.random() < 0.3:
+            App.setActiveDocument(doc.Name)
+            call("undo")
+            call("redo")
+    conf.activate(doc, every[1])
+    (joint,) = joints.joints(doc)
+    joints.drive(joint, angle=33.0)
+    conf.activate(doc, every[3])
+    conf.activate(doc, every[1])
+    check(abs(joints.value(joint)[0] - 33) < 1e-4, "the angle is kept", joints.value(joint))
+    conf.activate(doc, every[3])
+    place = App.Placement(App.Vector(5, 6, 70), App.Rotation())
+    doc.getObject(d.o["C arm"]).Placement = place
+    for at, wanted in ((0, 20), (4, 20), (3, 70), (1, 28), (3, 70)):
+        conf.activate(doc, every[at])
+        check(height() == wanted, "moved by hand in row 3, now row %d" % at, height())
+
+
+def negative_sizes():
+    """A width of -20 mm turns a sketch inside out: refused by the AI connector, Change Parameters and
+    the table. An offset of -30 mm moves the part, and stays allowed in all three."""
+    call("new_design", name="Negative")
+    doc = App.ActiveDocument
+    call("set_parameter", parameters={"width": "60 mm", "off": "10 mm"}, unit="mm")
+    outline = {"rect": ["off", 0, "off + width", 40], "name": "r"}
+    call("create_sketch", plane="XY", geometry=[outline], name="Outline")
+    call("extrude", profile="Sketch1", distance=10, name="Block")
+    box = lambda: [round(x, 3) for x in look(doc)["Block"]["box"][:2]]
+
+    def by_ai(name, text):
+        try:
+            return call("set_parameter", name=name, value=text) and ""
+        except Bad as exc:
+            return str(exc)
+
+    def by_window(name, text):
+        holder, path = parameters.container(doc), parameters.core.prop_name(name)
+        change = lambda: parameters.set_user(doc, name, text)
+        return parameters.change_checked(doc, holder, path, change, "%s = %s" % (name, text))
+
+    for way in (by_ai, by_window):
+        said = way("width", "-20")
+        check("must be more than 0" in said and box() == [10, 70], "%s: -20 wide" % way.__name__, (said, box()))
+        check(way("off", "-30") == "" and box() == [-30, 30], "%s: 30 to the left" % way.__name__, box())
+        way("off", "10")
+    conf.create(doc)
+    width, off = conf.add_columns(doc, [conf.aspect_for(doc, "parameter", name=n) for n in ("width", "off")])
+    turned, left = conf.add_rows(doc, 2)
+    first = conf.load(doc)["rows"][0]["id"]
+    conf.set_cell(doc, turned, width, "-20")
+    conf.set_cell(doc, left, off, "-30")
+    for _n in range(2):
+        check("must be more than 0" in conf.activate(doc, turned), "the table: -20 wide is said")
+        check("must be more than 0" in conf.problems(doc), "and again when asked")
+        check(conf.activate(doc, left) == "" and box() == [-30, 30], "the table: 30 to the left", box())
+        check(conf.activate(doc, first) == "" and box() == [10, 70], "the first again", box())
+    done = configurations_export.export_configurations(doc, [first, turned, left], tempfile.mkdtemp())
+    check(len(done["files"]) == 2 and len(done["failed"]) == 1, "the turned one is no file", done)
+    conf.activate(doc, turned)
+    conf.set_cell(doc, turned, width, "25")
+    check(box() == [10, 35] and conf.problems(doc) == "", "put right in the cell", box())
+
+
+def cells_say_what_is_off_along():
+    """Every step a Suppress column, rows at random: the cells that say a step is off along with another
+    are those of the steps that are off, once a row was shown."""
+    for seed in (1, 9):
+        rng = random.Random(seed * 31)
+        d = build(plan(rng, rng.randint(4, 6)))
+        doc, keys = d.doc, [k for k in d.keys if k not in ("Plate", "S plate")]
+        conf.create(doc)
+        aspects = [conf.aspect_for(doc, "suppress", doc.getObject(d.o[k])) for k in keys]
+        ids = conf.add_columns(doc, aspects)
+        for row in conf.add_rows(doc, 5):
+            conf.set_values(doc, row, {i: rng.random() < 0.2 for i in ids})
+            conf.activate(doc, row)
+            table = conf.load(doc)
+            cells = core.resolve(table, row)
+            off = {i for i, k in zip(ids, keys) if timeline_ops.is_suppressed(doc.getObject(d.o[k]))}
+            said = set(conf.off_along(doc, table).get(row, {}))
+            check(said == {i for i in off if not cells[i]}, "seed %d: off along" % seed, said)
+
+
 def random_designs():
     seeds = os.environ.get("FISSION180_SEEDS", "5 12").split()
     for seed in seeds:
@@ -1078,6 +1176,9 @@ PARTS = (
     jointed_parts_in_every_row,
     column_for_a_step_off_along,
     zero_keeps_the_side,
+    a_part_nothing_holds,
+    negative_sizes,
+    cells_say_what_is_off_along,
     random_designs,
 )
 
