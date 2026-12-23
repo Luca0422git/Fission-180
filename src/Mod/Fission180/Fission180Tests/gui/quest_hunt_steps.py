@@ -429,6 +429,7 @@ def qh9_faces():
     h.wait_for(lambda: qj.task_name() == "ExtrudePanel", "Extrude")
     on_design(V(box.Center.x, box.Center.y, box.ZMax))
     panel = qj.task_panel()
+    h.wait_for(lambda: panel.profiles, "Extrude took the click")  # (it reads the selection a moment after it)
     h.check("QH9 the middle of a wall 15 mm wide is the wall, not its edge", len(panel.profiles) == 1,
             (panel.profiles, panel.message.text()))
     boxes = [w for w in Gui.getMainWindow().findChildren(QtWidgets.QAbstractSpinBox)

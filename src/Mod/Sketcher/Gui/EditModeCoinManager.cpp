@@ -915,6 +915,12 @@ void EditModeCoinManager::createEditModeInventorNodes()
 
     editModeScenegraphNodes.RootCrossCoordinate = new SoCoordinate3;
     editModeScenegraphNodes.RootCrossCoordinate->setName("RootCrossCoordinate");
+    // FISSION180: two lines of two points each: all four are there from the start. The ends are
+    // set when the view's camera moves the next time (updateAxesLength); until then the lines were
+    // drawn and picked through whatever memory followed the node's one default point.
+    for (int i = 0; i < 4; ++i) {
+        editModeScenegraphNodes.RootCrossCoordinate->point.set1Value(i, SbVec3f(0.0f, 0.0f, 0.0f));
+    }
     crossRoot->addChild(editModeScenegraphNodes.RootCrossCoordinate);
 
     editModeScenegraphNodes.RootCrossSet = new SoLineSet;

@@ -14,6 +14,13 @@ coordinates (they follow the view as FreeCAD's do), in the wanted colours: what 
 first at a depth is what shows. A line FreeCAD paints in another colour than its default
 (hovered, selected) is drawn in that colour here too.
 
+FreeCAD also gives the two lines their ends only when the 3D view's camera moves the next time.
+Until then there is one point for two lines of two: Coin reads the other three from whatever
+memory follows it, so a sketch opened on a view that already looks at it (and every sketch in VR,
+where that camera stands still) had lines going anywhere. One that happened to run up the
+upright axis was taken for the level one, and FreeCAD's tools put a click on it at the origin.
+ends() gives them four points at once and lets FreeCAD measure them; run() sets them (VR).
+
 axis_of / colours / shown are plain data (unit-tested); the Coin part is AxisColours.
 """
 
@@ -26,6 +33,7 @@ FREECAD_H = Live((0.8, 0.2, 0.2), "axis_x")  # FreeCAD 1.1's DrawingParameters::
 FREECAD_V = Live((0.2, 0.8, 0.2), "axis_y")
 NODE = "Fission180SketchAxes"
 SOURCE = "RootCrossMaterials"
+ENDS = "RootCrossCoordinate"
 
 
 def axis_of(direction, tol=1e-6):
@@ -81,6 +89,42 @@ def directions(sketch):
     return rotation.multVec(App.Vector(1, 0, 0)), rotation.multVec(App.Vector(0, 1, 0))
 
 
+def _points(view, kept):
+    """FreeCAD's field with the ends of the open sketch's axis lines (level, then upright), or
+    None. kept: the caller's dict (sketch_mode.edit_root)."""
+    from .sketch_mode import edit_root, find_node
+
+    node, _parent = find_node(edit_root(view, kept), ENDS)
+    return node.point if node is not None else None
+
+
+def ends(view, kept):
+    """Makes sure FreeCAD's two axis lines have their four ends (see the module's text)."""
+    points = _points(view, kept)
+    if points is None or points.getNum() >= 4:
+        return
+    points.setValues(0, 4, [(0.0, 0.0, 0.0)] * 4)
+    view.getCameraNode().touch()  # (FreeCAD measures them once the event loop runs)
+
+
+def run(view, box, kept):
+    """The axis lines run over box = (x0, x1, y0, y1), millimetres of the sketch."""
+    points = _points(view, kept)
+    if points is None:
+        return
+    x0, x1, y0, y1 = box
+    now = [points[i].getValue() for i in range(min(points.getNum(), 4))]
+    if len(now) == 4 and same_box((now[0][0], now[1][0], now[2][1], now[3][1]), box):
+        return
+    z = now[0][2] if now else 0.0  # (a hair to the side you look from: FreeCAD's)
+    points.setValues(0, 4, [(x0, 0.0, z), (x1, 0.0, z), (0.0, y0, z), (0.0, y1, z)])
+
+
+def same_box(a, b):
+    """Two boxes are the same as far as the numbers of the 3D view tell (single precision)."""
+    return all(abs(p - q) <= 1e-5 * max(1.0, abs(q)) for p, q in zip(a, b))
+
+
 class AxisColours:
     """The second drawing of the open sketch's axis lines (see the module's text)."""
 
@@ -90,11 +134,13 @@ class AxisColours:
         self.holder = None
         self.wanted = None
         self._poked = False
+        self.kept_nodes = {}
         self._observer = _Poke(self)
         try:
             import FreeCADGui as Gui
 
             Gui.Selection.addObserver(self._observer)
+            ends(session.view, self.kept_nodes)
         except Exception as exc:
             warn("sketch axes: %s" % exc)
 
@@ -152,6 +198,7 @@ class AxisColours:
             source, parent = find_node(root, SOURCE)
             if source is None or parent is None:
                 return
+            ends(self.session.view, self.kept_nodes)
             mine, _ = find_node(parent, NODE)
             if mine is None:  # (a first look, or FreeCAD built its nodes again)
                 self._build(parent)

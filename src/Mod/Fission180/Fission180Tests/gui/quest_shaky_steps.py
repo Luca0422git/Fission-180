@@ -22,6 +22,7 @@ import os
 import statistics
 
 import FreeCAD as App
+import FreeCADGui
 
 from Fission180Tests.gui import harness as h
 from Fission180Tests.gui import quest_hunt_steps as qh
@@ -50,8 +51,6 @@ def dot():
 
 def laser_end():
     """Where the drawn laser meets the sketch plane (sketch coordinates), or None."""
-    from fission180 import vr_math
-
     c = qj.ctx()
     laser, sk = c.laser, h.in_sketch()
     if laser.origin is None or sk is None or laser.claimed is not None:
@@ -296,6 +295,48 @@ def clear():
 BASE = {"x": ((-40, 0), (30, 0)), "y": ((0, -10), (0, 45)), "top": ((-40, 40), (30, 40))}
 
 
+def what_the_tool_has():
+    """Where the laser is and what FreeCAD's tool has made of it (told when a shape comes out wrong)."""
+    from PySide import QtGui, QtWidgets
+
+    laser, end, found = qj.ctx().laser, laser_end(), {}
+    try:
+        view = session().view
+        gl = view.graphicsView().viewport()
+        boxes = [w for w in gl.parent().findChildren(QtWidgets.QAbstractSpinBox) if w.isVisible()]
+        infer, pointer = session().infer, qj.slot("pointer").pointer
+        found = {
+            "hit": pointer.hit and tuple(round(c, 2) for c in pointer.hit),
+            "depth and reach": (pointer.depth, pointer.ray and pointer.ray[2]),
+            "pixel": (pointer.pixel, float(view.getViewer().getPickRadius())),
+            "lit": FreeCADGui.Selection.getPreselection().SubElementNames,
+            "axes": _axis_lines(view),
+            "laser": end and tuple(round(c, 2) for c in end),
+            "taken by": laser.claimed,
+            "values": [(w.text(), "focus" if w.hasFocus() else "") for w in boxes],
+            "preview": [[(round(a, 1), round(b, 1)) for a, b in (line[0], line[-1])] for line in infer._polylines() if line],
+            "snapped": infer.last and tuple(round(c, 2) for c in infer.last.point),
+            "tool": (infer.kind, infer.last_step),
+            "keys": str(QtGui.QGuiApplication.keyboardModifiers()),
+            "focus": type(QtWidgets.QApplication.focusWidget()).__name__,
+            "undo": list(session().sketch.Document.UndoNames)[:2],
+            "curves": session().sketch.GeometryCount,
+        }
+    except Exception as exc:
+        found["error"] = str(exc)
+    return found
+
+
+def _axis_lines(view):
+    """(the ends of the open sketch's level and upright axis lines, how many each line has)."""
+    from fission180.sketch_mode import find_node
+
+    root = view.getSceneGraph()
+    points = find_node(root, "RootCrossCoordinate")[0].point
+    return ([tuple(float("%.4g" % c) for c in points[i].getValue()) for i in range(points.getNum())],
+            list(find_node(root, "RootCrossLineSet")[0].numVertices.getValues(0)))
+
+
 def draw(label, points, base=()):
     import Part
     from PySide import QtCore
@@ -308,8 +349,13 @@ def draw(label, points, base=()):
         h.in_sketch().Document.recompute()
         qh.rest()
     qh.tool(label)
+    S["clicks"] = []
     for x, y in points:
-        click(on_plane(x, y))
+        aim(on_plane(x, y))
+        told = {"for": (x, y), "resting": what_the_tool_has()}
+        S["clicks"].append(told)
+        pull()
+        told["clicked"] = what_the_tool_has()
     if label.endswith("Point Spline"):
         h.keyboard(QtCore.Qt.Key_Return)  # (as the number pad's Enter: the spline is done)
         qh.rest()
@@ -331,6 +377,37 @@ def _alike(one, other, loose):
     return not left
 
 
+def _lit_at(x, y):
+    """What FreeCAD lights up with the laser resting at (x, y) of the empty sketch."""
+    aim(on_plane(12, 9))
+    aim(on_plane(x, y))
+    return FreeCADGui.Selection.getPreselection().SubElementNames
+
+
+def vs3_axes():
+    """The sketch's two axis lines, whose ends FreeCAD sets only when the desktop's camera moves
+    (it stands still in VR): they ran wherever the memory after their one point said, and a click
+    on the upright axis became one at the origin (an arc of no angle, an ellipse of no height)."""
+    from fission180.sketch_mode import find_node
+
+    clear()
+    view, world = session().view, qj.ctx().world
+    reach = 300.0 / world.scale  # (as far as the grid, 30 cm of the room each way)
+    ends, count = _axis_lines(view)
+    h.check("VS3 the axis lines run as far as the grid", list(count) == [2, 2] and len(ends) == 4
+            and ends[0][0] <= -reach and ends[1][0] >= reach and ends[2][1] <= -reach and ends[3][1] >= reach
+            and all(e[1] == 0.0 for e in ends[:2]) and all(e[0] == 0.0 for e in ends[2:]), (ends, count, world.scale))
+    lit = _lit_at(0, 30), _lit_at(40, 0)
+    h.check("VS3 on the upright axis that one lights up, on the level one the other", lit == (("V_Axis",), ("H_Axis",)), lit)
+    # what the memory held one time in eight: the level line up the upright axis
+    points = find_node(view.getSceneGraph(), "RootCrossCoordinate")[0].point
+    z = ends[0][2]
+    points.setValues(0, 4, [(0.0, 0.0, z), (0.0, 1e4, z), (0.0, 0.0, z), (0.0, 0.0, z)])
+    lit = _lit_at(0, 30)
+    h.check("VS3 lines that run elsewhere are put right at once", lit == ("V_Axis",) and _axis_lines(view)[0] == ends,
+            (lit, _axis_lines(view), ends))
+
+
 def drawer(label, points, base=()):
     # (how full a conic is comes from the pointer itself, on no grid)
     loose = 1.5 if label == "Conic Curve" else 2e-3  # (rounded to 0.001: a hair decides which way)
@@ -338,12 +415,14 @@ def drawer(label, points, base=()):
     def step():
         shake(False)
         steady = draw(label, points, base)
+        clicks = [S["clicks"]]
         shake(True)
         shaky = draw(label, points, base)
+        clicks.append(S["clicks"])  # (asked for, the laser's end, the dot, what took the laser)
         shake(False)
-        h.check("VS3 %s: a shape" % label, len(steady) > len(base), steady)
+        h.check("VS3 %s: a shape" % label, len(steady) > len(base), (steady, clicks))
         same = _alike(steady, shaky, loose)
-        h.check("VS3 %s: the shaking hand draws the same" % label, same, (steady, shaky))
+        h.check("VS3 %s: the shaking hand draws the same" % label, same, (steady, shaky, clicks))
 
     step.__name__ = "vs3_" + label.lower().replace(" ", "_").replace("-", "_")
     return step
@@ -500,11 +579,11 @@ def vs_end():
     h.check("VS ran to the end, VR still on", qj.vv().running())
 
 
-STEPS = [vs_start, vs1_still, vs2_lands] + [drawer(*one) for one in SHAPES] + [
+STEPS = [vs_start, vs1_still, vs2_lands, vs3_axes] + [drawer(*one) for one in SHAPES] + [
     vs4_typed, vs5_extrude, vs5_on_top, vs5_boss, vs6_menu, vs7_space, vs_end]
 if os.environ.get("FISSION180_SHAKY_PART") == "new":
     STEPS = [vs_start] + [drawer(*one) for one in SHAPES[19:]] + [vs_end]
 if os.environ.get("FISSION180_SHAKY_PART") == "lands":
-    STEPS = [vs_start, vs1_still, vs2_lands, vs_end]
+    STEPS = [vs_start, vs1_still, vs2_lands, vs3_axes, vs_end]
 if os.environ.get("FISSION180_SHAKY_PART") == "rest":  # (while working on them)
     STEPS = [vs_start, vs4_typed, vs5_extrude, vs5_on_top, vs5_boss, vs6_menu, vs7_space, vs_end]

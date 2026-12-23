@@ -1558,11 +1558,12 @@
    "corner": [
     5,
     5
-   ]
+   ],
+   "font": "DejaVu Sans"
   },
   "note": "the letters SF, 8 mm high",
   "answer": {
-   "text": "Done: AI: Text 'SF'. Its id is 'Text1': extrude it with profile 'Text1'. Its letters lie from (5.36, 6.61) to (14.9, 12.3) in the sketch. No solid body yet.",
+   "text": "Done: AI: Text 'SF'. Its id is 'Text1': extrude it with profile 'Text1'. Its letters lie from (5.53, 6.77) to (14.2, 12.8) in the sketch. No solid body yet.",
    "is_error": false
   }
  },
@@ -6915,7 +6916,7 @@
   "args": {},
   "note": "the sheet and its views",
   "answer": {
-   "text": "{\"drawings\":[\n{\"id\":\"Drawing\",\n\"label\":\"Example Drawing\",\n\"sheet_name\":\"Sheet 1\",\n\"standard\":\"ISO\",\n\"sheet\":\"A3\",\n\"units\":\"mm\",\n\"sheet_size_mm\":[420,297],\n\"title_block\":{\"ApprovedBy\":\"\",\"CheckedBy\":\"\",\"Date\":\"2026-12-22\",\"Description\":\"\",\"DrawnBy\":\"\",\"Material\":\"\",\"PartNumber\":\"Example\",\"Revision\":\"\",\"Scale\":\"2:1\",\"Sheet\":\"1 / 1\",\"Size\":\"A3\",\"Title\":\"Example\",\"Units\":\"mm\"},\n\"views\":[{\"id\":\"BaseView\",\"label\":\"Base View\",\"kind\":\"BaseView\",\"orientation\":\"Front\",\"scale\":2,\"scale_text\":\"2:1\",\"at\":[265,216.5],\"half_size_mm\":[60,10],\"style\":\"Visible and Hidden Edges\",\"shows\":[\"Body\"]},{\"id\":\"ProjectedView\",\"label\":\"Top View\",\"kind\":\"ProjectedView\",\"orientation\":\"Top\",\"scale\":2,\"scale_text\":\"2:1\",\"at\":[265,146.5],\"half_size_mm\":[60,40],\"style\":\"Visible and Hidden Edges\",\"parent\":\"BaseView\",\"direction\":\"Top\",\"shows\":[\"Body\"]},{\"id\":\"ProjectedView001\",\"label\":\"Right View\",\"kind\":\"ProjectedView\",\"orientation\":\"Right\",\"scale\":2,\"scale_text\":\"2:1\",\"at\":[145,216.5],\"half_size_mm\":[40,10],\"style\":\"Visible and Hidden Edges\",\"parent\":\"BaseView\",\"direction\":\"Right\",\"shows\":[\"Body\"]}],\n\"annotations\":[],\n\"sheets\":[{\"id\":\"Drawing\",\"name\":\"Sheet 1\"}],\n\"sizes_not_given\":[\"60 along X\",\"40 along Y\",\"10 along Z\",\"30 along X to a ⌀8 hole\",\"20 along Y to a ⌀8 hole\",\"⌀8\"]}],\n\"kept\":\"The drawing is saved with the design, which has unsaved changes (save).\"}",
+   "text": "{\"drawings\":[\n{\"id\":\"Drawing\",\n\"label\":\"Example Drawing\",\n\"sheet_name\":\"Sheet 1\",\n\"standard\":\"ISO\",\n\"sheet\":\"A3\",\n\"units\":\"mm\",\n\"sheet_size_mm\":[420,297],\n\"title_block\":{\"ApprovedBy\":\"\",\"CheckedBy\":\"\",\"Date\":\"2026-12-23\",\"Description\":\"\",\"DrawnBy\":\"\",\"Material\":\"\",\"PartNumber\":\"Example\",\"Revision\":\"\",\"Scale\":\"2:1\",\"Sheet\":\"1 / 1\",\"Size\":\"A3\",\"Title\":\"Example\",\"Units\":\"mm\"},\n\"views\":[{\"id\":\"BaseView\",\"label\":\"Base View\",\"kind\":\"BaseView\",\"orientation\":\"Front\",\"scale\":2,\"scale_text\":\"2:1\",\"at\":[265,216.5],\"half_size_mm\":[60,10],\"style\":\"Visible and Hidden Edges\",\"shows\":[\"Body\"]},{\"id\":\"ProjectedView\",\"label\":\"Top View\",\"kind\":\"ProjectedView\",\"orientation\":\"Top\",\"scale\":2,\"scale_text\":\"2:1\",\"at\":[265,146.5],\"half_size_mm\":[60,40],\"style\":\"Visible and Hidden Edges\",\"parent\":\"BaseView\",\"direction\":\"Top\",\"shows\":[\"Body\"]},{\"id\":\"ProjectedView001\",\"label\":\"Right View\",\"kind\":\"ProjectedView\",\"orientation\":\"Right\",\"scale\":2,\"scale_text\":\"2:1\",\"at\":[145,216.5],\"half_size_mm\":[40,10],\"style\":\"Visible and Hidden Edges\",\"parent\":\"BaseView\",\"direction\":\"Right\",\"shows\":[\"Body\"]}],\n\"annotations\":[],\n\"sheets\":[{\"id\":\"Drawing\",\"name\":\"Sheet 1\"}],\n\"sizes_not_given\":[\"60 along X\",\"40 along Y\",\"10 along Z\",\"30 along X to a ⌀8 hole\",\"20 along Y to a ⌀8 hole\",\"⌀8\"]}],\n\"kept\":\"The drawing is saved with the design, which has unsaved changes (save).\"}",
    "is_error": false
   }
  },
@@ -7896,7 +7897,7 @@
   "args": {},
   "note": "solve it",
   "answer": {
-   "text": "Done: Study 1 - Static Stress solved (1137 nodes, 528 elements; took 0.4 s). Lowest safety factor 1.27 at (6.121, 26.13, 10) mm on Body1: below 2. Largest von Mises stress 163.2 MPa, largest displacement 0.212 mm. study_results has every number, study_probe the values at points, on faces and on a section. The supports carry 2000 N in all (0, 0, 2000): that must be the load you meant.",
+   "text": "Done: Study 1 - Static Stress solved (1137 nodes, 528 elements; took 1.1 s). Lowest safety factor 1.27 at (6.121, 26.13, 10) mm on Body1: below 2. Largest von Mises stress 163.2 MPa, largest displacement 0.212 mm. study_results has every number, study_probe the values at points, on faces and on a section. The supports carry 2000 N in all (0, 0, 2000): that must be the load you meant.",
    "is_error": false
   }
  },
@@ -12362,7 +12363,7 @@
   "args": {},
   "note": "the mesh, without solving",
   "answer": {
-   "text": "Done: Study 1 - Static Stress meshed (took 0.1 s): 1137 nodes, 528 elements, element edges 4.297 to 13.17 mm.\n{\"study\":\"Study 1 - Static Stress\",\n\"id\":\"SimStudy\",\n\"mesh\":{\"elements\":528,\"largest\":13.17,\"mesher\":\"gmsh\",\"nodes\":1137,\"order\":\"parabolic\",\"over_limit\":0,\"sampled\":false,\"size\":7.28,\"smallest\":4.297,\"worst_aspect\":5.296},\n\"seconds\":0.1,\n\"shown\":false}",
+   "text": "Done: Study 1 - Static Stress meshed (took 0.2 s): 1137 nodes, 528 elements, element edges 4.297 to 13.17 mm.\n{\"study\":\"Study 1 - Static Stress\",\n\"id\":\"SimStudy\",\n\"mesh\":{\"elements\":528,\"largest\":13.17,\"mesher\":\"gmsh\",\"nodes\":1137,\"order\":\"parabolic\",\"over_limit\":0,\"sampled\":false,\"size\":7.28,\"smallest\":4.297,\"worst_aspect\":5.296},\n\"seconds\":0.2,\n\"shown\":false}",
    "is_error": false
   }
  },
@@ -12766,7 +12767,7 @@
   },
   "note": "a 1/8 in single-flute end mill in the Local library, tool 12",
   "answer": {
-   "text": "Done: #12 - 3.175 mm flat end mill added to local:Local.\n{\"library\":\"local:Local\",\n\"tool\":{\"id\":\"9af43c66-0888-454a-9fc6-45bf0e9106de\",\n\"name\":\"3.175 mm flat end mill\",\n\"number\":12,\n\"type\":\"flat\",\n\"title\":\"Flat end mill\",\n\"diameter\":3.175,\n\"flutes\":1,\n\"flute_length\":9.525,\n\"overall_length\":38,\n\"unit\":\"mm\",\n\"cutting\":{\"spindle_speed\":20050,\"cutting_feed\":510,\"leadin_feed\":510,\"plunge_feed\":170,\"ramp_feed\":260,\"stepdown\":1.587,\"stepover\":1.27,\"coolant\":\"disabled\"}}}",
+   "text": "Done: #12 - 3.175 mm flat end mill added to local:Local.\n{\"library\":\"local:Local\",\n\"tool\":{\"id\":\"dee8120b-3aaf-4626-b621-a1ab18f5151a\",\n\"name\":\"3.175 mm flat end mill\",\n\"number\":12,\n\"type\":\"flat\",\n\"title\":\"Flat end mill\",\n\"diameter\":3.175,\n\"flutes\":1,\n\"flute_length\":9.525,\n\"overall_length\":38,\n\"unit\":\"mm\",\n\"cutting\":{\"spindle_speed\":20050,\"cutting_feed\":510,\"leadin_feed\":510,\"plunge_feed\":170,\"ramp_feed\":260,\"stepdown\":1.587,\"stepover\":1.27,\"coolant\":\"disabled\"}}}",
    "is_error": false
   }
  },
