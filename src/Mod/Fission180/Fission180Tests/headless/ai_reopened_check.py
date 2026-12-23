@@ -105,7 +105,43 @@ def no_part():
     App.closeDocument(doc.Name)
 
 
-CASES = (one_part, two_parts, no_part)
+def failing_steps():
+    """Undo, redo and opening a design say which steps fail in it, as the change that broke them does."""
+    from fission180.ai import headless
+
+    host = headless.HeadlessHost()
+
+    def say(tool, **args):
+        result = headless.call(tool, args, host)
+        if result["is_error"]:
+            raise AssertionError("%s: %s" % (tool, result["text"][:300]))
+        return result["text"]
+
+    say("new_design", name="Failing")
+    say("set_parameter", parameters={"corner": 3})
+    say("create_sketch", plane="XY", geometry=[{"rect": [0, 0, 40, 30]}])
+    say("extrude", profile="Sketch1", distance=20)
+    say("fillet", edges=UPRIGHT, radius="corner")
+    broke = say("set_parameter", parameters={"corner": 90})
+    _print("These steps now fail: " in broke, "a change that breaks a step names it: %s" % broke[:200])
+    back = say("undo")
+    _print("fail" not in back, "the undo that mends it says nothing of a failure: %s" % back[:200])
+    again = say("redo")
+    _print("These steps now fail: Fillet" in again, "the redo that breaks it again says so: %s" % again[:200])
+    with tempfile.TemporaryDirectory(prefix="fission180-failing-") as folder:
+        path = os.path.join(folder, "failing.FCStd")
+        say("save_as", path=path)
+        say("close_design")
+        opened = say("open_design", path=path)
+        _print("These steps fail in it: Fillet" in opened, "opened again it says so: %s" % opened[:250])
+        say("set_parameter", parameters={"corner": 3})
+        say("save_as", path=path, overwrite=True)
+        say("close_design")
+        opened = say("open_design", path=path)
+        _print("steps fail" not in opened, "a sound design does not: %s" % opened[-150:])
+
+
+CASES = (one_part, two_parts, no_part, failing_steps)
 
 
 def main():

@@ -18,6 +18,8 @@ changed that could change it too (refresh).
                                  copy's Shape holds, in that order
     copy.Seen                    {active row: what the design was like then} of the states the
                                  copy is known to be right for
+    copy.Wrong                   "" or why the view shows an older picture, or a part with a step
+                                 that fails: written under the view (drawing.apply_caption)
 """
 
 import hashlib
@@ -45,6 +47,7 @@ class ConfigurationCopy(drawing_exploded.ExplodedCopy):
         add("App::PropertyString", "Configuration", "The configuration's row in the table")
         add("App::PropertyStringList", "Bodies", "The bodies whose solids this holds, in order")
         add("App::PropertyString", "Seen", "The states of the design this is right for")
+        add("App::PropertyString", "Wrong", "Why it is not what the table says now")
 
     def __init__(self, obj):
         obj.Proxy = self
@@ -76,6 +79,11 @@ def configuration_of(view):
     """The row id a view is of, or "" (the design as it is)."""
     copy = copy_of(view)
     return copy.Configuration if copy is not None else ""
+
+
+def wrong_words(view):
+    """"" or why a view of a configuration does not show what the table says, for its caption."""
+    return getattr(copy_of(view), "Wrong", "") or ""
 
 
 def shape_of(view, body):
@@ -119,6 +127,18 @@ def _build(copy):
             parts = variants.parts(copy.Configuration)
         _put(copy, [(p["name"], p["shape"]) for p in parts])
     copy.Seen = json.dumps({conf.stored(doc)["active"]: _state(copy)})
+    # (the active one is drawn as it stands in the design, with a step that fails too)
+    _set_wrong(copy, _unbuilt(copy) if _is_active(copy) and conf.problems(doc) else "")
+
+
+def _set_wrong(copy, words):
+    if getattr(copy, "Wrong", "") != words:
+        copy.Proxy.ensure_properties(copy)  # (a drawing from before 2026-12-23 has none)
+        copy.Wrong = words
+
+
+def _unbuilt(copy):
+    return "%s cannot be built" % dict(choices(copy.Document)).get(copy.Configuration, "it")
 
 
 def _state(copy):
@@ -145,7 +165,11 @@ def set_configuration(view, row_id):
     """A base view (with the views projected from it) shows configuration `row_id`, or, "" or
     None, the design as it is. True when it changed. Raises DrawingError with the reason."""
     if not row_id:
-        return drawing_exploded.remove_exploded(view) if copy_of(view) is not None else False
+        if copy_of(view) is None:
+            return False
+        drawing_exploded.remove_exploded(view)
+        _write_captions(view)
+        return True
     if configuration_of(view) == row_id:
         return False
     if view.TypeId not in (drawing.PART_VIEW, drawing.ITEM):
@@ -156,25 +180,40 @@ def set_configuration(view, row_id):
             "the configuration."
         )
     doc = view.Document
+    copy = copy_of(view)
+    old, made = copy.Configuration if copy is not None else "", copy is None
     try:
-        core.row(conf.need(doc), row_id)
-        if drawing_exploded.is_exploded(view) and copy_of(view) is None:
-            drawing_exploded.remove_exploded(view)  # (a storyboard's view: one or the other)
-        copy = copy_of(view)
-        if copy is None:
+        table = conf.need(doc)
+        core.row(table, row_id)
+        wrong = conf.problems(doc) if table["active"] == row_id else ""  # (_build says the others')
+        if wrong:
+            raise conf.Error(wrong)
+        if made:
             copy = doc.addObject("Part::FeaturePython", "ConfigurationCopy")
             ConfigurationCopy(copy)
             drawing._mark(copy, "DrawingDepth")
             drawing._set_shown(copy, False)
         copy.Configuration = row_id
         _build(copy)
-    except core.ConfigurationError as exc:
+    except core.ConfigurationError as exc:  # (one that cannot be built: the view stays as it was)
+        if made and copy is not None:
+            doc.removeObject(copy.Name)
+        elif copy is not None and copy.Configuration != old:
+            copy.Configuration = old
         raise drawing.DrawingError(str(exc))
+    if made and drawing_exploded.is_exploded(view):
+        drawing_exploded.remove_exploded(view)  # (a storyboard's view: one or the other)
     copy.Label = "%s Configuration" % view.Label
     _follow(view, copy)
     copy.purgeTouched()
+    _write_captions(view)
     log("%s shows the configuration %s" % (view.Label, core.row(conf.load(doc), row_id)["name"]))
     return True
+
+
+def _write_captions(view):
+    for target in drawing._family(view):
+        drawing.apply_caption(target)
 
 
 def _follow(view, copy):
@@ -201,11 +240,11 @@ def set_for_drawing(page, row_id):
 
     count = 0
     for sheet in drawing_sheets.sheets(page):
-        drawing._add(sheet, "App::PropertyString", "Fission180Configuration", row_id or "")
         for view in drawing.base_views(sheet):
             if drawing_exploded.storyboard_of(view):
                 continue
             count += bool(set_configuration(view, row_id))
+        drawing._add(sheet, "App::PropertyString", "Fission180Configuration", row_id or "")
     return count
 
 
@@ -245,6 +284,7 @@ def refresh(page):
             seen[copy.Name] = _refresh_copy(copy, view)
         if seen[copy.Name]:
             again.append(view)
+        drawing.apply_caption(view)
     return again
 
 
@@ -252,7 +292,10 @@ def _refresh_copy(copy, view):
     doc = copy.Document
     active = conf.stored(doc)["active"]
     if copy.Configuration not in [row_id for row_id, _name in choices(doc)]:
-        return False  # (deleted from the table: the view keeps what it shows)
+        _set_wrong(copy, "its configuration was deleted")  # (the view keeps what it shows)
+        if copy.Seen:
+            copy.Seen = ""  # (Undo may bring it back)
+        return False
     try:
         known = json.loads(copy.Seen or "{}")
     except ValueError:
@@ -268,6 +311,9 @@ def _refresh_copy(copy, view):
         copy.purgeTouched()
     except Exception as exc:
         warn("the view %s keeps its last state: %s" % (view.Label, exc))
+        _set_wrong(copy, _unbuilt(copy))
+        if isinstance(exc, conf.Error):  # (its configuration fails: again once that changes)
+            copy.Seen = json.dumps({active: state})
         return False
     finally:
         _QUIET.discard(doc.Name)

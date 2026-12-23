@@ -304,6 +304,23 @@ def editing_sketch():
         return None
 
 
+def _fit_form():
+    """An open form alone in the design: no object of the design has its shape yet, so F6 showed the
+    place round the origin and a form beside it was gone. (Beside other bodies everything is framed,
+    the form drawn there too.)"""
+    try:
+        from . import form_ui
+
+        session = form_ui.current()
+        if session is None or not session.cage.faces or has_content(App.ActiveDocument):
+            return False
+        session.fit()
+        return True
+    except Exception as exc:
+        warn("fit of the open form: %s" % exc)
+        return False
+
+
 def fit(view=None):
     """Fit: the sketch being edited, else the design, else (nothing to show) the origin."""
     view = _view(view)
@@ -312,6 +329,8 @@ def fit(view=None):
     sketch = editing_sketch()
     if sketch is not None:
         return fit_box(sketch_box(sketch), view)
+    if _fit_form():
+        return True
     doc = App.ActiveDocument
     if has_content(doc):
         view.fitAll()  # FreeCAD's own: what is drawn (the layout grid is left out)

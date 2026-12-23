@@ -431,12 +431,14 @@ _NUMBERED = re.compile(r"Face\d+;:H[0-9a-f]*,F$")  # (a name FreeCAD made up fro
 
 
 def operation_begins(doc):
-    """A timeline operation starts (timeline_ops): the picks of every step as they are now."""
+    """A timeline operation starts (timeline_ops), or the second half of one: the picks of every
+    step as they are now."""
     before = {}
     for obj in _steps_of_bodies(doc):
         try:
-            own = _own(obj) and not _off(obj)
-            if own or (watched(obj) and PICKS in obj.PropertiesList):
+            # (one that is off too: it may come back on in the middle of the operation)
+            own = _own(obj)
+            if own or (watched(obj, also_off=True) and PICKS in obj.PropertiesList):
                 # (a lost one too: a step switched on again had its lost face taken by FreeCAD for
                 # another one of the same number, and nothing knew which it had been)
                 records = _records(obj, curves.MEMORY if own else PICKS, each=True)
@@ -651,11 +653,40 @@ def _put_right(obj, prop, records, **how):
     return True
 
 
+def memories(doc):
+    """{name: what it remembers of its picks} of the steps, sketches and helpers that are on."""
+    found = {}
+    for obj in _steps_of_bodies(doc):
+        memory = curves.MEMORY if _own(obj) else PICKS
+        if memory in obj.PropertiesList and not _off(obj):
+            found[obj.Name] = getattr(obj, memory)
+    return found
+
+
+def remember_as(objs, remembered):
+    """`objs` went off in a timeline operation: they remember their picks as they were on the whole
+    part, before it (`remembered`: memories()), not as they were half way through."""
+    for obj in objs:
+        memory = curves.MEMORY if _own(obj) else PICKS
+        text = remembered.get(obj.Name)
+        if text and memory in obj.PropertiesList and getattr(obj, memory) != text:
+            setattr(obj, memory, text)
+
+
+def lost(obj):
+    """True when FreeCAD lost one of the edges or faces `obj` picked."""
+    try:
+        return any(_lost(_picks(obj, p)) for p in _link_props(obj))
+    except Exception:
+        return False
+
+
 def switched_on(obj, restored=()):
     """A suppressed step comes back (timeline_ops.unsuppress), its links as they were: a name can be
     another element's by now. (A Press Pull of one half of a split wall switched on before the split
     was: "Face7" was a round of the plate's corner, and that was pulled.) `restored`: the properties
-    given the names of then just now, which what is remembered need not have. True when one changed."""
+    given the names of then just now, which what is remembered need not have. True when one changed.
+    """
     changed = False
     memory = curves.MEMORY if curves.MEMORY in obj.PropertiesList else PICKS
     if memory not in obj.PropertiesList or (memory == PICKS and not watched(obj, also_off=True)):
@@ -974,7 +1005,9 @@ def reattach(doc):
                 if not (sub.startswith("?") or not curves._exists(linked, short)):
                     continue
                 rec = next((r for n, s, r in rows if n == linked.Name and s == short), None)
-                found = finder.find_again(finder.pool_of(linked.Shape, linked), rec) if rec else None
+                found = (
+                    finder.find_again(finder.pool_of(linked.Shape, linked), rec) if rec else None
+                )
                 there = there and found is not None and found.why in finder.SURE
             if there and curves.refind(sketch, [prop], memory=PICKS):
                 changed = True
@@ -1122,9 +1155,12 @@ def _refind_projected(sketch, exact=False):
             try:
                 facade = Sketcher.ExternalGeometryFacade(geos[-old[0] - 1])
                 defining = bool(facade.testFlag("Defining"))
-                if sketch_auto_project.put_in_place(
-                    sketch, old, linked, result.name, defining, crossing
-                ) is None:
+                if (
+                    sketch_auto_project.put_in_place(
+                        sketch, old, linked, result.name, defining, crossing
+                    )
+                    is None
+                ):
                     continue
                 geos = list(sketch.ExternalGeo)
                 done = True

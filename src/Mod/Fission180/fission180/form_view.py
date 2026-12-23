@@ -166,7 +166,9 @@ class FormView:
         back.factor.setValue(1.5)
         back.units.setValue(1.5)
         self.faces = coin.SoIndexedFaceSet()
-        for node in (self.paint, back, self.coords, self.normals, self.bind, self.faces):
+        self.spread = coin.SoMaterialBinding()  # (one colour, or one for each place: colour_by)
+        self.painted = False
+        for node in (self.paint, self.spread, back, self.coords, self.normals, self.bind, self.faces):
             body.addChild(node)
         if not bare:  # (bare: only what is picked and under the mouse is drawn)
             self.root.addChild(body)
@@ -209,7 +211,8 @@ class FormView:
     def colours(self):
         """The theme's colours (again after a switch)."""
         body = _colour("BODY")
-        self.paint.diffuseColor.setValue(*body)
+        if not self.painted:
+            self.paint.diffuseColor.setValue(*body)
         self.paint.specularColor.setValue(0.18, 0.18, 0.18)
         self.paint.shininess.setValue(0.35)
         self.paint.ambientColor.setValue(*(0.3 * c for c in body))
@@ -226,6 +229,21 @@ class FormView:
                              (self.hover_dot, HOVER)):  # fmt: skip
             part.colour.rgb.setValue(*colour)
 
+    def colour_by(self, rows):
+        """A colour for each place of the smooth surface (look.fine's points: form_analysis), None: the clay's own."""
+        coin, there = self.coin, self.look is not None and self.look.fine is not None
+        if rows is None or not there or len(rows) != len(self.look.fine.points):
+            if self.painted:
+                self.painted = False
+                self.spread.value = coin.SoMaterialBinding.OVERALL
+                self.paint.diffuseColor.setNum(1)
+                self.colours()
+            return False
+        _put(self.paint.diffuseColor, rows)
+        self.spread.value = coin.SoMaterialBinding.PER_VERTEX_INDEXED
+        self.painted = True
+        return True
+
     # ---------------------------------------------------------------- what is there
     def show(self, cage, hidden=()):
         look = self.look
@@ -240,6 +258,7 @@ class FormView:
             self.move(cage.points)
             return
         look = form_look.Look(cage, self.mode, hidden, self.quick)
+        self.colour_by(None)  # (they belong to the places from before)
         look.was_quick, look.asked, self.look = self.quick, self.mode, look
         for numbers in (self.faces.coordIndex, self.faces.normalIndex):  # (never numbers past the end)
             _put_int(numbers, [-1])
@@ -260,6 +279,7 @@ class FormView:
 
     def empty(self):
         if self.look is not None:
+            self.colour_by(None)
             self._clear()
             self.look = None
 

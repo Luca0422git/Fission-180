@@ -1,0 +1,329 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Volume, area, middle and moments of a solid, summed face by face as finely as each face needs (no Qt;
+needs FreeCAD's Part). FreeCAD's own numbers look at a fixed number of places on a face: on a finished form
+(large smooth faces of many spans) its Volume is up to 0.3 % off, so a Join of two bodies came out "bigger
+than both together" and was refused though the shape was right. mass_exact's other way, cutting the solid into
+slabs, took 2 s there and stayed as wrong; this only reads the faces, some milliseconds each.
+
+    measure(solid) -> Measured, or None when a face is of a kind it cannot read
+    volume(solid)  -> mm3, or None
+
+Every number is an integral over the faces (Gauss's theorem). Over a whole patch: Gauss points in every
+stretch between two knots, exact for polynomials. Over a part of a patch: the integral along u is done
+first (F), then F dv round the face's outline (Green), whose curves are followed closely. Which way round
+the outline runs is told by the flat area it encloses, which must be positive. The check on all of it: the
+faces' directions, each as long as its area, add up to nothing round a closed solid."""
+
+import numpy as np
+
+PLACES = 8  # Gauss points in a stretch
+SUMS = 14  # volume, area, 3 for the middle, 6 for the moments, 3 for the direction
+OPEN = 1e-5  # of the area: directions that add up to more than this are not those of a closed solid (a
+# piece cut off a form is 2e-6 off: OpenCASCADE draws the line of the cut to a ten-thousandth of a mm)
+STEPS = 16  # an outline's curve in so many stretches, at least
+OTHERS = ("Cylinder", "Cone", "Sphere", "Toroid", "SurfaceOfExtrusion", "SurfaceOfRevolution", "BezierSurface")
+WAYS = ((0, 0), (1, 0), (0, 1), (2, 0), (1, 1), (0, 2))  # derived so often along u and v
+_X, _W = np.polynomial.legendre.leggauss(PLACES)
+
+
+def _slope_table():
+    """What gives the slopes at the Gauss points of the polynomial through its values there (FreeCAD's
+    curves on a surface tell their places, but not their slopes)."""
+    powers = np.vander(_X, PLACES, increasing=True)
+    slopes = np.zeros((PLACES, PLACES))
+    slopes[:, 1:] = powers[:, :-1] * np.arange(1, PLACES)
+    return slopes @ np.linalg.inv(powers)
+
+
+_D = _slope_table()
+
+
+class Measured:
+    """volume, area, center (x, y, z), inertia (3 x 3 rows, density 1, about the center, with
+    OpenCASCADE's signs)."""
+
+    def __init__(self, sums, origin):
+        volume, area = float(sums[0]), float(sums[1])
+        middle = sums[2:5] / volume
+        square, mixed = sums[5:8], sums[8:11]  # (x2, y2, z2; xy, yz, zx)
+        second = np.array([[square[0], mixed[0], mixed[2]], [mixed[0], square[1], mixed[1]],
+                           [mixed[2], mixed[1], square[2]]]) - volume * np.outer(middle, middle)  # fmt: skip
+        self.volume, self.area = volume, area
+        self.center = tuple((middle + origin).tolist())
+        self.inertia = (np.eye(3) * np.trace(second) - second).tolist()
+
+
+def measure(solid):
+    try:
+        middle = solid.BoundBox.Center
+        origin = np.array([middle.x, middle.y, middle.z])
+        total = np.zeros(SUMS)
+        for face in solid.Faces:
+            share = _share(face, origin)
+            if share is None:
+                return None
+            total += share
+        good = np.isfinite(total).all() and total[0] > 0 and np.linalg.norm(total[11:]) < OPEN * total[1]
+        return Measured(total, origin) if good else None
+    except Exception:
+        return None
+
+
+def volume(solid):
+    found = measure(solid)
+    return None if found is None else found.volume
+
+
+def lost(whole, pieces):
+    """How much of the volume of `whole` the `pieces` it was cut into lack (mm3; below 0: they hold more), or
+    None when a face is of a kind this cannot read. Only the faces the cut changed are read: a face that went
+    into a piece as it was counts the same in both, and one that lies between two pieces counts to neither."""
+    middle = whole.BoundBox.Center
+    origin = np.array([middle.x, middle.y, middle.z])
+    left = {}
+    for way, faces in ((1.0, whole.Faces), (-1.0, [f for piece in pieces for f in piece.Faces])):
+        for face in faces:
+            same = left.setdefault(face.hashCode(), [])
+            for k, (sign, other) in enumerate(same):
+                turned = face.Orientation != other.Orientation
+                if other.isSame(face) and (sign != way) != turned:
+                    del same[k]
+                    break
+            else:
+                same.append((way, face))
+    total = np.zeros(SUMS)
+    try:
+        for way, face in (one for same in left.values() for one in same):
+            share = _share(face, origin)
+            if share is None:
+                return None
+            total += way * share
+    except Exception:
+        return None
+    return float(total[0]) if np.isfinite(total).all() else None
+
+
+def _share(face, origin):
+    """The face's part of every sum, or None."""
+    kind = type(face.Surface).__name__
+    if kind in OTHERS:
+        same = face.toNurbs().Faces
+        if len(same) != 1 or type(same[0].Surface).__name__ != "BSplineSurface":
+            return None
+        return _share(same[0], origin)
+    if kind not in ("Plane", "BSplineSurface", "OffsetSurface"):
+        return None
+    patch = _Patch(face, origin)
+    way = np.full(SUMS, -1.0 if face.Orientation == "Reversed" else 1.0)
+    way[1] = 1.0  # (an area has no direction)
+    if kind != "Plane" and _whole(face, patch):
+        return way * patch.all()
+    outline = _outline(face, patch)
+    if outline is None:
+        return None
+    u, v, dv = outline
+    around = float(u @ dv)
+    if around == 0.0:
+        return np.zeros(SUMS)
+    return way * np.sign(around) * (dv @ patch.along_u(u, v))
+
+
+def _along(curve, a, b, numbers, more=()):
+    """Gauss points along a curve from a to b: (the places, their steps with the weights)."""
+    breaks = [a, b, *more]
+    if hasattr(curve, "getKnots"):
+        breaks += curve.getKnots()
+    ends = np.unique(np.array([x for x in breaks if a <= x <= b], dtype=float))
+    ends = ends[np.concatenate([[True], np.diff(ends) > 1e-12 * (b - a)])]
+    steps = 1 if type(curve).__name__.startswith("Line") else max(2, -(-STEPS // (len(ends) - 1)))
+    if steps > 1:
+        ends = np.unique(np.concatenate([np.linspace(p, q, steps + 1) for p, q in zip(ends, ends[1:])]))
+    half = np.diff(ends) / 2.0
+    t = ((ends[:-1] + half)[:, None] + half[:, None] * _X).ravel()
+    at = np.array([numbers(curve.value(x)) for x in t.tolist()])
+    rows = at.reshape(len(half), PLACES, -1)
+    way = np.einsum("gk,skc->sgc", _D, rows) * _W[None, :, None]  # (the stretch's length goes out)
+    return at, way.reshape(at.shape)
+
+
+def _outline(face, patch):
+    """The outline in the patch's own u and v: (u, v, steps in v) at places all along it."""
+    found_at, found_way = [], []
+    for wire in face.Wires:
+        edges = wire.Edges  # (a seam, both sides of which the outline runs along, stands there once)
+        for edge in edges + [e.reversed() for e in edges if e.isSeam(face)]:
+            found = face.curveOnSurface(edge)
+            if not found:
+                return None
+            curve, a, b = found
+            more = ()
+            if type(curve).__name__.startswith("Line"):  # (stops at every knot of the patch it passes)
+                p, q = curve.value(a), curve.value(b)
+                more = [a + (b - a) * (k - x) / (y - x) for x, y, knots in (
+                    (p.x, q.x, patch.knots[0][2]), (p.y, q.y, patch.knots[1][2]))
+                    if abs(y - x) > 1e-9 * (knots[-1] - knots[0]) for k in knots]  # fmt: skip
+            at, way = _along(curve, a, b, lambda p: (p.x, p.y), more)
+            found_at.append(at)
+            found_way.append(-way if edge.Orientation == "Reversed" else way)
+    if not found_at:
+        return None
+    at, way = np.vstack(found_at), np.vstack(found_way)
+    return at[:, 0], at[:, 1], way[:, 1]
+
+
+def _whole(face, patch):
+    """The face is its whole patch: four edges along the patch's own ends."""
+    if len(face.Wires) != 1 or len(face.Edges) != 4:
+        return False
+    u0, u1, v0, v1 = patch.ends
+    seen = set()
+    for edge in face.Wires[0].Edges:
+        found = face.curveOnSurface(edge)
+        if not found or not type(found[0]).__name__.startswith("Line"):
+            return False
+        curve, a, b = found
+        p, q = curve.value(a), curve.value(b)
+        for name, side in (("u0", (p.x, q.x, u0)), ("u1", (p.x, q.x, u1)), ("v0", (p.y, q.y, v0)),
+                           ("v1", (p.y, q.y, v1))):  # fmt: skip
+            span = (u1 - u0) if name[0] == "u" else (v1 - v0)
+            if abs(side[0] - side[2]) < 1e-9 * span and abs(side[1] - side[2]) < 1e-9 * span:
+                seen.add(name)
+    return len(seen) == 4
+
+
+class _Patch:
+    """A B-spline surface (or a plane, as one flat patch; or one moved out along its normals, the inside of
+    a shelled form) as arrays; its places are counted from `origin`."""
+
+    def __init__(self, face, origin):
+        surface, self.weights, self.moved = face.Surface, None, 0.0
+        if type(surface).__name__ == "OffsetSurface":
+            self.moved, surface = float(surface.OffsetValue), surface.BasisSurface
+            if type(surface).__name__ != "BSplineSurface" or surface.isURational() or surface.isVRational():
+                raise ValueError("moved off another kind of surface")
+        if type(surface).__name__ == "Plane":
+            self.ends = u0, u1, v0, v1 = face.ParameterRange
+            self.knots = [(np.array([a, a, b, b]), 1, np.array([a, b])) for a, b in ((u0, u1), (v0, v1))]
+            self.poles = np.array([[tuple(surface.value(u, v)) for v in (v0, v1)] for u in (u0, u1)]) - origin
+            return
+        if surface.isUPeriodic() or surface.isVPeriodic():
+            surface = surface.copy()
+            surface.setUNotPeriodic()
+            surface.setVNotPeriodic()
+        self.knots = []
+        for knots, many, degree in (
+            (surface.getUKnots(), surface.getUMultiplicities(), surface.UDegree),
+            (surface.getVKnots(), surface.getVMultiplicities(), surface.VDegree),
+        ):
+            every = np.repeat(np.array(knots, dtype=float), many)
+            inside = [k for k in knots if every[degree] <= k <= every[-degree - 1]]
+            self.knots.append((every, int(degree), np.array(inside, dtype=float)))
+        self.poles = np.array([[tuple(p) for p in row] for row in surface.getPoles()]) - origin
+        if surface.isURational() or surface.isVRational():
+            self.weights = np.array(surface.getWeights())
+            self.poles = self.poles * self.weights[:, :, None]
+        self.ends = tuple(surface.bounds())
+
+    def _sums(self, at, along_u, along_v, *more, w=None):
+        """What is summed, at each place: volume, area, first and second moments, direction. `more`: how
+        the slopes change (along u and u, u and v, v and v), for a surface that is moved."""
+        if w is not None:
+            w, wu, wv = (x[..., None] for x in w)
+            at = at / w
+            along_u, along_v = (along_u - at * wu) / w, (along_v - at * wv) / w
+        n = np.cross(along_u, along_v)
+        if more:
+            uu, uv, vv = more
+            long = np.linalg.norm(n, axis=-1, keepdims=True)
+            up = n / long
+            at = at + self.moved * up
+            turns = []
+            for a, b in ((uu, uv), (uv, vv)):
+                turn = np.cross(a, along_v) + np.cross(along_u, b)
+                turn = (turn - up * np.einsum("...c,...c->...", turn, up)[..., None]) / long
+                turns.append(self.moved * turn)
+            along_u, along_v = along_u + turns[0], along_v + turns[1]
+            n = np.cross(along_u, along_v)
+        x2 = at * at
+        return np.concatenate([
+            np.einsum("...c,...c->...", at, n)[..., None] / 3.0,
+            np.sqrt(np.einsum("...c,...c->...", n, n))[..., None],
+            x2 * n / 2.0, x2 * at * n / 3.0, x2 * at[..., [1, 2, 0]] * n / 2.0, n], axis=-1)  # fmt: skip
+
+    def _spread(self, which):
+        """Gauss points in every stretch of one direction."""
+        breaks = self.knots[which][2]
+        half = np.diff(breaks) / 2.0
+        return ((breaks[:-1] + half)[:, None] + half[:, None] * _X).ravel(), (half[:, None] * _W).ravel()
+
+    def _grid(self, u, v):
+        """What is summed at every u with every v."""
+        bu, bv = basis(*self.knots[0][:2], u), basis(*self.knots[1][:2], v)
+
+        def on(poles, ways):
+            along = [np.einsum("yj,ij...->iy...", b, poles) for b in bv]
+            return [np.einsum("xi,iy...->xy...", bu[i], along[j]) for i, j in ways]
+
+        return self._sums(*on(self.poles, self._ways()), w=self._weights(on))
+
+    def _ways(self):
+        """How often to derive along u and v: the place and the slopes, and for a moved surface how they
+        change."""
+        return WAYS if self.moved else WAYS[:3]
+
+    def _weights(self, on):
+        return None if self.weights is None else on(self.weights, WAYS[:3])
+
+    def all(self):
+        (u, wu), (v, wv) = self._spread(0), self._spread(1)
+        return np.einsum("x,y,xyk->k", wu, wv, self._grid(u, v))
+
+    def along_u(self, u, v):
+        """For each place (u, v) the sums from the patch's beginning to u at that v."""
+        breaks = self.knots[0][2]
+        u = np.clip(u, breaks[0], breaks[-1])
+        v = np.clip(v, self.knots[1][2][0], self.knots[1][2][-1])
+        at, weight = self._spread(0)
+        whole = self._grid(at, v) * weight[:, None, None]
+        whole = whole.reshape(-1, PLACES, len(v), whole.shape[-1]).sum(axis=1)
+        whole = np.concatenate([np.zeros((1, *whole.shape[1:])), np.cumsum(whole, axis=0)])
+        k = np.clip(np.searchsorted(breaks, u, side="right") - 1, 0, len(breaks) - 2)
+        half = (u - breaks[k]) / 2.0
+        near = (breaks[k] + half)[:, None] + half[:, None] * _X
+        bu, bv = basis(*self.knots[0][:2], near.ravel()), basis(*self.knots[1][:2], v)
+        bu = [b.reshape(len(v), PLACES, -1) for b in bu]
+
+        def on(poles, ways):
+            along = [np.einsum("pj,ij...->pi...", b, poles) for b in bv]
+            return [np.einsum("pgi,pi...->pg...", bu[i], along[j]) for i, j in ways]
+
+        rest = self._sums(*on(self.poles, self._ways()), w=self._weights(on))
+        rest = np.einsum("pgk,g,p->pk", rest, _W, half)
+        return whole[k, np.arange(len(v))] + rest
+
+
+def basis(knots, degree, x):
+    """(the B-spline functions at the places x, their slopes, how those change): three arrays, a row for
+    each place."""
+    last = knots[-1]
+    span = np.clip(np.searchsorted(knots, x, side="right") - 1, degree, len(knots) - degree - 2)
+    span = np.where(x >= last, len(knots) - degree - 2, span)
+    b = np.zeros((len(x), len(knots) - 1))
+    b[np.arange(len(x)), span] = 1.0
+
+    def widths(d):
+        both = knots[d:-1] - knots[: -d - 1], knots[d + 1 :] - knots[1:-d]
+        return (np.where(s > 0, s, np.inf) for s in both)
+
+    def slopes(lower, d):  # of the functions of degree d, from those of the degree below
+        low, high = widths(d)
+        return d * (lower[:, :-1] / low - lower[:, 1:] / high)
+
+    all_ = [b]
+    for d in range(1, degree + 1):
+        low, high = widths(d)
+        b = (x[:, None] - knots[: -d - 1]) / low * b[:, :-1] + (knots[d + 1 :] - x[:, None]) / high * b[:, 1:]
+        all_.append(b)
+    first = slopes(all_[-2], degree)
+    second = slopes(slopes(all_[-3], degree - 1), degree) if degree > 1 else np.zeros_like(b)
+    return b, first, second

@@ -53,6 +53,7 @@ MODULES = (
     "simulation",
     "manufacture",
     "animation",
+    "render",
 )
 # ribbon tab id (ribbon_config.TABS) -> the data module its commands' tooltips live in
 TAB_MODULES = {
@@ -71,6 +72,7 @@ TAB_MODULES = {
     "sim_results": "simulation",
     "cam_milling": "manufacture",
     "anim_animation": "animation",
+    "rnd_render": "render",
 }
 
 KEYS = ("summary", "what", "steps", "tips", "picture")

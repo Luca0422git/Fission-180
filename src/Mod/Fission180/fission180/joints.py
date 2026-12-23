@@ -3115,12 +3115,13 @@ def follow_geometry(doc, skip=None):
     return moved
 
 
-def after_rebuild(doc):
+def after_rebuild(doc, now=False):
     """Without the window: what joints_ui.Watch does a moment after a rebuild (joints find their
     faces again, parts go along with the geometry they are joined at, the rest is solved). Nobody
     did it there: a design changed by the command line or an AI kept its parts where they were
-    until the next drive, which then moved them by surprise. Quick when there are no joints."""
-    if App.GuiUp or assembly(doc) is None:
+    until the next drive, which then moved them by surprise. Quick when there are no joints.
+    `now`: with the window too, for who reads the design before its watch comes round."""
+    if (App.GuiUp and not now) or assembly(doc) is None:
         return
     try:
         if repair_references(doc):

@@ -50,6 +50,7 @@ from . import plastic_tools  # noqa: F401  (the PLASTIC tab)
 from . import manufacture_tools  # noqa: F401  (the MANUFACTURE workspace, wave 7)
 from . import wire  # noqa: F401  (what is sent of a tool: the short copy)
 from . import animation_tools  # noqa: F401  (the ANIMATION workspace, wave 7)
+from . import render_tools  # noqa: F401  (the RENDER workspace, track F)
 
 # wave 8, ai-workspaces
 from . import make_tools  # noqa: F401,E402  (UTILITIES > MAKE: 3D Print, Export Everything)
@@ -62,6 +63,8 @@ from . import mesh_tools  # noqa: F401,E402
 from . import form_tools  # noqa: F401,E402  (the FORM workspace: create_form, edit_form, get_form)
 # gap G-66: the CONFIGURE panel (list / edit / export_configurations)
 from . import configuration_tools  # noqa: F401,E402
+from . import lattice_tools  # noqa: F401,E402  (SOLID > MODIFY > Volumetric Lattice)
+from . import code_tools  # noqa: F401,E402  (SOLID > CREATE > Code)
 from . import batch_tools  # noqa: F401,E402  (run_steps: several calls in one)
 from .kit import (  # noqa: F401  (the shared texts, re-exported)
     BODY_PICK_HELP,
@@ -89,7 +92,7 @@ NAMEABLE = SKETCH_TOOLS + (
     "insert_hardware", "mirror", "combine", "split_body", "silhouette_split", "move_copy",
     "new_body", "pattern", "rectangular_pattern", "circular_pattern", "pattern_on_path",
     "import_file", "emboss", "rib", "web", "flange", "lofted_flange", "boss", "boss_fastener",
-    "rest", "snap_fit",
+    "rest", "snap_fit", "code_part",
 )  # fmt: skip
 # Tools whose name goes to the sketch they draw for the step (and to the body they make, when
 # they make one) rather than to a new body: how their "name" argument is described.
@@ -399,6 +402,8 @@ def availability(tool_name, state):
         if need == "solid" and not state.get("design"):
             return False, NEEDS["design"]
         if not state.get(need):
+            if need == "solid" and state.get("mesh"):
+                return False, NEEDS[need] + registry.ONLY_MESHES
             return False, NEEDS[need]
     return True, ""
 
@@ -510,9 +515,9 @@ CHEAPEST_HELP = (
 )
 WORKSPACES_HELP = (
     "Workspaces, as in Fusion: DESIGN (the SOLID, SURFACE, MESH, SHEET METAL, PLASTIC and "
-    "UTILITIES tabs), SIMULATION (Static Stress: create_study, add_constraint, add_load, "
-    "solve_study, study_results), MANUFACTURE (milling: cam_setup, cam_operation, "
-    "cam_generate, cam_post), ANIMATION (anim_storyboard, anim_explode, anim_publish_video) and "
+    "UTILITIES tabs), SIMULATION (stress, vibration, buckling and heat: create_study, "
+    "add_constraint, add_load, solve_study, study_results), MANUFACTURE (milling: cam_setup, "
+    "cam_operation, cam_generate, cam_post), ANIMATION (anim_storyboard, anim_explode, anim_publish_video) and "
     "DRAWING (create_drawing, add_drawing_view, add_drawing_dimension, export_drawing). Every "
     "tool works from any workspace: never switch first. show_workspace shows one in the window "
     "so the person sees where you work; inspect_design says which is shown. To find a tool: "
@@ -597,6 +602,7 @@ HELP = {
     "workflow": WORKFLOW,
     "checking": CHECKING_HELP,
     "docs": DOCS_HELP,
+    "code": code_tools.HELP,
 }
 
 
@@ -747,7 +753,7 @@ ESSENTIALS = (
     + " "
     + CHEAPEST_HELP
     + " Finding tools: Fission 180 has over 200 (sketch, solid, surface, mesh, sheet metal, "
-    "plastic, assembly and joints, parameters, drawings, stress simulation, milling, "
+    "plastic, assembly and joints, parameters, drawings, simulation (stress, heat), milling, "
     "animation, import and export): list_tools with goal in plain words, or search them by "
     "Fusion's command name. The list's texts are short: get_help with a tool's name as topic "
     "has its every rule, argument and examples. Every tool works from any workspace; "

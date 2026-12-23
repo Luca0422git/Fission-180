@@ -194,10 +194,11 @@ def draw(doc, view=None):
 
     from . import view_fit
 
-    _detach(doc.Name)
     if not get("LayoutGrid") or _STATE["held"]:
+        _detach(doc.Name)
         return
     if editing_sketch() is not None:
+        _detach(doc.Name)
         return  # a sketch being edited has its own grid, on its own plane (one grid at a time)
     step = current_step(view)
     _STATE["step"] = step
@@ -267,14 +268,26 @@ def draw(doc, view=None):
             warn("grid numbers: %s" % exc)
     # every Fit leaves the grid out (it follows the size of the view: a fit that framed
     # the grid doubled the view each time, view_fit.py)
-    node = coin.SoSeparator()
-    node.setName(NODE_NAME)
-    node.ref()
-    node.addChild(view_fit.skip_fit(coin, inner))
-    _STATE["nodes"][doc.Name] = node
+    # The group that a fit leaves out stays the same one and gets the new lines: FreeCAD tells the
+    # groups at the start of a fit, then moves the camera for 0.2 s, and a grid drawn anew in between
+    # (_tick) was a group it had not told: the fit framed it, and F6 made the part a dot.
+    node = _STATE["nodes"].get(doc.Name)
+    group = node.getChild(0) if node is not None and node.getNumChildren() else None
+    if group is not None and group.getTypeId().getName().getString() == "SoSkipBoundingGroup":
+        group.removeAllChildren()
+        group.addChild(inner)
+    else:
+        _detach(doc.Name)
+        node = coin.SoSeparator()
+        node.setName(NODE_NAME)
+        node.ref()
+        node.addChild(view_fit.skip_fit(coin, inner))
+        _STATE["nodes"][doc.Name] = node
     for v in _views(doc):
         try:
-            v.getSceneGraph().addChild(node)
+            root = v.getSceneGraph()
+            if root.findChild(node) < 0:
+                root.addChild(node)
         except Exception:
             continue
 

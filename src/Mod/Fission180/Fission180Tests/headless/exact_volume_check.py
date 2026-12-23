@@ -1,0 +1,120 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""The exact volumes (volume_exact, and mass_exact and boolean_guard that use it), in real FreeCAD without a
+window: run by Fission180Tests/unit/test_exact_volume_freecad.py. Prints "exact volume OK|BAD <what>" and
+"exact volume done <n>".
+
+Against numbers from outside: the formulas of plain bodies; a finished form against the volume inside its own
+surface (form_subdiv, another way of working it out); pieces that must add up; a shelled form against the area
+of its walls, summed over the thickness (a wall t thick takes away the integral of the area from 0 to t)."""
+
+import math
+
+import FreeCAD as App
+import numpy as np
+import Part
+
+DONE = [0]
+
+
+def check(what, good, note=""):
+    DONE[0] += 1
+    print("exact volume %s %s%s" % ("OK" if good else "BAD", what, " (%s)" % (note,) if note else ""), flush=True)
+
+
+def _near(what, got, want, share):
+    check(what, got is not None and abs(got / want - 1) < share, "%r for %r" % (got, want))
+
+
+def _formulas(measure):
+    pi, v = math.pi, App.Vector
+    box = Part.makeBox(10, 10, 10)
+    tube = Part.makeCylinder(5, 10)
+    tilted = Part.makeCylinder(5, 10, v(3, 4, 5), v(1, 2, 3))
+    bodies = {  # name: (shape, volume, area)
+        "a box": (box, 1000, 600),
+        "a cylinder": (tube, 250 * pi, 150 * pi),
+        "a tilted cylinder": (tilted, 250 * pi, 150 * pi),
+        "a box with a hole": (box.cut(Part.makeCylinder(3, 10, v(5, 5, 0))), 1000 - 90 * pi, 600 + 42 * pi),
+        "a ball": (Part.makeSphere(5), 500 / 3 * pi, 100 * pi),
+        "a ring": (Part.makeTorus(10, 3), 180 * pi**2, 120 * pi**2),
+        "a cone": (Part.makeCone(5, 2, 9), 117 * pi, pi * (29 + 7 * math.sqrt(90))),
+        "an eighth of a ball": (Part.makeSphere(10).common(Part.makeBox(20, 20, 20)), 500 / 3 * pi, 125 * pi),
+        "two crossing cylinders": (
+            Part.makeCylinder(5, 20, v(0, 0, -10)).common(Part.makeCylinder(5, 20, v(0, -10, 0), v(0, 1, 0))),
+            16 / 3 * 125, 16 * 25),
+    }  # fmt: skip
+    for name, (shape, volume, area) in bodies.items():
+        found = measure(shape.Solids[0])
+        _near("%s: volume" % name, found and found.volume, volume, 1e-8)
+        _near("%s: area" % name, found and found.area, area, 1e-5)
+    # its middle and its moments: a cylinder's about its own middle, m (3 r^2 + h^2) / 12 and m r^2 / 2
+    found, mass = measure(tilted), 250 * pi
+    axis = np.array([1, 2, 3]) / math.sqrt(14)
+    middle = np.array([3, 4, 5]) + 5 * axis
+    check("a tilted cylinder: its middle", np.abs(np.array(found.center) - middle).max() < 1e-5, found.center)
+    across, along = mass * (3 * 25 + 100) / 12, mass * 25 / 2
+    want = across * np.eye(3) + (along - across) * np.outer(axis, axis)
+    check("a tilted cylinder: its moments", np.abs(np.array(found.inertia) - want).max() < 1e-6 * across)
+
+
+def _forms(measure):
+    from fission180 import boolean_guard, form_brep, mass_exact
+    from Fission180Tests.headless import form_solid_measure, form_solid_search
+
+    _edits, cage = form_solid_search.case(97)
+    shape = form_brep.build(cage).shape
+    want, solid = form_solid_measure.volume_of(cage), shape.Solids[0]
+    _near("a rough form: the volume inside its own surface", measure(solid).volume, want, 1e-6)
+    _near("the same in Mass", mass_exact.volume(shape), want, 1e-6)
+    box = Part.makeBox(40, 40, 40)
+    box.translate(shape.BoundBox.Center + App.Vector(3, 2, 1))
+    parts = {"join": shape.fuse(box), "cut": shape.cut(box), "intersect": shape.common(box)}
+    v = {name: sum(measure(s).volume for s in part.Solids) for name, part in parts.items()}
+    _near("cut and shared add up to the form", v["cut"] + v["intersect"], measure(solid).volume, 1e-7)
+    _near("joined and shared add up to both", v["join"] + v["intersect"], measure(solid).volume + 64000, 1e-7)
+    for name, part in parts.items():  # FreeCAD's numbers made a right join "bigger than both together"
+        wrong = boolean_guard.judge(part, boolean_guard._Facts(shape, [box]), name)[0]
+        check("%s: not taken for a wrong one" % name, not wrong, wrong)
+    wrong = boolean_guard.judge(shape.copy(), boolean_guard._Facts(shape, [box]), "join")[0]
+    check("a join that left the box out is still found", bool(wrong))
+
+
+def _beside_a_big_tool(_measure):
+    """A small body and a box of 200 mm: the box's size says nothing about how exact the small one is."""
+    from fission180 import boolean_guard
+
+    ball, half = Part.makeSphere(3), Part.makeBox(200, 200, 200, App.Vector(-100, 0, -100))
+    for operation in ("cut", "intersect"):
+        try:
+            got = boolean_guard.run(ball, [half], operation).Volume
+        except boolean_guard.BooleanRefused as exc:
+            got = str(exc)[:90]
+        got = got if isinstance(got, float) else None
+        _near("half a small ball (%s a big box)" % operation, got, 18 * math.pi, 1e-6)
+    facts = boolean_guard._Facts(ball, [half])
+    check("a cut that took nothing away is found", bool(boolean_guard.judge(ball.copy(), facts, "cut")[0]))
+
+
+def _walls(measure):
+    from fission180 import form_brep, form_cage as fc, shelling
+
+    cage = fc.box(100, 60, 30, (4, 2, 2))
+    shape = form_brep.build(cage).shape
+    wall = shelling.build(shape, [], {"inside": 2.0})
+    places, weights = np.polynomial.legendre.leggauss(4)
+    areas = [measure(shape.makeOffsetShape(-(1 + x), 1e-7, False, False, 0, 0, False).Solids[0]).area for x in places]
+    _near("a shelled form: the areas of its walls, summed", measure(wall.Solids[0]).volume, weights @ areas, 1e-5)
+
+
+def main():
+    from fission180 import volume_exact
+
+    for part in (_formulas, _forms, _beside_a_big_tool, _walls):
+        try:
+            part(volume_exact.measure)
+        except Exception as exc:
+            import traceback
+
+            traceback.print_exc()
+            check(part.__name__, False, repr(exc))
+    print("exact volume done %d" % DONE[0], flush=True)

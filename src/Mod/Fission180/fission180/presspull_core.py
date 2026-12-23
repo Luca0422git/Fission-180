@@ -24,6 +24,7 @@ pp_slanted_neighbours).
 
 import math
 from . import flat_faces, merge_faces, seam_edges
+from . import presspull_freeform
 
 TOL = 1e-6
 
@@ -517,6 +518,8 @@ def _move(base, faces, distance, refine=True, report=None, pieces=None):
         # +0.003 mm^3, and that passed for a result). Freeform faces are cut by their moved
         # surface instead; otherwise it is an error, never a silent no-op.
         split = _split_off(base, faces, slabs, distance, refine) if distance < 0 else None
+        if split is None and distance < 0:
+            split = presspull_freeform.cut_alone(base, faces, distance, tool, refine)
         if split is None and distance > 0:
             split = _add_clipped(base, faces, distance, refine)
         if split is None:
@@ -531,7 +534,10 @@ def _move(base, faces, distance, refine=True, report=None, pieces=None):
     # The end of a thread, pulled: the thread's helicoids cannot be carried on (OpenCASCADE
     # tried for minutes, 2026-12-22): the end grows straight on, with the outline it has.
     wound = kernel_limit.winding_neighbours(base, faces) if steps else []
-    if steps and not wound:
+    if steps and not wound and presspull_freeform.corner(base, faces):
+        wound = True  # (the same here: the faces of a loft or a finished form round a flat end)
+        result, steps = presspull_freeform.pushed(base, faces, distance, result, steps, refine, report)
+    elif steps and not wound:
         healed = extend_neighbours(result, steps, refine)
         if healed is not None and not _near_steps(result, healed, steps, distance):
             healed = None
@@ -1066,6 +1072,17 @@ def _split_off(base, faces, slabs, distance, refine=True):
         pieces = SplitAPI.slice(base, sheets, "Split").Solids
     except Exception:
         return None
+    # what goes is the slab and the slivers beside it, nothing more
+    slab_volume = sum(abs(s.Volume) for s in slabs)
+    area = sum(f.Area for f in faces)
+    return _without(
+        base, faces, pieces, refine, (0.5 * slab_volume, slab_volume + 0.5 * abs(distance) * area)
+    )
+
+
+def _without(base, faces, pieces, refine, between=None):
+    """The pieces of `base`, cut along the moved faces, that do not carry the faces, as one
+    shape; None when that is no sound solid, or when what goes is not `between` two volumes."""
     if len(pieces) < 2:
         return None
     points = [_vertex(_inner_point(f)) for f in faces]
@@ -1075,11 +1092,7 @@ def _split_off(base, faces, slabs, distance, refine=True):
         (gone if touches else kept).append(piece)
     if not gone or not kept:
         return None
-    # what goes is the slab and the slivers beside it, nothing more
-    slab_volume = sum(abs(s.Volume) for s in slabs)
-    gone_volume = sum(p.Volume for p in gone)
-    area = sum(f.Area for f in faces)
-    if not (0.5 * slab_volume < gone_volume < slab_volume + 0.5 * abs(distance) * area):
+    if between is not None and not between[0] < sum(p.Volume for p in gone) < between[1]:
         return None
     try:
         result = kept[0].multiFuse(kept[1:]) if len(kept) > 1 else kept[0]

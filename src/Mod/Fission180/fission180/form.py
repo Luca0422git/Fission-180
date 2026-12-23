@@ -56,13 +56,12 @@ class FormStep:
         if getattr(obj, "Suppressed", False):
             return
         try:
-            cage = cage_of(obj)
-            made = form_brep.build(cage)
+            made, text = shaped(cage_of(obj))
             obj.Shape = _named(made)
         except Exception:
             bodies.pass_through(obj)
             raise
-        _note(obj, _wrong(cage, made.shape))
+        _note(obj, text)
 
     def dumps(self):
         return None
@@ -74,13 +73,23 @@ class FormStep:
     __setstate__ = loads
 
 
+def shaped(cage):
+    """(the cage's form_brep.Made, what a person should know about it or ""). A form that crosses itself is
+    never made a solid, which would be a broken one: its faces are there for all to see."""
+    made = form_brep.build(cage)
+    text = _wrong(cage, made.shape)
+    if text and made.shape.Solids:
+        made = form_brep.build(cage, solid=False)
+    return made, text
+
+
 def _wrong(cage, shape):
     """What a person should know about a body that was made all the same."""
     try:
         text = form_check.note(cage)
         if not text and not shape.isValid():
-            text = ("The form is folded somewhere, so steps after it may fail: edit the form and "
-                    "smooth the place out.")  # fmt: skip
+            text = ("The form is folded somewhere, so it is no solid but a surface body. Edit the form "
+                    "and smooth the place out.")  # fmt: skip
         return text
     except Exception as exc:
         warn("form not checked: %s" % exc)

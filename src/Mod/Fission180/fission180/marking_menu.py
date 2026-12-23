@@ -544,6 +544,13 @@ def _open_for_state(global_pos, view_widget=None):
             return None
     except Exception as exc:
         warn("marking menu: %s" % exc)
+    try:  # the RENDER workspace's own ring (render_ui, track F)
+        from . import render_ui
+
+        if render_ui.active():
+            return render_ui.open_marking_menu(global_pos)
+    except Exception as exc:
+        warn("render marking menu: %s" % exc)
     try:  # the ANIMATION workspace's own ring (animation_ui, wave 7 animation)
         from . import animation_ui
 

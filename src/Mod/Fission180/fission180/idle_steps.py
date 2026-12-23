@@ -22,7 +22,7 @@ _KNOWN = {}  # (design, step) -> (its shape and its base's (shape_id), the reaso
 def problem(obj):
     """Why this step does nothing, or what is wrong with what it made; or ""."""
     try:
-        cuts = obj.TypeId.startswith(SUBTRACTIVE)
+        cuts = obj.TypeId.startswith(SUBTRACTIVE) or _code_cuts(obj)
         swept = obj.TypeId in PIPES and _swept(obj)
         if not (cuts or swept) or obj.Shape.isNull():
             return ""
@@ -42,6 +42,11 @@ def problem(obj):
         return known[1]
     except Exception:
         return ""
+
+
+def _code_cuts(obj):
+    """True for a Code step that cuts (code_step.py)."""
+    return getattr(obj, "Fission180Type", "") == "Code" and obj.Operation == "cut"
 
 
 def _swept(obj):

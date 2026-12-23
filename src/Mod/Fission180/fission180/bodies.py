@@ -960,21 +960,15 @@ def keep_hidden(doc):
     return hidden
 
 
-def sync_consumed(doc, initial=False):
-    """Hide bodies that just got used up, show bodies that are free again. Only changes
-    are acted on, so a body the user showed on purpose is left alone. `initial`: record
-    the state of a design just opened without touching it."""
-    if doc is None or doc.Name in PAUSED:
-        return
-    users = consumers(doc)
-    # (the new bodies of a step that rolls back with the marker are hidden with it:
-    # timeline_ops._follow_root_steps)
-    now = {n for n, step in users.items() if kind(step) not in MAKERS or body_of(step) is not None}
-    before = _CONSUMED_BEFORE.get(doc.Name)
-    _CONSUMED_BEFORE[doc.Name] = now
-    if before is None and initial:
-        return
-    before = before or set()
+def follows_steps(doc, users=None):
+    """{names} of the used-up bodies that show and hide with the step that uses them up or made them
+    (the new bodies of a step that rolls back with the marker are hidden with it:
+    timeline_ops._follow_root_steps)."""
+    users = consumers(doc) if users is None else users
+    return {n for n, step in users.items() if kind(step) not in MAKERS or body_of(step) is not None}
+
+
+def _follow_consumed(doc, before, now, users):
     was_hidden = _WAS_HIDDEN.setdefault(doc.Name, set())
     for name in now - before:
         body = doc.getObject(name)
@@ -992,6 +986,36 @@ def sync_consumed(doc, initial=False):
         if body is not None and not getattr(body, "Fission180RolledHidden", False):
             set_shown(body, True)
             show_tip(body)
+
+
+def follow_used_up(doc, before):
+    """After steps were turned off or on (`before`: follows_steps(doc) as it was): a body no step
+    uses up any more shows again, one that gets used up is hidden, in the same undo step and in
+    every design: the window's watch (sync_consumed) does not look at a hidden design (a
+    configuration being exported), and without a window there is none. (An export takes what is
+    shown: a suppressed lattice left its solid hidden, and nothing to export.)"""
+    if doc.Name in PAUSED:
+        return
+    users = consumers(doc)
+    now = follows_steps(doc, users)
+    if now != before:
+        _follow_consumed(doc, before, now, users)
+        _CONSUMED_BEFORE[doc.Name] = now  # (done: not a second time by sync_consumed)
+
+
+def sync_consumed(doc, initial=False):
+    """Hide bodies that just got used up, show bodies that are free again. Only changes
+    are acted on, so a body the user showed on purpose is left alone. `initial`: record
+    the state of a design just opened without touching it."""
+    if doc is None or doc.Name in PAUSED:
+        return
+    users = consumers(doc)
+    now = follows_steps(doc, users)
+    before = _CONSUMED_BEFORE.get(doc.Name)
+    _CONSUMED_BEFORE[doc.Name] = now
+    if before is None and initial:
+        return
+    _follow_consumed(doc, before or set(), now, users)
     leave_used_up(doc, users)
 
 

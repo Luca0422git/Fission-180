@@ -8,35 +8,60 @@ problems are in [docs/fission180/known-issues.md](docs/fission180/known-issues.m
 Fission 180 was called **SciForge** until 0.1.0-beta.3.2.1; the sections below that one describe
 releases published under the old name (their tags are `sciforge-v...`).
 
-## 0.1.0-beta.5.1
+## 0.1.0-beta.6.0
 
-**The Form workspace: sculpt soft, rounded shapes by pulling on them.** With it, 696 of the 715 commands on our list of
-Fusion's are there. A small update: **Update now** takes a moment.
+**Beyond Fusion: sculpting, lattices, photo-like pictures, parts made by a short program, and four new kinds of simulation.**
+
+**A full build:** the program itself changed too (it brings its own renderer), so **Update now** downloads and runs the full
+installer (on Linux, the new AppImage), not the small update.
 
 ### Try this first
 
-**CREATE > Create Form**, then **Box** on a plane. **Edit Form**: click a face, an edge or a point and pull its arrow;
-the whole shape follows softly. **Finish Form** makes an ordinary solid of it: fillet it, cut it, print it. Double-click
-the form in the timeline to go back in and pull again: the steps after it follow.
+- **Sculpting.** CREATE > **Create Form**, then **Box** on a plane. **Edit Form**: click a face, an edge or a point and pull its
+  arrow; the whole shape follows softly. **Finish Form** makes an ordinary solid of it: fillet it, cut it, print it.
+  Double-click the form in the timeline to go back in; the steps after it follow.
+- **Lattices.** MODIFY > **Volumetric Lattice** fills a body with a gyroid, a honeycomb or a grid of struts, as dense as you
+  say, denser on one side if you like, and exports it as STL or 3MF.
+- **Pictures.** Workspace button > **Render**: choose a light, click Render, and your own computer makes a photo-like picture.
+- **Code.** CREATE > **Code** makes a part from a few lines of text. Change a number and the part follows. Ten examples to
+  start from.
+- **Simulation.** At what speed does it hum (**Modal Frequencies**), does this thin leg fold (**Structural Buckling**), how hot
+  does it get (**Thermal**), and does the heat bend or break it (**Thermal Stress**)?
 
 ### Added
 
-- **Shapes to start from:** Box, Plane, Cylinder, Sphere, Torus, Quadball, Pipe along sketch lines, a Face drawn
+- **Form, shapes to start from:** Box, Plane, Cylinder, Sphere, Torus, Quadball, Pipe along sketch lines, a Face drawn
   corner by corner, and Extrude, Revolve, Sweep and Loft of sketches.
-- **Edit Form** moves, turns and scales points, edges and faces with one set of arrows. Hold Alt while you pull and new
-  faces grow. Double-click takes a whole loop. Soft Modification takes the points round about along.
-- **More detail where you need it:** Insert Edge, Subdivide, Insert Point; Simple is quick, Exact keeps the shape as it was.
-- **Sharp and soft:** Crease and UnCrease, Bevel Edge, Slide Edge, Smooth, Flatten, Straighten, Cylindrify.
-- **Joining and opening:** Bridge, Fill Hole, Erase and Fill, Weld Vertices, UnWeld Edges, Merge Edge, Thicken, Match.
-- **Symmetry:** work on one half, the other follows; also round an axis.
-- **Over a scan:** with Object Snap the points you draw or pull land on the scan or body under them, and Pull
-  brings a finished form onto it.
-- **Converting:** a solid's faces or a mesh of four-sided faces become a form you can pull on. Repair Body shows weak places.
-- **Claude and other AI apps** can build and change forms too.
+- **Form, pulling:** Edit Form moves, turns and scales points, edges and faces with one set of arrows. Hold Alt while you pull
+  and new faces grow. Double-click takes a whole loop. Soft Modification takes the points round about along.
+- **Form, more detail:** Insert Edge, Subdivide, Insert Point; Simple is quick, Exact keeps the shape as it was. Crease and
+  UnCrease, Bevel Edge, Slide Edge, Smooth, Flatten, Straighten, Cylindrify, Bridge, Fill Hole, Erase and Fill, Weld Vertices,
+  UnWeld Edges, Merge Edge, Thicken, Match, and symmetry, also round an axis.
+- **Form, over a scan:** with Object Snap the points you draw or pull land on the scan or body under them, and Pull brings a
+  finished form onto it. A solid's faces or a mesh of four-sided faces become a form you can pull on.
+- **Volumetric Lattice:** seven cells, density in percent or walls in millimetres, a skin all round, with open faces, or none.
+  The closed hollow of a shelled body can be filled. The result is one watertight mesh body, checked for crossing walls.
+- **Render:** seven lights from a studio to an evening sun, a floor that catches the shadow, a see-through background, and
+  a small picture that follows while you set the scene. Stop works at once. On the processor, not yet on the graphics card.
+- **Code** is a small language of its own that cannot reach your files or the internet, and opening a design runs nothing.
+- **Loads and results for the new studies:** temperatures, convection, radiation and heat sources, mode shapes you can
+  animate, and a report for each.
+- **Claude and other AI apps** can build and change forms, fill bodies with lattices, write parts as code, render pictures and
+  run the new studies. After Undo, Redo and opening a design they are told which steps fail in it.
+
+### Fixed
+
+- **Configurations:** a row that cannot be built was exported, inserted and drawn anyway, without its rounds and without a
+  word. Now it is refused, with the step and the reason. Twelve more faults in tables are repaired.
+- **Shell, Press Pull, Delete Face and Split** next to smooth, free-form faces no longer hang, and Shell on them is up to
+  three times faster.
+- **Weight and volume** of some smooth parts were up to 0.3 % wrong. Now they are right.
 
 ### Good to know
 
-- The Form workspace is new, so save often. It is for the computer: in the headset, Create Form tells you so.
+- Sculpting and Render are for the computer: in the headset their commands tell you so.
+- A lattice is a mesh body, as in Fusion: do Fillet, Shell and Hole first, then the lattice.
+- All of this is new, so save often, and tell Claude what looks wrong.
 
 ## 0.1.0-beta.5.0
 

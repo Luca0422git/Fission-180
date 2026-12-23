@@ -54,6 +54,7 @@ FAR = 0.25  # (of the part's size, relative to its box) farther is no longer the
 MARGIN = 2.0  # the nearest must be this much nearer than the next
 RADIUS = 2.0  # a radius up to this many times smaller or bigger
 SIZE = 5.0  # an area or a length up to this many times smaller or bigger
+FAR_AWAY = 1e100  # (no part is there)
 OTHERS = 400  # alike elements remembered with an element at most (beyond: counted only)
 COPIES = 24  # places of others with the same origins remembered at most (its mirror image)
 VERSION = 3  # (3: the origins of 2026-12-23, lineage.py; those of an older record are not used)
@@ -164,7 +165,8 @@ def _box(shape):
     try:
         b = shape.BoundBox
         box = [b.XMin, b.YMin, b.ZMin, b.XMax, b.YMax, b.ZMax]
-        return box if all(math.isfinite(x) and abs(x) < 1e99 for x in box) else None  # (empty)
+        # (an empty part's box is -1.8e308 wide: nothing could be compared by it)
+        return box if all(-FAR_AWAY < v < FAR_AWAY for v in box) else None
     except Exception:
         return None
 

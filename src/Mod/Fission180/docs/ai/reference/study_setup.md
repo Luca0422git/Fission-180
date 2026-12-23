@@ -19,7 +19,7 @@ A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the desi
 
 ## Answer
 
-A plain sentence, then JSON with: `study`, `id`, `solved`, `out_of_date`, `bodies`, `materials`, `items`, `load_cases`, `gravity`, `contact_tolerance_mm`, `contacts`, `overlapping`, `touching_only_at_edge_or_corner`, `free_motions`, `mesh`. The example below shows a real one.
+A plain sentence, then JSON with: `study`, `id`, `type`, `solved`, `out_of_date`, `bodies`, `materials`, `items`, `load_cases`, `gravity`, `contact_tolerance_mm`, `contacts`, `overlapping`, `touching_only_at_edge_or_corner`, `free_motions`, `mesh`. The example below shows a real one.
 
 ## Errors
 
@@ -54,6 +54,7 @@ The answer:
 Study 1 - Static Stress: 2 constraints and loads, 0 bonded contacts, every body is held.
 {"study":"Study 1 - Static Stress",
 "id":"SimStudy",
+"type":"static_stress",
 "solved":false,
 "out_of_date":false,
 "bodies":["Body1"],
