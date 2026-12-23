@@ -15,6 +15,7 @@ from the other end. So the places of the part are followed, each along its own a
 """
 
 import math
+import re
 
 import FreeCAD as App
 
@@ -120,6 +121,7 @@ class _Sheet:
 
     def __init__(self, pages):
         self.rounds, self.texts, self.pairs, self.loose = [], [], [], []
+        self.rows = []  # (size, direction in the design) of "8x 7.5": every such gap has it
         for page in pages:
             unit = 25.4 if drawing.units_of(page) == "in" else 1.0
             for obj in drawing.annotations(page):
@@ -189,6 +191,11 @@ class _Sheet:
         else:
             way = core.turned(way, -turn)
         self._pair(view, a, b, way)
+        from . import drawing_annot
+
+        counted = re.match(r"\s*(\d+) ?[x\u00d7]", drawing_annot.dimension_settings(dim)["prefix"] or "")
+        if counted and int(counted.group(1)) > 1 and self.pairs:
+            self.rows.append((value, self.pairs[-1][2]))
 
     def _pair(self, view, a, b, way):
         if a is None or b is None:
@@ -406,6 +413,14 @@ def missing(pages):
         k = _along(axes, run)
         if k is not None:
             places[k].measure(p.dot(axes[k]), q.dot(axes[k]))
+    for value, run in sheet.rows:  # ("8x 7.5": the fins' distance, given for all of them)
+        k = _along(axes, run)
+        if k is not None:
+            real = sorted(a for a, w in zip(places[k].at, places[k].words) if w is not None)
+            for i, a in enumerate(real):
+                for b in real[i + 1 :]:
+                    if abs(b - a - value) < NEAR:
+                        places[k].measure(a, b)
     for k in range(3):
         total = places[k].high - places[k].low
         near = 0.006 + 1e-4 * total

@@ -1082,6 +1082,9 @@ def _dimension_plans(views, holes=True):
                 located[(across, up)[axis]] += [
                     middle + sign * points[i][axis] for i in one["vertexes"]
                 ]
+        for axis, values in enumerate(found["covered"]):  # (a row of fins: every one of them)
+            middle, sign = frame[axis]
+            located[(across, up)[axis]] += [middle + sign * v for v in values]
         plans.append((view, planned, found["sides"]))
         left += ["%s: %s" % (view.Name, text) for text in found["left"]]
     return plans, left
