@@ -303,6 +303,7 @@ class Moving(steps.Steps):
                     self.lines.append(",".join(str(n) for n in nodes[i : i + 16]))
                 places = {k: (target, k + 1) for k in held}
                 self.pins[target] = tuple(row[k][0] for k in range(3))
+                self.carried[target] = set(nodes)
             else:
                 point = row["point"][1] if row.get("point") else self.middle_of(name)
                 self.stiff -= set(nodes)
@@ -315,6 +316,7 @@ class Moving(steps.Steps):
                     target = "SFMID%d" % number
                     self.lines += ["*NSET,NSET=%s" % target, "%d" % middle]
                     self.pins[target] = tuple(row.get(k, ("",))[0] for k in range(3))
+                    self.carried[target] = set(nodes)
                 self.middles = getattr(self, "middles", {})
                 self.middles[name] = (middle, turn)
             for k, place in places.items():
