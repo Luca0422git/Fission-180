@@ -48,6 +48,8 @@ GRID_OFF = 0.037  # ... this part of a slab off the even places
 GRID_AGREE = 1e-6
 _GRIDS = {}  # the last solid cut so and its pieces: volume, area and mass ask one after another
 _KNOTS = {}  # the solid read last along its knots (volume_exact) and what came of it
+OWN_SANE = 0.1  # (volume_exact checks itself: its faces must close. FreeCAD's number of what a ball and a ring share
+# was 2 % off, and the area of a face of it 4 %)
 GRID_SANE = 0.03  # (OpenCASCADE's own number there is up to 1 % off)
 
 
@@ -290,6 +292,11 @@ def _face_area(face):
     plain = face.Area
     if plain <= 0 or not _worth_it(face):
         return plain
+    from . import volume_exact
+
+    own = volume_exact.face_area(face)
+    if own is not None and abs(own - plain) <= OWN_SANE * plain:  # (a ring cut by a ring: FreeCAD's number 8e-4 off)
+        return own
     return _converged(face, lambda pieces: sum(p.Area for p in pieces), plain)[0]
 
 
@@ -302,7 +309,7 @@ def _by_knots(solid, plain=None):
     if last is None or not last.isSame(solid) or last.Orientation != solid.Orientation:
         found = volume_exact.measure(solid)
         plain = solid.Volume if plain is None else plain
-        if found is not None and abs(found.volume - plain) > GRID_SANE * abs(plain):
+        if found is not None and abs(found.volume - plain) > OWN_SANE * abs(plain):
             found = None
         _KNOTS.update(solid=solid, found=found)
     return _KNOTS["found"]
