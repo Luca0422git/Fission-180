@@ -141,6 +141,9 @@ def stage_rows(stage, state, stages=None):
     once the job is done)."""
     stages = stages or [k for k, _w in STAGE_WORDS]
     words = dict(STAGE_WORDS)
+    # (a study type with a solver of our own gives its stages with their words: simulation_own)
+    words.update(row for row in stages if isinstance(row, tuple))
+    stages = [row[0] if isinstance(row, tuple) else row for row in stages]
     rows = []
     try:
         at = stages.index(stage)
@@ -293,6 +296,8 @@ STUDY_ICONS = {
     "buckling": "sim_buckling",
     "thermal": "sim_thermal",
     "thermal_stress": "sim_thermal_stress",
+    "electronics_cooling": "sim_electronics_cooling",
+    "shape_optimization": "sim_shape",
 }
 ITEM_ICONS = {
     ("constraint", "fixed"): "sim_fixed",
@@ -318,10 +323,13 @@ ITEM_ICONS = {
     ("load", "convection"): "sim_convection",
     ("load", "radiation"): "sim_radiation",
     ("load", "internal_heat"): "sim_internal_heat",
+    **core.cooling_core.ICONS,
 }
 
 
 def item_icon(category, kind):
+    if category == "preserve":
+        return "sim_preserve"
     if category == "constraint":
         return ITEM_ICONS.get((category, kind), "sim_constraints")
     if category == "load":
@@ -493,6 +501,8 @@ def study_node(study, active):
         ),
         mesh,
     ]
+    if study.get("own_rows"):  # (a type with a solver of its own: no elements, no touching bodies)
+        children = [c for c in children if c["kind"] not in study.get("own_without", ())] + study["own_rows"]
     if study.get("solved"):
         results = bcore._node(
             "sim_results:" + name,
@@ -604,6 +614,8 @@ MENUS = {
         "Delete",
     ],
     "sim_materials": ["Study Materials"],
+    "sim_shape_criteria": ["Shape Criteria", "Symmetry"],
+    "sim_shape_regions": ["Preserve Region"],
     "sim_loadcase": [
         "Activate Load Case",
         "Load Case Attributes",
@@ -611,6 +623,8 @@ MENUS = {
         "Structural Constraints",
         "Structural Loads",
         "Thermal Loads",
+        "Cooling",
+        "Airflow Settings",
         "-",
         "New Load Case",
         "Clone Load Case",
@@ -634,6 +648,8 @@ _COMMAND_OF = {
     "Structural Constraints": "Fission180_SimConstraints",
     "Structural Loads": "Fission180_SimLoads",
     "Thermal Loads": "Fission180_SimThermalLoads",
+    "Cooling": "Fission180_SimCooling",
+    "Airflow Settings": "Fission180_SimAirflow",
 }
 
 
@@ -660,6 +676,8 @@ def menu_for(node):
         what = "Load" if node.get("category") == "load" else "Constraint"
         if node.get("category") == "mesh":
             what = "Local Mesh Control"
+        if node.get("category") == "preserve":
+            what = "Preserve Region"
         entries = [("Edit %s" % what) if e == "Edit" else e for e in entries]
     return entries
 
@@ -811,6 +829,7 @@ QUANTITIES = {
     "percent": ("%", {"%": 1.0}),
     "number": ("", {}),
 }
+QUANTITIES.update(core.cooling_core.QUANTITIES)
 # what 0 °C is in the other temperature units
 ZERO_AT = {"k": 273.15, "°f": 32.0, "f": 32.0, "degf": 32.0}
 FAMILY_OF_UNIT = {"N": "force", "MPa": "pressure", "N mm": "moment", "mm": "length"}
@@ -945,6 +964,7 @@ for _length, _set in UNIT_SETS.items():
     _set["power"] = "BTU/h" if _imperial else "W"
     _set["heat flux"] = "BTU/(h ft²)" if _imperial else "W/m²"
     _set["convection"] = "BTU/(h ft² °F)" if _imperial else "W/(m² K)"
+    _set.update(core.cooling_core.INCH_UNITS if _imperial else {})
 
 # The values of the thermal loads, for the dialog and the browser: (option, label, family, tip)
 THERMAL_VALUES = {
@@ -1000,6 +1020,8 @@ def describe(category, kind, opts, units=None):
         title = core.kind_info(category, kind)["title"]
         if category == "load" and kind == "point_mass":
             return "%s %s" % (title, format_quantity(opts["mass"], "mass", 4, units.get("mass")))
+        if kind in core.cooling_core.KINDS:
+            return core.cooling_core.describe(kind, opts, units)
         if kind in THERMAL_VALUES:
             area = opts.get("spread") == "area"
             shown = [
@@ -1025,6 +1047,10 @@ def describe(category, kind, opts, units=None):
             return "%s %s" % (
                 title,
                 format_quantity(opts.get("magnitude", 0.0), family, 4, units.get(family)),
+            )
+        if category == "preserve":
+            return core._shape_rules().describe_region(
+                opts, lambda mm: format_quantity(mm, "length", 4, units.get("length"))
             )
         if category == "mesh":
             return "%s %s" % (

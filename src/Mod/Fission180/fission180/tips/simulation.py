@@ -115,6 +115,53 @@ TIPS = {
         ],
         "picture": "sim_thermal_loads.png",
     },
+    "Fission180_SimCooling": {
+        "picture": "sim_cooling.png",
+        "summary": "Tell an Electronics Cooling study what makes heat and what moves air.",
+        "what": (
+            "Chips, coils and batteries with the watts they make and the highest temperature they may have, fans and "
+            "vents by a click in their hole, and the circuit board, whose copper spreads the heat. "
+            "The air itself is found from the design: nothing to draw."
+        ),
+        "steps": [
+            "Click Cooling. Type is Heat Source: click the chips and type their watts.",
+            "Tick Has a highest temperature and type what the data sheet allows.",
+            "For a fan or a grille choose Fan or Vent and click inside the hole. The arrow shows which way it blows.",
+            "Click OK, then Solve.",
+        ],
+        "tips": [
+            "A hole that is simply open needs no Vent: air passes there by itself.",
+            "20 m³/h is a small 60 mm fan; CFM works too.",
+        ],
+    },
+    "Fission180_SimAirflow": {
+        "picture": "sim_airflow.png",
+        "summary": "The room around the case, which way is down, and how fine the airflow is worked out.",
+        "what": (
+            "The room temperature, natural airflow (warm air rises), which way is down, whether the case stands on a "
+            "table, heat radiation, the height above the sea and how fine the grid is."
+        ),
+        "steps": [
+            "Click Airflow Settings and type the warmest room the case has to work in.",
+            "Choose which way is down when the case hangs on a wall or stands on its side.",
+            "Click OK.",
+        ],
+        "tips": ["Use the Fast grid while you try things and Normal or Fine for the answer."],
+    },
+    "Fission180_SimResultsCooling": {
+        "picture": "simr_cooling.png",
+        "summary": "Is every part cool enough, and where does the air go?",
+        "what": (
+            "Every part's hottest place against what it may have, what each fan and vent moves, how sure the numbers "
+            "are, and the air itself: its speed or temperature on a cut, arrows, and lines along its way."
+        ),
+        "steps": [
+            "Solve an Electronics Cooling study: the window opens with the results.",
+            "Choose Air Speed or Air Temperature and drag the slider to move the cut.",
+            "Tick Airflow lines to see the way the air takes past the hot parts.",
+        ],
+        "tips": ["Colours mean the same on the parts and in the air when Air Temperature is shown."],
+    },
     "Fission180_SimSimplify": {
         "summary": "Leave small features, faces or bodies out of a study.",
         "what": (
