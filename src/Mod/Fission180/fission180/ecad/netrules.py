@@ -8,7 +8,7 @@
     rules.clearance("GND", "VCC")  -> nm
     rules.clearance("GND", "VCC", 50_000, None) -> with a pad's own clearance (see own_clearance())
 
-How the numbers go together (measured with kicad-cli 10.0.9, tools/fission180/ecad/compare_drc.py --probe):
+How the numbers go together (measured with kicad-cli 10.0.9 on small boards made for it):
 
 - A net can be in several classes, by name (Rules.assignments) and by pattern (Rules.patterns: * and ?, or a regular
   expression; the whole name, upper and lower case differ). Each value comes from the first class that gives it, by
@@ -125,11 +125,16 @@ class NetRules:
         return max(one.pair_width, self.rules.track), max(one.pair_gap, self.rules.clearance), one.pair_via_gap
 
     def class_clearance(self, net_a, net_b):
-        """The larger of the two nets' own, without the board's."""
+        """The larger of the two nets' own, without the board's. Between the two nets of a differential pair the pair's
+        gap counts where that is less: they are meant to run that close."""
         key = (net_a, net_b) if net_a <= net_b else (net_b, net_a)
         found = self._clearance.get(key)
         if found is None:
-            found = max(self.net_class(net_a).clearance, self.net_class(net_b).clearance)
+            one, two = self.net_class(net_a), self.net_class(net_b)
+            found = max(one.clearance, two.clearance)
+            gap = max(one.pair_gap, two.pair_gap)
+            if 0 < gap < found and pair_partner(net_a) == net_b:
+                found = gap
             self._clearance[key] = found
         return found
 

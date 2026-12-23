@@ -137,7 +137,7 @@ def test_nothing_is_lost(version):
             missing.remove(one)
     # what means the same in another way
     assert sorted(missing) == sorted(
-        [("generator", "pcbnew"), ("island",)]
+        [("generator", "pcbnew")] + [("island",)] * (version > 20250000)
     )
     assert ("from_the_future", "x y") in now and ("hatch_new", "7") in now and ("version", str(version)) in now
     assert ("at", "0.5", "0", "135") in now  # (the pad's angle with the footprint's)
@@ -198,6 +198,15 @@ def test_what_kicad_9_does_not_know_is_told():
     assert "knockout" not in text and '"y"' not in text and len(notes) == 2
     board.source = {"version": 20260206}
     assert pcb.read(pcb.write(board)).graphics[0].knockout
+
+
+def test_embedded_files_stand_on_short_lines():
+    """KiCad 9 does not open a board with a line of a million characters."""
+    data = "|" + " ".join("%076d" % n for n in range(200)) + "|"
+    text = board_file('(embedded_files (file (name "a  b.step") (type model) (data %s) (checksum "AB")))' % data)
+    made = pcb.write(pcb.read(text))
+    assert max(len(line) for line in made.splitlines()) < 200 and 'name "a  b.step"' in made
+    assert pcb.write(pcb.read(made)) == made and pcb.read(made).extra == pcb.read(text).extra
 
 
 def test_pieces_stored_on_the_board_move_with_the_footprint():

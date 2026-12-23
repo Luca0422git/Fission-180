@@ -29,7 +29,7 @@ import contextlib
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import bodies, log, nav_core, warn
+from . import bodies, doc_epoch, log, nav_core, warn
 from . import surface_analysis as sa
 from . import ui_icon_path
 from .compat import QtCore, QtWidgets
@@ -266,6 +266,8 @@ def schedule(doc):
 
 
 def _run():
+    if doc_epoch.held(_run):
+        return
     _STATE["armed"] = False
     names, _STATE["pending"] = _STATE["pending"], set()
     for name in names:

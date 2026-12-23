@@ -302,3 +302,68 @@ def test_neighbouring_pads_of_the_net_are_joined_across_their_gap():
     part.pads[1].y = nm(1.8 + 0.74)
     design = filled(zone(clearance=nm(0.508), min_width=nm(0.3), thermal_gap=nm(0.508), thermal_width=nm(0.635)), part)
     assert any(geom.contains(geom.area(p), nm(5), nm(5.37)) for p in design.board.zones[0].filled["F.Cu"])
+
+
+@pytest.mark.parametrize("odd", [
+    zone(min_width=0, clearance=0), zone(ring=[(0, 0), (nm(9), nm(9))]), zone(ring=[(0, 0)] * 5), zone(layer="In7.Cu"),
+    zone(ring=square(0, 0, 0.1, 0.1)), zone(ring=square(100, 100, 110, 110)), zone(fill="hatch", hatch={"thickness": 0, "gap": 0}),
+    zone(ring=[(0, 0), (nm(9), nm(9)), (nm(9), 0), (0, nm(9))], corners="fillet", corner_radius=nm(50)), zone(thermal_gap=nm(20)),
+])
+def test_odd_zones_do_no_harm(odd):
+    pour.fill(board(odd, pad(), pad(3, 3, w=0, h=0), track(1, 1, 9, 2), track(2, 2, 2, 2, w=0)))
+
+
+@pytest.mark.parametrize("turn", [0, 30, 45])
+def test_a_hatch_begins_at_the_boards_origin(turn):
+    """As KiCad's: whole holes begin half the smallest width after a multiple of line + gap, seen in the pattern's direction."""
+    grid = zone(ring=square(0.7, 1.9, 13.1, 12.3), fill="hatch", hatch={"thickness": nm(0.5), "gap": nm(1), "orientation": turn})
+    (piece,) = filled(grid).board.zones[0].filled["F.Cu"]
+    c, s = math.cos(math.radians(turn)), math.sin(math.radians(turn))
+    whole = [ring for ring in piece[1:] if len(ring) == 4 and abs(poly.area([[ring]]) / 1e12 - 1) < 0.001]
+    assert len(whole) > 15
+    for ring in whole:
+        for first in (min(x * c - y * s for x, y in ring), min(x * s + y * c for x, y in ring)):
+            assert (first - nm(0.125) + 5) % nm(1.5) < 10
+
+
+def custom_pad():
+    """An oval stroke as a custom pad that asks pours to keep away from the hull round it."""
+    part = pad(5, 5, "custom", 0.5, 0.5, "X", zone_shape="convexhull")
+    part.pads[0].primitives = [model.Graphic(kind="line", points=[(nm(-2), 0), (nm(2), nm(1))], width=nm(1)),
+                               model.Graphic(kind="line", points=[(nm(-2), 0), (nm(2), nm(-1))], width=nm(1))]
+    return part
+
+
+def test_the_hull_round_a_custom_pad_has_its_round_ends():
+    design = filled(zone(), custom_pad())
+    pieces = [geom.area(p) for p in design.board.zones[0].filled["F.Cu"]]
+    for one in items.copper(design.board, "F.Cu"):
+        if one.kind == "pad":
+            assert all(geom.closer(one.shape, piece, nm(0.3)) is None for piece in pieces)
+    assert not any(geom.contains(piece, nm(6.9), nm(5)) for piece in pieces)  # (between the two strokes)
+
+
+def test_a_bare_hole_with_a_clearance_of_its_own():
+    design = filled(zone(), pad(5, 5, "circle", 2, 2, "", kind="npth", drill=nm(2), layers=["*.Cu"], clearance=nm(1.85)))
+    hole = geom.disc(nm(5), nm(5), nm(2))
+    assert min(geom.distance(geom.area(p), hole) for p in design.board.zones[0].filled["F.Cu"]) >= nm(1.85)
+
+
+def test_a_blind_vias_hole_is_not_on_the_other_layers():
+    via = model.Via(nm(5), nm(5), net="X", kind="micro", layers=["F.Cu", "In1.Cu"])
+    one = zone()
+    one.layers = ["F.Cu", "In1.Cu", "In2.Cu", "B.Cu"]
+    design = board(one, via)
+    design.board.layers = model.default_layers(4)
+    pour.fill(design)
+    assert [len(one.filled[layer][0]) for layer in one.layers] == [2, 2, 1, 1]
+
+
+def test_a_corner_inside_the_nets_next_pour_stays_sharp():
+    first = zone(ring=square(0, 0, 6, 10), corners="fillet", corner_radius=nm(2), uid="a")
+    alone = areas(filled(first), "a")[0]
+    beside = zone(ring=square(5, -1, 12, 11), uid="b")
+    assert areas(filled(first, beside), "a")[0] > 0 and alone < 58
+    both = filled(first, beside)
+    assert any(geom.contains(geom.area(p), nm(5.9), nm(0.1)) for z in both.board.zones for p in z.filled["F.Cu"])
+    assert poly.area(poly.union(*[z.filled["F.Cu"] for z in both.board.zones])) / 1e12 == pytest.approx(84 + 50 - 0.8584 * 2, abs=0.3)
