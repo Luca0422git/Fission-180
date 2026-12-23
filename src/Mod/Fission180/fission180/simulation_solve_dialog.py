@@ -648,6 +648,9 @@ def _finish_all():
     RUN["waiting"] = False
     _update_status(final=True)
     if status_dialog() is not None:
+        results = list(RUN["results"].values())
+        if RUN["kind"] == "solve" and len(results) == 1 and results[0][0] == "done" and status_dialog().isVisible():
+            _short(status_dialog(), True)
         # (after the results showed: they give the main window the keyboard)
         QtCore.QTimer.singleShot(0, lambda: _alive(RUN["status"]) and _take_the_keyboard(RUN["status"]))
     _ui().refresh()
@@ -734,6 +737,7 @@ def show_status():
     new = not dialog.isVisible()
     dialog.show()
     if new:
+        _short(dialog, False)
         _beside_the_model(dialog)
     dialog.raise_()
     _update_status()
@@ -749,6 +753,25 @@ def _beside_the_model(dialog):
         dialog.move(corner.x() - max(frame.width(), 460) - 16, corner.y() - max(frame.height(), 380) - 56)
     except Exception as exc:
         log("job status: its place: %s" % exc)
+
+
+def _short(dialog, on):
+    """Done and all well: only the sentence and Close stay, in the corner, so that the results show (the
+    whole window again at the next run, or from SOLVE > Job Status)."""
+    try:
+        if getattr(dialog, "short", False) is on:
+            return
+        dialog.short = on
+        for widget in (dialog.stages, dialog.bar, dialog.elapsed, dialog.studies):
+            widget.setVisible(not on)
+        dialog.layout().activate()
+        dialog.resize(460, dialog.minimumSizeHint().height() if on else 380)
+        main = Gui.getMainWindow()
+        bottom = main.mapToGlobal(QtCore.QPoint(0, main.height())).y()
+        frame = dialog.frameGeometry()
+        dialog.move(frame.x(), bottom - max(frame.height(), dialog.height()) - 56)
+    except Exception as exc:
+        log("job status: its size: %s" % exc)
 
 
 def _take_the_keyboard(dialog):
@@ -793,6 +816,7 @@ def _update_status(final=False):
         if RUN["kind"] == "mesh":
             stages = ["model", "mesh"]
         if job is not None and study is not None:
+            _short(dialog, False)
             what = "Meshing" if RUN["kind"] == "mesh" else "Solving"
             dialog.title.setText("%s %s on this computer" % (what, study.Label))
             rows = score.stage_rows(job.stage, job.state, stages)
