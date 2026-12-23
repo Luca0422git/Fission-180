@@ -1,9 +1,11 @@
 # Checker: everything new in the headset (second job, on branch `track/headset`)
 
-**Release check, 2026-12-23 (21:40 UTC), on `track/headset` e0fb2dc7 = `track/all` c64e3f41 + the repairs below**
+**Release check, 2026-12-23 (22:35 UTC), on `track/headset` dbc0c8ea = `track/all` 0896d460 + the repairs below**
 1. Ran green: the whole Quest check (521 + 25 + 16 checks) and the phone check (85), both on a FreeCAD without what the app lacks.
 2. Ran green: `xr_check.sh`, all eight parts, none skipped (real VR module with a simulated headset; the Android build's gl4es and fonts too).
-   Unit tests: the 429 quick files green. The 290 slow ones are still running here; their result comes on this line.
+   Unit tests: all 719 files ran, over three versions of this evening. Two failed there and pass now: thread mate (its time limit) and
+   Manufacture templates (Undo in a new design; mended in `track/all`). Repaired here: the AI's copy of the lessons, and the test of
+   CI's shares, which did not know that the unit tests are split too.
 3. On 896082ce: each of the 235 tools the headset offers was started once: no crash, no Python error, picture still for 1.0 s at most (lattice).
 4. Opened, saved, listed in Version History there: lattice with blend and drain holes, OpenSCAD part, program, form, configurations (also
    a damaged table), scene, two load cases, four designs of beta 5. Solved results stay on the computer, and it says so.
