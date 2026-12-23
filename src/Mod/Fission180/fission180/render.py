@@ -760,6 +760,22 @@ def _try_place(path):
         )
 
 
+def _room_for(folder, size):
+    """Refuse a picture whose light (16 bytes a pixel, packed to 70 % or less) does not fit on the
+    disk with the temporary files: the renderer writes half a file then and says nothing."""
+    need = 0.7 * 16.0 * size[0] * size[1] + 2e6
+    try:
+        free = shutil.disk_usage(folder).free
+    except OSError:
+        return
+    if free < need:
+        raise RenderError(
+            'There is too little space on the disk for the temporary files of this picture (%d MB '
+            'free, about %d MB needed in "%s"). Make space, or make the picture smaller.'
+            % (free // 1000000, need // 1000000 + 1, folder)
+        )
+
+
 LEFT_BEHIND = 2 * 86400.0  # seconds: a temporary folder this old belongs to no running program
 TEMPORARY = "fission180-render-"
 
@@ -846,6 +862,7 @@ class Job:
         self._output = ""
         self.note = ""  # what else the person has to know about a finished picture
         _sweep()
+        _room_for(tempfile.gettempdir(), self.size)
         try:
             self.folder = tempfile.mkdtemp(prefix=TEMPORARY)
         except OSError as exc:
@@ -1097,7 +1114,11 @@ class Job:
     def _develop(self):
         import numpy as np
 
-        light = images.read_exr(self._file("picture.exr"))
+        try:
+            light = images.read_exr(self._file("picture.exr"))
+        except images.PictureError as exc:
+            _room_for(self.folder, self.size)  # (full by now: that is the reason)
+            raise RenderError(str(exc))
         if light.shape[:2] != (self.size[1], self.size[0]):
             raise RenderError("The renderer gave a picture of another size.")
         width, height = self.size
