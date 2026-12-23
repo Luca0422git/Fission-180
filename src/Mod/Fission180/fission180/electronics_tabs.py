@@ -110,6 +110,11 @@ def pages(doc=None):
     return found
 
 
+def open_tabs():
+    """The open tabs themselves (`page`, `sub`: its window in the row of tabs, `key`)."""
+    return [tab for tab in list(_open.values()) if _valid(tab.page) and _valid(tab.sub)]
+
+
 def count(doc):
     """How many tabs of the document are open."""
     return sum(1 for tab in _open.values() if tab.key[0] == doc.Name and _valid(tab.page))
@@ -143,7 +148,7 @@ def open_tab(obj, kind, make, icon=None):
         if icon is not None:
             view.setWindowIcon(icon)
             tab.sub.setWindowIcon(icon)
-        page.destroyed.connect(lambda *_: _open.pop(key, None) if _open.get(key) is tab else None)
+        page.destroyed.connect(lambda *_: (_closing(tab), _forget(tab)))
         _name(tab)
         try:
             from . import versions_ui
@@ -163,8 +168,7 @@ def _bring(tab):
         if tab.sub.isHidden():
             tab.sub.show()
         area.setActiveSubWindow(tab.sub)
-    canvas = getattr(tab.page, "canvas", tab.page)
-    canvas.setFocus()
+    (getattr(tab.page, "canvas", None) or tab.page).setFocus()
 
 
 def _name(tab):

@@ -31,7 +31,7 @@ import os
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import commands, electronics, log, ui_icon, ui_icon_path, warn
+from . import commands, electronics, electronics_tabs, log, ui_icon, ui_icon_path, warn
 from .compat import QtCore, QtGui, QtWidgets
 
 NAME = "electronics"
@@ -161,10 +161,12 @@ class EditorTab(QtWidgets.QWidget):
             except Exception as exc:
                 warn("electronics editor: %s" % exc)
 
-    def closeEvent(self, event):
-        self.tell_closing()
-        event.accept()
-        _later(sync)
+    closing = tell_closing  # (electronics_tabs calls it when the tab goes)
+
+    @property
+    def canvas(self):
+        """The editor's drawing surface: Fit, Undo and the keyboard go to it (electronics_tabs)."""
+        return getattr(self.editor, "canvas", None)
 
 
 def _run(found):
@@ -178,56 +180,30 @@ def _run(found):
 
 def _tab_of(sub):
     """The EditorTab in an MDI window, or None."""
-    try:
-        widget = sub.widget() if sub is not None else None
-        return widget if isinstance(widget, EditorTab) else None
-    except RuntimeError:
-        return None
+    return next((tab for one, tab in tabs() if one is sub), None) if sub is not None else None
 
 
 def tabs(doc=None):
     """The editors' tabs that are open (of one design): [(MDI window, EditorTab)]."""
-    area = _area()
     found = []
-    for sub in area.subWindowList() if area is not None else []:
-        tab = _tab_of(sub)
-        if tab is not None and not tab.closed and (doc is None or tab.doc_name == doc.Name):
-            found.append((sub, tab))
+    for tab in electronics_tabs.open_tabs():
+        page = tab.page
+        if isinstance(page, EditorTab) and not page.closed and (doc is None or page.doc_name == doc.Name):
+            found.append((tab.sub, page))
     return found
 
 
 def open_tab(obj, kind, make):
     """The tab of the editor `kind` for the electronics design `obj` comes to the front; the first time make() gives its
-    widget. Returns the EditorTab, or None."""
-    area = _area()
-    if area is None:
+    widget. Returns the EditorTab, or None. (The tab itself, with the design's Undo and Save: electronics_tabs.)"""
+    if _area() is None:
         return None
     _connect()
     STATE["used"][obj.Document.Name] = obj.Name
-    for sub, tab in tabs(obj.Document):
-        if tab.kind == kind and tab.object_name == obj.Name:
-            break
-    else:
-        tab = EditorTab(obj, kind, make)
-        sub = area.addSubWindow(tab)
-        sub.setAttribute(QtCore.Qt.WA_DeleteOnClose, True)
-        sub.setWindowIcon(ui_icon(EDITORS[kind][2]))
-        _name(sub, tab)
-        sub.showMaximized()
-        log("electronics: %s opened" % sub.windowTitle())
-    area.setActiveSubWindow(sub)
+    tab = electronics_tabs.open_tab(obj, EDITORS[kind][1], lambda: EditorTab(obj, kind, make), ui_icon(EDITORS[kind][2]))
     tab.editor.setFocus()
     sync()
     return tab
-
-
-def _name(sub, tab):
-    """ "<name> Schematic": the electronics design's name, which can change."""
-    obj = tab.design
-    if obj is not None:
-        title = "%s %s" % (obj.Label, EDITORS[tab.kind][1])
-        if sub.windowTitle() != title:
-            sub.setWindowTitle(title)
 
 
 def front():
@@ -254,14 +230,10 @@ def editor(kind=None):
 
 def close_tabs(doc_name, object_name=None):
     """The tabs of a design (of one electronics design in it) go."""
-    for sub, tab in tabs():
+    for _sub, tab in tabs():
         if tab.doc_name == doc_name and object_name in (None, tab.object_name):
-            try:
-                tab.tell_closing()
-                sub.hide()
-                sub.close()
-            except RuntimeError:
-                pass  # (already gone)
+            tab.tell_closing()
+            electronics_tabs.close_tab((tab.doc_name, tab.object_name, EDITORS[tab.kind][1]))
 
 
 def active_design(doc=None):
@@ -533,13 +505,6 @@ class _Watch:
         except Exception as exc:
             warn("electronics workspace: %s" % exc)
 
-    def slotChangedObject(self, obj, prop):
-        try:
-            if prop == "Label" and electronics.is_design(obj):
-                _later(_rename)
-        except Exception as exc:
-            warn("electronics workspace: %s" % exc)
-
 
 def _gone(doc_name, name):
     """An electronics design was deleted (or its making undone): its tabs go."""
@@ -547,11 +512,6 @@ def _gone(doc_name, name):
     if doc is None or doc.getObject(name) is None:
         close_tabs(doc_name, name)
         sync()
-
-
-def _rename():
-    for sub, tab in tabs():
-        _name(sub, tab)
 
 
 def _window_changed(sub=None):
