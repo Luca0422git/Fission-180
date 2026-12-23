@@ -1,0 +1,543 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""A whole KiCad project: opened as a Design and saved as a project again.
+
+    design, report = project.open_project("some/folder")      # or its .kicad_pro, .kicad_sch or .kicad_pcb
+    report = project.save_project(design, "other/folder", "name")
+    library, report = project.open_library("Mine.kicad_sym")  # or a .pretty folder, or one .kicad_mod
+
+`Report.notes`: sentences for the person, about what is missing or was changed. Raises KiCadFileError (a ValueError) with
+a sentence where a file cannot be read, OSError where one cannot be written; then nothing has been written yet.
+
+What the Design has no place for is in design.extra["kicad"]: the library tables as they were, where the project's own
+libraries lie, files of further top sheets. Nothing is ever written outside the folder that was asked for."""
+
+import json
+import os
+import posixpath
+import re
+import tempfile
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from .. import model
+from . import pieces, sch, sexpr, sym
+from .pieces import KiCadFileError, q
+
+MOST_BYTES = 200_000_000  # of one file
+MOST_LIBRARY = 12_000_000  # of the project's own footprints together: more stays in its files
+_TABLES = {"symbols": ("sym-lib-table", "sym_lib_table"), "footprints": ("fp-lib-table", "fp_lib_table")}
+_HERE = re.compile(r"^\$[{(]KIPRJMOD[)}][/\\]")
+_BAD = re.compile(r'[<>:"|?*\\\x00-\x1f]')
+_RESERVED = re.compile(r"(con|prn|aux|nul|com\d|lpt\d)(\..*)?\Z", re.I)
+
+
+@dataclass
+class Report:
+    """What was read or written, and what the person should know about it."""
+
+    notes: list = field(default_factory=list)
+    files: list = field(default_factory=list)  # names, from the project's folder
+    folder: str = ""
+    name: str = ""
+
+    def text(self):
+        return "\n".join(self.notes)
+
+
+# ------------------------------------------------------------------------------------------------- reading files
+class Folder:
+    """The files of a project's folder, read when somebody asks for them. .get(name) as a dict's."""
+
+    def __init__(self, folder):
+        self.folder = Path(folder)
+        self.names = []  # what was read
+        self.changed = {}  # names that are written differently on the disk (capitals)
+
+    def path(self, name):
+        path = self.folder / name
+        if path.is_file():
+            return path
+        try:  # made on Windows, where capitals do not matter
+            found = [one for one in path.parent.iterdir() if one.name.lower() == path.name.lower() and one.is_file()]
+        except OSError:
+            return None
+        if len(found) != 1:
+            return None
+        self.changed[name] = found[0].name
+        return found[0]
+
+    def get(self, name, default=None):
+        path = self.path(name)
+        if path is None:
+            return default
+        if path.stat().st_size > MOST_BYTES:
+            raise KiCadFileError("%s is larger than %d MB: that is no file of a design" % (name, MOST_BYTES // 1_000_000))
+        try:
+            text = path.read_bytes().decode("utf-8-sig")
+        except UnicodeDecodeError as problem:
+            raise KiCadFileError("%s is not a text file (or damaged): %s" % (name, problem)) from problem
+        self.names.append(name)
+        return text
+
+
+class _Sheets:
+    """Folder for sch.read: a sheet's file has to be a schematic, whatever a project says."""
+
+    def __init__(self, folder):
+        self.folder = folder
+
+    def get(self, name, default=None):
+        return self.folder.get(name, default) if name.lower().endswith(".kicad_sch") else default
+
+
+def find(path):
+    """(folder, the project's name) for what the person chose. Raises KiCadFileError."""
+    path = Path(path)
+    if path.is_file():
+        if path.suffix.lower() not in (".kicad_pro", ".kicad_sch", ".kicad_pcb", ".pro", ".sch", ".kicad_dru", ".kicad_prl"):
+            raise KiCadFileError("%s is no KiCad project: choose its .kicad_pro file or its folder" % path.name)
+        return path.parent, path.stem
+    if not path.is_dir():
+        raise KiCadFileError("%s is not there" % path)
+    for ending in (".kicad_pro", ".kicad_sch", ".kicad_pcb", ".pro", ".sch"):
+        found = sorted(one.stem for one in path.iterdir() if one.suffix.lower() == ending and one.is_file())
+        if ending in (".kicad_sch", ".sch") and len(found) > 1 and path.name not in found:
+            roots = _roots(path, found, ending)
+            if len(roots) > 1:
+                raise KiCadFileError(
+                    "%s has no project file and more than one schematic (%s): choose one of them" % (path.name, ", ".join(roots))
+                )
+            found = roots or found
+        if found:
+            return path, path.name if path.name in found else found[0]
+    raise KiCadFileError("there is no KiCad project in %s" % (path.name or path))
+
+
+def _roots(folder, names, ending):
+    """The schematics that are no sheet of another one."""
+    texts = {name: (folder / (name + ending)).read_bytes() for name in names}
+    return [name for name in names if not any((name + ending).encode() in text for other, text in texts.items() if other != name)]
+
+
+# ------------------------------------------------------------------------------------------------------- opening
+def open_project(path):
+    """(Design, Report) of a KiCad project: its folder, or one of its files."""
+    folder, name = find(path)
+    files = Folder(folder)
+    report = Report(folder=str(folder), name=name)
+    design = model.Design(name=name)
+    kicad = design.extra["kicad"] = {}
+    _open_rules(design, files, name, report)
+    root = name + ".kicad_sch"
+    if files.path(root) is None and files.path(name + ".sch") is not None:
+        _open_legacy(design, files, name, report)
+    elif files.path(root) is not None:
+        design.schematic = sch.read(_Sheets(files), root, project=name, notes=report.notes)
+        _other_tops(design, files, name, kicad, report)
+        more = design.rules.project.get("schematic")
+        aliases = more.pop("bus_aliases", None) if isinstance(more, dict) else None
+        for alias, members in aliases.items() if isinstance(aliases, dict) else ():  # (KiCad 10 files them there)
+            design.schematic.top.bus_aliases.setdefault(str(alias), [str(one) for one in members or ()])
+    else:
+        design.schematic = model.Schematic(root=root, sheets={root: model.Sheet()}, project=name)
+        report.notes.append("There is no schematic %s: the design starts with an empty one." % root)
+    text = files.get(name + ".kicad_pcb")
+    if text is None:
+        report.notes.append("There is no board %s.kicad_pcb: the design starts with an empty one." % name)
+        design.board = model.Board(layers=model.default_layers(2), stack=model.default_stack(2))
+    else:
+        from . import pcb
+
+        found = _named(pcb.load, text, name + ".kicad_pcb")
+        design.board = found.board
+        report.notes += found.notes
+        if found.rules is not None:  # (KiCad 5: they stood in the board's file)
+            design.rules = found.rules
+    design.rules.custom = files.get(name + ".kicad_dru") or ""
+    _open_libraries(design, files, kicad, report)
+    for asked, found in files.changed.items():
+        report.notes.append("The file %s was found as %s." % (asked, found))
+    _say_newer(design, report)
+    report.files = sorted(set(files.names))
+    return design, report
+
+
+def _named(read, text, name):
+    try:
+        return read(text)
+    except KiCadFileError as problem:
+        said = str(problem)
+        raise KiCadFileError(said if said.startswith(name) else "%s: %s" % (name, said)) from problem
+    except (ValueError, IndexError, KeyError, TypeError, OverflowError, AttributeError, RecursionError) as problem:
+        raise KiCadFileError("%s cannot be read: %s" % (name, problem)) from problem
+
+
+def _open_rules(design, files, name, report):
+    from . import pro
+
+    text = files.get(name + ".kicad_pro")
+    if text is None:
+        if files.path(name + ".pro") is None:
+            report.notes.append("There is no project file %s.kicad_pro: net classes and limits are the usual ones." % name)
+    else:
+        design.rules = _named(pro.read, text, name + ".kicad_pro")
+
+
+def _other_tops(design, files, name, kicad, report):
+    """KiCad 10 can have several top sheets side by side: we show the first, the others are kept as files."""
+    tops = design.rules.project.get("schematic", {})
+    tops = tops.get("top_level_sheets") if isinstance(tops, dict) else None
+    others = []
+    for top in tops if isinstance(tops, list) else ():
+        file = sch.clean(top.get("filename", "")) if isinstance(top, dict) else ""
+        if file and file not in design.schematic.sheets:
+            others.append(file)
+    waiting, kept = list(others), {}
+    while waiting:
+        file = waiting.pop()
+        text = _Sheets(files).get(file) if file not in kept and file not in design.schematic.sheets else None
+        if text is not None:
+            kept[file] = text
+            waiting += [sch.file_key(file, one) for one in re.findall(r'"Sheet ?file"\s+"((?:[^"\\]|\\.)*)"', text)]
+    if kept:
+        kicad["files"] = kept
+    if others:
+        report.notes.append(
+            "The project has %d top sheets. %s.kicad_sch is shown here; %s stay as they are and are saved with the project."
+            % (len(others) + 1, name, ", ".join(others))
+        )
+
+
+def _say_newer(design, report):
+    newest = max([sheet.version for sheet in design.schematic.sheets.values()] or [0])
+    if newest > pieces.KICAD_10:
+        report.notes.append(
+            "The schematic was made with a KiCad newer than 10. What is new in it is kept, but not shown or checked here."
+        )
+
+
+# --------------------------------------------------------------------------------------------- the library tables
+def read_table(text):
+    """The rows of a sym-lib-table or fp-lib-table: [{"name", "type", "uri", "options", "descr", "disabled"}]."""
+    rows = []
+    for node in sexpr.children(sexpr.parse(text), "lib"):
+        row = {key: str(sexpr.value(node, key, "")) for key in ("name", "type", "uri", "options", "descr")}
+        row["disabled"] = sexpr.child(node, "disabled") is not None
+        rows.append(row)
+    return rows
+
+
+def _local(uri):
+    """A library's place inside the project's folder ("libs/x.kicad_sym"), "" when it is somewhere else."""
+    if not _HERE.match(uri):
+        return ""
+    name = sch.clean(_HERE.sub("", uri))
+    return "" if name.startswith("..") or name in ("", ".") or posixpath.isabs(name) else name
+
+
+def _open_libraries(design, files, kicad, report):
+    tables, local = kicad.setdefault("tables", {}), kicad.setdefault("local", {})
+    elsewhere, large = [], []
+    for kind, (table, _tag) in _TABLES.items():
+        text = files.get(table)
+        local[kind] = {}
+        if text is None:
+            continue
+        try:
+            rows = read_table(text)
+        except ValueError as problem:
+            report.notes.append("The list of libraries %s cannot be read (%s): it is left as it is." % (table, problem))
+            tables[kind] = text
+            continue
+        tables[kind] = text
+        for row in rows:
+            place = _local(row["uri"])
+            if not place:
+                if "KIPRJMOD" in row["uri"] or not row["uri"].startswith("$"):
+                    elsewhere.append(row["name"])
+                continue
+            if row["type"].lower() != "kicad":
+                report.notes.append('The library "%s" is of the kind %s, which is not read here.' % (row["name"], row["type"]))
+                continue
+            read = _open_symbols if kind == "symbols" else _open_footprints
+            try:
+                read(design, files, row["name"], place, local[kind], large)
+            except ValueError as problem:
+                report.notes.append('The library "%s" cannot be read: %s' % (row["name"], problem))
+    if large:
+        report.notes.append("Not loaded, because large: %s. The board has its own copy of every footprint it uses." % ", ".join(large))
+    if elsewhere:
+        names = ", ".join(sorted(set(elsewhere)))
+        report.notes.append("These libraries lie outside of the project and are not loaded: %s." % names)
+    used = {symbol.library for symbol in design.schematic.symbols.values()}
+    used |= {part.symbol.split(":", 1)[0] for sheet in design.schematic.sheets.values() for part in sheet.symbols}
+    used |= {one.library for one in design.board.footprints}
+    known = set(local["symbols"]) | set(local["footprints"])
+    kicad["elsewhere"] = sorted(name for name in used - known if name)
+
+
+def _open_symbols(design, files, name, place, local, _large):
+    text = files.get(place)
+    if text is None:
+        raise KiCadFileError("%s is missing" % place)
+    library = _named(lambda text: sym.read(text, name), text, place)
+    local[name] = {"file": place, "version": library.version, "extra": library.extra}
+    design.library.symbols += library.symbols
+
+
+def _open_footprints(design, files, name, place, local, large):
+    from . import mod
+
+    folder = files.folder / place
+    if not folder.is_dir():
+        raise KiCadFileError("the folder %s is missing" % place)
+    found = sorted(one for one in folder.iterdir() if one.suffix == ".kicad_mod" and one.is_file())
+    if sum(one.stat().st_size for one in found) > MOST_LIBRARY:
+        large.append(name)
+        return
+    made = []
+    for one in found:
+        file = "%s/%s" % (place, one.name)
+        footprint = _named(mod.read, files.get(file), file)
+        footprint.name, footprint.library = one.stem, name
+        made.append(footprint)
+    design.library.footprints += made
+    local[name] = {"file": place}
+
+
+def open_library(path):
+    """(Library, Report) of a .kicad_sym file, a .pretty folder, one .kicad_mod, or a folder of any of these."""
+    path = Path(path)
+    report = Report(folder=str(path.parent), name=path.stem)
+    if not path.exists():
+        raise KiCadFileError("%s is not there" % path)
+    library = model.Library(name=path.stem, source=path.name)
+    if path.suffix == ".kicad_sym":
+        library = _named(lambda text: sym.read(text, path.stem), Folder(path.parent).get(path.name), path.name)
+        library.source = path.name
+    elif path.suffix == ".lib" and path.is_file():
+        raise KiCadFileError("%s is a library of KiCad 5 or older: save it once with KiCad 6 or newer" % path.name)
+    elif path.suffix == ".kicad_mod" or path.suffix == ".pretty":
+        from . import mod
+
+        inside = path.parent.stem if path.suffix == ".kicad_mod" and path.parent.suffix == ".pretty" else path.stem
+        for one in [path] if path.is_file() else sorted(path.glob("*.kicad_mod")):
+            try:
+                footprint = _named(mod.read, Folder(one.parent).get(one.name), one.name)
+            except KiCadFileError as problem:
+                if path.is_file():
+                    raise
+                report.notes.append("Left out: %s" % problem)
+                continue
+            footprint.name, footprint.library = one.stem, inside
+            library.footprints.append(footprint)
+        library.name = inside
+    elif path.is_dir():
+        found = sorted(path.glob("*.kicad_sym")) + sorted(path.glob("*.pretty"))
+        for one in found:
+            try:
+                part, _said = open_library(one)
+            except KiCadFileError as problem:
+                report.notes.append("Left out: %s" % problem)
+                continue
+            library.symbols += part.symbols
+            library.footprints += part.footprints
+        if not found:
+            raise KiCadFileError("there is no KiCad library in %s" % path.name)
+    else:
+        raise KiCadFileError("%s is no KiCad library: a .kicad_sym file or a .pretty folder is one" % path.name)
+    return library, report
+
+
+# -------------------------------------------------------------------------------------------------------- KiCad 5
+def _open_legacy(design, files, name, report):
+    raise KiCadFileError(
+        "%s.sch is a schematic of KiCad 5 or older. Open it once in KiCad 6 or newer and save it: then it can be opened here." % name
+    )
+
+
+# -------------------------------------------------------------------------------------------------------- saving
+def safe_name(name, ending=""):
+    """A file name that is allowed on every system and stays in the folder: no "..", no drive, no reserved name."""
+    parts = []
+    for part in str(name).replace("\\", "/").split("/"):
+        part = _BAD.sub("_", part).rstrip(" .").lstrip(" ")
+        if part and part != "..":
+            parts.append(("_" + part if _RESERVED.match(part) else part)[:120])
+    made = "/".join(parts)
+    if ending and not made.lower().endswith(ending):
+        made = (made or "unnamed") + ending
+    return made or "unnamed"
+
+
+def _renamed_sheets(schematic, name, report):
+    """A copy of the schematic with file names that are safe, the root's being the project's."""
+    schematic = schematic.copy()
+    new, taken = {}, set()
+    for key in [schematic.root] + [one for one in schematic.sheets if one != schematic.root]:
+        wanted = "%s.kicad_sch" % name if key == schematic.root else safe_name(key, ".kicad_sch")
+        made, count = wanted, 1
+        while made.lower() in taken:
+            count += 1
+            made = "%s_%d.kicad_sch" % (wanted[: -len(".kicad_sch")], count)
+        taken.add(made.lower())
+        new[key] = made
+        if made != key and key != schematic.root:
+            report.notes.append("The sheet file %s is saved as %s, inside the project's folder." % (key, made))
+    schematic.sheets = {new[key]: sheet for key, sheet in schematic.sheets.items()}
+    schematic.root, schematic.project = new[schematic.root], name
+    for sheet in schematic.sheets.values():
+        for box in sheet.sheets:
+            box.file = new.get(box.file, box.file)
+    return schematic
+
+
+def save_project(design, folder, name="", version=0):
+    """Writes the design as a KiCad project into `folder` (made when it is not there); its Report. `version`:
+    pieces.KICAD_9 for KiCad 9's notation whatever that costs (see sch.write)."""
+    folder = Path(folder)
+    report = Report(folder=str(folder))
+    name = report.name = safe_name(posixpath.basename(sch.clean(name or design.schematic.project or design.name)))
+    kicad = design.extra.get("kicad") or {}
+    schematic = _renamed_sheets(design.schematic, name, report)
+    texts = sch.write(schematic, version, report.notes)
+    for file, text in (kicad.get("files") or {}).items():
+        texts.setdefault(safe_name(file, ".kicad_sch"), text)
+    _missing_sheets(schematic, folder, texts, report)
+    from . import pcb, pro
+
+    texts[name + ".kicad_pcb"], notes = pcb.save(design.board, design.rules)
+    report.notes += notes
+    texts[name + ".kicad_pro"] = _project_text(pro.write(design.rules, name), schematic, name)
+    if design.rules.custom:
+        texts[name + ".kicad_dru"] = design.rules.custom
+    _library_texts(design, kicad, version, texts, report)
+    _missing_models(design, folder, report)
+    report.files = _write_all(folder, texts)
+    return report
+
+
+def _missing_sheets(schematic, folder, texts, report):
+    for sheet in schematic.sheets.values():
+        for box in sheet.sheets:
+            if box.file and box.file not in texts and not (folder / box.file).is_file():
+                report.notes.append('The sheet "%s" still has no file: %s.' % (box.name, box.file))
+
+
+def _missing_models(design, folder, report):
+    """3D models that lie in the project the design came from: we do not have them."""
+    gone = set()
+    for one in design.board.footprints + design.library.footprints:
+        for shape in one.models:
+            place = _local(shape.path)
+            if place and not (folder / place).is_file():
+                gone.add(place)
+    if gone:
+        shown = ", ".join(sorted(gone)[:5]) + (" and %d more" % (len(gone) - 5) if len(gone) > 5 else "")
+        report.notes.append("3D models that belong in this folder too, to be copied from the old one: %s." % shown)
+
+
+def _project_text(text, schematic, name):
+    """The .kicad_pro file with this project's name and sheets in it."""
+    data = json.loads(text)
+    sheets = [[schematic.top.uid, "Root"]]
+    for path, _file, names in sch.paths(schematic)[1:]:
+        sheets.append([path.rsplit("/", 1)[1], names.strip("/").rsplit("/", 1)[-1]])
+    data["sheets"] = sheets
+    more = data.get("schematic")
+    tops = more.get("top_level_sheets") if isinstance(more, dict) else None
+    if isinstance(tops, list) and tops and isinstance(tops[0], dict):
+        old = next((top for top in tops if isinstance(top, dict) and top.get("uuid") == schematic.top.uid), tops[0])
+        old.update(filename=schematic.root, name=name, uuid=schematic.top.uid)
+    return json.dumps(data, indent=2, ensure_ascii=False, sort_keys=True) + "\n"
+
+
+# ----------------------------------------------------------------------------------------- the project's libraries
+def _library_texts(design, kicad, version, texts, report):
+    """The project's own libraries, and a library for every name that only this design knows (Fission 180's parts)."""
+    local = {kind: dict((kicad.get("local") or {}).get(kind) or {}) for kind in _TABLES}
+    tables = dict(kicad.get("tables") or {})
+    elsewhere = set(kicad.get("elsewhere") or ())
+    symbols, footprints = {}, {}
+    for one in design.library.symbols:
+        symbols.setdefault(one.library, {})[one.name] = one
+    for one in design.schematic.symbols.values():
+        if one.library and one.library not in elsewhere and one.library not in local["symbols"]:
+            symbols.setdefault(one.library, {}).setdefault(one.name, one)
+    for one in design.library.footprints:
+        footprints.setdefault(one.library, {})[one.name] = one
+    new = {"symbols": [], "footprints": []}
+    for name, found in sorted(symbols.items()):
+        if not name or name in elsewhere and name not in local["symbols"]:
+            continue
+        known = local["symbols"].get(name)
+        if known is None:
+            known = {"file": "libraries/%s.kicad_sym" % safe_name(name.replace("/", "_"))}
+            new["symbols"].append((name, known["file"]))
+        library = model.Library(name=name, symbols=list(found.values()), version=known.get("version", 0), extra=known.get("extra") or [])
+        texts[safe_name(known["file"], ".kicad_sym")] = sym.write(library, version, report.notes)
+    if footprints:
+        from . import mod
+    for name, found in sorted(footprints.items()):
+        if not name or name in elsewhere and name not in local["footprints"]:
+            continue
+        known = local["footprints"].get(name)
+        if known is None:
+            known = {"file": "libraries/%s.pretty" % safe_name(name.replace("/", "_"))}
+            new["footprints"].append((name, known["file"]))
+        for one in found.values():
+            file = "%s/%s.kicad_mod" % (safe_name(known["file"]), safe_name(one.name.replace("/", "_")))
+            texts[file] = mod.write(one)
+    for kind, (file, tag) in _TABLES.items():
+        text = tables.get(kind)
+        if new[kind]:
+            text = _longer_table(text, tag, new[kind])
+        if text:
+            texts[file] = text
+
+
+def _longer_table(text, tag, rows):
+    try:
+        tree = sexpr.parse(text) if text else [tag, ["version", "7"]]
+    except ValueError:
+        tree = [tag, ["version", "7"]]
+    known = {sexpr.value(node, "name") for node in sexpr.children(tree, "lib")}
+    for name, file in rows:
+        if name not in known:
+            uri = "${KIPRJMOD}/" + file
+            more = [["type", q("KiCad")], ["uri", q(uri)], ["options", q("")], ["descr", q("Made with Fission 180")]]
+            tree.append(["lib", ["name", q(name)]] + more)
+    lines = ["(%s" % tag] + ["  " + sexpr.one_line(node) if isinstance(node, list) else node for node in tree[1:]]
+    return "\n".join(lines) + "\n)\n"
+
+
+# ------------------------------------------------------------------------------------------------- writing files
+def _write_all(folder, texts):
+    """Writes the texts, each whole or not at all; the names of those that are new or different."""
+    folder.mkdir(parents=True, exist_ok=True)
+    top = folder.resolve()
+    goals = {}
+    for name, text in sorted(texts.items()):
+        goal = top / name
+        if not goal.parent.resolve().is_relative_to(top) or ".." in Path(name).parts or Path(name).is_absolute():
+            raise KiCadFileError("%s would lie outside of the folder %s: nothing was saved" % (name, folder))
+        goals[goal] = text.encode("utf-8", "surrogatepass")
+    written = []
+    for goal, data in goals.items():
+        try:
+            if goal.is_file() and not goal.is_symlink() and goal.read_bytes() == data:
+                continue
+        except OSError:
+            pass
+        goal.parent.mkdir(parents=True, exist_ok=True)
+        handle, made = tempfile.mkstemp(prefix=".fission180-", dir=goal.parent)
+        try:
+            with os.fdopen(handle, "wb") as file:
+                file.write(data)
+            os.chmod(made, 0o644)
+            os.replace(made, goal)
+        except BaseException:
+            Path(made).unlink(missing_ok=True)
+            raise
+        written.append(goal.relative_to(top).as_posix())
+    return written
