@@ -143,6 +143,7 @@ class Inspector(QtWidgets.QScrollArea):
         form = QtWidgets.QFormLayout(inner)
         form.setContentsMargins(10, 8, 10, 8)
         form.setVerticalSpacing(5)
+        form.setRowWrapPolicy(QtWidgets.QFormLayout.WrapLongRows)  # (a narrow panel: the box goes below its name)
         form.setLabelAlignment(QtCore.Qt.AlignLeft | QtCore.Qt.AlignVCenter)
         head = QtWidgets.QLabel(name)
         head.setObjectName("Fission180PcbInspectorHead")
@@ -181,7 +182,7 @@ class Inspector(QtWidgets.QScrollArea):
                 for value, text in row.choices:
                     box.addItem(text, value)
                 box.setSizeAdjustPolicy(QtWidgets.QComboBox.AdjustToMinimumContentsLengthWithIcon)
-                box.setMinimumContentsLength(12)
+                box.setMinimumContentsLength(6)
                 box.activated.connect(lambda _n, box=box: self._changed(box, box.currentData()))
             elif row.kind == "info" or row.apply is None:
                 box = QtWidgets.QLabel()
@@ -295,6 +296,7 @@ class Layers(QtWidgets.QScrollArea):
             if not those:
                 continue
             head = QtWidgets.QLabel(text)
+            head.setWordWrap(True)
             head.setStyleSheet("font-weight: bold; margin-top: 6px;")
             over.addWidget(head)
             for name in those:

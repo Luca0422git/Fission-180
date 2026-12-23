@@ -823,7 +823,13 @@ class BoardEditor(EditorPage):
         if not tidy.optimize(trial, uids):
             return self.say("There is no needless joint in %s." % ("these traces" if chosen else "the traces"))
         told = []
-        self.edit("Optimize", lambda design: told.append(tidy.optimize(design, uids)))
+
+        def change(design):
+            before = {one.uid: (one.x1, one.y1, one.x2, one.y2) for one in design.board.tracks}
+            told.append(tidy.optimize(design, uids))
+            return [one.uid for one in design.board.tracks if before[one.uid] != (one.x1, one.y1, one.x2, one.y2)]
+
+        self.edit("Optimize", change)
         if told:
             self.say("%d piece%s of traces taken together. The copper is as it was." % (told[0], "" if told[0] == 1 else "s"))
 
