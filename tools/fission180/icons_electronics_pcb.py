@@ -164,3 +164,25 @@ def _():
 @icon("elec_quick_net")
 def _():
     return _e_board() + _e_trace([(12, 15), (12, 32), (27, 32)], 3) + _e_trace([(12, 15), (35, 15)], 3) + _e_pad(12, 15, 3.6) + _e_pad(12, 32, 3.6) + _e_pad(27, 32, 3.6) + _e_pad(35, 15, 3.6) + _p_flash(35, 29)
+
+
+@icon("elec_miter")
+def _():
+    return _e_trace([(6, 12), (36, 12), (36, 42)], 3, GREY[2]) + _e_trace([(6, 12), (22, 12), (36, 26), (36, 42)], 4.4) + circle(22, 12, 3.6, BLUE[1], WHITE, 1.4) + circle(36, 26, 3.6, BLUE[1], WHITE, 1.4)
+
+
+def _p_fan(chip):
+    out = _e_board()
+    for y in (15, 24, 33):
+        out += _e_trace([(chip, y), (chip + 14, y - 3)], 2.2) + _e_pad(chip + 14, y - 3, 3.2)
+    return out
+
+
+@icon("elec_fanout")
+def _():
+    return _p_fan(21) + rect(9, 10, 11, 28, E_CHIP[0], 1, 'stroke="%s" stroke-width="1.2"' % GREY[2]) + "".join(rect(19, y - 2, 4, 4, E_CU) for y in (15, 24, 33))
+
+
+@icon("elec_fanout_net")
+def _():
+    return _p_fan(17) + "".join(rect(10, y - 3, 8, 6, WARN, 1) for y in (15, 24, 33))
