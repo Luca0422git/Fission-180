@@ -48,4 +48,8 @@ Every step in the four reports works, but Ctrl+Z after Import (d2) did not. Repa
   and Enter after a solve), `journey_sim_bracket`, `form_sculpt`, `code_dialog`, `search_by_use`.
 - Window tests that passed earlier in the round, before the last small edits: `look_unchanged`, `sim_first_walk`,
   `sim_study_types`, `sim_setup_kinds`, `sim_five_minutes`, `sim_qa_close`, the other `configurations_*`.
-- The full unit set was still running at this push; its result follows.
+- All 689 unit test files ran (in two parts): 9 failed. 8 fail on the version this round started from too, so not from here:
+  `form_entries`, `same_answers_quicker`, `screens` (repaired in `track/all` since); `form_shell_freecad`, `form_ai_freecad`
+  (still fail on `track/all`); `exact_volume_freecad`, `lattice_freecad`, `configurations_freecad` (Judge: 51 cases of 60;
+  not run on today's `track/all`).
+- The ninth, `sim_studies_freecad` (what people do wrong), failed once in the full run and passed twice alone. Cause not found.
