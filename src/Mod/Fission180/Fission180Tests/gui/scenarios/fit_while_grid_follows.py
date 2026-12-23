@@ -18,14 +18,21 @@ def height():
 
 
 def setup():
+    from fission180 import grid_ui
+
     Gui.activateWorkbench("Fission180Workbench")
     doc = App.newDocument("FitGrid")
     body = doc.addObject("PartDesign::Body", "Body")
     box = body.newObject("PartDesign::AdditiveBox", "Box")
     box.Length, box.Width, box.Height = 200, 20, 10
     doc.recompute()
-    h.view().setAnimationEnabled(True)
     h.fit()
+    # (the harness turns FreeCAD's camera moves off: no other test could see this)
+    App.ParamGet("User parameter:BaseApp/Preferences/View").SetBool("UseNavigationAnimations", True)
+    grid_ui.put("LayoutGrid", True)
+    grid_ui.redraw_all()
+    h.check("the layout grid is drawn", bool(grid_ui._STATE["nodes"]))
+    h.check("the camera moves in steps", h.view().isAnimationEnabled())
 
 
 def far(distance):
