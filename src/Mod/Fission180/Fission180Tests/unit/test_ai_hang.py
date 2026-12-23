@@ -346,6 +346,19 @@ class Nurse(unittest.TestCase):
                 self.look(lambda: "failed" in (nurse.read(self.folder, "again.json") or {}))
             )
 
+    def test_what_the_new_window_wrote_of_itself_stays(self):
+        """Its own crash marker and recovery copies, not the ended window's: the next end would
+        leave the wrong ones, and its window ask about unsaved work with nobody there."""
+        ended = nurse.read(self.folder, "window.json")
+        own = dict(ended, pid=os.getpid(), marker="its own")
+        nurse.write(self.folder, "window.json", own)
+        nurse.write(self.folder, "ready.json", {"pid": os.getpid()})
+        self.nurse.new = (None, time.time(), 1)
+        with mock.patch.object(nurse, "write") as write:
+            self.assertTrue(self.nurse.look())
+        write.assert_not_called()
+        self.assertIsNone(self.nurse.new)
+
     def test_the_app_is_not_told_of_an_earlier_end(self):
         """The window broke, and its nurse has not looked yet: what it wrote the last time is
         still there (the window's own pid too, on a busy computer)."""

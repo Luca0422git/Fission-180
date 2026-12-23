@@ -20,6 +20,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 CLI = os.path.join(ROOT, "..", "..", "..", "tools", "fission180", "fission180-cli")
 WINDOWS = os.name == "nt"
+STOPS = 3.0 if WINDOWS else 2.0  # seconds (a call gets 1 s to end by itself; Windows took 2.1)
 KILL = 9  # (Windows has no name for it: any number ends the program there)
 LONG = "pretend boolean 300"  # minutes in one call of OpenCASCADE
 
@@ -189,7 +190,7 @@ def all_of_it(check, app, volume, gone, ends_program):
         check(took < 1.0 and "Drill" in text, "... and help is given (%.2f s)" % took)
         text, took = app.call("undo")
         check(
-            took < 2.0 and text.startswith("Stopped rename"),
+            took < STOPS and text.startswith("Stopped rename"),
             "undo stops it (%.2f s): %s" % (took, text),
         )
         check("Nothing was changed" in app.text(ident), "... its own answer says so")
@@ -201,7 +202,7 @@ def all_of_it(check, app, volume, gone, ends_program):
     time.sleep(1.5)  # on purpose: in the middle of the cut
     app.cancel(ident)
     took = until(gone())
-    check(took < 2.0, "a cancelled call ends (%.2f s)" % took)
+    check(took < STOPS, "a cancelled call ends (%.2f s)" % took)
     check(volume() == 4000, "... and leaves the design as before")
     check(ident not in app.answers, "... and is not answered (MCP)")
 
@@ -445,6 +446,18 @@ def _window_calls(check, app, sessions, flag):
     check(
         "ByHand" in text and volume() == 4000, "... and is back, the person's step too: %s" % text
     )
+    ident = app.pretend(LONG)
+    time.sleep(2)  # on purpose: in the middle of the cut
+    for at, _dirs, files in os.walk(sessions):
+        for name in [n for n in files if n.endswith(".FCStd")]:
+            os.remove(os.path.join(at, name))
+    for pid in windows():
+        os.kill(pid, KILL)
+    text = app.text(ident)
+    check("Not everything came back" in text, "copies that are gone: it is said: %s" % text)
+    app.call("new_design", {"name": "Next"})
+    app.call("primitive", {"kind": "box", "length": 10, "width": 10, "height": 10})
+    check(volume() == 1000, "... and the AI goes on in that window")
     app.proc.stdin.close()
     app.proc.wait(20)
     for pid in windows():
