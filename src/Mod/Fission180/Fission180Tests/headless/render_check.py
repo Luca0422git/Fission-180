@@ -39,7 +39,7 @@ OUT = os.environ.get("FISSION180_RENDER_OUT")  # a folder: the pictures stay the
 def say(ok, what, detail=""):
     _count[0] += 1
     print(
-        "[Fission 180] render check %s %s%s" % ("ok" if ok else "BAD", what, " (%s)" % (detail,) if detail != "" else ""),
+        "[Fission 180] render check %s %s%s" % ("ok" if ok else "BAD", what, " (%s)" % (detail,) if str(detail) else ""),
         flush=True,
     )
 
@@ -142,16 +142,16 @@ def light():
     # a matt plastic: what the surface itself throws back (4 to 9 % at ior 1.5, more at the rim)
     # and, of the rest, the colour's share
     low, high = albedo, albedo + (1.0 - albedo) * 0.10
-    pixels, _camera = picture(doc, "light", EVEN)
+    pixels, _camera = picture(doc, "light", EVEN, view="front")
     middle = float(linear(pixels[80:100, 110:130]).mean())
     say(low < middle < high, "the matt ball's brightness", "%.4f, between %.4f and %.4f" % (middle, low, high))
     side = float(linear(pixels[80:100, 60:70]).mean())
     say(abs(side - middle) < 0.02, "as bright at its side", "%.4f and %.4f" % (side, middle))
     say(abs(float(linear(pixels[2:8, 2:8]).mean()) - 1.0) < 0.12, "the light itself is white", pixels[4, 4])
-    brighter, _camera = picture(doc, "light_exposure", dict(EVEN, exposure=1.0))
+    brighter, _camera = picture(doc, "light_exposure", dict(EVEN, exposure=1.0), view="front")
     got = float(linear(brighter[80:100, 110:130]).mean()) / middle
     say(abs(got - 2.0) < 0.05, "one stop is twice the light", "%.3f times" % got)
-    darker, _camera = picture(doc, "light_half", dict(EVEN, brightness=50.0))
+    darker, _camera = picture(doc, "light_half", dict(EVEN, brightness=50.0), view="front")
     got = float(linear(darker[80:100, 110:130]).mean()) / middle
     say(abs(got - 0.5) < 0.02, "half the brightness is half the light", "%.3f times" % got)
     App.closeDocument(doc.Name)
@@ -159,7 +159,7 @@ def light():
     doc = design()
     color = (0.8, 0.5, 0.3)
     ball(doc, 20.0, color=color)
-    pixels, _camera = picture(doc, "light_channels", EVEN)
+    pixels, _camera = picture(doc, "light_channels", EVEN, view="front")
     got = linear(pixels[80:100, 110:130]).reshape(-1, 3).mean(axis=0)
     want = linear(np.array(color) * 255.0)
     extra = (got - want) / (1.0 - want)

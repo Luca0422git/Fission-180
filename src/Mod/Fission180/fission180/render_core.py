@@ -474,7 +474,7 @@ class Scene:
         kind = 'camera_type="perspective" fov="%s"' % _num(camera.extent)
         if camera.kind == "orthographic":
             size = camera.extent / 2.0 * self.scale
-            kind = 'camera_type="orthographic"'
+            kind = 'camera_type="orthograph"'  # (its name for it: another one is a perspective)
         rows = [list(camera.right * size) + [0], list(camera.up * size) + [0]]
         rows += [list(camera.forward) + [0], list(place) + [1]]
         matrix = " ".join("%.9g" % v for row in rows for v in row)
@@ -538,6 +538,13 @@ class Scene:
                 environment_file,
                 _num(scene["brightness"] / 100.0),
             )
+        )
+        # (so that the renderer looks for the bright places in it: a sun is a few pixels, which
+        # the light paths alone hit once in thousands: no shadow, only specks)
+        out.append(
+            '<state shader="default_background">\n'
+            '<light light_type="background" use_mis="true" map_resolution="%d" />\n</state>'
+            % images.ENV_WIDTH
         )
         for name in sorted(self.materials):
             out.append(self._shader(name, *self.materials[name]))

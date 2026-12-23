@@ -1,0 +1,14 @@
+diff --git a/src/app/cycles_xml.cpp b/src/app/cycles_xml.cpp
+index b50d7fd..cae3f02 100644
+--- a/src/app/cycles_xml.cpp
++++ b/src/app/cycles_xml.cpp
+@@ -675,6 +675,9 @@ static void xml_read_light(XMLReadState &state, const xml_node node)
+   object->set_tfm(state.tfm);
+   object->set_visibility(PATH_RAY_VISIBILITY_ALL & ~PATH_RAY_VISIBILITY_CAMERA);
+   object->set_geometry(light);
++  /* FISSION180: a light of a scene file also lights the shadow catchers (as Blender's lights do by
++   * default); without this a sun throws no shadow on them. */
++  object->set_is_shadow_catcher(true);
+ 
+   xml_read_node(state, light, node);
+ }

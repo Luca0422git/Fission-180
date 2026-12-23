@@ -17,7 +17,8 @@ How (docs/fission180/dev/briefs/track-f.md):
    OpenImageIO brings those in a GPL build, so
 2. OpenImageIO (Apache-2.0) is built here from its source with the few picture formats a
    render needs (PNG, OpenEXR, TIFF, JPEG and the plain ones) and nothing else;
-3. Cycles (Apache-2.0) is built here from its source, unchanged, for the processor only;
+3. Cycles (Apache-2.0) is built here from its source, for the processor only, with one line of
+   ours (PATCHES: a scene file's lights also light the shadow catcher);
 4. what `cycles` really loads is collected, stripped, and every file's license is checked: a
    GPL, AGPL or unknown license stops the build;
 5. the folder renders a white ball under an even white light, alone (no environment of the
@@ -53,6 +54,7 @@ SOURCES = {
         "3b65ccf4fcc1290e0c7d4088a1999491f2408fa5",
     ),
 }
+PATCHES = {"cycles": ["cycles-lights-on-shadow-catchers.patch"]}
 PACKAGES = [
     "cxx-compiler",
     "cmake",
@@ -91,6 +93,7 @@ LINUX_SYSTEM = re.compile(
 )
 # where CMake must not look: what a computer happens to have there is not ours to ship
 ELSEWHERE = "C:/Strawberry;C:/Strawberry/c;C:/vcpkg" if WINDOWS else "/usr;/usr/local"
+RUNTIME = re.compile(r"(vcruntime|msvcp|vcomp|concrt)\d", re.I)  # Microsoft's
 # found by name while running, so no import list names them
 LOADED_LATER = ("OpenImageDenoise_device_cpu",)
 
@@ -100,6 +103,13 @@ GOOD = (
     "libpng-2.0|zlib-acknowledgement|bzip2-1.0.6|CC0-1.0|Unlicense|LicenseRef-MicrosoftVisualCpp2015-2022Runtime|"
     "LicenseRef-MicrosoftWindowsSDK10|LicenseRef-Public-Domain|LLVM-exception|GCC-exception-3.1"
 ).split("|")
+
+
+RUNTIME_NOTE = """Microsoft Visual C++ Runtime: files Microsoft lets every program that was built with
+Visual Studio carry along ("Distributable Code", REDIST list of Visual Studio 2022).
+https://visualstudio.microsoft.com/license-terms/
+https://learn.microsoft.com/visualstudio/releases/2022/redistribution
+"""
 
 
 def say(text):
@@ -227,13 +237,20 @@ class Build:
             if not os.path.isdir(folder):
                 say("fetching %s %s" % (name, tag))
                 subprocess.check_call(
-                    ["git", "-c", "advice.detachedHead=false", "clone", "-q", "--depth", "1"]
-                    + ["-b", tag, address, folder],
+                    ["git", "-c", "core.autocrlf=false", "clone", "-q", "--depth", "1"]
+                    + ["-c", "core.autocrlf=false", "-c", "advice.detachedHead=false", "-b", tag]
+                    + [address, folder],
                     env=dict(os.environ, GIT_LFS_SKIP_SMUDGE="1"),
                 )
             got = subprocess.check_output(["git", "-C", folder, "rev-parse", "HEAD"], text=True)
             if got.strip() != commit:
                 stop("%s %s is commit %s, not %s" % (name, tag, got.strip(), commit))
+            subprocess.check_call(["git", "-C", folder, "checkout", "-q", "--", "."])
+            for patch in PATCHES.get(name, ()):
+                say("%s: with %s" % (name, patch))
+                with open(os.path.join(HERE, patch), "rb") as handle:
+                    text = handle.read().replace(b"\r\n", b"\n")  # (git on Windows writes them)
+                subprocess.run(["git", "-C", folder, "apply", "-"], input=text, check=True)
 
     def prefix(self):
         return os.path.join(self.env, "Library") if WINDOWS else self.env
@@ -300,7 +317,10 @@ class Build:
         return [n for n in subprocess.check_output(command, text=True).split() if n]
 
     def find(self, name):
-        for place in self.places():
+        places = self.places()
+        if RUNTIME.match(name):  # (Visual Studio puts a copy beside OpenImageIO: not that one)
+            places = places[1:]
+        for place in places:
             for entry in os.listdir(place):
                 if entry.lower() == name.lower() if WINDOWS else entry == name:
                     return os.path.join(place, entry)
@@ -309,7 +329,7 @@ class Build:
     def system(self, name):
         if not WINDOWS:
             return bool(LINUX_SYSTEM.match(name))
-        if re.match(r"(vcruntime|msvcp|vcomp|concrt)", name, re.I):
+        if RUNTIME.match(name):
             return False  # (Microsoft's runtime: not in every Windows)
         if re.match(r"(api|ext)-ms-", name, re.I) or name.lower() == "ucrtbase.dll":
             return True
@@ -426,7 +446,10 @@ class Build:
                     "program": EXE,
                     "cycles": SOURCES["cycles"][1][1:],
                     "platform": "windows-x64" if WINDOWS else "linux-x64",
-                    "sources": {k: {"address": v[0], "commit": v[2]} for k, v in SOURCES.items()},
+                    "sources": {
+                        k: {"address": v[0], "commit": v[2], "patches": PATCHES.get(k, [])}
+                        for k, v in SOURCES.items()
+                    },
                     "files": files,
                 },
                 handle,
@@ -453,6 +476,7 @@ class Build:
             more = os.path.join(self.inst, "license")
             if package == "cycles" and os.path.isdir(more):
                 found += [os.path.join(more, n) for n in os.listdir(more)]
+            found += [os.path.join(HERE, n) for n in PATCHES.get(package, ())]  # (what we changed)
         else:
             data = self.packages()[package]
             kept = "%s-%s-%s" % (data["name"], data["version"], data["build"])
@@ -464,6 +488,11 @@ class Build:
             else:  # (GCC's own libraries carry theirs among their files)
                 own = [f for f in data.get("files") or [] if re.search(r"(^|/)licenses/", f)]
                 found = [os.path.join(self.env, f) for f in own]
+            if not found and package in ("vc14_runtime", "vcomp14"):
+                os.makedirs(folder, exist_ok=True)
+                with open(os.path.join(folder, "NOTE.txt"), "w", encoding="utf-8") as handle:
+                    handle.write(RUNTIME_NOTE)
+                return True
         for path in found:
             if os.path.isfile(path):
                 os.makedirs(folder, exist_ok=True)
