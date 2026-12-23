@@ -173,7 +173,7 @@ class Results(unittest.TestCase):
             "forces": {"Fixed 1": [[1e-5, 0, 0, 3.0], [1.5e-5, 0, 4.0, 3.0], [2e-5, 0, 0, 0]]},
             "peak": {"label": "Fixed 1", "force": 6.0, "seconds": 1.4e-5},
             "energy": {"drift": 0.001, "at": 2e-5, "rows": [
-                {"seconds": 1e-5, "kinetic": 8.0, "internal": 1.0, "contact": 1.0, "friction": 0.0, "damping": 0.0},
+                {"seconds": 1e-5, "start": 10.5, "kinetic": 8.0, "internal": 1.0, "contact": 1.0, "friction": 0.0, "damping": 0.0},
                 {"seconds": 2e-5, "kinetic": 5.0, "internal": 3.0, "contact": 0.0, "friction": -2.0, "damping": 0.0},
             ]},
         }  # fmt: skip
@@ -186,8 +186,10 @@ class Results(unittest.TestCase):
         done.pop("peak")
         self.assertEqual(steps.highest_force(done, "Fixed 1"), (5.0, 1.5e-5))
         lines = dict(steps.energy_lines(done))
-        self.assertEqual(lines["Sum"], [10.0, 10.0])
-        self.assertEqual(lines["Lost"], [0.0, 2.0])
+        self.assertEqual(steps.energy_times(done), [0.0, 1e-5, 2e-5])
+        self.assertEqual(lines["Kinetic"], [10.5, 8.0, 5.0])
+        self.assertEqual(lines["Sum"], [10.5, 10.0, 10.0])
+        self.assertEqual(lines["Lost"], [0.0, 0.0, 2.0])
         self.assertIn("within 3 %", steps.energy_said(done))
         self.assertEqual(steps.x_unit(kind, done["moments"])[0], "µs")
         self.assertEqual(steps.x_text(kind, done["moments"])(1.5e-5), "15 µs")

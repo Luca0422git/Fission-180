@@ -1387,7 +1387,9 @@ class DetailsDialog(QtWidgets.QDialog):
             box.addWidget(self.modes, 1)
         self.steps = None
         if nl.stepped(kind):
-            box.addWidget(QtWidgets.QLabel("Steps (click one to see the part there)"))
+            box.addWidget(QtWidgets.QLabel(
+                    "%s (click one to see the part there)" % ("Moments" if kind == nl.EVENT else "Steps")
+                ))
             self.steps = self._table("Fission180SimDetailsSteps")
             self.steps.setSelectionBehavior(QtWidgets.QAbstractItemView.SelectRows)
             self.steps.setSelectionMode(QtWidgets.QAbstractItemView.SingleSelection)

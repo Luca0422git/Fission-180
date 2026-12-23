@@ -352,10 +352,24 @@ def energy_rows(done):
     return (done.get("energy") or {}).get("rows") or []
 
 
-def energy_lines(done):
-    """[(name, [mJ over energy_rows()])]: what moves, what is deformed, what friction and damping took,
-    and all of it together."""
+def _energies(done):
+    """energy_rows() with the start before them: the solver names what is there then, all of it movement
+    (nothing is deformed yet), and has its first row after its first step of time."""
     rows = energy_rows(done)
+    if rows and rows[0]["seconds"] > 0:
+        rows = [{"seconds": 0.0, "kinetic": rows[0].get("start") or 0.0, "internal": 0.0}] + rows
+    return rows
+
+
+def energy_times(done):
+    """The times (s) of energy_lines(), from 0 on."""
+    return [r["seconds"] for r in _energies(done)]
+
+
+def energy_lines(done):
+    """[(name, [mJ over energy_times()])]: what moves, what is deformed, what friction and damping took,
+    and all of it together."""
+    rows = _energies(done)
     taken = [abs(r.get("friction") or 0.0) + abs(r.get("damping") or 0.0) for r in rows]
     kinetic = [r["kinetic"] for r in rows]
     internal = [r["internal"] + (r.get("contact") or 0.0) for r in rows]

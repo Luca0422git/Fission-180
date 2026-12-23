@@ -381,7 +381,8 @@ def speed_text(value):
 LIMITS = (
     "A short event followed moment by moment, with every part's mass and speed. The material is the same "
     "in every direction, does not tear or crack, and is not stronger when it is hit fast (real metals and "
-    "plastics are). Results are a guide, not a guarantee."
+    "plastics are). The acceleration of a single place jumps about in a hit, the more so on a coarse mesh: "
+    "go by the force. Results are a guide, not a guarantee."
 )
 DRIFT_SAID, DRIFT_BAD = 0.03, 0.10
 COARSE_SAID = (

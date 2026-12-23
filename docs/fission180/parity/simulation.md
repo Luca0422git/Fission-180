@@ -709,6 +709,21 @@ its volume are now left out, and the result says so (`simulation_nonlinear_core.
 **Known gaps**: no speeds, no mass (Event Simulation); no Remote constraints and loads, Point Masses, Rigid Body and Bolt Connectors (refused, with what to do instead);
 nothing cracks or wears; a hook that catches on a sharp edge can stop the solve, which then keeps what it reached.
 
+### In the window
+
+- **Nonlinear Static Stress**: steps and load curve in Study Settings (`simulation_steps_settings.py`), a curve on a load, the behaviour
+  of a material under Study Materials; in the results the slider of the moments, true size, **Step Curve** (`simulation_steps_ui.py`:
+  the result at clicked points, or the force of a constraint) and the list of moments in Results Details and the report.
+- **The event studies** (`simulation_motion_ui.py`): CONSTRAINTS > Rigid Bodies, Prescribed Translation, Prescribed Rotation; LOADS > Initial
+  Linear Velocity, Initial Angular Velocity (Event Simulation only). A rigid body lights up whole and the dialog says it is held
+  whole. Automatic Contacts opens **Global Contacts** (one friction), the Contact Manager lists the pairs. What a study has no use
+  for is greyed with its reason.
+- **Event Simulation** (`simulation_event_ui.py`): LOADS > **Drop Test (Fission 180)**: height, floor (a new plate or a clicked body) and
+  length of the event; it says how fast the parts hit. Velocity and Acceleration in the legend, in m/s and g (ft/s in an inch
+  design); Step Curve over the time draws the force of a hit at every time it was kept, and the energies.
+
+GUI scenarios: `simres_nonlinear.py`, `simres_quasi_static.py`, `simres_event.py`.
+
 ### For an AI
 
 `create_study` type nonlinear_static, `study_settings` steps and load_curve, `set_study_material` behaviour, `add_load` /

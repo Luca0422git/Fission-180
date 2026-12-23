@@ -37,7 +37,7 @@ def energy_curve(study, now=None, paper=False):
     """(chart data, [sentence]) of the energies of an event over the time."""
     kind, done = results_data.kind_of(study), simulation.summary(study)
     data = dict(_axis(kind, done["moments"], now), unit="mJ")
-    data["x"] = [r["seconds"] for r in steps_core.energy_rows(done)]
+    data["x"] = steps_core.energy_times(done)
     data["series"] = [
         {"name": n, "colour": colour, "values": values}
         for (n, values), colour in zip(steps_core.energy_lines(done), time_ui.colours(paper))
@@ -90,8 +90,16 @@ def result_curve(study, result, unit, session=None, now=None, paper=False):
 
 def _chart(data, parent=None, paper=False):
     chart = time_ui.CurveChart(data, parent, paper=paper)
-    chart.MARGINS = CHART_MARGINS
+    _room(chart, data)
     return chart
+
+
+def _room(chart, data):
+    """Room at the right for the longest name of a line (each is written at its line's end)."""
+    names = [row["name"] for row in data["series"]]
+    long = max((chart.fontMetrics().horizontalAdvance(n) for n in names), default=0)
+    left, top, right, bottom = CHART_MARGINS
+    chart.MARGINS = (left, top, min(max(right, long + 10), 100), bottom)
 
 
 def curves(session, paper=False):
@@ -165,6 +173,7 @@ class StepCurvePanel(panels.ProbePanel):
             )
         )
         data, said = curves(session)
+        _room(self.chart, data)
         self.chart.set_data(data)
         self.answer.setText("\n".join(said))
         for widget in (self.listing, self.remove_button, self.clear_button):

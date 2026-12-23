@@ -397,7 +397,7 @@ class CurveChart(QtWidgets.QWidget):
         for y, said in sorted(ends):
             if y - last >= high:
                 painter.drawText(
-                    QtCore.QRectF(area.right() + 4, y - high / 2, 60, high),
+                    QtCore.QRectF(area.right() + 4, y - high / 2, 100, high),
                     QtCore.Qt.AlignLeft | QtCore.Qt.AlignVCenter,
                     said,
                 )
