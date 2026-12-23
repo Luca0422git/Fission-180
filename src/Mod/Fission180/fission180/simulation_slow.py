@@ -10,9 +10,11 @@ import os
 from . import log
 from . import simulation_contact_core as slow
 from . import simulation_core as core
+from . import simulation_io as sio
 from . import simulation_motion
 from . import simulation_nonlinear as steps
 from . import simulation_nonlinear_core as nl
+from . import simulation_studies as studies
 
 STATIC, SWINGS, SLOW = "static", "swings", "slow"
 BENDS = "SFBENDS"  # the elements of the parts that bend
@@ -28,7 +30,76 @@ class Quasi(simulation_motion.Moving):
         self.first_input = None
         self.alone = None  # the moments of a static solve with a force that cannot be
         self.wrong = None  # slow.judge()'s of the slow solve
+        self.slopes = []
         self.lively = None  # the most kinetic energy, as a share of the strain energy
+
+    # -- is the mesh fine enough
+    def _contact_cards(self, cards):
+        super()._contact_cards(cards)
+        self.slopes = []
+        try:
+            for _label, a, b in self.contacts:
+                for mine, other in ((a, b), (b, a)):
+                    if mine not in self.rigid:
+                        self.slopes += self._slopes(mine, other)
+        except (KeyError, IndexError, ValueError) as exc:  # (only a note depends on it)
+            log("simulation: could not look at the slopes of the parts: %s" % exc)
+
+    def _slopes(self, mine, other):
+        """[(label, its nodes, length along the way, size of its elements)] of a body's flat faces that
+        stand at an angle to the way the other body comes."""
+        import numpy as np
+
+        ways = self._ways(mine), self._ways(other)
+        if None in ways:
+            return []
+        far = [
+            max(ways[0][k][1], -ways[0][k][0]) + max(ways[1][k][1], -ways[1][k][0])
+            for k in range(3)
+        ]
+        far = np.array(far)
+        if not far.any() or np.count_nonzero(far > 0.05 * far.max()) > 1:
+            return []  # (one straight way only: along two axes at once it is not known which way)
+        axis = int(far.argmax())
+        plain, out = self.job._plain, []
+        low, high = (np.sin(np.radians(a)) for a in slow.SLOPES)
+        for index, solids in studies._sim()._face_solids(self.job._model_shape).items():
+            if len(solids) != 1 or self.job._owners[solids[0] - 1].Name != mine:
+                continue
+            group = plain.groups["Face"].get(index)
+            faces = sio.element_faces(plain, list(group[0])) if group else []
+            if not faces:
+                continue
+            corners = [
+                [plain.nodes[plain.volumes[v][k]] for k in sio.CCX_TET_FACES[n - 1]]
+                for v, n in faces
+            ]
+            corners = np.array(corners, dtype=float)
+            cross = np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])
+            area = np.linalg.norm(cross, axis=1)
+            normal = np.abs(cross / area[:, None])
+            if np.ptp(normal, axis=0).max() > 0.01:
+                continue  # (a round face)
+            if not low < normal[0][axis] < high:
+                continue
+            along = corners[:, :, axis]
+            size = 1.52 * float(
+                np.sqrt(np.median(area) / 2.0)
+            )  # (the side of a triangle of that area)
+            label = next(o.Label for o in self.job._owners if o.Name == mine)
+            out.append((label, set(group[1]), float(along.max() - along.min()), size))
+        return out
+
+    def gather(self):
+        pressed = set()
+        for row in self.fields:
+            if row["contact"] is not None:
+                ids, values = row["contact"]
+                pressed.update(n for n, v in zip(ids, values) if len(v) >= 4 and v[3] > 0)
+        touched = [row[:1] + row[2:] for row in self.slopes if len(row[1] & pressed) > 2]
+        for label, count, size in slow.coarse(touched):
+            self.note(slow.COARSE % (nl.fmt(count), label, "%s mm" % nl.fmt(slow.two_digits(size))))
+        yield from super().gather()
 
     # -- the inputs
     def _write(self, path):

@@ -278,7 +278,7 @@ def hook(doc):
     materials.assign(catch, "steel")
     steps.set_choice(study, arm, {"model": "elastic"})
     motion.set_rigid(study, [catch])
-    hold(study, [(catch, "")])
+    hold(study, [flat(catch, 2, thick + 1.1)])
     nose = [
         (arm, "Face%d" % i)
         for i, f in enumerate(arm.Shape.Faces, 1)

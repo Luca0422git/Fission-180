@@ -62,7 +62,8 @@ def slowest(dat):
     return None
 
 
-LEAST_STATIC = 1e-3  # of a step: with shorter ones a static solve only creeps up to where it stops
+LEAST_STATIC = 1e-4  # of a step: with shorter ones a static solve only creeps up to where it stops (a pin
+# that bends a post needed 5e-4 and then went on with long ones)
 
 
 # -- the solver's cards ----------------------------------------------------------------------------
@@ -169,6 +170,40 @@ WRONG = {
     "quick": "The parts swing by themselves at %s: the forces there are not those of a slow movement.",
     "peaks": "The force at %s stands alone, far above the moments beside it: do not rely on it.",
 }
+
+
+# -- is the mesh fine enough ----------------------------------------------------------------------
+# A part that climbs a slope is lifted by what the slope is where they touch. With one or two elements on
+# the slope the force went up and down along it and was a third too low half-way (a hook's 30 degree nose).
+# On a flat face along the way the force is the same everywhere: that one is not looked at.
+ACROSS = 4  # elements along the way over a slope, at least
+SLOPES = (3.0, 87.0)  # degrees between a face and the way
+
+
+def coarse(slopes):
+    """Of the slopes that touched, those with too few elements: [(label, elements, the size to ask for)].
+    slopes: [(label, length along the way, size of its elements)], in mm. Several of one body: the worst.
+    """
+    worst = {}
+    for label, length, size in slopes:
+        if size <= 0 or length <= 0 or length / size >= ACROSS:
+            continue
+        want = length / ACROSS
+        if label not in worst or want < worst[label][1]:
+            worst[label] = (length / size, want)
+    return [(label, count, want) for label, (count, want) in sorted(worst.items())]
+
+
+def two_digits(value):
+    """A size rounded down to two digits, to type into a dialog."""
+    step = 10.0 ** (math.floor(math.log10(value)) - 1)
+    return round(math.floor(value / step + 1e-9) * step, 12)
+
+
+COARSE = (
+    "Only %s mesh elements lie along the slope of %s that slides on the other part, so the force there is "
+    "rough. Put a Local Mesh Control of %s on that face for a force you can rely on."
+)
 
 
 # -- why it stopped --------------------------------------------------------------------------------

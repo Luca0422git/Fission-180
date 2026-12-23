@@ -135,6 +135,21 @@ class TestJudge(unittest.TestCase):
         self.assertEqual(slow.judge((), (), [(1, 9, 1, 1), (1, 1, 9, 1)])["peaks"], [1, 2])
 
 
+class TestMesh(unittest.TestCase):
+    def test_too_few_elements_on_a_slope(self):
+        rows = [("Hook", 1.33, 0.5), ("Hook", 0.77, 0.5), ("Catch", 5.0, 1.0)]
+        ((label, count, size),) = slow.coarse(rows)
+        self.assertEqual(label, "Hook")
+        self.assertAlmostEqual(count, 1.54)
+        self.assertAlmostEqual(size, 0.1925)
+        self.assertEqual(slow.coarse([("Hook", 2.0, 0.5), ("Hook", 0.0, 0.5)]), [])
+
+    def test_a_size_to_type(self):
+        self.assertEqual(slow.two_digits(0.1925), 0.19)
+        self.assertEqual(slow.two_digits(0.33), 0.33)
+        self.assertEqual(slow.two_digits(12.96), 12.0)
+
+
 class TestWhy(unittest.TestCase):
     def test_from_the_last_rounds(self):
         def table(*touching):

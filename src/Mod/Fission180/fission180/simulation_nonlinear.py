@@ -448,9 +448,10 @@ class Steps(studies.Side):
         plastic = any(b["yield"] for b in self.behaviours.values())
         f.write(self.step(text, plastic, self.touching or bool(extra.get("contact_output"))))
 
-    def _paced(self, points):
-        """A curve on the solver's clock."""
-        return points if self.pace == 1.0 else tuple((t * self.pace, m) for t, m in points)
+    def _paced(self, points, by=None):
+        """A curve on the solver's clock (or, with by, from it)."""
+        by = by or self.pace
+        return points if by == 1.0 else tuple((t * by, m) for t, m in points)
 
     def step(self, inner, plastic, contact):
         """The solver's step. inner: what is in it; contact: whether bodies touch."""
@@ -600,7 +601,7 @@ class Steps(studies.Side):
             text = f.read()
         wanted = set(self.held).union(*self.carried.values())
         self.at_held = [
-            (points, core.inp_loads_at(text, wanted, name))
+            (self._paced(points, 1.0 / self.pace), core.inp_loads_at(text, wanted, name))
             for name, points in nl.amplitudes(text).items()
         ]
 
