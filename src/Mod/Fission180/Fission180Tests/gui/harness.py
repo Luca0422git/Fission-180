@@ -169,6 +169,12 @@ def _report_errors():
     return found
 
 
+# What the VR command says on a machine without a headset, where the program has its VR module (a full
+# build; the add-on on a plain FreeCAD has none and its VR command is off): the right answer there.
+NO_HEADSET = ("| OpenXR-Loader]", "VR: VR did not start: no VR runtime found",
+              "VR: VR did not start: your headset's program did not answer")
+
+
 def new_errors():
     """Errors that appeared since the last call (Report view + console tap)."""
     # (counted apart: in one list a new line of the Report view pushed the tap's old ones past the
@@ -178,7 +184,7 @@ def new_errors():
         seen = state["errors_seen"].get(where, 0)
         fresh += lines[seen if seen <= len(lines) else 0 :]  # (fewer: the view was cleared)
         state["errors_seen"][where] = len(lines)
-    return fresh
+    return [line for line in fresh if not any(words in line for words in NO_HEADSET)]
 
 
 def expect_no_errors(where):

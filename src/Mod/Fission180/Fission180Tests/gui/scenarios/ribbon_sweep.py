@@ -16,6 +16,7 @@ from Fission180Tests.gui import harness as h
 TABS = tuple((os.environ.get("SWEEP_TABS") or "solid,sketch,utilities").split(","))
 # Dialogs that are the command itself (Fusion opens a window for these too).
 INTENDED = {
+    "VR (beta)": "VR",  # a full build on a machine without a headset: it says so
     "Insert SVG": "Insert SVG",  # the file picker (insert_ui.TITLES)
     "Insert DXF": "Insert DXF",
     "Insert Mesh": "Insert Mesh",
