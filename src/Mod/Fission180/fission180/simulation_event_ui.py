@@ -5,7 +5,7 @@ event's windows are simulation_motion_ui.py's."""
 
 import FreeCADGui as Gui
 
-from . import bodies, commands, log, pickpanel, warn
+from . import bodies, commands, log, pickpanel, taskui, warn
 from . import simulation_core as core
 from . import simulation_dialogs as dialogs
 from . import simulation_event as engine
@@ -139,12 +139,21 @@ class DropPanel(pickpanel.PickPanel):
         except Exception as exc:
             if not isinstance(exc, core.SimulationError):
                 warn("%s: %s" % (self.title, exc))
+            self._take_back()
             self._say(str(exc), panels.ERROR_STYLE)
             return False
         log("drop test: from %s mm on %s" % (core.fmt(height), made.Label))
         self.finish_ok()
         dialogs._ui().refresh()
         return True
+
+    def _take_back(self):
+        """What a refused OK had made already (a floor) goes; the dialog stays, with its undo step."""
+        try:
+            taskui._end_transaction(self.doc, abort=True)
+            self.doc.openTransaction(self.title)
+        except Exception as exc:
+            warn("%s: %s" % (self.title, exc))
 
     def reject(self):
         done = super().reject()

@@ -759,27 +759,29 @@ that nothing holds is refused with a sentence. Through the AI's tools: `sim_nonl
 
 **In CalculiX**: `*CONTACT PAIR, TYPE=NODE TO SURFACE` with `*SURFACE BEHAVIOR, PRESSURE-OVERCLOSURE=LINEAR`, its stiffness 5 times Young's
 modulus over the size of the elements that touch; `*FRICTION` with a tenth of that before it slides. The finer side's nodes are kept out of the other side's
-faces, never those of a rigid body. The faces of bodies that touch are kept apart (not shared, as in the other studies), so they can open.
+faces, never those of a rigid body, and a second line looks at the same contact the other way round. The faces of bodies that touch are kept apart (not shared, as in the other studies), so they can open.
 
 Proof, `Fission180Tests/headless/sim_quasi_check.py`:
 
 | Case | Formula | Fission 180 | Off |
 |---|---|---|---|
-| Block dragged under 1000 N, friction 0.3: the drag | 300 N | 300.25 N | +0.08 % |
+| Block dragged under 1000 N, friction 0.3: the drag | 300 N | 300.49 N | +0.16 % |
 | ... what the floor carries | 1000 N | 1000 N | 0.00 % |
 | Rigid block dragged under 2000 N, friction 0.2: the drag | 400 N | 400 N | 0.00 % |
-| Rigid pin bends a post by 2 mm: the force | 3 E I d / L^3 = 87.79 N | 88.76 N | +1.10 % |
+| Rigid pin bends a post by 2 mm: the force | 3 E I d / L^3 = 87.79 N | 88.51 N | +0.82 % |
 | Bar turned by 90 degrees: where its end is | -40, 40 mm | -40, 40 mm | 0.00 % |
+| Two halves (steel, aluminium) pressed together by 0.02 mm: the force | 5124.6 N | 5178.1 N | +1.04 % |
+| ... contact pressure, on both | 51.25 MPa | 51.97 MPa | +1.42 % |
 | Two halves glued, bent by 1 mm: the force | 62.5 N | 63.23 N | +1.16 % |
 | Snap hook pushed in: the largest force | beam formula, `fusion-event.md` part 7 | **open**: its check is being written | |
 | Ring pressed on a shaft: pressure and push-in force | Lame, friction | **open**: its check is being written | |
 
 Through the AI's tools: `sim_quasi_ai_check.py`.
 
-**Open: pulling a part back out** (2026-12-23). A rigid pin that bent a post and went back was followed on one mesh
-(`sim_quasi_check.py`) and not on another of the same size: the contact was lost while solving, and the solver settled into a false
-balance with one mesh element squashed to 1 % of its volume. Moments from the first one on where an element has less than half
-its volume are now left out, and the result says so (`simulation_nonlinear_core.volumes_left`).
+**A false balance is left out**: before contacts were looked at from both sides, a pin going back was lost by the solver, which then
+settled with one mesh element squashed to 1 % of its volume (150 000 MPa in a post that was let go). Moments from the first one on
+where an element has less than half its volume are no results: they are left out and the result says so
+(`simulation_nonlinear_core.volumes_left`).
 
 **Known gaps**: no speeds, no mass (Event Simulation); no Remote constraints and loads, Point Masses, Rigid Body and Bolt Connectors (refused, with what to do instead);
 nothing cracks or wears; a hook that catches on a sharp edge can stop the solve, which then keeps what it reached.

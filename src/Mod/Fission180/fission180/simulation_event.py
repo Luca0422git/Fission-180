@@ -159,6 +159,7 @@ class Event(moving.Moving):
         )
 
     def write(self, path, plain, materials, faces, gravity, extra):
+        self.pushed = self.pushed or any(rows for _label, _value, rows in faces)
         self.plan = self._made()
         self._damp()
         self.shown = self.times(self.count)
@@ -413,7 +414,7 @@ def _drop(study, height, floor, falling, before, old):
     rigid = [doc.getObject(n) for n in moving.rigid_names(study)]
     if floor not in rigid:
         moving.set_rigid(study, [b for b in rigid if b is not None] + [floor])
-    hold = sim.add_item(study, "constraint", "fixed", [(floor, "")], {})
+    hold = sim.add_item(study, "constraint", "fixed", [(floor, _under(floor, down))], {})
     fall = sim.add_item(
         study,
         "load",
@@ -431,6 +432,13 @@ def _drop(study, height, floor, falling, before, old):
     }
     sim._save(study, sim.STUDY_PROP, data)
     return floor
+
+
+def _under(floor, down):
+    """The name of a floor's face to hold: the one furthest down (a rigid body is held as a whole)."""
+    faces = bodies.global_shape(floor).Faces
+    far = [sum(f.CenterOfMass[k] * down[k] for k in range(3)) for f in faces]
+    return "Face%d" % (1 + far.index(max(far)))
 
 
 def _turned(down):

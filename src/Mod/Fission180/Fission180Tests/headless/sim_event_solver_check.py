@@ -174,6 +174,13 @@ def middle(block, values):
     return (block.share[:, None] * rows).sum(axis=0) / block.share.sum()
 
 
+def lets_go(rows, level):
+    """When [(time, force)] falls under a level for good (between two moments: on the straight line)."""
+    k = max(i for i, (_t, f) in enumerate(rows) if f > level)
+    (a, fa), (b, fb) = rows[k], rows[k + 1]
+    return a + (b - a) * (fa - level) / (fa - fb)
+
+
 def lost(name, done, tolerance):
     share, at = event.losing(done["energies"])
     check("%s: energy lost, %%" % name, 0.0, 100 * share, tolerance, whole=100)
@@ -214,7 +221,8 @@ def _wall(folder, way):
     bar = Block((10.0, 10.0, length), (2, 2, 20))
     wall = Block((20.0, 20.0, 5.0), (2, 2, 1), (-5.0, -5.0, -5.0), first=len(bar.points) + 1)
     model = bar.cards("A") + wall.cards("B")
-    model += ["*SURFACE,NAME=LOW,TYPE=NODE"] + ["%d" % n for n in bar.ids(2, 0.0)]
+    # (its faces, never just its nodes: the solver would not know their area)
+    model += ["*SURFACE,NAME=LOW,TYPE=ELEMENT"] + ["%d,S%d" % row for row in bar.faces(2, 0.0)]
     model += ["*SURFACE,NAME=TOP,TYPE=ELEMENT"] + ["%d,S%d" % row for row in wall.faces(2, 0.0)]
     model += ["*SURFACE INTERACTION,NAME=TOUCH", "*SURFACE BEHAVIOR,PRESSURE-OVERCLOSURE=LINEAR"]
     model += ["%.13g,0.001" % (5 * E / 5.0)]
@@ -226,8 +234,8 @@ def _wall(folder, way):
     name, full = "Bar at a wall, %s" % way, RHO * 1e-12 * C * speed
     level = [abs(f[2]) / 100.0 for t, f in done["forces"] if 0.2 * there < t < 0.8 * there]
     check("%s: pressure rho c v, MPa" % name, full, sum(level) / len(level), 1.5)
-    on = [t for t, f in done["forces"] if abs(f[2]) / 100.0 > 0.5 * full]
-    check("%s: contact time 2 L / c, us" % name, there * 1e6, (on[-1] - on[0]) * 1e6, 4)
+    off = lets_go([(t, abs(f[2])) for t, f in done["forces"]], 50.0 * full)
+    check("%s: contact time 2 L / c, us" % name, there * 1e6, off * 1e6, 4)
     check("%s: speed away, mm/s" % name, speed, middle(bar, done["fields"]["VELO"][-1][1])[2], 4)
     lost(name, done, 3)
 

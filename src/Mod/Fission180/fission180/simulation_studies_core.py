@@ -285,8 +285,8 @@ def uses_loads(kind, opts):
 
 def needs_holding(kind, opts):
     """Whether a model that can still move cannot be solved (a free part vibrates too, but it
-    cannot carry loads; in a thermal study nothing moves)."""
-    if kind in ("thermal", MOLDING):
+    cannot carry loads; in a thermal study nothing moves; in an event free parts fly)."""
+    if kind in ("thermal", motion.EVENT, MOLDING):
         return False
     return kind != "modal" or bool(opts.get("preload") or opts.get("shake"))
 
