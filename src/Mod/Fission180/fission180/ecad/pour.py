@@ -428,7 +428,9 @@ class _Job:
         us = [x * c - y * s for x, y in corners]  # (counter-clockwise on the screen, y down)
         vs = [x * s + y * c for x, y in corners]
         step, half = line + gap, _half(zone)
-        first_u, first_v = min(us) + half - line, min(vs) + half - line
+        # the pattern begins at the board's (0, 0), whatever the zone: those of two zones or layers fit together
+        shift = zone.min_width // 2
+        first_u, first_v = ((min(one) - shift) // step * step + shift for one in (us, vs))
         inner = [geom.area(polygon) for polygon in poly.offset(made, -line, self.error, outside=False)]
         if not inner:
             return made

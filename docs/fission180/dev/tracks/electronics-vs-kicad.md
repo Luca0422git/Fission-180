@@ -56,7 +56,6 @@ What is not the same:
 | round texts on copper | a free rectangle, as wide as its letters | the same, as wide as our letters (up to 0.15 mm more or less) | our own stroke font |
 | a text cut out of copper ("knockout") | pours over it, and its own DRC then reports it | keeps the clearance | a pour may not touch it |
 | a spoke or strip that is only just wide enough | sometimes kept | sometimes left out (below 0.87 of the smallest width) | a few thousandths of a millimetre decide |
-| hatched pours turned by 30 or 45 degrees | the pattern begins somewhere else | begins at the zone's corner | not known where KiCad begins |
 | hatched pours, a via of the net | a ring and spokes | solid copper round it | connects at least as well |
 | hatched pours, very small slits | kept | closed when smaller than the smallest hole | |
 | texts in outline fonts without the shapes in the file | drawn with the font | our stroke letters | we do not read font files |

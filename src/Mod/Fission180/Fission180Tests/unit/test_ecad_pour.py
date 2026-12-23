@@ -311,3 +311,16 @@ def test_neighbouring_pads_of_the_net_are_joined_across_their_gap():
 ])
 def test_odd_zones_do_no_harm(odd):
     pour.fill(board(odd, pad(), pad(3, 3, w=0, h=0), track(1, 1, 9, 2), track(2, 2, 2, 2, w=0)))
+
+
+@pytest.mark.parametrize("turn", [0, 30, 45])
+def test_a_hatch_begins_at_the_boards_origin(turn):
+    """As KiCad's: whole holes begin half the smallest width after a multiple of line + gap, seen in the pattern's direction."""
+    grid = zone(ring=square(0.7, 1.9, 13.1, 12.3), fill="hatch", hatch={"thickness": nm(0.5), "gap": nm(1), "orientation": turn})
+    (piece,) = filled(grid).board.zones[0].filled["F.Cu"]
+    c, s = math.cos(math.radians(turn)), math.sin(math.radians(turn))
+    whole = [ring for ring in piece[1:] if len(ring) == 4 and abs(poly.area([[ring]]) / 1e12 - 1) < 0.001]
+    assert len(whole) > 15
+    for ring in whole:
+        for first in (min(x * c - y * s for x, y in ring), min(x * s + y * c for x, y in ring)):
+            assert (first - nm(0.125) + 5) % nm(1.5) < 10
