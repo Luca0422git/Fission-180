@@ -199,8 +199,7 @@ def _other_tops(design, files, name, kicad, report):
         if text is not None:
             kept[file] = text
             waiting += [sch.file_key(file, one) for one in re.findall(r'"Sheet ?file"\s+"((?:[^"\\]|\\.)*)"', text)]
-    if kept:
-        kicad["files"] = kept
+    kicad.setdefault("files", {}).update(kept)
     if others:
         report.notes.append(
             "The project has %d top sheets. %s.kicad_sch is shown here; %s stay as they are and are saved with the project."
@@ -237,6 +236,7 @@ def _local(uri):
 
 def _open_libraries(design, files, kicad, report):
     tables, local = kicad.setdefault("tables", {}), kicad.setdefault("local", {})
+    asides = kicad.setdefault("asides", {})  # {place: library name} of what lies in the folder and is not loaded
     elsewhere, large = [], []
     for kind, (table, _tag) in _TABLES.items():
         text = files.get(table)
@@ -258,11 +258,13 @@ def _open_libraries(design, files, kicad, report):
                 continue
             if row["type"].lower() != "kicad":
                 report.notes.append('The library "%s" is of the kind %s, which is not read here.' % (row["name"], row["type"]))
+                asides[place] = row["name"]
                 continue
             read = _open_symbols if kind == "symbols" else _open_footprints
             try:
-                read(design, files, row["name"], place, local[kind], large)
+                read(design, files, row["name"], place, local[kind], large, report, asides)
             except ValueError as problem:
+                asides[place] = row["name"]
                 report.notes.append('The library "%s" cannot be read: %s' % (row["name"], problem))
     if large:
         report.notes.append("Not loaded, because large: %s. The board has its own copy of every footprint it uses." % ", ".join(large))
@@ -276,7 +278,7 @@ def _open_libraries(design, files, kicad, report):
     kicad["elsewhere"] = sorted(name for name in used - known if name)
 
 
-def _open_symbols(design, files, name, place, local, _large):
+def _open_symbols(design, files, name, place, local, _large, _report, _asides):
     text = files.get(place)
     if text is None:
         raise KiCadFileError("%s is missing" % place)
@@ -285,7 +287,7 @@ def _open_symbols(design, files, name, place, local, _large):
     design.library.symbols += library.symbols
 
 
-def _open_footprints(design, files, name, place, local, large):
+def _open_footprints(design, files, name, place, local, large, report, asides):
     from . import mod
 
     folder = files.folder / place
@@ -294,11 +296,17 @@ def _open_footprints(design, files, name, place, local, large):
     found = sorted(one for one in folder.iterdir() if one.suffix == ".kicad_mod" and one.is_file())
     if sum(one.stat().st_size for one in found) > MOST_LIBRARY:
         large.append(name)
+        asides[place] = name
         return
     made = []
     for one in found:
         file = "%s/%s" % (place, one.name)
-        footprint = _named(mod.read, files.get(file), file)
+        try:
+            footprint = _named(mod.read, files.get(file), file)
+        except ValueError as problem:
+            report.notes.append("One footprint is left out: %s" % problem)
+            asides[file] = name
+            continue
         footprint.name, footprint.library = one.stem, name
         made.append(footprint)
     design.library.footprints += made
@@ -392,9 +400,10 @@ def _renamed_sheets(schematic, name, report):
     return schematic
 
 
-def save_project(design, folder, name="", version=0):
+def save_project(design, folder, name="", version=0, look=False):
     """Writes the design as a KiCad project into `folder` (made when it is not there); its Report. `version`:
-    pieces.KICAD_9 for KiCad 9's notation whatever that costs (see sch.write)."""
+    pieces.KICAD_9 for KiCad 9's notation whatever that costs (see sch.write). `look`: writes nothing; the Report's files
+    are those that are there already and would be replaced (to ask the person first)."""
     folder = Path(folder)
     report = Report(folder=str(folder))
     name = report.name = safe_name(posixpath.basename(sch.clean(name or design.schematic.project or design.name)))
@@ -413,7 +422,10 @@ def save_project(design, folder, name="", version=0):
         texts[name + ".kicad_dru"] = design.rules.custom
     _library_texts(design, kicad, version, texts, report)
     _missing_models(design, folder, report)
-    report.files = _write_all(folder, texts)
+    for place, library in sorted((kicad.get("asides") or {}).items()):
+        if not (folder / place).exists():
+            report.notes.append('%s (library "%s") was not loaded, so it is not in this folder: copy it from the old one.' % (place, library))
+    report.files = _write_all(folder, texts, look)
     return report
 
 
@@ -440,7 +452,9 @@ def _missing_models(design, folder, report):
 def _project_text(text, schematic, name):
     """The .kicad_pro file with this project's name and sheets in it."""
     data = json.loads(text)
-    sheets = [[schematic.top.uid, "Root"]]
+    old = data.get("sheets")
+    first = old[0] if isinstance(old, list) and old and isinstance(old[0], list) and len(old[0]) == 2 else ["", "Root"]
+    sheets = [[schematic.top.uid, first[1] if first[0] == schematic.top.uid and first[1] != schematic.project else "Root"]]
     for path, _file, names in sch.paths(schematic)[1:]:
         sheets.append([path.rsplit("/", 1)[1], names.strip("/").rsplit("/", 1)[-1]])
     data["sheets"] = sheets
@@ -512,9 +526,11 @@ def _longer_table(text, tag, rows):
 
 
 # ------------------------------------------------------------------------------------------------- writing files
-def _write_all(folder, texts):
-    """Writes the texts, each whole or not at all; the names of those that are new or different."""
-    folder.mkdir(parents=True, exist_ok=True)
+def _write_all(folder, texts, look=False):
+    """Writes the texts, each whole or not at all; the names of those that are new or different. `look`: writes nothing,
+    the names of the files that would be replaced."""
+    if not look:
+        folder.mkdir(parents=True, exist_ok=True)
     top = folder.resolve()
     goals = {}
     for name, text in sorted(texts.items()):
@@ -529,6 +545,10 @@ def _write_all(folder, texts):
                 continue
         except OSError:
             pass
+        if look:
+            if goal.exists():
+                written.append(goal.relative_to(top).as_posix())
+            continue
         goal.parent.mkdir(parents=True, exist_ok=True)
         handle, made = tempfile.mkstemp(prefix=".fission180-", dir=goal.parent)
         try:

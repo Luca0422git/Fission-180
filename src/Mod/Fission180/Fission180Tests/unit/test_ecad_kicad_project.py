@@ -164,12 +164,39 @@ def test_what_is_no_project(folder, tmp_path):
         project.open_project(folder)
 
 
-def test_a_damaged_library_does_not_stop_the_project(folder):
+def test_a_damaged_library_does_not_stop_the_project(folder, tmp_path):
     (folder / "lib/own.kicad_sym").write_text("(kicad_symbol_lib")
     design, report = project.open_project(folder)
     assert design.library.symbols == [] and '"Own" cannot be read' in report.text()
+    assert "lib/own.kicad_sym" in project.save_project(design, tmp_path / "new").text()
+    project.save_project(design, folder)
+    assert (folder / "lib/own.kicad_sym").read_text() == "(kicad_symbol_lib"  # (left as it is)
     (folder / "sym-lib-table").write_text("(((")
     assert "sym-lib-table cannot be read" in project.open_project(folder)[1].text()
+
+
+def test_one_damaged_footprint_leaves_the_others(folder, tmp_path):
+    (folder / "own.pretty").mkdir()
+    (folder / "own.pretty/good.kicad_mod").write_text('(footprint "good" (version 20241229) (generator "x") (layer "F.Cu"))')
+    (folder / "own.pretty/bad.kicad_mod").write_text('(footprint "bad"))')
+    (folder / "fp-lib-table").write_text('(fp_lib_table (lib (name "Own")(type "KiCad")(uri "$(KIPRJMOD)/own.pretty")(options "")(descr "")))')
+    design, report = project.open_project(folder)
+    assert [one.id for one in design.library.footprints] == ["Own:good"] and "bad.kicad_mod" in report.text()
+    assert "own.pretty/bad.kicad_mod" in project.save_project(design, tmp_path / "new").text()
+
+
+def test_what_a_save_would_replace(folder, tmp_path):
+    design, _report = project.open_project(folder)
+    assert project.save_project(design, tmp_path / "new", look=True).files == [] and not (tmp_path / "new").exists()
+    project.save_project(design, tmp_path / "new")
+    (tmp_path / "new/sym-lib-table").write_text("of somebody else")
+    assert project.save_project(design, tmp_path / "new", look=True).files == ["sym-lib-table"]
+    assert (tmp_path / "new/sym-lib-table").read_text() == "of somebody else"
+
+
+def test_a_sheet_named_from_the_projects_folder():
+    assert sch.file_key("sub/a.kicad_sch", "${KIPRJMOD}/b.kicad_sch") == "b.kicad_sch"
+    assert sch.file_key("sub/a.kicad_sch", "b.kicad_sch") == "sub/b.kicad_sch"
 
 
 def test_a_folder_of_schematics_without_a_project(tmp_path):
