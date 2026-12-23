@@ -1122,3 +1122,9 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   from far away cuts off the nearest corner (2026-12-23, Render: found by looking at the picture, no test saw it).
 - **CalculiX leaves out every buckling factor below 1 without a word**, exactly the dangerous ones (2026-12-23). Fission 180
   solves in two steps for that reason (`dev/tracks/e.md` on track E). A solver's silence is not a "fine": test the case that must fail.
+- **Two exact volumes of one solid can differ by some billionths** when its faces were trimmed anew (2026-12-23). "Did this
+  step take anything away" needs FreeCAD's own `Volume` of both, which is the same to the last digit: `shape_checks.grown`.
+- **A changed function whose callers sit under a silent `except` fails without a word**: search the whole module and the
+  tests for its name, not only the files you had in mind (`form_lines._normals`, 2026-12-23: Extrude went to the bottom).
+- **Faces keep their geometry through a boolean, not their identity**: `body.Shape` is a copy, so `isSame` says no. Know
+  a face by its numbers (`face_facts.print_of`), and leave tolerances out: a boolean widens those far from the cut.
