@@ -847,6 +847,9 @@ class BoardEditor(EditorPage):
                    Row("Shape", "choice", shape, lambda v: again(shape=v), [("rectangle", "Rectangle"), ("circle", "Circle"), ("polygon", "Polygon")])]
             if shape == "rectangle":
                 out.append(Row("Corner radius", "length", how["radius"], lambda v: how.update(radius=v), hint="0: sharp corners"))
+            linked = self.commands.get("outline_linked") if self.design.link.outline else None
+            if linked:
+                return out + [Row("Follows a sketch", "info", self.design.link.options.get("sketch_label") or "yes"), Row("Break Link...", "button", None, linked)]
             call = self.commands.get("outline_from_sketch")
             return out + ([Row("From a Sketch...", "button", None, call)] if call and not cutout else [])
 

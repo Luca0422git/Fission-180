@@ -463,6 +463,54 @@ class Board(unittest.TestCase):
         self.canvas.key("Esc")
         self.assertEqual(self.page.net, "")
 
+    def through(self, window):
+        """Waits for the autorouter's thread itself, then looks once (as the window's timer does)."""
+        window.work.join(60)
+        self.assertFalse(window.work.is_alive())
+        window._look()
+
+    def autorouter(self, **how):
+        from fission180.ecad import autoroute
+
+        if not hasattr(autoroute, "propose"):
+            self.skipTest("the autorouter with propose() is not here yet")
+        window = dialogs.AutorouterWindow(self.page, **how)
+        self.addCleanup(window.deleteLater)
+        return window
+
+    def test_the_autorouter(self):
+        window = self.autorouter()
+        count = self.page.open_count
+        self.assertEqual(count, 3)
+        window._take()
+        self.assertFalse(window.which.isEnabled())
+        self.through(window)
+        self.assertEqual(self.page.open_count, 0)
+        self.assertEqual(self.hold.names, ["Autorouter"])
+        self.assertTrue(self.hold.now.board.tracks)
+        self.assertEqual([n.text for n in drc.check(self.hold.now).notes if n.severity == "error"], [])
+
+    def test_the_autorouter_one_net_one_layer(self):
+        window = self.autorouter(nets=["LED"])
+        window.layers["B.Cu"].setChecked(False)
+        window._take()
+        self.through(window)
+        self.assertEqual({(one.net, one.layer) for one in self.hold.now.board.tracks}, {("LED", "F.Cu")})
+        self.assertEqual(self.page.open_count, 2)
+
+    def test_the_autorouter_cancelled(self):
+        window = self.autorouter()
+        for box in window.layers.values():
+            box.setChecked(False)
+        window._take()
+        self.assertEqual(window.wrong.text(), "Choose a layer.")
+        window.layers["F.Cu"].setChecked(True)
+        window._take()
+        window.reject()
+        self.through(window)
+        self.assertEqual(self.hold.names, [])
+        self.assertEqual(self.hold.now.board.tracks, [])
+
 
 if __name__ == "__main__":
     unittest.main()
