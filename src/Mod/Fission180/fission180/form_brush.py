@@ -179,7 +179,7 @@ class Clay:
         if wide <= size / 2 * (1 + 1e-6):
             return ""
         return ("The faces here are %s mm wide, too coarse for a %s mm brush: make it %s mm or larger, or "
-                "refine the faces here." % (_mm(wide), _mm(size), _mm(_up(2 * wide))))  # fmt: skip
+                "press Refine Here." % (_mm(wide), _mm(size), _mm(_up(2 * wide))))  # fmt: skip
 
     # ---------------------------------------------------------------- how the surface follows
     def follow(self, move):
@@ -414,7 +414,7 @@ class Stroke:
         goes = float((part[row] * val * alone[col, 0]).sum())
         if goes < 0.2:
             raise fc.FormError("What is under the brush is frozen. UnFreeze it first." if clay.stay.any() else
-                               "The clay cannot follow here: take a larger brush, or refine the faces.")  # fmt: skip
+                               "The clay cannot follow here: take a larger brush, or press Refine Here.")  # fmt: skip
         self.moves = []
         for k in range(3):
             wish = share[:, None] * np.eye(3)[k]

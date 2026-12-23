@@ -105,6 +105,9 @@ class quiet:
 _settling = set()  # documents whose recompute is Fission 180's own (already quiet and settled)
 
 
+NOTHING_BEFORE = "There is no solid before it to build on."
+
+
 def recompute(doc):
     """doc.recompute() the Fusion way: quiet, then settle() (failed steps add nothing,
     steps whose base changed keep their edges)."""
@@ -1316,7 +1319,7 @@ def _no_solid_before(obj):
         if before is None or before.Shape.Solids:
             return ""
         if before.Shape.isNull() or not before.Shape.Faces:
-            return "There is no solid before it to build on." if not before.isValid() else ""
+            return NOTHING_BEFORE if not before.isValid() else ""
         return ("%s is no solid now but a surface body, so this step has nothing to work on. Put %s right and "
                 "this step is there again." % ((shown_label(before),) * 2))  # fmt: skip
     except Exception:
@@ -1333,6 +1336,8 @@ def _friendly_words(obj, text):
     low = text.lower()
     profile = getattr(obj, "Profile", None) if "Profile" in obj.PropertiesList else 0
     if profile is None or (isinstance(profile, tuple) and not profile):
+        if obj.TypeId == "PartDesign::Hole":
+            return "The sketch with its places is gone (deleted?). Edit it and click its places again."
         return "Its profile is gone (deleted?). Edit it and pick a new profile."
     if pattern.is_pattern(obj):
         said = pattern_sizes.failure(obj, text)
@@ -1344,6 +1349,20 @@ def _friendly_words(obj, text):
         return (
             "A sketch profile it was made from is gone: a curve around it was deleted or "
             "changed. Edit it and pick the profile again, or put the curve back."
+        )
+    if "total length of zero" in low or "depth of zero" in low or "length too small" in low:
+        return "Its distance is 0, so there is nothing to make. Edit it and give a distance."
+    if "axis intersects the sketch" in low:
+        return (
+            "Its profile lies on both sides of the axis, so the turned shape would run through itself. Move "
+            "the profile to one side of the axis, or edit the step and pick another axis."
+        )
+    if "path must not be a null" in low:
+        return "Its path is empty: the line it followed was deleted. Draw it again, or edit it and pick another path."
+    if "sufficient separation" in low:
+        return (
+            "Two of its profiles lie in the same place, so there is nothing between them. Move one of the "
+            "sketches away (Redefine Sketch Plane, or its plane's distance)."
         )
     if "wire is not closed" in low:
         # (an extrude of a whole sketch that now has an open curve: a line, a projected edge)
@@ -1369,7 +1388,7 @@ def _friendly_words(obj, text):
             "Its %s follows %s, and there is no parameter of that name any more. Add it again, "
             "or give a number." % ({"Length": "Distance"}.get(bound.group(1), bound.group(1)), gone.group(1))
         )
-    if "edge link" in low or "face link" in low or "missing element" in low:
+    if "edge link" in low or "face link" in low or "face reference" in low or "missing element" in low:
         lost = _lost_picks(obj)
         if lost:
             return lost
@@ -1389,7 +1408,7 @@ def _friendly_words(obj, text):
             "Redefine Sketch Plane for a sketch), or undo that change."
         )
     if "base feature's toposhape is invalid" in low or "no base" in low:
-        return "There is no solid before it to build on."
+        return NOTHING_BEFORE
     if "multiple solids" in low:
         return "The result would be separate pieces; a body must stay one solid."
     if not text or text in ("Valid", "Touched", "Error"):
@@ -1397,7 +1416,8 @@ def _friendly_words(obj, text):
             before = obj.Document.getObject(name)
             if before is not None and any(s in before.State for s in ("Invalid", "Error")):
                 return "What it is built on (%s) could not be computed." % shown_label(before)
-        return "This step could not be computed."
+        kind = "%s %s" % (getattr(obj, "TypeId", ""), getattr(obj, "Label", ""))
+        return ("This step could not be computed. " + core.what_to_try(kind)).strip()
     kernel = core.kernel_reason(text, getattr(obj, "TypeId", ""), getattr(obj, "Label", ""))
     if kernel:
         return kernel

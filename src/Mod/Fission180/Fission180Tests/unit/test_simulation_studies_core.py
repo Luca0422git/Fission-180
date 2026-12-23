@@ -223,7 +223,7 @@ class Words(unittest.TestCase):
         }
         said = rules.heat_sentences(done)
         self.assertEqual(said[0], "The temperatures go from 20 °C to 100 °C.")
-        self.assertEqual(said[1], "12.5 W go in and out again, through Air.")
+        self.assertEqual(said[1], "12.5 W go in, and leave again through Air.")
         self.assertIn("68 °F to 212 °F", rules.heat_sentences(done, "°F")[0])
         self.assertEqual(rules.degrees(-0.001), "0 °C")
         self.assertFalse(any("solid" in s for s in said))

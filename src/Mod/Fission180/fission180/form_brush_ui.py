@@ -165,7 +165,7 @@ class SculptPanel(taskui.Panel):
         self.spot = spot
         self.finer.setEnabled(spot is not None)
         self.finer.setToolTip(
-            "Halves the faces where the ring was red. The shape stays." if spot is not None else
+            "Halves the faces where the ring was red. The shape stays, or nearly." if spot is not None else
             "The faces are fine enough for this brush. The ring turns red where they are not.")  # fmt: skip
 
     # -- what the session asks -------------------------------------------------------------------------

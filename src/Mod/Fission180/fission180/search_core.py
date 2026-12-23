@@ -107,12 +107,26 @@ def once(entries):
     for entry in entries:
         if not entry.get("ribbon") and entry.get("name") in in_menus:
             continue
-        key = (" ".join(entry.get("text", "").lower().split()), entry.get("shortcut") or "")
-        if key in seen:
+        words = " ".join(entry.get("text", "").lower().split())
+        # (two of our menus' commands may have one name, a solid's Box and a form's: both stay)
+        key = (words, entry.get("shortcut") or "", entry.get("name") if entry.get("place") else "")
+        if key in seen or key[:2] in seen and not entry.get("place"):
             continue
-        seen.add(key)
+        seen.update((key, key[:2]))
         kept.append(entry)
     return kept
+
+
+def places(entries):
+    """The entries with "where": the place in the menus (SOLID > CREATE), for those whose name another
+    one has too, and "" for the rest: two rows that read alike say which is which."""
+    names = {}
+    for entry in entries:
+        names.setdefault(" ".join(entry.get("text", "").lower().split()), set()).add(entry.get("name"))
+    for entry in entries:
+        same = names[" ".join(entry.get("text", "").lower().split())]
+        entry["where"] = (entry.get("place") or "") if len(same) > 1 else ""
+    return entries
 
 
 # -- which commands a workspace's search lists -----------------------------------------------------
@@ -221,6 +235,7 @@ A_DRAWING = "Works in a drawing: open one, or make one with File > New Drawing."
 A_STUDY = "Works in SIMULATION: choose it in the workspace list, left of the toolbar."
 FINISH_RESULTS = "Works on the study's setup: click Finish Results first."
 DIRECT_EDIT = "Works while a mesh is edited: MESH > Direct Edit first."
+A_FORM = "Works on a form: SOLID > CREATE > Create Form first (or double-click a form in the timeline)."
 GENERIC = "Not available here now: it needs something selected first, or another kind of design."
 # Fission 180's commands that are often greyed, and what they wait for (their IsActive)
 WHY = {
@@ -309,6 +324,8 @@ def why_greyed(name, note="", facts=None):
         return A_DRAWING
     if name.startswith("Fission180_MeshDirect"):
         return DIRECT_EDIT
+    if name.startswith("Fission180_Form"):
+        return A_FORM
     if name.startswith("Fission180_Sim") and not name.startswith("Fission180_SimResults"):
         return FINISH_RESULTS if facts.get("results") else A_STUDY
     return GENERIC

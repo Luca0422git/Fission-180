@@ -165,13 +165,13 @@ The call:
 The answer:
 
 ```text
-The temperatures go from 74.89 °C to 80 °C. 3.39 W go in and out again, through Convection 1.
+The temperatures go from 74.89 °C to 80 °C. 3.39 W go in, and leave again through Convection 1.
 {"study":"Study 1 - Thermal",
 "id":"SimStudy",
 "type":"thermal",
 "solved":true,
 "out_of_date":false,
-"verdict":"The temperatures go from 74.89 °C to 80 °C. 3.39 W go in and out again, through Convection 1.",
+"verdict":"The temperatures go from 74.89 °C to 80 °C. 3.39 W go in, and leave again through Convection 1.",
 "heat":{"into_w":3.3934,"out_w":3.3934,"adds_up":true,"loads":[{"load":"Applied Temperature 1","kind":"applied_temperature","watts":3.3934},{"load":"Convection 1","kind":"convection","watts":-3.3934}]},
 "units":"°C, kW/m2, °C/mm, W",
 "results":{"temperature":{"title":"Temperature","unit":"°C","min":74.894,"min_at":[60,0,10],"max":80,"max_at":[0,0,0]}},

@@ -21,8 +21,8 @@ AT = 1e-5  # mm: "on top", "z=10"
 TOO_THICK = ".sweep: the shape is too thick for a bend of the path. Use a larger round, or a thinner shape."
 THROUGH = (".sweep: the part runs through itself, where the path crosses itself or bends more sharply than the shape is "
            "thick. Use a larger round or a thinner shape, or sweep the path in two pieces and join them.")
-COILS = (".sweep: the turns of the coil touch each other: from one to the next it is %s, and the shape is as high as "
-         "that or higher. Make it a little lower (0.98 of the pitch), or the pitch larger.")
+COILS = (".sweep: the turns of the coil touch each other: each lies %s above the last, and the shape is %s high. Make "
+         "the pitch (the second number of helix) larger than that, or the shape smaller.")
 WORDS = {"solid": "a solid", "flat": "a flat shape", "path": "a path"}
 SIDES = 3000  # of one outline: the kernel's check of a face takes the square of it (6,000: 5 s, and 17 s extruded)
 AT_ONCE = 500  # faces in one calculation in the window's process: about 4 s on a computer
@@ -817,7 +817,7 @@ class Shapes:
         except Exception as exc:
             if "SelfIntersect" not in str(exc):
                 return
-            raise CodeError(COILS % self.told(pitch) if pitch else THROUGH)
+            raise CodeError(COILS % (self.told(pitch), self.told(max(along) - min(along))) if pitch else THROUGH)
 
     def m_offset(self, flat, distance):
         if abs(distance) < 1e-7:
