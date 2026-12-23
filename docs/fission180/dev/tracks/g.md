@@ -1,5 +1,7 @@
 # Track G: a part written as a short program
 
+Checked by a second session afterwards: [g-check.md](g-check.md).
+
 Branch `track/g-code`, 2026-12-23. Nothing of it is in `develop`. Spec: [briefs/track-g.md](../briefs/track-g.md).
 
 **In one line:** SOLID > CREATE > **Code** makes a real solid from a few lines of text, and keeps the text as one step of
@@ -12,7 +14,7 @@ sizes. For everything else a sketch is still easier. Fusion has nothing like it 
 
 1. New design. SOLID > CREATE > **Code** (under Pipe). A block with a hole is there at once, with its program at the right.
 2. In the line that starts with `width`, change `60` to `90`. The part follows when you stop typing.
-3. Delete a bracket somewhere. The line turns red, and the text at the bottom says which line and what is wrong. The last
+3. Delete a bracket somewhere. The line turns red, and the text under the program says which line and what is wrong. The last
    good part stays in view. Ctrl+Z.
 4. **Start from an example...** > **Honeycomb plate**. Below the program are its values: type `14` for `cell`, then Tab. OK.
 5. MODIFY > Fillet, click the outer edge on top of the plate, 1 mm, OK.
@@ -70,8 +72,8 @@ No new library, and no change of FreeCAD's own files.
 - **When you replace the program by quite another part**, a later fillet may lose its edge. It then says so. Where the new part has
   just one edge that looks like the old one, it takes that, as the other commands do, and writes it to the log.
 - **No help while typing** (no list of words that pops up): use Words.
-- Never tried: Windows, a Mac, a real headset. On a headset there is no second program to run in: it runs inside Fission 180 with the same
-  limits (tried here that way), but a shape that crashes the kernel would take the window along there.
+- Never tried: Windows, a Mac, a real headset. On a headset there is no second program to run in: it runs inside Fission 180, for at most
+  20 s and with at most 500 faces in one calculation (tried here that way); a shape that crashes the kernel would take the window along there.
 
 ## Decided without asking
 
@@ -80,7 +82,7 @@ No new library, and no change of FreeCAD's own files.
   times larger.
 - **Sizes of round things are diameters**, as in Fusion's boxes, not radii.
 - **Shapes stand on the ground plane, centred**: a hole in the middle of a block then needs no numbers.
-- **Limits**: 60 seconds, 5,000 shapes, 3 million small steps, 60,000 characters.
+- **Limits**: 60 seconds, 5,000 shapes, 3 million small steps, 60,000 characters, 3,000 sides in one outline.
 - **Step names are not given to its faces inside FreeCAD.** With them, FreeCAD moved a fillet to another edge without a word when a
   value added holes; without them Fission 180's own search finds the edge again, or says it is gone.
 

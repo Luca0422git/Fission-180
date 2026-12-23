@@ -580,6 +580,19 @@ def another_now(pool, name, rec):
     return any(_same_place(rec, pool.place_rec(kind, i), scale) for i in alike)
 
 
+def surely_another(pool, name, rec):
+    """True when the element called `name` cannot be the one `rec` remembers, whatever its size and place: another kind
+    of surface or curve, one that faces or runs another way, or an edge between other faces."""
+    kind = kind_of(name)
+    if kind not in ("Face", "Edge") or rec.get("k") != kind or "t" not in rec:
+        return False
+    index = int(name[len(kind) :])
+    then, now = ({k: v for k, v in one.items() if k != "r"} for one in (rec, pool.shape_rec(kind, index)))
+    if not _shape_alike(then, now):
+        return True
+    return kind == "Edge" and rec.get("n") is not None and not _neighbours_alike(rec["n"], pool.neighbours(kind, index))
+
+
 def _moved_together(pool, kind, rec, lost_others, alike, scale, taken):
     """The name of the element the remembered one is when it and every other lost one like it
     moved the same way to the new ones (a plate made thicker lifts the mouth and the bottom

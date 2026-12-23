@@ -192,6 +192,17 @@ class Editor(QtWidgets.QPlainTextEdit):
         self.textCursor().insertText(text)
         self.setFocus()
 
+    def event(self, event):
+        try:
+            if event.type() == QtCore.QEvent.ShortcutOverride:
+                redo = event.key() == QtCore.Qt.Key_Y and event.modifiers() == QtCore.Qt.ControlModifier
+                if redo or event.key() == QtCore.Qt.Key_Escape:
+                    event.accept()  # (a real Esc went to the dialog's shortcut first, which cancels it: the typing was lost)
+                    return True
+        except Exception:
+            pass
+        return super().event(event)
+
     def keyPressEvent(self, event):
         try:
             if self._typed(event):
@@ -205,6 +216,9 @@ class Editor(QtWidgets.QPlainTextEdit):
         key = event.key()
         if key == QtCore.Qt.Key_Escape:
             self.left.emit()
+            return True
+        if key == QtCore.Qt.Key_Y and event.modifiers() == QtCore.Qt.ControlModifier:
+            self.redo()  # (Qt knows it on Windows only)
             return True
         cursor = self.textCursor()
         if key in (QtCore.Qt.Key_Tab, QtCore.Qt.Key_Backtab):

@@ -402,13 +402,14 @@ def remember_now(doc):
             _remember_picks(obj)
 
 
-def _wrong(obj, prop, records, only=None, skip=None, strict=False, near=False, again=False):
+def _wrong(obj, prop, records, only=None, skip=None, strict=False, near=False, again=False, gone=False):
     """[(entry, place in it, linked object, name now, name it should be)] of the picks of
     `prop` that are lost, or are another element than the one remembered (`records`), and
     whose own element is found (refind.another_now, find_again). `only`: picks on this object;
     `skip(record)`: left alone; `strict`: only an element that is where it was, or that moved
     with all the others like it; `near`: a lost one also where only one like it is near;
-    `again`: every one is looked for, its name says nothing (expect)."""
+    `again`: every one is looked for, its name says nothing (expect); `gone`: one that is surely
+    another element now, and whose own is nowhere, comes too: as a lost name ("?Face3")."""
     from . import refind as finder
 
     entries = _entries(obj, prop)
@@ -428,8 +429,10 @@ def _wrong(obj, prop, records, only=None, skip=None, strict=False, near=False, a
             if not sub.startswith("?"):
                 taken.setdefault(linked.Name, set()).add(short)
             continue
-        lost = sub.startswith("?") or not curves._exists(linked, short)
-        other = lost or finder.another_now(finder.pool_of(linked.Shape, linked), short, rec)
+        there = curves._exists(linked, short)
+        # (`gone`: a number past the last one is a number that went to another element, as the rest)
+        lost = sub.startswith("?") or not there and not gone
+        other = lost or not there or finder.another_now(finder.pool_of(linked.Shape, linked), short, rec)
         if other or again:
             wrong.append((e, k, linked, short, rec, lost, other))
         else:
@@ -443,6 +446,9 @@ def _wrong(obj, prop, records, only=None, skip=None, strict=False, near=False, a
             used.add(short)
             continue
         if result.name is None or ((strict or (lost and not near)) and not sure):
+            if gone and not lost and (not curves._exists(linked, short) or finder.surely_another(
+                    finder.pool_of(linked.Shape, linked), short, rec)):
+                found.append((e, k, linked, short, "?" + short))
             continue
         finder.tell(obj, linked, short, result)
         used.add(result.name)
@@ -556,7 +562,8 @@ def _renumbered(obj, before, skip=None, below=None, renamed=()):
                 records = _in_order(user, prop, memory) or records
             try:
                 if prop != "ExternalGeometry":
-                    changed = _put_right(user, prop, records, **how) or changed
+                    changed = _put_right(user, prop, records, gone=not off, **how) or changed
+                    _without_it(user, prop, records)
                 elif curves.is_sketch(user):
                     _projected_again(user, obj, _wrong(user, prop, records, **how))
             except Exception as exc:
@@ -565,6 +572,18 @@ def _renumbered(obj, before, skip=None, below=None, renamed=()):
             how["strict"] = strict
             if changed:  # (it is not computed while it is off, so nothing else notes it)
                 _note_again(user, memory)
+
+
+def _without_it(user, prop, records):
+    """A pick on a step without element names is gone (its face went as a value changed): as with a lost name, a sketch
+    stays where it lies and says so, a fillet goes on with the edges that are there. FreeCAD kept the number, which was
+    another face by then: a sketch jumped from the top of a part to its side without a word (2026-12-23)."""
+    if not _lost(_picks(user, prop)):
+        return
+    if prop == "AttachmentSupport":
+        sketch_kept.keep(user)
+    elif prop == "Base":
+        some_picks.go_on_without(user, records)
 
 
 def _note_again(obj, memory):

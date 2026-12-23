@@ -776,7 +776,7 @@ Fission 180's documentation for AI models is searchable: docs_search finds the s
 
 ## Paths
 
-- `line(points, round=0, smooth=False)`: An open path through points (x, y) or (x, y, z). round: radius of its corners
+- `line(points, round=0, smooth=False)`: A path through points (x, y) or (x, y, z). round: radius of its corners. It closes when the last point is the first one
 
 - `arc(through, to)`: Only between the points of line and polygon: an arc from the point before, through one point, to another
 
@@ -794,7 +794,7 @@ Fission 180's documentation for AI models is searchable: docs_search finds the s
 
 - `.revolve(angle=360)` (of a flat): Turned round the z axis like on a lathe. In the flat shape x is the distance from the axis, y the height
 
-- `.sweep(path)` (of a flat): Pushed along a path; it is stood across the start of the path by itself
+- `.sweep(path)` (of a flat): Pushed along a path; it is stood across the start of the path by itself. Its (0, 0) is on the path, its y points up and its x to the right, seen along the path. On a helix x points away from the axis and y along it, so a thread's tip is at +x; keep it lower than the pitch. On a path that starts straight up x and y stay x and y
 
 
 
@@ -878,7 +878,7 @@ Words after each other must all fit ("top round": the round edges on top); a com
 
 
 
-abs, min, max, sum, round, int, float, str, len, list, range, sorted, reversed, enumerate, zip, any, all, sqrt, floor, ceil, sin, cos, tan, asin, acos, atan, atan2, hypot, pi; lists: .append, .extend; dicts: .keys, .values, .items, .get; texts: .upper, .lower, .join, .split.
+abs, min, max, sum, round, int, float, str, len, list, range, sorted, reversed, enumerate, zip, any, all, sqrt, floor, ceil, sin, cos, tan, asin, acos, atan, atan2, hypot, pi; lists: .append, .extend, .insert, .pop, .index; dicts: .keys, .values, .items, .get; texts: .upper, .lower, .join, .split.
 
 
 
@@ -980,6 +980,6 @@ for j in range(rows):
 
 print(len(holes), "holes")
 
-make(part - union(holes))
+make(part - holes)
 
 ```

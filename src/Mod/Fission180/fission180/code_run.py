@@ -17,6 +17,7 @@ Both give a Result. No Qt but the progress window.
 """
 
 import atexit
+import hashlib
 import json
 import os
 import subprocess
@@ -26,8 +27,10 @@ import time
 from . import log
 
 SECONDS = [60.0]  # a program's time (a list: the tests set it)
+INSIDE_S = 20.0  # at most, where the program runs in the window's own process: the window stands still meanwhile
 GRACE_S = 4.0  # longer than that past its time it hangs in one calculation: the program is ended
 STOP_S = 0.6  # asked to stop, it may take this long before it is ended
+FULL = 28  # what the other program ends with when it cannot write its answer
 IDLE_S = 180.0
 HERE = [False]  # (tests: True runs everything in this process)
 STATE = {"started": 0, "outside": 0, "here": 0, "ended": 0, "last_s": 0.0}  # for the tests
@@ -56,11 +59,14 @@ def run_here(text, values=None, seconds=None, stop=None, told=None):
     """The run itself, in this process."""
     from . import code_lang, code_shapes
 
+    inside = not os.environ.get("FISSION180_CODE_JOBS")  # (set in the other program)
     started = time.monotonic()
     walker, shape, error = None, None, None
     try:
-        limits = code_lang.Limits(seconds=SECONDS[0] if seconds is None else seconds)
-        walker = code_lang.Walker(code_lang.parse(text, limits), code_shapes.Shapes(), values, limits, stop, told)
+        seconds = SECONDS[0] if seconds is None else seconds
+        limits = code_lang.Limits(seconds=min(seconds, INSIDE_S) if inside else seconds)
+        shapes = code_shapes.Shapes(inside)
+        walker = code_lang.Walker(code_lang.parse(text, limits), shapes, values, limits, stop, told)
         shape = walker.run()
     except code_lang.CodeError as exc:
         error = {"text": exc.text, "line": exc.line, "calls": list(exc.calls),
@@ -144,11 +150,65 @@ def close():
         pass
 
 
+def busy():
+    """A run that is not over has the other program."""
+    return OUTSIDE.busy is not None and not OUTSIDE.busy.over()
+
+
 def write(path, text):
     """A small file that is whole when it is there."""
     with open(path + ".part", "w", encoding="utf-8") as handle:
         handle.write(text)
     os.replace(path + ".part", path)
+
+
+def mark_of(path):
+    """A mark of a file's whole content."""
+    found = hashlib.sha256()
+    with open(path, "rb") as handle:
+        for block in iter(lambda: handle.read(1 << 20), b""):
+            found.update(block)
+    return found.hexdigest()
+
+
+def number(value):
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and abs(value) < 1e300
+
+
+def param_fits(p):
+    """True when the record of a param (code_lang.Param.record) is whole: from the other program or a design's file."""
+    from .code_lang import PARAM_NAME
+
+    def one(value):
+        kind = {"truth": bool, "text": str}.get(p["kind"])
+        return number(value) if kind is None else isinstance(value, kind)
+
+    try:
+        return bool(
+            isinstance(p["name"], str) and PARAM_NAME.match(p["name"]) and isinstance(p["note"], str)
+            and p["kind"] in ("length", "angle", "number", "truth", "text") and isinstance(p["unit"], str)
+            and one(p["start"]) and all(p[end] is None or number(p[end]) for end in ("low", "high"))
+            and (p["choices"] is None or isinstance(p["choices"], list) and all(one(c) for c in p["choices"])))
+    except (KeyError, TypeError, AttributeError):
+        return False
+
+
+def checked(said):
+    """The other program's answer when every part of it is what it must be; ValueError else."""
+    try:
+        error = said["error"]
+        good = (
+            (error is None and isinstance(said["mark"], str) or isinstance(error["text"], str) and number(
+                error["line"]) and all(number(n) for n in error["calls"]) and isinstance(error["stopped"], bool))
+            and all(param_fits(dict(p, start=p[which])) and number(p["line"]) for p in said["params"]
+                    for which in ("start", "value")) and all(
+                number(line) and isinstance(text, str) for line, text in said["printed"])
+            and isinstance(said["unit"], str) and number(said["seconds"]) and number(said["line"]))
+    except (KeyError, TypeError, ValueError, AttributeError):
+        good = False
+    if not good:
+        raise ValueError("the answer is damaged")
+    return said
 
 
 class Job:
@@ -160,11 +220,13 @@ class Job:
         self.result = None
         self.started = time.monotonic()
         self.asked = None  # when it was asked to stop
+        self.displaced = False  # another run needed the program it ran in: nobody stopped it, it can begin again
         self.number = None
         if HERE[0]:
             self._here()
             return
         if OUTSIDE.busy is not None and not OUTSIDE.busy.over():
+            OUTSIDE.busy.displaced = True
             OUTSIDE.busy.cancel(wait=True)
         if not OUTSIDE.ready():
             self._here()
@@ -206,6 +268,7 @@ class Job:
         if self.result is not None:
             return self.result
         if OUTSIDE.busy is not self:  # (ended with the program it ran in)
+            self.displaced = True
             return self._failed("Stopped.", stopped=True)
         now = time.monotonic()
         answer = OUTSIDE.path("answer-%d.json" % self.number)
@@ -213,6 +276,9 @@ class Job:
             return self._read(answer)
         if OUTSIDE.process.poll() is not None:
             line = self.line()
+            if OUTSIDE.process.poll() == FULL:
+                return self._gone("The part could not be written to the temporary folder (%s): the disk is full."
+                                  % tempfile.gettempdir(), 0)
             log("code: the command-line program ended in the middle of a run (line %d)" % line)
             return self._gone("The geometry kernel crashed on this line. Change its values a little, or build the shape "
                               "another way.", line)
@@ -228,16 +294,19 @@ class Job:
 
         try:
             with open(answer, "r", encoding="utf-8") as handle:
-                said = json.load(handle)
+                said = checked(json.load(handle))
             shape = None
-            if said.get("error") is None:
+            if said["error"] is None:
+                path = OUTSIDE.path("result-%d.bin" % self.number)
+                if said["mark"] != mark_of(path):  # (a full disk: half a file can be read as another shape, or crash)
+                    raise ValueError("its file is not whole; is the disk full?")
                 shape = Part.Shape()
-                shape.importBinary(OUTSIDE.path("result-%d.bin" % self.number))
+                shape.importBinary(path)
                 if not shape.Solids:
                     raise ValueError("no solid came back")
                 if len(shape.Solids) == 1:
                     shape = shape.Solids[0]
-            self.result = Result(shape, said.get("error"), said["params"], said["printed"], said["unit"],
+            self.result = Result(shape, said["error"], said["params"], said["printed"], said["unit"],
                                  said["seconds"], said["line"])
         except Exception as exc:
             log("code: the answer could not be read (%s)" % exc)
