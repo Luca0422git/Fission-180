@@ -598,7 +598,14 @@ def _leaves(ring, x, y, ux, uy, half):
 # ------------------------------------------------------------------------------------------- what others call
 def compute(design, zones=None, progress=None, cancel=None):
     """({(zone uid, layer): polygons}, notes) for the zones (None: all) and those that must make room for them; the design
-    is not changed. The points of a footprint's zone are in the footprint's frame, as in the model. Raises Stopped when cancel() says so."""
+    is not changed. The points of a footprint's zone are in the footprint's frame, as in the model. Raises Stopped when
+    cancel() says so."""
+    job, steps = _run(design, zones, progress, cancel)
+    return {(one.uid, layer): job.placed(one, job.filled.get((one.uid, layer), []), True) for one, layer in steps}, job.notes
+
+
+def _run(design, zones, progress, cancel):
+    """The _Job with everything poured, and the [(zone, layer)] that were."""
     job = _Job(design, progress, cancel)
     copper = job.board.copper
     order = sorted(job.zones, key=rank, reverse=True)
@@ -643,7 +650,7 @@ def compute(design, zones=None, progress=None, cancel=None):
     for one, layer in steps:
         if not job.filled.get((one.uid, layer)):
             job.notes.append("%s has no room for copper on %s." % (_name(one), layer))
-    return {(one.uid, layer): job.placed(one, job.filled.get((one.uid, layer), []), True) for one, layer in steps}, job.notes
+    return job, steps
 
 
 def _name(zone):
@@ -664,17 +671,18 @@ def fill(design, zones=None, progress=None, cancel=None):
     if zones is not None and not isinstance(zones, (list, tuple, set)):
         zones = [zones]
     try:
-        made, notes = compute(design, zones, progress, cancel)
+        job, steps = _run(design, zones, progress, cancel)
     except Stopped:
         return Report(stopped=True)
-    board = design.board
-    by_uid = {one.uid: one for one in board.zones}
-    for part in board.footprints:
-        by_uid.update((one.uid, one) for one in part.zones)
     done = {}
-    for (uid, layer), polygons in made.items():
-        done.setdefault(uid, {})[layer] = polygons
-    for uid, layers in done.items():
-        by_uid[uid].filled = layers
-        by_uid[uid].fresh = True
-    return Report(notes, list(done))
+    for zone, layer in steps:
+        done.setdefault(zone.uid, (zone, {}))[1][layer] = job.filled.get((zone.uid, layer), [])
+    held = {net: job.held(net) for net in {zone.net for zone, _ in done.values() if zone.net and zone.islands != "remove"}}
+    for zone, layers in done.values():
+        zone.filled = {layer: job.placed(zone, polygons, True) for layer, polygons in layers.items()}
+        # the pieces that were left though they hang on no pad
+        marks = {layer: [n for n in range(len(polygons)) if (zone.uid, layer, n) not in held.get(zone.net, ())]
+                 for layer, polygons in layers.items()} if zone.net in held else {}
+        zone.island_marks = {layer: numbers for layer, numbers in marks.items() if numbers}
+        zone.fresh = True
+    return Report(job.notes, list(done))
