@@ -471,6 +471,7 @@ _COUNTED = {
     "pours on no copper layer": (_LOST, "pour on no copper layer", "pours on no copper layer"),
     "pours without an area": (_LOST, "pour without an area", "pours without an area"),
     "signal lines on no copper layer": (_LOST, "signal line on no copper layer", "signal lines on no copper layer"),
+    "edges twice": ("%s of the board's edge drawn twice in the same place: kept once.", "line is", "lines are"),
     "thin pads": ("%s thinner than the line of the pour round it: joined to it whole, without spokes.", "pad is", "pads are"),
     "tracks without a width": (_LOST, "track without a width", "tracks without a width"),
 }  # fmt: skip

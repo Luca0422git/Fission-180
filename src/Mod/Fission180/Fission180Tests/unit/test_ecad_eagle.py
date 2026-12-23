@@ -217,14 +217,17 @@ def test_a_wire_on_the_middle_of_another_one(tmp_path):
 
 
 def test_a_bus_and_a_net_that_end_on_one_place(tmp_path):
-    parts = part("R1") + part("R2")
-    bus = '<bus name="D[0..1]"><segment><wire x1="0" y1="0" x2="20.32" y2="0" width="0.7" layer="92"/></segment></bus>'
-    page = sheet(put("R1", 5.08, 5.08) + put("R2", 25.4, 5.08), busses=bus, nets=net("D0", pin("R1", 1) + wire(0, 5.08, 0, 0) + wire(0, 0, 0, -5.08) + '<junction x="0" y="0"/>')
-                 + net("D1", pin("R2", 1) + wire(20.32, 5.08, 20.32, -5.08) + '<junction x="20.32" y="0"/>'))
+    parts = part("R1") + part("R2") + part("R3")
+    bus = '<bus name="D[0..2]"><segment><wire x1="0" y1="0" x2="20.32" y2="0" width="0.7" layer="92"/></segment></bus>'
+    page = sheet(put("R1", 5.08, 5.08) + put("R2", 25.4, 5.08) + put("R3", 15.24, 10.16), busses=bus, nets=net("D0", pin("R1", 1) + wire(0, 5.08, 0, 0) + wire(0, 0, 0, -5.08) + '<junction x="0" y="0"/>')
+                 + net("D1", pin("R2", 1) + wire(20.32, 5.08, 20.32, -5.08) + '<junction x="20.32" y="0"/>')
+                 + net("D2", pin("R3", 1) + wire(10.16, 10.16, 10.16, 0) + '<junction x="10.16" y="0"/>'))
     design, _report = eagle.read_design(saved(tmp_path, "a.sch", schematic(parts, page)))
     nets = pads(design)[0]
-    assert (nets["D0"], nets["D1"]) == (["R1.1"], ["R2.1"]) and not design.schematic.top.junctions
-    assert len(design.schematic.top.wires) == 5  # (R2's line is cut at the bus)
+    assert (nets["D0"], nets["D1"], nets["D2"]) == (["R1.1"], ["R2.1"], ["R3.1"]) and not design.schematic.top.junctions
+    wires = design.schematic.top.wires
+    assert len(wires) == 7  # (R2's line is cut at the bus, the bus at R3's line)
+    assert [round(math.dist(*wire.points) / 1e4) for wire in wires if wire.bus] == [1016, 1016]
 
 
 def test_two_sheets_a_bus_and_gates(tmp_path):
@@ -350,6 +353,12 @@ def test_a_pad_thinner_than_the_line_of_its_pour(tmp_path, line, joined):
     pads = {pad.number: pad.zone_connect for pad in design.board.footprints[0].pads}
     assert pads == {"1": joined, "2": -1}
     assert any("joined to it whole" in one for one in report.notes) == (joined == 2)
+
+
+def test_an_edge_that_is_drawn_twice(tmp_path):
+    again = '<wire x1="30" y1="20" x2="30" y2="0" width="0.1" layer="20"/>'
+    design, report = eagle.read_design(None, saved(tmp_path, "a.brd", board("", "", EDGE + again)))
+    assert len(design.board.graphics) == 4 and any("drawn twice" in one for one in report.notes)
 
 
 def test_blind_vias_and_inner_layers(tmp_path):

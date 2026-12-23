@@ -61,6 +61,7 @@ class Source:
         for plain_part in node.all("plain"):
             for one in plain_part:
                 self._plain(one)
+        self._edge_once()
         self._thin_pads()
         out.layers = self.layers.made()
         self._stack()
@@ -177,6 +178,27 @@ class Source:
             one = made.copy(fresh=True)
             one.outline = [polygon]
             self.out.zones.append(one)
+
+    def _edge_once(self):
+        """Lines of the board's edge that are drawn twice in one place (often once in a part's package too) are kept once: an
+        edge whose ends meet more than one other is no closed one."""
+        def key(one, matrix=(1, 0, 0, 1, 0, 0)):
+            spots = [place.apply(matrix, *spot) for spot in one.points]
+            return one.kind, tuple(sorted((round(x / 2000), round(y / 2000)) for x, y in spots))
+
+        seen, kept = set(), []
+        for part in self.out.footprints:
+            matrix = place.footprint_matrix(part)
+            seen |= {key(one, matrix) for one in part.graphics if one.layer == "Edge.Cuts" and one.kind in ("line", "arc")}
+        for one in self.out.graphics:
+            if one.layer == "Edge.Cuts" and one.kind in ("line", "arc"):
+                this = key(one)
+                if this in seen:
+                    self.counts["edges twice"] += 1
+                    continue
+                seen.add(this)
+            kept.append(one)
+        self.out.graphics = kept
 
     def _thin_pads(self):
         """Pads that are thinner than the line of their net's pour: EAGLE joins them with spokes of the pour's line, wider

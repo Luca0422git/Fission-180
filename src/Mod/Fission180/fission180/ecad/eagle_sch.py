@@ -8,7 +8,7 @@ difference is told, never kept quiet."""
 
 import math
 import re
-from collections import Counter
+from collections import Counter, defaultdict
 
 from . import eagle_draw as draw
 from . import model, netlist, place
@@ -648,19 +648,25 @@ class Page:
     def _off_buses(self):
         """A junction on a net's line and a bus joins the two here and in KiCad, in EAGLE it never does: the lines are cut at
         such a place instead, so that their ends meet there without a junction."""
-        sheet, kept = self.sheet, []
+        sheet, kept, cuts = self.sheet, [], defaultdict(set)
         for junction in sheet.junctions:
             spot = (junction.x, junction.y)
-            under = [sheet.wires[n] for n in self.touching.at(*spot)]
-            if not any(wire.bus for wire in under) or (all(wire.bus for wire in under) and spot not in self.pin_spots):
+            under = {n: sheet.wires[n] for n in self.touching.at(*spot)}
+            if not any(wire.bus for wire in under.values()) or (all(wire.bus for wire in under.values()) and spot not in self.pin_spots):
                 kept.append(junction)
                 continue
-            for wire in under:
-                a, b = tuple(wire.points[0]), tuple(wire.points[-1])
-                if spot not in (a, b):
-                    other = wire.copy()
-                    wire.points, other.points = [a, spot], [spot, b]
-                    self.cut.append(other)
+            for n, wire in under.items():
+                if spot not in (tuple(wire.points[0]), tuple(wire.points[-1])):
+                    cuts[n].add(spot)
+        for n, spots in cuts.items():
+            wire = sheet.wires[n]
+            a, b = tuple(wire.points[0]), tuple(wire.points[-1])
+            row = [a] + sorted(spots, key=lambda spot: abs(spot[0] - a[0]) + abs(spot[1] - a[1])) + [b]
+            wire.points = row[:2]
+            for piece in zip(row[1:], row[2:]):
+                other = wire.copy(fresh=True)
+                other.points = list(piece)
+                self.cut.append(other)
         sheet.junctions = kept
         sheet.wires += self.cut
 
