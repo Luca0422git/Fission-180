@@ -107,7 +107,7 @@ OUTCOMES = {
     "pair": ({"free": {"on": True}, "print": {"on": True, "up": ["+z"]}}, {"light": {"on": False}, "stiff": {"on": True}}, ()),
 }
 COARSE = 3500  # cubes: a try takes about a minute, and there are at most TRIES
-TRIES = 5
+TRIES = 6
 
 
 def one(name, cubes=COARSE, **settings):
@@ -142,5 +142,52 @@ def one(name, cubes=COARSE, **settings):
     print("generative real done %d" % _count[0], flush=True)
 
 
+def reach():
+    """The cutter's rule on the final surface (generative_mill): a block with an avoided square pocket and a slot narrower than
+    the tool, straight through the mesher, with the rule and without."""
+    import shutil
+
+    import numpy as np
+
+    from fission180 import generative_mill, shape_study_make, voxel_core
+
+    def flat(shape):
+        points, triangles = shape.tessellate(0.05)
+        return np.array([tuple(p) for p in points]), np.array(triangles)
+
+    pocket, keep = Part.makeBox(12, 12, 40, V(14, 9, -10)), Part.makeBox(6, 30, 12)
+    shape = Part.makeBox(40, 30, 12).cut(pocket)
+    grid = voxel_core.Grid((0, 0, 0), 1.0, (40, 30, 12))
+    x, y, _z = np.meshgrid(*[np.arange(n) + 0.5 for n in grid.shape], indexing="ij")
+    density = np.ones(grid.shape)
+    density[((abs(x - 20) < 6) & (abs(y - 15) < 6)) | ((x > 30) & (abs(y - 15) < 2.1))] = 0.0
+    making = {"way": core.MILL, "ways": ["+z", "-z"], "tool": 6.0, "depth": None}
+    found = {}
+    for rule in (None, generative_mill.Rule(making["ways"], 6.0, None, [flat(pocket)])):
+        folder = tempfile.mkdtemp(prefix="Fission180-")
+        try:
+            made = shape_study_make.made(folder, grid, density, shape, [keep], rule=rule)
+            solid = shape_study_make.read_solid(made["solid"])
+        finally:
+            shutil.rmtree(folder, ignore_errors=True)
+        found[rule is not None] = [core.makeability(*m, making, [flat(keep)])["share"] for m in ((made["points"], made["triangles"]), flat(solid))]
+        check(solid.isValid() and solid.common(pocket).Volume < 0.1, "a sound solid, the avoided body free", "rule: %s" % (rule is not None))
+    check(min(found[False]) > 0.03, "without the rule the cutter does not reach everything", found[False])
+    check(max(found[True]) < 0.005, "with it, it does", found[True])
+    cut, shares = {"way": core.CUT, "along": "z"}, []
+    rough = density.copy()
+    rough[8:12, 5:25, 7:] = 0.0  # (a step the optimizer would not leave: the outline's rule takes it away)
+    for rule in (None, generative_mill.Outline("z")):
+        folder = tempfile.mkdtemp(prefix="Fission180-")
+        try:
+            made = shape_study_make.made(folder, grid, rough, shape, [keep], rule=rule)
+        finally:
+            shutil.rmtree(folder, ignore_errors=True)
+        shares.append(core.makeability(made["points"], made["triangles"], cut, [flat(keep)])["share"])
+    check(shares[0] > 0.01 > 0.002 > shares[1], "one outline all through for a cut part", shares)
+    print("generative real done %d" % _count[0], flush=True)
+
+
 def main():
-    one(os.environ.get("FISSION180_GENERATIVE_OUTCOME") or "free")
+    name = os.environ.get("FISSION180_GENERATIVE_OUTCOME") or "free"
+    reach() if name == "reach" else one(name)

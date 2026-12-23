@@ -82,8 +82,10 @@ SESSION = [
 def main():
     import tempfile
 
+    from fission180.ai.actions import generative_actions
     from Fission180Tests.headless import runner
 
+    generative_actions.switch_on()
     run = runner.Run(tempfile.mkdtemp(prefix="fission180-headless-"))
     runner.run_session(run, SESSION, "")
     for r in run.results:

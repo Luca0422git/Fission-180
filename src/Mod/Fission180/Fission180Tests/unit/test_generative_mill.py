@@ -100,6 +100,17 @@ class Cutter(unittest.TestCase):
         self.assertGreater(out[(np.abs(x - 15) < 4) & (np.abs(y - 15) < 10) & (z < 4) & (z > 0)].min(), 0)
         self.assertLess(out[np.abs(x - 15) > 7].max(), 0)
 
+    def test_a_cut_part_has_one_outline(self):
+        g = grid(30, 30, 8)
+        field = plate(g, self.square) + 0.3 * np.random.default_rng(1).normal(size=[c + 2 * PAD for c in g.shape])
+        held = np.zeros(field.shape)
+        held[:20, :20, : PAD + 6] = 1.0
+        field[:20, :20, : PAD + 6] = -9.0  # (only guessed inside a kept body)
+        out = pickle.loads(pickle.dumps(generative_mill.Outline("z"))).apply(field, g, PAD, held)
+        self.assertEqual(out.shape, field.shape)
+        self.assertEqual(float(np.ptp(out, axis=2).max()), 0.0)
+        self.assertAlmostEqual(air(g, out), 144, delta=6)
+
     def test_depth_and_pickle(self):
         g = grid(30, 30, 12)
         rule = pickle.loads(pickle.dumps(generative_mill.Rule(["+z"], 6.0, 5.0)))

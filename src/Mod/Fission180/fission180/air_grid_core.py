@@ -971,17 +971,37 @@ def _place(o, fan, grid, label, case, notes):
     lab = np.moveaxis(label, axis, 0)  # a view: writing to it cuts the bodies
     c = cs[axis]
     lab[np.ix_((c > lo[axis]) & (c < hi[axis]))] = np.where(faces, -1, lab[(c > lo[axis]) & (c < hi[axis])])
-    # drawn flat on a wall: go on through that one body, on each side, until there is air
-    for side, first, step in ((-1, plane - 1, -1), (1, plane, 1)):
-        if 0 <= first < lab.shape[0]:
-            body = lab[first].copy()
-            todo = faces & (body >= 0)
-            m = first
+    # Drawn flat on a wall: go on through that one body, on each side, until there is air. The wall is as thick as
+    # its thinnest columns of cells; where the body goes on much further, a rib or a post stands behind the wall, and
+    # it stays from the wall's back on.
+    width = np.diff(e)
+    ribs = np.zeros_like(faces)
+    ways = [(first, step) for first, step in ((plane - 1, -1), (plane, 1)) if 0 <= first < lab.shape[0]]
+    covered = {first: (faces & (lab[first] >= 0)).sum() / faces.sum() for first, _step in ways}
+    for first, step in ways:
+        body = lab[first].copy()
+        through = faces & (body >= 0)
+        if covered[first] < 0.5 <= max(covered.values()):  # the wall is on the other side; here only a rib touches it
+            ribs |= through
+        else:
+            todo, deep, m = through.copy(), np.zeros(faces.shape), first
             while todo.any() and 0 <= m < lab.shape[0]:
-                same = todo & (lab[m] == body)
-                lab[m][same] = -1
-                todo = same
+                deep[todo] += width[m]
                 m += step
+                if 0 <= m < lab.shape[0]:
+                    todo &= lab[m] == body
+            if not through.any():
+                continue
+            wall = float(np.quantile(deep[through], 0.1, method="lower"))
+            ribs |= through & (deep > 1.5 * wall)
+            done, m = 0.0, first
+            while 0 <= m < lab.shape[0] and done < deep.max() - 1e-9:
+                cut = through & (done < np.where(ribs, wall, deep) - 1e-9)
+                lab[m][cut] = -1
+                done += width[m]
+                m += step
+    if ribs.any():
+        notes.append(f"Behind {100 * ribs.sum() / faces.sum():.0f} % of {o.name} something solid stands, such as a rib or a post: it stays, and the air goes around it.")
     open_ = faces.copy()
     if plane > 0:
         open_ &= lab[plane - 1] < 0

@@ -2,13 +2,27 @@
 """The AI tools of the GENERATIVE DESIGN workspace: a study is made and set (generative_study), its outcomes worked out
 (generate_outcomes), read (list_outcomes) and one of them put into the design (make_outcome). What holds and loads the
 part is set with the simulation's own add_constraint, add_load and load_case. The work is in
-fission180/ai/actions/generative_actions.py, on the engine of the workspace (fission180/generative.py). Pure Python."""
+fission180/ai/actions/generative_actions.py, on the engine of the workspace (fission180/generative.py). Pure Python.
+Nothing is offered with READY False (the workspace grey, generative_ui.NOT_YET); the tests switch it on with switch_on()."""
 
 from .kit import angle, array, boolean, enum, length, number, obj, positive, schema, step_ids, string
 from .registry import define, example
 
 SIDES = ("+x", "-x", "+y", "-y", "+z", "-z")
 AXES = ("x", "y", "z")
+READY = False  # (as generative_ui.NOT_YET, which the Claude extension's server does not carry)
+_WAITING = []
+
+
+def _offer(*tool, **more):
+    define(*tool, **more) if READY else _WAITING.append((tool, more))
+
+
+def switch_on():
+    """The tools are there although the workspace is grey: for the checks."""
+    while _WAITING:
+        tool, more = _WAITING.pop(0)
+        define(*tool, **more)
 
 
 def _study(more="default: the newest one"):
@@ -25,7 +39,7 @@ def _extra_study(args, problems):
         problems.append("ways: name at least one of unrestricted, print, mill, cut")
 
 
-define(
+_offer(
     "generative_study",
     "Generative Study",
     "simulate",
@@ -110,7 +124,7 @@ define(
     ],
 )  # fmt: skip
 
-define(
+_offer(
     "generate_outcomes",
     "Generate",
     "simulate",
@@ -133,7 +147,7 @@ define(
     examples=[example({"check": True}, "is everything there?"), example({"study": "Generative Study 1"}, "all its outcomes")],
 )
 
-define(
+_offer(
     "list_outcomes",
     "Explore",
     "simulate",
@@ -155,7 +169,7 @@ define(
     examples=[example({}, "all of them, the recommended first"), example({"show": ["Outcome 1", "Outcome 3"]}, "two side by side")],
 )
 
-define(
+_offer(
     "make_outcome",
     "Make a Body of an Outcome",
     "simulate",

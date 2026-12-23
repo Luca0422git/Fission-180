@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""What a round cutter leaves, for the smooth body of a milled outcome (NumPy and SciPy only).
+"""What a round cutter leaves, for the smooth body of a milled outcome, and one outline all through, for a cut one (NumPy and
+SciPy only).
 
 The optimizer keeps the tool's ways free on its cubes. Smoothing the surface and moving it for the volume then close
 corners and narrow slots again, and an avoided body with square corners cannot be cut round by a round tool at all. So the
@@ -55,6 +56,23 @@ def _shrink(depth, by):
 def _mean(layer, k):
     """The layer on cells k times as big."""
     return layer.reshape(layer.shape[0] // k, k, layer.shape[1] // k, k).mean(axis=(1, 3))
+
+
+class Outline:
+    """Cutting: every layer across `along` ("x", "y", "z") has the same outline. The mean of the layers' depth is taken for all of
+    them, without the places inside kept bodies, where the depth is only guessed."""
+
+    def __init__(self, along):
+        self.axis = "xyz".index(along)
+
+    def apply(self, depth, grid, pad, held=None):
+        layers = np.moveaxis(np.clip(np.asarray(depth, float), -3.0, 3.0), self.axis, 0)
+        count = np.ones(layers.shape)
+        if held is not None:
+            count = np.where(np.moveaxis(np.asarray(held), self.axis, 0) > 0.5, 1e-6, 1.0)  # (kept all through: any will do)
+        inner = slice(pad, layers.shape[0] - pad)
+        one = (layers[inner] * count[inner]).sum(axis=0) / count[inner].sum(axis=0)
+        return np.moveaxis(np.broadcast_to(one, layers.shape), 0, self.axis).copy()
 
 
 class Rule:
