@@ -228,13 +228,13 @@ class Tries(unittest.TestCase):
     def test_near_the_limit_the_same_shape_gets_thicker(self):
         new = core.next_try(self.goal, self.tries((1, 37.4, 1.93)), 18.9)
         self.assertEqual(new["shape"], 1)
-        self.assertAlmostEqual(new["mass"], 37.4 * (2.0 / 1.93 / 0.95) ** 0.25)
+        self.assertAlmostEqual(new["mass"], 37.4 * (2.0 / 1.93 / 0.95) ** (1 / core.STEEP))
         self.assertTrue(37.4 < new["mass"] < 39.0)
 
     def test_far_from_it_another_shape_is_searched(self):
         new = core.next_try(self.goal, self.tries((1, 33.4, 0.95)), 18.9)
         self.assertIsNone(new["shape"])
-        self.assertAlmostEqual(new["mass"], 33.4 * (2.0 / 0.95 / 0.95) ** 0.25)
+        self.assertAlmostEqual(new["mass"], 33.4 * (2.0 / 0.95 / 0.95) ** (1 / core.STEEP))
         new = core.next_try(self.goal, self.tries((1, 51.2, 4.94)), 18.9)
         self.assertIsNone(new["shape"])
         self.assertLess(new["mass"], 51.2)
@@ -252,14 +252,20 @@ class Tries(unittest.TestCase):
 
     def test_another_shape_starts_its_own_line(self):
         rows = self.tries((1, 1.0, 1.0), (2, 1.2, 1.9))
-        self.assertAlmostEqual(core.next_try(self.goal, rows)["mass"], 1.2 * (2.0 / 1.9 / 0.95) ** 0.25)
+        self.assertAlmostEqual(core.next_try(self.goal, rows)["mass"], 1.2 * (2.0 / 1.9 / 0.95) ** (1 / core.STEEP))
 
     def test_no_more_searches_than_three_then_the_edge_of_what_a_shape_may_gain(self):
-        rows = self.tries((1, 1.0, 0.9), (2, 1.2, 0.8), (3, 1.4, 1.0))
+        rows = self.tries((1, 1.0, 0.5), (2, 1.2, 0.5), (3, 1.4, 1.0))
         new = core.next_try(self.goal, rows, 0.4)
-        self.assertEqual(new["shape"], 3)
-        self.assertAlmostEqual(new["mass"], 0.4 + 1.0 * 1.15)
-        self.assertIsNone(core.next_try(self.goal, rows + self.tries((3, 1.55, 1.2)), 0.4))
+        self.assertEqual(new["shape"], 1)  # (the lightest at the limit, as far as is known)
+        self.assertAlmostEqual(new["mass"], 0.4 + 0.6 * 1.15)
+
+    def test_the_shape_that_gets_there_lightest(self):
+        """A milled part (2026-12-23): its third shape was heavier and weaker than the second one."""
+        rows = self.tries((1, 35.59, 0.893), (2, 44.16, 1.75), (2, 46.33, 1.89), (3, 49.74, 1.36))
+        new = core.next_try(self.goal, rows, 18.9)
+        self.assertEqual(new["shape"], 2)
+        self.assertTrue(48.5 < new["mass"] < 50.5, new)
 
     def test_never_lighter_than_the_kept_bodies(self):
         self.assertIsNone(core.next_try(self.goal, self.tries((1, 1.0, 40.0)), 0.9999))
@@ -269,7 +275,7 @@ class Tries(unittest.TestCase):
     def test_movement_counts(self):
         goal = dict(self.goal, movement=0.5)
         new = core.next_try(goal, [{"shape": 1, "mass": 1.0, "found": 2.5, "moved": 0.52, "good": False}])
-        self.assertAlmostEqual(new["mass"], (1.04 / 0.95) ** 0.25)
+        self.assertAlmostEqual(new["mass"], (1.04 / 0.95) ** (1 / core.STEEP))
         self.assertFalse(core.good(goal, {"safety": 2.5, "movement": 1.0}))
         self.assertTrue(core.good(goal, {"safety": 2.0, "movement": 0.5}))
 
@@ -277,9 +283,6 @@ class Tries(unittest.TestCase):
         rows = self.tries(*((1, 1.0 + 0.03 * n, 1.0 + 0.1 * n) for n in range(core.TRIES)))
         self.assertIsNotNone(core.next_try(self.goal, rows[:-1]))
         self.assertIsNone(core.next_try(self.goal, rows))
-
-    def test_no_other_try_when_more_material_changes_nothing(self):
-        self.assertIsNone(core.next_try(self.goal, self.tries((1, 1.0, 1.9), (1, 1.05, 1.91))))
 
 
 @unittest.skipIf(np is None, "NumPy needed")

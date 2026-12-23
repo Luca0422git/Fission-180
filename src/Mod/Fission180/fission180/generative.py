@@ -346,6 +346,20 @@ def _in_front(study, keep):
     return out
 
 
+def _held_rims(study):
+    """[(body's label, edge)] round the faces that are held Fixed."""
+    sim, out = _sim(), []
+    for item in sim.items(study):
+        data = sim.item_data(item)
+        if item.Suppressed or data["category"] != "constraint" or data["kind"] != "fixed":
+            continue
+        for obj, sub in sim._picks(item.References):
+            body = bodies.body_of(obj) or obj
+            if sub.startswith("Face"):
+                out += [(body.Label, e) for e in bodies.global_shape(body).getElement(sub).Edges]
+    return out
+
+
 class Space:
     """Where the part may be: .keep, .avoid (Part solids), .start, .box, .shape (everything material may be in, kept
     bodies included), .notes. Made on the caller's thread."""
@@ -599,9 +613,10 @@ def delete_outcome(obj):
 
 # -- working them out ------------------------------------------------------------------------------
 def _optimize(problem_, options, progress, tuning=None):
-    from . import shape_opt_core
+    """In a FreeCAD beside this one: a thread of this program would make the window stutter and be slower itself."""
+    from . import own_process, shape_opt_core, voxel_core
 
-    return shape_opt_core.optimize(problem_, options, progress, tuning)
+    return own_process.run(shape_opt_core.optimize, problem_, options, tuning=tuning, progress=progress, stopped=voxel_core.Stopped)
 
 
 class _Made:
@@ -763,6 +778,7 @@ class Run:
         }
         self.step = step
         self.kept_volume = sum(s.Volume for s in self.space.keep)
+        self.rims = _held_rims(study)
         self.whole_volume = max(self.space.shape.Volume, self.kept_volume)
         self.texts = (self.space.shape.exportBrepToString(), [s.exportBrepToString() for s in self.space.keep])
         self.ground = None  # (grid, design, keep) once made: the same for every outcome
@@ -1070,6 +1086,12 @@ class Run:
         if not at or found.get("safety") is None:
             return ""
         place = Part.Vertex(App.Vector(*at))
+        for label, rim in self.rims:
+            if rim.distToShape(place)[0] < 0.02 * self.step:
+                return (
+                    "The highest stress is at the rim of the face of %s that is held Fixed: a study holds it perfectly stiff there, "
+                    "which a real bolt does not. Hold it with a Pin, or make that body thicker." % label
+                )
         for label, shape in zip(self.space.kept_names, self.space.keep):
             if shape.isInside(place.Point, 1e-3, True) or shape.distToShape(place)[0] < 0.02 * self.step:
                 return "The highest stress is at %s, a body you keep: made thicker or bigger it carries more." % label
