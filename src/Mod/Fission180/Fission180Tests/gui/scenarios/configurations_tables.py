@@ -224,6 +224,43 @@ c_after.done = lambda: checker() is None
 c_after.done_what = "the list is closed"
 
 
+def d_damage():
+    from fission180 import configurations as conf
+
+    cs.table().close()
+    store = conf.store(doc())
+    store.Table = store.Table.replace('"3 mm - 3 mm"', '"3 mm')
+    s["steps"] = len(doc().UndoNames)
+    si.menu_item("CONFIGURE", "Configuration Table")
+
+
+def repairer():
+    from fission180 import configurations_repair_ui
+
+    return configurations_repair_ui.current()
+
+
+d_damage.done = lambda: repairer() is not None
+d_damage.done_what = "Repair is open"
+
+
+def d_repair():
+    window = repairer()
+    said = [window.list.item(i).text() for i in range(window.list.count())]
+    h.check("D: the lost cell is named", any(t.startswith("Long, width") for t in said), said)
+    h.shot("D-repair")
+    cs.ok(window)
+
+
+d_repair.done = lambda: cs.table() is not None and cs.table().top.rowCount() == 8
+d_repair.done_what = "the table is there again"
+
+
+def d_done():
+    h.check("D: one undo step", len(doc().UndoNames) == s["steps"] + 1, doc().UndoNames)
+    h.check("D: the design stays", abs(h.solid_volume() - 20000) < 1e-6, h.solid_volume())
+
+
 def end():
     QtWidgets.QFileDialog.getSaveFileName, QtWidgets.QFileDialog.getOpenFileName = s["save"], s["open"]
     cs.table().close()
@@ -249,6 +286,9 @@ h.run(
         c_seen,
         c_switch,
         c_after,
+        d_damage,
+        d_repair,
+        d_done,
         end,
     ],
     paced_by="state",

@@ -578,3 +578,22 @@ def check_configurations(ctx, args):
             item["why"] = got["why"]
         found.append(item)
     return json_result({"summary": one.words(), "configurations": found})
+
+
+@action("repair_configuration_table")
+def repair_configuration_table(ctx, args):
+    from ... import configurations_repair as repair, timeline_ops
+
+    doc = ctx.need_doc()
+    before = _broken(doc)
+    try:
+        found = repair.look(doc)
+        if found is not None and not found.newer and args.get("preview"):
+            return json_result({"done": False, "kept": found.kept, "lost": found.lost})
+        with timeline_ops.undo_title(ctx.title):
+            found = repair.repair(doc)
+    except ValueError as exc:
+        raise UserError(str(exc))
+    ctx.host.after_change(doc)
+    told = bridge_core.compact_json({"kept": found.kept, "lost": found.lost})
+    return ctx.done("The table is repaired. " + told + "\n", doc, before)

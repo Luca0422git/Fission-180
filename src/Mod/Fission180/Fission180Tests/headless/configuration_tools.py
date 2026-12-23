@@ -123,6 +123,7 @@ SESSION = [
     {"tool": "check_configurations", "args": {"configurations": ["T5", "T2 cm"]},
      "contains": ["2 of 2 configurations can be built", '"volume_mm3": 12000', '"volume_mm3": 48000']},
     dict(_edit("activate", configuration="T2 cm"), contains=["48000 mm3"]),
+    {"tool": "repair_configuration_table", "expect": "error", "contains": ["Nothing is wrong"]},
 ]  # fmt: skip
 
 

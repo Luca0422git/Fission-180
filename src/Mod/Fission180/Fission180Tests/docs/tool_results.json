@@ -13695,6 +13695,25 @@
    "is_error": false
   }
  },
+ "repair_configuration_table#1": {
+  "setup": "table_damaged",
+  "setup_calls": [
+   {
+    "tool": "open_design",
+    "args": {
+     "path": "{tmp}/plates.FCStd"
+    }
+   }
+  ],
+  "args": {
+   "preview": true
+  },
+  "note": "a design whose table lost a value and its end: what can be kept",
+  "answer": {
+   "text": "{\"done\":false,\n\"kept\":\"3 configurations, 1 column: Plates, Thick, Thin.\",\n\"lost\":[\"The text of the table is damaged: only its whole pieces are read.\",\"Thick, d1 (Extrude 1 Distance): lost, it has 10 mm now, as the design.\"]}",
+   "is_error": false
+  }
+ },
  "edit_drawing_view#1": {
   "setup": "drawing",
   "setup_calls": [

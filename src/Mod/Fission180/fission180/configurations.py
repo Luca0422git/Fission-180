@@ -81,9 +81,19 @@ def stored(doc):
 def _refuse_unreadable(doc):
     """A table that is there but cannot be read is left alone, never written over."""
     if store(doc) is not None and (store(doc).Table or "").strip() and stored(doc) is None:
+        from . import configurations_repair
+
+        try:
+            newer = configurations_repair.look(doc).newer
+        except Exception:
+            newer = ""
         raise Error(
-            "This design has a configuration table that cannot be read: a newer Fission 180 made it, "
-            "or it is damaged. It is left as it is."
+            "This design has a configuration table that cannot be read: "
+            + (
+                "%s. It is left as it is." % newer
+                if newer
+                else "it is damaged. CONFIGURE > Configuration Table shows what can be repaired."
+            )
         )
 
 

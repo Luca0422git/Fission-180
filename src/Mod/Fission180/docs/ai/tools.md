@@ -2,7 +2,7 @@
 
 <!-- Generated from the tool catalogue (src/Mod/Fission180/fission180/ai/catalog) by tools/fission180/make_ai_docs.py: do not edit by hand. The unit test test_ai_docs_contract.py fails when this file and the catalogue differ. -->
 
-Fission 180 offers 247 tools to AI apps (through MCP, the built-in chat panel and the command line), listed here in the order tools/list gives them. All lengths are in millimetres (mm) and all angles in degrees. A length may also be given as a text with its unit, as a person types it ("1 1/2 in", "3/4 in", "38 mm"); a text without a unit is in the design's units (get_design: design_units). Every tool that changes the design is one undo step named "AI: ..."; errors come back as plain sentences. Each tool has a reference page (reference/<tool>.md: every argument, the answer, the errors and a complete example with its real answer); the resource fission180://tools has every schema as JSON.
+Fission 180 offers 248 tools to AI apps (through MCP, the built-in chat panel and the command line), listed here in the order tools/list gives them. All lengths are in millimetres (mm) and all angles in degrees. A length may also be given as a text with its unit, as a person types it ("1 1/2 in", "3/4 in", "38 mm"); a text without a unit is in the design's units (get_design: design_units). Every tool that changes the design is one undo step named "AI: ..."; errors come back as plain sentences. Each tool has a reference page (reference/<tool>.md: every argument, the answer, the errors and a complete example with its real answer); the resource fission180://tools has every schema as JSON.
 
 ## All tools
 
@@ -254,6 +254,7 @@ Fission 180 offers 247 tools to AI apps (through MCP, the built-in chat panel an
 | [`import_configuration_table`](fission180://docs/reference/import_configuration_table.md) | Import the configuration table | Parameters | SOLID > CONFIGURE > Configuration Table > Spreadsheet > Import from a Spreadsheet | changes the design (one undo step) | an open design |
 | [`add_configuration_series`](fission180://docs/reference/add_configuration_series.md) | Add a series of configurations | Parameters | SOLID > CONFIGURE > Configuration Table > Add Series | changes the design (one undo step) | an open design |
 | [`check_configurations`](fission180://docs/reference/check_configurations.md) | Check configurations | Parameters | SOLID > CONFIGURE > Configuration Table > Check All | read-only | an open design |
+| [`repair_configuration_table`](fission180://docs/reference/repair_configuration_table.md) | Repair the configuration table | Parameters | SOLID > CONFIGURE > Configuration Table (of a design whose table is damaged) | changes the design (one undo step) | an open design |
 | [`run_steps`](fission180://docs/reference/run_steps.md) | Run several steps | Timeline (history) | Several commands in a row, as one Undo step | changes the design (one undo step) | nothing |
 
 ## Help
@@ -473,6 +474,7 @@ Fission 180 offers 247 tools to AI apps (through MCP, the built-in chat panel an
 - [`import_configuration_table`](fission180://docs/reference/import_configuration_table.md): Read a spreadsheet (.xlsx, .csv) back into the configuration table: a column headed Configuration names the lines, the other headings are the table's columns as export_configuration_table writes them.
 - [`add_configuration_series`](fission180://docs/reference/add_configuration_series.md): Many configurations in one call: a range of a size column (from, to, step, both ends in), a list of values of any column, and with several columns every combination of them (3 lengths x 2 materials: 6).
 - [`check_configurations`](fission180://docs/reference/check_configurations.md): Build every configuration (or those named) aside, on a copy: the design is not touched and stays on the one it shows.
+- [`repair_configuration_table`](fission180://docs/reference/repair_configuration_table.md): Put a damaged configuration table right (list_configurations answers configured: false and edit_configurations says it is damaged): every configuration, column and value that is whole is kept, the answer lists what is lost and what stands there instead.
 
 ## Import and export
 

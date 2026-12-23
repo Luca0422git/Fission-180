@@ -272,6 +272,7 @@ SETUPS = {
         ),
         call("edit_configurations", action="add", name="Thick"),
     ],
+    "table_damaged": [call("open_design", path="{tmp}/plates.FCStd")],
     "table_in_a_file": PLATE
     + [
         call("edit_configurations", action="create"),
@@ -1840,6 +1841,13 @@ EXAMPLES += [
         "setup": "table_in_a_file",
         "args": {"path": "{tmp}/plates.csv", "preview": True},
         "note": "what a file would change; nothing is done yet",
+    },
+    {
+        "tool": "repair_configuration_table",
+        "setup": "table_damaged",
+        "files": {"plates.FCStd": "configurations_damaged.FCStd"},
+        "args": {"preview": True},
+        "note": "a design whose table lost a value and its end: what can be kept",
     },
 ]
 

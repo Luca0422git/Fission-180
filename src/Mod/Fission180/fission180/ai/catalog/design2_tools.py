@@ -948,7 +948,7 @@ COVERAGE = {
         "Create Configured Design": "edit_configurations (create)",
         "Configuration Table": "list_configurations / edit_configurations / edit_theme_tables / "
         "add_configuration_series / check_configurations / export_configuration_table / "
-        "import_configuration_table",
+        "import_configuration_table / repair_configuration_table",
         "Export Configurations": "export_configurations",
     },
     "assemble": {

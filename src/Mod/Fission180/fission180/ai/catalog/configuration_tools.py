@@ -413,3 +413,18 @@ define(
     title_fn=lambda a: "AI: Check Configurations",
     examples=[example({}, "every configuration, built and measured")],
 )
+
+define(
+    "repair_configuration_table",
+    "Repair the configuration table",
+    "parameters",
+    "SOLID > CONFIGURE > Configuration Table (of a design whose table is damaged)",
+    "Put a damaged configuration table right (list_configurations answers configured: false and "
+    "edit_configurations says it is damaged): every configuration, column and value that is whole is "
+    "kept, the answer lists what is lost and what stands there instead. preview: true only tells. One "
+    "undo step. A table made by a newer Fission 180 is not damaged and is left alone.",
+    schema({"preview": boolean("tell what would be kept and lost, change nothing", default=False)}),
+    needs=("design",),
+    title_fn=lambda a: "AI: Repair Configuration Table",
+    examples=[example({"preview": True}, "what could be kept")],
+)

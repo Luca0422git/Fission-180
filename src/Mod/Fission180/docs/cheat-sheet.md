@@ -88,6 +88,7 @@ Sketch keys (the SKETCH tab is open):
 | Many configurations at once | The table > **Add Series**: a column from 50 to 200 in steps of 25 or a list, every combination with a second column, names like `Arm {length} {material}`; the count, names and values show before anything is added |
 | Can every configuration be built? | The table > **Check All**: each one is built aside while you go on working; the list says which step fails and why, and the volume, mass and size of the others |
 | The table in Excel, LibreOffice or Google Sheets | The table > **Spreadsheet** > Export (XLSX, or CSV), change it, then > Import: what changes and what cannot be read is listed first. A size is a number in the unit of its heading; a new line is a new configuration |
+| A damaged table | **Configuration Table** offers Repair: what can be kept and what is lost is listed before anything is changed |
 | Insert a configuration | Insert Component and pick the row; later right-click the component > **Switch Configuration** |
 | A drawing of a configuration | Its dialog, and double-click a view, have a **Configuration** list; TABLES has the configuration table |
 | Export one | FILE > Export writes the active one; **Export Configurations** writes all you tick, a file each |

@@ -16,6 +16,7 @@ from . import appearance, commands, components, doc_epoch, layout_items, materia
 from . import configurations as conf
 from . import configurations_core as core
 from . import configurations_more as more
+from . import configurations_repair, configurations_repair_ui
 from . import configurations_rows_ui, configurations_series_ui, configurations_sheet_ui
 from . import parameters_complete
 from . import ui_icon, ui_icon_path, warn
@@ -1143,6 +1144,9 @@ class CreateCommand(_Command):
     def run(self, doc):
         if not _finish_open_command():
             return
+        if configurations_repair.is_damaged(doc):
+            configurations_repair_ui.open_repair(doc)
+            return
         if conf.is_configured(doc):
             show_table(doc)
             commands.tell("This design is a configured one already: here is its table.")
@@ -1157,9 +1161,13 @@ class TableCommand(_Command):
     icon = "configuration_table"
 
     def IsActive(self):
-        return conf.is_configured(App.ActiveDocument)
+        doc = App.ActiveDocument
+        return conf.is_configured(doc) or configurations_repair.is_damaged(doc)
 
     def run(self, doc):
+        if configurations_repair.is_damaged(doc):
+            configurations_repair_ui.open_repair(doc)
+            return
         show_table(doc)
 
 

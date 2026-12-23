@@ -308,6 +308,8 @@ GOALS = (
      ("add_configuration_series",)),
     ("check every configuration, which variants can be built, mass of each size",
      ("check_configurations",)),
+    ("the configuration table is damaged, cannot be read, repair it",
+     ("repair_configuration_table",)),
     ("configurations in a spreadsheet, Excel, CSV, XLSX, design table",
      ("export_configuration_table", "import_configuration_table")),
     ("open, save, new design, file", ("open_design", "save", "save_as", "new_design")),
