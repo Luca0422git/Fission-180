@@ -550,7 +550,7 @@ BRIEF = {
     "canvas_render": "The photo-like picture in the window's 3D view, finer by the second: start, "
     "status, pause, resume, save, stop. Needs the window.",
     # -- electronics --------------------------------------------------------------------------
-    "electronics_design": "Start an electronics design (circuit: a schematic and its PCB, linked), open a KiCad project as one, "
+    "electronics_design": "Start an electronics design (circuit: a schematic and its PCB, linked), open a KiCad or EAGLE design as one, "
     "or rename. Then electronics_schematic, electronics_board, electronics_check, electronics_export. Recipe: docs_read "
     "recipes/first-circuit-board.md.",
     "electronics_info": "Read a circuit and its board by names (R1, U1.VCC, GND): summary with open pins and unrouted nets, or "

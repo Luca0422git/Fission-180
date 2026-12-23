@@ -13,7 +13,7 @@ import time
 
 import FreeCAD as App
 import FreeCADGui as Gui
-from PySide import QtCore, QtGui, QtWidgets
+from PySide import QtCore, QtGui, QtTest, QtWidgets
 
 from Fission180Tests import ecad_lamp
 from Fission180Tests.gui import harness as h
@@ -51,10 +51,7 @@ def press(window, text):
     """The dialog's button, clicked with the mouse; what the dialog says is kept."""
     s["asked"] = window.text() if isinstance(window, QtWidgets.QMessageBox) else ""
     button = next(one for one in window.findChildren(QtWidgets.QPushButton) if one.text().replace("&", "") == text)
-    QtWidgets.QApplication.sendEvent(button, QtGui.QMouseEvent(QtCore.QEvent.MouseButtonPress, QtCore.QPointF(button.rect().center()),
-        QtCore.Qt.LeftButton, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier))  # fmt: skip
-    QtWidgets.QApplication.sendEvent(button, QtGui.QMouseEvent(QtCore.QEvent.MouseButtonRelease, QtCore.QPointF(button.rect().center()),
-        QtCore.Qt.LeftButton, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier))  # fmt: skip
+    QtTest.QTest.mouseClick(button, QtCore.Qt.LeftButton)
 
 
 def setup():
