@@ -430,6 +430,17 @@ def kept_moments(found, times, reached):
 LEAST_VOLUME = 0.5
 
 
+def turned_by(before, after):
+    """By how many degrees a cloud of points (n, 3) turned as a whole (Kabsch's best turn)."""
+    import numpy as np
+
+    a, b = before - before.mean(axis=0), after - after.mean(axis=0)
+    u, _s, vt = np.linalg.svd(a.T @ b)
+    flip = np.diag([1.0, 1.0, np.sign(np.linalg.det(u @ vt)) or 1.0])
+    turn = u @ flip @ vt
+    return math.degrees(math.acos(min(max((np.trace(turn) - 1.0) / 2.0, -1.0), 1.0)))
+
+
 def volumes_left(xyz, moved, elements):
     """What is left of each tetrahedron's volume (its corners'), as a share of the start's: 1 when it
     only moved or turned, 0 or less turned inside out. xyz, moved: numpy (nodes, 3), the start and the

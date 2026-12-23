@@ -220,6 +220,48 @@ def swings_unheld(doc):
         bad("the lever is held by nothing but its pin and has a stress of %s MPa" % high)
 
 
+@case
+def shaft_turns(doc):
+    """A shaft in a Frictionless bore on a slanted axis, turned by its arm: nothing holds it back. Pulled
+    along the bore it stretches as in Static Stress."""
+    place = App.Placement(V(3, 4, 5), App.Rotation(V(1, 2, 0.5), 50))
+    arm = Part.makeBox(30, 6, 6, V(0, -3, 20))
+    round_face = lambda f: f.Surface.TypeId == "Part::GeomCylinder"
+    shaft = make_body(doc, Part.makeCylinder(5, 20).fuse(arm).removeSplitter(), "Shaft")
+    materials.assign(shaft, "steel")
+    shaft.Placement = place
+    doc.recompute()
+
+    def there(elements, point):
+        point = place.multVec(V(*point))
+        return next(i for i, e in enumerate(elements, 1) if near((e.CenterOfMass - point).Length, 0, 1e-4))
+
+    study = study_of(doc, [shaft], 6.0, steps=2)
+    held = hold(study, [(shaft, one_face(shaft, round_face))], "frictionless")
+    hold(study, [(shaft, "Face%d" % there(shaft.Shape.Faces, (0, 0, 0)))], "frictionless")
+    up = place.Rotation.multVec(V(0, 1, 0))
+    k = max(range(3), key=lambda i: abs(up[i]))
+    way = {a: None for a in "xyz"}
+    way["xyz"[k]] = math.copysign(15.0, up[k])
+    hold(study, [(shaft, "Edge%d" % there(shaft.Shape.Edges, (30, -3, 23)))], "displacement", **way)
+    done = solve(study)
+    if done["stats"]["von_mises"]["max"] > 0.1 or done["reactions"][held.Label]["total"] > 0.1:
+        bad("the shaft turns freely but feels %s" % done["reactions"])
+
+    bar = make_body(doc, Part.makeCylinder(5, 20), "Bar")
+    materials.assign(bar, "steel")
+    found = {}
+    for kind in (KIND, "static_stress"):
+        study = sim.create_study(doc, kind, study_bodies=[bar])
+        sim.set_settings(study, {"mesh": {"size_mm": 5.0}})
+        hold(study, [(bar, one_face(bar, round_face))], "frictionless")
+        hold(study, [flat(bar, 2, 0.0)], "frictionless")
+        hold(study, [(bar, "Vertex1")], "displacement", x=None, y=0.0, z=None)
+        push(study, "force", [flat(bar, 2, 20.0)], magnitude=5000.0, direction="vector", vector=[0, 0, 1])
+        found[kind] = sim.solve(study, timeout=600)["stats"]["displacement"]["max"]
+    check("Bar pulled along its frictionless bore, mm", found["static_stress"], found[KIND], 0.2)
+
+
 # -- yielding --------------------------------------------------------------------------------------
 @case
 def bent_past_yield(doc):
