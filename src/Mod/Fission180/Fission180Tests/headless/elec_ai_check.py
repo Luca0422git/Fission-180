@@ -66,7 +66,17 @@ def same(doc):
     """What undo has to bring back."""
     from fission180 import electronics
 
-    return [electronics.read(obj).to_json() if hasattr(electronics.read(obj), "to_json") else repr(electronics.read(obj)) for obj in electronics.designs(doc)]
+    return [electronics.texts_of(obj) for obj in electronics.designs(doc)]
+
+
+def unlike(one, other):
+    """Where two states differ first (for the words of a failed check)."""
+    for a, b in zip(one, other):
+        for key in a:
+            if a[key] != b.get(key):
+                at = next((n for n, (x, y) in enumerate(zip(a[key], b[key])) if x != y), min(len(a[key]), len(b[key])))
+                return "%s: %r -> %r" % (key, a[key][max(0, at - 60):at + 60], b[key][max(0, at - 60):at + 60])
+    return "%d designs, %d" % (len(one), len(other))
 
 
 def path(c, folder):
@@ -87,7 +97,7 @@ def path(c, folder):
         doc.undo()
         c.ok(same(doc) == before, "undo of %s" % tool)
         doc.redo()
-        c.ok(same(doc) == after, "redo of %s" % tool)
+        c.ok(same(doc) == after, "redo of %s: %s" % (tool, unlike(after, same(doc))))
         return text, data
 
     _text, found = c.call("electronics_library", words="led 0805")
@@ -116,6 +126,11 @@ def path(c, folder):
         c.ok(len(c.last.get("image_png_base64") or "") > 4000 and os.path.getsize(os.path.join(folder, view + ".png")) > 3000, "a picture of the " + view)
     _text, data = c.call("electronics_info", show=["parts", "nets", "pins", "board", "routing", "rules", "sheets"], refs=["R1", "D1", "J1"])
     c.ok(data["parts"]["R1"]["value"] == "330" and data["pins"]["D1"][0]["pad_at"] and data["routing"]["nets"], "info: %s" % data)
+    if "electronics_simulate" in names:
+        _text, data = c.call("electronics_simulate")
+        c.ok(1.5 < data["rest"]["V(LED_A)"] < 2.5 and abs(data["rest"]["I(R1)"] - (5 - data["rest"]["V(LED_A)"]) / 330) < 1e-5, "at rest: %s" % data)
+        _text, data = c.call("electronics_simulate", analysis="dc +5V 0 5 0.1", curves=["I(R1)"], points=10)
+        c.ok(data["over"] == "+5V, V" and 3 < len(data["curves"]["I(R1)"]["points"]) <= 10, "a supply swept: %s" % data)
     if "electronics_to_design" in names:
         steps = doc.UndoCount
         _text, data = c.call("electronics_to_design")
@@ -165,6 +180,38 @@ def more(c, folder):
     c.ok(data["name"] == "Lampe", "renamed")
 
 
+def in_3d(c, folder):
+    """The board's edge from a sketch, in a design where the board stands elsewhere; what a case needs to know."""
+    import FreeCAD as App
+
+    c.call("new_design", name="Case")
+    doc = App.ActiveDocument
+    c.call("electronics_design", action="new", name="Lamp")
+    c.call("electronics_schematic", ops=CIRCUIT)
+    c.refused("no outline yet", "electronics_to_design")
+    c.refused("follows no sketch", "electronics_to_design", outline="own")
+    c.call("create_sketch", plane="XY", name="Edge", geometry=[{"rect": [10, 5, 50, 30]}, {"circle": [15, 25, 1.6]}])
+    before, steps = same(doc), doc.UndoCount
+    _text, data = c.call("electronics_to_design", outline="Edge")
+    box = data["for_a_case"]
+    c.ok(doc.UndoCount == steps + 1, "an outline from a sketch is one undo step, not %d" % (doc.UndoCount - steps))
+    doc.undo()
+    c.ok(same(doc) == before, "its undo")
+    doc.redo()
+    _text, data = c.call("electronics_board", ops=[{"do": "arrange"}, {"do": "hole", "at": [35, 4], "diameter": 3.2}])
+    c.ok(data["board"]["size"] == [40, 25] and "outside_the_board" not in data, "the sketch's size: %s" % data)
+    _text, data = c.call("electronics_to_design")
+    case = data["for_a_case"]
+    c.ok(set(case["connectors"]) == {"J1"} and abs(case["all"][3] - case["all"][0] - 40) < 0.1 and case["all"][5] > 8
+         and abs(case["screw_holes"][0]["diameter"] - 3.2) < 1e-6, "for a case: %s, before %s" % (case, box))
+    x, y, _z = case["screw_holes"][0]["at"]
+    c.ok(case["all"][0] < x < case["all"][3] and case["all"][1] < y < case["all"][4], "the hole is in the board: %s" % case)
+    _text, data = c.call("electronics_to_design", outline="own")
+    from fission180 import electronics
+
+    c.ok(not electronics.read(electronics.designs(doc)[0]).link.outline, "the link is broken")
+
+
 def wrong(c, folder):
     """Nothing that is refused leaves a trace."""
     import FreeCAD as App
@@ -174,7 +221,7 @@ def wrong(c, folder):
     sch, pcb = "electronics_schematic", "electronics_board"
     c.refused("ops[1]|R9|nothing was changed", sch, ops=[{"do": "place", "part": "Resistor 0805"}, {"do": "move", "refs": ["R9"], "by": [1, 1]}])
     c.refused("no part|Resistor", sch, ops=[{"do": "place", "part": "Resistor 0805x"}])
-    c.refused("D1.Q|A", sch, ops=[{"do": "connect", "pins": ["D1.Q", "R1.1"]}])
+    c.refused("no pin Q|2 A", sch, ops=[{"do": "connect", "pins": ["D1.Q", "R1.1"]}])
     c.refused("needs part", sch, ops=[{"do": "place", "ref": "R5"}])
     c.refused("does not take", sch, ops=[{"do": "arrange", "value": "1"}])
     c.refused("ops", sch)
@@ -183,8 +230,12 @@ def wrong(c, folder):
     c.refused("ops[1]", pcb, ops=[{"do": "place", "refs": ["R1"], "at": [5, 5]}, {"do": "place", "refs": ["R1"], "at": [5, 5], "side": "left"}])
     c.refused("one net", pcb, ops=[{"do": "route", "from": "J1.1", "to": "J1.2"}])
     c.refused("In1.Cu", pcb, ops=[{"do": "route", "from": "J1.1", "to": "R1.1", "layer": "In1.Cu"}])
-    c.refused("even", pcb, ops=[{"do": "layers", "count": 3}])
+    c.refused("2, 4, 6", pcb, ops=[{"do": "layers", "count": 3}])
     c.refused("no rule", "electronics_check", rules=["clearence"])
+    c.refused("op, tran, dc or ac", "electronics_simulate", analysis="noise")
+    c.refused("ac|DC 0 AC 1", "electronics_simulate", analysis="ac dec 10 10 1k")
+    c.refused("no net", "electronics_simulate", supplies={"VIN": 5})
+    c.refused("There is no V(X)", "electronics_simulate", analysis="tran 1m 5m", curves=["V(X)"])
     c.refused("no part", "electronics_library", action="show", part="LED 0806")
     c.refused("package family", "electronics_library", action="make", name="X1", symbol="R", package={"family": "NOPE"})
     c.refused("no pad for pin", "electronics_library", action="make", name="X2", pins=[{"number": "7"}], footprint="R_0805")
@@ -196,7 +247,7 @@ def wrong(c, folder):
         with open(bad, "w", encoding="utf-8") as handle:
             handle.write("(kicad_pcb (version 1")
         c.refused("could not be opened", "electronics_design", action="open", path=bad)
-    c.ok(same(doc) == before and doc.UndoCount == steps, "a refusal leaves no trace")
+    c.ok(same(doc) == before and doc.UndoCount == steps, "a refusal leaves no trace: %s, %d steps" % (unlike(before, same(doc)), doc.UndoCount - steps))
     App.newDocument("Empty")
     c.refused("no electronics", "electronics_info")
     c.refused("electronics_design", sch, ops=CIRCUIT)
@@ -226,6 +277,7 @@ def main():
         path(c, folder)
         more(c, folder)
         wrong(c, folder)
+        in_3d(c, folder)
     except Exception:
         sys.stdout.write("%s BAD %s\n" % (WORDS, traceback.format_exc().replace("\n", " | ")))
     finally:

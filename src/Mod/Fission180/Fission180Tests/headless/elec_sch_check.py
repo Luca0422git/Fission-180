@@ -407,6 +407,9 @@ class Panels(Case):
 
     def test_every_command(self):
         """Each command starts on an empty sheet and on one with parts, and Esc leaves it."""
+        ask = QtWidgets.QFileDialog.getOpenFileName
+        QtWidgets.QFileDialog.getOpenFileName = staticmethod(lambda *_a, **_k: ("", ""))  # (Run Script asks for a file: Cancel)
+        self.addCleanup(setattr, QtWidgets.QFileDialog, "getOpenFileName", ask)
         self.lamp()
         for chosen in ([], [self.sheet.symbols[1].uid]):
             for name, command in ui.COMMANDS.items():
@@ -424,6 +427,243 @@ class Panels(Case):
             self.canvas.choose(keys)
             entries = self.page._menu(0, 0, keys)
             self.assertTrue(any(entry for entry in entries))
+
+
+class Simulating(Case):
+    """The Simulate panel (electronics_sim_ui.py) on J1 - R1 - D1 with +5V at J1."""
+
+    def setUp(self):
+        super().setUp()
+        self.lamp()
+        for a, b in ((("J1", 1), ("R1", 1)), (("R1", 2), ("D1", 2)), (("D1", 1), ("J1", 2))):
+            self.wire(self.pin(*a), self.pin(*b))
+            self.canvas.cancel()
+        self.page.do("t", sch_ops.label, "+5V", *self.pin("J1", 1), self.page.sheet)
+        self.page.do("t", sch_ops.label, "GND", *self.pin("J1", 2), self.page.sheet)
+        self.panel = self.page.simulation()
+        APP.processEvents()
+
+    def finish(self):
+        """Waits for the solver's own end."""
+        work = self.panel.work
+        self.assertIsNotNone(work, self.panel.said.text())
+        work.thread.join(60)
+        self.assertTrue(work.done())
+        self.panel._look()
+
+    def test_at_rest_the_nets_say_their_voltage(self):
+        self.assertTrue(self.panel.run())
+        self.assertFalse(self.panel.run())  # (one at a time)
+        self.finish()
+        self.assertEqual(self.page.net_values["+5V"], "5 V")
+        self.assertEqual(self.page.net_values["GND"], "0 V")
+        self.assertTrue(self.canvas.scene.has(("value", "+5V")))
+        self.assertIn("J1", [self.panel.out.item(n).data(QtCore.Qt.UserRole) for n in range(self.panel.out.count())])
+        tags = [item for item in self.canvas.scene.items if item.layer == "values"]
+        others = [item.box for item in self.canvas.scene.items if item.layer in ("symbols", "texts", "joints")]
+        for tag in tags:
+            x1, y1, x2, y2 = tag.box
+            self.assertFalse([b for b in others if b[0] < x2 and x1 < b[2] and b[1] < y2 and y1 < b[3]], tag.key)
+        steps = self.doc.UndoCount
+        self.page.show_net_values({})
+        self.assertFalse(self.canvas.scene.has(("value", "+5V")))
+        self.assertEqual(self.doc.UndoCount, steps)
+
+    def test_a_changed_drawing_takes_its_values_away(self):
+        self.panel.run()
+        self.finish()
+        self.put("Resistor 0805", 60, 30)
+        APP.processEvents()
+        self.assertEqual(self.page.net_values, {})
+        self.assertFalse(self.canvas.scene.has(("value", "+5V")))
+        self.assertIn("changed", self.panel.said.text())
+
+    def test_over_time_with_a_sine_and_a_probe(self):
+        self.panel._set(lambda setup: setup.update(kind="tran"))
+        self.assertEqual(set(self.panel.rows), {"stop", "step", "ground"})
+        self.panel.supply_at("+5V")
+        self.panel._set(lambda setup: setup["supplies"].update({"+5V": {"kind": "sine", "height": "5", "rate": "1k"}}))
+        self.assertIn("rate", self.panel.source_rows)
+        self.panel.run()
+        self.finish()
+        plot = self.page.results().plot
+        self.assertIn("V(+5V)", [one.name for one in plot.curves])
+        self.assertAlmostEqual(plot.x[-1], 5e-3)
+        self.assertGreater(max(next(one for one in plot.curves if one.name == "V(+5V)").values), 4.9)
+        self.panel.probe("I(R1)")
+        self.assertEqual(plot.units(), ["V", "A"])
+        self.panel.probe("I(R1)", on=False)
+        self.assertNotIn("I(R1)", [one.name for one in plot.curves])
+
+    def test_a_typed_field_is_kept_and_undone(self):
+        self.panel._set(lambda setup: setup.update(kind="tran"))
+        box = self.panel.rows["stop"]
+        box.setText("2 ms")
+        box.editingFinished.emit()
+        APP.processEvents()
+        self.assertEqual(self.panel.setup()["tran"]["stop"], "2 ms")
+        self.doc.undo()
+        APP.processEvents()
+        self.assertEqual(self.panel.setup()["tran"]["stop"], "5 ms")
+        self.assertEqual(self.panel.rows["stop"].text(), "5 ms")
+
+    def test_words_instead_of_a_wrong_number(self):
+        self.panel._set(lambda setup: (setup.update(kind="tran"), setup["tran"].update(stop="soon")))
+        self.assertFalse(self.panel.run())
+        self.assertIn("no number", self.panel.said.text())
+        self.assertTrue(self.panel.run_button.isEnabled())
+
+    def test_stop(self):
+        self.panel._set(lambda setup: (setup.update(kind="tran"), setup["tran"].update(stop="5", step="1u"), setup["supplies"].update({"+5V": {"kind": "sine", "rate": "1k"}})))
+        self.panel.run()
+        self.assertTrue(self.panel.stop_button.isEnabled())
+        self.panel.stop()
+        self.finish()
+        self.assertTrue(self.panel.run_button.isEnabled())
+        self.assertFalse(self.panel.stop_button.isEnabled())
+
+    def test_the_voltage_probe_reads_a_click(self):
+        self.page.probe_tool()
+        x, y = self.pin("R1", 1)
+        self.canvas.click(x - G, y)
+        self.canvas.cancel()
+        self.assertEqual(self.panel.setup()["probes"], ["V(+5V)"])
+
+    def test_add_model(self):
+        uid = sch_ops.symbol_called(self.page.design, "J1")[0][2].uid
+        self.panel.add_model(uid)
+        self.panel._put_model({"device": "R"})
+        self.assertIn("params", self.panel.model_rows)
+        self.panel._put_model({"params": "r=1k"})
+        self.panel.run()
+        self.finish()
+        self.assertAlmostEqual(self.panel.result["I(J1)"][0], 0.005, 6)
+        self.panel._put_model({"device": "-"})
+        self.assertFalse(sch_ops.find(self.page.design, uid)[1].in_simulation)
+        self.panel._put_model({"device": ""})
+        one = sch_ops.find(self.page.design, uid)[1]
+        self.assertTrue(one.in_simulation)
+        self.assertEqual(m.field_value(one, "Sim.Device"), "")
+
+    def test_the_plot(self):
+        from fission180.electronics_plot import Curve, Plot, ticks
+
+        plot = Plot()
+        plot.resize(600, 300)
+        xs = [10 * 1.01**n for n in range(1200)]
+        plot.set_curves(xs, [Curve("V(A)", "dB", [-n / 20 for n in range(1200)]), Curve("P(V(A))", "°", [0.0] * 1200, 1)], ("Frequency", "Hz"), True)
+        self.assertAlmostEqual(plot.x_at(plot.px(1000)), 1000, 3)
+        plot.zoom(4, plot.px(1000))
+        self.assertTrue(plot.window[0] < 1000 < plot.window[1])
+        self.assertFalse(plot.grab().isNull())
+        plot.show_all()
+        self.assertEqual(plot.seen(), (xs[0], xs[-1]))
+        self.assertEqual([round(v, 6) for v in ticks(0, 1, 5)], [0, 0.2, 0.4, 0.6, 0.8, 1.0])
+        self.assertEqual(plot.reading(10)[0][1], "V(A)  0 dB")
+
+
+class Classes(Case):
+    def test_a_net_gets_a_class_from_the_menu(self):
+        self.lamp()
+        self.wire(self.pin("J1", 1), self.pin("R1", 1))
+        self.canvas.cancel()
+        uid = self.sheet.wires[0].uid
+        self.assertEqual(self.page.class_of(uid), "Default")
+        self.assertIsNone(self.page._refused("Net Class", sch_ops.net_class, uid, "Power", self.page.path, None))
+        self.assertEqual(self.page.class_of(uid), "Power")
+        entries = {entry[0]: entry for entry in self.page.class_entries(uid) if entry}
+        self.assertTrue(entries["Power"][3])
+        flag = next(one for one in self.sheet.labels if one.kind == "class")
+        self.assertTrue(self.canvas.scene.has(flag.uid))
+        entries["Default"][1]()
+        self.assertEqual(self.page.class_of(uid), "Default")
+        self.assertFalse(self.canvas.scene.has(flag.uid))
+        self.doc.undo()
+        APP.processEvents()
+        self.assertEqual(self.page.class_of(uid), "Power")
+        self.canvas.choose([uid])
+        self.page.net_class()
+        menu = self.page.findChild(QtWidgets.QMenu, "Fission180ElecClassMenu")
+        self.assertIn("New Class...", [action.text() for action in menu.actions()])
+        menu.close()
+
+    def test_the_panels_are_as_wide_as_their_tabs(self):
+        self.page.simulation()
+        self.assertGreaterEqual(self.page.panels.minimumWidth(), self.page.panels.tabBar().sizeHint().width())
+
+
+class Order(Case):
+    def test_optimize_joins_the_pieces(self):
+        with electronics.edit(self.obj, "t") as design:
+            sch_ops.sheet_of(design, self.page.sheet).wires = [m.Wire([(a * G, 10 * G), (b * G, 10 * G)]) for a, b in ((10, 15), (15, 20), (20, 30))]
+        APP.processEvents()
+        self.assertTrue(self.page.optimize())
+        self.assertEqual(len(self.sheet.wires), 1)
+        self.doc.undo()
+        APP.processEvents()
+        self.assertEqual(len(self.sheet.wires), 3)
+
+    def test_layers_hide_and_come_back(self):
+        self.lamp()
+        steps, uid = self.doc.UndoCount, self.sheet.symbols[1].uid
+        x, y = self.sheet.symbols[1].x, self.sheet.symbols[1].y
+        self.assertTrue(self.canvas.pick(x, y))
+        self.page.show_layers("Symbols", False)
+        self.assertFalse([key for key in self.canvas.pick(x, y) if key == uid])
+        self.page.refresh()
+        self.assertFalse(next(one for one in self.canvas.scene.layers if one.name == "symbols").visible)
+        entries = [entry for entry in self.page.layer_entries() if entry]
+        self.assertEqual([entry[3] for entry in entries[:2]], [False, True])
+        entries[-1][1]()
+        self.assertTrue(self.canvas.pick(x, y))
+        self.assertEqual(self.doc.UndoCount, steps)
+
+
+class Scripts(Case):
+    def write(self, text):
+        import tempfile
+
+        path = os.path.join(tempfile.mkdtemp(), "s.json")
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(text)
+        return path
+
+    def test_a_script_runs_in_one_step(self):
+        steps = self.doc.UndoCount
+        path = self.write('''[{"do": "place", "part": "Resistor 0805", "ref": "R1", "nets": {"1": "+5V", "2": "OUT"}},
+            {"do": "place", "part": "LED 0805", "ref": "D1", "nets": {"A": "OUT", "K": "GND"}}]''')
+        self.assertTrue(self.page.run_script(path), self.page.words.text())
+        self.assertEqual(self.doc.UndoCount, steps + 1)
+        self.assertEqual(self.nets()[("R1", "2")], self.nets()[("D1", "2")])
+
+    def test_what_cannot_be_done_changes_nothing(self):
+        for text, words in (("[1]", "no list"), ("nonsense", "cannot be read"), ('[{"do": "place", "part": "No such part"}]', "Nothing was changed")):
+            self.assertFalse(self.page.run_script(self.write(text)))
+            self.assertIn(words, self.page.words.text())
+        self.assertEqual(self.sheet.symbols, [])
+
+
+class SheetNames(Case):
+    def test_variables_pages_and_the_list(self):
+        with electronics.edit(self.obj, "t") as design:
+            design.schematic.top.title.title = "${TITLE} ${REV}"
+            design.rules.project["text_variables"] = {"TITLE": "Lamp", "REV": "7"}
+            two = sch_ops.add_sheet(design, "A sheet with a really very long name", 60 * G, 20 * G).thing
+            one = sch_ops.add_sheet(design, "Supply", 80 * G, 20 * G).thing
+            root = netlist.uses(design.schematic)[0].path
+            two.pages, one.pages = {root: "3"}, {root: "2"}
+        APP.processEvents()
+        bar = self.page.sheets_bar
+        self.assertEqual([bar.tabs.tabText(n) for n in range(2)], ["Lamp 7", "Supply"])
+        self.assertTrue(bar.tabs.tabText(2).endswith("\u2026"))
+        self.assertIn("Page 3: A sheet with a really very long name", bar.tabs.tabToolTip(2))
+        self.assertEqual([deep for _use, _name, deep in bar.tree()], [0, 1, 1])
+        bar.all_entries()[1][1]()
+        self.assertEqual(self.page.path, root + "/" + one.uid)
+        self.assertEqual(bar.tabs.currentIndex(), 1)
+        self.assertEqual(self.page.said("${SHEETNAME} ${#}/${##}"), "Supply 2/3")
+        box = bar.rename_inline(0)
+        self.assertEqual(box.text(), "${TITLE} ${REV}")
 
 
 class Drawing(Case):

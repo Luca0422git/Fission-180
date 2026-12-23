@@ -362,6 +362,8 @@ class Symbol(Thing):
     in_simulation: bool = True
     extra: list = plain(list)
     unit_extra: dict = plain(dict)  # {"<unit>_<body>": [texts]}: what is unknown inside one unit
+    # {"license", "source"} as the person (or the file) gave them, {}: not said. Never filled in by a guess
+    origin: dict = plain(dict)
 
     @property
     def id(self):
@@ -512,6 +514,8 @@ class Footprint(Thing):
     extra: list = plain(list)
     groups: list = things(Group)
     source: dict = plain(dict)  # what the file said of itself: {"version", "generator", "generator_version"}
+    # {"license", "source"} as the person (or the file) gave them, {}: not said. Never filled in by a guess
+    origin: dict = plain(dict)
 
     @property
     def id(self):
@@ -535,6 +539,8 @@ class Part(Thing):
     source: str = ""  # where its numbers and pins are from
     spice: dict = plain(dict)
     extra: list = plain(list)
+    # {"license", "source"} as the person (or the file) gave them, {}: not said. Never filled in by a guess
+    origin: dict = plain(dict)
 
 
 @dataclass
@@ -574,6 +580,7 @@ class SheetSymbol(Thing):
     fitted: bool = True  # not "do not populate"
     alternates: dict = plain(dict)  # {pin number: the alternate's name}
     pin_uids: dict = plain(dict)  # {pin number: uid}
+    part: str = ""  # the library's Part it was placed as: what "update from the library" looks for
     uid: str = uid_field()
     locked: bool = False
     extra: list = plain(list)

@@ -465,7 +465,7 @@ class Checker:
         limit, level = self.clearance_of(a, b, layer)
         if gap is not None and gap > 0 and gap >= limit - EPSILON:
             return
-        spot = geom.nearest(a.shape, b.shape)
+        spot = geom.nearest(a.shape, b.shape, gap or 0)
         uids = [a.uid, b.uid]
         names = self.called(a), self.called(b)
         if gap is None or gap <= 0:

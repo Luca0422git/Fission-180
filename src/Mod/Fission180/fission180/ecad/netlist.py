@@ -16,11 +16,12 @@ The rules are KiCad's, found by asking kicad-cli about small sheets (docs/fissio
   net everywhere, and takes in the local ones of that name on the sheets where it stands.
 """
 
+import functools
 import re
 from dataclasses import dataclass, field
 
 from . import model as m
-from . import place
+from . import place, textvars
 
 # who names a net: the lowest number wins, then the name's order in the alphabet
 GLOBAL, GLOBAL_POWER, LOCAL_POWER, LOCAL, SHEET_LABEL, SHEET_PIN, PIN, NOTHING = range(8)
@@ -42,6 +43,11 @@ class Use:
     box: m.SheetBox = None
     parent: "Use" = None
     page: str = ""
+
+    @property
+    def prefix(self):
+        """`name` as it stands in front of the names of its nets: a / in a sheet's own name is written {slash}."""
+        return (self.parent.prefix + _escape(self.box.name) + "/") if self.parent else "/"
 
     @property
     def short(self):
@@ -543,6 +549,7 @@ def _drivers(group):
     return out
 
 
+@functools.lru_cache(maxsize=20_000)
 def natural(text):
     """The order of people: R2 before R10."""
     return [(0, int(p), "") if p.isdigit() else (1, 0, p) for p in re.split(r"(\d+)", text) if p]
@@ -664,18 +671,18 @@ def _name_nets(result, sets, names, drivers, aliases):
                 for one in members(text, aliases):
                     node = names.get(("b", id(group), text, one))
                     if node is not None:
-                        offer(node, strength, depth, one if everywhere else use.name + _escape(one))
+                        offer(node, strength, depth, one if everywhere else use.prefix + _escape(one))
             else:
-                offer(group.node, strength, depth, text if everywhere else use.name + _escape(text))
+                offer(group.node, strength, depth, text if everywhere else use.prefix + _escape(text))
         depth = use.path.count("/")
         for _box, pin in group.sheet_pins:
             if group.bus:
                 for one in members(pin.text, aliases):
                     node = names.get(("b", id(group), pin.text, one))
                     if node is not None:
-                        offer(node, SHEET_PIN, depth, use.name + _escape(one))
+                        offer(node, SHEET_PIN, depth, use.prefix + _escape(one))
             else:
-                offer(group.node, SHEET_PIN, depth, use.name + _escape(pin.text))
+                offer(group.node, SHEET_PIN, depth, use.prefix + _escape(pin.text))
 
     counts = {}  # how often a part has a pin of that name
     for group in result.groups:
@@ -705,18 +712,24 @@ def _name_nets(result, sets, names, drivers, aliases):
                 for one in members(text, aliases):
                     node = names.get(("b", id(group), text, one))
                     found = best.get(sets.top(node)) if node is not None else None
-                    group.nets[one] = group.nets.get(one) or (found[1] if found else group.use.name + _escape(one))
+                    group.nets[one] = group.nets.get(one) or (found[1] if found else group.use.prefix + _escape(one))
 
 
 def _collect(result, schematic):
     """The parts, and the pins of every net."""
     nodes, seen = {}, set()
+    count, crossed = {}, set()
+    for group in result.groups:
+        count.setdefault(group.net, set()).update((group.use.path, pin.symbol.uid, pin.x, pin.y) for pin in group.pins)
+        if group.no_connects:
+            crossed.add(group.net)
     for group in result.groups:
         flagged = bool(group.no_connects)
+        open_ = group.net in crossed and len(count[group.net]) == 1  # (wherever the cross is on the net)
         if group.bus:
             for label in group.labels:
                 if label.kind != "class":
-                    result.buses[label.text if label.kind == "global" else group.use.name + label.text] = list(group.nets.values())
+                    result.buses[label.text if label.kind == "global" else group.use.prefix + label.text] = list(group.nets.values())
             continue
         for label in group.labels:
             if label.kind == "class":
@@ -735,7 +748,7 @@ def _collect(result, schematic):
                     result.pads.setdefault((pin.reference, number), group.net)
                     if not pin.symbol.on_board:
                         continue
-                    kind = pin.kind + ("+no_connect" if flagged else "")
+                    kind = pin.kind + ("+no_connect" if open_ else "")
                     nodes.setdefault(group.net, []).append((pin.reference, number, kind, pin.name))
     result.classes = {net: many for net, many in result.classes.items() if many and net}
     for name in sorted(nodes, key=natural):
@@ -757,7 +770,8 @@ def _parts(result, schematic):
             placed.setdefault(reference, []).append((use, symbol, unit_of(symbol, use.path), drawn))
     for reference in sorted(placed, key=natural):
         many = sorted(placed[reference], key=lambda one: one[2])
-        use, symbol, _unit, _drawn = many[0]
+        # (units on several sheets: the one on the lowest page stands for the part, as in KiCad)
+        use, symbol, _unit, _drawn = min(many, key=lambda one: (natural(one[0].page), one[2]))
         base = use.short.rstrip("/")
         part = PartInfo(
             reference,
@@ -773,7 +787,7 @@ def _parts(result, schematic):
             in_positions=all(one[1].in_positions for one in many),
         )
         for _use, one, _unit, _drawn in many:
-            part.value = part.value or m.field_value(one, "Value")
+            part.value = part.value or textvars.expand(m.field_value(one, "Value"), None, one)
             part.footprint = part.footprint or m.field_value(one, "Footprint")
             part.datasheet = part.datasheet or m.field_value(one, "Datasheet")
             part.description = part.description or m.field_value(one, "Description")

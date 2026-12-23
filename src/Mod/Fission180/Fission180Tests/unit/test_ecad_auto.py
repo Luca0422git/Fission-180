@@ -213,6 +213,26 @@ class Board(unittest.TestCase):
         a = self.check(board, found, rings)["J1"]
         self.assertLess(min(a[0], a[1], 60 * MM - a[2], 40 * MM - a[3]), 1.6 * MM)
 
+    def test_a_plug_gets_in(self):
+        """A USB socket opens over the board's edge, its front in line with it, whatever the way it is turned."""
+        shape = [model.Graphic("rect", [(-4_500_000, -3_700_000), (4_500_000, 3_700_000)], layer="F.Fab")]
+        for size in (None, (60, 40)):
+            socket = package("J1", [(-3, -4, "VBUS"), (0, -4, "GND"), (3, -4, "D")], 11, 9.4)
+            socket.name, socket.graphics = "Any:USB_C_Receptacle_X", socket.graphics + shape
+            board = model.Board(footprints=[socket, two("R1", "VBUS", "A"), two("R2", "A", "GND"), two("R3", "D", "A")])
+            ring = size and [[(0, 0), (size[0] * MM, 0), (size[0] * MM, size[1] * MM), (0, size[1] * MM), (0, 0)]]
+            found = auto_place.propose(board, None, ring)
+            left, top, right, bottom = found.outline or (0, 0, *ring[0][2])
+            x, y, angle = found.places[socket.uid]
+            far = {0: bottom - y, 90: right - x, 180: y - top, 270: x - left}[angle]  # (counter-clockwise: down, right, up, left)
+            self.assertEqual(far, 3_700_000 + auto_place.INSIDE, (angle, size))
+
+    def test_parts_stand_in_the_middle_of_a_roomy_board(self):
+        parts = [two("R%d" % n, "A%d" % n, "A%d" % (n + 1)) for n in range(4)]
+        found = auto_place.propose(model.Board(footprints=parts), None, [[(0, 0), (80 * MM, 0), (80 * MM, 60 * MM), (0, 60 * MM)]])
+        xs, ys = [p[0] for p in found.places.values()], [p[1] for p in found.places.values()]
+        self.assertLess(abs((min(xs) + max(xs)) / 2 - 40 * MM) + abs((min(ys) + max(ys)) / 2 - 30 * MM), 3 * MM)
+
     def test_locked_ones_stay_and_holes_go_to_the_corners(self):
         rings = [[(0, 0), (50 * MM, 0), (50 * MM, 30 * MM), (0, 30 * MM)]]
         held = two("R9", "A", "C")

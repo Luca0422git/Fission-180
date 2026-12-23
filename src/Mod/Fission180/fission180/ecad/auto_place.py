@@ -24,6 +24,11 @@ STEP = MM // 2  # places stand on this grid
 GAP = MM // 2  # between courtyards
 RIM = MM  # between a courtyard and the board's edge
 CONNECTOR = re.compile(r"^(?:J|P|CN|CON|USB)\d", re.I)
+# connectors a plug goes into from the side, and which way they open at 0 degrees (y down; ours and KiCad's)
+MOUTHS = ((re.compile(r"USB(?!.*Vertical)|TerminalBlock|HDMI|(JST|Molex).*Horizontal", re.I), (0, 1)),
+          (re.compile(r"BarrelJack", re.I), (-1, 0)), (re.compile(r"Pin(Header|Socket).*Horizontal", re.I), (1, 0)))  # fmt: skip
+FLUSH = re.compile(r"USB|HDMI|BarrelJack", re.I)  # those stand with their front at the board's edge
+INSIDE = MM // 5  # ...so much behind it
 HOLE = re.compile(r"^(?:H|MH|MK)\d", re.I)
 
 
@@ -52,6 +57,14 @@ def courtyard(footprint):
         return -MM, -MM, MM, MM
     return (min(b[0] for b in boxes) - more, min(b[1] for b in boxes) - more,
             max(b[2] for b in boxes) + more, max(b[3] for b in boxes) + more)  # fmt: skip
+
+
+def _front(footprint, way):
+    """How far its body reaches from its middle to where it opens; None when its drawing does not tell."""
+    boxes = [_box(g) for g in footprint.graphics if g.layer.endswith(".Fab") and g.points and g.kind not in ("text", "textbox")]
+    if not boxes:
+        return None
+    return max((b[2] * way[0] if way[0] > 0 else -b[0]) if way[0] else (b[3] if way[1] > 0 else -b[1]) for b in boxes)
 
 
 def _with_print(footprint, box):
@@ -83,6 +96,9 @@ class _Part:
         self.box = _with_print(footprint, courtyard(footprint))
         self.pads = [(p.x, p.y, p.net) for p in footprint.pads if p.net]
         self.edge = bool(CONNECTOR.match(self.reference)) and not fixed
+        name = footprint.name.rpartition(":")[2]
+        self.mouth = next((way for kind, way in MOUTHS if kind.match(name) or kind.search(name)), None) if self.edge else None
+        self.front = _front(footprint, self.mouth) if self.mouth and FLUSH.search(name) else None
         self.hole = bool(HOLE.match(self.reference)) and not self.pads
         self.frames = {}
 
@@ -102,6 +118,13 @@ class _Part:
                 pads.setdefault(net, []).append(place.apply(matrix, x, y))
             got = self.frames[angle] = ((min(xs), min(ys), max(xs), max(ys)), pads)
         return got
+
+    def opens(self):
+        """Where it opens now: (-1, 0) to the left... None: anywhere."""
+        if self.mouth is None:
+            return None
+        x, y = place.apply(place.turn(self.angle), *(v * 1000 for v in self.mouth))
+        return round(x / 1000), round(y / 1000)
 
     def here(self):
         a, b, c, d = self.frame(self.angle)[0]
@@ -222,6 +245,10 @@ class _Board:
         wide, high = a[2] - a[0], a[3] - a[1]
         lies = near in sides[2:]
         across = (high > wide * 1.2) if lies else (wide > high * 1.2)
+        mouth = part.opens()
+        if mouth is not None:  # (a plug has to get in)
+            far = sides[{(-1, 0): 0, (1, 0): 1, (0, -1): 2, (0, 1): 3}[mouth]]
+            return 2.0 * abs(far) / MM + (0 if far == near else 12)
         return 2.0 * abs(near) / MM + (6 if across else 0)
 
     def cost(self, part):
@@ -286,6 +313,7 @@ def propose(board, uids=None, rings=None, corner=(100 * MM, 100 * MM), work=1.0)
         x1, y1, x2, y2 = corner[0], corner[1], corner[0] + x2, corner[1] + y2
         rings = [[(x1, y1), (x2, y1), (x2, y2), (x1, y2)]]
     rings = [[tuple(p) for p in ring] for ring in rings]
+    rings = [ring[:-1] if len(ring) > 3 and ring[0] == ring[-1] else ring for ring in rings]
     field_ = _Board(parts, rings, {})
     _corners(field_, [p for p in free if p.hole])
     free = [p for p in free if not p.fixed]
@@ -293,6 +321,8 @@ def propose(board, uids=None, rings=None, corner=(100 * MM, 100 * MM), work=1.0)
     _start(field_, free, rng)
     _anneal(field_, free, rng, work)
     crowded = [p.uid for p in free if not _settle(field_, p)]
+    if not own and not crowded and all(p.hole for p in parts if p not in free):
+        _amid(field_, free)
     for part in free:
         _level(part)
     result = Proposal({p.uid: (p.x, p.y, p.angle) for p in parts if p.uid in chosen}, None, 0, crowded)
@@ -302,8 +332,30 @@ def propose(board, uids=None, rings=None, corner=(100 * MM, 100 * MM), work=1.0)
         result.outline = (
             out(min(b[0] for b in boxes) - RIM, -1), out(min(b[1] for b in boxes) - RIM, -1),
             out(max(b[2] for b in boxes) + RIM, 1), out(max(b[3] for b in boxes) + RIM, 1))  # fmt: skip
+    x1, y1, x2, y2 = result.outline or (field_.x1, field_.y1, field_.x2, field_.y2)
+    for part in free:
+        way = part.opens() if part.front else None
+        if way:
+            to = {(-1, 0): part.x - x1, (1, 0): x2 - part.x, (0, -1): part.y - y1, (0, 1): y2 - part.y}[way] - part.front - INSIDE
+            if abs(to) < 4 * MM and (own or _straight(field_, part, way, to)):  # (it stands at that edge: now with its front in line with it)
+                part.x, part.y = part.x + way[0] * to, part.y + way[1] * to
+                field_.redo(part)
+                result.places[part.uid] = (part.x, part.y, part.angle)
     result.airwires = sum(math.hypot(a - c, b - d) for edges in field_.edges.values() for a, b, c, d in edges)
     return result
+
+
+def _straight(field_, part, way, to):
+    """Is the board's edge a straight line in front of a connector that moves by `to`?"""
+    a, b, c, d = part.here()
+    along = [(b, d), (a, c)][way[0] == 0]
+    front = (part.x if way[0] else part.y) + sum(way) * (to + part.front)
+    for spot in (along[0], sum(along) // 2, along[1]):
+        for more, wanted in ((-MM // 2, True), (MM // 2, False)):
+            deep = front + sum(way) * (INSIDE + more)
+            if _inside(*((deep, spot) if way[0] else (spot, deep)), field_.rings[0]) != wanted:
+                return False
+    return True
 
 
 def _corners(field_, holes):
@@ -414,6 +466,29 @@ def _settle(field_, part):
     _cost, part.x, part.y, part.angle = best
     field_.redo(part)
     return True
+
+
+def _amid(field_, free):
+    """The parts as one group to the middle of a board that has room to spare; connectors stay at their edges."""
+    boxes = [p.here() for p in free]
+    box = min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes)
+    dx, dy = (field_.x1 + field_.x2 - box[0] - box[2]) // 2, (field_.y1 + field_.y2 - box[1] - box[3]) // 2
+    for part, b in zip(free, boxes):
+        if part.edge:
+            sides = (b[0] - field_.x1, field_.x2 - b[2], b[1] - field_.y1, field_.y2 - b[3])
+            near = min(sides)
+            if near < 3 * MM:
+                dx, dy = (0, dy) if near in sides[:2] else (dx, 0)
+    for share in (1, 0.5):
+        shift = _snap(dx * share), _snap(dy * share)
+        for part in free:
+            part.x, part.y = part.x + shift[0], part.y + shift[1]
+        if not any(field_.clash(part) for part in free):
+            break
+        for part in free:
+            part.x, part.y = part.x - shift[0], part.y - shift[1]
+    for part in free:
+        field_.redo(part)
 
 
 def _level(part):

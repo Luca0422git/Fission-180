@@ -33,7 +33,7 @@ def _whole(x, y):
 def box_lines(text, style, room):
     """The text with line ends put in, so that no line is wider than `room` (nm); a word that is wider stands out."""
     out = []
-    for line in text.split("\n"):
+    for line in stroke_font.text_lines(text):
         now = ""
         for word in line.split(" "):
             longer = now + " " + word if now else word
