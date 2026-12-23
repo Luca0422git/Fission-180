@@ -161,7 +161,7 @@ KINDS = frozenset(
     "Module Expr Assign AugAssign If For While FunctionDef Return Pass Break Continue arguments arg "
     "Constant Name List Tuple Dict UnaryOp BinOp BoolOp Compare IfExp Call keyword Attribute Subscript Slice "
     "ListComp GeneratorExp comprehension JoinedStr FormattedValue Load Store "
-    "Add Sub Mult Div FloorDiv Mod Pow UAdd USub Not And Or Eq NotEq Lt LtE Gt GtE In NotIn Is IsNot".split())
+    "Add Sub Mult Div FloorDiv Mod Pow UAdd USub Not And Or Eq NotEq Lt LtE Gt GtE In NotIn Is IsNot BitAnd".split())
 
 
 def parse(text, limits=None):

@@ -75,12 +75,17 @@ def same(a, b):
     return abs(a - b) <= 1e-9 * (1.0 + abs(b))
 
 
-def values_of(step):
-    """{name: value} of the params that are not what the program itself says."""
+def values_of(step, ran=None):
+    """{name: value} of the params that are not what the program itself says. `ran`: the values of a run in place
+    of the step's own (a formula may not be worked out yet: what was made is then made again)."""
     from . import preview
 
-    return {one["name"]: value_of(step, one) for one in params_of(step)
-            if not same(value_of(step, one), one["start"]) or preview.formula_of(step, one["prop"])}
+    found = {}
+    for one in params_of(step):
+        value = value_of(step, one) if ran is None else ran[one["name"]]
+        if not same(value, one["start"]) or preview.formula_of(step, one["prop"]):
+            found[one["name"]] = value
+    return found
 
 
 def formulas_of(step):
@@ -391,7 +396,7 @@ def _build(doc, home, where, text, values, formulas, options, feature, result, n
         plain = operation if operation in ("cut", "intersect") else "join"
         if step.Operation != plain:
             step.Operation = plain
-        key = key_of(text, values_of(step))
+        key = key_of(text, values_of(step, {one["name"]: one["value"] for one in result.params}))
         if step.MadeFrom != key or step.Made.isNull():
             step.Made = result.shape
             step.MadeFrom = key

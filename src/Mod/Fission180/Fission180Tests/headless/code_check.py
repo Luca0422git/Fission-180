@@ -1,0 +1,526 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""The Code step in real FreeCAD without a window (run by Fission180Tests/unit/test_code_freecad.py). Prints
+"code BAD <what>" for every failed check and "code done <n>" at the end.
+
+    freecadcmd -c "from Fission180Tests.headless import code_check as c; c.main()"
+
+Every wanted number is worked out by hand here (a formula of the shape), comes from the exported file read back, or
+from the same part made with the ordinary tools."""
+
+import math
+import os
+import random
+import shutil
+import tempfile
+import time
+import zipfile
+
+import FreeCAD as App
+import Part
+
+from fission180 import (
+    bodies, code_examples, code_lang, code_run, code_step, components, mass_exact, parameters, picks, preview,
+    primitives, timeline_core, timeline_ops,
+)
+
+pi = math.pi
+CUT = 1 - pi / 4  # what a round of radius 1 takes off an edge, per mm
+OFF = (10 - 3 * pi) / (12 - 3 * pi)  # and how far the middle of that is from the edge's two faces
+V = App.Vector
+_count = [0]
+
+
+def ok(good, what, detail=""):
+    _count[0] += 1
+    if not good:
+        print("\ncode BAD %s %s" % (what, detail), flush=True)
+    return good
+
+
+def near(value, wanted, by=1e-6):
+    return abs(value - wanted) <= by * max(1.0, abs(wanted))
+
+
+def volume(shape):
+    return mass_exact.volume(shape)
+
+
+def helix_length(d0, d1, pitch, height, steps=20000):
+    """The length of a coil's line whose radius goes from d0/2 to d1/2 (Simpson)."""
+    turn = 2 * pi / pitch
+
+    def f(z):
+        r = d0 / 2 + (d1 - d0) / 2 * z / height
+        return math.sqrt((r * turn) ** 2 + ((d1 - d0) / 2 / height) ** 2 + 1)
+
+    h = height / steps
+    return h / 3 * sum(f(i * h) * (1 if i in (0, steps) else 4 if i % 2 else 2) for i in range(steps + 1))
+
+
+TAN10 = math.tan(math.radians(10))
+# (program, its volume by hand[, how near])
+PARTS = [
+    ("make(box(10, 20, 30))", 6000),
+    ("make(cylinder(10, 20))", pi * 25 * 20),
+    ("make(cone(10, 4, 9))", pi * 3 * (25 + 10 + 4)),
+    ("make(cone(10, 0, 9))", pi * 3 * 25),
+    ("make(sphere(10))", pi * 1000 / 6),
+    ("make(torus(20, 6))", 2 * pi**2 * 10 * 9),
+    ("make(rectangle(20, 10, round=2).extrude(3))", (200 - (4 - pi) * 4) * 3),
+    ("make(rectangle(10, 20, round=5).extrude(3))", (100 + pi * 25) * 3),
+    ("make(ellipse(10, 6).extrude(2))", pi * 15 * 2),
+    ("make(ellipse(6, 10).extrude(2))", pi * 15 * 2),
+    ("make(slot(20, 6).extrude(2))", (14 * 6 + pi * 9) * 2),
+    ("make(regular_polygon(6, 10).extrude(2))", 1.5 * math.sqrt(3) * 25 * 2),
+    ("make(regular_polygon(6, 10, flats=True).extrude(2))", 50 * math.sqrt(3) * 2),
+    ("make(polygon([(0, 0), (10, 0), (10, 5)]).extrude(2))", 50),
+    ("make(polygon([(0, 0), (10, 0), (10, 10), (0, 10)], round=1).extrude(2))", (100 - (4 - pi)) * 2),
+    ("make(polygon([(0, 0), (10, 0), arc((15, 5), (10, 10)), (0, 10)]).extrude(2))", (100 + pi * 12.5) * 2),
+    ("make((rectangle(20, 10) - circle(4)).extrude(10, twist=-200))", (200 - 4 * pi) * 10),
+    ("make(rectangle(20, 10).extrude(10, taper=-10))", 2000 - 3000 * TAN10 + 4000 / 3 * TAN10**2),
+    ("make(rectangle(20, 10).extrude(10, both=True))", 2000),
+    ("make(rectangle(20, 10).extrude(-10))", 2000),
+    ("make(rectangle(4, 2).move(x=10).revolve())", 8 * 2 * pi * 10),
+    ("make(rectangle(4, 2).move(x=10).revolve(90))", 8 * 2 * pi * 10 / 4),
+    ("make(circle(4).sweep(line([(0, 0, 0), (0, 0, 20)])))", pi * 4 * 20),
+    ("make(circle(4).sweep(line([(0, 0), (20, 0), (20, 20)], round=5)))", pi * 4 * (30 + pi * 2.5)),
+    ("make(circle(4).sweep(line([(0, 0), (20, 0), (20, 20)])))", pi * 4 * 40),  # (a mitre: as much out as in)
+    ("make((circle(6) - circle(4)).sweep(line([(0, 0), (20, 0), (20, 0, 20)], round=8)))", pi * 5 * (24 + pi * 4)),
+    ("make(circle(2).sweep(helix(20, 5, 30)))", pi * 6 * math.hypot(20 * pi, 5), 1e-5),
+    ("make(rectangle(2, 1).sweep(helix(20, 5, 30)))", 2 * 6 * math.hypot(20 * pi, 5)),
+    ("make(circle(2).sweep(helix(20, 5, 30, top=10)))", pi * helix_length(20, 10, 5, 30), 1e-3),
+    ("make(rectangle(10, 10).offset(1).extrude(1))", 144),
+    ("make(rectangle(10, 10).offset(-1).extrude(1))", 64),
+    ("make(line([(0, 0), (10, 0)]).thicken(2).extrude(1))", 20 + pi),
+    ("make(line([(0, 0), (10, 0)], smooth=True).thicken(2).extrude(1))", 20 + pi),
+    ("make(line([(0, 0), (10, 0), (10, 10)], round=3).thicken(2).extrude(1))", (14 + pi * 1.5) * 2 + pi),
+    ("make(loft([rectangle(10, 10), rectangle(5, 5).move(z=6)], straight=True))", 2 * (100 + 25 + 50)),
+    ("make(loft([circle(10), circle(6).move(z=6)]))", pi * 2 * (25 + 9 + 15)),
+    ("make(box(10, 10, 10) - cylinder(4, 10))", 1000 - 40 * pi),
+    ("make(box(10, 10, 10) + box(10, 10, 10).move(x=5))", 1500),
+    ("make(box(10, 10, 10) & box(10, 10, 10).move(x=5))", 500),
+    ("make(union([box(10, 10, 10).move(x=10 * i) for i in range(5)]))", 5000),
+    ("make(intersection([sphere(10), box(10, 10, 10)]))", pi * 1000 / 12),
+    ("make(box(10, 10, 10).fillet(1, 'upright'))", 1000 - 4 * CUT * 10),
+    ("make(box(10, 10, 10).chamfer(1, 'top left'))", 1000 - 5),
+    ("make(box(10, 10, 10).chamfer(1, 'z=10 along x'))", 1000 - 2 * 5),
+    ("make(box(10, 10, 10).chamfer(1, 'upright', near=(9, 9, 5)))", 1000 - 5),
+    ("make(box(10, 10, 10).shell(1, 'top'))", 1000 - 8 * 8 * 9),
+    ("make(box(10, 10, 10).shell(1))", 1000 - 512),
+    ("make(cylinder(10, 10).fillet(1, 'top'))", 250 * pi - CUT * 2 * pi * (5 - OFF)),
+    ("make(cylinder(10, 10).chamfer(1, 'all'))", 250 * pi - 2 * 0.5 * 2 * pi * (5 - 1 / 3)),
+    ("l = box(20, 20, 2) + box(2, 20, 20).move(x=-9)\nmake(l.fillet(1, 'inside'))", 1520 + CUT * 20),
+    ("make(box(40, 10, 2) - cylinder(3, 2).move(x=-15).repeat(4, x=10))", 800 - 4 * pi * 2.25 * 2),
+    ("make(cylinder(40, 2) - cylinder(3, 2).move(x=15).repeat_round(6))", pi * (400 - 6 * 2.25) * 2),
+    ("p = box(10, 10, 10)\nmake(p + p.mirror('x', at=5))", 2000),
+    ("make(box(10, 10, 10).turn(30, 'x', about=(3, 4, 5)).scale(2))", 8000),
+    ("make(cylinder(10, 10).scale(1, 2, 1))", pi * 500),
+    ("units('in')\nmake(box(1, 1, 1))", 25.4**3),
+    ("units('in')\nw = param('w', 50.8, 'mm')\nmake(box(w, 1, 1))", 2 * 25.4**3),
+    ("units('cm')\nmake(cylinder(1, 1).fillet(0.1, 'top'))", 250 * pi - CUT * 2 * pi * (5 - OFF)),
+    ("pts = [(10 * cos(a), 10 * sin(a)) for a in range(0, 360, 90)]\nmake(polygon(pts).extrude(1))", 200),
+    ("b = box(10, 20, 30).move(x=5)\nx, y, z = b.size()\nmake(box(b.volume() / 600, b.high()[0], b.center()[2]))",
+     10 * 10 * 15),
+    ("make(box(rectangle(3, 4).area(), line([(0, 0), (3, 4)]).length(), 1))", 60),
+]
+
+# (program, words of what it says)
+REFUSED = [
+    ("make(box(10, 10, 10).fillet(6, 'upright'))", "line 1"),
+    ("p = box(10, 10, 10)\nmake(p.fillet(1, 'round'))", "line 2: .fillet: no edge fits"),
+    ("make(box(5, 5, 5) - box(9, 9, 9))", "Nothing is left"),
+    ("make(box(5, 5, 5) & box(5, 5, 5).move(x=9))", "nothing in common"),
+    ("make(rectangle(5, 5))", "extrude"),
+    ("make(polygon([(0, 0), (10, 10), (10, 0), (0, 10)]).extrude(1))", "line 1"),
+    ("make(rectangle(5, 5).revolve())", "line 1"),
+    ("while True:\n    b = box(1, 1, 1)", "too many shapes"),
+    ("make(box(1, 1, 1).repeat(10 ** 6, x=2))", "line 1"),
+    ("b = box(1, 1, 1)\nfor i in range(12):\n    b = b + b.repeat(9000, x=0.1)\nmake(b)", "line 3"),
+]
+
+
+def parts():
+    for row in PARTS:
+        text, wanted = row[:2]
+        result = code_run.run(text)
+        if ok(result.shape is not None, "%r" % text, result.message):
+            made = volume(result.shape)
+            ok(near(made, wanted, row[2] if len(row) > 2 else 1e-6) and result.shape.isValid(), "%r" % text,
+               "%r, by hand %r" % (made, wanted))
+    for text, words in REFUSED:
+        began = time.monotonic()
+        result = code_run.run(text)
+        ok(result.shape is None and words in result.message, "refused: %r" % text[:80], result.message or "it ran")
+        ok(time.monotonic() - began < 70, "refused in time: %r" % text[:80])
+
+
+def examples():
+    """Each example at its own values and at the ends of each value; the plain ones by hand."""
+    hexagon = math.sqrt(3) / 2 * 100
+    by_hand = {
+        "Block with a hole": 60 * 40 * 10 - (4 - pi) * 160 - 160 * pi,
+        "Box with a lid": (4000 - (4 - pi) * 25) * 30 - (76 * 46 - (4 - pi) * 9) * 28,
+        "Shelf bracket": 23250 + 51**2 / 2 * 5 - 8 * (
+            pi / 4 * 4.5**2 * 5 + pi * 2.25 / 12 * (20.25 + 40.5 + 81) - pi / 4 * 20.25 * 2.25),
+        "Honeycomb plate": (6000 - (4 - pi) * 16) * 3 - 26 * hexagon * 3,
+        "Jar with a lid": pi / 4 * (58**2 * 50 + 54**2 * 10 - 50**2 * 58) - CUT * 2 * pi * (29 - OFF),
+    }
+    for title, _what, text in code_examples.EXAMPLES:
+        first = code_run.run(text)
+        if not ok(first.shape is not None and len(first.shape.Solids) == 1, title, first.message):
+            continue
+        if title in by_hand:
+            ok(near(volume(first.shape), by_hand[title]), title, "%r, by hand %r" % (
+                volume(first.shape), by_hand[title]))
+        for one in first.params:
+            tries = [one[end] for end in ("low", "high") if one.get(end) is not None] + list(one.get("choices") or [])
+            tries += [True] if one["kind"] == "truth" else []
+            for value in tries:
+                other = code_run.run(text, {one["name"]: value})
+                good = other.shape is not None and other.shape.isValid() and len(other.shape.Solids) == 1
+                ok(good or "The groove is wider" in other.message, "%s, %s = %s" % (title, one["name"], value),
+                   other.message)
+
+
+def files(folder):
+    """STEP and STL out, read back."""
+    from fission180.ai import headless
+
+    doc = App.newDocument("Files")
+    text = code_examples.text_of("Shelf bracket")
+    step = code_step.build(doc, text)
+    doc.recompute()
+    wanted = volume(step.Shape)
+    host = headless.HeadlessHost()
+    for kind in ("step", "stl"):
+        path = os.path.join(folder, "out." + kind)
+        answer = headless.call("export", {"path": path}, host)
+        if not ok(not answer["is_error"] and os.path.isfile(path), "export " + kind, answer["text"]):
+            continue
+        if kind == "step":
+            shape = Part.read(path)
+            ok(near(volume(shape), wanted) and len(shape.Solids) == 1, "the STEP file", volume(shape))
+        else:
+            import Mesh
+
+            mesh = Mesh.Mesh(path)
+            ok(near(mesh.Volume, wanted, 2e-3) and mesh.isSolid(), "the STL file", (mesh.Volume, wanted))
+    App.closeDocument(doc.Name)
+
+
+def same_as_ordinary_tools(rounds=14):
+    """Random parts, made by a program and by the Box, Cylinder and Fillet tools."""
+    from fission180.ai import headless
+
+    dice = random.Random(727)
+    host = headless.HeadlessHost()
+    for number in range(rounds):
+        w, d, h = [dice.randint(20, 60) for _ in range(3)]
+        lines = ["part = box(%d, %d, %d)" % (w, d, h)]
+        calls = [("primitive", {"kind": "box", "x": -w / 2, "y": -d / 2, "length": w, "width": d, "height": h,
+                                "operation": "new_body", "name": "Part"})]
+        radius = dice.choice([0, 2, 3])
+        if radius:
+            lines.append("part = part.fillet(%d, 'upright')" % radius)
+            calls.append(("fillet", {"radius": radius, "edges": {
+                "type": "line", "parallel": [0, 0, 1], "count": 4}}))
+        for _ in range(dice.randint(2, 6)):
+            sign = dice.choice("+--")
+            size, high = dice.randint(3, 15), dice.randint(4, 30)
+            x, y = [round(dice.uniform(-0.45, 0.45) * v, 2) for v in (w, d)]
+            z = round(dice.uniform(-0.2, 0.9) * h, 2)
+            args = {"offset": z, "height": high, "operation": "join" if sign == "+" else "cut"}
+            if dice.random() < 0.5:
+                lines.append("part %s= cylinder(%d, %d).move(x=%s, y=%s, z=%s)" % (sign, size, high, x, y, z))
+                args.update(kind="cylinder", x=x, y=y, diameter=size)
+            else:
+                deep = dice.randint(3, 15)
+                lines.append("part %s= box(%d, %d, %d).move(x=%s, y=%s, z=%s)" % (sign, size, deep, high, x, y, z))
+                args.update(kind="box", x=x - size / 2, y=y - deep / 2, length=size, width=deep)
+            calls.append(("primitive", args))
+        text = "\n".join(lines) + "\nmake(part)"
+        answers = [headless.call("new_design", {"name": "Ordinary%d" % number}, host)]
+        answers += [headless.call(tool, args, host) for tool, args in calls]
+        doc = App.ActiveDocument
+        wrong = [a["text"] for a in answers if a["is_error"]]
+        if wrong:  # (a cut that misses, a cut in two: the ordinary tool says no; not this check's matter)
+            App.closeDocument(doc.Name)
+            continue
+        shape = bodies.solid_bodies(doc)[0].Shape
+        result = code_run.run(text)
+        if ok(result.shape is not None, "random part %d" % number, result.message + "\n" + text):
+            mine = result.shape
+            ok(near(volume(mine), volume(shape), 1e-7) and near(mine.Area, shape.Area, 1e-7)
+               and (mine.CenterOfGravity - shape.CenterOfGravity).Length < 1e-5, "random part %d" % number,
+               "%r and %r\n%s" % (volume(mine), volume(shape), text))
+        App.closeDocument(doc.Name)
+
+
+PLATE = """w = param("width", 60, "mm")
+n = param("holes", 4)
+part = rectangle(w, 40).extrude(6)
+part -= cylinder(5, 6).move(x=14).repeat_round(int(n))
+make(part)"""
+HOLE = pi * 2.5**2 * 6
+
+
+def _edges(shape, fits):
+    return ["Edge%d" % (i + 1) for i, e in enumerate(shape.Edges) if fits(e)]
+
+
+def _top_long(e):
+    """The two long edges on top."""
+    ends = [v.Point for v in e.Vertexes]
+    return len(ends) == 2 and all(abs(p.z - 6) < 1e-9 and abs(abs(p.y) - 20) < 1e-9 for p in ends) \
+        and abs(ends[0].x - ends[1].x) > 1
+
+
+def later_steps():
+    """A fillet and a hole behind the step; its values and its program change."""
+    doc = App.newDocument("Later")
+    doc.UndoMode = 1
+    step = code_step.build(doc, PLATE)
+    doc.recompute()
+    body = bodies.body_of(step)
+    ok(near(volume(step.Shape), 14400 - 4 * HOLE), "the plate", volume(step.Shape))
+    fillet = body.newObject("PartDesign::Fillet", "Fillet")
+    fillet.Base = (step, _edges(step.Shape, _top_long))
+    fillet.Radius = 1
+    doc.recompute()
+    top = next("Face%d" % (i + 1) for i, f in enumerate(fillet.Shape.Faces)
+               if abs(f.CenterOfMass.z - 6) < 1e-9 and f.normalAt(0, 0).z > 0.9)
+    sketch = body.newObject("Sketcher::SketchObject", "Centre")
+    sketch.AttachmentSupport = [(fillet, top)]
+    sketch.MapMode = "FlatFace"
+    sketch.addGeometry(Part.Circle(V(0, 0, 0), V(0, 0, 1), 3), False)
+    pocket = body.newObject("PartDesign::Pocket", "Pocket")
+    pocket.Profile = sketch
+    pocket.Type = "ThroughAll"
+    doc.recompute()
+
+    def check(what, w, n, corner=0.0):
+        long = [e for e in step.Shape.Edges if _top_long(e)]
+        picked = [step.Shape.getElement(s) for s in fillet.Base[1]]
+        wanted = w * 240 - n * HOLE - 2 * CUT * w - 9 * pi * 6 - corner
+        ok(near(volume(pocket.Shape), wanted) and len(long) == 2 and all(_top_long(e) for e in picked), what, "%r, by hand %r, %s" % (
+            volume(pocket.Shape), wanted, [o.getStatusString() for o in (step, fillet, pocket)]))
+
+    check("a fillet and a hole after it", 60, 4)
+    step.Value_width = 90
+    doc.recompute()
+    check("the width changed", 90, 4)
+    for n in (7, 3, 12, 4):
+        step.Value_holes = n
+        doc.recompute()
+        check("%d holes" % n, 90, n)
+    code_step.update(step, text=PLATE.replace("make(part)", "part = part.chamfer(1, 'upright straight')\nmake(part)"))
+    doc.recompute()
+    # (each corner of the plate cut off under the fillet: the long edges are 2 shorter)
+    long = [step.Shape.getElement(s) for s in fillet.Base[1]]
+    ok(all(_top_long(e) and near(e.Length, 88) for e in long), "another program: the fillet kept its edges",
+       [e.Length for e in long])
+    code_step.update(step, text="make(cylinder(40, 6))")
+    doc.recompute()
+    ok("Invalid" in fillet.State or fillet.Shape.isNull(), "edges that are gone are said, not taken elsewhere",
+       (fillet.State, fillet.Base))
+    code_step.update(step, text=PLATE)
+    doc.recompute()
+    ok(near(step.Value_width.Value, 60) or near(step.Value_width.Value, 90), "the values are there again")
+    App.closeDocument(doc.Name)
+
+
+def life(folder):
+    """Undo, redo, formulas, a wrong value, save and open, suppress, the history marker, copy of a design."""
+    doc = App.newDocument("Life")
+    doc.UndoMode = 1
+    parameters.add_user(doc, "board", "mm", "30 mm")
+    doc.recompute()
+    doc.openTransaction("Code")
+    step = code_step.build(doc, PLATE)
+    doc.recompute()
+    doc.commitTransaction()
+    body = bodies.body_of(step)
+    doc.openTransaction("Values")
+    code_step.update(step, values={"width": 60.0, "holes": 6.0}, formulas={"width": "2 * board"})
+    doc.recompute()
+    doc.commitTransaction()
+    ok(near(volume(step.Shape), 14400 - 6 * HOLE), "a formula and a value", volume(step.Shape))
+    parameters.set_user(doc, "board", "40 mm")
+    doc.recompute()
+    ok(near(volume(step.Shape), 80 * 240 - 6 * HOLE), "the parameter drives it", volume(step.Shape))
+    rows = str(parameters.feature_rows(doc))
+    ok("width" in rows and "2 * Parameters.board" in rows, "Change Parameters lists its values", rows[:600])
+    parameters.set_user(doc, "board", "-1 mm")
+    doc.recompute()
+    ok("Invalid" in step.State and "line 3" in step.getStatusString(), "a value that cannot be is said",
+       step.getStatusString())
+    parameters.set_user(doc, "board", "40 mm")
+    doc.recompute()
+    ok(near(volume(step.Shape), 80 * 240 - 6 * HOLE), "and it comes back", step.getStatusString())
+
+    path = os.path.join(folder, "life.FCStd")
+    doc.saveAs(path)
+    App.closeDocument(doc.Name)
+    before = dict(code_run.STATE)
+    doc = App.openDocument(path)
+    step = doc.getObject("Code")
+    ok(near(volume(step.Shape), 80 * 240 - 6 * HOLE), "saved and opened", volume(step.Shape))
+    doc.recompute(None, True)
+    ok(code_run.STATE["outside"] == before["outside"] and code_run.STATE["here"] == before["here"],
+       "opening and rebuilding runs no program", (before, code_run.STATE))
+    doc.UndoMode = 1
+    doc.openTransaction("One more")
+    code_step.update(step, values={"holes": 2.0}, formulas={"width": "2 * board"})
+    doc.recompute()
+    doc.commitTransaction()
+    ok(near(volume(step.Shape), 80 * 240 - 2 * HOLE), "changed after opening", volume(step.Shape))
+    doc.undo()
+    doc.recompute()
+    ok(near(volume(step.Shape), 80 * 240 - 6 * HOLE), "Undo", volume(step.Shape))
+    doc.redo()
+    doc.recompute()
+    ok(near(volume(step.Shape), 80 * 240 - 2 * HOLE), "Redo", volume(step.Shape))
+
+    body = bodies.body_of(step)
+    cut = code_step.build(doc, "make(cylinder(3, 6).move(x=30, y=15))", options={"operation": "cut", "into": body.Name})
+    doc.recompute()
+    drill = pi * 1.5**2 * 6
+    ok(bodies.body_of(cut) is bodies.body_of(step), "a cut goes into the body")
+    ok(near(volume(cut.Shape), 80 * 240 - 2 * HOLE - drill), "a cut", volume(cut.Shape))
+    timeline_ops.suppress(doc, [cut.Name])
+    ok(near(volume(bodies.body_of(step).Shape), 80 * 240 - 2 * HOLE), "suppressed", volume(bodies.body_of(step).Shape))
+    timeline_ops.unsuppress(doc, [cut.Name])
+    timeline_ops.roll(doc, timeline_core.tips_for_step(timeline_ops.timeline(doc), "prev"))
+    ok(near(volume(bodies.body_of(step).Shape), 80 * 240 - 2 * HOLE), "the marker before the cut",
+       volume(bodies.body_of(step).Shape))
+    timeline_ops.roll_to_end(doc)
+    ok(near(volume(bodies.body_of(step).Shape), 80 * 240 - 2 * HOLE - drill), "the marker at the end",
+       volume(bodies.body_of(step).Shape))
+    App.closeDocument(doc.Name)
+
+    # a FreeCAD (or an older Fission 180) that does not know the step: the shape is there
+    other = os.path.join(folder, "other.FCStd")
+    with zipfile.ZipFile(path) as old, zipfile.ZipFile(other, "w") as new:
+        for entry in old.infolist():
+            data = old.read(entry)
+            if entry.filename == "Document.xml":
+                ok(b"fission180.code_step" in data, "the file names our module")
+                data = data.replace(b"fission180.code_step", b"fission180.no_such_module")
+            new.writestr(entry.filename, data)
+    doc = App.openDocument(other)
+    step = doc.getObject("Code")
+    ok(near(volume(step.Shape), 80 * 240 - 6 * HOLE), "without our code the shape is still there", volume(step.Shape))
+    App.closeDocument(doc.Name)
+
+
+def operations():
+    """New bodies, joins, cuts through several bodies, a component that is moved and turned."""
+    doc = App.newDocument("Operations")
+    doc.UndoMode = 1
+    one = code_step.build(doc, "make(box(20, 20, 10))")
+    doc.recompute()
+    two = code_step.build(doc, "make(box(20, 20, 10).move(x=30))")
+    doc.recompute()
+    ok(bodies.body_of(one) is not bodies.body_of(two) and len(bodies.solid_bodies(doc)) == 2, "two bodies")
+    try:
+        code_step.build(doc, "make(box(1, 1, 1).repeat(3, x=5))")
+        ok(False, "three pieces are no body")
+    except code_step.CodeStepError as exc:
+        ok("3 separate pieces" in str(exc) and "line 1" in str(exc), "three pieces are no body", exc)
+    cut = code_step.build(doc, "make(cylinder(4, 60).turn(90, 'y').move(x=-10, z=5))",
+                          options={"operation": "cut", "bodies": "auto"})
+    doc.recompute()
+    whole = sum(volume(b.Shape) for b in bodies.solid_bodies(doc))
+    ok(near(whole, 8000 - 4 * pi * 40), "a cut through both bodies", whole)
+    code_step.update(cut, text="make(cylinder(6, 60).turn(90, 'y').move(x=-10, z=5))")
+    doc.recompute()
+    whole = sum(volume(b.Shape) for b in bodies.solid_bodies(doc))
+    ok(near(whole, 8000 - 9 * pi * 40), "changed in both bodies", whole)
+    both = code_step.build(doc, "make(cylinder(3, 20).move(x=5).repeat(2, x=0, y=5))",
+                           options={"operation": "cut", "into": bodies.body_of(one).Name,
+                                    "bodies": [bodies.body_of(one)]})
+    doc.recompute()
+    ok("Invalid" not in both.State and near(volume(bodies.body_of(one).Shape) + volume(
+        bodies.body_of(two).Shape), whole - 2 * pi * 2.25 * 10 + _crossing(3, 1.5, (0, 5))),
+       "two holes with one step", (volume(bodies.body_of(one).Shape), both.getStatusString()))
+    try:
+        code_step.build(doc, "make(box(1, 1, 1).move(x=500))", options={"operation": "cut", "bodies": "auto"})
+        ok(False, "a cut that reaches nothing")
+    except primitives.PrimitiveError:
+        ok(True, "a cut that reaches nothing")
+    App.closeDocument(doc.Name)
+
+    doc = App.newDocument("Component")
+    part = components.new_component(doc, "Arm")
+    part.Placement = App.Placement(V(100, 50, 7), App.Rotation(V(0, 0, 1), 90))
+    doc.recompute()
+    step = code_step.build(doc, "make(box(20, 10, 5).move(x=10))", component=part)
+    doc.recompute()
+    body = bodies.body_of(step)
+    ok(components.container_of(body) is part, "it goes into the component")
+    box = bodies.global_shape(body).BoundBox
+    ok(near(box.XMin, 95) and near(box.XMax, 105) and near(box.YMin, 50) and near(box.YMax, 70)
+       and near(box.ZMin, 7), "its numbers are the component's", box)
+    hole = code_step.build(doc, "make(cylinder(4, 5).move(x=10))", options={"operation": "cut", "into": body.Name})
+    doc.recompute()
+    ok(near(volume(hole.Shape), 1000 - 20 * pi), "a cut in it", volume(hole.Shape))
+    part.Placement = App.Placement(V(0, 0, 0), App.Rotation(V(1, 0, 0), 45))
+    doc.recompute()
+    ok(near(volume(hole.Shape), 1000 - 20 * pi) and "Invalid" not in hole.State, "the component moved")
+    App.closeDocument(doc.Name)
+
+
+def _crossing(radius, small, places, steps=4000):
+    """What cylinders of radius `small` along z share with one of `radius` along x (Simpson), at these y."""
+    total = 0.0
+    for y0 in places:
+        h = 2 * small / steps
+        for i in range(steps + 1):
+            t = -small + i * h
+            y = y0 + t
+            if abs(y) >= radius:
+                continue
+            f = 2 * math.sqrt(max(0.0, small * small - t * t)) * 2 * math.sqrt(radius * radius - y * y)
+            total += f * (1 if i in (0, steps) else 4 if i % 2 else 2) * h / 3
+    return total
+
+
+def running():
+    """An endless calculation is stopped, a crash of the other program is said, both without harm to this one."""
+    began = time.monotonic()
+    job = code_run.Job("b = box(9, 9, 9)\nfor i in range(400):\n    b = (b - cylinder(3, 9).move(x=i / 100)).fillet(0.01)"
+                       "\nmake(b)")
+    while time.monotonic() - began < 0.5 and job.poll() is None:
+        time.sleep(0.01)
+    stopping = time.monotonic()
+    job.cancel(wait=True)
+    ok(time.monotonic() - stopping < 10 and job.result is not None and job.result.shape is None, "Stop",
+       job.result and job.result.message)
+    ok(near(volume(code_run.run("make(box(1, 2, 3))").shape), 6), "the next run works")
+    job = code_run.Job("while True:\n    pass")
+    if job.number is not None:
+        code_run.OUTSIDE.process.kill()  # (as a crash of the geometry kernel would end it)
+        code_run.OUTSIDE.process.wait()
+        while job.poll() is None:
+            time.sleep(0.01)
+        ok("crashed" in job.result.message, "a crash is said", job.result.message)
+        ok(near(volume(code_run.run("make(box(1, 2, 3))").shape), 6), "and the next run works")
+
+
+def main():
+    folder = tempfile.mkdtemp(prefix="fission180-code-")
+    picks.install()
+    try:
+        for check in (parts, examples, lambda: files(folder), same_as_ordinary_tools, later_steps,
+                      lambda: life(folder), operations, running):
+            began = time.monotonic()
+            try:
+                check()
+            except Exception as exc:
+                import traceback
+
+                ok(False, "a check stopped", "%s\n%s" % (exc, traceback.format_exc()[-1500:]))
+            print("\ncode took %.1f s %s" % (time.monotonic() - began, getattr(check, "__name__", "")), flush=True)
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+    print("\ncode done %d" % _count[0], flush=True)

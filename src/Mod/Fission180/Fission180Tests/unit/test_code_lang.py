@@ -101,7 +101,7 @@ class ItIsLikePython(unittest.TestCase):
             "print(f'{3.14159:.2f} {7:03d} {\"a\"}{1 + 1}', 'a' + 'b' * 3, 'abc'[1], 'b' in 'abc')",
             "print(min(3, 1), max([1, 5]), abs(-2), round(2.5), round(1.257, 2), int(3.9), float(2), str(4))",
             "print(list(zip([1, 2], [3, 4])), list(enumerate([5, 6], 1)), sorted([3, 1, 2]), list(reversed([1, 2])))",
-            "def make_adder(k):\n    def add(v):\n        return v + k\n    return add\nprint(make_adder(3)(4))",
+            "def make_adder(k):\n    def add(v):\n        return v + k\n    return add\nthree = make_adder(3)\nprint(three(4))",
         ):
             self.same(text)
 
@@ -171,7 +171,8 @@ class Attacks(unittest.TestCase):
         "box(True, 1, 1)", "box('1', 1, 1)", "box(1, 1)", "box(1, 1, 1, 1)", "box(1, 1, 1, wide=1)",
         "x = {}\nfor i in range(10 ** 7):\n    x[i] = i", "x = {[]: 1}", "x = {}[1]", "x = [1][5]", "x = 1 / 0",
         "x = 1 % 0", "x = 1 // 0.0", "x = 0 ** -1", "x = sqrt(-1)", "x = acos(2)", "x = 1 + 'a'", "x = 'a' < 1",
-        "x = -'a'", "x = [1] + 1", "x = None + 1", "x = sorted([1, 'a'])", "x = sum(['a'])", "x = max([])",
+        "x = -'a'", "x = [1] + 1", "x = None + 1", "x = sorted([1, 'a'])", "x = list(5)",
+        "x = enumerate([1], 'a')", "x = enumerate([1], 0.5)", "x = all(range(10 ** 12))", "x = sum(['a'])", "x = max([])",
         "x, y = 1", "x, y = [1, 2, 3]", "for x in 5:\n    pass", "nobody", "nobody(1)", "1(2)", "'a'(1)",
         "param('a', 1)\nparam('a', 2)", "param('__class__', 1)", "param(1, 1)", "param('a' * 99, 1)", "param('a', [1])",
         "param('a', 1, 'parsec')", "param('a', 5, max=3)", "units('mile')", "units('in')\nunits('cm')\nbox(1,1,1)\nunits('mm')",
