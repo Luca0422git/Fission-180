@@ -154,7 +154,7 @@ class GenerateDialog(FocusBack, QtWidgets.QDialog):
         self.table.setRowCount(len(wishes))
         self.bars, self.words = [], []
         for i, wish in enumerate(wishes):
-            goal = "the lightest" if wish["goal"]["goal"] == core.LIGHT else "the stiffest"
+            goal = "light" if wish["goal"]["goal"] == core.LIGHT else "the stiffest"
             self.table.setItem(i, 0, QtWidgets.QTableWidgetItem("%s, %s" % (core.way_text(wish["making"]), goal)))
             self.table.setItem(i, 1, QtWidgets.QTableWidgetItem(wish["material"]["name"]))
             bar = QtWidgets.QProgressBar()

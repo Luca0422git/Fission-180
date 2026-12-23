@@ -569,7 +569,7 @@ class GravityCommand(_Command):
 
 class ObjectiveCommand(_Command):
     label, icon = "Objective", "gen_objective"
-    tip = "The lightest part that is strong enough, or the stiffest part of a given mass"
+    tip = "A light part that is strong enough, or the stiffest part of a given mass"
     run = _panel("open_objective")
 
 

@@ -363,14 +363,16 @@ def corrected():
     gen.change_settings(study, {"detail": "draft"})
     STATE["follow"] = True
 
-    def go(ratio, refuse=False):
+    def go(ratio, refuse=False, searches=core.SEARCHES):
         Check.ratio = ratio
         STATE.update(asked=[], first=None, refuse=refuse)
+        core.SEARCHES, most = searches, core.SEARCHES
         run = gen.generate(study)
         run.wait(60)
+        core.SEARCHES = most
         return run, gen.rows(study)[0]
 
-    run, row = go(0.95)
+    run, row = go(0.95, searches=1)
     check(len(STATE["asked"]) == 1 and row["tries"] in (2, 3), "a little too weak: the same shape again, a little thicker", (STATE["asked"], row["tries"]))
     near(row["safety"], 0.95 * 2.0 * STATE["more"] ** 4, "the last one is the outcome", 0.001)
     check(row["state"] == core.MEETS and 2.0 <= row["safety"] < 2.9, "and it holds", row["safety"])
@@ -379,6 +381,12 @@ def corrected():
     check(row["state"] == core.MEETS and 2.0 <= row["safety"] < 2.9, "a little above what was asked at the end", row["safety"])
     run, row = go(2.0)
     check(STATE["more"] < 1 and row["state"] == core.MEETS and 2.0 <= row["safety"] < 2.9, "much too strong: lighter", (STATE["more"], row["safety"]))
+    Check.seen.clear()
+    run, row = go(1.6)
+    check(len(STATE["asked"]) > 1 and STATE["options"][-1].goal == "stiff" and row["tries"] > 1, "one that holds is not the end: another search with less", (STATE["asked"], row["tries"]))
+    held = [c.result["mass"] for c in Check.seen if c.result["safety"] >= 2.0]
+    check(row["state"] == core.MEETS and row["mass"] == min(held) and len(held) > 1, "the lightest that holds is kept", (row["mass"], held))
+    check(any("%d weights were tried" % row["tries"] in n for n in row["notes"]), "how many were tried is said", row["notes"])
     run, row = go(1e-4)
     check(row["state"] == core.BELOW and len(STATE["asked"]) <= core.SEARCHES, "never strong enough is said", (row["state"], STATE["asked"]))
     check("was found where 2 was asked" in row["why"], "with the numbers", row["why"])
@@ -388,23 +396,23 @@ def corrected():
     check(any("Even the whole part" in n for n in row["notes"]), "with the reason", row["notes"])
     Check.seen.clear()
     STATE["finer"] = 0.9
-    run, row = go(1.2)
+    run, row = go(1.2, searches=1)
     check(row["state"] == core.MEETS and row["tries"] == 1 and len(Check.seen) == 2 and Check.seen[1].size > 0, "a narrow pass is checked again with smaller elements", (row, len(Check.seen)))
     near(row["safety"], 2.4 * 0.9, "and the lower number counts")
     check(any("made twice" in n and "2.4" in n and "2.16" in n for n in row["notes"]), "both can be read", row["notes"])
-    run, row = go(1.05)
+    run, row = go(1.05, searches=1)
     check(row["state"] == core.MEETS and row["tries"] >= 2, "too weak on the finer mesh: another try", (row["tries"], row["safety"]))
     check(any("ribs were made evenly thicker" in n and "%" in n for n in row["notes"]), "how much was added is said", row["notes"])
     STATE["finer"] = None
     core.TRIES, tries = 1, core.TRIES
     run, row = go(1.05)
     core.TRIES = tries
-    check(row["state"] == core.UNCHECKED and "guess" in row["why"] and core.reasons([row])[0] is None, "no second check, no pass", (row["state"], row["why"]))
+    check(row["state"] == core.UNCHECKED and row["why"].startswith("Not checked well enough: safety factor 2.1, wanted 2,") and "no answer" in row["why"] and core.reasons([row])[0] is None, "no second check, no pass", (row["state"], row["why"]))
     STATE.update(finer=1.0, blind=True)
     run, row = go(1.3)
     check(row["state"] == core.MEETS and STATE["options"][-1].goal == "stiff" and "1.2" not in str(row["why"]) + str(row["notes"]), "the search's own guess of the strength stops nothing and is not shown", (row["state"], row["notes"]))
     STATE.update(unsound=2, bodies=[], blind=False)
-    run, row = go(1.0)
+    run, row = go(1.0, searches=1)
     check(row["state"] == core.MEETS and len(STATE["asked"]) == 1, "no sound solid: the same shape with thicker ribs", (row, STATE["asked"]))
     near(STATE["bodies"][2] / STATE["bodies"][0], gen.THICKER_BY**2, "a step thicker each time")
     STATE["unsound"] = 99

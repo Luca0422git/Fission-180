@@ -260,9 +260,11 @@ class Result:
     mass        tonne
     stress      float32 cells, MPa: von Mises, the highest of all load cases; 0 where there is no material. An
                 estimate on cubes, for colours and for the goal "light": never the strength shown to a person
-    highest     MPa: the stress that all but the worst 0.5 % of the material stays under (a corner between a held face
-                and a free one has no true highest value)
-    safety      yield / highest, or None without a yield strength
+    highest     MPa: the highest stress on the cubes. NOT the part's strength: a Static Stress study of the finished body
+                found 0.98 to 1.45 times as much in five comparisons (three parts, 2026-12-23). Cubes know no notch smaller
+                than themselves, and at a sharp inside corner there is no true highest value at all
+    safety      yield / highest, or None without a yield strength: an estimate before the check, mostly on the
+                kind side for the same reason. Never show it as the safety factor of the part
     movement    mm: the furthest any loaded node moves
     thin        0..1: how much of the shape (without the kept areas) is thinner than the thinnest rib asked for: what no
                 ball of that size, wholly inside the part, reaches (a third of a cube is let through for slanted ribs)

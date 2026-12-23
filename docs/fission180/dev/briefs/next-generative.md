@@ -39,7 +39,11 @@ reach. An outcome whose check fails, or could not be done, stays in the list mar
   the real study finds the part weaker or much stronger than asked, the next mass is read off the answers so far. Near it (60 % of
   the grown material, 30 % in the first go) the same shape is made with its ribs evenly thicker or thinner (only body and check: its strength then rises
   steadily with its weight); farther off the optimizer looks for the stiffest part of that mass (at most three searches and six
-  bodies in all). The lightest one that passed is kept.
+  bodies in all). A body that holds is not the end while tries are left: thinner ribs, then a search with 15 % less. The lightest one
+  that passed is kept, and says how many were tried. Tries aim at 1.3 times the safety factor asked: under 1.25 times a pass is checked
+  again on a finer mesh and the lower number counts (`shape_study_core.near_limit`, `lower_of`).
+- Switching on: `NOT_YET` empty in `generative_ui.py`, `READY` True in `ai/catalog/generative_tools.py`, the help page's first line away,
+  the answers of the four AI tools recorded (`docs_runner`), `make_ai_docs.py`.
 - Milling: the optimizer keeps the rule on its cubes, but smoothing closes corners again. `generative_mill.py` keeps it once more on
   the finer field, each time before the surface is taken from it (`voxel_body_core`'s `rule`). Avoided bodies are widened by what a
   round tool needs to cut their square corners clear. Kept bodies are counted apart; over 1 % out of reach is never recommended.

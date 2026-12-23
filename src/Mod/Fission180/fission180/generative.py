@@ -888,7 +888,7 @@ class Run:
                 # (nothing stronger or lighter can be made: the best of the tries before stays, with what the check found)
                 known = isinstance(error, (_voxel_error(), GenerativeError))
                 (log if known else warn)("%s: outcome %d, no other try: %s" % (self.label, task.number, error))
-                task.notes.append("Another try was not possible%s" % (": %s" % error if known else "."))
+                task.notes.append("Another try%s was not possible%s" % (" with less weight" if any(t["good"] for t in task.tries) else "",": %s" % error if known else "."))
                 self._settle(task)
                 return
             if error is not None:
@@ -926,8 +926,7 @@ class Run:
                 sure = bool(found) and found.get("safety") is not None
                 log("%s: outcome %d, checked again with a finer mesh: safety factor %s, before %s" % (
                     self.label, task.number, core.fmt(found.get("safety"), 3), core.fmt(first["safety"], 3)))
-                found = shape_study_core.lower_of(first, found) if sure else dict(first, notes=[shape_study_core.ONCE] + list(first.get("notes") or []))
-                self._box["unsure"] = not sure
+                found = shape_study_core.lower_of(first, found) if sure else dict(first, once=getattr(check, "message", "") or "")
             self._judge(task, found, check)
 
     def _start(self, task, new=None):
@@ -988,7 +987,10 @@ class Run:
             if box["base"] is not None:  # (the same shape, its ribs evenly thicker or thinner: only another body)
                 result = box["base"]["density"]
             else:
-                result = ENGINE["optimize"](problem_, options, progress, *_from_before(task, mass))
+                start = _from_before(task, mass)
+                log("%s: outcome %d, a search for %s%s" % (
+                    self.label, task.number, "%s g" % core.fmt(1e3 * mass, 4) if mass else "the objective", ", from the shape before" if start else ""))
+                result = ENGINE["optimize"](problem_, options, progress, *start)
             if task.stopped:
                 return
             task.words = "Making a smooth body"
@@ -1051,8 +1053,7 @@ class Run:
         box, goal = self._box, task.wish["goal"]
         if found:
             row = {"shape": box["shape"], "wanted": box["wanted"], "found": found.get("safety"), "moved": found.get("movement"), "mass": found.get("mass")}
-            row["unsure"] = bool(box.get("unsure"))
-            row["good"] = core.good(goal, found) and not row["unsure"]
+            row["good"] = core.good(goal, found)
             row.update(found=found.get("safety"), result=found, made=box["made"], density=box["result"], searched=box.get("searched"))
             row["apart"] = _apart(found, box["result"])
             high = getattr(box["result"], "highest", None)
@@ -1070,7 +1071,7 @@ class Run:
             if again is not None:
                 log("%s: outcome %d, next: %s g, %s" % (
                     self.label, task.number, core.fmt(1e3 * again["mass"], 4), "the same shape" if again["shape"] else "another shape"))
-                task.words = "Trying again: the check found a safety factor of %s" % core.fmt(found.get("safety"), 3)
+                task.words = ("It holds, trying a lighter one: a safety factor of %s was found" if row["good"] else "Trying again: the check found a safety factor of %s") % core.fmt(found.get("safety"), 3)
                 self._start(task, again)
                 return
             best = None
@@ -1113,12 +1114,12 @@ class Run:
     def _finish(self, task):
         best, box, wish = self._best, self._box, task.wish
         found, material = best["result"], wish["material"]
-        state = core.UNCHECKED if not found or best.get("unsure") else core.MEETS if best["good"] else core.BELOW
+        state = core.UNCHECKED if not found or found.get("once") is not None else core.MEETS if best["good"] else core.BELOW
         notes = task.notes + ([best["apart"]] if best.get("apart") else []) + list(getattr(best["density"], "notes", None) or []) + list(found.get("notes") or []) + self.space.notes
-        notes = _thickened(best) + notes
+        notes = _weights(task, state) + _thickened(best) + notes
         why = ""
         if state == core.UNCHECKED:
-            why = shape_study_core.ONCE if found else "The Static Stress check could not be done: %s" % best.get("why", "")
+            why = shape_study_core.verdict(found, *core.asked_of(wish["goal"]))[1] if found else "The Static Stress check could not be done: %s" % best.get("why", "")
         elif state == core.BELOW:
             why = " ".join(x for x in (_below(wish["goal"], found), self._weakest(found)) if x)
         row = {
@@ -1243,6 +1244,15 @@ def _apart(found, result):
     from . import shape_study_core
 
     return shape_study_core.disagree({"movement": found.get("movement")}, {"movement": getattr(result, "movement", None)})
+
+
+def _weights(task, state):
+    """[] or a sentence: a light part is the lightest of the weights tried, and no lighter than that is claimed."""
+    if task.wish["goal"]["goal"] != core.LIGHT or state != core.MEETS:
+        return []
+    count = len(task.tries)
+    return ["%s; a finer Detail may find a lighter one." % (
+        "Only this weight was tried" if count == 1 else "%d weights were tried and this is the lightest of them that holds" % count)]
 
 
 def _thickened(best):
