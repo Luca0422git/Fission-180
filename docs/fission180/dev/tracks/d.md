@@ -3,7 +3,7 @@
 Branch `track/d-configurations`, 2026-12-23. For Luca, to decide whether the branch goes in.
 
 **In one line:** the table was real, but it went wrong in places nobody had looked; thirteen faults are repaired, and
-three new checks (about 1,200 measurements) now compare every configuration with the same part built fresh.
+three new checks (about 1,100 measurements) now compare every configuration with the same part built fresh.
 
 A *configuration* is one row of the table: one design, several variants (short / long, with / without holes, PLA /
 steel). The design always *is* the row that is marked.
@@ -54,7 +54,7 @@ All of them run by themselves with the other tests (`test_configurations_freecad
 13. **A round moved to another edge, by itself.** After a few switches a round came back on a corner of the plate and
     not on the boss, a boss stood at the height of another row, or a row had its bevel or not, by the row before it. The
     same by hand, without any table: some steps off, then all on again, gave **another part in 14 of 60 random tries**,
-    without a word. Now in none of 300. Each step remembers where on the part its edges were, not only their numbers.
+    without a word. Now in none of those 60, nor of 300 others. Each step remembers where on the part its edges were, not only their numbers.
 
 New for Claude and other AI apps: theme tables (`edit_theme_tables`; they could not even see them) and moving a column.
 The cheat sheet has a section on configurations, and no longer says that sheet metal, plastic and simulation are missing.
@@ -80,6 +80,8 @@ A switch costs what computing the part costs. A design with hundreds of steps ta
   row it was solved in. Two rows cannot be compared side by side in one study.
 - **A damaged table cannot be repaired from inside the program.** It is said and left alone; an older version of the
   file is the way back.
+- Steps turned off **by hand**: checked is that all on again gives the part it was. What the part is half way, with some
+  steps off, is not compared with anything (the rows of a table are).
 - No columns for joint limits or thread sizes. Never tried: Windows and a real headset.
 
 ## Decided without asking
