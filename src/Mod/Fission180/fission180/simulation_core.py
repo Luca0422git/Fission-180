@@ -915,6 +915,8 @@ BOLT_MATERIALS = {
 
 # their thermal expansion (um/(m K), 20 to 100 °C: Machinery's Handbook, EN 10088-1 for 1.4301)
 BOLT_EXPANSION = {"steel": 12.0, "stainless": 16.0, "aluminum": 23.6, "titanium": 8.6}
+# and conductivity (W/(m K)): medium carbon steel, 1.4301, 6061-T6, Ti-6Al-4V
+BOLT_CONDUCTS = {"steel": 50.0, "stainless": 15.0, "aluminum": 167.0, "titanium": 6.7}
 
 
 def _number_ok(value):
@@ -2543,6 +2545,61 @@ def thin_wall_sizes(bodies, order="parabolic", factor=THIN_WALL_FACTOR, budget=T
             if h < size * 0.999:
                 out[key] = h
     return out
+
+
+# How much too stiff a wall comes out whose elements are much longer than it is thick: measured on
+# clamped plates, housings, tubes, angles, ribs and strips (parity/simulation.md, "Coarse meshes on
+# thin walls"): about STIFF x (size / span)^2.1 x (size / wall)^0.85 %. A strip that only bends one
+# way (free along its sides) is right even with elements 20 times as long as it is thick.
+STIFF, STIFF_SPAN, STIFF_WALL = 300.0, 2.1, 0.85
+STIFF_ALONE = 0.3  # of that in the higher modes of a wall that is free along its sides
+STIFF_SAID = 4.5  # % that is worth a word
+STIFF_GOOD = 3.0  # % at the size it proposes
+STIFF_RATIO = 4.0  # elements up to this many times the wall do no harm
+STIFF_WIDE = 15.0  # a wall is a face at least this many times as wide as the part is thick
+
+
+def too_stiff(size, wall, span, around=True):
+    """About how many % too stiff a wall (`wall` mm thick, `span` mm across) comes out with elements
+    of `size` mm. around: it is held or joined to others round most of its edge."""
+    if size <= STIFF_RATIO * wall or span < STIFF_WIDE * wall:
+        return 0.0
+    off = STIFF * (size / span) ** STIFF_SPAN * (size / wall) ** STIFF_WALL
+    return off if around else STIFF_ALONE * off
+
+
+def size_for_walls(wall, span, around=True):
+    """The largest element size (mm, two digits, rounded down) that is good for such a wall."""
+    share = STIFF_GOOD / (STIFF * (1.0 if around else STIFF_ALONE))
+    size = (share * span**STIFF_SPAN * wall**STIFF_WALL) ** (1.0 / (STIFF_SPAN + STIFF_WALL))
+    size = max(size, 2.0 * wall)
+    step = 10.0 ** (math.floor(math.log10(size)) - 1)
+    return math.floor(size / step + 1e-9) * step
+
+
+COARSE_WALLS = (
+    "%s's walls are about %s thick and its mesh elements about %s long: too coarse for them, so %s. "
+    "Set the Average Element Size to %s or less (Study Settings > Mesh)%s."
+)
+COARSE_MEANS = {
+    "modal": "it seems stiffer than it is and its frequencies come out too high",
+    "buckling": "it seems to carry more than it does",
+}
+COARSE_STIFF = "it seems stiffer than it is: it moves too little and its stress reads low"
+
+
+def coarse_walls(kind, label, wall, size, good, follows, length=None):
+    """The pre-check's sentence for a body whose elements are too long for its walls. follows:
+    "Size elements to thin walls" is on; length: how a length (mm) is written."""
+    length = length or (lambda mm: "%s mm" % fmt(mm, 2))
+    return COARSE_WALLS % (
+        label,
+        length(wall),
+        length(size),
+        COARSE_MEANS.get(kind, COARSE_STIFF),
+        length(good),
+        "" if follows else ', or switch on "Size elements to thin walls" there',
+    )
 
 
 def thin_wall_note(rows, ratio=THIN_WALL_RATIO):

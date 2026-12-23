@@ -412,6 +412,7 @@ materials, the contacts, the browser, the results tab and the report with Static
 | T4 | A model needs something that sets its temperature | The pre-check names each part that is not joined to one (an Applied Temperature, Convection or Radiation) | A |
 | T5 | Contacts | Parts that touch pass heat freely; No Contact stops it | G |
 | S1 | Thermal Stress: the static stress of those temperatures, with forces | The heat is solved first, then the static study with those temperatures on every node; safety factor, reactions and forces checked as in Static Stress, Temperature and Heat Flux beside them | A |
+| S3 | (not found) | Heat goes through a Bolt Connector's shank: k A / L between the mean temperatures under its head and its nut (thermal stress only; steel 50, stainless 15, aluminium 167, titanium 6.7 W/(m K)); a note says how much. The threads and the joint itself resist nothing, so a real bolt carries less | own |
 | S2 | Stress-free temperature | In Settings, 25 °C at first | A; 25 is G |
 | K1 | Material values | Conductivity and expansion of the physical material, shown in Study Materials. Where a material has none the study says which and does not solve: nothing is made up. The library's own rows that are based on another card (lead on copper) have their own values (`material.THERMAL`) | own |
 
@@ -491,6 +492,26 @@ A frequency below it is right, and another program's page gives 44.09 Hz for the
 A coarse mesh makes a thin part seem stiffer: hum higher, carry more. The default mesh follows thin walls; a size typed by
 hand with "thin walls" off does not.
 
+### Coarse meshes on thin walls (track E2, 2026-12-23)
+
+Off, in %, against a fine mesh, with "Size elements to thin walls" off:
+
+| Part (mm) | Study | Element size: off |
+|---|---|---|
+| Plate 200 x 200 x 2, held all round | Static | 8: 0.9; 12: 2.4; 20: 10.8; 30: 39 |
+| The same 4 thick | Static | 12: 1.7; 20: 6.1; 30: 13 |
+| Plate 400 x 400 x 3, held all round | Static | 15: 1.2; 25: 3.4; 40: 14 |
+| Open box 120 x 80 x 40, 2 thick | Static; Modal (worst of 8) | 8: 8; 12: 22; 20: 39; Modal 8: 5; 12: 20 |
+| Tube 30 across, 1.5 thick | Static; Modal (worst of 8) | 8: 10; Modal 8: 33 |
+| Ribbed plate, angle, strips, plate held at one end | Static | at most 4, at up to 24 times the wall |
+| Angle, plate held at one end | Modal (worst of 8) | 12: 5, 2.7; 20: 6, 10 |
+
+What counts is whether a wall is held or joined to others round its edge. The pre-check works out
+300 x (size / span)^2.1 x (size / wall)^0.85 % for such walls (a third of it in Modal and Buckling for the others), says it from
+4.5 % on, and names the size at which it is 3 % (`simulation_core.too_stiff`). The housing at that size is within 5 %. It takes one wall
+thickness for the whole body (2 V / A): a thin wall on a thick block is not seen. Narrow strips are left out; their higher
+modes (7th, 8th) can still be 10 % high.
+
 ### Known gaps
 
 - **Symmetry planes** in Modal and Buckling hide the modes that differ on the two sides: a warning and a note say so.
@@ -498,7 +519,7 @@ hand with "thin walls" off does not.
 - **Separation and Rough contacts, a bolt's preload** in Modal and Buckling: contacts that open have no single
   stiffness (the pre-check says so); a bolt counts with its stiffness, a note says that its tightening is left out.
 - **Heat**: over time only in a Thermal study (next section); no radiation from face to face, no resistance in a contact, no value that changes with the
-  temperature; both ends of a connector are not joined for heat.
+  temperature; a Rigid Body Connector passes no heat.
 - **Pressure on a round wall in Buckling**: CalculiX keeps the pressure's direction while the wall bends; the true factor can
   be a quarter lower. The pre-check says so.
 - **Many modes on a small mesh** (50 and more) take minutes: CalculiX's search, not Fission 180's work around it.
@@ -844,5 +865,5 @@ Proof (`headless/sim_print_check.py`):
 | Weight held, hum, heat through infill, heat taken up, heat stress | formulas | | 0 to 0.2 % |
 
 The published test's number of walls is not known here (2 were taken). Elements larger than the walls
-smear them inwards, so a thin-walled print bends 10 to 25 % too much: automatic sizes follow the walls up to 40,000 elements,
+smear them inwards, so a thin-walled print bends 10 to 35 % too much, and more with a very coarse mesh: automatic sizes follow the walls up to 40,000 elements,
 and a note says how far off it can be. The colours of the safety factor are grainy by about 10 % for the same reason.

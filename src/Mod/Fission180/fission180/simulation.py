@@ -1896,6 +1896,122 @@ def _expected_nodes(study, found):
         return 0.0
 
 
+_WALLS = {}  # {(solid's hash, area, held faces and edges): [(wall, span, held around)]}
+
+
+def _walls(shape, held):
+    """[(wall thickness 2 V / A, span 4 A / P, whether it is held or joined to other walls round
+    most of its edge)] of the wide faces of a body (mm). held: the faces and edges constraints
+    hold."""
+    import Part
+
+    area = shape.Area
+    if area <= 0 or shape.Volume <= 0:
+        return []
+    key = (shape.hashCode(), round(area, 6), tuple(sorted(e.hashCode() for e in held)))
+    if key in _WALLS:
+        return _WALLS[key]
+    wall = 2.0 * shape.Volume / area
+    out, owners = [], {}
+    for face in shape.Faces:
+        for edge in face.Edges:
+            owners.setdefault(edge.hashCode(), []).append(face)
+    kept = {e.hashCode() for e in held}
+    kept |= {e.hashCode() for f in held if f.ShapeType == "Face" for e in f.Edges}
+    for face in shape.Faces:
+        if face.Area < 0.05 * area or face.Area < (core.STIFF_WIDE * wall) ** 2 / 4.0:
+            continue
+        rim = [e for e in face.OuterWire.Edges if not e.isSeam(face)]
+        around = sum(e.Length for e in rim)
+        if around <= 0:
+            continue
+        if not _flat(face):
+            # (a tube or a dome is held by its own roundness)
+            span = math.sqrt(face.Area)
+            if isinstance(face.Surface, Part.Cylinder):
+                span = min(span, math.pi * face.Surface.Radius)
+            out.append((wall, span, True))
+            continue
+        joined = 0.0
+        for edge in rim:
+            other = [f for f in owners.get(edge.hashCode(), ()) if not f.isSame(face)]
+            # (a neighbour that is only the wall's own thickness wide is its free side)
+            wide = any(2.0 * f.Area / max(f.Length, 1e-9) > 1.6 * wall for f in other)
+            if wide or edge.hashCode() in kept:
+                joined += edge.Length
+        out.append((wall, 4.0 * face.Area / around, joined >= 0.6 * around))
+    if len(_WALLS) > 200:
+        _WALLS.clear()
+    _WALLS[key] = out
+    return out
+
+
+def _coarse_walls(study, found, kind, case):
+    """The pre-check's sentences for bodies whose elements are too long for their walls."""
+    if kind == "thermal" or not found:
+        return []  # (heat goes through a wall right whatever its elements)
+    opts = settings(study)["mesh"]
+    shapes = {body.Name: simplify.shape_of(study, body) for body in found}
+    whole = App.BoundBox()
+    for shape in shapes.values():
+        whole.add(shape.BoundBox)
+    rows, local = [], {}
+    for item in items(study, "mesh"):
+        if not item.Suppressed:
+            size = float(core.options("mesh", "local", item_data(item)["options"])["size"])
+            for obj, sub in _picks(item.References):
+                body = obj if bodies.is_body(obj) else bodies.body_of(obj)
+                if body is not None and (not sub or "Face" in sub):
+                    local[body.Name] = min(size, local.get(body.Name, size))
+    for name, shape in shapes.items():
+        box = shape.BoundBox if opts["scale_per_part"] else whole
+        size = core.element_size(
+            (box.XMin, box.YMin, box.ZMin, box.XMax, box.YMax, box.ZMax),
+            opts["size_pct"],
+            opts["size_mm"],
+        )
+        rows.append((name, min(size, local.get(name, size)), 2 * shape.Volume / shape.Area,
+                     shape.Volume))
+    follows = bool(opts.get("thin_walls", True))
+    finer = core.thin_wall_sizes(rows, opts["order"]) if follows else {}
+    out = []
+    from . import simulation_results
+
+    unit = simulation_results.design_length_unit(study.Document)
+    for (name, size, wall, _volume), body in zip(rows, found):
+        size = finer.get(name, size)
+        if size <= core.STIFF_RATIO * wall or printing.options(study, body):
+            continue  # (a 3D print's elements follow its printed walls)
+        shape, held = shapes[name], []
+        for item in items(study, "constraint", case):
+            if item.Suppressed or extras.is_connector(item):
+                continue
+            for obj, sub in _picks(item.References):
+                owner = obj if bodies.is_body(obj) else bodies.body_of(obj)
+                if owner is not None and owner.Name == name and sub:
+                    try:
+                        held.append(shape.getElement(sub.split(".")[-1]))
+                    except Exception:
+                        pass
+        walls = _walls(shape, [e for e in held if e.ShapeType in ("Face", "Edge")])
+        if not rules.has_modes(kind):
+            walls = [w for w in walls if w[2]]
+        worst = max(walls, key=lambda w: core.too_stiff(size, *w), default=None)
+        if worst is None or core.too_stiff(size, *worst) < core.STIFF_SAID:
+            continue
+        good = min(core.size_for_walls(*w) for w in walls if core.too_stiff(size, *w))
+        out.append(
+            core.coarse_walls(
+                kind, body.Label, wall, size, good, follows,
+                lambda mm: "%s %s" % (core.fmt(mm / _LENGTHS.get(unit, 1.0), 2), unit),
+            )
+        )
+    return out
+
+
+_LENGTHS = {"mm": 1.0, "cm": 10.0, "m": 1000.0, "in": 25.4, "ft": 304.8}
+
+
 # -- held enough? -------------------------------------------------------------------------------
 def _sample_points(element):
     """Points spread over a picked face, edge or corner (design coordinates)."""
@@ -2303,6 +2419,10 @@ def precheck(study, case="active"):
     checks += [row for row in extras.checks(study, case, touching) if row not in checks]
     checks += simplify.checks(study)
     checks += printing.checks(study)
+    try:
+        checks += [("warning", t) for t in _coarse_walls(study, found, data["type"], case)]
+    except Exception as exc:
+        warn("simulation pre-check (thin walls): %s" % exc)
     names = set(b.Name for b in found)
     if not found:  # (said above: a body a lattice or a Tessellate used up cannot be included)
         names |= bodies.consumed(study.Document)

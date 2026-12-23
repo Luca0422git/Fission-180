@@ -264,6 +264,75 @@ def remote_on_a_fine_face(doc):
 
 
 @case
+def heat_through_a_bolt(doc):
+    """Two plates that pass no heat to each other, joined by a steel bolt: k A / L of its shank."""
+    low, high, refs = _plates(doc)
+    study = study_of(doc, "thermal_stress", [low, high], 6, stress_free=20.0)
+    sim.set_contact(study, low, high, "no_contact")
+    hold(study, on(low, "y", 0) + on(high, "y", 0))
+    load(study, "applied_temperature", on(high, "z", 20), temperature=120.0)
+    if not any("nowhere to go" in t for t in said(study, "error")):
+        bad("a plate apart: %s" % said(study))
+    load(study, "applied_temperature", on(low, "z", 0), temperature=20.0)
+    options = {"preload": "none"}
+    sim.add_item(study, "constraint", "bolt_connector", refs, options, roles=["head", "nut"])
+    paper = 50.0 * 3.14159265 * 25e-6 / 0.020
+    done = solve(study)
+    close("heat through a bolt (W)", done["heat"]["into"], paper * 100.0, 0.01)
+    close("and out again (W)", done["heat"]["out"], paper * 100.0, 0.01)
+    if not any("19.6 W flow through it, from its head to its nut" in n for n in done["notes"]):
+        bad("a bolt's heat is not said: %s" % done["notes"])
+    # (5 W into the upper plate, with the bolt as their only way out)
+    sim.update_item(sim.items(study, "load")[0], suppressed=True)
+    load(study, "heat_source", on(high, "z", 20), magnitude=5.0)
+    if said(study, "error"):
+        bad("a plate a bolt cools: %s" % said(study, "error"))
+    done = solve(study)
+    if not done["heat"]["ok"] or done["stats"]["temperature"]["max"] < 20.0 + 5.0 / paper:
+        bad("5 W through a bolt: %s" % done["stats"]["temperature"])
+
+
+@case
+def coarse_walls(doc):
+    """Elements far too long for thin walls: said before the solve, with a size that is good."""
+    import re
+
+    def coarse(shape, kind, size, holds, thin_walls=False):
+        part = body(doc, shape)
+        study = study_of(doc, kind, [part], size)
+        sim.set_settings(study, {"mesh": {"thin_walls": thin_walls}})
+        hold(study, holds(part))
+        return part, study, [t for t in said(study) if "walls are" in t]
+
+    box = Part.makeBox(120, 80, 40).cut(Part.makeBox(116, 76, 40, V(2, 2, 2)))
+    top = lambda p: on(p, "z", 40)  # noqa: E731
+    foot = lambda p: on(p, "x", 0)  # noqa: E731
+    part, study, words = coarse(box, "static_stress", 12.0, top)
+    if len(words) != 1 or "thin walls" not in words[0]:
+        bad("a housing at 12 mm: %s" % words)
+        return
+    good = float(re.search(r"Size to ([\d.]+) mm", words[0]).group(1))
+    push(study, on(part, "z", 0), 100.0, (0, 0, -1))
+    moved = {}
+    for size in (12.0, good, 3.0):
+        sim.set_settings(study, {"mesh": {"size_mm": size}})
+        if size < 12.0 and any("walls are" in t for t in said(study)):
+            bad("a housing at %s mm: %s" % (size, said(study)))
+        moved[size] = solve(study)["stats"]["displacement"]["max"]
+    if moved[12.0] > 0.85 * moved[3.0]:
+        bad("a housing at 12 mm is not that wrong: %s" % moved)
+    close("a housing at the size it proposes", moved[good], moved[3.0], 5.0)
+    if coarse(box, "static_stress", 12.0, top, True)[2]:
+        bad("a housing whose elements follow its walls gets a warning")
+    if "too high" not in " ".join(coarse(box, "modal", 12.0, top)[2]):
+        bad("a housing's frequencies at 12 mm")
+    strip, angle = Part.makeBox(200, 10, 2), Part.makeBox(150, 60, 3)
+    for shape in (strip, angle, Part.makeBox(400, 10, 6)):
+        if coarse(shape, "static_stress", 25.0, foot)[2]:
+            bad("a strip that bends one way gets a warning")
+
+
+@case
 def no_strength(doc):
     """A Thermal Stress study says before the solve that there will be no safety factor."""
     part, study = bar(doc, "thermal_stress")

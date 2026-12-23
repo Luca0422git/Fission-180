@@ -191,6 +191,7 @@ class HeatOverTime(studies.Heat):
         self.energy = [
             float(weights @ (field - self.start)) / 1000.0 for field in self.fields
         ]
+        self.energy[0] = 0.0  # (the faces kept at a temperature have it at once, by no heat yet)
 
     def goes_on(self):
         if self.phase != "again":

@@ -42,7 +42,7 @@ program's whole test suite, and nothing on Windows.
 
 - **The print's numbers need one look by a person.** The papers' sites are blocked here: I could only read what search results quoted
   from them. The list with its sources is in the parity document, "3D-printed bodies".
-- A print whose walls are thinner than the mesh's elements bends 10 to 25 % too much (a note says so; it errs to the safe side). Its safety colours
+- A print whose walls are thinner than the mesh's elements bends 10 to 35 % too much (a note says so; it errs to the safe side). Its safety colours
   look grainy. The infill's pattern is not known to the program; slanted printing only through the AI.
 - A printed body gets a fine mesh: 20 to 60 seconds instead of a few.
 - Structural Buckling has load cases now, but no refinement. Loads stay the same over time; no stress over time.

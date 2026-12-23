@@ -116,6 +116,10 @@ BUCKLED = (
     "The model buckles under its loads, so it cannot swing about its place: how much it shakes was "
     "not worked out."
 )
+TOO_FAST = (
+    "TAKE CARE: its vibrations were looked for only up to %s (the first %d). There can be others near "
+    "%s, and then it swings farther and is stressed more than shown here."
+)
 FATIGUE = (
     "A stress that comes back millions of times breaks a part far below its yield strength (fatigue): "
     "keep the safety factor at 3 or more."
@@ -160,6 +164,9 @@ def sentences(done, length="mm", per=1.0, stress="MPa", stress_per=1.0):
         if done.get("safety") is not None:
             text += ", %s times below the yield strength" % fmt(done["safety"], 3)
         out.append(text + ". " + FATIGUE)
+    short_of = done.get("looked_to")
+    if short_of:
+        out.append(TOO_FAST % (rules.hz_text(short_of), done["modes"], rules.hz_text(hz)))
     near = done.get("nearest")
     if near:
         off = abs(near - hz) / near
@@ -169,7 +176,7 @@ def sentences(done, length="mm", per=1.0, stress="MPa", stress_per=1.0):
                 "swings. Move the two apart: stiffen the part, or change the speed."
                 % (rules.hz_text(near), fmt(100.0 * done["damping"]))
             )
-        else:
+        elif not short_of:
             out.append(
                 "The nearest vibration of its own is at %s, %s %% away."
                 % (rules.hz_text(near), fmt(100.0 * off, 2))
@@ -183,7 +190,7 @@ def state(done):
     safety = done.get("safety")
     if safety is not None and safety < 1.0:
         return "below"
-    if (near and abs(near - done["hz"]) / near <= NEAR) or (safety is not None and safety < 3.0):
+    if done.get("looked_to") or (near and abs(near - done["hz"]) / near <= NEAR) or (safety is not None and safety < 3.0):
         return "meets"
     return "above"
 

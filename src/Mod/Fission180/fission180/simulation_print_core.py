@@ -9,6 +9,8 @@ tests (SOURCES); across the layers a print is softer and much weaker than along 
 The solver side is simulation_print.py. Spec: docs/fission180/dev/briefs/track-e2.md, part 4."""
 
 
+import math
+
 from . import simulation_core as core
 
 fmt = core.fmt
@@ -101,7 +103,7 @@ WALL_SIZE = 1.2  # elements this many times a print's thinnest wall see it well 
 WALL_ELEMENTS = 40000  # and no more than about this many of them
 WALL_NOTE = (
     "%s: its printed walls and top layers (%s mm) are thinner than the mesh's elements (%s mm), so it "
-    "bends a little more in the study than it should: up to about %d %%. A smaller element size (Study "
+    "bends more in the study than it should: up to about %d %%. A smaller element size (Study "
     "Settings, Mesh) comes closer and takes longer."
 )
 
@@ -126,12 +128,13 @@ def thinnest(opts):
 
 
 def wall_note(label, opts, size):
-    """What elements of `size` mm do to a print's bending, None when they are small enough. Measured on a
-    120 x 16 x 12 mm bar with 1 mm of top layers: 1.5 times the skin 9 %, 2.5 times 20 %, 6 times 24 %."""
+    """What elements of `size` mm do to a print's bending, None when they are small enough. Measured on
+    bars that bend flat, their worst: elements 1.6 times the skin 12 % too much, 2.1 times 21 %, 3 times
+    32 %, 5.6 times 53 %; walls on the sides make it less."""
     thin = thinnest(opts)
     if not thin or size <= 1.5 * thin:
         return None
-    off = 10 if size < 1.7 * thin else 20 if size <= 2.5 * thin else 25
+    off = min(5 * math.ceil(11.0 * size / thin / 5.0), 70)
     return WALL_NOTE % (label, fmt(thin, 3), fmt(size, 3), off)
 
 

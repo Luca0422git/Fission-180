@@ -106,13 +106,15 @@ def png_bytes(pixels):
 
 
 # -- OpenEXR ----------------------------------------------------------------------------------------
-def write_exr(path, rgb):
-    """Write linear light (h x w x 3, floats) as an OpenEXR file: 16 bit numbers, packed."""
+def write_exr(path, rgb, whole=False):
+    """Write linear light (h x w x 3, floats) as an OpenEXR file: 16 bit numbers, packed (whole:
+    32 bit ones, for heights, whose small differences count). h x w: one grey channel."""
     rgb = np.clip(np.asarray(rgb, dtype=np.float32), 0.0, 65000.0)
     h, w = rgb.shape[:2]
-    planes = rgb[:, :, ::-1].astype("<f2")  # B, G, R: channels are stored in this order
+    names = (b"B", b"G", b"R") if rgb.ndim == 3 else (b"Y",)
+    planes = rgb.reshape(h, w, len(names))[:, :, ::-1].astype("<f4" if whole else "<f2")  # B, G, R: channels are stored in this order
     box = struct.pack("<4i", 0, 0, w - 1, h - 1)
-    channels = b"".join(n + b"\0" + struct.pack("<iB3xii", HALF, 0, 1, 1) for n in (b"B", b"G", b"R"))
+    channels = b"".join(n + b"\0" + struct.pack("<iB3xii", FLOAT if whole else HALF, 0, 1, 1) for n in names)
     header = (
         EXR_MAGIC
         + struct.pack("<i", 2)
@@ -257,6 +259,65 @@ def seen(light, d):
     upper = light[r0, c0] * (1.0 - right) + light[r0, c1] * right
     lower = light[r1, c0] * (1.0 - right) + light[r1, c1] * right
     return (upper * (1.0 - down) + lower * down).astype(np.float32)
+
+
+def out_of_focus(light, radius):
+    """A picture (h x w x 3) blurred as a lens blurs what is far away: each point becomes an even disc
+    of this radius (pixels). The outermost `ceil(radius)` rows and columns are used up: the
+    result is that much smaller on every side."""
+    edge = int(math.ceil(radius))
+    if edge < 1:
+        return light
+    y, x = np.mgrid[-edge : edge + 1, -edge : edge + 1]
+    disc = np.clip(radius + 0.5 - np.hypot(x, y), 0.0, 1.0)
+    disc /= disc.sum()
+    height, width = light.shape[:2]
+    shape = [_easy(height + 2 * edge), _easy(width + 2 * edge)]
+    wave = np.fft.rfft2(disc, s=shape)
+    out = np.empty((height - 2 * edge, width - 2 * edge, 3), dtype=np.float32)
+    for channel in range(3):
+        whole = np.fft.irfft2(np.fft.rfft2(light[..., channel], s=shape) * wave, s=shape)
+        out[..., channel] = whole[2 * edge : height, 2 * edge : width]
+    return np.maximum(out, 0.0)
+
+
+def _easy(count):
+    """The next number a Fourier transform is quick with (only factors 2, 3 and 5)."""
+    while True:
+        left = count
+        for factor in (2, 3, 5):
+            while left % factor == 0:
+                left //= factor
+        if left == 1:
+            return count
+        count += 1
+
+
+def behind(sky, camera, size, radius):
+    """The environment behind the design in a picture of this size (width, height), out of focus by
+    `radius` pixels. A very wide blur is worked out on a smaller picture: nobody sees its pixels."""
+    width, height = size
+    less = 1 if radius < 24.0 else int(radius // 12.0)
+    if less > 1:
+        small = (max(2, -(-width // less)), max(2, -(-height // less)))
+        rough = behind(sky, camera, small, radius * min(small) / float(min(size)))
+        x = (np.arange(width) + 0.5) * small[0] / width - 0.5
+        y = (np.arange(height) + 0.5) * small[1] / height - 0.5
+        return _between(rough, x, y)
+    edge = int(math.ceil(radius))
+    looks = camera.looks(width, height, -edge, height + edge, beside=edge)
+    return out_of_focus(seen(sky, looks), radius)
+
+
+def _between(picture, x, y):
+    """A picture looked up between its pixels, for whole rows and columns."""
+    height, width = picture.shape[:2]
+    c0, r0 = np.clip(np.floor(x), 0, width - 1).astype(int), np.clip(np.floor(y), 0, height - 1).astype(int)
+    c1, r1 = np.minimum(c0 + 1, width - 1), np.minimum(r0 + 1, height - 1)
+    right, down = np.clip(x - c0, 0, 1)[None, :, None], np.clip(y - r0, 0, 1)[:, None, None]
+    upper = picture[r0][:, c0] * (1 - right) + picture[r0][:, c1] * right
+    lower = picture[r1][:, c0] * (1 - right) + picture[r1][:, c1] * right
+    return (upper * (1 - down) + lower * down).astype(np.float32)
 
 
 def _step(low, high, value):
@@ -405,6 +466,11 @@ def environment(key, width=ENV_WIDTH, rotation=0.0):
     light = np.asarray(make(d), dtype=np.float32)
     if level is not None:
         light = light * float(level / max(1e-9, ground_light(light, d)))
+    return turned(light, rotation)
+
+
+def turned(light, rotation):
+    """An environment turned by `rotation` degrees, counter-clockwise seen from above."""
     turn = int(round(float(rotation) / 360.0 * light.shape[1])) % light.shape[1]
     return np.roll(light, -turn, axis=1) if turn else light
 

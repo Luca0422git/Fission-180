@@ -921,7 +921,8 @@ class Buckling(_Modes):
         ]
         self.ready = True
 
-    def slices(self):
+    def gather(self):
+        self.part = None
         found = [f for f in (self.low, self.sets[0]["factor"] if self.sets else None) if f]
         if found and self.tries < rules.MOST_TRIES:
             first = min(found)
@@ -932,9 +933,6 @@ class Buckling(_Modes):
                 message = "Solving again: the first load factor is %s" % core.fmt(first)
                 self.run("SimBuckle%d" % (2 + self.tries), message, self._solve)
                 return
-        yield from super().slices()
-
-    def gather(self):
         if not self.sets:
             raise SimulationError(rules.NO_MODES)
         yield from super().gather()
@@ -942,7 +940,7 @@ class Buckling(_Modes):
     def begin(self):
         super().begin()
         self.phase, self.scale, self.scan, self.reverse, self.yields = "static", None, None, None, None
-        self.low, self.tries = None, 0  # (each load case is looked for twice on its own)
+        self.low, self.tries = None, 0
 
     def words(self, rows):
         words = rules.buckling_sentences(rows, self.reverse, self.stress, self.yields)
@@ -970,8 +968,9 @@ class Heat(Side):
         self.temps = self.flux = self.slope = None  # °C, kW/m2, °C/mm per node of node_ids
         self.at = {}  # node -> its row
         self.mix_densities = {}  # a 3D print's mix of solid and infill -> kg/m3
-        self.kept = {}  # Thermal Stress: {load case: the above and the bolts}
+        self.kept = {}  # Thermal Stress: {load case: the above}
         self.warm = []  # [(label, °C, um/(m K))] of the bolts
+        self.paths = []  # the bolts heat goes through (simulation_extras.heat_bolts)
         self.unsure = False  # (glue across a gap at a kept temperature: its heat is not known)
 
     def contact_pairs(self, pairs):
@@ -1003,12 +1002,13 @@ class Heat(Side):
             "Face%d" % k for k, solids in sim._face_solids(model).items() if len(solids) == 1
         }
         references = []
+        case = job._cases[job._case_index]
         given = {}  # item -> the faces of the model it is on itself (not by its whole body)
-        for item in sim.items(study, "load", job._cases[job._case_index]):
+        for item in sim.items(study, "load", case):
             if not item.Suppressed and sim.is_thermal(item):
                 kind = sim.item_data(item)["kind"]
                 given[item.Name] = kind, {s for s in job._subs[item.Name] if s.startswith("Face")}
-        for item in sim.items(study, "load", job._cases[job._case_index]):
+        for item in sim.items(study, "load", case):
             if item.Suppressed or not sim.is_thermal(item):
                 continue
             data = sim.item_data(item)
@@ -1080,6 +1080,7 @@ class Heat(Side):
         yield
         lines = ["**", "** Fission 180: node sets, contacts and the temperature it starts from"]
         self._contacts(lines, fixed)
+        self._bolts(lines, mesh, model, start)
         for name, (_label, nodes) in sets.items():
             lines.append("*NSET,NSET=%s" % name)
             nodes = nodes + [n for n in self.twins if self.twins[n] in set(nodes)]
@@ -1245,6 +1246,24 @@ class Heat(Side):
                         "heat passes there." % label
                     )
 
+    def _bolts(self, lines, mesh, model, start):
+        """Heat goes through the shank of each Bolt Connector (simulation_extras_core.conductor)."""
+        job = self.job
+        self.paths = []
+        if self.kind != "thermal_stress":
+            return  # (a Thermal study has no connectors)
+        case = job._cases[job._case_index]
+        node, element = max(job._plain.nodes) + 1, max(job._plain.volumes) + 1
+        for number, path in enumerate(
+            _extras().heat_bolts(job.study, case, mesh, model, job._subs), 1
+        ):
+            cards, own = xcore.conductor(
+                path["ends"], path["places"], path["conductance"], node, element, "SFHB%d" % number
+            )
+            lines += cards + ["%d,%.13g" % (n, start) for n in own]
+            node, element = node + 8, element + 1
+            self.paths.append(path)
+
     def solved(self):
         job = self.job
         if self.phase != "heat":
@@ -1312,6 +1331,16 @@ class Heat(Side):
                 for node, value in shares.items():
                     there[node] = there.get(node, 0.0) + value
                 out.append({"label": label, "kind": kind, "watts": total / 1000.0})
+        for path in self.paths:
+            means = [
+                sum(kelvin[n] * w for n, w in end.items()) / sum(end.values())
+                for end in path["ends"]
+            ]
+            path["watts"] = path["conductance"] * (means[0] - means[1])  # (head to nut)
+            for end, sign in zip(path["ends"], (-1.0, 1.0)):
+                for n, w in end.items():
+                    share = sign * path["watts"] * 1000.0 * w / sum(end.values())
+                    there[n] = there.get(n, 0.0) + share
         out += [
             {"label": label, "kind": "source", "watts": watts}
             for label, watts in self.watts.items()
@@ -1462,14 +1491,16 @@ class Heat(Side):
         """What finish() needs of this load case, once they are all solved."""
         job = self.job
         case = job._cases[job._case_index]
-        self.kept[case] = (self.at, self.temps, self.flux, self.slope, self.rows, self.unsure, self.warm)
+        kept = self.at, self.temps, self.flux, self.slope, self.rows, self.unsure
+        self.kept[case] = kept + (self.paths, self.warm)
         return False
 
     def finish(self, done, rows, arrays):
         import numpy as np
 
         kept = self.kept[self.job.finishing]
-        self.at, self.temps, self.flux, self.slope, self.rows, self.unsure, self.warm = kept
+        self.at, self.temps, self.flux, self.slope, self.rows, self.unsure = kept[:6]
+        self.paths, self.warm = kept[6:]
         done["type"] = self.kind
         done["stats"].update(self._stats())
         done["heat"] = self._balance()
@@ -1477,9 +1508,13 @@ class Heat(Side):
         from . import simulation_results
 
         unit = simulation_results.heat_unit(self.job.doc)
+        flows = {path["label"]: path["watts"] for path in self.paths}
         for label, warm, grows in self.warm:
+            flow = flows.get(label, 0.0)
+            ends = ("head", "nut") if flow >= 0 else ("nut", "head")
+            told = rules.BOLT_HEAT % ((rules.watts(abs(flow), unit),) + ends)
             done["notes"].append(
-                rules.WARM_BOLT % (label, rules.degrees(warm, unit), core.fmt(grows))
+                rules.WARM_BOLT % (label, rules.degrees(warm, unit), core.fmt(grows), told)
             )
         ids = arrays["old_node_ids"]
         for key, found in rows.items():
@@ -1642,6 +1677,15 @@ def _heat_checks(study, kind, touching, case):
                 }
     links = [(a.Name, b.Name) for a, b, contact in touching if contact != "no_contact"]
     links += [(name, name) for name, (_body, own) in solids.items() if len(own) > 1]
+    for item in sim.items(study, "constraint") if kind == "thermal_stress" else ():
+        if not item.Suppressed and sim.item_data(item)["kind"] == "bolt_connector":
+            ends = []  # (heat goes through a bolt)
+            for obj, _sub in sim._picks(item.References):
+                body = obj if bodies.is_body(obj) else bodies.body_of(obj)
+                if body is not None and body.Name in solids:
+                    ends.append(body.Name)
+            if len(set(ends)) == 2 and all(len(solids[n][1]) == 1 for n in ends):
+                links.append(tuple(ends))
     joined = []
     for a, b in links:
         for i, one in enumerate(solids[a][1]):

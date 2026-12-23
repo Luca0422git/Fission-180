@@ -1118,5 +1118,13 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   a headless run unless it opens the step itself.
 - **A camera with perspective is fitted with depth counted**: what is nearer looks larger, so fitting the outline as seen
   from far away cuts off the nearest corner (2026-12-23, Render: found by looking at the picture, no test saw it).
+- **Measure a live picture at the size people have it** (2026-12-23, track F2): In-canvas Render answered in 0.4 seconds in
+  the 240 x 180 test and in 15 seconds in a real window. Cleaning (the denoiser at "high") took two thirds of that: 14 s for 1.3
+  million pixels against 3.5 s at "fast".
+- **Cycles' units, found by measuring** (same day; `render_light.lamp_text` has them): an area light that is not normalized shines
+  with strength / pi, a spot with strength / (4 pi) as intensity; an orthographic camera's lens opening is in halves of the picture, not in the
+  scene's length; a panorama camera that is not turned takes its directions as the map has them. Its relief (bump) is some
+  per cent darker than the cosine law.
+- Rays that miss a lamp at the pole of the sky map give wild pixels: light a test from the side, never from exactly above.
 - **CalculiX leaves out every buckling factor below 1 without a word**, exactly the dangerous ones (2026-12-23). Fission 180
   solves in two steps for that reason (`dev/tracks/e.md` on track E). A solver's silence is not a "fine": test the case that must fail.
