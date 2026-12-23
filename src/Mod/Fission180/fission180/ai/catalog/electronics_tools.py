@@ -49,6 +49,22 @@ BOARD = {
     "delete": (("refs|at",), ()),
 }
 
+PART = {
+    "copy": (("part", "name"), ()),
+    "variant": (("part", "name"), ()),
+    "rename": (("part", "name"), ()),
+    "delete": (("part",), ()),
+    "set": (("part", "description|category|value|prefix|datasheet|checked_with|license|source|fields"), ()),
+    "pins": (("part", "pins"), ("keep",)),
+    "package": (("part", "package|footprint"), ()),
+    "pads": (("part", "pads"), ("replace",)),
+    "outline": (("part", "size"), ("courtyard",)),
+    "connect": (("part", "pads|by_name"), ()),
+    "model": (("part", "file|body|none|at|turn"), ()),
+    "spice": (("part", "device"), ("pins", "model", "card")),
+    "update": ((), ("parts",)),
+}
+
 
 def check_operations(table, args, problems):
     """Each operation has what it needs and nothing that means nothing to it."""
@@ -296,6 +312,136 @@ def define_library():
             example({"action": "show", "part": "LED 0805"}, "its pins, pads and size"),
             example({"action": "families"}, "the packages that can be made from sizes"),
         ],
+    )
+
+
+# --------------------------------------------------------------------------------------------- parts of the design's own
+def _extra_part(args, problems):
+    check_operations(PART, args, problems)
+    for n, one in enumerate(args.get("ops") or ()):
+        where, what = "ops[%d] (%s)" % (n, one.get("do")), one.get("do")
+        if what == "pins" and not all(isinstance(pin, dict) and pin.get("number") for pin in one.get("pins") or ()):
+            problems.append('%s: pins is a list of {"number": "1", "name": "VCC", "kind": "power_in", "side": "top"}' % where)
+        if what == "spice" and not all(isinstance(pin, str) for pin in one.get("pins") or ()):
+            problems.append('%s: pins is a list of pin numbers in the order of the model\'s nodes, ["1", "2"]' % where)
+        if what == "pads" and not (isinstance(one.get("pads"), list) and all(isinstance(pad, dict) and "at" in pad for pad in one["pads"])):
+            problems.append('%s: pads is a list of {"number": "1", "at": [x, y], "size": [w, h]}' % where)
+        if what == "connect" and "pads" in one and not isinstance(one["pads"], dict):
+            problems.append('%s: pads is {pin: [pads]}, like {"1": ["1"], "2": ["2", "4"]}' % where)
+        if what == "model" and sum(key in one for key in ("file", "body", "none")) > 1:
+            problems.append("%s: give one of file, body and none" % where)
+
+
+def define_part():
+    either = {"description": "see the operation"}
+    define(
+        "electronics_part",
+        "Edit Own Part",
+        "electronics",
+        "ELECTRONICS > LIBRARY > Create, Symbol, Footprint, Package, Connect",
+        "Change the electronic parts of a design's own, by a list of operations: one undo step, all or none. Fission 180's own parts "
+        "never change: copy one first (copy: part, name). A part that is not there at all: electronics_library make.\n"
+        "set: description, category, value, prefix (R, U), datasheet, checked_with (where its sizes and pins are from), license and "
+        "source (what the maker or the person said, never a guess), fields {Manufacturer, MPN...}. pins: the symbol's pins; the box "
+        "draws itself; keep: the ones that are there stay. package: a package {family, sizes} made from sizes, or a footprint that "
+        "is there. pads: pads by hand (replace: instead of the ones there). outline: the body [across, down] round the middle of the pads, "
+        "with silkscreen and courtyard. connect: pads {pin: [pads]}, or by_name: pins to pads called as their number or name. model: "
+        "the 3D shape: file (STEP) or body of this design (z up), kept in the design; at [x, y, z] mm and turn [x, y, z] degrees "
+        "move it on the pads; none takes it away. spice: device (R, C, L, D, Q, M, J, X), its pins in the model's order, model, "
+        "card. variant: the same symbol, another package to come. update: the placed ones (parts; all without) take what the "
+        "library has now; without it they stay as they were placed. rename, delete.\n"
+        "Pads: mm, x right, y up. The answer says for each part whether it can be placed and what is still open.",
+        schema(
+            {
+                "ops": array(
+                    obj(
+                        {
+                            "do": enum(tuple(PART), "the operation"),
+                            "part": string("the part's name"),
+                            "parts": _names("update: these parts"),
+                            "name": string("copy, variant, rename: the new name"),
+                            "description": string("what it is"),
+                            "category": string("where the list has it"),
+                            "value": string("what a placed one shows"),
+                            "prefix": string("the letters before its number"),
+                            "datasheet": string("a web address or file"),
+                            "checked_with": string("the data sheet and page its sizes and pins are from"),
+                            "license": string("as its maker says it"),
+                            "source": string("who made it or where it is from"),
+                            "fields": {"type": "object", "description": '{"MPN": "...", "Manufacturer": "..."}'},
+                            "pins": dict(either, type="array", description='pins: [{"number", "name", "kind", "side"}]; spice: ["1", "2"]'),
+                            "keep": boolean("pins: the other pins stay", default=False),
+                            "package": {"type": "object", "description": '{"family": "soic", "sizes": {...}}: electronics_library families'},
+                            "footprint": string("package: a footprint that is there"),
+                            "pads": dict(either, description='pads: [{"number", "at": [x, y], "size": [w, h], "kind": smd|thru|npth, "drill", "shape", "angle"}]; connect: {pin: [pads]}'),
+                            "replace": boolean("pads: instead of the ones there", default=False),
+                            "size": numbers(2, "outline: the body [across, down] mm"),
+                            "courtyard": number("outline: how far outside, mm (0.25)"),
+                            "by_name": boolean("connect: by number or name", default=False),
+                            "file": string("model: a STEP file (a full path)"),
+                            "body": string("model: a body of this design"),
+                            "none": boolean("model: take it away", default=False),
+                            "at": numbers(3, "model: [x, y, z] mm"),
+                            "turn": numbers(3, "model: [x, y, z] degrees"),
+                            "device": string("spice: R, C, L, D, Q, M, J or X"),
+                            "model": string("spice: the model's name"),
+                            "card": string("spice: the .model or .subckt text, as the maker gives it"),
+                        },
+                        ["do"],
+                    ),
+                    "the operations, in order", 1, 200,
+                ),
+                "design": _which(),
+            },
+            ["ops"],
+        ),
+        extra=_extra_part,
+        own_id=False,
+        title_fn=lambda a: "AI: Library%s" % _kinds(a),
+        examples=[
+            example({"ops": [{"do": "copy", "part": "LED 0805", "name": "Status LED"}, {"do": "set", "part": "Status LED", "value": "Green"}]}, "a copy to change"),
+            example({"ops": [{"do": "model", "part": "Status LED", "at": [0, 0, 0.1]}]}, "its 3D shape a little higher"),
+            example({"ops": [{"do": "update"}]}, "the placed parts take what the libraries have now"),
+        ],
+    )
+
+
+def _extra_library_files(args, problems):
+    what = args.get("action")
+    for key, of in (("license", "import"), ("source", "import"), ("replace", "import"), ("name", "export"), ("overwrite", "export")):
+        if key in args and what != of:
+            problems.append("%s goes with action %s" % (key, of))
+
+
+def define_library_files():
+    define(
+        "electronics_library_files",
+        "Import or Export Parts",
+        "electronics",
+        "ELECTRONICS > LIBRARY > More > Import, Export",
+        "KiCad library files. look: what a .kicad_sym, a .kicad_mod, a .pretty folder or a folder of them has, and the license it states. "
+        "import: takes its symbols and footprints (names: only these) into the design's own library. license and source: only what "
+        "the files or the person say; ask when they say nothing, or leave them out: the part then says that nobody said. export: writes "
+        "parts of the design (names; else all its own) into the folder path as a .kicad_sym, a .pretty folder and STEP files.",
+        schema(
+            {
+                "action": enum(("look", "import", "export"), "what to do"),
+                "path": string("the file or folder (a full path)"),
+                "names": _names("only these"),
+                "license": string("import: the license as its maker states it"),
+                "source": string("import: who made it, where it is from"),
+                "replace": boolean("import: instead of ones of the same name", default=False),
+                "name": string("export: the library's name (default: the design's)"),
+                "design": _which(),
+            },
+            ["action", "path"],
+        ),
+        writes_files=True,
+        confirm_overwrite=True,
+        extra=_extra_library_files,
+        own_id=False,
+        title_fn=lambda a: "AI: Import Library",
+        examples=[example({"action": "look", "path": "/home/me/parts/mine.kicad_sym"}, "what a library has")],
     )
 
 
@@ -647,12 +793,17 @@ def define_3d():
 def _there(*path):
     """Whether a part of the program is in this copy (looked at as a file: nothing is imported)."""
     here = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    if not os.path.isdir(os.path.join(here, "ecad")):
+        return True  # (Claude's extension: the catalogue alone; the program it talks to has them all)
     return os.path.exists(os.path.join(here, *path))
 
 
 define_design(opens=_there("ecad", "kicad", "project.py"))
 define_info()
 define_library()
+define_part()
+if _there("ecad", "kicad", "project.py"):
+    define_library_files()
 define_schematic()
 define_board(autoroute=_there("ecad", "autoroute.py"))
 _checks = tuple(kind for kind in ("erc", "drc") if _there("ecad", kind + ".py"))

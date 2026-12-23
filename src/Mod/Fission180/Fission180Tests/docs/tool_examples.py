@@ -2589,6 +2589,23 @@ EXAMPLES += [
         "note": "its pins (A and K), its pads and its size",
     },
     {
+        "tool": "electronics_part",
+        "setup": "lamp_empty",
+        "args": {
+            "ops": [
+                {"do": "copy", "part": "LED 0805", "name": "Status LED"},
+                {"do": "set", "part": "Status LED", "value": "Green", "fields": {"Manufacturer": "Example", "MPN": "EX-0805-G"}},
+            ]
+        },
+        "note": "a copy of one of Fission 180's own parts, with a maker's number; then electronics_schematic places it by this name",
+    },
+    {
+        "tool": "electronics_library_files",
+        "setup": "lamp_empty",
+        "args": {"action": "export", "path": "{tmp}/parts", "names": ["LED 0805"], "name": "mine"},
+        "note": "a library that KiCad opens too; look and import take one in",
+    },
+    {
         "tool": "electronics_schematic",
         "setup": "lamp_empty",
         "args": {"ops": _LAMP_CIRCUIT},

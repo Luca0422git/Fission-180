@@ -69,6 +69,29 @@ kits whose terms were not checked: not built.
 
 The lights and skies (environments) are computed by `fission180/render_images.py`: nobody else's picture is in them.
 
+### The Electronics workspace: nothing of anybody else's in it
+
+Checked 2026-12-23 (and by `unit/test_ecad_licenses.py` at every test run: it fails when a part, a 3D model, a simulation
+model or an icon of unknown origin comes in, or a file that is not Python code of ours lies in `fission180/ecad/`).
+All of this is Fission 180's own work under its own license, LGPL-2.1-or-later:
+
+| What | Where it is from |
+|---|---|
+| The parts library: 412 parts, their symbols and footprints | made by our code (`ecad/parts/`) from sizes: the standards (IPC-7351B, JEDEC, IEC) and the makers' data sheets each entry names. No library was copied or converted |
+| Their 3D shapes | made by our package generator from the same sizes; no STEP or other file comes along |
+| Their SPICE models | written by us from textbook values, named `FISSION_...`; the makers' own models have terms of their own and are not here |
+| The stroke font of boards and drawings | every letter drawn for Fission 180 (`ecad/stroke_font.py`); only the room a letter takes follows KiCad's, measured on files it wrote, so that a board's lettering keeps its place |
+| The icons | drawn by our recipes (`tools/fission180/icons_electronics.py`) |
+| The readers and writers of KiCad's, Gerber and drill files | written by us from the published format descriptions and from files |
+
+Which pin of a real part does what is a fact, not somebody's drawing. We compared the pins with KiCad's (CC-BY-SA-4.0), SparkFun's and
+Adafruit's libraries and with the makers' data sheets, mostly as other pages quote them. Nothing of those libraries is in Fission 180; each
+real part says under "Checked with" what its pins were compared with.
+
+**What a person brings in** (a KiCad library of their own, a STEP file from a maker) stays under its own license. The import asks for
+license and source, keeps them with the part, shows them and writes them on export; where nobody said, the part says "nobody said". Fission
+180 never fills them in by itself.
+
 ### KiCad, for our checks only (electronics)
 
 Not in Fission 180, and nothing of it is copied: tests of the Electronics workspace on a developer's machine
