@@ -25,7 +25,7 @@ can add it by hand in two minutes (below).
 
 ## What works, and the proof
 
-Measured with the real renderer in the real FreeCAD, on Linux (`headless/render_check.py`, 62 checks; the window
+Measured with the real renderer in the real FreeCAD 1.1.4, on Linux (`headless/render_check.py`, 63 checks; the window
 scenario `render_workspace`, 90 checks). "By physics" means: the right number is known without us.
 
 | What | The proof |
@@ -38,17 +38,18 @@ scenario `render_workspace`, 90 checks). "By physics" means: the right number is
 | Chrome | Mirrors the lamps, paint does not |
 | The floor | Catches the shadow, with a see-through background too |
 | Same scene twice | Every pixel the same |
-| **Stop** | Done after 0.06 seconds; no file, no program left; the older picture of that name is untouched |
-| A big mesh | 1 million triangles: 42 seconds on this busy machine; the window stood still for 2 seconds at most |
+| **Stop** | Done after 0.03 to 0.06 seconds; no file, no program left; the older picture of that name is untouched |
+| A big mesh | 1 million triangles: 23 and 42 seconds (measured twice on a busy machine); the window stood still for 0.8 and 2 seconds at most |
 | Inches | The same design in inches gives the same picture |
 | Scene Settings | One Undo step, Redo, saved and opened again |
 | AI tools | `render_picture` and `scene_settings`, called with and without a renderer |
-| Without a renderer | Everything else works, the two commands are grey with the reason; the same in the Quest mode test |
+| Without a renderer | Everything else works, the two commands are grey with the reason (window scenario, 16 checks). The Quest mode test passes with Render in its menu |
 
 **Do the pictures look good?** I looked at all of them. Yes for paint, plastic, chrome, brushed and polished metal, clear glass, wood,
-carbon and rubber: they look like a product photo. Less good: frosted glass (too milky), very dark metals (nearly black
-without a lamp to mirror). While looking I found and repaired: patterns and decals came out pale, steel too dark, the
-sunny day too blue, and a dark line round bodies in front of an environment.
+carbon, rubber, leather and wax: they look like a product photo. Less good: very dark metals are nearly black where they have
+no lamp to mirror, and glossy red paint looks a little pink where a big lamp shines on it (it does in a real studio, too).
+While looking I found and repaired: patterns and decals came out pale, steel too dark, the sunny day too blue, frosted
+glass like milk, wax like glass, a dark line round bodies in front of an environment, and a hairline at a decal's border. An example is the tooltip of the two commands.
 
 ## What does not
 
@@ -60,7 +61,7 @@ sunny day too blue, and a dark line round bodies in front of an environment.
 - Only the **processor** works, not the graphics card. The makers' kits for graphics cards have their own terms.
 - No rendering inside the 3D view (Fusion has it). Instead Scene Settings shows a small picture that follows each change.
 - No depth of field, no environment photo of your own, no lamps to place, no picture gallery.
-- Patterns (wood, carbon, knurls) are colors, not reliefs. Frosted glass looks more like milk glass than like etched glass.
+- Patterns (wood, carbon, knurls) are colors, not reliefs.
 - Quest and Android: the workspace is there, its two commands are grey and say that rendering needs a PC.
 
 ## What is next

@@ -373,6 +373,13 @@ def decal():
     pixels, camera = picture(doc, "decal_top", dict(EVEN), size, view="top")
     if pixels is not None:
         quarters(pixels, camera, flat, "a decal on a flat face")
+        # (2026-12-23: the picture began again at its border: a blue hairline from its other side)
+        middle, x, y, _z = decals.centre(flat)
+        edge = decals.global_place(flat).multVec(middle + x * 8.0 - y * 4.0)
+        column, row = [int(v) for v in camera.project([tuple(edge)], *size)[0]]
+        near = pixels[row - 4 : row + 5, column - 4 : column + 5, :3].astype(int)
+        spread = int((near.max(axis=(0, 1)) - near.min(axis=(0, 1))).max())
+        say(spread < 6, "a decal ends at its border", "%d of 255 apart along its clear edge" % spread)
     pixels, camera = picture(doc, "decal_front", dict(EVEN), size, view="front")
     if pixels is not None:
         quarters(pixels, camera, round_, "a decal round a cylinder in a turned component")

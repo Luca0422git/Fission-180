@@ -215,6 +215,9 @@ class SceneFile(unittest.TestCase):
             self.assertEqual(picture.get("filename"), file)
             self.assertEqual(picture.get("colorspace"), "__builtin_srgb")
         self.assertEqual(float(looks["sign"].find("math").get("value2")), 0.5)
+        # (the renderer's own words; one it does not know is taken as "periodic", without a word)
+        self.assertEqual(looks["wood"].find("image_texture").get("extension"), "periodic")
+        self.assertEqual(looks["sign"].find("image_texture").get("extension"), "clamp")
 
     def test_many_numbers_are_all_there(self):
         """(They are written in blocks, so that the window keeps moving.)"""

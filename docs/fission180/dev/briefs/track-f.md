@@ -23,7 +23,8 @@ glass that lets light through. The same scene twice gives the same picture.
 
 ## How it works inside
 
-Cycles 5.3.0 (Apache-2.0), with one line of ours (its lights light the shadow catcher), as a **program of its own** (as CalculiX is): Fission 180 writes a scene
+Cycles 5.3.0 (Apache-2.0), with one line of ours (its lights light the shadow catcher) and a file of ours in the place of
+four that say GPL, as a **program of its own** (as CalculiX is): Fission 180 writes a scene
 file into a temporary folder, starts `cycles` with it, reads its progress and the picture.
 
 - A pure part (no FreeCAD): materials, environments, camera, scene text, reading
@@ -31,7 +32,7 @@ file into a temporary folder, starts `cycles` with it, reads its progress and th
 - FreeCAD part: the visible bodies' triangles at a refinement that suits the picture, with smooth normals,
   each with its appearance (per face too, patterns where the view draws them), and the decals.
 - The renderer gives **linear** light (OpenEXR, 32 bit); brightness, exposure and the screen's curve are
-  put on by us, so what is measured is physics.
+  put on by us, so what is measured is physics. The background (color or environment) is laid behind it by us, too.
 - Environments are **computed** by us (softboxes, skies): no picture of anybody else, so no license question.
 - Where the renderer is: the folder `fission180-renderer` in the program, or one unzipped into the place the docs
   name. None (Quest, Android, an older build): the command is greyed and says why.

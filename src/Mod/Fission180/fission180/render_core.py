@@ -242,7 +242,7 @@ def material(look, opacity=1.0):
         if shine >= 0.9:
             out["roughness"] = 0.0  # clear glass and acrylic: seen through without a blur
     if glow > 0.0:
-        out["glow"] = 3.0 * glow
+        out["glow"] = 1.2 * glow  # (brighter than paper, not so bright that its colour is white)
         out["glow_color"] = color
         out["color"] = [c * 0.4 for c in color]
     return out
@@ -497,7 +497,7 @@ class Scene:
                 '<shader name="%s">' % name,
                 '<principled_bsdf name="look" roughness="0.45" />',
                 '<image_texture name="picture" filename="%s" %s interpolation="linear" '
-                'extension="extend" />' % (picture_file, SCREEN_COLORS),
+                'extension="clamp" />' % (picture_file, SCREEN_COLORS),
                 '<math name="shows" math_type="multiply" value2="%s" />' % _num(opacity),
                 '<connect from="picture color" to="look base_color" />',
                 '<connect from="picture alpha" to="shows value1" />',
@@ -583,7 +583,7 @@ class Scene:
         out.append(self._camera(camera, width, height))
         out.append(
             '<background transparent="%s">\n'
-            '<environment_texture name="sky" filename="%s" colorspace="__builtin_raw" />\n'
+            '<environment_texture name="sky" filename="%s" colorspace="scene_linear" />\n'
             '<background name="light" strength="%s" />\n'
             '<connect from="sky color" to="light color" />\n'
             '<connect from="light background" to="output surface" />\n</background>'
