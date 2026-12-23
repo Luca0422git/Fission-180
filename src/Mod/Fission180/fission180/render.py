@@ -888,7 +888,7 @@ class Job:
         command = core.command(
             self.program, self._file("scene.xml"), self._file("picture.exr"), self.quality, threads
         )
-        command, how = _politely(command)
+        command, flags = _politely(command)
         self._process = subprocess.Popen(
             command,
             cwd=self.folder,
@@ -896,7 +896,7 @@ class Job:
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             env=os_files.program_environment(os.environ),
-            **how,
+            creationflags=flags,
         )
         try:
             if self._cancel:  # (stopped while it was starting: cancel() saw no process)
@@ -978,12 +978,12 @@ class Job:
 
 
 def _politely(command):
-    """(command, arguments for subprocess): the renderer leaves the processor to the window
+    """(command, Windows' creation flags): the renderer leaves the processor to the window
     whenever that needs it, and opens no console window."""
     if os.name == "nt":
-        return command, {"creationflags": 0x08000000 | 0x00004000}  # NO_WINDOW, BELOW_NORMAL
+        return command, os_files.CREATE_NO_WINDOW | 0x00004000  # (BELOW_NORMAL_PRIORITY_CLASS)
     nice = shutil.which("nice")  # (it becomes the program it starts: Stop still ends it)
-    return ([nice, "-n", "10"] + command if nice else command), {}
+    return ([nice, "-n", "10"] + command if nice else command), 0
 
 
 def stop_all():
