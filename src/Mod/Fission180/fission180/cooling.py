@@ -266,7 +266,7 @@ def frame_of(shapes):
                 kinds.append([normal, area])
     total = sum(area for _n, area in kinds)
     straight = sum(area for n, area in kinds if max(abs(n.x), abs(n.y), abs(n.z)) > 0.99999)
-    if not kinds or straight >= 0.5 * total:
+    if not kinds or straight >= 0.98 * total:
         return IDENTITY
     kinds.sort(key=lambda row: -row[1])
     first = kinds[0][0]
