@@ -529,6 +529,8 @@ BRIEF = {
     "minutes. Set appearances and scene_settings first. To check your own work use render.",
     "render_lamp": "Lamps for the photo-like pictures: add, change, remove, list soft boxes and spots, "
     "aimed at a point of the design.",
+    "render_turntable": "Photo-like pictures (36) or a video of the design turning once round. Takes "
+    "long: only_time says how long first.",
     "canvas_render": "The photo-like picture in the window's 3D view, finer by the second: start, "
     "status, pause, resume, save, stop. Needs the window.",
     # -- form ---------------------------------------------------------------------------------

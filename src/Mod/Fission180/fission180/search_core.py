@@ -261,6 +261,7 @@ NEVER_HERE = {
     "Fission180_RenderScene": ("render_ui", "problem"),
     "Fission180_RenderCanvas": ("render_ui", "problem"),
     "Fission180_RenderLamps": ("render_ui", "problem"),
+    "Fission180_RenderTurntable": ("render_ui", "problem"),
 }
 
 

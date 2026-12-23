@@ -16,21 +16,74 @@ license). Nothing is uploaded.
 The colors and materials are the ones of **Appearance** (it is on the RENDER tab too): paint, plastic, chrome, brushed
 metal, glass and wood look like what they are. What is hidden in the browser is not in the picture.
 
-An AI app does the same with its tools `scene_settings` and `render_picture`.
+An AI app does the same with its tools `scene_settings`, `render_lamp`, `render_picture`, `canvas_render` and
+`render_turntable`.
+
+## The picture in the 3D view: In-canvas Render
+
+**IN-CANVAS RENDER > In-canvas Render** lays the picture over the 3D view: rough after a moment, then finer from second to
+second. Turn and zoom as usual: while the view moves you see the ordinary one, and the picture starts again when it
+rests. It also starts again after a new color, another Scene Setting (while its dialog is still open), a lamp, Undo, or a body
+shown or hidden. The bar at the bottom says the time, and how fine the picture is in light paths per pixel: 48 is as
+fine as Draft, 160 as Standard, and at 640, as Final, it is finished.
+
+- **Pause** frees the processor and keeps the picture; **Save Picture** saves what you see; **Stop** gives the ordinary view back.
+- It waits while a dialog of a modeling command is open, while Render makes a file and while another design shows. Leaving
+  the workspace ends it.
+- The picture has at most 1.5 million pixels. On a bigger view it is shown enlarged, and the bar says so: use **Render**
+  for a picture of any size.
 
 ## Scene Settings
 
 | Setting | What it does |
 |---|---|
-| Environment | The light: Studio Softboxes (good for nearly everything), Even White, Light Tubes, Dark Studio, Sunny Day (hard shadows), Cloudy Day (soft ones), Evening Sun. All of them are computed by Fission 180, none is a photo |
-| Rotation | Turns the light around the design |
+| Environment | The light: Studio Softboxes (good for nearly everything), Even White, Light Tubes, Dark Studio, Sunny Day (hard shadows), Cloudy Day (soft ones), Evening Sun. All of them are computed by Fission 180, none is a photo. **Own Picture**: see below |
+| Rotation | Turns the light around the design. Or drag the strip that shows what is around it |
 | Brightness | 100 % is normal: white paper looks white |
 | Background, Color | One color, or the environment itself |
 | Ground Plane | A floor under the lowest point of the design, that shows its shadow |
 | Reflections | The floor is polished |
+| Surface Relief | Wood, knurls, carbon, leather, cloth and brushed metal have real heights, see below. Off: colors only |
 | Camera | As the 3D view, or always orthographic, or perspective with a Focal Length (short: wide angle; long: flat and calm) |
 | Exposure | +1 makes the picture twice as bright |
+| Depth of Field, Focus, F-Number | Only what is as far away as the point in focus is sharp. Click that point on the design. A small F-Number (2) blurs much, a large one (16) little. The lens is a real one in real millimetres: a small part taken from near blurs more than a machine. An orthographic view is blurred as by a 50 mm lens |
 | Aspect Ratio | The picture's shape, 16:9 for example |
+
+### Your own surroundings
+
+Environment > **Own Picture** (or **Choose Picture...**) takes a picture of a room or a landscape as light and background: `.hdr`
+and `.exr` files hold the true brightness of lamps and sun and light best; a JPEG or PNG works too, but its lamps are only
+as bright as white paper, so its shadows are soft. The picture is kept in the design (made smaller, at most 2048 x 1024): you
+can move or delete the file.
+
+- Twice as wide as high: it is taken as all that is around (360 x 180 degrees), as cameras for this make them.
+- Wider: a panorama all round. Above and below it goes on in the color of its edges.
+- Anything else, an ordinary photo: it is put behind the design, and its mirror image in front.
+
+At 100 % Brightness its light is set so that white paper on the ground is white, however dark or bright the picture is.
+
+### Lamps
+
+**SETUP > Lamps** places soft boxes (large, soft shadows) and spots (a cone of light, sharp shadows). **Add** one, click the point of the
+design it is to shine at, and say where it stands: Direction (from the front to the right: 90 is the right side), Height
+Angle, Distance. Its lines show in the 3D view. **Brightness** is measured at the point it is aimed at: 100 % alone makes white
+paper that faces the lamp white, from near and from far. The Environment shines as well: take Dark Studio, or turn its Brightness
+down, to see the lamps. A lamp itself is not in the picture, only its light and its reflections.
+
+## Surfaces with relief
+
+The patterns of the appearances are real heights in millimetres at 100 % Scale: a knurl has grooves of 90 degrees 1.41 mm
+apart and 0.6 mm deep, leather creases 0.2 to 0.4 mm, carbon tows 2 mm wide under smooth lacquer, oak pores of 0.1 mm. A pattern
+laid twice as large (Scale 200 %) is twice as deep. Brushed metal and carbon stretch the reflection of a lamp across
+their strokes, as the real ones do. The heights turn the light; they do not change the body: the outline of a knurled handle
+stays smooth, and nothing of it is in an export.
+
+## Turntable
+
+**RENDER > Turntable** makes pictures (36, one every 10 degrees) or an MP4 video of the design turning once round, while camera and
+lamps stand still. It makes a small piece first and says how long the whole will take, before you start. The pictures go
+into a folder (`frame_00001.png` ...), and a window shows the design turning. Would the design leave the picture while it
+turns, the camera stands further back. **Stop** leaves nothing.
 
 ## How long it takes
 
@@ -69,11 +122,9 @@ Another place can be named in the environment variable `FISSION180_RENDERER`.
 
 ## What it cannot do
 
-- Render on the graphics card; render inside the 3D view (the small picture in Scene Settings is there instead).
-- Use your own environment photo, blur what is far away (depth of field), or place lamps. (A body with an LED
-  appearance does glow and lights what is near it.)
-- A pattern (wood, carbon...) is a color on the surface, not a relief. (Decals are in the picture, as they are laid.)
+- Render on the graphics card.
+- Cut out what a pattern shows as holes (the meshes): they are dark, not open.
 - More than 6 million triangles: hide some bodies or reduce the mesh bodies; it says so.
 
-How it works inside: [dev/briefs/track-f.md](dev/briefs/track-f.md). What the renderer is made of, and the licenses:
+How it works inside: [dev/briefs/track-f.md](dev/briefs/track-f.md) and [dev/briefs/track-f2.md](dev/briefs/track-f2.md). What the renderer is made of, and the licenses:
 [third-party.md](third-party.md).

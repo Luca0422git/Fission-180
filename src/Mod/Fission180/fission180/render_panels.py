@@ -124,7 +124,7 @@ class RenderPanel(_Dialog):
     icon = "render_picture"
 
     def __init__(self, doc):
-        super().__init__(doc, "Render")
+        super().__init__(doc, self.title)
         self.job = None
         self._replace = None  # the file that is there already and may be replaced
         self.scene = render.scene_settings(doc)
@@ -147,7 +147,8 @@ class RenderPanel(_Dialog):
         self.transparent.setChecked(_LAST["transparent"])
         self.transparent.setToolTip("The background is left out: the picture can be laid on another one")
         self.layout.addRow("Transparent Background", self.transparent)
-        self.path = self.named(QtWidgets.QLineEdit(render.default_path(doc)), "path")
+        self.more_fields = self._more_rows() or []
+        self.path = self.named(QtWidgets.QLineEdit(self._default_path()), "path")
         browse = self.named(QtWidgets.QPushButton("Browse..."), "browse")
         browse.clicked.connect(lambda *_a: self._safely(self._browse))
         row = QtWidgets.QWidget()
@@ -173,7 +174,7 @@ class RenderPanel(_Dialog):
         self.layout.addRow(self.working)
         self.working.setVisible(False)
         self.fields = [self.size, self.width, self.height, self.lock, self.quality]
-        self.fields += [self.transparent, self.path, browse]
+        self.fields += [self.transparent, self.path, browse] + self.more_fields
         self.poller = QtCore.QTimer()
         self.poller.setInterval(POLL_MS)
         self.poller.timeout.connect(lambda: self._safely(self._poll))
@@ -192,6 +193,12 @@ class RenderPanel(_Dialog):
         except Exception as exc:
             warn("Render: %s" % exc)
             return None
+
+    def _more_rows(self):
+        """Rows of a dialog made of this one (render_turntable_ui), before the file; their fields."""
+
+    def _default_path(self):
+        return render.default_path(self.doc)
 
     def _pixels(self, key):
         box = self.named(WholeBox(), key)
@@ -336,7 +343,7 @@ class RenderPanel(_Dialog):
             return
         if job.state == "done":
             super().reject()  # (nothing of the design changed: the undo step is dropped)
-            show_picture(job.path)
+            show_result(job)
             return
         self._limit_ok(True)
         self.working.setVisible(False)
@@ -405,11 +412,20 @@ def _going_poll():
         _GOING["job"] = None
         _GOING["timer"].stop()
         if job.state == "done":
-            show_picture(job.path)
+            show_result(job)
         elif job.state == "failed":
             commands.tell("The picture was not made: %s" % job.message)
     except Exception as exc:
         warn("Render: %s" % exc)
+
+
+def show_result(job):
+    """What a job made: a picture's window, or a turntable's."""
+    if hasattr(job, "frames"):
+        from . import render_turntable_ui
+
+        return render_turntable_ui.show_turntable(job)
+    return show_picture(job.path)
 
 
 # -- the finished picture -------------------------------------------------------------------------
@@ -546,6 +562,17 @@ class ScenePanel(_Dialog):
         self.exposure = self._number("exposure", " EV", 2, 0.25)
         self.exposure.setToolTip("One more: the picture is twice as bright")
         self.layout.addRow("Exposure", self.exposure)
+        self.blur = self._switch("blur", "Only what is as far away as the point in focus is sharp")
+        self.layout.addRow("Depth of Field", self.blur)
+        self.focus = self.named(QtWidgets.QLabel(""), "focus")
+        self.focus.setWordWrap(True)
+        self.focus.setStyleSheet(HINT_STYLE)
+        self.layout.addRow("Focus", self.focus)
+        self.f_number = self._number("f_number", "", 1, 1.0)
+        self.f_number.setToolTip(
+            "The lens' opening: 2 blurs much, 16 little. A real lens: near and small things blur more"
+        )
+        self.layout.addRow("F-Number", self.f_number)
         self.shape = self.choice(
             "shape", [(k, SHAPE_NAMES.get(k, k), "") for k in core.SHAPES], v["shape"]
         )
@@ -556,9 +583,9 @@ class ScenePanel(_Dialog):
         self.layout.addRow(self.defaults)
         for box in (self.environment, self.background, self.camera, self.shape):
             box.currentIndexChanged.connect(lambda *_a: self._safely(self._changed))
-        for box in (self.rotation, self.brightness, self.focal_length, self.exposure):
+        for box in (self.rotation, self.brightness, self.focal_length, self.exposure, self.f_number):
             box.valueChanged.connect(lambda *_a: self._safely(self._changed))
-        for box in (self.ground, self.reflections, self.relief):
+        for box in (self.ground, self.reflections, self.relief, self.blur):
             box.toggled.connect(lambda *_a: self._safely(self._changed))
         self._start_preview()
 
@@ -581,6 +608,7 @@ class ScenePanel(_Dialog):
         self.poller.timeout.connect(lambda: self._safely(self._tick))
         self.finish_layout()
         self._show()
+        self._observe()
         self.poller.start()
 
     # -- its fields
@@ -627,6 +655,12 @@ class ScenePanel(_Dialog):
         self.color.setEnabled(self.background.currentData() == "color")
         self.reflections.setEnabled(self.ground.isChecked())
         self.focal_length.setEnabled(self.camera.currentData() == "perspective")
+        blur, point = self.blur.isChecked(), self.values["focus"]
+        self.f_number.setEnabled(blur)
+        from . import design_units
+
+        where = ", ".join(design_units.length_text(c, self.doc) for c in point) if point else "The design's middle"
+        self.focus.setText("%s. Click a point of the design to focus on it." % where if blur else "Everything is sharp.")
         swatch = QtGui.QPixmap(48, 16)
         swatch.fill(QtGui.QColor.fromRgbF(*self.values["color"]))
         self.color.setIcon(QtGui.QIcon(swatch))
@@ -684,6 +718,8 @@ class ScenePanel(_Dialog):
             ground=self.ground.isChecked(),
             reflections=self.reflections.isChecked(),
             relief=self.relief.isChecked(),
+            blur=self.blur.isChecked(),
+            f_number=self.f_number.value(),
             camera=self.camera.currentData(),
             focal_length=self.focal_length.value(),
             exposure=self.exposure.value(),
@@ -697,13 +733,39 @@ class ScenePanel(_Dialog):
         for box in (self.environment, self.background, self.camera, self.shape):
             key = box.objectName()[len(PREFIX) :]
             box.setCurrentIndex(max(0, box.findData(values[key])))
-        for box in (self.rotation, self.brightness, self.focal_length, self.exposure):
+        for box in (self.rotation, self.brightness, self.focal_length, self.exposure, self.f_number):
             box.setValue(values[box.objectName()[len(PREFIX) :]])
         self.ground.setChecked(values["ground"])
         self.reflections.setChecked(values["reflections"])
         self.relief.setChecked(values["relief"])
+        self.blur.setChecked(values["blur"])
+        self.values["focus"] = values["focus"]
         self.values["color"] = values["color"]
         self._changed()  # (the lamps stay: they have a dialog of their own)
+
+    # -- a click on the design
+    def _observe(self):
+        panel = self
+
+        class Observer:
+            def addSelection(self, doc, _obj, _sub, pnt):
+                point = tuple(float(c) for c in pnt) if pnt is not None else None
+                if doc == panel.doc.Name and point is not None:
+                    QtCore.QTimer.singleShot(0, lambda: panel._safely(panel._clicked, point))
+
+        self.observer = Observer()
+        Gui.Selection.addObserver(self.observer)
+
+    def _clicked(self, point):
+        if not self._closed:
+            Gui.Selection.clearSelection()
+            self.clicked_point(point)
+
+    def clicked_point(self, point):
+        """A click on the design: the point that is sharp."""
+        if self.blur.isChecked():
+            self.values["focus"] = [round(float(c), 4) for c in point]
+            self._show()
 
     def set_color(self, name):
         color = QtGui.QColor(name)
@@ -840,6 +902,9 @@ class ScenePanel(_Dialog):
         if job is not None:
             job.cancel()
             job.wait(10.0)
+        observer, self.observer = getattr(self, "observer", None), None
+        if observer is not None:
+            Gui.Selection.removeObserver(observer)
         folder, self._folder = getattr(self, "_folder", None), None
         if folder is not None:
             os_files.drop_folder(folder)

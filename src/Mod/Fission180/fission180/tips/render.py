@@ -79,4 +79,23 @@ TIPS = {
         ],
         "picture": "render_lamps.png",
     },
+    "Fission180_RenderTurntable": {
+        "summary": "Make pictures or a video of the design turning once round.",
+        "what": (
+            "Renders the design again and again, each time turned a little further about its upright "
+            "middle line, while camera and lamps stand still. The dialog says how long it will take "
+            "before you start: it makes a small piece first and measures."
+        ),
+        "steps": [
+            "Turn the 3D view until it shows the design as the first picture should.",
+            "Click Turntable and choose Pictures or Video.",
+            "Pick the size, the quality and how many pictures, and read the time.",
+            "Say where to save it and click OK.",
+        ],
+        "tips": [
+            "36 pictures are one every 10 degrees, as web shops use them.",
+            "Draft at a small size is good enough for a first look.",
+        ],
+        "picture": "render_turntable.png",
+    },
 }

@@ -2656,6 +2656,7 @@ RENDER_RENDER = group(
     ["Render"],
     [
         item("Render", "Fission180_RenderPicture", "render_picture"),
+        item("Turntable", "Fission180_RenderTurntable", "render_turntable"),
     ],
 )
 TABS.append(
@@ -2680,6 +2681,7 @@ RENDER_MARKING_MENU = [
 RENDER_MARKING_LIST = [
     item("In-canvas Render", "Fission180_RenderCanvas", "render_canvas"),
     item("Lamps", "Fission180_RenderLamps", "render_lamps"),
+    item("Turntable", "Fission180_RenderTurntable", "render_turntable"),
     item("Redo", "Std_Redo", "qa_redo", "Ctrl+Y"),
     _same(SOLID_MODIFY, "Texture Map Controls"),
     SEP,

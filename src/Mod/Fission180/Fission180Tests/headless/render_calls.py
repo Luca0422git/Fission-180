@@ -61,6 +61,21 @@ def _own_picture(answer, run):
     return None if ok else "%s" % data
 
 
+TURN = {"view": "iso", "width": 96, "height": 72, "count": 3, "quality": "draft"}
+
+
+def _time(answer, run):
+    data = _data(answer)
+    return None if data["pictures"] == 3 and 0.1 < data["seconds"] < 200 else "%s" % data
+
+
+def _turned(answer, run):
+    data = _data(answer)
+    names = sorted(os.listdir(data["path"]))
+    ok = names == ["frame_%05d.png" % n for n in (1, 2, 3)] and answer.get("image_png_base64")
+    return None if ok else "%s %s" % (data, names)
+
+
 def _sky():
     """A picture of surroundings, made here: a grey sky over a dark ground."""
     import tempfile
@@ -123,6 +138,14 @@ def session():
         },
         {"tool": "render_lamp", "args": {"action": "add", "distance": -4}, "expect": "error"},
         {"tool": "canvas_render", "args": {}, "expect": "error"},
+        {"tool": "render_turntable", "args": {"view": "iso"}, "expect": "error"},
+        dict({"tool": "render_turntable", "args": dict(TURN, only_time=True)}, **dict(good, **({"check": _time} if reason is None else {}))),
+        dict(
+            {"tool": "render_turntable", "args": dict(TURN, path="{tmp}/round")},
+            **dict(good, **({"check": _turned} if reason is None else {}))
+        ),
+        {"tool": "scene_settings", "args": {"blur": True, "focus": [1, 2, 3], "f_number": 4}, "contains": ['"blur":true']},
+        {"tool": "scene_settings", "args": {"focus": [1, 2]}, "expect": "error"},
         dict(
             {
                 "tool": "render_picture",

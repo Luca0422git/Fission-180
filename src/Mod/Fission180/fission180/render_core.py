@@ -42,6 +42,9 @@ DEFAULTS = {
     "camera": "view",
     "focal_length": 50.0,  # mm, on a 36 x 24 mm picture
     "exposure": 0.0,  # stops
+    "blur": False,  # depth of field
+    "f_number": 5.6,  # the lens' opening is its length over this
+    "focus": [],  # mm: the point that is sharp; none: the design's middle
     "shape": "view",
     "relief": True,  # the patterns' heights (render_relief.py)
     "lamps": [],  # lamps placed in the scene (render_light.LAMP)
@@ -52,8 +55,9 @@ LIMITS = {
     "brightness": (0.0, 1000.0),
     "focal_length": (10.0, 500.0),
     "exposure": (-10.0, 10.0),
+    "f_number": (0.5, 1000.0),
 }
-UNITS = {"rotation": "deg", "brightness": "%", "focal_length": "mm", "exposure": "stops"}
+UNITS = {"rotation": "deg", "brightness": "%", "focal_length": "mm", "exposure": "stops", "f_number": "(the f-number)"}
 NAMES = {
     "environment": "Environment",
     "rotation": "Rotation",
@@ -65,6 +69,9 @@ NAMES = {
     "camera": "Camera",
     "focal_length": "Focal Length",
     "exposure": "Exposure",
+    "blur": "Depth of Field",
+    "f_number": "F-Number",
+    "focus": "Focus",
     "shape": "Aspect Ratio",
     "relief": "Surface Relief",
     "lamps": "Lamps",
@@ -162,12 +169,14 @@ def changed(current, changes):
                 raise RenderError(
                     "%s is between %g and %g %s." % (name, low, high, UNITS[key])
                 )
-        elif key in ("ground", "reflections", "relief"):
+        elif key in ("ground", "reflections", "relief", "blur"):
             if not isinstance(value, (bool, int)):
                 raise RenderError("%s is on or off." % name)
             value = bool(value)
         elif key == "color":
             value = _color(value)
+        elif key == "focus":
+            value = _point(value)
         elif key == "lamps":
             from . import render_light
 
@@ -208,6 +217,16 @@ def all_round(picture_file, width):
         '<connect from="light background" to="output surface" />\n</background>\n</cycles>\n'
         % (matrix, width, width // 2, picture_file)
     )
+
+
+def _point(value):
+    try:
+        out = [float(c) for c in value or []]
+    except (TypeError, ValueError):
+        out = [0.0]
+    if len(out) not in (0, 3) or not all(math.isfinite(c) and abs(c) < 1e9 for c in out):
+        raise RenderError("The point in focus is three numbers (x, y, z), or none for the design's middle.")
+    return out
 
 
 def _picture(value):
@@ -477,12 +496,12 @@ class Camera:
         return np.stack([width / 2.0 + x * short, height / 2.0 - y * short], axis=1)
 
 
-    def looks(self, width, height, first=0, last=None):
-        """The direction each pixel looks in (rows first..last of a picture of this size): the
-        other way round of project."""
+    def looks(self, width, height, first=0, last=None, beside=0):
+        """The direction each pixel looks in (rows first..last of a picture of this size, and so
+        many columns `beside` it on both sides): the other way round of project."""
         if last is None:
             last = height
-        x = (np.arange(width) + 0.5 - width / 2.0) / (min(width, height) / 2.0)
+        x = (np.arange(-beside, width + beside) + 0.5 - width / 2.0) / (min(width, height) / 2.0)
         y = (height / 2.0 - np.arange(first, last) - 0.5) / (min(width, height) / 2.0)
         half = 0.0 if self.kind == "orthographic" else math.tan(self.extent / 2.0)
         out = (
@@ -491,6 +510,35 @@ class Camera:
             + (y * half)[:, None, None] * self.up
         )
         return out / np.linalg.norm(out, axis=2, keepdims=True)
+
+
+FLAT_LENS = 50.0  # mm: an orthographic view is blurred as by this lens, standing where it sees as much
+
+
+def lens(camera, scene, middle):
+    """(the radius (mm) of the lens' opening, how far (mm) it is to what is sharp), or None: all is
+    sharp. The lens is a real one in the design's own millimetres: 50 mm at f/5.6 opens 8.9 mm wide,
+    so a small part taken from near is blurred much and a machine hardly."""
+    if not scene["blur"]:
+        return None
+    away = camera.depth(scene["focus"] or middle)
+    length = FLAT_LENS
+    if camera.kind == "orthographic":
+        away = camera.extent / 2.0 / math.tan(field_of_view(FLAT_LENS) / 2.0)
+    else:
+        length = focal_length(camera.extent)
+    if away <= 1e-9:
+        raise RenderError("The point in focus is behind the camera: pick another one.")
+    return length / scene["f_number"] / 2.0, away
+
+
+def far_blur(camera, scene, middle, size):
+    """How many pixels the edge of something endlessly far away is spread to each side."""
+    found = lens(camera, scene, middle)
+    if found is None or camera.kind == "orthographic":
+        return 0.0  # (an orthographic picture sees one direction of the surroundings: one color)
+    radius, away = found
+    return radius / (away * math.tan(camera.extent / 2.0)) * min(size) / 2.0
 
 
 def field_of_view(focal_length):
@@ -722,7 +770,18 @@ class Scene:
         text.append(" />\n</state>")
         return "".join(text)
 
-    def _camera(self, camera, width, height):
+    def _camera(self, camera, width, height, scene):
+        # (an orthographic camera was moved out of the design, but its lens stands where it stood)
+        opening = lens(camera, scene, self.middle)
+        blur = ""
+        if opening is not None:
+            sharp = camera.depth(scene["focus"] or self.middle)
+            if sharp <= 1e-9:
+                raise RenderError("The point in focus is behind the camera: pick another one.")
+            radius = opening[0] * sharp / opening[1] * self.scale
+            if camera.kind == "orthographic":  # (its matrix makes the picture's half 1 long)
+                radius /= camera.extent / 2.0 * self.scale
+            blur = ' aperturesize="%s" focaldistance="%.9g"' % (_num(radius), sharp * self.scale)
         place = self.placed(camera.position)[0:3]
         size = 1.0
         kind = 'camera_type="perspective" fov="%s"' % _num(camera.extent)
@@ -733,8 +792,8 @@ class Scene:
         rows += [list(camera.forward) + [0], list(place) + [1]]
         matrix = " ".join("%.9g" % v for row in rows for v in row)
         return (
-            '<transform matrix="%s">\n<camera width="%d" height="%d" %s nearclip="1e-4" '
-            'farclip="1e5" />\n</transform>' % (matrix, width, height, kind)
+            '<transform matrix="%s">\n<camera width="%d" height="%d" %s%s nearclip="1e-4" '
+            'farclip="1e5" />\n</transform>' % (matrix, width, height, kind, blur)
         )
 
     def _ground(self, reflections):
@@ -785,7 +844,7 @@ class Scene:
             '<film filter_type="blackman_harris" filter_width="1.5" '
             'use_approximate_shadow_catcher="true" />'
         )
-        out.append(self._camera(camera, width, height))
+        out.append(self._camera(camera, width, height, scene))
         out.append(
             '<background transparent="%s">\n'
             '<environment_texture name="sky" filename="%s" colorspace="scene_linear" />\n'

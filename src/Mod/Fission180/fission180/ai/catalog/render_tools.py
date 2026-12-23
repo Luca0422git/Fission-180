@@ -42,7 +42,8 @@ define(
     "that shows its shadow), reflections (the floor mirrors it), relief (the patterns of wood, knurl, carbon, leather... are "
     "real heights in millimetres, on by default; off: colors only), camera (view: as the 3D view; "
     "orthographic; perspective with focal_length in mm on a 36 x 24 mm picture), exposure (stops: "
-    "+1 is twice as bright), aspect (the picture's shape). Lamps: render_lamp. Without arguments it only reads. "
+    "+1 is twice as bright), blur (depth of field: what is not as far away as focus, a point [x, y, z] mm of the "
+    "design, is blurred, by a real lens of f_number: 2 much, 16 little), aspect (the picture's shape). Lamps: render_lamp. Without arguments it only reads. "
     "Answers every setting.",
     schema(
         {
@@ -58,6 +59,9 @@ define(
             "camera": enum(("view", "orthographic", "perspective"), "the kind of camera"),
             "focal_length": number("mm, for the perspective camera", minimum=10, maximum=500),
             "exposure": number("stops", minimum=-10, maximum=10),
+            "blur": boolean("depth of field"),
+            "focus": vector3("[x, y, z] mm: what is sharp (default: the design's middle)"),
+            "f_number": number("the lens' opening: small numbers blur more", minimum=0.5, maximum=1000),
             "aspect": enum(ASPECTS, "the picture's shape (view: as the 3D view)"),
             "reset": boolean("put every setting back to its default", default=False),
         }
@@ -73,6 +77,7 @@ define(
             "on a polished dark floor",
         ),
         example({"camera": "perspective", "focal_length": 35, "aspect": "16:9"}, "a wide lens"),
+        example({"blur": True, "focus": [0, 0, 20], "f_number": 2.8}, "one place sharp, the rest soft"),
         example({"picture": "~/pictures/workshop.hdr", "rotation": 90, "background": "environment"}, "a room of one's own"),
         example({}, "read the settings"),
     ],
@@ -218,5 +223,55 @@ define(
         example({"action": "status", "light_paths": 160}, "wait until it is as fine as Standard"),
         example({"action": "save", "path": "~/pictures/view.png"}, "keep what shows"),
         example({"action": "stop"}, "the ordinary view again"),
+    ],
+)
+
+
+def _extra_turntable(args, problems):
+    _extra_picture(args, problems)
+    if args.get("only_time") and "path" in args:
+        problems.append("only_time makes nothing: leave path out")
+
+
+define(
+    "render_turntable",
+    "Turntable",
+    "render",
+    "RENDER > RENDER > Turntable",
+    "The design turning once round, as photo-like pictures: kind pictures (count of them, default 36, "
+    "frame_00001.png ... in the folder path) or video (an .mp4 of count pictures at fps a second, default 6 "
+    "seconds at 12). Camera, light and lamps stand still, the design turns counter-clockwise about its "
+    "upright middle line. This takes long: ask with only_time first (it measures a small piece and answers "
+    "the seconds, nothing is written) and tell the person. view, direction, width, height, quality, transparent: "
+    "as in render_picture. Refused when it would take longer than timeout. Answers where it is, the time it "
+    "took, and four of the pictures side by side.",
+    schema(
+        {
+            "path": string("pictures: the folder to make; video: the .mp4 file (full paths)"),
+            "kind": enum(("pictures", "video"), "what to make", default="pictures"),
+            "count": integer("how many pictures one turn has", minimum=2, maximum=1000),
+            "fps": integer("video: pictures a second", default=12, minimum=1, maximum=120),
+            "only_time": boolean("say how long it would take, make nothing", default=False),
+            "view": enum(VIEWS, "where the camera stands"),
+            "direction": vector3("[x, y, z] where the camera looks from (instead of view)"),
+            "up": vector3("[x, y, z] the picture's up (default: Z)"),
+            "zoom": number("closer than what fits the turning design (2: twice)", minimum=0.05, maximum=50),
+            "width": integer("pixels", default=1280, minimum=16, maximum=8000),
+            "height": integer("pixels (default: by the aspect)", minimum=16, maximum=8000),
+            "quality": enum(QUALITIES, "how clean each picture is", default="standard"),
+            "transparent": boolean("pictures: leave the background out", default=False),
+            "timeout": integer("at most this many seconds", default=1800, minimum=5, maximum=86400),
+        }
+    ),
+    changes=False,
+    writes_files=True,
+    confirm_overwrite=True,
+    needs=("design",),
+    extra=_extra_turntable,
+    title_fn=lambda a: "AI: Turntable",
+    examples=[
+        example({"only_time": True, "view": "iso", "width": 800, "quality": "draft"}, "how long would it take?"),
+        example({"path": "~/pictures/bracket-round", "view": "iso", "width": 800}, "36 pictures"),
+        example({"path": "~/pictures/bracket.mp4", "kind": "video", "count": 72, "fps": 24, "quality": "draft"}, "3 seconds of video"),
     ],
 )

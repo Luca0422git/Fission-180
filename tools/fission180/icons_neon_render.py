@@ -52,3 +52,12 @@ def _():
         + nl("M34 16 L27 40", NB_T, NI, dash="2.6 2", cap="butt", glow=0.1)
         + nb_line(5, 42, 43, 42, NB_P)
     )
+
+
+@neon_icon("render_turntable")
+def _():
+    return (
+        nl("M5 34 A19 7 0 0 0 43 34 A19 7 0 0 0 5 34 Z", NB_P, NW, glow=0.1)
+        + nb_lit_ball(24, 19, 10)
+        + nb_arrow(14, 45, 36, 44, NB_T, 1.8, 5)
+    )

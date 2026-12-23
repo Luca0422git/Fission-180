@@ -8,6 +8,7 @@ timeline is away and the design's keys do nothing, as in every other workspace
 
     In-canvas Render the picture in the 3D view itself (render_canvas)
     Render           the dialog that makes a picture file (render_panels.RenderPanel)
+    Turntable        pictures or a video of the design turning (render_turntable_ui)
     Scene Settings   light, background, ground, camera: saved in the design (ScenePanel)
     Lamps            soft boxes and spots placed in the scene (render_lamps_ui)
     Appearance, Decal, Texture Map Controls: the design's own commands
@@ -368,6 +369,18 @@ class RenderCommand(_Command):
             render_panels.open_render(_doc())
 
 
+class TurntableCommand(_Command):
+    label = "Turntable"
+    tip = "Pictures or a video of the design turning once round"
+    icon = "render_turntable"
+
+    def run(self):
+        if in_workspace() or enter_workspace():
+            from . import render_turntable_ui
+
+            render_turntable_ui.open_turntable(_doc())
+
+
 class SceneSettingsCommand(_Command):
     label = "Scene Settings"
     tip = "Light, background, ground and camera of the design's pictures"
@@ -410,10 +423,12 @@ COMMANDS = {
     "Fission180_RenderScene": SceneSettingsCommand,
     "Fission180_RenderCanvas": CanvasCommand,
     "Fission180_RenderLamps": LampsCommand,
+    "Fission180_RenderTurntable": TurntableCommand,
 }
 NEEDS_RENDERER = {
     "Fission180_RenderPicture": "Render",
     "Fission180_RenderScene": "Scene Settings",
     "Fission180_RenderCanvas": "In-canvas Render",
     "Fission180_RenderLamps": "Lamps",
+    "Fission180_RenderTurntable": "Turntable",
 }

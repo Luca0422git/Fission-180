@@ -11,6 +11,12 @@ with the real renderer and without a window, as render_check.py does the first:
   around    a picture as surroundings: .hdr, .exr and .png say the same; its left is on the left behind
             the design, it turns with Rotation; its light is the sum over the picture; it is kept in the
             design (the file may go), one Undo takes it back
+  focus     an edge before and behind the point in focus is as wide as the lens formula says, with two
+            f-numbers, in perspective and orthographic; at the point it is sharp; the surroundings
+            behind are blurred by the same lens
+  turntable the picture after a quarter turn is the picture of a design really turned, its light, lamps
+            and camera still; as many pictures as asked, in a folder or a video another reader reads;
+            the design stays in sight; the time said before is about the time it takes; Stop leaves nothing
   relief    a knurl's flanks stand at 45 degrees (the cosine law under a lamp straight above) and its
             grooves 1.41 mm apart; twice the Scale: twice as far apart, the same slopes; brushed metal
             stretches a lamp's reflection across its strokes; the switch off: flat
@@ -154,6 +160,191 @@ def live():
     live.close()
     say(not first._runs(pid) and not os.path.exists(folder) and not render._LIVE, "closed: nothing is left")
     App.closeDocument(doc.Name)
+
+
+# -- focus -----------------------------------------------------------------------------------------------
+def _edge(profile):
+    """How wide (a standard deviation, pixels) the step from 0 to 1 in a row of numbers is."""
+    import numpy as np
+
+    slope = np.abs(np.diff(profile))
+    x = np.arange(len(slope), dtype=float)
+    middle = (slope * x).sum() / slope.sum()
+    return float(np.sqrt((slope * (x - middle) ** 2).sum() / slope.sum()))
+
+
+def focus():
+    import numpy as np
+
+    from fission180 import render, render_images as images, render_live
+
+    core, size = render.core, (240, 240)
+    doc = design()
+    # three plates across the view, each covering the left half; the camera looks along +Y
+    gaps = {"near": -40.0, "sharp": 0.0, "far": 80.0}
+    for n, y in enumerate(gaps.values()):
+        block(doc, (300, 0.5, 12), at=(-300, y, 14 * n - 20), color=(0.2, 0.2, 0.2))
+    scene = dict(core.settings(), ground=False, environment="even", blur=True, focus=[0, 0, -14 + 14.0])
+    cameras = {
+        "perspective": core.Camera("perspective", (0, -200, 0), (0, 1, 0), (0, 0, 1), core.field_of_view(50.0)),
+        "orthographic": core.Camera("orthographic", (0, -500, 0), (0, 1, 0), (0, 0, 1), 96.0),
+    }
+    rows = {}
+    for kind, camera in cameras.items():
+        for f_number in (4.0, 8.0):
+            live = render_live.Live(doc, denoise=False)
+            live.show(camera, size, dict(scene, f_number=f_number))
+            _until(live, lambda: live.paths >= 256 or live.state == "failed", 60)
+            alpha = live.light[..., 3]
+            live.close()
+            for n, (what, y) in enumerate(gaps.items()):
+                row = int(round(camera.project([(0, y, 14 * n - 14)], *size)[0][1]))
+                rows[kind, f_number, what] = _edge(alpha[row - 2 : row + 3].mean(axis=0))
+    for kind, camera in cameras.items():
+        # the distance the lens stands at: orthographic: where 50 mm see as much
+        away = 200.0 if kind == "perspective" else 48.0 / np.tan(core.field_of_view(50.0) / 2)
+        pixel = {what: (2 * (away + y) * np.tan(core.field_of_view(50.0) / 2) if kind == "perspective" else 96.0) / 240 for what, y in gaps.items()}
+        for what in ("near", "far"):
+            got, want = [], []
+            for f_number in (4.0, 8.0):
+                # the circle a point becomes, at the plane in focus: opening x |d - s| / d; back at the
+                # edge's own depth: x d / s. An edge under an even disc of radius R: R / 2.
+                y = gaps[what]
+                circle = 50.0 / f_number * abs(y) / away
+                own = rows[kind, f_number, "sharp"]
+                got.append(np.sqrt(max(0.0, rows[kind, f_number, what] ** 2 - own**2)))
+                want.append(circle / 2.0 / 2.0 / pixel[what])
+            say(max(abs(g / w - 1) for g, w in zip(got, want)) < 0.08, "%s: the %s edge is as soft as the lens makes it" % (kind, what),
+                "%.2f and %.2f pixels, by the formula %.2f and %.2f" % (*got, *want))
+        say(max(rows[kind, f, "sharp"] for f in (4.0, 8.0)) < 1.0, "%s: sharp where it is in focus" % kind,
+            "%.2f pixels" % rows[kind, 4.0, "sharp"])
+    # what is endlessly far: an edge of the surroundings, by the same lens
+    sky = np.zeros((1024, 2048, 3), np.float32)
+    sky[:, 512:1536] = 1.0  # (bright from +Y to the right)
+    camera = cameras["perspective"]
+    far = core.far_blur(camera, dict(scene, f_number=4.0), (0, 0, 0), size)
+    seen = images.behind(sky, camera, size, far)[100:140, :, 0].mean(axis=0)
+    want = 12.5 / 2 / 200.0 / np.tan(core.field_of_view(50.0) / 2) * 120.0
+    say(abs(far / want - 1) < 1e-6 and abs(_edge(seen) / (far / 2) - 1) < 0.05, "the surroundings are out of focus as far things are",
+        "%.2f pixels, by the formula %.2f" % (_edge(seen), want / 2))
+    wide = images.behind(sky, camera, size, 60.0)[100:140, :, 0].mean(axis=0)
+    say(abs(_edge(wide) / 30.0 - 1) < 0.05, "also when that is very much", "%.1f of 30 pixels" % _edge(wide))
+    off = core.settings({"blur": False})
+    say(core.lens(camera, off, (0, 0, 0)) is None, "off: no lens")
+    live = render_live.Live(doc)
+    live.show(camera, size, dict(scene, focus=[0, -300, 0]))
+    _until(live, lambda: live.state == "failed", 20)
+    say("behind the camera" in live.message, "a point behind the camera is refused", live.message)
+    live.close()
+    App.closeDocument(doc.Name)
+
+
+# -- turntable -------------------------------------------------------------------------------------------
+def _odd(doc, turn=0.0):
+    """A design without any symmetry, turned about its middle as on a turntable."""
+    parts = [((30, 20, 10), (0, 0, 0), (0.7, 0.7, 0.72)), ((8, 8, 14), (2, 2, 10), (0.8, 0.15, 0.1)), ((6, 14, 5), (22, 3, 10), (0.1, 0.3, 0.8))]
+    middle = V(15, 10, 0)
+    spin = App.Rotation(V(0, 0, 1), turn)
+    for size, at, color in parts:
+        block(doc, size, at=tuple(middle + spin.multVec(V(*at) - middle)), color=color, shine=0.5, turn=(V(0, 0, 1), turn))
+
+
+def turntable():
+    import shutil
+
+    import numpy as np
+
+    from fission180 import animation_video_core as video
+    from fission180 import mp4_h264_core, render, render_light, render_turntable
+
+    folder = first.tempfile.mkdtemp(prefix="fission180-turntable-check-")
+    size = (240, 180)
+    doc = design()
+    _odd(doc)
+    box = render.box_of(render.visible(doc))
+    lamp = render_light.lamp({"kind": "spot", "at": [6, 6, 24], "azimuth": 60, "elevation": 50, "distance": 90, "angle": 30, "brightness": 80})
+    scene = dict(render.scene_settings(doc), environment="studio", rotation=20.0, ground=True, lamps=[lamp], background="environment")
+    camera = render.core.Camera("perspective", (70, -90, 60), (-0.55, 1.0, -0.5), (0, 0, 1), 0.5)
+    options = dict(width=size[0], height=size[1], camera=camera, scene=scene, quality="standard")
+
+    timing = render_turntable.Timing(doc, dict(options, count=4))
+    timing.wait(100)
+    measured = timing.elapsed
+    began = time.time()
+    job = render_turntable.Turntable(doc, dict(options, count=4, path=os.path.join(folder, "round")))
+    state = job.wait(200)
+    took = time.time() - began
+    say(state == "done" and timing.state == "done", "four pictures", job.message)
+    say(0.55 < timing.seconds / took < 1.8, "the time said before", "%.1f s said, %.1f s it took; measured in %.1f s"
+        % (timing.seconds, took, measured))  # fmt: skip
+    names = sorted(os.listdir(os.path.join(folder, "round")))
+    say(names == ["frame_%05d.png" % n for n in (1, 2, 3, 4)], "their names", names)
+    frames = [first.read(os.path.join(folder, "round", n)) for n in names]
+    if first.OUT:
+        for n, name in enumerate(names):
+            shutil.copy(os.path.join(folder, "round", name), os.path.join(first.OUT, "turntable_%d.png" % n))
+    App.closeDocument(doc.Name)
+    # the same design really turned a quarter, the lamp and the light still
+    doc = design()
+    _odd(doc, 90.0)
+    middle = [(a + b) / 2 for a, b in zip(*box)]
+    aim = V(6 - middle[0], 6 - middle[1], 24)
+    still = dict(lamp, at=[middle[0] + aim.x, middle[1] + aim.y, 24])
+    really, _c = picture(doc, "really_turned", dict(scene, lamps=[still]), size, camera=job.still[0], quality="standard")
+    apart = np.abs(really.astype(int) - frames[1].astype(int))
+    before = np.abs(really.astype(int) - frames[0].astype(int))
+    say(float(apart.mean()) < 1.5 and float(before.mean()) > 4 * float(apart.mean()), "the second picture is the design turned a quarter",
+        "%.2f of 255 apart in the mean (the first picture: %.2f)" % (apart.mean(), before.mean()))
+    App.closeDocument(doc.Name)
+
+    doc = design()
+    _odd(doc)
+    path = os.path.join(folder, "round.mp4")
+    small = dict(options, width=161, height=121, quality="draft", kind="video", count=6, fps=12, path=path)
+    job = render_turntable.Turntable(doc, small)
+    job.wait(100)
+    info = mp4_h264_core.mp4_info(path) if os.path.isfile(path) else {}
+    say(job.state == "done" and not os.path.exists(path + ".part"), "a video", "%s %s" % (job.message, info))
+    decoded = _by_ffmpeg(path)
+    if decoded is not None:
+        say(decoded == (160, 120, 6), "ffmpeg reads it: width, height, pictures", decoded)
+    # from so near that turning would leave the picture: the camera goes back
+    near = render.core.Camera("orthographic", (15, -100, 10), (0, 1, 0), (0, 0, 1), 26.0)
+    job = render_turntable.Turntable(doc, dict(options, camera=near, count=2, path=os.path.join(folder, "near")))
+    at = job.still[0].project(render_turntable.swept(box), *size)
+    say(at.min() >= 0 and at[:, 0].max() <= size[0] and at[:, 1].max() <= size[1], "a design that would leave the picture stays in it",
+        "%.0f to %.0f pixels" % (at[:, 0].min(), at[:, 0].max()))
+    while not job.poll() and job.stage != "render":
+        time.sleep(0.01)
+    job.cancel()
+    job.wait(20)
+    left = sorted(n for n in os.listdir(folder) if n not in ("round", "round.mp4"))
+    say(job.state == "cancelled" and not left and not render._LIVE, "Stop leaves nothing", left)
+    for wrong, words in (({"count": 1}, "2 to 1000"), ({"count": "x"}, "whole number"), ({"kind": "gif"}, "one of"), ({"path": ""}, "where to save"),
+                         ({"kind": "video", "width": 6000}, "at most")):  # fmt: skip
+        try:
+            render_turntable.Turntable(doc, dict(options, **dict({"path": os.path.join(folder, "x")}, **wrong)))
+            said = "nothing"
+        except render.RenderError as exc:
+            said = str(exc)
+        say(words in said, "%s is refused" % wrong, said)
+    say(not render._LIVE and sorted(os.listdir(folder)) == ["round", "round.mp4"], "and nothing begun", os.listdir(folder))
+    App.closeDocument(doc.Name)
+    shutil.rmtree(folder, ignore_errors=True)
+
+
+def _by_ffmpeg(path):
+    """(width, height, pictures) as ffmpeg decodes the file; None: there is no ffmpeg here."""
+    import re
+    import shutil
+    import subprocess
+
+    program = shutil.which("ffmpeg")
+    if program is None or not os.path.isfile(path):
+        return None
+    said = subprocess.run([program, "-i", path, "-f", "null", "-"], capture_output=True, text=True).stderr
+    size, frames = re.search(r"Video: h264.*? (\d\d+)x(\d\d+)[, ]", said), re.findall(r"frame=\s*(\d+)", said)
+    return (int(size.group(1)), int(size.group(2)), int(frames[-1])) if size and frames else said[-300:]
 
 
 # -- relief ---------------------------------------------------------------------------------------------
@@ -601,7 +792,7 @@ def first_file(pixels, name):
             handle.write(images.png_bytes(pixels))
 
 
-CHECKS = (live, relief, lamps, around)
+CHECKS = (live, relief, lamps, around, focus, turntable)
 
 
 def main(names=None):

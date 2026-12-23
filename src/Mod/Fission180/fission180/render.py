@@ -1134,11 +1134,17 @@ class Job:
             raise RenderError("The renderer gave a picture of another size.")
         width, height = self.size
         rows = []
+        far = core.far_blur(self.camera, self.scene, self.made.middle, self.size)
+        around = None
+        if far >= 0.5 and not self.transparent and self.scene["background"] != "color":
+            around = images.behind(self._sky, self.camera, self.size, far)
         for first in range(0, height, ROWS):  # (in strips: a big picture is a lot of memory)
             last = min(height, first + ROWS)
             back = None
             if not self.transparent and self.scene["background"] == "color":
                 back = self.scene["color"]
+            elif around is not None:
+                back = around[first:last]
             elif not self.transparent:
                 back = images.seen(self._sky, self.camera.looks(width, height, first, last))
             strip = images.developed(light[first:last], self.scene["exposure"], back, self.transparent)

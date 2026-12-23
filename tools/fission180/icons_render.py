@@ -70,3 +70,13 @@ def _():
         + poly([(30, 13), (38, 17), (34, 41), (18, 41)], GOLD[1], 'opacity="0.45"')
         + line(5, 42, 43, 42, WHITE, 2.0)
     )
+
+
+@icon("render_turntable")
+def _():
+    # the ball on a turning plate
+    return (
+        ellipse(24, 35, 19, 7, DARK, 'stroke="%s" stroke-width="2.0"' % WHITE)
+        + _render_ball(24, 20, 11)
+        + arrow(14, 44, 35, 43, GREEN, 3.0, 6.0)
+    )

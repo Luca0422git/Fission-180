@@ -230,6 +230,81 @@ def _small_copy(pixels):
     return base64.b64encode(render.images.png_bytes(pixels)).decode("ascii")
 
 
+@action("render_turntable")
+def render_turntable(ctx, args):
+    render = _render()
+    from ... import render_turntable as tables
+    from .document_actions import _check_overwrite
+
+    doc = ctx.need_doc()
+    reason = render.problem()
+    if reason:
+        raise UserError("Not done: %s" % reason)
+    found = render.visible(doc)
+    if not found or render.box_of(found) is None:
+        raise UserError("Not done: there is nothing to render: no body of the design is visible.")
+    kind, only_time = args.get("kind", "pictures"), args.get("only_time", False)
+    settings = render.scene_settings(doc)
+    fps = int(args.get("fps", 12))
+    count = int(args.get("count") or (6 * fps if kind == "video" else 36))
+    width = int(args.get("width", 1280))
+    height = int(args.get("height") or render.core.height_for(width, settings["shape"], (16, 9)))
+    camera, fit = _camera(ctx, doc, args, found, (width, height))
+    options = {
+        "kind": kind, "count": count, "fps": fps, "width": width, "height": height, "camera": camera,
+        "quality": args.get("quality", "standard"), "transparent": args.get("transparent", False),
+    }  # fmt: skip
+    try:
+        if fit is not None:  # (a standard view: what the turning design covers fills the picture)
+            box = render.box_of(found)
+            camera = camera.fitted(tables.swept(box), (width, height))
+            if fit != 1.0:
+                camera = camera.zoomed(fit, [(a + b) / 2.0 for a, b in zip(*box)])
+            options["camera"] = camera
+        if not only_time:
+            if not args.get("path"):
+                raise UserError("Not done: path says where it goes: a folder for pictures, an .mp4 file for a video.")
+            path = tables.checked_path(ctx.full_path(args["path"]), kind)
+            _check_overwrite(ctx, path)
+            options["path"] = path
+        timing = tables.Timing(doc, options)
+        if _wait(timing, 300.0) != "done":
+            raise UserError("Not done: %s" % timing.message)
+        if only_time:
+            data = {"pictures": count, "seconds": round(timing.seconds, 1), "seconds_each": round(timing.each, 2)}
+            return bridge_core.result(
+                "It would take about %s.\n%s" % (tables.in_words(timing.seconds), bridge_core.compact_json(data))
+            )
+        timeout = float(args.get("timeout", 1800))
+        if timing.seconds > timeout:
+            raise UserError(
+                "Not done: it would take about %s, longer than timeout allows. Give a longer timeout, fewer "
+                "pictures, a smaller size or quality draft." % tables.in_words(timing.seconds)
+            )
+        job = tables.Turntable(doc, options)
+    except render.RenderError as exc:
+        raise UserError("Not done: %s" % exc)
+    if _wait(job, timeout) != "done":
+        raise UserError("Not done (after %d s): %s" % (job.elapsed, job.message))
+    data = {"path": job.target, "kind": kind, "pictures": job.count, "width": job.size[0], "height": job.size[1],
+            "seconds": round(job.elapsed, 1), "said_before": round(timing.seconds, 1)}  # fmt: skip
+    if kind == "video":
+        data["length"] = round(job.count / float(job.fps), 2)
+    return bridge_core.result(
+        "Rendered %s: %d pictures in %s.\n%s"
+        % (job.target, job.count, tables.in_words(job.elapsed), bridge_core.compact_json(data)),
+        _small_copy(_four_of(job.frames)),
+    )
+
+
+def _four_of(frames):
+    """Up to four of a turntable's pictures side by side, for the AI to look at."""
+    import numpy as np
+
+    step = max(1, len(frames) // 4)
+    return np.concatenate(frames[::step][:4], axis=1)
+
+
 @action("canvas_render")
 def canvas_render(ctx, args):
     """The picture in the 3D view (render_canvas.py): the same as the ribbon's command and the

@@ -412,7 +412,8 @@ class Live:
         key = (work.size, json.dumps([work.scene[k] for k in ("background", "brightness")]))
         behind = self._behind.get(key)
         if behind is None and work.scene["background"] != "color":
-            behind = images.seen(sky, work.asked.looks(width, height)) * core.shown_light(work.scene)
+            far = core.far_blur(work.asked, work.scene, work.made.middle, work.size)
+            behind = images.behind(sky, work.asked, work.size, far) * core.shown_light(work.scene)
             self._behind = {key: behind.astype(np.float32)}
         if work.scene["background"] == "color":
             behind = work.scene["color"]

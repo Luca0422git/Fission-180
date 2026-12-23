@@ -6,8 +6,6 @@ picture, or the one in the 3D view, shows their light."""
 
 import copy
 
-import FreeCADGui as Gui
-
 from . import render, render_light, render_panels, warn
 from . import render_core as core
 from .compat import QtCore, QtGui, QtWidgets
@@ -226,22 +224,8 @@ class LampsPanel(render_panels.ScenePanel):
         picker.open()
 
     # -- a click on the design
-    def _observe(self):
-        panel = self
-
-        class Observer:
-            def addSelection(self, doc, _obj, _sub, pnt):
-                point = tuple(float(c) for c in pnt) if pnt is not None else None
-                if doc == panel.doc.Name and point is not None:
-                    QtCore.QTimer.singleShot(0, lambda: panel._safely(panel.aim_at, point))
-
-        self.observer = Observer()
-        Gui.Selection.addObserver(self.observer)
-
-    def aim_at(self, point):
-        if self._closed:
-            return
-        Gui.Selection.clearSelection()
+    def clicked_point(self, point):
+        """A click on the design aims the lamp at it."""
         made = self.current()
         if made is not None:
             made["at"] = [round(float(c), 4) for c in point]
@@ -254,9 +238,6 @@ class LampsPanel(render_panels.ScenePanel):
 
     def _end_preview(self):
         super()._end_preview()
-        observer, self.observer = getattr(self, "observer", None), None
-        if observer is not None:
-            Gui.Selection.removeObserver(observer)
         self.drawing.remove()
 
     def accept(self):
