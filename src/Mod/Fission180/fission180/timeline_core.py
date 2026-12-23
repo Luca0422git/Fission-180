@@ -49,6 +49,7 @@ KINDS = {
     "torus": ("Torus", "torus"),
     "coil": ("Coil", "coil"),
     "pipe": ("Pipe", "pipe"),
+    "code": ("Code", "code"),
     "gear": ("Gear", "gear"),
     "hardware": ("Hardware", "hardware"),  # INSERT > Hardware... (hardware.py)
     "primitive": ("Primitive", "box"),
@@ -181,6 +182,7 @@ KIND_BY_TYPEID = {
 
 # Fission 180's own Python features report "Fission180::<Fission180Type>".
 KIND_BY_FISSION180_TYPE = {
+    "Code": "code",
     "PressPull": "presspull",
     "FilletSets": "fillet",
     "ChamferSets": "chamfer",

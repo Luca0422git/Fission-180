@@ -24,6 +24,7 @@ WORDS = {
     "Coil": "spring, helix, spiral",
     "Gear": "cog, teeth, sprocket",
     "Pipe": "tube, hose, hollow",
+    "Code": "program, script, python, openscad, cadquery, parametric, write a part, formula",
     "RectangularPattern": "array, repeat, copies, rows, columns, grid of, duplicate, linear pattern",
     "CircularPattern": "array, repeat, copies, around, polar, radial, duplicate",
     "PatternOnPath": "array, repeat, copies along a curve, duplicate",

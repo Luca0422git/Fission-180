@@ -339,6 +339,10 @@ def get_step(ctx, args):
         info["note"] = "drive_joint moves it." + (" " + way if way else "")
     elif kind == "sketch":
         info["note"] = "A sketch: read it with get_sketch."
+    elif getattr(obj, "Fission180Type", "") == "Code":
+        from .code_actions import told
+
+        info.update(told(obj))
     elif flatpattern.is_flat_pattern(obj):
         from .sheetmetal_actions import flat_definition
 
@@ -816,6 +820,10 @@ def _edit_plan(ctx, args, obj):
             raise UserError(
                 "The lattice tool changes this step: lattice with lattice: %r and the new values "
                 "(set_model_parameter ties one of its numbers to a formula)." % obj.Name)
+        from ... import code_step
+
+        if code_step.is_code(obj):
+            raise UserError("The code_part tool changes this step: code_part with step: %r and values or code." % obj.Name)
         raise UserError("Fission 180 cannot edit a %s step here." % obj.TypeId.split("::")[-1])
     if kind == "sketch":
         raise UserError(

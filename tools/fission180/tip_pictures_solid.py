@@ -1677,3 +1677,18 @@ def select_all():
 def component_drag():
     two_parts(joined=True)
     return menu_picture("select", "Component Drag")
+
+
+@picture("solid_code.png")
+def code():
+    """The program of the honeycomb plate in its editor, and the part it makes."""
+    from fission180 import code_editor, code_examples, code_step, code_ui
+
+    tp.new_design()
+    step = code_step.build(tp.doc(), code_examples.HONEYCOMB)
+    tp.recompute()
+    tp.camera("iso", 1.0)
+    render = tp.render()
+    code_ui.edit(step)
+    panel = tp.wait_for_panel()
+    return tp.with_dialog(render, tp.grab(panel.findChild(code_editor.Editor)))

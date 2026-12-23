@@ -17661,6 +17661,29 @@
    "is_error": false
   }
  },
+ "code_part#1": {
+  "setup": "empty",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   }
+  ],
+  "args": {
+   "code": "w = param(\"width\", 60, \"mm\")\nn = param(\"holes\", 4, min=1, max=20)\npart = rectangle(w, 40, round=5).extrude(6)\npart -= cylinder(4, 6).move(x=-w / 2 + 6).repeat(n, x=(w - 12) / max(n - 1, 1))\nmake(part.fillet(1, \"top\"))",
+   "values": {
+    "width": 80
+   },
+   "name": "Hole strip"
+  },
+  "note": "a rounded strip with a row of holes, its width changed from 60 to 80",
+  "answer": {
+   "text": "Done: AI: Code. Its id is 'Code1'. The program's part: 18708.3 mm3, 80 x 40 x 6 mm, 26 faces, its lowest corner at (-40, -20, 0). Values: width = 80 mm, holes = 4. code_part with step 'Code1' and values changes them. Bodies now: Hole strip: 18708.3 mm3, 80 x 40 x 6 mm from (-40, -20, 0).",
+   "is_error": false
+  }
+ },
  "mesh_section_sketch#1": {
   "setup": "mesh_plate",
   "setup_calls": [

@@ -147,6 +147,9 @@ BRIEF = {
     "pipe": 'Pipe along a path: {"sketch": id, "curve": i} (get_sketch index) or {"edges": '
     "selector}; solid or hollow.",
     "gear": "Involute gear: spur, internal or rack; metric module or english " "diametral_pitch.",
+    "code_part": "Make a part from a short program, kept as one step: for parts with rules (rows, rings, "
+    "honeycombs, formulas, families of sizes). Its own small language, close to Python: read get_help topic "
+    "code once first. param(...) values stay changeable (values, set_model_parameter).",
     "rectangular_pattern": "Rectangular Pattern of steps, faces or bodies in one or two "
     "directions. quantity counts the original; distance is the whole span (extent) or between "
     "copies (spacing).",

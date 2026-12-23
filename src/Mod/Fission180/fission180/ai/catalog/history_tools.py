@@ -696,6 +696,7 @@ HELP_TOPICS = (
     "workflow",
     "checking",
     "docs",
+    "code",
     "tools",
 )
 define(
@@ -711,7 +712,7 @@ define(
     "(components, joints, limits, gears), "
     "expressions (parameters in fields), workflow (how to build and check a part), checking "
     "(the tools that check your work with numbers and pictures), docs (where the documentation "
-    "is and how to search it), tools (every tool by category with its Fusion command). "
+    "is and how to search it), code (the language of code_part), tools (every tool by category with its Fusion command). "
     "A tool's name as topic gives that tool's description, arguments and examples. Without "
     "topic: overview.",
     schema(
