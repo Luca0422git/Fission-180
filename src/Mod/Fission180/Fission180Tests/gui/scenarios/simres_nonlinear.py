@@ -52,7 +52,7 @@ def setup():
         "load",
         "force",
         [(bar, s.face_at_x(bar, 100.0))],
-        {"direction": "vector", "vector": [0, 0, -1], "magnitude": 70.0},
+        {"direction": "vector", "vector": [0, 0, -1], "magnitude": 78.0},
     )
     h.fit()
 
@@ -305,17 +305,17 @@ def e_curve():
     h.check("it rises and comes back part of the way", values[2] > values[4] > values[0] == 0, values)
     whole = chart.data["band"][1]
     h.check("below the whole part's most", all(a <= b + 1e-6 for a, b in zip(values, whole)))
-    ui.choose(_panel().what, "Force that holds Fixed 1")
+    ui.choose(_panel().what, "Force of Fixed 1")
 
 
 def e_reaction():
     panel = _panel()
     h.shot("reaction")
     total = panel.chart.data["series"][0]["values"]
-    held = _near(total[2], 70, 0.5) and _near(total[4], 0, 0.5)
-    h.check("70 N at the full load, none after", held, total)
+    held = _near(total[2], 78, 0.5) and _near(total[4], 0, 0.5)
+    h.check("78 N at the full load, none after", held, total)
     said = panel.answer.text()
-    h.check("in words", said.startswith("The most it holds: 70 N") or said.startswith("The most it holds: 69.9"), said)
+    h.check("in words", said.startswith("The most: 78 N ("), said)
     h.task_button("Close")
 
 

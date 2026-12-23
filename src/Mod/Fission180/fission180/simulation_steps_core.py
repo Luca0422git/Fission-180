@@ -97,6 +97,23 @@ def own_curve(category, kind):
     return category == "load" and kind in core.LOADS and not core.LOADS[kind].get("family")
 
 
+def curve_form(study_points, moves):
+    """What the Load Curve row of a dialog shows in a study with a load curve of its own
+    (simulation_steps_settings.CurveRows). moves: it is a movement, not a load."""
+    what = "movement" if moves else "load"
+    return {
+        "title": "Load Curve",
+        "follows": dict(CURVE_CHOICES)[FOLLOWS],
+        "tip": "How it comes on: along the load curve of the Study Settings, or along a table of its own",
+        "columns": CURVE_COLUMNS,
+        "table_tip": "Time: 0 is the start of the study, 1 its end. Share: 1 is the whole %s, 0.5 half of "
+        "it" % what,
+        "starting": study_points,
+        "next_row": next_row,
+        "problem": nl.curve_problem,
+    }
+
+
 def curve_title(name):
     return next((title for key, title, _p in nl.CURVES if key == name), nl.CURVES[0][1])
 
@@ -276,6 +293,18 @@ def reaction_over(done, name):
     return out + [[p[k] for p in parts] for k in range(3)]
 
 
+def reaction_lines(found):
+    """[(name, values)] of reaction_over() to draw: the one axis it acts along, with its sign (a snap
+    fit's push and pull), else its size and the axes with a share of it."""
+    most = max(found[0], default=0.0)
+    axes = [
+        (name, values)
+        for name, values in zip(AXES, found[1:])
+        if max((abs(v) for v in values), default=0.0) > 0.01 * most
+    ]
+    return axes if len(axes) == 1 else [("Total", found[0])] + axes
+
+
 def x_text(kind, rows):
     """A function that names the moment nearest to a time."""
 
@@ -291,6 +320,8 @@ def x_unit(kind, rows):
     if kind == nl.NONLINEAR:
         even = all(abs(r.get("share", r["seconds"]) - r["seconds"]) < 1e-6 for r in rows)
         return ("% of the load" if even else "% of the way through the study"), 0.01
+    if kind == nl.QUASI:
+        return "Step", 1.0
     from . import simulation_time_core as time_core
 
     end = rows[-1]["seconds"]

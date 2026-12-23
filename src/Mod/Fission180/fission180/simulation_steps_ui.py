@@ -40,12 +40,11 @@ def reaction_curve(study, name, now=None, paper=False):
     rows = done["moments"]
     data = dict(_axis(kind, rows, now), unit=unit)
     found = [[v / per for v in part] for part in steps_core.reaction_over(done, name)]
-    names = ("Total",) + steps_core.AXES
     data["series"] = [
         {"name": n, "colour": colour, "values": values}
-        for n, colour, values in zip(names, time_ui.colours(paper), found)
+        for (n, values), colour in zip(steps_core.reaction_lines(found), time_ui.colours(paper))
     ]
-    most = steps_core.curve_highest("The most it holds", data["x"], found[0], unit, kind, rows)
+    most = steps_core.curve_highest("The most", data["x"], found[0], unit, kind, rows)
     return data, [most]
 
 
@@ -108,7 +107,7 @@ class StepCurvePanel(panels.ProbePanel):
         self.what.setMinimumContentsLength(14)
         self.what.addItem("", AT_POINTS)
         for name in steps_core.reaction_names(simulation.summary(session.study)):
-            self.what.addItem("Force that holds %s" % name, name)
+            self.what.addItem("Force of %s" % name, name)
         self.what.setCurrentIndex(max(self.what.findData(session.step_shown), 0))
         self.what.currentIndexChanged.connect(self._chosen)
         box.insertWidget(0, self.what)
@@ -138,7 +137,8 @@ class StepCurvePanel(panels.ProbePanel):
             "Click on the part: the result chosen in the legend is drawn over the steps at each point. "
             "The grey area is the whole part, from its lowest to its highest value."
             if at_points
-            else "The force with which the constraint holds the part, and its share along X, Y and Z."
+            else "The force with which this constraint holds or moves the part. One line when it acts along one "
+            "axis, else its size and its shares along X, Y and Z."
         )
         data, said = curves(session)
         self.chart.set_data(data)
@@ -190,7 +190,7 @@ def curve_picture(session, study, folder, size):
         ]
         for name in steps_core.reaction_names(simulation.summary(study))[:3]:
             rows.append(
-                ("The force that holds %s over the steps" % name, reaction_curve(study, name, None, True)[0])
+                ("The force of %s over the steps" % name, reaction_curve(study, name, None, True)[0])
             )
         for k, (caption, data) in enumerate(rows):
             chart = _chart(data, paper=True)

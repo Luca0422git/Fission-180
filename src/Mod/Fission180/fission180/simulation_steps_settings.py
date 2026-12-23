@@ -145,7 +145,7 @@ def _curve_chart(parent=None):
     return chart
 
 
-def chart_data(points, end=1.0):
+def chart_data(points, end=1.0, axis="Time", unit="% of the load"):
     """What the picture draws: the share of the load from the start to the end of the study."""
     from . import simulation_time_ui
 
@@ -153,8 +153,8 @@ def chart_data(points, end=1.0):
     return {
         "x": times,
         "x_text": lambda t: "At %s" % core.fmt(t),
-        "x_unit": ("Time", 1.0),
-        "unit": "% of the load",
+        "x_unit": (axis, 1.0),
+        "unit": unit,
         "band": None,
         "series": [
             {
@@ -233,55 +233,83 @@ class StepRows:
 
 
 class CurveRows:
-    """The row of a load's or a Prescribed Displacement's dialog: along the study's curve or a table of
-    its own."""
+    """The row of a dialog for when its load or movement acts: as `look` says it does by itself, or
+    along a table of its own. look: simulation_steps_core.curve_form or simulation_motion_ui_core
+    .curve_form."""
 
-    def __init__(self, form, points, study_points, moves, changed):
-        self._points = points
+    def __init__(self, form, points, look, changed):
+        self.look = look
         self.choice = _combo(
             "Fission180SimItemCurve",
-            steps_core.CURVE_CHOICES,
+            ((steps_core.FOLLOWS, look["follows"]), (steps_core.OWN, "Own table")),
             steps_core.OWN if points else steps_core.FOLLOWS,
-            "How it comes on: along the load curve of the Study Settings, or along a table of its own",
+            look["tip"],
         )
-        form.addRow("Load Curve", self.choice)
-        what = "movement" if moves else "load"
+        form.addRow(look["title"], self.choice)
+        self.chart = None
+        if look.get("axis"):
+            self.chart = _curve_chart()
+            form.addRow(self.chart)
         self.table = TableEditor(
             "Fission180SimItemCurveTable",
-            steps_core.CURVE_COLUMNS,
-            points or study_points,
-            tip="Time: 0 is the start of the study, 1 its end. Share: 1 is the whole %s, 0.5 half of it"
-            % what,
+            look["columns"],
+            points or look["starting"],
+            look["next_row"],
+            look["table_tip"],
         )
         form.addRow(self.table)
-        self.choice.currentIndexChanged.connect(self._follow)
-        self.choice.currentIndexChanged.connect(lambda *_a: changed())
-        self.table.changed.connect(changed)
+        for signal in (self.choice.currentIndexChanged, self.table.changed):
+            signal.connect(self._follow)
+            signal.connect(lambda *_a: changed())
+        self._follow()
+
+    def set_look(self, look):
+        """What it does by itself is another now (a movement by velocity in place of a distance)."""
+        self.look = look
+        self.choice.setItemText(0, look["follows"])
+        if self.choice.currentData() != steps_core.OWN:
+            self.table.fill(look["starting"])
         self._follow()
 
     def _follow(self, *_args):
-        self.table.setVisible(self.choice.currentData() == steps_core.OWN)
+        try:
+            own = self.choice.currentData() == steps_core.OWN
+            self.table.setVisible(own)
+            if self.chart is None:
+                return
+            rows, wrong = self.read()
+            self.chart.setVisible(own and not wrong)
+            if own and not wrong:
+                self.chart.set_data(
+                    chart_data(rows, self.look["end"](rows), self.look["axis"], "% of the value")
+                )
+        except Exception as exc:
+            warn("curve: %s" % exc)
 
     def read(self):
-        """(points or None for the study's, what is wrong or "")."""
+        """(points or None for what it does by itself, what is wrong or "")."""
         if self.choice.currentData() != steps_core.OWN:
             return None, ""
         rows, wrong = self.table.read()
-        return rows, wrong or nl.curve_problem(rows)
+        return rows, wrong or self.look["problem"](rows)
 
 
 def item_rows(panel, form):
     """The row for an item's dialog (simulation_panels.ItemPanel), None where it has no curve."""
     from . import simulation
+    from . import simulation_motion, simulation_motion_core, simulation_motion_ui_core
     from . import simulation_nonlinear as steps
 
     kind = simulation.study_data(panel.study)["type"]
     if not nl.stepped(kind) or not steps_core.own_curve(panel.category, panel.kind):
         return None
     points = steps.item_curve(panel.item) if panel.item is not None else None
-    return CurveRows(
-        form, points, steps.study_curve(panel.study), panel.category == "constraint", panel.schedule
-    )
+    if simulation_motion_core.moving(kind):
+        end = simulation_motion.end_of(panel.study)
+        look = simulation_motion_ui_core.curve_form(kind, end, "load")
+    else:
+        look = steps_core.curve_form(steps.study_curve(panel.study), panel.category == "constraint")
+    return CurveRows(form, points, look, panel.schedule)
 
 
 def keep_curve(item, points):

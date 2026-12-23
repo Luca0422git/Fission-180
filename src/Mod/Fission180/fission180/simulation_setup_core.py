@@ -51,7 +51,11 @@ STUDY_TEXT = {
         "Slower than Static Stress. Solved on this computer."
     ),
     "event": "Fast events over time: drops, impacts.",
-    "quasi_static": "Slow loading with large movements, solved like an event over time.",
+    "quasi_static": (
+        "Parts that move and meet, slowly enough that nothing swings: a snap fit pushed in and out, a "
+        "tool pressed on a part. How they bend, where they touch and the force it takes at every step. "
+        "Solved on this computer."
+    ),
     "shape_optimization": "Removes material where a part does not need it.",
     "electronics_cooling": "Board temperatures with air flowing over the parts.",
     "injection_molding": "How molten plastic fills a mould.",
@@ -298,6 +302,8 @@ STUDY_ICONS = {
     "thermal": "sim_thermal",
     "thermal_stress": "sim_thermal_stress",
     "nonlinear_static": "sim_nonlinear",
+    "quasi_static": "sim_quasi_static",
+    "event": "sim_event",
 }
 ITEM_ICONS = {
     ("constraint", "fixed"): "sim_fixed",
@@ -305,6 +311,10 @@ ITEM_ICONS = {
     ("constraint", "frictionless"): "sim_frictionless",
     ("constraint", "displacement"): "sim_displacement",
     ("constraint", "remote"): "sim_fixed",
+    ("constraint", "prescribed_translation"): "sim_translation",
+    ("constraint", "prescribed_rotation"): "sim_rotation",
+    ("load", "linear_velocity"): "sim_linear_velocity",
+    ("load", "angular_velocity"): "sim_angular_velocity",
     ("load", "force"): "sim_force",
     ("load", "pressure"): "sim_pressure",
     ("load", "moment"): "sim_moment",
@@ -444,6 +454,19 @@ def _case_node(study, name, case, first, count):
     return node
 
 
+def _rigid_nodes(study):
+    """The Rigid Bodies row of an event study with the bodies under it, [] without any."""
+    names = study.get("rigid") or []
+    if not names:
+        return []
+    row = lambda key, label, kids: bcore._node(  # noqa: E731
+        "sim_rigid:%s%s" % (study["name"], key), label, "sim_rigid_bodies", "sim_rigid", study["name"],
+        None, children=kids, study=study["name"],
+        tip="They move and turn but do not bend (double-click to change them)",
+    )  # fmt: skip
+    return [row("", "Rigid Bodies", [row(":%d" % k, label, []) for k, label in enumerate(names)])]
+
+
 def study_node(study, active):
     """One study's subtree. `study`: {"name", "label", "type", "constraints": [item], "loads":
     [item], "gravity": bool, "gravity_text", "mesh": "made" | "" , "mesh_text", "local": [item],
@@ -483,7 +506,7 @@ def study_node(study, active):
             study=name,
             tip=study.get("materials_text", "The material of each body in this study"),
         ),
-    ] + [_item_node(name, i) for i in study.get("simplify", [])] + case_nodes + [
+    ] + _rigid_nodes(study) + [_item_node(name, i) for i in study.get("simplify", [])] + case_nodes + [
         bcore._node(
             "sim_contacts:" + name,
             "Contacts",
@@ -790,6 +813,12 @@ QUANTITIES = {
         {"kg/m3": 1.0, "g/cm3": 1000.0, "kg/l": 1000.0, "lb/ft3": 16.01846337, "lb/in3": 27679.90471},
     ),
     "angle": ("deg", {"deg": 1.0, "°": 1.0, "rad": 180.0 / math.pi}),
+    "speed": (
+        "mm/s",
+        {"mm/s": 1.0, "cm/s": 10.0, "m/s": 1000.0, "km/h": 1e6 / 3600.0, "in/s": 25.4, "ft/s": 304.8,
+         "mph": 447.04},
+    ),
+    "time": ("s", {"s": 1.0, "ms": 1e-3, "us": 1e-6, "min": 60.0}),
     "angular velocity": (
         "rad/s",
         {"rad/s": 1.0, "deg/s": math.pi / 180.0, "rpm": math.pi / 30.0, "rev/s": 2.0 * math.pi},
@@ -946,6 +975,7 @@ UNIT_SETS = {
 }
 for _length, _set in UNIT_SETS.items():
     _imperial = _length in ("in", "ft")
+    _set["speed"] = _length + "/s"
     _set["temperature"] = "°F" if _imperial else "°C"
     _set["power"] = "BTU/h" if _imperial else "W"
     _set["heat flux"] = "BTU/(h ft²)" if _imperial else "W/m²"
@@ -1005,6 +1035,11 @@ def describe(category, kind, opts, units=None):
         title = core.kind_info(category, kind)["title"]
         if category == "load" and kind == "point_mass":
             return "%s %s" % (title, format_quantity(opts["mass"], "mass", 4, units.get("mass")))
+        from . import simulation_motion_ui_core
+
+        moves = simulation_motion_ui_core.describe(kind, opts, units)
+        if moves is not None:
+            return moves
         if kind in THERMAL_VALUES:
             area = opts.get("spread") == "area"
             shown = [

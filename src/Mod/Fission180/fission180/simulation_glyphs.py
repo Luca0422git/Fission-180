@@ -698,6 +698,10 @@ def _extra(sep, doc, kind, opts, refs, roles, color):
                 sep.addChild(_polyline([tuple(at), tuple(p)], color, 1.5))
             count += 1
         return count
+    if kind in ("prescribed_translation", "linear_velocity"):
+        return _movement(sep, doc, kind, opts, picks)
+    if kind in ("prescribed_rotation", "angular_velocity"):
+        return _turn(sep, kind, opts, picks, color, size)
     if kind == "bolt_connector" and of("head") and of("nut"):
         frame = simulation_extras.frame_of(opts, of("head"), of("nut"))
         coin = _coin()
@@ -712,6 +716,65 @@ def _extra(sep, doc, kind, opts, refs, roles, color):
         sep.addChild(_place(end, axis, model, scaled=False))
         return 1
     return 0
+
+
+def _outside(pick, way):
+    """Where the line from a body's middle along `way` (length 1) leaves its box."""
+    from . import bodies
+
+    centre = _centroid([pick])
+    if centre is None:
+        return None
+    box = bodies.global_shape(pick[0], copy=False).BoundBox
+    half = (box.XLength / 2.0, box.YLength / 2.0, box.ZLength / 2.0)
+    reach = min([h / abs(c) for h, c in zip(half, way) if abs(c) > 1e-9] or [0.0])
+    return centre + way * reach
+
+
+def _movement(sep, doc, kind, opts, picks):
+    """Arrows the way a Prescribed Translation or a starting speed goes; where it only holds (0), the
+    ground of a Fixed. A whole body has one, outside it."""
+    if kind == "linear_velocity":
+        way = App.Vector(*opts["vector"])
+    else:
+        way = App.Vector(*[float(opts.get(a) or 0.0) for a in "xyz"])
+    moves = way.Length > 0
+    way = way.normalize() if moves else App.Vector(0, 0, -1)
+    found = [(_outside(p, way), None) for p in picks if not p[1]]
+    if moves:
+        found = [(p + way * (STATE["size"] or 5.0), None) for p, _n in found if p is not None]
+    found += [(p, n) for p, n, _k in _anchors([p for p in picks if p[1]], _spacing(doc))]
+    count = 0
+    for at, normal in found:
+        if at is None:
+            continue
+        if moves:
+            sep.addChild(_push(at, normal, way, "arrow", 1.0))
+        else:
+            sep.addChild(_place(at, normal * -1.0 if normal else way * -1.0, _model("ground")))
+        count += 1
+    return count
+
+
+def _turn(sep, kind, opts, picks, color, size):
+    """The axis a body turns about, and the way it turns."""
+    axis = App.Vector(*opts["axis"])
+    whole = [p for p in picks if not p[1]]
+    if axis.Length == 0 or not whole:
+        return 0
+    axis.normalize()
+    out, back = _outside(whole[0], axis), _outside(whole[0], axis * -1.0)
+    if out is None:
+        return 0
+    if opts.get("point"):  # (beside the body: as long as the body is along it)
+        point, half = App.Vector(*opts["point"]), (out - back).Length / 2.0
+        middle = (out + back) * 0.5
+        point = point + axis * (middle - point).dot(axis)
+        out, back = point + axis * half, point - axis * half
+    turns = opts["angle"] if kind == "prescribed_rotation" and opts["by"] == "angle" else opts["velocity"]
+    ends = (back - axis * size * 0.4, out + axis * size * 0.4)
+    sep.addChild(_polyline([tuple(p) for p in ends], color, 1.5))
+    return _moment(sep, ends[1], axis if float(turns or 0) >= 0 else axis * -1.0)
 
 
 def _inward(point, normal, centre, axis):

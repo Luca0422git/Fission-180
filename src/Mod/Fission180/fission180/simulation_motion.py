@@ -28,7 +28,7 @@ BOTH = (
     "each."
 )
 TWICE = "%s and %s both move %s in %s: suppress one of them."
-RIGID_ONLY = "%s turns rigid bodies only: make %s rigid (Setup > Rigid Bodies), or take it out."
+RIGID_ONLY = "%s turns rigid bodies only: make %s rigid (CONSTRAINTS > Rigid Bodies), or take it out."
 NOT_FACES = "%s can hold a rigid body only whole: use Fixed or Prescribed Translation on it."
 FREE_BODY = (
     "Nothing holds %s: in a Quasi-Static study each body is held or moved by something. Hold it in the "

@@ -16,6 +16,7 @@ import FreeCADGui as Gui
 
 from . import bodies, commands, hole_common, log, pickpanel, warn
 from . import simulation_core as core
+from . import simulation_motion_core as motion
 from . import simulation_setup_core as score
 from . import simulation_steps_settings
 from . import simulation_studies_core as rules
@@ -333,8 +334,8 @@ class ItemPanel(pickpanel.PickPanel):
                 if sim.reference_direction(self.reference) is None:
                     self.reference = None  # (gone: picked again)
         else:
-            built = [k for k, info in table.items() if info.get("built")]
-            self.kind = kind if kind in table and table[kind].get("built") else built[0]
+            built = [k for k, i in table.items() if i.get("built") and not self._refused(k, i)]
+            self.kind = kind if kind in built else built[0]
             self.opts = core.options(category, self.kind)
             if category == "mesh":
                 self.opts["size"] = round(_global_size(study), 3)
@@ -343,9 +344,11 @@ class ItemPanel(pickpanel.PickPanel):
         self.units = doc_units(doc)
         self.form.setObjectName("Fission180SimItemPanel")
         rows = []
+        refused = {k: self._refused(k, info) for k, info in table.items()}
         for key, info in table.items():
             tip = "" if info.get("built") else "%s is not in Fission 180 yet." % info["title"]
-            rows.append((info["title"], key, bool(info.get("built")), tip))
+            tip = tip or refused[key]
+            rows.append((info["title"], key, not tip, tip))
         for title, key, tip in LATER.get(category, ()):
             if key not in table:  # Fusion lists them; greyed, with the reason (research 9.2)
                 rows.append((title, key, False, tip))
@@ -402,6 +405,11 @@ class ItemPanel(pickpanel.PickPanel):
             Gui.Selection.addSelectionGate(self.gate)
         except Exception as exc:
             warn("%s: selection filter unavailable: %s" % (self.title, exc))
+
+    def _refused(self, key, info):
+        """Why a type of the list cannot be in this type of study ("" when it can)."""
+        study = _sim().study_data(self.study)["type"]
+        return rules.refused_item(study, self.category, info.get("family"), key)
 
     def info(self):
         return core.kind_info(self.category, self.kind)
@@ -1175,7 +1183,12 @@ class ItemPanel(pickpanel.PickPanel):
             )
             self.say("%s: click the %s." % (self.info()["title"], words))
         else:
-            self.say("")
+            from . import simulation_motion_ui
+
+            wrong, note = simulation_motion_ui.on_rigid(
+                self.study, self.category, self.kind, self.picks
+            )
+            self.say(wrong or note, error=bool(wrong))
         return count
 
     def _curve(self):
@@ -1212,6 +1225,13 @@ class ItemPanel(pickpanel.PickPanel):
             across = self._bearing_across()
             if across:
                 problems.append(across)
+            from . import simulation_motion_ui
+
+            wrong = simulation_motion_ui.on_rigid(
+                self.study, self.category, self.kind, self.picks
+            )[0]
+            if wrong:
+                problems.append(wrong)
             if problems:
                 self.say(" ".join(problems), error=True)
                 return False
@@ -1360,6 +1380,10 @@ def edit_item(item):
         from . import simulation_simplify_ui
 
         return simulation_simplify_ui.open_simplify(study)
+    if info.get("family") in (motion.MOTION, motion.START):
+        from . import simulation_motion_ui
+
+        return simulation_motion_ui.open_item(study, data["category"], data["kind"], item=item)
     if info.get("family") and info["family"] != "thermal":
         from . import simulation_extras_ui
 
