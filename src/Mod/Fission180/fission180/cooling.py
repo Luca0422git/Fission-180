@@ -290,7 +290,7 @@ def _wall_only(opening, obj, shape):
         return inner
 
     ends = [(edge(n, -1), edge(n, 1)) for n in (0, 1)]
-    depth = (-wall, 0.0)
+    depth = (-float(found[good].max()), 0.0)
     if opening.round:
         radius = min(abs(e) for pair in ends for e in pair)
         return Opening(point, along, across, (radius,) * 2, depth, True)
@@ -373,8 +373,12 @@ def openings_at(picks, label="Fan", turn=None, kind="fan"):
         else:
             face = shape.getElement(sub.split(".")[-1])
             one = _face_opening(shape, face)
-            if one is not None and one.depth == (0.0, 0.0) and not hasattr(one, "holes"):
-                one = _wall_only(one, obj, shape)
+            if one is not None and one.depth == (0.0, 0.0):
+                wall = _wall_only(one, obj, shape)
+                if hasattr(one, "holes"):  # (a grille's field stays as it is drawn, and is as deep as its wall)
+                    one.depth = wall.depth
+                else:
+                    one = wall
         if one is None:
             raise SimulationError(NOT_AN_OPENING % label)
         for other in found:

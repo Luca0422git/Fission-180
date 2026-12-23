@@ -78,6 +78,7 @@ def openings():
     end = designs.face_of(shell, lambda f: abs(f.CenterOfMass.x - 120.0) < 1e-6)
     (field,) = cooling.openings_at([(shell, end)])
     near("a grille's field", field.area, 40.0 * 20.0, 1e-6)
+    near("as deep as its wall", abs(field.depth[1] - field.depth[0]), 2.0, 1e-3)
     near("its holes", field.holes, 3 * 160.0, 1e-6)
     inner = designs.face_of(shell, lambda f: abs(f.CenterOfMass.x - 118.0) < 1e-6)
     (field,) = cooling.openings_at([(shell, inner)])
