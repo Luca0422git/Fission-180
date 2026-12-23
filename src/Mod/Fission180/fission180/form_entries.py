@@ -168,7 +168,7 @@ def _pipe(cage, picks, values, context):
     return together(cage, new, values)
 
 
-ft.TOOLS["Pipe"] = Tool("Pipe", [Need("curves", "Path", prompt="Select sketch lines, curves or edges")], [
+ft.TOOLS["Pipe"] = Tool("Pipe", [Need("curves", "Path", prompt="Select sketch curves or edges")], [
     size("diameter", "Diameter", 10.0),
     check("taper", "Another diameter at the end"),
     size("end_diameter", "End Diameter", 10.0, shown=lambda v: v["taper"]),

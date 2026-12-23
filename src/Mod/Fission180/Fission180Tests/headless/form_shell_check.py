@@ -131,9 +131,44 @@ def opened():
     os.remove(path)
 
 
+def late():
+    """A wall refused after a rounding: at once, and the words say what helps; it does."""
+    after.FORMS["grip"] = [
+        {"do": "box", "length": 40, "width": 34, "height": 110, "length_faces": 2, "width_faces": 2, "height_faces": 5},
+        {"do": "move", "pick": {"points": {"box": [-40, -40, 75, 40, 40, 125]}}, "by": [14, 0, 0]},
+        {"do": "crease", "pick": {"edges": {"around": {"facing": [0, 0, -1], "within": 50}}}}]
+    it = after.After("grip")
+    bottom = {"type": "plane", "normal": [0, 0, -1], "count": 1}
+    it.do("fillet", "fillet", edges={"on_faces": bottom}, radius=1)
+    text, bad = after.call("shell", thickness=1.5, faces=bottom)
+    check("after a rounding: refused with what helps", bad and "just after the Form step" in text, text)
+    it.do("marker back", "roll_timeline", after=it.step.Name)
+    it.do("shell", "shell", thickness=1.5, faces=bottom)
+    it.do("marker to the end", "roll_timeline", to="end")
+    check("the Shell before the rounding: both there", it.sound(moved=True) is True and not it.failed()
+          and after.volume(it.body()) < 0.2 * it.volume, (it.sound(moved=True), after.volume(it.body())))  # fmt: skip
+    App.closeDocument(it.doc.Name)
+
+
+def reopened():
+    """A jar hollowed by OpenCASCADE's own offset: a sound part also after the design was closed and opened (its
+    edges' tolerances are written with fewer digits)."""
+    it = after.After("jar")
+    it.do("shell", "shell", thickness=1.5, body=True)
+    check("the jar is sound", it.body().isValid())
+    path = os.path.join(tempfile.mkdtemp(), "jar.FCStd")
+    it.doc.saveAs(path)
+    App.closeDocument(it.doc.Name)
+    doc = App.openDocument(path)
+    wrong = [o.Label for o in doc.Objects if hasattr(o, "Shape") and not o.Shape.isNull() and not o.Shape.isValid()]
+    check("and after opening it again", not wrong, wrong)
+    App.closeDocument(doc.Name)
+    os.remove(path)
+
+
 def main(which=None):
     os.environ.setdefault("FISSION180_AI_NAMES", "off")
-    for part in (rough, opened):
+    for part in (rough, opened, late, reopened):
         if which and part.__name__ not in which:
             continue
         try:

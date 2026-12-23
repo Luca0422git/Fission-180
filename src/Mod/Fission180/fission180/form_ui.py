@@ -382,10 +382,27 @@ def finish_form():
         QtWidgets.QApplication.restoreOverrideCursor()
     sync()
     # (no solid came of it: said here too, not by the timeline's yellow step alone)
-    trouble = next((text for text in map(form.problem, made) if text), "")
+    trouble = next((text for text in map(form.problem, made) if text), "") or _open_words(made)
     if trouble:
         commands.tell(trouble)
     return True
+
+
+def _open_words(made):
+    """What to say of finished bodies with a hole or an open rim ('': all are closed)."""
+    from . import bodies
+
+    names = [bodies.body_of(step).Label for step in made if not form.cage_of(step).is_closed()]
+    if not names:
+        return ""
+    few = len(names) == 1
+    text = (
+        "%s is open, so it is a surface body, not a solid." if few else
+        "%s are open, so they are surface bodies, not solids."
+    )  # fmt: skip
+    return text % ", ".join(names) + (
+        " To close: double-click the Form step, then Fill Hole, or Thicken for a sheet."
+    )
 
 
 def cancel_form():
@@ -424,6 +441,14 @@ def refuses(name):
     if name not in _REFUSED["names"]:
         return False
     commands.tell("A form is open: Finish Form first, then the design's own tools work again.")
+    return True
+
+
+def holds_design():
+    """True (and it says why) while a form is open: the other workspaces and drawings need its body."""
+    if not is_open():
+        return False
+    commands.tell("A form is open: Finish Form first, then you can change to another workspace.")
     return True
 
 

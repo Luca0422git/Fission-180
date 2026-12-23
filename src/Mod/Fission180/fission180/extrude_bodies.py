@@ -1212,6 +1212,15 @@ def tool_prism(profiles, options, reach=()):
             return _to_global(_side_target(ref[0].Shape, ref[1], "adjacent"), ref[0])
         return _ref_global(ref)  # a plane, a face, or a whole body's solid
 
+    def wide(key, extent, side):
+        ref = options.get(key)
+        if options[extent] != "to_object" or not ref or extend_of(options, side) != "adjacent":
+            return None
+        from .extrude import _to_global, _wide_target
+
+        found = _wide_target(ref[0].Shape, ref[1], "adjacent")
+        return None if found is None else tuple(_to_global(one, ref[0]) for one in found)
+
     spec = {
         "side_type": {"one_side": "One side", "two_sides": "Two sides", "symmetric": "Symmetric"}[
             options["direction"]
@@ -1222,6 +1231,8 @@ def tool_prism(profiles, options, reach=()):
         "length": length,
         "taper": float(options["taper"]),
         "target": target("extent_object", "extent", 1),
+        "wide": lambda: wide("extent_object", "extent", 1),
+        "wide2": lambda: wide("extent_object2", "extent2", 2),
         "extend": extend_of(options, 1),
         "offset": float(options.get("object_offset") or 0.0),
         "type2": kind[options["extent2"]],
