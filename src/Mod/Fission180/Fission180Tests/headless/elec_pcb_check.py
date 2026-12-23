@@ -492,6 +492,7 @@ class Board(unittest.TestCase):
 
     def test_fit_is_the_board_first_then_everything(self):
         self.edit_text_far_away()
+        self.canvas.pan(30, 0)
         self.canvas.fit()
         _x1, _y1, x2, _y2 = self.canvas.view.box(self.canvas.width(), self.canvas.height())
         self.assertLess(x2, 200 * MM)
