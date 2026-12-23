@@ -1648,6 +1648,17 @@ def _model_taper(hole, taper):
     _set(hole, "CustomThreadClearance", taper.crest - hole.ThreadDiameter.Value)
 
 
+def _tell_drawings(hole):
+    """The views of its body draw the light copy from the next recompute on (drawing_light.prepare)."""
+    from . import drawing_light
+
+    try:
+        way = hole.Profile[0].getGlobalPlacement().Rotation.multVec(App.Vector(0, 0, 1))
+        drawing_light.prepare(owner_body(hole), [way])
+    except Exception:
+        pass  # (a hole still being made: it is on no drawing)
+
+
 def modeled_taper(hole):
     """The pipe thread (hole_tables.TaperThread) `hole` cuts for real, or None."""
     if not (getattr(hole, "Tapered", False) and hole.Threaded and hole.ModelThread):
@@ -1745,6 +1756,8 @@ def _apply(hole, options, resting):
             _set(hole, "ThreadClass", tables.freecad_class(d.series, o["thread_class"]))
             _set(hole, "ThreadDirection", "Left" if o["direction"] == "left" else "Right")
             _set(hole, "ModelThread", bool(o["modeled"]))
+            if o["modeled"]:
+                _tell_drawings(hole)
         _set_class_clearance(hole, d, o)
     _check_cut(o, hole.Diameter.Value)
     _set_taper(hole, taper)

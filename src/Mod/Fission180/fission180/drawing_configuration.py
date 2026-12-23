@@ -103,7 +103,7 @@ def _put(copy, parts):
     names = [name for name, _shape in parts]
     if list(copy.Bodies) != names:
         copy.Bodies = names
-    copy.Shape = Part.makeCompound([shape for _name, shape in parts]) if parts else Part.Shape()
+    copy.Shape = Part.makeCompound([drawing.drawing_light.light(s) for _name, s in parts]) if parts else Part.Shape()
 
 
 def _take_live(copy):

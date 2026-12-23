@@ -619,7 +619,9 @@ def _follow_when_drawn(doc_name, tries=0):
     doc = App.getDocument(doc_name) if doc_name in App.listDocuments() else None
     if doc is None:
         return
-    if (hlr_busy() or getattr(doc, "Recomputing", False)) and tries < 1200:
+    busy = hlr_busy() or getattr(doc, "Recomputing", False)
+    _note_wait(doc_name, busy)
+    if busy and tries < 1200:
         _later(_follow_when_drawn, doc_name, tries + 1, ms=100)
         return
     if _redraw_dropped(doc):
@@ -681,10 +683,20 @@ def _refresh_when_drawn(doc_name, tries=0, gen=None):
     doc = App.getDocument(doc_name) if doc_name in App.listDocuments() else None
     if doc is None:
         return
-    if (hlr_busy() or getattr(doc, "Recomputing", False)) and tries < 1200:
+    busy = hlr_busy() or getattr(doc, "Recomputing", False)
+    _note_wait(doc_name, busy)
+    if busy and tries < 1200:
         _later(_refresh_when_drawn, doc_name, tries + 1, gen, ms=100)
         return
     refresh_drawings(doc_name, False, gen)
+
+
+def _note_wait(doc_name, busy):
+    """The sheet says what takes long while TechDraw works out a view (drawing_wait)."""
+    from . import drawing_wait
+
+    gv = getattr(STATE.get("input"), "gv", None)
+    drawing_wait.look(doc_name, busy, gv.viewport() if gv is not None and _alive_widget(gv) else None)
 
 
 DEPTH_WATCH_MS = (3000, 6000, 12000)  # a big section's lines can come later still
@@ -2099,7 +2111,7 @@ class BaseViewPanel(DrawingPanel):
         self.message.setText("")
         if changed and not self.editing:
             scale = drawing.automatic_scale(
-                self.page, list(self.view.Source), drawing.orientation_of(self.view)
+                self.page, drawing.drawing_light.real(self.view.Source), drawing.orientation_of(self.view)
             )
             drawing.set_scale(self.view, scale)
             self.scale.blockSignals(True)
