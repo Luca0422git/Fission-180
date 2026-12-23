@@ -67,6 +67,7 @@ def check_lattice_off():
     must("new_design", name="Block")
     must("set_parameter", parameters={"long": 40})
     must("primitive", kind="box", size=["long", 20, 10], name="Block")
+    must("appearance", body="Block", color=[0.7, 0.1, 0.1])
     must("lattice", cell_size=8, solidity=20, refinement="low", name="Light")
     doc = App.ActiveDocument
     step = next(o for o in doc.Objects if getattr(o, "Fission180Type", "") == "Lattice")
@@ -79,6 +80,13 @@ def check_lattice_off():
     _print(not ok and "lattice" in text and "Convert Mesh" not in text, "no STEP of it, and why: %s" % text)
     text = must("inspect_design")
     _print('"mesh_bodies"' in text and "1 mesh body" in text, "inspect_design tells of it: %s" % text[:80])
+    from fission180 import render
+
+    must("appearance", body="Light", look="chrome")
+    own = render.looks_of(step, None, 0)[0]["label"]
+    must("undo")
+    _print(own == "Chrome" and render.looks_of(step, None, 0)[0]["color"][0] > 0.6,
+           "a look of its own, and without it the solid's: %s" % own)
     must("suppress_step", step=step.Name)
     _print(there() == ["Block"], "off: the solid is exported: %s" % there())
     _print(not mesh.mesh_bodies(doc), "off: no mesh body is left in the list")
