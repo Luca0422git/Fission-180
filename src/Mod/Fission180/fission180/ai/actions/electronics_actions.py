@@ -524,6 +524,37 @@ def electronics_check(ctx, args):
     return json_result(out, text)
 
 
+@action("electronics_simulate")
+def electronics_simulate(ctx, args):
+    from ...ecad import spice, spice_design, spice_told
+
+    obj = the_design(ctx, args.get("design"))
+    design = _elec().read(obj)
+    if not netlist.build(design.schematic).parts:
+        raise UserError("The schematic is empty: electronics_schematic draws the circuit.")
+    supplies = args.get("supplies")
+    try:
+        # (first the supplies alone: "dc +5V ..." means the source of that net)
+        analysis = spice_told.named(spice_design.deck(design, supplies), args.get("analysis", "op"))
+        deck, result = spice_design.simulate(design, analysis, supplies)
+        out = spice_told.tell(result, args.get("curves"), args.get("points", 40))
+    except spice.Problem as exc:
+        raise UserError(str(exc))
+    kind = analysis.split()[0].lower()
+    if kind != "op":
+        out = {"over": {"time": "time, s", "frequency": "frequency, Hz"}.get(result.axis, spice_told.supply_of(deck, result.axis) + ", V"), **out}
+    out["supplies"] = {net.strip("/"): words for net, words in deck.supplies.items()}
+    if deck.left_out:
+        out["left_out"] = {ref: why for ref, why in deck.left_out}
+    notes = list(dict.fromkeys(n for n in list(result.notes) + list(deck.notes) if " takes no part: " not in n))
+    if notes:
+        out["notes"] = notes[:20]
+    text = {"op": "At rest, in V and A.", "tran": "Over time.", "dc": "A supply swept.", "ac": "Small signals over frequency."}[kind]
+    if deck.left_out:
+        text += " Not simulated: %s." % ", ".join(ref for ref, _why in deck.left_out[:20])
+    return json_result(out, text)
+
+
 def _finding(design, kind, one):
     row = {"check": kind, "rule": one.rule, "is": one.severity, "text": one.text}
     if one.place is not None:

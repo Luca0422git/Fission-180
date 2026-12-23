@@ -8,6 +8,7 @@
   E  Ctrl+Z and Ctrl+Y; Del; the ribbon's own buttons; ERC when it is there
   F  a second sheet and back; the Inspector; Find
   G  saved, closed, opened: the same nets
+  I  Simulate: at rest the nets say their voltage; over time with a square the curves show; a probe adds one
   H  Dark, Light, Neon Lights
 """
 
@@ -320,6 +321,59 @@ def g_checks():
     h.check("G3 the same sheets", page().sheets_bar.tabs.count() == 2, page().sheets_bar.tabs.count())
 
 
+def solved():
+    return page() is not None and page().sim is not None and page().sim.work is None and page().sim.result is not None
+
+
+def i_rest():
+    """The connector's two nets are the supply and 0 V; the panel's own button works it out."""
+    Gui.runCommand("Fission180_ElecSimulate")
+    h.settle()
+    panel = page().sim
+    h.check("I1 the panel is in front", page().panels.currentWidget() is panel and panel.isVisible())
+    state["in"], zero = nets()[("J1", "1")], nets()[("J1", "2")]
+    panel._set(lambda setup: setup.update(ground=zero))
+    panel.supply_at(state["in"])
+    h.settle()
+    QtTest.QTest.mouseClick(panel.run_button, QtCore.Qt.LeftButton)
+
+
+i_rest.done = solved
+i_rest.done_what = "the state at rest is worked out"
+
+
+def i_time():
+    panel = page().sim
+    h.check("I2 the supply's voltage stands at its net", page().net_values.get(state["in"].strip("/")) == "5 V", (page().net_values, panel.said.text()))
+    canvas().go_to((12 * G, 8 * G, 55 * G, 34 * G))
+    h.settle()
+    h.shot("at_rest")
+    panel._set(lambda setup: (setup.update(kind="tran"), setup["supplies"].update({state["in"]: {"kind": "square", "low": "0", "high": "5", "rate": "1k", "share": "50"}})))
+    h.settle()
+    panel.result = None
+    QtTest.QTest.mouseClick(panel.run_button, QtCore.Qt.LeftButton)
+
+
+i_time.done = solved
+i_time.done_what = "the curves are worked out"
+
+
+def i_probe():
+    panel = page().sim
+    plot = page().results().plot
+    before = [one.name for one in plot.curves]
+    h.check("I3 the curves show", plot.isVisible() and before and max(plot.curves[0].values) > 1, (before, panel.said.text()))
+    Gui.runCommand("Fission180_ElecSimVoltage")
+    h.settle()
+    x, y = ops().symbol_called(page().design, "R1")[0][2].x, ops().symbol_called(page().design, "R1")[0][2].y
+    click(x, y)
+    h.check("I4 a click on R1 adds its current", "I(R1)" in [one.name for one in plot.curves], [one.name for one in plot.curves])
+    key(QtCore.Qt.Key_Escape)
+    page().show_panel(panel)
+    plot.at = 1.3e-3
+    plot.update()
+
+
 def h_looks():
     from fission180 import theme
 
@@ -337,6 +391,9 @@ def h_looks():
         page().place_panel.fill()
         h.settle()
         h.shot("place_" + look)
+        page().show_panel(page().sim)
+        h.settle()
+        h.shot("simulate_" + look)
     h.check("H the looks", True, "")
 
 
@@ -344,7 +401,7 @@ h.run(
     "elec_schematic",
     [
         a_new, a_checks, b_place, c_nets, d_value, d_name, d_move, e_undo, e_redo, e_delete, e_erc, f_sheets, f_back, f_find, g_save, g_checks,
-        h_looks,
+        i_rest, i_time, i_probe, h_looks,
     ],
     paced_by="state",
 )

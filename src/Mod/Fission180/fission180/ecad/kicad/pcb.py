@@ -47,7 +47,10 @@ def load(text):
         )
     rd = mod.Reading(version, text)
     del text
-    return _Board(rd, node).result()
+    try:
+        return _Board(rd, node).result()
+    except (IndexError, TypeError, AttributeError, KeyError) as error:
+        raise BoardFileError("The board file is damaged: a piece of it is not whole.") from error
 
 
 def read(text):

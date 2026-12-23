@@ -4,6 +4,7 @@ follow each other, Undo takes both back."""
 
 import FreeCAD as App
 
+from Fission180Tests.gui import bodies_steps as sm
 from Fission180Tests.gui import harness as h
 from Fission180Tests.gui import simsetup_steps as st
 from Fission180Tests.gui import workspaces_steps as ws
@@ -18,6 +19,12 @@ def tab(name):
     return lambda: [t for t in ws.state()["tabs"] if t.startswith("elec_")] == ([name] if name else [])
 
 
+def dialog():
+    from fission180 import taskui
+
+    return taskui.current()
+
+
 def b3d():
     from fission180 import electronics_board3d
 
@@ -27,6 +34,15 @@ def b3d():
 def design():
     doc = App.newDocument("Lamp")
     keep["obj"] = bc.thin(doc)
+    from fission180 import electronics
+    from fission180.ecad import board_ops, model, pour
+
+    with electronics.edit(keep["obj"], "Route") as d:
+        d.board.tracks.append(model.Track(120 * MM, 109 * MM, 130 * MM, 105 * MM, 400_000, "F.Cu", net="A", uid="t1"))
+        d.board.tracks.append(model.Track(130 * MM, 105 * MM, 140 * MM, 105 * MM, 400_000, "F.Cu", net="A", uid="t2"))
+        board_ops.add_zone(d, [(112 * MM, 114 * MM), (142 * MM, 114 * MM), (142 * MM, 128 * MM), (112 * MM, 128 * MM)], ["F.Cu"], "")
+        pour.fill(d)
+    doc.clearUndos()
 
 
 design.done = tab("")
@@ -77,13 +93,91 @@ undo.done = lambda: bc.close(bc.part(keep["obj"], "R1").Placement.Base.x, 20)
 undo.done_what = "Undo brings it back"
 
 
-def end():
+def pick(name):
+    import FreeCADGui as Gui
+
+    Gui.Selection.clearSelection()
+    part = bc.part(keep["obj"], name)
+    Gui.Selection.addSelection(App.ActiveDocument.Name, b3d().component(keep["obj"]).Name, "%s.%s." % (part.Name, part.Group[0].Name))
+
+
+def flip():
     h.expect_no_errors("Undo")
+    pick("D1")
+    ws.run_command("Flip Component")
+
+
+flip.done = lambda: bc.part(keep["obj"], "D1").Placement.Base.z == 0
+flip.done_what = "Flip: the LED is on the back"
+
+
+def move():
+    h.check("one step", App.ActiveDocument.UndoNames[0] == "Flip 3D PCB Component", App.ActiveDocument.UndoNames)
+    App.ActiveDocument.undo()
+    pick("D1")
+    ws.run_command("Move Component")
+
+
+move.done = lambda: dialog() is not None
+move.done_what = "Move opens with the LED picked"
+
+
+def moved():
+    panel = dialog()
+    h.check("Move has the part", [p.Label for p in panel._moving()] == ["D1"], [p.Label for p in panel._moving()])
+    sm.type_value(panel.distance_fields[0].widget, "7")
+
+
+moved.done = lambda: bc.close(bc.part(keep["obj"], "D1").Placement.Base.x, 37)
+moved.done_what = "the preview moves it 7 mm"
+
+
+def ok():
+    from fission180 import taskui
+
+    taskui.press_dialog_button("accept")
+
+
+ok.done = lambda: dialog() is None
+ok.done_what = "OK"
+
+
+def moved_seen():
+    fp = lambda: __import__("fission180.electronics", fromlist=["read"]).read(keep["obj"])  # noqa: E731
+    from fission180.ecad import board_ops
+
+    h.check("its footprint went along", board_ops.footprint(fp(), "D1").x == 137 * MM, board_ops.footprint(fp(), "D1").x)
+    h.expect_no_errors("Move")
+    look = __import__("fission180.electronics_board3d_look", fromlist=["refresh"])
+    h.check("the print on the board is up to date", look.hung(keep["obj"]) and not look.refresh(keep["obj"]))
+    h.shot("moved")
+    ws.run_command("3D PCB Settings")
+
+
+moved_seen.done = lambda: dialog() is not None
+moved_seen.done_what = "3D PCB Settings opens"
+
+
+def settings():
+    from fission180 import taskui
+
+    h.shot("settings")
+    taskui.current().copper.setChecked(True)
+    taskui.press_dialog_button("accept")
+
+
+settings.done = lambda: dialog() is None and any(one.Label == "Copper" for one in b3d().component(keep["obj"]).Group)
+settings.done_what = "the copper as a body"
+
+
+def end():
+    h.expect_no_errors("the settings")
+    h.shot("copper")
 
 
 end.done = lambda: True
 end.done_what = "the end"
 
-steps = [design, make, seen, undo, end]
+steps = [design, make, seen, undo, flip, move, moved, ok, moved_seen, settings, end]
 
 h.run("electronics_board3d", steps, paced_by="state")

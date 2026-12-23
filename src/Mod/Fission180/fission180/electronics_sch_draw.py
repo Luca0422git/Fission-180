@@ -39,6 +39,7 @@ def layers():
         Layer("joints", "junction"),
         Layer("texts", "text"),
         Layer("marks", "error"),
+        Layer("values", "probe", pickable=False),
     ]
 
 

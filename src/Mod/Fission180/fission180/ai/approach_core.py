@@ -346,6 +346,8 @@ GOALS = (
     ("find a resistor, capacitor, LED, connector, chip, footprint, make an electronic part",
      ("electronics_library",)),
     ("check a circuit, ERC, DRC, clearance errors, unrouted connections", ("electronics_check", "electronics_info")),
+    ("simulate a circuit, SPICE, voltage and current, how fast does it blink, oscillator, filter, frequency response",
+     ("electronics_simulate",)),
     ("order a board, gerber, drill files, parts list BOM, pick and place", ("electronics_export",)),
     ("plan the job, what tools to use, how to start", ("plan_approach",)),
     ("ask the person questions", ("ask_person",)),
