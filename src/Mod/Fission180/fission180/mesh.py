@@ -3054,6 +3054,8 @@ class MeshStep:
         except MeshError as exc:
             _pass_through(obj)
             _note(obj, str(exc))
+            if obj.StepInfo:  # (it told of the result there was before)
+                obj.StepInfo = ""
         except Exception as exc:  # an unexpected failure: say it, never break the recompute
             warn("%s: %s" % (obj.Label, exc))
             _pass_through(obj)
@@ -3302,7 +3304,8 @@ def compute(obj, step_kind):
         return _compute(obj, step_kind)
     except Cancelled:
         log("%s: cancelled" % KINDS[step_kind][1])
-        raise MeshError(STOPPED)
+        # (also stopped after a change of an earlier step: then the design goes on without the lattice)
+        raise MeshError(lattice.STOPPED if step_kind == "Lattice" else STOPPED)
     finally:
         _RUNNING[0] = None
         if progress is not None and hasattr(progress, "close"):
