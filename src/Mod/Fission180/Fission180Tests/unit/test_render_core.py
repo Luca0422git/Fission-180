@@ -75,6 +75,9 @@ class Materials(unittest.TestCase):
         glass = of(group="Glass", transparency=0.8)
         self.assertEqual((glass["transmission"], glass["ior"], glass["roughness"]), (1.0, 1.52, 0.0))
         self.assertGreater(of(group="Glass", transparency=0.8, shininess=0.3)["roughness"], 0.2)
+        wax = of(group="Other", transparency=0.15)
+        self.assertTrue(0.2 < wax["transmission"] < 0.5, "wax is no glass: %s" % wax["transmission"])
+        self.assertEqual(of(group="Other", transparency=0.55)["transmission"], 1.0)
         self.assertGreater(of(emissive=1.0)["glow"], 0.0)
 
     def test_colours_are_light_not_screen_numbers(self):

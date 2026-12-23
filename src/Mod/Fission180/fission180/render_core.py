@@ -232,9 +232,11 @@ def material(look, opacity=1.0):
     elif group in ("Plastic", "Rubber"):
         out["ior"] = 1.46
     if clear > 0.02 and out["metallic"] < 0.5:
-        out.update(transmission=1.0, color=_tinted(color, clear), ior=1.49, coat=0.0)
+        # (hardly see-through, as wax: mostly its own surface; from 45 % on glass through and through)
+        out.update(transmission=min(1.0, clear / 0.45), ior=1.49, coat=0.0)
+        out["color"] = _tinted(color, clear)
         if group == "Glass":
-            out["ior"] = 1.52
+            out.update(ior=1.52, roughness=min(out["roughness"], 0.35))  # (frosted: a blur, not milk)
         elif key in ("water", "ice"):
             out["ior"] = 1.33 if key == "water" else 1.31
         if shine >= 0.9:
