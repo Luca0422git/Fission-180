@@ -129,9 +129,11 @@ def apply(obj, node=None, now=False):
         new = seam_edges.collapse(index, {n - 1 for n in hidden})
         if new is None:
             return 0
+        sunk = _sink_corners(obj, shape, hidden)
+        if sunk:
+            new = _sunk_lines(new, shape, hidden, sunk)
         node.coordIndex.setValues(0, len(new), new)
         node.coordIndex.setNum(len(new))
-        _sink_corners(obj, shape, hidden)
         COUNTS["applied"] += 1
         COUNTS["lines_hidden"] += len(hidden)
         return len(hidden)
@@ -142,9 +144,10 @@ def apply(obj, node=None, now=False):
 
 def _sink_corners(obj, shape, hidden):
     """The corners of a finished form where only hidden lines meet are dots on a smooth body: their
-    places in the picture go a little inside it."""
+    places in the picture go a little inside it. Returns {number of such a corner from 0: the number of
+    its place in the picture}."""
     if not seam_edges._form_stamp(obj):
-        return
+        return {}
     from pivy import coin
 
     from . import form_lines
@@ -160,15 +163,35 @@ def _sink_corners(obj, shape, hidden):
 
     places, points = nearest_top("Coordinate3"), nearest_top("SoBrepPointSet")
     if places is None or points is None:
-        return
+        return {}
     first, corners = points.startIndex.getValue(), shape.Vertexes
     if places.point.getNum() != first + len(corners):
-        return  # (not the picture of this shape)
-    back = shape.Placement.inverse()
+        return {}  # (not the picture of this shape)
+    back, sunk = shape.Placement.inverse(), {}
     for n, spot in form_lines.sunk_corners(shape, hidden).items():
         drawn, own = places.point[first + n].getValue(), back.multVec(corners[n].Point)
         if max(abs(a - b) for a, b in zip(drawn, own)) < 1e-2:
             places.point.set1Value(first + n, *spot)
+            sunk[n] = first + n
+    return sunk
+
+
+def _sunk_lines(index, shape, hidden, sunk):
+    """The shrunk lines of a form drawn at the sunk corner they end in: a line of no length is a dot on
+    the screen all the same, and a smooth body was sprinkled with them. (One that ends in two corners
+    where a drawn line begins has its dot on that line.)"""
+    corners = {}
+    for n in sunk:
+        vertex = shape.Vertexes[n]
+        corners.setdefault(vertex.hashCode(), []).append((vertex, sunk[n]))
+    edges, out = shape.Edges, []
+    for k, line in enumerate(seam_edges.polylines(index)):
+        if k + 1 in hidden:
+            ends = [place for vertex in edges[k].Vertexes for other, place in corners.get(vertex.hashCode(), ())
+                    if other.isSame(vertex)]  # fmt: skip
+            line = ends[:1] * 2 or line
+        out += line + [-1]
+    return out
 
 
 def hidden_lines(obj):
