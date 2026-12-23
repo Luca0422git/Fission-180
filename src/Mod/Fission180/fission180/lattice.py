@@ -86,6 +86,8 @@ def ensure_properties(obj, group, add, enum):
         "The faces the drain holes go through (none: into the lowest places)")
     add(obj, "App::PropertyVectorList", "DrainNear", group,
         "Where the drain holes should be near to, in the component (none: the middle)")
+    add(obj, "App::PropertyVector", "DrainUp", group,
+        "Which way was up in the component when the drain holes were asked for (0: not asked yet)")
     enum(obj, "Refinement", group, "How fine the triangles are", REFINEMENTS, DEFAULTS["Refinement"])
 
 
@@ -240,8 +242,13 @@ def blend_of(obj):
 
 def drain_of(obj, container):
     """What the step asks of drain holes (lattice_drain_core.Drain); None: nothing. `container`: the component's
-    place in the design (up is the design's Z)."""
-    if not obj.Drain or not has_wall(obj):
+    place in the design. Up is the design's Z as the part stood when the holes were asked for: a component turned
+    later (in an assembly) keeps its holes where they are."""
+    if not obj.Drain:
+        if obj.DrainUp.Length > 0:
+            obj.DrainUp = (0, 0, 0)
+        return None
+    if not has_wall(obj):
         return None
     from . import lattice_drain_core as draining
 
@@ -255,8 +262,10 @@ def drain_of(obj, container):
             raise MeshError("Some of the faces picked for the drain holes are gone from the body: edit the step and "
                             "pick them again.")
     near = [tuple(q) for q in obj.DrainNear][:1]
+    if not obj.DrainUp.Length > 0:
+        obj.DrainUp = back.Rotation.multVec(App.Vector(0, 0, 1))
     return draining.Drain(float(obj.DrainDiameter), faces, near[0] if near else None,
-                          tuple(back.Rotation.multVec(App.Vector(0, 0, 1))))
+                          tuple(obj.DrainUp))
 
 
 def _at(container, point):
@@ -598,6 +607,13 @@ def compute(obj):
 
 STOPPED = ("Cancelled: the lattice is not worked out, and the body stays solid until it is. To do it, press OK in this "
            "step's dialog (a double-click on it in the timeline opens it).")
+def _without_noise(points):
+    """Without what turning a body and turning it back left in the last digits (some 0.00001 mm): of two places as
+    good as each other, a drain hole went into one or the other by it. As they are where points would meet."""
+    even = np.round(np.asarray(points, dtype=float), 4) + 0.0
+    return even if len(np.unique(even, axis=0)) == len(np.unique(points, axis=0)) else points
+
+
 FILLED = "This body has a lattice already: to change that one, double-click its step in the timeline."
 
 
@@ -623,6 +639,8 @@ def _compute(obj):
         skin = skin.copy()
         skin.transform(container.inverse().toMatrix())
     points, faces = mesh._arrays(skin)
+    if moved:  # (there and back again: a part that stands elsewhere is the same part, not nearly)
+        points = _without_noise(points)
     found = mesh_fast_core.check(points, faces)
     if not found["closed"]:
         raise MeshError("The body is not closed (it has gaps), so it has no inside to fill. MESH > Repair "
