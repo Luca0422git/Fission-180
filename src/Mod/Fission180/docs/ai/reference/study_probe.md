@@ -6,7 +6,7 @@ Fusion: SIMULATION > RESULTS > INSPECT > Surface Probes / Point Probes / Slice P
 
 ## What it does
 
-Read a solved study's results where you choose, as numbers (what Surface and Point Probes and a Slice Plane show a person): points [[x, y, z], ...] mm on or inside the part (each point's values, interpolated in its element, and how far it moves); on: picks (faces, edges, corners, whole bodies, like add_constraint's) with each one's minimum, maximum (with where) and mean; section: a plane through the part with the minimum and maximum on the cut. results: which (default safety, von_mises, displacement; also principal_1 / 3, the stress components, dx / dy / dz, strain and its components). Use it to check a spot the extremes of study_results do not name (the stress away from a fixed hole's edge, the deflection at a tip). Under 1 s on a mesh of 100,000 nodes. Changes nothing. study: the study's id or name (create_study answers it; default the newest study).
+Read a solved study's results where you choose, as numbers (what Surface and Point Probes and a Slice Plane show a person): points [[x, y, z], ...] mm on or inside the part (each point's values, interpolated in its element, and how far it moves); on: picks (faces, edges, corners, whole bodies, like add_constraint's) with each one's minimum, maximum (with where) and mean; section: a plane through the part with the minimum and maximum on the cut. results: which (default safety, von_mises, displacement; also principal_1 / 3, the stress components, dx / dy / dz, strain and its components; mode for a modal or buckling study, temperature, heat_flux and gradient for a thermal one). Use it to check a spot the extremes of study_results do not name (the stress away from a fixed hole's edge, the deflection at a tip). Under 1 s on a mesh of 100,000 nodes. Changes nothing. study: the study's id or name (create_study answers it; default the newest study).
 
 ## Arguments
 
@@ -16,6 +16,7 @@ Read a solved study's results where you choose, as numbers (what Surface and Poi
 | `points` | array of arrays |  |  | at least 1 item(s), at most 50 item(s) | points on or in the part (mm) |
 | `on` | array of objects |  |  | at least 1 item(s) | faces, edges, corners or bodies to read the results over |
 | `section` | object |  |  |  | a plane: {"axis": "x" \| "y" \| "z"} or {"normal": [x, y, z]}, with "offset" (mm along it from the origin) or "point" [x, y, z]; neither: through the middle |
+| `mode` | integer |  |  | >= 1 | modal / buckling: which mode (default: the first that matters) |
 | `results` | array of strings |  |  | at least 1 item(s) | the results to read |
 
 ## Answer
@@ -77,5 +78,6 @@ Probes of Study 1 - Static Stress: 2 of 2 points on the part, 1 pick; units disp
 
 ## See also
 
+- Recipe: [how hot does it get, and at what speed does it hum? (Thermal, Modal, Thermal Stress, Buckling)](fission180://docs/recipes/heat-and-vibration.md)
 - Recipe: [is this bracket strong enough? (Static Stress)](fission180://docs/recipes/static-stress.md)
 - [All tools](fission180://docs/tools.md), [the handbook](fission180://docs/handbook.md)

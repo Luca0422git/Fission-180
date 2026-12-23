@@ -17,6 +17,7 @@ renderer. Whatever ends a job, its folder of temporary files and its process go 
 the file asked for appears only once it is complete.
 """
 
+import errno
 import json
 import math
 import os
@@ -173,11 +174,12 @@ def _exr_of_any_kind(path, folder):
     except images.PictureError as exc:
         if program() is None:
             raise images.PictureError(str(exc).replace("The renderer's picture", "The picture"))
-    source, scene, made = (os.path.join(folder, n) for n in ("source.exr", "source.xml", "round.exr"))
+    names = ("source.exr", "source.xml", "round.exr")
+    source, scene, made = (os.path.join(folder, n) for n in names)
     shutil.copyfile(path, source)
     with open(scene, "w", encoding="utf-8") as handle:
         handle.write(core.all_round("source.exr", 2 * images.ENV_WIDTH))
-    command, flags = _politely(core.command(program(), scene, made, 4))
+    command, flags = _politely(core.command(program(), names[1], names[2], 4))  # (no folder: see _run)
     try:
         subprocess.run(command, cwd=folder, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                        stderr=subprocess.DEVNULL, env=os_files.program_environment(os.environ),
@@ -251,7 +253,8 @@ def places():
 
 def program():
     """The path of the renderer, or None."""
-    return core.find_program(places(), os.name == "nt")
+    found = core.find_program(places(), os.name == "nt")
+    return os.path.abspath(found) if found else None  # (it is started in a folder of its own)
 
 
 def _runnable(path):
@@ -408,6 +411,9 @@ def looks_of(body, step, faces):
     """(the look of the whole body, [look or None per face] or None): what the 3D view draws
     it with, asked of the design, not of the view."""
     if _is_mesh(body):
+        look = appearance.mesh_look(body)
+        if look is not None:  # (as shiny or clear as it is, not only its colour)
+            return look, None
         try:
             vobj = body.ViewObject
             # (what Opacity Control does to it is said by _opacity)
@@ -578,13 +584,75 @@ def _uvs(shape, look, mapped, old, points, triangles, of_face, normals):
     return out.reshape(-1, 2)
 
 
-class Part_:
-    """One body made ready: [(points, triangles, normals, look, uvs or None)] in design
-    coordinates, one per look on it."""
+def plain_threads(found):
+    """The bodies of `found` with a thread that is only noted on them, not cut (Modeled off): the 3D
+    view draws dashes there, the picture shows a smooth surface."""
+    from . import thread
 
-    def __init__(self, body, tolerance):
+    names = []
+    for body in found:
+        try:
+            steps = [] if _is_mesh(body) else body.Group
+            for step in steps:
+                if thread.is_thread(step) and not step.Modeled and not bodies.is_suppressed(step):
+                    names.append(body.Label)
+                    break
+        except Exception:
+            continue
+    return names
+
+
+def shown_cuts(doc):
+    """The Section Analyses the 3D view shows: [(a point of the plane, the direction that is cut
+    away, the cut faces' own color or None: the body's, the cut's placement)]."""
+    if not App.GuiUp:
+        return []
+    from . import section, section_ui
+
+    found = []
+    try:
+        for one in section_ui.visible_sections(doc):
+            place = one.CutPlacement
+            color = tuple(one.CustomColor)[:3] if one.SectionColor == "Custom" else None
+            found.append((tuple(place.Base), tuple(section.normal_of(place)), color, App.Placement(place)))
+    except Exception as exc:
+        warn("render: the section analysis is left out (%s)" % exc)
+    return found
+
+
+class Cut_:
+    """What a thing of the picture needs to be cut by the Section Analyses that show."""
+
+    cuts = ()
+    caps = ()  # [(points, triangles, normals, look, None, the number of its cut)]
+
+    def cut(self):
+        """The pieces without what is cut away, and the cut faces (once; no FreeCAD in it)."""
+        cuts, self.cuts = self.cuts, ()
+        if not cuts:
+            return self.pieces
+        pieces = [(piece, None) for piece in self.pieces]
+        pieces += [(cap[:5], cap[5]) for cap in self.caps]
+        self.pieces = []
+        for (points, triangles, normals, look, uvs), own in pieces:
+            for number, (base, away, _color, _place) in enumerate(cuts):
+                if number != own:
+                    points, triangles, normals, uvs = core.clipped(
+                        points, triangles, normals, uvs, base, away
+                    )
+            if len(triangles):
+                self.pieces.append((points, triangles, normals, look, uvs))
+        return self.pieces
+
+
+class Part_(Cut_):
+    """One body made ready: [(points, triangles, normals, look, uvs or None)] in design
+    coordinates, one per look on it. cuts: shown_cuts."""
+
+    def __init__(self, body, tolerance, cuts=()):
         self.label = body.Label
         self.pieces = []
+        self.cuts, self.caps = tuple(cuts), []
         self.smooth = True
         self.opacity = _opacity(body)
         self.map_scale = 100.0  # (Texture Map Controls' Scale, for how deep a pattern is)
@@ -592,7 +660,35 @@ class Part_:
             self._mesh(body)
         else:
             self._brep(body, tolerance)
-        self.triangles = sum(len(p[1]) for p in self.pieces)
+        for number, one in enumerate(self.cuts):
+            self._cap(body, number, one, tolerance)
+        self.triangles = sum(len(p[1]) for p in self.pieces) + sum(len(c[1]) for c in self.caps)
+
+    def _cap(self, body, number, one, tolerance):
+        """The faces where a Section Analysis goes through the body, in the body's color."""
+        import numpy as np
+
+        from . import section, section_mesh
+
+        _base, away, color, place = one
+        try:
+            shape = section_mesh.of(body) if _is_mesh(body) else bodies.global_shape(body)
+            faces = section.cap_faces(shape, place)
+        except Exception as exc:
+            warn("render: the cut of %s: %s" % (body.Label, exc))
+            return
+        look = appearance.custom(color, 0.2, 0.0) if color else dict(looks_of(body, None, 0)[0], texture=None)
+        for face in faces:
+            points, triangles = face.tessellate(float(tolerance))
+            if not triangles:
+                continue
+            points = np.array([tuple(p) for p in points], dtype=np.float64)
+            triangles = np.array(triangles, dtype=np.int64).reshape(-1, 3)
+            a, b, c = (points[triangles[:, i]] for i in range(3))
+            wrong = np.cross(b - a, c - a) @ np.array(away) < 0.0
+            triangles = np.where(wrong[:, None], triangles[:, ::-1], triangles)
+            normals = np.tile(np.array(away, dtype=np.float64), (len(points), 1))
+            self.caps.append((points, triangles, normals, look, None, number))
 
     def pattern_scale(self, look):
         """How many times its natural size the look's pattern is laid on this body."""
@@ -619,7 +715,7 @@ class Part_:
                 for points, facets, _none, look, uvs in self.pieces
             ]
             self.smooth = True
-        return self.pieces
+        return self.cut()
 
     def _brep(self, body, tolerance):
         import numpy as np
@@ -673,16 +769,18 @@ class Part_:
             self.pieces.append((points, triangles, normals, look, uvs))
 
 
-class Decal_:
+class Decal_(Cut_):
     """One decal made ready, like Part_: its picture on its body and on the body's copies."""
 
     smooth = True
     opacity = 1.0  # (how solid the decal is stands in its look)
 
-    def __init__(self, obj, tolerance):
+    def __init__(self, obj, tolerance, cuts=()):
         import numpy as np
 
         from . import components, decal
+
+        self.cuts = tuple(cuts)
 
         self.label, self.pieces = obj.Label, []
         points = np.array([tuple(p) for p in obj.MeshPoints], dtype=np.float64)
@@ -704,7 +802,7 @@ class Decal_:
         self.triangles = len(triangles) * len(self.pieces)
 
     def smoothed(self):
-        return self.pieces
+        return self.cut()
 
 
 _SKIES = {}  # environment -> its light, not turned (the last few: making one takes a second)
@@ -749,13 +847,41 @@ def default_path(doc):
     return os_files.free_name(path) if os.path.exists(path) else path
 
 
+JPEGS = (".jpg", ".jpeg")
+OTHER_KINDS = (".bmp", ".exr", ".gif", ".hdr", ".pdf", ".svg", ".tga", ".tif", ".tiff", ".webp")
+
+
+def with_ending(path):
+    """The path with the ending of a kind of picture that can be saved: .png when it has none ("Arm
+    v1.2" has none). RenderError: it ends like a picture of a kind that is not written here."""
+    ending = os.path.splitext(path)[1].lower()
+    if ending in OTHER_KINDS:
+        raise RenderError("A picture is saved as PNG or JPEG, not as %s: end the name in .png or .jpg." % ending)
+    return path if ending == ".png" or ending in JPEGS else path + ".png"
+
+
+def picture_bytes(pixels, path):
+    """The file for these pixels, of the kind the path's ending says."""
+    if os.path.splitext(path)[1].lower() not in JPEGS:
+        return images.png_bytes(pixels)
+    from .compat import QtCore, QtGui
+
+    height, width = pixels.shape[:2]
+    rows = pixels[..., :3].tobytes()
+    image = QtGui.QImage(rows, width, height, 3 * width, QtGui.QImage.Format_RGB888)
+    data = QtCore.QByteArray()
+    buffer = QtCore.QBuffer(data)
+    buffer.open(QtCore.QIODevice.WriteOnly)
+    if not image.save(buffer, "JPEG", 95):
+        raise RenderError("The JPEG picture could not be made: save it as .png.")
+    return bytes(data.data())
+
+
 def checked_path(path):
     path = str(path or "").strip()
     if not path:
         raise RenderError("Say where to save the picture.")
-    path = os.path.abspath(os.path.expanduser(path))
-    if os.path.splitext(path)[1].lower() != ".png":
-        path += ".png"
+    path = with_ending(os.path.abspath(os.path.expanduser(path)))
     folder = os.path.dirname(path)
     if not os.path.isdir(folder):
         raise RenderError('The folder "%s" does not exist.' % folder)
@@ -764,10 +890,72 @@ def checked_path(path):
     return path
 
 
+def _words(exc):
+    """What to tell a person about a file that could not be written."""
+    if getattr(exc, "errno", None) == errno.ENOSPC:
+        return "There is no space left on the disk."
+    if isinstance(exc, PermissionError) and not os.path.isfile(str(getattr(exc, "filename", ""))):
+        return "Your computer does not let Fission 180 write there."
+    return os_files.problem(exc)
+
+
+def _try_place(path):
+    """Refuse now, not after minutes of rendering, a place where the picture cannot be saved: a
+    folder that may not be written to (Windows tells only when it is tried), a picture of
+    this name that another program holds open."""
+    part = path + ".part"
+    try:
+        if os.path.exists(path):
+            with open(path, "r+b"):
+                pass
+        with open(part, "wb"):
+            pass
+        os.remove(part)
+    except OSError as exc:
+        if isinstance(exc, PermissionError) and os.path.isfile(path):
+            raise RenderError(os_files.held_text(path))
+        raise RenderError(
+            'No picture can be saved in the folder "%s": %s' % (os.path.dirname(path), _words(exc))
+        )
+
+
+def _room_for(folder, size):
+    """Refuse a picture whose light (16 bytes a pixel, packed to 70 % or less) does not fit on the
+    disk with the temporary files: the renderer writes half a file then and says nothing."""
+    need = 0.7 * 16.0 * size[0] * size[1] + 2e6
+    try:
+        free = shutil.disk_usage(folder).free
+    except OSError:
+        return
+    if free < need:
+        raise RenderError(
+            'There is too little space on the disk for the temporary files of this picture (%d MB '
+            'free, about %d MB needed in "%s"). Make space, or make the picture smaller.'
+            % (free // 1000000, need // 1000000 + 1, folder)
+        )
+
+
+LEFT_BEHIND = 2 * 86400.0  # seconds: a temporary folder this old belongs to no running program
+TEMPORARY = "fission180-render-"
+
+
+def _sweep():
+    """Temporary folders of a Fission 180 that ended without ending its pictures (a crash, the power):
+    up to a gigabyte each, and nobody else deletes them."""
+    top = tempfile.gettempdir()
+    try:
+        for name in os.listdir(top):
+            path = os.path.join(top, name)
+            if name.startswith(TEMPORARY) and time.time() - os.path.getmtime(path) > LEFT_BEHIND:
+                os_files.drop_folder(path)
+    except OSError:
+        pass
+
+
 class Job:
     """One picture. Make it, then call poll() (a timer, or wait()) until `finished`.
 
-    options: "path" (a .png), "width", "height", "quality", "transparent" (leave the
+    options: "path" (a .png or .jpg), "width", "height", "quality", "transparent" (leave the
     background open), "camera" (render_core.Camera; needed), "scene" (Scene Settings to use
     instead of the design's), "picture" (the file of its own surroundings, default: the
     design's), "denoise", "fit" (a number: the camera, one of the standard views,
@@ -783,7 +971,7 @@ class Job:
         reason = problem()
         if reason is not None:
             raise RenderError(reason)
-        self.doc_name = doc.Name
+        self.doc_name, self.made_of = doc.Name, doc
         self.program = program()
         _runnable(self.program)
         self.preview = bool(options.get("preview"))
@@ -793,7 +981,13 @@ class Job:
         self.size = core.picture_size(options.get("width", 1280), options.get("height", 720))
         self.quality = "preview" if self.preview else options.get("quality") or "standard"
         core.samples(self.quality)
+        if self.path:
+            if any(os.path.normcase(j.path or "") == os.path.normcase(self.path) for j in _LIVE):
+                raise RenderError("A picture with this name is being made now: choose another name.")
+            _try_place(self.path)
         self.transparent = bool(options.get("transparent"))
+        if self.transparent and self.path and os.path.splitext(self.path)[1].lower() in JPEGS:
+            raise RenderError("A JPEG picture cannot have a transparent background: end the name in .png.")
         self.denoise = bool(options.get("denoise", True))
         self.scene = core.settings(options.get("scene") or scene_settings(doc))
         self.surroundings = options.get("picture") or picture_file(doc)
@@ -802,6 +996,7 @@ class Job:
         if box is None:
             raise RenderError("There is nothing to render: no body of the design is visible.")
         self.waiting += shown_decals(doc)
+        self.cuts = shown_cuts(doc)
         self.made = core.Scene(*box)
         view = options.get("camera")
         if view is None:
@@ -828,7 +1023,13 @@ class Job:
         self._failure = None
         self._sky = None  # the light around the design, for the background
         self._output = ""
-        self.folder = tempfile.mkdtemp(prefix="fission180-render-")
+        self.note = ""  # what else the person has to know about a finished picture
+        _sweep()
+        _room_for(tempfile.gettempdir(), self.size)
+        try:
+            self.folder = tempfile.mkdtemp(prefix=TEMPORARY)
+        except OSError as exc:
+            raise RenderError("The picture's temporary files cannot be written: %s" % _words(exc))
         _LIVE.append(self)
 
     def _tolerance(self):
@@ -887,7 +1088,7 @@ class Job:
                 return self._next()
             if self._cancel:
                 return self._end("cancelled", "Stopped: no picture was saved.")
-            if self.doc_name not in App.listDocuments():
+            if App.listDocuments().get(self.doc_name) is not self.made_of:
                 return self._end("cancelled", "The design was closed: no picture was saved.")
             if self.waiting:
                 self._read(self.waiting.pop(0))
@@ -896,7 +1097,7 @@ class Job:
         except RenderError as exc:
             return self._end("failed", str(exc))
         except OSError as exc:
-            return self._end("failed", os_files.problem(exc))
+            return self._end("failed", _words(exc))
         except Exception as exc:
             return self._end("failed", "The picture could not be made (%s)." % exc)
 
@@ -907,7 +1108,7 @@ class Job:
             from . import decal
 
             self.message = "Reading %s" % body.Label
-            part = (Decal_ if decal.is_decal(body) else Part_)(body, self.tolerance)
+            part = (Decal_ if decal.is_decal(body) else Part_)(body, self.tolerance, self.cuts)
             self.parts.append(part)
             if sum(p.triangles for p in self.parts) > MAX_TRIANGLES:
                 raise RenderError(
@@ -939,7 +1140,7 @@ class Job:
             return self._start("render", self._run, "Rendering")
         if self.stage == "render":
             return self._start("picture", self._develop, "Saving the picture")
-        return self._end("done", "Done" if self.preview else "Saved %s" % self.path)
+        return self._end("done", "Done" if self.preview else self.note or "Saved %s" % self.path)
 
     def _file(self, name):
         return os.path.join(self.folder, name)
@@ -1084,9 +1285,11 @@ class Job:
 
     def _run(self):
         threads = max(1, (os.cpu_count() or 2) - 1)  # (one stays for the window)
-        command = core.command(
-            self.program, self._file("scene.xml"), self._file("picture.exr"), self.quality, threads
-        )
+        # (names without a folder: the program starts in that folder. On Windows it takes its words
+        # in the computer's old alphabet and opens files in the new one, so with the whole path no
+        # picture was possible for a person called Müller, whose temporary files are in
+        # that person's folder)
+        command = core.command(self.program, "scene.xml", "picture.exr", self.quality, threads)
         command, flags = _politely(command)
         self._process = subprocess.Popen(
             command,
@@ -1097,6 +1300,7 @@ class Job:
             env=os_files.program_environment(os.environ),
             creationflags=flags,
         )
+        leash = _on_a_leash(self._process)
         try:
             if self._cancel:  # (stopped while it was starting: cancel() saw no process)
                 self._process.kill()
@@ -1117,6 +1321,8 @@ class Job:
                 process.kill()
                 process.wait()
             process.stdout.close()
+            if leash is not None:
+                leash()
         if self._cancel:
             return
         if code != 0 or not os.path.isfile(self._file("picture.exr")):
@@ -1129,7 +1335,11 @@ class Job:
     def _develop(self):
         import numpy as np
 
-        light = images.read_exr(self._file("picture.exr"))
+        try:
+            light = images.read_exr(self._file("picture.exr"))
+        except images.PictureError as exc:
+            _room_for(self.folder, self.size)  # (full by now: that is the reason)
+            raise RenderError(str(exc))
         if light.shape[:2] != (self.size[1], self.size[0]):
             raise RenderError("The renderer gave a picture of another size.")
         width, height = self.size
@@ -1152,16 +1362,41 @@ class Job:
         self.pixels = pixels = np.concatenate(rows)
         if self.preview:
             return
-        part = self.path + ".part"
+        data = picture_bytes(pixels, self.path)
+        try:
+            self._save(data, self.path)
+        except OSError as exc:  # (a stick pulled out, a full disk: minutes of work are kept)
+            self._save_elsewhere(data, exc)
+
+    def _save(self, data, path):
+        part = path + ".part"
         try:
             with open(part, "wb") as handle:
-                handle.write(images.png_bytes(pixels))
+                handle.write(data)
             if self._cancel:
                 return
-            os_files.move_path(part, self.path)
+            os_files.move_path(part, path)
         finally:
             if os.path.isfile(part):
-                os.remove(part)
+                os_files.remove_file(part)
+
+    def _save_elsewhere(self, data, why):
+        """The picture could not be saved where it was asked for: into the person's own folder, or
+        the one of temporary files, under a free name."""
+        for folder in (os.path.expanduser("~"), tempfile.gettempdir()):
+            path = os.path.join(folder, os.path.basename(self.path))
+            if os.path.exists(path):
+                path = os_files.free_name(path)
+            try:
+                self._save(data, path)
+            except OSError:
+                continue
+            self.note = "The picture could not be saved as %s (%s). It is here instead: %s" % (
+                self.path, _words(why).rstrip("."), path,
+            )
+            self.path = path
+            return
+        raise why
 
     def _end(self, state, message):
         self.finished = True
@@ -1189,6 +1424,52 @@ def _politely(command):
         return command, os_files.CREATE_NO_WINDOW | 0x00004000  # (BELOW_NORMAL_PRIORITY_CLASS)
     nice = shutil.which("nice")  # (it becomes the program it starts: Stop still ends it)
     return ([nice, "-n", "10"] + command if nice else command), 0
+
+
+def _on_a_leash(process):
+    """Windows: the renderer in a job object that only this program holds, so that Windows ends it
+    when Fission 180 is gone, however it went (a crash too; on Linux the renderer ends by itself
+    when nobody reads what it says). Returns what lets go of it afterwards, or None."""
+    if os.name != "nt":
+        return None
+    try:
+        import ctypes
+
+        return leashed(process, ctypes.WinDLL("kernel32", use_last_error=True))
+    except Exception as exc:  # (it renders without, as before)
+        warn("render: the renderer is not tied to this program (%s)" % exc)
+        return None
+
+
+def leashed(process, kernel):
+    """_on_a_leash with Windows' kernel32 (the tests give another)."""
+    import ctypes
+
+    word, number, pointer = ctypes.c_uint32, ctypes.c_size_t, ctypes.c_void_p
+
+    class Basic(ctypes.Structure):  # JOBOBJECT_BASIC_LIMIT_INFORMATION
+        _fields_ = [("process_time", ctypes.c_int64), ("job_time", ctypes.c_int64), ("flags", word),
+                    ("least", number), ("most", number), ("active", word), ("affinity", number),
+                    ("priority", word), ("scheduling", word)]  # fmt: skip
+
+    class Extended(ctypes.Structure):  # JOBOBJECT_EXTENDED_LIMIT_INFORMATION
+        _fields_ = [("basic", Basic), ("io", ctypes.c_uint64 * 6), ("memory", number * 4)]
+
+    kernel.CreateJobObjectW.restype = pointer
+    kernel.CreateJobObjectW.argtypes = [pointer, pointer]
+    kernel.SetInformationJobObject.argtypes = [pointer, ctypes.c_int, pointer, word]
+    kernel.AssignProcessToJobObject.argtypes = [pointer, pointer]
+    kernel.CloseHandle.argtypes = [pointer]
+    job = kernel.CreateJobObjectW(None, None)
+    if not job:
+        raise OSError("CreateJobObject")
+    limits = Extended()
+    limits.basic.flags = 0x2000  # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+    done = kernel.SetInformationJobObject(job, 9, ctypes.byref(limits), ctypes.sizeof(limits))
+    if not done or not kernel.AssignProcessToJobObject(job, int(process._handle)):
+        kernel.CloseHandle(job)
+        raise OSError("SetInformationJobObject or AssignProcessToJobObject")
+    return lambda: kernel.CloseHandle(job)
 
 
 def stop_all():

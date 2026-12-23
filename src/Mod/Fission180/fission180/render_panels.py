@@ -10,7 +10,7 @@ import time
 
 import FreeCADGui as Gui
 
-from . import commands, layout_items, log, os_files, render, render_surroundings, taskui, ui_icon, warn
+from . import commands, layout_items, log, os_files, render, render_surroundings, screens, taskui, ui_icon, warn
 from . import render_core as core
 from . import render_images as images
 from .compat import QtCore, QtGui, QtWidgets
@@ -20,6 +20,7 @@ PREFIX = "Fission180Render_"
 HINT_STYLE = "color: #b8c4d0;"
 POLL_MS = 40
 SAVE_PICKER = [None]  # tests: a function(proposed path) -> path, instead of the file dialog
+PICTURE_KINDS = "PNG picture (*.png);;JPEG picture (*.jpg *.jpeg)"
 OPEN_PICKER = [None]  # tests: a function() -> path of a picture to open
 LONG_SIDES = (  # Picture Size: (name, pixels of the longer side; None: as the 3D view)
     ("As the 3D View", None),
@@ -41,7 +42,7 @@ PREVIEW_WAIT = 0.35  # seconds without a change before the little picture is mad
 PREVIEW_TRIANGLES = 600000  # more: no little picture (it would take too long each time)
 PREVIEW_SIZE = (300, 200)  # the most it fills, in points
 _LAST = {"size": "Medium", "quality": "standard", "transparent": False}  # this session's choices
-_GOING = {"job": None, "timer": None}  # a picture whose dialog went
+_GOING = {"jobs": [], "timer": None}  # pictures whose dialog went
 _WINDOW = [None]  # the finished picture's window
 
 
@@ -64,6 +65,17 @@ def view_size(doc):
         return max(16, int(width)), max(16, int(height))
     except Exception:
         return 1280, 720
+
+
+def ask_where(start):
+    """The file dialog for a picture; "" when it was cancelled. A name typed without an ending gets the
+    one of the kind chosen."""
+    chosen, kind = QtWidgets.QFileDialog.getSaveFileName(
+        Gui.getMainWindow(), "Save the Picture", start, PICTURE_KINDS
+    )
+    if chosen and kind.startswith("JPEG") and not os.path.splitext(chosen)[1]:
+        chosen += ".jpg"
+    return chosen
 
 
 def current_panel(kind=None):
@@ -128,6 +140,7 @@ class RenderPanel(_Dialog):
         self.job = None
         self._replace = None  # the file that is there already and may be replaced
         self.scene = render.scene_settings(doc)
+        self._threads = None  # the bodies with a thread the picture does not show
         self.size = self.choice("size", [(n, n, "") for n, _side in LONG_SIDES], _LAST["size"])
         self.size.currentIndexChanged.connect(lambda *_a: self._size_changed())
         self.layout.addRow("Picture Size", self.size)
@@ -154,6 +167,8 @@ class RenderPanel(_Dialog):
         row = QtWidgets.QWidget()
         box = QtWidgets.QHBoxLayout(row)
         box.setContentsMargins(0, 0, 0, 0)
+        self.path.setToolTip(self.path.text())  # (longer than the box: its end shows, this the whole)
+        self.path.textChanged.connect(self.path.setToolTip)
         box.addWidget(self.path, 1)
         box.addWidget(browse)
         self.layout.addRow("Save As", row)
@@ -180,7 +195,7 @@ class RenderPanel(_Dialog):
         self.poller.timeout.connect(lambda: self._safely(self._poll))
         self.finish_layout()
         self._size_changed()
-        going = _taken_back()
+        going = _taken_back(doc)
         if going is not None:  # (the picture whose dialog went is shown again, with its Stop)
             self.path.setText(going.path)
             self._watch(going)
@@ -231,6 +246,7 @@ class RenderPanel(_Dialog):
         self._say()
 
     def _side_changed(self, which):
+        self.message.setText("")  # (what was wrong with the number before)
         if self.lock.isChecked():
             ratio = self._ratio
             if which == "width":
@@ -243,10 +259,19 @@ class RenderPanel(_Dialog):
         self._say()
 
     def _say(self):
-        self.info.setText(
-            "The picture shows what the 3D view shows now, with the light and background of "
-            "Scene Settings (%s)." % ENVIRONMENT_NAMES.get(self.scene["environment"], "")
+        text = (
+            "The picture shows the bodies as the 3D view shows them now, with the light and "
+            "background of Scene Settings (%s)." % ENVIRONMENT_NAMES.get(self.scene["environment"], "")
         )
+        if self._threads is None:
+            self._threads = render.plain_threads(render.visible(self.doc))
+        if self._threads:
+            names = ", ".join(self._threads[:3]) + ("..." if len(self._threads) > 3 else "")
+            text += (
+                " A thread that is not modeled looks smooth in it (%s): to see the thread, edit its "
+                "step and tick Modeled." % names
+            )
+        self.info.setText(text)
 
     def _browse(self):
         start = self.path.text().strip() or render.default_path(self.doc)
@@ -254,9 +279,7 @@ class RenderPanel(_Dialog):
         if picker is not None:
             chosen = picker(start)
         else:
-            chosen, _filter = QtWidgets.QFileDialog.getSaveFileName(
-                Gui.getMainWindow(), "Save the Picture", start, "PNG picture (*.png)"
-            )
+            chosen = ask_where(start)
         if chosen:
             path = render.checked_path(chosen)
             self.path.setText(path)
@@ -381,13 +404,34 @@ class RenderPanel(_Dialog):
         commands.tell("The picture goes on being made; you are told when it is saved.")
         return True
 
+    def undo_inside(self):
+        """Ctrl+Z while a picture is made: the dialog goes, the picture is finished and shown (it was
+        given up without a question). True: that was it, nothing else is undone."""
+        return self.keep_rendering()
+
     def finish(self):
         if not self.keep_rendering():
             self.reject()
 
+    def cleanup(self):
+        """The design is being closed (hole_common.abandon), or something was undone under the dialog
+        (the Undo button): its picture is finished when the design
+        was read already, and given up when not. (It went on with nobody looking: no picture,
+        no word, the renderer busy until its end, its files left.)"""
+        super().cleanup()
+        job, self.job = self.job, None
+        self.poller.stop()
+        if job is None or job.finished:
+            return
+        if job.stage == "model":
+            job.cancel()
+        _go_on(job)
+        if job.stage != "model":
+            commands.tell("The picture goes on being made and is shown when it is saved.")
+
 
 def _go_on(job):
-    _GOING["job"] = job
+    _GOING["jobs"].append(job)
     if _GOING["timer"] is None:
         _GOING["timer"] = QtCore.QTimer()
         _GOING["timer"].setInterval(100)
@@ -395,26 +439,28 @@ def _go_on(job):
     _GOING["timer"].start()
 
 
-def _taken_back():
-    """The job whose dialog went, for the dialog opened now (None: there is none)."""
-    job, _GOING["job"] = _GOING["job"], None
-    return job if job is not None and not job.finished else None
+def _taken_back(doc):
+    """This design's job whose dialog went, for the dialog opened now (None: there is none).
+    Another design's goes on by itself."""
+    for job in _GOING["jobs"]:
+        if job.doc_name == doc.Name and job.made_of is doc and not job.finished:
+            _GOING["jobs"].remove(job)
+            return job
+    return None
 
 
 def _going_poll():
     try:
-        job = _GOING["job"]
-        if job is None:
+        if not _GOING["jobs"]:
             _GOING["timer"].stop()
-            return
-        if not job.poll():
-            return
-        _GOING["job"] = None
-        _GOING["timer"].stop()
-        if job.state == "done":
-            show_result(job)
-        elif job.state == "failed":
-            commands.tell("The picture was not made: %s" % job.message)
+        for job in list(_GOING["jobs"]):
+            if not job.poll():
+                continue
+            _GOING["jobs"].remove(job)
+            if job.state == "done":
+                show_result(job)
+            else:
+                commands.tell("The picture was not made: %s" % job.message)
     except Exception as exc:
         warn("Render: %s" % exc)
 
@@ -425,7 +471,10 @@ def show_result(job):
         from . import render_turntable_ui
 
         return render_turntable_ui.show_turntable(job)
-    return show_picture(job.path)
+    window = show_picture(job.path)
+    if job.note:  # (it is not where it was asked for)
+        commands.tell(job.note)
+    return window
 
 
 # -- the finished picture -------------------------------------------------------------------------
@@ -446,8 +495,7 @@ class PictureWindow(QtWidgets.QDialog):
         self.picture.setAlignment(QtCore.Qt.AlignCenter)
         size = (picture.width(), picture.height())
         if not picture.isNull():
-            screen = self.screen() or QtWidgets.QApplication.primaryScreen()
-            room = screen.availableGeometry().size() * 0.7
+            room = screens.of(self.parentWidget() or self).availableGeometry().size() * 0.7
             sharp = self.devicePixelRatioF()
             fits = picture.size().scaled(room * sharp, QtCore.Qt.KeepAspectRatio)
             if fits.width() < picture.width():
@@ -595,11 +643,13 @@ class ScenePanel(_Dialog):
         self.picture.setWordWrap(True)
         self.picture.setMinimumHeight(PREVIEW_SIZE[1])
         self.picture.setStyleSheet(HINT_STYLE)
-        self.layout.addRow(self.picture)
+        # (first in the dialog: on a low window it was below the edge, and it is what the dialog is for)
+        self.layout.insertRow(0, self.picture)
 
     def _start_preview(self):
         self.job = None
         self.parts = None  # the bodies, read by the first little picture
+        self._marks, self._epoch = None, None  # what of the design they show
         self.shown = None  # what the little picture shows (_key)
         self._seen, self._since = None, 0.0
         self.no_preview = ""
@@ -683,7 +733,7 @@ class ScenePanel(_Dialog):
         if not chosen:
             return False
         if self._folder is None:
-            self._folder = tempfile.mkdtemp(prefix="fission180-surroundings-")
+            self._folder = tempfile.mkdtemp(prefix=render.TEMPORARY + "surroundings-")
         QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.WaitCursor)
         try:
             made, facts = render.read_picture(chosen, self._folder)
@@ -795,13 +845,14 @@ class ScenePanel(_Dialog):
     def _key(self, camera):
         place = [camera.kind, camera.extent, list(camera.position), list(camera.forward), list(camera.up)]
         chosen = getattr(self, "picture_chosen", None)
-        return json.dumps([self.values, chosen, place, view_size(self.doc)], sort_keys=True)
+        return json.dumps([self.values, chosen, self._marks, place, view_size(self.doc)], sort_keys=True)
 
     def _tick(self):
         """Every turn: the little picture's job goes on; a change (a field, the 3D view turned)
         that has rested makes a new one."""
         if self._closed:
             return
+        self._design_changed()
         if self.no_preview:
             return
         if self._in_canvas():
@@ -821,6 +872,18 @@ class ScenePanel(_Dialog):
             return
         if key != self.shown and now - self._since >= PREVIEW_WAIT:
             self._start(key, render.camera_of_view(view))
+
+    def _design_changed(self):
+        """A body shown, hidden, moved or colored while the dialog is open: read again."""
+        from . import doc_epoch, render_live
+
+        doc_epoch.install()
+        epoch = doc_epoch.value()
+        if epoch == self._epoch or getattr(self.doc, "Recomputing", False):
+            return
+        self._epoch, marks = epoch, render_live.marks(self.doc)
+        if marks != self._marks:
+            self._marks, self.parts, self.no_preview = marks, None, ""
 
     def _in_canvas(self):
         """In-canvas Render shows these settings already, big: no small picture beside it."""
@@ -846,7 +909,7 @@ class ScenePanel(_Dialog):
         shape = core.SHAPES[self.values["shape"]] or view_size(self.doc)
         sharp = self.form.devicePixelRatioF()
         scale = min(PREVIEW_SIZE[0] / float(shape[0]), PREVIEW_SIZE[1] / float(shape[1])) * sharp
-        self.asked = key
+        self.asked, self._read_of = key, self._marks
         try:
             self.job = render.Job(
                 self.doc,
@@ -868,7 +931,7 @@ class ScenePanel(_Dialog):
 
     def _picture_made(self, job):
         self.job = None
-        if job.parts:
+        if job.parts and self._read_of == self._marks:  # (else: read before the design changed)
             self.parts = job.parts
             if sum(p.triangles for p in self.parts) > PREVIEW_TRIANGLES:
                 self.parts = None
@@ -894,6 +957,10 @@ class ScenePanel(_Dialog):
         self.no_preview = why
         self.picture.setPixmap(QtGui.QPixmap())
         self.picture.setText(why)
+
+    def cleanup(self):
+        super().cleanup()
+        self._end_preview()
 
     # -- OK / Cancel
     def _end_preview(self):

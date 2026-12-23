@@ -65,6 +65,16 @@ Section -ProgramFiles SecProgramFiles
   ${DetailPrintToBoth} "Extracting files to '$INSTDIR\Mod\'"
   SetOutPath "$INSTDIR\Mod"
   File /r "${FILES_FREECAD}\Mod\*.*"
+  # FISSION180: the renderer of the RENDER workspace, a program of its own with its own libraries
+  # (docs/fission180/core-patches.md #37). A bundle made without it has no such folder: then nothing
+  # is installed for it and the workspace's commands are greyed.
+  !if /FileExists "${FILES_FREECAD}\fission180-renderer\cycles.exe"
+    ${DetailPrintToBoth} "Extracting files to '$INSTDIR\fission180-renderer\'"
+    SetOutPath "$INSTDIR\fission180-renderer"
+    File /r "${FILES_FREECAD}\fission180-renderer\*.*"
+  !else
+    !echo "No renderer in ${FILES_FREECAD}: this installer has none."
+  !endif
   # FISSION180: FreeCAD's Explorer thumbnail DLL is not shipped: it registers system-wide
   # (System32\FCStdThumbnail.dll) and would replace or remove a FreeCAD installation's
   # (docs/fission180/core-patches.md #13).

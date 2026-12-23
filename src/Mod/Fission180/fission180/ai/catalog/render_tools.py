@@ -142,7 +142,7 @@ define(
     "render",
     "RENDER > RENDER > Render",
     "Make a photo-like picture of the visible bodies with their appearances (path-traced on the "
-    "person's computer: light, shadow, glass, metal) and save it as a PNG file: for showing a "
+    "person's computer: light, shadow, glass, metal) and save it as a PNG or JPEG file: for showing a "
     "design, not for checking it (render is quick and exact for that). Set appearances first "
     "(appearance), then the light (scene_settings). view: window (what the 3D view shows; the "
     "default with the window), or a standard view that fits the design (iso, front...), or "
@@ -153,7 +153,7 @@ define(
     "Refused with the reason where Fission 180 has no renderer.",
     schema(
         {
-            "path": string("the picture file to write (a full path, .png)"),
+            "path": string("the picture file to write (a full path, .png or .jpg)"),
             "view": enum(VIEWS, "where the camera stands"),
             "direction": vector3("[x, y, z] where the camera looks from (instead of view)"),
             "up": vector3("[x, y, z] the picture's up (default: Z)"),
@@ -198,7 +198,7 @@ define(
     "RENDER > IN-CANVAS RENDER > In-canvas Render",
     "The photo-like picture in the window's 3D view itself, finer from second to second, as the "
     "person sees it: for trying light, colors and views together. action start (default) shows "
-    "RENDER and begins (or goes on), pause, resume, stop, status, save (path: a PNG file of what "
+    "RENDER and begins (or goes on), pause, resume, stop, status, save (path: a PNG or JPEG file of what "
     "shows). It starts again by itself after set_view, appearance, scene_settings or a change of the "
     "design. light_paths: wait until the picture has so many per pixel (48 is as fine as Draft, 160 "
     "Standard, 640 Final; start and save wait for 32 by default, 0: do not wait), at most timeout "
@@ -209,7 +209,7 @@ define(
             "action": enum(("start", "status", "pause", "resume", "save", "stop"), "what to do", default="start"),
             "light_paths": integer("wait for this fineness", minimum=0, maximum=640),
             "timeout": integer("wait at most this many seconds", default=120, minimum=1, maximum=3600),
-            "path": string("save: the picture file to write (a full path, .png)"),
+            "path": string("save: the picture file to write (a full path, .png or .jpg)"),
         }
     ),
     changes=False,

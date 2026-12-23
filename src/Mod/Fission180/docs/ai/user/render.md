@@ -15,8 +15,11 @@ license). Nothing is uploaded.
 4. **RENDER > Render**: size, quality and file, then OK. A bar moves; **Stop** gives up and leaves no file. The
    finished picture opens in a window of its own.
 
+Undo (Ctrl+Z) while a picture is made closes the dialog; the picture is finished all the same and shown.
+
 The colors and materials are the ones of **Appearance** (it is on the RENDER tab too): paint, plastic, chrome, brushed
-metal, glass and wood look like what they are. What is hidden in the browser is not in the picture.
+metal, glass and wood look like what they are. What is hidden in the browser is not in the picture, and a **Section
+Analysis** that shows cuts the bodies in the picture as it does in the 3D view (without its hatch lines).
 
 An AI app does the same with its tools `scene_settings`, `render_lamp`, `render_picture`, `canvas_render` and
 `render_turntable`.
@@ -101,7 +104,11 @@ was measured (0.3 million light paths per second for each processor core, with t
 | Final, 1920 x 1080 | 18 minutes | 9 minutes |
 
 The floor's shadow makes it about three times slower: turn **Ground Plane** off when you do not need it. Smooth, dull
-surfaces are done sooner than the table says, glass takes longest. You can work on in another design meanwhile.
+surfaces are done sooner than the table says, glass takes longest. You can work on in another design meanwhile, and even
+close the design: once it was read, its picture is finished and shown. (Closing Fission 180 gives it up.)
+
+The picture is a PNG file, or a JPEG when its name ends in `.jpg` (no transparent background then). When it cannot be saved where you wanted it (the disk is full, a stick was pulled out), it goes into
+your own folder, and a message says where.
 
 ## If the commands are greyed
 
@@ -128,6 +135,9 @@ Another place can be named in the environment variable `FISSION180_RENDERER`.
 
 - Render on the graphics card.
 - Cut out what a pattern shows as holes (the meshes): they are dark, not open.
+- Show sketches, and threads that are not modeled: such a thread is only marked on the body, so it looks smooth (the
+  dialog names the body). Tick **Modeled** in its step to see it.
+- Show a body that Opacity Control makes see-through without grain in Draft quality: take Standard or Final for it.
 - More than 6 million triangles: hide some bodies or reduce the mesh bodies; it says so.
 
 How it works inside: [dev/briefs/track-f.md](dev/briefs/track-f.md) and [dev/briefs/track-f2.md](dev/briefs/track-f2.md). What the renderer is made of, and the licenses:

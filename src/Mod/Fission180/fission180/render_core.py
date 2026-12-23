@@ -633,6 +633,61 @@ def across_strokes(points, triangles, uvs):
     return np.repeat(across, 3, axis=0)
 
 
+def clipped(points, triangles, normals, uvs, base, away):
+    """What a Section Analysis leaves of a mesh: the part on the side of the plane through `base` that
+    `away` does not point to. The triangles the plane runs through are cut along it; normals (one
+    per point) and uvs (3 per triangle, or None) are worked out for the new corners."""
+    points = np.asarray(points, dtype=np.float64)
+    triangles = np.asarray(triangles, dtype=np.int64).reshape(-1, 3)
+    normals = np.asarray(normals, dtype=np.float64)
+    high = (points - np.asarray(base, dtype=np.float64)) @ _unit(away)
+    over = high[triangles] > 0.0
+    count = over.sum(axis=1)
+    corner = None if uvs is None else np.asarray(uvs, dtype=np.float64).reshape(-1, 3, 2)
+    whole = count == 0
+    new_points, new_normals, new_triangles = [points], [normals], [triangles[whole]]
+    new_uvs = None if corner is None else [corner[whole]]
+    total = len(points)
+    for lone_is_over in (True, False):
+        rows = np.flatnonzero(count == (1 if lone_is_over else 2))
+        if not len(rows):
+            continue
+        lone = np.argmax(over[rows] == lone_is_over, axis=1)
+        order = (lone[:, None] + np.arange(3)) % 3  # (the lone corner first, the way round kept)
+        t = np.take_along_axis(triangles[rows], order, axis=1)
+        a, b, c = t[:, 0], t[:, 1], t[:, 2]
+        share = [high[a] / (high[a] - high[other]) for other in (b, c)]  # (where it is cut)
+        n = len(rows)
+        ab, ac = total + np.arange(n), total + n + np.arange(n)
+        total += 2 * n
+        for other, part in zip((b, c), share):
+            part = part[:, None]
+            new_points.append(points[a] * (1.0 - part) + points[other] * part)
+            mixed = normals[a] * (1.0 - part) + normals[other] * part
+            size = np.linalg.norm(mixed, axis=1, keepdims=True)
+            new_normals.append(np.where(size > 1e-9, mixed / np.maximum(size, 1e-300), normals[a]))
+        if lone_is_over:  # (a four-sided rest: two triangles)
+            new_triangles += [np.stack([ab, b, c], axis=1), np.stack([ab, c, ac], axis=1)]
+        else:
+            new_triangles.append(np.stack([a, ab, ac], axis=1))
+        if corner is not None:
+            u = np.take_along_axis(corner[rows], order[:, :, None], axis=1)
+            u_ab, u_ac = (
+                u[:, 0] * (1.0 - part[:, None]) + u[:, i] * part[:, None]
+                for i, part in zip((1, 2), share)
+            )
+            if lone_is_over:
+                new_uvs += [np.stack([u_ab, u[:, 1], u[:, 2]], axis=1), np.stack([u_ab, u[:, 2], u_ac], axis=1)]
+            else:
+                new_uvs.append(np.stack([u[:, 0], u_ab, u_ac], axis=1))
+    return (
+        np.concatenate(new_points),
+        np.concatenate(new_triangles),
+        np.concatenate(new_normals),
+        None if new_uvs is None else np.concatenate(new_uvs).reshape(-1, 2),
+    )
+
+
 class Scene:
     """What goes into the scene file. Points are in design coordinates (mm)."""
 

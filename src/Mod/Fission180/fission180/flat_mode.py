@@ -52,7 +52,7 @@ goes on.
 import os
 import time
 
-from . import log, warn
+from . import log, screens, warn
 from . import flat_mode_core as core
 
 FULL_SCREEN_TRIES = 3
@@ -1004,7 +1004,8 @@ def _full_screen():
         if not main.isFullScreen():
             STATE["full_screen"] += 1
             main.showFullScreen()
-        geometry = main.screen().availableGeometry() if main.screen() is not None else main.geometry()
+        screen = screens.of(main)
+        geometry = screen.availableGeometry() if screen is not None else main.geometry()
         # (Android's own size first, the screen's shorter side in dp: Qt's pixels are not dp any more
         #  once an interface size is chosen; a 60 % phone looked like a tablet)
         said = str(os.environ.get("F180_SCREEN_DP", "") or "").strip()

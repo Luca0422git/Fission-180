@@ -576,6 +576,7 @@ class GroupWidget(QtWidgets.QWidget):
             button.setEnabled(False)
             button.setToolTip(tip + "\n" + (entry.get("note") or "Not available in Fission 180 yet"))
         button.setObjectName("Fission180Big_" + entry["label"].replace(" ", "_"))
+        button.setProperty("fission180Command", resolved[0] if resolved else "")
         _fusion_tooltip(None, button, entry)  # (wave 8, tips-ui: tips_ui.py)
         # right-click: the command's options (Unpin from Toolbar, Change Keyboard Shortcut)
         button.setContextMenuPolicy(QtCore.Qt.CustomContextMenu)

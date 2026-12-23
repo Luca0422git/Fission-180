@@ -48,7 +48,7 @@ from . import everyday
 # has to switch first; show_workspace only changes what the person sees.
 WORKSPACES = (
     ("design", "DESIGN", "the SOLID, SURFACE, MESH, SHEET METAL, PLASTIC and UTILITIES tabs"),
-    ("simulation", "SIMULATION", "Static Stress studies: SETUP and RESULTS"),
+    ("simulation", "SIMULATION", "stress, vibration, buckling and heat studies: SETUP and RESULTS"),
     ("manufacture", "MANUFACTURE", "milling: setups, 2D / 3D / drilling operations, posts"),
     ("animation", "ANIMATION", "storyboards, explode, transforms, callouts, video"),
     ("render", "RENDER", "photo-like pictures: light, background, camera"),
@@ -244,6 +244,7 @@ GOALS = (
     ("a gear, spur gear, gear pair", ("gear",)),
     ("a spring, helix, coil", ("coil",)),
     ("a pipe, tube along a path, wire", ("pipe", "sweep")),
+    ("a program, script, code, formula, honeycomb, grille, family of sizes, spiral", ("code_part",)),
     ("a round part, turned part, knob, shaft, revolve around an axis", ("revolve",)),
     ("a shape along a path, sweep", ("sweep",)),
     ("blend between shapes, loft, transition", ("loft",)),
@@ -264,7 +265,8 @@ GOALS = (
       "export_flat_pattern")),
     ("plastic part, injection moulding, bosses, snap fits, lip, design advice",
      ("plastic_rule", "boss", "snap_fit", "lip", "design_advice")),
-    ("will it break, strength, stress, load, force, safety factor, simulation, FEA",
+    ("will it break, strength, stress, load, force, safety factor, simulation, FEA, natural "
+     "frequency, vibration, resonance, buckling, temperature, heat, cooling",
      ("create_study", "add_constraint", "add_load", "solve_study", "study_results")),
     ("CNC, milling, machining, toolpaths, G-code, post process",
      ("cam_setup", "cam_operation", "cam_generate", "cam_simulate", "cam_post")),
@@ -311,7 +313,15 @@ GOALS = (
      ("get_timeline", "roll_timeline", "move_step", "suppress_step")),
     ("named parameters, user parameters, formulas", ("set_parameter", "list_parameters")),
     ("variants of one design, configurations, sizes S M L, a family of parts",
-     ("list_configurations", "edit_configurations", "export_configurations")),
+     ("list_configurations", "edit_configurations", "edit_theme_tables", "export_configurations")),
+    ("many configurations at once, a range of sizes, every combination, size series",
+     ("add_configuration_series",)),
+    ("check every configuration, which variants can be built, mass of each size",
+     ("check_configurations",)),
+    ("the configuration table is damaged, cannot be read, repair it",
+     ("repair_configuration_table",)),
+    ("configurations in a spreadsheet, Excel, CSV, XLSX, design table",
+     ("export_configuration_table", "import_configuration_table")),
     ("open, save, new design, file", ("open_design", "save", "save_as", "new_design")),
     ("design units, inches, millimetres, imperial, metric", ("design_units", "new_design")),
     ("export STEP, STL, 3MF, IGES, DXF file", ("export",)),
@@ -544,6 +554,11 @@ QUESTIONS = {
         None,
     ),
     "safety": ("What safety factor is enough?", "2"),
+    "heat": (
+        "What heats it (how many watts, or which face is how hot), and what cools it (still air, "
+        "a fan, water, and how warm that is)?",
+        "still air at 20 °C over every open face",
+    ),
     "machine": (
         "Which machine and controller (for the G-code), and which cutters do you have?",
         "a 3-axis mill with a Fanuc-style post, 6 mm and 3 mm flat end mills",
@@ -642,6 +657,11 @@ def _answered(qid, text, facts):
         return force_given(text)
     if qid == "safety":
         return has(text, "safety factor", "factor of safety")
+    if qid == "heat":
+        warm = r"(?<![a-z0-9])\d+(?:\.\d+)? ?(?:w|watts?|°c|degrees|celsius|c)(?![a-z])"
+        return bool(re.search(warm, text)) and has(
+            text, "air", "fan", "water", "convection", "ambient", "room"
+        )
     if qid == "fixed_where":
         return has(text, "fixed", "bolted", "clamped", "held at", "mounted", "attached")
     if qid == "machine":
@@ -1436,13 +1456,77 @@ def _route_single(text, facts, target, tools):
     }
 
 
+# a question about temperature without the word: "will the heat sink stay under 70 degrees with a
+# 10 W chip" (only "a heat sink 60 x 40" is a shape to model)
+_HEAT = re.compile(r"(?<![a-z])(?:heat ?sinks?|cool\w*|heats?|hot|chip|overheat\w*)(?![a-z])")
+_HEAT_ASKED = re.compile(
+    r"(?<![a-z0-9])(?:\d+(?:\.\d+)? ?(?:w|watts?|degrees?|°c?|celsius|c)|too hot|how hot|overheat\w*|"
+    r"cool enough)(?![a-z])"
+)
+_STUDIED = ("simulat*", "stud(?:y|ies)", "analys*", "analyz*", "what", "which", "how", "will", "does",
+            "check", "find", "calculate")  # fmt: skip
+
+
+def study_type(text):
+    """The simulation study a request asks for, "" when it names none of its own: a vibration
+    damper or a temperature sensor's holder is a part to make, "how does it vibrate" is not."""
+    asked = has(text, *_STUDIED)
+    heat = has(text, "thermal (?:study|analysis|simulation|behaviou?r|stress)", "heat transfer") or (
+        asked and has(text, "thermal*", "temperatures?")
+    )
+    if heat or (_HEAT.search(text) and _HEAT_ASKED.search(text)):
+        if has(text, "stress*", "expan*", "warp*", "crack*", "distort*", "bend*", "grows?"):
+            return "thermal_stress"
+        return "thermal"
+    if has(text, "modal", "natural frequenc*", "resonan*", "resonat*", "eigenfrequenc*") or (
+        asked and has(text, "vibrat*")
+    ):
+        return "modal"
+    if has(text, "buckl(?:e|es|ed|ing)") and (
+        asked or has(text, "buckling", "load*", "force*", "not buckle", "never buckle*", "kg", "kilos?", "newtons?")
+    ):
+        return "buckling"
+    return ""
+
+
+_STUDY_GOALS = {  # study type: (goal, what the study finds, questions)
+    "static_stress": (
+        "find out whether it is strong enough (Static Stress)",
+        "safety factor, stress and displacement with where they are",
+        ["material", "fixed_where", "load", "safety"],
+    ),
+    "modal": (
+        "find out at which frequencies it vibrates (Modal Frequencies)",
+        "the frequencies (Hz): keep a motor's speed away from them",
+        ["material", "fixed_where"],
+    ),
+    "buckling": (
+        "find out how much load it carries before it suddenly gives way (Structural Buckling)",
+        "the load factors: how many times the load it carries; below 1 it buckles",
+        ["material", "fixed_where", "load"],
+    ),
+    "thermal": (
+        "find out how hot it gets (Thermal)",
+        "the temperatures, the heat flux and where the heat goes",
+        ["material", "heat"],
+    ),
+    "thermal_stress": (
+        "find out what the heat does to it (Thermal Stress)",
+        "the temperatures, and the stress and movement they cause",
+        ["material", "heat", "fixed_where", "safety"],
+    ),
+}
+
+
 def _route_strength(text, facts, target):
     solid = _target_or(facts, target, "solid")
     studies = (facts or {}).get("studies") or []
+    kind = study_type(text) or "static_stress"
+    goal, found, questions = _STUDY_GOALS[kind]
     steps = []
     notes = [
-        "Fission 180 has Static Stress studies (linear, small deformation): no modal, "
-        "thermal, buckling or drop tests."
+        "Fission 180's studies are linear and steady: small movements, a material that stays "
+        "elastic, temperatures that have settled. No drop tests, fatigue or flowing air."
     ]
     if studies:
         notes.append(
@@ -1455,18 +1539,35 @@ def _route_strength(text, facts, target):
             )
         )
     else:
-        steps.append(_step("create_study", "a Static Stress study of the design"))
+        name = goal[goal.rindex("(") + 1 : -1]
+        args = None if kind == "static_stress" else {"type": kind}
+        steps.append(_step("create_study", "a %s study of the design" % name, args))
+    held = _step("add_constraint", "fixed where it is held or bolted", {"kind": "fixed"})
+    pushed = _step("add_load", "the force or pressure, where and in which direction")
+    heated = _step(
+        "add_load",
+        "applied_temperature, heat_source, convection, radiation or internal_heat: what heats "
+        "it and, always, what cools it",
+    )
+    set_up = {
+        "static_stress": [held, pushed],
+        "buckling": [held, pushed],
+        "modal": [held],
+        "thermal": [heated],
+        "thermal_stress": [heated, held],
+    }[kind]
     steps += [
         _step(
             "set_study_material",
             "the material the part is made of (its stiffness and "
-            "yield strength set the safety factor)",
+            "yield strength set the safety factor)"
+            if kind == "static_stress"
+            else "the material the part is made of",
         ),
-        _step("add_constraint", "fixed where it is held or bolted", {"kind": "fixed"}),
-        _step("add_load", "the force or pressure, where and in which direction"),
+        *set_up,
         _step("precheck_study", "everything the solve needs, before the long part"),
         _step("solve_study", "mesh and solve (CalculiX); the window waits meanwhile"),
-        _step("study_results", "safety factor, stress and displacement with where they are"),
+        _step("study_results", found),
         _step(
             "study_probe",
             "the numbers at the places that matter (a hole's edge, a face)",
@@ -1489,10 +1590,10 @@ def _route_strength(text, facts, target):
             )
         )
     return {
-        "goal": "find out whether it is strong enough (Static Stress)",
+        "goal": goal,
         "workspace": "simulation",
         "steps": steps,
-        "questions": ["material", "fixed_where", "load", "safety"],
+        "questions": list(questions),
         "avoid": [AVOID_SWITCH],
         "notes": notes,
         "size": {"faces": (solid or {}).get("faces") or 0},
@@ -2297,15 +2398,11 @@ def _route_inspect(text, facts, target):
 
 
 UNAVAILABLE = (
-    (("photoreal*", "realistic render*", "ray trac*", "render workspace"),
-     "Fission 180 has no photorealistic RENDER workspace: render gives a shaded picture of the "
-     "view."),
     (("generative design", "topology optimi*"), "Fission 180 has no generative design or "
      "topology optimisation: a Static Stress study shows where material is needed."),
-    (("thermal", "heat transfer", "temperature", "modal", "natural frequenc*", "vibration*",
-      "buckling", "drop test", "impact", "fatigue", "nonlinear", "cfd", "airflow", "fluid*"),
-     "Fission 180's SIMULATION has Static Stress only (no thermal, modal, buckling, drop, "
-     "fatigue or flow studies)."),
+    (("drop test", "impact", "fatigue", "nonlinear", "cfd", "airflow", "fluid*"),
+     "Fission 180's SIMULATION has no drop, impact, fatigue, nonlinear or flow studies (it has "
+     "Static Stress, Modal Frequencies, Structural Buckling, Thermal and Thermal Stress)."),
     (("lathe", "turning", "turned on a lathe"), "MANUFACTURE mills only (no turning): a round "
      "part can still be milled or its drawing made for a lathe."),
     (("electronics (?:workspace|design)", "schematic", "(?:pcb|circuit board)s? (?:layouts?|design|traces?|routing)",
@@ -2316,15 +2413,6 @@ UNAVAILABLE = (
     ((".f3d", "f3d file", "fusion file"), "Fusion's .f3d files cannot be opened (a closed "
      "format): export STEP from Fusion and import_file it."),
 )  # fmt: skip
-
-
-# a question about temperature without the word: "will the heat sink stay under 70 degrees with a
-# 10 W chip" (only "a heat sink 60 x 40" is a shape to model)
-_HEAT = re.compile(r"(?<![a-z])(?:heat ?sinks?|cool\w*|heats?|hot|chip|overheat\w*)(?![a-z])")
-_HEAT_ASKED = re.compile(
-    r"(?<![a-z0-9])(?:\d+(?:\.\d+)? ?(?:w|watts?|degrees?|°c?|celsius|c)|too hot|how hot|overheat\w*|"
-    r"cool enough)(?![a-z])"
-)
 
 
 # (goal id, the words that mean it, the route). Order: the order a job's parts are done in.
@@ -2552,6 +2640,8 @@ def _detect(text, facts, target):
         "animation",
     ):
         add("strength", "load / stress words")
+    elif study_type(text):
+        add("strength", "words of a %s study" % study_type(text).replace("_", " "))
     if has(
         made_by,
         "cnc",
@@ -2748,6 +2838,129 @@ def _detect(text, facts, target):
     return found
 
 
+# -- what the newer tools do, beside the part itself ----------------------------------------------
+_BY_CODE = re.compile(
+    r"(?<![a-z])(?:by|as|in|with|from|through|using) (?:a |an |some |its )?(?!qr|bar|colou?r|zip|g )(?:\w+ )?"
+    r"(?:code|program|script|formulas?|equation)(?![a-z])|(?<![a-z])(?:parametric|openscad) (?:code|script)"
+)
+_MANY = r"(?:two|three|four|five|six|seven|eight|nine|ten|several|\d+)"
+_VARIANTS = re.compile(
+    r"(?<![a-z])(?:configurations?|variants?|"
+    r"(?:in|as) " + _MANY + r" (?:\w+ )?(?:sizes|lengths|widths|heights|diameters|thicknesses|colou?rs)|"
+    + _MANY + r" (?:\w+ )?versions|small medium and large|s m (?:and )?l|"
+    r"with (?:\d+ ?,? ){2,}(?:and |or )\d+ (?!mm|cm|x\b|in\b|deg)[a-z]+s)(?![a-z])"
+)
+_LATTICE = ("lattice*", "gyroid*", "schwarz", "honeycomb (?:inside|infill|core)", "octet", "infill")
+_PHOTO = re.compile(
+    r"(?<![a-z])(?:photoreal\w*|realistic render\w*|ray trac\w*|render workspace|rendering of|"
+    r"render(?:ed)? (?:picture|image|photo)|(?:picture|image) (?:like|as) a photo|product (?:photo|picture|shot)|"
+    r"(?:nice|good|beautiful|pretty|real) (?:photo|picture|image|render\w*)|(?:photo|picture|image) of it)(?![a-z])"
+)
+# a study, a drawing and a STEP need the solid part, so the lattice comes after them
+_IN_TURN = ("coded", "variants", "cnc", "strength", "drawing", "files", "animation", "lattice", "print", "picture")
+
+
+def _beside(found, text, facts):
+    """The goals of `found` with those a request names beside its part: made by a program, in several
+    sizes, filled with a lattice, a photo of it, no buckling. (Planned as if nobody had said it: "a drone arm with a
+    gyroid inside, in three lengths" came out as a sketch, an extrude and a drawing, 2026-12-23.)"""
+    names = [g[0] for g in found]
+    more = []
+    if _BY_CODE.search(text) and "fix" not in names:
+        more.append(("coded", "words for a part by a program"))
+    if _VARIANTS.search(text):
+        more.append(("variants", "words for variants of one design"))
+    if has(text, *_LATTICE):
+        more.append(("lattice", "lattice words"))
+        if "print" not in names and has(text, "3mf", "printer", "3d print*"):
+            more.append(("print", "3D printing words"))
+    if _PHOTO.search(text) and not _FROM_SOURCE.search(text):
+        more.append(("picture", "words for a photo-like picture"))
+    if study_type(text) == "buckling" and "strength" not in names:
+        more.append(("strength", "it must not buckle"))
+    if not more:
+        return found
+    if ("coded", "words for a part by a program") in more:
+        found = [g for g in found if g[0] != "new_part"]  # (the program is the part)
+    rank = {goal: i + 1 for i, goal in enumerate(_IN_TURN)}
+    return sorted(found + more, key=lambda g: rank.get(g[0], 0))
+
+
+def _route_coded(text, facts, target):
+    part = not _HAS_A_PART(facts) and not has(text, "enclosure", "box", "case", "housing", "cover", "lid")
+    steps = _new_design_step(facts) if part else []
+    steps += [
+        _step("get_help", "the program's language, once, before the first program", {"topic": "code"}),
+        _step("code_part", "the program; param(...) for each value that changes later" + (
+            "" if part else "; operation cut or join puts it into the part"), None if part else {"operation": "cut"}),
+        _step("check_design", "valid solids, no failed step"),
+    ]
+    return {
+        "goal": "a part made by a short program" if part else "the pattern made by a short program",
+        "workspace": "design",
+        "steps": steps,
+        "questions": [],
+        "avoid": ["A program for the whole of an ordinary part: sketches are easier to change. Code is for rules: "
+                  "rows, rings, formulas."],
+        "notes": ["Another number for a program's param: code_part with step and values (no new program)."],
+    }
+
+
+def _HAS_A_PART(facts):
+    return bool((facts or {}).get("solids"))
+
+
+def _route_variants(text, facts, target):
+    return {
+        "goal": "variants of one design (configurations)",
+        "workspace": "design",
+        "steps": [
+            _step("edit_configurations", "the table in one call: the design as it is becomes the first variant, called "
+                  "name; columns are what differs (a parameter, a step's size, suppress...)",
+                  {"action": "create", "columns": [{"kind": "parameter", "target": "length"}]}),
+            _step("edit_configurations", "each other variant with its values (several in one run_steps)",
+                  {"action": "add"}),
+            _step("export_configurations", "a file of every variant in one call", when="when files are wanted"),
+        ],
+        "questions": [],
+        "avoid": ["A design for each size: one design with a table changes in one place."],
+        "notes": ["Check each variant once: edit_configurations activate, then what its answer says."],
+    }
+
+
+def _route_lattice(text, facts, target):
+    return {
+        "goal": "a lattice inside the part (Volumetric Lattice)",
+        "workspace": "design",
+        "steps": [
+            _step("lattice", "after every fillet and hole; solidity in percent or thickness, a skin of 0.8 to 1.6 mm"
+                  + (", open_faces to look into it" if has(text, "look into", "see (?:into|inside)*", "open") else "")),
+        ],
+        "questions": [],
+        "avoid": ["convert_mesh of a lattice: thousands of faces."],
+        "notes": [
+            "The lattice comes last: it makes a mesh body, and a study, a drawing and a STEP file need the solid "
+            "part. Do those first, or suppress_step the lattice for them. In a design with configurations: a "
+            "column of kind suppress for the lattice and one variant without it, for the drawing and the STEP.",
+            "A study is of the solid part: with the lattice it is lighter and less stiff.",
+        ],
+    }
+
+
+def _route_picture(text, facts, target):
+    return {
+        "goal": "a picture like a photo (RENDER workspace)",
+        "workspace": "render",
+        "steps": [
+            _step("appearance", "what each body is made of to the eye", when="when the material's own look is not enough"),
+            _step("scene_settings", "light, background, floor", when="when the studio light is not what is wanted"),
+            _step("render_picture", "the picture file; draft first, to see whether the view is right", {"quality": "draft"}),
+        ],
+        "questions": [],
+        "avoid": [],
+    }
+
+
 def _handed_over(found, text, facts):
     """The goals of a request for papers and files: no goal that would build something."""
     if not _hands_over(text, facts):
@@ -2785,6 +2998,10 @@ _ROUTES = {
     "files": _route_files,
     "animation": _route_animation,
     "inspect": _route_inspect,
+    "coded": _route_coded,
+    "variants": _route_variants,
+    "lattice": _route_lattice,
+    "picture": _route_picture,
 }
 ORDER = tuple(_ROUTES)
 GOAL_IDS = ORDER + ("single",)
@@ -2859,7 +3076,7 @@ def plan(request, facts=None, target=None, tools=None):
     """The approach for a request (module docstring). Never raises for odd input."""
     facts = dict(facts or {}, inches=in_inches(request))
     text = normalise(request)
-    goals = _handed_over(_detect(text, facts, target), text, facts)
+    goals = _beside(_handed_over(_detect(text, facts, target), text, facts), text, facts)
     parts = []
     notes = []
     for goal, _why in goals:
@@ -2888,8 +3105,6 @@ def plan(request, facts=None, target=None, tools=None):
     if wish or any(p["id"] in _BUILDS + ("single",) for p in parts):
         notes += everyday.know(text, wish)
     not_here = [sentence for words, sentence in UNAVAILABLE if has(text, *words)]
-    if not not_here and _HEAT.search(text) and _HEAT_ASKED.search(text):
-        not_here.append(next(s for words, s in UNAVAILABLE if "thermal" in words))
     notes += not_here
     # the route: every part's steps in order, a tool repeated only where a part needs it again
     route, seen = [], set()
@@ -3002,7 +3217,7 @@ def plan(request, facts=None, target=None, tools=None):
 _NEEDS_A_DESIGN = ("fix", "mesh_to_solid", "editable", "edit", "single", "print", "cnc", "drawing",
                    "animation", "inspect", "strength")  # fmt: skip
 NOT_OPEN = "No design is open: open_design (or import_file) first, if this is about a file."
-_BUILDS = ("new_part", "outline", "plastic", "sheet", "assembly", "edit", "wish")
+_BUILDS = ("new_part", "coded", "outline", "plastic", "sheet", "assembly", "edit", "wish")
 TOGETHER = (
     "Send the steps you already know together: run_steps takes several tool calls in one call "
     "(one answer, one Undo; it says which step failed)."

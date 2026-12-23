@@ -203,6 +203,11 @@ class TurntablePanel(render_panels.RenderPanel):
         self._end_measuring()
         return super().reject()
 
+    def cleanup(self):
+        self.clock.stop()
+        self._end_measuring()
+        super().cleanup()
+
 
 class TurntableWindow(render_panels.PictureWindow):
     """The design turning, a little smaller than it was made."""

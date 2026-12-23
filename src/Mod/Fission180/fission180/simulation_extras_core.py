@@ -135,6 +135,88 @@ def average_terms(nodes, points, weights, at):
     return [terms(r) for r in moves], [terms(r) for r in turns]
 
 
+MANY_TIED = 150  # nodes: an equation over more of them is written as small sums (small_sums)
+GROUP = 12  # nodes of one such sum
+BRANCH = 8  # sums added up at a time
+
+
+def small_sums(nodes, points, rows, blocked, first, tails=None):
+    """The equations `rows` (term lists over many `nodes`, each: sum = 0, or sum + tails[r] = 0) as
+    many short ones that say exactly the same: each small group of neighbouring nodes has its share
+    of every sum in extra nodes, and the shares are added up in a tree. One equation over 1000 nodes
+    ties each to each other, and CalculiX's solver took minutes to put such a matrix in order (a
+    20 mm ring at 4 mm elements: 16 s, so 1 s, with the same result to the last digit).
+
+    Returns (extra nodes [(number from `first` on, place)], [equations as term lists], {(node, dof)
+    worked out}), or None when a group has nothing free to solve its sums for."""
+    import numpy as np
+
+    count = len(rows)
+    index = {n: i for i, n in enumerate(nodes)}
+    table = np.zeros((count, len(nodes), 3))
+    for r, terms in enumerate(rows):
+        for node, dof, coef in terms:
+            table[r, index[node], dof - 1] += coef
+    top = np.abs(table).max(axis=(1, 2))
+    table /= top[:, None, None]
+    places = np.asarray(points, dtype=float)
+    groups, left = [], [np.arange(len(nodes))]
+    while left:
+        part = left.pop()
+        if len(part) <= GROUP:
+            groups.append(part)
+            continue
+        spread = np.ptp(places[part], axis=0)
+        part = part[np.argsort(places[part][:, int(spread.argmax())], kind="stable")]
+        left += [part[len(part) // 2 :], part[: len(part) // 2]]
+    extra, out, used = [], [], set()
+
+    def shares(place):
+        """`count` movements of extra nodes, one per equation."""
+        number = first + len(extra)
+        extra.extend((number + k, tuple(place)) for k in range((count + 2) // 3))
+        return [(number + r // 3, r % 3 + 1) for r in range(count)]
+
+    level = []
+    for part in groups:
+        keys = [(nodes[i], d + 1) for i in part for d in range(3)]
+        free = np.array([key not in blocked for key in keys])
+        mine = shares(places[part].mean(axis=0))
+        a = np.hstack([table[:, part, :].reshape(count, -1), -np.eye(count)])
+        scale = np.abs(a[:, : len(keys)]).max()
+        keys += mine
+        todo, pivots = list(range(count)), []
+        while todo:
+            size = np.abs(a[todo][:, : len(free)]) * free
+            r, pivot = np.unravel_index(int(size.argmax()), size.shape)
+            if size[r, pivot] <= 1e-6 * scale:
+                return None
+            r = todo.pop(int(r))
+            a[r] /= a[r, pivot]
+            for other in range(count):
+                if other != r:
+                    a[other] -= a[other, pivot] * a[r]
+            pivots.append((r, int(pivot)))
+        for r, pivot in pivots:
+            others = [c for c in np.flatnonzero(np.abs(a[r]) > 1e-14) if c != pivot]
+            out.append([keys[pivot] + (1.0,)] + [keys[c] + (float(a[r, c]),) for c in others])
+            used.add(keys[pivot])
+        level.append(mine)
+    while len(level) > BRANCH:
+        above = []
+        for start in range(0, len(level), BRANCH):
+            some = level[start : start + BRANCH]
+            whole = shares(places.mean(axis=0))
+            for r in range(count):
+                out.append([s[r] + (1.0,) for s in some] + [whole[r] + (-1.0,)])
+            above.append(whole)
+        level = above
+    for r in range(count):
+        tail = [(n, d, c / float(top[r])) for n, d, c in (tails[r] if tails else ())]
+        out.append([s[r] + (1.0,) for s in level] + tail)
+    return extra, out, used
+
+
 def held_as_a_whole(nodes, points, weights, at, moves, turns, blocked=()):
     """([equations as term lists], {(node, dof) worked out}): the patch of nodes, taken as a
     whole and carried to the place `at`, does not move along `moves` nor turn about `turns`
@@ -177,6 +259,44 @@ def held_as_a_whole(nodes, points, weights, at, moves, turns, blocked=()):
         ]
         out.append(terms)
     return out, {keys[c] for c in used}
+
+
+def solve_equations(rows, blocked, first_choice):
+    """[terms] of the equations `rows` [(label, terms)] solved for one movement each that is in
+    no other of them (as held_as_a_whole): a free one of a node in `first_choice` (the mesh's),
+    another node's only where a constraint holds all of those. An equation left without anything
+    free says nothing and is dropped."""
+    import numpy as np
+
+    keys = sorted({(n, d) for _label, terms in rows for n, d, _c in terms})
+    column = {key: c for c, key in enumerate(keys)}
+    a = np.zeros((len(rows), len(keys)))
+    for r, (_label, terms) in enumerate(rows):
+        for node, dof, coef in terms:
+            a[r, column[(node, dof)]] += coef
+    free = np.array([key not in blocked and key[0] in first_choice for key in keys])
+    rest = np.array([key not in blocked and key[0] not in first_choice for key in keys])
+    used = {}
+    for r in range(len(rows)):
+        for choice in (free, rest):
+            size = np.abs(a[r]) * choice
+            pivot = int(size.argmax())
+            if size[pivot] > 1e-9:
+                break
+        else:
+            continue
+        a[r] /= a[r, pivot]
+        for other in range(len(rows)):
+            if other != r:
+                a[other] -= a[other, pivot] * a[r]
+        used[r] = pivot
+    out = []
+    for r, pivot in used.items():
+        others = np.flatnonzero(np.abs(a[r]) > 1e-12)
+        out.append(
+            [keys[pivot] + (1.0,)] + [keys[c] + (float(a[r, c]),) for c in others if c != pivot]
+        )
+    return out
 
 
 def combine(parts):

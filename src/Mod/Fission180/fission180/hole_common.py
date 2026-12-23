@@ -92,6 +92,7 @@ class SelectionField:
         # (wave 7, shell) "&" of a name stays, a long list of names is shortened: taskui
         from . import taskui
 
+        self.button.prompt = self.empty
         taskui.set_names(self.button, text or self.empty)
 
 

@@ -3209,6 +3209,11 @@ class BodyCopyFeature:
             # The pattern step was deleted: the copy keeps its shape (pattern_ui removes such
             # orphans right after a delete, as Fusion deletes the copies with the pattern).
             return
+        from . import made_bodies
+
+        if made_bodies.off_of(obj):
+            obj.Shape = Part.Shape()  # (the pattern is suppressed: it has no copies)
+            return
         count, copy = _computed_copy(definition, obj.Index)
         if obj.Index >= count:
             return  # about to be removed by the pattern (fewer copies now)

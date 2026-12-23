@@ -107,6 +107,8 @@ def meant(study, case=None):
         if item.Suppressed:
             continue
         data = simulation.item_data(item)
+        if core.kind_info("load", data["kind"]).get("family") == "thermal":
+            continue  # (heat: simulation_studies_core.heat_balance)
         if data["kind"] in ("linear_global", "angular_global"):
             rows.append(_global_load(study, item, data["kind"], shapes))
             continue

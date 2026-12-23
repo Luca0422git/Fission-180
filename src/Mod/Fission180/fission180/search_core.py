@@ -237,6 +237,7 @@ WHY = {
     "Fission180_JointOrigin": "Needs a body or component in the design to put it on.",
     "Fission180_ConfigurationTable": CONFIGURED,
     "Fission180_ExportConfigurations": CONFIGURED,
+    "Fission180_CreateForm": "A form is open already: FINISH FORM first, or Cancel Form.",
     "Fission180_FindInBrowser": SELECTION,
     "Fission180_FindInWindow": SELECTION,
     "Fission180_CompareReference": REBUILD_ONLY,
@@ -282,7 +283,7 @@ def why_greyed(name, note="", facts=None):
     """Why the command `name` cannot run now, in plain words for the search's greyed row.
     `note`: its menu entry's note (the ribbon's tooltip line); `facts`: what the window shows
     {"design": a design is open, "sketch": a sketch is open, "results": a study's results
-    show}."""
+    show, "study": the type of the active simulation study}."""
     facts = facts or {}
     if not facts.get("design", True):
         return NO_DESIGN
@@ -290,6 +291,12 @@ def why_greyed(name, note="", facts=None):
         return SKETCH_ONLY
     if name.startswith("Fission180_SimResults") and not facts.get("results"):
         return RESULTS_ONLY
+    if name.startswith("Fission180_Sim") and facts.get("study"):
+        from . import simulation_studies_core
+
+        said = simulation_studies_core.refuses(facts["study"], name)
+        if said:
+            return said
     never = why_never(name)
     if never:
         return never

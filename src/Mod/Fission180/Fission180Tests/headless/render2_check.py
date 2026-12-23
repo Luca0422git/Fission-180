@@ -17,6 +17,7 @@ with the real renderer and without a window, as render_check.py does the first:
   turntable the picture after a quarter turn is the picture of a design really turned, its light, lamps
             and camera still; as many pictures as asked, in a folder or a video another reader reads;
             the design stays in sight; the time said before is about the time it takes; Stop leaves nothing
+  cut       a Section Analysis cuts the picture in the 3D view; .jpg is a JPEG, .tif is refused
   relief    a knurl's flanks stand at 45 degrees (the cosine law under a lamp straight above) and its
             grooves 1.41 mm apart; twice the Scale: twice as far apart, the same slopes; brushed metal
             stretches a lamp's reflection across its strokes; the switch off: flat
@@ -783,6 +784,59 @@ def _glare(doc):
     return tuple(float(np.sqrt((light * axis**2).sum() / whole)) for axis in (x, y))
 
 
+# -- cut, files -----------------------------------------------------------------------------------------
+def cut():
+    """A Section Analysis goes through the picture in the 3D view as well, and its going back; a picture
+    named .jpg is a JPEG, other kinds are refused before the work."""
+    import numpy as np
+
+    from fission180 import render, render_live
+
+    doc = design()
+    block(doc, (20, 20, 20), color=(0.8, 0.1, 0.1))
+    size = (160, 160)
+    camera = render.core.Camera("orthographic", (10, -60, 10), (0, 1, 0), (0, 0, 1), 40.0)
+    scene = dict(render.scene_settings(doc), ground=False)
+    real, now = render.shown_cuts, [[]]
+    render.shown_cuts = lambda _doc: list(now[0])  # (the analysis itself needs the window: render_canvas)
+    try:
+        live = render_live.Live(doc)
+        live.show(camera, size, scene)
+        wide = {}
+        for what, cuts in (("whole", []), ("cut", [((5, 0, 0), (1, 0, 0), None, App.Placement(V(5, 0, 0), App.Rotation(V(0, 0, 1), V(1, 0, 0))))]), ("whole again", [])):
+            now[0] = cuts
+            live.design_changed()
+            _until(live, lambda: not live.stale and live.paths > 0)
+            wide[what] = float((live.light[80, :, 3] > 0.5).sum()) * 40.0 / 160
+        live.close()
+    finally:
+        render.shown_cuts = real
+    say(abs(wide["whole"] - 20) < 0.5 and abs(wide["cut"] - 5) < 0.5 and abs(wide["whole again"] - 20) < 0.5,
+        "a section cuts the picture in the 3D view", wide)
+    folder = first.tempfile.mkdtemp(prefix="fission180-kinds-")
+    options = {"width": 160, "height": 160, "quality": "draft", "camera": camera, "scene": scene}
+    made = {}
+    for name in ("a.png", "a.jpg", "b.v1.2"):
+        job = render.Job(doc, dict(options, path=os.path.join(folder, name)))
+        job.wait(60)
+        made[name] = job.path
+    with open(made["a.jpg"], "rb") as handle:
+        head = handle.read(3)
+    apart = np.abs(first.read(made["a.jpg"])[..., :3].astype(int) - first.read(made["a.png"])[..., :3].astype(int))
+    say(head == b"\xff\xd8\xff" and float(apart.mean()) < 1.5, ".jpg is a JPEG with the same picture", "%.2f apart" % apart.mean())
+    say(sorted(os.listdir(folder)) == ["a.jpg", "a.png", "b.v1.2.png"], "their names", os.listdir(folder))
+    for more, words in (({"path": os.path.join(folder, "a.tif")}, "PNG or JPEG"), ({"path": os.path.join(folder, "c.jpg"), "transparent": True}, "transparent")):
+        try:
+            render.Job(doc, dict(options, **more))
+            said = "nothing"
+        except render.RenderError as exc:
+            said = str(exc)
+        say(words in said, "refused before the work", said)
+    say(not render._LIVE and len(os.listdir(folder)) == 3, "and nothing begun")
+    App.closeDocument(doc.Name)
+    __import__("shutil").rmtree(folder, ignore_errors=True)
+
+
 def first_file(pixels, name):
     """A picture kept to be looked at (FISSION180_RENDER_OUT)."""
     from fission180 import render_images as images
@@ -792,7 +846,7 @@ def first_file(pixels, name):
             handle.write(images.png_bytes(pixels))
 
 
-CHECKS = (live, relief, lamps, around, focus, turntable)
+CHECKS = (live, relief, lamps, around, focus, turntable, cut)
 
 
 def main(names=None):

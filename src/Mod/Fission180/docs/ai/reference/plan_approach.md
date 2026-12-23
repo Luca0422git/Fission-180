@@ -117,7 +117,7 @@ Next: create_study.
 {"id":"safety","question":"What safety factor is enough?","default":"2"}],
 "cost":{"about":"about 9 s","slow_steps":[{"tool":"solve_study","seconds":6.8,"about":"about 7 s"}]},
 "avoid":["Every tool works from any workspace: do not switch workspaces to use a tool (show_workspace only shows the person where you work)."],
-"notes":["Fission 180 has Static Stress studies (linear, small deformation): no modal, thermal, buckling or drop tests."],
+"notes":["Fission 180's studies are linear and steady: small movements, a material that stays elastic, temperatures that have settled. No drop tests, fatigue or flowing air."],
 "next":{"tool":"create_study","args":{}},
 "design":{"open":true,"name":"Example","units":"mm","workspace":null,"meshes":[],"solids":[{"id":"Body","label":"Body1","faces":6,"steps":1,"base":"features","sheet_metal":false,"thin":false}]}}
 ```

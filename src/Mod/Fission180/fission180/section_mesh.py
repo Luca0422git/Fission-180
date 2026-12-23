@@ -145,6 +145,30 @@ def outlines(points, facets):
 
 def cap_faces(loops, place):
     """Flat faces inside the outlines (a hollow's outline is a hole)."""
+    faces = _nested_faces(loops, place)
+    return _found_faces(loops, place) if faces is None else faces
+
+
+def _nested_faces(loops, place):
+    """The cut faces made region by region, each with its holes (a cut through a lattice has hundreds:
+    FreeCAD's face maker, which finds by itself what lies in what, took a minute for 326); None when a
+    region does not come to its area that way."""
+    from . import mesh, mesh_core
+
+    loops = [xy for xy in ([(float(x), float(y)) for x, y in loop] for loop in loops)
+             if abs(mesh_core.signed_area_2d(xy)) > 1e-9]
+    faces = []
+    for outer, holes in mesh_core.nest_loops_2d(loops):
+        face = mesh._region_face([loops[k] for k in (outer, *holes)])
+        if face is None:
+            return None
+        face.transformShape(place.toMatrix(), False)
+        faces.append(face)
+    return faces
+
+
+def _found_faces(loops, place):
+    """The same by FreeCAD's face maker."""
     import Part
 
     wires = []

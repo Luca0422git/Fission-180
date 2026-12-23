@@ -18,7 +18,7 @@ The data of the page (rows, checks) is neon_prefs_core.py.
 from PySide import QtCore, QtGui, QtWidgets
 
 from . import log, neon_palette, neon_prefs_core as core, neon_settings, theme, warn
-from . import layout_items
+from . import layout_items, screens
 
 _pages = []  # the live pages (theme_changed() brings them up to date)
 _SNAPSHOT_KEYS = tuple(k for k in neon_settings.DEFAULTS if k != "RimLight")
@@ -1123,7 +1123,8 @@ class NeonPage(QtWidgets.QWidget):
         window = self.window()
         if not theme.is_neon() or window is None or window is self:
             return
-        screen = window.screen().availableGeometry() if window.screen() else None
+        screen = screens.of(window)
+        screen = screen.availableGeometry() if screen is not None else None
         want = QtCore.QSize(940, 760)
         if screen is not None:
             want = want.boundedTo(screen.size() - QtCore.QSize(40, 60))

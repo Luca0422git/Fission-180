@@ -49,6 +49,7 @@ KINDS = {
     "torus": ("Torus", "torus"),
     "coil": ("Coil", "coil"),
     "pipe": ("Pipe", "pipe"),
+    "code": ("Code", "code"),
     "gear": ("Gear", "gear"),
     "hardware": ("Hardware", "hardware"),  # INSERT > Hardware... (hardware.py)
     "primitive": ("Primitive", "box"),
@@ -98,6 +99,7 @@ KINDS = {
     "mesh_create_group": ("Create Face Group", "mesh_create_group"),
     "mesh_combine_groups": ("Combine Face Groups", "mesh_combine_groups"),
     "tessellate": ("Tessellate", "mesh_tessellate"),
+    "lattice": ("Volumetric Lattice", "lattice"),
     "insert_step": ("Insert STEP", "insert_step"),
     "base": ("Base Feature", "base_feature"),
     "form": ("Form", "form_create"),
@@ -180,6 +182,7 @@ KIND_BY_TYPEID = {
 
 # Fission 180's own Python features report "Fission180::<Fission180Type>".
 KIND_BY_FISSION180_TYPE = {
+    "Code": "code",
     "PressPull": "presspull",
     "FilletSets": "fillet",
     "ChamferSets": "chamfer",
@@ -215,6 +218,7 @@ KIND_BY_FISSION180_TYPE = {
     "MeshCreateFaceGroup": "mesh_create_group",
     "MeshCombineFaceGroups": "mesh_combine_groups",
     "Tessellate": "tessellate",
+    "Lattice": "lattice",
     "InsertSTEP": "insert_step",
     "Joint": "joint",
     "AsBuiltJoint": "as_built_joint",

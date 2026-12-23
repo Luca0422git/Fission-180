@@ -6,7 +6,7 @@ Fusion: RENDER > IN-CANVAS RENDER > In-canvas Render. Category: Render. Writes f
 
 ## What it does
 
-The photo-like picture in the window's 3D view itself, finer from second to second, as the person sees it: for trying light, colors and views together. action start (default) shows RENDER and begins (or goes on), pause, resume, stop, status, save (path: a PNG file of what shows). It starts again by itself after set_view, appearance, scene_settings or a change of the design. light_paths: wait until the picture has so many per pixel (48 is as fine as Draft, 160 Standard, 640 Final; start and save wait for 32 by default, 0: do not wait), at most timeout seconds. Answers the state, the light paths and a small copy of the picture. For a picture of a given size, or without a window: render_picture.
+The photo-like picture in the window's 3D view itself, finer from second to second, as the person sees it: for trying light, colors and views together. action start (default) shows RENDER and begins (or goes on), pause, resume, stop, status, save (path: a PNG or JPEG file of what shows). It starts again by itself after set_view, appearance, scene_settings or a change of the design. light_paths: wait until the picture has so many per pixel (48 is as fine as Draft, 160 Standard, 640 Final; start and save wait for 32 by default, 0: do not wait), at most timeout seconds. Answers the state, the light paths and a small copy of the picture. For a picture of a given size, or without a window: render_picture.
 
 ## Arguments
 
@@ -15,7 +15,7 @@ The photo-like picture in the window's 3D view itself, finer from second to seco
 | `action` | `start` \| `status` \| `pause` \| `resume` \| `save` \| `stop` |  | `"start"` |  | what to do |
 | `light_paths` | integer |  |  | >= 0, <= 640 | wait for this fineness |
 | `timeout` | integer |  | `120` | >= 1, <= 3600 | wait at most this many seconds |
-| `path` | string |  |  |  | save: the picture file to write (a full path, .png) |
+| `path` | string |  |  |  | save: the picture file to write (a full path, .png or .jpg) |
 | `overwrite` | boolean |  | `false` |  | replace a file that is already there (left out: such a file is refused, naming it; nobody is asked) |
 
 ## Answer

@@ -21,7 +21,7 @@ import shutil
 from . import ROOT, __version__, log, warn
 from . import notices_core as core
 from .compat import QtCore, QtGui, QtWidgets
-from . import layout_items
+from . import layout_items, screens
 
 ROOT_OF_MODULE = os.path.dirname(ROOT)  # src/Mod/Fission180 (installed: Mod/Fission180)
 PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180"
@@ -217,8 +217,7 @@ def _size_on(parent, width, height):
     included: on a phone's 686-pixel-high screen 700 put the Close button off the screen
     (2026-12-14; dialog_fit would only fix it once the window has the keyboard)."""
     try:
-        screen = parent.screen() if parent is not None else QtGui.QGuiApplication.primaryScreen()
-        area = screen.availableGeometry()
+        area = screens.of(parent).availableGeometry()
         return max(320, min(width, area.width() - 40)), max(240, min(height, area.height() - 40))
     except Exception:
         return width, height

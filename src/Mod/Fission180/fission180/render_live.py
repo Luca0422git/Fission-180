@@ -35,6 +35,12 @@ READ_TURN = 0.03  # seconds of reading bodies in one turn
 MODEL, SCENE, PICTURE = "model.xml", "scene.xml", "picture.exr"
 
 
+def marks(doc):
+    """What the design's picture depends on besides view and light: another list, another picture."""
+    shown = render.visible(doc) + render.shown_decals(doc)
+    return [(body.Name, fingerprint(body)) for body in shown] + [("", repr(cut)) for cut in render.shown_cuts(doc)]
+
+
 def fingerprint(body):
     """What the picture of a body depends on: another one, and it is read again."""
     from . import decal
@@ -99,16 +105,17 @@ class Live:
     "done" or "failed" (then `message` says why)."""
 
     preview = True  # (not one of the pictures a person waits for)
+    path = None
 
     def __init__(self, doc, limit=core.LIVE_PATHS, denoise=True):
         reason = render.problem()
         if reason is not None:
             raise core.RenderError(reason)
-        self.doc_name = doc.Name
+        self.doc_name, self.made_of = doc.Name, doc
         self.program = render.program()
         render._runnable(self.program)
         self.limit, self.denoise = int(limit), bool(denoise)
-        self.folder = tempfile.mkdtemp(prefix="fission180-live-")
+        self.folder = tempfile.mkdtemp(prefix=render.TEMPORARY + "live-")
         self.state, self.message = "reading", ""
         self.pixels = self.light = None  # the picture: screen colors; the mean light
         self.small = True  # it is the first, rough one
@@ -123,6 +130,7 @@ class Live:
         self._waiting = None  # bodies still to be read
         self._parts = {}  # name -> (fingerprint, tolerance, part)
         self._order = []
+        self._cuts, self._marks = [], None
         self._written = None  # the core.Scene that stands in MODEL
         self._fresh = True  # the view's picture has not begun
         self._total = None  # the sum of light x paths
@@ -147,7 +155,12 @@ class Live:
 
     def design_changed(self):
         """Something of the design changed: what of it the picture shows is read again. (The
-        picture that shows stays until there is a new one.)"""
+        picture that shows stays until there is a new one.) Nothing it shows changed: it goes on."""
+        if self.finished:
+            return
+        if not self._stale and self._waiting is None and self.state != "failed":
+            if App.listDocuments().get(self.doc_name) is self.made_of and marks(self.made_of) == self._marks:
+                return
         self._stale, self._waiting = True, None
         self._stop_work()
 
@@ -295,10 +308,10 @@ class Live:
 
     def _read(self):
         """The bodies that changed, for a moment; the rest at the next turn."""
-        if self.doc_name not in App.listDocuments():
+        doc = self.made_of
+        if App.listDocuments().get(self.doc_name) is not doc:
             self.close()
             return False
-        doc = App.getDocument(self.doc_name)
         if self._stale:
             shown = render.visible(doc)
             box = render.box_of(shown)
@@ -308,10 +321,12 @@ class Live:
             self._box = box
             tolerance = self._tolerance(core.Scene(*box))
             self._waiting, self._changed = [], False
+            self._cuts, self._marks = render.shown_cuts(doc), marks(doc)
+            cut = repr(self._cuts)
             order = []
             for body in shown + render.shown_decals(doc):
                 order.append(body.Name)
-                mark, had = fingerprint(body), self._parts.get(body.Name)
+                mark, had = fingerprint(body) + cut, self._parts.get(body.Name)
                 if had is None or had[0] != mark or not 0.1 * tolerance <= had[1] <= 2.5 * tolerance:
                     self._waiting.append((body, mark, tolerance))
             if order != self._order or self._waiting:
@@ -328,7 +343,7 @@ class Live:
 
             if bodies.alive(body):
                 kind = render.Decal_ if decal.is_decal(body) else render.Part_
-                self._parts[body.Name] = (mark, tolerance, kind(body, tolerance))
+                self._parts[body.Name] = (mark, tolerance, kind(body, tolerance, self._cuts))
                 self.reads += 1
         if not self._waiting:
             self._waiting = None

@@ -224,6 +224,7 @@ def b_settings_kept():
 
 
 def b_on_screen():
+    from fission180 import screens
     from fission180 import home_notices_ui, marking_menu
 
     main = Gui.getMainWindow()
@@ -246,7 +247,7 @@ def b_on_screen():
     fm().back_pressed()
     h.check("B ... Android's Back closes it", shown and marking_menu.open_overlay() is None, shown)
     sheet = home_notices_ui.CheatSheet(main, "# Cheat sheet")
-    screen = main.screen().availableGeometry()
+    screen = screens.of(main).availableGeometry()
     h.check("B the cheat sheet is no taller or wider than the screen",
             sheet.height() <= screen.height() - 40 and sheet.width() <= screen.width() - 40,
             (sheet.size(), screen))

@@ -7,7 +7,7 @@ TIPS = {
         "summary": "Make a photo-like picture of the design and save it as a file.",
         "what": (
             "Works out how light falls on the bodies the 3D view shows, with their appearances, "
-            "and saves a PNG picture. It is made on this computer and takes from a few seconds "
+            "and saves a PNG or JPEG picture. It is made on this computer and takes from a few seconds "
             "to some minutes, by its size and quality."
         ),
         "steps": [

@@ -9,9 +9,9 @@ file is out of date.
 
 ## Headline
 
-**Fusion commands present: 697 / 715 (97.5%)**
+**Fusion commands present: 699 / 717 (97.5%)**
 
-In the areas Fission 180 builds (without the 18 entries left out on purpose, see the end): **696 / 697 (99.9%)**.
+In the areas Fission 180 builds (without the 18 entries left out on purpose, see the end): **698 / 699 (99.9%)**.
 
 What the number means:
 
@@ -47,10 +47,10 @@ What the number means:
 | **WORKSPACES** | all | **8** | **7** | **87.5%** |
 | | (top level) | 6 | 5 | 83.3% |
 | | Drawing | 2 | 2 | 100.0% |
-| **SOLID** | all | **135** | **131** | **97.0%** |
+| **SOLID** | all | **136** | **132** | **97.1%** |
 | | CREATE | 27 | 26 | 96.3% |
 | | FINISH BASE FEATURE | 1 | 1 | 100.0% |
-| | MODIFY | 21 | 21 | 100.0% |
+| | MODIFY | 22 | 22 | 100.0% |
 | | CONFIGURE | 2 | 2 | 100.0% |
 | | CONSTRUCT | 20 | 20 | 100.0% |
 | | INSPECT | 12 | 12 | 100.0% |
@@ -98,12 +98,12 @@ What the number means:
 | | TABLES | 6 | 6 | 100.0% |
 | | EXPORT | 4 | 4 | 100.0% |
 | | SHEET BAR | 3 | 3 | 100.0% |
-| **SIMULATION SETUP** | all | **25** | **25** | **100.0%** |
+| **SIMULATION SETUP** | all | **26** | **26** | **100.0%** |
 | | STUDY | 1 | 1 | 100.0% |
 | | SIMPLIFY | 2 | 2 | 100.0% |
 | | MATERIALS | 2 | 2 | 100.0% |
 | | CONSTRAINTS | 3 | 3 | 100.0% |
-| | LOADS | 6 | 6 | 100.0% |
+| | LOADS | 7 | 7 | 100.0% |
 | | CONTACTS | 3 | 3 | 100.0% |
 | | DISPLAY | 1 | 1 | 100.0% |
 | | SOLVE | 4 | 4 | 100.0% |
@@ -219,7 +219,7 @@ Each of these Fusion entries counts as present through the same Fission 180 entr
 Fission 180's own additions (beyond Fusion), entries Fusion has in a place the list does
 not cover, or a name the alias file should map. Greyed entries are left out.
 
-- `tab:solid`: Gear, Texture Map Controls, Export Configurations, User Coordinate System, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties, Insert Component, Insert STEP, Insert Catalogue Part...
+- `tab:solid`: Gear, Code, Texture Map Controls, Export Configurations, User Coordinate System, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties, Insert Component, Insert STEP, Insert Catalogue Part...
 - `tab:surface`: Merge, Export Configurations, User Coordinate System, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties, Insert Component, Insert STEP, Insert Catalogue Part...
 - `tab:mesh`: Scale Mesh, Delete Faces, User Coordinate System, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties
 - `tab:sheet_metal`: Lofted Flange, Join by Bend, Corner Closure, Export Configurations, User Coordinate System, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties, Insert Component, Insert STEP, Insert Catalogue Part...
@@ -228,7 +228,7 @@ not cover, or a name the alias file should map. Greyed entries are left out.
 - `tab:sketch`: Spun Profile, Isoparametric Curve, Fit Curves to Mesh Section, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties, Insert Component, Insert STEP, Insert Catalogue Part..., Toggle Construction
 - `tab:drawing`: Title Block Layout, Document Settings, Bend Note, Revision Marker, Revision Cloud, Bend Table, Revision Table, Print
 - `tab:mesh_direct`: Grow, Shrink, Invert, Expand To Face Group, Expand To Connected, Clear Selection, Finish Direct Editing
-- `tab:form`: Cylindrify, User Coordinate System, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties, Insert Component, Insert STEP, Insert Catalogue Part..., Cancel Form
+- `tab:form`: Wrap Mesh, Sculpt, Cylindrify, Clay Analysis, User Coordinate System, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties, Insert Component, Insert STEP, Insert Catalogue Part..., Cancel Form
 - `tab:flat_pattern`: Edit Flat Pattern, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties, Export STEP
 - `tab:sim_setup`: Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties
 - `tab:sim_results`: Legend Min/Max, Undeformed Model, Loads and Constraints

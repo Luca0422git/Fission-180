@@ -15,11 +15,11 @@ from fission180 import simulation_core as core  # noqa: E402
 
 
 class StudyTypes(unittest.TestCase):
-    def test_only_static_stress_is_available(self):
+    def test_the_study_types_it_solves(self):
         available = [k for k, _t, ok in core.STUDY_TYPES if ok]
-        self.assertEqual(available, ["static_stress"])
+        self.assertEqual(available, ["static_stress", "modal", "thermal", "thermal_stress", "buckling"])
         self.assertTrue(core.study_type_available("static_stress"))
-        self.assertFalse(core.study_type_available("modal"))
+        self.assertFalse(core.study_type_available("nonlinear_static"))
         self.assertEqual(core.study_type_title("static_stress"), "Static Stress")
 
 
@@ -658,7 +658,11 @@ class ProgramText(unittest.TestCase):
         # a solver already named, or no static step: left as it is
         named = "*STATIC, SOLVER=PASTIX\n"
         self.assertEqual(core.with_spooles(named), (named, False))
-        self.assertEqual(core.with_spooles("*FREQUENCY\n10\n"), ("*FREQUENCY\n10\n", False))
+        self.assertEqual(core.with_spooles("*NODE FILE\nU\n"), ("*NODE FILE\nU\n", False))
+        # (the steps of the other study types)
+        for card in ("*FREQUENCY", "*BUCKLE", "*HEAT TRANSFER"):
+            text, changed = core.with_spooles("%s\n10\n" % card)
+            self.assertEqual((text, changed), ("%s, SOLVER=SPOOLES\n10\n" % card, True))
 
     def test_a_stop_without_a_reason_is_tried_up_to_three_times(self):
         # (CI #94, #166, #182: on Windows the SPOOLES retry crashed too, exit 0xC0000005, and

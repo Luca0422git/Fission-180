@@ -109,7 +109,7 @@ def advice(info, triangles, label="The mesh body", rough=0.0):
             "and face_count %d first brings it to %s (or convert_mesh allow_slow: true)"
             % (triangles_for(15.0, "prismatic", rough), seconds_words(15.0))
         )
-    shells = int(info.get("shells") or 0)
+    shells = int(info.get("shells") or 0) - int(info.get("hollows") or 0)
     if shells > 1:
         text += "; it has %d separate shells (mesh_modify kind separate splits them)" % shells
     return text + "."

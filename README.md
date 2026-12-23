@@ -189,7 +189,10 @@ Fission 180's tools in your hands. Tested with a Meta Quest 3 through Virtual De
 only; SteamVR, Quest Link and Windows Mixed Reality are not tested yet, and on Linux it needs an
 X11 desktop (not Wayland). How to try it: [docs/fission180/vr-view.md](docs/fission180/vr-view.md).
 
-**Does not (yet):** sculpting, simulation other than Static Stress (no thermal, vibration
+**Sculpting:** SOLID > CREATE > Create Form: push and pull a shape like clay, then Finish Form makes an ordinary
+solid of it. First steps: [docs/fission180/sculpting.md](docs/fission180/sculpting.md).
+
+**Does not (yet):** simulation other than Static Stress (no thermal, vibration
 modes, buckling, nonlinear, event or shape optimization studies), rendering and animation, CAM,
 electronics, cloud collaboration, macOS, other languages than English, Fusion's `.f3d` files
 (export STEP from Fusion instead), and some options inside tools that exist (shown greyed out,

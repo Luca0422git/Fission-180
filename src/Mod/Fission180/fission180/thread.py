@@ -1151,6 +1151,9 @@ class ThreadFeature:
         text = json.dumps(record, sort_keys=True)
         if obj.Computed != text:
             obj.Computed = text
+        from .plastic_snap import _note
+
+        _note(obj, through_words(base.Shape, layouts(obj)))
 
     def dumps(self):
         return None
@@ -1160,6 +1163,49 @@ class ThreadFeature:
 
     __getstate__ = dumps
     __setstate__ = loads
+
+
+LEFT = 0.25  # of a thread's depth has to be left of the wall behind its root
+
+
+def through_words(shape, lays):
+    """What to say when a thread takes (nearly) all of the wall it is cut into, "" when it does not. (A
+    bottle's neck of 2 mm got an M30x3.5, whose groove is 1.9 mm deep: it looked right, with 0.1 mm of wall
+    winding round it, 2026-12-23.)"""
+    for lay in lays:
+        try:
+            radii = [corner[0] for corner in lay.corners]
+            root = max(radii) if lay.internal else min(radii)
+            depth = abs(root - lay.crest)
+            out = 1.0 if lay.internal else -1.0
+            thin = []
+            for k in range(9):
+                angle, z = 2.0 * math.pi * k / 9.0 + 0.1, lay.length * (0.3 + 0.05 * k)
+
+                def inside(deep, angle=angle, z=z):
+                    r = lay.crest + out * deep + lay.grow * z
+                    at = App.Vector(r * math.cos(angle), r * math.sin(angle), z)
+                    return shape.isInside(lay.place.multVec(at), 1e-6, False)
+
+                if inside(0.02 * depth) and not inside((1.0 + LEFT) * depth):
+                    thin.append(inside)
+            if len(thin) < 5:  # (a hole or a slot across the thread is meant)
+                continue
+            solid, gone = 0.02 * depth, (1.0 + LEFT) * depth
+            for _step in range(20):
+                middle = (solid + gone) / 2.0
+                solid, gone = (middle, gone) if thin[0](middle) else (solid, middle)
+            if solid <= depth:
+                what = "it comes out on the other side"
+            else:
+                what = "only %.2g mm of it is left" % (solid - depth)
+            return (
+                "The thread is %.2f mm deep and the wall it is cut into %.2f mm thick: %s. Choose a finer "
+                "thread, or make the wall thicker." % (depth, solid, what)
+            )
+        except Exception:
+            continue
+    return ""
 
 
 def in_place(shape):

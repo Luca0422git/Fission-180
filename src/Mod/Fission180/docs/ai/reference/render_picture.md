@@ -6,13 +6,13 @@ Fusion: RENDER > RENDER > Render. Category: Render. Writes files. Needs an open 
 
 ## What it does
 
-Make a photo-like picture of the visible bodies with their appearances (path-traced on the person's computer: light, shadow, glass, metal) and save it as a PNG file: for showing a design, not for checking it (render is quick and exact for that). Set appearances first (appearance), then the light (scene_settings). view: window (what the 3D view shows; the default with the window), or a standard view that fits the design (iso, front...), or direction [x, y, z] where the camera stands. width in pixels (default 1280), height (default: by the scene's aspect), quality draft (seconds) | standard | final (minutes when it is big). transparent: nothing but the design. Answers the file, its size, the time it took and a small copy of the picture to look at. A file that exists is not replaced unless overwrite is true. Refused with the reason where Fission 180 has no renderer.
+Make a photo-like picture of the visible bodies with their appearances (path-traced on the person's computer: light, shadow, glass, metal) and save it as a PNG or JPEG file: for showing a design, not for checking it (render is quick and exact for that). Set appearances first (appearance), then the light (scene_settings). view: window (what the 3D view shows; the default with the window), or a standard view that fits the design (iso, front...), or direction [x, y, z] where the camera stands. width in pixels (default 1280), height (default: by the scene's aspect), quality draft (seconds) | standard | final (minutes when it is big). transparent: nothing but the design. Answers the file, its size, the time it took and a small copy of the picture to look at. A file that exists is not replaced unless overwrite is true. Refused with the reason where Fission 180 has no renderer.
 
 ## Arguments
 
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
-| `path` (required) | string |  |  |  | the picture file to write (a full path, .png) |
+| `path` (required) | string |  |  |  | the picture file to write (a full path, .png or .jpg) |
 | `view` | `window` \| `iso` \| `front` \| `back` \| `top` \| `bottom` \| `left` \| `right` |  |  |  | where the camera stands |
 | `direction` | array of 3 numbers |  |  |  | [x, y, z] where the camera looks from (instead of view) |
 | `up` | array of 3 numbers |  |  |  | [x, y, z] the picture's up (default: Z) |

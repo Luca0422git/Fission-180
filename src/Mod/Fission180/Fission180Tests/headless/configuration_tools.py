@@ -31,6 +31,21 @@ def _edit(action, **args):
     return {"tool": "edit_configurations", "args": dict(args, action=action)}
 
 
+def _themes(action, **args):
+    return {"tool": "edit_theme_tables", "args": dict(args, action=action)}
+
+
+def _theme_table(wanted):
+    """`wanted`: {theme: (its values, the configurations that use it)}."""
+
+    def check(answer, run):
+        (holder,) = json.loads(answer["text"])["theme_tables"]
+        got = {t["name"]: (list(t["values"].values()), t["used_by"]) for t in holder["themes"]}
+        return None if got == wanted else "themes %s" % got
+
+    return check
+
+
 SESSION = [
     {"tool": "new_design", "args": {"name": "Variants"}},
     {"tool": "list_configurations", "contains": ['"configured": false']},
@@ -54,12 +69,62 @@ SESSION = [
     dict(_edit("activate", configuration="Thick"), contains=["36000 mm3"]),
     {"tool": "list_configurations", "check": _names(["Variants", "Thick"], "Thick")},
     dict(_edit("delete", configuration="Variants"), expect="error", contains=["original"]),
+    dict(_themes("make", columns=["d1"], name="Size"), contains=["'Size'", "as before"]),
+    dict(_themes("rename_theme", theme_table="Size", theme="Theme 1", name="Flat")),
+    dict(
+        _themes("add_theme", theme_table="Size", name="Tall", values={"d1": 20}),
+        contains=["'Tall'", "as before"],
+    ),
+    dict(
+        _themes("use", theme_table="Size", theme="Tall", configuration="Thick"),
+        contains=["48000 mm3"],
+    ),
+    dict(_themes("set_theme", theme_table="Size", theme="Tall", values={"d1": 15}),
+         contains=["36000 mm3"]),
+    dict(
+        _themes("delete_theme", theme_table="Size", theme="Tall"),
+        expect="error",
+        contains=["used by Thick"],
+    ),
+    {
+        "tool": "list_configurations",
+        "check": _theme_table(
+            {
+                "Flat": (["10 mm"], ["Variants"]),
+                "Theme 2": (["15 mm"], []),
+                "Tall": (["15 mm"], ["Thick"]),
+            }
+        ),
+    },
+    dict(_themes("move_out", column="d1"), contains=["as before"]),
     {
         "tool": "export_configurations",
         "args": {"folder": "{tmp}/variants"},
         "check": _two_files,
     },
-]
+    {"tool": "export_configuration_table", "args": {"path": "{tmp}/variants.xlsx"},
+     "contains": ['"configurations": 2', '"columns": 1']},
+    {"tool": "export_configuration_table", "args": {"path": "{tmp}/variants.txt"},
+     "expect": "error", "contains": [".xlsx or .csv"]},
+    _edit("set", configuration="Thick", values={"d1": 20}),
+    {"tool": "import_configuration_table", "args": {"path": "{tmp}/variants.xlsx", "preview": True},
+     "contains": ['"done": false', '"old": "20 mm"', '"new": "15 mm"']},
+    {"tool": "import_configuration_table", "args": {"path": "{tmp}/variants.xlsx"},
+     "contains": ["1 value changes in 1 configuration", "36000 mm3"]},
+    {"tool": "import_configuration_table", "args": {"path": "{tmp}/variants.xlsx"},
+     "contains": ["Nothing changes"]},
+    {"tool": "add_configuration_series", "args": {"preview": True, "name": "T{d1}",
+     "series": [{"column": "d1", "from": 5, "to": "2 cm", "step": 5}]},
+     "contains": ["2 new configurations", "2 are there already", '"T5"', '"T20"', '"done": false']},
+    {"tool": "add_configuration_series", "args": {"name": "T{d1}",
+     "series": [{"column": "d1", "values": [5, "2 cm", 5]}]}, "contains": ["T5, T2 cm", "as before"]},
+    {"tool": "add_configuration_series", "args": {"series": [{"column": "d1", "from": 5}]},
+     "expect": "error", "contains": ["to is missing"]},
+    {"tool": "check_configurations", "args": {"configurations": ["T5", "T2 cm"]},
+     "contains": ["2 of 2 configurations can be built", '"volume_mm3": 12000', '"volume_mm3": 48000']},
+    dict(_edit("activate", configuration="T2 cm"), contains=["48000 mm3"]),
+    {"tool": "repair_configuration_table", "expect": "error", "contains": ["Nothing is wrong"]},
+]  # fmt: skip
 
 
 def main():

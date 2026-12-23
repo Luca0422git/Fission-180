@@ -21,6 +21,13 @@ def _render():
     return render
 
 
+def _ending(path):
+    try:
+        return _render().with_ending(path)
+    except _render().RenderError as exc:
+        raise UserError("Not done: %s" % exc)
+
+
 def _said(settings):
     """The settings in the tool's own words (aspect, color as #rrggbb)."""
     out = {}
@@ -161,8 +168,7 @@ def render_picture(ctx, args):
     if reason:
         raise UserError("Not done: %s" % reason)
     path = ctx.full_path(args["path"])
-    if os.path.splitext(path)[1].lower() != ".png":
-        path += ".png"
+    path = _ending(path)
     if not os.path.isdir(os.path.dirname(path)):
         raise UserError(
             "The folder %s does not exist: make it first, or give another path." % os.path.dirname(path)
@@ -211,8 +217,11 @@ def render_picture(ctx, args):
         "scene": _said(settings),
     }
     return bridge_core.result(
-        "Rendered %s: %d x %d pixels in %.1f s.\n%s"
-        % (job.path, job.size[0], job.size[1], job.elapsed, bridge_core.compact_json(data)),
+        "Rendered %s: %d x %d pixels in %.1f s.%s\n%s"
+        % (
+            job.path, job.size[0], job.size[1], job.elapsed,
+            " " + job.note if job.note else "", bridge_core.compact_json(data),
+        ),
         _small_copy(job.pixels),
     )
 
@@ -349,8 +358,7 @@ def canvas_render(ctx, args):
         if not args.get("path"):
             raise UserError("Not done: save needs path, the picture file to write.")
         path = ctx.full_path(args["path"])
-        if os.path.splitext(path)[1].lower() != ".png":
-            path += ".png"
+        path = _ending(path)
         _check_overwrite(ctx, path)
     end = time.monotonic() + float(args.get("timeout", 120))
     while wanted and not (now.current and (now.live.paths >= min(wanted, now.live.limit))):

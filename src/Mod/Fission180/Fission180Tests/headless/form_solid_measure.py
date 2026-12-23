@@ -8,6 +8,7 @@ import math
 import time
 
 import FreeCAD as App
+import numpy as np
 import Part
 
 STEPS = [0.0] + [2.0**-n for n in range(14, 1, -1)] + [0.4, 0.5]  # fine towards both ends
@@ -70,6 +71,49 @@ def volume_of(cage):
     deep = 5 if len(cage.faces) < 60 else 4 if len(cage.faces) < 200 else 3
     a, b = (fs.Refined(cage, n).volume() for n in (deep - 1, deep))
     return b + (b - a) / 3.0
+
+
+def exact_volume(shape):
+    """The volume inside the solid's faces, summed exactly over every stretch of their knots (planes: area
+    times distance): FreeCAD's own sum looks at too few places on a face bent sharply in its middle (one
+    face of a box pulled 9 mm: 0.2 % off; the shape is right)."""
+    total = 0.0
+    for face in shape.Faces:
+        way = -1.0 if face.Orientation == "Reversed" else 1.0
+        if "Plane" in face.Surface.TypeId:
+            total += face.CenterOfMass.dot(face.Surface.Axis) * way * face.Area
+            continue
+        s = face.Surface
+        poles = np.array([[tuple(p) for p in row] for row in s.getPoles()])
+        places = []
+        for knots, mults, degree in ((s.getUKnots(), s.getUMultiplicities(), s.UDegree),
+                                     (s.getVKnots(), s.getVMultiplicities(), s.VDegree)):  # fmt: skip
+            t, breaks = np.repeat(knots, mults), np.array(knots)
+            x, w = np.polynomial.legendre.leggauss(8)
+            half = np.diff(breaks) / 2
+            at = ((breaks[:-1] + half)[:, None] + half[:, None] * x).ravel()
+            places.append((_basis(t, degree, at), _slopes(t, degree, at), (half[:, None] * w).ravel()))
+        (bu, du, wu), (bv, dv, wv) = places
+        p, pu, pv = (np.einsum("xi,yj,ijc->xyc", a, b, poles) for a, b in ((bu, bv), (du, bv), (bu, dv)))
+        total += way * float(np.einsum("x,y,xy->", wu, wv, np.einsum("xyc,xyc->xy", p, np.cross(pu, pv))))
+    return total / 3.0
+
+
+def _basis(t, degree, x):
+    b = ((t[None, :-1] <= x[:, None]) & (x[:, None] < t[None, 1:])).astype(float)
+    for d in range(1, degree + 1):
+        low, high = t[d:-1] - t[: -d - 1], t[d + 1 :] - t[1:-d]
+        one = np.where(low > 0, (x[:, None] - t[None, : -d - 1]) / np.where(low > 0, low, 1), 0)
+        two = np.where(high > 0, (t[None, d + 1 :] - x[:, None]) / np.where(high > 0, high, 1), 0)
+        b = one * b[:, :-1] + two * b[:, 1:]
+    return b
+
+
+def _slopes(t, degree, x):
+    b = _basis(t, degree - 1, x)
+    low, high = t[degree:-1] - t[: -degree - 1], t[degree + 1 :] - t[1:-degree]
+    return degree * (np.where(low > 0, b[:, :-1] / np.where(low > 0, low, 1), 0)
+                     - np.where(high > 0, b[:, 1:] / np.where(high > 0, high, 1), 0))  # fmt: skip
 
 
 def main(levels=None):

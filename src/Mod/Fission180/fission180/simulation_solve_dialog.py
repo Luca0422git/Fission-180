@@ -23,6 +23,7 @@ import FreeCADGui as Gui
 from . import bodies, log, ui_icon, warn
 from . import simulation_core as core
 from . import simulation_setup_core as score
+from . import simulation_studies_core as rules
 from .compat import QtCore, QtGui, QtWidgets
 from . import layout_items
 from .simulation_dialogs import FocusBack, tick_style
@@ -213,11 +214,12 @@ def repair_info(study):
             i.Label for i in sim.items(study, "constraint") if sim.is_holding(i) and i.Suppressed
         ],
         "remove_rigid": bool(settings.get("remove_rigid")),
+        "free": not rules.needs_holding(sim.study_data(study)["type"], settings),
         "loose": [],
         "materials": [],
         "outside": [],
     }
-    if found and info["held"] and not info["remove_rigid"]:
+    if found and info["held"] and not info["remove_rigid"] and not info["free"]:
         try:
             info["loose"] = [b.Label for b in sim.loose_bodies(study)]
         except Exception as exc:
@@ -226,7 +228,7 @@ def repair_info(study):
     for body in found:
         name, props, _source = sim.study_material(study, body)
         density = props.get("density")
-        if core.material_problems(name, props) or (
+        if rules.material_problems(sim.study_data(study)["type"], name, props) or (
             gravity and not (isinstance(density, (int, float)) and density > 0)
         ):
             info["materials"].append(body.Label)

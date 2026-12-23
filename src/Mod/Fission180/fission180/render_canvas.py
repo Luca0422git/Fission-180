@@ -5,7 +5,7 @@ is what the window needs:
 
     toggle(), start(doc), stop(why)     the RENDER workspace's command
     canvas()                            the one that runs, or None
-    Canvas.save(path)                   what shows, as a PNG file
+    Canvas.save(path)                   what shows, as a file
 
 While the 3D view turns, the ordinary view shows; the picture comes back a moment after it rests. A
 change of a color, a body, Scene Settings (also while that dialog is open) or Undo makes it start
@@ -20,9 +20,8 @@ import time
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import commands, log, os_files, render, render_live, warn
+from . import commands, doc_epoch, log, os_files, render, render_live, warn
 from . import render_core as core
-from . import render_images as images
 from .compat import QtCore, QtGui, QtWidgets
 
 TICK_MS = 50
@@ -169,7 +168,7 @@ class Bar(QtWidgets.QFrame):
         self.buttons = {}
         for key, text, tip in (
             ("pause", "Pause", "The processor is free; Resume goes on with the same picture"),
-            ("save", "Save Picture...", "Save what the 3D view shows now as a PNG file"),
+            ("save", "Save Picture...", "Save what the 3D view shows now as a file"),
             ("stop", "Stop", "Back to the ordinary 3D view"),
         ):
             button = QtWidgets.QToolButton()
@@ -204,37 +203,6 @@ class Bar(QtWidgets.QFrame):
         self.raise_()
 
 
-class _Watch:
-    """A change of the design (App) or of how it is shown (Gui)."""
-
-    def __init__(self, canvas):
-        self.canvas = canvas
-
-    def _touch(self, obj=None):
-        try:
-            canvas = self.canvas
-            doc = getattr(getattr(obj, "Object", obj), "Document", None)
-            if doc is None or doc.Name == canvas.live.doc_name:
-                canvas.touched = time.monotonic()
-        except Exception:
-            pass
-
-    def slotChangedObject(self, obj, _prop):
-        self._touch(obj)
-
-    def slotCreatedObject(self, obj):
-        self._touch(obj)
-
-    def slotDeletedObject(self, obj):
-        self._touch(obj)
-
-    def slotUndoDocument(self, _doc):
-        self._touch()
-
-    def slotRedoDocument(self, _doc):
-        self._touch()
-
-
 class Canvas:
     def __init__(self, doc, view, gl):
         self.view, self.gl = view, gl
@@ -248,9 +216,8 @@ class Canvas:
         self.picture = Picture(gl)
         self.bar = Bar(gl, {"pause": self._pause, "save": self._save, "stop": self._stop})
         self.bar.show()
-        self.watch = _Watch(self)
-        App.addDocumentObserver(self.watch)
-        Gui.addDocumentObserver(self.watch)
+        doc_epoch.install()
+        self._epoch = doc_epoch.value()
         self.timer = QtCore.QTimer()
         self.timer.setInterval(TICK_MS)
         self.timer.timeout.connect(self._tick)
@@ -284,9 +251,7 @@ class Canvas:
             if picker is not None:
                 chosen = picker(start)
             else:
-                chosen, _kind = QtWidgets.QFileDialog.getSaveFileName(
-                    Gui.getMainWindow(), "Save the Picture", start, "PNG picture (*.png)"
-                )
+                chosen = render_panels.ask_where(start)
             if chosen:
                 commands.tell("Picture saved: %s" % write(pixels, chosen))
         except core.RenderError as exc:
@@ -297,7 +262,7 @@ class Canvas:
             warn("render in the 3D view: %s" % exc)
 
     def save(self, path):
-        """What shows now as a PNG file; its path. RenderError: there is no picture yet."""
+        """What shows now as a PNG or JPEG file; its path. RenderError: there is no picture yet."""
         if self.live.pixels is None or not self.current:
             raise core.RenderError("There is no picture in the 3D view yet.")
         return write(self.live.pixels, path)
@@ -361,7 +326,7 @@ class Canvas:
 
         if self is not _NOW[0] and _NOW[0] is not None:
             return
-        if self.live.doc_name not in App.listDocuments():
+        if App.listDocuments().get(self.live.doc_name) is not self.live.made_of:
             return stop("the design was closed")
         doc = App.getDocument(self.live.doc_name)
         if not render_ui.in_workspace(doc):
@@ -371,6 +336,8 @@ class Canvas:
         if getattr(doc, "Recomputing", False):
             return  # (a long recompute lets timers run: the bodies are half made)
         now = time.monotonic()
+        if doc_epoch.value() != self._epoch:
+            self._epoch, self.touched = doc_epoch.value(), now
         why, keep = self._why_wait(doc)
         if why != self.waits:
             if why and not self.waits:
@@ -443,11 +410,6 @@ class Canvas:
 
     def remove(self):
         self.timer.stop()
-        for module in (App, Gui):
-            try:
-                module.removeDocumentObserver(self.watch)
-            except Exception:
-                pass
         self.live.close()
         for widget in (self.picture, self.bar):
             try:
@@ -459,12 +421,12 @@ class Canvas:
 
 
 def write(pixels, path):
-    """Pixels as a PNG file, there only when it is whole; its path."""
+    """Pixels as a PNG or JPEG file, there only when it is whole; its path."""
     path = render.checked_path(path)
     part = path + ".part"
     try:
         with open(part, "wb") as handle:
-            handle.write(images.png_bytes(pixels))
+            handle.write(render.picture_bytes(pixels, path))
         os_files.move_path(part, path)
     finally:
         if os.path.isfile(part):

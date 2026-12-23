@@ -6,6 +6,7 @@ import unittest
 
 from fission180 import configurations_core as core
 from fission180.parameters_core import _replace
+from fission180.parameters_text import replace_names
 
 
 def aspect(kind, name):
@@ -162,6 +163,17 @@ class Design(unittest.TestCase):
         self.assertEqual(core.uses_parameter(t, "width", _replace), ["A"])
         self.assertEqual(core.uses_parameter(t, "w", _replace), [])
 
+    def test_a_renamed_parameter_is_followed_in_texts(self):
+        t = core.new_table("A")
+        # (a foot mark opens no text: 5' + w; an escaped quote does not end one)
+        size = core.add_column(t, aspect("parameter", "long"), "5' + w")
+        words = core.add_column(t, aspect("parameter", "label"), "'it\\'s w ' + w")
+        core.rename_parameter(t, "w", "width", replace_names, {"label"})
+        self.assertEqual(core.resolve(t, t["active"])[size], "5' + width")
+        self.assertEqual(core.resolve(t, t["active"])[words], "'it\\'s w ' + width")
+        self.assertEqual(core.uses_parameter(t, "width", replace_names, {"label"}), ["A"])
+        self.assertEqual(core.uses_parameter(t, "s", replace_names, {"label"}), [])
+
     def test_columns_of_gone_things_go(self):
         t = core.new_table("A")
         core.add_column(t, aspect("suppress", "Pad"), False)
@@ -174,6 +186,19 @@ class Design(unittest.TestCase):
         self.assertIsNotNone(core.check(json.loads(json.dumps(t))))
         for wrong in (None, {}, [], dict(t, active="r99"), dict(t, rows=[])):
             self.assertIsNone(core.check(wrong))
+
+    def test_a_newer_program_s_table_is_none(self):
+        """What it means cannot be known: it is left alone, not half understood."""
+        t = core.new_table("A")
+        self.assertIsNone(core.check(dict(t, version=core.VERSION + 1)))
+        t["columns"].append({"id": "c9", "kind": "thread", "object": "Hole"})
+        self.assertIsNone(core.check(t))
+
+    def test_a_column_named_twice_goes_into_a_theme_table_once(self):
+        t = core.new_table("A")
+        c = core.add_column(t, aspect("suppress", "Pad"), False)
+        made = core.make_theme(t, [c, c], "Two")
+        self.assertEqual([x["id"] for x in core.theme(t, made)["columns"]], [c])
 
 
 if __name__ == "__main__":

@@ -649,6 +649,44 @@ TIPS = {
         ],
         "picture": "solid_combine.png",
     },
+    "Fission180_VolumetricLattice": {
+        "summary": "Fills a body with a lattice inside a solid skin, to make it light: for 3D printing.",
+        "what": "The outside stays as it is; inside comes a skin of the thickness you type and a "
+        "lattice of walls or struts. Solidity says how much of the inside is filled. The result is a "
+        "mesh body, ready for 3D Print and Export; Fillet, Shell and the other solid tools cannot "
+        "work on it, so do those first.",
+        "steps": [
+            "Click Volumetric Lattice, then the body.",
+            "Pick a Cell Shape and type the Cell Size.",
+            "Type the Solidity, or a wall or strut thickness (Density by).",
+            "Tick Preview for a quick, coarser look.",
+            "Click OK. A big part takes a while; Esc stops it.",
+        ],
+        "tips": [
+            "Distribution lets the density change through the body: along a direction, from the skin inward, or "
+            "between faces.",
+            "Walls thinner than your printer's nozzle do not print: 0.8 mm suits most.",
+        ],
+        "picture": "solid_lattice.png",
+    },
+    "Fission180_Code": {
+        "summary": "Makes a part from a short program: Fission 180's own, Fusion has no such command.",
+        "what": "Best for parts with rules: rows, rings and honeycombs of holes, shapes from formulas, one part "
+        "in many sizes. The program stays in the timeline as one step: its param() values are shown as value "
+        "boxes, and changing one rebuilds the part. Fillet, Hole and the other tools go on from it.",
+        "steps": [
+            "Click Code.",
+            "Choose an example under Start from, or write your own.",
+            "The part follows while you type; a mistake is marked at its line.",
+            "Change the values below the program.",
+            "Pick the Operation and click OK.",
+        ],
+        "tips": [
+            "Words lists everything a program may say; a double click puts it into the program.",
+            "A program cannot reach your files or the internet, so one from a stranger is safe to open.",
+        ],
+        "picture": "solid_code.png",
+    },
     "Fission180_OffsetFace": {
         "summary": "Moves faces along their normals by a distance; the faces around them follow.",
         "what": "Pushes faces in or pulls them out without a sketch, for example to make a part "
@@ -896,6 +934,9 @@ TIPS = {
         ],
         "tips": [
             "Create Configured Design makes the table first.",
+            "Add Series makes many at once; Check All builds each one aside and says what fails.",
+            "Spreadsheet writes the table for Excel or LibreOffice and reads it back; what will "
+            "change is listed first.",
         ],
         "picture": "solid_configuration_table.png",
     },

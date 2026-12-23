@@ -11,7 +11,7 @@ import unittest
 
 from Fission180Tests.unit import test_render_freecad as first
 
-CHECKS = {"live": 16, "relief": 8, "lamps": 10, "around": 11, "focus": 10, "turntable": 14}
+CHECKS = {"live": 16, "relief": 8, "lamps": 10, "around": 11, "focus": 10, "turntable": 14, "cut": 6}
 
 
 @unittest.skipUnless(first._command(), "FreeCAD not given (FISSION180_FC_CMD)")
