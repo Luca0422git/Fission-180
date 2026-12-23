@@ -14,6 +14,8 @@ import os
 import FreeCAD as App
 import Part
 
+from Fission180Tests.headless import work_clock
+
 V = App.Vector
 PI = math.pi
 _checks = {"n": 0}
@@ -191,7 +193,6 @@ def measure_mesh_bodies():
 def measure_big_meshes():
     """Balls of r 20 with 204,160 triangles: to a block, a line, a point and each other in
     moments (it took a minute); a thing inside a closed mesh is 0 away, as inside a body."""
-    import time
 
     import Mesh
 
@@ -202,7 +203,7 @@ def measure_big_meshes():
     other = d.mesh("Other", Mesh.createSphere(20, 320), inside=False)
     other.Placement.Base = V(70, 0, 0)
     d.doc.recompute()
-    began = time.time()
+    began = work_clock.start()
 
     def block(size, at):
         shape = Part.makeBox(size, size, size, V(*at))
@@ -221,7 +222,7 @@ def measure_big_meshes():
         check("big mesh to %s" % name, near(found["distance"], want, 1e-4), found["distance"], want)
         p, q = found["points"]
         check("its points: %s" % name, near((p - q).Length, found["distance"], 1e-6), p, q)
-    took = time.time() - began
+    took = work_clock.since(began)
     check("all six in under a minute", took < 60, took)
     d.close()
 

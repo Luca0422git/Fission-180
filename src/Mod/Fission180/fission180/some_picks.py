@@ -11,12 +11,15 @@ many of them there are, as Fusion does it. No GUI code (picks.py calls it).
     went is there again, it has those: on the way there and back (six corners, three, six again)
     the others had moved to other corners (2026-12-23).
   * One was cut in pieces (a slot across a bevelled edge): the step takes all of them, when it
-    had all of it before (Design.findEntityByToken: a split face is all its pieces).
+    had all of it before (Design.findEntityByToken: a split face is all its pieces). Whole again (the
+    slot was made shorter), it is one pick again. A Variable set
+    does not (which radii would the pieces have?): it warns that it rounds only one of them.
 
 The same for Fission 180's own fillets and chamfers with sets (fillet_sets.py), set by set: a set
-that lost every edge stays, empty, until one is back. Not for a set whose edges depend on each other
-(a Variable or Asymmetric one: its radius points and its Distance 1 count from the first edge) unless
-all of that set went, nor for a Rule or Full Round Fillet: those are red, as before.
+that lost every edge stays, empty, until one is back. In a Variable or Asymmetric set the first edge
+says how the others are meant (where the radii begin, which side Distance 1 is on): the others keep
+what they had (`was` and `here` of the set: fillet_core.py). Not when a face was picked for such a
+set, nor for a Rule or Full Round Fillet: those are red, as before.
 """
 
 import json
@@ -27,6 +30,7 @@ MISSING = "Fission180MissingPicks"
 WHOLE = "Fission180WholePicks"  # the records of all its picks before the first one went
 WARNING = "Fission180Warning"  # (timeline_ops.WARNING)
 SAID = "no longer there"
+CUT = "is cut in pieces by an earlier step"
 STEPS = {
     "PartDesign::Fillet": "edge",
     "PartDesign::Chamfer": "edge",
@@ -69,22 +73,26 @@ def _groups(obj):
     return [subs] if spec is None else fillet_core.split_refs(spec, subs)
 
 
-def _put(obj, groups):
-    """Its picks are these now, set by set."""
+def _put(obj, groups, here=()):
+    """Its picks are these now, set by set. `here`: {number of a set: which of its picks those are, of
+    the ones it was made with} of the sets that miss some; the others have all of theirs."""
     from . import fillet_core, fillet_sets
 
     subs, counts = fillet_core.join_refs(groups)
     spec = _settings(obj)
     if spec is not None:
-        for row, count in zip(spec["sets"], counts):
+        for i, (row, count) in enumerate(zip(spec["sets"], counts)):
             row["count"] = count
+            was = row.pop("was", None) or _as_built(obj).get(str(i))
+            row.pop("here", None)
+            if was and i in here and i in _in_order_of_first(obj):
+                row["was"], row["here"] = was, here[i]
         setattr(obj, fillet_sets.SPEC, fillet_core.dumps(spec))
     setattr(obj, prop(obj), (getattr(obj, prop(obj))[0], subs))
 
 
-def _whole_only(obj):
-    """The numbers of the sets that go or come back with all their picks: the first of them says how
-    the others are meant."""
+def _in_order_of_first(obj):
+    """The numbers of the sets whose first edge says how the others are meant."""
     spec = _settings(obj)
     return {
         i
@@ -93,11 +101,43 @@ def _whole_only(obj):
     }
 
 
+def _as_built(obj):
+    """What the sets of the step remember of themselves (fillet_sets.set_notes)."""
+    from . import fillet_sets
+
+    try:
+        return json.loads(getattr(obj, fillet_sets.WHOLE_SETS, "") or "{}")
+    except Exception:
+        return {}
+
+
+def _can_go_on(obj, i, count):
+    """True when set `i`, of `count` picks now, can go on without some of them."""
+    spec = _settings(obj)
+    if spec is None or i not in _in_order_of_first(obj):
+        return True
+    row = spec["sets"][i]
+    if row.get("was"):
+        return len(row.get("here") or ()) == count
+    note = _as_built(obj).get(str(i)) or {}
+    return len(note.get("picks" if row["radius_type"] == "variable" else "sides") or ()) == count
+
+
+def _places(obj, i, count, gone):
+    """The places of the `count` picks set `i` has among those it was made with, `gone`: those missing."""
+    spec = _settings(obj)
+    here = (spec["sets"][i].get("here") if spec else None) or ()
+    if len(here) == count and count:
+        return list(here)
+    return [k for k in range(count + len(gone)) if k not in gone][:count]
+
+
 def _missing(obj):
-    """[[name it had, record, number of its set]] of the picks that are gone."""
+    """[[name it had, record, number of its set, its place there]] of the picks that are gone."""
     try:
         rows = json.loads(getattr(obj, MISSING, "") or "[]")
-        return [[row[0], row[1], row[2] if len(row) > 2 else 0] for row in rows]
+        # (noted before sets and places were: they come back at the end)
+        return [list(row[:4]) + [0, 10000 + k][len(row) - 2 :] for k, row in enumerate(rows)]
     except Exception:
         return []
 
@@ -120,12 +160,12 @@ def _note(obj, rows, now, whole=None):
             was = getattr(obj, WARNING)
             if not rows and SAID not in was:
                 continue  # (another warning)
-            text = ""
+            text = was[was.rfind("An edge of its") :] if CUT in was else ""
             if rows:
                 what = STEPS.get(obj.TypeId, "edge") + ("s" if len(rows) + now > 1 else "")
-                text = "%d of its %d %s %s %s%s: it goes on with the others. Edit it to pick again." % (
+                text = "%d of its %d %s %s %s%s: it goes on with the others. Edit it to pick again.%s" % (
                     len(rows), len(rows) + now, what, "is" if len(rows) == 1 else "are", SAID,
-                    _last_at(rows),
+                    _last_at(rows), text and " " + text,
                 )  # fmt: skip
         if getattr(obj, name) != text:
             setattr(obj, name, text)
@@ -142,6 +182,8 @@ def _last_at(rows):
 
 def forget(obj):
     """The person picked anew (blend.set_refs): what was missing no longer counts."""
+    if CUT in getattr(obj, WARNING, ""):
+        setattr(obj, WARNING, "")
     if getattr(obj, MISSING, ""):
         _note(obj, [], 0)
 
@@ -186,6 +228,20 @@ def _like(groups, flat):
     return [[next(rest) for _ in group] for group in groups]
 
 
+def _one_again(linked, groups, known):
+    """The lost picks that are a part of another pick now: an edge that was cut in two is whole again."""
+    from . import refind
+
+    subs = [(s, r) for group, recs in zip(groups, known) for s, r in zip(group, recs)]
+    names = {curves._element(s) for s, _rec in subs if not _is_lost(linked, s)}
+    lost = [(s, r) for s, r in subs if r and (r.get("mc") or 1) > 1 and _is_lost(linked, s)]
+    if not lost:
+        return set()
+    pool = refind.pool_of(linked.Shape, linked)
+    scale = refind._scale(pool.box())
+    return {s for s, rec in lost if refind._whole_again(pool, rec["k"], rec, scale) in names}
+
+
 def go_on_without(obj, records):
     """Leave out the picks of `obj` that are gone, when others are there. `records`: what is
     remembered of each pick, in order (picks._records), or None. True when some were left out."""
@@ -196,20 +252,38 @@ def go_on_without(obj, records):
     if known is None or len(records) != len(getattr(obj, prop(obj))[1]):
         return False
     before = _missing(obj)
-    rows, kept, whole_only = list(before), [], _whole_only(obj)
+    rows, kept, here = list(before), [], {}
+    one_again, every = _one_again(linked, groups, known), groups
+    if one_again:  # (pieces that are part of another pick now)
+        known = [
+            [r for s, r in zip(subs, recs) if s not in one_again]
+            for subs, recs in zip(groups, known)
+        ]
+        groups = [[s for s in subs if s not in one_again] for subs in groups]
     for i, (subs, recs) in enumerate(zip(groups, known)):
         lost = [_is_lost(linked, sub) for sub in subs]
         if any(gone and not rec for gone, rec in zip(lost, recs)):
             return False
-        if i in whole_only and any(lost) and not all(lost):
+        if any(lost) and not all(lost) and not _can_go_on(obj, i, len(subs)):
             return False
+        places = _places(obj, i, len(subs), {row[3] for row in before if row[2] == i})
         kept.append([sub for sub, gone in zip(subs, lost) if not gone])
-        rows += [[curves._element(s), rec, i] for s, gone, rec in zip(subs, lost, recs) if gone]
+        rows += [
+            [curves._element(sub), rec, i, place]
+            for sub, gone, rec, place in zip(subs, lost, recs, places)
+            if gone
+        ]
+        if any(row[2] == i for row in rows):
+            here[i] = [place for place, gone in zip(places, lost) if not gone]
     count = sum(len(group) for group in kept)
-    if len(rows) == len(before) or not count:
+    if not count or (len(rows) == len(before) and not one_again):
         return False
-    whole = None if before else _remembered(obj, groups)
-    _put(obj, kept)
+    whole = None if before else _remembered(obj, every)
+    _put(obj, kept, here)
+    if one_again:
+        log("%s: %s in one piece again" % (obj.Label, ", ".join(sorted(one_again))))
+    if len(rows) == len(before):
+        return True
     _note(obj, rows, count, whole=whole)
     log("%s: %s" % (obj.Label, getattr(obj, WARNING)))
     return True
@@ -230,15 +304,13 @@ def bring_back(obj):
         return False
     pool = refind.pool_of(linked.Shape, linked)
     left, back = [], []
-    for short, rec, at in rows:
-        found = refind.find_again(pool, rec, {curves._element(s) for s in subs + [b[0] for b in back]})
+    for row in rows:
+        taken = {curves._element(s) for s in subs + [b[0] for b in back]}
+        found = refind.find_again(pool, row[1], taken)
         if found.name is not None and found.why in (refind.SAME, refind.MADE):
-            back.append((found.name, short, rec, at))
+            back.append((found.name, row))
         else:
-            left.append([short, rec, at])
-    whole_only = _whole_only(obj) & {row[2] for row in left}  # (not all of such a set are there)
-    left += [[short, rec, at] for _name, short, rec, at in back if at in whole_only]
-    back = [one for one in back if one[3] not in whole_only]
+            left.append(row)
     if left or any(_is_lost(linked, sub) for sub in subs):
         whole = _all_there(pool, _whole(obj))
         if len(whole) == len(groups):
@@ -247,9 +319,15 @@ def bring_back(obj):
             return True
     if not back:
         return False
-    for name, _short, _rec, at in back:
-        groups[at].append(name)
-    _put(obj, groups)
+    here = {}
+    for i, group in enumerate(groups):
+        mine = [row for row in rows if row[2] == i]
+        there = list(zip(_places(obj, i, len(group), {row[3] for row in mine}), group))
+        there = sorted(there + [(row[3], name) for name, row in back if row[2] == i])
+        groups[i] = [name for _place, name in there]
+        if any(row[2] == i for row in left):
+            here[i] = [place for place, _name in there]
+    _put(obj, groups, here)
     _note(obj, left, len(subs + back))
     return True
 
@@ -268,9 +346,58 @@ def _all_there(pool, groups):
     return _like(groups, names) if names else []
 
 
+def _new_pieces(pool, name, rec, names):
+    """The pieces of pick `name` (`rec`: what is remembered of it) that are not among the picks `names`;
+    and whether the step had every piece before (else the others were left out on purpose)."""
+    from . import refind
+
+    if not (rec and refind.origins_of(rec) and rec.get("mc") and name.startswith(rec["k"])):
+        return [], False
+    if pool.origins(rec["k"], int(name[len(rec["k"]) :])) != refind.origins_of(rec):
+        return [], False  # (another element by now)
+    there = refind.pieces(pool, rec, name)
+    had_all = sum(one in there for one in names) == rec["mc"]
+    return [one for one in there if one not in names], had_all
+
+
+def say_cut(obj, records):
+    """Warn while an edge of a Variable set is in several pieces of which the set has only some, from
+    when an earlier step cut it (not when they were picked that way)."""
+    from . import refind
+
+    spec = _settings(obj) if handles(obj) else None
+    if spec is None or "variable" not in [row.get("radius_type") for row in spec["sets"]]:
+        return
+    linked, groups, was = getattr(obj, prop(obj))[0], _groups(obj), getattr(obj, WARNING, "")
+    known = _like(groups, records or [])
+    if known is None:
+        return
+    names = [curves._element(sub) for group in groups for sub in group]
+    pool, cut = refind.pool_of(linked.Shape, linked), False
+    for row, group, recs in zip(spec["sets"], groups, known):
+        if row.get("radius_type") != "variable":
+            continue
+        for sub, rec in zip(group, recs):
+            new, had_all = _new_pieces(pool, curves._element(sub), rec, names)
+            cut = cut or bool(new and (had_all or CUT in was))
+    if cut == (CUT in was) or (was and SAID not in was and CUT not in was):
+        return  # (nothing new, or another warning is there)
+    text = was[: was.rfind("An edge of its")].strip() if not cut else was
+    if cut:
+        told = (
+            "An edge of its Variable set %s: only one piece of it is round, with the radii " % CUT
+        )
+        told += "of the whole edge along that piece. Edit it to pick the other pieces too."
+        text = (was + " " + told).strip()
+        log("%s: %s" % (obj.Label, told))
+    if WARNING not in obj.PropertiesList:
+        obj.addProperty("App::PropertyString", WARNING, "Fission180", "Picks that are gone", 28)
+    setattr(obj, WARNING, text)
+
+
 def take_pieces(obj, records):
     """A pick of `obj` that is several pieces now: all of them, when it had every piece there was.
-    True when some were added. (Not for a Variable set: its radius points are on the one edge.)"""
+    True when some were added. (Not for a Variable set: say_cut.)"""
     from . import refind
 
     if not handles(obj) or not records:
@@ -281,25 +408,22 @@ def take_pieces(obj, records):
         return False
     names = [curves._element(sub) for group in groups for sub in group]
     pool = refind.pool_of(linked.Shape, linked)
-    more = []
+    more, here = [], {}
     for i, (group, recs) in enumerate(zip(groups, known)):
-        if spec and spec["sets"][i].get("radius_type") == "variable":
+        row = spec["sets"][i] if spec else {}
+        if row.get("was"):
+            here[i] = list(row["here"])
+        if row.get("radius_type") == "variable":
             continue
-        for name, rec in zip([curves._element(sub) for sub in group], recs):
-            if not (rec and refind.origins_of(rec) and rec.get("mc")):
-                continue
-            if not name.startswith(rec["k"]):
-                continue
-            if pool.origins(rec["k"], int(name[len(rec["k"]) :])) != refind.origins_of(rec):
-                continue  # (another element by now)
-            there = refind.pieces(pool, rec, name)
-            if sum(one in there for one in names) != rec["mc"]:
-                continue  # (it had only some of the pieces: the others were left out on purpose)
-            new = [one for one in there if one not in names and one not in more]
+        for at, (name, rec) in enumerate(list(zip([curves._element(sub) for sub in group], recs))):
+            new, had_all = _new_pieces(pool, name, rec, names)
+            new = [one for one in new if had_all and one not in more]
             more += new
             group += new
+            if i in here:  # (each piece as the edge it was a piece of)
+                here[i] += [here[i][at]] * len(new)
     if not more:
         return False
-    _put(obj, groups)
+    _put(obj, groups, here)
     log("%s: %s too (cut in pieces by an earlier step)" % (obj.Label, ", ".join(more)))
     return True

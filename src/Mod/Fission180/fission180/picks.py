@@ -52,13 +52,15 @@ import re
 import FreeCAD as App
 
 from . import curves, lineage, log, params_recompute, pattern_copies, projected_curves
-from . import sketch_kept, sketch_sides, some_picks, turned_faces
+from . import revolve_guard, sketch_kept, sketch_sides, some_picks, turned_faces
 
 PICKS = "Fission180Picks"
 BINDER = "PartDesign::SubShapeBinder"
 PROJECTED = "Fission180PickedCurves"  # a sketch's projected curves: their FreeCAD references
 CROSSING = "cut"  # in there: the elements that are cut by the sketch's plane, not projected
 _PAUSED = [0]  # > 0 while a timeline operation that keeps references itself runs
+_EARLIER = {}  # (document, object) -> what it remembered of its picks before, the last first
+EARLIER = 8  # (so many: one edit computes a step several times)
 CHAIN = {"BaseFeature", "_Body", "Origin", "Tip", "Group", "ExpressionEngine"}
 # Properties that change on every recompute and never hold picks: skipped at once.
 NOT_PICKS = {"Shape", "Placement", "Label", "Label2", "Visibility", "State", PICKS}
@@ -139,7 +141,8 @@ def _stands_outside(obj):
 def half_built(obj):
     """True for a body, or a step of one, while the history marker is dragged back in it: what stands on the
     finished part from outside is not looked for on the unfinished one, and nothing it finds there is remembered.
-    (A bevel put in earlier: the milling lost its edges, and a joint on the front was on the underside.)"""
+    (A bevel put in earlier: the milling lost its edges, and a joint on the front was on the underside.)
+    """
     from . import timeline_ops
 
     try:
@@ -148,7 +151,9 @@ def half_built(obj):
             return False
         group = list(body.Group)
         later = group[group.index(body.Tip) + 1 :]
-        return any(timeline_ops._is_solid_step(o) and not timeline_ops.is_suppressed(o) for o in later)
+        return any(
+            timeline_ops._is_solid_step(o) and not timeline_ops.is_suppressed(o) for o in later
+        )
     except Exception:
         return False
 
@@ -332,6 +337,8 @@ def _remember_picks(obj):
         return  # (so must the place of an edge FreeCAD took out of the sketch's links)
     if not curves.is_sketch(obj):
         curves.remember(obj, props, memory=PICKS)
+        if some_picks.CUT in getattr(obj, some_picks.WARNING, ""):
+            some_picks.say_cut(obj, _in_order(obj, some_picks.prop(obj)))  # (still so?)
         return
     was = turned_faces.record(obj, PICKS)
     curves.remember(obj, props, memory=PICKS)
@@ -344,11 +351,14 @@ def _remember_picks(obj):
 def _noted_late(obj):
     """The picks of `obj` were noted when the edit had begun: the part is still the one of before, the
     sketch and the Extrude under it are not. What the notes say of those two is taken out (its newest
-    curve was the one just drawn, so the plate's top was taken for another face that had been there)."""
+    curve was the one just drawn, so the plate's top was taken for another face that had been there).
+    """
     import json
 
     kept = json.loads(getattr(obj, PICKS, "") or "{}")
-    late = [row[2] for rows in kept.values() for row in rows if row[2] and {"mi", "way"} & set(row[2])]
+    late = [
+        row[2] for rows in kept.values() for row in rows if row[2] and {"mi", "way"} & set(row[2])
+    ]
     for rec in late:
         rec.pop("mi", None)
         rec.pop("way", None)
@@ -734,6 +744,46 @@ def _put_right(obj, prop, records, say=True, **how):
     return True
 
 
+def noted_before(obj, text):
+    """`obj` is about to remember its picks anew: what it remembered until now (`text`) is kept for the
+    next Undo. What settles after an edit is computed when its undo step is closed, so an Undo brings
+    the part of before back and not what was remembered of it."""
+    if text:
+        kept = _EARLIER.setdefault((obj.Document.Name, obj.Name), [])
+        if text in kept:
+            kept.remove(text)
+        kept.insert(0, text)
+        del kept[EARLIER:]
+
+
+def _as_it_was(obj, prop):
+    """After an Undo or Redo: lost picks of `prop` by what the step remembered before. (A plate drawn
+    round, and that undone: a sketch on its top looked for the top of the round one, and stayed
+    off its face.) True when all of them are there."""
+    import json
+
+    memory = curves.MEMORY if curves.MEMORY in obj.PropertiesList else PICKS
+    for text in list(_EARLIER.get((obj.Document.Name, obj.Name), ())):
+        rows = json.loads(text).get(prop) or []
+        picked = _picks(obj, prop)
+        if not rows or len(rows) != len(picked):
+            continue
+        data = json.loads(getattr(obj, memory, "") or "{}")
+        data[prop] = [[o.Name, curves._element(s), row[2]] for (o, s), row in zip(picked, rows)]
+        text = json.dumps(data, sort_keys=True)
+        if prop == "ExternalGeometry":  # (read-only: projected again)
+            now = getattr(obj, memory)
+            setattr(obj, memory, text)
+            if not _refind_projected(obj, exact=True):
+                setattr(obj, memory, now)
+        elif _put_right(obj, prop, [row[2] for row in rows], say=False):
+            setattr(obj, memory, text)
+            _call_as_now(obj, prop, memory)
+        if not _lost(_picks(obj, prop)):
+            return True
+    return False
+
+
 def memories(doc):
     """{name: what it remembers of its picks} of the steps, sketches and helpers that are on."""
     found = {}
@@ -1020,8 +1070,10 @@ def how_many(doc, base, more):
         if getattr(user, prop)[0] is not base:
             continue
         some_picks.bring_back(user)
-        if more and not _lost(_picks(user, prop)):
-            some_picks.take_pieces(user, _in_order(user, prop))
+        if not _lost(_picks(user, prop)):
+            some_picks.say_cut(user, _in_order(user, prop))
+            if more:
+                some_picks.take_pieces(user, _in_order(user, prop))
 
 
 def waiting(doc):
@@ -1103,7 +1155,12 @@ def reattach(doc):
 
 def _projections(sketch):
     """[(object, element as the link has it, "?Edge3" for a lost one)] of what a sketch has projected."""
-    return [(o.Name, s) for o, subs in curves._items(sketch.ExternalGeometry) for s in subs if o is not None]
+    return [
+        (o.Name, s)
+        for o, subs in curves._items(sketch.ExternalGeometry)
+        for s in subs
+        if o is not None
+    ]
 
 
 def _note_new_order(sketch, before, names):
@@ -1170,9 +1227,9 @@ def _projected_again(sketch, linked, wrong):
             facade = Sketcher.ExternalGeometryFacade(sketch.ExternalGeo[-old[short][0] - 1])
             place = places.get(short, -1)
             crossing = 0 <= place < len(types) and types[place] == 1
-            before = len(sketch.ExternalGeo)
+            had = len(sketch.ExternalGeo)
             sketch.addExternal(linked.Name, name, bool(facade.testFlag("Defining")), crossing)
-            new = [-(i + 1) for i in range(before, len(sketch.ExternalGeo))]
+            new = [-(i + 1) for i in range(had, len(sketch.ExternalGeo))]
         remap.update(zip(old[short], new))
     moved = []
     for constraint in sketch.Constraints:
@@ -1312,11 +1369,45 @@ class Keeper:
         self._numbered = {}  # (document, object without element names) -> as many as before?
         self._renamed = set()  # (document, object, property) of picks renamed in this recompute
         self._were_lost = {}  # (document, object) -> {(object, property)} of lost picks on it
+        self._undone = set()  # documents whose last change was an Undo or a Redo
+        self._hushed = {}  # (document, object) -> timeline_ops.quiet, while its Shape is set
+
+    def _hush(self, obj):
+        """The Shape of `obj` is set next: FreeCAD writes a red "missing element reference" about each
+        pick on it that it does not find by its name, a moment before it is found again here. What
+        stays lost is said in the timeline."""
+        key = (obj.Document.Name, obj.Name)
+        if key in self._hushed or not computing(obj.Document):
+            return
+        if any(PICKS in user.PropertiesList for user in obj.InList):
+            from . import timeline_ops
+
+            self._hushed[key] = timeline_ops.quiet().__enter__()
+
+    def _speak(self, doc_name, name=None):
+        for key in [k for k in self._hushed if k[0] == doc_name and name in (None, k[1])]:
+            self._hushed.pop(key).__exit__()
+
+    def slotUndoDocument(self, doc):
+        self._undone.add(doc.Name)
+
+    slotRedoDocument = slotUndoDocument
+
+    def slotOpenTransaction(self, doc, _name):
+        self._undone.discard(doc.Name)
+
+    def slotCreatedObject(self, obj):
+        if not _busy(obj.Document):
+            _EARLIER.pop((obj.Document.Name, obj.Name), None)  # (one of that name that was deleted)
 
     def slotBeforeChangeObject(self, obj, prop):
         if prop == "Shape":
             pattern_copies.shape_changes(obj)
             self._shape_changes(obj)
+            try:
+                self._hush(obj)
+            except Exception:
+                pass
         else:
             self._name_changes(obj, prop)
             try:
@@ -1369,6 +1460,8 @@ class Keeper:
 
     def slotChangedObject(self, obj, prop):
         if prop == "Shape":
+            if self._hushed:
+                self._speak(obj.Document.Name, obj.Name)
             pattern_copies.shape_changed(obj)
         if prop in NOT_PICKS:
             return
@@ -1397,6 +1490,9 @@ class Keeper:
                 pattern_copies.pick_changed(obj, prop)
             if _busy(obj.Document) or PICKS not in obj.PropertiesList:
                 return
+            if obj.Document.HasPendingTransaction:
+                if not (computing(obj.Document) or operating(obj.Document)):
+                    _EARLIER.pop((obj.Document.Name, obj.Name), None)  # (picked anew, by a person)
             if prop == "AttachmentSupport" and not operating(obj.Document):
                 sketch_kept.picked(obj)
             if _lost(_picks(obj, prop)):
@@ -1405,10 +1501,13 @@ class Keeper:
             pass
 
     def slotRecomputedObject(self, obj):
+        if self._hushed:
+            self._speak(obj.Document.Name)
         try:
             if curves.is_sketch(obj) and sketch_sides.settle(obj):
                 return  # (computed again from there: this was called for that already)
             _surface_goes_on(obj)
+            revolve_guard.put_right(obj)
             self.has_shape(obj)
             remember(obj)
         except Exception as exc:
@@ -1494,6 +1593,8 @@ class Keeper:
         return found
 
     def slotRecomputedDocument(self, doc):
+        if self._hushed:
+            self._speak(doc.Name)
         try:
             for key in [key for key in self._numbered if key[0] == doc.Name]:
                 del self._numbered[key]
@@ -1522,6 +1623,9 @@ class Keeper:
             projected_curves.forget(doc.Name)
             sketch_sides.forget(doc.Name)
             _CHOSEN.difference_update([key for key in _CHOSEN if key[0] == doc.Name])
+            for key in [key for key in _EARLIER if key[0] == doc.Name]:
+                del _EARLIER[key]
+            self._undone.discard(doc.Name)
             pattern_copies.forget(doc.Name)
             # (without a window nothing else does it, and the next design of the same name took over
             # what the closed one's steps stood on)
@@ -1545,6 +1649,9 @@ class Keeper:
             target = doc.getObject(item[1])
             if target is not None and target is not just_computed:
                 refind(target, [item[2]])
+                if doc.Name in self._undone and _lost(_picks(target, item[2])):
+                    if _PAUSED[0] == 0 and watched(target):
+                        _as_it_was(target, item[2])
                 if just_computed is not None and _to_come(target, item[2], just_computed):
                     self._pending.add(item)  # (its face may be there once that is computed)
                     continue

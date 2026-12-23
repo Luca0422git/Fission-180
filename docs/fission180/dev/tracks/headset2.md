@@ -1,10 +1,11 @@
 # Checker: everything new in the headset (second job, on branch `track/headset`)
 
-**Release check, 2026-12-23 (20:30 UTC), on `track/headset` 3f311494 = `track/all` 855b794f + the repairs below**
+**Release check, 2026-12-23 (22:35 UTC), on `track/headset` dbc0c8ea = `track/all` 0896d460 + the repairs below**
 1. Ran green: the whole Quest check (521 + 25 + 16 checks) and the phone check (85), both on a FreeCAD without what the app lacks.
-2. Ran green: `xr_check.sh`, real VR module with a simulated headset. Skipped in it: gl4es (two parts) and fonts; they need the Android build's files.
-   Unit tests: the 429 quick files green (8,175 tests). Of the 290 slow ones 98 ran; one missed its time limit on this busy machine
-   (thread mate; `track/all` has a new limit since).
+2. Ran green: `xr_check.sh`, all eight parts, none skipped (real VR module with a simulated headset; the Android build's gl4es and fonts too).
+   Unit tests: all 719 files ran, over three versions of this evening. Two failed there and pass now: thread mate (its time limit) and
+   Manufacture templates (Undo in a new design; mended in `track/all`). Repaired here: the AI's copy of the lessons, and the test of
+   CI's shares, which did not know that the unit tests are split too.
 3. On 896082ce: each of the 235 tools the headset offers was started once: no crash, no Python error, picture still for 1.0 s at most (lattice).
 4. Opened, saved, listed in Version History there: lattice with blend and drain holes, OpenSCAD part, program, form, configurations (also
    a damaged table), scene, two load cases, four designs of beta 5. Solved results stay on the computer, and it says so.
@@ -13,7 +14,8 @@
 7. Repaired: Add-on Manager was offered on headset and phone, whose app has none; it is left out there.
 8. Repaired test: `lattice_configurations` looked for labels as they were before; it failed on a computer too.
 9. Solving or rendering every configuration is not offered in the headset (no simulation, no renderer there); the table itself works.
-10. Left: a real Quest, a real renderer, the skipped parts of 2; one line about `femobjects` in the log when a solved study opens there (harmless).
+10. Repaired: a solved design saved in the headset kept one unused material, one more each time; the next solve on a computer takes it away.
+11. Left: a real Quest, a real renderer. One log line (`module not permitted: femobjects...`) when a solved design opens there is FreeCAD's own.
 
 (Below: the report of the second job, on an earlier version.)
 

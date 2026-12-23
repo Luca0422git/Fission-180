@@ -243,6 +243,24 @@ def _there(got, want):
     return (got - want).Length < 1e-5
 
 
+def copies_are_called_alike():
+    """FreeCAD tells elements of the same name apart by a random number (";D1f2"): no part of what a face is known by."""
+    from fission180 import refind
+
+    doc, body = _plate("lgAlike", "formula")
+    _set(doc, "formula", quantity=5)
+    shape = body.Tip.Shape
+    pool = refind.pool_of(shape, body.Tip)
+    tops = [i for i, f in enumerate(shape.Faces, 1) if f.BoundBox.ZMin > 17 and f.BoundBox.ZLength < 1e-6]
+    made = {pool.origin(i) for i in tops}
+    _print(len(tops) == 5 and len(made) == 1 and "" not in made, "the tops of five copies: made by the same curves %s" % sorted(made))
+    old = {"m": ["Sketch.g1/FAC/G0XTR/D338", "Sketch.g2/D|Sketch.g3/DFT/SHL"], "v": refind.VERSION}
+    _print(
+        refind.origins_of(old) == ["Sketch.g1/FAC/G0XTR", "Sketch.g2|Sketch.g3/DFT"],
+        "and that number left out of what was noted before: %s" % refind.origins_of(old),
+    )
+
+
 def copies_that_go():
     for how in ("row", "formula", "ring", "faces"):
         for what, k in (
@@ -566,6 +584,7 @@ def corner_reliefs():
 
 CASES = [
     tighter_paths,
+    copies_are_called_alike,
     copies_that_go,
     copies_that_move,
     sizes_of_zero,

@@ -98,6 +98,8 @@ installer (on Linux, the new AppImage), not the small update.
 - **F6 (Fit)** fits the part, not the grid. **Small windows:** when OK is refused, the reason scrolls into view. **Greyed
   commands** say why they are grey in the first line of their tip. The **search** knows words like clay, vibration and realistic.
   A command started from the search with Enter was finished before you saw it.
+- **A sketch or round on one copy of a pattern** sometimes went to another copy when the number of copies was changed: about one time
+  in ten.
 - **Split Face** refused any outline made of lines and arcs on a round face ("The splitting tool ends in the middle of the face"), a
   plain rectangle on a cylinder too. It takes them now, and outlines made of several splines.
 - **A joint origin with a parameter in its offset** stayed where it was when an AI app changed the parameter without a window.

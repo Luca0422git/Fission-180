@@ -53,6 +53,15 @@ Tick **Drain Holes** and each of them gets one:
 One hole for each space lets resin out slowly, because air has to come in through the same hole. Turn the part while it
 drains, or leave a whole face open (Skin: With Open Faces).
 
+## How far does it bend?
+
+SIMULATION > a **Static Stress** study takes a body with a lattice: hold and load the faces of the solid you made it in. The
+skin is solid, the inside as soft and as light as the lattice. How far it moves is right to about 15 %. Whether the thin
+walls themselves hold is **not** worked out: they are grey in the results. Print a piece and break it.
+
+Some lattices cannot be in a study, and it says why. What helps most often: a skin on all faces, smaller cells (the body
+should be a few cells thick; 2 for Cross, 3 for X-Cell), a smaller Blend Distance, or Gyroid as the shape.
+
 ## With Claude connected
 
 "Fill this handle with a gyroid of 25 %, round it into the skin with 1 mm and add 3 mm drain holes in the back."
