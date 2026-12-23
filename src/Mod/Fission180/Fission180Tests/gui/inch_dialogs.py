@@ -65,9 +65,11 @@ def round_inches(mm):
 
 
 def without_names(text):
-    """The text without the names of the rule libraries ("Steel (mm)", "ABS 2 mm")."""
+    """The text without the names of the rule libraries ("Steel (mm)", "ABS 2 mm") and of the test's own
+    folder: mktemp made "tmp.Y5N96GU07k" of it once, and "5N" is no unit there."""
     from fission180 import plastic_core, sheetmetal_core
 
+    text = re.sub(r"\btmp\.\w+", "", text)
     names = [r["name"] for r in list(sheetmetal_core.LIBRARY) + list(plastic_core.LIBRARY)]
     for rule in sorted(names, key=len, reverse=True):
         text = text.replace(rule, "")
