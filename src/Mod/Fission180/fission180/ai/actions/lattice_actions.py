@@ -214,7 +214,7 @@ def lattice(ctx, args):
             text += " It is in %d separate pieces that hang on nothing: a smaller cell or a skin joins them." % (
                 made["pieces"])
         if made["loose"]:
-            text += " %d loose crumbs were left out." % made["loose"]
+            text += " %d loose crumb%s left out." % (made["loose"], " was" if made["loose"] == 1 else "s were")
     if step.SkinOn == lattices.CLOSED or lattices.fills_hollow(step):
         text += (" The skin is closed all round: loose powder or resin stays inside (open_faces lets it "
                  "out); for filament printing that is no matter.")
