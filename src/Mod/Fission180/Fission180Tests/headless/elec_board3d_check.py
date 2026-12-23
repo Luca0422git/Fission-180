@@ -210,6 +210,73 @@ def assembly():
     App.closeDocument(doc.Name)
 
 
+def back():
+    """Parts moved in 3D: in the plane, turned, turned over, lifted, tilted, locked."""
+    from fission180 import transactions
+
+    doc = new_doc("Back")
+    obj = thin(doc)
+    b3d.update(obj)
+    b3d.component(obj).Placement = App.Placement(App.Vector(5, 6, 7), App.Rotation(App.Vector(1, 0, 0), 90))
+    doc.recompute()
+    r1 = part(obj, "R1")
+
+    def put(name, placement, one=r1):
+        with transactions.undo_step(doc, name):
+            one.Placement = placement
+            doc.recompute()
+
+    def fp(reference="R1"):
+        return board_ops.footprint(electronics.read(obj), reference)
+
+    before = r1.Placement
+    steps = len(doc.UndoNames)
+    Z, X = App.Vector(0, 0, 1), App.Vector(1, 0, 0)
+    put("Move", App.Placement(App.Vector(22.5, 18, 1.6), App.Rotation(Z, 90)))
+    say((fp().x, fp().y, fp().angle) == (122_500_000, 112 * MM, 90), "a part moved in 3D moves its footprint (y down)", (fp().x, fp().y, fp().angle))
+    say(len(doc.UndoNames) == steps + 1 and doc.UndoNames[0] == "Move", "one undo step", doc.UndoNames)
+    doc.undo()
+    say((fp().x, fp().y) == (120 * MM, 110 * MM) and b3d._same_place(r1.Placement, before), "one Undo takes both back")
+    doc.redo()
+    say(fp().x == 122_500_000 and doc.RedoCount == 0, "Redo")
+    put("Turn", App.Placement(App.Vector(22.5, 18, 1.6), App.Rotation(Z, 30)))
+    say(fp().angle == 30 and fp().side == "front", "turned about z", fp().angle)
+    put("Lift", App.Placement(App.Vector(23, 18, 9), App.Rotation(Z, 30)))
+    say(fp().x == 123 * MM and close(r1.Placement.Base.z, 1.6), "lifted: it moves along, and sits on the board again", r1.Placement)
+    put("Tilt", App.Placement(App.Vector(23, 18, 1.6), App.Rotation(Z, 45).multiply(App.Rotation(X, 20))))
+    say(fp().angle == 45 and close(r1.Placement.Rotation.multVec(Z).z, 1, 1e-9), "tilted: turned about z only", (fp().angle, r1.Placement))
+    put("Over", App.Placement(App.Vector(23, 18, 1.6), App.Rotation(Z, 45).multiply(App.Rotation(X, 180))))
+    say(fp().side == "back" and fp().angle == 45 and close(r1.Placement.Base.z, 0), "turned over: it is on the back", (fp().side, fp().angle, r1.Placement))
+    say(all("F." not in layer for pad in fp().pads for layer in pad.layers), "... its pads too", fp().pads[0].layers)
+    with electronics.edit(obj, "Lock") as design:
+        board_ops.footprint(design, "J1").locked = True
+    j1 = part(obj, "J1")
+    was = App.Placement(j1.Placement)
+    put("Move", App.Placement(App.Vector(1, 1, 1.6), App.Rotation()), j1)
+    say(fp("J1").x == 106 * MM and b3d._same_place(j1.Placement, was), "a locked part stays", (fp("J1").x, j1.Placement))
+    # a track that ends on a pad comes along
+    with electronics.edit(obj, "Route") as design:
+        x, y = place.pad_position(board_ops.footprint(design, "D1"), board_ops.footprint(design, "D1").pads[0])
+        design.board.tracks.append(model.Track(x, y, x + 5 * MM, y, uid="t1"))
+    d1 = part(obj, "D1")
+    put("Move", App.Placement(d1.Placement.Base + App.Vector(1, 0, 0), d1.Placement.Rotation), d1)
+    track = electronics.read(obj).board.tracks[0]
+    say((track.x1 - x, track.x2 - x) == (1 * MM, 5 * MM), "a track on it stretches", (track.x1 - x, track.x2 - x))
+    path = os.path.join(tempfile.mkdtemp(prefix="fission180-elec-"), "back.FCStd")
+    doc.recompute()
+    doc.saveAs(path)
+    App.closeDocument(doc.Name)
+    doc = App.openDocument(path)
+    doc.UndoMode = 1
+    obj = electronics.designs(doc)[0]
+    electronics.read(obj)
+    r1 = part(obj, "R1")
+    with transactions.undo_step(doc, "Move"):
+        r1.Placement = App.Placement(r1.Placement.Base + App.Vector(1, 0, 0), r1.Placement.Rotation)
+    say(board_ops.footprint(electronics.read(obj), "R1").x == 124 * MM, "reopened: still", board_ops.footprint(electronics.read(obj), "R1").x)
+    App.closeDocument(doc.Name)
+
+
 def models():
     doc = new_doc("Models")
     design = model.new_design("Models")
@@ -314,7 +381,7 @@ def many():
 
 
 def main():
-    for part_ in (first, turned, assembly, models, odd, many):
+    for part_ in (first, turned, assembly, back, models, odd, many):
         try:
             part_()
         except Exception as exc:

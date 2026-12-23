@@ -890,8 +890,9 @@ def connected(design, uid):
 
 # ------------------------------------------------------------------------------------------------------- the outline
 def _outline_free(design, found, force=False):
-    """Refuses a change of an outline that follows a sketch."""
-    if design.link.outline and (force or any(k == "graphic" and t.layer == EDGE for k, t in found)):
+    """Refuses a change of an outline that follows a sketch, unless the sketch can follow back (electronics_sketch.py
+    does that in the same undo step, or refuses with the reason)."""
+    if design.link.outline and design.link.options.get("outline_uids") is None and (force or any(k == "graphic" and t.layer == EDGE for k, t in found)):
         raise BoardError("The board's outline follows the sketch %s: edit the sketch, or break the link first."
                          % (design.link.options.get("sketch_label") or design.link.outline))
 

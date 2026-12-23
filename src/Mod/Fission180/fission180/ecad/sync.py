@@ -143,6 +143,11 @@ def board_from_schematic(design, footprints=None, nets=None, remove=True, replac
     return out
 
 
+def matches(nets, board):
+    """{reference: the BoardFootprint that stands for this part of the netlist now} (the rule check asks this too)."""
+    return _match(nets, board)[0]
+
+
 def _match(nets, board):
     """({reference: BoardFootprint}, {id of a matched one})."""
     by_path, by_reference = {}, {}
