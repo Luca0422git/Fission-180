@@ -45,7 +45,9 @@ def note(sketch, prop):
     """Called before property `prop` of `sketch` changes."""
     if prop not in CHANGES or sketch.TypeId != "Sketcher::SketchObject":
         return
-    if not sketch.Document.Recomputing:
+    from . import picks
+
+    if not picks.computing(sketch.Document):
         return
     key = (sketch.Document.Name, sketch.Name)
     if key in _NOTED or key in _SETTLING or "Invalid" in sketch.State:

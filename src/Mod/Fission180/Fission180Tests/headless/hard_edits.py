@@ -10,6 +10,7 @@ step holds on to afterwards (gaps G-01, G-04; real FreeCAD, no window).
     FISSION180_HARD_UNDO=0                without the undo and redo of every edit (quicker)
     FISSION180_HARD_QUICK=1               only hard_parts.QUICK, as the tests on GitHub do
     FISSION180_HARD_PART=2/3              the second of every three parts
+    FISSION180_HARD_EMPTY=1               only: every sketch wiped once, so its step fails (with_empty)
 
 A part is `steps(p)`: its steps for the values `p`, each pick worked out from the values. An edit
 gives some values another size (or draws an outline anew, switches a step off, drags one to
@@ -66,12 +67,41 @@ def standing(part, p):
     out = []
     for s in steps:
         needs = set(s.pop("needs", ()))
-        needs |= {s.get("profile")} | set(s.get("features", ()))
-        if s["id"] in gone or needs & gone:
+        needs |= {s.get("profile"), s.get("sketch")} | set(s.get("features", ()))
+        if s["id"] in gone or needs & (gone | set(p.get("empty", ()))):
             gone.add(s["id"])
             continue
         out.append(s)
     return out, gone
+
+
+def with_empty(part):
+    """[(name, values)]: each sketch a step before the last is made from, wiped. That step fails, and
+    the part is what it is without it."""
+    found = []
+    steps, _gone = standing(part, dict(part.values))
+    solid = [s for s in steps if s["op"] not in ("sketch", "sf_curves", "note", "use_body")]
+    for step in solid:
+        name = step.get("profile") or step.get("sketch")
+        if step is solid[0] or not isinstance(name, str) or step.get("operation") == "new_body":
+            continue
+        found.append(("empty_" + name, {"empty": (name,)}))
+    return found
+
+
+def wipe(b, was, now):
+    """The drawings of the sketches in "empty" deleted, or drawn again as they were."""
+    kept = b.__dict__.setdefault("wiped", {})
+    before, after = was.get("empty", ()), now.get("empty", ())
+    for name in after:
+        if name not in before:
+            s = b.objects[name]
+            kept[name] = (list(s.Geometry), list(s.Constraints))
+            s.delGeometries(list(range(len(s.Geometry))))
+    for name in before:
+        if name not in after:
+            s = b.objects[name]
+            s.Geometry, s.Constraints = kept.pop(name)
 
 
 def build(name, steps):
@@ -123,6 +153,7 @@ def switch(b, part, was, now):
         for name, _way, _other in before[::-1]:  # (each back to where it was)
             stayed = [o for o in order[: order.index(name)] if o not in dragged]
             b.run({"op": "move", "target": name, "after": stayed[-1]})
+            dragged.discard(name)
         for name, way, other in after:
             b.run({"op": "move", "target": name, way: other})
     for name in sorted(on - off):
@@ -389,14 +420,16 @@ class Bench:
         from fission180 import timeline_ops
 
         b, was = self.b, self.p
-        changes = [self.part.change[n] for n in p if n not in ("off", "moved") and p[n] != was.get(n)]
+        changes = [self.part.change[n] for n in p
+                   if n not in ("off", "moved", "empty") and p[n] != was.get(n)]  # fmt: skip
         for f in dict.fromkeys(changes):
             if hasattr(f, "before"):
                 f.before(b, p)  # (what is done elsewhere: in another design)
         with timeline_ops.joined(b.doc, title):
             for f in dict.fromkeys(changes):
                 f(b, p)
-            if changes:
+            wipe(b, was, p)
+            if changes or p.get("empty") != was.get("empty"):
                 timeline_ops.recompute(b.doc)
             switch(b, self.part, was, p)
             if p.get("off") != was.get("off") or p.get("moved") != was.get("moved"):
@@ -405,7 +438,10 @@ class Bench:
 
     def compare(self, p):
         want, gone = self.want(p)
-        return compare(look(self.b), want, gone)
+        got = look(self.b)
+        for name in p.get("empty", ()):  # (nothing drawn in it is what was done)
+            want["steps"][name]["drawn"] = got["steps"][name]["drawn"]
+        return compare(got, want, gone)
 
     def undo(self, redo=False):
         """As the window does it (timeline_ui.after_undo)."""
@@ -558,24 +594,29 @@ def _list(name):
 
 
 def main():
-    from Fission180Tests.headless import hard_parts
+    from Fission180Tests.headless import hard_parts, hard_parts_more
     from fission180 import picks
 
     picks.install()
+    quick = {**hard_parts.QUICK, **hard_parts_more.QUICK}
     count, since = Count(), time.time()
     names, edits = _list("FISSION180_HARD"), _list("FISSION180_HARD_EDITS")
     walks = os.environ.get("FISSION180_HARD_WALK", "")
     part, parts = (int(x) for x in os.environ.get("FISSION180_HARD_PART", "1/1").split("/"))
-    chosen = [q for q in hard_parts.PARTS if not names or q.name in names]
+    chosen = [
+        q for q in hard_parts.PARTS + hard_parts_more.PARTS if not names or q.name in names
+    ]
     for one in itertools.islice(chosen, part - 1, None, parts):
         began = time.time()
+        if os.environ.get("FISSION180_HARD_EMPTY"):
+            one.edits = with_empty(one)
         if walks:
             length, _colon, seeds = walks.partition(":")
             for seed in (seeds or "1").split("+"):
                 walk(one, count, int(length), int(seed))
         else:
             if os.environ.get("FISSION180_HARD_QUICK"):
-                edits = hard_parts.QUICK[one.name]
+                edits = quick[one.name]
             there_and_back(one, count, edits, os.environ.get("FISSION180_HARD_UNDO", "1") == "1")
         for doc in list(App.listDocuments()):
             App.closeDocument(doc)

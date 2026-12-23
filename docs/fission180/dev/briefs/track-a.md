@@ -55,4 +55,8 @@ own, so that they are found by what they are and not only by where they were.
 - `test_hard_edits_freecad.py` in the tests GitHub runs (a bounded part, under 3 minutes), the long
   search by hand: `FISSION180_HARD_WALK=20:7`.
 - Own checks for imported bodies, projected sizes (G-02) and mechanisms (G-05).
+- `test_last_step_off_freecad.py`: the last step of every kind suppressed, or behind the history marker,
+  leaves the bodies of the design without it (all golden models by hand, a third of them on GitHub).
+- `test_outside_picks_freecad.py`: what stands on a face without being a step of the body (a milling
+  setup and its operations, patterns of components, sections, selection sets, a study's loads).
 - The numbers before and after, in `docs/fission180/dev/tracks/a.md`.

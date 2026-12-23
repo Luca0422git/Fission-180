@@ -336,7 +336,7 @@ def _is_solid_step(obj):
     return "BaseFeature" in obj.PropertiesList
 
 
-def _shape_at(shape, placement):
+def shape_at(shape, placement):
     """A copy of `shape`, where it is, whose own Placement is `placement`. A step's Shape carries
     its Placement along: a red step given the shape before it took that one's Placement too, and
     once repaired it was built there (an Intersect on XY after an extrude on XZ came back
@@ -357,13 +357,28 @@ def _pass_through_failures(doc):
     still show it) and skips everything after it, in the other bodies too. So a failed
     step passes its base shape through, and what was skipped (the steps, and the sketches
     and planes between them) is computed again on that."""
+    from . import picks
+
     every = bodies(doc)
-    for _round in range(len(every) + 1):  # (a body that uses another one waits for it)
-        waiting = False
-        for body in every:
-            waiting = _pass_through_body(body) or waiting
-        if not waiting:
-            break
+    with picks.passing(doc):
+        for _round in range(len(every) + 1):  # (a body that uses another one waits for it)
+            waiting = False
+            for body in every:
+                waiting = _pass_through_body(body) or waiting
+            if not waiting:
+                break
+
+
+def _adds_nothing(obj):
+    """The solid a failed step adds or cuts, taken from it too: a pattern of it went on cutting the
+    copies of an opening that was not there any more, and said nothing."""
+    try:
+        if "AddSubShape" in obj.PropertiesList and not obj.AddSubShape.isNull():
+            import Part
+
+            obj.AddSubShape = Part.Shape()
+    except Exception:
+        pass
 
 
 def _skipped(obj):
@@ -407,21 +422,23 @@ def _pass_through_body(body):
             again.add(obj)
             try:
                 if base is not None and not base.Shape.isNull():
-                    obj.Shape = _shape_at(base.Shape, obj.Placement)
+                    obj.Shape = shape_at(base.Shape, obj.Placement)
                 else:
                     obj.Shape = Part.Shape()
             except Exception:
                 pass
+            _adds_nothing(obj)
             picks.passed_through(obj)
             failed = True
         elif failed or skipped:  # FreeCAD skipped it: built again on the passed-through shape
             if not compute(obj):
                 base = getattr(obj, "BaseFeature", None)
                 try:
-                    passed = _shape_at(base.Shape, obj.Placement) if base else Part.Shape()
+                    passed = shape_at(base.Shape, obj.Placement) if base else Part.Shape()
                     obj.Shape = passed
                 except Exception:
                     pass
+                _adds_nothing(obj)
                 picks.passed_through(obj)
             failed = True
     if failed:
@@ -1025,7 +1042,7 @@ def problem(obj, broken_before=None):
             text = obj.getStatusString()
         except Exception:
             text = ""
-        return "error", _more_in_profile(obj) or _friendly(obj, text)
+        return "error", _repeats_failed(obj) or _more_in_profile(obj) or _friendly(obj, text)
     note = getattr(obj, WARNING, "")
     if note:
         return "warning", note
@@ -1145,6 +1162,19 @@ def _lost_across(sketch):
                 "sketch on another face with Redefine Sketch Plane." % what
             )
     return ""
+
+
+def _repeats_failed(obj):
+    """Why a pattern or mirror fails when a step it repeats has failed itself, or ""."""
+    try:
+        failed = [o.Label for o in getattr(obj, "Originals", None) or [] if "Invalid" in o.State]
+    except Exception:
+        return ""
+    if not failed:
+        return ""
+    return "What it repeats has failed (%s): repair that step, and this one follows." % (
+        ", ".join(failed[:3])
+    )
 
 
 def _repeats_nothing(obj):

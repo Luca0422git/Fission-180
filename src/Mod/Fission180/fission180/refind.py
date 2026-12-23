@@ -181,6 +181,7 @@ class Pool:
         self._shape_recs = {}
         self._place_recs = {}
         self._edge_faces = None
+        self._corner_faces = None
         self._neighbours = {}
         self._spots = {}  # (kind, scale) -> {cell: [index]}: spot()'s
         self._alike = {}  # what an element is like (no size) -> the indices of that kind alike
@@ -246,13 +247,27 @@ class Pool:
             return []
         return self._edge_faces.get(edge.hashCode(), [])
 
+    def around(self, index):
+        """The indices of the faces that meet in corner `index`."""
+        if self._corner_faces is None:
+            self._corner_faces = {}
+            for f, face in enumerate(self.items("Face"), start=1):
+                for corner in face.Vertexes:
+                    self._corner_faces.setdefault(corner.hashCode(), set()).add(f)
+        corner = self.element("Vertex", index)
+        return self._corner_faces.get(corner.hashCode(), ()) if corner is not None else ()
+
     def origins(self, kind, index):
         """The sorted origins an element is known by (a face: its own; an edge: those of the
-        faces on both sides, "" for one that has none); [] when it cannot be told by them."""
-        if self.owner is None or kind not in ("Face", "Edge"):
+        faces on both sides; a corner: those of the faces that meet there; "" for one that has
+        none); [] when it cannot be told by them."""
+        if self.owner is None:
             return []
-        faces = [index] if kind == "Face" else self.beside(index)
-        if kind == "Edge" and len(faces) != 2:
+        if kind == "Vertex":
+            faces = self.around(index)
+        else:
+            faces = [index] if kind == "Face" else self.beside(index)
+        if (kind == "Edge" and len(faces) != 2) or (kind == "Vertex" and len(faces) < 2):
             return []
         found = sorted(self.origin(f) for f in faces)
         return found if any(found) else []
@@ -687,6 +702,8 @@ def _pieces_of(pool, kind, index, among):
 
     if list(among) == [index]:
         return [index]
+    if kind == "Vertex":  # (a corner has no pieces: these are corners between the same faces)
+        return list(among)
     here = pool.element(kind, index)
     if kind == "Edge":
         return [i for i in among if blend._same_curve(here, pool.element(kind, i), 1e-5)]
@@ -715,7 +732,7 @@ def _by_origin(pool, kind, rec, taken, scale):
     if not origins_of(rec) or getattr(pool, "owner", None) is None:
         return None
     found = [i for i in pool.made_by(kind, rec) if "%s%d" % (kind, i) not in taken]
-    if not found or (len(found) > 1 and rec.get("mc") != 1):
+    if not found or (len(found) > 1 and (rec.get("mc") != 1 or kind == "Vertex")):
         return None
     if len(found) == 1:
         return Found("%s%d" % (kind, found[0]), MADE, 1) if rec.get("mc") == 1 else None

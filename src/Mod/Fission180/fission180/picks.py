@@ -86,6 +86,32 @@ def _busy(doc):
         return True
 
 
+_PASSING = set()  # designs whose steps after a failed one are computed one by one just now
+
+
+class passing:
+    """Context manager: the steps after a failed one are computed one by one on the shape before it
+    (timeline_ops): a recompute as any other, though FreeCAD does not say so."""
+
+    def __init__(self, doc):
+        self._doc = doc
+
+    def __enter__(self):
+        _PASSING.add(self._doc.Name)
+        return self
+
+    def __exit__(self, *exc):
+        _PASSING.discard(self._doc.Name)
+        if _keeper["observer"] is not None:
+            _keeper["observer"].slotRecomputedDocument(self._doc)
+        return False
+
+
+def computing(doc):
+    """True while the design is recomputed: a pick that changes now is FreeCAD's doing."""
+    return bool(doc.Recomputing) or doc.Name in _PASSING
+
+
 def _in_body(obj):
     try:
         parent = obj.getParentGeoFeatureGroup()
@@ -120,7 +146,9 @@ def _is_helper(obj):
 
     if _is_binder(obj):
         return True
-    return getattr(obj, components.ROLE_PROP, "") == components.REF_ROLE
+    if getattr(obj, components.ROLE_PROP, "") == components.REF_ROLE:
+        return True
+    return type(getattr(obj, "Proxy", None)).__module__ == "fission180.revolve"
 
 
 _CHOSEN = set()  # {(document, binder)}: linked to a whole object on purpose since its last compute
@@ -984,7 +1012,7 @@ class Keeper:
     def _name_changes(self, obj, prop):
         """FreeCAD is about to rename picks of `obj`: noted when they are the remembered ones."""
         try:
-            if prop in NOT_PICKS or not obj.Document.Recomputing:
+            if prop in NOT_PICKS or not computing(obj.Document):
                 return
             if (obj.Document.Name, obj.Name, prop) in self._renamed:
                 return
@@ -1026,7 +1054,7 @@ class Keeper:
             pattern_copies.shape_changed(obj)
         if prop in NOT_PICKS:
             return
-        if prop == "ExternalGeo" and obj.Document.Recomputing:
+        if prop == "ExternalGeo" and computing(obj.Document):
             try:  # (FreeCAD has projected it again and solves it next)
                 between = _busy(obj.Document) or operating(obj.Document)
                 projected_curves.check(obj, drop=not between)
@@ -1038,7 +1066,7 @@ class Keeper:
                 if _busy(obj.Document) or PICKS not in obj.PropertiesList:
                     return
                 key = (obj.Document.Name, obj.Name)
-                if not obj.Document.Recomputing:  # (FreeCAD empties a lost pick in a recompute)
+                if not computing(obj.Document):  # (FreeCAD empties a lost pick in a recompute)
                     _CHOSEN.add(key)
                     return
             elif not obj.getTypeIdOfProperty(prop).startswith("App::PropertyLinkSub"):

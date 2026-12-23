@@ -1,0 +1,278 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""More parts for hard_edits.py, made with the tools hard_parts.py leaves out: Loft, Emboss, Split Face,
+Replace Face, the PLASTIC steps, hems, bends and corner closures, surfaces made solid, patterns on a
+path, a gear, a coil, screws from the library."""
+
+import math
+
+import FreeCAD as App
+
+from Fission180Tests.headless.edits_kept_check import (
+    BACK, DOWN, UP, X, Y, chamfer, circle, disc, extrude, face, fillet, line, rect, sketch,
+)  # fmt: skip
+from Fission180Tests.headless.hard_edits import Part
+from Fission180Tests.headless.hard_parts import (
+    FRONT, Z, cylinder, deep, drawn, each, edit, near, outline, poly, size,
+)  # fmt: skip
+
+
+def lift(target, value):
+    """The offset plane a sketch lies on moved."""
+
+    def change(b, p):
+        there = b.objects[target].AttachmentOffset
+        b.objects[target].AttachmentOffset = App.Placement(
+            App.Vector(0, 0, value(p) if callable(value) else p[value]), there.Rotation
+        )
+
+    return change
+
+
+def _square(side, shift=0.0):
+    s = side / 2.0
+    return [("front", (shift - s, -s)), ("right", (shift + s, -s)), ("back", (shift + s, s)),
+            ("left", (shift - s, s))]  # fmt: skip
+
+
+# ---- a lofted duct with a flange
+def duct(p):
+    """A square duct that narrows upwards, open at both ends, on a flange with four screw holes; half of
+    one side of the flange pushed out, a mark sunk into the sloped front."""
+    a, b, h = p["a"], p["b"], p["h"]
+    w = a / 2.0 + 14
+    slope = [0, -h, (a - b) / 2.0]
+    slope = [v / math.hypot(*slope) for v in slope]
+    return [
+        sketch("s1", "XY", [poly("low", _square(a))]),
+        drawn("s1", _square(a)),
+        sketch("s2", "XY", [poly("high", _square(b))], h),
+        drawn("s2", _square(b)),
+        {"op": "sf_loft", "id": "l1", "profiles": [{"profile": "s1"}, {"profile": "s2"}],
+         "operation": "new_body"},
+        {"op": "sf_shell", "id": "sh", "inside": 2,
+         "faces": {"any_of": [face(UP, z=h), face(DOWN, z=0)]}},
+        sketch("s5", "XZ", [disc("mark", 0, h / 2.0, 5)]),
+        {"op": "emboss", "id": "em", "sketch": "s5", "depth": 0.8, "effect": "deboss",
+         "faces": face(slope)},
+        sketch("s3", "XY", [{"center_rect": [0, 0, 2 * w, 2 * w], "name": "plate"}, disc("bore", 0, 0, 10)], 0, face(DOWN, z=0)),
+        extrude("e1", "s3", 6, flip=True),
+        fillet("f1", line(UP, 4, z=-3), 4),
+        {"op": "split_face", "id": "sf", "faces": face(X, x=w), "tool": "XZ"},
+        {"op": "press_pull", "id": "pp", "distance": 2, "faces": near(face(X, x=w), w, w / 2.0, -3)},
+        sketch("s4", "XY", [disc("screw", w - 7, w - 7, 2.5)], -6, face(DOWN, z=-6)),
+        extrude("e2", "s4", 30, "cut"),
+        {"op": "circular_pattern", "id": "p1", "features": ["e2"], "axis": "Z", "quantity": 4},
+        chamfer("c1", {"any_of": [line(X, y=b / 2.0, z=h), line(X, y=-b / 2.0, z=h)]}, 0.5),
+        fillet("f2", circle(10, z=-6), 1),
+        chamfer("c2", circle(2.5, 4, z=-6), 0.6),
+    ]  # fmt: skip
+
+
+DUCT = Part(
+    "duct", duct, {"a": 60, "b": 34, "h": 50},
+    {"a": each(outline("s1", lambda p: _square(p["a"])),
+               size("s3", plate_width=lambda p: p["a"] + 28, plate_height=lambda p: p["a"] + 28),
+               size("s4", screw_x=lambda p: p["a"] / 2.0 + 7, screw_y=lambda p: p["a"] / 2.0 + 7)),
+     "b": outline("s2", lambda p: _square(p["b"])),
+     "h": each(lift("s2", "h"), size("s5", mark_y=lambda p: p["h"] / 2.0))},
+    [
+        ("wide", {"a": 110}), ("narrow", {"a": 44}), ("top_wider", {"b": 74}), ("top_small", {"b": 20}),
+        ("high", {"h": 120}), ("low", {"h": 20}), ("no_shell", {"off": ("sh",)}),
+        ("no_mark", {"off": ("em",)}), ("no_split", {"off": ("sf", "pp")}),
+        ("all", {"a": 90, "b": 60, "h": 30}), ("no_flange_round", {"off": ("f1",)}),
+        ("mark_late", {"moved": (("s5", "after", "p1"), ("em", "after", "s5"))}),
+    ],
+)  # fmt: skip
+
+
+# ---- two halves of a plastic case
+def case(p):
+    """A case of two shelled halves: rounded corners, a screw boss through both, a lip along the rim, a
+    hook, slots in the floor and a cable hole in the front."""
+    w, d, h, up = p["w"], p["d"], p["h"], p["up"]
+    rim = [line(X, z=h, y=2), line(X, z=h, y=d - 2), line(Y, z=h, x=2), line(Y, z=h, x=w - 2)]
+    return [
+        sketch("s1", "XY", [rect("low", 0, 0, w, d)]),
+        extrude("e1", "s1", h),
+        {"op": "sf_shell", "id": "h1", "inside": 2, "faces": face(UP, z=h)},
+        sketch("s2", "XY", [rect("top", 0, 0, w, d)], h, face(UP, z=h)),
+        extrude("e2", "s2", up, "new_body"),
+        {"op": "sf_shell", "id": "h2", "inside": 2, "faces": face(DOWN, z=h)},
+        {"op": "use_body", "id": "u1", "step": "e1"},
+        sketch("s3", "XY", [rect("slot", 30, 12, 33, 28)], 2, face(UP, z=2)),
+        extrude("e3", "s3", 6, "cut", flip=True),
+        {"op": "rectangular_pattern", "id": "p1", "features": ["e3"], "direction": "X", "quantity": 3,
+         "distance": 7, "distance_type": "spacing"},
+        fillet("f1", {"any_of": [line(Z, 2, x=0, z=h / 2.0), line(Z, 2, x=w, z=h / 2.0)]}, 1.5),
+        {"op": "sf_lip", "id": "l1", "of": "f1", "edges": {"any_of": rim}},
+        {"op": "use_body", "id": "u2", "step": "e1"},
+        sketch("s4", "XZ", [disc("cable", 45, 9, 3)], 0, face(FRONT, y=0)),
+        extrude("e4", "s4", 4, "cut", flip=True),
+        chamfer("c1", circle(3, y="min"), 0.5),
+        {"op": "use_body", "id": "u3", "step": "e2"},
+        fillet("f2", {"any_of": [line(X, 2, z=h + up)]}, 1.5),
+        sketch("s5", "XY", [disc("light", 12, d - 12, 2.5)], h + up, face(UP, z=h + up)),
+        extrude("e5", "s5", 8, "cut", flip=True),
+        chamfer("c2", circle(2.5, z=h + up), 0.4),
+    ]  # fmt: skip
+
+
+CASE = Part(
+    "case", case, {"w": 80, "d": 50, "h": 20, "up": 12},
+    {"w": each(size("s1", low_width="w"), size("s2", top_width="w")),
+     "d": each(size("s1", low_height="d"), size("s2", top_height="d"),
+               size("s5", light_y=lambda p: p["d"] - 12)),
+     "h": deep("e1", "h"), "up": deep("e2", "up")},
+    [
+        ("wide", {"w": 160}), ("narrow", {"w": 60}), ("deep", {"d": 100}), ("high", {"h": 40}),
+        ("low", {"h": 14}), ("high_lid", {"up": 30}), ("flat_lid", {"up": 6}),
+        ("all", {"w": 120, "d": 70, "h": 28, "up": 16}), ("no_slots", {"off": ("e3", "p1")}),
+        ("no_rounds", {"off": ("f1", "f2")}), ("no_lip", {"off": ("l1",)}),
+        ("cable_early", {"moved": (("s4", "before", "s3"), ("e4", "after", "s4"))}),
+    ],
+)  # fmt: skip
+
+
+# ---- a folded bracket with hems and a closed corner
+def _floor(p):
+    w, d = p["w"], p["d"]
+    return [("front", (0, 0)), ("right", (w, 0)), ("back", (w, d)), ("notch", (30, d)),
+            ("step", (30, d - 20)), ("left", (0, d - 20))]  # fmt: skip
+
+
+def tray(p):
+    """A sheet floor with walls on two sides that meet in a closed corner, an open hem on one, a tongue
+    bent down along a line, rounded corners, holes in the floor and in the hemmed wall."""
+    w, d, wall = p["w"], p["d"], p["wall"]
+    return [
+        sketch("s1", "XY", [poly("floor", _floor(p))]),
+        drawn("s1", _floor(p)),
+        {"op": "sf_flange", "id": "f1", "kind": "base", "profile": "s1"},
+        {"op": "sf_flange", "id": "f2", "kind": "edge",
+         "edges": [[w, d / 2.0, 1], [w / 2.0 + 15, d, 1]], "options": {"height": wall}},
+        {"op": "sf_sm_corner_closure", "id": "c1", "dominant": [w - 0.7071068, d, 1 + wall / 2.0],
+         "submissive": [w, d - 0.7071068, 1 + wall / 2.0],
+         "options": {"alignment": "symmetric", "gap": 0.2, "relief": "square", "placement": "vertex"}},
+        {"op": "sf_sm_hem", "id": "h1", "edges": [[w, d / 2.0, 1 + wall]], "options": {"type": "open"}},
+        sketch("s2", "XY", [disc("vent", 40, 25, 4)], 1, face(UP, z=1)),
+        extrude("e1", "s2", 10, "cut", flip=True),
+        sketch("s3", "XY", [{"line": [16, -5, 16, d + 5]}], 1, face(UP, z=1)),
+        {"op": "sf_sm_bend", "id": "b1", "face": [60, 10, 1], "lines": "s3",
+         "options": {"angle": 45, "position": "start", "flip": True}},
+        sketch("s4", "YZ", [disc("jack", 20, 9, 2)], w, face(X, x=w)),
+        extrude("e2", "s4", 3, "cut", flip=True),
+        chamfer("k1", circle(4, z=1), 0.2),
+    ]  # fmt: skip
+
+
+TRAY = Part(
+    "tray", tray, {"w": 100, "d": 60, "wall": 20},
+    {"w": outline("s1", _floor), "d": outline("s1", _floor),
+     "wall": edit("sf_flange_edit", "f2", height="wall")},
+    [
+        ("wide", {"w": 200}), ("narrow", {"w": 80}), ("shallow", {"d": 50}), ("high", {"wall": 45}),
+        ("low", {"wall": 16}), ("both", {"w": 150, "wall": 30}), ("no_corner", {"off": ("c1",)}),
+        ("no_hem", {"off": ("h1",)}), ("no_vent", {"off": ("e1", "k1")}), ("no_bend", {"off": ("b1",)}),
+        ("vent_early", {"moved": (("s2", "before", "f2"), ("e1", "after", "s2"))}),
+    ],
+)  # fmt: skip
+
+
+# ---- a gear, a coil round its hub, pins along a path
+def sprocket(p):
+    """A gear with a hub on it, a coil wound round the hub, pins along a circle drawn on its side, a
+    keyway, rounds and a screw hole into the hub."""
+    n, wide, hub = p["n"], p["wide"], p["hub"]
+    return [
+        {"op": "sf_gear", "id": "g1", "plane": "XY", "type": "spur", "module": 2, "teeth": n,
+         "pressure_angle": 20, "fillet": 0.5, "thickness": wide, "hole": 10},
+        sketch("s1", "XY", [disc("hub", 0, 0, 9), disc("bore", 0, 0, 5)], wide, face(UP, z=wide)),
+        extrude("e1", "s1", hub),
+        fillet("f1", circle(9, z=wide), 1),
+        {"op": "sf_coil", "id": "co", "plane": {"face": face(UP, z=wide + hub)}, "diameter": 14,
+         "type": "rev_height", "revolutions": 2, "height": 6, "section_size": 1.5, "operation": "join"},
+        sketch("s2", "XY", [disc("pin", 14, 0, 1.5)], wide, face(UP, z=wide)),
+        extrude("e2", "s2", 3),
+        sketch("s3", "XY", [disc("path", 0, 0, 14)], wide, face(UP, z=wide)),
+        {"op": "path_pattern", "id": "p1", "features": ["e2"], "path": {"sketch": "s3"}, "quantity": 6,
+         "distance": 2 * math.pi * 14, "orientation": "path"},
+        sketch("s4", "XY", [rect("key", 4, -1.5, 6.5, 1.5)], 0, face(DOWN, z=0)),
+        extrude("e3", "s4", 60, "cut"),
+        chamfer("c1", circle(1.5, 6, z=wide + 3), 0.3),
+        {"op": "hole_at", "id": "o1", "face": cylinder(9), "at": [0, 9, wide + hub / 2.0],
+         "extent": "distance", "depth": 3.5, "diameter": 2, "tap_type": "simple",
+         "drill_point": "flat"},
+    ]  # fmt: skip
+
+
+SPROCKET = Part(
+    "sprocket", sprocket, {"n": 24, "wide": 8, "hub": 14},
+    {"n": edit("sf_gear_edit", "g1", teeth="n"), "wide": edit("sf_gear_edit", "g1", thickness="wide"),
+     "hub": deep("e1", "hub")},
+    [
+        ("more_teeth", {"n": 40}), ("fewer", {"n": 21}), ("thick", {"wide": 20}), ("thin", {"wide": 4}),
+        ("no_coil", {"off": ("co",)}), ("no_round", {"off": ("f1",)}), ("no_pins", {"off": ("e2", "p1")}),
+        ("all_wide", {"n": 30, "wide": 14}), ("no_key", {"off": ("e3",)}),
+        ("key_early", {"moved": (("s4", "before", "s1"), ("e3", "after", "s4"))}),
+    ],
+)  # fmt: skip
+
+
+# ---- faces of the part turned about its edges, and turned to its corners
+def _wedge_outline(p):
+    w, d = p["w"], p["d"]
+    corners = [("front", (0, 0)), ("right", (w, 0)), ("back", (w, d)), ("left", (0, d))]
+    if p["cut"]:
+        corners = [("bevel", (0, 12)), ("front", (12, 0))] + corners[1:]
+    if p["step"]:
+        i = next(i for i, (n, _at) in enumerate(corners) if n == "back")
+        corners[i : i + 1] = [("back", (w, d)), ("in", (w - 20, d)), ("deep", (w - 20, d - 10))]
+        corners[-1] = ("left", (0, d - 10))
+    return corners
+
+
+def wedge(p):
+    """A plate with a side turned out about its lower edge, a rib whose end is turned to a corner of
+    the plate, a hole, rounds: faces and edges of the part as profile, axis and end of a Revolve."""
+    w, d, h = p["w"], p["d"], p["h"]
+    return [
+        sketch("s1", "XY", [poly("plate", _wedge_outline(p))]),
+        drawn("s1", _wedge_outline(p)),
+        extrude("e1", "s1", h),
+        sketch("s2", "XY", [disc("hole", 25, 14, 4)], h, face(UP, z=h)),
+        extrude("e2", "s2", 40, "cut", flip=True),
+        {"op": "sf_revolve", "id": "r1", "face": near(face(X, x=w), w, 5, h / 2.0),
+         "axis": {"edge": line(Y, x=w, z=0)}, "angle": 30, "operation": "join"},
+        sketch("s3", "XY", [rect("rib", 35, 10, 40, 24)], h, face(UP, z=h)),
+        extrude("e3", "s3", 6),
+        {"op": "sf_revolve", "id": "r2", "face": face([0, -1, 0], y=10, z=h + 3),
+         "axis": {"edge": line(Z, x=40, y=10, z=h + 3)}, "type": "to", "to": {"vertex": [w, 0, h]},
+         "operation": "join"},
+        fillet("f1", circle(4, z=h), 1),
+        chamfer("c1", line(X, y=24, z=h + 6), 0.8),
+        sketch("s4", "XY", [disc("pin", 25, 30, 3)], h, face(UP, z=h)),
+        extrude("e4", "s4", 5),
+        chamfer("c2", circle(3, z=h + 5), 0.5),
+    ]  # fmt: skip
+
+
+WEDGE = Part(
+    "wedge", wedge, {"w": 80, "d": 50, "h": 10, "cut": False, "step": False},
+    {"w": outline("s1", _wedge_outline), "d": outline("s1", _wedge_outline),
+     "cut": outline("s1", _wedge_outline), "step": outline("s1", _wedge_outline), "h": deep("e1", "h")},
+    [
+        ("wide", {"w": 160}), ("narrow", {"w": 62}), ("deep", {"d": 100}), ("thick", {"h": 20}),
+        ("corner_cut", {"cut": True}), ("ell", {"step": True}), ("no_hole", {"off": ("e2", "f1")}),
+        ("both_cut", {"cut": True, "step": True, "w": 120}), ("all", {"w": 100, "d": 70, "h": 14}),
+        ("no_turn", {"off": ("r1",)}),
+        ("hole_late", {"moved": (("f1", "after", "e4"), ("e2", "before", "f1"), ("s2", "before", "e2"))}),
+        ("rib_early", {"moved": (("s3", "before", "s2"), ("e3", "after", "s3"))}),
+    ],
+)  # fmt: skip
+
+
+PARTS = [DUCT, CASE, TRAY, SPROCKET, WEDGE]
+QUICK = {
+    "duct": ("all",), "case": ("all",), "tray": ("both",), "sprocket": ("all_wide",),
+    "wedge": ("both_cut",),
+}  # fmt: skip

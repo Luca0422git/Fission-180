@@ -12,6 +12,7 @@ More ways to an origin, since FreeCAD's names do not lead back to it:
   * a flat side of a revolve ("the end of the hub") has a name made of whichever corners it has; its
     curve is the line of the sketch that turns into it (_revolved);
   * a corner of the sketch is told by the curves that meet in it (_corner);
+  * a revolve of a face of the part begins with that face's edges (_from_a_face);
   * a step that keeps no names (Press Pull, Delete Face, Split...) numbers its faces anew. A face of
     it is the face of the step before it that lies on the same surface there (carried.py), and so on
     back to the sketch, or to an imported body: "ImportedShape.f12", its twelfth face.
@@ -32,6 +33,7 @@ _COPY = re.compile(r";_(\d+)$")
 _MADE = re.compile(r"^;(?::([A-Z]\d*)(?:#[0-9a-f]+)?;)?([A-Z0-9]+)")
 _ANEW = re.compile(r"^(Face|Edge|Vertex)\d+")  # numbered anew: a step that keeps no names
 _FLAT = ";:L;RVL"  # a revolve's flat side, called after its corners
+_SWEPT, _LAST = ";:G;RVL", ";RVL"  # the side of a revolve, and the end of a part turn
 LONGEST = 400  # steps back at most
 
 
@@ -165,6 +167,8 @@ def origin(owner, name, sketches):
         if owner.Shape.getElementMappedName(name) not in ("", name, None):
             return ""  # (it has a name, and that name cannot be read)
         steps, began = [], name  # (a shape without names: its own numbers)
+    if began.startswith("Edge") and steps and steps[-1][1] in (_SWEPT, _LAST):
+        return _after(_from_a_face(doc, steps[-1], began, sketches), steps)
     if _ANEW.match(began):
         from . import carried
 
@@ -245,6 +249,29 @@ def _after(began, steps):
             return ""
         made.append((op.group(1) or "") + op.group(2))
     return "/".join([began] + made[::-1])
+
+
+def _from_a_face(doc, step, began, sketches):
+    """The origin of what a Revolve of a face of the part made: called after the edges of the copy it
+    turns (revolve.FaceLink), here after the face of the part on the other side of that edge."""
+    from . import carried
+
+    link = carried._by_number(doc, step[0])
+    if link is None or "Picked" not in link.PropertiesList:
+        return ""
+    try:
+        ((owner, (name,)),) = link.Picked
+        if step[1] == _LAST:
+            return "%s.end" % link.Name
+        face = owner.Shape.getElement(name)
+        edge = face.Edges[int(re.match(r"Edge(\d+)$", began).group(1)) - 1]
+        for i, other in enumerate(owner.Shape.Faces, start=1):
+            if not other.isSame(face) and any(e.isSame(edge) for e in other.Edges):
+                made = origin(owner, "Face%d" % i, sketches)
+                return "%s.%s" % (link.Name, made.replace("/", "+")) if made else ""
+    except Exception:
+        pass
+    return ""
 
 
 _turned = {}  # (document, revolve) -> (the shape read, {the end of a flat side's name: origin})
