@@ -194,6 +194,14 @@ class Window(unittest.TestCase):
         self.assertTrue(cool.said_by_lost(thin, lost))
         self.assertFalse(cool.said_by_lost(thin, []))
         self.assertFalse(cool.said_by_lost("Vent 1 is closed off by a body right behind it.", lost))
+        self.assertEqual(cool.grid_words("The walls of Case are lost on this grid: air would pass where the drawing is closed. "
+                                         "Use more cells.", "fast"), cool.lost_wall_words(["Case"], True))
+        partly = cool.grid_words("Parts of Air Duct are thinner than the cells; there they were made one cell thick.", "fast")
+        self.assertIn("walls of Air Duct are calculated thicker", partly)
+        self.assertIn("choose Normal or Fine", partly)
+        many = "The many small faces need 104490 cells, more than the 60000 asked for."
+        self.assertIn("104490 cells", cool.grid_words(many, "fast"))
+        self.assertEqual((cool.only_time(many), cool.only_time(thin)), (True, False))
         self.assertIn("a slot in Sink", cool.lost_gap_words([("Sink", "Sink", 0.4)]))
         self.assertIn("Lid and Can", cool.lost_gap_words([("Lid", "Can", 0.4)]))
 
@@ -202,7 +210,7 @@ class Window(unittest.TestCase):
         self.assertAlmostEqual(cool.grid_doubt(["Fan 2 is only 3 cells wide: a rough guess.", "Lid is thin."]), 2.0 / 9.0)
         self.assertEqual(cool.grid_doubt(["A gap of 8 mm has only 6 cells across it"]), 0.0)
         rough = "Settled: still. Part of the air is turbulent; how it takes up heat there is known to about 20 %, up or down."
-        self.assertEqual((cool.turbulent_doubt(rough), cool.turbulent_doubt("Settled: off by about 5 %.")), (0.1, 0.0))
+        self.assertEqual((cool.turbulent_doubt(rough), cool.turbulent_doubt("Settled: off by about 5 %.")), (0.2, 0.0))
         try:
             from fission180 import air_grid_core as ag
         except ImportError:

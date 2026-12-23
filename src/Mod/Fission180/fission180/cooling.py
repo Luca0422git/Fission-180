@@ -723,7 +723,7 @@ def precheck(study, case="active"):
         out += [("warning", note) for note in made.notes + [core.hole_words(name) for name in made.unsized]]
         out += _air_checks(made, settings(study))
     except (SimulationError, _grid().BadCase) as exc:
-        out.append(("error", str(exc)))
+        out.append(("error", core.grid_words(str(exc), settings(study)["grid"])))
     hot = [p.key for p in parts if p.power > 0 and p.limit is None]
     if hot and len(hot) == len([p for p in parts if p.power > 0]):
         out.append(("warning", "No heat source has a highest temperature: the results cannot say whether %s stays cool enough."
@@ -1007,6 +1007,7 @@ class Job(simulation_own.OwnJob):
     def stage_air(self):
         ag = _grid()
         options = ag.Options(cells=self.plan.cells, radiation=self.plan.radiation)
+        key = settings(self.study)["grid"]
 
         def progress(share, words=None, live=None):
             self.live = live or self.live
@@ -1018,7 +1019,7 @@ class Job(simulation_own.OwnJob):
             except ag.Stopped:
                 return None
             except ag.BadCase as exc:
-                raise SimulationError(str(exc))
+                raise SimulationError(core.grid_words(str(exc), key))
 
         yield self.background(work)
         if self.given is None and not self._cancel:
@@ -1164,7 +1165,8 @@ class Job(simulation_own.OwnJob):
         grid, room = settings(self.study)["grid"], self.plan.case.ambient
         missing = _lost(self.plan.case, r.grid, *_grid().rasterize(self.plan.case, r.grid)[1::-1])
         self.notes += [text for _level, text in missing]
-        said = [(note, core.grid_words(note, grid)) for note in r.notes if not core.said_by_lost(note, missing)]
+        said = [(note, core.grid_words(note, grid)) for note in r.notes
+                if not core.said_by_lost(note, missing) and not core.only_time(note)]
         # (coarse gaps let too much air through, turbulent air takes up heat within a band: parts may be warmer)
         air_doubt = min(1.0, core.grid_doubt(r.notes) + core.turbulent_doubt(r.words))
         parts, rows = [], {}
