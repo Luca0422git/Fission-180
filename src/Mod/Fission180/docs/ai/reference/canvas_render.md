@@ -52,12 +52,12 @@ The call:
 The answer:
 
 ```text
-Rendering  0:26   4 of 640 light paths, rough
+Rendering  0:28   4 of 640 light paths, rough
 {"state":"rendering",
 "light_paths":4,
 "of":640,
 "fineness":"rough",
-"seconds":26.1,
+"seconds":28.1,
 "scene":{"environment":"studio",
 "rotation":0,
 "brightness":100,
