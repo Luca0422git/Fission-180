@@ -3754,6 +3754,10 @@ class CloseDialog(QtWidgets.QDialog):
 def _doc_of_view(widget):
     """The document whose 3D view `widget` (an MDI view) is, or None (another kind of
     view: FreeCAD handles its close)."""
+    if widget.property("fission180Electronics"):  # a schematic's or board's tab
+        from . import electronics_tabs
+
+        return electronics_tabs.document_of(widget)
     for name in App.listDocuments():
         try:
             # A design closed from code (App.closeDocument) has lost its Gui document by
@@ -3986,7 +3990,7 @@ def _watch_closes(*_args):
             widget = sub.widget()
             if widget is None or widget.property("fission180CloseWatch"):
                 continue
-            if widget.inherits("Gui::View3DInventor"):
+            if widget.inherits("Gui::View3DInventor") or widget.property("fission180Electronics"):
                 widget.installEventFilter(watch)
                 widget.setProperty("fission180CloseWatch", True)
     except Exception as exc:
