@@ -35,7 +35,9 @@ not have was taken out. That is what found the first two faults; the ordinary ch
   Gmsh or CalculiX works. No crash, no program left, and a form with a typed number is in the file after the tab's x.
   Wrap Mesh, stopped in the middle, says so and closes cleanly.
 
-CHECKS
+- **The checks on the final code:** Quest check 3 of 3 green (521 checks each), phone check green, `xr_check.sh` with the real VR
+  module and Monado's simulated headset green. Its three parts that need the Android build's files (gl4es twice, fonts) were skipped here.
+  One test was wrong and is repaired: the axis lines were counted in one row of pixels while the pretend head sways.
 
 ## Speed and memory in the pretend headset, against beta 5.0 on the same machine (each twice)
 
