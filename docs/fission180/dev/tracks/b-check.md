@@ -46,14 +46,13 @@ solid without a word. What was wrong lay mostly just behind it, in the steps peo
 - **Volumes** of the eight against the smooth surface: at most 2 millionths off. Gaps in a finished form: 0.0000001 mm.
 - **14 long sessions** of 8 to 25 tools with symmetry, creases, stars and holes: every state back by Undo and again by Redo, the
   same after saving in the middle, after Finish and its Undo, and after Cancel.
-- Esc in the middle of a drag, Cancel, a second design in front, inches, symmetry cleared next to creases, copy and paste,
-  suppress, delete, two forms in one design, a moved component and its copies.
+- Esc in a drag, Cancel, a second design, inches, symmetry cleared next to creases, copy, suppress, delete, moved components.
 
 ## Still wrong
 
-- The spoon (2.5 mm with a round rim) cannot be hollowed: its rim bends more tightly than any useful wall. That is said.
-- A chair's boss that hung over its edge failed once the edge was moved away; the timeline only says "could not be computed".
-- A form with many patches is slow in later steps: on the knob each took 5 to 26 seconds here.
+- The spoon (2.5 mm, round rim) cannot be hollowed: the rim bends too tightly for any useful wall. That is said.
+- A chair's boss that hung over its edge failed when the edge moved away; the timeline says only "could not be computed".
+- Later steps on a form of many patches are slow: 5 to 26 seconds each on the knob here.
 - Where sharp lines cross the foot of a pulled-out arm, Shell may refuse a wall that would fit (it says how uneven it would be).
 
 ## Decided without asking
