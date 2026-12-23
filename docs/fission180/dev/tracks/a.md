@@ -96,8 +96,9 @@ The silent ones, worst first (each was a wrong part without a word):
     a round bar, its front turned a full circle round its bottom edge: the block came back as it was, or with a piece
     missing (33,829 or 19,990 mm³), and all was called well. It is 97,186 mm³ now. The mistake is OpenCASCADE's (the geometry
     kernel under FreeCAD). Every Revolve is checked as soon as it is computed, and a wrong one is done again
-    in wedges. Proof: 360 Revolves of the sides of four parts, each compared with points thrown at it and with
-    its eighths. When no way is right the part stays as it was and the step is yellow and says so.
+    in wedges. Proof: 510 Revolves (Join and Cut) of the sides of three parts, each compared with points thrown at it and
+    with its eighths: OpenCASCADE had 12 of them wrong, now none is. When no way is right the part stays as it was and
+    the step is yellow and says so.
 24. **Undo of an early edit that switched something behind it**: the steps were right again but one: a sketch had lost its
     face and was yellow. Undo and Redo put back every face and edge a step stood on now, also after several in a row.
 25. **A line of a sketch between two projected corners**, when those corners got a round and lost it again: the line's ends
