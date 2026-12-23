@@ -111,9 +111,22 @@ class CodePanel(Panel):
         self.editor = Editor(text)
         self.editor.textChanged.connect(self._typed)
         self.editor.left.connect(self._leave_editor)
+        self.editor.names = {kind: lambda k=kind: self._view().names(k) for kind in code_design.KINDS}
+        self.about = QtWidgets.QLabel("")
+        self.about.setObjectName("Fission180Code_about")
+        self.about.setWordWrap(True)
+        self.about.setTextFormat(QtCore.Qt.RichText)  # (the table's own words and the program's names, escaped)
+        self.about.setAlignment(QtCore.Qt.AlignLeft | QtCore.Qt.AlignTop)
+        self.about.setFixedHeight(self.about.fontMetrics().lineSpacing() * 4 + 2)  # (it stays: nothing below it jumps)
+        self.editor.told.connect(self._about)
+        self.box = QtWidgets.QWidget()
+        inside = QtWidgets.QVBoxLayout(self.box)
+        inside.setContentsMargins(0, 0, 0, 0)
+        inside.addWidget(self.editor, 1)
+        inside.addWidget(self.about)
         self.place = QtWidgets.QVBoxLayout()
         self.place.setContentsMargins(0, 0, 0, 0)
-        self.place.addWidget(self.editor)
+        self.place.addWidget(self.box)
         form.addRow(self.place)
         buttons = QtWidgets.QHBoxLayout()
         self.larger = QtWidgets.QPushButton("Larger Window")
@@ -172,6 +185,11 @@ class CodePanel(Panel):
         self._run()
 
     @safe
+    def _about(self, said):
+        self.about.setText(said)
+        self.about.setToolTip(said)  # (whole there when it does not fit)
+
+    @safe
     def _leave_editor(self):
         """Esc in the box: the dialog has the keyboard, so the next Esc cancels it. One Esc too many does not
         throw a program away."""
@@ -183,7 +201,7 @@ class CodePanel(Panel):
             self.window.close()
             return
         self.window = _Window(self)
-        self.window.layout().addWidget(self.editor)
+        self.window.layout().addWidget(self.box)
         self.larger.setText("Back into the Panel")
         self.window.show()
         self.editor.setFocus()
@@ -193,8 +211,8 @@ class CodePanel(Panel):
         if window is None:
             return
         if not self._closed:
-            self.place.addWidget(self.editor)
-            self.editor.show()
+            self.place.addWidget(self.box)
+            self.box.show()
             self.larger.setText("Larger Window")
         window.deleteLater()
 

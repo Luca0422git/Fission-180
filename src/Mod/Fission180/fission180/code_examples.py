@@ -258,7 +258,7 @@ GEAR = '''# A gear on a shaft with a flat side. Two of them run together when
 teeth = param("teeth", 24, min=16, max=80)
 module = param("module", 1.5, min=1, max=3, note="The size of a tooth, in mm")
 thick = param("thick", 8, "mm", min=3)
-slant = param("slant", 0, "deg", min=-20, max=20, note="Slanted teeth run quieter; the other gear needs minus this")
+slant = param("slant", 0, "deg", min=-20, max=20, note="Slanted teeth; the other gear needs minus this")
 shaft = param("shaft", 5, "mm", min=2, max=8)
 room = param("room", 0.1, "mm", min=0, max=0.2)
 
