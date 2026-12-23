@@ -807,14 +807,23 @@ Proof, `Fission180Tests/headless/sim_event_check.py`, through a study as a perso
 
 | Case | Formula | Fission 180 | Off |
 |---|---|---|---|
-| Load at once on a bar: the mean force on its hold | 10000 N | 9991.7 N | -0.08 % |
-| ... energy lost on the way | 0 % | 0.40 % | |
-| Body thrown up: speed at the start; its acceleration there | 980.66 mm/s; 9806.6 mm/s2 | 980.66; 9806.6 | 0.00 % |
-| Drop Test from 2 m: the speed it sets (not a force) | 6263.1 mm/s | 6263.1 | 0.00 % |
-| Body thrown up: how high; load at once: how far the bar stretches | v^2 / 2 g; twice the slow load's | **open** | |
-| Bar flies against a wall: force, how long it touches | rho c v A; 2 L / c | **open** | |
-| Bar dropped upright (Drop Test): force, push | rho c v A; 2 m v | **open** | |
-| Mass falls on a beam; ball bounces; block slides to rest; bar past its yield strength; body that spins | `fusion-event.md` part 7 | **open** | |
+| Body thrown up at 980.7 mm/s: how high; its acceleration | 49.033 mm; 9806.6 mm/s2 | 49.033; 9806.6 | 0.00 % |
+| Block thrown and turned: its angle; its way | 1 rad; 10 mm | 0.99985; 10 | -0.02; 0.00 % |
+| Load at once on a bar: its stretch after 2 L / c (twice the slow load's) | 0.09524 mm | 0.09324 mm | -2.1 % |
+| ... after 4 L / c | 0 mm | 0.00236 mm | 2.5 % of the largest |
+| ... the mean force on its hold; energy lost | 10000 N; 0 % | 9991.7 N; 0.4 % | -0.08 % |
+| Bar flies against a wall at 5 m/s: the pressure while it touches, rho c v | 203.01 MPa | 203.03 MPa | +0.01 % |
+| ... how long it touches, 2 L / c | 38.67 µs | 38.51 µs | -0.4 % |
+| ... the push, 2 m v; how fast it comes back | 0.785 N s; 5000 mm/s | 0.77467; 4872 | -1.3; -2.6 % |
+| Bar dropped upright from 1 m (Drop Test): speed; force while it touches | 4428.7 mm/s; 17981 N | 4428.7; 17996 | 0.00; +0.08 % |
+| ... the push; energy lost | 0.6953 N s; 0 % | 0.68395; 1.6 % | -1.6 % |
+| The same bar in library steel (E 200000, nu 0.3) through the AI's `drop_test`: how long it touches | 39.75 µs | 40.89 µs | +2.9 % |
+| ... the push, 2 m v | 0.6997 N s | 0.7042 N s | +0.6 % |
+| 1 kg lands on a beam | `fusion-event.md` part 7 | **open**: not solved after 900 s | |
+| Ball bounces (Hertz); rigid block that spins; bar past its yield strength; block slides to rest; driven parts | `fusion-event.md` part 7 | **open** | |
+
+Pressure and force are means over the middle of the touch, on one coarse mesh each. The very first peak of a hard, flat hit reads up to a third too high
+(`dev/research/calculix-dynamics.md`); the AI's answers say so.
 
 **Known gaps**: no parts that break (Fusion's element deletion), no material that is stronger when it is hit fast, no air. No Remote constraints and loads,
 Point Masses, Rigid Body and Bolt Connectors, as in the Quasi-Static study. How long an event has to be is not worked out beforehand: the result says when a held rigid
