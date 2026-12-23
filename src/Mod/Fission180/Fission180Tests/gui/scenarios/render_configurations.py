@@ -310,7 +310,6 @@ d_escaped.done_what = "the Render dialog"
 
 def f_cut():
     fill("cut.png")
-    bl.choose(field("scale"), "The Same in All")
     bl.choose(field("configurations"), "Choose...")
 
 
@@ -319,6 +318,7 @@ f_cut.done_what = b_choose.done_what
 
 
 def f_render():
+    bl.choose(field("scale"), "The Same in All")
     h.task_button("OK")
 
 
