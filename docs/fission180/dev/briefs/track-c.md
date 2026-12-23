@@ -80,7 +80,8 @@ cell shapes in one body; a stress analysis of the lattice. A second lattice in t
 - **Blend Distance** (Fusion's word), a row under Skin Thickness: the radius in mm with which walls and struts run into the
   skin, or into the wall of the hollow they fill. 0: a sharp corner, the same mesh as before. Not there with Skin: None.
 - **Drain Holes**, a tick: Hole Diameter (3 mm) and, if wanted, Drain Faces. Each separate empty space gets one hole: on
-  the picked faces, nearest to where they were clicked, else straight up into its lowest point. The dialog says how many
+  the picked faces, nearest to where they were clicked, else from below into its lowest places (of these the one nearest to
+  the middle of the part). The dialog says how many
   empty spaces there are and how many stay closed, and why. Not there with Skin: None.
 - The AI tool `lattice`: `blend`, and `drain` {diameter, faces, at}.
 
@@ -94,11 +95,12 @@ cell shapes in one body; a stress analysis of the lattice. A second lattice in t
   alone takes most of it, the step refuses and says so.
 - Drain holes: made on the finished mesh, by the exact mesh boolean of MESH > Combine, on the few hundred triangles round
   the hole only. The rest of the mesh stays as it is, so it works the same for a skin all round, open faces and a hollow.
-- How many empty spaces there are: the separate inner surfaces of the finished mesh.
+- How many empty spaces there are: the separate inner surfaces of the finished mesh. Pockets of less than a fiftieth of a
+  cell are filled in, with a blend (which closes narrow ways into corners) less than a tenth.
 
 ## Proof
 
-- Radius measured on the mesh; volume against an integration of its own (points thrown at the ball-rolling definition);
+- Radius measured on the mesh; volume against a ball rolled through small cubes by other code;
   closed, nothing crossing; random bodies; blend 0 gives the meshes of the first round bit for bit.
 - Drain: the finished mesh turned into small cubes and flooded from outside, by code that knows nothing of the holes: all
   empty cubes are reached. All seven cells, several bodies, the hollow fill.

@@ -31,6 +31,7 @@ fillet does: type the radius, for example `1 mm`. 0 leaves it sharp.
 - The Solidity stays as you typed it. The rounding uses some of the material, so the walls in the middle get a little
   thinner. If you typed a wall thickness instead, that stays, and the part gets a little heavier.
 - Asked for too much, it says so and makes nothing.
+- The round needs finer triangles: up to four times as many, so OK takes longer. Try it at the end.
 
 ## Drain Holes: let resin and powder out
 

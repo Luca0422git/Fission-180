@@ -860,7 +860,7 @@ def make(points, faces, pattern, density, skin, refinement="Medium", thickness=F
                           np.ptp(p, axis=0), _part_open(p, f, skinned), area=_areas(p, f).sum(), blend=blend)
     _check_size(grid, many, pattern, through)
     own = Own(p, f, pattern, density, skin, thickness, blend, skinned if skin > 0 else None)
-    step = grid_step(pattern, refinement, _thinnest(pattern, own.part * density.low, thickness), skin, blend)
+    step = _step_of(own, grid, many, pattern, density, refinement, thickness, through)
     if look and many > LOOK:
         found = slice_of(p, f, pattern, density, skin, thickness, skinned if skin > 0 else None, many, progress,
                          blend, own.part)
@@ -962,6 +962,16 @@ def _check_size(points, triangles, pattern, cut):
         raise LatticeError(said)
 
 
+def _step_of(own, points, triangles, pattern, density, refinement, thickness, cut):
+    """The grid's step for walls or struts as thin as the blend leaves them. `points`, `triangles`: the estimate for
+    what they would be without; a finer grid has more of both, and that may be too many."""
+    plain, step = (grid_step(pattern, refinement, _thinnest(pattern, part * density.low, thickness), own.skin, own.blend)
+                   for part in (1.0, own.part))
+    if step < plain:
+        _check_size(points * (plain / step) ** 3, triangles * (plain / step) ** 2, pattern, cut)
+    return step
+
+
 def hollows(points, faces):
     """The closed hollows of a closed mesh as bodies of their own: ((points, faces) of them, facing out,
     (points, faces) of the body without them); None: it has none."""
@@ -1001,7 +1011,7 @@ def fill_hollows(points, faces, pattern, density, refinement="Medium", thickness
                           np.ptp(p, axis=0), 1.0, True, _areas(p, f).sum(), blend)
     _check_size(grid, many, pattern, True)
     own = Own(p, f, pattern, density, 0.0, thickness, blend, None, True)
-    step = grid_step(pattern, refinement, _thinnest(pattern, own.part * density.low, thickness), 0.0, blend)
+    step = _step_of(own, grid, many, pattern, density, refinement, thickness, True)
     if look and many > LOOK:
         shown = slice_of(p, f, pattern, density, 0.0, thickness, None, many, progress, blend, own.part)
         if shown is not None:

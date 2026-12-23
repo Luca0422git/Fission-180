@@ -711,12 +711,17 @@ def check_inches():
     try:
         design_units.set_units(doc, 3)
         start = design_units.start_values(lattice.DEFAULTS, lattice.LENGTHS, doc)
-        shown = [start[key] / 25.4 for key in ("CellSize", "Skin", "Thickness")]
+        shown = [start[key] / 25.4 for key in ("CellSize", "Skin", "Thickness", "DrainDiameter")]
         _print(all(abs(v * 100 - round(v * 100)) < 1e-6 or abs(v * 64 - round(v * 64)) < 1e-6 for v in shown),
                "a new lattice starts with %s in" % ", ".join("%g" % v for v in shown))
         one = fill(doc, solid(doc, Part.makeBox(25.4, 25.4, 25.4), "One"), CellSize=6.35, Skin=1.27)
         text = lattice.words(lattice.facts_of(one), False, doc)
         _print("in thick" in text and "mm" not in text, text)
+        one.Blend, one.Drain, one.DrainDiameter = 0.635, True, 3.175
+        doc.recompute()
+        text = lattice.words(lattice.facts_of(one), False, doc)
+        _print(clean(one) and "2 drain holes of 0.125 in" in text and "mm" not in text, text)
+        one.Blend, one.Drain = 0.0, False
         preview.set_formula(one, "CellSize", "0.5 in")
         doc.recompute()
         _print(abs(one.CellSize.Value - 12.7) < 1e-9 and clean(one), "a cell of 0.5 in is 12.7 mm")
@@ -914,11 +919,32 @@ def check_blend():
         by_hand = 30 * 26 * 20 - 0.7 * 26 * 22 * 16
         _print(clean(inner) and abs(volume(inner) - by_hand) < 0.01 * by_hand,
                "in a hollow: volume %.1f, by hand %.1f %s" % (volume(inner), by_hand, mesh.problem(inner)))
+        check_plate(doc)
         wall = filled(inner.Mesh, (0, 0, 2.1)) - filled(inner.Mesh, (0, 0, 3.6))
         _print(wall > 60, "it widens onto the body's own wall: %.1f mm2 more just above it than 1.5 mm higher" % wall)
     finally:
         App.closeDocument(doc.Name)
         shutil.rmtree(folder, ignore_errors=True)
+
+
+def check_plate(doc):
+    """A big flat plate with holes in it, which FreeCAD cuts into long thin triangles: how much skin is left, by the
+    formulas of its planes and cylinders, with a blend and with drain holes (a fault there until 2026-12-23)."""
+    import numpy as np
+
+    a, b, c = 90.0, 70.0, 12.0
+    holes = [(45, 35, 12), (12, 12, 4)]
+    shape = Part.makeBox(a, b, c)
+    for x, y, r in holes:
+        shape = shape.cut(Part.makeCylinder(r, c, V(x, y, 0)))
+    step = fill(doc, solid(doc, shape, "Plate"), CellSize=10.0, Solidity=30.0, Skin=1.2, Blend=1.0, Drain=True)
+    x, y, z = mesh._arrays(step.Mesh)[0].astype(float).T
+    deep = np.minimum.reduce([x, a - x, y, b - y, z, c - z] + [np.hypot(x - u, y - v) - r for u, v, r in holes])
+    facts = lattice.facts_of(step)
+    aside = np.minimum.reduce([np.hypot(x - q[0], y - q[1]) for q in facts["holes_at"]])
+    deep = deep[(deep > 0.02) & (aside > 1.8)]  # (not the plate's own faces, not a drain hole's wall)
+    _print(clean(step) and deep.min() > 0.85 * 1.2 and facts["spaces"] == 2 and facts["left"] == 0,
+           "a plate with holes: %.2f mm of skin at the thinnest place, 1.2 asked; %s" % (deep.min(), step.StepInfo))
 
 
 def shut(step, pitch=0.1):

@@ -15,6 +15,7 @@ from fission180 import lattice_core as core
 from fission180 import lattice_drain_core as draining
 from Fission180Tests.headless.crossings import crossing
 from Fission180Tests.headless.flood import closed_spaces
+from Fission180Tests.unit import test_lattice_core
 from Fission180Tests.unit.test_lattice_core import ball, box, is_closed, turned, volume
 
 BOX = (24.0, 20.0, 16.0)
@@ -90,6 +91,19 @@ class Blend(Lattices):
                                         blend=0.8)
                 self.assertEqual(facts["spaces"], 2, shape)
                 self.assertEqual(self.shut(p, f, 6.0, 0.8), 2, shape)
+
+    def test_the_skin_of_a_plate_with_a_hole(self):
+        """Long thin triangles: a tenth to a fifth of the skin was left there, with a blend and drain holes too
+        (2026-12-23). How thick it is, by the formulas of the plate's planes and its cylinder."""
+        a, b, c, r = 90.0, 70.0, 12.0, 12.0
+        points, faces = test_lattice_core.Skin.plate(None, a, b, c, r)
+        p, f, facts = core.make(points, faces, core.Pattern("Gyroid", (10.0,) * 3), core.Even(0.3), 1.2, "Low",
+                                blend=1.0, drain=draining.Drain(3.0))
+        self.assertEqual((facts["spaces"], facts["holes"], facts["left"]), (2, 2, 0))
+        x, y, z = p.T
+        deep = np.minimum.reduce([x, a - x, y, b - y, z, c - z, np.hypot(x - a / 2, y - b / 2) - r])
+        aside = np.minimum.reduce([np.hypot(x - q[0], y - q[1]) for q in facts["holes_at"]])
+        self.assertGreater(deep[(deep > 0.02) & (aside > 1.8)].min(), 0.85 * 1.2)
 
     def test_none_is_the_mesh_there_was(self):
         points, faces = box(*BOX)

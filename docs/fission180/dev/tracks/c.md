@@ -46,6 +46,11 @@ the other tests (`lattice_check`, `test_lattice_core`), and 103 more with real c
 | **Graded**: along X, Y or Z, from the skin inward, or between two faces you click | Slices cut out and measured: asked 45 / 35 / 25 %, found 45.0 / 35.1 / 25.2 % |
 | **Skin** all round, with open faces, or none | The outside stays the body's own, to the last digit; sharp edges stay sharp without a skin too |
 | The **closed hollow** of a shelled body (Shell with no face picked) filled: a row "Fill" shows up | 12,788 mm3, by hand 12,768; the wall Shell made is untouched |
+| **Blend Distance**: walls and struts run into the skin (or the wall of a hollow) in a round | Struts that end square on a skin: every point in the 16 corners against the ball that would roll there. 1.0 asked: 0.98 to 1.02 mm at High. On a 400 x 300 mm plate with seven holes, 1.5 asked: 1.43 to 1.55 at Low |
+| ... and the Solidity stays | 34 mm cube of 30 %, 1 mm blend: volume within 1 % of the sum by hand; the walls get thinner for it |
+| ... and 0 is as before | 35 meshes with and without the new code: the same to the last digit |
+| **Drain Holes**: one into each closed empty space | Another program floods the finished mesh from outside: nothing stays dry, for all seven cells, boxes, a dome, a hollow, a turned component, a plate with holes. The 2.5D X-Cell is the exception, below |
+| **The skin holds** with both of them, on a big flat plate with holes | 400 x 300 x 20 mm, 1.2 mm asked: thinnest place 1.09 to 1.13 mm at Low, by the formulas of the plate's planes and cylinders. On plates of 90 to 160 mm: 0.93 to 0.99 of what was asked. (Until the check of 2026-12-23 it was 0.10 to 0.18 there: see `track/c-check`) |
 | **3MF and STL** | Read back by a second reader: same triangles, volume and size |
 | **Watertight, and nothing crosses itself** | Looked for by separate code, exact to the last digit: 463 random simple shapes and 212 random CAD bodies (boxes, balls, rings, cones and wedges joined, cut and filleted). 2 of the 212 were refused in words, all others came out closed; in 1 some triangles cross, and they do so already in what FreeCAD makes of the body itself |
 | Undo, redo, save and open, suppress, the body changed, a moved and turned component, inches, two bodies, a parameter as cell size | `lattice_check` |
@@ -76,9 +81,16 @@ says what to change. For most parts a cell of 8 mm or more is kinder to your sli
   refuse in a sentence. (Fusion's lattice is not a solid either.)
 - **Convert Mesh** can make a solid of a small lattice, but slowly (25,000 triangles took 86 s) and of thousands of tiny faces.
 - **No strength calculation.** SIMULATION takes solids only. That it is lighter is measured; that it is strong enough is not.
-- **No blend at the skin** (Fusion's Blend Distance). "From the Skin Inward" gets near it: dense at the skin, light in the middle.
-- **Closed on all sides, resin and powder stay inside.** Leave a face open, or drill it afterwards: a cylinder, MESH > Tessellate,
-  MESH > Combine > Cut (tried). For filament it does not matter. A gyroid has two separate empty spaces, so it needs two holes.
+- **The blend is a true round only up to about an eighth of the cell** (1 mm for a cell of 8 mm). Above that, and where a wall meets the
+  skin at a very flat angle (under about 37 degrees), it comes out smaller than typed. It rounds the lattice into the skin, not the
+  lattice's own corners, nor the skin's inner edges.
+- **One drain hole for each empty space, not two**: air has to come in where the resin goes out. Leave a face open for a part full of resin.
+- **The 2.5D X-Cell** has a separate pipe for every opening, dozens of them. Those too slim for the hole stay closed at the
+  sides; the dialog says how many (in a 40 x 30 x 20 mm box 17 of 75, with holes of 3 mm).
+- **A blend costs triangles**: the round needs a finer grid, up to four times the triangles (the 400 x 300 mm plate: 4.6 million for 1.5) and
+  three times the time. The dialog says how many it will be; Refinement Low or a bigger cell brings it down.
+- **Tiny closed pockets are not counted**: less than a fiftieth of a cell, with a blend a tenth. In a box they are filled in; in a hollow a few
+  cubic millimetres can stay.
 - **A rare body cannot be filled** (2 of 212 random ones): where faces meet at a very flat angle FreeCAD itself makes faulty triangles.
   Finer ones are tried and small gaps closed; if that does not help it refuses, and says why.
 - **Walls are not exactly even**: a few hundredths of a millimetre up and down (above); at Low a tenth.
@@ -94,7 +106,11 @@ says what to change. For most parts a cell of 8 mm or more is kinder to your sli
 - **Octet, open faces, wall thickness and Fill are our own**; Fusion has them differently or not at all.
 - **Crumbs are left out.** Without a skin the faces cut off bits that hang on nothing. Bits smaller than half a cell's
   material are dropped, and the text says how many.
-- **Drain holes have no box of their own**: see above.
+- **Drain holes: 3 mm, off at first**, and by themselves they go in from below. "Below" is the design's own down, not the component's.
+  Fusion's Volumetric Lattice has nothing like it that I could find; the rows and words are ours.
+- **"Blend Distance" is Fusion's name.** That it means the radius of the round is a guess.
+- **A blend takes its material from the walls**, so the Solidity stays what you typed. With a wall thickness typed, the
+  thickness stays instead and the part gets heavier. When the blend alone would take most of it, it refuses.
 
 ## Changed outside the lattice (look at these before it goes in)
 
@@ -103,11 +119,11 @@ says what to change. For most parts a cell of 8 mm or more is kinder to your sli
 - A mesh made of a solid (Tessellate too) **keeps its Physical Material**, so it has a weight (`material.py`).
 - AI connector: a name shared by a mesh and the solid it was made of now means the mesh; the solid tools say "is a mesh body" and what to use.
 - The ribbon's MODIFY menu has one more entry: the **look pictures** of the ribbon differ and have to be taken again.
+- `mesh_fast_core.py` (the check of every mesh body) finds separate pieces block by block, and `mesh_boolean_core.py` can cut a small part
+  of a mesh alone (for the drain holes). Both give what they gave before.
 - `remaining-gaps.md`: row G-96. Track E changed the row above it; keep both.
 
 ## Next
 
 1. Print one: a 40 mm cube, 8 mm gyroid, 20 %, in PLA. Nothing here has met a printer yet.
-2. A blend at the skin, so walls do not end in a sharp corner there (that is where such parts crack).
-3. Drain holes as a row of the dialog, one for each empty space.
-4. The stiffness of each cell at each density from the published tables, so SIMULATION can treat a lattice as a softer solid.
+2. The stiffness of each cell at each density from the published tables, so SIMULATION can treat a lattice as a softer solid.
