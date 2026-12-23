@@ -257,7 +257,7 @@ def render_turntable(ctx, args):
     try:
         if fit is not None:  # (a standard view: what the turning design covers fills the picture)
             box = render.box_of(found)
-            camera = camera.fitted(tables.swept(box), (width, height))
+            camera = camera.fitted(tables.geometry.swept(box), (width, height))
             if fit != 1.0:
                 camera = camera.zoomed(fit, [(a + b) / 2.0 for a, b in zip(*box)])
             options["camera"] = camera
@@ -273,13 +273,13 @@ def render_turntable(ctx, args):
         if only_time:
             data = {"pictures": count, "seconds": round(timing.seconds, 1), "seconds_each": round(timing.each, 2)}
             return bridge_core.result(
-                "It would take about %s.\n%s" % (tables.in_words(timing.seconds), bridge_core.compact_json(data))
+                "It would take about %s.\n%s" % (tables.geometry.in_words(timing.seconds), bridge_core.compact_json(data))
             )
         timeout = float(args.get("timeout", 1800))
         if timing.seconds > timeout:
             raise UserError(
                 "Not done: it would take about %s, longer than timeout allows. Give a longer timeout, fewer "
-                "pictures, a smaller size or quality draft." % tables.in_words(timing.seconds)
+                "pictures, a smaller size or quality draft." % tables.geometry.in_words(timing.seconds)
             )
         job = tables.Turntable(doc, options)
     except render.RenderError as exc:
@@ -292,7 +292,7 @@ def render_turntable(ctx, args):
         data["length"] = round(job.count / float(job.fps), 2)
     return bridge_core.result(
         "Rendered %s: %d pictures in %s.\n%s"
-        % (job.target, job.count, tables.in_words(job.elapsed), bridge_core.compact_json(data)),
+        % (job.target, job.count, tables.geometry.in_words(job.elapsed), bridge_core.compact_json(data)),
         _small_copy(_four_of(job.frames)),
     )
 

@@ -9,7 +9,7 @@ import time
 
 import FreeCADGui as Gui
 
-from . import render, render_panels, render_turntable, warn
+from . import render, render_panels, render_turntable, render_turntable_core, warn
 from . import render_core as core
 from .compat import QtCore, QtGui, QtWidgets
 from .number_box import WholeBox
@@ -146,8 +146,8 @@ class TurntablePanel(render_panels.RenderPanel):
             return "Making a small piece to see how long it takes..."
         if not self.measured:
             return self.message_time
-        whole = render_turntable.in_words(self.measured * count)
-        return "About %s: %d pictures, %s each" % (whole, count, render_turntable.in_words(self.measured))
+        whole = render_turntable_core.in_words(self.measured * count)
+        return "About %s: %d pictures, %s each" % (whole, count, render_turntable_core.in_words(self.measured))
 
     def _end_measuring(self):
         timing, self.timing = self.timing, None
@@ -191,7 +191,7 @@ class TurntablePanel(render_panels.RenderPanel):
         super()._poll()
         job = self.job
         if job is not None and getattr(job, "left", None) is not None:
-            self.time.setText("%s left" % render_turntable.in_words(job.left).capitalize())
+            self.time.setText("%s left" % render_turntable_core.in_words(job.left).capitalize())
 
     def _finished(self, job):
         super()._finished(job)

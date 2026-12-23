@@ -58,15 +58,31 @@ The call:
 The answer:
 
 ```text
-Rendered /home/me/fission180/plate.png: 640 x 480 pixels in 74.0 s.
+Rendered /home/me/fission180/plate.png: 640 x 480 pixels in 20.7 s.
 {"file":"/home/me/fission180/plate.png",
 "width":640,
 "height":480,
 "quality":"draft",
-"seconds":74,
+"seconds":20.7,
 "bodies":["Body1"],
 "triangles":300,
-"scene":{"environment":"studio","rotation":0,"brightness":100,"background":"color","color":"#ffffff","ground":true,"reflections":false,"camera":"view","focal_length":50,"exposure":0,"aspect":"view"}}
+"scene":{"environment":"studio",
+"rotation":0,
+"brightness":100,
+"background":"color",
+"color":"#ffffff",
+"ground":true,
+"reflections":false,
+"camera":"view",
+"focal_length":50,
+"exposure":0,
+"blur":false,
+"f_number":5.6,
+"focus":[],
+"aspect":"view",
+"relief":true,
+"lamps":[],
+"picture":""}}
 ```
 
 With it, the picture itself: a 640 x 480 PNG (MCP image content).

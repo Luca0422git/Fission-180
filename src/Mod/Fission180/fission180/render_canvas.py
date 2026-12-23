@@ -30,15 +30,10 @@ VIEW_REST = 0.15  # seconds the view stands still before its picture is begun
 DESIGN_REST = 0.25  # seconds without a change of the design
 NAME = "Fission180RenderCanvas"
 BAR_NAME = "Fission180RenderBar"
-BAR_STYLE = """
-#%(n)s { background: #3b4453; border: 1px solid #56606f; border-radius: 6px; }
-#%(n)s QLabel { color: #f5f5f5; background: transparent; }
-#%(n)s QProgressBar { background: #2f3540; border: 1px solid #56606f; border-radius: 3px; }
-#%(n)s QProgressBar::chunk { background: #4aa3ff; border-radius: 2px; }
-#%(n)s QToolButton { background: #4a5568; color: #f5f5f5; border: 1px solid #56606f;
-    border-radius: 3px; padding: 2px 8px; }
-#%(n)s QToolButton:hover { background: #56647a; }
-#%(n)s QToolButton:disabled { color: #8b95a3; }
+PROGRESS_STYLE = """
+#%(n)s QProgressBar { background: transparent; border: 1px solid palette(mid); border-radius: 3px; }
+#%(n)s QProgressBar::chunk { background: palette(highlight); border-radius: 2px; }
+#%(n)s QToolButton:disabled { color: gray; }
 """ % {"n": BAR_NAME}
 _NOW = [None]  # the Canvas that runs
 
@@ -157,7 +152,8 @@ class Bar(QtWidgets.QFrame):
         super().__init__(overlays.overlay_parent(gl))
         self.setObjectName(BAR_NAME)
         self.setAttribute(QtCore.Qt.WA_StyledBackground, True)
-        self.setStyleSheet(BAR_STYLE)
+        # (as the simulation's animation bar)
+        self.setStyleSheet(overlays.BAR_STYLE.replace("Fission180SimAnimation", BAR_NAME) + PROGRESS_STYLE)
         self.gl = gl
         row = QtWidgets.QHBoxLayout(self)
         row.setContentsMargins(8, 4, 8, 4)
@@ -336,6 +332,8 @@ class Canvas:
             return "another design shows", False
         dialog = taskui.current()
         if isinstance(dialog, render_panels.RenderPanel):
+            if getattr(dialog, "timing", None) is not None:  # (Turntable's: both at once would be slow)
+                return "the time of a turntable is being measured", True
             return ("a picture is being made", True) if dialog.job is not None else ("", True)
         if dialog is None and not Gui.Control.activeDialog():
             return "", True
@@ -370,6 +368,8 @@ class Canvas:
             return stop("the workspace was left")
         if self.live.finished:
             return stop("the renderer was stopped")
+        if getattr(doc, "Recomputing", False):
+            return  # (a long recompute lets timers run: the bodies are half made)
         now = time.monotonic()
         why, keep = self._why_wait(doc)
         if why != self.waits:

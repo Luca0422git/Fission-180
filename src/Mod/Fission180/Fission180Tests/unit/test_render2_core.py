@@ -16,7 +16,9 @@ import numpy as np  # noqa: E402
 from fission180 import appearance_textures as textures  # noqa: E402
 from fission180 import render_core as core  # noqa: E402
 from fission180 import render_images as images  # noqa: E402
+from fission180 import render_light as light  # noqa: E402
 from fission180 import render_relief as reliefs  # noqa: E402
+from fission180 import render_turntable_core as table  # noqa: E402
 
 
 class Passes(unittest.TestCase):
@@ -144,6 +146,140 @@ class Nodes(unittest.TestCase):
         model = tree.fromstring(scene.model_text())
         self.assertEqual([s.get("name") for s in model.findall("shader")], ["red"])
         self.assertIsNotNone(model.find("state/mesh"))
+
+
+class Lamps(unittest.TestCase):
+    def test_a_rectangle_s_share(self):
+        """Hand numbers: endless it fills all; far away its area over pi d2 (the view factor's limits);
+        a square as wide as it is far away: 0.2394 (Howell's catalogue, element to parallel rectangle, a/c =
+        b/c = 0.5: 4 x 0.0599)."""
+        self.assertAlmostEqual(light.rectangle_share(1e6, 1e6, 1.0), 1.0, 4)
+        self.assertAlmostEqual(light.rectangle_share(1.0, 2.0, 1000.0) / (2.0 / np.pi / 1e6), 1.0, 4)
+        n = 400  # (and as a sum over the panel)
+        x, y = np.meshgrid((np.arange(n) + 0.5) / n - 0.5, (np.arange(n) + 0.5) / n - 0.5)
+        self.assertAlmostEqual(light.rectangle_share(1, 1, 1), float((1 / (x * x + y * y + 1) ** 2).mean() / np.pi), 5)
+
+    def test_what_a_lamp_may_be(self):
+        for wrong in ({"kind": "sun"}, {"distance": 0}, {"brightness": -1}, {"brightness": float("nan")}, {"at": [1, 2]},
+                      {"at": "here"}, {"angle": 180}, {"color": "white"}, {"watts": 3}):  # fmt: skip
+            with self.assertRaises(core.RenderError):
+                light.lamp(wrong)
+        with self.assertRaises(core.RenderError):
+            core.changed({}, {"lamps": [{}] * 25})
+
+    def test_names_are_their_own(self):
+        made = light.lamps([{}, {}, {"kind": "spot"}, {"name": "Soft Box 2"}])
+        self.assertEqual([m["name"] for m in made], ["Soft Box", "Soft Box 2", "Spot", "Soft Box 3"])
+
+    def test_where_it_stands(self):
+        for azimuth, elevation, want in ((0, 0, (0, -10, 0)), (90, 0, (10, 0, 0)), (180, 0, (0, 10, 0)), (30, 90, (0, 0, 10))):
+            place, shines, side, up = light.frame(light.lamp({"azimuth": azimuth, "elevation": elevation, "distance": 10}))
+            np.testing.assert_allclose(place, want, atol=1e-9)
+            np.testing.assert_allclose(shines * 10, -np.array(want), atol=1e-9)
+            np.testing.assert_allclose(np.cross(side, up), -shines, atol=1e-9)
+
+    def test_a_design_without_lamps_shares_nothing(self):
+        core.settings()["lamps"].append({})
+        core.settings()["picture"]["name"] = "x"
+        self.assertEqual((core.settings()["lamps"], core.settings()["picture"]), ([], {}))
+
+
+class Surroundings(unittest.TestCase):
+    def test_smaller_loses_no_light(self):
+        rng = np.random.RandomState(3)
+        pixels = rng.rand(37, 91, 3).astype(np.float32)
+        for shape in ((10, 20), (37, 91), (60, 200), (1, 1)):
+            out = light.resized(pixels, *shape)
+            self.assertEqual(out.shape, shape + (3,))
+            self.assertAlmostEqual(float(out.mean()), float(pixels.mean()), 5)
+
+    def test_every_shape_of_picture(self):
+        for height, width in ((64, 128), (40, 400), (90, 120), (200, 80), (2, 2), (30, 57)):
+            for ordinary in (False, True):
+                around, show = light.surroundings(np.full((height, width, 3), 0.25, np.float32), ordinary)
+                self.assertEqual(around.shape[1], 2 * around.shape[0], (height, width))
+                self.assertAlmostEqual(images.ground_light(around), 1.0, 3)
+                self.assertAlmostEqual(show, 0.25 if ordinary else 1.0, 2)  # (white paper is white; a photo as it is)
+
+    def test_a_photo_stands_behind_the_design_and_mirrored_in_front(self):
+        photo = np.full((90, 120, 3), 0.2, np.float32)
+        photo[:, :30] = (0.9, 0.0, 0.0)  # (red at its left)
+        around, _show = light.surroundings(photo)
+        middle = around[around.shape[0] // 2]
+        wide = len(middle)
+        self.assertGreater(middle[2][0], 5 * middle[2][1])  # (its left edge is at -X)
+        self.assertGreater(middle[-3][0], 5 * middle[-3][1])  # (and so is the mirror image's: no edge)
+        self.assertLess(middle[wide // 2][0], 1.5 * middle[wide // 2][1])
+        np.testing.assert_allclose(around, around[:, ::-1], atol=1e-3)
+
+    def test_no_light_no_picture_no_sense(self):
+        for wrong in (np.zeros((10, 20, 3)), np.ones((1, 9, 3))):
+            with self.assertRaises(images.PictureError):
+                light.surroundings(wrong)
+        odd = np.ones((16, 32, 3), np.float32)
+        odd[3, 3], odd[4, 4], odd[5, 5] = np.nan, np.inf, -4.0
+        self.assertTrue(np.isfinite(light.surroundings(odd)[0]).all())
+        for wrong in (b"", b"#?RADIANCE\n\n", b"#?RADIANCE\n\n-Y 9 +X 9\n1234", b"GIF89a", b"#?RADIANCE\n\n+X 3 -Y 3\n" + b"1" * 36):
+            with self.assertRaises(images.PictureError):
+                light.read_hdr(wrong)
+
+    def test_a_flat_hdr_file(self):
+        """Not packed: red 0.5 (128/256 x 2^0), and black."""
+        data = b"#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y 1 +X 2\n" + bytes((128, 0, 0, 128, 0, 0, 0, 0))
+        got = light.read_hdr(data)
+        self.assertEqual(got.shape, (1, 2, 3))
+        self.assertAlmostEqual(float(got[0, 0, 0]), 0.5, 2)
+        self.assertEqual(float(got[0, 1].max()), 0.0)
+
+
+class Focus(unittest.TestCase):
+    camera = core.Camera("perspective", (0, -400, 0), (0, 1, 0), (0, 0, 1), core.field_of_view(50.0))
+
+    def test_the_opening_is_length_over_number(self):
+        scene = core.settings({"blur": True, "f_number": 2.0, "focus": [5, 100, 7]})
+        radius, away = core.lens(self.camera, scene, (0, 0, 0))
+        self.assertAlmostEqual(radius, 12.5)
+        self.assertAlmostEqual(away, 500.0)
+        self.assertIsNone(core.lens(self.camera, core.settings({"focus": [0, 0, 0]}), (0, 0, 0)))
+
+    def test_points(self):
+        self.assertEqual(core.changed({}, {"focus": (1, 2, 3)})["focus"], [1.0, 2.0, 3.0])
+        self.assertEqual(core.changed({}, {"focus": None})["focus"], [])
+        for wrong in ([1, 2], "abc", [1, 2, float("nan")], 5):
+            with self.assertRaises(core.RenderError):
+                core.changed({}, {"focus": wrong})
+
+    def test_a_disc_keeps_the_light(self):
+        picture = np.zeros((41, 61, 3), np.float32)
+        picture[20, 30] = 1.0
+        out = images.out_of_focus(picture, 5.0)
+        self.assertEqual(out.shape, (31, 51, 3))
+        self.assertAlmostEqual(float(out[..., 0].sum()), 1.0, 4)
+        self.assertAlmostEqual(float(out[15, 25, 0]), 1 / (np.pi * 25), 2)
+        self.assertLess(float(out[15, 32, 0]), 1e-6)
+
+
+class Turning(unittest.TestCase):
+    def test_round_the_other_way(self):
+        """The camera and the lamps gone round by -90 see the design as they would see it turned by +90."""
+        camera = core.Camera("perspective", (30, -100, 40), (-0.2, 1.0, -0.3), (0, 0, 1), 0.6)
+        lamp = light.lamp({"at": [4, 5, 6], "azimuth": 30, "elevation": 20, "distance": 50})
+        scene = core.settings({"lamps": [lamp], "rotation": 10, "blur": True, "focus": [1, 2, 3]})
+        middle = np.array([10.0, 20.0, 5.0])
+        turned, seen = table.turned(camera, scene, middle, 90.0)
+        quarter = np.array([[0, -1, 0], [1, 0, 0], [0, 0, 1.0]])  # (the design, turned by +90)
+        points = np.random.RandomState(2).rand(20, 3) * 30
+        really = (points - middle) @ quarter.T + middle
+        np.testing.assert_allclose(turned.project(points, 300, 200), camera.project(really, 300, 200), atol=1e-6)
+        here, there = light.frame(seen["lamps"][0])[0], light.frame(lamp)[0]
+        np.testing.assert_allclose((here - middle) @ quarter.T + middle, there, atol=1e-6)
+        self.assertEqual(seen["rotation"], -80.0)
+        self.assertEqual((scene["rotation"], scene["lamps"][0]["azimuth"]), (10.0, 30.0))  # (its own untouched)
+
+    def test_times_in_words(self):
+        said = [table.in_words(s) for s in (0.2, 1.2, 7, 43, 89, 100, 60 * 89, 3600 * 1.5, 3600 * 2, 3600 * 5.17)]
+        self.assertEqual(said, ["1 second", "1 second", "7 seconds", "45 seconds", "90 seconds", "2 minutes", "89 minutes",
+                                "1 hour 30 minutes", "2 hours", "5 hours 10 minutes"])  # fmt: skip
 
 
 if __name__ == "__main__":

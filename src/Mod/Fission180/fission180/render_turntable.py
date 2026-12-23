@@ -10,7 +10,6 @@ The camera, the lamps and the light stand still and the part turns, counter-cloc
 the upright line through its middle. For the renderer it is the other way round: the bodies stay as
 they are (one file, read once) and all the rest goes round them, which is the same picture."""
 
-import copy
 import math
 import os
 import tempfile
@@ -19,6 +18,7 @@ import time
 from . import animation_video_core as video
 from . import os_files, render
 from . import render_core as core
+from . import render_turntable_core as geometry
 from . import render_images as images
 
 RenderError = core.RenderError
@@ -26,50 +26,6 @@ FEWEST, MOST = 2, 1000
 KINDS = {"pictures": "Pictures (PNG)", "video": "Video (MP4)"}
 FRAME_RATES = (12, 24, 30)
 SHOWN, SHOWN_SIDE = 120, 640  # pictures kept, and their longer side at most, for the window
-
-
-def turned(camera, scene, middle, degrees):
-    """(camera, scene) as the part sees them after it was turned by `degrees`: gone round the other
-    way about the upright line through `middle`."""
-    a = math.radians(-degrees)
-    c, s = math.cos(a), math.sin(a)
-
-    def way(v):
-        return (c * v[0] - s * v[1], s * v[0] + c * v[1], v[2])
-
-    def place(p):
-        x, y, z = way([float(p[i]) - float(middle[i]) for i in range(3)])
-        return [x + float(middle[0]), y + float(middle[1]), z + float(middle[2])]
-
-    out = core.Camera(camera.kind, place(camera.position), way(camera.forward), way(camera.up), camera.extent)
-    scene = copy.deepcopy(scene)
-    scene["rotation"] = scene["rotation"] - degrees
-    scene["focus"] = place(scene["focus"]) if scene["focus"] else []
-    for lamp in scene["lamps"]:
-        lamp["at"], lamp["azimuth"] = place(lamp["at"]), lamp["azimuth"] - degrees
-    return out, scene
-
-
-def swept(box):
-    """Points round all that the design covers while it turns: the rims of the cylinder it stays in."""
-    low, high = box
-    middle = [(a + b) / 2.0 for a, b in zip(low, high)]
-    wide = math.hypot(high[0] - low[0], high[1] - low[1]) / 2.0
-    ring = [k * math.pi / 18.0 for k in range(36)]
-    return [
-        (middle[0] + wide * math.cos(a), middle[1] + wide * math.sin(a), z) for z in (low[2], high[2]) for a in ring
-    ]
-
-
-def in_sight(camera, box, size):
-    """The camera, moved back or aside when the turning design would leave the picture."""
-    points = swept(box)
-    if camera.kind == "perspective" and min(camera.depth(p) for p in points) <= 0.0:
-        return camera.fitted(points, size)
-    at = camera.project(points, *size)
-    if at.min() >= 0.0 and at[:, 0].max() <= size[0] and at[:, 1].max() <= size[1]:
-        return camera
-    return camera.fitted(points, size)
 
 
 def checked(options):
@@ -152,7 +108,7 @@ class Turntable(render.Job):
         return checked_path(options.get("path"), self.kind)
 
     def _begin(self):
-        self.camera = in_sight(self.camera, (self.made.low, self.made.high), self.size)
+        self.camera = geometry.in_sight(self.camera, (self.made.low, self.made.high), self.size)
         self.tolerance = self._tolerance()
         self.still = (self.camera, self.scene)
         self.index = 0
@@ -216,7 +172,7 @@ class Turntable(render.Job):
             with open(self._file("model.xml"), "w", encoding="utf-8") as handle:
                 handle.write(self.made.model_text())
             self.triangles, self.made.meshes, self.parts = self.made.triangles, [], []
-        camera, scene = turned(*self.still, self.made.middle, 360.0 * self.index / self.count)
+        camera, scene = geometry.turned(*self.still, self.made.middle, 360.0 * self.index / self.count)
         self.camera, self.scene = camera, scene
         sky = render.light_around(scene, self.surroundings)
         images.write_exr(self._file("environment.exr"), sky)
@@ -345,14 +301,3 @@ class Timing(Turntable):
         setup = max(0.0, a - few * per_pixel)
         self.each = setup + per_pixel * whole + self.writing + self.timings["picture"] * whole / float(many)
         self.seconds = self.timings.get("model", 0.0) + self.count * self.each
-
-
-def in_words(seconds):
-    """A time as a person says it: "40 seconds", "12 minutes", "2 hours 10 minutes"."""
-    if seconds < 90:
-        return "%d seconds" % max(1, int(round(seconds / 5.0) * 5) if seconds > 20 else round(seconds))
-    minutes = int(round(seconds / 60.0))
-    if minutes < 90:
-        return "%d minutes" % minutes
-    hours, minutes = divmod(int(round(seconds / 600.0)) * 10, 60)
-    return "%d hour%s%s" % (hours, "" if hours == 1 else "s", " %d minutes" % minutes if minutes else "")

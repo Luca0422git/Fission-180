@@ -2,7 +2,7 @@
 
 <!-- Generated from the tool catalogue (src/Mod/Fission180/fission180/ai/catalog) by tools/fission180/make_ai_docs.py: do not edit by hand. The unit test test_ai_docs_contract.py fails when this file and the catalogue differ. -->
 
-Fission 180 offers 246 tools to AI apps (through MCP, the built-in chat panel and the command line), listed here in the order tools/list gives them. All lengths are in millimetres (mm) and all angles in degrees. A length may also be given as a text with its unit, as a person types it ("1 1/2 in", "3/4 in", "38 mm"); a text without a unit is in the design's units (get_design: design_units). Every tool that changes the design is one undo step named "AI: ..."; errors come back as plain sentences. Each tool has a reference page (reference/<tool>.md: every argument, the answer, the errors and a complete example with its real answer); the resource fission180://tools has every schema as JSON.
+Fission 180 offers 247 tools to AI apps (through MCP, the built-in chat panel and the command line), listed here in the order tools/list gives them. All lengths are in millimetres (mm) and all angles in degrees. A length may also be given as a text with its unit, as a person types it ("1 1/2 in", "3/4 in", "38 mm"); a text without a unit is in the design's units (get_design: design_units). Every tool that changes the design is one undo step named "AI: ..."; errors come back as plain sentences. Each tool has a reference page (reference/<tool>.md: every argument, the answer, the errors and a complete example with its real answer); the resource fission180://tools has every schema as JSON.
 
 ## All tools
 
@@ -220,6 +220,7 @@ Fission 180 offers 246 tools to AI apps (through MCP, the built-in chat panel an
 | [`render_lamp`](fission180://docs/reference/render_lamp.md) | Lamps | Render | RENDER > SETUP > Lamps | changes the design (one undo step) | an open design |
 | [`render_picture`](fission180://docs/reference/render_picture.md) | Render | Render | RENDER > RENDER > Render | writes files | an open design |
 | [`canvas_render`](fission180://docs/reference/canvas_render.md) | In-canvas Render | Render | RENDER > IN-CANVAS RENDER > In-canvas Render | writes files | an open design, the Fission 180 window |
+| [`render_turntable`](fission180://docs/reference/render_turntable.md) | Turntable | Render | RENDER > RENDER > Turntable | writes files | an open design |
 | [`print_part`](fission180://docs/reference/print_part.md) | 3D print | Import and export | UTILITIES > MAKE > 3D Print | writes files | an open design |
 | [`export_everything`](fission180://docs/reference/export_everything.md) | Export everything | Import and export | UTILITIES > MAKE > Export Everything | writes files | an open design |
 | [`as_built_joint`](fission180://docs/reference/as_built_joint.md) | As-built joint | Assemble | ASSEMBLE > As-built Joint | changes the design (one undo step) | an open design |
@@ -562,6 +563,7 @@ Fission 180 offers 246 tools to AI apps (through MCP, the built-in chat panel an
 - [`render_lamp`](fission180://docs/reference/render_lamp.md): Lamps placed in the scene of the design's photo-like pictures, besides scene_settings' environment (turn that down with its brightness, or use environment dark, to see them well).
 - [`render_picture`](fission180://docs/reference/render_picture.md): Make a photo-like picture of the visible bodies with their appearances (path-traced on the person's computer: light, shadow, glass, metal) and save it as a PNG file: for showing a design, not for checking it (render is quick and exact for that).
 - [`canvas_render`](fission180://docs/reference/canvas_render.md): The photo-like picture in the window's 3D view itself, finer from second to second, as the person sees it: for trying light, colors and views together.
+- [`render_turntable`](fission180://docs/reference/render_turntable.md): The design turning once round, as photo-like pictures: kind pictures (count of them, default 36, frame_00001.png.
 
 ## Rebuild with a timeline
 

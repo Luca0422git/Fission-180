@@ -32,13 +32,40 @@ A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the desi
 
 ## Answer
 
-A plain sentence. The example below shows a real one.
+A plain sentence, then JSON with: `lamps`. The example below shows a real one.
 
 ## Errors
 
 - Without an open design: `No design is open: call new_design or open_design first (or create_sketch, which starts a new design).`
 - Arguments of the wrong type, out of their limits or not in the table are refused the same way, each problem in a sentence ("radius must be a number above 0").
 - When it cannot be done the answer says why in a sentence (isError true) and nothing changes.
+
+## Example 1: a spot from the right, half as bright again as white paper needs
+
+Starting from this design (made by these calls):
+
+```json
+[
+  {"tool": "new_design", "args": {"name": "Example"}},
+  {"tool": "create_sketch", "args": {"plane": "XY", "geometry": [{"rect": [0, 0, 60, 40], "name": "base"}]}},
+  {"tool": "extrude", "args": {"profile": "Sketch1", "distance": 10}},
+  {"tool": "create_sketch", "args": {"plane": "XY", "offset": 10, "geometry": [{"circle": [10, 20, 5]}]}},
+  {"tool": "extrude", "args": {"profile": "Sketch2", "distance": 5}}
+]
+```
+
+The call:
+
+```json
+{"tool": "render_lamp", "args": {"action": "add", "kind": "spot", "azimuth": 60, "elevation": 35, "angle": 30, "brightness": 150}}
+```
+
+The answer:
+
+```text
+Added Spot.
+{"lamps":[{"name":"Spot","kind":"spot","at":[30,20,7.5],"azimuth":60,"elevation":35,"distance":130,"width":59,"height":59,"size":5.5,"angle":30,"brightness":150,"color":"#ffffff","on":true}]}
+```
 
 ## More argument examples
 

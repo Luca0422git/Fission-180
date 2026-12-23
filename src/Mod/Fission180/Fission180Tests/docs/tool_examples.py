@@ -2322,6 +2322,28 @@ EXAMPLES += [
         "note": "sunlight, turned 40 degrees, seen through a long lens",
     },
     {
+        "tool": "render_lamp",
+        "setup": "plate_boss",
+        "args": {"action": "add", "kind": "spot", "azimuth": 60, "elevation": 35, "angle": 30, "brightness": 150},
+        "note": "a spot from the right, half as bright again as white paper needs",
+    },
+    {
+        "tool": "render_turntable",
+        "setup": "plate_boss",
+        "program": "renderer",
+        "volatile": True,  # (it says how long it takes)
+        "args": {"only_time": True, "view": "iso", "width": 320, "height": 240, "quality": "draft"},
+        "note": "how long 36 small pictures of the plate turning would take: asked before making them",
+    },
+    {
+        "tool": "canvas_render",
+        "setup": "plate_boss",
+        "program": "renderer",
+        "args": {"action": "start", "light_paths": 48},
+        "note": "the picture in the 3D view, as fine as Draft (needs the Fission 180 window)",
+        "gui": True,
+    },
+    {
         "tool": "render_picture",
         "setup": "plate_boss",
         "program": "renderer",

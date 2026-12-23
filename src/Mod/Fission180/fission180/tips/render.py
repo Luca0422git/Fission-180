@@ -63,9 +63,9 @@ TIPS = {
     "Fission180_RenderLamps": {
         "summary": "Place soft boxes and spots round the design.",
         "what": (
-            "Adds lamps to the light of the Environment. Each is aimed at a point you click on the "
-            "design. Its brightness is measured there: 100 % alone makes white paper white. The lamps "
-            "are drawn as lines while the dialog is open and are not in the picture themselves."
+            "Adds lamps to the light of the Environment, each aimed at a point you click on the design. "
+            "Brightness is measured there: 100 % alone makes white paper white. Lines show the lamps "
+            "while the dialog is open; the picture has their light, not the lamps."
         ),
         "steps": [
             "Click Add Soft Box or Add Spot.",

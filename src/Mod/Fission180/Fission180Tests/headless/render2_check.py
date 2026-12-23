@@ -255,7 +255,7 @@ def turntable():
     import numpy as np
 
     from fission180 import animation_video_core as video
-    from fission180 import mp4_h264_core, render, render_light, render_turntable
+    from fission180 import mp4_h264_core, render, render_light, render_turntable, render_turntable_core
 
     folder = first.tempfile.mkdtemp(prefix="fission180-turntable-check-")
     size = (240, 180)
@@ -311,7 +311,7 @@ def turntable():
     # from so near that turning would leave the picture: the camera goes back
     near = render.core.Camera("orthographic", (15, -100, 10), (0, 1, 0), (0, 0, 1), 26.0)
     job = render_turntable.Turntable(doc, dict(options, camera=near, count=2, path=os.path.join(folder, "near")))
-    at = job.still[0].project(render_turntable.swept(box), *size)
+    at = job.still[0].project(render_turntable_core.swept(box), *size)
     say(at.min() >= 0 and at[:, 0].max() <= size[0] and at[:, 1].max() <= size[1], "a design that would leave the picture stays in it",
         "%.0f to %.0f pixels" % (at[:, 0].min(), at[:, 0].max()))
     while not job.poll() and job.stage != "render":

@@ -131,7 +131,7 @@ def frame(made):
     """(where the lamp stands (mm), the direction it shines in, its right, its up)."""
     toward, side, up = images._towards(made["azimuth"], made["elevation"])
     place = np.asarray(made["at"], dtype=np.float64) + toward * float(made["distance"])
-    return place, -toward, side, up
+    return place, -toward, side, -up  # (images' second direction points down)
 
 
 def fitting(kind, box, number=0):
@@ -238,7 +238,9 @@ def read_hdr(data):
     head = data[:end].decode("latin-1")
     if "32-bit_rle_xyze" in head:
         raise images.PictureError("This .hdr picture holds XYZ colors, which are not read here: save it as RGB.")
-    line_end = data.index(b"\n", end + 2)
+    line_end = data.find(b"\n", end + 2)
+    if line_end < 0:
+        raise images.PictureError("The .hdr picture is cut off.")
     size = re.fullmatch(rb"([-+])Y (\d+) ([-+])X (\d+)", data[end + 2 : line_end].strip())
     if size is None:
         raise images.PictureError("This .hdr picture lies on its side, which is not read here.")

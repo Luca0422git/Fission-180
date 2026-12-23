@@ -44,11 +44,10 @@ def fingerprint(body):
         own += [str(body.MeshPoints[-1:]), bool(bodies.on_screen(body.Body))]
         return json.dumps(own)
     if render._is_mesh(body):
-        from . import mesh
-
-        whole = mesh.global_mesh(body)
+        whole = body.Mesh  # (not a copy in the design's place: a big one takes seconds)
         look, _faces = render.looks_of(body, None, 0)
-        return json.dumps([whole.CountFacets, str(whole.BoundBox), round(whole.Area, 6), look, render._opacity(body)])
+        own = [whole.CountFacets, str(whole.BoundBox), repr(whole.Area), repr(whole.Volume)]
+        return json.dumps(own + [list(body.getGlobalPlacement().toMatrix().A), look, render._opacity(body)])
     step = render._step_of(body)
     shape = step.Shape if step is not None else body.Shape
     place = body.getGlobalPlacement().toMatrix().A
@@ -90,8 +89,8 @@ class _Work(render.Job):
     def poll(self):  # (stop_all asks every job of the list)
         return not self.alive()
 
-    def ended(self):
-        self._worker.join()
+    def ended(self, timeout=None):
+        self._worker.join(timeout)
 
 
 class Live:
@@ -215,13 +214,21 @@ class Live:
             return
         self.finished = True
         self._stop_work()
-        if self._work is not None:
-            self._work.ended()
-            self._work = None
-        os_files.drop_folder(self.folder)
+        work, self._work = self._work, None
+        if work is not None:
+            work.ended(1.0)
+        if work is not None and work.alive():
+            # (writing a big design cannot be stopped in the middle: the window does not wait for it)
+            threading.Thread(target=self._clear_later, args=(work,), daemon=True).start()
+        else:
+            os_files.drop_folder(self.folder)
         self._parts, self._written, self._total = {}, None, None
         if self in render._LIVE:
             render._LIVE.remove(self)
+
+    def _clear_later(self, work):
+        work.ended()
+        os_files.drop_folder(self.folder)
 
     def _fail(self, words):
         self.state, self.message = "failed", str(words)
