@@ -137,6 +137,7 @@ class _Drawing:
         self.held = []
         self.switch = self.fast = self.order = self.later = None
         self.places = []  # the switches holding the colour buffer, and its nodes
+        self.groups = []  # the display modes' groups those switches stand in
         self.packed = None
         self.stale = True
         self.seen_colours = None
