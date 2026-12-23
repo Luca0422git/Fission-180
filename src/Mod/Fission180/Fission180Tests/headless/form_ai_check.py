@@ -183,10 +183,30 @@ def case_while_a_person_edits():
     check("and finish it", len(steps()) == 1 and steps()[0].Shape.isValid())
 
 
+def case_in_a_moved_component():
+    """The clay keeps its component's coordinates; the answers say so, and where the component stands."""
+    from fission180 import bodies
+
+    call("new_design", name="Six")
+    call("create_form", name="Pebble", edits=[BOX])
+    call("components_from_bodies", bodies=["Pebble"])
+    text = said("its component moved", "move_copy", "from (70, -20, 0)", components=["Component"],
+                move_type="translate", dx=100)  # fmt: skip
+    check("no warning that nothing moved", "Warning" not in text, text)
+    where = "own coordinates; the component stands at (100, 0, 0) in the design"
+    said("get_form says whose places these are", "get_form", where, '"from":[-30,-20,0]')
+    said("a place of the design finds nothing, and why", "edit_form", "Nothing was changed", where, bad=True,
+         edits=[{"do": "move", "pick": {"faces": [[130, 0, 10]]}, "by": [9, 0, 0]}])  # fmt: skip
+    said("a place of the component does", "edit_form", where, edits=[
+        {"do": "move", "pick": {"faces": {"facing": [1, 0, 0], "within": 40}}, "by": [9, 0, 0]}])  # fmt: skip
+    box = bodies.global_shape(bodies.body_of(steps()[0])).optimalBoundingBox(True)
+    check("the body where it belongs", abs(box.XMin - 70) < 1e-3 and abs(box.XMax - 139) < 1e-3, box)
+
+
 def main():
     os.environ.setdefault("FISSION180_AI_NAMES", "off")
     for case in (case_made_changed_undone, case_looked_at, case_from_the_design, case_several_bodies,
-                 case_while_a_person_edits):  # fmt: skip
+                 case_while_a_person_edits, case_in_a_moved_component):  # fmt: skip
         try:
             case()
         except Exception as exc:

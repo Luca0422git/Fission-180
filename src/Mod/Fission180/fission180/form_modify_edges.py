@@ -127,6 +127,31 @@ def slide_edge(cage, edges, at=0.5):
     return fb.done(fb.moved(cage, places)), fb.picked(edges=edges)
 
 
+def beside(cage, edges, back=False):
+    """For the arrow of Slide Edge and Bevel Edge: (the middle of an edge on the smooth surface, the way to
+    the edge beside it, how far that is), or None. back: the edge on the other side; the way still points
+    from there, as Slide Edge counts below 0 on that side."""
+    from . import form_script
+
+    a, b = next(iter(fb.directed(fb.pick_edges(cage, edges)).values()))
+    ways = fb.ways_of(cage)
+    way = (b, a) if back else (a, b)
+    if way not in ways:  # (a rim has one side only)
+        way = way[::-1]
+    if way not in ways:
+        return None
+    face = cage.faces[ways[way]]
+    others = [next(q for q in _next_to(face, p) if q not in way) if len(face) > 3 else
+              next(q for q in face if q not in way) for p in way]  # fmt: skip
+    step = cage.points[others].mean(axis=0) - cage.points[list(way)].mean(axis=0)
+    far = float(np.linalg.norm(step))
+    if far < 1e-9:
+        return None
+    places = form_script.Places(cage)
+    middle = places.of("edges")[places.edge_names.index(fc.edge(a, b))]
+    return middle, (-step if back else step) / far, far
+
+
 # -------------------------------------------------------------------- Bevel Edge
 def bevel_edge(cage, edges, at=0.5, segments=1):
     """Bevel Edge: each edge gives way to two beside it, `at` of the way to their neighbours, with

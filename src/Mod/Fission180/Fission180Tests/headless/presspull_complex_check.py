@@ -174,6 +174,50 @@ def check_ring():
     _run("whole ring -1", ring, ring.Faces, -1.0, 2 * math.pi**2 * 20 * 16, 1)
 
 
+def check_loft():
+    """The top of a part whose sides are twisted (a square and a smaller one turned 30 degrees,
+    joined by ruled faces): OpenCASCADE never came back from carrying such sides on
+    (2026-12-23). At every height the part is the square between the two corners' lines."""
+
+    def corners(share):
+        for k in range(4):
+            low, high = math.radians(90 * k + 45), math.radians(90 * k + 75)
+            yield tuple(
+                (1 - share) * 28.0 * f(low) + share * 14.0 * f(high) for f in (math.cos, math.sin)
+            )
+
+    def area(share):
+        c = list(corners(share))
+        return 0.5 * sum(a[0] * b[1] - a[1] * b[0] for a, b in zip(c, c[1:] + c[:1]))
+
+    def between(a, b):  # (a square of heights: Simpson's rule is exact)
+        return (b - a) * 30.0 / 6.0 * (area(a) + 4.0 * area((a + b) / 2.0) + area(b))
+
+    wires = [
+        Part.makePolygon([App.Vector(x, y, 30.0 * t) for x, y in list(corners(t)) * 2][:5])
+        for t in (0, 1)
+    ]
+    loft = Part.makeLoft(wires, True, True)
+    _print(sum(_kind(f) == "BSplineSurface" for f in loft.Faces) == 4, "loft: four twisted sides")
+    top = [f for f in loft.Faces if f.CenterOfMass.z > 29.0]
+    _run("loft top -3", loft, top, -3.0, between(0.0, 0.9), 6)
+    base = [f for f in loft.Faces if f.CenterOfMass.z < 1.0]
+    _run("loft base -3", loft, base, -3.0, between(0.1, 1.0), 6)
+    rounded, notes = loft.makeFillet(1, top[0].Edges), []
+    flat = [f for f in rounded.Faces if f.CenterOfMass.z > 29.99]
+    pushed = pp.press_pull(rounded, flat, -3.0, report=notes)
+    _print(
+        pushed.isValid() and _close(pushed.Volume, between(0.0, 0.9)) and "rounding" in " ".join(notes),
+        "loft with a round top -3: the round goes, and it is said (%.4f, %s)" % (pushed.Volume, notes),
+    )
+    notes = []
+    pulled = pp.press_pull(loft, top, 3.0, report=notes)
+    _print(
+        pulled.isValid() and _close(pulled.Volume, between(0.0, 1.0) + 3.0 * area(1.0)) and notes,
+        "loft top +3: straight on, and it is said (%.4f, %s)" % (pulled.Volume, notes),
+    )
+
+
 def check_freeform():
     for nurbs in (False, True):
         part = arch(nurbs=nurbs)
@@ -847,6 +891,7 @@ def main():
     for check in (
         check_cone,
         check_ring,
+        check_loft,
         check_freeform,
         check_wavy,
         check_rounds,

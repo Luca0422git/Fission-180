@@ -1811,14 +1811,17 @@ def shape_signature(doc):
 
 def corners(doc):
     """Per body its corner points: a round part turned about its axis (a lid screwed on by half
-    a turn) keeps its volume and its box, and has moved all the same."""
+    a turn) keeps its volume and its box, and has moved all the same. As they stand in the
+    design: a moved component's bodies keep their own coordinates."""
     from .. import bodies
 
     try:
-        return {
-            body.Name: {tuple(round(c, 4) for c in v.Point) for v in body.Shape.Vertexes}
-            for body in bodies.solid_bodies(doc)
-        }
+        out = {}
+        for body in bodies.solid_bodies(doc):
+            points, place = [v.Point for v in body.Shape.Vertexes], _place_of(body)
+            points = points if place is None else [place.multVec(p) for p in points]
+            out[body.Name] = {tuple(round(c, 4) for c in p) for p in points}
+        return out
     except Exception:
         return None
 

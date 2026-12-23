@@ -5,6 +5,8 @@ the workspace's own dialogs, the steps written by fission180/form.py as Finish F
 person can open what an AI made (double-click its step) and the other way round. Each change is one
 undo step; an edit that cannot be done is named with its number and nothing is changed."""
 
+import math
+
 from .. import bridge_core
 from ..executor import UserError, _broken, broke_text, json_result, summary
 from . import action
@@ -160,14 +162,35 @@ def _select(obj, selector, kind):
         raise UserError(str(exc)) from exc
 
 
-def _run(cage, edits, find):
+def _stands(home):
+    """In whose coordinates the places of a form are, where that is not the design's: a component that was
+    moved ("" otherwise)."""
+    place = home.getGlobalPlacement() if home is not None else None
+    if place is None or place.isIdentity(1e-9):
+        return ""
+    turn = place.Rotation
+    said = "at %s" % (_spot(place.Base),)
+    if abs(turn.Angle) > 1e-9:
+        said += ", turned %s degrees about %s," % (_num(math.degrees(turn.Angle)), _spot(turn.Axis))
+    return "%s's own coordinates; the component stands %s in the design" % (home.Label, said)
+
+
+def _spot(vector):
+    from ... import form_script
+
+    return form_script.spot([round(float(v), 4) + 0.0 for v in vector])
+
+
+def _run(cage, edits, find, home=None):
     from ... import form_script
     from ...form_cage import FormError
 
     try:
         return form_script.run(cage, edits, find)
     except FormError as exc:
-        raise UserError("Not done: %s Nothing was changed." % exc) from exc
+        where = _stands(home)
+        raise UserError("Not done: %s Nothing was changed.%s" % (
+            exc, " Places are in %s." % where if where else "")) from exc  # fmt: skip
 
 
 def _checked(made):
@@ -194,8 +217,10 @@ def _told(made):
         if not facts["closed"]:
             text += "; open (a surface body): %d rim%s" % (
                 len(facts["open rims"]), "" if len(facts["open rims"]) == 1 else "s")  # fmt: skip
+        where = _stands(_body(step).getParentGeoFeatureGroup())
+        text += " (in %s)" % where if where else ""
         wrong = form.problem(step)
-        out.append(text + ("; WARNING: %s" % wrong if wrong else ""))
+        out.append(text + ("; WARNING: %s" % wrong.rstrip(".") if wrong else ""))
     return ". ".join(out) + "."
 
 
@@ -211,7 +236,7 @@ def create_form(ctx, args):
     doc = ctx.need_doc(create=True)
     _not_open(doc)
     home = components.active_component(doc)
-    cage, said = _run(form_cage.Cage([], []), args["edits"], _finder(ctx, doc, home))
+    cage, said = _run(form_cage.Cage([], []), args["edits"], _finder(ctx, doc, home), home)
     if not cage.faces:
         raise UserError("Not done: the edits make no shape. Begin with one, like box or cylinder.")
     first = (args.get("name") or "").strip()
@@ -253,7 +278,7 @@ def edit_form(ctx, args):
     members = form.together(lead)
     visit = form_visit.Visit.of([(_body(m).Label, m.Name, form.cage_of(m)) for m in members])
     home = _body(lead).getParentGeoFeatureGroup()
-    cage, said = _run(visit.cage, args["edits"], _finder(ctx, doc, home))
+    cage, said = _run(visit.cage, args["edits"], _finder(ctx, doc, home), home)
     if not cage.faces:
         raise UserError("Not done: nothing would be left of the form. delete_step takes it out.")
     now = visit.with_cage(cage, _body(lead).Label + " ")
@@ -299,6 +324,9 @@ def get_form(ctx, args):
         cage = form.cage_of(one)
         facts = dict({"body": _body(one).Name, "name": _body(one).Label, "step": one.Name},
                      **form_script.facts(cage))  # fmt: skip
+        where = _stands(_body(one).getParentGeoFeatureGroup())
+        if where:
+            facts["places in"] = where
         found = form_utilities.look(cage)
         for key, word in (("stars", "star points"), ("error stars", "points where parts only touch"),
                           ("error tees", "T points off their edge"), ("crossings", "faces that cross")):  # fmt: skip

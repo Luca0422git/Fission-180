@@ -1,0 +1,148 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Forms OpenCASCADE does not make hollow (a crease that runs out into a smooth face, many smooth faces at one
+point) get walls from their own cage (fission180/form_shell.py): the wall is measured from outside, at random
+places, and what comes after it follows when the form is edited and when the design is opened again.
+
+    from Fission180Tests.headless import form_shell_check; form_shell_check.main()   (in freecadcmd)"""
+
+import os
+import random
+import tempfile
+
+import FreeCAD as App
+import Part
+
+from Fission180Tests.headless import form_after_check as after
+from Fission180Tests.headless import form_solid_search as search
+
+DONE = [0]
+MOUSE = after.FORMS["mouse"] + [
+    {"do": "crease", "pick": {"edges": [[0, 0, 40]]}},  # one line on its back, sharp in the middle of the smooth
+]
+SEEDS = (1, 2)  # of the search: a ring with a round crease, a vase with one sharp line
+
+
+def check(what, good, note=""):
+    DONE[0] += 1
+    print("form shell %s %s%s" % ("OK" if good else "BAD", what, " (%s)" % (note,) if note else ""), flush=True)
+    return good
+
+
+def wall(what, it, shape, inside, outside, kept, openings=()):
+    """Random places in and round the form: solid where they are nearer to its kept faces than the wall is
+    thick, and nowhere else. openings: (point, normal) of the faces taken away: nothing lies past them."""
+    skin, chance, wrong, seen = Part.Compound(kept), random.Random(7), [], 0
+    low = it.box
+    most, edge = max(inside, outside), 0.04 * max(inside, outside)
+    while seen < 24:
+        spot = App.Vector(*(chance.uniform(a - 2 * outside, b + 2 * outside) for a, b in (
+            (low.XMin, low.XMax), (low.YMin, low.YMax), (low.ZMin, low.ZMax))))  # fmt: skip
+        far, within = skin.distToShape(Part.Vertex(spot))[0], it.form.isInside(spot, 1e-6, False)
+        thick = inside if within else outside
+        if abs(far - thick) < edge or far < 1e-3 or seen % 3 and far > 2 * most:
+            continue
+        if any(abs((spot - at).dot(normal)) < edge for at, normal in openings):
+            continue
+        # (outside a sharp crease the wall runs on to a corner: further than its thickness)
+        if not within and thick < far < 2 * thick:
+            continue
+        seen += 1
+        want = far < thick and not any((spot - at).dot(normal) > 0 for at, normal in openings)
+        if shape.isInside(spot, 1e-6, False) != want:
+            wrong.append((tuple(round(x, 2) for x in spot), round(far, 3), within))
+    check(what, not wrong, wrong[:3])
+
+
+def sound(shape):
+    try:
+        shape.check(True)
+    except Exception as exc:
+        return str(exc)[:200]
+    return len(shape.Solids) == 1 and shape.isValid() and all(s.isClosed() for s in shape.Shells)
+
+
+def rough():
+    """Forms of the seeded search."""
+    for seed in SEEDS:
+        edits, cage = search.case(seed)
+        after.FORMS["seed %d" % seed] = edits
+        it = after.After("seed %d" % seed)
+        thick = round(0.03 * it.size, 2)
+        it.do("shell", "shell", thickness=thick, body=True)
+        shape = it.body()
+        check("%s hollow, %g mm: sound" % (it.name, thick), sound(shape) is True and len(shape.Shells) == 2, sound(shape))
+        wall("%s: the wall is %g mm all over" % (it.name, thick), it, shape, thick, 0.0, it.form.Faces)
+        App.closeDocument(it.doc.Name)
+
+
+def _taken(it):
+    flat = it.flat
+    return ((flat.CenterOfMass, flat.normalAt(*flat.Surface.parameter(flat.CenterOfMass))),)
+
+
+def opened():
+    """The mouse without its bottom, inside, outside and both; a hole in it, the form edited, the file closed."""
+    from fission180 import form, form_shell, shelling
+
+    after.FORMS["creased mouse"] = MOUSE
+    it = after.After("creased mouse")
+    own = form_shell.of(it.form.Solids[0])
+    check("its line on the back runs out", own is not None and own.fades)
+    kept, gone = [f for f in it.form.Faces if not f.isSame(it.flat)], _taken(it)
+    name = "Face%d" % (1 + next(i for i, f in enumerate(it.form.Faces) if f.isSame(it.flat)))
+    for what, inside, outside in (("inside", 1.5, 0.0), ("outside", 0.0, 1.2), ("both", 1.5, 0.8)):
+        if what == "both":  # (the connector's shell has one wall: as the dialog makes it)
+            shape = shelling.trial(it.form, [name], {"direction": what, "inside": inside, "outside": outside})
+        else:
+            it.do("shell " + what, "shell", thickness=inside or outside, faces=it.on(), direction=what)
+            shape = it.body()
+        check("open mouse, %s: one sound solid with one skin" % what,
+              sound(shape) is True and len(shape.Shells) == 1, sound(shape))  # fmt: skip
+        wall("open mouse, %s: the wall where it should be" % what, it, shape, inside, outside, kept, gone)
+        rims = [f for f in shape.Faces if type(f.Surface).__name__ == "Plane" and len(f.Wires) == 2]
+        check("open mouse, %s: its rim is one flat ring" % what, len(rims) == 1)
+        it.back()
+    it.do("shell", "shell", thickness=1.5, faces=it.on())
+    it.do("hole", "hole", face={"type": "plane", "normal": [0, 0, -1], "count": 1}, at=[0, 30.1, 0], diameter=0.5,
+          depth=3, drill_point="flat")  # fmt: skip
+    it.do("fillet", "fillet", edges={"on_faces": {"type": "plane", "normal": [0, 0, -1], "at": [10, 30.2, 0], "count": 1}},
+          radius=0.2)  # fmt: skip
+    check("a hole in the rim, the rim and the hole rounded: sound", sound(it.body()) is True, sound(it.body()))
+    before = after.volume(it.body())
+    it.do("edit the form", "edit_form", edits=[{"do": "move", "pick": {"points": [after._far_point(it, form.cage_of(it.step))]},
+                                                "by": [0, 0, 3]}])  # fmt: skip
+    now = after.volume(it.body())
+    check("the form pulled 3 mm up: shell, hole and fillet follow", not it.failed() and sound(it.body()) is True
+          and abs(now - before) > 1, (it.failed(), now - before))  # fmt: skip
+    path = os.path.join(tempfile.mkdtemp(), "mouse.FCStd")
+    it.doc.saveAs(path)
+    App.closeDocument(it.doc.Name)
+    doc = App.openDocument(path)
+    body = next(o for o in doc.Objects if form.is_form(o)).getParentGeoFeatureGroup()
+    same = after.volume(body.Shape)
+    for obj in doc.Objects:
+        obj.touch()
+    doc.recompute()
+    again = after.volume(body.Shape)
+    bad = [o.Label for o in doc.Objects if not o.isValid()]
+    check("saved, opened and computed again: the same", not bad and max(abs(same / now - 1), abs(again / now - 1)) < 1e-9,
+          (bad, now, same, again))  # fmt: skip
+    App.closeDocument(doc.Name)
+    os.remove(path)
+
+
+def main(which=None):
+    os.environ.setdefault("FISSION180_AI_NAMES", "off")
+    for part in (rough, opened):
+        if which and part.__name__ not in which:
+            continue
+        try:
+            part()
+        except after.Stop:
+            check(part.__name__, False, "a step was refused")
+        except Exception as exc:
+            import traceback
+
+            traceback.print_exc()
+            check(part.__name__, False, repr(exc)[:300])
+    print("form shell done %d" % DONE[0], flush=True)

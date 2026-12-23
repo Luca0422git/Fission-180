@@ -25,6 +25,8 @@ in its own body. Deleting the Split Body step removes the new bodies again (bodi
 and delete.py), as in Fusion.
 """
 
+import functools
+
 import FreeCAD as App
 import Part
 
@@ -223,6 +225,10 @@ def _global_face(obj, sub):
     return face
 
 
+OVERLOOKED = (1e-5, 1e-4, 1e-3)  # mm
+LOST = 1e-6  # of the body's size: pieces that hold less (or more) than this together are not a clean cut
+
+
 def split_shape(shape, tool):
     """The solids `shape` falls into when split by `tool` (both in design coordinates; a list
     of tools splits by all of them at once). A surface body (faces, no solid: Fusion's
@@ -230,15 +236,89 @@ def split_shape(shape, tool):
     import BOPTools.SplitAPI as split_api
 
     tools = list(tool) if isinstance(tool, (list, tuple)) else [tool]
-    try:
-        result = split_api.slice(shape, tools, "Split")
-    except Exception as exc:
-        raise SplitError("The body cannot be split there: %s" % exc)
     if not shape.Solids:
         from . import surfmod
 
+        try:
+            result = split_api.slice(shape, tools, "Split")
+        except Exception as exc:
+            raise SplitError("The body cannot be split there: %s" % exc)
         return surfmod.open_pieces(result)
-    return [s for s in result.Solids if s.Volume > 1e-9]
+    best, wrong, first, across = [], "", None, functools.cache(lambda: _across(shape, tools))
+    for how, some, fuzzy in _ways(tools, across):
+        try:
+            result = split_api.slice(shape, some, "Split", fuzzy)
+        except Exception as exc:
+            first = first or exc
+            continue
+        pieces = [s for s in result.Solids if s.Volume > 1e-9]
+        said = _not_clean(pieces, shape, across)
+        if not best or not said:
+            best, wrong = pieces, said
+        if not said:
+            break
+        _log("%s: %s" % (how, said))
+    if not best and first is not None:
+        raise SplitError("The body cannot be split there: %s" % first)
+    if wrong == BROKEN:
+        raise SplitError("The body cannot be split cleanly just there. Move the splitting tool a little "
+                         "(0.01 mm is enough).")  # fmt: skip
+    return best
+
+
+BROKEN = "a piece is not a sound solid"
+
+
+def _log(text):
+    App.Console.PrintLog("[Fission 180] split: %s\n" % text)
+
+
+def _ways(tools, across):
+    """How to cut, one after the other until the pieces are clean: (what, the tools, how much OpenCASCADE may
+    overlook). A plane that lies along the seams of curved faces (the middle plane of a finished form) now and
+    then gives a broken piece or none; told to take what is nearer than a hair as one, it cuts along the seams
+    themselves. One that only just touches a face (the plane a form stands on) gives none either: there the
+    plane is moved, by a ten-thousandth or a thousandth of a mm."""
+    from . import section
+
+    yield "as it is", tools, 0.0
+    for fuzzy in OVERLOOKED:
+        yield "%g mm overlooked" % fuzzy, tools, fuzzy
+    ways = across()
+    for hair in section.HAIRS if ways else ():
+        moved = [tool.copy() for tool in tools]
+        for i, normal in ways.items():
+            moved[i].translate(normal * hair)
+        yield "%g mm beside it" % hair, moved, 0.0
+
+
+def _across(shape, tools):
+    """{number of a tool that is one flat face with the body on both sides of it: its normal}."""
+    from . import section
+
+    out = {}
+    for i, tool in enumerate(tools):
+        faces = tool.Faces
+        if len(faces) == 1 and flat_faces.flat(faces[0]):
+            u0, u1, v0, v1 = faces[0].ParameterRange
+            normal = faces[0].normalAt((u0 + u1) / 2.0, (v0 + v1) / 2.0)
+            if section.crosses(shape, faces[0].valueAt(u0, v0), normal):
+                out[i] = normal
+    return out
+
+
+def _not_clean(pieces, shape, across):
+    """What is wrong with the pieces ("": nothing)."""
+    from . import mass_exact, volume_exact
+
+    if not all(piece.isValid() for piece in pieces) and shape.isValid():
+        return BROKEN
+    if len(pieces) == len(shape.Solids) == 1 and across():
+        return "in one piece still, though the plane goes through it"
+    lost = volume_exact.lost(shape, pieces) if mass_exact.free_form(shape) else None
+    if lost is not None and abs(lost) > LOST * shape.Volume:
+        return "together the pieces are %.3g mm3 off" % lost
+    return ""
 
 
 def split_parts(shape, tool):
