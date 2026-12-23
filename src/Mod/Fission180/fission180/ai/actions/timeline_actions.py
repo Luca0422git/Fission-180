@@ -583,6 +583,9 @@ def _checked_changes(obj, kind, changes):
         return changes
     if kind == "hole":
         keys = list(keys) + ["fastener_head"]  # (the hole tool's: sizes the head's pocket)
+        if "through_all" in changes:  # (the hole tool's word for it)
+            changes = dict(changes)
+            changes.setdefault("extent", "all" if changes.pop("through_all") else "distance")
     known = {_norm(k): k for k in keys}
     out = {}
     unknown = []
