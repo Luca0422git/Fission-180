@@ -466,6 +466,14 @@ FOUND = [
         },
         "R1 R4 R0",
     ),
+    (
+        {
+            "R0": ("", ""),
+            "R2": ("64 mm|1/4 in|5 mm|5.5 mm", "Other"),
+            "R5": ("thick * 8|9 mm|5 mm|5.5 mm", "Press|Hole|Other Sketch"),
+        },
+        "R2 R5",
+    ),
 ]
 
 
@@ -542,6 +550,45 @@ def random_tables():
             if not good:
                 break
         App.closeDocument(doc.Name)
+
+
+def its_own_edge_or_none():
+    """By hand, against volumes worked out: a bevel on a corner that a Press Pull raised stays on
+    the shorter corner; a round whose boss is off says so, and rounds nothing else."""
+    doc, found = tower()
+    others = [k for k in TOWER_STEPS if k not in ("Plate", "Press", "Corner")]
+    timeline_ops.suppress(doc, [found[k].Name for k in others])
+    near(
+        body(doc, "Tower Body").Shape.Volume,
+        (50 * 40 - 12.5) * 9,
+        "the plate, raised, its corner off",
+    )
+    timeline_ops.suppress(doc, [found["Press"].Name])
+    near(body(doc, "Tower Body").Shape.Volume, (50 * 40 - 12.5) * 6, "the Press Pull off")
+    check(not timeline_ops.is_suppressed(found["Corner"]), "its corner still cut off")
+    timeline_ops.unsuppress(doc, [found["Press"].Name, *(found[k].Name for k in others)])
+    whole = look(doc)
+    timeline_ops.suppress(doc, [found["Boss"].Name])
+    without = body(doc, "Tower Body").Shape.Volume
+    timeline_ops.unsuppress(doc, [found["Round"].Name])
+    near(body(doc, "Tower Body").Shape.Volume, without, "the round alone rounds nothing")
+    told = parameters.broken_problems(doc)
+    check(found["Round"].Name in told, "and says so", told)
+    timeline_ops.unsuppress(doc, [found["Boss"].Name])
+    check(
+        not differences(look(doc), whole),
+        "with its boss: as before",
+        differences(look(doc), whole)[:5],
+    )
+    for word in ("off Plate", "on Press", "off Press", "on Boss", "on Plate", "on Press"):
+        step = found[word.split()[1]].Name
+        (timeline_ops.suppress if word[:3] == "off" else timeline_ops.unsuppress)(doc, step)
+    off = [k for k in TOWER_STEPS if timeline_ops.is_suppressed(found[k])]
+    bad = differences(look(doc), whole)
+    check(
+        not bad and not off, "the plate off and on around the Press Pull: as before", (off, bad[:5])
+    )
+    App.closeDocument(doc.Name)
 
 
 def by_hand_and_back():
@@ -946,6 +993,7 @@ def older_designs():
 
 
 PARTS = (
+    its_own_edge_or_none,
     by_hand_and_back,
     trails_found,
     fifty_switches,

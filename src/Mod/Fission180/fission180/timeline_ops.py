@@ -2747,14 +2747,15 @@ def _in_the_way(doc, group, named):
     return sorted(roots)
 
 
-def _under(doc, names):
-    """The steps suppressed on their own that a step of `names`, or one that comes back with it,
-    is built on: directly, by the steps between, or as an earlier step of its body."""
+def _under(doc, names, alone=False):
+    """The steps suppressed on their own that a step of `names`, or (not `alone`) one that comes
+    back with it, is built on: directly, by the steps between, or as an earlier step of its body."""
     along = suppressed_along(doc)
     off = {obj.Name for obj, _body in steps(doc) if is_suppressed(obj)} - set(along) - set(names)
     if not off:
         return []
-    group = set(names) | {n for n, roots in along.items() if roots & set(names)}
+    back = {n for n, roots in along.items() if roots & set(names)}
+    group = set(names) | (set() if alone else back)
     parts = [n for n in off if is_component(doc.getObject(n))]
     needed = {n for n in parts if _inside_components(doc, [n]) & group}
     seen, queue = set(group), [doc.getObject(n) for n in group]
@@ -2886,6 +2887,8 @@ def unsuppress(doc, names, hold=False):
             links.setdefault(k, {}).update({p: tuple(v) for p, v in props.items()})
     from . import picks
 
+    # (what stays off under a step that only comes back along: that one may have to stay off too)
+    others = set(_under(doc, names)) - set(_under(doc, names, alone=True))
     own = {n: _own_picks(doc.getObject(n)) for n in group}
     links.update({n: kept for n, (kept, _places) in own.items() if kept})
     title = ", ".join(_label(doc, n) for n in names[:3])
@@ -2924,12 +2927,15 @@ def unsuppress(doc, names, hold=False):
             obj = doc.getObject(n)
             if SUPPRESS_INFO in obj.PropertiesList:
                 _note_suppressed(obj, "")
-        roots = _in_the_way(doc, group, () if hold else names)
+        roots = sorted(others | set(_in_the_way(doc, group, () if hold else names)))
         if roots:
             # (all on, then those off again: so what goes along with them is what always does)
             with inside(doc):
                 unsuppress(doc, roots)
+                picks.operation_begins(doc)
                 suppress(doc, roots)
+                if _restore_links(doc, links):  # (all on, one of them could not be built)
+                    recompute_kept(doc)
         for n in group:
             obj = doc.getObject(n)
             if not is_suppressed(obj) and not picks.lost(obj):

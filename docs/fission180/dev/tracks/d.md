@@ -2,8 +2,8 @@
 
 Branch `track/d-configurations`, 2026-12-23. For Luca, to decide whether the branch goes in.
 
-**In one line:** the table was real, but it went wrong in places nobody had looked; twelve faults are repaired, and
-three new checks (about 1,100 measurements) now compare every configuration with the same part built fresh.
+**In one line:** the table was real, but it went wrong in places nobody had looked; thirteen faults are repaired, and
+three new checks (about 1,200 measurements) now compare every configuration with the same part built fresh.
 
 A *configuration* is one row of the table: one design, several variants (short / long, with / without holes, PLA /
 steel). The design always *is* the row that is marked.
@@ -16,7 +16,8 @@ worked out by hand. Never with what the table itself said before.
 | What | Proof |
 |---|---|
 | Random switches (50 in every test run, 150 in the long ones) between 7 rows of a real housing (plate, boss, hole, rounds, a lid in its own component), Undo and Redo in between, saved and opened in the middle: every size, volume, weight, material and eye as in the fresh part | `configurations_search_check`, part `fifty_switches` |
-| Random tables: any steps off in any row, other sizes in each; 3 tables in every test run, 16 more in the long ones, up to 75 switches each | same, `random_tables` |
+| Random tables: any steps off in any row, other sizes in each; 3 tables in every test run, @TABLES@ more in the long ones, up to 75 switches each. The six tables that once went wrong are in every run | same, `random_tables`, `trails_found` |
+| Steps turned off and on **by hand** in any order, no table: with all of them on again it is the part it was | same, `by_hand_and_back`, `its_own_edge_or_none` |
 | Every kind of column (12), each one switched, undone, redone, typed into, saved, opened | `configurations_matrix_check` |
 | Rows and columns added, copied, renamed, moved, deleted; theme tables; each with Undo, Redo, Save | same, `rows_and_columns`, `theme_tables` |
 | A parameter renamed, deleted, or worked out from another one; "1/2 in" typed in a mm design | search, `parameters_changed` |
@@ -50,6 +51,10 @@ All of them run by themselves with the other tests (`test_configurations_freecad
     "could not convert string to float". It is a column like the others now.
 12. **A drawing's view kept an old picture without a word** when its row broke later, or was deleted. It is written under
     the view now: "(Long cannot be built)".
+13. **A round moved to another edge, by itself.** After a few switches a round came back on a corner of the plate and
+    not on the boss, a boss stood at the height of another row, or a row had its bevel or not, by the row before it. The
+    same by hand, without any table: some steps off, then all on again, gave **another part in 14 of 60 random tries**,
+    without a word. Now in none of @HAND@. Each step remembers where on the part its edges were, not only their numbers.
 
 New for Claude and other AI apps: theme tables (`edit_theme_tables`; they could not even see them) and moving a column.
 The cheat sheet has a section on configurations, and no longer says that sheet metal, plastic and simulation are missing.
@@ -82,8 +87,12 @@ A switch costs what computing the part costs. A design with hundreds of steps ta
   was a warning after the fact, which is easy to miss with 20 files.
 - A step whose cell says *Unsuppressed* but whose base is off **stays off**, and comes back with its base. The row is then not broken.
 - A cut with nothing before it to cut **goes off along**: FreeCAD would show the cut itself as a block.
-- Points 3 and 4 change **Suppress and Unsuppress in the timeline for every design**, with or without a table
-  (`timeline_ops.py`). That is the part to look at most closely before the branch goes in.
+- A bevel on a corner that a Press Pull made taller **stays on the shorter corner** when the Press Pull is off (before: it
+  stayed or went along, by what had been switched before).
+- A step you turn on whose edge is not there (a round without its boss) **turns red and says so**; before, it could take
+  the edge that happened to have the same number.
+- Points 3, 4 and 13 change **Suppress and Unsuppress in the timeline for every design**, with or without a table
+  (`timeline_ops.py`, `picks.py`, `refind.py`). That is the part to look at most closely before the branch goes in.
 
 ## Next
 
