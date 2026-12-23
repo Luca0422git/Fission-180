@@ -153,7 +153,11 @@ def stand_in():
 
     def solid(grid, density, shape, keep, volume, known, progress):
         slab = Part.makeBox(80, 14 if len(STATE["asked"]) % 2 else 18, 6, V(-10, -7, 2))
-        return Made(shape.common(slab).fuse(keep))
+        read = []
+        for text in [shape] + keep:  # (texts: a thread does not touch the design's shapes)
+            read.append(Part.Shape())
+            read[-1].importBrepFromString(text)
+        return Made(read[0].common(slab).fuse(read[1:]))
 
     gen.ENGINE.update(
         optimize=optimize,
@@ -414,11 +418,36 @@ def undone():
     App.closeDocument(doc.Name)
 
 
+def the_real_study():
+    """The loads on the cubes and the Static Stress study are the real ones here; only the shape is a stand-in."""
+    doc, left, right, away = design("Real")
+    study = gen.create_study(doc, keep=[left, right], avoid=[away])
+    loaded(study, left, right)
+    gen.change_settings(study, {"detail": "draft", "materials": ["aluminium"], "light": {"safety": 1.5}})
+    mine = {k: gen.ENGINE[k] for k in ("setup", "cases", "check")}
+    gen.ENGINE.update(setup=gen._setup, cases=gen._cases, check=gen._check)
+    STATE["problems"].clear()
+    try:
+        run = gen.generate(study)
+        run.wait(120)
+    finally:
+        gen.ENGINE.update(mine)
+    row = gen.rows(study)[0] if gen.rows(study) else {}
+    check(row.get("safety") and row.get("movement"), "a real study checked it", [t.words for t in run.tasks])
+    case = STATE["problems"][0].cases[0]
+    pushed = [round(float(f), 6) for f in case.forces.sum(axis=0)]
+    print("generative real", row.get("safety"), row.get("movement"), row.get("mass"), pushed, flush=True)
+    check(max(abs(f) for f in pushed) > 1 and len(case.held) > 0, "the load and the support are on the cubes", pushed)
+    check(len(App.listDocuments()) == 1, "no scratch design is left", list(App.listDocuments()))
+    App.closeDocument(doc.Name)
+
+
 def main():
     import traceback
 
     stand_in()
-    for one in (studies_apart, checks_before, the_space, outcomes_made, corrected, cancelled, undone):
+    import faulthandler; faulthandler.dump_traceback_later(40, exit=True)
+    for one in (the_real_study,studies_apart, checks_before, the_space, outcomes_made, corrected, cancelled, the_real_study, undone):
         try:
             one()
         except Exception:

@@ -15,6 +15,8 @@ What does the work comes from the other pieces, through ENGINE (the tests put a 
 
 import json
 import math
+import shutil
+import tempfile
 import threading
 import time
 import zlib
@@ -573,23 +575,53 @@ def _optimize(problem_, options, progress):
     return shape_opt_core.optimize(problem_, options, progress)
 
 
-def _solid(grid, density, shape, keep, volume, known, progress):
-    from . import voxel_solid
+class _Made:
+    """The body of a try: .points, .triangles, .facts; `read()` on the caller's thread gives .shape."""
 
-    return voxel_solid.solid(grid, density, shape, keep=keep, volume=volume, known=known)
+    def __init__(self, folder, row):
+        self.folder, self.path = folder, row["solid"]
+        self.points, self.triangles, self.facts = row["points"], row["triangles"], row["facts"]
+        self.shape = None
+
+    def read(self):
+        from . import shape_study_make
+
+        try:
+            self.shape = shape_study_make.read_solid(self.path)
+        finally:
+            shutil.rmtree(self.folder, ignore_errors=True)
+
+
+def _solid(grid, density, shape, keep, volume, known, progress):
+    """shape, keep: BREP texts. Runs in the run's thread; the cutting is done in a FreeCAD beside this one."""
+    from . import shape_study_make
+
+    folder = tempfile.mkdtemp(prefix="fission180_generative_")
+    try:
+        row = shape_study_make.made(
+            folder, grid, density, shape, keep, volume, known, tell=lambda share=None, words=None: progress(None, words)
+        )
+        return _Made(folder, row)
+    except BaseException:
+        shutil.rmtree(folder, ignore_errors=True)
+        raise
 
 
 def _setup(study, keep, material_row):
-    from . import shape_study
+    """What holds and loads the kept bodies, in the design's own axes (the directions of making and the symmetry are)."""
+    from . import shape_setup
 
-    plain = dict(material_row, density=(material_row["density"] or 0.0) * 1e-12)  # tonne/mm3
-    return shape_study.setup_of(study, keep, material=plain)
+    key = material_row["key"]
+    if not key.startswith("own:"):
+        return shape_setup.setup_of(study, keep, material=key, square=False)
+    first = [b for b in keep if _sim().model_material(b)[0] == key[4:]]
+    return shape_setup.setup_of(study, first + [b for b in keep if b not in first], square=False)
 
 
 def _cases(setup, grid, solid):
-    from . import shape_study
+    from . import shape_setup
 
-    return shape_study.cases_of(setup, grid, solid)
+    return shape_setup.cases_of(setup, grid, solid)
 
 
 def _check(shape, setup):
@@ -701,6 +733,7 @@ class Run:
         }
         self.step = step
         self.kept_volume = sum(s.Volume for s in self.space.keep)
+        self.texts = (self.space.shape.exportBrepToString(), [s.exportBrepToString() for s in self.space.keep])
         self.ground = None  # (grid, design, keep) once made: the same for every outcome
         self.now = None  # the task being worked on
         self._thread = None
@@ -791,6 +824,8 @@ class Run:
                 self._finish(task)
                 return
             task.words, task.share = "Checking it with a Static Stress study", max(task.share, 0.7)
+            if hasattr(self._box["made"], "read"):
+                self._box["made"].read()
             self._check = ENGINE["check"](self._box["made"].shape, self.setups[task.wish["material"]["key"]])
             return
         if self._check is not None:
@@ -840,8 +875,9 @@ class Run:
             first = 0.0 if number == 1 else task.share
 
             def progress(share, words="", density=None, *_more):
-                part = 0.02 + 0.58 * float(share)
-                task.share = part if number == 1 else first + (0.95 - first) * 0.6 * float(share)
+                if share is not None:  # (None: the share the bar has)
+                    part = 0.02 + 0.58 * float(share)
+                    task.share = part if number == 1 else first + (0.95 - first) * 0.6 * float(share)
                 task.words = words or "Finding the shape"
                 if number > 1:
                     task.words = "Try %d: %s" % (number, task.words[:1].lower() + task.words[1:])
@@ -857,7 +893,7 @@ class Run:
             volume = self.kept_volume + float(np.asarray(result.density)[design].sum()) * grid.cell_volume
             box["result"] = result
             box["made"] = ENGINE["solid"](
-                grid, result.density, self.space.shape, self.space.keep, volume, problem_.solid, progress
+                grid, result.density, self.texts[0], self.texts[1], volume, problem_.solid, progress
             )
         except BaseException as exc:
             if type(exc).__name__ != "Stopped":
