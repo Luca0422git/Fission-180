@@ -130,7 +130,7 @@ def _names(description, most=500):
 def _extra_design(args, problems):
     what = args.get("action", "new")
     if what == "open" and "path" not in args:
-        problems.append("open needs path: the .kicad_pro, .kicad_sch or .kicad_pcb file")
+        problems.append("open needs path: the .kicad_pro, .kicad_sch or .kicad_pcb file, or EAGLE's .sch or .brd")
     if what != "open" and "path" in args:
         problems.append("path goes with action open")
     if what == "rename" and "name" not in args:
@@ -151,17 +151,19 @@ def define_design(opens=True):
     }
     examples = [example({"action": "new", "name": "Lamp"}, "an empty schematic and a 2-layer board")]
     if opens:
-        properties["path"] = string("open: the KiCad file (full path)")
+        properties["path"] = string("open: the KiCad or EAGLE file (full path)")
         examples.append(example({"action": "open", "path": "~/boards/sensor/sensor.kicad_pro"}, "a KiCad project"))
+        examples.append(example({"action": "open", "path": "~/boards/sensor/sensor.brd"}, "an EAGLE design, sensor.sch with it"))
     define(
         "electronics_design",
         "Electronics Design",
         "electronics",
         "ELECTRONICS > New Electronics Design",
         "Start an electronics design (a schematic and its board, always linked) in the open design"
-        + (", or open a KiCad project as one" if opens else "")
+        + (", or open a KiCad project or an EAGLE design as one" if opens else "")
         + ". action new: an empty one with 2, 4 or more copper layers. "
-        + ("open: path is a .kicad_pro, .kicad_sch or .kicad_pcb file; the schematic, the board, the footprints and the rules "
+        + ("open: path is a .kicad_pro, .kicad_sch or .kicad_pcb file, or a .sch or .brd of EAGLE 6 or newer "
+           "(the other one beside it comes along); the schematic, the board, the footprints and the rules "
            "come in, and the answer says what of it Fission 180 keeps but does not understand. " if opens else "")
         + "rename. Then: electronics_schematic draws the circuit, electronics_board makes the board, electronics_check checks "
         "both, electronics_export writes the maker's files, electronics_to_design puts the board into the 3D design; "
@@ -170,7 +172,7 @@ def define_design(opens=True):
         extra=_extra_design,
         needs=(),
         own_id=False,
-        title_fn=lambda a: "AI: " + {"open": "Open KiCad Project", "rename": "Rename Electronics Design"}.get(
+        title_fn=lambda a: "AI: " + {"open": "Open Electronics Files", "rename": "Rename Electronics Design"}.get(
             a.get("action"), "New Electronics Design"),
         examples=examples,
     )

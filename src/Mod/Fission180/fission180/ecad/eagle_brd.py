@@ -14,6 +14,7 @@ from .eagle_xml import EagleFileError, Turn, barred, number_of, plain, some, tur
 from .units import MM, angle as tidy
 
 DEFAULT_RANK = 1
+NOT_POURED = "An EAGLE file holds only the outlines of its pours: pour them (Rebuild) before you check or make the board."
 
 
 def read_board(root, stem, report):
@@ -467,7 +468,7 @@ class Source:
         if extra:
             report.say("EAGLE's layers without a counterpart here keep their names as user layers: %s." % some(extra, 10))
         if any(one for one in out.zones if not one.keepout):
-            report.say("An EAGLE file holds only the outlines of its pours: pour them (Rebuild) before you check or make the board.")
+            report.say(NOT_POURED)
         same = [name for name in ("mdSmdPad", "mdSmdSmd", "mdSmdVia") if self.rules.length(name)]
         if same and self.rules.given:
             report.say("EAGLE's distances inside one net (SMD to SMD, pad and via) are not checked here.")

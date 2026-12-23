@@ -165,7 +165,7 @@ def _key(kicad, program, args, source, libraries):
             return None
         for name in sorted(names):
             ending = os.path.splitext(name)[1]
-            if ending not in _LOOKED_AT and name not in ("fp-lib-table", "sym-lib-table"):
+            if ending not in _LOOKED_AT and name not in ("fp-lib-table", "sym-lib-table") and name not in asked:
                 continue
             if ending in skipped and name not in asked:
                 continue
