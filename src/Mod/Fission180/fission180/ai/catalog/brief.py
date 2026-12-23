@@ -569,7 +569,7 @@ BRIEF = {
     "finding. No error may be left before the board is ordered.",
     "electronics_simulate": "What the drawn circuit does (SPICE): analysis op (at rest), tran (over time), dc (a supply swept), "
     "ac (over frequency); supplies for nets whose name tells no voltage. Changes nothing.",
-    "electronics_export": "The files a board maker needs: gerber with drill (zip: one file), bom, positions for the machine; "
+    "electronics_export": "The files a board maker needs: gerber with drill (zip: one file), bom, positions for the machine, a drawing in real size; "
     "or the design as a KiCad project.",
     "electronics_picture": "A picture of the schematic or the board: look at your work after each arrange and before export.",
     "electronics_to_design": "The circuit board with its parts as a component of the 3D design, for a case round it; it follows the board by itself.",

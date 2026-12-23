@@ -52,12 +52,26 @@ about 9 mA, right for a small LED.
 
 ### 4. The files for the maker
 
-15. Ask the assistant: *"Write the files for the board maker into a folder on my desktop, with a zip."* You get the Gerber and drill files,
-    the parts list and the places of the parts; the **zip** is what a board maker asks you to upload. (The button
-    **MANUFACTURING > Export Gerber, NC Drill, Assembly and Drawing Outputs** is grey: it has no window yet.)
+15. In the 2D PCB (or the 3D PCB), **MANUFACTURING > Export Gerber, NC Drill, Assembly and Drawing Outputs**. A window opens:
+    - On the left: your **board maker** (it sets how the columns of the two lists are called; "Any board house" is always right
+      for the board itself) and **which files** you want.
+    - Below that: **what the checks still find.** In red stands what keeps the board from being made or from working, such as a
+      connection without copper. You can save all the same; nothing is hidden and nothing is blocked. Under it is what the
+      maker's order page will ask: size, layers, thickness, the narrowest trace, the smallest hole.
+    - On the right: **the board as it will come back**, from above and from below, and every single layer. These pictures are
+      read back from the finished files, so you see what the maker sees. Ctrl+click puts several layers over each other.
+16. Choose the **folder**, then **Save Files**. The line below says how many files went where; **Open Folder** shows them.
+    `...-gerbers.zip` is the one file you upload at the maker's. ("One zip with everything" packs all of it, lists and drawing
+    too, into one file: good for sending to a friend.)
 
-**Before you order:** look at the maker's own preview of your files, and compare the board's size with what you drew.
-Print the board at 1:1 on paper and lay your parts on it: that finds most mistakes for nothing.
+**Before you order:** print the file `...-drawing.pdf` without "fit to page" and lay your parts on it. It shows both sides in real
+size, and a line of 50 mm to check your printer with. That finds most mistakes for nothing.
+
+The two lists also have a place of their own in the same menu, as tables to look at first:
+
+- **Bill of Materials**: which parts to buy and how many. Copy it into a spreadsheet, or save it.
+- **Pick-and-Place List**: where each part sits and how it is turned. Only for a maker who also solders the parts on.
+  How the makers call their columns is our best guess where the window says so: compare with the sample on their website.
 
 ## What is what
 

@@ -132,16 +132,20 @@ def _cell(row, what, options, preset):
     return {"Reference": row.reference, "Value": row.value, "Package": row.package, "Type": row.kind}[what]
 
 
+def table(design, options=None):
+    """[[cell]], the headings first."""
+    options = _settled(options)
+    preset = PRESETS[options.preset]
+    made = [[heading for _what, heading in preset.columns]]
+    return made + [[_cell(row, what, options, preset) for what, _heading in preset.columns] for row in rows(design, options)]
+
+
 def text(design, options=None):
     """The file's text for the sides that `options` asks for."""
     options = _settled(options)
-    preset = PRESETS[options.preset]
-    found = rows(design, options)
     if options.format == "text":
-        return _plain(found, options)
-    made = [[heading for _what, heading in preset.columns]]
-    made += [[_cell(row, what, options, preset) for what, _heading in preset.columns] for row in found]
-    return csv_text(made, CsvOptions(safe=options.safe))
+        return _plain(rows(design, options), options)
+    return csv_text(table(design, options), CsvOptions(safe=options.safe))
 
 
 def _plain(found, options):

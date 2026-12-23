@@ -2850,7 +2850,7 @@ ELEC_SCH_LIBRARY = group(
     ["Open Library Manager"],
     [
         item("Open Library Manager", "Fission180_ElecLibrary", "elec_library"),
-        item("Update Design from All Libraries", None),
+        item("Update Design from All Libraries", "Fission180_ElecLibUpdateAll", "elec_update"),
     ],
 )
 ELEC_SCH_SELECT = group(
@@ -3024,11 +3024,13 @@ ELEC_PCB_MANUFACTURING = group(
     "MANUFACTURING",
     ["Export Gerber, NC Drill, Assembly and Drawing Outputs"],
     [
-        item("CAM Preview", None),
+        item("CAM Preview", "Fission180_ElecCamPreview", "elec_cam_preview"),
         item("CAM Processor", None),
-        item("Export Gerber, NC Drill, Assembly and Drawing Outputs", None, "elec_gerber"),
+        item("Export Gerber, NC Drill, Assembly and Drawing Outputs", "Fission180_ElecFabrication", "elec_gerber"),
         item("Export ODB++", None),
-        item("Bill of Materials", None),
+        SEP,
+        item("Bill of Materials", "Fission180_ElecBom", "elec_bom"),
+        item("Pick-and-Place List", "Fission180_ElecPositions", "elec_positions"),
     ],
 )
 ELEC_PCB_LIBRARY = group(
@@ -3037,7 +3039,7 @@ ELEC_PCB_LIBRARY = group(
     ["Open Library Manager"],
     [
         item("Open Library Manager", "Fission180_ElecLibrary", "elec_library"),
-        item("Update Design from All Libraries", None),
+        item("Update Design from All Libraries", "Fission180_ElecLibUpdateAll", "elec_update"),
     ],
 )
 ELEC_PCB_SELECT = group(
@@ -3115,7 +3117,7 @@ TABS.append(
         "id": "elec_pcb3d",
         "title": "3D PCB",
         "contextual": True,
-        "groups": [ELEC_3D_PCB, ELEC_3D_CREATE, ELEC_3D_MODIFY, INSPECT, SELECT],
+        "groups": [ELEC_3D_PCB, ELEC_3D_CREATE, ELEC_3D_MODIFY, ELEC_PCB_MANUFACTURING, INSPECT, SELECT],
     }
 )
 ELEC_LIB_CREATE = group(
@@ -3123,11 +3125,11 @@ ELEC_LIB_CREATE = group(
     "CREATE",
     ["Create New Component", "Create New Symbol", "Create New Footprint"],
     [
-        item("Create New Component", None, "elec_place"),
-        item("Create New Symbol", None, "elec_symbol"),
-        item("Create New Footprint", None, "elec_footprint"),
-        item("Create New Package", None, "elec_package"),
-        item("Package Generator", None),
+        item("Create New Component", "Fission180_ElecLibComponent", "elec_place"),
+        item("Create New Symbol", "Fission180_ElecLibSymbol", "elec_symbol"),
+        item("Create New Footprint", "Fission180_ElecLibFootprint", "elec_footprint"),
+        item("Create New Package", "Fission180_ElecLibPackage", "elec_package"),
+        item("Package Generator", "Fission180_ElecLibGenerator", "elec_package"),
     ],
 )
 ELEC_LIB_SYMBOL = group(
@@ -3135,8 +3137,8 @@ ELEC_LIB_SYMBOL = group(
     "SYMBOL",
     ["Pin"],
     [
-        item("Pin", None, "elec_pin"),
-        item("Pin Array", None),
+        item("Pin", "Fission180_ElecLibPin", "elec_pin"),
+        item("Pin Array", "Fission180_ElecLibPinArray", "elec_array"),
     ],
 )
 ELEC_LIB_FOOTPRINT = group(
@@ -3144,20 +3146,20 @@ ELEC_LIB_FOOTPRINT = group(
     "FOOTPRINT",
     ["SMD Pad", "PTH Pad"],
     [
-        item("SMD Pad", None, "elec_pad_smd", "P"),
-        item("SMD Pad Array", None, None, "Shift+P"),
-        item("PTH Pad", None, "elec_pad_pth"),
-        item("PTH Pad Array", None),
-        item("Hole", None, "elec_hole"),
+        item("SMD Pad", "Fission180_ElecLibPadSMD", "elec_pad_smd", "P"),
+        item("SMD Pad Array", "Fission180_ElecLibPadSMDArray", "elec_array", "Shift+P"),
+        item("PTH Pad", "Fission180_ElecLibPadPTH", "elec_pad_pth"),
+        item("PTH Pad Array", "Fission180_ElecLibPadPTHArray", "elec_array"),
+        item("Hole", "Fission180_ElecLibHole", "elec_hole"),
     ],
 )
 ELEC_LIB_PACKAGE = group(
     "elec_lib_package",
     "PACKAGE",
-    [],
+    ["Align Package"],
     [
-        item("Align Package", None),
-        item("Finish", None),
+        item("Align Package", "Fission180_ElecLibAlign", "elec_package"),
+        item("Finish", None, note="Every step is in the design at once: there is nothing to finish."),
     ],
 )
 ELEC_LIB_CONNECT = group(
@@ -3165,11 +3167,11 @@ ELEC_LIB_CONNECT = group(
     "CONNECT",
     ["Connect"],
     [
-        item("Add Part", None),
-        item("Connect", None, "elec_connect"),
-        item("New Variant", None),
-        item("Prefix", None),
-        item("Attribute", None),
+        item("Add Part", None, note="A part has one symbol here. One with several units can be taken in from a KiCad library."),
+        item("Connect", "Fission180_ElecLibConnect", "elec_connect"),
+        item("New Variant", "Fission180_ElecLibVariant", "elec_replace"),
+        item("Prefix", "Fission180_ElecLibPrefix", "elec_name"),
+        item("Attribute", "Fission180_ElecLibAttribute", "elec_attribute"),
     ],
 )
 TABS.append(

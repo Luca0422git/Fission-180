@@ -139,8 +139,8 @@ def origin_of(design, one):
     """(license, source) in words of a Part, Symbol or Footprint, "" where nobody said. Fission 180's own say theirs."""
     if isinstance(one, m.Part):
         if not is_own(design, one) and _theirs(one.name) is not None:
-            return parts.LICENSE, one.source or parts.SOURCE
-        return one.origin.get("license", ""), one.origin.get("source", "") or one.source
+            return parts.LICENSE, parts.SOURCE  # (Part.source says what its pins were checked against: not where it is from)
+        return one.origin.get("license", ""), one.origin.get("source", "")
     if one.library == FISSION and not one.origin:
         return parts.LICENSE, parts.SOURCE
     return one.origin.get("license", ""), one.origin.get("source", "")
@@ -407,10 +407,16 @@ def _outer(pin, length):
     return pin.x + dx * more, pin.y + dy * more
 
 
-def draw_box(symbol, rows=None):
-    """The box and the pins' places anew; drawings made by hand stay. `rows`: the pins there are to be (see pin_rows)."""
-    before = _boxed(symbol)
-    old = before.graphics[0] if before is not None else None
+def _own_box(symbol):
+    """The box these pins are drawn with, as a Graphic, or None."""
+    made = _boxed(symbol)
+    return made.graphics[0] if made is not None else None
+
+
+def draw_box(symbol, rows=None, old=None):
+    """The box and the pins' places anew; drawings made by hand stay. `rows`: the pins there are to be (see pin_rows). `old`: the
+    _own_box() from before, when the pins are changed already."""
+    old = old or _own_box(symbol)
     if rows is not None:
         have = {}
         for pin in symbol.pins:
@@ -565,6 +571,7 @@ def set_pin(design, name, index, /, **values):
     symbol = own_symbol(design, name, did)
     many = [index] if isinstance(index, int) else list(index)
     itself = draws_itself(symbol) and not {"x", "y", "angle"} & set(values)
+    old = _own_box(symbol)
     renamed = {}
     for n in many:
         pin = symbol.pins[n]
@@ -589,7 +596,7 @@ def set_pin(design, name, index, /, **values):
         if values.get("side"):
             for n in many:
                 rows[n]["side"] = values["side"]
-        draw_box(symbol, rows)
+        draw_box(symbol, rows, old)
     elif values.get("side"):
         for n in many:
             pin = symbol.pins[n]
@@ -972,11 +979,14 @@ def move(design, name, side, keys, dx=0, dy=0, turns=0, flip=False, about=None):
     """Moves things (nm, in the drawing's own frame), first turned by `turns` x 90 degrees counter-clockwise as seen, and turned
     over left to right, about `about`."""
     did = Did()
-    owner = _side(design, name, side, did)
+    did.changed += move_things(_side(design, name, side, did), keys, dx, dy, turns, flip, about)
+    return did
+
+
+def move_things(owner, keys, dx=0, dy=0, turns=0, flip=False, about=None):
+    """move() of a Symbol or Footprint itself: the things that were moved."""
     many = [one for one in (thing(owner, key) for key in keys) if one is not None]
-    if not many:
-        return did
-    down = side == "footprint"
+    down = isinstance(owner, m.Footprint)
     ax, ay = about or (0, 0)
     turns %= 4
 
@@ -1008,8 +1018,7 @@ def move(design, name, side, keys, dx=0, dy=0, turns=0, flip=False, about=None):
                 one.offset_x = -one.offset_x
         else:
             one.angle = (one.angle + 90 * turns) % 360
-    did.changed += many
-    return did
+    return many
 
 
 def delete(design, name, side, keys):
@@ -1407,15 +1416,23 @@ def _update_board(design, references, did, sync):
 
 
 # ----------------------------------------------------------------------------------------------- KiCad's files
+def _states(library, field):
+    """What the symbols and footprints of an opened library state in that field: a set, "" for those that state nothing."""
+    return {m.field_value(one, field) for one in list(library.symbols) + list(library.footprints)}
+
+
 def said_origin(library):
-    """What an opened library says itself of its license and source: (license, source), "" where it says nothing."""
-    licenses, sources = [], []
-    for one in list(library.symbols) + list(library.footprints):
-        licenses.append(m.field_value(one, "License"))
-        sources.append(m.field_value(one, "Source"))
-    first = licenses[0] if licenses and all(one == licenses[0] for one in licenses) else ""
-    second = sources[0] if sources and all(one == sources[0] for one in sources) else ""
-    return first, second
+    """What an opened library says itself of its license and source: (license, source), "" where it says nothing or its things differ."""
+    out = []
+    for field, whole in (("License", library.license), ("Source", library.source)):
+        stated = _states(library, field)
+        out.append((stated.pop() if len(stated) == 1 else "") or (whole if not any(stated) else ""))
+    return tuple(out)
+
+
+def says_different(library):
+    """Whether its symbols and footprints state different licenses or sources: each keeps what it states."""
+    return any(len(_states(library, field)) > 1 for field in ("License", "Source"))
 
 
 def take_in(design, library, names=None, license="", source="", replace=False):
@@ -1429,8 +1446,13 @@ def take_in(design, library, names=None, license="", source="", replace=False):
         raise NotPossible("Nothing was chosen.")
     clash, same, drawn_as = [], 0, 0
 
-    def origin(one):
-        given = {"license": license or m.field_value(one, "License"), "source": source or m.field_value(one, "Source")}
+    mixed = {field: len(_states(library, field)) > 1 for field in ("License", "Source")}
+
+    def origin(one):  # (where they differ, what the person said is for those that state nothing)
+        given = {}
+        for key, field, said in (("license", "License", license), ("source", "Source", source)):
+            stated = m.field_value(one, field)
+            given[key] = stated or said if mixed[field] else said or stated
         return {key: value for key, value in given.items() if value}
 
     def nick(one):
@@ -1469,6 +1491,24 @@ def take_in(design, library, names=None, license="", source="", replace=False):
         old = next((p for p in own_.parts if p.symbol == made.id), None)
         if old is None and any(p.name.lower() == name.lower() for shelf in shelves(design) for p in shelf.parts):
             name = _free("%s (%s)" % (name, made.library), {p.name for shelf in shelves(design) for p in shelf.parts})
+        said = [p for p in library.parts if p.symbol == one.id]
+        if said:  # (EAGLE's devices: which pin goes to which pad, several values of one drawing)
+            for given in said:
+                part = given.copy()
+                part.symbol, part.origin, part.source = made.id, dict(made.origin), ""
+                part.category = part.category or made.library
+                part.footprint = next((f.id for f in own_.footprints if f.name == given.footprint.split(":")[-1] and f.library in (given.footprint.split(":")[0], made.library)), "")
+                here = next((n for n, p in enumerate(own_.parts) if p.symbol == made.id and p.name == part.name), None)
+                if here is not None:
+                    own_.parts[here] = part
+                else:
+                    if any(p.name.lower() == part.name.lower() for shelf in shelves(design) for p in shelf.parts):
+                        part.name = _free("%s (%s)" % (part.name, made.library), {p.name for shelf in shelves(design) for p in shelf.parts})
+                    own_.parts.append(part)
+                did.added.append(part)
+                if given.footprint and not part.footprint:
+                    did.notes.append("%s: its footprint %s is in no library here: choose one." % (part.name, given.footprint))
+            continue
         part = m.Part(
             name=old.name if old else name, description=m.field_value(made, "Description"), category=made.library, symbol=made.id, value=m.field_value(made, "Value") or made.name,
             footprint=_there(design, m.field_value(made, "Footprint")), fields=fields, origin=dict(made.origin),
