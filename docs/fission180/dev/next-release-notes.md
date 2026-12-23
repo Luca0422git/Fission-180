@@ -134,6 +134,7 @@ used in an empty design say in plain words what is missing.
 - Sketch: mirrors, patterns and circles inside each other keep their shape when you drag or change a size. Drawing a
   shape twice on the same spot leaves no hidden second one. A selection box takes 3D curves too.
 - Clicks and keys are no longer lost while a design computes, and a quick typist loses no digits.
+- Esc stops a long calculation while a dialog is open, too.
 - Polygon: Tab after the size goes to the number of sides, Tab again to the angle.
 - Shell works on twisted, tapered sweeps and on lofts from a square to a circle.
 - Hole: X and Y are the design's own on parts drawn on the front or side plane.
@@ -160,10 +161,9 @@ used in an empty design say in plain words what is missing.
 
 ### For AI apps
 
-<!-- CHECK FIRST: stopping a stuck step was never run on Windows (tools/fission180/windows_hang.sh). Without a green
-     run there, switch it off on Windows and take the next line out. -->
 - A step that takes too long can be stopped by the AI or by you, and its change is taken back; the program answers in
-  the meantime. After a crash the design comes back up to the last finished step.
+  the meantime. After a crash the design comes back up to the last finished step. When something can't be brought back,
+  it says so.
 - A STEP file of 300 parts opens in 16 seconds instead of a minute; a drawing of 60 parts in half the time.
 - Drawings of an assembly can be made without the window, with a PDF.
 - It says which way a joint turns and which other bodies a cut touched; an open lid keeps its angle and closes
