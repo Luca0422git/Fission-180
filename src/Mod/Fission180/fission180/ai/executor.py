@@ -1875,7 +1875,8 @@ def _broken(doc, tl=None):
         return {
             i.name: i.message
             for i in tl.items
-            if i.status == "error" or (i.status == "warning" and _lost_joint(doc, i.name))
+            if i.status == "error"
+            or (i.status == "warning" and (_lost_joint(doc, i.name) or _mesh_failed(doc, i.name)))
         }
     except Exception:
         return {}
@@ -1888,7 +1889,22 @@ def _lost_joint(doc, name):
     return joints.is_joint(obj) and joints.lost_reference(obj)
 
 
+<<<<<<< ours
 def broke_text(doc, before, tl=None, words="These steps now fail"):
+||||||| base
+def broke_text(doc, before, tl=None):
+=======
+def _mesh_failed(doc, name):
+    """A mesh step that cannot be done: its body goes on without it (a lattice whose body got too thin
+    is a solid block), and only the timeline's yellow mark said so."""
+    from .. import mesh
+
+    obj = doc.getObject(name)
+    return mesh.is_step(obj) and bool(mesh.problem(obj))
+
+
+def broke_text(doc, before, tl=None):
+>>>>>>> theirs
     """ " These steps now fail: ..." for steps that broke with this change. tl: the timeline
     just read (the design unchanged since)."""
     now = _broken(doc, tl)
