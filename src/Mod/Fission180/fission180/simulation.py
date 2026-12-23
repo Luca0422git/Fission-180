@@ -4988,6 +4988,8 @@ class Job:
             # (background thread) the input written, curved elements turned inside out made
             # straight-sided
             t = time.time()
+            if check and side is not None:
+                side.straighten()
             faces = [
                 (
                     label,
@@ -5024,7 +5026,7 @@ class Job:
             if spooles:  # (adaptive refinement's later passes: as the pass that needed it)
                 _use_spooles(path)
             self.timings["input_write"] = time.time() - t
-            if check:
+            if check and side is None:
                 try:
                     self._curved = _straighten_input(path) + (None,)
                 except Exception as exc:
@@ -5041,24 +5043,7 @@ class Job:
             return
         frd = os.path.join(self.work, self._input + ".frd")
         if self._returncode not in (0, None) or not os.path.isfile(frd) or not os.path.getsize(frd):
-            opts = settings(self.study)["mesh"]
-            if (
-                "jacobian" in (self._output or "").lower()
-                and not self._straight
-                and opts["order"] == "parabolic"
-            ):
-                # curved elements turned inside out: the same mesh with straight sides
-                self._straight = True
-                if self._curved_text in self.notes:
-                    self.notes.remove(self._curved_text)
-                self.notes.append(
-                    "Some curved mesh elements turned inside out, so Fission 180 made the mesh "
-                    "again with straight-sided elements."
-                )
-                _remove_objects(self.doc, list(reversed(_run_members(self._analysis))))
-                self._analysis = None
-                self._case_index, self._case_results = 0, {}  # (every load case again)
-                self.stage, self.message = "model", "Meshing again with straight-sided elements"
+            if self._mesh_again_straight():
                 return
             if core.solve_again(self._solve_attempts, self._output, self._returncode):
                 if self._solve_again_with_spooles():
@@ -5070,6 +5055,30 @@ class Job:
             return
         self.timings["results"] = time.time() - t
         self._slices = self._results_slices()
+
+    def _mesh_again_straight(self):
+        """The solver met a curved element turned inside out all the same: the mesh is made once
+        more with straight sides, and the study solved from the start. False when that is not
+        why it stopped, or was tried."""
+        if (
+            "jacobian" not in (self._output or "").lower()
+            or self._straight
+            or settings(self.study)["mesh"]["order"] != "parabolic"
+        ):
+            return False
+        self._straight = True
+        if self._curved_text in self.notes:
+            self.notes.remove(self._curved_text)
+        self.notes.append(
+            "Some curved mesh elements turned inside out, so Fission 180 made the mesh "
+            "again with straight-sided elements."
+        )
+        _remove_objects(self.doc, list(reversed(_run_members(self._analysis))))
+        self._analysis = None
+        self._case_index, self._case_results = 0, {}  # (every load case again)
+        self._side = studies_side.side_of(self)  # (its first solve again)
+        self.stage, self.message = "model", "Meshing again with straight-sided elements"
+        return True
 
     def _results_slices(self):
         """(turns on the caller's thread) FreeCAD's result object and its mesh made from the

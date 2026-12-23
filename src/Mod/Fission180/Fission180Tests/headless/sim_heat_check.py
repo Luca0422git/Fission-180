@@ -69,8 +69,9 @@ def solve(study, **settings):
         bad("%s: %s W in, %s W out" % (study.Label, done["heat"]["into"], done["heat"]["out"]))
     if done["type"] == "thermal_stress":
         balance = done["balance"]
-        if not balance or not balance["ok"] or done["notes"]:
-            bad("%s: the forces: %s, %s" % (study.Label, balance, done["notes"]))
+        notes = [n for n in done["notes"] if "straight-sided" not in n]
+        if not balance or not balance["ok"] or notes:
+            bad("%s: the forces: %s, %s" % (study.Label, balance, notes))
     return done
 
 
@@ -263,6 +264,74 @@ def held_and_heated(doc):
     pulled = 8000.0 * 100.0 / (props["youngs_mpa"] * 400.0)
     check("grows and pulled (mm)", grow + pulled, mean(along(study, "dx", 100.0)), 1.5)
     check("pulled, stress (MPa)", 20.0, mean(sim.results(study).values("sxx")))
+
+
+def tube_faces(body):
+    """(the wall inside, the wall outside, the lower end) of a tube along Z."""
+    walls = sorted(
+        (f.Surface.Radius, k)
+        for k, f in enumerate(body.Shape.Faces, 1)
+        if isinstance(f.Surface, Part.Cylinder)
+    )
+    low = one_face(body, lambda f: near(f.CenterOfMass.z, 0.0))
+    return (body, "Face%d" % walls[0][1]), (body, "Face%d" % walls[-1][1]), (body, low)
+
+
+@case
+def heated_tube(doc):
+    """A long tube, warmer inside than outside (Timoshenko): far from its ends, which are free, both
+    the hoop and the axial stress are E a dT / (2 (1 - v) ln(b / a)) (1 - 2 b2 ln(b / a) / (b2 - a2))
+    at the inner wall, with 2 a2 in place of 2 b2 at the outer one. A quarter of its upper half."""
+    a, b, L = 10.0, 30.0, 80.0
+    quarter = Part.makeBox(b, b, L)
+    body = make_body(
+        doc, Part.makeCylinder(b, L).cut(Part.makeCylinder(a, L)).common(quarter), "Tube"
+    )
+    study = sim.create_study(doc, "thermal_stress", study_bodies=[body])
+    within, outside, low = tube_faces(body)
+    load(study, "applied_temperature", [within], temperature=100.0)
+    load(study, "applied_temperature", [outside], temperature=20.0)
+    cuts = [one_face(body, lambda f, k=k: near(f.CenterOfMass[k], 0.0)) for k in (0, 1)]
+    for sub in [low[1]] + cuts:
+        sim.add_item(study, "constraint", "frictionless", [(body, sub)])
+    done = solve(study, mesh={"size_mm": 4.0})
+    props = material(study, body)
+    ln = math.log(b / a)
+    heat = 2 * math.pi * props["conductivity"] * L * 1e-3 * 80.0 / ln / 4
+    check("tube, heat (W)", heat, done["heat"]["into"])
+    size = props["youngs_mpa"] * props["expansion"] * 1e-6 * 80.0
+    size /= 2 * (1 - props["poisson"]) * ln
+    res = sim.results(study)
+    found = res.values("von_mises")
+    for name, r, other in (("inner", a, b), ("outer", b, a)):
+        on = [
+            v
+            for p, v in zip(res.points, found)
+            if abs(math.hypot(p.x, p.y) - r) < 1e-3 and p.z < 25.0
+        ]
+        paper = abs(size * (1 - 2 * other**2 * ln / (b * b - a * a)))
+        check("tube, stress at the %s wall (MPa)" % name, paper, mean(on), 5.0)
+
+
+@case
+def bad_curves(doc):
+    """A tube whose coarse curved elements turn inside out: they are made straight for both solves
+    of Thermal Stress, and the heat that goes through is still the formula's."""
+    body = make_body(doc, Part.makeCylinder(30, 100).cut(Part.makeCylinder(10, 100)), "Tube")
+    within, outside, low = tube_faces(body)
+    for kind in ("thermal", "thermal_stress"):
+        study = sim.create_study(doc, kind, study_bodies=[body])
+        load(study, "applied_temperature", [within], temperature=100.0)
+        load(study, "convection", [outside], film=500.0, ambient=20.0)
+        if kind == "thermal_stress":
+            sim.add_item(study, "constraint", "fixed", [low])
+        done = solve(study, mesh={"size_mm": 8.0})
+        k = material(study, body)["conductivity"]
+        area = 2 * math.pi * 0.1
+        heat = area * 80.0 / (math.log(3.0) / k + 1 / (500.0 * 0.03))
+        check("tube of bad curves, %s: heat (W)" % kind, heat, done["heat"]["into"])
+        if sum("straight-sided" in n for n in done["notes"]) != 1:
+            bad("bad curves, %s: nothing had to be made straight: %s" % (kind, done["notes"]))
 
 
 @case

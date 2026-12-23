@@ -117,7 +117,12 @@ class Side:
         job.message = message
         path = self.base(name + ".inp")
 
+        mesh = _sim().settings(job.study)["mesh"]
+        curved = mesh["order"] == "parabolic" and mesh["curved"] and not job._straight
+
         def prepare():
+            if curved:
+                self.straighten()
             before(path)
             if job._spooles:
                 _sim()._use_spooles(path)
@@ -126,10 +131,23 @@ class Side:
             [_sim()._binary("ccx"), "-i", name], "solve", env=job._solve_env, before=prepare
         )
 
-    def failed(self, output=None):
-        """The solver stopped without a result: once more with SPOOLES, or the job stops with
-        a sentence."""
+    def straighten(self):
+        """(background) the mesh's curved elements that turned inside out made straight: in the
+        mesh itself, since every solve of the study and what is added up after it use it."""
         job = self.job
+        if job._plain.curves is not None:
+            return
+        try:
+            job._curved = sio.straighten_mesh(job._plain) + (None,)
+        except Exception as exc:
+            job._curved = (0, 0, str(exc))
+
+    def failed(self, output=None):
+        """The solver stopped without a result: once more with SPOOLES or with a mesh of
+        straight-sided elements, or the job stops with a sentence."""
+        job = self.job
+        if job._mesh_again_straight():
+            return True
         if core.solve_again(job._solve_attempts, job._output, job._returncode):
             if job._solve_again_with_spooles():
                 return True
@@ -966,6 +984,7 @@ class Heat(Side):
             return False
         if not self.ran_well(".frd"):
             return self.failed()
+        job._curved_note()
         job.stage, job.message = "results", "Reading the temperatures"
         job._background_call(self._read, "results")
         return True

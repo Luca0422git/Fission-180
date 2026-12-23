@@ -393,6 +393,44 @@ def a_study_lives(doc):
 
 
 @case
+def bad_curves(doc):
+    """A tube whose coarse curved elements turn inside out: they are made straight for every solve
+    of a study (more modes than the first solve found, the three solves of a buckling study). The
+    tube twists at n / (2 L) sqrt(G / rho), exactly."""
+    L = 100.0
+    body = make_body(doc, Part.makeCylinder(30, L).cut(Part.makeCylinder(10, L)), "Tube")
+    low, top = face(body, "z", 0.0), face(body, "z", L)
+
+    def study_of(kind):
+        study = sim.create_study(doc, kind, study_bodies=[body])
+        sim.set_settings(study, {"mesh": {"size_mm": 8.0}})
+        return study
+
+    def said(done):
+        if sum("straight-sided" in n for n in done["notes"]) != 1:
+            bad("bad curves: nothing had to be made straight: %s" % done["notes"])
+
+    study = study_of("modal")
+    sim.set_settings(study, {"modes": 3, "frequency_min": 15000.0})
+    done = sim.solve(study, timeout=600)
+    said(done)
+    props = material(study, body)
+    shear = props["youngs_mpa"] * 1e6 / (2 * (1 + props["poisson"]))
+    twist = math.sqrt(shear / props["density"]) / (2 * L * 1e-3)
+    if len(hz(done)) != 3 or min(hz(done)) < 15000.0:
+        bad("bad curves: modes %s" % hz(done))
+    check("free tube, 1st twisting (Hz)", twist, min(hz(done), key=lambda f: abs(f - twist)), 1.0)
+    study = study_of("buckling")
+    sim.add_item(study, "constraint", "fixed", [low])
+    push = {"magnitude": 1e5, "direction": "vector", "vector": [0.0, 0.0, -1.0]}
+    sim.add_item(study, "load", "force", [top], push)
+    done = sim.solve(study, timeout=600)
+    said(done)
+    if len(done["modes"]) != 3 or done["modes"][0]["factor"] < 100:
+        bad("bad curves: factors %s" % done["modes"])
+
+
+@case
 def an_older_study(doc):
     """A Static Stress study saved before the other types existed (fixtures/static_study_v1.FCStd):
     its results are still up to date, a new solve gives the same, and its body takes a study of

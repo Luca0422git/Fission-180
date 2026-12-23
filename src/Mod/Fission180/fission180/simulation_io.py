@@ -50,6 +50,7 @@ class PlainMesh:
         self.groups = {"Face": {}, "Edge": {}, "Solid": {}}
         self.kind = None  # "C3D10" | "C3D4"
         self.smesh = {}  # volume id -> node ids in FreeCAD's order
+        self.curves = None  # what straighten_mesh did, once it ran
 
     @property
     def node_count(self):
@@ -65,6 +66,29 @@ class PlainMesh:
             if element in table:
                 return table[element]
         return self.volumes.get(element, ())
+
+
+def straighten_mesh(mesh):
+    """The curved elements of a PlainMesh that turned inside out (or nearly) made straight-sided
+    in place (core.straighten_tets), once for every solver input that is written from it.
+    Returns (elements made straight, elements still bad)."""
+    import numpy as np
+
+    from . import simulation_core as core
+
+    if mesh.curves is None:
+        mesh.curves = (0, 0)
+        if mesh.kind == "C3D10" and mesh.volumes:
+            ids = np.array(sorted(mesh.nodes), dtype=np.int64)
+            row_of = np.full(int(ids.max()) + 1, -1, dtype=np.int64)
+            row_of[ids] = np.arange(len(ids))
+            xyz = np.array([mesh.nodes[n] for n in ids.tolist()], dtype=float)
+            rows = row_of[np.array(list(mesh.volumes.values()), dtype=np.int64)]
+            moved, straightened, left = core.straighten_tets(xyz, rows)
+            for row in moved:
+                mesh.nodes[int(ids[row])] = tuple(xyz[row].tolist())
+            mesh.curves = (straightened, left)
+    return mesh.curves
 
 
 def _number(text):
