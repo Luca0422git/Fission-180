@@ -368,9 +368,43 @@ def grid_words(note, grid):
             "The grid is too coarse for the narrowest gaps (slots, fins, parts close together): up to %d %% too much air can go "
             "through them, so the parts there may really be warmer than shown.%s" % (min(100, round(200.0 / cells**2)), finer)
         )
+    if _THIN.search(note):
+        return lost_part_words([_THIN.search(note).group(1)])
     if narrow:
         return "%s is small for the grid: the air through it is a rough guess.%s" % (narrow.group(1), finer)
     return note
+
+
+_THIN = re.compile(r"^(.*) is thinner than the cells")
+LOST_WALLS, LOST_PARTS, LOST_GAPS = "too thin for the grid: the air would", "too thin for the grid: their", "as if they touched"
+
+
+def _named(labels):
+    return ", ".join(labels[:4]) + (" and others" if len(labels) > 4 else "")
+
+
+def lost_wall_words(labels, opened):
+    """A wall that is drawn and missing on the grid: nothing is solved with it."""
+    return "The walls of %s are %s go straight through them%s. Airflow Settings: choose a finer Grid, or draw them thicker." % (
+        _named(labels), LOST_WALLS, ", and the case would be open where it is drawn closed" if opened else "")
+
+
+def lost_part_words(labels):
+    return "Small or thin parts (%s) are %s own temperature and the air just beside them are only a rough guess." % (
+        _named(labels), LOST_PARTS)
+
+
+def lost_gap_words(near):
+    """near: [(one, other, mm)] of drawn air gaps that the grid does not have."""
+    said = ["%s and %s" % (a, b) if a != b else "the faces of a slot in %s" % a for a, b, _wide in near]
+    return ("The gap between %s is too narrow for the grid: heat passes there %s, so the parts may really be much warmer "
+            "than shown. Airflow Settings: choose a finer Grid, or draw a wider gap (or none, if they really touch)." % (_named(said), LOST_GAPS))
+
+
+def said_by_lost(note, lost):
+    """The solver's own note on a thin body, when the sentences of `lost` already name that body."""
+    thin = _THIN.search(note)
+    return bool(thin) and any(thin.group(1) in text for _level, text in lost)
 
 
 def grid_doubt(notes):
