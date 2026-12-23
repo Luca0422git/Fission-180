@@ -476,17 +476,28 @@ def paper_for(width, height):
 # ------------------------------------------------------------------------------------------------------- the wires
 class Router:
     """Wires at right angles on a sheet. `boxes`: what no wire may cross. `pins`: {(x, y): (dx, dy, group)}: the ends of
-    the pins. `wires`: [((x1, y1), (x2, y2), group)]. A group is what hangs together (any value)."""
+    the pins. `wires`: [((x1, y1), (x2, y2), group)]. `walls`: as boxes, but a wire may go close by (the pins' lines). A group is what hangs together (any value)."""
 
     BEND, CROSS, NEAR = 4, 6, 2
 
-    def __init__(self, boxes=(), pins=None, wires=(), soft=()):
-        self.boxes, self.soft = list(boxes), list(soft)
+    def __init__(self, boxes=(), pins=None, wires=(), soft=(), walls=()):
+        self.boxes, self.soft, self.walls = list(boxes), list(soft), list(walls)
         self.pins = dict(pins or {})
         self.wires = list(wires)
 
     def add(self, points, group):
         self.wires += [(a, b, group) for a, b in zip(points, points[1:])]
+
+    def crossed(self, points, groups):
+        """How many wires of other groups a way crosses."""
+        count = 0
+        for (ax, ay), (bx, by) in zip(points, points[1:]):
+            for (cx, cy), (dx, dy), group in self.wires:
+                if group in groups or (ay == by) == (cy == dy):
+                    continue
+                x, y, u, v = (cx, ay, (ax, bx), (cy, dy)) if ay == by else (ax, cy, (cx, dx), (ay, by))
+                count += min(u) < x < max(u) and min(v) < y < max(v)
+        return count
 
     def rename(self, old, new):
         """Two groups are one now."""
@@ -560,7 +571,7 @@ class Router:
             return hit
 
         rim = G * 9 // 10  # (no wire along a body's edge)
-        boxes = [(a - rim, b - rim, c + rim, d + rim) for a, b, c, d in self.boxes]
+        boxes = [(a - rim, b - rim, c + rim, d + rim) for a, b, c, d in self.boxes] + self.walls
         rough = [p for p in targets] + ends
 
         def guess(x, y):

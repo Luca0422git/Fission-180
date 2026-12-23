@@ -635,11 +635,23 @@ def define_3d():
         "Put the board with its parts into the 3D design as a component (outline, holes, thickness, a 3D model for each part), to "
         "measure it, joint it and build its case round it: then move_copy, joint, shell and the other tools take it like any "
         "component. Its underside lies on the XY plane, the board's zero on the origin, x and y as on the board. Once it is there it "
-        "follows every change of the board by itself; calling it again brings everything up to date.",
-        schema({"design": _which()}),
+        "follows every change of the board by itself; calling it again brings everything up to date. outline: a sketch of the design "
+        "whose closed curves become the board's edge (inner ones: cut-outs), and stay it: a change of the sketch changes the "
+        "board (follow false: taken once). own: the link ends, the outline stays. Then place the parts inside with electronics_board. "
+        "The answer's for_a_case has the boxes of the board and its connectors and the screw holes, in the design's coordinates.",
+        schema(
+            {
+                "outline": string('a sketch (its id or name) that gives the outline, or "own"'),
+                "follow": boolean("outline: the board follows the sketch from now on", default=True),
+                "design": _which(),
+            }
+        ),
         own_id=False,
         title_fn=lambda a: "AI: 3D PCB",
-        examples=[example({}, "the board as a component")],
+        examples=[
+            example({}, "the board as a component"),
+            example({"outline": "Board outline"}, "its edge from a sketch, and following it"),
+        ],
     )
 
 
