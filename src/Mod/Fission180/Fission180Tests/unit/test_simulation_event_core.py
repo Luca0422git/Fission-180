@@ -156,6 +156,11 @@ class Energies(unittest.TestCase):
         self.assertAlmostEqual(shares[1], -0.5 / 11.5)
         self.assertEqual(event.losing(rows)[1], 2e-3)
 
+    def test_a_few_mj_at_the_start_are_a_share_of_the_event(self):
+        first = dict(seconds=1.0, start=0.0, work=10.0, internal=4.0, kinetic=5.0, contact=0.0, friction=0.0)
+        later = dict(first, seconds=2.0, work=1000.0, internal=600.0, kinetic=398.0)
+        self.assertEqual(event.losing([first, later]), (-0.002, 2.0))
+
     def test_a_step_tried_again_counts_once(self):
         rows = event.energies(SAID % "0.1" + SAID % "0.2")
         self.assertEqual([r["friction"] for r in rows], [0.2])

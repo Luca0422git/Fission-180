@@ -59,10 +59,14 @@ A peak force read in the first few steps of a hard, flat hit is therefore too hi
   body needs them on its nodes, its reference node, and its turning node (there: rad/s).
 - Output: everything printed or filed shares one frequency or list of times; the last card given wins.
 - Energies: the solver says them at every step on its output when ELSE or ELKE is asked for.
+- The energy that is lost is told as a share of the largest energy of the event. (As a share of what there
+  was up to that moment, the load at once reads 5 % in its third step, for 4 mJ of the 920 it comes to.)
 - Accelerations are not written: they are taken from the speeds of the moments around.
 
 ## What does not work
 
+- A contact surface given as nodes (`TYPE=NODE`) in place of element faces: the solver does not know the
+  area behind a node. The bar at the wall: first peak +94 % the implicit way, blown apart the explicit way.
 - `SURFACE TO SURFACE` contact: the implicit way finds no balance, the explicit one makes energy (3.5 x).
 - `MASSLESS` contact: refuses a held floor.
 - 4-node tetrahedra in bending: a cantilever moved 0.92 instead of 1.965. Always 10-node ones.
