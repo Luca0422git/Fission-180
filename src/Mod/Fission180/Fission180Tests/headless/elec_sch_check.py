@@ -730,6 +730,8 @@ class AsAPerson(Case):
             self.assertEqual(len([o for o in self.page.findings if o.rule == rule]), len(many) - 1)
         self.assertEqual(len(self.sheet.no_connects), 1)
         self.assertTrue(panel.fix.isHidden())
+        self.page.accept([one.key() for one in self.page.findings])
+        self.assertIn("Nothing found", panel.words.text())
 
     def test_the_first_look_at_the_board_brings_the_parts(self):
         from fission180 import electronics_pcb_ui

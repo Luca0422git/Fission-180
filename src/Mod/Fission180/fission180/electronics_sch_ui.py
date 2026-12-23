@@ -61,6 +61,7 @@ class SchematicPage(EditorPage):
         self.findings, self.keep_moving, self.closed = [], True, False
         self._things, self._nets, self._targets, self._views = {}, None, None, {}
         self.erc_seconds, self.erc_notes = 0.0, []
+        self.checked = False  # the ERC has run once
         self._ready = None  # the netlist the step just made has worked with
         self.hidden = set()  # layers of the picture that do not show (Display Layers)
         self.sim, self._results, self.net_values = None, None, {}  # (the simulation: electronics_sim_ui.py)
@@ -1459,6 +1460,7 @@ class SchematicPage(EditorPage):
         """All findings, the accepted ones with them; what could not be checked goes into `erc_notes`."""
         began = time.monotonic()
         found = erc.check(self.design)
+        self.checked = True
         self.erc_seconds, self.erc_notes = time.monotonic() - began, list(getattr(found, "notes", ()))
         return list(found) + [one for one in getattr(found, "accepted", ()) if one not in found]
 

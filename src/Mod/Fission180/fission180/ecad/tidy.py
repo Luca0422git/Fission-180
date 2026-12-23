@@ -1,0 +1,252 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Small work on what is routed: corners cut or rounded, needless joints taken out, a via beside every pad.
+
+    miter(design, x, y, size, rounded=False)  the corner of two traces nearest to (x, y) -> the uids of the traces there
+    optimize(design, uids=None)              pieces that go straight on become one -> how many pieces are gone
+    fanout(design, pads)                     a short trace and a via for each pad -> Fanned
+
+Each gives a BoardError with a sentence where it cannot. Lengths in nm, y down."""
+
+import math
+from dataclasses import dataclass, field
+
+from . import board_ops, connect, geom, place
+from .board_ops import BoardError
+from .geom import Shape
+from .route import World
+
+ALL_ROUND = [(1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1), (0, -1), (1, -1)]
+
+
+def _ends(track):
+    return (track.x1, track.y1), (track.x2, track.y2)
+
+
+def _joints(design):
+    """{(x, y, layer): [Track]} of the ends of all traces, and the places where a via or a pad sits on one."""
+    board, there, held = design.board, {}, set()
+    for one in board.tracks:
+        for p in _ends(one):
+            there.setdefault((*p, one.layer), []).append(one)
+    for via in board.vias:
+        held |= {(via.x, via.y, layer) for layer in place.via_layers(via, board.copper)}
+    for fp in board.footprints:
+        for pad in fp.pads:
+            x, y = map(round, place.pad_position(fp, pad))
+            held |= {(x, y, layer) for layer in board_ops.pad_layers(pad, board.copper)}
+    return there, held
+
+
+def corners(design, x, y, reach):
+    """[(how far, (x, y, layer), [the two traces])] of the corners that can be cut, the nearest first."""
+    there, held = _joints(design)
+    out = []
+    for spot, tracks in there.items():
+        far = math.dist(spot[:2], (x, y))
+        if far <= reach and len(tracks) == 2 and spot not in held and tracks[0] is not tracks[1]:
+            one, two = tracks
+            if not (one.mid or two.mid) and one.net == two.net and one.width == two.width and _bend(spot, one, two):
+                out.append((far, spot, tracks))
+    return sorted(out, key=lambda c: c[0])
+
+
+def _away(spot, track):
+    """The other end of the trace, and the way there: (ux, uy, length)."""
+    a, b = _ends(track)
+    end = b if a == tuple(spot[:2]) else a
+    length = math.dist(end, spot[:2])
+    return end, (end[0] - spot[0]) / (length or 1), (end[1] - spot[1]) / (length or 1), length
+
+
+def _bend(spot, one, two):
+    """Do they meet at an angle (not straight on, and not back over each other)?"""
+    _e, ax, ay, la = _away(spot, one)
+    _e, bx, by, lb = _away(spot, two)
+    return la > 0 and lb > 0 and abs(ax * by - ay * bx) > 1e-3
+
+
+def miter(design, x, y, size, rounded=False, reach=500_000):
+    if size <= 0:
+        raise BoardError("The size of the corner is more than 0.")
+    found = corners(design, x, y, reach)
+    if not found:
+        raise BoardError("There is no corner of a trace there. Click where two straight pieces of the same width meet.")
+    _far, spot, (one, two) = found[0]
+    board_ops._unlocked([("track", one), ("track", two)])
+    _ea, ax, ay, la = _away(spot, one)
+    _eb, bx, by, lb = _away(spot, two)
+    if size >= min(la, lb):
+        raise BoardError("The corner is too large: the shorter piece there is only %.3g mm long." % (min(la, lb) / 1e6))
+    p = round(spot[0] + ax * size), round(spot[1] + ay * size)
+    q = round(spot[0] + bx * size), round(spot[1] + by * size)
+    new = one.copy(fresh=True)
+    new.x1, new.y1, new.x2, new.y2 = *p, *q
+    if rounded:
+        # A circle that touches both: its middle is on the line that halves the corner.
+        half = math.acos(max(-1.0, min(1.0, ax * bx + ay * by))) / 2
+        radius, far = size * math.tan(half), size / math.cos(half)
+        mx, my = ax + bx, ay + by
+        n = math.hypot(mx, my)
+        new.mid = [round(spot[0] + mx / n * (far - radius)), round(spot[1] + my / n * (far - radius))]
+        if board_ops.arc_circle(p, new.mid, q) is None:
+            new.mid = None
+    shape = Shape(board_ops.track_points(new, 1000), new.width // 2)
+    near = World(design).near_shape(shape, new.layer, new.net, (one.uid, two.uid))
+    if near:
+        raise BoardError("The new corner would be too near to something else. Take a smaller one.")
+    for track, to in ((one, p), (two, q)):
+        if (track.x1, track.y1) == spot[:2]:
+            track.x1, track.y1 = to
+        else:
+            track.x2, track.y2 = to
+    those = design.board.tracks
+    those.insert(next(i for i, t in enumerate(those) if t is one) + 1, new)
+    board_ops.stale(design)
+    return [one.uid, new.uid, two.uid]
+
+
+def optimize(design, uids=None):
+    """Two pieces of a trace that go straight on, with nothing else at the joint, become one; pieces without length and
+    pieces that lie wholly on another go. Nothing of the copper changes its shape."""
+    board, before = design.board, len(design.board.tracks)
+    chosen = None if uids is None else {t.uid for k, t in board_ops.named(design, uids) if k == "track"}
+    if chosen is not None and not chosen:
+        raise BoardError("Choose traces first, or nothing for all of them.")
+
+    def may(track):
+        return not track.locked and not track.mid and (chosen is None or track.uid in chosen)
+
+    there, held = _joints(design)
+    gone, alike = set(), {}
+    for one in board.tracks:
+        if not may(one):
+            continue
+        a, b = _ends(one)
+        key = (*sorted((a, b)), one.layer, one.width, one.net)
+        if a == b and (len(there[(*a, one.layer)]) > 2 or (*a, one.layer) in held) or a != b and key in alike:
+            gone.add(id(one))
+        alike.setdefault(key, one)
+    for tracks in there.values():
+        tracks[:] = [t for t in tracks if id(t) not in gone]
+    for spot in list(there):
+        tracks = there[spot]
+        if spot in held or len(tracks) != 2 or tracks[0] is tracks[1]:
+            continue
+        one, two = tracks
+        if not (may(one) and may(two)) or (one.width, one.net, one.mask) != (two.width, two.net, two.mask):
+            continue
+        a, b = _away(spot, one)[0], _away(spot, two)[0]
+        # Exactly straight: the copper stays where it was to the nanometre.
+        if (a[0] - spot[0]) * (b[1] - spot[1]) != (a[1] - spot[1]) * (b[0] - spot[0]):
+            continue
+        if (a[0] - spot[0]) * (b[0] - spot[0]) + (a[1] - spot[1]) * (b[1] - spot[1]) >= 0:
+            continue
+        one.x1, one.y1, one.x2, one.y2 = *a, *b
+        gone.add(id(two))
+        there[spot] = []
+        far = there[(*b, one.layer)]
+        far[:] = [one if t is two else t for t in far]
+    if gone:
+        board.tracks[:] = [t for t in board.tracks if id(t) not in gone]
+        board_ops.stale(design)
+    return before - len(board.tracks)
+
+
+@dataclass
+class Fanned:
+    uids: list = field(default_factory=list)  # the new traces and vias
+    done: list = field(default_factory=list)  # "U1.3"
+    left: list = field(default_factory=list)  # pads with no room for a via
+    joined: list = field(default_factory=list)  # pads that have a via already
+
+    def words(self):
+        def many(n):
+            return "1 pad" if n == 1 else "%d pads" % n
+
+        out = ["%s got a via." % many(len(self.done)).capitalize() if self.done else "No pad got a via."]
+        if self.joined:
+            out.append("%s had one already." % many(len(self.joined)).capitalize())
+        if self.left:
+            out.append("No room for %s: %s." % (many(len(self.left)), board_ops._and(self.left)))
+        return " ".join(out)
+
+
+def pads_of(design, uids=None, net=None):
+    """[(footprint, pad)] on one outer layer with a net: of the chosen parts, or of the net."""
+    out = []
+    parts = design.board.footprints if uids is None else [t for k, t in board_ops.named(design, uids) if k == "footprint"]
+    for fp in parts:
+        for pad in fp.pads:
+            layers = board_ops.pad_layers(pad, design.board.copper)
+            if pad.net and len(layers) == 1 and (net is None or pad.net == net):
+                out.append((fp, pad))
+    return out
+
+
+def fanout(design, pads, far=2_500_000, progress=None):
+    """`pads`: pads_of(...). A via goes to the nearest free place, away from the part's middle where there is a choice.
+    Pads whose copper reaches a via or a hole already are left as they are. progress(0..1) True: stop there."""
+    if len(design.board.copper) < 2:
+        raise BoardError("The board has one copper layer: a via would lead nowhere.")
+    if not pads:
+        raise BoardError("There is no surface pad with a net there.")
+    world, out = World(design), Fanned()
+    wires = connect.Connections(design.board, world.items)
+    joined = set()
+    for net in {pad.net for _fp, pad in pads}:
+        for keys in wires.groups(net):
+            pieces = [wires.pieces[key] for key in keys]
+            if any(p.kind == "via" or p.kind == "pad" and len(board_ops.pad_layers(p.thing, world.copper)) > 1 for p in pieces):
+                joined |= {id(p.thing) for p in pieces}
+    for n, (fp, pad) in enumerate(pads):
+        if progress is not None and progress(n / len(pads)):
+            break
+        name = "%s.%s" % (fp.reference or fp.name, pad.number)
+        if id(pad) in joined:
+            out.joined.append(name)
+            continue
+        made = _one(world, fp, pad, far)
+        if made is None:
+            out.left.append(name)
+            continue
+        out.done.append(name)
+        out.uids += made
+    if out.uids:
+        board_ops.stale(design)
+    return out
+
+
+def _one(world, fp, pad, far):
+    design = world.design
+    layer = board_ops.pad_layers(pad, world.copper)[0]
+    x, y = map(round, place.pad_position(fp, pad))
+    cls = board_ops.class_of(design, pad.net)
+    x1, y1, x2, y2 = board_ops.pad_box(fp, pad)
+    width = min(cls.track, int(min(x2 - x1, y2 - y1)))
+    size, drill = cls.via, cls.via_drill
+    boxes = [board_ops.pad_box(fp, one) for one in fp.pads]
+    mx = (min(b[0] for b in boxes) + max(b[2] for b in boxes)) / 2
+    my = (min(b[1] for b in boxes) + max(b[3] for b in boxes)) / 2
+    outward = x - mx, y - my
+    tries = []
+    for dx, dy in ALL_ROUND:
+        n = math.hypot(dx, dy)
+        toward = (dx * outward[0] + dy * outward[1]) / (n * (math.hypot(*outward) or 1))
+        reach = min((x2 - x1) / 2 / abs(dx) if dx else math.inf, (y2 - y1) / 2 / abs(dy) if dy else math.inf)
+        first = int(reach + (size / 2 + 50_000) / n)
+        for k in range(first, first + int(far / n), 100_000):
+            tries.append((k * n - 300_000 * toward, k * n, x + dx * k, y + dy * k))
+    for _rank, _long, vx, vy in sorted(tries):
+        ring = geom.disc(vx, vy, size)
+        if any(item.kind == "pad" and geom.touches(item.shape, ring) for one in world.copper for item in world.items.near(one, ring.bounds)):
+            continue  # (no via in a pad, not in one of its own net either)
+        if world.via_blocks(vx, vy, size, drill, pad.net):
+            continue
+        if world.near_shape(Shape([(x, y), (vx, vy)], width // 2), layer, pad.net):
+            continue
+        made = board_ops.add_track(design, [(x, y), (vx, vy)], layer, width, pad.net)
+        made += board_ops.add_via(design, vx, vy, pad.net, size, drill)
+        world.items.update(design.board.tracks[-1])
+        world.items.update(design.board.vias[-1])
+        return made
+    return None
