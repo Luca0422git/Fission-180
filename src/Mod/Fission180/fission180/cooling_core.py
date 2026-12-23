@@ -72,8 +72,9 @@ KINDS = {
         "title": "Vent",
         "family": FAMILY,
         "targets": ("faces", "bodies"),
-        # free: the open part of its area (%); filter: Pa it takes for every m/s (a filter mat)
-        "options": {"free": 50.0, "filter": 0.0},
+        # free: the open part of its area (%); hole: how wide one hole is (mm, 0: not known); filter: Pa it
+        # takes for every m/s (a filter mat)
+        "options": {"free": 50.0, "hole": 0.0, "filter": 0.0},
         "built": True,
     },
     "circuit_board": {
@@ -138,6 +139,7 @@ VALUES = {
     ),
     "vent": (
         ("free", "Open Area", "percent", "How much of it is holes"),
+        ("hole", "Hole Size", "length", "How wide one hole of the grille is (0: not known). Fine holes let less air through"),
         ("filter", "Filter Resistance", "air pressure", "Pressure a filter mat takes at 1 m/s (0: no filter)"),
     ),
     "circuit_board": (
@@ -184,6 +186,8 @@ def problems(kind, opts, picks=()):
     if kind == "vent":
         if not 0 < opts["free"] <= 100:
             out.append("Vent: the open area is above 0 and at most 100 %.")
+        if opts["hole"] < 0:
+            out.append("Vent: the hole size is 0 (not known) or more.")
         if opts["filter"] < 0:
             out.append("Vent: a filter's resistance is 0 or more.")
     if kind == "circuit_board":
@@ -199,6 +203,18 @@ def problems(kind, opts, picks=()):
         if key in opts and (kind != "part_heat" or opts["limited"]) and opts[key] <= -273.15:
             out.append("%s: nothing is colder than -273.15 °C." % title)
     return out
+
+
+def asks_hole(opts):
+    """Whether a Vent is a grille whose hole size is not given."""
+    return opts["free"] < 100.0 and not opts.get("hole")
+
+
+def hole_words(name):
+    return (
+        "%s: how wide are the holes? Fine holes let less air through, so parts may get warmer than shown. Give the Vent a Hole Size."
+        % name
+    )
 
 
 def describe(kind, opts, units=None):
@@ -223,6 +239,8 @@ def describe(kind, opts, units=None):
         text += ", flipped" if opts["flip"] else ""
     elif kind == "vent":
         text = shown("free", "percent") + " open"
+        if opts.get("hole"):
+            text += ", %s holes" % shown("hole", "length")
         if opts["filter"]:
             text += ", with a filter"
     elif kind == "circuit_board":

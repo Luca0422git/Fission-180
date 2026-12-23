@@ -11,7 +11,7 @@ STUDY_KINDS = (KIND,) if READY else ()
 OPTIONS = {
     "part_heat": ("power", "limited", "limit"),
     "fan": ("given", "flow", "free_flow", "stall", "flip"),
-    "vent": ("free", "filter"),
+    "vent": ("free", "hole", "filter"),
     "circuit_board": ("layers", "copper", "coverage"),
     "temperature_limit": ("limit",),
     "surface_finish": ("emissivity",),
@@ -30,7 +30,7 @@ _LOAD = (
     "electronics_cooling takes only these, all values in options: part_heat (on {body}: power W in it, "
     "limited true with limit °C: the most it may have), fan (on a hole's round wall, a flat face or a fan "
     "{body}: given flow with flow m³/h, or given curve with free_flow m³/h and stall Pa from its data "
-    "sheet; it blows into the case, flip: out), vent (on a grille's face or holes: free % open, filter Pa "
+    "sheet; it blows into the case, flip: out), vent (on a grille's face or holes: free % open, hole mm: one hole's width, filter Pa "
     "at 1 m/s; a plain hole needs none), circuit_board (on {body}: layers, copper µm, coverage %), "
     "temperature_limit (limit °C), surface_finish (emissivity). "
 )

@@ -244,6 +244,18 @@ class Window(unittest.TestCase):
         plain["parts"][0].update(peak=60.0, swing=0.2)
         self.assertNotIn("up to", " ".join(cool.sentences(plain)[:2]))
 
+    def test_a_grilles_hole_size(self):
+        self.assertEqual(cool.KINDS["vent"]["options"]["hole"], 0.0)
+        self.assertIn("hole", [row[0] for row in cool.shown_values("vent", {"free": 40.0, "filter": 0.0, "hole": 0.0})])
+        self.assertTrue(cool.asks_hole({"free": 40.0, "filter": 0.0, "hole": 0.0}))
+        self.assertTrue(cool.asks_hole({"free": 40.0, "filter": 0.0}))  # (a study from before the value)
+        self.assertFalse(cool.asks_hole({"free": 40.0, "filter": 0.0, "hole": 2.0}))
+        self.assertFalse(cool.asks_hole({"free": 100.0, "filter": 5.0, "hole": 0.0}))
+        self.assertIn("less air", cool.hole_words("Vent 1"))
+        self.assertTrue(cool.problems("vent", {"free": 40.0, "filter": 0.0, "hole": -1.0}))
+        self.assertIn("2 mm holes", cool.describe("vent", {"free": 40.0, "filter": 0.0, "hole": 2.0}))
+        self.assertNotIn("holes", cool.describe("vent", {"free": 40.0, "filter": 0.0, "hole": 0.0}))
+
     def test_green_needs_room_for_the_known_error(self):
         self.assertEqual(cool.part_state(70.0, 85.0), "ok")
         self.assertEqual(cool.part_state(70.0, 85.0, 16.0), "close")
