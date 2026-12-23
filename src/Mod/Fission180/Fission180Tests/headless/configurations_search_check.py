@@ -307,7 +307,7 @@ def fifty_switches():
 
 # -- random tables -----------------------------------------------------------------------------
 def tower(sizes=None, name="Tower"):
-    """Steps that hang on each other: a plate, its top pressed up, a boss on that top, a round at
+    """Steps that hang on each other: a plate, its top pressed up, a corner cut off, a boss on that top, a round at
     its foot, a hole down from its top, a pattern of a pocket, and a second plate."""
     values = dict({"width": "50 mm", "thick": "6 mm", "press": "3 mm", "bore": "4 mm"}, **(sizes or {}))
     call("new_design", name=name)
@@ -328,6 +328,9 @@ def tower(sizes=None, name="Tower"):
     base = sketch("Base Sketch", plane="XY", geometry=[{"rect": [0, 0, "width", 40]}])
     step("Plate", "extrude", profile=base, distance="thick", name="Tower Body")
     step("Press", "press_pull", faces=TOP, distance="press")
+    far = [{"axis": "x", "value": "max"}, {"axis": "y", "value": "max"}]
+    corner = {"type": "line", "parallel": [0, 0, 1], "at": far, "count": 1}
+    step("Corner", "chamfer", edges=corner, distance=5)  # (every later edge has another number)
     foot = sketch("Boss Sketch", face=TOP, geometry=[{"circle": [30, 20, 8]}])
     step("Boss", "extrude", profile=foot, distance=10)
     rim = {"type": "circle", "radius": 8, "at": {"axis": "z", "value": "max"}, "count": 1}
@@ -427,6 +430,43 @@ def random_tables():
             if not good:
                 break
         App.closeDocument(doc.Name)
+
+
+def by_hand_and_back():
+    """Steps switched off and on by hand, in any order: with all of them on again it is the part
+    it was, every bevel and round on its own edge."""
+    rng = random.Random(SEED + 3)
+    doc, found = tower()
+    whole = look(doc)
+    steps = [k for k in found if k != "Base Sketch"]
+    for run in range(ROUNDS // 5):
+        trail = []
+        for _n in range(rng.randint(2, 7)):
+            some = [found[k].Name for k in rng.sample(steps, rng.choice([1, 1, 2]))]
+            off = [n for n in some if timeline_ops.is_suppressed(doc.getObject(n))]
+            if off:
+                timeline_ops.unsuppress(doc, off)
+            else:
+                timeline_ops.suppress(doc, some)
+            trail.append(("on " if off else "off ") + "+".join(off or some))
+            if rng.random() < 0.2:
+                back(doc)
+                back(doc, "redo")
+                trail.append("undo, redo")
+        order = [o.Name for o in found.values() if timeline_ops.is_suppressed(o)]
+        rng.shuffle(order)
+        if rng.random() < 0.5:
+            timeline_ops.unsuppress(doc, order)
+        else:
+            for name in order:
+                timeline_ops.unsuppress(doc, name)  # (one by one)
+        trail.append("all on: " + "+".join(order))
+        bad = differences(look(doc), whole)
+        if not check(not bad, "run %d: all on again by hand: the part it was" % run, bad[:5]):
+            print("  trail:", trail, flush=True)
+            App.closeDocument(doc.Name)
+            doc, found = tower()
+    App.closeDocument(doc.Name)
 
 
 def deleted_and_taken_back():
@@ -787,6 +827,7 @@ def older_designs():
 
 
 PARTS = (
+    by_hand_and_back,
     fifty_switches,
     random_tables,
     deleted_and_taken_back,

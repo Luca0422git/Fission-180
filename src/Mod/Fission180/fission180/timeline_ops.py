@@ -47,6 +47,7 @@ CHAIN_PROPS = {"BaseFeature", "_Body", "Origin", "Tip", "Group"}
 RANK = "Fission180Rank"  # creation-order key after a move between bodies
 SUPPRESSED = "Fission180Suppressed"  # sketches/datums: FreeCAD cannot suppress them
 SUPPRESS_INFO = "Fission180SuppressInfo"
+SUPPRESS_LINKS = "Fission180SuppressLinks"  # the edges and faces a step picked, kept while it is off
 WARNING = "Fission180Warning"
 ROLE = "Fission180Role"  # set on helpers made for a step (extrude.py, revolve.py, hole.py)
 GROUP = "Fission180Group"  # timeline group id of a step
@@ -2515,12 +2516,15 @@ def _entries(value):
     return [e for e in entries if e[1]]
 
 
-def _restore_links(doc, snap):
-    """Put back references that went missing ('?Edge2'); True if any was restored."""
+def _restore_links(doc, snap, coming=()):
+    """Put back references that went missing ('?Edge2') of the steps that are on, or `coming` on;
+    True if any was restored. The names are those of the part as it was then: a step before them
+    that is off now, or on again, numbers its edges anew, so where each one was decides
+    after that (picks.expect)."""
     restored = False
     for obj_name, props in snap.items():
         obj = doc.getObject(obj_name)
-        if obj is None:
+        if obj is None or (obj_name not in coming and is_suppressed(obj)):
             continue
         for prop, (kind, entries) in props.items():
             try:
@@ -2646,7 +2650,10 @@ def suppress(doc, names):
     names = [n for n in names if not is_suppressed(doc.getObject(n))]
     if not names:
         return []
+    from . import picks
+
     links = _link_snapshot(doc)
+    were_on = {obj.Name: picks.places(obj) for obj, _body in steps(doc) if not is_suppressed(obj)}
     broken_before = _errors(doc) | _cut_nothing(doc)
     title = ", ".join(_label(doc, n) for n in names[:3])
     _transaction(doc, "Suppress %s" % title)
@@ -2689,6 +2696,8 @@ def suppress(doc, names):
         for n in names:
             obj = doc.getObject(n)
             _note_suppressed(obj, info)
+        for n in group & set(were_on) & set(links):  # (its picks were lost: those of before)
+            _keep_own_picks(doc.getObject(n), links[n], were_on[n])
     except Exception:
         end_transaction(doc, abort=True)
         recompute(doc)
@@ -2738,6 +2747,79 @@ def _in_the_way(doc, group, named):
     return sorted(roots)
 
 
+def _under(doc, names):
+    """The steps suppressed on their own that a step of `names`, or one that comes back with it,
+    is built on: directly, by the steps between, or as an earlier step of its body."""
+    along = suppressed_along(doc)
+    off = {obj.Name for obj, _body in steps(doc) if is_suppressed(obj)} - set(along) - set(names)
+    if not off:
+        return []
+    group = set(names) | {n for n, roots in along.items() if roots & set(names)}
+    needed = {n for n in off if is_component(doc.getObject(n)) and _inside_components(doc, [n]) & group}
+    seen, queue = set(group), [doc.getObject(n) for n in group]
+    while queue:
+        step = queue.pop()
+        base = getattr(step, "BaseFeature", None)
+        for below in uses(step) | ({base.Name} if base is not None else set()):
+            if below not in seen and doc.getObject(below) is not None:
+                seen.add(below)
+                queue.append(doc.getObject(below))
+    return sorted(needed | seen & off)
+
+
+def _on_the_whole_part(doc, names, under):
+    """Steps `names` of a configuration come back on, while the ones `under` them stay off: all of
+    them on, then those off again, as in a design that never had another configuration. Put
+    straight onto the part without them, a bevel stood on it that goes off with them when they are
+    switched off: one configuration was two parts, by the one before it, and a round came back on
+    a corner of the plate, not on the boss (2026-12-23)."""
+    from . import picks
+
+    _transaction(doc, "Unsuppress %s" % ", ".join(_label(doc, n) for n in names[:3]))
+    try:
+        with inside(doc):
+            links = {}
+            for obj in doc.Objects:
+                if is_suppressed(obj):
+                    for name, props in _suppress_info(obj).get("links", {}).items():
+                        links.setdefault(name, {}).update({p: tuple(v) for p, v in props.items()})
+            back = unsuppress(doc, names + under)
+            picks.operation_begins(doc)
+            suppress(doc, under)
+            if _restore_links(doc, links):  # (all on, one of them could not be built)
+                recompute_kept(doc)
+    except Exception:
+        end_transaction(doc, abort=True)
+        recompute(doc)
+        raise
+    end_transaction(doc)
+    return [n for n in back if n not in under and not is_suppressed(doc.getObject(n))]
+
+
+def _own_picks(obj):
+    """What a step picked as it went off: ({property: (kind, entries)}, where that was)."""
+    try:
+        own = json.loads(getattr(obj, SUPPRESS_LINKS, "") or "{}")
+    except ValueError:
+        own = {}
+    return {p: tuple(value) for p, value in own.get("links", {}).items()}, own.get("places", "")
+
+
+def _keep_own_picks(obj, links, places=""):
+    """The step itself remembers what it picked while it is off (`links`; none: forget it), and
+    where on the part that was (`places`: picks.places). The steps it went off with come back one
+    by one: part of the way it stands on a part that was never whole, whose "Edge3" is another
+    edge (a round came back on a corner of the plate, not on the boss, 2026-12-23)."""
+    text = json.dumps({"links": links, "places": places}) if links else ""
+    if text == getattr(obj, SUPPRESS_LINKS, ""):
+        return
+    fresh = not any(state in obj.State for state in ("Touched", "Invalid", "Error"))
+    _add_prop(obj, "App::PropertyString", SUPPRESS_LINKS, "What it picked, while suppressed")
+    setattr(obj, SUPPRESS_LINKS, text)
+    if fresh:
+        obj.purgeTouched()
+
+
 def suppressed_along(doc):
     """{step that is off only because another one is: {the steps it went off with}}."""
     found = {}
@@ -2776,6 +2858,9 @@ def unsuppress(doc, names, hold=False):
     names = [n for n in names if is_suppressed(doc.getObject(n))]
     if not names:
         return []
+    under = _under(doc, names) if hold else []
+    if under:
+        return _on_the_whole_part(doc, names, under)
     group, links, pressed = list(names), {}, {}
     for n in names:
         info = _suppress_info(doc.getObject(n))
@@ -2785,6 +2870,10 @@ def unsuppress(doc, names, hold=False):
         group += [o.Name for o in along if o is not None and not _suppress_info(o)]
         for k, props in info.get("links", {}).items():
             links.setdefault(k, {}).update({p: tuple(v) for p, v in props.items()})
+    from . import picks
+
+    own = {n: _own_picks(doc.getObject(n)) for n in group}
+    links.update({n: kept for n, (kept, _places) in own.items() if kept})
     title = ", ".join(_label(doc, n) for n in names[:3])
     _transaction(doc, "Unsuppress %s" % title)
     try:
@@ -2796,13 +2885,24 @@ def unsuppress(doc, names, hold=False):
                 if "Suppressed" in obj.PropertiesList:
                     _set_suppressed(obj, False)
         recompute(doc)
-        if _put_on(doc, pressed, back=True) | _restore_links(doc, links):
+        restored = _put_on(doc, pressed, back=True) | _restore_links(doc, links, group)
+        for n, (_kept, places) in own.items():
+            picks.expect(doc.getObject(n), places)
+        for _round in range(4):  # (a face named while the step under it still misses its own)
+            if not restored:
+                break
             recompute(doc)
+            restored = _restore_links(doc, links, group)
         with quiet():
             for obj in objs:
                 if "Suppressed" not in obj.PropertiesList:
                     _set_suppressed(obj, False)
         recompute_kept(doc)
+        if _restore_links(doc, links, group):
+            recompute_kept(doc)
+        some = [n for n, (kept, _places) in own.items() if kept and _under(doc, [n])]
+        if [n for n in some if picks.not_another(doc.getObject(n))]:
+            recompute_kept(doc)
         if any(rolls_back(obj) for obj in objs):
             _follow_root_steps(doc)  # a move of a component counts again
             recompute(doc)
@@ -2818,6 +2918,11 @@ def unsuppress(doc, names, hold=False):
             with inside(doc):
                 unsuppress(doc, roots)
                 suppress(doc, roots)
+        for n in group:
+            obj = doc.getObject(n)
+            if not is_suppressed(obj) and not picks.lost(obj):
+                _keep_own_picks(obj, None)
+        picks.as_picked_now(doc)
     except Exception:
         end_transaction(doc, abort=True)
         recompute(doc)
