@@ -593,26 +593,43 @@ Proof against closed formulas, on Fission 180's own meshes (`headless/sim_moldin
 
 | Case | Formula | Fission 180 | Off |
 |---|---|---|---|
-| Strip 100 x 50 x 2 mm, power-law melt: pressure (MPa) | 10.06 | 9.905 | -1.5 % |
-| The same, a Newtonian melt | 6.155 | 6.065 | -1.5 % |
-| The same, ABS at 240 °C, walls as hot (Rabinowitsch) | 17.98 | 17.69 | -1.6 % |
-| The same with elements of 8, 4 and 2.5 mm | 10.06 | 9.816, 9.905, 9.864 | -2.4, -1.5, -1.9 % |
-| Strip with 10 MPa held: how far the melt is (as MPa) | 10 | 10.09 to 10.30 | +0.9 to +3.0 % |
-| 3 mm wall, then 2 mm: elements of 4 mm; of 1.2 mm | 7.491 | 7.030; 7.258 | -6.2; -3.1 % |
-| Disc filled from its middle: pressure | 5.651 | 5.894 | +4.3 % |
+| Strip 100 x 50 x 2 mm, power-law melt: pressure (MPa) | 10.06 | 10.40 | +3.3 % |
+| The same, a Newtonian melt | 6.155 | 6.264 | +1.8 % |
+| The same, ABS at 240 °C, walls as hot (Rabinowitsch) | 17.98 | 18.53 | +3.0 % |
+| The same with elements of 8, 4 and 2.5 mm | 10.06 | 10.36, 10.40, 10.24 | +3.0, +3.3, +1.7 % |
+| Strip with 10 MPa held: how far the melt is (as MPa) | 10 | 10.09 to 10.35 | +0.9 to +3.5 % |
+| 3 mm wall, then 2 mm: elements of 4 mm; of 1.2 mm | 7.491 | 7.683; 7.536 | +2.6; +0.6 % |
+| Disc filled from its middle: pressure | 5.651 | 6.008 | +6.3 % |
 | Disc: the front after 0.5, 1 and 2 s (mm) | 39.94, 56.45, 79.81 | 39.36, 56.31, 79.71 | -1.5, -0.3, -0.1 % |
-| Clamp force of the strip; of the disc (kN) | 25.14; 46.09 | 23.36; 42.85 | -7.1; -7.0 % |
-| Round bar: power law; Newtonian (MPa) | 9.153; 15.92 | 9.134; 16.85 | -0.2; +5.8 % |
+| Clamp force of the strip; of the disc (kN) | 25.14; 46.09 | 25.74; 46.9 | +2.4; +1.8 % |
+| Round bar, 4 mm thick, elements of 0.6 mm: power law; Newtonian (MPa) | 9.153; 15.92 | 9.30; 16.67 | +1.6; +4.7 % |
+| The same, elements of 1.2 mm | 9.153; 15.92 | 9.490; 17.52 | +3.7; +10.0 % |
 | Two legs of 3 and 2 mm: how much further the thick one is | 1.5 | 1.517 | +1.1 % |
-| Two gates: pressure (MPa); where the fronts meet (mm) | 3.864; 50 | 3.824; 50.02 | -1.0; 0.0 % |
+| Two gates: pressure (MPa); where the fronts meet (mm) | 3.864; 50 | 4.040; 50.02 | +4.6; 0.0 % |
 | Cooling of a 2 mm wall: ABS (s) | 8.059 | 8.058 | 0.0 % |
 | Melt that went in = volume that is full | | | 0.0 % |
 
-The clamp force is 7 % low because it is taken at the switch-over, when 98 % is full: what the machine presses after that, to pack the part, is
-left out (on the strip the last 2 % would make it +1.2 %). With cooling, against a full numerical solution
-across the wall (`unit/molding_reference.py`; no formula exists), a 150 mm way in ABS, PP and PS, 1 to 3 mm: -2 to -9 % from fast to automatic
-injection times, **-13 to -26 % for a fill several times slower than Automatic** (the estimate is too easy there). How far each plastic flows per millimetre
-of wall comes out inside the ranges molders use (ABS 200 to 250, PP 250 to 350, PS about 250).
+The power-law formulas leave out that the melt also sticks to the narrow sides of the strip, which adds about 2.5 % there (the Newtonian formula
+counts it). A coarse round bar is a polygon: 1.2 mm elements make its section 5.4 % smaller, which is over half of the +10 %.
+
+**With cooling** no formula exists. Against a full numerical solution across the wall (`unit/molding_reference.py`: flow, conduction and
+shearing), ways of 60 to 350 mm in ABS, PP and PS, walls of 1 to 3 mm, coldest to hottest settings (the one number that was set, 1.33, was set on 150 mm
+ways at the middle settings; the other ways and settings are a check on cases it had not seen):
+
+| Injection time | Off |
+|---|---|
+| a tenth of Automatic up to Automatic | -7 to +6 % |
+| 1.5 times Automatic | -13 to -7 % (the thin walls, the worst) |
+| 2 to 12 times Automatic | -23 to +1 % |
+| about 20 times, thin walls, just before the melt sets | -17 to +48 %, at pressures no machine has |
+
+So from 1.5 times Automatic the study itself says "at least" with its pressure, and that it can come out up to 25 % too low: in the
+headline, the sentences, Results Details, the report, Solve Configurations and an AI's answers. How far each plastic flows per millimetre of wall comes out inside
+the ranges molders use (ABS 200 to 250, PP 250 to 350, PS about 250).
+
+**Weld lines** are told where melt that went round an opening of the part, or that came in at two places, meets again at 45° or more. None
+where there is nothing to go round: a huge plate, a short shot, a strip, a cube, a box with a rib and a boss give 0; a frame exactly 1, two gates 1,
+the box with a hole in its floor 1, behind the hole. Fronts that close behind a thick rim without an opening are not told.
 
 Known gaps: runner, sprue and gate losses, packing, shrinkage, warping, sink marks, fibres, jetting, cooling channels, several bodies or inserts; no
 measured molding was compared. Walls less than four times as wide as thick are said to be rough. Parts of 75,000 nodes take about half a minute.

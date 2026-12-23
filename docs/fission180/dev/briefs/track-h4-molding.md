@@ -28,7 +28,7 @@ Temperature, highest pressure of the machine, which way the mold opens. Solve.
 2. Pressure: ∇·(φ̄/η ∇p) = 0 in what is filled (gap-averaged, generalised Hele-Shaw flow). η is the plastic's Cross-WLF
    viscosity at the melt temperature, averaged over the profile exactly (Rabinowitsch), so thinning by shear counts.
 3. The front: every corner of the mesh owns a piece of the volume. The melt goes in at a constant rate; pieces fill, the
-   part of the mesh with melt grows. At 98 % the pressure is held instead of the rate (guess: a usual switch-over).
+   part of the mesh with melt grows. At 99 % the pressure is held instead of the rate (guess: a usual switch-over).
    Pressure above the machine's limit: the limit is held, the melt slows down, and may stop: a **short shot**.
 4. Cold layer: the smaller of two textbook layers, a still melt cooling against the wall (it grows with time) and a
    flowing one (it stops growing). The melt gets thicker through it, and stands still below the plastic's ejection temperature.
@@ -54,6 +54,6 @@ mesh changes little. Every error is written in the parity page. No measured mold
 
 ## Guesses
 
-Switch-over at 98 %; the limits of the confidence colours; the automatic injection time (the time with the least pressure for a
+Switch-over at 99 %; the limits of the confidence colours; the automatic injection time (the time with the least pressure for a
 channel of the part's length and thickness, not faster than the plastic's shear rate allows); the opening direction when none is
 chosen (the direction in which the part is seen largest).

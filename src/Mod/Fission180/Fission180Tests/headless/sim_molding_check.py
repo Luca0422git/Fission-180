@@ -210,11 +210,15 @@ def tube(doc):
         gate = [on(cave, lambda x, y, z: z < 1e-6)]
         lost = 1.0 - float(cave.own.sum()) / volume
         print("(elements of %s mm: the polygon is %.1f %% smaller)" % (size, 100 * lost))
-        for name, law, due in (("power law", power_law, 9.153), ("Newton", newton, 15.92)):
+        for name, law, due, n in (
+            ("power law", power_law, 9.153, THINS),
+            ("Newton", newton, 15.92, 1.0),
+        ):
             top = fill(cave, law, gate, volume / 2e4).top
             tops[name, size] = abs(top / due - 1.0)
-            # (the coarse one: what its smaller section adds as well, 1 / (1 - lost)²)
-            due = due / (1.0 - lost) ** 2 if size > 1 else due
+            # (the coarse one: what its smaller section adds as well. At the same speed the pressure
+            # goes with R^-(1 + n), R² with the section)
+            due = due / (1.0 - lost) ** (0.5 * (1.0 + n)) if size > 1 else due
             check("tube, %s, elements of %s mm: pressure (MPa)" % (name, size), due, top, 6)
     expect(tops["Newton", 0.6] < 0.6 * tops["Newton", 1.2], "a finer tube is not closer: %s" % tops)
 
