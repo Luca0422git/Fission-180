@@ -415,11 +415,12 @@ def grid_doubt(notes):
 
 
 _TURBULENT = "Part of the air is turbulent"
-# measured against published numbers (parity/electronics-cooling.md): ducts give off up to 9 % too much heat, which makes parts
-# look cooler than they are; a bar and fins in fast air come out clearly too hot. Only the first is a doubt when a part is judged.
-TURBULENT_DOUBT = 0.10
+# the solver knows the heat taken up by turbulent air to about 20 %, up or down (air_heat_core._judge). Against published numbers
+# (parity/electronics-cooling.md) ducts gave off up to 9 % too much, a bar and fins in fast air far too little: only a part that
+# looks cooler than it is counts as a doubt, and it gets the solver's whole 20 %.
+TURBULENT_DOUBT = 0.20
 FAST_AIR = (
-    "Part of the air is turbulent, which is worked out roughly: parts may really be warmer by up to 10 % of their rise over the room."
+    "Part of the air is turbulent, which is worked out roughly: parts may really be warmer by up to 20 % of their rise over the room."
 )
 
 
