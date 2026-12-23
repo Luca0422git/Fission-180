@@ -14,6 +14,7 @@ MODULE = os.path.dirname(os.path.dirname(HERE))
 CHECKS = {  # what it calls itself: (module, how many checks)
     "document": ("elec_document_check", 51),
     "board3d": ("elec_board3d_check", 65),
+    "files": ("elec_files_check", 16),
     "outline": ("elec_outline_check", 36),
     "thin_path": ("elec_thin_path", 10),
 }

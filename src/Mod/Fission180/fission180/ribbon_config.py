@@ -2745,6 +2745,8 @@ ELEC_SCH_SWITCH = group(
         item("3D PCB", "Fission180_Elec3DPCB", "elec_pcb3d", note="The board with its parts, in the design's 3D view"),
         SEP,
         item("New Electronics Design", "Fission180_NewElectronicsDesign", "elec_new"),
+        item("Import Electronics", "Fission180_ElecImport", "elec_import"),
+        item("Export KiCad Project", "Fission180_ElecExportKiCad", "elec_export_kicad"),
         item("Reference a Schematic", None),
     ],
 )
@@ -2893,6 +2895,8 @@ ELEC_PCB_SWITCH = group(
         SEP,
         item("Update from Schematic", "Fission180_ElecPcbUpdate", "elec_update"),
         item("New Electronics Design", "Fission180_NewElectronicsDesign", "elec_new"),
+        item("Import Electronics", "Fission180_ElecImport", "elec_import"),
+        item("Export KiCad Project", "Fission180_ElecExportKiCad", "elec_export_kicad"),
         item("Reference a PCB", None),
     ],
 )
@@ -3077,6 +3081,8 @@ ELEC_3D_PCB = group(
     ["New Electronics Design", "Schematic", "2D PCB"],
     [
         item("New Electronics Design", "Fission180_NewElectronicsDesign", "elec_new"),
+        item("Import Electronics", "Fission180_ElecImport", "elec_import"),
+        item("Export KiCad Project", "Fission180_ElecExportKiCad", "elec_export_kicad"),
         item("Schematic", "Fission180_ElecSwitchSchematic", "elec_schematic", "Ctrl+1"),
         item("2D PCB", "Fission180_ElecSwitchPCB", "elec_pcb", "Ctrl+2"),
         SEP,
@@ -3229,6 +3235,7 @@ FILE_MENU = [
     item("Export", ("Fission180_Export", "Std_Export"), "export"),
     item("3D Print", "Fission180_3DPrint", "print_3d"),
     item("Export Everything", "Fission180_ExportEverything", "export_all"),
+    item("Export KiCad Project", "Fission180_ElecExportKiCad", "elec_export_kicad", note="The electronics design for KiCad 9 or 10"),
     item("Print", "Fission180_DrawingPrint", "dw_print", "Ctrl+P", note="A drawing's sheets"),
     item("Capture Image", ("Fission180_CaptureImage", "Std_ViewScreenShot"), "canvas"),
     SEP,
@@ -3238,6 +3245,7 @@ FILE_MENU = [
     item("Insert DXF", "Fission180_InsertDXF", "insert_dxf"),
     item("Canvas", "Fission180_InsertCanvas", "canvas"),
     item("Insert Design", "Fission180_InsertDesign", "insert_component"),
+    item("Import Electronics", "Fission180_ElecImport", "elec_import", note="A KiCad or EAGLE design or library into this design"),
     SEP,
     item("Project and Recovery Settings", "Fission180_FilesSettings", "folder"),
     item(
