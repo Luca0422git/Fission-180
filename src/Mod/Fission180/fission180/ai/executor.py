@@ -1848,11 +1848,13 @@ def _broken(doc, tl=None):
         if tl is None:
             tl = timeline_ops.timeline(doc)
         # (and a joint that lost its face: a new size left the part where it was, and only
-        # check_design said so)
+        # check_design said so; and a mesh step that cannot be done: with too thick a skin a
+        # lattice is a solid block, and the answer was "Done")
         return {
             i.name: i.message
             for i in tl.items
-            if i.status == "error" or (i.status == "warning" and _lost_joint(doc, i.name))
+            if i.status == "error"
+            or (i.status == "warning" and (_lost_joint(doc, i.name) or _failed_mesh(doc, i.name)))
         }
     except Exception:
         return {}
@@ -1863,6 +1865,13 @@ def _lost_joint(doc, name):
 
     obj = doc.getObject(name)
     return joints.is_joint(obj) and joints.lost_reference(obj)
+
+
+def _failed_mesh(doc, name):
+    from .. import mesh
+
+    obj = doc.getObject(name)
+    return obj is not None and obj.TypeId.startswith("Mesh::") and bool(mesh.problem(obj))
 
 
 def broke_text(doc, before, tl=None, words="These steps now fail"):
