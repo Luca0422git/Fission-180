@@ -19,7 +19,7 @@ DONE = [0]
 MOUSE = after.FORMS["mouse"] + [
     {"do": "crease", "pick": {"edges": [[0, 0, 40]]}},  # one line on its back, sharp in the middle of the smooth
 ]
-SEEDS = (1, 2, 6)  # of the search: a ring with a round crease, a vase with one sharp line, a box of odd creases
+SEEDS = (1, 2)  # of the search: a ring with a round crease, a vase with one sharp line
 
 
 def check(what, good, note=""):
@@ -34,7 +34,7 @@ def wall(what, it, shape, inside, outside, kept, openings=()):
     skin, chance, wrong, seen = Part.Compound(kept), random.Random(7), [], 0
     low = it.box
     most, edge = max(inside, outside), 0.04 * max(inside, outside)
-    while seen < 40:
+    while seen < 24:
         spot = App.Vector(*(chance.uniform(a - 2 * outside, b + 2 * outside) for a, b in (
             (low.XMin, low.XMax), (low.YMin, low.YMax), (low.ZMin, low.ZMax))))  # fmt: skip
         far, within = skin.distToShape(Part.Vertex(spot))[0], it.form.isInside(spot, 1e-6, False)

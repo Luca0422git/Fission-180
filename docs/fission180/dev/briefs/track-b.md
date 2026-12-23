@@ -56,6 +56,23 @@ window checks, all paced by the program's state: `gui/scenarios/form_*.py`.
   forms, partly in the window only: `unit/test_form_after_freecad.py` on ten.
 - Nothing had looked for broken solids at random: `unit/test_form_search_freecad.py`.
 - FreeCAD's volume was the measure of a form, and is wrong there: `unit/test_exact_volume_freecad.py`.
+- Nobody had measured the speed of Finish Form and of pulling: `unit/test_form_speed_freecad.py`.
+- `sculpting.md` was never followed step by step: the visit check makes its mouse and measures it.
+- Halving a form along its middle, Press Pull and Delete Face on a flat end between smooth sides never came back:
+  `form_after_check` (halves, pushed, post), `presspull_complex_check`, `delete_heal_check`.
+- Shell gave up, after a minute, on every rough form of the search: `unit/test_form_inner.py`,
+  `unit/test_form_shell_freecad.py`.
+
+## Hollow forms (`form_inner.py`, `form_shell.py`)
+
+Shell asks OpenCASCADE first, as for any part. Where it gives up on a finished form, the wall is made from the form's cage:
+a second cage of the same make, whose points on the surface lie at the wall's depth under the first one's. Under a
+crease the place is where both sides' walls meet, and the points beside it make room. The distance is measured all
+over, and the inside made finer until it is within a hundredth of the wall (0.01 mm at least; two hundredths where that
+would take more than 10,000 faces). A flat face taken away becomes a flat ring. No cut, so nothing can go missing.
+Refused, with the thickest wall that goes: a form that bends more tightly than the wall is thick. Left to OpenCASCADE:
+a curved face taken away, two openings side by side, round corners where they differ from sharp ones, and a form that
+has had a hole or a rounding since.
 
 **Holes left**: Display Mode and Enable Better Performance have no AI tool (they change how the clay is drawn, not what it is).
 

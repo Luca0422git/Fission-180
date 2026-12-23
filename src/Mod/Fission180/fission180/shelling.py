@@ -58,6 +58,7 @@ RIM_SPOTS = (0.5, 0.375, 0.625, 0.25, 0.75, 0.125, 0.875, 0.0)  # where an arrow
 # it; one nearer than the wall's thickness by more than that is in a wall thinner than asked
 ON_SURFACE = 1e-4
 CURVE_SPOTS = (1 / 6.0, 2 / 6.0, 3 / 6.0, 4 / 6.0, 5 / 6.0)  # along a curved edge (a line: 1/2)
+MANY_EDGES = 150  # edges from which on three places along a curved one do (a finished form's inside has hundreds)
 SMOOTH = math.radians(1.0)
 # collapse(): a wall this near (mm) the radius of a round is refused before OpenCASCADE is
 # asked. Measured 2026-12-16 (a box with 3 mm rounds on its top edges, 3 mm inside): exactly
@@ -163,6 +164,9 @@ def _native_breaks(shape, names, options):
         plan = _form_plan(solid, faces, opts)
         if plan is not None and plan.fades:
             _BREAKS[key] = True  # (a crease that runs out: see form_shell)
+            return True
+        if offset < 0 and _smooth_faces(solid) >= SMOOTH_MANY and _skin(solid, faces, offset) is not None:
+            _BREAKS[key] = True  # (OpenCASCADE takes twenty times as long over all of a finished form)
             return True
         if collapse(_kept(solid, faces), offset) is not None or (
             offset < 0 and _small_rounds(solid, faces, -offset)
@@ -1265,9 +1269,24 @@ def _sound(result, solid, offset):
             return False
         if not _within(result, solid, max(offset, 0.0)):
             return False
-        return result.isValid()
+        return _valid(result)
     except Exception:
         return False
+
+
+def _valid(shape):
+    """shape.isValid(), remembered for the last ones: a wall is looked at when it is made and as the whole
+    (a second each time for 90 smooth faces). Only for closed shapes: see _check."""
+    for known, answer in _VALID:
+        if known.isSame(shape):
+            return answer
+    answer = shape.isValid()
+    _VALID.insert(0, (shape, answer))
+    del _VALID[3:]
+    return answer
+
+
+_VALID = []  # [(a shape, is it valid)], newest first
 
 
 # -- the walls cut out of the part (when OpenCASCADE's thick solid gives up) ----------------
@@ -1505,7 +1524,7 @@ def _offset_kernel(solid, offset, join, what):
         raise ShellError(too_thick(what, abs(offset)))
     if result is None or result.isNull() or not result.Solids:
         raise ShellError(too_thick(what, abs(offset)))
-    if offset < 0 and not _inside_box(_box(result), _box(solid), 0.0):
+    if offset < 0 and not _plainly_within(result, solid, 0.0) and not _inside_box(_box(result), _box(solid), 0.0):
         # before isValid(): see _check()
         raise ShellError(too_thick(what, abs(offset)))
     if not _closed(result) or not result.isValid() or result.Volume <= TOL:
@@ -1517,6 +1536,13 @@ def _offset_kernel(solid, offset, join, what):
     if misplaced(solid, list(solid.Faces), result, offset, True) is not None:
         raise ShellError(too_thick(what, abs(offset)))  # (a part of the inside left solid)
     return result.Solids[0]
+
+
+SMOOTH_MANY = 12  # free-form faces from which on a part's skin is moved in before anything else is tried
+
+
+def _smooth_faces(solid):
+    return sum(face.Surface.TypeId == "Part::GeomBSplineSurface" for face in solid.Faces)
 
 
 def _curved(solid):
@@ -1566,10 +1592,12 @@ def _spots(solid, wall):
     were: those are on the part's surface)."""
     old_corners, old_edges = _by_hash(solid.Vertexes), _by_hash(solid.Edges)
     spots = [(v.Point, v.Tolerance) for v in wall.Vertexes if not _known(v, old_corners)]
-    for edge in wall.Edges:
+    edges = wall.Edges
+    curve = CURVE_SPOTS if len(edges) <= MANY_EDGES else CURVE_SPOTS[::2]
+    for edge in edges:
         if edge_kind.is_degenerate(edge) or _known(edge, old_edges):
             continue
-        along = (0.5,) if edge_kind.is_line(edge) else CURVE_SPOTS
+        along = (0.5,) if edge_kind.is_line(edge) else curve
         try:
             t0, t1 = edge.FirstParameter, edge.LastParameter
             spots.extend((edge.valueAt(t0 + (t1 - t0) * k), edge.Tolerance) for k in along)
@@ -1690,6 +1718,20 @@ def _skin(solid, faces, offset):
     slant), and measured like the other ways. None: not such a part, or not built."""
     if offset >= 0 or not faces:
         return None
+    for known, gone, wall, result in _SKINS:
+        if known.isSame(solid) and wall == offset and len(gone) == len(faces):
+            if all(a.isSame(b) for a, b in zip(gone, faces)):
+                return result
+    result = _skin_made(solid, faces, offset)
+    _SKINS.insert(0, (solid, list(faces), offset, result))
+    del _SKINS[2:]
+    return result
+
+
+_SKINS = []  # [(a part, the faces taken away, the wall, what _skin said)]: asked for by two in a row
+
+
+def _skin_made(solid, faces, offset):
     try:
         import Part
 
@@ -1859,6 +1901,8 @@ def _within(result, solid, outside, solid_box=None):
     than square reaches further out than the wall is thick (a tapered box's or a cone's foot
     1.5 mm outside: 1.76 mm; its rim too, cut flush with an opening): with the plain box no
     tapered part got an outside wall with sharp corners, at any thickness."""
+    if _plainly_within(result, solid, outside):
+        return True
     box, around = _box(result), solid_box or _box(solid)
     if _inside_box(box, around, outside) or _drawn_within(result, box, around, outside):
         return True
@@ -1867,6 +1911,46 @@ def _within(result, solid, outside, solid_box=None):
     return outside > 0 and _inside_box(box, around, outside * 1.5 * _corner_reach(solid))
 
 
+def _plainly_within(result, solid, grow):
+    """True when a quick look is enough on a part with free-form faces: 50 places on each of the result's new
+    faces lie in the box of such places on the part. (The exact boxes of 90 smooth faces took ten seconds of a
+    bottle's shell, its walls a third of one.)"""
+    try:
+        if not _curved(solid):
+            return False
+        old = _by_hash(solid.Faces)
+        new = [f for f in result.Faces if not _known(f, old)]
+        around = next((box for known, box in _SMALL if known.isSame(solid)), None)
+        if around is None:
+            around = _small_box(solid.Faces)
+            _SMALL.insert(0, (solid, around))
+            del _SMALL[2:]
+        return bool(new) and _inside_box(_small_box(new), around, grow + 1e-4 * around.DiagonalLength)
+    except Exception:
+        return False
+
+
+def _small_box(faces):
+    """The box of places on `faces`: a little smaller than their own."""
+    import FreeCAD as App
+
+    box = App.BoundBox()
+    for face in faces:
+        for edge in face.Edges:
+            if not edge_kind.is_degenerate(edge):
+                for point in edge.discretize(9):
+                    box.add(point)
+        if not flat_faces.flat(face):
+            u0, u1, v0, v1 = face.ParameterRange
+            for i in range(1, 8):
+                for j in range(1, 8):
+                    u, v = u0 + (u1 - u0) * i / 8.0, v0 + (v1 - v0) * j / 8.0
+                    if face.isPartOfDomain(u, v):
+                        box.add(face.valueAt(u, v))
+    return box
+
+
+_SMALL = []  # [(a part, its _small_box)], newest first
 DRAWN_FINE = 0.01  # mm: how close the triangles measured keep to the surfaces
 DRAWN_EXCESS = 0.1  # of the part's diagonal: a box further out than this is not looked at again
 
@@ -1895,6 +1979,8 @@ def _drawn_box(shape):
     for known, box in _DRAWN:
         if known.isSame(shape):
             return box
+    import FreeCAD as App
+
     box = App.BoundBox()
     # (a copy: the triangles stay in a shape, and its BoundBox is then theirs)
     for point in shape.copy().tessellate(DRAWN_FINE)[0]:
@@ -2121,6 +2207,7 @@ KERNEL_CANNOT = (
     "a curved side leaves them. Shell the part before that step, or shell its pieces and "
     "join them."
 )
+FORM_FIRST = " Of a finished form: put the Shell right after the form, before its holes and roundings."
 _PROBED = {}  # (part, faces, join, walls) -> True when OpenCASCADE gave up at PROBE as well
 PROBED_KEPT = 16
 
@@ -2159,7 +2246,8 @@ def _no_thickness_works(shape, solid, faces, names, opts, join):
             _PROBED.pop(next(iter(_PROBED)))
         _PROBED[key] = cannot
     if cannot:
-        raise ShellError(KERNEL_CANNOT % thinnest)
+        form = _smooth_faces(solid) >= SMOOTH_MANY
+        raise ShellError(KERNEL_CANNOT % thinnest + (FORM_FIRST if form else ""))
 
 
 def _form_plan(solid, faces, opts):
@@ -2229,7 +2317,8 @@ def _cut_walls(shape, solid, faces, names, opts, join, tags, explain=True, first
     else:
         inner = _offset(solid, -inside, join, "inside", first) if inside > 0 else solid
         outer = _offset(solid, outside, join, "outside", first) if outside > 0 else solid
-        if inside > 0 and not _inside_box(_box(inner), _box(solid), 0.0):
+        plainly = inside > 0 and _plainly_within(inner, solid, 0.0)
+        if inside > 0 and not plainly and not _inside_box(_box(inner), _box(solid), 0.0):
             raise ShellError(too_thick("inside", inside))
         if inside > 0 and outside > 0:
             _tagged((outer, inner), tags)
@@ -2292,7 +2381,7 @@ def _check(solid, result, inside, outside, kept=None, removed=(), solid_box=None
     volume = result.Volume
     if volume <= TOL:
         raise ShellError(too_thick(what, biggest))
-    if not result.isValid():
+    if not _valid(result):
         raise ShellError(too_thick(what, biggest))
     if outside <= 0 and volume >= solid.Volume * (1.0 - 1e-9):
         # OpenCASCADE gave the solid part back: the walls filled the whole inside.
