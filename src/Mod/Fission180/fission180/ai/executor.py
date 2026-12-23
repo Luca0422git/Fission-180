@@ -767,7 +767,9 @@ class Context:
         obj = self.resolve(ident, "body or step")
         body = obj if bodies.is_body(obj) else bodies.body_of(obj)
         if body is None:
-            raise UserError("%r is not in a body." % ident)
+            from .ops.core import no_body_words
+
+            raise UserError(no_body_words(ident, obj) + ".")
         return _in_design(body)  # (a step of a used-up body names that body)
 
     def new_id(self, base):

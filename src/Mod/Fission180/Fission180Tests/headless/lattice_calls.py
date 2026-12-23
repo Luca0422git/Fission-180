@@ -47,6 +47,14 @@ SESSION = [
         "args": {"lattice": "Light cube", "cell_shape": "gyroid", "solidity": 25, "refinement": "low"},
         "contains": ["(asked: 25 %)", "closed (watertight)"],
     },
+    {
+        "tool": "lattice",
+        "args": {
+            "lattice": "Light cube", "skin": 2, "refinement": "low",
+            "open_faces": {"type": "plane", "normal": [0, 0, -1]},
+        },
+        "contains": ["closed (watertight)"],
+    },
     {"tool": "lattice", "args": {"lattice": "Light cube", "skin": 17}, "expect": "error"},
 ]
 

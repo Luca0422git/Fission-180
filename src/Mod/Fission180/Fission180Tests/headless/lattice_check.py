@@ -13,6 +13,7 @@ import math
 import os
 import shutil
 import tempfile
+import time
 
 import FreeCAD as App
 import Part
@@ -564,16 +565,144 @@ def check_ai():
         _print(not ok and "mesh bodies" in text, "fillet on it: %s" % text)
         ok, text = call("lattice", lattice=step.Name, skin=20)
         _print(not ok and "no room" in text and abs(step.Skin.Value - 1.2) < 1e-9, text)
-        ok, text = call("undo")
+        ok, text = call("lattice", lattice=step.Name, cell_shape="gyroid", grade={"kind": "none"}, solidity=30,
+                        cell_size=6, skin=2, open_faces={"normal": [0, 0, -1], "count": 1})
+        by_hand = 7680 - 0.7 * 20 * 16 * 14
+        _print(ok and step.SkinOn == lattice.OPEN and abs(volume(step) - by_hand) < 0.02 * by_hand, text)
+        ok, text = call("lattice", lattice=step.Name, skin=0)
+        _print(ok and step.SkinOn == lattice.BARE and abs(volume(step) - 0.3 * 7680) < 0.02 * 2304, text)
+        ok, text = call("lattice", lattice=step.Name, skin=1)
+        _print(ok and step.SkinOn == lattice.CLOSED and "stays inside" in text, text)
+        ok, text = call("lattice", lattice=step.Name, skin=0, open_faces={"normal": [0, 0, -1]})
+        _print(not ok and "needs a skin" in text, text)
+        ok, text = call("lattice", lattice=step.Name, fill="hollow")
+        _print(not ok and "no closed hollow" in text and step.Fill == lattice.WHOLE, text)
         ok, text = call("lattice", body="Nobody")
         _print(not ok, text)
+        # a shelled body, filled
+        ok, text = call("primitive", kind="box", length=30, width=26, height=20, name="Case")
+        ok, text = call("shell", body=True, thickness=2)
+        _print(ok, "shelled with no face open: %s" % text)
+        ok, text = call("lattice", body="Case", fill="hollow", solidity=20, refinement="low")
+        by_hand = 30 * 26 * 20 - 0.8 * 26 * 22 * 16
+        filled_ = [b for b in mesh.mesh_bodies(doc) if b is not step]
+        _print(ok and filled_ and abs(volume(filled_[0]) - by_hand) < 0.02 * by_hand,
+               "%s (by hand %.1f)" % (text, by_hand))
+        ok, text = call("lattice", body="Case", fill="hollow", skin=1)
+        _print(not ok and "own wall" in text, text)
+    finally:
+        App.closeDocument(doc.Name)
+
+
+def check_inches():
+    """An inch design: round values to start with, words and formulas in inches. Two bodies in one design,
+    each with its own lattice."""
+    from fission180 import design_units, preview
+
+    doc = App.newDocument("Inches")
+    try:
+        design_units.set_units(doc, 3)
+        start = design_units.start_values(lattice.DEFAULTS, lattice.LENGTHS, doc)
+        shown = [start[key] / 25.4 for key in ("CellSize", "Skin", "Thickness")]
+        _print(all(abs(v * 100 - round(v * 100)) < 1e-6 or abs(v * 64 - round(v * 64)) < 1e-6 for v in shown),
+               "a new lattice starts with %s in" % ", ".join("%g" % v for v in shown))
+        one = fill(doc, solid(doc, Part.makeBox(25.4, 25.4, 25.4), "One"), CellSize=6.35, Skin=1.27)
+        text = lattice.words(lattice.facts_of(one), False, doc)
+        _print("in thick" in text and "mm" not in text, text)
+        preview.set_formula(one, "CellSize", "0.5 in")
+        doc.recompute()
+        _print(abs(one.CellSize.Value - 12.7) < 1e-9 and clean(one), "a cell of 0.5 in is 12.7 mm")
+        two = fill(doc, solid(doc, Part.makeCylinder(12.7, 25.4, V(60, 0, 0)), "Two"), CellShape="Cross",
+                   Solidity=20.0, CellSize=6.35, Skin=1.27)
+        before = volume(one)
+        by_hand = math.pi * 25.4 * 12.7**2 - 0.8 * math.pi * (25.4 - 2.54) * (12.7 - 1.27) ** 2
+        _print(clean(two) and abs(volume(two) - by_hand) < 0.02 * by_hand,
+               "a second body: %.1f, by hand %.1f" % (volume(two), by_hand))
+        two.Solidity = 40.0
+        doc.recompute()
+        _print(volume(one) == before and len(mesh.mesh_bodies(doc)) == 2,
+               "changing the second leaves the first alone")
+    finally:
+        App.closeDocument(doc.Name)
+        App.Units.setSchema(0)
+
+
+def check_after():
+    """What the MESH tools make of a lattice: cut, joined, with fewer faces, repaired, moved."""
+    doc = App.newDocument("After")
+    doc.UndoMode = 1
+    try:
+        body = solid(doc, Part.makeBox(24, 20, 16), "Block")
+        fill(doc, body, Solidity=30.0, Skin=1.5)
+        base = mesh.mesh_bodies(doc)[0]
+        base.Label = "Light"
+        whole = volume(base)
+
+        def after(what, tool, **args):
+            """The last step's body after this tool, or None; undone by the next one."""
+            ok, text = call(tool, body="Light", **args)
+            made = [b for b in mesh.mesh_bodies(doc)]
+            if not ok or len(made) != 1:
+                _print(False, "%s: %s (%d bodies)" % (what, text, len(made)))
+                return None, text
+            return made[0], text
+
+        def undone(what):
+            call("undo")
+            left = mesh.mesh_bodies(doc)
+            if [b.Name for b in left] != [base.Name] or abs(volume(base) - whole) > 1e-6:
+                _print(False, "%s: not undone" % what)
+
+        made, text = after("plane cut", "mesh_modify", kind="plane_cut", plane="YZ", distance=12, fill="minimal")
+        if made:
+            size = made.Mesh.BoundBox
+            _print(clean(made) and abs(size.XLength - 12) < 1e-4 and abs(volume(made) - whole / 2) < 0.03 * whole,
+                   "plane cut in the middle: volume %.1f of %.1f" % (volume(made), whole))
+            undone("plane cut")
+        made, text = after("repair", "mesh_prepare", kind="repair")
+        if made:
+            _print(clean(made) and abs(volume(made) - whole) < 1e-3 * whole,
+                   "Repair (Stitch and Remove) leaves the empty spaces: volume %.1f of %.1f" % (volume(made), whole))
+            undone("repair")
+        made, text = after("reduce", "mesh_modify", kind="reduce", target="proportion", proportion=50)
+        if made:
+            _print(made.Mesh.CountFacets < 0.55 * base.Mesh.CountFacets and made.Mesh.isSolid()
+                   and abs(volume(made) - whole) < 0.02 * whole,
+                   "half the faces: %d of %d, volume %.1f of %.1f" % (
+                       made.Mesh.CountFacets, base.Mesh.CountFacets, volume(made), whole))
+            undone("reduce")
+        made, text = after("move", "mesh_modify", kind="move", offset=[50, 0, 0])
+        if made:
+            _print(abs(mesh.global_mesh(made).BoundBox.XMin - 50) < 1e-4 and abs(volume(made) - whole) < 0.1,
+                   "moved by 50: volume %.1f" % volume(made))
+            undone("move")
+        # a hole through it, by a mesh Combine
+        rod = solid(doc, Part.makeCylinder(3, 40, V(12, 10, -10)), "Rod")
+        mesh.new_step(doc, "Tessellate", rod, label="Pin")
+        doc.recompute()
+        bodies.sync_consumed(doc)
+        names = [b.Label for b in mesh.mesh_bodies(doc)]
+        ok, text = call("mesh_modify", body="Light", kind="combine", tools=["Pin"], operation="cut")
+        made = mesh.mesh_bodies(doc)
+        inside = math.pi * 9 * 16
+        _print(ok and len(made) == 1 and clean(made[0]) and whole - inside < volume(made[0]) < whole - 0.2 * inside,
+               "a hole of 6 mm cut through it: volume %.1f of %.1f %s %s" % (
+                   volume(made[0]), whole, names, "" if ok else text))
+        # the solid tools say why not
+        call("undo")
+        for tool, args in (("shell", dict(body=True, thickness=1)), ("hole", dict(face={"normal": [0, 0, 1]}, at=[5, 5, 16], depth=5, diameter=3)),
+                           ("combine", dict(target="Light", tools=["Pin"], operation="cut"))):
+            ok, text = call(tool, **args)
+            _print(not ok and "mesh" in text.lower(), "%s on it: %s" % (tool, text[:220]))
     finally:
         App.closeDocument(doc.Name)
 
 
 CASES = {
     "print": check_print, "follow": check_follow, "places": check_places, "values": check_values,
-    "open": check_open, "hollow": check_hollow, "grade": check_grade, "ai": check_ai,
+    "open": check_open, "hollow": check_hollow, "grade": check_grade, "after": check_after,
+    "inches": check_inches,
+    "ai": check_ai,
 }
 
 
@@ -581,10 +710,12 @@ def main(names=None):
     names = names or os.environ.get("LATTICE_CASES", "").split()
     for name in names or CASES:
         print("\nlattice start %s" % name, flush=True)
+        began = time.perf_counter()
         try:
             CASES[name]()
         except Exception:
             import traceback
 
             _print(False, "%s: %s" % (name, traceback.format_exc().replace("\n", " | ")))
+        print("\nlattice took %s %.0f s" % (name, time.perf_counter() - began), flush=True)
     print("\nlattice done %d" % _count[0], flush=True)

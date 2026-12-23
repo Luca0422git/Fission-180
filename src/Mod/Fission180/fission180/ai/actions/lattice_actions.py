@@ -207,7 +207,8 @@ def lattice(ctx, args):
         ) if not lattices.by_thickness(step) else (
             " %s %% of its inside is filled; it weighs %s %% of a solid body."
             % (_num(100.0 * made["share"], 3), _num(100.0 * made["volume"] / made["whole"], 3)))
-        text += " Its " + lattices.size_words(made, doc) + "."
+        thick = lattices.size_words(made, doc)
+        text += " %s%s." % (thick[0].upper(), thick[1:])
         if made["pieces"] > 1:
             text += " It is in %d separate pieces that hang on nothing: a smaller cell or a skin joins them." % (
                 made["pieces"])
