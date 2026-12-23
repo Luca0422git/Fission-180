@@ -542,8 +542,7 @@ define(
     "10 / 5 / 2 % (low / medium / high; Static Stress only). modes: how many modes a modal (8) "
     "or buckling (3) study finds; preload: a modal study pulled or pressed by its loads vibrates "
     "faster or slower (off); frequency_range [lowest, highest] Hz of a modal study (0: no limit); "
-    "stress_free_temperature (°C, 25): where a thermal_stress study has no stress. "
-    + STUDY_HELP,
+    "stress_free_temperature (°C, 25): where a thermal_stress study has no stress. " + STUDY_HELP,
     schema(
         {
             "study": _study(),

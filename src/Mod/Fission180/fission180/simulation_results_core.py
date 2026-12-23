@@ -1815,9 +1815,10 @@ def _study_html(data):
         parts.append(_table(["Result", "Min", "Max", "Unit"], result_rows))
     if data.get("bodies"):
         parts.append("<h3>Per body</h3>")
-        columns = data.get("body_columns") or body_table(
-            rules.STATIC, [], *(data.get("body_units") or ())
-        )[0]
+        columns = (
+            data.get("body_columns")
+            or body_table(rules.STATIC, [], *(data.get("body_units") or ()))[0]
+        )
         parts.append(_table(columns, data["bodies"]))
     if data.get("heat"):
         parts.append("<h3>Heat</h3>")

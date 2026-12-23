@@ -40,7 +40,7 @@ class SimStudies(unittest.TestCase):
         self.assertGreaterEqual(int(done.group(1)), least, output[-2000:])
 
     def test_vibration_and_buckling(self):
-        self._check("sim_modes_check", "modes", 12)
+        self._check("sim_modes_check", "modes", 13)
 
     def test_heat_and_its_stress(self):
         self._check("sim_heat_check", "heat", 13)

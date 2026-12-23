@@ -77,9 +77,7 @@ class Bar:
         """Euler and Bernoulli: root^2 / (2 pi L^2) sqrt(E I / (rho A))."""
         inertia = inertia or self.soft
         return (
-            root**2
-            / (2 * math.pi * self.L**2)
-            * math.sqrt(self.E * inertia / (self.rho * self.A))
+            root**2 / (2 * math.pi * self.L**2) * math.sqrt(self.E * inertia / (self.rho * self.A))
         )
 
     def euler(self, k, inertia=None):
@@ -142,7 +140,16 @@ def finer_is_nearer(doc):
         bar = Bar(doc, "modal", 400.0, 10.0, 6.0, {"size_mm": size, "thin_walls": False})
         bar.hold(0)
         sim.set_settings(bar.study, {"modes": 1})
-        off.append(abs(check("slim cantilever, %g mm mesh" % size, bar.beam_hz(1.8751), hz(bar.solve())[0], 6.0)))
+        off.append(
+            abs(
+                check(
+                    "slim cantilever, %g mm mesh" % size,
+                    bar.beam_hz(1.8751),
+                    hz(bar.solve())[0],
+                    6.0,
+                )
+            )
+        )
     if off[1] > off[0]:
         bad("a finer mesh is farther from the formula: %s" % off)
 
@@ -167,7 +174,12 @@ def mass_on_a_beam(doc):
     e, L, EI, m = 60.0, 200.0, bar.E * bar.soft, 0.5e-3
     # flexibility at the mass: L^3/3EI + e L^2/EI + e^2 L/EI
     soft = L**3 / (3 * EI) + e * L**2 / EI + e**2 * L / EI
-    check("0.5 kg 60 mm beyond the end", 1 / math.sqrt(soft * m) / (2 * math.pi), hz(bar.solve())[0], 6.0)
+    check(
+        "0.5 kg 60 mm beyond the end",
+        1 / math.sqrt(soft * m) / (2 * math.pi),
+        hz(bar.solve())[0],
+        6.0,
+    )
 
 
 @case
@@ -209,7 +221,11 @@ def euler_columns(doc):
                 (0, "remote", {k: k == "x" for k in ("x", "y", "z", "rx", "ry", "rz")}),
             ],
         ),
-        ("held at one, pinned at the other", 0.6992, [(0, "fixed", {}), (200, "displacement", guide)]),
+        (
+            "held at one, pinned at the other",
+            0.6992,
+            [(0, "fixed", {}), (200, "displacement", guide)],
+        ),
         ("held at both ends", 0.5, [(0, "fixed", {}), (200, "remote", upright)]),
     )
     for name, k, held in ends:
@@ -218,9 +234,7 @@ def euler_columns(doc):
             bar.hold(where, kind, **options)
         bar.push(1000.0)
         done = bar.solve()
-        check(
-            "column %s (x 1 kN)" % name, bar.euler(k) / 1000.0, done["modes"][0]["factor"], 5.0
-        )
+        check("column %s (x 1 kN)" % name, bar.euler(k) / 1000.0, done["modes"][0]["factor"], 5.0)
         if len(done["modes"]) != 3:
             bad("column %s: %d modes" % (name, len(done["modes"])))
 
@@ -379,6 +393,37 @@ def a_study_lives(doc):
 
 
 @case
+def an_older_study(doc):
+    """A Static Stress study saved before the other types existed (fixtures/static_study_v1.FCStd):
+    its results are still up to date, a new solve gives the same, and its body takes a study of
+    another type."""
+    import shutil
+
+    from fission180 import simulation_results as results_data
+
+    here = os.path.dirname(os.path.abspath(__file__))
+    old = os.path.join(os.path.dirname(here), "fixtures", "static_study_v1.FCStd")
+    path = os.path.join(tempfile.mkdtemp(), "old.FCStd")
+    shutil.copy(old, path)
+    doc = App.openDocument(path)
+    study = sim.studies(doc)[0]
+    before = sim.summary(study)["stats"]
+    if sim.study_data(study)["type"] != "static_stress" or sim.out_of_date(study):
+        bad("older study: out of date %s" % sim.out_of_date(study))
+    if results_data.kind_of(study) != "static_stress" or not results_data.verdict(study)[1]:
+        bad("older study: %s" % (results_data.verdict(study),))
+    after = sim.solve(study, timeout=600)["stats"]
+    for key in ("displacement", "von_mises", "safety"):
+        if not near(after[key]["max"] / before[key]["max"], 1.0, 1e-3):
+            bad("older study: %s was %s, is %s" % (key, before[key]["max"], after[key]["max"]))
+    print("older study: %d results, the same" % len(before), flush=True)
+    body = sim.study_bodies(study)[0]
+    other = sim.create_study(doc, "modal", study_bodies=[body])
+    if len(sim.solve(other, timeout=600)["modes"]) != 14:  # (free: 6 + 8)
+        bad("older design: a modal study of it: %s" % len(sim.summary(other)["modes"]))
+
+
+@case
 def odd_inputs(doc):
     """What a person does wrong: no load, no density, a part held by nothing, many modes of a
     coarse mesh, a cancelled solve."""
@@ -414,7 +459,8 @@ def odd_inputs(doc):
 
 def main():
     done = 0
-    for function in CASES:
+    only = os.environ.get("MODES_ONLY", "").split()  # (some cases by name, while working on them)
+    for function in [f for f in CASES if not only or f.__name__ in only]:
         doc = App.newDocument("Modes")
         try:
             function(doc)

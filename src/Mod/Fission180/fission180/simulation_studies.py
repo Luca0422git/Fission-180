@@ -207,15 +207,11 @@ class Side:
                         if not k % SLICE_ITEMS:
                             yield
                     result.DisplacementVectors = vectors
-                    result.DisplacementLengths = (
-                        (row["vectors"] ** 2).sum(axis=1) ** 0.5
-                    ).tolist()
+                    result.DisplacementLengths = ((row["vectors"] ** 2).sum(axis=1) ** 0.5).tolist()
                     yield
                 for name, values in (row.get("columns") or {}).items():
                     if name not in result.PropertiesList:
-                        result.addProperty(
-                            "App::PropertyFloatList", name, "Fission180", "per node"
-                        )
+                        result.addProperty("App::PropertyFloatList", name, "Fission180", "per node")
                     setattr(result, name, values)
                     yield
                 result.addProperty("App::PropertyString", sim.CASE_PROP, "Fission180", "result set")
@@ -472,9 +468,7 @@ class Modal(_Modes):
             f.write("*NODE FILE\nU\n*END STEP\n")
 
         extra["write_steps"] = steps
-        sio.write_input(
-            path, plain, materials, [], None, extra, self.job._cancelled_check
-        )
+        sio.write_input(path, plain, materials, [], None, extra, self.job._cancelled_check)
 
     def mass_cards(self, plain, extra):
         """The point masses: a node with the mass at its place, that goes where the faces it is
@@ -487,9 +481,9 @@ class Modal(_Modes):
         connectors = job._connectors
         if connectors is not None:
             node, element = connectors.next_node, connectors.next_element
-        held = {
-            (n, dof + 1) for n, row in (extra.get("spc") or {}).items() for dof in row
-        } | {(n, dof) for n in job._equation_nodes for dof in (1, 2, 3)}
+        held = {(n, dof + 1) for n, row in (extra.get("spc") or {}).items() for dof in row} | {
+            (n, dof) for n in job._equation_nodes for dof in (1, 2, 3)
+        }
         held |= {(n, dof) for n in job._held for dof in (1, 2, 3)}
         lines, rows = ["** Fission 180: point masses"], []
         for number, (label, mass, place, nodes, weights) in enumerate(self.masses, 1):
@@ -785,8 +779,7 @@ class Heat(Side):
                     if node in fixed:
                         if abs(fixed[node] - value) > 1e-9:
                             self._note(
-                                rules.TEMPERATURES_AGREE
-                                % (owner[node], item.Label, owner[node])
+                                rules.TEMPERATURES_AGREE % (owner[node], item.Label, owner[node])
                             )
                         continue
                     fixed[node], owner[node] = value, item.Label
@@ -957,9 +950,7 @@ class Heat(Side):
                 lines += ["*EQUATION", "2", "%d,11,1.,%d,11,-1." % (first, second)]
         if job._offset and job._plain.groups.get("Face"):
             others = set()
-            cards, counts = sio.tie_cards(
-                job._plain, job._offset, fixed, set(self.twins), others
-            )
+            cards, counts = sio.tie_cards(job._plain, job._offset, fixed, set(self.twins), others)
             lines += cards
             self.unsure = bool(others & set(fixed))
             for label, count in counts:

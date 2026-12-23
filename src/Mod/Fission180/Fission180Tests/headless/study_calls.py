@@ -153,14 +153,22 @@ SESSION = [
     {"tool": "create_study", "args": {"type": "thermal", "label": "Warm"}},
     {"tool": "set_study_material", "args": {"body": "$types_bar", "material": "steel"}},
     {"tool": "add_load", "args": PUSH, "expect": "error", "contains": ["Only heat moves"]},
-    {"tool": "solve_study", "args": {"study": "Warm"}, "expect": "error", "contains": ["Convection"]},
+    {
+        "tool": "solve_study",
+        "args": {"study": "Warm"},
+        "expect": "error",
+        "contains": ["Convection"],
+    },
     {"tool": "add_load", "args": {"kind": "heat_source", "on": FOOT, "magnitude": 4}},
     {
         "tool": "add_load",
         "args": {"kind": "convection", "on": END, "options": {"film": 500, "ambient": 20}},
         "contains": ["Convection"],
     },
-    {"tool": "edit_study_item", "args": {"study": "Warm", "item": "Heat Source 1", "magnitude": 10}},
+    {
+        "tool": "edit_study_item",
+        "args": {"study": "Warm", "item": "Heat Source 1", "magnitude": 10},
+    },
     {"tool": "solve_study", "args": {"study": "Warm"}, "contains": ["temperatures go from"]},
     {"tool": "study_results", "args": {"study": "Warm"}, "check": _thermal},
     # -- Thermal Stress

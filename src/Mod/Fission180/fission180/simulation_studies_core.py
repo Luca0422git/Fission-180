@@ -346,7 +346,10 @@ def _tables(text):
     for line in (text or "").splitlines():
         letters = line.split()
         # ("     E I G E N V A L U E   O U T P U T": nearly every word one letter long)
-        if len(letters) > 4 and sum(len(w) == 1 and w.isalpha() for w in letters) > len(letters) - 2:
+        if (
+            len(letters) > 4
+            and sum(len(w) == 1 and w.isalpha() for w in letters) > len(letters) - 2
+        ):
             out.append((_spaced(line), []))
         elif out:
             out[-1][1].append(line)
@@ -577,7 +580,9 @@ MOVES_THROUGH = (
     "%s and %s have a %s contact, which opens and closes: a %s study needs parts whose stiffness "
     "stays the same. Make it Bonded or Sliding in the Contact Manager."
 )
-TIGHTENED_LEFT_OUT = "The tightening of %s is left out: a %s study counts the bolt's stiffness only."
+TIGHTENED_LEFT_OUT = (
+    "The tightening of %s is left out: a %s study counts the bolt's stiffness only."
+)
 
 
 NO_THERMAL_LOADS = (
@@ -657,9 +662,11 @@ def heat_sentences(done, unit="°C"):
                 % (
                     watts(heat["into"]),
                     ", ".join(
-                        r["label"]
-                        if len(through) == 1
-                        else "%s (%s)" % (r["label"], watts(-r["watts"]))
+                        (
+                            r["label"]
+                            if len(through) == 1
+                            else "%s (%s)" % (r["label"], watts(-r["watts"]))
+                        )
                         for r in through[:4]
                     ),
                 )
@@ -686,7 +693,11 @@ def heat_rows(heat):
             [
                 r["label"],
                 "0 W" if nothing else watts(abs(value)),
-                "nothing" if nothing else "goes into the model" if value > 0 else "leaves the model",
+                (
+                    "nothing"
+                    if nothing
+                    else "goes into the model" if value > 0 else "leaves the model"
+                ),
             ]
         )
     return out
@@ -810,8 +821,10 @@ def mode_rows(kind, rows):
     if kind == "buckling":
         out = [["Mode", "Load Factor", "Meaning"]]
         for r in rows:
-            meaning = "buckles under the loads" if r["factor"] < 1.0 else (
-                "carries %s times the loads" % fmt(r["factor"])
+            meaning = (
+                "buckles under the loads"
+                if r["factor"] < 1.0
+                else ("carries %s times the loads" % fmt(r["factor"]))
             )
             out.append([str(r["number"]), "%s x Load" % fmt(r["factor"]), meaning])
         return out
@@ -824,8 +837,10 @@ def mode_rows(kind, rows):
         else:
             text, period = hz_text(r["hz"]), "%s ms" % fmt(1000.0 / r["hz"])
         share = r.get("mass")
-        shares = ["%s %%" % fmt(100.0 * s, 3) if s >= 5e-4 else "0 %" for s in share] if share else (
-            ["-"] * 3
+        shares = (
+            ["%s %%" % fmt(100.0 * s, 3) if s >= 5e-4 else "0 %" for s in share]
+            if share
+            else (["-"] * 3)
         )
         out.append([str(r["number"]), text, period] + shares)
     return out

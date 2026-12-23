@@ -25,7 +25,8 @@ that has none (carbon fibre: it conducts differently along and across its layers
   {"tool": "new_design", "args": {"name": "WarmStrip"}},
   {"tool": "primitive", "args": {"kind": "box", "plane": "XY", "length": 100, "width": 20, "height": 4},
    "expect": {"contains": ["100"]}},
-  {"tool": "physical_material", "args": {"body": "Body1", "material": "aluminium_6061"}}
+  {"tool": "physical_material", "args": {"body": "Body1", "material": "aluminium_6061"}},
+  {"tool": "check_design", "args": {}, "expect": {"json": {"ok": true}}}
 ]
 ```
 

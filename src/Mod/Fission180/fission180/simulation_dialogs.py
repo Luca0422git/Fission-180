@@ -330,7 +330,9 @@ class NewStudyDialog(FocusBack, QtWidgets.QDialog):
 
     def _settings(self):
         try:
-            dialog = SettingsDialog(self, self.settings, design_units(self.doc)["length"], self.kind())
+            dialog = SettingsDialog(
+                self, self.settings, design_units(self.doc)["length"], self.kind()
+            )
             if dialog.exec_() == QtWidgets.QDialog.Accepted:
                 self.settings = dialog.values()
         except Exception as exc:
@@ -735,10 +737,24 @@ class SettingsForm(QtWidgets.QTabWidget):
         if kind == "modal":
             tip = "Only frequencies from the lowest to the highest are kept (0: no limit)"
             self.low = _spin(
-                "Fission180SimFrequencyMin", 0.0, 1e9, self.base["frequency_min"], 1, " Hz", 10.0, tip
+                "Fission180SimFrequencyMin",
+                0.0,
+                1e9,
+                self.base["frequency_min"],
+                1,
+                " Hz",
+                10.0,
+                tip,
             )
             self.high = _spin(
-                "Fission180SimFrequencyMax", 0.0, 1e9, self.base["frequency_max"], 1, " Hz", 10.0, tip
+                "Fission180SimFrequencyMax",
+                0.0,
+                1e9,
+                self.base["frequency_max"],
+                1,
+                " Hz",
+                10.0,
+                tip,
             )
             form.addRow("Lowest Frequency", self.low)
             form.addRow("Highest Frequency (0: any)", self.high)
