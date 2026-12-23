@@ -131,6 +131,20 @@ def volume(shape):
     return found
 
 
+NEARLY = 1e-6  # of a volume: two nearer to one another than this are told apart by FreeCAD's own numbers
+
+
+def grown(before, after):
+    """How much more volume `after` has than `before`. Two copies of one solid whose faces were trimmed anew differ
+    in volume() by some billionths, and "nothing was taken away" is a question of one: FreeCAD's own sums, which are
+    the same for both to the last digit, answer that (2026-12-23: a Shell of a mouse with every face taken away came
+    back as the whole mouse, and passed)."""
+    was, now = volume(before), volume(after)
+    if was != now and abs(now - was) <= NEARLY * abs(was):
+        return after.Volume - before.Volume
+    return now - was
+
+
 _COMMONS = []  # [(prints of the faces of both, volume)], newest last
 _KEEP_COMMONS = 16
 

@@ -116,9 +116,50 @@ def nearest(shape):
             check("the foot of a point", (a - p).Length <= (b - p).Length + 1e-6, (a - p).Length, (b - p).Length)
 
 
+def boxes(shape):
+    """The exact box with faces left out whose control points are inside it, against all faces measured."""
+    from fission180.ai import geometry_facts
+
+    box, whole = geometry_facts._exact_box(shape), App.BoundBox()
+    for part in shape.Faces + shape.Edges:
+        whole.add(part.optimalBoundingBox(False, False))
+    for side in ("XMin", "YMin", "ZMin", "XMax", "YMax", "ZMax"):
+        a, b = getattr(box, side), getattr(whole, side)
+        check("the exact box, " + side, abs(a - b) < 1e-6, a, b)
+
+
+def told_apart(name):
+    """A step that changes nothing is still told from one that does, and a Shell with every face taken away gives no
+    whole part back (its exact volume was four billionths off the part's, and that passed for a wall)."""
+    from fission180 import shape_checks, shelling
+
+    doc, step = parts.made(name)
+    call, boss = parts.after.call, parts.steps(step)[1][2]
+    for what, args in (
+        ("a cut beside the part", dict(x=900, y=0, offset=0, diameter=3, height=5, operation="cut")),
+        ("a rod inside it", dict(x=boss["x"], y=boss["y"], offset=boss["offset"] - 0.5, diameter=0.5, height=0.3, operation="join")),
+    ):  # fmt: skip
+        text, _bad = call("primitive", kind="cylinder", plane="XY", **args)
+        check("%s, %s: said to change nothing" % (name, what), "no solid changed" in text, text[:200])
+    solid = step.Shape.Solids[0]
+    rim = [e for f in solid.Faces if type(f.Surface).__name__ == "Plane" for e in f.Edges]
+    for shape in [solid] + [solid.makeFillet(r, rim).Solids[0] for r in (0.5, 1.0) if rim]:
+        twin = shape.cut(Part.makeBox(1, 1, 1, App.Vector(500, 0, 0))).Solids[0]
+        check("%s: nothing grown" % name, abs(shape_checks.grown(shape, twin)) <= 1e-9 * shape.Volume,
+              shape_checks.grown(shape, twin))  # fmt: skip
+        try:
+            shelling.trial(shape, ["Face%d" % (i + 1) for i in range(len(shape.Faces))], {"inside": 1.0})
+            check("%s: no Shell without a wall" % name, False)
+        except shelling.ShellError:
+            check("%s: no Shell without a wall" % name, True)
+    App.closeDocument(doc.Name)
+
+
 def main(names=("mouse", "grip")):
     for name in names:
+        told_apart(name)
         shape = steps(name)
         prints(shape)
         nearest(shape)
+        boxes(shape)
     print("kept done %d" % COUNT[0], flush=True)

@@ -10,7 +10,7 @@ left is measured by the kernel, so every answer is the one it gave before."""
 import numpy as np
 
 
-def _spans(surface):
+def spans(surface):
     """(n, 6) boxes, lowest and highest corner, that hold a spline surface together; None: not such a surface."""
     if type(surface).__name__ != "BSplineSurface" or surface.isUPeriodic() or surface.isVPeriodic():
         return None
@@ -37,7 +37,7 @@ class Near:
         self.faces, rows, first = [], [], []
         for face in faces:
             try:
-                boxes = _spans(face.Surface)
+                boxes = spans(face.Surface)
             except Exception:
                 boxes = None
             if boxes is None:

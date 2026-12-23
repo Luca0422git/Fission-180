@@ -285,7 +285,7 @@ def _unchanged(solid, result):
     """True when `result` is `solid` as it was (same faces, same volume): no wall made."""
     try:
         return len(result.Faces) == len(solid.Faces) and abs(
-            shape_checks.volume(result) - shape_checks.volume(solid)
+            shape_checks.grown(solid, result)
         ) <= 1e-9 * max(1.0, abs(shape_checks.volume(solid)))
     except Exception:
         return False
@@ -1569,7 +1569,7 @@ def _hollow(outer, inner):
         return outer.cut(inner)
     outer, inner = outer.Solids[0], inner.Solids[0]
     made = Part.Solid(Part.Compound(list(outer.Shells) + [s.reversed() for s in inner.Shells]))
-    if not 0 < shape_checks.volume(made) < shape_checks.volume(outer):
+    if shape_checks.volume(made) <= 0 or shape_checks.grown(outer, made) >= 0:
         return outer.cut(inner)
     made.mapSubElement([outer, inner])
     return made
@@ -1753,7 +1753,7 @@ def _skin_made(solid, faces, offset):
         if len(result.Solids) != 1 or not _sound(result, solid, offset):
             return None
         result = result.Solids[0]
-        if _unchanged(solid, result) or shape_checks.volume(solid) <= shape_checks.volume(result):
+        if _unchanged(solid, result) or shape_checks.grown(solid, result) >= 0:
             return None
         if misplaced(solid, kept, result, offset, False, faces) is not None:
             return None
@@ -2464,7 +2464,7 @@ def _check(solid, result, inside, outside, kept=None, removed=(), solid_box=None
         raise ShellError(too_thick(what, biggest))
     if not _valid(result):
         raise ShellError(too_thick(what, biggest))
-    if outside <= 0 and volume >= shape_checks.volume(solid) * (1.0 - 1e-9):
+    if outside <= 0 and shape_checks.grown(solid, result) >= -1e-9 * shape_checks.volume(solid):
         # OpenCASCADE gave the solid part back: the walls filled the whole inside.
         raise ShellError(too_thick("inside", inside))
     if kept is not None and thin_spot(solid, kept, removed, result, biggest) is not None:
