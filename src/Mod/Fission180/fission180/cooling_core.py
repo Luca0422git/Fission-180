@@ -672,7 +672,7 @@ def short_headline(done):
 
 LIMITS = (
     "Steady airflow and heat: the state after a long time. Parts that touch pass heat freely (no paste, no gaps); a board "
-    "is one even plate; every part radiates to the room only; air is a gas of nearly even weight, slow against sound. "
+    "is one even plate; a fan blows straight, without its swirl; the air is much slower than sound. "
     "Results are a guide, not a guarantee: measure a real case before you rely on it."
 )
 

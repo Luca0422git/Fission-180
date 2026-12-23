@@ -40,7 +40,7 @@ Not settled: said first, in red, and nothing is called fine.
 
 ## Left out, and said in the program
 
-Changes over time (warming up); water; parts radiating to each other (each radiates to the room only); heat paste and gaps
+Changes over time (warming up); water; heat paste and gaps
 between parts that touch (perfect contact); traces and vias one by one (the board is even); a fan's swirl; dust. Several
 load cases in one study (Clone Study does it).
 

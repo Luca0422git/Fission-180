@@ -187,7 +187,7 @@ def plates():
 @case
 def by_ai():
     """The fan's study once more with nothing but the AI tools, from an empty design to the answer."""
-    from fission180.ai import cooling_tools
+    from fission180.ai.catalog import cooling_tools
     from Fission180Tests.headless.ai_cam_sim_check import call, data
 
     expect("the tools offer the study", cooling_tools.READY)

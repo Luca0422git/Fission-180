@@ -18,7 +18,7 @@ class Cooling(unittest.TestCase):
         self.assertGreaterEqual(int(done.group(1)), least, output[-2000:])
 
     def test_around_the_solver(self):
-        self._check("cooling_setup_check", "setup", 7)
+        self._check("cooling_setup_check", "setup", 9)
 
 
 if __name__ == "__main__":

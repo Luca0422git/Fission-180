@@ -17,6 +17,7 @@ from Fission180Tests.headless import cooling_designs as designs
 from Fission180Tests.headless import cooling_stub
 
 CASES = []
+V = App.Vector
 
 
 def case(function):
@@ -248,6 +249,64 @@ def not_settled():
     job.wait(60)
     expect("cancelled", job.state == "cancelled", "%s %s" % (job.state, job.message))
     expect("nothing left behind", len(doc.Objects) == count, "%d, was %d" % (len(doc.Objects), count))
+
+
+@case
+def pictures():
+    """The air as it is drawn: a cut, arrows, lines, in a design that stands turned."""
+    import numpy as np
+
+    from fission180 import cooling_view
+
+    turn = App.Placement(V(7, 3, 0), App.Rotation(V(0, 0, 1), 30))
+    doc, parts = new(vents=True, fan=True, turn=turn)
+    study = study_of(doc, parts)
+    sim.add_item(study, "load", "fan", [(parts["case"], designs.round_hole(parts["case"]))])
+    done = sim.solve(study, timeout=300)["cooling"]
+    air = cooling_view.Air(cooling.air_result(study), done)
+    chip = [p for p in done["parts"] if p["label"] == "Chip"][0]
+    near("the hottest", air.hottest, chip["highest"], 3.0)
+    at = air.middle(1)
+    lo, hi = np.asarray(done["box"][0]), np.asarray(done["box"][1])
+    expect("the cut starts through the case", lo[1] < at < hi[1], str(at))
+    expect("not far beyond the case", bool((air.lo >= lo - 0.13 * (hi - lo).max()).all()), "%s %s" % (air.lo, lo))
+    picture, corners = air.cut(1, at, "speed", (0.0, air.fastest), 64, 32)
+    expect("the parts are left out of the cut", 0 < (picture[..., 3] == 0).mean() < 0.6, str((picture[..., 3] == 0).mean()))
+    expect("flat", np.ptp(corners[:, 1]) == 0.0)
+    segments, count = air.arrows(1, at)
+    expect("arrows of three strokes on both sides", count > 20 and len(segments) == 6 * count, "%d %d" % (count, len(segments)))
+    lines = air.lines()
+    expect("lines", len(lines) > 5, str(len(lines)))
+    for points, speed, warm in lines:
+        expect("a line's numbers", len(points) == len(speed) == len(warm) and np.isfinite(points).all())
+    fan = [o for o in done["openings"] if o["label"] == "Fan 1"][0]
+    middle = np.asarray(done["turn"]) @ np.array(turn.multVec(V(1, 40, 20)))
+    near("the fan where it is", float(np.abs(np.asarray(fan["middle"]) - middle).max()), 0.0, 1.5)
+
+
+@case
+def with_ai():
+    """The whole study with the AI tools alone (the quick stand-in solves it)."""
+    from Fission180Tests.headless.ai_cam_sim_check import call, data
+
+    designs.by_ai(call)
+    told = data(call("precheck_study"))
+    expect("ready", told["verdict"] == "ready", str(told["messages"]))
+    call("study_settings", {"airflow": {"room": 30}})
+    call("study_settings", {"mesh_size": 5}, fails=True)
+    call("add_load", {"kind": "part_heat", "on": [{"body": "Chip"}], "magnitude": 3}, fails=True)
+    call("solve_study")
+    found = data(call("study_results"))
+    rows = {p["body"]: p for p in found["cooling"]["parts"]}
+    expect("settled, the chip judged", found["settled"] and rows["Chip"]["limit_c"] == 85, str(rows))
+    expect("the fan's airflow", found["cooling"]["fans"][0]["m3h"] == 3, str(found["cooling"]["fans"]))
+    probe = data(call("study_probe", {"points": [[50, 30, 30], [50, 30, 12.6]]}))["points"]
+    expect("the air at a point", probe[0].get("in_air") and probe[0]["air"]["speed_m_s"] > 0, str(probe[0]))
+    expect("a part at a point", probe[1]["inside"] and probe[1]["values"]["temperature"] > 30, str(probe[1]))
+    call("edit_study_item", {"item": "Fan 1", "options": {"flow": 6}})
+    expect("out of date then", data(call("study_results"))["out_of_date"])
+    setup = data(call("study_setup"))
+    expect("the setup is this type's", setup["airflow"]["room"] == 30 and "free_motions" not in setup, str(setup))
 
 
 @case

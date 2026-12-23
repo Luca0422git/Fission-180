@@ -410,15 +410,15 @@ BRIEF = {
     "sheet.",
     "export_drawing": "Export a drawing: pdf, dxf, dwg or csv (a table).",
     # -- simulate -----------------------------------------------------------------------------
-    "create_study": "Make a study: static_stress, modal (frequencies), buckling, thermal or "
-    "thermal_stress; then add_constraint (where it is held), add_load, solve_study, study_results. "
+    "create_study": "Make a study: static_stress, modal (frequencies), buckling, thermal, "
+    "thermal_stress, electronics_cooling (chips, fans, the air in a case); then add_constraint (where it is held), add_load, solve_study, study_results. "
     "A lattice counts as a softer solid: pick faces of the solid it came from.",
     "add_constraint": "Hold part of the model in a study: fixed, pin (round faces), "
     "frictionless, displacement, remote. The part must not be free to move or spin.",
     "add_load": "Push on part of the model: force (N), pressure (MPa), moment (N mm), bearing "
     "(N, round faces), remote_force (N at point), remote_moment, hydrostatic. Several picks "
     "share a force unless per_entity. Heat: applied_temperature, heat_source (W), convection, "
-    "radiation, internal_heat.",
+    "radiation, internal_heat. Cooling: part_heat (a chip), fan, vent, circuit_board.",
     "local_mesh_control": "Finer mesh on picked faces, edges or bodies of a study.",
     "set_study_material": "Choose a body's material in one study only: steel, stainless, "
     "aluminium_6061, abs, pla, petg... or same_as_model; or as 3D-printed (infill, walls).",
@@ -817,6 +817,33 @@ ARGS = {
     "scene_settings.camera": "",
     "scene_settings.aspect": "view: as the 3D view",
     "study_settings.element_order": "",
+    "study_settings.airflow": "electronics_cooling: {room °C, natural, down, stands: table | free, radiation, "
+    "altitude m, grid: fast | normal | fine}",
+    "study_settings.size": "mm: [x, y, z], [diameter, height], [diameter]",
+    "study_settings.thin_walls": "finer elements in thin walls",
+    "show_study_results.air": "electronics_cooling: {cut: speed | temperature, axis: x | y | z, at mm, arrows, lines}",
+    "show_study_results.iso_surface": "its value; true: half way; null: none",
+    "show_study_results.legend_range": "[min, max]; null: its own",
+    "show_study_results.slice": "a plane; null: none",
+    "show_study_results.compare": "studies shown beside it",
+    "show_study_results.loads": "",
+    "show_study_results.result": "",
+    "add_load.point": "where a remote force acts; on a fluid's surface; the middle of limit",
+    "add_load.direction": "of a force or moment",
+    "add_load.options": "of mass, heat and cooling loads: get_help add_load",
+    "study_probe.on": "to read the results over",
+    "study_probe.points": "",
+    "study_probe.results": "",
+    "study_settings.replace_with_primitives": "",
+    "study_settings.bodies": "",
+    "study_settings.axis": "of a cylinder (auto: the best fit)",
+    "show_study_results.deformation": "",
+    "show_study_results.animate": "",
+    "show_study_results.mesh": "",
+    "show_study_results.min_max": "",
+    "add_load.per_entity": "every pick gets the whole force",
+    "add_load.kind": "",
+    "add_load.flip": "",
     "study_settings.simplify": "SIMPLIFY: what this study leaves out",
     "study_settings.remove_rigid_body_modes": "",
     "study_settings.contact_type": "of touching bodies",

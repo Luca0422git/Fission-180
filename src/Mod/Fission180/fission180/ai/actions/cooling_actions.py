@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """What the simulate tools do for an Electronics Cooling study (simulate_actions.py calls these; what
-the tools say of it is ai/cooling_tools.py): its airflow settings, its results as numbers, the air at
+the tools say of it is ai/catalog/cooling_tools.py): its airflow settings, its results as numbers, the air at
 a point, the air drawn in the window."""
 
 from ... import cooling_core

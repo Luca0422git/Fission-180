@@ -135,5 +135,66 @@ class StudyType(unittest.TestCase):
         self.assertEqual(rules.LIMITS_OF[self.KIND], cool.LIMITS)
 
 
+class Window(unittest.TestCase):
+    """What the Cooling Results window and the AI tools say."""
+
+    DONE = {
+        "converged": True,
+        "words": "Settled.",
+        "parts": [
+            {"label": "Chip", "highest": 90.0, "limit": 85.0, "state": "over", "power": 3.0, "unsure": 2.0},
+            {"label": "Lid", "highest": 40.0, "limit": None, "state": "none", "power": 0.0, "unsure": 2.0},
+        ],
+        "fans": [{"label": "Fan 1", "flow": 5.0 / 3600.0, "pressure": 4.0, "speed": 1.0, "temperature": 31.0}],
+        "vents": [
+            {"label": "Low", "flow_in": 4.0 / 3600.0, "flow_out": 0.0, "temperature": None, "pressure": 0.1, "heat": 0.0},
+            {"label": "Both", "flow_in": 1.0 / 3600.0, "flow_out": 2.0 / 3600.0, "temperature": 35.0, "pressure": 0.1, "heat": 0.0},
+        ],
+        "balance": {"made": 3.0, "by_air": 2.0, "by_radiation": 1.0, "missing": 0.0},
+    }
+
+    def test_the_tables(self):
+        rows = cool.table_rows(self.DONE)
+        self.assertEqual(rows["parts"][0], ("over", ("Chip", "90 °C", "85 °C", "3 W", "Too hot")))
+        self.assertEqual(rows["parts"][1], ("none", ("Lid", "40 °C", "-", "-", "")))
+        self.assertEqual(rows["openings"][0], ("Fan 1", "5 m³/h", "4 Pa", "31 °C"))
+        self.assertEqual(rows["openings"][1][1:], ("4 m³/h in", "0.1 Pa", "-"))
+        self.assertEqual(rows["openings"][2][1], "1 m³/h in + 2 m³/h out")
+        self.assertEqual(rows["openings"][2][3], "35 °C")
+
+    def test_nothing_is_said_twice(self):
+        said = " ".join(cool.middle_words(self.DONE))
+        self.assertNotIn("Fan 1 moves", said)
+        self.assertNotIn("too hot", said)
+        self.assertIn("moving air takes", said)
+        self.assertEqual(cool.sure_words(self.DONE), ["Settled.", cool.LIMITS_SHORT])
+
+    def test_every_kind_has_its_words(self):
+        for kind in cool.KINDS:
+            self.assertIn(("load", kind), cool.ICONS)
+            self.assertTrue(cool.NOTES[kind])
+            self.assertTrue(set(row[0] for row in cool.VALUES[kind]) <= set(cool.KINDS[kind]["options"]))
+
+
+class Tools(unittest.TestCase):
+    """What an AI is told is what the study takes."""
+
+    def test_the_words_name_every_kind_and_option(self):
+        from fission180.ai.catalog import cooling_tools as tools
+
+        for kind, info in cool.KINDS.items():
+            self.assertIn(kind, tools._LOAD)
+            for option in info["options"]:
+                if option != "flip":
+                    self.assertIn(option.split("_")[0], tools._LOAD, "%s: %s" % (kind, option))
+        self.assertEqual({k: set(v) for k, v in tools.OPTIONS.items()}, {k: set(v["options"]) for k, v in cool.KINDS.items()})
+        self.assertEqual(tools.KIND, cool.KIND)
+        self.assertEqual((tools.GRIDS, tools.STANDS), (tuple(r[0] for r in cool.GRIDS), tuple(r[0] for r in cool.STANDS)))
+        self.assertEqual(set(tools.AIRFLOW_KEYS), set(cool.AIR))
+        out = []
+        tools.problems({"kind": "fan", "magnitude": 3}, out)
+        self.assertIn("free_flow", out[0])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -10,7 +10,7 @@ fission180/ai/actions/simulate_actions.py, on the same engine as the workspace
 from . import kit
 from .kit import array, boolean, enum, free_object, number, positive, schema, step_ids, string
 from .registry import define, example
-from .. import cooling_tools  # (Electronics Cooling: its study type, loads and settings)
+from . import cooling_tools  # (Electronics Cooling: its study type, loads and settings)
 
 CONNECTORS = ("rigid_connector", "bolt_connector")
 CONSTRAINT_KINDS = ("fixed", "pin", "frictionless", "displacement", "remote") + CONNECTORS
@@ -1006,8 +1006,8 @@ define(
     "its components; mode for a modal or buckling study, temperature, heat_flux and gradient for "
     "a thermal one). Over time, each point answers its temperature at every moment too (over_time), and "
     "with reaches when it gets to a temperature. Use it to check a spot the extremes of study_results do not name "
-    "(the stress away from a fixed hole's edge, the deflection at a tip). Under 1 s on a "
-    "mesh of 100,000 nodes. Changes nothing. " + cooling_tools.PROBE + STUDY_HELP,
+    "(the stress away from a fixed hole's edge, the deflection at a tip). "
+    "Changes nothing. " + cooling_tools.PROBE + STUDY_HELP,
     schema(
         {
             "study": _study(),
@@ -1193,6 +1193,7 @@ define(
 
 
 def _extra_show(args, problems):
+    cooling_tools.check_air(args, problems)
     if args.get("finish") and len(set(args) - {"finish"}):
         problems.append("finish takes nothing else (it ends the results display)")
     if "compare" in args and len(set(args) - {"compare", "study"}):

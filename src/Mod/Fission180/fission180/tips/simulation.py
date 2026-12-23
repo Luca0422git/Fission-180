@@ -116,11 +116,12 @@ TIPS = {
         "picture": "sim_thermal_loads.png",
     },
     "Fission180_SimCooling": {
+        "picture": "sim_cooling.png",
         "summary": "Tell an Electronics Cooling study what makes heat and what moves air.",
         "what": (
-            "For an Electronics Cooling study. Heat Source: a chip, coil or battery, its watts and the highest "
-            "temperature it may have. Fan and Vent: click the hole they are in. Circuit Board: its copper spreads "
-            "the heat. Temperature Limit and Surface are for special cases. The air itself is found from the design."
+            "Chips, coils and batteries with the watts they make and the highest temperature they may have, fans and "
+            "vents by a click in their hole, and the circuit board, whose copper spreads the heat. "
+            "The air itself is found from the design: nothing to draw."
         ),
         "steps": [
             "Click Cooling. Type is Heat Source: click the chips and type their watts.",
@@ -134,6 +135,7 @@ TIPS = {
         ],
     },
     "Fission180_SimAirflow": {
+        "picture": "sim_airflow.png",
         "summary": "The room around the case, which way is down, and how fine the airflow is worked out.",
         "what": (
             "The room temperature, natural airflow (warm air rises), which way is down, whether the case stands on a "
@@ -147,6 +149,7 @@ TIPS = {
         "tips": ["Use the Fast grid while you try things and Normal or Fine for the answer."],
     },
     "Fission180_SimResultsCooling": {
+        "picture": "simr_cooling.png",
         "summary": "Is every part cool enough, and where does the air go?",
         "what": (
             "Every part's hottest place against what it may have, what each fan and vent moves, how sure the numbers "
