@@ -385,6 +385,23 @@ def test_ranges_and_safe_cells():
         "-5", "+3V3", "-12 V", "'=1+1", "'@x", "'+SUM(A1)", "", "'-1+cmd|'/C'!A0"]  # fmt: skip
 
 
+def test_a_check_that_was_stopped_is_told():
+    design = board()
+    part(design, "R1", 5, 5, [pad(net="A")])
+    _made, report = fab.make_all(design, cancel=lambda: True)
+    assert report.check_stopped and any("stopped before its end" in one for one in report.notes)
+    assert not fab.make_all(design)[1].check_stopped
+
+
+def test_the_smallest_gap_is_far_or_near():
+    for x, gap in ((7.1, 0.1), (9, 2)):
+        design = board()
+        part(design, "R1", 5, 5, [pad(net="A")])
+        part(design, "R2", x, 5, [pad(net="B")])
+        found = fab.smallest_gap(design)
+        assert found[0] == round(gap * MM) and abs(found[2][0] - (6 + gap / 2) * MM) < 2
+
+
 def test_a_field_dnp_counts_as_not_fitted():
     design = board()
     for name, field in (("R1", "DNP"), ("R2", "0"), ("R3", "")):
