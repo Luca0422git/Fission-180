@@ -188,6 +188,18 @@ def test_a_locked_drawing_names_its_points_first():
     assert pcb.read(pcb.write(board)).graphics[0].locked
 
 
+def test_what_kicad_9_does_not_know_is_told():
+    """KiCad 9 refuses a whole file for one word it does not know."""
+    board = model.Board(layers=model.default_layers(2))
+    box = model.Graphic("textbox", [(0, 0), (nm(9), nm(2))], text="x", layer="F.SilkS", knockout=True, uid="b")
+    hidden = model.Graphic("text", [(0, 0)], text="y", layer="F.SilkS", hidden=True, uid="h")
+    board.graphics = [box, hidden]
+    text, notes = pcb.save(board)
+    assert "knockout" not in text and '"y"' not in text and len(notes) == 2
+    board.source = {"version": 20260206}
+    assert pcb.read(pcb.write(board)).graphics[0].knockout
+
+
 def test_pieces_stored_on_the_board_move_with_the_footprint():
     text = FOOTPRINT[:-1] + '(dimension (type aligned) (layer "F.Fab") (uuid "dd") (pts (xy 10 20) (xy 10 18)) (height 1)' \
         ' (gr_text "2" (at 11 19 90) (layer "F.Fab"))))'

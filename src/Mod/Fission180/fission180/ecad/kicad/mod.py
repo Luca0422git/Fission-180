@@ -1424,8 +1424,10 @@ def graphic_node(wr, one, prefix="gr_", primitive=False):
     if one.kind == "textbox":
         node += _layer_uid(wr, one)
         node += [style_node(wr, one.style), ["border", "yes" if one.border else "no"], _stroke(one)]
-        if wr.version >= 20250501 or one.knockout:
+        if wr.version >= 20250501:
             node.append(["knockout", "yes" if one.knockout else "no"])
+        elif one.knockout:
+            wr.note("KiCad 9 has no text boxes with cut-out letters: they were written as plain text boxes.")
         node += _shape_node(wr, one, one.text, turned)
         return put(wr, node, extra)
     if one.kind == "text":
