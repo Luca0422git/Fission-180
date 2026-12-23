@@ -3,7 +3,7 @@
 The work is in fission180/ai/actions/configuration_actions.py, on the same code as the window
 (fission180/configurations.py). Pure Python."""
 
-from .kit import array, enum, free_object, integer, obj, schema, string
+from .kit import array, boolean, enum, free_object, integer, obj, schema, string
 from .registry import define, example
 
 ACTIONS = (
@@ -250,5 +250,57 @@ define(
         example(
             {"folder": "~/prints", "configurations": ["Long"], "format": "3MF"}, "one of them"
         ),
+    ],
+)
+
+
+define(
+    "export_configuration_table",
+    "Export the configuration table",
+    "parameters",
+    "SOLID > CONFIGURE > Configuration Table > Spreadsheet > Export to a Spreadsheet",
+    "Write the configuration table to a spreadsheet (.xlsx, or .csv): a line per configuration, a "
+    "column per aspect, theme tables spelled out, the unit of a size in its heading (length (mm)), "
+    "formulas and sizes in another unit as text, the ID of each line last. A person changes it in "
+    "Excel, LibreOffice or Google Sheets and import_configuration_table reads it back. The design's "
+    "parts themselves: export_configurations.",
+    schema({"path": string("the file (a full path ending in .xlsx or .csv)")}, ["path"]),
+    changes=False,
+    writes_files=True,
+    confirm_overwrite=True,
+    needs=("design",),
+    title_fn=lambda a: "AI: Export Configuration Table",
+    examples=[example({"path": "~/brackets.xlsx"}, "the table as a spreadsheet")],
+)
+
+define(
+    "import_configuration_table",
+    "Import the configuration table",
+    "parameters",
+    "SOLID > CONFIGURE > Configuration Table > Spreadsheet > Import from a Spreadsheet",
+    "Read a spreadsheet (.xlsx, .csv) back into the configuration table: a column headed "
+    "Configuration names the lines, the other headings are the table's columns as "
+    "export_configuration_table writes them. preview: true only answers what would change, what is "
+    "new, what is renamed and what cannot be read (line, column, reason). Else the readable part is "
+    "taken over, in one undo step, and what could not be read stays as it was and is told under "
+    "not_read. Configurations and columns that are not in the file stay, unless delete_missing. A "
+    "line with a new name is a new configuration; an empty cell in it takes the active "
+    "configuration's value.",
+    schema(
+        {
+            "path": string("the file (a full path)"),
+            "preview": boolean("tell what would change, change nothing", default=False),
+            "delete_missing": boolean(
+                "delete the configurations the file has no line for (never the original one)",
+                default=False,
+            ),
+        },
+        ["path"],
+    ),
+    needs=("design",),
+    title_fn=lambda a: "AI: Import Configuration Table",
+    examples=[
+        example({"path": "~/brackets.xlsx", "preview": True}, "what the file would change"),
+        example({"path": "~/brackets.xlsx"}, "take it over"),
     ],
 )

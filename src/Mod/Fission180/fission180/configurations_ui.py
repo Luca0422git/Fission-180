@@ -15,7 +15,7 @@ import FreeCADGui as Gui
 from . import appearance, commands, components, doc_epoch, layout_items, material
 from . import configurations as conf
 from . import configurations_core as core
-from . import parameters_complete, ui_icon, ui_icon_path, warn
+from . import configurations_sheet_ui, parameters_complete, ui_icon, ui_icon_path, warn
 from .compat import QtCore, QtWidgets
 from .parameters_ui import ERROR_STYLE
 from .number_box import WholeBox
@@ -433,7 +433,7 @@ class ConfigurationTable(QtWidgets.QDialog):
         self.setWindowTitle("Configuration Table")
         self.setWindowIcon(ui_icon("configuration_table"))
         self.setAttribute(QtCore.Qt.WA_DeleteOnClose)
-        self.resize(760, 380)
+        self.resize(900, 420)
         self._shown = None
         self._gate = doc_epoch.Gate()
         self._choices = {}
@@ -464,6 +464,13 @@ class ConfigurationTable(QtWidgets.QDialog):
             "then picks one of its rows",
             self.make_theme,
         )
+        self.sheet_button = self._button(
+            head,
+            "Spreadsheet",
+            "Write this table to a spreadsheet (XLSX, CSV), change it there and read it back",
+            lambda: None,
+        )
+        self.sheet_button.setMenu(configurations_sheet_ui.menu(self))
         head.addStretch(1)
         self.export_button = self._button(
             head,
@@ -482,6 +489,11 @@ class ConfigurationTable(QtWidgets.QDialog):
         self.message.setWordWrap(True)
         self.message.setStyleSheet(ERROR_STYLE)
         layout.addWidget(self.message)
+        self.note = QtWidgets.QLabel("")
+        self.note.setObjectName("Fission180ConfigurationNote")
+        self.note.setWordWrap(True)
+        self.note.setVisible(False)
+        layout.addWidget(self.note)
         buttons = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.Close)
         for button in buttons.buttons():
             button.setAutoDefault(False)  # Enter in a cell ends the cell, not the window
@@ -584,6 +596,12 @@ class ConfigurationTable(QtWidgets.QDialog):
     # -- doing ---------------------------------------------------------------------------------
     def say(self, text):
         self.message.setText(("⚠ " + text) if text else "")
+        self.tell("")
+
+    def tell(self, text):
+        """What was done, when the table itself does not show it."""
+        self.note.setText(text)
+        self.note.setVisible(bool(text))
 
     def run(self, change):
         """One change of the table; why not, in red. Returns what it returned."""

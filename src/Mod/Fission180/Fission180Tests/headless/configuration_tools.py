@@ -102,7 +102,18 @@ SESSION = [
         "args": {"folder": "{tmp}/variants"},
         "check": _two_files,
     },
-]
+    {"tool": "export_configuration_table", "args": {"path": "{tmp}/variants.xlsx"},
+     "contains": ['"configurations": 2', '"columns": 1']},
+    {"tool": "export_configuration_table", "args": {"path": "{tmp}/variants.txt"},
+     "expect": "error", "contains": [".xlsx or .csv"]},
+    _edit("set", configuration="Thick", values={"d1": 20}),
+    {"tool": "import_configuration_table", "args": {"path": "{tmp}/variants.xlsx", "preview": True},
+     "contains": ['"done": false', '"old": "20 mm"', '"new": "15 mm"']},
+    {"tool": "import_configuration_table", "args": {"path": "{tmp}/variants.xlsx"},
+     "contains": ["1 value changes in 1 configuration", "36000 mm3"]},
+    {"tool": "import_configuration_table", "args": {"path": "{tmp}/variants.xlsx"},
+     "contains": ["Nothing changes"]},
+]  # fmt: skip
 
 
 def main():

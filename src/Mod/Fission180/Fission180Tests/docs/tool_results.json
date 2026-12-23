@@ -13393,6 +13393,164 @@
    "is_error": false
   }
  },
+ "export_configuration_table#1": {
+  "setup": "configured",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "geometry": [
+      {
+       "rect": [
+        0,
+        0,
+        60,
+        40
+       ],
+       "name": "base"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch1",
+     "distance": 10
+    }
+   },
+   {
+    "tool": "edit_configurations",
+    "args": {
+     "action": "create"
+    }
+   },
+   {
+    "tool": "edit_configurations",
+    "args": {
+     "action": "add_columns",
+     "columns": [
+      {
+       "kind": "size",
+       "target": "Extrude1",
+       "size": "Distance"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "edit_configurations",
+    "args": {
+     "action": "add",
+     "name": "Thick"
+    }
+   }
+  ],
+  "args": {
+   "path": "{tmp}/plates.xlsx"
+  },
+  "note": "the table as a spreadsheet",
+  "answer": {
+   "text": "{\"path\":\"/home/me/fission180/plates.xlsx\",\"configurations\":2,\"columns\":1,\"bytes\":2336}",
+   "is_error": false
+  }
+ },
+ "import_configuration_table#1": {
+  "setup": "table_in_a_file",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "geometry": [
+      {
+       "rect": [
+        0,
+        0,
+        60,
+        40
+       ],
+       "name": "base"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch1",
+     "distance": 10
+    }
+   },
+   {
+    "tool": "edit_configurations",
+    "args": {
+     "action": "create"
+    }
+   },
+   {
+    "tool": "edit_configurations",
+    "args": {
+     "action": "add_columns",
+     "columns": [
+      {
+       "kind": "size",
+       "target": "Extrude1",
+       "size": "Distance"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "edit_configurations",
+    "args": {
+     "action": "add",
+     "name": "Thick",
+     "values": {
+      "d1": 15
+     }
+    }
+   },
+   {
+    "tool": "export_configuration_table",
+    "args": {
+     "path": "{tmp}/plates.csv"
+    }
+   },
+   {
+    "tool": "edit_configurations",
+    "args": {
+     "action": "set",
+     "configuration": "Thick",
+     "values": {
+      "d1": 20
+     }
+    }
+   }
+  ],
+  "args": {
+   "path": "{tmp}/plates.csv",
+   "preview": true
+  },
+  "note": "what a file would change; nothing is done yet",
+  "answer": {
+   "text": "{\"summary\":\"1 value changes in 1 configuration.\",\"changes\":[{\"configuration\":\"Thick\",\"column\":\"d1 (Extrude 1 Distance)\",\"old\":\"20 mm\",\"new\":\"15 mm\"}],\"done\":false}",
+   "is_error": false
+  }
+ },
  "edit_drawing_view#1": {
   "setup": "drawing",
   "setup_calls": [

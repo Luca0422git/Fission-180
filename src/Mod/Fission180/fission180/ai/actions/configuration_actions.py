@@ -6,7 +6,7 @@ fission180/ai/catalog/configuration_tools.py), with the same code as the Configu
 import contextlib
 import os
 
-from ..executor import UserError, _broken, json_result
+from ..executor import UserError, _broken, bridge_core, json_result
 from . import action
 
 
@@ -401,3 +401,57 @@ def export_configurations(ctx, args):
             "not_done": [{"configuration": n, "reason": why} for n, why in done["failed"]],
         }
     )
+
+
+@action("export_configuration_table")
+def export_configuration_table(ctx, args):
+    from ... import configurations_sheet as cs
+    from .document_actions import _check_overwrite
+
+    doc = ctx.need_doc()
+    path = ctx.full_path(args["path"])
+    if not path.lower().endswith((".xlsx", ".csv")):
+        raise UserError("The path must end in .xlsx or .csv.")
+    _check_overwrite(ctx, path)
+    try:
+        done = cs.export_table(doc, path)
+    except ValueError as exc:
+        raise UserError(str(exc))
+    done["bytes"] = os.path.getsize(path)
+    return json_result(done)
+
+
+def _planned(made, delete_missing):
+    """What reading a sheet does, as an AI reads it."""
+    from ... import configurations_sheet as cs
+
+    data = {
+        "summary": cs.words(made, delete_missing),
+        "changes": [{k: c[k] for k in ("configuration", "column", "old", "new")} for c in made.changes],
+        "new": [{"configuration": n["name"], "values": n["words"]} for n in made.new],
+        "renamed": [{"old": r["old"], "new": r["new"]} for r in made.renamed],
+        "not_in_the_file": [m["name"] for m in made.missing],
+        "not_read": made.unread,
+    }
+    return {k: v for k, v in data.items() if v}
+
+
+@action("import_configuration_table")
+def import_configuration_table(ctx, args):
+    from ... import configurations_sheet as cs, timeline_ops
+
+    doc = ctx.need_doc()
+    delete = bool(args.get("delete_missing"))
+    before = _broken(doc)
+    try:
+        made = cs.plan(doc, cs.read_file(ctx.full_path(args["path"])))
+        told = _planned(made, delete)
+        if args.get("preview"):
+            return json_result(dict(told, done=False))
+        if made.anything(delete):
+            with timeline_ops.undo_title(ctx.title):
+                cs.apply(doc, made, delete)
+    except ValueError as exc:
+        raise UserError(str(exc))
+    ctx.host.after_change(doc)
+    return ctx.done(bridge_core.compact_json(told) + "\n", doc, before)

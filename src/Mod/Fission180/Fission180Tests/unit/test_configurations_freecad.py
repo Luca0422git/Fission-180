@@ -61,5 +61,10 @@ class ConfigurationsLater(_Check, unittest.TestCase):
     module, words, least = "configurations_later_check", "configurations later", 40
 
 
+@unittest.skipUnless(_command(), "FreeCAD not given (FISSION180_FC_CMD)")
+class ConfigurationsSheet(_Check, unittest.TestCase):
+    module, words, least = "configurations_sheet_check", "configurations sheet", 100
+
+
 if __name__ == "__main__":
     unittest.main()

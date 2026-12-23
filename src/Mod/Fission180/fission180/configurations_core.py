@@ -199,6 +199,14 @@ def add_rows(table, count=1):
     return made
 
 
+def append_row(table, name, cells):
+    """A configuration `name` more at the bottom, with a copy of `cells`. Returns its id."""
+    name = check_name(table["rows"], name)
+    item = {"id": _id(table, "r"), "name": name, "cells": dict(cells)}
+    table["rows"].append(item)
+    return item["id"]
+
+
 def copy_rows(table, row_ids):
     made = []
     for row_id in row_ids:
@@ -541,6 +549,25 @@ def give(table, row_id, values):
         else:
             item["cells"][head] = _theme_row_with(table, holder, wanted)["id"]
     return True
+
+
+def give_many(table, wanted):
+    """give() for several rows, {row id: {column id: value}}. A theme all of whose configurations
+    get the same new values is changed itself, instead of a new one made beside it."""
+    wanted = {row_id: dict(values) for row_id, values in wanted.items()}
+    for holder in table["themes"]:
+        head = theme_column(table, holder["id"])["id"]
+        ids = [c["id"] for c in holder["columns"]]
+        for theme_row in holder["rows"]:
+            users = [r["id"] for r in table["rows"] if r["cells"].get(head) == theme_row["id"]]
+            cells = [
+                {i: wanted.get(u, {}).get(i, theme_row["cells"].get(i)) for i in ids} for u in users
+            ]
+            if not cells or cells[0] == theme_row["cells"] or any(c != cells[0] for c in cells):
+                continue
+            theme_row["cells"] = dict(cells[0])
+    for row_id, values in wanted.items():
+        give(table, row_id, values)
 
 
 # -- the design changed under the table --------------------------------------------------------

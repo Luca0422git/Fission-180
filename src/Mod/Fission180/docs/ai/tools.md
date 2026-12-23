@@ -2,7 +2,7 @@
 
 <!-- Generated from the tool catalogue (src/Mod/Fission180/fission180/ai/catalog) by tools/fission180/make_ai_docs.py: do not edit by hand. The unit test test_ai_docs_contract.py fails when this file and the catalogue differ. -->
 
-Fission 180 offers 243 tools to AI apps (through MCP, the built-in chat panel and the command line), listed here in the order tools/list gives them. All lengths are in millimetres (mm) and all angles in degrees. A length may also be given as a text with its unit, as a person types it ("1 1/2 in", "3/4 in", "38 mm"); a text without a unit is in the design's units (get_design: design_units). Every tool that changes the design is one undo step named "AI: ..."; errors come back as plain sentences. Each tool has a reference page (reference/<tool>.md: every argument, the answer, the errors and a complete example with its real answer); the resource fission180://tools has every schema as JSON.
+Fission 180 offers 245 tools to AI apps (through MCP, the built-in chat panel and the command line), listed here in the order tools/list gives them. All lengths are in millimetres (mm) and all angles in degrees. A length may also be given as a text with its unit, as a person types it ("1 1/2 in", "3/4 in", "38 mm"); a text without a unit is in the design's units (get_design: design_units). Every tool that changes the design is one undo step named "AI: ..."; errors come back as plain sentences. Each tool has a reference page (reference/<tool>.md: every argument, the answer, the errors and a complete example with its real answer); the resource fission180://tools has every schema as JSON.
 
 ## All tools
 
@@ -250,6 +250,8 @@ Fission 180 offers 243 tools to AI apps (through MCP, the built-in chat panel an
 | [`edit_configurations`](fission180://docs/reference/edit_configurations.md) | Edit configurations | Parameters | SOLID > CONFIGURE > Create Configured Design, Configuration Table; browser > Switch Configuration | changes the design (one undo step) | an open design |
 | [`edit_theme_tables`](fission180://docs/reference/edit_theme_tables.md) | Edit theme tables | Parameters | SOLID > CONFIGURE > Configuration Table > right-click > Create Theme Table, Move to | changes the design (one undo step) | an open design |
 | [`export_configurations`](fission180://docs/reference/export_configurations.md) | Export configurations | Import and export | SOLID > CONFIGURE > Export Configurations | writes files | an open design |
+| [`export_configuration_table`](fission180://docs/reference/export_configuration_table.md) | Export the configuration table | Parameters | SOLID > CONFIGURE > Configuration Table > Spreadsheet > Export to a Spreadsheet | writes files | an open design |
+| [`import_configuration_table`](fission180://docs/reference/import_configuration_table.md) | Import the configuration table | Parameters | SOLID > CONFIGURE > Configuration Table > Spreadsheet > Import from a Spreadsheet | changes the design (one undo step) | an open design |
 | [`run_steps`](fission180://docs/reference/run_steps.md) | Run several steps | Timeline (history) | Several commands in a row, as one Undo step | changes the design (one undo step) | nothing |
 
 ## Help
@@ -465,6 +467,8 @@ Fission 180 offers 243 tools to AI apps (through MCP, the built-in chat panel an
 - [`list_configurations`](fission180://docs/reference/list_configurations.md): The variants (configurations) of the design: each one's name, whether it is the active one (the one the design shows now) and its values by column; the columns with their id, kind and name; the theme tables (columns that change together) with their themes, each one's values and the configurations that use it; and the components here that show a configuration of another design.
 - [`edit_configurations`](fission180://docs/reference/edit_configurations.md): Make and change the variants of one design, kept in a table (Fusion's Configurations).
 - [`edit_theme_tables`](fission180://docs/reference/edit_theme_tables.md): A theme table holds columns of the configuration table that change together (a finish: colour and roughness; a size class: width, height and screw): its rows are themes, and each configuration names the theme it uses instead of every value.
+- [`export_configuration_table`](fission180://docs/reference/export_configuration_table.md): Write the configuration table to a spreadsheet (.xlsx, or .csv): a line per configuration, a column per aspect, theme tables spelled out, the unit of a size in its heading (length (mm)), formulas and sizes in another unit as text, the ID of each line last.
+- [`import_configuration_table`](fission180://docs/reference/import_configuration_table.md): Read a spreadsheet (.xlsx, .csv) back into the configuration table: a column headed Configuration names the lines, the other headings are the table's columns as export_configuration_table writes them.
 
 ## Import and export
 

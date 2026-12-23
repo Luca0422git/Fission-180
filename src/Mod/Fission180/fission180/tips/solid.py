@@ -896,6 +896,8 @@ TIPS = {
         ],
         "tips": [
             "Create Configured Design makes the table first.",
+            "Spreadsheet writes the table for Excel or LibreOffice and reads it back; what will "
+            "change is listed first.",
         ],
         "picture": "solid_configuration_table.png",
     },

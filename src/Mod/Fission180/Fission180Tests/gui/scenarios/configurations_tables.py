@@ -1,0 +1,145 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""The Configuration Table's bigger tools (track D2, docs/fission180/dev/tracks/track-d2...), real clicks.
+
+The part: a 40 x 20 x 10 block, width a parameter; configurations Short (active, 8000 mm3) and Long
+(60 wide, 12000 mm3).
+
+A  Spreadsheet > Export, the file changed (Short 50 wide, a third line Huge 100 wide, a cell nobody can
+   read), Spreadsheet > Import: the list names all three; Import: the block is 10000 mm3, one undo step.
+"""
+
+import os
+import tempfile
+
+import FreeCAD as App
+import FreeCADGui as Gui
+from PySide import QtWidgets
+
+from Fission180Tests.gui import configurations_steps as cs
+from Fission180Tests.gui import harness as h
+from Fission180Tests.gui import sketch_input as si
+from Fission180Tests.gui import widget_input as w
+
+FILE = os.path.join(tempfile.mkdtemp(), "sizes.xlsx")
+s = {}
+
+
+def setup():
+    Gui.activateWorkbench("Fission180Workbench")
+    doc, s["ids"] = cs.bracket()
+    s["doc"] = doc.Name
+    s["save"], s["open"] = QtWidgets.QFileDialog.getSaveFileName, QtWidgets.QFileDialog.getOpenFileName
+    # (the system's own file window cannot be driven here)
+    QtWidgets.QFileDialog.getSaveFileName = staticmethod(lambda *_a, **_k: (FILE, "Spreadsheet (*.xlsx)"))
+    QtWidgets.QFileDialog.getOpenFileName = staticmethod(lambda *_a, **_k: (FILE, ""))
+    h.fit()
+
+
+def doc():
+    return App.getDocument(s["doc"])
+
+
+def table():
+    from fission180 import configurations
+
+    return configurations.load(doc())
+
+
+def names():
+    return [r["name"] for r in table()["rows"]]
+
+
+def a_open():
+    si.menu_item("CONFIGURE", "Configuration Table")
+
+
+a_open.done = lambda: cs.table() is not None
+a_open.done_what = "the Configuration Table is open"
+
+
+def sheet_entry(text):
+    """Spreadsheet > `text`, picked in its menu."""
+    window = cs.table()
+    cs.front(window)
+    entry = [a for a in window.sheet_button.menu().actions() if a.text() == text][0]
+    entry.trigger()
+
+
+def a_export():
+    sheet_entry("Export to a Spreadsheet...")
+
+
+a_export.done = lambda: os.path.isfile(FILE)
+a_export.done_what = "the file is there"
+
+
+def a_change():
+    from fission180 import sheet_files
+
+    h.check("A: the window says where", FILE in cs.table().note.text(), cs.table().note.text())
+    h.shot("A-exported")
+    lines = [[c.text if c.number is None else c.number for c in line] for line in sheet_files.read_file(FILE).lines]
+    h.check("A: the file", lines[0] == ["Configuration", "width (mm)", "ID"], lines)
+    h.check("A: the sizes", [line[:2] for line in lines[1:]] == [["Short", 40.0], ["Long", 60.0]], lines)
+    lines[1][1], lines[2][1] = 50, "sixty"
+    lines.append(["Huge", 100])
+    sheet_files.write_file(FILE, lines)
+    sheet_entry("Import from a Spreadsheet...")
+
+
+def importer():
+    window = getattr(cs.table(), "importer", None)
+    return window if window is not None and window.isVisible() else None
+
+
+a_change.done = lambda: importer() is not None
+a_change.done_what = "the list of what changes is open"
+
+
+def a_list():
+    dialog = importer()
+    texts = [
+        dialog.list.topLevelItem(i).text(0) for i in range(dialog.list.topLevelItemCount())
+    ]
+    h.check("A: what the list has", texts == ["⚠ Cannot be read, stays as it is (1)", "Changes (1)",
+                                              "New configurations (1)"], texts)  # fmt: skip
+    bad = dialog.list.topLevelItem(0).child(0)
+    h.check("A: the place", [bad.text(c) for c in (0, 1, 3, 4)] == ["Long", "width", "sixty", "3"],
+            [bad.text(c) for c in range(5)])  # fmt: skip
+    h.check("A: nothing done yet", abs(h.solid_volume() - 8000) < 1e-6 and names() == ["Short", "Long"])
+    h.shot("A-import")
+    cs.ok(dialog)
+
+
+a_list.done = lambda: importer() is None and names() == ["Short", "Long", "Huge"]
+a_list.done_what = "the file is in the table"
+
+
+def a_done():
+    h.check("A: the design follows", abs(h.solid_volume() - 10000) < 1e-6, h.solid_volume())
+    h.check("A: one undo step", doc().UndoNames == ["Import Configuration Table"], doc().UndoNames)
+    h.check("A: the table shows it", cs.table().top.rowCount() == 3, cs.table().top.rowCount())
+    h.shot("A-done")
+
+
+def end():
+    QtWidgets.QFileDialog.getSaveFileName, QtWidgets.QFileDialog.getOpenFileName = s["save"], s["open"]
+    cs.table().close()
+
+
+a_done.done = lambda: cs.table().top.rowCount() == 3
+a_done.done_what = "the table shows the new one"
+
+h.run(
+    "configurations_tables",
+    [
+        setup,
+        a_open,
+        a_export,
+        a_change,
+        a_list,
+        a_done,
+        end,
+    ],
+    paced_by="state",
+)

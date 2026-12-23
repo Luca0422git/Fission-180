@@ -469,6 +469,34 @@ def _size_text(doc, obj, path, kept, user=None):
     return formula or number_text(value, unit)
 
 
+def unit_of(doc, column):
+    """The unit a number of a size column is in when none is typed with it ("" for a count)."""
+    if column["kind"] == "parameter":
+        return parameters.unit_of_parameter(doc, column["name"]) or ""
+    size = parameters.kind_of_path(*_place(doc, column))
+    return {"length": parameters.design_unit(doc), "angle": "deg"}.get(size, "")
+
+
+def same_size(doc, column, one, other):
+    """Whether two cells of a size column say the same ("3 in", "76.2 mm"; "a/2", "a / 2")."""
+    if one == other:
+        return True
+    if column["kind"] == "parameter":
+        user = column["name"]
+        obj, path = parameters.container(doc), parameters_core.prop_name(user)
+    else:
+        (obj, path), user = _place(doc, column), None
+    try:
+        a, b = (_read(doc, str(text), obj, path, user) for text in (one, other))
+    except Exception:
+        return False
+    if a.plain != b.plain:
+        return False
+    if a.plain:
+        return abs(a.value - b.value) <= 1e-9 * max(1.0, abs(b.value))
+    return a.freecad == b.freecad
+
+
 def _formula_and_value(obj, path, expr):
     if path.startswith(".Constraints[") or path == parameters.OFFSET_PATH:
         value = parameters._value_at(obj, path)
@@ -1057,23 +1085,40 @@ def set_values(doc, row_id, values):
     _write_and_follow(doc, write)
 
 
-def _write_and_follow(doc, write):
+def rewrite(doc, title, write, gone=()):
+    """write(table) changes the table as it likes (a file read into it, many rows at once), one undo
+    step; it may be called twice, on copies. The design follows its active configuration, which may be
+    another one after it. gone: ids of the configurations it deletes. Raises Error, with nothing
+    changed, when the active one cannot be built with it."""
+    from . import animation
+
+    _write_and_follow(doc, write, title, lambda: animation.forget_configurations(doc, gone))
+
+
+def _write_and_follow(doc, write, title="Edit Configuration Table", after=None):
     def change(table):
-        now = core.resolve(table, table["active"])
+        now, shown = core.resolve(table, table["active"]), table["active"]
         write(table)
         then = core.resolve(table, table["active"])
-        values = {k: v for k, v in then.items() if now.get(k) != v}
+        values = {k: v for k, v in then.items() if k not in now or now[k] != v}
         if values:
             before = parameters.broken_problems(doc)
-            _apply(doc, table, values)
+            if table["active"] != shown:
+                SWITCHING.add(doc.Name)  # (as in _switch)
+            try:
+                _apply(doc, table, values)
+            finally:
+                SWITCHING.discard(doc.Name)
             broken = _broken_words(doc, core.active(table)["name"], before)
             if broken:
                 raise Error(broken)
+        if after is not None:
+            after()
 
     table = need(doc)
     try:
         with _inserts_ready(doc, table, *_tried(table, write)):
-            _edit(doc, "Edit Configuration Table", change)
+            _edit(doc, title, change)
     except ValueError as exc:
         raise Error(str(exc))
 
