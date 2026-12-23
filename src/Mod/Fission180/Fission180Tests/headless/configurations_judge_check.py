@@ -854,7 +854,7 @@ def walk(seed, rounds, seconds=1e9):
                     tx = text(c, v)
                     do(
                         "cell %d %s=%s" % (i, c, tx),
-                        lambda: conf.set_cell(doc, S["ids"][i], S["cols"][c], tx),
+                        lambda: conf.set_values(doc, S["ids"][i], {S["cols"][c]: tx}),
                         lambda: S["rows"][i].__setitem__(c, v),
                     )
             elif x < 0.94 and len(S["cols"]) > 2:
