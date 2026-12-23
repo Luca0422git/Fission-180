@@ -5,6 +5,7 @@ comes out whose silk keeps off its pads, with courtyard, fab outline and texts. 
 import math
 
 from .. import model as m
+from ..place import cos_sin
 from ..units import nm
 
 SILK, FAB, YARD = 0.12, 0.10, 0.05  # line widths
@@ -194,22 +195,25 @@ class Draft:
         """The silk without what lies on or near a pad or hole."""
         out = []
         away = SILK_GAP + SILK / 2
+        pads = [_grown(pad, away) for pad in self.made.pads if pad.kind != "smd" or "F.Cu" in pad.layers]
         for one in self._silk:
             if one[0] == "line":
                 (ax, ay), (bx, by) = one[1], one[2]
                 long = math.hypot(bx - ax, by - ay)
-                for start, end in _outside([_inside(pad, away, one[1], one[2]) for pad in self.made.pads]):
+                x1, x2, y1, y2 = min(ax, bx), max(ax, bx), min(ay, by), max(ay, by)
+                near = [pad for pad in pads if pad[0] < x2 and pad[2] > x1 and pad[1] < y2 and pad[3] > y1]
+                for start, end in _outside([_inside(pad, one[1], one[2]) for pad in near]):
                     if (end - start) * long < 0.15:
                         continue
                     ends = [(nm(tidy(ax + (bx - ax) * t, 0.001)), nm(tidy(ay + (by - ay) * t, 0.001))) for t in (start, end)]
                     out.append(m.Graphic(kind="line", points=ends, width=nm(SILK), layer="F.SilkS"))
             elif one[0] == "arc":
-                out += self._clipped_arc(*one[1:], away)
+                out += self._clipped_arc(*one[1:], pads)
             else:
                 out.append(m.Graphic(kind="poly", points=[(nm(tidy(x, 0.001)), nm(tidy(y, 0.001))) for x, y in one[1]], width=0, fill="solid", layer="F.SilkS"))
         return out
 
-    def _clipped_arc(self, middle, radius, start, end, away):
+    def _clipped_arc(self, middle, radius, start, end, pads):
         def at(degrees):
             turn = math.radians(degrees)
             return middle[0] + radius * math.cos(turn), middle[1] - radius * math.sin(turn)
@@ -218,11 +222,21 @@ class Draft:
             x, y = at(degrees)
             return nm(tidy(x, 0.0001)), nm(tidy(y, 0.0001))
 
+        x, y = middle
+        near = []
+        for pad in pads:  # (the ring runs through the pad's box: its nearest point is inside, its farthest outside)
+            dx, dy = max(pad[0] - x, 0, x - pad[2]), max(pad[1] - y, 0, y - pad[3])
+            far = math.hypot(max(abs(pad[0] - x), abs(pad[2] - x)), max(abs(pad[1] - y), abs(pad[3] - y)))
+            if math.hypot(dx, dy) < radius < far:
+                near.append(pad)
+        whole = abs(end - start) >= 360
+        if not near:
+            if whole:
+                return [m.Graphic(kind="circle", points=[(nm(x), nm(y)), place(0)], width=nm(SILK), layer="F.SilkS")]
+            return [m.Graphic(kind="arc", points=[place(end), place((start + end) / 2), place(start)], width=nm(SILK), layer="F.SilkS")]
         steps = max(8, int(abs(end - start)))
         turns = [start + (end - start) * k / steps for k in range(steps + 1)]
-        free = [not any(_covers(pad, away, *at(turn)) for pad in self.made.pads) for turn in turns]
-        if all(free) and abs(end - start) >= 360:
-            return [m.Graphic(kind="circle", points=[(nm(middle[0]), nm(middle[1])), place(0)], width=nm(SILK), layer="F.SilkS")]
+        free = [not any(_covers(pad, *at(turn)) for pad in near) for turn in turns]
         runs, now = [], []
         for turn, is_free in zip(turns, free):
             if is_free:
@@ -231,7 +245,7 @@ class Draft:
                 runs.append(now)
                 now = []
         if now:
-            if runs and free[0] and abs(end - start) >= 360:  # (over the seam)
+            if runs and free[0] and whole:  # (over the seam)
                 runs[0] = [turn - 360 for turn in now[:-1]] + runs[0]
             else:
                 runs.append(now)
@@ -246,43 +260,55 @@ def _down(value):
     return math.floor(round(value * 100, 4)) / 100
 
 
-def _pad_place(pad):
-    """The middle of the pad's copper, half its sizes, its turn: mm."""
-    x, y = pad.x / 1e6, pad.y / 1e6
-    turn = math.radians(pad.angle)
+def pad_place(pad):
+    """The middle of the pad's copper, half its sizes, the cosine and sine of its turn: mm."""
+    c, s = cos_sin(pad.angle)
     ox, oy = pad.offset_x / 1e6, pad.offset_y / 1e6
-    return x + ox * math.cos(turn) + oy * math.sin(turn), y - ox * math.sin(turn) + oy * math.cos(turn), pad.width / 2e6, pad.height / 2e6, turn
+    return pad.x / 1e6 + ox * c + oy * s, pad.y / 1e6 - ox * s + oy * c, pad.width / 2e6, pad.height / 2e6, c, s
 
 
 def _pad_box(pad):
-    x, y, w, h, turn = _pad_place(pad)
-    c, s = abs(math.cos(turn)), abs(math.sin(turn))
-    a, b = w * c + h * s, w * s + h * c
+    x, y, w, h, c, s = pad_place(pad)
+    a, b = w * abs(c) + h * abs(s), w * abs(s) + h * abs(c)
     return x - a, y - b, x + a, y + b
 
 
-def _own(pad, x, y):
-    """A point in the frame of the pad's copper."""
-    px, py, w, h, turn = _pad_place(pad)
+def _grown(pad, away):
+    """What the clipping needs of a pad: its box grown by `away`, its place, whether it is round, `away`."""
+    x1, y1, x2, y2 = _pad_box(pad)
+    return x1 - away, y1 - away, x2 + away, y2 + away, pad_place(pad), pad.shape == "circle", away - 1e-6
+
+
+def in_pad(place, x, y):
+    """A point of the footprint in the frame of the pad's copper; `place`: pad_place()."""
+    px, py, _w, _h, c, s = place
     x, y = x - px, y - py
-    c, s = math.cos(turn), math.sin(turn)
-    return x * c - y * s, x * s + y * c, w, h
+    return x * c - y * s, x * s + y * c
 
 
-def _covers(pad, away, x, y):
-    x, y, w, h = _own(pad, x, y)
-    if pad.shape == "circle":
-        return math.hypot(x, y) < w + away - 1e-6
-    return math.hypot(max(0, abs(x) - w), max(0, abs(y) - h)) < away - 1e-6
+def covers(pad, away, x, y):
+    """The point is nearer to the pad's copper than `away`."""
+    return _covers(_grown(pad, away), x, y)
 
 
-def _inside(pad, away, a, b):
-    """The part (start, end) of the line a-b that is nearer to the pad than `away`; None when there is none."""
-    ax, ay, w, h = _own(pad, *a)
-    bx, by, _w, _h = _own(pad, *b)
+def _covers(grown, x, y):
+    place, is_round, away = grown[4:]
+    x, y = in_pad(place, x, y)
+    w, h = place[2:4]
+    if is_round:
+        return math.hypot(x, y) < w + away
+    return math.hypot(max(0, abs(x) - w), max(0, abs(y) - h)) < away
+
+
+def _inside(grown, a, b):
+    """The part (start, end) of the line a-b that is too near to the pad; None when there is none."""
+    place, is_round, away = grown[4:]
+    ax, ay = in_pad(place, *a)
+    bx, by = in_pad(place, *b)
+    w, h = place[2:4]
     dx, dy = bx - ax, by - ay
-    if pad.shape == "circle":
-        radius = w + away - 1e-6
+    if is_round:
+        radius = w + away
         square = dx * dx + dy * dy
         if not square:
             return None
@@ -294,7 +320,7 @@ def _inside(pad, away, a, b):
         low, high = middle - half, middle + half
     else:  # (the grown rectangle, its corners not rounded: a little more is cut)
         low, high = 0.0, 1.0
-        for start, step, reach in ((ax, dx, w + away - 1e-6), (ay, dy, h + away - 1e-6)):
+        for start, step, reach in ((ax, dx, w + away), (ay, dy, h + away)):
             if abs(step) < 1e-12:
                 if abs(start) >= reach:
                     return None
