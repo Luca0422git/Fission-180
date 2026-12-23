@@ -72,7 +72,8 @@ def normal(node, nets, inside=""):
         values = values[1:]
     if head == "data":
         values = ["".join(values)]
-    if head == "layers" and inside == "zone":
+    if head in ("layer", "layers") and inside == "zone":
+        head = "layers"
         values = sorted(["B.Cu", "F.Cu"] if values == ["F&B.Cu"] else values)
     if head == "tenting" and inside == "via" and all(kid[1] == ("none",) for kid in kids) and not values:
         return None

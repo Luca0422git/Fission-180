@@ -36,6 +36,7 @@ CATEGORIES = (
     ("manufacture", "Manufacture"),  # (wave 7: the MANUFACTURE workspace, milling)
     ("animation", "Animation"),  # (wave 7: the ANIMATION workspace, storyboards)
     ("render", "Render"),  # (track F: the RENDER workspace, photo-like pictures)
+    ("electronics", "Electronics"),  # (the ELECTRONICS workspace: schematic, board, files for the maker)
 )
 CATEGORY_KEYS = tuple(c[0] for c in CATEGORIES)
 

@@ -69,8 +69,8 @@ def test_what_cannot_be_is_said():
     design = crossed(3)
     wall(design, 1)
     made = autoroute.propose(design, layers=["F.Cu"])
-    assert not made.runs and [net for net, _why in made.left] == ["N1", "N2", "N3"]
-    assert all(why for _net, why in made.left) and "Still open: N1, N2, N3." in made.words()
+    assert not made.runs and [net for net, _a, _b in made.left] == ["N1", "N2", "N3"]
+    assert made.left[0] == ("N1", "J1.1", "J2.3") and "Still open: N1, N2, N3." in made.words()
 
 
 def test_it_can_be_stopped():
@@ -92,3 +92,29 @@ def test_no_trace_in_a_keep_out():
     assert not made.left and connect.Connections(design.board).open_count == 0 and not errors(design)
     for one in design.board.tracks:
         assert one.layer == "B.Cu" or max(one.x1, one.x2) <= 18 * MM or min(one.x1, one.x2) >= 22 * MM
+
+
+def test_only_from_one_pad_to_another():
+    design = bare_lamp()
+    pads = {(fp.reference, pad.number): (fp, pad) for fp in design.board.footprints for pad in fp.pads}
+    done = autoroute.route(design, ends=([pads["R1", "1"]], [pads["J1", "2"]]))
+    assert done.uids and not done.left and {one.net for one in design.board.tracks} == {"Net-(J1-Pin_2)"}
+
+
+def test_a_pour_joins_its_pads():
+    design = crossed(3)
+    board_ops.pour_from_outline(design, ["B.Cu"], "N2")
+    done = autoroute.route(design)
+    assert not done.left and not errors(design) and connect.Connections(design.board).open_count == 0
+    assert "N2" not in {one.net for one in design.board.tracks}
+
+
+def test_no_outline_is_said():
+    design = bare_lamp()
+    design.board.graphics.clear()
+    try:
+        autoroute.route(design)
+    except autoroute.NoWay as problem:
+        assert "outline" in str(problem)
+    else:
+        raise AssertionError("it routed a board without an outline")

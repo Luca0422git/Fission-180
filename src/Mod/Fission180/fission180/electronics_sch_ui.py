@@ -30,17 +30,13 @@ SIDE = {"schematic", "schematic_symbols", "design", "library", "rules"}  # the s
 _keep = {"scope": "all"}  # what a tool was set to last
 
 
-def _pages():
-    return [page for _obj, _kind, page in electronics_tabs.pages() if isinstance(page, SchematicPage)]
-
-
 def page_of(obj):
-    found = electronics_tabs.page_of(obj, electronics_ui.EDITORS[KIND][1])
-    return found if isinstance(found, SchematicPage) else None
+    """The open page of a design, or None."""
+    return electronics_tabs.page_of(obj, electronics_ui.EDITORS[KIND][1])
 
 
 def open_editor(obj):
-    """The schematic of an electronics design, in its tab."""
+    """The schematic of an electronics design, in its tab. Returns the page."""
     return electronics_ui.open_tab(obj, KIND, lambda: SchematicPage(obj))
 
 
@@ -66,6 +62,8 @@ class SchematicPage(EditorPage):
         canvas = Canvas(Scene(sch_draw.layers()), None, Grid(2_540_000, 1_270_000))
         super().__init__(canvas, parent, design_unit(obj.Document))
         canvas.drag_tool = self._drag
+        canvas.opening = self.drawing_box
+        canvas.closest = 1.3e-5  # (a symbol and what is around it)
         canvas.menu = self._menu
         canvas.on_key = self._key
         canvas.keys = {
@@ -94,7 +92,18 @@ class SchematicPage(EditorPage):
         electronics.watch(self._told)
         electronics_probe.hear(self._probed)
         self.refresh()
+        canvas.fit_first()
         self.show_panel(self.inspector if design.schematic.top.symbols else self.place_panel)
+
+    def drawing_box(self):
+        """What is drawn, with a margin; None on an empty sheet (then all of it shows)."""
+        box = self.box_of(list(self._things)) if self._things else None
+        if box is None:
+            return None
+        edge = 4 * 2_540_000
+        wide, high = max(box[2] - box[0] + 2 * edge, 40 * 2_540_000), max(box[3] - box[1] + 2 * edge, 25 * 2_540_000)
+        x, y = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
+        return x - wide / 2, y - high / 2, x + wide / 2, y + high / 2
 
     # -- the design ----------------------------------------------------------------------------------------
     @property
@@ -213,9 +222,10 @@ class SchematicPage(EditorPage):
             did.notes += [note for note in board.notes if note not in did.notes]
 
     # -- choosing ------------------------------------------------------------------------------------------
-    def uids(self):
-        """The things that are chosen (without texts and marks)."""
-        return [key for key in self.canvas.selection if isinstance(key, str)]
+    def uids(self, texts=False):
+        """The things that are chosen (without marks). `texts`: a chosen text stands for its part."""
+        found = [key if isinstance(key, str) else key[1] for key in self.canvas.selection if isinstance(key, str) or texts and key[0] == "field"]
+        return list(dict.fromkeys(found))
 
     def movable(self, key):
         return isinstance(key, str) and key in self._things or (isinstance(key, tuple) and key[0] == "field")
@@ -225,6 +235,8 @@ class SchematicPage(EditorPage):
 
     def _chosen(self, keys):
         self._light()
+        if keys and self.canvas.tool is self.canvas.idle and self.panels.currentWidget() is self.place_panel and not self.place_panel.instead:
+            self.show_panel(self.inspector)
         self.inspector.refresh()
         self._speak(keys)
 
@@ -679,7 +691,7 @@ class SchematicPage(EditorPage):
 
     def value_it(self):
         """Value (V): of the chosen part, or one after the other."""
-        parts = [uid for uid in self.uids() if isinstance(self.thing(uid), m.SheetSymbol)]
+        parts = [uid for uid in self.uids(True) if isinstance(self.thing(uid), m.SheetSymbol)]
         if len(parts) == 1:
             return self.edit_field(parts[0], "Value")
         if parts:
@@ -694,7 +706,7 @@ class SchematicPage(EditorPage):
 
     def name_it(self):
         """Name (N): of the chosen net or part, or one after the other."""
-        named = [uid for uid in self.uids() if not isinstance(self.thing(uid), (m.Graphic, m.NoConnect))]
+        named = [uid for uid in self.uids(True) if not isinstance(self.thing(uid), (m.Graphic, m.NoConnect))]
         if len(named) == 1:
             return self.edit_name(named[0])
         self.canvas.setFocus()
@@ -1083,7 +1095,7 @@ class SchematicPage(EditorPage):
         if self.path in self._views:
             self.canvas.set_view(self._views[self.path])
         elif fit:
-            self.canvas.fit()
+            self.canvas.fit_first()
 
     def _above(self):
         use = next((one for one in netlist.uses(self.design.schematic) if one.path == self.path), None)

@@ -1015,6 +1015,10 @@ def place_fields(design, placed):
     right = any(px >= x2 and y1 <= py <= y2 for _p, px, py in pins)
     above = any(py <= y1 and x1 <= px <= x2 for _p, px, py in pins)
     step = 2_540_000
+    if drawn is not None and not drawn.pin_numbers_hidden:  # (a number stands over its pin's line: the texts keep clear of it)
+        tops = [py - pin.number_size - 254_000 for pin, px, py in pins if not pin.hidden and pin.angle in (0, 90, 180, 270) and not x1 <= px <= x2]
+        if tops and min(tops) < y1:
+            y1 -= GRID
     if right and not above:
         x, y, justify = (x1 + x2) // 2, y1 - GRID - step * (len(shown) - 1), ""
     elif right:

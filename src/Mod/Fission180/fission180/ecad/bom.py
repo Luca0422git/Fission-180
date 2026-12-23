@@ -128,6 +128,11 @@ def natural(text):
     return [(0, int(piece), "") if piece.isdigit() else (1, 0, piece) for piece in re.split(r"(\d+)", text) if piece]
 
 
+def marked_unfitted(owner):
+    """Has the person written "not fitted" in a field DNP of their own, as many did before KiCad had a switch for it?"""
+    return field_value(owner, "DNP").strip().lower() not in ("", "0", "no", "n", "false", "fitted")
+
+
 def _walk(schematic):
     """(path, sheet, the boxes above it) of every page, a sheet used twice twice."""
     out = []
@@ -157,7 +162,7 @@ def parts(design):
             if (symbol is not None and symbol.power) or reference.startswith("#"):
                 continue
             made = Item(
-                reference, {}, one.fitted and all(box.fitted for box in boxes),
+                reference, {}, one.fitted and not marked_unfitted(one) and all(box.fitted for box in boxes),
                 one.in_bom and all(box.in_bom for box in boxes), one.on_board and all(box.on_board for box in boxes),
             )  # fmt: skip
             for each in one.fields:
@@ -171,12 +176,13 @@ def parts(design):
                 for name, value in made.fields.items():
                     if not before.fields.get(name):
                         before.fields[name] = value
+                before.fitted = before.fitted and made.fitted
     if not found:
         for one in design.board.footprints:
             fields = {each.name: textvars.expand(each.value, design, one) for each in one.fields}
             fields["Footprint"] = one.id
             fields.setdefault("Reference", "")
-            found[one.uid] = Item(one.reference, fields, one.fitted, one.in_bom)
+            found[one.uid] = Item(one.reference, fields, one.fitted and not marked_unfitted(one), one.in_bom)
     return sorted(found.values(), key=lambda one: natural(one.reference))
 
 
@@ -269,7 +275,7 @@ def rows(design, options=None):
     return made
 
 
-_NUMBER = re.compile(r"[+-]?[\d.,]+\s*\S*\Z")
+_NUMBER = re.compile(r"[+-][\d.,]+\s?[\w%°]*\Z")
 
 
 def safe_cell(value):

@@ -12,7 +12,7 @@ import time
 from collections import Counter
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3] / "src/Mod/Fission180"))
-from fission180.ecad import autoroute, connect, drc, model  # noqa: E402
+from fission180.ecad import autoroute, connect, drc, model, pour  # noqa: E402
 from fission180.ecad.kicad import pcb, pro  # noqa: E402
 
 
@@ -37,16 +37,16 @@ def main():
         had = len(board.tracks), len(board.vias)
         board.tracks.clear()
         board.vias.clear()
-        for zone in board.zones:
-            zone.filled = {}
+        pour.fill(design)
         before, wanted = errors(design), connect.Connections(board).open_count
         begun = time.time()
-        made = autoroute.propose(design, seconds=float(sys.argv[1]))
-        made.apply(design)
+        done = autoroute.route(design, seconds=float(sys.argv[1]))
+        left = connect.Connections(board).open_count
         broken = errors(design) - before
         bad += bool(broken)
-        print("%s: %d layers, people drew %d tracks and %d vias for %d connections. %s %d rounds, %.0f s. Rules broken: %s" % (
-            path.stem, len(board.copper), *had, wanted, made.words(), made.rounds, time.time() - begun, dict(broken) or "none"), flush=True)  # fmt: skip
+        print("%s: %d layers, %d connections (people drew %d tracks and %d vias). Joined %d with %d tracks and %d vias in %.0f s%s. Rules broken: %s" % (
+            path.stem, len(board.copper), wanted, *had, wanted - left, len(board.tracks), len(board.vias), time.time() - begun,
+            ", %d nets thinner than their class" % len(done.narrower) if done.narrower else "", dict(broken) or "none"), flush=True)  # fmt: skip
     return 1 if bad else 0
 
 
