@@ -207,6 +207,8 @@ ICONS = {"constraint": "sim_constraints", "load": "sim_loads", "mesh": "sim_loca
 
 
 THERMAL_TITLE, THERMAL_ICON = "Thermal Loads", "sim_heat_flux"
+# the item families whose kinds have this dialog to themselves: (title, icon)
+FAMILY_DIALOGS = {"thermal": (THERMAL_TITLE, THERMAL_ICON), "cooling": ("Cooling", "sim_cooling")}
 
 
 def _table(category, family=None):
@@ -297,11 +299,12 @@ class ItemPanel(pickpanel.PickPanel):
         wanted = _sim().item_data(item)["kind"] if item is not None else kind
         self.family = None
         if category == "load" and wanted in core.LOADS:
-            self.family = "thermal" if core.LOADS[wanted].get("family") == "thermal" else None
+            family = core.LOADS[wanted].get("family")
+            self.family = family if family in FAMILY_DIALOGS else None
         self.title = TITLES.get(category, "Structural Loads")
         self.icon = ICONS.get(category, "sim_loads")
         if self.family:
-            self.title, self.icon = THERMAL_TITLE, THERMAL_ICON
+            self.title, self.icon = FAMILY_DIALOGS[self.family]
         transaction = ("Edit %s" % item.Label) if item is not None else self.title
         super().__init__(doc, transaction)
         ItemPanel.last = self
@@ -1348,6 +1351,10 @@ def edit_item(item):
         from . import simulation_simplify_ui
 
         return simulation_simplify_ui.open_simplify(study)
+    if info.get("family") == "cooling":
+        from . import cooling_ui
+
+        return cooling_ui.open_cooling(study, item=item)
     if info.get("family") and info["family"] != "thermal":
         from . import simulation_extras_ui
 

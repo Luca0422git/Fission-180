@@ -6326,7 +6326,7 @@ def _heavy_properties(obj):
             kind = obj.getTypeIdOfProperty(prop)
         except Exception:
             continue
-        if prop in ("FemMesh", "Data"):
+        if prop in ("FemMesh", "Data", "CoolingAir"):
             out.append(prop)
         elif obj.isDerivedFrom("Fem::FemResultObject") and (
             "FloatList" in kind or "VectorList" in kind or "IntegerList" in kind

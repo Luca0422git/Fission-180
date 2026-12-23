@@ -396,6 +396,7 @@ def said(study, case=None):
         words.append(sim.BREAKS_FIRST % (", ".join(first), "The safety factor"))
     if done.get("shake"):
         return shake_core.sentences(done["shake"], *_shake_units(study)) + words
+    words += simulation.own_solver.ask(study, "said", case, default=[])
     if done.get("moments"):
         words += time_core.sentences(done, heat_unit(study.Document))
     elif done.get("heat"):

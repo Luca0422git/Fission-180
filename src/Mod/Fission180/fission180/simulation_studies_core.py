@@ -383,6 +383,7 @@ LIMITS_OF = {
         "(for a print tick 3D-printed in Study Materials). Results are a guide, not a guarantee."
     ),
 }
+LIMITS_OF["electronics_cooling"] = core.cooling_core.LIMITS
 USUAL_MARGIN = 3.0  # load factor: a usual margin against buckling
 
 

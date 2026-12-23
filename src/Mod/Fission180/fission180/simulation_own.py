@@ -42,6 +42,7 @@ ANSWERS = (
     "no_adaptive",
     "uses_loads",
     "needs_holding",
+    "has_heat",
     "material_problems",
     "results_of",
     "default_result",

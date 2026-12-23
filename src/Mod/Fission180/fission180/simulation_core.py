@@ -570,6 +570,10 @@ SIMPLIFY = {
     },
 }
 
+from . import cooling_core  # noqa: E402  (Electronics Cooling: its fans, vents, chips)
+
+LOADS.update(cooling_core.KINDS)
+
 TABLES = {
     "constraint": CONSTRAINTS,
     "load": LOADS,
@@ -704,6 +708,8 @@ def check(category, kind, opts, picks, roles=None):
     opts = options(category, kind, opts)
     if info.get("family") == "thermal":
         return problems + _check_thermal(title, kind, opts, picks)
+    if info.get("family") == cooling_core.FAMILY:
+        return problems + cooling_core.problems(kind, opts, picks)
     if category == "load":
         magnitude = opts.get("magnitude")
         if "magnitude" not in info["options"]:
@@ -946,6 +952,8 @@ def describe(category, kind, opts):
     info = kind_info(category, kind)
     opts = options(category, kind, opts)
     title = info["title"]
+    if info.get("family") == cooling_core.FAMILY:
+        return cooling_core.describe(kind, opts)
     if category == "constraint":
         if kind == "fixed":
             axes = [a.upper() for a in ("x", "y", "z") if opts.get(a)]

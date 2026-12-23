@@ -296,6 +296,7 @@ STUDY_ICONS = {
     "buckling": "sim_buckling",
     "thermal": "sim_thermal",
     "thermal_stress": "sim_thermal_stress",
+    "electronics_cooling": "sim_electronics_cooling",
 }
 ITEM_ICONS = {
     ("constraint", "fixed"): "sim_fixed",
@@ -321,6 +322,7 @@ ITEM_ICONS = {
     ("load", "convection"): "sim_convection",
     ("load", "radiation"): "sim_radiation",
     ("load", "internal_heat"): "sim_internal_heat",
+    **core.cooling_core.ICONS,
 }
 
 
@@ -815,6 +817,7 @@ QUANTITIES = {
     "percent": ("%", {"%": 1.0}),
     "number": ("", {}),
 }
+QUANTITIES.update(core.cooling_core.QUANTITIES)
 # what 0 °C is in the other temperature units
 ZERO_AT = {"k": 273.15, "°f": 32.0, "f": 32.0, "degf": 32.0}
 FAMILY_OF_UNIT = {"N": "force", "MPa": "pressure", "N mm": "moment", "mm": "length"}
@@ -949,6 +952,7 @@ for _length, _set in UNIT_SETS.items():
     _set["power"] = "BTU/h" if _imperial else "W"
     _set["heat flux"] = "BTU/(h ft²)" if _imperial else "W/m²"
     _set["convection"] = "BTU/(h ft² °F)" if _imperial else "W/(m² K)"
+    _set.update(core.cooling_core.INCH_UNITS if _imperial else {})
 
 # The values of the thermal loads, for the dialog and the browser: (option, label, family, tip)
 THERMAL_VALUES = {
@@ -1004,6 +1008,8 @@ def describe(category, kind, opts, units=None):
         title = core.kind_info(category, kind)["title"]
         if category == "load" and kind == "point_mass":
             return "%s %s" % (title, format_quantity(opts["mass"], "mass", 4, units.get("mass")))
+        if kind in core.cooling_core.KINDS:
+            return core.cooling_core.describe(kind, opts, units)
         if kind in THERMAL_VALUES:
             area = opts.get("spread") == "area"
             shown = [

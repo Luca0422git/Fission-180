@@ -1,0 +1,599 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Electronics Cooling: the rules (piece E, docs/fission180/dev/briefs/next-cooling.md). How hot the
+parts of a case with a board, chips, fans and vents get, with the air moving around them. No
+FreeCAD, no Qt: the kinds of items a study of this type has and their options, the airflow
+settings, a circuit board's conductivity from its copper, what the numbers mean in words, and what
+simulation_own.py asks a study type. The document side is cooling.py, the solver air_*.py.
+
+Units: mm, W, °C, m³/h for a fan's airflow (as typed; the solver takes m³/s), Pa, m/s."""
+
+import math
+
+KIND = "electronics_cooling"
+FAMILY = "cooling"
+
+# -- units (simulation_setup_core.QUANTITIES takes these) -------------------------------------------
+QUANTITIES = {
+    "airflow": (
+        "m³/h",
+        {
+            "m³/h": 1.0,
+            "m3/h": 1.0,
+            "m3/min": 60.0,
+            "m3/s": 3600.0,
+            "l/s": 3.6,
+            "l/min": 0.06,
+            "cfm": 1.69901082,
+            "ft3/min": 1.69901082,
+        },
+    ),
+    "air pressure": (
+        "Pa",
+        {
+            "pa": 1.0,
+            "kpa": 1000.0,
+            "mbar": 100.0,
+            "hpa": 100.0,
+            "mmh2o": 9.80665,
+            "mmaq": 9.80665,
+            "inh2o": 249.08891,
+            "inaq": 249.08891,
+        },
+    ),
+    "air speed": ("m/s", {"m/s": 1.0, "km/h": 1.0 / 3.6, "ft/min": 0.00508, "fpm": 0.00508, "ft/s": 0.3048}),
+    "copper": ("um", {"um": 1.0, "µm": 1.0, "mm": 1000.0, "oz": 34.8, "mil": 25.4}),
+    "altitude": ("m", {"m": 1.0, "km": 1000.0, "ft": 0.3048}),
+}
+INCH_UNITS = {"airflow": "CFM", "air pressure": "inH2O", "air speed": "ft/min", "copper": "oz", "altitude": "ft"}
+FLOW_SI = 1.0 / 3600.0  # m³/h -> m³/s
+
+# -- the items ---------------------------------------------------------------------------------------
+# Entries of simulation_core.LOADS (as the others there; "family" keeps them out of other studies)
+KINDS = {
+    "part_heat": {
+        "title": "Heat Source",
+        "family": FAMILY,
+        "targets": ("bodies",),
+        # power (W) that every picked body makes; limit (°C): the highest temperature it may have
+        "options": {"power": 5.0, "limited": False, "limit": 85.0},
+        "built": True,
+    },
+    "fan": {
+        "title": "Fan",
+        "family": FAMILY,
+        "targets": ("faces", "bodies"),
+        # given: "flow" (always this much, m³/h) or "curve" (its free flow and the pressure at
+        # which it stands still, from the data sheet; Pa). flip: the other way than into the case
+        "options": {"given": "flow", "flow": 20.0, "free_flow": 40.0, "stall": 30.0, "flip": False},
+        "built": True,
+    },
+    "vent": {
+        "title": "Vent",
+        "family": FAMILY,
+        "targets": ("faces", "bodies"),
+        # free: the open part of its area (%); filter: Pa it takes for every m/s (a filter mat)
+        "options": {"free": 50.0, "filter": 0.0},
+        "built": True,
+    },
+    "circuit_board": {
+        "title": "Circuit Board",
+        "family": FAMILY,
+        "targets": ("bodies",),
+        # copper layers, how thick (um) and how much of each is copper (%)
+        "options": {"layers": 2, "copper": 35.0, "coverage": 50.0},
+        "built": True,
+    },
+    "temperature_limit": {
+        "title": "Temperature Limit",
+        "family": FAMILY,
+        "targets": ("bodies",),
+        "options": {"limit": 60.0},
+        "built": True,
+    },
+    "surface_finish": {
+        "title": "Surface",
+        "family": FAMILY,
+        "targets": ("bodies",),
+        "options": {"emissivity": 0.9},
+        "built": True,
+    },
+}
+ICONS = {
+    ("load", "part_heat"): "sim_internal_heat",
+    ("load", "fan"): "sim_fan",
+    ("load", "vent"): "sim_vent",
+    ("load", "circuit_board"): "sim_circuit_board",
+    ("load", "temperature_limit"): "sim_applied_temperature",
+    ("load", "surface_finish"): "sim_radiation",
+}
+FAMILIES = {
+    FAMILY: "Fans, vents and chips are for an Electronics Cooling study (New Simulation Study)."
+}
+# what a dialog says under a kind's values
+NOTES = {
+    "part_heat": "Click the chips, coils or batteries that make heat. Every picked body makes this many watts, "
+    "evenly inside. A part's data sheet names the power and the highest temperature it may have.",
+    "fan": "Click the hole the fan blows through, the flat face it sits on, or a fan drawn as a body. Airflow: always this "
+    "much. Data sheet: less when the air has a hard way through the case.",
+    "vent": "Click the holes of a grille, the flat face it is in, or a grille or filter drawn as a body. A hole that is simply "
+    "open needs no Vent: air passes there by itself.",
+    "circuit_board": "Click the board. Its copper carries heat well along the board and hardly through it. Not known: "
+    "2 layers of 35 µm (1 oz), half covered, is a usual board.",
+    "temperature_limit": "For parts that make no heat but must not get hot: a battery, a plastic clip. The results "
+    "compare the hottest place with it.",
+    "surface_finish": "How much heat the surface radiates. Paint, plastic, boards 0.9; anodised aluminium 0.8; bare metal "
+    "0.1; polished 0.05. Without this, the material decides.",
+}
+# (option, label, QUANTITIES family, tip) of each kind's value boxes, in the dialog's order
+VALUES = {
+    "part_heat": (
+        ("power", "Heat", "power", "What every picked body turns into heat"),
+        ("limit", "Highest Allowed", "temperature", "The highest temperature its data sheet allows"),
+    ),
+    "fan": (
+        ("flow", "Airflow", "airflow", "How much air it moves in the case"),
+        ("free_flow", "Free Airflow", "airflow", "Data sheet: the most air, with nothing in its way"),
+        ("stall", "Highest Pressure", "air pressure", "Data sheet: the static pressure at no airflow"),
+    ),
+    "vent": (
+        ("free", "Open Area", "percent", "How much of it is holes"),
+        ("filter", "Filter Resistance", "air pressure", "Pressure a filter mat takes at 1 m/s (0: no filter)"),
+    ),
+    "circuit_board": (
+        ("layers", "Copper Layers", "number", "1, 2, 4, 6..."),
+        ("copper", "Copper Thickness", "copper", "Of each layer: 35 µm is 1 oz"),
+        ("coverage", "Copper Coverage", "percent", "How much of each layer is copper"),
+    ),
+    "temperature_limit": (("limit", "Highest Allowed", "temperature", "The highest temperature it may have"),),
+    "surface_finish": (("emissivity", "Emissivity", "number", "0 (radiates nothing) to 1 (all it can)"),),
+}
+
+
+def shown_values(kind, opts):
+    """The value rows of VALUES that count with these options."""
+    left_out = set()
+    if kind == "fan":
+        left_out = {"flow"} if opts.get("given") == "curve" else {"free_flow", "stall"}
+    if kind == "part_heat" and not opts.get("limited"):
+        left_out = {"limit"}
+    return [row for row in VALUES[kind] if row[0] not in left_out]
+
+
+def _number(value):
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+
+def problems(kind, opts, picks=()):
+    """What is wrong with an item's values, as sentences (simulation_core.check asks)."""
+    title, out = KINDS[kind]["title"], []
+    for key, label, _family, _tip in shown_values(kind, opts):
+        if not _number(opts.get(key)):
+            out.append("%s needs a number for %s." % (title, label))
+    if out:
+        return out
+    if kind == "part_heat" and opts["power"] <= 0:
+        out.append("A Heat Source needs a heat above 0 W.")
+    if kind == "fan":
+        if opts.get("given") not in ("flow", "curve"):
+            out.append("Fan: given is flow (always this much) or curve (from the data sheet).")
+        elif opts["given"] == "flow" and opts["flow"] <= 0:
+            out.append("A Fan needs an airflow above 0; Flip turns it round.")
+        elif opts["given"] == "curve" and (opts["free_flow"] <= 0 or opts["stall"] <= 0):
+            out.append("A Fan's free airflow and highest pressure are both above 0 (its data sheet has them).")
+    if kind == "vent":
+        if not 0 < opts["free"] <= 100:
+            out.append("Vent: the open area is above 0 and at most 100 %.")
+        if opts["filter"] < 0:
+            out.append("Vent: a filter's resistance is 0 or more.")
+    if kind == "circuit_board":
+        if not (1 <= opts["layers"] <= 64 and float(opts["layers"]).is_integer()):
+            out.append("Circuit Board: the copper layers are a whole number from 1 to 64.")
+        if not 0 < opts["copper"] <= 1000:
+            out.append("Circuit Board: the copper is up to 1000 µm thick (35 µm is 1 oz).")
+        if not 0 < opts["coverage"] <= 100:
+            out.append("Circuit Board: the copper coverage is above 0 and at most 100 %.")
+    if kind == "surface_finish" and not 0 <= opts["emissivity"] <= 1:
+        out.append("Surface: the emissivity is a number from 0 to 1 (paint and plastic 0.9, bare metal 0.1).")
+    for key in ("limit",):
+        if key in opts and (kind != "part_heat" or opts["limited"]) and opts[key] <= -273.15:
+            out.append("%s: nothing is colder than -273.15 °C." % title)
+    return out
+
+
+def describe(kind, opts, units=None):
+    """An item in a few words, for the browser: "Heat Source 5 W, at most 85 °C"."""
+    from .simulation_setup_core import format_quantity
+
+    units = units or {}
+
+    def shown(key, family):
+        return format_quantity(opts[key], family, 4, units.get(family))
+
+    title = KINDS[kind]["title"]
+    if kind == "part_heat":
+        text = shown("power", "power")
+        if opts["limited"]:
+            text += ", at most " + shown("limit", "temperature")
+    elif kind == "fan":
+        if opts["given"] == "curve":
+            text = "up to %s, %s" % (shown("free_flow", "airflow"), shown("stall", "air pressure"))
+        else:
+            text = shown("flow", "airflow")
+        text += ", flipped" if opts["flip"] else ""
+    elif kind == "vent":
+        text = shown("free", "percent") + " open"
+        if opts["filter"]:
+            text += ", with a filter"
+    elif kind == "circuit_board":
+        layers = int(opts["layers"])
+        text = "%d copper layer%s" % (layers, "" if layers == 1 else "s")
+    elif kind == "temperature_limit":
+        return "%s: at most %s" % (title, shown("limit", "temperature"))
+    else:
+        return "%s: emissivity %s" % (title, _fmt(opts["emissivity"], 3))
+    return "%s %s" % (title, text)
+
+
+def _fmt(value, digits=3):
+    from .simulation_core import fmt
+
+    return fmt(value, digits)
+
+
+# -- the airflow settings ----------------------------------------------------------------------------
+# Kept in the study's data as "cooling" (Clone Study, undo and the out-of-date check follow)
+AIR = {
+    "room": 25.0,  # °C: the air around the case (Fusion's default)
+    "natural": True,  # warm air rises (gravity)
+    "down": [0.0, 0.0, -1.0],
+    "stands": "table",  # "table": on its lowest side, no air under it; "free": air all around
+    "radiation": True,
+    "altitude": 0.0,  # m above the sea: thinner air cools less
+    "grid": "normal",
+}
+GRIDS = (  # key, words, cells
+    ("fast", "Fast: a first look", 60000),
+    ("normal", "Normal", 200000),
+    ("fine", "Fine: takes longer", 500000),
+)
+STANDS = (("table", "On a table"), ("free", "Free in the air"))
+
+
+def air_settings(data=None):
+    """The airflow settings: the defaults with `data` on top; what does not fit is left out."""
+    out = dict(AIR, down=list(AIR["down"]))
+    for key, value in (data or {}).items() if isinstance(data, dict) else ():
+        if key not in AIR:
+            continue
+        if isinstance(AIR[key], bool):
+            if isinstance(value, bool):
+                out[key] = value
+        elif _number(AIR[key]):
+            if _number(value):
+                out[key] = float(value)
+        elif key == "down":
+            try:
+                size = math.sqrt(sum(float(c) ** 2 for c in value))
+                if len(value) == 3 and math.isfinite(size) and size > 1e-9:
+                    out[key] = [float(c) / size for c in value]
+            except (TypeError, ValueError):
+                pass
+        elif isinstance(value, str):
+            out[key] = value
+    if out["grid"] not in [row[0] for row in GRIDS]:
+        out["grid"] = AIR["grid"]
+    if out["stands"] not in [row[0] for row in STANDS]:
+        out["stands"] = AIR["stands"]
+    out["room"] = min(max(out["room"], -100.0), 500.0)
+    out["altitude"] = min(max(out["altitude"], -500.0), 11000.0)
+    return out
+
+
+def air_problems(new):
+    """What is wrong with airflow settings someone gives, as sentences."""
+    out = []
+    unknown = sorted(set(new) - set(AIR))
+    if unknown:
+        out.append("Airflow has %s; not %s." % (", ".join(AIR), ", ".join(unknown)))
+    for key, low, high, words in (
+        ("room", -100.0, 500.0, "The room temperature is between -100 and 500 °C."),
+        ("altitude", -500.0, 11000.0, "The height above the sea is between -500 and 11000 m."),
+    ):
+        if key in new and not (_number(new[key]) and low <= new[key] <= high):
+            out.append(words)
+    if "grid" in new and new["grid"] not in [row[0] for row in GRIDS]:
+        out.append("The grid is one of %s." % ", ".join(row[0] for row in GRIDS))
+    if "stands" in new and new["stands"] not in [row[0] for row in STANDS]:
+        out.append("The case stands on a table (table) or free in the air (free).")
+    for key in ("natural", "radiation"):
+        if key in new and not isinstance(new[key], bool):
+            out.append("%s is on or off." % key.capitalize())
+    if "down" in new:
+        try:
+            down = [float(c) for c in new["down"]]
+            ok = len(down) == 3 and 1e-9 < sum(c * c for c in down) < 1e18
+        except (TypeError, ValueError):
+            ok = False
+        if not ok:
+            out.append("Down is a direction: three numbers that are not all 0.")
+    return out
+
+
+def cells_of(grid):
+    return dict((row[0], row[2]) for row in GRIDS)[grid]
+
+
+def air_pressure(altitude):
+    """Pa at a height above the sea (m): the ISO 2533 standard atmosphere, below 11 km."""
+    return 101325.0 * (1.0 - 2.25577e-5 * float(altitude)) ** 5.25588
+
+
+# -- materials ---------------------------------------------------------------------------------------
+COPPER = 390.0  # W/(m K): copper foil, a little under pure copper
+FR4 = 0.3  # W/(m K): glass and epoxy, through the board
+FR4_ALONG = 0.8  # W/(m K): along the glass fibres (as the thermal test boards of JESD51 are modelled)
+
+
+def board_conductivity(opts, thickness, base=None):
+    """(along, through) in W/(m K) of a board `thickness` mm thick: its copper layers side by side
+    with the laminate along the board, one after the other through it. base: the conductivity
+    (along, through) of the board without copper."""
+    along, through = base or (FR4_ALONG, FR4)
+    thickness = max(float(thickness), 1e-6)
+    copper = min(opts["layers"] * opts["copper"] * 1e-3, 0.95 * thickness)  # mm
+    share = copper / thickness
+    covered = opts["coverage"] / 100.0
+    # (a layer half covered carries about half: its copper is planes more than threads)
+    k_layer = covered * COPPER + (1.0 - covered) * along
+    k_along = share * k_layer + (1.0 - share) * along
+    k_cross = covered * COPPER + (1.0 - covered) * through
+    k_through = 1.0 / (share / k_cross + (1.0 - share) / through)
+    return k_along, k_through
+
+
+def emissivity_of(name, conductivity):
+    """The emissivity of a material no Surface was given for, by its name and how well it
+    conducts: metals shine (0.1), what is anodised, painted or not a metal does not."""
+    text = str(name or "").lower()
+    if "anodi" in text:
+        return 0.8
+    if any(word in text for word in ("ceramic", "alumina", "graphite", "carbon", "paint", "silicon")):
+        return 0.85
+    return 0.1 if conductivity is not None and conductivity > 10.0 else 0.9
+
+
+# -- judging a result --------------------------------------------------------------------------------
+MARGIN = 10.0  # K: closer to its limit than this (or than the result's own doubt) is "close"
+STATES = {"over": "Too hot", "close": "Close to its limit", "ok": "Stays cool enough", "none": "No limit given"}
+# more heat than this share missing in the balance: not a result to trust
+MISSING_MOST = 0.05
+
+
+def part_state(highest, limit, unsure=None):
+    """"over", "close", "ok" or "none" (no limit) for a part's hottest place."""
+    if limit is None or highest is None or highest != highest:
+        return "none"
+    if highest > limit:
+        return "over"
+    return "close" if highest > limit - max(MARGIN, float(unsure or 0.0)) else "ok"
+
+
+def trusted(cooling):
+    """Whether a solve settled and its heat adds up."""
+    missing = abs(float((cooling.get("balance") or {}).get("missing") or 0.0))
+    return bool(cooling.get("converged")) and missing <= MISSING_MOST
+
+
+def _hottest(parts):
+    return max(parts, key=lambda p: p["highest"]) if parts else None
+
+
+def _closest(parts):
+    judged = [p for p in parts if p.get("limit") is not None]
+    return min(judged, key=lambda p: p["limit"] - p["highest"]) if judged else None
+
+
+NOT_SETTLED = "The airflow did not settle: do not trust these numbers."
+
+
+def state_of(cooling):
+    """As simulation_results_core.verdict: "below" (red), "meets" (amber), "above" (fine), "none"."""
+    if not trusted(cooling):
+        return "below"
+    states = {p["state"] for p in cooling.get("parts") or []}
+    for state, said in (("over", "below"), ("close", "meets"), ("ok", "above")):
+        if state in states:
+            return said
+    return "none"
+
+
+def sentences(cooling, units=None):
+    """What a solve found, for a person: the first sentence is the headline. units: {family: unit}
+    of the design."""
+    from .simulation_setup_core import format_quantity
+
+    units = units or {}
+
+    def shown(value, family, digits=3):
+        return format_quantity(value, family, digits, units.get(family))
+
+    def apart(kelvin):
+        inch = str(units.get("temperature", "")).endswith("F")
+        return "%s %s" % (_fmt(kelvin * (1.8 if inch else 1.0), 2), "°F" if inch else "°C")
+
+    parts = cooling.get("parts") or []
+    out = []
+    if not trusted(cooling):
+        out.append(NOT_SETTLED)
+        if cooling.get("words"):
+            out.append(cooling["words"])
+    over = sorted((p for p in parts if p["state"] == "over"), key=lambda p: p["limit"] - p["highest"])
+    close = [p for p in parts if p["state"] == "close"]
+    hottest, closest = _hottest(parts), _closest(parts)
+    for part in over:
+        out.append(
+            "%s is too hot: %s, %s over its limit of %s."
+            % (part["label"], shown(part["highest"], "temperature"), apart(part["highest"] - part["limit"]),
+               shown(part["limit"], "temperature"))
+        )
+    if not over and closest is not None:
+        out.append(
+            "%s: %s gets to %s and may have %s."
+            % (
+                "Under the limit, but close" if close else "Every part with a limit stays cool enough",
+                closest["label"],
+                shown(closest["highest"], "temperature"),
+                shown(closest["limit"], "temperature"),
+            )
+        )
+    if hottest is not None and hottest is not (over[0] if over else closest):
+        out.append("The hottest place is in %s: %s." % (hottest["label"], shown(hottest["highest"], "temperature")))
+    if hottest is not None and closest is None:
+        out.append("No part has a highest temperature to compare with: give one in its Heat Source or a Temperature Limit.")
+    unsure = max([float(p.get("unsure") or 0.0) for p in parts] or [0.0])
+    if unsure > 0:
+        out.append("The temperatures may be off by about %s because of the grid." % apart(unsure))
+    for fan in cooling.get("fans") or []:
+        out.append(
+            "%s moves %s of air%s."
+            % (fan["label"], shown(fan["flow"] / FLOW_SI, "airflow"),
+               (", which leaves it at %s" % shown(fan["temperature"], "temperature")) if fan["temperature"] == fan["temperature"] else "")
+        )
+    balance = cooling.get("balance") or {}
+    made = float(balance.get("made") or 0.0)
+    if made > 0:
+        share = 100.0 / made
+        out.append(
+            "Of the %s made, moving air takes %d %% and radiation %d %%."
+            % (shown(made, "power"), round(float(balance.get("by_air") or 0) * share),
+               round(float(balance.get("by_radiation") or 0) * share))
+        )
+    if trusted(cooling) and cooling.get("words"):
+        out.append(cooling["words"])
+    return out
+
+
+# -- what simulation_own.py asks a study type --------------------------------------------------------
+NOT_HERE = (
+    "Nothing moves or bends in an Electronics Cooling study: use COOLING for its heat sources, fans and vents."
+)
+_REFUSED = {
+    "Constraints": NOT_HERE,
+    "BoltConnector": NOT_HERE,
+    "RigidConnector": NOT_HERE,
+    "Loads": NOT_HERE,
+    "LinearLoad": NOT_HERE,
+    "AngularLoad": NOT_HERE,
+    "PointMassAuto": NOT_HERE,
+    "PointMassManual": NOT_HERE,
+    "DOFView": NOT_HERE,
+    "ThermalLoads": "An Electronics Cooling study works out how the air cools the parts: use COOLING for its heat "
+    "sources, fans and vents.",
+    "Gravity": "Which way is down is in COOLING > Airflow Settings.",
+    "AutoContacts": "Parts that touch pass heat freely in an Electronics Cooling study: there are no contacts to set.",
+    "GenerateMesh": "An Electronics Cooling study makes its own grid when it solves (Airflow Settings: how fine).",
+    "Simplify": "Not for an Electronics Cooling study: it is solved as it is drawn. Leave small bodies out in Study Materials.",
+    "SolveConfigurations": "Not for an Electronics Cooling study yet: solve one configuration at a time.",
+}
+for _one, _other in (("ManualContacts", "AutoContacts"), ("ContactManager", "AutoContacts"),
+                     ("LocalMesh", "GenerateMesh"), ("ShowMesh", "GenerateMesh"),
+                     ("ReplacePrimitives", "Simplify")):
+    _REFUSED[_one] = _REFUSED[_other]
+COOLING_ONLY = FAMILIES[FAMILY]
+OWN_COMMANDS = ("Cooling", "Airflow")
+
+
+def refuses(command):
+    return _REFUSED.get(str(command).replace("Fission180_Sim", "", 1), "")
+
+
+def refused_item(category, family):
+    if category in ("constraint", "load") and family != FAMILY:
+        return NOT_HERE if family != "thermal" else _REFUSED["ThermalLoads"]
+    if category in ("mesh", "simplify"):
+        return _REFUSED["GenerateMesh" if category == "mesh" else "Simplify"]
+    return ""
+
+
+def next_step(held=None, pushed=None, heated=None):
+    if not pushed:
+        return "Next: COOLING > Cooling, to click the chips that make heat."
+    return (
+        "Go on with COOLING: a Fan or a Vent if the case has them, and Airflow Settings for the room. Then SOLVE finds the "
+        "temperatures."
+    )
+
+
+def no_rigid():
+    return "Nothing moves in an Electronics Cooling study."
+
+
+def contact_note():
+    return _REFUSED["AutoContacts"]
+
+
+def no_adaptive(over_time=False):
+    return "An Electronics Cooling study compares two grids by itself and says how sure it is."
+
+
+def uses_loads(opts):
+    return False
+
+
+def needs_holding(opts):
+    return False
+
+
+def has_heat():
+    return True
+
+
+def material_problems(name, props):
+    value = props.get("conductivity")
+    if _number(value) and value > 0:
+        return []
+    from .simulation_studies_core import TYPE_IT
+
+    return ["%s has no thermal conductivity: %s" % (name, TYPE_IT)]
+
+
+def results_of():
+    from .simulation_core import HEAT_RESULTS
+
+    return tuple(row for row in HEAT_RESULTS if row[0] == "temperature")
+
+
+def legend_of():
+    return (("temperature", "Temperature", (("temperature", "Temperature"),)),)
+
+
+def default_result():
+    return "temperature"
+
+
+def headline(done):
+    words = [str(w) for w in done.get("words") or []]
+    return state_of(done.get("cooling") or {}), (words[0] if words else ""), words[1:]
+
+
+def short_headline(done):
+    cooling = done.get("cooling") or {}
+    state = state_of(cooling)
+    if not trusted(cooling):
+        return state, "Did not settle: not to be trusted"
+    parts = cooling.get("parts") or []
+    over = [p for p in parts if p["state"] == "over"]
+    if over:
+        worst = min(over, key=lambda p: p["limit"] - p["highest"])
+        return state, "%s is too hot" % worst["label"] if len(over) == 1 else "%d parts are too hot" % len(over)
+    closest = _closest(parts)
+    if closest is None:
+        return state, "No limits given"
+    return state, ("%s is close to its limit" % closest["label"]) if state == "meets" else "All cool enough"
+
+
+LIMITS = (
+    "Steady airflow and heat: the state after a long time. Parts that touch pass heat freely (no paste, no gaps); a board "
+    "is one even plate; every part radiates to the room only; air is a gas of nearly even weight, slow against sound. "
+    "Results are a guide, not a guarantee: measure a real case before you rely on it."
+)
