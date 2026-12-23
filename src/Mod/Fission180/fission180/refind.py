@@ -497,7 +497,7 @@ class Pool:
 
 
 _POOLS = []  # [(shape, Pool)] most recent last
-POOLS_KEPT = 6
+POOLS_KEPT = 24  # (6 were too few for the step by step look after an Undo: each was read three times)
 
 
 def pool_of(shape, owner=None):
