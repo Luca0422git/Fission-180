@@ -212,7 +212,7 @@ class Hung:
                 break
 
     def settle(self):
-        from fission180 import drawing, drawing_track, joints, timeline_ops
+        from fission180 import decal, drawing, drawing_track, joints, timeline_ops
 
         for _ in range(2):
             timeline_ops.recompute(self.doc)
@@ -222,6 +222,10 @@ class Hung:
             joints.follow_geometry(self.doc)
             if joints.needs_solve(self.doc):
                 joints.solve(self.doc)
+            for obj in decal.decals(self.doc):  # (decal_ui's watch)
+                if decal.stale(obj):
+                    obj.touch()
+                    obj.recompute()
             drawing.refresh(self.page)
             drawing_track.follow_page(self.page)
         self.doc.recompute()
@@ -246,7 +250,7 @@ class Hung:
                 out[what, k] = [_like(coloured.Faces[i]) for i in on]
             elif what == "decal":
                 name, _how = _decal_on(decal, thing, shape)
-                out[what, k] = [_like(shape.getElement(name))] if name else []
+                out[what, k] = [_named(shape, name)] if name else []
             elif what in ("force", "fixed"):
                 found = simulation.resolve_picks(thing)
                 out[what, k] = [_named(shape, s) for _o, subs, _m in found for s in subs if s]
@@ -282,9 +286,11 @@ def _inside(f):
 
 
 def _decal_on(decal, obj, shape):
-    if "Invalid" in obj.State or not obj.FaceName:
+    """The face the decal is on, as it finds it itself (its FaceName is only the name of then)."""
+    if "Invalid" in obj.State:
         return None, None
-    return obj.FaceName, None
+    name, _face, how = decal.follow(obj, shape)
+    return name, how
 
 
 def _reopened(hung, bench):

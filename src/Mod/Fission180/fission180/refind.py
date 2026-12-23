@@ -380,13 +380,12 @@ class Pool:
             not turned(was[0], one) and not turned(was[1], other) for one, other in (now, now[::-1])
         ):
             return True
-        # (a side of the outline swapped for an arc: its wall is round now, and its corners are the corners
-        # they were; the wall that stayed tells)
-        flat, stays = [], []
-        for one in was:
-            (stays if any(not turned(one, other) for other in now) else flat).append(one)
-        changed = [other for other in now if all(turned(one, other) for one in stays)]
-        return len(flat) == len(stays) == len(changed) == 1 and flat[0][0] != changed[0][0]
+        # (a side of the outline swapped for an arc, or both that meet: a wall is round now, and the corners are
+        # the corners they were; a wall that stayed tells)
+        stays = [one for one in was if any(not turned(one, other) for other in now)]
+        went = [one for one in was if one not in stays]
+        came = [other for other in now if all(turned(one, other) for one in stays)]
+        return len(went) == len(came) and all(a[0] != b[0] for a in went for b in came)
 
     def extruded_way(self, origins):
         """1 or -1, the way it goes, when a start or an end is among the origins and its extrude goes to one
@@ -1042,6 +1041,12 @@ def find_again(pool, rec, taken=()):
         if "%s%d" % (kind, i) in taken:
             return Found(None, "not sure: another pick of the step is there", len(alike))
         return Found("%s%d" % (kind, i), SAME, len(alike))
+    if kind == "Edge":  # (the outline drawn again with arcs: the corner is where it was, its walls are other ones)
+        there = {i for i in range(1, pool.count(kind) + 1) if _shape_alike(rec, pool.shape_rec(kind, i))}
+        i = pool.spot(kind, rec, scale, there - among)
+        name = "%s%d" % (kind, i or 0)
+        if i is not None and name not in taken and not _was_another(pool, kind, name, rec):
+            return Found(name, SAME, 1)
     others = rec.get("o")
     lost_others = []
     if others is not None:

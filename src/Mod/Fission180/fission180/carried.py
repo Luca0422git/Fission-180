@@ -33,13 +33,20 @@ def origin(owner, name, steps, began, sketches):
     is what it was called there, `steps` what was done to it since (lineage.history)."""
     if any(kind != "F" for _tag, _did, kind in steps):
         return ""  # (made from an edge: a round, a bevel)
+    maker = None
     if steps and steps[-1][0]:
         maker = _by_number(owner.Document, steps[-1][0])
         if maker is not None and maker.TypeId in SOURCES:
             return _of_source(maker, began[4:]) if began[4:].isdigit() else ""
+    elif steps:
+        index = _of_a_helper(owner, steps, began)
+        if index is not None:
+            return index[0].origin(index[1], sketches)
     step, seen = owner, 0
     if owner.TypeId == "PartDesign::Body" and owner.Tip is not None:
         step = owner.Tip  # (the body has the shape of its last step, face by face)
+    if maker is not None:
+        step = _from_there(step, maker)
     while step is not None and seen < 10000:
         seen += 1
         here = _step(step)
@@ -49,6 +56,31 @@ def origin(owner, name, steps, began, sketches):
                 return here.origin(index, sketches)
         step = getattr(step, "BaseFeature", None)
     return ""
+
+
+def _from_there(step, maker):
+    """`maker`, the step the oldest part of a face's name speaks of, when it lies behind `step`: the steps
+    in between did not number that face (all their names were read for every face: 60 steps, 3 s)."""
+    behind, seen = step, 0
+    while behind is not None and seen < 10000:
+        if behind is maker:
+            return maker
+        behind, seen = getattr(behind, "BaseFeature", None), seen + 1
+    return step
+
+
+def _of_a_helper(owner, steps, began):
+    """(_Step, number of its face) when the oldest step a face's name speaks of worked with shapes that belong
+    to no step; else None. The face a saw cut leaves is "Face1" of the cutting tool there: it was taken for
+    Face1 of the imported body, and a sketch on it went to the part's other end, without a word."""
+    first = next((i for i in reversed(range(len(steps))) if steps[i][0]), -1)
+    if first >= 0:
+        maker = _by_number(owner.Document, steps[first][0])
+    else:  # (a face of that step itself)
+        maker = owner.Tip if owner.TypeId == "PartDesign::Body" else owner
+    here = _step(maker) if maker is not None and getattr(maker, "BaseFeature", None) else None
+    index = here.under(tuple(steps[first + 1 :]), began) if here is not None else 0
+    return (here, index) if index else None
 
 
 def _of_source(maker, index):
@@ -117,7 +149,7 @@ def _one_way(axis):
 class _Step:
     def __init__(self, step, shape, base, before):
         self.step, self.shape, self.base, self.before = step, shape, base, before
-        self._names = None
+        self._names = self._unders = None
         self._befores, self._walls = None, {}
         self._origins = {}
 
@@ -146,6 +178,16 @@ class _Step:
                 for text in twice:
                     del self._names[text]
         return self._names.get(began, 0)
+
+    def under(self, steps, began):
+        """The number of the one face with this history here, or 0."""
+        if self._unders is None:
+            self._unders = {}
+            for i in range(1, self.shape.countElement("Face") + 1):
+                older, text = lineage.history(self.shape, "Face%d" % i)
+                key = (tuple(older), text)
+                self._unders[key] = 0 if key in self._unders else i
+        return self._unders.get((steps, began), 0)
 
     def origin(self, index, sketches):
         if self.base is None or self.before is None or self.before.isNull():
