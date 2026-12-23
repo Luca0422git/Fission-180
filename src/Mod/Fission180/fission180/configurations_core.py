@@ -33,7 +33,15 @@ ASPECTS = (
     "sheet_rule",
     "plastic_rule",
     "property",
+    # configurations_more.py: a joint's limits and where it stands, the size of a hole or a
+    # thread, the words of a sketch's text
+    "joint_limit",
+    "joint_value",
+    "hole_size",
+    "thread_size",
+    "text",
 )
+FORMULAS = ("parameter", "model", "joint_limit", "text")  # a cell may name parameters
 THEME = "theme"
 # aspects that go into a theme table of their own by themselves, and what it is called
 OWN_THEMES = {
@@ -582,6 +590,10 @@ def drop_gone(table, exists):
     return gone
 
 
+def _holds_words(column, texts):
+    return column["kind"] == "text" or column.get("name") in texts
+
+
 def rename_parameter(table, old, new, replace, texts=()):
     """A parameter is called `new` now: its column and every formula follow.
     replace(text, fn): parameters_core._replace; replace(text, fn, True) for a cell of a
@@ -589,12 +601,12 @@ def rename_parameter(table, old, new, replace, texts=()):
     for holder, column in places(table):
         if column["kind"] == "parameter" and column["name"] == old:
             column["name"] = column["label"] = new
-        if column["kind"] in ("parameter", "model"):
+        if column["kind"] in FORMULAS:
             for item in (holder or table)["rows"]:
                 text = item["cells"].get(column["id"])
                 if isinstance(text, str):
                     swap = lambda w: new if w == old else w
-                    words = (True,) if column.get("name") in texts else ()
+                    words = (True,) if _holds_words(column, texts) else ()
                     item["cells"][column["id"]] = replace(text, swap, *words)
 
 
@@ -603,11 +615,11 @@ def uses_parameter(table, name, replace, texts=()):
     (replace, texts: as in rename_parameter)."""
     found = []
     for holder, column in places(table):
-        if column["kind"] not in ("parameter", "model"):
+        if column["kind"] not in FORMULAS:
             continue
         for item in (holder or table)["rows"]:
             seen = []
-            words = (True,) if column.get("name") in texts else ()
+            words = (True,) if _holds_words(column, texts) else ()
             replace(str(item["cells"].get(column["id"]) or ""), lambda w: seen.append(w) or w, *words)
             if name in seen and item["name"] not in found:
                 found.append(item["name"])

@@ -15,6 +15,7 @@ import FreeCADGui as Gui
 from . import appearance, commands, components, doc_epoch, layout_items, material
 from . import configurations as conf
 from . import configurations_core as core
+from . import configurations_more as more
 from . import configurations_series_ui, configurations_sheet_ui, parameters_complete
 from . import ui_icon, ui_icon_path, warn
 from .compat import QtCore, QtWidgets
@@ -165,9 +166,12 @@ class Grid(QtWidgets.QTableWidget):
             switch = column["kind"] in core.SWITCHES
             cell = self._cell(r, self.lead + c, text, item["id"], column["id"], edit=not switch)
             cell.setData(VALUE, value)
-            if column["kind"] == "property":
+            if column["kind"] in ("property", "text"):
                 cell.setData(PLAIN, True)
             if choices:
+                if value is not None and all(value != v for v, _words in choices):
+                    # (not in the list: the editor showed the first entry, and leaving it took it)
+                    choices = [(value, text)] + list(choices)
                 cell.setData(CHOICES, choices)
                 cell.setToolTip("Double-click to pick another one")
             if switch:
@@ -587,6 +591,8 @@ class ConfigurationTable(QtWidgets.QDialog):
         if kind in ("sheet_rule", "plastic_rule"):
             names = [(name, name) for name in conf.rule_names(self.doc, kind)]
             return ([("", "None")] if kind == "plastic_rule" else []) + names
+        if kind in more.KINDS:
+            return more.choices(self.doc, column)
         if kind not in ("material", "appearance"):
             return None
         if kind not in self._choices:

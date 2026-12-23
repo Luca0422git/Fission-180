@@ -16,9 +16,11 @@ THEME_ACTIONS = (
 )  # fmt: skip
 KINDS = (
     "parameter", "size", "suppress", "visibility", "material", "appearance", "insert",
-    "part_number", "description", "sheet_metal_rule", "plastic_rule",
+    "part_number", "description", "sheet_metal_rule", "plastic_rule", "joint_limit",
+    "joint_position", "hole_size", "thread_size", "text",
 )  # fmt: skip
 FORMATS = ("STEP", "STL (Binary)", "STL (ASCII)", "3MF", "OBJ", "USDZ")
+LIMITS = ("angle.min", "angle.max", "angle.rest", "slide.min", "slide.max", "slide.rest")
 NO_TARGET = ("part_number", "description", "plastic_rule")
 NEEDS = {
     "add_columns": ("columns",),
@@ -80,6 +82,10 @@ def _extra_edit(args, problems):
             problems.append("columns[%d]: kind %s needs target" % (i, column.get("kind")))
         if column.get("kind") == "size" and "size" not in column:
             problems.append("columns[%d]: kind size needs size (the label, e.g. Distance)" % i)
+        if column.get("kind") == "joint_limit" and column.get("size") not in LIMITS:
+            problems.append("columns[%d]: kind joint_limit needs size: %s" % (i, " | ".join(LIMITS)))
+        if column.get("kind") == "joint_position" and column.get("size") not in ("angle", "slide"):
+            problems.append("columns[%d]: kind joint_position needs size: angle | slide" % i)
 
 
 define(
@@ -113,7 +119,10 @@ define(
     "component), material or appearance (a body), insert (a component inserted from a design with "
     "configurations: which of them each row has), part_number or description (of the "
     "configuration itself, no target), sheet_metal_rule (a body), plastic_rule (a component, or "
-    "no target: the design)) | remove_column | move_column (to position, 1 is the first of its "
+    "no target: the design), joint_limit (a joint, size: angle.min, angle.max, angle.rest, slide.min, "
+    "slide.max or slide.rest), joint_position (where a joint stands: size angle or slide), hole_size "
+    "(a tapped, clearance or pipe hole: M6x1, M6, 1/8 NPT), thread_size (a Thread step), text (the "
+    "words of a sketch's text)) | remove_column | move_column (to position, 1 is the first of its "
     "table) | add (a new configuration "
     "called name, a copy of the active one, with values) | duplicate | set (values of one "
     "configuration) | activate (the design becomes it) | rename | move (to position, 1 is the "
@@ -122,7 +131,7 @@ define(
     "name; a size is a number in mm / degrees or text (a formula or a value with its unit), a "
     "parameter that holds a text takes that text, "
     "suppress and visibility take true / false (suppressed, shown), material, appearance and the "
-    "rules a name of the libraries, insert a configuration's name of the inserted design. Only the active configuration changes the design; a size that "
+    "rules a name of the libraries, a joint_limit null (off) or a size, insert a configuration's name of the inserted design. Only the active configuration changes the design; a size that "
     "would break it is refused with the reason. Values changed with other tools belong to "
     "the active configuration. The first configuration cannot be moved or deleted. One undo "
     "step a call. Columns that change together: edit_theme_tables. To insert one into another "
@@ -138,7 +147,10 @@ define(
                     {
                         "kind": enum(KINDS, "what the column holds"),
                         "target": string("the parameter's name, or the step's, body's or component's id"),
-                        "size": string("kind size: the size's label (Distance, Radius...)"),
+                        "size": string(
+                            "kind size: the size's label (Distance, Radius...); joint_limit: "
+                            "angle.min...; joint_position: angle or slide"
+                        ),
                     },
                     ["kind"],
                 ),

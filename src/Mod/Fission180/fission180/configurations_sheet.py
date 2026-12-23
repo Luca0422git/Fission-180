@@ -13,12 +13,12 @@ its line and column. Nothing in the design is touched before `apply`, which is o
 import os
 import re
 
-from . import appearance, configurations as conf, log, material, parameters
+from . import appearance, configurations as conf, configurations_more as more, log, material, parameters
 from . import configurations_core as core
 from . import parameters_core, parameters_text, sheet_files, typed_number
 
 NAME, ID = "Configuration", "ID"
-SIZES = ("parameter", "model")
+SIZES = ("parameter", "model") + more.SIZES
 KEEP = object()  # an empty cell: it says nothing
 _YES = {"true", "yes", "1", "on", "x"}
 _NO = {"false", "no", "0", "off"}
@@ -44,7 +44,7 @@ class _Column:
         """The value as a cell of the sheet: a number or a text."""
         if self.size:
             number = self._number(value)
-            return str(value) if number is None else number
+            return conf.value_words(self.doc, self.column, value) if number is None else number
         if self.is_text:
             return self._bare_text(value)
         if value not in self._words:
@@ -100,6 +100,8 @@ class _Column:
                 ]
             elif self.kind == "insert":
                 found = conf.inserted_rows(self.doc.getObject(self.column["object"]))
+            elif self.kind in more.KINDS:
+                found = more.choices(self.doc, self.column) or []
             elif self.kind in ("sheet_rule", "plastic_rule"):
                 found = [(n, n) for n in conf.rule_names(self.doc, self.kind)]
                 if self.kind == "plastic_rule":
@@ -123,9 +125,9 @@ class _Column:
             return self._switch(cell.text)
         if self.size:
             return self._size(cell, unit, comma, now)
-        if self.is_text:
+        if self.is_text or self.kind == "text":
             return self._text(cell.text)
-        if self.choices():
+        if self.choices() and self.kind not in more.KINDS:
             return self._pick(cell.text)
         return conf.checked_value(self.doc, self.column, cell.text)
 
@@ -188,7 +190,7 @@ class _Column:
                     raise Error(str(exc))
         if number is not None:
             text = conf.number_text(number * parameters_core.per_unit(unit), unit)
-        elif unit != self.unit:
+        elif unit != self.unit and text.casefold() != more.OFF.casefold():
             self._refuse_two_units(text, unit)
         value = conf.checked_value(self.doc, self.column, text)
         return now if now is not None and conf.same_size(self.doc, self.column, now, value) else value

@@ -71,5 +71,10 @@ class ConfigurationsSeries(_Check, unittest.TestCase):
     module, words, least = "configurations_series_check", "configurations series", 50
 
 
+@unittest.skipUnless(_command(), "FreeCAD not given (FISSION180_FC_CMD)")
+class ConfigurationsMore(_Check, unittest.TestCase):
+    module, words, least = "configurations_more_check", "configurations more", 225
+
+
 if __name__ == "__main__":
     unittest.main()

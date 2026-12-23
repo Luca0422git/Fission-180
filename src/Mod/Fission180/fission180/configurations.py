@@ -21,7 +21,7 @@ import tempfile
 import FreeCAD as App
 
 from . import appearance, bodies, body_visibility, components, log, material, parameters
-from . import configurations_core as core
+from . import configurations_core as core, configurations_more as more
 from . import parameters_core, parameters_text, primitive_sizes, text_core, timeline_ops, warn
 
 STORE = "Fission180Configurations"  # the hidden object's name (saved in designs: keep it)
@@ -202,6 +202,8 @@ def exists(doc, column):
         obj = doc.getObject(column["object"])
         if obj is None:
             return False
+        if column["kind"] in more.KINDS:
+            return more.there(doc, column)
         if column["kind"] == "insert":
             return _shown_row(obj) is not None  # (Break Link: a part of this design now)
         if column["kind"] == "model":
@@ -268,6 +270,7 @@ def aspects(doc):
         found.append(
             {"group": owner, "label": label, "aspect": dict(aspect, kind="model", label=label)}
         )
+    found += more.aspects(doc, names)
     for name, label in core.PROPERTIES.items():
         found.append(_aspect("This Configuration", label, "property", name=name))
     for part in components.list_components(doc):
@@ -407,6 +410,8 @@ def read_live(doc, column, kept=None, along=()):
         return _size_text(doc, obj, path, kept)
     if kind == "property":
         return kept or ""
+    if kind in more.KINDS:
+        return more.live(doc, column, kept)
     obj = doc.getObject(column["object"]) if column.get("object") else None
     if kind == "insert":
         return _shown_row(obj)[0]
@@ -473,7 +478,10 @@ def unit_of(doc, column):
     """The unit a number of a size column is in when none is typed with it ("" for a count)."""
     if column["kind"] == "parameter":
         return parameters.unit_of_parameter(doc, column["name"]) or ""
-    size = parameters.kind_of_path(*_place(doc, column))
+    if column["kind"] in more.SIZES:
+        size = more.KINDS[column["kind"]].measure(column)
+    else:
+        size = parameters.kind_of_path(*_place(doc, column))
     return {"length": parameters.design_unit(doc), "angle": "deg"}.get(size, "")
 
 
@@ -481,13 +489,21 @@ def same_size(doc, column, one, other):
     """Whether two cells of a size column say the same ("3 in", "76.2 mm"; "a/2", "a / 2")."""
     if one == other:
         return True
+    if column["kind"] in more.SIZES:
+        kind = more.KINDS[column["kind"]].measure(column)
+        read = lambda text: parameters.read(doc, text, kind)
+        return _same_read(read, one, other)
     if column["kind"] == "parameter":
         user = column["name"]
         obj, path = parameters.container(doc), parameters_core.prop_name(user)
     else:
         (obj, path), user = _place(doc, column), None
+    return _same_read(lambda text: _read(doc, text, obj, path, user), one, other)
+
+
+def _same_read(read, one, other):
     try:
-        a, b = (_read(doc, str(text), obj, path, user) for text in (one, other))
+        a, b = read(str(one)), read(str(other))
     except Exception:
         return False
     if a.plain != b.plain:
@@ -569,6 +585,8 @@ def checked_value(doc, column, value):
         return number_text(got.value, unit) if got.plain and _BARE.match(text) else text
     if kind in core.SWITCHES:
         return bool(value)
+    if kind in more.KINDS:
+        return more.checked(doc, column, value)
     if kind == "property":
         return str(value or "").strip()
     if kind == "insert":
@@ -621,6 +639,8 @@ def value_words(doc, column, value):
     kind = column["kind"]
     if kind in core.SWITCHES:
         return core.SWITCHES[kind][0 if value else 1]
+    if kind in more.KINDS:
+        return more.words(doc, column, value)
     if kind == "material":
         row = material.entry(value)
         return row["label"] if row else str(value)
@@ -643,12 +663,13 @@ def cell_words(doc, table, row_id, column):
     """A configuration's value as a drawing's table says it: a formula worked out with that
     configuration's own values ("width / 2" is "15 mm" where width is 30 mm)."""
     value = core.resolve(table, row_id).get(column["id"])
-    if _is_text(doc, column):
+    if _is_text(doc, column) or column["kind"] == "text":
         try:
-            return text_core.evaluate(value, _texts_of(doc, table, row_id, (column["name"],)))
-        except text_core.TextError:
+            own = (column["name"],) if column["kind"] == "parameter" else ()
+            return text_core.evaluate(value, _texts_of(doc, table, row_id, own))
+        except (text_core.TextError, KeyError):
             return str(value)
-    if column["kind"] not in ("parameter", "model") or parameters.is_plain_number(str(value)):
+    if column["kind"] not in ("parameter", "model", "joint_limit") or not value or parameters.is_plain_number(str(value)):
         return value_words(doc, column, value)
     try:
         if column["kind"] == "parameter":
@@ -657,6 +678,8 @@ def cell_words(doc, table, row_id, column):
                 holder.getTypeIdOfProperty(parameters_core.prop_name(user))
             )
             unit = parameters.unit_of_parameter(doc, user)
+        elif column["kind"] == "joint_limit":
+            kind, unit = more.KINDS["joint_limit"].measure(column), unit_of(doc, column)
         else:
             obj, path = _place(doc, column)
             kind = parameters.kind_of_path(obj, path)
@@ -733,6 +756,9 @@ def column_label(doc, column):
         return "%s: Plastic Rule" % doc.Label
     if obj is None:
         return column.get("label", "")
+    if kind in more.KINDS:
+        steps = lambda: timeline_ops.display_names(doc, [step for step, _body in timeline_ops.steps(doc)])
+        return more.title(doc, column, steps)
     if kind == "suppress" and not components.is_component(obj):
         # (every step is asked for: they are numbered per kind)
         steps = [step for step, _body in timeline_ops.steps(doc)]
@@ -773,6 +799,8 @@ def _apply(doc, table, values):
         except ValueError as exc:
             raise Error(str(exc))
     _set_rules(doc, by_kind)
+    if more.apply_first(doc, by_kind) and not (by_kind.get("parameter") or by_kind.get("model")):
+        timeline_ops.recompute_kept(doc)
     _set_sizes(doc, by_kind.get("parameter", []) + by_kind.get("model", []))
     if on:
         timeline_ops.unsuppress(doc, on, hold=True)
@@ -803,6 +831,7 @@ def _apply(doc, table, values):
         store(doc).Table += " "
     for column, value in by_kind.get("visible", []):
         set_shown(doc.getObject(column["object"]), value)
+    more.apply_joints(doc, table, by_kind)
 
 
 def _with_bodies_inside(doc, table, wanted):

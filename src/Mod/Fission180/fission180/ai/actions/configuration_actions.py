@@ -27,7 +27,12 @@ def _row(doc, name):
 def _columns(doc, table):
     """[{"id", "kind", "name"}] of the aspects, as an AI names them."""
     conf, core = _modules()
-    kinds = {"model": "size", "visible": "visibility", "sheet_rule": "sheet_metal_rule"}
+    kinds = {
+        "model": "size",
+        "visible": "visibility",
+        "sheet_rule": "sheet_metal_rule",
+        "joint_value": "joint_position",
+    }
     return [
         {
             "id": column["id"],
@@ -82,8 +87,10 @@ def _value(doc, column, value):
             "%s has no configuration %r (it has: %s)."
             % (column.get("label"), value, ", ".join(n for _i, n in conf_rows(doc, column)))
         )
-    if kind in ("property", "sheet_rule", "plastic_rule"):
+    if kind in ("property", "sheet_rule", "plastic_rule", "hole_size", "thread_size", "text"):
         return str(value or "")
+    if kind == "joint_limit" and value is None:
+        return ""
     if kind == "material":
         for row in material.available():
             if str(value).lower() in (row["key"].lower(), row["label"].lower()):
@@ -100,11 +107,14 @@ def _value(doc, column, value):
     if isinstance(value, bool):
         raise UserError("%s takes a size, not %r." % (column.get("label"), value))
     if isinstance(value, (int, float)):
-        size = (
-            parameters.kinds(doc).get(column["name"])
-            if kind == "parameter"
-            else parameters.kind_of_path(*_place(doc, column))
-        )
+        from ... import configurations_more as more
+
+        if kind in more.SIZES:
+            size = more.KINDS[kind].measure(column)
+        elif kind == "parameter":
+            size = parameters.kinds(doc).get(column["name"])
+        else:
+            size = parameters.kind_of_path(*_place(doc, column))
         return "%r%s" % (value, {"length": " mm", "angle": " deg"}.get(size, ""))
     return str(value)
 
@@ -210,6 +220,27 @@ def _aspect(ctx, doc, wanted):
     if kind == "parameter":
         return conf.aspect_for(doc, "parameter", name=target)
     obj = ctx.resolve(target, "step, body or component")
+    if kind in ("joint_limit", "joint_position"):
+        own = {"joint_position": "joint_value"}.get(kind, kind)
+        rows = [e["aspect"] for e in conf.aspects(doc) if e["aspect"]["kind"] == own]
+        rows = [a for a in rows if a["object"] == obj.Name]
+        hits = [a for a in rows if a["path"] == wanted["size"]]
+        if not hits:
+            raise UserError(
+                "%s has no %r (it has: %s)."
+                % (obj.Label, wanted["size"], ", ".join(a["path"] for a in rows) or "none")
+            )
+        return hits[0]
+    if kind == "text":
+        from ... import text
+
+        texts = [obj] if text.is_text(obj) else text.texts_of(obj)
+        if len(texts) != 1:
+            raise UserError(
+                "%s has %d texts: name the text itself (%s)."
+                % (obj.Label, len(texts), ", ".join(t.Name for t in texts) or "none")
+            )
+        obj = texts[0]
     if kind == "size":
         rows = [r for r in parameters.model_parameters(doc) if r["object"] == obj.Name]
         label = wanted["size"].lower()
