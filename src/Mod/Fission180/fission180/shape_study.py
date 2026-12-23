@@ -457,7 +457,9 @@ class ShapeJob(own.OwnJob):
             text += " The Static Stress study said: %s" % self.unchecked
         part = self.new.Volume / max(setup.volume, 1e-9)
         estimate = {"safety": self.found.safety, "movement": self.found.movement}
-        doubt = score.disagree(self.answer, estimate)
+        at = (self.answer or {}).get("at")
+        corner = checking.inside_corner(setup.shape, at)
+        doubt = score.disagree(self.answer, estimate, corner)
         damaged = score.damaged(self.answer, estimate)
         if damaged and state == score.GOOD:
             state = score.UNKNOWN
@@ -467,7 +469,7 @@ class ShapeJob(own.OwnJob):
         if state == score.WEAK or damaged:
             advice = score.advice(part, self.answer, self.original, opts["safety"], opts["goal"], score.finer(opts) if damaged else None)
         facts = dict(self.made["facts"])
-        notes = ([doubt] if doubt else []) + list(self.notes) + list(getattr(self.found, "notes", [])) + list(facts.pop("notes", []) or [])
+        notes = ([doubt] if doubt else [score.at_corner(at)] if corner else []) + list(self.notes) + list(getattr(self.found, "notes", [])) + list(facts.pop("notes", []) or [])
         thin_at = [float(v) for v in (np.asarray(facts.get("thinnest_at") or (0, 0, 0)) @ np.asarray(setup.frame, float))]
         thin = score.too_thin(facts.get("thinnest"), thin_at, opts["thinnest"] or score.THIN_CUBES * self.grid.step)
         notes += ([thin] if thin else []) + list((self.answer or {}).get("notes", []))

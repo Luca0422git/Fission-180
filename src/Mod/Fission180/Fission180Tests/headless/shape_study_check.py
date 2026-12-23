@@ -196,6 +196,48 @@ def the_check():
     one = shape_study_check.Check(setup.shape, setup)
     one.poll(), one.poll(), one.cancel()
     check("cancelled: nothing left", one.state == "cancelled" and len(App.listDocuments()) == 1, one.message)
+
+    # the mesher refuses a free-formed body (2026-12-23, a bracket): other element sizes are tried, and it is said
+    real, asked = sim.Job, []
+
+    def refusing(times):
+        class Refusing(real):
+            def poll(self):
+                if len(asked) < times and not getattr(self, "said", False):
+                    self.said = True
+                    asked.append(sim.settings(self.study)["mesh"]["size_mm"])
+                    self.message = "Gmsh could not mesh some faces of Body."
+                return "failed" if getattr(self, "said", False) else super().poll()
+
+        del asked[:]
+        return Refusing
+
+    try:
+        sim.Job = refusing(1)
+        other = shape_study_check.check_part(setup.shape, setup)
+        check("refused once: done with smaller elements, and said", asked == [0.0] and other["nodes"] > found["nodes"]
+              and any("could not be meshed with elements of" in n for n in other["notes"]), (asked, other["notes"], other["nodes"]))
+        near("... with the same answer", other["movement"], found["movement"], 0.01)
+        sim.Job = refusing(3)
+        try:
+            shape_study_check.check_part(setup.shape, setup)
+            check("refused three times: no number", False)
+        except sim.SimulationError as exc:
+            check("refused three times: no number, three sizes named", len(asked) == 3 and asked[1] < asked[2]
+                  and "bad spot" in str(exc) and "Gmsh" not in str(exc), (asked, exc))
+    finally:
+        sim.Job = real
+    check("nothing is left behind by the tries", len(App.listDocuments()) == 1, App.listDocuments().keys())
+
+    # sharp inside corners
+    sharp, _study, _loads = l_bracket(doc, 800.0, 280.0, sharp=True)
+    smooth, _study, _loads = l_bracket(doc, 800.0, 280.0)
+    corner = shape_study_check.inside_corner
+    check("the L's inside edge is one, its ends too", corner(sharp.Shape, [20, 10.98, 20]) and corner(sharp.Shape, [20, 0, 20]))
+    for words, shape, at in (("a flat face", sharp.Shape, [40, 20, 20]), ("an outside edge", sharp.Shape, [80, 20, 20]),
+                             ("a bolt hole's rim", sharp.Shape, [20, 10, 31.5]), ("a fillet", smooth.Shape, [28, 20, 20]),
+                             ("nowhere", sharp.Shape, None)):
+        check("%s is not" % words, not corner(shape, at), at)
     App.closeDocument(doc.Name)
 
 
@@ -528,7 +570,7 @@ def the_whole():
     App.closeDocument(doc.Name)
 
 
-def l_bracket(doc, down, sideways):
+def l_bracket(doc, down, sideways, sharp=False):
     """A steel L of 80 x 40 x 80 mm, 20 mm thick, on four bolts; a hole at its end is pushed down, and in a second load case
     sideways: (body, study, bolt holes, load hole)."""
     import FreeCAD as App
@@ -538,7 +580,7 @@ def l_bracket(doc, down, sideways):
 
     shape = Part.makeBox(80, 40, 20).fuse(Part.makeBox(20, 40, 80)).removeSplitter()
     inside = [e for e in shape.Edges if (e.CenterOfMass - App.Vector(20, 20, 20)).Length < 1e-6]
-    shape = shape.makeFillet(8, inside)  # (a sharp inside corner has no true highest stress: every mesh finds another)
+    shape = shape if sharp else shape.makeFillet(8, inside)  # (a sharp inside corner has no true highest stress: every mesh finds another)
     for y, z in ((10, 35), (30, 35), (10, 68), (30, 68)):
         shape = shape.cut(Part.makeCylinder(3.5, 20, App.Vector(0, y, z), App.Vector(1, 0, 0)))
     shape = shape.cut(Part.makeCylinder(6, 20, App.Vector(65, 20, 0)))

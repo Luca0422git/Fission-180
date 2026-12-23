@@ -476,11 +476,22 @@ def damaged(found, estimate):
     return _apart(found, estimate, "movement", MOVEMENT_APART)
 
 
-def disagree(found, estimate):
+def _place(at):
+    return " (at %s)" % ", ".join(fmt(v, 3) for v in at) if at else ""
+
+
+FILLET = "the number there depends on the mesh. A fillet there makes the part stronger and the number reliable."
+
+
+def at_corner(at):
+    return "The highest stress is at a sharp inside corner of the original%s: %s" % (_place(at), FILLET)
+
+
+def disagree(found, estimate, corner=False):
     """A sentence when the check of the body and the estimate on the cubes do not tell the same story ("" when they do). The
     movement comes from the whole body: more than MOVEMENT_APART times apart, the body is not the shape that was worked out.
     The safety factor comes from one place: more than SAFETY_APART times apart with the same movement, that place is a sharp
-    corner or a narrow spot the cubes are too big to see."""
+    corner or a narrow spot the cubes are too big to see (corner: it is a sharp inside corner of the original)."""
     if damaged(found, estimate):
         return ("The check does not agree with the estimate the shape was worked out by (movement %s mm, estimated %s mm). Do not "
                 "rely on this body: a rib may be nearly cut through." % (fmt(found["movement"], 3), fmt(estimate["movement"], 3)))
@@ -490,9 +501,11 @@ def disagree(found, estimate):
     if found["safety"] > estimate["safety"]:
         return "The check finds the body stronger than estimated: safety factor %s, estimated %s." % (
             fmt(found["safety"], 3), fmt(estimate["safety"], 3))
-    return ("The body as a whole is as stiff as worked out, but one small place%s works much harder than estimated (safety factor "
-            "%s, estimated %s): often a sharp inside corner. Round it in the original with a fillet." % (
-                " (at %s)" % ", ".join(fmt(v, 3) for v in at) if at else "", fmt(found["safety"], 3), fmt(estimate["safety"], 3)))
+    apart = "(safety factor %s, estimated %s)" % (fmt(found["safety"], 3), fmt(estimate["safety"], 3))
+    if corner:
+        return "The body as a whole is as stiff as worked out. The highest stress %s is at a sharp inside corner of the original%s: %s" % (
+            apart, _place(at), FILLET)
+    return "The body as a whole is as stiff as worked out, but one small place%s works much harder than estimated %s." % (_place(at), apart)
 
 
 def too_thin(thinnest, at, wanted):
