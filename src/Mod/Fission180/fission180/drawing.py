@@ -33,6 +33,7 @@ import FreeCAD as App
 
 from . import drawing_core as core
 from . import drawing_dims_core as dims_core
+from . import drawing_light
 from . import drawing_sight
 from . import log, warn
 
@@ -1040,7 +1041,7 @@ def add_automatic_views(page, sources, storyboard="", configuration="", part=Non
 
         drawing_configuration.set_configuration(base, configuration)
     # (the base view's own orientation: a flat pattern is drawn from the top)
-    plan = automatic_plan(page, list(base.Source), orientation_of(base), part_turn(base))
+    plan = automatic_plan(page, drawing_light.real(base.Source), orientation_of(base), part_turn(base))
     set_scale(base, plan["scale"])
     base.X, base.Y = plan["views"]["Base"]
     views = [base]
@@ -1136,7 +1137,7 @@ def follow_parts(page):
     for view in all_views(page):
         if not _get(view, PART_AXES, ""):
             continue
-        direction, xdir = _turned_axes(orientation_of(view), part_turn(view), list(view.Source))
+        direction, xdir = _turned_axes(orientation_of(view), part_turn(view), drawing_light.real(view.Source))
         way = drawing_sight.look(view.Source, direction, xdir)
         if (way - view.Direction).Length < 1e-7:
             if (V(*xdir) - view.XDirection).Length < 1e-7:
@@ -1170,7 +1171,8 @@ def add_base_view(
     if part is not None:
         _add(view, "App::PropertyString", PART_AXES, part.Name)
     view.Source = list(sources)
-    view.Direction = drawing_sight.look(view.Source, direction, xdir)
+    drawing_light.settle(view)
+    drawing_sight.aim(view, direction, xdir)
     view.XDirection = V(*xdir)
     view.ScaleType = "Custom"
     view.Scale = scale
@@ -1186,8 +1188,8 @@ def add_base_view(
 
 def set_base_orientation(view, orientation):
     """A base view's orientation; its projected views turn with it."""
-    direction, xdir = _turned_axes(orientation, part_turn(view), list(view.Source))
-    view.Direction = drawing_sight.look(view.Source, direction, xdir)
+    direction, xdir = _turned_axes(orientation, part_turn(view), drawing_light.real(view.Source))
+    drawing_sight.aim(view, direction, xdir)
     view.XDirection = V(*xdir)
     _add(view, "App::PropertyString", "Fission180Orientation", orientation)
     _turn_children(view)
@@ -1205,7 +1207,7 @@ def _turn_children(view):
             direction, xdir, _normal = core.section_axes(axes_of(view), info)
         else:
             direction, xdir = core.projected_axes(axes_of(view), child_kind)
-        child.Direction = drawing_sight.look(child.Source, direction, xdir)
+        drawing_sight.aim(child, direction, xdir)
         child.XDirection = V(*xdir)
         _turn_children(child)
 
@@ -1489,7 +1491,8 @@ def add_projected(parent, kind_name, x, y):
         from . import drawing_exploded
 
         drawing_exploded.inherit(parent, view)  # (an exploded view's projections too)
-    view.Direction = drawing_sight.look(view.Source, direction, xdir)
+    drawing_light.settle(view)
+    drawing_sight.aim(view, direction, xdir)
     view.XDirection = V(*xdir)
     view.ScaleType = "Custom"
     view.Scale = scale_of(parent)
@@ -1560,7 +1563,8 @@ def add_auxiliary(parent, p1, p2, place):
     from . import drawing_exploded
 
     drawing_exploded.inherit(parent, view)
-    view.Direction = drawing_sight.look(view.Source, direction, xdir)
+    drawing_light.settle(view)
+    drawing_sight.aim(view, direction, xdir)
     view.XDirection = V(*xdir)
     view.ScaleType = "Custom"
     view.Scale = scale_of(parent)
@@ -2883,7 +2887,8 @@ def _view_sources(view):
     cut = [s for s in (_get(view, "Fission180CutSources", []) or []) if alive(s)]
     if cut:
         return cut
-    return [s for s in getattr(view, "Source", []) if alive(s) and kind(s) != "DrawingDepth"]
+    own = drawing_light.real([s for s in getattr(view, "Source", []) if alive(s)])
+    return [s for s in own if alive(s) and kind(s) != "DrawingDepth"]
 
 
 def round_features(view):
@@ -4217,7 +4222,7 @@ def _placed_key(view):
     """Where the components of the parts a view draws stand ("" when it draws no body of
     its own: an exploded view's or a breakout's copy is followed by its own module)."""
     parts = []
-    for src in getattr(view, "Source", []) or []:
+    for src in drawing_light.real(s for s in getattr(view, "Source", []) or [] if alive(s)):
         if not alive(src) or kind(src) == "DrawingDepth":
             continue
         place = _parent_placement(src)
@@ -4420,6 +4425,14 @@ def refresh(page):
         changed |= follow_parts(page)
     except Exception as exc:
         warn("views in a part's own axes: %s" % exc)
+    for view in drawing_light.refresh(page):  # (parts that have modeled threads now)
+        changed = True
+        if App.GuiUp:
+            from . import drawing_exploded
+
+            drawing_exploded.STALE.add((page.Document.Name, view.Name))
+        else:
+            view.recompute()
     redrawing = []
     try:
         redrawing = follow_placements(page)
@@ -4616,6 +4629,7 @@ def delete_objects(doc, objects):
                 users = [u for u in copy.InList if is_view(u) and u.Name not in names]
                 if not users:
                     names.append(copy.Name)
+    names += [n for n in drawing_light.unused(doc, names) if n not in names]
     rank = {DIMENSION: 0, BALLOON: 0, SYMBOL: 0, ANNOTATION: 0}
     order = [doc.getObject(n) for n in names if doc.getObject(n) is not None]
     if any(o.TypeId in (DETAIL, COMPLEX) for o in order):
