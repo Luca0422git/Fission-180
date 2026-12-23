@@ -417,6 +417,12 @@ def the_body():
     check("a second study, of the new body", len(sim.studies(doc)) == 2 and sim.study_bodies(checked) == [made], checked.Label)
     sim.solve(checked)
     stats = sim.summary(checked)["stats"]
+    from fission180 import appearance, simulation_results
+
+    said = simulation_results.verdict(checked)
+    check("green in the study, green in its check", done["state"] == "good" and said[0] != "below", (done["text"], said))
+    check("other studies keep the usual target", simulation_results.targets_of(study) == (3.0, 6.0))
+    check("it looks like the original", appearance.shown_look(made) == appearance.shown_look(body), appearance.shown_look(made))
     near("it says what the check said: safety", stats["safety"]["min"], done["new"]["safety"], 0.02)
     near("it says what the check said: movement", stats["displacement"]["max"], done["new"]["movement"], 0.02)
     check("making the body does not make the study out of date", not sim.out_of_date(study))
@@ -602,7 +608,7 @@ def l_bracket(doc, down, sideways, sharp=False):
     material.assign(body, "steel")
     round_ = [("Face%d" % i, f) for i, f in enumerate(body.Shape.Faces, 1) if f.Surface.TypeId == "Part::GeomCylinder"]
     bolts = [n for n, f in round_ if f.Surface.Radius < 4]
-    hole = next(n for n, f in round_ if f.Surface.Radius > 4)
+    hole = next(n for n, f in round_ if abs(f.Surface.Radius - 6) < 1e-6)  # (the fillet is round too)
     study = sim.create_study(doc, "shape_optimization", None, [body])
     loads = []
     for force, way in ((down, [0, 0, -1]), (sideways, [0, 1, 0])):
@@ -720,7 +726,7 @@ def the_bracket():
     solid = shape_study.solid_of(study)
     rounds = [f for f in solid.Faces if f.Surface.TypeId == "Part::GeomCylinder"]
     near("the bolt holes are whole", sum(f.Area for f in rounds if f.Surface.Radius < 4), 4 * 2 * math.pi * 3.5 * 20, 0.002)
-    near("the loaded hole is whole", sum(f.Area for f in rounds if f.Surface.Radius > 4), 2 * math.pi * 6 * 20, 0.002)
+    near("the loaded hole is whole", sum(f.Area for f in rounds if abs(f.Surface.Radius - 6) < 1e-6), 2 * math.pi * 6 * 20, 0.002)
     check("one closed body", solid.isValid() and len(solid.Solids) == 1 and solid.isClosed(), len(solid.Faces))
     setup = shape_setup.setup_of(study)
     fine = shape_study_check.Check(solid, setup, element_size=first["cube"])

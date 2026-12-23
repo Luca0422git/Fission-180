@@ -330,12 +330,19 @@ def _shake_units(study):
     return length, core.convert(1.0, length), stress, core.convert(1.0, stress)
 
 
+def targets_of(study):
+    """The safety factor targets a study's results start with."""
+    from . import shape_study_body
+
+    return shape_study_body.targets_of(study) or core.DEFAULT_TARGETS  # (the check of an optimized body: what was wanted)
+
+
 def verdict(study, lower=None, upper=None, case=None, rows=None):
     """(state, headline, [sentences]) of a study's results: the safety factor against the
     targets, or for a study without one what its frequencies, load factors or temperatures mean
     (simulation_studies_core.headline)."""
     kind = kind_of(study)
-    lower, upper = core.targets(lower, upper)
+    lower, upper = core.targets(*(targets_of(study) if lower is None and upper is None else (lower, upper)))
     if rules.has_safety(kind):
         state, head, advice = core.verdict(
             min_safety(study, case),

@@ -495,6 +495,8 @@ def disagree(found, estimate, corner=False):
     if damaged(found, estimate):
         return ("The check does not agree with the estimate the shape was worked out by (movement %s mm, estimated %s mm). Do not "
                 "rely on this body: a rib may be nearly cut through." % (fmt(found["movement"], 3), fmt(estimate["movement"], 3)))
+    if (estimate or {}).get("safety"):  # (the check stops counting at 15)
+        estimate = dict(estimate, safety=min(estimate["safety"], core.SAFETY_CAP))
     if not _apart(found, estimate, "safety", SAFETY_APART):
         return ""
     at = found.get("at")

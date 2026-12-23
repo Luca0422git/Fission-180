@@ -129,6 +129,22 @@ def b_check():
 
 def b_edit():
     ui.choose(field("shape"), "Box")
+
+
+def _box_drawn():
+    """The preview comes a moment after the choice; picked faces are drawn with an offset, a box is not."""
+    from pivy import coin
+
+    from fission180 import shape_study_ui
+
+    root = shape_study_ui.RegionPanel.last.drawn.root
+    return root.getNumChildren() > 1 and not isinstance(root.getChild(1).getChild(0), coin.SoPolygonOffset)
+
+
+b_edit.done = _box_drawn
+
+
+def b_box():
     h.shot("region-box")
     h.check("a box has its three sizes", field("region_X").isVisible() and not field("region_depth").isVisible())
     s.cancel()
@@ -225,6 +241,8 @@ def f_design():
 def f_design_look():
     h.shot("created-design")
     h.check("the original is hidden", not bar().ViewObject.Visibility)
+    new, old = (list(b.ViewObject.ShapeAppearance)[0].DiffuseColor[:3] for b in (s.body("Bar, optimized (too weak)"), bar()))
+    h.check("the new body has the original's colour", max(abs(a - b) for a, b in zip(new, old)) < 0.01, (new, old))
 
 
 def f_undo():
@@ -243,7 +261,7 @@ def f_undone():
 
 h.run(
     "sim_shape_optimization",
-    [setup, enter, a_open, a_look, a_change, a_done, a_check, b_open, b_pick, b_look, b_done, b_check, b_edit, c_open,
+    [setup, enter, a_open, a_look, a_change, a_done, a_check, b_open, b_pick, b_look, b_done, b_check, b_edit, b_box, c_open,
      c_tick, c_look, c_check, d_solve, d_look, e_change, e_solve, e_look, f_create, f_look, f_design, f_design_look,
      f_undo, f_undone],
     paced_by="state",

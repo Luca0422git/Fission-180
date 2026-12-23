@@ -92,6 +92,7 @@ class Verdict(unittest.TestCase):
         self.assertNotIn("fillet", said)
         sharp = score.disagree(corner, {"safety": 4.19, "movement": 0.0554}, True)
         self.assertIn("sharp inside corner of the original (at 20, 11, 20): the number there depends on the mesh. A fillet", sharp)
+        self.assertEqual(score.disagree({"safety": 15.0, "movement": 1}, {"safety": 60.0, "movement": 1}), "")
         self.assertIn("stronger", score.disagree({"safety": 9, "movement": 1}, {"safety": 3, "movement": 1}))
         self.assertEqual(score.finer(score.options({"detail": "coarse"})), "medium")
         self.assertIsNone(score.finer(score.options({"detail": "fine"})))

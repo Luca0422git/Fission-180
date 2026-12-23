@@ -512,7 +512,7 @@ class Session:
         self.bands = False  # the safety factor target bands
         self.ranges = {}  # result key -> (lo, hi) set in Legend Min/Max (base unit)
         self.grey_outside = False  # values beyond the legend's range drawn grey
-        self.targets = core.DEFAULT_TARGETS
+        self.targets = results_data.targets_of(study)
         self.probes = []  # {"node": index} or {"point": (x, y, z), "values": {...}}
         self.points = []  # Point Probes: {"at": (x, y, z) on the unloaded part, "where": ...}
         self.hover = None  # the probe under the mouse while a probe tool is open (not kept)
