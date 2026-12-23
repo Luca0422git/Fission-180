@@ -116,6 +116,8 @@ WALK = [
 
 
 def walk_steps(entries, look=""):
+    from fission180 import screens
+
     steps = []
     for title, command in entries:
 
@@ -144,7 +146,7 @@ def walk_steps(entries, look=""):
             )
             blank = h.blank_buttons(d)
             h.check("A %s%s: every button paints" % (title, look), not blank, blank)
-            screen = d.screen().availableGeometry()
+            screen = screens.of(d).availableGeometry()
             frame = d.frameGeometry()
             h.check(
                 "A %s%s is on the screen, no larger than it" % (title, look),
