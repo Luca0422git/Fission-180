@@ -1,0 +1,228 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""From cubes back to a smooth body (fission180/voxel_body_core.py); no FreeCAD, but SciPy: where the plain python3 has
+none, headless/voxel_body_check.py runs these in FreeCAD's own (case "unit"). What is right comes from formulas: the
+volume of a ball, a ring and a slanted bar, and how far the surface is from them. "No crossing triangles" is said by
+crossings.py, which knows nothing of how the mesh was made."""
+
+import math
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+
+try:
+    import numpy as np
+    import scipy  # noqa: F401
+
+    from fission180 import mesh_boolean_core, voxelize_core
+    from fission180 import voxel_body_core as vb
+    from fission180.voxel_core import Grid, Stopped, VoxelError
+    from Fission180Tests.headless.crossings import crossing
+    from Fission180Tests.unit.test_voxelize_core import ball, both, box, tube, volume
+except ImportError:  # pragma: no cover
+    np = None
+
+
+def rod(q, a, b, r):
+    """How far outside a round rod from a to b the points q are."""
+    a, b = np.asarray(a, float), np.asarray(b, float)
+    t = np.clip((q - a) @ (b - a) / ((b - a) @ (b - a)), 0.0, 1.0)
+    return np.linalg.norm(q - a - t[..., None] * (b - a), axis=-1) - r
+
+
+def bracket(h=2.0, soft=0.0):
+    """An L-shaped bracket with two bolt holes in its back and one in its foot, and a density of rods between them:
+    (grid, density, (points, triangles), [the holes' faces], known cubes)."""
+    p, f = mesh_boolean_core.boolean(*box((0, 0, 0), (80, 40, 80)), *box((14, -1, 14), (81, 41, 81)), "Cut")
+    for y in (10, 30):
+        c, g = tube(4, 20, n=48)
+        p, f = mesh_boolean_core.boolean(p, f, np.column_stack([c[:, 2] - 3, c[:, 0] + y, c[:, 1] + 62]), g, "Cut")
+    c, g = tube(6, 20, n=48)
+    p, f = mesh_boolean_core.boolean(p, f, c + np.array([60, 20, -3]), g, "Cut")
+    m = p[f]
+    holes = [(p, f[(np.hypot(m[:, :, 1] - y, m[:, :, 2] - 62) < 4.01).all(axis=1) & (np.ptp(m[:, :, 0], axis=1) > 1)])
+             for y in (10, 30)]
+    holes.append((p, f[(np.hypot(m[:, :, 0] - 60, m[:, :, 1] - 20) < 6.01).all(axis=1) & (np.ptp(m[:, :, 2], axis=1) > 1)]))
+    grid, filled = voxelize_core.voxelize(p, f, h)
+    known, q = filled >= 0.5, grid.centers()
+    rods = [((7, 10, 62), (7, 8, 7), 5), ((7, 30, 62), (7, 32, 7), 5), ((7, 8, 7), (60, 14, 7), 5),
+            ((7, 32, 7), (60, 26, 7), 5), ((7, 10, 40), (30, 14, 7), 4), ((7, 30, 40), (30, 26, 7), 4),
+            ((7, 10, 62), (7, 30, 62), 5), ((7, 10, 30), (7, 30, 45), 3.5)]
+    d = np.min([rod(q, *r) for r in rods], axis=0)
+    for y in (10, 30):
+        d = np.minimum(d, np.hypot(q[..., 1] - y, q[..., 2] - 62) - 8)
+    d = np.minimum(d, np.hypot(q[..., 0] - 60, q[..., 1] - 20) - 11)
+    density = np.clip(0.5 - d / (soft * h), 0, 1) if soft else (d < 0).astype(float)
+    return grid, np.where(known, density, 0.0), (p, f), holes, known
+
+
+@unittest.skipIf(np is None, "needs numpy and scipy")
+class Body(unittest.TestCase):
+    def made(self, far, size, h=1.0, volume=None, soft=0.0, **more):
+        """The body of "inside where far(q) < 0" in a box, checked for what every body must be."""
+        inside = box((0, 0, 0), size)
+        grid = Grid((0, 0, 0), h, [round(s / h) for s in size])
+        d = far(grid.centers())
+        density = np.clip(0.5 - d / (soft * h), 0.0, 1.0) if soft else (d < 0).astype(float)
+        p, t, facts = vb.body(grid, density, inside, volume=volume, **more)
+        self.sound(p, t, facts, inside)
+        on_box = ((p < 1e-6) | (p > np.array(size) - 1e-6)).any(axis=1)
+        return p, t, facts, far(p[~on_box])
+
+    def sound(self, p, t, facts, inside, pieces=1):
+        self.assertTrue(facts["watertight"] and mesh_boolean_core.is_closed(t))
+        self.assertEqual(facts["pieces"], pieces)
+        self.assertEqual(crossing(p, t), [])
+        self.assertAlmostEqual(volume(p, t) / facts["volume"], 1.0, places=9)
+        self.assertAlmostEqual(facts["volume"] / facts["asked"], 1.0, delta=0.01)
+        lo, hi = inside[0].min(axis=0), inside[0].max(axis=0)
+        self.assertTrue((p >= lo - 1e-3).all() and (p <= hi + 1e-3).all())
+        out = vb.printable(p, t)
+        self.assertEqual([w for w in out["problems"] if "pieces" not in w], [])
+
+    def test_no_stairs_on_a_slanted_bar(self):
+        way = np.array([-1.0 / 12, 0, 1]) / math.hypot(1, 1.0 / 12)  # one cube up every twelve
+        p, t, facts, off = self.made(lambda q: np.abs((q - np.array([40, 0, 10])) @ way) - 3.2, (80, 12, 20))
+        # (steps: 0.29 of a cube off on average, and half a cube at the most)
+        self.assertLess(off.std(), 0.12)
+        self.assertLess(np.abs(off).max(), 0.35)
+        self.assertAlmostEqual(facts["thinnest"], 6.4, delta=0.7)
+
+    def test_ball_and_ring(self):
+        want = 4.0 / 3.0 * math.pi * 1000
+        p, t, facts, off = self.made(lambda q: np.linalg.norm(q - 15.3, axis=-1) - 10, (30, 30, 30), volume=want)
+        self.assertAlmostEqual(facts["volume"] / want, 1.0, delta=0.01)
+        self.assertLess(np.abs(off).max(), 0.2)
+
+        def ring(q):
+            c = q - np.array([20.2, 20.1, 8.3])
+            return np.hypot(np.hypot(c[..., 0], c[..., 1]) - 13, c[..., 2]) - 4
+
+        for soft in (0.0, 1.5):
+            p, t, facts, off = self.made(ring, (40, 40, 16), volume=2 * math.pi**2 * 13 * 16, soft=soft)
+            self.assertLess(np.abs(off).max(), 0.4)
+            self.assertEqual(len(np.unique(t)) - len(t) // 2, 0)  # (Euler: one hole through it)
+            self.assertAlmostEqual(facts["thinnest"], 8.0, delta=0.8)
+
+    def test_thin_rods_stay(self):
+        ends = [((3, 10, 3), (37, 10, 30)), ((3, 10, 30), (37, 10, 3)), ((3, 10, 3), (3, 10, 30)), ((37, 10, 3), (37, 10, 30))]
+        for r in (1.1, 0.9):
+            p, t, facts, off = self.made(lambda q: np.min([rod(q, a, b, r) for a, b in ends], axis=0), (40, 20, 34))
+            # (four rods, a cross between two posts: two openings on each side of the crossing, joined up)
+            self.assertEqual(len(np.unique(t)) - len(t) // 2, 2 - 2 * 2)
+            self.assertGreater(facts["thinnest"], 0.8)
+
+    def test_a_bracket_with_bolt_holes(self):
+        for soft in (0.0, 1.0):
+            grid, density, inside, holes, known = bracket(soft=soft)
+            p, t, facts = vb.body(grid, density, inside, holes, known=known)
+            self.sound(p, t, facts, inside)
+            self.assertLess(facts["keep_deviation"], 0.02)
+            self.assertGreater(facts["thinnest"], 3.0)
+            # the bolt holes, measured on the mesh: every corner of them lies on the circle
+            q = p[(np.hypot(p[:, 0] - 60, p[:, 1] - 20) < 6.5) & (p[:, 2] < 14.1)]
+            self.assertGreater(len(q), 40)
+            self.assertLess(np.abs(np.hypot(q[:, 0] - 60, q[:, 1] - 20) - 6.0).max(), 0.02)
+            # sharp edges of the original: the corner lines of the holes are there, on the plane
+            self.assertTrue((np.abs(p[:, 2] - 14.0) < 1e-6).sum() > 40)
+
+    def test_the_volume_asked_for(self):
+        grid, density, inside, holes, known = bracket()
+        for part in (0.9, 1.15):
+            asked = part * float(density.sum()) * grid.cell_volume
+            p, t, facts = vb.body(grid, density, inside, holes, known=known, volume=asked)
+            self.sound(p, t, facts, inside)
+            self.assertAlmostEqual(facts["volume"] / asked, 1.0, delta=0.01)
+
+    def test_a_volume_to_keep(self):
+        """A bush (a ring with its hole) in a plate, joined by one arm: all of the bush, exactly."""
+        plate = box((0, 0, 0), (60, 30, 10))
+        c, g = tube(8, 10, n=64, holes=5)
+        bush = c + np.array([45, 15, 0]), g
+        hole, hg = tube(5, 12, n=64)
+        inside = mesh_boolean_core.boolean(*plate, hole + np.array([45, 15, -1]), hg, "Cut")
+        grid, filled = voxelize_core.voxelize(*inside, 1.0)
+        density = ((rod(grid.centers(), (0, 15, 5), (45, 15, 5), 3.4) < 0) & (filled >= 0.5)).astype(float)
+        p, t, facts = vb.body(grid, density, inside, [bush])
+        self.sound(p, t, facts, inside)
+        r = np.hypot(p[:, 0] - 45, p[:, 1] - 15)
+        self.assertGreaterEqual(r.min(), 5.0 * math.cos(math.pi / 64) - 0.002)
+        # (on the far side of the bush nothing sticks out of it)
+        self.assertLess(r[p[:, 0] > 46].max(), 8.02)
+        self.assertGreater(facts["volume"], volume(*bush) + 0.8 * math.pi * 3.4**2 * 37)
+
+    def test_crumbs_bubbles_and_two_bodies(self):
+        size, grid = (40, 20, 20), Grid((0, 0, 0), 1.0, (40, 20, 20))
+        q = grid.centers()
+        density = (np.linalg.norm(q - np.array([10, 10, 10]), axis=-1) < 7).astype(float)
+        density[30:32, 5:7, 5:7] = 1.0  # a crumb
+        density[10, 10, 10] = 0.0  # a bubble
+        p, t, facts = vb.body(grid, density, box((0, 0, 0), size), volume=4.0 / 3.0 * math.pi * 343)
+        self.sound(p, t, facts, box((0, 0, 0), size))
+        self.assertEqual(facts["hollows"], 0)
+        self.assertGreater(facts["dropped"], 4.0)
+        # two bodies, each with a face to keep: both stay, and it says so
+        inside = both(box((0, 0, 0), (12, 20, 20)), box((20, 0, 0), (40, 20, 20)))
+        full = voxelize_core.fill(grid, *inside)
+        ends = [(inside[0], inside[1][:2]), (inside[0], inside[1][14:16])]
+        p, t, facts = vb.body(grid, full, inside, ends)
+        self.sound(p, t, facts, inside, pieces=2)
+        self.assertTrue(facts["notes"])
+        self.assertAlmostEqual(facts["volume"], 12 * 400 + 20 * 400, delta=5)
+
+    def test_a_big_hollow_stays_and_is_told(self):
+        grid = Grid((0, 0, 0), 1.0, (20, 20, 20))
+        density = (np.linalg.norm(grid.centers() - 10, axis=-1) > 6).astype(float)
+        inside = box((0, 0, 0), (20, 20, 20))
+        p, t, facts = vb.body(grid, density, inside)
+        self.sound(p, t, facts, inside)
+        self.assertEqual(facts["hollows"], 1)
+        self.assertAlmostEqual(facts["volume"], 8000 - 4.0 / 3.0 * math.pi * 216, delta=80)
+
+    def test_all_of_the_body(self):
+        p, f = tube(10, 8, holes=4)
+        grid, filled = voxelize_core.voxelize(p, f, 0.9)
+        q, t, facts = vb.body(grid, (filled >= 0.5).astype(float), (p, f), volume=volume(p, f))
+        self.assertAlmostEqual(volume(q, t) / volume(p, f), 1.0, delta=0.002)
+
+    def test_what_cannot_be(self):
+        grid, inside = Grid((0, 0, 0), 1.0, (10, 10, 10)), box((0, 0, 0), (10, 10, 10))
+        full = np.ones(grid.shape)
+        for call in (
+            lambda: vb.body(grid, 0 * full, inside), lambda: vb.body(grid, full[:5], inside),
+            lambda: vb.body(grid, full, (inside[0], inside[1][:-1])), lambda: vb.body(grid, full, inside, volume=5000.0),
+        ):
+            with self.assertRaises(VoxelError):
+                call()
+        with self.assertRaises(Stopped):
+            vb.body(grid, full, inside, progress=lambda part, words: part < 0.2)
+
+
+@unittest.skipIf(np is None, "needs numpy and scipy")
+class Measured(unittest.TestCase):
+    def test_how_thin(self):
+        for (p, f), want in ((box((0, 0, 0), (10, 10, 2)), 2.0), (tube(10, 8, holes=8.5, n=128), 1.5), (tube(2, 30), 4.0)):
+            self.assertAlmostEqual(vb.thinnest(p, f, 0.5)[0], want, delta=0.02 * want)
+        # (nothing thin: a cube; and a wedge, whose edge is an edge and no wall)
+        wedge = np.array([[0, 0, 0], [20, 0, 0], [20, 0, 3], [0, 8, 0], [20, 8, 0], [20, 8, 3.0]])
+        sides = np.array([(0, 1, 2), (3, 5, 4), (0, 4, 1), (0, 3, 4), (1, 5, 2), (1, 4, 5), (2, 3, 0), (2, 5, 3)])
+        self.assertAlmostEqual(volume(wedge, sides), 240.0)
+        for p, f in (box((0, 0, 0), (10, 10, 10)), (wedge, sides)):
+            self.assertIsNone(vb.thinnest(p, f, 0.5)[0])
+
+    def test_what_a_printer_minds(self):
+        p, f = box((0, 0, 0), (10, 10, 10))
+        self.assertEqual(vb.printable(p, f)["overhang"], 0.0)
+        s = math.sqrt(0.5)
+        on_edge = p @ np.array([[s, 0, s], [0, 1, 0], [-s, 0, s]])
+        self.assertAlmostEqual(vb.printable(on_edge, f, angle=46)["overhang"], 1.0 / 3.0)
+        self.assertEqual(vb.printable(on_edge, f, angle=44)["overhang"], 0.0)
+        two = vb.printable(*both(ball(5.0, n=16), ball(5.0, n=16, middle=(6, 0, 0))))
+        self.assertTrue(two["crossing"] and two["pieces"] == 2 and len(two["problems"]) == 2)
+        self.assertFalse(vb.printable(p, f[:-1])["closed"])
+        self.assertTrue(vb.printable(*box((0, 0, 0), (10, 10, 0.5)), wall=0.8)["problems"])
+
+
+if __name__ == "__main__":
+    unittest.main()
