@@ -85,7 +85,7 @@ FILE MENU [in=file,quick]
 
 WORKSPACES [in=workspace]
   Design
-  Generative Design [out=generative design is out of scope]
+  Generative Design
   Render
   Animation
   Simulation
@@ -585,6 +585,33 @@ SIMULATION RESULTS [in=tab:sim_results]
     Show Min/Max
   FINISH RESULTS
     Finish Results
+
+# GENERATIVE DESIGN workspace (track next-generative; docs/fission180/parity/generative-design.md)
+GENERATIVE DESIGN [in=tab:gen_design]
+  STUDY
+    New Generative Study
+    Study Settings
+  DESIGN SPACE
+    Preserve Geometry
+    Obstacle Geometry
+    Starting Shape
+    Symmetry Plane
+  DESIGN CONDITIONS
+    Structural Constraints
+    Structural Loads
+    Load Case?
+    Gravity?
+  DESIGN CRITERIA
+    Objectives
+    Manufacturing
+  MATERIALS
+    Study Materials
+  GENERATE
+    Pre-check
+    Previewer?
+    Generate
+  EXPLORE
+    Explore
 
 MARKING MENU [in=marking]
   Ring

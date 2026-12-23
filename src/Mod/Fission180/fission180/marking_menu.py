@@ -544,6 +544,13 @@ def _open_for_state(global_pos, view_widget=None):
             return None
     except Exception as exc:
         warn("marking menu: %s" % exc)
+    try:  # the GENERATIVE DESIGN workspace's own ring (generative_ui)
+        from . import generative_ui
+
+        if generative_ui.active():
+            return generative_ui.open_marking_menu(global_pos)
+    except Exception as exc:
+        warn("generative marking menu: %s" % exc)
     try:  # the RENDER workspace's own ring (render_ui, track F)
         from . import render_ui
 

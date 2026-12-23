@@ -153,10 +153,12 @@ time you start it, but treat that as a safety net, not a plan.
   surface modeling, patterns, components and joints, mesh, drawings, 3D printing, and more;
   the Form workspace (sculpting: [sculpting.md](sculpting.md));
   the Simulation workspace's linear studies (Static Stress, Modal Frequencies, Structural Buckling,
-  Thermal, Thermal Stress) and Electronics Cooling; Render ([render.md](render.md): its renderer comes with the next full build);
-  Animation; and Manufacture's milling. It does **not** have
-  the other simulation studies (nonlinear, event, shape optimization), turning, multi-axis or additive CAM, electronics, Generative
-  Design, or cloud collaboration. Some options inside the tools that do exist are shown greyed
+  Thermal, Thermal Stress); Render ([render.md](render.md): its renderer comes with the next full build);
+  Animation; and Manufacture's milling. Shape Optimization, Generative Design
+  ([generative-design.md](generative-design.md)) and Electronics Cooling are built but still greyed out
+  while their results are being checked. It does **not** have
+  the other simulation studies (nonlinear, event), turning, multi-axis or additive CAM, electronics or
+  cloud collaboration. Some options inside the tools that do exist are shown greyed
   out with the reason. For example, the Fillet options Setback corners and Curvature (G2)
   continuity, and the Chamfer corner types Miter and Blend, need work
   that OpenCASCADE (FreeCAD's geometry engine) does not do yet.
