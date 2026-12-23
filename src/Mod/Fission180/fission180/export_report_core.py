@@ -264,8 +264,7 @@ def _mesh_gaps(facts, out):
             _item(
                 "copies_without",
                 n,
-                "%s in linked copies of components (a linked copy has solid bodies only; Paste New "
-                "copies mesh bodies too)" % plural(n, "mesh body", "mesh bodies"),
+                "%s of the originals that linked copies of components lack (Paste New copies them)" % plural(n, "mesh body", "mesh bodies"),
             )
         )
 

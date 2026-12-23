@@ -364,7 +364,9 @@ def check(kind, options):
     if kind == "mirror":
         if options.get("plane") is None:
             raise pattern.NeedsPick("Select the mirror plane: a plane or a flat face.")
-    if not instances.source_bodies(source):
+    from . import mesh_copies
+
+    if not instances.source_bodies(source) and not mesh_copies.meshes_in(source):
         raise PatternError("%s has no body to repeat yet." % source.Label)
 
 

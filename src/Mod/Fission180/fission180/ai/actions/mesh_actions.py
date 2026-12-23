@@ -55,7 +55,7 @@ def mesh_body(ctx, ident):
     from ... import bodies
 
     doc = ctx.need_doc()
-    found = mesh.mesh_bodies(doc)
+    found = [m for m in mesh.mesh_bodies(doc) if mesh.kind(m) != mesh.LINKED_COPY]
     listed = ", ".join("%s (id %r)" % (b.Label, b.Name) for b in found[:8])
     if not ident:
         if len(found) == 1:
@@ -68,7 +68,9 @@ def mesh_body(ctx, ident):
         raise UserError(
             "This design has %d mesh bodies (%s): say which with body." % (len(found), listed)
         )
-    obj = doc.getObject(ident)
+    from ... import mesh_copies
+
+    obj = mesh_copies.original(doc.getObject(ident))  # (what is done to it is done to all of them)
     if obj is None:
         named = [b for b in found if b.Label == ident]
         if len(named) == 1:

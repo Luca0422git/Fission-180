@@ -1136,7 +1136,35 @@ def _turned(points, faces, flat, near):
     return np.array(sorted(changed), dtype=np.int64)
 
 
+NEAR = 8.0  # times `small`: the edges longer than that are not looked at again and again (_merged)
+
+
 def _merged(points, faces, free, small, locked, refused, progress=None):
+    """One round of `tidied`: (faces, where each point went, (names of the edges, their moved ends)). Only
+    the triangles at points with a short edge are worked on: they are few, and there are many turns."""
+    size = len(points)
+    a, b = faces.reshape(-1), faces[:, (1, 2, 0)].reshape(-1)
+    gap = points[a] - points[b]
+    close = np.einsum("ij,ij->i", gap, gap) < (NEAR * small) ** 2
+    mine = np.zeros(size, dtype=bool)
+    mine[a[close]] = mine[b[close]] = True
+    some = mine[faces].any(axis=1)
+    used = np.unique(faces[some])
+    number = np.full(size, -1, dtype=np.int64)
+    number[used] = np.arange(len(used))
+    one, other = number[refused // size], number[refused % size]
+    there = (one >= 0) & (other >= 0)
+    found, to, (names, ends) = _merged_here(
+        points[used], number[faces[some]], free[used], small, locked[used], mine[used],
+        _names(one[there], other[there], len(used)), progress)
+    final = np.arange(size)
+    final[used] = used[to]
+    names = _names(used[names // len(used)], used[names % len(used)], size) if len(names) else names
+    return np.concatenate([faces[~some], used[found]]), final, (names, used[ends])
+
+
+def _merged_here(points, faces, free, small, locked, mine, refused, progress=None):
+    """`mine`: the points all of whose triangles are here."""
     size = len(points)
     faces = faces.copy()
     final = np.arange(size)
@@ -1152,7 +1180,7 @@ def _merged(points, faces, free, small, locked, refused, progress=None):
         if len(now):
             names = names[~np.isin(names, now)]
         a, b = names // size, names % size
-        ok = ~(locked[a] & locked[b])
+        ok = ~(locked[a] & locked[b]) & mine[a] & mine[b]
         names, a, b = names[ok], a[ok], b[ok]
         if not len(names):
             # (what could not be done may be possible now, or the other way round)
