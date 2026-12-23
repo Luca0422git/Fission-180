@@ -9,10 +9,10 @@ Jobs:
 
 | Job | State | Started | Ended | Seconds | Load at start (1, 5, 15 min) | Load at end |
 |---|---|---|---|---|---|---|
-| shape-beams | waiting |  |  |  |  |  |
-| shape-cantilever | waiting |  |  |  |  |  |
-| shape-mbb | waiting |  |  |  |  |  |
-| shape-michell | waiting |  |  |  |  |  |
+| shape-beams | not started (paused at the coordinator's request) |  |  |  |  |  |
+| shape-cantilever | not started (paused at the coordinator's request) |  |  |  |  |  |
+| shape-mbb | not started (paused at the coordinator's request) |  |  |  |  |  |
+| shape-michell | not started (paused at the coordinator's request) |  |  |  |  |  |
 
 | | Case | What | Ours | Published | Difference | Tolerance | Source | Note | Settled | Seconds (whole case) |
 |---|---|---|---|---|---|---|---|---|---|---|
