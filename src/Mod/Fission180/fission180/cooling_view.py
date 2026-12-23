@@ -462,7 +462,7 @@ def glyphs(sep, doc, kind, opts, refs, color=None, transparency=0.0):
         for obj, _sub in picks[:1]:
             study = _study_with(doc, bodies.body_of(obj) or obj)
         size = signs.size() or 5.0
-        for opening in cooling.openings_at(picks, kind.title()):
+        for opening in cooling.openings_at(picks, kind.title(), kind=kind):
             for depth in opening.depth:
                 rim = [p + opening.along * depth for p in _outline(opening)]
                 sep.addChild(signs._polyline([tuple(p) for p in rim], look, 3.0))

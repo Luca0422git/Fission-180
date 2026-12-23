@@ -146,7 +146,7 @@ class CoolingPanel(simulation_panels.ItemPanel):
             return ""
         if self.kind in ("fan", "vent"):
             try:
-                found = cooling.openings_at(self.picks, self.info()["title"])
+                found = cooling.openings_at(self.picks, self.info()["title"], kind=self.kind)
             except simulation_core.SimulationError as exc:
                 return str(exc)
             area = core.area_words(sum(o.area for o in found), self.units)

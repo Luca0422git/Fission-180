@@ -9,6 +9,7 @@ import tempfile
 import traceback
 
 import FreeCAD as App
+import Part
 
 from fission180 import cooling, cooling_core
 from fission180 import simulation as sim
@@ -77,6 +78,7 @@ def openings():
     end = designs.face_of(shell, lambda f: abs(f.CenterOfMass.x - 120.0) < 1e-6)
     (field,) = cooling.openings_at([(shell, end)])
     near("a grille's field", field.area, 40.0 * 20.0, 1e-6)
+    near("as deep as its wall", abs(field.depth[1] - field.depth[0]), 2.0, 1e-3)
     near("its holes", field.holes, 3 * 160.0, 1e-6)
     inner = designs.face_of(shell, lambda f: abs(f.CenterOfMass.x - 118.0) < 1e-6)
     (field,) = cooling.openings_at([(shell, inner)])
@@ -87,7 +89,80 @@ def openings():
     near("a drawn fan's area", body.area, 15.0 * 15.0 * 3.14159265 / 4, 1e-3)
     top = designs.face_of(parts["lid"], lambda f: f.CenterOfMass.z > 39.999)
     (flat,) = cooling.openings_at([(parts["lid"], top)])
-    near("a flat face without a hole", flat.area, 120.0 * 80.0, 1e-6)
+    # (its rim lies on the case's walls: cut away there, air would slip in under the grille)
+    near("a lid without a hole: what is over the inside of the case", flat.area, 116.0 * 76.0, 1.0)
+    near("through the lid", abs(flat.depth[1] - flat.depth[0]), 2.0, 1e-3)
+    plain = Part.makeBox(120, 80, 38).cut(Part.makeBox(116, 76, 40, App.Vector(2, 2, 2)))
+    shell = designs.make_body(doc, plain, "Plain")
+    end = designs.face_of(shell, lambda f: abs(f.CenterOfMass.x) < 1e-6)
+    (flat,) = cooling.openings_at([(shell, end)])
+    near("a wall without a hole: not the side walls and the floor behind its edges", flat.area, 76.0 * 36.0, 1.0)
+    near("its middle", flat.middle.z, 20.0, 0.01)
+
+
+@case
+def grille_not_drawn():
+    """A Vent on a plain wall and one on the lid: only the wall goes, and no air gets in beside them."""
+    import numpy as np
+
+    doc, parts = new()
+    study = study_of(doc, parts)
+    low = designs.face_of(parts["case"], lambda f: abs(f.CenterOfMass.x) < 1e-6)
+    top = designs.face_of(parts["lid"], lambda f: f.CenterOfMass.z > 39.999)
+    for body, face in ((parts["case"], low), (parts["lid"], top)):
+        sim.add_item(study, "load", "vent", [(body, face)], {"free": 40.0, "hole": 2.0})
+    made = cooling.plan(study)
+    ag = cooling._grid()
+    names = [s.name for s in made.case.solids]
+    # (the walls at the vents' edges, near them and far behind)
+    whole = {"Case": [(1, 1, 20), (60, 1, 20), (60, 79, 20), (1, 40, 1), (60, 40, 1), (119, 40, 20)],
+             "Lid": [(60, 1, 39), (60, 79, 39), (1, 40, 39), (119, 40, 39)]}
+    for key in ("fast", "normal"):
+        grid = ag.make_grid(made.case, ag.Options(cells=cooling_core.cells_of(key)))
+        label, openings, _notes = ag.rasterize(made.case, grid)
+
+        def at(field, point):
+            return field[tuple(int(v) for v in np.ravel(grid.find(np.array([point], float))))]
+
+        for body, points in whole.items():
+            for point in points:
+                expect("%s grid, still there: %s at %s" % (key, body, point), at(label, point) == names.index(body))
+        expect("%s grid, the grilles are open" % key, at(label, (1, 40, 20)) < 0 and at(label, (60, 40, 39)) < 0)
+        # with both vents stopped up no air gets from the inside to the room
+        region = cooling.regions(label < 0, openings)
+        inside, room = at(region, (20, 40, 30)), at(region, (-50, 40, 100))
+        expect("%s grid, no way past the grilles" % key, inside >= 0 and inside != room, "%s %s" % (inside, room))
+
+
+@case
+def filter_drawn_as_a_body():
+    """A square filter plate over a square hole, wider than it: the whole hole goes through the filter, and no air
+    gets in by its corners or its rim."""
+    import numpy as np
+
+    for wide in (30.0, 40.0):  # (in the hole's size, and lying over its edge)
+        doc = App.newDocument("Filter")
+        doc.UndoMode = 1
+        parts = designs.boxed(doc, lid=False)
+        lid = Part.makeBox(120, 80, 2, V(0, 0, 38)).cut(Part.makeBox(30, 30, 4, V(45, 25, 37)))
+        parts["lid"] = designs.make_body(doc, lid, "Lid")
+        plate = Part.makeBox(wide, wide, 2.0, V(60 - wide / 2, 40 - wide / 2, 40.0 if wide > 30 else 38.0))
+        parts["filter"] = designs.make_body(doc, plate, "Filter")
+        for name in ("lid", "filter"):
+            designs.set_material(parts[name], "abs")
+        doc.recompute()
+        study = study_of(doc, parts)
+        sim.add_item(study, "load", "vent", [(parts["filter"], "")], {"free": 40.0, "filter": 20.0})
+        made = cooling.plan(study)
+        near("the hole, %g wide filter" % wide, (made.case.vents[0].hi[0] - made.case.vents[0].lo[0]) ** 2, 900.0, 5.0)
+        expect("square", not made.case.vents[0].round)
+        ag = cooling._grid()
+        grid = ag.make_grid(made.case, ag.Options(cells=60000))
+        label, openings, _notes = ag.rasterize(made.case, grid)
+        region = cooling.regions(label < 0, openings)
+        inside, room = (region[tuple(int(v) for v in np.ravel(grid.find(np.array([at], float))))] for at in ((20, 40, 30), (-50, 40, 100)))
+        expect("no way past the filter, %g wide" % wide, inside >= 0 and inside != room, "%s %s" % (inside, room))
+        App.closeDocument(doc.Name)
 
 
 @case
