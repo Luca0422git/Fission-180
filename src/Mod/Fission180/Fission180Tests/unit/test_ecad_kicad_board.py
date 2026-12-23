@@ -287,6 +287,29 @@ def test_damaged_files_are_refused_with_a_sentence(case):
     assert type(caught.value) is not ValueError and len(str(caught.value)) < 400
 
 
+def test_scrambled_files_never_fail_in_another_way():
+    """Pieces lost, doubled and swapped (seeded): read, or refused with a sentence; what was read can be written."""
+    import random
+
+    rng = random.Random(180)
+    whole = [board_file(FOOTPRINT + COPPER), FIVE]
+    for _ in range(300):
+        pieces = re.findall(r'"(?:[^"\\]|\\.)*"|[()]|[^\s()"]+|\s+', rng.choice(whole))
+        for _ in range(rng.choice([1, 1, 3])):
+            spot = rng.randrange(len(pieces))
+            what = rng.randrange(3)
+            if what == 0:
+                pieces[spot] = rng.choice(["", "()", "((a))", "nan", "1e99", "-1", '"x"', "(at)", "yes", "(x (y))"])
+            elif what == 1:
+                pieces[spot] = rng.choice(pieces)
+            else:
+                del pieces[spot : spot + rng.randrange(1, 20)]
+        try:
+            pcb.write(pcb.read("".join(pieces)))
+        except (mod.BoardFileError, sexpr.SexprError):
+            pass
+
+
 def test_every_cut_file_is_refused():
     text = board_file(FOOTPRINT + COPPER)
     for end in range(0, len(text) - 1, 37):
