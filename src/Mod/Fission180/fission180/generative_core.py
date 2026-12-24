@@ -55,6 +55,7 @@ DEFAULTS = {
     "detail": "standard",
 }
 MARGIN = 0.2
+MOST_SAFE = 10.0  # the Static Stress study shows no safety factor above 15, and a part has to be shown to be a little better than asked
 TRIES = 6  # bodies the real study may judge for one outcome at most
 SEARCHES = 3  # of them, found by the optimizer; the others are one of those with its ribs evenly thicker or thinner
 THICKER = 0.6  # the part of its grown material a shape may gain or lose that way in all: past it another shape is searched
@@ -113,7 +114,7 @@ def settings(saved=None, changes=None):
     light, stiff, ways = out["light"], out["stiff"], out["ways"]
     for row in (light, stiff, *ways.values()):
         row["on"] = bool(row["on"])
-    light["safety"] = _number(light["safety"], "The safety factor", low=1.0, high=100.0)
+    light["safety"] = _number(light["safety"], "The safety factor", low=1.0, high=MOST_SAFE)
     if light["movement"] is not None:
         light["movement"] = _number(light["movement"], "The largest movement", over=0.0)
     if stiff["mass"] is not None:
@@ -592,7 +593,8 @@ def reasons(rows, say_mass=None, say_length=None):
         if any(r.get("stale") for r in rows):
             return None, "The study was changed since these outcomes were made: Generate again."
         if any(r["state"] == MEETS and r["make"]["level"] < 2 for r in rows):
-            return None, "None is recommended: what is strong enough here did not keep everything that was asked. Its notes say what."
+            able = [r for r in rows if r["state"] == MEETS and r["make"]["level"] < 2]
+            return None, "None is recommended. " + " ".join("%s: %s" % (r["title"], r.get("why") or "it did not keep everything that was asked.") for r in able[:3])
         if any(r["state"] == MEETS for r in rows):
             return None, "What is strong enough here cannot be made well the way that was asked: allow supports, more tool directions or another way."
         if checked:

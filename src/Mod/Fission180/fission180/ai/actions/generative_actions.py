@@ -321,6 +321,10 @@ def make_outcome(ctx, args):
     volume = body.Shape.Volume
     facts["volume_mm3"] = _rounded(volume, 6)
     warn = ""
-    if row["state"] != _core().MEETS:
+    if row["state"] != _core().MEETS or not row.get("met", True):
         warn = " It does not meet what was asked: %s" % (row.get("why") or "")
+    if row["make"]["level"] == 2:
+        warn += " It cannot be made well the way that was asked: %s" % row["make"]["words"]
+    if row["stale"]:
+        warn += " It is out of date: the study or a body was changed since it was made."
     return json_result(facts, "Done: %s (id '%s') is in the design, made of %s.%s" % (body.Label, body.Name, obj.Label, warn))
