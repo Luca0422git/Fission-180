@@ -36,6 +36,8 @@ ROOM = 1.5  # cubes: holes less than about 2 (PAST + ROOM) wide are filled out t
 PAD = 4  # empty cubes round the grid, for the material to run past the body
 ROUNDS = 300  # of the smoothing
 THIN = 0.6  # of a rib's half width: how much of it may go at most
+MATTERS = 0.03  # of the volume asked for: a body off by more says so (it said "1.68e+04 mm3 of 1.663e+04 mm3", 2026-12-24)
+OFF = "The body came out with "  # (that note's beginning: generative.py says it in grams)
 WITHIN = 0.003  # of the volume asked for: near enough to stop looking
 SLIM = 0.25  # cubes: what a rib of up to two cubes may lose on each side
 FAR = 4.0  # cubes: how far the surface moves in or out at most to meet the volume asked for
@@ -370,8 +372,8 @@ class Work:
         facts.update(
             asked=self.asked, pieces=pieces, dropped=dropped + self.dropped, shift=shift * self.step,
             keep_deviation=self.kept(p, t), notes=self.notes)
-        if abs(facts["volume"] - self.asked) > 0.01 * self.asked:
-            self.notes.append("The volume asked for could not be met: %.4g mm3 of %.4g mm3." % (facts["volume"], self.asked))
+        if abs(facts["volume"] - self.asked) > MATTERS * self.asked:
+            self.notes.append(OFF + "%.3g cm3 of material, and %.3g cm3 were asked for." % (1e-3 * facts["volume"], 1e-3 * self.asked))
         if pieces > 1:
             self.notes.append("The body is in %d pieces." % pieces)
         return p, t, facts

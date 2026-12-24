@@ -238,9 +238,31 @@ def judged(row, chosen):
     return row
 
 
+HEAVY_PRINT = 1.25  # times the weight of "any shape": from there on a print says what the rest is for (a bracket: 790 g, 470 g)
+
+
+def say_heavy_prints(rows):
+    """Adds the reason to the notes of each print that holds and is much heavier than the lightest unrestricted part of the same
+    material and limits. The rest of it carries nothing: it stands under what would hang over."""
+    def held(way):
+        return [r for r in rows if r["making"]["way"] == way and r["state"] in (MEETS, UNMADE) and not r.get("stale") and r.get("mass")]
+
+    for row in held(PRINT):
+        same = [r["mass"] for r in held(FREE) if r["material_key"] == row["material_key"] and r["goal"] == row["goal"]]
+        if same and row["mass"] > HEAVY_PRINT * min(same):
+            row["notes"] = ["It weighs %s g, and the unrestricted part %s g. Most of the extra weight holds up what would otherwise hang in "
+                            "the air while it is printed. Another build direction may save some of it: tick one more in Ways of Making." % (
+                                fmt(1e3 * row["mass"], 3), fmt(1e3 * min(same), 3))] + list(row.get("notes") or [])
+
+
 def answer_kept(answer):
     """What of one mesh's answer stays with the outcome: all that other limits need to judge it by."""
-    return {k: answer[k] for k in ("safety", "movement", "surely", "open", "rough") if answer.get(k) is not None}
+    out = {k: answer[k] for k in ("safety", "movement", "surely", "open", "rough", "long") if answer.get(k) is not None}
+    if answer.get("sharp"):
+        out["sharp"] = {"safety": float(answer["sharp"]["safety"]), "at": [float(v) for v in answer["sharp"]["at"]]}
+    if len(answer.get("cases") or ()) > 1:  # (elements too long count only in a load case that could still decide)
+        out["cases"] = [{k: c[k] for k in ("safety", "rough", "long") if c.get(k) is not None} for c in answer["cases"]]
+    return out
 
 
 def _verdict(row, goal):

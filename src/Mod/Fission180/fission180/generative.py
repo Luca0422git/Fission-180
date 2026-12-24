@@ -1067,6 +1067,10 @@ def rows(study, now=None):
             warn("%s: %s: %s" % (row["title"], type(exc).__name__, exc))
             row.update(stale=True, stale_why="It cannot be read well from the file. Generate again.")
         out.append(row)
+    try:
+        core.say_heavy_prints(out)
+    except Exception as exc:  # (damaged numbers again: the lists go without the sentence)
+        warn("no comparison of the prints' weights: %s: %s" % (type(exc).__name__, exc))
     return out
 
 
@@ -1774,7 +1778,7 @@ class Run:
             row = {"shape": box["shape"], "wanted": box["wanted"], "found": found.get("safety"), "moved": found.get("movement"), "mass": found.get("mass")}
             row["good"] = core.good(goal, found)
             row["doubt"] = shape_study_core.only_by_a_bound(found, *core.asked_of(goal))  # (a crease nobody can judge: it is not said that it failed)
-            row["unsure"] = found.get("once") is not None or bool(found.get("rising") or found.get("coarse"))  # (no pass, though its number is above the limit)
+            row["unsure"] = found.get("once") is not None or bool(found.get("rising") or found.get("coarse") or found.get("sharp"))  # (no pass, though its number is above the limit)
             row["met"] = getattr(box["result"], "met", None) is not False or self._may_be_thin(task, box["result"])  # (the way of making, on its cubes)
             row["missed"] = "" if row["met"] else str((list(getattr(box["result"], "notes", None) or []) or [""])[0]).partition(":")[0].rstrip(".")
             row.update(found=found.get("safety"), result=found, made=box["made"], density=box["result"], searched=box.get("searched"))
@@ -1888,6 +1892,8 @@ class Run:
             return None, "No editable form came out of this part: it has thin or crowded places. Make a solid body of it."
 
     def _finish(self, task):
+        from . import voxel_body_core
+
         best, box, wish = self._best, self._box, task.wish
         found, material = best["result"], wish["material"]
         state = core.UNCHECKED if not found or found.get("safety") is None or found.get("once") is not None or found.get("rising") or (
@@ -1905,6 +1911,7 @@ class Run:
             state = core.UNMADE
         notes = task.notes + ([best["apart"]] if best.get("apart") else []) + list(getattr(best["density"], "notes", None) or []) + list(found.get("notes") or []) + self.space.notes
         grown = [str(n) for n in (getattr(best["made"], "facts", None) or {}).get("notes") or []]  # (an opening that grew shut, ...)
+        grown = [n for n in grown if not n.startswith(voxel_body_core.OFF)] + _off(best)
         weights = _weights(task, state, best)
         grew = [] if weights and wish["goal"]["goal"] == core.STIFF else _thickened(best)
         hollow = shape_study_core.hollow(int((getattr(best["made"], "facts", None) or {}).get("hollows") or 0))
@@ -2081,6 +2088,17 @@ def _missed(made):
     facts = getattr(made, "facts", None) or {}
     volume, asked = facts.get("volume"), facts.get("asked")
     return asked if volume and asked and abs(volume / asked - 1.0) > 0.01 else None
+
+
+def _off(best):
+    """[] or a sentence: how far the body's weight is from the one it was made for, when that matters."""
+    from .voxel_body_core import MATTERS
+
+    facts = getattr(best["made"], "facts", None) or {}
+    volume, asked, now = facts.get("volume"), facts.get("asked"), best.get("mass")
+    if not (volume and asked and now) or abs(volume / asked - 1.0) <= MATTERS:
+        return []
+    return ["It was to weigh %s g and came out with %s g: this shape gets no closer to it." % (core.fmt(1e3 * now * asked / volume, 3), core.fmt(1e3 * now, 3))]
 
 
 def _the_same(task, box):
