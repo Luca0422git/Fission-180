@@ -35,6 +35,8 @@ The shape is built from small cubes, so an area thinner than a cube keeps one wh
 ## Green or red
 
 - **Green**: the check says the new part reaches the safety factor you wanted (2 at first).
+- **Amber, "This shape is poor"**: strong enough, but the same weight could do much more. The notes say how to do better, mostly
+  more material or a finer Detail. Amber also stands for a result that is out of date.
 - **"Right at the edge of what Fixed 1 holds ..."** in the notes: the study holds a bolt hole perfectly stiff, a real bolt gives a
   little. The calculated stress just at that edge can then be no real number: it grows with every finer mesh. Fission 180 tries that
   out, and leaves the edge out only where it grows. Check the bolt and what it presses on separately.
@@ -53,7 +55,7 @@ The shape is built from small cubes, so an area thinner than a cube keeps one wh
 - **The new body has not been checked**: the check could not be done, and the card says why. There is no strength number then, so
   do not use the part. Try another Detail or a slightly different weight.
 
-A body you create from a result that is not green is called "(too weak)", "(moves too far)" or "(not checked)" in the browser, so
+A body you create from a result that is not green is called "(too weak)", "(moves too far)", "(poor shape)", "(not as asked)" or "(not checked)" in the browser, so
 nobody mistakes it for a finished part later.
 
 The colours on the shape show how hard each place works. They are an estimate; the numbers in the table are from the check.
@@ -88,6 +90,10 @@ These rules cost some stiffness. The part gets a little heavier or bends a littl
 - Solve Configurations does not take this study: switch to one configuration at a time and solve.
 - With nothing but its own weight on it, a part loses whatever carries only itself, whole ends too. Keep what must stay with
   Preserve Region, or add the load it is there for.
+- With nothing but its own weight on it, a part whose ribs are only two cubes thick can come out much softer than a simple V of two
+  ribs. The study often says so ("This shape is poor"). Smaller cubes help; a thicker minimum rib does not.
+- A load on a bare edge, without an area to keep there and with ribs of two cubes, may be called poor although it is decent. Put a
+  Preserve Region where the load is, or use smaller cubes.
 - It only knows the loads you typed. A part that is dropped, or pushed from another side, may break: add a load case for it.
 - Check important parts yourself, and with a real test. The numbers are a guide, not a promise.
 

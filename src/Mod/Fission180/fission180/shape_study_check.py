@@ -19,7 +19,7 @@ from . import simulation_core as core
 SimulationError = core.SimulationError
 GONE = "%s: the face it was on is not in the new part, so it cannot be checked there."
 PARTLY = "%s: only %d %% of its face is left in the new part; it carries the same total."
-OTHER_SIZES = (2.0 / 3.0, 4.0 / 3.0)  # of the usual element size: tried when the mesher refuses a free-formed body
+OTHER_SIZES = (0.85, 2.0 / 3.0, 4.0 / 3.0)  # of the usual element size: tried when the mesher refuses a free-formed body
 INSIDE = 0.58  # of the way round an edge: more material than this (210 degrees) is a sharp inside corner; a smooth edge has half
 OTHER_SIZE = "The check could not be meshed with elements of %s mm; it was done with elements of %s mm."
 # The stress at the rim of what is held rigidly may be no real number (see Check.judged). Measured with holes of 2, 4 and 10 mm radius
@@ -32,8 +32,18 @@ RIM_LEAST = 0.05  # mm: no smaller than this
 RIM_BAND, RIM_BAND_FLAT = 2.5, 2.0  # of these elements: what is nearer to a rim that does not settle does not count
 RIM_SETTLED, RIM_GROWS = 1.10, 1.20  # times higher with elements half as big: up to the first it counts, from the second on it does not
 RIM_AWAY = 1.5  # times lower than elsewhere, with the big elements: no finer mesh makes it the highest (it grew by 1.35 at most)
+RIM_NEXT = 2.0  # the elements get this much bigger one after the other away from the rim (a study's usual 1.5 took 112,000 nodes for 8 rims)
 RIM_NODES = 70  # about so many nodes come with each element along a rim (measured: 61 to 67)
 RIM_MOST = 40000  # nodes the rims may add; above it their elements, and with them the band, are bigger
+# Free-formed bodies get a few elements without any height from the mesher (measured: 0.00008 of an even one). A second pass of
+# Gmsh lifts the worst to about 0.003; a peak that still sits on one that is flatter than FLAT is no answer.
+SMOOTH_PROP = "SimMeshSmooth"  # on the check's study: that pass (simulation.py reads it)
+FLAT = 0.001  # of the volume of an even element with the same longest side
+FLAT_AGAIN = 0.85  # of the element size, once more
+FLAT_NOTE = (
+    "The highest stress%s sits on an element of the mesh that has next to no height, in two meshes: the number is rough. The higher "
+    "stress of the two counts."
+)
 RIGID = ("fixed", "pin", "displacement")  # (a Frictionless face lets the material slide: no such peak on a flat one)
 NO_MESH = (
     "The check could not be meshed (tried elements of %s mm): the surface of the body has a bad spot. Try again with another "
@@ -160,6 +170,8 @@ def refine(study, body, found, part=1.0):
     for row in found:
         if row["name"].startswith("Edge"):
             sizes.setdefault(round(row["size"] * part, 4), []).append((body, row["name"]))
+    if sizes:
+        _sim().set_settings(study, {"mesh": {"adjacent_ratio": RIM_NEXT}})
     for size, picks in sizes.items():
         _sim().add_item(study, "mesh", "local", picks, {"size": size})
 
@@ -235,7 +247,7 @@ def measured(study, held=()):
     import numpy as np
 
     sim = _sim()
-    rows, inside, nearest = [], None, None
+    rows, inside, nearest, mesh, places = [], None, None, None, []
     for case in sim.load_cases(study):
         stats = (sim.summary(study, case["id"]) or {}).get("stats") or {}
         row = {
@@ -250,7 +262,7 @@ def measured(study, held=()):
             "rims": {},
         }
         rows.append(row)
-        found = sim.results(study, case["id"]) if held else None
+        found = sim.results(study, case["id"])
         if found is None or row["away"]["safety"] is None:
             continue
         points = np.array([tuple(p) if p is not None else (np.nan,) * 3 for p in found.points], float)
@@ -258,14 +270,16 @@ def measured(study, held=()):
         used = np.isfinite(points).all(1) & np.isfinite(safety) & np.isfinite(stress)
         if inside is None or len(inside) != len(points):  # (every load case has the same mesh)
             inside, nearest = np.zeros(len(points), bool), np.zeros(len(points), int)
-            inside[used], nearest[used] = near_rims(points[used], held)
+            inside[used], nearest[used] = near_rims(points[used], held) if held else (False, 0)
 
         def worst_of(which):
             there = np.flatnonzero(used & which)
             if not len(there):
                 return None
             top = there[np.argmax(stress[there])]
-            return {"safety": float(safety[there].min()), "stress": float(stress[top]), "at": [round(float(c), 4) for c in points[top]]}
+            places.append({"safety": float(safety[there].min()), "stress": float(stress[top]), "at": [round(float(c), 4) for c in points[top]],
+                           "node": found.node_ids[top]})
+            return places[-1]
 
         away = worst_of(~inside)
         if away is None:
@@ -275,7 +289,30 @@ def measured(study, held=()):
             there = worst_of(inside & np.isin(nearest, [n for n, r in enumerate(held) if r["face"] == face]))
             if there is not None:
                 row["rims"][face] = there
+        mesh = found.mesh or mesh
+    if mesh is not None:
+        even = flatness(mesh, [p["node"] for p in places])
+        for place in places:
+            place["even"] = round(even.get(place.pop("node"), 1.0), 6)
     return rows
+
+
+def flatness(mesh, nodes):
+    """{node: the flattest element at it, 0..1} of a FemMesh: an element's volume against an even one's with the same longest side."""
+    import numpy as np
+
+    wanted, found = set(nodes), {}
+    for element in mesh.Volumes if wanted else ():
+        corners = mesh.getElementNodes(element)
+        touched = wanted.intersection(corners)
+        if not touched:
+            continue
+        p = np.array([tuple(mesh.getNodeById(n)) for n in corners[:4]])
+        longest = max(np.linalg.norm(p[i] - p[j]) for i in range(4) for j in range(i))
+        even = abs(np.dot(p[1] - p[0], np.cross(p[2] - p[0], p[3] - p[0]))) * 2.0**0.5 / longest**3
+        for node in touched:
+            found[node] = min(found.get(node, 1.0), float(even))
+    return found
 
 
 def _times(before, now):
@@ -329,7 +366,7 @@ def judged(rows, before=None, known=None, held=()):
         safety = [c["safety"] for c in counts if c["safety"] is not None]
         top = max(counts, key=lambda c: c["stress"] or 0.0)
         cases.append({"id": row["id"], "label": row["label"], "safety": min(safety) if safety else None, "movement": row["movement"],
-                      "stress": top["stress"], "at": top["at"]})
+                      "stress": top["stress"], "at": top["at"], "even": top.get("even", 1.0)})
     worst = max(cases, key=lambda c: c["stress"] or 0.0)
     known_ = [c["safety"] for c in cases if c["safety"] is not None]
     return {
@@ -337,6 +374,7 @@ def judged(rows, before=None, known=None, held=()):
         "movement": max((c["movement"] or 0.0) for c in cases),
         "stress": worst["stress"],
         "at": worst["at"],
+        "even": min(c["even"] for c in cases),  # (how flat the elements are that these numbers come from: FLAT)
         "cases": cases,
         "rims": told,
     }
@@ -358,6 +396,8 @@ class Check:
         self.shape, self.setup, self.element_size = shape, setup, element_size
         self.like, self.part = like, part
         self.rims, self.before, self.elapsed = [], None, 0.0  # (before: measured() of the first of the two solves)
+        self.first = None  # its job
+        self.flat = None  # the result whose peak sat on a flat element, while the body is meshed again
         self.state, self.message, self.result = "running", "Preparing the check", None
         self.notes = []
         self.sizes = list(OTHER_SIZES)  # still to try when the mesher refuses
@@ -398,6 +438,8 @@ class Check:
                 body.ShapeMaterial = self.setup.card
             study, self.notes = make_study(doc, body, self.setup, element_size=self.element_size)
             self.usual = self.usual or _sim()._global_size(study, self.shape)
+            bodies.add_prop(study, "App::PropertyBool", SMOOTH_PROP, "Fission180")
+            setattr(study, SMOOTH_PROP, True)
             self.rims = rims(bodies.global_shape(body, copy=False), self.setup, self.usual)
             part = self.part * (min(self.element_size / self.usual, 1.0) if self.element_size and self.like is not None else 1.0)
             refine(study, body, self.rims, part if self.like is not None or self.before is not None else 2.0 * part)
@@ -417,13 +459,20 @@ class Check:
             if state == "running":
                 return self.state
             self.elapsed += self.job.elapsed
-            if state == "failed" and self.before is not None:  # (the finer rims cannot be meshed or solved: nothing to compare)
-                log("shape check: once more with finer rims: %s" % self.job.message)
-                rows, self.before = self.before, None
-                self._done(rows, self.first)
-                self._end("done", "Done")
+            if state == "failed" and self.flat is None and self._again():
+                self.before = None  # (the two solves are compared: both with the same elements)
                 return self.state
-            if state == "failed" and self._again():
+            if state == "failed" and (self.before is not None or self.flat is not None):
+                log("shape check: once more: %s" % self.job.message)
+                if self.before is not None:  # (the finer rims cannot be solved: nothing to compare)
+                    rows, self.before = self.before, None
+                    self._done(rows, self.first)
+                    if self._flat():
+                        return self.state
+                else:
+                    self.result = self.flat
+                    self.result["notes"] = [FLAT_NOTE % score._place(self.flat["at"])] + self.flat["notes"]
+                self._end("done", "Done")
                 return self.state
             if state == "done":
                 rows = measured(self.job.study, self.rims)
@@ -433,6 +482,8 @@ class Check:
                     self.job, self.message = None, "Once more with finer elements at the edge of what is held"
                     return self.state
                 self._done(rows, self.job)
+                if self._flat():
+                    return self.state
             self._end(state, NO_MESH % self._sizes_said() if self.refused and state == "failed" else self.job.message)
         except SimulationError as exc:
             self._end("failed", str(exc))
@@ -454,6 +505,24 @@ class Check:
         self.result["seconds"] = round(self.elapsed, 1)
         mesh = (self.job.summary or {}).get("mesh") or {}
         self.result["nodes"] = mesh.get("nodes")
+
+    def _flat(self):
+        """True when the number comes from a flat element and the body is meshed again. After that the new number counts, unless it
+        is no better: then the higher stress of the two, and it is said."""
+        first, now = self.flat, self.result
+        if first is None:
+            if now["even"] >= FLAT:
+                return False
+            log("shape check: the highest stress is on a flat element (%.2g): meshed again" % now["even"])
+            self.flat, self.before = now, None
+            self._close()
+            self.element_size = FLAT_AGAIN * (self.element_size or self.usual)
+            self.job, self.message = None, "Meshing again with elements of %s mm" % score.fmt(self.element_size, 2)
+            return True
+        if now["even"] < FLAT:
+            self.result = first if (first["safety"] or 0.0) < (now["safety"] or 0.0) else now
+            self.result["notes"] = [FLAT_NOTE % score._place(self.result["at"])] + self.result["notes"]
+        return False
 
     def _again(self):
         """After a try that failed: True when the mesher refused the body and another element size is tried."""

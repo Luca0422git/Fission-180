@@ -46,6 +46,16 @@ covered by those: moments and twist, two holes that share a load, plates of othe
 Fission 180 gives you with the body leaves nothing out, so it can show a lower safety factor right at such an edge.
 Checks: `FISSION180_SHAPE_ONLY=rims,hold`.
 
+**Flat elements.** Free-formed bodies get a few elements from the mesher that have next to no height. The check asks Gmsh for a second
+pass over the mesh (its Netgen optimizer; no other study does), and looks at the elements its numbers come from: is one flatter than a
+thousandth of an even one, the body is meshed again with elements of 0.85 of the size; still flat, the higher stress of the two counts
+and the notes say so.
+
+**Known: own weight.** A shelf of 400 x 60 x 100 mm held at one end, nothing on it but its own weight, 20 % to stay: with cubes of 10 mm
+the result sags 0.0070 to 0.0095 mm, a plain V of two ribs 0.0032 mm. The study calls it poor. With cubes of 6.7 mm it sags 0.0013 to
+0.0024 mm. A thicker thinnest rib made it worse. The engine's own mark for stiffness reads too high under own weight, so it is not shown.
+Also: a load on a bare edge without a kept area, with ribs of two cubes, may be called poor although the shape is decent.
+
 The forces and moments the cubes get against statics for every kind of load, straight and askew, within 2e-3; the check against a study
 made by hand (the same numbers) and against beam formulas; the whole chain on a bar of 100 x 20 x 40 mm: see
 `headless/shape_study_check.py` (`FISSION180_SHAPE_ONLY=whole`). The engine's published benchmarks are in its own tests.

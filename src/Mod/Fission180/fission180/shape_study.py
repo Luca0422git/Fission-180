@@ -544,7 +544,7 @@ class ShapeJob(own.OwnJob):
             text = "The check says safety factor %s, wanted %s, but do not rely on it yet." % (
                 core.fmt(self.answer["safety"], 3), core.fmt(opts["safety"], 3))
         if state == score.GOOD and not self.found.met:
-            text += score.NOT_MET
+            text = score.not_met(text, getattr(self.found, "notes", []) or [])
         advice = None
         if state == score.WEAK or damaged:
             advice = score.advice(part, self.answer, self.original, opts["safety"], opts["goal"], score.finer(opts) if damaged else None,
