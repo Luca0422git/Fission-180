@@ -255,7 +255,7 @@ def weak_ones_say_so():
     row = gen.rows(study)[0]
     check(core.status(row) == "Below the limits, out of date" and "out of date" in gen.warning(row), "too weak and out of date: both are said", core.status(row))
     App.closeDocument(doc.Name)
-    check("1.996 was found where 2 was" in core.below({"safety": 2.0}, {"safety": 1.996}), "as many digits as it takes", core.below({"safety": 2.0}, {"safety": 1.996}))
+    check("1.99 was found where 2 was" in core.below({"safety": 2.0}, {"safety": 1.996}), "cut down, never rounded up to what was asked", core.below({"safety": 2.0}, {"safety": 1.996}))
     doc, left, right, away, study = ready("Both", stiff={"on": True, "mass": 0.12})
     made(study)
     check("the only one that keeps the limits" not in advised(study)[1], "a stiffest part holds too: not the only one", advised(study)[1])
@@ -280,15 +280,15 @@ def its_form():
         bodies.save_meta(obj, gen.OUT_PROP, dict(saved, form=dict(saved["form"], safety=min(numbers), answers=[{"safety": n, "movement": 0.2} for n in numbers])))
         return gen.row_of(obj)
 
-    for numbers, state, mark, words in (((1.94,), core.BELOW, "(below its limits)", "1.94 was found where 2 was asked"), ((1.996,), core.BELOW, "(below its limits)", "1.996"),
-                                        ((2.1,), core.UNCHECKED, "(not checked)", "not checked on a finer mesh")):  # fmt: skip
+    for numbers, state, mark, words in (((1.94,), core.BELOW, "(below its limits)", "1.94 was found where 2 was asked"), ((1.996,), core.BELOW, "(below its limits)", "1.99 was found where 2 was asked"),
+                                        ((2.1,), core.UNCHECKED, "(close to the limit)", "not checked on a finer mesh")):  # fmt: skip
         row = form(*numbers)
         check(row["state"] == core.MEETS and core.form_state(row)[0] == state, "a form of %s: no pass, its solid holds" % numbers, core.form_state(row))
         check(gen._body_name(obj, "form").endswith(mark) and gen._body_name(obj) == "Design from Outcome 1", "its body's name says so, the solid's does not", gen._body_name(obj, "form"))
         check("The form does not meet what was asked" in gen.warning(row, kind="form") and words in gen.warning(row, kind="form") and gen.warning(row) == "", "so does the message", gen.warning(row, kind="form"))
-        check(core.heading(row) == "Outcome 1: Meets the limits. Its editable form: %s" % core.state_text({"state": state}).lower(), "and the first line about it", core.heading(row))
+        check(core.heading(row) == "Outcome 1: Meets the limits. Its editable form: %s" % ("below the limits" if state == core.BELOW else "close to the limit"), "and the first line about it", core.heading(row))
         said = ai._form(row)
-        check(said["result"] == core.state_text({"state": state, "make": row["make"]}) and said["safety_factor"] == numbers[0], "and the answer to the AI", said)
+        check(said["result"] == ("Below the limits" if state == core.BELOW else "Close to the limit") and said["safety_factor"] == int(100 * numbers[0] + 1e-6) / 100, "and the answer to the AI", said)
     check("Take the solid body" in core.form_text(form(1.94)) or "take the solid body" in core.form_text(form(1.94)), "and the outcome's text", core.form_text(form(1.94)))
     row = form(2.5)
     check(core.form_state(row)[0] == core.MEETS and core.heading(row) == "Outcome 1: Meets the limits", "well above it: it holds", core.heading(row))
@@ -642,16 +642,16 @@ def the_form_holds_and_the_solid_is_open():
         run.wait(60)
         obj, row = gen.outcomes(study)[0], gen.rows(study)[0]
         check(row["state"] == core.UNCHECKED and core.form_state(row) == (core.MEETS, ""), "the solid is open, its form holds", (row["state"], core.form_state(row)))
-        check(run.tasks[0].words == "Not checked. Editable form: meets the limits, safety factor 2.6", "the list says both", run.tasks[0].words)
-        check(core.heading(row) == "Outcome 1: Not checked. Its editable form: meets the limits, safety factor 2.6", "so does the first line about it", core.heading(row))
+        check(run.tasks[0].words == "Close to the limit: between 1.8 and 2.7. Editable form: meets the limits, safety factor 2.6", "the list says both", run.tasks[0].words)
+        check(core.heading(row) == "Outcome 1: Close to the limit: between 1.8 and 2.7. Its editable form: meets the limits, safety factor 2.6", "so does the first line about it", core.heading(row))
         best, why = advised(study)
-        check(best is not None and why.startswith("The editable form of Outcome 1: the only one") and "Take the editable form, not the solid body: that one is not checked." in why, "the form is recommended, by name", why)
+        check(best is not None and why.startswith("The editable form of Outcome 1: the only one") and "Take the editable form, not the solid body: that one is close to the limit, between 1.8 and 2.7." in why, "the form is recommended, by name", why)
         check(any(n.startswith("The editable form is stronger than asked, a safety factor of 2.6 for 2") for n in row["notes"]), "the closing words are about the form", row["notes"])
         check(core.filtered([row], meets=True) == [row], "it is not hidden with what misses the limits")
         said = ai._row(row)
-        check(said["take"] == "the editable form" and said["result"] == "Not checked" and said["editable_form"]["result"] == "Meets the limits", "the AI reads which to take", said)
+        check(said["take"] == "the editable form" and said["result"] == "Close to the limit: between 1.8 and 2.7" and said["editable_form"]["result"] == "Meets the limits", "the AI reads which to take", said)
         check(gen._body_name(obj, "form") == "Design from Outcome 1" and gen.warning(row, kind="form") == "", "the form's body has no flaw", gen.warning(row, kind="form"))
-        check(gen._body_name(obj).endswith("(not checked)") and gen.warning(row).endswith("Its editable form does: make that one instead."), "the solid's has, and points to the form", gen.warning(row))
+        check(gen._body_name(obj).endswith("(close to the limit)") and gen.warning(row).endswith("Its editable form does: make that one instead."), "the solid's has, and points to the form", gen.warning(row))
 
         class Ctx:  # (what the assistant's tools get)
             need_doc = staticmethod(lambda: doc)
