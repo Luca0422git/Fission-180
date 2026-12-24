@@ -585,7 +585,7 @@ def connect(design, one, two, sheet=None, first="h"):
     did = Did(ends[0][0])
     for file, x, y in ends:
         did.added += label(design, name, x, y, file, angle=_outward(design, file, x, y)).added
-    did.notes.append("%s: joined by the net name %s." % (why, name))
+    did.notes.append(m.Fact("%s: joined by the net name %s." % (why, name)))
     return did
 
 
@@ -946,7 +946,7 @@ def net_class(design, uid, name, path=None, spot=None):
     known = next((one.name for one in rules.classes if one.name.lower() == name.lower()), None)
     if known is None:
         board_ops.set_class(design, name)
-        did.notes.append("The net class %s is new: its widths and clearances stand under Net Classes on the board." % name)
+        did.notes.append(m.Fact("The net class %s is new: its widths and clearances stand under Net Classes on the board." % name))
     name = known or name
     keep = None
     if name != first:
@@ -1506,7 +1506,7 @@ def replace_part(design, uid, what, libraries=None):
         lost = before - after
         did.notes.append("%s has its pins at other places: %d net%s no longer end%s on it." % (reference, lost, "" if lost == 1 else "s", "s" if lost == 1 else ""))
     for old, new in renamed.items():
-        did.notes.append("%s is %s now." % (old, new))
+        did.notes.append(m.Fact("%s is %s now." % (old, new)))
     return did
 
 

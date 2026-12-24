@@ -8,6 +8,7 @@ import threading
 from . import layout_items, warn
 from .compat import QtCore, QtWidgets
 from .ecad import board_ops, drc, model, tidy
+from .ecad.model import Fact
 from .electronics_canvas import length_text, read_length
 from .electronics_pcb_draw import title
 from .electronics_pcb_panels import Inspector, Row
@@ -306,7 +307,7 @@ def stitch_form(editor, zone=None):
         from .ecad import stitch
 
         got = window.change("Via Stitching", lambda design: stitch.stitch(design, how["net"], how["pitch"], how["size"], how["drill"]))
-        editor.say("%d via%s joined the pours of %s." % (len(got), "" if len(got) == 1 else "s", how["net"]))
+        editor.say(Fact("%d via%s joined the pours of %s." % (len(got), "" if len(got) == 1 else "s", how["net"])))
         editor.poured()
 
     window = Form(editor, "Fission180ElecStitch", "Via Stitching", rows, done)

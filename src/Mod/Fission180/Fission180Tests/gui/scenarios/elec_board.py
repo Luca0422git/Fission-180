@@ -509,6 +509,8 @@ def k_routed():
         h.check("K2 the Autorouter is grey while it is missing", not Gui.Command.get("Fission180_ElecPcbAuto").isActive())
         return
     h.check("K2 all routed", page().open_count == 0, page().open_count)
+    words = page().words
+    h.check("K2 and that is told in the colour of all text", " routed, " in words.text() and words.property("told") is False, words.text())
     h.shot("autorouted")
     canvas().setFocus()
     key(QtCore.Qt.Key_Z, QtCore.Qt.ControlModifier)
