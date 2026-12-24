@@ -332,6 +332,12 @@ def too_weak():
     window = explore().window("explore")
     h.check("today's limits judge them", window.rows and all(r["state"] == "below" for r in window.rows), [r["state"] for r in window.rows])
     h.check("none is recommended", window.best is None, window.best)
+    count = len(window.rows)
+    window.meets.setChecked(True)
+    h.check("only what meets the limits: none is left, and the line says why", not window.rows and "None of these %d outcomes" % count in window.advice.text(), window.advice.text())
+    h.shot("explore none left")
+    window.meets.setChecked(False)
+    h.check("all of them again", len(window.rows) == count, len(window.rows))
     h.shot("explore weak")
     st.click_widget(window.make_body)
 
