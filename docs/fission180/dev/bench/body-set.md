@@ -37,21 +37,37 @@ Body step: `next/gen-b` at `f00f7fbc836`. Judge and the 24 bodies: `next/gen-b-s
 
 The mesher's inputs kept in round 3 (`generative-3-*-inputs.tar.xz`), only brought into the set's form (the volume asked for goes into in.npz, the kept bodies' files get two digits).
 
-0 ok so far, still running.
+`SET ok 2 of 14`
 
 | Body | Result | Seconds | Tries | Mended | Dropped (mm3) | What the judge says |
 |---|---|---|---|---|---|---|
-| r3_cut_1 | not done yet | | | | | |
-| r3_cut_2 | not done yet | | | | | |
-| r3_cut_3 | not done yet | | | | | |
-| r3_cut_4 | not done yet | | | | | |
-| r3_cut_5 | not done yet | | | | | |
-| r3_cut_6 | not done yet | | | | | |
-| r3_mill_1 | not done yet | | | | | |
-| r3_mill_2 | not done yet | | | | | |
-| r3_mill_3 | not done yet | | | | | |
-| r3_print_1 | not done yet | | | | | |
-| r3_print_2 | not done yet | | | | | |
-| r3_print_3 | not done yet | | | | | |
-| r3_print_4 | not done yet | | | | | |
-| r3_print_5 | not done yet | | | | | |
+| r3_cut_1 | ok | 22.9 | 1 | 0 | 0.0 | quality 0.0139 0.0237, volume -0.10 %, nothing under two cubes, ribs lost 0, webs 0 |
+| r3_cut_2 | **FAIL** volume | 27.9 | 1 | 0 | 0.0 | quality 0.0083 0.0167, volume -6.57 %, nothing under two cubes, ribs lost 0, webs 0 |
+| r3_cut_3 | **FAIL** volume | 26.7 | 1 | 0 | 0.0 | quality 0.0083 0.0167, volume -15.96 %, nothing under two cubes, ribs lost 0, webs 0 |
+| r3_cut_4 | **FAIL** volume | 21.8 | 1 | 0 | 0.0 | quality 0.0078 0.0132, volume -4.51 %, nothing under two cubes, ribs lost 0, webs 0 |
+| r3_cut_5 | **FAIL** volume | 21.6 | 1 | 0 | 0.0 | quality 0.0078 0.0132, volume -10.79 %, nothing under two cubes, ribs lost 0, webs 0 |
+| r3_cut_6 | **FAIL** volume | 22.9 | 1 | 0 | 0.0 | quality 0.0083 0.0167, volume -18.10 %, nothing under two cubes, ribs lost 0, webs 0 |
+| r3_mill_1 | **FAIL** quality volume | 87.8 | 1 | 0 | 0.0 | quality 0.0006 0.0056, volume -3.01 %, nothing under two cubes, ribs lost 0, webs 0 |
+| r3_mill_2 | **FAIL** clean quality | 118.0 | 3 | 0 | 0.0 | quality 0.0001 0.0013, volume -0.04 %, nothing under two cubes, ribs lost 0, webs 0 a strip of a face |
+| r3_mill_3 | **FAIL** quality | 100.6 | 1 | 0 | 0.0 | quality 0.0006 0.0072, volume -0.04 %, thinnest 4.57 mm at (35.4, 9.4, -3.9), density there 0.00; most lost 0.00 mm at (56.4, -10.3, 9.7), limit 1.17, on 0.00 mm2, ribs lost 0, webs 0 |
+| r3_print_1 | **FAIL** quality | 31.3 | 1 | 0 | 0.0 | quality 0.0000 0.0037, volume -0.23 %, nothing under two cubes, ribs lost 0, webs 0 |
+| r3_print_2 | **REFUSED** | 52.6 | None | None | 0.0 | VoxelError('The shape could not be made into a smooth body: an opening would be closed near (29.04, 8.981, 5.329) mm. Try smaller cubes, or let more material stay.') |
+| r3_print_3 | **FAIL** quality | 57.3 | 2 | 0 | 0.0 | quality 0.0006 0.0033, volume +0.16 %, thinnest 0.38 mm at (49.3, 0.4, 10.7), density there 0.00; most lost 0.00 mm at (20.2, -6.0, -3.9), limit 1.17, on 0.00 mm2, ribs lost 0, webs 0 |
+| r3_print_4 | **FAIL** quality | 49.9 | 1 | 0 | 0.0 | quality 0.0001 0.0027, volume +0.13 %, thinnest 2.19 mm at (22.6, -13.9, 11.9), density there 0.00; most lost 0.74 mm at (4.8, -10.2, 7.1), limit 1.17, on 0.00 mm2, ribs lost 0, webs 0 |
+| r3_print_5 | ok | 51.0 | 1 | 1 | 0.0 | quality 0.0018 0.0040, volume -0.37 %, thinnest 0.27 mm at (50.3, 10.4, 10.4), density there 0.00; most lost 0.00 mm at (14.1, -11.0, -4.0), limit 1.17, on 0.00 mm2, ribs lost 0, webs 0 |
+
+## The step of round 3 itself (68f058c8e44) on seven of them, same judge
+
+`SET ok 2 of 7`
+
+| Body | Result | Seconds | Tries | Mended | Dropped (mm3) | What the judge says |
+|---|---|---|---|---|---|---|
+| r3_cut_2 | ok | 32.0 | 1 | None | 0.0 | quality 0.0081 0.0081, volume +0.54 %, thinnest 0.09 mm at (43.9, -0.6, 7.0), density there 0.00; most lost 0.00 mm at (66.6, -10.1, 0.1), limit 1.17, on 0.00 mm2, ribs lost 0, webs 0 |
+| r3_mill_1 | **FAIL** quality volume | 83.0 | 1 | None | 0.0 | quality 0.0004 0.0049, volume -2.22 %, nothing under two cubes, ribs lost 0, webs 0 |
+| r3_mill_2 | **FAIL** quality | 87.6 | 1 | None | 0.0 | quality 0.0007 0.0014, volume +0.36 %, nothing under two cubes, ribs lost 0, webs 0 |
+| r3_print_1 | **FAIL** clean thin | 93.4 | 3 | None | 0.0 | quality 0.0011 0.0020, volume +0.68 %, thinnest 1.57 mm at (68.2, -10.2, 3.4), density there 0.00; most lost 1.64 mm at (38.9, 6.5, 4.1), limit 1.17, on 26.78 mm2, ribs lost 0, webs 0 a strip of a face |
+| r3_print_2 | ok | 86.7 | 1 | None | 0.0 | quality 0.0030 0.0049, volume +0.11 %, nothing under two cubes, ribs lost 0, webs 0 |
+| r3_print_3 | **FAIL** quality | 68.7 | 1 | None | 0.0 | quality 0.0005 0.0032, volume +0.11 %, thinnest 3.67 mm at (12.5, 1.9, 2.0), density there 0.00; most lost 0.00 mm at (-8.5, -10.0, 0.4), limit 1.17, on 0.00 mm2, ribs lost 0, webs 0 |
+| r3_print_4 | **FAIL** quality thin | 83.0 | 1 | None | 0.0 | quality 0.0002 0.0058, volume -0.10 %, thinnest 0.16 mm at (12.5, -2.2, -2.3), density there 0.00; most lost 1.35 mm at (36.0, 6.1, 4.1), limit 1.17, on 6.18 mm2, ribs lost 0, webs 0 |
+
+Files of the bodies that are not ok on f00f7fbc836 (.json, .log, and the solid as .brep where one was made): `body-set-r3-not-ok.tar.xz`. The judge measures the solid before `rule.exact`, which the program applies to a cut part afterwards, so cut's face counts and shapes are not yet the final ones.
