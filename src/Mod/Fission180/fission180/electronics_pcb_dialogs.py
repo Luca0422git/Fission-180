@@ -736,7 +736,8 @@ class Work(threading.Thread):
 
 
 class AutorouterWindow(Window):
-    """Which nets and layers, then how far it is. Stop keeps what is found so far, Cancel nothing."""
+    """Which nets and layers, then how far it is. Stop keeps what is found so far, Cancel nothing. When some stay open it
+    says which, and what may help; a click on one goes there."""
 
     def __init__(self, editor, nets=(), ends=None, at_once=False):
         super().__init__(editor, "Fission180ElecAutorouter", "Autorouter", "Route")
@@ -765,6 +766,18 @@ class AutorouterWindow(Window):
         self.said.setWordWrap(True)
         self.over.addWidget(self.said)
         self.over.addWidget(self.bar)
+        self.rest = QtWidgets.QListWidget()
+        self.rest.setObjectName("Fission180ElecAutorouterOpen")
+        self.rest.setMinimumHeight(110)
+        self.rest.hide()
+        self.rest.itemActivated.connect(self._go)
+        self.rest.itemClicked.connect(self._go)
+        self.over.addWidget(self.rest, 1)
+        self.tips = QtWidgets.QLabel("")
+        self.tips.setObjectName("Fission180ElecAutorouterTips")
+        self.tips.setWordWrap(True)
+        self.tips.hide()
+        self.over.addWidget(self.tips)
         self.finish()
         self.ok = self.buttons.button(QtWidgets.QDialogButtonBox.Ok)
         self.resize(400, 220)
@@ -793,6 +806,8 @@ class AutorouterWindow(Window):
             how["nets"] = self.which.currentData()
         for one in [self.which, *self.layers.values()]:
             one.setEnabled(False)
+        for one in (self.rest, self.tips):
+            one.hide()
         self.ok.setText("Stop")
         self.ok.setToolTip("Keep what is found so far")
         self.bar.show()
@@ -828,20 +843,57 @@ class AutorouterWindow(Window):
                 self.change("Autorouter", self._lay, None)
                 if not work.filled:
                     self.editor.poured()
-            self.accept()
             self.editor.say(made.words())
+            if made.left:
+                self._rest(made)
+            else:
+                self.accept()
         except Exception as exc:
             self.timer.stop()
-            self.work = None
-            self.ok.setText("Route")
-            self.ok.setEnabled(True)
-            self.bar.hide()
-            for one in [self.which, *self.layers.values()]:
-                one.setEnabled(True)
+            self._ready("Route")
             self.said.setText("")
             self.say_wrong(str(exc) if isinstance(exc, ValueError) else "That did not go: %s" % exc)
             if not isinstance(exc, ValueError):
                 warn("electronics, the autorouter: %s" % exc)
+
+    def _ready(self, word):
+        """It can be started (again)."""
+        self.work = None
+        self.ok.setText(word)
+        self.ok.setToolTip("")
+        self.ok.setEnabled(True)
+        self.bar.hide()
+        for one in [self.which, *self.layers.values()]:
+            one.setEnabled(True)
+
+    def _rest(self, made):
+        """What is routed is on the board; what is not: a list, and what to try."""
+        self._ready("Route Again")
+        self.buttons.button(QtWidgets.QDialogButtonBox.Cancel).setText("Close")
+        self.which.setItemText(0, "Everything that is open (%d)" % self.editor.open_count)
+        self.said.setText("%d of %d connections are routed. Still open (click one to see it):" % (made.joined, made.asked))
+        self.rest.clear()
+        for (net, *names), spots in zip(made.left, made.spots):
+            ends = [self._place(*spot) if name.startswith("copper at") else name for name, spot in zip(names, spots)]
+            shut = [name for name in names if name in made.closed]
+            item = QtWidgets.QListWidgetItem("%s: %s to %s%s" % (net, *ends, "   (no way out of %s)" % " and ".join(shut) if shut else ""))
+            item.setData(QtCore.Qt.UserRole, [float(v) for spot in spots for v in spot])
+            self.rest.addItem(item)
+        self.tips.setText("\n".join(["What to try:"] + ["\u2022 " + tip for tip in made.tips]))
+        for one in (self.rest, self.tips):
+            one.show()
+        self.resize(max(self.width(), 460), max(self.height(), 520))
+
+    def _place(self, x, y):
+        x, y = self.editor.shown_place(x, y)
+        return "the copper at %s, %s" % (length_text(x, self.editor.unit, False), length_text(y, self.editor.unit))
+
+    def _go(self, item):
+        try:
+            x1, y1, x2, y2 = item.data(QtCore.Qt.UserRole)
+            self.editor.canvas.go_to((min(x1, x2) - MM, min(y1, y2) - MM, max(x1, x2) + MM, max(y1, y2) + MM))
+        except Exception as exc:
+            warn("electronics, the autorouter: %s" % exc)
 
     def leave(self):
         self.timer.stop()

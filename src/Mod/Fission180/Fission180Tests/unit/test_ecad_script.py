@@ -326,6 +326,11 @@ class Routing(unittest.TestCase):
         self.assertIn("skew", report["notes"][0])
         with self.assertRaisesRegex(ValueError, "same signal"):
             script_board.run(design, [{"do": "route_pair", "from": "R8.1", "to": "R9.2"}])
+        script_board.run(design, [{"do": "unroute", "everything": True}])
+        report = script_board.run(design, [{"do": "route_pair", "from": "R8.1", "to": "R9.1", "points": [[16, 5], [24, 5, "F.Cu"]]}]).report()
+        self.assertEqual(len(design.board.vias), 4)
+        self.assertIn("4 vias", report["notes"][0])
+        self.assertFalse([f.text for f in drc.check(design) if f.severity == "error" and f.rule != "unconnected_items"])
 
     def test_what_has_no_way_is_told(self):
         design = made(LED)

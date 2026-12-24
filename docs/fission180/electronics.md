@@ -112,9 +112,13 @@ The two lists also have a place of their own in the same menu, as tables to look
   *Push* moves the other traces and vias aside.
 - **USB and other pairs** (two nets called alike but for `+` and `-`, or `_P` and `_N`): **ROUTE > Route Differential Pair** (`Ctrl+R`),
   click a pad of one of them, then the pads at the other end. Both traces run side by side; the line under the board says how long each is and
-  by how much they differ (the skew). They stay on one layer. Width and gap come from the net class.
+  by how much they differ (the skew). Width and gap come from the net class. **Space** gives each a via, side by side, and both go on
+  on the other side; **Shift+Space** puts one via behind the other, so that the two change places. Where the pads at the end are the
+  other way round, the click there makes such a crossing by itself, if there is room.
 - **Several traces beside each other:** **ROUTE > Route Multiple** (`Shift+R`), click their pads one after the other, press **Enter**,
-  then click where they go.
+  then click where they go. **Space** changes the layer here too.
+- **What the Autorouter leaves open:** its window stays then and lists the connections (a click goes there), names the pads that no trace
+  gets out of, and says what to try. Vias of a fanout that nothing uses in the end go away again.
 - **Several signals at once:** **QUICK ROUTE > QuickRoute Multiple**, click an airwire of each, press Enter. With parts chosen first, all
   their signals are routed.
 - **Cut traces:** **MODIFY > Slice**, click on one side of the traces and then on the other. The **Gap** in the Inspector opens them; with 0
@@ -168,7 +172,7 @@ differences between two parts of the same kind are not in it either. The limits 
 What is not among Fission 180's own parts, you can bring in. Whatever you place is copied into your design, with its footprint and
 its 3D model: the design opens on any computer, also without the library.
 
-**From KiCad, when it is installed.** There is nothing to do. `Place Component` (`P`) finds KiCad's own parts, more than 20,000 of
+**From KiCad, when it is installed.** There is nothing to do. `Place Component` (`A`) finds KiCad's own parts, more than 20,000 of
 them, as soon as you type. The first time it needs a few seconds to read them. Nothing is copied from KiCad except the parts you place.
 
 **From a website.** Many part makers and part websites offer a download for KiCad or EAGLE, mostly a zip.
@@ -260,5 +264,6 @@ A big project takes a few seconds. A small window shows how far it is, and `Canc
 
 Ask the assistant in plain words: *"Make me a board with an NE555 that blinks an LED once a second, for a 9 V battery, 30 x 40 mm."*
 It draws the schematic, places and routes the board, checks both, and shows you pictures. Every step it takes is one step of
-Undo, and everything it made can be changed by hand. Two things stay yours: say which parts you really have, and
+Undo, and everything it made can be changed by hand. It can do what the ribbon and the menus do, down to cutting a trace or swapping
+two pins. Some things stay yours: say which parts you really have, approve a finding of ERC or DRC, take a part out of My Library, and
 look at the result before you order.

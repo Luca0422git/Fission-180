@@ -88,6 +88,126 @@ def test_pads_that_are_swapped():
         assert "other order" in made.why
 
 
+def swapped(*more):
+    """The pads at the end are the other way round, and what is behind them keeps the traces from coming from there."""
+    behind = [(22, 0, "X"), (22, 2, "X"), (22, -2, "X"), (20, -2.7, "X"), (20, 2.7, "X")]
+    return board((0, -1, "CLK_P"), (0, 1, "CLK_N"), (20, -1, "CLK_N"), (20, 1, "CLK_P"), *behind, *more)
+
+
+def open_of(d, *nets):
+    wires = connect.Connections(d.board)
+    return sum(len(wires.airwires(net)) for net in nets)
+
+
+def broken(d):
+    return [one.text for one in drc.check(d) if one.severity == "error" and one.rule != "unconnected_items"]
+
+
+def test_a_pair_changes_the_layer():
+    d = pairs()
+    pair = route_bundle.pair(d, 0, -1 * MM)
+    pair.move(7 * MM, 0)
+    pair.fix()
+    pair.move(10 * MM, 0)
+    assert pair.change_layer() == "B.Cu"
+    one, two = pair.done[0].vias
+    assert (one.net, two.net) == ("CLK_P", "CLK_N") and one.x == two.x == 10 * MM
+    assert math.dist((one.x, one.y), (two.x, two.y)) == pytest.approx(one.size + 250_000, abs=6)  # the pair's gap between them
+    pair.move(16 * MM, 0)
+    pair.fix()
+    pair.move(18 * MM, 0)
+    assert pair.change_layer("F.Cu") == "F.Cu"
+    assert pair.move(20 * MM, 1 * MM).reached or pair.back()
+
+
+def test_a_pair_goes_below_and_comes_back():
+    d = pairs()
+    pair = route_bundle.pair(d, 0, -1 * MM)
+    pair.move(6 * MM, 0)
+    pair.change_layer()
+    pair.move(13 * MM, 0)
+    assert pair.proposal.legal
+    pair.change_layer()
+    assert pair.move(20 * MM, 1 * MM).reached
+    long = pair.lengths()["CLK_P"]
+    assert long > 20 * MM and pair.skew < 10
+    pair.fix()
+    assert len(pair.commit(d)) == len(d.board.tracks) + 4
+    assert {one.layer for one in d.board.tracks} == {"F.Cu", "B.Cu"} and len(d.board.vias) == 4
+    assert open_of(d, "CLK_P", "CLK_N") == 0 and broken(d) == []
+
+
+def test_back_over_the_vias():
+    d = pairs()
+    pair = route_bundle.pair(d, 0, -1 * MM)
+    pair.move(6 * MM, 0)
+    pair.fix()
+    fixed = list(pair.fixed)
+    pair.move(9 * MM, 0)
+    pair.change_layer()
+    assert pair.layer == "B.Cu" and pair.pieces()
+    assert pair.back() and pair.layer == "F.Cu" and pair.fixed == fixed and not pair.pieces() and not pair.laid
+    while pair.back():
+        pass
+    assert not pair.commit(d) and not d.board.tracks
+
+
+def test_vias_keep_away_from_what_is_there():
+    d = pairs((10, 0.4, "X"))
+    pair = route_bundle.pair(d, 0, -1 * MM)
+    pair.move(5 * MM, 0)
+    pair.fix()
+    pair.change_layer(at=(10 * MM, 0))
+    pair.fix()
+    pair.commit(d)
+    assert len(d.board.vias) == 2 and broken(d) == []
+
+
+def test_a_pair_crosses_over_its_vias():
+    d = swapped()
+    pair = route_bundle.pair(d, 0, -1 * MM)
+    pair.move(10 * MM, 0)
+    pair.change_layer(cross=True)
+    one, two = pair.done[0].vias
+    assert one.y == two.y  # one behind the other
+    made = pair.done[0].made
+    assert pair._leads[0].order != made.start.order
+    pair.move(15 * MM, 0)
+    assert pair.proposal.legal
+    pair.commit(d)
+    assert broken(d) == []
+
+
+def test_pads_the_other_way_round_get_a_crossing():
+    d = swapped()
+    pair = route_bundle.pair(d, 0, -1 * MM)
+    assert pair.cross_over(20 * MM, 1 * MM).reached and len(pair.done) == 2
+    pair.fix()
+    pair.commit(d)
+    assert len(d.board.vias) == 4 and open_of(d, "CLK_P", "CLK_N") == 0 and broken(d) == []
+
+
+def test_no_room_for_a_crossing_is_said():
+    d = swapped()
+    ops.add_keepout(d, [(-9 * MM, -9 * MM), (30 * MM, -9 * MM), (30 * MM, 9 * MM), (-9 * MM, 9 * MM)], ["B.Cu"])
+    pair = route_bundle.pair(d, 0, -1 * MM)
+    with pytest.raises(route.RouteError, match="no room for vias to cross"):
+        pair.cross_over(20 * MM, 1 * MM)
+    assert pair.layer == "F.Cu" and not pair.done and not pair.laid
+
+
+def test_only_two_can_cross():
+    d = board((0, 0, "A"), (0, 2, "B"), (0, 4, "C"))
+    bundle = route_bundle.Bundle(d, [(fp, fp.pads[0]) for fp in d.board.footprints], "F.Cu")
+    bundle.move(10 * MM, 2 * MM)
+    with pytest.raises(route.RouteError, match="Only the two"):
+        bundle.change_layer(cross=True)
+    bundle.change_layer()
+    bundle.fix()
+    bundle.commit(d)
+    assert len(d.board.vias) == 3 and broken(d) == []
+
+
 def test_what_is_no_pair():
     d = board((0, 0, "GND"), (0, 3, "A_P"))
     with pytest.raises(route.RouteError, match="not one of a pair"):

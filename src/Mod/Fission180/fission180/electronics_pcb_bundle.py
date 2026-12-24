@@ -9,11 +9,13 @@ from .compat import QtCore
 from .ecad import board_ops, model, place, route_bundle
 from .electronics_pcb_draw import _shape_prims, title
 from .electronics_pcb_tools import BoardTool
+from .progress_window import ProgressWindow
 
 
 class BundleTool(BoardTool):
     """A click on a pad of a pair begins; Route Multiple gathers pads first, and Enter begins. Then each click fixes the
-    corners so far, and one on the pads at the other end finishes it."""
+    corners so far, and one on the pads at the other end finishes it. Space: a via for each, and on the other layer they go on;
+    with Shift the two of a pair change places there. Pads that are the other way round get such vias by themselves."""
 
     SETTLE_MS = 60
 
@@ -24,7 +26,7 @@ class BundleTool(BoardTool):
         self.first = ("Click the pads that the traces begin at, one after the other, then press Enter" if multiple
                       else "Click a pad of a pair: its signals are named alike but for P and N, or + and -, at the end")
         self.hint = self.first
-        self.keys = ("Backspace", "Enter", "Space")
+        self.keys = ("Backspace", "Enter", "Space", "Shift+Space", "Ctrl+Up", "Ctrl+Down")
         self.gathered = []  # [(footprint, pad)]
         self.bundle = None
         self.how = editor.bundles[multiple]
@@ -113,12 +115,52 @@ class BundleTool(BoardTool):
         if not self.busy:
             return self._begin(x, y)
         made = self.bundle.move(*self._goal(x, y, mods), self.reach)
+        if self.bundle.swapped:
+            made = self._cross_over(x, y) or made
         if not made.legal:
             self.editor.say(made.why)
         elif self.bundle.fix():
             return self._done()
         self._say()
         self.update()
+
+    def _cross_over(self, x, y):
+        """The pads there are the other way round: vias on the way, where there is room."""
+        wait = ProgressWindow("Looking for room for vias...", cancel="Stop", name="Fission180ElecCrossing", after_ms=400)
+
+        def stopped():
+            wait.pump()
+            return wait.cancelled()
+
+        try:
+            return self.bundle.cross_over(int(x), int(y), self.reach, stopped=stopped)
+        except ValueError as exc:
+            self.bundle.proposal.why = str(exc)
+            return None
+        finally:
+            wait.close()
+
+    def change_layer(self, layer=None, cross=False):
+        editor = self.editor
+        if not self.busy:
+            copper = editor.design.board.copper
+            return editor.set_active(layer or copper[(copper.index(editor.look.active) + 1) % len(copper)])
+        try:
+            self.bundle.change_layer(layer, cross)
+        except ValueError as exc:
+            editor.say(str(exc))
+        self._layer_now()
+        self._again.start()
+        self._say()
+        editor.options_changed()
+        self.update()
+
+    def _layer_now(self):
+        if self.bundle.layer != self.editor.look.active:
+            self.editor.set_active(self.bundle.layer)
+
+    def middle(self, x, y, mods=frozenset()):
+        return self.key("Space", mods)
 
     def move(self, x, y, mods=frozenset()):
         if not self.busy:
@@ -143,10 +185,17 @@ class BundleTool(BoardTool):
 
     def _say(self):
         bundle, made = self.bundle, self.bundle.proposal
+        if bundle.swapped:
+            return self.say("%s   These pads are the other way round: a click crosses the two over vias on the way" % ", ".join(bundle.nets))
+        if not made.legal and bundle.done and not bundle.fixed and bundle.goal:
+            via = bundle.done[-1].vias[0]
+            if math.dist((via.x, via.y), bundle.goal[:2]) < 3_000_000:  # (the pointer is still at the vias)
+                return self.say("%s   On %s now. Click where the traces go on, Backspace: without these vias" % (
+                    ", ".join(bundle.nets), title(self.editor.design.board, bundle.layer)))
         if not made.legal:
             return self.say("%s   %s" % (", ".join(bundle.nets), made.why))
         self.say("%s   %s%s" % (", ".join(bundle.nets), self._long(), ".   Click to end it here" if made.reached else
-                                  ".   Click to fix the corners, Backspace: back, Enter: it ends at the last click"))
+                                  ".   Click to fix the corners, Space: vias and the other side, Backspace: back, Enter: it ends at the last click"))
 
     def _long(self):
         long = self.bundle.lengths()
@@ -160,8 +209,8 @@ class BundleTool(BoardTool):
         self._again.stop()
         arrived, self.gathered = bundle.arrived is not None, []
         said = ""
-        if bundle.lead is not None:
-            bundle.proposal = bundle.kept()
+        if bundle.lead is not None or bundle.done:
+            bundle.proposal = bundle.kept() or route_bundle.Proposal()
             long = bundle.lengths()
             said = "%s: %s. " % (", ".join(bundle.nets), "; ".join(self.length(round(v)) for v in long.values()) + (
                 "" if self.multiple else " long, skew %s" % self.length(round(bundle.skew))))
@@ -185,12 +234,17 @@ class BundleTool(BoardTool):
             if not self.bundle.back():
                 self.cancel()
             else:
+                self._layer_now()
                 self._say()
                 self.update()
             return True
-        if name == "Space" and self.busy:
-            self.editor.say("The traces of a %s stay on one layer: end them here with Enter, and change the layer with Route Manual." % (
-                "bundle" if self.multiple else "pair"))
+        if name in ("Space", "Shift+Space"):
+            self.change_layer(None, name != "Space")
+            return True
+        if name in ("Ctrl+Up", "Ctrl+Down"):
+            copper = self.editor.design.board.copper
+            now = copper.index(self.bundle.layer if self.busy else self.editor.look.active)
+            self.change_layer(copper[max(0, min(len(copper) - 1, now + (-1 if name == "Ctrl+Up" else 1)))])
             return True
         return False
 
@@ -228,6 +282,15 @@ class BundleTool(BoardTool):
         made = self.bundle.proposal
         if not made.legal or not made.tracks:
             made = self.bundle.kept() or made
+        before = []
+        for one in self.bundle.pieces():
+            one = copy.copy(one)
+            one.uid = ""
+            before += picture.items_of("via" if isinstance(one, model.Via) else "track", one)
+        for each in picture.scene.layers:
+            those = [one for one in before if one.layer == each.name]
+            if those:
+                draw.paint_items(painter, those, palette, view.scale, None, 0.0, None, each.colour)
         layer = next((one for one in picture.scene.layers if one.name == self.bundle.layer), None)
         items = []
         for track in made.tracks:

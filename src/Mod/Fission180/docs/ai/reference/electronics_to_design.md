@@ -6,7 +6,7 @@ Fusion: ELECTRONICS > 3D PCB. Category: Electronics. Changes the design (one und
 
 ## What it does
 
-Put the board with its parts into the 3D design as a component (outline, holes, thickness, a 3D model for each part), to measure it, joint it and build its case round it: then move_copy, joint, shell and the other tools take it like any component. Its underside lies on the XY plane, the board's zero on the origin, x and y as on the board. Once it is there it follows every change of the board by itself; calling it again brings everything up to date. outline: a sketch of the design whose closed curves become the board's edge (inner ones: cut-outs), and stay it: a change of the sketch changes the board (follow false: taken once). own: the link ends, the outline stays. Then place the parts inside with electronics_board. The answer's for_a_case has the boxes of the board and its connectors and the screw holes, in the design's coordinates. enclosure: makes a box and a lid round the board in the same call ({} takes the usual sizes; called again it changes that box): standoffs under the mounting holes, cut-outs for the connectors at the edge, and it follows the board. It is made of sketches and extrudes with user parameters (Case_Wall ...): add your own steps with the ordinary tools.
+Put the board with its parts into the 3D design as a component (outline, holes, thickness, a 3D model for each part), to measure it, joint it and build its case round it: then move_copy, joint, shell and the other tools take it like any component. Its underside lies on the XY plane, the board's zero on the origin, x and y as on the board. Once it is there it follows every change of the board by itself; calling it again brings everything up to date. outline: a sketch of the design whose closed curves become the board's edge (inner ones: cut-outs), and stay it: a change of the sketch changes the board (follow false: taken once). own: the link ends, the outline stays. Then place the parts inside with electronics_board. The answer's for_a_case has the boxes of the board and its connectors and the screw holes, in the design's coordinates. enclosure: makes a box and a lid round the board in the same call ({} takes the usual sizes; called again it changes that box): standoffs under the mounting holes, cut-outs for the connectors at the edge, and it follows the board. It is made of sketches and extrudes with user parameters (Case_Wall ...): add your own steps with the ordinary tools. show: what the 3D board has besides (the list is all of it): print (traces and silkscreen as a picture), vias (holes of small ones), copper (traces as bodies, slow).
 
 ## Arguments
 
@@ -26,8 +26,10 @@ A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the desi
 | `enclosure.above` | number |  |  | > 0 | ... over it |
 | `enclosure.standoff` | number |  |  | > 0 | diameter |
 | `enclosure.screw` | number |  |  | > 0 | its hole |
+| `enclosure.split` | number |  |  |  | lid begins at, over the board |
 | `enclosure.gap` | number |  |  |  | round a connector; 0.5 |
 | `enclosure.openings` | object |  |  |  | {"J1": false}: no cut-out there |
+| `show` | array of strings |  |  | at least 0 item(s), at most 3 item(s) | all it shows |
 | `design` | string |  |  |  | with several: its name |
 
 ## Answer
@@ -136,6 +138,8 @@ The board is in the 3D design, and follows every change from now on. The box rou
   `{}`
 - its edge from a sketch, and following it:
   `{"outline": "Board outline"}`
+- the holes of small vias too:
+  `{"show": ["print", "vias"]}`
 - a box and a lid round it:
   `{"enclosure": {"wall": 2.5, "openings": {"J1": true}}}`
 

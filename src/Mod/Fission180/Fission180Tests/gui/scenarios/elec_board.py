@@ -357,6 +357,39 @@ def g_checked():
     h.shot("checked")
 
 
+def _carry(name, x, y):
+    """The part dragged to there (mm), by its first pad."""
+    one, spot = part(name), pad(name, "1")
+    drag(*spot, x * MM + spot[0] - one.x, y * MM + spot[1] - one.y)
+
+
+def g_move():
+    page().panels.setCurrentIndex(0)
+    keep["at"] = {name: (part(name).x, part(name).y) for name in PLACES}
+    x, y = keep["at"]["J1"]
+    _carry("J1", x / MM, y / MM + 3)
+    h.check("G5 a part that is moved in a pour is not judged by the old copper",
+            part("J1").y != y and "zone" not in page().words.text() and not [one for one in page().marks if "zone" in one.text], page().words.text())
+    _carry("R1", part("D1").x / MM, part("D1").y / MM)
+    keep["said"] = page().words.text()
+    h.check("G6 one part on another: the line under the picture says it", bool(page().marks) and "D1" in keep["said"], keep["said"])
+    canvas().setFocus()
+    key(QtCore.Qt.Key_Z, QtCore.Qt.ControlModifier)
+
+
+g_move.done = lambda: (part("R1").x, part("R1").y) == keep["at"]["R1"]
+g_move.done_what = "Ctrl+Z puts R1 back"
+
+
+def g_moved():
+    h.check("G7 after Ctrl+Z that line is gone", page().words.text() != keep["said"] and not page().marks, page().words.text())
+    key(QtCore.Qt.Key_Z, QtCore.Qt.ControlModifier)
+
+
+g_moved.done = lambda: (part("J1").x, part("J1").y) == keep["at"]["J1"]
+g_moved.done_what = "Ctrl+Z puts J1 back"
+
+
 # ------------------------------------------------------------------------------------------------- H
 def h_below():
     canvas().setFocus()
@@ -743,6 +776,10 @@ def n_pair():
     to(x + 5 * MM, y + 6 * MM)
     page().canvas.tool.settle()
     h.check("N8 the traces hang on the pointer", page().canvas.tool.busy, page().words.text())
+    key(QtCore.Qt.Key_Space)
+    h.check("N9 Space: a via for each, and on they go on the other side",
+            page().look.active == "B.Cu" and len(page().canvas.tool.bundle.pieces()) > 2, page().words.text())
+    page().canvas.tool.settle()
     h.shot("multiple")
     key(QtCore.Qt.Key_Escape)
 
@@ -750,7 +787,7 @@ def n_pair():
 h.run(
     "elec_board",
     [a_open, a_checks, a_undo, b_update, b_take, c_shape, d_place, e_route, e_undo, e_redo, f_ripup, f_back, f_delete, g_pour, g_take, g_check,
-     g_checked, h_below, h_rules, h_classes, h_stack, h_stacked, i_schematic, i_probe, j_save, j_open, j_same,
+     g_checked, g_move, g_moved, h_below, h_rules, h_classes, h_stack, h_stacked, i_schematic, i_probe, j_save, j_open, j_same,
      k_unroute, k_route, k_routed, k_wire, k_net, k_lock, k_many, k_gather, k_slice, l_sketch, l_take, l_grow, l_looks, m_fan, m_take, m_corner,
      n_dimension, n_replace, n_take, n_pair],
     paced_by="state",

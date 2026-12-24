@@ -44,7 +44,7 @@ BOARD = {
     "place": (("refs", "at|by|angle|side"), ()),
     "lock": (("refs|nets|everything",), ("on",)),
     "route": (("net|from|points",), ("to", "layer", "width")),
-    "route_pair": (("from", "to"), ("layer",)),
+    "route_pair": (("from", "to"), ("layer", "points")),
     "fanout": (("refs|net",), ()),
     "autoroute": ((), ("nets",)),
     "via": (("at",), ("net", "diameter", "drill")),
@@ -142,11 +142,11 @@ def _extra_board(args, problems):
             if what == "route" and "points" not in one and ("from" in one) != ("to" in one):
                 problems.append("%s: route goes from a pad to a pad, or along points" % where)
         for point in one.get("points") or ():
-            if what == "route":
+            if what in ("route", "route_pair"):
                 good = len(point) in (2, 3) and not any(isinstance(v, str) for v in point[:2])
                 if not good or (len(point) == 3 and not isinstance(point[2], str)):
                     problems.append(
-                        '%s: a point of route is [x, y], or [x, y, "B.Cu"]: a via there, on from it on that layer' % where)
+                        '%s: a point of %s is [x, y], or [x, y, "B.Cu"]: a via there, on from it on that layer' % (where, what))
                     break
             elif len(point) != 2 or any(isinstance(v, str) for v in point):
                 problems.append("%s: a corner is [x, y] in mm" % where)
@@ -434,6 +434,7 @@ def define_part():
         examples=[
             example({"ops": [{"do": "copy", "part": "LED 0805", "name": "Status LED"}, {"do": "set", "part": "Status LED", "value": "Green"}]}, "a copy to change"),
             example({"ops": [{"do": "model", "part": "Status LED", "at": [0, 0, 0.1]}]}, "its 3D shape a little higher"),
+            example({"ops": [{"do": "draw_footprint", "part": "Status LED", "text": "ST", "points": [[0, 2]]}]}, "a text on its silkscreen"),
             example({"ops": [{"do": "update"}]}, "the placed parts take what the libraries have now"),
         ],
     )
@@ -591,6 +592,7 @@ def define_schematic():
                 {"ops": [{"do": "set", "refs": ["R1"], "value": "470"}, {"do": "arrange"}]},
                 "a value, and the sheet drawn anew",
             ),
+            example({"ops": [{"do": "swap", "pins": ["R1.1", "R1.2"]}]}, "two pins that do the same change places"),
         ],
     )
 
@@ -612,9 +614,10 @@ def define_board(autoroute=True):
         "one: diameter about at. cutout: the same, inside it. hole: a mounting hole at, diameter (M3: 3.2), pad: a copper "
         "ring. layers: count (2, 4...), thickness. arrange: places all parts (or refs) for you, and draws an outline that fits "
         "when there is none. place: refs to at or by, angle, side front or back; the tracks on it follow. lock: on false "
-        "unlocks; nets: their traces; everything: all parts. route: from a pad to a pad, or along points: [x, y], or [x, y, layer] for a via there; without points "
+        "unlocks; nets: their traces; everything: all parts. route: from a pad to a pad, or along points: [x, y], or [x, y, layer] for "
+        "a via there; without points "
         "it finds the way itself; net alone routes all of that net. route_pair: a differential pair (D+ and D-, CLK_P and "
-        "CLK_N), from a pad of one to the pad of the same signal, on one layer. fanout: a via at each surface pad of refs, or of net. "
+        "CLK_N), from a pad of one to the pad of the same signal; points: where both change the layer over vias. fanout: a via at each surface pad of refs, or of net. "
         + ("autoroute: every net (or nets) that is still open. " if autoroute else "")
         + "via. pour: copper of a net on layers (default: the back), the whole board or inside points. keepout: no tracks, vias "
         "or pour inside points. unroute: takes tracks and vias away (at: from pad to pad there). rules: the maker's smallest clearance, width, edge "
@@ -694,6 +697,8 @@ def define_board(autoroute=True):
                          {"do": "route", "from": "J1.1", "to": "R1.1"}]},
                 "wide supply tracks, one of them routed",
             ),
+            example({"ops": [{"do": "lock", "everything": True}, {"do": "draw", "shape": "circle", "points": [[5, 5], [7, 5]]}]},
+                    "the parts stay where they are; a ring on the silkscreen"),
         ],
     )
 
@@ -907,6 +912,7 @@ def define_3d():
         examples=[
             example({}, "the board as a component"),
             example({"outline": "Board outline"}, "its edge from a sketch, and following it"),
+            example({"show": ["print", "vias"]}, "the holes of small vias too"),
             example({"enclosure": {"wall": 2.5, "openings": {"J1": True}}}, "a box and a lid round it"),
         ],
     )
