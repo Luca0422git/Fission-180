@@ -39,8 +39,11 @@ the right size. Give each body its material first (MODIFY > Physical Material): 
 - **Too hot (use a finer grid to be sure)**: over its limit, with as much doubt. Take it as too hot until a finer grid says otherwise.
 - **Under its limit, but not surely**: something the results name (narrow gaps, fast air, grille holes of unknown size) may make the
   part so much warmer that it could pass its limit. The headline says how warm it may get.
-- **Not judged: a gap beside it is lost on the grid**: two parts are drawn 0.1 mm apart or less, and heat passes there as if they
-  touched. No finer grid helps. Draw them together if they really touch, or further apart.
+- **Not judged: a gap in the heat's way is lost on the grid**: two parts are drawn 0.1 mm apart or less, and heat passes there as if they
+  touched. That counts for every part joined to them by touching: a chip under a spreader looks too cool when the gap is above the
+  spreader. No finer grid helps. Draw them together if they really touch, or further apart.
+- **Not judged: a part in the heat's way is too thin for the grid**: a thin sleeve or curved layer between two parts is missing there,
+  and heat passes as if it were not drawn. Draw it thicker; for layers over 0.25 mm the Fine grid may do.
 - **Not judged: it is a fan or a vent**: a body you clicked as a fan or a grille has no temperature of its own.
 - **Out of date: solve again**: the design or the study changed after the solve. Nothing is green then.
 
@@ -84,8 +87,9 @@ In four ways a part may really be **warmer** than shown, the dangerous side:
 
 - **Narrow gaps with few cells across** (slots, fins, parts close together): too much air goes through. The results say by how much;
   a finer grid helps, and a part is amber then, not green, when it could pass its limit.
-- **A hairline gap between curved or slanted faces**, 0.1 mm or less: heat passes as if they touched, and Fission 180 does **not**
-  notice it. Between flat faces it does, and does not judge the two parts. Draw parts together or clearly apart.
+- **A hairline gap under 0.05 mm between curved or slanted faces**: heat passes as if they touched, and Fission 180 may not notice it.
+  From 0.05 to 0.1 mm it noticed every one tried (a pin in a bore, a ball in a cup, faces tilted by 3, 8 and 30 degrees); at 0.03 mm it
+  missed 3 of 10. Between flat faces it notices them from 0.001 mm on. Draw parts together or clearly apart.
 - **Fast, whirling air between plates**: it takes up 5 to 9 % more heat than in reality.
 - **A grille without its Hole Size**: fine holes (a few mm) hold slow air back much more than their open share says. Holes you drew
   are measured; for a grille you did not draw, type the size. Solve and the results remind you.

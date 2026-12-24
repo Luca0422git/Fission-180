@@ -62,11 +62,14 @@ a test's size and not a study's.
 | Closed case, standing on a table | chip 98.8 °C; its sides and lid give the air 0.780 W | 0.865 W by the formula for a whole warm block, see below: -10 % | 0.01 % |
 | Slots in both ends | chip 95.9 °C | must be cooler than closed | 0.003 % |
 | Closed case with one end and the lid as grilles that are not drawn, 40 % open | chip 91.2 °C; 6.47 x 10⁻⁵ m³/s in and out; leaves at 38.5 °C | as much out as in | 0.01 % |
-| The same on the Normal grid, 198,000 cells, 123 s | chip 88.5 °C, may be off by 3.4 °C for the grid | | 0.001 % |
+| The same on the Normal grid, 198,000 cells, 150 s | chip 88.5 °C, may be off by 3.4 °C for the grid | | 0.001 % |
 | Fan, 3 m³/h | chip 68.7 °C; the air leaves at 26.59 °C | 26.70 °C by P / (rho c Q) | 0.01 % |
-| The same fan on the Normal grid, 198,000 cells, 323 s | chip 64.7 °C, may be off by 4.0 °C for the grid; against 85 °C "Under its limit, but not surely"; the air leaves at 26.51 °C | 26.67 °C by P / (rho c Q) | 0.02 % |
+| The same fan on the Normal grid, 198,000 cells, 278 s | chip 64.7 °C, may be off by 4.0 °C for the grid; against 85 °C "Stays cool enough", with all doubts up to 84 °C; the air leaves at 26.51 °C | 26.67 °C by P / (rho c Q) | 0.02 % |
 | A fan with a data sheet (4 m³/h free, 10 Pa at most), without and with a guard on its hole, 25 % open | 2.95 m³/h at 2.63 Pa, chip 68.9 °C; 1.02 m³/h at 7.45 Pa, chip 76.4 °C | the fan's own line: 2.95 and 1.02 m³/h at those pressures | 0.06 % |
 | The fan with a fixed flow, without and with that guard | chip 68.7 °C both times; the fan must make 2.75 and 64.4 Pa | the flow is given, so only the pressure may change; few small fans make 64 Pa | 0.01 % |
+| Chip, spreader, 0.09 mm of air, sink; the same with 0.11 mm; 5 W, limit 180 °C | chip 138.7 °C, "Not judged"; 266.7 °C, "Too hot" | the gap must count for the chip too, though the spreader is between; a part that touches none keeps its verdict | |
+| A pin in a bore with a plastic sleeve of 0.06 mm that the grid does not have | chip 112.5 °C | must say "Not judged" | |
+| The fan's slots with six cells each instead of one | chip 64.37 instead of 68.71 °C | the change must lie inside the doubt that is left: 6.6 °C for the grid alone | |
 | A sink drawn 0.08 mm over the chip | chip 84.2 °C, sink 84.1 °C | both must say "Not judged", with the gap named before any finer grid | 0.003 % |
 | Closed case with four screw holes in the lid, without and with a Vent on the lid | chip 98.9 and 98.6 °C | the Vent may not cool more than the holes that are drawn (0.4 % of the lid) | 0.01 % |
 | Two studies solved at the same time | 95.8819 and 68.7131 °C | the same numbers alone, to the last digit | |
@@ -116,11 +119,17 @@ together, and use Normal for numbers.
 What the results count as doubt when a part is held against its limit: how much the second grid changed, how much the air
 swings, and in shares of the rise over the room 2 / n² where only n < 6 cells fit across a gap, 20 % in turbulent air, 15 % where the
 grid is coarse for the warm air around the case, and for a grille whose hole size nobody gave the cube root of how much more holes
-of 1 mm would brake slow air (warm air that rises by itself; up to 100 %). All of it stands in the way of a green ("Under its limit,
+of 1 mm would brake slow air (warm air that rises by itself; up to 100 %). The first of these is not charged to slots and holes through
+which a fan's fixed flow must go: the fan sets how much air passes there, not the grid. That holds only when every fan has a fixed
+flow, closing those slots would shut the inside off from the room, each is cut into one body that makes no heat and is no deeper than 3 times its
+width, and in the result the air goes one way through them and adds up to the fan's flow. Then only how the air divides between them stays
+in doubt. Gaps between parts, cooling fins, fans with a data sheet and slots without a fan are charged in full. Checked by giving every slot
+six cells (`fans_slots`): the chip changed by -4.4 °C on a small grid with 1 cell in the slots (stated for the grid alone: 6.6) and by -0.6 °C on the Normal one with 2
+(stated: 4.0). All of it stands in the way of a green ("Under its limit,
 but not surely"); none of it takes a red back.
 
 Not judged at all: a part beside a gap the grid lost (drawn 0.1 mm wide or less: no grid has it), a part too thin or too small for the
-grid, and a body that stands for a fan or a grille. No finer grid is advised where none would help. When the calculation had less heat
+grid, every part joined to one of these by touching, over any number of parts (the heat goes on through them), and a body that stands for a fan or a grille. No finer grid is advised where none would help. When the calculation had less heat
 than the study gives its parts, nothing is judged (red); heat on a body that stands for a fan or a grille is refused before the solve.
 Results of a design that has changed since show no green: "Out of date: solve again", in the window, the legend, the panel and
 the AI tools' answer.
@@ -274,7 +283,8 @@ Later changes (the doubt, two things in one hole, closed gaps) left all 59 quick
   has both thick parts and such a sheet it can run too well (cool side). The study names the body.
 - **Flat faces up to 0.1 mm apart** touch on almost every grid, though such a gap keeps much heat back: in one case a chip showed
   96 °C under a sink drawn 0.08 mm above it and 160 °C at 0.12 mm (cool side). The study names the two bodies and does not judge them.
-  A thin gap between curved or slanted faces is not noticed.
+  Between curved or slanted faces the study notices such a gap from 0.05 mm on: 40 of 40 tried (a pin in a bore, a ball in a cup,
+  faces tilted by 3, 8 and 30 degrees; 0.05 to 0.1 mm; 60,000 and 200,000 cells). At 0.03 mm it missed 3 of 10.
 - **Two things in one hole**: a guard or a filter on the hole of a fan brakes the air and stops radiation as if it lay
   behind it. Two fans in one hole are refused.
 - **Long eddies behind steps and tall parts** end 7 to 14 % too early on few cells, 1 to 3 % on many. One that still grows very

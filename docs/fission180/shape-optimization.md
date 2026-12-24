@@ -37,7 +37,8 @@ The shape is built from small cubes, so an area thinner than a cube keeps one wh
   more material or a finer Detail. Amber also stands for a result that is out of date.
 - **"Right at the edge of what Fixed 1 holds ..."** in the notes: the study holds a bolt hole perfectly stiff, a real bolt gives a
   little. The calculated number just at that edge depends on the mesh, so it counts with at most a tenth more than the highest stress
-  beside it, unless two meshes agree about it. Check the bolt and what it presses on separately.
+  beside it, unless two meshes agree about it. With this note, the safety factor is a cautious estimate of the place right beside
+  that edge. Check the bolt and what it presses on separately.
 - **Amber, "Close to the limit ... could not be checked on a finer mesh"**: it passed once, narrowly, and nothing confirms it. Let a bit
   more material stay.
 - **Amber, "Close to the limit ... it still got worse with every finer mesh"**: some spot works harder the closer one looks, and what
