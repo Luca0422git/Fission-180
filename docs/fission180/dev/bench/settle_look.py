@@ -11,6 +11,7 @@ LOOK_OUTCOME=1: only the outcome (or its form) of that number.
 LOOK_FORM=1: the editable forms that were put into the design, not the outcomes' solids (their own outcome's setup).
 LOOK_BREP=<file>.brep or .brep.gz: this body in place of the outcome's solid (a form saved on its own), held and loaded the same.
 LOOK_NEAR=x,y,z,r: also the highest stress outside the rims within r mm of that place; the mesh gets finer there as well.
+LOOK_SIZES=0,2.4,1.2: instead, a check of its own with elements of each of these sizes (mm; 0: the usual one) all over the body.
 LOOK_HALF=1: instead, one check of its own with every element half as long, the rims' too, beside the usual one."""
 import json, math, os, re, time, traceback
 import FreeCAD as App
@@ -83,11 +84,13 @@ def look():
                 print("LOOK   mesh %d, case %s, within %g mm of %s: %.5g MPa at %s, elements %.3g mm, %d nodes there" % (
                     k + 1, i, near_[3], near_[:3], s, [round(x, 4) for x in at], edge, count), flush=True)
                 print("LOOK      %s: %s" % ([round(x, 4) for x in at], there_(shape, at)[:6]), flush=True)
-        for k in range(2 if half else more + 1):
+        sizes = [float(x) for x in (get("LOOK_SIZES") or "").split(",") if x]
+        for k in range(len(sizes) or (2 if half else more + 1)):
+            size = sizes[k] if sizes else size
             begun = time.time()
             away.clear(); beside.clear()
             try:
-                res = ssc.check_part(shape, setup, size, timeout=2400, like=None if half else res, part=part)
+                res = ssc.check_part(shape, setup, size, timeout=2400, like=None if half or sizes else res, part=part)
             except Exception as exc:
                 print("LOOK   mesh %d: no answer after %.0f s: %s" % (k + 1, time.time() - begun, exc), flush=True)
                 for c in (res or {}).get("cases") or ():  # (solved, but turned down: what it had measured all the same)
