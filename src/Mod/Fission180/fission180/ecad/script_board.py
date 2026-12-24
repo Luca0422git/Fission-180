@@ -286,7 +286,8 @@ class Script:
         done = self._router().route(self.design, nets=nets)
         self.changed += done.uids
         if done.left:
-            self.notes.append("Could not route %s. More room between the parts, thinner tracks or another placement helps." % self._left(done))
+            more = " and %d more" % (len(done.left) - 6) if len(done.left) > 6 else ""
+            self.notes.append("Could not route %s%s. %s" % (self._left(done), more, " ".join(done.tips)))
 
     def do_via(self, op):
         size, drill = (nm(op[key]) if key in op else None for key in ("diameter", "drill"))

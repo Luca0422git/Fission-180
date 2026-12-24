@@ -712,6 +712,28 @@ class Board(unittest.TestCase):
         self.assertEqual({(one.net, one.layer) for one in self.hold.now.board.tracks}, {("LED", "F.Cu")})
         self.assertEqual(self.page.open_count, 2)
 
+    def test_the_autorouter_says_what_stays_open(self):
+        def fence(design):
+            fp = next(one for one in design.board.footprints if one.reference == "R1")
+            x1, y1, x2, y2 = board_ops.pad_box(fp, fp.pads[0])
+            x1, y1, x2, y2 = x1 - 200_000, y1 - 200_000, x2 + 200_000, y2 + 200_000
+            zone = model.Zone(net="", layers=list(design.board.copper), outline=[[[(x1, y1), (x2, y1), (x2, y2), (x1, y2)]]])
+            zone.keepout = {"tracks": True, "vias": True, "pads": False, "pour": True, "footprints": False}
+            design.board.zones.append(zone)
+            return []
+
+        self.page.edit("Fence", fence)
+        window = self.autorouter()
+        window._take()
+        self.through(window)
+        self.assertEqual(window.rest.count(), self.page.open_count)
+        self.assertFalse(window.rest.isHidden() or window.tips.isHidden())
+        self.assertIn("no way out of R1.1", window.rest.item(0).text())
+        self.assertIn("No trace gets out of R1.1", window.tips.text())
+        window._go(window.rest.item(0))
+        self.assertEqual((window.ok.text(), window.ok.isEnabled()), ("Route Again", True))
+        self.assertEqual(self.hold.names, ["Fence", "Autorouter"])
+
     def test_the_autorouter_cancelled(self):
         window = self.autorouter()
         for box in window.layers.values():
