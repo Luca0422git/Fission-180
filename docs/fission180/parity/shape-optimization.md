@@ -53,7 +53,9 @@ with the body does not do this: its number at such an edge depends on its mesh. 
 **A second check that is one.** A smaller element size alone can leave the mesh as it was, where the held edges and the round faces set
 it. So the finer check puts elements half as long at the places the first numbers came from, turns half as far per element, and then
 compares the lengths there: not at least a quarter shorter, there is no second answer, and the card says "could not be checked on a finer
-mesh", in amber.
+mesh", in amber. If the body lost more from the first to the second mesh than what is left to the limit (2.43, then 2.19 of 2 asked: 11 %
+lost, 9.5 % left), a third mesh is made. When that is still so there, or it cannot be made, it is no pass: amber, "it still got worse
+with every finer mesh". "Lightest" then tries a stronger part. At a sharp inside corner that is always so: a fillet cures it.
 
 **Flat elements.** Free-formed bodies get a few elements from the mesher that have next to no height. The check asks Gmsh for a second
 pass over the mesh (its Netgen optimizer; no other study does), and looks at the elements its numbers come from: is one flatter than a

@@ -131,6 +131,49 @@ class Verdict(unittest.TestCase):
         self.assertEqual(score.tone({"state": state, "text": "The check does not agree"}), "red")
         self.assertEqual(score.verdict(dict(first, safety=1.5, once=""), 2.0)[0], score.WEAK)
 
+    def test_a_narrow_pass_has_to_settle(self):
+        def mesh(safety, movement=0.05):
+            return {"safety": safety, "movement": movement, "notes": ["m%g" % safety]}
+
+        self.assertFalse(score.once_more([mesh(2.6)], 2.0))  # (plenty of room: one mesh)
+        self.assertFalse(score.once_more([mesh(1.9)], 2.0))
+        self.assertTrue(score.once_more([mesh(2.4)], 2.0))
+        self.assertFalse(score.once_more([mesh(2.4), mesh(2.3)], 2.0))  # (4 % worse, 15 % left)
+        self.assertFalse(score.once_more([mesh(2.1), mesh(2.2)], 2.0))
+        self.assertFalse(score.once_more([mesh(2.4), mesh(1.99)], 2.0))
+        rising = [mesh(2.43), mesh(2.19)]  # (11 % worse, 9.5 % left)
+        self.assertTrue(score.once_more(rising, 2.0))
+        # the third mesh settles it: green, the lowest counts
+        out = score.together(rising + [mesh(2.17)], 2.0)
+        self.assertEqual((out["safety"], score.verdict(out, 2.0)[0]), (2.17, score.GOOD))
+        self.assertIn("made 3 times, each time with a finer mesh: safety factor 2.43, 2.19 and 2.17. The lowest one counts.", out["notes"][0])
+        # it goes on rising: no pass, amber, with the reason
+        out = score.together(rising + [mesh(2.05)], 2.0)
+        state, text = score.verdict(out, 2.0)
+        self.assertEqual((state, score.tone({"state": state, "text": text})), (score.UNKNOWN, "amber"))
+        self.assertEqual(text, "Close to the limit: safety factor 2.05, wanted 2, and it still got worse with every finer mesh (the last time by 6.8 %).")
+        self.assertFalse(score.once_more(rising + [mesh(2.05)], 2.0))  # (three meshes at most)
+        # too weak on the third: too weak
+        self.assertEqual(score.verdict(score.together(rising + [mesh(1.97)], 2.0), 2.0)[0], score.WEAK)
+        # no third mesh: amber, with its reason
+        state, text = score.verdict(score.together(rising, 2.0, failed="It did not get finer."), 2.0)
+        self.assertEqual((state, text), (score.UNKNOWN, "Close to the limit: safety factor 2.19, wanted 2, and it could not be checked on a finer mesh: It did not get finer."))
+        # the same for a limit on the movement
+        self.assertTrue(score.once_more([mesh(5, 0.0480), mesh(5, 0.0492)], 2.0, 0.05))
+        self.assertFalse(score.once_more([mesh(5, 0.0480), mesh(5, 0.0481)], 2.0, 0.05))
+
+    def test_a_weight_between(self):
+        weak, good = {"part": 0.35, "safety": 1.53, "movement": 0.07}, {"part": 0.55, "safety": 3.8, "movement": 0.04}
+        said = score.between([weak], 0.55, good, 2.0)
+        self.assertEqual(said, {"percent": 45, "text": "Try 45 % of the weight: 35 % was too little, 55 % is stronger than it has to be."})
+        self.assertEqual(score.between([good], 0.35, weak, 2.0), said)  # (the other way round)
+        self.assertIsNone(score.between([], 0.55, good, 2.0))
+        self.assertIsNone(score.between([weak], 0.45, {"safety": 2.4, "movement": 0.05}, 2.0))  # (that is what was asked for)
+        self.assertIsNone(score.between([weak, {"part": 0.45, "safety": 2.4, "movement": 0.05}], 0.55, good, 2.0))
+        self.assertIsNone(score.between([dict(weak, part=0.52)], 0.55, good, 2.0))  # (nothing between)
+        self.assertEqual(score.between([weak], 0.55, good, 2.0, movement=0.06), said["percent"] and said)
+        self.assertIsNone(score.between([weak], 0.55, None, 2.0))
+
     def test_advice(self):
         self.assertEqual(score.advice(0.3, {"safety": 1.5}, {"safety": 5}, 2)["percent"], 45)
         self.assertEqual(score.advice(0.3, {"safety": 1.99}, {"safety": 5}, 2)["percent"], 35)

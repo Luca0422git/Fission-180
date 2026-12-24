@@ -1023,7 +1023,7 @@ def the_study():
 
     import FreeCAD as App
 
-    from fission180 import shape_study, simulation as sim, simulation_core as core
+    from fission180 import shape_study, shape_study_core as score, simulation as sim, simulation_core as core
 
     doc = new_doc()
     doc.UndoMode = 1
@@ -1110,6 +1110,45 @@ def the_study():
     done = shape_study.found(study)
     check("with it, green, and both are said", done["state"] == "good"
           and any("made twice" in n for n in sim.summary(study)["notes"]), (done["text"], sim.summary(study)["notes"]))
+    # a narrow pass that gets worse with a finer mesh by more than what is left: a third mesh; settled there it is green, else amber
+
+    def meshes(*numbers):
+        """The solve with a check whose safety factor is numbers[n] on the n-th mesh of the new body: (result, how many it asked for)."""
+        asked = []
+
+        class Said(real):
+            def _done(self, rows, job):
+                super()._done(rows, job)
+                if self.like is not None or self.shape.Volume < 0.95 * body.Shape.Volume:
+                    asked.append(self.element_size)
+                    self.result["safety"] = numbers[len(asked) - 1]
+
+        shape_study_check.Check = Said
+        try:
+            with StandIns():
+                sim.solve(study)
+        finally:
+            shape_study_check.Check = real
+        return shape_study.found(study), len(asked)
+
+    done, count = meshes(1.80, 1.62, 1.61)
+    check("... it settles on the third mesh: green, all three are said", count == 3 and done["state"] == "good" and done["new"]["safety"] == 1.61
+          and any("1.8, 1.62 and 1.61" in n for n in sim.summary(study)["notes"]), (count, done["text"]))
+    done, count = meshes(1.80, 1.62, 1.51)
+    check("... it goes on getting worse: no pass, amber, a heavier part is offered", count == 3 and done["state"] == "unknown" and score.tone(done) == "amber"
+          and "still got worse with every finer mesh (the last time by 7.3 %)" in done["text"] and (done["advice"] or {}).get("percent"),
+          (count, done["text"], done["advice"]))
+    # a part that was too weak and one stronger than it has to be: the weight between them is offered
+    shape_study.set_criteria(study, {"goal": "stiff", "percent": 30.0, "safety": 2.5})
+    with StandIns(widths=(9.0,)):
+        sim.solve(study)
+    weak = shape_study.found(study)
+    shape_study.set_criteria(study, {"percent": 80.0})
+    with StandIns(widths=(2.0,)):
+        sim.solve(study)
+    done = shape_study.found(study)
+    check("the weight between a weak and a much too strong try is offered", weak["state"] == "weak" and done["state"] == "good"
+          and 100 * weak["part"] < (done["advice"] or {}).get("percent", 0) < 100 * done["part"], (weak["text"], weak["part"], done["text"], done["part"], done["advice"]))
     # an inch design reads inches, in every sentence of the result and before it
     metric, doc.UnitSystem = doc.UnitSystem, doc.getEnumerationsOfProperty("UnitSystem")[3]
     try:
