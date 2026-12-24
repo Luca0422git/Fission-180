@@ -137,6 +137,9 @@ part says how many that were.
   another weight, and the part says how many were left out. It also says how much weight thicker ribs added; it can never get heavier than 98 % of the solid space.
 - A milled part whose surface the cutter does not reach (more than 1 %) says so and is not recommended. The bodies you keep are
   counted apart. Inside corners round an avoided body get the cutter's radius.
+- A cut part's inside corners round an avoided body are round too: 0.3 of the sheet's thickness, or a cube and a half where that is more,
+  in the room for the search and in the finished part. (The body's corner went sharp through the whole sheet, and no weight helped: 58 g
+  had 1.46 of 2.)
 - A part whose check gives no answer is "Not checked", never green.
 - A part whose search could not keep everything that was asked (too thin, not makeable that way) says so and is never recommended.
 - **What is held or pushed has to stay bare.** A constraint or load on a face that new material could cover by more than a quarter is
