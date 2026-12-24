@@ -258,8 +258,9 @@ def say_heavy_prints(rows):
 def answer_kept(answer):
     """What of one mesh's answer stays with the outcome: all that other limits need to judge it by."""
     out = {k: answer[k] for k in ("safety", "movement", "surely", "open", "rough", "long") if answer.get(k) is not None}
-    if answer.get("sharp"):
-        out["sharp"] = {"safety": float(answer["sharp"]["safety"]), "at": [float(v) for v in answer["sharp"]["at"]]}
+    for place in ("sharp", "unseen"):
+        if answer.get(place):
+            out[place] = {"safety": float(answer[place]["safety"]), "at": [float(v) for v in answer[place]["at"]]}
     if len(answer.get("cases") or ()) > 1:  # (elements too long count only in a load case that could still decide)
         out["cases"] = [{k: c[k] for k in ("safety", "rough", "long") if c.get(k) is not None} for c in answer["cases"]]
     return out

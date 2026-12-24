@@ -1778,7 +1778,7 @@ class Run:
             row = {"shape": box["shape"], "wanted": box["wanted"], "found": found.get("safety"), "moved": found.get("movement"), "mass": found.get("mass")}
             row["good"] = core.good(goal, found)
             row["doubt"] = shape_study_core.only_by_a_bound(found, *core.asked_of(goal))  # (a crease nobody can judge: it is not said that it failed)
-            row["unsure"] = found.get("once") is not None or bool(found.get("rising") or found.get("coarse") or found.get("sharp"))  # (no pass, though its number is above the limit)
+            row["unsure"] = found.get("safety") is not None and shape_study_core.verdict(found, *core.asked_of(goal))[0] == shape_study_core.UNKNOWN  # (no pass, though its number is no fail)
             row["met"] = getattr(box["result"], "met", None) is not False or self._may_be_thin(task, box["result"])  # (the way of making, on its cubes)
             row["missed"] = "" if row["met"] else str((list(getattr(box["result"], "notes", None) or []) or [""])[0]).partition(":")[0].rstrip(".")
             row.update(found=found.get("safety"), result=found, made=box["made"], density=box["result"], searched=box.get("searched"))

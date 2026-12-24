@@ -478,13 +478,16 @@ def a_sharp_corner():
     tried, core.TRIES = core.TRIES, 1
     Check.ratio, STATE["sharp"] = 1.7, 0.76
     try:
-        row = made(study)
-        check(row["state"] == core.UNCHECKED and "sharp inside corner" in row["why"] and core.reasons([row])[0] is None, "a sharp corner: not checked, never recommended", (row["state"], row["why"]))
-        gen.change_settings(study, {"light": {"safety": 1.6}})
-        check(gen.rows(study)[0]["state"] == core.MEETS, "1.6 asked: far enough", gen.rows(study)[0]["why"])
-        gen.change_settings(study, {"light": {"safety": 1.9}})
-        check(gen.rows(study)[0]["state"] == core.UNCHECKED, "1.9 asked: not", gen.rows(study)[0]["why"])
+        for STATE["kind"] in ("sharp", "unseen"):  # (the highest stress is there; or it is not yet, and the elements there are too long)
+            gen.change_settings(study, {"light": {"safety": 2.0}})
+            row = made(study)
+            check(row["state"] == core.UNCHECKED and "sharp inside corner" in row["why"] and ("may be" in row["why"]) == (STATE["kind"] == "unseen") and core.reasons([row])[0] is None, "a sharp corner: not checked, never recommended", (row["state"], row["why"]))
+            gen.change_settings(study, {"light": {"safety": 1.6}})
+            check(gen.rows(study)[0]["state"] == core.MEETS, "1.6 asked: far enough", gen.rows(study)[0]["why"])
+            gen.change_settings(study, {"light": {"safety": 1.9}})
+            check(gen.rows(study)[0]["state"] == core.UNCHECKED, "1.9 asked: not", gen.rows(study)[0]["why"])
     finally:
+        STATE["kind"] = "sharp"
         core.TRIES, STATE["sharp"] = tried, None
     App.closeDocument(doc.Name)
 
