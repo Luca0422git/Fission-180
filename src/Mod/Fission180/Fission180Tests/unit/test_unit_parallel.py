@@ -27,6 +27,11 @@ FILES = {
     "test_broken.py": "import not_a_module\n",
     "test_skips.py": HEAD + "self.skipTest('no FreeCAD')\n",
     "test_alone.py": "ALONE = True\n" + HEAD + "self.assertTrue(True)\n",
+    "test_plain.py": "import pytest\n\n\n@pytest.mark.parametrize('n', (1, 2))\ndef test_it(n):\n    assert n\n\n\n"
+    "@pytest.mark.skipif(True, reason='x')\ndef test_not():\n    pass\n",
+    "test_plain_bad.py": "def test_good():\n    pass\n\n\ndef test_it():\n    assert 1 == 2, 'one is not two'\n",
+    "test_plain_crash.py": "import os\n\n\ndef test_it():\n    os.write(1, b'last words')\n    os._exit(3)\n",
+    "test_plain_broken.py": "import not_a_module\n\n\ndef test_it():\n    pass\n",
 }
 
 
@@ -51,6 +56,13 @@ class Runner(unittest.TestCase):
         self.assertIn("Ran 3 tests", said)
         self.assertIn("OK (skipped=1)", said)
 
+    def test_files_of_plain_functions_run_with_pytest(self):
+        """unittest passes over them: 43 files of the Electronics workspace "ran no test" (2026-12-24)."""
+        code, said = self.play("test_good.py", "test_plain.py")
+        self.assertEqual(code, 0, said)
+        self.assertIn("Ran 4 tests", said)
+        self.assertIn("OK (skipped=1)", said)
+
     def test_every_way_to_fail_is_red_and_says_why(self):
         for name, words in (
             ("test_bad.py", "one is not two"),
@@ -58,6 +70,9 @@ class Runner(unittest.TestCase):
             ("test_hang.py", "took more than 5 s"),
             ("test_empty.py", "ran no test"),
             ("test_broken.py", "not_a_module"),
+            ("test_plain_bad.py", "one is not two"),
+            ("test_plain_crash.py", "last words"),
+            ("test_plain_broken.py", "not_a_module"),
         ):
             with self.subTest(name):
                 code, said = self.play("test_good.py", name)

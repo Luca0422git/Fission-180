@@ -1183,6 +1183,9 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
 - **Before a commit is locked for a release, run ALL unit tests that need no FreeCAD**: `python3 tools/fission180/unit_parallel.py --jobs 4`,
   under four minutes. A chosen few were green, and a module that brought numpy in at FreeCAD's start (`Init.py`) broke a test that loads the
   modules anew: 13 minutes into the final build (2026-12-24). What `Init.py` imports keeps its own imports inside its functions.
+- **Run the tests the way GitHub does, not only with `pytest`** (2026-12-24): the project's runner used unittest, which passes over plain
+  `def test_...()` functions; 43 files of the Electronics workspace (1,616 tests) were green with pytest on their branch and would all have
+  been red ("ran no test") on `develop`. `unit_parallel.py` runs such files with pytest now, and `gui_env.sh --install` brings it.
 - **"The app has settled" knows the browser's and the timeline's clock, not every panel's**: the Pre-check light looks at the design on a
   clock of its own (0.5 s), so a test read it before its turn, once in many runs (2026-12-24). `simsetup_steps.light()` waits for it now.
   To prove such a race, set the clock to the worst moment on purpose (`timer.start(700)` just before the click): it fails every time.

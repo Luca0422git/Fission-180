@@ -7,7 +7,8 @@
 Every test file runs in a Python of its own, as many at once as the machine has processors: one
 after the other they took 40 of the release's 60 minutes (2026-12-22, 0.1.0-beta.4.5.3 was cut off).
 A file whose checks measure time, or that needs something only one program can have, says
-ALONE = True: those run at the end, one by one. PATTERN: only files with it in their name.
+ALONE = True: those run at the end, one by one. A file of plain test functions (pytest's way: those of the
+Electronics workspace) runs with pytest, every other one with unittest. PATTERN: only files with it in their name.
 --share K/N: the K-th of N shares, for machines side by side (GitHub's tests since 2026-12-23: all of
 them took 79 of a job's 90 minutes, and the golden models after them were cut off).
 
@@ -29,6 +30,7 @@ MODULE = os.path.join(ROOT, "src", "Mod", "Fission180")
 UNIT = os.path.join(MODULE, "Fission180Tests", "unit")
 LIMIT = 1800  # seconds one file may take
 _ALONE = re.compile(r"^ALONE = True\b", re.M)
+_PYTEST = re.compile(r"^(?:import pytest|from pytest import|(?:async )?def test_)", re.M)  # (unittest passes such functions over)
 _RAN = re.compile(r"^Ran (\d+) tests? in", re.M)
 _SKIPPED = re.compile(r"^(?:OK|FAILED) \(.*?skipped=(\d+)", re.M)
 
@@ -36,6 +38,21 @@ _SKIPPED = re.compile(r"^(?:OK|FAILED) \(.*?skipped=(\d+)", re.M)
 def alone(path):
     with open(path, "r", encoding="utf-8") as handle:
         return bool(_ALONE.search(handle.read()))
+
+
+def with_pytest(path):
+    with open(path, "r", encoding="utf-8") as handle:
+        return bool(_PYTEST.search(handle.read()))
+
+
+def counts(text, pytest):
+    """(tests, skipped) of a run's output. (pytest's last line: "== 3 failed, 40 passed, 1 skipped in 2.10s ==")"""
+    if not pytest:
+        ran, skipped = _RAN.search(text), _SKIPPED.search(text)
+        return int(ran.group(1)) if ran else 0, int(skipped.group(1)) if skipped else 0
+    last = next((line for line in reversed(text.splitlines()) if re.match(r"=+ .* in [\d.]+s", line)), "")
+    found = {word: int(n) for n, word in re.findall(r"(\d+) (failed|passed|skipped|xfailed|xpassed|error)", last)}
+    return sum(found.values()) - found.get("error", 0), found.get("skipped", 0)
 
 
 def order(paths):
@@ -67,6 +84,9 @@ def run(path, env=None):
     began = time.monotonic()
     command = [sys.executable, "-m", "unittest", "discover", "-v", "-s", "Fission180Tests/unit"]
     command += ["-p", os.path.basename(path)]
+    pytest = with_pytest(path)
+    if pytest:
+        command = [sys.executable, "-m", "pytest", "-v", "-s", "-p", "no:cacheprovider", "--color=no", path]  # (-s: a crash keeps its last words)
     try:
         done = subprocess.run(
             command, cwd=MODULE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=LIMIT,
@@ -77,17 +97,20 @@ def run(path, env=None):
         text = (exc.stdout or b"").decode("utf-8", "replace")
         text += "\n" + "=" * 70 + "\nFAIL: %s took more than %d s\n" % (os.path.basename(path), LIMIT)
         code = 1
-    ran, skipped = _RAN.search(text), _SKIPPED.search(text)
-    tests = int(ran.group(1)) if ran else 0
+    if pytest and "No module named pytest" in text:
+        text += "\n[Fission 180] this file needs pytest: tools/fission180/gui_env.sh --install, or pip install pytest\n"
+    tests, left = counts(text, pytest)
     if not tests and code == 0 or code == 5:
         text += "\n" + "=" * 70 + "\nFAIL: %s ran no test\n" % os.path.basename(path)
         code = 1
-    left = int(skipped.group(1)) if skipped else 0
     return os.path.basename(path), code == 0, text, tests, left, time.monotonic() - began
 
 
 def failures(text):
-    """What unittest says about the tests that failed, without the list of those that ran."""
+    """What unittest or pytest says about the tests that failed, without the list of those that ran."""
+    said = re.search(r"^=+ (?:FAILURES|ERRORS) =+$", text, re.M)
+    if said:
+        return text[said.start() :].strip()
     at = text.find("\n" + "=" * 70)
     if at < 0:
         return text[-3000:].strip()  # (it ended before it could say: a crash)
