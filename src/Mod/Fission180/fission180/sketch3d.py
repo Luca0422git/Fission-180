@@ -33,6 +33,9 @@ LABEL = "3D Curves"
 TIED = "TiedTo"  # the Included Curves its points are tied to (made when first needed)
 ARCS = "Arcs"  # arcs and circles through three points (made when first needed)
 LONE = "LonePoints"  # points that stand alone, no curve through them (made when first needed)
+PLACE = "Fission180Place"  # a vector property of the sketch (its numbers can have formulas)
+PLACE_TIE = "w:"  # "w:Fission180Place3": a point that stands where that property says
+ROOT = "RootSpaced"  # True: the splines are spaced by the square root of their points' distances
 ORIGIN_TIE = "v:-1:1"  # a point on the sketch's origin: it does not move
 BLUE = (0.36, 0.70, 1.0)  # the sketch's blue for curves that can still move
 
@@ -95,6 +98,9 @@ def resolve(sketch, ref, indexes=None):
         from . import sketch_include3d
 
         return sketch_include3d.tie_point(sketch, ref)
+    if ref and ref.startswith(PLACE_TIE):
+        place = getattr(sketch, ref[len(PLACE_TIE) :], None)
+        return _tuple(place) if place is not None else None
     if not ref or not ref.startswith("v:"):
         return None
     if ref == ORIGIN_TIE:
@@ -465,6 +471,15 @@ def add_closed_spline(sketch, points, ties=None):
     obj.recompute()
     log("3D Sketch: closed spline through %d points" % len(points))
     return obj, len(obj.Lines) // 2 + len(splines)
+
+
+def space_by_root(obj):
+    """The splines of these 3D curves run through their points as an imported spline does (ai/spline_fit.py), not
+    as FreeCAD's own interpolation. Tangent handles go by FreeCAD's."""
+    if ROOT not in obj.PropertiesList:
+        obj.addProperty("App::PropertyBool", ROOT, "3D Sketch", "Splines spaced by the root of the distances")
+    setattr(obj, ROOT, True)
+    obj.recompute()
 
 
 def add_point(sketch, point, tie=""):

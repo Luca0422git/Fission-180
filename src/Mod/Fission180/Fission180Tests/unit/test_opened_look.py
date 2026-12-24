@@ -20,11 +20,11 @@ class SavedWithoutWindow(unittest.TestCase):
     def tearDown(self):
         shutil.rmtree(self.folder, ignore_errors=True)
 
-    def _design(self, names):
+    def _design(self, names, text="<x/>"):
         path = os.path.join(self.folder, "d%d.FCStd" % len(os.listdir(self.folder)))
         with zipfile.ZipFile(path, "w") as archive:
             for name in names:
-                archive.writestr(name, "<x/>")
+                archive.writestr(name, text)
         return path
 
     def test_no_window_state(self):
@@ -42,6 +42,16 @@ class SavedWithoutWindow(unittest.TestCase):
         self.assertFalse(opened_look.saved_without_window(self._design(["other.xml"])))
         self.assertFalse(opened_look.saved_without_window(os.path.join(self.folder, "gone.FCStd")))
         self.assertFalse(opened_look.saved_without_window(""))
+
+    def test_what_was_hidden_on_purpose(self):
+        thing = '<Object name="%s"><Properties><Property name="Label"><String value="Bool"/></Property>%s</Properties></Object>'
+        eye = '<Property name="Visibility" type="App::PropertyBool"><Bool value="%s"/></Property>'
+        text = '<Document><Objects><Object type="PartDesign::Body" name="Body"/></Objects><ObjectData>%s</ObjectData></Document>' % (
+            thing % ("Body", eye % "true") + thing % ("Tool", eye % "false") + thing % ("Old", ""))
+        path = self._design(["Document.xml"], text)
+        self.assertEqual(opened_look.hidden_in(path), {"Tool"})
+        self.assertEqual(opened_look.hidden_in(self._design(["Document.xml"], text[:-30])), {"Tool"})  # (cut off: no error)
+        self.assertEqual(opened_look.hidden_in(os.path.join(self.folder, "gone.FCStd")), set())
 
     def test_the_sciforge_designs_were_saved_without_one(self):
         for name in ("before_rename_box.FCStd", "before_rename_lip_and_groove.FCStd"):

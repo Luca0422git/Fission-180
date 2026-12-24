@@ -113,10 +113,23 @@ def instances_of(source):
     return sorted(found.values(), key=lambda o: o.ID)
 
 
+ACROSS = "Fission180MirrorAcross"  # a mirrored linked copy: the way its mirror plane looks
+
+
+def own_mirror(part):
+    """The way the mirror plane looks of a linked copy that is the other hand of its original (a plane
+    through the component's own origin), or None. Unlike a copy of a Mirror step such a component stands
+    where it is put and can be joined: a design where the left part has a joint of its own."""
+    across = getattr(part, ACROSS, None)
+    return App.Vector(across) if across is not None and across.Length > 0.5 else None
+
+
 def is_mirrored(part):
     """True for the copy a Mirror of components made: a component of its own in name (the
     other hand of the part, "Bracket (Mirror)"), not a numbered occurrence of the original
     (wave 7, components-2; it was "Bracket:2" and made the original "Bracket:1")."""
+    if own_mirror(part) is not None:
+        return True
     pattern = pattern_of(part)
     if pattern is None:
         return False
@@ -397,6 +410,14 @@ def _unhide(body):
         vobj.Visibility = True
 
 
+def _mirror_of(feature):
+    """own_mirror() of the linked copy a copy feature is in (in a row of a copied subassembly: the copy's)."""
+    part = components.container_of(copy_body(feature) or feature)
+    while part is not None and not is_instance(part):
+        part = components.container_of(part)
+    return own_mirror(part) if part is not None else None
+
+
 def _matrix(place):
     return tuple(place.toMatrix().A)
 
@@ -442,6 +463,8 @@ def _copy_inputs(obj):
     else:
         root = obj.Root
         found.append(_matrix(root.getGlobalPlacement()) if root is not None else None)
+        across = _mirror_of(obj)
+        found.append(tuple(across) if across is not None else None)
     return shape, tuple(found)
 
 
@@ -749,6 +772,9 @@ class InstanceCopy:
             place = root.getGlobalPlacement()
             if not place.isIdentity():
                 shape.transformShape(place.inverse().toMatrix(), True)
+        across = _mirror_of(obj)
+        if across is not None:
+            shape = shape.mirror(App.Vector(), across)
         obj.Shape = shape
         self._built_from = inputs
 
@@ -805,11 +831,12 @@ def global_placement(obj):
         return App.Placement(obj.Placement)
 
 
-def make_instance(source, parent=components.KEEP, placement=None, pattern=None, index=0):
+def make_instance(source, parent=components.KEEP, placement=None, pattern=None, index=0, mirror=None):
     """A new instance of `source` (an instance's own source when an instance is given),
     in `parent` (KEEP: beside the source). ``placement``: where it stands, in design
-    coordinates (default: right on the source). Returns the instance part. No undo step of
-    its own (the caller's transaction holds it)."""
+    coordinates (default: right on the source). ``mirror``: a direction of the source, for the other
+    hand of it (own_mirror). Returns the instance part. No undo step of its own (the caller's
+    transaction holds it)."""
     if placement is None and is_nested_holder(source):
         placement = global_placement(source)
     source = repeated(source)
@@ -829,6 +856,9 @@ def make_instance(source, parent=components.KEEP, placement=None, pattern=None, 
     n = core.next_instance_number(_labels_in_use(source))
     part = components.new_component(doc, core.instance_label(source.Label, n), where)
     _mark_instance(part, source, pattern, index)
+    if mirror is not None:
+        bodies.add_prop(part, "App::PropertyVector", ACROSS, "Fission180")
+        setattr(part, ACROSS, App.Vector(mirror).normalize())
     if is_mirrored(part):
         part.Label = core.mirror_label(source.Label, _labels_but(part))
     # (wave 7, components-2) the copy of a subassembly keeps its nested components
@@ -870,11 +900,7 @@ def _add_copy(part, body, source, pattern=None, index=0):
         appearance.copy_body_appearance(body, copy)
     except Exception:
         pass
-    if App.GuiUp:
-        try:
-            feature.ViewObject.Visibility = False
-        except Exception:
-            pass
+    bodies.set_shown(feature, False)
     return copy
 
 
@@ -988,7 +1014,7 @@ def hand_over(source, leaving=None):
     from . import component_pattern, handover, mesh_copies
 
     everyone = [p for p in instances_of(source) if staying(p)]
-    plain = [p for p in everyone if pattern_of(p) is None]
+    plain = [p for p in everyone if pattern_of(p) is None and not is_mirrored(p)]
     patterned = [p for p in everyone if pattern_of(p) is not None and not is_mirrored(p)]
     if plain:
         heir = handover.preferred(source, plain)[0]

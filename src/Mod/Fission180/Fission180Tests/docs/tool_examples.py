@@ -30,6 +30,17 @@ def call(tool, **args):
 
 
 EMPTY = [call("new_design", name="Example")]
+# (import_partdown) a tray with a pin that turns in its hole
+PARTDOWN = {
+    "stand.asm.txt": 'partdown 2\nassembly "Tray with a pin" {\n  use tray = part("tray.part")\n'
+    '  use pin = part("pin.part")\n  joint turn = revolute(tray.hole, pin.foot, same_way: true)\n}\n',
+    "tray.part.txt": 'partdown 2\npart "Tray" {\n  param hole_d: length = 5.2 in 4..8 "For the pin"\n'
+    "  sketch outline on xy { plate = rect(40, 20) - circle(d: hole_d) }\n  body = extrude(outline, 4)\n"
+    "  frame hole = place(z: [0, 0, 1], origin: [0, 0, 4])\n}\n",
+    "pin.part.txt": 'partdown 2\npart "Pin" {\n  param tall: length = 24\n'
+    "  sketch round on xy { edge = circle(d: 5) }\n  body = extrude(round, tall)\n"
+    "  frame foot = place(z: [0, 0, 1], origin: [0, 0, 0])\n}\n",
+}
 PLATE = EMPTY + [
     call("create_sketch", plane="XY", geometry=[{"rect": [0, 0, 60, 40], "name": "base"}]),
     call("extrude", profile="Sketch1", distance=10),
@@ -1221,6 +1232,18 @@ EXAMPLES = [
             call("export", format="step", path="{tmp}/part.step"),
             call("new_design", name="Assembly"),
         ],
+    },
+    {
+        "tool": "import_partdown",
+        "setup": "empty",
+        "args": {"files": PARTDOWN},
+        "note": "a design written as text: two parts, a joint and two parameters, as a new design",
+    },
+    {
+        "tool": "import_partdown",
+        "setup": "empty",
+        "args": {"files": PARTDOWN, "dry_run": True},
+        "note": "what would come in, before anything is built",
     },
     {
         "tool": "my_library",

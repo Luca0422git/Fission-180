@@ -349,6 +349,8 @@ BRIEF = {
     "import_file": "Bring a file into the active design: STEP / IGES (components, bodies), "
     "STL / OBJ / 3MF (a mesh body), DXF (a sketch on sketch_plane), FCStd (a component). The "
     "answer lists what did not come in.",
+    "import_partdown": "Open a Partdown design (CAD as text: *.part.txt, *.asm.txt) with its timeline. Send ALL its "
+    "files unchanged, not *.mesh.txt. update: its text changed since (dry_run first).",
     "print_part": "3D Print: bodies to 3MF / STL / OBJ, or to the person's slicer.",
     "export_everything": "Write the design in every open format at once (STEP, STL, 3MF, OBJ, "
     "a picture, a README) into a folder.",
@@ -630,6 +632,17 @@ _REFS = (
     '{"axis": "X"}, {"origin": true}, {"construct": id}, {"sketch": id, "curve": i | "at": [x, y]}'
 )
 ARGS = {
+    "import_partdown.files": "{name: text}",
+    "import_partdown.path": "or a folder, .zip, file",
+    "import_partdown.more": "more files follow",
+    "import_partdown.batch": "",
+    "import_partdown.main": "",
+    "import_partdown.dry_run": "",
+    "import_partdown.insert": "into the open design",
+    "import_partdown.expected": "",
+    "import_partdown.step_path": "",
+    "import_partdown.update": "design, or its component",
+    "import_partdown.choices": "{id: file or mine}",
     "my_library.search": "words, a size or a part number",
     "my_library.part": "insert, edit: name or key",
     "my_library.at": "insert: [x, y, z]",

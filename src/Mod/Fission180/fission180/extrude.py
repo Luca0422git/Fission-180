@@ -48,6 +48,8 @@ Options (dict, see DEFAULTS):
   wall_location  side1 | center | side2: where the wall lies against the outline (side1:
                into a closed profile, on the left of an open curve), wall_thickness its
                thickness (mm); wall_location2 / wall_thickness2 for side two (two_sides)
+  apart        a Join that touches nothing yet stays in the body as a piece of its own (a
+               converted design whose later step ties the pieces together), instead of a new body
   expressions  {"distance" | "distance2" | "taper" | "taper2": "width * 2"}: values typed as
                a formula of parameters (Fusion's fields take "width", "width*2"); they
                become expressions on the feature, so it follows the parameters
@@ -781,11 +783,14 @@ def face_normal(face):
 
 
 def interior_point(face):
-    """A point inside the face (a ring's centre of mass is in its hole)."""
+    """A point inside the face (a ring's centre of mass is in its hole, that of an L can be on its very edge)."""
+    import Part
+
     center = face.CenterOfMass
     try:
         if face.isInside(center, 1e-6, True):
-            return center
+            if Part.Compound(face.Edges).distToShape(Part.Vertex(center))[0] > 1e-4:
+                return center
         u0, u1, v0, v1 = face.ParameterRange
         n = 20
         points, told = {}, {}
@@ -2736,8 +2741,10 @@ def build(profiles, options, name="Extrude", feature=None, hide=True):
     options = options_with_defaults(options)
     profiles = check_profiles(profiles, thin=options["thin"])
     check_options(options)
-    if feature is not None and load_meta(feature).get("own_join"):
-        options["own_join"] = True
+    if feature is not None:
+        for kept in ("own_join", "apart"):
+            if load_meta(feature).get(kept):
+                options[kept] = True
     options["merge_profiles"] = tapers_as_one(profiles, options)
     options["split_profiles"] = split_profiles(profiles)
     options["taper_holes"] = tapers_holes(profiles, options)
@@ -2753,6 +2760,7 @@ def build(profiles, options, name="Extrude", feature=None, hide=True):
     elif (
         participants is None
         and options["operation"] == "join"
+        and not options.get("apart")
         and _joins_nothing(profiles, options, feature)
     ):
         options = dict(options, operation="new_body")  # (no bodies list: scripts, old steps)
@@ -2846,20 +2854,33 @@ def build(profiles, options, name="Extrude", feature=None, hide=True):
 def _lost_body(feature):
     """True when FreeCAD's Pad "joined" the body away: OpenCASCADE's fuse gave nothing back
     (a boss whose round wall lies 4e-6 mm off the round end under it), and FreeCAD calls that
-    empty step valid: the whole part was gone, reported as done (2026-12-22). Fission 180's own
+    empty step valid: the whole part was gone, reported as done (2026-12-22). The same with one of
+    several areas (two circles that touch: only one of them was there). Fission 180's own
     extrude feature then does it, with a boolean that is checked."""
     if feature.TypeId != "PartDesign::Pad":
         return False
     base = getattr(feature, "BaseFeature", None)
     try:
-        if base is None or base.Shape.isNull() or not base.Shape.Solids:
+        several = len((feature.Profile or (None, ()))[1]) > 1
+        if not several if base is None else base.Shape.isNull() or not base.Shape.Solids:
             return False
         # (the document's own way for one step: what it built counts, it is not built twice)
         feature.Document.recompute([feature])
         shape = feature.Shape
-        return bool(feature.isValid()) and (shape.isNull() or not shape.Solids)
+        if not feature.isValid():
+            return False
+        return shape.isNull() or not shape.Solids or several and _smaller(shape, feature.AddSubShape)
     except Exception:
         return False
+
+
+def _smaller(shape, added):
+    """A join that is smaller than what it added has lost some of it."""
+    from . import boolean_guard as guard
+
+    if guard._volume(shape) >= guard._volume(added) * (1.0 - guard.REL):
+        return False
+    return guard._exact_volume(shape) < guard._exact_volume(added) * (1.0 - guard.REL)
 
 
 def _move_users(old, new):
@@ -3047,8 +3068,9 @@ def _update(feature, body, profiles, options, hide=True):
             "negative": float(options["distance"]) < 0,
         }
     )
-    if options.get("own_join"):
-        meta["own_join"] = True
+    for kept in ("own_join", "apart"):
+        if options.get(kept):
+            meta[kept] = True
     from . import sketch_area_id
 
     # (picked again: what it took as a whole sketch no longer says what it is)

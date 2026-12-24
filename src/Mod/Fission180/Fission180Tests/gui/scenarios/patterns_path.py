@@ -195,8 +195,23 @@ def edit_open():
     ps.type_quantity(p.quantity, 3)
 
 
-def edit_ok():
+def edit_points():
     h.check("3 bosses: 0, 15, 30", same(boss_centres(), [at(0), at(15), at(30)]), boss_centres())
+    b.choose(ps.panel().distribution, "Path Points")
+
+
+def edit_back():
+    p = ps.panel()
+    h.check("a boss at both ends of the line", same(boss_centres(), [at(0), at(LENGTH)]), boss_centres())
+    h.check("no number to type", not p.quantity.isVisible() and not p.distance_field.widget.isVisible())
+    h.check("no arrow", "distance" not in p.handles, list(p.handles))
+    b.choose(p.distribution, "Extent")
+
+
+def edit_ok():
+    p = ps.panel()
+    h.check("the numbers are back", p.quantity.isVisible() and p.distance_field.widget.isVisible())
+    h.check("3 bosses again: 0, 15, 30", same(boss_centres(), [at(0), at(15), at(30)]), boss_centres())
     h.task_button("OK")
 
 
@@ -338,6 +353,8 @@ h.run(
         after_redo,
         edit,
         edit_open,
+        edit_points,
+        edit_back,
         edit_ok,
         after_edit,
         bodies_start,

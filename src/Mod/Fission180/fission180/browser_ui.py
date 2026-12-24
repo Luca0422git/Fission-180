@@ -254,6 +254,18 @@ def _exchange_action(name, arg):
         warn("%s: %s" % (name.replace("_", " "), exc))
 
 
+def _from_partdown(doc, component):
+    from . import partdown_ui
+
+    return partdown_ui.can_update(doc, component)
+
+
+def _update_partdown(component):
+    from . import partdown_ui
+
+    partdown_ui.update_now(component)
+
+
 def _find_clay(node):
     from . import form_browser_ui
 
@@ -3109,6 +3121,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             "Save As Mesh": lambda: _exchange_action("save_as_mesh", obj),
             "Break Link": lambda: _exchange_action("break_link", obj),
             "Get Latest": lambda: _exchange_action("get_latest", obj),
+            "Update from Partdown...": lambda: _update_partdown(obj if node["kind"] == "component" else None),
             "Find Design": lambda: _exchange_action("find_design", obj),
             "Open": lambda: _exchange_action("open_linked", obj),
             "Edit In Place": lambda: _edit_in_place("start", obj),
@@ -3196,6 +3209,10 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             ):
                 continue  # only a component inserted from another design
             if entry == "Find Design" and not _is_missing(obj):
+                continue
+            if entry == "Update from Partdown..." and not _from_partdown(
+                doc, obj if node["kind"] == "component" else None
+            ):
                 continue
             if entry in ("Break Link", "Get Latest", "Edit In Place") and _in_place(obj):
                 continue  # (while it is edited in place: Finish Edit In Place first)

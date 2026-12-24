@@ -172,6 +172,14 @@ def settle(doc):
     _settling.add(doc.Name)
     try:
         with quiet():
+            open_ = [list(o.State) for body in bodies(doc) for o in body.Group]
+            if any("Touched" in state for state in open_):
+                from . import sketch_area_id
+
+                # (a design opened: FreeCAD marks sketch areas it did not find in the file, in a large design after
+                # sketch_area_id looked for them. Such a step failed when it was computed, and stayed red: 2026-12-24)
+                if sketch_area_id.heal(doc) and any("Invalid" in state for state in open_):
+                    doc.recompute()
             repaired = repair_references(doc)
             if _resolve_patterns(doc) or repaired:
                 doc.recompute()

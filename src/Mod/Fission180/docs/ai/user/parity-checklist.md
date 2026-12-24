@@ -322,14 +322,14 @@ not cover, or a name the alias file should map. Greyed entries are left out.
 - `sketch-marking`: Toggle Driven, Break Link, Edit Pattern, Aligned, Horizontal, Vertical
 - `browser:form_body`: Rename, Delete, Show/Hide, Find in Window
 - `browser:selection_set`: Update Selection Set, Rename, Delete
-- `browser:document`: Create Drawing
+- `browser:document`: Create Drawing, Update from Partdown...
 - `browser:sheet_metal_rule`: Sheet Metal Rules
 - `browser:plastic_rule`: Assign Plastic Rule, Manage Plastic Rules
 - `browser:settings`: Change Active Units
 - `browser:view`: Go to View
 - `browser:direct_feature`: Edit Feature, Rename, Dissolve, Delete
 - `browser:origin`: Create Sketch
-- `browser:component`: Move/Copy, Create Drawing, Remove Appearance Override, Add to My Library, Finish Edit In Place, Find Design, Get Latest, Switch Configuration, Configure, Move to Component
+- `browser:component`: Move/Copy, Create Drawing, Remove Appearance Override, Add to My Library, Finish Edit In Place, Find Design, Get Latest, Update from Partdown..., Switch Configuration, Configure, Move to Component
 - `browser:body`: Activate Body, Rebuild with Timeline (AI)..., Ground to Parent, Pin, Paste, Remove Appearance Override, Add to My Library, Configure, Move to Component
 - `browser:joint`: Animate Joint Relationships, Rename
 - `browser:rigid_group`: Rename

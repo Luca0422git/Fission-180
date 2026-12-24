@@ -2,7 +2,7 @@
 
 <!-- Generated from the tool catalogue (src/Mod/Fission180/fission180/ai/catalog) by tools/fission180/make_ai_docs.py: do not edit by hand. The unit test test_ai_docs_contract.py fails when this file and the catalogue differ. -->
 
-Fission 180 offers 276 tools to AI apps (through MCP, the built-in chat panel and the command line), listed here in the order tools/list gives them. All lengths are in millimetres (mm) and all angles in degrees. A length may also be given as a text with its unit, as a person types it ("1 1/2 in", "3/4 in", "38 mm"); a text without a unit is in the design's units (get_design: design_units). Every tool that changes the design is one undo step named "AI: ..."; errors come back as plain sentences. Each tool has a reference page (reference/<tool>.md: every argument, the answer, the errors and a complete example with its real answer); the resource fission180://tools has every schema as JSON.
+Fission 180 offers 277 tools to AI apps (through MCP, the built-in chat panel and the command line), listed here in the order tools/list gives them. All lengths are in millimetres (mm) and all angles in degrees. A length may also be given as a text with its unit, as a person types it ("1 1/2 in", "3/4 in", "38 mm"); a text without a unit is in the design's units (get_design: design_units). Every tool that changes the design is one undo step named "AI: ..."; errors come back as plain sentences. Each tool has a reference page (reference/<tool>.md: every argument, the answer, the errors and a complete example with its real answer); the resource fission180://tools has every schema as JSON.
 
 ## All tools
 
@@ -283,6 +283,7 @@ Fission 180 offers 276 tools to AI apps (through MCP, the built-in chat panel an
 | [`list_outcomes`](fission180://docs/reference/list_outcomes.md) | Explore | Simulation | GENERATIVE DESIGN > EXPLORE > Explore | read-only | an open design |
 | [`make_outcome`](fission180://docs/reference/make_outcome.md) | Make a Body of an Outcome | Simulation | GENERATIVE DESIGN > EXPLORE > Make a Body of It | changes the design (one undo step) | an open design, a solid body |
 | [`code_part`](fission180://docs/reference/code_part.md) | Code | Create (SOLID) | SOLID > CREATE > Code | changes the design (one undo step) | nothing |
+| [`import_partdown`](fission180://docs/reference/import_partdown.md) | Import Partdown | Import and export | File > Open, and INSERT > Insert STEP (a Partdown design) | changes the design (one undo step) | nothing |
 | [`run_steps`](fission180://docs/reference/run_steps.md) | Run several steps | Timeline (history) | Several commands in a row, as one Undo step | changes the design (one undo step) | nothing |
 
 ## Help
@@ -518,6 +519,7 @@ Fission 180 offers 276 tools to AI apps (through MCP, the built-in chat panel an
 - [`derive`](fission180://docs/reference/derive.md): Fusion's Derive: copies of another design's bodies, sketches, construction planes, parameters or components that stay linked and update when that design is saved again (a part made from a master design).
 - [`export_configurations`](fission180://docs/reference/export_configurations.md): Write configurations of the design to a file each, named <design>-<configuration>: all of them, or those named.
 - [`my_library`](fission180://docs/reference/my_library.md): The person's own parts, kept for every design (a folder of theirs).
+- [`import_partdown`](fission180://docs/reference/import_partdown.md): Bring a Partdown design into Fission 180 with its whole timeline: a component for each part, its sketches and features as steps, its parameters as user parameters, copies, mirror images and joints.
 
 ## Drawings
 

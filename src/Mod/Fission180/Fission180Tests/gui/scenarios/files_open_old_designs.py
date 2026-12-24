@@ -128,14 +128,22 @@ def steps_for(name):
 
 def component_design():
     """A block in a component in a component, its file without the window's part."""
-    from fission180 import components
+    from fission180 import components, move
 
     d = App.newDocument("Assembly")
     outer = components.new_component(d, "Outer")
     inner = components.new_component(d, "Inner", outer)
     body = components.new_body_in(d, inner, "Block")
     box = body.newObject("PartDesign::AdditiveBox", "Box")
+    tool = components.new_body_in(d, inner, "Tool")  # (hidden on purpose, as an AI hides what only cuts)
+    tool.newObject("PartDesign::AdditiveBox", "ToolBox")
+    away = components.new_component(d, "Away", outer)
+    components.new_body_in(d, away, "Spare").newObject("PartDesign::AdditiveBox", "SpareBox")
     d.recompute()
+    tool.ViewObject.Visibility = away.ViewObject.Visibility = False
+    copied = move._copy(body, "Copied")  # (the solid that the new body begins with: a body draws it itself)
+    d.recompute()
+    st["hidden"] = [tool.Name, away.Name, copied.Name]
     st["parts"] = [outer.Name, inner.Name, body.Name, box.Name]
     whole = os.path.join(st["folder"], "whole.FCStd")
     d.saveAs(whole)
@@ -154,11 +162,10 @@ def component_looks():
     d = doc()
     eyes = {n: d.getObject(n).ViewObject.Visibility for n in st["parts"]}
     h.check("a component design saved without a window: every eye is on", all(eyes.values()), eyes)
-    h.check(
-        "a storyboard starts with its components shown",
-        all(animation.design_eyes(d).values()),
-        animation.design_eyes(d),
-    )
+    off = {n: d.getObject(n).ViewObject.Visibility for n in st["hidden"]}
+    h.check("what was hidden on purpose stays hidden", not any(off.values()), off)
+    starts = animation.design_eyes(d)
+    h.check("a storyboard starts with its components shown", all(on for n, on in starts.items() if n not in off), starts)
     h.check("the component design: not marked as changed", not Gui.ActiveDocument.Modified)
     App.closeDocument(d.Name)
 

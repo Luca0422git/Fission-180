@@ -39,6 +39,7 @@ PREFIX = "InternalFace"
 # JSON notes of the feature kinds that list their profiles as [[object name, sub], ...]
 METAS = ("Fission180Extrude", "Fission180Revolve", "Fission180Sweep", "Fission180Loft")
 TOL = 1e-6
+MANY_EDGES = 60  # above this an area is worked out in a quicker way (see _probes)
 MAX_CURVES = 4000  # a larger sketch is left alone (time)
 
 
@@ -71,6 +72,10 @@ class _Curve:
                 c, r = geometry.Center, geometry.Radius
                 self.data = (c.x, c.y, r)
                 self.box = (c.x - r, c.y - r, c.x + r, c.y + r)
+                if name == "ArcOfCircle":  # (its middle, and how far its ends are from that)
+                    first, last = geometry.FirstParameter, geometry.LastParameter
+                    middle, end = geometry.value((first + last) / 2.0), geometry.value(first)
+                    self.data += (middle.x, middle.y, middle.distanceToPoint(end))
             else:
                 box = geometry.toShape().BoundBox
                 self.box = (box.XMin, box.YMin, box.XMax, box.YMax)
@@ -104,6 +109,10 @@ class _Curve:
         if self.kind == "Circle":
             cx, cy, r = self.data
             return abs(math.hypot(x - cx, y - cy) - r) <= tol
+        if self.kind == "ArcOfCircle":  # (measuring the arc itself is slow: only for points where it can be)
+            cx, cy, r, mx, my, far = self.data
+            if abs(math.hypot(x - cx, y - cy) - r) > 2 * tol or math.hypot(x - mx, y - my) > far + 1e-3:
+                return False
         try:
             import Part
 
@@ -192,16 +201,73 @@ def _edge_probe(face, edge):
     return None
 
 
+def _probes(face):
+    """_edge_probe of every edge of the face. Asking a face of hundreds of edges (a gear, a text) whether a point is in
+    it takes long, so there each outline is asked once: seen along its direction, the face lies on one side of all of it."""
+    edges = face.Edges
+    if len(edges) <= MANY_EDGES:
+        return [_edge_probe(face, edge) for edge in edges]
+    out, size = [], 1e-3 * math.sqrt(max(face.Area, 1e-12))
+    for wire in face.Wires:
+        side = None
+        for edge in wire.Edges:
+            way = {"Forward": 1.0, "Reversed": -1.0}.get(edge.Orientation)
+            try:
+                first, last = edge.ParameterRange
+                on, tangent = edge.valueAt((first + last) / 2.0), edge.tangentAt((first + last) / 2.0)
+                across = App.Vector(-tangent.y, tangent.x, 0).normalize()
+            except Exception:
+                way = None
+            if side is None or way is None:
+                probe = _edge_probe(face, edge)
+                if probe is not None and way is not None:
+                    middle, inner = probe
+                    if middle.distanceToPoint(on) < 1e-9:
+                        side = math.copysign(1.0, (inner - on).dot(across)) * way
+                out.append(probe)
+                continue
+            step = max(1e-5, min(size, 0.05 * edge.Length))
+            out.append((on, on + across * (step * side * way)))
+    return out
+
+
+class _Near:
+    """The curves that a point can lie on, found by its x."""
+
+    def __init__(self, sketch_curves):
+        self.all = sketch_curves
+        self.low = min((c.box[0] for c in sketch_curves), default=0.0)
+        self.step = (max((c.box[2] for c in sketch_curves), default=0.0) - self.low) / max(len(sketch_curves), 1)
+        self.cells, self.wide = {}, []
+        if self.step < 1e-3 or self.step > 1e6:  # (nothing to sort by: all of them, each time)
+            self.wide = sketch_curves
+            return
+        for curve in sketch_curves:
+            a, b = self._cell(curve.box[0] - 1e-3), self._cell(curve.box[2] + 1e-3)
+            if b - a > 64:
+                self.wide.append(curve)
+                continue
+            for k in range(a, b + 1):
+                self.cells.setdefault(k, []).append(curve)
+
+    def _cell(self, x):
+        return int(math.floor((x - self.low) / self.step))
+
+    def at(self, x):
+        return self.wide + self.cells.get(self._cell(x), []) if self.cells else self.wide
+
+
 def signature(face, sketch_curves):
     """The signature of one area (a face in sketch coordinates)."""
     bounds = []
-    for edge in face.Edges:
-        probe = _edge_probe(face, edge)
+    probes = _probes(face)
+    near = _Near(sketch_curves) if len(probes) > MANY_EDGES else None
+    for probe in probes:
         if probe is None:
             continue
         on, inner = probe
         tol = max(TOL, 1e-7 * max(1.0, abs(on.x), abs(on.y)))
-        for curve in sketch_curves:
+        for curve in near.at(on.x) if near and tol < 1e-3 else sketch_curves:
             if curve.holds(on, tol):
                 bounds.append((curve.id, curve.side(on, inner)))
     point = _inner_point(face)
@@ -1156,6 +1222,11 @@ class Follower:
                 sketch_area_fill.complete(sketch)
             except Exception:
                 pass
+        imported = None
+        if "Fission180PartdownSketch" in sketch.PropertiesList:
+            from .partdown import follow as imported
+
+            meant = imported.takes_all(sketch)
         carriers = sketch_profile_keep.sketch_computed(sketch)
         for user, areas in keep_whole(sketch):
             if areas is None:
@@ -1190,6 +1261,8 @@ class Follower:
                     "sketch areas of %s: %s no longer finds %s (the curves around it changed)"
                     % (sketch.Label, user.Label, ", ".join(lost))
                 )
+        if imported is not None:
+            imported.take_areas(sketch, meant)
         sketch_profile_keep.compute(carriers)
 
     def _step_computed(self, obj):

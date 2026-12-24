@@ -278,7 +278,23 @@ def origin_follows_a_parameter():
     check("and the part on it too", abs(moved.Length - 12) < 1e-6, (moved, joint.Label))
 
 
+def no_view_yet():
+    """Opened in the window after a session without one: a number stands where the view provider will be."""
+    from types import SimpleNamespace as Row
+
+    from fission180 import joints
+
+    drawn = []
+    view = Row(redrawJointPlacements=lambda joint: drawn.append(joint))
+    for proxy in (0, None, view):
+        joint = Row(ViewObject=Row(Proxy=proxy))
+        joints.JointProxy.redrawJointPlacements(None, joint)
+    joints.JointProxy.redrawJointPlacements(None, Row())
+    check("a joint without its view provider is computed all the same", len(drawn) == 1, drawn)
+
+
 CASES = (
+    no_view_yet,
     rocker_past_its_reach,
     there_and_back_one_way,
     parallelogram_goes_on,

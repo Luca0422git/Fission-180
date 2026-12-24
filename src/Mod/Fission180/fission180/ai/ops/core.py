@@ -1294,6 +1294,7 @@ def draw(sketch, geometry, first_index=0, notes=None, full=None):
     # constraint added alone, and a sketch of 320 circles took 216 s to draw (0.2 s a solve);
     # the circles are drawn where their dimensions put them, so nothing moves without it
     pending = []
+    fitted = []  # the splines whose points are shown as fit points, once all is drawn
     shared = _Middles(full, notes)
     for i, item in enumerate(geometry):
         name = item.get("name", "g%d" % (i + first_index))
@@ -1358,12 +1359,17 @@ def draw(sketch, geometry, first_index=0, notes=None, full=None):
             if full is not None:
                 full.others.append(("ellipse", (curve, cx, cy, major, minor, name)))
         elif "spline_loop" in item:  # a closed smooth B-spline through the points
-            curve = Part.BSplineCurve()
             pts = item["spline_loop"]
             if len(pts) > 3 and _same_place(pts[0], pts[-1]):
                 pts = pts[:-1]  # (it closes by itself)
-            curve.interpolate([_v(x, y) for x, y in pts], PeriodicFlag=True)
+            if _centripetal(item):
+                curve = _fit_spline(pts, closed=True)
+            else:
+                curve = Part.BSplineCurve()
+                curve.interpolate([_v(x, y) for x, y in pts], PeriodicFlag=True)
             index = sketch.addGeometry(curve)
+            if _centripetal(item):
+                fitted.append(index)
             if full is not None:
                 full.others.append(("hold", (index,)))
         elif "control_spline" in item:  # a spline by its control points (spline_def)
@@ -1373,8 +1379,10 @@ def draw(sketch, geometry, first_index=0, notes=None, full=None):
         elif "segments" in item:  # a closed chain of lines, arcs and open splines
             start = len(sketch.Geometry)
             pieces = [_segment(segment, notes) for segment in item["segments"]]
-            for piece in pieces:
-                sketch.addGeometry(piece)
+            for piece, segment in zip(pieces, item["segments"]):
+                index = sketch.addGeometry(piece)
+                if _centripetal(segment):
+                    fitted.append(index)
             if notes is not None:
                 loose = _loose_ends(pieces)
                 if loose:
@@ -1384,6 +1392,43 @@ def draw(sketch, geometry, first_index=0, notes=None, full=None):
             else:
                 full.chain(start, len(pieces), name, i)
     _add_named(sketch, pending)
+    show_fit_points(sketch, fitted)
+
+
+MOST_FIT_POINTS = 60  # a spline of more points keeps them to itself (each is a curve to solve)
+
+
+def show_fit_points(sketch, indexes):
+    """The points these splines run through shown in the sketch, to be dragged (sketch_fit_points;
+    the curves stay exactly as they are)."""
+    from fission180 import sketch_fit_points
+
+    for index in indexes:
+        curve = sketch.Geometry[index]
+        if curve.NbKnots <= MOST_FIT_POINTS and curve.Degree > 1:
+            sketch_fit_points.show(sketch, index)
+
+
+def _centripetal(spec):
+    """A spline asks for the curve of spline_fit.py ("fit": "centripetal")."""
+    kind = spec.get("fit")
+    if kind in (None, "chord"):
+        return False
+    if kind != "centripetal":
+        raise BuildError('spline: "fit" is "centripetal" or left out, not %r' % (kind,))
+    if "tangents" in spec:
+        raise BuildError('spline: "fit": "centripetal" finds its own ends: leave tangents out')
+    return True
+
+
+def _fit_spline(points, closed=False):
+    """The curve through the points with centripetal spacing (fission180/ai/spline_fit.py)."""
+    from fission180.ai import spline_def, spline_fit
+
+    try:
+        return spline_def.build(spline_fit.through(points, closed), lambda p: _v(p[0], p[1]))
+    except (spline_fit.FitError, spline_def.SplineError) as exc:
+        raise BuildError("spline: %s" % exc)
 
 
 def _same_place(a, b):
@@ -1509,7 +1554,8 @@ def _segment(spec, notes=None):
     """One piece of a "segments" chain: {"line": [x0, y0, x1, y1]}, {"arc": [cx, cy, r, a0,
     a1]} (degrees, counter-clockwise) or {"spline": [[x, y], ...], "tangents": [[tx, ty],
     [tx, ty]]} (an open B-spline through the points, optionally with its end tangents: their
-    directions; their lengths do not matter). notes: a list that gets a sentence when the
+    directions; their lengths do not matter), or {"spline": ..., "fit": "centripetal"} (the curve
+    of spline_fit.py). notes: a list that gets a sentence when the
     spline swings out between two of its points."""
     if "line" in spec:
         x0, y0, x1, y1 = spec["line"]
@@ -1519,6 +1565,8 @@ def _segment(spec, notes=None):
         circle = Part.Circle(_v(cx, cy), App.Vector(0, 0, 1), r)
         return Part.ArcOfCircle(circle, math.radians(a0), math.radians(a1))
     if "spline" in spec:
+        if _centripetal(spec):
+            return _fit_spline(spec["spline"])
         points = [_v(x, y) for x, y in spec["spline"]]
         curve = Part.BSplineCurve()
         if "tangents" in spec:

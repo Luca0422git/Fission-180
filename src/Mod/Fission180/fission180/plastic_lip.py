@@ -35,6 +35,9 @@ KIND = "Lip"
 FOLLOWER_KIND = "LipGroove"
 META = "Fission180Lip"
 WARNING = "Fission180Warning"
+# the flat face that carries the lip, where whoever made it said which one (option "rim_face"; an
+# edge between two flat faces does not tell: the narrow one is taken then)
+RIM_FACE = "RimFace"
 TOL = 1e-6
 
 PROPS = [
@@ -90,9 +93,11 @@ class Rim:
 
     curved = False
 
-    def __init__(self, shape, edges):
+    def __init__(self, shape, edges, wanted=None):
+        """wanted: the face that is the rim, where the edges lie on two flat faces."""
         import Part
 
+        self.wanted = wanted
         if not edges:
             raise LipError("Pick the edges of the rim where the two halves meet.")
         try:
@@ -175,6 +180,10 @@ class Rim:
                     chosen.append(found)
             else:
                 rims.append((first, chosen))
+        if self.wanted is not None:
+            rims = [row for row in rims if any(f.isSame(self.wanted) for f in row[1])]
+            if not rims:
+                raise LipError("The edges do not all lie on the flat face that is to carry the lip.")
         if rims:
             # a straight edge lies on the wall beside it as well: the rim is the narrow one
             # (the lip stood out of the wall when the part listed the wall first)
@@ -562,6 +571,9 @@ def options_of(obj):
     out["linked"] = list(meta.get("linked", out["linked"]))
     if meta.get("direction"):
         out["direction"] = tuple(meta["direction"])
+    link = getattr(obj, RIM_FACE, None)
+    if link and link[1]:
+        out["rim_face"] = link[1][0].lstrip("?")
     return out
 
 
@@ -591,6 +603,10 @@ def write_options(obj, options):
     meta["linked"] = list(options.get("linked", []))
     meta["direction"] = list(options["direction"]) if options.get("direction") else None
     bodies.save_meta(obj, META, meta)
+    if options.get("rim_face") or getattr(obj, RIM_FACE, None):
+        bodies.add_prop(obj, "App::PropertyLinkSub", RIM_FACE, "Lip")
+        face = options.get("rim_face")
+        setattr(obj, RIM_FACE, (obj.BaseFeature or obj.Edges[0], [face]) if face else None)
 
 
 def rule_of(body):
@@ -669,6 +685,15 @@ def make_rim(shape, edges, options=None, body=None):
 
     direction = (options or {}).get("direction") if (options or {}).get("guide") != "face" else None
     turns = []
+    if (options or {}).get("rim_face"):
+        try:
+            wanted = shape.getElement(options["rim_face"])
+        except Exception:
+            raise LipError(
+                "The face that carries the lip is gone after an earlier change: edit the Lip "
+                "and pick the edges again."
+            )
+        return Rim(shape, edges, wanted)
     if body is not None:
         place = body.getGlobalPlacement()
         if not place.Rotation.isIdentity():
@@ -892,7 +917,6 @@ def apply(shape, rim, options, made, own):
 def _round_at(shape, rim, offset, radius, what):
     """Round the edges of `shape` lying in the rim's plane `offset` mm from the picked chain
     (the lip's root, a groove's mouth); (shape, note)."""
-    import Part
 
     level = 1e-3 if rim.curved else 1e-5
     even = 1e-2 if rim.curved else 1e-4
@@ -1009,6 +1033,19 @@ def _attach_view_provider(obj):
         pass
 
 
+def _face_still_fits(shape, names, options):
+    """The options, without the face that was to carry the lip when other edges were picked since."""
+    if options.get("rim_face"):
+        try:
+            face = shape.getElement(options["rim_face"])
+            on = [any(e.isSame(shape.getElement(n)) for e in face.Edges) for n in names]
+        except Exception:
+            on = [False]
+        if not all(on):
+            options = {k: v for k, v in options.items() if k != "rim_face"}
+    return options
+
+
 def _merge(options, given, rule):
     opts = core.defaults(rule)
     opts.update(options or {})
@@ -1030,6 +1067,7 @@ def preflight(source, names, options, mate=None):
         raise LipError(problems[0])
     shape = bodies.global_shape(source)
     edges = [shape.getElement(n) for n in names]
+    opts = _face_still_fits(shape, names, opts)
     rim = make_rim(shape, edges, opts, body)
     refusal = check_fit(rim, opts)
     if refusal:
@@ -1090,10 +1128,11 @@ def mate_of(feature):
 
 def update(feature, names=None, options=None, mate=False):
     """Change an existing Lip. mate False: keep the touching body; None: find it again."""
-    if names is not None:
-        feature.Edges = (feature.BaseFeature, list(names))
     merged = options_of(feature)
     merged.update(options or {})
+    if names is not None:
+        feature.Edges = (feature.BaseFeature, list(names))
+        merged = _face_still_fits(feature.BaseFeature.Shape, names, merged)
     if "linked" not in (options or {}):
         for key in options or {}:
             if key in core.RULE_FIELDS:

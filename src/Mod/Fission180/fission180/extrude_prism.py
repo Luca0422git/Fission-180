@@ -766,7 +766,38 @@ def _sweep(sections, vec, taper, holes="legacy", closes=None):
             pieces.append(section.extrude(vec, taper, holes, closes))
         else:
             pieces.append(tapered(section, vec, taper, holes, None, closes))
-    return pieces[0] if len(pieces) == 1 else pieces[0].fuse(pieces[1:])
+    if len(pieces) == 1:
+        return pieces[0]
+    apart = abs(taper) < 1e-9 and not any(isinstance(s, Wall) for s in sections)
+    return _side_by_side(pieces) if apart else pieces[0].fuse(pieces[1:])
+
+
+def _side_by_side(pieces):
+    """The prisms of several areas of one sketch in one shape. They never reach into each other, so none of them can get
+    lost, but OpenCASCADE's fuse does lose one: two round ones that touch along a line. Then they are put together one by
+    one, and those that only touch stay beside each other."""
+    whole = pieces[0].fuse(pieces[1:])
+    if _is_sum(whole, pieces):
+        return whole
+    lumps = []
+    for piece in pieces:
+        for lump in list(lumps):
+            both = lump.fuse(piece)
+            if len(both.Solids) == 1 and _is_sum(both, [lump, piece]):
+                lumps.remove(lump)
+                piece = both
+        lumps.append(piece)
+    return lumps[0] if len(lumps) == 1 else Part.makeCompound([s for lump in lumps for s in lump.Solids])
+
+
+def _is_sum(whole, pieces):
+    from . import boolean_guard as guard
+
+    for volume in (guard._volume, guard._exact_volume):
+        size = sum(volume(p) for p in pieces)
+        if abs(volume(whole) - size) <= guard.REL * size:
+            return True
+    return False
 
 
 def _check_closes(closes, reached):

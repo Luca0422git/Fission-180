@@ -2246,6 +2246,13 @@ class JointProxy(_JointBase):
             _keep_stand(joint)  # the geometry may have changed: how it stood before that
         _JointBase.execute(self, joint)
 
+    def redrawJointPlacements(self, joint):
+        # A design saved without a window (the AI connector) has no view providers until the window has given
+        # them (joints_ui.attach_views); FreeCAD's own asks the number that stands there, and the joint failed.
+        proxy = getattr(getattr(joint, "ViewObject", None), "Proxy", None)
+        if hasattr(proxy, "redrawJointPlacements"):
+            proxy.redrawJointPlacements(joint)
+
     def dumps(self):
         return None
 

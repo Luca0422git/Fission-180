@@ -290,6 +290,25 @@ class MovedGrooveTests(unittest.TestCase):
         self.assertLess(fitted[0][0], minor + 0.35)
         self.assertEqual(fitted[1], groove[1])
 
+    def test_a_custom_thread_is_found_again_by_its_label(self):
+        made = tables.custom(17.0, 2.4, depth=1.1, angle=40.0, root=0.3)
+        found = tables.find("custom", made.label)
+        self.assertEqual(made.label, found.label)
+        for got, want in ((found.diameter, 17.0), (found.pitch, 2.4), (core.thread_depth(2.4, found.form), 1.1)):
+            self.assertAlmostEqual(got, want)
+
+    def test_the_groove_of_a_custom_thread(self):
+        form = tables.custom(20.0, 3.0, depth=1.0, angle=30.0, root=0.8).form
+        slope = math.tan(math.radians(15))
+        points = core.groove(10.0, 3.0, False, form)
+        for r, z in points:
+            self.assertAlmostEqual(abs(z), 0.4 + (r - 9.0) * slope)
+        self.assertAlmostEqual(min(r for r, _z in points), 9.0)
+
+    def test_custom_turns_that_would_touch(self):
+        with self.assertRaises(ValueError):
+            core.groove(10.0, 1.0, False, tables.custom(20.0, 1.0, depth=1.0, angle=60.0, root=0.3).form)
+
 
 if __name__ == "__main__":
     unittest.main()

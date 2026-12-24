@@ -241,20 +241,27 @@ def draggable(path):
 def upload_kind(path):
     """What Upload (or a file dropped on the panel from outside) does with a file: "design"
     (a Fission 180 / FreeCAD design, copied in), "cad" (STEP / IGES, copied in, opens as a new
-    design), None (not taken)."""
+    design), "partdown" (a folder, a zip or a file of a Partdown design, packed as one card), None
+    (not taken)."""
     if not path:
         return None
     if store.is_design(path):
         return "design"
     if store.is_cad_file(path):
         return "cad"
+    from .partdown import intake
+
+    if intake.mine(path):
+        return "partdown"
     return None
 
 
-def upload_target(folder, path, exists=os.path.exists):
+def upload_target(folder, path, exists=os.path.exists, ending=None):
     """Where an uploaded file goes in `folder`: its name, or "Name 2", "Name 3"... when
-    taken."""
+    taken. ending: the file's ending when it is longer than its last dot says (".partdown.zip")."""
     base, ext = os.path.splitext(os.path.basename(path))
+    if ending:
+        base, ext = os.path.basename(path)[: -len(ending)], ending
     target = os.path.join(folder, base + ext)
     n = 1
     while exists(target):

@@ -943,6 +943,16 @@ def _container_placement(component):
 KEEP = object()  # from_bodies: each component goes where its body was
 
 
+def as_if_together(source, body):
+    """The movement that lays the component `source` is in on the component `body` is in: what a step with
+    OwnFrames uses, for parts drawn in one coordinate system (an imported design's part that takes in or cuts
+    with another one), wherever the two components stand in the assembly."""
+    here, there = container_of(body), container_of(source)
+    if here is there:
+        return App.Placement()
+    return _container_placement(here).multiply(_container_placement(there).inverse())
+
+
 def from_bodies(doc, bodies, parent=KEEP, label=None):
     """Create Components from Bodies: one component per body, named after the body, with
     the body inside it; the body's sketches go with the body (they are inside it), as in

@@ -20,6 +20,11 @@ STANDARDS = (("iso", "ISO Metric profile"), ("ansi", "ANSI Unified Screw Threads
 # Whitworth form) and the American taper pipe thread (ASME B1.20.1, NPT, 60 degrees, 1 in 16).
 PIPE_STANDARDS = (("pipe", "ISO Pipe Threads"), ("npt", "ANSI Taper Pipe Threads (NPT)"))
 THREAD_STANDARDS = STANDARDS + PIPE_STANDARDS
+# A thread of no standard: the pitch is typed, the diameter is the face's (a jar's lid, a printed
+# knob). Its designation tells its numbers, so that find() gives it back: "30x3", or with a groove
+# of its own "30x3 depth 1.5 angle 45 root 0.5".
+CUSTOM = "custom"
+CUSTOM_STANDARD = (CUSTOM, "Custom")
 # FreeCAD thread series per standard, coarse first (Fusion lists the coarse pitch first).
 SERIES = {
     "iso": ("ISOMetricProfile", "ISOMetricFineProfile"),
@@ -109,12 +114,57 @@ class Designation:
         return "<Designation %s>" % self.label
 
 
+class CustomDesignation(Designation):
+    """A thread of no standard: major diameter and pitch (mm), and its groove: how deep, the angle between its
+    flanks (degrees) and how wide its root is. A 0 is what the metric profile has (custom())."""
+
+    __slots__ = ("depth", "angle", "root")
+
+    def __init__(self, diameter, pitch, depth=0.0, angle=0.0, root=0.0):
+        Designation.__init__(self, CUSTOM, "", "", "", diameter, pitch, diameter - pitch)
+        self.depth, self.angle, self.root = depth, angle, root
+        self.label = "%.12gx%.12g" % (diameter, pitch)
+        for name, value in (("depth", depth), ("angle", angle), ("root", root)):
+            if value:
+                self.label += " %s %.12g" % (name, value)
+
+    @property
+    def form(self):
+        return (CUSTOM, self.depth, self.angle, self.root)
+
+    def minor(self, internal=True):
+        return self.diameter - 2.0 * self.deep(internal)
+
+    def deep(self, internal):
+        from . import thread_core
+
+        return thread_core.thread_depth(self.pitch, self.form, internal)
+
+
+def custom(crest, pitch, depth=0.0, angle=0.0, root=0.0, internal=False):
+    """The custom thread on a shaft or in a hole whose surface has the diameter `crest`."""
+    found = CustomDesignation(crest, pitch, depth, angle, root)
+    return CustomDesignation(crest + 2.0 * found.deep(True), pitch, depth, angle, root) if internal else found
+
+
+def _custom_of(label):
+    words = str(label).split()
+    try:
+        diameter, pitch = (float(v) for v in words[0].split("x"))
+        told = dict(zip(words[1::2], (float(v) for v in words[2::2])))
+        return CustomDesignation(diameter, pitch, **told)
+    except (IndexError, TypeError, ValueError):
+        return None
+
+
 def _trim(number):
     text = ("%.3f" % number).rstrip("0").rstrip(".")
     return text
 
 
 def _label(standard, size, series, pitch):
+    if standard == CUSTOM:
+        return ""  # (CustomDesignation writes its own)
     if standard == "iso":
         return "M%sx%s" % (size, _trim(pitch))
     if standard == "pipe":
@@ -157,6 +207,8 @@ def sizes(standard):
 
 def designations(standard, size):
     """The designations of one size, coarse pitch first."""
+    if standard == CUSTOM:
+        return []
     found = [d for d in all_designations() if d.standard == standard and d.size == size]
     order = SERIES[standard]
     return sorted(found, key=lambda d: (order.index(d.series), -d.pitch))
@@ -164,6 +216,8 @@ def designations(standard, size):
 
 def find(standard, label):
     """The designation with this label (e.g. 'M6x1', '1/4-20 UNC'), or None."""
+    if standard == CUSTOM:
+        return _custom_of(label)
     for d in all_designations():
         if d.standard == standard and d.label == label:
             return d
@@ -220,11 +274,11 @@ def fit_from_freecad(series, name):
 
 
 def classes(standard, internal):
-    return CLASSES[(standard, bool(internal))]
+    return () if standard == CUSTOM else CLASSES[(standard, bool(internal))]
 
 
 def default_class(standard, internal):
-    return DEFAULT_CLASS[(standard, bool(internal))]
+    return "" if standard == CUSTOM else DEFAULT_CLASS[(standard, bool(internal))]
 
 
 def freecad_class(series, wanted):
@@ -351,7 +405,7 @@ def class_zone(designation, thread_class, internal):
     "major" and "minor" diameters (a bolt is turned to its "major", a hole bored to its
     "minor"). An unknown class gives the basic profile (shift 0)."""
     d, p = designation.diameter, designation.pitch
-    if designation.standard in ("pipe", "npt"):
+    if designation.standard in ("pipe", "npt", CUSTOM):
         # the basic profile (the classes of a pipe thread are not modeled apart)
         return {
             "shift": 0.0,

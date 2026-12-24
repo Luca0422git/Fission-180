@@ -334,6 +334,7 @@ GOALS = (
     ("design units, inches, millimetres, imperial, metric", ("design_units", "new_design")),
     ("export STEP, STL, 3MF, IGES, DXF file", ("export",)),
     ("import a file, insert STEP, STL, DXF, SVG", ("import_file",)),
+    ("import Partdown, open a .part.txt / .asm.txt project, a CAD artifact written as text", ("import_partdown",)),
     ("picture, screenshot, render, look at the part", ("render", "screenshot", "set_view")),
     ("visual style, wireframe, hidden edges, environment, light, shadow, reflection, display",
      ("display_settings", "render")),

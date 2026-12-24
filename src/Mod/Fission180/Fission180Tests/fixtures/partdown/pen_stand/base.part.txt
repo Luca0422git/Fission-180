@@ -1,0 +1,42 @@
+partdown 2
+// Stands on the desk; the pens go in from above.
+part "Pen stand base" {
+  material "PLA"
+  color "#3b6ea5"
+  made by print
+
+  param wide: length = 60 in 40..100 "From left to right"
+  param deep: length = 36 in 24..60 "From front to back"
+  param thick: length = 12 in 8..20 "How thick the plate is"
+  param pen_d: length = 9.4 in 7..14 "Hole for a pen"
+  // why: the outer pens stand half as far out as the plate is wide.
+  let pitch = wide / 3
+
+  // Seen from above: straight in front, soft at the back.
+  sketch footprint on xy {
+    right_side = path([0, 0], line([wide / 2, 0]), line([wide / 2, deep * 0.6]), spline([[wide / 2 - 8, deep * 0.9], [0, deep]]))
+    whole = mirror(right_side, across: y) + right_side
+  }
+  plate = extrude(footprint, thick)
+
+  // Three pens in a row, with a floor of 1.5 below them.
+  sketch pens on xy(thick) { holes = repeat(circle(d: pen_d), at: [[-pitch, 20], [0, 20], [pitch, 20]]) }
+  pen_holes = cut(pens, depth: thick - 1.5)
+
+  // The front leans back a little at the top.
+  sketch lean on yz(-50) { slope = polygon([[0, 4], [0, 30], [6, 30]]) }
+  front_lean = cut(lean, depth: 100)
+
+  // Room for the sign, 0.2 larger all round.
+  sign_slot = cut(import: "sign.part", gap: 0.2)
+
+  // A cable goes through on the right only.
+  sketch cable on xz(1) { opening = slot(from: [20, 0], to: [20, 3], width: 5) }
+  cable_way = cut(cable, depth: 50)
+  soft_foot = chamfer(edges(plate.bottom, plate.sides), 0.6)
+
+  frame hinge = place(x: [0, 1, 0], z: [1, 0, 0], origin: [0, 3, 6])
+  frame right_foot = place(plate.bottom, at: [wide / 2 - 8, -8])
+  frame left_foot = place(plate.bottom, at: [-(wide / 2 - 8), -8])
+  frame back_foot = place(plate.bottom, at: [0, -(deep - 9)])
+}

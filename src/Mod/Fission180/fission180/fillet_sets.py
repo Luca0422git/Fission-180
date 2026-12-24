@@ -266,7 +266,9 @@ def _kernel_once(kind, shape, items, tag=None):
         raise KernelError(str(exc) or "command not done")
     if result is None or result.isNull() or not result.Solids:
         raise KernelError("command not done")
-    return result
+    from . import blend_seam
+
+    return blend_seam.mended(result, shape)
 
 
 # -- edges and their faces ------------------------------------------------------------------

@@ -217,6 +217,7 @@ class Wrap:
         self.h = float(options.get("h", 0.0))
         self.v = float(options.get("v", 0.0))
         self.angle = float(options.get("angle", 0.0))
+        self.each = bool(options.get("from_axis"))  # (each profile may go round once, not only all of them together)
         self.note = ""
         self.anchor, self.face = self._anchor()
         self.surface = flat_faces.surface(self.face)  # (a flat B-spline face: its plane)
@@ -412,6 +413,9 @@ def _edge_on(edge, wrap, surface):
     nurbs = edge.toNurbs().Edges[0]
     curve = nurbs.Curve
     first, last = nurbs.FirstParameter, nurbs.LastParameter
+    if wrap.affine and type(edge.Curve).__name__ in ("Line", "LineSegment"):
+        ends = [_vec2(wrap.uv(nurbs.valueAt(t))) for t in (first, last)]
+        return Part.Geom2d.Line2dSegment(*ends).toShape(surface)  # (straight up the face and round it: a line, an arc)
     if wrap.affine:
         poles = [_vec2(wrap.uv(p)) for p in curve.getPoles()]
         c2 = Part.Geom2d.BSplineCurve2d()
@@ -448,6 +452,12 @@ def _offset_surface(surface, distance, normal=None):
         axis = App.Vector(surface.Axis)
         moved.translate(axis * distance)
         return moved
+    if core.kind_of(surface.TypeId) == "cylinder":
+        # (a cylinder again: FreeCAD measures the box of an offset surface wrongly, without the offset)
+        out = App.Vector(surface.normal(0.0, 0.0)).dot(surface.value(0.0, 0.0) - surface.Center)
+        moved = surface.copy()
+        moved.Radius = surface.Radius + (distance if out > 0 else -distance)
+        return moved
     return Part.OffsetSurface(surface, distance)
 
 
@@ -466,6 +476,16 @@ def _face_on(profile_face, wrap, surface):
         face.cutHoles(wires[1:])
     face.validate()
     return face
+
+
+def _on_axis(origin, targets, normal):
+    """`origin` moved square to the axis of the round face until it lies before that axis: the profile is then rolled on
+    from there (FromAxis), so that each distance from the axis is a length round the face, however far out it is."""
+    face = next((t for t in targets if surface_kind(t) == "cylinder"), None)
+    if face is None or abs(App.Vector(face.Surface.Axis).dot(normal)) > 1e-7:
+        raise EmbossError("Measured from the axis: that needs a cylinder, and a sketch along its axis.")
+    around = App.Vector(normal).cross(face.Surface.Axis).normalize()
+    return origin - around * (origin - face.Surface.Center).dot(around)
 
 
 def _check_on_face(profile_faces, wrap):
@@ -501,8 +521,10 @@ def tool_shape(profile_faces, wrap, depth, effect):
     if wrap.kind == "cylinder" and effect == "deboss":
         core.check_deboss_depth(depth, "cylinder", wrap.surface.Radius)
     if wrap.kind == "cylinder":
-        around = [wrap.ab(v.Point)[0] for face in profile_faces for v in face.Vertexes]
-        if around and not core.fits_around(max(around) - min(around), wrap.surface.Radius):
+        around = [[wrap.ab(v.Point)[0] for v in face.Vertexes] for face in profile_faces]
+        if not wrap.each:
+            around = [sum(around, [])]
+        if any(row and not core.fits_around(max(row) - min(row), wrap.surface.Radius) for row in around):
             raise EmbossError(
                 "The profile is longer than the way round the cylinder (%.1f mm): make it "
                 "smaller." % (2.0 * math.pi * wrap.surface.Radius)
@@ -532,8 +554,10 @@ def tool_shape(profile_faces, wrap, depth, effect):
                 thick = on.extrude(wrap.face_normal * reach)
             else:
                 u0, u1, v0, v1 = on.ParameterRange
-                facing = on.normalAt((u0 + u1) / 2.0, (v0 + v1) / 2.0)
-                along = 1.0 if facing.dot(wrap.face_normal) >= 0 else -1.0
+                middle = ((u0 + u1) / 2.0, (v0 + v1) / 2.0)
+                # (the way the face looks there: more than a quarter turn on, the way at the anchor says the opposite)
+                du, dv = (App.Vector(wrap.surface.getDN(*middle, *d)) for d in ((1, 0), (0, 1)))
+                along = 1.0 if on.normalAt(*middle).dot(du.cross(dv)) * wrap.side >= 0 else -1.0
                 reach = (depth + core.EPS) * along * (1.0 if effect == "emboss" else -1.0)
                 thick = kernel_offset.offset(on, reach, 1e-6, False, False, 0, 0, True)
         except Exception as exc:
@@ -639,6 +663,8 @@ def build(base_shape, profiles, targets, options, body=None):
     depth, effect = core.effect_of(options.get("depth", core.DEFAULT_DEPTH), options["effect"])
     core.check_depth(depth)
     faces, origin, normal, x_axis, y_axis = profile_frame(profiles, body)
+    if options.get("from_axis"):
+        origin = _on_axis(origin, targets, normal)
     wrap = Wrap(targets, origin, normal, x_axis, y_axis, options)
     same = [t for t in targets if _same_surface(t, wrap.face)]
     wrap.targets = same or [wrap.face]
@@ -755,6 +781,8 @@ class EmbossFeature:
             obj.TangentChain = True
         if _add(obj, "App::PropertyBool", "Refine", "Merge faces that end up in one plane"):
             obj.Refine = True
+        if _add(obj, "App::PropertyBool", "FromAxis", "Lengths round a cylinder count from its axis, not from the middle"):
+            obj.FromAxis = False
         if META not in obj.PropertiesList:
             obj.addProperty("App::PropertyString", META, "Fission180", "Remembered faces", 0)
             obj.setEditorMode(META, 2)
@@ -830,6 +858,7 @@ def read_options(obj):
         "v": float(obj.VerticalDistance.Value),
         "angle": float(obj.RotationAngle.Value),
         "tangent_chain": bool(obj.TangentChain),
+        "from_axis": bool(getattr(obj, "FromAxis", False)),
     }
 
 
@@ -907,6 +936,7 @@ def apply(feature, base, profiles, face_names, options, formulas=None):
     if not formulas.get("angle"):
         _set(feature, "RotationAngle", float(options.get("angle", 0.0)))
     _set(feature, "TangentChain", bool(options.get("tangent_chain", True)))
+    _set(feature, "FromAxis", bool(options.get("from_axis", False)))
     if not feature.Refine:
         feature.Refine = True
 

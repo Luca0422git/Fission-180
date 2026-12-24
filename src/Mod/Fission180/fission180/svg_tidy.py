@@ -154,6 +154,11 @@ class _Tidy:
                 self.ids.setdefault(item.get("id"), item)
         self.changed = False
         self.count = 0
+        self.left = {}  # {"hidden" | "foreignObject" | "elsewhere": how many are not drawn}
+
+    def leave(self, what, many=1):
+        if many:
+            self.left[what] = self.left.get(what, 0) + many
 
     def shown(self, item, visible):
         """(drawn at all, visible) of an element whose parent is `visible`."""
@@ -201,10 +206,13 @@ class _Tidy:
             raise TooMuch("the file uses parts of itself without end")
         if name in NEVER_DRAWN:
             self.changed = self.changed or name in MISTAKEN
+            if name == "foreignObject":
+                self.leave(name)
             return
         drawn, visible = self.shown(item, visible)
         if not drawn or (name in SHAPES and not visible):
             self.changed = True
+            self.leave("hidden", sum(_local(one.tag) in SHAPES | {"use"} for one in item.iter()))
             return
         if name == "use":
             self.changed = True
@@ -249,10 +257,11 @@ class _Tidy:
         name = (item.get("href") or item.get("{%s}href" % XLINK) or "").strip()
         target = self.ids.get(name[1:]) if name.startswith("#") else None
         if target is None or target in using:
+            if target is None and name and not name.startswith("#"):
+                self.leave("elsewhere")  # (a part of another file, which is never opened)
             return
         using = using + (target,)
-        kept = {k: v for k, v in item.attrib.items() if k in ("id", "class", "style", "transform")}
-        made = ET.SubElement(out, "g", kept)
+        made = ET.SubElement(out, "g", _kept(item))
         x, y = length(item.get("x"), port[0]) or 0.0, length(item.get("y"), port[1]) or 0.0
         if x or y:
             made = ET.SubElement(made, "g", {"transform": "translate(%r,%r)" % (x, y)})
@@ -279,10 +288,17 @@ class _Tidy:
             moves.append("translate(%r,%r)" % (dx, dy))
             moves.append("scale(%r,%r)" % (sx, sy))
             size = view[2:]
-        made = ET.SubElement(out, "g", {"transform": " ".join(moves)} if moves else {})
-        if item.get("transform"):
-            made.set("transform", " ".join([item.get("transform")] + moves))
+        made = ET.SubElement(out, "g", _kept(item))
+        if item.get("transform") or moves:
+            made.set("transform", " ".join([item.get("transform")] * bool(item.get("transform")) + moves))
         self.children(item, made, tuple(size), visible, depth, using)
+
+
+def _kept(item):
+    """What a group that takes the place of a used part goes on saying: its looks too, which the shapes in it get from it
+    (they were lost: a symbol of lines without a fill came out filled)."""
+    placed = {"x", "y", "width", "height", "viewBox", "preserveAspectRatio", "href", "{%s}href" % XLINK}
+    return {k: v for k, v in item.attrib.items() if k not in placed}
 
 
 def _box(text):
@@ -330,6 +346,16 @@ def _written(item, out, first=False):
     for child in item:
         _written(child, out)
     out.append("</%s>\n" % item.tag)
+
+
+def drawn(data):
+    """(the SVG's root as it is, the same with only what is drawn in it, {what is not drawn: how many}); (None, None, {})
+    for another kind of file. Raises ValueError or ET.ParseError when it cannot be looked into."""
+    root = ET.fromstring(data)
+    if _local(root.tag) != "svg":
+        return None, None, {}
+    work = _Tidy(root)
+    return root, work.run(), work.left
 
 
 def tidy(data):

@@ -11,6 +11,7 @@ from a 40 x 40 square to a 40 x 20 rectangle (its two upright walls). Before, a 
   Create Sketch        no sketch target on a wall
   Full Round           "no two parallel side faces" on the loft's top
   Press Pull           a wall offset as a free-form face: 9 faces, its neighbours not extended
+  Move (Faces)         "Only flat faces ... can be moved"
   Draft                "The fixed plane must be flat"
   Mirror               "The mirror plane must be flat"
   Offset Plane         "... is not flat"; Plane at Angle about the edge between two walls
@@ -216,6 +217,30 @@ def case_press_pull(prism, wall):
                 result.Volume,
                 expect.Volume,
             ),
+        )
+
+
+def case_move_face(prism, wall):
+    """Move Object Faces: a wall, and the cap over the walls, which go on to meet it."""
+    from fission180 import move_face
+
+    cap = max(range(len(prism.Faces)), key=lambda i: prism.Faces[i].CenterOfMass.z)
+    for name, by in ((wall, V(2, 1, 0)), ("Face%d" % (cap + 1), V(0, 0, 4))):
+        face = prism.getElement(name)
+        what = "Move %s by %s" % (name, tuple(by))
+        result = _run(what, lambda: move_face.move_faces(prism, [face], App.Placement(by, App.Rotation())))
+        if result is None:
+            continue
+        planes = []
+        for f in prism.Faces:
+            spline = f.Surface.__class__.__name__ == "BSplineSurface"
+            point, normal = poles_plane(f) if spline else (f.Vertexes[0].Point, outward(f))
+            planes.append((point + by if f.isSame(face) else point, normal))
+        expect = convex(planes)
+        apart = result.cut(expect).Volume + expect.cut(result).Volume
+        _print(
+            result.isValid() and len(result.Faces) == 5 and apart < 1e-6,
+            "%s: its plane moved, its neighbours carried on (%d faces, %.1e mm3 off)" % (what, len(result.Faces), apart),
         )
 
 
@@ -428,6 +453,7 @@ def main():
             (case_sketch, (doc, prism_obj, wall)),
             (case_full_round, (loft,)),
             (case_press_pull, (prism, wall)),
+            (case_move_face, (prism, wall)),
             (case_draft, (loft_obj,)),
             (case_mirror, (prism_obj, wall)),
             (case_construct, (prism_obj, wall)),

@@ -141,7 +141,65 @@ def failing_steps():
         _print("steps fail" not in opened, "a sound design does not: %s" % opened[-150:])
 
 
-CASES = (one_part, two_parts, no_part, failing_steps)
+def used_sketches_hidden():
+    """Nothing hides a used sketch without a window: they lay over the part when it was opened in one. A sketch that
+    no step uses stays, and one that a person shows again as well."""
+    from fission180.ai import headless
+
+    doc = App.newDocument("looks")
+    host = headless.HeadlessHost()
+
+    def say(tool, **args):
+        got = headless.call(tool, args, host)
+        _print(not got["is_error"], "%s: %s" % (tool, got["text"][:200]))
+        return got["text"]
+
+    corner = [{"rect": [0, 0, 40, 30]}]
+    say("create_sketch", plane="XY", name="Base", geometry=corner)
+    say("extrude", sketch="Base", distance=20)
+    say("create_sketch", plane="XZ", name="Idea", geometry=corner)
+    shown = lambda: {o.Label: o.Visibility for o in doc.findObjects("Sketcher::SketchObject")}  # noqa: E731
+    with tempfile.TemporaryDirectory(prefix="fission180-looks-") as folder:
+        path = os.path.join(folder, "looks.FCStd")
+        say("save_as", path=path)
+        _print(shown() == {"Base": False, "Idea": True}, "the used sketch is hidden, the free one is not: %s" % shown())
+        base = doc.addObject("Part::Box", "Brought")  # (as an imported solid is: the body draws it)
+        body = doc.addObject("PartDesign::Body", "FromIt")
+        body.BaseFeature = base
+        doc.recompute()
+        say("save_as", path=path, overwrite=True)
+        _print(not base.Visibility and body.Visibility, "the solid that a body begins with is hidden, the body is not")
+        next(o for o in doc.findObjects("Sketcher::SketchObject") if o.Label == "Base").Visibility = True
+        say("save_as", path=path, overwrite=True)
+        _print(shown() == {"Base": True, "Idea": True}, "one that was shown again stays: %s" % shown())
+
+
+def material_made_again():
+    """A design opened on another computer: a material of one's own is made again there from what the body keeps.
+    Its steps are not computed again for it (each step of such a body was, at every opening)."""
+    from fission180 import bodies, material
+
+    doc = _opened(1)
+    body = doc.getObject("Block1")
+    base = next(row["key"] for row in material.entries() if row.get("freecad"))
+    key = material.create_user_material("Own test stock", base, 3.21)
+    material.assign(body, key)
+    doc.recompute()
+    material.delete_user_material(key)
+    other = material.material_of(material.entry(base))
+    for obj in [body] + body.Group:
+        obj.ShapeMaterial = other
+        obj.purgeTouched()
+    fixed = material.restore_user_materials(doc)
+    touched = [o.Name for o in doc.Objects if "Touched" in o.State]
+    _print(fixed == [body] and bodies.material_name(body) == "Own test stock", "its material is there again")
+    _print(not touched, "nothing is to be computed for it: %s" % touched)
+    for row in material.user_entries():
+        if row["label"] == "Own test stock":
+            material.delete_user_material(row["key"])
+
+
+CASES = (one_part, two_parts, no_part, failing_steps, used_sketches_hidden, material_made_again)
 
 
 def main():

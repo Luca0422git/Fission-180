@@ -835,7 +835,8 @@ define(
     "Fusion's Pattern on Path: repeat features, faces or the body along a sketch curve. "
     'path {"sketch": id}, {"sketch": id, "curve": i} (get_sketch\'s curve index, from 0) or '
     '{"sketch": id, "edge": n} (the sketch\'s n-th edge, from 1); quantity; '
-    "distance with distribution extent | spacing; direction_type one | symmetric; "
+    "distance with distribution extent | spacing, or distribution points alone (a copy at every point of "
+    "the path); direction_type one | symmetric; "
     "orientation identical (copies keep their direction) | path (they turn with the path); "
     "start_point 0..1 (where on the path it starts). " + UNITS,
     schema(
@@ -846,7 +847,7 @@ define(
             ),
             quantity=integer(minimum=1, default=2),
             distance=length(default=20),
-            distribution=enum(["extent", "spacing"], default="extent"),
+            distribution=enum(["extent", "spacing", "points"], default="extent"),
             direction_type=enum(["one", "symmetric"], default="one"),
             orientation=enum(["identical", "path"], default="identical"),
             start_point=number("0 (start) .. 1 (end)", minimum=0, maximum=1),

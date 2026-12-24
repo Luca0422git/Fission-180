@@ -148,6 +148,15 @@ def products(data):
     return found
 
 
+def product_names(data):
+    """The names of all products of a STEP file's bytes."""
+    out = []
+    for body in _entities(data, rb"PRODUCT").values():
+        parts = re.findall(_STRING, body)
+        out += [decode(raw) for raw in parts[:2] if raw.strip()]
+    return out
+
+
 class _Turns:
     """Parts by name and faces, given out in turn to parts alike in both."""
 

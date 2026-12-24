@@ -180,6 +180,10 @@ time you start it, but treat that as a safety net, not a plan.
 - **Had the VR test version (Experimental: VR)?** It does not find 0.1.0-beta.4.5.0 by itself.
   *Workaround:* Preferences > General > Updates > **Updates from: Fission 180**, OK, then
   **Update now** ([quick-update.md](quick-update.md), "The VR line ended").
+- **Designs from Claude (Partdown files):** sculpted shapes and other meshes, surfaces described by points only, bevel gears, cams, threads
+  whose pitch changes and some rare options are not converted. The import names each such line; a STEP file in the same folder or
+  `.zip` gives that part its finished shape without a timeline. How far a Ball or Planar joint may move is said, but not
+  kept. A large design takes some minutes to come in ([how it works](partdown.md)).
 
 ## Not built (yet)
 

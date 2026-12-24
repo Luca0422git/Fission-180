@@ -219,3 +219,9 @@ way up to print it were hard or impossible to find.
 
 Not done: taper threads are left out of the fit check. Checks: `thread_pull_check.py`,
 `thread_mate_check.py`, scenarios `thread_fit_clicks`, `book_modifyb_thread_offset`.
+
+## A thread of no standard (2026-12-24)
+
+| What | Source | Fission 180 now |
+|---|---|---|
+| Thread Type "Custom" in the Thread dialog: Pitch, and Groove Depth, Groove Angle and Root Width (0 = as on a metric thread of that pitch) | - (Fusion adds its own thread tables as files) | A Thread step like any other, modeled or cosmetic; all four take formulas. Turns that would touch each other are refused with the reason. Made for the threads of Partdown files, which name their groove in numbers |

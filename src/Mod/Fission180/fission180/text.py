@@ -287,6 +287,8 @@ def make_faces(wires):
             break
         except Exception:
             faces = []
+    if len(wires) > 1 and not all(face.isValid() for face in faces):
+        faces = _overlapping(wires) or faces
     out = []
     for face in faces:
         try:
@@ -296,6 +298,28 @@ def make_faces(wires):
             pass
         out.append(face)
     return out
+
+
+def _overlapping(wires):
+    """The faces of a letter whose contours lie over each other (the tail of DejaVu Sans Bold's e with an ogonek):
+    all of them together, without those that lie wholly in another one."""
+    import Part
+
+    from . import merge_faces
+
+    try:
+        filled = sorted((Part.Face(w) for w in wires), key=lambda f: -abs(f.Area))
+        solid, holes = [], []
+        for face in filled:
+            points = [v.Point for v in face.Vertexes]
+            inside = any(all(other.isInside(p, 1e-7, True) for p in points) for other in solid)
+            (holes if inside else solid).append(face)
+        whole = solid[0].multiFuse(solid[1:]) if len(solid) > 1 else solid[0]
+        whole = merge_faces.splitter(whole.cut(holes) if holes else whole)
+        return list(whole.Faces) if whole.isValid() else []
+    except Exception as exc:
+        warn("text: a letter's contours could not be joined: %s" % exc)
+        return []
 
 
 def _embolden(faces):

@@ -51,6 +51,7 @@ from . import lattice_actions  # noqa: E402,F401
 from . import generative_actions  # noqa: E402,F401  (the GENERATIVE DESIGN workspace)
 from . import library_actions  # noqa: E402,F401
 from . import code_actions  # noqa: E402,F401
+from . import partdown_actions  # noqa: E402,F401  (import_partdown)
 # the FORM workspace
 from . import form_actions  # noqa: E402,F401
 # the ELECTRONICS workspace

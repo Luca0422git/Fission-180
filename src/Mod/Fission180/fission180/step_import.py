@@ -472,15 +472,20 @@ def _bodies(doc, container, pieces, frame, at_root, part_name, made):
         if at_root:
             label = insert._unique_label(doc, label, taken)
         body = components.new_body_in(doc, container, label)
-        base = doc.addObject("Part::Feature", "ImportedShape")
-        base.Label = body.Label + " (imported)"
-        _hide(base)  # hidden before the first recompute: never drawn (its body is)
-        bodies.hide_from_timeline(base)  # (the body's Insert STEP step stands for it)
-        base.Shape = local
-        if container is not None:
-            container.addObject(base)  # FreeCAD's link scope: the base sits in the component
-        body.BaseFeature = base
-        made.bodies.append((body, colours, base))
+        made.bodies.append((body, colours, base_of(doc, container, body, local)))
+
+
+def base_of(doc, container, body, shape):
+    """The shape of a file as the first step of an empty body in `container`. Returns the hidden object that has it."""
+    base = doc.addObject("Part::Feature", "ImportedShape")
+    base.Label = body.Label + " (imported)"
+    _hide(base)  # hidden before the first recompute: never drawn (its body is)
+    bodies.hide_from_timeline(base)  # (the body's Insert STEP step stands for it)
+    base.Shape = shape
+    if container is not None:
+        container.addObject(base)  # FreeCAD's link scope: the base sits in the component
+    body.BaseFeature = base
+    return base
 
 
 def _hide(obj):
@@ -493,13 +498,18 @@ def _hide(obj):
         pass
 
 
+def mark_step(tip, path):
+    """The first step of an imported body is an Insert STEP step, and says which file it came from."""
+    bodies.mark(tip, insert.TYPE_STEP)
+    bodies.add_prop(tip, "App::PropertyString", SOURCE, "Insert", "The file it came from")
+    setattr(tip, SOURCE, path)
+
+
 def _finish_bodies(made, path):
     for body, colours, base in made.bodies:
         tip = body.Tip
         if tip is not None:
-            bodies.mark(tip, insert.TYPE_STEP)
-            bodies.add_prop(tip, "App::PropertyString", SOURCE, "Insert", "The file it came from")
-            setattr(tip, SOURCE, path)
+            mark_step(tip, path)
         insert._colour_body(body, colours)
         try:
             if base.ViewObject is not None:

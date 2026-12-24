@@ -33,7 +33,7 @@ FILTERS = {
     "mesh": "Mesh files (*.stl *.obj *.3mf *.ply *.fbx *.usdz *.usda *.usdc *.usd *.STL *.OBJ *.3MF "
     "*.PLY *.FBX *.USDZ *.USDA *.USDC *.USD);;All files (*)",
     "step": "STEP, IGES and SAT files (*.step *.stp *.STEP *.STP *.iges *.igs *.IGES *.IGS *.sat "
-    "*.SAT);;"
+    "*.SAT);;Partdown designs (*.zip *.asm *.part *.asm.txt *.part.txt);;"
     "All files (*)",
     "svg": "SVG files (*.svg *.SVG);;All files (*)",
     "dxf": "DXF and DWG files (*.dxf *.DXF *.dwg *.DWG);;All files (*)",
@@ -1995,7 +1995,8 @@ class InsertStepCommand(_Command):
     text = "Insert STEP"
     tip = (
         "STEP or IGES files as components: their parts, copies, names and colours (pick "
-        "several at once; a part inserted again is another occurrence of it)"
+        "several at once; a part inserted again is another occurrence of it). Also Partdown designs, "
+        "with their timeline"
     )
     icon = "insert_step"
 

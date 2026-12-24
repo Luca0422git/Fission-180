@@ -1,0 +1,12 @@
+partdown 2
+part "Rubber foot" {
+  material "Soft rubber" (density: 1100 kg/m3)
+  color "#202020"
+  made by "bought"
+  param d: length = 10 "Across"
+  param tall: length = 4 in 2..10 "From the plate to the desk"
+  designation "Foot {d} x {tall} mm"
+  sketch round on xy { ring = circle(d: d) - circle(d: 3) }
+  body = extrude(round, tall, down: true)
+  frame top = place(z: [0, 0, 1], origin: [0, 0, 0])
+}

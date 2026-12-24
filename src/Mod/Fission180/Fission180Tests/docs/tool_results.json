@@ -21402,5 +21402,52 @@
    "text": "Done: Design from Outcome 1 (id 'Body003') is in the design, made of Outcome 1.\n{\"outcome\":\"Outcome 1\",\n\"id\":\"Body003\",\n\"way_of_making\":\"Unrestricted\",\n\"material\":\"Aluminium 6061\",\n\"objective\":\"stiffest\",\n\"mass_kg\":0.02031,\n\"safety_factor\":4.81,\n\"movement_mm\":0.0553,\n\"stress_mpa\":57.3,\n\"result\":\"Meets the limits\",\n\"makeable\":\"Any shape was allowed: check yourself how to make it.\",\n\"notes\":[\"13 % of the shape is thinner than the 4.75 mm its ribs should have: let more material stay, or use cubes smaller than 2.38 mm.\",\"The ribs are only about two cubes (4.8 mm) thick: thicker ones would make a much softer part of so little material. Cubes of 1.6 mm show them better.\",\"For its weight this part is 21 % softer than the whole one: so little material makes ribs of only a few cubes, or the areas to keep take up most of it. More material or smaller cubes make a better one.\",\"The highest stress (at 23.8, 4.25, 7.78 mm) has no settled value: two faces of the new skin meet there in an inside corner of 110 degrees. So it counts with a careful number, 57.3 MPa. A fillet there helps.\",\"A sharp inside corner (at 24, 0.007, 0 mm) was cut into the part by a body to be kept free or by the edge of the space: the stress there has no final value, every finer mesh finds a higher one. The part cannot fill that corner by itself: put a fillet on the body to be kept free.\"],\n\"body\":\"Design from Outcome 1\",\n\"volume_mm3\":7522.31}",
    "is_error": false
   }
+ },
+ "import_partdown#1": {
+  "setup": "empty",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   }
+  ],
+  "args": {
+   "files": {
+    "stand.asm.txt": "partdown 2\nassembly \"Tray with a pin\" {\n  use tray = part(\"tray.part\")\n  use pin = part(\"pin.part\")\n  joint turn = revolute(tray.hole, pin.foot, same_way: true)\n}\n",
+    "tray.part.txt": "partdown 2\npart \"Tray\" {\n  param hole_d: length = 5.2 in 4..8 \"For the pin\"\n  sketch outline on xy { plate = rect(40, 20) - circle(d: hole_d) }\n  body = extrude(outline, 4)\n  frame hole = place(z: [0, 0, 1], origin: [0, 0, 4])\n}\n",
+    "pin.part.txt": "partdown 2\npart \"Pin\" {\n  param tall: length = 24\n  sketch round on xy { edge = circle(d: 5) }\n  body = extrude(round, tall)\n  frame foot = place(z: [0, 0, 1], origin: [0, 0, 0])\n}\n"
+   }
+  },
+  "note": "a design written as text: two parts, a joint and two parameters, as a new design",
+  "answer": {
+   "text": "Tray with a pin: 2 parts, 2 components in place, 1 joint, 2 parameters, in the design 'Tray with a pin' (id 'Tray_with_a_pin'). Every part was built to its end. Bodies now: Body1 of Tray: 3115.05 mm3, 40 x 20 x 4 mm from (-20, -10, 0); Body1 of Pin: 471.239 mm3, 5 x 5 x 24 mm from (-2.5, -2.5, 4).",
+   "is_error": false
+  }
+ },
+ "import_partdown#2": {
+  "setup": "empty",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   }
+  ],
+  "args": {
+   "files": {
+    "stand.asm.txt": "partdown 2\nassembly \"Tray with a pin\" {\n  use tray = part(\"tray.part\")\n  use pin = part(\"pin.part\")\n  joint turn = revolute(tray.hole, pin.foot, same_way: true)\n}\n",
+    "tray.part.txt": "partdown 2\npart \"Tray\" {\n  param hole_d: length = 5.2 in 4..8 \"For the pin\"\n  sketch outline on xy { plate = rect(40, 20) - circle(d: hole_d) }\n  body = extrude(outline, 4)\n  frame hole = place(z: [0, 0, 1], origin: [0, 0, 4])\n}\n",
+    "pin.part.txt": "partdown 2\npart \"Pin\" {\n  param tall: length = 24\n  sketch round on xy { edge = circle(d: 5) }\n  body = extrude(round, tall)\n  frame foot = place(z: [0, 0, 1], origin: [0, 0, 0])\n}\n"
+   },
+   "dry_run": true
+  },
+  "note": "what would come in, before anything is built",
+  "answer": {
+   "text": "Nothing was built. Tray with a pin: 2 parts, 1 joint, 2 parameters, 6 steps. import_partdown with batch 'b2' and no files builds it.\n{\"design\":{\"title\":\"Tray with a pin\",\"main\":\"stand.asm\",\"parts\":2,\"shaping_parts\":0,\"standing\":2,\"joints\":1,\"parameters\":2,\"steps\":6},\n\"parts\":[\"Tray\",\"Pin\"],\n\"parameters\":[\"hole_d\",\"tall\"],\n\"cannot_be_converted\":[]}",
+   "is_error": false
+  }
  }
 }

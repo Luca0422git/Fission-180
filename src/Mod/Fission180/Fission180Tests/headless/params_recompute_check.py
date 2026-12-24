@@ -31,10 +31,7 @@ class _Seen:
 
 
 def _recompute(doc):
-    from fission180 import params_recompute
-
-    params_recompute.settle(doc)  # (FreeCAD without a window does not tell before a recompute)
-    doc.recompute()
+    doc.recompute()  # (what the parameters' own functions left to compute, also without a window)
 
 
 def _measured(doc):

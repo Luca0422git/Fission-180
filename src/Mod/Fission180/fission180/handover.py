@@ -45,6 +45,7 @@ OCCURRENCE_PROPS = (
     "Fission180Rank",
     "Fission180Selectable",
     "Fission180Type",
+    "Fission180Partdown",  # (the place in the file that this one stands for: partdown/store.py)
 )
 
 

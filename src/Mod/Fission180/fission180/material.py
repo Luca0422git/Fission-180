@@ -1101,6 +1101,15 @@ def assign(body, key):
     _remember_user_material(body, row)
 
 
+def _made_again(body, key):
+    """assign() for a design that was opened: what it is made of does not change, so its steps are not to be computed
+    again (every one of a body with such a material was, each time the design was opened)."""
+    clean = [o for o in [body] + list(getattr(body, "Group", ())) if "Touched" not in o.State]
+    assign(body, key)
+    for obj in clean:
+        obj.purgeTouched()
+
+
 def body_name(body):
     """A body's name with its component's ("Body1 (Bracket)"): in an assembly every
     component's first body is called Body1."""
@@ -1167,7 +1176,7 @@ def restore_user_materials(doc):
         if data.get("own"):  # one of Fission 180's own library rows: made here on demand
             try:
                 if entry(data["own"]) is not None:
-                    assign(body, data["own"])
+                    _made_again(body, data["own"])
                     fixed.append(body)
             except Exception:
                 pass
@@ -1188,7 +1197,7 @@ def restore_user_materials(doc):
                 except MaterialError:  # (a value this version refuses: the density at least)
                     key = create_user_material(name, data.get("base") or DEFAULT_KEY, data["density"])
             if key is not None:
-                assign(body, key)
+                _made_again(body, key)
                 fixed.append(body)
         except Exception:
             continue  # it keeps FreeCAD's Default (counted as the default material)

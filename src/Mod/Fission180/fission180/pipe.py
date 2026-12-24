@@ -464,6 +464,38 @@ class PipeSection:
     __setstate__ = loads
 
 
+def _ring_in_space(wire):
+    """A path that ends at its start and lies in no plane: round it the section comes back turned a little."""
+    return wire.isClosed() and wire.findPlane(1e-6) is None
+
+
+def _in_two(path_wire, w):
+    """A round pipe along a ring that is not flat, swept in two halves: in one piece its two ends, turned against each
+    other, make a broken solid (2026-12-24)."""
+    import Part
+
+    edges = list(path_wire.OrderedEdges)
+    if len(edges) == 1:
+        first, last = edges[0].ParameterRange
+        middle = (first + last) / 2.0
+        halves = [[edges[0].Curve.toShape(first, middle)], [edges[0].Curve.toShape(middle, last)]]
+    else:
+        halves = [edges[: len(edges) // 2], edges[len(edges) // 2 :]]
+    radius, out = w.Edges[0].Curve.Radius, None
+    for half in halves:
+        head = half[0]
+        back = head.Orientation == "Reversed"
+        u = head.LastParameter if back else head.FirstParameter
+        circle = Part.Wire(Part.makeCircle(radius, head.valueAt(u), head.tangentAt(u)))
+        solid = Part.Wire(half).makePipeShell([circle], True, False, CORNER_MODE)
+        if solid.Volume < 0:
+            solid.reverse()
+        out = solid if out is None else out.fuse(solid)
+    if len(out.Solids) != 1 or not out.isValid():
+        raise PrimitiveError("The pipe cannot be closed along this path.")
+    return out.Solids[0]
+
+
 def sweep(path_wire, section_shape):
     """The pipe's solid: the section's outer wire swept along the path, minus the inner
     one (hollow). The same sweep PartDesign's pipe makes (corrected Frenet, mitred
@@ -481,6 +513,8 @@ def sweep(path_wire, section_shape):
     def one(w):
         from . import curves, sweep as sweep_core
 
+        if sweep_core.is_round(w) and _ring_in_space(path_wire):
+            return _in_two(path_wire, w)
         if not sweep_core.is_round(w) or not curves.curved_corner(path_wire.Edges):
             return swept(w)
         try:
@@ -604,12 +638,15 @@ def type_id(operation, own=False):
 def needs_own_step(path, options):
     """True for a hollow pipe that runs round a closed path (the whole of it): FreeCAD's
     pipe loses the hole there (see PipeFeature); and for a round pipe past a sharp corner
-    where a curve meets another (FreeCAD's comes out broken: sweep._pipe)."""
+    where a curve meets another (FreeCAD's comes out broken: sweep._pipe) or round a closed
+    path that is not flat (_in_two)."""
     if options.get("section") == "circular":
         from . import curves
 
         try:
-            if curves.curved_corner([_global_edge(obj, sub) for obj, sub in path]):
+            edges = [_global_edge(obj, sub) for obj, sub in path]
+            whole = float(options.get("distance", 1.0)) > 1.0 - 1e-9
+            if curves.curved_corner(edges) or (whole and _ring_in_space(ordered_path(edges)[0])):
                 return True
         except Exception:
             pass

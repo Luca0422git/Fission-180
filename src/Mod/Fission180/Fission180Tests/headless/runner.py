@@ -2315,6 +2315,10 @@ def main():
         from Fission180Tests.headless import render_calls
 
         run_session(run, render_calls.session(), os.environ.get("FISSION180_HEADLESS_FILTER", ""))
+        # Partdown designs (partdown_calls.py)
+        from Fission180Tests.headless import partdown_calls
+
+        run_session(run, partdown_calls.SESSION, os.environ.get("FISSION180_HEADLESS_FILTER", ""))
         # Code (code_calls.py)
         from Fission180Tests.headless import code_calls
 

@@ -446,6 +446,8 @@ def relief_ends(t0, t1, edge_length, relief_width, remnant):
     edge's end so no skin of material is left)."""
     cuts = []
     tol = 1e-6
+    if relief_width <= tol:
+        return cuts  # (no width, no slot)
     if t0 > tol:
         a = t0 - relief_width
         if a < remnant - tol:

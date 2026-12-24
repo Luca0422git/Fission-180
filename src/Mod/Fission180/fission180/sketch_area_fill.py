@@ -230,7 +230,19 @@ class Filler:
 
     def slotRecomputedObject(self, obj):
         try:
+            if obj.TypeId in ("PartDesign::Pad", "PartDesign::Pocket"):
+                from . import refine_guard
+
+                if refine_guard.settle(obj):
+                    from . import log
+
+                    log("%s: its flat pieces are not merged, that gave a solid with a fault in it" % obj.Label)
+                return
             if obj.isDerivedFrom("Sketcher::SketchObject"):
+                if "Fission180PartdownSketch" in obj.PropertiesList:
+                    from .partdown import follow
+
+                    follow.refresh(obj)  # (its splines and offsets follow the parameters: before its areas)
                 own = own_areas(obj)  # (then it makes all of them on every compute: no word)
                 added = complete(obj)
                 if added and not own:
@@ -244,7 +256,7 @@ class Filler:
         except Exception as exc:
             from . import warn
 
-            warn("sketch areas of %s: %s" % (getattr(obj, "Label", "?"), exc))
+            warn("the areas of %s: %s" % (getattr(obj, "Label", "?"), exc))
 
 
 _filler = {"observer": None}

@@ -7,7 +7,8 @@ origin), leaves out blocks without a name of their own ("*U7": every dynamic blo
 first of a block array, and refuses files with a DOS code page (parity round, 2026-12-22). So a DXF
 is read here, and by FreeCAD only when this reader cannot make sense of it.
 
-    read(data)   Drawing: .curves [(layer, curve)], .counts {entity: how many}, .unsupported
+    read(data)   Drawing: .curves [(layer, curve)], .counts {entity: how many}, .unsupported,
+                 .lines [the line type of each curve], .layers {NAME: Entity}, .dashed {NAME: is it}
 
 A curve is in the file's own numbers, one of
     ("line", p, q)
@@ -68,6 +69,11 @@ class Entity:
             elif found and c in (code + 10, code + 20):
                 found[-1][(c - code) // 10] = _number(value)
         return [tuple(p) for p in found]
+
+
+def _plain(text):
+    """A name with the letters that it writes as \\U+00E9."""
+    return _ESCAPE.sub(lambda c: chr(int(c.group(1), 16)), str(text))
 
 
 def _number(value):
@@ -236,6 +242,9 @@ class Drawing:
         self.blocks = {}  # name -> (base point, [Entity])
         self.entities = []
         self.curves = []
+        self.lines = []  # the name of the line type of each curve, in capitals
+        self.layers = {}  # name in capitals -> its Entity: 62 below 0 is off, 70 & 1 is frozen
+        self.dashed = {}  # name of a line type in capitals -> does it have gaps
         self.counts = {}
         self.unsupported = {}
 
@@ -251,6 +260,7 @@ class Drawing:
         section, variable, entity, block = None, None, None, None
         waiting = None  # a POLYLINE or INSERT whose VERTEX or ATTRIB entities follow
         naming = False
+        self._rows = []  # of the tables of layers and line types
         for code, value in tags:
             if code == 0:
                 entity = None
@@ -269,6 +279,10 @@ class Drawing:
                         name = str(block.get(2, "")).upper()
                         self.blocks[name] = (block.point(10), block.parts)
                     block = waiting = None
+                    continue
+                if section == "TABLES" and value in ("LAYER", "LTYPE"):
+                    entity = Entity(value)
+                    self._rows.append(entity)
                     continue
                 if section not in ("BLOCKS", "ENTITIES"):
                     continue
@@ -294,6 +308,23 @@ class Drawing:
             elif entity is not None:
                 entity.tags.append((code, value))
 
+        for row in self._rows:
+            name = _plain(row.get(2, "")).upper()
+            if row.kind == "LAYER":
+                self.layers[name] = row
+            else:
+                self.dashed[name] = any(_number(v) for code, v in row.tags if code == 49)
+
+    def line_of(self, entity, layer, block):
+        """The line type of an entity on a layer, in a block that has the line type `block`."""
+        name = _plain(entity.get(6, "BYLAYER") or "BYLAYER").upper()
+        if name == "BYBLOCK":
+            return block
+        if name == "BYLAYER":
+            row = self.layers.get(layer.upper())
+            name = _plain(row.get(6, "") or "").upper() if row is not None else ""
+        return name or "CONTINUOUS"
+
     # -- what stands in the drawing
     def _take(self):
         model = [e for e in self.entities if not e.flags(67)]
@@ -303,21 +334,23 @@ class Drawing:
     def _count(self, where, kind):
         where[kind] = where.get(kind, 0) + 1
 
-    def _place(self, entity, m, layer, depth):
+    def _place(self, entity, m, layer, depth, line="CONTINUOUS"):
         kind = entity.kind
         if entity.flags(60) == 1:  # (invisible)
             return
-        own = _ESCAPE.sub(lambda c: chr(int(c.group(1), 16)), str(entity.get(8, "0") or "0"))
+        own = _plain(entity.get(8, "0") or "0")
         if layer is not None and own == "0":  # (in a block: the layer the block is put on)
             own = layer
+        line = self.line_of(entity, own, line)
         if kind == "INSERT":
-            self._insert(entity, m, own, depth)
+            self._insert(entity, m, own, depth, line)
         elif kind in CURVES:
             self._count(self.counts, kind)
             for curve in CURVE_OF[kind](entity) or []:
                 moved = _moved(curve, m)
                 if moved is not None:
                     self.curves.append((own, moved))
+                    self.lines.append(line)
             if len(self.curves) > MOST:
                 raise DxfError("it holds more than %d curves" % MOST)
             if kind == "POLYLINE" and entity.flags(70) & 80:
@@ -329,7 +362,7 @@ class Drawing:
         elif kind not in SILENT:
             self._count(self.unsupported, kind)
 
-    def _insert(self, entity, m, layer, depth):
+    def _insert(self, entity, m, layer, depth, line):
         for attribute in entity.parts:
             if attribute.kind == "ATTRIB" and not attribute.flags(70) & 1:
                 self._count(self.counts, "ATTRIB")
@@ -361,7 +394,7 @@ class Drawing:
                 place = _both(m, _both(frame, own))
                 place = _both(place, IDENTITY[:3] + (_times(base, -1.0),))
                 for child in inside:
-                    self._place(child, place, layer, depth + 1)
+                    self._place(child, place, layer, depth + 1, line)
 
 
 def _moved(curve, m):

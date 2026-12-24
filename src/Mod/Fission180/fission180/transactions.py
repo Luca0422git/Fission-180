@@ -35,6 +35,19 @@ def close(doc, abort=False):
             App.closeActiveTransaction(abort)
         except Exception:
             pass
+        if abort:
+            follow_again(doc)
+
+
+def follow_again(doc):
+    """After a step was taken back: what it had deleted is there again, but FreeCAD forgot which parameters that
+    follows, as after an Undo (undo_links): changing one would do nothing until the file is opened again."""
+    from . import undo_links
+
+    try:
+        undo_links.relink(doc)
+    except Exception:
+        pass
 
 
 @contextlib.contextmanager

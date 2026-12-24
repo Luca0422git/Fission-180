@@ -8,13 +8,14 @@ Model parameters are the dimensions already in the design: feature values
 (extrude length, fillet radius, ...) and sketch dimensions.
 """
 
+import functools
 import math
 import re
 
 import FreeCAD as App
 
 from . import parameters_core as core, parameters_text
-from . import primitive_sizes, saved_formulas, transactions, typed_number
+from . import params_recompute, primitive_sizes, saved_formulas, transactions, typed_number
 
 GROUP = "Parameters"
 DERIVED_GROUP = "Derived"  # parameters a Derive brought in (derive.py): read-only, linked
@@ -291,6 +292,26 @@ def comment_of(obj, prop):
     return obj.getDocumentationOfProperty(prop)
 
 
+def _reaching(change):
+    """A change of the parameters after which only the steps that it reaches are computed again. The window's designs have
+    that from params_recompute's watcher; without a window (AI apps) FreeCAD does not say that it is about to compute, and
+    one parameter computed every step that uses any (a large design: 131 s in place of 8, 2026-12-24)."""
+
+    @functools.wraps(change)
+    def changed(doc, *args, **kwargs):
+        try:
+            return change(doc, *args, **kwargs)
+        finally:
+            if not App.GuiUp:
+                try:
+                    params_recompute.settle(doc)
+                except Exception:
+                    pass  # (then every step is computed, as FreeCAD would)
+
+    return changed
+
+
+@_reaching
 def set_comment(doc, name, text):
     """Change a user parameter's comment (part of the undo step it is done in)."""
     if name not in own_names(doc):
@@ -399,6 +420,7 @@ def model_key(row):
     return "%s:%s" % (row["object"], row["path"])
 
 
+@_reaching
 def set_favorite(doc, key, on=True):
     """Star or unstar a user parameter (its name) or a model parameter (model_key(row))."""
     now, prints = _resolved(doc)
@@ -509,6 +531,7 @@ def text_parameters(doc):
     ]
 
 
+@_reaching
 def add_user(doc, name, unit="mm", text="1", comment="", favorite=True, taken=None):
     """A new user parameter. `unit`: mm, cm, m, in, ft, deg, rad or "" (no unit): what it is
     shown in, and what a number typed for it without a unit means. `taken`: dimension_entries(doc),
@@ -581,6 +604,7 @@ def _forget(doc, name, new=None):
             _remember(doc, prop_list, "App::PropertyStringList", swapped)
 
 
+@_reaching
 def remove_user(doc, name):
     if name in derived_names(doc):
         raise core.ParameterError(
@@ -603,6 +627,7 @@ def remove_user(doc, name):
     configurations.forget_deleted(doc)  # (its column of the configuration table)
 
 
+@_reaching
 def rename_user(doc, name, new):
     """Rename a user parameter; every formula that names it follows (Fusion does the same)."""
     if name == new:
@@ -663,6 +688,7 @@ def _renamed_in_configurations(doc, name, new):
     configurations.parameter_renamed(doc, name, new)
 
 
+@_reaching
 def set_unit(doc, name, unit):
     """Change the unit a user parameter is shown and typed in (Fusion's Unit column). The
     same kind of unit (mm -> in): the size stays, it is only written in the other unit.
@@ -853,6 +879,7 @@ def users_of(doc, name):
     return _users_of(doc, name)
 
 
+@_reaching
 def set_user(doc, name, text):
     """A number ('25', '25 mm') or an expression ('width / 2')."""
     if name in derived_names(doc):

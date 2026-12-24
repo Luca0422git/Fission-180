@@ -77,6 +77,10 @@ class StepNames(unittest.TestCase):
         names = step_names.Names(_part(100, "Rib", [("Boss-Extrude1", 6)], plain=True).encode())
         self.assertEqual(names.of("Rib", [6]), ["Boss-Extrude1"])
 
+    def test_the_names_of_the_parts(self):
+        data = (_part(100, "Rib", []) + _part(200, "Pin; it''s", [("Tip", 6)])).encode()
+        self.assertEqual(set(step_names.product_names(data)), {"Rib", "Pin; it's"})
+
     def test_nothing_to_say(self):
         for data in (b"", b"no step at all", _part(100, "A", [("", 6), ("NONE", 6)]).encode()):
             self.assertEqual(step_names.Names(data).of("A", [6, 6]), ["", ""])

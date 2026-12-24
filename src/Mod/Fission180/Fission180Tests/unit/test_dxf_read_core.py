@@ -83,6 +83,20 @@ class DxfTests(unittest.TestCase):
         self.assertEqual(drawing.curves[0][0], "Pièce €")
         self.assertEqual(drawing.curves[0][1][2], (3.0, 4.0, 0.0))
 
+    def test_the_line_type_of_each_curve(self):
+        tables = (
+            "0\nSECTION\n2\nTABLES\n0\nLTYPE\n2\nGaps\n73\n2\n49\n2.0\n49\n-1.0\n0\nLTYPE\n2\nPlain\n73\n0\n"
+            "0\nLAYER\n2\nFold\n70\n0\n62\n-3\n6\nGaps\n0\nENDSEC\n0\nSECTION\n2\nBLOCKS\n0\nBLOCK\n2\nB\n10\n0\n20\n0\n%s"
+            "0\nENDBLK\n0\nENDSEC\n"
+        )
+        line = "0\nLINE\n8\n%s\n%s10\n0\n20\n0\n11\n3\n21\n4\n"
+        rows = line % ("Fold", "") + line % ("fold", "6\nPlain\n") + line % ("Cut", "") + line % ("Cut", "6\nGAPS\n")
+        rows += "0\nINSERT\n8\nCut\n2\nB\n6\nGaps\n10\n0\n20\n0\n"
+        drawing = core.read(tables.encode() % (line % ("0", "6\nBYBLOCK\n")).encode() + dxf(rows))
+        self.assertEqual(drawing.lines, ["GAPS", "PLAIN", "CONTINUOUS", "GAPS", "GAPS"])
+        self.assertEqual(drawing.dashed, {"GAPS": True, "PLAIN": False})
+        self.assertLess(drawing.layers["FOLD"].number(62), 0)
+
     def test_a_block_that_is_not_there_is_said(self):
         drawing = core.read(dxf("0\nINSERT\n8\n0\n2\nGONE\n10\n0\n20\n0\n"))
         self.assertEqual((drawing.curves, drawing.unsupported), ([], {"INSERT": 1}))

@@ -682,6 +682,8 @@ def _side_reliefs(shape, frames, ranges, corners, bends, rule):
     for i, j, _point, ta, tb, _m in corners:
         met.update([(i, 1 if ta > 0.0 else 0), (j, 1 if tb > 0.0 else 0)])
     width, shape_name = rule["bend_relief_width"], rule["bend_relief_shape"]
+    if width <= TOL:
+        return []
     cuts = []
     for i, (frame, (t0, t1), (start, stop)) in enumerate(zip(frames, ranges, bends)):
         for end, at in ((0, t0), (1, t1)):

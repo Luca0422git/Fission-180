@@ -7,7 +7,7 @@ It builds the design step(s) `path_pattern` (the golden models' step language).
 
 ## What it does
 
-Fusion's Pattern on Path: repeat features, faces or the body along a sketch curve. path {"sketch": id}, {"sketch": id, "curve": i} (get_sketch's curve index, from 0) or {"sketch": id, "edge": n} (the sketch's n-th edge, from 1); quantity; distance with distribution extent | spacing; direction_type one | symmetric; orientation identical (copies keep their direction) | path (they turn with the path); start_point 0..1 (where on the path it starts). All lengths are in millimetres (mm) and all angles in degrees. A length may also be given as a text with its unit, as a person types it ("1 1/2 in", "3/4 in", "38 mm"); a text without a unit is in the design's units (get_design: design_units).
+Fusion's Pattern on Path: repeat features, faces or the body along a sketch curve. path {"sketch": id}, {"sketch": id, "curve": i} (get_sketch's curve index, from 0) or {"sketch": id, "edge": n} (the sketch's n-th edge, from 1); quantity; distance with distribution extent | spacing, or distribution points alone (a copy at every point of the path); direction_type one | symmetric; orientation identical (copies keep their direction) | path (they turn with the path); start_point 0..1 (where on the path it starts). All lengths are in millimetres (mm) and all angles in degrees. A length may also be given as a text with its unit, as a person types it ("1 1/2 in", "3/4 in", "38 mm"); a text without a unit is in the design's units (get_design: design_units).
 
 ## Arguments
 
@@ -25,7 +25,7 @@ A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the desi
 | `path` (required) | object |  |  |  | {"sketch": id}, {"sketch": id, "curve": i} or {"sketch": id, "edge": n} |
 | `quantity` | integer | count | `2` | >= 1 |  |
 | `distance` | number or string |  | `20` |  | (mm) |
-| `distribution` | `extent` \| `spacing` |  | `"extent"` |  |  |
+| `distribution` | `extent` \| `spacing` \| `points` |  | `"extent"` |  |  |
 | `direction_type` | `one` \| `symmetric` |  | `"one"` |  |  |
 | `orientation` | `identical` \| `path` |  | `"identical"` |  |  |
 | `start_point` | number |  |  | >= 0, <= 1 | 0 (start) .. 1 (end) |

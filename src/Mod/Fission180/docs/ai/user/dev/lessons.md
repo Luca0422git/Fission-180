@@ -1342,3 +1342,31 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
 - **After a merge, compare the arguments of shared functions, not only the text** (2026-12-24): `simulation_studies_core.refused_item` had got a
   fourth argument on one branch, two modules answered it with three on another; git saw no conflict, and Electronics Cooling's dialog did not
   open. `test_simulation_own` compares them now.
+
+## A big importer made by several helpers (2026-12-24, Partdown)
+
+- **Run the whole real design on the joined state early.** Three branches were each green on their own made-up designs; joined, one
+  shape of the real one could not be made any more, and a tube's path crashed. Join every few hours, then all checks and the real design.
+- **A round that starts on its own seam** (a closed edge of curves) leaves a slit or fails in OpenCASCADE: `blend_seam.py` moves the seam
+  to a corner first. A size that "almost" works is a sign of this, not of a round that is too large.
+- **`removeSplitter` can ruin a good solid:** call `merge_faces.refined` / `merge_faces.splitter`, which compare before and after
+  (`test_no_raw_removesplitter.py`).
+- **A constraint's name with a dot loses its formula when the file is opened** (`Constraints.a.width` is read as a path): names of
+  dimensions are letters, digits and `_`.
+- **Opening a design must compute nothing.** Setting a colour, a material or a property on opening marks the step as changed, and one changed
+  step at the root works out all that stand on it. Look at `State` of every object right after the opening, and at what a
+  document observer's `slotRecomputedObject` says; give back "not changed" (`purgeTouched`) where nothing did change.
+- **A sketch area that FreeCAD marks `?InternalFace2` on opening** is found again by `sketch_area_id.heal`: before anything is computed,
+  or the step fails and stays red.
+- **A progress window costs a drawing of the whole 3D view each time it is looked at.** Long work holds the view and the panels still
+  (`setUpdatesEnabled(False)`, `doc_epoch.hold()`) and looks at its window only as often as that is cheap (`partdown_ui._progress`).
+- **Look at a picture of the result, not only at its numbers.** All 39 bodies agreed to a hundredth of a percent while the hidden cutting
+  shapes lay over them on the screen: `opened_look` switched on every body of a design saved without a window. What
+  the file says is hidden is read from its `Document.xml` (`opened_look.hidden_in`), before FreeCAD's restore changes it.
+- **What a headless import leaves visible is what the person sees:** used sketches, tools and helper origins are hidden by whoever makes
+  them; without a window nothing does it by itself (`ai/headless_look.py`).
+- **Git gives text fixtures Windows line ends on Windows,** and so do people's editors. To see it here: copy `src/Mod/Fission180`, run
+  `sed -i 's/$/\r/'` over the copied fixtures and run the tests there.
+- **Two runs of one private check at a time need two names:** a short run wrote over the log of a long one.
+- **Before a push to the public repository compare what the branch adds with the private files** (runs of words, names, numbers), and
+  the comments too: example names slip into docstrings.

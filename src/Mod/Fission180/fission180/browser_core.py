@@ -732,6 +732,7 @@ MENUS = {
         "Appearance",
         "Properties",
         "-",
+        "Update from Partdown...",  # (a design that came from Partdown files: partdown_ui)
         "Rename",
         "-",
         # Fusion's switch between a parametric and a direct design; the browser shows the
@@ -789,6 +790,7 @@ MENUS = {
         "Open",
         "Find Design",  # (only while its design is not found)
         "Get Latest",
+        "Update from Partdown...",  # (a component that came from Partdown files)
         "Switch Configuration",  # (a configuration of a configured design)
         "Break Link",
         "-",

@@ -18,6 +18,9 @@ normal through the clicked centre (x, y). Fusion's fields (options, see DEFAULTS
   section           circular | square | tri_ext (triangle pointing out) | tri_int (in)
   section_position  inside | center | outside the coil diameter
   section_size      the section's size: the diameter of the circle round it (Fusion)
+  round_wire        True: a circular section is round square to the wire, as a real wire is
+                    (an imported spring says its wire's diameter); False: round in the
+                    upright plane through the axis, as Fusion's is, so the wire is a little thin
   operation         join | cut | intersect | new_body | new_component
 
 What is built: PartDesign::AdditiveHelix (join, new body) or SubtractiveHelix (cut; with
@@ -56,6 +59,7 @@ DEFAULTS = {
     "section": "circular",
     "section_position": "inside",
     "section_size": 2.0,
+    "round_wire": False,
     "operation": "join",
 }
 
@@ -82,6 +86,11 @@ def section_shape(options, axial=0.0):
     import Part
 
     points = section_points(options)
+    if points is None and options.get("climb"):
+        around = wire_outline(section_radius(options), float(options["section_size"]) / 2.0, options["climb"])
+        curve = Part.BSplineCurve()
+        curve.interpolate([App.Vector(x, y + axial, 0) for x, y in around], PeriodicFlag=True)
+        return Part.Wire(curve.toShape())
     if points is None:
         circle = Part.Circle(
             App.Vector(section_radius(options), axial, 0),
@@ -91,6 +100,20 @@ def section_shape(options, axial=0.0):
         return Part.Wire(circle.toShape())
     vectors = [App.Vector(x, y + axial, 0) for x, y in points]
     return Part.makePolygon(vectors + [vectors[0]])
+
+
+def wire_outline(radius, thick, climb, count=72):
+    """Where a round wire (its radius `thick`) wound at `radius` meets the upright plane through the
+    axis: [(away from the axis, along it)]. climb: the pitch."""
+    c = abs(climb) / (2.0 * math.pi)
+    long = math.hypot(radius, c)
+    out = []
+    for i in range(count):
+        a = 2.0 * math.pi * i / count
+        inward, up = radius - thick * math.cos(a), thick * math.sin(a)
+        aside = up * c / long
+        out.append((math.hypot(inward, aside), c * math.atan2(aside, inward) + up * radius / long))
+    return out
 
 
 # -- values -----------------------------------------------------------------------------------------
@@ -240,6 +263,7 @@ class CoilSection:
         if add("App::PropertyFloat", "Turns", "The coil's revolutions"):
             obj.Turns = 1.0
         add("App::PropertyBool", "LeftHanded", "Counterclockwise coil")
+        add("App::PropertyBool", "RoundWire", "Round square to the wire, not upright")
         if add("App::PropertyPlacement", "BaseOffset", "Where the coil starts on its plane"):
             obj.setEditorMode("BaseOffset", 2)
             if "AttachmentOffset" in obj.PropertiesList:
@@ -260,6 +284,8 @@ class CoilSection:
             "diameter": obj.Diameter.Value,
             "section_size": obj.SectionSize.Value,
         }
+        if obj.RoundWire and abs(obj.Turns) > 1e-9:
+            options["climb"] = abs(obj.Rise.Value / obj.Turns)
         offset = obj.BaseOffset
         end = narrow_end(obj.Taper.Value, obj.Rise.Value, obj.Turns, obj.LeftHanded)
         if end is not None:
@@ -428,6 +454,8 @@ def _update(feature, body, ref, options):
         section.Turns = turns
     if section.LeftHanded != (not bool(options.get("clockwise", True))):
         section.LeftHanded = not bool(options.get("clockwise", True))
+    if section.RoundWire != bool(options.get("round_wire")):
+        section.RoundWire = bool(options.get("round_wire"))
     primitives.hide(section)
     section.recompute()
     if feature.Profile is None or feature.Profile[0] is not section:

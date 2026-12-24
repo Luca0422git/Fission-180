@@ -235,6 +235,8 @@ def _check_geometry(where, geometry):
         elif kind == "spline_loop":
             if not isinstance(value, list) or len(value) < 3:
                 _fail(here, "'spline_loop' takes at least 3 [x, y] points (it is always closed)")
+            if item.get("fit", "centripetal") != "centripetal":
+                _fail(here, "'fit' is 'centripetal' or left out")
         elif kind == "segments":
             if not isinstance(value, list) or len(value) < 2:
                 _fail(here, "'segments' takes a closed chain of at least 2 pieces")

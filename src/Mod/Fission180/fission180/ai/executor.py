@@ -24,7 +24,7 @@ import time
 
 import FreeCAD as App
 
-from .. import log, value_limits, warn
+from .. import log, transactions, value_limits, warn
 from ..ecad import store
 from . import (
     bridge_core,
@@ -879,6 +879,7 @@ class Context:
         except BaseException:
             doc.abortTransaction()
             _close_left_transaction(title, True)  # (else the recompute below lands in it)
+            transactions.follow_again(doc)
             try:
                 doc.recompute()
             except Exception:

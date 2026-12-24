@@ -20,10 +20,12 @@ PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180"
 OPEN_FILTER = (
     "Designs, CAD and mesh files (*.FCStd *.fcstd *.step *.stp *.STEP *.STP *.iges *.igs *.IGES "
     "*.IGS *.sat *.SAT *.stl *.STL *.obj *.OBJ *.3mf *.3MF *.ply *.PLY *.fbx *.FBX *.usdz *.USDZ *.usda "
-    "*.USDA *.usdc *.USDC *.usd *.USD *.kicad_pro *.kicad_sch *.kicad_pcb *.pro *.sch *.brd);;Designs (*.FCStd *.fcstd);;STEP files (*.step "
+    "*.USDA *.usdc *.USDC *.usd *.USD *.kicad_pro *.kicad_sch *.kicad_pcb *.pro *.sch *.brd *.part *.asm *.part.txt *.asm.txt "
+    "*.zip);;Designs (*.FCStd *.fcstd);;STEP files (*.step "
     "*.stp *.STEP *.STP);;IGES files (*.iges *.igs *.IGES *.IGS);;SAT files (*.sat *.SAT);;Mesh "
     "files (*.stl *.STL *.obj *.OBJ *.3mf *.3MF *.ply *.PLY *.fbx *.FBX *.usdz *.USDZ *.usda *.USDA *.usdc "
-    "*.USDC *.usd *.USD);;KiCad and EAGLE designs (*.kicad_pro *.kicad_sch *.kicad_pcb *.pro *.sch *.brd);;All files (*)"
+    "*.USDC *.usd *.USD);;KiCad and EAGLE designs (*.kicad_pro *.kicad_sch *.kicad_pcb *.pro *.sch *.brd);;"
+    "Partdown designs (*.part *.asm *.part.txt *.asm.txt *.zip);;All files (*)"
 )
 
 
@@ -89,7 +91,12 @@ def pick_open_file():
 def open_file(path):
     """Open a design, or a STEP / IGES file as a new design with its components, or a KiCad / EAGLE design, or an STL /
     OBJ / 3MF file as a new design holding it as a mesh body (Fusion uploads such a file and
-    opens it as a design). Returns the document."""
+    opens it as a design), or a Partdown design (a file, a zip or a folder: partdown_ui.py). Returns the document,
+    None when the person cancelled."""
+    from . import partdown_ui
+
+    if partdown_ui.mine(path):
+        return partdown_ui.open_design(path)
     kind = core.file_kind(path)
     if kind == "design":
         from . import versions_ui
@@ -224,7 +231,8 @@ class OpenCommand:
         return {
             "MenuText": "Open",
             "ToolTip": "Open a design, a STEP / IGES / SAT file as a new design with its components, "
-            "an STL / OBJ / 3MF / PLY / FBX / USD file as a new design with a mesh body, or a KiCad or EAGLE design",
+            "an STL / OBJ / 3MF / PLY / FBX / USD file as a new design with a mesh body, a KiCad or EAGLE design, "
+            "or a Partdown design (.zip, .asm, .part) with its timeline",
             "Pixmap": ui_icon_path("qa_open"),
         }
 
@@ -253,8 +261,12 @@ def insert_cad_file(path):
     """Insert a STEP / IGES file into the active design as one component (named after the
     file, its products nested in it), one undo step; then place it (Fusion's Initial
     Position). A file the design already holds comes in as another occurrence of it.
-    Returns the step_import.Made."""
+    Returns the step_import.Made (None: a Partdown design, which has its own words)."""
+    from . import partdown_ui
+
     made = insert_cad_files([path])
+    if not made and partdown_ui.mine(path):
+        return None
     if not made:
         raise core.ExchangeError("Nothing could be read from the file.")
     return made[0]
@@ -274,6 +286,11 @@ def insert_cad_files(paths, parent=None, place=True):
     paths = [p for p in paths if p]
     if not paths:
         return []
+    from . import partdown_ui
+
+    designs = [p for p in paths if partdown_ui.mine(p)]
+    if designs:
+        return _insert_with_designs(designs, [p for p in paths if p not in designs], parent, place)
     if App.ActiveDocument is None:
         App.newDocument("Design")
     doc = App.ActiveDocument
@@ -348,6 +365,20 @@ def insert_cad_files(paths, parent=None, place=True):
     if tops and place:
         place_after(doc.Name, [t.Name for t in tops])
     return [m for _p, m in made]
+
+
+def _insert_with_designs(designs, others, parent, place):
+    """Partdown designs among the files to insert: each one an undo step of its own (it can take minutes, and
+    Cancel), after the STEP / IGES files; then the Move dialog places them all."""
+    from . import partdown_ui
+
+    made = insert_cad_files(others, parent, place=False) if others else []
+    tops = [m.top.Name for m in made if m.top is not None]
+    for path in designs:
+        tops += partdown_ui.insert(path, parent)
+    if tops and place:
+        place_after(App.ActiveDocument.Name, tops)
+    return made
 
 
 def _inserted_text(made, failed):

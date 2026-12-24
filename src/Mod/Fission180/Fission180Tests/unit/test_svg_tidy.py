@@ -41,6 +41,12 @@ class SvgTidy(unittest.TestCase):
             self.assertNotIn("<rect", out)
             self.assertIn("<circle", out)
 
+    def test_what_is_used_keeps_the_looks_of_its_use(self):
+        for name in ("symbol", "g"):
+            out = tidied('<%s id="a" stroke="red"><path d="M0 0h9v9"/></%s><use href="#a" x="2" fill="none"/>' % (name, name))
+            self.assertIn('<g fill="none"><g transform="translate(2.0,0.0)">', out)
+            self.assertIn('stroke="red"', out)
+
     def test_a_file_that_uses_itself_ends(self):
         out = tidied('<g id="g"><use href="#g"/><circle r="1"/></g>')
         self.assertEqual(out.count("<circle"), 1)

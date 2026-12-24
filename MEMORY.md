@@ -15,9 +15,27 @@ done, what was learned, what is next. Newest session goes at the top of the log.
   threads (its first tries lost two attempts each, the rule wanted three in one try): all tries count together now (`nl.flew_off`).
   The window tests found a real one: the timeline now watches from the start (Electronics), so it built the design between the two halves of one
   Ctrl+Z, and the undone chamfer stayed in the design, red. It waits for the whole Undo now (`undo_groups.unfinished`, `sketch_mode._go_on`).
-- [x] `next/generative` f074e9ceca (merged without a conflict). [ ] `track/partdown` (its session sends the commit; one squashed commit).
+- [x] `next/generative` f074e9ceca (merged without a conflict). [ ] `track/partdown` (one squashed commit, joined to f5b88730f5).
 - [ ] Then: the version number, `docs/fission180/dev/next-release-notes.md` into `CHANGELOG.md`, `core_id.sh` says whether a full build is needed.
 - Never tried in a window on Windows yet: the four new studies and Electronics. Injection Molding needs SciPy: it is in the finished Windows program (6.0.2 looked at).
+
+**2026-12-23/24: the Partdown importer, for Beta 7 (session_01FXUmC61yiA69kiCkpNBTtJ).** The designs that Claude makes as text in the
+Claude app ("3D Builds", `.part` / `.asm` files) come in as real designs with a timeline, and a changed text can be brought into the design
+that was made of it. How it is built, what it cannot do, how to check it: `docs/fission180/dev/briefs/partdown.md`; the plan's format:
+`partdown-plan.md` beside it; lessons: `docs/fission180/dev/lessons.md`.
+- Luca's rules, still in force: the language's manual has no known licence and stays out of this public repository (own notes and tests
+  only); so do Luca's own design files (the kit) until Luca says yes; parse the files, never run them; never guess, never skip in silence, no
+  baked shapes; meshes (sculpt, STL) can wait.
+- [x] Reading, building, joints, looks, the update with its list of changes, the AI tool `import_partdown`, the window (open, insert, drop,
+  right-click > Update from Partdown).
+- [x] Luca's large design (local check, not in the repository): every part built to its end, all 39 bodies agree with the kit's numbers (largest
+  volume difference 0.004 %, boxes within 0.0004 mm) and with its STEP file; one parameter moves its six holes; an update keeps what was
+  changed by hand; saved and opened again without a failed step; one Undo leaves nothing. About seven minutes to bring in.
+- Rare lines that are refused, each with its reason: the list in the brief ("What it cannot do yet").
+- Found on the way and repaired for everybody: broken solids of rounds that begin on their own seam, of a pipe along a ring that is not flat and of
+  smooth parts' volumes; Cancel after a step was deleted; used sketches shown after an AI app built without a window; one changed parameter
+  computed every step without a window (`parameters._reaching`).
+- Only Luca can try: Windows by hand, and a design fresh from the Claude app.
 
 **0.1.0-beta.6.0.2 is out (2026-12-24 16:41 UTC, tag and `Release` on 19053ef496): `develop` is open.** Branches that started from
 `track/all` join `develop` now (`git merge origin/develop` first). Before a push that starts the tests, run all quick unit tests (under
@@ -32,7 +50,6 @@ four minutes: `docs/fission180/dev/lessons.md`).
   (`drawing_ui._keep_middle`, `_bring_in_sight`) and caches that ask for the shape itself and not its memory address (both found by the
   session on `next/generative`), the gloss on finished forms, and GitHub's building blocks on Node.js 24 (`fission180*.yml`; FreeCAD's
   own `sub_*.yml` are left as they came; tests and patch release ran with them, the full build has not yet).
-- The Partdown importer is paused, about half done, on `track/partdown` (hand-over: `docs/fission180/dev/briefs/partdown.md` there).
 - `shape_print.marks(shape)` is what tells a changed shape (volume, area, box and middle do not): anything kept for later asks it.
 **2026-12-23/24: Shape Optimization, Generative Design, Electronics Cooling on `next/generative` (session_01FXUmC3yQ7sFgVeZZHCJZP7).**
 Luca (23 Dec): build the three "for the release after" beta.6.0, no GPL code inside Fission, every optimized part checked again with a
@@ -98,10 +115,7 @@ the rules for helpers: `docs/fission180/dev/briefs/tracks.md`, `swarm.md`; the w
   were needed; each red had a cause: a test over its time on Windows, results that stayed "in date" after a hole moved (found by Luca's
   other session), a test's material left for the docs examples, numpy loaded at FreeCAD's start, a test that read the Pre-check light too
   early. A build can be started from `track/all` on the same commit, so that an older build's window tests on `develop` go on.
-- **Its own branch, NOT in 6.0: the Partdown importer** (`track/partdown`, brief `docs/fission180/dev/briefs/partdown.md`; Luca, 23 Dec).
-  Luca's rules: do not release it until Luca says so; the Partdown manual has no known licence, keep it out of this public repository
-  (own notes and tests only); Luca's own design files (the Nreal kit) stay out until Luca says yes; parse the files, never run them;
-  never guess, never skip silently, no baked shapes. Join it to `develop` as ONE squashed commit.
+- The Partdown importer was not in 6.0; it is in Beta 7 (above).
 - Waiting for Luca: a patch that greys disabled buttons better in the Dark and Light looks lies ready, not applied, because those two must
   not change (`docs/fission180/dev/tracks/all-window-dark-light.patch`).
 - Learned: CI runs only the GUI scenarios of a push without `[skip ci]`; start a run by hand on a branch with the tests workflow's

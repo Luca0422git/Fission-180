@@ -69,6 +69,7 @@ from . import library_tools  # noqa: F401,E402  (INSERT > My Library)
 from . import lattice_tools  # noqa: F401,E402  (SOLID > MODIFY > Volumetric Lattice)
 from . import generative_tools  # noqa: F401,E402  (the GENERATIVE DESIGN workspace)
 from . import code_tools  # noqa: F401,E402  (SOLID > CREATE > Code)
+from . import partdown_tools  # noqa: F401,E402  (import_partdown: a design written as text)
 from . import batch_tools  # noqa: F401,E402  (run_steps: several calls in one)
 from .kit import (  # noqa: F401  (the shared texts, re-exported)
     BODY_PICK_HELP,

@@ -331,6 +331,13 @@ def moves():
     result("a boss turned", move(boss, (0, 0, 0), (0, 0, 1), 30), 33000, 11)
     top = face(box, (0, 0, 1))
     side = App.Placement(V(), App.Rotation(V(1, 0, 0), 90), V(20, 20, 20))
+    # three faces of a step: the second only slides in its own plane, and its middle is where the first
+    # one goes. The first was moved twice then, and the third not at all (2026-12-24)
+    low, high = Part.makeBox(60, 40, 20), Part.makeBox(12, 40, 9, App.Vector(48, 0, 20))
+    stairs = low.fuse(high).removeSplitter()
+    steps = [face(stairs, (-1, 0, 0), (48, 20, 24)), face(stairs, (0, 0, 1), (54, 20, 29)), face(stairs, (1, 0, 0), (60, 20, 15))]
+    along = App.Placement(App.Vector(6, 0, 0), App.Rotation())
+    result("three faces of a step", lambda: move_face.move_faces(stairs, steps, along), 66 * 40 * 20 + 12 * 40 * 9)
     result("a top turned square to itself", lambda: move_face.move_faces(box, [top], side), None)
 
 

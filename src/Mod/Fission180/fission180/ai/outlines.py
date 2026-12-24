@@ -294,9 +294,18 @@ def define(sketch, indexes, name, measure="sizes", given=None, notes=None):
     if not items:
         return None
     pairs = [(_constraint(item, indexes), item.get("name")) for item in items]
+    points = 0
+    for n, item in enumerate(items):  # (a spline that shows its points: each is held, not the curve)
+        if item["kind"] == "Block":
+            held = _points_held(sketch, indexes[item["args"][0]])
+            if held:
+                pairs[n] = (held[0], item.get("name"))
+                pairs += [(c, None) for c in held[1:]]
+                points += 1
     made = _put(sketch, pairs, max(MOVED, 2 * near if near > outline_core.NEAR else 0))
     if made is None:
         return None
+    made = {n: index for n, index in made.items() if n < len(items)}
     _remember(sketch, name)
     tied = {}
     for n, index in made.items():
@@ -318,7 +327,11 @@ def define(sketch, indexes, name, measure="sizes", given=None, notes=None):
         )
         if text:
             notes.append("Dimensions of the outline: %s." % text)
-        if any(c[0] == "fixed" for c in curves):
+        if points:
+            notes.append(
+                "Its spline is held by its fit points (each has a Fix): unfix one to move it."
+            )
+        if sum(c[0] == "fixed" for c in curves) > points:
             notes.append(
                 "Its spline is held as drawn (Fix): sketch_constraint unfix before you change it."
             )
@@ -466,10 +479,23 @@ def ellipse(sketch, curve, cx, cy, major, minor, name):
     return "%s.major %s, %s.minor %s" % (name, _num(major) + after, name, _num(minor) + after)
 
 
-def hold(sketch, curve):
-    """A free curve no dimension describes (a spline) held as drawn, as Fusion's Fix."""
+def _points_held(sketch, curve):
+    """The constraints that hold a spline by its fit points, or [] when it does not show them."""
     import Sketcher
 
+    from .. import sketch_fit_points
+
+    return [Sketcher.Constraint("Block", i) for i in sketch_fit_points.holding(sketch, curve)]
+
+
+def hold(sketch, curve):
+    """A free curve no dimension describes (a spline) held as drawn, as Fusion's Fix: by its fit
+    points when it shows them."""
+    import Sketcher
+
+    points = _points_held(sketch, curve)
+    if points and _put(sketch, [(c, None) for c in points], tries=1) is not None:
+        return True
     return _put(sketch, [(Sketcher.Constraint("Block", curve), None)]) is not None
 
 

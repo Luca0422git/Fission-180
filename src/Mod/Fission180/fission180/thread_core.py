@@ -44,6 +44,8 @@ TAN27_5 = math.tan(math.radians(27.5))
 
 def thread_depth(pitch, form="iso", internal=False):
     """How deep the thread is cut on the radius (major radius - minor radius)."""
+    if isinstance(form, tuple) and form[1]:
+        return float(form[1])
     if form == "whitworth":
         return WHITWORTH_DEPTH * pitch
     if form == "npt":
@@ -57,6 +59,8 @@ def groove(major_radius, pitch, internal, form="iso"):
     h = fundamental_height(pitch)
     r = float(major_radius)
     p = float(pitch)
+    if isinstance(form, tuple):
+        return _custom_groove(r, p, internal, form)
     if form in ("whitworth", "npt"):
         # a symmetric truncated V: flats `flat` wide at the crests and at the roots, flanks at
         # `slope` (axial per radial); carried a little past the surface it breaks out of
@@ -93,6 +97,28 @@ def groove(major_radius, pitch, internal, form="iso"):
         (outer, outer_half),
         (inner, inner_half),
     ]
+
+
+def _custom_groove(r, p, internal, form):
+    """The groove of a custom thread (thread_tables.CustomDesignation.form: depth, angle between the flanks and
+    width of the root, 0 for the metric one). ValueError when its turns would touch each other."""
+    _name, _depth, angle, root = form
+    depth = thread_depth(p, form)
+    slope = math.tan(math.radians((angle or 60.0) / 2.0))
+    root = root or (p / 8.0 if internal else p / 4.0)
+    over = fundamental_height(p) / 16.0
+    mouth = root + 2.0 * depth * slope
+    if not 0.0 < angle < 179.0 and angle:
+        raise ValueError("The angle between the flanks must be between 0 and 179 degrees.")
+    if mouth >= p - 1e-9:
+        raise ValueError("The groove is %.3g mm wide at the surface, and the next turn begins after %.3g mm: "
+                         "make it less deep, steeper or the pitch larger." % (mouth, p))  # fmt: skip
+    wide = min(mouth / 2.0 + over * slope, 0.499 * p)
+    if internal:
+        inner, outer, inner_half, outer_half = r - depth - over, r, wide, root / 2.0
+    else:
+        inner, outer, inner_half, outer_half = r - depth, r + over, root / 2.0, wide
+    return [(inner, -inner_half), (outer, -outer_half), (outer, outer_half), (inner, inner_half)]
 
 
 def moved_groove(corners, distance):

@@ -1669,9 +1669,16 @@ class Fix(PickConstraint):
                     found[c.Type] = i
         return [found["DistanceX"], found["DistanceY"]] if len(found) == 2 else []
 
+    def _by_points(self, geo):
+        """The points that hold spline `geo`, each with its own Fix (sketch_fit_points), or []."""
+        from . import sketch_fit_points
+
+        held, blocks = sketch_fit_points.holding(self.sketch, geo), self._blocks()
+        return held if held and all(i in blocks for i in held) else []
+
     def is_fixed(self, item):
         if item[1] == 0:
-            return item[0] in self._blocks()
+            return item[0] in self._blocks() or bool(self._by_points(item[0]))
         return bool(self._locks(item)) or item[0] in self._blocks()
 
     def _fix(self, item):
@@ -1688,7 +1695,9 @@ class Fix(PickConstraint):
     def _unfix(self, item):
         sketch = self.sketch
         if item[1] == 0 or not self._locks(item):
-            indices = [self._blocks()[item[0]]]
+            blocks = self._blocks()
+            curves = [item[0]] if item[0] in blocks else self._by_points(item[0])
+            indices = [blocks[i] for i in curves]
         else:
             indices = self._locks(item)
         for i in sorted(indices, reverse=True):

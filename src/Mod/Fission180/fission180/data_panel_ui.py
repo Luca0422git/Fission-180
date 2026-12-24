@@ -1721,7 +1721,8 @@ class DataPanel(QtWidgets.QWidget):
                     "Upload",
                     os.path.expanduser("~"),
                     "Designs and STEP / IGES files (*.FCStd *.fcstd *.step *.stp *.STEP "
-                    "*.STP *.iges *.igs *.IGES *.IGS)",
+                    "*.STP *.iges *.igs *.IGES *.IGS);;Partdown designs (*.zip *.asm *.part *.asm.txt "
+                    "*.part.txt)",
                 )
             if not paths:
                 return None
@@ -1743,12 +1744,21 @@ class DataPanel(QtWidgets.QWidget):
                 kind = dp.upload_kind(path)
                 if kind is None:
                     commands.tell(
-                        "Upload takes designs (.FCStd) and STEP (.step, .stp) or IGES "
-                        "(.iges, .igs) files."
+                        "Upload takes designs (.FCStd), STEP (.step, .stp) or IGES (.iges, .igs) "
+                        "files and Partdown designs (a folder, .zip, .asm or .part)."
                     )
                     continue
                 if kind == "design":
                     target = vui.copy_design(path, folder)
+                elif kind == "partdown":
+                    from .partdown import intake
+
+                    target = intake.pack(path, folder)
+                    log("uploaded %s to %s" % (path, target))
+                    commands.tell(
+                        "%s is in the project: double-click it to open it."
+                        % os.path.basename(target)
+                    )
                 else:
                     target = dp.upload_target(folder, path)
                     core.atomic_copy(path, target)  # (whole or not at all)
@@ -1827,7 +1837,7 @@ class DataPanel(QtWidgets.QWidget):
                 return None
             kind = item.data(ROLE)[0]
             if kind == "design" and core.is_cad_file(path):
-                commands.tell("An uploaded STEP or IGES file keeps its name here.")
+                commands.tell("An uploaded STEP, IGES or Partdown file keeps its name here.")
                 return None
             self.name_field = NameField(self, kind, path)
             return self.name_field

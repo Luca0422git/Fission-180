@@ -189,7 +189,8 @@ def _keep_aside(folder, temps):
 
 # STEP / IGES files in a project folder (uploaded): the Data Panel lists them; opening one
 # makes a new design of it with its components (exchange_ui.open_file).
-CAD_SUFFIXES = (".step", ".stp", ".iges", ".igs")
+# (.partdown.zip: a Partdown design, packed by Upload: partdown/intake.py)
+CAD_SUFFIXES = (".step", ".stp", ".iges", ".igs", ".partdown.zip")
 
 
 def is_cad_file(path):

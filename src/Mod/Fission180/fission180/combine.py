@@ -9,6 +9,8 @@ Options (dict, see DEFAULTS):
   new_body    the result goes into a new body; the target is then used up like the tools
   new_component  Fusion's New Component: the new body goes into a new component (made in
               the active component); implies new_body
+  own_frames  the tools as they stand in their own component, laid on the target's component (two
+              parts drawn in one coordinate system), not as the assembly has them
   keep_tools  the tool bodies stay in the design (else they are used up: hidden while the
               Combine is part of the design, back when it is deleted, suppressed, undone or
               rolled back)
@@ -137,6 +139,13 @@ class CombineFeature:
         tools = [t for t in obj.Tools if bodies.alive(t)]
         tools = [t for t in tools if not t.Shape.isNull() and t.Shape.Solids]
         shapes = [bodies.global_shape(t) for t in tools]
+        if getattr(obj, "OwnFrames", False):
+            from . import components
+
+            for tool, shape in zip(tools, shapes):
+                move = components.as_if_together(bodies.body_of(tool), body)
+                if not move.isIdentity():
+                    shape.transformShape(move.toMatrix(), True)
         frozen = obj.FrozenTools if "FrozenTools" in obj.PropertiesList else None
         if frozen is not None and not frozen.isNull():
             shapes += [s.copy() for s in frozen.Solids]
@@ -552,6 +561,10 @@ def build(options, feature=None, name="Combine"):
         feature.ToolBodies = names
     _set(feature, "KeepTools", bool(options["keep_tools"]))
     _set(feature, "NewBody", bool(options["new_body"]))
+    if options.get("own_frames") and "OwnFrames" not in feature.PropertiesList:
+        text = "The tools as they stand in their own components"
+        feature.addProperty("App::PropertyBool", "OwnFrames", "Combine", text)
+        feature.OwnFrames = True
     if not options.get("frozen") and frozen_count(feature):
         _set_frozen(feature, [])  # the box was cleared: deleted tools go too
     else:

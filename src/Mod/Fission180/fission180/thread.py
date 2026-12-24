@@ -51,7 +51,13 @@ DEFAULTS = {
     # room for printing, mm: every face of a modeled thread this far away from the other part
     # (FaceOffset, the other way round); None = leave it as it is
     "clearance": None,
+    # of a thread of no standard ("custom"): mm and degrees; 0 = as the metric profile has it
+    "pitch": 0.0,
+    "groove_depth": 0.0,
+    "groove_angle": 0.0,
+    "groove_root": 0.0,
 }
+CUSTOM_PROPS = {"pitch": "Pitch", "groove_depth": "GrooveDepth", "groove_angle": "GrooveAngle", "groove_root": "GrooveRoot"}
 
 
 class ThreadError(ValueError):
@@ -184,6 +190,8 @@ def size_for(cylinder, standard):
 def resolve(options, cylinder):
     """The Designation the options ask for (picking it from the face when not given)."""
     o = options_with_defaults(options)
+    if o["standard"] == tables.CUSTOM:
+        return _custom(o, cylinder)
     d = tables.find(o["standard"], o["designation"]) if o["designation"] else None
     if d is None and o["size"]:
         found = tables.designations(o["standard"], o["size"])
@@ -192,6 +200,22 @@ def resolve(options, cylinder):
         d = size_for(cylinder, o["standard"])
     if d is None:
         raise ThreadError("No standard thread fits this face.")
+    return d
+
+
+def _custom(o, cylinder):
+    pitch, depth, angle, root = (float(o[key]) for key in CUSTOM_PROPS)
+    if pitch <= 0:
+        raise ThreadError("The pitch must be more than 0.")
+    if min(depth, angle, root) < 0:
+        raise ThreadError("The groove's depth, angle and root cannot be negative.")
+    d = tables.custom(cylinder.diameter, pitch, depth, angle, root, cylinder.internal)
+    try:
+        core.groove(d.diameter / 2.0, pitch, cylinder.internal, d.form)
+    except ValueError as exc:
+        raise ThreadError(str(exc))
+    if not cylinder.internal and d.minor(False) <= TOL:
+        raise ThreadError("The groove is as deep as the shaft is thick.")
     return d
 
 
@@ -1012,6 +1036,10 @@ class ThreadFeature:
             obj.FullLength = True
         add("App::PropertyDistance", "Length", "Thread length when not full length")
         add("App::PropertyDistance", "Offset", "Distance from the face's end to the thread")
+        add("App::PropertyDistance", "Pitch", "Custom thread: how far one turn climbs")
+        add("App::PropertyDistance", "GrooveDepth", "Custom thread: depth of the groove (0: metric)")
+        add("App::PropertyAngle", "GrooveAngle", "Custom thread: angle between the flanks (0: 60)")
+        add("App::PropertyDistance", "GrooveRoot", "Custom thread: width of the groove's root (0: metric)")
         add(
             "App::PropertyDistance",
             "FaceOffset",
@@ -1507,7 +1535,11 @@ def apply(obj, faces, options):
     ):
         if getattr(obj, prop) != value:
             setattr(obj, prop, value)
-    for prop, value in (("Length", o["length"]), ("Offset", o["offset"])):
+    ThreadFeature.ensure_properties(obj)
+    numbers = [("Length", o["length"]), ("Offset", o["offset"])]
+    if o["standard"] == tables.CUSTOM:
+        numbers += [(prop, o[key]) for key, prop in CUSTOM_PROPS.items()]
+    for prop, value in numbers:
         if abs(getattr(obj, prop).Value - float(value)) > 1e-12:
             setattr(obj, prop, float(value))
     if o.get("clearance") is not None:
@@ -1562,7 +1594,7 @@ def _set_clearance(obj, value):
 
 
 # Value fields that take a parameter or a formula, and the property each one drives.
-FORMULAS = {"length": "Length", "offset": "Offset"}
+FORMULAS = dict({"length": "Length", "offset": "Offset"}, **CUSTOM_PROPS)
 
 
 def _apply_formulas(obj, options):
@@ -1574,7 +1606,8 @@ def _apply_formulas(obj, options):
     names = parameters.user_names(obj.Document)
     engine = dict(obj.ExpressionEngine)
     for key, prop in FORMULAS.items():
-        text = typed.get(key) if not options["full_length"] else ""
+        used = options["standard"] == tables.CUSTOM if key in CUSTOM_PROPS else not options["full_length"]
+        text = typed.get(key) if used else ""
         if text:
             expr = parameters_core.to_freecad(text, names)
             if engine.get(prop) != expr:
@@ -1599,7 +1632,9 @@ def formulas_of(obj):
 
 def read(obj):
     """The dialog's options of an existing thread."""
+    own = {key: getattr(obj, prop).Value for key, prop in CUSTOM_PROPS.items() if hasattr(obj, prop)}
     return {
+        **own,
         "standard": obj.Standard or "iso",
         "size": "",
         "designation": obj.Designation,
@@ -1623,9 +1658,9 @@ def make(body, base, face_names, options=None, name="Thread"):
     o = options_with_defaults(options)
     cylinders = [cylinder_of(base.Shape, n) for n in face_names]
     check_faces(cylinders)
-    if not o["designation"]:
+    if not o["designation"] or o["standard"] == tables.CUSTOM:
         d = resolve(o, cylinders[0])
-        o["designation"] = d.label
+        o["designation"] = d.label if o["standard"] != tables.CUSTOM else ""
         o["size"] = d.size
     if not o["thread_class"]:
         o["thread_class"] = tables.default_class(o["standard"], cylinders[0].internal)

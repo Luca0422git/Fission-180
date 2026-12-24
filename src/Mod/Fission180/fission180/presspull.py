@@ -73,9 +73,19 @@ class PressPullFeature:
                 )
         notes = []
         pieces = []
-        obj.Shape = _press_pull(
-            base_obj.Shape, faces, obj.Distance.Value, obj.Refine, notes, pieces
-        )
+        within = getattr(obj, "Within", None)
+        if within and within[0] is not None:
+            from . import presspull_within
+
+            curves.refind(obj, ("Within",))
+            obj.Shape = presspull_within.offset_within(
+                base_obj.Shape, faces, obj.Distance.Value, presspull_within.prism(obj), obj.Refine, pieces
+            )
+            curves.remember(obj, ("Within",))
+        else:
+            obj.Shape = _press_pull(
+                base_obj.Shape, faces, obj.Distance.Value, obj.Refine, notes, pieces
+            )
         if pieces and obj.Distance.Value < 0:
             self.tool = pieces[0]  # body coordinates; not saved (dumps() keeps nothing)
         curves.remember(obj, ("Faces",))
@@ -178,12 +188,33 @@ def removed_material(obj):
         if distance >= 0 or not link or not link[1]:
             return None
         source = link[0]
-        slabs = [core.slab(source.Shape.getElement(name), distance) for name in link[1]]
-        tool = slabs[0] if len(slabs) == 1 else slabs[0].multiFuse(slabs[1:])
+        faces = [source.Shape.getElement(name) for name in link[1]]
+        within = getattr(obj, "Within", None)
+        if within and within[0] is not None:
+            from . import presspull_within
+
+            tool = presspull_within.material(source.Shape, faces, distance, presspull_within.prism(obj))
+        else:
+            slabs = [core.slab(face, distance) for face in faces]
+            tool = slabs[0] if len(slabs) == 1 else slabs[0].multiFuse(slabs[1:])
     except Exception:
         return None
     proxy.tool = tool  # until the next execute() makes it again
     return tool
+
+
+def stay_within(obj, sketch, areas, side=0):
+    """The faces move only where the sketch's areas (names of its regions) reach: to both sides of it, or to the one it
+    looks (1) or the other (-1). presspull_within."""
+    if "Within" not in obj.PropertiesList:
+        obj.addProperty(
+            "App::PropertyLinkSub", "Within", "Press Pull", "The faces move only inside these areas of a sketch"
+        )
+        obj.addProperty(
+            "App::PropertyInteger", "WithinSide", "Press Pull", "The side of the sketch it reaches to (0: both)", 4
+        )
+    obj.Within = (sketch, list(areas))
+    obj.WithinSide = side
 
 
 def make(body, base, face_names, distance, name="PressPull", kind="PressPull"):

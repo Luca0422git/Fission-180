@@ -1,0 +1,15 @@
+partdown 2
+part "Sign" {
+  material "PETG"
+  color "#e8e4da"
+  param tall: length = 22 in 15..40 "Over the hinge"
+
+  sketch front on xz(-2) {
+    plate = rect(30, tall + 4, center: [0, 6 + (tall - 4) / 2], corner: 2)
+    // A soft notch for a thumb, off the middle on purpose.
+    notch = spline([[4, tall + 8], [6, tall + 1], [9, tall - 1], [12, tall + 1], [14, tall + 8]])
+    board_face = plate - notch
+  }
+  board = extrude(front, 2, down: true)
+  frame hinge = place(x: [0, 1, 0], z: [1, 0, 0], origin: [0, 3, 6])
+}

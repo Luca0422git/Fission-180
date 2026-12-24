@@ -19,7 +19,7 @@ from .. import log
 FREE_TOOLS = ("rename", "undo", "redo")  # what an AI may still call while names are owed
 _OWED = {}  # design name -> {object name: the label it was made with}
 _LATER = {}  # the same, of empty bodies: owed once they hold a solid (wait_for_solid)
-FROM_FILE = ("import_file",)  # (a file's parts have names: name_by_file)
+FROM_FILE = ("import_file", "import_partdown")  # (a file's parts have names: name_by_file)
 ASKED_BODY = ("new_body",)  # (made because the AI asked for one: named at once)
 from .catalog import NAMEABLE, SKETCH_TOOLS  # noqa: E402  (the tools that take a "name")
 FORCE = None  # a test of the rule itself: True turns it on whatever the environment says

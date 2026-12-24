@@ -381,6 +381,45 @@ export. Fusion has no such command (its nearest is File > Export, one format at 
 | FreeCAD's SVG importer skips text and gradients; a `<circle>` with stroke attributes came in at twice its position in one FreeCAD build | FreeCAD's importer; the fixture avoids stroke attributes, real files may need a path-based circle |
 
 
+## Partdown designs (track partdown): text files that come in with their timeline
+
+Partdown is a text format for parametric CAD: a design is a few files, `*.part` and
+`*.asm` (often with `.txt` behind it), each with `partdown 2` as its first line. Fusion has no such
+import; Fission 180 follows its own paths for STEP files. The plan of the work: `dev/briefs/partdown.md`.
+
+| Way in | What happens |
+|---|---|
+| File > Open; a file, a `.zip` or a folder dropped on the window | a new, unsaved design named after the Partdown design: a component for each part, sketches and features in the timeline, parameters, copies, mirror images, joints. One file is enough: the files it uses are read from beside it |
+| INSERT > Insert STEP (the picker's second kind of file); Data Panel > Insert into Current Design | into the open design, as one component inside the active one; the Move dialog places it |
+| Data Panel: Upload, or a file, `.zip` or folder dropped on the panel | one card, `<name>.partdown.zip`, with only the design's own files in it; double-click opens it |
+| Right-click the design, or a component that came from Partdown > Update from Partdown... (also the command `Fission180_UpdatePartdown`) | the changed files (folder, `.zip` or one file) into the design they were imported to: see below |
+| The AI tool `import_partdown` | the same from text (`files`), so that an AI app that cannot reach this computer's disk can send a design; in several calls when it is long; `dry_run` says what would come in |
+
+- Any other `.txt`, `.zip` or folder is treated as before: the first line decides.
+- Lines that cannot be converted are listed with file, line and reason **before** anything is built (OK /
+  Cancel). A part stops before such a line and is marked unfinished; the others come in whole.
+- A small window says how far the build is. Cancel, Esc or an error leaves the design as it was; Undo takes
+  a finished import out in one step.
+- An open command or sketch is finished first, as every command does; when that is not possible, nothing is
+  opened and the reason is said.
+
+**Update from Partdown.** The new files are compared with the ones the design was made of, and with the
+design as it is now:
+
+- What only the file changed comes in: numbers, points of a curve, steps, parts, copies and joints, new and
+  removed ones too.
+- What only you changed stays, and so do your own sketches, features, bodies and joints.
+- What both changed is asked: a list with "Mine" and "The file's", both with their value; it starts at
+  "Mine". It is not asked again until one of the two changes.
+- A window lists all of it before anything happens. OK is one undo step; Cancel, there or in the window that
+  says how far it is, leaves the design as it was.
+- A step that is not in the file any more, with something of yours standing on it, stays, and that is said.
+  A part that you built on further gets the file's new numbers, but not its new or removed steps: that is
+  said as well.
+- Several imports in one design are updated one by one: right-click the component of the one you mean.
+- The files it was made of are kept in the design, so this also works after saving and reopening, and for a
+  design from someone else.
+
 ## Wave 7 (2026-11-11): USDZ, Save As Mesh, file dialogs (`sf/book-shell`)
 
 | Fusion | Source | Fission 180 |

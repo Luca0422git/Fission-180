@@ -175,9 +175,10 @@ Conventions:
 `polyline [[x, y], ...]` (closed), `polygon {center, radius, sides, rotation}`,
 `slot [x1, y1, x2, y2, width]`, `line [x0, y0, x1, y1]` (one open line),
 `ellipse [cx, cy, major, minor]` (major along X), `spline_loop [[x, y], ...]` (a closed smooth
-B-spline through the points), `segments [...]` (a closed chain of `{"line": [x0, y0, x1, y1]}`,
+B-spline through the points; with `"fit": "centripetal"` the points are spaced by the square root of
+their distances and shown as fit points, `ai/spline_fit.py`), `segments [...]` (a closed chain of `{"line": [x0, y0, x1, y1]}`,
 `{"arc": [cx, cy, r, a0, a1]}` in degrees, `{"spline": [[x, y], ...], "tangents": [[tx, ty],
-[tx, ty]]}`).
+[tx, ty]]}` or `{"spline": [...], "fit": "centripetal"}`).
 
 Give geometry a `name` to get Fusion-style dimensions you can `edit` later:
 `<name>.width`, `<name>.height`, `<name>.x`, `<name>.y` for rectangles, and `<name>.diameter`,

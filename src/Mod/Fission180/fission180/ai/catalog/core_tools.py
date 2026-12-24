@@ -116,7 +116,12 @@ _GEOMETRY_ITEM = {
             "description": "a closed chain: {line: [x0, y0, x1, y1]} | {arc: [cx, cy, r, a0, a1]} "
             "| {spline: [[x, y], ...], tangents: [[tx, ty], [tx, ty]]} (tangents: the end "
             "directions, their length ignored; the answer says when a tangent fights its points) "
-            "| {control_spline: {...}} (as the item of that name)",
+            "or fit: 'centripetal' | {control_spline: {...}} (as the item of that name)",
+        },
+        "fit": {
+            "enum": ["centripetal"],
+            "description": "spline_loop: points spaced by the square root of their distances, all "
+            "shown as fit points to drag",
         },
         "name": {"type": "string", "description": "names its dimensions, e.g. <name>.width"},
     },
@@ -184,6 +189,8 @@ def check_geometry(geometry, problems, path="geometry"):
             continue
         kind = kinds[0]
         value = item[kind]
+        if "fit" in item and kind != "spline_loop":
+            problems.append("%s.fit is only for spline_loop (and a spline in segments)" % where)
         if "name" in item and isinstance(item["name"], str) and not kit.NAME.match(item["name"]):
             problems.append("%s.name may only use letters, digits and _" % where)
         if kind in ("rect", "center_rect", "circle", "slot") and isinstance(item.get("name"), str):
@@ -241,7 +248,7 @@ def _check_segment(seg, where, problems):
     kind = (pieces & set(seg)).pop()
     value = seg[kind]
     for key in seg:
-        if key != kind and not (kind == "spline" and key == "tangents"):
+        if key != kind and not (kind == "spline" and key in ("tangents", "fit")):
             problems.append("%s: %s is not known in a %s segment" % (where, key, kind))
     if kind == "line":
         if not kit.are_numbers(value, 4):
@@ -256,7 +263,9 @@ def _check_segment(seg, where, problems):
             problems.append("%s.spline must be a list of 2 or more points [x, y]" % where)
             return
         kit.check_repeats(value, where + ".spline", problems)
-        if "tangents" in seg:
+        if "fit" in seg and (seg["fit"] != "centripetal" or "tangents" in seg):
+            problems.append("%s.fit is 'centripetal', without tangents (it finds its ends)" % where)
+        elif "tangents" in seg:
             ends = seg["tangents"]
             if not kit.are_points(ends) or len(ends) != 2:
                 problems.append(

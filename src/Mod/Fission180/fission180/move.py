@@ -18,6 +18,7 @@ Options (dict, see DEFAULTS):
   from_point, to_point   [x, y, z] (point_to_point); from_label / to_label name them
   px, py, pz   where from_point goes (point_to_position), design coordinates
   copy         Create Copy: new bodies are moved, the originals stay
+  into         (copy, not in the dialog) an empty body that takes the copy: an import's own part
 
 What is built (one step per body, all sharing a MoveId, so the dialog edits them together):
   move   a "Move" step (Fission180Type "MoveCopy", MoveFeature below) at the end of each body's
@@ -309,7 +310,10 @@ class MoveFeature:
             raise MoveError("There is nothing before this step to move.")
         # One copy of the base's solid where the movement puts it (placed_copy), the step
         # itself at no placement: sketches on its faces keep the design's origin.
-        place = moved_placement(base, obj.Movement, bodies.body_of(obj), shape)
+        if getattr(obj, "OwnFrames", False):  # (the movement counts in the body's own coordinates, however it stands)
+            place = App.Placement(obj.Movement).multiply(shape.Placement)
+        else:
+            place = moved_placement(base, obj.Movement, bodies.body_of(obj), shape)
         if not obj.Placement.isIdentity():
             obj.Placement = App.Placement()
         obj.Shape = placed_copy(shape, place)
@@ -357,7 +361,12 @@ class CopyFeature:
         # solid (placed_copy), from the source's coordinates to the new body's.
         body = copy_body(obj)
         target = body.getGlobalPlacement() if body is not None else App.Placement()
-        whole = target.inverse().multiply(obj.Movement).multiply(frame_of(source))
+        move = obj.Movement
+        if getattr(obj, "OwnFrames", False) and body is not None:
+            from . import components
+
+            move = components.as_if_together(bodies.body_of(source), body).multiply(move)
+        whole = target.inverse().multiply(move).multiply(frame_of(source))
         if not obj.Placement.isIdentity():
             obj.Placement = App.Placement()
         obj.Shape = placed_copy(shape, whole.multiply(shape.Placement))
@@ -620,7 +629,11 @@ def build(options, steps=None, move_id=None, name="Move"):
     for body in wanted:
         step = have.get(body.Name)
         if step is None:
-            step = _copy(body, name) if options["copy"] else _move(body, name)
+            step = _copy(body, name, options.get("into")) if options["copy"] else _move(body, name)
+            if options.get("own_frames") and not options["copy"]:
+                text = "Moved along the axes of its own component, also when that one is turned"
+                step.addProperty("App::PropertyBool", "OwnFrames", "Move", text)
+                step.OwnFrames = True
         if not step.Movement.isSame(place, 1e-12):
             step.Movement = place
         if step.MoveId != move_id:
@@ -638,12 +651,18 @@ def _move(body, name):
     return obj
 
 
-def _copy(body, name):
+def _copy(body, name, into=None):
+    """`into`: an empty body that takes the copy, as it stands in its own component (OwnFrames), in
+    place of a new one beside the original."""
     doc = body.Document
     obj = doc.addObject(COPY_TYPE, name)
     CopyFeature(obj)
     obj.Source = body.Tip
-    new = bodies.new_body(doc, like=body)
+    if into is not None:
+        text = "The original as it stands in its own component"
+        obj.addProperty("App::PropertyBool", "OwnFrames", "Move", text)
+        obj.OwnFrames = True
+    new = into or bodies.new_body(doc, like=body)
     try:  # in the new body's component: FreeCAD refuses a base outside the body's scope
         container = new.getParentGeoFeatureGroup()
         if container is not None and hasattr(container, "addObject"):
@@ -655,21 +674,18 @@ def _copy(body, name):
     for inner in new.Group:
         if inner.TypeId == "PartDesign::FeatureBase":
             bodies.hide_from_timeline(inner)
-    try:
-        new.ShapeMaterial = body.ShapeMaterial
-    except Exception:
-        pass
-    try:
-        from . import appearance
-
-        appearance.copy_body_appearance(body, new)
-    except Exception:
-        pass
-    if App.GuiUp:
+    if into is None:
         try:
-            obj.ViewObject.Visibility = False
+            new.ShapeMaterial = body.ShapeMaterial
         except Exception:
             pass
+        try:
+            from . import appearance
+
+            appearance.copy_body_appearance(body, new)
+        except Exception:
+            pass
+    bodies.set_shown(obj, False)  # (without a window too: opened in one, the original lay over its copy)
     _attach_view_provider(obj)
     return obj
 

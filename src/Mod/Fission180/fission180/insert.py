@@ -130,6 +130,11 @@ def dxf_file_unit(path):
                 return _dxf_unit_of(dxf_read_core.read(handle.read()))
         except dxf_read_core.DxfError:
             return None
+    return dxf_head_unit(head)
+
+
+def dxf_head_unit(head):
+    """The same of the first bytes of a DXF that is a text."""
     head = head.decode("latin-1").replace("\r", "")
     match = re.search(r"\$INSUNITS\s*\n\s*70\s*\n\s*(\d+)", head)
     if not match:

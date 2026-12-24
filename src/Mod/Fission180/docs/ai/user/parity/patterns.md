@@ -267,3 +267,9 @@ Scenarios: `book_modifyc_knurl` (53 checks), `book_modifyc_knurl_piston` (24),
 `book_modifyc_pattern_quantity` (58), `book_modifyc_mirror_assembly` (40),
 `book_modifyc_undo_in_dialog` (59). Golden model `book_pattern_bodies_follow_quantity`.
 Benchmark: `Fission180Tests/headless/pattern_benchmark.py`.
+
+## Copies at the points of a path (2026-12-24)
+
+| What | Source | Fission 180 now |
+|---|---|---|
+| Pattern on Path, Distance Type "Path Points": a copy at every point of the path (the ends of its curves). Quantity, Distance and Direction Type are not asked: the drawn path says how many and where; Start Point says at which point the original stands | - (Fission 180's own) | The same step as the other Pattern on Path, for features, faces, bodies and components; it follows the path. Also along every curve of a 3D sketch. Made for the copies at single points of Partdown files |

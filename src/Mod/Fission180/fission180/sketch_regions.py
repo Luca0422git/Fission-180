@@ -166,13 +166,23 @@ def drawn_regions(sketch, faces):
     return found
 
 
+CLEAR = 1e-4  # mm: a point this far from an outline is inside for every way of asking
+
+
 def inner_point(face):
-    """A point inside the face (its centre can be in a hole of it), or None."""
+    """A point inside the face (its centre can be in a hole of it, or on its very edge: the centre of an L), or None."""
+    import Part
+
     try:
-        centre = face.CenterOfMass
-        if face.isInside(centre, 1e-6, True):
+        centre, edges = face.CenterOfMass, Part.Compound(face.Edges)
+
+        def clear(point):
+            return edges.distToShape(Part.Vertex(point))[0] > CLEAR
+
+        if face.isInside(centre, 1e-6, True) and clear(centre):
             return centre
         u0, u1, v0, v1 = face.ParameterRange
+        close = None  # (inside, but of an area too narrow to be clear of its edges)
         # odd fractions: a grid point never falls on a drawn line at a round number
         for i in range(12):
             for j in range(12):
@@ -180,10 +190,12 @@ def inner_point(face):
                 v = v0 + (v1 - v0) * (j + 0.6180) / 12.0
                 point = face.valueAt(u, v)
                 if face.isInside(point, 1e-6, True):
-                    return point
+                    if clear(point):
+                        return point
+                    close = close or point
+        return close
     except Exception:
         return None
-    return None
 
 
 GAP_SHARE = 1e-3  # of the sketch's size: a gap this narrow between free ends "looks closed"
@@ -558,8 +570,29 @@ def regions(edges, tolerance=TOLERANCE, close_gaps=True):
                 break
         if on_border or face.Area <= tolerance or (closing and _only_a_gap(face, closing)):
             continue
-        found.append(face)
+        found.append(_outlines_only(face))
     return found
+
+
+def _outlines_only(face):
+    """The area without the lines that end inside it. The planar split keeps such a line in the face (the rest of a side
+    of a rectangle that reaches into the next one), and every solid made from it had a fault in it."""
+    import Part
+
+    wires, kept = face.Wires, []
+    for wire in wires:
+        around = [e for e in wire.Edges if e.Orientation in ("Forward", "Reversed")]
+        if around:
+            kept.append(wire if len(around) == len(wire.Edges) else Part.Wire(around))
+    if len(kept) == len(wires) and all(a.isSame(b) for a, b in zip(kept, wires)):
+        return face
+    try:
+        made = Part.Face(face.Surface, kept)
+        if made.isValid() and abs(made.Area - face.Area) <= 1e-6 * face.Area:
+            return made
+    except Exception:
+        pass
+    return face
 
 
 def sketch_regions(sketch):

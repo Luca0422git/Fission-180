@@ -1104,6 +1104,10 @@ def spline_curve(obj, points, spline):
     closed = core.is_closed(text) and len(pts) >= 3
     own = {at: points[p] for s, at, p in handles(obj) if s == spline and p < len(points)}
     curve = Part.BSplineCurve()
+    if not own and getattr(obj, "RootSpaced", False):
+        from .ai import spline_def, spline_fit
+
+        return spline_def.build(spline_fit.through(pts, closed=closed), _vec)
     if not own:
         curve.interpolate([_vec(p) for p in pts], PeriodicFlag=closed)
         return curve

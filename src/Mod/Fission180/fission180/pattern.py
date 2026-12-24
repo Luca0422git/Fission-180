@@ -81,7 +81,8 @@ DEFAULTS = {
     "quantity2": 1,
     "distance2": 20.0,
     "direction_type2": "one",
-    "distribution": "extent",
+    "distribution": "extent",  # or "spacing"; Pattern on Path also "points": a copy at every
+    # point of the path, whose number and places those of the drawn curves are
     # circular
     "axis": None,
     "circular_type": "full",
@@ -643,6 +644,10 @@ def total_instances(kind, options):
     if kind == "circular":
         kind_of = "symmetric" if options["circular_type"] == "symmetric" else "one"
         return core.instance_count(options["quantity"], kind_of)
+    if by_points(kind, options):
+        if options["path"] is None:
+            return 1
+        return len(point_offsets(_Path(path_edges(options["path"])), 0.0)[1])
     total = core.instance_count(options["quantity"], options["direction_type"])
     if kind == "rectangular" and options.get("direction2") is not None:
         total *= core.instance_count(options["quantity2"], options["direction_type2"])
@@ -709,9 +714,10 @@ def check(kind, options):
         if options["path"] is None:
             raise NeedsPick("Select the path: an edge or a sketch curve.")
         path_edges(options["path"])
-        if int(options["quantity"]) < 1:
-            raise PatternError("The quantity must be at least 1.")
-        core.check_distance(options["quantity"], options["distance"])
+        if not by_points(kind, options):
+            if int(options["quantity"]) < 1:
+                raise PatternError("The quantity must be at least 1.")
+            core.check_distance(options["quantity"], options["distance"])
         _check_start(options.get("start_point"))
     else:
         raise PatternError("Unknown pattern %r." % kind)
@@ -1484,7 +1490,7 @@ def _native_circular(obj, options):
 # -- Fission 180's own pattern feature ---------------------------------------------------------------
 ENUMS = {
     "PatternType": ["Features", "Faces", "Bodies"],
-    "Distribution": ["Extent", "Spacing"],
+    "Distribution": ["Extent", "Spacing", "Path Points"],
     "DirectionType": ["One Direction", "Symmetric"],
     "DirectionType2": ["One Direction", "Symmetric"],
     "CircularType": ["Full", "Angle", "Symmetric"],
@@ -1493,7 +1499,7 @@ ENUMS = {
 }
 ENUM_VALUES = {
     "PatternType": ["features", "faces", "bodies"],
-    "Distribution": ["extent", "spacing"],
+    "Distribution": ["extent", "spacing", "points"],
     "DirectionType": ["one", "symmetric"],
     "DirectionType2": ["one", "symmetric"],
     "CircularType": ["full", "angle", "symmetric"],
@@ -1504,6 +1510,10 @@ ENUM_VALUES = {
 
 def _enum_set(obj, prop, value):
     label = ENUMS[prop][ENUM_VALUES[prop].index(value)]
+    if label not in obj.getEnumerationsOfProperty(prop):  # (a pattern made before the choice was there)
+        now = getattr(obj, prop)
+        setattr(obj, prop, ENUMS[prop])
+        setattr(obj, prop, now)
     if getattr(obj, prop) != label:
         setattr(obj, prop, label)
 
@@ -2337,7 +2347,18 @@ def path_edges(ref):
         if len(groups) != 1:
             raise PatternError("The sketch has separate curves. Pick one edge as the path.")
         return Part.Wire(groups[0]).OrderedEdges
+    if not sub and _is_curves3d(obj) and obj.Shape.Edges:  # every curve of a 3D sketch, as drawn
+        return Part.Wire(obj.Shape.Edges).OrderedEdges
     raise PatternError("Pick an edge or a sketch curve as the path.")
+
+
+def _is_curves3d(obj):
+    from . import sketch3d
+
+    try:
+        return isinstance(getattr(obj, "Proxy", None), sketch3d.Curves3D)
+    except Exception:
+        return False
 
 
 def _drawn_edges(sketch):
@@ -2464,6 +2485,22 @@ def _check_start(start):
         raise PatternError("The start point is a share of the path: 0 (its start) to 1 (its end).")
 
 
+def by_points(kind, options):
+    """Pattern on Path with a copy at every point of the path."""
+    return kind == "path" and options["distribution"] == "points"
+
+
+def point_offsets(path, start):
+    """How far along the path each of its points is from the one nearest to `start`, that one first."""
+    along = [0.0]
+    for length in path.lengths:
+        along.append(along[-1] + length)
+    if path.closed:
+        along.pop()
+    first = min(range(len(along)), key=lambda i: abs(along[i] - start))
+    return along[first], [0.0] + [a - along[first] for i, a in enumerate(along) if i != first]
+
+
 def path_placements(options, tools, center=None):
     path = _Path(option_path(options))
     _check_start(options.get("start_point"))  # (a parameter may drive it)
@@ -2473,10 +2510,13 @@ def path_placements(options, tools, center=None):
         if center is None:
             center = _objects_center(options, tools)
         start = path.locate(center)
-    core.check_distance(options["quantity"], options["distance"])
-    offsets = core.linear_offsets(
-        options["quantity"], options["distance"], options["distribution"], options["direction_type"]
-    )
+    if by_points("path", options):
+        start, offsets = point_offsets(path, start)
+    else:
+        core.check_distance(options["quantity"], options["distance"])
+        offsets = core.linear_offsets(
+            options["quantity"], options["distance"], options["distribution"], options["direction_type"]
+        )
     if (
         path.closed
         and options["distribution"] == "extent"

@@ -90,7 +90,46 @@ def main():
     remove_ui.Gui = types.SimpleNamespace(Control=types.SimpleNamespace(activeDialog=lambda: None))
     _case(doc, "Remove of a body with no solid", lambda: remove_ui.remove_now([_no_solid(doc)]))
     App.closeDocument(doc.Name)
+    _taken_back()
     print("open steps done %d" % _count[0])
+
+
+def _taken_back():
+    """A step that deleted something and is taken back: what is there again follows its parameters as before (FreeCAD
+    forgets them: undo_links)."""
+    from fission180 import bodies, parameters, transactions
+    from fission180.ai import executor
+
+    def deletes(body, pad):
+        bodies.remove_step(pad)
+        raise ValueError("failed after it deleted something")
+
+    def by_ai(doc, change):
+        ctx = object.__new__(executor.Context)
+        ctx.tool, ctx.title, ctx.args = "", "Delete", {}
+        ctx.need_doc = lambda *_a, **_k: doc
+        ctx.change(change)
+
+    for name, run in (("transactions.undo_step", lambda doc, change: transactions.step(doc, "Delete", change)),
+                      ("an AI tool's change", by_ai)):  # fmt: skip
+        doc = App.newDocument("TakenBack")
+        doc.UndoMode = 1
+        parameters.add_user(doc, "tall", text="10")
+        body = doc.addObject("PartDesign::Body", "Body")
+        box = body.newObject("PartDesign::AdditiveBox", "Box")
+        box.Length = box.Width = 10
+        parameters.set_expression(box, "Height", "Parameters.tall")
+        doc.recompute()
+        try:
+            run(doc, lambda: deletes(body, box))
+            _check("%s: it did not fail" % name, False)
+        except ValueError:
+            pass
+        parameters.set_user(doc, "tall", "25 mm")
+        doc.recompute()
+        _check("%s taken back: the step is there and follows its parameter" % name, abs(body.Shape.Volume - 2500) < 1e-6,
+               body.Shape.Volume)  # fmt: skip
+        App.closeDocument(doc.Name)
 
 
 def _no_solid(doc):

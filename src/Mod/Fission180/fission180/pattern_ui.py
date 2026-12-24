@@ -51,6 +51,8 @@ PATTERN_TYPES = [
 ]
 DEFAULT_TYPE = "bodies"  # a new pattern / mirror starts with Bodies (Luca, 2026-11-09)
 DISTRIBUTIONS = [("Extent", "extent"), ("Spacing", "spacing")]
+# Pattern on Path also: a copy at every point of the path (its points say how many and where)
+PATH_DISTRIBUTIONS = DISTRIBUTIONS + [("Path Points", "points")]
 DIRECTION_TYPES = [("One Direction", "one"), ("Symmetric", "symmetric")]
 CIRCULAR_TYPES = [("Full", "full"), ("Angle", "angle"), ("Symmetric", "symmetric")]
 ORIENTATIONS = [("Identical", "identical"), ("Path Direction", "path")]
@@ -934,7 +936,7 @@ class PatternPanel(Panel):
             form.addRow("Distance", self.distance_field.widget)
             self.quantity = self._quantity(self.options["quantity"], self._typed)
             form.addRow("Quantity", self.quantity)
-            self.distribution = _combo(DISTRIBUTIONS, self.options["distribution"])
+            self.distribution = _combo(PATH_DISTRIBUTIONS, self.options["distribution"])
             form.addRow("Distance Type", self.distribution)  # Fusion's name (as the sketch's)
             self.direction_type = _combo(DIRECTION_TYPES, self.options["direction_type"])
             form.addRow("Direction Type", self.direction_type)
@@ -1006,6 +1008,13 @@ class PatternPanel(Panel):
             full = self.circular_type.currentData() == "full"
             self.angle_field.widget.setVisible(not full)
             self.angle_label.setVisible(not full)
+        if self.kind == "path":
+            counted = self.distribution.currentData() != "points"
+            for widget in (self.distance_field.widget, self.quantity, self.direction_type):
+                widget.setVisible(counted)
+                label = self.layout.labelForField(widget)
+                if label is not None:
+                    label.setVisible(counted)
         if self.kind == "mirror":
             bodies = self.options["pattern_type"] == "bodies"
             self.operation.setVisible(bodies)
@@ -1038,6 +1047,8 @@ class PatternPanel(Panel):
             box = getattr(self, name, None)
             if box is not None:
                 options[name] = box.currentData()
+        if self.kind == "path":
+            self._update_visibility()
         if getattr(self, "circular_type", None) is not None:
             options["circular_type"] = self.circular_type.currentData()
         if getattr(self, "stitch_field", None) is not None:
@@ -2591,7 +2602,7 @@ class PatternPanel(Panel):
         elif self.kind == "circular":
             # every Type: in Full the disc stands at 360 and a drag makes it an Angle pattern
             wanted.add("angle")
-        elif self.kind == "path":
+        elif self.kind == "path" and self.options["distribution"] != "points":
             wanted.add("distance")
         return wanted
 

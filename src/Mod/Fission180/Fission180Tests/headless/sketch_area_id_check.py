@@ -27,6 +27,7 @@ reopened  one design with an Extrude (18 areas), a Revolve (2 areas), a Sweep (1
           a loft and a revolve "empty after reopen"; it was the scenarios' label lookup);
           every step touched and rebuilt: the same; the pitch changed after reopening: each
           follows, to volumes worked out by hand; saved and opened once more
+large     areas of hundreds of lines and arcs: the quicker way to work them out finds the same
 crank     a design whose links FreeCAD marks as lost while it reads the file (heal)
 """
 
@@ -640,6 +641,21 @@ def crank():
     App.closeDocument(doc.Name)
     doc = App.openDocument(path)
     pad = doc.getObject(label)
+    from fission180 import sketch_area_id, timeline_ops
+
+    # (as in a large design in the window: it was looked for lost areas before FreeCAD marked them, and the step was
+    # computed first, 2026-12-24)
+    sketch_area_id._LOOKS[doc.Name] = sketch_area_id.LOOKS
+    doc.recompute()
+    failed = not _valid(pad)
+    timeline_ops.settle(doc)
+    want = 24 * area(15, 120)
+    _print(failed and _valid(pad) and abs(pad.Shape.Volume - want) < 1e-6 * want and list(pad.Profile[1]) == holds,
+           "crank opened, computed too early (%s) and settled: %s %s %.3f, expected %.3f"
+           % ("failed" if failed else "did not fail", pad.getStatusString(), pad.Profile[1], pad.Shape.Volume, want))
+    App.closeDocument(doc.Name)
+    doc = App.openDocument(path)
+    pad = doc.getObject(label)
     print("areas check info opened: %s" % (pad.Profile[1],), flush=True)
     pad.Length = 26
     doc.recompute()
@@ -650,10 +666,60 @@ def crank():
     App.closeDocument(doc.Name)
 
 
+def _teeth(many, low, high, arcs, turn=1):
+    """A ring of teeth: slanted flanks, and arcs (or lines) at the tip and the root."""
+    at = lambda r, k: V(r * math.cos(turn * math.pi * k / many / 2), r * math.sin(turn * math.pi * k / many / 2))  # noqa: E731
+    out = []
+    for k in range(0, 4 * many, 4):
+        spots = [at(low, k), at(high, k + 1), at(high, k + 2), at(low, k + 3), at(low, k + 4)]
+        middles = {1: at(high, k + 1.5), 3: at(low, k + 3.5)}
+        for i, (a, b) in enumerate(zip(spots, spots[1:])):
+            out.append(Part.ArcOfCircle(a, middles[i], b) if arcs and i in middles else Part.LineSegment(a, b))
+    return out
+
+
+def _moved(curves, by):
+    for curve in curves:
+        curve.translate(by)
+    return curves
+
+
+def large():
+    import time
+
+    wave = Part.BSplineCurve()
+    wave.interpolate([V(-60, -3), V(-20, 4), V(20, -4), V(60, 3)])
+    cases = {
+        "teeth": _teeth(40, 30, 34, True) + [Part.Circle(V(0, 0), V(0, 0, 1), 8)],
+        "teeth the other way round, a hole of teeth": _teeth(30, 30, 34, True, -1) + _teeth(20, 12, 15, False),
+        "teeth cut by a line and a wave": _teeth(40, 30, 34, True)
+        + [Part.LineSegment(V(-50, 10), V(50, 13)), wave, Part.Circle(V(0, -18), V(0, 0, 1), 5)],
+        "small teeth in the corner of a sketch": _moved(_teeth(24, 3, 3.4, True), V(900, 700)),
+    }
+    many = sketch_area_id.MANY_EDGES
+    for name, drawn in cases.items():
+        doc, _body, sk = _doc("Large")
+        sk.addGeometry(drawn, False)
+        doc.recompute()
+        faces, own = [f for _n, f in extrude.regions(sk)], sketch_area_id.curves(sk)
+        start = time.monotonic()
+        quick = [sketch_area_id.signature(f, own) for f in faces]
+        middle = time.monotonic()
+        try:
+            sketch_area_id.MANY_EDGES = 10**9
+            exact = [sketch_area_id.signature(f, own) for f in faces]
+        finally:
+            sketch_area_id.MANY_EDGES = many
+        print("areas check info %s: %d areas, %.2f s and %.2f s" % (name, len(faces), middle - start, time.monotonic() - middle), flush=True)  # fmt: skip
+        _print(faces and max(len(f.Edges) for f in faces) > many and quick == exact and all(q["bounds"] for q in quick),
+               "large, %s: the same as one by one" % name)  # fmt: skip
+        App.closeDocument(doc.Name)
+
+
 def main():
     sketch_area_fill.install()  # (also installs the follower, as at start-up)
     for case in (lens, plate, offset, revolved, legacy, undo, slivers, reopened,
-                 cut_and_moved, crank):
+                 cut_and_moved, large, crank):
         try:
             case()
         except Exception as exc:

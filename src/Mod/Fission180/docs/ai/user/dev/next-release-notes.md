@@ -3,8 +3,8 @@
 # Draft of the next release's CHANGELOG section (Beta 7)
 
 (Everything up to 0.1.0-beta.6.0.2, 2026-12-24, is in `CHANGELOG.md`. What is merged after that goes here, in plain words;
-at the release it moves to the top of `CHANGELOG.md`. Merged so far: `next/simulation`, `next/electronics`, `next/generative`. Still to
-come, Beta 7 waits for it: `track/partdown`.)
+at the release it moves to the top of `CHANGELOG.md`. Merged: `next/simulation`, `next/electronics`, `next/generative`,
+`track/partdown`.)
 
 ### Try this first
 
@@ -14,8 +14,20 @@ come, Beta 7 waits for it: `track/partdown`.)
 - **Drops and snap fits.** SIMULATION > New Simulation Study > **Event Simulation**, then LOADS > **Drop Test** and a height; or
   **Quasi-Static Event Simulation** for a snap fit that goes in and out. Start with a coarse mesh: they can take many minutes.
 
+- **Designs that Claude makes as text ("3D Builds", Partdown files).** Drop the folder or the `.zip` on the window. It comes in as a
+  real design: a component for each part, sketches, a timeline you can edit, your parameters, joints and colours. When Claude has
+  changed the files, right-click the design in the browser > **Update from Partdown**: it shows what will change first, and keeps
+  what you changed by hand.
+
 ### Added
 
+- **Import Partdown:** File > Open, INSERT > Insert STEP, the Data Panel or a drop on the window; Claude can do it straight from a
+  chat. STEP, SVG and DXF files that the design uses come in with it. What cannot be converted is listed with file, line and reason, and the other parts still come in. With a STEP file in the
+  same folder or zip, a part that cannot be built has its finished shape from there, without a timeline. One Undo takes it all out.
+- **Threads of your own:** CREATE > Thread > Thread Type **Custom**: any pitch, and if you like the groove's depth, angle and root
+  (a jar's lid, a coarse printed thread).
+- **Pattern on Path** has the Distance Type **Path Points**: a copy at every point of the path.
+- **Emboss** goes further round a cylinder than before.
 - **Four new simulation studies.** **Nonlinear Static Stress**: large bending, yielding, rubber and contact. **Quasi-Static Event
   Simulation**: snap fits, and parts that push, slide and turn slowly. **Event Simulation**: drops and impacts, with a Drop Test.
   **Injection Molding**: a quick estimate of whether a part fills, where it ends and roughly what pressure it takes. All work with
@@ -50,6 +62,21 @@ Good to know:
 
 ### Fixed
 
+- **Fillet** left a slit or failed where a round starts on its own seam (a round along a closed edge of curves).
+- **Offset Face** can be kept inside a sketch's outline: only that patch of a face moves, its walls straight up from the outline.
+- **Extrude** of areas whose lines lie on each other, that only touch, or with a line that ends inside: the solid has no fault in it
+  any more, and no area gets lost.
+- **A design made by an AI app without the window** opened with every used sketch lying over the parts, and formulas on named
+  sketch dimensions were lost when it was opened without the window.
+- **A design made by an AI app without the window** also opened with every hidden shape switched on. What was hidden stays hidden now.
+- Changing the colour or material of many parts at once worked every step out a second time.
+- **AI apps without the window:** changing one parameter worked out every step that uses any parameter. Now only the steps it
+  reaches (a large design: 5 seconds in place of 2 minutes), as in the window.
+- **Pipe** along a ring that is not flat gave a broken solid. **Volumes** of smooth parts with many faces were a few percent off.
+- **Moving faces** could move one of them twice, and refused the sides of a tapered extrude as "not flat". Sketches with hundreds of lines (a gear) are many times faster to extrude and change.
+- After **Cancel** on a command that had deleted a step, the step was back but no longer followed its parameters.
+- Some large designs opened with a red step although nothing was wrong with it.
+- Letters whose outlines lie over each other (ę in some bold fonts) had a gap in them.
 - **"Damaged design" about a design that is fine.** It could appear while a new design was saved for the first time to a network
   drive (a NAS, for example), mostly when an AI app made and saved it in one go, or when you saved a design right after opening it
   in a folder that does not allow files to be renamed. The file was good, but the next Save could ask for a new name. A file that

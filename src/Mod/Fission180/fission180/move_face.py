@@ -60,6 +60,21 @@ def _face_at(shape, point):
     return None
 
 
+def _still_there(shape, face, point):
+    """Flat face `face` as `shape` has it after the moves of the faces before it. Not only by its
+    inner point: that may lie on the border of a face that was moved there, which was then moved
+    a second time in its place."""
+    current = _face_at(shape, point)
+    if current is not None and current.Surface.TypeId == "Part::GeomPlane":
+        if _same_plane(current, face):
+            return current
+    for other in shape.Faces:
+        if other.Surface.TypeId == "Part::GeomPlane" and _same_plane(other, face):
+            if other.common(face).Area > 1e-6:
+                return other
+    return None
+
+
 def _same_plane(a, b, tol=1e-7):
     na = a.Surface.Axis
     nb = b.Surface.Axis
@@ -116,6 +131,20 @@ def _one_solid(base, result, what, refine=True):
     return out
 
 
+def _on_planes(shape, faces):
+    """The same solid with its flat walls on real planes (flat_faces.as_planes): the sides of a tapered extrude are
+    B-spline surfaces, which were refused as "not flat"."""
+    from . import flat_faces
+
+    if len(shape.Solids) != 1:
+        return shape, faces
+    at = [next((i for i, f in enumerate(shape.Faces) if f.isSame(face)), None) for face in faces]
+    solid = flat_faces.as_planes(shape.Solids[0])
+    if None in at or solid is None or len(solid.Faces) != len(shape.Faces):
+        return shape, faces
+    return solid, [solid.Faces[i] for i in at]
+
+
 def move_faces(shape, faces, place, report=None):
     """`shape` (design coordinates) with `faces` (faces of it) moved by `place`. Raises
     MoveFaceError with the reason. `report`, a list, gets a note when a step stays beside a
@@ -148,6 +177,7 @@ def move_faces(shape, faces, place, report=None):
         except Exception as exc:
             raise MoveFaceError("The kernel could not move the faces there: %s" % exc)
         return _one_solid(shape, result, what)
+    shape, faces = _on_planes(shape, faces)
     flat = [f for f in faces if f.Surface.TypeId == "Part::GeomPlane"]
     if len(flat) != len(faces):
         raise MoveFaceError(
@@ -157,12 +187,12 @@ def move_faces(shape, faces, place, report=None):
     points = [_inner_point(f) for f in faces]
     result = shape
     for face, point in zip(faces, points):
-        current = _face_at(result, point)
+        if _same_plane(face, _moved(face, place)):
+            continue  # moved within its own plane: nothing changes (Fusion)
+        current = _still_there(result, face, point)
         if current is None:
             continue  # an earlier face's move took this one in
         target = _moved(current, place)
-        if _same_plane(current, target):
-            continue  # moved within its own plane: nothing changes (Fusion)
         try:
             result = replace_face.replace(result, [current], target, refine=True, report=report)
         except replace_face.ReplaceFaceError as exc:

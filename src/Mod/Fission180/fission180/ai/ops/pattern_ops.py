@@ -23,6 +23,7 @@ What is patterned (exactly one):
   {"op": "path_pattern", "id": "p1", <what>, "path": {"sketch": "s3", "edge": 1},
    "quantity": 4, "distance": 30, "distribution", "direction_type", "orientation":
    "identical" | "path"}
+      ("distribution": "points": a copy at every point of the path, without quantity and distance)
 
   {"op": "fusion_mirror", "id": "m1", <what>, "plane": "YZ" | {"face": sel},
    "operation": "join" | "new_body" (bodies only)}

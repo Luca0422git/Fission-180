@@ -1,0 +1,15 @@
+partdown 2
+// A stand for three pens with a sign that folds down.
+assembly "Pen stand" {
+  use base = part("base.part")
+  use sign = part("sign.part")
+  joint fold = revolute(base.hinge, sign.hinge, at: 0 deg, limit: -80..20 deg, same_way: true)
+
+  // A foot under each front corner; the back ones are higher, so that it leans.
+  use foot_right = part("foot.part")
+  joint foot_right_place = fixed(base.right_foot, foot_right.top)
+  use foot_left = part("foot.part", mirror: yz)
+  joint foot_left_place = fixed(base.left_foot, foot_left.top)
+  use back_foot = part("foot.part", tall: 7, d: 12)
+  joint back_foot_place = fixed(base.back_foot, back_foot.top)
+}

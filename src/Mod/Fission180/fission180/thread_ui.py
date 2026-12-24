@@ -103,6 +103,14 @@ def _base_face(base, body, point, picked=()):
     return best[1] if best else None
 
 
+CUSTOM_FIELDS = {
+    "pitch": ("Pitch", "mm", "How far one turn climbs"),
+    "groove_depth": ("Groove Depth", "mm", "How deep the thread is cut; 0: as a metric thread of this pitch"),
+    "groove_angle": ("Groove Angle", "deg", "The angle between the two flanks; 0: 60 degrees, as metric threads have"),
+    "groove_root": ("Groove Root", "mm", "How wide the flat bottom of the groove is; 0: as a metric thread"),
+}
+
+
 def design_standard(doc):
     """The thread standard a new thread starts with: Unified in a design in inches or feet,
     ISO metric otherwise (Fusion follows the design's units; the book's Fire Piston and
@@ -204,7 +212,8 @@ class ThreadPanel(Panel):
         self.offset = DistanceField(self.options["offset"], on_change=self._typed)
         self.offset_label = QtWidgets.QLabel("Offset")
         form.addRow(self.offset_label, self.offset.widget)
-        self.standard = common.combo([(label, key) for key, label in tables.THREAD_STANDARDS])
+        kinds = tables.THREAD_STANDARDS + (tables.CUSTOM_STANDARD,)
+        self.standard = common.combo([(label, key) for key, label in kinds])
         form.addRow("Thread Type", self.standard)
         self.size = QtWidgets.QComboBox()
         form.addRow("Size", self.size)
@@ -212,6 +221,13 @@ class ThreadPanel(Panel):
         form.addRow("Designation", self.designation)
         self.thread_class = QtWidgets.QComboBox()
         form.addRow("Class", self.thread_class)
+        # a thread of no standard: its pitch, and a groove that is not the metric one (0: the metric one)
+        self.custom, self.custom_labels = {}, {}
+        for key, (label, unit, tip) in CUSTOM_FIELDS.items():
+            field = self.custom[key] = DistanceField(self.options[key], unit=unit, on_change=self._typed)
+            field.widget.setToolTip(tip)
+            self.custom_labels[key] = QtWidgets.QLabel(label)
+            form.addRow(self.custom_labels[key], field.widget)
         self.direction = common.combo(DIRECTION_LABELS, self.options["direction"])
         form.addRow("Direction", self.direction)
         self.formulas = QtWidgets.QLabel("")  # values that follow a parameter
@@ -224,7 +240,8 @@ class ThreadPanel(Panel):
             preview.FormulaInput(self, "length", self.length),
             preview.FormulaInput(self, "offset", self.offset),
         ]
-        for key, field in (("length", self.length), ("offset", self.offset)):
+        self.formula_inputs += [preview.FormulaInput(self, key, field) for key, field in self.custom.items()]
+        for key, field in [("length", self.length), ("offset", self.offset)] + list(self.custom.items()):
             edit = field.widget.findChild(QtWidgets.QLineEdit)
             if edit is not None:
                 edit.textEdited.connect(lambda text, key=key: self._text_edited(key, text))
@@ -262,6 +279,8 @@ class ThreadPanel(Panel):
             self.full_length.setChecked(bool(o["full_length"]))
             self.length.set_value(o["length"])
             self.offset.set_value(o["offset"])
+            for key, field in self.custom.items():
+                field.set_value(o[key])
         finally:
             self._quiet = False
         self._update_visibility()
@@ -296,6 +315,15 @@ class ThreadPanel(Panel):
         for widget in (self.length.widget, self.length_label, self.offset.widget):
             widget.setVisible(partial)
         self.offset_label.setVisible(partial)
+        custom = self.standard.currentData() == tables.CUSTOM
+        for key, field in self.custom.items():
+            field.widget.setVisible(custom)
+            self.custom_labels[key].setVisible(custom)
+        for box in (self.size, self.designation, self.thread_class):
+            box.setVisible(not custom)
+            label = self.layout.labelForField(box)
+            if label is not None:
+                label.setVisible(not custom)
 
     def _collect(self):
         o = self.options
@@ -308,6 +336,8 @@ class ThreadPanel(Panel):
         o["full_length"] = self.full_length.isChecked()
         o["length"] = self.length.value()
         o["offset"] = self.offset.value()
+        for key, field in self.custom.items():
+            o[key] = field.value()
 
     # -- what can be picked -------------------------------------------------------------------
     def allow(self, obj, name):
@@ -597,10 +627,14 @@ class ThreadPanel(Panel):
         d = thread.size_for(c, standard) if c is not None else None
         self._quiet = True
         try:
+            if standard == tables.CUSTOM and not self.custom["pitch"].value():
+                near = thread.size_for(c, "iso") if c is not None else None
+                self.custom["pitch"].set_value(near.pitch if near is not None else 1.0)
             self.options["thread_class"] = ""
             self._fill_sizes(standard, d.size if d else "", d.label if d else "")
         finally:
             self._quiet = False
+        self._update_visibility()
         self._changed()
 
     def _size_changed(self, *_):
@@ -651,6 +685,7 @@ class ThreadPanel(Panel):
 
     def show_formulas(self):
         names = {"length": "Thread Length", "offset": "Offset"}
+        names.update({key: row[0] for key, row in CUSTOM_FIELDS.items()})
         rows = [
             "%s = %s" % (names.get(key, key), text)
             for key, text in sorted((self.options.get("expressions") or {}).items())

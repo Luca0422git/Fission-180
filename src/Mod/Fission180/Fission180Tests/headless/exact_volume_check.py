@@ -136,10 +136,11 @@ def _many_faces(measure):
     """A smooth plate full of holes, more faces than the slabs are cut for (mass_exact.MAX_FACES): the number a person
     sees was FreeCAD's own, up to 3 % off on a part with long smooth walls (2026-12-23)."""
     from fission180 import face_facts, mass_exact, volume_exact
+    from fission180.ai import spline_def, spline_fit
 
     ring = [i * math.pi / 14 for i in range(28)]
-    outline = Part.BSplineCurve()
-    outline.interpolate([App.Vector(math.cos(a), math.sin(a)) * (52 + 9 * math.cos(7 * a)) for a in ring], PeriodicFlag=True)
+    around = [[(52 + 9 * math.cos(7 * a)) * math.cos(a), (52 + 9 * math.cos(7 * a)) * math.sin(a)] for a in ring]
+    outline = spline_def.build(spline_fit.through(around, closed=True), lambda p: App.Vector(*p, 0))
     at, weights = np.polynomial.legendre.leggauss(8)  # (exact for the polynomial between two knots)
     knots, flat = outline.getKnots(), 0.0
     for a, b in zip(knots, knots[1:]):
