@@ -253,6 +253,35 @@ def radiation(rows, fine):
         rows.add(f"Two black squares face to face, {name}: degrees above the room", got, (fourth + room**4) ** 0.25 - room, 0.02,
                  book + "view factor of two equal squares", "formula", r.steady)
 
+    # light that is mirrored on: a warm cube in a closed shell that is kept at the room's temperature
+    for e1, e2 in ((0.9, 0.09), (0.2, 0.2)):
+        shell = [((0, 0, 0), (100, 100, 2)), ((0, 0, 98), (100, 100, 100)), ((0, 0, 0), (2, 100, 100)),
+                 ((98, 0, 0), (100, 100, 100)), ((0, 0, 0), (100, 2, 100)), ((0, 98, 0), (100, 100, 100))]
+        case = ag.Case((-10, -10, -10), (110, 110, 110), ambient=20.0, air=still)
+        case.sides = {k: ag.Side("open") for k in ag.SIDES}
+        case.solids = [ag.Solid("Shell", boxes=shell, emissivity=e2, held=20.0),
+                       ag.Solid("Cube", boxes=[((30, 30, 30), (70, 70, 70))], conductivity=1e4, power=2.0, emissivity=e1)]
+        r = ah.solve(case, ag.Options(cells=30000 if fine else 8000, **o))
+        a1, a2 = 6 * 0.04**2, 6 * 0.096**2
+        warm = (2.0 / (sigma * a1) * (1 / e1 + a1 / a2 * (1 / e2 - 1)) + room**4) ** 0.25 - room
+        rows.add(f"Cube of emissivity {e1} in a closed shell of {e2}: degrees above it", r.solid_result("Cube").mean - 20, warm, 0.02,
+                 book + "enclosure of two grey surfaces", "formula", r.steady)
+
+    # a deep groove between two fins sends out more than a flat plate of the same metal. The formula takes the light as
+    # even over the groove's inside, which is a few per cent too much
+    x, z = np.linspace(0, 100, 11), np.concatenate([np.linspace(0, 30, 13), [35, 40, 50, 60]])
+    y = np.array([0, 1, 2.5, 4.25, 6, 7.75, 9.5, 11, 12.0])
+    for e in (0.2, 1.0):
+        case = ag.Case((0, 0, 0), (100, 12, 60), ambient=20.0, air=still)
+        case.sides = {k: ag.Side("open" if k == "z+" else "slip") for k in ag.SIDES}
+        case.solids = [ag.Solid("Fins", boxes=[((0, 0, 0), (100, 12, 5)), ((0, 0, 0), (100, 1, 30)), ((0, 11, 0), (100, 12, 30))],
+                                emissivity=e, held=60.0)]
+        r = ah.solve(case, ag.Options(edges=(x, y, z), **o))
+        mouth, tips, inside = 0.1 * 0.010, 0.1 * 0.002, 0.1 * (0.010 + 0.05)
+        got = (r.balance.by_radiation / (sigma * (333.15**4 - room**4)) - tips * e) / mouth
+        rows.add(f"Groove 10 mm wide and 25 mm deep in metal of emissivity {e}: emissivity of its mouth", got,
+                 1 / (1 + mouth / inside * (1 / e - 1)), 0.08, book + "enclosure of two grey surfaces", "formula", r.steady)
+
 
 @bench
 def plate_upright(rows, fine):
@@ -496,7 +525,7 @@ def closed_cabinet(rows, fine):
     the outer surface only, as the paper says, so the sheet is two layers here: the inner one stays bare. Assumed, as
     the paper does not say it: the boards radiate with 0.9 and stand 180 mm high."""
     source = "measured: Wankhede and others, THERMINIC 2007 (arXiv 0801.1043), figure 15a, read off the chart (+-1 K)"
-    got = {}
+    got, states = {}, []
 
     def shell(first, last):
         """The sheet from `first` to `last` mm behind the outer face."""
@@ -518,9 +547,11 @@ def closed_cabinet(rows, fine):
                                         power=12.5, emissivity=0.9))
         r = ah.solve(case, ag.Options(cells=CABINET or (300000 if fine else 30000)))
         got[name] = r.solid_result("Board 4").mean - 25.0
+        states.append(r.steady)
         rows.add(f"Closed cabinet, 100 W, {name}: warmest middle board above the room (K)",
                  got[name], rise, 0.25, source, "original", r.steady)
-    rows.add("Closed cabinet: a bare one is warmer than a black one by (K)", got["bare"] - got["black"], 22.0, 0.3, source, "original")
+    rows.add("Closed cabinet: a bare one is warmer than a black one by (K)", got["bare"] - got["black"], 22.0, 0.3, source, "original",
+             max(states, key=ag.STEADY.index))
 
 
 @bench
