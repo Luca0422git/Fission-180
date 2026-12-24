@@ -352,7 +352,7 @@ class ShapeJob(own.OwnJob):
         yield
         local = setup.local_shape()
         box = local.BoundBox
-        h = score.cube_size(setup.volume, (box.XLength, box.YLength, box.ZLength), self.opts)
+        h = setup.cube = score.cube_size(setup.volume, (box.XLength, box.YLength, box.ZLength), self.opts)
         points, triangles = local.tessellate(0.05 * h)
         points = [tuple(p) for p in points]
         self.middle = score.middle_of(points)
@@ -488,8 +488,8 @@ class ShapeJob(own.OwnJob):
         while not self._cancel and self.answer and score.once_more(answers, self.opts["safety"], self.opts["movement"]):
             last, number = answers[-1], len(answers)
             size = score.FINER * (last["element"] or last["usual"])
-            yield from self._checked(self.new, words + (", once more with a finer mesh" if number == 1 else ", with a still finer mesh"),
-                                     0.7 + 0.15 * (number - 1), 0.15, size, last)
+            yield from self._checked(self.new, words + (", once more with a finer mesh" if number == 1 else ", with a still finer mesh" if number < score.MESHES
+                                                       else ", finer at the corners that are not clear yet"), 0.7 + 0.1 * (number - 1), 0.1, size, last)
             if self.answer is None or self.answer["safety"] is None:
                 failed = self.unchecked
                 break
@@ -549,7 +549,7 @@ class ShapeJob(own.OwnJob):
         if damaged and state == score.GOOD:
             state = score.UNKNOWN
             text = "The check says safety factor %s, wanted %s, but do not rely on it yet." % (
-                core.fmt(self.answer["safety"], 3), core.fmt(opts["safety"], 3))
+                score.shown(self.answer["safety"], opts["safety"]), core.fmt(opts["safety"], 3))
         if state == score.GOOD and not self.found.met:
             text = score.not_met(text, getattr(self.found, "notes", []) or [])
         advice = None

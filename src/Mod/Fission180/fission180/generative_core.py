@@ -292,7 +292,7 @@ def _verdict(row, goal, made_for=None):
     if state == shape_study_core.WEAK:
         return BELOW, below(goal, found)
     if more and not row.get("broke"):  # (the sentence about a check that failed is not true here)
-        why = "Close to the limit: safety factor %s, wanted %s, and it was not checked on a finer mesh%s" % (fmt(found["safety"], 3), fmt(asked[0], 3), ONE_MESH)
+        why = "Close to the limit: safety factor %s, wanted %s, and it was not checked on a finer mesh%s" % (shape_study_core.shown(found["safety"], asked[0]), fmt(asked[0], 3), ONE_MESH)
     return UNCHECKED, why
 
 
@@ -361,7 +361,7 @@ def below(goal, found):
     out, missed = [], shape_study_core._missed
     if found.get("safety") is not None and found["safety"] < goal.get("safety", 1.0):
         surely = max(found["safety"], found.get("surely") or 0.0)  # (without the careful bound of a place nobody can judge)
-        said = "between %s and %s" % (fmt(found["safety"], 3), missed(surely, goal["safety"])) if surely > found["safety"] * 1.001 else (
+        said = "between %s and %s" % (shape_study_core.shown(found["safety"], goal["safety"]), missed(surely, goal["safety"])) if surely > found["safety"] * 1.001 else (
             "of %s" % missed(found["safety"], goal["safety"]))
         out.append("a safety factor %s was found where %s was asked" % (said, fmt(goal["safety"], 3)))
         if surely < 1:
@@ -720,11 +720,13 @@ def _listed(words):
 
 UNSURE_WORDS = {  # shape_study_core's reasons for "not checked" -> what is said of a lighter part that was left for it
     "ONCE": "could not be checked on a finer mesh",
+    "UNSEEN": "has a small inside corner that is still measured too coarsely to rule it out",
     "COARSE": "has a rib too thin for the finest mesh to judge (%s mm)",
     "RISING": "got weaker with every finer mesh",
     "SHARP": "is stressed most at a sharp inside corner of a body you drew, where no mesh settles",
     "OWN": "may be weakest at a sharp inside corner of a body you drew, where no mesh settles",
     "CUT": "may be weakest at a sharp corner that a body to avoid, or the starting shape, cuts into it",
+    "UNJUDGED": "has a corner of its skin whose stress nobody can judge",
     "DOUBT": "has a corner whose stress no mesh settles (a safety factor between %s and %s)",
 }
 
@@ -737,7 +739,7 @@ def unsure(found, goal):
     for kind, words in UNSURE_WORDS.items():  # (its own sentence tells: no second list of what comes first)
         pattern = ".*?".join(re.escape(part) for part in getattr(shape_study_core, kind).replace("%%", "%").split("%s"))
         if re.fullmatch(pattern, text, re.S):
-            return words % {"COARSE": (found.get("coarse"),), "DOUBT": (fmt(found["safety"], 3), fmt(found.get("surely"), 3))}.get(kind, ())
+            return words % {"COARSE": (found.get("coarse"),), "DOUBT": (shape_study_core.shown(found["safety"], asked_of(goal)[0]), fmt(found.get("surely"), 3))}.get(kind, ())
     return CLOSE_CALL
 
 

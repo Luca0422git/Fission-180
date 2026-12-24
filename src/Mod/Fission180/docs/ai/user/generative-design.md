@@ -58,14 +58,27 @@ checked at most, and the lightest that holds stays.
 
 - The part says how many weights were tried. It is the lightest **of those**: a finer Detail may find a lighter one. When it is still
   much stronger than you asked, it says why it got no lighter.
-- One weight of a small part takes about three minutes, a finer Detail longer. The window says before you start how long all of it may
+- One weight of a small part takes about three minutes when it holds with room to spare. Close to the limit the finer meshes add several
+  minutes each, and a finer Detail takes longer. The window says before you start how long all of it may
   take.
 - **The solids come first, the editable forms after them.** As soon as a part is in the list you can look at it in Explore and make a
   body of it. When every part is there, their editable forms are made one after the other. That takes a while: for one small part on a busy
-  computer, a minute and a half to make the form and eight and a half to check it once. Close to the limit it is checked up to three times.
+  computer, a minute and a half to make the form and eight and a half to check it once. Close to the limit it is checked up to four times.
 - **Cancel** while the forms are being made ends only the forms. Every part stays, and its text says when its form was not made or
   not checked. Before a part is in the list, Cancel throws it away.
-- A part that only just passes is checked a second time with a finer mesh, and the lower number counts. You can read both.
+- A part that only just passes is checked again, up to three more times, each time with a finer mesh. The lowest number counts, and you can
+  read them all.
+- **"Not checked"** means that the check could not settle whether the part holds. It is never recommended, but it is not a fail
+  either. What you can do depends on the reason in the part's text:
+
+| The text says | Try |
+|---|---|
+| a small inside corner is measured too coarsely | a little more weight (a higher safety factor or target mass), or another Detail |
+| nobody can judge the stress in an inside corner | another Detail: the shape comes out a little different |
+| a mesh with small enough elements would be too big | a coarser Detail, or more weight |
+| there was not enough free memory | close other programs and generate again |
+
+  More reasons are explained in [Shape Optimization](shape-optimization.md), "What the amber sentences mean": both use the same check.
 - When none passes, the part says so and is never recommended.
 - A part that lost more than a quarter of a face that is held or loaded has no safety factor: the study would not have pressed on what
   you asked for.

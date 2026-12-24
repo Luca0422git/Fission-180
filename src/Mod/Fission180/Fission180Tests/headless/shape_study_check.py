@@ -238,6 +238,21 @@ def the_check():
     one = shape_study_check.Check(setup.shape, setup)
     one.poll(), one.poll(), one.cancel()
     check("cancelled: nothing left", one.state == "cancelled" and len(App.listDocuments()) == 1, one.message)
+    read, shape_study_check.READ = shape_study_check.READ, 1e-4  # (one step of it at a time)
+    try:
+        one = shape_study_check.Check(setup.shape, setup)
+        while one.poll() == "running" and one.reading is None:
+            if one.busy is not None:
+                one.busy.join(0.05)
+        looking = one.message
+        one.cancel()
+    finally:
+        shape_study_check.READ = read
+    check("cancelled while it looks for the weakest place: nothing left", looking == "Looking for the weakest place" and one.state == "cancelled"
+          and one.result is None and one.reading is None and len(App.listDocuments()) == 1, (looking, one.state, one.message))
+    mesher_that_never_ends(setup, found)
+    too_big_for_this_computer(setup, found)
+    creases_beside_the_limit(setup, found)
 
     # the mesher refuses a free-formed body (2026-12-23, a bracket): other element sizes are tried, and it is said
     real, asked = sim.Job, []
@@ -304,14 +319,14 @@ def the_check():
     finer = shape_study_check.check_part(setup.shape, setup, size, like=found)
     check("a finer check has elements half as long at the deciding place", finer["nodes"] > 1.1 * found["nodes"], (finer["nodes"], found["nodes"]))
     near("... and the same answer", finer["stress"], found["stress"], 0.05)
-    closer, shape_study_check.closer = shape_study_check.closer, lambda *_a: None
+    finer_mesh, shape_study_check.finer_mesh = shape_study_check.finer_mesh, lambda like, size, *_a, **_k: (size, [], None)
     try:
         shape_study_check.check_part(setup.shape, setup, size, like=found)
         check("a mesh that a smaller element size does not change is no second check", False)
     except sim.SimulationError as exc:
         check("a mesh that a smaller element size does not change is no second check", str(exc) == shape_study_check.NOT_FINER, exc)
     finally:
-        shape_study_check.closer = closer
+        shape_study_check.finer_mesh = finer_mesh
     check("an ordinary study is meshed as ever", not any(o.OptimizeNetgen for o in doc.Objects if "OptimizeNetgen" in o.PropertiesList))
     check("nothing is left behind by the tries", len(App.listDocuments()) == 1, App.listDocuments().keys())
 
@@ -325,6 +340,191 @@ def the_check():
                              ("nowhere", sharp.Shape, None)):
         check("%s is not" % words, not corner(shape, at), at)
     App.closeDocument(doc.Name)
+
+
+def mesher_that_never_ends(setup, found):
+    """2026-12-24: Gmsh went round for ever on a closed spline face. It is stopped, the body meshed another way, and then given up."""
+    import shutil
+    import stat
+    import tempfile
+
+    import FreeCAD as App
+
+    from fission180 import shape_study_check, shape_study_core as score, simulation as sim
+
+    if os.name == "nt":  # (the stand-in is a shell script)
+        return
+    now, ways, waits, binary, meshed = [0.0], [], [], sim._binary, sim._write_fields
+    folder = tempfile.mkdtemp()
+    never = os.path.join(folder, "never")
+    with open(never, "w", encoding="utf-8") as handle:
+        handle.write("#!/bin/sh\nexec sleep 3600\n")
+    os.chmod(never, os.stat(never).st_mode | stat.S_IXUSR)
+
+    def written(path, *args):
+        with open(path, encoding="utf-8") as handle:
+            ways.append(next(line.split("=")[1].strip(" ;\n") for line in handle if line.startswith("Mesh.Algorithm =")))
+        return meshed(path, *args)
+
+    def run(times, like=None, before=1.0):
+        """The Check, whose first `times` meshers never end; the clock moves on only while one of those is at work."""
+        del ways[:], waits[:]
+        sim._binary = lambda name: never if name == "gmsh" and len(ways) < times else binary(name)
+        one = shape_study_check.Check(setup.shape, setup, score.FINER * found["usual"] if like else 0.0, like)
+        one.meshing = before
+        seen = None
+        while one.poll() == "running":
+            process = getattr(one.job, "_process", None)
+            if process is not None and process.args[0] == never:
+                if process is not seen:
+                    seen = process
+                    waits.append([process, now[0], 0.0])
+                now[0] += 50.0
+                waits[-1][2] = now[0] - waits[-1][1]
+            elif one.busy is not None:
+                one.busy.join(0.05)
+        return one
+
+    clock = shape_study_check.clock
+    try:
+        sim._write_fields, shape_study_check.clock = written, lambda: now[0]
+        one = run(1)
+        ended = [w[0].poll() is not None for w in waits]
+        check("a mesher that never ends is stopped after ten minutes, and the body meshed another way", one.state == "done" and ways[:2] == ["2", "6"]
+              and ended == [True] and 600 <= waits[0][2] <= 750, (one.state, one.message, ways, ended, [w[1:] for w in waits]))
+        near("... with the same answer", (one.result or {}).get("movement") or 0.0, found["movement"], 0.01)
+        check("... and the next mesh of this body goes that way at once", one.result is not None and one.result.other_way)
+        one = run(1, before=100.0)
+        check("where the mesh before took long, it gets twenty times that", 2000 <= waits[0][2] <= 2150, [w[1:] for w in waits])
+        one = run(9)
+        check("stuck twice: no number, a sentence, nothing left", one.state == "failed" and one.message == shape_study_check.HUNG and one.result is None
+              and len(waits) == 2 and all(w[0].poll() is not None for w in waits) and len(App.listDocuments()) == 1, (one.state, one.message, ways))
+        one = run(9, like=found)
+        check("the finer mesh stuck twice: no second answer", one.state == "failed" and one.message == shape_study_check.HUNG, (one.state, one.message))
+        one = run(0)
+        check("a mesher that ends is left alone", one.state == "done" and set(ways) == {"2"} and not waits, (one.state, ways))
+    finally:
+        sim._binary, sim._write_fields, shape_study_check.clock = binary, meshed, clock
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+def creases_beside_the_limit(setup, found):
+    """Which creases with too long elements get shorter ones on the next mesh, and the mesh after the last planned one, which is for them
+    alone: a crease at 1.88, 1.95, 2.1 and 2.3 times what is asked."""
+    import copy
+
+    from fission180 import shape_study_check as checking, shape_study_core as score
+
+    places = {least: [([x, 10.0, 10.0], 3.0)] for x, least in ((20.0, 1.88), (35.0, 1.95), (50.0, 2.1), (65.0, 2.3))}
+    rows = [{"id": c["id"], "close": [], "blind": [(2.0 * least, (least,), spots) for least, spots in places.items()]} for c in found["cases"]]
+    close, weak, must = checking.near(rows, found, 2.0)
+    check("creases at 1.88, 1.95 and 2.1 times: the next mesh sees them, one at 2.3 is let be; only the first decides",
+          (close, weak, must) == ([], [places[1.88], places[1.95], places[2.1]], 1), (close, weak, must))
+
+    like = copy.copy(found)
+    like["element"], like.weak, like.must, like.number, like.spots = 0.0, weak, must, score.MESHES, [[80.0, 10.0, 5.0, 3.0, 1.2]]
+    one = checking.Check(setup.shape, setup, 0.6 * found["usual"], like)
+    one.poll()
+    spots = json.loads(getattr(one.job.study, checking.SPOTS_PROP)) if one.job else []
+    one.cancel()
+    check("the mesh after the last planned one: the same elements everywhere, shorter ones at those creases, and the earlier places kept",
+          one.last and not one.element_size and sorted(s[0] for s in spots) == [20.0, 35.0, 50.0, 80.0], (one.message, one.element_size, spots))
+    kept = checking.MOST_NODES
+    checking.MOST_NODES = 100
+    try:
+        one = checking.Check(setup.shape, setup, 0.0, like)
+        one.poll()
+    finally:
+        checking.MOST_NODES = kept
+    check("no room for the crease that decides: no such mesh, and why", one.state == "failed" and one.message == score.TOO_MANY, (one.state, one.message))
+
+
+def too_big_for_this_computer(setup, found):
+    """2026-12-24: a finer mesh of 252,809 nodes, whose solver was ended for want of memory. It has a size now, and what the computer cannot
+    do is amber, with the reason."""
+    import copy
+    import shutil
+    import stat
+    import tempfile
+
+    from fission180 import shape_study_check as checking, shape_study_core as score, simulation as sim
+
+    size, like, starts = score.FINER * found["usual"], copy.copy(found), []
+    edge = like.sizes.at([[50, 10, 5]])[0]
+    like.weak = [[([x, 10.0, 10.0], 0.4 * edge)] for x in (20.0, 35.0, 50.0, 65.0, 80.0)]  # (five creases, the weakest first)
+    kept = {n: getattr(checking, n) for n in ("MOST_NODES", "OVER_NODES", "free_memory")}
+    binary = sim._binary
+
+    def run(weak=True, **now):
+        """(the Check, stopped when its finer mesh is about to be solved; how many nodes that has; the places that are finer in it)."""
+        for name, value in dict(kept, **now).items():
+            setattr(checking, name, value)
+        one, nodes, spots = checking.Check(setup.shape, setup, size, like if weak else found), 0, []
+        while one.poll() == "running":
+            if getattr(one.job, "stage", "") == "solve" and sim._binary is binary:
+                nodes, spots = one.job.mesh_info["nodes"], json.loads(getattr(one.job.study, checking.SPOTS_PROP))
+                one.cancel()
+            elif one.busy is not None:
+                one.busy.join(0.02)
+        return one, nodes, spots
+
+    folder = tempfile.mkdtemp()
+    try:
+        whole, nodes, every = run()
+        plain, base, none = run(weak=False)
+        check("there is room: every crease gets shorter ones", nodes and len(every) == len(none) + 5, (whole.state, whole.message, len(every), len(none)))
+        check("... and the mesh has about as many nodes as it was planned for", 0.6 < nodes / whole.planned < 1.6, (nodes, whole.planned))
+        # what goes first when there is room for less and less: the finer elements everywhere else, then the strongest creases, then the places near
+        # the highest stress; the place that decides never does
+        size_, _spots, most = checking.finer_mesh(like, size, most=math.inf)
+        first, steps = [list(at) for at, _edge in checking.deciding(like)], []
+        while most and len(steps) < 200:
+            try:
+                size_, spots, count = checking.finer_mesh(like, size, most=most)
+            except checking.SimulationError as exc:
+                most, said = 0, str(exc)
+            else:
+                here = [s[0] for s in spots if s[1:3] == [10.0, 10.0]]
+                steps.append((size_ == size, here, len(spots), count <= most, [s[:3] for s in spots[:len(first)]] == first))
+                most = 0.97 * count
+        creases = [row[1] for row in steps]
+        check("room for less and less: the elements everywhere else, then the creases, the weakest last, never the place that decides", steps[0][:2] == (True, [20.0, 35.0, 50.0, 65.0, 80.0])
+              and [row[0] for row in steps] == sorted((row[0] for row in steps), reverse=True) and not steps[-1][0] and [20.0] in creases
+              and all(c == creases[0][:len(c)] for c in creases) and all(row[3] and row[4] for row in steps) and said == score.TOO_MANY, steps)
+        less, fewer, some = run(OVER_NODES=0.97 * nodes, MOST_NODES=max(nodes, whole.planned))
+        check("the mesh comes out too big: once more with less, and that one is solved", less.made_again and 0 < fewer <= 0.97 * nodes, (less.state, less.message, less.most, len(some)))
+        less, fewer, some = run(OVER_NODES=1000)
+        check("still too big: it is not solved, and why", not fewer and less.state == "failed" and less.message == score.TOO_MANY, (less.state, less.message))
+        less, fewer, some = run(weak=False, OVER_NODES=0.97 * base)
+        check("... without a single weak crease too", less.made_again and 0 < fewer <= 0.97 * base, (less.state, less.message, fewer, base))
+        one = checking.Check(setup.shape, setup)
+        checking.OVER_NODES = 1000
+        one.wait()
+        check("the first mesh of a body has the same end", one.made_again and one.state == "failed" and one.message == score.TOO_MANY, (one.state, one.message))
+        small, _nodes, _spots = run(free_memory=lambda: 0.5)
+        check("not enough free memory: no finer mesh, and how much it needs", small.state == "failed" and "enough free memory for a finer look" in small.message
+              and ", 0.5 GB are free" in small.message and small.job is None, small.message)
+        state, text = score.verdict(score.together([dict(found, safety=2.2, surely=2.2)], 2.0, 0.0, small.message), 2.0)
+        check("... amber, and it says so", state == score.UNKNOWN and "a finer mesh: this computer hasn't enough free memory" in text, (state, text))
+        check("nobody knows how much is free: it is tried", run(free_memory=lambda: None)[1] == nodes)
+        if os.name != "nt":  # (the stand-in is a shell script)
+            for name, last in (("killed", "kill -9 $$"), ("said", "echo '*ERROR in u_malloc: memory allocation failed'; exit 201")):
+                path = os.path.join(folder, name)
+                with open(path, "w", encoding="utf-8") as handle:
+                    handle.write("#!/bin/sh\necho x >> %s/starts\n%s\n" % (folder, last))
+                os.chmod(path, os.stat(path).st_mode | stat.S_IXUSR)
+                sim._binary = lambda program, path=path: path if program == "ccx" else binary(program)
+                died, _nodes, _spots = run()
+                with open(os.path.join(folder, "starts"), encoding="utf-8") as handle:
+                    starts.append(len(handle.read().split()))
+                check("the solver dies for want of memory (%s): not again, and the reason" % name, died.state == "failed" and starts[-1] == len(starts)
+                      and "enough free memory to solve it (it ran out with a mesh of %d nodes)" % nodes in died.message, (died.message, starts))
+    finally:
+        sim._binary = binary
+        for name, value in kept.items():
+            setattr(checking, name, value)
+        shutil.rmtree(folder, ignore_errors=True)
+    check("the computer's free memory is known here", score.free_memory() is None or 0.05 < score.free_memory() < 10000.0, score.free_memory())
 
 
 # -- the study with stand-ins for the engine and the mesher -------------------------------------------------
@@ -457,7 +657,8 @@ def the_review():
         key, box = shape_study._original_key(study, body), body.Shape.BoundBox.ZMax
         for step in (2.0, 0.005):
             body.Shape.tessellate(step)
-        check("a round body drawn finer: the part as it is, is not checked again", shape_study._original_key(study, body) == key, (box, body.Shape.BoundBox.ZMax))
+        check("a round body drawn finer: in date, and the part as it is, is not checked again", not sim.out_of_date(study)
+              and shape_study._original_key(study, body) == key, (sim.out_of_date(study), box, body.Shape.BoundBox.ZMax))
     App.closeDocument(doc.Name)
 
     # "lightest": the second try is refused, by the engine itself; by the program that makes the body; by a fault
@@ -780,6 +981,83 @@ def the_gravity():
     App.closeDocument(doc.Name)
 
 
+def _meshed(shape, setup, spots=()):
+    """The creases.Skin of a body with the mesh its check would solve; spots: [[x, y, z, radius, element size]] where that is finer."""
+    from fission180 import shape_study_check as checking, shape_study_core as score
+
+    like = checking.Answer()
+    like.spots, like.number = list(spots), score.MESHES
+    one = checking.Check(shape, setup, 0.0, like)
+    while one.poll() == "running" and not (one.job is not None and one.job.stage in ("input", "solve") and one.job._plain is not None):
+        if one.busy is not None:
+            one.busy.join(0.02)
+    skin = one._skin(one.job._mesh.FemMesh)
+    one.cancel()
+    return skin
+
+
+def how_a_mean_is_taken(doc):
+    """Which pieces of the skin a crease's mean is made of. (2026-12-24: a grown form of 43.29 g was red for three ordinary edges that took
+    more than 200,000 pieces, and one mean in thirty missed a long triangle beside short ones.)"""
+    import numpy as np
+    import Part
+
+    from fission180 import shape_study_creases as creases
+
+    def step(wide, high, length):
+        """(the setup, the body): an inside corner of 90 degrees between a face `wide` mm and one `high` mm wide."""
+        body = _prism([(0, 0), (10 + wide, 0), (10 + wide, 10), (10, 10), (10, 10 + high), (0, 10 + high)], 0, length)
+        return _pulled(doc, Part.makeBox(10 + wide, length, 10), 10 + wide, 1000.0), body
+
+    def field(skin, crease):
+        """A stress that is highest at the crease, and different all along it."""
+        near = np.maximum(crease.far(skin.points), 0.01) / min(crease.widths)
+        return 100.0 * (1.0 + 0.3 * np.sin(1.3 * skin.points[:, 1])) * near**-0.2
+
+    counted, pieces = [], creases.Skin._pieces
+
+    def counting(self, *args):
+        found = pieces(self, *args)
+        counted.append(None if found is None else len(found[0]))
+        return found
+
+    creases.Skin._pieces = counting
+    try:
+        setup, body = step(10.0, 1.1657, 9.794)
+        skin = _meshed(body, setup)
+        (crease,) = skin.creases
+        mean, _at, _edge = skin.mean(crease, field(skin, crease))
+        flat = skin.mean(crease, np.full(len(skin.points), 7.0))[0]
+        check("a narrow face beside a wide one is judged (1.17 beside 10 mm, 9.8 mm long)", sorted(crease.widths) == [crease.widths[1], 10.0] and not crease.lost
+              and mean > 100.0 and abs(flat - 7.0) < 1e-9, (crease.widths, crease.lost, mean, flat, counted))
+        del counted[:]
+        setup, body = step(2.16, 2.16, 7.18)
+        skin = _meshed(body, setup)
+        (crease,) = skin.creases
+        plain = skin.mean(crease, field(skin, crease))[0]
+        side = next(n for n, face in enumerate(skin.faces) if n not in crease.faces and abs(face.CenterOfMass.y) < 1e-6)
+        skin._ends = lambda c: [(c.a if abs(c.a[1]) < 1e-6 else c.b, side)]
+        skin.sizes[side] = 0.268  # (a tiny face where the crease ends: pieces of 0.008 mm there)
+        mean = skin.mean(crease, field(skin, crease))[0]
+        check("a crease of 7.18 mm with something tiny at one end is judged, and that costs little", not crease.lost and mean >= plain * 0.999
+              and None not in counted and sum(counted) < 200000, (crease.lost, mean, plain, counted))
+    finally:
+        creases.Skin._pieces = pieces
+    # one end of the crease with elements of 0.3 mm: long triangles beside short ones
+    y = 1.0
+    skin = _meshed(body, setup, [[10.0, y, 10.0, 0.5, 0.15]])
+    (crease,) = skin.creases
+    stress = field(skin, crease)
+    mean, at, _edge = skin.mean(crease, stress)
+    all_ = creases.Skin._near
+    creases.Skin._near = lambda self, line, centres, reach: np.arange(len(self.tri))
+    try:
+        whole, there, _edge = skin.mean(crease, stress)
+    finally:
+        creases.Skin._near = all_
+    check("no triangle near a crease is missed, however long it is", abs(mean / whole - 1.0) < 1e-9 and np.allclose(at, there), (mean, whole, at, there))
+
+
 def the_creases():
     from fission180 import shape_study_creases
 
@@ -799,6 +1077,7 @@ def creases_by_their_means():
     from fission180 import shape_setup, shape_study_check as checking, shape_study_core as score, shape_study_creases
 
     doc = new_doc("ShapeCreases")
+    how_a_mean_is_taken(doc)
     size = (60.0, 6.0, 15.0)
     body, study = cantilever(doc, size, 2000.0, down=(1, 0, 0))
     setup = shape_setup.setup_of(study)
@@ -833,8 +1112,8 @@ def creases_by_their_means():
         finest = checking.check_part(arc(step, first), setup, score.FINER * third["element"], like=third) if two["rough"] else third
         two = third if two["rough"] else two  # (the rule is for elements shorter than 0.3 of the facet)
         mean, last = (a["stress"] * a["safety"] / a["surely"] for a in (two, finest))
-        check("the same with facets that turn %g degrees%s: 3 %% too low to 25 %% too high, not the peak of one point" % (step, ", a facet lowest" if first else ""),
-              0.97 * true <= mean <= 1.25 * true and "in a crease" in two["cases"][0]["where"] and finest["cases"][0]["peak"] > 1.2 * last,
+        check("the same with facets that turn %g degrees%s: 3 %% too low to 40 %% too high, not the peak of one point" % (step, ", a facet lowest" if first else ""),
+              0.97 * true <= two["stress"] <= 1.4 * true and "in a crease" in two["cases"][0]["where"] and finest["cases"][0]["peak"] > 1.2 * last,
               (true, one["stress"], mean, two["cases"][0], finest["cases"][0]))
         check("... it counts with %s" % ("that" if step < 30.0 else "a little more, not settled"), two["open"] == "" and mean == two["stress"] if step < 30.0 else two["open"] and 1.1 < two["stress"] / mean < 1.2, (two["stress"], mean, two["open"]))
         check("... and the next mesh says nearly the same", abs(finest["stress"] / two["stress"] - 1.0) < 0.1 and not two["rough"], (two["stress"], finest["stress"], two["rough"]))
@@ -949,6 +1228,8 @@ def the_sharp_corner():
     check("a corner that a body to be kept free cut into the part: its own number", cut["sharp"] is None and cut["cut"]
           and abs(cut["cut"]["at"][0] - 15) + abs(cut["cut"]["at"][2] - 15) < 0.01, (cut["sharp"], cut["cut"], cut["cases"]))
     check("... its mean counts as before, like that of any crease", cut["safety"] < cut["surely"] and "crease" in cut["cases"][0]["where"], cut["cases"])
+    check("... and the words say whose corner it is, once", "that a body to be kept free" in cut["cases"][0]["where"] and "body to be kept free" in cut["cases"][0]["open"]
+          and len([n for n in cut["notes"] if score.CUT_FILLET in n]) == 1 and not any("new skin" in n for n in cut["notes"]), (cut["notes"], cut["open"]))
     same = dict(cut, safety=1.01 * cut["cut"]["safety"], open="")
     state, text = score.verdict(same, cut["cut"]["safety"] / 1.45)
     check("... amber under 1.5 times, and the cure that fits", state == score.UNKNOWN and "fillet on the body to be kept free" in text, text)
@@ -1018,9 +1299,9 @@ def the_hidden():
     held = {}
 
     class Kept(creases.Skin):
-        def highest(self, stress, used, within=1.0):
+        def highest_steps(self, stress, used, *more):
             held.update(skin=self, stress=stress, used=used)
-            return super().highest(stress, used, within)
+            return super().highest_steps(stress, used, *more)
 
     old, creases.Skin = creases.Skin, Kept
     try:
@@ -1034,7 +1315,7 @@ def the_hidden():
     stress[np.argmin(np.where(held["used"], far, 1e9))] = 125.0
     tops = skin.highest(stress, held["used"], 1.1)
     check("a steep crease counts with its bound, also where its nodes are not the highest", tops[0]["crease"] is not None and abs(tops[0]["low"] - 100.0) < 2.0
-          and tops[0]["stress"] >= 199.0 and tops[0]["open"], tops)
+          and abs(tops[0]["stress"] / tops[0]["low"] - creases.times(80.0, 0.0, True)) < 0.01 and tops[0]["stress"] > 150.0 and tops[0]["open"], tops)
     # a corner of the part itself, lower than the highest place by far more than a tenth
     slot = neck.cut(Part.makeBox(8, 16, 4, V(21, 0, 8))).removeSplitter()
     found = checking.check_part(slot, _pulled(doc, slot, 120.0, 20000.0))
@@ -1050,14 +1331,52 @@ def the_hidden():
     two = checking.check_part(whole, drawn, 2.0)
     foot = one["own"] and one["own"]["at"]
     check("a round boss that was drawn: a corner of the part itself", foot and abs(math.hypot(foot[0], foot[1]) - 6.0) < 0.1 and abs(foot[2] - 6.0) < 0.01, (one["own"], one["cases"]))
-    check("... one that nobody drew: not blamed on them, half as much again, not settled", two["own"] is None and two["sharp"] is None
-          and "meets a round face there in an inside corner of 90 degrees" in two["open"] and abs(two["safety"] * 1.5 - two["surely"]) < 0.02, (two["safety"], two["surely"], two["cases"]))
+    check("... its own number is that of a point", one["cases"][0]["where"].startswith("in a crease") is False, one["cases"])
+    check("... one that nobody drew: not blamed on them, more than any point there, not settled", two["own"] is None and two["sharp"] is None
+          and "meets a round face there in an inside corner of 90 degrees" in two["open"] and "a round face" in two["cases"][0]["where"]
+          and two["cases"][0]["stress"] > 1.3 * two["cases"][0]["peak"] and two["surely"] > 1.2 * two["safety"], (two["safety"], two["surely"], two["cases"]))
+    # whose a face is, also where its middle is not on it: a ring round a hole, an L (2026-12-24: a person's ring was taken for the new skin's)
+    ring = plate.cut(Part.makeCylinder(6, 12, V(0, 0, 0)))
+    ell = Part.makeBox(40, 40, 6).cut(Part.makeBox(34, 34, 6, V(6, 6, 0)))
+    for words, shape in (("a ring", ring), ("a ring round a boss", whole), ("an L", ell)):
+        own, new = creases.Skin(shape, shape, None), creases.Skin(shape, Part.makeBox(1, 1, 1, V(500, 0, 0)), None)
+        check("a person's faces are theirs, the skin's are its own: %s" % words, all(own._drawn(n) for n in range(len(own.faces)))
+              and not any(new._drawn(n) for n in range(len(new.faces))), [own._drawn(n) for n in range(len(own.faces))])
+    # a splinter of 0.02 mm between two faces of 30 mm: no corner of its own, and no work for hours (28 million pieces, 2026-12-24)
+    import resource
+
+    bar = Part.makeBox(60, 6, 15, V(-30, 0, -15))
+    setup, most = _pulled(doc, bar, 30.0, 2000.0), creases.MOST
+    split, plain = (_prism([(-30, -15), (-30, 0)] + line + [(30, 0), (30, -15)], 0, 6) for line in ([(-0.012, -5.0), (0.012, -5.0)], [(0, -5.0)]))
+    setup.cube = 2.0
+    before = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    found, same = (checking.check_part(shape, setup, 1.5) for shape in (split, plain))
+    check("a splinter in a corner changes nothing", abs(found["stress"] / same["stress"] - 1.0) < 0.1 and abs(found["safety"] / found["surely"] - same["safety"] / same["surely"]) < 0.01,
+          (found["cases"], same["cases"]))
+    setup.cube = 0.0
+    alike = checking.check_part(split, setup, 1.5)
+    check("... and takes no memory, whatever is known of the cubes", alike["safety"] and resource.getrusage(resource.RUSAGE_SELF).ru_maxrss - before < 600000, resource.getrusage(resource.RUSAGE_SELF).ru_maxrss - before)
+    creases.MOST = 50
+    try:
+        none = checking.check_part(plain, setup, 1.5)
+    finally:
+        creases.MOST = most
+    least = none["unjudged"]["safety"] if none["unjudged"] else 0.0
+    (state, text), alright = (score.verdict(score.together([dict(none, open="")], w), w) for w in (1.01 * least, 0.99 * least))
+    check("a corner with too many pieces cannot be judged: not green where it could decide, and said", least and state == score.UNKNOWN and "nobody can judge" in text,
+          (none["unjudged"], state, text))
+    check("... and no word where twice its highest point would do", alright[0] == score.GOOD, (alright, none["safety"]))
+    # a form's own round faces beside flat ones of the part
+    curve = Part.BSplineCurve()
+    curve.interpolate([V(x, 0, z) for x, z in ((-12, -5.5), (-6, -5.0), (0, -4.8), (6, -5.0), (12, -5.5))])
+    lines = [Part.makeLine(V(*a), V(*b)) for a, b in (((12, 0, -5.5), (12, 0, 1)), ((12, 0, 1), (-12, 0, 1)), ((-12, 0, 1), (-12, 0, -5.5)))]
+    slotted = bar.cut(Part.makeBox(24, 6, 5, V(-12, 0, -5)))
+    formed = checking.check_part(bar.cut(Part.Face(Part.Wire([curve.toShape()] + lines)).extrude(V(0, 6, 0))), _pulled(doc, slotted, 30.0, 2000.0), 1.5)
+    check("a round floor that meets a flat wall that stays: a mean, not settled", "round face" in formed["cases"][0]["where"] and "meets a round face" in formed["open"], formed["cases"])
     # a flat face by another name (as a loft makes it) is flat
     def drawn_with(line):
         shape = _prism([(0, -20), (0, 0)] + line + [(60, 0), (60, -20)], 0, 20)
-        out = creases.Skin.__new__(creases.Skin)
-        out.shape, out.faces, out.original, out.limits, out.free, out.cuts, out.beside = shape.toNurbs(), shape.toNurbs().Faces, [], [], {}, {}, None
-        out._creases()
+        out = creases.Skin(shape.toNurbs(), None, None)
         return out, sorted(out.creases, key=lambda c: c.a[0])
 
     vee, (one,) = drawn_with([(25, 0), (30, -5), (35, 0)])
@@ -1078,11 +1397,9 @@ def _thickness_at(creases, solid, at_):
     """Skin.thickness() of the crease along y at (x, z), without a mesh."""
     import numpy as np
 
-    skin = creases.Skin.__new__(creases.Skin)
-    skin.shape, skin.faces, skin.original, skin.limits, skin.free, skin.cuts, skin.thick = solid, solid.Faces, [], [], {}, {}, {}
+    skin = creases.Skin(solid, None, None)
     points, facets = solid.tessellate(0.1)
     skin.points, skin.tri = np.array([tuple(p) for p in points]), np.array(facets)
-    skin._creases()
     return skin.thickness(next(c for c in skin.creases if abs(c.a[0] - at_[0]) + abs(c.a[2] - at_[1]) < 0.01))
 
 

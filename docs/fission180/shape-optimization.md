@@ -14,8 +14,8 @@ ordinary Static Stress study, and you see the numbers beside those of the part y
 3. **Structural Constraints**: click the faces that are held. **Structural Loads**: click the faces that are pushed or
    pulled, and type how hard. The same dialogs as in a Static Stress study.
 4. **Shape Criteria**: how much of the weight may stay (30 % at first). Choose **Detail: Coarse** for a first look.
-5. **Solve**. You see the material go away on the part. Coarse takes a minute or a few, Medium and Fine a good deal longer.
-   Cancel stops it at once.
+5. **Solve**. You see the material go away on the part, then the new part is checked. Coarse takes some minutes, Medium and Fine a
+   good deal longer. Cancel stops it.
 6. The RESULTS tab shows the new shape inside the old one, and a table: the original, your target, the new part.
 7. **Create Body** puts it into the design. The original is hidden, not changed; Undo takes it all back.
 
@@ -30,44 +30,63 @@ Faces that are held or loaded stay by themselves. For everything else (the wall 
 
 The shape is built from small cubes, so an area thinner than a cube keeps one whole layer of them. The result says so.
 
-## Green or red
+## Green, amber or red
 
-- **Green**: the check says the new part reaches the safety factor you wanted (2 at first).
-- **Amber, "This shape is poor"**: strong enough, but the same weight could do much more. The notes say how to do better, mostly
-  more material or a finer Detail. Amber also stands for a result that is out of date.
-- **"Right at the edge of what Fixed 1 holds ..."** in the notes: the study holds a bolt hole perfectly stiff, a real bolt gives a
-  little. The calculated number just at that edge depends on the mesh, so it counts with at most a tenth more than the highest stress
-  beside it, unless two meshes agree about it. With this note, the safety factor is a cautious estimate of the place right beside
-  that edge. Check the bolt and what it presses on separately.
-- **Amber, "Close to the limit ... could not be checked on a finer mesh"**: it passed once, narrowly, and nothing confirms it. Let a bit
-  more material stay.
-- **Amber, "Close to the limit ... it still got worse with every finer mesh"**: some spot works harder the closer one looks, and what
-  is left to your limit is less than what the last look took away. Let a bit more material stay.
+Every new part is checked by itself. The colour says what you may do with it:
+
+- **Green**: the new part reaches the safety factor you wanted (2 at first). Use it.
+- **Amber**: it may well hold, but something is not certain, or the shape is not a good one. The card says what. Also
+  amber: a result that is out of date.
+- **Red**: too weak, moves too far, or not checked at all. Do not use it.
+
+For amber and red nearly always the same helps: **let a bit more material stay** and solve again. The card often offers it with one
+click, for example "Try again with 45 % of the weight".
+
+A part that only just passes is checked again, up to three more times, each time with a finer net of small elements. The lowest number
+counts. So a part that seems to pass at first may still turn out red, and the check can take longer than the shape itself.
+
+### What the amber sentences mean
+
+| The card says | What to do |
+|---|---|
+| "This shape is poor" | Strong enough, but the same weight could do much more. Let more stay, or choose a finer **Detail** |
+| "Close to the limit ... could not be checked on a finer mesh" | It passed once, narrowly, and nothing confirms it. Let a bit more stay |
+| "Close to the limit ... it still got worse with every finer mesh" | The closer one looks, the harder some spot works. Let a bit more stay |
+| "The check is settled at safety factor 2.6 ..., but a small inside corner elsewhere is still measured too coarsely" | It is probably strong enough, but one tiny corner could not be seen well. Let a bit more stay, or another Detail |
+| "somewhere between 1.80 and 2.53" | The number comes from a sharp corner nobody can judge exactly. Put a fillet there, or let a bit more stay |
+| "at a sharp inside corner of the part itself" | You drew a corner without a rounding. Put a **fillet** on it in the original and solve again: the part gets stronger, and the number can be trusted |
+| "this computer hasn't enough free memory for a finer look" | Close other programs and solve again. The card says how much is needed |
+| "a mesh with small enough elements would be bigger than this check makes" | The body is too big or too detailed for an exact look. Let a bit more stay, or choose a coarser **Detail** |
+| "nobody can judge the stress in one inside corner" | A hair-thin face lies beside a very big one there. Solve again with another **Detail** or a slightly different weight |
+
+Two things to know about them. Where small faces of very different size meet, the check is stricter than it has to be, so a good
+part can come out amber. And a green card can still miss a sharp corner that you drew, when its own number is far from the limit: round
+every inside corner that carries load.
+
+### What the red sentences mean
+
+- **"Too weak"** or **"Weaker than you asked for"**: let more stay. "Between 0.9 and 1.7, wanted 2" means that the careful number and the
+  plain one both miss it.
+- **"It moves too far"**: only when you typed a length at **May move** in Shape Criteria. Strong enough, but it bends more than that.
+- **"The new body has not been checked"**: the card says why, and there is no strength number. One reason can be a mesher that got stuck: it
+  is stopped after ten minutes, tried once more another way, and then given up. Try another Detail or a slightly different weight.
+- **"Do not rely on it yet"**: the check and the estimate the shape was worked out by are far apart, often because a rib is nearly cut
+  through. Try a finer Detail.
+- If the part you started from is already too weak, taking material away cannot help. It says that too.
+
+### Other notes on the card
+
+- **"Right at the edge of what Fixed 1 holds ..."**: the study holds a bolt hole perfectly stiff, a real bolt gives a little. The number
+  just at that edge depends on the mesh, so it counts with at most a tenth more than the highest stress beside it, unless two meshes
+  agree about it. Check the bolt and what it presses on separately.
 - **"The highest stress is in a crease between two flat faces of the new skin"**: your part is rounder there than its flat faces, so the
   mean around that place counts, not one point. That is cautious: the real stress is up to a quarter lower.
-- **Amber, "the safety factor is somewhere between ... and ..."**: the number comes from a spot nobody can judge exactly, for example a
-  very sharp crease. Put a fillet there, or let a bit more material stay.
-- **Just enough** is checked two or three times, each time with a finer mesh, and the lowest number counts. So a part that seems to
-  pass may still turn out red.
+- **"This is the best of 5 tries"** (Lightest): no try passed the check, and you get the strongest one. The card says what most likely
+  works: the stiffest part at a certain weight, or a higher safety factor in Shape Criteria. Each try has other small faces, so its
+  number can jump, and a heavier try is not always the stronger one.
 - **Too strong after too weak**: once both are known, the card offers the weight between them.
-- **Red**: it does not. The card then offers a heavier part, for example "Try again with 45 % of the weight": one click.
-- **Red, "the safety factor is between 0.9 and 1.7, wanted 2"**: the careful number and the plain one both miss it. The truth lies between.
-- **Lightest: "This is the best of 5 tries"**: no try passed the check, and you get the strongest one. The card then says what most
-  likely works: the stiffest part at a certain weight, or a higher safety factor in Shape Criteria. Each try has other small faces, so
-  its number can jump, and a heavier try is not always the stronger one.
-- **It moves too far**: only when you typed a length at **May move** in Shape Criteria. The part is strong enough, but bends more
-  than that.
-- If the part you started from is already too weak, taking material away cannot help. It says that too.
-- **Do not rely on it yet**: the check and the estimate the shape was worked out by are far apart. Something is wrong with the
-  body, often a rib that is nearly cut through. Try a finer Detail.
-- **Too little for cubes of ... mm**: the shape is built from small cubes, and the thinnest rib needs two of them side by side.
-  So little material cannot reach the loads. Let more stay, or choose a finer Detail.
-- **The highest stress is at a sharp inside corner**: a corner without a rounding tears first, and no program can say exactly how hard
-  it works. Put a **fillet** on it in the original and solve again: the part gets stronger and the number can be trusted. With less than
-  1.5 times the safety factor you asked for, the card stays amber because of it, also when the highest stress is somewhere else. A green
-  card can still miss such a corner when its own number is far from the limit on a coarse mesh: round every inside corner that carries load.
-- **The new body has not been checked**: the check could not be done, and the card says why. There is no strength number then, so
-  do not use the part. Try another Detail or a slightly different weight.
+- **"Too little for cubes of ... mm"**: the shape is built from small cubes, and the thinnest rib needs two of them side by side. So little
+  material cannot reach the loads. Let more stay, or choose a finer Detail.
 
 A body you create from a result that is not green is called "(too weak)", "(moves too far)", "(poor shape)", "(not as asked)" or "(not checked)" in the browser, so
 nobody mistakes it for a finished part later.

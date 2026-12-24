@@ -448,11 +448,13 @@ class Tries(unittest.TestCase):
     AMBER = {  # what verdict() calls unknown: the answers of the meshes, why the last check gave none, the thinnest rib without two elements
         "ONCE": ([{"safety": 2.1}], "no answer", ""),
         "STILL_ROUGH": ([{"safety": s, "rough": True, "long": True, "cases": [{"safety": s, "rough": True, "long": True}]} for s in (2.8, 2.7, 2.65)], None, ""),
+        "UNSEEN": ([{"safety": 2.6, "cases": [{"safety": 2.6, "least": 3.7}]}] * 4, None, ""),
         "COARSE": ([{"safety": 3.4}], None, "1.2"),
         "RISING": ([{"safety": s} for s in (2.3, 2.2, 2.05)], None, ""),
         "SHARP": ([{"safety": 2.6, "sharp": {"safety": 2.6, "at": (0.0, 0.0, 0.0)}}], None, ""),
         "OWN": ([{"safety": 3.4, "own": {"safety": 2.6, "at": (0.0, 0.0, 0.0)}}], None, ""),
         "CUT": ([{"safety": 3.4, "cut": {"safety": 2.6, "at": (0.0, 0.0, 0.0)}}], None, ""),
+        "UNJUDGED": ([{"safety": 3.4, "unjudged": {"safety": 1.9, "at": (0.0, 0.0, 0.0)}}], None, ""),
         "DOUBT": ([{"safety": 1.74, "surely": 2.48, "open": "a corner"}], None, ""),
     }
 
@@ -626,6 +628,11 @@ class Tries(unittest.TestCase):
         new = core.next_try(self.goal, self.tries((1, 43.2, 1.95), (2, 49.8, 1.7)), 18.9)
         self.assertEqual(new["shape"], 1)
         self.assertLess(new["mass"], 49.0)
+
+    def test_a_number_below_what_was_asked_never_reads_like_it(self):
+        goal = {"goal": "light", "safety": 2.0, "movement": None}
+        self.assertIn("between 1.99 and", core.below(goal, {"safety": 1.9996, "surely": 2.5, "movement": 0.1}))
+        self.assertNotIn("of 2 was found", core.below(goal, {"safety": 1.9996, "movement": 0.1}))
 
     def test_how_long_it_may_take(self):
         light, typed = {"goal": self.goal}, {"goal": {"goal": "stiff", "mass": 0.1, "safety": 2.0}}

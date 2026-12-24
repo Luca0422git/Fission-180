@@ -52,11 +52,32 @@ class Criteria(unittest.TestCase):
 
 
 class Verdict(unittest.TestCase):
+    def test_what_nobody_can_judge_is_never_green(self):
+        fine = {"safety": 9.0, "surely": 9.0, "movement": 0.1, "cases": [], "notes": []}
+        self.assertEqual(score.verdict(fine, 2.0)[0], score.GOOD)
+        place = {"at": [1.0, 2.0, 3.0], "safety": 1.9}
+        state, text = score.verdict(score.together([fine, dict(fine, unjudged=place)], 2.0), 2.0)
+        self.assertEqual((state, score.tone({"state": state, "text": text})), (score.UNKNOWN, "amber"))
+        self.assertIn("at 1, 2, 3 mm", text)
+        weak = dict(fine, surely=1.5, safety=1.5, unjudged=place)
+        self.assertEqual(score.verdict(weak, 2.0)[0], score.WEAK)
+        self.assertEqual(score.tone({"state": score.WEAK, "text": score.verdict(weak, 2.0)[1], "new": weak}), "red")
+        # (twice the highest single point there would still do: no doubt, and no word about it)
+        self.assertEqual(score.verdict(dict(fine, unjudged=dict(place, safety=2.1)), 2.0), score.verdict(fine, 2.0))
+
+    def test_a_miss_never_reads_like_a_pass(self):
+        for value, wanted, text in ((1.996, 2.0, "1.99"), (1.0996, 1.1, "1.09"), (1.9999999, 2.0, "2"), (2.004, 2.0, "2"), (2.355, 2.0, "2.35"), (0.9996, 1.0, "0.999"),
+                                    (1.735, 2.0, "1.73"), (15.0, 2.0, "15"), (1.7, 2.0, "1.7"), (1.996, None, "2")):
+            self.assertEqual(score.shown(value, wanted), text, (value, wanted))
+        found = {"safety": 1.996, "surely": 2.318, "movement": 0.1, "open": "why"}
+        self.assertIn("somewhere between 1.99 and 2.32, wanted 2", score.verdict(found, 2.0)[1])
+        self.assertIn("1.99", score.together([dict(found), dict(found, safety=2.04)], 2.0)["notes"][0])
+
     def test_states(self):
         self.assertEqual(score.verdict({"safety": 2.5, "movement": 1}, 2)[0], "good")
         self.assertIn("Too weak", score.verdict({"safety": 0.8}, 2)[1])
         self.assertIn("Weaker than you asked", score.verdict({"safety": 1.8}, 2)[1])
-        for safety, said in ((1.97, "1.97"), (1.9996, "1.9996")):  # (never "safety factor 2, wanted 2")
+        for safety, said in ((1.97, "1.97"), (1.9996, "1.99")):  # (never "safety factor 2, wanted 2")
             self.assertIn("safety factor %s, wanted 2." % said, score.verdict({"safety": safety}, 2)[1])
         self.assertIn("moves too far", score.verdict({"safety": 3, "movement": 1.0}, 2, 0.5)[1])
         self.assertEqual(score.verdict(None, 2)[0], "unknown")
@@ -169,13 +190,41 @@ class Verdict(unittest.TestCase):
         def answer(least):
             return {"safety": 2.6, "movement": 0.1, "cases": [{"safety": 3.2, "rough": False, "least": least}, {"safety": 2.6, "rough": False, "least": None}]}
 
-        self.assertTrue(score.once_more([answer(2.95)], 2.0))
-        self.assertFalse(score.once_more([answer(3.05)], 2.0))
+        self.assertTrue(score.once_more([answer(3.75)], 2.0))  # (elements too long show 0.54 of the stress at least: 3.8 may be 2.05)
+        self.assertFalse(score.once_more([answer(3.85)], 2.0))
         self.assertFalse(score.once_more([answer(None)], 2.0))
-        # (the second mesh still cannot see one: a third; there is no fourth)
+        # (the second mesh still cannot see one: a third)
         self.assertTrue(score.once_more([answer(2.95), answer(2.95)], 2.0))
         self.assertFalse(score.once_more([answer(2.95), answer(None)], 2.0))
-        self.assertFalse(score.once_more([answer(2.95)] * 3, 2.0))
+        # (nothing but such a crease is left after the last planned one: a fourth for it alone, and then no more)
+        self.assertTrue(score.once_more([answer(2.95)] * 3, 2.0))
+        self.assertFalse(score.once_more([answer(2.95)] * 4, 2.0))
+        self.assertEqual(score.verdict(score.together([answer(2.95)] * 3 + [answer(None)], 2.0), 2.0)[0], score.GOOD)
+        for failed, end in ((None, "to rule it out."), ("no room.", "to rule it out: no room.")):
+            state, text = score.verdict(score.together([answer(2.95)] * 4, 2.0, 0.0, failed), 2.0)
+            self.assertEqual((state, text), (score.UNKNOWN, "The check is settled at safety factor 2.6 (wanted 2), but a small inside corner "
+                                             "elsewhere is still measured too coarsely " + end))
+            self.assertEqual(score.tone({"state": state, "text": text}), "amber")
+        # (what else is not settled is no reason for it: still falling, a mean from long elements, a corner the person drew, too weak on one)
+        falling = [dict(answer(2.95), safety=s, cases=[{"safety": s, "least": 2.95}]) for s in (2.6, 2.3, 2.05)]
+        rough = [dict(answer(2.95), cases=[{"safety": 2.6, "long": True, "rough": True, "least": 2.95}])] * 3
+        own = [dict(answer(2.95), own={"safety": 2.7, "at": (0.0, 0.0, 0.0)}), answer(2.95), answer(2.95)]
+        once = [dict(answer(2.95), safety=1.9), answer(2.95), answer(2.95)]
+        for name, answers in (("falling", falling), ("rough", rough), ("own", own), ("once too weak", once)):
+            with self.subTest(name):
+                self.assertFalse(score.once_more(answers, 2.0))
+                self.assertNotEqual(score.verdict(score.together(answers, 2.0), 2.0)[0], score.GOOD)
+
+    def test_a_crease_beside_the_limit(self):
+        """Free6's, on three meshes: 3.781, 3.810 and 3.799 where 1.9 x 2 decides (2026-12-24)."""
+        def answer(least):
+            return {"safety": 2.6, "movement": 0.1, "cases": [{"safety": 2.6, "rough": False, "least": least}]}
+
+        for least, decides in ((1.88, True), (1.95, False), (2.1, False)):
+            self.assertEqual(score.once_more([answer(2.0 * least)], 2.0), decides, least)
+            self.assertEqual(score.once_more([answer(2.0 * least)] * 3, 2.0), decides, least)
+            self.assertLess(least, score.WATCH)  # (all of them get shorter elements on a next mesh)
+        self.assertEqual(score.verdict(score.together([answer(2.95), answer(None)], 2.0), 2.0)[0], score.GOOD)
 
     def test_between_two_numbers_from_a_coarse_mesh(self):
         """Free5's: 1.80 with its factor, 2.53 by the mean, elements of 2.23 mm; finer, the mean itself fails (2026-12-24)."""
@@ -187,6 +236,10 @@ class Verdict(unittest.TestCase):
         self.assertFalse(score.once_more([answer(False)], 2.0))
         self.assertFalse(score.once_more([answer(True, 1.9)], 2.0))  # (a miss stays a miss)
         self.assertFalse(score.once_more([answer(True), answer(True)], 2.0))
+        # (still too long at the very place whose number it is: a third mesh, no fourth. A bracket's: 1.10, then between 0.88 and 1.11)
+        long = dict(answer(True), cases=[{"safety": 1.8, "rough": True, "long": True, "least": None}])
+        self.assertEqual([score.once_more([answer(True)] + [long] * n, 2.0) for n in (1, 2, 3)], [True, False, False])
+        self.assertEqual(score.verdict(score.together([answer(True), long, long], 2.0), 2.0)[0], score.UNKNOWN)
 
     # (degrees a crease turns, its wider face against the thickness, how many times its mean the true stress was at most), 2026-12-24: elements
     # shorter than 0.3 of the narrower face; against the round one of the same area, single corners against the one through the corner
@@ -244,7 +297,7 @@ class Verdict(unittest.TestCase):
         def said(safety, surely, movement=0.0):
             return score.verdict({"safety": safety, "surely": surely, "open": "a doubt", "movement": 0.1}, 2.0, movement)
 
-        self.assertEqual(said(0.899, 1.735), ("weak", "Weaker than you asked for: the safety factor is between 0.899 and 1.74, wanted 2."))
+        self.assertEqual(said(0.899, 1.735), ("weak", "Weaker than you asked for: the safety factor is between 0.899 and 1.73, wanted 2."))
         self.assertEqual(said(0.4, 0.9)[1], "Too weak: it bends for good or breaks under these loads (safety factor 0.9).")
         self.assertEqual(said(1.5, 1.5), ("weak", "Weaker than you asked for: safety factor 1.5, wanted 2."))
         self.assertEqual(said(1.5, 2.2)[0], "unknown")
@@ -370,6 +423,12 @@ class Verdict(unittest.TestCase):
             "to a quarter too high."])
         self.assertIn("a careful number, 120 MPa. A fillet there helps.", score.at_crease({"safety": 1.7, "cases": [dict(crease, open="an inside corner of 100 degrees")]})[0])
         self.assertEqual(score.at_crease({"safety": 1.7, "cases": [dict(crease, peak=None)]}), [])
+        # a corner that an avoided body cut: that body is rounded, not the skin; and it is said once
+        avoided = {"safety": 1.7, "cases": [dict(crease, open="an inside corner of 90 degrees", cut=True)], "cut": {"safety": 1.8, "at": None}}
+        said = score.at_crease(avoided) + score.at_cut(avoided)
+        self.assertEqual(len(said), 1)
+        self.assertIn("that a body to be kept free, or the edge of the space, cut into the part", said[0])
+        self.assertIn(score.CUT_FILLET, said[0])
         # the same for a limit on the movement
         self.assertTrue(score.once_more([mesh(5, 0.0480), mesh(5, 0.0492)], 2.0, 0.05))
         self.assertFalse(score.once_more([mesh(5, 0.0480), mesh(5, 0.0481)], 2.0, 0.05))
