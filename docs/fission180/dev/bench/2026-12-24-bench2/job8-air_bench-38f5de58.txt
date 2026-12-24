@@ -1,0 +1,77 @@
+ok   Sliding lid, Re 100: largest speed difference on the middle line (part of the lid's speed): 0.003445 (published 0, 0.0034)
+ok   Sliding lid, Re 400: largest speed difference on the middle line (part of the lid's speed): 0.008173 (published 0, 0.0082)
+ok   Sliding lid, Re 1000: largest speed difference on the middle line (part of the lid's speed): 0.01466 (published 0, 0.0147)
+     cavity_lid: 15.2 s
+ok   Warm and cold side, square, Ra 1e+03: Nusselt number: 1.118 (published 1.118, -0.0 %)
+ok   Warm and cold side, square, Ra 1e+04: Nusselt number: 2.244 (published 2.243, +0.1 %)
+ok   Warm and cold side, square, Ra 1e+05: Nusselt number: 4.53 (published 4.519, +0.2 %)
+ok   Warm and cold side, square, Ra 1e+06: Nusselt number: 8.889 (published 8.8, +1.0 %)
+     cavity_warm: 10.3 s
+ok   Warm and cold side, cube, Ra 1e+05: Nusselt number: 4.358 (published 4.337, +0.5 %)
+ok   Warm and cold side, cube, Ra 1e+06: Nusselt number: 8.793 (published 8.641, +1.8 %)
+     cube_warm: 7.1 s
+ok   Two plates, Re 500: friction times Re: 95.26 (published 96, -0.8 %)
+ok   Two plates, walls at one temperature: Nusselt number: 7.545 (published 7.541, +0.1 %)
+ok   Two plates, even heating: Nusselt number: 8.258 (published 8.235, +0.3 %)
+ok   Square duct, Re 500: friction times Re: 56.66 (published 56.91, -0.4 %)
+ok   Square duct, walls at one temperature: Nusselt number: 3.007 (published 2.976, +1.0 %)
+     channel_slow: 4.2 s
+ok   Two plates, Re 10000: friction factor: 0.03457 (published 0.0292, +18.4 %)
+ok   Two plates, Re 10000: Nusselt number: 32.81 (published 30.03, +9.3 %)
+ok   Two plates, Re 30000: friction factor: 0.02499 (published 0.02219, +12.6 %)
+ok   Two plates, Re 30000: Nusselt number: 75.68 (published 70.82, +6.9 %)
+ok   Two plates, Re 100000: friction factor: 0.01905 (published 0.01642, +16.0 %)
+ok   Two plates, Re 100000: Nusselt number: 193.2 (published 180.2, +7.2 %)
+ok   Square duct, Re 10000: friction factor: 0.02673 (published 0.03148, -15.1 %)
+ok   Square duct, Re 10000: Nusselt number: 24.28 (published 30.03, -19.2 %)
+     channel_fast: 4.4 s
+ok   Layered wall with an air film: W through it: 0.09972 (published 0.09972, +0.0 %)
+     wall_only: 0.2 s
+ok   Cube in a room, radiation alone: degrees above it: 94.98 (published 94.98, +0.0 %)
+ok   Two black squares face to face, the heated one: degrees above the room: 64.66 (published 64.73, -0.1 %)
+ok   Two black squares face to face, the other: degrees above the room: 16.67 (published 16.73, -0.4 %)
+ok   Cube of emissivity 0.9 in a closed shell of 0.09: degrees above it: 73.46 (published 72.71, +1.0 %)
+ok   Cube of emissivity 0.2 in a closed shell of 0.2: degrees above it: 117.5 (published 117, +0.4 %)
+ok   Groove 10 mm wide and 25 mm deep in metal of emissivity 0.2: emissivity of its mouth: 0.5635 (published 0.6, -6.1 %)
+ok   Groove 10 mm wide and 25 mm deep in metal of emissivity 1.0: emissivity of its mouth: 0.9825 (published 1, -1.7 %)
+     radiation: 2.6 s
+ok   Upright plate 100 mm, 40 K warmer, Ra 3.1e+06: Nusselt number: 22.43 (published 22.2, +1.0 %)
+     plate_upright: 5.2 s
+ok   Gap of 1 mm between warm plates, 4 cells across: speed of the air (mm/s): 6.932 (published 6.165, +12.4 %)
+ok   Gap of 1 mm between warm plates, 6 cells across: speed of the air (mm/s): 6.504 (published 6.165, +5.5 %)
+ok   Gap of 1 mm between warm plates, 8 cells across: speed of the air (mm/s): 6.354 (published 6.165, +3.1 %)
+ok   Gap of 1 mm between warm plates, 12 cells across: speed of the air (mm/s): 6.247 (published 6.165, +1.3 %)
+     gap_narrow: 1.9 s
+ok   Upright plates 4 mm apart, Ra' 7.9: Nusselt number: 0.293 (published 0.3116, -6.0 %)
+ok   Upright plates 8 mm apart, Ra' 126.1: Nusselt number: 1.854 (published 1.85, +0.2 %)
+ok   Upright plates 16 mm apart, Ra' 2017.4: Nusselt number: 4.154 (published 3.95, +5.2 %)
+     plates_channel: 4.7 s
+ok   Air along a plate, Re 3000: Nusselt number: 33.08 (published 32.42, +2.0 %)
+ok   Air along a plate, Re 30000: Nusselt number: 102 (published 102.5, -0.5 %)
+     plate_blown: 1.9 s
+ok   Step, Re 800: eddy behind the step ends: 5.433 (published 6.1, -10.9 %)
+ok   Step, Re 800: eddy at the top begins: 4.194 (published 4.85, -13.5 %)
+ok   Step, Re 800: eddy at the top ends: 9.796 (published 10.48, -6.5 %)
+     step_back: 8.6 s
+ok   Heated bar in a channel, Re 800: Nusselt number: 18.48 (published 19.12, -3.3 %)
+MISS Heated bar in a channel, Re 3000: Nusselt number: 24.64 (published 40.17, -38.7 %)
+MISS Heated bar in a channel, Re 10000: Nusselt number: 47.82 (published 79.01, -39.5 %) (swings a little)
+     block_in_channel: 46.4 s
+ok   Heat sink with 4 fins, air at 3.7 m/s: K/W: 1.692 (published 1.48, +14.3 %)
+ok   Heat sink with 4 fins: pressure drop in Pa: 9.027 (published 9.3, -2.9 %)
+ok   Heat sink with 7 fins, air at 3.7 m/s: K/W: 1.091 (published 1.04, +4.9 %)
+ok   Heat sink with 7 fins: pressure drop in Pa: 11.11 (published 11.2, -0.8 %)
+ok   The same with 7 fins: K/W against the measurement: 1.091 (published 1.123, -2.9 %)
+     heat_sink_blown: 10.0 s
+ok   Upright heat sink, fins 25 mm, 25 W: degrees above the room: 22.17 (published 20.6, +7.6 %)
+ok   Upright heat sink, fins 25 mm, 25 W: W given to the air: 18.46 (published 18.35, +0.6 %)
+     heat_sink_upright: 36.9 s
+ok   Closed cabinet, 100 W, bare: warmest middle board above the room (K): 84.23 (published 81, +4.0 %) (swings a little)
+ok   Closed cabinet, 100 W, black: warmest middle board above the room (K): 68.62 (published 59, +16.3 %) (swings a little)
+ok   Closed cabinet: a bare one is warmer than a black one by (K): 15.61 (published 22, -29.1 %) (swings a little)
+     closed_cabinet: 258.3 s
+ok   Fan against a grille: m3/h: 8.668 (published 8.668, -0.0 %)
+ok   Fan against a grille: Pa: 11.94 (published 11.94, +0.0 %)
+ok   Slow air through a grille with 2 mm holes: Pa: 0.1086 (published 0.1086, -0.0 %)
+     fan_and_grille: 0.4 s
+57 of 59 within their tolerance, 418 s

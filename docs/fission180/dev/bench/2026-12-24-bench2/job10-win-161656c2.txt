@@ -1,0 +1,5 @@
+== [Fission 180] GUI scenarios
+  generative_workspace: PASS (55 checks)
+  sweep_generative: PASS (164 checks)
+== [Fission 180] reports in /tmp/claude-0/s/664486248329/scratchpad/job10/gui
+== [Fission 180] all passed

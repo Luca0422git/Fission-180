@@ -1,0 +1,1560 @@
+generative ok the real optimizer takes what a try gives it 
+generative ok a simulation list has no generative study 
+generative ok the generative list has it alone 
+generative ok its name 
+generative ok what it keeps 
+generative ok avoiding a kept body takes it out of the kept ones 
+generative ok kept and avoided at once 
+generative ok a starting body is not kept as well 
+generative studies_apart: 0.1 s
+generative ok nothing kept is said 
+generative ok none chosen means none, not every body 
+generative ok no constraint, no load 
+generative ok ready 
+generative ok a load on a body that is not kept 
+generative ok a wall between the kept bodies 
+generative ok an avoided body inside a kept one 
+Recompute......
+Recompute......
+Recompute......
+[Fission 180] Generative Study 1: Body001 no longer kept
+[Fission 180] Generative Study 1: Body no longer kept
+Recompute......
+Recompute......
+Recompute......
+[Fission 180] Generative Study 1: Body001 no longer kept
+Recompute......
+Recompute......
+Recompute......
+[Fission 180] generative pre-check: Null shape
+[Fission 180] generative pre-check: Null shape
+generative ok a starting shape that misses one 
+generative ok a material that is not there 
+generative ok a negative safety factor 
+generative ok no objective 
+generative ok mirrored about the middle 
+generative ok a mirror beside the middle 
+generative ok a mirror outside the space 
+generative checks_before: 8.4 s
+generative ok the box reaches the margin past the kept bodies 
+generative ok above too 
+generative ok the space's volume 
+generative ok a screw's head has its place on the boss 
+generative ok with the holes given up 
+generative ok with a clearance of 2 mm 
+generative ok a kept body stays whole beside its bolt's room 
+generative ok a kept body stays whole beside its bolt's room 
+generative ok nothing kept is given up 
+Recompute......
+Recompute......
+Recompute......
+[Fission 180] Generative Study 1: 1 outcomes to work out
+[Fission 180] Generative Study 1: outcome 1, a search for the objective
+[Fission 180] Generative Study 1: outcome 1, it checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 1, body 1 of shape 1: safety factor 2.2 (estimate -), movement 0.2 mm (estimate -), 77.06 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 65.5 g, another shape
+[Fission 180] Generative Study 1: outcome 1, a search for 65.5 g
+[Fission 180] Generative Study 1: outcome 1, it checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 1, body 2 of shape 2: safety factor 2.2 (estimate -), movement 0.2 mm (estimate -), 86.54 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 65.5 g, another shape
+[Fission 180] Generative Study 1: outcome 1, a search for 65.5 g
+[Fission 180] Generative Study 1: outcome 1, it checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 1, body 3 of shape 3: safety factor 2.2 (estimate -), movement 0.2 mm (estimate -), 77.06 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 73.21 g, the same shape
+[Fission 180] Generative Study 1: outcome 1, it checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 1, body 4 of shape 1: safety factor 2.2 (estimate -), movement 0.2 mm (estimate -), 77.06 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 69.36 g, the same shape
+[Fission 180] Generative Study 1: outcome 1, it checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 1, body 5 of shape 1: safety factor 2.2 (estimate -), movement 0.2 mm (estimate -), 77.06 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 65.5 g, the same shape
+[Fission 180] Generative Study 1: outcome 1, it checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 1, body 6 of shape 1: safety factor 2.2 (estimate -), movement 0.2 mm (estimate -), 77.06 g
+[Fission 180] Generative Study 1: outcome 1, its seargenerative ok the kept cubes 
+generative ok all cubes 
+generative ok no cube where the avoided body is 
+generative the_space: 7.9 s
+generative ok level with the bodies' lower faces 
+generative ok and with their upper ones 
+generative ok which the outcome says 
+generative ok all of the sheet but the holes 
+generative ok the room reaches round a taller body 
+generative ok but the sheet stays as thick as what they share 
+generative ok no sheet that joins them: the pre-check says so 
+generative sheets: 1.2 s
+generative ok a round boss: all of its end face 
+generative ok as steep as the printer needs 
+generative ok straight for cutting 
+generative ok any shape: a slope on every side 
+generative ok where a print goes up from the face: a round that starts flush with it 
+generative ok each build direction has rooms of its own 
+generative ok a hole in a plate: a ring round it 
+generative ok another kept body beside it stays whole 
+generative mouths: 0.1 s
+generative ok no strip of a face in the space, whatever the way of making (margin None) 
+generative ok no strip of a face in the space, whatever the way of making (margin 3.0) 
+generative ok no strip of a face in the space, whatever the way of making (margin 5.0) 
+generative ok no strip of a face in the space, whatever the way of making (margin 9.0) 
+generative ok one that a kept body has itself is not the space's fault 
+generative no_strips: 35.4 s
+generative ok the hole's inside is taken, not the ring's outside 
+generative ok a hold on a ring's outside: refused, with the face and the cure 
+generative ok and Generate does not start 
+ch: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, the form checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: done in 2 s
+Recompute......
+Recompute......
+Recompute......
+Recompute......
+Recompute......
+Recompute......
+Recompute......
+Recompute......
+Recompute......
+Recompute......
+Recompute......
+Recompute......
+generative ok all but a slot of 8 mm kept free: a note 
+generative ok on the hole's inside: nothing to say 
+generative ok both faces are whole 
+generative ok half of one is covered 
+generative ok a part that lost half of a loaded face has no verdict 
+generative ok and says why 
+generative ok and is not recommended 
+generative faces_that_stay: 2.0 s
+generative ok four ways, two materials 
+generative ok a second one meanwhile 
+[Fission 180] Generative Study 1: 1 outcomes to work out
+[Fission 180] Generative Study 1: outcome 1, a search for the objective
+[Fission 180] Generative Study 1: outcome 1, 422.1 g of shape 1 is left out: Only 42 % of the face that Force 1 is on is left in this part, so its strength is not known for what was asked. Next: 367.2 g, another shape
+[Fission 180] Generative Study 1: outcome 1, a search for 367.2 g
+[Fission 180] Generative Study 1: done in 1 s
+Recompute......
+Recompute......
+Recompute......
+[Fission 180] Generative Study 1: 8 outcomes to work out
+[Fission 180] Generative Study 1: outcome 1, a search for the objective
+[Fission 180] Generative Study 1: outcome 1, it checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 1, body 1 of shape 1: safety factor 2.2 (estimate -), movement 0.2 mm (estimate -), 77.06 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 65.5 g, another shape
+[Fission 180] Generative Study 1: outcome 1, a search for 65.5 g
+[Fission 180] Generative Study 1: outcome 1, it checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 1, body 2 of shape 2: safety factor 2.2 (estimate -), movement 0.2 mm (estimate -), 86.54 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 65.5 g, another shape
+[Fission 180] Generative Study 1: outcome 1, a search for 65.5 g
+[Fission 180] Generative Study 1: outcome 1, it checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 1, body 3 of shape 3: safety factor 2.2 (estimate -), movement 0.2 mm (estimate -), 77.06 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 73.21 g, the same shape
+[Fission 180] Generative Study 1: outcome 1, it checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 1, body 4 of shape 1: safety factor 2.2 (estimate -), movement 0.2 mm (estimate -), 77.06 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 69.36 g, the same shape
+[Fission 180] Generative Study 1: outcome 1, it checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 1, body 5 of shape 1: safety factor 2.2 (estimate -), movement 0.2 mm (estimate -), 77.06 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 65.5 g, the same shape
+[Fission 180] Generative Study 1: outcome 1, it checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 1, body 6 of shape 1: safety factor 2.2 (estimate -), movement 0.2 mm (estimate -), 77.06 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, the form checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 2, a search for the objective
+[Fission 180] Generative Study 1: outcome 2, it checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 2, body 1 of shape 1: safety factor 2.2 (estimate -), movement 0.2 mm (estimate -), 29.58 g
+[Fission 180] Generative Study 1: outcome 2, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 2, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 2, next: 25.14 g, another shape
+[Fission 180] Generative Study 1: outcome 2, a search for 25.14 g
+[Fission 180] Generative Study 1: outcome 2, it checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 2, body 2 of shape 2: safety factor 2.2 (estimate -), movement 0.2 mm (estimate -), 26.34 g
+[Fission 180] Generative Study 1: outcome 2, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 2, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 2, next: 22.39 g, another shape
+[Fission 180] Generative Study 1: outcome 2, a search for 22.39 g
+[Fission 180] Generative Study 1: outcome 2, it checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 2, body 3 of shape 3: safety factor 2.2 (estimate -), movement 0.2 mm (estimate -), 29.58 g
+[Fission 180] Generative Study 1: outcome 2, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 2, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 2, next: 25.02 g, the same shape
+[Fission 180] Generative Study 1: outcome 2, it checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 2, body 4 of shape 2: safety factor 2.2 (estimate -), movement 0.2 mm (estimate -), 29.58 g
+[Fission 180] Generative Study 1: outcome 2, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 2, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 2, next: 23.7 g, the same shape
+[Fission 180] Generative Study 1: outcome 2, it checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 2, body 5 of shape 2: safety factor 2.2 (estimate -), movement 0.2 mm (estimate -), 29.58 g
+[Fission 180] Generative Study 1: outcome 2, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 2, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 2, next: 22.39 g, the same shape
+[Fission 180] Generative Study 1: outcome 2, it checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 2, body 6 of shape 2: safety factor 2.2 (estimate -), movement 0.2 mm (estimate -), 29.58 g
+[Fission 180] Generative Study 1: outcome 2, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 2, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 2, the form checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 3, a search for the objective
+[Fission 180] Generative Study 1: outcome 3, it checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 3, body 1 of shape 1: safety factor 2.2 (estimate -), movement 0.2 mm (estimate -), 77.06 g
+[Fission 180] Generative Study 1: outcome 3, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 3, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 3, next: 65.5 g, another shape
+[Fission 180] Generative Study 1: outcome 3, a search for 65.5 g
+[Fission 180] Generative Study 1: outcome 3, it checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 3, body 2 of shape 2: safety factor 2.2 (estimate -), movement 0.2 mm (estimate -), 86.54 g
+[Fission 180] Generative Study 1: outcome 3, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 3, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 3, next: 65.5 g, another shape
+[Fission 180] Generative Study 1: outcome 3, a search for 65.5 g
+[Fission 180] Generative Study 1: outcome 3, it checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 3, body 3 of shape 3: safety factor 2.2 (estimate -), movement 0.2 mm (estimate -), 77.06 g
+[Fission 180] Generative Study 1: outcome 3, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 3, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 3, next: 73.21 g, the same shape
+[Fission 180] Generative Study 1: outcome 3, it checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 3, body 4 of shape 1: safety factor 2.2 (estimate -), movement 0.2 mm (estimate -), 77.06 g
+[Fission 180] Generative Study 1: outcome 3, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 3, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 3, next: 69.36 g, the same shape
+[Fission 180] Generative Study 1: outcome 3, it checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 3, body 5 of shape 1: safety factor 2.2 (estimate -), movement 0.2 mm (estimate -), 77.06 g
+[Fission 180] Generative Study 1: outcome 3, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 3, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 3, next: 65.5 g, the same shape
+[Fission 180] Generative Study 1: outcome 3, it checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 3, body 6 of shape 1: safety factor 2.2 (estimate -), movement 0.2 mm (estimate -), 77.06 g
+[Fission 180] Generative Study 1: outcome 3, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 3, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 3, out of reach or hanging: mesh 9.25 %, solid 9.25 %, the kept bodies' own 0 %
+[Fission 180] Generative Study 1: outcome 3, the form checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 4, a search for the objective
+[Fission 180] Generative Study 1: outcome 4, it checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 4, body 1 of shape 1: safety factor 2.2 (estimate -), movement 0.2 mm (estimate -), 29.58 g
+[Fission 180] Generative Study 1: outcome 4, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 4, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 4, next: 25.14 g, another shape
+[Fission 180] Generative Study 1: outcome 4, a search for 25.14 g
+[Fission 180] Generative Study 1: outcome 4, it checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 4, body 2 of shape 2: safety factor 2.2 (estimate -), movement 0.2 mm (estimate -), 26.34 g
+[Fission 180] Generative Study 1: outcome 4, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 4, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 4, next: 22.39 g, another shape
+[Fission 180] Generative Study 1: outcome 4, a search for 22.39 g
+[Fission 180] Generative Study 1: outcome 4, it checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 4, body 3 of shape 3: safety factor 2.2 (estimate -), movement 0.2 mm (estimate -), 29.58 g
+[Fission 180] Generative Study 1: outcome 4, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 4, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 4, next: 25.02 g, the same shape
+[Fission 180] Generative Study 1: outcome 4, it checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 4, body 4 of shape 2: safety factor 2.2 (estimate -), movement 0.2 mm (estimate -), 29.58 g
+[Fission 180] Generative Study 1: outcome 4, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 4, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 4, next: 23.7 g, the same shape
+[Fission 180] Generative Study 1: outcome 4, it checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 4, body 5 of shape 2: safety factor 2.2 (estimate -), movement 0.2 mm (estimate -), 29.58 g
+[Fission 180] Generative Study 1: outcome 4, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 4, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 4, next: 22.39 g, the same shape
+[Fission 180] Generative Study 1: outcome 4, it checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 4, body 6 of shape 2: safety factor 2.2 (estimate -), movement 0.2 mm (estimate -), 29.58 g
+[Fission 180] Generative Study 1: outcome 4, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 4, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 4, out of reach or hanging: mesh 9.25 %, solid 9.25 %, the kept bodies' own 0 %
+[Fission 180] Generative Study 1: outcome 4, the form checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 5, a search for the objective
+[Fission 180] Generative Study 1: outcome 5, it checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 5, body 1 of shape 1: safety factor 2.2 (estimate -), movement 0.2 mm (estimate -), 77.06 g
+[Fission 180] Generative Study 1: outcome 5, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 5, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 5, next: 65.5 g, another shape
+[Fission 180] Generative Study 1: outcome 5, a search for 65.5 g
+[Fission 180] Generative Study 1: outcome 5, it checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 5, body 2 of shape 2: safety factor 2.2 (estimate -), movement 0.2 mm (estimate -), 86.54 g
+[Fission 180] Generative Study 1: outcome 5, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 5, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 5, next: 65.5 g, another shape
+[Fission 180] Generative Study 1: outcome 5, a search for 65.5 g
+[Fission 180] Generative Study 1: outcome 5, it checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 5, body 3 of shape 3: safety factor 2.2 (estimate -), movement 0.2 mm (estimate -), 77.06 g
+[Fission 180] Generative Study 1: outcome 5, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 5, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 5, next: 73.21 g, the same shape
+[Fission 180] Generative Study 1: outcome 5, it checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 5, body 4 of shape 1: safety factor 2.2 (estimate -), movement 0.2 mm (estimate -), 77.06 g
+[Fission 180] Generative Study 1: outcome 5, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 5, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 5, next: 69.36 g, the same shape
+[Fission 180] Generative Study 1: outcome 5, it checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 5, body 5 of shape 1: safety factor 2.2 (estimate -), movement 0.2 mm (estimate -), 77.06 g
+[Fission 180] Generative Study 1: outcome 5, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 5, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 5, next: 65.5 g, the same shape
+[Fission 180] Generative Study 1: outcome 5, it checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 5, body 6 of shape 1: safety factor 2.2 (estimate -), movement 0.2 mm (estimate -), 77.06 g
+[Fission 180] Generative Study 1: outcome 5, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 5, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 5, out of reach or hanging: mesh 6.03 %, solid 6.03 %, the kept bodies' own 2.49 %
+[Fission 180] Generative Study 1: outcome 5, the form checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 6, a search for the objective
+[Fission 180] Generative Study 1: outcome 6, it checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 6, body 1 of shape 1: safety factor 2.2 (estimate -), movement 0.2 mm (estimate -), 29.58 g
+[Fission 180] Generative Study 1: outcome 6, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 6, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 6, next: 25.14 g, another shape
+[Fission 180] Generative Study 1: outcome 6, a search for 25.14 g
+[Fission 180] Generative Study 1: outcome 6, it checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 6, body 2 of shape 2: safety factor 2.2 (estimate -), movement 0.2 mm (estimate -), 26.34 g
+[Fission 180] Generative Study 1: outcome 6, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 6, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 6, next: 22.39 g, another shape
+[Fission 180] Generative Study 1: outcome 6, a search for 22.39 g
+[Fission 180] Generative Study 1: outcome 6, it checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 6, body 3 of shape 3: safety factor 2.2 (estimate -), movement 0.2 mm (estimate -), 29.58 g
+[Fission 180] Generative Study 1: outcome 6, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 6, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 6, next: 25.02 g, the same shape
+[Fission 180] Generative Study 1: outcome 6, it checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 6, body 4 of shape 2: safety factor 2.2 (estimate -), movement 0.2 mm (estimate -), 29.58 g
+[Fission 180] Generative Study 1: outcome 6, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 6, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 6, next: 23.7 g, the same shape
+[Fission 180] Generative Study 1: outcome 6, it checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 6, body 5 of shape 2: safety factor 2.2 (estimate -), movement 0.2 mm (estimate -), 29.58 g
+[Fission 180] Generative Study 1: outcome 6, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 6, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 6, next: 22.39 g, the same shape
+[Fission 180] Generative Study 1: outcome 6, it checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 6, body 6 of shape 2: safety factor 2.2 (estimate -), movement 0.2 mm (estimate -), 29.58 g
+[Fission 180] Generative Study 1: outcome 6, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 6, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 6, out of reach or hanging: mesh 6.03 %, solid 6.03 %, the kept bodies' own 2.49 %
+[Fission 180] Generative Study 1: outcome 6, the form checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 7, a search for the objective
+[Fission 180] Generative Study 1: outcome 7, it checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 7, body 1 of shape 1: safety factor 2.2 (estimate -), movement 0.2 mm (estimate -), 77.06 g
+[Fission 180] Generative Study 1: outcome 7, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 7, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 7, next: 65.5 g, another shape
+[Fission 180] Generative Study 1: outcome 7, a search for 65.5 g
+[Fission 180] Generative Study 1: outcome 7, it checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 7, body 2 of shape 2: safety factor 2.2 (estimate -), movement 0.2 mm (estimate -), 86.54 g
+[Fission 180] Generative Study 1: outcome 7, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 7, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 7, next: 65.5 g, another shape
+[Fission 180] Generative Study 1: outcome 7, a search for 65.5 g
+[Fission 180] Generative Study 1: outcome 7, it checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 7, body 3 of shape 3: safety factor 2.2 (estimate -), movement 0.2 mm (estimate -), 77.06 g
+[Fission 180] Generative Study 1: outcome 7, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 7, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 7, next: 73.21 g, the same shape
+[Fission 180] Generative Study 1: outcome 7, it checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 7, body 4 of shape 1: safety factor 2.2 (estimate -), movement 0.2 mm (estimate -), 77.06 g
+[Fission 180] Generative Study 1: outcome 7, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 7, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 7, next: 69.36 g, the same shape
+[Fission 180] Generative Study 1: outcome 7, it checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 7, body 5 of shape 1: safety factor 2.2 (estimate -), movement 0.2 mm (estimate -), 77.06 g
+[Fission 180] Generative Study 1: outcome 7, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 7, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 7, next: 65.5 g, the same shape
+[Fission 180] Generative Study 1: outcome 7, it checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 7, body 6 of shape 1: safety factor 2.2 (estimate -), movement 0.2 mm (estimate -), 77.06 g
+[Fission 180] Generative Study 1: outcome 7, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 7, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 7, out of reach or hanging: mesh 4.83 %, solid 4.83 %, the kept bodies' own 10.8 %
+[Fission 180] Generative Study 1: outcome 7, the form checked with finer meshes: generative ok all worked out 
+generative ok outcomes are no undo steps 
+generative ok all meet the limits, the milled ones cannot be made 
+generative ok the safety factor is the check's 
+generative ok none out of date 
+generative ok two materials 
+generative ok its mass 
+generative ok the kept surface is the solid's 
+generative ok the lightest is recommended 
+generative ok the kept bodies are as they were 
+generative ok outcomes are no bodies 
+generative ok what the optimizer said is kept 
+safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 8, a search for the objective
+[Fission 180] Generative Study 1: outcome 8, it checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 8, body 1 of shape 1: safety factor 2.2 (estimate -), movement 0.2 mm (estimate -), 29.58 g
+[Fission 180] Generative Study 1: outcome 8, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 8, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 8, next: 25.14 g, another shape
+[Fission 180] Generative Study 1: outcome 8, a search for 25.14 g
+[Fission 180] Generative Study 1: outcome 8, it checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 8, body 2 of shape 2: safety factor 2.2 (estimate -), movement 0.2 mm (estimate -), 26.34 g
+[Fission 180] Generative Study 1: outcome 8, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 8, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 8, next: 22.39 g, another shape
+[Fission 180] Generative Study 1: outcome 8, a search for 22.39 g
+[Fission 180] Generative Study 1: outcome 8, it checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 8, body 3 of shape 3: safety factor 2.2 (estimate -), movement 0.2 mm (estimate -), 29.58 g
+[Fission 180] Generative Study 1: outcome 8, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 8, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 8, next: 25.02 g, the same shape
+[Fission 180] Generative Study 1: outcome 8, it checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 8, body 4 of shape 2: safety factor 2.2 (estimate -), movement 0.2 mm (estimate -), 29.58 g
+[Fission 180] Generative Study 1: outcome 8, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 8, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 8, next: 23.7 g, the same shape
+[Fission 180] Generative Study 1: outcome 8, it checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 8, body 5 of shape 2: safety factor 2.2 (estimate -), movement 0.2 mm (estimate -), 29.58 g
+[Fission 180] Generative Study 1: outcome 8, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 8, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 8, next: 22.39 g, the same shape
+[Fission 180] Generative Study 1: outcome 8, it checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 8, body 6 of shape 2: safety factor 2.2 (estimate -), movement 0.2 mm (estimate -), 29.58 g
+[Fission 180] Generative Study 1: outcome 8, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 8, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 8, out of reach or hanging: mesh 4.83 %, solid 4.83 %, the kept bodies' own 10.8 %
+[Fission 180] Generative Study 1: outcome 8, the form checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: done, done, done, done, done, done, done, done in 16 s
+[Fission 180] Generative Study 1: 2 outcomes to work out
+[Fission 180] Generative Study 1: outcome 1, a search for the objective
+[Fission 180] Generative Study 1: outcome 1, it checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 1, body 1 of shape 1: safety factor 2.2 (estimate -), movement 0.2 mm (estimate -), 77.06 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 65.5 g, another shape
+[Fission 180] Generative Study 1: outcome 1, a search for 65.5 g
+[Fission 180] Generative Study 1: outcome 1, it checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 1, body 2 of shape 2: safety factor 2.2 (estimate -), movement 0.2 mm (estimate -), 86.54 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 65.5 g, another shape
+[Fission 180] Generative Study 1: outcome 1, a search for 65.5 g
+[Fission 180] Generative Study 1: outcome 1, it checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 1, body 3 of shape 3: safety factor 2.2 (estimate -), movement 0.2 mm (estimate -), 77.06 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 73.21 g, the same shape
+[Fission 180] Generative Study 1: outcome 1, it checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 1, body 4 of shape 1: safety factor 2.2 (estimate -), movement 0.2 mm (estimate -), 77.06 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 69.36 g, the same shape
+[Fission 180] Generative Study 1: outcome 1, it checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 1, body 5 of shape 1: safety factor 2.2 (estimate -), movement 0.2 mm (estimate -), 77.06 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 65.5 g, the same shape
+[Fission 180] Generative Study 1: outcome 1, it checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 1, body 6 of shape 1: safety factor 2.2 (estimate -), movement 0.2 mm (estimate -), 77.06 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, the form checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 2, a search for the objective
+[Fission 180] Generative Study 1: outcome 2, it checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 2, body 1 of shape 1: safety factor 2.2 (estimate -), movement 0.2 mm (estimate -), 29.58 g
+[Fission 180] Generative Study 1: outcome 2, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 2, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 2, next: 25.14 g, another shape
+[Fission 180] Generative Study 1: outcome 2, a search for 25.14 g
+[Fission 180] Generative Study 1: outcome 2, it checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 2, body 2 of shape 2: safety factor 2.2 (estimate -), movement 0.2 mm (estimate -), 26.34 g
+[Fission 180] Generative Study 1: outcome 2, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 2, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 2, next: 22.39 g, another shape
+[Fission 180] Generative Study 1: outcome 2, a search for 22.39 g
+[Fission 180] Generative Study 1: outcome 2, it checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 2, body 3 of shape 3: safety factor 2.2 (estimate -), movement 0.2 mm (estimate -), 29.58 g
+[Fission 180] Generative Study 1: outcome 2, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 2generative ok only the ones chosen 
+generative ok the new outcome takes the old one's place 
+generative ok eight outcomes in the file 
+generative ok read back the same, without SciPy too 
+generative ok nothing in the design needs it 
+generative ok and what it keeps and avoids 
+generative ok the solid too 
+generative ok still no simulation study 
+generative ok a changed kept body makes them out of date 
+generative ok and none is recommended 
+, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 2, next: 25.02 g, the same shape
+[Fission 180] Generative Study 1: outcome 2, it checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 2, body 4 of shape 2: safety factor 2.2 (estimate -), movement 0.2 mm (estimate -), 29.58 g
+[Fission 180] Generative Study 1: outcome 2, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 2, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 2, next: 23.7 g, the same shape
+[Fission 180] Generative Study 1: outcome 2, it checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 2, body 5 of shape 2: safety factor 2.2 (estimate -), movement 0.2 mm (estimate -), 29.58 g
+[Fission 180] Generative Study 1: outcome 2, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 2, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 2, next: 22.39 g, the same shape
+[Fission 180] Generative Study 1: outcome 2, it checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 2, body 6 of shape 2: safety factor 2.2 (estimate -), movement 0.2 mm (estimate -), 29.58 g
+[Fission 180] Generative Study 1: outcome 2, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 2, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 2, the form checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: done, done in 3 s
+Importing project files......
+Postprocessing......
+Recompute......
+Recompute......
+Recompute......
+generative ok changed back: they hold again 
+generative ok a material that is not asked for any more: out of date, the others are not 
+generative ok another force does 
+generative ok a copy asks the same and has no outcome 
+generative ok its settings, constraints and loads 
+generative ok deleted with its outcomes 
+generative outcomes_made: 25.4 s
+generative ok a little too weak: the same shape again, a little thicker 
+generative ok the last one is the outcome 
+generative ok and it holds 
+Recompute......
+Recompute......
+Recompute......
+[Fission 180] Generative Study 1: 1 outcomes to work out
+[Fission 180] Generative Study 1: outcome 1, a search for the objective
+[Fission 180] Generative Study 1: outcome 1, body 1 of shape 1: safety factor 1.96 (estimate -), movement 0.2 mm (estimate -), 145.1 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 150.8 g, the same shape
+[Fission 180] Generative Study 1: outcome 1, it checked with finer meshes: safety factors 2.29, 2.29
+[Fission 180] Generative Study 1: outcome 1, body 2 of shape 1: safety factor 2.29 (estimate -), movement 0.2 mm (estimate -), 150.8 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, the form checked with finer meshes: safety factors 2.29, 2.29
+[Fission 180] Generative Study 1: done in 1 s
+[Fission 180] Generative Study 1: 1 outcomes to work out
+[Fission 180] Generative Study 1: outcome 1, a search for the objective
+[Fission 180] Generative Study 1: outcome 1, body 1 of shape 1: safety factor 0.6 (estimate -), movement 0.2 mm (estimate -), 145.1 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 223.7 g, another shape
+[Fission 180] Generative Study 1: outcome 1, a search for 223.7 g
+[Fission 180] Generative Study 1: outcome 1, body 2 of shape 2: safety factor 3.39 (estimate -), movement 0.2 mm (estimate -), 223.7 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 193.6 g, the same shape
+[Fission 180] Generative Study 1: outcome 1, body 3 of shape 2: safety factor 1.9 (estimate -), movement 0.2 mm (estimate -), 193.6 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 200.7 g, the same shape
+[Fission 180] Generative Study 1: outcome 1, it checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 1, body 4 of shape 2: safety factor 2.2 (estimate -), movement 0.2 mm (estimate -), 200.7 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 170.6 g, another shape
+[Fission 180] Generative Study 1: outcome 1, a search for 170.6 g
+[Fission 180] Generative Study 1: outcome 1, body 5 of shape 3: safety factor 1.15 (estimate -), movement 0.2 mm generative ok much too weak: another shape of a mass 
+generative ok a little above what was asked at the end 
+generative ok much too strong: lighter 
+(estimate -), 170.6 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: done in 2 s
+[Fission 180] Generative Study 1: 1 outcomes to work out
+[Fission 180] Generative Study 1: outcome 1, a search for the objective
+[Fission 180] Generative Study 1: outcome 1, body 1 of shape 1: safety factor 4 (estimate -), movement 0.2 mm (estimate -), 145.1 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 118.9 g, another shape
+[Fission 180] Generative Study 1: outcome 1, a search for 118.9 g
+[Fission 180] Generative Study 1: outcome 1, body 2 of shape 2: safety factor 1.8 (estimate -), movement 0.2 mm (estimate -), 118.9 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 118.9 g, the same shape
+[Fission 180] Generative Study 1: outcome 1, body 3 of shape 1: safety factor 1.8 (estimate -), movement 0.2 mm (estimate -), 118.9 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 124.9 g, the same shape
+[Fission 180] Generative Study 1: outcome 1, it checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 1, body 4 of shape 1: safety factor 2.2 (estimate -), movement 0.2 mm (estimate -), 124.9 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 106.2 g, another shape
+[Fission 180] Generative Study 1: outcome 1, a search for 106.2 g
+[Fission 180] Generative Study 1: outcome 1, body 5 of shape 3: safety factor 1.15 (estimate -), movement 0.2 mm (estimate -), 106.2 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 121.5 g, the same shape
+[Fission 180] Generative Study 1: outcome 1, body 6 of shape 3: safety factor 1.97 (estimate -), movement 0.2 mm (estimate -), 121.5 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: done in 2 s
+[Fission 180] Generative Study 1: 1 outcomes to work out
+[Fission 180] Generative Study 1: outcome 1, a search for the objective
+[Fission 180] Generative Study 1: outcome 1, body 1 of shape 1: safety factor 3.2 (estimate -), movement 0.2 mm (estimate -), 145.1 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 123.3 g, another shape
+[Fission 180] Generative Study 1: outcome 1, a search for 123.3 g
+[Fission 180] Generative Study 1: outcome 1, body 2 of shape 2: safety factor 1.67 (estimate -), movement 0.2 mm (estimate -), 123.3 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 128 g, the same shape
+[Fission 180] Generative Study 1: outcome 1, body 3 of shape 1: safety factor 1.94 (estimate -), movement 0.2 mm (estimate -), 128 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficigenerative ok one that holds is not the end: another search with less 
+generative ok the lightest that holds is kept 
+generative ok near what was asked, or why not 
+generative ok how long it may take is said before the next one 
+generative ok how many were tried is said 
+ency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 132.1 g, the same shape
+[Fission 180] Generative Study 1: outcome 1, it checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 1, body 4 of shape 1: safety factor 2.2 (estimate -), movement 0.2 mm (estimate -), 132.1 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 112.3 g, another shape
+[Fission 180] Generative Study 1: outcome 1, a search for 112.3 g
+[Fission 180] Generative Study 1: outcome 1, body 5 of shape 3: safety factor 1.15 (estimate -), movement 0.2 mm (estimate -), 112.3 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 129.4 g, the same shape
+[Fission 180] Generative Study 1: outcome 1, it checked with finer meshes: safety factors 2.03, 2.03
+[Fission 180] Generative Study 1: outcome 1, body 6 of shape 3: safety factor 2.03 (estimate -), movement 0.2 mm (estimate -), 129.4 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, the form checked with finer meshes: safety factors 2.03, 2.03
+[Fission 180] Generative Study 1: done in 2 s
+[Fission 180] Generative Study 1: 1 outcomes to work out
+[Fission 180] Generative Study 1: outcome 1, a search for the objective
+[Fission 180] Generative Study 1: outcome 1, body 1 of shape 1: safety factor 3.2 (estimate -), movement 0.2 mm (estimate -), 145.1 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 123.3 g, another shape
+[Fission 180] Generative Study 1: outcome 1, a search for 123.3 g
+[Fission 180] Generative Study 1: outcome 1, body 2 of shape 2: safety factor 1.67 (estimate -), movement 0.2 mm (estimate -), 123.3 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 128 g, the same shape
+[Fission 180] Generative Study 1: outcome 1, body 3 of shape 1: safety factor 1.94 (estimate -), movement 0.2 mm (estimate -), 128 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 132.1 g, the same shape
+[Fission 180] Generative Study 1: outcome 1, it checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 1, body 4 of shape 1: safety factor 2.2 (estimate -), movement 0.2 mm (estimate -), 132.1 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 112.3 g, another shape
+[Fission 180] Generative Study 1: outcome 1, a search for 112.3 g
+[Fission 180] Generative Study 1: outcome 1, body 5 of shape 3: safety factor 1.15 (estimate -), movement 0.2 mm (estimate -), 112.3 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 129.4 g, the same shape
+[Fission 180] Generative Study 1: outcome 1, it checked with finer meshegenerative ok what the body's making says is passed on 
+generative ok to the AI too 
+generative ok never strong enough is said 
+generative ok with the numbers 
+generative ok and why it got no stronger 
+generative ok and not recommended 
+generative ok no stronger one possible: the first stays, marked 
+generative ok with the reason 
+s: safety factors 2.03, 2.03
+[Fission 180] Generative Study 1: outcome 1, body 6 of shape 3: safety factor 2.03 (estimate -), movement 0.2 mm (estimate -), 129.4 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, the form checked with finer meshes: safety factors 2.03, 2.03
+[Fission 180] Generative Study 1: done in 2 s
+[Fission 180] Generative Study 1: 1 outcomes to work out
+[Fission 180] Generative Study 1: outcome 1, a search for the objective
+[Fission 180] Generative Study 1: outcome 1, body 1 of shape 1: safety factor 0.0002 (estimate -), movement 0.2 mm (estimate -), 145.1 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 246.6 g, another shape
+[Fission 180] Generative Study 1: outcome 1, a search for 246.6 g
+[Fission 180] Generative Study 1: outcome 1, body 2 of shape 2: safety factor 0.00167 (estimate -), movement 0.2 mm (estimate -), 246.6 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 249.6 g, the same shape
+[Fission 180] Generative Study 1: outcome 1, body 3 of shape 2: safety factor 0.00175 (estimate -), movement 0.2 mm (estimate -), 249.6 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 172 g, the same shape
+[Fission 180] Generative Study 1: outcome 1, body 4 of shape 1: safety factor 0.000395 (estimate -), movement 0.2 mm (estimate -), 172 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 199 g, the same shape
+[Fission 180] Generative Study 1: outcome 1, body 5 of shape 1: safety factor 0.000708 (estimate -), movement 0.2 mm (estimate -), 199 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: done in 2 s
+[Fission 180] Generative Study 1: 1 outcomes to work out
+[Fission 180] Generative Study 1: outcome 1, a search for the objective
+[Fission 180] Generative Study 1: outcome 1, body 1 of shape 1: safety factor 0.6 (estimate -), movement 0.2 mm (estimate -), 145.1 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 223.7 g, another shape
+[Fission 180] Generative Study 1: outcome 1, a search for 223.7 g
+[Fission 180] Generative Study 1: outcome 1, no other try: Even the whole part is too weak.
+[Fission 180] Generative Study 1: done in 1 s
+[Fission 180] Generative Study 1: 1 outcomes to work out
+[Fission 180] Generative Study 1: outcome 1, a search for the objective
+[Fission 180] Generative Study 1: outcome 1, body 1 of shape 1: safety factor 1.96 (estimate -), movement 0.2 mm (estimate -), 145.1 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 150.8 g, the same shape
+[Fission 180] Generative Study 1: outcome 1, it checked with finer meshes: safety factors 2.29, 2.29
+[Fission 180] Generative Study 1: outcome 1, body 2 of shape 1: safety factor 2.29 (estimate -), movement 0.2 mm (estimgenerative ok a shape that gets no thicker: another search at once 
+generative ok and the body that missed its weight is no try 
+generative ok the stiffest without a mass gets heavier until it holds 
+generative ok which is said once, in weights 
+generative ok one that holds stays as stiff as it is 
+generative ok far too weak by the search's own estimate: searched once more with more before any body is made 
+ate -), 150.8 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, the form checked with finer meshes: safety factors 2.29, 2.29
+[Fission 180] Generative Study 1: done in 1 s
+[Fission 180] Generative Study 1: 1 outcomes to work out
+[Fission 180] Generative Study 1: outcome 1, a search for the objective
+[Fission 180] Generative Study 1: outcome 1, body 1 of shape 1: safety factor 1.96 (estimate -), movement 0.2 mm (estimate -), 145.1 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 150.8 g, the same shape
+[Fission 180] Generative Study 1: outcome 1, shape 1: 150.8 g were asked for and nothing new came out (145.1 g was checked)
+[Fission 180] Generative Study 1: outcome 1, next: 150.8 g, another shape
+[Fission 180] Generative Study 1: outcome 1, a search for 150.8 g
+[Fission 180] Generative Study 1: outcome 1, it checked with finer meshes: safety factors 2.29, 2.29
+[Fission 180] Generative Study 1: outcome 1, body 2 of shape 2: safety factor 2.29 (estimate -), movement 0.2 mm (estimate -), 150.8 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, the form checked with finer meshes: safety factors 2.29, 2.29
+[Fission 180] Generative Study 1: done in 1 s
+[Fission 180] Generative Study 1: 1 outcomes to work out
+[Fission 180] Generative Study 1: outcome 2, a search for the objective
+[Fission 180] Generative Study 1: outcome 2, body 1 of shape 1: safety factor 1.2 (estimate -), movement 0.2 mm (estimate -), 145.1 g
+[Fission 180] Generative Study 1: outcome 2, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 2, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 2, next: 172 g, the same shape
+[Fission 180] Generative Study 1: outcome 2, it checked with finer meshes: safety factors 2.37, 2.37
+[Fission 180] Generative Study 1: outcome 2, body 2 of shape 1: safety factor 2.37 (estimate -), movement 0.2 mm (estimate -), 172 g
+[Fission 180] Generative Study 1: outcome 2, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 2, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 2, the form checked with finer meshes: safety factors 2.37, 2.37
+[Fission 180] Generative Study 1: done in 1 s
+[Fission 180] Generative Study 1: 1 outcomes to work out
+[Fission 180] Generative Study 1: outcome 2, a search for the objective
+[Fission 180] Generative Study 1: outcome 2, body 1 of shape 1: safety factor 3 (estimate -), movement 0.2 mm (estimate -), 145.1 g
+[Fission 180] Generative Study 1: outcome 2, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 2, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: done in 1 s
+[Fission 180] Generative Study 1: 1 outcomes to work out
+[Fission 180] Generative Study 1: outcome 2, a search for the objective
+[Fission 180] Generative Study 1: outcome 2, 145.1 g is estimated to give a safety factor of 1 where 2 is asked: searching for 199.5 g
+[Fission 180] Generative Study 1: outcome 2, body 1 of shape 1: safety factor 3 (estimate 1), movement 0.2 mm (estimate -), 199.5 g
+[Fission 180] Generative Study 1: outcome 2, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 2, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: done in 1 s
+[Fission 180] Generative Study 1: 1 outcomes to work out
+[Fission 180] Generative Study 1: outcome 3, a search for the objective
+[Fission 180] Generative Study 1: outcome 3, body 1 of shapegenerative ok a mass that was typed stays 
+generative ok and what may hold is said 
+generative ok a narrow pass is checked again with smaller elements, and so is its form 
+generative ok and the lower number counts 
+generative ok both can be read 
+generative ok too weak on the finer mesh: another try 
+generative ok how much was added is said 
+ 1: safety factor 1.2 (estimate -), movement 0.2 mm (estimate -), 120 g
+[Fission 180] Generative Study 1: outcome 3, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 3, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: done in 1 s
+[Fission 180] Generative Study 1: 1 outcomes to work out
+[Fission 180] Generative Study 1: outcome 1, a search for the objective
+[Fission 180] Generative Study 1: outcome 1, it checked with finer meshes: safety factors 2.4, 2.28
+[Fission 180] Generative Study 1: outcome 1, body 1 of shape 1: safety factor 2.28 (estimate -), movement 0.2 mm (estimate -), 145.1 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, the form checked with finer meshes: safety factors 2.4, 2.28
+[Fission 180] Generative Study 1: done in 1 s
+[Fission 180] Generative Study 1: 1 outcomes to work out
+[Fission 180] Generative Study 1: outcome 1, a search for the objective
+[Fission 180] Generative Study 1: outcome 1, it checked with finer meshes: safety factors 2.1, 1.99
+[Fission 180] Generative Study 1: outcome 1, body 1 of shape 1: safety factor 1.99 (estimate -), movement 0.2 mm (estimate -), 145.1 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 149.9 g, the same shape
+[Fission 180] Generative Study 1: outcome 1, it checked with finer meshes: safety factors 2.39, 2.27
+[Fission 180] Generative Study 1: outcome 1, body 2 of shape 1: safety factor 2.27 (estimate -), movement 0.2 mm (estimate -), 149.9 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, the form checked with finer meshes: safety factors 2.39, 2.27
+[Fission 180] Generative Study 1: done in 1 s
+[Fission 180] Generative Study 1: 1 outcomes to work out
+[Fission 180] Generative Study 1: outcome 1, a search for the objective
+[Fission 180] Generative Study 1: outcome 1, body 1 of shape 1: safety factor 3.2 (estimate -), movement 0.2 mm (estimate -), 145.1 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 128 g, the same shape
+[Fission 180] Generative Study 1: outcome 1, body 2 of shape 1: safety factor 3.2 (estimate -), movement 0.2 mm (estimate -), 128 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 115.2 g, the same shape
+[Fission 180] Generative Study 1: outcome 1, body 3 of shape 1: safety factor 3.2 (estimate -), movement 0.2 mm (estimate -), 115.2 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 97.95 g, the same shape
+[Fission 180] Generative Study 1: outcome 1, body 4 of shape 1: safety factor 3.2 (estimate -), movement 0.2 mm (estimate -), 97.95 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 78.36 g, the same shape
+[Fission 180] Generative Study 1: outcome 1, body 5 of shape 1: safety factor 3.2 (estimate -), movement 0.2 mm (estimate -), 78.36 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, generative ok a strength that does not answer to the weight: down in weight all the same 
+generative ok a kept body decides: every weight is used 
+generative ok and each one is checked on a finer mesh too, the form of the chosen one as well 
+generative ok and it is said 
+met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 64.5 g, the same shape
+[Fission 180] Generative Study 1: outcome 1, body 6 of shape 1: safety factor 3.2 (estimate -), movement 0.2 mm (estimate -), 64.5 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: done in 2 s
+[Fission 180] Generative Study 1: 1 outcomes to work out
+[Fission 180] Generative Study 1: outcome 1, a search for the objective
+[Fission 180] Generative Study 1: outcome 1, it checked with finer meshes: safety factors 2.24, 2.24
+[Fission 180] Generative Study 1: outcome 1, body 1 of shape 1: safety factor 2.24 (estimate -), movement 0.2 mm (estimate -), 145.1 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at -10, -10, 10 (0 mm from the surface of Left)
+[Fission 180] Generative Study 1: outcome 1, next: 123.3 g, another shape
+[Fission 180] Generative Study 1: outcome 1, a search for 123.3 g
+[Fission 180] Generative Study 1: outcome 1, it checked with finer meshes: safety factors 2.24, 2.24
+[Fission 180] Generative Study 1: outcome 1, body 2 of shape 2: safety factor 2.24 (estimate -), movement 0.2 mm (estimate -), 123.3 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at -10, -10, 10 (0 mm from the surface of Left)
+[Fission 180] Generative Study 1: outcome 1, next: 104.8 g, another shape
+[Fission 180] Generative Study 1: outcome 1, a search for 104.8 g
+[Fission 180] Generative Study 1: outcome 1, it checked with finer meshes: safety factors 2.24, 2.24
+[Fission 180] Generative Study 1: outcome 1, body 3 of shape 3: safety factor 2.24 (estimate -), movement 0.2 mm (estimate -), 104.8 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at -10, -10, 10 (0 mm from the surface of Left)
+[Fission 180] Generative Study 1: outcome 1, next: 99.57 g, the same shape
+[Fission 180] Generative Study 1: outcome 1, it checked with finer meshes: safety factors 2.24, 2.24
+[Fission 180] Generative Study 1: outcome 1, body 4 of shape 3: safety factor 2.24 (estimate -), movement 0.2 mm (estimate -), 99.57 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at -10, -10, 10 (0 mm from the surface of Left)
+[Fission 180] Generative Study 1: outcome 1, next: 89.61 g, the same shape
+[Fission 180] Generative Study 1: outcome 1, it checked with finer meshes: safety factors 2.24, 2.24
+[Fission 180] Generative Study 1: outcome 1, body 5 of shape 3: safety factor 2.24 (estimate -), movement 0.2 mm (estimate -), 89.61 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at -10, -10, 10 (0 mm from the surface of Left)
+[Fission 180] Generative Study 1: outcome 1, next: 76.17 g, the same shape
+[Fission 180] Generative Study 1: outcome 1, it checked with finer meshes: safety factors 2.24, 2.24
+[Fission 180] Generative Study 1: outcome 1, body 6 of shape 3: safety factor 2.24 (estimate -), movement 0.2 mm (estimate -), 76.17 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at -10, -10, 10 (0 mm from the surface of Left)
+[Fission 180] Generative Study 1: outcome 1, the form checked with finer meshes: safety factors 2.24, 2.24
+[Fission 180] Generative Study 1: done in 2 s
+[Figenerative ok a shape at its lightest is said 
+generative ok a pass that could still fail: a third mesh, and there it has settled 
+generative ok all three can be read 
+generative ok worse with every finer mesh: no pass 
+ssion 180] Generative Study 1: 1 outcomes to work out
+[Fission 180] Generative Study 1: outcome 1, a search for the objective
+[Fission 180] Generative Study 1: outcome 1, body 1 of shape 1: safety factor 3.2 (estimate -), movement 0.2 mm (estimate -), 145.1 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 128 g, the same shape
+[Fission 180] Generative Study 1: outcome 1, body 2 of shape 1: safety factor 3.2 (estimate -), movement 0.2 mm (estimate -), 134.9 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 121.4 g, the same shape
+[Fission 180] Generative Study 1: outcome 1, shape 1: 121.4 g were asked for and nothing new came out (134.9 g was checked)
+[Fission 180] Generative Study 1: outcome 1, next: 105.1 g, another shape
+[Fission 180] Generative Study 1: outcome 1, a search for 105.1 g
+[Fission 180] Generative Study 1: outcome 1, body 3 of shape 2: safety factor 3.2 (estimate -), movement 0.2 mm (estimate -), 134.9 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 119.1 g, the same shape
+[Fission 180] Generative Study 1: outcome 1, shape 2: 119.1 g were asked for and nothing new came out (134.9 g was checked)
+[Fission 180] Generative Study 1: outcome 1, next: 89.33 g, another shape
+[Fission 180] Generative Study 1: outcome 1, a search for 89.33 g
+[Fission 180] Generative Study 1: outcome 1, body 4 of shape 3: safety factor 3.2 (estimate -), movement 0.2 mm (estimate -), 134.9 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 119.1 g, the same shape
+[Fission 180] Generative Study 1: outcome 1, shape 3: 119.1 g were asked for and nothing new came out (134.9 g was checked)
+[Fission 180] Generative Study 1: done in 2 s
+[Fission 180] Generative Study 1: 1 outcomes to work out
+[Fission 180] Generative Study 1: outcome 1, a search for the objective
+[Fission 180] Generative Study 1: outcome 1, it checked with finer meshes: safety factors 2.4, 2.16, 2.15
+[Fission 180] Generative Study 1: outcome 1, body 1 of shape 1: safety factor 2.15 (estimate -), movement 0.2 mm (estimate -), 145.1 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, the form checked with finer meshes: safety factors 2.4, 2.16, 2.15
+[Fission 180] Generative Study 1: done in 2 s
+[Fission 180] Generative Study 1: 1 outcomes to work out
+[Fission 180] Generative Study 1: outcome 1, a search for the objective
+[Fission 180] Generative Study 1: outcome 1, it checked with finer meshes: safety factors 2.4, 2.16, 2.02
+[Fission 180] Generative Study 1: outcome 1, body 1 of shape 1: safety factor 2.02 (estimate -), movement 0.2 mm (estimate -), 145.1 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: done in 1 s
+[Fission 180] Generative Study 1: 1 outcomes to work out
+[Fission 180] Generative Study 1: outcome 1, a search for the objective
+[Fission 180] Generative Study 1: outcome 1, it checked with finer meshes: safety factors 2.4, 2.16, 2.02
+[Fission 180] Generative Study 1: outcome 1, body 1 of shape 1: safety factor 2.02 (estimate -), movement 0.2 mm (estimate -), 145.1 g
+[Fission 180] Generative Study 1generative ok and a heavier one is tried 
+generative ok no second check, no pass 
+: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 149.8 g, the same shape
+[Fission 180] Generative Study 1: outcome 1, body 2 of shape 1: safety factor 2.73 (estimate -), movement 0.2 mm (estimate -), 149.8 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 146.5 g, the same shape
+[Fission 180] Generative Study 1: outcome 1, it checked with finer meshes: safety factors 2.5, 2.25
+[Fission 180] Generative Study 1: outcome 1, body 3 of shape 1: safety factor 2.25 (estimate -), movement 0.2 mm (estimate -), 146.5 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, the form checked with finer meshes: safety factors 2.5, 2.25
+[Fission 180] Generative Study 1: done in 2 s
+[Fission 180] Generative Study 1: 1 outcomes to work out
+[Fission 180] Generative Study 1: outcome 1, a search for the objective
+[Fission 180] Generative Study 1: outcome 1, it checked with finer meshes: safety factors 2.1, then no answer: no answer
+[Fission 180] Generative Study 1: outcome 1, body 1 of shape 1: safety factor 2.1 (estimate -), movement 0.2 mm (estimate -), 145.1 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: done in 1 s
+[Fission 180] Generative Study 1: 1 outcomes to work out
+[Fission 180] Generative Study 1: outcome 1, a search for the objective
+[Fission 180] Generative Study 1: outcome 1, body 1 of shape 1: safety factor 2.6 (estimate -), movement 0.2 mm (estimate -), 145.1 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met False: 12 cubes cannot be made the way asked for.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 137.2 g, the same shape
+[Fission 180] Generative Study 1: outcome 1, it checked with finer meshes: safety factors 2.08, 2.08
+[Fission 180] Generative Study 1: outcome 1, body 2 of shape 1: safety factor 2.08 (estimate -), movement 0.2 mm (estimate -), 137.2 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met False: 12 cubes cannot be made the way asked for.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 139.1 g, the same shape
+[Fission 180] Generative Study 1: outcome 1, it checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 1, body 3 of shape 1: safety factor 2.2 (estimate -), movement 0.2 mm (estimate -), 139.1 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met False: 12 cubes cannot be made the way asked for.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 156.7 g, another shape
+[Fission 180] Generative Study 1: outcome 1, a search for 156.7 g
+[Fission 180] Generative Study 1: outcome 1, body 4 of shape 2: safety factor 3.54 (estimate -), movement 0.2 mm (estimate -), 156.7 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met False: 12 cubes cannot be made the way asked for.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 133.7 g, the same shape
+[Fission 180] Generative Study 1: outcome 1, body 5 of shape 2: safety factor 1.88 (estimate -), movement 0.2 mm (estimate -), 133.7 g
+[Fission 180] Generative Study 1: outcome 1, its search: efgenerative ok a search that did not keep what was asked is never recommended 
+generative ok the advice says what was missed 
+generative ok and what it was is said 
+generative ok the search's own guess of the strength stops nothing and is not shown 
+ficiency -, too thin -, met False: 12 cubes cannot be made the way asked for.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 139.1 g, the same shape
+[Fission 180] Generative Study 1: outcome 1, it checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 1, body 6 of shape 2: safety factor 2.2 (estimate -), movement 0.2 mm (estimate -), 139.1 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met False: 12 cubes cannot be made the way asked for.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, the form checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: done in 2 s
+[Fission 180] Generative Study 1: 1 outcomes to work out
+[Fission 180] Generative Study 1: outcome 1, a search for the objective
+[Fission 180] Generative Study 1: outcome 1, the estimate on cubes sees no part that is strong enough; it starts with half of the space and the study decides: Even the whole part only reaches a safety factor of about 1.2, not 2.
+[Fission 180] Generative Study 1: outcome 1, a search for 155 g
+[Fission 180] Generative Study 1: outcome 1, body 1 of shape 1: safety factor 2.6 (estimate -), movement 0.2 mm (estimate -), 155 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 131.7 g, another shape
+[Fission 180] Generative Study 1: outcome 1, a search for 131.7 g
+[Fission 180] Generative Study 1: outcome 1, body 2 of shape 2: safety factor 1.36 (estimate -), movement 0.2 mm (estimate -), 131.7 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 146.6 g, the same shape
+[Fission 180] Generative Study 1: outcome 1, it checked with finer meshes: safety factors 2.08, 2.08
+[Fission 180] Generative Study 1: outcome 1, body 3 of shape 1: safety factor 2.08 (estimate -), movement 0.2 mm (estimate -), 146.6 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 124.6 g, another shape
+[Fission 180] Generative Study 1: outcome 1, a search for 124.6 g
+[Fission 180] Generative Study 1: outcome 1, body 4 of shape 3: safety factor 1.09 (estimate -), movement 0.2 mm (estimate -), 124.6 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: done in 1 s
+[Fission 180] Generative Study 1: 1 outcomes to work out
+[Fission 180] Generative Study 1: outcome 1, a search for the objective
+[Fission 180] Generative Study 1: outcome 1, 145.1 g of shape 1 is left out: The body could not be made into a clean solid. Next: 156.7 g, the same shape
+[Fission 180] Generative Study 1: outcome 1, 156.7 g of shape 1 is left out: The body could not be made into a clean solid. Next: 166.8 g, another shape
+[Fission 180] Generative Study 1: outcome 1, a search for 166.8 g
+[Fission 180] Generative Study 1: outcome 1, body 1 of shape 2: safety factor 3.5 (estimate -), movement 0.2 mm (estimate -), 166.8 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 142.9 g, the same shape
+[Fission 180] Generative Study 1: outcome 1, body 2 of shape 2: safety factor 1.88 (estimate -), movement 0.2 mm (estimate -), 142.9 g
+[Fission 180] Generative Study 1: outcome 1generative ok no sound solid: the same shape with thicker ribs, then another shape 
+generative ok a step thicker 
+generative ok and the other one heavier 
+generative ok it is said how many failed 
+generative ok a lighter body that is refused does not end the search: one in between is found 
+generative ok the first refused ones are extra, the others count as tries 
+, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 148.6 g, the same shape
+[Fission 180] Generative Study 1: outcome 1, it checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: outcome 1, body 3 of shape 2: safety factor 2.2 (estimate -), movement 0.2 mm (estimate -), 148.6 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, the form checked with finer meshes: safety factors 2.2, 2.2
+[Fission 180] Generative Study 1: done in 1 s
+[Fission 180] Generative Study 1: 1 outcomes to work out
+[Fission 180] Generative Study 1: outcome 1, a search for the objective
+[Fission 180] Generative Study 1: outcome 1, body 1 of shape 1: safety factor 3.2 (estimate -), movement 0.2 mm (estimate -), 145.1 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 123.3 g, another shape
+[Fission 180] Generative Study 1: outcome 1, a search for 123.3 g
+[Fission 180] Generative Study 1: outcome 1, 123.3 g of shape 2 is left out: The body could not be made into a clean solid. Next: 133.2 g, the same shape
+[Fission 180] Generative Study 1: outcome 1, 133.2 g of shape 2 is left out: The body could not be made into a clean solid. Next: 141.8 g, another shape
+[Fission 180] Generative Study 1: outcome 1, a search for 141.8 g
+[Fission 180] Generative Study 1: outcome 1, body 2 of shape 3: safety factor 2.92 (estimate -), movement 0.2 mm (estimate -), 141.8 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 120.5 g, another shape
+[Fission 180] Generative Study 1: outcome 1, a search for 120.5 g
+[Fission 180] Generative Study 1: outcome 1, 120.5 g of shape 4 is left out: The body could not be made into a clean solid. Next: 130.2 g, the same shape
+[Fission 180] Generative Study 1: outcome 1, 130.2 g of shape 4 is left out: The body could not be made into a clean solid. Next: 138.6 g, another shape
+[Fission 180] Generative Study 1: outcome 1, a search for 138.6 g
+[Fission 180] Generative Study 1: outcome 1, body 3 of shape 5: safety factor 2.67 (estimate -), movement 0.2 mm (estimate -), 138.6 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 131.7 g, the same shape
+[Fission 180] Generative Study 1: outcome 1, 131.7 g of shape 5 is left out: The body could not be made into a clean solid. Next: 104 g, another shape
+[Fission 180] Generative Study 1: outcome 1, a search for 104 g
+[Fission 180] Generative Study 1: outcome 1, 104 g of shape 6 is left out: The body could not be made into a clean solid. Next: none
+[Fission 180] Generative Study 1: outcome 1, no other try: The body could not be made into a clean solid.
+[Fission 180] Generative Study 1: done in 1 s
+[Fission 180] Generative Study 1: 1 outcomes to work out
+[Fission 180] Generative Study 1: outcome 1, a search for the objective
+[Fission 180] Generative Study 1: outcome 1, body 1 of shape 1: safety factor 3.2 (estimate -), movement 0.2 mm (estimate -), 145.1 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 123.3 g, another shape
+[Fission 180] Generative Study 1: outcome 1, a search for 123.3 g
+[Fission 180] Generative Study 1: outcome 1, 123.3 generative ok all others refused: the first one stays 
+generative ok but not for ever 
+[Fission 180] generative design, outcome 1, a later try: RuntimeError: the solver is gone
+generative ok a second try that breaks off takes nothing from the first 
+generative ok and it is said 
+[Fission 180] generative design, outcome 1, a later try: RuntimeError: the solver is gone
+g of shape 2 is left out: The body could not be made into a clean solid. Next: 133.2 g, the same shape
+[Fission 180] Generative Study 1: outcome 1, 133.2 g of shape 2 is left out: The body could not be made into a clean solid. Next: 141.8 g, another shape
+[Fission 180] Generative Study 1: outcome 1, a search for 141.8 g
+[Fission 180] Generative Study 1: outcome 1, 141.8 g of shape 3 is left out: The body could not be made into a clean solid. Next: 106.4 g, another shape
+[Fission 180] Generative Study 1: outcome 1, a search for 106.4 g
+[Fission 180] Generative Study 1: outcome 1, 106.4 g of shape 4 is left out: The body could not be made into a clean solid. Next: 114.9 g, the same shape
+[Fission 180] Generative Study 1: outcome 1, 114.9 g of shape 4 is left out: The body could not be made into a clean solid. Next: 92.53 g, another shape
+[Fission 180] Generative Study 1: outcome 1, a search for 92.53 g
+[Fission 180] Generative Study 1: outcome 1, 92.53 g of shape 5 is left out: The body could not be made into a clean solid. Next: 99.93 g, the same shape
+[Fission 180] Generative Study 1: outcome 1, 99.93 g of shape 5 is left out: The body could not be made into a clean solid. Next: 80.5 g, another shape
+[Fission 180] Generative Study 1: outcome 1, a search for 80.5 g
+[Fission 180] Generative Study 1: outcome 1, 80.5 g of shape 6 is left out: The body could not be made into a clean solid. Next: none
+[Fission 180] Generative Study 1: outcome 1, no other try: The body could not be made into a clean solid.
+[Fission 180] Generative Study 1: done in 1 s
+[Fission 180] Generative Study 1: 1 outcomes to work out
+[Fission 180] Generative Study 1: outcome 1, a search for the objective
+[Fission 180] Generative Study 1: outcome 1, 145.1 g of shape 1 is left out: The body could not be made into a clean solid. Next: 156.7 g, the same shape
+[Fission 180] Generative Study 1: outcome 1, 156.7 g of shape 1 is left out: The body could not be made into a clean solid. Next: 166.8 g, another shape
+[Fission 180] Generative Study 1: outcome 1, a search for 166.8 g
+[Fission 180] Generative Study 1: outcome 1, 166.8 g of shape 2 is left out: The body could not be made into a clean solid. Next: 180.2 g, the same shape
+[Fission 180] Generative Study 1: outcome 1, 180.2 g of shape 2 is left out: The body could not be made into a clean solid. Next: 191.9 g, another shape
+[Fission 180] Generative Study 1: outcome 1, a search for 191.9 g
+[Fission 180] Generative Study 1: outcome 1, 191.9 g of shape 3 is left out: The body could not be made into a clean solid. Next: 207.2 g, the same shape
+[Fission 180] Generative Study 1: outcome 1, 207.2 g of shape 3 is left out: The body could not be made into a clean solid. Next: 220.6 g, another shape
+[Fission 180] Generative Study 1: outcome 1, a search for 220.6 g
+[Fission 180] Generative Study 1: outcome 1, 220.6 g of shape 4 is left out: The body could not be made into a clean solid. Next: 238.3 g, the same shape
+[Fission 180] Generative Study 1: outcome 1, 238.3 g of shape 4 is left out: The body could not be made into a clean solid. Next: none
+[Fission 180] Generative Study 1: failed in 1 s
+[Fission 180] Generative Study 1: 1 outcomes to work out
+[Fission 180] Generative Study 1: outcome 1, a search for the objective
+[Fission 180] Generative Study 1: outcome 1, body 1 of shape 1: safety factor 3.2 (estimate -), movement 0.2 mm (estimate -), 145.1 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 123.3 g, another shape
+[Fission 180] Generative Study 1: outcome 1, a search for 123.3 g
+[Fission 180] Generative Study 1: done in 1 s
+[Fission 180] Generative Study 1: 1 outcomes to work out
+[Fission 180] Generative Study 1: outcome 1, a search for the objective
+[Fission 180] Generative Study 1: outcome 1, body 1 of shape 1: safety factor 2.4 (estimate -), movement 0.2 mm (estimate -), 145.1 g
+[Fission 180] Generative Study 1: outcome 1, igenerative ok nor one of the finer check, which leaves it unchecked 
+[Fission 180] generative design, outcome 1: ZeroDivisionError: division by zero
+generative ok measuring that breaks ends the outcome, not in a circle 
+generative ok a check that failed shows no strength 
+ts search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: done in 1 s
+[Fission 180] Generative Study 1: 1 outcomes to work out
+[Fission 180] Generative Study 1: outcome 1, a search for the objective
+[Fission 180] Generative Study 1: outcome 1, it checked with finer meshes: safety factors 2.4, 2.4
+[Fission 180] Generative Study 1: outcome 1, body 1 of shape 1: safety factor 2.4 (estimate -), movement 0.2 mm (estimate -), 145.1 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 123.3 g, another shape
+[Fission 180] Generative Study 1: outcome 1, a search for 123.3 g
+[Fission 180] Generative Study 1: outcome 1, body 2 of shape 2: safety factor 1.25 (estimate -), movement 0.2 mm (estimate -), 123.3 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 140.9 g, the same shape
+[Fission 180] Generative Study 1: outcome 1, it checked with finer meshes: safety factors 2.14, 2.14
+[Fission 180] Generative Study 1: outcome 1, body 3 of shape 1: safety factor 2.14 (estimate -), movement 0.2 mm (estimate -), 140.9 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 119.8 g, another shape
+[Fission 180] Generative Study 1: outcome 1, a search for 119.8 g
+[Fission 180] Generative Study 1: outcome 1, body 4 of shape 3: safety factor 1.12 (estimate -), movement 0.2 mm (estimate -), 119.8 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: failed in 2 s
+[Fission 180] Generative Study 1: 1 outcomes to work out
+[Fission 180] Generative Study 1: outcome 1, a search for the objective
+[Fission 180] Generative Study 1: outcome 1, 279.8 g of shape 1 is left out: no answer Next: 243.4 g, another shape
+[Fission 180] Generative Study 1: outcome 1, a search for 243.4 g
+[Fission 180] Generative Study 1: done in 1 s
+Recompute......
+Recompute......
+Recompute......
+[Fission 180] Generative Study 1: 1 outcomes to work out
+[Fission 180] Generative Study 1: outcome 1, a search for the objective
+[Fission 180] Generative Study 1: outcome 1, body 1 of shape 1: safety factor 3 (estimate 1719), movement 0.2 mm (estimate 0.00008478), 86.54 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency 12.9, too thin 0.237, met False: This shape is poor: under its own weight it gives far more than 30 % of the material has to. To do better, let more material stay, or use smaller cubes.: 24 % of the shape is thinner than the 7.97 mm its ribs should have: let more material stay, or use cubes smaller thgenerative corrected: 78.7 s
+generative ok a part under its own weight alone 
+generative ok strong enough, but a poor shape 
+generative ok with the reason 
+generative ok and not recommended 
+generative poor_ones: 20.6 s
+generative ok two of three cancelled 
+generative ok one outcome 
+an 3.99 mm.: One area to keep carries no load; a rib joins it with the rest.: The ribs are only about two cubes (8 mm) thick: thicker ones would make a much softer part of so little material. Cubes of 2.7 mm show them better.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: done in 19 s
+Recompute......
+Recompute......
+Recompute......
+[Fission 180] Generative Study 1: 3 outcomes to work out
+[Fission 180] Generative Study 1: outcome 1, a search for the objective
+[Fission 180] Generative Study 1: outcome 3, a search for the objective
+[Fission 180] Generative Study 1: outcome 3, body 1 of shape 1: safety factor 3 (estimate -), movement 0.2 mm (estimate -), 86.54 g
+[Fission 180] Generative Study 1: outcome 3, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 3, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 3, next: 73.56 g, another shape
+[Fission 180] Generative Study 1: outcome 3, a search for 73.56 g
+[Fission 180] Generative Study 1: outcome 3, body 2 of shape 2: safety factor 3 (estimate -), movement 0.2 mm (estimate -), 77.06 g
+[Fission 180] Generative Study 1: outcome 3, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 3, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 3, next: 65.5 g, another shape
+[Fission 180] Generative Study 1: outcome 3, a search for 65.5 g
+[Fission 180] Generative Study 1: outcome 3, body 3 of shape 3: safety factor 3 (estimate -), movement 0.2 mm (estimate -), 86.54 g
+[Fission 180] Generative Study 1: outcome 3, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 3, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 3, next: 73.21 g, the same shape
+[Fission 180] Generative Study 1: outcome 3, body 4 of shape 2: safety factor 3 (estimate -), movement 0.2 mm (estimate -), 86.54 g
+[Fission 180] Generative Study 1: outcome 3, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 3, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 3, next: 69.36 g, the same shape
+[Fission 180] Generative Study 1: outcome 3, body 5 of shape 2: safety factor 3 (estimate -), movement 0.2 mm (estimate -), 86.54 g
+[Fission 180] Generative Study 1: outcome 3, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 3, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 3, next: 65.5 g, the same shape
+[Fission 180] Generative Study 1: outcome 3, body 6 of shape 2: safety factor 3 (estimate -), movement 0.2 mm (estimate -), 86.54 g
+[Fission 180] Generative Study 1: outcome 3, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 3, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 3, out of reach or hanging: mesh 4.83 %, solid 4.83 %, the kept bodies' own 10.8 %
+[Fission 180] Generative Study 1: cancelled, cancelled, done in 5 s
+[Fission 180] Generative Study 1: 3 outcomes togenerative ok cancelled at once: the old outcome stays 
+generative ok it waits while a command is open 
+generative ok and is kept after the command was cancelled 
+generative ok a closed design ends it 
+ work out
+[Fission 180] Generative Study 1: cancelled, cancelled, cancelled in 2 s
+[Fission 180] Generative Study 1: 1 outcomes to work out
+[Fission 180] Generative Study 1: outcome 4, a search for the objective
+[Fission 180] Generative Study 1: outcome 4, body 1 of shape 1: safety factor 3 (estimate -), movement 0.2 mm (estimate -), 77.06 g
+[Fission 180] Generative Study 1: outcome 4, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 4, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 4, next: 65.5 g, another shape
+[Fission 180] Generative Study 1: outcome 4, a search for 65.5 g
+[Fission 180] Generative Study 1: outcome 4, body 2 of shape 2: safety factor 3 (estimate -), movement 0.2 mm (estimate -), 86.54 g
+[Fission 180] Generative Study 1: outcome 4, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 4, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 4, next: 65.5 g, another shape
+[Fission 180] Generative Study 1: outcome 4, a search for 65.5 g
+[Fission 180] Generative Study 1: outcome 4, body 3 of shape 3: safety factor 3 (estimate -), movement 0.2 mm (estimate -), 77.06 g
+[Fission 180] Generative Study 1: outcome 4, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 4, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 4, next: 73.21 g, the same shape
+[Fission 180] Generative Study 1: outcome 4, body 4 of shape 1: safety factor 3 (estimate -), movement 0.2 mm (estimate -), 77.06 g
+[Fission 180] Generative Study 1: outcome 4, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 4, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 4, next: 69.36 g, the same shape
+[Fission 180] Generative Study 1: outcome 4, body 5 of shape 1: safety factor 3 (estimate -), movement 0.2 mm (estimate -), 77.06 g
+[Fission 180] Generative Study 1: outcome 4, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 4, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 4, next: 65.5 g, the same shape
+[Fission 180] Generative Study 1: outcome 4, body 6 of shape 1: safety factor 3 (estimate -), movement 0.2 mm (estimate -), 77.06 g
+[Fission 180] Generative Study 1: outcome 4, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 4, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: done in 2 s
+[Fission 180] Generative Study 1: 3 outcomes to work out
+[Fission 180] Generative Study 1: outcome 4, a search for the objective
+Recompute......
+Recompute......
+Recompute......
+[Fission 180] Generative Study 1: 1 outcomes to work out
+[Fission 180] Generative Study 1: outcome 1, a search for the objective
+Recompute......
+  ElementDimension: 3
+  /tmp/fission180_sim_z8ux5tqf/SimModel_Geometry.brep
+  /tmp/fission180_sim_z8ux5tqf/SimModel_Mesh.unv
+  /tmp/fission180_sim_z8ux5tqf/shape2mesh.geo
+[Fission 180] simulation Study 1 - Static Stress solved: 8346 nodes, max von Mises 752.2 MPa, max displacement 2.89 mm
+[Fission 180] shape check: Load Case 1: safety factor 0.1263, 752.2 MPa at 27.5, -5, 2, away from held edges; elements 3.77 mm there, evenness 0.19
+[Fission 180] shape check done: Done
+[Fission 180] Generative Study 1: outcome 1, body 1 of shape 1: safety factor 0.126 (estimate -), movement 2.89 mm (estimate -), 26.34 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 752.2 MPa, is at 27.5, -5, 2 (18 mm from the surface of Left)
+[Fission 180] Generative Study 1: outcome 1, next: 44.77 g, another shape
+[Fission 180] Generative Study 1: outcome 1, a search for 44.77 g
+Recompute......
+  ElementDimension: 3
+  /tmp/fission180_sim_ncy2c11a/SimModel_Geometry.brep
+  /tmp/fission180_sim_ncy2c11a/SimModel_Mesh.unv
+  /tmp/fission180_sim_ncy2c11a/shape2mesh.geo
+[Fission 180] simulation Study 1 - Static Stress solved: 8648 nodes, max von Mises 452.9 MPa, max displacement 1.887 mm
+[Fission 180] shape check: Load Case 1: safety factor 0.2097, 452.9 MPa at 27.5, -5, 8, away from held edges; elements 3.81 mm there, evenness 0.2
+[Fission 180] shape check done: Done
+[Fission 180] Generative Study 1: outcome 1, body 2 of shape 2: safety factor 0.21 (estimate -), movement 1.887 mm (estimate -), 29.58 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 452.9 MPa, is at 27.5, -5, 8 (18 mm from the surface of Left)
+[Fission 180] Generative Study 1: outcome 1, next: 44.77 g, another shape
+[Fission 180] Generative Study 1: outcome 1, a search for 44.77 g
+Recompute......
+  ElementDimension: 3
+  /tmp/fission180_sim_uqyefgq4/SimModel_Geometry.brep
+  /tmp/fission180_sim_uqyefgq4/SimModel_Mesh.unv
+  /tmp/fission180_sim_uqyefgq4/shape2mesh.geo
+[Fission 180] simulation Study 1 - Static Stress solved: 8346 nodes, max von Mises 752.2 MPa, max displacement 2.89 mm
+[Fission 180] shape check: Load Case 1: safety factor 0.1263, 752.2 MPa at 27.5, -5, 2, away from held edges; elements 3.77 mm there, evenness 0.19
+[Fission 180] shape check done: Done
+[Fission 180] Generative Study 1: outcome 1, body 3 of shape 3: safety factor 0.126 (estimate -), movement 2.89 mm (estimate -), 26.34 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 752.2 MPa, is at 27.5, -5, 2 (18 mm from the surface of Left)
+[Fission 180] Generative Study 1: outcome 1, next: 28.57 g, the same shape
+Recompute......
+  ElementDimension: 3
+  /tmp/fission180_sim_f7osbj6z/SimModel_Geometry.brep
+  /tmp/fission180_sim_f7osbj6z/SimModel_Mesh.unv
+  /tmp/fission180_sim_f7osbj6z/shape2mesh.geo
+[Fission 180] simulation Study 1 - Static Stress solved: 8346 nodes, max von Mises 752.2 MPa, max displacement 2.89 mm
+[Fission 180] shape check: Load Case 1: safety factor 0.1263, 752.2 MPa at 27.5, -5, 2, away from held edges; elements 3.77 mm there, evenness 0.19
+[Fission 180] shape check done: Done
+[Fission 180] Generative Study 1: outcome 1, body 4 of shape 1: safety factor 0.126 (estimate -), movement 2.89 mm (estimate -), 26.34 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 752.2 MPgenerative cancelled: 18.4 s
+generative ok a real study checked it 
+generative real 0.20974820050232407 1.8866743751235109 0.029577663947298417 [-0.0, -0.0, -500.0]
+generative ok the load and the support are on the cubes 
+generative ok no scratch design is left 
+generative the_real_study: 22.2 s
+generative ok a setting undone 
+generative ok and redone 
+generative ok the study undone 
+generative ok and back 
+a, is at 27.5, -5, 2 (18 mm from the surface of Left)
+[Fission 180] Generative Study 1: outcome 1, next: 30.81 g, the same shape
+Recompute......
+  ElementDimension: 3
+  /tmp/fission180_sim_4g1_1taq/SimModel_Geometry.brep
+  /tmp/fission180_sim_4g1_1taq/SimModel_Mesh.unv
+  /tmp/fission180_sim_4g1_1taq/shape2mesh.geo
+[Fission 180] simulation Study 1 - Static Stress solved: 8346 nodes, max von Mises 752.2 MPa, max displacement 2.89 mm
+[Fission 180] shape check: Load Case 1: safety factor 0.1263, 752.2 MPa at 27.5, -5, 2, away from held edges; elements 3.77 mm there, evenness 0.19
+[Fission 180] shape check done: Done
+[Fission 180] Generative Study 1: outcome 1, body 5 of shape 1: safety factor 0.126 (estimate -), movement 2.89 mm (estimate -), 26.34 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 752.2 MPa, is at 27.5, -5, 2 (18 mm from the surface of Left)
+[Fission 180] Generative Study 1: outcome 1, next: 44.77 g, another shape
+[Fission 180] Generative Study 1: outcome 1, a search for 44.77 g
+Recompute......
+  ElementDimension: 3
+  /tmp/fission180_sim_qjger26w/SimModel_Geometry.brep
+  /tmp/fission180_sim_qjger26w/SimModel_Mesh.unv
+  /tmp/fission180_sim_qjger26w/shape2mesh.geo
+[Fission 180] simulation Study 1 - Static Stress solved: 8648 nodes, max von Mises 452.9 MPa, max displacement 1.887 mm
+[Fission 180] shape check: Load Case 1: safety factor 0.2097, 452.9 MPa at 27.5, -5, 8, away from held edges; elements 3.81 mm there, evenness 0.2
+[Fission 180] shape check done: Done
+[Fission 180] Generative Study 1: outcome 1, body 6 of shape 4: safety factor 0.21 (estimate -), movement 1.887 mm (estimate -), 29.58 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 452.9 MPa, is at 27.5, -5, 8 (18 mm from the surface of Left)
+[Fission 180] Generative Study 1: done in 21 s
+Recompute......
+Recompute......
+Recompute......
+Recompute......
+Recompute......
+Recompute......
+generative undone: 0.0 s
+generative ok a part that holds can become a form 
+generative ok it was checked by itself 
+generative ok one undo step 
+generative ok the form: one sound solid 
+generative ok the form: the kept bodies are whole in it 
+generative ok the form: what stays free is free 
+generative ok pulled wider: one sound solid 
+generative ok pulled wider: the kept bodies are whole in it 
+generative ok pulled wider: what stays free is free 
+generative ok and pulled it is another part 
+[Fission 180] Generative Study 1: 1 outcomes to work out
+[Fission 180] Generative Study 1: outcome 1, a search for the objective
+[Fission 180] Generative Study 1: outcome 1, body 1 of shape 1: safety factor 3 (estimate -), movement 0.2 mm (estimate -), 77.06 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 65.5 g, another shape
+[Fission 180] Generative Study 1: outcome 1, a search for 65.5 g
+[Fission 180] Generative Study 1: outcome 1, body 2 of shape 2: safety factor 3 (estimate -), movement 0.2 mm (estimate -), 86.54 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 65.5 g, another shape
+[Fission 180] Generative Study 1: outcome 1, a search for 65.5 g
+[Fission 180] Generative Study 1: outcome 1, body 3 of shape 3: safety factor 3 (estimate -), movement 0.2 mm (estimate -), 77.06 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 73.21 g, the same shape
+[Fission 180] Generative Study 1: outcome 1, body 4 of shape 1: safety factor 3 (estimate -), movement 0.2 mm (estimate -), 77.06 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 69.36 g, the same shape
+[Fission 180] Generative Study 1: outcome 1, body 5 of shape 1: safety factor 3 (estimate -), movement 0.2 mm (estimate -), 77.06 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 65.5 g, the same shape
+[Fission 180] Generative Study 1: outcome 1, body 6 of shape 1: safety factor 3 (estimate -), movement 0.2 mm (estimate -), 77.06 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: done in 1 s
+Recompute......
+[Fission 180] Design from Outcome 1 made from Outcome 1
+Recompute......
+Importing project files......
+generative ok saved and opened again 
+generative ok and recomputed 
+generative ok the outcome can still become a form 
+Postprocessing......
+Recompute......
+Recompute......
+Recompute......
+Recompute......
+[Fission 180] Generative Study 1: 1 outcomes to work out
+[Fission 180] Generative Study 1: outcome 1, a search for the objective
+[Fission 180] Generative Study 1: outcome 1, body 1 of shape 1: safety factor 3 (estimate -), movement 0.2 mm (estimate -), 86.54 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 73.56 g, another shape
+[Fission 180] Generative Study 1: outcome 1, a search for 73.56 g
+[Fission 180] Generative Study 1: outcome 1, body 2 of shape 2: safety factor 3 (estimate -), movement 0.2 mm (estimate -), 77.06 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 65.5 g, another shape
+[Fission 180] Generative Study 1: outcome 1, a search for 65.5 g
+[Fission 180] Generative Study 1: outcome 1, body 3 of shape 3: safety factor 3 (estimate -), movement 0.2 mm (estimate -), 86.54 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 73.21 g, the same shape
+[Fission 180] Generative Study 1: outcome 1, body 4 of shape 2: safety factor 3 (estimate -), movement 0.2 mm (estimate -), 86.54 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 69.36 g, the same shape
+[Fission 180] Generative Study 1: outcome 1, body 5 of shape 2: safety factor 3 (estimate -), movement 0.2 mm (estimate -), 86.54 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fgenerative ok no form was laid: refused in words, nothing is left behind 
+generative ok the solid is there all the same 
+generative a_form: 8.1 s
+generative ok the faces have other numbers now 
+generative ok the room stays in front of the loaded face 
+generative ok and nothing is missing 
+ission 180] Generative Study 1: outcome 1, next: 65.5 g, the same shape
+[Fission 180] Generative Study 1: outcome 1, body 6 of shape 2: safety factor 3 (estimate -), movement 0.2 mm (estimate -), 86.54 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, no form: This body could not be made into a form.
+[Fission 180] Generative Study 1: done in 1 s
+Recompute......
+[Fission 180] Design from Outcome 1 made from Outcome 1
+Recompute......
+Recompute......
+Recompute......
+Recompute......
+[Fission 180] simulation: found again what Force 1 is on
+[Fission 180] Generative Study 1: 1 outcomes to work out
+[Fission 180] Generative Study 1: outcome 1, a search for the objective
+[Fission 180] Generative Study 1: outcome 1, body 1 of shape 1: safety factor 3 (estimate -), movement 0.2 mm (estimate -), 76.35 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 64.9 g, another shape
+[Fission 180] Generative Study 1: outcome 1, a search for 64.9 g
+[Fission 180] Generative Study 1: outcome 1, body 2 of shape 2: safety factor 3 (estimate -), movement 0.2 mm (estimate -), 85.83 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 64.9 g, another shape
+[Fission 180] Generative Study 1: outcome 1, a search for 64.9 g
+[Fission 180] Generative Study 1: outcome 1, body 3 of shape 3: safety factor 3 (estimate -), movement 0.2 mm (estimate -), 76.35 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 72.53 generative ok its outcome is up to date after the faces were found again 
+<PropertyLinks> PropertyLinks.cpp(516): Renumbered#SimItem001.References missing element reference Renumbered#Body001 ;Face7;:H3ae,F.Face7
+generative ok a face that is gone is said 
+generative ok and stops Generate 
+generative renumbered: 7.8 s
+generative ok a ring of holes turned by 20 degrees makes the outcomes out of date 
+generative ok turned back they hold again 
+g, the same shape
+[Fission 180] Generative Study 1: outcome 1, body 4 of shape 1: safety factor 3 (estimate -), movement 0.2 mm (estimate -), 76.35 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 68.72 g, the same shape
+[Fission 180] Generative Study 1: outcome 1, body 5 of shape 1: safety factor 3 (estimate -), movement 0.2 mm (estimate -), 76.35 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 64.9 g, the same shape
+[Fission 180] Generative Study 1: outcome 1, body 6 of shape 1: safety factor 3 (estimate -), movement 0.2 mm (estimate -), 76.35 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: done in 2 s
+Recompute......
+Recompute......
+Recompute......
+Recompute......
+Recompute......
+Recompute......
+Recompute......
+Recompute......
+Recgenerative turned: 0.1 s
+generative ok milled from ['+z', '-z']: the room over a bolt 
+generative ok and the space is sound 
+generative ok milled from ['+z']: the room over a bolt 
+generative ok and the space is sound 
+generative ok milled from ['+y', '-y']: the room over a bolt 
+generative ok and the space is sound 
+generative ok under the other end material may stand: no cutter comes from there 
+generative bolts_get_in: 1.7 s
+generative ok a lid over both ends of the hole: said 
+generative ok a lid over one end: the bolt goes in from the other 
+generative shut_in: 2.7 s
+[Fission 180] flat strip, free: a cube 2.18 mm
+generative ok free: a cube under a held flat face stays free 
+generative ok free: a cube over a held flat face stays free 
+generative ok free: a cube beside a held flat face stays free 
+[Fission 180] flat strip, print: a cube 2.18 mm
+generative ok print: a cube under a held flat face stays free 
+generative ok print: a cube over a held flat face stays free 
+generative ok print: a cube beside a held flat face stays free 
+ompute......
+Recompute......
+Recompute......
+Recompute......
+Recompute......
+[Fission 180] Generative Study 1: 1 outcomes to work out
+[Fission 180] Generative Study 1: outcome 1, a search for the objective
+[Fission 180] Generative Study 1: outcome 1, it checked with finer meshes: safety factors 2.1, 2.1
+[Fission 180] Generative Study 1: outcome 1, body 1 of shape 1: safety factor 2.1 (estimate -), movement 0.2 mm (estimate -), 33.9 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, the form checked with finer meshes: safety factors 2.1, 2.1
+[Fission 180] Generative Study 1: done in 1 s
+[Fission 180] Generative Study 1: 1 outcomes to work out
+[Fission 180] Generative Study 1: outcome 1, a search for the objective
+[Fission 180] Generative Study 1: outcome 1, it checked with finer meshes: safety factors 2.1, 2.1
+[Fission 180] Generative Study 1: outcome 1, body 1 of shape 1: safety factor 2.1 (estimate -), movement 0.2 mm (estimate -), 28.5 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, the form checked with finer meshes: safety factors 2.1, 2.1
+[Fission 180] Generative Study 1: done in 1 s
+Recompute......
+Recompute......
+Recompute......
+Recompute......
+generative flat_strip: 1.5 s
+generative ok a thin avoided wall blocks its cubes 
+generative ok and it is said 
+generative ok a thin kept wall too 
+generative ok and it is said 
+generative ok the yield strength at first 
+generative ok the ultimate one when the study says so 
+generative ok and outcomes from before are out of date 
+generative ok the lower one of what breaks first 
+generative ok a setting that does nothing makes nothing out of date 
+generative ok more than the check can show 
+Recompute......
+Recompute......
+Recompute......
+[Fission 180] Generative Study 1: 1 outcomes to work out
+Recompute......
+[Fission 180] Generative Study 1: 1 outcomes to work out
+Recompute......
+Recompute......
+Recompute......
+[Fission 180] Generative Study 1: 1 outcomes to work out
+[Fission 180] Generative Study 1: outcome 1, a search for the objective
+[Fission 180] Generative Study 1: outcome 1, it checked with finer meshes: safety factors 2.1, 2.1
+[Fission 180] Generative Study 1: outcome 1, body 1 of shape 1: safety factor 2.1 (estimate -), movement 0.2 mm (estimate -), 86.54 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 73.56 g, another shape
+[Fission 180] Generative Study 1: outcome 1, a search for 73.56 g
+[Fission 180] Generative Study 1: outcome 1, it checked with finer meshes: safety factors 2.1, 2.1
+[Fission 180] Generative Study 1: outcome 1, body 2 of shape 2: safety factor 2.1 (estimate -), movement 0.2 mm (estimate -), 77.06 g
+[Fission 180] Generatgenerative thin_ones: 1.2 s
+generative ok a study of the whole design keeps its bodies 
+generative ok undone with the body 
+generative others_stay: 2.6 s
+generative ok a refused body is known as one 
+generative refusal: 0.3 s
+generative done 221
+ive Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 65.5 g, another shape
+[Fission 180] Generative Study 1: outcome 1, a search for 65.5 g
+[Fission 180] Generative Study 1: outcome 1, it checked with finer meshes: safety factors 2.1, 2.1
+[Fission 180] Generative Study 1: outcome 1, body 3 of shape 3: safety factor 2.1 (estimate -), movement 0.2 mm (estimate -), 86.54 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 73.21 g, the same shape
+[Fission 180] Generative Study 1: outcome 1, it checked with finer meshes: safety factors 2.1, 2.1
+[Fission 180] Generative Study 1: outcome 1, body 4 of shape 2: safety factor 2.1 (estimate -), movement 0.2 mm (estimate -), 86.54 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 69.36 g, the same shape
+[Fission 180] Generative Study 1: outcome 1, it checked with finer meshes: safety factors 2.1, 2.1
+[Fission 180] Generative Study 1: outcome 1, body 5 of shape 2: safety factor 2.1 (estimate -), movement 0.2 mm (estimate -), 86.54 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, next: 65.5 g, the same shape
+[Fission 180] Generative Study 1: outcome 1, it checked with finer meshes: safety factors 2.1, 2.1
+[Fission 180] Generative Study 1: outcome 1, body 6 of shape 2: safety factor 2.1 (estimate -), movement 0.2 mm (estimate -), 86.54 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency -, too thin -, met True: A note.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 100 MPa, is at 
+[Fission 180] Generative Study 1: outcome 1, the form checked with finer meshes: safety factors 2.1, 2.1
+[Fission 180] Generative Study 1: done in 2 s
+Recompute......
+[Fission 180] Design from Outcome 1 made from Outcome 1
+[Fission 180] making the body: exit 0: , kept, smooth, known, None, tell, rule)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/claude-0/s/664486248329/scratchpad/tryB/src/Mod/Fission180/fission180/voxel_body_core.py", line 100, in __init__
+    raise VoxelError("Nothing is left of the body: no cube is at least half full.")
+fission180.voxel_core.VoxelError: Nothing is left of the body: no cube is at least half full.
+FreeCAD 1.1.4, Libs: 1.1.4R20260928 (Git shallow)
+(C) 2001-2026 FreeCAD contributors
+FreeCAD is free and open-source software licensed under the terms of LGPL2+ license.

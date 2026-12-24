@@ -1,0 +1,5 @@
+== [Fission 180] GUI scenarios
+  NOTE sim_cooling [solved]: solve time: the airflow took 18.0 s in the window, the solver itself 17.6 s, 902 turns, longest waits ['0.027', '0.028', '0.030']
+  sim_cooling: PASS (50 checks)
+== [Fission 180] reports in /tmp/claude-0/s/664486248329/scratchpad/job8/gui
+== [Fission 180] all passed

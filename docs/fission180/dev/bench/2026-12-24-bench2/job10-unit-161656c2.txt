@@ -1,0 +1,162 @@
+========
+== test_generative_real_freecad.py (90 s)
+generative real: Unrestricted skipped (a long test: Unrestricted runs with FISSION180_LONG=1)
+generative real: Stiffest skipped (a long test: Stiffest runs with FISSION180_LONG=1)
+generative real: OwnWeight skipped (a long test: OwnWeight runs with FISSION180_LONG=1)
+generative real: Print skipped (a long test: Print runs with FISSION180_LONG=1)
+generative real: Mill skipped (a long test: Mill runs with FISSION180_LONG=1)
+generative real: CutterReach skipped (a long test: CutterReach runs with FISSION180_LONG=1)
+generative real: Cut skipped (a long test: Cut runs with FISSION180_LONG=1)
+generative real: TwoInOneGo skipped (a long test: TwoInOneGo runs with FISSION180_LONG=1)
+test_every_case_ran (test_generative_real_freecad.Cut.test_every_case_ran) ... skipped 'a long test: Cut runs with FISSION180_LONG=1'
+test_every_check_passed (test_generative_real_freecad.Cut.test_every_check_passed) ... skipped 'a long test: Cut runs with FISSION180_LONG=1'
+test_every_case_ran (test_generative_real_freecad.CutterReach.test_every_case_ran) ... skipped 'a long test: CutterReach runs with FISSION180_LONG=1'
+test_every_check_passed (test_generative_real_freecad.CutterReach.test_every_check_passed) ... skipped 'a long test: CutterReach runs with FISSION180_LONG=1'
+test_every_case_ran (test_generative_real_freecad.Mill.test_every_case_ran) ... skipped 'a long test: Mill runs with FISSION180_LONG=1'
+test_every_check_passed (test_generative_real_freecad.Mill.test_every_check_passed) ... skipped 'a long test: Mill runs with FISSION180_LONG=1'
+test_every_case_ran (test_generative_real_freecad.OwnWeight.test_every_case_ran) ... skipped 'a long test: OwnWeight runs with FISSION180_LONG=1'
+test_every_check_passed (test_generative_real_freecad.OwnWeight.test_every_check_passed) ... skipped 'a long test: OwnWeight runs with FISSION180_LONG=1'
+test_every_case_ran (test_generative_real_freecad.Print.test_every_case_ran) ... skipped 'a long test: Print runs with FISSION180_LONG=1'
+test_every_check_passed (test_generative_real_freecad.Print.test_every_check_passed) ... skipped 'a long test: Print runs with FISSION180_LONG=1'
+test_every_case_ran (test_generative_real_freecad.Smallest.test_every_case_ran) ... ok
+test_every_check_passed (test_generative_real_freecad.Smallest.test_every_check_passed) ... ok
+test_every_case_ran (test_generative_real_freecad.Stiffest.test_every_case_ran) ... skipped 'a long test: Stiffest runs with FISSION180_LONG=1'
+test_every_check_passed (test_generative_real_freecad.Stiffest.test_every_check_passed) ... skipped 'a long test: Stiffest runs with FISSION180_LONG=1'
+test_every_case_ran (test_generative_real_freecad.TwoInOneGo.test_every_case_ran) ... skipped 'a long test: TwoInOneGo runs with FISSION180_LONG=1'
+test_every_check_passed (test_generative_real_freecad.TwoInOneGo.test_every_check_passed) ... skipped 'a long test: TwoInOneGo runs with FISSION180_LONG=1'
+test_every_case_ran (test_generative_real_freecad.Unrestricted.test_every_case_ran) ... skipped 'a long test: Unrestricted runs with FISSION180_LONG=1'
+test_every_check_passed (test_generative_real_freecad.Unrestricted.test_every_check_passed) ... skipped 'a long test: Unrestricted runs with FISSION180_LONG=1'
+----------------------------------------------------------------------
+Ran 18 tests in 90.243s
+OK (skipped=16)
+========
+== test_generative_limits_freecad.py (100 s)
+test_every_case_ran (test_generative_limits_freecad.GenerativeLimits.test_every_case_ran) ... ok
+test_every_check_passed (test_generative_limits_freecad.GenerativeLimits.test_every_check_passed) ... ok
+----------------------------------------------------------------------
+Ran 2 tests in 100.097s
+OK
+========
+== test_generative_freecad.py (245 s)
+test_every_case_ran (test_generative_freecad.Generative.test_every_case_ran) ... ok
+test_every_check_passed (test_generative_freecad.Generative.test_every_check_passed) ... ok
+----------------------------------------------------------------------
+Ran 2 tests in 245.018s
+OK
+========
+== test_generative_core.py (0 s)
+test_a_block_and_a_step_can_be_milled (test_generative_core.Measures.test_a_block_and_a_step_can_be_milled) ... skipped 'SciPy needed'
+test_a_slot_narrower_than_the_cutter (test_generative_core.Measures.test_a_slot_narrower_than_the_cutter) ... skipped 'SciPy needed'
+test_an_undercut_cannot (test_generative_core.Measures.test_an_undercut_cannot) ... skipped 'SciPy needed'
+test_cut_through (test_generative_core.Measures.test_cut_through) ... ok
+test_overhang_angle (test_generative_core.Measures.test_overhang_angle) ... ok
+test_overhang_of_a_table (test_generative_core.Measures.test_overhang_of_a_table) ... ok
+test_what_the_kept_bodies_have_is_counted_apart (test_generative_core.Measures.test_what_the_kept_bodies_have_is_counted_apart) ... skipped 'SciPy needed'
+test_damaged (test_generative_core.Packing.test_damaged) ... ok
+test_there_and_back (test_generative_core.Packing.test_there_and_back) ... ok
+test_filter (test_generative_core.Recommendation.test_filter) ... ok
+test_never_one_that_failed_or_is_out_of_date (test_generative_core.Recommendation.test_never_one_that_failed_or_is_out_of_date) ... ok
+test_the_lightest_that_holds (test_generative_core.Recommendation.test_the_lightest_that_holds) ... ok
+test_the_state_says_what_is_wrong (test_generative_core.Recommendation.test_the_state_says_what_is_wrong) ... ok
+test_what_cannot_be_made_is_not_recommended (test_generative_core.Recommendation.test_what_cannot_be_made_is_not_recommended) ... ok
+test_changes_go_on_top_of_what_was_saved (test_generative_core.Settings.test_changes_go_on_top_of_what_was_saved) ... ok
+test_defaults_are_ready (test_generative_core.Settings.test_defaults_are_ready) ... ok
+test_nothing_chosen_is_missing (test_generative_core.Settings.test_nothing_chosen_is_missing) ... ok
+test_the_plan (test_generative_core.Settings.test_the_plan) ... ok
+test_what_cannot_be_is_said_in_words (test_generative_core.Settings.test_what_cannot_be_is_said_in_words) ... ok
+test_a_heavier_and_weaker_body_is_no_trend (test_generative_core.Tries.test_a_heavier_and_weaker_body_is_no_trend)
+The two bosses with 6,000 cubes (2026-12-23): 1.84 at 35.31 g, 1.48 at 39.65 g; the next one was asked for 67.4 g. ... ok
+test_a_heavier_and_weaker_one_does_not_drive_it_up (test_generative_core.Tries.test_a_heavier_and_weaker_one_does_not_drive_it_up) ... ok
+test_a_hole_nothing_gets_into (test_generative_core.Tries.test_a_hole_nothing_gets_into)
+A plate over the one end of a hole is no fault while the other is open; over both it is; what a kept body shuts is the person's. ... ok
+test_a_kept_body_that_decides_is_no_reason_to_stop (test_generative_core.Tries.test_a_kept_body_that_decides_is_no_reason_to_stop)
+A milled part (2026-12-24): three searches, all decided at the hole of Left, and near enough to the limit by the number. ... ok
+test_a_lighter_one_that_was_refused_is_said (test_generative_core.Tries.test_a_lighter_one_that_was_refused_is_said)
+Any shape, 24 December 2026: 43.05 g held with 2.54 and was left out for its thin ribs; 39.14 g fell from 2.13 to 1.68. ... ok
+test_a_narrow_pass_needs_a_second_look (test_generative_core.Tries.test_a_narrow_pass_needs_a_second_look)
+A bracket (2026-12-23): 2.00 of 2 wanted, and 1.80 on a finer mesh. ... ok
+test_a_part_that_holds_is_not_the_end (test_generative_core.Tries.test_a_part_that_holds_is_not_the_end)
+The two bosses (2026-12-23): 2.79 of 2 at 49.93 g and nothing else tried; another run had held at 40 g. ... ok
+test_a_refused_body_is_a_try_that_failed (test_generative_core.Tries.test_a_refused_body_is_a_try_that_failed) ... ok
+test_a_shape_at_its_lightest (test_generative_core.Tries.test_a_shape_at_its_lightest)
+The one of any shape again (24 December 2026): 47.15 g was the lightest body of its third shape, whatever was asked for. ... ok
+test_a_shape_that_gets_no_thicker_is_left (test_generative_core.Tries.test_a_shape_that_gets_no_thicker_is_left)
+2026-12-24, milled: 75.93 g of a shape came out as the same 71.49 g again, a window of it closes at once or not at all. ... ok
+test_a_strength_that_does_not_answer_and_a_weight_that_cannot_be_made (test_generative_core.Tries.test_a_strength_that_does_not_answer_and_a_weight_that_cannot_be_made)
+A sheet part (2026-12-24): 2.35 at 49.69, 48.84 and 46.84 g of its second shape, 43.82 g could not be made; it ended there. ... ok
+test_an_end (test_generative_core.Tries.test_an_end) ... ok
+test_an_unsure_pass_gets_heavier (test_generative_core.Tries.test_an_unsure_pass_gets_heavier)
+Above the limit, but worse with every finer mesh: no pass, so the next one is not lighter. ... ok
+test_another_shape_starts_its_own_line (test_generative_core.Tries.test_another_shape_starts_its_own_line) ... ok
+test_down_to_near_what_was_asked (test_generative_core.Tries.test_down_to_near_what_was_asked)
+A milled part (2026-12-24): 2.63 at 72.41 g, 2.62 at 61.61, 2.54 at 52.4, where 2 was asked, and that was the end. ... ok
+test_far_from_it_another_shape_is_searched (test_generative_core.Tries.test_far_from_it_another_shape_is_searched) ... ok
+test_how_long_it_may_take (test_generative_core.Tries.test_how_long_it_may_take) ... ok
+test_lighter_and_it_holds_all_the_same_takes_longer_steps (test_generative_core.Tries.test_lighter_and_it_holds_all_the_same_takes_longer_steps)
+2026-12-24: 2.81 at 79.2 g, 2.93 at 77.3, 2.91 at 74.3, 2.99 at 71.4: four of the six tries for 10 % of the weight. ... ok
+test_movement_counts (test_generative_core.Tries.test_movement_counts) ... ok
+test_much_too_strong_gets_thinner_when_a_search_failed (test_generative_core.Tries.test_much_too_strong_gets_thinner_when_a_search_failed) ... ok
+test_near_enough_is_the_end (test_generative_core.Tries.test_near_enough_is_the_end)
+All three searches made, and no line promises 2 % less. ... ok
+test_near_the_limit_the_same_shape_gets_thicker (test_generative_core.Tries.test_near_the_limit_the_same_shape_gets_thicker) ... ok
+test_never_heavier_than_the_space (test_generative_core.Tries.test_never_heavier_than_the_space) ... ok
+test_never_lighter_than_the_kept_bodies (test_generative_core.Tries.test_never_lighter_than_the_kept_bodies) ... ok
+test_no_more_searches_than_three_then_the_edge_of_what_a_shape_may_gain (test_generative_core.Tries.test_no_more_searches_than_three_then_the_edge_of_what_a_shape_may_gain) ... ok
+test_no_try_is_left_unused (test_generative_core.Tries.test_no_try_is_left_unused)
+A sheet part (2026-12-24): 1.44 at 43.2 g, 1.63 at 49.81, 1.71 at 54.26; none could be made heavier, and it ended after five. ... ok
+test_none_left_to_show (test_generative_core.Tries.test_none_left_to_show)
+"There is no outcome yet" was said of six that were hidden. ... ok
+test_strong_and_weak_of_one_shape (test_generative_core.Tries.test_strong_and_weak_of_one_shape) ... ok
+test_the_first_stride_is_short (test_generative_core.Tries.test_the_first_stride_is_short)
+A milled part (2026-12-23): 1.13 at 33.67 g, 1.46 at 35.89 g, 1.73 at 38.27 g, all of one shape. ... ok
+test_the_freest_way_came_out_heavier (test_generative_core.Tries.test_the_freest_way_came_out_heavier) ... ok
+test_the_mass_that_may_hold (test_generative_core.Tries.test_the_mass_that_may_hold) ... ok
+test_the_same_search_is_not_made_twice (test_generative_core.Tries.test_the_same_search_is_not_made_twice)
+2026-12-24: 44.96 g gave no sound solid, 48.51 g of the same shape was too weak, and 44.96 g was searched again. ... ok
+test_the_shape_that_gets_there_lightest (test_generative_core.Tries.test_the_shape_that_gets_there_lightest)
+A milled part (2026-12-23): its third shape was heavier and weaker than the second one. ... ok
+test_the_stiffest_without_a_mass_gets_heavier_until_it_holds (test_generative_core.Tries.test_the_stiffest_without_a_mass_gets_heavier_until_it_holds)
+2026-12-24: 30 % of the space gave 0.49 and 0.33, and that was the end of it. ... ok
+test_the_thinnest_wall_asked_for_is_kept (test_generative_core.Tries.test_the_thinnest_wall_asked_for_is_kept) ... ok
+test_weight_that_can_still_go (test_generative_core.Tries.test_weight_that_can_still_go)
+The real parts of round four (24 December 2026). The one of any shape stopped at 54.57 g, a fifth above the printed one. ... ok
+test_what_is_wrong_with_the_form (test_generative_core.Tries.test_what_is_wrong_with_the_form) ... ok
+test_what_stands_in_a_cuts_way (test_generative_core.Tries.test_what_stands_in_a_cuts_way) ... ok
+test_why_it_got_no_lighter (test_generative_core.Tries.test_why_it_got_no_lighter) ... ok
+test_progress_says_how_much_once (test_generative_core.Words.test_progress_says_how_much_once) ... ok
+----------------------------------------------------------------------
+Ran 59 tests in 0.067s
+OK (skipped=4)
+========
+== test_generative_mill.py (0 s)
+test_a_cut_part_has_one_outline (test_generative_mill.Cutter.test_a_cut_part_has_one_outline) ... skipped 'NumPy and SciPy needed'
+test_a_cut_part_stays_clear_all_through (test_generative_mill.Cutter.test_a_cut_part_stays_clear_all_through)
+An avoided body that takes only a part of the sheet's thickness. ... skipped 'NumPy and SciPy needed'
+test_a_slot_narrower_than_the_tool_is_filled (test_generative_mill.Cutter.test_a_slot_narrower_than_the_tool_is_filled) ... skipped 'NumPy and SciPy needed'
+test_an_avoided_box_is_free_and_can_be_cut_round (test_generative_mill.Cutter.test_an_avoided_box_is_free_and_can_be_cut_round) ... skipped 'NumPy and SciPy needed'
+test_an_undercut_is_filled_where_no_way_reaches (test_generative_mill.Cutter.test_an_undercut_is_filled_where_no_way_reaches) ... skipped 'NumPy and SciPy needed'
+test_avoided_and_narrower_than_the_tool (test_generative_mill.Cutter.test_avoided_and_narrower_than_the_tool) ... skipped 'NumPy and SciPy needed'
+test_depth_and_pickle (test_generative_mill.Cutter.test_depth_and_pickle) ... skipped 'NumPy and SciPy needed'
+test_kept_bodies_shade_but_are_not_changed (test_generative_mill.Cutter.test_kept_bodies_shade_but_are_not_changed) ... skipped 'NumPy and SciPy needed'
+test_no_groove_along_a_kept_bodys_edge (test_generative_mill.Cutter.test_no_groove_along_a_kept_bodys_edge)
+A rib as wide as the kept body that ends a hair inside its edge: the surface goes on over the edge, and runs out flat on the ... skipped 'NumPy and SciPy needed'
+test_no_skin_on_a_kept_body (test_generative_mill.Cutter.test_no_skin_on_a_kept_body) ... skipped 'NumPy and SciPy needed'
+test_no_undercut_along_the_seam (test_generative_mill.Cutter.test_no_undercut_along_the_seam)
+The same corner, the kept block's face partway through a cube: what grew on it is nowhere narrower at the face than a ... skipped 'NumPy and SciPy needed'
+test_round_hole_as_wide_as_needed_stays (test_generative_mill.Cutter.test_round_hole_as_wide_as_needed_stays) ... skipped 'NumPy and SciPy needed'
+test_square_pocket_gets_round_corners (test_generative_mill.Cutter.test_square_pocket_gets_round_corners) ... skipped 'NumPy and SciPy needed'
+test_the_corner_beside_a_kept_body_is_rounded (test_generative_mill.Cutter.test_the_corner_beside_a_kept_body_is_rounded)
+A kept block and a plate that grew against it: the corner between them is rounded by about 2.5 cubes, on a collar of half a cube, and ... skipped 'NumPy and SciPy needed'
+test_a_crumb_is_no_line_and_a_nudge_is_local (test_generative_mill.Line.test_a_crumb_is_no_line_and_a_nudge_is_local) ... skipped 'NumPy and SciPy needed'
+test_a_slice_of_a_closed_mesh_is_its_closed_lines (test_generative_mill.Line.test_a_slice_of_a_closed_mesh_is_its_closed_lines) ... skipped 'NumPy and SciPy needed'
+test_arcs_stay_near_and_join_without_a_corner (test_generative_mill.Line.test_arcs_stay_near_and_join_without_a_corner) ... skipped 'NumPy and SciPy needed'
+----------------------------------------------------------------------
+Ran 17 tests in 0.000s
+OK (skipped=17)
+========
+== test_generative_form.py (0 s)
+test_of_a_surface (test_generative_form.Holes.test_of_a_surface) ... ok
+test_of_cubes (test_generative_form.Holes.test_of_cubes) ... ok
+----------------------------------------------------------------------
+Ran 2 tests in 0.008s
+OK

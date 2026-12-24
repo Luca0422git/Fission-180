@@ -1,0 +1,65 @@
+test_corners (test_shape_opt_core.Shape.test_corners) ... ok
+test_how_thin (test_shape_opt_core.Shape.test_how_thin) ... ok
+test_a_free_place_shut_in (test_shape_opt_core.TheChecker.test_a_free_place_shut_in)
+A bolt's head room under a rib: only where the caller says which cells stay free, and never one that the kept area shuts in. ... ok
+test_mill (test_shape_opt_core.TheChecker.test_mill) ... ok
+test_print (test_shape_opt_core.TheChecker.test_print) ... ok
+test_the_smooth_rule_agrees (test_shape_opt_core.TheChecker.test_the_smooth_rule_agrees)
+What the rules let through is let through by the checker too. ... ok
+test_a_shared_force_adds_up (test_shape_opt_core.TheGrid.test_a_shared_force_adds_up) ... ok
+test_directions (test_shape_opt_core.TheGrid.test_directions) ... ok
+test_places (test_shape_opt_core.TheGrid.test_places) ... ok
+test_a_kept_area_without_a_load_is_joined (test_shape_opt_core.TheOptimizer.test_a_kept_area_without_a_load_is_joined) ... ok
+test_a_lighter_part_sags_less (test_shape_opt_core.TheOptimizer.test_a_lighter_part_sags_less)
+Under its own weight alone a lighter bar can keep a limit that the whole one breaks. ... ok
+test_a_poor_shape_is_said (test_shape_opt_core.TheOptimizer.test_a_poor_shape_is_said)
+Without the hold on the loads' places the judged part comes apart: no such part is called good. ... ok
+test_a_poor_shape_under_its_own_weight (test_shape_opt_core.TheOptimizer.test_a_poor_shape_under_its_own_weight)
+Own weight makes the efficiency read too high. Layouts drawn by hand on two bars: the solid ones are poor, a ... ok
+test_a_small_load_keeps_its_material (test_shape_opt_core.TheOptimizer.test_a_small_load_keeps_its_material)
+0.3 N far away from 1000 N: hardly worth a thing to the goal, and still something has to carry it. ... ok
+test_a_tiny_load_in_a_case_of_its_own (test_shape_opt_core.TheOptimizer.test_a_tiny_load_in_a_case_of_its_own)
+The same 0.3 N beside 1000 N, each in its own load case. ... ok
+test_all_of_it_kept (test_shape_opt_core.TheOptimizer.test_all_of_it_kept) ... ok
+test_crumbs_do_not_fall (test_shape_opt_core.TheOptimizer.test_crumbs_do_not_fall)
+A bit of a few cubes that hangs on nothing is left out where own weight pulls. ... ok
+test_idle_areas (test_shape_opt_core.TheOptimizer.test_idle_areas)
+Kept areas that carry nothing are not held against a part; the walls of its loaded holes are not idle. ... ok
+test_lists_may_come_as_tuples (test_shape_opt_core.TheOptimizer.test_lists_may_come_as_tuples) ... ok
+test_mirrors (test_shape_opt_core.TheOptimizer.test_mirrors)
+The plane is in the middle of the whole part, kept areas counted; what is not the same on both sides is said. ... ok
+test_more_material_is_stiffer (test_shape_opt_core.TheOptimizer.test_more_material_is_stiffer)
+An arm of 80 x 16 x 40 mm, 2 mm cubes, 100 N at the free end, one share after the other: more material moves ... ok
+test_parts_that_were_softer_once (test_shape_opt_core.TheOptimizer.test_parts_that_were_softer_once)
+Floors, so that a change that helps one kind of part cannot cost another unseen. ... ok
+test_stopping (test_shape_opt_core.TheOptimizer.test_stopping) ... ok
+test_the_blur_is_the_cone (test_shape_opt_core.TheOptimizer.test_the_blur_is_the_cone)
+Every cell the mean of the cells nearer than the radius, each worth radius - distance. ... ok
+test_the_lightest_part (test_shape_opt_core.TheOptimizer.test_the_lightest_part) ... ok
+test_the_stiffest_part (test_shape_opt_core.TheOptimizer.test_the_stiffest_part) ... ok
+test_the_thinnest_rib (test_shape_opt_core.TheOptimizer.test_the_thinnest_rib)
+Ribs as thick as asked for, or it is said. ... ok
+test_too_little_for_ribs_that_thick (test_shape_opt_core.TheOptimizer.test_too_little_for_ribs_that_thick) ... ok
+test_ways_of_making_are_obeyed (test_shape_opt_core.TheOptimizer.test_ways_of_making_are_obeyed) ... ok
+test_what_a_lightest_part_breaks_is_said (test_shape_opt_core.TheOptimizer.test_what_a_lightest_part_breaks_is_said)
+A bridge between two walls cannot be printed as it is, and there is hardly a gram to spare. ... ok
+test_what_cannot_work_says_why (test_shape_opt_core.TheOptimizer.test_what_cannot_work_says_why) ... ok
+test_against_differences (test_shape_opt_core.TheSlope.test_against_differences) ... ok
+test_a_beam_bends_as_the_formula_says (test_shape_opt_core.TheSolver.test_a_beam_bends_as_the_formula_says)
+40 x 4 x 4, held at one end: P L^3 / 3 E I + 6 P L / 5 G A, with only 4 cubes across. The ordinary brick is ... ok
+test_a_comb_of_thin_bars (test_shape_opt_core.TheSolver.test_a_comb_of_thin_bars)
+The coarser grids know nothing of gaps between long thin bars: what they leave over is not passed on. ... ok
+test_empty_cells_do_not_slow_it_down (test_shape_opt_core.TheSolver.test_empty_cells_do_not_slow_it_down) ... ok
+test_even_strain_comes_out_exactly (test_shape_opt_core.TheSolver.test_even_strain_comes_out_exactly)
+The patch test: the outside moved as in a block under even strain, the inside follows, whatever is asked. ... ok
+test_going_to_the_coarser_grid_is_the_transpose_of_coming_back (test_shape_opt_core.TheSolver.test_going_to_the_coarser_grid_is_the_transpose_of_coming_back) ... ok
+test_guides_and_given_movements (test_shape_opt_core.TheSolver.test_guides_and_given_movements)
+A block pulled by a movement, free to get thinner; and one held by slanted guides instead of the axes. ... ok
+test_own_weight (test_shape_opt_core.TheSolver.test_own_weight)
+A column under its own weight gets shorter by density g H^2 / 2 E (free to get wider at the foot). ... ok
+test_pieces_that_do_not_touch (test_shape_opt_core.TheSolver.test_pieces_that_do_not_touch)
+While it looks for a shape the optimizer meets parts with a gap, whose far end hangs on empty cells: that has ... ok
+test_the_quick_product_is_the_assembled_matrix (test_shape_opt_core.TheSolver.test_the_quick_product_is_the_assembled_matrix) ... ok
+----------------------------------------------------------------------
+Ran 41 tests in 357.328s
+OK
