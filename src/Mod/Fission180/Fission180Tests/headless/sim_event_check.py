@@ -274,13 +274,13 @@ def on_a_beam(doc):
 
 @case
 def slides(doc):
-    """A block sliding on a floor stops after v2 / (2 mu g) (gravity a thousand times stronger, so that
-    it is a matter of milliseconds)."""
-    g, speed, mu = 1000 * G, 5000.0, 0.3
+    """A block sliding on a floor stops after v2 / (2 mu g) (gravity four thousand times stronger, so
+    that it is a matter of half a millisecond)."""
+    g, speed, mu = 4000 * G, 5000.0, 0.3
     slider = block(doc, "Slider", (10, 10, 10), (0, 0, 0))
     floor = block(doc, "Floor", (30, 20, 4), (-5, -5, -4))
     end = speed / mu / g
-    study = study_of(doc, [slider, floor], 5.0, event_duration=1.2 * end, event_intervals=12, friction=mu)
+    study = study_of(doc, [slider, floor], 10.0, event_duration=1.2 * end, event_intervals=12, friction=mu)
     motion.set_rigid(study, [floor])
     stop = hold(study, [flat(floor, 2, floor.Shape.BoundBox.ZMin)])
     thrown(study, slider, (speed, 0, 0))
@@ -299,9 +299,9 @@ def flush(doc):
     with the speed it was given. (Contact over the whole skin can catch at such an edge.)"""
     low = block(doc, "Low", (10, 10, 5), (0, 0, -5))
     high = block(doc, "High", (10, 10, 5), (0, 0, 0))
-    study = study_of(doc, [high, low], 5.0, event_duration=1e-3, event_intervals=10, friction=0.0)
+    study = study_of(doc, [high, low], 12.0, event_duration=1e-4, event_intervals=10, friction=0.0)
     hold(study, [flat(low, 2, -5.0)])
-    thrown(study, high, (1000.0, 0, 0))
+    thrown(study, high, (10000.0, 0, 0))
     done = solve(study)
     check("Flush blocks: way of the upper one, mm", 1.0, middle(study, 10, high)[0], 2)
     check("Flush blocks: way across, mm", 0.0, middle(study, 10, high)[1], 1, whole=1.0)
@@ -335,13 +335,17 @@ def ball(doc):
     steps.set_choice(study, body, {"model": "elastic"})
     # (where they touch, on a circle of 1.3 mm at the most, the elements have to be much smaller than that)
     cap = one_face(body, lambda f: f.Surface.TypeId == "Part::GeomSphere" and f.BoundBox.ZMax < r / 2)
-    sim.add_item(study, "mesh", "local", [(body, cap)], {"size": 0.5})
+    fine = float(os.environ.get("EVENT_BALL_MM", 0.5))
+    sim.add_item(study, "mesh", "local", [(body, cap)], {"size": fine})
     motion.set_rigid(study, [floor])
     stop = hold(study, [flat(floor, 2, floor.Shape.BoundBox.ZMin)])
     hold(study, [flat(body, 0, 0.0)], x=True, y=False, z=False)
     hold(study, [flat(body, 1, 0.0)], x=False, y=True, z=False)
     thrown(study, body, (0, 0, -speed))
     done = solve(study)
+    print("  (elements across the spot: %s)" % done["spot"])
+    if (done["spot"] is None or done["spot"]["across"] < event.ACROSS) == (fine <= 0.5):
+        bad("Ball on a floor: %s across the spot" % done["spot"])
     check("Ball on a floor (Hertz): largest force, N", most, 4 * done["peak"]["force"], 3)
     if done["peak"]["label"] != stop.Label:
         bad("the largest force is not on the floor: %s" % done["peak"])

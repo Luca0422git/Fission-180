@@ -100,6 +100,11 @@ class Plans(unittest.TestCase):
         second = event.shorter(cut, 2)
         self.assertAlmostEqual(second["step"], made["step"] / 4)
         self.assertIsNone(event.shorter(second, 3))
+        # (the explicit way comes before them, unless it takes for ever)
+        quick = dict(made, way=event.EXPLICIT, steps=80000, seconds=1000.0)
+        self.assertTrue(event.worth_it(quick, dict(made, seconds=60.0)))
+        self.assertFalse(event.worth_it(dict(quick, seconds=1e5), dict(made, seconds=60.0)))
+        self.assertFalse(event.worth_it(dict(quick, steps=10**7), dict(made, seconds=1e6)))
         self.assertIsNone(event.shorter(dict(made, way=event.EXPLICIT), 1))
 
 
@@ -273,6 +278,20 @@ class OverTime(unittest.TestCase):
         found = event.lumped(rows, [(2.01e-6, 9.0), (5e-6, 1.0)], 10.0, 1e-7)
         self.assertEqual([(r["seconds"], r["kinetic"]) for r in found], [(2e-6, 9.0)])
         self.assertAlmostEqual(event.losing(found)[0], 0.0)
+
+    def test_a_small_spot(self):
+        ring = [(1.3 * math.cos(a), 1.3 * math.sin(a), 0.0) for a in np.linspace(0, 6, 13)]
+        width, across = event.spot(ring, 0.5)
+        self.assertGreater(across, 5)
+        roller = [(x, y, 0.0) for x in np.linspace(0, 30, 11) for y in (-0.4, 0.0, 0.4)]
+        self.assertAlmostEqual(event.spot(roller, 1.0)[1], 1.3)
+        width, across = event.spot([(0, 0, 0)], 2.0)
+        self.assertAlmostEqual(across, 0.5)
+        found = {"bodies": "Ball and Floor", "across": across, "size": event.finer_spot(width, 2.0)}
+        said = event.sentences({"spot": found}, lambda mm: "%.2g mm" % mm)
+        self.assertIn("Ball and Floor touch on a spot only about 1 element wide", said[0])
+        self.assertIn("about 0.33 mm", said[0])
+        self.assertEqual(event.sentences({"spot": dict(found, across=3.0)}, str), [])
 
     def test_what_is_said_while_it_runs(self):
         made = {"seconds": 400.0}

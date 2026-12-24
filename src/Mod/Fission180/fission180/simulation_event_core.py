@@ -45,6 +45,7 @@ PASS_SECONDS, PASS_NODES, PASS_POWER = 0.19, 1700.0, 1.5
 STEP_SECONDS = 9e-6  # per element
 STEP_LEAST = 1.5e-3  # what a step costs however small the model
 PASSES = 2.2  # implicit passes per step
+HOUR = 3600.0
 BEARABLE = 300.0  # s: waves are followed in a long event as long as that takes no longer than this
 # Where parts meet without being pressed together the solver holds its steps at the shortest one it may take
 # (1184 steps for 300). Steps of one fixed length do without that; the first try takes them ("even").
@@ -149,6 +150,13 @@ def real_step(times):
     if len(times) < 2 or times[-1] <= times[0]:
         return None
     return (times[-1] - times[0]) / (len(times) - 1) / PROBE_WRITES
+
+
+def worth_it(explicit, stopped):
+    """Whether the explicit way comes next after an implicit try that stopped. It has no balance to miss;
+    shorter implicit steps mostly stop at the same touch again (a block that slides: four tries, 15 minutes),
+    so they come first only where the explicit way would take far longer than they do."""
+    return explicit["steps"] <= MOST_EXPLICIT and explicit["seconds"] <= max(HOUR, 20 * stopped["seconds"])
 
 
 def shorter(made, tried):
@@ -549,6 +557,47 @@ def energy_sentence(share, at):
     return text + " Speeds after a hit are off by about half of that share."
 
 
+# Elements across the spot where a round face touches. (A steel ball on a floor: with 5 its highest force was
+# 0.3 % off Hertz's formula, with a coarse mesh 9 %.)
+ACROSS = 3.0
+
+
+def spot(points, size):
+    """(how wide the spot is that carries, mm; elements across it): points: the nodes that press, (n, 3);
+    size: mm, the elements there. A long narrow one (a roller) counts across its narrow side."""
+    import numpy as np
+
+    points = np.asarray(points, float)
+    narrow = 0.0
+    if len(points) > 2:
+        off = points - points.mean(axis=0)
+        ways = np.linalg.svd(off, full_matrices=False)[2]
+        narrow = float(np.ptp(off @ ways[1]))
+    width = narrow + 0.5 * size  # (it ends somewhere between two nodes)
+    return width, width / size
+
+
+def finer_spot(width, size):
+    """The element size (mm) that puts ACROSS elements over the spot. Seen with too few of them it looks
+    wider than it is: at the most half the size there is now."""
+    return min(width / ACROSS, 0.5 * size)
+
+
+def spot_sentence(found, length):
+    """found: {"bodies", "across", "size" (mm to use)}; "" where there are enough elements."""
+    if not found or found["across"] >= ACROSS or length is None:
+        return ""
+    return (
+        "%s touch on a spot only about %s wide: the highest force can be a tenth off. For a better one "
+        "put a Local Mesh Control of about %s on the round face there."
+        % (
+            found["bodies"],
+            "1 element" if found["across"] < 1.5 else "2 elements",
+            length(found["size"]),
+        )
+    )
+
+
 def sentences(done, length=None):
     """What an event's solve found besides what every stepped study says. done: its summary ("peak"
     {"label", "force", "seconds"}, "energy" {"drift", "at"}, "coarse")."""
@@ -564,6 +613,9 @@ def sentences(done, length=None):
             out.append(STILL_TOUCHES % (label, time_text(found["from"])))
     energy = done.get("energy") or {}
     said = energy_sentence(energy.get("drift", 0.0), energy.get("at", 0.0))
+    if said:
+        out.append(said)
+    said = spot_sentence(done.get("spot"), length)
     if said:
         out.append(said)
     if done.get("coarse"):
