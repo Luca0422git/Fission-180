@@ -389,6 +389,12 @@ class Verdict(unittest.TestCase):
             "to a quarter too high."])
         self.assertIn("a careful number, 120 MPa. A fillet there helps.", score.at_crease({"safety": 1.7, "cases": [dict(crease, open="an inside corner of 100 degrees")]})[0])
         self.assertEqual(score.at_crease({"safety": 1.7, "cases": [dict(crease, peak=None)]}), [])
+        # a corner that an avoided body cut: that body is rounded, not the skin; and it is said once
+        avoided = {"safety": 1.7, "cases": [dict(crease, open="an inside corner of 90 degrees", cut=True)], "cut": {"safety": 1.8, "at": None}}
+        said = score.at_crease(avoided) + score.at_cut(avoided)
+        self.assertEqual(len(said), 1)
+        self.assertIn("that a body to be kept free, or the edge of the space, cut into the part", said[0])
+        self.assertIn(score.CUT_FILLET, said[0])
         # the same for a limit on the movement
         self.assertTrue(score.once_more([mesh(5, 0.0480), mesh(5, 0.0492)], 2.0, 0.05))
         self.assertFalse(score.once_more([mesh(5, 0.0480), mesh(5, 0.0481)], 2.0, 0.05))

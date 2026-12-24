@@ -37,6 +37,7 @@ BOUND = 2.0  # where nothing was measured
 END = 2.0  # times the mean of a crease that runs into a round face: what a node there counts with at most
 OPEN = {
     "steep": "two faces of the new skin meet there in an inside corner of %.0f degrees",
+    "cut": "a body to be kept free, or the edge of the space, cut an inside corner of %.0f degrees into the part there; a fillet on that body helps",
     "joint": "the new skin meets a face that stays there in an inside corner of %.0f degrees",
     "long": "the faces of the new skin are wide there against the thickness of the part",
     "round": "the new skin meets a round face there in an inside corner of %.0f degrees",
@@ -327,6 +328,10 @@ class Skin:
         if n not in self.cuts:
             self.cuts[n] = bool(self.limits) and self._free(n) and self._lies_on(n, self.limits)
         return self.cuts[n]
+
+    def is_cut(self, crease):
+        """True for a corner that a body to be kept free, or the edge of the space, cut into the part: it is a person's, not the skin's."""
+        return not crease.round and all(self._cut(n) for n in crease.faces)
 
     @staticmethod
     def _in(box, p):
@@ -899,4 +904,6 @@ class Skin:
         turned, both = times(crease.turn, 0.0, alone), times(crease.turn, self._wide(crease), alone)
         if both <= SURE:
             return "", both
+        if self.is_cut(crease):
+            return OPEN["cut"] % inside, both
         return OPEN["steep"] % inside if turned - 1.0 >= both - turned else OPEN["long"], both

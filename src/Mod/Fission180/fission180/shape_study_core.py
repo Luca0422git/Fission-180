@@ -812,6 +812,8 @@ def not_twice(notes, text):
 def at_cut(result):
     """[the note] about a sharp corner that a limit cut into the part, when it works about as hard as the place that decides."""
     cut = result.get("cut")
+    if any(c.get("cut") and c["safety"] == result.get("safety") for c in result.get("cases") or ()):
+        return []  # (at_crease() says it)
     if not cut or not result.get("safety") or cut["safety"] > ROUGH * result["safety"]:
         return []
     return ["A sharp inside corner%s was cut into the part by a body to be kept free or by the edge of the space: %s" % (_place(cut["at"]), CUT_FILLET)]
@@ -826,6 +828,9 @@ def at_crease(result):
     top = next((c for c in result.get("cases") or () if c.get("peak") and c["safety"] == result.get("safety")), None)
     if top is None or result["safety"] >= core.SAFETY_CAP:
         return []
+    if top.get("cut"):
+        return ["The highest stress is in a sharp inside corner%s that a body to be kept free, or the edge of the space, cut into the part: %s" % (
+            _place(top["at"]), CUT_FILLET)]
     where = "The highest stress is in a crease between two flat faces of the new skin%s." % _place(top["at"])
     if top.get("open"):
         return ["The highest stress%s has no settled value: %s. So it counts with a careful number, %s MPa. A fillet there helps." % (

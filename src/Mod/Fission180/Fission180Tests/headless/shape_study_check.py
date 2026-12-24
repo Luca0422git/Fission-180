@@ -238,6 +238,18 @@ def the_check():
     one = shape_study_check.Check(setup.shape, setup)
     one.poll(), one.poll(), one.cancel()
     check("cancelled: nothing left", one.state == "cancelled" and len(App.listDocuments()) == 1, one.message)
+    read, shape_study_check.READ = shape_study_check.READ, 1e-4  # (one step of it at a time)
+    try:
+        one = shape_study_check.Check(setup.shape, setup)
+        while one.poll() == "running" and one.reading is None:
+            if one.busy is not None:
+                one.busy.join(0.05)
+        looking = one.message
+        one.cancel()
+    finally:
+        shape_study_check.READ = read
+    check("cancelled while it looks for the weakest place: nothing left", looking == "Looking for the weakest place" and one.state == "cancelled"
+          and one.result is None and one.reading is None and len(App.listDocuments()) == 1, (looking, one.state, one.message))
     mesher_that_never_ends(setup, found)
 
     # the mesher refuses a free-formed body (2026-12-23, a bracket): other element sizes are tried, and it is said
@@ -1017,6 +1029,8 @@ def the_sharp_corner():
     check("a corner that a body to be kept free cut into the part: its own number", cut["sharp"] is None and cut["cut"]
           and abs(cut["cut"]["at"][0] - 15) + abs(cut["cut"]["at"][2] - 15) < 0.01, (cut["sharp"], cut["cut"], cut["cases"]))
     check("... its mean counts as before, like that of any crease", cut["safety"] < cut["surely"] and "crease" in cut["cases"][0]["where"], cut["cases"])
+    check("... and the words say whose corner it is, once", "that a body to be kept free" in cut["cases"][0]["where"] and "body to be kept free" in cut["cases"][0]["open"]
+          and len([n for n in cut["notes"] if score.CUT_FILLET in n]) == 1 and not any("new skin" in n for n in cut["notes"]), (cut["notes"], cut["open"]))
     same = dict(cut, safety=1.01 * cut["cut"]["safety"], open="")
     state, text = score.verdict(same, cut["cut"]["safety"] / 1.45)
     check("... amber under 1.5 times, and the cure that fits", state == score.UNKNOWN and "fillet on the body to be kept free" in text, text)

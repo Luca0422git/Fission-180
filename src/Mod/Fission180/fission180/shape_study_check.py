@@ -281,8 +281,9 @@ def near(rows, result, asked=None):
             one[name] = True
             blind.append(spots)
     if blind:
-        log("shape check: %d inside creases have elements too long to see their stress and could still decide; the weakest %d get shorter ones" % (
-            len(blind), min(len(blind), BLIND_MOST)))
+        count = len(blind)
+        log("shape check: %d inside crease%s elements too long to see the stress there and could still decide; %s shorter ones" % (
+            count, " has" if count == 1 else "s have", "it gets" if count == 1 else "they get" if count <= BLIND_MOST else "the weakest %d get" % BLIND_MOST))
     return close + [spot for spots in blind[:BLIND_MOST] for spot in spots if spot not in close]
 
 
@@ -477,9 +478,11 @@ def measuring(study, held=(), skin_of=None, asked=None):
                 row["away"] = {
                     "stress": top["stress"], "safety": away["safety"] * away["stress"] / top["stress"], "at": top["at"],
                     "even": 1.0, "edge": top["edge"], "peak": top["peak"], "open": top["open"], "long": skin.rough(top),
+                    "cut": skin.is_cut(top["crease"]),
                     "where": "in a crease, an inside corner of %.3g degrees %s (at one point there %.4g MPa)" % (
                         180.0 - top["crease"].turn, "between its skin and a round face" if top["crease"].round else "between its skin and a face that stays"
-                        if top["crease"].joint else "between two faces of its skin", top["peak"])}
+                        if top["crease"].joint else "that a body to be kept free, or the edge of the space, cut in"
+                        if skin.is_cut(top["crease"]) else "between two faces of its skin", top["peak"])}
             else:
                 n = row_of[top["node"]]
                 away.update(stress=float(stress[n]), safety=float(safety[n]), at=top["at"], node=found.node_ids[n])
@@ -598,7 +601,8 @@ def judged(rows, before=None, known=None, held=()):
                       "where": top.get("where") or "away from held edges", "open": top.get("open", ""),
                       # (elements too long for a crease near the highest stress; the safety factor at the weakest crease with such elements; those
                       # for the very one whose mean sets the number)
-                      "rough": bool(row.get("rough")), "least": row.get("least"), "long": bool((beside if top is not away and _capped(low, top) else top).get("long")), "peak": top.get("peak")})
+                      "rough": bool(row.get("rough")), "least": row.get("least"), "long": bool((beside if top is not away and _capped(low, top) else top).get("long")), "peak": top.get("peak"),
+                      "cut": bool(top.get("cut"))})
     worst = max(cases, key=lambda c: c["stress"] or 0.0)
     known_ = [c["safety"] for c in cases if c["safety"] is not None]
     return {
