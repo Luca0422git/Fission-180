@@ -679,6 +679,7 @@ class Skin:
         # (every crease, not only those with a high node: its bound can make it the one that counts)
         peaks = [self._peak(c, values) for c in mine]
         most = [peak * self._most(c) for peak, c in zip(peaks, mine)]
+        peak_of = {id(c): peak for c, peak in zip(mine, peaks)}
         for k in sorted(range(len(mine)), key=lambda k: -most[k]):
             c = mine[k]
             if most[k] <= 0.0 or most[k] < least():
@@ -710,8 +711,9 @@ class Skin:
             here = self._at(p) if MEANS else []
             if any(not any(self._free(n) for n in c.faces) for c in here):
                 here = []  # (a corner of the part itself)
-            here = [c for c in here if self._is_skin(c) or self._joint(c)]
-            bent = [c for c in self._beside_round() if self._zone(c, p[None])[0]] if MEANS else []
+            # (a crease stands for no node that is higher than all it looked at: on a wide face one 2.5 mm away did, whose mean reached 0.4 mm)
+            here = [c for c in here if (self._is_skin(c) or self._joint(c)) and value <= peak_of.get(id(c), 0.0)]
+            bent = [c for c in self._beside_round() if value <= peak_of.get(id(c), 0.0) and self._zone(c, p[None])[0]] if MEANS else []
             if bent and not self._real(p, NEAR) and not [n for n in self._on(p) if not self._free(n) and not any(n in c.faces for c in bent)]:
                 if not self._outside(p):
                     continue  # (the mean of the corner beside the round face stands for it)
