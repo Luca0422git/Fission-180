@@ -451,7 +451,7 @@ class Skin:
                 u = (s * h).sum(1) / det
                 q = np.cross(s, e1)
                 v, t = (q @ ray) / det, (e2 * q).sum(1) / det
-            hit = ok & (u >= -1e-6) & (v >= -1e-6) & (u + v <= 1 + 1e-6) & (t > 1e-2)
+                hit = ok & (u >= -1e-6) & (v >= -1e-6) & (u + v <= 1 + 1e-6) & (t > 1e-2)
             if hit.any():
                 best = min(best, float(t[hit].min()))
         return best
