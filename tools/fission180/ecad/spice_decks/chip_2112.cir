@@ -1,0 +1,8 @@
+* AP2112K-3.3: switched on by its enable pin
+.fission AP2112K-3.3
+V1 in 0 5
+V2 en 0 PULSE(0 3 20u 1u 1u 100u 300u)
+X1 in 0 en out FISSION_AP2112K_3V3
+C1 out 0 100n
+R1 out 0 33
+.tran 0.5u 200u

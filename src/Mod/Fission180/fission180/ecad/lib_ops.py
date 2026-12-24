@@ -136,7 +136,7 @@ def footprint_of(design, part):
 
 
 def origin_of(design, one):
-    """(license, source) in words of a Part, Symbol or Footprint, "" where nobody said. Fission 180's own say theirs."""
+    """(license, source) in words of a Part, Symbol or Footprint, "" where it is not stated. Fission 180's own say theirs."""
     if isinstance(one, m.Part):
         if not is_own(design, one) and _theirs(one.name) is not None:
             return parts.LICENSE, parts.SOURCE  # (Part.source says what its pins were checked against: not where it is from)
@@ -1539,7 +1539,7 @@ def take_in(design, library, names=None, license="", source="", replace=False):
     if clash:
         did.notes.append("Here already and different, left as %s: %s." % ("it is" if len(clash) == 1 else "they are", ", ".join(clash[:6]) + (" and %d more" % (len(clash) - 6) if len(clash) > 6 else "")))
     if not license:
-        did.notes.append("Nobody said under which license they are: the parts show that.")
+        did.notes.append("Their license is not stated: the parts show that.")
     return did
 
 

@@ -648,10 +648,72 @@ def m_corner():
     h.shot("miter")
 
 
+# ------------------------------------------------------------------------------------------------- N
+def n_dimension():
+    canvas().key("Esc")
+    page().canvas.fit()
+    run("Fission180_ElecPcbDimension")
+    a, b = pad("R1", "1"), pad("R1", "2")
+    for x, y in (a, b, ((a[0] + b[0]) // 2 + 3 * MM, (a[1] + b[1]) // 2 + 3 * MM)):
+        click(x, y)
+    key(QtCore.Qt.Key_Escape)
+    said = [one.extra[0] for one in board().graphics if one.text == "dimension"]
+    h.check("N1 a dimension is on the board", len(said) == 1 and " mm" in said[0], said)
+    h.check("N2 and the undo step has its name", App.ActiveDocument.UndoNames[:1] == ["Dimension"], App.ActiveDocument.UndoNames[:2])
+    h.shot("dimension")
+
+
+def n_replace():
+    canvas().choose([part("R1").uid])
+    run("Fission180_ElecPcbReplace")
+
+
+n_replace.done = lambda: window("Fission180ElecPcbReplace") is not None
+n_replace.done_what = "the Replace window"
+
+
+def n_take():
+    box = window("Fission180ElecPcbReplace")
+    keep["was"] = part("R1").name
+    box.choose("R_0603" if keep["was"] != "R_0603" else "R_1206")
+    h.shot("replace")
+    ok("Fission180ElecPcbReplace")
+
+
+n_take.done = lambda: window("Fission180ElecPcbReplace") is None
+n_take.done_what = "it is closed"
+
+
+def n_pair():
+    now = part("R1").name
+    h.check("N3 R1 has another footprint, also in the schematic", now != keep["was"] and any(
+        field.value.endswith(now) for sheet in page().design.schematic.sheets.values() for one in sheet.symbols
+        for field in one.fields if field.name == "Footprint"), now)
+    Gui.runCommand("Std_Undo")
+    h.check("N4 one Undo gives the old one back", part("R1").name == keep["was"], part("R1").name)
+    run("Fission180_ElecPcbPair")
+    h.check("N5 Route Differential Pair waits for a pad", page().canvas.tool.name == "Route Differential Pair")
+    click(*pad("R1", "1"))
+    h.check("N6 and says why this is none", "pair" in page().words.text(), page().words.text())
+    key(QtCore.Qt.Key_Escape)
+    run("Fission180_ElecPcbMultiple")
+    click(*pad("R1", "1"))
+    click(*pad("R1", "2"))
+    h.check("N7 Route Multiple gathers pads", len(page().canvas.tool.gathered) == 2)
+    key(QtCore.Qt.Key_Return)
+    x, y = pad("R1", "1")
+    to(x + 5 * MM, y + 6 * MM)
+    page().canvas.tool.settle()
+    h.check("N8 the traces hang on the pointer", page().canvas.tool.busy, page().words.text())
+    h.shot("multiple")
+    key(QtCore.Qt.Key_Escape)
+
+
 h.run(
     "elec_board",
     [a_open, a_checks, a_undo, b_update, b_take, c_shape, d_place, e_route, e_undo, e_redo, f_ripup, f_back, f_delete, g_pour, g_take, g_check,
      g_checked, h_below, h_rules, h_classes, h_stack, h_stacked, i_schematic, i_probe, j_save, j_open, j_same,
-     k_unroute, k_route, k_routed, k_wire, k_net, k_lock, l_sketch, l_take, l_grow, l_looks, m_fan, m_take, m_corner],
+     k_unroute, k_route, k_routed, k_wire, k_net, k_lock, l_sketch, l_take, l_grow, l_looks, m_fan, m_take, m_corner,
+     n_dimension, n_replace, n_take, n_pair],
     paced_by="state",
 )

@@ -64,7 +64,7 @@ class PcbPage(BoardEditor):
         super().__init__(Held(obj), parent=parent)
         self._kept()
         self.commands = {
-            "pour": self.fill_pours, "show_in_schematic": self.show_in_schematic, "outline_linked": self.edit_outline_sketch,
+            "pour": self.fill_pours, "show_in_schematic": self.show_in_schematic, "replace": self.replace, "outline_linked": self.edit_outline_sketch,
         }
         if electronics_ui._module("electronics_sketch", "link") is not None:
             self.commands["outline_from_sketch"] = self.outline_from_sketch
@@ -232,6 +232,15 @@ class PcbPage(BoardEditor):
 
     def stitching(self):
         return self.open_window(dialogs.stitch_form(self))
+
+    def replace(self):
+        """Replace: another footprint with the same pins for the chosen parts."""
+        uids = [uid for uid in self.chosen_uids() if self.kind_of(uid) == "footprint"]
+        if not uids:
+            return self.say("Choose the parts to replace first.")
+        from .electronics_pcb_replace import ReplaceWindow
+
+        return self.open_window(ReplaceWindow(self, uids))
 
     def array(self):
         uids = self._needs()
@@ -500,6 +509,8 @@ COMMANDS = {
     "Fission180_ElecPcbLock": _command("Lock", "What is chosen cannot be moved; again: it can", "elec_lock", "lock_chosen_or_not"),
     "Fission180_ElecPcbLockAll": _command("Lock All", "No part can be moved; again: they can", "elec_lock_all", "lock_all"),
     "Fission180_ElecPcbRoute": _command("Route Manual", "Draw traces along the airwires. Space: a via and the next layer", "elec_route", "start_route"),
+    "Fission180_ElecPcbPair": _command("Route Differential Pair", "Two traces side by side for a pair of signals (CLK_P and CLK_N, D+ and D-)", "elec_pair", "start_bundle"),
+    "Fission180_ElecPcbMultiple": _command("Route Multiple", "Several traces beside each other: click their pads, then Enter", "elec_multiple", "start_bundle", True),
     "Fission180_ElecPcbVia": _command("Via", "A via of a net", "elec_via", "start_via"),
     "Fission180_ElecPcbStitch": _command("Via Stitching", "A grid of vias that joins the pours of a net on two layers", "elec_stitch", "stitching"),
     "Fission180_ElecPcbRatsnest": _command("Ratsnest", "Fill the pours again and count what is still to be routed", "elec_ratsnest", "ratsnest"),
@@ -536,6 +547,8 @@ COMMANDS = {
     "Fission180_ElecPcbRectangle": _command("Rectangle", "A rectangle on the silkscreen or another layer", "sk_rectangle", "start_drawing", "rectangle"),
     "Fission180_ElecPcbPolygon": _command("Polygon Shape", "A closed shape with straight edges", "elec_polygon", "start_drawing", "polygon"),
     "Fission180_ElecPcbText": _command("Text", "Words on the silkscreen or another layer", "sk_text", "start_text"),
+    "Fission180_ElecPcbDimension": _command("Dimension", "Write a distance on the board: two places, then where the line goes", "elec_dimension", "start_dimension"),
+    "Fission180_ElecPcbReplace": _command("Replace", "Give the chosen parts another footprint with the same pins", "elec_replace", "replace"),
     "Fission180_ElecPcbMeasure": _command("Measure", "The distance between two places", "elec_measure", "start_measure"),
     "Fission180_ElecPcbRules": _command("Design Rules", "What the board's maker can make, and what the check reports", "elec_rules", "rules"),
     "Fission180_ElecPcbClasses": _command("Net Classes", "Widths and clearances of groups of nets", "elec_classes", "rules", 1),

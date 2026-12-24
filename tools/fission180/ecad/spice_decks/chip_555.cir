@@ -1,0 +1,11 @@
+* The timer 555 as an oscillator
+.fission NE555 DIP-8
+V1 v 0 9
+Ra v d 10k
+Rb d c 47k
+C1 c 0 10n
+C2 cv 0 10n
+X1 0 c out v cv c d v FISSION_NE555
+R1 out 0 1k
+.options reltol=1e-4
+.tran 2u 2m

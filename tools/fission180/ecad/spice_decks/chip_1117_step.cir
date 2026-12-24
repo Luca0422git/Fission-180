@@ -1,0 +1,7 @@
+* AMS1117-3.3: the load jumps from 10 to 500 mA
+.fission AMS1117-3.3
+V1 in 0 5
+X1 0 out in FISSION_AMS1117_3V3
+C1 out 0 22u
+I1 out 0 PULSE(10m 500m 100u 1u 1u 200u 600u)
+.tran 1u 500u
