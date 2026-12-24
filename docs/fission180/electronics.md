@@ -14,8 +14,8 @@ about 9 mA, right for a small LED.
 
 ### 1. The schematic
 
-1. Open the **workspace button** at the left end of the ribbon and choose **ELECTRONICS**. Click **New Electronics Design** and call
-   it `Lamp`. The tab **Lamp Schematic** opens beside your 3D view.
+1. Open the **workspace button** at the left end of the ribbon and choose **ELECTRONICS**. Click **New Electronics Design**: the tab
+   **Electronics Schematic** opens beside your 3D view. To give it a name, right-click **Electronics** in the browser, **Rename**: `Lamp`.
 2. **PLACE > Place Component** (key `A`). Type `header 1x02` in the search, choose *Pin header 1x02*, **Place**, and click on the left
    side of the sheet. That is the connector, `J1`. **Esc** puts the tool away.
 3. The same with `resistor 0805` and `led 0805`, to the right of it. While a part hangs on the pointer, `R` turns it.
@@ -25,29 +25,31 @@ about 9 mA, right for a small LED.
    resistor, then the LED's **A** (the triangle's wide side). Click the LED's **K**, then pin 2 of the connector.
 6. Give the nets names: **CONNECT > Name** (key `N`), click the wire at pin 1: `+5V`; the one at pin 2: `GND`. Nets
    of the same name are one net, also without a wire between them and on another sheet.
-7. **VALIDATE > ERC** (`Ctrl+E`) checks the circuit. It will say that nothing feeds +5V and GND: right, the current comes in
-   through the connector, which it cannot know. Click each of the two lines, then **Add Power Flag** under the list: that says "power
-   comes in here", and the list is empty.
+7. **VALIDATE > ERC** (`Ctrl+E`) checks the circuit: *Nothing found*. In a circuit with chips, or with supply symbols from the library,
+   it will say that nothing feeds +5V and GND: the current comes in through the connector, which it cannot know. Click such a
+   line, then **Add Power Flag** under the list: that says "power comes in here".
 
 ### 2. The board
 
 8. **SWITCH > Switch to PCB Document** (`Ctrl+2`). The three parts are there, joined by thin lines, the **airwires**: they
    show what has to be connected.
-9. **PLACE > Board Shape**: click a corner, type `30 x 20`, **Enter**. (Or take the outline from a sketch of your design: then the
-   board follows the sketch, and a case drawn from the same sketch always fits.)
+9. **PLACE > Board Shape**: click a corner, type `30 x 20`, **Enter**. (Or click **From a Sketch...** in the Inspector on the right:
+   then the board follows a sketch of your design, and a case drawn from the same sketch always fits.)
 10. **PLACE > Move** (key `M`): drag the parts onto the board, the connector to an edge. A right click turns the part. Turn them
     until the airwires are short and do not cross.
 11. **ROUTE > Route Manual** (key `R`): click a pad, then corner by corner to the pad at the airwire's other end. The trace keeps
     its distance from everything else by itself. When something is in the way: `Space` makes a **via**, a small copper hole, and you go
     on below on the other side. **QUICK ROUTE > Autorouter** does what is left, or all of it.
-12. **COPPER POUR > Copper Pour from Outline**, net `GND`, layer `B.Cu`: the whole back becomes ground. Most boards have that.
+12. **COPPER POUR > Copper Pour from Outline**, signal `GND`, **Bottom** ticked and **Top** not: the whole back becomes ground. Most boards have that.
 13. **RULES > DRC** (`Ctrl+D`) looks for what a maker cannot make: gaps too narrow, traces too thin, and airwires you forgot.
     Click a line and the board shows the place. Go on when no error is left.
 
 ### 3. In 3D
 
-14. **SWITCH > Push to 3D PCB**: the board with its parts stands in your design as a component. Build the case round it as usual.
-    From now on it follows by itself: move the connector in 2D and it moves in 3D.
+14. **SWITCH > Push to 3D PCB**: the board with its parts stands in your design as a component. From now on it follows by itself: move the
+    connector in 2D and it moves in 3D.
+    **CREATE > Create Enclosure from Board** makes a case round it, a box and a lid. Tick the parts that need an opening, such as the
+    connector; the openings follow when the part moves. Or build your own case round the board as usual.
 
 ### 4. The files for the maker
 
