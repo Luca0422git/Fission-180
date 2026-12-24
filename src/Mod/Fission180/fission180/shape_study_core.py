@@ -525,6 +525,8 @@ def verdict(found, wanted, movement=0.0):
         return WEAK, "It moves too far: %s mm, allowed %s mm." % (_missed(moved, movement), fmt(movement, 3))
     if found.get("once") is not None:  # (a narrow pass whose second check failed: why it failed)
         return UNKNOWN, ONCE % (fmt(safety, 3), fmt(wanted, 3), ": " + found["once"] if found["once"] else ".")
+    if found.get("rising"):  # (it had not settled on the finest mesh: together())
+        return UNKNOWN, RISING % (fmt(safety, 3), fmt(wanted, 3), found["rising"])
     return GOOD, "Strong enough: safety factor %s, wanted %s." % (fmt(safety, 3), fmt(wanted, 3))
 
 
@@ -532,6 +534,7 @@ NEAR = 1.25  # times the wanted safety factor: under it a pass is checked again 
 FINER = 0.6  # bracket: 2.00 of 2 wanted, and 1.80 on the finer mesh)
 
 
+RISING = "Close to the limit: safety factor %s, wanted %s, and it still got worse with every finer mesh (the last time by %s %%)."
 ONCE = "Close to the limit: safety factor %s, wanted %s, and it could not be checked on a finer mesh%s"
 
 
@@ -567,14 +570,81 @@ def near_limit(found, wanted, movement=0.0):
     return found["safety"] < NEAR * wanted or bool(movement and found.get("movement") and found["movement"] > 0.95 * movement)
 
 
-def lower_of(first, second):
-    """One answer of two checks of a body: the lower safety factor and the larger movement count, and it is said."""
-    out = dict(second if second["safety"] <= first["safety"] else first)
-    out["movement"] = max(first["movement"], second["movement"])
-    said = "This close to the limit the check was made twice: safety factor %s, and %s with a finer mesh. The lower one counts." % (
-        fmt(first["safety"], 3), fmt(second["safety"], 3))
-    out["notes"] = [said] + [n for n in out.get("notes") or []]
+MESHES = 3  # a narrow pass is checked on so many meshes at most
+
+
+def _worse(one, two, movement):
+    """How many times weaker (or, with a limit on it, further moving) the body is on the finer mesh of two: at least 1."""
+    moved = two["movement"] / one["movement"] if movement and one.get("movement") and two.get("movement") else 1.0
+    return max(one["safety"] / two["safety"] if two["safety"] else math.inf, moved, 1.0)
+
+
+def _unsettled(answers, wanted, movement):
+    """True when the last finer mesh made the body worse by more than what is left to the limit: one more such step and it fails."""
+    if len(answers) < 2:
+        return False
+    last = answers[-1]
+    left = min(last["safety"] / wanted, movement / last["movement"] if movement and last.get("movement") else math.inf)
+    return left < _worse(answers[-2], last, movement)
+
+
+def once_more(answers, wanted, movement=0.0):
+    """True when the body has to be checked on another, finer mesh before its pass counts: a narrow pass on one mesh, or one that
+    could still fail (_unsettled). answers: the results of its checks so far, each on a finer mesh than the one before."""
+    if not answers or len(answers) >= MESHES or verdict(answers[-1], wanted, movement)[0] != GOOD:
+        return False
+    return near_limit(answers[0], wanted, movement) if len(answers) == 1 else _unsettled(answers, wanted, movement)
+
+
+def together(answers, wanted, movement=0.0, failed=None):
+    """One answer of all checks of a body (once_more()): the lowest safety factor and the largest movement count, and it is said.
+    failed: why the check that was still needed gave no answer (None: none was). Then, and when the body is still getting worse on the
+    finest mesh by more than what is left, it is no pass: verdict() says so."""
+    out = dict(min(answers, key=lambda a: a["safety"]))
+    out["movement"] = max(a["movement"] for a in answers)
+    if len(answers) > 1:
+        numbers = [fmt(a["safety"], 3) for a in answers]
+        said = "This close to the limit the check was made twice: safety factor %s, and %s with a finer mesh. The lower one counts." % tuple(
+            numbers) if len(answers) == 2 else "This close to the limit the check was made %d times, each time with a finer mesh: safety factor " \
+            "%s and %s. The lowest one counts." % (len(answers), ", ".join(numbers[:-1]), numbers[-1])
+        out["notes"] = [said] + list(out.get("notes") or [])
+    if failed is not None:
+        out["once"] = failed
+    elif _unsettled(answers, wanted, movement):
+        out["rising"] = fmt(100.0 * (_worse(answers[-2], answers[-1], movement) - 1.0), 2)
     return out
+
+
+def lower_of(first, second):
+    """together() of two checks, without asking whether the body still gets worse (generative.py until it asks once_more())."""
+    return together([first, second], 1e-9)
+
+
+MUCH = 1.5  # times the safety factor asked for: a part that strong could be lighter
+
+
+def between(tried, part, found, wanted, movement=0.0):
+    """The advice (advice()) when the same study was solved with other weights before: a weight between a part that is too weak and one
+    that is stronger than it has to be, or None. tried: [{"part" 0..1, "safety", "movement"}]; part, found: the new body."""
+    def spare(row):
+        """How many times stronger, and stiffer, than asked: the smaller."""
+        far = movement / row["movement"] if movement and row.get("movement") else math.inf
+        return min(row["safety"] / wanted, far)
+
+    if not (found or {}).get("safety"):
+        return None
+    rows = [dict(found, part=part)] + [t for t in tried if t.get("safety")]
+    weak, good = [r for r in rows if spare(r) < 1.0], [r for r in rows if spare(r) >= 1.0]
+    if not weak or not good:
+        return None
+    low, high = max(weak, key=lambda r: r["part"]), min(good, key=lambda r: r["part"])
+    if rows[0] is not low and rows[0] is not high or spare(high) < MUCH:
+        return None
+    percent = 5 * math.ceil((low["part"] + (1.1 - spare(low)) / (spare(high) - spare(low)) * (high["part"] - low["part"])) * 20.0 - 1e-6)
+    if not low["part"] * 100.0 + 2.0 < percent < high["part"] * 100.0 - 2.0:
+        return None
+    return {"percent": percent, "text": "Try %d %% of the weight: %s %% was too little, %s %% is stronger than it has to be." % (
+        percent, fmt(low["part"] * 100.0, 2), fmt(high["part"] * 100.0, 2))}
 
 
 def _apart(found, estimate, key, most):

@@ -473,6 +473,8 @@ class ShapeJob(own.OwnJob):
         weak = far = 0.0
         if new.get("safety") and (whole.get("safety") or 1e9) > opts["safety"] > new["safety"]:
             weak = opts["safety"] / new["safety"]
+        elif new.get("rising"):  # (no pass either: as much stronger as it could still lose)
+            weak = 1.0 + float(new["rising"]) / 100.0
         if opts["movement"] and new.get("movement") and (whole.get("movement") or 1e9) < opts["movement"] < new["movement"]:
             far = new["movement"] / opts["movement"]
         return weak, far
@@ -480,16 +482,19 @@ class ShapeJob(own.OwnJob):
     def _checked_well(self, words):
         """The new body's check; a narrow pass is checked again on a finer mesh."""
         yield from self._checked(self.new, words, 0.3, 0.4)
-        first = self.answer
-        if self._cancel or not score.near_limit(first, self.opts["safety"], self.opts["movement"]):
-            return
-        size = score.FINER * (first["element"] or first["usual"])
-        yield from self._checked(self.new, words + ", once more with a finer mesh", 0.7, 0.3, size, first)
-        if self.answer is not None and self.answer["safety"] is not None:
-            self.answer = score.lower_of(first, self.answer)
-        elif not self._cancel:
-            self.answer = dict(first, once=self.unchecked)  # (no green without the second answer: score.verdict)
-        self.unchecked = ""
+        answers, failed = [self.answer], None
+        while not self._cancel and self.answer and score.once_more(answers, self.opts["safety"], self.opts["movement"]):
+            last, number = answers[-1], len(answers)
+            size = score.FINER * (last["element"] or last["usual"])
+            yield from self._checked(self.new, words + (", once more with a finer mesh" if number == 1 else ", with a still finer mesh"),
+                                     0.7 + 0.15 * (number - 1), 0.15, size, last)
+            if self.answer is None or self.answer["safety"] is None:
+                failed = self.unchecked
+                break
+            answers.append(self.answer)
+        if answers[0] and answers[0]["safety"] is not None and not self._cancel:
+            self.answer = score.together(answers, self.opts["safety"], self.opts["movement"], failed)
+            self.unchecked = ""
 
     def _checked(self, shape, words, start, share, element_size=0.0, like=None):
         """self.answer: the check's numbers, or None (self.unchecked says why). like: those of the first check of this body."""
@@ -549,6 +554,17 @@ class ShapeJob(own.OwnJob):
         if state == score.WEAK or damaged:
             advice = score.advice(part, self.answer, self.original, opts["safety"], opts["goal"], score.finer(opts) if damaged else None,
                                   opts["movement"])
+        elif state == score.UNKNOWN and (self.answer or {}).get("rising") and opts["goal"] == "stiff" and not corner:
+            left = dict(self.answer, safety=self.answer["safety"] / (1.0 + float(self.answer["rising"]) / 100.0))
+            advice = score.advice(part, left, self.original, opts["safety"], movement=opts["movement"])
+        # (what the same part under the same loads did with other weights, the last ten)
+        tried = [t for t in (found(self.study).get("tried") or []) if t["of"] == self.key and t["wanted"] == [opts["safety"], opts["movement"]]]
+        if opts["goal"] == "stiff" and not damaged and state != score.UNKNOWN:
+            advice = score.between(tried, part, self.answer, opts["safety"], opts["movement"]) or advice
+        if self.answer and self.answer.get("safety"):
+            tried = [t for t in tried if abs(t["part"] - part) > 1e-3][-9:] + [{
+                "of": self.key, "wanted": [opts["safety"], opts["movement"]], "part": part, "safety": self.answer["safety"],
+                "movement": self.answer["movement"]}]
         facts = dict(self.made["facts"])
         notes = ([doubt] if doubt else [score.at_corner(at)] if corner else []) + list(self.notes) + list(getattr(self.found, "notes", [])) + list(facts.pop("notes", []) or [])
         thin_at = [float(v) for v in (np.asarray(facts.get("thinnest_at") or (0, 0, 0)) @ np.asarray(setup.frame, float))]
@@ -568,7 +584,7 @@ class ShapeJob(own.OwnJob):
             "original": dict(self.original or {}, mass=setup.mass, volume=setup.volume), "target": target, "new": new,
             "part": part, "wanted": opts["safety"], "criteria": opts, "material": setup.material.get("name"),
             "cube": self.grid.step, "cubes": int(self.solid.sum()), "tries": self.tries, "facts": facts,
-            "efficiency": self.found.efficiency, "estimate": estimate, "doubt": doubt, "met": bool(self.found.met),
+            "efficiency": self.found.efficiency, "estimate": estimate, "doubt": doubt, "met": bool(self.found.met), "tried": tried,
             "imperial": _imperial(self.study.Document),
         }
         return {

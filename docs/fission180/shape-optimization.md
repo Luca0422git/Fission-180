@@ -40,8 +40,11 @@ The shape is built from small cubes, so an area thinner than a cube keeps one wh
   beside it, unless two meshes agree about it. Check the bolt and what it presses on separately.
 - **Amber, "Close to the limit ... could not be checked on a finer mesh"**: it passed once, narrowly, and nothing confirms it. Let a bit
   more material stay.
-- **Just enough** is checked twice, the second time with a finer mesh, and the lower number counts. So a part that seems to pass
-  may still turn out red.
+- **Amber, "Close to the limit ... it still got worse with every finer mesh"**: some spot works harder the closer one looks, and what
+  is left to your limit is less than what the last look took away. Let a bit more material stay.
+- **Just enough** is checked two or three times, each time with a finer mesh, and the lowest number counts. So a part that seems to
+  pass may still turn out red.
+- **Too strong after too weak**: once both are known, the card offers the weight between them.
 - **Red**: it does not. The card then offers a heavier part, for example "Try again with 45 % of the weight": one click.
 - **It moves too far**: only when you typed a length at **May move** in Shape Criteria. The part is strong enough, but bends more
   than that.
