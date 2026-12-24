@@ -224,6 +224,16 @@ def _off(x, y, ax, ay, bx, by):
     return ((x - ax - t * dx) ** 2 + (y - ay - t * dy) ** 2) ** 0.5
 
 
+def shows(design, what):
+    """3D PCB Settings: what the 3D board has besides its body and parts, any of "print", "vias" and "copper"."""
+    design.link.copper = "copper" in what
+    for name, on in (("vias", "vias" in what), ("plain", "print" not in what)):
+        if on:
+            design.link.options[name] = True
+        else:
+            design.link.options.pop(name, None)
+
+
 def board_shape(design):
     """(shape, colours, words): the bare board; (None, [], [why]) without a closed outline."""
     import Part
@@ -1131,6 +1141,23 @@ _PAINT = set()  # documents whose board is painted in a moment
 def _paint_now(name):
     _PAINT.discard(name)
     paint(App.listDocuments().get(name))
+
+
+def face_looks(step, faces):
+    """[the look of each face] of a step of the 3D board, as paint() gives them to the view; None for any other step."""
+    text = getattr(step, COLORS, "")
+    if not text:
+        return None
+    from . import appearance
+
+    out = []
+    try:
+        for color, opacity, count in json.loads(text):
+            rgb = tuple(int(color[i : i + 2], 16) / 255 for i in (1, 3, 5))
+            out += [appearance.custom(rgb, 0.4, 1 - opacity)] * count
+    except Exception as exc:
+        warn("3D board, colours of %s: %s" % (step.Label, exc))
+    return out if len(out) == faces else None
 
 
 def paint(doc):

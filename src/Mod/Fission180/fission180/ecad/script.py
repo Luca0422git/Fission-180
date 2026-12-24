@@ -37,6 +37,22 @@ def near(name, names, most=5):
     return " (there is %s%s)" % (", ".join(found), more)
 
 
+SHAPES = ("line", "rect", "circle", "arc", "poly")
+
+
+def shape(op):
+    """(kind, points as given) of an operation that draws: its points are as many as the shape needs."""
+    kind, points = op["shape"], [tuple(p) for p in op["points"]]
+    need = {"rect": (2, "two opposite corners"), "circle": (2, "its middle and a point on it"), "arc": (3, "its start, a point on it and its end")}.get(kind)
+    if need and len(points) != need[0]:
+        raise Refused("%s needs %d points: %s" % (kind, *need))
+    if kind == "poly" and len(points) < 3:
+        raise Refused("poly needs three corners or more")
+    if len(set(points)) < min(len(points), 3 if kind in ("poly", "arc") else 2):
+        raise Refused("the points of %s are all at one place" % kind if len(set(points)) == 1 else "two points of %s are at one place" % kind)
+    return kind, points
+
+
 def run(steps, ops):
     """Calls steps[op["do"]](op) for each; a refusal gets the operation's number."""
     for index, op in enumerate(ops):

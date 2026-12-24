@@ -6,15 +6,15 @@ Fusion: INSERT > My Library, and Add to My Library in the browser. Category: Imp
 
 ## What it does
 
-The person's own parts, kept for every design (a folder of theirs). search: by name, size, supplier or part number (empty: all of them). Look here before drawing a bought part. insert: a copy of a part as a component of the active design, at a point; the same part again is another occurrence of the first. add: a STEP, IGES or FCStd file, or a component or body of the design, into the library. supplier, number, link and license: only what the person or the file says, never a guess (left out: 'not stated'). Fission 180 downloads nothing: the person gets a supplier's file in their own browser. Standard screws, nuts and bearings that search answers are made by insert_hardware.
+The person's own parts, kept for every design (a folder of theirs). search: by name, size, supplier or part number (empty: all of them). Look here before drawing a bought part. insert: a copy of a part as a component of the active design, at a point; the same part again is another occurrence of the first. add: a STEP, IGES or FCStd file, or a component or body of the design, into the library. edit: another name, category or facts for a part of theirs (taking one out is the person's: the window asks first). supplier, number, link and license: only what the person or the file says, never a guess (left out: 'not stated'). Fission 180 downloads nothing: the person gets a supplier's file in their own browser. Standard screws, nuts and bearings that search answers are made by insert_hardware.
 
 ## Arguments
 
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
-| `action` (required) | `search` \| `insert` \| `add` |  |  |  | what to do |
+| `action` (required) | `search` \| `insert` \| `add` \| `edit` |  |  |  | what to do |
 | `search` | string |  |  |  | search: the words, a size or a part number |
-| `part` | string |  |  |  | insert: the part's name, or the key search answered |
+| `part` | string |  |  |  | insert, edit: the part's name, or the key search answered |
 | `at` | array of 3 number or strings |  |  |  | insert: where its origin goes [x, y, z] (default: the design's origin) |
 | `path` | string |  |  |  | add: the file (a full path) |
 | `component` | string |  |  |  | add: a component or a body of this design (its id or name) |
@@ -87,8 +87,17 @@ The call:
 The answer:
 
 ```text
-1 found, 1 of them the person's own.
-{"parts":[{"key":"mech:Brackets/Mounting plate.FCStd","name":"Mounting plate","category":"Brackets","kind":"mechanical","source":"Example"}]}
+9 found, 1 of them the person's own.
+{"parts":[
+{"key":"mech:Brackets/Mounting plate.FCStd","name":"Mounting plate","category":"Brackets","kind":"mechanical","source":"Example"},
+{"key":"elec:fission|Mounting hole M2","name":"Mounting hole M2","category":"Marks","kind":"electronic","license":"LGPL-2.1-or-later, free to use in your own designs","insert_with":"electronics_schematic"},
+{"key":"elec:fission|Mounting hole M2 with pad","name":"Mounting hole M2 with pad","category":"Marks","kind":"electronic","license":"LGPL-2.1-or-later, free to use in your own designs","insert_with":"electronics_schematic"},
+{"key":"elec:fission|Mounting hole M2.5","name":"Mounting hole M2.5","category":"Marks","kind":"electronic","license":"LGPL-2.1-or-later, free to use in your own designs","insert_with":"electronics_schematic"},
+{"key":"elec:fission|Mounting hole M2.5 with pad","name":"Mounting hole M2.5 with pad","category":"Marks","kind":"electronic","license":"LGPL-2.1-or-later, free to use in your own designs","insert_with":"electronics_schematic"},
+{"key":"elec:fission|Mounting hole M3","name":"Mounting hole M3","category":"Marks","kind":"electronic","license":"LGPL-2.1-or-later, free to use in your own designs","insert_with":"electronics_schematic"},
+{"key":"elec:fission|Mounting hole M3 with pad","name":"Mounting hole M3 with pad","category":"Marks","kind":"electronic","license":"LGPL-2.1-or-later, free to use in your own designs","insert_with":"electronics_schematic"},
+{"key":"elec:fission|Mounting hole M4","name":"Mounting hole M4","category":"Marks","kind":"electronic","license":"LGPL-2.1-or-later, free to use in your own designs","insert_with":"electronics_schematic"},
+{"key":"elec:fission|Mounting hole M4 with pad","name":"Mounting hole M4 with pad","category":"Marks","kind":"electronic","license":"LGPL-2.1-or-later, free to use in your own designs","insert_with":"electronics_schematic"}]}
 ```
 
 ## Example 3: a copy of it in another design, one undo step

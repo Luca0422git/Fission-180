@@ -21,11 +21,19 @@ SCHEMATIC = {
     "name_net": (("net", "name"), ()),
     "move": (("refs", "at|by|angle|mirror"), ()),
     "set": (("refs", "value|footprint|name|fields|fitted"), ()),
-    "delete": (("refs|net",), ()),
-    "sheet": (("name",), ()),
+    "delete": (("refs|net|at|sheet",), ()),
+    "sheet": (("name",), ("sheet",)),
     "arrange": ((), ("sheet",)),
     "number": ((), ()),
     "text": (("text", "at"), ("sheet",)),
+    "swap": (("pins",), ()),
+    "replace": (("refs", "part"), ()),
+    "bus": (("points", "net"), ("sheet",)),
+    "breakout": (("refs|at",), ("sheet",)),
+    "draw": (("shape", "points"), ("sheet",)),
+    "miter": (("at",), ("sheet",)),
+    "split": (("points",), ("sheet",)),
+    "optimize": ((), ("sheet",)),
 }
 BOARD = {
     "outline": (("size|points|diameter",), ("at", "radius")),
@@ -34,22 +42,29 @@ BOARD = {
     "layers": (("count|thickness",), ()),
     "arrange": ((), ("refs",)),
     "place": (("refs", "at|by|angle|side"), ()),
-    "lock": (("refs",), ("on",)),
+    "lock": (("refs|nets|everything",), ("on",)),
     "route": (("net|from|points",), ("to", "layer", "width")),
     "route_pair": (("from", "to"), ("layer", "points")),
-    "fanout": (("refs",), ()),
+    "fanout": (("refs|net",), ()),
     "autoroute": ((), ("nets",)),
     "via": (("at",), ("net", "diameter", "drill")),
     "pour": (("net",), ("layers", "points", "clearance", "connect", "rank")),
     "keepout": (("points",), ("layers",)),
-    "unroute": (("net|nets|everything",), ()),
+    "unroute": (("net|nets|at|everything",), ()),
     "rules": (("clearance|width|edge|annular|via|drill",), ()),
     "net_class": (("name",), ("nets", "clearance", "width", "via", "drill")),
     "text": (("text", "at"), ("layer", "height", "angle")),
     "delete": (("refs|at",), ()),
     "replace": (("refs", "footprint"), ()),
     "dimension": (("points", "at"), ("way", "layer")),
+    "draw": (("shape", "points"), ("layer", "width", "fill")),
+    "slice": (("points",), ("width", "layers")),
+    "split": (("at",), ()),
+    "miter": (("at",), ("radius", "way")),
+    "optimize": ((), ("nets",)),
+    "stitch": (("net",), ("pitch", "diameter", "drill")),
 }
+SHAPE = enum(("line", "rect", "circle", "arc", "poly"), "circle: middle, a point on it; arc: start, on it, end")
 
 PART = {
     "copy": (("part", "name"), ()),
@@ -61,6 +76,8 @@ PART = {
     "package": (("part", "package|footprint"), ()),
     "pads": (("part", "pads"), ("replace",)),
     "outline": (("part", "size"), ("courtyard",)),
+    "draw_symbol": (("part", "shape|text", "points"), ("replace",)),
+    "draw_footprint": (("part", "shape|text", "points"), ("replace",)),
     "connect": (("part", "pads|by_name"), ()),
     "model": (("part", "file|body|none|at|turn"), ()),
     "spice": (("part", "device"), ("pins", "model", "card")),
@@ -116,8 +133,10 @@ def _extra_board(args, problems):
             problems.append("%s: give one of size, points and diameter" % where)
         if what == "place" and len(one.get("refs") or ()) > 1 and "at" in one:
             problems.append("%s: at is for one part: one entry in refs (by moves several)" % where)
-        if what == "dimension" and len(one.get("points") or ()) not in (0, 2):
-            problems.append("%s: dimension measures between two points" % where)
+        if what in ("dimension", "slice") and len(one.get("points") or ()) not in (0, 2):
+            problems.append("%s: %s goes from one point to another: two points" % (where, what))
+        if one.get("way") in {"dimension": ("round",), "miter": ("parallel", "horizontal", "vertical")}.get(what, ()):
+            problems.append("%s: way %s does not go with %s" % (where, one["way"], what))
         if what in ("route", "route_pair"):
             _pins([one[k] for k in ("from", "to") if k in one], where, problems)
             if what == "route" and "points" not in one and ("from" in one) != ("to" in one):
@@ -155,6 +174,8 @@ def _extra_design(args, problems):
         problems.append("path goes with action open")
     if what == "rename" and "name" not in args:
         problems.append("rename needs name")
+    if what == "delete" and "design" not in args:
+        problems.append("delete needs design: the name of the one that goes")
     if what != "new" and "layers" in args:
         problems.append("layers goes with action new (electronics_board's layers changes a board that is there)")
     if args.get("layers", 2) % 2:
@@ -162,7 +183,7 @@ def _extra_design(args, problems):
 
 
 def define_design(opens=True):
-    actions = ("new", "open", "rename") if opens else ("new", "rename")
+    actions = ("new", "open", "rename", "delete") if opens else ("new", "rename", "delete")
     properties = {
         "action": enum(actions, "what to do", default="new"),
         "name": string("the design's (new) name"),
@@ -185,14 +206,14 @@ def define_design(opens=True):
         + ("open: path is a .kicad_pro, .kicad_sch or .kicad_pcb file, a .pro or .sch of KiCad 5, or a .sch or .brd of EAGLE 6 or newer "
            "(the other one beside it comes along); the schematic, the board, the footprints and the rules "
            "come in, and the answer says what of it Fission 180 keeps but does not understand. " if opens else "")
-        + "rename. Then: electronics_schematic draws the circuit, electronics_board makes the board, electronics_check checks "
+        + "rename; delete: the whole electronics design with its 3D board (only when the person asks; Undo brings it back). Then: electronics_schematic draws the circuit, electronics_board makes the board, electronics_check checks "
         "both, electronics_export writes the maker's files, electronics_to_design puts the board into the 3D design; "
         "electronics_info reads what is there. Everything goes by names: parts R1, pins R1.1 or U1.VCC, nets GND.",
         schema(properties),
         extra=_extra_design,
         needs=(),
         own_id=False,
-        title_fn=lambda a: "AI: " + {"open": "Open Electronics Files", "rename": "Rename Electronics Design"}.get(
+        title_fn=lambda a: "AI: " + {"open": "Open Electronics Files", "rename": "Rename Electronics Design", "delete": "Delete Electronics Design"}.get(
             a.get("action"), "New Electronics Design"),
         examples=examples,
     )
@@ -352,11 +373,13 @@ def define_part():
         "source (what the maker or the person said, never a guess), fields {Manufacturer, MPN...}. pins: the symbol's pins; the box "
         "draws itself; keep: the ones that are there stay. package: a package {family, sizes} made from sizes, or a footprint that "
         "is there. pads: pads by hand (replace: instead of the ones there). outline: the body [across, down] round the middle of the pads, "
-        "with silkscreen and courtyard. connect: pads {pin: [pads]}, or by_name: pins to pads called as their number or name. model: "
+        "with silkscreen and courtyard. draw_symbol, draw_footprint: a line, rectangle, circle, arc, polygon (shape) or a text at points, "
+        "on the symbol or the silkscreen (replace: instead of what is drawn there). connect: pads {pin: [pads]}, or by_name: pins to pads called as their number or name. model: "
         "the 3D shape: file (STEP) or body of this design (z up), kept in the design; at [x, y, z] mm and turn [x, y, z] degrees "
         "move it on the pads; none takes it away. spice: device (R, C, L, D, Q, M, J, X), its pins in the model's order, model, "
         "card. variant: the same symbol, another package to come. update: the placed ones (parts; all without) take what the "
-        "library has now; without it they stay as they were placed. rename, delete.\n"
+        "library has now, and all without parts take in what is new in the libraries on this computer first; without it they stay as they "
+        "were placed. rename, delete (also a symbol or a footprint that no part uses).\n"
         "Pads: mm, x right, y up. The answer says for each part whether it can be placed and what is still open.",
         schema(
             {
@@ -381,7 +404,10 @@ def define_part():
                             "package": {"type": "object", "description": '{"family": "soic", "sizes": {...}}: electronics_library families'},
                             "footprint": string("package: a footprint that is there"),
                             "pads": dict(either, description='pads: [{"number", "at": [x, y], "size": [w, h], "kind": smd|thru|npth, "drill", "shape", "angle"}]; connect: {pin: [pads]}'),
-                            "replace": boolean("pads: instead of the ones there", default=False),
+                            "replace": boolean("instead of the ones there", default=False),
+                            "shape": SHAPE,
+                            "points": array(numbers(2, "mm"), "draw_...: y up", 1, 200),
+                            "text": string("... instead of shape"),
                             "size": numbers(2, "outline: the body [across, down] mm"),
                             "courtyard": number("outline: how far outside, mm (0.25)"),
                             "by_name": boolean("connect: by number or name", default=False),
@@ -408,6 +434,7 @@ def define_part():
         examples=[
             example({"ops": [{"do": "copy", "part": "LED 0805", "name": "Status LED"}, {"do": "set", "part": "Status LED", "value": "Green"}]}, "a copy to change"),
             example({"ops": [{"do": "model", "part": "Status LED", "at": [0, 0, 0.1]}]}, "its 3D shape a little higher"),
+            example({"ops": [{"do": "draw_footprint", "part": "Status LED", "text": "ST", "points": [[0, 2]]}]}, "a text on its silkscreen"),
             example({"ops": [{"do": "update"}]}, "the placed parts take what the libraries have now"),
         ],
     )
@@ -509,8 +536,13 @@ def define_schematic():
         "lose their wires. no_connect: pins left open on purpose (refs: every pin of these parts that is still free). wire: along points. label: a net's name at a pin or a "
         "point; kind local (this sheet), global (every sheet), sheet (up to the sheet above). name_net: net gets another "
         "name. move: refs to at, or by [dx, dy], turned to angle; wires follow. set: value, footprint, name (another "
-        "R number), fields, fitted. delete: parts, or a net's wires. sheet: a new sheet inside the first one. arrange: "
-        "draws the sheet anew, the circuit stays the same. number: R1, R2... in order. text: a note.\n"
+        "R number), fields (Sim.Device: how it is simulated, - leaves it out), fitted. delete: parts, a net's wires, the wire, name or "
+        "drawing at a place, or a whole sheet. sheet: a new sheet inside the first one, or another name for sheet. arrange: "
+        "draws the sheet anew, the circuit stays the same. number: R1, R2... in order. text: a note. swap: two pins of a part that do the "
+        "same, or the two units they are on, change places. replace: refs become another part, wires stay. bus: a bus along points, "
+        "net its name, D[0..7]; breakout: its nets come out at a place, or the open pins of refs get nets with names. draw: a shape that "
+        "joins nothing. miter: the corner at a place is cut off, or made again. split: a wire at the first point is led over the second. "
+        "optimize: wires in one line become one.\n"
         "Sheet coordinates: mm, x to the right, y up, from the sheet's lower left corner; pins stand on a 1.27 mm grid. The "
         "answer says what changed in the nets and which pins are open.",
         schema(
@@ -532,11 +564,12 @@ def define_schematic():
                             "by": numbers(2, "[dx, dy] mm"),
                             "angle": number("0, 90, 180, 270 (counter-clockwise)"),
                             "mirror": enum(("", "x", "y"), "x: upside down, y: left to right"),
-                            "points": array(numbers(2, XY), "wire: its corners", 2, 200),
+                            "points": array(numbers(2, XY), "the corners", 2, 200),
+                            "shape": SHAPE,
                             "unit": integer("which gate of a part with several", minimum=1, maximum=100),
                             "footprint": string("another package"),
                             "name": string("name_net, set, sheet: the new name"),
-                            "fields": {"type": "object", "description": '{"MPN": "...", "Manufacturer": "..."}'},
+                            "fields": {"type": "object", "description": '{"MPN": "..."}'},
                             "fitted": boolean("false: not put on the board (DNP)"),
                             "text": string("what to write"),
                             "sheet": string("the sheet (default: the first)"),
@@ -559,6 +592,7 @@ def define_schematic():
                 {"ops": [{"do": "set", "refs": ["R1"], "value": "470"}, {"do": "arrange"}]},
                 "a value, and the sheet drawn anew",
             ),
+            example({"ops": [{"do": "swap", "pins": ["R1.1", "R1.2"]}]}, "two pins that do the same change places"),
         ],
     )
 
@@ -580,15 +614,19 @@ def define_board(autoroute=True):
         "one: diameter about at. cutout: the same, inside it. hole: a mounting hole at, diameter (M3: 3.2), pad: a copper "
         "ring. layers: count (2, 4...), thickness. arrange: places all parts (or refs) for you, and draws an outline that fits "
         "when there is none. place: refs to at or by, angle, side front or back; the tracks on it follow. lock: on false "
-        "unlocks. route: from a pad to a pad, or along points: [x, y], or [x, y, layer] for a via there; without points "
+        "unlocks; nets: their traces; everything: all parts. route: from a pad to a pad, or along points: [x, y], or [x, y, layer] for "
+        "a via there; without points "
         "it finds the way itself; net alone routes all of that net. route_pair: a differential pair (D+ and D-, CLK_P and "
-        "CLK_N), from a pad of one to the pad of the same signal; points: where both change the layer over vias. fanout: a via at each surface pad of refs. "
+        "CLK_N), from a pad of one to the pad of the same signal; points: where both change the layer over vias. fanout: a via at each surface pad of refs, or of net. "
         + ("autoroute: every net (or nets) that is still open. " if autoroute else "")
         + "via. pour: copper of a net on layers (default: the back), the whole board or inside points. keepout: no tracks, vias "
-        "or pour inside points. unroute: takes tracks and vias away. rules: the maker's smallest clearance, width, edge "
+        "or pour inside points. unroute: takes tracks and vias away (at: from pad to pad there). rules: the maker's smallest clearance, width, edge "
         "distance, ring, via and drill. net_class: width, clearance and via for nets. text: on the silkscreen. delete: a hole "
         "(refs), or what lies at a point. replace: another footprint with the same pins. dimension: the distance between two points, "
-        "its line through at; way: parallel, horizontal or vertical.\n"
+        "its line through at; way: parallel, horizontal or vertical. draw: a shape on the silkscreen or another layer. slice: cuts every trace "
+        "the line between two points crosses, width: the gap. split: the trace at a place in two. miter: its corner there is cut off, "
+        "radius from it, or rounded (way round). optimize: pieces in one line become one. stitch: vias every pitch (2.54) between a "
+        "net's pours on two layers.\n"
         "Coordinates: mm, x to the right, y up. Layers: F.Cu (top), In1.Cu..., B.Cu (bottom), F.SilkS. The answer says what is "
         "still not routed.",
         schema(
@@ -608,13 +646,16 @@ def define_board(autoroute=True):
                             "points": array(
                                 {"type": "array", "items": {"type": ["number", "string"]}},
                                 '[[x, y], ...]; route: [x, y, "B.Cu"] puts a via there', 2, 5000),
+                            "shape": SHAPE,
+                            "fill": boolean(),
+                            "pitch": positive("stitch: mm"),
                             "from": string('route: a pad, "R1.1"'),
                             "to": string("route: the other pad"),
                             "net": string("a net's name"),
                             "nets": _names("nets by name", 1000),
                             "layer": string("F.Cu, In1.Cu, B.Cu, F.SilkS"),
                             "layers": array(string(), '["F.Cu", "B.Cu"]', 1, 32),
-                            "width": positive("a track's (mm)"),
+                            "width": number("a track's, a line's, a gap (mm)", minimum=0),
                             "clearance": number("the gap to other copper (mm)", minimum=0),
                             "edge": number("copper to the board's edge (mm)", minimum=0),
                             "annular": number("the smallest ring round a hole (mm)", minimum=0),
@@ -627,11 +668,11 @@ def define_board(autoroute=True):
                             "thickness": positive("the board's (mm)"),
                             "name": string("net_class: its name"),
                             "footprint": string('replace: its name, "R_0603"'),
-                            "way": enum(("parallel", "horizontal", "vertical"), "dimension: what it measures", default="parallel"),
+                            "way": enum(("parallel", "horizontal", "vertical", "round"), "dimension; miter: round"),
                             "text": string("what to write"),
                             "height": positive("a letter's (mm)"),
                             "on": boolean("false: unlock"),
-                            "everything": boolean("unroute: every track and via"),
+                            "everything": boolean("lock, unroute"),
                         },
                         ["do"],
                     ),
@@ -656,6 +697,8 @@ def define_board(autoroute=True):
                          {"do": "route", "from": "J1.1", "to": "R1.1"}]},
                 "wide supply tracks, one of them routed",
             ),
+            example({"ops": [{"do": "lock", "everything": True}, {"do": "draw", "shape": "circle", "points": [[5, 5], [7, 5]]}]},
+                    "the parts stay where they are; a ring on the silkscreen"),
         ],
     )
 
@@ -836,7 +879,8 @@ def define_3d():
         "The answer's for_a_case has the boxes of the board and its connectors and the screw holes, in the design's coordinates. "
         "enclosure: makes a box and a lid round the board in the same call ({} takes the usual sizes; called again it changes that "
         "box): standoffs under the mounting holes, cut-outs for the connectors at the edge, and it follows the board. It is made of "
-        "sketches and extrudes with user parameters (Case_Wall ...): add your own steps with the ordinary tools.",
+        "sketches and extrudes with user parameters (Case_Wall ...): add your own steps with the ordinary tools. show: what the 3D board "
+        "has besides (the list is all of it): print (traces and silkscreen as a picture), vias (holes of small ones), copper (traces as bodies, slow).",
         schema(
             {
                 "outline": string('a sketch (id or name), or "own"'),
@@ -852,12 +896,14 @@ def define_3d():
                         "above": positive("... over it"),
                         "standoff": positive("diameter"),
                         "screw": positive("its hole"),
+                        "split": number("lid begins at, over the board"),
                         "gap": number("round a connector; 0.5"),
                         "openings": {"type": "object", "additionalProperties": {"type": "boolean"},
                                      "description": '{"J1": false}: no cut-out there'},
                     },
                     description="a box and a lid round it (mm; the rest is worked out)",
                 ),
+                "show": array(enum(("print", "vias", "copper")), "all it shows", 0, 3),
                 "design": _which(),
             }
         ),
@@ -866,6 +912,7 @@ def define_3d():
         examples=[
             example({}, "the board as a component"),
             example({"outline": "Board outline"}, "its edge from a sketch, and following it"),
+            example({"show": ["print", "vias"]}, "the holes of small vias too"),
             example({"enclosure": {"wall": 2.5, "openings": {"J1": True}}}, "a box and a lid round it"),
         ],
     )

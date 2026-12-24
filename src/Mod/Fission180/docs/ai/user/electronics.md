@@ -266,5 +266,6 @@ A big project takes a few seconds. A small window shows how far it is, and `Canc
 
 Ask the assistant in plain words: *"Make me a board with an NE555 that blinks an LED once a second, for a 9 V battery, 30 x 40 mm."*
 It draws the schematic, places and routes the board, checks both, and shows you pictures. Every step it takes is one step of
-Undo, and everything it made can be changed by hand. Two things stay yours: say which parts you really have, and
+Undo, and everything it made can be changed by hand. It can do what the ribbon and the menus do, down to cutting a trace or swapping
+two pins. Some things stay yours: say which parts you really have, approve a finding of ERC or DRC, take a part out of My Library, and
 look at the result before you order.

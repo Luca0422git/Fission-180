@@ -551,7 +551,7 @@ BRIEF = {
     "status, pause, resume, save, stop. Needs the window.",
     # -- electronics --------------------------------------------------------------------------
     "electronics_design": "Start an electronics design (circuit: a schematic and its PCB, linked), open a KiCad or EAGLE design as one, "
-    "or rename. Then electronics_schematic, electronics_board, electronics_check, electronics_export. Recipe: docs_read "
+    "rename or delete one. Then electronics_schematic, electronics_board, electronics_check, electronics_export. Recipe: docs_read "
     "recipes/first-circuit-board.md.",
     "electronics_info": "Read a circuit and its board by names (R1, U1.VCC, GND): summary with open pins and unrouted nets, or "
     "parts, nets, pins, tracks, rules. Board places: mm, y up.",
@@ -559,12 +559,12 @@ BRIEF = {
     "package family with sizes, a box with your pins; numbers from its data sheet, never from memory.",
     "electronics_schematic": "Draw or change the schematic: ops, one undo step, all or none. Whole circuit: place every part "
     "with nets {pin: net}; without `at` it is laid out and wired for you. Also connect / disconnect pins, no_connect, wire, "
-    "label, name_net, move, set (value, footprint, name, fields, fitted), delete, sheet, arrange, number, text. The board "
-    "follows. mm from the sheet's lower left, y up.",
+    "label, name_net, move, set (value, footprint, name, fields, fitted), delete, sheet, arrange, number, text, swap (pins or units), "
+    "replace, bus D[0..7], breakout. The board follows. mm from the sheet's lower left, y up.",
     "electronics_board": "Make or change the PCB: ops, one undo step, all or none. Usual: outline, arrange, pour GND on B.Cu, "
     "autoroute, then electronics_check. outline / cutout: size, points or diameter; hole; layers count; place refs at, by, "
     "angle, side; lock; route from pad to pad or along points; via; pour; keepout; unroute; rules (the maker's smallest); "
-    "net_class; text; delete. mm, y up. Parts come from the schematic.",
+    "net_class; text; draw; delete; stitch pours; slice, split, miter (at a corner, radius) traces. mm, y up. Parts come from the schematic.",
     "electronics_check": "ERC (the circuit's rules) and DRC (clearances, holes, edges, unrouted) with place and remedy of each "
     "finding. No error may be left before the board is ordered.",
     "electronics_simulate": "What the drawn circuit does (SPICE): analysis op (at rest), tran (over time), dc (a supply swept), "
@@ -613,14 +613,14 @@ _REFS = (
 )
 ARGS = {
     "my_library.search": "words, a size or a part number",
-    "my_library.part": "insert: its name or key",
+    "my_library.part": "insert, edit: name or key",
     "my_library.at": "insert: [x, y, z]",
     "my_library.path": "add: a full path",
     "my_library.component": "add: a component or body, id or name",
-    "my_library.name": "add: the part's name",
+    "my_library.name": "add, edit: its name",
     "my_library.category": "Fasteners/Metric",
-    "my_library.number": "add: the supplier's",
-    "my_library.words": "add: to find it by",
+    "my_library.number": "the supplier's",
+    "my_library.words": "to find it by",
     "electronics_part.checked_with": "data sheet and page of its sizes and pins",
     "electronics_part.source": "who made it",
     "electronics_part.prefix": "R, U",
@@ -639,6 +639,55 @@ ARGS = {
     "electronics_library_files.on": "searched or not",
     "electronics_library_files.forget": "off the list",
     "electronics_board.angle": "degrees, counter-clockwise",
+    "electronics_board.refs": '["R1", "D1"]',
+    "electronics_board.points": '[x, y]...; route: [x, y, "B.Cu"]: a via there',
+    "electronics_board.from": 'a pad, "R1.1"',
+    "electronics_board.to": "the other pad",
+    "electronics_board.nets": "",
+    "electronics_board.layer": "F.Cu, In1.Cu, F.SilkS",
+    "electronics_board.annular": "the ring round a hole",
+    "electronics_board.pad": "hole: its copper ring",
+    "electronics_board.footprint": 'replace: "R_0603"',
+    "electronics_board.width": "of a track, line, gap",
+    "electronics_schematic.refs": '["R1", "D1"]',
+    "electronics_schematic.pins": '"R1.1", "U1.VCC"',
+    "electronics_schematic.angle": "0, 90, 180, 270",
+    "electronics_schematic.unit": "which gate",
+    "electronics_schematic.fitted": "false: not on the board (DNP)",
+    "electronics_schematic.part": "of the library",
+    "electronics_schematic.sheet": "(default: the first)",
+    "electronics_part.pads": '[{"number", "at": [x, y], "size": [w, h], "kind": smd|thru|npth, "drill"}]; connect: {pin: [pads]}',
+    "electronics_part.shape": "circle: middle, edge; arc: 3 points",
+    "electronics_schematic.shape": "circle: middle, edge; arc: 3 points",
+    "electronics_board.shape": "circle: middle, edge; arc: 3 points",
+    "electronics_part.description": "",
+    "electronics_part.category": "",
+    "electronics_part.value": "",
+    "electronics_part.license": "as its maker says",
+    "electronics_part.datasheet": "address or file",
+    "electronics_part.by_name": "connect: pins and pads of one name",
+    "electronics_part.body": "model: of this design",
+    "electronics_part.none": "model: away",
+    "electronics_part.keep": "pins: the others stay",
+    "electronics_schematic.value": "4.7k, 100nF",
+    "electronics_schematic.nets": '{pin: net}, {"1": "+5V"}',
+    "electronics_part.fields": '{"MPN": "..."}',
+    "electronics_part.footprint": "package: one that is there",
+    "electronics_part.courtyard": "outline: outside it, mm (0.25)",
+    "electronics_part.name": "the new name",
+    "electronics_part.file": "model: a STEP file",
+    "electronics_library.name": "make: its name",
+    "electronics_library.footprint": "make: one that is there",
+    "electronics_library.symbol": "make: one there, R",
+    "electronics_library.source": "make: where sizes and pins are from",
+    "electronics_library.prefix": "make: R, U, J",
+    "electronics_library.value": "",
+    "electronics_library.description": "make: what it is",
+    "electronics_library.words": "all must fit",
+    "electronics_library.sizes": "by name: mm and counts",
+    "electronics_picture.sheet": "(default: the first)",
+    "electronics_picture.nets": "drawn bright",
+    "electronics_picture.path": "also a PNG here",
     "lattice.body": "(default: the only one)",
     "lattice.lattice": "change this one (its id)",
     "lattice.fill": "hollow: the closed hollow of a shelled body",

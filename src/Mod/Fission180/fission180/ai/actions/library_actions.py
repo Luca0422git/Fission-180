@@ -16,7 +16,7 @@ def my_library(ctx, args):
     from ...my_library_core import LibraryError
 
     try:
-        return {"search": _search, "insert": _insert, "add": _add}[args["action"]](ctx, args)
+        return {"search": _search, "insert": _insert, "add": _add, "edit": _edit}[args["action"]](ctx, args)
     except LibraryError as exc:
         raise UserError("Not done: %s" % exc)
 
@@ -116,6 +116,17 @@ def comp_box(comp):
         whole.add(one)
     numbers = (whole.XMin, whole.YMin, whole.ZMin, whole.XMax, whole.YMax, whole.ZMax)
     return ", in the design from [%s] to [%s]" % tuple(", ".join("%g" % (round(v, 3) + 0.0) for v in part) for part in (numbers[:3], numbers[3:]))
+
+
+def _edit(ctx, args):
+    """Another name, category or facts, as the window's Edit does it."""
+    from ... import my_library as library
+
+    entry = _the_part(_look(), args["part"])
+    facts = {name: args[name] for name in ("supplier", "number", "link", "license", "words") if name in args}
+    now = library.change(entry, args.get("name"), args.get("category"), **facts)
+    library.changed()
+    return json_result(_row(now), "%s in My Library is changed (key %s). The designs that use it stay as they are." % (now.name, now.key))
 
 
 def _add(ctx, args):
