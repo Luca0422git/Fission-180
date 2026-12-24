@@ -51,6 +51,10 @@ merge" (session_01FXUmC6zUCXDSzGwDJ7Bsy2) merges the three feature sessions when
 - Open, for a patch: parts often come out "Close to the limit" and need 5 to 10 % more weight; the first check of a form takes about six
   minutes, hardly any of it in the solver; the two older corner rules ask only the middle of an edge (code on a local branch, idea in the
   parity page); searches take 20 minutes to hours; Fine is not timed; no real part or box was measured.
+- Full run 51651150973 on 1a4966b6359: 14 of 19 groups green; red were only what develop 680bcb996d mends and two of ours, mended after it (the study
+  list has no grey type left; a stopped solver's unfinished line). Not run again as a whole on `next/generative`: the Beta 7 merge does that.
+- 16 of 24 bodies of real searches have a very narrow place in the skin (0.02 to 0.05 cubes); said to the person since 24 Dec. The next step would be
+  to make them without; `next/gen-c-later` holds a postponed mend of a corner rule.
 - To look at: with one editable form of 696 smooth faces FreeCAD's own cut gave a kept body back whole (`generative_real_check`, "free"); the
   form itself was sound (weight, strength, holes). Whoever cuts such a form with another body may meet that. Not proven on the kept form.
 - Branches `next/bench*` are measuring records: take single files, never merge them. `next/gen-b-set`, `next/gen-*-trial`: never merge.
