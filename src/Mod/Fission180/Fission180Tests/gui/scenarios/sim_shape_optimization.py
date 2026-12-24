@@ -57,7 +57,7 @@ def setup():
     Gui.activateWorkbench("Fission180Workbench")
     doc = App.newDocument("ShapeGui")
     doc.UndoMode = 1
-    made.cantilever(doc, (100.0, 20.0, 40.0), 2000.0, "shape_optimization")
+    made.cantilever(doc, (100.0, 20.0, 40.0), 1000.0, "shape_optimization")  # (safety factor 3.5 to 4.8 by the mesh: enough by far for the 2 asked first, not for 6)
     doc.recompute()
     h.fit()
 
@@ -203,7 +203,7 @@ def d_look():
 def e_change():
     from fission180 import shape_study, simulation_dialogs
 
-    simulation_dialogs._transaction(App.ActiveDocument, "Shape Criteria", lambda: shape_study.set_criteria(study(), {"safety": 4.0}))
+    simulation_dialogs._transaction(App.ActiveDocument, "Shape Criteria", lambda: shape_study.set_criteria(study(), {"safety": 6.0}))
 
 
 e_change.done = lambda: card() is not None and card().warning.isVisible()

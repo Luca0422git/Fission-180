@@ -151,6 +151,8 @@ def results(study):
         "strong_enough": {"too weak": False, "not known": None}.get(score.outcome(done), True), "outcome": score.outcome(done), "verdict": done["text"], "advice": (done.get("advice") or {}).get("text"),
         "percent_of_weight": done["part"] * 100.0, "original": column(done["original"]), "target": column(done["target"]),
         "new": dict(column(done["new"]), at=done["new"].get("at"), load_cases=done["new"].get("cases")),
+        # (a crease nobody can judge counts with a careful bound: the safety factor without it, and why)
+        "not_settled": {"because": done["new"]["open"], "safety_without_the_bound": done["new"].get("surely")} if done["new"].get("open") else None,
         "estimate_on_cubes": done["estimate"], "doubt": done.get("doubt") or None, "cube_mm": done["cube"],
         "material": done["material"], "tries": done.get("tries", 1),
         "seconds": sim.summary(study).get("timings"), "notes": sim.summary(study).get("notes"),
