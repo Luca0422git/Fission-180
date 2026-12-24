@@ -499,17 +499,15 @@ def lost_gap_words(near, finer=True):
 
 
 def across_words(across):
-    """across: [(part, the part whose heat's way is lost, mm)] joined only by air that the grid does have."""
-    said = ["%s and %s (%.2g mm)" % row for row in across]
-    return ("The heat also goes through the thin air between %s: what is lost on the far side makes %s warmer too."
-            % (_named(said), _named([row[0] for row in across])))
+    """across: [(part, the part whose heat's way is lost, mm)] joined only by thin air that the grid does have."""
+    return ("Heat also goes through the thin air between %s, so what is lost on one side of it may make the parts on the other "
+            "side much warmer too." % _named(["%s and %s (%.2g mm)" % row for row in across]))
 
 
 def less_words(less):
-    """less: {part: share of its rise over the room} for parts that a lost gap reaches only a little."""
+    """less: {part: K} for parts that a lost gap reaches only a little."""
     names = sorted(less, key=less.get, reverse=True)
-    return ("What is lost in the heat's way may also make %s warmer than shown: by up to about %d %% of the rise over the room."
-            % (_named(names), max(1, round(100.0 * less[names[0]]))))
+    return ("What is lost in the heat's way may also make %s warmer than shown: by about %.2g °C at most." % (_named(names), less[names[0]]))
 
 
 def gaps_first(notes):

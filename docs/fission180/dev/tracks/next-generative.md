@@ -9,7 +9,25 @@ you choose becomes a body.
 
 ## State
 
-**Not finished, and switched off:** the workspace is grey and Claude is not offered its tools. This page is filled in while the checks run.
+**Switched off:** the workspace is grey and Claude is not offered its tools. All of it is built, from the ribbon to the finished body. The
+last independent review found one serious point here, which is mended. Before it is switched on:
+
+1. "Any shape" and milling run once more with the newest rules, and the bracket's print gets to its end.
+2. The whole set of tests is green on the joined branch, in the window too.
+3. The strength check it shares with Shape Optimization has its last review points in (another helper is at it).
+4. The four example answers for Claude are recorded.
+
+## Look at it in five minutes
+
+It is grey in a normal start. To look before it is switched on, start Fission 180 with `FISSION180_GENERATIVE=1` set.
+
+1. Draw two rings (outside 18 mm, hole 8 mm, 10 mm high), 60 mm apart, and a box between them where a tool needs room.
+2. Workspace button > **GENERATIVE DESIGN**, **New Study**. **Keep**: the two rings. **Avoid**: the box.
+3. Structural Constraints: click the **inside** of one ring's hole, Fixed. Structural Loads: click the inside of the other, 500 N downwards.
+4. Study Settings: Detail **Draft**. Ways of Making: tick **3D print** beside Unrestricted. Preview Space shows where material may go.
+5. **Generate.** It says how long it may take, some minutes a part, and you can go on working.
+6. **Explore**: the parts side by side, weight and safety factor under each, the recommended one with its reason. Choose one,
+   **Make a Body of It**. One Undo takes it back.
 
 ## Real runs
 
@@ -20,13 +38,17 @@ The same part each time: two small aluminium bosses 60 mm apart with a tool's ro
 | Way | Found | Weight | Weights tried | Time | As a form | Result |
 |---|---|---|---|---|---|---|
 | Cutting | 2.35 | 45.3 g | 6 | 15 min | 2.37, 45.2 g | proven: the stress stays the same on four finer and finer meshes |
-| Milling from above and below, 6 mm cutter | 2.33 | 45.4 g | | 28 min | 2.31 | holds. A shape of 39.0 g was left out: where the new skin meets a face that stays, in a corner of 72 degrees, nobody can say the stress. Counted carefully it has 1.23, else 2.02 |
+| Milling from above and below, 6 mm cutter | 2.33 | 45.4 g | 6 | 29 min | 2.31 | holds. A shape of 39.0 g was left out: where the new skin meets a face that stays, in a corner of 72 degrees, nobody can say the stress. Counted carefully it has 1.23, else 2.02 |
 | 3D print, upwards | 2.04 | 44.2 g | 4 | 26 min | 1.94, 44.2 g: **too weak** | the solid holds, barely: 2.27, 2.05 and 2.04 on three finer and finer meshes |
-| Any shape | 2.34 | 47.2 g | 5 | 49 min | 2.34, 47.1 g | holds. Still 7 % heavier than the printed one: its shape could not get lighter, and no other was searched. That is changed, and it runs again |
+| Any shape | 2.47 | 48.7 g | 6 | 33 min | none | holds, but still heavier than the printed one. Two parts of 46 g held as well and were left out for thin ribs, which was a fault of the program. It is mended, and the run is to be done again |
 | Stiffest, any shape (two in one go) | 2.10 | 45.1 g | 2 | | 2.08 | **not settled**: with the newer rule for sharp creases a careful count gives 1.74, so it would be "Not checked" now |
 | Stiffest, 3D print (two in one go) | 2.26 | 46.3 g | | | 2.33 | holds, recommended: it gives way less, 0.220 mm against 0.253 mm |
-| Own weight | | | | | | running |
-| The jet engine bracket (GE, 2013) | | | | | | running. So far: any shape holds with about 470 g; a print straight up needs 790 to 840 g, because most of the extra only holds up what would hang in the air. The print says so |
+| Own weight pulls too | 2.37 | 50.3 g | 2 | 19 min | 2.39, 50.2 g | holds |
+| **The jet engine bracket** (GE, 2013), titanium, any shape; 1.1 asked against yield | 1.10 | **470 g** | 3 | 2 h for both | | holds under all four published loads: 77 % lighter than the original (2,033 g). The winner of the contest had 327 g |
+| The bracket as a 3D print, straight up | | 790 to 840 g needed | | | | **stopped after 2 h, not finished.** Most of the extra weight only holds up what would hang in the air |
+
+The bracket's outer size and loads are the published ones. Where its holes sit was read off pictures, and the twisting load could not be
+looked up a second time, so compare its weight roughly.
 
 The stress right at the rim of a hole that is held Fixed grows with every finer mesh (such a rim is a sharp edge, held perfectly stiff).
 The check leaves those rims out and says so; the numbers above are from everywhere else.
@@ -57,7 +79,7 @@ part says how many that were.
   looks sideways: on the second mesh 2.08 instead of 1.63, for a part that moves 15 % more. One part each.
 - **Thin ribs are a note, not a fault, for "any shape"** when you typed no thinnest wall. The strength check then has to have two
   elements across the thinnest rib; where no mesh here gets that fine, the part is "Not checked". A thickness you type stays a limit, and so do a
-  print's and a cutter's own. (43 g held with 2.54 and was left out for 48.7 g.)
+  print's and a cutter's own. (46 g held with 2.54 on three meshes and was left out for 48.7 g.)
 - **A bolt has to get in.** In a milled part the room over a bolt's head stays open up to the side the cutter comes from. Any other part
   says so when new material stands in front of every mouth of a hole.
 - **A shape at its lightest is left at once, and another one is searched with less** as long as the part is clearly stronger than asked and
@@ -78,21 +100,25 @@ part says how many that were.
 - Cut parts come from one sheet, as thick as what the kept bodies share along the cut. The part says how thick that is.
 - Headset and phone leave this workspace out, like Simulation: the solver and SciPy are not there. A design with such parts opens
   there and keeps them.
-
 - **Today's limits judge every part** (an independent review found old ones still recommended). Raise the safety factor and the parts made
   before say "Below the limits" at once. Where another part would come out (space, loads, material, print angle, cutter), they are out of
   date. The new body gets the material the part was checked with, and its name says when something is wrong with it.
 - No known strength, no pass. A kept body that stands out of the sheet, and a clearance that is not kept on the finished part: no pass.
-- Outcomes of a study that was undone stay as long as Redo may bring it back; they are taken out when the design is next opened
-
+- Outcomes of a study that was undone stay as long as Redo may bring it back; they are taken out when the design is next opened.
 - **The form follows the solid's rule**: finer meshes near the limit, today's limits, its own numbers in the answers. (The first printed
   part held with 2.04; its form had 1.94, was checked on one mesh, and only a sentence said so.)
+
+- **What the check could not settle is never green**: a corner so sharp that every finer mesh finds more stress, a crease nobody can judge,
+  ribs too thin for the mesh. Such a part says "Not checked" and why. All the check found is kept with the part, so it stays that way when you change a limit.
+- **Looking changes nothing.** Opening one part made the others "out of date", because the size of a round body was measured on the mesh it
+  is drawn with. Mended here; ordinary simulation studies have the same fault, and it is with the people of the release.
+- A print more than 1.25 times as heavy as the unrestricted part says so, and that another build direction may help.
 
 ## Missing
 
 - **An editable form of every part.** An outcome becomes a form you push and pull; a second step keeps the avoided bodies free
-  and the kept ones exact, and the form gets a Static Stress check of its own. In round four 4 of 4 became one so far, and
-  3 of the 4 keep the limits. Of 39
+  and the kept ones exact, and the form gets a Static Stress check of its own. In round four most did: cutting, milling, own weight and
+  the two stiffest parts kept the limits as forms, the printed part's was too weak, and "any shape" gave none. Of 39
   harder bodies kept for judging, 20 gave a right form, 19 were refused with the reason (13 thin or crowded places, 5 no strength check
   could be run, 1 lost a rib or an opening), and none came out wrong. The solid is always there, and the button, the help page and the
   AI tool say so.

@@ -69,7 +69,7 @@ a test's size and not a study's.
 | The fan with a fixed flow, without and with that guard | chip 68.7 °C both times; the fan must make 2.75 and 64.4 Pa | the flow is given, so only the pressure may change; few small fans make 64 Pa | 0.01 % |
 | Chip, spreader, 0.09 mm of air, sink; the same with 0.11 mm; 5 W, limit 180 °C | chip 138.7 °C, "Not judged"; 266.7 °C, "Too hot" | the gap must count for the chip too, though the spreader is between; a part that touches none keeps its verdict | |
 | Chip, 0.15 mm of air, spreader with a boss of 7 x 7 mm, 0.09 mm of air, sink; the same with 0.11 mm; 5 W, limit 205 °C | chip 148.7 °C, "Not judged"; 222.7 °C, "Too hot" | the lost gap must count through the air too | |
-| How much warmer the chip there really gets, by the guess with one temperature per part; 0.15, 1.5 and 5 mm of air to the spreader | rise x 1.50, 1.13, 1.02 | solved with the gap: x 1.61, 1.16, 1.02 | the study counts twice the guess |
+| Board, chip, 0.15 mm of air, a cap, a plastic pad, a spreader with a boss of 3.5 x 3.5 mm, 0.09 mm of air, sink; with 0.11 mm; limit 210 °C | chip 159.2 °C, "Not judged"; 234.4 °C, "Too hot" (boss of 7 x 7 mm: 153.1 and 213.7) | a green was wrong here before | |
 | A pin in a bore with a plastic sleeve of 0.06 mm that the grid does not have | chip 112.5 °C | must say "Not judged" | |
 | The fan's slots with six cells each instead of one | chip 64.37 instead of 68.71 °C | the change must lie inside the doubt that is left: 6.6 °C for the grid alone | |
 | A sink drawn 0.08 mm over the chip | chip 84.2 °C, sink 84.1 °C | both must say "Not judged", with the gap named before any finer grid | 0.003 % |
@@ -133,10 +133,12 @@ six cells (`fans_slots`): the chip changed by -4.4 °C on a small grid with 1 ce
 but not surely"); none of it takes a red back.
 
 Not judged at all: a part beside a gap the grid lost (drawn 0.1 mm wide or less: no grid has it), a part too thin or too small for the
-grid, every part joined to one of these by touching, over any number of parts (the heat goes on through them), every part that thin
-air joins to these so well that the lost gap may make it warmer by more than a quarter of its rise (twice what a guess with one temperature per part
-gives: heat goes over where parts touch, through still air of 0.026 W/(m K) between them plus radiation, and off into the room; once with the lost gap, once without;
-less than a quarter is one more doubt, and is said), and a body that stands for a fan or a grille. No finer grid is advised where none would help. When the calculation had less heat
+grid, every part joined to one of these by touching, over any number of parts (the heat goes on through them), every part that air of
+10 mm or less joins to these, directly or over other parts, whatever lies between (plastic too). No estimate decides that: how much
+gets through a chain of parts depends on where in them the heat runs, and an estimate
+with one temperature per part said 1.11 times as warm where the solver finds 1.53 times. A part that stands farther
+off is judged, with what wide air and radiation can bring it added to its doubt (from parts as warm as all the watts would make their open faces, against 5 W/(m² K) from
+its own), and a body that stands for a fan or a grille. No finer grid is advised where none would help. When the calculation had less heat
 than the study gives its parts, nothing is judged (red); heat on a body that stands for a fan or a grille is refused before the solve.
 Results of a design that has changed since show no green: "Out of date: solve again", in the window, the legend, the panel and
 the AI tools' answer.

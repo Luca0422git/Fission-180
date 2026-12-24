@@ -2,7 +2,11 @@
 """Generative Design's arithmetic (fission180/generative_core.py): settings, the list of outcomes, how well a body can be
 made against shapes whose answer is known, the recommendation, and a mesh packed for the file."""
 
+import copy
+import inspect
+import json
 import math
+import re
 import unittest
 
 try:
@@ -380,7 +384,7 @@ class Tries(unittest.TestCase):
         self.assertIsNone(core.next_try(self.goal, [dict(t) for t in self.tries((1, 60.0, 2.9), (2, 52.0, 2.5), (3, 46.0, 2.1))] , 18.9))
 
     def test_a_lighter_one_that_was_refused_is_said(self):
-        """Any shape, 24 December 2026: 43.05 g held with 2.54 and was left out for its thin ribs; 39.14 g fell from 2.13 to 1.68."""
+        """Any shape, 24 December 2026: one that held was left out for its thin ribs; 39.14 g fell from 2.13 to 1.68."""
         rows = self.tries((1, 52.86, 2.92), (2, 48.73, 2.52), (3, 43.05, 2.54), (4, 39.14, 1.68))
         rows[2].update(met=False, missed="12 cubes cannot be made the way asked for")
         rows[3].update(good=False, unsure=True)
@@ -389,6 +393,13 @@ class Tries(unittest.TestCase):
         self.assertIn("another shape with 39.1 g did not hold", said)
         rows[3].update(found=2.05)
         self.assertIn("39.1 g is too close to the limit to rely on", core.no_lighter(self.goal, rows, rows[1], least=18.9, say=lambda kg: "%.1f g" % kg))
+        # (free4: 45.2 g stopped only by the bound of a crease nobody can judge, 1.74, and 2.48 without it)
+        found = {"safety": 1.74, "surely": 2.48, "open": "a corner", "movement": 0.2}
+        rows = self.tries((1, 52.86, 2.92), (2, 48.73, 2.52), (3, 45.2, 1.74))
+        rows[2].update(good=core.good(self.goal, found), doubt=shape_study_core.only_by_a_bound(found, *core.asked_of(self.goal)), unsure=True)
+        said = core.no_lighter(self.goal, rows, rows[1], least=18.9, say=lambda kg: "%.1f g" % kg)
+        self.assertIn("another shape with 45.2 g is too close to the limit to rely on", said)
+        self.assertNotIn("did not hold", said)
 
     def test_a_hole_nothing_gets_into(self):
         """A plate over the one end of a hole is no fault while the other is open; over both it is; what a kept body shuts is the person's."""
@@ -425,6 +436,46 @@ class Tries(unittest.TestCase):
         for other in (dict(material_key="al"), dict(goal={"goal": core.LIGHT, "safety": 2.0}), dict(stale=True), dict(state=core.BELOW), dict(state=core.UNCHECKED)):
             self.assertEqual(said(row(core.FREE, 0.47, **other), row(core.PRINT, 0.79)), [0, 0], other)
         self.assertEqual(said(row(core.PRINT, 0.79)), [0])
+
+    AMBER = {  # what verdict() calls unknown: the answers of the meshes, why the last check gave none, the thinnest rib without two elements
+        "ONCE": ([{"safety": 2.1}], "no answer", ""),
+        "STILL_ROUGH": ([{"safety": s, "rough": True, "long": True, "cases": [{"safety": s, "rough": True, "long": True}]} for s in (2.8, 2.7, 2.65)], None, ""),
+        "COARSE": ([{"safety": 3.4}], None, "1.2"),
+        "RISING": ([{"safety": s} for s in (2.3, 2.2, 2.05)], None, ""),
+        "SHARP": ([{"safety": 2.6, "sharp": {"safety": 2.6, "at": (0.0, 0.0, 0.0)}}], None, ""),
+        "OWN": ([{"safety": 3.4, "own": {"safety": 2.6, "at": (0.0, 0.0, 0.0)}}], None, ""),
+        "CUT": ([{"safety": 3.4, "cut": {"safety": 2.6, "at": (0.0, 0.0, 0.0)}}], None, ""),
+        "DOUBT": ([{"safety": 1.74, "surely": 2.48, "open": "a corner"}], None, ""),
+    }
+
+    def test_what_is_not_settled_stays_so(self):
+        """Every reason of the shared check for amber, kept in the file and judged again: as it was made, with a limit on the movement,
+        with 1.95 instead of 2; the solid and the form. (2.6 of 2 at a sharp corner became a pass, 2026-12-24.)"""
+        said = set(re.findall(r"return UNKNOWN, ([A-Z]+) %", inspect.getsource(shape_study_core.verdict)))
+        self.assertEqual(said | {"STILL_ROUGH"}, set(self.AMBER), "a new reason of verdict(): add it to AMBER")
+        chosen = copy.deepcopy(core.DEFAULTS)
+        chosen["light"].update(on=True, safety=2.0, movement=0.0)
+        goal, making = core.objectives(chosen)[0], core.makings(chosen)[0]
+        for kind, (answers, failed, coarse) in self.AMBER.items():
+            answers = [dict({"movement": 0.1, "notes": ["words"]}, **a) for a in answers]
+            found = shape_study_core.together(answers, *core.asked_of(goal), failed)
+            found["coarse"] = coarse
+            words = max(re.split("%[s%]", getattr(shape_study_core, kind)), key=len)  # (the longest piece between its numbers)
+            state, why = shape_study_core.verdict(found, *core.asked_of(goal))
+            self.assertEqual(state, shape_study_core.UNKNOWN, kind)
+            self.assertIn(words, why)
+            answers = json.loads(json.dumps([shape_study_core.kept(a) for a in answers]))
+            body = {"safety": found["safety"], "movement": 0.1, "mass": 0.05, "answers": answers, "broke": found.get("once") or "", "coarse": coarse}
+            row = dict(body, goal=goal, making=making, state=core.UNCHECKED, why=why, notes=[], make={"level": 0, "words": ""}, form=dict(body, make=None))
+            for light in ({}, {"movement": 5.0}, {"safety": 1.95}):
+                with self.subTest(kind=kind, light=light):
+                    today = copy.deepcopy(chosen)
+                    today["light"].update(light)
+                    now = core.judged(row, today)
+                    self.assertEqual(now["state"], core.UNCHECKED, now["why"])
+                    self.assertIn(words, now["why"])
+                    self.assertEqual(core.form_state(now)[0], core.UNCHECKED, core.form_state(now))
+        self.assertEqual(shape_study_core.kept({"safety": 2, "a_new_kind": {"at": (1, 2)}, "notes": ["x"]}), {"safety": 2, "a_new_kind": {"at": [1, 2]}})
 
     def test_none_left_to_show(self):
         """"There is no outcome yet" was said of six that were hidden."""

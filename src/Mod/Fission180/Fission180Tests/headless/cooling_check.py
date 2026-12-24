@@ -297,10 +297,22 @@ def across_the_air():
         print("cooling    behind thin air, gap %g mm: chip %.1f, %s" % (gap, part["highest"], cooling_core.judged_words(done, part)), flush=True)
         if gap < 0.1:
             expect("the chip behind thin air is not judged", cooling_core.judged_words(done, part).startswith("Not judged: a gap"))
-            expect("it says through which air", "between Chip and Spreader (0.15 mm)" in " ".join(cooling.said(study)), str(cooling.said(study)))
+            expect("it says through which air", "Chip and Spreader (0.15 mm)" in " ".join(cooling.said(study)), str(cooling.said(study)))
         else:
             expect("no gap is lost", part["why"] is None, str(part["why"]))
     expect("the lost gap hid much", warm[0.11] > warm[0.09] + 30.0, str(warm))
+    # a plastic pad on the way, and a small boss: the third review's green that was none
+    for boss in (3.5, 7.0):
+        for gap in (0.09, 0.11):
+            study, _parts = setup.pile(setup.padded(boss, gap), power=5.0, limit=210.0)
+            done = solve(study, 12000)
+            part = chip(done)
+            warm[boss, gap] = part["highest"]
+            print("cooling    behind air and a pad, boss %g, gap %g mm: chip %.1f, %s" % (
+                boss, gap, part["highest"], cooling_core.judged_words(done, part)), flush=True)
+            if gap < 0.1:
+                expect("the chip behind a pad is not judged", cooling_core.judged_words(done, part).startswith("Not judged: a gap"))
+        expect("the lost gap hid much, boss %g" % boss, warm[boss, 0.11] > warm[boss, 0.09] + 30.0, str(warm))
 
 
 @case

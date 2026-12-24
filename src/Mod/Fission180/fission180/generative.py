@@ -977,9 +977,9 @@ def fingerprint(study):
     sim, chosen = _sim(), settings(study)
     start = starting(study)
     parts = [
-        [sim._shape_key(sim._shape_facts(b)) for b in kept(study)],
-        [sim._shape_key(sim._shape_facts(b)) for b in avoided(study)],
-        sim._shape_key(sim._shape_facts(start)) if start is not None else None,
+        [sim._shape_key(sim._shape_facts(b, bare=True)) for b in kept(study)],
+        [sim._shape_key(sim._shape_facts(b, bare=True)) for b in avoided(study)],
+        sim._shape_key(sim._shape_facts(start, bare=True)) if start is not None else None,
         {k: chosen[k] for k in ("mirror", "thinnest", "detail", "holes")},
         # (what is set but does nothing now makes no outcome out of date)
         [place if on else None for on, place in zip(chosen["mirror"], chosen["planes"])],
@@ -1507,7 +1507,7 @@ class Run:
 
     def _may_be_thin(self, task, result):
         """Nobody asked for thick ribs: a part of any shape with thinner ones than the search likes is a part like the others, and the note
-        says it. (43.05 g held with 2.54 and was thrown away for 48.73 g, 2026-12-24.) A print's and a cutter's limits stay limits."""
+        says it. (45.95 g held with 2.54 on three meshes and was thrown away for 48.73 g, 2026-12-24.) A print's and a cutter's limits stay limits."""
         return bool(getattr(result, "only_thin", False)) and task.wish["making"]["way"] == core.FREE and not self.chosen["thinnest"]
 
     def _stood_there(self, at, thick):
@@ -1780,7 +1780,7 @@ class Run:
             row = {"shape": box["shape"], "wanted": box["wanted"], "found": found.get("safety"), "moved": found.get("movement"), "mass": found.get("mass")}
             row["good"] = core.good(goal, found)
             row["doubt"] = shape_study_core.only_by_a_bound(found, *core.asked_of(goal))  # (a crease nobody can judge: it is not said that it failed)
-            row["unsure"] = found.get("once") is not None or bool(found.get("rising") or found.get("coarse") or shape_study_core.at_a_corner(found, core.asked_of(goal)[0]))  # (no pass, though its number is above the limit)
+            row["unsure"] = found.get("safety") is not None and shape_study_core.verdict(found, *core.asked_of(goal))[0] == shape_study_core.UNKNOWN  # (no pass, though its number is no fail)
             row["met"] = getattr(box["result"], "met", None) is not False or self._may_be_thin(task, box["result"])  # (the way of making, on its cubes)
             row["missed"] = "" if row["met"] else str((list(getattr(box["result"], "notes", None) or []) or [""])[0]).partition(":")[0].rstrip(".")
             row.update(found=found.get("safety"), result=found, made=box["made"], density=box["result"], searched=box.get("searched"))
@@ -1805,7 +1805,7 @@ class Run:
             flaw = (getattr(box["made"], "facts", None) or {}).get("needles")
             if flaw:  # (the study may find more stress there than there is)
                 log("%s: outcome %d, the solid of this body has %s" % (self.label, task.number, flaw))
-            row["answers"] = [core.answer_kept(a) for a in box.get("answers") or [found]]
+            row["answers"] = [shape_study_core.kept(a) for a in box.get("answers") or [found]]
             task.tries.append(row)
             again = self._next(task) if found.get("safety") is not None else None  # (no strength to compare with: no weight changes that)
             if again is not None:
@@ -1963,7 +1963,7 @@ class Run:
         if form:
             had = form.get("found") or {}
             row["form"] = {"safety": had.get("safety"), "movement": had.get("movement"), "mass": had.get("mass"), "make": form.get("make"), "broke": form.get("broke", ""), "coarse": had.get("coarse") or "", "near": form.get("near") or "",
-                           "answers": [core.answer_kept(a) for a in form.get("answers") or []]}
+                           "answers": [shape_study_core.kept(a) for a in form.get("answers") or []]}
         self._ready = (task, row, box["text"], best["made"].shape, form["cage"] if form else "")
         self._write()
 

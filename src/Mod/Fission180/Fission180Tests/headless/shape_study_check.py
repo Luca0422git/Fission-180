@@ -444,6 +444,23 @@ def the_review():
           (first, second, shape_study.found(study)["original"]["safety"]))
     App.closeDocument(doc.Name)
 
+    # a round body that was looked at: a finer drawing of it is no change
+    doc = new_doc("ShapeRound")
+    body = make_body(doc, Part.makeCylinder(20, 100, App.Vector(0, 0, 0), App.Vector(1, 0, 0)).cut(Part.makeCylinder(10, 100, App.Vector(0, 0, 0), App.Vector(1, 0, 0))), "Tube")
+    material.assign(body, "steel")
+    study = sim.create_study(doc, "shape_optimization", None, [body])
+    sim.add_item(study, "constraint", "fixed", [(body, one_face(body, at("x", 0.0)))])
+    sim.add_item(study, "load", "force", [(body, one_face(body, at("x", 100.0)))], {"magnitude": 500.0, "direction": "vector", "vector": [0, 0, -1]})
+    shape_study.set_criteria(study, {"percent": 60.0, "safety": 1.1, "detail": "coarse"})
+    with StandIns(widths=(3.0,)):
+        sim.solve(study)
+        key, box = shape_study._original_key(study, body), body.Shape.BoundBox.ZMax
+        for step in (2.0, 0.005):
+            body.Shape.tessellate(step)
+        check("a round body drawn finer: in date, and the part as it is, is not checked again", not sim.out_of_date(study)
+              and shape_study._original_key(study, body) == key, (sim.out_of_date(study), box, body.Shape.BoundBox.ZMax))
+    App.closeDocument(doc.Name)
+
     # "lightest": the second try is refused, by the engine itself; by the program that makes the body; by a fault
     def second_try(words, wanted, refuse):
         doc, _body, study = fresh(goal="light", safety=wanted, cube=5.0)

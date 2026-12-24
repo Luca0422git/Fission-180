@@ -554,12 +554,6 @@ def verdict(found, wanted, movement=0.0):
     return GOOD, "Strong enough: safety factor %s, wanted %s." % (fmt(safety, 3), fmt(wanted, 3))
 
 
-def at_a_corner(found, wanted):
-    """True when a sharp inside corner keeps the body from passing, whatever its safety factor: one of the part itself, or one that a
-    body to be kept free cut into it."""
-    return any(found.get(key) and found[key]["safety"] < ROUGH * wanted for key in ("sharp", "own", "cut"))
-
-
 NEAR = 1.25  # times the wanted safety factor: under it a pass is checked again with elements FINER times as big (2026-12-23, a
 ROUGH = 1.5  # the same when the elements at the highest stress are too long for the crease it is at (2026-12-24, a body: 2.43, then 1.72)
 FINER = 0.6  # bracket: 2.00 of 2 wanted, and 1.80 on the finer mesh)
@@ -685,6 +679,28 @@ def together(answers, wanted, movement=0.0, failed=None):
     elif _still_rough(answers, wanted, movement):
         out["once"] = STILL_ROUGH
     return out
+
+
+WORDS = ("notes",)  # of a check's answer: made anew from the numbers, or kept by who shows them
+
+
+def kept(answer):
+    """A check's answer as a file keeps it (plain numbers, texts, lists), so that together() and verdict() can judge it again by other
+    limits. All of it but WORDS: a list of what is needed forgot the sharp corners, and 2.6 of 2 at one became a pass with the next
+    change of a limit (2026-12-24)."""
+    def plain(value):
+        if isinstance(value, dict):
+            return {str(k): plain(v) for k, v in value.items()}
+        if value is None or isinstance(value, (bool, int, float, str)):
+            return value
+        if hasattr(value, "tolist"):  # (NumPy's numbers and rows)
+            return plain(value.tolist())
+        try:
+            return [plain(v) for v in value]
+        except TypeError:
+            return str(value)
+
+    return plain({k: v for k, v in answer.items() if k not in WORDS})
 
 
 MUCH = 1.5  # times the safety factor asked for: a part that strong could be lighter

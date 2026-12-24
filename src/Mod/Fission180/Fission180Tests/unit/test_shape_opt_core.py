@@ -356,6 +356,18 @@ class TheOptimizer(unittest.TestCase):
                 self.assertGreater(result.efficiency, 0.4)
                 self.assertEqual(any("thinner than" in n for n in result.notes), result.thin > 0.05)
 
+    def test_thin_ribs_that_nobody_ruled_out(self):
+        """The search's own second go, with ribs of two cubes, is nobody's wish: ribs thinner still are all it missed (`only_thin`). With
+        the same thickness typed they are a fault. (45.95 g held with 2.54 of 2 and was left out for 48.73 g, 2026-12-24.)"""
+        problem = cantilever((12, 4, 8))
+        result = opt.optimize(problem, Options(part=0.3))
+        self.assertTrue(any("about two cubes" in n for n in result.notes), result.notes)  # (the second go was the one taken)
+        self.assertGreaterEqual(result.thin, 0.2)
+        self.assertFalse(result.met)
+        self.assertTrue(result.only_thin, result.notes)
+        typed = opt.optimize(problem, Options(part=0.3, thinnest=2 * problem.grid.step))
+        self.assertFalse(typed.only_thin, typed.notes)
+
     def test_more_material_is_stiffer(self):
         """An arm of 80 x 16 x 40 mm, 2 mm cubes, 100 N at the free end, one share after the other: more material moves
         less, and it does not work much worse for its weight (a run that ends in a poor shape shows here)."""
