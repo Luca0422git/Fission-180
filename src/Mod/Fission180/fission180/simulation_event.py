@@ -259,7 +259,13 @@ class Event(moving.Moving):
         times = times or [float(t) for t in re.findall(r"energy.*time\s+([0-9.E+-]+)", self.text())]
         self.probing = False
         self.real = event.real_step(sorted(set(times)))
-        self.step_cost = event.step_cost(time.time() - self.begun)
+        soft = [n for n, made in self.behaviours.items() if made["model"] in nl.RUBBER_MODELS and n not in self.rigid]
+        elements = sum(
+            len(((self.job._plain.groups.get("Solid") or {}).get(k) or (self.job._plain.volumes,))[0])
+            for k, body in enumerate(self.job._owners, 1)
+            if body.Name in soft
+        )
+        self.step_cost = event.step_cost(time.time() - self.begun, elements)
         self.plan = self._made()
         self._damp()
         self.run(self.job._input + "A", self.job.message, self._write)
@@ -467,6 +473,15 @@ class Event(moving.Moving):
                 least = {"bodies": label, "across": across, "size": event.finer_spot(width, size)}
         return least
 
+    def _missed(self, met):
+        out = super()._missed(met)
+        rows = [r for r in event.energies(self.told) if event.balanced(r["seconds"], self.reached)] if out else []
+        if max([abs(r["contact"]) for r in rows] or [0.0]) > meets.SPENT:
+            return None  # (a touch between two of the moments kept: something was pressed there)
+        if not out and self.calm and len({b.Name for b in self.job._owners}) == 1:
+            return {"why": meets.ALONE, "bodies": [[self.job._owners[0].Label]]}
+        return out
+
     def _whole(self, load):
         super()._whole(load)
         rows = [r for r in event.energies(self.told) if event.balanced(r["seconds"], self.reached)]
@@ -504,10 +519,6 @@ class Event(moving.Moving):
         load["coarse"] = self.plan["coarse"]
         load["way"] = self.plan["way"]
         load["time_step"] = self.plan["step"]
-        if load.get("missed") and max([abs(r["contact"]) for r in rows] or [0.0]) > meets.SPENT:
-            load["missed"] = None  # (a touch between two of the moments kept: it was pressed there)
-        if not load.get("missed") and self.calm and len({b.Name for b in self.job._owners}) == 1:
-            load["missed"] = {"why": meets.ALONE, "bodies": [[self.job._owners[0].Label]]}
 
 
 # -- Drop Test -------------------------------------------------------------------------------------
@@ -850,6 +861,25 @@ def _ways(study, case, without=()):
     return list(out.values())
 
 
+def _spins_too_fast(study, item, opts):
+    """[("error", sentence)] for the bodies whose outermost point goes faster than event.FASTEST."""
+    out, axis = [], core.unit_vector(opts["axis"])
+    for obj, _sub in studies._sim()._picks(item.References):
+        body = obj if bodies.is_body(obj) else bodies.body_of(obj)
+        if body is None:
+            continue
+        shape = bodies.global_shape(body, copy=False)
+        box = shape.BoundBox
+        at = [float(c) for c in opts["point"] or shape.CenterOfGravity]
+        reach = event.reach([(x, y, z) for x in (box.XMin, box.XMax) for y in (box.YMin, box.YMax)
+                             for z in (box.ZMin, box.ZMax)], at, axis)  # fmt: skip
+        if event.speed_problem("", reach * float(opts["velocity"])):  # (a box reaches further than a round part)
+            reach = event.reach([tuple(p) for p in shape.tessellate(0.01 * box.DiagonalLength)[0]], at, axis)
+            said = event.speed_problem("The outermost point of %s" % body.Label, reach * float(opts["velocity"]))
+            out += [("error", said)] if said else []
+    return out
+
+
 def _is_rubber(study, body):
     if steps.choice_of(study, body).get("model") in nl.RUBBER_MODELS:
         return True
@@ -872,6 +902,8 @@ def checks(study, case):
             happens = True
         elif core.kind_info(data["category"], data["kind"]).get("family") == motion.MOTION:
             happens = True
+        if data["kind"] == "angular_velocity":
+            out += _spins_too_fast(study, item, core.options("load", data["kind"], data["options"]))
         if data["kind"] != "linear_velocity":
             continue
         opts = core.options("load", data["kind"], data["options"])

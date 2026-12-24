@@ -507,6 +507,13 @@ def misses(doc):
         bad(ascii("a fall that lands is refused: %s" % sim.precheck(soon)))
     study = study_with(table, (0, 0, -4429))
     refused(lambda: thrown(study, part, (0, 0, -2e6)), "2000 m/s")
+    spun_ = study_with(table, (0, 0, -4429))
+    turn = sim.add_item(spun_, "load", "angular_velocity", [(part, "")], {"axis": [0, 0, 1], "velocity": 1e5})
+    told(spun_, "error", "The outermost point of Part goes at 1410 m/s")
+    sim.delete_item(turn)
+    sim.add_item(spun_, "load", "angular_velocity", [(part, "")], {"axis": [0, 0, 1], "velocity": 5e4})
+    if any("outermost" in t for _lv, t in sim.precheck(spun_)):
+        bad("a turn below the limit is refused")
     for seconds in (0, -1, 1e-9, 11.0, 1e9, float("nan"), "x"):
         refused(lambda seconds=seconds: sim.set_settings(study, {"event_duration": seconds}), "goes from 1")
     if sim.settings(study)["event_duration"] != 2e-5:
@@ -568,6 +575,11 @@ def says_nothing_met(study, text):
     print("  (said: %s | %s)" % (head, few))
     if state != "meets" or text not in head or few[0] != "meets" or "yield" in few[1]:
         bad("%s: %s, %s, %s" % (text, state, head, few))
+    done, rows = sim.summary(study), results.body_rows(study)
+    if results.min_safety(study) is not None or any(r["safety_min"] is not None for r in rows):
+        bad("%s, and a safety factor all the same: %s" % (text, rows))
+    if any(r.get("safety") is not None for r in done["moments"]):
+        bad("%s, and a safety factor at a moment" % text)
 
 
 def main():
