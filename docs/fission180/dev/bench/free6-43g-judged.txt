@@ -1,0 +1,151 @@
+=== free6b-new
+@@ free6b goal {'goal': 'light', 'movement': None, 'safety': 2.0}
+@@      place 120.3 MPa (mean 80.58, bound x1.49, one point 92) at [-0.1566, 11.1276, -0.3315]: crease 44.4 degrees, 1.53 mm long, WIDTHS OF ITS TWO FACETS [2.037, 2.025] mm = [0.874, 0.868] cubes, element 1.77 mm, open: the faces of the new skin are wide there against the thickness of the part
+@@      place 112.6 MPa (mean 76.63, bound x1.47, one point 90.94) at [0.2811, 11.4232, 10.6375]: crease 42.7 degrees, 1.8 mm long, WIDTHS OF ITS TWO FACETS [2.151, 2.048] mm = [0.923, 0.879] cubes, element 0.534 mm, open: the faces of the new skin are wide there against the thickness of the part
+@@      place 110 MPa (mean 84.62, bound x1.30, one point 89.9) at [33.7808, 10.6574, 14.0]: crease 19.8 degrees, 1.91 mm long, WIDTHS OF ITS TWO FACETS [1.343, 1.867] mm = [0.576, 0.801] cubes, element 0.526 mm, open: the faces of the new skin are wide there against the thickness of the part
+@@      place 55.03 MPa (mean 38.77, bound x1.42, one point 44.38) at [38.4113, -6.4951, -0.7976]: crease 49.9 degrees, 2.04 mm long, WIDTHS OF ITS TWO FACETS [2.379, 1.793] mm = [1.02, 0.769] cubes, element 2.01 mm, open: two faces of the new skin meet there in an inside corner of 130 degrees
+@@      place 54.8 MPa (mean 35.95, bound x1.52, one point 42.28) at [17.8965, -13.588, -1.7339]: crease 46.4 degrees, 0.485 mm long, WIDTHS OF ITS TWO FACETS [1.166, 1.91] mm = [0.5, 0.819] cubes, element 0.395 mm, open: the faces of the new skin are wide there against the thickness of the part
+@@      place 52.39 MPa (mean 40.3, bound x1.30, one point 41.4) at [33.0928, 10.8347, -3.6981]: crease 21.2 degrees, 1.39 mm long, WIDTHS OF ITS TWO FACETS [1.925, 1.66] mm = [0.826, 0.712] cubes, element 1.39 mm, open: the faces of the new skin are wide there against the thickness of the part
+@@      place 120.4 MPa (mean 80.67, bound x1.49, one point 94.77) at [-0.1566, 11.1276, -0.3315]: crease 44.4 degrees, 1.53 mm long, WIDTHS OF ITS TWO FACETS [2.037, 2.025] mm = [0.874, 0.868] cubes, element 0.731 mm, open: the faces of the new skin are wide there against the thickness of the part
+@@      place 110 MPa (mean 84.6, bound x1.30, one point 89.88) at [33.7808, 10.6574, 14.0]: crease 19.8 degrees, 1.91 mm long, WIDTHS OF ITS TWO FACETS [1.343, 1.867] mm = [0.576, 0.801] cubes, element 0.478 mm, open: the faces of the new skin are wide there against the thickness of the part
+@@      place 104.7 MPa (mean 80.52, bound x1.30, one point 85.83) at [33.1515, 10.8638, -4.0]: crease 21.2 degrees, 1.39 mm long, WIDTHS OF ITS TWO FACETS [1.925, 1.66] mm = [0.826, 0.712] cubes, element 0.925 mm, open: the faces of the new skin are wide there against the thickness of the part
+@@      place 55.01 MPa (mean 38.75, bound x1.42, one point 44.36) at [38.4113, -6.4951, -0.7976]: crease 49.9 degrees, 2.04 mm long, WIDTHS OF ITS TWO FACETS [2.379, 1.793] mm = [1.02, 0.769] cubes, element 2.45 mm, open: two faces of the new skin meet there in an inside corner of 130 degrees
+@@      place 54.79 MPa (mean 35.95, bound x1.52, one point 42.27) at [17.8965, -13.588, -1.7339]: crease 46.4 degrees, 0.485 mm long, WIDTHS OF ITS TWO FACETS [1.166, 1.91] mm = [0.5, 0.819] cubes, element 0.395 mm, open: the faces of the new skin are wide there against the thickness of the part
+@@      place 52.38 MPa (mean 40.29, bound x1.30, one point 41.4) at [33.0928, 10.8347, -3.6981]: crease 21.2 degrees, 1.39 mm long, WIDTHS OF ITS TWO FACETS [1.925, 1.66] mm = [0.826, 0.712] cubes, element 0.982 mm, open: the faces of the new skin are wide there against the thickness of the part
+@@ free6b mesh 1: 53150 nodes 106 s, most memory so far 1.5 GB solver 1.6 GB FreeCAD, counted 2.293 surely 2.59 at [-0.1566, 11.1276, -0.3315], sharp None own None cut None
+@@    Load Case 1 SF 2.293 / 2.59, 120.4 MPa at [-0.1566, 11.1276, -0.3315], in a crease, an inside corner of 136 degrees between two faces of its skin (at one point there 94.77 MPa), elements 0.731, open 'the faces of the new skin are wide there against the thickness of the part' rough True long True least 2.292604027278164
+@@    Aside SF 5.018 / 6.222, 55.01 MPa at [38.4113, -6.4951, -0.7976], in a crease, an inside corner of 130 degrees between two faces of its skin (at one point there 44.36 MPa), elements 2.45, open 'two faces of the new skin meet there in an inside corner of 130 degrees' rough True long True least 5.017707962241597
+@@      place 144.3 MPa (mean 96.69, bound x1.49, one point 148.7) at [-0.1566, 11.1276, -0.3315]: crease 44.4 degrees, 1.53 mm long, WIDTHS OF ITS TWO FACETS [2.037, 2.025] mm = [0.874, 0.868] cubes, element 0.279 mm, open: the faces of the new skin are wide there against the thickness of the part
+@@      place 128.8 MPa (mean 87.62, bound x1.47, one point 146.9) at [0.2811, 11.4232, 10.6375]: crease 42.7 degrees, 1.8 mm long, WIDTHS OF ITS TWO FACETS [2.151, 2.048] mm = [0.923, 0.879] cubes, element 0.21 mm, open: the faces of the new skin are wide there against the thickness of the part
+@@      place 125.8 MPa (mean 92.8, bound x1.36, one point 116.9) at [-0.7109, -11.1981, 9.9658]: crease 34.2 degrees, 0.991 mm long, WIDTHS OF ITS TWO FACETS [1.309, 1.166] mm = [0.561, 0.5] cubes, element 0.207 mm, open: the faces of the new skin are wide there against the thickness of the part
+@@      place 67.08 MPa (mean 47.26, bound x1.42, one point 52.4) at [38.2558, -7.436, -0.4341]: crease 49.9 degrees, 2.04 mm long, WIDTHS OF ITS TWO FACETS [2.379, 1.793] mm = [1.02, 0.769] cubes, element 0.686 mm, open: two faces of the new skin meet there in an inside corner of 130 degrees
+@@      place 62.29 MPa (mean 47.91, bound x1.30, one point 64.39) at [33.0634, 10.8202, -3.5472]: crease 21.2 degrees, 1.39 mm long, WIDTHS OF ITS TWO FACETS [1.925, 1.66] mm = [0.826, 0.712] cubes, element 0.278 mm, open: the faces of the new skin are wide there against the thickness of the part
+@@      place 60.26 MPa (mean 46.36, bound x1.30, one point 58.85) at [32.9595, 10.5212, 12.5668]: crease 19.8 degrees, 1.91 mm long, WIDTHS OF ITS TWO FACETS [1.343, 1.867] mm = [0.576, 0.801] cubes, element 0.137 mm, open: the faces of the new skin are wide there against the thickness of the part
+@@ free6b mesh 2: 128264 nodes 154 s, most memory so far 2.1 GB solver 2.2 GB FreeCAD, counted 1.913 surely 2.54 at [-0.1566, 11.1276, -0.3315], sharp None own None cut None
+@@    Load Case 1 SF 1.913 / 2.54, 144.3 MPa at [-0.1566, 11.1276, -0.3315], in a crease, an inside corner of 136 degrees between two faces of its skin (at one point there 148.7 MPa), elements 0.279, open 'the faces of the new skin are wide there against the thickness of the part' rough True long False least 2.7935959087841566
+@@    Aside SF 4.115 / 5.76, 67.08 MPa at [38.2558, -7.436, -0.4341], in a crease, an inside corner of 130 degrees between two faces of its skin (at one point there 52.4 MPa), elements 0.686, open 'two faces of the new skin meet there in an inside corner of 130 degrees' rough True long True least 4.11479208803706
+@@      place 143.1 MPa (mean 95.89, bound x1.49, one point 177) at [-0.1566, 11.1276, -0.3315]: crease 44.4 degrees, 1.53 mm long, WIDTHS OF ITS TWO FACETS [2.037, 2.025] mm = [0.874, 0.868] cubes, element 0.105 mm, open: the faces of the new skin are wide there against the thickness of the part
+@@      place 128.8 MPa (mean 87.65, bound x1.47, one point 219.9) at [0.2811, 11.4232, 10.6375]: crease 42.7 degrees, 1.8 mm long, WIDTHS OF ITS TWO FACETS [2.151, 2.048] mm = [0.923, 0.879] cubes, element 0.0911 mm, open: the faces of the new skin are wide there against the thickness of the part
+@@      place 127.8 MPa (mean 94.22, bound x1.36, one point 155.7) at [-0.7109, -11.1981, 9.9658]: crease 34.2 degrees, 0.991 mm long, WIDTHS OF ITS TWO FACETS [1.309, 1.166] mm = [0.561, 0.5] cubes, element 0.076 mm, open: the faces of the new skin are wide there against the thickness of the part
+@@      place 77.13 MPa (mean 54.34, bound x1.42, one point 76.01) at [38.3076, -7.1224, -0.5553]: crease 49.9 degrees, 2.04 mm long, WIDTHS OF ITS TWO FACETS [2.379, 1.793] mm = [1.02, 0.769] cubes, element 0.189 mm, open: two faces of the new skin meet there in an inside corner of 130 degrees
+@@      place 62.94 MPa (mean 48.41, bound x1.30, one point 72.56) at [33.0634, 10.8202, -3.5472]: crease 21.2 degrees, 1.39 mm long, WIDTHS OF ITS TWO FACETS [1.925, 1.66] mm = [0.826, 0.712] cubes, element 0.107 mm, open: the faces of the new skin are wide there against the thickness of the part
+@@      place 60.69 MPa (mean 46.68, bound x1.30, one point 71.57) at [32.9595, 10.5212, 12.5668]: crease 19.8 degrees, 1.91 mm long, WIDTHS OF ITS TWO FACETS [1.343, 1.867] mm = [0.576, 0.801] cubes, element 0.0593 mm, open: the faces of the new skin are wide there against the thickness of the part
+@@ free6b mesh 3: 158839 nodes 192 s, most memory so far 2.6 GB solver 2.7 GB FreeCAD, counted 1.929 surely 2.461 at [-0.1566, 11.1276, -0.3315], sharp None own None cut None
+@@    Load Case 1 SF 1.929 / 2.461, 143.1 MPa at [-0.1566, 11.1276, -0.3315], in a crease, an inside corner of 136 degrees between two faces of its skin (at one point there 177 MPa), elements 0.105, open 'the faces of the new skin are wide there against the thickness of the part' rough False long False least 3.0810825416145926
+@@    Aside SF 3.578 / 5.079, 77.13 MPa at [38.3076, -7.1224, -0.5553], in a crease, an inside corner of 130 degrees between two faces of its skin (at one point there 76.01 MPa), elements 0.189, open 'two faces of the new skin meet there in an inside corner of 130 degrees' rough True long False least 4.91194842594247
+@@ VERDICT free6b (2 asked): amber unknown | Close to the limit: the safety factor is somewhere between 1.91 and 2.54, wanted 2. The stress there has no settled value: the faces of the new skin are wide there against the thickness of the part.
+@@ done
+=== free6b-cand
+@@ free6b goal {'goal': 'light', 'movement': None, 'safety': 2.0}
+@@      place 120.3 MPa (mean 80.58, bound x1.49, one point 92) at [-0.1566, 11.1276, -0.3315]: crease 44.4 degrees, 1.53 mm long, WIDTHS OF ITS TWO FACETS [2.037, 2.025] mm = [0.874, 0.868] cubes, element 1.77 mm, open: the faces of the new skin are wide there against the thickness of the part
+@@      place 112.6 MPa (mean 76.63, bound x1.47, one point 90.94) at [0.2811, 11.4232, 10.6375]: crease 42.7 degrees, 1.8 mm long, WIDTHS OF ITS TWO FACETS [2.151, 2.048] mm = [0.923, 0.879] cubes, element 0.534 mm, open: the faces of the new skin are wide there against the thickness of the part
+@@      place 110 MPa (mean 84.62, bound x1.30, one point 89.9) at [33.7808, 10.6574, 14.0]: crease 19.8 degrees, 1.91 mm long, WIDTHS OF ITS TWO FACETS [1.343, 1.867] mm = [0.576, 0.801] cubes, element 0.526 mm, open: the faces of the new skin are wide there against the thickness of the part
+@@      place 55.03 MPa (mean 38.77, bound x1.42, one point 44.38) at [38.4113, -6.4951, -0.7976]: crease 49.9 degrees, 2.04 mm long, WIDTHS OF ITS TWO FACETS [2.379, 1.793] mm = [1.02, 0.769] cubes, element 2.01 mm, open: two faces of the new skin meet there in an inside corner of 130 degrees
+@@      place 54.8 MPa (mean 35.95, bound x1.52, one point 42.28) at [17.8965, -13.588, -1.7339]: crease 46.4 degrees, 0.485 mm long, WIDTHS OF ITS TWO FACETS [1.166, 1.91] mm = [0.5, 0.819] cubes, element 0.395 mm, open: the faces of the new skin are wide there against the thickness of the part
+@@      place 52.39 MPa (mean 40.3, bound x1.30, one point 41.4) at [33.0928, 10.8347, -3.6981]: crease 21.2 degrees, 1.39 mm long, WIDTHS OF ITS TWO FACETS [1.925, 1.66] mm = [0.826, 0.712] cubes, element 1.39 mm, open: the faces of the new skin are wide there against the thickness of the part
+@@      place 120.4 MPa (mean 80.67, bound x1.49, one point 94.77) at [-0.1566, 11.1276, -0.3315]: crease 44.4 degrees, 1.53 mm long, WIDTHS OF ITS TWO FACETS [2.037, 2.025] mm = [0.874, 0.868] cubes, element 0.731 mm, open: the faces of the new skin are wide there against the thickness of the part
+@@      place 110 MPa (mean 84.6, bound x1.30, one point 89.88) at [33.7808, 10.6574, 14.0]: crease 19.8 degrees, 1.91 mm long, WIDTHS OF ITS TWO FACETS [1.343, 1.867] mm = [0.576, 0.801] cubes, element 0.478 mm, open: the faces of the new skin are wide there against the thickness of the part
+@@      place 104.7 MPa (mean 80.52, bound x1.30, one point 85.83) at [33.1515, 10.8638, -4.0]: crease 21.2 degrees, 1.39 mm long, WIDTHS OF ITS TWO FACETS [1.925, 1.66] mm = [0.826, 0.712] cubes, element 0.925 mm, open: the faces of the new skin are wide there against the thickness of the part
+@@      place 55.01 MPa (mean 38.75, bound x1.42, one point 44.36) at [38.4113, -6.4951, -0.7976]: crease 49.9 degrees, 2.04 mm long, WIDTHS OF ITS TWO FACETS [2.379, 1.793] mm = [1.02, 0.769] cubes, element 2.45 mm, open: two faces of the new skin meet there in an inside corner of 130 degrees
+@@      place 54.79 MPa (mean 35.95, bound x1.52, one point 42.27) at [17.8965, -13.588, -1.7339]: crease 46.4 degrees, 0.485 mm long, WIDTHS OF ITS TWO FACETS [1.166, 1.91] mm = [0.5, 0.819] cubes, element 0.395 mm, open: the faces of the new skin are wide there against the thickness of the part
+@@      place 52.38 MPa (mean 40.29, bound x1.30, one point 41.4) at [33.0928, 10.8347, -3.6981]: crease 21.2 degrees, 1.39 mm long, WIDTHS OF ITS TWO FACETS [1.925, 1.66] mm = [0.826, 0.712] cubes, element 0.982 mm, open: the faces of the new skin are wide there against the thickness of the part
+[Fission 180] shape check: 18 inside creases have elements too long to see their stress and could still decide; the weakest 18 get shorter ones
+@@ free6b mesh 1: 53150 nodes 116 s, most memory so far 1.4 GB solver 1.5 GB FreeCAD, counted 2.293 surely 2.59 at [-0.1566, 11.1276, -0.3315], sharp None own None cut None
+@@    Load Case 1 SF 2.293 / 2.59, 120.4 MPa at [-0.1566, 11.1276, -0.3315], in a crease, an inside corner of 136 degrees between two faces of its skin (at one point there 94.77 MPa), elements 0.731, open 'the faces of the new skin are wide there against the thickness of the part' rough True long True least 2.292604027278164
+@@    Aside SF 5.018 / 6.222, 55.01 MPa at [38.4113, -6.4951, -0.7976], in a crease, an inside corner of 130 degrees between two faces of its skin (at one point there 44.36 MPa), elements 2.45, open 'two faces of the new skin meet there in an inside corner of 130 degrees' rough True long True least 5.017707962241597
+@@      place 141.1 MPa (mean 94.52, bound x1.49, one point 137.7) at [-0.1566, 11.1276, -0.3315]: crease 44.4 degrees, 1.53 mm long, WIDTHS OF ITS TWO FACETS [2.037, 2.025] mm = [0.874, 0.868] cubes, element 0.27 mm, open: the faces of the new skin are wide there against the thickness of the part
+@@      place 128.7 MPa (mean 87.58, bound x1.47, one point 134.5) at [0.2811, 11.4232, 10.6375]: crease 42.7 degrees, 1.8 mm long, WIDTHS OF ITS TWO FACETS [2.151, 2.048] mm = [0.923, 0.879] cubes, element 0.21 mm, open: the faces of the new skin are wide there against the thickness of the part
+@@      place 124.4 MPa (mean 95.7, bound x1.30, one point 117.6) at [-0.4538, -11.056, -0.4733]: crease 18.9 degrees, 2.46 mm long, WIDTHS OF ITS TWO FACETS [1.533, 1.453] mm = [0.658, 0.623] cubes, element 0.21 mm, open: the faces of the new skin are wide there against the thickness of the part
+@@      place 73.81 MPa (mean 52, bound x1.42, one point 72.65) at [38.3076, -7.1224, -0.5553]: crease 49.9 degrees, 2.04 mm long, WIDTHS OF ITS TWO FACETS [2.379, 1.793] mm = [1.02, 0.769] cubes, element 0.373 mm, open: two faces of the new skin meet there in an inside corner of 130 degrees
+@@      place 62.16 MPa (mean 47.81, bound x1.30, one point 58.37) at [33.0634, 10.8202, -3.5472]: crease 21.2 degrees, 1.39 mm long, WIDTHS OF ITS TWO FACETS [1.925, 1.66] mm = [0.826, 0.712] cubes, element 0.278 mm, open: the faces of the new skin are wide there against the thickness of the part
+@@      place 60.26 MPa (mean 46.36, bound x1.30, one point 58.85) at [32.9595, 10.5212, 12.5668]: crease 19.8 degrees, 1.91 mm long, WIDTHS OF ITS TWO FACETS [1.343, 1.867] mm = [0.576, 0.801] cubes, element 0.137 mm, open: the faces of the new skin are wide there against the thickness of the part
+[Fission 180] shape check: 1 inside creases have elements too long to see their stress and could still decide; the weakest 1 get shorter ones
+@@ free6b mesh 2: 160341 nodes 208 s, most memory so far 2.9 GB solver 2.2 GB FreeCAD, counted 1.957 surely 2.521 at [-0.1566, 11.1276, -0.3315], sharp None own None cut None
+@@    Load Case 1 SF 1.957 / 2.521, 141.1 MPa at [-0.1566, 11.1276, -0.3315], in a crease, an inside corner of 136 degrees between two faces of its skin (at one point there 137.7 MPa), elements 0.27, open 'the faces of the new skin are wide there against the thickness of the part' rough True long False least 3.5472536124177982
+@@    Aside SF 3.739 / 5.308, 73.81 MPa at [38.3076, -7.1224, -0.5553], in a crease, an inside corner of 130 degrees between two faces of its skin (at one point there 72.65 MPa), elements 0.373, open 'two faces of the new skin meet there in an inside corner of 130 degrees' rough True long True least 4.644100746678471
+@@      place 142.8 MPa (mean 95.71, bound x1.49, one point 185.1) at [-0.1566, 11.1276, -0.3315]: crease 44.4 degrees, 1.53 mm long, WIDTHS OF ITS TWO FACETS [2.037, 2.025] mm = [0.874, 0.868] cubes, element 0.104 mm, open: the faces of the new skin are wide there against the thickness of the part
+@@      place 129 MPa (mean 87.78, bound x1.47, one point 203) at [0.2811, 11.4232, 10.6375]: crease 42.7 degrees, 1.8 mm long, WIDTHS OF ITS TWO FACETS [2.151, 2.048] mm = [0.923, 0.879] cubes, element 0.0955 mm, open: the faces of the new skin are wide there against the thickness of the part
+@@      place 127.6 MPa (mean 94.11, bound x1.36, one point 158.6) at [-0.7602, -11.1167, 10.0214]: crease 34.2 degrees, 0.991 mm long, WIDTHS OF ITS TWO FACETS [1.309, 1.166] mm = [0.561, 0.5] cubes, element 0.074 mm, open: the faces of the new skin are wide there against the thickness of the part
+@@      place 76.02 MPa (mean 53.56, bound x1.42, one point 87.75) at [38.3335, -6.9656, -0.6158]: crease 49.9 degrees, 2.04 mm long, WIDTHS OF ITS TWO FACETS [2.379, 1.793] mm = [1.02, 0.769] cubes, element 0.123 mm, open: two faces of the new skin meet there in an inside corner of 130 degrees
+@@      place 63.13 MPa (mean 48.56, bound x1.30, one point 77.23) at [33.0634, 10.8202, -3.5472]: crease 21.2 degrees, 1.39 mm long, WIDTHS OF ITS TWO FACETS [1.925, 1.66] mm = [0.826, 0.712] cubes, element 0.0909 mm, open: the faces of the new skin are wide there against the thickness of the part
+@@      place 60.77 MPa (mean 46.75, bound x1.30, one point 68) at [32.9595, 10.5212, 12.5668]: crease 19.8 degrees, 1.91 mm long, WIDTHS OF ITS TWO FACETS [1.343, 1.867] mm = [0.576, 0.801] cubes, element 0.0591 mm, open: the faces of the new skin are wide there against the thickness of the part
+[Fission 180] shape check: 1 inside creases have elements too long to see their stress and could still decide; the weakest 1 get shorter ones
+@@ free6b mesh 3: 259526 nodes 906 s, most memory so far 5.6 GB solver 3.0 GB FreeCAD, counted 1.932 surely 2.458 at [-0.1566, 11.1276, -0.3315], sharp None own None cut None
+@@    Load Case 1 SF 1.932 / 2.458, 142.8 MPa at [-0.1566, 11.1276, -0.3315], in a crease, an inside corner of 136 degrees between two faces of its skin (at one point there 185.1 MPa), elements 0.104, open 'the faces of the new skin are wide there against the thickness of the part' rough True long False least 3.7840923816335303
+@@    Aside SF 3.631 / 5.033, 76.02 MPa at [38.3335, -6.9656, -0.6158], in a crease, an inside corner of 130 degrees between two faces of its skin (at one point there 87.75 MPa), elements 0.123, open 'two faces of the new skin meet there in an inside corner of 130 degrees' rough True long False least 4.688123821749003
+@@ VERDICT free6b (2 asked): amber unknown | Close to the limit: the safety factor is somewhere between 1.93 and 2.46, wanted 2. The stress there has no settled value: the faces of the new skin are wide there against the thickness of the part.
+@@ done
+=== form6-new
+@@ the form: 43.29 g, faces 347, valid True
+@@ form6 goal {'goal': 'light', 'movement': None, 'safety': 2.0}
+@@      place 97.18 MPa at [4.6307, -0.2036, 0.8016]: no crease (a point), element None
+@@      place 95.33 MPa at [4.6359, 0.8579, 9.2007]: no crease (a point), element None
+@@      place 93.93 MPa at [4.5367, -1.0068, 9.1865]: no crease (a point), element None
+@@      place 48.38 MPa at [18.214, -13.9135, -2.0075]: no crease (a point), element None
+@@      place 44.75 MPa at [18.456, -13.945, -2.0456]: no crease (a point), element None
+@@      place 44.7 MPa at [18.0432, -13.5662, -1.8692]: no crease (a point), element None
+@@      place 96.89 MPa at [4.8906, 0.723, 9.5375]: no crease (a point), element None
+@@      place 95.84 MPa at [4.7621, 0.2523, 0.6575]: no crease (a point), element None
+@@      place 93.9 MPa at [4.7671, -0.7183, 0.5974]: no crease (a point), element None
+@@      place 48.21 MPa at [18.214, -13.9135, -2.0075]: no crease (a point), element None
+@@      place 44.41 MPa at [18.0432, -13.5662, -1.8692]: no crease (a point), element None
+@@      place 33.44 MPa (mean 0, bound x33442657748.99, one point 33.44) at [25.0, -5.0, 5.0923]: crease 90.0 degrees, 9.79 mm long, WIDTHS OF ITS TWO FACETS [10.0, 1.166] mm = [4.289, 0.5] cubes, element 1.95 mm, open: the faces of the new skin are too different in size there
+@@ form6 mesh 1: 41681 nodes 239 s, most memory so far 0.7 GB solver 0.8 GB FreeCAD, counted 2.59 surely 2.59 at [3.9578, -0.5798, 10.0], sharp None own None cut None
+@@    Load Case 1 SF 2.59 / 2.59, 106.6 MPa at [3.9578, -0.5798, 10.0], at the edge of what Fixed 1 holds (there 210.1 MPa, grown 1.18 times), elements 0.365, open '' rough False long False least 3.780952865993017
+@@    Aside SF 5.725 / 5.725, 48.21 MPa at [18.214, -13.9135, -2.0075], away from held edges, elements 0.315, open '' rough False long False least 8.252932589016568
+@@      place 96.33 MPa at [4.8677, 0.1702, 9.5029]: no crease (a point), element None
+@@      place 95.49 MPa at [4.9714, -0.2972, 9.7883]: no crease (a point), element None
+@@      place 94.98 MPa at [4.8708, -0.8564, 9.6513]: no crease (a point), element None
+@@      place 55.9 MPa at [17.9397, 13.5049, -1.8715]: no crease (a point), element None
+@@ form6 mesh 2: 88323 nodes 178 s, most memory so far 1.3 GB solver 1.1 GB FreeCAD, counted 2.605 surely 2.605 at [3.8695, -1.0133, 10.0], sharp None own None cut None
+@@    Load Case 1 SF 2.605 / 2.605, 106 MPa at [3.8695, -1.0133, 10.0], at the edge of what Fixed 1 holds (there 260 MPa, grown 1.18 times), elements 0.185, open '' rough False long False least 3.739162479533936
+@@    Aside SF 4.937 / 4.937, 55.9 MPa at [17.9397, 13.5049, -1.8715], away from held edges, elements 0.492, open '' rough False long False least None
+@@      place 96.23 MPa at [4.9045, 0.0388, 9.5712]: no crease (a point), element None
+@@      place 96.23 MPa at [4.9123, -0.1753, 9.5938]: no crease (a point), element None
+@@      place 96.02 MPa at [4.8851, -0.2942, 9.5468]: no crease (a point), element None
+@@      place 56.3 MPa at [17.8635, 13.5959, -1.8772]: no crease (a point), element None
+@@      place 55.69 MPa at [17.8861, 13.262, -1.7842]: no crease (a point), element None
+@@      place 53.83 MPa at [17.891, 13.9097, -1.9344]: no crease (a point), element None
+@@ form6 mesh 3: 145641 nodes 336 s, most memory so far 3.1 GB solver 1.4 GB FreeCAD, counted 2.607 surely 2.607 at [3.9953, -0.1939, 10.0], sharp None own None cut None
+@@    Load Case 1 SF 2.607 / 2.607, 105.9 MPa at [3.9953, -0.1939, 10.0], at the edge of what Fixed 1 holds (there 232.7 MPa, grown 1.18 times), elements 0.292, open '' rough False long False least 3.7489226221843857
+@@    Aside SF 4.903 / 4.903, 56.3 MPa at [17.8635, 13.5959, -1.8772], away from held edges, elements 0.179, open '' rough False long False least None
+@@ VERDICT form6 (2 asked): green good | Strong enough: safety factor 2.59, wanted 2.
+@@ done
+=== form6-cand
+@@ the form: 43.29 g, faces 347, valid True
+@@ form6 goal {'goal': 'light', 'movement': None, 'safety': 2.0}
+@@      place 97.18 MPa at [4.6307, -0.2036, 0.8016]: no crease (a point), element None
+@@      place 95.33 MPa at [4.6359, 0.8579, 9.2007]: no crease (a point), element None
+@@      place 93.93 MPa at [4.5367, -1.0068, 9.1865]: no crease (a point), element None
+@@      place 48.38 MPa at [18.214, -13.9135, -2.0075]: no crease (a point), element None
+@@      place 44.75 MPa at [18.456, -13.945, -2.0456]: no crease (a point), element None
+@@      place 44.7 MPa at [18.0432, -13.5662, -1.8692]: no crease (a point), element None
+@@      place 96.89 MPa at [4.8906, 0.723, 9.5375]: no crease (a point), element None
+@@      place 95.84 MPa at [4.7621, 0.2523, 0.6575]: no crease (a point), element None
+@@      place 93.9 MPa at [4.7671, -0.7183, 0.5974]: no crease (a point), element None
+@@      place 48.21 MPa at [18.214, -13.9135, -2.0075]: no crease (a point), element None
+@@      place 44.41 MPa at [18.0432, -13.5662, -1.8692]: no crease (a point), element None
+@@      place 27.56 MPa (mean 11.98, bound x2.30, one point 29.01) at [25.0, 5.0, 5.0881]: crease 90.0 degrees, 5.42 mm long, WIDTHS OF ITS TWO FACETS [8.55, 1.166] mm = [3.667, 0.5] cubes, element 2.09 mm, open: two faces of the new skin meet there in an inside corner of 90 degrees
+[Fission 180] shape check: 1 inside creases have elements too long to see their stress and could still decide; the weakest 1 get shorter ones
+@@ form6 mesh 1: 41681 nodes 258 s, most memory so far 0.7 GB solver 0.8 GB FreeCAD, counted 2.59 surely 2.59 at [3.9578, -0.5798, 10.0], sharp None own None cut None
+@@    Load Case 1 SF 2.59 / 2.59, 106.6 MPa at [3.9578, -0.5798, 10.0], at the edge of what Fixed 1 holds (there 210.1 MPa, grown 1.18 times), elements 0.365, open '' rough False long False least 3.780952865993017
+@@    Aside SF 5.725 / 5.725, 48.21 MPa at [18.214, -13.9135, -2.0075], away from held edges, elements 0.315, open '' rough False long False least 10.013586373989305
+@@      place 96.34 MPa at [4.8683, 0.1709, 9.5044]: no crease (a point), element None
+@@      place 95.42 MPa at [4.9736, -0.2987, 9.7888]: no crease (a point), element None
+@@      place 95 MPa at [4.871, -0.8564, 9.6513]: no crease (a point), element None
+@@      place 53.69 MPa at [17.7747, 13.3743, -1.788]: no crease (a point), element None
+@@ form6 mesh 2: 94804 nodes 194 s, most memory so far 1.5 GB solver 1.1 GB FreeCAD, counted 2.604 surely 2.604 at [3.9967, -0.1634, 0.0], sharp None own None cut None
+@@    Load Case 1 SF 2.604 / 2.604, 106 MPa at [3.9967, -0.1634, 0.0], at the edge of what Fixed 1 holds (there 264.8 MPa, grown 1.18 times), elements 0.228, open '' rough False long False least 3.809748848954972
+@@    Aside SF 5.14 / 5.14, 53.69 MPa at [17.7747, 13.3743, -1.788], away from held edges, elements 0.5, open '' rough False long False least None
+@@      place 96.28 MPa at [4.9187, -0.0435, 9.6041]: no crease (a point), element None
+@@      place 96.14 MPa at [4.8745, -0.1722, 9.5206]: no crease (a point), element None
+@@      place 96.12 MPa at [4.8952, 0.1221, 9.5524]: no crease (a point), element None
+@@      place 56.53 MPa at [17.816, 13.2181, -1.7487]: no crease (a point), element None
+@@      place 56.31 MPa at [17.8489, 13.5681, -1.8667]: no crease (a point), element None
+@@      place 53 MPa at [17.7369, 13.9344, -1.8911]: no crease (a point), element None
+[Fission 180] shape check: 1 inside creases have elements too long to see their stress and could still decide; the weakest 1 get shorter ones
+@@ form6 mesh 3: 163677 nodes 386 s, most memory so far 3.8 GB solver 1.5 GB FreeCAD, counted 2.606 surely 2.606 at [3.9745, -0.4511, 0.0], sharp None own None cut None
+@@    Load Case 1 SF 2.606 / 2.606, 105.9 MPa at [3.9745, -0.4511, 0.0], at the edge of what Fixed 1 holds (there 257.3 MPa, grown 1.18 times), elements 0.207, open '' rough False long False least 3.7985644666899554
+@@    Aside SF 4.882 / 4.882, 56.53 MPa at [17.816, 13.2181, -1.7487], away from held edges, elements 0.182, open '' rough False long False least None
+@@ VERDICT form6 (2 asked): amber unknown | Close to the limit: safety factor 2.59, wanted 2, and it could not be checked on a finer mesh: The elements at another small inside corner stayed too long to see how high its stress is.
+@@ done
