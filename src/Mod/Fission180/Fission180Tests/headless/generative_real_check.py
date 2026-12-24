@@ -63,7 +63,7 @@ def looked_at(study, row, away, keep):
     shape = gen.solid_of(obj)
     print("generative real", {k: row.get(k) for k in ("title", "mass", "safety", "movement", "stress", "state", "why", "make")}, flush=True)
     check(shape.isValid() and len(shape.Solids) == 1 and shape.isClosed(), "%s: one valid closed solid" % row["title"], "%d faces" % len(shape.Faces))
-    space = gen.Space(study)
+    space = gen.Space(study, row["making"])  # (the free room in front of the bolts is another one for each way of making)
     inside = sum(s.common(shape).Volume for s in space.taken)
     check(inside < 1e-3, "%s: the avoided body and the holes are free" % row["title"], "%.2g mm3 inside" % inside)
     lacking = sum(s.cut(shape).Volume for s in space.keep)
@@ -84,7 +84,7 @@ def put_into_the_design(doc, obj, kind, keep, away):
     check(solid.isValid() and len(solid.Solids) == 1, "a %s of %s in the design" % (kind, obj.Label),
           "%.1f s, %.0f mm3 (the outcome: %.0f)" % (took, solid.Volume, gen.solid_of(obj).Volume))  # fmt: skip
     check(before == [(b.Name, b.Shape.Volume, len(b.Shape.Faces)) for b in keep + [away]], "the kept and avoided bodies are as they were")
-    space = gen.Space(gen.studies(doc)[0])
+    space = gen.Space(gen.studies(doc)[0], bodies.load_meta(obj, gen.OUT_PROP)["making"])
     inside = sum(s.common(solid).Volume for s in space.taken)
     lacking = sum(s.cut(solid).Volume for s in space.keep)
     check(inside < 1e-2 and lacking < 1e-2, "in the %s too the holes are free and the kept bodies whole" % kind, "%.3g %.3g" % (inside, lacking))

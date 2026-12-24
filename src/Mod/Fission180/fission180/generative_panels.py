@@ -267,7 +267,7 @@ class SymmetryPanel(_Panel):
 
 
 class ObjectivePanel(_Panel):
-    """What the best part is: the lightest that holds, or the stiffest of a given mass."""
+    """What the best part is: the lightest that holds, or the stiffest. The safety factor holds for both."""
 
     title = "Objective"
     icon = "gen_objective"
@@ -279,12 +279,12 @@ class ObjectivePanel(_Panel):
                             tip="How many times the load it must carry before it bends for good (its yield strength over the highest stress)")
         self.limit = self.tick("LimitMovement", "It may move at most", light["movement"] is not None)
         self.movement = self.length("Movement", 0.0001, 1e4, light["movement"] or 0.5, 0.1, "The largest movement of any point under the loads")
-        self.layout.addRow(self.light)
         self.layout.addRow("Safety Factor", self.safety)
+        self.layout.addRow(self.light)
         self.layout.addRow(self.limit, self.movement)
-        self.stiff = self.tick("Stiff", "The stiffest part of a given mass", stiff["on"])
+        self.stiff = self.tick("Stiff", "The stiffest part", stiff["on"])
         self.weigh = self.tick("TargetMass", "Target mass", stiff["mass"] is not None,
-                               "Not ticked: 30 % of the space is filled")
+                               "Not ticked: 30 % of the space is filled, and more where that is too weak for the safety factor")
         self.mass_unit = self.units.get("mass", "kg")
         self.factor = {"kg": 1.0, "lb": 0.45359237, "g": 0.001}.get(self.mass_unit, 1.0)
         self.mass = _spin(PREFIX + "Mass", 0.0001, 1e5, (stiff["mass"] or 0.5) / self.factor, 4, " " + self.mass_unit, 0.05)
@@ -294,7 +294,6 @@ class ObjectivePanel(_Panel):
         self.layout.addRow(_note("Both ticked: outcomes of both kinds. Each outcome is checked with a Static Stress study at the end, whatever is asked here."))
 
     def follow(self, *_args):
-        self.safety.setEnabled(self.light.isChecked())
         self.limit.setEnabled(self.light.isChecked())
         self.movement.setEnabled(self.light.isChecked() and self.limit.isChecked())
         self.weigh.setEnabled(self.stiff.isChecked())
