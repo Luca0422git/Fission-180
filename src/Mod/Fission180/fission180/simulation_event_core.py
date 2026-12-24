@@ -411,15 +411,17 @@ def energies(output):
 
 def _joined(rows):
     """energies() over the solver's steps (windows()) as over one. In each it counts the work, the damping and
-    the friction from nothing again, and adds what the parts held at its start to the internal energy twice
-    (measured with 2.23: a step that began in the middle of a hit)."""
+    the friction from nothing again, and its internal energy starts with what the parts held elastically added
+    once more: what it says there is at the start, less the movement (measured with 2.23: steps that began in
+    the middle of a hit, elastic and yielding)."""
     out, last = [], None
     shift = dict.fromkeys(("work", "damping", "friction", "internal"), 0.0)
     for row in rows:
         if last is not None and row["start"] != last["start"]:
             for key in ("work", "damping", "friction"):
                 shift[key] += last[key]
-            shift["internal"] = -last["internal"]
+            held = last["internal"] + shift["internal"]
+            shift["internal"] = held - (row["start"] - last["kinetic"])
         last = row
         out.append(dict(row, start=rows[0]["start"], **{k: row[k] + v for k, v in shift.items()}))
     return out
@@ -534,7 +536,8 @@ def finer(count, nodes):
 
 # The solver writes forces and results together, every so many steps, and a flat hit is over when sound has
 # been through the part and back: 0.4 us for a sheet of 1 mm, of which one moment in every us sees nothing.
-# So the explicit way writes often while the first hit lasts, and as many moments less in the rest.
+# So the explicit way writes often while the first hit lasts. The rest stays as it is: a long part can touch
+# for ten times the shortest hit.
 IN_HIT = 10  # moments in the shortest hit
 LASTS = 3  # shortest hits: written often for so long (what the parts give where they touch makes it longer)
 HARDLY = 4  # moments at more than half of the highest force: with fewer it may have been higher in between
@@ -550,8 +553,9 @@ def windows(end, many, least, step, hit, first):
     """[(length s, every so many steps)] of the solver's steps over an event of `end` s, when `many` moments
     are written. least: so many results are shown; step: the solver's; hit: how long the shortest hit
     lasts; first: when it comes (None: not known, then evenly)."""
-    even = [(end, max(1, int(round(end / step / many))))]
-    each = hit / IN_HIT
+    seldom = max(1, int(round(end / step / many)))
+    even = [(end, seldom)]
+    each = hit / (IN_HIT if many > least else IN_HIT // 2)  # (a big mesh, whose file grows with each)
     if not hit or first is None or end / many <= each:
         return even
     often = max(1, int(each / step))
@@ -564,8 +568,6 @@ def windows(end, many, least, step, hit, first):
         stop = end
     if start >= end or stop - start > 0.9 * end:
         return [(end, often)] if start < end else even
-    rest = max(many - dense, 2 * least)
-    seldom = max(1, int((end - stop + start) / rest / step))
     out = [(start, seldom)] if start else []
     out.append((stop - start, often))
     return out + ([(end - stop, seldom)] if stop < end else [])
@@ -820,6 +822,41 @@ def spot_sentence(found, length):
     )
 
 
+# From this friction on, the explicit way's own error is told. (Blocks sliding to rest, off v2 / (2 mu g): at
+# most 0.5 % at 0.3; at 0.6 their way up to 3.0 % too long, the drag up to 3.7 % too low.)
+ROUGH = 0.5
+# Above this it is told before the solve too. (At 1.0: the way 4.2 and 7.6 % too long, the drag 3.9 and 9.5 %
+# too low, on two meshes.)
+TOO_ROUGH = 0.6
+TOO_ROUGH_SAID = (
+    "%s have a friction of %s. Above 0.6, friction can come out too weak in this study when parts slide: in tests "
+    "at 1 its force was up to 10 %% too low, and the way until the parts stop up to 8 %% too long."
+)
+
+
+def slid(rows, friction):
+    """Whether two bodies slid on each other. rows: for each moment [(pressure, shear, shear)] of the nodes that
+    press; sliding: together they carry most of what friction can hold."""
+    for row in rows:
+        press = sum(p for p, _a, _b in row)
+        if press > 0 and sum(math.hypot(a, b) for _p, a, b in row) > 0.8 * friction * press:
+            return True
+    return False
+
+
+def rough_sentence(found):
+    """found: {"bodies", "friction"} of the roughest contact that slid the explicit way; "" for none."""
+    if not found or found["friction"] < ROUGH:
+        return ""
+    at, force, way = (0.6, 4, 3) if found["friction"] <= TOO_ROUGH else (1, 10, 8)
+    return (
+        "%s slid on each other with a friction of %s. With that much, this way of solving makes the friction "
+        "too weak: in tests at %s its force came out up to about %d %% too low, and the way until the parts "
+        "stop up to about %d %% too long."
+        % (found["bodies"], fmt(found["friction"], 3), fmt(at, 2), force, way)
+    )
+
+
 def sentences(done, length=None):
     """What an event's solve found besides what every stepped study says. done: its summary ("peak"
     {"label", "force", "seconds"}, "energy" {"drift", "at"}, "coarse")."""
@@ -841,9 +878,9 @@ def sentences(done, length=None):
     said = energy_sentence(energy.get("drift", 0.0), energy.get("at", 0.0), energy.get("rubs"))
     if said:
         out.append(said)
-    said = spot_sentence(done.get("spot"), length)
-    if said:
-        out.append(said)
+    for said in (spot_sentence(done.get("spot"), length), rough_sentence(done.get("rough"))):
+        if said:
+            out.append(said)
     if done.get("coarse"):
         out.append(COARSE_SAID)
     return out

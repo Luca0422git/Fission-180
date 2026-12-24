@@ -121,7 +121,11 @@ def b_open():
     from fission180 import simulation_ui
 
     found = [r.get("label") for r in s.summary().get("moments") or []]
-    h.check("the start and 5 moments", len(found) == 6 and found[-1] == "20 µs", found)
+    # (the 5 asked for and up to 6 in the hit, which falls between them)
+    h.check("the start and 5 moments", 6 <= len(found) <= 12 and found[-1] == "20 µs", found)
+    forces = s.summary()["forces"][s.summary()["peak"]["label"]]
+    seen = [f for f in forces if abs(f[3]) > 0.5 * s.summary()["peak"]["force"]]
+    h.check("the hit is seen at many moments", len(seen) >= 4 and not s.summary()["hardly"], len(seen))
     h.check("the results opened", simulation_ui.open_results(s.study()))
 
 
@@ -221,7 +225,7 @@ def d_check():
             dialog.steps.horizontalHeaderItem(k).text() for k in range(dialog.steps.columnCount())
         ]
         h.check("the highest speed", heads[-1] == "Highest speed (m/s)", heads)
-        h.check("a row for every moment", dialog.steps.rowCount() == 5, dialog.steps.rowCount())
+        h.check("a row for every moment", dialog.steps.rowCount() == len(s.summary()["moments"]) - 1, dialog.steps.rowCount())
         dialog.close()
 
 
