@@ -315,12 +315,10 @@ def _text_shapes(one, matrix, text):
 
 
 def standing(style, angle, upright_too, at):
-    """(style, x, y, angle) of a text at `at`: turned round about its place where it would stand on its head."""
-    if upright_too and 90 < angle % 360 <= 270:
-        angle, style = angle + 180, style.copy()
-        style.justify = {"left": "right", "right": "left"}.get(style.justify, style.justify)
-        style.vertical = {"top": "bottom", "bottom": "top"}.get(style.vertical, style.vertical)
-    return style, at[0], at[1], angle % 360
+    """(style, x, y, angle) of a text at `at`: turned by 180 degrees about its place where it would stand on its head.
+    (What it is aligned to stays: a text that began at its place and ran to the left then runs to the right of it.
+    KiCad 10 prints it so, for every side, turn and alignment.)"""
+    return style, at[0], at[1], upright(angle) if upright_too else angle % 360
 
 
 def _box_shapes(one, matrix, text, style, points, angle):
@@ -352,13 +350,7 @@ def _turn_of(matrix):
 
 
 def upright(angle):
-    """The angle, turned round where the text would stand on its head."""
-    angle %= 360
-    return (angle + 180) % 360 if 90 < angle <= 270 else angle
-
-
-def upright(angle):
-    """The angle, turned round where a text would stand on its head (see standing(): what it hangs on turns too)."""
+    """The angle, turned round where a text would stand on its head (see standing())."""
     angle %= 360
     return (angle + 180) % 360 if 90 < angle <= 270 else angle
 

@@ -186,3 +186,13 @@ def _():
 @icon("elec_fanout_net")
 def _():
     return _p_fan(17) + "".join(rect(10, y - 3, 8, 6, WARN, 1) for y in (15, 24, 33))
+
+
+@icon("elec_pair")
+def _():
+    return _e_board() + "".join(_e_trace([(11, 16 + d), (17, 16 + d), (29, 28 + d), (37, 28 + d)], 2.8, c) + _e_pad(11, 16 + d, 3) + _e_pad(37, 28 + d, 3) for d, c in ((-2, E_CU), (6, BLUE[1])))
+
+
+@icon("elec_multiple")
+def _():
+    return _e_board() + "".join(_e_trace([(10, 13 + d), (16, 13 + d), (28, 21 + d), (38, 21 + d)], 2.2) + _e_pad(10, 13 + d, 2.2) for d in (0, 5.5, 11, 16.5))

@@ -1,0 +1,6 @@
+* 7805: the input goes from 0 to 15 V at 0.5 A
+.fission LM7805
+V1 in 0 0
+X1 in 0 out FISSION_LM7805
+R1 out 0 10
+.dc V1 0 15 0.25

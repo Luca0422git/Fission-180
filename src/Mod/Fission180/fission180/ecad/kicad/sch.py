@@ -10,8 +10,10 @@ for stays in an `extra`. Written is KiCad 9's notation; a file that came from a 
 import heapq
 import posixpath
 import re
+import uuid
 
 from .. import model
+from ..netlist import on_line
 from ..units import mm_text
 from . import pieces, sexpr, sym
 from .pieces import KiCadFileError, at, keep, kept, kept_one, on, q
@@ -514,7 +516,7 @@ def _sheet_node(schematic, name, sheet, how):
         node = ["bus_entry", at(one.x, one.y), ["size", mm_text(one.dx), mm_text(one.dy)], pieces.stroke(one), _uid(one)]
         tree.append(node + kept(one.extra, without=("stroke",)))
     wires = []
-    for one in sheet.wires:
+    for one in _broken(sheet):
         ends = ["pts"] + [["xy", mm_text(x), mm_text(y)] for x, y in one.points]
         node = ["bus" if one.bus else "wire", ends, pieces.stroke(one), _uid(one)]
         wires.append((one.uid, node + kept(one.extra, without=("stroke",))))
@@ -531,6 +533,33 @@ def _sheet_node(schematic, name, sheet, how):
         tree.append(["sheet_instances", ["path", q("/"), ["page", q(schematic.page)]]])
     tree += kept_one(sheet.extra, "embedded_fonts") or [["embedded_fonts", "no"]]
     return tree + kept(sheet.extra, without=("lib_symbols", "embedded_fonts"))
+
+
+def _broken(sheet):
+    """The wires, each ending where a junction is: KiCad 6 and newer has them so, and counts what hangs on a wire that goes
+    on through a junction as not connected."""
+    level, upright = {}, {}
+    for one in sheet.junctions:
+        level.setdefault(one.y, []).append(one.x)
+        upright.setdefault(one.x, []).append(one.y)
+    for one in sheet.wires:
+        (x1, y1), (x2, y2) = one.points
+        if y1 == y2:
+            inside = [(x, y1) for x in level.get(y1, ()) if min(x1, x2) < x < max(x1, x2)]
+        elif x1 == x2:
+            inside = [(x1, y) for y in upright.get(x1, ()) if min(y1, y2) < y < max(y1, y2)]
+        else:
+            inside = [(j.x, j.y) for j in sheet.junctions if (j.x, j.y) not in ((x1, y1), (x2, y2)) and on_line(j.x, j.y, x1, y1, x2, y2)]
+        if not inside:
+            yield one
+            continue
+        places = sorted(set(inside), key=lambda place: abs(place[0] - x1) + abs(place[1] - y1))
+        for count, (start, end) in enumerate(zip([(x1, y1)] + places, places + [(x2, y2)], strict=True)):
+            piece = one.copy()
+            piece.points = [start, end]
+            if count:  # (the same name at every saving)
+                piece.uid = str(uuid.uuid5(uuid.NAMESPACE_OID, "%s %d" % (one.uid, count)))
+            yield piece
 
 
 _ORDER = {}  # kind of drawing or label: (group, place in it)

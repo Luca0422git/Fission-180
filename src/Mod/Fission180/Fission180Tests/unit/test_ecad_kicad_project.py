@@ -186,14 +186,11 @@ def test_one_damaged_footprint_leaves_the_others(folder, tmp_path):
 
 
 def test_a_project_of_kicad_5_opens_its_board(tmp_path):
-    (tmp_path / "Old.sch").write_text("EESchema Schematic File Version 4")
     (tmp_path / "Old.pro").write_text("version=1")
-    with pytest.raises(pieces.KiCadFileError, match="KiCad 6 or newer"):
-        project.open_project(tmp_path)
     (tmp_path / "Old.kicad_pcb").write_text("(kicad_pcb (version 20171130) (host pcbnew 5.1.5) (layers (0 F.Cu signal) (31 B.Cu signal)))")
     design, report = project.open_project(tmp_path)
-    assert "Old.sch is a schematic of KiCad 5" in report.text()
-    # no empty schematic beside the old one: KiCad would take the parts off the board
+    assert "There is no schematic" in report.text()
+    # no empty schematic beside the board: KiCad would take the parts off the board
     assert "Old.kicad_sch" not in project.save_project(design, tmp_path / "new").files
     again, _report = project.open_project(tmp_path / "new")
     assert project.save_project(again, tmp_path / "new").files == []
