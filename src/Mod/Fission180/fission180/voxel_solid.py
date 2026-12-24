@@ -20,7 +20,7 @@ from .voxel_core import VoxelError
 FACES = 2500  # facets of the free surface, about
 SIZES = (1.0, 0.88, 1.13, 0.76, 0.66, 0.55, 0.45)  # of the facets, one after the other, until the solid is sound
 FOLD = -0.94  # the cosine between two facets side by side: less than 20 degrees between them is a fold
-SHUT = -0.85  # and from here on the smaller facets are left there
+SHUT = -0.85  # and from here on the facets are made half as big there
 NEEDLE = 0.02  # cubes: a shorter edge or a lower face is one
 NARROW = 0.05  # cubes: and up to here it is mended where that can be done
 TURNS = 8  # tries to mend it
@@ -215,20 +215,32 @@ def coarse(work, faces, off=0.0, size=1.0):
     # (a body that nearly fills its original has little of its surface in there: then the rest must not cost the time)
     enough = max(float(area[inner].sum()), float(area.sum()) / 3.0)
     edge = size * max(0.6, math.sqrt(enough / (0.433 * max(faces, 50))))
-    # Where the big facets shut like a book (a thin fin, a narrow neck) the small ones stay as they are.
-    coarser, shut = np.ones(len(t), dtype=bool), np.zeros((0, 3))
-    for _ in range(5):
-        q, f = mesh_region_core.remesh_region(p, t, coarser, edge=edge, uniform=True)[:2]
+    # Where the big facets shut like a book (a thin fin, a narrow neck) they are half as big.
+    shut, reach = np.zeros((0, 3)), 2.5 * edge
+    for _ in range(4):
+        q, f = p, t
+        if len(shut):
+            q, f = mesh_region_core.remesh_region(q, f, cKDTree(shut).query(middle)[0] < reach, edge=0.5 * edge, uniform=True)[:2]
+            far = cKDTree(shut).query(q[f].mean(axis=1))[0] >= reach
+        else:
+            far = np.ones(len(f), dtype=bool)
+        if far.any():
+            q, f = mesh_region_core.remesh_region(q, f, far, edge=edge, uniform=True)[:2]
         beside = core._side_by_side(f)
-        n = np.cross(q[f[:, 1]] - q[f[:, 0]], q[f[:, 2]] - q[f[:, 0]])
-        there = beside[core._bend(n, beside) < SHUT]
+        there = beside[core._bend(np.cross(q[f[:, 1]] - q[f[:, 0]], q[f[:, 2]] - q[f[:, 0]]), beside) < SHUT]
+        there = q[f[there]].mean(axis=(1, 2)) if len(there) else np.zeros((0, 3))
+        if len(shut) and len(there):
+            there = there[cKDTree(shut).query(there)[0] > 0.5 * reach]
         if not len(there):
             break
-        shut = np.vstack([shut, q[f[there]].mean(axis=(1, 2))])
-        fewer = coarser & (cKDTree(shut).query(middle)[0] > 2.5 * edge)
-        if not fewer.any() or (fewer == coarser).all():
-            break
-        coarser = fewer
+        shut = np.vstack([shut, there])
+    if len(shut):
+        # (the seams between the two sizes leave tiny ones)
+        region = mesh_region_core.Region(q, f, np.ones(len(f), dtype=bool))
+        mesh_region_core.merge_edges(region, tolerance=0.1 * edge, shorter=0.25 * edge, longest=2.0 * edge)
+        new = core._without_needles(*region.result()[:2], 0.1 * edge)
+        if core.mesh_boolean_core.is_closed(new[1]):
+            q, f = new
     if off:
         q = q + off / work.step * core.normals(q, f)
     original = work.around()
