@@ -11,6 +11,7 @@ footprint's own frame, their layers on the other side; its 3D shapes unchanged."
 
 import fnmatch
 import math
+from dataclasses import fields
 
 from . import model, place
 from .units import MM, angle as tidy
@@ -159,15 +160,59 @@ def _mirror_zone(zone, axis, centre=0):
     zone.filled, zone.fresh = {}, False
 
 
+_CORNERS = {"top_left": "bottom_left", "bottom_left": "top_left", "top_right": "bottom_right", "bottom_right": "top_right"}
+_COPPER = [one.name for one in fields(model.PadLayer) if one.name not in ("layer", "extra")]
+
+
+def _mirror_copper(one):
+    """A pad's shape (or that of one of its layers) upside down."""
+    one.offset_y = -one.offset_y
+    one.delta_y = -one.delta_y  # (the difference of the upper and the lower edge)
+    one.chamfers = [_CORNERS.get(name, name) for name in one.chamfers]
+    for drawing in one.primitives:
+        _mirror_graphic(drawing, "x")
+
+
+def _stack_over(pad, copper):
+    """A pad whose copper is not the same on all layers: what was on the back is on the front now. The pad itself has the front's."""
+    if not pad.stack:
+        return
+    back = next((one for one in pad.stack if one.layer == "B.Cu"), None)
+    if back is None:
+        back = model.PadLayer(layer="B.Cu", **{name: getattr(pad, name) for name in _COPPER})
+        pad.stack.append(back)
+    else:
+        for name in _COPPER:
+            mine, other = getattr(pad, name), getattr(back, name)
+            setattr(pad, name, other)
+            setattr(back, name, mine)
+    for one in pad.stack:
+        if one is not back and one.layer.endswith(".Cu"):
+            one.layer = opposite(one.layer, copper)
+
+
+def _via_over(via, copper):
+    """Its solder mask and the rings that differ by layer go to the other side (`via.size` is the front's)."""
+    via.tented = {{"front": "back", "back": "front"}.get(side, side): value for side, value in via.tented.items()}
+    if not via.stack:
+        return
+    back = next((one for one in via.stack if one.layer == "B.Cu"), None)
+    if back is None:
+        via.stack.append(model.PadLayer(layer="B.Cu", width=via.size, height=via.size))
+    else:
+        via.size, back.width, back.height = back.width, via.size, via.size
+    for one in via.stack:
+        if one.layer not in ("B.Cu", "Inner"):
+            one.layer = opposite(one.layer, copper)
+
+
 def turn_over(fp, copper):
     """A footprint's own contents turned over (see the module's text); its side changes, place and angle do not."""
     for pad in fp.pads:
-        pad.y, pad.angle, pad.offset_y = -pad.y, tidy(-pad.angle), -pad.offset_y
-        pad.delta_y = -pad.delta_y  # (the difference of the upper and the lower edge)
-        swap = {"top_left": "bottom_left", "bottom_left": "top_left", "top_right": "bottom_right", "bottom_right": "top_right"}
-        pad.chamfers = [swap.get(one, one) for one in pad.chamfers]
-        for one in pad.primitives:
-            _mirror_graphic(one, "x")
+        pad.y, pad.angle = -pad.y, tidy(-pad.angle)
+        for one in [pad] + pad.stack:
+            _mirror_copper(one)
+        _stack_over(pad, copper)
         pad.layers = [opposite(one, copper) for one in pad.layers]
     for one in fp.graphics:
         _mirror_graphic(one, "x")
@@ -459,6 +504,7 @@ def flip(design, uids, about=None):
         elif kind == "via":
             thing.x = 2 * cx - thing.x
             thing.layers = sorted((opposite(one, copper) for one in thing.layers), key=model.copper_order)
+            _via_over(thing, copper)
         elif kind == "zone":
             _mirror_zone(thing, "y", cx)
             thing.layers = [opposite(one, copper) for one in thing.layers]

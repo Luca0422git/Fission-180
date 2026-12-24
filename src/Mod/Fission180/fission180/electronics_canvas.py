@@ -1045,6 +1045,7 @@ class Canvas(QtWidgets.QWidget):
 
 def fill_menu(menu, entries):
     """[(text, function or a list of entries[, enabled or the reason why not[, ticked]])] into a QMenu; None: a line."""
+    menu.setToolTipsVisible(True)  # (the reasons)
     for entry in entries:
         if entry is None:
             menu.addSeparator()

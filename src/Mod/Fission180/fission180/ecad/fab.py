@@ -11,11 +11,12 @@ the files before it writes them does the steps by itself: filled(), make_all(che
 import io
 import math
 import os
+import re
 import time
 import zipfile
 from dataclasses import dataclass, field
 
-from . import bom, connect, drc, drill, geom, gerber, items, positions, pour
+from . import bom, connect, drc, drill, erc, geom, gerber, items, makeable, netlist, positions, pour, sync
 from . import together as together_
 from .model import field_value
 
@@ -63,6 +64,8 @@ class Report:
     summary: list = field(default_factory=list)  # [(what, value)]
     open_connections: int = None  # None: not counted
     rule_errors: int = 0  # of the design rule check
+    schematic_errors: int = 0  # of the check of the schematic (ERC)
+    differences: int = 0  # places where the board does not do what the schematic says
     check_stopped: bool = False  # it did not come to its end
     upload: list = field(default_factory=list)  # the names that go into the zip
 
@@ -115,7 +118,9 @@ def look_over(design, report, state=None, seconds=0, progress=None, cancel=None)
     if not size[0] or not size[1]:
         report.problems.append("The board has no outline: draw it with PLACE > Board Shape, or take it from a sketch.")
     else:
-        report.problems += ["The outline: %s" % one.text for one in items.outline(board)[1]]
+        polygons, wrong = items.outline(board)
+        report.problems += ["The outline: %s" % one.text for one in wrong]
+        report.problems += makeable.problems(design, polygons if not wrong else [])
     if not board.footprints and not board.tracks:
         report.notes.append("There are no parts and no tracks on the board.")
     wires = connect.Connections(board, state)
@@ -124,9 +129,9 @@ def look_over(design, report, state=None, seconds=0, progress=None, cancel=None)
         report.problems.append(
             "%d connection%s still open: the airwires show where." % (count, " is" if count == 1 else "s are")
         )
-    told = {"unconnected_items", "invalid_outline"}
     checked = drc.check(design, progress=progress, cancel=stop, wires=wires)
-    found = [one for one in checked if one.severity == "error" and one.rule not in told]
+    # (a short is one, whatever a project's own settings call it)
+    found = [one for one in checked if one.rule not in _TOLD and (one.severity == "error" or one.rule in _SHORTS)]
     if checked.stopped:
         report.check_stopped = True
         report.notes.append(
@@ -138,6 +143,89 @@ def look_over(design, report, state=None, seconds=0, progress=None, cancel=None)
             "The rule check finds %s: %s"
             % ("an error" if len(found) == 1 else "%d errors, the first one" % len(found), found[0].text)
         )
+    _against_schematic(design, report)
+    _not_counted(design, report, checked, found)
+    if any(via.kind != "through" for via in design.board.vias):
+        report.notes.append("Some vias do not go through the whole board (blind, buried or micro vias): many makers do not make them, or for much more "
+                            "money. Ask yours first.")
+
+
+_TOLD = {"unconnected_items", "invalid_outline"}  # said in words of their own
+_SHORTS = {"shorting_items", "tracks_crossing"}
+
+
+def _against_schematic(design, report):
+    """Is it the board of this schematic, and is the schematic itself in order?"""
+    if not any(sheet.symbols for sheet in design.schematic.sheets.values()):
+        return
+    nets = netlist.build(design.schematic)
+    differ = sync.differences(design, nets)
+    report.differences = len(differ)
+    report.problems += differ[:3]
+    if len(differ) > 3:
+        report.problems.append("%d more places where the board does not do what the schematic says." % (len(differ) - 3))
+    unfed = _unfed(nets)
+    # (one chip's own regulator may have a named net with a capacitor alone: such a name is of one sheet, "/...")
+    for where, names in ((report.problems, [n for n in unfed if n[0] != "/"]), (report.notes, [n for n in unfed if n[0] == "/"])):
+        if names:
+            shown = ", ".join(name.rsplit("/", 1)[-1] for name in names[:4]) + (" and %d more" % (len(names) - 4) if len(names) > 4 else "")
+            where.append("Nothing feeds %s: only chips and capacitors are there. Has the supply another name?" % shown)
+    # (a net that comes in by a connector has no power output either: _unfed() tells those apart)
+    checked = erc.check(design, nets)
+    wrong = [one for one in checked if one.severity == "error" and one.rule != "power_pin_not_driven"]
+    report.problems += [one.text + " Without them it gets no supply." for one in checked if one.rule == "missing_power_pin"][:3]
+    report.notes += makeable.other_packages(nets)[:3]
+    names = [one for one in checked if one.rule in ("isolated_pin_label", "similar_labels", "similar_power", "similar_label_and_power")]
+    if names:
+        report.notes.append("A net's name may be mistyped: %s%s" % (names[0].text, " And %d more like it." % (len(names) - 1) if len(names) > 1 else ""))
+    report.schematic_errors = len(wrong) + len(unfed)
+    if wrong:
+        report.notes.append(
+            "The check of the schematic (ERC) finds %s: %s"
+            % ("an error" if len(wrong) == 1 else "%d errors, the first one" % len(wrong), wrong[0].text)
+        )
+
+
+def _unfed(nets):
+    """[net]: with a name, with chips that want power, and nothing there could bring it: inputs and capacitors."""
+    chips = re.compile(r"(U|IC|Q|D|LED)\d")
+    out = []
+    for net, pins in nets.nets.items():
+        kinds = {kind.split("+")[0] for _part, _number, kind, _name in pins}
+        if "power_in" in kinds and "power_out" not in kinds and not net.startswith(("Net-(", "unconnected-(")):
+            if all(kind.split("+")[0] in ("power_in", "input") and chips.match(part) or part[:1] == "C" and part[1:].isdigit() for part, _number, kind, _name in pins):
+                out.append(net)
+    return out
+
+
+def _not_counted(design, report, checked, found):
+    """What the rule check knows and is not among the problems: it is said, or nobody would look."""
+    rules, words = design.rules, lambda names: ", ".join(name.replace("_", " ") for name in names)
+    extra = [one for one in checked if one.rule in ("extra_footprint", "duplicate_footprints")]
+    if extra:
+        report.notes.append("%s%s" % (extra[0].text, " And %d more of these." % (len(extra) - 1) if len(extra) > 1 else ""))
+    values = [one for one in checked if one.rule == "footprint_symbol_mismatch" and ("the value is" in one.text or "fitted" in one.text)]
+    if values:
+        report.notes.append(
+            "%s on the board than in the schematic (the parts list goes by the schematic, the places by the board): %s"
+            % ("A part is another" if len(values) == 1 else "%d parts are others" % len(values), values[0].text)
+        )
+    rest = [one for one in checked if one.rule not in _TOLD and one.rule not in drc.PARITY_RULES and one not in found]
+    if rest:
+        kinds = sorted({one.rule for one in rest})
+        report.notes.append(
+            "The rule check also has %d warning%s (%s%s): RULES > DRC in the 2D PCB shows them."
+            % (len(rest), "" if len(rest) == 1 else "s", words(kinds[:4]), "..." if len(kinds) > 4 else "")
+        )
+    taken = [one for one in checked.accepted if one.severity == "error" and one.rule not in _TOLD]
+    if taken:
+        report.notes.append(
+            "Not counted, because somebody accepted %s before: %s%s"
+            % ("it" if len(taken) == 1 else "them", taken[0].text, " And %d more." % (len(taken) - 1) if len(taken) > 1 else "")
+        )
+    off = [rule for rule, level in drc.SEVERITIES.items() if level == "error" and rules.severities.get(rule) == "ignore" and rule not in _TOLD]
+    if off:
+        report.notes.append("Switched off in this design's rules, so not looked for: %s." % words(off))
 
 
 def summary(design, state=None):
@@ -256,6 +344,9 @@ def make_all(design, options=None, progress=None, cancel=None):
         opts = options.positions or positions.Options(preset=house.positions)
         made.update(positions.files(design, opts, name))
         _tell_preset(report, positions.PRESETS[opts.preset], "position file")
+        if options.house:
+            report.notes.append("If %s solders the parts: their page shows them on the board before you pay. Look there that pin 1 of every chip, diode "
+                                "and LED is at its mark: makers count the turn of a package differently." % house.title)
     if options.facts:
         report.summary = summary(design, state)
     report.upload = upload

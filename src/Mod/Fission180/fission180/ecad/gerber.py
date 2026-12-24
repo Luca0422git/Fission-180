@@ -1330,6 +1330,8 @@ def files(design, options=None, name=None, notes=None):
     out, listed = {}, []
     for layer in options.layers or default_layers(design.board):
         named = file_name(name, layer, options, design.board)
+        if named.lower() in {one.lower() for one in out}:  # (two layers that a person gave one name: Windows would keep the last)
+            named = file_name(name, layer, options)
         out[named] = layer_file(design, layer, options, layers)
         listed.append((named, layer))
     out["%s-job.gbrjob" % safe_name(name)] = job(design, listed, options)

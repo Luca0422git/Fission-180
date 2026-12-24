@@ -866,7 +866,7 @@ class SchematicPage(EditorPage):
         return [
             (name, lambda name=name, on=layers[0] in self.hidden: self.show_layers(name, on), True, layers[0] not in self.hidden)
             for name, layers in self.LAYERS
-        ] + [None, ("Show All", lambda: [self.show_layers(name, True) for name, _layers in self.LAYERS], bool(self.hidden))]
+        ] + [None, ("Show All", lambda: [self.show_layers(name, True) for name, _layers in self.LAYERS], True if self.hidden else "Nothing is hidden.")]
 
     def display_layers(self):
         """Display Layers: a menu with a tick for each kind of thing."""

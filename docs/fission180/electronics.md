@@ -113,6 +113,11 @@ The two lists also have a place of their own in the same menu, as tables to look
   by how much they differ (the skew). They stay on one layer. Width and gap come from the net class.
 - **Several traces beside each other:** **ROUTE > Route Multiple** (`Shift+R`), click their pads one after the other, press **Enter**,
   then click where they go.
+- **Several signals at once:** **QUICK ROUTE > QuickRoute Multiple**, click an airwire of each, press Enter. With parts chosen first, all
+  their signals are routed.
+- **Cut traces:** **MODIFY > Slice**, click on one side of the traces and then on the other. The **Gap** in the Inspector opens them; with 0
+  they stay joined.
+- **Something is grey?** Rest the pointer on it: the tooltip says what it waits for, or what to use instead.
 - **A part in another size:** choose it on the board, **MODIFY > Replace**. The list shows what has the same pins; the schematic is told.
 - **Distances on the drawing:** **DOCUMENT > Dimension**, click two places and then where the line goes. It is for people to read,
   and is not made in copper.

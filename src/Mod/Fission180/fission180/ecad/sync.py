@@ -179,6 +179,64 @@ def _match(nets, board):
     return matched, taken_
 
 
+def twice(nets):
+    """[reference] of the parts whose name two symbols have: the board has one of them only."""
+    out = []
+    for reference, part in nets.parts.items():
+        there = [unit for _use, _symbol, unit in part.placed]
+        if len(set(there)) < len(there) and annotate.is_numbered(reference):
+            out.append(reference)
+    return out
+
+
+def differences(design, nets=None):
+    """What a board made now would do otherwise than its schematic says: [sentence], [] when it is the same circuit. Pads that hang
+    together are compared, not what the nets are called; a part is on the board, and in the package that the parts list buys."""
+    nets = nets or netlist.build(design.schematic)
+    out, matched = [], matches(nets, design.board)
+    out += ["Two parts of the schematic are called %s: only one of them can be on the board." % reference for reference in twice(nets)]
+    pins = {name: len(many) for name, many in nets.nets.items()}
+    there = {}  # {the board's net: Counter of the schematic's}
+    pads = []
+    for reference, part in nets.parts.items():
+        if not part.on_board:
+            continue
+        one = matched.get(reference)
+        if one is None:
+            out.append("%s (%s) is in the schematic, but not on the board." % (reference, part.value or "no value"))
+            continue
+        wanted = part.footprint.rsplit(":", 1)[-1]
+        if wanted and wanted != one.name.rsplit(":", 1)[-1]:
+            out.append("%s is a %s on the board; the schematic asks for %s." % (reference, one.name, wanted))
+        mine = {}
+        for pad in one.pads:
+            if pad.number:
+                mine.setdefault(pad.number, []).append(pad.net)
+        for number, _name, _kind in part.pins:
+            net = nets.pads.get((reference, number), "")
+            if number not in mine:
+                if pins.get(net, 0) > 1:
+                    out.append("%s has no pad %s, which the schematic joins to %s." % (reference, number, net))
+                continue
+            for name in dict.fromkeys(mine[number]):
+                if net and (name or pins.get(net, 0) > 1):
+                    pads.append((reference, number, name, net))
+                    if name:
+                        there.setdefault(name, Counter())[net] += 1
+    main = {name: max(many, key=lambda net: (many[net], net == name, net)) for name, many in there.items()}
+    parts_of = {}
+    for reference, number, name, net in pads:
+        if not name:
+            out.append("Pad %s of %s is on no net; the schematic joins it to %s." % (number, reference, net))
+        elif main[name] != net:
+            out.append("Pad %s of %s is on %s; the schematic joins it to %s." % (number, reference, name, net))
+        elif pins.get(net, 0) > 1:
+            parts_of.setdefault(net, {})[name] = True
+    out += ["%s is one net in the schematic and %d on the board: %s." % (net, len(names), ", ".join(names))
+            for net, names in parts_of.items() if len(names) > 1]
+    return out
+
+
 def _adder(out, board, new):
     def do():
         board.footprints.append(new)

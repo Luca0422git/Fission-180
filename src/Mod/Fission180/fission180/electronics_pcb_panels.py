@@ -497,8 +497,8 @@ class Errors(QtWidgets.QWidget):
             ("Not Accepted Any More", lambda: editor.accept(one, False)) if accepted else ("Accept This", lambda: editor.accept(one, True)),
             None,
             ("Do Not Report \"%s\" at All" % one.rule.replace("_", " "), lambda: editor.set_severity(one.rule, "ignore")),
-            ("Report It as a Warning", lambda: editor.set_severity(one.rule, "warning"), one.severity != "warning"),
-            ("Report It as an Error", lambda: editor.set_severity(one.rule, "error"), one.severity != "error"),
+            ("Report It as a Warning", lambda: editor.set_severity(one.rule, "warning"), one.severity != "warning" or "It is reported as a warning already."),
+            ("Report It as an Error", lambda: editor.set_severity(one.rule, "error"), one.severity != "error" or "It is reported as an error already."),
         ]
 
     def _menu(self, spot):
