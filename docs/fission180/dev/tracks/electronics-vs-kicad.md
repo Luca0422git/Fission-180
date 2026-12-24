@@ -15,6 +15,9 @@ What was compared, for KiCad's demo boards and the open-source boards of `corpus
   breadth along the edges, because the two follow round shapes with other small steps. Letters are left out of the subtraction
   (they have to differ, see below); instead the box each text fills is compared. (The table further down compares pictures, with
   letters and all, and with a program that shares nothing with this one.)
+- **Assembly, comment, courtyard and the other drawing layers** were held against KiCad the same way on six boards (glasgow, splitflap,
+  orangecrab, esp32-c3, feeder, video), because the picture comparison below had spots there that nobody had looked into: at most
+  0.035 mm² different on a layer beside the letters, and every text in its place. (Cyrillic writing on esp32-c3 is 3% wider in ours.)
 - **An independent reader**: gerbonara (Apache 2.0; a check here, not part of Fission 180) opens our Gerber and drill files, and finds
   the same outer sizes as in KiCad's.
 
