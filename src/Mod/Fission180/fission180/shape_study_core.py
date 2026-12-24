@@ -539,6 +539,9 @@ def verdict(found, wanted, movement=0.0):
         return UNKNOWN, COARSE % (fmt(safety, 3), fmt(wanted, 3), found["coarse"])
     if found.get("rising"):  # (it had not settled on the finest mesh: together())
         return UNKNOWN, RISING % (fmt(safety, 3), fmt(wanted, 3), found["rising"])
+    sharp = found.get("sharp")
+    if sharp and sharp["safety"] < ROUGH * wanted:  # (two meshes that agree there prove nothing: both were too coarse, 2.91, 2.88, then 2.21, 0.90)
+        return UNKNOWN, SHARP % (fmt(sharp["safety"], 3), fmt(wanted, 3), _place(sharp["at"]), FILLET)
     return GOOD, "Strong enough: safety factor %s, wanted %s." % (fmt(safety, 3), fmt(wanted, 3))
 
 
@@ -550,6 +553,7 @@ FINER = 0.6  # bracket: 2.00 of 2 wanted, and 1.80 on the finer mesh)
 RISING = "Close to the limit: safety factor %s, wanted %s, and it still got worse with every finer mesh (the last time by %s %%)."
 DOUBT = "Close to the limit: the safety factor is somewhere between %s and %s, wanted %s. The stress there has no settled value: %s."
 COARSE = "Safety factor %s, wanted %s, but its thinnest rib, %s mm, has less than two elements of the finest mesh across, so nobody can rely on it."
+SHARP = "Close to the limit: safety factor %s, wanted %s, at a sharp inside corner of the part itself%s: %s"
 ONCE = "Close to the limit: safety factor %s, wanted %s, and it could not be checked on a finer mesh%s"
 
 
@@ -578,11 +582,18 @@ def tone(shape):
 ORIGINAL_UNCHECKED = "The part as it is could not be checked, so there is nothing to compare the new one with: %s"
 
 
+def _too_long(found, key, wanted):
+    """True when the elements are too long at a crease of a load case that could still decide. key: "rough", near its highest stress;
+    "long", at the place whose mean is its number."""
+    cases = [c for c in found.get("cases") or () if key in c] or [found]
+    return any(c.get(key) and c.get("safety") is not None and c["safety"] < ROUGH * wanted for c in cases)
+
+
 def near_limit(found, wanted, movement=0.0):
     """True when the body passes so narrowly that the size of the mesh could decide it."""
     if verdict(found, wanted, movement)[0] != GOOD:
         return False
-    return found["safety"] < (ROUGH if found.get("rough") else NEAR) * wanted or bool(movement and found.get("movement") and found["movement"] > 0.95 * movement)
+    return found["safety"] < NEAR * wanted or _too_long(found, "rough", wanted) or bool(movement and found.get("movement") and found["movement"] > 0.95 * movement)
 
 
 MESHES = 3  # a narrow pass is checked on so many meshes at most
@@ -604,8 +615,9 @@ def _unsettled(answers, wanted, movement):
 
 
 def _still_rough(answers, wanted, movement):
-    """True when the finer mesh's elements are still too long where the stress is highest, and the pass is narrow for that (ROUGH)."""
-    return len(answers) > 1 and bool(answers[-1].get("rough")) and near_limit(answers[-1], wanted, movement)
+    """True when the finer mesh's elements are still too long for the crease whose mean is the number, and the pass is narrow for that
+    (ROUGH). A held edge or a point of its own that has settled is no reason."""
+    return len(answers) > 1 and verdict(answers[-1], wanted, movement)[0] == GOOD and _too_long(answers[-1], "long", wanted)
 
 
 STILL_ROUGH = "The elements at the highest stress stayed too long for the small faces there."
@@ -625,6 +637,7 @@ def together(answers, wanted, movement=0.0, failed=None):
     finest mesh by more than what is left, it is no pass: verdict() says so."""
     out = dict(min(answers, key=lambda a: a["safety"]))
     out["movement"] = max(a["movement"] for a in answers)
+    out["sharp"] = min((a["sharp"] for a in answers if a.get("sharp")), key=lambda s: s["safety"], default=None)
     if len(answers) > 1:
         numbers = [fmt(a["safety"], 3) for a in answers]
         said = "This close to the limit the check was made twice: safety factor %s, and %s with a finer mesh. The lower one counts." % tuple(
@@ -686,11 +699,11 @@ def _place(at):
     return " (at %s mm)" % ", ".join(fmt(v, 3) for v in at) if at else ""
 
 
-FILLET = "the number there depends on the mesh. A fillet there makes the part stronger and the number reliable."
+FILLET = "the stress there has no final value, every finer mesh finds a higher one. A fillet there makes the part stronger and gives a number to rely on."
 
 
 def at_corner(at):
-    return "The highest stress is at a sharp inside corner of the original%s: %s" % (_place(at), FILLET)
+    return "The highest stress is at a sharp inside corner of the part itself%s: %s" % (_place(at), FILLET)
 
 
 def at_crease(result):
@@ -745,7 +758,7 @@ def disagree(found, estimate, corner=False):
             fmt(found["safety"], 3), fmt(estimate["safety"], 3))
     apart = "(safety factor %s, estimated %s)" % (fmt(found["safety"], 3), fmt(estimate["safety"], 3))
     if corner:
-        return "The body as a whole is as stiff as worked out. The highest stress %s is at a sharp inside corner of the original%s: %s" % (
+        return "The body as a whole is as stiff as worked out. The highest stress %s is at a sharp inside corner of the part itself%s: %s" % (
             apart, _place(at), FILLET)
     return "The body as a whole is as stiff as worked out, but one small place%s works much harder than estimated %s." % (_place(at), apart)
 

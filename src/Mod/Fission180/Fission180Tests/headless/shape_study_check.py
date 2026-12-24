@@ -830,7 +830,7 @@ def creases_by_their_means():
         check("... a part whose neck alone is too weak fails", score.verdict(deep, 1.02 * holds / neck)[0] == score.WEAK, (deep["safety"], deep["surely"], holds / neck))
         check("... and with a fifth more in its ground it never passes", score.verdict(deep, holds / (1.2 * neck))[0] != score.GOOD, (deep["safety"], deep["surely"]))
         if half == 30.0:
-            check("... its number is not settled, and says so", "as sharp as 60 degrees" in deep["open"] and deep["surely"] > 1.9 * deep["safety"], deep["open"])
+            check("... its number is not settled, and says so", "an inside corner of 60 degrees" in deep["open"] and deep["surely"] > 1.9 * deep["safety"], deep["open"])
             state, text = score.verdict(score.together([deep], 1.1 * deep["safety"]), 1.1 * deep["safety"])
             check("... it is no pass and no failure either", state == score.UNKNOWN and "no settled value" in text, text)
     # the same facets, but they are the original's own
@@ -858,7 +858,7 @@ def creases_by_their_means():
     two = checking.check_part(grown, setup, score.FINER * (two["element"] or two["usual"]), like=two)  # (elements under 0.3 of the facet)
     third = checking.check_part(grown, setup, score.FINER * two["element"], like=two)
     corner = third["cases"][0]
-    check("the new skin meets a face that stays: not settled, and says so", "a face that stays there in a corner as sharp as 84 degrees" in third["open"]
+    check("the new skin meets a face that stays: not settled, and says so", "a face that stays there in an inside corner of 84 degrees" in third["open"]
           and abs(third["safety"] * 2.0 - third["surely"]) < 0.01 * third["surely"], corner)
     check("... the same number on a finer mesh, while its node climbs", abs(third["stress"] / two["stress"] - 1.0) < 0.05
           and corner["peak"] > 1.15 * two["cases"][0]["peak"], (one["stress"], two["stress"], third["stress"], two["cases"][0]["peak"], corner["peak"]))
@@ -886,6 +886,36 @@ def creases_by_their_means():
     third = checking.check_part(lathe(16, 25), setup, score.FINER * (two["element"] or two["usual"]), like=two)
     check("the same with flat faces, where creases of both kinds meet: 3 % too low to 25 % too high", 0.97 * true <= third["stress"] <= 1.25 * true, (true, one["stress"], two["stress"], third["stress"]))
     check("... settled, while single points climb", abs(third["stress"] / two["stress"] - 1.0) < 0.05 and third["cases"][0]["peak"] > 1.2 * third["stress"], (two["stress"], third["cases"][0]))
+
+
+def the_sharp_corner():
+    """A corner of the part itself, as people draw them: an L-shaped block, and the same with a fillet."""
+    from fission180 import material, shape_setup, shape_study_check as checking, shape_study_core as score, simulation as sim
+    import FreeCAD as App
+    import Part
+
+    doc = new_doc("ShapeCorner")
+    corners = [App.Vector(x, 0, z) for x, z in ((0, 0), (60, 0), (60, 15), (15, 15), (15, 60), (0, 60), (0, 0))]
+    sharp = Part.Face(Part.makePolygon(corners)).extrude(App.Vector(0, 20, 0))
+    inside = [e for e in sharp.Edges if e.BoundBox.XLength + e.BoundBox.ZLength < 0.1 and abs(e.BoundBox.XMin - 15) + abs(e.BoundBox.ZMin - 15) < 0.1]
+    answers = {}
+    for name, shape in (("sharp", sharp), ("round", sharp.makeFillet(6.0, inside))):
+        body = make_body(doc, shape, name)
+        material.assign(body, "steel")
+        study = sim.create_study(doc, "static_stress", None, [body])
+        sim.add_item(study, "constraint", "fixed", [(body, one_face(body, at("z", 60.0)))])
+        sim.add_item(study, "load", "force", [(body, one_face(body, at("x", 60.0)))], {"magnitude": 700.0, "direction": "vector", "vector": [0, 0, -1]})
+        answers[name] = checking.check_part(shape, shape_setup.setup_of(study), 3.0)  # (4 mm and more hardly see the corner)
+    one, two = answers["sharp"], answers["round"]
+    check("a sharp inside corner of the part itself is found", one["sharp"] and abs(one["sharp"]["at"][0] - 15) + abs(one["sharp"]["at"][2] - 15) < 3.0
+          and any("sharp inside corner of the part itself" in n and "no final value" in n and "fillet" in n for n in one["notes"]), (one["sharp"], one["notes"], one["cases"]))
+    check("... with a fillet there is nothing to say", two["sharp"] is None and not any("sharp" in n for n in two["notes"]), (two["sharp"], two["notes"], two["cases"]))
+    wanted = one["safety"] / 1.4
+    state, text = score.verdict(score.together([one, one], wanted), wanted)  # (two meshes that agree)
+    check("... under 1.5 times what is asked for it is amber", state == score.UNKNOWN and "sharp inside corner" in text and score.tone({"state": state, "text": text}) == "amber", text)
+    check("... from 1.5 times on green, with the sentence", score.verdict(one, one["safety"] / 1.55)[0] == score.GOOD)
+    check("... the round one is green in both", all(score.verdict(two, two["safety"] / f)[0] == score.GOOD for f in (1.4, 1.55)))
+    App.closeDocument(doc.Name)
 
 
 def the_rims():
@@ -1752,7 +1782,7 @@ def the_sharp():
     done = solve(study)
     near("movement: the check and the estimate", done["new"]["movement"], done["estimate"]["movement"], 0.15)
     inside = shape_study_check.inside_corner(body.Shape, done["new"]["at"])
-    said = [n for n in sim_notes(study) if "sharp inside corner of the original" in n]
+    said = [n for n in sim_notes(study) if "sharp inside corner of the part itself" in n]
     check("the highest stress is at the corner, and that is said once", inside and len(said) == 1 and "fillet" in said[0], (done["new"]["at"], said))
     check("the body is not blamed", "cut through" not in done["doubt"] and "do not rely" not in done["text"], (done["text"], done["doubt"]))
     App.closeDocument(doc.Name)
@@ -1864,7 +1894,7 @@ def settles(name, more=3):
     os._exit(0)
 
 
-PARTS = {"cubes": forces_on_cubes, "frames": frames, "check": the_check, "study": the_study, "body": the_body, "tools": the_tools, "odd": odd, "review": the_review, "gravity": the_gravity, "stepped": the_stepped, "rims": the_rims, "creases": the_creases, "hold": the_hold,
+PARTS = {"cubes": forces_on_cubes, "frames": frames, "check": the_check, "study": the_study, "body": the_body, "tools": the_tools, "odd": odd, "review": the_review, "gravity": the_gravity, "stepped": the_stepped, "rims": the_rims, "creases": the_creases, "corner": the_sharp_corner, "hold": the_hold,
          "whole": the_whole, "bracket": the_bracket, "sharp": the_sharp,
          "limit": the_limit, "thin": the_thin, "light": the_light, "ways": the_ways}
 
