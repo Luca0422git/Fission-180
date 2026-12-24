@@ -547,7 +547,8 @@ def _rounded(points, turns):
         else:
             a, b = (at[i - 1] - at[i]), (at[i + 1] - at[i])
             half = 0.5 * a.getAngle(b)
-            cut = min(turns[i] / math.tan(half), 0.5 * a.Length, 0.5 * b.Length)  # (half: two that meet leave no strip between them)
+            # (half of a side that has a round at its other end too: two that meet leave no strip between them)
+            cut = min(turns[i] / math.tan(half), a.Length * (0.5 if turns[i - 1] else 1.0), b.Length * (0.5 if turns[i + 1] else 1.0))
             a, b = a.normalize(), b.normalize()
             end, after, middle = at[i] + a * cut, at[i] + b * cut, (a + b).normalize()
             radius = cut * math.tan(half)
