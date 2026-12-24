@@ -174,6 +174,15 @@ known on Linux and Windows; elsewhere the mesh is just tried. The look on Window
 **Known: too strict at uneven faces.** Where two small faces of a crease are very different in size, the careful number was up to twice
 the stress of the round shape. On the finer meshes it was never more than 0.5 % lower (44 comparisons, half of them at most 13 % too high). So a good part can stay amber or read weaker than it is.
 
+**A new skin on a round face.** An inside corner of more than 15 degrees between two faces that are not flat (a form's skin on the side of a
+round boss that stays) belongs to no crease, and nobody drew it. It has its own number, like a drawn corner: under 1.5 times what is wanted
+the card is amber and names it. (A new cone on a round pin: 1.54 on the first mesh, then 1.19 and 1.05, still falling.) The estimate on
+the cubes knows no crease and none of its careful numbers, so the two are compared without them.
+
+**Open: a node just beyond a crease.** A crease speaks for a place beside it only when it looked at a stress as high as that place's. The highest
+stress it looked at also takes in triangles that only touch the strip its mean is made of. So a place a little beyond the strip, no higher than
+those, could still be left out. Nobody has seen it happen (63 places looked at).
+
 **Known: own weight.** A shelf of 400 x 60 x 100 mm held at one end, nothing on it but its own weight, 20 % to stay: with cubes of 10 mm
 the result sags 0.0070 to 0.0095 mm, a plain V of two ribs 0.0032 mm. The study calls it poor. With cubes of 6.7 mm it sags 0.0013 to
 0.0024 mm. A thicker thinnest rib made it worse. The engine's own mark for stiffness reads too high under own weight, so it is not shown.
