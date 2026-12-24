@@ -68,9 +68,14 @@ class Report:
 
 # ------------------------------------------------------------------------------------------------ finding
 def component(obj):
-    design = electronics.read(obj)
+    return component_in(obj, electronics.read(obj))
+
+
+def component_in(obj, design):
+    """The board's component is the one that says so itself: FreeCAD gives the name of a deleted board to the next component
+    somebody makes, and that one is not ours to fill or to delete."""
     part = obj.Document.getObject(design.link.component) if design.link.component else None
-    return part if components.is_component(part) else None
+    return part if components.is_component(part) and getattr(part, OWNER, "") == obj.Name else None
 
 
 def parts_in(board):
@@ -92,9 +97,12 @@ def owner_of(board):
     """The electronics design whose board this component is, or None."""
     name = getattr(board, OWNER, "")
     obj = board.Document.getObject(name) if name else None
-    if obj is None or not electronics.is_design(obj) or electronics.read(obj).link.component != board.Name:
+    if obj is None or not electronics.is_design(obj):
         return None
-    return obj
+    try:
+        return obj if electronics.read(obj).link.component == board.Name else None
+    except electronics.Unreadable:
+        return None
 
 
 def footprint_at(part):
@@ -671,8 +679,8 @@ def update(obj):
 
 def board_component(obj, design):
     doc = obj.Document
-    board = doc.getObject(design.link.component) if design.link.component else None
-    if components.is_component(board):
+    board = component_in(obj, design)
+    if board is not None:
         return board
     if not design.link.component or design.link.origin == [0, 0]:
         box = board_ops.join_boxes(outline.box(one) for one in outline.loops(design.board)) or board_ops.bounds(design)
@@ -945,11 +953,6 @@ def _take(obj, design, report, only=None):
     return moved
 
 
-def component_in(obj, design):
-    part = obj.Document.getObject(design.link.component) if design.link.component else None
-    return part if components.is_component(part) else None
-
-
 BOARD = ["board", "board_footprints", "board_tracks", "board_vias", "board_zones", "board_graphics"]
 _MOVED = {}  # document name -> names of parts whose Placement changed in the open undo step
 
@@ -1047,7 +1050,7 @@ def _follow(obj, design, sections):
         _late_paint(obj.Document)
     if obj in _BUSY or not design.link.component or not (SECTIONS & set(sections) or design.link.copper):
         return None
-    if not components.is_component(obj.Document.getObject(design.link.component)):
+    if component_in(obj, design) is None:
         return None  # (the person deleted the 3D board: it comes back when they ask for it)
     before = design.link.to_dict()
     report = Report()
@@ -1106,7 +1109,7 @@ def paint(doc):
     from .compat import QtCore
 
     name = doc.Name
-    many = any(len(electronics.read(obj).board.footprints) > 60 for obj in electronics.designs(doc))
+    many = any(len(design.board.footprints) > 60 for _obj, design in electronics.readable(doc))
     if not many:
         _print(name)
     elif name not in _PRINTS:  # (the picture of a big board takes a second: after the last of some quick moves)
@@ -1129,8 +1132,8 @@ def _print(name):
         doc = App.listDocuments().get(name)
         if doc is None or electronics_ui.flat_in_front():
             return
-        for obj in electronics.designs(doc):
-            if electronics.read(obj).link.component:
+        for obj, design in electronics.readable(doc):
+            if design.link.component:
                 electronics_board3d_look.refresh(obj)
     except Exception as exc:
         warn("3D board, the print on it: %s" % exc)
