@@ -15,6 +15,8 @@ H  Step Curve: the push-in force, against the formula. Results Details.
 I  Save, close, reopen: the results and the setup came back.
 J  The same windows in an Event Simulation: its duration and damping, a starting speed, a movement
    by velocity over the time. (Not solved here.)
+K  The first study again with a finer mesh and more moments, solved in the window and cancelled on the
+   way: the moments it has solved are kept, and the results say that the person stopped it.
 """
 
 import os
@@ -531,6 +533,50 @@ def j_curve():
     setup_steps.cancel()
 
 
+# -- K ------------------------------------------------------------------------------------------
+def k_solve():
+    from fission180 import simulation, simulation_solve_dialog, simulation_ui
+
+    study = next(x for x in simulation.studies(s.doc()) if simulation.study_data(x)["type"] == KIND)
+    simulation_ui.set_active_study(study)
+    simulation.set_settings(study, {"mesh": {"size_mm": 2.0}, "step_intervals": 40})
+    state["study"] = study
+    simulation_solve_dialog.start([study])
+
+
+def _on_the_way():
+    from fission180 import simulation_solve_dialog as sd
+
+    job = sd.RUN["job"]
+    return job is None or (job.stage == "solve" and job._side._sta()[0] > 0.1)
+
+
+k_on_the_way = s.wait_until(_on_the_way, "k_on_the_way", 240)
+
+
+def k_cancel():
+    status = setup_steps.status_dialog()
+    if h.check("it still solves", setup_steps.solving() and status is not None):
+        s.click_widget(status.cancel_button)
+
+
+k_ended = setup_steps.wait_solved("k_ended", 120)
+
+
+def k_kept():
+    from fission180 import simulation
+    from fission180 import simulation_nonlinear_core as nl
+    from fission180 import simulation_solve_dialog as sd
+
+    h.shot("cancelled")
+    states = [row[0] for row in sd.last_results().values()]
+    h.check("it counts as solved", states == ["done"], sd.last_results())
+    done = simulation.summary(state["study"]) or {}
+    rows = done.get("moments") or []
+    h.check("some moments, not all", 1 < len(rows) < 81 and done["reached"] < done["end"], len(rows))
+    h.check("it says who stopped it", "You stopped the solve" in " ".join(nl.sentences(KIND, done)))
+
+
 h.run(
     "simres_quasi_static",
     [
@@ -588,6 +634,11 @@ h.run(
         j_made,
         j_by,
         j_curve,
+        k_solve,
+        k_on_the_way,
+        k_cancel,
+        k_ended,
+        k_kept,
     ],
     paced_by="state",
 )
