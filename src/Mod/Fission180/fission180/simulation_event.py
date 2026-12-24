@@ -282,11 +282,12 @@ class Event(moving.Moving):
         """Only the moments kept, and the speeds right before and after each."""
         stamps = sio.frd_times(path)
         if self._counted():
-            self._chosen = event.nearest(stamps, self.shown, self.end)
+            self._chosen = event.nearest(stamps, self.shown, self.end, self.reached)
         else:
             self._chosen = [(k, t) for k, t in super()._moments(stamps)]
         whole = {stamps[k] for k, _t in self._chosen}
         beside = {stamps[k + d] for k, _t in self._chosen for d in (-1, 1) if 0 <= k + d < len(stamps)}
+        beside = {t for t in beside if event.balanced(t, self.reached)}
         self.stamps, self.velocities = stamps, {}
 
         def wanted(name, t):
@@ -379,7 +380,7 @@ class Event(moving.Moving):
         return [(self.stamps[k], energy(*v)) for k, v in self.velocities.items()], start
 
     def _whole(self, load):
-        rows = event.energies(self.told)
+        rows = [r for r in event.energies(self.told) if event.balanced(r["seconds"], self.reached)]
         if self.plan["way"] == event.EXPLICIT:
             found = self._kinetic()
             if found:

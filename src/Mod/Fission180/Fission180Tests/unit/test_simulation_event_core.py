@@ -218,6 +218,15 @@ class OverTime(unittest.TestCase):
         found = event.nearest(stamps, [0.0, 1e-4, 2e-4, 3e-4, 4e-4], 4e-4)
         self.assertEqual(found, [(0, 0.9e-4), (1, 2.1e-4), (2, 2.9e-4), (3, 4e-4)])
 
+    def test_an_attempt_without_balance_is_no_result(self):
+        # (as the solver left it: it came to 1.7068 ms, and wrote the step after that too)
+        stamps, asked = [1.428e-3, 1.632e-3, 1.7136e-3], [0.0, 1.36e-3, 1.53e-3, 1.7e-3, 1.87e-3, 2.04e-3]
+        found = event.nearest(stamps, asked, 2.04e-3, 1.7068e-3)
+        self.assertEqual([t for _k, t in found], [1.428e-3, 1.632e-3])
+        self.assertEqual(event.nearest(stamps, asked, 2.04e-3, 0.0), [])
+        self.assertTrue(event.balanced(1.7068e-3, 1.706804e-3))
+        self.assertFalse(event.balanced(1.7136e-3, 1.7068e-3))
+
     def test_acceleration(self):
         times = {0: 0.0, 1: 1.0, 2: 2.0}
         speeds = {k: np.array([[0.0, 0.0, -9.0 * t]]) for k, t in times.items()}

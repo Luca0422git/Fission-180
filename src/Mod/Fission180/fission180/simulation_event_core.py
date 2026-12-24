@@ -416,15 +416,24 @@ def finer(count, nodes):
     return max(1, min(FINER, int(room)))
 
 
-def nearest(stamps, times, end):
-    """[(index into `stamps`, its own time)] of the solver's moments nearest to `times` (its explicit way
-    writes where its steps end, not where it was asked); each once."""
+def balanced(stamp, reached):
+    """Whether what the solver wrote at a time is a result: it writes the attempt that found no balance too,
+    one step after the last good one. (Its files round the times, to less than 0.01 %.)"""
+    return stamp <= reached * (1 + 1e-4)
+
+
+def nearest(stamps, times, end, reached=None):
+    """[(index into `stamps`, its own time)] of the solver's moments nearest to `times` (it writes where
+    its steps end, not where it was asked); each once. reached: how far the solver came. What it wrote after
+    that is the attempt that found no balance, and a time it did not come to has no result."""
     out, used = [], set()
+    known = [i for i, stamp in enumerate(stamps) if balanced(stamp, end if reached is None else reached)]
+    apart = max([b - a for a, b in zip(times, times[1:])] or [end])
     for t in times:
-        if t <= 0 or not stamps:
+        if t <= 0 or not known:
             continue
-        k = min(range(len(stamps)), key=lambda i: abs(stamps[i] - t))
-        if k not in used and abs(stamps[k] - t) <= 0.5 * end:
+        k = min(known, key=lambda i: abs(stamps[i] - t))
+        if k not in used and abs(stamps[k] - t) <= 0.5 * apart:
             used.add(k)
             out.append((k, stamps[k]))
     return sorted(out)
