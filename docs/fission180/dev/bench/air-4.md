@@ -11,7 +11,7 @@ Compared with air-2.md, the last complete run: the step (step_back) is now worke
 
 ## Rows that moved by more than 2 % against air-2.md (commit ecf9da2942c)
 
-Measured on our own number (new / old), not on the difference from the published one. 121 rows so far; 111 moved by 2 % or less.
+Measured on our own number (new / old), not on the difference from the published one. 125 rows so far; 115 moved by 2 % or less.
 
 - quick, Heated bar in a channel, Re 10000: Nusselt number: 46.75 -> 47.82 (+2.3 %; published 79.01)
 - quick, Closed cabinet, 100 W, bare: warmest middle board above the room (K): new row, not in air-2.md, 90.76
@@ -24,8 +24,6 @@ Measured on our own number (new / old), not on the difference from the published
 - fine, Step, Re 800: eddy at the top begins: 4.25 -> 4.689 (+10.3 %; published 4.85) (now worked out until it stands stiller)
 - fine, Heated bar in a channel, Re 3000: Nusselt number: 21.89 -> 21.32 (-2.6 %; published 40.17)
 
-In air-2.md but not (yet) here: 4 rows.
-
 Jobs:
 
 | Job | State | Started | Ended | Seconds | Load at start (1, 5, 15 min) | Load at end |
@@ -35,7 +33,7 @@ Jobs:
 | fine-cavity_warm | finished | 2026-12-23T23:36:53Z | 2026-12-23T23:40:58Z | 245.2 | 0.08 0.02 0.01 | 3.94 2.26 0.95 |
 | fine-cube_warm | finished | 2026-12-23T23:36:53Z | 2026-12-23T23:39:57Z | 183.7 | 0.08 0.02 0.01 | 3.82 1.84 0.72 |
 | fine-gaps | finished | 2026-12-23T23:39:57Z | 2026-12-23T23:41:43Z | 105.7 | 3.82 1.84 0.72 | 3.97 2.51 1.09 |
-| fine-heat_sink_upright | running | 2026-12-23T23:40:58Z |  |  | 3.94 2.26 0.95 |  |
+| fine-heat_sink_upright | finished | 2026-12-23T23:40:58Z | 2026-12-24T00:05:04Z | 1445.6 | 3.94 2.26 0.95 | 1.00 1.26 1.74 |
 | fine-heat_sink_blown | finished | 2026-12-23T23:41:43Z | 2026-12-23T23:46:10Z | 267.4 | 3.97 2.51 1.09 | 4.00 3.40 1.83 |
 | fine-step_back | finished | 2026-12-23T23:46:10Z | 2026-12-23T23:47:29Z | 78.9 | 4.00 3.40 1.83 | 4.00 3.54 2.01 |
 | fine-cavity_lid | finished | 2026-12-23T23:47:29Z | 2026-12-23T23:50:58Z | 209.7 | 4.00 3.54 2.01 | 4.06 3.81 2.44 |
@@ -108,7 +106,7 @@ Jobs:
 
 ## Fine
 
-66 rows, 8 marked MISS.
+70 rows, 10 marked MISS.
 
 | | Benchmark | What | Ours | Published | Difference | Tolerance | Source (how read) | Settled | Seconds |
 |---|---|---|---|---|---|---|---|---|---|
@@ -137,6 +135,10 @@ Jobs:
 | ok | heat_sink_upright | Upright heat sink, fins 25 mm, 25 W: W given to the air | 19.67 | 18.35 | +7.2 % | 10 % | Tari, Mehrtash, Int. J. Heat Mass Transfer 56 (2013) 574, figures 8, read off the chart (original) | settled | 0.0 |
 | **MISS** | heat_sink_upright | Upright heat sink, fins 25 mm, 125 W: degrees above the room | 83.46 | 71 | +17.5 % | 10 % | Tari, Mehrtash, Int. J. Heat Mass Transfer 56 (2013) 574, figures 18, read off the chart (original) | settled | 388.4 |
 | ok | heat_sink_upright | Upright heat sink, fins 25 mm, 125 W: W given to the air | 103 | 97.5 | +5.7 % | 10 % | Tari, Mehrtash, Int. J. Heat Mass Transfer 56 (2013) 574, figures 18, read off the chart (original) | settled | 0.0 |
+| **MISS** | heat_sink_upright | Upright heat sink, fins 5 mm, 25 W: degrees above the room | 44.54 | 34.5 | +29.1 % | 10 % | Tari, Mehrtash, Int. J. Heat Mass Transfer 56 (2013) 574, figures 8, read off the chart (original) | settled | 387.4 |
+| ok | heat_sink_upright | Upright heat sink, fins 5 mm, 25 W: W given to the air | 15.06 | 15.55 | -3.1 % | 10 % | Tari, Mehrtash, Int. J. Heat Mass Transfer 56 (2013) 574, figures 8, read off the chart (original) | settled | 0.0 |
+| **MISS** | heat_sink_upright | Upright heat sink, fins 5 mm, 125 W: degrees above the room | 162.8 | 132 | +23.3 % | 10 % | Tari, Mehrtash, Int. J. Heat Mass Transfer 56 (2013) 574, figures 18, read off the chart (original) | settled | 324.5 |
+| ok | heat_sink_upright | Upright heat sink, fins 5 mm, 125 W: W given to the air | 78.21 | 81.5 | -4.0 % | 10 % | Tari, Mehrtash, Int. J. Heat Mass Transfer 56 (2013) 574, figures 18, read off the chart (original) | settled | 0.0 |
 | ok | heat_sink_blown | Heat sink with 4 fins, air at 3.7 m/s: K/W | 1.622 | 1.48 | +9.6 % | 25 % | arXiv 2612.24937, table 4: a finer calculation (k-omega SST) (original) | swings a little; the solver's own words: "Swings a little: the air never comes to rest, but its average does. Floor is at 54.7 degrees on average and goes up to 55.4. Part of the air is turbulent; how it takes up heat there is known to about 20 %, up or down. Parts that stand alone in a stream of air, slow or fast, may really be cooler than shown: a measured heated bar warmed up to about 45 % less." | 134.6 |
 | ok | heat_sink_blown | Heat sink with 4 fins: pressure drop in Pa | 9.381 | 9.3 | +0.9 % | 40 % | arXiv 2612.24937, table 4: a finer calculation (k-omega SST) (original) | swings a little; the solver's own words: "Swings a little: the air never comes to rest, but its average does. Floor is at 54.7 degrees on average and goes up to 55.4. Part of the air is turbulent; how it takes up heat there is known to about 20 %, up or down. Parts that stand alone in a stream of air, slow or fast, may really be cooler than shown: a measured heated bar warmed up to about 45 % less." | 0.0 |
 | ok | heat_sink_blown | Heat sink with 7 fins, air at 3.7 m/s: K/W | 1.047 | 1.04 | +0.7 % | 25 % | arXiv 2612.24937, table 4: a finer calculation (k-omega SST) (original) | swings a little; the solver's own words: "Swings a little: the air never comes to rest, but its average does. Floor is at 42.5 degrees on average and goes up to 43.1. Part of the air is turbulent; how it takes up heat there is known to about 20 %, up or down. Parts that stand alone in a stream of air, slow or fast, may really be cooler than shown: a measured heated bar warmed up to about 45 % less." | 132.4 |
@@ -208,6 +210,8 @@ Jobs:
 - fine-gaps: gap_narrow: 7.7 s
 - fine-gaps: plates_channel: 97.7 s
 - fine-gaps: 12 of 12 within their tolerance, 105 s
+- fine-heat_sink_upright: heat_sink_upright: 1445.3 s
+- fine-heat_sink_upright: 4 of 8 within their tolerance, 1445 s
 - fine-heat_sink_blown: heat_sink_blown: 267.0 s
 - fine-heat_sink_blown: 5 of 5 within their tolerance, 267 s
 - fine-step_back: step_back: 78.6 s
