@@ -1,0 +1,151 @@
+rib ended after 46 s: generative done 4|
+small ended after 288 s: SEARCH took 282 s|generative real done 14|
+cut ended after 1132 s: SEARCH took 1130 s: over the test's own 900 s|generative real BAD it holds what was asked unchecked: Weaker than you asked for: safety factor 1.73, wanted 2.|generative real done 15|
+stiff ended after 820 s: SEARCH took 785 s|generative real done 20|
+gravity ended after 2647 s: [Fission 180] simulation: Gmsh could not mesh some faces of Body (Error   : PLC Error:  Two facets intersect at point Error   : Invalid boundary mesh (facet-facet intersection) on surface 56 surface 16, intersection (15.8683,-6.0319,13.4541)). Trying Netgen.|[Fission 180] simulation: Gmsh could not mesh some faces of Body (Error   : PLC Error:  A segment and a facet intersect at point Error   : Invalid boundary mesh (segment-facet intersection) on surface 16, intersection (15.8683,-6.0319,13.4541)). Trying Netgen.|[Fission 180] simulation: Gmsh could not mesh some f
+mill ended after 3022 s: 
+reach LEFT to the third machine
+print LEFT to the third machine
+pair LEFT to the third machine
+free ended after 2451 s: SEARCH took 2423 s: over the test's own 900 s|generative real BAD in the form too the holes are free and the kept bodies whole 0 3.5e+03|generative real done 20|
+== small checks ok 14 BAD 0
+   Unrestricted {'goal': 'stiff', 'mass': 0.07, 'safety': 1.2} done Meets the limits 282 s
+   took 282 s
+   took 288 s
+  RESULT {'title': "'Outcome 1'", 'mass': '0.07012357073587037', 'safety': '2.4279830191633742', 'state': "'meets'", 'why': "''"}
+  body 1 shape 1: 2.43, 70.12 g
+      mesh: 2.428 Load Case 1, 113.7 MPa at 3.995, 0.1994, 0, at the edge of what Fixed 1 holds (there 219 MPa, grown 1.25 times)
+== cut checks ok 14 BAD 1
+  BAD it holds what was asked unchecked: Weaker than you asked for: safety factor 1.73, wanted 2.
+   Cutting along Z {'goal': 'light', 'safety': 2.0, 'movement': None} done Not checked 1130 s
+   took 1130 s: over the test's own 900 s
+   took 1132 s
+  RESULT {'title': "'Outcome 1'", 'mass': '0.04532862064073397', 'safety': '1.7370529487856015', 'state': "'unchecked'", 'why': "'Weaker than you asked for: safety factor 1.73, wanted 2.'"}
+  body 1 shape 1: 1.53, 40.14 g
+      mesh: 1.528 Load Case 1, 180.6 MPa at 3.977, -0.4243, 10, at the edge of what Fixed 1 holds (there 226.7 MPa, grown 1.17 times)
+  body 2 shape 1: 1.74, 45.33 g
+      mesh: 2.059 Load Case 1, 134 MPa at 3.997, 0.1529, 0, at the edge of what Fixed 1 holds (there 230.8 MPa, grown 1.17 times)
+      mesh: 1.737 Load Case 1, 158.9 MPa at 3.988, 0.3055, 10, at the edge of what Fixed 1 holds (there 229.2 MPa, grown 1.17 times)
+  body 3 shape 2: 1.47, 56.72 g
+      mesh: 1.973 Load Case 1, 139.9 MPa at 25, -5, 0, in a crease, an inside corner of 90 degrees that a body to be kept free, or the edge of the space, cut in (at one point there 87.16 MPa)
+      mesh: 1.472 Load Case 1, 187.5 MPa at 25, 5, 0.3333, in a crease, an inside corner of 90 degrees that a body to be kept free, or the edge of the space, cut in (at one point there 169.7 MPa)
+      mesh: 1.475 Load Case 1, 187.2 MPa at 25, 5, 0.3333, in a crease, an inside corner of 90 degrees that a body to be kept free, or the edge of the space, cut in (at one point there 228.2 MPa)
+  body 4 shape 3: 1.46, 58.02 g
+      mesh: 2.203 Load Case 1, 125.3 MPa at 25, 5, 10, in a crease, an inside corner of 90 degrees that a body to be kept free, or the edge of the space, cut in (at one point there 85.94 MPa)
+      mesh: 1.456 Load Case 1, 189.5 MPa at 25, 5, 0.3333, in a crease, an inside corner of 90 degrees that a body to be kept free, or the edge of the space, cut in (at one point there 173.8 MPa)
+  .. next: 45.33 g, the same shape
+  .. it checked with finer meshes: safety factors 2.06, 1.74
+  .. next: 56.72 g, another shape
+  .. it checked with finer meshes: safety factors 1.97, 1.47, 1.47
+  .. next: 59.89 g, another shape
+  .. it checked with finer meshes: safety factors 2.2, 1.46
+  FORM generative form cut, Outcome 1: A form is made only of a part that keeps the limits. Make a solid body of it.
+== stiff checks ok 20 BAD 0
+   Unrestricted {'goal': 'stiff', 'mass': None, 'safety': 2.0} done Meets the limits 785 s
+   took 785 s
+   took 819 s
+  RESULT {'title': "'Outcome 1'", 'mass': '0.04737765751152492', 'safety': '2.446965245681805', 'state': "'meets'", 'why': "''"}
+  body 1 shape 1: 2.45, 47.38 g
+      mesh: 2.452 Load Case 1, 112.6 MPa at 3.995, 0.1994, 10, at the edge of what Fixed 1 holds (there 220.8 MPa, grown 1.17 times)
+      mesh: 2.447 Load Case 1, 112.8 MPa at 3.986, 0.3379, 0, at the edge of what Fixed 1 holds (there 269.4 MPa, grown 1.17 times)
+  .. it checked with finer meshes: safety factors 2.45, 2.45
+  FORM Checking the form with a Static Stress study
+  FORM generative form stiff, Outcome 1: As an editable form: safety factor 2.51, 47.37 g.
+  FORM generative real ok a form of Outcome 1 in the design 14.4 s, 17543 mm3 (the outcome: 17547)
+== gravity checks ok 15 BAD 0
+   Unrestricted {'goal': 'stiff', 'mass': None, 'safety': 2.0} done Meets the limits. Editable form: not checked 2617 s
+   took 2617 s: over the test's own 900 s
+   took 2646 s
+  RESULT {'title': "'Outcome 1'", 'mass': '0.04740914287370456', 'safety': '2.4523264393869386', 'state': "'meets'", 'why': "''"}
+  body 1 shape 1: 2.45, 47.41 g
+      mesh: 2.466 Load Case 1, 111.9 MPa at 3.995, 0.1994, 0, at the edge of what Fixed 1 holds (there 220.4 MPa, grown 1.16 times)
+      mesh: 2.452 Load Case 1, 112.5 MPa at 3.998, -0.1109, 10, at the edge of what Fixed 1 holds (there 259 MPa, grown 1.16 times)
+  .. it checked with finer meshes: safety factors 2.47, 2.45
+  .. the form checked with finer meshes: safety factors 2.18, then no answer: The mesh did not get finer where the stress is highest.
+  FORM Checking the form with a Static Stress study
+  FORM generative form gravity, Outcome 1: As an editable form: safety factor 2.18, 47.36 g. It is not good enough yet: Close to the limit: safety factor 2.18, wanted 2, and it could not be checked on a finer mesh: The mesh did not get finer where the stress is highe
+  FORM 		generative real ok a form of Outcome 1 in the design 15.3 s, 17542 mm3 (the outcome: 17559)
+== mill checks ok 0 BAD 0
+  body 1 shape 1: 2.38, 69.98 g
+      mesh: 2.384 Load Case 1, 115.8 MPa at 3.955, -0.5962, 10, at the edge of what Fixed 1 holds (there 219.1 MPa, grown 1.24 times)
+      mesh: 2.413 Load Case 1, 114.4 MPa at 3.914, -0.8269, 0, at the edge of what Fixed 1 holds (there 272.4 MPa, grown 1.24 times)
+  body 2 shape 2: 2.33, 59.51 g
+      mesh: 2.344 Load Case 1, 117.8 MPa at 3.955, -0.5962, 0, at the edge of what Fixed 1 holds (there 229 MPa, grown 1.21 times)
+  body 3 shape 3: 2.17, 50.79 g
+      mesh: 2.173 Load Case 1, 127 MPa at 3.995, 0.1952, 0, at the edge of what Fixed 1 holds (there 247.8 MPa, grown 1.21 times)
+      mesh: 2.179 Load Case 1, 126.7 MPa at 3.998, -0.1167, 10, at the edge of what Fixed 1 holds (there 292.5 MPa, grown 1.21 times)
+  body 4 shape 3: 2.18, 48.37 g
+      mesh: 2.194 Load Case 1, 125.8 MPa at 3.995, -0.1994, 10, at the edge of what Fixed 1 holds (there 253.8 MPa, grown 1.2 times)
+      mesh: 2.177 Load Case 1, 126.8 MPa at 3.998, 0.1327, 10, at the edge of what Fixed 1 holds (there 292.6 MPa, grown 1.2 times)
+  body 5 shape 3: 2.17, 47.5 g
+      mesh: 2.178 Load Case 1, 126.7 MPa at 3.995, -0.1952, 10, at the edge of what Fixed 1 holds (there 240 MPa, grown 1.26 times)
+      mesh: 2.167 Load Case 1, 127.3 MPa at 3.993, 0.2426, 10, at the edge of what Fixed 1 holds (there 303.1 MPa, grown 1.26 times)
+  .. it checked with finer meshes: safety factors 2.38, 2.41
+  .. next: 59.49 g, another shape
+  .. it checked with finer meshes: safety factors 2.34, 2.33
+  .. next: 50.58 g, another shape
+  .. it checked with finer meshes: safety factors 2.17, 2.18
+  .. next: 48.25 g, the same shape
+  .. it checked with finer meshes: safety factors 2.19, 2.18
+  .. next: 43.53 g, the same shape
+  .. it checked with finer meshes: safety factors 2.18, 2.17
+  .. next: 40.38 g, the same shape
+  .. next: 40.38 g, another shape
+== free checks ok 19 BAD 1
+  BAD in the form too the holes are free and the kept bodies whole 0 3.5e+03
+   Unrestricted {'goal': 'light', 'safety': 2.0, 'movement': None} done Meets the limits 2423 s
+   took 2423 s: over the test's own 900 s
+   took 2448 s
+  RESULT {'title': "'Outcome 1'", 'mass': '0.04187735224444882', 'safety': '2.195641346230039', 'state': "'meets'", 'why': "''"}
+  body 1 shape 1: 2.41, 47.79 g
+      mesh: 2.412 Load Case 1, 114.4 MPa at 3.981, 0.3875, 10, at the edge of what Fixed 1 holds (there 223.9 MPa, grown 1.17 times)
+      mesh: 2.452 Load Case 1, 112.5 MPa at 3.866, -1.026, 10, at the edge of what Fixed 1 holds (there 257.5 MPa, grown 1.17 times)
+  body 2 shape 2: 1.71, 40.71 g
+      mesh: 1.707 Load Case 1, 161.7 MPa at 3.956, -0.5896, 0, at the edge of what Fixed 1 holds (there 250.7 MPa, grown 1.24 times)
+  body 3 shape 2: 1.17, 44.54 g
+      mesh: 2.05 Load Case 1, 134.6 MPa at 3.958, -0.5798, 0, at the edge of what Fixed 1 holds (there 252.1 MPa, grown 1.21 times)
+      mesh: 1.165 Load Case 1, 236.9 MPa at 10, -9.678, 9.568, in a crease, an inside corner of 119 degrees between two faces of its skin (at one point there 224.3 MPa)
+  body 4 shape 1: 2.45, 46.53 g
+      mesh: 2.446 Load Case 1, 112.9 MPa at 3.995, 0.1997, 10, at the edge of what Fixed 1 holds (there 223.8 MPa, grown 1.19 times)
+      mesh: 2.463 Load Case 1, 112.1 MPa at 3.998, 0.1298, 10, at the edge of what Fixed 1 holds (there 273.8 MPa, grown 1.19 times)
+  body 5 shape 1: 2.2, 41.88 g
+      mesh: 2.309 Load Case 1, 119.5 MPa at 3.887, -0.9438, 0, at the edge of what Fixed 1 holds (there 220.5 MPa, grown 1.15 times)
+  .. it checked with finer meshes: safety factors 2.41, 2.45
+  .. next: 40.62 g, another shape
+  .. next: 44.3 g, the same shape
+  .. it checked with finer meshes: safety factors 2.05, 1.17
+  .. next: 46.34 g, the same shape
+  .. it checked with finer meshes: safety factors 2.45, 2.46
+  .. next: 41.88 g, the same shape
+  .. it checked with finer meshes: safety factors 2.31, 2.2
+  .. next: 35.6 g, another shape
+  .. the form checked with finer meshes: safety factors 2.26, 2.18
+  FORM Checking the form with a Static Stress study
+  FORM generative form free, Outcome 1: As an editable form: safety factor 2.18, 41.86 g.
+  FORM generative real ok a form of Outcome 1 in the design 9.9 s, 15505 mm3 (the outcome: 15510)
+== FreeCAD's memory in free's last try
+19:01:49 4529 MB |   2014.1 s  Checking it with a Static Stress study
+19:02:04 4529 MB |   2014.1 s  Checking it with a Static Stress study
+19:02:19 4530 MB |   2014.1 s  Checking it with a Static Stress study
+19:02:34 4990 MB |   2014.1 s  Checking it with a Static Stress study
+19:02:49 4990 MB |   2014.1 s  Checking it with a Static Stress study
+19:03:04 5021 MB |   2014.1 s  Checking it with a Static Stress study
+19:03:19 5037 MB |   2014.1 s  Checking it with a Static Stress study
+19:03:34 5037 MB |   2014.1 s  Checking it with a Static Stress study
+19:03:49 5037 MB |   2014.1 s  Checking it with a Static Stress study
+19:04:04 5037 MB |   2213.9 s  Making the editable form
+19:04:19 5037 MB |   2213.9 s  Making the editable form
+19:04:34 5038 MB |   2230.4 s  Checking the form with a Static Stress study
+19:04:49 5045 MB |   2230.4 s  Checking the form with a Static Stress study
+19:05:04 5068 MB |   2230.4 s  Checking the form with a Static Stress study
+19:05:19 5076 MB |   2230.4 s  Checking the form with a Static Stress study
+19:05:34 5086 MB |   2230.4 s  Checking the form with a Static Stress study
+19:05:49 5093 MB |   2230.4 s  Checking the form with a Static Stress study
+19:06:04 5133 MB |   2230.4 s  Checking the form with a Static Stress study
+19:06:19 5134 MB |   2347.9 s  Close to the limit: checking the form once more with a finer mesh
+19:06:34 5135 MB |   2347.9 s  Close to the limit: checking the form once more with a finer mesh
+19:06:49 5152 MB |   2347.9 s  Close to the limit: checking the form once more with a finer mesh
+19:07:04 5130 MB |   2347.9 s  Close to the limit: checking the form once more with a finer mesh
+19:07:19 5171 MB |   2347.9 s  Close to the limit: checking the form once more with a finer mesh
+19:07:34 5177 MB |   2347.9 s  Close to the limit: checking the form once more with a finer mesh
+19:07:49 5247 MB |   2347.9 s  Close to the limit: checking the form once more with a finer mesh
