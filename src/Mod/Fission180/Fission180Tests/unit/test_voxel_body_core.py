@@ -184,6 +184,23 @@ class Body(unittest.TestCase):
         self.assertAlmostEqual(p[:, 2].max(), 6.5, delta=0.05)
         self.assertAlmostEqual(facts["volume"] / (24 * 12 * 6.5), 1.0, delta=0.01)
 
+    def test_no_side_passes_just_beside_an_edge(self):
+        inside, grid = box((0, 0, 0), (24, 12, 12)), Grid((0, 0, 0), 1.0, (24, 12, 12))
+        x, y, z = np.meshgrid(*[np.arange(n) + 0.5 for n in grid.shape], indexing="ij")
+        round_ = np.hypot(y - 6.0, z - 6.0) < 5.5
+        p, t = vb.body(grid, round_.astype(float), inside)[:2]
+        # the edges of a block that pokes out of the bar here and there, turned a little
+        q, f = box((4, -0.2, 3), (20, 9.7, 9.3))
+        turn = np.array([[1, 0.01, 0.02], [-0.01, 1, 0.015], [-0.02, -0.015, 1]])
+        tri = (np.asarray(q, dtype=float) @ turn)[np.asarray(f)]
+        a, b = vb._edges_of(tri)
+        sides = np.unique(np.sort(np.vstack([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]), axis=1), axis=0)
+        self.assertGreater((vb._beside(p, sides, a, b, 0.05)[3] < 0.05).sum(), 3)
+        out = vb.clear_of_edges(p, t, tri, 0.08)
+        self.assertLessEqual((vb._beside(out, sides, a, b, 0.05)[3] < 0.05).sum(), 1)
+        self.assertFalse(vb.crosses(out, t))
+        self.assertLess(np.linalg.norm(out - p, axis=1).max(), 0.5)
+
     def test_a_big_hollow_stays_and_is_told(self):
         grid = Grid((0, 0, 0), 1.0, (20, 20, 20))
         density = (np.linalg.norm(grid.centers() - 10, axis=-1) > 6).astype(float)
