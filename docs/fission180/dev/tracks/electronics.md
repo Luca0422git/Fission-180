@@ -1,6 +1,6 @@
 # Electronics: what works, what does not, what is next
 
-For Luca. Branch `next/electronics` (it holds 0.1.0-beta.6.0; `develop` and `Release` were not touched, no build was made). For the
+For Luca, 24 December 2026. Branch `next/electronics` (it holds 0.1.0-beta.6.0; `develop` and `Release` were not touched, no build was made). For the
 release after 6.0. How to use it: [`docs/fission180/electronics.md`](../../electronics.md).
 
 ## Five minutes to see it
@@ -47,6 +47,9 @@ All of it can be undone and survives save and reopen.
 - **Two reviews by helpers who had not written the code**: "nobody loses work" and "is the made board right?". They found about 45
   faults, some of them crashes; all but the ones below are repaired and have a test.
 - **One walk from an empty design to the reopened file**, by mouse and keys in the real window (`elec_long_walk`).
+- **All of the program's own tests**, on the code as it is now: 8,208 unit tests, all 296 files that start FreeCAD, and 362 tests in the real
+  window (of about 1,350: all of Electronics, and copying, undo, timeline, saving, drawings, simulation, milling, animation, rendering, the looks).
+  The rest of the window tests run when it is joined to `develop`.
 
 ## What does not work
 
