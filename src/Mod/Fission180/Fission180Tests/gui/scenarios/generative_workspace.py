@@ -238,8 +238,31 @@ go.done = lambda: gen().busy() is None and len(gen().outcomes(study())) == 6
 go.done_what = "the outcomes"
 
 
+def while_forms():
+    """What the window says while only the editable forms are missing (the stand-ins make them too fast to see it)."""
+    window = explore().window("generate")
+    run, words = window.run, [t.words for t in window.run.tasks]
+    try:
+        run.state = gen().WORKING
+        for i, task in enumerate(run.tasks):
+            task.later, task.share = {"seconds": 1.0}, 0.9
+            task.words = "Making the editable form" if not i else "Meets the limits. The editable form comes later"
+        window.show_progress()
+        head = window.head.text()
+        h.check("only the forms are missing: the window says so", head.startswith("6 of 6 outcomes are there and can be used") and "Cancel All ends only the forms" in head, head)
+        h.check("Cancel All and Explore can be clicked", window.stop.isVisible() and window.stop.isEnabled() and window.explore.isEnabled())
+        h.check("the cross leaves out one form", window.bars[1][1].isEnabled() and "form only" in window.bars[1][1].toolTip(), window.bars[1][1].toolTip())
+        window.grab().save(os.path.join(h.OUT_DIR, "generative_workspace-forms.png"))
+    finally:
+        run.state = gen().DONE
+        for task, said in zip(run.tasks, words):
+            task.later, task.share, task.words = None, 1.0, said
+        window.show_progress()
+
+
 def generated():
     h.shot("generated")
+    while_forms()
     labels = st.browser_labels()
     h.check("they are in the browser", sum(1 for x in labels if x.startswith("Outcome ")) == 6, labels)
     st.click_widget(explore().window("generate").explore)
@@ -278,7 +301,6 @@ def which_first():
         window._show_chosen()
         found = bodies_to_take(window)
         h.check("nobody can judge the solid, its form holds: the form stands out and is first", found == (["form"], [form, solid]), found)
-        h.shot("explore form first")
         row.update(form=None)
         window._show_chosen()
         found = bodies_to_take(window)

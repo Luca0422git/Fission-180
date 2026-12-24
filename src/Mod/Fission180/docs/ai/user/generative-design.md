@@ -60,6 +60,11 @@ checked at most, and the lightest that holds stays.
   much stronger than you asked, it says why it got no lighter.
 - One weight of a small part takes about three minutes, a finer Detail longer. The window says before you start how long all of it may
   take.
+- **The solids come first, the editable forms after them.** As soon as a part is in the list you can look at it in Explore and make a
+  body of it. When every part is there, their editable forms are made one after the other. That takes a while: for one small part on a busy
+  computer, a minute and a half to make the form and eight and a half to check it once. Close to the limit it is checked up to three times.
+- **Cancel** while the forms are being made ends only the forms. Every part stays, and its text says when its form was not made or
+  not checked. Before a part is in the list, Cancel throws it away.
 - A part that only just passes is checked a second time with a finer mesh, and the lower number counts. You can read both.
 - When none passes, the part says so and is never recommended.
 - A part that lost more than a quarter of a face that is held or loaded has no safety factor: the study would not have pressed on what
