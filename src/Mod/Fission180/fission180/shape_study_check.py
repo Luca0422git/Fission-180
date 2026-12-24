@@ -48,7 +48,7 @@ RIM_MOST = 40000  # nodes the rims may add; above it their elements, and with th
 # Gmsh lifts the worst to about 0.003; a peak that still sits on one that is flatter than FLAT is no answer.
 SMOOTH_PROP = "SimMeshSmooth"  # on the check's study: that pass (simulation.py reads it)
 SPOTS_PROP = "SimSpots"  # on a finer check's study, JSON: [[x, y, z, radius, element size]] mm (spot_fields)
-FINER_BY = 0.75  # times as long at most: only then the finer check says something new
+FINER_TO, FINER_BY = 0.4, 0.75  # times as long: what is asked for at a deciding place, and what it takes to say something new
 NOT_FINER = "The mesh did not get finer where the stress is highest."
 FLAT = 0.001  # of the volume of an even element with the same longest side
 FLAT_AGAIN = 0.85  # of the element size, once more
@@ -231,7 +231,7 @@ def closer(study, like):
     """A mesh that is finer where it counts than the one of an earlier check of the body (its result: like). A smaller element size alone
     changes nothing where the held rims and the round faces set the mesh (2026-12-24, a bracket: 79,892 nodes both times)."""
     mesh = _sim().settings(study)["mesh"]
-    spots = [at + [2.0 * edge, max(0.5 * edge, RIM_LEAST)] for at, edge in deciding(like)]
+    spots = [at + [2.0 * edge, max(FINER_TO * edge, RIM_LEAST)] for at, edge in deciding(like)]
     least = min([s[4] for s in spots], default=mesh["size_mm"])
     percent = min(mesh["min_pct"], 50.0 * least / mesh["size_mm"]) if mesh["size_mm"] else mesh["min_pct"]
     _sim().set_settings(study, {"mesh": {"max_turn": 0.5 * mesh["max_turn"], "min_pct": percent}})
@@ -428,6 +428,11 @@ def _counted(away, rim, share):
     return out
 
 
+def _capped(away, counted):
+    """True when a rim counts with RIM_CAP times what is beside it: how fine its own elements are changes nothing."""
+    return abs((counted["stress"] or 0.0) - RIM_CAP * (away["stress"] or 0.0)) <= 1e-9 * (counted["stress"] or 1.0)
+
+
 def may_matter(rows):
     """True when the stress at a rim, measured with the big elements, could be the highest on a finer mesh."""
     return any(RIM_AWAY * rim["stress"] >= (row["away"]["stress"] or 0.0) for row in rows for rim in row["rims"].values())
@@ -466,8 +471,8 @@ def judged(rows, before=None, known=None, held=()):
         cases.append({"id": row["id"], "label": row["label"], "safety": min(safety) if safety else None, "movement": row["movement"],
                       "stress": top["stress"], "at": top["at"], "even": top.get("even", 1.0),
                       "edge": top.get("edge", 0.0),
-                      # (where the numbers come from: what is beside the held edges sets them too when an edge decides)
-                      "places": [[p["at"], p["edge"]] for p in ([away] if top is away else [away, top]) if p.get("edge") and p.get("at")],
+                      # (the place that sets the number: that of an edge at its cap is beside it)
+                      "places": [[p["at"], p["edge"]] for p in [away if _capped(away, top) else top] if p.get("edge") and p.get("at")],
                       "where": top.get("where") or "away from held edges"})
     worst = max(cases, key=lambda c: c["stress"] or 0.0)
     known_ = [c["safety"] for c in cases if c["safety"] is not None]

@@ -781,11 +781,11 @@ class RibbonWidget(QtWidgets.QWidget):
         for tid in ANIMATION_TABS:
             if tid in self.tab_buttons:
                 self.tab_buttons[tid].setVisible(False)
-        # The RENDER tab shows only in the RENDER workspace (render_ui).
         self._generative_mode = False  # (generative_ui: its tab only in GENERATIVE DESIGN)
         for tid in GENERATIVE_TABS:
             if tid in self.tab_buttons:
                 self.tab_buttons[tid].setVisible(False)
+        # The RENDER tab shows only in the RENDER workspace (render_ui).
         self._render_mode = False
         for tid in RENDER_TABS:
             if tid in self.tab_buttons:
