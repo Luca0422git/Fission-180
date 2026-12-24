@@ -11,7 +11,11 @@ D  Results Details: the highest speed of every moment.
 E  Saved and opened again: the drop and its results are still there.
 F  A floor that is not under the part is refused in the window; a cube that turns and flies away from the
    floor is solved, and the legend and Results Details say that nothing was hit, not that nothing yields.
+G  A long event is cancelled on the way in the Job Status window: the solver and its folder are gone, the
+   study's old results stay and count as out of date.
 """
+
+import os
 
 import FreeCADGui as Gui
 from PySide import QtCore, QtWidgets
@@ -24,6 +28,7 @@ from Fission180Tests.gui import simres_steps as s
 from Fission180Tests.gui import simsetup_steps as setup_steps
 
 KIND = "event"
+state = {}
 HITS = 3.1316  # m/s
 CARRIES = 7850e-12 * 10.0**3 * 9806.65 * 500.0  # mJ
 
@@ -116,7 +121,11 @@ def b_open():
     from fission180 import simulation_ui
 
     found = [r.get("label") for r in s.summary().get("moments") or []]
-    h.check("the start and 5 moments", len(found) == 6 and found[-1] == "20 µs", found)
+    # (the 5 asked for and up to 6 in the hit, which falls between them)
+    h.check("the start and 5 moments", 6 <= len(found) <= 12 and found[-1] == "20 µs", found)
+    forces = s.summary()["forces"][s.summary()["peak"]["label"]]
+    seen = [f for f in forces if abs(f[3]) > 0.5 * s.summary()["peak"]["force"]]
+    h.check("the hit is seen at many moments", len(seen) >= 4 and not s.summary()["hardly"], len(seen))
     h.check("the results opened", simulation_ui.open_results(s.study()))
 
 
@@ -216,7 +225,7 @@ def d_check():
             dialog.steps.horizontalHeaderItem(k).text() for k in range(dialog.steps.columnCount())
         ]
         h.check("the highest speed", heads[-1] == "Highest speed (m/s)", heads)
-        h.check("a row for every moment", dialog.steps.rowCount() == 5, dialog.steps.rowCount())
+        h.check("a row for every moment", dialog.steps.rowCount() == len(s.summary()["moments"]) - 1, dialog.steps.rowCount())
         dialog.close()
 
 
@@ -321,6 +330,65 @@ def f_picture():
     h.check("the legend still says it", s.session() is not None, s.session() and s.session().result)
 
 
+# -- G ------------------------------------------------------------------------------------------
+def g_solve():
+    from fission180 import simulation, simulation_solve_dialog
+
+    study = s.study()
+    s.workspace("Simulation")
+    simulation.set_settings(study, {"event_duration": 0.01, "mesh": {"size_mm": 3.0}})
+    for item in simulation.items(study, "load"):
+        if simulation.item_data(item)["kind"] == "linear_velocity":
+            cube = next(b for b in simulation.study_bodies(study) if b.Label == "Cube")
+            simulation.delete_item(item)
+            simulation.add_item(study, "load", "linear_velocity", [(cube, "")], {"vector": [0, 0, -3000.0]})
+    state["old"] = simulation.summary(study)["solved"]
+    simulation_solve_dialog.start([study])
+
+
+def _on_the_way():
+    from fission180 import simulation_solve_dialog
+
+    job = simulation_solve_dialog.RUN["job"]
+    if job is None:
+        return True
+    side = job._side
+    # (past the first few steps that only measure how long it takes)
+    return job.stage == "solve" and side.plan is not None and not side.probing and "of it done" in job.message
+
+
+g_on_the_way = s.wait_until(_on_the_way, "g_on_the_way", 240)
+
+
+def g_cancel():
+    from fission180 import simulation_solve_dialog
+
+    status = setup_steps.status_dialog()
+    if h.check("the long event still solves", setup_steps.solving() and status is not None):
+        job = simulation_solve_dialog.RUN["job"]
+        state["job"], state["folder"], state["process"] = job, job.work, job._process
+        h.check("it says how long it takes", "in all" in job.message, job.message)
+        h.shot("on_the_way")
+        s.click_widget(status.cancel_button)
+
+
+g_ended = setup_steps.wait_solved("g_ended", 60)
+g_gone = s.wait_until(lambda: not os.path.isdir(state.get("folder") or "?"), "g_gone", 30)
+
+
+def g_check():
+    from fission180 import simulation
+    from fission180 import simulation_solve_dialog
+
+    h.shot("cancelled")
+    results = [row[0] for row in simulation_solve_dialog.last_results().values()]
+    h.check("it counts as cancelled", results == ["cancelled"], simulation_solve_dialog.last_results())
+    h.check("the solver has ended", state.get("process") is not None and state["process"].poll() is not None)
+    done = simulation.summary(s.study())
+    h.check("the old results are still there", done["solved"] == state["old"] and done["missed"], done.get("solved"))
+    h.check("and out of date", simulation.out_of_date(s.study()))
+
+
 h.run(
     "simres_event",
     [
@@ -352,6 +420,12 @@ h.run(
         f_legend,
         f_details,
         f_picture,
+        g_solve,
+        g_on_the_way,
+        g_cancel,
+        g_ended,
+        g_gone,
+        g_check,
     ],
     paced_by="state",
 )

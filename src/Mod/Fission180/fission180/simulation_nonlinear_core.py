@@ -637,6 +637,8 @@ def sentences(kind, done, length=None, stress=None):
         )
     if done.get("missed"):
         out.append(meets.missed_sentence(done["missed"], kind == EVENT))
+        if kind == EVENT and reached < end * (1 - 1e-6) and done["missed"]["why"] == meets.NEVER:
+            out.append(event.EMPTY_FLOOR)
     for t, label in done.get("strayed") or ():
         row = min(rows, key=lambda r: abs(r["seconds"] - t))
         out.append(meets.STRAYS % (moment_label(kind, row).lower(), label))

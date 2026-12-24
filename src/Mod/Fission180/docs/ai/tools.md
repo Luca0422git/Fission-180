@@ -2,7 +2,7 @@
 
 <!-- Generated from the tool catalogue (src/Mod/Fission180/fission180/ai/catalog) by tools/fission180/make_ai_docs.py: do not edit by hand. The unit test test_ai_docs_contract.py fails when this file and the catalogue differ. -->
 
-Fission 180 offers 256 tools to AI apps (through MCP, the built-in chat panel and the command line), listed here in the order tools/list gives them. All lengths are in millimetres (mm) and all angles in degrees. A length may also be given as a text with its unit, as a person types it ("1 1/2 in", "3/4 in", "38 mm"); a text without a unit is in the design's units (get_design: design_units). Every tool that changes the design is one undo step named "AI: ..."; errors come back as plain sentences. Each tool has a reference page (reference/<tool>.md: every argument, the answer, the errors and a complete example with its real answer); the resource fission180://tools has every schema as JSON.
+Fission 180 offers 257 tools to AI apps (through MCP, the built-in chat panel and the command line), listed here in the order tools/list gives them. All lengths are in millimetres (mm) and all angles in degrees. A length may also be given as a text with its unit, as a person types it ("1 1/2 in", "3/4 in", "38 mm"); a text without a unit is in the design's units (get_design: design_units). Every tool that changes the design is one undo step named "AI: ..."; errors come back as plain sentences. Each tool has a reference page (reference/<tool>.md: every argument, the answer, the errors and a complete example with its real answer); the resource fission180://tools has every schema as JSON.
 
 ## All tools
 
@@ -154,6 +154,7 @@ Fission 180 offers 256 tools to AI apps (through MCP, the built-in chat panel an
 | [`create_study`](fission180://docs/reference/create_study.md) | New simulation study | Simulation | SIMULATION > SETUP > STUDY > New Simulation Study | changes the design (one undo step) | a solid body (one with a lattice in it will do) |
 | [`add_constraint`](fission180://docs/reference/add_constraint.md) | Structural constraint | Simulation | SIMULATION > SETUP > CONSTRAINTS > Structural Constraints | changes the design (one undo step) | an open design |
 | [`add_load`](fission180://docs/reference/add_load.md) | Structural load | Simulation | SIMULATION > SETUP > LOADS > Structural Loads / Thermal Loads | changes the design (one undo step) | an open design |
+| [`drop_test`](fission180://docs/reference/drop_test.md) | Drop test | Simulation | SIMULATION > SETUP > LOADS > Drop Test | changes the design (one undo step) | a solid body (one with a lattice in it will do) |
 | [`local_mesh_control`](fission180://docs/reference/local_mesh_control.md) | Local mesh control | Simulation | SIMULATION > SETUP > MANAGE > Local Mesh Control | changes the design (one undo step) | an open design |
 | [`set_study_material`](fission180://docs/reference/set_study_material.md) | Study material | Simulation | SIMULATION > SETUP > MATERIALS > Study Materials | changes the design (one undo step) | an open design |
 | [`study_settings`](fission180://docs/reference/study_settings.md) | Study settings | Simulation | SIMULATION > SETUP > MANAGE > Settings | changes the design (one undo step) | an open design |
@@ -531,6 +532,7 @@ Fission 180 offers 256 tools to AI apps (through MCP, the built-in chat panel an
 - [`create_study`](fission180://docs/reference/create_study.md): Make a simulation study.
 - [`add_constraint`](fission180://docs/reference/add_constraint.md): Hold part of the model in a study (Fusion's structural constraints).
 - [`add_load`](fission180://docs/reference/add_load.md): Push on part of the model in a study (Fusion's structural loads).
+- [`drop_test`](fission180://docs/reference/drop_test.md): Set an event study up as a fall from height (mm) onto a floor, one undo step; a new study of every body when there is none and none is named.
 - [`local_mesh_control`](fission180://docs/reference/local_mesh_control.md): Make the mesh finer (smaller elements, size in mm) on picked faces, edges or whole bodies of a study, blending back into the study's element size: where the stress matters (a hole, a fillet in a corner).
 - [`set_study_material`](fission180://docs/reference/set_study_material.md): Choose the material a body is made of in one study only (Fusion's Study Materials; the design keeps its own): material is a key of the material library (steel, stainless, iron, aluminium, aluminium_6061, copper, titanium, abs, pla, pet, nylon, polycarbonate, acetal, acrylic, polypropylene, ptfe, peek, wood, glass) or same_as_model to go back to the body's physical material.
 - [`study_settings`](fission180://docs/reference/study_settings.md): Read or change a study's settings; with none given it answers them all.

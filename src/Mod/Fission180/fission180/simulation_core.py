@@ -29,7 +29,7 @@ STUDY_TYPES = (
     ("thermal_stress", "Thermal Stress", True),
     ("buckling", "Structural Buckling", True),
     ("nonlinear_static", "Nonlinear Static Stress", True),
-    ("event", "Event Simulation", False),
+    ("event", "Event Simulation", True),
     ("quasi_static", "Quasi-Static Event Simulation", True),
     ("shape_optimization", "Shape Optimization", False),
     ("electronics_cooling", "Electronics Cooling", False),

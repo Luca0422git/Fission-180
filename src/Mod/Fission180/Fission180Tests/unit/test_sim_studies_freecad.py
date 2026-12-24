@@ -113,7 +113,7 @@ class SimStudies(unittest.TestCase):
         self._steps("sim_event_check", "event", "throw", "wall", "spun", "sudden")
 
     def test_parts_that_yield_bounce_and_slide(self):
-        self._steps("sim_event_check", "event", "crushed", "ball", "slides", "rough_slides", "flush")
+        self._steps("sim_event_check", "event", "crushed", "thin", "ball", "slides", "rough_slides", "flush")
 
     def test_a_drop_test(self):
         self._steps("sim_event_check", "event", "dropped", "used", "rubs", "on_a_beam")

@@ -141,8 +141,6 @@ rigid bodies pass through each other. Nothing swings in this study: a drop or a 
 
 ## Drops and impacts
 
-> **Still grey in the list: Event Simulation.** Not all of its checks pass yet, so it cannot be made. This is how it will work.
-
 SIMULATION > New Simulation Study > **Event Simulation** follows a very short moment in which speed and weight matter: a phone that lands
 on concrete, a hammer on a bracket, a ball against a guard. It shows how hard the hit is, where the part is stressed, whether it stays bent and how it
 bounces away.
@@ -173,6 +171,10 @@ Fission 180 works out a great many tiny moments one after the other. To keep tha
 - **A coarse mesh.** Half the element size is about eight times the work or more. First coarse to see what happens, then finer only where it matters (Local Mesh Control).
 - **A short event.** Twice the duration is about twice the work. Start with 0.001 s. If the result says that something is still pushed on when the event ends, double it; if the
   parts let go long before the end, make it shorter. Small, stiff parts let go soonest; a part that bends or is soft can touch for several milliseconds (an estimate, not measured here).
+- **The hit itself is looked at more closely.** A thin sheet that lands flat is off the floor again in less than a thousandth of a
+  millisecond. So Fission 180 works out beforehand when the first hit comes and writes many moments there; a few of them are added to
+  the ones you asked for on the time slider. Where it cannot tell (the part turns on the way), it says before the solve which
+  Total Event Duration would do.
 - **Rubber takes longest.** It hardly gives in volume, which asks for very many small steps: a soft cube of 20 mm took 17 minutes for 0.001 s, and 0.01 s would take hours.
   It is also rough: a tenth of the energy got lost in that drop. Take the force as a guide only.
 - **Leave out what does not matter**: SIMPLIFY takes away engraved text and small rounds; what is much stiffer than the rest can be a **Rigid Body**.

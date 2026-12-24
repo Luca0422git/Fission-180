@@ -18,6 +18,7 @@ import FreeCAD as App
 from . import simulation, simulation_balance, warn
 from . import simulation_core as sim
 from . import simulation_molding_core as molding_core
+from . import simulation_motion_core as motion
 from . import simulation_nonlinear_core as nl
 from . import simulation_results_core as core
 from . import simulation_shake_core as shake_core
@@ -911,7 +912,9 @@ def report_data(
             else [
                 (
                     "Contacts",
-                    "%s, %s mm tolerance"
+                    "Separation, unless a pair says otherwise"  # (motion.pair_type: not the static setting)
+                    if motion.moving(kind)
+                    else "%s, %s mm tolerance"
                     % (
                         sim.contact_title(settings.get("contacts", "bonded")),
                         core.fmt(settings["contact_tolerance"]),

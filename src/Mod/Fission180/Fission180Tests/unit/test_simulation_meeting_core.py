@@ -246,6 +246,9 @@ class TestMissed(unittest.TestCase):
         done = self.done({"why": "never", "bodies": [["A"], ["B"]]}, reached=5e-4)
         self.assertEqual("below", nl.short("event", done)[0])
         self.assertIn("Nothing was hit", nl.sentences("event", done)[1])
+        self.assertIn("Drop Test with no floor chosen", " ".join(nl.sentences("event", done)))
+        self.assertNotIn("Drop Test", " ".join(nl.sentences("event", dict(done, reached=done["end"]))))
+
 
 
 class TestWay(unittest.TestCase):

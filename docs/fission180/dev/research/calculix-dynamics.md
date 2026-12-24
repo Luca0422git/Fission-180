@@ -76,6 +76,12 @@ then the bar stays 6 to 7 % too long. So the first peak of a hard, flat hit read
 - Speeds at the start: `*INITIAL CONDITIONS,TYPE=VELOCITY`, before the step; no empty step first. A rigid
   body needs them on its nodes, its reference node, and its turning node (there: rad/s).
 - Everything printed or filed shares one frequency or list of times: the last card given wins.
+- So a hit is written often with several explicit `*STEP`s in a row, each with its own `FREQUENCY` (`simulation_event_core.windows`).
+  Speeds, contact and the total time go on; an `*AMPLITUDE` needs `TIME=TOTAL TIME`. A sheet of 1 mm (hit: 0.4 us) gives the same
+  forces to all digits as one step that writes every second step. Each step counts work and friction from nothing again, and its
+  internal energy holds the elastic part of its start once more (`_joined`).
+- While parts press on each other the explicit way's energies are short (that sheet: 8 % in the middle of the hit with elements of
+  2 mm, 4 % with 0.5 mm); after it 0.4 and 0.2 % are missing. What comes back is not told as a loss (`losing`).
 - Energies: ELSE or ELKE makes the solver say them at every step. What is lost is told as a share of the
   largest energy of the whole event (of the little there is in the first steps, a few mJ would be a lot).
 
