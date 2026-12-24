@@ -792,16 +792,20 @@ Proof, `Fission180Tests/headless/sim_quasi_check.py`:
 
 | Case | Formula | Fission 180 | Off |
 |---|---|---|---|
-| Block dragged under 1000 N, friction 0.3: the drag | 300 N | 300.49 N | +0.16 % |
+| Block dragged under 1000 N, friction 0.3: the drag | 300 N | 300.05 N | +0.02 % |
 | ... what the floor carries | 1000 N | 1000 N | 0.00 % |
 | Rigid block dragged under 2000 N, friction 0.2: the drag | 400 N | 400 N | 0.00 % |
-| Rigid pin bends a post by 2 mm: the force | 3 E I d / L^3 = 87.79 N | 88.51 N | +0.82 % |
+| Rigid pin bends a post by 2 mm: the force | 3 E I d / L^3 = 87.79 N | 88.72 N | +1.06 % |
 | Bar turned by 90 degrees: where its end is | -40, 40 mm | -40, 40 mm | 0.00 % |
 | Two halves (steel, aluminium) pressed together by 0.02 mm: the force | 5124.6 N | 5178.1 N | +1.04 % |
 | ... contact pressure, on both | 51.25 MPa | 51.97 MPa | +1.42 % |
 | Two halves glued, bent by 1 mm: the force | 62.5 N | 63.23 N | +1.16 % |
-| Snap hook pushed in: the largest force | beam formula, `fusion-event.md` part 7 | **open**: its check is being written | |
-| Ring pressed on a shaft: pressure and push-in force | Lame, friction | **open**: its check is being written | |
+| Snap hook (20 mm, nose edges 0.5 mm) in and out: four forces | the beam as it stands bent, `calculix-contact.md` | | -2.2, -2.2, +2.3, +0.3 % |
+| ... nose edges 0.4 mm; 0.3; undercut 0.6; 0.75 | | | at most 3.5; 4.5; 3.2; 5.3 % |
+| Another hook (30 mm), forecast written down first | | | -0.8, -0.1, +2.6, +1.0 % |
+| Shaft in its place in a ring 0.1 mm too small: pressure | Lame, 375 MPa | 359.2 MPa | -4.2 % |
+| ... the ring's inside pulled round | 625 MPa | 634.5 MPa | +1.5 % |
+| Ring pressed on a shaft: the push on the way in | Lame, friction | **not reliable, refused** | |
 
 Through the AI's tools: `sim_quasi_ai_check.py`.
 
