@@ -185,33 +185,46 @@ class Body(unittest.TestCase):
         self.assertAlmostEqual(facts["volume"] / (24 * 12 * 6.5), 1.0, delta=0.01)
 
     def test_no_side_passes_just_beside_an_edge(self):
-        inside, grid = box((0, 0, 0), (24, 12, 12)), Grid((0, 0, 0), 1.0, (24, 12, 12))
-        x, y, z = np.meshgrid(*[np.arange(n) + 0.5 for n in grid.shape], indexing="ij")
-        round_ = np.hypot(y - 6.0, z - 6.0) < 5.5
-        p, t = vb.body(grid, round_.astype(float), inside)[:2]
-        # the edges of a block that pokes out of the bar here and there, turned a little
-        q, f = box((4, -0.2, 3), (20, 9.7, 9.3))
-        turn = np.array([[1, 0.01, 0.02], [-0.01, 1, 0.015], [-0.02, -0.015, 1]])
-        tri = (np.asarray(q, dtype=float) @ turn)[np.asarray(f)]
-        a, b = vb._edges_of(tri)
+        round_ = np.array([(8.0 * i / 6 + 2.0, k) for i in range(16) for k in range(24)])
+        turn = (round_[:, 1] + 0.5 * (np.arange(16).repeat(24) % 2)) * math.pi / 12
+        p = np.column_stack([round_[:, 0], 6 + 5.5 * np.cos(turn), 6 + 5.5 * np.sin(turn)])
+        t = []
+        for i in range(15):
+            for k in range(24):
+                u, v, w, x = (i * 24 + k, i * 24 + (k + 1) % 24, i * 24 + 24 + k, i * 24 + 24 + (k + 1) % 24)
+                t += [(u, v, w), (v, x, w)] if i % 2 == 0 else [(u, v, x), (u, x, w)]
+        p = np.vstack([p, (2, 6, 6), (22, 6, 6)])
+        t += [(384, (k + 1) % 24, k) for k in range(24)] + [(385, 360 + k, 360 + (k + 1) % 24) for k in range(24)]
+        t = np.array(t)
+        self.assertGreater(vb._volume(p, t), 0)
         sides = np.unique(np.sort(np.vstack([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]), axis=1), axis=0)
-        self.assertGreater((vb._beside(p, sides, a, b, 0.05)[3] < 0.05).sum(), 3)
+        # six blocks, each with an edge that goes through the surface 0.02 beside the middle of a side
+        tri, normal = [], vb.normals(p, t)
+        for u, v in sides[[100, 250, 400, 550, 700, 850]]:
+            along, out = (p[v] - p[u]) / np.linalg.norm(p[v] - p[u]), normal[u] + normal[v]
+            out /= np.linalg.norm(out)
+            off = np.cross(along, out)
+            q, f = box((0, 0, -0.5), (1, 1, 0.5))
+            frame = np.array([(off + along) / 2**0.5, (off - along) / 2**0.5, out])
+            tri.append(((p[u] + p[v]) / 2 + 0.02 * off + np.asarray(q, dtype=float) @ frame)[np.asarray(f)])
+        tri = np.vstack(tri)
+        a, b = vb._edges_of(tri)
+        self.assertGreaterEqual((vb._beside(p, sides, a, b, 0.05)[3] < 0.05).sum(), 6)
         out = vb.clear_of_edges(p, t, tri, 0.08)
-        self.assertLessEqual((vb._beside(out, sides, a, b, 0.05)[3] < 0.05).sum(), 1)
+        self.assertLessEqual((vb._beside(out, sides, a, b, 0.05)[3] < 0.05).sum(), 0)
         self.assertFalse(vb.crosses(out, t))
         self.assertLess(np.linalg.norm(out - p, axis=1).max(), 0.5)
 
-    def test_a_slit_narrower_than_a_cube_is_filled_a_wider_one_stays(self):
-        x, y, z = np.meshgrid(*[np.arange(n) + 0.5 for n in (20, 20, 20)], indexing="ij")
-        block = np.minimum.reduce([x - 2, 18 - x, y - 2, 18 - y, z - 2, 18 - z])
-        for wide, filled in ((0.8, True), (2.0, False)):
-            field = np.minimum(block, np.maximum(np.abs(x - 10.25) - wide / 2, z - 12.0))  # (a slit from below, 10 deep)
-            out = vb._gaps_filled(field)
-            self.assertEqual(out[10, 10, 5] > 0, filled, wide)
-            near = (np.abs(field) < 1.5) & (np.abs(x - 10.25) > 3)
-            self.assertLess(np.abs(out - field)[near].max(), 0.1)  # (the surface elsewhere as it was)
-        ball = 6.0 - np.sqrt((x - 10) ** 2 + (y - 10) ** 2 + (z - 10) ** 2)
-        self.assertLess((vb._gaps_filled(ball) - ball)[np.abs(ball) < 2].max(), 0.05)
+    def test_a_narrow_gap_stays_a_gap(self):
+        """A slit two cubes wide, and more volume asked for than the density has: the walls do not close on one another."""
+        inside, grid = box((0, 0, 0), (24, 16, 12)), Grid((0, 0, 0), 1.0, (24, 16, 12))
+        x, y, z = np.meshgrid(*[np.arange(n) + 0.5 for n in grid.shape], indexing="ij")
+        density = ((np.abs(x - 12) > 1) | (z > 8)) & (np.abs(y - 8) < 5)
+        p, t, facts = vb.body(grid, density.astype(float), inside, volume=density.sum() * 1.06)
+        self.assertAlmostEqual(facts["volume"], density.sum() * 1.06, delta=0.01 * density.sum())
+        walls = p[(np.abs(p[:, 0] - 12) < 2) & (np.abs(p[:, 1] - 8) < 3) & (p[:, 2] < 6)]
+        self.assertGreater(len(walls), 10)
+        self.assertGreater(np.abs(walls[:, 0] - 12).min(), 0.3)
 
     def test_a_big_hollow_stays_and_is_told(self):
         grid = Grid((0, 0, 0), 1.0, (20, 20, 20))
