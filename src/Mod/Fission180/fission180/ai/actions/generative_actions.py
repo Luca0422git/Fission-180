@@ -100,6 +100,7 @@ def _facts(study):
         "materials": [m["name"] for m in found],
         "outcomes_to_come": [_wish(w) for w in core.plan(chosen, found)],
         "missing": [{"level": level, "text": text} for level, text in gen.precheck(study)],
+        "how_long": gen.how_long(study),
     }
 
 

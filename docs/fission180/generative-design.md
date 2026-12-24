@@ -53,7 +53,10 @@ At the end every part is checked with an **ordinary Static Stress study** of the
 Explore is that study's answer, not the search's own guess. When the study says too weak, the ribs get thicker, or another shape
 is searched. When the part holds, lighter ones are tried. Six weights are checked at most, and the lightest that holds stays.
 
-- The part says how many weights were tried. It is the lightest **of those**: a finer Detail may find a lighter one.
+- The part says how many weights were tried. It is the lightest **of those**: a finer Detail may find a lighter one. When it is still
+  much stronger than you asked, it says why it got no lighter.
+- One weight of a small part takes about three minutes, a finer Detail longer. The window says before you start how long all of it may
+  take.
 - A part that only just passes is checked a second time with a finer mesh, and the lower number counts. You can read both.
 - When none passes, the part says so and is never recommended.
 - A part that lost more than a quarter of a face that is held or loaded has no safety factor: the study would not have pressed on what

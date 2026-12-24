@@ -216,6 +216,30 @@ def plan(chosen, materials):
     return rows
 
 
+def how_long(wishes, rows, step=None):
+    """A sentence before Generate: how long it may take. rows: outcomes from before; those with cubes of about `step` mm were measured on
+    this computer. (A small milled part, 2026-12-24: 593 s for three weights on two of a cloud computer's processors.)"""
+    count = [1 if w["goal"]["goal"] == STIFF and w["goal"].get("mass") else TRIES for w in wishes]
+    if not count:
+        return ""
+    known = [r["seconds"] / r["tries"] for r in rows if r.get("seconds") and r.get("tries") and step and r.get("cube") and abs(r["cube"] / step - 1.0) < 0.1]
+    each = "one weight" if max(count) == 1 else "up to %d weights" % max(count)
+    if known:
+        whole = max(known) * sum(count)
+        return "Each outcome takes %s, about %s each on this computer the last time: up to about %s in all." % (each, _time(max(known)), _time(whole))
+    return "Each outcome takes %s, and a small part took about 3 minutes for each: up to about %s in all. Bigger parts and a finer Detail take longer." % (
+        each, _time(200.0 * sum(count)))
+
+
+def _time(seconds):
+    if seconds < 90:
+        return "a minute" if seconds > 40 else "half a minute"
+    if seconds < 5400:
+        minutes = seconds / 60.0
+        return "%d minutes" % (round(minutes) if minutes < 10 else 5 * round(minutes / 5.0))
+    return "%s hours" % fmt(round(seconds / 1800.0) / 2.0, 2)
+
+
 # -- the space -------------------------------------------------------------------------------------
 def margin_of(box, chosen):
     """mm the space reaches past the kept bodies' box (xmin, ymin, zmin, xmax, ymax, zmax)."""
@@ -243,12 +267,12 @@ def through(design, keep, axis):
 
 
 # -- the optimizer's target against the real study's answer ----------------------------------------
-def near_aim(goal, row):
+def near_aim(goal, row, over=None):
     """How near the real study found a try to where it should come: 1 = there, more = too weak or too soft, though it may
-    keep its limits. None: not known."""
+    keep its limits. None: not known. over: times the safety factor asked (OVER)."""
     if not row.get("found") or row["found"] <= 0:
         return None
-    near = OVER * goal["safety"] / row["found"]
+    near = (over or OVER) * goal["safety"] / row["found"]
     if goal.get("movement") and row.get("moved"):
         near = max(near, UNDER * row["moved"] / goal["movement"])
     return near
@@ -256,6 +280,9 @@ def near_aim(goal, row):
 
 # where the next try should come: a little above the band in which a pass is in doubt until a finer mesh says so too
 OVER = 1.04 * shape_study_core.NEAR  # times the safety factor asked
+CLOSE = 1.1  # the same for the lightest part once a real study has spoken: the finer mesh then decides about a narrow pass. (Every try
+# aimed at OVER: a milled part ended at 2.54 where 2 was asked, and three tries were never used, 2026-12-24)
+ENOUGH = 1.15  # times what was asked: a lightest part that is stronger than this says why it got no lighter
 UNDER = 1.07  # the movement allowed is so many times what is aimed at
 WORTH = 0.98  # with a body that holds, another try has to promise at least so much less weight (5 % less strength)
 THICKER_BY = 1.08  # the next body's mass after one that did not come out sound
@@ -264,9 +291,9 @@ LOWER = 0.85  # of its weight: what another search is asked for then
 STEEP = 3.0  # to begin with: 1 % more weight makes a shape about so many % stronger
 
 
-def _mass_at(rows, goal):
+def _mass_at(rows, goal, over=None):
     """The mass where these tries of one shape say that it comes where it should."""
-    known = [(r["mass"], near_aim(goal, r)) for r in rows]
+    known = [(r["mass"], near_aim(goal, r, over)) for r in rows]
     fine, weak = [k for k in known if k[1] <= 1.0], [k for k in known if k[1] > 1.0]
     if fine and weak:  # between the two: along a straight line in logarithms
         (m, n), (light, more) = min(fine, key=lambda k: k[0]), max(weak, key=lambda k: k[0])
@@ -340,8 +367,8 @@ def next_try(goal, tries, least=0.0, most=float("inf"), refused=()):
     The optimizer knows the highest stress from its cubes only, and that can be off by two; the real study leads. Every
     search ends in another shape, so its strength jumps. One shape with its ribs evenly thicker or thinner (shape: its number)
     gets steadily stronger with its weight: that is how the limit is met, with the shape that gets there lightest. Where none
-    does (shape None) a new search is made for the mass. A body that holds is not the end while tries are left: a thinner one, and
-    then another search with less material, may hold too."""
+    does (shape None) a new search is made for the mass. A body that holds is not the end while tries are left: another search with less
+    material may hold too (its strength is another one's), and when the searches are made, the lightest shape with thinner ribs."""
     if not tries or len(tries) + len(refused) >= TRIES:
         return None
     if goal["goal"] != LIGHT and (goal.get("mass") or any(t["good"] for t in tries)):
@@ -351,7 +378,7 @@ def next_try(goal, tries, least=0.0, most=float("inf"), refused=()):
     lines = []  # (mass where it should come, shape, the mass to try, whether it may get there, its tries)
     for shape in sorted({t["shape"] for t in tries}):
         mine = [t for t in tries if t["shape"] == shape]
-        grown, wish = mine[0]["mass"] - least, min(_mass_at(mine, goal), most)
+        grown, wish = mine[0]["mass"] - least, min(_mass_at(mine, goal, CLOSE if goal["goal"] == LIGHT else None), most)
         there = least + grown * (1 - THICKER) <= wish <= least + grown * (1 + THICKER)
         part = STRIDE if len(mine) == 1 else THICKER
         lines.append((wish, shape, min(max(wish, least + grown * (1 - part)), least + grown * (1 + part)), there, mine))
@@ -365,22 +392,53 @@ def next_try(goal, tries, least=0.0, most=float("inf"), refused=()):
 
     lines.sort(key=lambda line: line[0])
     best = min((t for t in tries if t["good"] and t.get("met", True)), key=lambda t: t["mass"], default=None)
+    lighter = None
+    if best is not None:
+        lighter = max(min(lines[0][0], LOWER * best["mass"]), least + (1 - THICKER) * (best["mass"] - least))
+
+    def new(mass):  # (nor what a search was made for before, whose body came out sound only with thicker ribs)
+        return mass > 1.02 * least and all(abs(mass / m - 1.0) > 0.02 for t in list(tries) + list(refused) for m in (t["mass"], t.get("searched")) if m)
+
+    if best is not None and len(lines) < SEARCHES and all(t["good"] for t in tries) and lighter < WORTH * best["mass"] and new(lighter):
+        return {"mass": float(lighter), "shape": None}
     for _wish, shape, mass, there, mine in lines:
         # (with one that holds, only what would be worth it: some lighter)
         if there and not tried(mass, mine) and not stuck(mass, mine) and (best is None or mass < WORTH * best["mass"]):
             return {"mass": float(mass), "shape": shape}
     mass, shape, edge, _there, mine = lines[0]
     if best is not None:  # (a shape with less in it may hold as well: its strength is another one's)
-        mass = max(min(mass, LOWER * best["mass"]), least + (1 - THICKER) * (best["mass"] - least))
+        mass = lighter
         if mass >= WORTH * best["mass"]:
             return None
-    # (nor what a search was made for before, whose body came out sound only with thicker ribs)
-    new = mass > 1.02 * least and all(abs(mass / m - 1.0) > 0.02 for t in list(tries) + list(refused) for m in (t["mass"], t.get("searched")) if m)
-    if new and len(lines) < SEARCHES:
+    if new(mass) and len(lines) < SEARCHES:
         return {"mass": float(min(mass, most)), "shape": None}
     if best is not None or tried(edge, mine) or stuck(edge, mine) or not least < edge <= most:
         return None
     return {"mass": float(edge), "shape": shape}
+
+
+def no_lighter(goal, tries, best, refused=(), least=0.0, say=None):
+    """Why the lightest part found is a good deal stronger than asked, a sentence, or "" (it is not, or that is not what was asked).
+    best: the one of `tries` that is the outcome. say(kg): a weight in words."""
+    if goal["goal"] != LIGHT or not best.get("good") or not best.get("found") or not best.get("mass"):
+        return ""
+    if near_aim(goal, best, ENOUGH) >= 1.0 or goal.get("movement") and best.get("moved") and best["moved"] * ENOUGH >= goal["movement"]:
+        return ""
+    say = say or (lambda kg: "%s g" % fmt(1e3 * kg, 3))
+    weak = [t for t in tries if not t["good"] and t["mass"] and t["mass"] < best["mass"]]
+    if weak:
+        why = "the next lighter one, %s, did not hold" % say(max(t["mass"] for t in weak))
+    elif any(t["mass"] < best["mass"] for t in refused):
+        why = "the lighter ones did not come out sound"
+    elif len(tries) + len(refused) >= TRIES:
+        why = "all %d weights one part may try were used" % TRIES
+    elif any(other < best["mass"] for other in best.get("stuck") or ()):
+        why = "its ribs get no thinner at this Detail"
+    elif best["mass"] < 1.1 * least:
+        why = "almost all of it is what you keep"
+    else:
+        why = "no lighter one was found"
+    return "It is stronger than asked, a safety factor of %s for %s: %s." % (fmt(best["found"], 3), fmt(goal["safety"], 3), why)
 
 
 def short_words(words):

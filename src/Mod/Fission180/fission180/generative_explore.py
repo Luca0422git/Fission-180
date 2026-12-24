@@ -192,7 +192,7 @@ class GenerateDialog(FocusBack, QtWidgets.QDialog):
             self.head.setText(
                 "Cannot start yet: %s" % ("see above." if self.bad else "")
                 if self.bad
-                else "%d outcome%s: one for each way of making, objective and material." % (count, "" if count == 1 else "s")
+                else "%d outcome%s: one for each way of making, objective and material. %s" % (count, "" if count == 1 else "s", gen.how_long(self.study))
             )
         else:
             done = sum(1 for t in run.tasks if t.state == gen.DONE)

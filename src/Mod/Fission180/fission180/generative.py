@@ -53,6 +53,15 @@ def _sim():
 _PROBLEM = {}
 
 
+def how_long(study):
+    """core.how_long of the study as it is now."""
+    chosen = settings(study)
+    try:
+        return core.how_long(core.plan(chosen, materials(study)), rows(study), core.step_for(Space(study).box, chosen))
+    except GenerativeError:  # (the pre-check says why)
+        return ""
+
+
 def problem():
     """Why outcomes cannot be worked out on this computer, or None."""
     if "text" not in _PROBLEM:
@@ -1247,7 +1256,7 @@ class Run:
             if isinstance(error, _voxel_error()) and not (task.tries or self._box.get("mass") or task.blind or task.stopped) and task.wish["goal"]["goal"] == core.LIGHT:
                 # (the search guesses the strength on cubes, off by two at holes: only the real study may say no)
                 task.blind = True
-                log("%s: outcome %d, the search for the lightest part gave up, trying half of the space: %s" % (self.label, task.number, error))
+                log("%s: outcome %d, the estimate on cubes sees no part that is strong enough; it starts with half of the space and the study decides: %s" % (self.label, task.number, error))
                 weight = (task.wish["material"]["density"] or 0.0) * 1e-9
                 self._start(task, {"mass": 0.5 * (self.kept_volume + self.whole_volume) * weight, "shape": None})
                 return
@@ -1513,6 +1522,12 @@ class Run:
                 self.label, task.number, core.fmt(1e3 * again["mass"], 4), "the same shape" if again["shape"] else "another shape"))
         return again
 
+    def _no_lighter(self, task, best):
+        """[] or [why the lightest part got no lighter]."""
+        weight = (task.wish["material"]["density"] or 0.0) * 1e-9
+        words = core.no_lighter(task.wish["goal"], task.tries, best, task.refused, self.kept_volume * weight)
+        return [words] if words else []
+
     def _judge(self, task, found, check):
         """The real study's answer: another try, or the outcome."""
         box, goal = self._box, task.wish["goal"]
@@ -1611,7 +1626,7 @@ class Run:
             state = core.UNMADE
         notes = task.notes + ([best["apart"]] if best.get("apart") else []) + list(getattr(best["density"], "notes", None) or []) + list(found.get("notes") or []) + self.space.notes
         hollow = shape_study_core.hollow(int((getattr(best["made"], "facts", None) or {}).get("hollows") or 0))
-        notes = ([self.space.sheet] if self.space.sheet else []) + _weights(task, state, best) + _left_out(task) + _thickened(best) + ([hollow] if hollow else []) + notes
+        notes = ([self.space.sheet] if self.space.sheet else []) + _weights(task, state, best) + self._no_lighter(task, best) + _left_out(task) + _thickened(best) + ([hollow] if hollow else []) + notes
         why = ""
         if state == core.UNCHECKED:
             why = shape_study_core.verdict(found, *core.asked_of(wish["goal"]))[1] if found else "The Static Stress check could not be done: %s" % best.get("why", "")

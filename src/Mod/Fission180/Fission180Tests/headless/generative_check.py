@@ -572,6 +572,8 @@ def corrected():
     check(len(STATE["asked"]) > 1 and STATE["options"][-1].goal == "stiff" and row["tries"] > 1, "one that holds is not the end: another search with less", (STATE["asked"], row["tries"]))
     held = [c.result["mass"] for c in Check.seen if c.result["safety"] >= 2.0]
     check(row["state"] == core.MEETS and row["mass"] == min(held) and len(held) > 1, "the lightest that holds is kept", (row["mass"], held))
+    check(row["safety"] < 2.0 * core.ENOUGH or any("stronger than asked" in n for n in row["notes"]), "near what was asked, or why not", (row["safety"], row["notes"]))
+    check("on this computer the last time" in gen.how_long(study), "how long it may take is said before the next one", gen.how_long(study))
     check(any("%d weights were tried" % row["tries"] in n for n in row["notes"]), "how many were tried is said", row["notes"])
     run, row = go(1e-4)
     check(row["state"] == core.BELOW and len(STATE["asked"]) <= core.SEARCHES, "never strong enough is said", (row["state"], STATE["asked"]))
