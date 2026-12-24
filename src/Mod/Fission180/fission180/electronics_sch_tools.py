@@ -122,6 +122,13 @@ def _light(one):
     return made
 
 
+def _shelf(library):
+    """The design's library for a trial: what a part that hangs on the pointer brings along is not in the design yet."""
+    made = copy.copy(library)
+    made.symbols, made.footprints, made.parts = list(library.symbols), list(library.footprints), list(library.parts)
+    return made
+
+
 def trial(design, sheet, chosen=()):
     """A Design with only this sheet, for trying a step out: moving, turning and pasting there leaves `design` alone."""
     here, want = sch_ops.sheet_of(design, sheet), set(chosen)
@@ -133,7 +140,7 @@ def trial(design, sheet, chosen=()):
     copied.entries = [copy.copy(one) for one in here.entries]
     copied.labels = [_light(one) for one in here.labels]
     copied.junctions, copied.no_connects = list(here.junctions), [copy.copy(one) for one in here.no_connects]
-    made = m.Design(name=design.name, library=design.library)
+    made = m.Design(name=design.name, library=_shelf(design.library))
     made.schematic = m.Schematic(root=sheet, sheets={sheet: copied}, symbols=dict(design.schematic.symbols))
     return made
 
@@ -421,7 +428,7 @@ class PlaceTool(PageTool):
     def _make(self):
         """The picture of it, at (0, 0)."""
         page = self.page
-        design = m.Design(library=page.design.library)
+        design = m.Design(library=_shelf(page.design.library))
         design.schematic = m.Schematic(root="s", sheets={"s": m.Sheet()}, symbols=dict(page.design.schematic.symbols))
         placed = sch_ops.place_part(design, self.what, 0, 0, angle=self.angle, mirror=self.flipped, unit=self.unit).thing
         drawn = netlist.drawing(design.schematic, placed)

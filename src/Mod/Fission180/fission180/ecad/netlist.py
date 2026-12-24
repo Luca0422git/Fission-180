@@ -55,6 +55,15 @@ class Use:
         """The path without the root's uid, as a board's footprints have it: "/<box uid>"."""
         return "/" + self.path.split("/", 2)[2] if self.path.count("/") > 1 else "/"
 
+    def says(self, one, what):
+        """Is a symbol here `what` ("fitted", "in_bom", "on_board", "in_simulation")? A box that is not says it for all that is inside."""
+        use = self
+        while use is not None and use.box is not None:
+            if not getattr(use.box, what):
+                return False
+            use = use.parent
+        return getattr(one, what)
+
 
 def uses(schematic):
     """Every sheet at every place it is used, the root first. A sheet that holds itself is not gone into again."""
@@ -738,7 +747,7 @@ def _collect(result, schematic):
                 if (group.net, pin.reference, number) not in seen:
                     seen.add((group.net, pin.reference, number))
                     result.pads.setdefault((pin.reference, number), group.net)
-                    if not pin.symbol.on_board:
+                    if not group.use.says(pin.symbol, "on_board"):
                         continue
                     kind = pin.kind + ("+no_connect" if open_ else "")
                     nodes.setdefault(group.net, []).append((pin.reference, number, kind, pin.name))
@@ -773,9 +782,9 @@ def _parts(result, schematic):
             sheet_file=use.file,
             symbol=symbol.symbol,
             placed=[one[:3] for one in many],
-            fitted=all(one[1].fitted for one in many),
-            in_bom=all(one[1].in_bom for one in many),
-            on_board=all(one[1].on_board for one in many),
+            fitted=all(one[0].says(one[1], "fitted") for one in many),
+            in_bom=all(one[0].says(one[1], "in_bom") for one in many),
+            on_board=all(one[0].says(one[1], "on_board") for one in many),
             in_positions=all(one[1].in_positions for one in many),
         )
         for _use, one, _unit, _drawn in many:

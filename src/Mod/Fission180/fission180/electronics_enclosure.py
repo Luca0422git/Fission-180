@@ -28,7 +28,7 @@ import FreeCAD as App
 
 from . import components, electronics, extrude, log, parameters, sketch_geometry, warn
 from . import electronics_board3d as board3d
-from .ecad import outline
+from .ecad import outline, units
 
 MM = 1e6
 CASE = "ElecCase"  # on the box's component: what it was made from and which steps are its own (JSON)
@@ -381,12 +381,16 @@ def _plan(obj, design, value, chosen):
     wall, clearance = value["Wall"], value["Clearance"]
     if min(wall, value["Floor"], value["Lid"]) <= 0.05 or clearance < 0:
         raise EnclosureError("The enclosure's walls, floor and lid need a thickness.")
+    for name, words, _value in VALUES:
+        if not abs(value[name]) <= units.FAR:  # (steps that far away have no shape: a box that is not there)
+            raise EnclosureError("%s: %g mm is more than an enclosure can have (%d mm)." % (words, value[name], units.FAR))
     plan = Plan()
     asked = max(0.0, value["Radius"] - wall)
     plan.inner, got = _inner(_plain(edge), clearance, asked)
     if got < asked - 1e-6:
         plan.words.append("The corners are rounded less than %g mm: the board's own corners need the room." % value["Radius"])
     square = value["Radius"] < 1e-6
+    rounded = min(value["Radius"], got + wall)  # (as it is, not as it was asked: a cut-out went on through the wall opposite)
     plan.outer = _grown(plan.inner, wall, not square)
     plan.middle = _grown(plan.inner, wall / 2, not square)
     plan.lip = _grown(plan.inner, max(0.05, wall / 2 - value["Gap"]), not square)
@@ -414,7 +418,7 @@ def _plan(obj, design, value, chosen):
             high = max([0.0] + [one[1] for one in past])
         side = App.Vector(-way.y, way.x, 0)
         half = wide + gap
-        start = min(deep, off + deep) - value["Radius"]  # (a rounded corner of the walls reaches in that far)
+        start = min(deep, off + deep) - rounded  # (a rounded corner of the walls reaches in that far)
         far = max([_exit(outside, middle + side * s, way) for s in (-half, 0.0, half)] + [deep]) + 1.0
         corners = [middle + way * a + side * b for a, b in ((start, -half), (far, -half), (far, half), (start, half))]
         plan.openings.append(Opening(fp.uid, fp.reference or fp.name, [(round(p.x, 6), round(p.y, 6)) for p in corners], round(low - gap, 6), round(high + gap, 6)))

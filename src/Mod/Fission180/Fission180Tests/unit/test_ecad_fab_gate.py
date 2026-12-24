@@ -3,7 +3,7 @@
 
 import pytest
 
-from fission180.ecad import drc, fab, fab_view, gerber, model as m, parts, script_board, script_sch, swap_footprint, sync
+from fission180.ecad import bom, drc, fab, fab_view, gerber, model as m, netlist, parts, positions, sch_ops, script_board, script_sch, swap_footprint, sync
 
 MM = 1_000_000
 
@@ -121,6 +121,16 @@ def test_accepted_errors_are_told_of(lamp):
     assert "The rule check finds" not in problems and report.rule_errors == 0 and "somebody accepted" in notes
 
 
+def test_an_accepted_error_that_got_worse_counts_again(lamp):
+    lamp.board.tracks[0].width = 100_000
+    lamp.rules.track = 200_000
+    for one in drc.check(lamp):
+        drc.accept(lamp.rules, one)
+    assert "The rule check finds" not in said(lamp)[0]
+    lamp.board.tracks[0].width = 40_000
+    assert "Accepted at 0.1 mm, now 0.04 mm" in said(lamp)[0] and said(lamp)[2].rule_errors == 1
+
+
 def test_the_window_and_the_assistant_get_the_same(lamp):
     second(lamp, "R1", "R2", footprint="")
     order = fab_view.Order(lamp, "Lamp")
@@ -204,3 +214,33 @@ def test_a_chip_whose_supply_pins_are_not_drawn():
     design = m.new_design("T")
     script_sch.run(design, [part("LM358 SOIC-8", "U1", {"3": "A", "1": "B", "2": "B"})])
     assert "Unit C of U1 has power pins and is not on a sheet" in said(design)[0]
+
+
+def test_a_short_does_not_hide_behind_other_errors(lamp):
+    one = on_board(lamp, "J1")
+    on_board(lamp, "D1").x, on_board(lamp, "D1").y = one.x, one.y  # (their courtyards overlap, and more)
+    short(lamp)
+    line = next(text for text in said(lamp)[2].problems if text.startswith("The rule check"))
+    assert "the worst one: A short:" in line and "courtyards overlap" in line and " shorting items" in line
+
+
+def test_a_part_that_does_not_belong_on_the_board_is_told_of(lamp):
+    symbol(lamp, "R1").on_board = False
+    assert "R1 is on the board; the schematic says it does not belong there." in said(lamp)[1]
+
+
+def test_a_box_says_it_for_all_that_is_inside():
+    """(KiCad's netlist does the same. The parts list always did; the board and the placing file did not.)"""
+    design = m.new_design("T")
+    kinds = ("fitted", "in_bom", "on_board", "in_simulation")
+    for index, kind in enumerate(kinds):
+        file = kind + ".kicad_sch"
+        design.schematic.sheets[file] = m.Sheet()
+        sch_ops.place_part(design, "Resistor 0805", 0, 0, sheet=file)
+        setattr(sch_ops.add_sheet(design, kind, 50 * MM * index, 0, file=file).added[0], kind, False)
+    nets = netlist.build(design.schematic)
+    assert [[getattr(one, kind) for kind in kinds[:3]] for one in nets.parts.values()] == [
+        [False, True, True], [True, False, True], [True, True, False], [True, True, True]]
+    sync.board_from_schematic(design).apply()
+    placed = {one.reference for one in positions.rows(design, positions.Options(unfitted=False))}
+    assert placed == {"R3", "R5"} and {one.reference for one in bom.parts(design) if one.fitted and one.on_board} == placed

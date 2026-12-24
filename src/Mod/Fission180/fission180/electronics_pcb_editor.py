@@ -57,6 +57,7 @@ class BoardEditor(EditorPage):
         self.refused = ""  # why the last edit did not go
         self.marks, self.found, self.at_finding = [], None, None  # live findings, the last whole check, the one gone to
         self.changed_since = False
+        self.remembered = False  # measures of accepted findings that are not written yet (drc.remember)
         self.net = ""  # the net that is lit up
         self._net_items = []
         self._draft = None
@@ -189,8 +190,9 @@ class BoardEditor(EditorPage):
         before = self._things()
         self.own_change = True
         try:
-            with self.hold.edit(name, sections) as design:
+            with self.hold.edit(name, tuple(sections) + ("rules",) if self.remembered and sections is not None else sections) as design:
                 got = change(design)
+                self.remembered = False
                 if self.on_edited is not None and (sections is None or "board_zones" in sections):
                     self.on_edited(design)
         except ValueError as exc:
@@ -1090,6 +1092,8 @@ class BoardEditor(EditorPage):
         """DRC of everything."""
         self.drop_draft()
         found = drc.check(self.design, progress=progress, cancel=cancel, unit="mm" if self.unit == "mm" else "in")
+        if drc.remember(self.design.rules, found):
+            self.remembered = True  # (no step of the person's: it is written along with the next one)
         self.found, self.changed_since, self.at_finding, self.marks = found, False, None, []
         self.errors.show_found(found)
         self.show_panel(self.errors)
@@ -1113,13 +1117,7 @@ class BoardEditor(EditorPage):
 
     def accept(self, one, on=True):
         def change(design):
-            keys = design.rules.exclusions
-            if on:
-                keys.append(one.key())
-            else:
-                uids = set(one.items)
-                keys[:] = [k for k in keys if (k[0] if isinstance(k, (list, tuple)) else k) != one.key()
-                           and not (uids and uids <= set(str(k[0] if isinstance(k, (list, tuple)) else k).split("|")))]
+            drc.accept(design.rules, one, on)
             return []
 
         if self.edit("Accept Finding" if on else "Report Finding Again", change, ("rules",)) is not None:
@@ -1151,8 +1149,8 @@ class BoardEditor(EditorPage):
                 inspector.show_rows(self._name_of(uids, self.design), self.inspector_rows(uids))
             else:
                 inspector.show_rows("Board" if tool is self.canvas.idle else tool.name, self._board_rows() if tool is self.canvas.idle else [])
-        except RuntimeError:
-            pass
+        except (RuntimeError, board_ops.BoardError):
+            pass  # (closed, or an undo took away what was chosen: the board is read again in a moment)
         except Exception as exc:
             warn("electronics, the Inspector: %s" % exc)
 

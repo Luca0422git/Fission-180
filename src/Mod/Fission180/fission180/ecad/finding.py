@@ -28,6 +28,16 @@ class Finding:
         return "|".join([self.rule, self.sheet, self.layer] + sorted(set(self.items)) + more)
 
 
+def worse(finding, before):
+    """Is an accepted finding worse now than what was measured (nm) when it was accepted, by more than a micrometre?"""
+    if finding.value is None or finding.limit is None or before is None:
+        return False
+    if finding.rule == "too_many_vias":  # (a number, no length)
+        return finding.value > before
+    more = before - finding.value if finding.value < finding.limit else finding.value - before
+    return more > 1_000
+
+
 def sort(findings):
     """Errors first, then by rule and place."""
     return sorted(findings, key=lambda f: (LEVELS.index(f.severity), f.rule, f.sheet, f.layer, f.place or (0, 0), f.key()))

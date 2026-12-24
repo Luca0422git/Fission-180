@@ -74,6 +74,8 @@ def electronics_design(ctx, args):
     if what == "rename":
         obj = the_design(ctx, args.get("design"))
         old = obj.Label
+        if not str(args.get("name") or "").strip():
+            raise UserError("Not done: %s needs a name." % old)
         ctx.change(lambda: electronics.rename(obj, args["name"]))
         return bridge_core.result("%s is called %s now." % (old, obj.Label))
     design, told = None, {}
