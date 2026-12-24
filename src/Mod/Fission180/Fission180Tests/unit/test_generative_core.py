@@ -453,6 +453,7 @@ class Tries(unittest.TestCase):
         "SHARP": ([{"safety": 2.6, "sharp": {"safety": 2.6, "at": (0.0, 0.0, 0.0)}}], None, ""),
         "OWN": ([{"safety": 3.4, "own": {"safety": 2.6, "at": (0.0, 0.0, 0.0)}}], None, ""),
         "CUT": ([{"safety": 3.4, "cut": {"safety": 2.6, "at": (0.0, 0.0, 0.0)}}], None, ""),
+        "UNJUDGED": ([{"safety": 3.4, "unjudged": (0.0, 0.0, 0.0)}], None, ""),
         "DOUBT": ([{"safety": 1.74, "surely": 2.48, "open": "a corner"}], None, ""),
     }
 

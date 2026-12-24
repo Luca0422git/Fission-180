@@ -344,6 +344,7 @@ class ShapeJob(own.OwnJob):
         self.opts = criteria(self.study)
         self.body = the_body(self.study)
         self.setup = setup = shape_setup.setup_of(self.study, [self.body])
+        setup.asked = self.opts["safety"]
         self.signature = sim.signature(self.study)
         self.key = _original_key(self.study, self.body)
         if setup.refused:
@@ -351,7 +352,7 @@ class ShapeJob(own.OwnJob):
         yield
         local = setup.local_shape()
         box = local.BoundBox
-        h = score.cube_size(setup.volume, (box.XLength, box.YLength, box.ZLength), self.opts)
+        h = setup.cube = score.cube_size(setup.volume, (box.XLength, box.YLength, box.ZLength), self.opts)
         points, triangles = local.tessellate(0.05 * h)
         points = [tuple(p) for p in points]
         self.middle = score.middle_of(points)
@@ -548,7 +549,7 @@ class ShapeJob(own.OwnJob):
         if damaged and state == score.GOOD:
             state = score.UNKNOWN
             text = "The check says safety factor %s, wanted %s, but do not rely on it yet." % (
-                core.fmt(self.answer["safety"], 3), core.fmt(opts["safety"], 3))
+                score.shown(self.answer["safety"], opts["safety"]), core.fmt(opts["safety"], 3))
         if state == score.GOOD and not self.found.met:
             text = score.not_met(text, getattr(self.found, "notes", []) or [])
         advice = None
@@ -576,7 +577,7 @@ class ShapeJob(own.OwnJob):
             notes = [n for n in notes if "estimate on cubes" not in n]  # ("so check it": it has been checked)
         if any("thinner than the" in n for n in notes):
             thin = ""  # (the engine has said it already: three sentences about one thing read like an alarm)
-        notes += ([thin] if thin else []) + [n for n in (self.answer or {}).get("notes", []) if not (corner and doubt and n == score.at_corner(at))]
+        notes += ([thin] if thin else []) + score.not_twice((self.answer or {}).get("notes", []), text + (doubt if corner else ""))
         hollow = score.hollow(int(facts.get("hollows") or 0))
         notes += [hollow] if hollow else []
         notes, text, doubt = [self.say(n) for n in notes], self.say(text), self.say(doubt)

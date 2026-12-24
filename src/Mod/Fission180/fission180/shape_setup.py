@@ -127,6 +127,8 @@ class Setup:
         self.kept = []  # [(label, Part face, its points)] what is held or loaded
         self.regions = []  # the Preserve Regions: {"label", "shape", ...}
         self.limits = None  # Part shape of all the room there is (Generative Design): its sharp corners cut into the new skin
+        self.asked = None  # the safety factor that was asked for: the check looks closer at what could come under 1.5 times that
+        self.cube = 0.0  # mm, the cubes that the new shape is made of: the check takes nothing much smaller for a face of the form
         self.refused = []  # sentences: what a grid of cubes cannot take
         self.frame = [list(row) for row in STRAIGHT]
         self.volume = self.area = 0.0  # mm3, mm2
@@ -220,6 +222,7 @@ def setup_of(study, bodies_=None, material=None, step=None, square=True):
     if not found:
         raise SimulationError("The study has no solid body.")
     out.names = [b.Name for b in found]
+    out.cube = 2.0 * (step or 0.0)
     solids = [s for b in found for s in bodies.global_shape(b, copy=False).Solids]
     out.shape = Part.makeCompound(solids)
     out.volume, out.area = sum(s.Volume for s in solids), sum(s.Area for s in solids)

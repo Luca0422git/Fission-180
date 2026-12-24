@@ -674,6 +674,7 @@ UNSURE_WORDS = {  # shape_study_core's reasons for "not checked" -> what is said
     "SHARP": "is stressed most at a sharp inside corner of a body you drew, where no mesh settles",
     "OWN": "may be weakest at a sharp inside corner of a body you drew, where no mesh settles",
     "CUT": "may be weakest at a sharp corner that a body to avoid, or the starting shape, cuts into it",
+    "UNJUDGED": "has a corner of its skin whose stress nobody can judge",
     "DOUBT": "has a corner whose stress no mesh settles (a safety factor between %s and %s)",
 }
 

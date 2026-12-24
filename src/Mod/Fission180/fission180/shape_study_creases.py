@@ -17,58 +17,106 @@ import math
 
 import FreeCAD as App
 
+from .shape_study_core import times
+
 REACH = 0.2  # of a facet's width, away from the crease: the skin that counts with its mean
-FINE = 0.3  # of the narrower facet's width: longer elements at a crease do not see its stress
+LEAST = 0.1  # of a cube: no mean reaches less far, and a face narrower than that is no face of the form but a splinter: _over()
+MOST = 200000  # pieces of skin for one crease's mean: more, and it cannot be judged
+FINE = 0.2  # of the narrower facet's width: elements longer than the reach of the mean there do not see its stress
+BLIND = 0.3  # of that width: with longer elements the mean itself is far too low (score.SEEN)
 JOINT = 30.0  # degrees: where the new skin meets a flat face that stays in a sharper corner than this, no node has a final value either
 SMALL = 10.0  # degrees: a crease that turns no more than this does not ask how thick the part is
-WIDE = 0.5  # of the thickness there: a facet wider than this may be another shape than the round one it stands for
 FLAT = 1.0  # degrees: less is no crease
 NEAR = 1e-3  # mm: on a face
 MEANS = True  # the mean counts in the creases of the new skin (False: every node counts, and a peak there may never settle)
-# Times the mean that a crease counts with, by how many degrees it turns, straight lines between: above every flat-sided hole, notch and
-# corner that was measured against its round one (2026-12-24, parity/shape-optimization.md). Facets that are wide against the
-# thickness (from WIDE on) add WIDER for each thickness more, WIDEST at most.
-TIMES = ((30.0, 1.0), (45.0, 1.1), (60.0, 1.45), (72.0, 2.0))
-WIDER, WIDEST = 0.75, 0.25
+ALONG = 15.0  # degrees: an inside crease that turns so much, within two facets, and the crease is one of a row and not alone (alone())
+CLOSE = 1.1  # times: a place that much below the highest is watched too, whatever is asked for
 SURE = 1.1  # up to so many times the mean settles the stress; more is a careful number that nobody can confirm (OPEN)
-BOUND_JOINT = 1.5  # at least, between the skin and a flat face that stays: a real corner
+BOUND_JOINT = 1.5  # between the skin and a face that stays: a real corner, that asks for as much to spare as one a person drew (ROUGH)
 BOUND = 2.0  # where nothing was measured
 END = 2.0  # times the mean of a crease that runs into a round face: what a node there counts with at most
 OPEN = {
     "steep": "two faces of the new skin meet there in an inside corner of %.0f degrees",
     "joint": "the new skin meets a face that stays there in an inside corner of %.0f degrees",
     "long": "the faces of the new skin are wide there against the thickness of the part",
+    "round": "the new skin meets a round face there in an inside corner of %.0f degrees",
     "end": "an edge of the new skin runs into a round face there",
     "narrow": "a face of the new skin there is only %.2g mm wide",
 }
 
 
-class Crease:
-    """An inside edge between two flat faces: where, how much it turns, how wide the faces are away from it."""
+def finish(steps):
+    """What a function that works in steps returns, without a stop."""
+    while True:
+        try:
+            next(steps)
+        except StopIteration as end:
+            return end.value
 
-    def __init__(self, a, b, faces, normals, widths, turn):
+
+class Crease:
+    """An inside edge between two flat faces, or between a flat and a round one: where, how much it turns, how wide the faces are away
+    from it."""
+
+    def __init__(self, a, b, faces, normals, widths, turn, line=None):
+        import numpy as np
+
         self.a, self.b, self.faces, self.normals, self.widths, self.turn = a, b, faces, normals, widths, turn
+        self.line = np.array([a, b]) if line is None else line  # (the edge beside a round face is no straight one)
+        self.sharp = turn  # as it is; turn: over the splinters beside it, never less (Skin._over)
+        self.over = []  # [(a point, the normal)]: the faces beyond a splinter
+        self.round = False  # True: one of its faces is round (faces[1])
         self.joint = None  # True: the free skin's and one that stays, and sharp (Skin._joint)
         self.skin = None  # True: both faces are the free skin's
         self.ends = None  # Skin._ends(): once
 
+    def far(self, points):
+        """How far points are from the edge, mm."""
+        import numpy as np
+
+        best = np.full(len(points), np.inf)
+        for a, b in zip(self.line[:-1], self.line[1:]):
+            way = b - a
+            t = np.clip((points - a) @ way / max(way @ way, 1e-18), 0.0, 1.0)
+            best = np.minimum(best, np.linalg.norm(points - a - t[:, None] * way, axis=1))
+        return best
+
+    @property
+    def length(self):
+        import numpy as np
+
+        return float(np.linalg.norm(np.diff(self.line, axis=0), axis=1).sum())
+
+    def along(self, count):
+        """`count` + 1 points on the edge, evenly."""
+        import numpy as np
+
+        run = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(self.line, axis=0), axis=1))])
+        at = np.linspace(0.0, run[-1], count + 1)
+        return np.stack([np.interp(at, run, self.line[:, k]) for k in range(3)], 1)
+
 
 class Skin:
-    def __init__(self, shape, original, mesh, limits=None):
+    def __init__(self, shape, original, mesh, limits=None, cube=0.0):
         import numpy as np
         from scipy.spatial import cKDTree
 
         self.shape, self.faces = shape, shape.Faces
+        self.least = LEAST * (cube or 0.0)  # mm, the shortest reach of a mean
         self.original = [(f, f.BoundBox) for f in (original.Faces if original is not None else ())]
         self.limits = [(f, f.BoundBox) for f in (limits.Faces if limits is not None else ())]  # (of all the room there is)
         self.free, self.cuts = {}, {}  # {face number: True: of the free skin; True: a limit cut it off}
-        self._mesh(mesh)
+        self.thick, self.sizes, self.lies = {}, {}, {}
+        self.close = self.at_corner = self.lines = self.beside = None  # (made when they are asked for)
         self._creases()
+        if mesh is None:  # (the faces alone: a test needs no more)
+            return
+        self._mesh(mesh)
         self.tree = cKDTree(self.points[self.tri[:, :3]].mean(1))
         self.long = np.linalg.norm(self.points[self.tri[:, 0]] - self.points[self.tri[:, 1]], axis=1)
-        self.thick, self.sizes, self.lies = {}, {}, {}
-        self.close = self.at_corner = None  # (made when they are asked for)
         self.bent = [(n, face.BoundBox) for n, face in enumerate(self.faces) if self.normals[n] is None]
+
+        self.unjudged = []  # highest(): places that nobody can judge
 
     # -- once ---------------------------------------------------------------
 
@@ -93,16 +141,16 @@ class Skin:
 
         seen, flat, into, self.round = {}, {}, {}, []  # (round: edges beside a face that is not flat: never the skin's)
         for n, face in enumerate(self.faces):
-            if face.Surface.TypeId != "Part::GeomPlane":
+            if face.Surface.TypeId != "Part::GeomPlane" and (len(face.Vertexes) < 3 or face.findPlane(1e-5) is None):  # (a flat loft is no plane by its name)
                 normal = None
             else:
                 u, v = face.Surface.parameter(face.CenterOfMass)
                 normal = np.array(tuple(face.normalAt(u, v)))
             flat[n] = normal
             for edge in face.Edges:
-                if edge.Degenerated or len(edge.Vertexes) < 2:
+                if edge.Degenerated:
                     continue
-                if normal is not None:  # (a face lies to the left of its edges, seen from outside)
+                if normal is not None and len(edge.Vertexes) > 1:  # (a face lies to the left of its edges, seen from outside)
                     first, last = (edge.valueAt(q) for q in (edge.FirstParameter, edge.LastParameter))
                     along = np.array(tuple(last - first if edge.Orientation == "Forward" else first - last))
                     into.setdefault(n, []).append((edge, np.cross(normal, along)))
@@ -118,11 +166,17 @@ class Skin:
         self.flat_faces = [n for n in flat if flat[n] is not None]
         self.planes = np.array([[*flat[n], float(flat[n] @ self._corners(n)[0])] for n in self.flat_faces]).reshape(-1, 4)
         self.boxes = np.array([[*self._corners(n).min(0), *self._corners(n).max(0)] for n in self.flat_faces]).reshape(-1, 6)
-        self.creases = []
+        self.creases, self.beyond = [], {}  # (beyond: {flat face: [(an edge's ends, the face on its other side)]})
+        for kin in seen.values():
+            for edge, at in kin:
+                if len(at) == 2 and len(edge.Vertexes) > 1:
+                    ends = [np.array(tuple(v.Point)) for v in (edge.Vertexes[0], edge.Vertexes[-1])]
+                    for one, other in (at, at[::-1]):
+                        self.beyond.setdefault(one, []).append((*ends, other))
         for kin in seen.values():
             for edge, at in kin:
                 if len(at) != 2 or flat[at[0]] is None or flat[at[1]] is None:
-                    if len(at) == 2:
+                    if len(at) == 2 and at[0] != at[1]:  # (a round face meets itself where it closes)
                         line = np.array([tuple(p) for p in edge.discretize(9)], float)
                         self.round.append({"edge": edge, "faces": at, "line": line, "box": (line.min(0), line.max(0)), "corner": None})
                     continue
@@ -139,10 +193,106 @@ class Skin:
                     widths.append(float(np.linalg.norm(away - np.outer(away @ along, along), axis=1).max()))
                 if next(way for e, way in into[at[0]] if e.isSame(edge)) @ n2 <= 0.0:
                     continue  # (an outside edge)
-                self.creases.append(Crease(a, b, tuple(at), (n1, n2), tuple(widths), turn))
+                self.creases.append(self._over(Crease(a, b, tuple(at), (n1, n2), tuple(widths), turn)))
         self.start = np.array([c.a for c in self.creases]).reshape(-1, 3)
         self.way = np.array([c.b - c.a for c in self.creases]).reshape(-1, 3)
         self.widest = np.array([max(c.widths) for c in self.creases])
+        self.rounds = None  # _beside_round(): once
+
+    def _over(self, crease):
+        """The crease with the splinters beside it taken for what they are. A facet narrower than the shortest reach stands for nothing
+        in the form: the two creases beside it are one, that turns as much as both and has the faces beyond for its own."""
+        import numpy as np
+
+        if self.least <= 0.0:
+            return crease
+        ends, widths = [], []
+        for n, width in zip(crease.faces, crease.widths):
+            end = n
+            if self.normals[n] is not None and width < self.least:
+                for at in crease.along(4)[1:4]:
+                    found = self._across(n, at, crease)
+                    if found != n and (end == n or self._turn(found, crease, n) > self._turn(end, crease, n)):
+                        end = found
+            ends.append(end)
+            widths.append(self._reaches(end, crease) if end != n else width)
+        for n, end in zip(crease.faces, ends):
+            if end != n:
+                crease.over.append((self._corners(end)[0], self.normals[end]))
+        if ends != list(crease.faces) and all(self.normals[n] is not None for n in ends):
+            crease.turn = max(crease.turn, math.degrees(math.acos(max(-1.0, min(1.0, float(self.normals[ends[0]] @ self.normals[ends[1]]))))))
+        elif crease.round and ends[0] != crease.faces[0]:
+            crease.turn = max(crease.turn, math.degrees(math.acos(max(-1.0, min(1.0, float(self.normals[ends[0]] @ crease.normals[1]))))))
+        crease.widths = tuple(max(w, self.least / REACH) for w in widths)
+        return crease
+
+    def _turn(self, end, crease, n):
+        """How far the skin has turned from the other face of a crease to `end`, on the side of its face `n`: 1 - the cosine."""
+        other = crease.normals[1] if n == crease.faces[0] else crease.normals[0]
+        return 1.0 - float(self.normals[end] @ other)
+
+    def _reaches(self, n, crease):
+        """How wide a flat face is away from a crease that it does not touch."""
+        far = crease.far(self._corners(n))
+        return float(far.max() - far.min())
+
+    def _across(self, n, at, crease):
+        """The flat face as far from a point of a crease as the shortest reach, straight across the splinter `n` and those after it."""
+        import numpy as np
+
+        way = np.cross(self.normals[n], crease.b - crease.a)
+        way /= max(np.linalg.norm(way), 1e-12)
+        if (self._corners(n).mean(0) - at) @ way < 0.0:
+            way = -way
+        gone, came = 0.0, None
+        for _k in range(12):
+            best = None
+            for a, b, other in self.beyond.get(n, ()):
+                if other == came or other in crease.faces and gone == 0.0:
+                    continue
+                side = np.cross(self.normals[n], b - a)  # (where the way crosses the edge)
+                fall = way @ side
+                if abs(fall) < 1e-9 * max(np.linalg.norm(side), 1e-12):
+                    continue
+                t = ((a - at) @ side) / fall
+                on = (at + way * t - a) @ (b - a) / max((b - a) @ (b - a), 1e-18)
+                if t > -1e-6 and -1e-6 <= on <= 1.0 + 1e-6 and (best is None or t < best[0]):
+                    best = (t, other)
+            if best is None or gone + best[0] >= self.least or self.normals[best[1]] is None:
+                return n
+            gone, at, came, n = gone + best[0], at + way * best[0], n, best[1]
+            way = way - (way @ self.normals[n]) * self.normals[n]
+            if np.linalg.norm(way) < 1e-6:
+                return n
+            way /= np.linalg.norm(way)
+        return n
+
+    def _beside_round(self):
+        """The inside corners between a flat face and a round one, where not both are what a person drew: a real corner, or a facet that
+        meets a hole. Nobody knows the stress at a point of it either: a mean, as in the other creases."""
+        import numpy as np
+
+        if self.rounds is None:
+            self.rounds = []
+            for row in self.round:
+                flat = [n for n in row["faces"] if self.normals[n] is not None]
+                if row["corner"] is None:
+                    row["corner"] = self._inside_corner(row["edge"], row["faces"])
+                if len(flat) != 1 or row["corner"] < FLAT or all(self._drawn(n) for n in row["faces"]):
+                    continue
+                edge, n = row["edge"], flat[0]
+                other = next(q for q in row["faces"] if q != n)
+                line = np.array([tuple(p) for p in edge.discretize(int(min(max(9, 9 * edge.Length / max(self._size(other), 1e-6)), 60)))], float)
+                away = self._corners(n)
+                width = min(float(Crease(line[0], line[-1], (), (), (), 0.0, line).far(away).max()), self._size(other))
+                middle = edge.valueAt(0.5 * (edge.FirstParameter + edge.LastParameter))
+                normal = np.array(tuple(self.faces[other].normalAt(*self.faces[other].Surface.parameter(middle))))
+                crease = Crease(line[0], line[-1], (n, other), (self.normals[n], normal), (width, width), row["corner"], line)
+                crease.round, crease.joint, crease.skin = True, False, False
+                self._over(crease)
+                crease.widths = (crease.widths[0],) * 2  # (as far on the face that stays: as in a corner with a flat one)
+                self.rounds.append(crease)
+        return self.rounds
 
     def _free(self, n):
         """True when a face is the skin's own: flat, and not on a face of the original or of a kept body."""
@@ -158,6 +308,19 @@ class Skin:
         middle = face.CenterOfMass
         spots = [middle] + [middle + (v.Point - middle) * 0.6 for v in face.Vertexes[:3]]
         return any(all(self._in(box, p) and other.distToShape(Part.Vertex(p))[0] < NEAR for p in spots) for other, box in others)
+
+    def _drawn(self, n):
+        """True when a face lies on one that a person drew: of the original, a kept body or a limit."""
+        import Part
+
+        if self.normals[n] is not None:
+            return not self._free(n) or self._cut(n)
+        if n not in self.cuts:
+            face = self.faces[n]
+            points = face.tessellate(max(0.05 * face.BoundBox.DiagonalLength, 0.01))[0]
+            spots = [e.valueAt(0.5 * (e.FirstParameter + e.LastParameter)) for e in face.Edges if not e.Degenerated] + [points[k * len(points) // 4] for k in (1, 2, 3)]
+            self.cuts[n] = any(all(self._in(box, p) and other.distToShape(Part.Vertex(p))[0] < NEAR for p in spots) for other, box in self.original + self.limits)
+        return self.cuts[n]
 
     def _cut(self, n):
         """True when a flat face of the skin is where a body to be kept free, or the edge of the space, cut it off."""
@@ -184,13 +347,17 @@ class Skin:
         """Which points lie in the skin that a crease's mean stands for."""
         import numpy as np
 
-        way = crease.b - crease.a
-        t = np.clip((points - crease.a) @ way / max(way @ way, 1e-18), 0.0, 1.0)
-        far = np.linalg.norm(points - crease.a - t[:, None] * way, axis=1)
+        far = crease.far(points)
         out = far <= REACH * min(crease.widths)
-        for normal, width in zip(crease.normals, crease.widths):
-            out |= (far <= REACH * width) & (np.abs((points - crease.a) @ normal) < NEAR)
+        for at, normal, width in self._planes(crease):
+            out |= (far <= REACH * width) & (np.abs((points - at) @ normal) < NEAR)
         return out
+
+    @staticmethod
+    def _planes(crease):
+        """[(a point, the normal, how wide)] the flat faces that a crease's mean is taken from."""
+        flat = [(crease.a, normal, width) for normal, width in list(zip(crease.normals, crease.widths))[:1 if crease.round else 2]]
+        return flat + [(at, normal, max(crease.widths)) for at, normal in crease.over]
 
     def _joint(self, crease):
         """True for an inside corner between the new skin and a flat face that stays (JOINT). It is a real one, and its stress has no final
@@ -208,7 +375,7 @@ class Skin:
         return crease.skin
 
     def _real(self, p, reach):
-        """True when a point is within `reach` of an inside corner with a round face: a real one."""
+        """The inside corner with a round face that a person drew within `reach` of a point (a row of self.round), or None: a real one."""
         import numpy as np
 
         for row in self.round:
@@ -217,13 +384,13 @@ class Skin:
                 continue
             a, way = row["line"][:-1], np.diff(row["line"], axis=0)
             t = np.clip(((p - a) * way).sum(1) / np.maximum((way * way).sum(1), 1e-18), 0.0, 1.0)
-            if np.linalg.norm(p - a - t[:, None] * way, axis=1).min() > reach:
+            if np.linalg.norm(p - a - t[:, None] * way, axis=1).min() > reach or not all(self._drawn(n) for n in row["faces"]):
                 continue
             if row["corner"] is None:
                 row["corner"] = self._inside_corner(row["edge"], row["faces"])
             if row["corner"]:
-                return True
-        return False
+                return row
+        return None
 
     def _inside_corner(self, edge, faces):
         """How many degrees an inside corner beside a round face turns; 0 for an outside edge and a smooth one."""
@@ -266,17 +433,21 @@ class Skin:
         return best
 
     def mean(self, crease, stress):
-        """(the highest mean along a crease, where, how long the elements are there)."""
+        """(the highest mean along a crease, where, how long the elements are there); a mean of None: it takes too many pieces, nobody
+        can judge it."""
         import numpy as np
 
         r = [REACH * w for w in crease.widths]
-        length = np.linalg.norm(crease.b - crease.a)
+        length = crease.length
         steps = int(min(max(math.ceil(2.0 * length / min(r)), 2), 60))
-        centres = crease.a + np.linspace(0.0, 1.0, steps + 1)[:, None] * (crease.b - crease.a)
+        centres = crease.along(steps)
         near = set()
         for part in self.tree.query_ball_point(centres, max(r) + 1.5 * float(self.long[self.tree.query(centres)[1]].max())):
             near.update(part)
-        spots, area, value, side = self._pieces(self.tri[sorted(near)], crease, stress, 0.15 * min(r), max(r))
+        found = self._pieces(self.tri[sorted(near)], crease, stress, 0.15 * min(r), max(r))
+        if found is None:
+            return None, None, 0.0
+        spots, area, value, side = found
         best, at = -math.inf, None
         ends = [(end, small) for end, small in ((end, REACH * self._size(n)) for end, n in self._ends(crease)) if small < max(r)]
 
@@ -286,12 +457,19 @@ class Skin:
 
         def look(centres, spots, area, value, side):
             nonlocal best, at
-            for centre in centres:
-                inside = np.linalg.norm(spots - centre, axis=1) <= np.minimum(side, allowed(centre))
-                if inside.any():
-                    now = float((value[inside] * area[inside]).sum() / area[inside].sum())
-                    if now > best:
-                        best, at = now, centre
+            if not len(centres) or not len(spots):
+                return
+            points, heavy = spots - crease.a, value * area
+            square = (points * points).sum(1)
+            for some in np.array_split(np.array(centres), math.ceil(len(centres) / 16.0)):
+                c = some - crease.a  # (all at once: each centre by itself took most of a minute for a body)
+                reach = np.minimum(side, np.array([allowed(centre) for centre in some])[:, None])
+                inside = (square - 2.0 * (c @ points.T) + (c * c).sum(1)[:, None] <= reach * reach).astype(float)
+                total = inside @ area
+                now = np.where(total > 0.0, (inside @ heavy) / np.maximum(total, 1e-300), -math.inf)
+                k = int(np.argmax(now))
+                if now[k] > best:
+                    best, at = float(now[k]), some[k]
 
         look([c for c in centres if allowed(c) >= min(r)], spots, area, value, side)
         for end, small in ends:
@@ -302,49 +480,53 @@ class Skin:
             near = set()
             for part in self.tree.query_ball_point(some, wide + 1.5 * float(self.long[self.tree.query(some)[1]].max())):
                 near.update(part)
-            look(some, *self._pieces(self.tri[sorted(near)], crease, stress, max(0.15 * small, 0.02 * wide), max(r)))
+            found = self._pieces(self.tri[sorted(near)], crease, stress, max(0.15 * small, 0.02 * wide), max(r))
+            if found is None:
+                return None, None, 0.0
+            look(some, *found)
         return best, at, float(self.long[self.tree.query(at)[1]]) if at is not None else 0.0
 
     def _pieces(self, tri, crease, stress, size, reach):
         """The skin within `reach` of a crease in small pieces: (middles, areas, stresses, how far from the crease's point a piece may lie
-        to count: 0 on the original)."""
+        to count: 0 on the original), or None when they would be too many. A piece may be the bigger the further it lies from the crease."""
         import numpy as np
 
-        way = crease.b - crease.a
-
-        def far(points):
-            t = np.clip((points - crease.a) @ way / max(way @ way, 1e-18), 0.0, 1.0)
-            return np.linalg.norm(points - crease.a - t[:, None] * way, axis=1)
-
+        far = crease.far
         p, v = self.points[tri], stress[tri]
+        bent = self._on_round(tri[:, :3], crease.faces[1]) if crease.round else np.zeros(len(tri), bool)
         if self.linear:
             p, v = p[:, :3], v[:, :3]
         else:
             four = [(0, 3, 5), (3, 1, 4), (5, 4, 2), (3, 4, 5)]
-            p, v = np.concatenate([p[:, q] for q in four]), np.concatenate([v[:, q] for q in four])
-        done = []
+            p, v, bent = np.concatenate([p[:, q] for q in four]), np.concatenate([v[:, q] for q in four]), np.tile(bent, 4)
+        done, count = [], 0
         for _n in range(12):
             side = np.linalg.norm(p - np.roll(p, 1, axis=1), axis=2).max(1)
-            close = far(p.mean(1)) <= reach + side
-            p, v, side = p[close], v[close], side[close]
-            big = side > size
-            done.append((p[~big], v[~big]))
-            p, v = p[big], v[big]
+            off = far(p.mean(1))
+            close = off <= reach + side
+            p, v, side, off, bent = p[close], v[close], side[close], off[close], bent[close]
+            big = side > np.maximum(size, 0.15 * (off - side))
+            done.append((p[~big], v[~big], bent[~big]))
+            count += int((~big).sum())
+            p, v, bent = p[big], v[big], np.tile(bent[big], 4)
             if not len(p):
                 break
+            if count + 4 * len(p) > MOST:
+                return None
             mp, mv = 0.5 * (p + np.roll(p, -1, axis=1)), 0.5 * (v + np.roll(v, -1, axis=1))
             p = np.concatenate([np.stack([p[:, 0], mp[:, 0], mp[:, 2]], 1), np.stack([mp[:, 0], p[:, 1], mp[:, 1]], 1),
                                 np.stack([mp[:, 2], mp[:, 1], p[:, 2]], 1), mp])
             v = np.concatenate([np.stack([v[:, 0], mv[:, 0], mv[:, 2]], 1), np.stack([mv[:, 0], v[:, 1], mv[:, 1]], 1),
                                 np.stack([mv[:, 2], mv[:, 1], v[:, 2]], 1), mv])
-        p, v = np.concatenate([q for q, _w in done]), np.concatenate([w for _q, w in done])
+        p, v, bent = (np.concatenate([row[k] for row in done]) for k in range(3))
         cross = np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0])
         area = np.linalg.norm(cross, axis=1)
         middle, normal_ = p.mean(1), cross / np.maximum(area, 1e-18)[:, None]
         side, left = np.full(len(p), REACH * min(crease.widths)), np.ones(len(p), bool)
-        for normal, width in zip(crease.normals, crease.widths):
-            on = np.abs((p - crease.a) @ normal).max(1) < NEAR
+        for at, normal, width in self._planes(crease):
+            on = np.abs((p - at) @ normal).max(1) < NEAR
             side[on], left[on] = REACH * width, False
+        left &= ~bent  # (the round face of the corner counts as far as the flat one)
         # (what lies on the original or on a kept body is no skin: one look for each plane)
         if left.any():
             keys = np.round(np.column_stack([normal_[left], (middle[left] * normal_[left]).sum(1)]), 2)
@@ -352,6 +534,17 @@ class Skin:
             skin = np.array([self._skin_at(q) for q in middle[left][first]])
             side[np.flatnonzero(left)[~skin[which.reshape(-1)]]] = 0.0
         return middle, area, v.mean(1), side
+
+    def _on_round(self, tri, n):
+        """Which triangles lie on a round face: all three corners do."""
+        import numpy as np
+
+        surface, nodes = self.faces[n].Surface, np.unique(tri)
+        on = np.zeros(len(self.points), bool)
+        for node in nodes.tolist():
+            p = App.Vector(*self.points[node])
+            on[node] = surface.value(*surface.parameter(p)).distanceToPoint(p) < NEAR
+        return on[tri].all(1)
 
     def _skin_at(self, point):
         """True when a point of the surface is on the free skin."""
@@ -404,45 +597,82 @@ class Skin:
             self.corners[n] = np.array([tuple(v.Point) for v in self.faces[n].Vertexes], float)
         return self.corners[n]
 
-    def highest(self, stress, used, within=1.0):
+    def highest(self, stress, used, within=1.0, floor=0.0):
+        """What highest_steps() returns, at once."""
+        return finish(self.highest_steps(stress, used, within, floor))
+
+    def highest_steps(self, stress, used, within=1.0, floor=0.0):
         """[{"stress", "low", "at", "node" (a row of self.ids, or None), "peak", "edge", "crease", "open"}] the places that count, highest
-        first, those within `within` times of the highest. stress: MPa for each node; used: which count.
+        first, those within `within` times of the highest; with a floor (MPa) only those above it or within CLOSE of the highest. stress: MPa
+        for each node; used: which count.
 
         Each crease between two faces of the skin, and each sharp corner between the skin and a flat face that stays, counts with the mean
         of the skin round it, times a bound (_open()) while nobody has shown that its mean is right ("open": why, or ""). low: the same
         number, but at a crease that is open its mean. A node that lies in the skin of a crease does not count besides, unless it lies on
-        another face than the skin's: _besides()."""
+        another face than the skin's: _besides().
+
+        What cannot be judged at all is not in the list but in self.unjudged: [place].
+
+        In steps of a tenth of a second at most: with thousands of creases all of it takes long, and the window has to stay alive."""
         import numpy as np
 
         values = np.where(used, stress, -math.inf)
         only = np.where(used, stress, 0.0)
-        found, top, means = [], -math.inf, {}
-        mine = [c for c in self.creases if self._is_skin(c) or self._joint(c)] if MEANS else []
+        found, top, means, self.unjudged = [], -math.inf, {}, []
+
+        def least():
+            return top / within if within <= CLOSE else min(max(top / within, floor), top / CLOSE)
+
+        mine = [c for c in self.creases if self._is_skin(c) or self._joint(c)] + self._beside_round() if MEANS else []
         # (every crease, not only those with a high node: its bound can make it the one that counts)
         peaks = [self._peak(c, values) for c in mine]
         most = [peak * self._most(c) for peak, c in zip(peaks, mine)]
         for k in sorted(range(len(mine)), key=lambda k: -most[k]):
             c = mine[k]
-            if most[k] <= 0.0 or most[k] < top / within:
+            if most[k] <= 0.0 or most[k] < least():
                 break
+            why, bound = self._open(c)
+            if peaks[k] * bound < least():
+                continue  # (its own factor is lower than the highest there is)
             mean, at, edge = self.mean(c, only)
+            yield
+            if mean is None:  # (too many pieces: nobody knows, and the verdict says so)
+                self.unjudged.append([round(float(x), 4) for x in 0.5 * (c.a + c.b)])
+                continue
             if at is None:
                 continue
-            (why, bound), means[id(c)] = self._open(c), mean
+            means[id(c)] = mean
             found.append({"stress": mean * bound, "low": mean if why else mean * bound, "at": [round(float(x), 4) for x in at], "node": None,
                           "peak": peaks[k], "edge": edge, "crease": c, "open": why})
             top = max(top, found[-1]["low"])
         done, ended = np.zeros(len(values), bool), set()
         for n in np.argsort(-values):
-            if values[n] == -math.inf or values[n] < top / within or (within == 1.0 and values[n] <= top):
+            # (points far below the highest decide nothing on any mesh; only a crease with too long elements does)
+            if values[n] == -math.inf or values[n] < max(least(), top / CLOSE if within > CLOSE else 0.0) or (within == 1.0 and values[n] <= top):
                 break
             if done[n]:
                 continue
+            yield
             p, value = self.points[n], float(values[n])
             here = self._at(p) if MEANS else []
             if any(not any(self._free(n) for n in c.faces) for c in here):
                 here = []  # (a corner of the part itself)
             here = [c for c in here if self._is_skin(c) or self._joint(c)]
+            bent = [c for c in self._beside_round() if self._zone(c, p[None])[0]] if MEANS else []
+            if bent and not self._real(p, NEAR) and not [n for n in self._on(p) if not self._free(n) and not any(n in c.faces for c in bent)]:
+                if not self._outside(p):
+                    continue  # (the mean of the corner beside the round face stands for it)
+                here = []
+                c = bent[0]
+                if id(c) in ended:
+                    continue
+                ended.add(id(c))
+                mean = (means[id(c)] if id(c) in means else self.mean(c, only)[0]) or 0.0
+                mean = value if mean <= 0.0 else mean
+                found.append({"stress": min(value, END * mean), "low": min(value, mean), "at": [round(float(x), 4) for x in p], "node": None,
+                              "peak": value, "edge": float(self.long[self.tree.query(p)[1]]), "crease": c, "open": OPEN["end"]})
+                top = max(top, found[-1]["low"])
+                continue
             if here and not self._real(p, REACH * min(min(c.widths) for c in here)):
                 says = self._besides(p, here)
                 if says is None:
@@ -452,23 +682,38 @@ class Skin:
                     if (id(c), face) in ended:
                         continue
                     ended.add((id(c), face))
-                    mean = means[id(c)] if id(c) in means else self.mean(c, only)[0]
+                    mean = (means[id(c)] if id(c) in means else self.mean(c, only)[0]) or 0.0
                     mean = value if mean <= 0.0 else mean
                     found.append({"stress": min(value, END * mean), "low": min(value, mean), "at": [round(float(x), 4) for x in p], "node": None,
                                   "peak": value, "edge": float(self.long[self.tree.query(p)[1]]), "crease": c, "open": OPEN["end"]})
                     top = max(top, found[-1]["low"])
                     continue
-            found.append({"stress": value, "low": value, "at": [round(float(x), 4) for x in p], "node": int(n), "peak": value, "edge": None, "crease": None, "open": ""})
+            row = {"stress": value, "low": value, "at": [round(float(x), 4) for x in p], "node": int(n), "peak": value, "edge": None, "crease": None, "open": ""}
+            found.append(row)
             top = max(top, value)
             done[n] = True
             if within > 1.0:  # (its neighbours say the same)
                 done[np.linalg.norm(self.points - p, axis=1) < 2.0 * float(self.long[self.tree.query(p)[1]])] = True
         return sorted((f for f in found if f["stress"] >= top / within), key=lambda f: -f["stress"])
 
+    def _outside(self, p):
+        """True when a point lies on an outside edge beside a round face: where a hole comes out of the skin, say."""
+        import numpy as np
+
+        for row in self.round:
+            low, high = row["box"]
+            if row["corner"] == 0.0 and (p >= low - NEAR).all() and (p <= high + NEAR).all():
+                a, way = row["line"][:-1], np.diff(row["line"], axis=0)
+                t = np.clip(((p - a) * way).sum(1) / np.maximum((way * way).sum(1), 1e-18), 0.0, 1.0)
+                if np.linalg.norm(p - a - t[:, None] * way, axis=1).min() < 0.02 * np.linalg.norm(way, axis=1).max() + NEAR:
+                    return True
+        return False
+
     def _most(self, crease):
         """How many times its mean a crease can count with at most (_open() without a look at the thickness)."""
-        least = BOUND if self._joint(crease) and crease.turn > 90.0 or FINE * min(crease.widths) < 0.05 else BOUND_JOINT if self._joint(crease) else 1.0
-        return max(times(crease.turn, math.inf), least)
+        if self._joint(crease):
+            return BOUND_JOINT
+        return max(times(crease.turn, math.inf), BOUND if 0.3 * min(crease.widths) < 0.05 else 1.0)
 
     def _peak(self, crease, values):
         """The highest node in the skin a crease's mean is taken from, or a little beyond: no mean of it is higher."""
@@ -478,9 +723,9 @@ class Skin:
             from scipy.spatial import cKDTree
 
             self.close = cKDTree(self.points)
-        reach, length = REACH * max(crease.widths), np.linalg.norm(crease.b - crease.a)
+        reach, length = REACH * max(crease.widths), crease.length
         steps = min(max(int(math.ceil(length / reach)), 1), 200)
-        centres = crease.a + np.linspace(0.0, 1.0, steps + 1)[:, None] * (crease.b - crease.a)
+        centres = crease.along(steps)
         beyond = math.hypot(reach, 0.5 * length / steps) + 1.5 * float(self.long[self.tree.query(centres)[1]].max())
         near = set()
         for part in self.close.query_ball_point(centres, beyond):
@@ -541,22 +786,33 @@ class Skin:
         return self.lies[key]
 
     def own(self, stress, used):
-        """[{"stress", "at", "edge"}]: the highest node on each sharp inside corner of the part itself (JOINT), and on those between the skin
-        and a round face that stays. Every finer mesh finds more there."""
+        """[{"stress", "at", "edge"}]: the highest node on each sharp inside corner that a person drew (JOINT), of the part itself or of a
+        body to keep. Every finer mesh finds more there."""
+        return self._highest_on(self._own_lines(), stress, used)
+
+    def beside_own(self, p, near):
+        """True when a point lies within `near` mm of a corner of own()."""
         import numpy as np
 
-        lines = [(c.a, c.b, NEAR) for c in self.creases if c.turn > JOINT and not any(self._free(n) for n in c.faces)]
-        for row in self.round:
-            if row["corner"] is None:
-                row["corner"] = self._inside_corner(row["edge"], row["faces"])
-            if row["corner"] > JOINT:  # (drawn with straight pieces: a node on it lies a little beside them)
-                lines += [(a, b, 0.05 * float(np.linalg.norm(b - a))) for a, b in zip(row["line"][:-1], row["line"][1:])]
-        return self._highest_on(lines, stress, used)
+        return any(np.linalg.norm(p - a - min(max((p - a) @ (b - a) / max((b - a) @ (b - a), 1e-18), 0.0), 1.0) * (b - a)) <= near for a, b, _beside in self._own_lines())
+
+    def _own_lines(self):
+        """[(from, to, how far beside it a node of it may lie, mm)]"""
+        import numpy as np
+
+        if self.lines is None:
+            self.lines = [(c.a, c.b, NEAR) for c in self.creases if c.sharp > JOINT and not any(self._free(n) for n in c.faces)]
+            for row in self.round:
+                if row["corner"] is None:
+                    row["corner"] = self._inside_corner(row["edge"], row["faces"])
+                if row["corner"] > JOINT and all(self._drawn(n) for n in row["faces"]):  # (drawn with straight pieces: a node lies a little beside them)
+                    self.lines += [(a, b, 0.05 * float(np.linalg.norm(b - a))) for a, b in zip(row["line"][:-1], row["line"][1:])]
+        return self.lines
 
     def cut(self, stress, used):
         """[{"stress", "at", "edge"}]: the same for the inside corners that a body to be kept free, or the edge of the space, cut into
         the skin (JOINT): as sharp as those of the part itself, and no facet of something round. All of them, whatever the elements."""
-        return self._highest_on([(c.a, c.b, NEAR) for c in self.creases if c.turn > JOINT and all(self._cut(n) for n in c.faces)], stress, used)
+        return self._highest_on([(c.a, c.b, NEAR) for c in self.creases if c.sharp > JOINT and all(self._cut(n) for n in c.faces)], stress, used)
 
     def _highest_on(self, lines, stress, used):
         """[{"stress": the highest node's on it, "at", "edge"}] for each of the lines [(from, to, mm beside it)] that has one."""
@@ -574,9 +830,9 @@ class Skin:
                             "edge": float(self.long[self.tree.query(self.points[top])[1]])})
         return out
 
-    def spots(self, found):
-        """[(place, how long the elements are there)] for a finer mesh around a row of highest(): all along a crease, and no longer than its
-        mean needs."""
+    def spots(self, found, part=FINE):
+        """[(place, how long the elements are there)] for a finer mesh around a row of highest(): all along a crease, and no longer than
+        `part` of its narrower face, as its mean needs."""
         import numpy as np
 
         crease = found["crease"]
@@ -584,12 +840,13 @@ class Skin:
             edge = found["edge"] or float(self.long[self.tree.query(found["at"])[1]])
             return [(found["at"], edge)]
         narrow = min(crease.widths)
-        steps = int(min(max(math.ceil(np.linalg.norm(crease.b - crease.a) / narrow), 1), 8))
-        edge = min(found["edge"], FINE / 0.4 * 0.9 * narrow)  # (a finer mesh asks for 0.4 of it: shape_study_check.FINER_TO)
-        return [([round(float(x), 4) for x in crease.a + (crease.b - crease.a) * n / steps], edge) for n in range(steps + 1)]
+        steps = int(min(max(math.ceil(crease.length / narrow), 1), 8))
+        edge = min(found["edge"], part / 0.4 * 0.9 * narrow)  # (a finer mesh asks for 0.4 of it: shape_study_check.FINER_TO)
+        return [([round(float(x), 4) for x in at], edge) for at in crease.along(steps)]
 
-    def rough(self, found):
-        """True when the elements at a row of highest() are too long for the crease it is at, or that is right beside it."""
+    def rough(self, found, part=FINE):
+        """True when the elements at a row of highest() are too long for the crease it is at, or that is right beside it: longer than `part`
+        of its narrower face."""
         import numpy as np
 
         crease, edge = found["crease"], self.spots(found)[0][1] if found["crease"] is None else found["edge"]
@@ -597,7 +854,7 @@ class Skin:
             far = self._far(np.array(found["at"]))
             near = [self.creases[k] for k in np.flatnonzero(far <= edge) if self._is_skin(self.creases[k])]
             crease = min(near, key=lambda c: min(c.widths), default=None)
-        return crease is not None and edge > FINE * min(crease.widths)
+        return crease is not None and edge > part * min(crease.widths)
 
     def _wide(self, crease):
         """How wide the wider facet at a crease is against the thickness of the part there."""
@@ -608,24 +865,38 @@ class Skin:
             self.thick[key] = self.thickness(crease)
         return max(crease.widths) / self.thick[key]
 
+    def alone(self, crease):
+        """True when the skin on both sides of a crease goes on for a facet's width beyond its two facets without another inside crease of
+        ALONG degrees. (One of a row stands for something rounder, which may work hardest between two of them.) In doubt it is one of a row."""
+        import numpy as np
+
+        if self.beside is None:
+            some = [c for c in self.creases if c.turn >= ALONG]
+            self.beside = (some, np.array([c.a + (c.b - c.a) * k / 8.0 for c in some for k in range(9)]).reshape(-1, 9, 3))
+        some, points = self.beside
+        way = crease.b - crease.a
+        t = np.clip((points - crease.a) @ way / max(way @ way, 1e-18), 0.0, 1.0)
+        near = (np.linalg.norm(points - crease.a - t[..., None] * way, axis=2) <= 2.0 * max(crease.widths) + NEAR).any(1)
+        for k in np.flatnonzero(near):
+            off = points[k] - crease.a
+            aside = np.linalg.norm(off - np.outer(off @ way, way) / max(way @ way, 1e-18), axis=1).max()
+            if some[k] is not crease and aside > 0.3 * min(crease.widths):  # (else it is how this corner goes on)
+                return False
+        return True
+
     def _open(self, crease):
         """(why the mean of a crease does not settle its stress, or "", how many times the mean it counts)."""
         inside = 180.0 - crease.turn
         if self._joint(crease):
-            return OPEN["joint"] % inside, max(times(crease.turn), BOUND_JOINT if crease.turn <= 90.0 else BOUND)
+            return OPEN["joint"] % inside, BOUND_JOINT
+        if crease.round:
+            bound = times(crease.turn)
+            return "" if bound <= SURE else OPEN["round"] % inside, bound
         narrow = min(crease.widths)
-        if FINE * narrow < 0.05:
+        if 0.3 * narrow < 0.05:
             return OPEN["narrow"] % narrow, max(times(crease.turn), BOUND)
-        turned, both = times(crease.turn), times(crease.turn, self._wide(crease))
+        alone = self.alone(crease)
+        turned, both = times(crease.turn, 0.0, alone), times(crease.turn, self._wide(crease), alone)
         if both <= SURE:
             return "", both
         return OPEN["steep"] % inside if turned - 1.0 >= both - turned else OPEN["long"], both
-
-
-def times(turn, wide=0.0):
-    """TIMES: how many times its mean a crease counts with that turns `turn` degrees, its wider facet `wide` times the thickness."""
-    at = TIMES[0][1]
-    for (low, one), (high, two) in zip(TIMES, TIMES[1:]):
-        if turn > low:
-            at = one + (two - one) * min((turn - low) / (high - low), 1.0)
-    return at + min(max(wide - WIDE, 0.0) * WIDER, WIDEST)

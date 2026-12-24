@@ -52,11 +52,27 @@ class Criteria(unittest.TestCase):
 
 
 class Verdict(unittest.TestCase):
+    def test_what_nobody_can_judge_is_never_green(self):
+        fine = {"safety": 9.0, "surely": 9.0, "movement": 0.1, "cases": [], "notes": []}
+        self.assertEqual(score.verdict(fine, 2.0)[0], score.GOOD)
+        state, text = score.verdict(score.together([fine, dict(fine, unjudged=[1.0, 2.0, 3.0])], 2.0), 2.0)
+        self.assertEqual(state, score.UNKNOWN)
+        self.assertIn("at 1, 2, 3 mm", text)
+        self.assertEqual(score.verdict(dict(fine, surely=1.5, safety=1.5, unjudged=[1.0, 2.0, 3.0]), 2.0)[0], score.WEAK)
+
+    def test_a_miss_never_reads_like_a_pass(self):
+        for value, wanted, text in ((1.996, 2.0, "1.99"), (1.0996, 1.1, "1.09"), (1.9999999, 2.0, "2"), (2.004, 2.0, "2"), (2.355, 2.0, "2.35"), (0.9996, 1.0, "0.999"),
+                                    (1.735, 2.0, "1.73"), (15.0, 2.0, "15"), (1.7, 2.0, "1.7"), (1.996, None, "2")):
+            self.assertEqual(score.shown(value, wanted), text, (value, wanted))
+        found = {"safety": 1.996, "surely": 2.318, "movement": 0.1, "open": "why"}
+        self.assertIn("somewhere between 1.99 and 2.32, wanted 2", score.verdict(found, 2.0)[1])
+        self.assertIn("1.99", score.together([dict(found), dict(found, safety=2.04)], 2.0)["notes"][0])
+
     def test_states(self):
         self.assertEqual(score.verdict({"safety": 2.5, "movement": 1}, 2)[0], "good")
         self.assertIn("Too weak", score.verdict({"safety": 0.8}, 2)[1])
         self.assertIn("Weaker than you asked", score.verdict({"safety": 1.8}, 2)[1])
-        for safety, said in ((1.97, "1.97"), (1.9996, "1.9996")):  # (never "safety factor 2, wanted 2")
+        for safety, said in ((1.97, "1.97"), (1.9996, "1.99")):  # (never "safety factor 2, wanted 2")
             self.assertIn("safety factor %s, wanted 2." % said, score.verdict({"safety": safety}, 2)[1])
         self.assertIn("moves too far", score.verdict({"safety": 3, "movement": 1.0}, 2, 0.5)[1])
         self.assertEqual(score.verdict(None, 2)[0], "unknown")
@@ -126,6 +142,9 @@ class Verdict(unittest.TestCase):
         self.assertEqual(score.verdict(score.together([cut, dict(answer(2.5), cut={"safety": 3.1, "at": None})], 2.0), 2.0)[0], "unknown")  # (the lower one stands)
         self.assertEqual(len(score.at_cut(dict(answer(2.6), cut={"safety": 3.8, "at": None}))), 1)
         self.assertEqual(score.at_cut(dict(answer(2.6), cut={"safety": 4.0, "at": None})), [])
+        note = score.at_corner([20, 11, 20])
+        self.assertEqual(score.not_twice(["x", note], score.verdict(answer(2.9, 2.9), 2.0)[1]), ["x"])  # (said once)
+        self.assertEqual(score.not_twice(["x", note], score.verdict(answer(3.1, 3.1), 2.0)[1]), ["x", note])
         coarse = dict(answer(2.6), own={"safety": 2.95, "at": [20, 11, 20]})
         self.assertIn("may be the weakest place (safety factor 2.95 there with this mesh, wanted 2)", score.verdict(coarse, 2.0)[1])
         self.assertEqual(score.verdict(coarse, 2.0)[0], "unknown")
@@ -161,6 +180,72 @@ class Verdict(unittest.TestCase):
         self.assertEqual(score.too_thin(4.0, (0, 0, 0), 5.0), "")
         self.assertEqual(score.too_thin(None, (0, 0, 0), 5.0), "")
 
+    def test_a_crease_that_the_mesh_cannot_see(self):
+        """Free5's 40.52 g: 2.315 at one corner, and 1.579 on the next mesh at another whose elements had been too long (2026-12-24)."""
+        def answer(least):
+            return {"safety": 2.6, "movement": 0.1, "cases": [{"safety": 3.2, "rough": False, "least": least}, {"safety": 2.6, "rough": False, "least": None}]}
+
+        self.assertTrue(score.once_more([answer(3.75)], 2.0))  # (elements too long show 0.54 of the stress at least: 3.8 may be 2.05)
+        self.assertFalse(score.once_more([answer(3.85)], 2.0))
+        self.assertFalse(score.once_more([answer(None)], 2.0))
+        # (the second mesh still cannot see one: a third; there is no fourth)
+        self.assertTrue(score.once_more([answer(2.95), answer(2.95)], 2.0))
+        self.assertFalse(score.once_more([answer(2.95), answer(None)], 2.0))
+        self.assertFalse(score.once_more([answer(2.95)] * 3, 2.0))
+        state, text = score.verdict(score.together([answer(2.95)] * 3, 2.0), 2.0)
+        self.assertEqual((state, "too long to see" in text), (score.UNKNOWN, True), text)
+        self.assertEqual(score.verdict(score.together([answer(2.95), answer(None)], 2.0), 2.0)[0], score.GOOD)
+
+    def test_between_two_numbers_from_a_coarse_mesh(self):
+        """Free5's: 1.80 with its factor, 2.53 by the mean, elements of 2.23 mm; finer, the mean itself fails (2026-12-24)."""
+        def answer(rough, surely=2.53):
+            return {"safety": 1.8, "surely": surely, "open": "two faces of the new skin meet there", "movement": 0.1, "cases": [{"safety": 1.8, "rough": rough, "least": None}]}
+
+        self.assertEqual(score.verdict(answer(True), 2.0)[0], score.UNKNOWN)
+        self.assertTrue(score.once_more([answer(True)], 2.0))
+        self.assertFalse(score.once_more([answer(False)], 2.0))
+        self.assertFalse(score.once_more([answer(True, 1.9)], 2.0))  # (a miss stays a miss)
+        self.assertFalse(score.once_more([answer(True), answer(True)], 2.0))
+
+    # (degrees a crease turns, its wider face against the thickness, how many times its mean the true stress was at most), 2026-12-24: elements
+    # shorter than 0.3 of the narrower face; against the round one of the same area, single corners against the one through the corner
+    MEASURED = {
+        "arcs": ((5, 0.04, 0.984), (10, 0.03, 0.947), (10, 0.09, 0.951), (10, 0.17, 0.944), (15, 0.05, 0.946), (15, 0.13, 0.923),
+            (15, 0.26, 0.941), (22.5, 0.22, 0.885), (22.5, 0.43, 0.92), (22.5, 0.78, 0.967), (25, 0.09, 0.945), (25, 0.22, 0.968),
+            (25, 0.43, 0.979), (30, 0.83, 1.06), (31.2, 0.78, 1.033), (35, 0.78, 1.092), (40, 0.14, 0.868), (40, 0.34, 1.012),
+            (40, 0.68, 1.108), (45, 0.15, 0.838), (45, 0.38, 0.87), (45, 0.46, 0.892), (45, 0.77, 1.102), (50, 0.68, 1.197),
+            (60, 0.2, 0.914), (60, 0.5, 0.934), (60, 1, 1.038), (61.2, 0.86, 1.539), (62.5, 0.23, 1.336), (62.5, 0.34, 1.337),
+            (62.5, 0.57, 1.42), (62.5, 0.92, 1.544), (65, 0.26, 1.303), (65, 0.39, 1.336), (65, 0.54, 0.964), (65, 0.77, 1.488),
+            (65, 0.86, 1.04), (65, 0.9, 1.554), (67.5, 0.28, 1.375), (67.5, 0.42, 1.418), (67.5, 0.71, 1.533), (67.5, 0.85, 1.62),
+            (67.5, 0.99, 1.695), (70, 0.23, 0.966), (70, 0.34, 0.969), (70, 0.69, 1.024), (70, 0.92, 1.062), (90, 0.71, 1.277),
+            (90, 0.99, 1.301)),
+        "holes": ((30, 0.26, 0.96), (36, 0.8, 1.074), (40, 0.34, 1.048), (45, 0.38, 1.067), (45, 0.61, 1.103), (45, 0.77, 1.15), (60, 0.3, 1.4),
+            (60, 0.5, 1.354), (60, 0.8, 1.438), (60, 1.3, 1.591), (72, 0.35, 1.924), (72, 0.59, 1.937), (72, 0.82, 2.036),
+            (72, 0.94, 2.066), (90, 0.28, 1.817), (90, 0.42, 1.858), (90, 0.71, 1.873), (90, 0.85, 1.903), (90, 0.99, 1.906),
+            (90, 1.41, 1.986)),
+        "alone": ((45, 0.15, 0.873), (45, 0.2, 0.969), (45, 0.24, 1.186), (45, 0.38, 0.86), (45, 0.5, 1.005), (45, 0.61, 1.268),
+            (45, 0.77, 0.962), (45, 1, 1.094), (45, 1.22, 1.462), (60, 0.2, 0.994), (60, 0.24, 0.982), (60, 0.28, 1.117),
+            (60, 0.5, 1.059), (60, 0.61, 1.017), (60, 0.71, 1.232), (60, 1, 1.142), (60, 1.22, 1.129), (60, 1.41, 1.463),
+            (75, 0.24, 1.037), (75, 0.28, 1.139), (75, 0.32, 1.157), (75, 0.61, 1.111), (75, 0.71, 1.144), (75, 0.79, 1.266),
+            (75, 1.22, 1.227), (75, 1.41, 1.348), (75, 1.59, 1.514), (90, 0.28, 1.189), (90, 0.32, 1.206), (90, 0.35, 1.272),
+            (90, 0.42, 1.183), (90, 0.71, 1.277), (90, 0.79, 1.257), (90, 0.85, 1.262), (90, 0.87, 1.42), (90, 0.99, 1.301),
+            (90, 1.41, 1.437), (90, 1.59, 1.473), (90, 1.73, 1.748)),
+    }
+
+    def test_what_a_crease_counts_with(self):
+        for name, points in self.MEASURED.items():
+            for turn, wide, needed in points:
+                self.assertGreaterEqual(score.times(turn, wide), needed, (name, turn, wide))
+                if name == "alone":
+                    self.assertGreaterEqual(score.times(turn, wide, True), needed, (name, turn, wide))
+        self.assertEqual([round(score.times(t), 3) for t in (8, 30, 45, 60, 72, 90)], [1.0, 1.0, 1.2, 1.45, 2.0, 2.0])
+        self.assertEqual([round(score.times(t, 9.0, True), 3) for t in (30, 45, 60, 75, 90, 150)], [1.0, 1.5, 1.5, 1.55, 1.75, 1.75])
+        for turn in range(1, 180):  # (no step: a body a little heavier gets no other number)
+            for wide in (0.0, 0.7, 2.0):
+                for alone in (False, True):
+                    self.assertLessEqual(score.times(turn, wide, True), score.times(turn, wide))
+                    self.assertTrue(0.0 <= score.times(turn + 1.0, wide, alone) - score.times(turn, wide, alone) < 0.05, (turn, wide, alone))
+
     def test_a_load_case_that_falls_behind_a_steady_one(self):
         def answer(*values):
             return {"safety": min(values), "movement": 0.1, "cases": [{"id": str(k), "safety": v, "movement": 0.1} for k, v in enumerate(values)]}
@@ -178,7 +263,7 @@ class Verdict(unittest.TestCase):
         def said(safety, surely, movement=0.0):
             return score.verdict({"safety": safety, "surely": surely, "open": "a doubt", "movement": 0.1}, 2.0, movement)
 
-        self.assertEqual(said(0.899, 1.735), ("weak", "Weaker than you asked for: the safety factor is between 0.899 and 1.74, wanted 2."))
+        self.assertEqual(said(0.899, 1.735), ("weak", "Weaker than you asked for: the safety factor is between 0.899 and 1.73, wanted 2."))
         self.assertEqual(said(0.4, 0.9)[1], "Too weak: it bends for good or breaks under these loads (safety factor 0.9).")
         self.assertEqual(said(1.5, 1.5), ("weak", "Weaker than you asked for: safety factor 1.5, wanted 2."))
         self.assertEqual(said(1.5, 2.2)[0], "unknown")

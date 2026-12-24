@@ -371,7 +371,7 @@ def table_rows(study):
     show = {
         "weight": lambda v: score.weight_text(v, imperial),
         "share": lambda v: "%s %%" % score.fmt(v, 3),
-        "safety": lambda v: score.fmt(v, 3) + (" or more" if v == 15 else ""),
+        "safety": lambda v: score.shown(v, done.get("wanted")) + (" or more" if v == 15 else ""),
         "movement": lambda v: setup_core.format_quantity(v, "length", 3, units["length"]),
     }
     return [(ROWS[key],) + tuple("-" if v is None else show[key](v) for v in values)
