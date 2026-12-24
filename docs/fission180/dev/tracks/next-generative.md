@@ -31,7 +31,8 @@ about a quarter, and the grid is not the reason. "The lightest" means the lighte
 many that were.
 
 In two of these parts the highest stress sat where material had grown over a boss's end face to the edge of its bolt hole. Nothing grows
-there any more: room for a bolt's head (twice as wide as the hole) stays free at both ends. The runs above are from before that.
+there any more: the whole end face of a boss stays free, and a ring twice as wide as the hole on a larger face. The corner between a
+kept body and what grew on it is rounded, because sharp notches there broke first. The runs above are from before that.
 
 ## What I decided
 
