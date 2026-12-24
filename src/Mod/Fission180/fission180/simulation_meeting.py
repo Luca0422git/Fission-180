@@ -139,7 +139,7 @@ class Meeting:
         self.looked.append(((a, ways[0]), (b, ways[1]), min(rooms)))
         return out
 
-    def _around(self, touching, skin):
+    def _surface_of(self, touching, skin):
         """(the surface that goes on from the faces that touch, the first faces beyond its edge) of a
         body. The second ones must stay out of a contact of bodies that touch from the start: a node of the
         other body that slips back from that edge by a hair would count as deep inside them."""

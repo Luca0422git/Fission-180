@@ -483,7 +483,7 @@ class Steps(meeting.Meeting, studies.Side):
             for solids, faces in zip((c["a"], c["b"]), touching):
                 names = tuple(dict.fromkeys(self.job._owners[k - 1].Name for k in solids))
                 skins[names] = sorted(set(faces).union(*(outer.get(n, ()) for n in names)))
-            along = [self._around(f, skin) for f, skin in zip(touching, skins.values())]
+            along = [self._surface_of(f, skin) for f, skin in zip(touching, skins.values())]
             if slides:
                 sides = [on for on, _round in along]
             else:
