@@ -59,7 +59,9 @@ about 9 mA, right for a small LED.
     - On the left: your **board maker** (it sets how the columns of the two lists are called; "Any board house" is always right
       for the board itself) and **which files** you want.
     - Below that: **what the checks still find.** In red stands what keeps the board from being made or from working, such as a
-      connection without copper. You can save all the same; nothing is hidden and nothing is blocked. Under it is what the
+      connection without copper, a part of the schematic that is not on the board, or a supply that nothing feeds. The other
+      lines are worth a look before you pay: findings that somebody accepted, rules that are switched off, a net's name that may
+      be mistyped. You can save all the same; nothing is hidden and nothing is blocked. Under it is what the
       maker's order page will ask: size, layers, thickness, the narrowest trace, the smallest hole.
     - On the right: **the board as it will come back**, from above and from below, and every single layer. These pictures are
       read back from the finished files, so you see what the maker sees. Ctrl+click puts several layers over each other.
