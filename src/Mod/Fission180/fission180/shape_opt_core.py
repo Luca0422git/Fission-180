@@ -61,6 +61,8 @@ class Tuning:
         self.lost = 10.0  # the judged, thinner part so many times softer than the part itself: it has come apart, and the
         # last rounds only tried to mend it instead of making the part stiffer
         self.poor = 0.35  # Result.efficiency under this
+        self.sag = 0.5  # the same under own weight alone, as _softness counts it. By hand, on five steel bars: a solid
+        # bar of the same weight 0.02 to 0.31, a truss mostly 0.5 to 1.2, one in two steps 0.5 to 1.3, a deep plate 0.8 to 1
         self.usual = 1.0  # and under this thinner ribs are tried too, if nobody said how thin
         self.hopeless = 20.0  # and so many times while the step is still soft: not worth going on. 0 = go on always
         self.thin = (1.0,)  # and what part of `erode` is taken off in them
@@ -1168,7 +1170,8 @@ def _softness(result, least, tuning, kept=0.0, heavy=0.0):
     worth = _worth(result, kept)
     if worth:
         worth *= (1 - heavy * (1 - result.part)) ** 2
-    signs = [tuning.poor / worth if worth else 0.0]
+    poor = tuning.poor + (tuning.sag - tuning.poor) * heavy
+    signs = [poor / worth if worth else 0.0]
     if least > 0:
         signs.append(result.compliance / least / tuning.weak * (1 - heavy))
     if result.history and tuning.erode:

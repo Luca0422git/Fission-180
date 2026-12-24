@@ -19,6 +19,7 @@ try:
     import numpy as np
     import scipy.sparse  # noqa: F401
 
+    from fission180 import air_core as ac
     from fission180 import air_heat_core as ah
 except ImportError:
     np = None
@@ -274,7 +275,7 @@ class OneState(unittest.TestCase):
 
     def state(self, heat, air, settled=True):
         part = ag.SolidResult("Chip", 80.0, 79.0, 78.0, 2.0, 1.5, 0.5, None, 9)
-        one = types.SimpleNamespace(solids=[part], fans=[], notes=[], coarse=None, turbulence=None,
+        one = types.SimpleNamespace(solids=[part], fans=[], notes=[], coarse=None, turbulence=None, touching=[],
                                     balance=ag.Balance(made=2.0, missing=heat, air_missing=air))
         ah._state(types.SimpleNamespace(samples=[]), one, settled)
         ah._judge(one, None, 20.0)
@@ -297,15 +298,37 @@ class OneState(unittest.TestCase):
         for off, thick, held, vague in ((10.0, 0.0, (), False), (30.0, 0.0, (), True), (0.0, 0.3, (), True), (0.0, 0.3, ("Chip",), False)):
             one = types.SimpleNamespace(
                 solids=[ag.SolidResult("Chip", 80.0, 79.0, 78.0, 2.0, 1.5, 0.5, None, 9)], fans=[], notes=[], turbulence=None,
-                balance=ag.Balance(made=2.0), wall_cells=thick, steady="settled",
+                balance=ag.Balance(made=2.0), wall_cells=thick, steady="settled", grid=types.SimpleNamespace(cells=200000), touching=[],
                 coarse=types.SimpleNamespace(solids=[ag.SolidResult("Chip", 80.0 - off, 0, 0, 2.0, 1.5, 0.5, None, 9)]))
             ah._judge(one, None, 20.0, held=held)
             self.assertEqual(one.solids[0].vague, vague, (off, thick, held))
             self.assertEqual("use a finer grid" in one.words, vague)
             self.assertAlmostEqual(one.solids[0].unsure, 0.7 * off + (0 if held else thick * 60.0))
+        # two grids that agree prove little: a floor, by the number of cells and with or without a fan (60 K of rise)
         one.wall_cells = 0.0
-        ah._judge(one, None, 20.0, blown=True)  # with a fan two grids that agree prove little
-        self.assertAlmostEqual(one.solids[0].unsure, 6.0)
+        for cells, blown, least in ((57600, True, 9.0), (57600, False, 3.6), (198400, True, 6.0), (198400, False, 0.0)):
+            one.grid.cells = cells
+            ah._judge(one, None, 20.0, blown=blown)
+            self.assertAlmostEqual(one.solids[0].unsure, least, msg=(cells, blown))
+            self.assertFalse(one.solids[0].vague)
+            self.assertEqual(one.solids[0].highest, 80.0)
+            one.solids[0].steady = "swings"  # its highest value may not have been seen yet: 2 % more
+            ah._judge(one, None, 20.0, blown=blown)
+            self.assertAlmostEqual(one.solids[0].unsure, least + 1.2, msg=(cells, blown))
+            one.solids[0].steady = "settled"
+            ah._judge(one, None, 20.0, blown=blown, held=("Chip",))
+            self.assertEqual(one.solids[0].unsure, 0.0)
+
+    def test_a_gap_that_is_closed_here_judges_neither_part(self):
+        """Not with a finer grid either: the drawing must change, and the words must not say otherwise."""
+        parts = [ag.SolidResult(n, 80.0, 79.0, 78.0, 2.0, 1.5, 0.5, 0.0, 9) for n in ("Chip", "Sink", "Board")]
+        one = types.SimpleNamespace(
+            solids=parts, fans=[], notes=[], coarse=types.SimpleNamespace(solids=parts), turbulence=None, wall_cells=0.0,
+            balance=ag.Balance(made=2.0), steady="settled", grid=types.SimpleNamespace(cells=200000), touching=[("Chip", "Sink", 0.08)],
+        )
+        ah._judge(one, None, 20.0)
+        self.assertEqual([s.vague for s in parts], [True, True, False])
+        self.assertNotIn("finer grid", one.words)
 
     def test_out_of_rounds_is_not_settled(self):
         self.assertEqual(self.state(0.0, 0.0, settled=False).steady, "moving")
@@ -363,23 +386,52 @@ class Heat(unittest.TestCase):
         e = np.array([-40, -20, 0, 5, 20, 35, 50, 65, 80, 95, 100, 120, 140.0])
         glow, shine = 0.3, 5.670374e-8 * (333.15**4 - 293.15**4)
 
-        def sent(free=None, fan=False):
+        def sent(*frees, fan=False):
             case = ag.Case((-40, -40, -40), (140, 140, 140), ambient=20.0, air=still)
             case.sides = {k: ag.Side("open") for k in ag.SIDES}
             case.solids = [ag.Solid("Case", boxes=walls, held=60.0, emissivity=glow)]
             if fan:
                 case.fans = [ag.Fan("Fan", (95, 20, 20), (100, 80, 80), flow=1e-9)]
-            elif free is not None:
-                case.vents = [ag.Vent("Grille", (95, 20, 20), (100, 80, 80), free=free)]
+            case.vents = [ag.Vent(f"Grille {free}", (95, 20, 20), (100, 80, 80), free=free) for free in frees]
             return ah.solve(case, ag.Options(edges=(e, e, e), flow=False, check=False)).balance.by_radiation
 
         closed = shine * glow * 0.06
         self.assertAlmostEqual(sent() / closed, 1.0, places=3)
-        for free in (1.0, 0.4, 0.01):
+        # a fan lets half through (an assumption); a guard on the same hole stops its share of what is left
+        for frees, fan, free in (((1.0,), False, 1.0), ((0.4,), False, 0.4), ((0.01,), False, 0.01), ((), True, 0.5),
+                                 ((0.4,), True, 0.2), ((0.5, 0.4), False, 0.2)):
             hole, inside = free * 0.0036, 6 * 0.09**2 - free * 0.0036
             right = shine * (glow * (0.06 - hole) + 1 / (1 / hole + (1 - glow) / (glow * inside)))
-            self.assertAlmostEqual(sent(free) / right, 1.0, delta=0.015, msg=free)
-        self.assertTrue(sent(0.4) < sent(fan=True) < sent(1.0))
+            self.assertAlmostEqual(sent(*frees, fan=fan) / right, 1.0, delta=0.015, msg=(frees, fan))
+
+    def test_a_board_conducts_its_own_way_in_each_direction(self):
+        """Heat made evenly in a block and led away at one side: the far side is P L / (2 k A) warmer."""
+        for a in range(3):
+            k = [50.0, 50.0, 50.0]
+            k[a] = 0.5
+            case = ag.Case((0, 0, 0), (10, 10, 10), ambient=20.0)
+            case.sides = {ag.SIDES[2 * a]: ag.Side(held=20.0)}
+            case.solids = [ag.Solid("Block", boxes=[((0, 0, 0), (10, 10, 10))], conductivity=tuple(k), power=0.1)]
+            e = np.linspace(0, 10, 21)
+            r = ah.solve(case, ag.Options(edges=(e, e, e), flow=False, check=False))
+            self.assertAlmostEqual(r.solids[0].highest - 20.0, 0.1 * 0.01 / (2 * 0.5 * 1e-4), delta=0.05, msg=a)
+
+    def test_the_error_of_thick_first_cells(self):
+        """A slab warms still air in one direction only: the first cell loses d of the D degrees, so it is 2 d / D of the
+        warm layer, and 1.5 times the square of that is missing, 0.2 at most."""
+        case = ag.Case((0, 0, 0), (12, 1, 1), ambient=20.0)
+        case.sides = {"x+": ag.Side("open"), **{k: ag.Side("slip") for k in ("y-", "y+", "z-", "z+")}}
+        case.solids = [ag.Solid("Slab", boxes=[((0, 0, 0), (2, 1, 1))], conductivity=1e6, power=1.0)]
+        for first, missing in ((0.1, 1.5 * 0.2**2), (0.5, 0.2)):
+            run = ah._Run(case, ag.Grid(np.linspace(0, 12, 13), [0, 1], [0, 1]), ag.Options(turbulence="laminar"), ag.air_at(20.0), ["Slab"])
+            body = np.flatnonzero(run.heat.body)
+            run.heat.t[:] = 20.0
+            run.heat.t[body] = 60.0
+            run.heat.t[body.max() + run.space.s[0]] = 60.0 - first * 40.0
+            q = run.heat.spread[0][body.max()] * first * 40.0
+            run.heat.source[:] = 0.0
+            run.heat.source[body] = q / len(body)
+            self.assertAlmostEqual(ah._thick_walls(run), missing, places=4)
 
     def test_twice_the_heat_is_warmer(self):
         a, b = (ah.solve(box(power=p), ag.Options(cells=4000, check=False)) for p in (1.0, 2.0))
@@ -388,6 +440,53 @@ class Heat(unittest.TestCase):
 
 @needs_scipy
 class Air(unittest.TestCase):
+    def duct(self, fans=(), vents=()):
+        """A smooth duct of 40 x 40 mm without friction, open at the far end: only what lies in the way counts."""
+        case = ag.Case((0, 0, 0), (100, 40, 40), gravity=(0, 0, 0), air=ag.Air(1.2, 1.8e-5, 1005.0, 0.026, 20.0))
+        case.sides = {"x-": ag.Side("open"), "x+": ag.Side("open"), **{k: ag.Side("slip") for k in ("y-", "y+", "z-", "z+")}}
+        case.fans, case.vents = list(fans), list(vents)
+        e = np.linspace(0, 40, 5)
+        return ah.solve(case, ag.Options(edges=(np.linspace(0, 100, 11), e, e), check=False, turbulence="laminar", tolerance=1e-5))
+
+    def test_air_from_outside_is_sped_up_once_whatever_lies_in_the_hole(self):
+        """Bernoulli: behind an opening the pressure is (1 + losses) rho v^2 / 2 below the room's."""
+        near, far = ((0, 0, 0), (0, 40, 40)), ((100, 0, 0), (100, 40, 40))
+        fan = ag.Fan("Fan", *far, axis=0, flow=0.0032)  # 2 m/s, sucks
+        for losses in ((), (0.0,), (4.0,), (4.0, 6.0)):
+            r = self.duct([fan], [ag.Vent(f"V{n}", *near, axis=0, loss=k) for n, k in enumerate(losses)])
+            self.assertAlmostEqual(float(r.pressure[5].mean()) / (0.6 * 2.0**2), -(1 + sum(losses)), delta=0.01, msg=losses)
+            for vent, k in zip(r.vents, losses):
+                self.assertAlmostEqual(vent.flow_in, 0.0032, delta=1e-6)
+                self.assertAlmostEqual(vent.pressure, 2.4 * k, delta=0.03)
+
+    def test_a_guard_on_the_hole_of_a_fan_brakes_like_one_at_the_outlet(self):
+        near, far = ((0, 0, 0), (0, 40, 40)), ((100, 0, 0), (100, 40, 40))
+        fan = ag.Fan("Fan", *near, axis=0, curve=[(0.0, 20.0), (0.004, 0.0)])
+        a, b, c = 0.6 * 10.0, 20.0 / 0.004 * 0.0016, -20.0  # 10 rho v^2 / 2 = 20 (1 - q / 0.004)
+        right = (-b + math.sqrt(b * b - 4 * a * c)) / (2 * a) * 0.0016
+        self.assertLess(right, 0.7 * 0.004)
+        for where in (near, far):
+            r = self.duct([fan], [ag.Vent("Guard", *where, axis=0, loss=10.0)])
+            self.assertAlmostEqual(r.fans[0].flow / right, 1.0, delta=0.005, msg=where)
+        # a fan that always blows the same must push that much harder
+        steady = ag.Fan("Fan", *near, axis=0, flow=0.0032)
+        self.assertAlmostEqual(self.duct([steady]).fans[0].pressure, 0.0, delta=0.05)
+        r = self.duct([steady], [ag.Vent("Guard", *near, axis=0, loss=10.0, resistance=3.0)])
+        self.assertAlmostEqual(r.fans[0].pressure, 24.0 + 6.0, delta=0.3)
+
+    def test_turbulent_air_takes_up_heat_as_measured(self):
+        """Air whose heat spreads like its speed (Prandtl number 0.9, the turbulent one) must have one law for both;
+        real air follows B. A. Kader's fit to measurements (Int. J. Heat Mass Transfer 24 (1981) 1541)."""
+        law = ac.WallLaw(ac.PRANDTL_T)
+        np.testing.assert_allclose(law.heat, law.wall, rtol=1e-3)
+        pr = 0.71
+        law = ac.WallLaw(pr)
+        up = np.sqrt(law.re / law.wall)
+        for yp in (100.0, 300.0, 1000.0):
+            ours = pr * yp / np.interp(yp, law.re / up, law.heat)
+            kader = 2.12 * math.log(1 + yp) + (3.85 * pr ** (1 / 3) - 1.3) ** 2 + 2.12 * math.log(pr)
+            self.assertAlmostEqual(ours / kader, 1.0, delta=0.06, msg=yp)
+
     def test_a_fan_cools_and_what_goes_in_comes_out(self):
         still = ah.solve(box(vents=True), ag.Options(cells=6000, check=False))
         blown = ah.solve(box(fan=True), ag.Options(cells=6000, check=False))
@@ -556,14 +655,38 @@ class Person(unittest.TestCase):
         with self.assertRaises(ag.BadCase):
             ah.solve(case, ag.Options(cells=4000))
 
+        with self.assertRaisesRegex(ag.BadCase, "nothing to work out"):  # it once ran away to infinity
+            ah.solve(ag.Case((0, 0, 0), (60, 60, 60)), ag.Options(cells=2000))
+        case = box(fan=True)
+        case.fans.append(ag.Fan("Second", (0, 20, 5), (2, 50, 25), flow=0.001))
+        with self.assertRaisesRegex(ag.BadCase, "Fan and Second blow through the same hole"):
+            ah.solve(case, ag.Options(cells=4000))
+        case.fans[1].lo, case.fans[1].hi = (0, 45, 5), (2, 55, 25)  # beside it
+        ah.check_case(case, ag.Options())
+        case.fans[1].lo, case.fans[1].hi = (2, 15, 5), (4, 45, 25)  # behind it
+        ah.check_case(case, ag.Options())
+
+    def test_two_parts_a_hair_apart_are_named(self):
+        """Gaps up to 0.1 mm close on every grid, though so much air keeps much heat back."""
+        for gap, told in ((0.0, []), (0.08, [("Sink", "Chip")]), (0.12, [])):
+            case = ag.Case((-20, -20, 0), (60, 60, 60), ambient=25.0)
+            case.sides = {k: ag.Side("open") for k in ag.SIDES}
+            case.solids = [ag.Solid("Sink", boxes=[((0, 0, 3.6 + gap), (40, 40, 12.6 + gap))], conductivity=200.0),
+                           ag.Solid("Chip", boxes=[((14, 14, 1.6), (26, 26, 3.6))], conductivity=100.0, power=5.0)]
+            r = ah.solve(case, ag.Options(cells=4000, flow=False, check=False))
+            self.assertEqual([t[:2] for t in r.touching], told, gap)
+            self.assertEqual([s.vague for s in r.solids], [bool(told)] * 2, gap)
+            self.assertEqual([n for n in r.notes if "Sink and Chip are drawn 0.08 mm apart" in n] != [], bool(told), gap)
+
     def test_a_result_is_the_same_after_saving(self):
         r = ah.solve(box(fan=True), ag.Options(cells=4000, check=False))
+        r.touching = [("Board", "Chip", 0.08)]
         with tempfile.TemporaryDirectory() as folder:
             path = os.path.join(folder, "air.npz")
             r.save(path)
             again = ag.load_result(path)
         np.testing.assert_allclose(again.temperature, r.temperature, rtol=1e-4)
-        self.assertEqual((again.words, again.notes, again.converged), (r.words, r.notes, r.converged))
+        self.assertEqual((again.words, again.notes, again.converged, again.touching), (r.words, r.notes, r.converged, r.touching))
         self.assertAlmostEqual(again.solid_result("Chip").highest, r.solid_result("Chip").highest)
         self.assertAlmostEqual(again.fan("Fan").flow, r.fan("Fan").flow)
 

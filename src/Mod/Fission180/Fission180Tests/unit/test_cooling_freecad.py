@@ -6,7 +6,7 @@ FreeCAD is not found (run_tests.sh gives its command in FISSION180_FC_CMD)."""
 import re
 import unittest
 
-from .test_sim_studies_freecad import _command, _run
+from Fission180Tests.unit.test_sim_studies_freecad import _command, _run
 
 
 @unittest.skipUnless(_command(), "FreeCAD not given (FISSION180_FC_CMD)")
@@ -19,10 +19,10 @@ class Cooling(unittest.TestCase):
         self.assertGreaterEqual(int(done.group(1)), least, output[-2000:])
 
     def test_around_the_solver(self):
-        self._check("cooling_setup_check", "setup", 14)
+        self._check("cooling_setup_check", "setup", 23)
 
     def test_from_a_design_to_its_numbers(self):
-        self._check("cooling_check", "cooling", 10, COOLING_CELLS="12000")
+        self._check("cooling_check", "cooling", 14, COOLING_CELLS="12000")
 
 
 if __name__ == "__main__":

@@ -159,7 +159,7 @@ def c_vent():
 def c_vent_ok():
     h.shot("vent")
     words = s.item_panel().way.text()
-    h.check("the slots' area", "480 mm² of them holes" in words, words)
+    h.check("the slots' area", "480 mm² of them holes, for the air like round holes of 7.3 mm." in words, words)
     share = s.panel_field("Fission180Sim_free", QtWidgets.QLineEdit).text()
     h.check("and what is open of it", share == "60 %", share)
     s.ok()
@@ -168,6 +168,8 @@ def c_vent_ok():
 def c_check():
     kinds = [s.sim().item_data(i)["kind"] for i in s.items("load")]
     h.check("four items", kinds == ["part_heat", "circuit_board", "fan", "vent"], kinds)
+    free = s.sim().item_data(s.items("load")[-1])["options"]["free"]
+    h.check("the vent stays as open as it is drawn", free is None, free)
     h.shot("set-up")
 
 
@@ -313,6 +315,32 @@ def f_undone():
 
     h.check("the room is 25 °C again", doc_side.settings(s.active_study())["room"] == 25.0)
     h.check("out of date", s.sim().out_of_date(s.active_study()))
+    s.click_tab("sim_results")
+
+
+def headline():
+    return window().headline.text() if window() is not None else ""
+
+
+def g_stale():
+    from fission180 import cooling_core, cooling_ui
+
+    win = window()
+    h.shot("out-of-date")
+    h.check("out of date is the headline", headline() == cooling_core.OUT_OF_DATE, headline())
+    green, sheet = cooling_ui.LOOK["ok"], win.headline.styleSheet()
+    h.check("and no green", green not in sheet and "Stays cool enough" not in [
+        win.parts.item(i, 4).text() for i in range(win.parts.rowCount())], sheet)
+    verdict = r.session().legend_info["verdict"]
+    h.check("nor in the legend", verdict[0] == "none" and "Out of date" in verdict[1], verdict)
+    s.redo()
+
+
+def g_fresh():
+    h.check("the open window follows the redo", headline().startswith(("Chip", "Every", "Under")), headline())
+    h.check("the legend too", "Out of date" not in r.session().legend_info["verdict"][1], r.session().legend_info["verdict"])
+    h.check("back in date", not s.sim().out_of_date(s.active_study()))
+    h.shot("in-date-again")
 
 
 STEPS = [
@@ -325,5 +353,7 @@ STEPS = [
     solve, go, s.wait_solved("cooling_solved"), solved, close_status,
     e_results, e_air, e_air_check, e_moved,
     f_setup, f_check, f_undone,
+    r.wait_until(lambda: window() is not None, "results_again"), g_stale,
+    r.wait_until(lambda: "Out of date" not in headline(), "redone"), g_fresh,
 ]
 h.run("sim_cooling", STEPS, paced_by="state")

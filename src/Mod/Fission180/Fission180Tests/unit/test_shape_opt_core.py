@@ -550,29 +550,36 @@ class TheOptimizer(unittest.TestCase):
         self.assertTrue(result.met)
 
     def test_a_poor_shape_under_its_own_weight(self):
-        """Own weight makes the efficiency read too high: a bar four times as soft as one drawn by hand is not good."""
-        shape = (40, 6, 10)
-        grid = Grid((0, 0, 0), 10.0, shape)
-        end = np.zeros(shape, bool)
-        end[-2:] = True
-        wall = np.flatnonzero(np.indices(grid.node_shape)[0].reshape(-1) == 0)
-        case = Case(pull=(0, 0, -9810.0)).hold(wall)
-        problem = Problem(grid, ~end, end, 210000.0, 0.3, 7.85e-9, 250.0, [case])
-        loads = opt.Loads(problem, fem.Brick(0.3))
-
-        def goal(density):
-            return loads.solve(density, opt.Tuning(), 1e-6)
-
-        full, _slope, _each, moves = goal(np.ones(shape))
-        self.assertAlmostEqual(loads.heavy(moves, full), 1.0, delta=1e-3)
-        by_hand = end.astype(float)
-        by_hand[:20, 2:4, 1:8] = by_hand[20:, 2:4, 3:6] = 1
-        good = goal(by_hand)[0]
-        kept = opt._idle(problem)
-        for softer, poor in ((0.9, False), (4.2, True)):
-            shape = opt.Result(by_hand, [], softer * good, 0.2, full=full)
-            self.assertGreater(shape.efficiency, 1)
-            self.assertEqual(opt._softness(shape, good / 2, opt.Tuning(), kept, 1.0) > 1, poor)
+        """Own weight makes the efficiency read too high. Layouts drawn by hand on two bars: the solid ones are poor, a
+        truss, a bar in two steps and a deep plate are not."""
+        for shape in ((40, 6, 10), (24, 6, 10)):
+            grid = Grid((0, 0, 0), 10.0, shape)
+            end = np.zeros(shape, bool)
+            end[-2:] = True
+            wall = np.flatnonzero(np.indices(grid.node_shape)[0].reshape(-1) == 0)
+            case = Case(pull=(0, 0, -9810.0)).hold(wall)
+            problem = Problem(grid, ~end, end, 210000.0, 0.3, 7.85e-9, 250.0, [case])
+            loads = opt.Loads(problem, fem.Brick(0.3))
+            full, _slope, _each, moves = loads.solve(np.ones(shape), opt.Tuning(), 1e-6)
+            self.assertAlmostEqual(loads.heavy(moves, full), 1.0, delta=1e-3)
+            along, _y, up = np.indices(shape)
+            back = np.abs((along + 8) % 16 - 8)  # 0..8..0: the zigzag of a truss
+            layouts = {
+                "solid": (up >= 2) & (up < 7),
+                "flat": up < 2,
+                "truss": (up < 2) | (up >= 8) | ((up >= back) & (up < back + 2)),
+                "steps": np.where(along < shape[0] // 2, (up >= 1) & (up < 9), (up >= 3) & (up < 8)).astype(bool),
+                "deep": up >= 0,
+            }
+            for name, cells in layouts.items():
+                if name != "flat":
+                    cells = cells & (_y >= 2) & (_y < 4)
+                density = np.where(end, 1.0, cells)
+                goal = loads.solve(density, opt.Tuning(), 1e-6)[0]
+                found = opt.Result(density, [], goal, float(density.mean()), full=full)
+                softness = opt._softness(found, goal, opt.Tuning(), opt._idle(problem), 1.0)
+                with self.subTest(shape=shape, layout=name):
+                    self.assertEqual(softness > 1, name in ("solid", "flat"), f"{softness:.3g}")
 
     def test_what_a_lightest_part_breaks_is_said(self):
         """A bridge between two walls cannot be printed as it is, and there is hardly a gram to spare."""
