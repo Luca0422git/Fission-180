@@ -117,7 +117,7 @@ Next: create_study.
 {"id":"safety","question":"What safety factor is enough?","default":"2"}],
 "cost":{"about":"about 9 s","slow_steps":[{"tool":"solve_study","seconds":6.8,"about":"about 7 s"}]},
 "avoid":["Every tool works from any workspace: do not switch workspaces to use a tool (show_workspace only shows the person where you work)."],
-"notes":["Fission 180's studies are linear and steady: small movements, a material that stays elastic, temperatures that have settled. No drop tests, fatigue or flowing air."],
+"notes":["Static Stress takes small movements and a material that springs back. Past about a tenth of the part's length or half the thickness of a thin plate, or past the yield strength, and for rubber or parts that open or slide a lot, make a nonlinear_static study instead (a snap fit, a clip or a press fit: a quasi_static one); for a fall or a blow an event one."],
 "next":{"tool":"create_study","args":{}},
 "design":{"open":true,"name":"Example","units":"mm","workspace":null,"meshes":[],"solids":[{"id":"Body","label":"Body1","faces":6,"steps":1,"base":"features","sheet_metal":false,"thin":false}]}}
 ```

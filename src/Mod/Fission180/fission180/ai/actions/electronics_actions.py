@@ -4,7 +4,6 @@ by lists of operations (ecad/script_sch.py, ecad/script_board.py) inside electro
 none; the editors' windows follow by themselves. Needs no window."""
 
 import os
-import sys
 
 from ... import log
 from ...ecad import auto_place, board_ops, netlist, parts, sch_ops, script, script_board, script_sch, together, units
@@ -623,19 +622,11 @@ def _finding(design, kind, one):
 
 
 # ------------------------------------------------------------------------------------------------- picture and 3D
-_APP = []
-
-
 def _can_paint():
     """Texts need Qt's fonts, and those a running Qt: without a window (headless) one is started that shows nothing."""
-    from ...compat import QtCore, QtGui
+    from ...compat import QtGui, running_qt
 
-    there = QtCore.QCoreApplication.instance()
-    if there is None:
-        if sys.platform.startswith("linux"):
-            os.environ["QT_QPA_PLATFORM"] = "offscreen"
-        _APP.append(QtGui.QGuiApplication(["fission180"]))
-    elif not isinstance(there, QtGui.QGuiApplication):
+    if not isinstance(running_qt(), QtGui.QGuiApplication):
         raise UserError("No picture can be made here: Qt runs without its fonts.")
 
 

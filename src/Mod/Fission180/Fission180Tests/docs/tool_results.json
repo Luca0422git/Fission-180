@@ -6526,6 +6526,241 @@
    "is_error": false
   }
  },
+ "my_library#1": {
+  "setup": "plate_hole",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "geometry": [
+      {
+       "rect": [
+        0,
+        0,
+        60,
+        40
+       ],
+       "name": "base"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch1",
+     "distance": 10
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "offset": 10,
+     "geometry": [
+      {
+       "circle": [
+        30,
+        20,
+        4
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "tool": "hole",
+    "args": {
+     "sketch": "Sketch2",
+     "diameter": 8,
+     "through_all": true
+    }
+   }
+  ],
+  "args": {
+   "action": "add",
+   "component": "Body1",
+   "name": "Mounting plate",
+   "category": "Brackets"
+  },
+  "note": "keep a part of this design for the others",
+  "answer": {
+   "text": "Mounting plate is in My Library (key mech:Brackets/Mounting plate.FCStd). The design is not changed.\n{\"key\":\"mech:Brackets/Mounting plate.FCStd\",\"name\":\"Mounting plate\",\"category\":\"Brackets\",\"kind\":\"mechanical\",\"source\":\"Example\"}",
+   "is_error": false
+  }
+ },
+ "my_library#2": {
+  "setup": "plate_hole",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "geometry": [
+      {
+       "rect": [
+        0,
+        0,
+        60,
+        40
+       ],
+       "name": "base"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch1",
+     "distance": 10
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "offset": 10,
+     "geometry": [
+      {
+       "circle": [
+        30,
+        20,
+        4
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "tool": "hole",
+    "args": {
+     "sketch": "Sketch2",
+     "diameter": 8,
+     "through_all": true
+    }
+   },
+   {
+    "tool": "my_library",
+    "args": {
+     "action": "add",
+     "component": "Body1",
+     "name": "Mounting plate",
+     "category": "Brackets"
+    }
+   }
+  ],
+  "args": {
+   "action": "search",
+   "search": "plate"
+  },
+  "note": "is there one already?",
+  "answer": {
+   "text": "9 found, 1 of them the person's own.\n{\"parts\":[\n{\"key\":\"mech:Brackets/Mounting plate.FCStd\",\"name\":\"Mounting plate\",\"category\":\"Brackets\",\"kind\":\"mechanical\",\"source\":\"Example\"},\n{\"key\":\"elec:fission|Mounting hole M2\",\"name\":\"Mounting hole M2\",\"category\":\"Marks\",\"kind\":\"electronic\",\"license\":\"LGPL-2.1-or-later, free to use in your own designs\",\"insert_with\":\"electronics_schematic\"},\n{\"key\":\"elec:fission|Mounting hole M2 with pad\",\"name\":\"Mounting hole M2 with pad\",\"category\":\"Marks\",\"kind\":\"electronic\",\"license\":\"LGPL-2.1-or-later, free to use in your own designs\",\"insert_with\":\"electronics_schematic\"},\n{\"key\":\"elec:fission|Mounting hole M2.5\",\"name\":\"Mounting hole M2.5\",\"category\":\"Marks\",\"kind\":\"electronic\",\"license\":\"LGPL-2.1-or-later, free to use in your own designs\",\"insert_with\":\"electronics_schematic\"},\n{\"key\":\"elec:fission|Mounting hole M2.5 with pad\",\"name\":\"Mounting hole M2.5 with pad\",\"category\":\"Marks\",\"kind\":\"electronic\",\"license\":\"LGPL-2.1-or-later, free to use in your own designs\",\"insert_with\":\"electronics_schematic\"},\n{\"key\":\"elec:fission|Mounting hole M3\",\"name\":\"Mounting hole M3\",\"category\":\"Marks\",\"kind\":\"electronic\",\"license\":\"LGPL-2.1-or-later, free to use in your own designs\",\"insert_with\":\"electronics_schematic\"},\n{\"key\":\"elec:fission|Mounting hole M3 with pad\",\"name\":\"Mounting hole M3 with pad\",\"category\":\"Marks\",\"kind\":\"electronic\",\"license\":\"LGPL-2.1-or-later, free to use in your own designs\",\"insert_with\":\"electronics_schematic\"},\n{\"key\":\"elec:fission|Mounting hole M4\",\"name\":\"Mounting hole M4\",\"category\":\"Marks\",\"kind\":\"electronic\",\"license\":\"LGPL-2.1-or-later, free to use in your own designs\",\"insert_with\":\"electronics_schematic\"},\n{\"key\":\"elec:fission|Mounting hole M4 with pad\",\"name\":\"Mounting hole M4 with pad\",\"category\":\"Marks\",\"kind\":\"electronic\",\"license\":\"LGPL-2.1-or-later, free to use in your own designs\",\"insert_with\":\"electronics_schematic\"}]}",
+   "is_error": false
+  }
+ },
+ "my_library#3": {
+  "setup": "plate_hole",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "geometry": [
+      {
+       "rect": [
+        0,
+        0,
+        60,
+        40
+       ],
+       "name": "base"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch1",
+     "distance": 10
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "offset": 10,
+     "geometry": [
+      {
+       "circle": [
+        30,
+        20,
+        4
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "tool": "hole",
+    "args": {
+     "sketch": "Sketch2",
+     "diameter": 8,
+     "through_all": true
+    }
+   },
+   {
+    "tool": "my_library",
+    "args": {
+     "action": "add",
+     "component": "Body1",
+     "name": "Mounting plate",
+     "category": "Brackets"
+    }
+   },
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Robot"
+    }
+   }
+  ],
+  "args": {
+   "action": "insert",
+   "part": "Mounting plate",
+   "at": [
+    0,
+    0,
+    50
+   ]
+  },
+  "note": "a copy of it in another design, one undo step",
+  "answer": {
+   "text": "Inserted Mounting plate from My Library as component 'Mounting plate' (id 'Component'), in the design from [0, 0, 50] to [60, 40, 60].",
+   "is_error": false
+  }
+ },
  "create_drawing#1": {
   "setup": "plate_hole",
   "setup_calls": [
@@ -12623,7 +12858,7 @@
   },
   "note": "a Static Stress study, planned",
   "answer": {
-   "text": "Plan: find out whether it is strong enough (Static Stress).\nRoute: create_study -> set_study_material -> add_constraint -> add_load -> precheck_study -> solve_study -> study_results -> study_probe (if needed); about 9 s in all.\n(Guessed from the request's words: where it does not fit them, follow the request.)\nNot said yet: ask the person in one message, or take the default and say so (4 questions): (1) Which material? (2) Where is it held or bolted down (which faces or holes do not move)? (3) What load must it carry: how much (N, or a mass in kg), where and in which direction? (4) What safety factor is enough?\nNext: create_study.\n{\"goals\":[{\"id\":\"strength\",\"goal\":\"find out whether it is strong enough (Static Stress)\"}],\n\"workspaces\":[{\"workspace\":\"simulation\",\"title\":\"SIMULATION\",\"tab\":null}],\n\"route\":[\n{\"step\":1,\"tool\":\"create_study\",\"why\":\"a Static Stress study of the design\"},\n{\"step\":2,\"tool\":\"set_study_material\",\"why\":\"the material the part is made of (its stiffness and yield strength set the safety factor)\"},\n{\"step\":3,\"tool\":\"add_constraint\",\"why\":\"fixed where it is held or bolted\",\"args\":{\"kind\":\"fixed\"}},\n{\"step\":4,\"tool\":\"add_load\",\"why\":\"the force or pressure, where and in which direction\"},\n{\"step\":5,\"tool\":\"precheck_study\",\"why\":\"everything the solve needs, before the long part\"},\n{\"step\":6,\"tool\":\"solve_study\",\"why\":\"mesh and solve (CalculiX); the window waits meanwhile\"},\n{\"step\":7,\"tool\":\"study_results\",\"why\":\"safety factor, stress and displacement with where they are\"},\n{\"step\":8,\"tool\":\"study_probe\",\"why\":\"the numbers at the places that matter (a hole's edge, a face)\",\"when\":\"when the person asks about a place\"}],\n\"ask_first\":[\n{\"id\":\"material\",\"question\":\"Which material?\",\"default\":\"aluminium 6061\"},\n{\"id\":\"fixed_where\",\"question\":\"Where is it held or bolted down (which faces or holes do not move)?\",\"default\":\"the mounting holes or the face it is bolted to\"},\n{\"id\":\"load\",\"question\":\"What load must it carry: how much (N, or a mass in kg), where and in which direction?\"},\n{\"id\":\"safety\",\"question\":\"What safety factor is enough?\",\"default\":\"2\"}],\n\"cost\":{\"about\":\"about 9 s\",\"slow_steps\":[{\"tool\":\"solve_study\",\"seconds\":6.8,\"about\":\"about 7 s\"}]},\n\"avoid\":[\"Every tool works from any workspace: do not switch workspaces to use a tool (show_workspace only shows the person where you work).\"],\n\"notes\":[\"Fission 180's studies are linear and steady: small movements, a material that stays elastic, temperatures that have settled. No drop tests, fatigue or flowing air.\"],\n\"next\":{\"tool\":\"create_study\",\"args\":{}},\n\"design\":{\"open\":true,\"name\":\"Example\",\"units\":\"mm\",\"workspace\":null,\"meshes\":[],\"solids\":[{\"id\":\"Body\",\"label\":\"Body1\",\"faces\":6,\"steps\":1,\"base\":\"features\",\"sheet_metal\":false,\"thin\":false}]}}",
+   "text": "Plan: find out whether it is strong enough (Static Stress).\nRoute: create_study -> set_study_material -> add_constraint -> add_load -> precheck_study -> solve_study -> study_results -> study_probe (if needed); about 9 s in all.\n(Guessed from the request's words: where it does not fit them, follow the request.)\nNot said yet: ask the person in one message, or take the default and say so (4 questions): (1) Which material? (2) Where is it held or bolted down (which faces or holes do not move)? (3) What load must it carry: how much (N, or a mass in kg), where and in which direction? (4) What safety factor is enough?\nNext: create_study.\n{\"goals\":[{\"id\":\"strength\",\"goal\":\"find out whether it is strong enough (Static Stress)\"}],\n\"workspaces\":[{\"workspace\":\"simulation\",\"title\":\"SIMULATION\",\"tab\":null}],\n\"route\":[\n{\"step\":1,\"tool\":\"create_study\",\"why\":\"a Static Stress study of the design\"},\n{\"step\":2,\"tool\":\"set_study_material\",\"why\":\"the material the part is made of (its stiffness and yield strength set the safety factor)\"},\n{\"step\":3,\"tool\":\"add_constraint\",\"why\":\"fixed where it is held or bolted\",\"args\":{\"kind\":\"fixed\"}},\n{\"step\":4,\"tool\":\"add_load\",\"why\":\"the force or pressure, where and in which direction\"},\n{\"step\":5,\"tool\":\"precheck_study\",\"why\":\"everything the solve needs, before the long part\"},\n{\"step\":6,\"tool\":\"solve_study\",\"why\":\"mesh and solve (CalculiX); the window waits meanwhile\"},\n{\"step\":7,\"tool\":\"study_results\",\"why\":\"safety factor, stress and displacement with where they are\"},\n{\"step\":8,\"tool\":\"study_probe\",\"why\":\"the numbers at the places that matter (a hole's edge, a face)\",\"when\":\"when the person asks about a place\"}],\n\"ask_first\":[\n{\"id\":\"material\",\"question\":\"Which material?\",\"default\":\"aluminium 6061\"},\n{\"id\":\"fixed_where\",\"question\":\"Where is it held or bolted down (which faces or holes do not move)?\",\"default\":\"the mounting holes or the face it is bolted to\"},\n{\"id\":\"load\",\"question\":\"What load must it carry: how much (N, or a mass in kg), where and in which direction?\"},\n{\"id\":\"safety\",\"question\":\"What safety factor is enough?\",\"default\":\"2\"}],\n\"cost\":{\"about\":\"about 9 s\",\"slow_steps\":[{\"tool\":\"solve_study\",\"seconds\":6.8,\"about\":\"about 7 s\"}]},\n\"avoid\":[\"Every tool works from any workspace: do not switch workspaces to use a tool (show_workspace only shows the person where you work).\"],\n\"notes\":[\"Static Stress takes small movements and a material that springs back. Past about a tenth of the part's length or half the thickness of a thin plate, or past the yield strength, and for rubber or parts that open or slide a lot, make a nonlinear_static study instead (a snap fit, a clip or a press fit: a quasi_static one); for a fall or a blow an event one.\"],\n\"next\":{\"tool\":\"create_study\",\"args\":{}},\n\"design\":{\"open\":true,\"name\":\"Example\",\"units\":\"mm\",\"workspace\":null,\"meshes\":[],\"solids\":[{\"id\":\"Body\",\"label\":\"Body1\",\"faces\":6,\"steps\":1,\"base\":\"features\",\"sheet_metal\":false,\"thin\":false}]}}",
    "is_error": false
   }
  },
@@ -18995,241 +19230,6 @@
   "note": "a fall of the plate from 1 m onto a hard floor, ready to solve",
   "answer": {
    "text": "Done: new event study 'Study 1 - Event Simulation' (id 'SimStudy'): Body1 hits Floor at 4.43 m/s after a fall of 1000 mm, and is followed for 1 ms. Floor (id 'Body001') is rigid and held, a new body of the design. It lands as it stands: turn the part first for a corner or an edge. Next: set_study_material, study_settings mesh_size (coarse first), solve_study: it can take many minutes; study_results then says when the hit was not over yet.",
-   "is_error": false
-  }
- },
- "my_library#1": {
-  "setup": "plate_hole",
-  "setup_calls": [
-   {
-    "tool": "new_design",
-    "args": {
-     "name": "Example"
-    }
-   },
-   {
-    "tool": "create_sketch",
-    "args": {
-     "plane": "XY",
-     "geometry": [
-      {
-       "rect": [
-        0,
-        0,
-        60,
-        40
-       ],
-       "name": "base"
-      }
-     ]
-    }
-   },
-   {
-    "tool": "extrude",
-    "args": {
-     "profile": "Sketch1",
-     "distance": 10
-    }
-   },
-   {
-    "tool": "create_sketch",
-    "args": {
-     "plane": "XY",
-     "offset": 10,
-     "geometry": [
-      {
-       "circle": [
-        30,
-        20,
-        4
-       ]
-      }
-     ]
-    }
-   },
-   {
-    "tool": "hole",
-    "args": {
-     "sketch": "Sketch2",
-     "diameter": 8,
-     "through_all": true
-    }
-   }
-  ],
-  "args": {
-   "action": "add",
-   "component": "Body1",
-   "name": "Mounting plate",
-   "category": "Brackets"
-  },
-  "note": "keep a part of this design for the others",
-  "answer": {
-   "text": "Mounting plate is in My Library (key mech:Brackets/Mounting plate.FCStd). The design is not changed.\n{\"key\":\"mech:Brackets/Mounting plate.FCStd\",\"name\":\"Mounting plate\",\"category\":\"Brackets\",\"kind\":\"mechanical\",\"source\":\"Example\"}",
-   "is_error": false
-  }
- },
- "my_library#2": {
-  "setup": "plate_hole",
-  "setup_calls": [
-   {
-    "tool": "new_design",
-    "args": {
-     "name": "Example"
-    }
-   },
-   {
-    "tool": "create_sketch",
-    "args": {
-     "plane": "XY",
-     "geometry": [
-      {
-       "rect": [
-        0,
-        0,
-        60,
-        40
-       ],
-       "name": "base"
-      }
-     ]
-    }
-   },
-   {
-    "tool": "extrude",
-    "args": {
-     "profile": "Sketch1",
-     "distance": 10
-    }
-   },
-   {
-    "tool": "create_sketch",
-    "args": {
-     "plane": "XY",
-     "offset": 10,
-     "geometry": [
-      {
-       "circle": [
-        30,
-        20,
-        4
-       ]
-      }
-     ]
-    }
-   },
-   {
-    "tool": "hole",
-    "args": {
-     "sketch": "Sketch2",
-     "diameter": 8,
-     "through_all": true
-    }
-   },
-   {
-    "tool": "my_library",
-    "args": {
-     "action": "add",
-     "component": "Body1",
-     "name": "Mounting plate",
-     "category": "Brackets"
-    }
-   }
-  ],
-  "args": {
-   "action": "search",
-   "search": "plate"
-  },
-  "note": "is there one already?",
-  "answer": {
-   "text": "9 found, 1 of them the person's own.\n{\"parts\":[\n{\"key\":\"mech:Brackets/Mounting plate.FCStd\",\"name\":\"Mounting plate\",\"category\":\"Brackets\",\"kind\":\"mechanical\",\"source\":\"Example\"},\n{\"key\":\"elec:fission|Mounting hole M2\",\"name\":\"Mounting hole M2\",\"category\":\"Marks\",\"kind\":\"electronic\",\"license\":\"LGPL-2.1-or-later, free to use in your own designs\",\"insert_with\":\"electronics_schematic\"},\n{\"key\":\"elec:fission|Mounting hole M2 with pad\",\"name\":\"Mounting hole M2 with pad\",\"category\":\"Marks\",\"kind\":\"electronic\",\"license\":\"LGPL-2.1-or-later, free to use in your own designs\",\"insert_with\":\"electronics_schematic\"},\n{\"key\":\"elec:fission|Mounting hole M2.5\",\"name\":\"Mounting hole M2.5\",\"category\":\"Marks\",\"kind\":\"electronic\",\"license\":\"LGPL-2.1-or-later, free to use in your own designs\",\"insert_with\":\"electronics_schematic\"},\n{\"key\":\"elec:fission|Mounting hole M2.5 with pad\",\"name\":\"Mounting hole M2.5 with pad\",\"category\":\"Marks\",\"kind\":\"electronic\",\"license\":\"LGPL-2.1-or-later, free to use in your own designs\",\"insert_with\":\"electronics_schematic\"},\n{\"key\":\"elec:fission|Mounting hole M3\",\"name\":\"Mounting hole M3\",\"category\":\"Marks\",\"kind\":\"electronic\",\"license\":\"LGPL-2.1-or-later, free to use in your own designs\",\"insert_with\":\"electronics_schematic\"},\n{\"key\":\"elec:fission|Mounting hole M3 with pad\",\"name\":\"Mounting hole M3 with pad\",\"category\":\"Marks\",\"kind\":\"electronic\",\"license\":\"LGPL-2.1-or-later, free to use in your own designs\",\"insert_with\":\"electronics_schematic\"},\n{\"key\":\"elec:fission|Mounting hole M4\",\"name\":\"Mounting hole M4\",\"category\":\"Marks\",\"kind\":\"electronic\",\"license\":\"LGPL-2.1-or-later, free to use in your own designs\",\"insert_with\":\"electronics_schematic\"},\n{\"key\":\"elec:fission|Mounting hole M4 with pad\",\"name\":\"Mounting hole M4 with pad\",\"category\":\"Marks\",\"kind\":\"electronic\",\"license\":\"LGPL-2.1-or-later, free to use in your own designs\",\"insert_with\":\"electronics_schematic\"}]}",
-   "is_error": false
-  }
- },
- "my_library#3": {
-  "setup": "plate_hole",
-  "setup_calls": [
-   {
-    "tool": "new_design",
-    "args": {
-     "name": "Example"
-    }
-   },
-   {
-    "tool": "create_sketch",
-    "args": {
-     "plane": "XY",
-     "geometry": [
-      {
-       "rect": [
-        0,
-        0,
-        60,
-        40
-       ],
-       "name": "base"
-      }
-     ]
-    }
-   },
-   {
-    "tool": "extrude",
-    "args": {
-     "profile": "Sketch1",
-     "distance": 10
-    }
-   },
-   {
-    "tool": "create_sketch",
-    "args": {
-     "plane": "XY",
-     "offset": 10,
-     "geometry": [
-      {
-       "circle": [
-        30,
-        20,
-        4
-       ]
-      }
-     ]
-    }
-   },
-   {
-    "tool": "hole",
-    "args": {
-     "sketch": "Sketch2",
-     "diameter": 8,
-     "through_all": true
-    }
-   },
-   {
-    "tool": "my_library",
-    "args": {
-     "action": "add",
-     "component": "Body1",
-     "name": "Mounting plate",
-     "category": "Brackets"
-    }
-   },
-   {
-    "tool": "new_design",
-    "args": {
-     "name": "Robot"
-    }
-   }
-  ],
-  "args": {
-   "action": "insert",
-   "part": "Mounting plate",
-   "at": [
-    0,
-    0,
-    50
-   ]
-  },
-  "note": "a copy of it in another design, one undo step",
-  "answer": {
-   "text": "Inserted Mounting plate from My Library as component 'Mounting plate' (id 'Component'), in the design from [0, 0, 50] to [60, 40, 60].",
    "is_error": false
   }
  },

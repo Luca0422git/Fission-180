@@ -1185,7 +1185,12 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   modules anew: 13 minutes into the final build (2026-12-24). What `Init.py` imports keeps its own imports inside its functions.
 - **Run the tests the way GitHub does, not only with `pytest`** (2026-12-24): the project's runner used unittest, which passes over plain
   `def test_...()` functions; 43 files of the Electronics workspace (1,616 tests) were green with pytest on their branch and would all have
-  been red ("ran no test") on `develop`. `unit_parallel.py` runs such files with pytest now, and `gui_env.sh --install` brings it.
+  been red ("ran no test") on `develop`. `unit_parallel.py` runs such files with pytest now, and `gui_env.sh --install` brings it (`windows_unit.py` too).
+- **Qt takes one application per run, and the first one decides** (2026-12-24): without a window a drawing started a `QCoreApplication` (events
+  only), and the AI's pictures of a circuit then had no fonts until the end. Whoever needs Qt without a window asks `compat.running_qt()`.
+  Each tool was green alone; only the run of ALL tools one after the other (`run_tests.sh --only headless`) showed it: run it after a merge.
+- **A new workspace asks what the headset and the phone do with it** (`quest_shell_core`: `LEFT_OUT_WORKSPACES`, `PHONE`), and
+  `tools/fission180/android/quest_mode_check.sh` (three minutes here) says whether it was forgotten.
 - **"The app has settled" knows the browser's and the timeline's clock, not every panel's**: the Pre-check light looks at the design on a
   clock of its own (0.5 s), so a test read it before its turn, once in many runs (2026-12-24). `simsetup_steps.light()` waits for it now.
   To prove such a race, set the clock to the worst moment on purpose (`timer.start(700)` just before the click): it fails every time.

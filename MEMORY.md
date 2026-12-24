@@ -8,10 +8,12 @@ done, what was learned, what is next. Newest session goes at the top of the log.
 `develop`; the others hand over their branch and its commit. Luca: "Merge those two now" (simulation, electronics), and Beta 7 waits for Partdown.
 - [x] `next/simulation` bf11eccf8d, then `next/electronics` ef395353e9. Found while merging: Electronics took `shape.BoundBox` for the key and
   the place of a 3D model, so a model that had been on the screen was kept twice, a hair off (now `shape_box`; test `drawn_or_not` in
-  `elec_my_library_check`); the AI tool `drop_test` had no headless call; three help texts still said drops do not exist.
+  `elec_my_library_check`); the AI tool `drop_test` had no headless call; three help texts still said drops do not exist. GitHub's first run
+  then found: Electronics was offered in the headset (now "on the PC", as drawings are: flat pages), no circuit picture for the AI once a drawing
+  had been changed without a window (`compat.running_qt`), and the circuit tests had never run on Windows (now: all but two passed at once).
 - [ ] `track/partdown` (its session sends the commit; one squashed commit) and [ ] `next/generative` (many conflicts with simulation: keep both sides).
 - [ ] Then: the version number, `docs/fission180/dev/next-release-notes.md` into `CHANGELOG.md`, `core_id.sh` says whether a full build is needed.
-- Never run on Windows yet: the four new studies and Electronics. Injection Molding needs SciPy (in `package/rattler-build/recipe.yaml`).
+- Never tried in a window on Windows yet: the four new studies and Electronics. Injection Molding needs SciPy (in `package/rattler-build/recipe.yaml`).
 
 **0.1.0-beta.6.0.2 is out (2026-12-24 16:41 UTC, tag and `Release` on 19053ef496): `develop` is open.** Branches that started from
 `track/all` join `develop` now (`git merge origin/develop` first). Before a push that starts the tests, run all quick unit tests (under

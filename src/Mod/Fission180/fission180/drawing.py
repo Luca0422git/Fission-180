@@ -4654,9 +4654,6 @@ def delete_objects(doc, objects):
     return removed
 
 
-_EVENTS = {}  # (without a window: the Qt application whose events TechDraw waits for)
-
-
 def _draw_details_again(page):
     """Without a window: the page's detail views as the design is now (a design changed twice
     in a row left them at the first change: wait_for_detail_cuts), and its aligned sections
@@ -4685,16 +4682,13 @@ def wait_for_detail_cuts(timeout_ms=30000):
     if App.GuiUp:
         return True
     try:
-        from PySide import QtCore
+        from .compat import QtCore, running_qt
 
         done = bool(QtCore.QThreadPool.globalInstance().waitForDone(int(timeout_ms)))
         # TechDraw hears that the cut is done through an event, and leaves a detail as it is
         # until then: without events it never drew the detail again after the first time (the
         # DXF went on showing a hole that was deleted; drawings bug hunt 3, 2026-12-21).
-        app = QtCore.QCoreApplication.instance() or _EVENTS.get("app")
-        if app is None:
-            app = _EVENTS["app"] = QtCore.QCoreApplication([])
-        app.processEvents()
+        running_qt().processEvents()
         return done
     except Exception as exc:
         log("waiting for detail cuts: %s" % exc)
