@@ -34,15 +34,26 @@ A pass by less than 1.25 times the wanted safety factor is checked again on a fi
 the parts measured so far (brackets and bars; the largest gap between the usual and a much finer mesh was 1.19), not on a theory.
 
 **The edge of what is held.** A face held rigidly stops being held at its edge all at once. Some loads make a calculated stress there
-that has no highest value: every finer mesh finds a higher one. So the check is solved twice, the second time with elements half as
-big along those edges (a tenth of a hole's radius, or of a flat face's smaller side), and for each held face in each load case it
-looks at how much the stress there grew: up to 10 % it counts, from 20 % on it does not and the lowest safety factor outside a narrow
-band round the edge does (a quarter of the radius, a fifth of the smaller side), in between part of it counts. What could not be
-compared counts. The band goes round the edge only: a hold that is too weak in its middle is still found. The numbers come from
-plates with holes of 2, 4 and 10 mm radius and from bars held by an end, on five meshes each (`dev/bench/generative-3.md`); not
-covered by those: moments and twist, two holes that share a load, plates of other thicknesses than 10 mm. The Static Stress study
-Fission 180 gives you with the body leaves nothing out, so it can show a lower safety factor right at such an edge.
-Checks: `FISSION180_SHAPE_ONLY=rims,hold`.
+that has no highest value: every finer mesh finds a higher one (theory for steel: 1.22 times with elements half as big). Others make
+one that is real. The check meshes those edges finely (a tenth of a hole's radius or of its length, the smaller; of a flat face's
+smaller side), looks at the highest stress outside a narrow band round them (a quarter of the radius or length, a fifth of the smaller
+side), and counts the edge itself with **at most a tenth more than that**. Two solves, the second with elements half as big, say
+whether the mean stress along the edge settles: grown by up to 2 %, the edge counts in full, from 10 % on only with the tenth, evenly
+between. What could not be compared counts in full. The band goes round the edge only: the rest of the held face counts always, so a
+hold that is too weak in its middle is still found.
+
+Why this way: one node's highest stress is chance (on one body it grew 1.11, 1.22 and 1.14 times from mesh to mesh), and an earlier rule
+that let its growth decide gave the same part a safety factor of 1.7 or 2.4 depending on the mesh. The mean along the edge is steady
+(1.004 to 1.03 where the stress is real, 1.17 to 1.26 where it is not), and a real peak runs along the whole bore, so at least nine
+tenths of it are outside the band. The limits were set on plates with holes of 2, 4 and 10 mm radius loaded in nine directions, held flat
+ends of three sections and two free-formed bodies (`held-rim-nodes.md`). The price: up to a tenth of the strength is given away where the
+edge is not real. Not covered: moments and twist, two holes that share a load. The Static Stress study Fission 180 gives you
+with the body does not do this: its number at such an edge depends on its mesh. Checks: `FISSION180_SHAPE_ONLY=rims,hold`.
+
+**A second check that is one.** A smaller element size alone can leave the mesh as it was, where the held edges and the round faces set
+it. So the finer check puts elements half as long at the places the first numbers came from, turns half as far per element, and then
+compares the lengths there: not at least a quarter shorter, there is no second answer, and the card says "could not be checked on a finer
+mesh", in amber.
 
 **Flat elements.** Free-formed bodies get a few elements from the mesher that have next to no height. The check asks Gmsh for a second
 pass over the mesh (its Netgen optimizer; no other study does), and looks at the elements its numbers come from: is one flatter than a

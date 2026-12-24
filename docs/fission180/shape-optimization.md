@@ -36,8 +36,10 @@ The shape is built from small cubes, so an area thinner than a cube keeps one wh
 - **Amber, "This shape is poor"**: strong enough, but the same weight could do much more. The notes say how to do better, mostly
   more material or a finer Detail. Amber also stands for a result that is out of date.
 - **"Right at the edge of what Fixed 1 holds ..."** in the notes: the study holds a bolt hole perfectly stiff, a real bolt gives a
-  little. The calculated stress just at that edge can then be no real number: it grows with every finer mesh. Fission 180 tries that
-  out, and leaves the edge out only where it grows. Check the bolt and what it presses on separately.
+  little. The calculated number just at that edge depends on the mesh, so it counts with at most a tenth more than the highest stress
+  beside it, unless two meshes agree about it. Check the bolt and what it presses on separately.
+- **Amber, "Close to the limit ... could not be checked on a finer mesh"**: it passed once, narrowly, and nothing confirms it. Let a bit
+  more material stay.
 - **Just enough** is checked twice, the second time with a finer mesh, and the lower number counts. So a part that seems to pass
   may still turn out red.
 - **Red**: it does not. The card then offers a heavier part, for example "Try again with 45 % of the weight": one click.

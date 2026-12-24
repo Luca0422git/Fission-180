@@ -126,8 +126,9 @@ class Verdict(unittest.TestCase):
         self.assertIn("2 closed hollows inside", score.hollow(2))
         state, text = score.verdict(dict(first, once="No mesh."), 2.0)  # (the second check failed: no green)
         self.assertEqual(state, score.UNKNOWN)
-        self.assertIn("safety factor 2, wanted 2, is too close to rely on one mesh", text)
-        self.assertTrue(text.endswith("gave no answer: No mesh."))
+        self.assertEqual(text, "Close to the limit: safety factor 2, wanted 2, and it could not be checked on a finer mesh: No mesh.")
+        self.assertEqual(score.tone({"state": state, "text": text}), "amber")
+        self.assertEqual(score.tone({"state": state, "text": "The check does not agree"}), "red")
         self.assertEqual(score.verdict(dict(first, safety=1.5, once=""), 2.0)[0], score.WEAK)
 
     def test_advice(self):

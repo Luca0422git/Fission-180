@@ -532,7 +532,7 @@ NEAR = 1.25  # times the wanted safety factor: under it a pass is checked again 
 FINER = 0.6  # bracket: 2.00 of 2 wanted, and 1.80 on the finer mesh)
 
 
-ONCE = "Not checked well enough: safety factor %s, wanted %s, is too close to rely on one mesh, and the second check with a finer mesh gave no answer%s"
+ONCE = "Close to the limit: safety factor %s, wanted %s, and it could not be checked on a finer mesh%s"
 
 
 PASSED, TOO_WEAK, MOVES, NOT_KNOWN, POOR, NOT_ASKED = "good", "too weak", "moves too far", "not known", "poor shape", "not as asked"
@@ -553,7 +553,7 @@ def outcome(shape):
 def tone(shape):
     """"green", "amber" or "red": the colour of the verdict."""
     if shape["state"] != GOOD:
-        return "red"
+        return "amber" if shape.get("text", "").startswith(ONCE[:19]) else "red"
     return "green" if outcome(shape) == PASSED else "amber"
 
 
@@ -612,15 +612,11 @@ def at_rims(rims, result):
         return ["%s the stress is highest. It could not be compared with a second mesh, so it counts." % where]
     if worst["safety"] >= 0.98 * lowest:
         return []
-    grew = "with elements half as big the stress there grew by %d %%" % round(100.0 * (worst["times"] - 1.0))
+    much = "with up to a tenth on top of the highest stress beside it" if worst["share"] == 0 else "only partly"
     more = " (further away than usual: the held edges are too long for finer elements)" if worst["coarser"] > 1.01 else ""
-    said = "%s the calculated safety factor is %s, " % (where, fmt(worst["safety"], 3))
-    if worst["share"] > 0:
-        said += "but that is only partly settled (%s), so part of it is counted: %s." % (grew, fmt(lowest, 3))
-    else:
-        said += "but that is no real number: %s, and it would go on, because a real bolt or wall gives a little. What counts is %s, the lowest " \
-                "without the %s mm round that edge%s." % (grew, fmt(lowest, 3), fmt(worst["band"], 2), more)
-    return [said + " Check the bolt and what it presses on separately."]
+    return ["%s the calculated safety factor is %s, but that number depends on the mesh: a real bolt or wall gives a little, the "
+            "calculated one does not. So this edge is counted %s%s: %s. Check the bolt and what it presses on separately." % (
+                where, fmt(worst["safety"], 3), much, more, fmt(lowest, 3))]
 
 
 def disagree(found, estimate, corner=False):
