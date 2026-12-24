@@ -98,7 +98,8 @@ def _one_solid(work, shape, volumes, facts, faces, size, tell):
         why = "it goes through itself" if folded(p, t, work) else ""
         tell()
         try:
-            made = None if why else _common(_facetted(p, t), shape, volumes, facts["pieces"])
+            made = None if why else _common(
+                _facetted(p, t), shape, volumes, facts["pieces"], core.BUBBLE * work.grid.cell_volume)
         except (VoxelError, Part.OCCError):
             made, why = None, "it could not be cut to the original"
         if made is not None and turn == 0 and abs(made.Volume - facts["volume"]) > 0.003 * facts["volume"]:
@@ -117,7 +118,14 @@ def _one_solid(work, shape, volumes, facts, faces, size, tell):
             break
         # only there, from the best so far: a new surface all over would have needles of its own
         p = core.nudged(best[3], t, best[2][:60], 0.12 * work.edge * work.step, turn)
-    return best[:2] if best else (None, why)
+    if best is None:
+        return None, why
+    # (big facets can cut through a thin rib, or shut a narrow opening, that the smooth body has)
+    p, t = best[0].tessellate(0.02 * work.step)
+    ribs, webs = work.against_density(*core._whole([tuple(q) for q in p], t))
+    if ribs or webs:
+        return None, "a thin rib would be cut" if ribs else "an opening would be closed"
+    return best[:2]
 
 
 def folded(p, t, work=None):
@@ -271,8 +279,9 @@ def _facetted(p, f):
     return out
 
 
-def _common(free, shape, volumes, pieces):
-    """What the free body and the original have in common, with the kept volumes, without crumbs."""
+def _common(free, shape, volumes, pieces, bubble=0.0):
+    """What the free body and the original have in common, with the kept volumes, without crumbs, and without closed hollows
+    smaller than `bubble` mm3 (left between a facet and a kept volume's face; the mesh has none of them)."""
     free, shape = _nameless(free), _nameless(shape)
     volumes = [_nameless(v) for v in volumes]
     out = free.common(shape)
@@ -282,10 +291,30 @@ def _common(free, shape, volumes, pieces):
         whole = merge_faces.refined(out, what="optimized body")
         if whole.isValid() and abs(whole.Volume - out.Volume) < 1e-6 * abs(out.Volume):
             out = whole
-    solids = sorted(out.Solids, key=lambda s: -s.Volume)[: max(1, pieces)]
+    solids = [_without_bubbles(s, bubble) for s in sorted(out.Solids, key=lambda s: -s.Volume)[: max(1, pieces)]]
     if not solids:
         raise VoxelError("Nothing is left of the body.")
     return solids[0] if len(solids) == 1 else Part.makeCompound(solids)
+
+
+def _without_bubbles(solid, bubble):
+    if bubble <= 0 or len(solid.Shells) < 2:
+        return solid
+    outer = solid.OuterShell
+    inner = [s for s in solid.Shells if not s.isSame(outer)]
+    stay = [s for s in inner if abs(Part.Solid(s).Volume) >= bubble]
+    if len(stay) == len(inner):
+        return solid
+    out = Part.Solid(outer)
+    if out.Volume < 0:
+        out.reverse()
+    if stay:
+        hollows = [Part.Solid(s) for s in stay]
+        for one in hollows:
+            if one.Volume < 0:
+                one.reverse()
+        out = out.cut(hollows).Solids[0]
+    return out if out.isValid() and 0 <= out.Volume - solid.Volume <= bubble * len(inner) * 1.001 else solid
 
 
 def _nameless(shape):

@@ -151,6 +151,24 @@ class Filled(unittest.TestCase):
             inside = (np.einsum("ij,kj->ik", q, n) - np.einsum("kj,kj->k", p[f[:, 0]], n) <= 0).all(axis=1)
             self.assertAlmostEqual(filled[tuple(cell)], inside.mean(), delta=0.03)
 
+    def test_a_flat_top_that_rounding_made_uneven(self):
+        """Corners at 4.000000000000003 and 3.999999999999997 on a plane of the grid: a closed body was refused as one with a
+        hole in it (the bracket of the shape study, 2026-12-24)."""
+        many, some = 14, np.random.default_rng(3)
+        way = np.arange(many) * 20.0 / (many - 1)
+        x, y = (w + 0.0 for w in np.meshgrid(way, way, indexing="ij"))
+        x[1:-1, 1:-1] += some.uniform(-0.5, 0.5, (many - 2, many - 2))
+        y[1:-1, 1:-1] += some.uniform(-0.5, 0.5, (many - 2, many - 2))
+        top = np.stack([x, y, 4.0 + some.integers(-4, 5, x.shape) * 8.9e-16], axis=-1).reshape(-1, 3)
+        low, n = top * [1, 1, 0], many * many
+        at = np.arange(n).reshape(many, many)
+        a, b, c, d = (w.reshape(-1) for w in (at[:-1, :-1], at[1:, :-1], at[1:, 1:], at[:-1, 1:]))
+        sheet = np.vstack([np.column_stack([a, b, c]), np.column_stack([a, c, d])])
+        rim = np.concatenate([at[:, 0], at[-1, 1:], at[-2::-1, -1], at[0, -2:0:-1]])
+        after = np.roll(rim, -1)
+        sides = np.vstack([np.column_stack([rim + n, after + n, after]), np.column_stack([rim + n, after, rim])])
+        self.same_volume(np.vstack([top, low]), np.vstack([sheet, sheet[:, ::-1] + n, sides]), 1.0, 1600.0)
+
     def test_mirrored_body_mirrored_grid(self):
         p, f = tube(7, 5, holes=3)
         g, filled = vc.voxelize(p, f, 0.8)
