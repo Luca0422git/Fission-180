@@ -4,7 +4,7 @@
     found = drc.check(design)                          -> Found: a list of Finding, errors first
     drc.check(design, only={"clearance"}, area=(x1, y1, x2, y2), progress=f(done, what), cancel=f() -> bool)
     found.notes      sentences: custom rules that were not understood, that it was stopped...: show them to the person
-    found.accepted   the findings the person has accepted before (Rules.exclusions)
+    found.accepted   the findings the person has accepted before (Rules.exclusions); one that is worse now is found again
 
     now = drc.Live(design)                             # while something is being dragged
     now.moved(["uid"]) -> [Finding]                    # these footprints, tracks, vias were moved: what is wrong with them
@@ -23,7 +23,7 @@ import re
 
 from . import connect, geom, items, netlist, place, poly
 from .dru import read as read_custom
-from .finding import Finding, sort
+from .finding import Finding, sort, worse
 from .geom import Shape
 from .model import field_value
 from .netrules import NetRules, own_clearance, pair_base, pair_partner
@@ -133,9 +133,35 @@ def accepted(rules, finding):
     return _Accepted(rules).has(finding)
 
 
+def accept(rules, finding, on=True):
+    """The person accepts a finding as it is now, or does not any more."""
+    key, uids = finding.key(), set(finding.items)
+    text = lambda one: one[0] if isinstance(one, (list, tuple)) and one else one  # noqa: E731
+    if on:
+        if not accepted(rules, finding):
+            rules.exclusions.append(key)
+        rules.measured.pop(key, None)
+        if finding.value is not None:
+            rules.measured[key] = finding.value
+    else:
+        rules.exclusions[:] = [one for one in rules.exclusions if text(one) != key and not (uids and uids <= set(str(text(one)).split("|")))]
+        rules.measured.pop(key, None)
+
+
+def remember(rules, found):
+    """What was accepted without a measure beside it (in KiCad, or before there were any) counts as accepted at what is measured now."""
+    worst = {}
+    for one in found.accepted:
+        key = one.key()
+        if one.value is not None and key not in rules.measured and (key not in worst or worse(one, worst[key])):
+            worst[key] = one.value
+    rules.measured.update(worst)
+    return worst
+
+
 class _Accepted:
     def __init__(self, rules):
-        self.keys, self.theirs = set(), set()
+        self.keys, self.theirs, self.measured = set(), set(), rules.measured
         for one in rules.exclusions:
             text = one[0] if isinstance(one, (list, tuple)) and one else one
             if not isinstance(text, str):
@@ -1461,7 +1487,9 @@ class Checker:
                          [one.uid], (one.x, one.y))
         for name, part in nets.parts.items():
             one = matched.get(name)
-            if one is not None:
+            if one is not None and not part.on_board:
+                self.add("extra_footprint", "%s is on the board; the schematic says it does not belong there." % name, [one.uid], (one.x, one.y))
+            elif one is not None:
                 self._against(name, part, one, nets)
             elif part.on_board:
                 self.add("missing_footprint", "%s (%s) is in the schematic, but not on the board." % (name, part.value or "no value"),
@@ -1874,9 +1902,18 @@ def check(design, only=None, area=None, progress=None, cancel=None, unit="mm", s
         out.stopped = True
         out.notes.append("The check was stopped before its end.")
     taken = _Accepted(design.rules)
+    size = lambda one, value: "%d" % value if one.rule == "too_many_vias" else checker.size(value)  # noqa: E731
     let = {id(checker.found[key]) for key in checker.let}
     for one in sort(finding for finding in checker.found.values() if finding.rule in wanted):
-        (out.accepted if id(one) in let or taken.has(one) else out).append(one)
+        if id(one) in let or not taken.has(one):
+            (out.accepted if id(one) in let else out).append(one)
+            continue
+        before = taken.measured.get(one.key())
+        if worse(one, before):
+            one.text += " Accepted at %s, now %s." % (size(one, before), size(one, one.value))
+            out.append(one)
+        else:
+            out.accepted.append(one)
     return out
 
 
@@ -1963,4 +2000,4 @@ def live(design, moved_items):
     return Live(design).moved([getattr(one, "uid", one) for one in moved_items], update=False)
 
 
-__all__ = ["check", "live", "Live", "Checker", "Found", "SEVERITIES", "NOT_CHECKED", "EPSILON", "accepted", "severity", "LIVE_RULES"]
+__all__ = ["check", "live", "Live", "Checker", "Found", "SEVERITIES", "NOT_CHECKED", "EPSILON", "accept", "accepted", "remember", "severity", "LIVE_RULES"]

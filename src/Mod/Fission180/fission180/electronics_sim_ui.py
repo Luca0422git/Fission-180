@@ -16,6 +16,7 @@ from . import electronics_draw as draw
 from .compat import QtCore, QtWidgets
 from .ecad import model as m
 from .ecad import netlist, sch_ops, sim_setup, spice, spice_design, spice_verdict
+from .ecad.model import Fact
 from .electronics_draw import Item
 from .electronics_plot import Curve, Plot
 from .electronics_sch_panels import _Wrapped
@@ -293,7 +294,7 @@ class SimPanel(QtWidgets.QScrollArea):
         def work(design):
             setup = sim_setup.of(design)
             change(setup)
-            design.simulation = setup
+            design.simulation = sim_setup.kept(design, setup)
             return sch_ops.Did(self.page.sheet)
 
         self.page.do("Simulation Settings", work)
@@ -746,12 +747,24 @@ class SimPanel(QtWidgets.QScrollArea):
         if kind == "finding":
             self.page.check()  # (of the drawing as it is now)
             if not self.page.errors.open(which):
-                self.page.tell("The check does not find that any more.")
+                self.page.tell(Fact("The check does not find that any more."))
             return
         line = self.verdict.lines[which]
-        if line.references:  # (a line about several parts: each click goes to the next)
+        if line.offer:  # (this run cannot show it: the one that does)
+            QtCore.QTimer.singleShot(0, lambda: self._guard(self.offered, line.offer))  # (the list it stands in goes)
+        elif line.references:  # (a line about several parts: each click goes to the next)
             turn = self.at_part[which] = (self.at_part.get(which, -1) + 1) % len(line.references)
-            self._go_part(line.references[turn], model=line.level == "left")
+            self._go_part(line.references[turn], model=line.level == "left" and not line.idle)
+
+    def offered(self, offer):
+        """The run a line of the verdict proposes: one step to undo, and it is worked out."""
+
+        def change(setup):
+            setup["kind"] = offer["kind"]
+            setup[offer["kind"]].update({"stop": offer["stop"], "step": ""})
+
+        self._set(change)
+        self.run()
 
     def _go_part(self, reference, model=False):
         placed = sch_ops.symbol_called(self.page.design, reference)
@@ -838,7 +851,7 @@ class SimPanel(QtWidgets.QScrollArea):
         try:
             with open(path, "w", encoding="utf-8") as handle:
                 handle.write(text.replace("\t", ",") if path.lower().endswith(".csv") else text)
-            self.page.tell("Saved: %s" % path)
+            self.page.tell(Fact("Saved: %s" % path))
         except OSError as exc:
             self.page.tell("It could not be saved: %s" % exc)
 

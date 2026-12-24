@@ -82,13 +82,17 @@ def keep_shape(obj, shape, colours, name, origin):
     mark = "%s|%d|%d|%.9g|%.9g|%.9g|%.9g|%.9g" % (text, len(shape.Faces), len(shape.Vertexes), box.XMin, box.YMin, box.ZMin, box.DiagonalLength, shape.Area)
     key = hashlib.sha1(mark.encode()).hexdigest()[:12]
     if not hasattr(obj, SHAPE + key):
-        import Part  # noqa: F401  (its property types)
-
-        obj.addProperty("Part::PropertyPartShape", SHAPE + key, "Electronics", "", 4 | 8)
-        obj.addProperty("App::PropertyString", INFO + key, "Electronics", "", 4 | 8)
-        setattr(obj, SHAPE + key, shape)
-        setattr(obj, INFO + key, text)
+        _put_kept(obj, key, shape, text)
     return SCHEME + key
+
+
+def _put_kept(obj, key, shape, text):
+    import Part  # noqa: F401  (its property types)
+
+    obj.addProperty("Part::PropertyPartShape", SHAPE + key, "Electronics", "", 4 | 8)
+    obj.addProperty("App::PropertyString", INFO + key, "Electronics", "", 4 | 8)
+    setattr(obj, SHAPE + key, shape)
+    setattr(obj, INFO + key, text)
 
 
 # A part that comes from a zip or a library on this computer brings its 3D model along. The file is read before the undo step
@@ -124,6 +128,19 @@ def read_lent(footprints):
     return notes
 
 
+def _own_copy(obj, path):
+    """A part copied from another electronics design brings a path of that design's kept shape: this one keeps it too (the other
+    one can be deleted, or be in another file)."""
+    key = path[len(SCHEME):]
+    if hasattr(obj, SHAPE + key):
+        return
+    for doc in [obj.Document] + [one for one in App.listDocuments().values() if one != obj.Document]:
+        for other in electronics.designs(doc):
+            if other is not obj and hasattr(other, SHAPE + key):
+                _put_kept(obj, key, getattr(other, SHAPE + key).copy(), getattr(other, INFO + key, ""))
+                return
+
+
 def keep_lent(obj, design, changed):
     """The follower: 3D models that came along with a part are kept in the design."""
     from .ecad import store
@@ -132,6 +149,8 @@ def keep_lent(obj, design, changed):
     for section, many in (("library", design.library.footprints), ("board", design.board.footprints)):
         if not any(one.startswith(section) for one in changed):
             continue
+        for path in {model.path for footprint in many for model in footprint.models if model.path.startswith(SCHEME)}:
+            _own_copy(obj, path)
         for model in (model for footprint in many for model in footprint.models if model.path in _LENT):
             if model.path not in done:
                 done[model.path] = _kept_path(obj, model.path)
@@ -139,6 +158,9 @@ def keep_lent(obj, design, changed):
                 model.path = done[model.path]
                 out.add(section)
     return [one for one in store.NAMES if one.startswith(tuple(out))] if out else None
+
+
+electronics.follow_first(keep_lent)
 
 
 def _kept_path(obj, path):

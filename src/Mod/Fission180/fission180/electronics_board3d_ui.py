@@ -121,7 +121,7 @@ class CreatePCBPanel(taskui.Panel):
         self.outline = QtWidgets.QComboBox()
         self.outline.setObjectName("Fission180PCBOutline")
         self.outline.setToolTip("Click a sketch or a flat face in the 3D view, or choose a sketch here. Closed curves inside it become cut-outs.")
-        self.found = []
+        self.found, self.drawn = [], {}
         for sketch in doc.findObjects("Sketcher::SketchObject"):
             if not electronics_sketch.problem(sketch):
                 self._offer(sketch.Label, sketch, "")
@@ -176,10 +176,17 @@ class CreatePCBPanel(taskui.Panel):
             return False
         thing, face = self.found[index]
         try:
-            sketch = electronics_sketch.sketch_of_face(thing, face) if face else thing
-            if face:
-                self.doc.recompute([sketch])
-            obj = self.obj or _new_design(self.doc)
+            if face:  # (what is made here stays for the next OK when this one is refused)
+                if (thing.Name, face) not in self.drawn:
+                    self.drawn[thing.Name, face] = electronics_sketch.sketch_of_face(thing, face)
+                    self.doc.recompute([self.drawn[thing.Name, face]])
+                sketch = self.drawn[thing.Name, face]
+            else:
+                sketch = thing
+            why = electronics_sketch.problem(sketch)
+            if why:
+                raise electronics_sketch.OutlineError(why)
+            obj = self.obj = self.obj or _new_design(self.doc)
             thick = round(self.thickness.value() * MM)
             with electronics.edit(obj, "Create PCB") as design:
                 if thick != design.board.thickness:

@@ -288,6 +288,12 @@ def _closing(tab):
             pass
         except Exception as exc:
             warn("electronics tab: %s" % exc)
+        for window in QtWidgets.QApplication.topLevelWidgets():  # (its own windows go with it: OK there would change what is gone)
+            try:
+                if getattr(window, "editor", None) is tab.page:
+                    window.leave()
+            except Exception as exc:
+                warn("electronics tab, a window of it: %s" % exc)
 
 
 def _activated(sub):

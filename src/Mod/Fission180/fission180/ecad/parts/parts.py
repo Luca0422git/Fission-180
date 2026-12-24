@@ -110,6 +110,7 @@ def _amplifier(name, count, gain_db, bandwidth, high, low, current, pins, offset
     supplies (V), supply current per amplifier (A), bias current (A, positive: out of the inputs). No slew rate limit, no input offset. pins: (+, -, out) of each, V+, V-."""
     model = "FISSION_" + name
     units, plus, minus = pins
+    behaviour.UNITS[model] = [tuple(unit) for unit in units]
     ports = sorted([str(one) for unit in units for one in unit] + [str(plus), str(minus)], key=int)
     pole = 1e-3 / (2 * 3.141592653589793 * bandwidth)
     lines = behaviour.told("Shows the gain over the frequency and how near the output comes to the supplies. Does not show: the slew rate, "

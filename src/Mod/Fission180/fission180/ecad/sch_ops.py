@@ -585,7 +585,7 @@ def connect(design, one, two, sheet=None, first="h"):
     did = Did(ends[0][0])
     for file, x, y in ends:
         did.added += label(design, name, x, y, file, angle=_outward(design, file, x, y)).added
-    did.notes.append("%s: joined by the net name %s." % (why, name))
+    did.notes.append(m.Fact("%s: joined by the net name %s." % (why, name)))
     return did
 
 
@@ -946,7 +946,7 @@ def net_class(design, uid, name, path=None, spot=None):
     known = next((one.name for one in rules.classes if one.name.lower() == name.lower()), None)
     if known is None:
         board_ops.set_class(design, name)
-        did.notes.append("The net class %s is new: its widths and clearances stand under Net Classes on the board." % name)
+        did.notes.append(m.Fact("The net class %s is new: its widths and clearances stand under Net Classes on the board." % name))
     name = known or name
     keep = None
     if name != first:
@@ -1023,12 +1023,30 @@ def find_footprint(libraries, name):
     return None
 
 
-def _keep_drawing(design, symbol):
+def _keep_package(design, footprint, name):
+    """Puts the footprint a pasted part brings along into the design's library; returns the name it has there (another one of
+    that name is left as it is)."""
+    have = design.library.footprints
+    first, number = footprint.name, 1
+    said = footprint.to_dict()
+    while True:
+        there = next((one for one in have if one.id == footprint.id), None)
+        if there is None:
+            have.append(footprint)
+        elif there.to_dict() != said:
+            footprint.name = said["name"] = "%s_%d" % (first, number)
+            number += 1
+            continue
+        return name if footprint.name == first else footprint.id
+
+
+def _keep_drawing(design, symbol, name=""):
     """Puts the drawing into the design; returns the key it has there (another copy of that name is left as it is)."""
     have = design.schematic.symbols
-    key, number = symbol.id, 1
+    first = key = name or symbol.id
+    number = 1
     while key in have and have[key].to_dict() != symbol.to_dict():
-        key = "%s_%d" % (symbol.id, number)
+        key = "%s_%d" % (first, number)
         number += 1
     if key not in have:
         have[key] = symbol
@@ -1506,7 +1524,7 @@ def replace_part(design, uid, what, libraries=None):
         lost = before - after
         did.notes.append("%s has its pins at other places: %d net%s no longer end%s on it." % (reference, lost, "" if lost == 1 else "s", "s" if lost == 1 else ""))
     for old, new in renamed.items():
-        did.notes.append("%s is %s now." % (old, new))
+        did.notes.append(m.Fact("%s is %s now." % (old, new)))
     return did
 
 
@@ -2025,7 +2043,7 @@ def copy(design, uids, sheet=None):
     """What Paste needs, as a plain dict (it can go through the clipboard as JSON): the things and their drawings."""
     sheet = _sheet_for(design, uids, sheet)
     here, things = _chosen(design, uids, sheet)
-    out = {"fission180": "schematic", "drawings": {}, "references": {}}
+    out = {"fission180": "schematic", "drawings": {}, "references": {}, "footprints": {}}
     for key in LISTS:
         out[key] = [one.to_dict() for one in getattr(here, key) if any(one is x for x in things)]
     path = (paths_of(design, sheet) or [""])[0]
@@ -2035,6 +2053,10 @@ def copy(design, uids, sheet=None):
             for name in (one.symbol, one.drawn_as):
                 if name in design.schematic.symbols:
                     out["drawings"][name] = design.schematic.symbols[name].to_dict()
+            name = m.field_value(one, "Footprint")
+            package = find_footprint([design.library], name) if name else None
+            if package is not None:
+                out["footprints"][name] = package.to_dict()
     return out
 
 
@@ -2051,9 +2073,8 @@ def paste(design, clip, dx=0, dy=0, sheet=None, keep_references=False):
     here = sheet_of(design, sheet)
     if clip.get("fission180") != "schematic":
         raise NotPossible("That is nothing from a schematic.")
-    for name, data in clip.get("drawings", {}).items():
-        if name not in design.schematic.symbols:
-            design.schematic.symbols[name] = m.Symbol.from_dict(data)
+    drawn = {name: _keep_drawing(design, m.Symbol.from_dict(data), name) for name, data in clip.get("drawings", {}).items()}
+    packages = {name: _keep_package(design, m.Footprint.from_dict(data), name) for name, data in clip.get("footprints", {}).items()}
     paths = paths_of(design, sheet) or ["/" + here.uid]
     used = annotate.taken(design)
     old_new = [{} for _ in paths]
@@ -2078,6 +2099,10 @@ def paste(design, clip, dx=0, dy=0, sheet=None, keep_references=False):
                 dimension.renamed(one)
             _shift(one, dx, dy)
             if isinstance(one, m.SheetSymbol):
+                one.symbol, one.drawn_as = drawn.get(one.symbol, one.symbol), drawn.get(one.drawn_as, one.drawn_as)
+                package = m.field_value(one, "Footprint")
+                if packages.get(package, package) != package:
+                    m.set_field(one, "Footprint", packages[package])
                 reference, unit = clip.get("references", {}).get(old_uid) or [m.field_value(one, "Reference"), one.unit]
                 one.instances = {}
                 for index, path in enumerate(paths):

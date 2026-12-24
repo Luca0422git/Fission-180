@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """What a person asks of a simulation, as it is kept in the design (Design.simulation), and the words the solver wants for it.
 
-    setup = of(design)                      the kept settings, complete
+    setup = of(design)                      the kept settings, complete; what swings by itself (a 555 that blinks) starts over time
+    design.simulation = kept(design, setup) what differs from the usual ones: the rest goes on following the drawing
     ready = prepare(design, setup)          Prepared: the deck and the analysis (looks at the design: quick)
     result = ready.work_out(stopped)        the solver (does not look at the design: can run in a thread of its own)
 
@@ -18,7 +19,7 @@ import math
 import re
 from dataclasses import dataclass, field
 
-from . import netlist, spice, spice_design
+from . import netlist, spice, spice_design, spice_swing
 
 KINDS = {"op": "At rest", "tran": "Over time", "ac": "Over frequency", "dc": "Sweep of a supply"}
 SOURCES = {"dc": "Steady", "sine": "Sine", "square": "Square", "words": "SPICE text"}
@@ -45,9 +46,35 @@ WORDS = {  # what the fields are called in front of a person
 MOST_PROBES = 8
 
 
+def usual(design):
+    """The settings of a design nobody has set anything for: at rest; over time, some periods long, where a part swings by itself."""
+    made = copy.deepcopy(START)
+    said = design.simulation or {}
+    try:
+        deck = spice_design.deck(design, ground=said.get("ground") or None)
+        found = spice_swing.swings(deck, [net for net in deck.node if net.strip("/") in {one.strip("/") for one in said.get("supplies") or ()}])
+    except spice.Problem:  # (no 0 V yet: Simulate says so)
+        found = []
+    if found:
+        made["kind"] = "tran"
+        made["tran"]["stop"] = words(spice_swing.length(found), "s")
+    return made
+
+
+def kept(design, setup):
+    """What of a setup is worth keeping: where it is not the usual one."""
+    plain, out = usual(design), {}
+    for key, value in setup.items():
+        if isinstance(value, dict) and isinstance(plain.get(key), dict) and key not in ("supplies", "switches"):
+            value = {name: one for name, one in value.items() if one != plain[key].get(name)}
+        if value != plain.get(key) and value != {}:
+            out[key] = copy.deepcopy(value)
+    return out
+
+
 def of(design):
     """The design's settings, with the usual ones where it says nothing."""
-    made = copy.deepcopy(START)
+    made = usual(design)
     for key, value in (design.simulation or {}).items():
         if isinstance(value, dict) and isinstance(made.get(key), dict) and key != "supplies":
             made[key].update(value)

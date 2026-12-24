@@ -256,6 +256,20 @@ def _settled(options):
     return made
 
 
+def _by_number(items, options):
+    """The parts of a line; several lines where the list tells what to order and they are not the same thing to order (1 uF for
+    6 V and for 50 V): "C1; C2" in a cell is a guess for the factory."""
+    columns = {what.lower().strip("${}") for what, _heading in options.columns}
+    asked = [names for column, names in (("lcsc", LCSC), ("mpn", MPN)) if column in columns]
+    numbers = [tuple(_first(one, names) for names in asked) for one in items]
+    if all(len({one[at] for one in numbers} - {""}) < 2 for at in range(len(asked))):
+        return [items]
+    out = {}
+    for one, number in zip(items, numbers):
+        out.setdefault(number, []).append(one)
+    return list(out.values())
+
+
 def rows(design, options=None):
     options = _settled(options)
     groups, order = {}, []
@@ -267,7 +281,7 @@ def rows(design, options=None):
             groups[key] = []
             order.append(key)
         groups[key].append(one)
-    made = [Row(0, groups[key]) for key in order]
+    made = [Row(0, many) for key in order for many in (_by_number(groups[key], options) if options.group else [groups[key]])]
     if options.sort.lower() != "reference":
         made.sort(key=lambda row: natural(row.get(options.sort)))
     for number, row in enumerate(made, 1):

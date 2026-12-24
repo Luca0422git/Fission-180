@@ -8,6 +8,7 @@ import threading
 from . import layout_items, warn
 from .compat import QtCore, QtWidgets
 from .ecad import board_ops, drc, model, tidy
+from .ecad.model import Fact
 from .electronics_canvas import length_text, read_length
 from .electronics_pcb_draw import title
 from .electronics_pcb_panels import Inspector, Row
@@ -59,6 +60,10 @@ class Window(QtWidgets.QDialog):
 
     def take(self):
         pass
+
+    def leave(self):
+        """The editor goes: as Cancel, at once."""
+        QtWidgets.QDialog.reject(self)
 
     def change(self, name, change, sections=None):
         """One undo step; a refusal is a ValueError again."""
@@ -306,7 +311,7 @@ def stitch_form(editor, zone=None):
         from .ecad import stitch
 
         got = window.change("Via Stitching", lambda design: stitch.stitch(design, how["net"], how["pitch"], how["size"], how["drill"]))
-        editor.say("%d via%s joined the pours of %s." % (len(got), "" if len(got) == 1 else "s", how["net"]))
+        editor.say(Fact("%d via%s joined the pours of %s." % (len(got), "" if len(got) == 1 else "s", how["net"])))
         editor.poured()
 
     window = Form(editor, "Fission180ElecStitch", "Via Stitching", rows, done)
@@ -837,6 +842,14 @@ class AutorouterWindow(Window):
             self.say_wrong(str(exc) if isinstance(exc, ValueError) else "That did not go: %s" % exc)
             if not isinstance(exc, ValueError):
                 warn("electronics, the autorouter: %s" % exc)
+
+    def leave(self):
+        self.timer.stop()
+        self.dropped = True
+        if self.work is not None:
+            self.work.dropped.set()
+            self.work.enough.set()
+        super().leave()
 
     def reject(self):
         """Cancel, Esc, the window's cross: nothing of it is kept."""
