@@ -109,6 +109,8 @@ together, and use Normal for numbers.
 What the results count as doubt when a part is held against its limit: how much the second grid changed, how much the air
 swings, 2 / n² of the rise over the room where only n < 6 cells fit across a gap, and 20 % of the rise in turbulent air.
 
-When the second grid moved a part by more than a quarter of its rise over the room (and more than 2 °C), or by more than its way to
-the limit, or when the solver itself says so (it adds the error of thick cells at the walls, and with a fan at least 10 % of the rise), or when no second grid could be compared, the part is not judged at all: "Not judged: use a finer grid", amber, never
-green, in the table, on the model, in the report and in the AI tools' answer. A coarse grid can settle and still be far too hot.
+A part that is shown under its limit is not judged ("Not judged: use a finer grid", amber, never green) when the grid's doubt is more
+than a quarter of its rise over the room (and more than 2 °C), or more than its way to the limit, or when the solver itself says so (it
+adds the error of thick cells at the walls, and a floor), or when no second grid could be compared. It says so in the table, on the
+model, in the report and in the AI tools' answer. A coarse grid can settle and still be far off. The doubt stands in the way of a green, never of a red: a part shown over its limit is always "Too hot", with "(use a finer
+grid to be sure)" behind it when the doubt is that large.

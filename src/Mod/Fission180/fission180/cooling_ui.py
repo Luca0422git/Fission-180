@@ -487,9 +487,12 @@ class CoolingWindow(QtWidgets.QDialog):
                 if c == 0 and colour:
                     item.setIcon(_dot(colour))
                 table.setItem(r, c, item)
+        head = table.horizontalHeader()
+        head.setStretchLastSection(False)
         table.resizeColumnsToContents()
         table.resizeRowsToContents()
-        head = table.horizontalHeader()
+        # (the window grows with the longest answer: a scroll bar would lie over the last row)
+        table.setMinimumWidth(min(sum(table.columnWidth(c) for c in range(len(headers))) + 4, 680))
         head.setStretchLastSection(True)
         high = head.height() + sum(table.rowHeight(r) for r in range(min(len(rows), most))) + 6
         table.setMinimumHeight(high)

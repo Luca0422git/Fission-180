@@ -53,7 +53,7 @@ class Items(unittest.TestCase):
 
 
 class Doubt(unittest.TestCase):
-    """A coarse grid can settle and still be twice too hot: what it says is then held against no limit."""
+    """A coarse grid can settle and still be twice too hot: it stands in the way of a green, never of a red."""
 
     def _said(self, highest, unsure, limit=85.0, room=25.0):
         done = dict(result(highest, limit, unsure=unsure), room=room, steady="settled")
@@ -69,18 +69,30 @@ class Doubt(unittest.TestCase):
             self.assertEqual((colour, short[1]), ("meets", "Not judged: use a finer grid"))
             self.assertIn("is not judged against its limit", first)
             self.assertNotIn("cool enough", " ".join(cool.sentences(done)))
+        if state == "over":
+            sure = [" (use a finer grid to be sure)" in text for text in (row[1][4], first, short[1])]
+            self.assertEqual(len(set(sure)), 1, (row, first, short))
+            self.assertTrue(row[1][4].startswith("Too hot"))
+            self.assertEqual(colour, "below")
+            return "over, perhaps" if sure[0] else "over"
         return state
+
+    def test_under_or_over_with_little_or_much_doubt(self):
+        self.assertEqual(self._said(60.0, 2.0), "ok")
+        self.assertEqual(self._said(60.0, 26.0), "rough")
+        self.assertEqual(self._said(95.0, 2.0), "over")
+        self.assertEqual(self._said(95.0, 11.0), "over, perhaps")
 
     def test_more_than_a_quarter_of_the_rise(self):
         self.assertEqual(self._said(45.0, 4.9), "ok")
         self.assertEqual(self._said(45.0, 5.1), "rough")
-        self.assertEqual(self._said(200.0, 50.0), "rough")  # (also far over the limit: it may be half as hot)
+        self.assertEqual(self._said(200.0, 50.0), "over, perhaps")
         self.assertEqual(self._said(200.0, 40.0), "over")
 
     def test_more_than_the_way_to_the_limit(self):
         self.assertEqual(self._said(80.0, 4.9), "close")
         self.assertEqual(self._said(80.0, 5.1), "rough")
-        self.assertEqual(self._said(86.0, 1.5), "rough")
+        self.assertEqual(self._said(86.0, 1.5), "over, perhaps")
         self.assertEqual(self._said(86.0, 0.5), "over")
 
     def test_a_cool_part_is_not_held_up_by_a_degree(self):
@@ -90,6 +102,7 @@ class Doubt(unittest.TestCase):
     def test_a_doubt_nobody_knows_is_never_green(self):
         self.assertEqual(self._said(40.0, None), "rough")
         self.assertEqual(self._said(40.0, float("nan")), "rough")
+        self.assertEqual(self._said(95.0, None), "over, perhaps")
 
     def test_the_solvers_own_word_is_enough(self):
         done = dict(result(27.0, 85.0, unsure=1.2), room=25.0, steady="settled")
