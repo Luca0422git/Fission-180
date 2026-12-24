@@ -468,6 +468,6 @@ the notes of `pour.fill`, so also when an EAGLE board is opened.
 | multichannel_mixer | 17775 | 4.1 | 1.02 | 2.3 s | connection_width 4 to 7 |
 | interf_u | 5565 | 10.0 | 1.61 | 1.1 s | clearance 0 to 1 |
 
-`launch` (385 parts, 370 zones, 98 647 mm2 on 4 layers) was compared just before the last small corrections: off 44.6, thick
-12.6, none too near. It took 93 s of the processor: boards of that size are slow to pour.
+`launch` (385 parts, 370 zones, 98 644 mm2 on 4 layers), without KiCad's DRC: off 46.8, thick 12.6, none too near. It took 80 s of
+the processor: boards of that size are slow to pour. (The machine was busy: the times above are longer than on a quiet one.)
 

@@ -268,8 +268,8 @@ SCHEMATIC = {
         "Computes voltages and currents before you build anything. At rest the voltages stand beside the nets; over time or frequency "
         "they are curves under the sheet.",
         ["Give the circuit a GND and a supply.", "Click Simulate: the panel opens.", "Choose what to work out, then click Simulate in the panel.",
-         "Click nets with Voltage Probe to see their curves."],
-        "simulate", "Parts whose behaviour is not known are listed and left out: Add Model gives them one.",
+         "Read the verdict: which part gets more than it stands. A click on a line shows the part."],
+        "simulate", "Microcontrollers and other parts without a model are left out: the verdict says so, with what the ERC finds about them.",
     ),
     "Fission180_ElecSimVoltage": _tip(
         "Click nets to see their voltage, or parts to see their current.",
@@ -292,7 +292,7 @@ SCHEMATIC = {
     ),
     "Fission180_ElecSimModel": _tip(
         "Say what a part does in the simulation.",
-        "Resistors, capacitors, inductors, diodes, transistors and op-amps have a model. Give another part a kind with its values, or the "
+        "The usual parts have a model, also regulators, the NE555 and simple logic gates. Give another part a kind with its values, or the "
         "SPICE text its maker offers.",
         ["Click Add Model, then a part.", "Choose its kind, or paste the maker's text.", "Say which pin of the part is which end of the model."],
         "model", "The model stays with the part and is saved with the design.",
