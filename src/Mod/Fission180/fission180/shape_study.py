@@ -352,7 +352,7 @@ class ShapeJob(own.OwnJob):
         yield
         local = setup.local_shape()
         box = local.BoundBox
-        h = score.cube_size(setup.volume, (box.XLength, box.YLength, box.ZLength), self.opts)
+        h = setup.cube = score.cube_size(setup.volume, (box.XLength, box.YLength, box.ZLength), self.opts)
         points, triangles = local.tessellate(0.05 * h)
         points = [tuple(p) for p in points]
         self.middle = score.middle_of(points)

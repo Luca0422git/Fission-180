@@ -447,7 +447,7 @@ def measuring(study, held=(), skin_of=None, asked=None):
             row["low"] = {"stress": low["low"], "safety": away["safety"] * away["stress"] / low["low"], "at": low["at"], "edge": low["edge"],
                           "long": low["crease"] is not None and skin.rough(low)}
             row["points"] = [{"safety": away["safety"] * away["stress"] / t["stress"], "at": t["at"], "edge": skin.spots(t)[0][1],
-                              "own": skin.beside_own(np.array(t["at"]), max(0.5, skin.spots(t)[0][1]))} for t in tops if t["crease"] is None and not t["open"]]
+                              "own": skin.beside_own(np.array(t["at"]), max(0.5, skin.spots(t)[0][1]))} for t in tops if t["crease"] is None]
             for key, corners in (("own", skin.own), ("cut", skin.cut)):
                 row[key] = [{"safety": away["safety"] * away["stress"] / u["stress"], "at": u["at"]}
                             for u in corners(np.nan_to_num(stress[row_of]), free) if u["stress"] > 0.0]
@@ -458,14 +458,14 @@ def measuring(study, held=(), skin_of=None, asked=None):
             row["blind"] = [(away["safety"] * away["stress"] / t["stress"], tuple(t["crease"].a) + tuple(t["crease"].b), skin.spots(t)) for t in blind]
             row["least"] = min((b[0] for b in row["blind"]), default=None)
             row["close"] = [spot for t in tops for spot in skin.spots(t)][:NEAR_MOST]
-            if top["crease"] is not None or top["open"]:  # (a mean, or a careful number, not a node's; the same strength)
+            if top["crease"] is not None:  # (a mean, or a careful number, not a node's; the same strength)
                 places.remove(away)
                 row["away"] = {
                     "stress": top["stress"], "safety": away["safety"] * away["stress"] / top["stress"], "at": top["at"],
                     "even": 1.0, "edge": top["edge"], "peak": top["peak"], "open": top["open"], "long": skin.rough(top),
                     "where": "in a crease, an inside corner of %.3g degrees %s (at one point there %.4g MPa)" % (
-                        180.0 - top["crease"].turn, "between its skin and a face that stays" if top["crease"].joint else "between two faces of its skin", top["peak"])
-                    if top["crease"] is not None else "where its skin meets a round face (%.4g MPa there)" % top["peak"]}
+                        180.0 - top["crease"].turn, "between its skin and a round face" if top["crease"].round else "between its skin and a face that stays"
+                        if top["crease"].joint else "between two faces of its skin", top["peak"])}
             else:
                 n = row_of[top["node"]]
                 away.update(stress=float(stress[n]), safety=float(safety[n]), at=top["at"], node=found.node_ids[n])
@@ -789,7 +789,8 @@ class Check:
 
         kept = [r["shape"] for r in self.setup.regions if isinstance(r.get("shape"), Part.Shape)]  # (a study's own regions say "sphere" there)
         old = [s for s in [self.setup.shape] + kept if s is not None]
-        return creases.Skin(self.shape, Part.Compound([f for s in old for f in s.Faces]), mesh, getattr(self.setup, "limits", None))
+        return creases.Skin(self.shape, Part.Compound([f for s in old for f in s.Faces]), mesh, getattr(self.setup, "limits", None),
+                            getattr(self.setup, "cube", 0.0))
 
     def _flat(self):
         """True when the number comes from a flat element and the body is meshed again. After that the new number counts, unless it
