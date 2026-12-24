@@ -352,6 +352,48 @@ class LastResort(unittest.TestCase):
         self.assertTrue(vb.crosses(both, tris))
 
 
+class Fillets(unittest.TestCase):
+    """Inside corners of the free surface, filled up to a ball."""
+
+    def bent(self, volumes=(), hole=False):
+        """An L of two plates 4 cubes thick with a sharp inside corner, all of it well inside its original: (Work, field)."""
+        size = (24, 20, 20)
+        work = vb.Work(
+            Grid((0, 0, 0), 1.0, size), np.ones(size), box((0, 0, 0), size), list(volumes), vb.SMOOTH, None, None, None)
+        at = np.stack(np.meshgrid(*[np.arange(n + 2 * vb.PAD) - vb.PAD + 0.5 for n in size], indexing="ij"), axis=-1)
+        flat, up = (np.minimum(at - lo, np.array(hi) - at).min(axis=-1) for lo, hi in (((2, 2, 2), (22, 18, 6)), ((2, 2, 2), (6, 18, 18))))
+        field = np.maximum(flat, up)
+        if hole:  # (through the flat plate, 1.8 cubes wide, right beside the corner)
+            field = np.minimum(field, np.hypot(at[..., 0] - 7.5, at[..., 1] - 10.0) - 0.9)
+        return work, np.clip(field, -3.0, 3.0)
+
+    def test_the_corner_is_filled_and_nothing_is_cut(self):
+        work, field = self.bent()
+        out = [vb._signed(np.array([[6 + a, 10.0, 6 + a] for a in (0.1, 0.4, 0.8)]), *work.surface(field.copy(), r)) for r in (0.0, 1.5)]
+        self.assertLess(out[0][1], 0.0)  # (0.57 cubes out of the corner: empty before)
+        self.assertGreater(out[1][1], 0.0)
+        self.assertLess(out[1][2], 0.0)  # (and no more than the ball leaves)
+        plain, filled = (vb._volume(*work.surface(field.copy(), r)) for r in (0.0, 1.5))
+        self.assertGreater(filled, plain)
+        self.assertLess(filled, 1.01 * plain)
+        fine = np.pad(field, 1, mode="edge").astype(np.float32)
+        self.assertTrue((work._fillets(fine, 1, 1.5) >= fine).all())
+
+    def test_a_narrow_opening_stays_open(self):
+        work, field = self.bent(hole=True)
+        for radius in (0.0, 1.0, 2.0):
+            p, t = work.surface(field.copy(), radius)
+            self.assertEqual(len(np.unique(t)) - len(t) // 2, 0, radius)  # (one hole through it)
+
+    def test_against_a_volume_to_keep(self):
+        # a block that stands on the flat plate, 4 cubes from the other one
+        block = box((12, 6, 5), (16, 14, 14))
+        work, field = self.bent([block])
+        out = [vb._signed(np.array([[11.7, 10.0, 6.3]]), *work.surface(field.copy(), r))[0] for r in (0.0, 1.5)]
+        self.assertLess(out[0], 0.0)
+        self.assertGreater(out[1], 0.0)
+
+
 class Measured(unittest.TestCase):
     def test_how_thin(self):
         for (p, f), want in ((box((0, 0, 0), (10, 10, 2)), 2.0), (tube(10, 8, holes=8.5, n=128), 1.5), (tube(2, 30), 4.0)):
