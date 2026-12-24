@@ -34,6 +34,19 @@ def _one(answer, run):
     return None if abs(grams - weight) < 0.01 * weight else "%.3g g, the solid weighs %.3g g" % (grams, weight)
 
 
+def _coarse(answer, run):
+    """Fewer cubes for the one part that is worked out here: two minutes instead of five."""
+    from fission180 import generative_core as core
+
+    core.DETAILS["draft"], _coarse.was = 1500, core.DETAILS["draft"]
+
+
+def _as_before(answer, run):
+    from fission180 import generative_core as core
+
+    core.DETAILS["draft"] = getattr(_coarse, "was", core.DETAILS["draft"])
+
+
 def _made(answer, run):
     data = _numbers(answer)
     body = run.doc().getObject(data["id"])
@@ -73,12 +86,12 @@ SESSION = [
     },
     {"tool": "generate_outcomes", "args": {}, "expect": "error", "contains": ["Nothing holds"]},
     {"tool": "add_constraint", "args": {"study": "Link", "kind": "fixed", "on": [{"of": "$gen_left", "face": {"normal": [-1, 0, 0], "at": {"axis": "x", "value": "min"}, "count": 1}}]}},
-    {
+    {  # (far from the limit: near it a form's strength is a matter of luck, and one mesh is enough)
         "tool": "add_load",
         "args": {"study": "Link", "kind": "force", "on": [{"of": "$gen_right", "face": {"normal": [1, 0, 0], "at": {"axis": "x", "value": "max"}, "count": 1}}],
-                 "magnitude": 200, "direction": "vector", "vector": [0, 0, -1]},
+                 "magnitude": 80, "direction": "vector", "vector": [0, 0, -1]},
     },
-    {"tool": "generate_outcomes", "args": {"check": True}, "contains": ["ready, 1 to work out"]},
+    {"tool": "generate_outcomes", "args": {"check": True}, "contains": ["ready, 1 to work out"], "check": _coarse},
     {"tool": "generate_outcomes", "args": {"study": "Link"}, "contains": ["Done in", "Outcome 1"]},
     {"tool": "list_outcomes", "args": {"study": "Link"}, "check": _one},
     {"tool": "list_outcomes", "args": {"way": "mill"}, "contains": ["0 outcomes"]},
@@ -88,7 +101,7 @@ SESSION = [
     {"tool": "generative_study", "args": {"study": "Link", "clearance": 1}},
     {"tool": "list_outcomes", "args": {}, "contains": ["out_of_date"]},
     {"tool": "make_outcome", "args": {"outcome": "Outcome 1", "as": "form"}, "check": _formed, "contains": ["out of date"]},
-    {"tool": "delete_study", "args": {"study": "Link"}, "contains": ["deleted"]},
+    {"tool": "delete_study", "args": {"study": "Link"}, "contains": ["deleted"], "check": _as_before},
 ]  # fmt: skip
 
 

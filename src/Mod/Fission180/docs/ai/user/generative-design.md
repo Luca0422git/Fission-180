@@ -114,11 +114,14 @@ After you changed the body, check it again: SIMULATION > New Study > Static Stre
 - Begin with **Detail: Draft** (Study Settings). It shows within a minute or two whether loads and space are right.
 - More room gives lighter parts.
 - Round holes of the bodies you keep stay open, with room at their ends for a bolt's head or a washer: the whole end face of a boss
-  and a little beside it, or a ring twice as wide as the hole on a larger face.
+  and a little beside it, or a ring twice as wide as the hole on a larger face. A milled part keeps the way in open too, up to the
+  side the tool comes from. Any other part says so when new material stands in front of every end of a hole: draw a body where the
+  bolt goes in, and choose it as one to avoid.
 - What grows onto a body you keep goes a little over that body's edges, in a round: a sharp corner there is where a part breaks first.
   Nothing grows in front of a flat face that is held or pushed either: something is screwed on or pushes there.
 - A part that comes out as a solid block: the load is too much for the material and the room.
-- A part with thin threads: type a thinnest wall in Study Settings.
+- A part with thin threads: type a thinnest wall in Study Settings. Then it is a limit. Without one a thin rib is only a note, and the
+  check uses a finer mesh for it; a rib too thin for any mesh leaves the part "Not checked".
 - The check is a linear one: it says when the material begins to bend for good. It does not know about impacts, wear or millions of
   load changes. For a part that people depend on, ask an engineer.
 

@@ -379,6 +379,36 @@ class Tries(unittest.TestCase):
         # near enough: it stays
         self.assertIsNone(core.next_try(self.goal, [dict(t) for t in self.tries((1, 60.0, 2.9), (2, 52.0, 2.5), (3, 46.0, 2.1))] , 18.9))
 
+    def test_a_lighter_one_that_was_refused_is_said(self):
+        """Any shape, 24 December 2026: 43.05 g held with 2.54 and was left out for its thin ribs; 39.14 g fell from 2.13 to 1.68."""
+        rows = self.tries((1, 52.86, 2.92), (2, 48.73, 2.52), (3, 43.05, 2.54), (4, 39.14, 1.68))
+        rows[2].update(met=False, missed="12 cubes cannot be made the way asked for")
+        rows[3].update(good=False, unsure=True)
+        said = core.no_lighter(self.goal, rows, rows[1], least=18.9, say=lambda kg: "%.1f g" % kg)
+        self.assertIn("one with 43.0 g held but is not what was asked (12 cubes cannot be made the way asked for)", said)
+        self.assertIn("another shape with 39.1 g did not hold", said)
+        rows[3].update(found=2.05)
+        self.assertIn("39.1 g is too close to the limit to rely on", core.no_lighter(self.goal, rows, rows[1], least=18.9, say=lambda kg: "%.1f g" % kg))
+
+    def test_a_hole_nothing_gets_into(self):
+        """A plate over the one end of a hole is no fault while the other is open; over both it is; what a kept body shuts is the person's."""
+        def plate(z):
+            return [(-20.0, -20.0, z), (20.0, -20.0, z), (20.0, 20.0, z), (-20.0, 20.0, z)], [(0, 1, 2), (0, 2, 3)]
+
+        def both(*plates):
+            p = [q for one in plates for q in one[0]]
+            return p, [tuple(4 * i + k for k in tri) for i, one in enumerate(plates) for tri in one[1]]
+
+        ends = [((0.0, 0.0, 0.0), (0.0, 0.0, -1.0)), ((0.0, 0.0, 10.0), (0.0, 0.0, 1.0))]
+        bores = [("Bolt 1", 4.0, ends)]
+        self.assertEqual(core.shut_holes(*plate(30.0), [], bores), [])
+        self.assertEqual(core.shut_holes(*both(plate(30.0), plate(-20.0)), [], bores), ["Bolt 1"])
+        self.assertEqual(core.shut_holes(*both(plate(30.0), plate(-20.0)), [plate(-20.0)], bores), ["Bolt 1"])  # (the other end was free)
+        self.assertEqual(core.shut_holes(*both(plate(30.0), plate(-20.0)), [plate(-20.0), plate(30.0)], bores), [])
+        aside = [(x + 23.0, y, z) for x, y, z in plate(30.0)[0]], plate(30.0)[1]  # (over a part of it: from 3 mm on)
+        self.assertEqual(core.shut_holes(*aside, [], [("Bolt 1", 4.0, ends[1:])]), ["Bolt 1"])
+        self.assertEqual(core.shut_holes(*aside, [], [("Bolt 1", 2.5, ends[1:])]), [])
+
     def test_none_left_to_show(self):
         """"There is no outcome yet" was said of six that were hidden."""
         one, two = dict(making={"way": "free"}, material="Steel", state=core.BELOW), dict(making={"way": "mill"}, material="Steel", state=core.UNMADE)
@@ -462,7 +492,8 @@ class Tries(unittest.TestCase):
         self.assertIsNone(new["shape"])
         self.assertTrue(55.0 < new["mass"] < 62.0, new)
         self.assertIn("3 bodies were checked, 2 more did not come out sound", core.no_stronger(self.goal, rows, refused, 80.0))
-        self.assertIn("All 6 tries are used up", core.no_stronger(self.goal, rows, refused * 2, 80.0))
+        self.assertIn("All 6 tries are used up", core.no_stronger(self.goal, rows, refused * 3, 80.0))
+        self.assertIn("All 6 tries are used up", core.no_stronger(self.goal, rows, [dict(r, made="a body no study took") for r in refused * 2], 80.0))
         self.assertIn("no room", core.no_stronger(self.goal, rows, refused, 56.0))
         self.assertIsNone(core.next_try(self.goal, rows, 18.9, 55.0, refused))
         self.assertEqual(core.no_stronger({"goal": "stiff", "safety": 2.0, "mass": 0.05}, rows), "")
@@ -545,12 +576,13 @@ class Tries(unittest.TestCase):
         self.assertEqual((new["shape"], round(new["mass"], 3)), (1, 43.2))
         new = core.after_refusal(self.goal, [], refused((1, 40.0, 40.0), (1, 43.2, 40.0)), 18.9)
         self.assertEqual((new["shape"], round(new["mass"], 3)), (None, 46.0))
-        self.assertIsNone(core.after_refusal(self.goal, [], refused(*[(i, 40.0 + 5 * i, 40.0 + 5 * i) for i in range(core.TRIES)]), 18.9))
+        self.assertIsNone(core.after_refusal(self.goal, [], refused(*[(i, 40.0 + 5 * i, 40.0 + 5 * i) for i in range(core.TRIES + core.UNSOUND)]), 18.9))
+        self.assertEqual(core.used([], refused((1, 40.0, 40.0), (2, 45.0, 45.0))), 0)  # (they cost no study)
         held = self.tries((1, 50.0, 3.0))  # (one that holds: nothing heavier is worth it)
         new = core.after_refusal(self.goal, held, refused((2, 47.0, 47.0)), 18.9)
         self.assertEqual((new["shape"], round(new["mass"], 2)), (None, 40.89))
         self.assertEqual(len(held), 1)
-        for step in range(8):  # (never the same twice, never for ever)
+        for step in range(core.TRIES + core.UNSOUND):  # (never the same twice, never for ever)
             row = core.after_refusal(self.goal, held, rows := (rows if step else refused((2, 42.5, 42.5))), 18.9)
             if row is None:
                 break
@@ -561,7 +593,7 @@ class Tries(unittest.TestCase):
         typed = dict(self.goal, goal=core.STIFF, mass=0.05)
         new = core.after_refusal(typed, [], refused((1, 50.0, 50.0), (1, 54.0, 50.0)), 18.9)
         self.assertEqual((new["shape"], round(new["mass"], 3)), (None, 52.0))
-        self.assertIsNone(core.next_try(self.goal, self.tries((1, 37.4, 1.93)), 18.9, refused=refused(*[(2, 40.0, 40.0)] * 5)))
+        self.assertIsNone(core.next_try(self.goal, self.tries((1, 37.4, 1.93)), 18.9, refused=refused(*[(2, 40.0, 40.0)] * 8)))
 
     def test_the_same_search_is_not_made_twice(self):
         """2026-12-24: 44.96 g gave no sound solid, 48.51 g of the same shape was too weak, and 44.96 g was searched again."""

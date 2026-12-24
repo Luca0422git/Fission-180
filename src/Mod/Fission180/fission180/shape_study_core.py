@@ -535,6 +535,8 @@ def verdict(found, wanted, movement=0.0):
         return WEAK, "It moves too far: %s mm, allowed %s mm." % (_missed(moved, movement), fmt(movement, 3))
     if found.get("once") is not None:  # (a narrow pass whose second check failed: why it failed)
         return UNKNOWN, ONCE % (fmt(safety, 3), fmt(wanted, 3), ": " + found["once"] if found["once"] else ".")
+    if found.get("coarse"):  # (mm, the thinnest rib of a part whose ribs came out thinner than usual: generative.py)
+        return UNKNOWN, COARSE % (fmt(safety, 3), fmt(wanted, 3), found["coarse"])
     if found.get("rising"):  # (it had not settled on the finest mesh: together())
         return UNKNOWN, RISING % (fmt(safety, 3), fmt(wanted, 3), found["rising"])
     return GOOD, "Strong enough: safety factor %s, wanted %s." % (fmt(safety, 3), fmt(wanted, 3))
@@ -546,7 +548,11 @@ FINER = 0.6  # bracket: 2.00 of 2 wanted, and 1.80 on the finer mesh)
 
 
 RISING = "Close to the limit: safety factor %s, wanted %s, and it still got worse with every finer mesh (the last time by %s %%)."
+<<<<<<< HEAD
 DOUBT = "Close to the limit: the safety factor is somewhere between %s and %s, wanted %s. The stress there has no settled value: %s."
+=======
+COARSE = "Safety factor %s, wanted %s, but its thinnest rib, %s mm, has less than two elements of the finest mesh across, so nobody can rely on it."
+>>>>>>> origin/next/gen-f
 ONCE = "Close to the limit: safety factor %s, wanted %s, and it could not be checked on a finer mesh%s"
 
 

@@ -1106,7 +1106,7 @@ def _stiffest(problem, options, tuning, loads, progress):
     if finer:
         best.notes.append(_two_cubes(step))
     if bad > 1:
-        best.met = False
+        best.met, best.only_thin = False, False
         advice = (
             _advice(problem, options)
             if options.thinnest and options.thinnest > 2.5 * step
@@ -1398,5 +1398,5 @@ def _finish(problem, options, tuning, loads, out, exact=True):
         density.astype(np.float32), out.history, value, share / whole, stress, full=out.full,
         mass=share * problem.grid.cell_volume * problem.density, highest=highest,
         safety=problem.yield_ / highest if problem.yield_ and highest > 0 else None,
-        movement=loads.furthest(moves, density), met=not missed, notes=missed + notes, thin=thin,
+        movement=loads.furthest(moves, density), met=not missed, notes=missed + notes, thin=thin, only_thin=thin >= 0.2 and len(missed) == 1 and not options.thinnest,
     )
