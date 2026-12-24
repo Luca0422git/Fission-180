@@ -292,6 +292,21 @@ class OneState(unittest.TestCase):
             self.assertTrue(one.words.startswith("Not settled:"), one.words)
             self.assertIn(what, one.words)
 
+    def test_a_large_doubt_judges_nothing(self):
+        """More than a quarter of the rise: the numbers may stand still and still say nothing."""
+        for off, thick, held, vague in ((10.0, 0.0, (), False), (30.0, 0.0, (), True), (0.0, 0.3, (), True), (0.0, 0.3, ("Chip",), False)):
+            one = types.SimpleNamespace(
+                solids=[ag.SolidResult("Chip", 80.0, 79.0, 78.0, 2.0, 1.5, 0.5, None, 9)], fans=[], notes=[], turbulence=None,
+                balance=ag.Balance(made=2.0), wall_cells=thick, steady="settled",
+                coarse=types.SimpleNamespace(solids=[ag.SolidResult("Chip", 80.0 - off, 0, 0, 2.0, 1.5, 0.5, None, 9)]))
+            ah._judge(one, None, 20.0, held=held)
+            self.assertEqual(one.solids[0].vague, vague, (off, thick, held))
+            self.assertEqual("use a finer grid" in one.words, vague)
+            self.assertAlmostEqual(one.solids[0].unsure, 0.7 * off + (0 if held else thick * 60.0))
+        one.wall_cells = 0.0
+        ah._judge(one, None, 20.0, blown=True)  # with a fan two grids that agree prove little
+        self.assertAlmostEqual(one.solids[0].unsure, 6.0)
+
     def test_out_of_rounds_is_not_settled(self):
         self.assertEqual(self.state(0.0, 0.0, settled=False).steady, "moving")
 
@@ -339,6 +354,32 @@ class Heat(unittest.TestCase):
         right = (1000.0 / (0.6 * 5.670374e-8 * 6 * 0.04**2) + 293.15**4) ** 0.25 - 273.15
         self.assertEqual(out.steady, "settled")
         self.assertAlmostEqual(out.solid_result("Cube").mean, right, delta=1.0)
+
+    def test_light_goes_through_the_open_part_of_a_grille_only(self):
+        """Against the formula for a hollow body with an opening; the bars are as warm as the body they lie in."""
+        still = ag.Air(density=1.0, viscosity=1e-5, heat=1000.0, conductivity=1e-9, expansion=0.003)
+        walls = [((0, 0, 0), (100, 100, 5)), ((0, 0, 95), (100, 100, 100)), ((0, 0, 0), (5, 100, 100)),
+                 ((95, 0, 0), (100, 100, 100)), ((0, 0, 0), (100, 5, 100)), ((0, 95, 0), (100, 100, 100))]
+        e = np.array([-40, -20, 0, 5, 20, 35, 50, 65, 80, 95, 100, 120, 140.0])
+        glow, shine = 0.3, 5.670374e-8 * (333.15**4 - 293.15**4)
+
+        def sent(free=None, fan=False):
+            case = ag.Case((-40, -40, -40), (140, 140, 140), ambient=20.0, air=still)
+            case.sides = {k: ag.Side("open") for k in ag.SIDES}
+            case.solids = [ag.Solid("Case", boxes=walls, held=60.0, emissivity=glow)]
+            if fan:
+                case.fans = [ag.Fan("Fan", (95, 20, 20), (100, 80, 80), flow=1e-9)]
+            elif free is not None:
+                case.vents = [ag.Vent("Grille", (95, 20, 20), (100, 80, 80), free=free)]
+            return ah.solve(case, ag.Options(edges=(e, e, e), flow=False, check=False)).balance.by_radiation
+
+        closed = shine * glow * 0.06
+        self.assertAlmostEqual(sent() / closed, 1.0, places=3)
+        for free in (1.0, 0.4, 0.01):
+            hole, inside = free * 0.0036, 6 * 0.09**2 - free * 0.0036
+            right = shine * (glow * (0.06 - hole) + 1 / (1 / hole + (1 - glow) / (glow * inside)))
+            self.assertAlmostEqual(sent(free) / right, 1.0, delta=0.015, msg=free)
+        self.assertTrue(sent(0.4) < sent(fan=True) < sent(1.0))
 
     def test_twice_the_heat_is_warmer(self):
         a, b = (ah.solve(box(power=p), ag.Options(cells=4000, check=False)) for p in (1.0, 2.0))
@@ -466,6 +507,37 @@ class Grid(unittest.TestCase):
         grid = ag.make_grid(case, ag.Options(cells=40000))
         self.assertLessEqual(grid.cells, 40000)
         self.assertGreaterEqual(int(((grid.y > 9.01) & (grid.y < 12.66)).sum()) + 1, 4)
+
+    def test_a_duct_keeps_its_cells_for_the_gaps_between_the_fins(self):
+        """With 3 cells between the fins this measured heat sink is 30 % too warm, with 4 it is 5 %."""
+        case = ag.Case((0, 0, 0), (300, 50, 43))
+        case.sides = {"x+": ag.Side("open")}
+        fins = [((92, 7 + 5.61 * i, 3), (128, 9 + 5.61 * i, 41)) for i in range(7)]
+        case.solids = [ag.Solid("Floor", boxes=[((0, 0, 0), (300, 50, 3))], conductivity=1e-4),
+                       ag.Solid("Sink", boxes=[((85, 0, 0), (135, 50, 3))] + fins, conductivity=130.0),
+                       ag.Solid("Heater", boxes=[((85, 0, 0), (135, 50, 0.5))], conductivity=130.0, power=25.0)]
+        case.fans = [ag.Fan("Fan", (0, 0, 3), (0, 50, 43), flow=0.0074)]
+        grid = ag.make_grid(case, ag.Options(cells=40000))
+        self.assertGreaterEqual(int(((grid.y > 9.01) & (grid.y < 12.60)).sum()) + 1, 4)
+
+    def test_thin_cells_outside_a_case_and_through_a_board_with_a_chip(self):
+        lo, hi = ag.open_air((0, 0, 0), (100, 60, 30))
+        case = box()
+        case.lo, case.hi = lo, hi
+        case.sides = {k: ag.Side("open") for k in ag.SIDES}
+        grid = ag.make_grid(case, ag.Options(cells=40000))
+        self.assertLessEqual(grid.cells, 40000)
+        for edges, a, b in zip(grid.edges, (0, 0, 0), (100, 60, 30)):
+            self.assertLess(a - edges[edges < a - 1e-6].max(), 1.7)
+            self.assertLess(edges[edges > b + 1e-6].min() - b, 1.7)
+        through = grid.z[(grid.z > 8 - 1e-6) & (grid.z < 9.6 + 1e-6)]
+        self.assertGreaterEqual(len(through) - 1, ag.PLATE_CELLS)
+        # a plate of metal or of insulation, or a board without a chip on it, needs no more cells than before
+        for k in (200.0, 1e-4):
+            case.solids[1].conductivity = k
+            self.assertEqual(ag._hot_plates(case), [[], [], []])
+        case = box(power=0.0)
+        self.assertEqual(ag._hot_plates(case), [[], [], []])
 
 
 @needs_scipy
