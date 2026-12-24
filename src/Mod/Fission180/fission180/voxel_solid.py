@@ -241,6 +241,11 @@ def coarse(work, faces, off=0.0, size=1.0):
         new = core._without_needles(*region.result()[:2], 0.1 * edge)
         if core.mesh_boolean_core.is_closed(new[1]):
             q, f = new
+    # (a crumb of two triangles back to back, left where the facets grew: nothing is in it)
+    clean = core._without_flat(f)
+    if len(clean) < len(f) and core.mesh_boolean_core.is_closed(clean):
+        used, f = np.unique(clean, return_inverse=True)
+        q, f = q[used], f.reshape(-1, 3)
     if off:
         q = q + off / work.step * core.normals(q, f)
     original = work.around()
