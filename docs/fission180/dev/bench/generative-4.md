@@ -19,8 +19,8 @@ Machine: cloud container, 4 cores (Intel Xeon 2.10 GHz), 15 GB; two runs at a ti
 | mill3 | finished | 21 | 0 | Outcome 1 | 45.39 | 2.33 (asked 2) | not run (not near the limit) | 6 | meets:  | 1724.0 |
 | free4 | finished | 14 | 0 | Outcome 1 | 48.73 | 2.47 (asked 2) | not run (not near the limit) | 6 | meets:  | 2000.5 |
 | free5 | finished | 14 | 0 | Outcome 1 | 48.73 | 2.52 (asked 2) | not run (not near the limit) | 6 | meets:  | 1875.4 |
-| free6 | OUT OF TIME | 0 | 0 | | | | |  | | 2840.6 |
-| print3 | OUT OF TIME | 0 | 0 | | | | |  | | 1223.5 |
+| free6 | KILLED (out of memory) | 0 | 0 | | | | |  | | 2840.6 |
+| print3 | KILLED (out of memory) | 0 | 0 | | | | |  | | 1223.5 |
 | pair | finished | 28 | 0 | Outcome 1 | 45.05 | 2.1 (asked 2) | 2.1 -> 2.1 | 2 | meets:  | 1553.5 |
 | pair | finished | 28 | 0 | Outcome 2 | 46.32 | 2.26 (asked 2) | 2.26 -> 2.29 | 1 | meets:  | same run |
 | gravity | finished | 15 | 0 | Outcome 1 | 50.31 | 2.37 (asked 2) | not run (not near the limit) | 2 | meets:  | 1122.8 |
@@ -691,44 +691,7 @@ Rise: safety factor before / after - 1; room: the lower safety factor / what was
 
 ## BAD lines in full
 
-- free6: OUT OF TIME, its last lines:
-
-```
-
-
-(100 %)
-
-
-
-  ElementDimension: 3
-  /tmp/fission180_sim_v8t96yfj/SimModel_Geometry.brep
-  /tmp/fission180_sim_v8t96yfj/SimModel_Mesh.unv
-  /tmp/fission180_sim_v8t96yfj/shape2mesh.geo
-
-[Fission 180] simulation Study 1 - Static Stress solved: 30194 nodes, max von Mises 176.5 MPa, max displacement 0.2124 mm
-
-[Fission 180] simulation Study 1 - Static Stress solved: 30194 nodes, max von Mises 46.96 MPa, max displacement 0.07461 mm
-/home/user/Fission-180/.fission180-cache/freecad/squashfs-root/AppRun: line 34: 28984 Killed                  "${MAIN}" "$@"
-```
-- print3: OUT OF TIME, its last lines:
-
-```
-
-
-(100 %)
-
-
-
-  ElementDimension: 3
-  /tmp/fission180_sim_zt_0nf1c/SimModel_Geometry.brep
-  /tmp/fission180_sim_zt_0nf1c/SimModel_Mesh.unv
-  /tmp/fission180_sim_zt_0nf1c/shape2mesh.geo
-
-[Fission 180] simulation Study 1 - Static Stress solved: 24539 nodes, max von Mises 165.7 MPa, max displacement 0.1981 mm
-
-[Fission 180] simulation Study 1 - Static Stress solved: 24539 nodes, max von Mises 34.92 MPa, max displacement 0.05719 mm
-/home/user/Fission-180/.fission180-cache/freecad/squashfs-root/AppRun: line 34: 28985 Killed                  "${MAIN}" "$@"
-```
+None so far.
 
 ## cut: what it printed
 
@@ -2920,5 +2883,4 @@ wrapper done 7209 s
 
 ## Kept files of runs with a BAD line
 
-- free6, the mesher's inputs of every body made (`make-N`: in.npz, in.json, shape.brep, keep*.brep, rule.pkl, and make.log, out.json or failed.txt where there was one): `generative-4-free6-inputs.tar.xz` (0.02 MB)
-- print3, the mesher's inputs of every body made (`make-N`: in.npz, in.json, shape.brep, keep*.brep, rule.pkl, and make.log, out.json or failed.txt where there was one): `generative-4-print3-inputs.tar.xz` (0.02 MB)
+None.
