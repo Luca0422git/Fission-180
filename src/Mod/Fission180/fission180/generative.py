@@ -979,12 +979,21 @@ def orphans(doc):
 
 
 def drop_orphans(doc):
-    """Before the design is saved: megabytes that nobody can see or delete stay out of the file. Not while Redo can bring their study
-    back: it would lose its outcomes, and a Redo that links to an object that is gone ends FreeCAD (2026-12-24)."""
+    """Once a design is opened (doc_opened): megabytes that nobody can see or delete do not stay in the file for good. Only where there
+    is nothing to undo or redo: a Redo that links to an object that is gone ended FreeCAD, and Undo of a deleted study did not bring it
+    back (2026-12-24)."""
     try:
-        gone = orphans(doc) if not doc.RedoCount else []
+        gone = [] if doc.UndoCount or doc.RedoCount else orphans(doc)
+        window = None
+        if gone and App.GuiUp:
+            import FreeCADGui as Gui
+
+            window = Gui.getDocument(doc.Name)
+        clean = window is not None and not window.Modified
         for obj in gone:
             doc.removeObject(obj.Name)
+        if clean:  # (nobody is asked to save what they did not change)
+            window.Modified = False
         if gone:
             log("%d outcomes of a study that is gone were taken out of the design" % len(gone))
     except Exception as exc:

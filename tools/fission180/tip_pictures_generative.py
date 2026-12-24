@@ -86,8 +86,10 @@ def gen_outcomes():
 
     doc, study = holder()
     run = gen.generate(study)
-    run.wait(1500, lambda: tp.wait(50))
+    run.wait(2400, lambda: tp.wait(50))
     rows = sorted(gen.rows(study), key=lambda r: r["number"])
+    if len(rows) != 3 or not all(r["state"] == "meets" for r in rows):  # (one alone made a picture too, 2026-12-24)
+        raise RuntimeError("three outcomes that hold are wanted: %s, %s" % ([(r["title"], r["state"]) for r in rows], [t.words for t in run.tasks]))
     for row in rows:
         tp.log("%s: %.0f g, safety factor %s" % (row["title"], 1000 * row["mass"], row["safety"]))
     tp.camera()

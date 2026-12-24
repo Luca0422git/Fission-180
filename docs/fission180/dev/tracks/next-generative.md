@@ -62,7 +62,7 @@ part says how many that were.
   before say "Below the limits" at once. Where another part would come out (space, loads, material, print angle, cutter), they are out of
   date. The new body gets the material the part was checked with, and its name says when something is wrong with it.
 - No known strength, no pass. A kept body that stands out of the sheet, and a clearance that is not kept on the finished part: no pass.
-- Outcomes of a study that was undone stay until Redo cannot bring it back any more; the next save takes them out of the file.
+- Outcomes of a study that was undone stay as long as Redo may bring it back; they are taken out when the design is next opened
 
 ## Missing
 
