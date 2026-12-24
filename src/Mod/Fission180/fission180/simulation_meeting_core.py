@@ -8,7 +8,8 @@ part turns, its nodes come to lie between the other's, and what is missing there
 is not real. Measured on a shaft of radius 5 turned by 30 degrees in a ring, Sliding: steel with the usual
 contact stiffness 105 MPa with 4 mm elements, no end with 1 mm; with a tenth of it 75 MPa with 4 mm, 23 with
 1.5 mm and 6 to 8 with 1 mm (aluminium 2.7, so it goes with Young's modulus). A steel shaft in an ABS ring showed
-5.9 MPa with a contact as stiff as steel asks for, 0.25 (the ring 0.1) with one for the ABS."""
+5.9 MPa with a contact as stiff as steel asks for, 0.25 (the ring 0.1) with one for the ABS. Other sizes, steel,
+elements of radius / 5: 5.3 MPa at radius 1, 9.5 at radius 25; there 38 with elements twice as large."""
 
 import math
 
@@ -20,7 +21,8 @@ ROUND_SOFT = 0.1  # the stiffness of a Sliding contact on a curved face, x the u
 FALSE_SLIDING = 1.7  # the stress that is not real / (the softer body's Young's modulus x off / edge length)
 FALSE_UNLIKE = 2.6  # that much more in the stiffer body of two unlike ones
 FALSE_PUSHING = 0.7  # of Separation and Rough, with the stiffer body's Young's modulus
-COARSE = 8e-5  # off / edge length: above it a Sliding contact that slid gives no result
+FALSE_COARSE = 3.0  # in place of FALSE_SLIDING above COARSE: it grows faster than the elements are off
+COARSE = 4e-5  # off / edge length: above it a Sliding contact that slid gives no result (radius / 5: 2.5e-5 to 2.8e-5)
 SLID = math.radians(5.0)  # of the radius: how far one slides before it matters
 
 FINER = (
@@ -74,14 +76,16 @@ def slid(row, far):
     if far <= (SLID * radius if radius else row["edge"] / 6.0):
         return False, "", 0.0
     soft, stiff = min(row["youngs"]), max(row["youngs"])
+    wrong = row["type"] == "sliding" and row["off"] > COARSE
     if row["type"] == "sliding":
-        stress = FALSE_SLIDING * (FALSE_UNLIKE if soft < 0.5 * stiff else 1.0) * soft * row["off"]
+        stress = (FALSE_COARSE if wrong else FALSE_SLIDING) * soft * row["off"]
+        if soft < 0.5 * stiff:
+            stress *= FALSE_UNLIKE
     else:
         stress = FALSE_PUSHING * stiff * row["off"]
-    wrong = row["type"] == "sliding" and row["off"] > COARSE
     size = radius / ROUND_PARTS if radius else row["edge"] / 2.0
-    if row["off"] <= COARSE and radius:  # (it is about that small already)
-        size /= 2.0
+    if row["edge"] < 1.5 * size:  # (it is about that small already: an edge is longer than the size asked for)
+        size = row["edge"] / 2.0
     text = (TOO_COARSE if wrong else NOT_REAL) % (
         row["label"],
         core.fmt(far, 2),
