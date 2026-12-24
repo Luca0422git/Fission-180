@@ -502,14 +502,43 @@ def form(made, faces=800, progress=None):
         if said:
             why = said
             continue
-        off = np.linalg.norm(mesh_distance_core.nearest(p, made.points[made.triangles], 5.0 * step) - p, axis=1)
+        # (both ways: a web that is gone shows only from the body's side, a pocket filled up only from the form's)
+        own = made.points[made.triangles]
+        off, lost = _far_off(p[t], own, step), _far_off(own, p[t], step)
+        far, where = max((float(off[0].max()), tuple(off[1][off[0].argmax()])), (float(lost[0].max()), tuple(lost[1][lost[0].argmax()])))
+        if far > step:
+            why = "it would be %.1f mm away from the body near (%.4g, %.4g, %.4g)" % ((far,) + tuple(where))
+            continue
         say(1.0, "Done")
         return Form(cage, clay, shape, {
             "cage_faces": len(cage.faces), "faces": len(shape.Faces), "volume": shape.Volume, "valid": True, "tries": turn,
-            "cuts": cuts, "quality": quality, "pieces": len(shape.Solids), "average": float(off.mean()),
-            "largest": float(off.max())}, made.original, made.volumes)
+            "cuts": cuts, "quality": quality, "pieces": len(shape.Solids), "average": float(off[0].mean()),
+            "largest": far}, made.original, made.volumes)
     raise VoxelError("This body could not be made into a form that can be edited: %s. Take the solid instead, or a body with a "
                      "larger smallest thickness." % why)
+
+
+def _far_off(ours, theirs, step):
+    """(how far, where) for points on the triangles `ours`, at most about half a cube apart, from the triangles `theirs`."""
+    import numpy as np
+
+    def thinned(points):  # (long narrow triangles side by side: one point in each quarter of a cube is enough)
+        cell = np.floor((points - low) / (0.25 * step)).astype(np.int64) @ np.array([1, 1 << 20, 1 << 40])
+        return points[np.unique(cell, return_index=True)[1]]
+
+    low = ours.min(axis=(0, 1))
+    longest = np.max([np.linalg.norm(ours[:, i] - ours[:, i - 1], axis=1) for i in range(3)], axis=0)
+    count, at = np.ceil(longest / (0.5 * step)).astype(int), [thinned(ours.reshape(-1, 3))]
+    for n in np.unique(count[count > 1]):
+        i, j = np.array([(i, j) for i in range(n + 1) for j in range(n + 1 - i)]).T / n
+        at.append(thinned(np.einsum("nk,tkc->tnc", np.stack([i, j, 1.0 - i - j], axis=1), ours[count == n]).reshape(-1, 3)))
+    at = thinned(np.vstack(at))
+    # (nearest gives the point itself back where nothing is within reach. Moved by a hair, a point that lies on the other
+    # surface is not taken for one of those. No wider than 4 cubes: that is refused anyway, and a wide look costs far more)
+    near = at + 1e-6 * step * np.array([0.57, 0.61, 0.55])
+    far = np.linalg.norm(mesh_distance_core.nearest(near, theirs, 4.0 * step) - near, axis=1)
+    far = np.where(far == 0.0, 4.0 * step, far)
+    return far, at
 
 
 def form_flaw(shape, step):
