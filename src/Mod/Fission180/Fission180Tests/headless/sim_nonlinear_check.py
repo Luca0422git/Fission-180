@@ -438,6 +438,27 @@ def leaves(doc):
 
 
 @case
+def slides_far(doc):
+    """A block pressed on a plate and pulled along it, almost its own length: the friction stays."""
+    plate = make_body(doc, Part.makeBox(40, 10, 5, V(0, 0, -5)), "Plate")
+    block = make_body(doc, Part.makeBox(10, 10, 5, V(5, 0, 0)), "Block")
+    study = study_of(doc, [plate, block], 5.0, steps=4)
+    for body in (plate, block):
+        materials.assign(body, "steel")
+        steps.set_choice(study, body, {"model": "elastic"})
+    sim.set_contact(study, plate, block, "separation", friction=0.3)
+    hold(study, [flat(plate, 2, -5.0)])
+    pulled = hold(study, [flat(block, 2, 5.0)], "displacement", x=9.0, y=0.0, z=None)
+    steps.set_item_curve(pulled, [[0.25, 0], [1, 1]])
+    pressed = push(study, "pressure", [flat(block, 2, 5.0)], magnitude=10.0)
+    steps.set_item_curve(pressed, [[0, 0], [0.25, 1]])
+    for row in solve(study)["moments"][2:]:
+        held = row["reactions"]["Fixed 1"]
+        check("Block pulled along a plate, moment %d: friction, N" % row["number"], -300.0, held[0], 1.0)
+        check("Block pulled along a plate, moment %d: weight on it, N" % row["number"], 1000.0, held[2], 0.1)
+
+
+@case
 def leaves_slide(doc):
     """Two leaves with a Sliding contact, bent far together: they slide along each other and stay on each
     other. Bent a little they do what Static Stress says."""

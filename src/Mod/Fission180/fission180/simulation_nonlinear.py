@@ -319,6 +319,8 @@ class Steps(meeting.Meeting, studies.Side):
     def stiffen(self, model, mesh, subs, held):
         """held: the nodes the other constraints hold (one on a shared edge stays theirs)."""
         sim = studies._sim()
+        if not self.nodes_by_body:
+            self._sort_nodes(mesh, model)
         self.busy = set(held)
         for item in self.later:
             data = sim.item_data(item)
@@ -464,23 +466,31 @@ class Steps(meeting.Meeting, studies.Side):
             self.materials.append((row, text + "*DENSITY\n%.13g\n" % (density * 1e-12)))
 
     def reaching(self, contacts, cards):
-        """The contacts (simulation_io.split_contacts): a Sliding one with all of the surface it is on, not
-        only what touches at the start."""
+        """The contacts (simulation_io.split_contacts) with all the faces that can come to touch, not only
+        those that touch at the start: a part can slide off its place, or bend onto the other. A Sliding
+        contact, which also pulls, keeps to the surface it is on."""
         outer, out = self._outer(), []
+        self._look(cards)
         for c in contacts:
-            skins, touching = {}, (c["a_faces"], c["b_faces"])
-            if c["type"] != "sliding" or not all(touching):
-                if c["type"] in core.CONTACT_NONLINEAR:
-                    self.meet.append(touching)
+            slides = c["type"] == "sliding"
+            if not (slides or c["type"] in core.CONTACT_NONLINEAR) or not (c["a_faces"] and c["b_faces"]):
                 out.append(c)
                 continue
+            skins, touching = {}, (c["a_faces"], c["b_faces"])
             for solids, faces in zip((c["a"], c["b"]), touching):
                 names = tuple(dict.fromkeys(self.job._owners[k - 1].Name for k in solids))
                 skins[names] = sorted(set(faces).union(*(outer.get(n, ()) for n in names)))
-            sides = [
-                sio.smooth_faces(self.job._plain, faces, skin)
-                for faces, skin in zip(touching, skins.values())
-            ]
+            along = [sio.smooth_faces(self.job._plain, f, skin) for f, skin in zip(touching, skins.values())]
+            if slides:
+                sides = [on for on, _round in along]
+            else:
+                boxes = {names: self._face_boxes(skin)[0] for names, skin in skins.items()}
+                # (without the faces round the edge of the one that touches: a node of the other body that
+                # slips back from that edge by a hair would count as deep inside them)
+                sides = [
+                    sorted(set(found).union(on).difference(beyond))
+                    for found, (on, beyond) in zip(self._near(*skins, skins, boxes), along)
+                ]
             self.meet.append(tuple(sides))
             out.append(dict(c, a_faces=sides[0], b_faces=sides[1]))
         return out
@@ -653,6 +663,7 @@ class Steps(meeting.Meeting, studies.Side):
         self.pin_forces = nl.reactions_over(self.text())
         self._applied()
         self._turned()
+        self._went_past()
         self.ready = True
 
     def _turned(self):
