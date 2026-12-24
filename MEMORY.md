@@ -15,8 +15,9 @@ done, what was learned, what is next. Newest session goes at the top of the log.
   threads (its first tries lost two attempts each, the rule wanted three in one try): all tries count together now (`nl.flew_off`).
   The window tests found a real one: the timeline now watches from the start (Electronics), so it built the design between the two halves of one
   Ctrl+Z, and the undone chamfer stayed in the design, red. It waits for the whole Undo now (`undo_groups.unfinished`, `sketch_mode._go_on`).
-- [x] `next/generative` f074e9ceca (merged without a conflict). [ ] `track/partdown` (one squashed commit, joined to f5b88730f5).
-- [ ] Then: the version number, `docs/fission180/dev/next-release-notes.md` into `CHANGELOG.md`, `core_id.sh` says whether a full build is needed.
+- [x] `next/generative` f074e9ceca (merged without a conflict). [x] `track/partdown` 6d12e68864 (one squashed commit on it).
+- [x] The version is 0.1.0-beta.7.0, its change log is written. Nothing compiled changed since 0.1.0-beta.6.0, so it goes out the quick way (patch release).
+- [ ] Released: tests green on the release commit, then Claude starts the patch release (Luca's standing go-ahead).
 - Never tried in a window on Windows yet: the four new studies and Electronics. Injection Molding needs SciPy: it is in the finished Windows program (6.0.2 looked at).
 
 **2026-12-23/24: the Partdown importer, for Beta 7 (session_01FXUmC61yiA69kiCkpNBTtJ).** The designs that Claude makes as text in the
