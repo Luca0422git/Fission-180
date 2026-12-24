@@ -303,20 +303,37 @@ def pressed(doc):
         bad("a node between the two shows only %.1f of %.1f MPa" % (min(felt), stress))
 
 
-RING = {"d": 20.0, "outer": 40.0, "length": 20.0, "over": 0.1, "mu": 0.15}
+# mm; over: so much too thick is the shaft; round: of the bore's entrance; size: of the elements
+RING = {"d": 20.0, "outer": 40.0, "length": 20.0, "over": 0.1, "mu": 0.15, "round": 1.0, "size": 3.0}
+# Another in everything, with a thin wall. Written down and pushed before it was solved for the first time (E
+# 200 000 MPa; Lame): pressure 138.9 MPa, the ring's inside pulled round by 361 MPa, a push of 8.38 kN at the end
+# (a little more, for the shaft is longer than the ring).
+RING_TWO = {"d": 16.0, "outer": 24.0, "length": 12.0, "over": 0.04, "mu": 0.1, "round": 0.8, "size": 2.0}
 
 
-def ring_and_shaft(doc, ahead, friction, **settings):
-    """(study, hub, shaft): a quarter of a ring and of a shaft too thick for it by 0.1 mm. ahead: how far the
-    shaft stands in from its place 1 mm in front of the ring."""
-    d, outer, length, over = (RING[k] for k in ("d", "outer", "length", "over"))
-    size = float(os.environ.get("QUASI_RING_MM", "3.0"))
+def lame(shape, young):
+    """(the pressure between ring and shaft, what pulls the ring's inside round) in MPa, of one material."""
+    d, outer = shape["d"], shape["outer"]
+    squeeze = shape["over"] / d * young * (outer**2 - d**2) / (2.0 * outer**2)
+    return squeeze, squeeze * (outer**2 + d**2) / (outer**2 - d**2)
+
+
+def ring_and_shaft(doc, shape, ahead, friction, **settings):
+    """(study, hub, shaft): a quarter of a ring and of a shaft too thick for it. ahead: how far the shaft stands in
+    from its place 1 mm in front of the ring."""
+    d, outer, length, over = (shape[k] for k in ("d", "outer", "length", "over"))
+    size = float(os.environ.get("QUASI_RING_MM", shape["size"]))
     r, r2 = d / 2.0, d / 2.0 + over / 2.0
     hub = Part.makeCylinder(outer / 2.0, length, V(0, 0, 0), V(0, 0, 1), 90)
     hub = hub.cut(Part.makeCylinder(r, length, V(0, 0, 0), V(0, 0, 1), 90)).Solids[0]
+    rounded = float(os.environ.get("QUASI_RING_ROUND", shape["round"]))
+    if rounded:  # (as real rings have it; a sharp one catches the shaft's nodes: calculix-contact.md)
+        inner = [e for e in hub.Edges if near_edge(e, 0.0) and abs(e.Length - math.pi * r / 2.0) < 1e-6]
+        hub = hub.makeFillet(rounded, inner).Solids[0]
     hub = make_body(doc, hub, "Hub")
-    # (from below; its tip, 0.15 mm thinner than the hole, starts 1 mm in front of it)
-    outline = [(0, -31), (r2, -31), (r2, -3), (r2 - 0.2, -1), (0, -1), (0, -31)]
+    # (from below; its tip, thinner than the hole, starts 1 mm in front of it)
+    foot = -length - 11.0
+    outline = [(0, foot), (r2, foot), (r2, -3), (r2 - 0.2, -1), (0, -1), (0, foot)]
     outline = [V(x, 0, z + ahead) for x, z in outline]
     shaft = Part.Face(Part.makePolygon(outline)).revolve(V(0, 0, 0), V(0, 0, 1), 90)
     shaft = make_body(doc, shaft.Solids[0] if shaft.Solids else shaft, "Shaft")
@@ -327,52 +344,60 @@ def ring_and_shaft(doc, ahead, friction, **settings):
     return study, hub, shaft
 
 
-def ring_at_rest(doc, ahead, friction=0.0):
+def ring_at_rest(doc, shape, ahead, friction=0.0):
     """(the study, the push in N) of a shaft that is in the ring from the start, `ahead` mm from where it waits in
     front of it: what presses the two together times the friction coefficient is that push."""
-    study, hub, shaft = ring_and_shaft(doc, ahead, friction, step_intervals=1)
+    study, hub, shaft = ring_and_shaft(doc, shape, ahead, friction, step_intervals=1)
     side = hold(study, [flat(hub, 0, 0.0)], "frictionless")
     hold(study, [flat(hub, 1, 0.0)], "frictionless")
     hold(study, [flat(shaft, 0, 0.0)], "frictionless")
     hold(study, [flat(shaft, 1, 0.0)], "frictionless")
-    hold(study, [flat(hub, 2, RING["length"])], x=False, y=False, z=True)
+    hold(study, [flat(hub, 2, shape["length"])], x=False, y=False, z=True)
     ways = {"x": None, "y": None, "z": 0.0}
-    sim.add_item(study, "constraint", "prescribed_translation", [flat(shaft, 2, ahead - 31.0)], ways)
+    sim.add_item(study, "constraint", "prescribed_translation", [flat(shaft, 2, ahead - shape["length"] - 11.0)], ways)
     last = solve(study)["moments"][-1]
     # (a quarter's push along X on its cut face is p r L; all round it is 2 pi of that)
     pressed = 2.0 * math.pi * abs(last["reactions"][side.Label][0])
     young = base.material(study, hub)["youngs_mpa"]
-    lame = RING["over"] / RING["d"] * young * (RING["outer"] ** 2 - RING["d"] ** 2) / (2.0 * RING["outer"] ** 2)
-    alone = lame * math.pi * RING["d"] * min(ahead - 3.0, RING["length"])
-    push = RING["mu"] * pressed
-    print("  (%g mm in, at rest: a push of %.0f N; Lame on that length: %.0f)" % (ahead - 3, push, RING["mu"] * alone))
+    inside = min(ahead - 3.0, shape["length"])
+    alone = shape["mu"] * lame(shape, young)[0] * math.pi * shape["d"] * inside
+    push = shape["mu"] * pressed
+    print("  (%g mm in, at rest: a push of %.0f N; Lame on that length: %.0f)" % (inside, push, alone))
     return study, push
 
 
 @on_demand
 def ring(doc):
-    """A shaft with a chamfer pushed into a ring too small for it by 0.1 mm (Lame). A quarter of both: the
-    push ends at mu p pi d L; the ring's inside is pulled round by p (D2 + d2) / (D2 - d2)."""
-    d, outer, length, over, mu = (RING[k] for k in ("d", "outer", "length", "over", "mu"))
-    travel = 24.0
-    study, hub, shaft = ring_and_shaft(doc, 0.0, mu, step_intervals=32)
+    pressed_in(doc, RING)
+
+
+@on_demand
+def ring_two(doc):
+    pressed_in(doc, RING_TWO)
+
+
+def pressed_in(doc, shape):
+    """A shaft with a chamfer pushed into a ring too small for it. A quarter of both: half-way and at the end the
+    push is that of a shaft at rest there; pressure and pull round are Lame's: p and p (D2 + d2) / (D2 - d2)."""
+    d, length, mu = (shape[k] for k in ("d", "length", "mu"))
+    travel = length + 4.0
+    study, hub, shaft = ring_and_shaft(doc, shape, 0.0, mu, step_intervals=32)
     for body in (hub, shaft):
         hold(study, [flat(body, 0, 0.0)], "frictionless")
         hold(study, [flat(body, 1, 0.0)], "frictionless")
     hold(study, [flat(hub, 2, length)], x=False, y=False, z=True)
-    push = sim.add_item(
-        study, "constraint", "prescribed_translation", [flat(shaft, 2, -31.0)], {"x": None, "y": None, "z": travel}
-    )
+    ways = {"x": None, "y": None, "z": travel}
+    push = sim.add_item(study, "constraint", "prescribed_translation", [flat(shaft, 2, -length - 11.0)], ways)
     refused = [text for level, text in bends.checks(study) if level == "error"]
     if len(refused) != 1 or "not solved reliably" not in refused[0]:
         bad("a shaft pressed into a ring, and the pre-check says %s" % refused)
     real, bends.pressed_in = bends.pressed_in, lambda study: []  # (solved here all the same)
     try:
-        rows = solve(study, timeout=2400)["moments"]
+        rows = solve(study, timeout=int(os.environ.get("QUASI_RING_S", "5400")))["moments"]
     finally:
         bends.pressed_in = real
     young = base.material(study, hub)["youngs_mpa"]
-    whole = mu * over / d * young * (outer**2 - d**2) / (2.0 * outer**2) * math.pi * d * length
+    whole = mu * lame(shape, young)[0] * math.pi * d * length
     pushes = [4.0 * abs(row["reactions"][push.Label][2]) for row in rows[1:]]
     for row, force in zip(rows[1:], pushes):
         inside = min(max(travel * row["seconds"] - 3.0, 0.0), length)
@@ -383,16 +408,17 @@ def ring(doc):
             bad("a push that stands out: %.0f, %.0f, %.0f N" % (before, force, after))
     ways = [travel * row["seconds"] - 3.0 for row in rows[1:]]
     half = float(np.interp(length / 2.0, ways, pushes))
-    check("Shaft pushed half-way in, against one at rest there: the force, N", ring_at_rest(doc, 13.0)[1], half, 5.0)
-    check("Shaft pushed in, against one at rest there: the force, N", ring_at_rest(doc, 24.0)[1], pushes[-1], 5.0)
-    pressed_round(study, len(rows) - 1)
+    for word, ahead, force in (("half-way in", 3.0 + length / 2.0, half), ("in", travel, pushes[-1])):
+        there = ring_at_rest(doc, shape, ahead)[1]
+        check("Shaft pushed %s, against one at rest there: the force, N" % word, there, force, 5.0)
+    pressed_round(study, shape, len(rows) - 1)
 
 
-def pressed_round(study, moment):
+def pressed_round(study, shape, moment):
     """The pressure between ring and shaft and what pulls the ring round, in the middle of its length (Lame)."""
-    d, outer, length = (RING[k] for k in ("d", "outer", "length"))
-    r, young = d / 2.0, base.material(study, sim.study_bodies(study)[0])["youngs_mpa"]
-    squeeze = RING["over"] / d * young * (outer**2 - d**2) / (2.0 * outer**2)
+    r, length = shape["d"] / 2.0, shape["length"]
+    young = base.material(study, sim.study_bodies(study)[0])["youngs_mpa"]
+    squeeze, pulled = lame(shape, young)
     last = sim.results(study, "t%d" % moment)
     felt, round_ = [], []
     values = {key: last.values(key) for key in ("contact_pressure", "sxx", "syy", "sxy")}
@@ -406,15 +432,14 @@ def pressed_round(study, moment):
         x, y, xy = (values[key][k] for key in ("sxx", "syy", "sxy"))
         round_.append(x * math.sin(a) ** 2 + y * math.cos(a) ** 2 - 2.0 * xy * math.sin(a) * math.cos(a))
     check("Ring on a shaft: the pressure between them, MPa", squeeze, sum(felt) / len(felt), 5.0)
-    pulled = squeeze * (outer**2 + d**2) / (outer**2 - d**2)
     check("Ring on a shaft: the ring's inside pulled round, MPa", pulled, sum(round_) / len(round_), 5.0)
 
 
 @case
 def ring_fits(doc):
     """A shaft drawn where it sits in a ring too small for it by 0.1 mm, and not moved: Lame's pressure and hoop."""
-    study, _push = ring_at_rest(doc, 24.0, RING["mu"])
-    pressed_round(study, 1)
+    study, _push = ring_at_rest(doc, dict(RING, round=0.0), 24.0, RING["mu"])
+    pressed_round(study, RING, 1)
 
 
 class Snap:
