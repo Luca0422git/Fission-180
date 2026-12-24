@@ -305,7 +305,20 @@ def f_details():
         h.shot("missed_details")
         texts = [w.text() for w in dialog.findChildren(QtWidgets.QLabel)]
         h.check("it is the first thing said", any(t.startswith("Nothing was hit") for t in texts), texts)
+        bodies = next(
+            t for t in dialog.findChildren(QtWidgets.QTableWidget)
+            if t.columnCount() > 4 and t.horizontalHeaderItem(4).text() == "Min safety factor"
+        )  # fmt: skip
+        cells = [bodies.item(k, 4) for k in range(bodies.rowCount())]
+        h.check("no safety factor for parts that met nothing", {c.text() for c in cells} == {"-"}, [c.text() for c in cells])
+        h.check("and no colour", all(c.background().style() == QtCore.Qt.NoBrush for c in cells))
         dialog.close()
+        s.choose_result("Safety Factor", None)
+
+
+def f_picture():
+    h.shot("missed_safety")
+    h.check("the legend still says it", s.session() is not None, s.session() and s.session().result)
 
 
 h.run(
@@ -338,6 +351,7 @@ h.run(
         f_open,
         f_legend,
         f_details,
+        f_picture,
     ],
     paced_by="state",
 )
