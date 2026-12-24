@@ -433,5 +433,120 @@ def used(doc):
     shutil.rmtree(os.path.dirname(path))
 
 
+@case
+def misses(doc):
+    """Falls that hit nothing are refused before the solve, and one that was solved all the same says so
+    first (it read "Nothing yields" in blue)."""
+    part = block(doc, "Part", (20, 20, 20), (0, 0, 500))
+    table = block(doc, "Table", (100, 100, 10), (-40, -40, -10))
+    aside = block(doc, "Aside", (100, 100, 10), (200, 0, -10))
+
+    def study_with(floor, vector=None):
+        study = study_of(doc, [part, floor], 20.0, event_duration=2e-5, event_intervals=4)
+        motion.set_rigid(study, [floor])
+        hold(study, [(floor, "Face5")], "fixed")
+        if vector:
+            thrown(study, part, vector)
+        return study
+
+    def told(study, level, text):
+        rows = sim.precheck(study)
+        if not any(lv == level and text in t for lv, t in rows):
+            bad(ascii("%s was not told: %s" % (text, rows)))
+        print("  (said: %s)" % ascii([t for lv, t in rows if text in t]))
+
+    def refused(work, text):
+        count = len(doc.Objects)
+        try:
+            work()
+            bad("taken: %s" % text)
+        except sim.SimulationError as exc:
+            print("  (said: %s)" % ascii(str(exc)))
+            if text not in str(exc):
+                bad(ascii("%s does not say %s" % (exc, text)))
+        if len(doc.Objects) != count:
+            bad("%s left something behind" % text)
+
+    late = study_with(table, (0, 0, -4429))
+    told(late, "error", "only after 0.1")
+    told(study_with(table, (0, 0, 4429)), "error", "never comes to")
+    told(study_with(aside, (0, 0, -4429)), "error", "never comes to")
+    turning = study_with(aside, (0, 0, -4429))
+    sim.add_item(turning, "load", "angular_velocity", [(part, "")], {"axis": [0, 0, 1], "velocity": 10.0})
+    told(turning, "warning", "never comes to")
+    for floor, text in ((table, "only after"), (aside, "never comes to")):
+        study = study_of(doc, [part, floor], 20.0)
+        refused(lambda study=study, floor=floor: dropping.drop_test(study, 1000.0, floor), text)
+        if dropping.drop_of(study) or sim.items(study):
+            bad("a refused Drop Test left its items")
+    soon = study_of(doc, [part, table], 20.0, event_duration=0.2)
+    dropping.drop_test(soon, 1000.0, table)
+    if any("comes to" in t for _lv, t in sim.precheck(soon)):
+        bad(ascii("a fall that lands is refused: %s" % sim.precheck(soon)))
+    study = study_with(table, (0, 0, -4429))
+    refused(lambda: thrown(study, part, (0, 0, -2e6)), "2000 m/s")
+    for seconds in (0, -1, 1e-9, 11.0, 1e9, float("nan"), "x"):
+        refused(lambda seconds=seconds: sim.set_settings(study, {"event_duration": seconds}), "goes from 1")
+    if sim.settings(study)["event_duration"] != 2e-5:
+        bad("a refused duration changed the old one")
+    # (the check before the solve may not know every case: what the solve itself says)
+    look, dropping.no_hit = dropping.no_hit, lambda *_a: ("", "")
+    try:
+        solve(late)
+    finally:
+        dropping.no_hit = look
+    says_nothing_met(late, "Nothing was hit")
+
+
+@case
+def starts(doc):
+    """What the pre-check says of parts that are inside each other at the start (they were solved for minutes
+    and lost), of parts that only touch (never refused) and of rubber."""
+    table = block(doc, "Table", (60, 60, 10), (-20, -20, -10))
+    ball = make_body(doc, Part.makeSphere(10.0, V(0, 0, 10.0)), "Ball")
+    pin = make_body(doc, Part.makeCylinder(5.0, 20.0, V(100, 0, 0)), "Pin")
+    ring = make_body(doc, Part.makeCylinder(9.0, 20.0, V(100, 0, 0)).cut(Part.makeCylinder(5.0, 20.0, V(100, 0, 0))), "Ring")
+    thick = make_body(doc, Part.makeCylinder(5.04, 20.0, V(100, 0, 0)), "Thick")
+    for body in (ball, pin, ring, thick):
+        materials.assign(body, "steel")
+    rows = [("flush", block(doc, "Flush", (20, 20, 20), (0, 0, 0)), table, False)]
+    rows += [("a ball on the floor", ball, table, False), ("a pin in its hole", pin, ring, False)]
+    rows += [("a press fit of 0.04 mm", thick, ring, False)]
+    rows += [("2 mm in", block(doc, "Deep", (20, 20, 20), (0, 0, -2)), table, True)]
+    rows += [("0.3 mm in", block(doc, "Slight", (20, 20, 20), (0, 0, -0.3)), table, True)]
+    for name, one, other, wrong in rows:
+        study = study_of(doc, [one, other], 10.0)
+        thrown(study, one, (0, 0, -1000))
+        said = [lv for lv, t in sim.precheck(study) if "inside each other" in t]
+        if said != (["error"] if wrong else []):
+            bad(ascii("%s: %s" % (name, sim.precheck(study))))
+        if name == "flush" and any("hours" in t for _lv, t in sim.precheck(study)):
+            bad("steel is taken for rubber")
+    for key in ("rubber", "rubber_soft", "silicone"):
+        study = study_of(doc, [block(doc, key, (20, 20, 20), (0, 0, 0), key), table], 10.0)
+        thrown(study, sim.study_bodies(study)[0], (0, 0, -1000))
+        if not any(lv == "warning" and "can take hours" in t for lv, t in sim.precheck(study)):
+            bad(ascii("%s: %s" % (key, sim.precheck(study))))
+
+
+@case
+def misses_alone(doc):
+    """A body that flies with nothing to hit does not read as one that holds either."""
+    study = study_of(doc, [block(doc, "Part", (20, 20, 20), (0, 0, 0))], 20.0, event_duration=2e-5, event_intervals=4)
+    thrown(study, sim.study_bodies(study)[0], (0, 0, 1000))
+    solve(study)
+    says_nothing_met(study, "Nothing was hit")
+
+
+def says_nothing_met(study, text):
+    from fission180 import simulation_results as results
+
+    state, head, _more = results.verdict(study)
+    few = results.short_verdict(study, None, None)
+    print("  (said: %s | %s)" % (head, few))
+    if state != "meets" or text not in head or few[0] != "meets" or "yield" in few[1]:
+        bad("%s: %s, %s, %s" % (text, state, head, few))
+
+
 def main():
     base.run(CASES, "event", KIND, os.environ.get("EVENT_ONLY", ""))

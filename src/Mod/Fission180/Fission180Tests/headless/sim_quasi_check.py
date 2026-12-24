@@ -675,6 +675,21 @@ def tool_name(doc):
     return next(o.Name for o in doc.Objects if o.Label == "Tool")
 
 
+@case
+def misses(doc):
+    """A pusher that stops 1 mm before the post: the first words say so, not that nothing yields."""
+    from Fission180Tests.headless.sim_event_check import says_nothing_met
+
+    post = block(doc, "Post", (4, 10, 20), (0, -5, 0))
+    pusher = block(doc, "Pusher", (4, 10, 4), (-6, -5, 14))
+    study = study_of(doc, [post, pusher], 5.0, step_intervals=2)
+    motion.set_rigid(study, [pusher])
+    hold(study, [flat(post, 2, 0.0)], "fixed")
+    sim.add_item(study, "constraint", "prescribed_translation", [(pusher, "")], {"x": 1.0, "y": 0.0, "z": 0.0})
+    solve(study)
+    says_nothing_met(study, "Nothing touched")
+
+
 def main():
     only = os.environ.get("QUASI_ONLY", "")
     if os.environ.get("QUASI_SLOW"):  # the second try with the parts' mass, not in the product yet

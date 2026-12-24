@@ -429,6 +429,14 @@ class AnEvent(unittest.TestCase):
         done["hits"] = {"Fixed 1": short}
         self.assertNotIn("Floor is still pushed on", STEPS.verdict(done, 2.0, {"Floor": short}))
 
+    def test_parts_that_never_met_get_no_verdict(self):
+        done = dict(self.done(), missed={"why": "never", "bodies": [["Part"], ["Floor"]]})
+        said = STEPS.verdict(done, 2.0, {"Floor": None})
+        self.assertTrue(said.startswith("Nothing was hit in this event: Part and Floor"), said)
+        self.assertIn("No verdict", said)
+        self.assertNotIn("safety factor", said)
+        self.assertNotIn("NOTHING TOUCHES", said)  # (said once)
+
 
 if __name__ == "__main__":
     unittest.main()

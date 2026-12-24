@@ -19,8 +19,27 @@ from . import simulation_core as core
 fmt = core.fmt
 
 SHORTEST, LONGEST = 1e-6, 10.0  # s: an event's length
-FASTEST = 1e6  # mm/s: 1 km/s; past this a part does not behave like a solid any more
+FASTEST = 1e6  # mm/s: 1 km/s; past this a part does not behave like a solid any more: refused
+TOO_FAST = "%s goes at %s: Event Simulation follows parts up to %s. Faster ones do not behave like solids any more."
 SHARE_OF_SOUND = 0.1  # a part faster than this share of its own speed of sound: said
+
+
+def speed_problem(title, speed):
+    """What is wrong with a speed in mm/s ("" when nothing is)."""
+    if not math.isfinite(float(speed)) or abs(float(speed)) > FASTEST:
+        return TOO_FAST % (title, speed_text(float(speed)), speed_text(FASTEST))
+    return ""
+
+
+def duration_problem(seconds):
+    """What is wrong with the length of an event ("" when nothing is)."""
+    if not core._number_ok(seconds) or not SHORTEST <= float(seconds) <= LONGEST:
+        return "Total Event Duration goes from %s to %s." % (
+            time_text(SHORTEST),
+            time_text(LONGEST),
+        )
+    return ""
+
 
 # -- how the time is cut up ------------------------------------------------------------------------
 # CalculiX has two ways to go through time.
@@ -277,6 +296,26 @@ def dynamic_step(made, duration, inner, results, plastic=True, contact=False, mo
 # -- Drop Test -------------------------------------------------------------------------------------
 HIGHEST_DROP = 1e6  # mm: a kilometre (the air is not worked out)
 DROP_NOTHING = "Drop Test needs a body that falls besides the floor."
+RUBBER = (
+    0.47  # Poisson's ratio: from there on a softer part takes far longer (sound runs faster in it)
+)
+RUBBER_LONG = (
+    "%s hardly gives in volume (rubber): the solver needs very many small steps for it, and this event can take "
+    "hours. A shorter Total Event Duration and a coarser mesh make it quicker."
+)
+# Parts that cannot meet in the time given: said before the solve, not found out after it.
+EMPTY_FLOOR = (
+    "Simplest: Drop Test with no floor chosen. Fission 180 then puts one right under the part, and the speed of "
+    "the fall is already in it."
+)
+NEVER_THERE = (
+    "%s never comes to %s: it goes past or away. Move it over there, or turn the speed round. "
+    + EMPTY_FLOOR
+)
+TOO_LATE = (
+    "%s comes to %s only after %s, and the event ends at %s: nothing would be hit. " + EMPTY_FLOOR
+)
+PERHAPS = " (It turns on the way, so this is not certain.)"
 GAP_SHARE = 0.02  # of the event is the last bit of the fall
 ROUND_ABOUT = 0.25  # of what falls: how far the floor reaches past it on each side
 PLATE = 0.1  # its thickness, as a share of its longer side
@@ -560,6 +599,19 @@ STILL_TOUCHES = (
     "%s is still pushed on when the event ends (first at %s): how long the hit lasts is not known, and the "
     "highest force may come later. A longer Total Event Duration shows it."
 )
+NO_START = "The solver could not follow even the start of this event, so there is no result. "
+IN_EACH_OTHER = (
+    "%s and %s are inside each other at the start: that throws them apart harder than any hit. Move them apart until "
+    "they only touch, or a little further."
+)
+TOO_MUCH = "Try a tenth of the speed or the load, or a finer mesh where the parts meet."
+
+
+def no_start(overlapping=()):
+    """What is said when there is not one moment of results. overlapping: [(label, label)]."""
+    return NO_START + (IN_EACH_OTHER % tuple(overlapping[0]) if overlapping else TOO_MUCH)
+
+
 STOPPED = "The solver came only to %s of %s; what it found up to there is kept."
 
 
@@ -656,14 +708,26 @@ def sentences(done, length=None):
     return out
 
 
-def progress_text(made, probing, share, tries):
-    """What is said while the solver runs: how far it is and about how long the whole takes. made: plan()'s."""
+PACE_SHARE, PACE_SECONDS = 0.02, 20.0  # from there on how long it takes is measured, not guessed
+
+
+def step_cost(spent):
+    """Seconds an explicit step took, from the time a probe took (its start and end left out). The guess from
+    the number of elements is right for metals; a step with rubber took 17 times as long."""
+    return max(spent - 0.5, 0.0) / PROBE
+
+
+def progress_text(made, probing, share, tries, spent=0.0, cost=0.0):
+    """What is said while the solver runs: how far it is and about how long the whole takes. made: plan()'s;
+    spent: s it has run; cost: step_cost(). (A rubber cube guessed at 71 minutes had come 3 % of the way after 15.)"""
     if probing:
         return "Following the event: a few steps first, to see how long it takes"
-    text = "Following the event: %d %% of it done, %s in all on a free processor" % (
-        int(100 * min(max(share, 0.0), 1.0)),
-        minutes(made["seconds"]),
-    )
+    share = min(max(share, 0.0), 1.0)
+    guess = max(made["seconds"], cost * made["steps"] if made.get("way") == EXPLICIT else 0.0)
+    how = "%s in all on a free processor" % minutes(guess)
+    if share >= PACE_SHARE and spent >= PACE_SECONDS:
+        how = "%s in all at this pace" % minutes(spent / share)
+    text = "Following the event: %d %% of it done, %s" % (int(100 * share), how)
     return text + (" (try %d, with shorter steps)" % (tries + 1) if tries else "")
 
 

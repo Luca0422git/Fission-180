@@ -323,5 +323,28 @@ class OverTime(unittest.TestCase):
         self.assertEqual(said[1], event.COARSE_SAID)
 
 
+class TestRefused(unittest.TestCase):
+    def test_a_length_or_a_speed_past_the_limits(self):
+        for seconds in (0, -1, 1e-9, 11, 1e9, float("nan"), None, "x"):
+            self.assertIn("goes from 1", event.duration_problem(seconds))
+        for seconds in (1e-6, 0.001, 10.0):
+            self.assertEqual("", event.duration_problem(seconds))
+        self.assertEqual("", event.speed_problem("Speed", -1e6))
+        self.assertIn("2000 m/s", event.speed_problem("Speed", 2e6))
+
+    def test_the_time_it_takes_goes_by_the_pace_once_that_is_known(self):
+        plan = {"seconds": 71 * 60.0}
+        self.assertIn("71 minutes in all on a free", event.progress_text(plan, False, 0.01, 0, 300.0))
+        self.assertIn("about 8 hours in all at this pace", event.progress_text(plan, False, 0.03, 0, 880.0))
+        # (a soft rubber cube: 28900 steps, the first 40 took 4.2 s; guessed at 6 minutes before)
+        plan = {"way": event.EXPLICIT, "steps": 28900, "seconds": 380.0}
+        said = event.progress_text(plan, False, 0.0, 1, 1.0, event.step_cost(4.2))
+        self.assertIn("about 45 minutes in all", said)
+
+    def test_no_start_names_what_is_inside_what(self):
+        self.assertIn("Part and Table are inside each other", event.no_start([("Part", "Table")]))
+        self.assertNotIn("hold every body", event.no_start())
+
+
 if __name__ == "__main__":
     unittest.main()

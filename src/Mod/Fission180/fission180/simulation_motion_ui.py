@@ -653,8 +653,9 @@ class MotionRows:
             return out
         out["event_intervals"] = int(self.count.value())
         out["event_duration"] = panels._value(self.duration)
-        if out["event_duration"] <= 0:
-            raise core.SimulationError("The event needs a duration above 0.")
+        wrong = words.duration_problem(out["event_duration"])
+        if wrong:
+            raise core.SimulationError(wrong)
         out["rayleigh"] = bool(self.damping.isChecked())
         for key, field in (("rayleigh_alpha", self.alpha), ("rayleigh_beta", self.beta)):
             if out["rayleigh"]:

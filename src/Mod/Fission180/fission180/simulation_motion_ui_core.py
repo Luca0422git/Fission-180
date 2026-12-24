@@ -107,12 +107,7 @@ def drop_said(height, g):
 
 def duration_problem(seconds):
     """What is wrong with the length of an event ("" when nothing is)."""
-    if not core._number_ok(seconds) or not event.SHORTEST <= float(seconds) <= event.LONGEST:
-        return "Total Event Duration goes from %s to %s." % (
-            event.time_text(event.SHORTEST),
-            event.time_text(event.LONGEST),
-        )
-    return ""
+    return event.duration_problem(seconds)
 
 
 # -- the axis of a turn ----------------------------------------------------------------------------

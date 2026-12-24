@@ -11,6 +11,7 @@ Units: mm, N, MPa, tonnes, seconds. In a Quasi-Static study "time" counts steps:
 import math
 
 from . import simulation_core as core
+from . import simulation_event_core as event
 from . import simulation_nonlinear_core as nl
 
 QUASI, EVENT = nl.QUASI, nl.EVENT
@@ -125,8 +126,13 @@ def check(kind, opts, title):
         for key, name in (("angle", "an angle (degrees)"), ("velocity", "a velocity (rad/s)")):
             if opts.get("by") == key and not ok(opts.get(key)):
                 out.append("%s needs %s." % (title, name))
-    if kind == "linear_velocity" and not vector_ok(opts.get("vector")):
-        out.append("%s needs a speed in X, Y or Z." % title)
+    if kind == "linear_velocity":
+        if not vector_ok(opts.get("vector")):
+            out.append("%s needs a speed in X, Y or Z." % title)
+        else:
+            out.append(event.speed_problem(title, math.sqrt(sum(float(c) ** 2 for c in opts["vector"]))))
+    if kind == "prescribed_translation" and opts.get("by") == "velocity":
+        out += [event.speed_problem(title, opts[a]) for a in "xyz" if ok(opts.get(a))]
     if kind == "angular_velocity" and not (ok(opts.get("velocity")) and opts.get("velocity")):
         out.append("%s needs a velocity (rad/s) other than 0." % title)
     if kind in ("prescribed_rotation", "angular_velocity"):
@@ -135,7 +141,7 @@ def check(kind, opts, title):
         point = opts.get("point")
         if point and not (len(point) == 3 and all(map(ok, point))):
             out.append("%s: a point of the axis is three numbers (mm)." % title)
-    return out
+    return [text for text in out if text]
 
 
 def summary(kind, opts, title):

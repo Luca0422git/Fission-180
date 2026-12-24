@@ -103,7 +103,7 @@ class SimStudies(unittest.TestCase):
         )
         self._steps("sim_quasi_check", "quasi", "glued", "used", "pressed", "edge_on")
         self._steps("sim_quasi_check", "quasi", "bent_onto", "moved_only", "thrown")
-        self._steps("sim_quasi_check", "quasi", "leaves", "rounded_edges", "went_in")
+        self._steps("sim_quasi_check", "quasi", "leaves", "rounded_edges", "went_in", "misses")
 
     def test_what_the_solver_makes_of_an_event(self):
         self._check("sim_event_solver_check", "event solver", 4)
@@ -116,6 +116,7 @@ class SimStudies(unittest.TestCase):
 
     def test_a_drop_test(self):
         self._steps("sim_event_check", "event", "dropped", "used", "on_a_beam")
+        self._steps("sim_event_check", "event", "misses", "misses_alone", "starts")
 
     def test_an_ai_follows_a_part_step_by_step(self):
         self._check("sim_nonlinear_ai_check", "nonlinear ai", 50)
