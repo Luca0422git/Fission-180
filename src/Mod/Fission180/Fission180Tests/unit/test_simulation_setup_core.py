@@ -26,7 +26,7 @@ class StudyRows(unittest.TestCase):
     def test_greyed_types_say_so(self):
         for key, _title, available, text in s.study_rows():
             if not available:
-                self.assertIn("Not in Fission 180 yet", text, key)
+                self.assertIn(s.core.not_available_text(key), text, key)
 
     def test_limits_sentence(self):
         for word in ("linear", "3D-printed", "guide"):
@@ -297,6 +297,12 @@ def _walk(node):
 
 
 class Tree(unittest.TestCase):
+    def test_a_study_without_elements_has_no_rows_for_them(self):
+        node = s.study_node({"name": "S", "label": "S", "type": "electronics_cooling", "own_rows": [],
+                             "own_without": ("sim_contacts", "sim_mesh")}, True)
+        self.assertEqual([c["label"] for c in node["children"]], ["Study Materials", "Load Case 1"])
+        self.assertEqual([c["label"] for c in node["children"][1]["children"]], ["Loads"])
+
     def test_fusions_study_tree(self):
         tree = s.tree(
             "Bracket",

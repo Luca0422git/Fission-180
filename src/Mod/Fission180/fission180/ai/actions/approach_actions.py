@@ -401,11 +401,11 @@ def ask_person(ctx, args):
 def _leave_all(doc):
     """Back to DESIGN through each workspace's own leaving (the workspace menu's Design)."""
     from ... import animation_ui, drawing_ui, flatpattern_ui, manufacture_ui, simulation_ui, view_ui
-    from ... import render_ui
+    from ... import generative_ui, render_ui
 
     if flatpattern_ui.active() is not None:
         flatpattern_ui.leave()
-    for mod in (animation_ui, manufacture_ui, simulation_ui, view_ui, render_ui):
+    for mod in (animation_ui, manufacture_ui, simulation_ui, view_ui, render_ui, generative_ui):
         if mod.in_workspace(doc) or mod.STATE.get("on"):
             if not mod.leave_workspace():
                 return False
@@ -491,6 +491,13 @@ def show_workspace(ctx, args):
             raise UserError("Fission 180 could not show RENDER (a dialog is open?).")
         if render_ui.problem():
             note = " " + render_ui.problem()
+    elif ws == "generative":
+        from ... import generative_ui
+
+        if not generative_ui.enter_workspace():
+            raise UserError(generative_ui.not_ready() or "Fission 180 could not show GENERATIVE DESIGN (a dialog is open?).")
+        if generative_ui.active_study(doc) is None:
+            note = " The design has no generative study yet: generative_study makes one."
     elif ws == "view":
         from ... import view_ui
 

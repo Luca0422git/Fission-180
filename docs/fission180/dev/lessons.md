@@ -530,6 +530,9 @@ test there only checks that the border is asked for.
 - **Neither FreeCAD's Part nor pythonocc lets other Python threads run during a kernel call**:
   a worker thread does not keep the window alive through one `isValid()`. A command-line
   FreeCAD does (`kernel_outside.py`, as pattern builds and toolpaths).
+- A long calculation in a Python thread (NumPy, our own solvers) shares Python's one lock with the window: the view stutters and
+  the solve is slower (the airflow: 24 s in the window, 8 s without one). Run it with `own_process.run(function, ..., progress=)`: a
+  FreeCAD of its own, the same numbers to the last digit, Cancel at once, and the thread as the way out.
 - Uploaded designs are Luca's own: keep them in the scratchpad, never commit them; build a
   test design that has the same trouble (`extrude_beside_check._platter`).
 - **A workspace that only shows the design must switch off Fission's own selection too**, not

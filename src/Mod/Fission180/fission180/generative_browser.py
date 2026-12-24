@@ -1,0 +1,354 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""The browser while a design is in the GENERATIVE DESIGN workspace: each study with its Design Space (Keep, Avoid, Starting
+Shape), Study Materials, load cases (the Simulation's rows for constraints, loads and gravity), Objective, Ways of Making and
+its Outcomes. browser_ui.py hands it every row whose kind starts with "sim_" while the workspace shows; the rows that
+Simulation has too go on to simulation_browser."""
+
+from . import bodies, commands, log, simulation_browser, ui_icon, warn
+from . import generative as gen
+from . import generative_core as core
+from . import simulation_setup_core as score
+from .compat import QtCore, QtWidgets
+
+DOCUMENT, STUDY, OUTCOMES, OUTCOME = "sim_gen_document", "sim_gen_study", "sim_gen_outcomes", "sim_gen_outcome"
+SPACE, ROLE, BODY, PANEL = "sim_gen_space", "sim_gen_role", "sim_gen_body", "sim_gen_panel"
+THEIRS = ("sim_item", "sim_loadcase", "sim_gravity", "sim_folder")
+
+
+def _ui():
+    from . import generative_ui
+
+    return generative_ui
+
+
+def _panels():
+    from . import generative_panels
+
+    return generative_panels
+
+
+def _explore():
+    from . import generative_explore
+
+    return generative_explore
+
+
+def _later(fn, *args):
+    def run():
+        try:
+            fn(*args)
+        except core.GenerativeError as exc:
+            commands.tell(str(exc))
+        except Exception as exc:
+            warn("generative browser: %s" % exc)
+
+    QtCore.QTimer.singleShot(0, run)
+
+
+def _node(*args, **more):
+    from . import browser_core
+
+    return browser_core._node(*args, **more)
+
+
+# -- the tree --------------------------------------------------------------------------------------
+def tree(doc):
+    from . import browser_core, browser_ui
+
+    now = _ui().active_study(doc)
+    settings = _node(
+        "settings", "Document Settings", "tl_settings", "settings",
+        children=[_node("settings:units", "Units: %s" % browser_ui.units(doc), "units", "units",
+                        tip="Click to change the units of this design")],
+    )  # fmt: skip
+    named = [_node("view:" + label, label.upper(), "nav_lookat", "view", command) for label, command in browser_core.NAMED_VIEWS]
+    named += [_node("saved_view:" + v, v, "nav_lookat", "saved_view", v) for v in browser_ui.saved_views(doc) or ()]
+    rows = []
+    for study in gen.studies(doc):
+        try:
+            rows.append(_study(study, study is now))
+        except Exception as exc:
+            warn("generative browser: %s: %s" % (study.Label, exc))
+    return _node(
+        DOCUMENT, doc.Label, "document", DOCUMENT,
+        children=[settings, _node("views", "Named Views", "folder", "views", children=named)] + rows,
+    )  # fmt: skip
+
+
+def _role(study, role, title, icon, found, tip):
+    kids = [
+        _node("%s:%s:%s" % (BODY, study.Name, b.Name), b.Label, "box", BODY, b.Name, _visible(b), object_label=b.Label, study=study.Name)
+        for b in found
+    ]
+    words = title if kids else "%s: none" % title
+    return _node("%s:%s:%s" % (ROLE, study.Name, role), words, icon, ROLE, None, None, children=kids, study=study.Name, role=role, tip=tip)
+
+
+def _visible(body):
+    try:
+        return bool(body.ViewObject.Visibility)
+    except Exception:
+        return None
+
+
+def objective_text(chosen, units):
+    out = []
+    if chosen["light"]["on"]:
+        words = "light, safety factor %s" % core.fmt(chosen["light"]["safety"], 3)
+        if chosen["light"]["movement"]:
+            words += ", at most %s" % score.format_quantity(chosen["light"]["movement"], "length", 3, units["length"])
+        out.append(words)
+    if chosen["stiff"]["on"]:
+        mass = chosen["stiff"]["mass"]
+        out.append("stiffest" + (" of %s" % score.format_quantity(mass, "mass", 3, units["mass"]) if mass else ""))
+    return "; ".join(out) or "none"
+
+
+def _study(study, active):
+    name, chosen = study.Name, gen.settings(study)
+    units = simulation_browser._units(study.Document)
+    row = simulation_browser._study_row(study, units)
+    cases = [score._case_node(row, name, c, k == 0, len(row["cases"])) for k, c in enumerate(row["cases"])]
+    start = gen.starting(study)
+    space = _node(
+        "%s:%s" % (SPACE, name), "Design Space", "gen_space", SPACE, None, None, study=name,
+        tip="What the part must have, and where it may be",
+        children=[
+            _role(study, "keep", "Keep", "gen_keep", gen.kept(study), "The bodies the part must have"),
+            _role(study, "avoid", "Avoid", "gen_avoid", gen.avoided(study), "The bodies the part must stay out of"),
+            _role(study, "start", "Starting Shape", "gen_start", [start] if start is not None else [], "What the part is made out of"),
+        ],
+    )  # fmt: skip
+    ways = ", ".join(dict.fromkeys(core.WAY_TITLES[m["way"]] for m in core.makings(chosen))) or "none"
+    materials = ", ".join(m["name"] for m in gen.materials(study)) or "none"
+
+    def panel(key, title, value, icon):
+        return _node("%s:%s:%s" % (PANEL, name, key), "%s: %s" % (title, value), icon, PANEL, None, None, study=name, panel=key,
+                     tip="Double-click to change it")  # fmt: skip
+
+    kids = [space, panel("open_materials", "Study Materials", materials, "sim_materials")] + cases
+    kids += [
+        panel("open_objective", "Objective", objective_text(chosen, units), "gen_objective"),
+        panel("open_ways", "Ways of Making", ways, "gen_ways"),
+        _outcomes(study),
+    ]
+    node = _node("%s:%s" % (STUDY, name), study.Label, "gen_study", STUDY, name, None, children=kids, object_label=study.Label, study=name)
+    node["active"] = active
+    node["tip"] = "The commands work on this study" if active else "Double-click to make it the active study"
+    return node
+
+
+def _outcomes(study):
+    rows = gen.rows(study)
+    best, _why = core.reasons(rows)
+    units = simulation_browser._units(study.Document)
+    kids = []
+    for r in rows:
+        node = _node(
+            "%s:%s" % (OUTCOME, r["name"]),
+            "%s: %s, %s" % (r["title"], core.way_text(r["making"]), score.format_quantity(r["mass"], "mass", 3, units["mass"])),
+            "gen_outcome", OUTCOME, r["name"], None, study=study.Name, object_label=r["title"],
+        )  # fmt: skip
+        tips = [r["material"], core.STATES[r["state"]]]
+        if best is not None and best["name"] == r["name"]:
+            node["active"] = True
+            tips.insert(0, "Recommended")
+        if r["state"] != core.MEETS:
+            node["status"] = "warning"
+            tips.append(r["why"])
+        if r["stale"]:
+            node["status"] = "warning"
+            tips.append("Out of date: the study or a body was changed since. Generate again.")
+        node["tip"] = ". ".join(t.rstrip(".") for t in tips if t)
+        kids.append(node)
+    return _node("%s:%s" % (OUTCOMES, study.Name), "Outcomes" if kids else "Outcomes: none yet", "gen_explore", OUTCOMES, None, None,
+                 children=kids, study=study.Name, tip="Double-click: Explore")  # fmt: skip
+
+
+def starts_open(key):
+    if key == DOCUMENT or key.startswith((SPACE, ROLE, OUTCOMES)):
+        return True
+    if key.startswith(STUDY + ":"):
+        study = _ui().active_study()
+        return study is not None and key == "%s:%s" % (STUDY, study.Name)
+    return simulation_browser.starts_open(key)
+
+
+# -- clicks ----------------------------------------------------------------------------------------
+def _study_of(doc, node):
+    obj = doc.getObject(node.get("study") or "") if doc is not None and node.get("study") else None
+    return obj if obj is not None and gen.is_study(obj) else None
+
+
+def _object(doc, node):
+    return doc.getObject(node["object"]) if doc is not None and node.get("object") else None
+
+
+def selection(doc, node):
+    if node.get("kind") in THEIRS:
+        return simulation_browser.selection(doc, node)
+    obj = _object(doc, node) if node.get("kind") == BODY else None
+    return [(obj, [])] if obj is not None else []
+
+
+def hover(doc, node):
+    if node.get("kind") in THEIRS:
+        return simulation_browser.hover(doc, node)
+    return (_object(doc, node), "") if node.get("kind") == BODY and node.get("visible") else None
+
+
+def keep_selected(doc, rows):
+    return simulation_browser.keep_selected(doc, rows)
+
+
+def double_clicked(widget, node):
+    kind, doc = node.get("kind"), widget._doc
+    study = _study_of(doc, node)
+    if kind in THEIRS:
+        if kind == "sim_loadcase" and node.get("only_case"):
+            return
+        simulation_browser.double_clicked(widget, node)
+        _later(_ui().refresh)
+    elif kind == STUDY:
+        _later(_ui().set_active_study, study)
+    elif kind in (SPACE, ROLE):
+        _later(_panels().open_space, study, node.get("role") or "keep")
+    elif kind == PANEL:
+        _later(getattr(_panels(), node["panel"]), study)
+    elif kind == OUTCOMES:
+        _later(_explore().open_explore, study)
+    elif kind == OUTCOME:
+        _later(_explore().show_outcome, _object(doc, node))
+
+
+def rename(widget, node, text):
+    if node.get("kind") in THEIRS:
+        simulation_browser.rename(widget, node, text)
+        _later(_ui().refresh)
+        return
+    doc = widget._doc
+    if node.get("kind") == DOCUMENT and doc is not None:
+        doc.Label = text
+        return
+    obj = _object(doc, node)
+    if obj is not None and node.get("kind") in (STUDY, OUTCOME) and text != obj.Label:
+        simulation_browser._transaction(doc, "Rename", lambda: setattr(obj, "Label", text))
+        _later(_ui().refresh)
+
+
+def delete(widget, nodes):
+    doc = widget._doc
+    theirs = [n for n in nodes if n.get("kind") == "sim_item"]
+    if theirs:
+        simulation_browser.delete(widget, theirs)
+    mine = [_object(doc, n) for n in nodes if n.get("kind") in (STUDY, OUTCOME)]
+    mine = [o for o in mine if o is not None]
+    if mine:
+        delete_objects(doc, mine)
+    elif not theirs:
+        commands.tell("Nothing of the design is deleted from the Generative Design workspace: go back to Design for that.")
+    _later(_ui().refresh)
+
+
+def delete_objects(doc, found):
+    """Studies (with their outcomes) and outcomes, in one undo step."""
+    if not commands.finish_open_dialog():
+        return
+    from . import generative_view
+
+    names = ", ".join(o.Label for o in found)
+    generative_view.show_outcomes(doc, [])
+
+    def change():
+        for obj in found:
+            if not bodies.alive(obj):
+                continue
+            if gen.is_study(obj):
+                gen.delete_study(obj)
+            else:
+                gen.delete_outcome(obj)
+
+    simulation_browser._transaction(doc, "Delete %s" % names if len(found) == 1 else "Delete", change)
+    log("deleted %s" % names)
+
+
+def clone(doc, study):
+    if study is None or not commands.finish_open_dialog():
+        return
+    made = {}
+    simulation_browser._transaction(doc, "Clone Study", lambda: made.update(study=gen.clone_study(study)))
+    _ui().set_active_study(made["study"])
+
+
+def toggle_eye(widget, node):
+    if node.get("kind") == BODY:
+        widget._set_visible(node, not node["visible"])
+
+
+# -- the right-click menu ----------------------------------------------------------------------------
+def build_menu(widget, item, node):
+    kind, doc = node.get("kind"), widget._doc
+    study = _study_of(doc, node)
+    if kind in THEIRS:
+        menu = simulation_browser.build_menu(widget, item, node)
+        for action in list(menu.actions()) if menu is not None else ():
+            if action.text() in ("Thermal Loads", "Load Case Attributes"):  # (not of a generative study)
+                menu.removeAction(action)
+        return menu
+    obj = _object(doc, node)
+    menu = QtWidgets.QMenu(widget)
+    menu.setObjectName("Fission180BrowserMenu")
+    widget._handlers = {}
+
+    def add(text, fn, icon=None, bold=False):
+        action = menu.addAction(ui_icon(icon), text) if icon else menu.addAction(text)
+        if bold:
+            font = action.font()
+            font.setBold(True)
+            action.setFont(font)
+        widget._handlers[action] = fn
+        return action
+
+    def run(name):
+        from . import generative_ui
+
+        return lambda: generative_ui.COMMANDS[name]().Activated()
+
+    if kind == STUDY and study is not None:
+        if not node.get("active"):
+            add("Activate", lambda: _ui().set_active_study(study), bold=True)
+        add("Study Settings", lambda: _panels().open_settings(study))
+        add("Clone Study", lambda: clone(doc, study))
+        menu.addSeparator()
+        add("Generate", lambda: _explore().open_generate(study), "gen_generate")
+        add("Explore", lambda: _explore().open_explore(study), "gen_explore")
+        menu.addSeparator()
+        add("Rename", lambda key=node["key"]: widget._rename_key(key))
+        add("Delete", lambda: delete(widget, [node]), "delete")
+    elif kind in (SPACE, ROLE):
+        add("Edit Design Space", lambda: _panels().open_space(study, node.get("role") or "keep"), bold=True)
+        add("Preview Space", run("Fission180_GenPreviewSpace"))
+    elif kind == BODY and obj is not None:
+        add("Hide" if node.get("visible") else "Show", lambda: toggle_eye(widget, node))
+    elif kind == PANEL:
+        add("Edit", lambda: getattr(_panels(), node["panel"])(study), bold=True)
+    elif kind == OUTCOMES:
+        add("Explore", lambda: _explore().open_explore(study), "gen_explore", True)
+        add("Generate", lambda: _explore().open_generate(study), "gen_generate")
+    elif kind == OUTCOME and obj is not None:
+        add("Show in the 3D View", lambda: _explore().show_outcome(obj), bold=True)
+        add("Explore", lambda: _explore().open_explore(study, obj.Name), "gen_explore")
+        menu.addSeparator()
+        add("Make a Body of It", lambda: _explore().make(obj, "solid"), "gen_make")
+        form = add("Make an Editable Form of It", lambda: _explore().make(obj, "form"))
+        form.setEnabled(not gen.FORM_NOT_YET)
+        form.setToolTip(gen.FORM_NOT_YET)
+        menu.addSeparator()
+        add("Rename", lambda key=node["key"]: widget._rename_key(key))
+        add("Delete", lambda: delete(widget, [node]), "delete")
+    elif kind == DOCUMENT:
+        add("New Study", run("Fission180_GenNewStudy"), "gen_new_study")
+        add("Rename", lambda key=node["key"]: widget._rename_key(key))
+    else:
+        return None
+    return menu

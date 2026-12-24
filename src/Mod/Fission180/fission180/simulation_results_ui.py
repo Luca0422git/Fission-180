@@ -217,6 +217,7 @@ def hide():
     """Take the results off the screen (sim-ui calls it when the workspace is left): the
     bodies show again."""
     try:
+        _shape_view().hide()
         session = ACTIVE["session"]
         if session is not None:
             session.deactivate()
@@ -293,6 +294,7 @@ def sync():
             compare.deactivate()
             COMPARE["session"] = None
         want = wanted()
+        _shape_view().sync()
         shown = ACTIVE["session"]
         if shown is not None and shown is not want:
             shown.deactivate()
@@ -311,6 +313,12 @@ def sync():
         WATCH["syncing"] = False
 
 
+def _shape_view():
+    from . import shape_study_view  # (Shape Optimization draws its own result)
+
+    return shape_study_view
+
+
 def refresh_tab():
     """Fusion shows the RESULTS tab once the study has results."""
     ribbon = _ribbon()
@@ -320,7 +328,9 @@ def refresh_tab():
         sim_mode = _sim_on() and bool(getattr(ribbon, "_sim_mode", True))
         drawing = bool(getattr(ribbon, "_drawing_mode", False))
         study = active_study(App.ActiveDocument)
-        has = study is not None and results_data.has_results(study)
+        has = study is not None and (
+            results_data.has_results(study) or bool(simulation.own_solver.ask(study, "has_result"))
+        )
         visible = sim_mode and not drawing and has
         button = ribbon.tab_buttons[RESULTS_TAB]
         if button.isVisible() != visible:
@@ -502,7 +512,7 @@ class Session:
         self.bands = False  # the safety factor target bands
         self.ranges = {}  # result key -> (lo, hi) set in Legend Min/Max (base unit)
         self.grey_outside = False  # values beyond the legend's range drawn grey
-        self.targets = core.DEFAULT_TARGETS
+        self.targets = results_data.targets_of(study)
         self.probes = []  # {"node": index} or {"point": (x, y, z), "values": {...}}
         self.points = []  # Point Probes: {"at": (x, y, z) on the unloaded part, "where": ...}
         self.hover = None  # the probe under the mouse while a probe tool is open (not kept)
@@ -611,11 +621,20 @@ class Session:
             self.time_bar = simulation_time_ui.time_bar(self)
         except Exception as exc:
             warn("heat over time: %s" % exc)
+        self._own("shown", study)
         self._timer = QtCore.QTimer()
         self._timer.setInterval(70)
         self._timer.timeout.connect(self._tick)
         self._timer.start()
         log("results shown: %s, %s" % (study.Label, core.result_name(self.result)))
+
+    def _own(self, what, study):
+        """A type with a solver of our own draws more than the model: simulation_own.py."""
+        try:
+            if study is not None:
+                simulation.own_solver.ask(study, what, self)
+        except Exception as exc:
+            warn("results: %s" % exc)
 
     def _fill_cases(self, study):
         """The legend's selector: the solved load cases, or the modes (a case deleted since the
@@ -782,6 +801,7 @@ class Session:
 
     def deactivate(self):
         self.stop_animation(keep_bar=True)
+        self._own("hidden", self.study)
         for panel in list(self.panels):
             try:
                 panel.close()
@@ -1031,7 +1051,7 @@ class Session:
         return study.Label if study is not None else ""
 
     def _deform_text(self):
-        if self.kind == "thermal":
+        if self.kind in rules.HEAT_ONLY:
             return ""
         name = core.deformation_name(self.deformation)
         if rules.has_modes(self.kind) and self.deformation != "undeformed":
@@ -1411,7 +1431,7 @@ class Session:
     def see_through(self):
         """The result is drawn see-through around a slice shown alone or an iso-surface."""
         alone = self.slice is not None and self.slice.get("style", "clip") == "slice"
-        return bool(alone or self.iso_on)
+        return bool(alone or self.iso_on or getattr(self, "air_shown", False))  # (cooling_view.py)
 
     def _cut(self, origin, normal):
         np = view_mod._np()
@@ -2908,6 +2928,9 @@ COMMANDS = {
     "Fission180_SimResultsReactions": ReactionsCommand,
     "Fission180_SimResultsFinish": FinishCommand,
 }
+from . import cooling_core  # noqa: E402
+
+COMMANDS.update(cooling_core.results_commands(_ResultsCommand))
 
 
 try:  # hook the tab watcher up once the ribbon exists (this module loads before it)

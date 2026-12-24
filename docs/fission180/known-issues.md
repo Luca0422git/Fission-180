@@ -51,6 +51,14 @@ time you start it, but treat that as a safety net, not a plan.
   faces that glow (Radiation) do it to their surroundings, not to each other. A buckling factor is that
   of a perfectly straight part: real ones give way earlier, so 3 or more is a usual margin. Many modes
   (50 and more) of a small part take minutes.
+- **Electronics Cooling is a good guide, not a measurement**: it finds the state after a long time, parts that touch
+  pass heat perfectly (no solder, paste or thin gap), a board is one even plate, a fan blows straight. It works on
+  two grids and says how far the temperatures may be off; the Fast grid can be 10 °C and more off in a tight case, and in
+  slots and between fins only a few mm apart it lets too much air through, which makes parts look cooler than they are (it says
+  so). Use Normal or Fine before you trust a chip that is close to its limit. A part that
+  stands alone in a fan's air may really be cooler than shown (a measured bar warmed up to about 45 % less), so "too hot" may be too
+  strict there. Air behind a fan can keep swinging: a little is said and judged on its highest value, more counts as not settled. When it
+  says that the airflow did not settle, do not use its numbers ([electronics-cooling.md](electronics-cooling.md)).
 - **A part with a lattice in a study is a softer solid**: Static Stress says how far it bends (right to
   about 15 %), and the stress in its skin and in the solid parts round it. It does **not** say whether the
   lattice's own thin walls hold: they are grey in the results, and no answer calls such a part strong
@@ -146,9 +154,11 @@ time you start it, but treat that as a safety net, not a plan.
   the Form workspace (sculpting: [sculpting.md](sculpting.md));
   the Simulation workspace's linear studies (Static Stress, Modal Frequencies, Structural Buckling,
   Thermal, Thermal Stress); Render ([render.md](render.md): its renderer comes with the next full build);
-  Animation; and Manufacture's milling. It does **not** have
-  the other simulation studies (nonlinear, event, shape optimization), turning, multi-axis or additive CAM, electronics, Generative
-  Design, or cloud collaboration. Some options inside the tools that do exist are shown greyed
+  Animation; and Manufacture's milling. Shape Optimization, Generative Design
+  ([generative-design.md](generative-design.md)) and Electronics Cooling are built but still greyed out
+  while their results are being checked. It does **not** have
+  the other simulation studies (nonlinear, event), turning, multi-axis or additive CAM, electronics or
+  cloud collaboration. Some options inside the tools that do exist are shown greyed
   out with the reason. For example, the Fillet options Setback corners and Curvature (G2)
   continuity, and the Chamfer corner types Miter and Blend, need work
   that OpenCASCADE (FreeCAD's geometry engine) does not do yet.

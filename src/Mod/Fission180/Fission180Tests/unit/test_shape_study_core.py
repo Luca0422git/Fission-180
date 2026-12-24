@@ -1,0 +1,254 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Shape Optimization's rules (shape_study_core.py): criteria, cubes, forces on them, the verdict, what is kept."""
+
+import unittest
+
+from fission180 import shape_study_core as score
+from fission180 import simulation_core as core
+from fission180 import simulation_studies_core as rules
+
+try:
+    import numpy as np
+    import scipy.spatial  # noqa: F401
+except ImportError:
+    np = None
+
+
+class Criteria(unittest.TestCase):
+    def test_wrong_values_fall_back(self):
+        out = score.options({"goal": "fast", "percent": 400, "safety": "x", "ways": ["up"], "mirror": [1], "new": 3})
+        self.assertEqual((out["goal"], out["percent"], out["safety"]), ("stiff", 100.0, 2.0))
+        self.assertEqual(out["ways"], ["+z", "-z"])
+        self.assertEqual(out["mirror"], [True, False, False])
+        self.assertNotIn("new", out)
+        self.assertEqual(score.options("not json"), score.options({}))
+
+    def test_target_weight(self):
+        opts = score.options({"target": "mass", "mass": 0.05})
+        self.assertAlmostEqual(score.share(opts, 0.2), 0.25)
+        self.assertEqual(score.problems(opts, 0.2), [])
+        self.assertIn("not less", score.problems(opts, 0.05)[0])
+        self.assertIn("Type the target", score.problems(score.options({"target": "mass"}))[0])
+
+    def test_words(self):
+        self.assertEqual(score.words(score.options({})), "Stiffest at 30 % of the weight")
+        text = score.words(score.options({"goal": "light", "movement": 0.5, "make": "print", "mirror": [True, False, True]}))
+        self.assertEqual(text, "Lightest with a safety factor of 2, moving 0.5 mm at most, 3D printed without supports, "
+                               "same on both sides in X and Z")
+
+    def test_cubes(self):
+        opts = score.options({})
+        h = score.cube_size(100 * 20 * 10, (100, 20, 10), opts)
+        self.assertAlmostEqual(10 / h, round(10 / h))
+        self.assertLess(abs(100 * 200 / h**3 / 60000 - 1), 0.25)
+        thin = score.cube_size(20000, (100, 20, 10), score.options({"thinnest": 1.2}))
+        self.assertLessEqual(thin, 0.4 + 1e-9)
+        big = score.cube_size(1, (1000, 1000, 1000), opts)  # (a part that hardly fills its box)
+        self.assertLess(1e9 / big**3, score.MOST_CUBES * 1.05)
+        self.assertEqual(score.too_coarse(20000, 5000, 1.0), "")
+        self.assertIn("thin", score.too_coarse(20000, 20000, 1.0))
+
+
+class Verdict(unittest.TestCase):
+    def test_states(self):
+        self.assertEqual(score.verdict({"safety": 2.5, "movement": 1}, 2)[0], "good")
+        self.assertIn("Too weak", score.verdict({"safety": 0.8}, 2)[1])
+        self.assertIn("Weaker than you asked", score.verdict({"safety": 1.8}, 2)[1])
+        self.assertIn("moves too far", score.verdict({"safety": 3, "movement": 1.0}, 2, 0.5)[1])
+        self.assertEqual(score.verdict(None, 2)[0], "unknown")
+        self.assertEqual(score.verdict({"safety": None}, 2)[0], "unknown")
+
+    @unittest.skipIf(np is None, "needs NumPy and SciPy")
+    def test_the_least_that_can_carry(self):
+        from fission180 import voxel_core as vc
+
+        grid = vc.Grid((0, 0, 0), 1.0, (20, 6, 6))
+        solid = np.ones(grid.shape, bool)
+        keep = np.zeros(grid.shape, bool)
+        keep[0] = keep[-1] = True
+        n = np.arange(grid.node_count).reshape(grid.node_shape)
+        end = n[-1].ravel()
+        case = vc.Case("", 1.0, end, np.tile((0, 0, 1.0), (len(end), 1)), n[0].ravel())
+        problem = vc.Problem(grid, solid, keep, e=1.0, nu=0.3, density=1.0, yield_=1.0, cases=[case])
+        # both ends (36 each) and a rib of 2 x 2 through what is between (18 cubes and the step onto the far end)
+        self.assertAlmostEqual(score.least_share(problem), (72 + 4 * 19) / 720)
+        self.assertAlmostEqual(score.least_share(problem, 3.0), (72 + 9 * 19) / 720)
+        self.assertIn("at least 21 %", score.too_little(0.1, score.least_share(problem), 1.0, "medium"))
+
+    def test_the_check_and_the_estimate_disagree(self):
+        near = {"safety": 9.15, "movement": 0.0228}
+        self.assertEqual(score.disagree(near, {"safety": 9.16, "movement": 0.0237}), "")
+        self.assertEqual(score.disagree(near, {"safety": None, "movement": 0.0237}), "")
+        self.assertFalse(score.damaged(near, {"safety": 9.16, "movement": 0.0237}))
+        cut, fine = {"safety": 0.23, "movement": 1.254}, {"safety": 3.0, "movement": 0.07}
+        self.assertTrue(score.damaged(cut, fine))
+        self.assertIn("movement 1.25 mm, estimated 0.07 mm", score.disagree(cut, fine))
+        # an L bracket's sharp inside corner, 2026-12-23: the same movement, less than half the safety factor
+        corner = {"safety": 1.85, "movement": 0.0551, "at": [20.0, 10.98, 20.0]}
+        said = score.disagree(corner, {"safety": 4.19, "movement": 0.0554})
+        self.assertFalse(score.damaged(corner, {"safety": 4.19, "movement": 0.0554}))
+        self.assertIn("at 20, 11, 20", said)
+        self.assertNotIn("cut through", said)
+        self.assertNotIn("fillet", said)
+        sharp = score.disagree(corner, {"safety": 4.19, "movement": 0.0554}, True)
+        self.assertIn("sharp inside corner of the original (at 20, 11, 20 mm): the number there depends on the mesh. A fillet", sharp)
+        self.assertEqual(score.disagree({"safety": 15.0, "movement": 1}, {"safety": 60.0, "movement": 1}), "")
+        self.assertIn("stronger", score.disagree({"safety": 9, "movement": 1}, {"safety": 3, "movement": 1}))
+        self.assertEqual(score.finer(score.options({"detail": "coarse"})), "medium")
+        self.assertIsNone(score.finer(score.options({"detail": "fine"})))
+        self.assertEqual(score.advice(0.12, {"safety": 0.2}, {"safety": 15}, 2, detail="medium")["detail"], "medium")
+
+    def test_a_rib_thinner_than_promised_is_said(self):
+        self.assertIn("only 0.93 mm (at 53.6, 19.5, 31.2 mm)", score.too_thin(0.932, (53.615, 19.534, 31.203), 5.0))
+        self.assertEqual(score.too_thin(4.0, (0, 0, 0), 5.0), "")
+        self.assertEqual(score.too_thin(None, (0, 0, 0), 5.0), "")
+
+    def test_a_narrow_pass_is_checked_again(self):
+        first = {"safety": 2.0015, "movement": 0.0517, "notes": ["a"], "element": 0.0}
+        self.assertTrue(score.near_limit(first, 2.0))
+        self.assertFalse(score.near_limit(dict(first, safety=1.9), 2.0))  # (too weak already)
+        self.assertFalse(score.near_limit(dict(first, safety=2.6), 2.0))
+        self.assertTrue(score.near_limit(dict(first, safety=2.6), 2.0, 0.052))
+        self.assertFalse(score.near_limit(None, 2.0))
+        both = score.lower_of(first, {"safety": 1.804, "movement": 0.0515, "notes": ["b"], "element": 2.5})
+        self.assertEqual((both["safety"], both["movement"], both["element"]), (1.804, 0.0517, 2.5))
+        self.assertIn("2, and 1.8 with a finer mesh", both["notes"][0])
+        self.assertEqual(score.verdict(both, 2.0)[0], score.WEAK)
+        self.assertEqual(score.lower_of(first, dict(first, safety=2.3))["safety"], 2.0015)
+        said = score.in_units("The ribs are 5 mm thick (at 20, 25.4, -20 mm); elements of 5 and 3 mm; 35 %, 120 N mm.", "in", 25.4)
+        self.assertEqual(said, "The ribs are 0.197 in thick (at 0.787, 1, -0.787 in); elements of 0.197 and 0.118 in; 35 %, 120 N mm.")
+        self.assertEqual(score.hollow(0), "")
+        self.assertIn("a closed hollow inside", score.hollow(1))
+        self.assertIn("2 closed hollows inside", score.hollow(2))
+        state, text = score.verdict(dict(first, once="No mesh."), 2.0)  # (the second check failed: no green)
+        self.assertEqual(state, score.UNKNOWN)
+        self.assertIn("safety factor 2, wanted 2, is too close to rely on one mesh", text)
+        self.assertTrue(text.endswith("gave no answer: No mesh."))
+        self.assertEqual(score.verdict(dict(first, safety=1.5, once=""), 2.0)[0], score.WEAK)
+
+    def test_advice(self):
+        self.assertEqual(score.advice(0.3, {"safety": 1.5}, {"safety": 5}, 2)["percent"], 45)
+        self.assertEqual(score.advice(0.3, {"safety": 1.99}, {"safety": 5}, 2)["percent"], 35)
+        self.assertIsNone(score.advice(0.3, {"safety": 1.5}, {"safety": 1.7}, 2)["percent"])
+        self.assertIsNone(score.advice(0.95, {"safety": 1.0}, {"safety": 2.1}, 2)["percent"])
+        # 2.51 at 72 %, 5.52 whole, 4 wanted: something in between does it
+        self.assertEqual(score.advice(0.72, {"safety": 2.51}, {"safety": 5.52}, 4)["percent"], 90)
+        far = score.advice(0.35, {"safety": 9, "movement": 0.02}, {"safety": 15, "movement": 0.002}, 2, movement=0.01)
+        self.assertEqual(far["percent"], 80)  # (twice as far as allowed: about twice the material)
+        far = score.advice(0.35, {"safety": 9, "movement": 0.02}, {"safety": 15, "movement": 0.002}, 2, movement=0.005)
+        self.assertEqual(far["percent"], 60)  # (between the two known: 1 / 0.02, 1 / 0.002)
+        far = score.advice(0.35, {"safety": 9, "movement": 0.02}, {"safety": 15, "movement": 0.004}, 2, movement=0.003)
+        self.assertIn("moves too far as it is (0.004 mm, allowed 0.003 mm)", far["text"])
+        self.assertIn("stiffest", score.advice(0.3, {"safety": 1.5}, {"safety": 5}, 2, "light")["text"])
+
+    def test_headlines(self):
+        self.assertEqual(rules.headline("shape_optimization", {}), ("none", "", []))
+        done = {"shape": {"state": "weak", "text": "Weaker.", "part": 0.3, "new": {"mass": 0.03, "safety": 1.5},
+                          "original": {"mass": 0.1}, "advice": {"text": "Try again."}}}
+        state, head, rest = rules.headline("shape_optimization", done)
+        self.assertEqual((state, head, rest[-1]), ("below", "Weaker.", "Try again."))
+        self.assertIn("too weak", rules.short_headline("shape_optimization", done)[1])
+
+
+class Items(unittest.TestCase):
+    def test_region(self):
+        self.assertEqual(core.check("preserve", "region", {}, [("faces", "plane")]), [])
+        self.assertIn("Box, Cylinder", core.check("preserve", "region", {}, [("edges", None)])[0])
+        self.assertEqual(core.check("preserve", "region", {"shape": "sphere"}, [("vertices", None)]), [])
+        self.assertTrue(core.check("preserve", "region", {"depth": -1.0}, [("faces", "plane")]))
+        self.assertIn("3 mm deep", core.describe("preserve", "region", {"depth": 3.0}))
+
+    def test_only_here(self):
+        self.assertTrue(rules.refused_item("static_stress", "preserve", "preserve"))
+        self.assertEqual(rules.refused_item("shape_optimization", "preserve", "preserve"), "")
+        self.assertTrue(rules.refuses("shape_optimization", "Fission180_SimBoltConnector"))
+        self.assertEqual(rules.refuses("shape_optimization", "Fission180_SimLoads"), "")
+
+
+@unittest.skipIf(np is None, "needs SciPy")
+class Cubes(unittest.TestCase):
+    def setUp(self):
+        from fission180 import voxel_core
+
+        self.grid = voxel_core.Grid((0, 0, 0), 1.0, (10, 6, 4))
+        self.solid = np.ones(self.grid.shape, bool)
+
+    def test_forces_keep_sum_and_moment(self):
+        rng = np.random.default_rng(1)
+        points = np.column_stack([np.full(50, 10.0), rng.uniform(0, 6, 50), rng.uniform(0, 4, 50)])
+        forces = rng.normal(size=(50, 3))
+        nodes, out = score.Snapper(self.grid, self.solid).forces(points, forces)
+        places = self.grid.nodes()[nodes]
+        np.testing.assert_allclose(out.sum(0), forces.sum(0), atol=1e-9)
+        np.testing.assert_allclose(np.cross(places, out).sum(0), np.cross(points, forces).sum(0), atol=1e-9)
+        self.assertTrue((places[:, 0] >= 9).all())
+
+    def test_a_split_triangle_keeps_its_area(self):
+        middles, areas, normals = score.split_triangles([(0, 0, 0), (6, 0, 0), (0, 4, 0)], [(0, 1, 2)], 1.0)
+        self.assertAlmostEqual(areas.sum(), 12.0)
+        np.testing.assert_allclose((middles * areas[:, None]).sum(0) / 12.0, (2, 4 / 3.0, 0), atol=1e-9)
+        np.testing.assert_allclose(normals, np.tile((0, 0, 1.0), (len(normals), 1)))
+
+    def test_regions(self):
+        ball = {"shape": "sphere", "centre": (5, 3, 2), "radius": 2.0}
+        self.assertAlmostEqual(score.cells_in(self.grid, self.solid, ball).sum(), 32, delta=4)
+        tube = {"shape": "cylinder", "centre": (5, 3, 2), "axes": np.eye(3), "radius": 1.5, "length": 2.0}
+        cells = np.argwhere(score.cells_in(self.grid, self.solid, tube))
+        self.assertEqual(set(cells[:, 2]), {1, 2})
+        near = score.cells_near(self.grid, self.solid, [(0, y + 0.5, z + 0.5) for y in range(6) for z in range(4)], 2.0)
+        self.assertEqual(near.sum(), 2 * 6 * 4)
+
+    def test_kept_mesh(self):
+        points = np.array([(0, 0, 0), (1.5, 0, 0), (0, -2.25, 0), (0, 0, 1000.1234)])
+        triangles = [(0, 2, 1), (0, 1, 3), (1, 2, 3), (0, 3, 2)]
+        p, t, stress = score.unpack_mesh(score.pack_mesh(points, triangles, [1, 2, 3, 400]))
+        np.testing.assert_allclose(p, points, atol=1e-4)
+        np.testing.assert_array_equal(t, triangles)
+        np.testing.assert_allclose(stress, [1, 2, 3, 400])
+        with self.assertRaises(core.SimulationError):
+            score.unpack_mesh("1:abc")
+
+
+class Tools(unittest.TestCase):
+    def test_the_ai_tools_know_the_same_words(self):
+        from fission180 import simulation_core
+        from fission180.ai.catalog import shape_tools as tools
+
+        self.assertEqual((tools.KIND, tools.GOALS, tools.MAKES, tools.SIDES, tools.DETAILS),
+                         (score.KIND, score.GOALS, score.MAKES, score.SIDES, tuple(score.DETAILS)))
+        self.assertEqual(set(tools.shape()["properties"]) - {"mass_g"}, set(score.DEFAULTS) - {"mass", "target"})
+        for key in tools.shape()["properties"]:
+            self.assertIn(key, tools.SHORT)
+        self.assertIn(tools.KIND, [row[0] for row in simulation_core.STUDY_TYPES])
+
+    def test_claude_is_offered_it_when_people_are(self):
+        import os
+
+        from fission180 import simulation_core
+        from fission180.ai import catalog
+        from fission180.ai.catalog import shape_tools as tools
+
+        if os.environ.get("FISSION180_TRY_SHAPE"):
+            self.skipTest("switched on for its own checks")
+        on = simulation_core.study_type_available(tools.KIND)
+        self.assertEqual(tools.READY, on)
+        for name in ("preserve_region", "create_optimized_body"):
+            self.assertEqual(name in [t["name"] for t in catalog.TOOLS], on, name)
+        self.assertEqual([t["name"] for t in catalog.TOOLS if tools.KIND in str(t)] != [], on)
+
+    def test_a_wrong_criterion_is_refused(self):
+        from fission180.ai import catalog
+        from fission180.ai.catalog import shape_tools
+
+        problems = []
+        shape_tools.check_shape({"shape": {"percent": 400}}, problems)
+        self.assertTrue(problems)
+        if not shape_tools.READY:
+            self.skipTest("study_settings has no shape while the study is grey")
+        self.assertEqual(catalog.validate("study_settings", {"shape": {"percent": 35, "mirror": ["y"], "cube": 2.5}}), [])
+        for wrong in ({"percent": 400}, {"weight": 3}, {"make": "cast"}, {"mirror": ["up"]}, {"safety": "high"}):
+            self.assertTrue(catalog.validate("study_settings", {"shape": wrong}), wrong)
+
+
+if __name__ == "__main__":
+    unittest.main()

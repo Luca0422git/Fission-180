@@ -1,0 +1,88 @@
+<!-- A copy of docs/fission180/shape-optimization.md for AI models, made by tools/fission180/make_ai_docs.py: edit the original, then run the script. -->
+
+# Shape Optimization: take away what a part does not need
+
+**Not available yet**: the study is still greyed out in Fission 180 while the parts it makes are checked for strength.
+
+You say where a part is held, what pushes on it and how light it should get. Fission 180 works out where material is really
+needed, takes the rest away and gives you a smooth, closed body to print or go on with. Every new part is then checked with an
+ordinary Static Stress study, and you see the numbers beside those of the part you started from.
+
+## Make one
+
+1. Draw the part **too big and too simple**: a plain block that fills all the room there is. The program can only take
+   material away, never add any. Give it a physical material (MODIFY > Physical Material).
+2. Workspace > **Simulation**, **New Simulation Study**, **Shape Optimization**.
+3. **Structural Constraints**: click the faces that are held. **Structural Loads**: click the faces that are pushed or
+   pulled, and type how hard. The same dialogs as in a Static Stress study.
+4. **Shape Criteria**: how much of the weight may stay (30 % at first). Choose **Detail: Coarse** for a first look.
+5. **Solve**. You see the material go away on the part. Coarse takes a minute or a few, Medium and Fine a good deal longer.
+   Cancel stops it at once.
+6. The RESULTS tab shows the new shape inside the old one, and a table: the original, your target, the new part.
+7. **Create Body** puts it into the design. The original is hidden, not changed; Undo takes it all back.
+
+## Areas that must stay
+
+Faces that are held or loaded stay by themselves. For everything else (the wall round a bolt hole, a face something sits on) use
+**Preserve Region**:
+
+- **Faces**: click them and type how deep the material under them stays.
+- **Cylinder**, **Box**, **Sphere**: click a hole, an edge or a corner; the shape goes round it. Leave the fields empty and
+  the size is taken from what you clicked.
+
+## Green or red
+
+- **Green**: the check says the new part reaches the safety factor you wanted (2 at first).
+- **Just enough** is checked twice, the second time with a finer mesh, and the lower number counts. So a part that seems to pass
+  may still turn out red.
+- **Red**: it does not. The card then offers a heavier part, for example "Try again with 45 % of the weight": one click.
+- If the part you started from is already too weak, taking material away cannot help. It says that too.
+- **Do not rely on it yet**: the check and the estimate the shape was worked out by are far apart. Something is wrong with the
+  body, often a rib that is nearly cut through. Try a finer Detail.
+- **Too little for cubes of ... mm**: the shape is built from small cubes, and the thinnest rib needs two of them side by side.
+  So little material cannot reach the loads. Let more stay, or choose a finer Detail.
+- **The highest stress is at a sharp inside corner**: a corner without a rounding tears first, and no program can say exactly how hard
+  it works. Put a **fillet** on it in the original and solve again: the part gets stronger and the number can be trusted.
+- **The new body has not been checked**: the check could not be done, and the card says why. There is no strength number then, so
+  do not use the part. Try another Detail or a slightly different weight.
+
+A body you create from a result that is not green is called "(too weak)" or "(not checked)" in the browser, so nobody mistakes it for a
+finished part later.
+
+The colours on the shape show how hard each place works. They are an estimate; the numbers in the table are from the check.
+
+## Symmetry
+
+**Symmetry** makes both sides of a middle plane the same, for one, two or three planes. Use it when the part may be mounted either
+way round, or simply because it looks better.
+
+## How it will be made
+
+**Made** in Shape Criteria:
+
+| Choice | What it does |
+|---|---|
+| Any way | The best shape. A 3D printer needs supports for it |
+| 3D printed without supports | No underside is flatter than your printer can do. Say which side is up |
+| Milled | The cutter reaches every place from the sides you tick |
+| Cut through | The same shape all the way through: laser, water jet, 2D milling |
+
+These rules cost some stiffness. The part gets a little heavier or bends a little more than with "Any way".
+
+## Print it
+
+**Create Body** makes a solid, with the original's own flat faces and round holes: good for fillets, drawings and STEP. For a printer,
+**Create Mesh Body** (in the same menu) keeps the finest smooth surface. Export as 3MF or STL as always.
+
+## What it does not do
+
+- One body, one material. No threads, bolts, glue or moving parts.
+- No Remote constraint, no heat loads, no point masses in this study: they are greyed or refused, with the reason.
+- With nothing but its own weight on it, a part loses whatever carries only itself, whole ends too. Keep what must stay with
+  Preserve Region, or add the load it is there for.
+- It only knows the loads you typed. A part that is dropped, or pushed from another side, may break: add a load case for it.
+- Check important parts yourself, and with a real test. The numbers are a guide, not a promise.
+
+## With Claude connected
+
+"Make this bracket as light as you can with a safety factor of 3, keep a ring round the four holes, print it standing up."

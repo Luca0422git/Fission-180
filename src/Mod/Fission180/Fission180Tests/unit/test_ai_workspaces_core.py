@@ -14,7 +14,7 @@ import numpy as np
 from fission180 import animation_core, export, slicer_core
 from fission180 import simulation_core, simulation_results_core
 from fission180.ai import catalog, render_core, workspaces_core as wc
-from fission180.ai.catalog import animation_tools, make_tools, manufacture_tools, simulate_tools
+from fission180.ai.catalog import animation_tools, cooling_tools, make_tools, manufacture_tools, simulate_tools
 
 NEW_TOOLS = (
     "study_probe",
@@ -258,7 +258,11 @@ class Catalogue(unittest.TestCase):
         solved = tuple(k for k, _title, ok in simulation_core.STUDY_TYPES if ok)
         self.assertEqual(set(simulate_tools.STUDY_KINDS), set(solved))
         loads = simulate_tools.LOAD_KINDS + simulate_tools.THERMAL_LOADS
-        self.assertEqual(set(loads), set(simulation_core.LOADS))
+        offered = {
+            k for k, info in simulation_core.LOADS.items()
+            if info.get("family") != "cooling" or cooling_tools.READY
+        }
+        self.assertEqual(set(loads) | set(cooling_tools.LOADS), offered)
         self.assertEqual(
             simulate_tools.DEFORMATIONS, tuple(k for k, _n, _m in simulation_core.DEFORMATIONS)
         )

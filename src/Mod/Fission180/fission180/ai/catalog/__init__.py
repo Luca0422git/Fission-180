@@ -44,6 +44,7 @@ from . import drawing_tools  # noqa: F401
 from . import verify_tools  # noqa: F401  (checking: inspect_design, query_geometry, render...)
 from . import docs_tools  # noqa: F401  (documentation: docs_search, docs_read, examples_search)
 from . import simulate_tools  # noqa: F401  (Static Stress simulation, beta 3)
+from . import shape_tools  # noqa: F401  (Shape Optimization, a study type of simulate_tools)
 from . import rebuild_tools  # noqa: F401  (Auto Timeline: rebuild with a timeline, beta 3)
 from . import sheetmetal_tools  # noqa: F401  (the SHEET METAL tab)
 from . import plastic_tools  # noqa: F401  (the PLASTIC tab)
@@ -64,6 +65,7 @@ from . import form_tools  # noqa: F401,E402  (the FORM workspace: create_form, e
 # gap G-66: the CONFIGURE panel (list / edit / export_configurations)
 from . import configuration_tools  # noqa: F401,E402
 from . import lattice_tools  # noqa: F401,E402  (SOLID > MODIFY > Volumetric Lattice)
+from . import generative_tools  # noqa: F401,E402  (the GENERATIVE DESIGN workspace)
 from . import code_tools  # noqa: F401,E402  (SOLID > CREATE > Code)
 from . import batch_tools  # noqa: F401,E402  (run_steps: several calls in one)
 from .kit import (  # noqa: F401  (the shared texts, re-exported)
@@ -517,7 +519,8 @@ WORKSPACES_HELP = (
     "Workspaces, as in Fusion: DESIGN (the SOLID, SURFACE, MESH, SHEET METAL, PLASTIC and "
     "UTILITIES tabs), SIMULATION (stress, vibration, buckling and heat: create_study, "
     "add_constraint, add_load, solve_study, study_results), MANUFACTURE (milling: cam_setup, "
-    "cam_operation, cam_generate, cam_post), ANIMATION (anim_storyboard, anim_explode, anim_publish_video) and "
+    "cam_operation, cam_generate, cam_post), ANIMATION (anim_storyboard, anim_explode), "
+    + ("GENERATIVE DESIGN (generative_study) and " if generative_tools.READY else "and ") +
     "DRAWING (create_drawing, add_drawing_view, add_drawing_dimension, export_drawing). Every "
     "tool works from any workspace: never switch first. show_workspace shows one in the window "
     "so the person sees where you work; inspect_design says which is shown. To find a tool: "

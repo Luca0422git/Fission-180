@@ -115,6 +115,53 @@ TIPS = {
         ],
         "picture": "sim_thermal_loads.png",
     },
+    "Fission180_SimCooling": {
+        "picture": "sim_cooling.png",
+        "summary": "Tell an Electronics Cooling study what makes heat and what moves air.",
+        "what": (
+            "Chips, coils and batteries with the watts they make and the highest temperature they may have, fans and "
+            "vents by a click in their hole, and the circuit board, whose copper spreads the heat. "
+            "The air itself is found from the design: nothing to draw."
+        ),
+        "steps": [
+            "Click Cooling. Type is Heat Source: click the chips and type their watts.",
+            "Tick Has a highest temperature and type what the data sheet allows.",
+            "For a fan or a grille choose Fan or Vent and click inside the hole. The arrow shows which way it blows.",
+            "Click OK, then Solve.",
+        ],
+        "tips": [
+            "A hole that is simply open needs no Vent: air passes there by itself.",
+            "20 m³/h is a small 60 mm fan; CFM works too.",
+        ],
+    },
+    "Fission180_SimAirflow": {
+        "picture": "sim_airflow.png",
+        "summary": "The room around the case, which way is down, and how fine the airflow is worked out.",
+        "what": (
+            "The room temperature, natural airflow (warm air rises), which way is down, whether the case stands on a "
+            "table, heat radiation, the height above the sea and how fine the grid is."
+        ),
+        "steps": [
+            "Click Airflow Settings and type the warmest room the case has to work in.",
+            "Choose which way is down when the case hangs on a wall or stands on its side.",
+            "Click OK.",
+        ],
+        "tips": ["Use the Fast grid while you try things and Normal or Fine for the answer."],
+    },
+    "Fission180_SimResultsCooling": {
+        "picture": "simr_cooling.png",
+        "summary": "Is every part cool enough, and where does the air go?",
+        "what": (
+            "Every part's hottest place against what it may have, what each fan and vent moves, how sure the numbers "
+            "are, and the air itself: its speed or temperature on a cut, arrows, and lines along its way."
+        ),
+        "steps": [
+            "Solve an Electronics Cooling study: the window opens with the results.",
+            "Choose Air Speed or Air Temperature and drag the slider to move the cut.",
+            "Tick Airflow lines to see the way the air takes past the hot parts.",
+        ],
+        "tips": ["Colours mean the same on the parts and in the air when Air Temperature is shown."],
+    },
     "Fission180_SimSimplify": {
         "summary": "Leave small features, faces or bodies out of a study.",
         "what": (
@@ -387,6 +434,91 @@ TIPS = {
             "Generate Mesh shows the result before you solve.",
         ],
         "picture": "sim_local_mesh.png",
+    },
+    "Fission180_SimPreserveRegion": {
+        "summary": "Mark material that Shape Optimization must leave as it is.",
+        "what": (
+            "Shape Optimization takes away what a part does not need. Preserve Region keeps an area out of that: "
+            "picked faces with some depth, or a box, cylinder or sphere about a hole, an edge or a corner. What is "
+            "held or loaded stays by itself."
+        ),
+        "steps": [
+            "Click Preserve Region.",
+            "Choose a shape: Faces, Box, Cylinder or Sphere.",
+            "Click the faces, or the one hole, edge or corner it goes round.",
+            "Type its size, or leave the fields empty to take it from the pick.",
+            "Click OK.",
+        ],
+        "tips": [
+            "Keep a ring round every bolt hole with Cylinder.",
+        ],
+        "picture": "sim_shape_preserve.png",
+    },
+    "Fission180_SimShapeSymmetry": {
+        "summary": "Make the optimized shape the same on both sides of a middle plane.",
+        "what": (
+            "Choose one, two or three planes through the middle of the part. They are drawn on the part. The new "
+            "shape then has the same material on both sides, also when the load is not even."
+        ),
+        "steps": [
+            "Click Symmetry.",
+            "Tick the planes.",
+            "Click OK.",
+        ],
+        "tips": [
+            "Use it when the part may be mounted either way round.",
+        ],
+        "picture": "sim_shape_symmetry.png",
+    },
+    "Fission180_SimShapeCriteria": {
+        "summary": "Say how light and how strong the optimized part shall be.",
+        "what": (
+            "The goal of a Shape Optimization study: the stiffest part at a weight you choose, or the lightest that is "
+            "still strong enough. Also the thinnest rib, how fine the shape is worked out, and how it will be made."
+        ),
+        "steps": [
+            "Click Shape Criteria.",
+            "Choose the goal and type the weight (percent or grams) or the safety factor.",
+            "Choose how it will be made.",
+            "Click OK, then Solve.",
+        ],
+        "tips": [
+            "Start with Detail: Coarse. It is several times quicker than Medium.",
+            "Too weak afterwards? The result offers a heavier part.",
+        ],
+        "picture": "sim_shape_criteria.png",
+    },
+    "Fission180_SimShapeCreate": {
+        "summary": "Put the optimized shape into the design as a body.",
+        "what": (
+            "Makes a body of the shape a Shape Optimization study found, as one step in the timeline, and the Static "
+            "Stress study that checks it. The original body is hidden, not changed."
+        ),
+        "steps": [
+            "Solve a Shape Optimization study.",
+            "Click Create Body.",
+            "Go on with the body in DESIGN, or export it to print.",
+        ],
+        "tips": [
+            "Undo takes the body and its study away again.",
+        ],
+        "picture": "sim_shape_result.png",
+    },
+    "Fission180_SimShapeCreateMesh": {
+        "summary": "Put the optimized shape into the design as a smooth mesh body.",
+        "what": (
+            "The same shape as Create Body, as the fine smooth surface the program worked out: right for a 3D "
+            "printer. A mesh body has no flat faces to sketch on; use Create Body for that."
+        ),
+        "steps": [
+            "Solve a Shape Optimization study.",
+            "Open the SHAPE OPTIMIZATION menu and click Create Mesh Body.",
+            "Export it as 3MF or STL.",
+        ],
+        "tips": [
+            "The original body is hidden, not changed.",
+        ],
+        "picture": "sim_shape_result.png",
     },
     "Fission180_SimAttributes": {
         "summary": "List every constraint and load of the study, with where it is and how big.",

@@ -498,8 +498,18 @@ def glyphs_for(
             sep.addChild(_place(p, App.Vector(0, 0, -1), _model("dot")))
             count += 1
         return sep, count
+    if category == "preserve":
+        from . import shape_study_view, simulation
+
+        elements = [bodies.global_shape(o, copy=False).getElement(s) for o, s in simulation._picks(refs)]
+        sep.addChild(shape_study_view.region_nodes(None, opts, elements))
+        return sep, 1
     if core.kind_info(category, kind).get("family") == "thermal":
         return _thermal(sep, kind, opts, refs, spacing, LOST if lost else color, transparency)
+    if core.kind_info(category, kind).get("family") == "cooling":
+        from . import cooling_view
+
+        return cooling_view.glyphs(sep, doc, kind, opts, refs, LOST if lost else color, transparency)
     if core.kind_info(category, kind).get("family"):
         look = LOST if lost else (color or (JOIN if category == "constraint" else PUSH))
         sep.addChild(_material(look, transparency))

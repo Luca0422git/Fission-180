@@ -393,6 +393,7 @@ class _Coarse:
 
 
 CORNERS_27 = np.array(list(itertools.product((-1, 0, 1), repeat=3)))
+WHOLE = 8000  # a part of at most so many cells is solved by elimination when the V-cycle does not get there
 DIRECT = 1000  # a grid with at most so many unknowns is solved directly
 
 
@@ -426,6 +427,8 @@ class Solver:
             some = np.unique(nodes)
             self.springs = some, blocks[some]
         self.iterations = 0
+        self.left = 0.0
+        self.bare = None
         self._special()
         self.levels = []
         cells = self.shape
@@ -586,7 +589,7 @@ class Solver:
             rho = new
         return u
 
-    TURNS = (1, 1, 3)  # smoothing before and after: on the fine grid, on the next one, on the others
+    TURNS = TURNS_USUAL = (1, 1, 3)  # smoothing before and after: on the fine grid, on the next one, on the others
 
     def _cycle(self, r):
         """One V-cycle: about K^-1 r, single precision."""
@@ -614,7 +617,73 @@ class Solver:
 
     def solve(self, forces, start=None, moved=None, tolerance=1e-6, most=400):
         """Movements (3, nx+1, ny+1, nz+1) for forces of the same shape; start: a guess (the last answer);
-        moved: the given movements at the held places. tolerance: of the forces left over, relative."""
+        moved: the given movements at the held places. tolerance: of the forces left over, relative. What is really left
+        over is `left`. A part of thin bars, on which the coarser grids are no help, is solved by elimination if it is small
+        enough (then `bare` is the bool cells that counted: the nearly empty ones are left out), and otherwise once more with
+        a lot of smoothing."""
+        self.bare = None
+        strong = self.e64 > 0
+        if strong.sum() > WHOLE:
+            strong = self.e64 > 2 * EMPTY * self.top
+        small = bool(strong.sum() <= WHOLE)
+        u = self._solve(forces, start, moved, tolerance, min(most, 100) if small else most)
+        if self.left <= 5 * tolerance:
+            return u
+        best = self.left, u
+        if small:
+            again = self._whole(forces, moved, strong)
+            if self.left < best[0]:
+                self.bare = strong
+                return again
+        self.TURNS = (4, 4, 6)
+        try:
+            again = self._solve(forces, u, moved, tolerance, most)
+        finally:
+            self.TURNS = self.TURNS_USUAL
+        if self.left < best[0]:
+            return again
+        self.left = best[0]
+        return u
+
+    def _whole(self, forces, moved, strong):
+        """The movements by elimination, of the `strong` cells alone (nodes in empty ones stay where they are)."""
+        cells = np.array(np.nonzero(strong))
+        corner = np.stack([np.ravel_multi_index(tuple(cells + c[:, None]), self.nodes) for c in CORNERS])
+        count = int(np.prod(self.nodes))
+        dof = (corner[:, None, :] + count * np.arange(3)[None, :, None]).reshape(24, -1)
+        stiff = (self.brick.matrix.reshape(-1, 1) * self.e64[strong]).reshape(-1)
+        rows, columns = np.repeat(dof, 24, axis=0).reshape(-1), np.tile(dof, (24, 1)).reshape(-1)
+        if self.springs is not None:
+            nodes, blocks = self.springs
+            for a in range(3):
+                for b in range(3):
+                    rows = np.concatenate([rows, nodes + a * count])
+                    columns = np.concatenate([columns, nodes + b * count])
+                    stiff = np.concatenate([stiff, blocks[:, a, b]])
+        size = 3 * count
+        whole = scipy.sparse.csr_matrix((stiff, (rows, columns)), shape=(size, size))
+        f = forces.reshape(-1).astype(float)
+        out = np.zeros(size)
+        if moved is not None and np.any(moved):
+            out = np.where(self.held, moved, 0.0).reshape(-1)
+            f = f - whole @ out
+        used = np.zeros(size, bool)
+        used[dof.reshape(-1)] = True
+        used &= self.free.reshape(-1)
+        part = whole[used][:, used]
+        # (a hair of extra stiffness, for a bit that hangs on nothing)
+        firm = part + scipy.sparse.diags(part.diagonal() * 1e-10)
+        firm = scipy.sparse.linalg.splu(
+            firm.tocsc(), permc_spec="MMD_AT_PLUS_A", diag_pivot_thresh=0.0, options={"SymmetricMode": True}
+        )
+        for _again in range(6):  # (and that hair and the rounding taken out again)
+            out[used] += firm.solve(f[used] - part @ out[used])
+        size = float(np.sqrt(dot(f * self.free64.reshape(-1), f)))
+        f[used] -= part @ out[used]  # (a force on a node of empty cells only is left over whole)
+        self.left = float(np.sqrt(dot(f * self.free64.reshape(-1), f))) / size if size else 0.0
+        return out.reshape(self.held.shape)
+
+    def _solve(self, forces, start, moved, tolerance, most):
         e = self.e64
         given = None
         f = forces
@@ -624,6 +693,7 @@ class Solver:
         f = f * self.free64
         size = float(np.sqrt(dot(f, f)))
         if not size:
+            self.left = 0.0
             return np.zeros_like(f) if given is None else given
         if start is None:
             u, r = np.zeros_like(f), f.copy()
@@ -718,9 +788,14 @@ def von_mises(problem, density, moves, brick):
 
 
 def highest(stress, density):
-    """MPa: what all but the worst 0.5 % of the material stays under."""
+    """MPa: the highest anywhere in the part. A study of the finished body found 0.98 to 1.45 times as much in five
+    comparisons (three parts, 2026-12-23): cubes know no notch smaller than themselves. (Without the worst 0.5 % it was 1.2
+    to 2.3 times.)"""
     some = stress[density >= 0.5]
-    return float(np.quantile(some, 0.995)) if len(some) else 0.0
+    return float(some.max()) if some.size else 0.0
+
+
+UNSETTLED = 3e-3  # forces left over, relative: more than this and the numbers are not to be trusted
 
 
 def solve(problem, density, tolerance=1e-7):
@@ -732,4 +807,6 @@ def solve(problem, density, tolerance=1e-7):
     loads = shape_opt_core.Loads(problem, Brick(problem.nu, tuning.brick))
     density = np.where(problem.solid, np.asarray(density, float), 0.0)
     moves = loads.solve(density, tuning)[3]
+    if loads.left > UNSETTLED:
+        raise VoxelError("The calculation did not settle: something in the part is hardly held, or the cubes are too coarse.")
     return moves, [von_mises(problem, density, [u], loads.brick) for u in moves]
