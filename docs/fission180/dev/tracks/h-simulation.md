@@ -1,7 +1,7 @@
 # The remaining simulation studies
 
 Branch `next/simulation` (made from `track/all`). For Luca. Nothing of it is in `develop` or `Release`.
-State of 2026-12-24, 11:20 UTC. The released beta.6.0 (`develop` at 70fb85b97) is joined into this branch, so it can go into `develop` without clashes.
+State of 2026-12-24, 14:20 UTC. The released beta.6.0 (`develop` at 70fb85b97) is joined into this branch, so it can go into `develop` without clashes.
 
 **All four studies are switched on.** Each was switched on only after its whole set of checks had passed on one version of the code.
 
@@ -53,12 +53,15 @@ Snap hooks, against the formula for a bending arm on a ramp. Forecasts and limit
 |---|---|---|---|---|
 | Catch 0.667 mm deep, mesh on the nose 0.5 mm | -2.2 % | -2.2 % | +2.3 % | +0.3 % |
 | The same, mesh 0.4 mm | -3.5 % | -2.2 % | +2.5 % | +0.3 % |
-| The same, mesh 0.3 mm (*) | -4.5 % | -2.1 % | +2.8 % | +0.4 % |
-| Catch 0.75 mm deep (*) | -5.3 % | -2.4 % | +2.3 % | +0.3 % |
+| The same, mesh 0.3 mm: **one moment is wrong** | -3.2 % | -2.5 % | **-17.1 %** | 0.0 % |
+| Catch 0.75 mm deep | -5.5 % | -2.5 % | +2.5 % | +0.2 % |
 | Catch 0.6 mm deep | -3.2 % | -2.0 % | +1.8 % | +0.2 % |
 | **Another hook in everything (30 x 1.6 x 1.5 mm, polypropylene), forecast before its first solve** | -2.0 % | -0.2 % | +2.6 % | +0.9 % |
 
-(*) These two last ran before the softer start was built in; the other four with it.
+All six on one version (e51f6307c). Five came through at the first try and well inside the limits (15 % on the ramps, 10 % under the catch).
+In the one with the finest mesh the solver settled on a wrong force at a single moment, 4.8 mm on the way out: 0.156 N where about 0.244
+belongs, and that is where the check looks. Before the softer start this same hook came through with +2.8 %. The program did not name that moment;
+now it does (4452f1115: solved again, exactly that one moment is named, and none in the five others). A finer mesh is not safer here.
 
 | Event Simulation | Formula | Shown | Off |
 |---|---|---|---|
@@ -79,6 +82,7 @@ Snap hooks, against the formula for a bending arm on a ramp. Forecasts and limit
 and 259 benchmarks. One was red and right: a safeguard of mine had got lost in the join (a remembered shape is compared with the shape itself).
 Put back; on that commit (e51f6307c) a cross-section of 7 groups passed. The hooks above ran one by one, on the versions named in
 [calculix-contact.md](../research/calculix-contact.md).
+After the change to that warning (4452f1115): all 18 other Quasi-Static cases, Claude's 49 checks and 3 windows, no false warning.
 Before that: the whole Quasi-Static set with all nonlinear cases, contacts, windows and Claude's tools on commit 1cb4cc94e
 (21 groups); the whole Event set with both studies on (13 groups) on 779b64201. One check there was red and wrong: it asked for a warning about a false
 first spike of force that the new version no longer shows (23,230 N before, 20,881 N now, about 17,600 N by the formula). It now checks the
@@ -92,10 +96,13 @@ list of greyed studies was old. Corrected, passes.
   With both edges rounded the catching is gone, but one ring of three misses two limits by a hair (5.03 % where 5 is allowed, 6.2 % where 6 is). The limits were not moved.
   The way out it offers: draw the shaft in its place, move it by 0 mm, friction 0.
 - With the usual mesh the pressure of such a fit reads about 8 % too low.
-- Small forces, below about a tenth of the largest, can be off by a third at a single moment. When a force jumps, the result names the moment.
+- Small forces, below about a tenth of the largest, can be off by a third at a single moment.
+- **Now and then the solver settles on a wrong force at one moment** (seen in one hook of six). The result names it: go by the moments round it.
+  Up to 12 % of the largest force it can be off without a word.
 - A taper, or a face that only looks round, is not recognised by the refusal.
 - A snap fit takes half an hour to two hours. The program says so before the solve.
-- A long shaft that turns takes hours: about 6 are told for one 2.4 times as long as it is thick (an estimate).
+- A long shaft that turns takes hours: one 2.4 times as long as it is thick, the longest that is allowed, came through in 6 hours 17 minutes
+  (about 6 are told): turned exactly, 7.9 MPa of stress that is not there, as with a short one. It took 5.8 GB of memory.
 - No word before the solve when a pushed part will miss the other one; the result says it.
 - With 100 results per step and 20 steps, 2000 moments are kept: a big mesh then fills many gigabytes. Not warned about.
 
@@ -116,12 +123,14 @@ list of greyed studies was old. Corrected, passes.
 - `ring_fits` runs with friction 0 and 2 mm elements, after friction (over 900 s) and 3 mm elements (-6.2 %) had failed.
 - Event, cube dropped from 2 m: its energy is checked with friction 0. With friction the solver does not count all of it; the limit of 5 % stayed.
 - Event, thin sheet: the push may be 10 % off, not 5. The check guards against missing the hit, it does not prove the push.
+- Quasi-Static, the warning about a jumping force: it also names a dent in a steep climb (over 12 % off every line through its neighbours),
+  after a wrong moment had passed unnamed. The old rule of 8 % stayed as it was.
 - Event, Claude's drop: the highest force may be 25 % above the formula, set when it was 19 %.
 
 ## What is next
 
 1. Into `develop`, when Luca says so. All of FreeCAD's other tests have to run there; here only the simulation's, Claude's tools' and the look's ran.
-2. A shaft up to 2.4 times as long as it is thick is allowed in Quasi-Static; one of 1 time is solved to the end. Open: if the long one does not come through, the limit goes down.
+2. Quasi-Static: solve a moment again by itself, in smaller steps, when its force jumps, in place of only naming it.
 3. Round press fits: where the 5 % half way in come from, a third ring, contact written from one side only.
 4. Thin sheets (push and contact time) and rubber in Event Simulation; a check that what holds a part carries what pushes on it, moment by moment.
 5. Windows: all of this ran on Linux only. The solver and the code are the same, but nobody has tried it there.
