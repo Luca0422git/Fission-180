@@ -236,4 +236,5 @@ def main():
     print("SET ok %d of %d" % (good, len(names)), flush=True)
 
 
-main()
+if __name__ == "__main__":
+    main()
