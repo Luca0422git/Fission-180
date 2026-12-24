@@ -1155,3 +1155,6 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   and by what runs after. Give it a name of its own (process id) and take it away at the end.
 - **Look whether a file's name is free before writing a new one**: `cat > new_test.py` wrote over an old test of the same name;
   `git status` said "M", not "??" (2026-12-24).
+- **Before a commit is locked for a release, run ALL unit tests that need no FreeCAD**: `python3 tools/fission180/unit_parallel.py --jobs 4`,
+  under four minutes. A chosen few were green, and a module that brought numpy in at FreeCAD's start (`Init.py`) broke a test that loads the
+  modules anew: 13 minutes into the final build (2026-12-24). What `Init.py` imports keeps its own imports inside its functions.
