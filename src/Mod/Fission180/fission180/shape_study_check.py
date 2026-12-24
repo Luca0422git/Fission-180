@@ -11,6 +11,7 @@ faces are never compared.
 - `make_study(doc, body, setup)`: the visible study on a body of the design."""
 
 import json
+import math
 
 import FreeCAD as App
 
@@ -209,6 +210,23 @@ def deciding(result):
     return [(at, edge) for case in result.get("cases") or () for at, edge in case.get("places") or ()]
 
 
+def finer_there(like, now, edges):
+    """True when the check `now` had elements at most FINER_BY as long as the earlier one (`like`) at the places that decide. A load
+    case far from the lowest safety factor decides nothing, and a place whose elements are as small as they get (RIM_LEAST) is let
+    pass unless it is the one that decides. edges(places): how long the elements are there now."""
+    before, after = ({c["id"]: c["safety"] or math.inf for c in r["cases"]} for r in (like, now))
+    allow = max(score.NEAR, like["safety"] / now["safety"] if like.get("safety") and now.get("safety") else 1.0)
+    rows = [(c["id"], at, edge) for c in like["cases"] for at, edge in c.get("places") or ()]
+    good = True
+    for (case, at, old), new in zip(rows, edges([at for _c, at, _e in rows]) if rows else ()):
+        near = min(before[case] / like["safety"], after.get(case, math.inf) / now["safety"]) if like.get("safety") and now.get("safety") else 1.0
+        said = "finer" if new <= FINER_BY * old else "decides nothing" if near > allow else (
+            "as fine as it gets" if near > 1.0 + 1e-9 and FINER_BY * old < 2.0 * RIM_LEAST else "not finer")
+        good &= said != "not finer"
+        log("shape check: elements at %s: %s mm, before %s: %s" % (", ".join(score.fmt(v, 4) for v in at), score.fmt(new, 3), score.fmt(old, 3), said))
+    return good
+
+
 def closer(study, like):
     """A mesh that is finer where it counts than the one of an earlier check of the body (its result: like). A smaller element size alone
     changes nothing where the held rims and the round faces set the mesh (2026-12-24, a bracket: 79,892 nodes both times)."""
@@ -224,8 +242,6 @@ def closer(study, like):
 def inside_corner(shape, point, near=0.5):
     """True when `point` ([x, y, z], or None) lies within `near` mm of a sharp inside edge of the shape: the material goes more
     than INSIDE of the way round it. The stress there has no true highest value: every finer mesh finds a higher one."""
-    import math
-
     if point is None or shape is None:
         return False
     spot = App.Vector(*point)
@@ -564,15 +580,16 @@ class Check:
                 return self.state
             if state == "done":
                 rows = measured(self.job.study, self.rims)
-                if self.like is not None and not self._finer():
-                    self._end("failed", NOT_FINER)
-                    return self.state
                 if self.like is None and self.before is None and may_matter(rows):
                     self.before, self.first = rows, self.job
                     self._close()
                     self.job, self.message = None, "Once more with finer elements at the edge of what is held"
                     return self.state
                 self._done(rows, self.job)
+                if self.like is not None and not finer_there(self.like, self.result, lambda places: edges_at(self.job.study, places)):
+                    self.result = None
+                    self._end("failed", NOT_FINER)
+                    return self.state
                 if self._flat():
                     return self.state
             self._end(state, NO_MESH % self._sizes_said() if self.refused and state == "failed" else self.job.message)
@@ -600,14 +617,6 @@ class Check:
             log("shape check: %s: safety factor %s, %s MPa at %s, %s; elements %s mm there, evenness %s" % (
                 case["label"], score.fmt(case["safety"] or 0.0, 4), score.fmt(case["stress"] or 0.0, 4),
                 ", ".join(score.fmt(v, 4) for v in case["at"] or ()), case["where"], score.fmt(case["edge"], 3), score.fmt(case["even"], 2)))
-
-    def _finer(self):
-        """True when the elements are at most FINER_BY as long as in the earlier check (`like`) at every place its numbers came from."""
-        spots = deciding(self.like)
-        now = edges_at(self.job.study, [at for at, _edge in spots]) if spots else []
-        log("shape check: elements at the deciding places, mm: %s, before %s" % (
-            ", ".join(score.fmt(e, 3) for e in now), ", ".join(score.fmt(e, 3) for _at, e in spots)))
-        return all(new <= FINER_BY * old for new, (_at, old) in zip(now, spots))
 
     def _flat(self):
         """True when the number comes from a flat element and the body is meshed again. After that the new number counts, unless it
