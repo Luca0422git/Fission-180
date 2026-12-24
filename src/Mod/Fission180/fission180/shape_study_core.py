@@ -570,6 +570,9 @@ def verdict(found, wanted, movement=0.0):
     cut = found.get("cut")
     if cut and cut["safety"] < ROUGH * wanted:
         return UNKNOWN, CUT % (_place(cut["at"]), shown(cut["safety"], wanted), fmt(wanted, 3), CUT_FILLET)
+    met = found.get("round")  # (where the new skin runs into a round face)
+    if met and met["safety"] < ROUGH * wanted:
+        return UNKNOWN, MET % (_place(met["at"]), shown(met["safety"], wanted), fmt(wanted, 3), MET_FILLET)
     return GOOD, "Strong enough: safety factor %s, wanted %s." % (fmt(safety, 3), fmt(wanted, 3))
 
 
@@ -589,6 +592,9 @@ OWN = "Close to the limit: a sharp inside corner of the part itself%s may be the
 CUT = (
     "Close to the limit: a sharp inside corner%s, cut into the part by a body to be kept free or by the edge of the space, may be the "
     "weakest place (safety factor %s there with this mesh, wanted %s): %s")
+MET = (
+    "Close to the limit: the sharp inside corner where the new skin runs into a round face%s may be the weakest place (safety factor %s "
+    "there with this mesh, wanted %s): %s")
 ONCE = "Close to the limit: safety factor %s, wanted %s, and it could not be checked on a finer mesh%s"
 
 
@@ -763,7 +769,7 @@ def together(answers, wanted, movement=0.0, failed=None):
     finest mesh by more than what is left, it is no pass: verdict() says so."""
     out = dict(min(answers, key=lambda a: a["safety"]))
     out["movement"] = max(a["movement"] for a in answers)
-    for key in ("sharp", "own", "cut"):
+    for key in ("sharp", "own", "cut", "round"):
         out[key] = min((a[key] for a in answers if a.get(key)), key=lambda s: s["safety"], default=None)
     out["unjudged"] = answers[-1].get("unjudged")
     if len(answers) > 1:
@@ -854,9 +860,13 @@ CUT_FILLET = "the stress there has no final value, every finer mesh finds a high
     "the body to be kept free."
 
 
+MET_FILLET = "the stress there has no final value, every finer mesh finds a higher one. Let more material stay, or put a fillet on that corner " \
+    "of the new body and check it again."
+
+
 def not_twice(notes, text):
     """The notes without what the text says already of a sharp corner."""
-    return [n for n in notes if not any(said in n and said in text for said in (FILLET, CUT_FILLET))]
+    return [n for n in notes if not any(said in n and said in text for said in (FILLET, CUT_FILLET, MET_FILLET))]
 
 
 def at_cut(result):
@@ -867,6 +877,14 @@ def at_cut(result):
     if not cut or not result.get("safety") or cut["safety"] > ROUGH * result["safety"]:
         return []
     return ["A sharp inside corner%s was cut into the part by a body to be kept free or by the edge of the space: %s" % (_place(cut["at"]), CUT_FILLET)]
+
+
+def at_met(result):
+    """[the note] about a sharp corner between the new skin and a round face, when it works about as hard as the place that decides."""
+    met = result.get("round")
+    if not met or not result.get("safety") or met["safety"] > ROUGH * result["safety"]:
+        return []
+    return ["The new skin runs into a round face in a sharp inside corner%s: %s" % (_place(met["at"]), MET_FILLET)]
 
 
 def at_corner(at):
@@ -914,23 +932,26 @@ def disagree(found, estimate, corner=False):
     """A sentence when the check of the body and the estimate on the cubes do not tell the same story ("" when they do). The
     movement comes from the whole body: more than MOVEMENT_APART times apart, the body is not the shape that was worked out.
     The safety factor comes from one place: more than SAFETY_APART times apart with the same movement, that place is a sharp
-    corner or a narrow spot the cubes are too big to see (corner: it is a sharp inside corner of the original)."""
+    corner or a narrow spot the cubes are too big to see (corner: it is a sharp inside corner of the original). The careful bound of
+    a crease is not in the estimate: the number without it is compared (0.93, without it 1.83, estimated 2.14, 2026-12-24)."""
     if damaged(found, estimate):
         return ("The check does not agree with the estimate the shape was worked out by (movement %s mm, estimated %s mm). Do not "
                 "rely on this body: a rib may be nearly cut through." % (fmt(found["movement"], 3), fmt(estimate["movement"], 3)))
     if (estimate or {}).get("safety"):  # (the check stops counting at 15)
         estimate = dict(estimate, safety=min(estimate["safety"], core.SAFETY_CAP))
+    if found and found.get("safety"):
+        found = dict(found, safety=max(found["safety"], found.get("surely") or 0.0))
     if not _apart(found, estimate, "safety", SAFETY_APART):
         return ""
     at = found.get("at")
     if found["safety"] > estimate["safety"]:
-        return "The check finds the body stronger than estimated: safety factor %s, estimated %s." % (
+        return "The check finds the body stronger than estimated: safety factor %s, estimated %s. The check counts." % (
             fmt(found["safety"], 3), fmt(estimate["safety"], 3))
     apart = "(safety factor %s, estimated %s)" % (fmt(found["safety"], 3), fmt(estimate["safety"], 3))
     if corner:
         return "The body as a whole is as stiff as worked out. The highest stress %s is at a sharp inside corner of the part itself%s: %s" % (
             apart, _place(at), FILLET)
-    return "The body as a whole is as stiff as worked out, but one small place%s works much harder than estimated %s." % (_place(at), apart)
+    return "The body as a whole is as stiff as worked out, but one small place%s works much harder than estimated %s. The check counts." % (_place(at), apart)
 
 
 def too_thin(thinnest, at, wanted):
