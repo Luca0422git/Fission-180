@@ -80,6 +80,17 @@ through). A real case is in between. Choose **Data sheet** in the Fan's dialog a
 
 ## What it does not know
 
+In four ways a part may really be **warmer** than shown, the dangerous side:
+
+- **Narrow gaps with few cells across** (slots, fins, parts close together): too much air goes through. The results say by how much;
+  a finer grid helps.
+- **A hairline gap between curved or slanted faces**, 0.1 mm or less: heat passes as if they touched, and Fission 180 does **not**
+  notice it. Between flat faces it does, and does not judge the two parts. Draw parts together or clearly apart.
+- **Fast, whirling air between plates**: it takes up 5 to 9 % more heat than in reality.
+- **A grille without its Hole Size**: fine holes hold air back more than their open share says. The study asks for the size.
+
+And the rest:
+
 - It is the state after a long time. How fast something warms up is not in it.
 - Parts that touch pass heat perfectly. Real chips sit on solder, paste or a thin gap, which makes them a little hotter.
 - The board is one even plate: no single traces.

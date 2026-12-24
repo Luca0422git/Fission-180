@@ -15,7 +15,7 @@ import traceback
 import FreeCAD as App
 import Part
 
-from fission180 import cooling, cooling_core
+from fission180 import cooling, cooling_core, simulation_results
 from fission180 import simulation as sim
 from Fission180Tests.headless import cooling_designs as designs
 from Fission180Tests.headless.cooling_setup_check import bad, expect, near
