@@ -1,12 +1,13 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""The drawings on a board that are made of several strokes: text boxes, dimensions, texts cut out of a filled box.
+"""The drawings that are made of several strokes: text boxes, dimensions, tables, texts cut out of a filled box.
 
-    dimension(text) -> Drawn         `text`: KiCad's "(dimension ...)", as the reader keeps it in a Graphic's `extra`
+    kept(graphic) -> Drawn           a Graphic of the kind "other": what stands in its `extra` in KiCad's own words
+    dimension(text) -> Drawn         `text`: KiCad's "(dimension ...)"; so target(text), table(text)
     box_lines(...)                   how a text is broken to fit into a box
     text_box(...) -> Drawn
 
 A Drawn holds `lines` [(width, [(x, y)...])], `circles` [(width, x, y, radius)] and `texts` [(text, style, x, y, angle)], in
-nanometres, y down. Where things stand was measured on files that KiCad exported."""
+nanometres, y down; `dashed` [(width, [(x, y)...], "dash")] are lines that are not solid. Where things stand was measured on files that KiCad exported."""
 
 import math
 from dataclasses import dataclass, field
@@ -23,6 +24,7 @@ class Drawn:
     circles: list = field(default_factory=list)
     texts: list = field(default_factory=list)
     layer: str = ""
+    dashed: list = field(default_factory=list)
 
 
 def _whole(x, y):
@@ -272,6 +274,87 @@ def target(text):
         ((-half, 0), (half, 0)), ((0, -half), (0, half))]  # fmt: skip
     lines = [(width, [(x + a, y + b) for a, b in line]) for line in ends]
     return Drawn(lines=lines, circles=[(width, x, y, half if slant else size / 3)], layer=sexpr.value(node, "layer", ""))
+
+
+# ---------------------------------------------------------------------------------------------------- tables
+_LINE = 150_000  # of a table that does not say how wide
+
+
+def table(text):
+    """KiCad's "(table ...)" of a board or a sheet: its lines, and the text of each cell broken to fit in."""
+    node = sexpr.parse(text) if isinstance(text, str) else text
+    cells = sexpr.children(sexpr.child(node, "cells") or ["cells"], "table_cell")
+    across = int(sexpr.value(node, "column_count", "0"))
+    if across < 1 or not cells:
+        return None
+    out = Drawn(layer=str(sexpr.value(node, "layer", "")))
+    border, inside = sexpr.child(node, "border"), sexpr.child(node, "separators")
+    rows = -(-len(cells) // across)
+    places = [_cell_corners(cell) for cell in cells]
+    for number, (cell, corners) in enumerate(zip(cells, places, strict=True)):
+        row, column = divmod(number, across)
+        wide, high = [int(one) for one in (sexpr.child(cell, "span") or ["span", "1", "1"])[1:3]]
+        if not wide or not high:  # (covered by a neighbour that is larger)
+            continue
+        _top_left, top_right, bottom_right, bottom_left = corners
+        if column + wide < across and _on(inside, "cols"):
+            _table_line(out, inside, [top_right, bottom_right])
+        if row + high < rows:
+            if row + high == 1 and _on(border, "header"):
+                _table_line(out, border, [bottom_right, bottom_left])
+            elif _on(inside, "rows"):
+                _table_line(out, inside, [bottom_right, bottom_left])  # (dashes begin at the right, as in KiCad)
+        said = str(cell[1]) if len(cell) > 1 and not isinstance(cell[1], list) else ""
+        if said:
+            style, margins, at = style_of(cell), sexpr.child(cell, "margins"), sexpr.child(cell, "at")
+            angle = float(at[3]) if at is not None and len(at) > 3 else float(sexpr.value(cell, "angle", "0"))
+            margins = [sexpr.nm(one) for one in margins[1:5]] if margins is not None and len(margins) > 4 else None
+            said, x, y = text_box(said, style, corners, angle, margins)
+            out.texts.append((said, style, x, y, angle))
+    if _on(border, "external"):
+        ring = [places[0][0], places[across - 1][1], places[-1][2], places[-across][3]]
+        _table_line(out, border, ring + ring[:1])
+    return out
+
+
+def _on(node, name):
+    return node is not None and sexpr.value(node, name, "no") == "yes"
+
+
+def _table_line(out, owner, points):
+    stroke = sexpr.child(owner, "stroke") or ["stroke"]
+    width, kind = sexpr.nm(sexpr.value(stroke, "width", "0")) or _LINE, str(sexpr.value(stroke, "type", "solid"))
+    if width < 0:
+        return
+    if kind in ("solid", "default"):
+        out.lines.append((width, points))
+    else:
+        out.dashed.append((width, points, kind))
+
+
+def _cell_corners(cell):
+    """Upper left, upper right, lower right, lower left."""
+    points = [sexpr.point(one) for one in sexpr.children(sexpr.child(cell, "pts") or ["pts"], "xy")]
+    if len(points) == 4:
+        return points
+    x, y = sexpr.point(sexpr.child(cell, "start") or sexpr.child(cell, "at"))
+    size = sexpr.child(cell, "size")
+    ex, ey = (x + sexpr.nm(size[1]), y + sexpr.nm(size[2])) if size is not None else sexpr.point(sexpr.child(cell, "end"))
+    return [(x, y), (ex, y), (ex, ey), (x, ey)]
+
+
+def kept(one):
+    """What a Graphic of the kind "other" draws; None when it is of a kind that we do not know, or damaged.
+
+    A design comes from anywhere: one drawing that makes no sense is left out (and told by the caller), the rest opens."""
+    for text in one.extra:
+        reader = {"(dimension": dimension, "(target": target, "(table": table}.get(text.split(None, 1)[0] if text else "")
+        if reader is not None:
+            try:
+                return reader(text)
+            except (ValueError, IndexError, KeyError, TypeError, AttributeError):
+                return None
+    return None
 
 
 # --------------------------------------------------------------------------------------- texts cut out of a box

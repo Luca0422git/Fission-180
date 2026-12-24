@@ -352,12 +352,6 @@ def _turn_of(matrix):
 
 
 def upright(angle):
-    """The angle, turned round where the text would stand on its head."""
-    angle %= 360
-    return (angle + 180) % 360 if 90 < angle <= 270 else angle
-
-
-def upright(angle):
     """The angle, turned round where a text would stand on its head (see standing(): what it hangs on turns too)."""
     angle %= 360
     return (angle + 180) % 360 if 90 < angle <= 270 else angle
@@ -467,7 +461,9 @@ def of_zone(one, footprint=None):
 
 
 def of_graphic(one, copper, error=geom.ARC_ERROR, footprint=None, matrix=None, board=None, uid=None):
-    if one.hidden or one.kind in ("image", "other"):
+    if one.kind == "other" and not one.hidden:
+        return _of_kept(one, copper, error, footprint, matrix, board, uid)
+    if one.hidden or one.kind == "image":
         return []
     if one.layer == "Edge.Cuts":
         kind, shapes = "edge", [Shape(s.points, 0) for s in graphic_shapes(_hollow(one), matrix, error, thick=0)]
@@ -480,6 +476,25 @@ def of_graphic(one, copper, error=geom.ARC_ERROR, footprint=None, matrix=None, b
         Item(uid, one.net, kind, shape, footprint, one, layer)
         for layer in place.expand_layers(one.layer.split(","), copper) for shape in shapes
     ] + _bare(one, shapes, board)
+
+
+def _of_kept(one, copper, error, footprint, matrix, board, uid):
+    """A dimension, a table, an alignment mark on copper is metal like any other; on silkscreen it is printed. Other
+    layers have nothing to check."""
+    from . import drawings
+
+    layers = [layer for layer in place.expand_layers(one.layer.split(","), copper) if layer.endswith((".Cu", ".SilkS"))]
+    made = drawings.kept(one) if layers else None
+    if made is None:
+        return []
+    put = (lambda p: place.apply(matrix, *p)) if matrix is not None else tuple
+    shapes = [Shape([put(p) for p in points], width // 2) for width, points in made.lines]
+    shapes += [Shape([put(p) for p in points], width // 2) for width, points, _dash in made.dashed]
+    shapes += [Shape(_closed(geom.circle_points(*put((x, y)), r, error)), width // 2) for width, x, y, r in made.circles]
+    turned = _turn_of(matrix) if matrix is not None else 0
+    for text, style, x, y, angle in made.texts:
+        shapes += _strokes(shown_text(text, board, footprint, one.layer), style, *put((x, y)), angle + turned)
+    return [Item(uid or one.uid, "", "graphic", shape, footprint, one, layer) for layer in layers for shape in shapes]
 
 
 def _hollow(one):

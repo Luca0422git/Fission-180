@@ -777,6 +777,29 @@ class Drawing(Case):
             scene = sch_draw.symbol_scene(sch_ops.flat(one, parts.library()))
             self.assertIsNotNone(scene.bounds(), one.name)
 
+    def test_a_table_and_a_text_box_are_drawn(self):
+        """What KiCad has and we keep in its own words: on the sheet, and on the board."""
+        from fission180 import electronics_pcb_draw, electronics_sch_draw
+
+        cells = " ".join('(table_cell "%s" (at %d 10 0) (size 20 5) (span 1 1) (effects (font (size 1 1))))' % one
+                         for one in (("Layer", 10), ("Copper", 30)))
+        table = ('(table (column_count 2) (border (external yes) (header yes) (stroke (width 0) (type solid)))'
+                 ' (separators (rows yes) (cols yes) (stroke (width 0.1) (type dash))) (cells %s))' % cells)
+        kept = m.Graphic("other", [], 0, layer="F.SilkS", text="table", uid="t", extra=[table])
+        self.sheet.graphics.append(kept)
+        long = "a note that is much longer than its box is wide"
+        self.sheet.graphics.append(m.Graphic("textbox", [(0, 0), (20_000_000, 9_000_000)], 0, text=long, uid="n", style=m.TextStyle()))
+        shown = electronics_sch_draw.Sheet(self.page.design).items()
+        drawn = {one.key: one.prims for one in shown}
+        self.assertEqual([one[3] for one in drawn["t"] if one[0] == "text"], ["Layer", "Copper"])
+        self.assertEqual(sum(one[0] == "line" for one in drawn["t"]), 2)
+        note = next(one for one in drawn["n"] if one[0] == "text")
+        self.assertIn("\n", note[3])
+        self.page.design.board.graphics.append(kept)
+        shown = electronics_pcb_draw.Picture(self.page.design.board)._graphic(kept)
+        (there,) = shown
+        self.assertEqual((there.layer, sum(one[0] == "text" for one in there.prims)), ("F.SilkS", 2))
+
     def test_a_trial_leaves_the_design_alone(self):
         self.lamp()
         before = self.sheet.to_dict()

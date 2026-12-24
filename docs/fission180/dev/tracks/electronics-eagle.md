@@ -41,6 +41,11 @@ Against KiCad's import (ours follows EAGLE):
 The findings our own check has after pouring are the design's own, as far as they were looked at: silk over pads (most of them), tracks closer
 than the board's rules, tracks that close a solder jumper (Metro Mini) and four-wire resistors (sapog), reported as shorts.
 
+Two of them were opened in the window and looked at (2026-12-24): RedBoard (65 parts, 8 s) and FreeSoC2 (110 parts, 4 sheets, 4
+copper layers, 5 s). Findings that look like mistakes of ours and are not: FreeSoC2's three shorts are lone vias (N$9 to N$11) inside the shield
+pads of the USB sockets; RedBoard's six vias do lie in an area where its designer allows none (vRestrict); its header pads do run over the
+board's edge.
+
 Against EAGLE:
 
 - open-ephys' extension board: two pins lie on a net's line without being joined to it. We join them, as KiCad does; the
