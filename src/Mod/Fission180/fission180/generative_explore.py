@@ -8,7 +8,7 @@ import math
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import bodies, commands, generative_view, layout_items, log, theme, ui_icon, warn
+from . import bodies, commands, generative_view, layout_items, log, shape_study, theme, ui_icon, warn
 from . import generative as gen
 from . import generative_core as core
 from . import simulation_setup_core as score
@@ -47,6 +47,7 @@ class Say:
 
     def __init__(self, doc):
         self.units = design_units(doc)
+        self.text = shape_study.spoken(doc)  # a sentence with its lengths in the design's unit
 
     def mass(self, kg):
         if self.units["mass"] == "kg" and kg is not None and kg < 1.0:
@@ -68,7 +69,9 @@ def label_text(row, say):
     lines = [row["title"], say.mass(row["mass"])]
     if row.get("safety"):
         lines.append("SF %s" % core.fmt(row["safety"], 3))
-    if row["state"] != core.MEETS:
+    if row.get("stale"):
+        lines.append("out of date")
+    elif row["state"] != core.MEETS:
         lines.append(core.STATES[row["state"]].lower())
     return "\n".join(lines)
 
@@ -80,7 +83,7 @@ class GenerateDialog(FocusBack, QtWidgets.QDialog):
     def __init__(self, study):
         super().__init__(Gui.getMainWindow())
         self.study, self.design = study, study.Document.Name
-        self.run = gen.run_of(study)
+        self.run, self.say = gen.run_of(study), Say(study.Document)
         self.setObjectName("Fission180GenGenerate")
         self.setWindowTitle("Generate: %s" % study.Label)
         layout = QtWidgets.QVBoxLayout(self)
@@ -132,7 +135,7 @@ class GenerateDialog(FocusBack, QtWidgets.QDialog):
         try:
             fn()
         except core.GenerativeError as exc:
-            self.message.setText(str(exc))
+            self.message.setText(self.say.text(str(exc)))
         except Exception as exc:
             warn("generate: %s" % exc)
 
@@ -142,7 +145,7 @@ class GenerateDialog(FocusBack, QtWidgets.QDialog):
         self.checks.clear()
         rows = [] if self.run is not None else gen.precheck(self.study)
         for level, text in rows:
-            item = QtWidgets.QListWidgetItem(ui_icon("sim_precheck_error" if level == "error" else "sim_precheck_warn"), text)
+            item = QtWidgets.QListWidgetItem(ui_icon("sim_precheck_error" if level == "error" else "sim_precheck_warn"), self.say.text(text))
             self.checks.addItem(item)
         self.checks.setVisible(bool(rows))
         self.checks.setMaximumHeight(34 * min(len(rows), 5) + 8)
@@ -154,7 +157,7 @@ class GenerateDialog(FocusBack, QtWidgets.QDialog):
         self.table.setRowCount(len(wishes))
         self.bars, self.words = [], []
         for i, wish in enumerate(wishes):
-            goal = "the lightest" if wish["goal"]["goal"] == core.LIGHT else "the stiffest"
+            goal = "light" if wish["goal"]["goal"] == core.LIGHT else "the stiffest"
             self.table.setItem(i, 0, QtWidgets.QTableWidgetItem("%s, %s" % (core.way_text(wish["making"]), goal)))
             self.table.setItem(i, 1, QtWidgets.QTableWidgetItem(wish["material"]["name"]))
             bar = QtWidgets.QProgressBar()
@@ -196,8 +199,8 @@ class GenerateDialog(FocusBack, QtWidgets.QDialog):
             self.head.setText("%s: %d of %d outcomes are there." % (words, done, count))
             for (bar, cancel), task in zip(self.bars, run.tasks):
                 bar.setValue(int(1000 * (1.0 if task.state == gen.DONE else task.share)))
-                bar.setFormat(task.words)
-                bar.setToolTip(task.words)
+                bar.setFormat(self.say.text(task.words))
+                bar.setToolTip(self.say.text(task.words))
                 cancel.setEnabled(task.state in (gen.WAITING, gen.WORKING) and not task.stopped)
         for _bar, cancel in self.bars if run is None else ():
             cancel.setVisible(False)
@@ -381,7 +384,7 @@ class Chart(QtWidgets.QWidget):
             on = row["name"] in self.chosen
             radius = 8.0 if on else 6.0
             painter.setPen(QtGui.QPen(ink if on else color, 2.4))
-            painter.setBrush(color if row["state"] == core.MEETS else QtGui.QBrush(QtCore.Qt.NoBrush))
+            painter.setBrush(color if row["state"] == core.MEETS and not row["stale"] else QtGui.QBrush(QtCore.Qt.NoBrush))
             painter.drawEllipse(at, radius, radius)
             painter.setPen(ink)
             words = row["title"]
@@ -414,7 +417,7 @@ class Chart(QtWidgets.QWidget):
 def facts(row, say):
     """All there is to say about one outcome."""
     lines = [
-        "%s: %s" % (row["title"], core.STATES[row["state"]]),
+        "%s: %s" % (row["title"], "Out of date" if row["stale"] else core.STATES[row["state"]]),
         "%s, %s" % (core.way_text(row["making"]), row["material"]),
         "Mass %s" % say.mass(row["mass"]),
     ]
@@ -424,11 +427,11 @@ def facts(row, say):
     if len(row.get("cases") or []) > 1:
         lines += ["  %s: safety factor %s, movement %s" % (c["label"], core.fmt(c["safety"], 3), say.length(c["movement"])) for c in row["cases"]]
     if row.get("why"):
-        lines.append(row["why"])
-    lines.append(row["make"]["words"])
+        lines.append(say.text(row["why"]))
+    lines.append(say.text(row["make"]["words"]))
     if row["stale"]:
-        lines.append("Out of date: the study or a body was changed since. Generate again.")
-    lines += row.get("notes") or []
+        lines.append("The study or a body was changed since: these numbers are of what it was before. Generate again.")
+    lines += [say.text(n) for n in row.get("notes") or []]
     return "\n".join(lines)
 
 
@@ -595,13 +598,13 @@ class ExplorePanel(QtWidgets.QWidget):
             self.rows = core.filtered(core.ordered(every), [way] if way else None, [material] if material else None, self.meets.isChecked())
             best, why = core.reasons(self.rows, self.say.mass, self.say.length)
             self.best = best["name"] if best is not None else None
-            self.advice.setText(("Recommended: " if best is not None else "") + why)
+            self.advice.setText(("Recommended: " if best is not None else "") + self.say.text(why))
             there = {r["name"] for r in self.rows}
             self.chosen = [n for n in self.chosen if n in there] or ([self.best] if self.best else [self.rows[0]["name"]] if self.rows else [])
             self._fill_pictures()
             self._fill_table()
             legend = ['<span style="color: %s">●</span> %s' % (WAY_COLORS[w], core.WAY_TITLES[w]) for w in ways]
-            self.legend.setText("&nbsp;&nbsp;".join(legend + ["○ below the limits"]))
+            self.legend.setText("&nbsp;&nbsp;".join(legend + ["○ below the limits, or out of date"]))
         finally:
             self.busy = False
         self._show_chosen()

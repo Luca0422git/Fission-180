@@ -274,8 +274,8 @@ class ObjectivePanel(_Panel):
 
     def rows(self):
         light, stiff = self.now["light"], self.now["stiff"]
-        self.light = self.tick("Light", "The lightest part that is strong enough", light["on"])
-        self.safety = _spin(PREFIX + "Safety", 1.0, 100.0, light["safety"], 2, step=0.25,
+        self.light = self.tick("Light", "A light part that is strong enough", light["on"])
+        self.safety = _spin(PREFIX + "Safety", 1.0, core.MOST_SAFE, light["safety"], 2, step=0.25,
                             tip="How many times the load it must carry before it bends for good (its yield strength over the highest stress)")
         self.limit = self.tick("LimitMovement", "It may move at most", light["movement"] is not None)
         self.movement = self.length("Movement", 0.0001, 1e4, light["movement"] or 0.5, 0.1, "The largest movement of any point under the loads")
@@ -315,7 +315,7 @@ class ObjectivePanel(_Panel):
 
     def lacks(self, new):
         if not (new["light"]["on"] or new["stiff"]["on"]):
-            return "Tick at least one: the lightest part, the stiffest part, or both."
+            return "Tick at least one: a light part, the stiffest part, or both."
         return None
 
 
@@ -508,7 +508,7 @@ class SettingsPanel(_Panel):
         self.clearance = self.length("Clearance", 0.0, 1e4, now["clearance"], 1.0, "Also free round every avoided body")
         self.layout.addRow("Clearance", self.clearance)
         self.holes = self.tick("Holes", "Round holes of kept bodies stay open", now["holes"],
-                               "Nothing grows in front of a hole either, so a bolt or a pin still goes in")
+                               "Nothing grows in front of a hole or where a bolt's head sits, so the bolt or pin still goes in")
         self.layout.addRow(self.holes)
         self.limit = self.tick("Thin", "No wall thinner than", now["thinnest"] is not None)
         self.thinnest = self.length("Thinnest", 0.01, 1e4, now["thinnest"] or 3.0, 0.5)

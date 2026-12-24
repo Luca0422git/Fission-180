@@ -214,6 +214,11 @@ class Recommendation(unittest.TestCase):
         self.assertEqual(best["title"], "A")
         self.assertIn("B is lighter but harder to make", why)
         self.assertIsNone(core.reasons([outcome("B", 0.3, level=2)])[0])
+        best, why = core.reasons([outcome("A", 0.5), outcome("B", 0.3, met=False)])
+        self.assertEqual(best["title"], "A")  # (the search did not keep what was asked of B)
+        best, why = core.reasons([outcome("B", 0.3, met=False)])
+        self.assertIsNone(best)
+        self.assertIn("did not keep everything", why)
 
     def test_never_one_that_failed_or_is_out_of_date(self):
         for state in ("below", "unchecked", "failed", "cancelled"):
@@ -248,7 +253,8 @@ class Tries(unittest.TestCase):
         self.assertIsNone(new["shape"])
         self.assertAlmostEqual(new["mass"], 33.4 * (core.OVER * 2.0 / 0.6) ** (1 / core.STEEP))
         new = core.next_try(self.goal, self.tries((1, 40.0, 9.0)), 30.0)
-        self.assertEqual((new["shape"], new["mass"]), (1, 37.0))  # (lighter than the kept bodies nothing is searched)
+        self.assertIsNone(new["shape"])
+        self.assertAlmostEqual(new["mass"], 34.0)  # (never near what the kept bodies weigh alone)
 
     def test_never_heavier_than_the_space(self):
         for rows in (self.tries((1, 1.0, 0.1)), self.tries((1, 1.0, 1.2)), self.tries((1, 1.0, 0.5), (1, 1.04, 0.52))):
@@ -280,9 +286,40 @@ class Tries(unittest.TestCase):
         new = core.next_try(self.goal, rows, 18.9)
         self.assertIsNone(new["shape"])  # (2 is too far for this shape)
 
+    def test_a_part_that_holds_is_not_the_end(self):
+        """The two bosses (2026-12-23): 2.79 of 2 at 49.93 g and nothing else tried; another run had held at 40 g."""
+        rows = self.tries((1, 49.93, 2.79))
+        self.assertEqual(core.next_try(self.goal, rows, 18.9)["shape"], 1)  # (7 % stronger than where it should come)
+        rows += self.tries((1, 48.8, 2.62))
+        new = core.next_try(self.goal, rows, 18.9)
+        self.assertIsNone(new["shape"])  # (its ribs give nothing more: another search with less)
+        self.assertAlmostEqual(new["mass"], core.LOWER * 48.8)
+        rows += self.tries((2, 42.4, 2.2))  # (holds too)
+        self.assertAlmostEqual(core.next_try(self.goal, rows, 18.9)["mass"], core.LOWER * 42.4)
+        rows[-1].update(found=1.0, good=False)  # (does not, and would weigh more than the first one)
+        self.assertIsNotNone(core.next_try(self.goal, rows, 18.9))
+        self.assertLess(core.next_try(self.goal, rows, 18.9)["mass"], 0.98 * 49.93)
+
+    def test_a_heavier_and_weaker_body_is_no_trend(self):
+        """The two bosses with 6,000 cubes (2026-12-23): 1.84 at 35.31 g, 1.48 at 39.65 g; the next one was asked for 67.4 g."""
+        new = core.next_try(self.goal, self.tries((1, 35.31, 1.84), (1, 39.65, 1.48)), 18.9)
+        self.assertTrue(46.0 < new["mass"] < 50.0, new)
+
+    def test_lighter_and_it_holds_all_the_same_takes_longer_steps(self):
+        """2026-12-24: 2.81 at 79.2 g, 2.93 at 77.3, 2.91 at 74.3, 2.99 at 71.4: four of the six tries for 10 % of the weight."""
+        two = core.next_try(self.goal, self.tries((1, 79.21, 2.81), (1, 77.33, 2.93)), 18.9)["mass"] / 77.33
+        three = core.next_try(self.goal, self.tries((1, 79.21, 2.81), (1, 77.33, 2.93), (1, 70.0, 2.95)), 18.9)["mass"] / 70.0
+        self.assertTrue(three < two < 0.93, (two, three))
+
+    def test_much_too_strong_gets_thinner_first(self):
+        new = core.next_try(self.goal, self.tries((1, 40.0, 3.4)), 18.9)
+        self.assertEqual(new["shape"], 1)
+        self.assertAlmostEqual(new["mass"], 40.0 * (core.OVER * 2 / 3.4) ** (1 / core.STEEP))
+
     def test_near_enough_is_the_end(self):
-        self.assertIsNone(core.next_try(self.goal, self.tries((1, 1.0, 2.7))))
-        self.assertIsNone(core.next_try(self.goal, self.tries((1, 1.0, 2.1), (1, 0.95, 1.8))))  # (in the narrow band: a finer mesh said so too)
+        """All three searches made, and no line promises 2 % less."""
+        rows = self.tries((1, 1.0, 2.62), (2, 0.85, 0.9), (3, 0.9, 1.0))
+        self.assertIsNone(core.next_try(self.goal, rows, 0.3))
 
     def test_strong_and_weak_of_one_shape(self):
         rows = self.tries((1, 1.0, 1.5), (1, 1.1, 3.6))

@@ -39,7 +39,7 @@ import json
 import FreeCAD as App
 
 from . import drawing
-from . import log, seam_edges, warn
+from . import log, seam_edges, shape_print, warn
 
 V = App.Vector
 TOLERANCE = 0.05  # mm (unscaled) a line of the section may lie off a line of the copy
@@ -92,7 +92,8 @@ def _fingerprint(whole):
             lies += [c.x, c.y, c.z, m.A11, m.A22, m.A33, m.A12, m.A13, m.A23]
         except Exception:
             pass
-    return " ".join("%.7g" % (round(n, 4) + 0.0) for n in lies) + (
+    lies += shape_print.marks(whole)  # (a bolt circle turned by half a step weighs the same)
+    return " ".join("%.7g" % (round(n, 4) + 0.0) for n in lies if n != "?") + (
         " | %.4f %.4f %.4f %.4f %.4f %.4f %.4f"
     ) % (
         volume,

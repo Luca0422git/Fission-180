@@ -84,8 +84,8 @@ rows 5, 6, 8).
   button on the left controller). The ≡ menu has **Recent** where Home was (Home is a tab VR
   cannot show); Recent lists Home's recent designs, and one click opens one.
 - **What the first Quest version leaves out is not offered** (section 20, Luca's choice): drawings,
-  Simulation, Manufacture, DWG and video export, and the palette's VR item (VR is always on there).
-  One line on the ≡ menu says "Drawings, Simulation and Manufacture are on the PC". A design that has
+  Simulation, Generative Design, Manufacture, DWG and video export, and the palette's VR item (VR is always on there).
+  One line on the ≡ menu says "Drawings, Simulation, Generative Design and Manufacture are on the PC". A design that has
   a drawing, a study or a setup still opens and keeps them.
 - **Updates on the Quest** (section 20; changed 2026-12-21, 0.1.0-beta.4.5.3): the app looks for a
   newer release's `.apk` at start and on Check for Updates; **Update now** has the headset's browser
@@ -834,14 +834,14 @@ if it already is; on a PC it never runs and every hook keeps its PC default.
   with `home_core.resolve`): pinned first, then newest, at most 12, each design once, one not found
   greyed. It is read once each time the page opens. A click opens the design as Home's tile does
   (`home_ui.open_design`), and the menu goes back to its main page.
-- **Left out** (`LEFT_OUT_*`, `keep_items`): the Simulation and Manufacture workspaces; the
-  `drawing`, `sim_setup`, `sim_results` and `cam_milling` toolbar tabs; New Drawing and New Drawing
+- **Left out** (`LEFT_OUT_*`, `keep_items`): the Simulation, Manufacture and Generative Design workspaces; the
+  `drawing`, `sim_setup`, `sim_results`, `cam_milling` and `gen_design` toolbar tabs; New Drawing and New Drawing
   From Animation (File page), Publish Video (its PUBLISH group goes), the palette's VR item, Export
   DWG; Create Drawing in the browser's right-click menus and the browser's Drawings folder
   (`browser_core.DRAWINGS`); DWG in the Export dialog's Type list. The document rows list only tabs
   whose window is a design's 3D view (no Home tab, no drawing sheet: VR shows only designs). The
-  ≡ menu's main page (under the workspaces) and the File page end with "Drawings, Simulation and
-  Manufacture are on the PC". Nothing is deleted: a design with drawings, studies or setups opens
+  ≡ menu's main page (under the workspaces) and the File page end with "Drawings, Simulation,
+  Generative Design and Manufacture are on the PC". Nothing is deleted: a design with drawings, studies or setups opens
   and keeps them; Command Search still finds the left-out commands (open point below).
 - **Updates** (`update_ui` wrapped: `_start_if_due`, `start_check`, `install_now`; the same on a phone):
   the check looks for a newer release's APK instead of the PC's files (`fission180/android_update.py`,

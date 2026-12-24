@@ -182,6 +182,8 @@ class Options:
     edges: Any = None  # (x, y, z) arrays of grid planes in mm: used as they are, instead of `cells`
     gap_cells: int = SURE_GAP  # this many cells across an air gap between two solids, if `cells` allows
     growth: float = 1.3  # how much larger a cell may be than the one before it
+    wall: float = 1.0  # mm: the first cell on the outside of a body standing in open air
+    spots: bool = True  # small cells where a chip sits on a badly conducting board (see _hot_plates)
     turbulence: str = "auto"  # "auto" | "laminar" | "lvel" (always)
     radiation: bool = True  # to the surroundings and between parts, by Solid.emissivity
     check: bool = True  # solve a coarser grid too: gives the start and the error estimate
@@ -201,31 +203,36 @@ class SolidResult:
     power: float  # W made in it
     to_air: float  # W given to the air
     radiated: float  # W sent to the surroundings
-    unsure: Optional[float] = None  # K: how far `highest` may be off because of the grid
+    unsure: Optional[float] = None  # K: how far `highest` may be off because of the grid; None: not known
     cells: int = 0
     # Its hottest place over the last stretch of rounds, when the air never comes to rest (see `steadiness`):
     peak: float = math.nan  # degrees C: the highest it got; equal to `highest` when nothing swings
     valley: float = math.nan  # degrees C: the lowest it got
     swing: float = 0.0  # K: peak - valley, the full width
     drift: float = 0.0  # K: the average over the stretch's second half minus that over its first
-    steady: str = "settled"  # "settled", "swings" (a little: judge the peak) or "moving" (judge nothing)
+    steady: str = "settled"  # "settled", "swings" (judge the peak) or "moving" (judge nothing)
+    vague: bool = False  # `unsure` is more than a quarter of its rise: do not judge it, use a finer grid
 
 
 STEADY = ("settled", "swings", "moving")  # from good to bad
 STILL = 0.5  # K: smaller moves mean nothing to a person ...
 STILL_PART = 0.01  # ... nor do moves smaller than this part of the rise above the room
-SWING_PART = 0.05  # of the rise: up to here an average and a highest value still tell something
+SWING_PART = 0.05  # of the rise: wider swings count only when their highest value comes back
+VAGUE_PART = 0.25  # of the rise: a part whose doubt is larger is not judged ...
+VAGUE = 1.0  # K: ... unless the doubt is smaller than this
 
 
-def steadiness(rise, swing, drift):
+def steadiness(rise, swing, drift, peaks=math.nan):
     """The one rule for one part. rise: its hottest place above the room, on average; swing: highest minus lowest
-    over the last stretch; drift: how far the averages of the stretch's two halves are apart (all K)."""
+    over the last stretch; drift: how far the averages of the stretch's two halves are apart; peaks: how far the highest
+    values of the two halves are apart (all K). A wide swing is believed when both its average and its highest value
+    were the same in both halves."""
     least = max(STILL, STILL_PART * abs(rise))
     if not abs(drift) < least:  # also when it is nan
         return "moving"
     if swing <= least:
         return "settled"
-    return "swings" if swing <= SWING_PART * abs(rise) else "moving"
+    return "swings" if swing <= SWING_PART * abs(rise) or abs(peaks) < least else "moving"
 
 
 @dataclass
@@ -281,6 +288,7 @@ class Result:
     seconds: float = 0.0
     coarse: Any = None  # the Result on the coarser grid, without its own `coarse`
     steady: str = "moving"  # the worst `steady` of its solids
+    wall_cells: float = 0.0  # part of the rise that is missing because the first cells at the walls are thick
 
     def named(self, items, name):
         for item in items:
@@ -618,31 +626,82 @@ class Grid:
         return out
 
 
+PLATE_CELLS = 3  # through a badly conducting plate that carries a heat source ...
+SOURCE_CELLS = 6  # along the plate across the heat source, and the same size next to it
+PLATE_RESISTS = 1e-3, 1.0  # m2 K/W: ... of this resistance (thickness / conductivity); a circuit board has 5e-3, metal
+# far less, and through an insulator hardly any heat goes at all
+WALL = 0.45  # of its thickness: so near may another plane come to a wall's face
+TOUCH = 0.1  # mm: parts closer than this touch
+
+
 def _solid_planes(solid):
-    """[per axis: [(position mm, area mm2), ...]]: where flat faces of a body lie along x, y or z."""
+    """[per axis: [(position mm, area mm2, least distance mm, way), ...]]: where flat faces of a body lie along x, y or
+    z. way: +1 the face looks up, -1 down, 0 it is too small to matter.
+    The two faces of a wall, a fin or a sheet (material between them) must stay apart however thin it is, or it would
+    vanish from the grid: they are given a bit less than half its thickness as the least distance to other planes."""
     out = [[], [], []]
     for lo, hi in solid.boxes or ():
         lo, hi = np.minimum(lo, hi), np.maximum(lo, hi)
         size = hi - lo
         for n in range(3):
             area = float(size[(n + 1) % 3] * size[(n + 2) % 3])
-            out[n] += [(float(lo[n]), area), (float(hi[n]), area)]
-    if solid.mesh is not None:
+            own = WALL * float(size[n])
+            out[n] += [(float(lo[n]), area, own, -1), (float(hi[n]), area, own, 1)]
+    if solid.mesh is not None and len(solid.mesh[1]):
         pts, tris = np.asarray(solid.mesh[0], float), np.asarray(solid.mesh[1], int)
         a, b, c = pts[tris[:, 0]], pts[tris[:, 1]], pts[tris[:, 2]]
         cross = np.cross(b - a, c - a)
+        if np.einsum("ij,ij->", a - pts.mean(axis=0), cross) < 0:  # the triangles look inwards
+            cross = -cross
         twice = np.linalg.norm(cross, axis=1)
         mid = (a + b + c) / 3.0
         for n in range(3):
-            flat = np.abs(cross[:, n]) > 0.99999 * np.maximum(twice, 1e-30)
-            if flat.any():
-                size = max(float(np.ptp(pts[:, n])), 1e-9)
-                key = np.round(mid[flat, n] / (1e-5 * size)).astype(np.int64)
-                _u, inv = np.unique(key, return_inverse=True)
-                area = np.bincount(inv, 0.5 * twice[flat])
-                pos = np.bincount(inv, 0.5 * twice[flat] * mid[flat, n]) / np.maximum(area, 1e-30)
-                out[n] += list(zip(pos.tolist(), area.tolist()))
-            out[n] += [(float(pts[:, n].min()), 0.0), (float(pts[:, n].max()), 0.0)]
+            size = max(float(np.ptp(pts[:, n])), 1e-9)
+            found = []  # (position, area, looks up?)
+            for up in (False, True):
+                flat = (cross[:, n] if up else -cross[:, n]) > 0.99999 * np.maximum(twice, 1e-30)
+                if flat.any():
+                    key = np.round(mid[flat, n] / (1e-5 * size)).astype(np.int64)
+                    _u, inv = np.unique(key, return_inverse=True)
+                    area = np.bincount(inv, 0.5 * twice[flat])
+                    pos = np.bincount(inv, 0.5 * twice[flat] * mid[flat, n]) / np.maximum(area, 1e-30)
+                    found += [(float(p), float(w), up) for p, w in zip(pos, area)]
+            found += [(float(pts[:, n].min()), 0.0, False), (float(pts[:, n].max()), 0.0, True)]
+            least = 0.01 * max(w for _p, w, _up in found)  # small steps and letters are not walls
+            big = [(p, up) for p, w, up in found if w >= least or w == 0.0]
+            low, high = np.array([p for p, up in big if not up]), np.array([p for p, up in big if up])
+            for p, w, up in found:
+                own, way = math.inf, 0
+                if w >= least or w == 0.0:  # the material lies below a face that looks up, above one that looks down
+                    other = low[low < p - 1e-9 * size] if up else high[high > p + 1e-9 * size]
+                    way = 1 if up else -1
+                    if len(other):
+                        own = WALL * float(np.abs(other - p).min())
+                out[n].append((p, w, own, way))
+    return out
+
+
+def _keep_gaps(found):
+    """[per axis: [(position, area, least distance), ...]] of all bodies, from _solid_planes of each: the two sides of
+    a thin gap of air (a board just above the floor) stay apart like the two faces of a wall. Bodies closer than
+    TOUCH count as touching."""
+    ends = [[(min(p[0] for p in f), max(p[0] for p in f)) if f else (0.0, 0.0) for f in planes] for planes in found]
+    out = [[], [], []]
+    for n in range(3):
+        rest = [m for m in range(3) if m != n]
+        sides = [[np.array([p[0] for p in planes[n] if p[3] == way]) for way in (-1, 1)] for planes in found]
+        for a, planes in enumerate(found):
+            near = [b for b in range(len(found)) if all(ends[a][m][0] < ends[b][m][1] and ends[b][m][0] < ends[a][m][1] for m in rest)]
+            low = np.sort(np.concatenate([sides[b][0] for b in near] or [np.zeros(0)]))
+            high = np.sort(np.concatenate([sides[b][1] for b in near] or [np.zeros(0)]))
+            for p, w, own, way in planes[n]:
+                if way > 0:
+                    k = np.searchsorted(low, p + TOUCH)
+                    own = min(own, WALL * (low[k] - p)) if k < len(low) else own
+                elif way < 0:
+                    k = np.searchsorted(high, p - TOUCH, side="right")
+                    own = min(own, WALL * (p - high[k - 1])) if k else own
+                out[n].append((p, w, own))
     return out
 
 
@@ -670,7 +729,7 @@ def _spread(planes, sizes, limits, largest, growth):
     edges = [planes[:1]]
     slope = growth - 1.0
     at = np.minimum(sizes, largest)
-    # a narrow interval makes its neighbours start narrow
+    # a narrow interval makes its neighbours start narrow; the thin layer of rising air beside a case's wall needs it
     wide = np.diff(planes)
     room = np.minimum(np.minimum(limits, wide), largest)
     at[:-1] = np.minimum(at[:-1], room * 1.5)
@@ -687,6 +746,41 @@ def _spread(planes, sizes, limits, largest, growth):
     return np.concatenate(edges)
 
 
+def _extent(solid):
+    """(low corner, high corner) of a body in mm, or None."""
+    pts = [np.asarray(b, float) for b in solid.boxes or ()]
+    if solid.mesh is not None and len(solid.mesh[0]):
+        pts.append(np.asarray(solid.mesh[0], float))
+    return (np.vstack(pts).min(axis=0), np.vstack(pts).max(axis=0)) if pts else None
+
+
+def _hot_plates(case):
+    """[per axis: [(from, to, cell), ...]]: where plates that conduct heat badly (circuit boards) touch a body that
+    makes heat: the plate's thickness, and along the plate the ends of that body, with the cell size wanted there. The
+    heat of a chip spreads inside the board on its way through and out from under its edges; with one cell from face
+    to face it seems to spread only behind half the board, and the chip comes out too hot."""
+    out = [[], [], []]
+    ends = [_extent(solid) for solid in case.solids]
+    makers = [e for e, solid in zip(ends, case.solids) if e is not None and solid.power]
+    for e, solid in zip(ends, case.solids):
+        if e is None or solid.held is not None:
+            continue
+        size = e[1] - e[0]
+        n = int(np.argmin(size))
+        k = float(np.broadcast_to(np.asarray(solid.conductivity, float), 3)[n])
+        if size[n] > 0.25 * np.delete(size, n).min() or not PLATE_RESISTS[0] <= size[n] * 1e-3 / max(k, 1e-9) <= PLATE_RESISTS[1]:
+            continue
+        near = TOUCH + 1e-6 * float(size.max())
+        on = [m for m in makers if m is not e and np.all(m[0] <= e[1] + near) and np.all(m[1] >= e[0] - near)]
+        if on:
+            out[n].append((float(e[0][n]), float(e[1][n]), float(size[n]) / PLATE_CELLS))
+        for m in on:
+            for a in range(3):
+                if a != n:
+                    out[a].append((float(m[0][a]), float(m[1][a]), float(m[1][a] - m[0][a]) / SOURCE_CELLS))
+    return out
+
+
 def make_grid(case, options):
     """The grid for a case: planes on every flat face, fine near them and in narrow gaps."""
     lo, hi = np.asarray(case.lo, float), np.asarray(case.hi, float)
@@ -697,14 +791,7 @@ def make_grid(case, options):
     if options.cells < 64:
         raise BadCase("At least 64 cells are needed.")
     base = float(np.prod(hi - lo) / options.cells) ** (1 / 3)
-    hard = [[], [], []]
-    for solid in case.solids:
-        for n, found in enumerate(_solid_planes(solid)):
-            if found:
-                # the two ends of a body stay apart however thin it is: a chip must not vanish
-                ends = min(p for p, _a in found), max(p for p, _a in found)
-                own = 0.45 * (ends[1] - ends[0])
-                hard[n] += [(p, a, own if p in ends else math.inf) for p, a in found]
+    hard = _keep_gaps([_solid_planes(solid) for solid in case.solids])
     soft = [[], [], []]
     for o in list(case.fans) + list(case.vents):
         axis = _opening_axis(o)
@@ -717,7 +804,7 @@ def make_grid(case, options):
             soft[n] += [(float(r.lo[n]), 0.0, math.inf), (float(r.hi[n]), 0.0, math.inf)]
     size = hi - lo
     planes = [_merge(hard[n] + soft[n], lo[n], hi[n], max(0.12 * base, 2e-4 * size[n])) for n in range(3)]
-    rough = rasterize(case, Grid(*planes), openings=False)[0]
+    rough = rasterize(case, Grid(*planes), openings=False, thin=False)[0]
     air = rough < 0
     notes = []
     limits, sizes_at = [], []
@@ -736,6 +823,12 @@ def make_grid(case, options):
         limits.append(gap)
         sizes_at.append(face)
 
+    # a fan in the edge of the space blows through it like a duct: no still air around the outermost walls
+    duct = any(
+        min(o.lo[a], o.hi[a]) <= lo[a] + 1e-3 * size[a] or max(o.lo[a], o.hi[a]) >= hi[a] - 1e-3 * size[a]
+        for o in case.fans for a in [_opening_axis(o)]
+    )
+    plates = _hot_plates(case) if options.spots else [[], [], []]
     hot = [[], [], []]
     for solid in case.solids:
         if solid.power:
@@ -760,6 +853,9 @@ def make_grid(case, options):
             for a, b in hot[n]:  # whatever makes heat: three cells or more
                 inside = (mid > a) & (mid < b)
                 limit[inside] = np.minimum(limit[inside], max((b - a) / 3, 0.2 * largest))
+            for a, b, cell in plates[n]:
+                inside = (mid > a) & (mid < b)
+                limit[inside] = np.minimum(limit[inside], cell)
             for o in list(case.fans) + list(case.vents):
                 if n != _opening_axis(o):
                     a, b = sorted((o.lo[n], o.hi[n]))
@@ -771,6 +867,16 @@ def make_grid(case, options):
                 inside = (mid > r.lo[n]) & (mid < r.hi[n])
                 limit[inside] = np.minimum(limit[inside], r.size)
             sizes = np.where(sizes_at[n], 0.4 * largest, np.inf)
+            # The outermost walls: still air rises along them in a layer of some 5 mm, whatever the size of the space,
+            # and cells thicker than a fifth of it take up too much heat (air_benchmarks.cube_warm: 20 % at 0.4).
+            faces = np.flatnonzero(sizes_at[n][1:-1]) + 1
+            if len(faces) and not duct:
+                for end, at in ((0, faces[0]), (1, faces[-1])):
+                    if case.side(SIDES[2 * n + end]).kind == "open" and not sizes_at[n][-end]:
+                        sizes[at] = min(sizes[at], options.wall)
+            for a, b, cell in plates[n]:
+                ends = np.minimum(np.abs(planes[n] - a), np.abs(planes[n] - b)) < 1e-6 * size[n] + TOUCH
+                sizes[ends] = np.minimum(sizes[ends], cell)
             out.append(_spread(planes[n], sizes, limit, largest, growth))
         return out
 
@@ -823,9 +929,10 @@ def coarser(grid, factor=2):
     return Grid(*out)
 
 
-def _inside_mesh(points, triangles, centers, axis):
-    """(inside (nx, ny, nz) bool, rays that crossed the surface an odd number of times). Rays along
-    `axis` through the cell centres count the triangles they cross."""
+def _inside_mesh(points, triangles, centers, axis, edges=None):
+    """(inside (nx, ny, nz) bool, rays that crossed the surface an odd number of times, thin). Rays along
+    `axis` through the cell centres count the triangles they cross. thin (only with the grid's `edges`): cells
+    where the body lies between two neighbouring centres and reaches neither, so that air would pass through it."""
     order = [(axis + 1) % 3, (axis + 2) % 3, axis]
     p = np.asarray(points, float)[:, order]
     u, v, w = (centers[n] for n in order)
@@ -842,6 +949,7 @@ def _inside_mesh(points, triangles, centers, axis):
     many = (i1 - i0) * (j1 - j0)
     use = np.flatnonzero(many > 0)
     crossings = np.zeros((nu, nv, nw + 1), np.int32)
+    places = np.zeros((nu, nv, nw + 1)) if edges is not None else None
     start = 0
     total = np.cumsum(many[use])
     while start < len(use):
@@ -864,12 +972,28 @@ def _inside_mesh(points, triangles, centers, axis):
             wc = ((b[:, 0] - a[:, 0]) * (y - a[:, 1]) - (b[:, 1] - a[:, 1]) * (x - a[:, 0])) / area
             hit = ok & (wb >= 0) & (wc >= 0) & (wb + wc <= 1)
         z = a[hit, 2] + wb[hit] * (b[hit, 2] - a[hit, 2]) + wc[hit] * (c[hit, 2] - a[hit, 2])
-        np.add.at(crossings, (i[hit], j[hit], np.searchsorted(w, z)), 1)
+        at = (i[hit], j[hit], np.searchsorted(w, z))
+        np.add.at(crossings, at, 1)
+        if places is not None:
+            np.add.at(places, at, z)
     odd = crossings.sum(axis=2) % 2 == 1
     inside = np.cumsum(crossings, axis=2)[:, :, :nw] % 2 == 1
     inside[odd] = False
     back = np.argsort(order)
-    return inside.transpose(back), int(odd.sum())
+    thin = None
+    if places is not None:
+        thin = np.zeros_like(inside)
+        none = np.zeros((nu, nv, 1), bool)
+        before, after = np.concatenate([none, inside], axis=2), np.concatenate([inside, none], axis=2)
+        i, j, k = np.nonzero((crossings >= 2) & ~before & ~after & ~odd[:, :, None])
+        middle = places[i, j, k] / crossings[i, j, k]
+        cell = np.searchsorted(edges[axis], middle, side="right") - 1
+        cell = np.clip(cell, np.maximum(k - 1, 0), np.minimum(k, nw - 1))
+        # what lies outside the space is no wall in it
+        here = (middle >= edges[axis][0]) & (middle <= edges[axis][-1])
+        thin[i[here], j[here], cell[here]] = True
+        thin = thin.transpose(back)
+    return inside.transpose(back), int(odd.sum()), thin
 
 
 @dataclass
@@ -885,25 +1009,149 @@ class Opening:
     fan: bool
 
 
-def rasterize(case, grid, openings=True):
-    """(which body each cell belongs to (-1 air), the Openings, notes)."""
+def _span(edges, centers, lo, hi):
+    """(the cells along one direction that a box fills, thinner than the cells?): those whose centre lies in it, or
+    the one it lies in when it reaches no centre."""
+    m = (centers > lo) & (centers < hi)
+    middle = 0.5 * (lo + hi)
+    if m.any() or not edges[0] <= middle <= edges[-1]:
+        return m, False
+    m[min(max(int(np.searchsorted(edges, middle, side="right")) - 1, 0), len(m) - 1)] = True
+    return m, True
+
+
+def _hollows(solid):
+    """The closed hollows inside a mesh body, each as its own mesh: the pieces of its surface that look inwards."""
+    if solid.mesh is None or not len(solid.mesh[1]):
+        return []
+    from scipy import sparse
+    from scipy.sparse.csgraph import connected_components
+
+    pts, tris = np.asarray(solid.mesh[0], float), np.asarray(solid.mesh[1], int)
+    size = max(float(np.ptp(pts, axis=0).max()), 1e-9)
+    _u, same = np.unique(np.round(pts / (1e-6 * size)).astype(np.int64), axis=0, return_inverse=True)
+    t = same.reshape(-1)[tris]
+    n = int(t.max()) + 1
+    links = sparse.coo_matrix((np.ones(2 * len(t)), (np.r_[t[:, 0], t[:, 1]], np.r_[t[:, 1], t[:, 2]])), shape=(n, n))
+    piece = connected_components(links, directed=False)[1][t[:, 0]]
+    a, b, c = (pts[tris[:, m]] - pts.mean(axis=0) for m in range(3))
+    volume = np.bincount(piece, np.einsum("ij,ij->i", a, np.cross(b, c)) / 6.0)
+    way = np.sign(volume.sum())
+    return [(pts, tris[piece == m]) for m in np.flatnonzero(volume * way < -1e-6 * abs(volume.sum()))]
+
+
+def _box_hollow(solid, grid):
+    """The cells whose centre lies in a closed hollow between the boxes of a body, and those beyond all its boxes."""
+    from scipy import ndimage
+
+    boxes = np.sort(np.array(solid.boxes, float), axis=1)
+    planes = [np.unique(boxes[:, :, n]) for n in range(3)]
+    planes = [np.concatenate([[e[0] - 1], e, [e[-1] + 1]]) for e in planes]  # air all around
+    middle = [0.5 * (e[1:] + e[:-1]) for e in planes]
+    full = np.zeros([len(m) for m in middle], bool)
+    for lo, hi in boxes:
+        full[np.ix_(*((m > lo[n]) & (m < hi[n]) for n, m in enumerate(middle)))] = True
+    places = ndimage.label(~full)[0]
+    closed = (places > 0) & (places != places[0, 0, 0])
+    at, beyond = [], np.zeros(grid.shape, bool)
+    for n, c in enumerate(grid.centers()):
+        at.append(np.clip(np.searchsorted(planes[n], c) - 1, 0, len(middle[n]) - 1))
+        shape = [1, 1, 1]
+        shape[n] = -1
+        beyond |= ((c < planes[n][1]) | (c > planes[n][-2])).reshape(shape)
+    return closed[np.ix_(*at)], beyond
+
+
+def _lost_walls(case, grid, label):
+    """The names of the bodies whose closed hollow is not closed on the grid (before fans and vents are cut)."""
+    from scipy import ndimage
+
+    lost = []
+    cs = grid.centers()
+    places = None
+    for solid in case.solids:
+        checks = [(_inside_mesh(*mesh, cs, 2)[0], None) for mesh in _hollows(solid)]
+        if len(solid.boxes or ()) > 1:
+            checks.append(_box_hollow(solid, grid))
+        for inside, beyond in checks:
+            inside = inside & (label < 0)
+            if not inside.any():
+                continue
+            if places is None:
+                places = ndimage.label(label < 0)[0]
+            beyond = _outside(grid, solid) if beyond is None else beyond
+            if np.any(np.isin(places, np.unique(places[inside])) & beyond):
+                lost.append(solid.name)
+                break
+    return lost
+
+
+def _outside(grid, solid):
+    """The cells beyond the box around a mesh body."""
+    p = np.asarray(solid.mesh[0], float)[np.unique(np.asarray(solid.mesh[1], int))]
+    out = np.zeros(grid.shape, bool)
+    for n, c in enumerate(grid.centers()):
+        shape = [1, 1, 1]
+        shape[n] = -1
+        out |= ((c < p[:, n].min()) | (c > p[:, n].max())).reshape(shape)
+    return out
+
+
+def _join(label, n):
+    """A slanted sheet's cells may meet only at their edges, and no heat would run along it: one more cell per step
+    joins them. Takes only air."""
+    for _again in range(2):
+        mine = label == n
+        add = np.zeros(label.shape, bool)
+        for a in range(3):
+            b = (a + 1) % 3
+            m, out = np.moveaxis(mine, (a, b), (0, 1)), np.moveaxis(add, (a, b), (0, 1))
+            low, up = m[:-1, :-1], m[1:, 1:]
+            right, left = m[1:, :-1], m[:-1, 1:]
+            out[1:, :-1] |= low & up & ~right & ~left
+            out[:-1, :-1] |= right & left & ~low & ~up
+        add &= label < 0
+        if not add.any():
+            break
+        label[add] = n
+
+
+def rasterize(case, grid, openings=True, thin=True):
+    """(which body each cell belongs to (-1 air), the Openings, notes).
+
+    A cell belongs to the body its centre lies in. Walls between two neighbouring centres that reach neither (a
+    slanted sheet, or a rough grid) become one cell thick (thin), so that no air passes through them; make_grid puts
+    planes on the flat ones, so that those keep their thickness. BadCase when a closed hollow is not closed here."""
     label = np.full(grid.shape, -1, np.int32)
     cs = grid.centers()
-    notes = []
+    edges = grid.edges if thin else None
+    notes, patches = [], []
     for n, solid in enumerate(case.solids):
-        filled = np.zeros(grid.shape, bool)
+        filled, patch = np.zeros(grid.shape, bool), np.zeros(grid.shape, bool)
         for lo, hi in solid.boxes or ():
             lo, hi = np.minimum(lo, hi), np.maximum(lo, hi)
-            m = [(c > lo[a]) & (c < hi[a]) for a, c in enumerate(cs)]
-            filled[np.ix_(*m)] = True
+            m, flat = zip(*(_span(grid.edges[a], cs[a], lo[a], hi[a]) for a in range(3)))
+            if thin or not any(flat):
+                (patch if any(flat) else filled)[np.ix_(*m)] = True
         if solid.mesh is not None and len(solid.mesh[1]):
-            inside, odd = _inside_mesh(*solid.mesh, cs, 2)
+            inside, odd, between = _inside_mesh(*solid.mesh, cs, 2, edges)
+            more = [_inside_mesh(*solid.mesh, cs, a, edges) for a in (0, 1)] if odd or thin else []
             if odd:  # the mesh has a hole or a double face: two of three directions decide
-                more = [_inside_mesh(*solid.mesh, cs, a) for a in (0, 1)]
                 inside = (inside.astype(int) + more[0][0] + more[1][0]) >= 2
                 if openings and max(odd, more[0][1], more[1][1]) > 2:
                     notes.append(f"The surface of {solid.name} is not closed; its shape may be off by some cells.")
             filled |= inside
+            if thin:
+                patch |= between | more[0][2] | more[1][2]
+        patch &= ~filled
+        if not filled.any() and patch.any():
+            filled, patch = patch, filled
+            if openings:
+                notes.append(f"{solid.name} is thinner than the cells; it was made one cell thick.")
+        elif patch.any():
+            patches.append((n, patch))
+            if openings and patch.sum() > 0.05 * filled.sum():
+                notes.append(f"Parts of {solid.name} are thinner than the cells; there they were made one cell thick.")
         if not filled.any():
             pts = [np.mean(b, axis=0) for b in (solid.boxes or ())]
             if solid.mesh is not None and len(solid.mesh[0]):
@@ -917,6 +1165,18 @@ def rasterize(case, grid, openings=True):
             elif openings:
                 notes.append(f"{solid.name} lies outside the space and was left out.")
         label[filled] = n
+    for n, patch in patches:  # last, and only where there is air: they close walls, they take no other part's place
+        label[patch & (label < 0)] = n
+    if thin:
+        for n, solid in enumerate(case.solids):
+            if solid.mesh is not None:
+                _join(label, n)
+    if openings:
+        lost = _lost_walls(case, grid, label)
+        if lost:
+            raise BadCase(
+                f"The walls of {lost[0]} are lost on this grid: air would pass where the drawing is closed. Use more cells."
+            )
     found = []
     if openings:
         for o in case.fans:
@@ -927,6 +1187,24 @@ def rasterize(case, grid, openings=True):
             if solid.power and not (label == n).any():
                 raise BadCase(f"{solid.name} makes heat but no cell of the space belongs to it.")
     return label, [o for o in found if o is not None], notes
+
+
+def thickened(case, grid, label):
+    """Per body the part of its cells' volume that is really drawn, 1.0 where nothing is far off. Below 1 for a sheet
+    that lies slanted between the cells and was made one cell thick: it must not carry more heat than the real one."""
+    volume = grid.volumes()
+    out = []
+    for n, solid in enumerate(case.solids):
+        share = 1.0
+        if solid.mesh is not None and len(solid.mesh[1]) and not solid.boxes:
+            p, t = np.asarray(solid.mesh[0], float), np.asarray(solid.mesh[1], int)
+            p = p - p.mean(axis=0)
+            drawn = abs(np.einsum("ij,ij->", p[t[:, 0]], np.cross(p[t[:, 1]], p[t[:, 2]]))) / 6.0
+            cells = float(volume[label == n].sum())
+            if 0 < drawn < 0.9 * cells:
+                share = drawn / cells
+        out.append(share)
+    return out
 
 
 def _place(o, fan, grid, label, case, notes):

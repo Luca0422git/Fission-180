@@ -14,7 +14,10 @@ for parts it was not made on (7 of 30 before, none after). Prints "edits kept BA
 case that lost something and "edits kept done <n> lost <k>" at the end.
 """
 
+import itertools
+import math
 import os
+import tempfile
 import traceback
 
 import FreeCAD as App
@@ -880,26 +883,194 @@ def check_sets_gone_and_back():
     return "; ".join(bad)
 
 
-def check_variable_set_says():
-    """A Variable set that lost one of its edges says so in words (its radii run from the first edge on:
-    no guess), and is as it was when the edge is there again."""
-    from fission180 import picks, timeline_ops
+TOPS = {
+    "front": line(X, y=0, z=12), "right": line(Y, x=80, z=12),
+    "back": line(X, y=50, z=12), "left": line(Y, x=0, z=12),
+}  # fmt: skip
+PLATE = [("front", (0, 0), (80, 0)), ("right", (80, 0), (80, 50)),
+         ("back", (80, 50), (0, 50)), ("left", (0, 50), (0, 0))]  # fmt: skip
+OUTSIDE = {"front": V(40, -10, 0), "right": V(90, 25, 0), "back": V(40, 60, 0), "left": V(-10, 25, 0)}
+
+
+def _side_broken(sketch_of, side):
+    """That side of the plate drawn as two lines that meet 10 mm further out: its edge is gone."""
+    for i in reversed(range(len(sketch_of.Constraints))):
+        sketch_of.delConstraint(i)
+    geos, ends = list(sketch_of.Geometry), dict((n, (V(*a, 0), V(*b, 0))) for n, a, b in PLATE)[side]
+    out = []
+    for geo in geos:
+        at_ends = [any((p - e).Length < 1e-6 for e in ends) for p in (geo.StartPoint, geo.EndPoint)]
+        if all(at_ends):
+            out += [Part.LineSegment(geo.StartPoint, OUTSIDE[side])]
+            out += [Part.LineSegment(OUTSIDE[side], geo.EndPoint)]
+        else:
+            out.append(geo)
+    sketch_of.Geometry = out
+
+
+def _across(axis, at_):
+    """A 400 mm square across `axis` at `at_`: it cuts the whole plate."""
+    rows = [(-200, -200), (200, -200), (200, 200), (-200, 200), (-200, -200)]
+    corners = [V(at_, a, b) if axis == X else V(a, at_, b) for a, b in rows]
+    return Part.Face(Part.makePolygon(corners))
+
+
+def _bands(shape, sides, spots=(12, 38, 60)):
+    """How wide the round of each of these top edges is, on top and down the side, at places along it:
+    read off the part cut through there, not from the step."""
+    out = {}
+    for side in sides:
+        along = side in ("front", "back")
+        for at_ in spots:
+            if at_ >= (80 if along else 50):
+                continue
+            axis = X if along else Y
+            cut = shape.section(_across(axis, at_)).Edges
+            across = (lambda p: p.y) if along else (lambda p: p.x)
+            wall = {"front": 0, "back": 50, "right": 80, "left": 0}[side]
+            top = [across(v.Point) for e in cut for v in e.Vertexes
+                   if all(abs(q.Point.z - 12) < 1e-5 for q in e.Vertexes)]  # fmt: skip
+            down = [v.Point.z for e in cut for v in e.Vertexes
+                    if all(abs(across(q.Point) - wall) < 1e-5 for q in e.Vertexes)]  # fmt: skip
+            out[side, at_] = (min(abs(a - wall) for a in top), 12 - max(down))
+    return out
+
+
+def _apart(was, now, sides, near):
+    """The places of `sides` where two readings of _bands differ by more than `near`."""
+    return ["%s at %s: %.4f x %.4f, not %.4f x %.4f" % (key + now[key] + was[key]) for key in was
+            if key[0] in sides and max(abs(a - b) for a, b in zip(was[key], now[key])) > near]  # fmt: skip
+
+
+def check_running_sets(part):
+    """A Variable or Asymmetric set that loses an edge: the others keep the radii (and the side of
+    Distance 1) they had, measured on the part; the edge drawn again has its own again. Undo, redo,
+    saved and opened, the dialog opened then, and a size changed while the edge is gone."""
+    import tempfile
+
+    from fission180 import blend, fillet_core, fillet_sets, picks, timeline_ops
 
     picks.install()
-    sizes = {"radius_type": "variable", "start": 3, "end": 5}
-    b = _build("Variable", _with_sets("fillet", ([(0, 0), (80, 50)], sizes), ([(80, 0)], {"radius": 4})))
-    geometry, sketch_of, blend = list(b.objects["s1"].Geometry), b.objects["s1"], b.objects["b1"]
-    whole, bad = b.body.Shape.Volume, []
-    _corner_cut(b, {})
-    timeline_ops.recompute(b.doc)
-    kind, said = timeline_ops.problem(blend)
-    if kind != "error" or "1 of its 3 edges is gone" not in said:
-        bad.append("%s: %s" % (kind, said))
-    sketch_of.delGeometry(len(sketch_of.Geometry) - 1)
-    sketch_of.Geometry = geometry
-    timeline_ops.recompute(b.doc)
-    if timeline_ops.problem(blend)[0] or abs(b.body.Shape.Volume - whole) > 1e-3:
-        bad.append("drawn again: %s, %.3f" % (timeline_ops.problem(blend), b.body.Shape.Volume))
+    bad = []
+    varied = {"radius_type": "variable", "start": 1, "end": 4}
+    sided = {"radius_type": "asymmetric", "distance": 1.5, "distance2": 3}
+    three, four = ("front", "right", "back"), ("front", "right", "back", "left")
+    cases = [
+        ("the middle one", three, varied, "right"),
+        ("the first one", three, dict(varied, points=[[0.7, 2.0]]), "front"),
+        ("the last one", three, varied, "back"),
+        ("one of a ring", four, dict(varied, points=[[0.3, 2.5]]), "right"),
+        ("the first of a ring", four, varied, "front"),
+        ("the first of two apart", ("back", "front"), dict(varied, points=[[0.5, 1.2, 1]]), "back"),
+        ("sided", four, sided, "front"),
+        ("sided the other way", four, dict(sided, flip=True), "front"),
+        ("sided, two apart", ("front", "back"), dict(sided, flip=True), "front"),
+        ("sided, the last one", three, dict(sided, flip=True), "back"),
+    ]
+    for told, sides, sizes, gone in cases[part::3]:
+
+        def expect(ok, what, said=""):
+            if not ok:
+                bad.append("%s, %s%s" % (told, what, said and ": %s" % (said,)))
+
+        def steps(row, sides=sides):
+            return [
+                sketch("s1", "XY", [{"polyline": [[0, 0], [80, 0], [80, 50], [0, 50]]}]),
+                extrude("e1", "s1", 12, "new_body"),
+                {"op": "fillet_sets", "id": "b1", "kind": "fillet",
+                 "sets": [dict(row, edges={"any_of": [TOPS[s] for s in sides]}),
+                          {"radius": 1, "edges": line(UP, x=0, y=0)}]},
+            ]  # fmt: skip
+
+        b = _build("Running", steps(sizes))
+        doc, sketch_of, step_ = b.doc, b.objects["s1"], b.objects["b1"]
+        doc.UndoMode = 1
+        geometry, stay = list(sketch_of.Geometry), [s for s in sides if s != gone]
+        whole, volume = _bands(b.body.Shape, sides), b.body.Shape.Volume
+        # (edges in a row: the kernel runs one smooth curve through the radii at the corners, so between
+        # them the radius depends a little on the edges beyond: 0.023 mm at most here)
+        near = 1e-4 if "apart" in told or "sided" in told else 0.03
+
+        def state(body, missing, what):
+            step_now = [o for o in body.Group if fillet_sets.is_sets(o)][0]
+            kind, said = timeline_ops.problem(step_now)
+            expect(kind == ("warning" if missing else ""), what, (kind, said))
+            expect(not missing or "1 of its %d edges is no longer" % (len(sides) + 1) in said, what, said)
+            expect(body.Shape.isValid() and len(body.Shape.Solids) == 1, what, "not one good solid")
+            if what in ("undone", "redone"):  # (as it was read before: the same volume)
+                was = volume if what == "undone" else without
+                expect(abs(body.Shape.Volume - was) < 1e-3, what, (body.Shape.Volume, was))
+                return
+            keep = stay if missing else sides
+            apart = _apart(whole, _bands(body.Shape, keep), keep, near) if what != "made" else []
+            expect(not apart, what, apart)
+            expect(missing or abs(body.Shape.Volume - volume) < 1e-3, what, body.Shape.Volume)
+
+        state(b.body, False, "made")
+        doc.openTransaction("Break a side")
+        _side_broken(sketch_of, gone)
+        timeline_ops.recompute(doc)
+        doc.commitTransaction()
+        state(b.body, True, "gone")
+        without = b.body.Shape.Volume
+        if told == "the middle one":  # 80 + 50 + 80 long, from 1 to 4 mm: what its corners had
+            r1, r2 = 1 + 3 * 80 / 210.0, 1 + 3 * 130 / 210.0
+            for (side, at_), r in {("front", 79.95): r1, ("back", 79.95): r2, ("back", 0.05): 4}.items():
+                wide = _bands(b.body.Shape, [side], [at_])[side, at_][0]
+                expect(abs(wide - r) < 5e-3, "radius of the %s at %s" % (side, at_), (wide, r))
+            # and the same part with a set for each of the two (which end of a lone edge is its start is
+            # not known here: one of the ways round)
+            volumes = []
+            for one, two in itertools.product(((1, r1), (r1, 1)), ((r2, 4), (4, r2))):
+                fresh = steps({})
+                fresh[0] = sketch("s1", "XY", [{"polyline": [[0, 0], [80, 0], [90, 25], [80, 50], [0, 50]]}])
+                sets = [{"radius_type": "variable", "start": a, "end": z, "edges": TOPS[side]}
+                        for side, (a, z) in (("front", one), ("back", two))]  # fmt: skip
+                fresh[2]["sets"][:1] = sets
+                volumes.append(_build("Fresh", fresh).body.Shape.Volume)
+            off = sorted(abs(v - without) for v in volumes)
+            expect(off[0] < 1e-3 and off[1] > 0.5, "as two sets", (without, volumes))
+        doc.undo()
+        timeline_ops.recompute(doc)
+        state(b.body, False, "undone")
+        doc.redo()
+        timeline_ops.recompute(doc)
+        state(b.body, True, "redone")
+
+        # its dialog opened now: the set is one of the edges that are left, on the same part
+        base, spec, flat, *_rest = fillet_sets.read(step_)
+        info, groups = blend.ShapeInfo(base.Shape), fillet_core.split_refs(spec, flat)
+        fillet_sets.set_anew(info, spec, groups, {})
+        expect(not any("was" in row or "here" in row for row in spec["sets"]), "dialog", spec)
+        shape = fillet_sets.compute(base.Shape, spec, fillet_core.join_refs(groups)[0])
+        # (the corner between two sets is patched a hair differently: 0.045 of 50,606 at most here)
+        expect(abs(shape.Volume - without) < 0.1, "dialog", (shape.Volume, without, spec["sets"]))
+        apart = _apart(whole, _bands(shape, stay), stay, near)
+        expect(not apart, "dialog", apart)
+        expect(shape.isValid(), "dialog", "not a good solid")
+
+        with tempfile.TemporaryDirectory() as folder:
+            doc.saveAs(os.path.join(folder, "running.FCStd"))
+            again = App.openDocument(doc.FileName)
+            body, shape = again.getObject(b.body.Name), again.getObject(sketch_of.Name)
+            again.getObject(step_.Name).touch()
+            timeline_ops.recompute(again)
+            state(body, True, "opened again")
+            sizes_now = dict(sizes)
+            if "the first" in told:
+                sizes_now["end"] = 3
+                again.getObject(step_.Name).EndRadius1 = 3
+                timeline_ops.recompute(again)
+                expect(abs(body.Shape.Volume - without) > 0.1, "another size", "nothing changed")
+            shape.Geometry = geometry
+            timeline_ops.recompute(again)
+            if sizes_now != sizes:
+                whole, volume = _bands(body.Shape, sides), body.Shape.Volume
+                fresh = _build("Fresh", steps(sizes_now)).body.Shape
+                expect(abs(fresh.Volume - volume) < 1e-3, "another size", (volume, fresh.Volume))
+            state(body, False, "drawn again")
+        for one in list(App.listDocuments()):
+            App.closeDocument(one)
     return "; ".join(bad)
 
 
@@ -976,6 +1147,179 @@ def check_history_shared():
     return "; ".join(bad)
 
 
+def check_variable_edge_cut():
+    """A slot across an edge of a Variable set: only one of the two pieces is round, and the step says so
+    until the slot is gone or it is edited."""
+    from fission180 import fillet_sets, picks, timeline_ops
+
+    picks.install()
+    varied = {"kind": "fillet", "one": {"radius_type": "variable", "start": 1, "end": 3}, "two": {"radius": 1.5}}
+    b, bad = _build("Cut", bevelled(varied)), []
+    step_, whole = b.objects["b1"], b.body.Shape.Volume
+
+    def expect(warns, what):
+        kind, said = timeline_ops.problem(step_)
+        if kind != ("warning" if warns else "") or ("cut in pieces" in said) != warns:
+            bad.append("%s: %s %s" % (what, kind, said))
+
+    expect(False, "made")
+    _cut_slot(b, varied)
+    timeline_ops.recompute(b.doc)
+    expect(True, "cut")
+    b.objects["e1"].touch()
+    timeline_ops.recompute(b.doc)
+    expect(True, "computed again")
+    drawn = b.doc.getObject(step_.Picks[0].Profile[0].Name)  # (the slot's sketch)
+    for y0, y1, warns in ((10, 40, False), (-5, 55, True)):  # (a pocket inside the plate; a slot again)
+        geos = list(drawn.Geometry)
+        for i in reversed(range(len(drawn.Constraints))):
+            drawn.delConstraint(i)
+        for geo in geos:
+            for end in ("StartPoint", "EndPoint"):
+                was = getattr(geo, end)
+                setattr(geo, end, V(was.x, y0 if was.y < 25 else y1, 0))
+        drawn.Geometry = geos
+        timeline_ops.recompute(b.doc)
+        what = "the slot from %s to %s" % (y0, y1)
+        expect(warns, what)
+        volume = whole - (8 * 30 * 5 if not warns else 0)
+        if not warns and abs(b.body.Shape.Volume - volume) > 1e-3:
+            bad.append("%s: %.3f, not %.3f" % (what, b.body.Shape.Volume, volume))
+    base, spec, refs, *_rest = fillet_sets.read(step_)
+    fillet_sets.update(step_, base, spec, refs)  # (its dialog's OK, as it is: those are the picks)
+    timeline_ops.recompute(b.doc)
+    expect(False, "edited")
+    b.objects["e1"].touch()
+    timeline_ops.recompute(b.doc)
+    expect(False, "edited, computed again")
+    return "; ".join(bad)
+
+
+def check_half_an_edge(how, which):
+    """A slot cuts a plate's edge in two; `how` stands on the `which` piece(s). The slot is moved off the
+    edge and back. A step on one of the two is red with the reason meanwhile and on that same piece
+    afterwards (it took the whole edge without a word, and came back on the other piece: 2026-12-23); one on
+    both is on the whole edge, then on both again. Put back by hand, by Undo, and in the file saved while
+    the slot was away."""
+    from fission180 import picks, timeline_ops
+
+    picks.install()
+    steps = [
+        sketch("s0", "XY", [rect("o", 0, 0, 100, 40)]),
+        extrude("e0", "s0", 20, "new_body"),
+        sketch("s1", "XY", [rect("k", 30, -5, 50, 15)], 20, face(UP, z=20)),
+        extrude("e1", "s1", -6, "cut"),
+    ]
+    b, bad = _build("Half", steps), []
+    cut, slot = b.objects["e1"], b.objects["s1"]
+
+    def pieces():
+        found = []
+        for i, edge in enumerate(cut.Shape.Edges):
+            box = edge.BoundBox
+            if max(abs(box.YMin), abs(box.YMax), abs(box.ZMin - 20), abs(box.ZMax - 20)) < 1e-6:
+                found.append((round(box.XMin, 6), round(box.XMax, 6), "Edge%d" % (i + 1)))
+        return sorted(found)
+
+    there = pieces()
+    if [row[:2] for row in there] != [(0, 30), (50, 100)]:
+        return "the slot leaves %s" % (there,)
+    mine = {"left": there[:1], "right": there[1:], "both": there}[which]
+    step_ = b.body.newObject("PartDesign::" + how, how)
+    step_.Base = (cut, [name for _x0, _x1, name in mine])
+    setattr(step_, "Radius" if how == "Fillet" else "Size", 2)
+    timeline_ops.recompute(b.doc)
+    # what 2 mm off a square edge takes away, for each mm of it
+    each = 4 - math.pi if how == "Fillet" else 2.0
+    long = sum(x1 - x0 for x0, x1, _name in mine)
+    want = 80000 - 20 * 15 * 6 - each * long
+
+    def expect(what, volume, red=False):
+        kind, said = timeline_ops.problem(step_)
+        on = [row[:2] for row in pieces() if row[2] in step_.Base[1]]
+        if red:
+            if kind != "error" or "gone" not in said:
+                bad.append("%s: not red with the reason, but %r %r on %s" % (what, kind, said, on))
+        elif kind or abs(step_.Shape.Volume - volume) > 1e-6:
+            bad.append("%s: %.6f, not %.6f, %r %r on %s" % (what, step_.Shape.Volume, volume, kind, said, on))
+        elif len(pieces()) == 2 and on != [row[:2] for row in mine]:
+            bad.append("%s: on %s, not on %s" % (what, on, mine))
+
+    expect("made", want)
+    was = App.Placement(slot.AttachmentOffset)
+    off = App.Placement(V(0, 10, 0), App.Rotation()).multiply(was)
+    away, doc = (80000 - 20 * 20 * 6 - each * 100, which != "both"), b.doc
+    for turn in ("back", "undone", "reopened"):
+        doc.UndoMode = 1
+        doc.openTransaction("Move the slot")
+        slot.AttachmentOffset = off
+        timeline_ops.recompute(doc)
+        doc.commitTransaction()
+        expect("away, to be " + turn, *away)
+        if turn == "undone":
+            doc.undo()
+        elif turn == "reopened":
+            names = [obj.Name for obj in (cut, slot, step_)]
+            with tempfile.TemporaryDirectory() as folder:
+                path = os.path.join(folder, "half.FCStd")
+                doc.saveAs(path)
+                App.closeDocument(doc.Name)
+                doc = App.openDocument(path)
+            cut, slot, step_ = (doc.getObject(name) for name in names)
+        if turn != "undone":
+            slot.AttachmentOffset = was
+        timeline_ops.recompute(doc)
+        expect(turn, want)
+    return "; ".join(bad)
+
+
+def pins(p):
+    """Low pins on a plate, repeated in two directions, their upper rims bevelled: the lower rims are
+    circles of the same size between a flat face and the pin too."""
+    h, tall, r = p.get("h", 10), p.get("tall", 3), p.get("r", 3)
+    return [
+        sketch("s1", "XY", [rect("base", 0, 0, 100, 50)]),
+        extrude("e1", "s1", h, "new_body"),
+        sketch("s2", "XY", [disc("pin", 15, 12, r)], h, face(UP, z=h)),
+        extrude("e2", "s2", tall),
+        {"op": "rectangular_pattern", "id": "p1", "features": ["e2"], "direction": "X", "quantity": 4,
+         "distance": 22, "direction2": "Y", "quantity2": 2, "distance2": 25, "distribution": "spacing"},
+        chamfer("c1", circle(r, 8, z=h + tall), 0.4),
+    ]  # fmt: skip
+
+
+def _slot_shorter(b, _p):
+    """The slot drawn as a pocket inside the plate: the edges it cut are whole again."""
+    drawn = b.objects["sx"]
+    for i in reversed(range(len(drawn.Constraints))):
+        drawn.delConstraint(i)
+    geos = list(drawn.Geometry)
+    for geo in geos:
+        for end in ("StartPoint", "EndPoint"):
+            was = getattr(geo, end)
+            setattr(geo, end, V(was.x, 10 if was.y < 25 else 40, 0))
+    drawn.Geometry = geos
+
+
+def _bevelled_in(p):
+    """The bevelled plate with a pocket inside."""
+    steps = bevelled(p)
+    pocket_ = [sketch("sx", "XY", [rect("slot", 38, 10, 46, 40)], 12)] + SLOT[1:]
+    return steps[:2] + pocket_ + steps[2:]
+
+
+def on_top(p):
+    """A post on the top of a plate that a slot cuts in two faces."""
+    steps = [
+        sketch("s1", "XY", [rect("base", 0, 0, 80, 50)]),
+        extrude("e1", "s1", 12, "new_body"),
+        sketch("s2", "XY", [disc("post", 15, 25, 6)], 12, face(UP, z=12)),
+        extrude("e2", "s2", 9),
+        fillet("f1", circle(6, z=21), 1),
+    ]
+    return steps[:2] + p.get("slot", []) + steps[2:]
+
+
 ROUNDS = {
     "kind": "fillet",
     "one": {"radius_type": "asymmetric", "distance": 2, "distance2": 4},
@@ -984,10 +1328,29 @@ ROUNDS = {
 CHECKS = [
     ("gone_and_back", check_gone_and_back),
     ("sets_gone_and_back", check_sets_gone_and_back),
-    ("variable_set_says", check_variable_set_says),
+    ("running_sets", lambda: check_running_sets(0)),
+    ("running_sets_2", lambda: check_running_sets(1)),
+    ("running_sets_3", lambda: check_running_sets(2)),
     ("slot_right_before", bevelled, {"kind": "plain"}, _cut_slot, {"kind": "plain"}, _bevelled_fresh),
     ("sets_slot_bevel", bevelled, {}, _cut_slot, {}, _bevelled_fresh),
     ("sets_slot_round", bevelled, ROUNDS, _cut_slot, ROUNDS, _bevelled_fresh),
+    ("variable_edge_cut", check_variable_edge_cut),
+    ("half_left_fillet", lambda: check_half_an_edge("Fillet", "left")),
+    ("half_left_chamfer", lambda: check_half_an_edge("Chamfer", "left")),
+    ("half_right_fillet", lambda: check_half_an_edge("Fillet", "right")),
+    ("half_right_chamfer", lambda: check_half_an_edge("Chamfer", "right")),
+    ("half_both_fillet", lambda: check_half_an_edge("Fillet", "both")),
+    ("half_both_chamfer", lambda: check_half_an_edge("Chamfer", "both")),
+    ("slot_there_and_shorter", bevelled, {"kind": "plain"}, _both(_cut_slot, _slot_shorter),
+     {"kind": "plain"}, _bevelled_in),
+    ("sets_slot_and_shorter", bevelled, ROUNDS, _both(_cut_slot, _slot_shorter), ROUNDS, _bevelled_in),
+    ("top_cut_and_whole", on_top, {}, _both(_cut_slot, _slot_shorter), {},
+     lambda p: on_top({"slot": _bevelled_in({"kind": "plain"})[2:4]})),
+    ("pins_higher", pins, {}, edit_extrude("e1", distance=14.0), {"h": 14}),
+    ("pins_on_where_they_ended", pins, {}, edit_extrude("e1", distance=13.0), {"h": 13}),
+    ("pins_lower", pins, {}, edit_extrude("e1", distance=4.0), {"h": 4}),
+    ("pins_taller", pins, {}, edit_extrude("e2", distance=5.0), {"tall": 5}),
+    ("pins_higher_and_taller", pins, {}, _both(edit_extrude("e1", distance=13.0), edit_extrude("e2", distance=6.0)), {"h": 13, "tall": 6}),
     ("history_ends", check_history_ends),
     ("history_shared", check_history_shared),
 ]

@@ -4,7 +4,7 @@ Shape), Study Materials, load cases (the Simulation's rows for constraints, load
 its Outcomes. browser_ui.py hands it every row whose kind starts with "sim_" while the workspace shows; the rows that
 Simulation has too go on to simulation_browser."""
 
-from . import bodies, commands, log, simulation_browser, ui_icon, warn
+from . import bodies, commands, log, shape_study, simulation_browser, ui_icon, warn
 from . import generative as gen
 from . import generative_core as core
 from . import simulation_setup_core as score
@@ -94,7 +94,7 @@ def _visible(body):
 def objective_text(chosen, units):
     out = []
     if chosen["light"]["on"]:
-        words = "lightest, safety factor %s" % core.fmt(chosen["light"]["safety"], 3)
+        words = "light, safety factor %s" % core.fmt(chosen["light"]["safety"], 3)
         if chosen["light"]["movement"]:
             words += ", at most %s" % score.format_quantity(chosen["light"]["movement"], "length", 3, units["length"])
         out.append(words)
@@ -155,7 +155,7 @@ def _outcomes(study):
             tips.insert(0, "Recommended")
         if r["state"] != core.MEETS:
             node["status"] = "warning"
-            tips.append(r["why"])
+            tips.append(shape_study.spoken(study.Document)(r["why"]))
         if r["stale"]:
             node["status"] = "warning"
             tips.append("Out of date: the study or a body was changed since. Generate again.")

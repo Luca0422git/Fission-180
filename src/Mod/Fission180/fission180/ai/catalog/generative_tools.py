@@ -59,11 +59,11 @@ _offer(
             "lightest": obj(
                 {
                     "on": boolean(default=True),
-                    "safety_factor": positive("against yield, in every load case", default=2),
+                    "safety_factor": positive("1 to 10, against yield, in every load case", default=2),
                     "max_movement": {"type": ["number", "null"], "description": "mm; null: no limit"},
                 },
                 [],
-                "the lightest part that is strong enough (on at first)",
+                "a light part that is strong enough: the lightest of the weights tried (on at first)",
             ),
             "stiffest": obj(
                 {

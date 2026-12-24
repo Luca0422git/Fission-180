@@ -271,7 +271,7 @@ def _read(obj, kind):
         "sf_gear": lambda o: gear.read(o),
         "sf_primitive": lambda o: dict(zip(("kind", "ref", "options"), primitives.read(o))),
         "sf_hardware": lambda o: hardware.read(o),
-        "fillet_sets": lambda o: fillet_sets.read(o),
+        "fillet_sets": lambda o: fillet_sets.told(o),
         "blend": lambda o: {
             "kind": blend.kind_of(o),
             "options": blend.read(o),

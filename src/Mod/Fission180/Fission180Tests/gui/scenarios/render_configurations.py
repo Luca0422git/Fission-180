@@ -11,6 +11,7 @@ B  Choose...: the table with ticks; Gone unticked, OK: "2 of 3..."; the file nam
 C  All (3), each filling its picture, the same file: two files are there already; OK again makes them;
    both blocks are as wide now; the window names Gone and why.
 D  Stop in the middle of a big picture: said, the dialog stays; Esc in the middle: no program is left.
+F  A Section Analysis: what it cuts away is cut away in the picture of every configuration.
 E  A design without configurations has no such rows in the dialog.
 
 Where no renderer is there, it says "skipped"."""
@@ -287,11 +288,63 @@ d_escape.done_what = "Esc closed the dialog"
 def d_escaped():
     h.check("D: Esc: no file, no program", not glob.glob(os.path.join(FOLDER, "big*")) and left() == [], left())
     h.check("D: the design is as it was", state() == s["before"], (state(), s["before"]))
+    # a Section Analysis that takes the first 10 mm away
+    from fission180 import section, section_ui
+
+    doc = App.getDocument(s["doc"])
+    plane = next(o for o in doc.getObject("Body").Origin.OriginFeatures if o.Role == "YZ_Plane")
+    one = section.make(doc, (plane, ""), {"distance": 10})
+    doc.recompute()
+    if section.normal_of(one.CutPlacement).x > 0:  # (that way it is cut away)
+        section.update(one, (plane, ""), {"flip": True})
+        doc.recompute()
+    doc.clearUndos()
+    s["before"] = state()
+    h.check("F: the section shows", section_ui.visible_sections(doc) == [one])
+    h.ribbon("Render")
+
+
+d_escaped.done = lambda: panel() is not None
+d_escaped.done_what = "the Render dialog"
+
+
+def f_cut():
+    fill("cut.png")
+    bl.choose(field("configurations"), "Choose...")
+
+
+f_cut.done = b_choose.done
+f_cut.done_what = b_choose.done_what
+
+
+def f_render():
+    bl.choose(field("scale"), "The Same in All")
+    h.task_button("OK")
+
+
+f_render.done = b_render.done
+f_render.done_what = b_render.done_what
+
+
+def f_look():
+    across = wide("cut-Long.png"), wide("cut-Short.png")
+    h.check("F: what the section cuts away is in no picture: 50 to 30", abs(across[0] / across[1] - 5 / 3.0) < 0.02,
+            across)  # fmt: skip
+    h.shot("F-window")
+    h.check("F: the design is as it was", state() == s["before"], (state(), s["before"]))
+    window().close()
+
+
+f_look.done = lambda: window() is None
+f_look.done_what = "the window closed"
+
+
+def to_plain():
     ws.tab("Plain")
 
 
-d_escaped.done = lambda: App.ActiveDocument.Name == "Plain"
-d_escaped.done_what = "the design without configurations"
+to_plain.done = lambda: App.ActiveDocument.Name == "Plain"
+to_plain.done_what = "the design without configurations"
 
 
 def e_check():
@@ -318,7 +371,7 @@ def skipped():
     h.note("skipped", "render_configurations: there is no renderer: %s" % rm().problem())
 
 
-for slow in (b_render, c_all, d_start, d_stop):
+for slow in (b_render, c_all, d_start, d_stop, f_render):
     slow.timeout_s = 300  # (a picture: a busy machine without a graphics card)
 
 if rm().problem() is None:
@@ -326,6 +379,7 @@ if rm().problem() is None:
     steps += ws.leg("menu_render", lambda: ws.menu("render"), "render")
     steps += [a_open, b_choose, b_untick, b_render, b_look, a_open, c_all, c_look]
     steps += [a_open, d_big, b_untick, d_start, d_stop, d_escape, d_escaped]
+    steps += [f_cut, b_untick, f_render, f_look, to_plain]
     steps += ws.leg("menu_render_plain", lambda: ws.menu("render"), "render")
     steps += [a_open, e_check, end]
 else:

@@ -32,6 +32,11 @@ class Stiffest(_Outcome, unittest.TestCase):
 
 
 @unittest.skipUnless(_command(), "FreeCAD not given (FISSION180_FC_CMD)")
+class OwnWeight(_Outcome, unittest.TestCase):
+    name, least = "gravity", 7
+
+
+@unittest.skipUnless(_command(), "FreeCAD not given (FISSION180_FC_CMD)")
 class Print(_Outcome, unittest.TestCase):
     name = "print"
 
@@ -43,7 +48,7 @@ class Mill(_Outcome, unittest.TestCase):
 
 @unittest.skipUnless(_command(), "FreeCAD not given (FISSION180_FC_CMD)")
 class CutterReach(_Outcome, unittest.TestCase):
-    name, least = "reach", 5
+    name, least = "reach", 6
 
 
 @unittest.skipUnless(_command(), "FreeCAD not given (FISSION180_FC_CMD)")

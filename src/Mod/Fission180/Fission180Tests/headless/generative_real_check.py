@@ -101,6 +101,7 @@ OUTCOMES = {
     # name: (ways of making, objectives, what is made of it)
     "free": ({"free": {"on": True}}, {}, ("solid",)),
     "stiff": ({"free": {"on": True}}, {"light": {"on": False}, "stiff": {"on": True}}, ("solid",)),
+    "gravity": ({"free": {"on": True}}, {"light": {"on": False}, "stiff": {"on": True}}, ()),
     "print": ({"print": {"on": True, "up": ["+z"]}}, {}, ("solid",)),
     "mill": ({"mill": {"on": True, "ways": ["+z", "-z"], "tool": 6}}, {}, ("solid",)),
     "cut": ({"cut": {"on": True, "along": ["z"]}}, {}, ("solid",)),
@@ -114,8 +115,15 @@ def one(name, cubes=COARSE, **settings):
     ways, goals, kinds = OUTCOMES[name]
     core.DETAILS["draft"], core.TRIES = cubes, TRIES
     doc, study, left, right, away = studied(name, ways=dict({"free": {"on": False}}, **ways), **dict(goals, **settings))
+    if name == "gravity":  # (a load case with nothing but the part's own weight, a hundred times over)
+        case = sim.add_load_case(study, "Own weight")
+        sim.add_item(study, "constraint", "fixed", [gc.hole(left)], None, None, case)
+        sim.set_case_gravity(study, case, {"on": True, "direction": [0, 0, -1], "g": 981000.0})
     run = worked(study)
     rows = gen.rows(study)
+    if name == "gravity":
+        own = [c for r in rows for c in r["cases"] if c["label"] == "Own weight"]
+        check(len(own) == 1 and (own[0]["movement"] or 0) > 1e-4, "its own weight bends it, in a load case of its own", own)
     check(len(rows) == len(run.tasks) == (2 if name == "pair" else 1), "every outcome is there", "%d of %d" % (len(rows), len(run.tasks)))
     if len(rows) > 1:
         best, why = core.reasons(rows)
@@ -181,10 +189,13 @@ def reach():
         folder = tempfile.mkdtemp(prefix="Fission180-")
         try:
             made = shape_study_make.made(folder, grid, rough, shape, [keep], rule=rule)
+            solid = shape_study_make.read_solid(made["solid"])
         finally:
             shutil.rmtree(folder, ignore_errors=True)
-        shares.append(core.makeability(made["points"], made["triangles"], cut, [flat(keep)])["share"])
-    check(shares[0] > 0.01 > 0.002 > shares[1], "one outline all through for a cut part", shares)
+        shares.append([core.makeability(*m, cut, [flat(keep)])["share"] for m in ((made["points"], made["triangles"]), flat(solid))])
+    check(min(shares[0]) > 0.01 > 0.002 > max(shares[1]), "one outline all through for a cut part, mesh and solid", shares)
+    leaning = [f for f in solid.Faces if not isinstance(f.Surface, (Part.Plane, Part.Cylinder))]
+    check(not leaning and len(solid.Faces) < 200, "its walls are flat or round, as a cutting machine wants them", len(solid.Faces))
     print("generative real done %d" % _count[0], flush=True)
 
 

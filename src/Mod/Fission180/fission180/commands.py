@@ -674,17 +674,30 @@ def _on_home(cmd, name):
 
 
 def _cannot(cmd, name):
-    label = _label_of(cmd, name)
-    if App.ActiveDocument is None:
+    say_why_not(name, _label_of(cmd, name))
+    log("command %s is not available now" % name)
+    return False
+
+
+def say_why_not(name, label, note=""):
+    """Says why `name` (shown as `label`; `note`: its menu entry's) cannot start now. `name` is
+    None for an entry whose command this copy does not have."""
+    if not name:
+        tell("%s is not part of this copy of Fission 180." % label)
+        return
+    from . import search_core
+
+    never = search_core.why_never(name)
+    if never:
+        tell("%s cannot start now. %s" % (label, never))
+    elif App.ActiveDocument is None:
         tell("%s works in a design: open one, or click New design." % label)
     elif _is_sketch_command(name) and not _in_sketch():
         tell("%s works inside a sketch: click Create Sketch (or edit a sketch) first." % label)
     else:
-        from . import search_core, search_ui
+        from . import search_ui
 
-        tell("%s cannot start now. %s" % (label, search_core.why_greyed(name, "", search_ui._facts())))
-    log("command %s is not available now" % name)
-    return False
+        tell("%s cannot start now. %s" % (label, search_core.why_greyed(name, note, search_ui._facts())))
 
 
 def _design_in_front():

@@ -100,6 +100,58 @@ class Cutter(unittest.TestCase):
         self.assertGreater(out[(np.abs(x - 15) < 4) & (np.abs(y - 15) < 10) & (z < 4) & (z > 0)].min(), 0)
         self.assertLess(out[np.abs(x - 15) > 7].max(), 0)
 
+    def test_no_skin_on_a_kept_body(self):
+        g = grid(20, 12, 8)
+        held = np.zeros([n + 2 * PAD for n in g.shape])
+        held[PAD + 5 : PAD + 12, PAD + 2 : PAD + 10, PAD + 2 : PAD + 6] = 1.0
+        held[PAD + 12, PAD + 2 : PAD + 10, PAD + 2 : PAD + 6] = 0.03  # (its face is a little inside this cube)
+        depth = np.where(held > 0.5, 2.0, -0.3)
+        depth[PAD : PAD + 5] = 1.5  # (what grew on its other side)
+        for rule in (generative_mill.Rule([], 0.0), generative_mill.Rule(["+z", "-z"], 4.0)):
+            out = rule.apply(depth, g, PAD, held)
+            line = out[:, PAD + 6, PAD + 4]
+            self.assertGreater(line[PAD + 11], 0)
+            self.assertLess(line[PAD + 11] / (line[PAD + 11] - line[PAD + 12]), 0.3)  # (the surface runs inside the body)
+            self.assertGreater(min(line[PAD : PAD + 11]), 0.05)  # (joined to what grew there)
+
+    def test_the_corner_beside_a_kept_body_is_rounded(self):
+        """A kept block and a plate that grew against it: the corner between them is rounded by about 2.5 cubes, nothing else moves."""
+        g = grid(20, 12, 16)
+        shape = [n + 2 * PAD for n in g.shape]
+        held = np.zeros(shape)
+        held[: PAD + 8] = 1.0
+        z = np.arange(shape[2]) + 0.5
+        depth = np.broadcast_to(PAD + 6.0 - z, shape).copy()  # (up to z = 6)
+        out = generative_mill.blended(depth, held)
+        more = np.maximum(np.minimum(out, 0.5), -0.5) - np.maximum(np.minimum(depth, 0.5), -0.5)
+        filled = more[PAD + 8 :, PAD + 6, :].sum()  # (cubes, for each layer)
+        self.assertLess(filled, (1 - np.pi / 4) * 3.0**2)
+        self.assertGreater(filled, (1 - np.pi / 4) * 2.2**2)
+        self.assertEqual(float(abs(out - depth)[PAD + 12 :].max()), 0.0)
+        self.assertEqual(float(abs(out - depth)[:, :, PAD + 10 :].max()), 0.0)
+
+    def test_no_undercut_along_the_seam(self):
+        """The same corner, the kept block's face partway through a cube: what grew on it is nowhere narrower at the face than a
+        cube outside, where the body's own (smoothed) field stepped back (2026-12-24: 0.78 found where 3.2 was estimated)."""
+        for share in (0.3, 0.5, 0.8, 1.0):
+            shape = [32, 24, 28]
+            held = np.zeros(shape)
+            held[:14] = 1.0
+            held[14] = share
+            z = np.arange(shape[2]) + 0.5
+            depth = np.broadcast_to(12.0 - z, shape).copy()
+            depth[:15] -= 0.8  # (inside the body the field is only smoothed cubes)
+            out = generative_mill.Rule([], 0.0).apply(depth, grid(20, 12, 16), PAD, held)
+
+            def ends(x):  # (where the surface is, along z)
+                line = out[x, 12]
+                k = int(np.flatnonzero(line > 0).max())
+                return k + 0.5 + line[k] / (line[k] - line[k + 1])
+
+            outside = 15 if share > 0.5 else 14
+            self.assertGreater(ends(outside), 12.0 + 0.2, share)
+            self.assertGreaterEqual(ends(outside - 1), ends(outside) - 1e-6, share)
+
     def test_a_cut_part_has_one_outline(self):
         g = grid(30, 30, 8)
         field = plate(g, self.square) + 0.3 * np.random.default_rng(1).normal(size=[c + 2 * PAD for c in g.shape])
@@ -117,6 +169,53 @@ class Cutter(unittest.TestCase):
         out = rule.apply(plate(g, self.square), g, PAD)
         self.assertLess(out[PAD + 30, PAD + 30, -PAD - 3], 0)  # (1 mm below the top)
         self.assertGreater(out[PAD + 30, PAD + 30, PAD + 3], 0)
+
+
+class Line(unittest.TestCase):
+    """A cut part's outline as arcs and straight pieces."""
+
+    def flower(self, n=300):
+        a = np.linspace(0, 2 * np.pi, n, endpoint=False)
+        far = 12 + 3 * np.cos(5 * a)
+        return np.stack([far * np.cos(a), far * np.sin(a)], axis=1)
+
+    def test_a_slice_of_a_closed_mesh_is_its_closed_lines(self):
+        p = np.array([(x, y, z) for x in (0, 4) for y in (0, 3) for z in (0, 2)], float)
+        t = np.array([(0, 1, 3), (0, 3, 2), (4, 6, 7), (4, 7, 5), (0, 4, 5), (0, 5, 1), (2, 3, 7), (2, 7, 6), (0, 2, 6), (0, 6, 4), (1, 5, 7), (1, 7, 3)])
+        both = np.vstack([p, p + (10, 0, 0)])
+        lines = generative_mill.sliced(both, np.vstack([t, t + 8]), 2, 0.7)
+        self.assertEqual(len(lines), 2)
+        for line in lines:
+            self.assertTrue(np.allclose(line[:, 2], 0.7))
+            x, y = line[:, 0], line[:, 1]
+            self.assertAlmostEqual(abs(0.5 * (x * np.roll(y, -1) - y * np.roll(x, -1)).sum()), 12.0)
+
+    def test_arcs_stay_near_and_join_without_a_corner(self):
+        ring = generative_mill.evenly(self.flower(), 0.5)
+        for near in (0.05, 0.2):
+            pieces = generative_mill.arcs(ring, near)
+            self.assertLess(len(pieces), len(ring) / 2)
+            self.assertLess(generative_mill._off(pieces, ring), near + 0.03)  # (0.03: what smoothing the line takes)
+            for (a, middle, b), (c, other, d) in zip(pieces, pieces[1:] + pieces[:1]):
+                self.assertTrue(np.allclose(b, c))
+                self.assertGreater(float(self.end(a, middle, b) @ -self.end(d, other, c)), 0.99)
+
+    @staticmethod
+    def end(a, middle, b):
+        """The way an arc goes at its end b."""
+        if middle is None:
+            return (b - a) / np.linalg.norm(b - a)
+        chord, high = b - a, middle - 0.5 * (a + b)
+        half = 2.0 * np.arctan2(2.0 * np.linalg.norm(high), np.linalg.norm(chord))
+        out = chord / np.linalg.norm(chord) * np.cos(half) - high / np.linalg.norm(high) * np.sin(half)
+        return out / np.linalg.norm(out)
+
+    def test_a_crumb_is_no_line_and_a_nudge_is_local(self):
+        self.assertEqual(generative_mill.arcs(generative_mill.evenly(0.05 * self.flower(), 0.5), 0.05), [])
+        ring = generative_mill.evenly(self.flower(), 0.5)
+        moved = np.linalg.norm(generative_mill.shifted(ring, ring[:1], 0.2, 2.0) - ring, axis=1)
+        self.assertAlmostEqual(moved[0], 0.2)
+        self.assertEqual(moved[len(ring) // 2], 0.0)
 
 
 if __name__ == "__main__":

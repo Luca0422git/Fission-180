@@ -293,7 +293,7 @@ def _exact(shape, what, work):
     try:
         box = shape.BoundBox
         key = (what, quick(shape, "Volume"), quick(shape, "Area"), box.XMin, box.YMin, box.ZMin)
-        key += (box.XMax, box.YMax, box.ZMax) + tuple(sorted(counts(shape).items()))
+        key += (box.XMax, box.YMax, box.ZMax) + tuple(sorted(counts(shape).items())) + marks(shape)
     except Exception:
         return work()
     if key in _EXACT:
@@ -340,6 +340,13 @@ def quick(shape, name):
         return getattr(shape, name)
 
     return _kept(shape, "quick " + name, work)
+
+
+def marks(shape):
+    """Where the shape's corners are (shape_print.marks), kept."""
+    from .. import shape_print
+
+    return _kept(shape, "marks", lambda: tuple(shape_print.marks(shape)))
 
 
 def _face_area(face):

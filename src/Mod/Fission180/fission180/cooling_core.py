@@ -368,9 +368,77 @@ def grid_words(note, grid):
             "The grid is too coarse for the narrowest gaps (slots, fins, parts close together): up to %d %% too much air can go "
             "through them, so the parts there may really be warmer than shown.%s" % (min(100, round(200.0 / cells**2)), finer)
         )
+    if _LOST.search(note):
+        return lost_wall_words([_LOST.search(note).group(1)], True)
+    if _MANY.search(note):
+        return "Thin walls and gaps need %d cells here, more than this grid has by itself: solving takes longer." % int(
+            _MANY.search(note).group(1))
+    if note.startswith("Parts of ") and _THIN.search(note):
+        return thick_part_words(_THIN.search(note).group(1), finer)
+    if _THIN.search(note):
+        return lost_part_words([_THIN.search(note).group(1)])
     if narrow:
         return "%s is small for the grid: the air through it is a rough guess.%s" % (narrow.group(1), finer)
     return note
+
+
+_THIN = re.compile(r"^(?:Parts of )?(.*) (?:is|are) thinner than the cells")
+_LOST = re.compile(r"^The walls of (.*) are lost on this grid")
+_MANY = re.compile(r"^The many small faces need (\d+) cells")
+LOST_WALLS, LOST_PARTS, LOST_GAPS = "too thin for the grid: the air would", "too thin for the grid: their", "as if they touched"
+
+
+def _named(labels):
+    return ", ".join(labels[:4]) + (" and others" if len(labels) > 4 else "")
+
+
+def lost_wall_words(labels, opened):
+    """A wall that is drawn and missing on the grid: nothing is solved with it."""
+    return "The walls of %s are %s go straight through them%s. Airflow Settings: choose a finer Grid, or draw them thicker." % (
+        _named(labels), LOST_WALLS, ", and the case would be open where it is drawn closed" if opened else "")
+
+
+def lost_part_words(labels):
+    return "Small or thin parts (%s) are %s own temperature and the air just beside them are only a rough guess." % (
+        _named(labels), LOST_PARTS)
+
+
+def thick_part_words(label, finer):
+    """A slanted or curved sheet that the grid makes thicker, so that no air passes through it."""
+    return "Thin slanted or curved walls of %s are calculated in steps, thicker than drawn: how much heat they spread, and how hot the parts on them get, is a rough guess, too high or too low.%s" % (
+        label, finer)
+
+
+def only_time(note):
+    """The solver's note is about how long it takes, not about the numbers."""
+    return bool(_MANY.search(note))
+
+
+def lost_gap_words(near):
+    """near: [(one, other, mm)] of drawn air gaps that the grid does not have."""
+    said = ["%s and %s" % (a, b) if a != b else "the faces of a slot in %s" % a for a, b, _wide in near]
+    return ("The gap between %s is too narrow for the grid: heat passes there %s, so the parts may really be much warmer "
+            "than shown. Airflow Settings: choose a finer Grid, or draw a wider gap (or none, if they really touch)." % (_named(said), LOST_GAPS))
+
+
+def said_by_lost(note, lost):
+    """The solver's own note on a thin body, when the sentences of `lost` already name that body."""
+    thin = _THIN.search(note)
+    return bool(thin) and any(thin.group(1) in text for _level, text in lost)
+
+
+COARSE_OUTSIDE = (
+    "The grid is coarse for the thin layer of warm air around the case: how warm the case gets over the room, and the parts in "
+    "it with it, may be off by about 15 %, up or down."
+)
+
+
+def warm_layer(high, viscosity, spreading, room, warmer=10.0):
+    """mm of warm air along an upright wall `high` mm high and `warmer` K over the room: twice the conductivity over what the
+    wall gives off (Churchill and Chu 1975). viscosity, spreading: m2/s of the air and of heat in it."""
+    long = max(float(high), 1.0) * 1e-3
+    ra = 9.80665 / (room + warmer / 2.0 + 273.15) * warmer * long**3 / (viscosity * spreading)
+    return 2e3 * long / (0.68 + 0.670 * ra**0.25 / (1.0 + (0.492 * spreading / viscosity) ** (9.0 / 16.0)) ** (4.0 / 9.0))
 
 
 def grid_doubt(notes):
@@ -381,11 +449,12 @@ def grid_doubt(notes):
 
 
 _TURBULENT = "Part of the air is turbulent"
-# measured against published numbers (parity/electronics-cooling.md): ducts give off up to 9 % too much heat, which makes parts
-# look cooler than they are; a bar and fins in fast air come out clearly too hot. Only the first is a doubt when a part is judged.
-TURBULENT_DOUBT = 0.10
+# the solver knows the heat taken up by turbulent air to about 20 %, up or down (air_heat_core._judge). Against published numbers
+# (parity/electronics-cooling.md) ducts gave off up to 9 % too much, a bar and fins in fast air far too little: only a part that
+# looks cooler than it is counts as a doubt, and it gets the solver's whole 20 %.
+TURBULENT_DOUBT = 0.20
 FAST_AIR = (
-    "Part of the air is turbulent, which is worked out roughly: parts may really be warmer by up to 10 % of their rise over the room."
+    "Part of the air is turbulent, which is worked out roughly: parts may really be warmer by up to 20 % of their rise over the room."
 )
 
 
@@ -440,7 +509,10 @@ def emissivity_of(name, conductivity):
 # -- judging a result --------------------------------------------------------------------------------
 MARGIN = 10.0  # K: closer to its limit than this (or than the result's own doubt) is "close"
 STATES = {"over": "Too hot", "close": "Close to its limit", "ok": "Stays cool enough", "none": "No limit given",
-          "unknown": "Not known: it did not settle"}
+          "unknown": "Not known: it did not settle", "rough": "Not judged: use a finer grid"}
+TO_BE_SURE = " (use a finer grid to be sure)"  # behind "Too hot" when the doubt could take it back
+# the grid's doubt that is too much to judge a part by: this share of its rise over the room (from 2 K on), or its way to the limit
+DOUBT_MOST, DOUBT_LEAST = 0.25, 2.0
 # more heat than this share missing in the balance: not a result to trust
 MISSING_MOST = 0.05
 
@@ -482,12 +554,40 @@ def trusted(cooling):
 
 
 def judged(cooling, part):
-    """A part's state as it may be said: "unknown" where the solve is not to be trusted, whatever its number."""
-    return part["state"] if part["state"] == "none" or trusted(cooling) else "unknown"
+    """A part's state as it may be said, everywhere (table, 3D view, report, AI tools): "unknown" where the solve is not to
+    be trusted, whatever its number, "rough" where the grid leaves too much doubt to call it cool enough. The doubt stands in
+    the way of a green, never of a red: a part over its limit is "over" (judged_words says what the doubt is)."""
+    if part["state"] == "none":
+        return "none"
+    if not trusted(cooling):
+        return "unknown"
+    return "rough" if part["state"] != "over" and too_rough(cooling, part) else part["state"]
+
+
+def judged_words(cooling, part):
+    """The same in words, for the table and the AI tools."""
+    state = judged(cooling, part)
+    return STATES[state] + (TO_BE_SURE if state == "over" and too_rough(cooling, part) else "")
+
+
+def too_rough(cooling, part):
+    """Whether finer cells may still change a part's temperature so much that it cannot be held against its limit. A coarse
+    grid can settle and still be twice too hot. Not known at all (None) is too much as well."""
+    if part.get("vague"):
+        return True  # (the solver says so itself)
+    if "unsure" not in part:
+        return False  # (nothing was said of it)
+    doubt = part["unsure"]
+    if doubt is None or doubt != doubt:
+        return True
+    room, limit = cooling.get("room"), part.get("limit")
+    if limit is not None and doubt > abs(limit - peak(part)):
+        return True
+    return room is not None and doubt > max(DOUBT_MOST * (peak(part) - room), DOUBT_LEAST)
 
 
 def swings(cooling):
-    """Whether the air swings a little (the solver's word: Result.steady): judged on the highest value of the swing."""
+    """Whether the air swings evenly (the solver's word: Result.steady): judged on the highest value of the swing."""
     return trusted(cooling) and cooling.get("steady") == "swings"
 
 
@@ -521,8 +621,8 @@ def state_of(cooling):
     """As simulation_results_core.verdict: "below" (red), "meets" (amber), "above" (fine), "none"."""
     if not trusted(cooling):
         return "below"
-    states = {p["state"] for p in cooling.get("parts") or []}
-    for state, said in (("over", "below"), ("close", "meets"), ("ok", "above")):
+    states = {judged(cooling, p) for p in cooling.get("parts") or []}
+    for state, said in (("over", "below"), ("rough", "meets"), ("close", "meets"), ("ok", "above")):
         if state in states:
             return said
     return "none"
@@ -557,15 +657,24 @@ def sentences(cooling, units=None):
         elif words:
             out.append(words)
     over = sorted((p for p in parts if judged(cooling, p) == "over"), key=lambda p: p["limit"] - peak(p))
-    close = [p for p in parts if p["state"] == "close"]
+    rough = sorted((p for p in parts if judged(cooling, p) == "rough"), key=lambda p: p["limit"] - peak(p))
+    close = [p for p in parts if judged(cooling, p) == "close"]
     hottest, closest = (_hottest(parts), _closest(parts)) if trusted(cooling) else (None, None)
     for part in over:
         out.append(
-            "%s is too hot: %s, %s over its limit of %s."
+            "%s is too hot: %s, %s over its limit of %s%s."
             % (part["label"], hot(part), apart(peak(part) - part["limit"]),
-               shown(part["limit"], "temperature"))
+               shown(part["limit"], "temperature"), TO_BE_SURE if too_rough(cooling, part) else "")
         )
-    if not over and closest is not None:
+    for part in rough:
+        known = part["unsure"] is not None and part["unsure"] == part["unsure"]
+        out.append(
+            "%s is not judged against its limit of %s: it gets to %s, but %s. Airflow Settings: choose a finer Grid."
+            % (part["label"], shown(part["limit"], "temperature"), hot(part),
+               "that may be off by %s or more because of the grid" % apart(part["unsure"]) if known
+               else "how far off that is because of the grid is not known")
+        )
+    if not over and not rough and closest is not None:
         out.append(
             "%s: %s gets to %s%s and may have %s."
             % (
@@ -576,7 +685,7 @@ def sentences(cooling, units=None):
                 shown(closest["limit"], "temperature"),
             )
         )
-    if hottest is not None and hottest is not (over[0] if over else closest):
+    if hottest is not None and not any(hottest is p for p in (over + rough or [closest])):
         out.append("The hottest place is in %s: %s." % (hottest["label"], hot(hottest)))
     if hottest is not None and closest is None:
         out.append("No part has a highest temperature to compare with: give one in its Heat Source or a Temperature Limit.")
@@ -585,6 +694,9 @@ def sentences(cooling, units=None):
         out.append("The temperatures may be off by about %s because of the grid." % apart(unsure))
     elif parts and all(p.get("unsure") is None for p in parts):
         out.append(NO_DOUBT_KNOWN)
+    loose = [p["label"] for p in parts if p["limit"] is None and p.get("unsure") is not None and too_rough(cooling, p)]
+    if loose and trusted(cooling):
+        out.append("Do not rely on the temperature of %s yet: choose a finer Grid in Airflow Settings." % ", ".join(loose))
     out += [text for text in cooling.get("rough") or [] if text]
     if _moved(parts) and cooling.get("steady") != "settled":
         out.append("The air never comes to rest: the hottest places move by up to %s from lowest to highest."
@@ -634,7 +746,7 @@ def table_rows(cooling, units=None):
                 + (", up to " + shown(peak(part), "temperature") if peak(part) > part["highest"] and trusted(cooling) else ""),
                 shown(part["limit"], "temperature"),
                 shown(part["power"], "power") if part.get("power") else "-",
-                STATES[judged(cooling, part)] if part["state"] != "none" else "",
+                judged_words(cooling, part) if part["state"] != "none" else "",
             ),
         )
         for part in cooling.get("parts") or []
@@ -673,7 +785,7 @@ def sure_words(cooling, units=None):
     return ([words] if words else []) + said + [LIMITS_SHORT]
 
 
-_DOUBTS = ("The temperatures may be off by", "The air never comes to rest", NO_DOUBT_KNOWN)
+_DOUBTS = ("The temperatures may be off by", "Do not rely on the temperature of ", "The air never comes to rest", NO_DOUBT_KNOWN)
 
 
 def solver_words(words):
@@ -687,7 +799,7 @@ def solver_words(words):
 HARDLY_MOVES = "Settled: the air still moves a little, but the temperatures hardly change with it."
 
 
-_DEGREES = re.compile(r"^Finer cells could| is at \S+ degrees on average | went up and down between ")
+_DEGREES = re.compile(r"^Finer cells could|^That is too much to judge | is at \S+ degrees on average | went up and down between ")
 
 
 LIMITS_SHORT = "Steady air and heat on a grid of small boxes: a good guide, not a measurement. Check a critical part on the real thing."
@@ -804,10 +916,14 @@ def short_headline(done):
     state, parts = state_of(cooling), cooling.get("parts") or []
     if not trusted(cooling):
         return state, "Did not settle: only averages" if _moved(parts) and cooling.get("steady") == "moving" else "Did not settle: not to be trusted"
-    over, closest = [p for p in parts if p["state"] == "over"], _closest(parts)
+    over, closest = [p for p in parts if judged(cooling, p) == "over"], _closest(parts)
+    rough = [p for p in parts if judged(cooling, p) == "rough"]
     if over:
         worst = min(over, key=lambda p: p["limit"] - peak(p))
         said = "%s is too hot" % worst["label"] if len(over) == 1 else "%d parts are too hot" % len(over)
+        said += TO_BE_SURE if all(too_rough(cooling, p) for p in over) else ""
+    elif rough:
+        said = "Not judged: use a finer grid"
     elif closest is None:
         said = "No limits given"
     else:
@@ -817,7 +933,11 @@ def short_headline(done):
 
 LIMITS = (
     "Steady airflow and heat: the state after a long time. Parts that touch pass heat freely (no paste, no gaps); a board "
-    "is one even plate; a fan blows straight, without its swirl; the air is much slower than sound. "
+    "is one even plate; a fan blows straight, without its swirl, and is taken as half open to heat radiation. The Fast grid is only a "
+    "first look: use Normal for numbers. Parts beside narrow slots may really be warmer than shown, a part alone in a fan's air "
+    "cooler, and fins in a fan's air with fewer than 4 cells between them can read 30 % too hot. When the air swings evenly, "
+    "parts are judged by their highest value: that does not promise that it is right. "
+    "\"May be off by\" counts what another grid changes; the real error can be larger. "
     "Results are a guide, not a guarantee: measure a real case before you rely on it."
 )
 

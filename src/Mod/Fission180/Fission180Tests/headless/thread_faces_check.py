@@ -33,7 +33,6 @@ Prints "thread faces OK|BAD <what>" per check, "thread faces done <n>".
 
 import math
 import os
-import time
 
 import FreeCAD as App
 import Part
@@ -145,9 +144,9 @@ def case_shapes():
         name = "%s %s %s %s %s" % (size, "inside" if internal else "outside",
                                    "left" if left else "right", kind, length)
         try:
-            began = time.perf_counter()
+            began = work_clock.start()
             new = thread.build(base, [cyl], d, [(0.0, length)], left)
-            took = time.perf_counter() - began
+            took = work_clock.since(began)
             old = _old(lambda: thread.build(base, [cyl], d, [(0.0, length)], left))
         except Exception as exc:
             _print(False, "%s: not built (%s)" % (name, exc))
@@ -377,9 +376,9 @@ def case_drag():
     thread._PARTS[:] = []  # (nothing kept from the cases before)
     thread._parts = counted
     try:
-        began = time.perf_counter()
+        began = work_clock.start()
         ops.move(doc, moving.name, items.index(target))
-        took = time.perf_counter() - began
+        took = work_clock.since(began)
     except Exception as exc:
         _print(False, "the drag: %s" % exc)
         return

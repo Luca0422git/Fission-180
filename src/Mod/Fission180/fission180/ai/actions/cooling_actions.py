@@ -66,7 +66,7 @@ def results(study, summary):
     balance = done.get("balance") or {}
     return {
         "settled": cooling_core.trusted(done),
-        "steady": {"settled": "settled", "swings": "the air swings a little: judged on up_to_c, always say it"}.get(
+        "steady": {"settled": "settled", "swings": "the air swings evenly: judged on up_to_c, always say it"}.get(
             done.get("steady") if cooling_core.trusted(done) else "", "NOT settled: judge no part by these numbers"
         ),
         "units": "°C, W, m³/h, Pa, m/s",
@@ -78,7 +78,7 @@ def results(study, summary):
                     "hottest_c": _sig(p["highest"]),
                     "average_c": _sig(p["mean"]),
                     "limit_c": p.get("limit"),
-                    "judged": cooling_core.STATES[cooling_core.judged(done, p)],
+                    "judged": cooling_core.judged_words(done, p),
                     "heat_w": _sig(p.get("power")),
                     "may_be_off_by_c": _sig(p.get("unsure"), 2),
                     **({"swings_by_c": _sig(p.get("swing"), 2), "up_to_c": _sig(cooling_core.peak(p))} if p.get("swing") else {}),

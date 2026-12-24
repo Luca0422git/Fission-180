@@ -52,6 +52,77 @@ class Items(unittest.TestCase):
         self.assertTrue(cool.problems("part_heat", dict(heat, power=float("nan"))))
 
 
+class Doubt(unittest.TestCase):
+    """A coarse grid can settle and still be twice too hot: it stands in the way of a green, never of a red."""
+
+    def _said(self, highest, unsure, limit=85.0, room=25.0):
+        done = dict(result(highest, limit, unsure=unsure), room=room, steady="settled")
+        state = cool.judged(done, done["parts"][0])
+        # everywhere the same: the table, the 3D view and the report (headline), the short form
+        row = cool.table_rows(done)["parts"][0]
+        self.assertEqual(row[0], state)
+        colour, first, _more = cool.headline({"cooling": done, "words": cool.sentences(done)})
+        short = cool.short_headline({"cooling": done})
+        self.assertEqual(short[0], colour)
+        if state == "rough":
+            self.assertEqual(row[1][4], "Not judged: use a finer grid")
+            self.assertEqual((colour, short[1]), ("meets", "Not judged: use a finer grid"))
+            self.assertIn("is not judged against its limit", first)
+            self.assertNotIn("cool enough", " ".join(cool.sentences(done)))
+        if state == "over":
+            sure = [" (use a finer grid to be sure)" in text for text in (row[1][4], first, short[1])]
+            self.assertEqual(len(set(sure)), 1, (row, first, short))
+            self.assertTrue(row[1][4].startswith("Too hot"))
+            self.assertEqual(colour, "below")
+            return "over, perhaps" if sure[0] else "over"
+        return state
+
+    def test_under_or_over_with_little_or_much_doubt(self):
+        self.assertEqual(self._said(60.0, 2.0), "ok")
+        self.assertEqual(self._said(60.0, 26.0), "rough")
+        self.assertEqual(self._said(95.0, 2.0), "over")
+        self.assertEqual(self._said(95.0, 11.0), "over, perhaps")
+
+    def test_more_than_a_quarter_of_the_rise(self):
+        self.assertEqual(self._said(45.0, 4.9), "ok")
+        self.assertEqual(self._said(45.0, 5.1), "rough")
+        self.assertEqual(self._said(200.0, 50.0), "over, perhaps")
+        self.assertEqual(self._said(200.0, 40.0), "over")
+
+    def test_more_than_the_way_to_the_limit(self):
+        self.assertEqual(self._said(80.0, 4.9), "close")
+        self.assertEqual(self._said(80.0, 5.1), "rough")
+        self.assertEqual(self._said(86.0, 1.5), "over, perhaps")
+        self.assertEqual(self._said(86.0, 0.5), "over")
+
+    def test_a_cool_part_is_not_held_up_by_a_degree(self):
+        self.assertEqual(self._said(27.0, 1.5), "ok")
+        self.assertEqual(self._said(27.0, 2.1), "rough")
+
+    def test_a_doubt_nobody_knows_is_never_green(self):
+        self.assertEqual(self._said(40.0, None), "rough")
+        self.assertEqual(self._said(40.0, float("nan")), "rough")
+        self.assertEqual(self._said(95.0, None), "over, perhaps")
+
+    def test_the_solvers_own_word_is_enough(self):
+        done = dict(result(27.0, 85.0, unsure=1.2), room=25.0, steady="settled")
+        self.assertEqual(cool.judged(done, done["parts"][0]), "ok")
+        done["parts"][0]["vague"] = True
+        self.assertEqual(cool.judged(done, done["parts"][0]), "rough")
+
+    def test_a_part_without_a_limit_has_nothing_to_judge(self):
+        self.assertEqual(self._said(200.0, 90.0, limit=None), "none")
+        done = dict(result(200.0, None, unsure=90.0), room=25.0, steady="settled")
+        self.assertIn("Do not rely on the temperature of U1 yet", " ".join(cool.sentences(done)))
+        self.assertIn("Do not rely on the temperature of U1 yet", " ".join(cool.sure_words(done)))  # (what the AI tools read)
+        done["parts"][0]["unsure"] = 5.0
+        self.assertNotIn("Do not rely", " ".join(cool.sentences(done)))
+
+    def test_the_solvers_sentence_about_it_is_said_in_our_words(self):
+        said = cool.solver_words("Settled. Finer cells could change it by 9 degrees. That is too much to judge Chip: use a finer grid.")
+        self.assertEqual(said, "Settled.")
+
+
 class Air(unittest.TestCase):
     def test_settings_fall_back(self):
         self.assertEqual(cool.air_settings(None), cool.AIR)
@@ -186,13 +257,34 @@ class Window(unittest.TestCase):
                                "for a surer result.")
         self.assertEqual(cool.grid_words("Vent 1 is closed off by a body right behind it.", "fast"),
                          "Vent 1 is closed off by a body right behind it.")
+        # a body the grid cannot hold is said, not kept quiet, and only once
+        thin = "Case is thinner than the cells; it was made one cell thick."
+        self.assertIn("Case", cool.grid_words(thin, "fast"))
+        self.assertIn("rough guess", cool.grid_words(thin, "fast"))
+        lost = [("error", cool.lost_wall_words(["Case"], True))]
+        self.assertTrue(cool.said_by_lost(thin, lost))
+        self.assertFalse(cool.said_by_lost(thin, []))
+        self.assertFalse(cool.said_by_lost("Vent 1 is closed off by a body right behind it.", lost))
+        self.assertEqual(cool.grid_words("The walls of Case are lost on this grid: air would pass where the drawing is closed. "
+                                         "Use more cells.", "fast"), cool.lost_wall_words(["Case"], True))
+        partly = cool.grid_words("Parts of Air Duct are thinner than the cells; there they were made one cell thick.", "fast")
+        self.assertIn("walls of Air Duct are calculated in steps", partly)
+        self.assertIn("choose Normal or Fine", partly)
+        many = "The many small faces need 104490 cells, more than the 60000 asked for."
+        self.assertIn("104490 cells", cool.grid_words(many, "fast"))
+        self.assertEqual((cool.only_time(many), cool.only_time(thin)), (True, False))
+        # (an upright plate 40 mm high, 10 K warmer: Ra 60,000 and Nu 8.72 by the formula, so 2 x 40 / 8.72 mm)
+        self.assertAlmostEqual(cool.warm_layer(40.0, 1.56e-5, 2.21e-5, 25.0), 9.17, delta=0.02)
+        self.assertLess(cool.warm_layer(40.0, 1.56e-5, 2.21e-5, 25.0), cool.warm_layer(400.0, 1.56e-5, 2.21e-5, 25.0))
+        self.assertIn("a slot in Sink", cool.lost_gap_words([("Sink", "Sink", 0.4)]))
+        self.assertIn("Lid and Can", cool.lost_gap_words([("Lid", "Can", 0.4)]))
 
     def test_coarse_gaps_count_as_doubt(self):
         self.assertEqual(cool.grid_doubt(["A gap of 8 mm has only 2 cells across it (6 are wanted): up to 50 % too much."]), 0.5)
         self.assertAlmostEqual(cool.grid_doubt(["Fan 2 is only 3 cells wide: a rough guess.", "Lid is thin."]), 2.0 / 9.0)
         self.assertEqual(cool.grid_doubt(["A gap of 8 mm has only 6 cells across it"]), 0.0)
         rough = "Settled: still. Part of the air is turbulent; how it takes up heat there is known to about 20 %, up or down."
-        self.assertEqual((cool.turbulent_doubt(rough), cool.turbulent_doubt("Settled: off by about 5 %.")), (0.1, 0.0))
+        self.assertEqual((cool.turbulent_doubt(rough), cool.turbulent_doubt("Settled: off by about 5 %.")), (0.2, 0.0))
         try:
             from fission180 import air_grid_core as ag
         except ImportError:
@@ -259,7 +351,7 @@ class Window(unittest.TestCase):
                                   "and may have 85 °C.")
         self.assertEqual(cool.table_rows(done)["parts"][0][1][1], "71.7 °C, up to 72.4 °C")
         self.assertIn("(the air swings)", cool.short_headline({"cooling": done})[1])
-        done["parts"][0].update(highest=84.7, peak=85.6, state=cool.part_state(85.6, 85.0))
+        done["parts"][0].update(highest=84.7, peak=85.6, state=cool.part_state(85.6, 85.0), unsure=0.3)
         self.assertTrue(cool.sentences(done)[0].startswith("Chip is too hot: 84.7 °C, up to 85.6 °C as the air swings, 0.6 °C over"))
         self.assertEqual(cool.state_of(done), "below")
         plain = self._cool(steady="settled")

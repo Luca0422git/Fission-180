@@ -3,8 +3,13 @@
 split_face._Looks): an answer is given again only for the very same shape and the same lines,
 and it is the answer _merged_away / _still_there give. Real FreeCAD, no window; run by
 Fission180Tests/unit/test_split_face_speed_freecad.py. Prints "split check BAD <what>" for every
-failed check, "split check done <n>" at the end and "split check time ..." for the record."""
+failed check, "split check done <n>" at the end and "split check time ..." for the record.
 
+Also here: closed outlines of several curves (a rectangle, a slot, two splines) on a flat face, a cylinder and a
+ball. On the round ones every outline but a single circle was refused until 2026-12-23: "The splitting tool ends in
+the middle of the face". The patch's area is worked out by formula."""
+
+import math
 import types
 
 import FreeCAD as App
@@ -122,6 +127,108 @@ def check_answers_and_memo():
     _print(sf._merged_away(lines, wire) is False, "a shape with no faces: nothing merged")
 
 
+def _slot():
+    up = V(0, 0, 1)
+    return [
+        Part.LineSegment(V(-6, -4, 0), V(6, -4, 0)),
+        Part.ArcOfCircle(Part.Circle(V(6, 0, 0), up, 4), -math.pi / 2, math.pi / 2),
+        Part.LineSegment(V(6, 4, 0), V(-6, 4, 0)),
+        Part.ArcOfCircle(Part.Circle(V(-6, 0, 0), up, 4), math.pi / 2, 3 * math.pi / 2),
+    ]
+
+
+def _rectangle():
+    p = [V(-6, -4, 0), V(6, -4, 0), V(6, 4, 0), V(-6, 4, 0)]
+    return [Part.LineSegment(p[i], p[(i + 1) % 4]) for i in range(4)]
+
+
+def _two_splines():
+    out = []
+    for ring in ([(-6, 0), (-2, 4), (3, 3), (6, 0)], [(6, 0), (2, -5), (-3, -2), (-6, 0)]):
+        curve = Part.BSplineCurve()
+        curve.interpolate([V(x, y, 0) for x, y in ring])
+        out.append(curve)
+    return out
+
+
+def _height(where, x, y):
+    """(how high the face is over x, y; how much larger a small piece of it is than its shadow)."""
+    if where == "box":
+        return 10.0, 1.0
+    if where == "cylinder":  # (along X, radius 15)
+        z = math.sqrt(15.0**2 - y * y)
+        return z, 15.0 / z
+    z = math.sqrt(20.0**2 - x * x - y * y)
+    return z, 20.0 / z
+
+
+def _area(where, curves):
+    """The patch's area: the stretch over the outline's shadow, summed by Green's theorem (inside: Simpson's)."""
+
+    def inner(x, y, n=40):  # integral of the stretch from y = 0 to y
+        step = y / n
+        values = [_height(where, x, k * step)[1] for k in range(n + 1)]
+        return step / 3 * (values[0] + values[-1] + 4 * sum(values[1:-1:2]) + 2 * sum(values[2:-1:2]))
+
+    total = 0.0
+    for curve in curves:
+        a, b, n = curve.FirstParameter, curve.LastParameter, 400
+        points = [curve.value(a + (b - a) * (k + 0.5) / n) for k in range(n)]
+        ends = [curve.value(a + (b - a) * k / n).x for k in range(n + 1)]
+        total -= sum(inner(p.x, p.y) * (ends[k + 1] - ends[k]) for k, p in enumerate(points))
+    return abs(total)
+
+
+def outlines_of_several_curves():
+    """A closed outline inside a face makes one patch, whatever it is drawn with."""
+    for where in ("box", "cylinder", "ball"):
+        for draw in (_slot, _rectangle, _two_splines):
+            doc = App.newDocument("SplitOutline")
+            body = doc.addObject("PartDesign::Body", "Body")
+            if where == "box":
+                base = body.newObject("PartDesign::AdditiveBox", "Box")
+                base.Length, base.Width, base.Height = 60, 40, 10
+                base.Placement.Base = V(-30, -20, 0)
+            elif where == "cylinder":
+                base = body.newObject("PartDesign::AdditiveCylinder", "Cylinder")
+                base.Radius, base.Height = 15, 60
+                base.Placement = App.Placement(V(-30, 0, 0), App.Rotation(V(0, 1, 0), 90))
+            else:
+                base = body.newObject("PartDesign::AdditiveSphere", "Ball")
+                base.Radius = 20
+            sketch = doc.addObject("Sketcher::SketchObject", "Outline")
+            sketch.Placement.Base = V(0, 0, 10 if where == "box" else 40)
+            curves = draw()
+            sketch.addGeometry(curves)
+            doc.recompute()
+            wanted = _height(where, 0, 0)[0]
+            face = next(
+                n
+                for n, f in enumerate(base.Shape.Faces, 1)
+                if f.distToShape(Part.Vertex(0, 0, wanted))[0] < 1e-6
+            )
+            options = {"faces": (base, ["Face%d" % face]), "tool": (sketch, "")}
+            if where != "box":
+                up = next(o for o in body.Origin.OriginFeatures if o.Role == "Z_Axis")
+                options.update(split_type="vector", direction=(up, ""))
+            name = "%s, %s" % (where, draw.__name__.strip("_"))
+            try:
+                step = sf.build(options)
+                doc.recompute()
+                shape, volume = step.Shape, base.Shape.Volume
+                patch = [f for f in shape.Faces if f.distToShape(Part.Vertex(0, 0, wanted))[0] < 1e-6]
+                area = _area(where, curves)
+                _print(step.isValid() and len(patch) == 1, "%s: one patch %s" % (name, step.getStatusString()))
+                _print(
+                    abs(sum(f.Area for f in patch) / area - 1) < 1e-3,
+                    "%s: its area %.4f, by formula %.4f" % (name, sum(f.Area for f in patch), area),
+                )
+                _print(abs(shape.Volume / volume - 1) < 1e-6, "%s: the body is as large as before" % name)
+            except Exception as exc:
+                _print(False, "%s: %s" % (name, exc))
+            App.closeDocument(doc.Name)
+
+
 def time_them():
     shape = plate(20, 15)
     lines = lines_on(shape)
@@ -157,7 +264,7 @@ def time_them():
 
 
 def main(timing=False):
-    for check in (check_answers_and_memo,) + ((time_them,) if timing else ()):
+    for check in (check_answers_and_memo, outlines_of_several_curves) + ((time_them,) if timing else ()):
         try:
             check()
         except Exception as exc:

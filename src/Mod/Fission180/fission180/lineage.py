@@ -38,6 +38,10 @@ MERGED = 6  # flush faces merged into one that are told at most
 _COPY = re.compile(r";_(\d+)$")
 # ;:G;XTR the side of an extrude, ;:G0;XTR its end, ;FAC its start, ;:U;XTR an edge of its end...
 _MADE = re.compile(r"^;(?::([A-Z]\d*)(?:#[0-9a-f]+)?;)?([A-Z0-9]+)")
+# ;D1f2: the second, third... element of the same name. The number is a random one (ElementMap.cpp,
+# renameDuplicateElement), another one each time: it says nothing. Read as a part of the name, one pattern
+# copy in ten was called what another one had been called before, and a sketch on it went there (2026-12-23)
+_TWIN = re.compile(r"(;D[0-9a-f]+)+$")
 _ANEW = re.compile(r"^(Face|Edge|Vertex)\d+")  # numbered anew: a step that keeps no names
 _AREA = ";"  # one area of a sketch, picked by itself ("InternalFace2")
 _START, _END = ";FAC", "/G0XTR"  # what an extrude's start did, and its end after that
@@ -135,7 +139,7 @@ def _history(hasher, text, tails=None):
             after = did.find(";", inside + 1)
             begin = tag.start() if after < 0 else begin + after
             did = text[begin : tag.start()]
-        steps.append((int(tag.group(2) or "0", 16), did, tag.group(4)))
+        steps.append((int(tag.group(2) or "0", 16), _TWIN.sub("", did), tag.group(4)))
         text = text[:begin]
     return [], ""
 

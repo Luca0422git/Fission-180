@@ -61,8 +61,7 @@ class CoolingPanel(simulation_panels.ItemPanel):
                 self.fields["limited"] = tick
             field = _number_field(key, opts[key], family, tip, self.units.get(family))
             field.editingFinished.connect(self._value_typed)
-            self._row(form, key, label, field)
-            self.rows[key].layout().itemAt(0).widget().setMinimumWidth(110)
+            self._row(form, key, label, field, 110)
         if kind == "fan":
             flip = _toggle("flip", "Flip Direction", opts["flip"], "Blow the other way")
             flip.toggled.connect(lambda _on: self.schedule())
@@ -338,6 +337,7 @@ LOOK = {
     "ok": "#3cc46a",
     "none": "#8a929d",
     "unknown": "#8a929d",
+    "rough": "#f39b2f",
     "below": "#e5534b",
     "meets": "#f39b2f",
     "above": "#3cc46a",
@@ -487,9 +487,12 @@ class CoolingWindow(QtWidgets.QDialog):
                 if c == 0 and colour:
                     item.setIcon(_dot(colour))
                 table.setItem(r, c, item)
+        head = table.horizontalHeader()
+        head.setStretchLastSection(False)
         table.resizeColumnsToContents()
         table.resizeRowsToContents()
-        head = table.horizontalHeader()
+        # (the window grows with the longest answer: a scroll bar would lie over the last row)
+        table.setMinimumWidth(min(sum(table.columnWidth(c) for c in range(len(headers))) + 4, 680))
         head.setStretchLastSection(True)
         high = head.height() + sum(table.rowHeight(r) for r in range(min(len(rows), most))) + 6
         table.setMinimumHeight(high)
