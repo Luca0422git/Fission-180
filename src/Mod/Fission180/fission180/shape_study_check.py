@@ -878,6 +878,8 @@ class Check:
                 if nodes > OVER_NODES:
                     raise SimulationError(TOO_BIG)
                 if self.like is not None:
+                    if nodes in (self.like.get("nodes"), self.also and (self.result or {}).get("nodes")) and self.flat is None:  # (the same mesh again: three solves of 162,198 nodes, 31 minutes, 2026-12-24)
+                        raise SimulationError(NOT_FINER)
                     self._room(nodes)
             begin()
 
