@@ -1077,6 +1077,9 @@ class Run:
             log("%s: outcome %d, its search: efficiency %s, too thin %s, met %s%s" % (
                 self.label, task.number, core.fmt(getattr(shape, "efficiency", None), 3), core.fmt(getattr(shape, "thin", None), 3),
                 getattr(shape, "met", None), "".join(": " + str(n) for n in getattr(shape, "notes", None) or ())))
+            flaw = (getattr(box["made"], "facts", None) or {}).get("needles")
+            if flaw:  # (the study may find more stress there than there is)
+                log("%s: outcome %d, the solid of this body has %s" % (self.label, task.number, flaw))
             task.tries.append(row)
             weight = (task.wish["material"]["density"] or 0.0) * 1e-9
             again = core.next_try(goal, task.tries, self.kept_volume * weight, WHOLE * self.whole_volume * weight)
