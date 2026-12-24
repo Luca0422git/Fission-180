@@ -977,9 +977,9 @@ def fingerprint(study):
     sim, chosen = _sim(), settings(study)
     start = starting(study)
     parts = [
-        [sim._shape_key(sim._shape_facts(b)) for b in kept(study)],
-        [sim._shape_key(sim._shape_facts(b)) for b in avoided(study)],
-        sim._shape_key(sim._shape_facts(start)) if start is not None else None,
+        [sim._shape_key(sim._shape_facts(b, bare=True)) for b in kept(study)],
+        [sim._shape_key(sim._shape_facts(b, bare=True)) for b in avoided(study)],
+        sim._shape_key(sim._shape_facts(start, bare=True)) if start is not None else None,
         {k: chosen[k] for k in ("mirror", "thinnest", "detail", "holes")},
         # (what is set but does nothing now makes no outcome out of date)
         [place if on else None for on, place in zip(chosen["mirror"], chosen["planes"])],

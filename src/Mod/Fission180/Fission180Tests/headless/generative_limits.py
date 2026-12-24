@@ -13,7 +13,7 @@ import Part
 from fission180 import bodies, generative as gen, generative_core as core, material
 from fission180 import simulation as sim
 from Fission180Tests.headless import generative_check as base
-from Fission180Tests.headless.generative_check import V, check, near
+from Fission180Tests.headless.generative_check import V, check, hole, near
 
 STATE, Check = base.STATE, base.Check
 
@@ -501,6 +501,27 @@ def a_weight_missed():
     check(said == ["It was to weigh 40 g and came out with 48 g: this shape gets no closer to it."], "a fifth is, in grams", said)
 
 
+def looking_changes_nothing():
+    """To draw a body is no change: its display mesh moved the box OCC gives, and the other outcomes were out of date."""
+    doc, left, right, away, study = ready("Look", materials=["aluminium"])
+    for one, x in ((left, 0), (right, 60)):  # (rings: the box of a flat body does not move)
+        one.Tip.Shape = Part.makeCylinder(9, 10, V(x, 0, 0)).cut(Part.makeCylinder(4, 10, V(x, 0, 0)))
+        doc.recompute()
+    for item in sim.items(study):
+        item.References = [hole(left if one is left else right) for one, _faces in item.References]
+    row = made(study)
+    key = gen.fingerprint(study)
+    check(not row["stale"], "in date at first")
+    for fine in (0.5, 0.02, 0.003):
+        for one in (left, right, away):
+            bodies.global_shape(one, copy=False).tessellate(fine)
+        check(gen.fingerprint(study) == key and not gen.rows(study)[0]["stale"], "in date after it was drawn at %s mm" % fine)
+    left.Tip.Shape = left.Tip.Shape.cut(Part.makeBox(1, 1, 1, V(6, -0.5, 4)))
+    doc.recompute()
+    check(gen.rows(study)[0]["stale"], "a real change still counts")
+    App.closeDocument(doc.Name)
+
+
 def nothing_left_behind():
     """9: folders of megabytes in the computer's temporary place."""
     from fission180 import shape_study_make
@@ -646,7 +667,7 @@ def an_edge():
     App.closeDocument(doc.Name)
 
 
-ALL = (todays_limits, other_settings, its_own_material, one_sheet, clearance_kept, no_strength, weak_ones_say_so, its_form, form_too_near, bare_material, no_target, a_floor, thin_ribs, a_crease_nobody_can_judge, a_sharp_corner, a_weight_missed, nothing_left_behind, cancelled_while_waiting, undone_study, an_edge)
+ALL = (todays_limits, other_settings, its_own_material, one_sheet, clearance_kept, no_strength, weak_ones_say_so, its_form, form_too_near, bare_material, no_target, a_floor, thin_ribs, a_crease_nobody_can_judge, a_sharp_corner, a_weight_missed, looking_changes_nothing, nothing_left_behind, cancelled_while_waiting, undone_study, an_edge)
 
 
 def main():

@@ -6194,16 +6194,20 @@ def _shape_key(facts, before=0):
     return key
 
 
-def _shape_facts(body):
+def _shape_facts(body, bare=False):
     """What of a body the results depend on: its size, its box, where its material lies
     (centre of mass) and how it is turned (its place in the design, its component's too).
     The size and the box alone missed changes that keep them: a hole moved along a plate, a
     square bar turned a quarter about its axis (its loaded top face then a side): the results
     stayed "in date". All of these missed a change the same on both sides of the middle: two holes
     moved apart (2026-12-24). So how far the material lies from its middle too (_spread), and where
-    the corners are (shape_print: a bolt circle turned by half a step weighs the same)."""
+    the corners are (shape_print: a bolt circle turned by half a step weighs the same).
+    bare: without the mesh the body is drawn with. (OCC measures the box on that mesh: drawing a body moved it by 0.003 mm, and
+    every outcome of a generative study was "out of date" for having been looked at, 2026-12-24.)"""
     try:
         shape = bodies.global_shape(body, copy=False)
+        if bare:
+            shape = shape.copy(True, False)
         box = shape.BoundBox
         corners = [box.XMin, box.YMin, box.ZMin, box.XMax, box.YMax, box.ZMax]
         volume, area, faces = shape.Volume, shape.Area, len(shape.Faces)

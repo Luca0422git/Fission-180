@@ -101,4 +101,7 @@ def gen_outcomes():
         shots.append(tp.render())
     view.show_outcomes(doc, [])
     view.clear()
+    old = [r["title"] for r in gen.rows(study) if r["stale"]]
+    if old:  # (an outcome out of date is drawn grey: two of the three were, for nothing but being looked at, 2026-12-24)
+        raise RuntimeError("out of date: %s" % old)
     return tp.side_by_side(shots, ("Any shape", "3D print", "Milling"))
