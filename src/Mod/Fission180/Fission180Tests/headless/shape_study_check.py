@@ -2332,7 +2332,7 @@ def the_slot():
     with StandIns(widths=(4.0,)):
         sim.solve(study)
     done = shape_study.found(study)
-    said = " ".join(done["notes"] + (done["new"].get("notes") or []))
+    said = " ".join((done.get("notes") or []) + (done["new"].get("notes") or []))
     check("a pass on one coarse mesh is looked at again, and is none", done["state"] != "good" and done["new"]["safety"] < 3.1, (done["text"], done["new"]["safety"]))
     check("... the card says how often it was checked", "The check was made" in said, said)
 
