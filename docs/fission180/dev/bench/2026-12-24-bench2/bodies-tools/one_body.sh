@@ -1,7 +1,8 @@
 #!/bin/bash
-# TREE=<checkout> FC=<squashfs-root> WORK=<folder> one_body.sh BODY : one body as a person gets it; a line in WORK/ends.txt when it ends, when a step passes 6 GB, and when it plans a mesh over 200000 nodes (then it is ended)
-S=${WORK:?a folder for the list of results}
-bash scratch/bodies/run.sh ${FC:?squashfs-root of FreeCAD} $n >/dev/null 2>&1 & r=$!
+# TREE=<checkout> FC=<squashfs-root> WORK=<folder> one_body.sh BODY : one body as a person gets it; a line in WORK/ends.txt when it ends,
+# when a step passes 6 GB (over 9 GB it is ended), and when it plans a mesh of over 200000 nodes (then it is ended)
+S="${WORK:?a folder for the list of results}"; n=$1; cd "${TREE:?a checkout with scratch/bodies}" || exit 1; export OMP_NUM_THREADS=2 AT=1; b=$(date +%s); top=0; o=$S/ends.txt
+bash scratch/bodies/run.sh "${FC:?squashfs-root of FreeCAD}" $n >/dev/null 2>&1 & r=$!
 while kill -0 $r 2>/dev/null; do
   for p in $(pgrep -f "usr/bin/+(freecadcmd|ccx|gmsh)"); do
     m=$(awk '/VmRSS/{print int($2/1000)}' /proc/$p/status 2>/dev/null); [ "${m:-0}" -gt 6000 ] && [ $m -gt $((top+300)) ] || continue
