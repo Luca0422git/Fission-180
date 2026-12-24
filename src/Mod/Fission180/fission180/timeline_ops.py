@@ -441,6 +441,11 @@ def _what_uses_them(doc, again):
     if not users:
         return
     order = [o.Name for o in doc.TopologicalSortedObjects]
+    if not set(users) <= set(order):
+        # (a step was dragged and the picks still stand on the old step before them: in a circle, which
+        # FreeCAD does not sort. _rebase puts them right and all is computed again. This stopped the
+        # move of a hole behind a Revolve of a face: 2026-12-24.)
+        return
     for name in sorted(users, key=order.index, reverse=_users_first(doc, order)):
         obj = users[name]
         if not _computed_again(obj) and _is_solid_step(obj) and body_of(obj) is not None:

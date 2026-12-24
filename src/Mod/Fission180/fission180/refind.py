@@ -389,16 +389,17 @@ class Pool:
         was, now = rec.get("n") or [], self.neighbours(kind, index) or []
         if len(was) != 2 or len(now) != 2:
             return True
-        if any(
-            not turned(was[0], one) and not turned(was[1], other) for one, other in (now, now[::-1])
-        ):
-            return True
-        # (a side of the outline swapped for an arc, or both that meet: a wall is round now, and the corners are
-        # the corners they were; a wall that stayed tells)
-        stays = [one for one in was if any(not turned(one, other) for other in now)]
-        went = [one for one in was if one not in stays]
-        came = [other for other in now if all(turned(one, other) for one in stays)]
-        return len(went) == len(came) and all(a[0] != b[0] for a in went for b in came)
+        for one, other in (now, now[::-1]):
+            first, second = not turned(was[0], one), not turned(was[1], other)
+            if first and second:
+                return True
+            # (a side of the outline swapped for an arc: a wall is round now, and the corners are the corners
+            # they were; the wall that stayed tells. One to one: a duct's slope is a flat face at one width
+            # and a spline at another, and was taken for the top beside it, which faces up as well: the
+            # bevel of its rim went to the inside of its wall without a word, 2026-12-24)
+            if (first and was[1][0] != other[0]) or (second and was[0][0] != one[0]):
+                return True
+        return all(a[0] != b[0] for a in was for b in now)  # (or both that meet)
 
     def extruded_way(self, origins):
         """1 or -1, the way it goes, when a start or an end is among the origins and its extrude goes to one
