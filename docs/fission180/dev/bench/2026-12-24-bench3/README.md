@@ -50,3 +50,14 @@ comparison is the wrong way round; not mended here. The file prints "cooling ok"
 | pair | 3D print, up +Z | 1 | 48.51 g | 2.31 | meets the limits; form 2.32 |
 
 pair: 28 checks green, 3090 s beside other work. No try failed; both are decided at the edge of what is held.
+
+print (3D print, up +Z, lightest with a safety factor of 2), alone on the machine: green, 21 checks, 2378 s. The result is try 2.
+
+| Try | Weight | Safety factor, mesh by mesh | Verdict | Decided by |
+|---|---|---|---|---|
+| 1 | 53.9 g | 2.62, 2.58 | holds | edge of what is held |
+| 2 | 45.97 g | 2.30, 2.31, 2.31 | holds, taken; form 2.31 at 45.84 g | edge of what is held |
+| 3 | 39.17 g | 1.71, 1.41 | too weak | a 99 degree crease of the skin at (50.7, -8.9, 0), on the kept body Right |
+
+A first run beside pair was killed for memory after 44 minutes. In it try 3 had no memory for its finer mesh (5.2 GB asked, 4.9 free), stayed at
+1.71, and the search went on to a fourth try (42.63 g): too little free memory changes the way a search takes, not only its time.
