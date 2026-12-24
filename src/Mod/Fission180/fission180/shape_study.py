@@ -329,6 +329,14 @@ class ShapeJob(own.OwnJob):
     # -- the part
     def stage_model(self):
         sim = _sim()
+        try:  # (as simulation.Job: a face with another name after an edit is found again by its shape)
+            repaired = sim.repair_picks(self.study)
+            sim.refresh_signatures(self.study)
+        except Exception as exc:
+            warn("shape optimization: finding picks again: %s" % exc)
+            repaired = []
+        if repaired:
+            self.notes.append("The design changed, so Fission 180 found again the faces of %s by their shape." % ", ".join(repaired))
         errors = [t for level, t in sim.precheck(self.study, "every") if level == "error"]
         if errors:
             raise SimulationError(" ".join(errors))

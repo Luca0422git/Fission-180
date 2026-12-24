@@ -281,7 +281,10 @@ class RegionPanel(pickpanel.PickPanel):
         self.form.setObjectName("Fission180ShapeRegion")
         self.known = {b.Name for b in sim.study_bodies(study)}
         opts = core.options("preserve", "region", sim.item_data(item)["options"] if item is not None else {})
-        self.picks = [(o, s) for o, s in sim._picks(item.References)] if item is not None else []
+        self.picks, self.gone = [], 0  # (as the design is now: a face with another name after an edit is found by its shape)
+        for obj, names, _moved in sim.resolve_picks(item) if item is not None else ():
+            self.picks += [(obj, name) for name in names if name]
+            self.gone += not names
         if item is None and initial and any(panels.element_kind(s) != "faces" for _o, s in initial):
             opts["shape"] = "cylinder"
         self.shape = _combo("shape", SHAPES, opts["shape"], self._changed)
@@ -388,6 +391,8 @@ class RegionPanel(pickpanel.PickPanel):
 
     def problem(self):
         if not self.picks:
+            if self.gone:
+                return "What this region was on is gone from the design: click what must stay."
             return "Click the faces that must stay." if self.shape.currentData() == "faces" else "Click a hole, a face, an edge or a corner."
         found = core.check("preserve", "region", self.options(), panels._sim().describe_picks(self.picks))
         return found[0] if found else ""
@@ -395,7 +400,7 @@ class RegionPanel(pickpanel.PickPanel):
     def _preview(self):
         try:
             why = self.problem()
-            self.say(why, bool(why and self.picks))
+            self.say(why, bool(why and (self.picks or self.gone)))
             if self.drawn is None:
                 return
             if why:
