@@ -22,6 +22,7 @@ Machine: cloud container, 4 cores (Intel Xeon 2.10 GHz), 15 GB; two runs at a ti
 | mill | outcome 1, body 1 of shape 1 | 2.63 (2.67) | 72.41 | 105.1 MPa, is at 5.13, 0.898, 10 (0 mm from the surface of Left) |
 | mill | outcome 1, body 2 of shape 2 | 2.62 (2.57) | 61.61 | 105.5 MPa, is at 4.76, 0.566, 9.36 (0.64 mm from the surface of Left) |
 | mill | outcome 1, body 3 of shape 3 | 2.54 (2.45) | 52.4 | 108.5 MPa, is at 4.72, 1.2, 0.494 (0.49 mm from the surface of Left) |
+| cut | outcome 1, body 1 of shape 1 | 1.66 (1.81) | 40.14 | 166.2 MPa, is at 12.7, 4.61, 0.245 (2.7 mm from the surface of Left) |
 
 ## Every check of a body
 
@@ -32,15 +33,23 @@ make: which of the bodies made (`make-N` in the kept inputs). Stress is the one 
 | mill | 1 | done | 72.41 | 2.63 | 105.1 | 5.13, 0.898, 10 | 0.082 | 2 | 34.0 (32.2) | Fixed 1, case 1: 200.7 MPa, times 1.25, share 0; Fixed 1, case 2: 36.4 MPa, times 1, share 1 |
 | mill | 2 | done | 61.61 | 2.62 | 105.5 | 4.76, 0.566, 9.36 | 0.17 | 2 | 37.1 (34.5) | Fixed 1, case 1: 204.3 MPa, times 1.23, share 0; Fixed 1, case 2: 36.37 MPa, times 1.01, share 1 |
 | mill | 3 | done | 52.4 | 2.54 | 108.5 | 4.72, 1.2, 0.494 | 0.17 | 2 | 37.0 (34.3) | Fixed 1, case 1: 210 MPa, times 1.28, share 0; Fixed 1, case 2: 35.47 MPa, times 1.01, share 1 |
+| cut | 1 | done | 40.14 | 1.66 | 166.2 | 12.7, 4.61, 0.245 | 0.2 | 2 | 17.1 (16.3) | Fixed 1, case 1: 219.2 MPa, times 1.21, share 0; Fixed 1, case 2: 37.83 MPa, times 1.01, share 1 |
 
 ## Editable forms
 
 - `generative form mill, Outcome 1: No editable form came out of this part: it has thin or crowded places. Make a solid body of it.`
 
+mill's own line above is NOT VALID: the benchmark's wrapper broke its form step (and the bracket's, which was started with the same wrapper). Made again afterwards from the kept inputs of the chosen body, with the program's own `generative_form.cage_of`:
+
+- `FORM body made again in 164 s: 19405.8 mm3, in the run 19405.8; faces 1391 / 1391`
+- `FORM mill 3 ok in 10 s: valid True, solids 1, faces 151, volume 19391.5 mm3 (body 19405.8, -0.07 %)`
+- `[Fission 180] the form: form of 696 faces: valid True, 1 solids, volume 0.02 % off, holes -2 of -2`
+
 ## Bodies left out, refused, or repeated, and what the search did then
 
 - mill: [Fission 180] Generative Study 1: outcome 1, out of reach or hanging: mesh 0 %, solid 0 %, the kept bodies' own 0 %
 - cut: [Fission 180] Generative Study 1: outcome 1, the search for the lightest part gave up, trying half of the space: Even the whole part only reaches a safety factor of about 1.8, not 2.6: use a stronger material, a smaller load or more room.
+- cut: [Fission 180] Generative Study 1: outcome 1, shape 1 cannot be made 46.52 g heavy (40.14 g was checked)
 
 ## BAD lines in full
 
@@ -150,6 +159,21 @@ wrapper done 592 s
 [Fission 180] Generative Study 1: outcome 1, a search for the objective
 [Fission 180] Generative Study 1: outcome 1, the search for the lightest part gave up, trying half of the space: Even the whole part only reaches a safety factor of about 1.8, not 2.6: use a stronger material, a smaller load or more room.
 [Fission 180] Generative Study 1: outcome 1, a search for 40 g
+KEPT inputs of make-1
+[Fission 180] simulation Study 1 - Static Stress solved: 12017 nodes, max von Mises 181.4 MPa, max displacement 0.4787 mm
+[Fission 180] simulation Study 1 - Static Stress solved: 12017 nodes, max von Mises 51.96 MPa, max displacement 0.1026 mm
+[Fission 180] simulation Study 1 - Static Stress solved: 22561 nodes, max von Mises 219.2 MPa, max displacement 0.4787 mm
+[Fission 180] simulation Study 1 - Static Stress solved: 22561 nodes, max von Mises 54.61 MPa, max displacement 0.1027 mm
+[Fission 180] shape check done: Done
+[Fission 180] Generative Study 1: outcome 1, body 1 of shape 1: safety factor 1.66 (estimate 1.81), movement 0.4787 mm (estimate 0.4118), 40.14 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency 1.14, too thin 0.0333, met True: The ribs are only about two cubes (4.7 mm) thick: thicker ones would make a much softer part of so little material. Cubes of 1.6 mm show them better.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 166.2 MPa, is at 12.7, 4.61, 0.245 (2.7 mm from the surface of Left)
+[Fission 180] Generative Study 1: outcome 1, next: 46.52 g, the same shape
+KEPT inputs of make-2
+[Fission 180] Generative Study 1: outcome 1, shape 1 cannot be made 46.52 g heavy (40.14 g was checked)
+[Fission 180] Generative Study 1: outcome 1, next: 46.61 g, another shape
+[Fission 180] Generative Study 1: outcome 1, a search for 46.61 g
+KEPT inputs of make-3
 ```
 
 ## Kept files of runs with a BAD line
