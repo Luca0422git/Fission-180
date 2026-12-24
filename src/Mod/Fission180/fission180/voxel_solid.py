@@ -13,7 +13,7 @@ import math
 import FreeCAD as App
 import Part
 
-from . import mesh_distance_core, mesh_region_core
+from . import merge_faces, mesh_distance_core, mesh_region_core
 from . import voxel_body_core as core
 from .voxel_core import VoxelError
 
@@ -21,6 +21,9 @@ FACES = 2500  # facets of the free surface, about
 SIZES = (1.0, 0.88, 1.13, 0.76, 0.66, 0.55, 0.45)  # of the facets, one after the other, until the solid is sound
 FOLD = -0.94  # the cosine between two facets side by side: less than 20 degrees between them is a fold
 NEEDLE = 0.02  # cubes: a shorter edge or a lower face is one
+NARROW = 0.05  # cubes: and up to here it is mended where that can be done
+TURNS = 8  # tries to mend it
+SPENT = 45000  # facets in all these tries together: about two minutes; then the best so far, or a refusal
 MOST = 2500  # faces of a form (form_wrap.MOST: more is no pleasure to edit)
 
 
@@ -42,7 +45,7 @@ def solid(grid, density, shape, keep=(), volume=None, known=None, faces=FACES, s
     # (a kept volume that sticks out of the original belongs to it from here on: walls they share become one)
     out_of_it = [k for k in volumes if k.cut(shape).Volume > 1e-6 * k.Volume]
     if out_of_it:
-        shape = shape.fuse(out_of_it).removeSplitter()
+        shape = merge_faces.refined(shape.fuse(out_of_it), what="shape to keep")
     inside = mesh_of(shape, grid.step)
     kept = [mesh_of(k, grid.step) for k in keep]
 
@@ -59,7 +62,7 @@ def solid(grid, density, shape, keep=(), volume=None, known=None, faces=FACES, s
     say(0.7)
     # Big flat facets round a narrow neck can fold through one another, and OpenCASCADE calls that valid: no program can mesh
     # it for a strength check. So facets and solid are looked at, and made anew with facets of another size where that is so.
-    out, tries, needles = None, 0, ""
+    out, tries, needles, work.spent = None, 0, "", 0
     if facts["pieces"] == 1 and abs(facts["volume"] / core._volume(*core._closed(*inside, "The part")) - 1.0) < 1e-9:
         out = shape.Solids[0] if len(shape.Solids) == 1 else shape  # (nothing is taken away)
     worst = ""
@@ -67,11 +70,11 @@ def solid(grid, density, shape, keep=(), volume=None, known=None, faces=FACES, s
         tries += 1
         made, left = _one_solid(work, shape, volumes, facts, faces, size, lambda: say(0.7 + 0.28 * tries / (tries + 2.0)))
         if made is None:
-            worst = left
+            worst = left or worst
         elif out is None or not left:
             out, needles = made, left
         # (tiny edges alone can be meshed, with a few poor elements: better than nothing where none of three sizes is without)
-        if out is not None and (not needles or tries >= 3):
+        if work.spent >= 0.9 * SPENT or out is not None and (not needles or tries >= 3):
             break
     if out is None:
         raise VoxelError("The body could not be made into a clean solid (%s). Try cubes of another size." % worst)
@@ -86,30 +89,34 @@ def _one_solid(work, shape, volumes, facts, faces, size, tell):
     """(the solid with facets `size` times as long as usual, or None; what is wrong with it: "" or a few words)."""
     tell()
     p, t = coarse(work, faces, 0.0, size)
-    best, last, off = None, "", 0.0
-    for turn in range(6):
-        if folded(p, t):
-            return best[:2] if best else (None, "it goes through itself")
+    best, off, why = None, 0.0, ""
+    for turn in range(TURNS):
+        if work.spent + len(t) > SPENT and (best or work.spent):
+            break
+        work.spent += len(t)
+        why = "it goes through itself" if folded(p, t) else ""
         tell()
         try:
-            made = _common(_facetted(p, t), shape, volumes, facts["pieces"])
+            made = None if why else _common(_facetted(p, t), shape, volumes, facts["pieces"])
         except (VoxelError, Part.OCCError):
-            return best[:2] if best else (None, "it could not be cut to the original")
-        if turn == 0 and abs(made.Volume - facts["volume"]) > 0.003 * facts["volume"]:
+            made, why = None, "it could not be cut to the original"
+        if made is not None and turn == 0 and abs(made.Volume - facts["volume"]) > 0.003 * facts["volume"]:
             # (off by what the flat facets cut away: made up for once)
             off = (facts["volume"] - made.Volume) / max(work.free_area, 1e-9)
             p, t = coarse(work, faces, off, size)
             continue
-        last, places = _looked_at(made, work.step)
-        if last and not places:
-            return best[:2] if best else (None, last)
-        if best is None or len(places) < best[2]:
-            best = made, last, len(places)
-        if not places or len(places) > 60:
+        if made is not None:
+            words, places = _looked_at(made, work.step)
+            why = "" if places else words
+            if not why and (best is None or (words != "", len(places)) < (best[1] != "", len(best[2]))):
+                best = made, words, places, p
+        if best is None:
+            return None, why
+        if not best[2]:
             break
-        # only there: elsewhere it is good, and each new surface all over would have needles of its own
-        p = core.nudged(p, t, places, 0.12 * work.edge * work.step, turn)
-    return best[:2]
+        # only there, from the best so far: a new surface all over would have needles of its own
+        p = core.nudged(best[3], t, best[2][:60], 0.12 * work.edge * work.step, turn)
+    return best[:2] if best else (None, why)
 
 
 def folded(p, t):
@@ -117,10 +124,7 @@ def folded(p, t):
     import numpy as np
 
     n = np.cross(p[t[:, 1]] - p[t[:, 0]], p[t[:, 2]] - p[t[:, 0]])
-    n = n / np.maximum(np.linalg.norm(n, axis=1), 1e-300)[:, None]
-    a, b = t.reshape(-1), np.roll(t, -1, axis=1).reshape(-1)
-    order = np.argsort(np.minimum(a, b) * len(p) + np.maximum(a, b), kind="stable").reshape(-1, 2) // 3
-    return bool((np.einsum("ij,ij->i", n[order[:, 0]], n[order[:, 1]]) < FOLD).any()) or core.crosses(p, t)
+    return bool((core._bend(n, core._side_by_side(t)) < FOLD).any()) or core.crosses(p, t)
 
 
 def flaw(shape, step):
@@ -130,7 +134,8 @@ def flaw(shape, step):
 
 
 def _looked_at(shape, step):
-    """(flaw's words, [the places of tiny edges and slivers]): no places with words: the body is broken."""
+    """(flaw's words, [the places of short edges and narrow faces]): words without places: the body is broken; places
+    without words: narrow, but no needle yet (Gmsh makes poor elements there all the same)."""
     if not shape.isValid() or not shape.Solids:
         return "not valid", []
     for solid in shape.Solids:
@@ -141,13 +146,42 @@ def _looked_at(shape, step):
                 return "a gap", []
             if core.crosses(p, t):
                 return "it goes through itself", []
-    places = [tuple(e.CenterOfMass) for e in shape.Edges if e.Length < NEEDLE * step]
-    words = "a tiny edge" if places else ""
-    for face in shape.Faces:
-        if 2.0 * face.Area / max(e.Length for e in face.Edges) < NEEDLE * step:
-            places.append(tuple(face.CenterOfMass))
-            words = words or "a sliver of a face"
+    small = [(e.Length, "a tiny edge", e) for e in shape.Edges]
+    small += [(2.0 * f.Area / max(e.Length for e in f.Edges), "a sliver of a face", f) for f in shape.Faces]
+    small += _strips(shape, step)
+    small = sorted((one for one in small if one[0] < NARROW * step), key=lambda one: one[0])
+    words = next((said for size, said, _ in small if size < NEEDLE * step), "")
+    places = [one if isinstance(one, tuple) else tuple(one.CenterOfMass) for _, _, one in small]
     return words, places
+
+
+def _strips(shape, step):
+    """[(width, words, place)] where the outline of a face nearly touches itself: a corner next to an edge it does not
+    belong to. No edge is short there, but a mesh has to squeeze through."""
+    import numpy as np
+
+    out = []
+    for face in shape.Faces:
+        edges = face.Edges
+        if len(edges) <= 3 and all(isinstance(e.Curve, Part.Line) for e in edges):
+            continue  # (a triangle: its height says it)
+        lines = [np.array([tuple(q) for q in (
+            [v.Point for v in e.Vertexes] if isinstance(e.Curve, Part.Line) else e.discretize(Deflection=0.002 * step))])
+            for e in edges if e.Length > 1e-9]
+        lines = [line for line in lines if len(line) > 1]
+        if not lines:
+            continue
+        a, b = np.vstack([line[:-1] for line in lines]), np.vstack([line[1:] for line in lines])
+        ends = np.array([line[[0, -1]] for line in lines])[np.repeat(np.arange(len(lines)), [len(line) - 1 for line in lines])]
+        at = np.array([tuple(v.Point) for v in face.Vertexes])
+        way = b - a
+        part = np.clip(np.einsum("vsk,sk->vs", at[:, None] - a, way) / np.maximum((way * way).sum(axis=1), 1e-300), 0.0, 1.0)
+        far = np.linalg.norm(at[:, None] - a - part[..., None] * way, axis=2)
+        own = np.linalg.norm(at[:, None, None] - ends, axis=3).min(axis=2) < 1e-6
+        far[own] = np.inf
+        near = far.min(axis=1)
+        out += [(float(near[k]), "a strip of a face", tuple(at[k].tolist())) for k in np.flatnonzero(near < NARROW * step)]
+    return out
 
 
 def mesh_of(shape, step):
@@ -179,16 +213,21 @@ def coarse(work, faces, off=0.0, size=1.0):
     original = work.around()
     work.edge = edge
     many = len(work.inside[1])
-    q = core.flush(core.flush(q, f, original[many:], -1), f, original[:many], 1)
+    for past in (0.5, 0.3, 0.15):  # (less where that much would turn a triangle over)
+        q = core.flush(core.flush(q, f, original[many:], -1, past=past), f, original[:many], 1, past=past)
     q = core.clear_of(q, f, original, 0.2 * edge)
     return work.in_mm(core.clear_of_edges(q, f, original, 0.12 * edge)), f
 
 
 def _facetted(p, f):
     """A closed mesh as a solid of flat triangles."""
-    shape = Part.Shape()
-    shape.makeShapeFromMesh(([App.Vector(*q) for q in p.tolist()], [tuple(t) for t in f.tolist()]), 1e-5, False)
-    out = Part.makeSolid(shape if shape.ShapeType == "Shell" else Part.makeShell(shape.Faces))
+    shape, level = Part.Shape(), App.getLogLevel("ElementMap")
+    App.setLogLevel("ElementMap", "Error")  # (FreeCAD names every facet, and would warn of thousands of names)
+    try:
+        shape.makeShapeFromMesh(([App.Vector(*q) for q in p.tolist()], [tuple(t) for t in f.tolist()]), 1e-5, False)
+        out = Part.makeSolid(shape if shape.ShapeType == "Shell" else Part.makeShell(shape.Faces))
+    finally:
+        App.setLogLevel("ElementMap", level)
     if out.Volume < 0:
         out.reverse()
     return out
@@ -202,7 +241,7 @@ def _common(free, shape, volumes, pieces):
     if volumes:
         out = out.fuse(volumes) if out.Solids else volumes[0].fuse(volumes[1:]) if volumes[1:] else volumes[0].copy()
         # (a hole that a kept volume and the original share is one round face again, not a piece from each)
-        whole = out.removeSplitter()
+        whole = merge_faces.refined(out, what="optimized body")
         if whole.isValid() and abs(whole.Volume - out.Volume) < 1e-6 * abs(out.Volume):
             out = whole
     solids = sorted(out.Solids, key=lambda s: -s.Volume)[: max(1, pieces)]
