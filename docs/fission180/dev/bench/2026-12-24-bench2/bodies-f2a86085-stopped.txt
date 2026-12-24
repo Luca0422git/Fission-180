@@ -1,0 +1,70 @@
+@@ bracket goal {'on': True, 'safety': 1.1, 'movement': None}
+@@ bracket mesh 1: 106783 nodes 615 s, most memory so far 1.9 GB solver 2.5 GB FreeCAD, counted 1.102 surely 1.102 at [21.1563, 16.2531, 0.0], sharp None own None cut None
+@@    Up SF 1.102 / 1.102, 825.5 MPa at [21.1563, 16.2531, 0.0], at the edge of what Fixed 1 holds (there 1690 MPa, grown 1.21 times), elements 0.429, open '' rough False long False least 1.5162258580497643
+@@    Out SF 1.246 / 1.417, 730.4 MPa at [38.6554, 97.5193, 2.0037], where its skin meets a round face (487 MPa there), elements 0.394, open 'the new skin meets a round face there in an inside corner of 123 degrees' rough True long True least 1.5168356088999764
+@@    Slanted SF 1.43 / 1.682, 636.4 MPa at [38.6554, 97.5193, 2.0037], where its skin meets a round face (424.3 MPa there), elements 0.394, open 'the new skin meets a round face there in an inside corner of 123 degrees' rough True long True least 1.7636815815757372
+@@    Twist SF 2.455 / 3.028, 370.7 MPa at [38.6554, 97.5193, 2.0037], where its skin meets a round face (247.2 MPa there), elements 0.394, open 'the new skin meets a round face there in an inside corner of 123 degrees' rough True long True least 2.9816820625538853
+@@ bracket mesh 2: 169469 nodes 594 s, most memory so far 2.6 GB solver 3.3 GB FreeCAD, counted 0.6356 surely 0.8668 at [38.7607, 97.3555, 1.3463], sharp None own None cut None
+@@    Up SF 1.104 / 1.104, 824 MPa at [20.874, 14.2983, 0.0], at the edge of what Fixed 1 holds (there 2148 MPa, grown 1.21 times), elements 0.255, open '' rough False long False least None
+@@    Out SF 0.6356 / 0.8668, 1432 MPa at [38.7607, 97.3555, 1.3463], where its skin meets a round face (954.4 MPa there), elements 0.0559, open 'the new skin meets a round face there in an inside corner of 105 degrees' rough False long False least None
+@@    Slanted SF 0.7266 / 0.9909, 1252 MPa at [38.7607, 97.3555, 1.3463], where its skin meets a round face (834.9 MPa there), elements 0.0559, open 'the new skin meets a round face there in an inside corner of 105 degrees' rough False long False least None
+@@    Twist SF 1.247 / 1.871, 729.6 MPa at [38.7607, 97.3555, 1.3463], where its skin meets a round face (486.4 MPa there), elements 0.0559, open 'the new skin meets a round face there in an inside corner of 105 degrees' rough False long False least None
+@@ VERDICT bracket (1.1 asked): red weak | Too weak: it bends for good or breaks under these loads (safety factor 0.867).
+@@ done
+@@ cut goal {'goal': 'light', 'movement': None, 'safety': 2.0}
+@@ cut mesh 1: 27625 nodes 36 s, most memory so far 0.4 GB solver 0.5 GB FreeCAD, counted 2.124 surely 2.361 at [25.0, 5.0, 0.1667], sharp None own None cut None
+@@    Load Case 1 SF 2.124 / 2.361, 129.9 MPa at [25.0, 5.0, 0.1667], in a crease, an inside corner of 90 degrees between two faces of its skin (at one point there 89.76 MPa), elements 1.32, open 'two faces of the new skin meet there in an inside corner of 90 degrees' rough True long True least 2.124308504622369
+@@    Aside SF 4.929 / 7.555, 56 MPa at [25.0, 5.0, 2.5], in a crease, an inside corner of 90 degrees between two faces of its skin (at one point there 34.3 MPa), elements 5, open 'two faces of the new skin meet there in an inside corner of 90 degrees' rough True long True least 4.928875093005202
+@@ cut mesh 2: 94607 nodes 147 s, most memory so far 1.8 GB solver 0.7 GB FreeCAD, counted 1.418 surely 2.256 at [25.0, 5.0, 9.8333], sharp None own None cut None
+@@    Load Case 1 SF 1.418 / 2.256, 194.6 MPa at [25.0, 5.0, 9.8333], in a crease, an inside corner of 90 degrees between two faces of its skin (at one point there 174 MPa), elements 0.266, open 'two faces of the new skin meet there in an inside corner of 90 degrees' rough False long False least None
+@@    Aside SF 3.713 / 6.498, 74.33 MPa at [25.0, 5.0, 5.6667], in a crease, an inside corner of 90 degrees between two faces of its skin (at one point there 52.49 MPa), elements 0.26, open 'two faces of the new skin meet there in an inside corner of 90 degrees' rough False long False least None
+@@ VERDICT cut (2 asked): amber unknown | Close to the limit: the safety factor is somewhere between 1.42 and 2.26, wanted 2. The stress there has no settled value: two faces of the new skin meet there in an inside corner of 90 degrees.
+@@ done
+@@ cut2 goal {'goal': 'light', 'movement': None, 'safety': 2.0}
+@@ cut2 mesh 1: 28662 nodes 38 s, most memory so far 0.4 GB solver 0.5 GB FreeCAD, counted 2.33 surely 2.382 at [25.0, 5.0, 10.0], sharp None own None cut None
+@@    Load Case 1 SF 2.33 / 2.382, 118.5 MPa at [25.0, 5.0, 10.0], in a crease, an inside corner of 90 degrees between two faces of its skin (at one point there 81.55 MPa), elements 1.81, open 'two faces of the new skin meet there in an inside corner of 90 degrees' rough True long True least 2.3299307489453267
+@@    Aside SF 6.207 / 7.561, 44.46 MPa at [25.0, 5.0, 7.5], in a crease, an inside corner of 90 degrees between two faces of its skin (at one point there 26.6 MPa), elements 5, open 'two faces of the new skin meet there in an inside corner of 90 degrees' rough True long True least 6.207411830281579
+@@ cut2 mesh 2: 95143 nodes 157 s, most memory so far 1.9 GB solver 0.8 GB FreeCAD, counted 1.595 surely 2.368 at [25.0, 5.0, 9.6667], sharp None own None cut None
+@@    Load Case 1 SF 1.595 / 2.368, 173.1 MPa at [25.0, 5.0, 9.6667], in a crease, an inside corner of 90 degrees between two faces of its skin (at one point there 166.6 MPa), elements 0.303, open 'two faces of the new skin meet there in an inside corner of 90 degrees' rough False long False least None
+@@    Aside SF 3.514 / 6.15, 78.54 MPa at [25.0, 5.0, 6.3333], in a crease, an inside corner of 90 degrees between two faces of its skin (at one point there 61.94 MPa), elements 0.381, open 'two faces of the new skin meet there in an inside corner of 90 degrees' rough True long True least 3.514017122897263
+@@ VERDICT cut2 (2 asked): amber unknown | Close to the limit: the safety factor is somewhere between 1.59 and 2.37, wanted 2. The stress there has no settled value: two faces of the new skin meet there in an inside corner of 90 degrees.
+@@ done
+@@ free2 goal {'goal': 'light', 'movement': None, 'safety': 2.0}
+@@ free5 goal {'goal': 'light', 'movement': None, 'safety': 2.0}
+@@ free5 mesh 1: 42038 nodes 212 s, most memory so far 4.0 GB solver 4.2 GB FreeCAD, counted 1.8 surely 2.531 at [19.6029, 7.2385, 6.3899], sharp None own None cut None
+@@    Load Case 1 SF 1.8 / 2.531, 153.3 MPa at [19.6029, 7.2385, 6.3899], in a crease, an inside corner of 92.8 degrees between two faces of its skin (at one point there 82.65 MPa), elements 2.23, open 'two faces of the new skin meet there in an inside corner of 93 degrees' rough True long True least 1.8002207999132345
+@@    Aside SF 2.019 / 4.213, 136.7 MPa at [17.9173, 14.0, 9.9867], in a crease, an inside corner of 113 degrees between two faces of its skin (at one point there 72.94 MPa), elements 0.484, open 'two faces of the new skin meet there in an inside corner of 113 degrees' rough True long False least 2.8566405699763244
+@@ free5 mesh 2: 136925 nodes 334 s, most memory so far 4.2 GB solver 4.6 GB FreeCAD, counted 1.021 surely 1.828 at [18.7663, -7.4335, 3.2379], sharp None own None cut None
+@@    Load Case 1 SF 1.021 / 1.828, 270.4 MPa at [18.7663, -7.4335, 3.2379], in a crease, an inside corner of 109 degrees between two faces of its skin (at one point there 175.9 MPa), elements 0.405, open 'two faces of the new skin meet there in an inside corner of 109 degrees' rough True long False least 1.87373548339428
+@@    Aside SF 1.52 / 3.154, 181.6 MPa at [17.9722, 13.6876, 10.0529], in a crease, an inside corner of 113 degrees between two faces of its skin (at one point there 168 MPa), elements 0.135, open 'two faces of the new skin meet there in an inside corner of 113 degrees' rough False long False least 4.57003468982078
+@@ VERDICT free5 (2 asked): red weak | Weaker than you asked for: the safety factor is between 1.02 and 1.83, wanted 2.
+@@ done
+@@ free6 goal {'goal': 'light', 'movement': None, 'safety': 2.0}
+@@ free6 mesh 1: 42591 nodes 326 s, most memory so far 3.4 GB solver 3.7 GB FreeCAD, counted 2.57 surely 2.57 at [3.9951, 0.1986, 10.0], sharp None own None cut None
+@@    Load Case 1 SF 2.57 / 2.57, 107.4 MPa at [3.9951, 0.1986, 10.0], at the edge of what Fixed 1 holds (there 223.7 MPa, grown 1.17 times), elements 0.306, open '' rough True long False least 2.7514402844292816
+@@    Aside SF 4.982 / 7.688, 55.4 MPa at [17.2963, 14.0, -1.4255], in a crease, an inside corner of 115 degrees between two faces of its skin (at one point there 33.91 MPa), elements 0.641, open 'two faces of the new skin meet there in an inside corner of 115 degrees' rough True long True least 4.981590308718084
+@@ free6 mesh 2: 186688 nodes 502 s, most memory so far 3.9 GB solver 3.7 GB FreeCAD, counted 1.822 surely 1.94 at [21.7381, -8.1097, 12.5016], sharp None own None cut None
+@@    Load Case 1 SF 1.822 / 1.94, 151.5 MPa at [21.7381, -8.1097, 12.5016], in a crease, an inside corner of 97.8 degrees between two faces of its skin (at one point there 99.81 MPa), elements 0.365, open 'two faces of the new skin meet there in an inside corner of 98 degrees' rough False long False least 2.914568432391352
+@@    Aside SF 3.169 / 5.596, 87.1 MPa at [17.3823, 13.5337, -1.6062], in a crease, an inside corner of 115 degrees between two faces of its skin (at one point there 61.02 MPa), elements 0.229, open 'two faces of the new skin meet there in an inside corner of 115 degrees' rough True long True least 3.1687930067667582
+@@ VERDICT free6 (2 asked): red weak | Weaker than you asked for: the safety factor is between 1.82 and 1.94, wanted 2.
+@@ done
+@@ gravity goal {'goal': 'stiff', 'mass': None, 'safety': 2.0}
+@@ mill2 goal {'goal': 'light', 'movement': None, 'safety': 2.0}
+@@ pair goal {'goal': 'stiff', 'mass': None, 'safety': 2.0}
+@@ pair mesh 1: 44226 nodes 142 s, most memory so far 1.0 GB solver 1.2 GB FreeCAD, counted 2.055 surely 2.099 at [10.7011, -10.4817, 8.4413], sharp None own None cut None
+@@    Load Case 1 SF 2.055 / 2.099, 134.3 MPa at [10.7011, -10.4817, 8.4413], in a crease, an inside corner of 112 degrees between two faces of its skin (at one point there 99.59 MPa), elements 1.62, open 'two faces of the new skin meet there in an inside corner of 112 degrees' rough True long True least 2.0551657256180236
+@@    Aside SF 3.925 / 6.702, 70.32 MPa at [10.5099, -10.2108, 8.0488], in a crease, an inside corner of 112 degrees between two faces of its skin (at one point there 42.32 MPa), elements 0.729, open 'two faces of the new skin meet there in an inside corner of 112 degrees' rough True long True least 3.92466240572074
+@@ pair mesh 2: 89662 nodes 182 s, most memory so far 1.6 GB solver 1.6 GB FreeCAD, counted 1.687 surely 2.1 at [10.7011, -10.4817, 8.4413], sharp None own None cut None
+@@    Load Case 1 SF 1.687 / 2.1, 163.6 MPa at [10.7011, -10.4817, 8.4413], in a crease, an inside corner of 112 degrees between two faces of its skin (at one point there 115.1 MPa), elements 0.225, open 'two faces of the new skin meet there in an inside corner of 112 degrees' rough False long False least 3.3117648553457633
+@@    Aside SF 2.905 / 5.708, 95 MPa at [10.0, -9.4886, 7.002], in a crease, an inside corner of 112 degrees between two faces of its skin (at one point there 67.15 MPa), elements 0.179, open 'two faces of the new skin meet there in an inside corner of 112 degrees' rough True long False least 5.792473177655945
+@@ VERDICT pair (2 asked): amber unknown | Close to the limit: the safety factor is somewhere between 1.69 and 2.1, wanted 2. The stress there has no settled value: two faces of the new skin meet there in an inside corner of 112 degrees.
+@@ done
+@@ print goal {'goal': 'light', 'movement': None, 'safety': 2.0}
+@@ print mesh 1: 42381 nodes 445 s, most memory so far 4.3 GB solver 4.3 GB FreeCAD, counted 2.27 surely 2.27 at [3.9951, -0.1987, 10.0], sharp None own None cut None
+@@    Load Case 1 SF 2.27 / 2.27, 121.6 MPa at [3.9951, -0.1987, 10.0], at the edge of what Fixed 1 holds (there 247.4 MPa, grown 1.23 times), elements 0.292, open '' rough True long False least 2.6719175668043005
+@@    Aside SF 2.738 / 5.12, 100.8 MPa at [40.2823, 6.0753, 8.8537], in a crease, an inside corner of 106 degrees between two faces of its skin (at one point there 45.93 MPa), elements 2.41, open 'two faces of the new skin meet there in an inside corner of 106 degrees' rough True long True least 2.737702091748815
+@@ print mesh 2: 161627 nodes 361 s, most memory so far 4.3 GB solver 5.2 GB FreeCAD, counted 1.576 surely 1.863 at [22.4585, -7.0368, -3.5316], sharp None own None cut None
+@@    Load Case 1 SF 1.576 / 1.863, 175.1 MPa at [22.4585, -7.0368, -3.5316], in a crease, an inside corner of 152 degrees between two faces of its skin (at one point there 157.4 MPa), elements 0.0942, open 'the faces of the new skin are wide there against the thickness of the part' rough False long False least 3.061077880330109
+@@    Aside SF 1.699 / 2.772, 162.5 MPa at [40.2365, 6.1758, 8.7006], in a crease, an inside corner of 106 degrees between two faces of its skin (at one point there 98.35 MPa), elements 0.491, open 'two faces of the new skin meet there in an inside corner of 106 degrees' rough True long False least 2.308879874261129
+@@ VERDICT print (2 asked): red weak | Weaker than you asked for: the safety factor is between 1.58 and 1.86, wanted 2.
+@@ done
