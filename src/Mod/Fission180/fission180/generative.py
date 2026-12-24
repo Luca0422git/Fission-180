@@ -461,19 +461,6 @@ def _in_front(study, keep, how=None, outs=None):
     return out
 
 
-def _held_rims(study):
-    """[(body's label, edge)] round the faces that are held Fixed."""
-    sim, out = _sim(), []
-    for item in sim.items(study):
-        data = sim.item_data(item)
-        if item.Suppressed or data["category"] != "constraint" or data["kind"] != "fixed":
-            continue
-        for body, sub in _on(item):
-            if sub.startswith("Face"):
-                out += [(body.Label, e) for e in bodies.global_shape(body).getElement(sub).Edges]
-    return out
-
-
 class Space:
     """Where the part may be: .keep, .avoid (Part solids), .start, .box, .shape (everything material may be in, kept
     bodies included), .notes. making: the way of making whose rooms in front of faces it has (_Rooms). Made on the caller's thread."""
@@ -825,10 +812,11 @@ def _cases(setup, grid, solid):
     return shape_setup.cases_of(setup, grid, solid)
 
 
-def _check(shape, setup, element_size=0.0):
+def _check(shape, setup, element_size=0.0, like=None):
+    """like: the first check's result, when the same body is solved again with other elements."""
     from . import shape_study_check
 
-    return shape_study_check.Check(shape, setup, element_size)
+    return shape_study_check.Check(shape, setup, element_size, like=like)
 
 
 def _form(made, shape, keep, step, tell):
@@ -946,7 +934,6 @@ class Run:
                 raise GenerativeError(" ".join(refused))
         self.step = step
         self.kept_volume = sum(s.Volume for s in self.space.keep)
-        self.rims = _held_rims(study)
         self.places = {}  # how the free rooms open -> the space with them and what is made of it
         for making in (t.wish["making"] for t in self.tasks):
             key = _Rooms(making).key
@@ -1142,7 +1129,7 @@ class Run:
                 self._box["first"] = found  # (a narrow pass is none until a finer mesh says so too)
                 task.words = "Close to the limit: checking it once more with a finer mesh"
                 size = shape_study_core.FINER * (found.get("element") or found.get("usual") or self.step)
-                self._check = ENGINE["check"](self._box["made"].shape, self.setups[task.wish["material"]["key"]], size)
+                self._check = ENGINE["check"](self._box["made"].shape, self.setups[task.wish["material"]["key"]], size, like=found)
                 return
             if first is not None:
                 sure = bool(found) and found.get("safety") is not None
@@ -1474,13 +1461,6 @@ class Run:
         mass = core.mass_for(goal, task.tries, self.kept_volume * weight, WHOLE * self.whole_volume * weight)
         return "Too weak at this target mass: try about %s g, or leave the target mass open." % core.fmt(1e3 * mass, 2) if mass else ""
 
-    def _held_rim(self, at):
-        """The label of the kept body whose Fixed face has its rim at this place, or ""."""
-        import Part
-
-        place = Part.Vertex(App.Vector(*at)) if at else None
-        return next((label for label, rim in self.rims if place is not None and rim.distToShape(place)[0] < 0.02 * self.step), "")
-
     def _weakest(self, found):
         """Where the stress is highest, when that is at a body the search may not change."""
         import Part
@@ -1488,12 +1468,7 @@ class Run:
         at = found.get("at")
         if not at or found.get("safety") is None:
             return ""
-        label, place = self._held_rim(at), Part.Vertex(App.Vector(*at))
-        if label:
-            return (
-                "The highest stress is at the rim of the face of %s that is held Fixed: a study holds it perfectly stiff there, "
-                "which a real bolt does not." % label
-            )
+        place = Part.Vertex(App.Vector(*at))
         for label, shape in zip(self.space.kept_names, self.space.keep):
             if shape.isInside(place.Point, 1e-3, True) or shape.distToShape(place)[0] < 0.02 * self.step:
                 return "The highest stress is at %s, a body you keep: made thicker or bigger it carries more." % label

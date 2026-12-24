@@ -109,8 +109,8 @@ class Check:
 
     ratio, seen = 1.1, []
 
-    def __init__(self, shape, setup, element_size=0.0):
-        self.shape, self.setup, self.turns, self.size = shape, setup, 0, element_size
+    def __init__(self, shape, setup, element_size=0.0, like=None):
+        self.shape, self.setup, self.turns, self.size, self.like = shape, setup, 0, element_size, like
         Check.seen.append(self)
         self.message = "no answer"
 
@@ -529,7 +529,7 @@ def corrected():
     Check.seen.clear()
     STATE["finer"] = 0.9
     run, row = go(1.2, searches=1)
-    check(row["state"] == core.MEETS and row["tries"] == 1 and len(Check.seen) == 3 and not Check.seen[2].size and Check.seen[1].size > 0, "a narrow pass is checked again with smaller elements, the form once", (row, len(Check.seen)))
+    check(row["state"] == core.MEETS and row["tries"] == 1 and len(Check.seen) == 3 and not Check.seen[2].size and Check.seen[1].like == Check.seen[0].result and Check.seen[1].size > 0, "a narrow pass is checked again with smaller elements, the form once", (row, len(Check.seen)))
     near(row["safety"], 2.4 * 0.9, "and the lower number counts")
     check(any("made twice" in n and "2.4" in n and "2.16" in n for n in row["notes"]), "both can be read", row["notes"])
     run, row = go(1.05, searches=1)
