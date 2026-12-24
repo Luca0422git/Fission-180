@@ -463,6 +463,9 @@ def cells_in(grid, solid, region):
 # -- the verdict ---------------------------------------------------------------------------------------
 GOOD, WEAK, UNKNOWN = "good", "weak", "unknown"
 MOVEMENT_APART, SAFETY_APART = 1.5, 2.0  # times
+HOLLOW = (
+    "There is %s inside the part: a mill cannot reach it, and a resin or powder printer leaves its material in it. A smaller weight "
+    "or a finer Detail often opens it.")
 NOT_MET = " But the shape is not all it should be: read the notes."
 
 
@@ -821,6 +824,11 @@ def in_units(text, unit, factor):
     if not text or factor == 1.0:
         return text
     return _LENGTHS.sub(lambda m: "%s %s" % (re.sub(_NUMBER, lambda n: fmt(float(n[0]) / factor, 3), m[1]), unit), text)
+
+
+def hollow(count):
+    """The note for `count` closed hollows in the new body, "" for none."""
+    return HOLLOW % ("a closed hollow" if count == 1 else "%d closed hollows" % count) if count else ""
 
 
 def weight_text(kg, imperial=False, digits=3):
