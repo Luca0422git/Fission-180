@@ -172,6 +172,8 @@ def _against_schematic(design, report):
     # (a net that comes in by a connector has no power output either: _unfed() tells those apart)
     checked = erc.check(design, nets)
     wrong = [one for one in checked if one.severity == "error" and one.rule != "power_pin_not_driven"]
+    report.problems += [one.text + " Without them it gets no supply." for one in checked if one.rule == "missing_power_pin"][:3]
+    report.notes += makeable.other_packages(nets)[:3]
     names = [one for one in checked if one.rule in ("isolated_pin_label", "similar_labels", "similar_power", "similar_label_and_power")]
     if names:
         report.notes.append("A net's name may be mistyped: %s%s" % (names[0].text, " And %d more like it." % (len(names) - 1) if len(names) > 1 else ""))

@@ -2,9 +2,10 @@
 """What a board house would make without a word, and what then cannot work: copper beside the board or in a cut-out, copper
 without a size, pads under the solder mask. (The rule check, drc.py, has KiCad's rules; it has none for these.)
 
-    problems(design, polygons) -> [sentence]      polygons: items.outline(board)[0]"""
+    problems(design, polygons) -> [sentence]      polygons: items.outline(board)[0]
+    other_packages(nets) -> [sentence]            nets: netlist.build(schematic)"""
 
-from . import items, place, poly
+from . import items, parts, place, poly
 
 
 def _names(many, most=4):
@@ -60,6 +61,25 @@ def problems(design, polygons):
     if covered:
         out.append("Under the solder mask, so nothing can be soldered to it: %s." % _names(covered))
     return out
+
+
+_FAMILY = ("Transistors", "Regulators", "Sensors")
+
+
+def other_packages(nets):
+    """[sentence]: a transistor or regulator of our library in a package it does not come in there. Makers give the same part
+    another order of pins in another package (2N3904: E B C in TO-92, B E C as MMBT3904 in SOT-23), and a number says nothing about it."""
+    known = {}
+    for one in parts.library().parts:
+        if one.category in _FAMILY and one.footprint:
+            known.setdefault(one.symbol, set()).add(_family(one.footprint))
+    return ["%s (%s) is in the package %s; the order of its pins was compared for %s only. Look into the data sheet of the part you will buy: the same pin "
+            "numbers may be other pins." % (reference, one.value or "no value", _family(one.footprint), " and ".join(sorted(known[one.symbol])))
+            for reference, one in nets.parts.items() if one.on_board and one.footprint and _family(one.footprint) not in known.get(one.symbol, {_family(one.footprint)})]
+
+
+def _family(footprint):
+    return footprint.rpartition(":")[2].partition("_")[0]
 
 
 def _opening(board, footprint, pad):

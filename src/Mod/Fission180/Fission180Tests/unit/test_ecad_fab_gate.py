@@ -3,7 +3,7 @@
 
 import pytest
 
-from fission180.ecad import drc, fab, fab_view, gerber, model as m, script_board, script_sch, sync
+from fission180.ecad import drc, fab, fab_view, gerber, model as m, parts, script_board, script_sch, swap_footprint, sync
 
 MM = 1_000_000
 
@@ -189,3 +189,18 @@ def test_two_layers_of_one_name_are_two_files():
             layer.title = "GND" if layer.name == "In1.Cu" else "Gnd"
     made = gerber.files(design, gerber.Options(protel=False))
     assert len(made) == len(gerber.default_layers(design.board)) + 1
+
+
+def test_a_transistor_in_a_package_with_another_order_of_pins():
+    design = m.new_design("T")
+    script_sch.run(design, [part("2N3904", "Q1", {"1": "GND", "2": "B", "3": "C"}), part("MMBT3904", "Q2", {"1": "B", "2": "GND", "3": "C"})])
+    assert "Look into the data sheet" not in said(design)[1]
+    swap_footprint.replace(design, [on_board(design, "Q1").uid], parts.footprint("SOT-23"))
+    notes = said(design)[1]
+    assert "Q1 (2N3904) is in the package SOT-23; the order of its pins was compared for TO-92 only" in notes and "Q2 (" not in notes
+
+
+def test_a_chip_whose_supply_pins_are_not_drawn():
+    design = m.new_design("T")
+    script_sch.run(design, [part("LM358 SOIC-8", "U1", {"3": "A", "1": "B", "2": "B"})])
+    assert "Unit C of U1 has power pins and is not on a sheet" in said(design)[0]
