@@ -763,6 +763,7 @@ class Packing(unittest.TestCase):
                 core.unpack(bad)
 
 
+@unittest.skipIf(np is None, "NumPy needed")
 class Words(unittest.TestCase):
     def test_progress_says_how_much_once(self):
         self.assertEqual(core.short_words("Try 1, 31.0 % of the material: Round 53: 31.0 % of the material"), "Try 1, 31.0 % of the material, round 53")
