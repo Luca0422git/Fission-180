@@ -649,6 +649,10 @@ class BlendPanel(Panel):
             self.base = solid_base(self.body)
         if self.base is not None and not self.base.Shape.isNull():
             self.info = _same_info(info, self.base) or blend.ShapeInfo(self.base.Shape)
+            if feature is not None:
+                self.row_formulas = fillet_sets.set_anew(
+                    self.info, self.spec, self.groups, self.row_formulas
+                )
         try:
             # what the later steps are attached to, before this dialog changes anything
             self.keep = blend.References(self.body, feature if feature is not None else self.base)

@@ -174,6 +174,7 @@ def _named(design, name):
 def create(doc, name="Electronics", copper=2, design=None, texts=None):
     """A new electronics design in `doc`, with `design` or an empty one in it: one undo step, or part of the open one.
     `texts`: store.dump(design) made before (a big design read beside the window)."""
+    name = store.whole(name)
     design = design or model.new_design(name, copper)
     if texts is not None and design.name != name:
         texts = dict(texts, **store.dump(_named(design, name), ["design"]))
@@ -221,7 +222,7 @@ def remove(obj, name="Delete Electronics Design"):
 def rename(obj, name):
     """Its name in the browser and on its tabs: one undo step."""
     with edit(obj, "Rename %s" % obj.Label, ["design"]) as design:
-        design.name = name
+        design.name = store.whole(name)
 
 
 DAMAGED = "%s is damaged in this file: %s. Nothing of it was changed: open an earlier version of this design (File > Version History), or delete it."

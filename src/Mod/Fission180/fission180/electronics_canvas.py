@@ -1101,7 +1101,7 @@ def read_length(text, unit="mm"):
             break
     if not text:
         raise ValueError("Type a length, for example 1.27 mm or 50 mil.")
-    return int(round(typed_number.worked_out(text) * UNITS[unit][0]))
+    return units.typed(typed_number.worked_out(text) * UNITS[unit][0] / units.MM)
 
 
 def design_unit(doc):

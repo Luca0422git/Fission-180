@@ -179,11 +179,56 @@ def names():
     App.closeDocument(doc.Name)
 
 
+def asked():
+    """What an AI asks wrongly or too much of: refused with a sentence, all or nothing, one undo step."""
+    from fission180.ai import headless
+
+    host = headless.HeadlessHost()
+
+    def call(tool, **args):
+        answer = headless.call(tool, args, host)
+        return answer["is_error"], answer["text"]
+
+    doc = new_doc("Asked")
+    obj = lamp(doc)
+
+    def same(tool, words, what, **args):
+        was, steps = electronics.texts_of(obj), doc.UndoCount
+        wrong, text = call(tool, **args)
+        say(wrong and words in text and electronics.texts_of(obj) == was and doc.UndoCount == steps, what, (text, doc.UndoCount - steps))
+
+    # (FreeCAD worked at the 3D board until the computer had no memory left)
+    same("electronics_board", "too far", "a board of a million kilometres is refused", ops=[{"do": "outline", "size": [1e12, 20]}])
+    same("electronics_schematic", "too far", "a part far off the sheet is refused", ops=[{"do": "move", "refs": ["R1"], "at": [1e30, 0]}])
+
+    # (half a character in a label: FreeCAD crashed)
+    wrong, text = call("electronics_schematic", ops=[{"do": "set", "refs": ["R1"], "value": "3\ud83d"}])
+    say(not wrong and doc.UndoCount, "half a character is no crash", ascii(text))
+    electronics.rename(obj, "La\udcffmp")
+    say(obj.Label == "La\ufffdmp" and electronics.create(doc, "\ud83d").Label == "\ufffd", "half a character in a design's name", ascii(obj.Label))
+    with electronics.edit(obj, "Value") as design:
+        next(f for f in design.board.footprints[0].fields if f.name == "Reference").value = "X\udcff"
+    say("X\ufffd" in [one.Label for one in doc.Objects], "half a character in a part's name", ascii([one.Label for one in doc.Objects]))
+    doc.undo()
+
+    # -- an outline and a box in one call
+    sketch = step(doc, "Sketch", lambda: _drawn(doc, 60, 40))
+    same("electronics_to_design", "at the board's edge", "no box: the outline is not taken either", design=obj.Name, outline=sketch.Name,
+         enclosure={"openings": {"R99": True}})
+    steps, was = doc.UndoCount, electronics.texts_of(obj)
+    wrong, text = call("electronics_to_design", design=obj.Name, outline=sketch.Name, enclosure={})
+    say(not wrong and doc.UndoCount == steps + 1 and electronics_sketch.linked(obj) is not None, "outline, 3D board and box: one undo step", (text, doc.UndoCount - steps))
+    doc.undo()
+    say(electronics.texts_of(obj) == was and electronics_sketch.linked(obj) is None and not list(enclosure.enclosures(obj)), "Undo takes all of it back")
+    App.closeDocument(doc.Name)
+
+
 def main():
     try:
         damaged()
         deleted()
         names()
+        asked()
     except Exception:
         say(False, "stopped", traceback.format_exc())
     print("[Fission 180] electronics kept done %d" % _count[0], flush=True)

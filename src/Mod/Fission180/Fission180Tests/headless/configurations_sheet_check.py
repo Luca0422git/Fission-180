@@ -11,6 +11,7 @@ import tempfile
 
 import FreeCAD as App
 
+from Fission180Tests.headless import work_clock
 from Fission180Tests.headless import configurations_check as cc
 from fission180 import bodies, body_visibility, material, parameters, sheet_files
 from fission180 import configurations as conf
@@ -344,19 +345,17 @@ def units():
 
 def big():
     """100 configurations, a column of numbers and one of formulas: read and written in no time."""
-    import time
-
     doc, _block, _second, ids = full()
     lines = grid(doc)
     for i in range(300):
         new = list(lines[2])
         new[0], new[1], new[-1] = "Row %d" % i, 21 + i, None
         lines.append(new)
-    start = time.time()
+    start = work_clock.start()
     plan = cs.plan(doc, sheet_of(lines))
-    read = time.time() - start
+    read = work_clock.since(start)
     cs.apply(doc, plan)
-    took = time.time() - start
+    took = work_clock.since(start)
     check(len(conf.load(doc)["rows"]) == 303, "300 new ones")
     print("configurations sheet 300 lines: read %.2f s, in the table %.2f s" % (read, took), flush=True)
     check(took < 30, "300 lines are quick", took)

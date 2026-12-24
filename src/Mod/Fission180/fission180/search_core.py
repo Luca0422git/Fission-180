@@ -283,6 +283,7 @@ NEVER_HERE = {
     "Fission180_ElecSwitchPCB": ("electronics_ui", "no_pcb"),
     "Fission180_ElecLibrary": ("electronics_ui", "no_library"),
     "Fission180_Elec3DPCB": ("electronics_ui", "no_board3d"),
+    "Fission180_CreateForm": ("form_ui", "problem"),
 }
 
 
@@ -317,6 +318,9 @@ def why_greyed(name, note="", facts=None):
     {"design": a design is open, "sketch": a sketch is open, "results": a study's results
     show, "study": the type of the active simulation study}."""
     facts = facts or {}
+    never = why_never(name)  # (first: opening a design would not help)
+    if never:
+        return never
     if not facts.get("design", True):
         return NO_DESIGN
     if is_sketch_command(name) and not facts.get("sketch"):
@@ -329,9 +333,6 @@ def why_greyed(name, note="", facts=None):
         said = simulation_studies_core.refuses(facts["study"], name)
         if said:
             return said
-    never = why_never(name)
-    if never:
-        return never
     if name in WHY:
         return WHY[name]
     said = electronics_says(name)

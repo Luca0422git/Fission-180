@@ -94,6 +94,7 @@ empty row refused, edit from the timeline, undo / redo, save / reopen); goldens
 | Problems are shown in the dialog | Same, in plain words: an axis through the profile, a cut that misses the part, removes all of it or has no solid before it (FreeCAD's Groove accepts these silently), separate solids in one body |
 | OK / Enter, Cancel / Esc, one undo step | Same; Enter works with the mouse over the 3D view, Ctrl+Z in the dialog cancels the revolve being made, Ctrl+S / N / O finish it first, other command keys keep a good revolve and start the command. A dialog closed without a change keeps the Redo list |
 | Edit: double-click the revolve in the timeline | Same: profile, axis, type (To with its object), direction, angles, formulas and operation are offered again; the sketches are shown so a line can be re-picked as the axis |
+| A Join holds the whole part and all that is turned; a Cut takes away all of it | OpenCASCADE's answer was taken as it came: a side of a block turned a full circle round its own edge left the block as it was, or smaller, without a word | Checked as soon as it is computed; a wrong one is done again in wedges, and when no way is right the part stays as it was and the step says so in yellow (`revolve_guard.py`; `revolve_guard_check.py` compares with points and with eighths) |
 
 ## Known gaps (never faked)
 

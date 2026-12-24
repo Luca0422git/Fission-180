@@ -159,7 +159,7 @@ def open_file(path):
 
     doc = App.newDocument(_doc_name(design.name or "Electronics"))
     try:
-        doc.Label = design.name or "Electronics"
+        doc.Label = store.whole(design.name) or "Electronics"
         obj = _put(doc, path, design, texts)
         doc.clearUndos()  # (the design begins like this)
         _show(obj, path)
