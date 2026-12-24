@@ -86,7 +86,7 @@ then failed at its last step).
 ## Who gets what
 
 - **Windows, installed or portable:** Update now (Help > Check for Updates, or the update icon
-  at the top right). A few MB, about a minute.
+  at the top right). About 44 MB, a minute or two.
 - **Linux AppImage:** Update now too (from 0.1.0-beta.3.3.6 on): the whole AppImage comes down
   (a few hundred MB), is checked, and replaces the old file when Fission 180 closes; Fission 180
   starts again. An AppImage older than 0.1.0-beta.3.3.6, or one in a folder Fission 180 cannot
