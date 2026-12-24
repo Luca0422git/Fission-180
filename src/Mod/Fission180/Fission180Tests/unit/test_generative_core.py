@@ -305,6 +305,12 @@ class Tries(unittest.TestCase):
         new = core.next_try(self.goal, self.tries((1, 35.31, 1.84), (1, 39.65, 1.48)), 18.9)
         self.assertTrue(46.0 < new["mass"] < 50.0, new)
 
+    def test_lighter_and_it_holds_all_the_same_takes_longer_steps(self):
+        """2026-12-24: 2.81 at 79.2 g, 2.93 at 77.3, 2.91 at 74.3, 2.99 at 71.4: four of the six tries for 10 % of the weight."""
+        two = core.next_try(self.goal, self.tries((1, 79.21, 2.81), (1, 77.33, 2.93)), 18.9)["mass"] / 77.33
+        three = core.next_try(self.goal, self.tries((1, 79.21, 2.81), (1, 77.33, 2.93), (1, 70.0, 2.95)), 18.9)["mass"] / 70.0
+        self.assertTrue(three < two < 0.93, (two, three))
+
     def test_much_too_strong_gets_thinner_first(self):
         new = core.next_try(self.goal, self.tries((1, 40.0, 3.4)), 18.9)
         self.assertEqual(new["shape"], 1)

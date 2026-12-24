@@ -257,8 +257,8 @@ def the_space():
     near(space.box[0], -15.0, "the box reaches the margin past the kept bodies")
     near(space.box[5], 15.0, "above too")
     # by hand: the box 90 x 30 x 20 less the tool 10 x 10 x 20, less two holes d 8 that stand 16 mm out on both sides (20 deep),
-    # less the room of a bolt's head d 16 round each of their four mouths, 5 mm to the box's end
-    heads = 4 * math.pi * (64 - 16) * 5
+    # less the room in front of each boss's two end faces: 20 x 20, 5 mm on, at the box's end, 30 x 30
+    heads = 4 * 5 * ((400 + 600 + 900) / 3 - math.pi * 4 * 4)
     near(space.shape.Volume, 90 * 30 * 20 - 10 * 10 * 20 - 2 * math.pi * 16 * 20 - heads, "the space's volume")
     gen.change_settings(study, {"holes": False})
     filled = 90 * 30 * 20 - 10 * 10 * 20  # (the holes are free to grow into)
@@ -287,6 +287,23 @@ def the_space():
     inside = (abs(centres[:, 0] - 30) < 5) & (abs(centres[:, 1]) < 5)
     check(not inside.any(), "no cube where the avoided body is")
     App.closeDocument(doc.Name)
+
+
+def mouths():
+    """The room in front of a hole's end, against the volumes of cones by hand."""
+
+    def cone(a, b, high):
+        return math.pi * high / 3 * (a * a + a * b + b * b)
+
+    up, top = V(0, 0, 1), V(0, 0, 10)
+    hole = Part.makeCylinder(4, 10)
+    boss = Part.makeCylinder(9, 10).cut(hole)
+    near(sum(s.Volume for s in gen._mouth([boss], top, up, 4.0)), cone(9, 17, 8), "a round boss: all of its end face")
+    plate = Part.makeBox(80, 60, 10, V(-20, -30, 0)).cut(hole)
+    near(sum(s.Volume for s in gen._mouth([plate], top, up, 4.0)), cone(8, 16, 8), "a hole in a plate: a ring round it")
+    wall = Part.makeBox(4, 60, 20, V(10, -30, 10))
+    room = gen._mouth([boss, wall], top, up, 4.0)
+    check(all(s.isValid() and s.common(wall).Volume < 1e-6 for s in room), "another kept body beside it stays whole")
 
 
 def outcomes_made():
@@ -566,7 +583,7 @@ def main():
         check(False, "the real optimizer takes what a second try gives it", exc)
     stand_in()
 
-    for one in (studies_apart, checks_before, the_space, outcomes_made, corrected, cancelled, the_real_study, undone, refusal):
+    for one in (studies_apart, checks_before, the_space, mouths, outcomes_made, corrected, cancelled, the_real_study, undone, refusal):
         try:
             one()
         except Exception:

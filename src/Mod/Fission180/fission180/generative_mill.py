@@ -23,6 +23,7 @@ SIDES = {"+x": (0, 1), "-x": (0, -1), "+y": (1, 1), "-y": (1, -1), "+z": (2, 1),
 ROUND = 1.0 - 1.0 / math.sqrt(2.0)  # of the radius: so much wider, a square corner is cut clear
 CELLS = 12.0  # of the finer grid in the cutter's radius
 FAR = 1e3
+ROUNDED = 3.0  # cubes: the radius (it comes out nearer 2.5) in the corner between a kept body and what grew on it
 SPARE = 0.2  # cubes: the rule is kept for a cutter with so much more radius; making facets of the surface takes about that
 
 
@@ -59,6 +60,42 @@ def _mean(layer, k):
     return layer.reshape(layer.shape[0] // k, k, layer.shape[1] // k, k).mean(axis=(1, 3))
 
 
+def blended(depth, held):
+    """The depth field with the corner between a kept body and what grew on it rounded out, by ROUNDED cubes: a sharp inner
+    corner is where a part breaks first, and where the check finds a stress that has no end."""
+    if held is None or not (np.asarray(held) > 0.5).any():
+        return depth
+    from scipy import ndimage
+
+    k = 2 if depth.size < 400000 else 1
+
+    def closed(solid):
+        """(rounded out, as it was): both as distances to the surface."""
+        fine = ndimage.zoom(solid, k, order=1, mode="nearest", grid_mode=True) * k if k > 1 else solid
+        both = _shrink(_grow(fine, ROUNDED * k), ROUNDED * k), _grow(fine, 0.0)
+        if k == 1:
+            return both
+        size = [n for one in solid.shape for n in (one, k)]
+        return [f.reshape(size).mean(axis=(1, 3, 5)) / k for f in both]
+
+    inside, own = np.asarray(held) > 0.5, _held_depth(held)
+    out, before = closed(np.where(inside, own, np.maximum(depth, own)))
+    alone, bodies = closed(own)
+    near = ndimage.distance_transform_edt(~inside) <= ROUNDED + 1.0
+    # (a corner or a gap that the kept bodies have themselves stays)
+    some = near & ~inside & (out > before + 0.1) & (alone <= bodies + 0.1)
+    return np.where(some, np.maximum(depth, out), depth)
+
+
+def _held_depth(held):
+    """The kept bodies as a depth field: right at their faces, 1 farther in."""
+    deep = np.asarray(held) >= 0.98
+    for axis in range(deep.ndim):
+        for way in (1, -1):
+            deep = deep & (np.roll(held, way, axis=axis) >= 0.98)
+    return np.where(deep, 1.0, np.where(held > 0.02, held - 0.5, -FAR))
+
+
 def bare(depth, held):
     """The depth field with the surface a little inside a kept body wherever nothing grows on it. Smoothing and moving the
     surface for the volume else lay a skin on the body's own faces, half a cube thick at most, with shadows of its own; the
@@ -82,7 +119,7 @@ class Outline:
         self.axis = "xyz".index(along)
 
     def apply(self, depth, grid, pad, held=None):
-        layers = np.moveaxis(np.clip(np.asarray(depth, float), -3.0, 3.0), self.axis, 0)
+        layers = np.moveaxis(np.clip(blended(np.asarray(depth, float), held), -3.0, 3.0), self.axis, 0)
         count = np.ones(layers.shape)
         if held is not None:
             count = np.where(np.moveaxis(np.asarray(held), self.axis, 0) > 0.5, 1e-6, 1.0)  # (kept all through: any will do)
@@ -335,18 +372,14 @@ class Rule:
     def apply(self, depth, grid, pad, held=None):
         """The depth field with the rule kept. held: 0..1, the kept bodies' part of each cube (same shape): material too, but
         there already and not to be changed."""
-        depth = bare(np.asarray(depth, float), held)
+        depth = bare(blended(np.asarray(depth, float), held), held)
         free = self.free(grid, pad)
         if free is not None:
             depth = np.minimum(depth, -free)
         solid = depth
         if held is not None:
             held = np.asarray(held, float)
-            deep = held >= 0.98
-            for axis in range(3):
-                for way in (1, -1):
-                    deep = deep & (np.roll(held, way, axis=axis) >= 0.98)
-            solid = np.where(deep, 1.0, np.where(held > 0.02, np.maximum(depth, held - 0.5), depth))
+            solid = np.maximum(depth, _held_depth(held))
         blocked = None
         for axis, sign in self.ways:
             one = np.moveaxis(solid, axis, 0)
