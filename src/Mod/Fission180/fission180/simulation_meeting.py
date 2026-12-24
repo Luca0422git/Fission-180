@@ -15,6 +15,41 @@ WENT_PAST = (
 ROOM = 0.1  # of the other body's size: how far past its way faces are still looked at
 
 
+def smooth_faces(mesh, start, skin, least=0.94):
+    """(on, round): the element faces of `skin` ([(volume, CalculiX face number)]) that go on from those
+    of `start` without an edge (the next one is turned by less than about 20 degrees, `least`: its
+    cosine), and the first row of those beyond an edge that turns away (a wall that stands up is not)."""
+    corners, normals, by_edge = {}, {}, {}
+    for row in set(skin) | set(start):
+        nodes = mesh.volumes[row[0]]
+        a, b, c = corners[row] = tuple(nodes[k] for k in sio.CCX_TET_FACES[row[1] - 1])
+        p = [mesh.nodes[n] for n in (a, b, c)]
+        normal = sio._cross(sio._sub(p[1], p[0]), sio._sub(p[2], p[0]))
+        length = math.sqrt(sio._dot(normal, normal)) or 1.0
+        inside = mesh.nodes[next(n for n in nodes[:4] if n not in (a, b, c))]
+        if sio._dot(normal, sio._sub(inside, p[0])) > 0:
+            length = -length  # (out of the body)
+        normals[row] = tuple(q / length for q in normal)
+        for edge in ((a, b), (b, c), (c, a)):
+            by_edge.setdefault(frozenset(edge), []).append(row)
+    found, todo, beyond = set(start), list(start), set()
+    while todo:
+        row = todo.pop()
+        a, b, c = corners[row]
+        for edge in ((a, b), (b, c), (c, a)):
+            for other in by_edge[frozenset(edge)]:
+                if other in found:
+                    continue
+                if sio._dot(normals[row], normals[other]) >= least:
+                    found.add(other)
+                    todo.append(other)
+                    continue
+                top = next(n for n in corners[other] if n not in edge)
+                if sio._dot(normals[row], sio._sub(mesh.nodes[top], mesh.nodes[a])) < 0:
+                    beyond.add(other)
+    return sorted(found), sorted(beyond - found)
+
+
 class Meeting:
     """What simulation_nonlinear.Steps knows about faces that can meet."""
 
@@ -138,6 +173,12 @@ class Meeting:
             out.append([f for f, k in zip(outer[mine], keep) if k])
         self.looked.append(((a, ways[0]), (b, ways[1]), min(rooms)))
         return out
+
+    def _around(self, touching, skin):
+        """(the surface that goes on from the faces that touch, the first faces beyond its edge) of a
+        body. The second ones must stay out of a contact of bodies that touch from the start: a node of the
+        other body that slips back from that edge by a hair would count as deep inside them."""
+        return smooth_faces(self.job._plain, touching, skin)
 
     def _reach(self):
         """How far (mm) a body that bends can be pushed out of its place: as far as anything is moved.

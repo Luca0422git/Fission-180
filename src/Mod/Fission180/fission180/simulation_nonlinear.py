@@ -483,13 +483,11 @@ class Steps(meeting.Meeting, studies.Side):
             for solids, faces in zip((c["a"], c["b"]), touching):
                 names = tuple(dict.fromkeys(self.job._owners[k - 1].Name for k in solids))
                 skins[names] = sorted(set(faces).union(*(outer.get(n, ()) for n in names)))
-            along = [sio.smooth_faces(self.job._plain, f, skin) for f, skin in zip(touching, skins.values())]
+            along = [self._around(f, skin) for f, skin in zip(touching, skins.values())]
             if slides:
                 sides = [on for on, _round in along]
             else:
                 boxes = {names: self._face_boxes(skin)[0] for names, skin in skins.items()}
-                # (without the faces round the edge of the one that touches: a node of the other body that
-                # slips back from that edge by a hair would count as deep inside them)
                 sides = [
                     sorted(set(found).union(on).difference(beyond))
                     for found, (on, beyond) in zip(self._near(*skins, skins, boxes), along)
