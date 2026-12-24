@@ -72,6 +72,18 @@ def _nearly(gone, new, most=100):
     return worst if 0 < worst <= most else 0
 
 
+def _looks_the_same(a, b):
+    """The lines of two Gerber files whose texts differ: "" when their pictures do not, by 0.01 mm; else what differs."""
+    import compare_gerbers
+
+    from fission180.ecad import gerber_read
+
+    answer = compare_gerbers.compare(*(gerber_read.read("\n".join(one)) for one in (a, b)), tolerance=0.01)
+    if answer.same and not answer.problems:
+        return ""
+    return "%.4f mm2 only before, %.4f only after, at %s" % (answer.only_a, answer.only_b, answer.places[:2])
+
+
 def _uids(text):
     return collections.Counter(re.findall(r'\((?:uuid|tstamp) "?([^")]+)"?\)', text))
 
@@ -139,6 +151,13 @@ def compare(path, version, drc=True):
                 off = _nearly(gone, new) if name.startswith("gerber") else 0
                 if off:
                     out.append("(%s: rounding, %d nm)" % (name[7:], off))
+                    continue
+                seen = _looks_the_same(a, b) if name.startswith("gerber") and not name.endswith("gbrjob") else "?"
+                if not seen:
+                    out.append("(%s: other lines, the same picture)" % name[7:])
+                    continue
+                if seen != "?":
+                    out.append("%s: %s" % (name, seen))
                     continue
                 out.append(
                     "%s: %d lines only before, %d only after, as %s / %s"

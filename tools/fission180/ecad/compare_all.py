@@ -510,7 +510,12 @@ def schematic_through(design):
 
     answer = kicad_files.check_schematic(_schematic(design))
     out = [finding("a piece of the file " + one.split(": ")[1], one) for one in answer["lost"]]
-    out += [finding("KiCad's " + name, answer[name]) for name in ("netlist", "erc") if answer[name]]
+    if answer["netlist"]:
+        out.append(finding("KiCad's netlist", answer["netlist"]))
+    lines = answer["erc"].split("\n")
+    for line in lines if len(lines) == 1 else [lines[0].split(": ", 1)[1]] + lines[1:]:
+        if line:  # ("+ rule severity sheet [things]", or without a sign where one took another's place)
+            out.append(finding("KiCad's ERC: " + line.strip().lstrip("+- ").split(" ")[0], line.strip()))
     if not answer["same"]:
         out.append(finding("read again it is not the same", design.schematic.name))
     return {"what": "schematics", "same": int(not out), "found": out, "notes": answer["notes"]}

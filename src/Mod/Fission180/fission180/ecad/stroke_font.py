@@ -532,7 +532,9 @@ def _of(text, style):
 
 def strokes(text, style, x=0, y=0, angle=0, mirror=None):
     """The chains of points (nm, whole, y down) of `text` at (x, y), turned by `angle`. `mirror`: read from the back
-    (None: as the style says)."""
+    (None: as the style says). A text without a height has none."""
+    if style.height <= 0:
+        return []
     chains, _width, _height = _of(text, style)
     flip = -1 if (style.mirror if mirror is None else mirror) else 1
     c, s = cos_sin(angle)

@@ -95,3 +95,4 @@ def test_every_likely_character_is_drawn():
 def test_nothing_and_blank():
     assert font.strokes("", TextStyle()) == [] and font.strokes("  \n ", TextStyle()) == []
     assert font.width_of("", TextStyle()) == 0
+    assert font.strokes("U1", TextStyle(height=0, thickness=150_000)) == []
