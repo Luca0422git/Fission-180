@@ -411,6 +411,25 @@ class Skin:
             c.found = None
         return sorted((f for f in found if f["stress"] >= top / within), key=lambda f: -f["stress"])
 
+    def unseen(self, stress, used):
+        """[{"stress", "at", "edge"}]: the inside corners of the part itself between two flat faces (JOINT) with elements too long to see
+        their stress: longer than FINE of the narrower face, or of the thickness there. The stress is the highest node's on it."""
+        import numpy as np
+
+        out = []
+        for k in np.flatnonzero([c.turn > JOINT and not any(self._free(n) for n in c.faces) for c in self.creases]):
+            crease, way = self.creases[k], self.way[k]
+            t = (self.points - crease.a) @ way / max(way @ way, 1e-18)
+            on = used & (t > -1e-6) & (t < 1.0 + 1e-6)
+            on[on] = np.linalg.norm(self.points[on] - crease.a - t[on][:, None] * way, axis=1) < NEAR
+            if not on.any():
+                continue
+            top = np.flatnonzero(on)[np.argmax(stress[on])]
+            edge = float(self.long[self.tree.query(self.points[top])[1]])
+            if edge > FINE * min(*crease.widths, self.thickness(crease)):
+                out.append({"stress": float(stress[top]), "at": [round(float(x), 4) for x in self.points[top]], "edge": edge})
+        return out
+
     def spots(self, found):
         """[(place, how long the elements are there)] for a finer mesh around a row of highest(): all along a crease, and no longer than its
         mean needs."""

@@ -115,6 +115,11 @@ class Verdict(unittest.TestCase):
         self.assertEqual(score.verdict(answer(3.01, 3.01), 2.0)[0], "good")
         self.assertEqual(score.verdict(answer(1.9, 1.9), 2.0)[0], "weak")
         self.assertEqual(score.verdict(answer(2.1, 3.2), 2.0)[0], "good")  # (the number comes from somewhere else)
+        coarse = dict(answer(2.6), unseen={"safety": 2.95, "at": [20, 11, 20]})
+        self.assertIn("may be the weakest place (safety factor 2.95 there with a coarse mesh, wanted 2)", score.verdict(coarse, 2.0)[1])
+        self.assertEqual(score.verdict(coarse, 2.0)[0], "unknown")
+        self.assertEqual(score.verdict(dict(coarse, unseen={"safety": 3.05, "at": [20, 11, 20]}), 2.0)[0], "good")
+        self.assertEqual(score.verdict(score.together([coarse, answer(2.5)], 2.0), 2.0)[0], "good")  # (seen on the finer mesh, and lower)
         self.assertFalse(score.once_more([answer(2.4, 2.4)], 2.0))  # (another mesh would settle nothing)
 
     def test_the_check_and_the_estimate_disagree(self):
