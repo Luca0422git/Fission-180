@@ -822,6 +822,18 @@ def the_rims():
     check("a case that turned into the deciding one has to be finer too", not finer((1.43, 1.4, 0.4, 0.2), (3.0, 1.2, 1.5, 1.4)))
 
     held = [{"face": "Face1", "label": "Fixed 1", "band": 1.0, "coarser": 1.0}]
+    # an edge at its cap, its elements as small as they get: the place beside it sets the number, and only that has to be finer
+    def beside(rim, rim_edge, away_edge, mean):
+        return [{"id": "1", "label": "Case 1", "movement": 0.1, "away": {"safety": 2.0, "stress": 100.0, "at": [9, 0, 0], "edge": away_edge},
+                 "rims": {"Face1": {"safety": 200.0 / rim, "stress": rim, "at": [1, 0, 0], "mean": mean, "edge": rim_edge}}}]
+
+    coarse = checking.judged(beside(250, 0.052, 0.53, 250), beside(200, 0.1, 0.53, 200), None, held)
+    check("an edge at its cap: the place beside it is the deciding one", checking.deciding(coarse) == [([9, 0, 0], 0.53)] and coarse["stress"] > 109.9, coarse["cases"])
+    fine = checking.judged(beside(310, 0.047, 0.37, 310), None, coarse["rims"], held)
+    check("... and the finer check passes when that got finer", checking.finer_there(coarse, fine, lambda places: [0.37 if p == [9, 0, 0] else 0.047 for p in places])
+          and not checking.finer_there(coarse, fine, lambda places: [0.5 for _p in places]))
+    settled = checking.judged(beside(250, 0.4, 0.53, 250), beside(249, 0.8, 0.53, 249), None, held)
+    check("... an edge that counts in full decides itself", checking.deciding(settled) == [([1, 0, 0], 0.4)], settled["cases"])
     out = checking.judged(rows((100, 160), (50, 61)), rows((100, 125), (50, 50)), None, held)
     said = " ".join(score.at_rims(out["rims"], out))
     check("grown in both: a tenth more than beside it counts, and it is said", abs(out["stress"] - 110) < 1e-9 and abs(out["safety"] - 200 / 110) < 1e-9
