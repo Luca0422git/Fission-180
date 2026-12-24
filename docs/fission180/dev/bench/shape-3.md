@@ -11,7 +11,7 @@ None so far.
 
 ## Fine rows that moved by more than 2 % against shape-2.md (commit 437216f1248)
 
-Measured on our own number (new / old). 8 rows moved by 2 % or less. shape-2.md has no quick set to compare with.
+Measured on our own number (new / old). 11 rows moved by 2 % or less. shape-2.md has no quick set to compare with.
 
 - Usual settings: a pull along 80 x 40 x 40 cubes, 12 %: compliance: new row, not in shape-2.md, 0.86857 (published 0.83334)
 - Usual settings: load between two fixed points, 160 x 140 x 12 cubes, 25 %: compliance: new row, not in shape-2.md, 2.669 (published 2.5177)
@@ -28,8 +28,8 @@ Measured on our own number (new / old). 8 rows moved by 2 % or less. shape-2.md 
 | quick | finished | 2026-12-24T02:29:45Z | 2026-12-24T02:31:17Z | 91.2 | 0.07 0.86 1.39 | 7.24 3.21 2.18 |
 | fine-mbb | running | 2026-12-24T02:29:45Z |  |  | 0.07 0.86 1.39 |  |
 | fine-everyday | finished | 2026-12-24T02:29:45Z | 2026-12-24T02:31:06Z | 80.2 | 0.07 0.86 1.39 | 7.46 3.04 2.12 |
-| fine-cantilever | running | 2026-12-24T02:29:45Z |  |  | 0.07 0.86 1.39 |  |
-| fine-michell | running | 2026-12-24T02:31:06Z |  |  | 7.46 3.04 2.12 |  |
+| fine-cantilever | finished | 2026-12-24T02:29:45Z | 2026-12-24T02:31:48Z | 122.9 | 0.07 0.86 1.39 | 7.44 3.64 2.36 |
+| fine-michell | finished | 2026-12-24T02:31:06Z | 2026-12-24T02:33:20Z | 134.0 | 7.46 3.04 2.12 | 6.35 4.25 2.70 |
 | fine-steps | finished | 2026-12-24T02:31:17Z | 2026-12-24T02:31:18Z | 1.6 | 7.24 3.21 2.18 | 7.24 3.21 2.18 |
 | fine-beams | finished | 2026-12-24T02:31:18Z | 2026-12-24T02:31:19Z | 0.7 | 7.24 3.21 2.18 | 7.24 3.21 2.18 |
 
@@ -57,14 +57,17 @@ Measured on our own number (new / old). 8 rows moved by 2 % or less. shape-2.md 
 
 ## Fine set
 
-15 rows so far, 0 marked MISS.
+18 rows so far, 0 marked MISS.
 
 | | Case | What | Ours | Published | Difference | Tolerance | Source | Note | Settled | Seconds |
 |---|---|---|---|---|---|---|---|---|---|---|
 | ok | mbb | MBB beam 150 x 50, half full, filter 6: compliance after 300 rounds | 235.82  | 235.73  | +0.04 % | +-0.5 % | He, Wei and Tian 2025 (SOPTX), Fig. 10, read | with their flat squares; 235.7 with our own cubes | not reported | 47.9 |
+| ok | mbb | The same, filter 4.5, black and white by a step: compliance after 280 rounds | 195.24  | 191.49  | +1.96 % | +-2.5 % | He, Wei and Tian 2025 (SOPTX), Fig. 10, read | with their flat squares; 195.0 with our own cubes | not reported | 87.0 |
 | ok | everyday | Usual settings: a pull along 80 x 40 x 40 cubes, 12 %: compliance | 0.86857  | 0.83334  | +4.23 % | +0 % to +12 % | a straight tie, formula |  | not reported | 23.1 |
 | ok | everyday | Usual settings: load between two fixed points, 160 x 140 x 12 cubes, 25 %: compliance | 2.669  | 2.5177  | +6.01 % | +0 % to +22 % | Michell 1904, formula | his frame is the limit for ever thinner bars | not reported | 56.6 |
 | ok | cantilever | 3D cantilever 48 x 24 x 24, 12 %, filter zero beyond the edge: compliance after 100 rounds | 4055.5  | 4074.3  | -0.46 % | +-2 % | Ferrari and Sigmund 2020, Fig. 8, read | the steepness of the step, 2, is our assumption: the paper does not give it for this part; a separate check with it, updating as the paper does, gave 4075.8 | not reported | 62.4 |
+| ok | cantilever | 3D cantilever 48 x 24 x 24, 12 %, filter mirrored beyond the edge: compliance after 100 rounds | 4068.1  | 3993.7  | +1.86 % | +-2 % | Ferrari and Sigmund 2020, Fig. 8, read | the steepness of the step, 2, is our assumption: the paper does not give it for this part; a separate check with it, updating as the paper does, gave 4066.7: why the paper's two filters differ by 2 % and ours do not is not known | not reported | 60.1 |
+| ok | michell | Load between two fixed points, 12 % of 160 x 140 cells: compliance | 36.375  | 31.471  | +15.58 % | +0 % to +18 % | Michell 1904, formula | his frame is the limit for ever thinner bars | not reported | 133.7 |
 | ok | steps | Slope of the goal along the steepest way, 3 load cases, no way of making | -2.742e+05  | -2.742e+05  | -0.00 % | +-0.1 % | differences of the goal |  | not reported | 0.5 |
 | ok | steps | Slope of the goal along the steepest way, 3 load cases, 3D print | -2.1403e+05  | -2.1403e+05  | +0.00 % | +-0.1 % | differences of the goal |  | not reported | 0.5 |
 | ok | steps | Slope of the goal along the steepest way, 3 load cases, milling two ways | -5.6477e+05  | -5.6477e+05  | -0.00 % | +-0.1 % | differences of the goal |  | not reported | 0.4 |
