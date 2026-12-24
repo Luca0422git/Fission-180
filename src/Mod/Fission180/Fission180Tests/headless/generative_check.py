@@ -578,6 +578,35 @@ def the_real_study():
     App.closeDocument(doc.Name)
 
 
+def renumbered():
+    """A change of the design that gives the faces other numbers: the loads and the room in front of them follow."""
+    doc, left, right, away = design("Renumbered")
+    study = gen.create_study(doc, keep=[left, right], avoid=[away])
+    sim.add_item(study, "constraint", "fixed", [hole(left)])
+    end = next("Face%d" % (i + 1) for i, f in enumerate(bodies.global_shape(right).Faces) if f.normalAt(0, 0).x > 0.9 and isinstance(f.Surface, Part.Plane))
+    load = sim.add_item(study, "load", "force", [(right, end)], {"magnitude": 500.0, "direction": "vector", "vector": [0, 0, -1]})
+    gen.change_settings(study, {"detail": "draft"})
+
+    def room():
+        return sorted(round(s.CenterOfMass.x, 3) for s in gen._in_front(study, gen.Space(study).keep))
+
+    before = room()
+    right.Tip.Shape = Part.makeBox(20, 20, 10, V(50, -10, 0)).cut([Part.makeCylinder(4, 10, V(60, 0, 0)), Part.makeBox(3, 3, 10, V(50, -10, 0))])
+    doc.recompute()
+    now = next("Face%d" % (i + 1) for i, f in enumerate(bodies.global_shape(right).Faces) if f.normalAt(0, 0).x > 0.9 and isinstance(f.Surface, Part.Plane) and f.CenterOfMass.x > 69)
+    check(now != end, "the faces have other numbers now", (end, now))
+    check(room() == before and before == [77.071], "the room stays in front of the loaded face", (before, room()))
+    check(gen._on(load) == [(right, now)] and not [t for level, t in gen.precheck(study) if level == "error"], "and nothing is missing", gen.precheck(study))
+    gen.generate(study).wait(60)
+    check(gen.rows(study) and not gen.rows(study)[0]["stale"], "its outcome is up to date after the faces were found again")
+    right.Tip.Shape = Part.makeSphere(9, V(60, 0, 5)).cut(Part.makeCylinder(4, 20, V(60, 0, -5)))
+    doc.recompute()
+    lost = [t for level, t in gen.precheck(study) if level == "error"]
+    check(any("what it was on is gone" in t for t in lost), "a face that is gone is said", lost)
+    refused(lambda: gen.generate(study), "is gone", "and stops Generate")
+    App.closeDocument(doc.Name)
+
+
 def thin_ones():
     """A wall thinner than the cubes, kept or avoided, is there for the search too; the strength is what the study divides."""
     doc, left, right, away = design("Thin")
@@ -652,7 +681,7 @@ def main():
         check(False, "the real optimizer takes what a try gives it", exc)
     stand_in()
 
-    for one in (studies_apart, checks_before, the_space, mouths, outcomes_made, corrected, cancelled, the_real_study, undone, thin_ones, others_stay, refusal):
+    for one in (studies_apart, checks_before, the_space, mouths, outcomes_made, corrected, cancelled, the_real_study, undone, renumbered, thin_ones, others_stay, refusal):
         start = time.time()
         try:
             one()

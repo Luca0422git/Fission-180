@@ -373,6 +373,11 @@ def _mouth(shapes, mouth, out, radius):
     return [s for s in room.cut(shapes).Solids if s.Volume > 0]
 
 
+def _on(item):
+    """[(body, face's name)] an item is on as the design is now: a face that got another number, or moved, is found again."""
+    return [(bodies.body_of(obj) or obj, name) for obj, names, _moved in _sim().resolve_picks(item) for name in names]
+
+
 def _in_front(study, keep):
     """The room in front of every flat face that is held or loaded, as deep as the face is wide: another part sits there, so
     nothing grows over it (and the Static Stress check finds the face again)."""
@@ -380,8 +385,7 @@ def _in_front(study, keep):
     for item in sim.items(study):
         if item.Suppressed:
             continue
-        for obj, sub in sim._picks(item.References):
-            body = bodies.body_of(obj) or obj
+        for body, sub in _on(item):
             if not sub.startswith("Face") or (body.Name, sub) in done:
                 continue
             done.add((body.Name, sub))
@@ -404,8 +408,7 @@ def _held_rims(study):
         data = sim.item_data(item)
         if item.Suppressed or data["category"] != "constraint" or data["kind"] != "fixed":
             continue
-        for obj, sub in sim._picks(item.References):
-            body = bodies.body_of(obj) or obj
+        for body, sub in _on(item):
             if sub.startswith("Face"):
                 out += [(body.Label, e) for e in bodies.global_shape(body).getElement(sub).Edges]
     return out
@@ -798,6 +801,7 @@ def generate(study, only=None):
     bad = [text for level, text in precheck(study) if level == "error"]
     if bad:
         raise GenerativeError(" ".join(bad))
+    _sim().repair_picks(study)  # (as a simulation does before it solves)
     run = Run(study, only)
     RUNS[study.Document.Name] = run
     return run
@@ -1206,7 +1210,8 @@ class Run:
         found, material = best["result"], wish["material"]
         state = core.UNCHECKED if not found or found.get("once") is not None else core.MEETS if best["good"] else core.BELOW
         notes = task.notes + ([best["apart"]] if best.get("apart") else []) + list(getattr(best["density"], "notes", None) or []) + list(found.get("notes") or []) + self.space.notes
-        notes = _weights(task, state) + _thickened(best) + notes
+        hollow = shape_study_core.hollow(int((getattr(best["made"], "facts", None) or {}).get("hollows") or 0))
+        notes = _weights(task, state) + _thickened(best) + ([hollow] if hollow else []) + notes
         why = ""
         if state == core.UNCHECKED:
             why = shape_study_core.verdict(found, *core.asked_of(wish["goal"]))[1] if found else "The Static Stress check could not be done: %s" % best.get("why", "")

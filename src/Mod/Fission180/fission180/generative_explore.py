@@ -69,7 +69,9 @@ def label_text(row, say):
     lines = [row["title"], say.mass(row["mass"])]
     if row.get("safety"):
         lines.append("SF %s" % core.fmt(row["safety"], 3))
-    if row["state"] != core.MEETS:
+    if row.get("stale"):
+        lines.append("out of date")
+    elif row["state"] != core.MEETS:
         lines.append(core.STATES[row["state"]].lower())
     return "\n".join(lines)
 
@@ -382,7 +384,7 @@ class Chart(QtWidgets.QWidget):
             on = row["name"] in self.chosen
             radius = 8.0 if on else 6.0
             painter.setPen(QtGui.QPen(ink if on else color, 2.4))
-            painter.setBrush(color if row["state"] == core.MEETS else QtGui.QBrush(QtCore.Qt.NoBrush))
+            painter.setBrush(color if row["state"] == core.MEETS and not row["stale"] else QtGui.QBrush(QtCore.Qt.NoBrush))
             painter.drawEllipse(at, radius, radius)
             painter.setPen(ink)
             words = row["title"]
@@ -415,7 +417,7 @@ class Chart(QtWidgets.QWidget):
 def facts(row, say):
     """All there is to say about one outcome."""
     lines = [
-        "%s: %s" % (row["title"], core.STATES[row["state"]]),
+        "%s: %s" % (row["title"], "Out of date" if row["stale"] else core.STATES[row["state"]]),
         "%s, %s" % (core.way_text(row["making"]), row["material"]),
         "Mass %s" % say.mass(row["mass"]),
     ]
@@ -428,7 +430,7 @@ def facts(row, say):
         lines.append(say.text(row["why"]))
     lines.append(say.text(row["make"]["words"]))
     if row["stale"]:
-        lines.append("Out of date: the study or a body was changed since. Generate again.")
+        lines.append("The study or a body was changed since: these numbers are of what it was before. Generate again.")
     lines += [say.text(n) for n in row.get("notes") or []]
     return "\n".join(lines)
 
@@ -602,7 +604,7 @@ class ExplorePanel(QtWidgets.QWidget):
             self._fill_pictures()
             self._fill_table()
             legend = ['<span style="color: %s">●</span> %s' % (WAY_COLORS[w], core.WAY_TITLES[w]) for w in ways]
-            self.legend.setText("&nbsp;&nbsp;".join(legend + ["○ below the limits"]))
+            self.legend.setText("&nbsp;&nbsp;".join(legend + ["○ below the limits, or out of date"]))
         finally:
             self.busy = False
         self._show_chosen()

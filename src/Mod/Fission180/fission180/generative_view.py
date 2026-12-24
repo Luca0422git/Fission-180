@@ -19,6 +19,7 @@ START = (0.93, 0.76, 0.18)
 SPACE = (0.45, 0.68, 0.95)
 PART = (0.70, 0.74, 0.79)
 WEAK = (0.86, 0.60, 0.30)  # an outcome below the limits
+STALE = (0.42, 0.42, 0.45)  # one that is out of date: what it says holds no longer
 MOST = 4  # side by side
 
 STATE = {
@@ -366,7 +367,7 @@ def show_outcomes(doc, names, say=None, fit=False):
             shift = [number * c for c in across]
             move.translation.setValue(*shift)
             sep.addChild(move)
-            sep.addChild(_skin(points, triangles, PART if row["state"] == core.MEETS else WEAK, crease=0.7))
+            sep.addChild(_skin(points, triangles, STALE if row["stale"] else PART if row["state"] == core.MEETS else WEAK, crease=0.7))
             for coat in coats if not row["stale"] else ():
                 sep.addChild(_skin(coat[0], coat[1], KEEP, 0.45, over=True))
             if say is not None:

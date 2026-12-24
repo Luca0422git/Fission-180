@@ -21,7 +21,8 @@ Open the workspace menu (DESIGN, top left) > **Generative Design**.
 4. **CONDITIONS > Structural Constraints**: click the bolt holes and choose Fixed. **Structural Loads**: click what is pushed
    or pulled and type how hard. Loads that do not come at the same time go into load cases of their own (**New Load Case**):
    the part has to stand each of them.
-5. **CRITERIA > Objective**: "A light part that is strong enough" with a safety factor of 2 is a good beginning.
+5. **CRITERIA > Objective**: "A light part that is strong enough" with a safety factor of 2 is a good beginning
+   (10 is the most: a Static Stress study shows nothing above 15).
 6. **CRITERIA > Ways of Making**: tick what you have. Each way gives parts of its own.
 7. **MATERIALS > Study Materials**: tick the ones you want to compare, or leave the bodies' own.
 8. **DESIGN SPACE > Preview Space** shows in blue where material may be. Wrong size? **STUDY > Study Settings** has the room
