@@ -3,8 +3,8 @@
 # Draft of the next release's CHANGELOG section (Beta 7)
 
 (Everything up to 0.1.0-beta.6.0.2, 2026-12-24, is in `CHANGELOG.md`. What is merged after that goes here, in plain words;
-at the release it moves to the top of `CHANGELOG.md`. Merged so far: `next/simulation`, `next/electronics`. Still to
-come, Beta 7 waits for both: `track/partdown`, `next/generative`.)
+at the release it moves to the top of `CHANGELOG.md`. Merged so far: `next/simulation`, `next/electronics`, `next/generative`. Still to
+come, Beta 7 waits for it: `track/partdown`.)
 
 ### Try this first
 
@@ -29,9 +29,6 @@ come, Beta 7 waits for both: `track/partdown`, `next/generative`.)
 - **My Library:** one place for your own electronic and mechanical parts: STEP files, zips from part websites, KiCad and EAGLE libraries.
 - **KiCad** designs open and save (versions 5 to 10 read, 9 and 10 written), **EAGLE** designs open. What is not understood is kept and told.
 - **AI:** Claude and other AI apps can do all of Electronics too.
-
-### Added
-
 - **Shape Optimization** (SIMULATION > New Simulation Study): say what pushes on a part, which areas must stay, how much weight may be left
   or how strong it must be, whether it is symmetric, and how you make it (any way, 3D print, milling, cutting). Fission 180 takes away what does
   not carry and makes a smooth, closed body you can print or go on working with.
