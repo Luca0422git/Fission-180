@@ -8,8 +8,11 @@ Runs each body of bodies/ in a process of its own through voxel_solid.solid of t
 1 valid: one closed valid solid         2 clean: voxel_solid.flaw finds nothing (crossings, tiny edges, slivers, strips)
 3 gmsh: meshes at 9, 6 and 3 mm         4 quality: the worst tetrahedron is not below 0.001 (0: flat, 1: even)
   3 and 4 as the strength check has to do it: with Gmsh's Netgen pass, and once more with 0.85 of the size where there is no
-  mesh or a worse element than that (told as "again").
-5 volume: within 1 % of what was asked  6 thin: nowhere more than half a cube thinner than the density is at that place
+  mesh or a worse element than that (told as "again"). A last try goes without the pass ("plain"): that Gmsh ends inside it is
+  no fault of the body.
+5 volume: within 1 % of what was asked, 4 % where more than 1.10 of the density's own volume was asked for (a search for a
+  stronger part; the program takes the finished body's real mass, so a little less is only a little less)
+  6 thin: nowhere more than half a cube thinner than the density is at that place
   and no skin, anywhere: every place thinner than half a cube has material at least half a cube thick within one cube of it. So
   the edge of a wedge that runs out on a face or ends in a corner is allowed, a sheet with air on both sides is not.
 7 ribs: no rib of the density missing, no opening of it closed (closed is allowed where 10 % more than the density's own
@@ -115,14 +118,14 @@ def skins(solid, h, vtk, np):
     return far[k] <= h, "thin wedges on %.1f mm2, at most %.2f mm deep, at (%.1f, %.1f, %.1f)" % ((area[thin & real].sum(), far[k]) + tuple(middle[thin & real][k]))
 
 
-def meshed(solid, size, binary, np):
+def meshed(solid, size, binary, np, netgen=1):
     """(each tetrahedron's quality, words) with Gmsh, as the strength check meshes it."""
     import math, shutil, tempfile
     folder = tempfile.mkdtemp(prefix="fission180-judge-")
     try:
         solid.exportBrep(os.path.join(folder, "part.brep"))
         with open(os.path.join(folder, "part.geo"), "w", encoding="ascii") as f:
-            f.write('Merge "part.brep";\nMesh.CharacteristicLengthMax=%r;\nMesh.Optimize=1;\nMesh.OptimizeNetgen=1;\nMesh.MshFileVersion=2.2;\nMesh 3;\nSave "part.msh";\n' % size)
+            f.write('Merge "part.brep";\nMesh.CharacteristicLengthMax=%r;\nMesh.Optimize=1;\nMesh.OptimizeNetgen=%d;\nMesh.MshFileVersion=2.2;\nMesh 3;\nSave "part.msh";\n' % (size, netgen))
         run = subprocess.run([binary, "-", "part.geo"], cwd=folder, capture_output=True, text=True, timeout=600)
         path = os.path.join(folder, "part.msh")
         rows = open(path, encoding="ascii").read().split("\n") if os.path.exists(path) else []
@@ -175,6 +178,11 @@ def one(tree, out, name):
             if not len(quality) or quality.min() < 1e-3:
                 quality = meshed(s, 0.85 * size, simulation._binary("gmsh"), np)[0]
                 again.append("%g" % size)
+                if not len(quality) or quality.min() < 1e-3:
+                    plain = meshed(s, size, simulation._binary("gmsh"), np, 0)[0]
+                    if len(plain) and (not len(quality) or plain.min() > quality.min()):
+                        quality = plain
+                        again.append("(plain)")
             worst.append(float(quality.min()) if len(quality) else -1.0)
         p, t = s.tessellate(0.02 * h)
         made.work.halves = None  # (against the density itself, not against the body the solid was made from)
@@ -183,7 +191,8 @@ def one(tree, out, name):
         more = f["asked"] / float(np.maximum(np.where(known, z["density"], 0.0) * made.work.filled, made.work.held).sum() * h**3)
         ok, words = thinner(s, z["density"], known, z["origin"], h, shape, vs, np)
         row["is"] = {"valid": bool(s.isValid() and len(s.Solids) == 1 and s.isClosed()), "clean": not flaw, "gmsh": min(worst) >= 0,
-                     "quality": min(worst) >= 1e-3, "volume": abs(off) <= 1.0, "thin": bool(ok and flat), "ribs": not ribs and (not webs or more > 1.1)}
+                     "quality": min(worst) >= 1e-3, "volume": abs(off) <= (4.0 if more > 1.1 else 1.0), "thin": bool(ok and flat), "ribs": not ribs and (not webs or more > 1.1)}
+        row["notes"] = f.get("notes")
         row["says"] = "quality %.4f %.4f %.4f%s, volume %+.2f %% (%.2f of the density's), %s; %s; ribs lost %d, webs %d %s" % (
             tuple(worst) + (" again at " + " ".join(again) if again else "", off, more, words, sheet, len(ribs), len(webs), flaw or ""))
     except Exception as exc:
