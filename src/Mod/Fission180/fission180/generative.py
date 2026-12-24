@@ -25,7 +25,7 @@ import zlib
 
 import FreeCAD as App
 
-from . import bodies, log, transactions, warn
+from . import bodies, log, merge_faces, transactions, warn
 from . import generative_core as core
 from . import shape_study_core
 
@@ -659,7 +659,7 @@ def _grown(solid, clear):
                     plugs.append(Part.makeCylinder(surface.Radius, max(ends) - min(ends), surface.Center + axis * min(ends), axis))
         if not plugs:
             return None
-        whole = solid.fuse(plugs).removeSplitter()
+        whole = merge_faces.refined(solid.fuse(plugs))
         return whole.Solids[0] if whole.isValid() and len(whole.Solids) == 1 else None
 
     for make in (lambda: solid, filled):
