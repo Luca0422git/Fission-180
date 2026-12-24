@@ -465,6 +465,14 @@ def lost_part_words(labels):
         _named(labels), LOST_PARTS)
 
 
+def lost_layer_words(labels, finer=True):
+    """A thin layer between two parts that the grid does not have: heat passes from one to the other without it. finer: a
+    finer grid may have it."""
+    return ("%s %s too thin for the grid: heat passes there as if %s not drawn, so the parts may really be much warmer than shown. "
+            "%s." % (_named(labels), *(("is", "it were") if len(labels) == 1 else ("are", "they were")),
+                     "Airflow Settings: choose a finer Grid, or draw a thicker layer" if finer else "No finer grid helps: draw a thicker layer"))
+
+
 def thick_part_words(label, finer):
     """A slanted or curved sheet that the grid makes thicker, so that no air passes through it."""
     return "Thin slanted or curved walls of %s are calculated in steps, thicker than drawn: how much heat they spread, and how hot the parts on them get, is a rough guess, too high or too low.%s" % (
@@ -521,6 +529,27 @@ def warm_layer(high, viscosity, spreading, room, warmer=10.0):
 
 
 COARSE_OUTSIDE_DOUBT = 0.15
+
+
+def on_a_gap(note):
+    """The solver's note on the narrowest gap."""
+    return bool(_GAPS.search(note))
+
+
+def narrow_opening(note):
+    """The fan or vent that the solver's note calls only a few cells wide, or None."""
+    found = _NARROW.search(note)
+    return found.group(1) if found else None
+
+
+SPLIT_TOLD = 0.01  # a smaller doubt about how a fan's air divides needs no sentence
+
+
+def split_words(share, grid):
+    """The air through some slots is what the fan moves, but not how much of it goes through which."""
+    finer = {"fast": " Airflow Settings: choose Normal or Fine for a surer result.", "normal": " Airflow Settings: choose Fine for a surer result."}
+    return ("How the fan's air divides between the slots is known to about %d %%, so parts may really be warmer than shown.%s"
+            % (max(1, round(100.0 * share)), finer.get(grid, "")))
 
 
 def grid_doubt(notes):
@@ -597,9 +626,12 @@ NOT_SURE = " (even this finest grid is not sure)"  # the same where there is no 
 MAYBE = "Under its limit, but not surely"  # "close" only because it may really be warmer
 # why a part is not judged, whatever its number (part["why"]): (in the table, in a sentence)
 WHY = {
-    "gap": ("Not judged: a gap beside it is lost on the grid", "it gets to %s on a grid that lost the gap beside it, and may really be much warmer"),
+    "gap": ("Not judged: a gap in the heat's way is lost on the grid",
+            "it gets to %s on a grid that lost a gap in the heat's way, and may really be much warmer"),
     "wall": ("Not judged: walls are lost on the grid", "it gets to %s on a grid that lost walls of the design"),
     "thin": ("Not judged: too thin for the grid", "it gets to %s, but it is too thin for the grid and that is only a rough guess"),
+    "near thin": ("Not judged: a part in the heat's way is too thin for the grid",
+                  "it gets to %s, but a part in the heat's way is too thin for the grid, and it may really be much warmer"),
     "opening": ("Not judged: it is a fan or a vent", "it stands for a fan or a vent and has no temperature of its own"),
     "small": ("Not judged: too small for the grid", "it is too small for the grid and has no temperature of its own"),
 }
@@ -696,7 +728,7 @@ def maybe(part):
 
 def _to_be_sure(cooling, part):
     """Behind "Too hot": what could take it back. A lost gap could not: the part is really warmer still."""
-    if not too_rough(cooling, dict(part, why=None) if part.get("why") == "gap" else part):
+    if not too_rough(cooling, dict(part, why=None) if part.get("why") in ("gap", "near thin") else part):
         return ""
     return NOT_SURE if finest(cooling) else TO_BE_SURE
 

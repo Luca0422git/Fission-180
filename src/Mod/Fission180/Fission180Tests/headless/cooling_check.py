@@ -18,7 +18,7 @@ import Part
 from fission180 import cooling, cooling_core, simulation_results
 from fission180 import simulation as sim
 from Fission180Tests.headless import cooling_designs as designs
-from Fission180Tests.headless.cooling_setup_check import bad, expect, near
+from Fission180Tests.headless.cooling_setup_check import bad, expect, near, stacked
 from Fission180Tests.headless.sim_benchmarks import make_body
 
 CASES = []
@@ -44,7 +44,7 @@ def solve(study, cells, timeout=1500, always=False):
     done = summary["cooling"]
     print("cooling %s: %.0f s, %d cells, settled %s; %s" % (
         study.Label, time.time() - start, done["cells"], done["converged"],
-        ", ".join("%s %.1f" % (p["label"], p["highest"]) for p in done["parts"])), flush=True)
+        ", ".join("%s %.1f" % (p["label"], p["highest"]) for p in done["parts"] if p["highest"] is not None)), flush=True)
     for name in ("fans", "vents", "balance"):
         print("cooling    %s %s" % (name, done[name]), flush=True)
     print("cooling    %s" % " ".join(str(w) for w in cooling.said(study)), flush=True)
@@ -179,6 +179,16 @@ def fan():
     for other in ("closed", "vents"):
         if other in DONE:
             expect("a fan is better than %s" % other, chip(done)["highest"] < chip(DONE[other])["highest"] - 2.0)
+    # On the Normal grid the chip shows 64.7 degrees and is green against 85, with "84" in the documents. That 84 is the bound, not
+    # the estimate: the highest value of the swing, plus the grid's doubt (4.0), plus 20 % of the rise for turbulent air and
+    # 18 % for how the fan's air divides between the slots, all added up though they hardly come together. A green means that
+    # even the bound is under the limit. What the study puts no number on (a real case was never measured) is not in it.
+    part = chip(done)
+    top = max(part["highest"], part["peak"]) + max(cooling_core.MARGIN, part["unsure"] + part["warmer"])
+    print("cooling    chip %.1f, at most %.1f with every doubt, limit %g: %s" % (
+        part["highest"], top, part["limit"], cooling_core.judged_words(done, part)), flush=True)
+    expect("green only when the bound is under the limit", (cooling_core.judged(done, part) == "ok") == (
+        top <= part["limit"] and not cooling_core.too_rough(done, part)), "%.2f, %s" % (top, cooling_core.judged(done, part)))
     # the air that leaves by the slots, on a probe row just inside them
     result = cooling.air_result(study)
     import numpy as np
@@ -244,6 +254,75 @@ def hairline():
     expect("the gap, once", said.count("too narrow for the grid") == 1 and "are closed here" not in said, said)
     finer = [said.find(x) for x in ("finer Grid", "finer grid", "choose Fine", "choose Normal") if x in said]
     expect("and before any finer grid", not finer or said.find("too narrow for the grid") < min(finer), said)
+
+
+@case
+def through_a_part():
+    """Chip, spreader, 0.09 mm of air, sink: on the grid the heat passes as if they touched, so the chip looks far too cool
+    although the gap is not beside it. With 0.11 mm the grid has the gap: the chip shows what it really gets to."""
+    hot = {}
+    for gap in (0.09, 0.11):
+        study, _parts = stacked(gap=gap, power=5.0, limit=180.0)
+        done = solve(study, 40000)
+        state, short, rows, said = judged(study)
+        hot[gap] = chip(done)["highest"]
+        print("cooling    gap %.2f mm: chip %.1f, %s; %s" % (gap, hot[gap], short, rows), flush=True)
+        expect("the part that stands alone keeps its verdict", rows["Alone"] == "Stays cool enough", str(rows))
+        if gap < 0.1:
+            expect("the chip is not judged", rows["Chip"].startswith("Not judged") and "gap" in rows["Chip"], str(rows))
+            expect("no green", state == "meets" and "cool enough" not in short, "%s %s" % (state, short))
+        else:
+            expect("the real one is too hot", rows["Chip"].startswith("Too hot"), str(rows))
+    expect("the gap matters", hot[0.11] > hot[0.09] + 50.0, str(hot))
+    # a sleeve of plastic so thin that the grid does not have it
+    study, _parts = stacked(sleeve=0.06, power=1.0, limit=180.0)
+    done = solve(study, 40000)
+    state, short, rows, said = judged(study)
+    print("cooling    a lost sleeve: chip %.1f, %s; %s" % (chip(done)["highest"], short, rows), flush=True)
+    expect("a lost sleeve: not judged", state == "meets" and rows["Chip"].startswith("Not judged"), "%s %s" % (state, rows))
+
+
+@case
+def fans_slots():
+    """The three slots a fan with a fixed flow blows out by have one cell across on this grid, two on a study's. That is no
+    longer charged as air too much, and what is left of the doubt is wider than what six cells change. Without a fan, or with
+    a data sheet, the slots are charged as before."""
+    from fission180 import air_grid_core as ag
+    from fission180 import air_heat_core as ah
+
+    np = cooling._np()
+
+    def look(study, done):
+        case, result = cooling.plan(study).case, cooling.air_result(study)
+        label, openings, _notes = ag.rasterize(case, result.grid)
+        (cells, _vents, split), _runs = cooling._given_flow(case, result.grid, result.solid, openings, result.velocity)
+        middle = result.grid.centers()[0]
+        in_wall = cells[(middle > 118) & (middle < 120)].any()
+        left, _split = cooling._gap_notes(result, case, openings)
+        print("cooling    slots given %s, split %.3f, gap doubt %.3f of %.3f, chip %.2f, unsure %.2f, warmer %.2f" % (
+            in_wall, split, cooling_core.grid_doubt(left), cooling_core.grid_doubt(result.notes), chip(done)["highest"],
+            chip(done)["unsure"], chip(done)["warmer"]), flush=True)
+        return case, result, in_wall
+
+    study, _parts = boxed(True, True, flow=3.0)
+    done = solve(study, 40000)
+    case, result, in_wall = look(study, done)
+    expect("the fan's slots are left out", in_wall)
+    x, y, z = (np.array(e, float) for e in result.grid.edges)
+    z = [v for v in z if not (20.01 < v < 23.99 or 28.01 < v < 31.99)] + [a + 4.0 * k / 6 for a in (20.0, 28.0) for k in range(1, 6)]
+    z = [v for v in z if not 12.01 < v < 15.99 or abs(v - 13.6) < 0.01] + [12.6, 13.1, 14.2, 14.8, 15.4]
+    fine = ah.solve(case, ag.Options(edges=(x, y, np.array(sorted(z)))))
+    there = [s for s in fine.solids if s.name == "Chip"][0].highest
+    change = there - chip(done)["highest"]
+    print("cooling    six cells across every slot: chip %.2f, %+.2f" % (there, change), flush=True)
+    expect("the change is inside the doubt that is left", abs(change) <= chip(done)["unsure"] + chip(done)["warmer"], str(change))
+    expect("and inside the grid's own", abs(change) <= chip(done)["unsure"], str(change))
+    study, _parts = boxed(True, False)
+    expect("without a fan nothing is", not look(study, solve(study, 40000))[2])
+    study, _parts = boxed(True, True, flow=3.0)
+    (fan,) = [i for i in sim.items(study, "load") if sim.item_data(i)["kind"] == "fan"]
+    sim.update_item(fan, opts={"given": "curve", "free_flow": 4.0, "stall": 10.0})
+    expect("with a data sheet nothing is", not look(study, solve(study, 40000))[2])
 
 
 @case
