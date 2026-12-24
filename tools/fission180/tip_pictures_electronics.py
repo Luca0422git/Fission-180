@@ -994,6 +994,7 @@ def pcb_lock():
     b = Board2D()
     b.choose("J1")
     b.page.lock_chosen_or_not()
+    b.canvas.choose([])
     return b.look()
 
 
@@ -1093,7 +1094,8 @@ def quick_net():
     def change():
         b.page.quick_route(True)
         b.click((x1 + x2) / 2, (y1 + y2) / 2)
-        tp.wait_for(lambda: not b.page.open_count, "the traces")
+        ends = [tuple(round(v * MM) for v in b.pad(name, 2)) for name in spots]
+        tp.wait_for(lambda: all(any(end in ((t.x1, t.y1), (t.x2, t.y2)) for t in b.design.board.tracks) for end in ends), "the traces")
         b.page.select()
 
     return halves(b, (97, 1, 111, 21), change)
@@ -1255,7 +1257,7 @@ def pcb_name():
     b.canvas.choose([one.uid for one in b.design.board.tracks if one.net == five][:1])
     b.page.name_chosen()
     tp.wait(50)
-    return b.beside(b.page.inspector, (206, 184), (1, -7, 49, 23))
+    return scaled(b, (1, -7, 49, 23), b.page.inspector, 180, 300, 290)
 
 
 @tp.picture("elec_pcb_value.png")
@@ -1311,7 +1313,7 @@ def pcb_optimize():
         b.page.optimize()
         b.canvas.choose([one.uid for one in b.design.board.tracks])
 
-    return halves(b, box, change, ("6 pieces", "1 trace"))
+    return halves(b, box, change, ("6 traces", "1 trace"))
 
 
 def fanned(signal):
@@ -1458,7 +1460,7 @@ def drc():
 @tp.picture("elec_pcb_errors.png")
 def pcb_errors():
     b = wrong()
-    return b.beside(b.page.errors, (190, 184), (8, 0, 32, 15))
+    return scaled(b, (8, -1, 34, 15.25), b.page.errors, 190, 380, 340)
 
 
 @tp.picture("elec_pcb_select.png")
@@ -1474,7 +1476,7 @@ def pcb_info():
     b.choose("R1")
     b.page.show_info()
     tp.wait(50)
-    return b.beside(b.page.inspector, (206, 184), (9, 0, 39, 19))
+    return scaled(b, (8, 0, 38, 19), b.page.inspector, 180, 300, 290)
 
 
 @tp.picture("elec_pcb_show.png")
@@ -1498,7 +1500,7 @@ def pcb_layers():
     b = Board2D()
     b.page.show_layers()
     tp.wait(50)
-    return b.beside(b.page.layers, (206, 184), (1, -7, 49, 23))
+    return scaled(b, (1, -7, 49, 23), b.page.layers, 180, 330, 330)
 
 
 @tp.picture("elec_below.png")
@@ -1783,12 +1785,13 @@ def lib_attribute():
 
 @tp.picture("elec_pin_swap.png")
 def pin_swap():
+    """The two pins of the connector change places: the wires stay, 1 and 2 go to the other one."""
     s = tall()
-    s.choose(s.uid("R1"))
+    s.choose(s.uid("J1"))
     box = (0, 1, 15, 21)
     before = s.look(box, HALF)
-    s.do(s.ops.swap_pins, s.uid("R1"), 1, 2)
-    s.choose(s.uid("R1"))
+    s.do(s.ops.swap_pins, s.uid("J1"), 1, 2)
+    s.choose(s.uid("J1"))
     return pair(before, s.look(box, HALF))
 
 
@@ -1822,7 +1825,7 @@ def sch_miter():
 
 @tp.picture("elec_lib_update_all.png")
 def lib_update_all():
-    b = Library(pins=PINS[:3], family="sot23")
+    b = Library(pins=PINS[:3], family="soic")
     from fission180 import electronics
     from fission180.ecad import sch_ops
 
@@ -1839,7 +1842,8 @@ def lib_update_all():
     box = (2, 1, 18, 21)
     before = s.look(box, HALF)
     b.page.step("Pins", b.lib.set_pins, [dict(one, was=one["number"]) if one["number"] in "123" else one for one in PINS])
-    b.page.update_all()
+    if b.page.update_all() is None:
+        raise RuntimeError("the placed part was not changed")
     s.page.refresh()
     return pair(before, s.look(box, HALF))
 
