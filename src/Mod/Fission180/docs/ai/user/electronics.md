@@ -99,17 +99,45 @@ The two lists also have a place of their own in the same menu, as tables to look
 - **Larger circuits** go on several sheets: the **+** beside the sheet's tab at the bottom makes one, the small arrow at the left lists
   them all. A net called `OUT` on one sheet is the same net as `OUT` on another.
 - **A pin that stays open on purpose** gets a cross: **CONNECT > No Connect**, or click its line in the ERC list, then **Mark as Unused**.
-- **Try the circuit before you build it:** **SIMULATE > Simulate** works out the voltages and currents, at rest, over time or over frequency.
-  Click **Voltage Probe** and a net to see its curve. Resistors, capacitors, inductors, diodes, transistors, op-amps, comparators,
-  voltage regulators and the NE555 have a model built in. The models show how a part works, not everything it does: what one leaves out
-  (heat, for example) stands with the results. Other chips (microcontrollers, logic, switching regulators) have none: the panel lists what it
-  leaves out, and you can give a part a SPICE model from its maker.
+- **Try the circuit before you build it:** see [Does my circuit work?](#does-my-circuit-work)
 - **Wider traces for one net:** right-click the net in the schematic, **Class**. The board takes it over.
 - **Title block:** click an empty place on the sheet; title, date and revision are in the Inspector. `${NAME}` stands for a variable of the
   project, as in KiCad.
 - **More layers:** RULES > Layer Stack Manager, 2 or 4 copper layers.
 - **Net classes** (RULES > Net Classes) give a group of nets wider traces: 0.5 mm for supplies is a good habit.
 - **Mains voltage** is not for a first board. The checks here know distances, not what keeps a person safe.
+
+## Does my circuit work?
+
+Two checks answer it together, before you pay for a board.
+
+1. **VALIDATE > ERC** looks at the **wiring**: a chip without a supply, a pin nobody connected, two outputs on one net. It knows
+   every part, also microcontrollers. It does not calculate anything.
+2. **SIMULATE > Simulate** **calculates** the circuit. Click it once for the panel, then **Simulate** in the panel. Nets called `+5V`,
+   `3V3` or `+12V` have their supply already; give others one with **Add a supply at...**. *At rest* suits a lamp; for something
+   that blinks choose *Over time* and a length of a few blinks.
+3. Read the **verdict** at the top of the panel. It holds every part against what it stands, and says what to change:
+
+   | It says | It means |
+   |---|---|
+   | *D1: 60 mA, it is made for 30 mA. A larger resistor helps: about 150 ohm in place of 47 (R1).* | the part gets too much: change it |
+   | *R1: 0.4 W, a 0805 takes 0.125 W* | the resistor gets too hot: a larger size, or more ohms |
+   | *D1 stays dark: 0 mA* | no harm, but it will not light: is it the wrong way round, is a switch open? |
+   | *U1 was not simulated... Its wiring: 1 finding* | nobody calculated this part; below it stands what the ERC finds about it |
+   | *Not known of C1: what voltage it takes* | write it behind the value, such as `10u/16V`, and it is checked |
+   | *Nothing exceeds a limit that is known.* | none of the parts that were calculated gets too much |
+
+   **Click a line** and the part shows on the sheet; click a finding below a part and the ERC's list opens at it.
+4. **Buttons and switches** are listed in the panel. Choose **Open** or **Closed**, and it calculates again.
+5. For the curves click **Voltage Probe** and a net or a part.
+
+**What this cannot tell you.** *Nothing exceeds a limit* is not the same as *it works*: compare the voltages with what you
+expect. Left out are microcontrollers (their program is not run; give a net a square wave to stand in for a pin that
+switches), memories, sensors, crystals, relays and chips that remember something, such as shift registers. Simple logic gates, the
+74HC14, the NE555, op amps, comparators and the usual voltage regulators take part. To a part
+that was left out you can give a SPICE model from its maker: click its line. Heat, noise, the board's copper and the
+differences between two parts of the same kind are not in it either. The limits come from data sheets
+([the list](dev/tracks/electronics-parts.md#what-the-parts-stand)); check the ones that matter with the sheet of the part you buy.
 
 ## A part of your own
 

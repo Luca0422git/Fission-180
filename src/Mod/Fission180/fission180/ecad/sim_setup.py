@@ -6,7 +6,8 @@
     result = ready.work_out(stopped)        the solver (does not look at the design: can run in a thread of its own)
 
 A setup: {"kind": "op" / "tran" / "ac" / "dc", "tran": {"stop": "5m", "step": ""}, "ac": {"from", "to", "points", "net"},
-"dc": {"net", "from", "to", "step"}, "ground": "", "supplies": {net: source or None}, "probes": ["V(OUT)", "I(R1)", "P(V(OUT))"]}.
+"dc": {"net", "from", "to", "step"}, "ground": "", "supplies": {net: source or None}, "probes": ["V(OUT)", "I(R1)", "P(V(OUT))"],
+"switches": {"SW1": "closed", "SW2": "3"}} (spice_design.switch_ways: how a switch can stand).
 Numbers are texts as people write them ("4.7k", "10u", "5 ms"). A source: {"kind": "dc", "v": "5"}, {"kind": "sine", "middle", "height",
 "rate"}, {"kind": "square", "low", "high", "rate", "share"} (share: percent of the time it is high), {"kind": "words", "words": "PWL(0 0 1m 5)"}.
 A net whose name tells a voltage has its supply without being asked; None in `supplies` takes it away."""
@@ -29,6 +30,7 @@ START = {
     "ground": "",
     "supplies": {},
     "probes": [],
+    "switches": {},
 }
 FIRST = {
     "dc": {"kind": "dc", "v": "5"},

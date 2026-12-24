@@ -664,6 +664,9 @@ def _extra_simulate(args, problems):
     for net, given in (args.get("supplies") or {}).items():
         if isinstance(given, bool) or not (given is None or isinstance(given, (int, float, str))):
             problems.append('supplies: %s is a voltage (12), a source in SPICE\'s words ("PULSE(0 5 0 1n 1n 1m 2m)") or null' % net)
+    for name, how in (args.get("switches") or {}).items():
+        if not isinstance(how, str):
+            problems.append('switches: %s is "open", "closed", or the number of a pin as a text ("3")' % name)
 
 
 def define_simulate():
@@ -677,12 +680,15 @@ def define_simulate():
         'to, step), "ac dec 20 10 1meg" (over frequency: points each decade, from, to Hz). A net called +5V or 3V3 is supplied '
         "with that voltage by itself; supplies says the others: a number of volts, or a source in SPICE's words "
         "(PULSE(0 5 0 1n 1n 1u 2u), SIN(0 1 1k), DC 0 AC 1: ac needs one with AC); sources the person set in the window count too. Answers op with every value; the others with "
-        "min, max, last, period or corner frequency of each curve, and with points for the curves you name. What it "
-        "leaves out for want of a model it says in left_out: judge the result with that. Changes nothing.",
+        "min, max, last, period or corner frequency of each curve, and with points for the curves you name. verdict holds each part against "
+        "what it stands: over_limit, look_at (an LED that stays dark, a regulator that gives too little), no_limit_known, and not_simulated "
+        "with what the rule check finds about those parts' wiring. It is no proof that the circuit works: pass on what was left out. "
+        "switches says how buttons and switches stand. Changes nothing.",
         schema(
             {
                 "analysis": string("op, or tran, dc, ac with their values", default="op"),
                 "supplies": {"type": "object", "description": 'net to its source, {"VIN": 12}; null: none for this net'},
+                "switches": {"type": "object", "description": 'switch to how it stands, {"SW1": "closed", "SW2": "3"} (a change-over switch: the pin its middle one joins); the others as the person set them, else open'},
                 "curves": array(string(), 'only these, with points: ["V(OUT)", "I(R1)"]', 1, 12),
                 "points": integer("points of each curve at most", default=40, minimum=2, maximum=60),
                 "design": _which(),
