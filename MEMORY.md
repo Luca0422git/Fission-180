@@ -8,7 +8,7 @@ done, what was learned, what is next. Newest session goes at the top of the log.
 Session_01FXUmC61yiA69kiCkpNBTtJ makes that release (Luca: "Your job now is to just finish this release"; other sessions work on
 other items). Its code is on **`track/all`**, far ahead of `develop`: sculpting, lattices, rendering, Code, new simulation studies,
 configurations, reliability. `develop` gets all of it in one step, is then tested and built on exactly that commit, and a push in
-between would start that over.
+between would start that over. **Locked 2026-12-24, 00:35 UTC**: `develop` holds it now; tests and the full build run on that commit, then it is released.
 - Work on a branch of your own that **starts from `origin/track/all`**, push it, and join it to `develop` after the release (this note is
   gone then). Do not push to `track/all`. Every push without `[skip ci]` in the subject line starts an hour of tests.
 - What is there already: `docs/fission180/dev/tracks/*.md`, `docs/fission180/dev/remaining-gaps.md` and `CHANGELOG.md` on `track/all`.
