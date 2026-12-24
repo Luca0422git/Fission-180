@@ -302,6 +302,8 @@ def form_state(row):
     form = row.get("form")
     if not form:
         return None
+    if form.get("broke") == CANCELLED:
+        return UNCHECKED, "Its Static Stress check was cancelled. Check it before you rely on it."
     if form.get("safety") is None:
         return UNCHECKED, "Its Static Stress study could not be done. Check it before you rely on it."
     state, why = _verdict(form, row["goal"], row.get("made_for"))
@@ -313,6 +315,7 @@ def form_state(row):
 
 
 SOLID, FORM = "solid", "form"
+CANCELLED = "it was cancelled"  # why the last check of a form gave no answer (its "broke")
 
 
 def taken(row):
@@ -405,6 +408,9 @@ def plan(chosen, materials):
     return rows
 
 
+FORM_TIME = 600.0  # s: 87 for laying it and 510 for one check on one mesh (a small printed part on a busy cloud computer, 2026-12-24)
+
+
 def how_long(wishes, rows, step=None):
     """A sentence before Generate: how long it may take. rows: outcomes from before; those with cubes of about `step` mm were measured on
     this computer. (A small milled part, 2026-12-24: 593 s for three weights on two of a cloud computer's processors.)"""
@@ -415,9 +421,13 @@ def how_long(wishes, rows, step=None):
     each = "one weight" if max(count) == 1 else "up to %d weights" % max(count)
     if known:
         whole = max(known) * sum(count)
-        return "Each outcome takes %s, about %s each on this computer the last time: up to about %s in all." % (each, _time(max(known)), _time(whole))
-    return "Each outcome takes %s, and a small part took about 3 minutes for each: up to about %s in all. Bigger parts and a finer Detail take longer." % (
-        each, _time(200.0 * sum(count)))
+        said = "Each outcome takes %s, about %s each on this computer the last time: up to about %s in all." % (each, _time(max(known)), _time(whole))
+    else:
+        said = "Each outcome takes %s, and a small part took about 3 minutes for each: up to about %s in all. Bigger parts and a finer Detail take longer." % (
+            each, _time(200.0 * sum(count)))
+    formed = [r["form_seconds"] for r in rows if r.get("form") and r.get("form_seconds") and step and r.get("cube") and abs(r["cube"] / step - 1.0) < 0.1]
+    return "%s After that come the editable forms, about %s each%s, up to three times that close to the limit. You can use the solids meanwhile." % (
+        said, _time(max(formed) if formed else FORM_TIME), " the last time" if formed else " for a small part")
 
 
 def _time(seconds):
@@ -564,6 +574,8 @@ def form_text(row, length=None, mass=None):
     form, goal = row.get("form"), row["goal"]
     if not form:
         return ""
+    if form.get("safety") is None and form.get("broke") == CANCELLED:
+        return "As an editable form: its Static Stress check was cancelled. Check it before you rely on it."
     if form.get("safety") is None:
         return "As an editable form: its Static Stress study could not be done. Check it before you rely on it."
     asked, most = asked_of(goal)
