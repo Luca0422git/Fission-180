@@ -285,8 +285,79 @@ def all_or_nothing():
     App.closeDocument(doc.Name)
 
 
+def copies():
+    """A copy of a board (Insert, Paste New, Save Copy As) has a circuit of its own, with a box that follows it; the first design is
+    only read. A copy's change is not in the first one, nor the other way round."""
+    from fission180 import components, design_insert, instances, save_copy_ui
+
+    def bigger(design):
+        design.board.thickness += 400000
+        next(fp for fp in design.board.footprints if fp.reference == "J1").y += 3 * MM
+
+    def header(one):
+        uid = next(fp.uid for fp in electronics.read(one).board.footprints if fp.reference == "J1")
+        return b3d.parts_in(b3d.component(one))[uid].Placement.Base.y
+
+    def follows(one, what, box_too=True):
+        there, name = one.Document, one.Name
+        part = b3d.component(one)
+        boxes = case.enclosures(one)
+        say(part is not None and b3d.owner_of(part) is one and len(b3d.parts_in(part)) == 2, "%s: its board is its own" % what, len(b3d.parts_in(part)))
+        say(len(boxes) == box_too, "%s: its boxes" % what, [b.Label for b in boxes])
+        was, steps, high = [halves(b)[0].Volume for b in boxes], there.UndoCount, header(one)
+        with electronics.edit(one, "Bigger") as design:
+            bigger(design)
+        one = there.getObject(name)
+        say(close(header(one), high - 3), "%s: the header moves" % what, (high, header(one)))
+        if box_too:
+            say(close(value(boxes[0], "Board"), 2.0) and not close(halves(boxes[0])[0].Volume, was[0]), "%s: the box follows" % what, value(boxes[0], "Board"))
+        say(there.UndoCount == steps + 1, "%s: one undo step" % what, there.UndoNames)
+
+    doc, obj = scene("Original")
+    case.make(obj)
+    doc.recompute()
+    say(not [o.Name for o in doc.Objects if "Touched" in o.State], "nothing waits to be worked out", [o.Name for o in doc.Objects if "Touched" in o.State][:5])
+    texts, boxed = electronics.texts_of(obj), state(doc, case.enclosures(obj)[0])
+
+    def untouched(what):
+        say(electronics.texts_of(obj) == texts and state(doc, case.enclosures(obj)[0]) == boxed, "%s: the first design is as it was" % what)
+
+    host = bc.new_doc("Host")
+    host.openTransaction("Insert")
+    design_insert.insert_copy(host, doc)
+    host.commitTransaction()
+    say(len(electronics.designs(host)) == 1, "Insert: a circuit of its own")
+    follows(electronics.designs(host)[0], "Insert")
+    untouched("Insert")
+    host.undo()
+    host.undo()
+    say(not host.Objects or not electronics.designs(host), "Insert: one Undo takes all of it back", [o.Name for o in host.Objects][:5])
+    electronics.create(host, "Other")
+    host.openTransaction("Insert")
+    design_insert.insert_copy(host, doc)
+    design_insert.insert_copy(host, doc)
+    host.commitTransaction()
+    found = electronics.designs(host)
+    say(len({one.Label for one in found}) == 3 and [len(case.enclosures(one)) for one in found] == [0, 1, 0], "inserted twice: one box follows, the other keeps its shape", [(one.Label, len(case.enclosures(one))) for one in found])
+    follows(found[1], "the first of two")
+    App.closeDocument(host.Name)
+
+    saved, _hidden, _left = save_copy_ui.copy_to_design(b3d.component(obj))
+    say([len(electronics.read(one).board.footprints) for one in electronics.designs(saved)] == [6], "Save Copy As of the board: its circuit is in the new design")
+    untouched("Save Copy As")
+    App.closeDocument(saved.Name)
+
+    pasted = instances.paste_new(b3d.component(obj))
+    own = [one for one in electronics.designs(doc) if one is not obj]
+    say(len(own) == 1 and b3d.component(own[0]) is pasted and components.is_component(pasted), "Paste New: a circuit of its own")
+    if own:
+        follows(own[0], "Paste New", box_too=False)
+    untouched("Paste New")
+    App.closeDocument(doc.Name)
+
+
 def main():
-    for part_ in (made, follows, by_parameter, choices, all_or_nothing):
+    for part_ in (made, follows, by_parameter, choices, all_or_nothing, copies):
         try:
             part_()
         except Exception as exc:

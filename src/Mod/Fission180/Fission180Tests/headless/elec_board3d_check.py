@@ -92,7 +92,6 @@ def first():
     say(j.ZMin < 0 and j.ZMax > 1.6 + 5, "the header's pins go through the board", j)
     steps = [o.Label for o, _b in timeline_ops.steps(doc)]
     say(steps == ["Lamp PCB"], "one step in the timeline", steps)
-    doc.recompute()
     say(not [o.Name for o in doc.Objects if "Touched" in o.State or "Invalid" in o.State], "nothing is left to recompute")
     say(not b3d.update(obj) and doc.UndoNames == ["3D PCB"], "a second update does nothing", doc.UndoNames)
 

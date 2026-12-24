@@ -751,8 +751,10 @@ def _sync(obj, design, report):
 
 def _settled(board):
     """Components and origins hold nothing to work out, but new ones wait for a recompute ("touched"): the next Undo
-    then builds the whole design again, and a design saved like that is worked out again when it is opened."""
-    for part in [board] + [one for one in board.Group if one.TypeId == "App::Part"]:
+    then builds the whole design again, a design saved like that is worked out again when it is opened, and one that it is linked
+    into works it out in the open design, which then counts as changed."""
+    parts = [board] + [one for one in board.Group if one.TypeId == "App::Part"]
+    for part in parts + [one for part in parts for one in part.Group if one.TypeId == "PartDesign::Body"]:
         for one in [part] + ([part.Origin] + list(part.Origin.OutListRecursive) if part.Origin is not None else []):
             if not {"Invalid", "Error"} & set(one.State):
                 one.purgeTouched()
@@ -943,6 +945,8 @@ def _sync_these(doc, board, design, files, group, fresh, report, changed, said):
             report.changed += 1
         if _place(part, placement_of(design, fp)):
             report.moved += 1
+            if all(one is board for one in part.InList):  # (nothing else follows it: nothing to work out)
+                part.purgeTouched()
     for uid, part in there.items():
         if uid not in keep and part in group:
             group.remove(part)

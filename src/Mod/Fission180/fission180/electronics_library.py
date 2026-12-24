@@ -24,6 +24,7 @@ from .ecad.lib_ops import NotPossible
 SCHEME = "design:"
 SHAPE, INFO = "ElecModel_", "ElecModelInfo_"
 LENT = "lent:"
+_READ = {}  # {the path of a lent file: (size, time) it had}
 _BYTES = {}  # {the same path: the STEP file itself, when its own place is gone}
 _LENT = {}  # {the path a lent footprint's 3D model has: (shape, colours, name, where from) or the STEP file to read}
 
@@ -110,8 +111,13 @@ def lend(path, shape, colours, name, origin):
 
 def lend_file(path, origin):
     """The same for a file that stays where it is: read when it is needed, better before (read_lent)."""
-    if path not in _LENT:
-        _LENT[path] = (None, None, os.path.basename(path), origin)
+    try:
+        said = os.stat(path)
+        stamp = said.st_size, said.st_mtime_ns
+    except OSError:
+        stamp = None
+    if path not in _LENT or _READ.get(path) != stamp:  # (another file stands there now: a part of My Library was replaced)
+        _LENT[path], _READ[path] = (None, None, os.path.basename(path), origin), stamp
     electronics.follow_first(keep_lent)
 
 
@@ -158,6 +164,12 @@ def keep_lent(obj, design, changed):
             if done[model.path] != model.path:
                 model.path = done[model.path]
                 out.add(section)
+    if "library" in out:  # (whether a part's 3D model is still the library's: lib_ops.renew)
+        kept = set(done.values())
+        for part in design.library.parts:
+            now = lib_ops.models_of(design, part) if part.came else []
+            if kept & set(now):
+                part.came = dict(part.came, models=now)
     return [one for one in store.NAMES if one.startswith(tuple(out))] if out else None
 
 

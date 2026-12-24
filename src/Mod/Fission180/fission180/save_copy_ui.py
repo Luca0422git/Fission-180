@@ -22,6 +22,7 @@ from . import (
     design_insert,
     design_paste,
     design_sync,
+    electronics_carry,
     joints_copy,
     log,
     ui_icon_path,
@@ -82,6 +83,7 @@ def copy_to_design(component, sources=None):
                 components.mark(copied)
             design_paste._same_labels(source, copied)
         hidden = _leave_outside(new, copies)
+        electronics_carry.carry(zip(sources, copies), None, component if sources == _inner(component) else None, new)
         new.recompute()
         inside = _names_in(component)
         left = joints_copy.along(

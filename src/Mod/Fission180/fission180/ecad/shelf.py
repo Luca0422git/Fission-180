@@ -78,6 +78,11 @@ class Loan:
     models: dict = field(default_factory=dict)  # {a 3D model's file on this computer: how the footprint's file names it}
 
     @property
+    def solid(self):
+        """A short text that is another one when a 3D model is another one ("": it has none)."""
+        return solid_mark(self.models)
+
+    @property
     def name(self):
         return self.thing.name
 
@@ -373,6 +378,29 @@ class Place:
 def _stamp(file):
     said = os.stat(file)
     return [said.st_size, said.st_mtime_ns]
+
+
+_SOLIDS = {}  # {(file, size, time): its mark}
+_WRITER = re.compile(rb"Open ?CASCADE STEP translator [\d. ]*|\s+")
+
+
+def solid_mark(files):
+    """What is in these 3D models' files, without what a STEP file says about the program and the minute that wrote it."""
+    import hashlib
+
+    marks = []
+    for file in files:
+        try:
+            key = (str(file), *_stamp(file))
+            if key not in _SOLIDS:
+                data = Path(file).read_bytes()
+                if data.lstrip()[:12] == b"ISO-10303-21":
+                    data = _WRITER.sub(b"", data[max(data.find(b"DATA;"), 0):])
+                _SOLIDS[key] = hashlib.sha1(data).hexdigest()[:12]
+            marks.append(_SOLIDS[key])
+        except OSError:
+            marks.append("?")
+    return " ".join(marks)
 
 
 # ------------------------------------------------------------------------------------------------- all of them

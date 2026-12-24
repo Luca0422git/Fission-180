@@ -1651,8 +1651,18 @@ def bring(design, loan):
         part.name = _free("%s (%s)" % (part.name, symbol.library), taken)
     part.origin = dict(symbol.origin)
     library.parts.append(part)
-    part.came = {"id": loan.id, "mark": _mark(design, part)}
+    part.came = _came(design, part, loan)
     return part
+
+
+def _came(design, part, loan):
+    return {"id": loan.id, "mark": _mark(design, part), "solid": loan.solid}
+
+
+def models_of(design, part):
+    """The paths of a part's 3D models."""
+    footprint = footprint_of(design, part)
+    return [one.path for one in footprint.models] if footprint is not None else []
 
 
 def _from(one, loan):
@@ -1674,9 +1684,9 @@ def renew(design, loans):
         if loan is None or not isinstance(loan.thing, m.Part):
             continue
         new = loan.library.symbols[0], next(iter(loan.library.footprints), None)
-        if mark_of(loan.thing, *new) == part.came["mark"]:
+        if mark_of(loan.thing, *new) == part.came["mark"] and part.came.get("solid", loan.solid) == loan.solid:
             continue
-        if _mark(design, part) != part.came["mark"]:
+        if _mark(design, part) != part.came["mark"] or part.came.get("models", now := models_of(design, part)) != now:
             kept.append(part.name)
             continue
         for many, one, key in ((library.symbols, new[0], "symbol"), (library.footprints, new[1], "footprint")):
@@ -1693,7 +1703,7 @@ def renew(design, loans):
         fresh = loan.thing.copy()
         for key in ("description", "value", "datasheet", "pads", "fields", "spice"):
             setattr(part, key, getattr(fresh, key))
-        part.came = {"id": loan.id, "mark": _mark(design, part)}
+        part.came = _came(design, part, loan)
         did.changed.append(part)
     if did.changed:
         did.notes.append(m.Fact("New from the libraries: %s." % _some([one.name for one in did.changed])))

@@ -330,6 +330,9 @@ def copy_between(doc, sources, names=None):
     found = merge_parameters(doc, other, left)
     if names is not None:
         names.update(found)
+    from . import electronics_carry
+
+    electronics_carry.carry(zip(sources, copies), found)
     own = parameters.container(doc)
     if made_set and own is not None and not parameters.user_names(doc):
         doc.removeObject(own.Name)

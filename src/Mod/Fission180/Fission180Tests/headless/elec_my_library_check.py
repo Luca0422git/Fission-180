@@ -178,10 +178,69 @@ def into_my_library(c, folder):
     c.ok(near(height(other, "U1"), 6), "the design keeps its own")
 
 
+def a_new_shape(c, folder):
+    """A part of My Library gets another 3D model and nothing else; three circuits in two designs have the part. Update Design brings
+    it to the circuit that asks; one that has a 3D model of its own keeps it."""
+    from fission180 import electronics, electronics_library, electronics_library_ui
+    from fission180 import electronics_board3d as b3d
+    from fission180 import electronics_my_library as elec
+    from fission180.ecad import lib_ops, script_board, script_sch
+
+    def into(high, words="A regulator"):
+        place = os.path.join(folder, "shape %d %s" % (high, words))
+        files, zipped = made(place, "REG5", high, "REG5.step"), os.path.join(place, "REG5.zip")
+        with open(files[0], encoding="utf-8") as file:
+            text = file.read().replace("A regulator", words)
+        with open(files[0], "w", encoding="utf-8") as file:
+            file.write(text)
+        with zipfile.ZipFile(zipped, "w") as box:
+            for one, inside in zip(files, ("REG5.kicad_sym", os.path.basename(files[1]), "REG5.step")):
+                box.write(one, inside)
+        return elec.add_file(zipped, replace=True)[1]
+
+    def uses(doc, name):
+        obj = electronics.create(doc, name)
+        elec.prepare(electronics.read(obj), ["REG5"])
+        with electronics.edit(obj, "Draw") as design:
+            script_sch.run(design, [{"do": "place", "part": "REG5", "ref": "U1"}])
+            script_board.run(design, [{"do": "arrange"}])
+        b3d.update(obj)
+        return obj
+
+    def update(obj):
+        work = electronics_library_ui._all_new(electronics.read(obj))
+        with electronics.edit(obj, "Update") as design:
+            return " ".join(str(one) for one in work(design).notes)
+
+    into(5)  # (its STEP file lies 20 above the origin)
+    docs = [App.newDocument("One"), App.newDocument("Two")]
+    for doc in docs:
+        doc.UndoMode = 1
+    first, second, third = uses(docs[0], "Lamp"), uses(docs[0], "Radio"), uses(docs[1], "Lamp")
+    c.ok(not [one for one in into(9) if "already" in one], "the same part with another 3D model is taken")
+    c.ok([one for one in into(9) if "already" in one], "the very same one is there already")
+    said, steps = update(first), docs[0].UndoCount
+    c.ok(near(height(first, "U1"), 29) and "REG5" in said, "Update Design brings the new 3D model: %s, %s" % (height(first, "U1"), said))
+    c.ok(near(height(second, "U1"), 25) and near(height(third, "U1"), 25), "the other two circuits are as they were")
+    docs[0].undo()
+    c.ok(near(height(first, "U1"), 25) and docs[0].UndoCount == steps - 1, "one Undo")
+    with electronics.edit(third, "A 3D model of its own") as design:
+        path = electronics_library.keep_shape(third, Part.makeBox(2, 2, 3), [], "mine", "file")
+        design.library.footprints[0].models[0].path = path
+    said, design = update(third), electronics.read(third)
+    c.ok("Changed in this design" in said and lib_ops.models_of(design, design.library.parts[0]) == [path], "a 3D model of its own stays: %s" % said)
+    into(9, "Better")
+    update(second)
+    c.ok(near(height(second, "U1"), 29) and electronics.read(second).library.parts[0].description == "Better", "with new words too: %s" % height(second, "U1"))
+    for doc in docs:
+        App.closeDocument(doc.Name)
+
+
 def check(c, folder):
     doc, obj = from_a_zip(c, folder)
     from_a_shelf(c, folder, doc, obj)
     into_my_library(c, folder)
+    a_new_shape(c, folder)
 
 
 def main():

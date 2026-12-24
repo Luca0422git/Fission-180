@@ -386,7 +386,7 @@ def _put(library, title, doc, replace, facts):
             raise LibraryError("%s could not be written so that it can be read again: %s" % (title, "; ".join(new.problems) or "a part is missing"))
         there = [row for row in own.rows if row.library == nickname]
         if there:
-            if _marks(own, there) == _marks(new, new.rows):
+            if _marks(own, there, folder) == _marks(new, new.rows, scratch):
                 return [entry_of(row) for row in there], notes + ["%s was in My Library already." % title]
             if not replace:
                 raise Different("There is another %s in My Library already." % title)
@@ -415,11 +415,17 @@ def _rename(library, nickname):
             m.set_field(one, "Footprint", "%s:%s" % (nickname, name.split(":", 1)[1]))
 
 
-def _marks(place, rows):
+def _marks(place, rows, folder):
+    """What the parts are; their 3D models as they lie in `folder` (a new part's footprints name the place it will have)."""
+
+    def here(file):
+        beside = os.path.join(folder, os.path.basename(os.path.dirname(file)), os.path.basename(file))
+        return beside if os.path.isfile(beside) else file
+
     out = {}
     for row in rows:
         loan = shelf.Shelves([place]).fetch(row)
-        out[row.title] = lib_ops.mark_of(loan.thing, loan.library.symbols[0], next(iter(loan.library.footprints), None)), row.license, row.source, row.supplier, row.category
+        out[row.title] = lib_ops.mark_of(loan.thing, loan.library.symbols[0], next(iter(loan.library.footprints), None)), shelf.solid_mark([here(one) for one in loan.models]), row.license, row.source, row.supplier, row.category
     return out
 
 

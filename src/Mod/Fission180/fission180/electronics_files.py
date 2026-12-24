@@ -129,10 +129,9 @@ def _seconds(started):
 # ------------------------------------------------------------------------------------------------------------ opening
 def _put(doc, path, design, texts):
     """The electronics design in the document, under a name that is free there."""
-    have = {one.Label for one in electronics.designs(doc)}
-    base = design.name or files.Path(path).stem
-    name = next(one for one in [base] + ["%s %d" % (base, n) for n in range(2, 9999)] if one not in have)
-    return electronics.create(doc, name, design=design, texts=texts)
+    from . import electronics_carry
+
+    return electronics.create(doc, electronics_carry.free_name(doc, design.name or files.Path(path).stem), design=design, texts=texts)
 
 
 def _show(obj, path):

@@ -1124,6 +1124,9 @@ def paste_new(source, parent=components.KEEP, placement=None):
         if made.Label != original.Label and bodies.is_body(made):
             made.Label = original.Label
     _step_before_its_features(copy)
+    from . import electronics_carry
+
+    electronics_carry.carry([(source, copy)])
     if joints_carry.needs(source):
         doc.recompute()
         joints_carry.carry_inside(source, copy)

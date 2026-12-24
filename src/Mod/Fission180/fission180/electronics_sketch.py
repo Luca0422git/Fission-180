@@ -233,6 +233,13 @@ def _own(design):
     design.link.options.pop("sketch_label", None)
 
 
+def own(design):
+    """For a copy of a design: its outline follows no sketch, and there is none to go back to."""
+    _own(design)
+    for key in (BEFORE, "%s_id" % BEFORE):
+        design.link.options.pop(key, None)
+
+
 def unlink(obj):
     with electronics.edit(obj, "Break Link to Sketch", ["design", "board_graphics"]) as design:
         _own(design)
