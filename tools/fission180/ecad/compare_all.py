@@ -301,6 +301,9 @@ class _Pieces:
         )
 
 
+LETTERS = "the shape of a letter"
+
+
 def _letters(place, boxes, sides):
     """Is all that differs at a place of compare_gerbers within texts (boxes in nm, y down) and a little room around them?
     "": no; else what kind of letters."""
@@ -328,7 +331,7 @@ def _letters(place, boxes, sides):
         off = one & ~raster.grown(two, 2) if place["in"] == "A" else two & ~raster.grown(one, 2)
         if (off & ~zone).any():
             return ""
-    return "a font of the computer" if fonts else "the shape of a letter"
+    return "a font of the computer" if fonts else LETTERS
 
 
 def _texts(boxes, theirs, layer):
@@ -522,7 +525,9 @@ def board_through(design):
     """The board read and written by us: KiCad makes the same DRC, Gerber, drill and position files of it."""
     import board_through as through
 
-    said, notes = through.compare(design.board, VERSION)
+    older = []
+    _any_board(design, older)  # (says so when it takes KiCad 10's save, because we do not open the board itself)
+    said, notes = through.compare(design.new_board if older else design.board, VERSION)
     out = [
         finding("DRC" if one.startswith("DRC") else re.sub(r".*[-/]", "", one.split(":")[0]).split(".")[0], one)
         for one in said
@@ -532,7 +537,12 @@ def board_through(design):
     for one in out:
         if one["kind"] == "DRC":
             one["text"] = " ".join([one["text"]] + more)[:600]
-    return {"what": "boards", "same": int(not out), "found": out, "notes": notes + [s for s in said if s[:1] == "("]}
+    return {
+        "what": "boards",
+        "same": int(not out),
+        "found": out,
+        "notes": older + notes + [s for s in said if s[:1] == "("],
+    }
 
 
 def schematic_through(design):
@@ -819,19 +829,29 @@ def tables(result):
         " KiCad's oddity | the comparison | not looked into |",
         "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
-    compared = collections.Counter()
+    compared, letters = collections.Counter(), []
     for step, (_function, title) in STEPS.items():
         done = [steps[step] for steps in result.values() if steps.get(step, {}).get("state") == "compared"]
         compared[step] = len(done)
         count = collections.Counter()
         for row in done:
             for kind in row["kinds"]:
-                count[kind["whose"]] += kind["count"]
+                if LETTERS in kind["kind"]:
+                    letters.append(kind["count"])
+                else:
+                    count[kind["whose"]] += kind["count"]
         what = next((row["what"] for row in done), "")
-        cells = [title, "%d of %d" % (len(done), len(result)), sum(not row["kinds"] for row in done)]
+        cells = [
+            title,
+            "%d of %d" % (len(done), len(result)),
+            sum(all(LETTERS in kind["kind"] for kind in row["kinds"]) for row in done),
+        ]
         cells += ["%d %s" % (sum(row["same"] for row in done), what), sum(count.values())]
         lines.append("| " + " | ".join(str(cell) for cell in cells + [count[name] for name in WHOSE]) + " |")
     older = sum(bool(row.get("older")) for steps in result.values() for row in steps.values())
+    if letters:
+        text = "Left out of the table: %d places in the Gerber files where a letter has another shape (see below: on purpose)."
+        lines += ["", text % sum(letters)]
     if older:
         lines += ["", "%d answers are from before the latest change of the code they depend on." % older]
     lines += ["", "### Not compared", ""]

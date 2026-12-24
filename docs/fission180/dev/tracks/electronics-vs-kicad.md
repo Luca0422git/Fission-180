@@ -14,9 +14,26 @@ How to read them:
 
 - "The same" counts only what both programs were asked and both answered in the same way. What was left out stands under
   "Not compared", with the reason. A blank cause with "not looked into" means just that.
-- A finding of a check (ERC, DRC) is the same when the rule is the same and it is about the same things on the board.
+- An ERC finding is the same when rule, severity and sheet are the same and it is about the same pins, labels or wires (by
+  their ids). Where a rule is about names, not things (two names on one net and the like), the place has to be one of those
+  that KiCad gives, too; if it is not, it stands below as "KiCad names another place".
+- A DRC finding is the same when the rule is the same and it is about the same things (by their ids). Missing connections
+  are weaker: only their number for each net is compared, because each program draws the missing line where it likes.
+  KiCad lists at most 199 findings of some rules; what we find beyond that is not counted as a difference.
+- The boards are taken as they are stored: no pour is filled anew before the checks and the Gerber files. (That comparison is
+  the section "Copper pours". `drc --refill-zones` of KiCad 10 hangs on the board of neapolitan, 2 s of work in 7 minutes, so it is
+  left out there.)
+- Boards of KiCad 5: its tracks have no ids, so KiCad 10's own save of the board is checked by both programs, with the rules
+  that stood in the old file. neapolitan's board is of KiCad 4, which we do not open: there all board checks use KiCad 10's save,
+  with the rules of a new design.
+- Schematics of KiCad 5: kicad-cli does not open them. KiCad gets what Fission 180 made of them; whether that was read rightly is
+  checked with the project's own board, whose nets KiCad 5 took from the same schematic (the row "The schematic saved by us").
 - Gerber files are compared as pictures with points of 0.01 mm: a place counts as different when one side has something
-  there that is more than 0.02 mm away from anything on the other side.
+  there that is more than 0.02 mm away from anything on the other side. A difference within a text and a little room round
+  it counts as "the shape of a letter"; that each text is there, as big and in the same place, is checked apart. The limit of
+  this: a thing under a text that only KiCad draws would be taken for a letter (one that only we draw is found on copper, mask,
+  paste and outline).
+- "The board saved by us": when the lines of a Gerber file differ, the pictures are compared, to 0.01 mm.
 - KiCad's checks that we do not do at all, and why, are listed in `drc.NOT_CHECKED` and `erc.NOT_CHECKED`; how often KiCad
   found something with them is in the JSON file ("aside").
 
@@ -24,25 +41,26 @@ How to read them:
 
 | What is compared | Designs | without any difference | The same | Different | our bug | on purpose | KiCad's oddity | the comparison | not looked into |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Netlist: which pins are joined, and the parts | 24 of 29 | 24 | 4181 nets | 0 | 0 | 0 | 0 | 0 | 0 |
-| ERC: the check of the schematic | 24 of 29 | 13 | 2485 findings | 21 | 0 | 20 | 1 | 0 | 0 |
+| Netlist: which pins are joined, and the parts | 29 of 29 | 29 | 4810 nets | 0 | 0 | 0 | 0 | 0 | 0 |
+| ERC: the check of the schematic | 26 of 29 | 14 | 2554 findings | 26 | 0 | 22 | 4 | 0 | 0 |
 | DRC: the check of the board | 29 of 29 | 11 | 4486 findings | 118 | 0 | 50 | 68 | 0 | 0 |
-| Gerber files: the picture of each layer | 29 of 29 | 0 | 523 layers | 34037 | 0 | 33461 | 2 | 562 | 12 |
+| Gerber files: the picture of each layer | 29 of 29 | 18 | 523 layers | 649 | 0 | 73 | 3 | 562 | 11 |
 | Drill files: every hole | 29 of 29 | 29 | 12425 holes | 0 | 0 | 0 | 0 | 0 | 0 |
 | Position file: where each part goes | 29 of 29 | 29 | 3970 parts | 0 | 0 | 0 | 0 | 0 | 0 |
-| Parts list (BOM) | 24 of 29 | 23 | 1022 lines | 2 | 0 | 0 | 0 | 0 | 2 |
+| Parts list (BOM) | 26 of 29 | 25 | 1063 lines | 2 | 0 | 0 | 0 | 0 | 2 |
 | The board saved by us: KiCad sees the same board | 28 of 29 | 23 | 23 boards | 15 | 0 | 1 | 4 | 0 | 10 |
-| The schematic saved by us: KiCad sees the same schematic | 24 of 29 | 19 | 19 schematics | 17 | 0 | 0 | 1 | 0 | 16 |
+| The schematic saved by us: KiCad sees the same schematic | 26 of 29 | 20 | 20 schematics | 21 | 0 | 0 | 1 | 4 | 16 |
 
-258 answers are from before the latest change of the code they depend on.
+Left out of the table: 33388 places in the Gerber files where a letter has another shape (see below: on purpose).
+
+256 answers are from before the latest change of the code they depend on.
 
 ### Not compared
 
-- netlist, not compared: a schematic of KiCad 5: kicad-cli and Fission 180 do not read those (neapolitan, solo, fomu, splitflap, orangecrab)
-- erc, not compared: a schematic of KiCad 5: kicad-cli and Fission 180 do not read those (neapolitan, solo, fomu, splitflap, orangecrab)
-- bom, not compared: a schematic of KiCad 5: kicad-cli and Fission 180 do not read those (neapolitan, solo, fomu, splitflap, orangecrab)
+- erc, not compared: a schematic of KiCad 5: kicad-cli and Fission 180 do not read those (neapolitan, fomu, orangecrab)
+- bom, not compared: a schematic of KiCad 5: kicad-cli and Fission 180 do not read those (neapolitan, fomu, orangecrab)
 - board, not compared: Fission 180 does not open it: This board was made with KiCad 4 or older (format 4). Open it in KiCad 5 or newer and save it there first. (neapolitan)
-- schematic, not compared: a schematic of KiCad 5: kicad-cli and Fission 180 do not read those (neapolitan, solo, fomu, splitflap, orangecrab)
+- schematic, not compared: a schematic of KiCad 5: kicad-cli and Fission 180 do not read those (neapolitan, fomu, orangecrab)
 
 ### Every kind of difference
 
@@ -55,8 +73,9 @@ No difference found in what was compared.
 | Difference | How many | Designs | Example | Cause | Whose |
 | --- | --- | --- | --- | --- | --- |
 | endpoint_off_grid: KiCad names another place | 4 | 2 | feeder at (60.325, 39.370): Pin 1 (VDD) of U3 is off the grid: wires will not meet it. (warning) on / | The same part. KiCad tells of one of its pins that are off the grid, we of another one. | on purpose |
+| label_dangling: only ours | 3 | 1 | solo at (227.330, 77.470): The net name "CHARGE2" is on nothing. (error) on /solo/Sheet5DDC9C58/, 4a01db1e-ed11-40af-b1f1-0166748c38b6 | 24 labels of that sheet are on nothing and lead to the sheet above. KiCad tells of 21 of them and leaves out CHARGE2, CHARGE3 and R, which stand there in the same way. Why it does so is not known; we tell of all of them. | KiCad's own oddity |
 | label_multiple_wires: only KiCad | 1 | 1 | tt-demo at (289.560, 210.820): Label connects more than one wire at 2895599, 2108200 ["Label 'IREF'", 'Horizontal Wire, length 2.54 mm'] (warning) on /, fd30f78e-84a7-40f7-87f6-0... | The label is 0.1 micrometre beside the corner of one wire; KiCad takes that for two wires. | KiCad's own oddity |
-| multiple_net_names: KiCad names another place | 4 | 3 | glasgow at (162.560, 53.340): "+15V" and "HVDD" are names of one net; it is called +15V. (warning) on /ADC/ | The same two names on the same net. Such names meet in several places, and each program points at one of them. | on purpose |
+| multiple_net_names: KiCad names another place | 6 | 4 | solo at (245.110, 33.020): "GNDREF" and "GND" are names of one net; it is called GNDREF. (warning) on /solo/Sheet5DDC9C58/ | The same two names on the same net. Such names meet in several places, and each program points at one of them. | on purpose |
 | multiple_net_names: only ours | 1 | 1 | castor at (238.125, 132.715): "GND" and "SLD" are names of one net; it is called GND. (warning) on /MCU/, GND SLD | One net with three names: we tell of each pair of names, KiCad once for the net. | on purpose |
 | net_not_bus_member: KiCad names another place | 4 | 2 | glasgow at (143.510, 87.630): The net "Y6" leaves a bus that has no net of that name. (warning) on /IO Banks/Bank A/ | The same net, which leaves the bus in several places. Each program points at one of them. | on purpose |
 | same_local_global_label: KiCad names another place | 7 | 7 | hackrf-one at (133.350, 196.850): "!VAA_ENABLE" is there as a name for this sheet only and as one for the whole design. (warning) on  | The same two names on the same net. Such names meet in several places, and each program points at one of them. | on purpose |
@@ -99,7 +118,7 @@ No difference found in what was compared.
 | copper: the shape of a letter | 547 | 12 | demo-pic-programmer at (180.703, 44.996): F.Cu: 0.3465 mm2 in 1.113 x 2.316 mm | Fission 180 draws text with letters of its own (KiCad's are KiCad's work). Each text is checked to be there, as big and in the same place. | on purpose |
 | drawing: the shape of a letter | 16684 | 25 | glasgow at (143.048, 87.388): B.Fab: 1.8540 mm2 in 22.084 x 3.586 mm | Fission 180 draws text with letters of its own (KiCad's are KiCad's work). Each text is checked to be there, as big and in the same place. | on purpose |
 | other layers: a text at another place or size | 2 | 1 | splitflap at (124.470, 16.435): Cmts.User: a text 1.00 mm high, its edges off by up to 1.129 mm | Dimensions of KiCad 5: the file says "198.120 mm", KiCad 10 measures anew and writes "7.8000 in". We write what the file says. | KiCad's own oddity |
-| other layers: only KiCad | 1 | 1 | orangecrab at (163.800, 114.903): Cmts.User: 0.0001 mm2 in 0.010 x 0.010 mm |  | not looked into |
+| other layers: only KiCad | 1 | 1 | orangecrab at (163.800, 114.903): Cmts.User: 0.0001 mm2 in 0.010 x 0.010 mm | Texts whose height is 0 in the file: KiCad draws them 0.001 mm high, we draw nothing. | KiCad's own oddity |
 | other layers: the shape of a letter | 3984 | 18 | splitflap at (122.767, 16.434): Cmts.User: 1.5795 mm2 in 5.901 x 1.138 mm | Fission 180 draws text with letters of its own (KiCad's are KiCad's work). Each text is checked to be there, as big and in the same place. | on purpose |
 | outline: the shape of a letter | 4 | 1 | macropad at (133.986, 55.755): Edge.Cuts: 0.0143 mm2 in 0.721 x 0.620 mm | Fission 180 draws text with letters of its own (KiCad's are KiCad's work). Each text is checked to be there, as big and in the same place. | on purpose |
 | silkscreen: a font of the computer | 562 | 4 | tt-demo at (119.103, 83.846): F.SilkS: 8.9777 mm2 in 13.367 x 2.604 mm | A text in a font of the computer's (not KiCad's own letters). KiCad draws it anew with the fonts it finds, and our KiCad has none of them; we use the outlines that the file holds. | the comparison, not the design |
@@ -143,6 +162,7 @@ No difference found in what was compared.
 | KiCad's netlist | 1 | 1 | kopflos: libparts ['libpart', ['lib', 'ld-connectors'], ['part', 'HR9... ORIGINAL libparts ['libpart', ['lib', 'ld-connectors'], ['part', 'HR911105A'], ['fi... | A field DESCRIPTION of the person's own: in a file of today's format KiCad takes it for its field Description, too. Nothing is lost. | KiCad's own oddity |
 | a piece of the file added | 10 | 1 | glasgow: ram_lvds.kicad_sch: added: wire[d7be14f9-f4ba-497a-a544-9682544b5798]/pts/xy = 173.99 157.48 |  | not looked into |
 | a piece of the file lost | 2 | 1 | glasgow: ram_lvds.kicad_sch: lost: wire[d7be14f9-f4ba-497a-a544-9682544b5798]/pts/xy = 180.34 157.48 |  | not looked into |
+| another net than on the board | 4 | 1 | solo: +3V3 on the board is here {'+3V3': 25, '/solo/Sheet5DDC9C58/SCL': 1} | The board is older than the schematic: its N1 is wired like the part AS3956, the schematic has the AS3953 with other pin numbers. (Both are read as they are.) | the comparison, not the design |
 | read again it is not the same | 1 | 1 | glasgow: glasgow.kicad_sch |  | not looked into |
 
 <!-- compare_all.py writes to here -->
