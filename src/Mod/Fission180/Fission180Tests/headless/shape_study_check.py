@@ -1043,6 +1043,16 @@ def how_a_mean_is_taken(doc):
               and None not in counted and sum(counted) < 200000, (crease.lost, mean, plain, counted))
     finally:
         creases.Skin._pieces = pieces
+    # a crease never stands for a node it did not look at
+    far = int(np.argmax(crease.far(skin.points)))
+    alone, at_ = np.full(len(skin.points), 5.0), skin._at
+    alone[far], used = 50.0, np.ones(len(skin.points), bool)
+    skin._at = lambda p: [crease]
+    try:
+        first = skin.highest(alone, used)[0]
+        check("a high node far from every crease counts by itself, whichever crease claims it", first["node"] == far and first["stress"] == 50.0, first)
+    finally:
+        skin._at = at_
     # one end of the crease with elements of 0.3 mm: long triangles beside short ones
     y = 1.0
     skin = _meshed(body, setup, [[10.0, y, 10.0, 0.5, 0.15]])

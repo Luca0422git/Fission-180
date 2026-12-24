@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Shape Optimization's rules (shape_study_core.py): criteria, cubes, forces on them, the verdict, what is kept."""
 
+import math
 import unittest
 
 from fission180 import shape_study_core as score
@@ -308,7 +309,7 @@ class Verdict(unittest.TestCase):
         """"Lightest" with made-up answers for its tries: (the asks, the number of the kept one, the rows)."""
         opts, asked, rows = dict({"safety": 2.0, "movement": 0.0}, **opts), [1.0], []
         for part, found in answers:
-            rows.append({"part": part, "found": found})
+            rows.append({"part": part, "found": found, "asked": asked[-1], "allowed": 0.0})
             more = score.next_try(rows, original or {"safety": 9.0, "movement": 0.02}, opts)
             if more is None:
                 break
@@ -323,7 +324,7 @@ class Verdict(unittest.TestCase):
         asked, best, rows = self._loop([(0.2, answer(1.7)), (0.22, answer(1.9, 2.3)), (0.24, answer(1.88, 2.33)), (0.27, answer(2.2)), (0.3, answer(3.0))])
         self.assertEqual((len(rows), best), (4, 3))
         times = 1.0
-        for got, more in zip(asked, (1.0, 2 / 1.7 * 1.05, 2 / 1.9 * 1.1, 2 / 1.88 * 1.2)):
+        for got, more in zip(asked, (1.0, 2 / 1.7 * 1.05, 2 / 1.9 * 1.05, 2 / 1.88 * 1.05)):  # (only its careful margin missed: no further than that)
             times *= more
             self.assertAlmostEqual(got, times)
         # none does: five at most, and the one nearest to it stays, not the last
@@ -350,6 +351,27 @@ class Verdict(unittest.TestCase):
         near = self._loop([(0.2, answer(3.0, movement=0.08)), (0.25, answer(2.5, movement=0.06)), (0.27, answer(2.6, movement=0.055)), (0.3, answer(2.6, movement=0.07)),
                            (0.3, answer(2.6, movement=0.07))], movement=0.05)
         self.assertEqual((near[1], len(near[2])), (2, 5))
+
+    def test_the_lightest_leaves_no_wide_gap(self):
+        def answer(safety, surely=None):
+            return {"safety": safety, "surely": surely or safety, "open": "a doubt" if surely else "", "movement": 0.05}
+
+        # a cantilever, 24 December 2026: 27.9 % just missed, 39.4 % had more than twice what was asked
+        start = [(0.178, answer(1.5)), (0.254, answer(1.73, 2.03)), (0.279, answer(1.85, 3.06)), (0.394, answer(4.51))]
+        asked, best, rows = self._loop(start + [(0.31, answer(2.3))] * 3)
+        self.assertEqual((len(rows), best), (5, 4))
+        self.assertTrue(asked[2] < asked[4] < asked[3], asked)
+        self.assertLess(math.log(asked[4] / asked[2]), 0.5 * math.log(asked[3] / asked[2]))  # (nearer to the one that nearly held)
+        # it does not hold either: between that one and the heavy one, and then no more
+        asked, best, rows = self._loop(start + [(0.30, answer(1.9)), (0.33, answer(1.95)), (0.34, answer(2.2))])
+        self.assertEqual((len(rows), best), (6, 3))
+        self.assertTrue(asked[4] < asked[5] < asked[3], asked)
+        asked, best, rows = self._loop(start + [(0.30, answer(1.9)), (0.33, answer(2.2))] * 2)
+        self.assertEqual((len(rows), best), (6, 5))
+        # nothing to win: not much heavier than the one that missed, or not much to spare
+        self.assertEqual(len(self._loop([(0.2, answer(1.7)), (0.24, answer(3.4)), (0.21, answer(2.1))])[2]), 2)
+        self.assertEqual(len(self._loop([(0.2, answer(1.7)), (0.3, answer(2.9)), (0.21, answer(2.1))])[2]), 2)
+        self.assertEqual(len(self._loop([(0.2, answer(4.0)), (0.1, answer(2.1))])[2]), 1)
 
     def test_a_narrow_pass_is_checked_again(self):
         first = {"safety": 2.0015, "movement": 0.0517, "notes": ["a"], "element": 0.0}
