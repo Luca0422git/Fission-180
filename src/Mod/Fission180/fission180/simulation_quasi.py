@@ -8,6 +8,7 @@ it and the solver never finds back. The rules and what was measured: simulation_
 import math
 
 from . import log
+from . import simulation_bends as bends
 from . import simulation_contact_core as contact
 from . import simulation_core as core
 from . import simulation_meeting_core as meets
@@ -30,7 +31,7 @@ class Quasi(simulation_motion.Moving):
     # -- the inputs
     def _contact_cards(self, cards):
         super()._contact_cards(cards)
-        if self.touching and self._gives_way(cards):
+        if self.touching and (self._gives_way(cards) or bends.small(self.job.study)):
             self.ladder = contact.SOFT_TRIES
         self.softness, self.shorter = self.ladder[0]
 

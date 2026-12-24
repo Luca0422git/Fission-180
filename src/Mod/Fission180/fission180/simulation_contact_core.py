@@ -151,6 +151,9 @@ def looks(shown, most):
 # steps and more room for what is left over). An arm that gives way starts with the softer contact: on one mesh
 # its forces were the same within 0.3 % across the arm, and it needed half the rounds. (A post bent by a pin:
 # 1.06 % off with it, 0.82 with the stiff one and shorter steps.)
+# And small elements on a rounded edge make 5 E / h large for the whole contact: a ring whose bore was rounded by
+# 1 mm (elements of 0.33 mm there, 3 mm elsewhere) crept over that edge by 0.02 mm at a time; with a fifth it was
+# pressed on in even steps. So these start softer too.
 TRIES = ((1.0, False), (1.0, True), (0.2, False), (0.04, False))
 SOFT_TRIES = ((0.2, False), (0.2, True), (0.04, False))
 # An arm of length L and thickness t bends 4 (L / t)^3 / E w under 1 N, a contact of 5 E / h on one element beside

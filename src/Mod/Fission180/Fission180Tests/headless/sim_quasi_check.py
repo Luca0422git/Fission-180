@@ -402,9 +402,9 @@ def pressed_in(doc, shape):
     for row, force in zip(rows[1:], pushes):
         inside = min(max(travel * row["seconds"] - 3.0, 0.0), length)
         print("  (%.2f mm in: push %.0f N, the simple line %.0f)" % (inside, force, whole * inside / length), flush=True)
-    # (it grows evenly: no moment stands out from its neighbours)
+    # (it grows evenly: no moment stands out from its neighbours, but where the two first meet it starts at once)
     for before, force, after in zip(pushes, pushes[1:], pushes[2:]):
-        if force > whole / 5.0 and abs(force / ((before + after) / 2.0) - 1.0) > 0.06:
+        if before > whole / 100.0 and force > whole / 5.0 and abs(force / ((before + after) / 2.0) - 1.0) > 0.06:
             bad("a push that stands out: %.0f, %.0f, %.0f N" % (before, force, after))
     ways = [travel * row["seconds"] - 3.0 for row in rows[1:]]
     half = float(np.interp(length / 2.0, ways, pushes))
@@ -438,8 +438,9 @@ def pressed_round(study, shape, moment):
 @case
 def ring_fits(doc):
     """A shaft drawn where it sits in a ring too small for it by 0.1 mm, not moved, without friction: Lame's pressure and
-    hoop. (With friction it needs a second try with elements of 3 mm, and more than 15 minutes with 2 mm.)"""
-    study, _push = ring_at_rest(doc, dict(RING, round=0.0), 24.0)
+    hoop. (With friction it needs a second try with elements of 3 mm, and more than 15 minutes with 2 mm.
+    Without it, 3 mm: the pressure 6.2 % too low.)"""
+    study, _push = ring_at_rest(doc, dict(RING, round=0.0, size=2.0), 24.0)
     pressed_round(study, RING, 1)
 
 

@@ -197,6 +197,11 @@ def plan(study, controlled=None):
     return [row + (area > rules.MOST_BENDS,) for row in found.values()]
 
 
+def small(study):
+    """Whether rounded edges of a study get small elements."""
+    return any(not row[3] for row in plan(study))
+
+
 def finer(side):
     """{model face index: element size mm} for simulation._size_fields. side: a simulation_motion.Moving."""
     sim, job, out = studies._sim(), side.job, {}
