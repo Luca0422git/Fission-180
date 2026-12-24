@@ -1,8 +1,8 @@
 # Electronics Cooling: does the chip get too hot?
 
 On branch `next/gen-e`, 2026-12-24. For Luca. **In one line:** draw a case, a board and a chip, type the chip's watts, and
-Fission 180 says how hot every part gets with the air moving round it, by itself or with a fan. It is in no release yet, and its card
-in New Study stays grey until the last checks and a second pair of eyes are through.
+Fission 180 says how hot every part gets with the air moving round it, by itself or with a fan. It is in no release yet. Its card
+in New Study is switched on, on this branch.
 
 ## What works, and how it was proven
 
@@ -65,12 +65,13 @@ in New Study stays grey until the last checks and a second pair of eyes are thro
 - Not there: heat that comes and goes over time, paste and gaps between a chip and its cooler, a fan's swirl, water, sunshine.
 - The program was only run on Linux, not on Windows.
 
-**Four ways a part may be shown too cool** (the dangerous side):
+**Five ways a part may be shown too cool** (the dangerous side):
 
 1. Narrow gaps with few cells across: too much air goes through. The study says by how much; Normal or Fine helps.
 2. A gap under 0.03 mm between round or slanted faces counts as touching. Wider ones, and every gap between flat faces, are counted as still air.
 3. Fast, whirling air between plates: 5 to 9 % too much heat taken up.
 4. A grille without its Hole Size: fine holes hold air back more than the study knows. It asks for the size.
+5. A thin slanted or round sheet between a warm part and fins: too little heat may reach the fins, so parts beside them may be warmer.
 
 ## Decided without asking
 

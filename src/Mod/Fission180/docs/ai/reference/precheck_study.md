@@ -68,6 +68,7 @@ Study 1 - Static Stress: ready to solve.
 
 ## See also
 
+- Recipe: [does the fan keep the chip cool enough? (Electronics Cooling)](fission180://docs/recipes/electronics-cooling.md)
 - Recipe: [how hot does it get, and at what speed does it hum? (Thermal, Modal, Thermal Stress, Buckling)](fission180://docs/recipes/heat-and-vibration.md)
 - Recipe: [is this bracket strong enough? (Static Stress)](fission180://docs/recipes/static-stress.md)
 - [All tools](fission180://docs/tools.md), [the handbook](fission180://docs/handbook.md)
