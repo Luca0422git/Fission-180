@@ -201,6 +201,18 @@ class Body(unittest.TestCase):
         self.assertFalse(vb.crosses(out, t))
         self.assertLess(np.linalg.norm(out - p, axis=1).max(), 0.5)
 
+    def test_a_slit_narrower_than_a_cube_is_filled_a_wider_one_stays(self):
+        x, y, z = np.meshgrid(*[np.arange(n) + 0.5 for n in (20, 20, 20)], indexing="ij")
+        block = np.minimum.reduce([x - 2, 18 - x, y - 2, 18 - y, z - 2, 18 - z])
+        for wide, filled in ((0.8, True), (2.0, False)):
+            field = np.minimum(block, np.maximum(np.abs(x - 10.25) - wide / 2, z - 12.0))  # (a slit from below, 10 deep)
+            out = vb._gaps_filled(field)
+            self.assertEqual(out[10, 10, 5] > 0, filled, wide)
+            near = (np.abs(field) < 1.5) & (np.abs(x - 10.25) > 3)
+            self.assertLess(np.abs(out - field)[near].max(), 0.1)  # (the surface elsewhere as it was)
+        ball = 6.0 - np.sqrt((x - 10) ** 2 + (y - 10) ** 2 + (z - 10) ** 2)
+        self.assertLess((vb._gaps_filled(ball) - ball)[np.abs(ball) < 2].max(), 0.05)
+
     def test_a_big_hollow_stays_and_is_told(self):
         grid = Grid((0, 0, 0), 1.0, (20, 20, 20))
         density = (np.linalg.norm(grid.centers() - 10, axis=-1) > 6).astype(float)
