@@ -11,7 +11,7 @@ import zipfile
 
 import pytest
 
-from fission180.ecad import bom, cut_in, drawings, drill, fab, gerber, positions, stroke_font, textvars
+from fission180.ecad import bom, cut_in, drawings, drill, fab, gerber, gerber_read, items, positions, stroke_font, textvars
 from fission180.ecad.model import (
     BoardFootprint, Graphic, Pad, PadLayer, SheetBox, SheetSymbol, Sheet, Symbol, TextStyle, Track, Via, Zone, new_design,
     set_field,
@@ -640,3 +640,47 @@ def test_hatched_areas_have_kicads_lines():
     design = board()
     design.board.graphics.append(Graphic("rect", [(0, 0), (4 * MM, 4 * MM)], 100_000, fill="hatch", layer="Dwgs.User"))
     assert len(layer(design, "Dwgs.User").strokes) >= 7 + 1
+
+
+def test_a_text_that_would_stand_on_its_head_keeps_the_side_it_hangs_on():
+    """Measured with KiCad 9 and 10: only the letters turn; "left" still means that they stand to the right of the place."""
+    for turned, own in ((180, 0), (0, 180), (90, 90)):  # on the board they all stand at 180 degrees
+        design = board()
+        made = part(design, "R12", 15, 10, [], angle=turned)
+        name = next(one for one in made.fields if one.name == "Reference")
+        name.x = name.y = 0
+        name.angle, name.upright = own, True
+        name.style = TextStyle(height=MM, width=MM, thickness=150_000, justify="left", vertical="top")
+        x1, y1, x2, y2 = gerber_read.read(gerber.layer_file(design, "F.SilkS")).bounds()
+        assert 14.9 * MM < x1 and x2 > 17 * MM and -9.9 * MM > y2 and -11.5 * MM < y1 < -10.8 * MM, (turned, x1, y1, x2, y2)
+        boxes = [one.bounds for one in items.of_footprint(made, design.board, ["F.Cu", "B.Cu"]) if one.layer == "F.SilkS"]
+        assert min(one[0] for one in boxes) > 14.9 * MM and min(one[1] for one in boxes) > 9.9 * MM  # (for the checks too)
+
+
+@pytest.mark.parametrize("other, step, kept", [
+    ("via", 0.75, True), ("via", 0.8, False), ("via", 0.81, False), ("pad", 0.75, True), ("full pad", 0.75, True), ("other net", 0.75, False),
+])  # fmt: skip
+def test_unused_rings_stay_where_vias_touch(other, step, kept):
+    """Measured with KiCad 10 (vme-wren has such rows of vias): the files and the checks see the same rings."""
+    design = board(4)
+    via = lambda x, net="A": Via(x=round(x * MM), y=10 * MM, size=800_000, drill=400_000, net=net, unused_layers="keep_ends", uid="v%g" % x)  # noqa: E731
+    design.board.vias.append(via(10))
+    if other in ("via", "other net"):
+        design.board.vias.append(via(10 + step, "A" if other == "via" else "B"))
+    else:
+        hole = pad("1", "circle", 0.8, 0.8, kind="pth", drill=400_000, net="A", layers=["*.Cu", "*.Mask"])
+        hole.unused_layers = "" if other == "full pad" else "keep_ends"
+        part(design, "J1", 10 + step, 10, [hole])
+    layer = gerber_read.read(gerber.layer_file(design, "In1.Cu"))
+    rings = {round(one.x / MM, 2) for one in layer.items if hasattr(one, "aperture")}
+    assert (10.0 in rings) is kept
+    inner = [one for one in items.Items(design.board).near("In1.Cu", (0, 0, 30 * MM, 20 * MM)) if one.uid == "v10"]
+    assert bool(inner) is kept
+
+
+def test_two_pads_that_both_drop_their_rings_do_not_keep_each_other():
+    design = board(4)
+    for number, x in enumerate((10, 10.5)):
+        part(design, "J%d" % number, x, 10, [pad("1", "circle", 0.8, 0.8, kind="pth", drill=400_000, net="A", layers=["*.Cu"],
+                                                 unused_layers="keep_ends")])
+    assert not gerber_read.read(gerber.layer_file(design, "In1.Cu")).items

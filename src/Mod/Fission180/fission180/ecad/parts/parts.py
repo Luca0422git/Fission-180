@@ -6,12 +6,13 @@ Pin and pad numbers are the same in every part (Part.pads is empty): the symbols
 `Part.spice`: {"device": "R" | "C" | "L" | "D" | "Q" | "M" | "X", "pins": [symbol pin numbers in the order of SPICE's nodes],
 "value": the text for R, C, L ("{value}": the part's own), "model": a name, "card": its ".model" or ".subckt" text}. The cards are
 Fission 180's own, fitted by hand to a few numbers of the data sheet (forward voltage, gain, threshold, capacitance): good
-for bias points and switching, not for the last percent. No maker's model file is in here.
+for bias points and switching, not for the last percent; regulators, comparators, the 555: behaviour.py. No maker's model file is in here.
 
 `Part.source` names the two public sources a real part's pins were compared with (`SECOND`; the first is always KiCad's own library,
 read as numbers by tools/fission180/ecad/compare_parts.py, never copied). A part without two agreeing sources does not get in."""
 
 from .. import model as m
+from . import behaviour
 
 LIBRARY = "Fission180"
 PARTS = []
@@ -94,7 +95,9 @@ def _amplifier(name, count, gain_db, bandwidth, high, low, current, pins, offset
     units, plus, minus = pins
     ports = sorted([str(one) for unit in units for one in unit] + [str(plus), str(minus)], key=int)
     pole = 1e-3 / (2 * 3.141592653589793 * bandwidth)
-    lines = [".subckt %s %s" % (model, " ".join("p" + one for one in ports))]
+    lines = behaviour.told("Shows the gain over the frequency and how near the output comes to the supplies. Does not show: the slew rate, "
+                           "offset, the current limit, the range of the inputs.")
+    lines.append(".subckt %s %s" % (model, " ".join("p" + one for one in ports)))
     for k, (a, b, out) in enumerate(units):
         n = "abcd"[k]
         lines += [
@@ -227,33 +230,37 @@ real("MCP6002", "Amplifiers", "OpAmp_Dual", _EIGHT, "Two operational amplifiers,
 real("MCP6001", "Amplifiers", "OpAmp_Single_SOT-23-5", "SOT-23-5", "Operational amplifier, 1.8 to 6 V, rail to rail, 1 MHz, SOT-23-5", maker="Microchip", spice=_amplifier("MCP6001", 1, 112, 1e6, 0.02, 0.02, 0.1e-3, ([(3, 4, 1)], 5, 2)))
 real("LM741", "Amplifiers", "OpAmp_Single_741", {"DIP-8": "DIP-8"}, "Operational amplifier, the classic, +-5 to +-18 V, 1.5 MHz", spice=_amplifier("LM741", 1, 106, 1.5e6, 1.5, 1.5, 1.7e-3, ([(3, 2, 6)], 7, 4), -80e-9))
 # (LM393: the pins of every dual op amp of 8 pins)
-real("LM393", "Amplifiers", "Comparator_Dual_OC", _EIGHT, "Two comparators with open collector outputs")
-real("LM339", "Amplifiers", "Comparator_Quad_OC", _FOURTEEN, "Four comparators with open collector outputs")
+real("LM393", "Amplifiers", "Comparator_Dual_OC", _EIGHT, "Two comparators with open collector outputs", spice=behaviour.comparator("LM393", *_DUAL, 0.4e-3))
+real("LM339", "Amplifiers", "Comparator_Quad_OC", _FOURTEEN, "Four comparators with open collector outputs", spice=behaviour.comparator("LM339", [(5, 4, 2), (7, 6, 1), (9, 8, 14), (11, 10, 13)], 3, 12, 0.8e-3))
 
 # ================================================================================================ supplies
+# (each: volts, least drop in to out at 1 A, limit A, own current A, line V/V, load ohm)
 for _volt in ("3.3", "5.0", "1.8"):
-    real("AMS1117-%s" % _volt, "Regulators", "Regulator_GND_OUT_IN", "SOT-223", "Voltage regulator, %s V, 1 A, low drop, SOT-223" % _volt)
-real("AMS1117-ADJ", "Regulators", "Regulator_ADJ_OUT_IN", "SOT-223", "Voltage regulator, adjustable, 1 A, low drop, SOT-223")
+    real("AMS1117-%s" % _volt, "Regulators", "Regulator_GND_OUT_IN", "SOT-223", "Voltage regulator, %s V, 1 A, low drop, SOT-223" % _volt, spice=behaviour.regulator("AMS1117_%s" % _volt.replace(".", "V"), (3, 1, 2), float(_volt), 1.15, 1.5, 5e-3, 1.5e-4, 0.005))
+real("AMS1117-ADJ", "Regulators", "Regulator_ADJ_OUT_IN", "SOT-223", "Voltage regulator, adjustable, 1 A, low drop, SOT-223", spice=behaviour.regulator("AMS1117_ADJ", (3, 1, 2), 1.25, 1.15, 1.5, 5e-3, 1.2e-4, 0.002, adjust=60e-6))
 for _name, _text in (("LM7805", "5 V"), ("LM7809", "9 V"), ("LM7812", "12 V")):
-    real(_name, "Regulators", "Regulator_IN_GND_OUT", "TO-220-3_Vertical", "Voltage regulator, %s, 1.5 A, TO-220" % _text)
+    _volts = float(_text[:-2])
+    real(_name, "Regulators", "Regulator_IN_GND_OUT", "TO-220-3_Vertical", "Voltage regulator, %s, 1.5 A, TO-220" % _text, spice=behaviour.regulator(_name, (1, 2, 3), _volts, 2.0, 2.2, 5e-3, 3.4e-5 * _volts, 0.002 * _volts))
 for _name, _text in (("LM7905", "-5 V"), ("LM7912", "-12 V")):
-    real(_name, "Regulators", "Regulator_GND_IN_OUT", "TO-220-3_Vertical", "Voltage regulator, negative, %s, 1.5 A, TO-220" % _text)
-real("LM317", "Regulators", "Regulator_ADJ_OUT_IN", {"TO-220": "TO-220-3_Vertical", "SOT-223": "SOT-223"}, "Voltage regulator, adjustable from 1.25 to 37 V, 1.5 A")
-real("AP2112K-3.3", "Regulators", "Regulator_AP2112K", "SOT-23-5", "Voltage regulator, 3.3 V, 600 mA, low drop, with enable", maker="Diodes Incorporated")
+    _volts = float(_text[:-2])
+    real(_name, "Regulators", "Regulator_GND_IN_OUT", "TO-220-3_Vertical", "Voltage regulator, negative, %s, 1.5 A, TO-220" % _text, spice=behaviour.regulator(_name, (2, 1, 3), _volts, 1.1, 2.1, 2e-3, -6e-5 * _volts, -0.002 * _volts))
+real("LM317", "Regulators", "Regulator_ADJ_OUT_IN", {"TO-220": "TO-220-3_Vertical", "SOT-223": "SOT-223"}, "Voltage regulator, adjustable from 1.25 to 37 V, 1.5 A", spice=behaviour.regulator("LM317", (3, 1, 2), 1.25, 2.0, 2.2, 3.5e-3, 1.25e-4, 0.001, adjust=50e-6))
+real("AP2112K-3.3", "Regulators", "Regulator_AP2112K", "SOT-23-5", "Voltage regulator, 3.3 V, 600 mA, low drop, with enable", maker="Diodes Incorporated",
+     spice=behaviour.regulator("AP2112K_3V3", (1, 2, 5), 3.3, 0.25, 1.0, 55e-6, 3e-4, 0.01, enable=3))
 for _volt in ("3.3", "5.0"):
     real("LM2596S-%s" % _volt, "Regulators", "LM2596-Fixed", "TO-263-5_D2PAK", "Step-down converter, %s V, 3 A, 150 kHz" % _volt)
-real("TL431", "Regulators", "TL431", "TO-92_Inline", "Adjustable shunt reference, 2.5 V")
+real("TL431", "Regulators", "TL431", "TO-92_Inline", "Adjustable shunt reference, 2.5 V", spice=behaviour.reference())
 real("MCP73831-2", "Regulators", "MCP73831", "SOT-23-5", "Charger for one Li-ion cell, 4.2 V, up to 500 mA", maker="Microchip")
 real("TP4056", "Regulators", "TP4056", "HSOP-8", "Charger for one Li-ion cell, 4.2 V, up to 1 A")
 
 # ================================================================================================ logic, timer, drivers
 for _number, _text in (("00", "Four NAND gates, 2 inputs"), ("02", "Four NOR gates, 2 inputs"), ("04", "Six inverters"), ("08", "Four AND gates, 2 inputs"), ("14", "Six inverters, Schmitt trigger"),
                        ("32", "Four OR gates, 2 inputs"), ("74", "Two D flip-flops"), ("86", "Four XOR gates, 2 inputs"), ("125", "Four 3-state buffers")):
-    real("74HC%s" % _number, "Logic", "74x%s" % _number, _FOURTEEN, _text)
+    real("74HC%s" % _number, "Logic", "74x%s" % _number, _FOURTEEN, _text, spice=behaviour.gates(_number) if _number in behaviour.GATES else None)
 for _number, _text in (("138", "Decoder 3 to 8"), ("165", "Shift register, parallel in, serial out"), ("595", "Shift register, serial in, parallel out, with latch")):
     real("74HC%s" % _number, "Logic", "74x%s" % _number, {"SOIC-16": "SOIC-16", "DIP-16": "DIP-16"}, _text)
 real("74HC245", "Logic", "74x245", {"SOIC-20": "SOIC-20W", "TSSOP-20": "TSSOP-20", "DIP-20": "DIP-20"}, "Transceiver, 8 bits, 3-state")
-real("NE555", "Timers", "NE555", _EIGHT, "Timer 555, 4.5 to 16 V")
+real("NE555", "Timers", "NE555", _EIGHT, "Timer 555, 4.5 to 16 V", spice=behaviour.timer())
 real("DS1307", "Timers", "DS1307", _EIGHT, "Clock with calendar, I2C", maker="Analog Devices")
 real("ULN2003A", "Drivers", "ULN2003", {"SOIC-16": "SOIC-16", "DIP-16": "DIP-16"}, "Seven Darlington drivers, 50 V, 500 mA, with diodes for relays")
 real("L293D", "Drivers", "L293D", {"DIP-16": "DIP-16"}, "Four half H-bridges, 600 mA, with diodes")

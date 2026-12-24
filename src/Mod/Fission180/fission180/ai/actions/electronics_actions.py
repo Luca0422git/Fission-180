@@ -441,7 +441,7 @@ def _make(ctx, args):
     else:
         notes.append("It has no footprint: it can stand in the schematic, not on the board.")
     if not args.get("source"):
-        notes.append("Nobody said where its sizes are from: compare them with the data sheet before a board is ordered.")
+        notes.append("Where its sizes are from is not stated: compare them with the data sheet before a board is ordered.")
     part = m.Part(name=name, description=args.get("description", ""), category="Own parts", symbol=symbol.id,
                   footprint=footprint.id if footprint is not None else "", value=args.get("value", name), source=args.get("source", ""))
 
@@ -526,7 +526,7 @@ def electronics_check(ctx, args):
 
 @action("electronics_simulate")
 def electronics_simulate(ctx, args):
-    from ...ecad import sim_setup, spice, spice_design, spice_told
+    from ...ecad import sim_setup, spice, spice_design, spice_told, spice_verdict
 
     obj = the_design(ctx, args.get("design"))
     design = _elec().read(obj)
@@ -543,23 +543,23 @@ def electronics_simulate(ctx, args):
         ground = kept["ground"] or None
         # (first the supplies alone: "dc +5V ..." means the source of that net)
         analysis = spice_told.named(spice_design.deck(design, supplies, ground), args.get("analysis", "op"))
-        deck, result = spice_design.simulate(design, analysis, supplies, ground)
+        deck, result = spice_design.simulate(design, analysis, supplies, ground, switched=args.get("switches"))
+        judged = spice_verdict.verdict(design, deck, result)
         out = spice_told.tell(spice_told.with_supplies(deck, result), args.get("curves"), args.get("points", 40))
     except spice.Problem as exc:
         raise UserError(str(exc))
     kind = analysis.split()[0].lower()
     if kind != "op":
         out = {"over": {"time": "time, s", "frequency": "frequency, Hz"}.get(result.axis, spice_told.supply_of(deck, result.axis) + ", V"), **out}
+    out = {**judged.told(), **out}
+    if deck.switches:
+        out["switches"] = deck.switches
     out["supplies"] = {net.strip("/"): words for net, words in deck.supplies.items()}
-    if deck.left_out:
-        out["left_out"] = {ref: why for ref, why in deck.left_out}
     notes = list(dict.fromkeys(n for n in list(result.notes) + list(deck.notes) if " takes no part: " not in n))
     if notes:
         out["notes"] = notes[:20]
     text = {"op": "At rest, in V and A.", "tran": "Over time.", "dc": "A supply swept.", "ac": "Small signals over frequency."}[kind]
-    if deck.left_out:
-        text += " Not simulated: %s." % ", ".join(ref for ref, _why in deck.left_out[:20])
-    return json_result(out, text)
+    return json_result(out, "%s %s" % (text, judged.head))
 
 
 def _finding(design, kind, one):

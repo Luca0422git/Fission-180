@@ -34,7 +34,12 @@ Against KiCad's import (ours follows EAGLE):
 - **Four layers.** KiCad's command-line import puts EAGLE's layer 2 on `B.Cu` or `In1.Cu` (BigEasyDriver, SAMD51 Thing Plus); in the file they
   are the layers 2 and 15 of `(1*2*15*16)`, so `In1.Cu` and `In2.Cu`.
 - KiCad drops filled areas on mask, paste and copper in some packages and boards (RFID reader: 949 mm2 of open mask).
+- Names and values of parts stand in the same places (834 of 834 on four boards); KiCad makes the letters lower by the
+  width of their line, ours keep EAGLE's size.
 - KiCad renames parts without a number (`PWR` is `PWR0`, `3V1` is `UNK3V1`). We keep EAGLE's names.
+
+The findings our own check has after pouring are the design's own, as far as they were looked at: silk over pads (most of them), tracks closer
+than the board's rules, tracks that close a solder jumper (Metro Mini) and four-wire resistors (sapog), reported as shorts.
 
 Against EAGLE:
 
@@ -42,7 +47,10 @@ Against EAGLE:
   report names them.
 - A pad thinner than the line of its pour gets no spokes here (EAGLE's are wider than the pad): it is joined whole.
 - A pin with several pads and no net (USB shields: Pro Micro, SAMD51 Thing Plus; RedBoard's JP10): our check asks to join the pads, EAGLE
-  does not. One pad of the MicroMod Artemis finds no room for a spoke.
+  does not.
+- In two places a pour does not join what EAGLE's joins: MicroMod Artemis (R4 pad 1, no room for a spoke) and PyPortal Pynt
+  (C3 pad 2 and C13 pad 2 hang on a small piece of the pour that is cut off). KiCad 10 fills the same boards with the same
+  two connections open. The notes after opening name these pads; a track or a via closes them.
 - `nc` pins that a net joins become passive, and a bus that ends on a pin goes on 0.6 mm: KiCad would read other nets.
 - Square and octagonal vias are round. The milling layer is only drawn. Distances inside one net and the autorouter's
   settings are kept in `extra`, not used. EAGLE's drawing frame lies over our own sheet's frame.

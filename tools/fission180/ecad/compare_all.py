@@ -71,7 +71,7 @@ def _schematic(design):
     if design.schematic is None:
         raise NotCompared("the design has no schematic")
     if design.schematic.suffix == ".sch":
-        raise NotCompared("a schematic of KiCad 5: kicad-cli and Fission 180 do not read those")
+        raise NotCompared("a schematic of KiCad 5: kicad-cli does not read those (see compare_old.py)")
     return design.schematic
 
 

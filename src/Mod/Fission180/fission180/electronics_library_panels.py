@@ -6,7 +6,7 @@ from . import electronics_library as library
 from . import electronics_library_draw as lib_draw
 from . import layout_items, warn
 from .compat import QtCore, QtWidgets
-from .ecad import lib_ops
+from .ecad import lib_ops, spice_design
 from .ecad import model as m
 from .electronics_canvas import fill_menu
 from .electronics_pcb_dialogs import Form, Window
@@ -27,7 +27,7 @@ SHAPES = [
 ]
 PAD_KINDS = [("smd", "SMD"), ("thru", "PTH (plated hole)"), ("npth", "Hole without copper")]
 PAD_SHAPES = [("roundrect", "Rounded corners"), ("rect", "Rectangle"), ("circle", "Circle"), ("oval", "Oval")]
-NOT_SAID = "nobody said"
+NOT_SAID = "not stated"
 
 
 def _button(text, tip, run, name=""):
@@ -287,11 +287,11 @@ class PartPanel(QtWidgets.QWidget):
             rows.append(Row("Add Attribute...", "button", apply=page.add_attribute, hint="A further field of your own"))
         rows += [
             Row("Where it is from", "head"),
-            row("License", "license", license_, "Under which license it may be used and passed on. Empty: nobody said"),
-            row("Source", "source", source, "Who drew it, or where it was taken from. Empty: nobody said"),
+            row("License", "license", license_, "Under which license it may be used and passed on. Empty: shown as not stated"),
+            row("Source", "source", source, "Who drew it, or where it was taken from. Empty: shown as not stated"),
             row("Checked with", "facts", part.source, "Where its pins and sizes are from: the data sheet, its page"),
             Row("Simulation", "head"),
-            Row("SPICE", "info", spice_words(part.spice)),
+            Row("SPICE", "info", spice_words(part.spice), hint=spice_design.says(part.spice.get("card"))),
         ]
         if mine:
             rows.append(Row("Simulation Model...", "button", apply=lambda: SpiceWindow(page).show_()))
@@ -978,7 +978,7 @@ class ImportWindow(LibWindow):
         form.addRow("Source", self.source)
         layout_items.add_layout(self.over, form)
         differ = "Some of them state their own: those keep it, this is for the others. " if lib_ops.says_different(opened) else ""
-        self.over.addWidget(_label(differ + "Both are kept with the parts and shown. Left empty, the parts say that nobody said.", quiet=True))
+        self.over.addWidget(_label(differ + "Both are kept with the parts and shown. Left empty, the parts show “not stated”.", quiet=True))
         self.replace = QtWidgets.QCheckBox("Replace the ones of the same name that are here")
         self.over.addWidget(self.replace)
         self.finish()
@@ -996,8 +996,9 @@ class ImportWindow(LibWindow):
         if not names:
             raise ValueError("Mark what is to be taken in.")
         page = self.editor
+        more = library.read_chosen(self.opened, names)
         did = page.step("Import Library", lambda design: lib_ops.take_in(design, self.opened, names, self.license.text(), self.source.text(), self.replace.isChecked()), bare=True)
-        page.notes_window("Imported", did.notes)
+        page.notes_window("Imported", did.notes + more)
         first = next((one.name for one in did.added if isinstance(one, m.Part)), None)
         if first:
             page.show_part(first)

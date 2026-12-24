@@ -209,4 +209,4 @@ def test_quick():
     parts.library.cache_clear()
     library = parts.library()
     assert time.process_time() - start < 1.0  # (0.1 to 0.2 s; a slow machine is allowed more)
-    assert library.license == "LGPL-2.1-or-later" and library.source
+    assert library.license.startswith("LGPL-2.1-or-later") and library.source

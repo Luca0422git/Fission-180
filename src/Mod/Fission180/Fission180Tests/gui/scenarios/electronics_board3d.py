@@ -170,14 +170,41 @@ settings.done = lambda: dialog() is None and any(one.Label == "Copper" for one i
 settings.done_what = "the copper as a body"
 
 
-def end():
+def spot():
+    """The middle of the header's plastic, seen from above."""
+    box = bc.box(bc.shape_of(bc.part(keep["obj"], "J1")))
+    return App.Vector(box.Center.x, box.Center.y, box.ZMax)
+
+
+def drag():
+    from PySide import QtWidgets
+
     h.expect_no_errors("the settings")
     h.shot("copper")
+    h.view().viewTop()
+    h.view().fitAll()
+    QtWidgets.QApplication.processEvents()
+    keep["steps"], keep["at"] = App.ActiveDocument.UndoCount, spot()
+    h.drag(h.screen_point(spot()), h.screen_point(spot() + App.Vector(10, 0, 0)), steps=12)
+
+
+drag.done = lambda: abs(spot().x - keep["at"].x - 10) < 0.5 and App.ActiveDocument.UndoCount == keep["steps"] + 1
+drag.done_what = "the header dragged 10 mm in the 3D view, one undo step"
+
+
+def end():
+    from fission180 import electronics
+    from fission180.ecad import board_ops
+
+    fp = board_ops.footprint(electronics.read(keep["obj"]), "J1")
+    h.check("its footprint went along", abs(fp.x / MM - 116) < 0.5 and abs(fp.y / MM - 115) < 0.5, (fp.x, fp.y))
+    h.expect_no_errors("the drag")
+    h.shot("dragged")
 
 
 end.done = lambda: True
 end.done_what = "the end"
 
-steps = [design, make, seen, undo, flip, move, moved, ok, moved_seen, settings, end]
+steps = [design, make, seen, undo, flip, move, moved, ok, moved_seen, settings, drag, end]
 
 h.run("electronics_board3d", steps, paced_by="state")

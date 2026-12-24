@@ -39,6 +39,9 @@ THIN = 150_000  # what every maker can etch: thinner only where the design's own
 POURED = 1.6, 4.0  # a step through a poured layer, outside and inside: traces cut it
 
 
+SPOKE = 4.0  # so much dearer than elsewhere is a place where a pour holds a pad
+
+
 @dataclass
 class Run:
     """One connection of a net: `pieces`: [(layer, [points])], `vias`: [(x, y)]."""
@@ -142,8 +145,39 @@ class _Board:
                 self._fill(self.kinds[key])
             self.kind_of[net] = self.kinds[key]
         self.past = [array("f", bytes(4 * self.places)) for _ in self.layers]
+        self._spokes()
         self.fields = {}
         self.painted = {}
+
+    def _spokes(self):
+        """It costs more to run where a pour holds a pad by its spokes: one that is cut off from all sides is held by nothing."""
+        copper, low = self.board.copper, min(kind.half for kind in self.kinds.values())
+        for index, layer in enumerate(self.layers):
+            spots = set()
+            for zone in self.board.zones:
+                if zone.keepout is not None or not zone.net or layer not in place.expand_layers(zone.layers, copper):
+                    continue
+                shapes = [Shape(polygon[0], 0, True) for polygon in zone.outline]
+                for item in self.world.items.on(layer):
+                    if item.kind != "pad" or item.net != zone.net or pour.connection(zone, item) != "thermal":
+                        continue
+                    pad = item.thing
+                    drawn, matrix = items.on_layer(pad, layer), place.pad_matrix(item.owner, pad)
+                    x, y = place.apply(matrix, drawn.offset_x, drawn.offset_y)
+                    if not any(geom.touches(Shape(((x, y),), 0), shape) for shape in shapes):
+                        continue
+                    turn = pad.thermal_angle if pad.thermal_angle >= 0 else 45 if drawn.shape == "circle" else 90
+                    room = (pad.thermal_gap or zone.thermal_gap) + zone.min_width
+                    for quarter in range(4):
+                        angle = math.radians(turn + 90 * quarter)
+                        ux, uy = math.cos(angle), -math.sin(angle)
+                        half = drawn.width / 2 if abs(ux) > 0.9 else drawn.height / 2 if abs(uy) > 0.9 else min(drawn.width, drawn.height) / 2
+                        ex, ey = drawn.offset_x + ux * (half + room), drawn.offset_y + uy * (half + room)
+                        wide = (pad.thermal_width or zone.thermal_width) / 2 + max(zone.clearance, self.design.rules.clearance) + low
+                        for part in (0.4, 0.7, 1.0):
+                            self._disc(spots, *place.apply(matrix, drawn.offset_x + (ex - drawn.offset_x) * part, drawn.offset_y + (ey - drawn.offset_y) * part), wide)
+            for spot in spots:
+                self.past[index][spot] += SPOKE
 
     def number(self, net):
         return self.numbers.setdefault(net, len(self.numbers) + 1) if net else HARD
@@ -207,6 +241,13 @@ class _Board:
                 self._area(kind.via, grown(one, item.shape.radius + world.gap(item, net) + ring), self.number(item.net))
                 if smd:  # (no via in or half on a pad that gets solder paste: it would draw the solder away)
                     self._area(kind.via, grown(one, item.shape.radius + ring), HARD)
+        for index, layer in enumerate(self.layers):
+            for item in world.items.on(world.bared[layer]) if layer in world.bared else ():
+                # (what is bared by the solder mask's opening: roughly here, exactly in _keeps_the_rules)
+                if item.net or item.kind == "pad":
+                    for one in octagons(item.shape):
+                        self._area(kind.owner[index], grown(one, item.shape.radius + world.mask_reach + kind.half), self.number(item.net))
+                        self._area(kind.via, grown(one, item.shape.radius + world.mask_reach + ring), self.number(item.net))
         for item in world.items.on("holes"):
             number = HARD if item.kind == "npth" else self.number(item.net)
             for one in octagons(item.shape):

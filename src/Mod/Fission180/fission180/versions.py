@@ -1519,8 +1519,10 @@ def read_design_xml(path):
         return zf.read("Document.xml").decode("utf-8")
 
 
-def write_design_xml(path, xml):
-    """Put a new Document.xml into a design file (whole or not at all)."""
+def write_design_xml(path, xml, extra=None):
+    """Put a new Document.xml into a design file (whole or not at all). `extra`: {name in the file:
+    bytes} put in as well, or in the place of what has that name (the design's picture)."""
+    extra = dict(extra or {})
     folder = os.path.dirname(path) or "."
     handle, tmp = tempfile.mkstemp(prefix=".sf-", suffix=".tmp", dir=folder)
     os.close(handle)
@@ -1530,7 +1532,9 @@ def write_design_xml(path, xml):
                 data = src.read(item.filename)
                 if item.filename == "Document.xml":
                     data = xml.encode("utf-8")
-                dst.writestr(item, data)
+                dst.writestr(item, extra.pop(item.filename, data))
+            for name, data in extra.items():
+                dst.writestr(name, data)
         os_files.replace_file(tmp, path)
     except Exception:
         try:

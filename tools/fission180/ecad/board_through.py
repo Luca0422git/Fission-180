@@ -125,9 +125,6 @@ def compare(path, version, drc=True):
             for extra in list(path.parent.glob(path.stem + ".kicad_pro")) + list(path.parent.glob(path.stem + ".kicad_dru")):
                 shutil.copy(extra, side)
             sides.append(side / path.name)
-        if ")filter_ratio " in text:  # (a slip of some KiCad 9: KiCad itself does not open such a file)
-            text = text.replace(")filter_ratio ", ")(filter_ratio ")
-            out.append("(KiCad does not open the original: its missing bracket was put in)")
         sides[0].write_text(text, encoding="utf-8")
         sides[1].write_text(made, encoding="utf-8")
         project = sides[1].with_suffix(".kicad_pro")

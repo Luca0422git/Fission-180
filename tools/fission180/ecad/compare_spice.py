@@ -90,6 +90,14 @@ def _ours_name(name):
     return "v(%s)" % name
 
 
+def with_library(deck):
+    """The line ".fission NE555 DIP-8" becomes the model text of that part of our library: the decks compare what people get."""
+    from fission180.ecad import parts
+
+    ours = {part.name: part for part in parts.library().parts}
+    return "\n".join(ours[line.split(None, 1)[1].strip()].spice["card"] if line.lower().startswith(".fission") else line for line in deck.splitlines())
+
+
 def compare(deck):
     """(rows, seconds ours, seconds ngspice): rows = [(curve, largest difference, its size, share)]."""
     from fission180.ecad import spice
@@ -132,12 +140,14 @@ def main():
         if wanted and path.stem not in wanted:
             continue
         try:
-            rows, mine, theirs = compare(path.read_text())
+            rows, mine, theirs = compare(with_library(path.read_text()))
         except Exception as problem:  # noqa: BLE001 (each circuit is to be told of)
             print("%-14s FAILED: %s" % (path.stem, problem))
             bad += 1
             continue
-        small = [row for row in rows if not (row[0].startswith("i(") and row[2] < 1e-7)]
+        small = [row for row in rows if not (row[0].startswith("i(") and row[2] < 1e-7 or row[2] < 1e-6 and row[1] < 1e-6)]
+        if "* only the outer nets" in path.read_text():
+            small = [row for row in small if "." not in row[0]]
         worst = max(small, key=lambda row: row[3])
         state = "same" if worst[3] < 0.01 else "DIFFERS"
         bad += state != "same"

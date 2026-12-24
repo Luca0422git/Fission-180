@@ -36,6 +36,8 @@ BOARD = {
     "place": (("refs", "at|by|angle|side"), ()),
     "lock": (("refs",), ("on",)),
     "route": (("net|from|points",), ("to", "layer", "width")),
+    "route_pair": (("from", "to"), ("layer",)),
+    "fanout": (("refs",), ()),
     "autoroute": ((), ("nets",)),
     "via": (("at",), ("net", "diameter", "drill")),
     "pour": (("net",), ("layers", "points", "clearance", "connect", "rank")),
@@ -45,6 +47,8 @@ BOARD = {
     "net_class": (("name",), ("nets", "clearance", "width", "via", "drill")),
     "text": (("text", "at"), ("layer", "height", "angle")),
     "delete": (("refs|at",), ()),
+    "replace": (("refs", "footprint"), ()),
+    "dimension": (("points", "at"), ("way", "layer")),
 }
 
 PART = {
@@ -112,9 +116,11 @@ def _extra_board(args, problems):
             problems.append("%s: give one of size, points and diameter" % where)
         if what == "place" and len(one.get("refs") or ()) > 1 and "at" in one:
             problems.append("%s: at is for one part: one entry in refs (by moves several)" % where)
-        if what == "route":
+        if what == "dimension" and len(one.get("points") or ()) not in (0, 2):
+            problems.append("%s: dimension measures between two points" % where)
+        if what in ("route", "route_pair"):
             _pins([one[k] for k in ("from", "to") if k in one], where, problems)
-            if "points" not in one and ("from" in one) != ("to" in one):
+            if what == "route" and "points" not in one and ("from" in one) != ("to" in one):
                 problems.append("%s: route goes from a pad to a pad, or along points" % where)
         for point in one.get("points") or ():
             if what == "route":
@@ -144,7 +150,7 @@ def _names(description, most=500):
 def _extra_design(args, problems):
     what = args.get("action", "new")
     if what == "open" and "path" not in args:
-        problems.append("open needs path: the .kicad_pro, .kicad_sch or .kicad_pcb file, or EAGLE's .sch or .brd")
+        problems.append("open needs path: the .kicad_pro, .kicad_sch or .kicad_pcb file, KiCad 5's .pro, or EAGLE's .sch or .brd")
     if what != "open" and "path" in args:
         problems.append("path goes with action open")
     if what == "rename" and "name" not in args:
@@ -176,7 +182,7 @@ def define_design(opens=True):
         "Start an electronics design (a schematic and its board, always linked) in the open design"
         + (", or open a KiCad project or an EAGLE design as one" if opens else "")
         + ". action new: an empty one with 2, 4 or more copper layers. "
-        + ("open: path is a .kicad_pro, .kicad_sch or .kicad_pcb file, or a .sch or .brd of EAGLE 6 or newer "
+        + ("open: path is a .kicad_pro, .kicad_sch or .kicad_pcb file, a .pro or .sch of KiCad 5, or a .sch or .brd of EAGLE 6 or newer "
            "(the other one beside it comes along); the schematic, the board, the footprints and the rules "
            "come in, and the answer says what of it Fission 180 keeps but does not understand. " if opens else "")
         + "rename. Then: electronics_schematic draws the circuit, electronics_board makes the board, electronics_check checks "
@@ -419,9 +425,10 @@ def define_library_files():
         "Import or Export Parts",
         "electronics",
         "ELECTRONICS > LIBRARY > More > Import, Export",
-        "Library files of KiCad and EAGLE. look: what a .kicad_sym, .kicad_mod or .lbr, a .pretty folder or a folder of them has, and the license it states. "
+        "Library files of KiCad and EAGLE. look: what a .kicad_sym, .kicad_mod or .lbr, a .pretty folder or a folder of them has, and the license it states; "
+        "also a part website's .zip with such files and a STEP file, which become one part. "
         "import: takes its symbols and footprints (names: only these) into the design's own library. license and source: only what "
-        "the files or the person say; ask when they say nothing, or leave them out: the part then says that nobody said. export: writes "
+        "the files or the person say; ask when they say nothing, or leave them out: the part then says 'not stated'. export: writes "
         "parts of the design (names; else all its own) into the folder path as a .kicad_sym, a .pretty folder and STEP files.",
         schema(
             {
@@ -546,12 +553,14 @@ def define_board(autoroute=True):
         "ring. layers: count (2, 4...), thickness. arrange: places all parts (or refs) for you, and draws an outline that fits "
         "when there is none. place: refs to at or by, angle, side front or back; the tracks on it follow. lock: on false "
         "unlocks. route: from a pad to a pad, or along points: [x, y], or [x, y, layer] for a via there; without points "
-        "it finds the way itself; net alone routes all of that net. "
+        "it finds the way itself; net alone routes all of that net. route_pair: a differential pair (D+ and D-, CLK_P and "
+        "CLK_N), from a pad of one to the pad of the same signal, on one layer. fanout: a via at each surface pad of refs. "
         + ("autoroute: every net (or nets) that is still open. " if autoroute else "")
         + "via. pour: copper of a net on layers (default: the back), the whole board or inside points. keepout: no tracks, vias "
         "or pour inside points. unroute: takes tracks and vias away. rules: the maker's smallest clearance, width, edge "
         "distance, ring, via and drill. net_class: width, clearance and via for nets. text: on the silkscreen. delete: a hole "
-        "(refs), or what lies at a point.\n"
+        "(refs), or what lies at a point. replace: another footprint with the same pins. dimension: the distance between two points, "
+        "its line through at; way: parallel, horizontal or vertical.\n"
         "Coordinates: mm, x to the right, y up. Layers: F.Cu (top), In1.Cu..., B.Cu (bottom), F.SilkS. The answer says what is "
         "still not routed.",
         schema(
@@ -589,6 +598,8 @@ def define_board(autoroute=True):
                             "count": integer("copper layers", minimum=2, maximum=32),
                             "thickness": positive("the board's (mm)"),
                             "name": string("net_class: its name"),
+                            "footprint": string('replace: its name, "R_0603"'),
+                            "way": enum(("parallel", "horizontal", "vertical"), "dimension: what it measures", default="parallel"),
                             "text": string("what to write"),
                             "height": positive("a letter's (mm)"),
                             "on": boolean("false: unlock"),
@@ -664,6 +675,9 @@ def _extra_simulate(args, problems):
     for net, given in (args.get("supplies") or {}).items():
         if isinstance(given, bool) or not (given is None or isinstance(given, (int, float, str))):
             problems.append('supplies: %s is a voltage (12), a source in SPICE\'s words ("PULSE(0 5 0 1n 1n 1m 2m)") or null' % net)
+    for name, how in (args.get("switches") or {}).items():
+        if not isinstance(how, str):
+            problems.append('switches: %s is "open", "closed", or the number of a pin as a text ("3")' % name)
 
 
 def define_simulate():
@@ -677,12 +691,15 @@ def define_simulate():
         'to, step), "ac dec 20 10 1meg" (over frequency: points each decade, from, to Hz). A net called +5V or 3V3 is supplied '
         "with that voltage by itself; supplies says the others: a number of volts, or a source in SPICE's words "
         "(PULSE(0 5 0 1n 1n 1u 2u), SIN(0 1 1k), DC 0 AC 1: ac needs one with AC); sources the person set in the window count too. Answers op with every value; the others with "
-        "min, max, last, period or corner frequency of each curve, and with points for the curves you name. What it "
-        "leaves out for want of a model it says in left_out: judge the result with that. Changes nothing.",
+        "min, max, last, period or corner frequency of each curve, and with points for the curves you name. verdict holds each part against "
+        "what it stands: over_limit, look_at (an LED that stays dark, a regulator that gives too little), no_limit_known, and not_simulated "
+        "with what the rule check finds about those parts' wiring. It is no proof that the circuit works: pass on what was left out. "
+        "switches says how buttons and switches stand. Changes nothing.",
         schema(
             {
                 "analysis": string("op, or tran, dc, ac with their values", default="op"),
                 "supplies": {"type": "object", "description": 'net to its source, {"VIN": 12}; null: none for this net'},
+                "switches": {"type": "object", "description": 'switch to how it stands, {"SW1": "closed", "SW2": "3"} (a change-over switch: the pin its middle one joins); the others as the person set them, else open'},
                 "curves": array(string(), 'only these, with points: ["V(OUT)", "I(R1)"]', 1, 12),
                 "points": integer("points of each curve at most", default=40, minimum=2, maximum=60),
                 "design": _which(),

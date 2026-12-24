@@ -14,8 +14,8 @@ KiCad libraries. Spec: `../../parity/electronics.md` section 5. The parts Fissio
   wires do not move: the answer names every pin that has left its wire, and sends you to the DRC when the board changed.
 - **3D models are kept in the design.** A STEP file or a body is copied into the design (`ElecModel_<key>` on the electronics object); the
   file is not needed later. The model's path is `design:<key>`, a generated one's `fission:<family>?<sizes>`.
-- **License and source** are fields of the symbol, the footprint and the part (`origin`). The import asks for both. What nobody
-  said is shown as "nobody said"; nothing is filled in by itself. In KiCad files they are the fields `License` and `Source`.
+- **License and source** are fields of the symbol, the footprint and the part (`origin`). The import asks for both. What is
+  missing is shown as "not stated"; nothing is filled in by itself. In KiCad files they are the fields `License` and `Source`.
 
 ## Where it is
 

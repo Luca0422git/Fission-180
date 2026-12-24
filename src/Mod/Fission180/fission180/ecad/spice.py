@@ -552,7 +552,7 @@ class Diode(Part):
         self.inside = self.own[0] if self.series else self.nodes[0]
 
     def _all(self, run):
-        v = run.limited((self.name, 0), run.across(self.inside, self.nodes[1]), self.junction.limit)
+        v = run.limited((self.name, 0), 1, self.inside, self.nodes[1], self.junction.limit)
         i, g = self.junction.current(v)
         charge, c = _depletion(v, *self.space)
         return v, i, g, charge + self.transit * i, c + self.transit * g
@@ -608,8 +608,8 @@ class Transistor(Part):
     def _all(self, run):
         c, b, e = self.inside
         sign = self.sign
-        vbe = run.limited((self.name, 0), sign * run.across(b, e), self.forward.limit)
-        vbc = run.limited((self.name, 1), sign * run.across(b, c), self.reverse.limit)
+        vbe = run.limited((self.name, 0), sign, b, e, self.forward.limit)
+        vbc = run.limited((self.name, 1), sign, b, c, self.reverse.limit)
         i_f, g_f = self.forward.current(vbe)
         i_r, g_r = self.reverse.current(vbc)
         # the base's charge
@@ -703,9 +703,9 @@ class Mosfet(Part):
         def step(new, old):
             return max(old - 1.0, min(old + 1.0, new)) if run.careful else new
 
-        vgs = run.limited((self.name, "g"), sign * run.across(g, s), step)
-        vds = run.limited((self.name, "d"), sign * run.across(d, s), lambda new, old: max(old - 4, min(old + 4, new)) if run.careful else new)
-        vbs = run.limited((self.name, "b"), sign * run.across(b, s), lambda new, old: min(new, old + 1.0))
+        vgs = run.limited((self.name, "g"), sign, g, s, step)
+        vds = run.limited((self.name, "d"), sign, d, s, lambda new, old: max(old - 4, min(old + 4, new)) if run.careful else new)
+        vbs = run.limited((self.name, "b"), sign, b, s, lambda new, old: min(new, old + 1.0))
         turned = vds < 0
         gate, drain, bulk = (vgs - vds, -vds, vbs - vds) if turned else (vgs, vds, vbs)
         threshold = self.threshold
@@ -741,7 +741,7 @@ class Mosfet(Part):
         for index, end in enumerate((d, s)):
             if anode == end:
                 continue
-            v = run.limited((self.name, index), self.sign * run.across(anode, end), self.diode.limit)
+            v = run.limited((self.name, index), self.sign, anode, end, self.diode.limit)
             i, slope = self.diode.current(v)
             charge, c = _depletion(v, *self.space[index])
             out.append((index, anode, end, v, i + GMIN * v, slope + GMIN, charge, c))
@@ -784,11 +784,14 @@ class Mosfet(Part):
 @dataclass
 class Result:
     """`axis`: "time", "frequency", the swept source's name, "" for the resting state. `x`: its values. `values`: {name:
-    [value]}, complex over a frequency. `notes`: what the person should know."""
+    [value]}, complex over a frequency. `notes`: what the person should know. `ends`: {a part of the deck's top level, a chip as a
+    whole: [(voltages, currents into it) for each of its nodes]}, over a frequency those at rest; two ends on one node: the first has
+    the current of both."""
 
     axis: str = ""
     x: list = field(default_factory=list)
     values: dict = field(default_factory=dict)
+    ends: dict = field(default_factory=dict)
     notes: list = field(default_factory=list)
 
     def __getitem__(self, name):
@@ -802,13 +805,14 @@ class Result:
         import bisect
 
         curve = self[name]
-        index = bisect.bisect_left(self.x, x)
+        falls = len(self.x) > 1 and self.x[-1] < self.x[0]  # (a source that went down)
+        index = bisect.bisect_left(self.x, -x, key=lambda one: -one) if falls else bisect.bisect_left(self.x, x)
         if index <= 0:
             return curve[0]
         if index >= len(self.x):
             return curve[-1]
         x1, x2 = self.x[index - 1], self.x[index]
-        part = (x - x1) / (x2 - x1) if x2 > x1 else 1.0
+        part = (x - x1) / (x2 - x1) if x2 != x1 else 1.0
         return curve[index - 1] + (curve[index] - curve[index - 1]) * part
 
 
@@ -818,6 +822,7 @@ class Circuit:
     def __init__(self, title=""):
         self.title, self.parts, self.names, self.temperature = title, [], {}, 27.0
         self.analyses, self.notes, self.starts = [], [], {}
+        self.blocks = {}  # {a subcircuit used at the top level: its outer nodes}
         self._by_name = {}
 
     @property
@@ -902,7 +907,7 @@ class Run:
         self.step, self.trapezoid = 0.0, False
         self.scale, self.pull = 1.0, 0.0
         self.old, self.new = {}, {}
-        self.limits, self.changed = {}, False
+        self.limits, self.changed, self.junctions = {}, False, []
         self.careful, self.start_values, self.from_zero = True, False, False
         self.omega = 0.0
 
@@ -943,7 +948,9 @@ class Run:
     def flow(self, a, b, i, slopes):
         self.flow_at(a, b, i, [(p, m, g, self.across(p, m)) for p, m, g in slopes])
 
-    def limited(self, key, new, rule):
+    def limited(self, key, sign, a, b, rule):
+        """The voltage from a to b (times `sign`) that a junction is worked out at: no further from the last one than `rule` lets it."""
+        new = sign * self.across(a, b)
         if self.omega:
             return new
         old = self.limits.get(key)
@@ -954,6 +961,7 @@ class Run:
         if abs(value - new) > 1e-9 + 1e-6 * abs(new):
             self.changed = True
         self.limits[key] = value
+        self.junctions.append((value, sign, a, b))
         return value
 
     def charge(self, key, a, b, charge, c, v=None):
@@ -1003,7 +1011,7 @@ class Run:
         nodes = self.nodes
         for attempt in range(tries):
             matrix.clear()
-            self.changed, self.held, self.coils = False, [], []
+            self.changed, self.held, self.coils, self.junctions = False, [], [], []
             for part in circuit.parts:
                 part.stamp(self)
             pull = self.pull + GMIN
@@ -1011,6 +1019,11 @@ class Run:
                 matrix.add(node, node, pull)
             for node in circuit.loose:
                 matrix.add(node, node, 1e-9)
+            if self.anchor:
+                hold, places = self.anchor
+                for node in range(nodes):
+                    matrix.add(node, node, hold)
+                    matrix.add_right(node, hold * places[node])
             if self.start_values:
                 for node, value in circuit.starts.items():
                     matrix.add(node, node, 1e3)
@@ -1024,6 +1037,9 @@ class Run:
                 if abs(new - old) > RELTOL * max(abs(new), abs(old)) + (VNTOL if index < nodes else ABSTOL):
                     settled = settled and self.linear
                     break
+            if settled and self.junctions:  # (at 40 V the nodes' tolerance is wider than a junction's whole knee)
+                volts = [*answer, 0.0]  # (node -1 is ground)
+                settled = all(abs(sign * (volts[a] - volts[b]) - v) <= RELTOL * abs(v) + 10 * VNTOL for v, sign, a, b in self.junctions)
             if not self.linear and self.careful:
                 biggest = max((abs(new - old) for new, old in zip(answer[:nodes], self.x)), default=0.0)
                 if attempt > 25 and biggest > 1.0:  # (it swings: take half the way)
@@ -1047,18 +1063,22 @@ class Run:
         return found
 
     lost = False
+    anchor = None  # (what _wait holds the nets with: a conductance and the voltages they had)
 
     def rest(self):
         """The resting state, by stronger and stronger help where it does not settle by itself."""
         if self.newton(100):
             return
+        never = self.lost
         if self.lost and self.linear:
             raise Problem(self._why_not())
         for way in ("pull", "scale"):
             self.x, self.limits = [0.0] * self.size, {}
             if self._creep(way):
                 return
-        raise Problem(self._why_not() if self.lost else "The circuit's resting state was not found: the calculation does not settle.")
+        if self._wait():
+            return
+        raise Problem(self._why_not() if never and self.lost else "The circuit's resting state was not found: the calculation does not settle. A circuit that swings has none: try it over time.")
 
     def _creep(self, way):
         if way == "pull":
@@ -1085,6 +1105,26 @@ class Run:
         self.scale = 1.0
         return True
 
+    def _wait(self):
+        """As if every net had a capacitor to where it stood a moment ago: the circuit moves to its rest by itself. The moments
+        get longer as long as the calculation can follow. A circuit that holds its state (a flip-flop) needs this."""
+        self.x, self.limits = [0.0] * self.size, {}
+        hold, found = 1.0, False
+        for _moment in range(400):
+            before, limits = list(self.x), dict(self.limits)
+            self.anchor = hold, before
+            found = self.newton(40)
+            self.anchor = None
+            if found:
+                hold /= 3
+                if hold < 1e-13:
+                    return self.newton(100)
+            else:
+                self.x, self.limits, hold = before, limits, hold * 20
+                if hold > 1e9:
+                    break
+        return False
+
     def _why_not(self):
         sources = [part for part in self.circuit.parts if isinstance(part, (VoltageSource, Inductor))]
         joined = {}
@@ -1102,14 +1142,60 @@ class Run:
         return "The circuit has no single answer: look for a net that nothing joins to the rest, or sources that fight each other."
 
     # what comes out
+    def meters(self):
+        """[(name, nodes, the parts whose currents count there)]: each device of the deck's top level, a subcircuit as one."""
+        found = self.__dict__.get("_meters")
+        if found is None:
+            found = [(one.name, one.nodes, [one]) for one in self.circuit.parts if "." not in one.name and isinstance(one, (Resistor, Capacitor, Diode, Transistor, Mosfet))]
+            for name, nodes in self.circuit.blocks.items():
+                ends, before = set(nodes), name + "."
+                found.append((name, nodes, [one for one in self.circuit.parts if one.name.startswith(before) and ends.intersection(one.nodes)]))
+            self._meters = found
+        return found
+
+    def measure(self, result):
+        """Adds the voltage and the current of every end to result.ends: the parts are stamped once more, onto a meter in place of the
+        matrix. Only right where the unknowns are an answer, and before `old` moves on."""
+        kept = self.matrix, self.new, dict(self.limits), self.changed, self.junctions, self.__dict__.get("held"), self.__dict__.get("coils")
+        self.new, self.held, self.coils = {}, [], []
+        try:
+            for name, nodes, parts in self.meters():
+                self.matrix = meter = _Meter(self.x, nodes)
+                for part in parts:
+                    part.stamp(self)
+                rows = result.ends.get(name)
+                if rows is None:
+                    rows = result.ends[name] = [([], []) for _node in nodes]
+                for (volts, amps), node in zip(rows, nodes):
+                    volts.append(self.at(node))
+                    amps.append(meter.sums.pop(node, 0.0))
+        finally:
+            self.matrix, self.new, self.limits, self.changed, self.junctions, self.held, self.coils = kept
+
     def names(self):
         out = [("v(%s)" % name, index) for name, index in self.circuit.names.items()]
         return out + [("i(%s)" % part.name.lower(), part.branch) for part in self.circuit.parts if part.branches and "." not in part.name]
 
 
+class _Meter:
+    """In place of the matrix while a part is stamped: adds up what flows from some nodes into it."""
+
+    def __init__(self, x, nodes):
+        self.x, self.sums = x, dict.fromkeys(nodes, 0.0)
+
+    def add(self, row, column, value):
+        if row in self.sums and column >= 0:
+            self.sums[row] += value * self.x[column]
+
+    def add_right(self, row, value):
+        if row in self.sums:
+            self.sums[row] -= value
+
+
 def _take(run, result):
     for name, index in run.names():
         result.values.setdefault(name, []).append(run.x[index])
+    run.measure(result)
 
 
 # ----------------------------------------------------------------------------------------------------------- analyses
@@ -1185,6 +1271,7 @@ def frequency(circuit, start, stop, points=20, spacing="dec", stopped=None):
     if len(rates) > MAX_POINTS:
         raise Problem("That is too many points.")
     result = Result(axis="frequency", notes=list(circuit.notes))
+    run.measure(result)
     rest = run.x
     matrix = run.matrix = Matrix(run.size)
     for rate in rates:
@@ -1235,13 +1322,13 @@ def transient(circuit, stop, step=None, start=0.0, longest=None, from_zero=False
                 part.signal.dc = part.rest_value
                 del part.rest_value
     run.start_values = False
-    run.old, run.new = dict(run.new), {}
     result = Result(axis="time", notes=list(circuit.notes))
     t, h, fresh, floor = 0.0, top / 100, 0, stop * 1e-15
     history = [(0.0, run.x)]
     if start <= 0:
         result.x.append(0.0)
         _take(run, result)
+    run.old, run.new = dict(run.new), {}
     next_corner = tries = 0
     nodes = run.nodes
     while t < stop - floor:
@@ -1281,12 +1368,12 @@ def transient(circuit, stop, step=None, start=0.0, longest=None, from_zero=False
                 raise Problem("At %g s the calculation does not settle any more, however short its steps." % t)
             continue
         t = run.time
-        run.old, run.new = dict(run.new), {}
         history = [*history[-2:], (t, run.x)]
         fresh += 1
         if t >= start - floor:
             result.x.append(t)
             _take(run, result)
+        run.old, run.new = dict(run.new), {}
         h *= min(2.0, max(0.3, factor))
         if hits and t < stop - floor:  # (the shape has a kink here: what was before says nothing about after)
             history, fresh = [(t, run.x)], 0
@@ -1579,6 +1666,8 @@ def _line(circuit, scope, words, depth, couplings):
             raise Problem("%s joins %d nodes; the subcircuit “%s” has %d." % (head, len(plain) - 1, plain[-1], len(outside)))
         given, _rest = _settings([word for word in words[1:] if "=" in word], names)
         inner = _Scope(scope, name + ".", dict(zip(outside, map(node, plain))))
+        if not depth:
+            circuit.blocks[name] = [node(word) for word in plain[:-1]]
         for key, value in defaults.items():
             inner.names[key] = evaluate(value, inner.names)
         inner.names.update(given)
