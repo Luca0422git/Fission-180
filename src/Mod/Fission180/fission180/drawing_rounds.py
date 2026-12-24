@@ -13,12 +13,14 @@ no radius.
 
 import FreeCAD as App
 
+from . import shape_id
+
 NEAR = 1e-3  # mm: the same radius (and 1e-5 of it)
 PLACES = 37  # looked at along a curve: no wave repeats 37 times by chance
 MOST = 3000  # edges: a bigger part (a scan) is taken as it is
 ROUND_FACES = ("Cylinder", "Sphere", "Toroid", "Cone")
 FREE_FACES = ("BSplineSurface", "BezierSurface", "OffsetSurface", "SurfaceOfExtrusion", "SurfaceOfRevolution")
-_KNOWN = {}  # shape's hash, edges and size -> the radii of its rounds, or None: every circle is one
+_KNOWN = {}  # shape (shape_id), edges and size -> the radii of its rounds, or None: every circle is one
 
 
 def real(view, name, radius):
@@ -54,7 +56,7 @@ def _sources(view):
 
 
 def _radii(shape):
-    key = (shape.hashCode(), shape.countElement("Edge"), round(shape.BoundBox.DiagonalLength, 6))
+    key = (shape_id.of(shape), shape.countElement("Edge"), round(shape.BoundBox.DiagonalLength, 6))
     if key not in _KNOWN:
         if len(_KNOWN) > 64:
             _KNOWN.clear()

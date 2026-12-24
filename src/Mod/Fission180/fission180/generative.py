@@ -5,7 +5,8 @@ Spec: docs/fission180/dev/briefs/next-generative.md; the arithmetic: generative_
 - A **study** is a simulation study object (simulation.py, Static Stress: its constraints, loads, load cases and gravity, and the
   picks that survive edits) with one property more, PROP. `simulation.studies()` leaves it out, `studies()` here has it. Its
   bodies (SimBodies) are the ones to KEEP; the bodies to AVOID and the STARTING shape are links of its own.
-- An **outcome** (App::FeaturePython, "GenOutcome") keeps the numbers (OUT_PROP), the surface to look at (MESH_PROP, text) and the
+- An **outcome** (App::FeaturePython, "GenOutcome") keeps the numbers (OUT_PROP), the surface to look at (MESH_PROP, text), the
+  cage of an editable form (CAGE_PROP) and the
   solid that was checked (SOLID_PROP, a Part shape). It is no body: nothing of the design sees it until `create` makes one of it.
 - `Run` works the outcomes out, one after the other: `poll()` from a timer. The design is read once, at the start; the
   long work is in a thread of its own; what is found is written when no command's undo step is open, and is no undo step.
@@ -33,6 +34,9 @@ OUTCOME = "GenOutcome"  # Fission180Type
 OUT_PROP = "Fission180Outcome"  # JSON: the numbers
 MESH_PROP = "Fission180OutcomeMesh"  # generative_core.pack
 SOLID_PROP = "Fission180OutcomeSolid"  # Part shape
+CAGE_PROP = "Fission180OutcomeCage"  # form_cage text: the outcome as an editable form, "" where none came out (its row says why)
+SPACE_PROP = "Fission180OutcomeSpace"  # Part shape: where material may be ...
+KEPT_PROP = "Fission180OutcomeKept"  # ... and the kept bodies, as they were: a form is cut to the one and gets the other
 STUDY_LINK = "GenStudy"
 
 GenerativeError = core.GenerativeError
@@ -82,6 +86,9 @@ class OutcomeProxy:
         bodies.add_prop(obj, "App::PropertyString", OUT_PROP, "Fission180")
         bodies.add_prop(obj, "App::PropertyString", MESH_PROP, "Fission180")
         bodies.add_prop(obj, "Part::PropertyPartShape", SOLID_PROP, "Fission180")
+        bodies.add_prop(obj, "App::PropertyString", CAGE_PROP, "Fission180")
+        bodies.add_prop(obj, "Part::PropertyPartShape", SPACE_PROP, "Fission180")
+        bodies.add_prop(obj, "Part::PropertyPartShape", KEPT_PROP, "Fission180")
         bodies.add_prop(obj, "App::PropertyLinkHidden", STUDY_LINK, "Fission180")
 
     def onDocumentRestored(self, obj):
@@ -308,6 +315,8 @@ class _Rooms:
 
 
 WASHER = 4.0  # an end face that reaches no farther from its hole than so many times the hole's radius is all contact face
+TIGHT = 0.4  # of its depth: the round at the foot of a room, and no wider. (Wide rooms took the material beside the bolt, and the whole
+# part was stressed most there: 69.7 g for what 52.9 g did, 2026-12-24)
 HEAD = 2.0  # a bolt's head and washer: so many times as wide as the hole
 
 
@@ -405,7 +414,7 @@ def _mouth(shapes, mouth, out, radius, how=None):
             continue
         line = face.OuterWire
         if max((p - mouth).Length for p in line.discretize(Number=60) + [v.Point for v in line.Vertexes]) <= WASHER * radius:
-            room = _open_room(line, out, deep, deep, how)
+            room = _open_room(line, out, deep, TIGHT * deep if how.opens == ROUND else deep, how)
         break
     if room is None and how.opens == STRAIGHT:
         room = Part.makeCylinder(HEAD * radius, deep, mouth, out)
@@ -495,6 +504,7 @@ class Space:
             self.box[axis], self.box[axis + 3] = place - half, place + half
         if how.opens == ROUND:
             how.foot = max(how.foot, core.step_for(self.box, chosen))
+        self.sheet = ""
         slab = self._one_sheet(how.along, middle) if how.along is not None else []
         self.outs = []  # which way each room in front of a face opens
         self.holes, heads = _holes(self.keep, self.box, how, self.outs) if chosen["holes"] else ([], [])
@@ -534,6 +544,7 @@ class Space:
         if high - low < 0.02 * (middle[axis + 3] - middle[axis]):
             raise GenerativeError(
                 "The kept bodies share no thickness along %s, so no one sheet can be cut to join them. Choose another cutting direction." % core.AXES[axis].upper())
+        self.sheet = "It is cut from one sheet %s mm thick: as thick as what the kept bodies share along %s." % (core.fmt(high - low, 4), core.AXES[axis].upper())
         a, b = middle[axis], middle[axis + 3]
         if self.planes[axis] is not None:  # (the box stays the same on both sides of a symmetry plane)
             half = max(self.planes[axis] - a, b - self.planes[axis])
@@ -760,7 +771,7 @@ class _Made:
 
     def __init__(self, folder, row):
         self.folder, self.path = folder, row["solid"]
-        self.points, self.triangles, self.facts = row["points"], row["triangles"], row["facts"]
+        self.points, self.triangles, self.facts, self.free = row["points"], row["triangles"], row["facts"], row["free"]
         self.shape = None
 
     def read(self):
@@ -813,11 +824,17 @@ def _check(shape, setup, element_size=0.0):
     return shape_study_check.Check(shape, setup, element_size)
 
 
+def _form(made, shape, keep, step, tell):
+    from . import generative_form
+
+    return generative_form.cage_of(made, shape, keep, step, tell)
+
+
 WHOLE = 0.98  # of the whole space's weight: no body may get heavier than that by thicker ribs
 THICKER_BY = 1.08  # the next body's mass after one that did not come out sound
 REFUSED = 3  # so often at most for one outcome
 
-ENGINE = {"optimize": _optimize, "solid": _solid, "setup": _setup, "cases": _cases, "check": _check}
+ENGINE = {"optimize": _optimize, "solid": _solid, "setup": _setup, "cases": _cases, "check": _check, "form": _form}
 
 WAITING, WORKING, DONE = "waiting", "working", "done"
 
@@ -1075,13 +1092,18 @@ class Run:
                 self._cancelled(task)
                 return
             if "measured" in self._box:
-                self._finish(task)
+                if self._box.get("form"):  # (it is a little off the body that was checked: it gets a check of its own)
+                    task.words = "Checking the form with a Static Stress study"
+                    self._box["part"] = _from_text(self._box["form"]["shape"])
+                    self._check = ENGINE["check"](self._box["part"], self.setups[task.wish["material"]["key"]])
+                else:
+                    self._finish(task)
                 return
-            same = _same_body(task, self._box)
-            if same is not None:  # (no try of its own: the study would only say the same again)
+            same = _repeats(task, self._box)
+            if same is not None:  # (no try of its own: the study would say about the same again)
                 same.setdefault("stuck", []).append(self._box["wanted"])
-                log("%s: outcome %d, %s g of shape %d comes out as the body of %s g again" % (
-                    self.label, task.number, core.fmt(1e3 * self._box["wanted"], 4), self._box["shape"], core.fmt(1e3 * same["mass"], 4)))
+                log("%s: outcome %d, shape %d cannot be made %s g heavy (%s g was checked)" % (
+                    self.label, task.number, self._box["shape"], core.fmt(1e3 * self._box["wanted"], 4), core.fmt(1e3 * same["mass"], 4)))
                 again = self._next(task)
                 if again is None:
                     self._settle(task)
@@ -1104,6 +1126,10 @@ class Run:
                 self._cancelled(task)
                 return
             found = dict(getattr(check, "result", None) or {}) if state == "done" else {}
+            if "part" in self._box:
+                self._box["form"]["found"] = found
+                self._finish(task)
+                return
             first = self._box.get("first")
             if first is None and found and core.doubtful(task.wish["goal"], found):
                 self._box["first"] = found  # (a narrow pass is none until a finer mesh says so too)
@@ -1291,6 +1317,11 @@ class Run:
             row["met"] = getattr(box["result"], "met", None) is not False  # (the way of making and the ribs' thickness, on its cubes)
             row.update(found=found.get("safety"), result=found, made=box["made"], density=box["result"], searched=box.get("searched"))
             row["apart"] = _apart(found, box["result"])
+            facts, missed = getattr(box["made"], "facts", None) or {}, _missed(box["made"])
+            if missed and row["mass"]:
+                row["stuck"] = [row["mass"] * missed / facts["volume"]]
+            elif row["mass"] and (facts.get("shift") or 0.0) > self.step:  # (moved out by more than a cube already)
+                row["stuck"] = [1.05 * row["mass"]]
             high = getattr(box["result"], "highest", None)
             log("%s: outcome %d, body %d of shape %d: safety factor %s (estimate %s), movement %s mm (estimate %s), %s g" % (
                 self.label, task.number, len(task.tries) + 1, box["shape"], core.fmt(found.get("safety"), 3),
@@ -1345,9 +1376,25 @@ class Run:
                 box["make"] = max(box["make"], solid, key=lambda m: m["share"])
             box["text"] = core.pack(made.points, made.triangles)
             box["volume"] = core.volume(made.points, made.triangles)
+            box["form"], box["no_form"] = self._laid(task, best)
+            if box["form"] and making["way"] != core.FREE:
+                box["form"]["make"] = core.makeability(*_tessellated(_from_text(box["form"]["shape"]), self.step), making, given)
         except BaseException as exc:
             box["error"] = exc
         box["measured"] = True
+
+    def _laid(self, task, best):
+        """(the outcome as an editable form, generative_form.cage_of's row, or None; why there is none)."""
+        if not best["good"]:
+            return None, "A form is made only of a part that keeps the limits. Make a solid body of it."
+        task.words = "Laying an editable form on it"
+        try:
+            return ENGINE["form"](best["made"], self.texts[0], self.texts[1], self.step, lambda *_a: not task.stopped), ""
+        except Exception as exc:
+            if not isinstance(exc, ValueError):
+                warn("%s: outcome %d, no form: %s: %s" % (self.label, task.number, type(exc).__name__, exc))
+            log("%s: outcome %d, no form: %s" % (self.label, task.number, exc))
+            return None, "No editable form came out of this part: it has thin or crowded places. Make a solid body of it."
 
     def _finish(self, task):
         best, box, wish = self._best, self._box, task.wish
@@ -1357,7 +1404,7 @@ class Run:
             state = core.UNMADE
         notes = task.notes + ([best["apart"]] if best.get("apart") else []) + list(getattr(best["density"], "notes", None) or []) + list(found.get("notes") or []) + self.space.notes
         hollow = shape_study_core.hollow(int((getattr(best["made"], "facts", None) or {}).get("hollows") or 0))
-        notes = _weights(task, state, best) + _thickened(best) + ([hollow] if hollow else []) + notes
+        notes = ([self.space.sheet] if self.space.sheet else []) + _weights(task, state, best) + _thickened(best) + ([hollow] if hollow else []) + notes
         why = ""
         if state == core.UNCHECKED:
             why = shape_study_core.verdict(found, *core.asked_of(wish["goal"]))[1] if found else "The Static Stress check could not be done: %s" % best.get("why", "")
@@ -1394,7 +1441,12 @@ class Run:
             "seconds": round(time.time() - task.started, 1),
             "cube": self.step,
         }
-        self._ready = (task, row, box["text"], best["made"].shape)
+        form = box.get("form")
+        row["no_form"] = box.get("no_form", "")
+        if form:
+            had = form.get("found") or {}
+            row["form"] = {"safety": had.get("safety"), "movement": had.get("movement"), "mass": had.get("mass"), "make": form.get("make")}
+        self._ready = (task, row, box["text"], best["made"].shape, form["cage"] if form else "")
         self._write()
 
     def _beside(self, at):
@@ -1415,6 +1467,13 @@ class Run:
         mass = core.mass_for(goal, task.tries, self.kept_volume * weight, WHOLE * self.whole_volume * weight)
         return "Too weak at this target mass: try about %s g, or leave the target mass open." % core.fmt(1e3 * mass, 2) if mass else ""
 
+    def _held_rim(self, at):
+        """The label of the kept body whose Fixed face has its rim at this place, or ""."""
+        import Part
+
+        place = Part.Vertex(App.Vector(*at)) if at else None
+        return next((label for label, rim in self.rims if place is not None and rim.distToShape(place)[0] < 0.02 * self.step), "")
+
     def _weakest(self, found):
         """Where the stress is highest, when that is at a body the search may not change."""
         import Part
@@ -1422,13 +1481,12 @@ class Run:
         at = found.get("at")
         if not at or found.get("safety") is None:
             return ""
-        place = Part.Vertex(App.Vector(*at))
-        for label, rim in self.rims:
-            if rim.distToShape(place)[0] < 0.02 * self.step:
-                return (
-                    "The highest stress is at the rim of the face of %s that is held Fixed: a study holds it perfectly stiff there, "
-                    "which a real bolt does not. Hold it with a Pin, or make that body thicker." % label
-                )
+        label, place = self._held_rim(at), Part.Vertex(App.Vector(*at))
+        if label:
+            return (
+                "The highest stress is at the rim of the face of %s that is held Fixed: a study holds it perfectly stiff there, "
+                "which a real bolt does not." % label
+            )
         for label, shape in zip(self.space.kept_names, self.space.keep):
             if shape.isInside(place.Point, 1e-3, True) or shape.distToShape(place)[0] < 0.02 * self.step:
                 return "The highest stress is at %s, a body you keep: made thicker or bigger it carries more." % label
@@ -1436,7 +1494,7 @@ class Run:
 
     def _write(self):
         """The outcome into the design, once no command's undo step is open (it would be taken back with it)."""
-        task, row, text, shape = self._ready
+        task, row, text, shape, cage = self._ready
         if App.getActiveTransaction() or getattr(self.doc, "HasPendingTransaction", False):
             task.words = "Finished: waiting for the open command to close"
             return
@@ -1452,6 +1510,9 @@ class Run:
         setattr(obj, MESH_PROP, text or "")
         if shape is not None:
             setattr(obj, SOLID_PROP, shape)
+        setattr(obj, CAGE_PROP, cage or "")
+        setattr(obj, SPACE_PROP, _from_text(self.texts[0]) if cage else _nothing())
+        setattr(obj, KEPT_PROP, _together(self.texts[1]) if cage else _nothing())
         bodies.save_meta(obj, OUT_PROP, row)
         _sim()._clean(obj)
         task.outcome, task.state, task.share = obj, DONE, 1.0
@@ -1520,16 +1581,24 @@ def _apart(found, result):
     return shape_study_core.disagree({"movement": found.get("movement")}, {"movement": getattr(result, "movement", None)})
 
 
-def _same_body(task, box):
-    """The try before that this body only repeats, or None. (Ribs made thicker close a window at once, or do not: between the two
-    there is no body, and the nearest one comes out again.)"""
+def _missed(made):
+    """The volume (mm3) that was asked for when the body missed it by more than 1 %, else None. (The mesher moves the surface out by
+    1.5 cubes at most, and a window closes at once or not at all: then another body than the one asked for comes out.)"""
+    facts = getattr(made, "facts", None) or {}
+    volume, asked = facts.get("volume"), facts.get("asked")
+    return asked if volume and asked and abs(volume / asked - 1.0) > 0.01 else None
+
+
+def _repeats(task, box):
+    """The try of the same shape that a body made thicker or thinner should have left behind, when it is that body once more or not the
+    one asked for; else None."""
+    mine = [t for t in task.tries if t["shape"] == box["shape"] and t["mass"]]
     volume = (getattr(box.get("made"), "facts", None) or {}).get("volume")
-    if not volume or box.get("base") is None:
+    if not volume or box.get("base") is None or not mine:
         return None
-    for one in task.tries:
-        before = (getattr(one["made"], "facts", None) or {}).get("volume")
-        if one["shape"] == box["shape"] and before and abs(volume / before - 1.0) < 0.005:
-            return one
+    before = [(getattr(t["made"], "facts", None) or {}).get("volume") for t in mine]
+    if _missed(box["made"]) or any(b and abs(volume / b - 1.0) < 0.005 for b in before):
+        return min(mine, key=lambda t: abs(t["mass"] - box["wanted"]))
     return None
 
 
@@ -1613,8 +1682,8 @@ def create_now(obj, kind="solid", hide_kept=True, check=False):
         raise GenerativeError("%s has no body." % obj.Label)
     if kind not in ENGINE_CREATE:
         raise GenerativeError("A body is one of solid, form.")
-    if kind == "form" and FORM_NOT_YET:
-        raise GenerativeError(FORM_NOT_YET)
+    if kind == "form" and no_form(obj):
+        raise GenerativeError("%s: %s" % (obj.Label, no_form(obj)))
     _studies_stay(doc)
     body = ENGINE_CREATE[kind](doc, shape, obj)
     row = bodies.load_meta(obj, OUT_PROP)
@@ -1675,10 +1744,36 @@ def _as_solid(doc, shape, obj):
 def _as_form(doc, shape, obj):
     from . import generative_form
 
-    return generative_form.make(doc, shape, obj, _like(obj))
+    try:
+        return generative_form.make(doc, obj, getattr(obj, CAGE_PROP), getattr(obj, SPACE_PROP), getattr(obj, KEPT_PROP), _like(obj))
+    except _voxel_error() as exc:
+        raise GenerativeError("%s Make a solid body of it." % exc)
 
 
-# Why no editable form can be made of an outcome yet, "" once it can.
-FORM_NOT_YET = "A form over a part with holes does not come out as a closed body reliably yet: make a solid body of it."
+def no_form(obj):
+    """Why no editable form can be made of this outcome, "" when one can."""
+    if getattr(obj, CAGE_PROP, ""):
+        return ""
+    return bodies.load_meta(obj, OUT_PROP).get("no_form") or "It was worked out before forms could be made of it: Generate again."
+
+
+def _nothing():
+    import Part
+
+    return Part.Shape()
+
+
+def _from_text(brep):
+    out = _nothing()
+    out.importBrepFromString(brep)
+    return out
+
+
+def _together(breps):
+    import Part
+
+    return Part.Compound([s for text in breps for s in _from_text(text).Solids])
+
+
 STEP_TYPE = "Generated"  # Fission180Type of the solid's step
 ENGINE_CREATE = {"solid": _as_solid, "form": _as_form}

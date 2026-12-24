@@ -19,9 +19,32 @@ from . import simulation_core as core
 SimulationError = core.SimulationError
 GONE = "%s: the face it was on is not in the new part, so it cannot be checked there."
 PARTLY = "%s: only %d %% of its face is left in the new part; it carries the same total."
-OTHER_SIZES = (2.0 / 3.0, 4.0 / 3.0)  # of the usual element size: tried when the mesher refuses a free-formed body
+OTHER_SIZES = (0.85, 2.0 / 3.0, 4.0 / 3.0)  # of the usual element size: tried when the mesher refuses a free-formed body
 INSIDE = 0.58  # of the way round an edge: more material than this (210 degrees) is a sharp inside corner; a smooth edge has half
 OTHER_SIZE = "The check could not be meshed with elements of %s mm; it was done with elements of %s mm."
+# The stress at the rim of what is held rigidly may be no real number (see Check.judged). Measured with holes of 2, 4 and 10 mm radius
+# and with a flat held end, each on five meshes (docs/fission180/dev/bench/generative-3.md, next/bench), elements at the rim halved:
+# it settled within 1.5 % where the load lies in the plate's plane, and grew by 23 % and more, each time, where it goes across. Loads
+# between the two are between them, so it goes over gradually: with one limit a plate loaded at 30 degrees got a better number
+# than at 20. Not measured: moments, twist, two holes that share a load, plates that are not 10 mm thick.
+RIM_PART = 0.1  # the elements at a rim: this part of the hole's radius, or of the flat held face's smaller side
+RIM_LEAST = 0.05  # mm: no smaller than this
+RIM_BAND, RIM_BAND_FLAT = 2.5, 2.0  # of these elements: what is nearer to a rim that does not settle does not count
+RIM_SETTLED, RIM_GROWS = 1.10, 1.20  # times higher with elements half as big: up to the first it counts, from the second on it does not
+RIM_AWAY = 1.5  # times lower than elsewhere, with the big elements: no finer mesh makes it the highest (it grew by 1.35 at most)
+RIM_NEXT = 2.0  # the elements get this much bigger one after the other away from the rim (a study's usual 1.5 took 112,000 nodes for 8 rims)
+RIM_NODES = 70  # about so many nodes come with each element along a rim (measured: 61 to 67)
+RIM_MOST = 40000  # nodes the rims may add; above it their elements, and with them the band, are bigger
+# Free-formed bodies get a few elements without any height from the mesher (measured: 0.00008 of an even one). A second pass of
+# Gmsh lifts the worst to about 0.003; a peak that still sits on one that is flatter than FLAT is no answer.
+SMOOTH_PROP = "SimMeshSmooth"  # on the check's study: that pass (simulation.py reads it)
+FLAT = 0.001  # of the volume of an even element with the same longest side
+FLAT_AGAIN = 0.85  # of the element size, once more
+FLAT_NOTE = (
+    "The highest stress%s sits on an element of the mesh that has next to no height, in two meshes: the number is rough. The higher "
+    "stress of the two counts."
+)
+RIGID = ("fixed", "pin", "displacement")  # (a Frictionless face lets the material slide: no such peak on a flat one)
 NO_MESH = (
     "The check could not be meshed (tried elements of %s mm): the surface of the body has a bad spot. Try again with another "
     "Detail or a slightly different weight."
@@ -90,6 +113,69 @@ def make_study(doc, body, setup, label=None, kind="static_stress", element_size=
     return study, list(dict.fromkeys(notes))
 
 
+def _rim_size(face):
+    """(mm: the elements at the rim of a held face, how many of them wide its band is)."""
+    if face.Surface.TypeId == "Part::GeomCylinder":
+        return RIM_PART * face.Surface.Radius, RIM_BAND
+    half = 0.5 * sum(e.Length for e in face.Edges if not e.Degenerated)
+    # (the smaller side of the rectangle with this area and this way round: right for a ring and an L as well)
+    return RIM_PART * 0.5 * (half - max(half * half - 4.0 * face.Area, 0.0) ** 0.5), RIM_BAND_FLAT
+
+
+def rims(shape, setup, usual=0.0):
+    """Where the rigid holds of the setup stop on `shape`: [{"label", "face" (whose rim it is), "name" and "element" (an edge or a
+    corner), "size" (mm: of the elements it needs), "band" (mm)}]. usual: the study's element size.
+
+    The rim only, not the whole held face: a section that is too weak right at the hold counts whatever the rim does."""
+    from . import seam_edges
+
+    index = _sim()._model_index(shape)
+    faces, seen, known = {}, {}, {}
+    for item in setup.items:
+        if item["category"] != "constraint" or item["kind"] not in RIGID:
+            continue
+        for element in item["elements"]:
+            for name in on_shape(shape, element, index):
+                if name.startswith("Face"):
+                    faces.setdefault(name, item["label"])
+                    continue
+                part = shape.getElement(name)  # (held along a line or at a point)
+                size = 0.5 * RIM_PART * part.Length if name.startswith("Edge") else 0.0
+                size = max(min(size or usual or 1.0, 0.25 * (usual or 4.0)), RIM_LEAST)
+                seen[name] = {"label": item["label"], "face": name, "element": part, "size": size, "wide": RIM_BAND, "times": 1}
+    for number, edge in enumerate(shape.Edges, 1):
+        known.setdefault(edge.hashCode(), []).append(("Edge%d" % number, edge))
+    for held, label in faces.items():
+        face = shape.getElement(held)
+        size, wide = _rim_size(face)
+        for edge in face.Edges:
+            if edge.Degenerated or seam_edges.is_seam(edge, face):
+                continue
+            name = next(n for n, e in known[edge.hashCode()] if e.isSame(edge))
+            row = seen.setdefault(name, {"label": label, "face": held, "element": edge, "size": max(size, RIM_LEAST), "wide": wide, "times": 0})
+            row["times"] += 1  # (twice: an edge between two held faces is inside what is held)
+    out = [dict(row, name=name) for name, row in seen.items() if row["times"] == 1]
+    nodes = RIM_NODES * sum(r["element"].Length / r["size"] for r in out if r["element"].ShapeType == "Edge")
+    for row in out:
+        row["coarser"] = max(nodes / RIM_MOST, 1.0)
+        row["size"] *= row["coarser"]
+        row["band"] = row.pop("wide") * row["size"]
+        del row["times"]
+    return out
+
+
+def refine(study, body, found, part=1.0):
+    """Local Mesh Controls on the rims() of a check's study. part: elements that much smaller (or bigger) than theirs."""
+    sizes = {}
+    for row in found:
+        if row["name"].startswith("Edge"):
+            sizes.setdefault(round(row["size"] * part, 4), []).append((body, row["name"]))
+    if sizes:
+        _sim().set_settings(study, {"mesh": {"adjacent_ratio": RIM_NEXT}})
+    for size, picks in sizes.items():
+        _sim().add_item(study, "mesh", "local", picks, {"size": size})
+
+
 def inside_corner(shape, point, near=0.5):
     """True when `point` ([x, y, z], or None) lies within `near` mm of a sharp inside edge of the shape: the material goes more
     than INSIDE of the way round it. The stress there has no true highest value: every finer mesh finds a higher one."""
@@ -131,38 +217,187 @@ def inside_corner(shape, point, near=0.5):
     return False
 
 
-def numbers(study):
-    """What a solved Static Stress study says: {"safety", "movement" mm, "stress" MPa, "at", "cases": [...]}: the worst
-    of its load cases."""
+
+
+def near_rims(points, found):
+    """bool for each of the `points` ((n, 3) mm): inside the band of one of the rims() found. Measured in mm, so that a finer mesh
+    does not make the band narrower. With it, the number of the rim that is nearest."""
+    import numpy as np
+    from scipy.spatial import cKDTree
+
+    points = np.asarray(points, float)
+    inside, of, best = np.zeros(len(points), bool), np.zeros(len(points), int), np.full(len(points), np.inf)
+    for number, row in enumerate(found):
+        element, width = row["element"], row["band"]
+        if element.ShapeType == "Vertex":
+            rows = [element.Point]
+        else:
+            rows = element.discretize(min(max(int(element.Length / (0.2 * width)) + 2, 12), 20000))
+        far, _i = cKDTree(np.array([(p.x, p.y, p.z) for p in rows])).query(points, distance_upper_bound=width * 1.01)
+        nearer = (far <= width) & (far < best)
+        inside |= nearer
+        of[nearer], best[nearer] = number, far[nearer]
+    return inside, of
+
+
+def measured(study, held=()):
+    """What a solved Static Stress study says, load case by load case: [{"id", "label", "movement" mm, "away": the lowest safety
+    factor and the highest stress away from the rims() `held`, "rims": {held face: the same inside its band}}], each {"safety",
+    "stress" MPa, "at"}."""
+    import numpy as np
+
     sim = _sim()
-    rows = []
+    rows, inside, nearest, mesh, places = [], None, None, None, []
     for case in sim.load_cases(study):
         stats = (sim.summary(study, case["id"]) or {}).get("stats") or {}
-        rows.append({
+        row = {
             "id": case["id"],
             "label": case["label"],
-            "safety": (stats.get("safety") or {}).get("min"),
             "movement": (stats.get("displacement") or {}).get("max"),
-            "stress": (stats.get("von_mises") or {}).get("max"),
-            "at": (stats.get("von_mises") or {}).get("max_at"),
-        })
-    worst = max(rows, key=lambda r: r["stress"] or 0.0)
-    known = [r["safety"] for r in rows if r["safety"] is not None]
+            "away": {
+                "safety": (stats.get("safety") or {}).get("min"),
+                "stress": (stats.get("von_mises") or {}).get("max"),
+                "at": (stats.get("von_mises") or {}).get("max_at"),
+            },
+            "rims": {},
+        }
+        rows.append(row)
+        found = sim.results(study, case["id"])
+        if found is None or row["away"]["safety"] is None:
+            continue
+        points = np.array([tuple(p) if p is not None else (np.nan,) * 3 for p in found.points], float)
+        safety, stress = (np.array([np.nan if v is None else v for v in found.values(k)], float) for k in ("safety", "von_mises"))
+        used = np.isfinite(points).all(1) & np.isfinite(safety) & np.isfinite(stress)
+        if inside is None or len(inside) != len(points):  # (every load case has the same mesh)
+            inside, nearest = np.zeros(len(points), bool), np.zeros(len(points), int)
+            inside[used], nearest[used] = near_rims(points[used], held) if held else (False, 0)
+
+        def worst_of(which):
+            there = np.flatnonzero(used & which)
+            if not len(there):
+                return None
+            top = there[np.argmax(stress[there])]
+            places.append({"safety": float(safety[there].min()), "stress": float(stress[top]), "at": [round(float(c), 4) for c in points[top]],
+                           "node": found.node_ids[top]})
+            return places[-1]
+
+        away = worst_of(~inside)
+        if away is None:
+            continue  # (nothing but rims: all of it counts)
+        row["away"] = away
+        for face in dict.fromkeys(r["face"] for r in held):
+            there = worst_of(inside & np.isin(nearest, [n for n, r in enumerate(held) if r["face"] == face]))
+            if there is not None:
+                row["rims"][face] = there
+        mesh = found.mesh or mesh
+    if mesh is not None:
+        even = flatness(mesh, [p["node"] for p in places])
+        for place in places:
+            place["even"] = round(even.get(place.pop("node"), 1.0), 6)
+    return rows
+
+
+def flatness(mesh, nodes):
+    """{node: the flattest element at it, 0..1} of a FemMesh: an element's volume against an even one's with the same longest side."""
+    import numpy as np
+
+    wanted, found = set(nodes), {}
+    for element in mesh.Volumes if wanted else ():
+        corners = mesh.getElementNodes(element)
+        touched = wanted.intersection(corners)
+        if not touched:
+            continue
+        p = np.array([tuple(mesh.getNodeById(n)) for n in corners[:4]])
+        longest = max(np.linalg.norm(p[i] - p[j]) for i in range(4) for j in range(i))
+        even = abs(np.dot(p[1] - p[0], np.cross(p[2] - p[0], p[3] - p[0]))) * 2.0**0.5 / longest**3
+        for node in touched:
+            found[node] = min(found.get(node, 1.0), float(even))
+    return found
+
+
+def _times(before, now):
+    """How many times worse a place is on the finer mesh (0: it cannot be told)."""
+    if not before or not now or not before["stress"] or not now["safety"]:
+        return 0.0
+    return max(now["stress"] / before["stress"], before["safety"] / now["safety"])
+
+
+def _between(away, rim, share):
+    """The numbers `share` of the way from the highest stress elsewhere to a rim's (which counts only where it is higher)."""
+    stress = away["stress"] + share * max(rim["stress"] - away["stress"], 0.0)
+    if not away["safety"] or not rim["safety"]:
+        return dict(rim, stress=stress)
+    return dict(rim, stress=stress, safety=1.0 / (1.0 / away["safety"] + share * max(1.0 / rim["safety"] - 1.0 / away["safety"], 0.0)))
+
+
+def may_matter(rows):
+    """True when the stress at a rim, measured with the big elements, could be the highest on a finer mesh."""
+    return any(RIM_AWAY * rim["stress"] >= (row["away"]["stress"] or 0.0) for row in rows for rim in row["rims"].values())
+
+
+def judged(rows, before=None, known=None, held=()):
+    """The numbers of a check: {"safety", "movement" mm, "stress" MPa, "at", "cases": [...], "rims": [...]}, the worst of its load
+    cases. rows: measured(); before: the same with elements twice as big at the rims; known: "rims" of an earlier check of
+    this body, whose judgement stands.
+
+    A held rim is held on one side and free on the other all at once. Some loads make a stress there that has no highest
+    value: every finer mesh finds a higher one, and a verdict from it would be chance. Others do not, and then the part
+    does break there. So each held face is looked at in each load case: by how much its stress grew on the finer mesh says how
+    much of it counts ("share": 1 up to RIM_SETTLED, 0 from RIM_GROWS on, evenly between): that much of what it is above
+    the highest stress elsewhere. What was not or could not be compared counts."""
+    labels = {r["face"]: r for r in held}
+    earlier = {row["id"]: row for row in before or ()}
+    kept = {(r["case"], r["face"]): r for r in known or ()}
+    cases, told = [], []
+    for row in rows:
+        away, counts = row["away"], [row["away"]]
+        for face, now in row["rims"].items():
+            old = kept.get((row["id"], face))
+            if old is not None:
+                times = old["times"]
+            else:
+                times = _times((earlier.get(row["id"]) or {"rims": {}})["rims"].get(face), now)
+            share = min(max((RIM_GROWS - times) / (RIM_GROWS - RIM_SETTLED), 0.0), 1.0)
+            if share > 0:
+                counts.append(now if share == 1.0 else _between(away, now, share))
+            of = labels.get(face) or {}
+            told.append(dict(now, case=row["id"], face=face, label=of.get("label", face), band=of.get("band", 0.0),
+                             coarser=of.get("coarser", 1.0), times=times, share=share))
+        safety = [c["safety"] for c in counts if c["safety"] is not None]
+        top = max(counts, key=lambda c: c["stress"] or 0.0)
+        cases.append({"id": row["id"], "label": row["label"], "safety": min(safety) if safety else None, "movement": row["movement"],
+                      "stress": top["stress"], "at": top["at"], "even": top.get("even", 1.0)})
+    worst = max(cases, key=lambda c: c["stress"] or 0.0)
+    known_ = [c["safety"] for c in cases if c["safety"] is not None]
     return {
-        "safety": min(known) if known else None,
-        "movement": max((r["movement"] or 0.0) for r in rows),
+        "safety": min(known_) if known_ else None,
+        "movement": max((c["movement"] or 0.0) for c in cases),
         "stress": worst["stress"],
         "at": worst["at"],
-        "cases": rows,
+        "even": min(c["even"] for c in cases),  # (how flat the elements are that these numbers come from: FLAT)
+        "cases": cases,
+        "rims": told,
     }
 
 
+def numbers(study):
+    """judged() of a solved Static Stress study with nothing left out: its own highest stress and lowest safety factor."""
+    return judged(measured(study))
+
 class Check:
     """One check, in stages: poll() until it is not "running" (a timer, the caller's thread); the slow programs run in
-    the background. result: numbers() with "mass" (kg), "volume" (mm3), "notes" and "seconds"."""
+    the background. result: judged() with "mass" (kg), "volume" (mm3), "notes" and "seconds".
 
-    def __init__(self, shape, setup, element_size=0.0):
+    Solved twice, with elements at the rims of what is held twice as big as they shall be and then with those (judged()), unless
+    no rim comes near the highest stress. like: the result of an earlier check of this body (element_size: a finer one now): what
+    it found out about the rims stands, one solve is enough. part: elements at the rims that much smaller than usual."""
+
+    def __init__(self, shape, setup, element_size=0.0, like=None, part=1.0):
         self.shape, self.setup, self.element_size = shape, setup, element_size
+        self.like, self.part = like, part
+        self.rims, self.before, self.elapsed = [], None, 0.0  # (before: measured() of the first of the two solves)
+        self.first = None  # its job
+        self.flat = None  # the result whose peak sat on a flat element, while the body is meshed again
         self.state, self.message, self.result = "running", "Preparing the check", None
         self.notes = []
         self.sizes = list(OTHER_SIZES)  # still to try when the mesher refuses
@@ -172,7 +407,8 @@ class Check:
 
     @property
     def share(self):
-        return 1.0 if self.state == "done" else (self.job.progress if self.job is not None else 0.0)
+        now = self.job.progress if self.job is not None else 0.0
+        return 1.0 if self.state == "done" else now if self.like is not None else 0.5 * (now + (self.before is not None))
 
     @property
     def busy(self):
@@ -202,6 +438,11 @@ class Check:
                 body.ShapeMaterial = self.setup.card
             study, self.notes = make_study(doc, body, self.setup, element_size=self.element_size)
             self.usual = self.usual or _sim()._global_size(study, self.shape)
+            bodies.add_prop(study, "App::PropertyBool", SMOOTH_PROP, "Fission180")
+            setattr(study, SMOOTH_PROP, True)
+            self.rims = rims(bodies.global_shape(body, copy=False), self.setup, self.usual)
+            part = self.part * (min(self.element_size / self.usual, 1.0) if self.element_size and self.like is not None else 1.0)
+            refine(study, body, self.rims, part if self.like is not None or self.before is not None else 2.0 * part)
             self.job = _sim().Job(study)
         finally:
             insert.restore_active_document(active)
@@ -217,20 +458,32 @@ class Check:
             self.message = self.job.message
             if state == "running":
                 return self.state
-            if state == "failed" and self._again():
+            self.elapsed += self.job.elapsed
+            if state == "failed" and self.flat is None and self._again():
+                self.before = None  # (the two solves are compared: both with the same elements)
+                return self.state
+            if state == "failed" and (self.before is not None or self.flat is not None):
+                log("shape check: once more: %s" % self.job.message)
+                if self.before is not None:  # (the finer rims cannot be solved: nothing to compare)
+                    rows, self.before = self.before, None
+                    self._done(rows, self.first)
+                    if self._flat():
+                        return self.state
+                else:
+                    self.result = self.flat
+                    self.result["notes"] = [FLAT_NOTE % score._place(self.flat["at"])] + self.flat["notes"]
+                self._end("done", "Done")
                 return self.state
             if state == "done":
-                study = self.job.study
-                self.result = dict(numbers(study), volume=self.shape.Volume)
-                self.result["mass"] = self.shape.Volume * float(self.setup.material.get("density") or 0.0) * 1e-9
-                self.result["notes"] = self.notes + self._worth_saying()
-                if self.refused:
-                    self.result["notes"].append(OTHER_SIZE % (score.fmt(self.usual, 2), score.fmt(self.element_size, 2)))
-                self.result["element"] = self.element_size  # (0: the usual size)
-                self.result["usual"] = self.usual
-                self.result["seconds"] = round(self.job.elapsed, 1)
-                mesh = (self.job.summary or {}).get("mesh") or {}
-                self.result["nodes"] = mesh.get("nodes")
+                rows = measured(self.job.study, self.rims)
+                if self.like is None and self.before is None and may_matter(rows):
+                    self.before, self.first = rows, self.job
+                    self._close()
+                    self.job, self.message = None, "Once more with finer elements at the edge of what is held"
+                    return self.state
+                self._done(rows, self.job)
+                if self._flat():
+                    return self.state
             self._end(state, NO_MESH % self._sizes_said() if self.refused and state == "failed" else self.job.message)
         except SimulationError as exc:
             self._end("failed", str(exc))
@@ -238,6 +491,38 @@ class Check:
             warn("shape check: %s" % exc)
             self._end("failed", "The check failed: %s" % exc)
         return self.state
+
+    def _done(self, rows, job):
+        """The result, from the rows of the last solve."""
+        self.job = job
+        self.result = dict(judged(rows, self.before, self.like and self.like.get("rims"), self.rims), volume=self.shape.Volume)
+        self.result["mass"] = self.shape.Volume * float(self.setup.material.get("density") or 0.0) * 1e-9
+        self.result["notes"] = score.at_rims(self.result["rims"], self.result) + self.notes + self._worth_saying()
+        if self.refused:
+            self.result["notes"].append(OTHER_SIZE % (score.fmt(self.usual, 2), score.fmt(self.element_size, 2)))
+        self.result["element"] = self.element_size  # (0: the usual size)
+        self.result["usual"] = self.usual
+        self.result["seconds"] = round(self.elapsed, 1)
+        mesh = (self.job.summary or {}).get("mesh") or {}
+        self.result["nodes"] = mesh.get("nodes")
+
+    def _flat(self):
+        """True when the number comes from a flat element and the body is meshed again. After that the new number counts, unless it
+        is no better: then the higher stress of the two, and it is said."""
+        first, now = self.flat, self.result
+        if first is None:
+            if now["even"] >= FLAT:
+                return False
+            log("shape check: the highest stress is on a flat element (%.2g): meshed again" % now["even"])
+            self.flat, self.before = now, None
+            self._close()
+            self.element_size = FLAT_AGAIN * (self.element_size or self.usual)
+            self.job, self.message = None, "Meshing again with elements of %s mm" % score.fmt(self.element_size, 2)
+            return True
+        if now["even"] < FLAT:
+            self.result = first if (first["safety"] or 0.0) < (now["safety"] or 0.0) else now
+            self.result["notes"] = [FLAT_NOTE % score._place(self.result["at"])] + self.result["notes"]
+        return False
 
     def _again(self):
         """After a try that failed: True when the mesher refused the body and another element size is tried."""
@@ -311,9 +596,9 @@ class Check:
         return self.state
 
 
-def check_part(shape, setup, element_size=0.0, timeout=None):
+def check_part(shape, setup, element_size=0.0, timeout=None, like=None, part=1.0):
     """Check.result, waiting; raises SimulationError with a sentence when the part cannot be checked."""
-    check = Check(shape, setup, element_size)
+    check = Check(shape, setup, element_size, like, part)
     if check.wait(timeout) != "done":
         raise SimulationError(check.message)
     return check.result

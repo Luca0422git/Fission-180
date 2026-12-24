@@ -35,6 +35,27 @@ dialogs and commands `shape_study_ui.py`; the 3D view and the card `shape_study_
 A pass by less than 1.25 times the wanted safety factor is checked again on a finer mesh, and the lower number counts. The 1.25 rests on
 the parts measured so far (brackets and bars; the largest gap between the usual and a much finer mesh was 1.19), not on a theory.
 
+**The edge of what is held.** A face held rigidly stops being held at its edge all at once. Some loads make a calculated stress there
+that has no highest value: every finer mesh finds a higher one. So the check is solved twice, the second time with elements half as
+big along those edges (a tenth of a hole's radius, or of a flat face's smaller side), and for each held face in each load case it
+looks at how much the stress there grew: up to 10 % it counts, from 20 % on it does not and the lowest safety factor outside a narrow
+band round the edge does (a quarter of the radius, a fifth of the smaller side), in between part of it counts. What could not be
+compared counts. The band goes round the edge only: a hold that is too weak in its middle is still found. The numbers come from
+plates with holes of 2, 4 and 10 mm radius and from bars held by an end, on five meshes each (`dev/bench/generative-3.md`); not
+covered by those: moments and twist, two holes that share a load, plates of other thicknesses than 10 mm. The Static Stress study
+Fission 180 gives you with the body leaves nothing out, so it can show a lower safety factor right at such an edge.
+Checks: `FISSION180_SHAPE_ONLY=rims,hold`.
+
+**Flat elements.** Free-formed bodies get a few elements from the mesher that have next to no height. The check asks Gmsh for a second
+pass over the mesh (its Netgen optimizer; no other study does), and looks at the elements its numbers come from: is one flatter than a
+thousandth of an even one, the body is meshed again with elements of 0.85 of the size; still flat, the higher stress of the two counts
+and the notes say so.
+
+**Known: own weight.** A shelf of 400 x 60 x 100 mm held at one end, nothing on it but its own weight, 20 % to stay: with cubes of 10 mm
+the result sags 0.0070 to 0.0095 mm, a plain V of two ribs 0.0032 mm. The study calls it poor. With cubes of 6.7 mm it sags 0.0013 to
+0.0024 mm. A thicker thinnest rib made it worse. The engine's own mark for stiffness reads too high under own weight, so it is not shown.
+Also: a load on a bare edge without a kept area, with ribs of two cubes, may be called poor although the shape is decent.
+
 The forces and moments the cubes get against statics for every kind of load, straight and askew, within 2e-3; the check against a study
 made by hand (the same numbers) and against beam formulas; the whole chain on a bar of 100 x 20 x 40 mm: see
 `headless/shape_study_check.py` (`FISSION180_SHAPE_ONLY=whole`). The engine's published benchmarks are in its own tests.

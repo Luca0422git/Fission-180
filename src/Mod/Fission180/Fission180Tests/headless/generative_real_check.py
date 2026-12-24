@@ -99,12 +99,12 @@ def put_into_the_design(doc, obj, kind, keep, away):
 
 OUTCOMES = {
     # name: (ways of making, objectives, what is made of it)
-    "free": ({"free": {"on": True}}, {}, ("solid",)),
-    "stiff": ({"free": {"on": True}}, {"light": {"on": False}, "stiff": {"on": True}}, ("solid",)),
+    "free": ({"free": {"on": True}}, {}, ("solid", "form")),
+    "stiff": ({"free": {"on": True}}, {"light": {"on": False}, "stiff": {"on": True}}, ("solid", "form")),
     "gravity": ({"free": {"on": True}}, {"light": {"on": False}, "stiff": {"on": True}}, ()),
-    "print": ({"print": {"on": True, "up": ["+z"]}}, {}, ("solid",)),
-    "mill": ({"mill": {"on": True, "ways": ["+z", "-z"], "tool": 6}}, {}, ("solid",)),
-    "cut": ({"cut": {"on": True, "along": ["z"]}}, {}, ("solid",)),
+    "print": ({"print": {"on": True, "up": ["+z"]}}, {}, ("solid", "form")),
+    "mill": ({"mill": {"on": True, "ways": ["+z", "-z"], "tool": 6}}, {}, ("solid", "form")),
+    "cut": ({"cut": {"on": True, "along": ["z"]}}, {}, ("solid", "form")),
     "pair": ({"free": {"on": True}, "print": {"on": True, "up": ["+z"]}}, {"light": {"on": False}, "stiff": {"on": True}}, ()),
 }
 COARSE = 3500  # cubes: a try takes about a minute, and there are at most TRIES

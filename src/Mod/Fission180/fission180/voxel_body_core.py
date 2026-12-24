@@ -36,6 +36,8 @@ PAD = 4  # empty cubes round the grid, for the material to run past the body
 ROUNDS = 300  # of the smoothing
 THIN = 0.6  # of a rib's half width: how much of it may go at most
 WITHIN = 0.003  # of the volume asked for: near enough to stop looking
+SLIM = 0.25  # cubes: what a rib of up to two cubes may lose on each side
+REACH = 0.6  # cubes: how far past a ball in the material a cube may lie and still count to it (the steps of the cubes)
 HOLD = 1.3  # cubes: how thick the material under a kept face is at least
 BUBBLE = 8  # cubes: a closed space in the material smaller than this is filled
 FINE = 2.0**-17  # mm: the free surface's corners lie on multiples of this (keeps the exact cutting's numbers short)
@@ -95,6 +97,8 @@ class Work:
         self.notes, self.dropped = [], 0.0
         self.density, self.known = density, known
         self.asked = None
+        self.room = _depth(np.pad(np.maximum(self.filled, self.held), PAD) - 0.5)  # how deep in the original
+        self.halves = None  # the material there must be, and there may be, in cubes half as big, for against_density
         self.outside = None  # cubes from each padded cube to where the free surface ends outside the original
 
     def say(self, fraction, words):
@@ -108,12 +112,18 @@ class Work:
         first = _depth(rho - 0.5)
         # (in a thin rib, and in a thin gap, less may change: the middle of either stays what it is)
         free = self.smooth * _guessed(rho, first)
-        lower, upper = first - _may_give(first, free), first + _may_give(-first, free)
+        within = np.minimum(first, self.room)
+        # (a rib of up to two cubes loses at most a quarter of a cube on each side: the study counted on all of it)
+        deep = _thickness(within)
+        wide = np.clip((deep - 1.0) / 0.7, 0.0, 1.0)
+        lower = first - np.minimum(_may_give(first, free, deep), SLIM + wide)
+        upper = first + _may_give(-first, free, _thickness(-within))
         for p, f in self.patches:
             under = HOLD - self._far_from(p, f, HOLD)
             lower = np.maximum(lower, under)
             upper = np.maximum(upper, under)
-        return _smoothest(first, lower, upper, _bending(first), ROUNDS, lambda part: self.say(0.1 + 0.2 * part, "Smoothing the surface"))
+        out = _smoothest(first, lower, upper, _bending(first), ROUNDS, lambda part: self.say(0.1 + 0.2 * part, "Smoothing the surface"))
+        return np.clip(out + (1.0 - wide) * _lost(first, out), lower, upper)
 
     def _far_from(self, p, f, reach):
         """In cubes, from the middle of every padded cube to these triangles (inf beyond `reach`)."""
@@ -156,6 +166,31 @@ class Work:
             size = np.bincount(label.reshape(-1), minlength=many + 1)
             field = np.where((size[label] < BUBBLE) & (label > 0), 0.3, field)
         return field
+
+    def against_density(self, p, t):
+        """(ribs the density has and the body has not, webs the body has and the density has not): _joins' lists, in cubes
+        half as big as the grid's."""
+        from scipy import ndimage
+
+        half = Grid(self.grid.origin, 0.5 * self.step, tuple(2 * n for n in self.grid.shape))
+        if self.halves is None:
+            rho = _run_on(np.pad(self.density, 1), np.pad(self.known, 1)).astype(np.float32)
+            at = np.meshgrid(*[(np.arange(n) + 0.5) / 2 + 0.5 for n in half.shape], indexing="ij")
+            rho = ndimage.map_coordinates(rho, at, order=1)
+            room = voxelize_core.fill(half, *self.inside) >= 0.5
+            held = np.zeros(half.shape, dtype=bool)
+            for q, f in self.volumes:
+                held |= voxelize_core.fill(half, q, f) >= 0.5
+            there = (rho >= 0.5) & room | held
+            self.halves = there, there
+            if self.rule is not None:  # (what the way of making takes away is no rib lost, what it leaves is no web)
+                full = _run_on(np.pad(self.density, PAD), np.pad(self.known, PAD))
+                at = np.meshgrid(*[(np.arange(n) + 0.5) / 2 + PAD - 0.5 for n in half.shape], indexing="ij")
+                made = ndimage.map_coordinates(self.ruled(_depth(full - 0.5)).astype(np.float32), at, order=1) > 0
+                self.halves = there & made | held, there | made & room
+        body_ = voxelize_core.fill(half, p, t) >= 0.5
+        least, most = self.halves
+        return _joins(body_, least & ~body_, 2 * 8), _joins(most, body_ & ~most, 2 * 8)
 
     # -------------------------------------------------------------- 3: the surface
     def surface(self, field):
@@ -223,6 +258,8 @@ class Work:
         return p, t
 
     def run(self, volume):
+        from scipy import ndimage
+
         self.say(0.03, "Smoothing the surface")
         field = self.without_crumbs(self.field())
         cell = self.grid.cell_volume
@@ -231,7 +268,39 @@ class Work:
         self.asked = float(volume) if volume else float((np.maximum(solid, self.held)).sum() * cell)
         if not 0 < self.asked <= most * 1.01:
             raise VoxelError("The volume asked for is more than the body has, or none at all.")
-        half, gap = _half_width(field), _half_width(-field)  # (how thick what is there is, and how wide what is not)
+        # no rib of the density may be missing in the body, and no opening of it closed: where one is, the density's own
+        # cubes count there and the surface is made anew
+        for turn in range(3):
+            del self.notes[:]
+            p, t, facts = self.made(field)
+            ribs, webs = self.against_density(p, t)
+            if not ribs and not webs:
+                break
+            for sign, clumps in ((1, ribs), (-1, webs)):
+                if not clumps:
+                    continue
+                there = np.zeros(field.shape, dtype=bool)
+                there[tuple(np.vstack([at for _change, at in clumps]).T // 2 + PAD)] = True
+                # (two cubes round the place too: beside a gap the rib was about to go)
+                there = ndimage.binary_dilation(there, np.ones((3, 3, 3)), iterations=2) & np.pad(self.known, PAD)
+                there &= sign * (np.pad(self.density, PAD) - 0.5) >= 0
+                field = np.where(there, sign * np.maximum(sign * field, 0.6), field)
+        else:
+            what, places = ("a thin rib would be cut", ribs) if ribs else ("an opening would be closed", webs)
+            place = self.grid.origin + 0.5 * self.step * (places[0][1].mean(axis=0) + 0.5)
+            raise VoxelError("The shape could not be made into a smooth body: %s near (%.4g, %.4g, %.4g) mm. Try smaller "
+                             "cubes, or let more material stay." % ((what,) + tuple(place)))
+        if turn:
+            self.notes.append("A thin place was held to its cubes, so that it stays as the study found it.")
+        facts["mended"] = turn
+        self.say(1.0, "Done")
+        return p, t, facts
+
+    def made(self, field):
+        """The body of this field with the volume asked for: (points, triangles, facts)."""
+        # how thick what is there is, and how wide what is not: in the original, not in what runs on past it
+        within = np.minimum(field, self.room)
+        half, gap = _half_width(within), _half_width(-within)
 
         def at(shift):
             """The surface moved out by `shift` cubes, and the volume it gives."""
@@ -273,7 +342,6 @@ class Work:
             self.notes.append("The volume asked for could not be met: %.4g mm3 of %.4g mm3." % (facts["volume"], self.asked))
         if pieces > 1:
             self.notes.append("The body is in %d pieces." % pieces)
-        self.say(1.0, "Done")
         return p, t, facts
 
     def ruled(self, depth):
@@ -323,6 +391,35 @@ class Work:
         return worst
 
 
+# ------------------------------------------------------------------ against the density
+def _euler(there):
+    """The Euler number of cubes joined face to face: pieces less loops plus closed hollows."""
+    x = there.astype(np.int64)
+    a, b, c = x[1:] * x[:-1], x[:, 1:] * x[:, :-1], x[:, :, 1:] * x[:, :, :-1]
+    ab, bc, ca = a[:, 1:] * a[:, :-1], b[:, :, 1:] * b[:, :, :-1], c[1:] * c[:-1]
+    return int(x.sum() - a.sum() - b.sum() - c.sum() + ab.sum() + bc.sum() + ca.sum() - (ab[:, :, 1:] * ab[:, :, :-1]).sum())
+
+
+def _joins(base, extra, least):
+    """The clumps of `extra` (at least `least` cubes) that join or close something when they are added to `base`: a rib
+    between two places, a web across an opening. A layer on a surface does neither. [(change of Euler's number, cubes)]"""
+    from scipy import ndimage
+
+    label, many = ndimage.label(extra, structure=np.ones((3, 3, 3)))
+    size, out = np.bincount(label.reshape(-1), minlength=many + 1), []
+    for k, box_ in enumerate(ndimage.find_objects(label), 1):
+        if size[k] < least:
+            continue
+        box_ = tuple(slice(max(0, b.start - 1), b.stop + 1) for b in box_)
+        own, under = label[box_] == k, base[box_]
+        change = _euler(under | own) - _euler(under)
+        # (what touches nothing is a crumb by itself: those are counted as dropped)
+        if change and (ndimage.binary_dilation(own) & under).any():
+            at = np.argwhere(own) + [b.start for b in box_]
+            out.append((change, at))
+    return out
+
+
 # ------------------------------------------------------------------ the field
 def _run_on(rho, known):
     """The density where nobody worked it out: as at the nearest cube where somebody did."""
@@ -365,10 +462,9 @@ def _depth(f):
     return np.where(f > 0, far, -far)
 
 
-def _may_give(first, free):
-    """How much shallower each cube may get, at most `free`: less in a thin rib, and in one of hardly more than two cubes
+def _may_give(first, free, deep):
+    """How much shallower each cube may get, at most `free`, `deep`: how thick it is there. Less in a thin rib, and in one of hardly more than two cubes
     no cube that is in it may leave it (a slanted rod of single cubes would come apart)."""
-    deep = _deepest(first)
     give = np.minimum(free, THIN * np.maximum(deep, 0.3))
     thick = np.clip((deep - 0.9) / 0.6, 0.0, 1.0)
     return np.where(first > 0, np.minimum(give, 0.75 * first + thick), give)
@@ -385,6 +481,15 @@ def _guessed(rho, first):
     many = ndimage.uniform_filter(band, 5, mode="nearest")
     share = ndimage.uniform_filter(soft, 5, mode="nearest") / np.maximum(many, 1e-6)
     return np.clip(1.2 - 2.0 * share, 0.2, 1.0)
+
+
+def _lost(first, out):
+    """How much of its depth each place lost by smoothing, on average within two cubes: the least bending makes ribs thinner."""
+    from scipy import ndimage
+
+    band = (np.abs(first) < 1.0).astype(float)
+    many = ndimage.uniform_filter(band, 5, mode="nearest")
+    return np.where(many > 1e-6, ndimage.uniform_filter((first - out) * band, 5, mode="nearest") / np.maximum(many, 1e-6), 0.0)
 
 
 def _bending(first):
@@ -437,18 +542,31 @@ def _unbend(a, where):
     return out
 
 
-def _deepest(field):
-    """The most the field is within two cubes."""
+def _thickness(field):
+    """How thick the material is round each cube, as half its width in cubes: the radius of the biggest ball that lies in
+    the material and holds the cube. (Not the deepest place near it: where a thin rib meets a thick bar that is the bar.)
+    Outside the material as at its nearest cube."""
     from scipy import ndimage
 
-    return ndimage.maximum_filter(field, size=5, mode="nearest")
+    there = field > 0
+    if not there.any():
+        return np.full(field.shape, 0.05)
+    out = np.minimum(np.where(there, field, 0.0), 0.5)
+    for radius in (0.5, 0.7, 0.9, 1.1, 1.3, 1.6, 2.0, 3.0):
+        middle = field >= radius
+        if not middle.any():
+            break
+        out[there & (ndimage.distance_transform_edt(~middle) <= radius + REACH)] = radius
+    near = ndimage.distance_transform_edt(~there, return_distances=False, return_indices=True)
+    return np.maximum(out[tuple(near)], 0.05)
 
 
 def _half_width(field):
-    """Near each cube, how deep the deepest place of the material is, in cubes, changing gently."""
+    """The same, changing gently from place to place, but nowhere more than it is."""
     from scipy import ndimage
 
-    return np.maximum(ndimage.uniform_filter(_deepest(field), 5, mode="nearest"), 0.05)
+    thick = _thickness(field)
+    return np.minimum(thick, ndimage.uniform_filter(thick, 3, mode="nearest"))
 
 
 def _found(at, tried, want, near, reach=1.5):

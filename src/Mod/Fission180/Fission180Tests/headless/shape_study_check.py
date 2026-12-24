@@ -202,9 +202,17 @@ def the_check():
     near("bar: its weight", found["mass"], 100 * 20 * 10 * 1e-9 * setup.material["density"], 1e-9)
     check("nothing is left behind", [o.Name for o in doc.Objects] == before and len(App.listDocuments()) == 1
           and App.ActiveDocument is doc, App.listDocuments().keys())
-    by_hand = sim.solve(study)
-    near("the check is the study made by hand", found["stress"], by_hand["stats"]["von_mises"]["max"], 1e-6)
-    near("... and its safety factor", found["safety"], by_hand["stats"]["safety"]["min"], 1e-6)
+    rims = shape_study_check.rims(body.Shape, setup, sim._global_size(study, body.Shape))
+    solved = []
+    for part in (2.0, 1.0):  # (the check's own finer elements where the hold stops)
+        for item in sim.items(study, "mesh"):
+            sim.delete_item(item)
+        shape_study_check.refine(study, body, rims, part)
+        sim.solve(study)
+        solved.append(shape_study_check.measured(study, rims))
+    by_hand = shape_study_check.judged(solved[1], solved[0], None, rims)
+    near("the check is the study made by hand (but for the mesher's second pass)", found["stress"], by_hand["stress"], 0.005)
+    near("... and its safety factor", found["safety"], by_hand["safety"], 0.005)
     # a hole in the middle: faces are other names, the same loads
     import Part
 
@@ -242,15 +250,43 @@ def the_check():
         check("refused once: done with smaller elements, and said", asked == [0.0] and other["nodes"] > found["nodes"]
               and any("could not be meshed with elements of" in n for n in other["notes"]), (asked, other["notes"], other["nodes"]))
         near("... with the same answer", other["movement"], found["movement"], 0.01)
-        sim.Job = refusing(3)
+        sim.Job = refusing(4)
         try:
             shape_study_check.check_part(setup.shape, setup)
-            check("refused three times: no number", False)
+            check("refused four times: no number", False)
         except sim.SimulationError as exc:
-            check("refused three times: no number, three sizes named", len(asked) == 3 and asked[1] < asked[2]
+            check("refused four times: no number, four sizes named", len(asked) == 4 and asked[2] < asked[1] < asked[3]
                   and "bad spot" in str(exc) and "Gmsh" not in str(exc), (asked, exc))
     finally:
         sim.Job = real
+    # a peak on an element without height: meshed again; still flat: the higher stress of the two, and it is said
+    real, passes = shape_study_check.measured, []
+
+    def flattened(times):
+        def measured(study, held=()):
+            mesh = next(o for o in study.Document.Objects if "OptimizeNetgen" in o.PropertiesList)
+            passes.append((round(sim.settings(study)["mesh"]["size_mm"], 2), mesh.OptimizeNetgen))
+            rows = real(study, held)
+            for row in rows if passes[-1][0] == 0 or times > 1 else ():
+                for place in [row["away"], *row["rims"].values()]:
+                    place["even"] = 1e-5
+            return rows
+
+        del passes[:]
+        return measured
+
+    try:
+        for times in (1, 2):
+            shape_study_check.measured = flattened(times)
+            again = shape_study_check.check_part(setup.shape, setup)
+            said = [n for n in again["notes"] if "next to no height" in n]
+            check("a peak on a flat element, %s: meshed again with smaller elements, both sizes solved twice, with the second pass" %
+                  ("then on a good one" if times == 1 else "again"), [p[0] for p in passes] == [0.0, 0.0, 8.71, 8.71] and all(p[1] for p in passes), passes)
+            check("... %s" % ("the new number counts, nothing is said" if times == 1 else "the higher stress counts, and it is said"),
+                  len(said) == times - 1 and (times == 1 or again["stress"] >= found["stress"] * 0.999), (again["stress"], found["stress"], again["notes"]))
+    finally:
+        shape_study_check.measured = real
+    check("an ordinary study is meshed as ever", not any(o.OptimizeNetgen for o in doc.Objects if "OptimizeNetgen" in o.PropertiesList))
     check("nothing is left behind by the tries", len(App.listDocuments()) == 1, App.listDocuments().keys())
 
     # sharp inside corners
@@ -333,7 +369,7 @@ def the_review():
     import FreeCAD as App
     import Part
 
-    from fission180 import (material, shape_study, shape_study_body, shape_study_check, simulation as sim, simulation_core as core,
+    from fission180 import (material, shape_study, shape_study_body, shape_study_check, simulation as sim, simulation_core as core, simulation_studies_core,
                             simulation_results, simulation_studies_core as rules, voxel_core)
     from fission180 import shape_study_core as score
     from fission180.ai import executor, headless
@@ -553,6 +589,21 @@ def the_review():
     check("no check of the part as it is: said, with the reason", done["shape"]["original"].get("safety") is None
           and any("nothing to compare" in n and "refused the original" in n for n in done["notes"]), done["notes"])
 
+    # strong enough, but the engine calls the shape poor: never green, in no place
+    shape_study.set_criteria(study, {"safety": 1.2, "percent": 60.0})
+    for notes, word in ((["This shape is poor: it carries little. Use smaller cubes."], "poor shape"), (["It could not be cut that way."], "not as asked")):
+        with StandIns(notes=notes, met=False):
+            sim.solve(study)
+        done = shape_study.found(study)
+        _failed, answer = call("study_results", study=study.Name)
+        state, short = simulation_studies_core.short_headline("shape_optimization", sim.summary(study))
+        check("strong enough but %s: amber, and said first" % word, done["state"] == "good" and score.tone(done) == "amber" and state == "meets"
+              and all(("poor" if word == "poor shape" else "not all") in t for t in (done["text"][:30], short)), (done["text"], state, short))
+        check("... the AI is told", '"outcome":"%s"' % word in answer.replace(": ", ":") and "Tell the person it is strong enough, but not" in answer, answer[:900])
+        made, _checked = shape_study_body.create(study)
+        check("... and the new body's name says it", made.Label.endswith("(%s)" % word), made.Label)
+        doc.undo()
+
     # an edit gives the faces other names: found again by their shape; gone: a sentence
     shape_study.set_criteria(study, {"safety": 1.5, "percent": 60.0})
     shape_study.add_region(study, [(body, one_face(body, at("z", 10.0)))], {"depth": 2.0})
@@ -687,13 +738,156 @@ def the_gravity():
     App.closeDocument(doc.Name)
 
 
+def the_rims():
+    """Where a rigid hold stops: its edges only, not between two held faces, not a hole's seam; the band in mm round it; and
+    what is made of two meshes, on numbers typed here."""
+    import FreeCAD as App
+    import Part
+
+    from fission180 import shape_setup, shape_study_check as checking, shape_study_core as score, simulation as sim
+
+    doc = new_doc("ShapeRims")
+    body, study = cantilever(doc, (100.0, 20.0, 40.0), 500.0)
+    found = checking.rims(body.Shape, shape_setup.setup_of(study))
+    check("a held end of 20 x 40: its four edges, elements of 2 mm, a band of 4", len(found) == 4
+          and all(abs(r["size"] - 2.0) < 1e-9 and abs(r["band"] - 4.0) < 1e-9 and abs(r["element"].BoundBox.XMax) < 1e-9
+                  and body.Shape.getElement(r["name"]).isSame(r["element"]) for r in found), found)
+    inside, _which = checking.near_rims([(0, 0, 20), (0, 10, 20), (3.9, 0, 20), (4.1, 0, 20), (50, 0, 0), (0, 5, 37)], found)
+    check("in the band: by distance", inside.tolist() == [True, False, True, False, False, True], inside.tolist())
+    sim.add_item(study, "constraint", "fixed", [(body, one_face(body, at("z", 0.0)))])
+    found = checking.rims(body.Shape, shape_setup.setup_of(study))
+    check("two held faces: the edge between them is no rim", len(found) == 6
+          and not any(abs(r["element"].CenterOfMass.x) < 1e-9 and abs(r["element"].CenterOfMass.z) < 1e-9 for r in found), len(found))
+    plate = make_body(doc, Part.makeBox(60, 40, 20).cut(Part.makeCylinder(4, 20, App.Vector(20, 20, 0))), "Plate")
+    study = sim.create_study(doc, "static_stress", None, [plate])
+    sim.add_item(study, "constraint", "frictionless", [(plate, one_face(plate, at("x", 60.0)))])
+    sim.add_item(study, "constraint", "fixed", [(plate, hole_of(plate, 4.0))])
+    setup = shape_setup.setup_of(study)
+    found = checking.rims(plate.Shape, setup)
+    check("a held hole of 4 mm radius: its two circles, elements of 0.4 mm, a band of 1; Frictionless has none", len(found) == 2
+          and all(abs(r["element"].Length - 8 * math.pi) < 1e-6 and abs(r["size"] - 0.4) < 1e-9 and abs(r["band"] - 1.0) < 1e-9 for r in found), found)
+    most, checking.RIM_MOST = checking.RIM_MOST, 4000
+    try:
+        wider = checking.rims(plate.Shape, setup)
+    finally:
+        checking.RIM_MOST = most
+    check("too many nodes: bigger elements, and the band with them", wider[0]["coarser"] > 1.5 and abs(wider[0]["band"] - 2.5 * wider[0]["size"]) < 1e-9
+          and wider[0]["size"] > found[0]["size"], wider)
+    study = sim.create_study(doc, "static_stress", None, [body])
+    sim.add_item(study, "constraint", "fixed", [(body, "Edge1")])
+    line = checking.rims(body.Shape, shape_setup.setup_of(study), 10.0)
+    check("held along an edge: that edge", [r["name"] for r in line] == ["Edge1"] and line[0]["size"] <= 2.5, line)
+    App.closeDocument(doc.Name)
+
+    # two meshes, two load cases, one held face
+    def rows(*pairs):
+        return [{"id": str(n), "label": "Case %d" % n, "movement": 0.1, "away": {"safety": 200.0 / away, "stress": away, "at": [9, 0, 0]},
+                 "rims": {"Face1": {"safety": 200.0 / rim, "stress": rim, "at": [1, 0, 0]}}} for n, (away, rim) in enumerate(pairs, 1)]
+
+    held = [{"face": "Face1", "label": "Fixed 1", "band": 1.0, "coarser": 1.0}]
+    out = checking.judged(rows((100, 160), (50, 61)), rows((100, 125), (50, 50)), None, held)
+    check("grown in both: neither counts, and it is said", out["safety"] == 2.0 and not any(r["share"] for r in out["rims"])
+          and "no real number" in " ".join(score.at_rims(out["rims"], out)), (out, score.at_rims(out["rims"], out)))
+    out = checking.judged(rows((100, 160), (50, 125)), rows((100, 125), (50, 124)), None, held)
+    said = score.at_rims(out["rims"], out)
+    check("grown in one case, settled in the other: that one counts there", abs(out["safety"] - 1.6) < 1e-9 and out["at"] == [1, 0, 0]
+          and [c["safety"] for c in out["cases"]] == [2.0, 1.6] and out["stress"] == 125, (out, said))
+    def grown(times):
+        return checking.judged(rows((100, 150)), rows((100, 150 / times)), None, held)
+
+    check("grown by less than a tenth: it counts, nothing to say", abs(grown(1.09)["stress"] - 150) < 1e-9
+          and score.at_rims(grown(1.09)["rims"], grown(1.09)) == [], grown(1.09)["stress"])
+    half = grown(1.15)
+    check("half way: half of it counts, in the stress and in the safety factor", abs(half["stress"] - 125) < 1e-6 and abs(half["safety"] - 200 / 125) < 1e-6
+          and "partly settled" in " ".join(score.at_rims(half["rims"], half)), (half, score.at_rims(half["rims"], half)))
+    check("grown by a fifth: none of it", grown(1.21)["stress"] == 100 and "no real number" in " ".join(score.at_rims(grown(1.21)["rims"], grown(1.21))), grown(1.21))
+    curve = [grown(1.05 + 0.001 * k)["stress"] for k in range(201)]
+    check("it goes over evenly, without a jump at 10 or at 20 %", all(0 <= a - b < 0.6 for a, b in zip(curve, curve[1:])) and curve[0] == 150 and curve[-1] == 100,
+          max(a - b for a, b in zip(curve, curve[1:])))
+    out = checking.judged(rows((100, 160)), None, None, held)
+    check("no second mesh: the rim counts", abs(out["safety"] - 1.25) < 1e-9 and "could not be compared" in " ".join(score.at_rims(out["rims"], out)), out)
+    first = checking.judged(rows((100, 160)), rows((100, 125)), None, held)
+    out = checking.judged(rows((101, 190)), None, first["rims"], held)
+    check("a finer check keeps what the first found out", abs(out["safety"] - 200 / 101) < 1e-9, out["safety"])
+    check("a rim far below the rest needs no second mesh", not checking.may_matter(rows((100, 60))) and checking.may_matter(rows((100, 70))))
+
+
+def hole_of(body, radius):
+    return next("Face%d" % i for i, f in enumerate(body.Shape.Faces, 1) if f.Surface.TypeId == "Part::GeomCylinder"
+                and abs(f.Surface.Radius - radius) < 1e-6)
+
+
+def held_part(doc, shape, held, loaded, force, name="Plate", element_size=0.0):
+    """The check's answer for a steel part: held(body) and loaded(body) are the names of a face, force a vector in N."""
+    from fission180 import material, shape_setup, shape_study_check as checking, simulation as sim
+
+    body = make_body(doc, shape, name)
+    material.assign(body, "steel")
+    study = sim.create_study(doc, "static_stress", None, [body])
+    sim.add_item(study, "constraint", "fixed", [(body, held(body))])
+    size = sum(c * c for c in force) ** 0.5
+    sim.add_item(study, "load", "force", [(body, loaded(body))], {"magnitude": size, "direction": "vector", "vector": [c / size for c in force]})
+    found = checking.check_part(body.Shape, shape_setup.setup_of(study), element_size, timeout=600)
+    print("   %s: safety %.4g, %.4g MPa at %s, %s nodes, %s s; rims %s" % (name, found["safety"], found["stress"], found["at"], found["nodes"], found["seconds"], [
+        (r["face"], round(r["stress"], 1), "x %.3f" % r["times"], "share %.2f" % r["share"]) for r in found["rims"]]), found["notes"], flush=True)
+    return found
+
+
+def the_hold():
+    """The stress at the rim of what is held: where it grows with every finer mesh it does not count, where it settles it does.
+    A plate held by a hole, pulled in its plane and pushed across it; a plate pulled over a second hole (Peterson); bars held by
+    an end (the beam formula where the band ends); a rib that is too weak right at the hold."""
+    import FreeCAD as App
+    import Part
+
+    doc = new_doc("ShapeHold")
+    end = lambda x: lambda b: one_face(b, at("x", x))  # noqa: E731
+    plate = Part.makeBox(120, 60, 10).cut(Part.makeCylinder(4, 10, App.Vector(30, 30, 0)))
+    found = held_part(doc, plate, lambda b: hole_of(b, 4.0), end(120.0), (0, 1100, 0), "Aside")
+    rim = max(found["rims"], key=lambda r: r["stress"])
+    check("pulled in its plane: the rim is real, it counts, the plate is too weak", rim["share"] == 1.0 and rim["stress"] <= found["stress"] < 1.02 * rim["stress"]
+          and found["safety"] < 2.0 and not found["notes"], (found["safety"], found["stress"], rim["stress"], rim["times"], found["notes"]))
+    # (the same on five meshes elsewhere, aluminium, 500 N: 80.8 MPa; generative-3.md)
+    near("... the stress another program run found, in proportion to the load", found["stress"], 80.77 * 1100 / 500, 0.03)
+    found = held_part(doc, plate, lambda b: hole_of(b, 4.0), end(120.0), (0, 0, -500), "Across")
+    rim = max(found["rims"], key=lambda r: r["stress"])
+    check("pushed across: the rim grows, it does not count, and it is said", not rim["share"] and found["stress"] < rim["stress"]
+          and "no real number" in " ".join(found["notes"]), (found["stress"], rim["stress"], rim["times"]))
+    near("... away from it the finest mesh's stress", found["stress"], 46.74 * 500 / 200, 0.05)
+
+    width, thick, bore, grip, force = 40.0, 10.0, 10.0, 4.5, 8000.0
+    strip = Part.makeBox(180, width, thick)
+    for radius, x in ((grip, 30.0), (bore / 2, 120.0)):
+        strip = strip.cut(Part.makeCylinder(radius, thick, App.Vector(x, width / 2, 0)))
+    found = held_part(doc, strip, lambda b: hole_of(b, grip), end(180.0), (force, 0, 0), "Strip", 2.0)
+    # Peterson, a hole in the middle of a strip, on the net section (Heywood's formula for its chart 4.1)
+    peterson = (2.0 + (1.0 - bore / width) ** 3) * force / ((width - bore) * thick)
+    rim = found["rims"][0]
+    check("the held hole's rim is higher and only partly settled: at least Peterson's hole counts, at most the rim", 0.0 <= rim["share"] < 1.0
+          and 0.97 * peterson < found["stress"] < rim["stress"], (rim, found["stress"], peterson))
+
+    # (a held end cannot shrink sideways: a little less than the beam formula. The finest of five meshes, 0.2 of the smaller side away
+    # from the hold: generative-3.md, for 200 N. The smaller side is right for both: bent over it and over the bigger one)
+    for name, (b, h, finest) in {"Bar, 20 high": (10.0, 20.0, 28.19), "Bar, 10 high": (20.0, 10.0, 2 * 28.03)}.items():
+        found = held_part(doc, Part.makeBox(100, b, h), end(0.0), end(100.0), (0, 0, -200), name)
+        near("%s, held by its end: the finest mesh" % name, found["stress"], finest, 0.03)
+        near("%s: the beam formula where the band ends" % name, found["stress"], 6 * 200.0 * (100 - found["rims"][0]["band"]) / (b * h * h), 0.06)
+
+    rib = Part.makeBox(40, 5, 5).fuse(Part.makeBox(20, 30, 30, App.Vector(40, -12.5, -12.5))).removeSplitter()
+    found = held_part(doc, rib, end(0.0), end(60.0), (0, 0, -60), "Rib")
+    by_hand = 6 * 60.0 * 60.0 / 5**3
+    check("a rib that is too weak right at the hold is still too weak", found["safety"] < 1.3 and 0.95 * by_hand < found["stress"] < 1.35 * by_hand,
+          (found["safety"], found["stress"], by_hand))
+    App.closeDocument(doc.Name)
+
+
 def the_stepped():
     """Nothing but its own weight, 20 % to stay, the far end kept: a bar in two steps, drawn by hand, is the measure (the engine's
     review, 2026-12-24: it had passed a shape that sagged 4.6 times as much as good). CalculiX checks both."""
     import FreeCAD as App
     import Part
 
-    from fission180 import material, shape_setup, shape_study, shape_study_check, simulation as sim
+    from fission180 import material, shape_setup, shape_study, shape_study_check, shape_study_core as score, simulation as sim
 
     doc = new_doc("ShapeStepped")
     body = make_body(doc, Part.makeBox(400, 60, 100), "Shelf")
@@ -709,20 +903,29 @@ def the_stepped():
     near("the bar in two steps weighs about as much", hand.Volume, 0.2 * 400 * 60 * 100, 0.08)
     drawn = shape_study_check.check_part(hand, shape_setup.setup_of(study), timeout=200)
     print("   by hand", drawn["movement"], drawn["mass"], flush=True)
-    done = solve(study)
-    if done:
+    # Known (2026-12-24): with cubes of 10 mm the shape is a truss that sags 1.4 times as much as this bar, and 3 times as much as two
+    # straight ribs of 20 x 20 mm from the wall to the end's middle. So it must be called poor; finer cubes, as it advises, do it.
+    for cube in (10.0, 20.0 / 3.0):
+        shape_study.set_criteria(study, {"percent": 20.0, "cube": cube, "keep_loaded": False})
+        done = solve(study)
+        if not done:
+            continue
         moved = done["new"]["movement"]
-        check("own weight, 20 %: sags no more than 1.2 times the bar drawn by hand", moved < 1.2 * drawn["movement"], (moved, drawn["movement"]))
-        check("own weight, 20 %: the check and the estimate", 1 / 1.5 < moved / done["estimate"]["movement"] < 1.5, (moved, done["estimate"]))
+        good, said = moved < 1.2 * drawn["movement"], done["text"].startswith("This shape is poor")
+        check("own weight, 20 %%, cubes of %.3g mm: as good as the bar drawn by hand, or called poor" % cube, good or (said and score.tone(done) == "amber"),
+              (moved, drawn["movement"], done["text"], done["met"]))
+        check("own weight, 20 %%, cubes of %.3g mm: the check and the estimate" % cube, 1 / 1.5 < moved / done["estimate"]["movement"] < 1.5, (moved, done["estimate"]))
+    check("own weight, 20 %: with the finer cubes it is as good", bool(done) and good, moved)
     App.closeDocument(doc.Name)
 
 
 class StandIns:
     """A shape worked out in no time: a slot through the bar's middle, `width` mm high (a list: one for each try)."""
 
-    def __init__(self, widths=(6.0,), length=60.0, movement=0.0):
+    def __init__(self, widths=(6.0,), length=60.0, movement=0.0, notes=(), met=True):
         from fission180 import shape_study, shape_study_make
 
+        self.notes, self.met = list(notes), met
         self.movement = movement  # what it estimates, mm (0: nothing, so the check has nothing to disagree with)
         self.widths, self.length, self.asked = list(widths), length, []
         self.places = [(shape_study, "optimize", self.optimize), (shape_study_make, "made", self.made)]
@@ -752,7 +955,8 @@ class StandIns:
         for i in range(5):
             if progress(i / 5.0, "Round %d" % i, density) is False:
                 raise voxel_core.Stopped("stopped")
-        return voxel_core.Result(density, part=float(density.sum() / solid.sum()), stress=density * 10.0, movement=self.movement)
+        return voxel_core.Result(density, part=float(density.sum() / solid.sum()), stress=density * 10.0, movement=self.movement,
+                                 notes=self.notes, met=self.met)
 
     def made(self, folder, grid, density, shape, keep=(), volume=None, known=None, tell=None, **_more):
         import FreeCAD as App
@@ -858,7 +1062,7 @@ def the_study():
         shape_study_check.Check = real
     done = shape_study.found(study)
     check("no green without the second answer, with the first number and the reason", done["state"] == "unknown"
-          and "safety factor 1.82, wanted 1.5" in done["text"] and done["text"].endswith("The mesher refused."), done["text"])
+          and "safety factor %.3g, wanted 1.5" % done["new"]["safety"] in done["text"] and done["text"].endswith("The mesher refused."), done["text"])
     with StandIns():
         sim.solve(study)
     done = shape_study.found(study)
@@ -1314,7 +1518,7 @@ def the_limit():
     App.closeDocument(doc.Name)
 
 
-PARTS = {"cubes": forces_on_cubes, "frames": frames, "check": the_check, "study": the_study, "body": the_body, "tools": the_tools, "odd": odd, "review": the_review, "gravity": the_gravity, "stepped": the_stepped,
+PARTS = {"cubes": forces_on_cubes, "frames": frames, "check": the_check, "study": the_study, "body": the_body, "tools": the_tools, "odd": odd, "review": the_review, "gravity": the_gravity, "stepped": the_stepped, "rims": the_rims, "hold": the_hold,
          "whole": the_whole, "bracket": the_bracket, "sharp": the_sharp,
          "limit": the_limit, "thin": the_thin, "light": the_light, "ways": the_ways}
 

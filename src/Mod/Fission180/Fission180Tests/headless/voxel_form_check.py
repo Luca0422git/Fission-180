@@ -158,7 +158,7 @@ def stress(solid=None, original=None):
             body.Label = "Bracket solid"
             body.BaseFeature = base
             doc.recompute()
-        m.call("physical_material", body=body.Name, material="aluminum_6061")
+        m.call("physical_material", body=body.Name, material="aluminium_6061")
         m.call("create_study", name="Check")
         study = sim.studies(doc)[-1]
         m.call("add_constraint", kind="fixed", on=[{"face": {"type": "cylinder", "radius": 4, "count": 2}}])
