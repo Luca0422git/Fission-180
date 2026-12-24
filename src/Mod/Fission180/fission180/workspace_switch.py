@@ -113,13 +113,13 @@ def leave_others(but):
     return True
 
 
-def hold_timeline(reason, on):
+def hold_timeline(reason, on, edits=False):
     """The design timeline away while `reason` (a workspace) shows; back when the last one
-    that holds it lets go (Home and a drawing's tab hold it the same way)."""
+    that holds it lets go (Home and a drawing's tab hold it the same way). `edits`: timeline_ui.hold."""
     try:
         from . import timeline_ui
 
-        timeline_ui.hold(reason, bool(on))
+        timeline_ui.hold(reason, bool(on), edits)
     except Exception as exc:
         warn("workspace timeline (%s): %s" % (reason, exc))
 
