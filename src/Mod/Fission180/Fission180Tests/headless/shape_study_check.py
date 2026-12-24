@@ -341,7 +341,7 @@ def the_review():
     import FreeCAD as App
     import Part
 
-    from fission180 import (material, shape_study, shape_study_body, shape_study_check, simulation as sim, simulation_core as core,
+    from fission180 import (material, shape_study, shape_study_body, shape_study_check, simulation as sim, simulation_core as core, simulation_studies_core,
                             simulation_results, simulation_studies_core as rules, voxel_core)
     from fission180 import shape_study_core as score
     from fission180.ai import executor, headless
@@ -560,6 +560,21 @@ def the_review():
     done = sim.summary(study)
     check("no check of the part as it is: said, with the reason", done["shape"]["original"].get("safety") is None
           and any("nothing to compare" in n and "refused the original" in n for n in done["notes"]), done["notes"])
+
+    # strong enough, but the engine calls the shape poor: never green, in no place
+    shape_study.set_criteria(study, {"safety": 1.2, "percent": 60.0})
+    for notes, word in ((["This shape is poor: it carries little. Use smaller cubes."], "poor shape"), (["It could not be cut that way."], "not as asked")):
+        with StandIns(notes=notes, met=False):
+            sim.solve(study)
+        done = shape_study.found(study)
+        _failed, answer = call("study_results", study=study.Name)
+        state, short = simulation_studies_core.short_headline("shape_optimization", sim.summary(study))
+        check("strong enough but %s: amber, and said first" % word, done["state"] == "good" and score.tone(done) == "amber" and state == "meets"
+              and all(("poor" if word == "poor shape" else "not all") in t for t in (done["text"][:30], short)), (done["text"], state, short))
+        check("... the AI is told", '"outcome":"%s"' % word in answer.replace(": ", ":") and "Tell the person it is strong enough, but not" in answer, answer[:900])
+        made, _checked = shape_study_body.create(study)
+        check("... and the new body's name says it", made.Label.endswith("(%s)" % word), made.Label)
+        doc.undo()
 
     # an edit gives the faces other names: found again by their shape; gone: a sentence
     shape_study.set_criteria(study, {"safety": 1.5, "percent": 60.0})
@@ -844,7 +859,7 @@ def the_stepped():
     import FreeCAD as App
     import Part
 
-    from fission180 import material, shape_setup, shape_study, shape_study_check, simulation as sim
+    from fission180 import material, shape_setup, shape_study, shape_study_check, shape_study_core as score, simulation as sim
 
     doc = new_doc("ShapeStepped")
     body = make_body(doc, Part.makeBox(400, 60, 100), "Shelf")
@@ -860,20 +875,29 @@ def the_stepped():
     near("the bar in two steps weighs about as much", hand.Volume, 0.2 * 400 * 60 * 100, 0.08)
     drawn = shape_study_check.check_part(hand, shape_setup.setup_of(study), timeout=200)
     print("   by hand", drawn["movement"], drawn["mass"], flush=True)
-    done = solve(study)
-    if done:
+    # Known (2026-12-24): with cubes of 10 mm the shape is a truss that sags 1.4 times as much as this bar, and 3 times as much as two
+    # straight ribs of 20 x 20 mm from the wall to the end's middle. So it must be called poor; finer cubes, as it advises, do it.
+    for cube in (10.0, 20.0 / 3.0):
+        shape_study.set_criteria(study, {"percent": 20.0, "cube": cube, "keep_loaded": False})
+        done = solve(study)
+        if not done:
+            continue
         moved = done["new"]["movement"]
-        check("own weight, 20 %: sags no more than 1.2 times the bar drawn by hand", moved < 1.2 * drawn["movement"], (moved, drawn["movement"]))
-        check("own weight, 20 %: the check and the estimate", 1 / 1.5 < moved / done["estimate"]["movement"] < 1.5, (moved, done["estimate"]))
+        good, said = moved < 1.2 * drawn["movement"], done["text"].startswith("This shape is poor")
+        check("own weight, 20 %%, cubes of %.3g mm: as good as the bar drawn by hand, or called poor" % cube, good or (said and score.tone(done) == "amber"),
+              (moved, drawn["movement"], done["text"], done["met"]))
+        check("own weight, 20 %%, cubes of %.3g mm: the check and the estimate" % cube, 1 / 1.5 < moved / done["estimate"]["movement"] < 1.5, (moved, done["estimate"]))
+    check("own weight, 20 %: with the finer cubes it is as good", bool(done) and good, moved)
     App.closeDocument(doc.Name)
 
 
 class StandIns:
     """A shape worked out in no time: a slot through the bar's middle, `width` mm high (a list: one for each try)."""
 
-    def __init__(self, widths=(6.0,), length=60.0, movement=0.0):
+    def __init__(self, widths=(6.0,), length=60.0, movement=0.0, notes=(), met=True):
         from fission180 import shape_study, shape_study_make
 
+        self.notes, self.met = list(notes), met
         self.movement = movement  # what it estimates, mm (0: nothing, so the check has nothing to disagree with)
         self.widths, self.length, self.asked = list(widths), length, []
         self.places = [(shape_study, "optimize", self.optimize), (shape_study_make, "made", self.made)]
@@ -903,7 +927,8 @@ class StandIns:
         for i in range(5):
             if progress(i / 5.0, "Round %d" % i, density) is False:
                 raise voxel_core.Stopped("stopped")
-        return voxel_core.Result(density, part=float(density.sum() / solid.sum()), stress=density * 10.0, movement=self.movement)
+        return voxel_core.Result(density, part=float(density.sum() / solid.sum()), stress=density * 10.0, movement=self.movement,
+                                 notes=self.notes, met=self.met)
 
     def made(self, folder, grid, density, shape, keep=(), volume=None, known=None, tell=None, **_more):
         import FreeCAD as App

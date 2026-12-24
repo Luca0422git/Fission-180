@@ -492,7 +492,14 @@ MOVEMENT_APART, SAFETY_APART = 1.5, 2.0  # times
 HOLLOW = (
     "There is %s inside the part: a mill cannot reach it, and a resin or powder printer leaves its material in it. A smaller weight "
     "or a finer Detail often opens it.")
-NOT_MET = " But the shape is not all it should be: read the notes."
+NOT_MET = "The shape is not all it was to be, the notes say why. %s"
+POOR_SHAPE = "This shape is poor: the same weight could do much more, the notes say how. %s"
+
+
+def not_met(text, notes):
+    """The verdict's text for a body that is strong enough but not what was asked of the engine (Result.met is False): that comes
+    first. notes: the engine's."""
+    return (POOR_SHAPE if any(n.startswith(POOR_SHAPE[:18]) for n in notes) else NOT_MET) % text
 
 
 def verdict(found, wanted, movement=0.0):
@@ -523,17 +530,26 @@ FINER = 0.6  # bracket: 2.00 of 2 wanted, and 1.80 on the finer mesh)
 ONCE = "Not checked well enough: safety factor %s, wanted %s, is too close to rely on one mesh, and the second check with a finer mesh gave no answer%s"
 
 
-PASSED, TOO_WEAK, MOVES, NOT_KNOWN = "good", "too weak", "moves too far", "not known"
+PASSED, TOO_WEAK, MOVES, NOT_KNOWN, POOR, NOT_ASKED = "good", "too weak", "moves too far", "not known", "poor shape", "not as asked"
 
 
 def outcome(shape):
-    """The verdict in a word: one of the four above. shape: what is kept of a solve ("state", "new", "wanted")."""
+    """The verdict in a word: one of the six above. shape: what is kept of a solve ("state", "text", "new", "wanted", "met")."""
     if shape["state"] == GOOD:
-        return PASSED
+        if shape.get("met", True):
+            return PASSED
+        return POOR if shape.get("text", "").startswith(POOR_SHAPE[:18]) else NOT_ASKED  # (strong enough, but not what was to be found)
     if shape["state"] == UNKNOWN:
         return NOT_KNOWN
     safety, wanted = shape["new"].get("safety"), shape.get("wanted")
     return MOVES if safety is not None and wanted and safety >= wanted * (1.0 - 1e-6) else TOO_WEAK
+
+
+def tone(shape):
+    """"green", "amber" or "red": the colour of the verdict."""
+    if shape["state"] != GOOD:
+        return "red"
+    return "green" if outcome(shape) == PASSED else "amber"
 
 
 ORIGINAL_UNCHECKED = "The part as it is could not be checked, so there is nothing to compare the new one with: %s"
@@ -854,6 +870,10 @@ def default_result():
 _STATES = {GOOD: "above", WEAK: "below", UNKNOWN: "doubt"}
 
 
+def _state(shape):
+    return "meets" if tone(shape) == "amber" else _STATES[shape["state"]]  # (amber where this workspace shows it)
+
+
 def headline(done):
     """(state, headline, [sentences]) of a solved study (as simulation_studies_core.headline)."""
     shape = done.get("shape") or {}
@@ -862,7 +882,7 @@ def headline(done):
     new, old = (weight_text(shape[k]["mass"], shape.get("imperial", False)) for k in ("new", "original"))
     part = "The new body has %s %% of the weight (%s of %s)." % (fmt(shape["part"] * 100.0, 3), new, old)
     rest = [part] + ([shape["advice"]["text"]] if shape.get("advice") else [])
-    return _STATES[shape["state"]], shape["text"], rest
+    return _state(shape), shape["text"], rest
 
 
 def short_headline(done):
@@ -872,9 +892,9 @@ def short_headline(done):
     safety = shape["new"].get("safety")
     words = "%s %% of the weight" % fmt(shape["part"] * 100.0, 3)
     if safety is None:
-        return _STATES[shape["state"]], words + ", not checked"
-    said = {PASSED: "", TOO_WEAK: ": too weak", MOVES: ", but it moves too far", NOT_KNOWN: ": do not rely on it yet"}[outcome(shape)]
-    return _STATES[shape["state"]], "%s, safety factor %s%s" % (words, fmt(safety, 3), said)
+        return _state(shape), words + ", not checked"
+    said = {PASSED: "", POOR: ", but a poor shape", NOT_ASKED: ", but not all that was asked", TOO_WEAK: ": too weak", MOVES: ", but it moves too far", NOT_KNOWN: ": do not rely on it yet"}[outcome(shape)]
+    return _state(shape), "%s, safety factor %s%s" % (words, fmt(safety, 3), said)
 
 
 # -- a weight as people read it --------------------------------------------------------------------------

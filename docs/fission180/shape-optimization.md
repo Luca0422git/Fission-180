@@ -33,6 +33,8 @@ The shape is built from small cubes, so an area thinner than a cube keeps one wh
 ## Green or red
 
 - **Green**: the check says the new part reaches the safety factor you wanted (2 at first).
+- **Amber, "This shape is poor"**: strong enough, but the same weight could do much more. The notes say how to do better, mostly
+  more material or a finer Detail. Amber also stands for a result that is out of date.
 - **"Right at the edge of what Fixed 1 holds ..."** in the notes: the study holds a bolt hole perfectly stiff, a real bolt gives a
   little. The calculated stress just at that edge can then be no real number: it grows with every finer mesh. Fission 180 tries that
   out, and leaves the edge out only where it grows. Check the bolt and what it presses on separately.
@@ -51,7 +53,7 @@ The shape is built from small cubes, so an area thinner than a cube keeps one wh
 - **The new body has not been checked**: the check could not be done, and the card says why. There is no strength number then, so
   do not use the part. Try another Detail or a slightly different weight.
 
-A body you create from a result that is not green is called "(too weak)", "(moves too far)" or "(not checked)" in the browser, so
+A body you create from a result that is not green is called "(too weak)", "(moves too far)", "(poor shape)", "(not as asked)" or "(not checked)" in the browser, so
 nobody mistakes it for a finished part later.
 
 The colours on the shape show how hard each place works. They are an estimate; the numbers in the table are from the check.

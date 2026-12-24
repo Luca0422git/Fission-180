@@ -109,6 +109,9 @@ def _mass(study):
 TELL = {
     "too weak": " Tell the person it is not strong enough yet.",
     "moves too far": " Tell the person it is strong enough but moves too far.",
+    "poor shape": " Tell the person it is strong enough, but not a good shape: the same weight could do more. Say what the notes advise, "
+                  "and do not call it finished.",
+    "not as asked": " Tell the person it is strong enough, but not all that was asked: say what the notes say.",
     "not known": " Tell the person nobody can say yet whether it is strong enough: it is not known, neither good nor too weak.",
 }
 
