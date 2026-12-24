@@ -1155,7 +1155,7 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   - *Walk the whole way yourself, once, as a person would* (`elec_long_walk`). Thousands of green tests of the single steps had not seen
     four faults that lay between them.
   - *A helper who did not write the code finds other things*: two reviews ("nobody loses work", "is the made board right?") found about
-    40 faults, crashes among them, in code whose own tests were green. Give each one question, not a list of files.
+    35 faults, crashes among them, in code whose own tests were green. Give each one question, not a list of files.
   - `kicad-cli sch upgrade` damages designs: never use what it wrote as the truth. `drc --refill-zones` can hang.
   - Judge an autorouter without a tight limit in seconds: on a busy machine it gives up earlier and looks worse than it is.
   - A picture taken in a test says more with a check for widgets lying over one another (`gui/overlaps.py`): text over text after a change of the look.

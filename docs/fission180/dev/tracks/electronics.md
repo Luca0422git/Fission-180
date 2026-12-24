@@ -33,7 +33,7 @@ All of it can be undone and survives save and reopen.
   holes (12,425), positions (3,970) and parts list lines (1,243) are all the same. Of the rule checks' findings 2,612 and 4,486 are the
   same, 29 and 133 differ; each kind has its written cause, and none known is a fault of ours. KiCad ran as a separate program; nothing of it is in Fission 180.
 - **The simulator** beside ngspice on 14 circuits; the parts' pins and limits beside 48 data sheets ([electronics-parts](electronics-parts.md)).
-- **Two reviews by helpers who had not written the code**: "nobody loses work" and "is the made board right?". They found about 40
+- **Two reviews by helpers who had not written the code**: "nobody loses work" and "is the made board right?". They found about 35
   faults, some of them crashes; all but the ones below are repaired and have a test.
 - **One walk from an empty design to the reopened file**, by mouse and keys in the real window (`elec_long_walk`).
 
@@ -47,7 +47,8 @@ All of it can be undone and survives save and reopen.
   some loose trace ends (the check lists them).
 - **Pairs such as USB** keep their width and gap; their length is shown, not evened out by itself.
 - **Files with traces on them:** renders and USDZ only. STEP, STL, 3MF, OBJ and FBX show the board and the parts without copper.
-- **Grey, with the reason in the tooltip:** ODB++, the CAM Processor and what else the list in [`parity/electronics.md`](../../parity/electronics.md) names.
+- **Grey, with the reason and what to use instead in the tooltip:** Export ODB++, Meander, QuickRoute Guided and Smooth, Design Preferences,
+  Reference a Schematic / a PCB, Insert Electronic Design, Run ULP, and in the library Finish and Add Part.
 - **Large boards** (hundreds of parts): the full rule check can take minutes. It shows how far it is and can be stopped.
 
 **Told apart from KiCad on purpose**
