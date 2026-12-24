@@ -97,6 +97,8 @@ class Made:
         self.points = np.array([tuple(q) for q in p], float)
         if STATE["full"] and STATE["volume"] and len(STATE["asked"]) == 1:  # (the first shape gets no heavier than so much)
             self.facts = {"asked": STATE["volume"], "volume": min(STATE["volume"], STATE["full"]), "shift": 0.0}
+        if STATE["thin"]:
+            self.facts = STATE["facts"]
         if STATE["said"]:
             self.facts = {"notes": [STATE["said"]]}
         self.triangles = np.array(t)
@@ -154,7 +156,7 @@ class Check:
 
 
 STATE = {"asked": [], "problems": [], "slow": 0.0, "options": [], "refuse": False, "unsound": 0, "bodies": [], "finer": 1.0, "blind": False, "met": True, "breaks": 0}
-STATE.update(said="", shut=None, unlaid=False, full=None, formed=None)
+STATE.update(flat=False, thin=None, said="", shut=None, unlaid=False, full=None, formed=None)
 STATE["high"] = None  # MPa: the search's own estimate
 STATE.update(safety=2.0, first=None, more=1.0, follow=False)  # follow: a heavier body is a stronger one
 
@@ -193,7 +195,10 @@ def stand_in():
 
     def solid(grid, density, shape, keep, volume, known, progress, *_rule):
         STATE["first"], STATE["volume"] = STATE["first"] or volume, volume
-        STATE["more"] = volume / STATE["first"] if STATE["follow"] else 1.0
+        STATE["more"] = volume / STATE["first"] if STATE["follow"] and not STATE["flat"] else 1.0
+        if STATE["thin"]:  # (no body of this study comes out lighter than this part of the first one)
+            STATE["facts"] = {"asked": volume, "volume": max(volume, STATE["thin"] * STATE["first"]), "shift": 0.0}
+            STATE["volume"] = STATE["facts"]["volume"]
         STATE["bodies"].append(volume)
         if STATE["unsound"] or STATE["shut"] and STATE["shut"](volume):
             from fission180.voxel_core import VoxelError
@@ -634,6 +639,16 @@ def corrected():
     run, row = go(1.05, searches=1)
     check(row["state"] == core.MEETS and row["tries"] >= 2, "too weak on the finer mesh: another try", (row["tries"], row["safety"]))
     check(any("ribs were made evenly thicker" in n and "%" in n for n in row["notes"]), "how much was added is said", row["notes"])
+    STATE.update(flat=True, finer=1.0)
+    Check.seen.clear()
+    run, row = go(1.6, searches=1)
+    steps = [c.result["mass"] for c in Check.seen if c.result and c.level == 0][:-1]
+    check(len(steps) > 3 and steps[-1] < 0.8 * steps[0] and row["mass"] == min(steps), "a strength that does not answer to the weight: down in weight all the same", (steps, row["mass"]))
+    STATE["thin"] = 0.93
+    Check.seen.clear()
+    run, row = go(1.6, searches=1)
+    STATE.update(flat=False, thin=None)
+    check(row["state"] == core.MEETS and any("this shape cannot be made with" in n for n in row["notes"]), "a weight that cannot be made is said", (row["mass"], row["notes"]))
     Check.seen.clear()
     STATE["finer"] = [0.9, 0.895]
     run, row = go(1.2, searches=1)

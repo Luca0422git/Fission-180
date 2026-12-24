@@ -1520,7 +1520,7 @@ class Run:
     def _next(self, task):
         """core.next_try's row for the tries so far, or None."""
         weight = (task.wish["material"]["density"] or 0.0) * 1e-9
-        again = core.next_try(task.wish["goal"], task.tries, self.kept_volume * weight, WHOLE * self.whole_volume * weight, task.refused)
+        again = core.next_try(task.wish["goal"], task.tries, self.kept_volume * weight, WHOLE * self.whole_volume * weight, task.refused, not self.chosen["thinnest"])
         if again is not None:
             log("%s: outcome %d, next: %s g, %s" % (
                 self.label, task.number, core.fmt(1e3 * again["mass"], 4), "the same shape" if again["shape"] else "another shape"))
@@ -1529,7 +1529,11 @@ class Run:
     def _no_lighter(self, task, best):
         """[] or [why the lightest part got no lighter]."""
         weight = (task.wish["material"]["density"] or 0.0) * 1e-9
-        words = core.no_lighter(task.wish["goal"], task.tries, best, task.refused, self.kept_volume * weight)
+        words = core.no_lighter(task.wish["goal"], task.tries, best, task.refused, self.kept_volume * weight, None, not self.chosen["thinnest"])
+        mine = [t for t in task.tries if t["shape"] == best.get("shape")]
+        body = self._decides(best["result"]) if words and core.flat(mine) else ""
+        if body:
+            words += " Its strength hardly changes with its weight: %s, a body you keep, decides it. Thicker there helps." % body
         return [words] if words else []
 
     def _no_stronger(self, task):
@@ -1701,6 +1705,11 @@ class Run:
 
     def _weakest(self, found):
         """Where the stress is highest, when that is at a body the search may not change."""
+        label = self._decides(found)
+        return "The highest stress is at %s, a body you keep: made thicker or bigger it carries more." % label if label else ""
+
+    def _decides(self, found):
+        """The kept body at which the stress is highest, "" when it is not at one."""
         import Part
 
         at = found.get("at")
@@ -1709,7 +1718,7 @@ class Run:
         place = Part.Vertex(App.Vector(*at))
         for label, shape in zip(self.space.kept_names, self.space.keep):
             if shape.isInside(place.Point, 1e-3, True) or shape.distToShape(place)[0] < 0.02 * self.step:
-                return "The highest stress is at %s, a body you keep: made thicker or bigger it carries more." % label
+                return label
         return ""
 
     def _write(self):

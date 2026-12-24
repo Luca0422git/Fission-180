@@ -282,6 +282,7 @@ def near_aim(goal, row, over=None):
 OVER = 1.04 * shape_study_core.NEAR  # times the safety factor asked
 CLOSE = 1.1  # the same for the lightest part once a real study has spoken: the finer mesh then decides about a narrow pass. (Every try
 # aimed at OVER: a milled part ended at 2.54 where 2 was asked, and three tries were never used, 2026-12-24)
+FLAT_STEP = 0.05  # of the weight, times the tries that hold: the step down where the strength does not answer to the weight
 UNSURE = 1.1  # a body whose pass no finer mesh confirmed, or that gets worse with every one, counts as so many times too weak
 ENOUGH = 1.15  # times what was asked: a lightest part that is stronger than this says why it got no lighter
 UNDER = 1.07  # the movement allowed is so many times what is aimed at
@@ -290,6 +291,15 @@ THICKER_BY = 1.08  # the next body's mass after one that did not come out sound
 OTHERS, NEARBY = (1.15, 0.87, 1.3, 0.75), (1.04, 0.96)  # times the weight of a shape that gave no sound body: other shapes to search
 LOWER = 0.85  # of its weight: what another search is asked for then
 STEEP = 3.0  # to begin with: 1 % more weight makes a shape about so many % stronger
+
+
+def flat(rows):
+    """Whether the strength of these tries of one shape hardly answers to their weight, and all hold: another place than the ribs decides."""
+    if len(rows) < 2 or not all(r["good"] for r in rows) or not all(r["mass"] and r.get("found") for r in rows):
+        return False
+    one, two = rows[-2:]
+    way = float(np.log(two["mass"] / one["mass"]))
+    return abs(way) > 0.004 and float(np.log(two["found"] / one["found"])) / way < 1.0
 
 
 def _mass_at(rows, goal, over=None):
@@ -305,8 +315,10 @@ def _mass_at(rows, goal, over=None):
         m, n = known[-2]
         found = float(np.log(n / near) / np.log(mass / m))
         steep = min(found, 8.0) if found >= 1.0 else STEEP  # (heavier and hardly stronger: one stress peak, and no trend)
-        if found < 1.0 and near < 1.0 and not weak:  # (lighter and lighter and it holds all the same: longer steps)
-            steep = max(STEEP / len(fine), 1.0)
+        if flat(rows):  # (lighter and lighter and it holds all the same: longer steps, and never none)
+            steps = sum(bool(r["good"]) for r in rows)
+            down = near ** (1.0 / max(STEEP / steps, 1.0)) if near < 1.0 else 1.0
+            return mass * float(max(min(down, 1.0 - FLAT_STEP * steps), 0.6))
     return mass * float(min(max(near ** (1.0 / steep), 0.6), 1.7))
 
 
@@ -360,10 +372,11 @@ def after_refusal(goal, tries, refused, least=0.0, most=float("inf")):
     return None
 
 
-def next_try(goal, tries, least=0.0, most=float("inf"), refused=()):
+def next_try(goal, tries, least=0.0, most=float("inf"), refused=(), thinner=True):
     """{"mass": kg, "shape": number or None} of the next try, or None when no other one is worth it.
     tries: [{"shape": which search it came from, "found" (the real study's safety factor), "moved", "mass", "wanted" (the mass
     asked for), "good"}], the newest last. least, most: kg, what the kept bodies and the whole space weigh. refused: after_refusal's.
+    thinner: False where a thinnest wall was asked for: the search keeps it, ribs made thinner after it would not.
 
     The optimizer knows the highest stress from its cubes only, and that can be off by two; the real study leads. Every
     search ends in another shape, so its strength jumps. One shape with its ribs evenly thicker or thinner (shape: its number)
@@ -391,6 +404,18 @@ def next_try(goal, tries, least=0.0, most=float("inf"), refused=()):
     def stuck(mass, mine):  # (thicker, or thinner, this shape came out as the same body again)
         return any((mass > t["mass"]) == (other > t["mass"]) for t in mine for other in t.get("stuck") or ())
 
+    def between(mass, mine):
+        """`mass`, or where this shape cannot be made so light the middle between that and its lightest one that holds, or None."""
+        holds = min((t["mass"] for t in mine if t["good"]), default=None)
+        if not thinner and mass < min(t.get("searched") or t["mass"] for t in mine):
+            return None
+        if not stuck(mass, mine):
+            return mass
+        low = max((other for t in mine for other in t.get("stuck") or () if holds and other < holds), default=None)
+        if low is None or mass >= holds:
+            return None
+        return mass if mass > 1.01 * low else (low * holds) ** 0.5
+
     lines.sort(key=lambda line: line[0])
     best = min((t for t in tries if t["good"] and t.get("met", True)), key=lambda t: t["mass"], default=None)
     lighter = None
@@ -404,7 +429,8 @@ def next_try(goal, tries, least=0.0, most=float("inf"), refused=()):
         return {"mass": float(lighter), "shape": None}
     for _wish, shape, mass, there, mine in lines:
         # (with one that holds, only what would be worth it: some lighter)
-        if there and not tried(mass, mine) and not stuck(mass, mine) and (best is None or mass < WORTH * best["mass"]):
+        mass = between(mass, mine)
+        if there and mass and not tried(mass, mine) and (best is None or mass < WORTH * best["mass"]):
             return {"mass": float(mass), "shape": shape}
     mass, shape, edge, _there, mine = lines[0]
     if best is not None:  # (a shape with less in it may hold as well: its strength is another one's)
@@ -424,7 +450,11 @@ def next_try(goal, tries, least=0.0, most=float("inf"), refused=()):
     return None
 
 
-def no_lighter(goal, tries, best, refused=(), least=0.0, say=None):
+def _listed(words):
+    return words[0] if len(words) == 1 else "%s and %s" % (", ".join(words[:-1]), words[-1])
+
+
+def no_lighter(goal, tries, best, refused=(), least=0.0, say=None, thinner=True):
     """Why the lightest part found is a good deal stronger than asked, a sentence, or "" (it is not, or that is not what was asked).
     best: the one of `tries` that is the outcome. say(kg): a weight in words."""
     if goal["goal"] != LIGHT or not best.get("good") or not best.get("found") or not best.get("mass"):
@@ -432,20 +462,26 @@ def no_lighter(goal, tries, best, refused=(), least=0.0, say=None):
     if near_aim(goal, best, ENOUGH) >= 1.0 or goal.get("movement") and best.get("moved") and best["moved"] * ENOUGH >= goal["movement"]:
         return ""
     say = say or (lambda kg: "%s g" % fmt(1e3 * kg, 3))
-    weak = [t for t in tries if not t["good"] and t["mass"] and t["mass"] < best["mass"]]
-    if weak:
-        next_ = max(weak, key=lambda t: t["mass"])
-        why = "the next lighter one, %s, %s" % (say(next_["mass"]), "is too close to the limit to rely on" if next_.get("unsure") else "did not hold")
-    elif any(t["mass"] < best["mass"] for t in refused):
-        why = "the lighter ones did not come out sound"
-    elif len(tries) + len(refused) >= TRIES:
-        why = "all %d weights one part may try were used" % TRIES
-    elif any(other < best["mass"] for other in best.get("stuck") or ()):
-        why = "its ribs get no thinner at this Detail"
-    elif best["mass"] < 1.1 * least:
-        why = "almost all of it is what you keep"
-    else:
-        why = "no lighter one was found"
+    why, lighter = [], [t for t in tries if not t["good"] and t["mass"] and t["mass"] < best["mass"]]
+    mine = [t for t in tries if t.get("shape") == best.get("shape")] or [best]
+    for own in (True, False):  # (this shape's own reasons first)
+        next_ = max((t for t in lighter if (t.get("shape") == best.get("shape")) == own), key=lambda t: t["mass"], default=None)
+        if next_ is not None:
+            why.append("%s with %s %s" % ("this shape" if own else "another shape", say(next_["mass"]),
+                                          "is too close to the limit to rely on" if next_.get("unsure") else "did not hold"))
+        elif own:
+            low = max((m for t in mine for m in t.get("stuck") or () if m < best["mass"]), default=None)
+            if low:
+                why.append("this shape cannot be made with %s at this Detail" % say(low))
+    if not thinner:
+        why.append("thinner ribs would go under the thinnest wall you asked for")
+    if any(t["mass"] < best["mass"] for t in refused):
+        why.append("lighter ones did not come out sound")
+    if len(tries) + len(refused) >= TRIES:
+        why.append("all %d weights one part may try were used" % TRIES)
+    if not why:
+        why.append("almost all of it is what you keep" if best["mass"] < 1.1 * least else "no lighter one was found")
+    why = _listed(why)
     return "It is stronger than asked, a safety factor of %s for %s: %s." % (fmt(best["found"], 3), fmt(goal["safety"], 3), why)
 
 

@@ -322,6 +322,37 @@ class Tries(unittest.TestCase):
         self.assertTrue(4 <= len(rows) <= core.TRIES and 2.0 <= best["found"] < core.ENOUGH * 2, rows)
         self.assertEqual(core.no_lighter(self.goal, rows, best), "")
 
+    def test_a_strength_that_does_not_answer_and_a_weight_that_cannot_be_made(self):
+        """A sheet part (2026-12-24): 2.35 at 49.69, 48.84 and 46.84 g of its second shape, 43.82 g could not be made; it ended there."""
+        rows = self.tries((1, 40.14, 1.53), (1, 45.33, 1.72), (2, 49.69, 2.35))
+        first = core.next_try(self.goal, rows, 18.9)
+        rows += self.tries((2, 48.84, 2.35))
+        new = core.next_try(self.goal, rows, 18.9)
+        self.assertEqual((first["shape"], new["shape"]), (2, 2))
+        self.assertAlmostEqual(new["mass"], 48.84 * 0.9)  # (not 2 % less, as the safety factor alone would say)
+        rows[-1]["stuck"] = [new["mass"]]
+        middle = core.next_try(self.goal, rows, 18.9)
+        self.assertEqual(middle["shape"], 2)
+        self.assertAlmostEqual(middle["mass"], (new["mass"] * 48.84) ** 0.5)
+        rows[-1]["stuck"].append(middle["mass"])
+        rows[-1]["stuck"].append((middle["mass"] * 48.84) ** 0.5)
+        end = core.next_try(self.goal, rows, 18.9)
+        self.assertTrue(end is None or end["shape"] is None, end)
+        said = core.no_lighter(self.goal, rows, rows[-1], say=lambda kg: "%.1f g" % kg)
+        self.assertIn("this shape cannot be made with 47.6 g at this Detail and another shape with 45.3 g did not hold", said)
+        self.assertTrue(core.flat(rows[2:]) and not core.flat(rows[:2]) and not core.flat(self.tries((1, 50.0, 2.6), (1, 45.0, 2.2))))
+        rows = self.tries((2, 49.69, 2.12), (2, 46.0, 2.12), (3, 40.0, 1.0))  # (below where it should come, and it holds all the same)
+        self.assertLess(core.next_try(self.goal, rows, 18.9)["mass"], 0.95 * 46.0)
+
+    def test_the_thinnest_wall_asked_for_is_kept(self):
+        rows = self.tries((1, 52.0, 2.5), (2, 44.2, 1.0), (3, 45.0, 1.0))
+        self.assertEqual(core.next_try(self.goal, rows, 18.9)["shape"], 1)
+        new = core.next_try(self.goal, rows, 18.9, thinner=False)
+        self.assertFalse(new and new["shape"] == 1 and new["mass"] < 52.0, new)
+        self.assertIn("thinnest wall you asked for", core.no_lighter(self.goal, rows, rows[0], thinner=False))
+        rows = [dict(self.tries((1, 60.0, 2.9))[0], searched=52.0), dict(self.tries((2, 44.2, 1.0))[0]), dict(self.tries((3, 45.0, 1.0))[0])]
+        self.assertEqual(core.next_try(self.goal, rows, 18.9, thinner=False)["shape"], 1)  # (made thicker before: back to what was searched)
+
     def test_an_unsure_pass_gets_heavier(self):
         """Above the limit, but worse with every finer mesh: no pass, so the next one is not lighter."""
         rows = self.tries((1, 40.0, 2.3))
@@ -370,10 +401,10 @@ class Tries(unittest.TestCase):
         self.assertIn("no lighter one was found", core.no_lighter(self.goal, rows, best, least=0.02))
         self.assertIn("2.6 for 2", core.no_lighter(self.goal, rows, best, least=0.02))
         self.assertIn("almost all of it is what you keep", core.no_lighter(self.goal, rows, best, least=0.058))
-        self.assertIn("get no thinner at this Detail", core.no_lighter(self.goal, rows, dict(best, stuck=[0.055]), least=0.02))
+        self.assertIn("this shape cannot be made with 55 g at this Detail", core.no_lighter(self.goal, rows[:1] + [dict(best, stuck=[0.05, 0.055])], best, least=0.02))
         self.assertIn("did not come out sound", core.no_lighter(self.goal, rows, best, [{"mass": 0.05}], 0.02))
         self.assertIn("all 6 weights", core.no_lighter(self.goal, rows * 3, best, least=0.02))
-        self.assertIn("55 g, did not hold", core.no_lighter(self.goal, rows + self.tries((2, 0.05, 1.0), (2, 0.055, 1.7)), best, least=0.02))
+        self.assertIn("another shape with 55 g did not hold", core.no_lighter(self.goal, rows + self.tries((2, 0.05, 1.0), (2, 0.055, 1.7)), best, least=0.02))
         self.assertEqual(core.no_lighter(self.goal, rows, dict(best, found=2.25)), "")
         self.assertEqual(core.no_lighter(dict(self.goal, movement=0.11), rows, best), "")  # (the movement is what stops it)
         self.assertEqual(core.no_lighter({"goal": "stiff", "safety": 2.0}, rows, best), "")
