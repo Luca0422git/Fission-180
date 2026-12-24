@@ -82,6 +82,7 @@ SHAKE_LEGEND = tuple(
     for key, name, parts in LEGEND
     if key == want
 )
+MOLD_LEGEND = tuple((key, title, ((key, title),)) for key, title, _unit in sim.MOLD_RESULTS)
 # A study solved step by step keeps every moment: of the strain only its size, and what stays of it
 _STEP_STRAIN = ("strain", "Strain", (("strain", "Equivalent"), ("plastic_strain", "Equivalent Plastic")))
 STEP_LEGEND = tuple(_STEP_STRAIN if group[0] == "strain" else group for group in LEGEND)
@@ -90,7 +91,7 @@ EVENT_ONLY = (
     ("velocity", "Velocity", (("velocity", "Total"),)),
     ("acceleration", "Acceleration", (("acceleration", "Total"),)),
 )
-ALL_LEGENDS = LEGEND + MODE_LEGEND + HEAT_LEGEND + (_STEP_STRAIN,) + EVENT_ONLY
+ALL_LEGENDS = LEGEND + MODE_LEGEND + HEAT_LEGEND + MOLD_LEGEND + (_STEP_STRAIN,) + EVENT_ONLY
 
 
 def legend_of(kind):
@@ -101,6 +102,8 @@ def legend_of(kind):
         return MODE_LEGEND
     if kind == "thermal":
         return HEAT_LEGEND
+    if kind == rules.MOLDING:
+        return MOLD_LEGEND
     if kind == "thermal_stress":
         return LEGEND + HEAT_LEGEND
     if kind == nl.EVENT:
@@ -209,6 +212,12 @@ UNIT_CHOICES = {
     "temperature": ("°C", "K", "°F"),
     "heat_flux": ("kW/m²", "W/m²", "W/mm²", "BTU/(h ft²)"),
     "gradient": ("°C/mm", "K/m", "°F/in"),
+    "fill_time": ("s",),
+    "eject_time": ("s",),
+    "fill_confidence": ("%",),
+    "solidified": ("%",),
+    "weld_lines": ("°",),
+    "air_traps": ("",),
     "velocity": ("mm/s", "m/s", "in/s", "ft/s"),
     "acceleration": ("mm/s²", "m/s²", "g", "ft/s²"),
 }
@@ -234,6 +243,9 @@ _PER_BASE = {
     "°C/mm": 1.0,
     "K/m": 1000.0,
     "°F/in": 45.72,
+    "s": 1.0,
+    "%": 1.0,
+    "°": 1.0,
     "mm/s": 1.0,
     "m/s": 0.001,
     "in/s": 1.0 / 25.4,
@@ -252,6 +264,8 @@ def kind_of(result):
     group = group_of(result)
     if group == "contact":
         return "stress"  # (a pressure: the stress units)
+    if group in ("fill_pressure", "wall_thickness"):
+        return "stress" if group == "fill_pressure" else "displacement"
     return group if group in UNIT_CHOICES else "strain"
 
 
@@ -695,6 +709,12 @@ def body_table(kind, rows, stress="MPa", length="mm", heat="°C"):
             lambda r: fmt(r["safety_min"]),
             lambda r: fmt(convert(r["displacement_max"], length)),
         ]
+    if kind == rules.MOLDING:
+        head += ["Full after (s)", "Thickest wall (%s)" % length]
+        columns += [
+            lambda r: fmt(r.get("fill_time_max")),
+            lambda r: fmt(convert(r.get("wall_thickness_max"), length)),
+        ]
     if nl.stepped(kind):
         head.append("Permanent strain (%)")
         columns.append(lambda r: fmt(100.0 * (r.get("plastic_max") or 0.0), 3))
@@ -774,6 +794,8 @@ def no_deformation(kind, key=None):
     """Why a study type does not draw its results bent (by scale `key`), "" when it does."""
     if kind == "thermal":
         return "A Thermal study finds temperatures, not movements: make a Thermal Stress study."
+    if kind == rules.MOLDING:
+        return "An Injection Molding study finds how the melt fills the part, not how the part moves."
     if key == "actual" and rules.has_modes(kind):
         return "A mode is a shape without a size: it has no true size to draw."
     return ""
@@ -1524,7 +1546,7 @@ def solver_rows(summary, mesh=None):
     meshed = []
     if info.get("nodes") is not None:
         meshed.append(("Nodes", "{:,}".format(int(info["nodes"]))))
-        per_node = 1 if summary.get("type") == "thermal" else 3
+        per_node = 1 if summary.get("type") in ("thermal", rules.MOLDING) else 3
         meshed.append(("Degrees of freedom", "{:,}".format(per_node * int(info["nodes"]))))
     if info.get("elements") is not None:
         meshed.append(("Elements", "{:,}".format(int(info["elements"]))))
@@ -1900,6 +1922,9 @@ def _study_html(data):
             or body_table(rules.STATIC, [], *(data.get("body_units") or ()))[0]
         )
         parts.append(_table(columns, data["bodies"]))
+    if data.get("molding"):
+        parts.append("<h2>Fill Estimate</h2>")
+        parts.append(_table(data["molding"][0], data["molding"][1:]))
     if data.get("heat"):
         parts.append("<h3>Heat</h3>")
         parts.append(_table(data["heat"][0], data["heat"][1:]))

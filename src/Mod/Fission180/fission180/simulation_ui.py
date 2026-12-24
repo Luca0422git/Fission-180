@@ -857,6 +857,45 @@ class ThermalLoadsCommand(_SetupCommand):
             simulation_panels.open_item(study, "load", kind="applied_temperature")
 
 
+class InjectionLocationsCommand(_SetupCommand):
+    TEXT = "Injection Locations"
+    TIP = "Click where the molten plastic comes into the mold (Injection Molding studies)"
+    ICON = "sim_injection"
+
+    def run(self):
+        from . import simulation_molding_ui
+
+        study = require_study()
+        if study is not None:
+            simulation_molding_ui.open_locations(study)
+
+
+class ProcessSettingsCommand(_SetupCommand):
+    TEXT = "Process Settings"
+    TIP = "Injection time, temperatures and the machine's highest pressure (Injection Molding studies)"
+    ICON = "sim_process"
+
+    def run(self):
+        from . import simulation_molding_ui
+
+        study = require_study()
+        if study is not None:
+            simulation_molding_ui.open_process(study)
+
+
+class SetupSummaryCommand(_SetupCommand):
+    TEXT = "Setup Summary"
+    TIP = "What an Injection Molding study will be solved with, and what is missing"
+    ICON = "sim_precheck"
+
+    def run(self):
+        from . import simulation_molding_ui
+
+        study = require_study()
+        if study is not None:
+            simulation_molding_ui.open_summary(study)
+
+
 class SimplifyCommand(_SetupCommand):
     TEXT = "Simplify"
     TIP = "Leave small features, faces or bodies out of this study: the design keeps them"
@@ -1229,6 +1268,9 @@ COMMANDS = {
     "Fission180_SimConstraints": ConstraintsCommand,
     "Fission180_SimLoads": LoadsCommand,
     "Fission180_SimThermalLoads": ThermalLoadsCommand,
+    "Fission180_SimInjectionLocations": InjectionLocationsCommand,
+    "Fission180_SimProcessSettings": ProcessSettingsCommand,
+    "Fission180_SimSetupSummary": SetupSummaryCommand,
     "Fission180_SimGravity": GravityCommand,
     "Fission180_SimSimplify": SimplifyCommand,
     "Fission180_SimReplacePrimitives": ReplacePrimitivesCommand,

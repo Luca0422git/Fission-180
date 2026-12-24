@@ -254,7 +254,16 @@ class Catalogue(unittest.TestCase):
             for kind in ("static_stress", "modal", "thermal")
         )
         steps = tuple(k for k, _n, _u in simulation_core.STEP_RESULTS)
-        self.assertEqual(simulate_tools.PROBE_KEYS, static + modal + thermal + steps)
+        fills = tuple(k for k, _n, _u in simulation_core.MOLD_RESULTS)  # (offered once it is on)
+        if "injection_molding" not in simulate_tools.STUDY_KINDS:
+            fills = ()
+        self.assertEqual(simulate_tools.MOLD_KEYS, fills)
+        falls = "event" in simulate_tools.STUDY_KINDS
+        speeding = tuple(k for k, _n, _u in simulation_core.EVENT_RESULTS) if falls else ()
+        self.assertEqual(simulate_tools.EVENT_KEYS, speeding)
+        self.assertEqual(
+            simulate_tools.PROBE_KEYS, static + modal + thermal + steps + speeding + fills
+        )
         self.assertEqual(simulate_tools.TYPE_KEYS, modal + thermal)
         self.assertEqual(simulate_tools.STEP_KEYS, steps)
         solved = tuple(k for k, _title, ok in simulation_core.STUDY_TYPES if ok)
@@ -262,7 +271,11 @@ class Catalogue(unittest.TestCase):
         loads = simulate_tools.LOAD_KINDS + simulate_tools.THERMAL_LOADS
         # (the speeds a body starts with come with Event Simulation)
         speeds = {k for k, i in simulation_core.LOADS.items() if i.get("family") == "start"}
-        self.assertEqual(set(loads), set(simulation_core.LOADS) - speeds)
+        self.assertEqual(set(simulate_tools.START_LOADS), speeds if falls else set())
+        # (where plastic comes in, with Injection Molding)
+        gates = {k for k, i in simulation_core.LOADS.items() if i.get("family") == "molding"}
+        self.assertEqual(set(loads) | gates, set(simulation_core.LOADS) - speeds)
+        self.assertEqual(set(simulate_tools.MOLD_LOADS), gates if fills else set())
         moves = {k for k, i in simulation_core.CONSTRAINTS.items() if i.get("family") == "motion"}
         self.assertEqual(
             set(simulate_tools.CONSTRAINT_KINDS) | moves, set(simulation_core.CONSTRAINTS)

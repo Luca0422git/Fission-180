@@ -13,6 +13,7 @@ Units: mm, N, MPa, tonnes, seconds."""
 import math
 
 from . import simulation_core as core
+from . import simulation_molding_core as molding
 from . import simulation_motion_core as motion
 from . import simulation_nonlinear_core as nl
 
@@ -21,6 +22,7 @@ fmt = core.fmt
 STATIC = "static_stress"
 MODE_STUDIES = ("modal", "buckling")
 HEAT_STUDIES = ("thermal", "thermal_stress")
+MOLDING = molding.KIND
 
 KELVIN = 273.15  # what 0 °C is; the solver works in kelvin
 
@@ -37,6 +39,7 @@ NEW_SETTINGS += ("steps", "load_curve", "load_table")
 NEW_SETTINGS += ("step_intervals", "event_duration", "event_intervals", "friction")
 NEW_SETTINGS += ("rayleigh", "rayleigh_alpha", "rayleigh_beta")
 NEW_SETTINGS += ("shake", "shake_hz", "damping", "shake_by", "shake_g", "shake_direction")
+NEW_SETTINGS += ("molding",)
 
 
 def has_modes(kind):
@@ -91,6 +94,7 @@ _FORCES = (
 )
 
 
+_CONTACTS = ("AutoContacts", "ManualContacts", "ContactManager")  # (one part only)
 # SETUP commands that open one kind of item an event study can have or not: (category, its key)
 _MOTION = {
     "RigidBodies": (None, "Rigid Bodies"),
@@ -112,6 +116,10 @@ def refuses(kind, command):
     """Why a SETUP command ("Fission180_SimLoads") is greyed for a study type, "" when it is
     not."""
     name = str(command).replace("Fission180_Sim", "", 1)
+    if name in ("InjectionLocations", "ProcessSettings", "SetupSummary"):
+        return "" if kind == MOLDING else molding.LOCATIONS_FOR
+    if kind == MOLDING and name in _FORCES + ("ThermalLoads",) + _CONTACTS:
+        return molding.NO_LOADS
     if name in _MOTION:
         category, item = _MOTION[name]
         if category is None:
@@ -134,6 +142,10 @@ def refuses(kind, command):
 def refused_item(kind, category, family, item=""):
     """Why a constraint or load cannot be in a study of this type, "" when it can. family:
     its simulation_core table entry's; item: its key there."""
+    if family == molding.FAMILY:
+        return "" if kind == MOLDING else molding.LOCATIONS_FOR
+    if kind == MOLDING and category in ("constraint", "load"):
+        return molding.NO_LOADS
     if item and category in ("constraint", "load"):
         title = core.kind_info(category, item)["title"]
         refused = motion.refused_item(kind, item, title, family)
@@ -148,6 +160,8 @@ def refused_item(kind, category, family, item=""):
 
 def next_step(kind, held, pushed, heated):
     """What a person who makes a first study does next."""
+    if kind == MOLDING:  # (held: it has an injection location)
+        return molding.NEXT_READY if held else molding.NEXT_LOCATION
     if kind == "modal":
         if not held:
             return (
@@ -196,6 +210,8 @@ def no_rigid(kind):
         )
     if kind == "thermal":
         return "Nothing moves in a Thermal study."
+    if kind == MOLDING:
+        return molding.NO_LOADS
     if motion.moving(kind):
         return "In an event study a body moves until something holds it: hold or move each one yourself."
     return ""
@@ -219,6 +235,8 @@ def no_adaptive(kind, over_time=False):
             "Adaptive refinement is not for Structural Buckling studies. Make the Average Element Size "
             "smaller and compare the load factors."
         )
+    if kind == MOLDING:
+        return molding.NO_ADAPTIVE
     if nl.stepped(kind):
         return (
             "Adaptive refinement is not for a study that is solved step by step. Make the Average Element "
@@ -260,19 +278,23 @@ def adaptive_result(kind, chosen):
 
 def uses_loads(kind, opts):
     """Whether the forces of the study push in its solve (a point mass always counts)."""
+    if kind == MOLDING:
+        return False
     return kind != "modal" or bool(opts.get("preload") or opts.get("shake"))
 
 
 def needs_holding(kind, opts):
     """Whether a model that can still move cannot be solved (a free part vibrates too, but it
     cannot carry loads; in a thermal study nothing moves; in an event free parts fly)."""
-    if kind in ("thermal", motion.EVENT):
+    if kind in ("thermal", motion.EVENT, MOLDING):
         return False
     return kind != "modal" or bool(opts.get("preload") or opts.get("shake"))
 
 
 def material_problems(kind, name, props):
     """Sentences for what a study of this type cannot do with a material."""
+    if kind == MOLDING:  # (simulation_molding.checks: it needs the plastic, not its card)
+        return []
     out = [] if kind == "thermal" else core.material_problems(name, props)
     if kind == "modal" and not core._positive(props.get("density")):
         out.append("%s has no density, and a vibration needs one: %s" % (name, OTHER_MATERIAL))
@@ -304,6 +326,8 @@ def results_of(kind):
         return core.HEAT_RESULTS
     if kind == "thermal_stress":
         return core.RESULTS + core.HEAT_RESULTS
+    if kind == MOLDING:
+        return core.MOLD_RESULTS
     if kind == nl.EVENT:
         return core.RESULTS + core.STEP_RESULTS + core.EVENT_RESULTS
     if nl.stepped(kind):
@@ -326,6 +350,8 @@ def default_result(kind):
         return "displacement"
     if kind in MODE_STUDIES:
         return "mode"
+    if kind == MOLDING:
+        return "fill_time"
     if nl.stepped(kind):
         return "displacement"
     return "temperature" if kind == "thermal" else "safety"
@@ -448,6 +474,7 @@ LIMITS_OF = {
         "elastic, its values do not change with temperature and are the same in every direction "
         "(for a print tick 3D-printed in Study Materials). Results are a guide, not a guarantee."
     ),
+    MOLDING: molding.LIMITS,
 }
 LIMITS_OF.update(nl.LIMITS)
 USUAL_MARGIN = 3.0  # load factor: a usual margin against buckling
@@ -465,6 +492,8 @@ def headline(kind, done):
         factor = rows[0]["factor"] if rows else None
         if factor is not None:
             state = "below" if factor < 1.0 else "meets" if factor < USUAL_MARGIN else "above"
+    elif kind == MOLDING and done.get("molding"):
+        state = molding.short(done["molding"])[0]
     elif any(r.get("buckled") for r in done.get("modes") or []):
         state = "below"
     elif done.get("heat") and not done["heat"].get("ok", True):
@@ -476,6 +505,8 @@ def short_headline(kind, done):
     """(state, a few words) for the legend."""
     state, head, _rest = headline(kind, done)
     rows = done.get("modes") or []
+    if kind == MOLDING and done.get("molding"):
+        return molding.short(done["molding"])
     if kind == "buckling":
         if not rows:
             return state, "Does not buckle"

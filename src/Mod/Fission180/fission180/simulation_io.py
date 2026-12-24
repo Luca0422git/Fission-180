@@ -374,6 +374,41 @@ def element_faces(mesh, face_elements):
     return out
 
 
+def smooth_faces(mesh, start, skin, least=0.94):
+    """(on, round): the element faces of `skin` ([(volume, CalculiX face number)]) that go on from those
+    of `start` without an edge (the next one is turned by less than about 20 degrees, `least`: its
+    cosine), and the first row of those beyond an edge that turns away (a wall that stands up is not)."""
+    corners, normals, by_edge = {}, {}, {}
+    for row in set(skin) | set(start):
+        nodes = mesh.volumes[row[0]]
+        a, b, c = corners[row] = tuple(nodes[k] for k in CCX_TET_FACES[row[1] - 1])
+        p = [mesh.nodes[n] for n in (a, b, c)]
+        normal = _cross(_sub(p[1], p[0]), _sub(p[2], p[0]))
+        length = math.sqrt(_dot(normal, normal)) or 1.0
+        inside = mesh.nodes[next(n for n in nodes[:4] if n not in (a, b, c))]
+        if _dot(normal, _sub(inside, p[0])) > 0:
+            length = -length  # (out of the body)
+        normals[row] = tuple(q / length for q in normal)
+        for edge in ((a, b), (b, c), (c, a)):
+            by_edge.setdefault(frozenset(edge), []).append(row)
+    found, todo, beyond = set(start), list(start), set()
+    while todo:
+        row = todo.pop()
+        a, b, c = corners[row]
+        for edge in ((a, b), (b, c), (c, a)):
+            for other in by_edge[frozenset(edge)]:
+                if other in found:
+                    continue
+                if _dot(normals[row], normals[other]) >= least:
+                    found.add(other)
+                    todo.append(other)
+                    continue
+                top = next(n for n in corners[other] if n not in edge)
+                if _dot(normals[row], _sub(mesh.nodes[top], mesh.nodes[a])) < 0:
+                    beyond.add(other)
+    return sorted(found), sorted(beyond - found)
+
+
 class Soft(tuple):
     """A row of write_input's `materials` for the inside of a lattice, a softer solid: its youngs and
     poisson are only about right; elastic: its *ELASTIC cards; turned: None, or its own x and y
@@ -577,7 +612,9 @@ def split_contacts(mesh, pairs, face_solids):
     model's bodies share their faces, so the two sides' nodes are the same: each node there
     gets a twin for the second body, at the same place).
 
-    pairs: [{"label", "type", "friction", "a": [model solid indexes], "b": [...]}]
+    pairs: [{"label", "type", "friction", "a": [model solid indexes], "b": [...]}], and where bodies on
+    the two sides have contacts of their own "own": [(solid of a, solid of b)] of this contact, "stay":
+    those of the ones glued to each other
     face_solids: {model face index: [model solid indexes it bounds]}: a face of the second
     body alone keeps its group (loads and constraints on it) with the twins.
 
@@ -586,23 +623,37 @@ def split_contacts(mesh, pairs, face_solids):
     normal out of the first body}, and the pair's "label", "type", "friction"."""
     out = []
     next_id = max(mesh.nodes) + 1 if mesh.nodes else 1
+    before = {}  # model solid index -> its nodes before any cut
+    for index in {i for pair in pairs for side in "ab" for i in pair[side]}:
+        found = before[index] = set()
+        for e in _volumes_of(mesh, [index]):
+            found.update(mesh.volumes[e])
+    first = {}  # twin -> the node it was made of
+
+    def where(couples):
+        return set().union(*(before[i] & before[j] for i, j in couples))
+
     for pair in pairs:
         a_vol = _volumes_of(mesh, pair["a"])
         b_vol = _volumes_of(mesh, pair["b"])
         if not a_vol or not b_vol:
             continue
+        own = pair.get("own") or [(i, j) for i in pair["a"] for j in pair["b"]]
+        meet, stay = where(own), where(pair.get("stay") or ())
         a_nodes = set()
         for e in a_vol:
             a_nodes.update(mesh.volumes[e])
         shared = set()
         for e in b_vol:
             shared.update(n for n in mesh.volumes[e] if n in a_nodes)
+        shared = {n for n in shared if first.get(n, n) in meet and first.get(n, n) not in stay}
         if not shared:
             continue
         twin = {}
         for node in sorted(shared):
             twin[node] = next_id
             mesh.nodes[next_id] = mesh.nodes[node]
+            first[next_id] = first.get(node, node)
             next_id += 1
         for e in b_vol:
             mesh.volumes[e] = tuple(twin.get(n, n) for n in mesh.volumes[e])
@@ -623,8 +674,20 @@ def split_contacts(mesh, pairs, face_solids):
                 if element in mesh.faces:
                     mesh.faces[element] = tuple(twin.get(n, n) for n in mesh.faces[element])
             mesh.groups["Face"][face] = (group[0], sorted(twin.get(n, n) for n in group[1]))
-        a_faces = _tet_faces_on(mesh, a_vol, shared)
-        b_faces = _tet_faces_on(mesh, b_vol, set(twin.values()))
+        # (the faces that reach the edge of a contact that stays glued have nodes there with no twin)
+        sides, places = [], []
+        for k in (0, 1):
+            solids = sorted({couple[k] for couple in own})
+            volumes = _volumes_of(mesh, solids)
+            nodes = {n for e in volumes for n in mesh.volumes[e] if first.get(n, n) in meet}
+            found = _tet_faces_on(mesh, volumes, nodes)
+            sides.append([f for f in found if not all(first.get(n, n) in stay for n in f[2])])
+            places.append({first.get(n, n): n for n in sorted(nodes, reverse=True)})
+        a_faces, b_faces = sides
+        # (where three bodies meet an earlier contact cut some already: they are this one's too)
+        for origin, node in places[0].items():
+            if origin not in stay and node not in twin and places[1].get(origin, node) != node:
+                twin[node] = places[1][origin]
         normals = {}
         for _volume, _number, corners, other in a_faces:
             p = [mesh.nodes[n] for n in corners]
@@ -660,6 +723,8 @@ def split_contacts(mesh, pairs, face_solids):
                 "friction": float(pair.get("friction", 0.0)),
                 "penetration": pair.get("penetration", "symmetric"),
                 "pairs": sorted(twin.items()),
+                "a": sorted({i for i, _j in own}),
+                "b": sorted({j for _i, j in own}),
                 "a_faces": sorted((v, f) for v, f, _c, _o in a_faces),
                 "b_faces": sorted((v, f) for v, f, _c, _o in b_faces),
                 "normals": normals,
@@ -683,13 +748,21 @@ def _equation(terms):
     return lines
 
 
-def contact_cards(contacts, penalty, held=(), in_equations=None, taken=()):
+# A Sliding contact between parts that turn far: the pull it could take (x the penalty stiffness), and how
+# far a node may be off the other face (x the size of its element face) and still be held to it
+SLIDING_PULL = 1.0e4
+SLIDING_NEAR = 0.05
+
+
+def contact_cards(contacts, penalty, held=(), in_equations=None, taken=(), bends=False):
     """(CalculiX lines before the step, nonlinear) for the contacts split_contacts made:
     Separation and Rough as node-to-face penalty contact (the second body's nodes slave to the
     first's faces), Sliding as an equation per node and its twin (they move together across the
     contact, freely along it), No Contact as nothing. `penalty`: MPa per mm of overclosure
     (simulation_core.contact_penalty); `held`: nodes a constraint holds (an equation must not
-    work out a held direction); `taken`: (node, dof) a connector's equation works out."""
+    work out a held direction); `taken`: (node, dof) a connector's equation works out; `bends`:
+    the study follows large movements, where a Sliding contact is a node-to-face contact that pulls as
+    it pushes (an equation would keep the direction the faces have at the start)."""
     from . import simulation_core as core
 
     # the directions a constraint holds at each node: an equation must not work one out
@@ -706,7 +779,8 @@ def contact_cards(contacts, penalty, held=(), in_equations=None, taken=()):
         in_equations = set()  # (filled: the nodes in a Sliding contact's equations)
     for k, c in enumerate(contacts, 1):
         kind = c["type"]
-        if kind in core.CONTACT_NONLINEAR and c["a_faces"] and c["b_faces"]:
+        slides = bends and kind == "sliding"
+        if (slides or kind in core.CONTACT_NONLINEAR) and c["a_faces"] and c["b_faces"]:
             nonlinear = True
             lines.append("** contact %d: %s (%s)" % (k, c["label"], core.contact_title(kind)))
             for name, faces in (("SFCA%d" % k, c["a_faces"]), ("SFCB%d" % k, c["b_faces"])):
@@ -714,7 +788,14 @@ def contact_cards(contacts, penalty, held=(), in_equations=None, taken=()):
                 lines += ["%d,S%d" % (v, f) for v, f in faces]
             lines.append("*SURFACE INTERACTION, NAME=SFCI%d" % k)
             lines.append("*SURFACE BEHAVIOR, PRESSURE-OVERCLOSURE=LINEAR")
-            lines.append("%.6g,%.6g" % (penalty, core.CONTACT_PULL))
+            if slides:
+                # p = K d (1/2 + atan(d / e) / pi), e = pi pull / K: with a pull this far above every
+                # stress a spring of K / 2 both ways, there from the first moment on
+                share = c.get("share", 1.0)  # (softer on a curved face: simulation_meeting_core)
+                law = (2.0 * share * penalty, SLIDING_PULL * share * penalty, SLIDING_NEAR)
+                lines.append("%.6g,%.6g,%.6g" % law)
+            else:
+                lines.append("%.6g,%.6g" % (penalty, core.CONTACT_PULL))
             friction = core.ROUGH_FRICTION if kind == "rough" else c["friction"]
             if friction > 0:
                 lines.append("*FRICTION")

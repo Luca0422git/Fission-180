@@ -35,10 +35,16 @@ def only_study_types(*more):
     if "quasi_static" in more:  # (what the catalogue has once the type is switched on)
         holds["enum"] = list(held) + ["prescribed_translation", "prescribed_rotation"]
         settings.setdefault("friction", {"type": "number"})
+    falls = "event" in more and "drop_test" not in TOOLS
+    if falls:
+        names = {k: {} for k in ("study", "height", "direction", "floor", "event_duration")}
+        TOOLS["drop_test"] = dict(TOOLS["precheck_study"], input_schema={"properties": names})
     try:
         yield
     finally:
         simulation_core.STUDY_TYPES, types["enum"] = kept, known
+        if falls:
+            del TOOLS["drop_test"]
         holds["enum"] = held
         settings.clear()
         settings.update(set_before)
@@ -642,9 +648,30 @@ class Workspaces(unittest.TestCase):
             r = plan("will this bracket hold 50 kg?", PLATE_FACTS)
             self.assertIn("a quasi_static one", " ".join(r["notes"]))
         with only_study_types("nonlinear_static", "quasi_static", "event"):
-            r = plan("will it survive a drop from 1 m?", PLATE_FACTS)
+            for text, height in (
+                ("will it survive a drop from 1 m?", 1000),
+                ("does the case break when it falls from 30 inches?", 762),
+                ("simulate a drop test, 80 cm", 800),
+                ("run a drop test on it", 1000),
+            ):
+                with self.subTest(text=text):
+                    r = plan(text, PLATE_FACTS)
+                    self.assertNotIn("create_study", route(r))  # (one tool does it all)
+                    made = [s for s in r["route"] if s["tool"] == "drop_test"][0]
+                    self.assertAlmostEqual(made["args"]["height"], height)
+                    self.assertLess(route(r).index("drop_test"), route(r).index("solve_study"))
+            self.assertEqual("fall" in asked(r), True)
+            self.assertNotIn("fall", asked(plan("will it survive a drop from 1 m?", PLATE_FACTS)))
+            told = " ".join(r["notes"])
+            for word in ("never the fall", "minutes to hours", "linear_global", "never a promise"):
+                self.assertIn(word, told)
+            self.assertNotIn("has no", told)
+            r = plan("simulate an impact test on this guard", PLATE_FACTS)
             made = [s for s in r["route"] if s["tool"] == "create_study"][0]
             self.assertEqual(made["args"], {"type": "event"})
+            self.assertNotIn("drop_test", route(r))
+            r = plan("will this bracket hold 50 kg?", PLATE_FACTS)
+            self.assertIn("for a fall or a blow an event one", " ".join(r["notes"]))
 
     def test_cnc(self):
         r = plan("make it on my CNC", PLATE_FACTS)

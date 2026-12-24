@@ -43,10 +43,6 @@ OVERLAP = (
     "shrunk-on ring does. Move them apart if that is not what you meant."
 )
 ALL_HELD = "Nothing moves in this study: add a Prescribed Translation or a load."
-WENT_PAST = (
-    "%s and %s bent farther than Fission 180 looked for faces that could meet: look whether they pass through "
-    "each other in the results."
-)
 BOTH_RIGID = (
     "%s and %s are both rigid: they do not feel each other and pass through. Let one of them bend if they "
     "are to meet."
@@ -200,11 +196,9 @@ class Moving(steps.Steps):
 
     def _fresh(self):
         super()._fresh()
-        self.whole = {}  # rigid body name -> its driven directions (_drive)
         self.rigid_items = []  # the items that hold or move a rigid body
-        self.looked = []  # [((body name, its ways), the same of the other, mm looked at beyond them)]
-        self.meet = []  # [(element faces of one side, of the other)]
         self.contacts = []  # [(label, faces of one side, faces of the other, options)]
+        self.contact_lines = []  # their cards
 
     def times(self, count):
         points = [p for _n, p in self.curves.values() if len(p) <= nl.MOST_POINTS]
@@ -242,27 +236,6 @@ class Moving(steps.Steps):
             self.curves[item.Label] = ("SFCURVE%d" % (len(self.curves) + 1), points)
 
     # -- rigid bodies
-    def _bodies_of(self, item):
-        """The bodies an item is on."""
-        found = {}
-        for sub in self.job._subs[item.Name]:
-            for index in self._solids_of(sub):
-                body = self.job._owners[index - 1]
-                found[body.Name] = body
-        return found
-
-    def _solids_of(self, sub):
-        if sub.startswith("Solid"):
-            return [int(sub[5:])]
-        model = self.job._model_shape
-        element = model.getElement(sub)
-        kind = element.ShapeType + ("es" if element.ShapeType == "Vertex" else "s")
-        return [
-            k
-            for k, solid in enumerate(model.Solids, 1)
-            if any(element.isSame(e) for e in getattr(solid, kind))
-        ]
-
     def takes(self, item):
         data = studies._sim().item_data(item)
         found = self._bodies_of(item)
@@ -282,10 +255,7 @@ class Moving(steps.Steps):
 
     def stiffen(self, model, mesh, subs, held):
         self._mesh, self._model = mesh, model
-        self.nodes_by_body = {}
-        for index, body in enumerate(self.job._owners, 1):
-            nodes = self.nodes_by_body.setdefault(body.Name, set())
-            nodes.update(mesh.nodes_of(model, "Solid%d" % index))
+        self._sort_nodes(mesh, model)
         for name in self.rigid:
             self.stiff |= self.nodes_by_body.get(name, set())
         super().stiffen(model, mesh, subs, held)
@@ -373,38 +343,9 @@ class Moving(steps.Steps):
             cards["print"] += ["*NODE PRINT,NSET=%s,%s,TOTALS=ONLY" % (name, nl.OUTPUT), "RF"]
 
     # -- contacts
-    def _ways(self, name):
-        """[(least, most) per axis] a body goes when its way is given in all three directions (a held
-        face's body too), None when it can go anywhere."""
-        row = self.whole.get(name)
-        if name in self.rigid:
-            if not row or not all(k in row for k in range(3)) or any(row.get(k, ("", 0))[1] for k in (3, 4, 5)):
-                return None
-            out = []
-            for k in range(3):
-                label, value = row[k]
-                shares = [value * m for _t, m in self.curve_of(label)[1]] if value else [0.0]
-                out.append((min(shares + [0.0]), max(shares + [0.0])))
-            return out
-        ways = [None, None, None]
-        nodes = self.nodes_by_body.get(name) or ()
-        for node in set(nodes) & set(self.held):
-            for label, direction in self.held[node]:
-                for k in range(3):
-                    if abs(direction[k]) > 0.999:
-                        value = self.values.get((node, k), 0.0)
-                        shares = [value * m for _t, m in self.curve_of(label)[1]] if value else [0.0]
-                        low, high = ways[k] or (0.0, 0.0)
-                        ways[k] = (min(shares + [low]), max(shares + [high]))
-        return ways if all(ways) else None
-
-    def sides_that_meet(self):
-        return self.meet
-
     def _contact_cards(self, cards):
         """The pairs of faces that can meet, as the solver takes them."""
         job, plain = self.job, self.job._plain
-        self.values = {(n, d): v for n, row in cards["spc"].items() for d, v in row.items()}
         every = pairs(job.study)
         chosen = [p for p in every if p[2]["type"] == "separation"]
         chosen = [p for p in chosen if not (p[0].Name in self.rigid and p[1].Name in self.rigid)]
@@ -413,12 +354,7 @@ class Moving(steps.Steps):
         groups = plain.groups.get("Face")
         if not groups:
             raise SimulationError(core.MESH_NOT_TOLD % chosen[0][0].Label)
-        by_face = studies._sim()._face_solids(job._model_shape)
-        outer = {}  # body name -> [(volume, face number)] of its skin
-        for index, solids in by_face.items():
-            if len(solids) == 1 and index in groups:
-                name = job._owners[solids[0] - 1].Name
-                outer.setdefault(name, []).extend(sio.element_faces(plain, list(groups[index][0])))
+        outer = self._outer()
         boxes, sizes = {}, {}
         for name, faces in outer.items():
             boxes[name], sizes[name] = self._face_boxes(faces)
@@ -427,7 +363,7 @@ class Moving(steps.Steps):
             for index, body in enumerate(job._owners, 1):
                 if row[4] is None or set(row[4]) & set(job._plain.groups["Solid"][index][0]):
                     young[body.Name] = max(row[1], young.get(body.Name, 0.0))
-        self.reach = self._reach()
+        self._look(cards)
         lines = []
         for a, b, opts in chosen:
             if a.Name not in outer or b.Name not in outer:
@@ -448,107 +384,8 @@ class Moving(steps.Steps):
                 self.kind,
             )
         self.touching = bool(self.contacts)
+        self.contact_lines = lines
         cards["model"] += lines
-
-    def _face_boxes(self, faces):
-        """(numpy array of the element faces' boxes, their size): what can come near is told by them."""
-        import numpy as np
-
-        plain = self.job._plain
-        corners = np.array(
-            [
-                [plain.nodes[plain.volumes[v][k]] for k in sio.CCX_TET_FACES[number - 1]]
-                for v, number in faces
-            ]
-        )
-        area = np.linalg.norm(
-            np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0]), axis=1
-        )
-        box = np.concatenate([corners.min(axis=1), corners.max(axis=1)], axis=1)
-        return box, float(np.sqrt(np.median(area)))
-
-    def _near(self, a, b, outer, boxes):
-        """The element faces of two bodies that can come near each other: all of them when one of the
-        two can go or bend anywhere."""
-        ways = self._ways(a), self._ways(b)
-        bends = a not in self.rigid or b not in self.rigid
-        if None in ways or (bends and self.reach is None):
-            return outer[a], outer[b]
-        # (how b moves as a sees it; the room is for what bends out of its way)
-        seen = [(ways[1][k][0] - ways[0][k][1], ways[1][k][1] - ways[0][k][0]) for k in range(3)]
-        back = [(-high, -low) for low, high in seen]
-        out, rooms = [], []
-        for mine, other, moves in ((a, b, seen), (b, a, back)):
-            box = boxes[other]
-            whole = tuple(box[:, :3].min(axis=0)) + tuple(box[:, 3:].max(axis=0))
-            size = max(whole[k + 3] - whole[k] for k in range(3))
-            rooms.append(ROOM * size + (self.reach if bends else 0.0))
-            grown = motion.swept(whole, moves, rooms[-1])
-            mine_box = boxes[mine]
-            keep = (mine_box[:, :3] <= grown[3:]).all(axis=1) & (mine_box[:, 3:] >= grown[:3]).all(axis=1)
-            out.append([f for f, k in zip(outer[mine], keep) if k])
-        self.looked.append(((a, ways[0]), (b, ways[1]), min(rooms)))
-        return out
-
-    def _reach(self):
-        """How far (mm) a body that bends can be pushed out of its place: as far as anything is moved.
-        None: any distance, since a load pushes one that bends or is free, or a body turns. (A load on a
-        rigid body whose way is given moves nothing.)"""
-        sim, job = studies._sim(), self.job
-        case = job._cases[job._case_index]
-        given = {n for n in self.rigid if self._ways(n) is not None}
-        if sim.case_gravity(job.study, case)["on"]:
-            return None
-        for item in sim.items(job.study, "load", case):
-            if not item.Suppressed and not set(self._bodies_of(item) or ("",)) <= given:
-                return None
-        driven = {}  # item label -> its movement per axis
-        for row in self.whole.values():
-            if any(row.get(k, ("", 0.0))[1] for k in (3, 4, 5)):
-                return None
-            for k in range(3):
-                if k in row:
-                    driven.setdefault(row[k][0], [0.0] * 3)[k] = row[k][1]
-        for (node, k), value in self.values.items():
-            if value:
-                driven.setdefault(self.moved.get((node, k)), [0.0] * 3)[k] = value
-        return max(
-            [
-                math.dist(way, (0.0, 0.0, 0.0)) * max(abs(m) for _t, m in self.curve_of(label)[1])
-                for label, way in driven.items()
-            ]
-            + [0.0]
-        )
-
-    def _read(self):
-        super()._read()
-        self._went_past()
-
-    def _went_past(self):
-        """A note for every two bodies that bent farther than _near looked for faces that could meet."""
-        at = {n: i for i, n in enumerate(self.node_ids)}
-        names = {b.Name: b.Label for b in self.job._owners}
-        far = {}
-
-        def past(name, ways):
-            if name in self.rigid:
-                return 0.0
-            if name not in far:
-                rows = [at[n] for n in self.nodes_by_body[name] if n in at]
-                far[name] = max(
-                    max(ways[k][0] - f["displacement"][rows, k].min(), f["displacement"][rows, k].max() - ways[k][1])
-                    for f in self.fields
-                    for k in range(3)
-                )
-            return max(far[name], 0.0)
-
-        for one, other, room in self.looked:
-            if past(*one) + past(*other) > room:
-                self.note(WENT_PAST % (names[one[0]], names[other[0]]))
-
-
-ROOM = 0.1  # of the other body's size: how far past its way faces are still looked at
-
 
 def checks(study, case, touching):
     """[(level, sentence)] of what an event study lacks."""

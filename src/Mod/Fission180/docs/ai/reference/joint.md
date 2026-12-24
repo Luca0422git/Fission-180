@@ -14,21 +14,21 @@ Fusion's Joint: the first component moves so that its snap point meets the secon
 |---|---|---|---|---|---|
 | `type` | `rigid` \| `revolute` \| `slider` \| `cylindrical` \| `pinslot` \| `planar` \| `ball` |  | `"rigid"` |  |  |
 | `first` (required) | object |  |  |  | a component and an element of it with a snap point |
-| `first.component` (required) | string |  |  |  | the component or body this side is on (a step in it works) |
-| `first.face` | object |  |  |  | the face clicked (on that component) (a face selector: filters type, normal, along, radius, at, all, count, any_of; see get_help topic selectors). Give count. |
-| `first.edge` | object |  |  |  | the edge clicked (an edge selector: filters type, parallel, radius, on_faces, not_on_faces, at, all, count, any_of; see get_help topic selectors). Give count. |
+| `first.component` (required) | string |  |  |  | the component or body (or a step in it) of this side |
+| `first.face` | object |  |  |  | its face (a face selector: filters type, normal, along, radius, at, all, count, any_of; see get_help topic selectors). Give count. |
+| `first.edge` | object |  |  |  | its edge (an edge selector: filters type, parallel, radius, on_faces, not_on_faces, at, all, count, any_of; see get_help topic selectors). Give count. |
 | `first.vertex` | array of 3 numbers |  |  |  | the corner clicked |
 | `first.snap` | `centre` \| `vertex` \| `midpoint` \| `circle` \| `point` \| `origin` |  |  |  | which snap point of the element (default: the nearest to point, else its centre) |
-| `first.point` | array of 3 numbers | mm |  |  | where on the element (design coordinates) |
-| `first.joint_origin` | string |  |  |  | a joint origin (joint_origin) instead of an element |
+| `first.point` | array of 3 numbers | mm |  |  | where on it (design coordinates) |
+| `first.joint_origin` | string |  |  |  | instead of an element |
 | `second` (required) | object |  |  |  | a component and an element of it with a snap point |
-| `second.component` (required) | string |  |  |  | the component or body this side is on (a step in it works) |
-| `second.face` | object |  |  |  | the face clicked (on that component) (a face selector: filters type, normal, along, radius, at, all, count, any_of; see get_help topic selectors). Give count. |
-| `second.edge` | object |  |  |  | the edge clicked (an edge selector: filters type, parallel, radius, on_faces, not_on_faces, at, all, count, any_of; see get_help topic selectors). Give count. |
+| `second.component` (required) | string |  |  |  | the component or body (or a step in it) of this side |
+| `second.face` | object |  |  |  | its face (a face selector: filters type, normal, along, radius, at, all, count, any_of; see get_help topic selectors). Give count. |
+| `second.edge` | object |  |  |  | its edge (an edge selector: filters type, parallel, radius, on_faces, not_on_faces, at, all, count, any_of; see get_help topic selectors). Give count. |
 | `second.vertex` | array of 3 numbers |  |  |  | the corner clicked |
 | `second.snap` | `centre` \| `vertex` \| `midpoint` \| `circle` \| `point` \| `origin` |  |  |  | which snap point of the element (default: the nearest to point, else its centre) |
-| `second.point` | array of 3 numbers | mm |  |  | where on the element (design coordinates) |
-| `second.joint_origin` | string |  |  |  | a joint origin (joint_origin) instead of an element |
+| `second.point` | array of 3 numbers | mm |  |  | where on it (design coordinates) |
+| `second.joint_origin` | string |  |  |  | instead of an element |
 | `offset` | array of 3 number or strings |  |  |  | [x, y, z] offset of the joint origin (mm) |
 | `angle` | number | deg | `0` |  | (degrees) |
 | `flip` | boolean |  | `false` |  |  |

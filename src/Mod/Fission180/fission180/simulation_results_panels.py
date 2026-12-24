@@ -1387,14 +1387,16 @@ class DetailsDialog(QtWidgets.QDialog):
             box.addWidget(self.modes, 1)
         self.steps = None
         if nl.stepped(kind):
-            box.addWidget(QtWidgets.QLabel("Steps (click one to see the part there)"))
+            box.addWidget(QtWidgets.QLabel(
+                    "%s (click one to see the part there)" % ("Moments" if kind == nl.EVENT else "Steps")
+                ))
             self.steps = self._table("Fission180SimDetailsSteps")
             self.steps.setSelectionBehavior(QtWidgets.QAbstractItemView.SelectRows)
             self.steps.setSelectionMode(QtWidgets.QAbstractItemView.SingleSelection)
             self.steps.cellClicked.connect(self._step_clicked)
             box.addWidget(self.steps)
-        if rules.has_heat(kind):
-            self.heat_title = QtWidgets.QLabel("Heat")
+        if rules.has_heat(kind) or kind == rules.MOLDING:
+            self.heat_title = QtWidgets.QLabel("Heat" if rules.has_heat(kind) else "Fill Estimate")
             box.addWidget(self.heat_title)
             self.heat = self._table("Fission180SimDetailsHeat")
             box.addWidget(self.heat)
@@ -1562,11 +1564,14 @@ class DetailsDialog(QtWidgets.QDialog):
             warn("Results Details: %s" % exc)
 
     def _fill_heat(self, study):
-        heat = simulation.summary(study).get("heat")
+        heat, most = simulation.summary(study).get("heat"), 8
         rows = rules.heat_rows(heat, results_data.heat_unit(study.Document)) if heat else [[]]
+        if self.session.kind == rules.MOLDING:
+            rows = results_data.mold_rows(study)
+            heat, most = bool(rows), 15
         self.heat_title.setVisible(bool(heat))
         self.heat.setVisible(bool(heat))
-        self._fill_table(self.heat, rows[0], rows[1:], 8)
+        self._fill_table(self.heat, rows[0], rows[1:], most)
 
     def fill(self):
         session = self.session
@@ -2693,6 +2698,8 @@ def pictured(kind):
         return ("displacement", "von_mises")
     if kind == "thermal":
         return ("temperature", "heat_flux")
+    if kind == rules.MOLDING:
+        return ("fill_time", "fill_confidence", "fill_pressure", "weld_lines")
     return PICTURES + (("temperature",) if kind == "thermal_stress" else ())
 
 

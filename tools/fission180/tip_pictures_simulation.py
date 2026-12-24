@@ -319,6 +319,71 @@ def thermal_loads():
         leave()
 
 
+def lid(kind="injection_molding", places=((60, 40, 2),)):
+    """A plastic lid with an opening, and an Injection Molding study of it."""
+    import FreeCAD as App
+    import Part
+
+    from fission180 import simulation as sim
+    from fission180 import simulation_core as core
+    from fission180 import simulation_molding as engine
+
+    # (the picture shows the study type also while it is still switched off)
+    core.STUDY_TYPES = tuple((k, t, ok or k == kind) for k, t, ok in core.STUDY_TYPES)
+    tp.new_design("Lid")
+    shape = Part.makeBox(120, 80, 2).cut(Part.makeBox(30, 40, 2, App.Vector(75, 20, 0)))
+    body = body_of_shape(shape, "Lid")
+    study = sim.create_study(tp.doc(), kind)
+    for place in places:
+        ref, at = engine.nearest(body, App.Vector(*place))
+        sim.add_item(study, "load", "injection_location", [ref], {"at": at})
+    tp.recompute()
+    return body, study
+
+
+@tp.picture("sim_injection_locations.png")
+def injection_locations():
+    body, study = lid(places=((30, 40, 2), (112, 40, 2)))
+    enter()
+    try:
+        ws.look((-1, 1, -1.2))
+        return tp.finish(tp.render())
+    finally:
+        leave()
+
+
+@tp.picture("sim_process_settings.png")
+def process_settings():
+    from fission180 import simulation_molding_ui
+
+    body, study = lid()
+    enter()
+    try:
+        simulation_molding_ui.open_process(study)
+        panel = tp.wait_for_panel()
+        tp.settle()
+        return tp.dialog_picture(ws.trim_panel(tp.grab(panel)))
+    finally:
+        leave()
+
+
+@tp.picture("sim_setup_summary.png")
+def setup_summary():
+    from fission180 import simulation_molding_ui
+
+    body, study = lid()
+    enter()
+    try:
+        simulation_molding_ui.open_summary(study)
+        tp.settle()
+        dialog = simulation_molding_ui.summary_dialog()
+        image = tp.grab(dialog)
+        dialog.close()
+        return tp.dialog_picture(image)
+    finally:
+        leave()
+
+
 @tp.picture("sim_gravity.png")
 def gravity():
     body, study = bracket()

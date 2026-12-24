@@ -18,6 +18,8 @@ import time
 from . import log
 from . import simulation_core as core
 from . import simulation_io as sio
+from . import simulation_meeting as meeting
+from . import simulation_meeting_core as meets
 from . import simulation_motion_core as motion
 from . import simulation_nonlinear_core as nl
 from . import simulation_studies as studies
@@ -27,6 +29,7 @@ from . import simulation_touch_core as touch
 SimulationError = core.SimulationError
 WATCH_SECONDS = 0.5
 OWN_SHARE = 0.5  # of a face's nodes that nothing else holds, for it to move as one stiff piece
+ROUND_STIFF = 1000.0  # how stiffly a round face is kept on its axis: x Young's modulus x the element size
 FINER = 4  # the second try stops at so many times as many moments
 STUDY_CURVE = "SFSTUDY"  # the amplitude of everything without a curve of its own
 
@@ -40,6 +43,12 @@ KEEPS_DIRECTION = (
     "%s is put on as forces that keep their direction, because most of its face is held or turned by "
     "something else too, or because each of its faces is pushed by itself: once a face turns more than "
     "about 10 degrees they push less than it says."
+)
+TURNED_FAR = 5.0  # degrees
+TURNED = (
+    "%s holds a cone or a free-form face along the directions it had at the start, and the face turned by %s "
+    "degrees: it is held back and the stresses there are too high. On a cylinder, a ball or a flat face it is "
+    "right however far the part turns."
 )
 PRINTED = "%s is set as 3D-printed: this study takes solid material only (Study Materials)."
 # What is carried by equations or beams in the directions of the start
@@ -129,10 +138,11 @@ def study_curve(study, opts=None):
     return nl.curve_points(opts["load_curve"], opts["load_table"])
 
 
-class Steps(studies.Side):
+class Steps(meeting.Meeting, studies.Side):
     """The moments of a study that follows its model step by step."""
 
     TABLES = ("DISP", "STRESS", "TOSTRAIN", "PE", "FORC", "CONTACT")  # of the solver's result file
+    bends = True
 
     def __init__(self, job):
         super().__init__(job)
@@ -149,6 +159,8 @@ class Steps(studies.Side):
         self.groups = []  # [(amplitude name, points, {node: force})]
         self.moved = {}  # (node, dof) -> item label
         self.later = []  # constraints that become stiff pieces once the others are known
+        self.round = []  # [(item, [faces])]: Frictionless on cylinders and balls (hold_rounds)
+        self.bent = {}  # label of a Frictionless -> its other curved faces, then their nodes
         self.stiff = set()  # the nodes of stiff pieces
         self.pins = {}  # node set of a pin's middle -> its label
         self.carried = {}  # the same set -> the nodes that middle carries
@@ -156,9 +168,12 @@ class Steps(studies.Side):
         self.inside = []  # what the step itself holds of them
         self.touching = False  # whether bodies can meet
         self.next = None  # number of the next node that is only the solver's
+        self.next_element = None  # and of the next element
         self.fields = None
         self.crushed = False  # whether moments were left out: a mesh element lost its volume there
         self.reached = 0.0
+        self.pace = 1.0  # how long the solver's clock takes for 1 of the study's (simulation_slow.py)
+        self._fresh_meeting()
 
     def begin(self):
         super().begin()
@@ -179,6 +194,77 @@ class Steps(studies.Side):
             return False
         self.later.append(item)
         return True
+
+    def rounds(self, item, model, faces):
+        """A Frictionless on a cylinder or a ball: the part can turn a long way there."""
+        sim, own = studies._sim(), []
+        if sim.item_data(item)["kind"] != "frictionless":
+            return own
+        for sub in faces:
+            kind = sim._model_element(model, sub).Surface.TypeId if sub.startswith("Face") else ""
+            if kind in ("Part::GeomCylinder", "Part::GeomSphere"):
+                own.append(sub)
+            elif kind and kind != "Part::GeomPlane":
+                self.bent.setdefault(item.Label, []).append(sub)
+        if own:
+            self.round.append((item, own))
+        return own
+
+    def hold_rounds(self, model, mesh):
+        """Each node of a round face keeps its distance to the axis (a ball's: to the middle): a very stiff
+        spring goes from it to a point of its own on the axis, which moves along the axis with it. So the
+        face can turn, slide and stretch, and only what pushes it off the axis is held."""
+        sim, job = studies._sim(), self.job
+        size = float(job.mesh_info.get("size") or 1.0)
+        solids = sim._face_solids(model)
+        for item, faces in self.round:
+            done, points = set(), []
+            for sub in faces:
+                face = sim._model_element(model, sub)
+                young = max(
+                    float(sim.study_material(job.study, job._owners[k - 1])[1]["youngs_mpa"])
+                    for k in solids[int(sub[4:])]
+                )
+                springs = []
+                if face.Surface.TypeId == "Part::GeomSphere":
+                    c = face.Surface.Center
+                    centre, axis = (c.x, c.y, c.z), (0.0, 0.0, 0.0)
+                else:
+                    centre, axis, _sign = sim._cylinder_frame(face)
+                for node in mesh.nodes_of(model, sub):
+                    if node in done:
+                        continue
+                    done.add(node)
+                    at = mesh.point(node)
+                    far = sum((at[k] - centre[k]) * axis[k] for k in range(3))
+                    point = self._new_nodes(mesh, [centre[k] + far * axis[k] for k in range(3)], 1)[0]
+                    for k in range(3):
+                        if abs(axis[k]) < 1e-9:
+                            self.lines += ["*BOUNDARY", "%d,%d" % (point, k + 1)]
+                            continue
+                        terms = [(point, k + 1, -1.0)]
+                        terms += [(node, m + 1, axis[k] * axis[m]) for m in range(3) if abs(axis[m]) > 1e-9]
+                        self.lines += sio._equation(terms)
+                    points.append(point)
+                    springs.append((node, point))
+                self._springs(mesh, springs, ROUND_STIFF * young * size)
+            name = "SFROUND%d" % self.next_element
+            self.lines += ["*NSET,NSET=%s" % name] + ["%d," % n for n in points]
+            self.pins[name] = item.Label
+        for label, faces in self.bent.items():
+            self.bent[label] = {n for sub in faces for n in mesh.nodes_of(model, sub)}
+
+    def _springs(self, mesh, pairs, stiff):
+        """Springs (N/mm) between pairs of nodes, along the line between them wherever they are."""
+        if not pairs:
+            return
+        if self.next_element is None:
+            self.next_element = max(mesh.plain.volumes) + 1
+        first, self.next_element = self.next_element, self.next_element + len(pairs)
+        self.lines.append("*ELEMENT,TYPE=SPRINGA,ELSET=SFSPRING%d" % first)
+        self.lines += ["%d,%d,%d" % ((first + k,) + pair) for k, pair in enumerate(pairs)]
+        # (without a decimal point CalculiX takes the number for a direction)
+        self.lines += ["*SPRING,ELSET=SFSPRING%d" % first, "", "%.6f" % stiff]
 
     def _new_nodes(self, mesh, point, count):
         if self.next is None:
@@ -236,6 +322,8 @@ class Steps(studies.Side):
     def stiffen(self, model, mesh, subs, held):
         """held: the nodes the other constraints hold (one on a shared edge stays theirs)."""
         sim = studies._sim()
+        if not self.nodes_by_body:
+            self._sort_nodes(mesh, model)
         self.busy = set(held)
         for item in self.later:
             data = sim.item_data(item)
@@ -381,6 +469,39 @@ class Steps(studies.Side):
             row = (name, float(props["youngs_mpa"]), float(props["poisson"]), density, elements)
             self.materials.append((row, text + "*DENSITY\n%.13g\n" % (density * 1e-12)))
 
+    def reaching(self, contacts, cards):
+        """The contacts (simulation_io.split_contacts) with all the faces that can come to touch, not only
+        those that touch at the start: a part can slide off its place, or bend onto the other. A Sliding
+        contact, which also pulls, keeps to the surface it is on."""
+        outer, out = self._outer(), []
+        self._look(cards)
+        for c in contacts:
+            slides = c["type"] == "sliding"
+            if not (slides or c["type"] in core.CONTACT_NONLINEAR) or not (c["a_faces"] and c["b_faces"]):
+                out.append(c)
+                continue
+            skins, touching = {}, (c["a_faces"], c["b_faces"])
+            for solids, faces in zip((c["a"], c["b"]), touching):
+                names = tuple(dict.fromkeys(self.job._owners[k - 1].Name for k in solids))
+                skins[names] = sorted(set(faces).union(*(outer.get(n, ()) for n in names)))
+            along = [self._surface_of(f, skin) for f, skin in zip(touching, skins.values())]
+            share = self._curved_contact(c)
+            if slides:
+                c = dict(c, share=share)
+                sides = [on for on, _round in along]
+            else:
+                boxes = {names: self._face_boxes(skin)[0] for names, skin in skins.items()}
+                sides = [
+                    sorted(set(found).union(on).difference(beyond))
+                    for found, (on, beyond) in zip(self._near(*skins, skins, boxes), along)
+                ]
+            self.meet.append(tuple(sides))
+            out.append(dict(c, a_faces=sides[0], b_faces=sides[1]))
+        return out
+
+    def finer(self):
+        return {} if motion.moving(self.kind) else self._finer()
+
     def curve_of(self, label):
         return self.curves.get(label, (STUDY_CURVE, self.curve))
 
@@ -414,11 +535,11 @@ class Steps(studies.Side):
         rest = {n: v for n, v in whole.items() if max(abs(c) for c in v) > 1e-9 * size}
         if rest:  # (a part that turns: along the study's curve)
             groups.append((STUDY_CURVE, self.curve, rest))
-        lines = nl.amplitude(STUDY_CURVE, self.curve)
+        lines = nl.amplitude(STUDY_CURVE, self._paced(self.curve))
         for name, points in self.curves.values():
-            lines += nl.amplitude(name, points)
-        before, loads = nl.load_cards(groups)
-        lines += before + nl.time_points(nl.TIMES, self.kept)
+            lines += nl.amplitude(name, self._paced(points))
+        before, loads = nl.load_cards([(name, self._paced(p), g) for name, p, g in groups])
+        lines += before + nl.time_points(nl.TIMES, [t * self.pace for t in self.kept])
         f.write("\n".join(lines) + "\n")
         inner = []
         spc = extra.get("spc") or {}
@@ -448,6 +569,10 @@ class Steps(studies.Side):
         plastic = any(b["yield"] for b in self.behaviours.values())
         f.write(self.step(text, plastic, self.touching or bool(extra.get("contact_output"))))
 
+    def _paced(self, points):
+        """A curve on the solver's clock."""
+        return points if self.pace == 1.0 else tuple((t * self.pace, m) for t, m in points)
+
     def step(self, inner, plastic, contact):
         """The solver's step. inner: what is in it; contact: whether bodies touch."""
         return nl.static_step(self.kept, True, inner, bool(self.tries), plastic=plastic, contact=contact)
@@ -456,7 +581,8 @@ class Steps(studies.Side):
     def _sta(self):
         try:
             with open(self.base(self.job._input + ".sta"), encoding="utf-8") as handle:
-                return nl.progress(handle.read())
+                reached, count = nl.progress(handle.read())
+                return reached / self.pace, count
         except OSError:
             return 0.0, 0
 
@@ -517,7 +643,7 @@ class Steps(studies.Side):
         blocks = self._blocks(self.base(job._input + ".frd"), times)
         found = {}  # time -> {name: (ids, values)}
         for (name, _step, ids, values), t in zip(blocks, times):
-            found.setdefault(t, {}).setdefault(name, (ids, values))
+            found.setdefault(t / self.pace, {}).setdefault(name, (ids, values))
         stamps = sorted(found)
         used = set()
         for nodes in plain.volumes.values():
@@ -553,9 +679,26 @@ class Steps(studies.Side):
             wrong.whole = True
             raise wrong
         self._leave_out_crushed()
-        self.pin_forces = nl.reactions_over(self.text())
+        self.pin_forces = {
+            name: [(t / self.pace, force) for t, force in rows]
+            for name, rows in nl.reactions_over(self.text()).items()
+        }
         self._applied()
+        self._slid()
+        self._turned()
+        self._went_past()
         self.ready = True
+
+    def _turned(self):
+        """A note for every curved face held along the directions of the start that turned away from them."""
+        import numpy as np
+
+        for label, nodes in self.bent.items():
+            rows = [k for k, n in enumerate(self.node_ids) if n in nodes]
+            start = np.array([self.job._plain.nodes[self.node_ids[k]] for k in rows], dtype=float)
+            most = max(nl.turned_by(start, start + f["displacement"][rows]) for f in self.fields)
+            if most > TURNED_FAR:
+                self.note(TURNED % (label, core.fmt(round(most))))
 
     def _leave_out_crushed(self):
         """The moments from the first one on where an element lost its volume are no results."""
@@ -662,12 +805,43 @@ class Steps(studies.Side):
                 out[basis][rows] = np.fmin(out[basis][rows], strength)
         return out
 
+    def _curves(self):
+        """[(rows of a body that yields, its stresses, its plastic strains)]. A node that a body which
+        does not yield shares is left out: its stress is the mean of both."""
+        import numpy as np
+
+        at, out, owned = {n: k for k, n in enumerate(self.node_ids)}, [], []
+        plain = np.zeros(len(self.node_ids), dtype=bool)
+        for index, body in enumerate(self.job._owners, 1):
+            nodes = self.job._solid_nodes.get(index)
+            if nodes is None:
+                nodes = self.node_ids if len(self.job._owners) == 1 else ()
+            rows = np.array([at[n] for n in nodes if n in at], dtype=np.int64)
+            curve = self.behaviours[body.Name].get("curve")
+            if curve:
+                owned.append((rows, curve))
+            else:
+                plain[rows] = True
+        for rows, curve in owned:
+            out.append((rows[~plain[rows]], [s for s, _p in curve], [p for _s, p in curve]))
+        return out
+
+    def _within(self, row):
+        """The stress of a moment, on the curve of the material where that yields."""
+        import numpy as np
+
+        limit = np.full(len(self.node_ids), np.nan)
+        for rows, stresses, strains in self._yielding:
+            # (where two bodies that yield share a node: the stronger one's)
+            limit[rows] = np.fmax(limit[rows], np.interp(row["plastic"][rows, 0], strains, stresses))
+        return nl.within_curve(row["stress"], limit)
+
     def columns_of(self, row, strengths):
         """({result property: values}, {result key: values}) of a moment."""
         import numpy as np
 
         sim = studies._sim()
-        s, e, d = row["stress"], row["strain"], row["displacement"]
+        s, e, d = self._within(row), row["strain"], row["displacement"]
         # (the file has XX YY ZZ XY YZ ZX; FreeCAD's objects XX YY ZZ XY XZ YZ)
         order = [0, 1, 2, 3, 5, 4]
         s, e = s[:, order], e[:, order]
@@ -715,12 +889,8 @@ class Steps(studies.Side):
         return props, keys
 
     def sides_that_meet(self):
-        """[(element faces of one side, of the other)] of the contacts that open and close."""
-        return [
-            (c["a_faces"], c["b_faces"])
-            for c in self.job._contact_info or ()
-            if c["type"] in core.CONTACT_NONLINEAR
-        ]
+        """[(element faces of one side, of the other)] of the contacts that can carry a pressure."""
+        return self.meet
 
     def _face_rows(self, faces):
         """The rows (in node_ids) of the nodes of element faces [(volume, CalculiX face number)]."""
@@ -751,6 +921,7 @@ class Steps(studies.Side):
             self._points = np.array([job._plain.nodes[n] for n in self.node_ids], dtype=float)
             self._meet = [tuple(self._face_rows(s) for s in sides) for sides in self.sides_that_meet()]
         strengths = self._strengths()
+        self._yielding = self._curves()
         count = len(self.node_ids)
         start = {"seconds": 0.0, "forces": None, "contact": None, "displacement": np.zeros((count, 3))}
         start.update(stress=np.zeros((count, 6)), strain=np.zeros((count, 6)), plastic=np.zeros((count, 1)))
@@ -806,6 +977,8 @@ class Steps(studies.Side):
             for body in body_rows.values():
                 made = self.behaviours.get(body["name"]) or {}
                 body["model"], body["yield"] = made.get("model"), made.get("yield")
+                if not made.get("yield"):  # (a node it shares with a body that yields has that one's)
+                    body["plastic_max"] = 0.0
         first = next((r["seconds"] for r in rows if (r["plastic"] or 0.0) > nl.PERMANENT), None)
         load = {
             "moments": rows,
@@ -878,4 +1051,8 @@ def checks(study, case):
         if not item.Suppressed and info["kind"] in LEFT_OUT:
             title = core.kind_info(info["category"], info["kind"])["title"]
             out.append(("error", "%s: %s" % (item.Label, TURNS_WRONG % title)))
+    if not motion.moving(studies.kind_of(study)):
+        for a, b, _face, size, many in meeting.round_plan(study):
+            if many:
+                out.append(("warning", meets.MANY % (a.Label, b.Label, core.fmt(size, 3))))
     return out

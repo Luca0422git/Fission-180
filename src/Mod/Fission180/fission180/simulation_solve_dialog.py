@@ -243,6 +243,10 @@ def repair_info(study):
                 continue  # (a point mass leaves its bodies out itself)
             if body is not None and bodies.alive(body) and body.Name not in names:
                 info["outside"].append((item.Label, body.Label))
+    if sim.study_data(study)["type"] == rules.MOLDING:
+        from . import simulation_molding
+
+        info.update(simulation_molding.missing(study))
     return info
 
 
@@ -268,6 +272,11 @@ def repair(study):
         elif what == "constraints":
             commands.tell("Repair: " + sentence)
             simulation_panels.open_item(study, "constraint")
+        elif what == "locations":
+            from . import simulation_molding_ui
+
+            commands.tell("Repair: " + sentence)
+            simulation_molding_ui.open_locations(study)
         elif what == "dof":
             if ui.STATE.get("dof"):
                 commands.tell("Repair: " + sentence)

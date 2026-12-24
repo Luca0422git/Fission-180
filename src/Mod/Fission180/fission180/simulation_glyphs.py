@@ -36,6 +36,7 @@ DOF = (0.86, 0.26, 0.66)  # DOF View: the ways a body can still move
 HEAT = (0.92, 0.20, 0.14)  # thermal loads: heat, a temperature
 COOL = (0.20, 0.50, 0.92)  # air or a liquid that takes heat, a temperature below the room's
 GLOW = (0.96, 0.74, 0.12)  # radiation
+MELT = (0.95, 0.35, 0.75)  # where molten plastic comes in
 ROOM = 20.0  # °C
 
 STATE = {
@@ -484,6 +485,7 @@ def glyphs_for(
 ):
     """An SoSeparator with the glyphs of one constraint / load, and how many were drawn.
     roles: what each pick is for (simulation_extras: a bolt's head and nut)."""
+    from . import simulation
     from . import simulation_core as core
 
     coin = _coin()
@@ -497,6 +499,13 @@ def glyphs_for(
         for p, _n, _k in _anchors(refs, spacing * 0.5, most=6):
             sep.addChild(_place(p, App.Vector(0, 0, -1), _model("dot")))
             count += 1
+        return sep, count
+    if kind == "injection_location":
+        from . import simulation_molding
+
+        look = LOST if lost else (color or MELT)
+        for obj, sub in [] if lost else simulation._picks(refs):
+            count += _melt_in(sep, simulation_molding.place_on(obj, sub, opts["at"]), obj, look)
         return sep, count
     if core.kind_info(category, kind).get("family") == "thermal":
         return _thermal(sep, kind, opts, refs, spacing, LOST if lost else color, transparency)
@@ -636,6 +645,25 @@ def _thermal(sep, kind, opts, refs, spacing, color, transparency):
             sep.addChild(_place(p, App.Vector(0, 0, -1), _model(model)))
         count += 1
     return sep, count
+
+
+def _melt_in(sep, point, body, color):
+    """An Injection Location: a ball where the melt comes in, and an arrow into the part."""
+    shape = bodies.global_shape(body, copy=False)
+    try:
+        face = shape.getElement("Face%d" % _nearest_face(shape, point))
+        normal = face.normalAt(*face.Surface.parameter(point))
+    except Exception:
+        normal = App.Vector(0, 0, 1)
+    sep.addChild(_material(color))
+    sep.addChild(_place(point, normal * -1.0, _model("ball")))
+    sep.addChild(_place(point, normal * -1.0, _model("arrow")))
+    return 1
+
+
+def _nearest_face(shape, point):
+    spot = Part.Vertex(point)
+    return min(range(1, len(shape.Faces) + 1), key=lambda k: shape.Faces[k - 1].distToShape(spot)[0])
 
 
 def _limited(sep, refs, opts, d, color):
@@ -1065,6 +1093,27 @@ def preview(doc, category, kind, opts, refs, roles=None):
     except Exception as exc:
         warn("glyph preview: %s" % exc)
         return 0
+
+
+def preview_locations(doc, rows):
+    """The injection locations of an open dialog; rows: [((body, element name), shares)]."""
+    from . import simulation_molding
+
+    clear_preview()
+    root = _ensure_root(doc) if doc is not None and rows else None
+    if root is None:
+        return 0
+    _set_size(doc)
+    holder, count = _coin().SoSeparator(), 0
+    holder.setName("Fission180SimPreview")
+    for (body, sub), at in rows:
+        try:
+            count += _melt_in(holder, simulation_molding.place_on(body, sub, at), body, MELT)
+        except Exception as exc:
+            warn("injection location preview: %s" % exc)
+    root.addChild(holder)
+    STATE["preview"], STATE["preview_count"] = holder, count
+    return count
 
 
 def _removed(plan):

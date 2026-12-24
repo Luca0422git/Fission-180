@@ -15,11 +15,11 @@ TIPS = {
     "Fission180_SimNewStudy": {
         "summary": "Start a new simulation study of the design: stress, vibration, buckling, heat.",
         "what": (
-            "A study holds one simulation: materials, supports, loads, results. "
+            "A study holds one simulation. "
             "Static Stress shows how a part bends and where it is stressed; Modal Frequencies how "
             "fast it vibrates; Structural Buckling when it suddenly gives way; "
             "Thermal how hot it gets; Thermal Stress what heat does to it; Nonlinear Static Stress "
-            "follows parts that bend far or yield; Quasi-Static snap fits. Greyed: not there yet."
+            "follows parts that bend far or yield; Quasi-Static snap fits; Event drops and blows. Greyed: not there yet."
         ),
         "steps": [
             "Click New Simulation Study.",
@@ -114,6 +114,59 @@ TIPS = {
             "Convection in still air is about 5 to 10 W/(m² K), with a fan 25 to 100.",
         ],
         "picture": "sim_thermal_loads.png",
+    },
+    "Fission180_SimInjectionLocations": {
+        "summary": "Click where the molten plastic comes into the mold.",
+        "what": (
+            "For Injection Molding studies. Every place you click is a gate: the melt starts there and "
+            "runs through the part. Where it is decides how far the plastic has to go, how hard the "
+            "machine must push, and where fronts meet."
+        ),
+        "steps": [
+            "Click Injection Locations.",
+            "Click on the part; click again elsewhere for a second place.",
+            "For an exact place, choose it in the list and type its X, Y and Z.",
+            "Click OK.",
+        ],
+        "tips": [
+            "Start with one near the middle, on a thick wall and on a side nobody looks at.",
+            "Two locations need less pressure, but leave a weld line where they meet.",
+        ],
+        "picture": "sim_injection_locations.png",
+    },
+    "Fission180_SimProcessSettings": {
+        "summary": "How hot, how fast and how hard the plastic is injected.",
+        "what": (
+            "For Injection Molding studies. Left alone, the temperatures are the usual ones of the "
+            "plastic and the time is the one that needs the least pressure. Change them to try what "
+            "your molder's machine does."
+        ),
+        "steps": [
+            "Click Process Settings (under MANAGE).",
+            "Injection Time: Automatic, or Specified and a time.",
+            "Change a temperature or the machine's highest pressure if you know them. Click OK.",
+        ],
+        "tips": [
+            "Hotter melt flows more easily, but the part cools for longer.",
+            "Reset to Default brings the plastic's own values back.",
+        ],
+        "picture": "sim_process_settings.png",
+    },
+    "Fission180_SimSetupSummary": {
+        "summary": "Everything an Injection Molding study needs, in one list.",
+        "what": (
+            "Shows the part, its plastic, the injection locations and the settings, with a mark on what "
+            "is missing. It opens by itself for a new study."
+        ),
+        "steps": [
+            "Click Setup Summary (under SOLVE).",
+            "A red mark stops the study, a yellow one is a warning: read the line under it.",
+            "Edit takes you to the right dialog. Solve when nothing is red.",
+        ],
+        "tips": [
+            "The results are an estimate, not a full mold simulation.",
+        ],
+        "picture": "sim_setup_summary.png",
     },
     "Fission180_SimSimplify": {
         "summary": "Leave small features, faces or bodies out of a study.",

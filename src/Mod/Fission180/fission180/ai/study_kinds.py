@@ -45,6 +45,12 @@ ROWS = (
         "quasi_static (snap or press fits)",
     ),
     (nl.EVENT, "event (a drop or an impact, over a very short time)", "event (drop, impact)"),
+    (
+        "injection_molding",
+        "injection_molding (an ESTIMATE of how molten plastic fills one part: only add_load "
+        "injection_location and study_settings molding; always pass on that it is an estimate)",
+        "injection_molding (an estimate of how a mold fills)",
+    ),
 )
 
 

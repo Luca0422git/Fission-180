@@ -5,6 +5,8 @@ came, and the sentences."""
 import math
 import unittest
 
+import numpy as np
+
 from fission180 import simulation_core as core
 from fission180 import simulation_nonlinear_core as nl
 from fission180 import simulation_studies_core as rules
@@ -95,6 +97,33 @@ class Materials(unittest.TestCase):
     def test_what_is_said_when_the_card_does_not_know(self):
         self.assertIn("never stronger", nl.behaviour("Steel", PLAIN)["said"])
         self.assertIn("gets stronger", nl.behaviour("Steel", STAINLESS)["said"])
+
+    def test_what_breaks_before_it_yields_is_told(self):
+        abs_card = {"youngs_mpa": 2300.0, "poisson": 0.37, "yield_mpa": 44.1, "ultimate_mpa": 38.8}
+        made = nl.behaviour("ABS", abs_card)
+        self.assertEqual("elastic", made["model"])
+        self.assertIn("breaks at 38.8 MPa", made["said"])
+        self.assertEqual("", nl.behaviour("ABS", abs_card, {"model": "elastic"})["said"])
+
+    def test_what_yields_has_its_curve(self):
+        flat = nl.behaviour("Steel", PLAIN, {"model": "plastic", "numbers": {"yield": 200.0, "tangent": 0.0}})
+        self.assertEqual([(200.0, 0.0)], flat["curve"])
+        table = nl.behaviour("Steel", PLAIN, {"model": "curve", "table": [[200, 0], [300, 0.1]]})
+        self.assertEqual([(200.0, 0.0), (300.0, 0.1)], table["curve"])
+        self.assertNotIn("curve", nl.behaviour("Steel", PLAIN, {"model": "elastic"}))
+
+    def test_stress_at_the_nodes_stays_on_the_curve(self):
+        stress = np.array([[300.0, 0, 0, 0, 0, 0], [150.0, 0, 0, 0, 0, 0], [300.0, 0, 0, 0, 0, 0]])
+        kept = nl.within_curve(stress, np.array([200.0, 200.0, np.nan]))
+        # (von Mises 300 -> 200, the mean stress stays 100)
+        np.testing.assert_allclose(kept[0], [100 + 400 / 3, 100 - 200 / 3, 100 - 200 / 3, 0, 0, 0])
+        np.testing.assert_allclose(kept[1:], stress[1:])
+
+    def test_how_far_a_face_turned(self):
+        points = np.array([[0.0, 0, 0], [3, 0, 0], [0, 2, 0], [1, 1, 1]])
+        c, s = math.cos(0.3), math.sin(0.3)
+        turned = points @ np.array([[c, s, 0], [-s, c, 0], [0, 0, 1]]) + 5.0
+        self.assertAlmostEqual(math.degrees(0.3), nl.turned_by(points, turned), 6)
 
     def test_a_rubber_is_as_stiff_as_its_card_at_small_strains(self):
         c10, d1 = nl.rubber_numbers({"youngs_mpa": 3.0, "poisson": 0.49})

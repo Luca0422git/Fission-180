@@ -12,6 +12,7 @@ stresses alone look fine.
 Forces in N, moments in N mm. compare and sentence are pure Python."""
 
 from . import simulation_core as core
+from . import simulation_motion_core as motion
 
 # CalculiX prints one force at a node: where a held face meets a face glued across a gap, the
 # glue's pull on that node cannot be told from the constraint's (3342 N on a wall nothing pushed)
@@ -111,8 +112,8 @@ def meant(study, case=None, densities=None):
         data = simulation.item_data(item)
         if core.kind_info("load", data["kind"]).get("family") == "thermal":
             continue  # (heat: simulation_studies_core.heat_balance)
-        if core.kind_info("load", data["kind"]).get("family") == "start":
-            continue  # (a speed at the start of an event pushes nothing)
+        if core.kind_info("load", data["kind"]).get("family") == motion.START:
+            continue  # (a speed at the start pushes nothing)
         if data["kind"] in ("linear_global", "angular_global"):
             rows.append(_global_load(study, item, data["kind"], shapes))
             continue

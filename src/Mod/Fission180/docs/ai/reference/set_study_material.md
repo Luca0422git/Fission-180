@@ -6,7 +6,7 @@ Fusion: SIMULATION > SETUP > MATERIALS > Study Materials. Category: Simulation. 
 
 ## What it does
 
-Choose the material a body is made of in one study only (Fusion's Study Materials; the design keeps its own): material is a key of the material library (steel, stainless, iron, aluminium, aluminium_6061, copper, titanium, abs, pla, pet, nylon, polycarbonate, acetal, acrylic, polypropylene, ptfe, peek, wood, glass) or same_as_model to go back to the body's physical material. safety_basis: what this body's safety factor divides (study_settings sets it for every body; yield: yield strength / von Mises, Fusion's default; ultimate: ultimate tensile strength / 1st principal stress, or the 3rd where the part is pushed together harder than pulled). printed: the body is 3D-printed (FDM) in this study: infill %, walls, line_width mm, layers (solid ones on top and as many below), layer_height mm, direction (what was up on the printer; a print is weakest pulled along it); what is left out stays as it was, or 20 %, 3 of 0.45 mm, 5 of 0.2 mm, Z; {on: false}: solid again. Its stiffness, strength and weight are then an ESTIMATE from published tests: say so. behaviour, in a nonlinear_static study: what the material does past small movements. {model: auto} (default) goes by its data: a metal or plastic with a yield strength yields, a rubber stretches, the rest springs back; elastic never yields; plastic {yield MPa, tangent MPa: the slope past it, 0 = level}, what is left out from the material; curve {table: [[true stress MPa, plastic strain], ...], the first at strain 0}; neo_hooke {c10 MPa, d1 1/MPa} and mooney {c10, c01, d1}, rubbers (d1 = 2 / bulk modulus: small hardly changes volume). Answers the values the study uses (E, Poisson's ratio, density, yield and ultimate strength; for a thermal study conductivity and expansion). study: the study's id or name (create_study answers it; default the newest study).
+Choose the material a body is made of in one study only (Fusion's Study Materials; the design keeps its own): material is a key of the material library (steel, stainless, iron, aluminium, aluminium_6061, copper, titanium, abs, pla, pet, nylon, polycarbonate, acetal, acrylic, polypropylene, ptfe, peek, wood, glass) or same_as_model to go back to the body's physical material. safety_basis: what this body's safety factor divides (study_settings sets it for every body; yield: yield strength / von Mises, Fusion's default; ultimate: ultimate tensile strength / 1st principal stress, or the 3rd where the part is pushed together harder than pulled). printed: the body is 3D-printed (FDM) in this study: infill %, walls, line_width mm, layers (solid ones on top and as many below), layer_height mm, direction (what was up on the printer; a print is weakest pulled along it); what is left out stays as it was, or 20 %, 3 of 0.45 mm, 5 of 0.2 mm, Z; {on: false}: solid again. Its stiffness, strength and weight are then an ESTIMATE from published tests: say so. behaviour, in a nonlinear_static study: what the material does past small movements. {model: auto} (default) goes by its data: a metal or plastic with a yield strength yields, a rubber stretches, the rest springs back; elastic never yields; plastic {yield MPa, tangent MPa: the slope past it, 0 = level}, what is left out from the material; curve {table: [[true stress MPa, plastic strain], ...], the first at strain 0}; neo_hooke {c10 MPa, d1 1/MPa} and mooney {c10, c01, d1}, rubbers (d1 = 2 / bulk modulus: small hardly changes volume). Answers the values the study uses (E, Poisson's ratio, density, yield and ultimate strength; for a thermal study conductivity and expansion).
 
 ## Arguments
 
@@ -30,7 +30,7 @@ A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the desi
 
 ## Answer
 
-A plain sentence, then JSON with: `material`, `from`, `youngs_mpa`, `poisson`, `density`, `yield_mpa`, `ultimate_mpa`, `filled_in`, `safety_basis`, `printed`, `estimate`. The example below shows a real one.
+A plain sentence, then JSON with: `material`, `from`, `youngs_mpa`, `poisson`, `density`, `yield_mpa`, `ultimate_mpa`, `filled_in`, `safety_basis`, `note`, `printed`, `estimate`. The example below shows a real one.
 
 ## Errors
 
@@ -95,6 +95,7 @@ Done: Body1 is PET-Generic, 3D-printed, 30 % in Study 1 - Static Stress (units M
 "density":714.188972,
 "yield_mpa":21.689434,
 "ultimate_mpa":13.400478,
+"note":"PET-Generic, 3D-printed, 30 %: the material's yield strength is above its ultimate tensile strength, so it breaks before it yields. A safety factor by yield strength uses the lower of the two, the ultimate tensile strength.",
 "printed":{"infill":30,"walls":4,"line_width":0.45,"layers":5,"layer_height":0.2,"direction":[0,0,1],"solid_share":0.311,"across_layers":{"stiffness":0.8,"strength":0.38}},
 "estimate":"The values are the body's average along its layers, from published tests of other prints; across_layers: times these. Sources: Prusament PLA and PETG data sheets; Materials 2025, 18, 3262 (PLA at 25 to 100 % infill); Biomimetics 2026, 11, 774 (PLA gyroid); CNC Kitchen (layer adhesion); Gibson and Ashby, Cellular Solids.",
 "safety_basis":"yield"}

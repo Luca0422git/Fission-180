@@ -51,6 +51,10 @@ def side_of(job):
         from . import simulation_time
 
         made = simulation_time.HeatOverTime
+    if kind_of(job.study) == rules.MOLDING:
+        from . import simulation_molding
+
+        made = simulation_molding.Molding
     if kind_of(job.study) == nl.NONLINEAR:
         from . import simulation_nonlinear
 
@@ -68,6 +72,8 @@ def side_of(job):
 
 class Side:
     """What a study type does at the places where it parts from Static Stress."""
+
+    bends = False  # whether it follows movements so large that directions change
 
     def __init__(self, job):
         self.job = job
@@ -107,6 +113,22 @@ class Side:
     def takes(self, item):
         """(caller's thread) whether the type writes this constraint its own way (stiffen)."""
         return False
+
+    def rounds(self, item, model, faces):
+        """(caller's thread) the faces of a constraint the type writes its own way (hold_rounds), the rest
+        being written as every type does."""
+        return ()
+
+    def hold_rounds(self, model, mesh):
+        """(caller's thread) writes those faces."""
+
+    def finer(self):
+        """(caller's thread) {model face index: element size mm} that the type wants smaller."""
+        return {}
+
+    def reaching(self, contacts, cards):
+        """(caller's thread) the contacts with the faces that can come to touch (only when it bends)."""
+        return contacts
 
     def stiffen(self, model, mesh, subs, held):
         """(caller's thread) the constraints it takes, once the nodes the others hold are known."""
@@ -1579,6 +1601,10 @@ def checks(study, case, touching, summary):
     out = []
     pushed = [r for r in summary["loads"] if not r[2]] or summary.get("moved")
     on_mass = bool(summary["gravity"])
+    if kind == rules.MOLDING:
+        from . import simulation_molding
+
+        return simulation_molding.checks(study, case)
     if shake_core.shakes(kind, opts):
         out += _shake_checks(study, case, opts, pushed)
     elif kind == "modal":

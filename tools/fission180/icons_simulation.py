@@ -694,3 +694,39 @@ def _():
         + circle(24, 27, 6.5, HOT)
         + circle(24, 27, 3.2, WARM)
     )
+
+
+# -- Injection Molding (a fill estimate) --------------------------------------------------------
+def _part_filling(x, y, w, h):
+    """A flat part half full of plastic, the front a curve."""
+    return rect(x, y, w, h, GREY[1], 2) + poly(
+        [(x, y), (x + w * 0.52, y), (x + w * 0.64, y + h / 2.0), (x + w * 0.52, y + h), (x, y + h)], PUSH
+    )
+
+
+@icon("sim_injection_molding")
+def _():
+    return (
+        rect(5, 6, 38, 10, GREY[2], 1)
+        + rect(5, 32, 38, 10, GREY[2], 1)
+        + _part_filling(9, 19, 30, 10)
+        + poly([(20, 6), (28, 6), (25.5, 19), (22.5, 19)], PUSH)
+    )
+
+
+@icon("sim_injection")
+def _():
+    return (
+        rect(6, 30, 36, 12, GREY[1], 2)
+        + circle(24, 36, 5.0, PUSH)
+        + poly([(18, 5), (30, 5), (30, 16), (24, 25), (18, 16)], BLUE[1])
+        + line(18, 9, 30, 9, BLUE[2], 1.6)
+    )
+
+
+@icon("sim_process")
+def _():
+    out = ""
+    for y, x in ((12, 32), (24, 16), (36, 26)):
+        out += line(6, y, 42, y, GREY[2], 3.0) + circle(x, y, 5.0, PUSH)
+    return out

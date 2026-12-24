@@ -4,8 +4,8 @@
 
 Fusion's Simulation workspace: first its linear studies, Static Stress (beta 3), and since
 2026-12-23 Modal Frequencies, Structural Buckling, Thermal and Thermal Stress (their own section,
-"Modal, buckling and thermal studies", says where they part from the rest); then Nonlinear Static Stress
-and Quasi-Static Event Simulation ("Nonlinear studies"). Fusion's behaviour with
+"Modal, buckling and thermal studies", says where they part from the rest); then Nonlinear Static Stress,
+Quasi-Static Event Simulation and Event Simulation ("Nonlinear studies"). Fusion's behaviour with
 sources: `docs/fission180/dev/research/fusion-simulation.md`. Plan: `docs/fission180/plan-beta3.md`.
 Fission 180 solves on the person's own computer (FreeCAD's FEM module: Gmsh meshes, CalculiX
 solves); Fusion has solved Static Stress only in Autodesk's cloud since September 2022, so local
@@ -161,7 +161,7 @@ G = guess (the Fission 180 choice when the sources are silent).
 | S3 | First visit without a study: the New Study dialog opens by itself; with studies the active one | Same (the last active study, else the newest) | T[104]; G |
 | S4 | Each open document keeps its own workspace | Each design remembers it; switching design tabs shows that design's workspace; closing a design forgets it (a SETUP dialog of it ends without touching it, and its undo step is closed: it no longer went on in the next design nor held a solve there; its Solve, Pre-check, Load Case Attributes and Contact Manager windows close with it); a reopened design opens in DESIGN | G (mem) |
 | S5 | Leaving: Design in the same drop-down; studies and results stay | Same; the command or sketch open is finished first (as when a command starts), the selection is cleared | A[71] A[65] |
-| S6 | New Study: study types as pictures, the picked one described, Settings gear, Create Study | Tiles of all 11 types; seven can be made (Static Stress, Modal Frequencies, Structural Buckling, Thermal, Thermal Stress, Nonlinear Static Stress, Quasi-Static Event Simulation); the others greyed "Not in Fission 180 yet"; the gear opens Study Settings for the new study; the limits sentence (linear, isotropic, a guide) | A[79] A[6]; outline 7.18 |
+| S6 | New Study: study types as pictures, the picked one described, Settings gear, Create Study | Tiles of all 11 types; seven can be made (Static Stress, Modal Frequencies, Structural Buckling, Thermal, Thermal Stress, Nonlinear Static Stress, Injection Molding as an estimate); the others greyed "Not in Fission 180 yet"; the gear opens Study Settings for the new study; the limits sentence (linear, isotropic, a guide) | A[79] A[6]; outline 7.18 |
 | S7 | Study named "Study 1 - Static Stress", renamed in the browser | Same (the engine numbers it); F2 / Rename in the browser | G (mem) |
 | S8 | Study Settings: General (Remove rigid body modes, off), Mesh (Average Element Size 10 %, Parabolic, curved, turn angle, adjacent ratio, aspect ratio, minimum size, Scale Mesh Size Per Part), Adaptive Mesh Refinement (None), contacts tolerance | All of these, plus an absolute element size and "keep the results in the design file"; Adaptive Mesh Refinement: None / Low / Medium / High (their numbers shown) / Custom (refinements, convergence tolerance, portion refined, the result watched) | A[6] A[37] A[39] T[107] |
 | S9 | Study Materials: a row per body, "(Same as Model)" default, a material for this study only, safety factor on Yield (default) or Ultimate; double-click shows the properties | A row per body (a body inside a component named "<component> / <body>": a design of inserted parts has a "Body1" in every component; the same in the browser's Simulation Model; VEX journey) with In Study, the model's material and the study material; the properties used (E, nu, density, yield, UTS) shown, saying which value Fission 180 filled in where FreeCAD's card had none; the basis is per study (see gaps) | A[9] A[29] A[30] |
@@ -561,6 +561,108 @@ that Heisler's charts are drawn from:
 Known gaps: loads that change with time; the stress over time; melting; values that change with temperature. 20 moments of a
 mesh of 10,000 nodes take about a minute and 10 MB in the file.
 
+## Injection Molding: a fill estimate
+
+(next/simulation-molding, 2026-12-23; spec `docs/fission180/dev/briefs/track-h4-molding.md`; Fusion's names and the plastics' numbers:
+`docs/fission180/dev/research/fusion-injection-molding.md`.) Rules, plastics and sentences `simulation_molding_core.py`, the flow
+`simulation_molding_flow.py` (numpy and SciPy, our own; no CalculiX), the study `simulation_molding.py`, the window
+`simulation_molding_ui.py`.
+
+- **What it is**: a quick estimate of how molten plastic fills one part, called an estimate wherever a result shows (legend, Results
+  Details, report, AI). A pressure or a cooling time can easily be off by 30 %.
+- **Setup**: Setup Summary opens with a new study. LOADS > Injection Locations: click where the melt comes in (more than one is fine; X, Y, Z for an
+  exact place; it moves along when the part grows). MANAGE > Process Settings: Injection Time Automatic (the time with the least pressure,
+  0.05 to 10 s) or Specified, Melt Temperature, Mold Surface Temperature, Maximum Injection Pressure (180 MPa), Mold Opens Along.
+  Structural and thermal loads, constraints, contacts and gravity are greyed: only plastic moves.
+- **Results**: Fill Time, Fill Confidence, Injection Pressure, Solidified Plastic, Time to Ejection Temperature, Weld Lines, Air Traps, Wall
+  Thickness; the time slider plays the melt through the part (grey: not there yet). In words: whether it fills, time, pressure, clamp force,
+  weight, cooling, weld lines, where it fills last and what would make it easier. The clamp force is what the melt presses **while it fills**; the
+  packing after that is not estimated and presses 2 to 10 times harder, so the range that molders count with stands beside it (2 to 5 US tons on a
+  square inch of the area seen along the opening). A hollow that is closed all round is told: no mold makes it. A part that does not fill gets no clamp force. Mold Opens Along, Automatic: X, Y or Z
+  where the part is seen largest; a component that is turned: square to its largest flat side.
+- **Plastics**: ABS, polypropylene and polystyrene, typical values of a kind of plastic, not of a grade; every other material is greyed in Study
+  Materials because no sourced viscosity is here.
+
+| Plastic | Viscosity (Cross-WLF) | The rest |
+|---|---|---|
+| ABS | J. Polymers 2013, 720209 | data sheet of Terluran GP-22 |
+| Polypropylene | PP505P, PAMM 2024, 202400101 | LyondellBasell's primer; ejection temperature 95 °C and diffusivity 0.083 mm²/s of molders' cooling tables |
+| Polystyrene | Styron 615, University of Michigan | data sheet of Styrolution PS 158N |
+
+  These numbers were read in search results, not in the papers themselves: check them there before relying on one. Limits of shear stress and
+  shear rate: Moldex3D's published table.
+- **Which grade** (the review, 2026-12-23; melt flow rates of the constants worked out for the standard's die, without its entry loss): the ABS constants
+  give 20.0 cm³/10 min at 220 °C and 10 kg, the data sheet of Terluran GP-22 says 19: an ordinary molding grade. PP505P gives 3.1 g/10 min, its data sheet
+  2.0: stiff-flowing, ordinary molding grades have 10 to 25. Styron 615 is confirmed in a second paper; its constants give 42 g/10 min at 200 °C and
+  5 kg, the grade's entry on lookpolymers.com says 14: easy-flowing either way, ordinary grades have 4 to 10. So Study Materials, the results, the report
+  and an AI's answers say that an ordinary polypropylene needs roughly 0.6 times the pressure and an ordinary polystyrene roughly 1.3 times (the data
+  sheets' melt flow rates to the power of the melt's n). No ordinary grade could take their place: every published set found contradicts its own melt flow
+  rate or is no ordinary grade: Styron 678 (Fluids 2020, 84, and a thesis) 123 instead of 10 to 11; PS 143E (eXPRESS Polymer Letters 2012, 417) 24 instead of
+  10; the polypropylene of Wang's PVT chapter (InTech) 81 instead of 45. As a check of the rough factors, at the middle settings on four plates: PS 143E
+  needs 0.98 to 1.34 times the pressure of Styron 615, Wang's polypropylene (45 g/10 min) 0.35 to 0.48 times that of PP505P on the three long
+  ones (0.14 on a short thick one, where pressures are small); the rule gives 0.44.
+- The first cooling values of polypropylene (5.5 s for 2 mm, less than ABS) were wrong: 8.2 s now.
+- **AI**: `create_study` type injection_molding, `add_load` injection_location with point, `study_settings` molding, `study_results` (molding: every
+  number, weld lines and air traps with where; time), `study_probe`, `study_report`.
+
+Proof against closed formulas, on Fission 180's own meshes (`headless/sim_molding_check.py`):
+
+| Case | Formula | Fission 180 | Off |
+|---|---|---|---|
+| Strip 100 x 50 x 2 mm, power-law melt: pressure (MPa) | 10.06 | 10.40 | +3.3 % |
+| The same, a Newtonian melt | 6.155 | 6.264 | +1.8 % |
+| The same, ABS at 240 °C, walls as hot (Rabinowitsch) | 17.98 | 18.53 | +3.0 % |
+| The same with elements of 8, 4 and 2.5 mm | 10.06 | 10.36, 10.40, 10.24 | +3.0, +3.3, +1.7 % |
+| Strip with 10 MPa held: how far the melt is (as MPa) | 10 | 10.09 to 10.35 | +0.9 to +3.5 % |
+| 3 mm wall, then 2 mm: elements of 4 mm; of 1.2 mm | 7.491 | 7.683; 7.536 | +2.6; +0.6 % |
+| Disc filled from its middle: pressure | 5.651 | 6.008 | +6.3 % |
+| Disc: the front after 0.5, 1 and 2 s (mm) | 39.94, 56.45, 79.81 | 39.36, 56.31, 79.71 | -1.5, -0.3, -0.1 % |
+| Clamp force of the strip; of the disc (kN) | 25.14; 46.09 | 24.97; 44.87 | -0.7; -2.6 % |
+| Round bar, 4 mm thick, elements of 0.6 mm: power law; Newtonian (MPa) | 9.153; 15.92 | 9.30; 16.67 | +1.6; +4.7 % |
+| The same, elements of 1.2 mm | 9.153; 15.92 | 9.490; 17.52 | +3.7; +10.0 % |
+| Two legs of 3 and 2 mm: how much further the thick one is | 1.5 | 1.517 | +1.1 % |
+| Two gates: pressure (MPa); where the fronts meet (mm) | 3.864; 50 | 4.040; 50.02 | +4.6; 0.0 % |
+| Cooling of a 2 mm wall: ABS (s) | 8.059 | 8.058 | 0.0 % |
+| Melt that went in = volume that is full | | | 0.0 % |
+
+The power-law formulas leave out that the melt also sticks to the narrow sides of the strip, which adds about 2.5 % there (the Newtonian formula
+counts it). A coarse round bar is a polygon: 1.2 mm elements make its section 5.4 % smaller, which is over half of the +10 %.
+
+**With cooling** no formula exists. Against a full numerical solution across the wall (`unit/molding_reference.py`: flow, conduction and
+shearing), 864 cases: ways of 60 to 350 mm in ABS, PP and PS, walls of 0.6 to 3 mm, coldest, middle and hottest settings (one number was set, 1.33,
+on 150 mm ways at the middle settings). That solution first kept its heat wrongly (it lost 3 to 12 % of it, which put it up to 13 °C off at the
+wall); the review corrected it against two independent ones, and the figures are therefore worse than the ones that first stood here:
+
+| Injection time | Off | On average |
+|---|---|---|
+| a tenth of Automatic | +2 to +44 % | +16 % |
+| 0.3 times Automatic | -5 to +30 % | +10 % |
+| Automatic | -17 to +14 % | 0 % |
+| 1.5 times Automatic | -23 to +10 % | -4 % |
+| 2 times | -28 to +6 % | -7 % |
+| 3 times | -38 to +2 % | -13 % |
+| 5 times | -59 to -4 % | -20 % |
+| 8 times | -70 to -9 % | -28 % |
+| 20 times | -90 to -13 % | -39 % |
+
+So from 1.5 times Automatic the study itself says "at least" with its pressure, and how much too low that can be, by how slow the fill is (about
+27 % at 2 times, 47 % at 5 times, 78 % at 20 times; 13 of the 468 cases from 2 times on were further off, by up to 13 points: short ways in thick,
+hot walls, mostly at pressures under 10 MPa): in the
+headline, the sentences, Results Details, the report, Solve Configurations and an AI's answers. How far each plastic flows per millimetre of wall comes out inside
+the ranges molders use (ABS 200 to 250, PP 250 to 350, PS about 250).
+
+**How much the mesh changes**: a plate of 120 x 80 x 2 mm settles, 19.7, 19.7 and 18.5 MPa with elements of 8, 4 and 2 mm. An open tray (100 x 60 x 30 mm,
+2 mm walls, one rib) does not: 23.2, 27.3, 22.4 and 25.4 MPa with 8, 4, 2 and 1.4 mm (18,000 to 129,000 nodes), about 10 % to either side of the middle, up and down
+without getting closer. Its clamp force goes with it, 66 to 80 kN; its filling time (0.92 to 1.0 s) and cooling (11.5 to 11.7 s) hardly move. A finer mesh is
+therefore no surer than the automatic one, and two versions of a part that differ by less than 20 % in pressure cannot be told apart.
+
+**Weld lines** are told where melt that went round an opening of the part, or that came in at two places, meets again at 45° or more. None
+where there is nothing to go round: a huge plate, a short shot, a strip, a cube, a box with a rib and a boss give 0; a frame exactly 1, two gates 1,
+the box with a hole in its floor 1, behind the hole. Fronts that close behind a thick rim without an opening are not told.
+
+Known gaps: runner, sprue and gate losses, packing, shrinkage, warping, sink marks, fibres, jetting, cooling channels, several bodies or inserts; no
+measured molding was compared. Walls less than four times as wide as thick are said to be rough. Parts of 75,000 nodes take about half a minute.
+
 ## Shaking at a frequency
 
 (track/e2-simulation, 2026-12-23. **(Fission 180)**: Fusion's modal study gives the frequencies only.) Rules
@@ -713,6 +815,62 @@ where an element has less than half its volume are no results: they are left out
 **Known gaps**: no speeds, no mass (Event Simulation); no Remote constraints and loads, Point Masses, Rigid Body and Bolt Connectors (refused, with what to do instead);
 nothing cracks or wears; a hook that catches on a sharp edge can stop the solve, which then keeps what it reached.
 
+### Event Simulation
+
+(2026-12-23; research `docs/fission180/dev/research/fusion-event.md`; rules `simulation_event_core.py`, the
+solve `simulation_event.py`, on top of the Quasi-Static one's.) The same bodies that move and meet, now with mass and speed.
+
+| # | Fusion behaviour | Fission 180 |
+|---|---|---|
+| V1 | Total Event Duration, Number of Result Intervals | The same: 0.001 s and 20 at first (1 µs to 10 s) |
+| V2 | Initial Linear Velocity, Initial Angular Velocity | The same, on whole bodies |
+| V3 | Rayleigh damping, Alpha and Beta | The same, off at first. Beta is left out, with a note, where the solver's explicit way cannot take it |
+| V4 | Results over time: Velocity, Acceleration, stress, strain | The same |
+| V5 | Solved in Autodesk's cloud | On this computer: it can take many minutes |
+| V6 | - | **Drop Test**: a height gives the speed, a stiff floor and gravity in one step **(Fission 180)** |
+| V7 | - | **The highest force and when**, the force over the whole hit, and the energies as a check of the solve **(Fission 180)** |
+
+Proof, `Fission180Tests/headless/sim_event_check.py`, through a study as a person makes it:
+
+| Case | Formula | Fission 180 | Off |
+|---|---|---|---|
+| Body thrown up at 980.7 mm/s: how high; its acceleration | 49.033 mm; 9806.6 mm/s2 | 49.033; 9806.6 | 0.00 % |
+| Block thrown and turned: its angle; its way | 1 rad; 10 mm | 0.99985; 10 | -0.02; 0.00 % |
+| Load at once on a bar: its stretch after 2 L / c (twice the slow load's) | 0.09524 mm | 0.09324 mm | -2.1 % |
+| ... after 4 L / c | 0 mm | 0.00236 mm | 2.5 % of the largest |
+| ... the mean force on its hold; energy lost | 10000 N; 0 % | 9991.7 N; 0.4 % | -0.08 % |
+| Bar flies against a wall at 5 m/s: the pressure while it touches, rho c v | 203.01 MPa | 203.03 MPa | +0.01 % |
+| ... how long it touches, 2 L / c | 38.67 µs | 38.51 µs | -0.4 % |
+| ... the push, 2 m v; how fast it comes back | 0.785 N s; 5000 mm/s | 0.77467; 4872 | -1.3; -2.6 % |
+| Bar dropped upright from 1 m (Drop Test): speed; force while it touches | 4428.7 mm/s; 17981 N | 4428.7; 17996 | 0.00; +0.08 % |
+| ... the push; energy lost | 0.6953 N s; 0 % | 0.68395; 1.6 % | -1.6 % |
+| The same bar in library steel (E 200000, nu 0.3) through the AI's `drop_test`: how long it touches | 39.75 µs | 40.89 µs | +2.9 % |
+| ... the push, 2 m v | 0.6997 N s | 0.7042 N s | +0.6 % |
+| 1 kg lands on a beam | `fusion-event.md` part 7 | **open**: not solved after 900 s | |
+| Ball bounces (Hertz); rigid block that spins; bar past its yield strength; block slides to rest; driven parts | `fusion-event.md` part 7 | **open** | |
+
+Pressure and force are means over the middle of the touch, on one coarse mesh each. The very first peak of a hard, flat hit reads up to a third too high
+(`dev/research/calculix-dynamics.md`); the AI's answers say so.
+
+**Known gaps**: no parts that break (Fusion's element deletion), no material that is stronger when it is hit fast, no air. No Remote constraints and loads,
+Point Masses, Rigid Body and Bolt Connectors, as in the Quasi-Static study. How long an event has to be is not worked out beforehand: the result says when a held rigid
+body is still pushed on at its end.
+
+### In the window
+
+- **Nonlinear Static Stress**: steps and load curve in Study Settings (`simulation_steps_settings.py`), a curve on a load, the behaviour
+  of a material under Study Materials; in the results the slider of the moments, true size, **Step Curve** (`simulation_steps_ui.py`:
+  the result at clicked points, or the force of a constraint) and the list of moments in Results Details and the report.
+- **The event studies** (`simulation_motion_ui.py`): CONSTRAINTS > Rigid Bodies, Prescribed Translation, Prescribed Rotation; LOADS > Initial
+  Linear Velocity, Initial Angular Velocity (Event Simulation only). A rigid body lights up whole and the dialog says it is held
+  whole. Automatic Contacts opens **Global Contacts** (one friction), the Contact Manager lists the pairs. What a study has no use
+  for is greyed with its reason.
+- **Event Simulation** (`simulation_event_ui.py`): LOADS > **Drop Test (Fission 180)**: height, floor (a new plate or a clicked body) and
+  length of the event; it says how fast the parts hit. Velocity and Acceleration in the legend, in m/s and g (ft/s in an inch
+  design); Step Curve over the time draws the force of a hit at every time it was kept, and the energies.
+
+GUI scenarios: `simres_nonlinear.py`, `simres_quasi_static.py`, `simres_event.py`.
+
 ### For an AI
 
 `create_study` type nonlinear_static, `study_settings` steps and load_curve, `set_study_material` behaviour, `add_load` /
@@ -725,6 +883,11 @@ yielding or rubber, and Static Stress's own answers point to it. The types offer
 `create_study` type quasi_static: `add_constraint` prescribed_translation / prescribed_rotation with a curve in steps, `set_study_material` behaviour
 `{model: rigid}`, `study_settings` friction, step_intervals and contacts (separation with its friction, bonded, no_contact; contact_type is refused).
 `study_results` time counts steps; forces has every constraint's force over the moments, the largest and when. What is specific to them is in `ai/actions/simulate_steps.py`, by `nl.stepped`, for the event studies too.
+
+`drop_test` (height, direction, floor, event_duration) sets a whole drop up in one undo step, with the study when there is none. By hand: `create_study` type
+event, `add_load` linear_velocity / angular_velocity, `study_settings` event_duration, event_intervals, event_damping and friction. `study_results` answers forces
+(over the time, the highest and when), contact (when a rigid, fixed body is touched and for how long), the energies in mJ, velocity and acceleration. `plan_approach` says when Static Stress with a braking load is enough
+and how to keep the solve short. Through the AI's tools: `sim_event_ai_check.py`.
 
 ## A study solved for every configuration
 

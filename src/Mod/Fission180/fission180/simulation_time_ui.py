@@ -93,6 +93,9 @@ class TimeBar(QtWidgets.QFrame):
             else "The temperature of points you click, drawn over the time"
         )
         self.curve_button.clicked.connect(lambda: open_curve(self.session))
+        if session.kind == rules.MOLDING:
+            self.slider.setToolTip("Drag to see how far the plastic has got")
+            self.curve_button.hide()
         row.addWidget(self.curve_button)
         self.timer = QtCore.QTimer(self)
         self.timer.setInterval(PLAY_MS)
@@ -397,7 +400,7 @@ class CurveChart(QtWidgets.QWidget):
         for y, said in sorted(ends):
             if y - last >= high:
                 painter.drawText(
-                    QtCore.QRectF(area.right() + 4, y - high / 2, 60, high),
+                    QtCore.QRectF(area.right() + 4, y - high / 2, 100, high),
                     QtCore.Qt.AlignLeft | QtCore.Qt.AlignVCenter,
                     said,
                 )

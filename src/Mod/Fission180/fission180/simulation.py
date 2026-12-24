@@ -94,6 +94,9 @@ HEAT_PROPS = {  # per node, of the studies that find temperatures (Â°C, kW/m2, Â
     "heat_flux_z": "Fission180HeatFluxZ",
     "gradient": "Fission180ThermalGradient",
 }
+HEAT_PROPS.update(  # (and what an Injection Molding study finds: "Fission180FillTime"...)
+    (key, "Fission180" + key.title().replace("_", "")) for key, _t, _u in core.MOLD_RESULTS
+)
 TYPE_PROP = "Fission180Type"
 GEOMETRY_TOL = 1e-3  # mm: a model face lies on a picked face when its points are this close
 
@@ -485,6 +488,10 @@ def create_study(doc, kind="static_stress", label=None, study_bodies=None):
     _save(obj, STUDY_PROP, {"type": kind, "settings": core.settings(), "materials": {}})
     if study_bodies:
         obj.SimBodies = list(study_bodies)
+    if kind == rules.MOLDING:
+        from . import simulation_molding
+
+        simulation_molding.begin(obj)
     _clean(obj)
     return obj
 
@@ -2020,8 +2027,8 @@ def _walls(shape, held):
 
 def _coarse_walls(study, found, kind, case):
     """The pre-check's sentences for bodies whose elements are too long for their walls."""
-    if kind == "thermal" or not found:
-        return []  # (heat goes through a wall right whatever its elements)
+    if kind in ("thermal", rules.MOLDING) or not found:
+        return []  # (heat and melt go through a wall right whatever its elements)
     opts = settings(study)["mesh"]
     shapes = {body.Name: simplify.shape_of(study, body) for body in found}
     whole = App.BoundBox()
@@ -3390,6 +3397,7 @@ def _contact_plan(study, model, owners):
         return [], {}
     pairs = []
     touching = contacts(study)
+    kinds = {frozenset((a.Name, b.Name)): kind for a, b, kind in touching}
     glued = {}
     for a, b, kind in touching:
         if kind in ("bonded", "offset_bonded"):
@@ -3420,8 +3428,20 @@ def _contact_plan(study, model, owners):
         a_solids = [i for i, o in enumerate(owners, 1) if o.Name in side_a]
         b_solids = [i for i, o in enumerate(owners, 1) if o.Name in side_b]
         if a_solids and b_solids:
+            # a body on one side can have a contact of its own with one on the other side (a plate two
+            # blocks stand on, glued to both): that one is not this one's to cut
+            own, stay = [], []
+            for i in a_solids:
+                for j in b_solids:
+                    names = frozenset((owners[i - 1].Name, owners[j - 1].Name))
+                    if names == {a.Name, b.Name} or names not in kinds:
+                        own.append((i, j))
+                    elif kinds[names] in ("bonded", "offset_bonded"):
+                        stay.append((i, j))
             pairs.append(
                 {
+                    "own": own,
+                    "stay": stay,
                     "label": "%s and %s" % (a.Label, b.Label),
                     "type": opts["type"],
                     "friction": opts["friction"],
@@ -4062,8 +4082,12 @@ def _solver_cards(
             for sub in subs[item.Name]:
                 taken.update(mesh.nodes_of(model, sub))
             continue
-        item_rows, nodes = _constraint_rows(item, model, mesh, subs[item.Name])
-        if not nodes:
+        own = side.rounds(item, model, subs[item.Name]) if side is not None else ()
+        rest = [s for s in subs[item.Name] if s not in own]
+        item_rows, nodes = _constraint_rows(item, model, mesh, rest)
+        for sub in own:
+            taken.update(mesh.nodes_of(model, sub))
+        if not nodes and not own:
             raise SimulationError(
                 "%s found no mesh nodes on what it holds: make the mesh finer there." % item.Label
             )
@@ -4128,6 +4152,7 @@ def _solver_cards(
         if kind == "spc" and data[1]:
             moved.setdefault((node, data[0]), source)
     if side is not None:
+        side.hold_rounds(model, mesh)
         side.stiffen(model, mesh, subs, set(directions) | {n for n, _dof in tied})
     loads, loads_by = {}, {}
     for item in items(study, "load", case):
@@ -4327,19 +4352,23 @@ def _straighten_input(path):
 
 
 # -- the mesh: Gmsh's size fields, Netgen when Gmsh fails, statistics ------------------------------
-def _size_fields(study, model, owners, subs, global_size, view=None):
+def _size_fields(study, model, owners, subs, global_size, view=None, finer=None):
     """Gmsh .geo lines for the local mesh controls and Scale Mesh Size Per Part: a size
     field per control (the picked faces / edges / bodies get the control's size, which grows
-    back to the global size at the study's adjacent size ratio), combined with Min."""
+    back to the global size at the study's adjacent size ratio), combined with Min. finer: {model
+    face index: size} the study type adds."""
     opts = settings(study)["mesh"]
     ratio = float(opts["adjacent_ratio"])
     lines, finals = [], []
     n = 100  # (FreeCAD's .geo uses no fields itself without boundary layers)
-    for item in items(study, "mesh"):
-        if item.Suppressed or item.Name not in subs:
-            continue
-        size = float(core.options("mesh", "local", item_data(item)["options"])["size"])
-        picked = subs[item.Name]
+    controls = [
+        (float(core.options("mesh", "local", item_data(item)["options"])["size"]), subs[item.Name])
+        for item in items(study, "mesh")
+        if not item.Suppressed and item.Name in subs
+    ]
+    for size in sorted(set((finer or {}).values())):
+        controls.append((size, ["Face%d" % f for f, s in sorted(finer.items()) if s == size]))
+    for size, picked in controls:
         faces = [s[4:] for s in picked if s.startswith("Face")]
         edges = [s[4:] for s in picked if s.startswith("Edge")]
         solids = [s[5:] for s in picked if s.startswith("Solid")]
@@ -4960,6 +4989,11 @@ class Job:
             if "MeshSizeFromCurvature" in self._mesh.PropertiesList:
                 turn = max(float(settings(self.study)["mesh"]["max_turn"]), 5.0)
                 self._mesh.MeshSizeFromCurvature = int(round(360.0 / turn / self._mesh_scale))
+        finer = self._side.finer() if self._side is not None else {}
+        if finer:
+            smallest = _mesh_sizes(self.study, self._model_shape, self._owners)[1]
+            smallest = min([smallest] + [size / 2.0 for size in finer.values()])
+            self._mesh.CharacteristicLengthMin = "%r mm" % (smallest * self._mesh_scale)
         tools = GmshTools(self._mesh)
         # GmshTools.prepare() without get_gmsh_command(): that one only looks on the PATH and
         # reports an error when Gmsh is elsewhere (next to Fission 180 on Windows)
@@ -4973,7 +5007,9 @@ class Job:
         size = _global_size(self.study, self._model_shape) * self._mesh_scale
         _write_fields(
             tools.temp_file_geo,
-            _size_fields(self.study, self._model_shape, self._owners, self._subs, size, self._pos),
+            _size_fields(
+                self.study, self._model_shape, self._owners, self._subs, size, self._pos, finer
+            ),
         )
         self._mesh_tools = tools
         self._background([tools.gmsh_bin, "-", tools.temp_file_geo], "mesh")
@@ -5365,8 +5401,12 @@ class Job:
         elif self._contact_info:
             youngs = max(m[1] for m in materials)
             penalty = core.contact_penalty(youngs, self.mesh_info.get("size") or 1.0)
+            follows = self._side is not None and self._side.bends
+            found = self._contact_info
+            if follows:
+                found = self._side.reaching(found, cards)
             lines, nonlinear = sio.contact_cards(
-                self._contact_info, penalty, tied_down, self._equation_nodes, taken
+                found, penalty, tied_down, self._equation_nodes, taken, bends=follows
             )
             extra["model"] += "\n".join(lines) + "\n"
             extra["nonlinear"] = nonlinear
@@ -6305,6 +6345,12 @@ class Results:
             return list(getattr(r, EVENT_PROPS[key]))
         if key in HEAT_PROPS:
             if HEAT_PROPS[key] not in r.PropertiesList:
+                if HEAT_PROPS["fill_time"] in r.PropertiesList:
+                    from . import simulation_molding
+
+                    found = simulation_molding.values(r, key)
+                    if found is not None:
+                        return found
                 raise SimulationError("These results have no %s." % core.result_title(key))
             return list(getattr(r, HEAT_PROPS[key]))
         if key == "heat_flux":

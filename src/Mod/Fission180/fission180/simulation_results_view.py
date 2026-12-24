@@ -135,11 +135,18 @@ class ResultDisplay:
         self.material.specularColor.setValue(0.12, 0.12, 0.12)
         self.material.shininess.setValue(0.25)
         faces.addChild(self.material)
+        # (no mipmaps: smaller copies of the map mix it with its second row, the grey of "no value",
+        # and grey spots stand where the result changes fast)
+        self.plain = coin.SoComplexity()
+        self.plain.textureQuality.setValue(0.3)
+        self.plain.value.setIgnored(True)
+        self.plain.type.setIgnored(True)
         self.texture = coin.SoTexture2()
         self.texture.wrapS = coin.SoTexture2.CLAMP
         self.texture.wrapT = coin.SoTexture2.CLAMP
         self.texture.model = coin.SoTexture2.MODULATE
         self.set_texture(core.texture_rows())
+        faces.addChild(self.plain)
         faces.addChild(self.texture)
         self.texcoords = coin.SoTextureCoordinate2()
         faces.addChild(self.texcoords)
@@ -183,6 +190,7 @@ class ResultDisplay:
         wire_style = coin.SoDrawStyle()
         wire_style.lineWidth.setValue(1.4)
         wire.addChild(wire_style)
+        wire.addChild(self.plain)
         wire.addChild(self.texture)
         wire.addChild(self.texcoords)
         wire.addChild(binding)
@@ -247,6 +255,7 @@ class ResultDisplay:
         cap_material.ambientColor.setValue(0.45, 0.45, 0.45)
         cap_material.specularColor.setValue(0.12, 0.12, 0.12)
         cap.addChild(cap_material)
+        cap.addChild(self.plain)
         cap.addChild(self.texture)
         self.cap_coords = coin.SoCoordinate3()
         self.cap_texcoords = coin.SoTextureCoordinate2()
