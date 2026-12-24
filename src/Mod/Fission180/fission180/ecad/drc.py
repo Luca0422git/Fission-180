@@ -1487,7 +1487,9 @@ class Checker:
                          [one.uid], (one.x, one.y))
         for name, part in nets.parts.items():
             one = matched.get(name)
-            if one is not None:
+            if one is not None and not part.on_board:
+                self.add("extra_footprint", "%s is on the board; the schematic says it does not belong there." % name, [one.uid], (one.x, one.y))
+            elif one is not None:
                 self._against(name, part, one, nets)
             elif part.on_board:
                 self.add("missing_footprint", "%s (%s) is in the schematic, but not on the board." % (name, part.value or "no value"),

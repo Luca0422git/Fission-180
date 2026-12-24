@@ -292,7 +292,7 @@ def deck(design, supplies=None, ground=None, extra="", switched=None):
             out.left_out.append((reference, "it is marked as not fitted"))
             continue
         placed = info.placed[0][1] if info.placed else None
-        if placed is not None and not placed.in_simulation or info.fields.get("Sim.Enable") == "0":
+        if placed is not None and not info.placed[0][0].says(placed, "in_simulation") or info.fields.get("Sim.Enable") == "0":
             out.left_out.append((reference, "it is marked as not for the simulation"))
             continue
         part = _part_of(info, shelf)
