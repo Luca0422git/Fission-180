@@ -135,7 +135,7 @@ jump is named when it is large (8 % of the largest force).
 moments in its own checks. It says by how many millimetres the shaft is too thick, also when that is only 0.001 mm in an imported part. Draw the
 shaft where it ends up, move it by 0 mm and set Friction to 0 instead: the study then shows the Contact Pressure and the stress of both parts. The push to move it is
 about the friction coefficient x that pressure x the area where the two touch. With the usual mesh the pressure came out 8 % too low in a ring
-10 mm thick, with elements of a fifth of its wall (Settings > Mesh) 4 %. A cone in a cone, or a face that only looks round (some imported
+10 mm thick, with elements of a fifth of its wall (Settings > Average Element Size) 4 %. A cone in a cone, or a face that only looks round (some imported
 parts), is not recognised: there you get a push, and the same doubt holds. A shaft that fits or has room, flat parts and snap hooks are not meant.
 
 Good to know: move a part by a distance, not by a force. Past its tightest point a snap fit lets go, and a force would throw the part. Two
