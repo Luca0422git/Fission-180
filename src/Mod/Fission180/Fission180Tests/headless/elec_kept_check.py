@@ -18,7 +18,7 @@ import FreeCAD as App
 from fission180 import bodies, components, electronics, electronics_browser, versions
 from fission180 import electronics_board3d as board3d
 from fission180 import electronics_enclosure as enclosure
-from fission180 import electronics_library, electronics_sketch
+from fission180 import electronics_files, electronics_library, electronics_sketch
 from fission180.ecad import lib_ops, outline, sch_ops, script_board, script_sch, sync
 from fission180.ecad.units import MM
 
@@ -210,6 +210,15 @@ def asked():
         next(f for f in design.board.footprints[0].fields if f.name == "Reference").value = "X\udcff"
     say("X\ufffd" in [one.Label for one in doc.Objects], "half a character in a part's name", ascii([one.Label for one in doc.Objects]))
     doc.undo()
+
+    folder = tempfile.mkdtemp()
+    path = os.fsdecode(os.path.join(os.fsencode(folder), b"odd\xff.kicad_pcb"))
+    with open(path, "w", encoding="utf-8") as file:
+        file.write('(kicad_pcb (version 20240108) (generator "x") (general (thickness 1.6)) (paper "A4") (layers (0 "F.Cu" signal) (31 "B.Cu" signal)) (net 0 ""))')
+    opened = electronics_files.open_file(path)
+    say(len(electronics.designs(opened)) == 1, "a file whose name has odd bytes opens", ascii(opened.Label))
+    App.closeDocument(opened.Name)
+    App.setActiveDocument(doc.Name)
 
     # -- an outline and a box in one call
     sketch = step(doc, "Sketch", lambda: _drawn(doc, 60, 40))

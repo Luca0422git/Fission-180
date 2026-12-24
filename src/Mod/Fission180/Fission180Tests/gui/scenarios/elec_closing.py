@@ -287,8 +287,53 @@ def a_panel_whose_design_closes():
     h.check("the panel went with its design", not Gui.Control.activeDialog())
 
 
+def recovery_copies():
+    """A change of the schematic or the board alone makes the design a changed one: its recovery copy holds it."""
+    import os
+    import tempfile
+    import zipfile
+
+    from fission180 import versions_ui
+    from fission180.ecad import script_board
+
+    def holds(text):
+        found = versions_ui.recovery()
+        with zipfile.ZipFile(os.path.join(found.folder, next(one for one in os.listdir(found.folder) if one.endswith(".FCStd")))) as box:
+            return text in box.read("Document.xml").decode("utf-8")
+
+    doc, obj = lamp()
+    page = schematic(obj)
+    doc.saveAs(os.path.join(tempfile.mkdtemp(prefix="fission180-elec-recovery-"), "Lamp.FCStd"))
+    Gui.getDocument(doc.Name).Modified = False  # (as the Save command leaves it)
+    page.refresh()
+    board(obj)
+    h.settle()
+    h.check("saved: nothing to copy", versions_ui.recovery().save_all() == 0)
+    uid = next(one.uid for one in page.design.schematic.top.symbols if one.symbol.endswith(":R"))
+    with elec().edit(obj, "Value", ["schematic"]) as design:
+        from fission180.ecad import sch_ops
+
+        sch_ops.set_value(design, uid, "471 ohm")
+    h.settle()
+    h.check("a value is in the copy", versions_ui.recovery().save_all() == 1 and holds("471 ohm"))
+    with elec().edit(obj, "Hole") as design:
+        script_board.run(design, [{"do": "text", "text": "Lamp 471", "at": [2, 2]}])
+    h.settle()
+    h.check("and what came after it", versions_ui.recovery().save_all() == 1 and holds("Lamp 471"))
+    h.check("once", versions_ui.recovery().save_all() == 0)
+    was = elec().texts_of(obj)
+    doc.save()
+    doc.undo()
+    h.settle()
+    h.check("Undo after Save goes back, and there is something to save", elec().texts_of(obj) != was and versions_ui.is_modified(doc))
+    doc.redo()
+    h.settle()
+    h.check("Redo brings it again", elec().texts_of(obj) == was)
+    App.closeDocument(doc.Name)
+
+
 def workspace():
     Gui.activateWorkbench("Fission180Workbench")
 
 
-h.run("elec_closing", [workspace, panels_cancelled, a_refused_outline, a_panel_whose_design_closes] + steps(), paced_by="state")
+h.run("elec_closing", [workspace, recovery_copies, panels_cancelled, a_refused_outline, a_panel_whose_design_closes] + steps(), paced_by="state")
