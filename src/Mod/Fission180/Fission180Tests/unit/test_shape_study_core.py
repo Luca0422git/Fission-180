@@ -22,6 +22,7 @@ class Criteria(unittest.TestCase):
         self.assertEqual(out["mirror"], [True, False, False])
         self.assertNotIn("new", out)
         self.assertEqual(score.options("not json"), score.options({}))
+        self.assertEqual(score.options({"safety": 20.0})["safety"], core.SAFETY_CAP)  # (a check counts no further)
 
     def test_target_weight(self):
         opts = score.options({"target": "mass", "mass": 0.05})
@@ -32,6 +33,7 @@ class Criteria(unittest.TestCase):
 
     def test_words(self):
         self.assertEqual(score.words(score.options({})), "Stiffest at 30 % of the weight")
+        self.assertEqual(score.words(score.options({"movement": 0.5})), "Stiffest at 30 % of the weight, moving 0.5 mm at most")
         text = score.words(score.options({"goal": "light", "movement": 0.5, "make": "print", "mirror": [True, False, True]}))
         self.assertEqual(text, "Lightest with a safety factor of 2, moving 0.5 mm at most, 3D printed without supports, "
                                "same on both sides in X and Z")
@@ -148,6 +150,14 @@ class Verdict(unittest.TestCase):
         state, head, rest = rules.headline("shape_optimization", done)
         self.assertEqual((state, head, rest[-1]), ("below", "Weaker.", "Try again."))
         self.assertIn("too weak", rules.short_headline("shape_optimization", done)[1])
+        self.assertIn("(30 g of 100 g)", rest[0])
+        done["shape"].update(wanted=1.5, imperial=True)  # (strong enough, so it is the movement)
+        self.assertTrue(rules.short_headline("shape_optimization", done)[1].endswith("safety factor 1.5, but it moves too far"))
+        self.assertIn("(1.06 oz of 3.53 oz)", rules.headline("shape_optimization", done)[2][0])
+        done["shape"].update(state="unknown")
+        state, text = rules.short_headline("shape_optimization", done)
+        self.assertEqual(state, "doubt")
+        self.assertTrue(text.endswith("do not rely on it yet"))
 
 
 class Items(unittest.TestCase):
@@ -197,6 +207,22 @@ class Cubes(unittest.TestCase):
         self.assertEqual(set(cells[:, 2]), {1, 2})
         near = score.cells_near(self.grid, self.solid, [(0, y + 0.5, z + 0.5) for y in range(6) for z in range(4)], 2.0)
         self.assertEqual(near.sum(), 2 * 6 * 4)
+        thin = score.cells_near(self.grid, self.solid, [(0, y + 0.5, z + 0.5) for y in range(6) for z in range(4)], 0.1)
+        self.assertEqual(np.argwhere(thin)[:, 0].max(), 0)
+        self.assertEqual(thin.sum(), 6 * 4)
+
+    def test_a_region_smaller_than_a_cube_still_keeps_one(self):
+        rng = np.random.default_rng(2)
+        for _i in range(200):
+            turn = np.linalg.qr(rng.normal(size=(3, 3)))[0]
+            centre = rng.uniform((1, 1, 1), (9, 5, 3))
+            for small in ({"shape": "sphere", "radius": 0.01}, {"shape": "cylinder", "radius": 0.01, "length": 0.01},
+                          {"shape": "box", "sizes": [0.01, 0.01, 0.01]}):
+                region, grown = score.at_least_a_cube(dict(small, centre=centre, axes=turn), 1.0)
+                self.assertTrue(grown)
+                self.assertTrue(score.cells_in(self.grid, self.solid, region).any(), region)
+        same, grown = score.at_least_a_cube({"shape": "box", "centre": (5, 3, 2), "axes": np.eye(3), "sizes": [3.0, 3.0, 1.0]}, 1.0)
+        self.assertEqual((same["sizes"], grown), ([3.0, 3.0, 1.0], False))
 
     def test_kept_mesh(self):
         points = np.array([(0, 0, 0), (1.5, 0, 0), (0, -2.25, 0), (0, 0, 1000.1234)])

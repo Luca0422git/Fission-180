@@ -6434,7 +6434,8 @@ def same_signature(study, saved):
 def _fingerprint(study):
     """[signature, the same as it was written until 2026-12-24, until 2026-12-23]"""
     parts = []
-    for body in chosen_bodies(study):  # (a body a point mass stands for gives its mass)
+    # (a body a point mass stands for gives its mass; a type with its own solver may name the ones it takes)
+    for body in own_solver.ask(study, "fingerprint_bodies") or chosen_bodies(study):
         parts.append(_shape_facts(body))
         name, props, _source = study_material(study, body)
         parts.append(json.dumps([name, props], sort_keys=True, default=str))

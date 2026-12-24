@@ -759,12 +759,13 @@ def refused(command):
     is (or no study)."""
     from . import simulation_studies_core as rules
 
-    if command == "Fission180_SimSolveConfigurations" and _doc() is not None:
+    kind = active_kind()
+    why = rules.refuses(kind, command) if kind else ""
+    if not why and command == "Fission180_SimSolveConfigurations" and _doc() is not None:
         from . import simulation_configurations
 
         return simulation_configurations.problem(_doc())
-    kind = active_kind()
-    return rules.refuses(kind, command) if kind else ""
+    return why
 
 
 class _SetupCommand:

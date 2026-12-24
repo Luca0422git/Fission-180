@@ -510,6 +510,7 @@ def emissivity_of(name, conductivity):
 MARGIN = 10.0  # K: closer to its limit than this (or than the result's own doubt) is "close"
 STATES = {"over": "Too hot", "close": "Close to its limit", "ok": "Stays cool enough", "none": "No limit given",
           "unknown": "Not known: it did not settle", "rough": "Not judged: use a finer grid"}
+TO_BE_SURE = " (use a finer grid to be sure)"  # behind "Too hot" when the doubt could take it back
 # the grid's doubt that is too much to judge a part by: this share of its rise over the room (from 2 K on), or its way to the limit
 DOUBT_MOST, DOUBT_LEAST = 0.25, 2.0
 # more heat than this share missing in the balance: not a result to trust
@@ -554,12 +555,19 @@ def trusted(cooling):
 
 def judged(cooling, part):
     """A part's state as it may be said, everywhere (table, 3D view, report, AI tools): "unknown" where the solve is not to
-    be trusted, whatever its number, "rough" where the grid leaves too much doubt."""
+    be trusted, whatever its number, "rough" where the grid leaves too much doubt to call it cool enough. The doubt stands in
+    the way of a green, never of a red: a part over its limit is "over" (judged_words says what the doubt is)."""
     if part["state"] == "none":
         return "none"
     if not trusted(cooling):
         return "unknown"
-    return "rough" if too_rough(cooling, part) else part["state"]
+    return "rough" if part["state"] != "over" and too_rough(cooling, part) else part["state"]
+
+
+def judged_words(cooling, part):
+    """The same in words, for the table and the AI tools."""
+    state = judged(cooling, part)
+    return STATES[state] + (TO_BE_SURE if state == "over" and too_rough(cooling, part) else "")
 
 
 def too_rough(cooling, part):
@@ -654,9 +662,9 @@ def sentences(cooling, units=None):
     hottest, closest = (_hottest(parts), _closest(parts)) if trusted(cooling) else (None, None)
     for part in over:
         out.append(
-            "%s is too hot: %s, %s over its limit of %s."
+            "%s is too hot: %s, %s over its limit of %s%s."
             % (part["label"], hot(part), apart(peak(part) - part["limit"]),
-               shown(part["limit"], "temperature"))
+               shown(part["limit"], "temperature"), TO_BE_SURE if too_rough(cooling, part) else "")
         )
     for part in rough:
         known = part["unsure"] is not None and part["unsure"] == part["unsure"]
@@ -738,7 +746,7 @@ def table_rows(cooling, units=None):
                 + (", up to " + shown(peak(part), "temperature") if peak(part) > part["highest"] and trusted(cooling) else ""),
                 shown(part["limit"], "temperature"),
                 shown(part["power"], "power") if part.get("power") else "-",
-                STATES[judged(cooling, part)] if part["state"] != "none" else "",
+                judged_words(cooling, part) if part["state"] != "none" else "",
             ),
         )
         for part in cooling.get("parts") or []
@@ -777,7 +785,7 @@ def sure_words(cooling, units=None):
     return ([words] if words else []) + said + [LIMITS_SHORT]
 
 
-_DOUBTS = ("The temperatures may be off by", "The air never comes to rest", NO_DOUBT_KNOWN)
+_DOUBTS = ("The temperatures may be off by", "Do not rely on the temperature of ", "The air never comes to rest", NO_DOUBT_KNOWN)
 
 
 def solver_words(words):
@@ -913,6 +921,7 @@ def short_headline(done):
     if over:
         worst = min(over, key=lambda p: p["limit"] - peak(p))
         said = "%s is too hot" % worst["label"] if len(over) == 1 else "%d parts are too hot" % len(over)
+        said += TO_BE_SURE if all(too_rough(cooling, p) for p in over) else ""
     elif rough:
         said = "Not judged: use a finer grid"
     elif closest is None:
@@ -928,6 +937,7 @@ LIMITS = (
     "first look: use Normal for numbers. Parts beside narrow slots may really be warmer than shown, a part alone in a fan's air "
     "cooler, and fins in a fan's air with fewer than 4 cells between them can read 30 % too hot. When the air swings evenly, "
     "parts are judged by their highest value: that does not promise that it is right. "
+    "\"May be off by\" counts what another grid changes; the real error can be larger. "
     "Results are a guide, not a guarantee: measure a real case before you rely on it."
 )
 

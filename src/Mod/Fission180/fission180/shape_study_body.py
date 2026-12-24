@@ -16,8 +16,9 @@ from . import simulation_core as core
 SimulationError = core.SimulationError
 TYPE = "ShapeOptimized"  # Fission180Type of the step
 KINDS = ("solid", "mesh")
-NOT_FINISHED = {score.WEAK: " (too weak)", score.UNKNOWN: " (not checked)"}
+NOT_FINISHED = {score.TOO_WEAK: " (too weak)", score.MOVES: " (moves too far)", score.NOT_KNOWN: " (not checked)"}
 STUDY_LINK = "Fission180ShapeStudy"  # on the step: the study it came from
+SAFETY_PROP = "Fission180ShapeSafety"  # on the step: the safety factor it was made for
 
 
 def _container(body):
@@ -72,14 +73,14 @@ def body_from(doc, shape, label, like=None, kind="solid", study=None, step=TYPE,
 
 
 def targets_of(study):
-    """(lower, upper) safety factor targets of a Static Stress study's results: for the check of an optimized body what its Shape
-    Optimization study wanted, so the two never say different things of one number; None otherwise (the usual targets)."""
+    """(lower, upper) safety factor targets of a Static Stress study's results: for the check of an optimized body what it was made
+    for (kept on its step: the Shape Optimization study may ask for something else by now, or be gone), so the two never say
+    different things of one number; None otherwise (the usual targets)."""
     try:
         for body in sim.study_bodies(study):
             for step in getattr(body, "Group", ()):
-                source = getattr(step, STUDY_LINK, None)
-                if source is not None and shape_study.is_shape(source):
-                    wanted = float(shape_study.criteria(source)["safety"])
+                wanted = float(getattr(step, SAFETY_PROP, 0.0) or 0.0)
+                if wanted > 0:
                     return wanted, max(2.0 * wanted, 6.0)
     except Exception as exc:
         warn("safety factor targets: %s" % exc)
@@ -127,11 +128,15 @@ def put(study, kind="solid", check=True):
     original = doc.getObject(shape_study.found(study).get("body") or "")
     original = original if original is not None and bodies.is_body(original) else None
     # (a body stays in the design long after the result card is gone: its name says when the check did not find it good)
-    state = shape_study.found(study).get("state")
-    name = "%s, optimized%s" % (original.Label if original is not None else study.Label, NOT_FINISHED.get(state, ""))
+    done = shape_study.found(study)
+    state = done["state"]
+    name = "%s, optimized%s" % (original.Label if original is not None else study.Label, NOT_FINISHED.get(score.outcome(done), ""))
 
     mesh = shape_study.mesh_of(study) if kind == "mesh" else None
     body = body_from(doc, solid, name, original, kind, study, mesh=mesh)
+    if kind == "solid" and body.Tip is not None:
+        bodies.add_prop(body.Tip, "App::PropertyFloat", SAFETY_PROP, "Fission180")
+        setattr(body.Tip, SAFETY_PROP, float(done["wanted"]))
     checked = None
     if kind == "solid" and check and original is not None:
         setup = shape_setup.setup_of(study, [original])

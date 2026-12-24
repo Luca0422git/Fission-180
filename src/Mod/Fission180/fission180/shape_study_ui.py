@@ -160,7 +160,7 @@ class CriteriaPanel(dialogs._SimPanel):
             percent = self.target.currentData() == "percent"
             make = self.make.currentData()
             for field, on in ((self.target, stiff), (self.percent, stiff and percent), (self.mass, stiff and not percent),
-                              (self.movement, not stiff), (self.up, make == "print"), (self.overhang, make == "print"),
+                              (self.up, make == "print"), (self.overhang, make == "print"),
                               (self.ways, make == "mill"), (self.tool, make == "mill"), (self.along, make == "cut"),
                               (self.depth, self.keep.isChecked())):
                 _row(self.layout, field, on)
@@ -202,9 +202,9 @@ class CriteriaPanel(dialogs._SimPanel):
         low, high = 1.0, 100.0
         if values["goal"] == "stiff" and values["target"] == "percent" and not low <= values["percent"] <= high:
             return "Keep between 1 and 100 % of the part."
-        if values["safety"] <= 0:
-            return "The safety factor wanted must be more than 0."
-        found = score.problems(score.options(values), self.part_mass)
+        if not 0 < values["safety"] <= core.SAFETY_CAP:
+            return score.SAFETY_WISH
+        found = score.problems(score.options(values), self.part_mass, self.imperial)
         if found:
             return found[0]
         shape_study.set_criteria(self.study, values)

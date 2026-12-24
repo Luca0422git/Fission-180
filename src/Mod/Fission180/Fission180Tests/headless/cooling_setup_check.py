@@ -493,6 +493,41 @@ def not_settled():
 
 
 @case
+def goes_wrong():
+    """What the solver raises in the background ends the job with a sentence and leaves the design and its last results as
+    they were; a body that comes later makes the results out of date; one configuration at a time is said to Claude too."""
+    from Fission180Tests.headless.ai_cam_sim_check import call
+
+    doc, parts = new(vents=True)
+    study = study_of(doc, parts, power=1.0)
+    sim.solve(study, timeout=300)
+    count, before = len(doc.Objects), sim.summary(study)
+    ag = cooling._grid()
+    for raised, wanted in ((ag.BadCase("The walls of Case are lost on this grid: use finer cells."), "Case"),
+                           (RuntimeError("the airflow broke"), "The solve failed: the airflow broke"),
+                           (MemoryError(), "not enough memory")):
+        def broken(*_args, error=raised):
+            raise error
+
+        cooling.solver = broken
+        try:
+            job = sim.Job(study)
+            job.wait(60)
+        finally:
+            cooling.solver = cooling_stub.solve
+        expect("%r fails with a sentence" % raised, job.state == "failed" and wanted in job.message, "%s %s" % (job.state, job.message))
+        expect("nothing left behind", len(doc.Objects) == count, "%d, was %d" % (len(doc.Objects), count))
+        expect("the last results stay", sim.summary(study) == before and not sim.out_of_date(study))
+    said = call("solve_configurations", {"study": study.Name}, fails=True)
+    expect("one configuration at a time", "one configuration" in said, said)
+    designs.make_body(doc, Part.makeBox(5, 5, 5, V(100, 60, 15)), "Late")
+    doc.recompute()
+    expect("a body that came later: out of date", sim.out_of_date(study))
+    sim.solve(study, timeout=300)
+    expect("and it counts then", "Late" in sim.summary(study)["bodies"])
+
+
+@case
 def pictures():
     """The air as it is drawn: a cut, arrows, lines, in a design that stands turned."""
     import numpy as np

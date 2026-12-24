@@ -9,14 +9,14 @@ in New Study stays grey until the last checks and a second pair of eyes are thro
 | What | Proof |
 |---|---|
 | New Study > Electronics Cooling, COOLING > Cooling (Heat Source, Fan, Vent, Circuit Board, Temperature Limit, Surface), Airflow Settings, Solve, the results | `sim_cooling`: real clicks in the real program from the ribbon to the results, 42 checks; its pictures looked at |
-| The air is found from the drawn parts: nobody draws air | open, closed and turned designs in `cooling_setup_check` (13 cases) |
-| The numbers | two warm plates: 5 % above the published formula; the air behind a fan: 26.5 °C, 26.7 by hand; the solver's own comparisons with published measurements are in `parity/electronics-cooling.md` |
+| The air is found from the drawn parts: nobody draws air | open, closed and turned designs in `cooling_setup_check` (14 cases) |
+| The numbers | 10 cases, all pass: two warm plates 10 % above the published formula; the air behind a fan 26.6 °C, 26.7 by hand; the outside of a shut steel box 13.7 °C over the room, 13.9 by hand. All of them: `parity/electronics-cooling.md`. The solver against published measurements: `dev/bench/air-5.md` |
 | The heat that goes in comes out | within 0.03 % |
-| The window stays quick while it solves: the airflow is worked out by a second, invisible Fission 180 (`own_process.py`) | `sim_cooling`: the solve takes 10 s in the window (24 s before), the window never waited longer than 0.03 s; the same numbers to the last digit; Cancel, a crash and closing Fission leave nothing behind (`test_own_process`, on Linux) |
+| The window stays quick while it solves: the airflow is worked out by a second, invisible Fission 180 (`own_process.py`) | `sim_cooling`: the airflow takes 22 s in the window and 21 s alone, the window never waited longer than 0.04 s; Cancel, a crash and closing Fission leave nothing behind (`test_own_process`, on Linux) |
 | Numbers that do not add up are never judged | when more than 5 % of the heat is missing, no part is called fine or too hot, whatever the solver says of itself |
 | A wall that is too thin for the calculation is never quietly left out | the study does not solve then and names the part; checked on grids made by hand (`lost_on_the_grid`) and on closed cases of 12 to 120 cm with 1, 2 and 3 mm walls |
 | A grille clicked on a plain wall or lid opens only that wall, not the side walls, the floor or a rib behind it | `cooling_setup_check`, case `grille_not_drawn` |
-| A grid that is too coarse is not trusted | when a finer or coarser grid would change a part a lot, the study says "Not judged: use a finer grid" in the table, on the model, in the report and in Claude's answer (`few_cells`) |
+| A grid that is too coarse is not trusted | when another grid changes a part a lot, the study does not call it cool enough but says "Not judged: use a finer grid" (over its limit: "Too hot (use a finer grid to be sure)"), in the table, on the model, in the report and in Claude's answer (`few_cells`) |
 | Undo, save and reopen, out of date, clone, Cancel, inches (°F, BTU/h, CFM) | `cooling_setup_check` |
 | Claude sets it up, solves it and reads it alone | `cooling_check`, case `by_ai`, and a recipe in the AI docs |
 
@@ -24,14 +24,21 @@ in New Study stays grey until the last checks and a second pair of eyes are thro
 
 - **With a fan the answer may be "did not settle".** Air behind a fan often keeps swinging. When it swings evenly
   that is fine: the study gives both numbers and judges by the higher one. When it does not come back to the same numbers it shows red,
-  and no part is judged. In the test case the air came to rest, on the small grid and on the Normal one.
+  and no part is judged. In the test case the air came to rest on the small grid and kept swinging evenly on the
+  Normal one.
 - **Parts that stand alone in a fan's air come out too hot.** A measured heated bar warmed up to about 45 % less than calculated.
   The cause is not found. It errs on the safe side, and the results of every case with a fan say it.
 - **Narrow slots and fins need the Normal or Fine grid.** On the Fast one parts beside them look cooler than they are. The results
   say so, and such a part is not called fine when it is near its limit.
-- **The checks ran on small grids** (12,000 cells) because the computer was shared. Two cases also ran on Normal:
-  with a fan (194,000 cells, 3 min 17 s) the chip came out at 69.2 °C there and 77.9 °C on the small grid; with two grilles
-  (199,000 cells, 2 min 30 s) at 96.9 °C and 100.6 °C. So use Normal for numbers.
+- **The numbers are new.** On the last day a finer board and thinner first cells of air moved the chip in one test from 96.9 to
+  88.5 °C, although the study had said "may be off by 1.9 °C". The main cause is known and mended: the board was
+  only one cell thick on both grids, so comparing them could not show it. Tested since on four small cases against a very fine
+  grid: right in 9 of 12, and in the other 3 the chip was shown up to 5 °C too hot, never too cool. That only tests the grid, not
+  the distance to a real box. Keep room below a limit.
+- **The checks ran on small grids** because the computer was shared. Two cases also ran on Normal: with a fan (198,000 cells,
+  5 and a half minutes) the chip came out at 64.7 °C there and 68.7 °C on the small grid; with two grilles (2 and a half minutes) at 88.5
+  and 91.2 °C. So use Normal for numbers.
+- **Fins in a fan's air need 4 cells between them**, or they read up to 30 % too hot.
 - **Parts less than 0.1 mm apart count as touching**, and thin walls that stand slanted are worked out in steps: how much heat they
   spread is a rough guess. The results say so.
 - **Fast, whirling air** takes up heat within about 20 % of what is calculated. Such a part is only green with that much to spare.
@@ -59,9 +66,9 @@ It needs a build of this branch (there is none yet).
 4. COOLING > Cooling. Type is Heat Source. Click the chip, type `1 W`, tick the limit, type `85`, OK.
 5. COOLING > Cooling again, Type **Circuit Board**, click the board, OK.
 6. COOLING > Airflow Settings, Grid **Fast**, OK.
-7. SOLVE > Solve. It took 8 seconds here. The chip should get to about 64 °C, 21 °C under its limit, in green.
+7. SOLVE > Solve. It took 16 seconds here. The chip should get to about 61 °C, 24 °C under its limit, in green.
 8. In the results window choose On a Cut > **Air Speed** and tick **Airflow lines**: the warm air rises off the board.
-9. Change the chip to `3 W` (double-click Heat Source 1 in the browser) and solve again.
+9. Change the chip to `3 W` (double-click Heat Source 1 in the browser) and solve again: now about 121 °C, too hot, in red.
 
 ## Next
 

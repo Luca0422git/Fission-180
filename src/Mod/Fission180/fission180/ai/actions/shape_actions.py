@@ -62,6 +62,8 @@ def settings(ctx, study, args):
         new["mirror"] = [a in new["mirror"] for a in "xyz"]
     if "detail" in new:
         new.setdefault("cube", 0.0)
+    if new.get("safety", 1.0) > score.core.SAFETY_CAP:
+        raise UserError("shape: " + score.SAFETY_WISH)
     if "mass_g" in new and "percent" in new:
         raise UserError("shape: give percent or mass_g, not both.")
     if "mass_g" in new:
@@ -104,8 +106,18 @@ def _mass(study):
         return None
 
 
-def solved(study):
-    """solve_study's sentence about it."""
+TELL = {
+    "too weak": " Tell the person it is not strong enough yet.",
+    "moves too far": " Tell the person it is strong enough but moves too far.",
+    "not known": " Tell the person nobody can say yet whether it is strong enough: it is not known, neither good nor too weak.",
+}
+
+
+def solved(study, notes=True):
+    """solve_study's sentences about it."""
+    from ... import shape_study_core as score
+    from ... import simulation as sim
+
     done = _own().found(study)
     text = "The new shape has %.3g %% of the weight: %.4g g instead of %.4g g. " % (
         done["part"] * 100.0, done["new"]["mass"] * 1000.0, done["original"]["mass"] * 1000.0)
@@ -114,13 +126,15 @@ def solved(study):
         text += " %s" % done["doubt"]
     if done.get("advice"):
         text += " %s" % done["advice"]["text"]
-    if done["state"] != "good":
-        return text + " Tell the person it is not strong enough yet."
-    return text + " create_optimized_body puts it into the design."
+    said = [n for n in sim.summary(study).get("notes") or [] if n != done.get("doubt")] if notes else []
+    if said:
+        text += " Notes: " + " ".join(said)
+    return text + TELL.get(score.outcome(done), " create_optimized_body puts it into the design.")
 
 
 def results(study):
     """study_results of it."""
+    from ... import shape_study_core as score
     from ... import simulation as sim
 
     done = _own().found(study)
@@ -131,14 +145,14 @@ def results(study):
 
     out = {
         "study": study.Label, "id": study.Name, "type": KIND, "solved": True, "out_of_date": sim.out_of_date(study),
-        "strong_enough": done["state"] == "good", "verdict": done["text"], "advice": (done.get("advice") or {}).get("text"),
+        "strong_enough": {"too weak": False, "not known": None}.get(score.outcome(done), True), "outcome": score.outcome(done), "verdict": done["text"], "advice": (done.get("advice") or {}).get("text"),
         "percent_of_weight": done["part"] * 100.0, "original": column(done["original"]), "target": column(done["target"]),
         "new": dict(column(done["new"]), at=done["new"].get("at"), load_cases=done["new"].get("cases")),
         "estimate_on_cubes": done["estimate"], "doubt": done.get("doubt") or None, "cube_mm": done["cube"],
         "material": done["material"], "tries": done.get("tries", 1),
         "seconds": sim.summary(study).get("timings"), "notes": sim.summary(study).get("notes"),
     }
-    said = solved(study)
+    said = solved(study, False)
     if out["out_of_date"]:
         said = "OUT OF DATE (the design or the study changed: solve_study again). As it was solved: " + said
     return json_result(out, said)

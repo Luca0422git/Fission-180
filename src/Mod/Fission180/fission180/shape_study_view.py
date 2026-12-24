@@ -478,7 +478,7 @@ def _timer(on):
     if on and timer is None:
         timer = STATE["timer"] = QtCore.QTimer()
         timer.setInterval(700)
-        timer.timeout.connect(_look)
+        timer.timeout.connect(lambda: _guarded(_look))
     if timer is not None:
         timer.start() if on else timer.stop()
 
