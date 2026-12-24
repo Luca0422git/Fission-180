@@ -6203,7 +6203,7 @@ def mesh_signature(study):
 
 
 def _mesh_signatures(study):
-    """[mesh_signature, the same as it was written until 2026-12-23]"""
+    """[mesh_signature, the same as it was written until 2026-12-24, until 2026-12-23]"""
     found = study_bodies(study)
     parts = [_shape_facts(body) for body in found]
     skins = [lattices.key(body) for body in found]
@@ -6217,9 +6217,10 @@ def _mesh_signatures(study):
 
 
 def _hashes(parts):
-    """The fingerprint of texts and _shape_facts: [now, as it was written until 2026-12-23]."""
+    """The fingerprint of texts and _shape_facts: [now, as it was written until 2026-12-24 (without the
+    second moments), as until 2026-12-23]."""
     out = []
-    for before in (False, True):
+    for before in (0, 1, 2):
         h = hashlib.sha1()
         for part in parts:
             text = part if isinstance(part, str) else json.dumps(_shape_key(part, before))
@@ -6239,13 +6240,14 @@ def _steady(value, digits=4):
     return math.floor(value * grid + 0.7887) / grid + 0.0
 
 
-def _shape_key(facts, before=False):
-    """What a fingerprint takes of a body's _shape_facts. before: as it was rounded until
-    2026-12-23 (a "-0.0" was no "0.0"), for results solved by then."""
+def _shape_key(facts, before=0):
+    """What a fingerprint takes of a body's _shape_facts. before: for results solved by then, 1: as
+    until 2026-12-24 (without the second moments), 2: as it was rounded until 2026-12-23 (a "-0.0"
+    was no "0.0")."""
     if facts[1] == "?":
         return list(facts)
-    name, volume, area, faces, box, middle, place = facts
-    if before:
+    name, volume, area, faces, box, middle, place, spread = facts
+    if before > 1:
         steady, size = lambda v, digits=4: round(v, digits) + 0.0, lambda v: round(v, 4)
     else:
         steady = size = _steady
@@ -6254,6 +6256,8 @@ def _shape_key(facts, before=False):
         key.append(middle if middle == "?" else [steady(c) for c in middle])
     if place is not None:
         key.append([steady(v, 6) for v in place])
+    if spread is not None and not before:
+        key.append(spread if spread == "?" else [steady(v, 9) for v in spread])
     return key
 
 
@@ -6262,7 +6266,8 @@ def _shape_facts(body):
     (centre of mass) and how it is turned (its place in the design, its component's too).
     The size and the box alone missed changes that keep them: a hole moved along a plate, a
     square bar turned a quarter about its axis (its loaded top face then a side): the results
-    stayed "in date"."""
+    stayed "in date". All of these missed a change the same on both sides of the middle: two holes
+    moved apart (2026-12-24). So how far the material lies from its middle too (_spread)."""
     try:
         shape = bodies.global_shape(body, copy=False)
         box = shape.BoundBox
@@ -6270,7 +6275,7 @@ def _shape_facts(body):
         volume, area, faces = shape.Volume, shape.Area, len(shape.Faces)
     except Exception:
         return [body.Name, "?"]
-    middle = None
+    middle = spread = None
     try:
         # (a body's shape is often a compound, which has no centre of mass of its own)
         # (each property is worked out again at every read: read each once)
@@ -6286,12 +6291,33 @@ def _shape_facts(body):
             middle = None
     except Exception:
         middle = "?"
+    if isinstance(middle, list):
+        try:
+            spread = _spread(solids, middle, box.DiagonalLength)
+        except Exception:
+            spread = "?"
     try:
         place = body.getGlobalPlacement()
     except Exception:
         place = getattr(body, "Placement", None)
     place = None if place is None else list(place.toMatrix().A)
-    return [body.Name, volume, area, faces, corners, middle, place]
+    return [body.Name, volume, area, faces, corners, middle, place, spread]
+
+
+def _spread(solids, middle, size):
+    """The six second moments of the solids about `middle`, per volume and in parts of `size` squared
+    (so that they round alike for a small body and a large one)."""
+    total, sums = 0.0, [0.0] * 6
+    for solid in solids:
+        volume, m = solid.Volume, solid.MatrixOfInertia  # (about its own centre of mass)
+        c = solid.CenterOfMass if len(solids) > 1 else App.Vector(*middle)
+        x, y, z = c.x - middle[0], c.y - middle[1], c.z - middle[2]
+        own = (m.A11, m.A22, m.A33, m.A12, m.A13, m.A23)
+        moved = (y * y + z * z, x * x + z * z, x * x + y * y, -x * y, -x * z, -y * z)
+        sums = [s + o + volume * v for s, o, v in zip(sums, own, moved)]
+        total += volume
+    scale = abs(total) * size * size
+    return [s / scale for s in sums] if scale > 0 else None
 
 
 # -- results ---------------------------------------------------------------------------------------
@@ -6511,7 +6537,7 @@ def same_signature(study, saved):
 
 
 def _fingerprint(study):
-    """[signature, the same as it was written until 2026-12-23]"""
+    """[signature, the same as it was written until 2026-12-24, until 2026-12-23]"""
     parts = []
     for body in chosen_bodies(study):  # (a body a point mass stands for gives its mass)
         parts.append(_shape_facts(body))
