@@ -331,7 +331,8 @@ edit_box.done_what = "the dialog of the box that is there"
 def stop_edit():
     endless(lib("electronics_enclosure"), "_save", 1)
     keep["was"] = keep["was"][0], list(App.ActiveDocument.UndoNames), len(App.ActiveDocument.Objects)
-    sm.type_value(dialog().fields["Wall"].widget, "5")
+    # (not typed: the typing helper goes on with the field while the dialog that Cancel closes takes it away)
+    dialog().fields["Wall"].widget.setProperty("rawValue", 5.0)
 
 
 stop_edit.done = stopped
