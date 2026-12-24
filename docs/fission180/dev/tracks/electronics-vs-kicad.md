@@ -66,7 +66,7 @@ Result with KiCad 10, all with the same state of our code (24 December 2026):
 - **KiCad 9:** drill and position files of bitaxe, castor, cynthion, custom-pads, ecc83, mixer, pads-inside-pads and RoyalBlue54L (all the
   same) and the Gerber files of bitaxe, castor, cynthion and kopflos. It cannot open 7 demo boards, glasgow and macropad, which
   KiCad 10 wrote; the other boards were held against KiCad 10 only.
-- **Tables, bar codes and pictures** on a board are not drawn into the Gerber files yet. The export says so for each board that has one.
+- **Bar codes and pictures** on a board are not drawn into the Gerber files (KiCad leaves out pictures too). The export names the bar codes.
 - **ODB++ and IPC-2581** are not written.
 
 ## All real designs, all checks
