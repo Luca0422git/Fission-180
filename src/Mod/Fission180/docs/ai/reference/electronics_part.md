@@ -47,7 +47,7 @@ The answer:
 
 ```text
 Lamp: its library is changed (one undo step).
-{"parts":[{"part":"Status LED","pins":2,"pads":2,"model":true,"license":"LGPL-2.1-or-later","source":"copy of Fission 180's own LED 0805","can_be_placed":true}]}
+{"parts":[{"part":"Status LED","pins":2,"pads":2,"model":true,"license":"LGPL-2.1-or-later, free to use in your own designs","source":"copy of Fission 180's own LED 0805","can_be_placed":true}]}
 ```
 
 ## More argument examples
