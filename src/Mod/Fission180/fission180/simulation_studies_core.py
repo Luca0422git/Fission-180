@@ -383,6 +383,11 @@ LIMITS_OF = {
         "elastic, its values do not change with temperature and are the same in every direction "
         "(for a print tick 3D-printed in Study Materials). Results are a guide, not a guarantee."
     ),
+    "shape_optimization": (
+        "The new part is checked with linear static stress: small movements, the material stays elastic "
+        "and is the same in every direction, loads do not change. Thin ribs that buckle, vibration and "
+        "loads that come back many times are not looked at. Results are a guide, not a guarantee."
+    ),
 }
 LIMITS_OF["electronics_cooling"] = core.cooling_core.LIMITS
 USUAL_MARGIN = 3.0  # load factor: a usual margin against buckling
