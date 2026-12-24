@@ -504,7 +504,7 @@ def the_review():
 
         def missed(problem, options, progress):
             found = fake.optimize(problem, options, progress)
-            found.met, found.notes = False, ["The weight came out at 64 %, 60 % were wanted."]
+            found.met, found.notes = False, ["The weight came out at 64 %, 60 % were wanted.", "It is an estimate on cubes, so check it."]
             return found
 
         shape_study.optimize = missed
@@ -514,6 +514,7 @@ def the_review():
           and "too weak" not in score.short_headline(done)[1], score.short_headline(done))
     check("the AI's solve says every note, and that it is not known", not failed and "64 %, 60 % were wanted" in said and "neither good nor too weak" in said
           and "not strong enough" not in said, said)
+    check("what the study has checked is not called unchecked", "so check it" not in said, said)
     failed, said = call("study_results", study=study.Name)
     check("its results too", '"strong_enough":null' in said.replace(" ", "") and '"outcome":"notknown"' in said.replace(" ", ""), said[-900:])
     failed, said = call("solve_configurations", study=study.Name)
