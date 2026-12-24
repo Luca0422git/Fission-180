@@ -346,6 +346,19 @@ Cantilevers 100 mm long, held at the flat end face, width x 10 mm, highest stres
 | 40 x 10, pull | 0.5mm | 7.71 | 4.58 | 3.50 | 3.06 | 2.93 | 2.76 | 2.70 | 2.66 | 2.55 |
 | 40 x 10, pull | 0.25mm | 9.28 | 4.45 | 3.60 | 3.17 | 2.92 | 2.76 | 2.70 | 2.65 | 2.55 |
 
+## Why the bracket fails: its test holds and loads the wrong faces
+
+`generative_bracket.loads` takes the faces from `generative_check.hole()`, which gives the FIRST cylindrical face of a body. On the bosses of the other tests that is the hole; on the bracket's rings it is the outside: radius 12.0 instead of the bolt's 5.16 mm, and on the lugs 15.52 instead of the pin's 9.52 mm.
+
+- In the search those outer faces are held and loaded all round (held nodes at radius 10.0 to 14.0 mm).
+- In the finished part most of them are inside the material: 30 to 43 % of the four held faces are left, and 4 and 6 % of the two loaded ones. So the check pushes 35.6 kN through two slivers of 43 and 69 mm2 and holds what is left of the outside.
+- That fits what was seen: every body moves 2.3 to 3.4 times as far as the search expected, the peaks lie 0.2 to 0.5 mm outside the rings, and two bodies could not be checked ("Force 1: the face it was on is not in the new part").
+- The sums of the forces are the same in the search and in the check (35585.8 N up), and the material beside the rings is not thinner than the density says.
+
+So the numbers of this bracket say nothing about the engine against the published bracket. They have to be made again with the holes' own faces.
+
+Measured as asked, distances from the bolt HOLES (radius 5.16 mm): the peaks of Up, Out and Slanted lie 6.8 to 7.4 mm away from the holes, so leaving out 0.25 r changes nothing here.
+
 ## BAD lines in full
 
 - cut: `generative real BAD it holds what was asked below: Checked with a Static Stress study: a safety factor of 1.97 was found where 2 was asked. The highest stress is at the rim of the face of Left that is held Fixed: a study holds it perfectly stiff there, which a real bolt does not. Hold it with a Pin, or make that body thicker.`
