@@ -1221,6 +1221,7 @@ class Job(simulation_own.OwnJob):
                     "radiated": solved.radiated,
                     "limit": part.limit,
                     "unsure": unsure,
+                    "vague": bool(getattr(solved, "vague", False)),  # the solver's own "too much to judge"
                     "swing": solved.swing,
                     "peak": peak,
                     "state": core.part_state(

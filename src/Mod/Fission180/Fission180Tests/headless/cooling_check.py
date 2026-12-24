@@ -285,8 +285,9 @@ def big():
     expect("the walls give the air what the formula says", abs(by_air / by_hand - 1.0) < 0.15, "%.2f, by hand %.2f" % (by_air, by_hand))
 
 
-def through_the_grilles(board, walls, free):
-    """W that shine out of the big case through its two grilles, by hand. board, walls: K over the room; free: the open share.
+def through_the_grilles(board, walls, free, shine=0.9):
+    """W that shine out of the big case through its two grilles, by hand. board, walls: K over the room; free: the open share;
+    shine: the board's emissivity.
     Hole by hole: its area x the open share x what comes to it. It sees the board's top with the share that adding up
     cos x cos / (pi r2) over both rectangles gives, and steel with the rest. Steel mirrors: what it sends on is what comes to
     a wall from everything in there, each by its area. The floor counts where the board does not cover it."""
@@ -304,7 +305,7 @@ def through_the_grilles(board, walls, free):
         comes = (top * board_sends + metal * steel_sends) / (top + metal + sum(holes) * free)
         steel_sends = bare * black(walls) + (1.0 - bare) * comes
         up = steel_sends * metal / (metal + sum(holes) * free)
-        board_sends = 0.9 * black(board) + 0.1 * up
+        board_sends = shine * black(board) + (1.0 - shine) * up
     n = 40
     spots = lambda low, length: low + (np.arange(n) + 0.5) * length / n
     bx, by = (v.ravel() for v in np.meshgrid(spots(at[0], long), spots(at[1], wide)))
@@ -325,20 +326,25 @@ def through_the_grilles(board, walls, free):
 
 @case
 def shines():
-    """The big case once with a board that radiates nothing: the room gets what the outside of bare steel walls radiates. And
-    once with the board as it is: what comes on top of that shines out through the grilles, past their bars."""
+    """The big case once with a board that radiates nothing: the room gets what bare steel walls radiate, outside and, past the
+    bars of the grilles, inside. And once with the board as it is: then the board shines out through the grilles as well."""
     for board in (0.0, None):
         study = steel(*BIG, holes=GRILLES, free=40.0, shine=(board, 0.0))
         done = solve(study, 15000)
         balanced(done, 10.0)
         faces = outer_walls(cooling.air_result(study), BIG[0])
         walls, whole = shine_by_hand(faces), done["balance"]["by_radiation"]
-        if board == 0.0:
-            print("cooling    shines: a board that does not radiate: %.3f W, by hand %.3f W" % (whole, walls), flush=True)
-            expect("the walls radiate what bare steel does", abs(whole / walls - 1.0) < 0.15, "%.3f, by hand %.3f" % (whole, walls))
-            continue
         warm = [p["mean"] for p in done["parts"] if p["label"] == "Board"][0] - 25.0
         warmer = sum(a * w for a, w in faces) / sum(a for a, _w in faces)
+        if board == 0.0:
+            # (the inner steel was missing from this sum at first. It came in before the case was solved with bars, but after a
+            # solve without them: 0.909 W, the outside of the walls 0.636 W. The 15 % is older than that)
+            inner = through_the_grilles(warm, warmer, 0.4, shine=0.0)
+            print("cooling    shines: a board that does not radiate: %.3f W, by hand %.3f W outside + %.3f W past the bars"
+                  % (whole, walls, inner), flush=True)
+            expect("the walls radiate what bare steel does", abs(whole / (walls + inner) - 1.0) < 0.15,
+                   "%.3f, by hand %.3f" % (whole, walls + inner))
+            continue
         by_hand = through_the_grilles(warm, warmer, 0.4)
         print("cooling    shines: board %.1f K, walls %.1f K over the room; %.3f W, the walls %.3f W of it; through the grilles %.3f W, by "
               "hand %.3f W (without bars %.3f W)" % (warm, warmer, whole, walls, whole - walls, by_hand,
@@ -362,6 +368,8 @@ def shut():
     by_hand = warmer_by_hand(6.0, area)
     print("cooling    shut: sides %.1f K, lid %.1f K, together %.2f K over the room, by hand %.2f K; to the air %.2f W, radiated %.2f W"
           % (faces[0][1], faces[1][1], warmer, by_hand, done["balance"]["by_air"], done["balance"]["by_radiation"]), flush=True)
+    # (no hole, so all that is radiated leaves from the outside; seen before on a closed case of 300 mm: 1.533 W, by hand 1.531)
+    near("it radiates what bare steel does", done["balance"]["by_radiation"] / shine_by_hand(faces), 1.0, 0.05)
     expect("its outside is as warm as the formula says", abs(warmer / by_hand - 1.0) < 0.15, "%.2f, by hand %.2f" % (warmer, by_hand))
 
 
