@@ -1505,7 +1505,7 @@ class Run:
 
     def _may_be_thin(self, task, result):
         """Nobody asked for thick ribs: a part of any shape with thinner ones than the search likes is a part like the others, and the note
-        says it. (43.05 g held with 2.54 and was thrown away for 48.73 g, 2026-12-24.) A print's and a cutter's limits stay limits."""
+        says it. (45.95 g held with 2.54 on three meshes and was thrown away for 48.73 g, 2026-12-24.) A print's and a cutter's limits stay limits."""
         return bool(getattr(result, "only_thin", False)) and task.wish["making"]["way"] == core.FREE and not self.chosen["thinnest"]
 
     def _stood_there(self, at, thick):

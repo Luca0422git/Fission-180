@@ -380,7 +380,7 @@ class Tries(unittest.TestCase):
         self.assertIsNone(core.next_try(self.goal, [dict(t) for t in self.tries((1, 60.0, 2.9), (2, 52.0, 2.5), (3, 46.0, 2.1))] , 18.9))
 
     def test_a_lighter_one_that_was_refused_is_said(self):
-        """Any shape, 24 December 2026: 43.05 g held with 2.54 and was left out for its thin ribs; 39.14 g fell from 2.13 to 1.68."""
+        """Any shape, 24 December 2026: one that held was left out for its thin ribs; 39.14 g fell from 2.13 to 1.68."""
         rows = self.tries((1, 52.86, 2.92), (2, 48.73, 2.52), (3, 43.05, 2.54), (4, 39.14, 1.68))
         rows[2].update(met=False, missed="12 cubes cannot be made the way asked for")
         rows[3].update(good=False, unsure=True)

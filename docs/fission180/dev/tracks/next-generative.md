@@ -57,7 +57,7 @@ part says how many that were.
   looks sideways: on the second mesh 2.08 instead of 1.63, for a part that moves 15 % more. One part each.
 - **Thin ribs are a note, not a fault, for "any shape"** when you typed no thinnest wall. The strength check then has to have two
   elements across the thinnest rib; where no mesh here gets that fine, the part is "Not checked". A thickness you type stays a limit, and so do a
-  print's and a cutter's own. (43 g held with 2.54 and was left out for 48.7 g.)
+  print's and a cutter's own. (46 g held with 2.54 on three meshes and was left out for 48.7 g.)
 - **A bolt has to get in.** In a milled part the room over a bolt's head stays open up to the side the cutter comes from. Any other part
   says so when new material stands in front of every mouth of a hole.
 - **A shape at its lightest is left at once, and another one is searched with less** as long as the part is clearly stronger than asked and

@@ -409,7 +409,7 @@ def a_floor():
 
 
 def thin_ribs():
-    """43.05 g held with 2.54 of 2 and was thrown away for 48.73 g, because its ribs were thinner than the search likes (2026-12-24)."""
+    """45.95 g held with 2.54 of 2 on three meshes and was thrown away for 48.73 g, because its ribs were thinner than the search likes (2026-12-24)."""
     doc, left, right, away, study = ready("Thin ribs", materials=["aluminium"])
     tried, core.TRIES = core.TRIES, 1
 
