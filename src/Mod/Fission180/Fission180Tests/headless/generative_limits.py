@@ -683,6 +683,43 @@ def the_form_holds_and_the_solid_is_open():
     App.closeDocument(doc.Name)
 
 
+def a_closed_design_is_let_go():
+    """A design was closed while its forms were being made, and a new one with the same name was told of the old one's run: "done", and no
+    outcome (the documentation's examples, 2026-12-24)."""
+    from fission180.ai.actions import generative_actions as ai
+
+    real, hold, laid = gen.ENGINE["form"], [True], []
+
+    def lay(*args):
+        laid.append(1)
+        while hold and not args[-1]():
+            time.sleep(0.005)
+        raise ValueError("stopped")
+
+    gen.ENGINE["form"] = lay
+    real_study = ai.study_of
+    try:
+        doc, *_rest, study = ready("Same", materials=["aluminium"])
+        name, old = doc.Name, gen.generate(study)
+        for _i in range(6000):
+            if laid or old.poll() != gen.WORKING:
+                break
+            time.sleep(0.002)
+        check(old.only_forms() and gen.run_of(study) is old, "the form is being made", old.state)
+        App.closeDocument(doc.Name)
+        doc, *_rest, study = ready("Same", materials=["aluminium"])
+        check(doc.Name == name and gen.run_of(study) is None, "the new design of that name has no run", (doc.Name, name))
+        ai.study_of = lambda ctx, ident: study
+        said = str(ai.generate_outcomes(None, {"timeout": 60}))
+        check(len(gen.outcomes(study)) == 1 and "its solid can be used" in said and old.state != gen.WORKING, "it gets its own outcome", said[:300])
+        gen.stop(study)
+        gen.RUNS[doc.Name].wait(20)
+        App.closeDocument(doc.Name)
+    finally:
+        hold.clear()
+        gen.ENGINE["form"], ai.study_of = real, real_study
+
+
 def the_solids_come_first():
     """A form takes ten minutes and more: every outcome's solid is in the design and can be used before the first form is made, and Cancel
     during the forms ends only them. (It threw away a solid that had passed.)"""
@@ -1021,7 +1058,7 @@ def an_edge():
     App.closeDocument(doc.Name)
 
 
-ALL = (todays_limits, other_settings, its_own_material, one_sheet, clearance_kept, no_strength, weak_ones_say_so, its_form, form_too_near, bare_material, no_target, a_floor, thin_ribs, a_thin_rib_for_real, no_corner_in_a_room, each_space_once, the_form_holds_and_the_solid_is_open, the_solids_come_first, a_crease_nobody_can_judge, stopped_by_a_bound, a_sharp_corner, a_weight_missed, looking_changes_nothing, nothing_left_behind, cancelled_while_waiting, undone_study, an_edge)
+ALL = (todays_limits, other_settings, its_own_material, one_sheet, clearance_kept, no_strength, weak_ones_say_so, its_form, form_too_near, bare_material, no_target, a_floor, thin_ribs, a_thin_rib_for_real, no_corner_in_a_room, each_space_once, the_form_holds_and_the_solid_is_open, the_solids_come_first, a_closed_design_is_let_go, a_crease_nobody_can_judge, stopped_by_a_bound, a_sharp_corner, a_weight_missed, looking_changes_nothing, nothing_left_behind, cancelled_while_waiting, undone_study, an_edge)
 
 
 def main():

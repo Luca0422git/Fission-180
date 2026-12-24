@@ -33,7 +33,8 @@ It is grey in a normal start. To look before it is switched on, start Fission 18
 
 The same part each time: two small aluminium bosses 60 mm apart with a tool's room between them, 3,500 cubes, a safety factor of 2 asked.
 The parts were found in rounds four and later, 23 and 24 December. The strength check became stricter after that, so the finished parts were
-judged once more with the final check, without a new search. The numbers are the Static Stress study's, never the search's own guess.
+judged once more with the final check (641468b380e; the lists are in `docs/fission180/dev/bench` on the branches `next/bench` and
+`next/bench2`), without a new search. The numbers are the Static Stress study's, never the search's own guess.
 
 **With the final check a part of 43 to 47 g is often only "Close to the limit"; the solids that hold weigh 46 to 53 g.** Close to the limit
 means that the check gives two numbers with the 2 between them: the part may hold, but it is not proven and never recommended.
