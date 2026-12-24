@@ -231,6 +231,10 @@ class Verdict(unittest.TestCase):
         self.assertFalse(score.once_more([answer(False)], 2.0))
         self.assertFalse(score.once_more([answer(True, 1.9)], 2.0))  # (a miss stays a miss)
         self.assertFalse(score.once_more([answer(True), answer(True)], 2.0))
+        # (still too long at the very place whose number it is: a third mesh, no fourth. A bracket's: 1.10, then between 0.88 and 1.11)
+        long = dict(answer(True), cases=[{"safety": 1.8, "rough": True, "long": True, "least": None}])
+        self.assertEqual([score.once_more([answer(True)] + [long] * n, 2.0) for n in (1, 2, 3)], [True, False, False])
+        self.assertEqual(score.verdict(score.together([answer(True), long, long], 2.0), 2.0)[0], score.UNKNOWN)
 
     # (degrees a crease turns, its wider face against the thickness, how many times its mean the true stress was at most), 2026-12-24: elements
     # shorter than 0.3 of the narrower face; against the round one of the same area, single corners against the one through the corner

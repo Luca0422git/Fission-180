@@ -745,6 +745,8 @@ def once_more(answers, wanted, movement=0.0):
     state = verdict(answers[-1], wanted, movement)[0] if answers else WEAK
     if len(answers) == 1 and state == UNKNOWN and _too_long(answers[0], "rough", wanted):
         return True  # ("somewhere between 1.80 and 2.53", from elements too long to say so: 1.54 on finer ones, 2026-12-24)
+    if 1 < len(answers) < MESHES and state == UNKNOWN and only_by_a_bound(answers[-1], wanted, movement) and _too_long(answers[-1], "long", wanted):
+        return True  # (the same on the second mesh, whose highest place is a new one: a bracket, 1.10, then 0.88 to 1.11)
     if not answers or len(answers) > MESHES or state != GOOD:
         return False
     if len(answers) == MESHES:  # (the only reason for a fourth: finer at those creases alone, shape_study_check.closer())
