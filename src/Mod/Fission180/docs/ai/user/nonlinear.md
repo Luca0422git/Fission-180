@@ -81,6 +81,9 @@ A spring steel clip is pushed open by 20 N.
 - **Fission 180 or Fusion?** The rubber number D1 is the other way round here: 2 divided by the bulk modulus, so a small number is a rubber
   that hardly changes its volume.
 - **A face with a Moment, a Remote Force or a Pin on it is stiff**: it moves and turns, but it does not change its own shape.
+- **A shaft that turns in a hole** (a Sliding contact on a round face): Fission 180 makes the elements there a fifth of the radius and that contact
+  softer, so the shaft moves about 1 % more under its load. Once it has turned by more than about 5 degrees a small part of the stress at the hole is
+  not real, about 8 MPa in steel: the result says how much. With larger elements of your own there would be far more, so there is no result then.
 - **Not in this study**: 3D-printed bodies, lattices, Rigid Body Connectors and Bolt Connectors. Fission 180 says so before it solves.
 - **More steps, better numbers for what stays bent.** Where a part is stretched for good by a few percent, too few steps make
   what stays come out a little small: 1.5 % with 4 steps, 0.4 % with 80, on a bar stretched by 2.5 %.
