@@ -1541,6 +1541,7 @@ class SchematicPage(EditorPage):
         electronics_probe.deaf(self._probed)
         self._late.stop()
         self._check_late.stop()
+        self.place_panel.closing()
         self.canvas.stop()
         if self.sim is not None:
             self.sim.closing()

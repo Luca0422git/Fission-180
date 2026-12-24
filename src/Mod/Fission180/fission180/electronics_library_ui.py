@@ -421,6 +421,7 @@ class LibraryPage(EditorPage):
             ("Update Placed", self.update_placed, own), ("Update All from Libraries", self.update_all),
             None, ("Import Library...", self.import_library), ("Import Library Folder...", lambda: self.import_library(True)),
             ("Export as KiCad Library...", self.export_library, bool(part or placed) or "There is no part yet."),
+            None, ("Copy to My Library...", self.to_my_library, own), ("Libraries on This Computer...", self.libraries_window),
         ]
 
     # -- parts ---------------------------------------------------------------------------------------------
@@ -530,11 +531,25 @@ class LibraryPage(EditorPage):
         page = electronics_ui.editor("elec_schematic")
         return page.place_component(part.name) if page is not None else None
 
+    def to_my_library(self):
+        """Every design can place it from there."""
+        from . import electronics_my_library_ui
+
+        try:
+            return electronics_my_library_ui.copy_form(self)
+        except ValueError as exc:
+            return self.tell(str(exc))
+
+    def libraries_window(self):
+        from . import electronics_my_library_ui
+
+        return electronics_my_library_ui.show_libraries(self)
+
     def update_placed(self):
         return self.do("Update Placed", lambda design: lib_ops.update_placed(design, [self.name]), bare=True, sections=None)
 
     def update_all(self):
-        return self.do("Update Design from All Libraries", lambda design: lib_ops.update_placed(design), bare=True, sections=None)
+        return self.do("Update Design from All Libraries", _all_new(self.design), bare=True, sections=None)
 
     # -- the symbol ----------------------------------------------------------------------------------------
     def _tool(self, view, make):
@@ -1002,6 +1017,21 @@ def _command(label_, tip_, icon_, method_, *args_):
     return type("Lib%sCommand" % label_.replace(" ", ""), (_Command,), dict(label=label_, tip=tip_, icon=icon_, method=method_, args=args_))
 
 
+def _all_new(design):
+    """The work of Update Design from All Libraries; what the libraries on this computer have now is read here, before the step."""
+    from . import electronics_my_library
+
+    loans = electronics_my_library.renewals(design)
+
+    def work(design):
+        renewed = lib_ops.renew(design, loans)
+        did = lib_ops.update_placed(design)
+        did.notes = renewed.notes + did.notes
+        return did
+
+    return work
+
+
 class UpdateAllCommand(electronics_ui.Command):
     """In the schematic's and the board's LIBRARY panels."""
 
@@ -1014,8 +1044,9 @@ class UpdateAllCommand(electronics_ui.Command):
 
     def run(self):
         obj = electronics_ui.active_design()
+        work = _all_new(electronics.read(obj))
         with electronics.edit(obj, self.label) as design:
-            did = lib_ops.update_placed(design)
+            did = work(design)
         now = electronics_ui.front()
         if now is not None and hasattr(now[2], "tell"):
             now[2].tell(" ".join(did.notes))

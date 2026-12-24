@@ -115,14 +115,80 @@ def from_a_shelf(c, folder, doc, obj):
     c.ok(near(height(obj, "U2"), 5), "its own shape on the 3D board: %s" % height(obj, "U2"))
 
 
+def into_my_library(c, folder):
+    """The folder every design places from: a design's part and a zip go in, another design has them, one is renewed, one is taken out."""
+    from fission180 import electronics, my_library, transactions
+    from fission180 import electronics_board3d as b3d
+    from fission180 import electronics_my_library as elec
+    from fission180 import my_library_core as core
+    from fission180.ecad import shelf
+
+    shelf.use(elec.SHELVES)
+    doc = App.ActiveDocument
+    obj = electronics.designs(doc)[0]
+    before = same(doc)
+    _text, data = c.call(FILES, action="keep", names=["REG7"], category="Regulators", supplier="Shop", number="R-7", license="CC0-1.0")
+    top = my_library.electronics_folder()
+    there = sorted(one for _r, _d, files in os.walk(top) for one in files)
+    c.ok(data["parts"] == ["REG7"] and same(doc) == before and "REG7.kicad_sym" in there and any(one.lower().endswith((".step", ".stp")) for one in there), "kept, with its 3D model; the design is as it was: %s" % there)
+    entry = next(one for one in elec.PROVIDER.search("reg7") if one.origin == core.MINE)
+    c.ok((entry.category, entry.supplier, entry.number, entry.license, entry.kind) == ("Regulators", "Shop", "R-7", "CC0-1.0", "electronic"), "what is known about it: %s" % entry)
+    zipped = os.path.join(folder, "REG9.zip")
+    with zipfile.ZipFile(zipped, "w") as box:
+        for one, inside in zip(made(os.path.join(folder, "nine"), "REG9", 6), ("REG9.kicad_sym", "REG9.kicad_mod", "REG9.step")):
+            box.write(one, inside)
+    _text, data = c.call(FILES, action="import", path=zipped, into="my_library")
+    c.ok(data["parts"] == ["REG9"] and same(doc) == before, "a website's zip straight into it: %s" % data)
+    c.refused("already", FILES, action="keep", names=["REG7"], category="Other")
+    c.call("electronics_design", action="new", name="Radio")
+    other = next(one for one in electronics.designs(doc) if one.Name != obj.Name)
+    _text, data = c.call("electronics_library", action="search", words="reg9")
+    c.ok(any(one.get("from") == "My Library" for one in data if isinstance(one, dict)), "found from another design: %s" % data)
+    before, steps = same(doc), doc.UndoCount
+    c.call("electronics_schematic", design=other.Label, ops=[{"do": "place", "part": "REG9", "ref": "U1"}])
+    c.ok(doc.UndoCount == steps + 1 and len(kept(other)) == 1, "placed there in one step, with its 3D model")
+    doc.undo()
+    c.ok(same(doc) == before, "undone")
+    doc.redo()
+    c.call("electronics_board", design=other.Label, ops=[{"do": "outline", "size": [30, 20]}, {"do": "place", "refs": ["U1"], "at": [10, 10]}])
+    b3d.update(other)
+    c.ok(near(height(other, "U1"), 6), "its shape on the 3D board: %s" % height(other, "U1"))
+    # in a design without electronics: a component with the 3D model, one step
+    plain = App.newDocument("Plain")
+    plain.UndoMode = 1
+    nine = next(one for one in elec.PROVIDER.search("reg9") if one.origin == core.MINE)
+    comp = elec.PROVIDER.insert(nine, plain)
+    transactions.close(plain)
+    box = comp.Group[-1].Shape.BoundBox
+    c.ok(near(box.ZMax, 6) and plain.UndoCount == 1, "a component of a mechanical design: %s high, %d step" % (box.ZMax, plain.UndoCount))
+    plain.undo()
+    c.ok(not [one for one in plain.Objects if one.TypeId == "App::Part"], "undone")
+    App.closeDocument(plain.Name)
+    # a library that is not there says so and stops nothing
+    c.call(FILES, action="libraries", path=os.path.join(folder, "nine"))
+    shutil.rmtree(os.path.join(folder, "nine"))
+    _text, data = c.call(FILES, action="libraries")
+    c.ok(any("not there" in " ".join(one.get("problems", ())) for one in data) and any(one["library"] == "My Library" and one["parts"] == 2 for one in data), "a missing folder: %s" % data)
+    c.call(FILES, action="libraries", path=os.path.join(folder, "nine"), forget=True)
+    elec.PROVIDER.remove(nine)
+    c.ok(sorted(one.name for one in elec.PROVIDER.search("reg") if one.origin == core.MINE) == ["REG7"], "taken out")
+    trash = [one for _r, _d, files in os.walk(os.path.join(my_library.root(), ".fission180-trash")) for one in files]
+    c.ok("REG9 1.kicad_sym" in trash, "and still in the trash folder: %s" % trash)
+    b3d.update(other)
+    c.ok(near(height(other, "U1"), 6), "the design keeps its own")
+
+
 def check(c, folder):
     doc, obj = from_a_zip(c, folder)
     from_a_shelf(c, folder, doc, obj)
+    into_my_library(c, folder)
 
 
 def main():
     c = elec_ai_check.Checks()
     folder = tempfile.mkdtemp(prefix="fission180-elec-my-library-")
+    os.environ["FISSION180_MY_LIBRARY"] = os.path.join(folder, "My Library")
+    os.environ["FISSION180_KICAD"] = ""  # (this computer's own is not looked at)
     try:
         check(c, folder)
     except Exception:

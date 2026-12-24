@@ -265,7 +265,7 @@ Fission 180 offers 268 tools to AI apps (through MCP, the built-in chat panel an
 | [`electronics_info`](fission180://docs/reference/electronics_info.md) | Electronics Info | Electronics | ELECTRONICS > Design Manager | read-only | an open design |
 | [`electronics_library`](fission180://docs/reference/electronics_library.md) | Electronics Library | Electronics | ELECTRONICS > LIBRARY > Library | changes the design (one undo step) | nothing |
 | [`electronics_part`](fission180://docs/reference/electronics_part.md) | Edit Own Part | Electronics | ELECTRONICS > LIBRARY > Create, Symbol, Footprint, Package, Connect | changes the design (one undo step) | an open design |
-| [`electronics_library_files`](fission180://docs/reference/electronics_library_files.md) | Import or Export Parts | Electronics | ELECTRONICS > LIBRARY > More > Import, Export | changes the design (one undo step), writes files | an open design |
+| [`electronics_library_files`](fission180://docs/reference/electronics_library_files.md) | Import, Export and Keep Parts | Electronics | ELECTRONICS > LIBRARY > More > Import, Export, Copy to My Library, Libraries on This Computer | changes the design (one undo step), writes files | nothing |
 | [`electronics_schematic`](fission180://docs/reference/electronics_schematic.md) | Schematic | Electronics | ELECTRONICS > SCHEMATIC | changes the design (one undo step) | an open design |
 | [`electronics_board`](fission180://docs/reference/electronics_board.md) | 2D PCB | Electronics | ELECTRONICS > 2D PCB | changes the design (one undo step) | an open design |
 | [`electronics_check`](fission180://docs/reference/electronics_check.md) | ERC and DRC | Electronics | ELECTRONICS > VALIDATE > ERC, RULES > DRC | read-only | an open design |

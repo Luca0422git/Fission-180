@@ -219,3 +219,32 @@ def test_what_the_library_changed_comes_along(here, place):
     assert names == {"REG1": "INPUT", "REG2": "VIN"}
     assert m.field_value(sch_ops.symbol_called(design, "U1")[0][2], "Description") == "A better regulator"
     assert not renewed(design, here).changed
+
+
+def test_the_kicads_of_this_computer(tmp_path, monkeypatch):
+    for name, said in (("a", '(generator_version "9.0")'), ("b", '(generator_version "10.0")'), ("c", ""), ("empty", None)):
+        (tmp_path / name / "symbols").mkdir(parents=True)
+        if said is not None:
+            (tmp_path / name / "symbols" / "Device.kicad_sym").write_text("(kicad_symbol_lib (version 20241209) %s)" % said)
+    folders = [str(tmp_path / one) for one in ("a", "b", "c", "empty", "nowhere", "a")]
+    assert shelf.installed_kicads(folders) == [("KiCad 10.0", folders[1]), ("KiCad 9.0", folders[0]), ("KiCad", folders[2])]
+    monkeypatch.setenv("FISSION180_KICAD", folders[0])
+    assert shelf.installed_kicads() == [("KiCad 9.0", folders[0])]
+    monkeypatch.setenv("FISSION180_KICAD", "")
+    assert shelf.installed_kicads() == []
+
+
+def test_the_facts_of_a_part_come_back(tmp_path):
+    """Where it stands, who sells it, how it is simulated: written into the library file and read again."""
+    design = drawings("REG1")
+    lib.set_info(design, "REG1", "category", "Power/Regulators")
+    lib.set_info(design, "REG1", "Supplier", "Shop")
+    lib.set_spice(design, "REG1", "Q", "1 2 3", "MYQ", ".model MYQ NPN")
+    write(tmp_path, "One", design, ["REG1"])
+    made = shelf.Place("Mine", tmp_path)
+    made.refresh()
+    row = made.rows[0]
+    assert (row.category, row.supplier, row.number) == ("Power/Regulators", "Shop", "REG1-TR")
+    part = shelf.Shelves([made]).fetch(row).thing
+    assert (part.category, part.fields["Supplier"], part.spice) == ("Power/Regulators", "Shop", design.library.parts[0].spice)
+    assert not [key for key in part.fields if "Simulation" in key or key == "Category"]
