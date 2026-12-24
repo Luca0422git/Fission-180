@@ -38,8 +38,8 @@ How to read them:
 
 ### Not compared
 
-- netlist, not compared: a schematic of KiCad 5: kicad-cli and Fission 180 do not read those (neapolitan, solo, fomu, splitflap, orangecrab)
-- erc, not compared: a schematic of KiCad 5: kicad-cli and Fission 180 do not read those (neapolitan, solo, fomu, splitflap, orangecrab)
+- netlist, not compared: a schematic of KiCad 5: kicad-cli does not read those (see compare_old.py) (neapolitan, solo, fomu, splitflap, orangecrab)
+- erc, not compared: a schematic of KiCad 5: kicad-cli does not read those (see compare_old.py) (neapolitan, solo, fomu, splitflap, orangecrab)
 - gerbers, not compared: Fission 180 does not open it: This board was made with KiCad 4 or older (format 4). Open it in KiCad 5 or newer and save it there first. (neapolitan)
 - drill, not compared: not run yet (neapolitan, solo, fomu, splitflap, orangecrab, smartknob, hackrf-one, kopflos, esp32-c3, cynthion, launch, xy-limit, pico-ice, castor, bitaxe, feeder, macropad, tt-demo, glasgow, demo-pic-programmer, demo-complex-hierarchy, demo-video, demo-mixer, demo-coldfire, demo-royalblue, demo-cm5, demo-custom-pads, demo-pads-inside-pads)
 - positions, not compared: not run yet (neapolitan, solo, fomu, splitflap, orangecrab, smartknob, hackrf-one, kopflos, esp32-c3, cynthion, launch, xy-limit, pico-ice, castor, bitaxe, feeder, macropad, tt-demo, glasgow, demo-pic-programmer, demo-complex-hierarchy, demo-video, demo-mixer, demo-coldfire, demo-royalblue, demo-cm5, demo-custom-pads, demo-pads-inside-pads)
@@ -219,8 +219,27 @@ What is different:
 | netlist: a part has a description more (kopflos) | up to KiCad 7 it was a text beside the part, since KiCad 8 it is the part's own: the same words |
 | power symbols are renamed in files of KiCad 6 and 7 ("ground" becomes GND on launch) | there the hidden pin's name decided the net, since KiCad 8 the name on the sheet does. Renamed, the nets stay as they were; the report says so |
 
-Not read: schematics of KiCad 5 and older (`.sch`); the board of such a project opens. KiCad's description of that format was not
-to be had when this was made (the site is not on the list of allowed ones). A newer KiCad opens and saves them.
+### KiCad 5 and older (`ecad/kicad/old.py`)
+
+`.sch` (version 1 to 4), `.lib` and `.dcm` are read, after the description in KiCad's own documentation source
+(gitlab.com, kicad/services/kicad-dev-docs, "legacy"; the program's code was not looked at). kicad-cli cannot open such a
+schematic, so the witness is the published project's own board: do the same pads hang together?
+`python3 tools/fission180/ecad/compare_old.py FILE.pro...`, 2026-12-24:
+
+| Design | Sheets | Parts | Pads | Nets the same |
+|---|---|---|---|---|
+| fomu | 1 | 52 | 143 | 31 of 31 |
+| splitflap (chainlinkDriver) | 1 | 58 | 284 | 83 of 83 |
+| orangecrab r0.2.1 | 7 | 150 | 778 | 170 of 170 |
+| neapolitan (its KiCad 4 board saved by KiCad 10) | 4 | 289 | 753 | 167 of 167 |
+| solo-C | 3 | 40 | 223 | 84 of 84 |
+| solo-A | 3 | 48 | 231 | 77 of 81: N1 is an AS3953 on the sheet and an AS3956, with other pins, on the published board |
+
+Exported and read by KiCad 9, each of the first five has the same nets there as here. That showed one thing about every
+export: KiCad 6 and newer wants a wire to end at a junction and takes what hangs on the rest of it for not connected. Wires
+are written that way now, also those drawn here.
+
+`pico-ice` has a `.sch` too, but its board was changed later, so it says nothing.
 
 ## Netlist (`ecad/netlist.py`)
 

@@ -143,7 +143,7 @@ in front, or the board when you chose the board's file. The other files of the p
 | Program | Files | Good to know |
 |---|---|---|
 | KiCad 6 to 10 | `.kicad_pro`, `.kicad_sch`, `.kicad_pcb` | sheets, rules, net classes and the project's own libraries come along |
-| KiCad 5 | `.kicad_pcb` | the board only. For the schematic: open the project in a newer KiCad, save it there, then open it here |
+| KiCad 5 and older | `.pro`, `.sch`, `.kicad_pcb`, libraries `.lib` | schematic and board. A board of KiCad 4 or older is not read: save it once in a newer KiCad. Exporting writes new files in today's format, the old ones stay |
 | EAGLE 6 and newer, Fusion | `.sch`, `.brd` | both files of the same name in one folder belong together |
 
 **Put one into the design you have open.** `File > Import Electronics`. The circuit board then stands next to the case
