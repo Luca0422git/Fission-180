@@ -211,6 +211,9 @@ class Heat:
         return {"heat": lack, "step": float(np.abs(x).max()), "left": left}
 
 
+FAN_OPEN = 0.5  # the part of a fan's area that light passes, between its blades: an assumption, no data sheet has it
+
+
 class Rays:
     """Radiation between the surfaces and to the surroundings: rays are sent out from every surface that
     radiates, more of them straight ahead than sideways (Lambert's law), and what each one meets gets
@@ -231,7 +234,7 @@ class Rays:
         if not self.any:
             return
         open_air = any(case.side(k).kind == "open" for k in ag.SIDES)
-        start, axis, way, area = [], [], [], []
+        bars, start, axis, way, area, owner = self._bars(sp_, heat)
         for a in range(3):
             s = sp_.s[a]
             for w, there in ((1, ac.shifted(sp_.kind, s, ac.SOLID)), (-1, ac.shifted(sp_.kind, -s, ac.SOLID))):
@@ -240,11 +243,13 @@ class Rays:
                 axis.append(np.full(len(at), a))
                 way.append(np.full(len(at), w))
                 area.append(sp_.area[a][at])
-        start, axis, way, area = (np.concatenate(v) for v in (start, axis, way, area))
+                owner.append(at)
+        start, axis, way, area, owner = (np.concatenate(v) for v in (start, axis, way, area, owner))
         if not len(start):
             self.any = False
             return
         faces = 6 * start + 2 * axis + (way > 0)  # a name for every face of a cell
+        owners = dict(zip(faces.tolist(), owner.tolist())) if bars else {}
         each = int(np.clip(self.MOST // len(start), 1, 100))
         start, axis, way, area = (np.repeat(v, each) for v in (start, axis, way, area))
         count = len(start)
@@ -270,6 +275,7 @@ class Rays:
         kind = sp_.kind3
         hit = np.full(count, -1)
         room = np.zeros(count, bool)
+        chance = (i * 0.7548776662466927) % 1.0  # against the open share of a grille
         live, last = rows, None
         for _ in range(4 * sum(sp_.n)):
             c = cell[:, live]
@@ -305,8 +311,25 @@ class Rays:
             last_all = np.argmin(reach, axis=0)
             far = reach[last_all, np.arange(len(live))]
             pos[:, live] = x + far * g
-            cell[last_all, live] += np.sign(g[last_all, np.arange(len(live))]).astype(int)
+            step = np.sign(g[last_all, np.arange(len(live))]).astype(int)
+            cell[last_all, live] += step
             last = last_all
+            if bars:
+                there = np.ravel_multi_index(cell[:, live], sp_.S)
+                shut, body = np.zeros(len(live)), np.zeros(len(live), int)
+                for a, (closed, whose) in bars.items():
+                    m = last == a
+                    face = there[m] - np.where(step[m] > 0, sp_.s[a], 0)  # it carries the number of the cell below
+                    shut[m], body[m] = closed[face], whose[face]
+                met = chance[live] < shut
+                crossed = live[shut > 0]
+                chance[crossed] = (chance[crossed] + 0.6180339887498949) % 1.0  # a new number for the next grille
+                if met.any():
+                    mine = met & (body >= 0)
+                    hit[live[mine]] = (6 * there + 2 * last + (step < 0))[mine]
+                    live, last = live[~met], last[~met]
+                    if not len(live):
+                        break
         import scipy.sparse as sparse
 
         share = area / each
@@ -314,6 +337,8 @@ class Rays:
         names = np.unique(np.concatenate([faces, hit[met]]))
         m = len(names)
         self.cell = names // 6
+        if owners:  # the bars of a grille have the temperature of the body it lies in, and give it what they take up
+            self.cell = np.array([owners.get(k, k // 6) for k in names.tolist()])
         side = ~heat.body[self.cell]  # a wall of the space with a temperature of its own: it sends no rays
         self.glow = np.where(side, 0.9, glow[self.cell])
         one, other = np.searchsorted(names, faces[rows // each]), np.searchsorted(names, hit[met])
@@ -329,6 +354,51 @@ class Rays:
         self.comes = np.zeros(m)  # W/m2 that arrive there
         self.n = n
         self._follow(500, 1e-6)
+
+    @staticmethod
+    def _bars(sp_, heat):
+        """The bars of grilles, and the blades and hub of fans: ({axis: (closed share of each face, the cell of the body
+        it lies in or -1)}, and as lists the start, axis, way, area and body cell of the bars' own faces, both sides)."""
+        found, lists = {}, ([], [], [], [], [])
+        label = sp_.label.ravel()
+        for o in sp_.openings:
+            at = sp_.opening_faces(o)
+            if not len(at):
+                continue
+            total = float(sp_.area[o.axis][at].sum()) * 1e6
+            shut = 1.0 - min(1.0, (FAN_OPEN if o.fan else float(o.what.free)) * min(1.0, o.area / total))
+            if shut < 1e-6:
+                continue
+            # the body with the most cells around the edge
+            face = np.zeros(sp_.size, bool)
+            face[at] = True
+            edge = np.zeros(sp_.size, bool)
+            for a in range(3):
+                if a != o.axis:
+                    edge |= np.roll(face, sp_.s[a]) | np.roll(face, -sp_.s[a])
+            edge &= ~face
+            edge |= np.roll(edge, sp_.s[o.axis])  # the cells on both sides of its plane
+            edge = np.flatnonzero(edge & heat.body)
+            if len(edge):
+                body = np.bincount(label[edge]).argmax()
+                edge = edge[label[edge] == body]
+                here = np.array(np.unravel_index(at, sp_.S), float)
+                there = np.array(np.unravel_index(edge, sp_.S), float)
+                from scipy.spatial import cKDTree
+
+                whose = edge[cKDTree(there.T).query(here.T)[1]]
+            elif o.outside and sp_.case.side(ag.SIDES[2 * o.axis + (o.outside > 0)]).kind != "open":
+                whose = np.full(len(at), -1)  # in a wall of the space, which takes nothing up
+            else:
+                continue  # in the open: the bars are as warm as the surroundings, so it is as if they were not there
+            closed, bodies = found.setdefault(o.axis, (np.zeros(sp_.size), np.full(sp_.size, -1)))
+            closed[at], bodies[at] = shut, whose
+            if whose[0] >= 0:
+                for way in (1, -1):
+                    for one, v in zip(lists, (at if way > 0 else at + sp_.s[o.axis], np.full(len(at), o.axis),
+                                              np.full(len(at), way), shut * sp_.area[o.axis][at], whose)):
+                        one.append(v)
+        return (found, *lists)
 
     def _own(self, t):
         """W/m2 that a black face at its temperature would send, less what the surroundings send."""
@@ -613,6 +683,13 @@ def check_case(case, options):
         raise ag.BadCase(f"Unknown turbulence model {options.turbulence!r}.")
 
 
+# With a fan two grids can agree by chance: a chip was the same on 8,000 and 60,000 cells and 10 % less warm on 200,000,
+# and the measured heat sink (air_benchmarks.heat_sink_blown) comes out between 14 % too warm and 8 % too cool.
+BLOWN_DOUBT = 0.1  # of the rise, at least
+LAYER_CELLS = 12  # that many cells in front of a wall are looked at for the air's own temperature
+ROUGH = 0.65  # of the cells at most for the first, rough grid
+
+
 def solve(case, options=None, progress=None):
     """The steady state of a Case as a Result (air_grid_core.py describes both).
 
@@ -633,10 +710,14 @@ def solve(case, options=None, progress=None):
         else:
             import dataclasses
 
-            small = ag.make_grid(case, dataclasses.replace(options, cells=max(grid.cells // 8, min(grid.cells // 3, 5000)), gap_cells=max(options.gap_cells // 2, 1)))
-            if small.cells >= 0.5 * grid.cells:  # already as few as the parts allow: take every second plane away
+            fewer = dict(cells=max(grid.cells // 8, min(grid.cells // 3, 5000)), gap_cells=max(options.gap_cells // 2, 1))
+            small = ag.make_grid(case, dataclasses.replace(options, **fewer))
+            for less in (dict(wall=math.inf), dict(wall=math.inf, spots=False)):
+                if small.cells >= ROUGH * grid.cells:
+                    small = ag.make_grid(case, dataclasses.replace(options, **fewer, **less))
+            if small.cells >= ROUGH * grid.cells:  # already as few as the parts allow: take every second plane away
                 small = ag.coarser(grid)
-        if small.cells < 0.5 * grid.cells:
+        if small.cells < ROUGH * grid.cells:
             grids.insert(0, small)
     air = _air_for(case, None)
     before, results = None, []
@@ -661,9 +742,10 @@ def solve(case, options=None, progress=None):
         run.samples = []
         results.append(one)
     out = results[-1]
+    out.wall_cells = _thick_walls(run)
     if len(results) > 1:
         out.coarse = results[0]
-    _judge(out, options, float(case.ambient), bool(case.fans))
+    _judge(out, options, float(case.ambient), bool(case.fans), {s.name for s in case.solids if s.held is not None})
     out.seconds = time.time() - began
     tell(1.0, "Done", {}, force=True)
     return out
@@ -1066,6 +1148,43 @@ def _result(run, settled):
     )
 
 
+def _thick_walls(run):
+    """By which part the rises above the room are too small because the first cells at the walls are thick.
+
+    In still air such a cell takes up too much heat. How much was measured with the published cavities
+    (air_benchmarks.cavity_warm and cube_warm with thicker and thicker first cells): as a share of the warm layer the
+    first cell may be 0.08 (1 % too much), 0.15 (3 to 4 %), 0.25 (9 to 13 %), 0.4 (20 to 22 %). The layer: how far the
+    heat would need to go through still air for the whole difference between the wall and the air in front of it.
+    Every place counts by the heat that goes through times the degrees it loses there: for a small change of a
+    resistance that is what the rise of the heat sources changes by."""
+    sp_, heat = run.space, run.heat
+    t = heat.t
+    whole = float((heat.source * (t - heat.ambient)).sum())
+    if not run.moving or run.case.fans or whole <= 0:
+        return 0.0
+    lost = 0.0
+    for a in range(3):
+        s, wide = sp_.s[a], sp_.full(a, sp_.w1)
+        for way in (1, -1):
+            step = way * s
+            at = np.flatnonzero(heat.body & ac.shifted(sp_.air, step, False))
+            if not len(at):
+                continue
+            air = at + step
+            q = heat.spread[a][at if way > 0 else air] * (t[at] - t[air])
+            sign = np.where(q >= 0, 1.0, -1.0)
+            first = 0.5 * wide[air] * np.abs(q) / (run.air.conductivity * sp_.area[a][at])
+            wall = t[air] + sign * first
+            far, x, more = first.copy(), air.copy(), np.ones(len(at), bool)
+            for _ in range(LAYER_CELLS):
+                x = np.where(more, x + step, x)
+                more &= sp_.air[x]
+                far = np.where(more, np.maximum(far, sign * (wall - t[x])), far)
+            share = 2.0 * first / np.maximum(far, 1e-12)
+            lost += float((np.minimum(1.5 * share**2, 0.2) * np.abs(q) * far).sum())
+    return lost / whole
+
+
 def _gap_notes(case, grid, label):
     """One sentence on the air gaps that are too narrow for the grid."""
     shut = [[case.side(ag.SIDES[2 * n + e]).kind == "wall" for e in (0, 1)] for n in range(3)]
@@ -1079,14 +1198,18 @@ def _gap_notes(case, grid, label):
     ]
 
 
-def _judge(out, options, room, blown=False):
+def _judge(out, options, room, blown=False, held=()):
     """Says in words whether the numbers can be trusted, and by how much the grid may still move them.
-    room: its temperature; blown: a fan moves the air."""
+    room: its temperature; blown: a fan moves the air; held: the names of bodies kept at a temperature."""
     rough = out.coarse
     unsure = 0.0
     for i, s in enumerate(out.solids):
         if rough is not None and s.cells:
+            rise = abs(s.highest - room)
             s.unsure = 0.7 * abs(s.highest - rough.solids[i].highest)
+            if s.name not in held:
+                s.unsure = max(s.unsure + out.wall_cells * rise, BLOWN_DOUBT * rise if blown else 0.0)
+            s.vague = s.unsure > max(ag.VAGUE, ag.VAGUE_PART * rise)
             unsure = max(unsure, s.unsure)
     b = out.balance
     wide = max((s for s in out.solids if s.steady == out.steady), key=lambda s: s.swing, default=None)
@@ -1117,4 +1240,7 @@ def _judge(out, options, room, blown=False):
         )
     if rough is not None and out.solids:
         words += f" Finer cells could still change the highest temperatures by about {unsure:.1f} degrees."
+        vague = [s.name for s in out.solids if s.vague]
+        if vague:
+            words += f" That is too much to judge {', '.join(vague[:3])}{' and others' if len(vague) > 3 else ''}: use a finer grid."
     out.words = words
