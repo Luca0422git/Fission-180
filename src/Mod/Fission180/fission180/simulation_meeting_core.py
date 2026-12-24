@@ -298,8 +298,8 @@ def _distance(point, triangles):
 # runs of two hooks no moment did by more than 4 %, in a good one of the ring by 5.
 STRAY = 0.08  # of the largest force
 # While the force climbs steeply, a deep dent is hardly outside of its neighbours: 0.164, 0.156, 0.323 N where 0.244
-# belongs (nose of 0.3 mm elements, the way out). It is 17 % off every line through them; in a good run of a hook
-# no moment was by more than 6 %.
+# belongs (nose of 0.3 mm elements, the way out). It is 17 % off every line through them; in five good runs
+# of four hooks no moment was by more than 8 %.
 OFF_LINE = 0.12  # of the largest force
 STRAYS = "At %s the force of %s jumps and comes back: do not trust that moment, nor those right beside it."
 
