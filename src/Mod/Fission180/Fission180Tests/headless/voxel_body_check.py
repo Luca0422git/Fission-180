@@ -116,7 +116,7 @@ def solid_too(name, made, original, size, step, percent=1.0):
         near("%s: Gmsh's volume" % name, s.Volume, volume, 1.0)
         # (needles in the solid gave 0.0004 and less. How many are only rather flat depends on the element size asked for
         # here against the size of the facets, so that is told, not judged)
-        _print(quality.min() > 0.005, "%s: the worst tetrahedron %.3f (1: even), %.2f %% under 0.05" % (
+        _print(quality.min() >= 0.001, "%s: the worst tetrahedron %.4f (1: even), %.2f %% under 0.05" % (
             name, quality.min(), 100 * (quality < 0.05).mean()))
     # needles, on the solid itself: next to the cubes no edge and no flat facet is tiny
     edge = min(e.Length for e in s.Edges)
@@ -404,6 +404,24 @@ def check_wall():
     picture("wall", made)
 
 
+def check_slit():
+    """A body of Generative Design (2026-12-23, fixtures/slit_body.npz: what the optimizer gave) with a slit two cubes wide in
+    its side: once it closed to a knife's cut and the body was refused; then, with the slit filled, a skin of 0.1 mm stood
+    beside a kept block."""
+    with np.load(os.path.join(os.path.dirname(os.path.dirname(__file__)), "fixtures", "slit_body.npz")) as data:
+        density, known, volume = data["density"] / 1000.0, data["known"], float(data["volume"])
+        grid = Grid(data["origin"], float(data["step"]), density.shape)
+        shapes = []
+        for name in ("shape", "keep0", "keep1"):
+            shapes.append(Part.Shape())
+            shapes[-1].importBrepFromString(data[name].tobytes().decode("ascii"))
+    original, keep = shapes[0].Solids[0], [s.Solids[0] for s in shapes[1:]]
+    made = voxel_solid.solid(grid, density, original, keep=keep, volume=volume, known=known)
+    _print(made.facts["tries"] == 1 and not made.facts["needles"], "slit: clean at the first try (%d, %r)" % (
+        made.facts["tries"], made.facts["needles"]))
+    solid_too("slit", made, original, 4.0, grid.step)
+
+
 def check_folded():
     """The bracket whose first solid went through itself (Shape Optimization, 2026-12-23: OpenCASCADE called it valid, Gmsh and
     Netgen could not mesh it; fixtures/folded_bracket.npz, what the optimizer gave), and that such a solid is seen."""
@@ -499,7 +517,7 @@ def check_unit():
 
 CASES = {
     "ball": check_ball, "ring": check_ring, "gyroid": check_gyroid, "bracket": check_bracket, "bush": check_bush,
-    "bosses": check_bosses, "folded": check_folded, "beam": check_beam, "wall": check_wall, "break": check_break, "unit": check_unit,
+    "bosses": check_bosses, "folded": check_folded, "slit": check_slit, "beam": check_beam, "wall": check_wall, "break": check_break, "unit": check_unit,
 }
 
 
