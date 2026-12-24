@@ -1193,6 +1193,31 @@ EXAMPLES = [
             call("new_design", name="Assembly"),
         ],
     },
+    {
+        "tool": "my_library",
+        "setup": "plate_hole",
+        "args": {"action": "add", "component": "Body1", "name": "Mounting plate", "category": "Brackets"},
+        "note": "keep a part of this design for the others",
+    },
+    {
+        "tool": "my_library",
+        "setup": "plate_hole",
+        "args": {"action": "search", "search": "plate"},
+        "note": "is there one already?",
+        "setup_extra": [
+            call("my_library", action="add", component="Body1", name="Mounting plate", category="Brackets"),
+        ],
+    },
+    {
+        "tool": "my_library",
+        "setup": "plate_hole",
+        "args": {"action": "insert", "part": "Mounting plate", "at": [0, 0, 50]},
+        "note": "a copy of it in another design, one undo step",
+        "setup_extra": [
+            call("my_library", action="add", component="Body1", name="Mounting plate", category="Brackets"),
+            call("new_design", name="Robot"),
+        ],
+    },
     # -- drawings -------------------------------------------------------------------------------
     {
         "tool": "create_drawing",
@@ -2681,6 +2706,12 @@ EXAMPLES += [
         "setup": "lamp_sketch",
         "args": {"outline": "Board outline"},
         "note": "the board's edge from a sketch, and following it from now on",
+    },
+    {
+        "tool": "electronics_to_design",
+        "setup": "lamp_board",
+        "args": {"enclosure": {"wall": 2.5, "openings": {"J1": True}}},
+        "note": "a box and a lid round the board, with a cut-out that follows the connector",
     },
     {
         "tool": "electronics_export",

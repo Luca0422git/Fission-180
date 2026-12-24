@@ -1775,8 +1775,29 @@ TIPS = {
             "Download the part's STEP model on the website.",
             "Check the Downloaded file and click OK.",
         ],
-        "tips": [],
+        "tips": [
+            "Keep in My Library keeps the part for your other designs, with its supplier and part "
+            "number.",
+        ],
         "picture": "solid_catalogue_part.png",
+    },
+    "Fission180_MyLibrary": {
+        "summary": "Your own parts, kept for every design: find one by name, size or part number and "
+        "insert a copy.",
+        "what": "Keep the STEP files you download and the components you make in one folder, sorted "
+        "by category, with the supplier and the part number. A design keeps its own copy, so it also "
+        "opens on a computer without the library.",
+        "steps": [
+            "Click My Library.",
+            "Type a name, a size or a part number in Search, or choose a category.",
+            "Double-click a part, or choose it and click Insert.",
+            "Place it with the arrows and click OK.",
+        ],
+        "tips": [
+            "Drop STEP files on the window to keep them, or click Add File.",
+            "To keep a component of a design, right-click it in the browser: Add to My Library.",
+        ],
+        "picture": "solid_my_library.png",
     },
     # ------------------------------------------------------------------ SELECT
     "Fission180_Select": {

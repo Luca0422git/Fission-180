@@ -215,6 +215,14 @@ def in_3d(c, folder):
          and abs(case["screw_holes"][0]["diameter"] - 3.2) < 1e-6, "for a case: %s, before %s" % (case, box))
     x, y, _z = case["screw_holes"][0]["at"]
     c.ok(case["all"][0] < x < case["all"][3] and case["all"][1] < y < case["all"][4], "the hole is in the board: %s" % case)
+    steps = doc.UndoCount
+    _text, data = c.call("electronics_to_design", enclosure={"wall": 3, "openings": {"J1": True}})
+    base, lid = (doc.getObject(name) for name in data["enclosure"]["bodies"])
+    c.ok(doc.UndoCount == steps + 1 and data["enclosure"]["openings"] == ["J1"] and len(base.Shape.Solids) == len(lid.Shape.Solids) == 1
+         and abs(base.Shape.BoundBox.XLength - (40 + 2 + 6)) < 1e-6, "a box round it: %s, %d steps" % (data["enclosure"], doc.UndoCount - steps))
+    _text, data = c.call("electronics_to_design", enclosure={"clearance": 2, "openings": {"J1": False}})
+    c.ok(data["enclosure"]["openings"] == [] and abs(base.Shape.BoundBox.XLength - (40 + 4 + 6)) < 1e-6 and doc.UndoCount == steps + 2, "changed: %s, %.3f, %d steps: %s" % (data["enclosure"], base.Shape.BoundBox.XLength, doc.UndoCount - steps, doc.UndoNames[:4]))
+    c.refused("not at the board's edge", "electronics_to_design", enclosure={"openings": {"R77": True}})
     _text, data = c.call("electronics_to_design", outline="own")
     from fission180 import electronics
 

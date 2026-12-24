@@ -160,6 +160,12 @@ def by_parameter():
     design = electronics.read(obj)
     low = case._plan(obj, design, {**case._read_values(doc, "Case"), "Above": 5}, {}).words
     say(low == ["The box is too low for J1: raise the room above or below the board."], "a part that is too high is named", low)
+    with electronics.edit(obj, "Place") as design:
+        board_ops.place_footprint(design, packages.make("R_1206"), 8 * MM, 4 * MM, reference="R9")
+        board_ops.flip(design, [board_ops.footprint(design, "R9").uid])
+    low = case._plan(obj, electronics.read(obj), case._read_values(doc, "Case"), {}).words
+    say(low == ["A standoff touches R9: make the standoffs thinner, or move the part."], "a part under the board in a standoff's way is named", low)
+    names = list(doc.UndoNames)
     doc.openTransaction("Change Parameter")
     parameters.set_user(doc, "Case_Clearance", "2")
     parameters.set_user(doc, "Case_Floor", "3")
@@ -203,6 +209,12 @@ def choices():
     case.choose(part, {found[0][0]: True})
     want = by_hand(part, stands=0)
     say(close(halves(part)[0].Volume, want[0], 1e-3) and close(halves(part)[1].Volume, want[1], 1e-3), "chosen later: both halves are cut", [h.Volume for h in halves(part)])
+    names, was = list(doc.UndoNames), [h.Volume for h in halves(part)]
+    case.choose(part, {found[0][0]: False})
+    say(len(doc.UndoNames) == len(names) + 1 and halves(part)[0].Volume > was[0] + 1, "switched off: one undo step", doc.UndoNames[:3])
+    doc.undo()
+    doc.recompute()
+    say(all(close(a.Volume, b, 1e-3) for a, b in zip(halves(part), was)) and doc.UndoNames == names, "... which one undo takes back", [h.Volume for h in halves(part)])
     with electronics.edit(obj, "Holes") as design:
         board_ops.place_footprint(design, packages.make("MountingHole_M3_3.2mm"), 40 * MM, 15 * MM, reference="H1")
     want = by_hand(part, stands=1)

@@ -743,6 +743,15 @@ def electronics_to_design(ctx, args):
     obj = the_design(ctx, args.get("design"))
     elec, how, done = _elec(), args.get("outline"), ""
     zero = list(elec.read(obj).link.origin)
+    case, about = None, []
+
+    def all_of_it():
+        nonlocal case
+        report = electronics_board3d.update(obj)
+        if args.get("enclosure") is not None:
+            case = _enclosure(obj, args["enclosure"], about)
+        return report
+
     try:
         if how == "own":
             if electronics_sketch.linked(obj) is None:
@@ -756,19 +765,53 @@ def electronics_to_design(ctx, args):
             done = " Its outline %s the sketch %s." % ("follows" if args.get("follow", True) else "was taken from", sketch.Label)
         if script_board.size(elec.read(obj)) == "no outline yet":
             raise UserError("The board has no outline yet: electronics_board outline (or arrange) draws one, or outline here names a sketch.")
-        report = ctx.change(lambda: electronics_board3d.update(obj))
+        report = ctx.change(all_of_it)
     except elec.ElectronicsError as exc:
         raise UserError("Not done: %s" % exc)
     design = elec.read(obj)
     board = electronics_board3d.component(obj)
     out = {"component": board.Name, "label": board.Label, "parts": len(electronics_board3d.parts_in(board)), "for_a_case": _for_a_case(design, board)}
-    notes = list(report.words or [])
+    notes = list(report.words or []) + about
     if list(design.link.origin) != zero and design.board.footprints:
         notes.append("The board's zero is now %s: places of electronics_board count from there." % (
             "the sketch's own" if done else "its lower left corner"))
+    if case is not None:
+        out["enclosure"] = case
+        done += " The box round it follows it too."
     if notes:
         out["notes"] = notes
     return json_result(out, "The board is in the 3D design%s, and follows every change from now on.%s" % ("" if report or done else " already", done))
+
+
+def _enclosure(obj, wanted, notes):
+    """The box and the lid round the board: made, or the one that is there changed. Inside the call's undo step."""
+    from ... import electronics_enclosure as case
+    from ... import parameters
+    from ...extrude import ExtrudeError
+
+    near = {name: uid for uid, name, _wants in case.openings(obj)}
+    chosen = {}
+    for name, on in (wanted.get("openings") or {}).items():
+        if name not in near:
+            raise UserError("%s is not at the board's edge, so it gets no cut-out. At the edge: %s." % (name, ", ".join(sorted(near)) or "nothing"))
+        chosen[near[name]] = bool(on)
+    names = {"gap": "Opening"}
+    values = {names.get(key, key.capitalize()): float(value) for key, value in wanted.items() if key != "openings"}
+    part = next(iter(case.enclosures(obj)), None)
+    try:
+        if part is None:
+            part = case.make(obj, values, chosen)
+        else:
+            for name, value in values.items():
+                parameters.set_user(obj.Document, "%s_%s" % (case._load(part)["prefix"], name), "%.6g mm" % value)
+            case.choose(part, chosen)
+    except (_elec().ElectronicsError, ExtrudeError) as exc:
+        raise UserError("No enclosure: %s" % exc)
+    notes += case.words(part)
+    data = case._load(part)
+    return {"component": part.Name, "label": part.Label, "bodies": [data["base"], data["lid"]], "parameters": data["prefix"] + "_...",
+            "openings": sorted(name for name, uid in near.items() if "opening " + uid in data["steps"]
+                               and not getattr(obj.Document.getObject(data["steps"]["opening " + uid][1]), "Suppressed", False))}  # fmt: skip
 
 
 def _for_a_case(design, board):

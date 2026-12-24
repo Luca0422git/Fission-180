@@ -24,6 +24,7 @@ from . import electronics_draw as draw
 from . import touch_core, touchpad_core, warn
 from .compat import QtCore, QtGui, QtWidgets, Signal
 from .ecad import units
+from .ecad.store import unswept
 
 Scene, Layer, Item, Grid, View, Palette = draw.Scene, draw.Layer, draw.Item, draw.Grid, draw.View, draw.Palette
 
@@ -65,7 +66,8 @@ def _guard(what):
     def around(fn):
         def run(self, *args):
             try:
-                return fn(self, *args)
+                with unswept():
+                    return fn(self, *args)
             except RuntimeError as exc:
                 if _alive(self):  # (else: closed under the event)
                     warn("electronics, %s: %s" % (what, exc))
@@ -617,8 +619,7 @@ class Canvas(QtWidgets.QWidget):
         painter = QtGui.QPainter(image)
         try:
             painter.setRenderHint(QtGui.QPainter.Antialiasing)
-            self.grid.paint(painter, self.view, width, height, self.palette_)
-            draw.paint_scene(painter, self.scene, self.view, width, height, self.palette_, self.lifted)
+            draw.paint_scene(painter, self.scene, self.view, width, height, self.palette_, self.lifted, self.grid)
         finally:
             painter.end()
         self._slow = time.perf_counter() - began
@@ -673,8 +674,7 @@ class Canvas(QtWidgets.QWidget):
                     inner = QtGui.QPainter(part)
                     inner.setRenderHint(QtGui.QPainter.Antialiasing)
                     view = View(self.view.scale, *self.view.to_nm(x, y), self.view.flip)
-                    self.grid.paint(inner, view, w, h, self.palette_)
-                    draw.paint_scene(inner, self.scene, view, w, h, self.palette_, self.lifted)
+                    draw.paint_scene(inner, self.scene, view, w, h, self.palette_, self.lifted, self.grid)
                     inner.end()
                     painter.drawImage(QtCore.QPointF(x, y), part)
         finally:
@@ -736,8 +736,7 @@ class Canvas(QtWidgets.QWidget):
         painter = QtGui.QPainter(image)
         try:
             painter.setRenderHint(QtGui.QPainter.Antialiasing)
-            self.grid.paint(painter, view, width, height, self.palette_)
-            draw.paint_scene(painter, self.scene, view, width, height, self.palette_, self.lifted)
+            draw.paint_scene(painter, self.scene, view, width, height, self.palette_, self.lifted, self.grid)
             if overlay:
                 self._paint_over(painter, view, self.palette_)
         finally:
