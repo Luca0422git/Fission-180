@@ -208,8 +208,87 @@ def steps():
     return out
 
 
+# ------------------------------------------------------------------------------------------------- the panels beside the 3D view
+def things(doc):
+    return sorted(one.Name for one in doc.Objects), [elec().texts_of(one) for one in elec().designs(doc)]
+
+
+def sketch(doc, points, closed=True):
+    import Part
+
+    doc.openTransaction("Sketch")
+    made = doc.addObject("Sketcher::SketchObject", "Sketch")
+    spots = [App.Vector(x, y, 0) for x, y in points]
+    for a, b in list(zip(spots, spots[1:])) + ([(spots[-1], spots[0])] if closed else []):
+        made.addGeometry(Part.LineSegment(a, b), False)
+    doc.recompute()
+    doc.commitTransaction()
+    return made
+
+
+def panels_cancelled():
+    """Cancel of each panel leaves nothing, and no undo step."""
+    from fission180 import electronics_board3d_ui, electronics_enclosure_ui, electronics_ui
+
+    doc, obj = lamp()
+    sketch(doc, [(0, 0), (60, 0), (60, 40), (0, 40)])
+    electronics_ui.show_board3d(obj)
+    h.settle()
+    for name, make in (
+        ("Create PCB", lambda: electronics_board3d_ui.CreatePCBPanel(doc)), ("Link", lambda: electronics_board3d_ui.CreatePCBPanel(doc, obj)),
+        ("Settings", lambda: electronics_board3d_ui.SettingsPanel(doc, obj)), ("Hole", lambda: electronics_board3d_ui.HolePanel(doc, obj)),
+        ("Enclosure", lambda: electronics_enclosure_ui.EnclosurePanel(doc, obj)),
+    ):
+        was, steps = things(doc), doc.UndoCount
+        panel = make()
+        Gui.Control.showDialog(panel)
+        h.settle()
+        panel._tick()
+        h.settle()
+        panel.reject()
+        h.settle()
+        h.check("Cancel of %s leaves nothing" % name, things(doc) == was and doc.UndoCount == steps and App.getActiveTransaction() is None,
+                (doc.UndoCount - steps, set(things(doc)[0]) ^ set(was[0])))
+    App.closeDocument(doc.Name)
+
+
+def a_refused_outline():
+    """A sketch that is open is refused; the next one is taken: one design, one undo step."""
+    from fission180 import electronics_board3d_ui
+
+    doc = App.newDocument("Refused")
+    wrong = sketch(doc, [(0, 0), (60, 0), (60, 40)], closed=False)
+    right = sketch(doc, [(0, 0), (60, 0), (60, 40), (0, 40)])
+    was, steps = things(doc), doc.UndoCount
+    panel = electronics_board3d_ui.CreatePCBPanel(doc)
+    Gui.Control.showDialog(panel)
+    h.settle()
+    panel.outline.setCurrentIndex(panel._offer(wrong.Label, wrong, ""))
+    h.check("an open outline is refused in words", not panel.accept() and "⚠" in panel.message.text(), panel.message.text())
+    panel.outline.setCurrentIndex(panel._offer(right.Label, right, ""))
+    h.check("then the closed one is taken", panel.accept())
+    h.settle()
+    h.check("there is one electronics design", len(elec().designs(doc)) == 1, [one.Label for one in elec().designs(doc)])
+    h.check("and one undo step", doc.UndoCount == steps + 1, doc.UndoNames)
+    doc.undo()
+    h.settle()
+    h.check("Undo takes all of it back", things(doc) == was, set(things(doc)[0]) ^ set(was[0]))
+    App.closeDocument(doc.Name)
+
+
+def a_panel_whose_design_closes():
+    from fission180 import electronics_enclosure_ui
+
+    doc, obj = lamp()
+    Gui.Control.showDialog(electronics_enclosure_ui.EnclosurePanel(doc, obj))
+    h.settle()
+    App.closeDocument(doc.Name)
+    h.settle()
+    h.check("the panel went with its design", not Gui.Control.activeDialog())
+
+
 def workspace():
     Gui.activateWorkbench("Fission180Workbench")
 
 
-h.run("elec_closing", [workspace] + steps(), paced_by="state")
+h.run("elec_closing", [workspace, panels_cancelled, a_refused_outline, a_panel_whose_design_closes] + steps(), paced_by="state")
