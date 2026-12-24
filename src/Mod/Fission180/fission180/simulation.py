@@ -1093,6 +1093,14 @@ def _local_shape(obj):
     return shape
 
 
+def forget_shapes(design):
+    """Forgets the shapes remembered of a design (its document's name) that is closed for good: a scratch one of the
+    strength checks. Their copies would stay in memory for the whole session."""
+    for kept in (_LOCAL_SHAPES, _MEASURED):
+        for key in [k for k in kept if k[0] == design]:
+            del kept[key]
+
+
 def _signatures(refs):
     """[[object name, element name, signature]] of picks, in the order of the picks (FreeCAD
     may rename a pick it lost, "?Face1" for what was Face8, but keeps their order)."""

@@ -193,13 +193,17 @@ def the_check():
 
     from fission180 import shape_study_core as score
 
-    from fission180 import shape_setup, shape_study_check, simulation as sim
+    from fission180 import refind, shape_setup, shape_study_check, simulation as sim
 
     doc = new_doc()
     body, study = cantilever(doc)
     before = [o.Name for o in doc.Objects]
     setup = shape_setup.setup_of(study)
+    kept = [id(p) for p in refind.pools_now()], set(sim._MEASURED), set(sim._LOCAL_SHAPES)
     found = shape_study_check.check_part(setup.shape, setup)
+    now = [id(p) for p in refind.pools_now()], set(sim._MEASURED), set(sim._LOCAL_SHAPES)
+    check("no copy of the checked body stays in memory (0.3 GB for each check of a big one)", now == kept and bool(kept[0]),
+          [len(k) for k in now + kept])
     e, inertia = setup.material["youngs_mpa"], 20 * 10**3 / 12.0
     near("bar: how far its end moves", found["movement"], 100 * 100**3 / (3 * e * inertia), 0.03)
     near("bar: its weight", found["mass"], 100 * 20 * 10 * 1e-9 * setup.material["density"], 1e-9)
