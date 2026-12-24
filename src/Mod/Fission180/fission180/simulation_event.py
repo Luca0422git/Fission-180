@@ -202,13 +202,18 @@ class Event(moving.Moving):
 
     def step(self, inner, plastic, contact):
         output = nl.OUTPUT
-        if self.plan["way"] == event.EXPLICIT:
-            # (its *TIME POINTS are not kept to: every step is written)
+        self.plan = event.rounded(self.plan, len(self.kept) - 1)
+        if self._counted():
+            # (the explicit way does not keep to *TIME POINTS, even steps may not have them)
             every = max(1, self.plan["steps"] // (len(self.kept) - 1))
             output = "FREQUENCY=%d" % (event.PROBE_WRITES if self.probing else every)
             inner = inner.replace(nl.OUTPUT, output)
         most = {"most": event.PROBE} if self.probing else {}
         return event.dynamic_step(self.plan, self.end, inner, output, plastic, contact, **most)
+
+    def _counted(self):
+        """The results are written every so many steps, not at given times."""
+        return self.plan["way"] == event.EXPLICIT or bool(self.plan.get("even"))
 
     # -- while it solves
     def _sta(self):
@@ -251,7 +256,7 @@ class Event(moving.Moving):
             reached = self.end
         if reached < self.end * (1 - 1e-6):
             if not reached and not self.tries and not nl.gave_up(out) and not count:
-                if self.plan["way"] != event.EXPLICIT:
+                if self.plan["way"] != event.EXPLICIT and not self.plan.get("even"):
                     return self.failed()  # (it never came to solving)
             self.tries.append((job._input, self.kept, reached, self.plan, out))
             other = event.shorter(self.plan, len(self.tries))
@@ -276,7 +281,7 @@ class Event(moving.Moving):
     def _blocks(self, path, times):
         """Only the moments kept, and the speeds right before and after each."""
         stamps = sio.frd_times(path)
-        if self.plan["way"] == event.EXPLICIT:
+        if self._counted():
             self._chosen = event.nearest(stamps, self.shown, self.end)
         else:
             self._chosen = [(k, t) for k, t in super()._moments(stamps)]
@@ -344,8 +349,41 @@ class Event(moving.Moving):
             props[sim.EVENT_PROPS[key]] = keys[key] = size
         return props, keys
 
+    def _kinetic(self):
+        """([(time, mJ)], mJ at the start) with the mass where the explicit way has it, or None."""
+        import numpy as np
+
+        plain = self.job._plain
+        index = {n: i for i, n in enumerate(plain.nodes)}
+        points = np.array([plain.nodes[n] for n in plain.nodes], float)
+        dense = {}
+        for row, _text in self.materials:
+            for v in plain.volumes if row[4] is None else row[4]:
+                dense[v] = row[3] * 1e-12
+        mass = np.zeros(len(points))
+        for size in {len(nodes) for nodes in plain.volumes.values()}:
+            if size not in event.NODE_SHARES:
+                return None
+            own = [v for v, nodes in plain.volumes.items() if len(nodes) == size]
+            if any(v not in dense for v in own):
+                return None
+            table = [[index[n] for n in plain.volumes[v]] for v in own]
+            mass += event.node_masses(points, table, [dense[v] for v in own])
+
+        def energy(ids, speeds):
+            where = [(index[n], i) for i, n in enumerate(ids) if n in index]
+            to, frm = (list(x) for x in zip(*where))
+            return float(0.5 * (mass[to] * (np.asarray(speeds)[frm] ** 2).sum(axis=1)).sum())
+
+        start = energy(list(self.speeds), list(self.speeds.values())) if self.speeds else 0.0
+        return [(self.stamps[k], energy(*v)) for k, v in self.velocities.items()], start
+
     def _whole(self, load):
         rows = event.energies(self.told)
+        if self.plan["way"] == event.EXPLICIT:
+            found = self._kinetic()
+            if found:
+                rows = event.lumped(rows, found[0], found[1], 0.6 * self.plan["step"]) or rows
         share, at = event.losing(rows)
         load["energy"] = {
             "rows": event.thinned(rows),

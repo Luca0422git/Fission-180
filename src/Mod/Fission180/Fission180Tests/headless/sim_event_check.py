@@ -390,6 +390,7 @@ def used(doc):
     if not 0 < 30.0 - top < 0.1 * speed * 2e-5:
         bad("the floor is %s under the part" % (30.0 - top))
     done = solve(study)
+    print("  (energy %+.2f %%)" % (100 * done["energy"]["drift"]))
     if not done["energy"]["rows"] or abs(done["energy"]["drift"]) > 0.05:
         bad("the energies: %s" % done["energy"]["drift"])
     if not done["peak"] or not done["peak"]["force"] > 100.0:

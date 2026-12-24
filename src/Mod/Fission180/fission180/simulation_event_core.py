@@ -45,7 +45,9 @@ PASS_SECONDS, PASS_NODES, PASS_POWER = 0.19, 1700.0, 1.5
 STEP_SECONDS = 9e-6  # per element
 STEP_LEAST = 1.5e-3  # what a step costs however small the model
 PASSES = 2.2  # implicit passes per step
-CONTACT_PASSES = 1.5  # so many times as many steps where parts meet
+BEARABLE = 300.0  # s: waves are followed in a long event as long as that takes no longer than this
+# Where parts meet without being pressed together the solver holds its steps at the shortest one it may take
+# (1184 steps for 300). Steps of one fixed length do without that; the first try takes them ("even").
 
 
 def wave_speed(youngs, density, poisson=0.0):
@@ -100,7 +102,7 @@ def plan(
     if count > MOST_STEPS:
         count = max(LONG_STEPS, int(intervals))
     step = duration / count
-    passes = count * PASSES * (CONTACT_PASSES if touches else 1.0)
+    passes = count * PASSES
     slow = passes * PASS_SECONDS * (max(nodes, 100) / PASS_NODES) ** PASS_POWER
     small = min([h / cd for _l, _c, h, cd in parts] or [duration / FEWEST_STEPS / STABLE]) * STABLE
     small = real or small
@@ -109,7 +111,7 @@ def plan(
     if way not in (IMPLICIT, EXPLICIT):
         # (one that would have to skip over the waves loses to one that can follow them, if that is
         # not much dearer)
-        slack = 3.0 if wanted > count else 1.0
+        slack = 3.0 if wanted > count and quick < BEARABLE else 1.0
         quicker = quick < slack * slow or (driven and touches)
         way = EXPLICIT if quicker and many <= MOST_EXPLICIT and not calm else IMPLICIT
     if way == EXPLICIT:
@@ -126,6 +128,7 @@ def plan(
     per = back / step
     return {
         "way": IMPLICIT,
+        "even": bool(touches),
         "step": step,
         "least": step / SHORTER,
         "first": step,
@@ -149,10 +152,13 @@ def real_step(times):
 
 
 def shorter(made, tried):
-    """The plan of another try when the solver stopped: implicit steps a quarter as long, twice; then
-    the explicit way, which has no balance to miss. None: nothing left. tried: how many there were."""
+    """The plan of another try when the solver stopped: steps it may cut itself after steps of one length;
+    then implicit steps a quarter as long; then the explicit way, which has no balance to miss. None: nothing
+    left. tried: how many there were."""
     if made["way"] == EXPLICIT:
         return None
+    if made.get("even"):  # (it may come to four times as many steps)
+        return dict(made, even=False, seconds=made["seconds"] * SHORTER)
     if tried <= 2:
         out = dict(made, first=made["first"] / 4, step=made["step"] / 4, least=made["least"] / 4)
         out["steps"] = made["steps"] * 4
@@ -212,6 +218,15 @@ NO_BETA = (
 )
 
 
+def rounded(made, moments):
+    """A plan of even steps with a whole number of them between two of `moments` results."""
+    if not made.get("even"):
+        return made
+    steps = int(math.ceil(made["steps"] / float(moments))) * int(moments)
+    step = made["step"] * made["steps"] / steps
+    return dict(made, steps=steps, step=step, first=step, seconds=made["seconds"] * steps / made["steps"])
+
+
 def dynamic_step(made, duration, inner, results, plastic=True, contact=False, most=100_000_000):
     """The step of an event. made: plan()'s; inner: its loads, boundaries and printed output; results:
     the parameter that says when the results are written ("TIME POINTS=..." or "FREQUENCY=..."); most: so
@@ -219,6 +234,8 @@ def dynamic_step(made, duration, inner, results, plastic=True, contact=False, mo
     out = "*STEP,NLGEOM,INC=%d\n" % most
     if made["way"] == EXPLICIT:
         out += "*DYNAMIC,EXPLICIT\n%.13g,%.13g\n" % (made["step"], duration)
+    elif made.get("even"):  # (a hair short: the last step is cut to fit, instead of one of no length after it)
+        out += "*DYNAMIC,DIRECT\n%.13g,%.13g\n" % (made["step"], duration * (1 - 1e-7))
     else:
         first, least, step = (OFF_BEAT * made[k] for k in ("first", "least", "step"))
         out += "*DYNAMIC\n%.13g,%.13g,%.13g,%.13g\n" % (first, duration, least, step)
@@ -317,6 +334,57 @@ def drift(rows):
         most = max(most, abs(r["start"]), abs(there), abs(r["work"]))
         off.append(there + abs(r["friction"]) + abs(r.get("damping") or 0.0) - r["start"] - r["work"])
     return [v / most if most > 0 else 0.0 for v in off]
+
+
+# The explicit way moves a part as if its mass sat in the nodes of its elements; the solver's sum of the
+# energies spreads it evenly instead, and then swings by some per cent although nothing takes any. With the
+# mass where the explicit way has it the sum stays the same (docs: calculix-dynamics.md).
+NODE_SHARES = {10: [1 / 36.0] * 4 + [4 / 27.0] * 6, 4: [0.25] * 4}
+
+
+def node_masses(points, elements, density):
+    """The mass (t) the explicit way gives each node: array like `points`. elements: rows of indices into
+    points (4 or 10 per tetrahedron); density: t/mm^3, one or one per element."""
+    import numpy as np
+
+    points, elements = np.asarray(points, float), np.asarray(elements, int)
+    x = points[elements]
+    a = 0.1381966011250105
+    if elements.shape[1] == 10:  # (sides may be curved: four points inside)
+        volume = 0.0
+        for k in range(4):
+            place = [1 - 3 * a if j == k else a for j in range(4)]
+            volume = volume + _stretch(x, place) / 24.0
+    else:
+        volume = np.abs(np.linalg.det(x[:, 1:] - x[:, :1])) / 6.0
+    mass = volume * np.asarray(density, float)
+    out = np.zeros(len(points))
+    np.add.at(out, elements.ravel(), np.outer(mass, NODE_SHARES[elements.shape[1]]).ravel())
+    return out
+
+
+def _stretch(x, place):
+    """How much larger than the unit one each 10-node tetrahedron is at a place (four shares)."""
+    import numpy as np
+
+    slopes = np.zeros((10, 4))
+    for i in range(4):
+        slopes[i, i] = 4 * place[i] - 1
+    for k, (i, j) in enumerate(((0, 1), (1, 2), (0, 2), (0, 3), (1, 3), (2, 3)), 4):
+        slopes[k, i], slopes[k, j] = 4 * place[j], 4 * place[i]
+    slopes = slopes[:, 1:] - slopes[:, :1]
+    return np.abs(np.linalg.det(np.einsum("eni,nj->eij", x, slopes)))
+
+
+def lumped(rows, kinetic, start, near):
+    """The energies() of an explicit run with the right kinetic energy: rows at the moments it is known
+    for. kinetic: [(time, mJ)]; start: mJ at the start; near: how far apart (s) two times may be."""
+    out = []
+    for time, value in sorted(kinetic):
+        row = min(rows, key=lambda r: abs(r["seconds"] - time), default=None)
+        if row is not None and abs(row["seconds"] - time) <= near:
+            out.append(dict(row, kinetic=value, start=start))
+    return out
 
 
 def losing(rows):

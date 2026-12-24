@@ -92,9 +92,13 @@ class Plans(unittest.TestCase):
 
     def test_tries(self):
         made = event.plan(1e-3, 20, bar(), 500, 1000, True, way=event.IMPLICIT)
-        second = event.shorter(made, 1)
+        self.assertTrue(made["even"])  # (steps of one length first, then ones the solver may cut)
+        cut = event.shorter(made, 1)
+        self.assertFalse(cut["even"])
+        self.assertEqual(cut["step"], made["step"])
+        self.assertAlmostEqual(cut["seconds"], 4 * made["seconds"])
+        second = event.shorter(cut, 2)
         self.assertAlmostEqual(second["step"], made["step"] / 4)
-        self.assertIsNotNone(event.shorter(second, 2))
         self.assertIsNone(event.shorter(second, 3))
         self.assertIsNone(event.shorter(dict(made, way=event.EXPLICIT), 1))
 
@@ -121,6 +125,11 @@ class Cards(unittest.TestCase):
 
     def test_the_step(self):
         made = event.plan(1e-3, 20, bar(), 500, 1000, True, way=event.IMPLICIT)
+        even = event.rounded(made, 80)
+        self.assertEqual(even["steps"] % 80, 0)
+        self.assertAlmostEqual(even["steps"] * even["step"], 1e-3)
+        self.assertIn("*DYNAMIC,DIRECT\n", event.dynamic_step(even, 1e-3, "", "FREQUENCY=4"))
+        made = event.shorter(made, 1)
         text = event.dynamic_step(made, 1e-3, "INNER\n", "TIME POINTS=T", contact=True)
         self.assertIn("*DYNAMIC\n", text)
         self.assertNotIn("DIRECT", text)
@@ -239,6 +248,22 @@ class OverTime(unittest.TestCase):
             self.assertEqual(event.time_text(seconds), said)
         self.assertEqual(nl.moment_label(nl.EVENT, {"seconds": 5e-4}), "500 µs")
         self.assertEqual(event.speed_text(1401.0), "1.4 m/s")
+
+    def test_the_mass_in_the_nodes(self):
+        corners = [(0, 0, 0), (6.0, 0, 0), (0, 6.0, 0), (0, 0, 6.0)]
+        middles = [(3.0, 0, 0), (3.0, 3.0, 0), (0, 3.0, 0), (0, 0, 3.0), (3.0, 0, 3.0), (0, 3.0, 3.0)]
+        mass = event.node_masses(corners + middles, [list(range(10))], 2.0)
+        self.assertAlmostEqual(sum(mass), 72.0)  # (36 mm3)
+        self.assertAlmostEqual(mass[0], 2.0)
+        self.assertAlmostEqual(mass[9], 72.0 * 4 / 27)
+        self.assertAlmostEqual(sum(event.node_masses(corners, [[0, 1, 2, 3]], 2.0)), 72.0)
+
+    def test_the_energies_with_that_mass(self):
+        row = {"start": 9.0, "work": 0.0, "internal": 1.0, "kinetic": 8.5, "contact": 0.0, "friction": 0.0}
+        rows = [dict(row, seconds=1e-6), dict(row, seconds=2e-6)]
+        found = event.lumped(rows, [(2.01e-6, 9.0), (5e-6, 1.0)], 10.0, 1e-7)
+        self.assertEqual([(r["seconds"], r["kinetic"]) for r in found], [(2e-6, 9.0)])
+        self.assertAlmostEqual(event.losing(found)[0], 0.0)
 
     def test_what_is_said_while_it_runs(self):
         made = {"seconds": 400.0}
