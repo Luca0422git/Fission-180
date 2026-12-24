@@ -346,6 +346,27 @@ def add_constraint(ctx, args):
     )
 
 
+def _grade(done):
+    """That the plastic's numbers follow no ordinary grade."""
+    rules = _molding()
+    text = rules.grade_text(rules.PLASTICS.get(done.get("plastic")) or {})
+    return {"grade": text} if text else {}
+
+
+def _clamp(done):
+    from .. import workspaces_core as wc
+
+    if done["verdict"] == "short":
+        return {"clamp_force_kn": None, "clamp_force_is": "not known: the part does not fill"}
+    return {
+        "clamp_force_kn": wc.sig(done["clamp"] / 1000.0),
+        "clamp_force_is": "while it fills only; packing presses much harder and is not estimated",
+        "machine_clamp_force_rule_of_thumb_kn": [
+            wc.sig(f / 1000.0) for f in _molding().machine_force(done) or ()
+        ],
+    }
+
+
 def _slow_fill(done):
     """What an AI has to say about the pressure of a fill much slower than Automatic."""
     rules = _molding()
@@ -1384,11 +1405,8 @@ def _filled(study, summary):
         "injection_pressure_mpa": wc.sig(done["pressure"]),
         **_slow_fill(done),
         "max_pressure_mpa": done["highest"],
-        "clamp_force_kn": wc.sig(done["clamp"] / 1000.0),
-        "clamp_force_is": "while it fills only; packing presses much harder and is not estimated",
-        "machine_clamp_force_rule_of_thumb_kn": [
-            wc.sig(f / 1000.0) for f in _molding().machine_force(done) or ()
-        ],
+        **_grade(done),
+        **_clamp(done),
         "weight_g": wc.sig(done["mass"]),
         "cooling_time_s": wc.sig(done["cooling"]),
         "thickest_wall": {"mm": wc.sig(done["thickest"]), "at": spot(done["thickest_at"])},
