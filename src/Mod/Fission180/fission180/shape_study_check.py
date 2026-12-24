@@ -545,8 +545,9 @@ def measuring(study, held=(), skin_of=None, asked=None):
             row["low"] = {"stress": low["low"], "safety": away["safety"] * away["stress"] / low["low"], "at": low["at"], "edge": low["edge"],
                           "long": low["crease"] is not None and skin.rough(low)}
             row["points"] = [{"safety": away["safety"] * away["stress"] / t["stress"], "at": t["at"], "edge": skin.spots(t)[0][1],
-                              "own": skin.beside_own(np.array(t["at"]), max(0.5, skin.spots(t)[0][1]))} for t in tops if t["crease"] is None]
-            for key, corners in (("own", skin.own), ("cut", skin.cut)):
+                              "own": skin.beside_own(np.array(t["at"]), max(0.5, skin.spots(t)[0][1])),
+                              "round": skin.beside_met(np.array(t["at"]), max(0.5, skin.spots(t)[0][1]))} for t in tops if t["crease"] is None]
+            for key, corners in (("own", skin.own), ("cut", skin.cut), ("round", skin.met)):
                 row[key] = [{"safety": away["safety"] * away["stress"] / u["stress"], "at": u["at"]}
                             for u in corners(np.nan_to_num(stress[row_of]), free) if u["stress"] > 0.0]
             if low["node"] is not None:
@@ -963,10 +964,11 @@ class Check:
         self.meshing = max(self.meshing, float(job.timings.get("mesh") or 0.0))
         self.result = Answer(judged(rows, self.before, self.like and self.like.get("rims"), self.rims), volume=self.shape.Volume)
         self.result["sharp"] = self._sharp(rows)
-        for key in ("own", "cut"):
-            self.result[key] = min((u for row in rows for u in row.get(key) or ()), key=lambda u: u["safety"], default=None)
+        for key in ("own", "cut", "round"):
+            near_ = [{"safety": p["safety"], "at": p["at"]} for row in rows for p in row.get("points") or () if key == "round" and p["round"]]
+            self.result[key] = min([u for row in rows for u in row.get(key) or ()] + near_, key=lambda u: u["safety"], default=None)
         self.result["mass"] = self.shape.Volume * float(self.setup.material.get("density") or 0.0) * 1e-9
-        self.result["notes"] = score.at_rims(self.result["rims"], self.result, self.setup.asked) + score.at_crease(self.result) + ([score.at_corner(self.result["sharp"]["at"])] if self.result["sharp"] else []) + score.at_cut(self.result) + self.notes + self._worth_saying()
+        self.result["notes"] = score.at_rims(self.result["rims"], self.result, self.setup.asked) + score.at_crease(self.result) + ([score.at_corner(self.result["sharp"]["at"])] if self.result["sharp"] else []) + score.at_cut(self.result) + score.at_met(self.result) + self.notes + self._worth_saying()
         if self.refused:
             self.result["notes"].append(UNEVEN if self.plain else OTHER_SIZE % (score.fmt(self.usual, 2), score.fmt(self.element_size, 2)))
         self.result["element"] = self.made  # (0: the usual size)

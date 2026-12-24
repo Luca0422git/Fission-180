@@ -506,9 +506,15 @@ def across_words(across):
 
 def counted_gap_words(near):
     """near: [(one, other, mm)] of parts that touch on the grid and nowhere as drawn: the air between them is counted."""
-    said = ["%s and %s (%.2g mm)" % row for row in near]
+    said = ["%s and %s (about %.2g mm)" % row for row in near]
     return ("%s are drawn with a little air between them. It is too narrow for the grid's cells, so it is counted as still air that holds "
             "the heat back. If they really touch, draw them together: the parts are cooler then." % _named(said))
+
+
+def thick_sheet_words(names):
+    """names: thin slanted or round parts between two others, on the way of the heat: the grid holds back more there than they do."""
+    return ("%s %s thin and slanted or round, between two other parts. The grid makes it thicker than it is, so too little heat may get through: "
+            "the parts behind and beside it may really be much warmer than shown. Twice their rise over the room is counted for that." % (_named(names), "is" if len(names) == 1 else "are each"))
 
 
 def gaps_first(notes):

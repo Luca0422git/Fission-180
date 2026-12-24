@@ -255,7 +255,7 @@ def weak_ones_say_so():
     row = gen.rows(study)[0]
     check(core.status(row) == "Below the limits, out of date" and "out of date" in gen.warning(row), "too weak and out of date: both are said", core.status(row))
     App.closeDocument(doc.Name)
-    check("1.996 was found where 2 was" in core.below({"safety": 2.0}, {"safety": 1.996}), "as many digits as it takes", core.below({"safety": 2.0}, {"safety": 1.996}))
+    check("1.99 was found where 2 was" in core.below({"safety": 2.0}, {"safety": 1.996}), "cut down, never rounded up to what was asked", core.below({"safety": 2.0}, {"safety": 1.996}))
     doc, left, right, away, study = ready("Both", stiff={"on": True, "mass": 0.12})
     made(study)
     check("the only one that keeps the limits" not in advised(study)[1], "a stiffest part holds too: not the only one", advised(study)[1])
@@ -280,15 +280,15 @@ def its_form():
         bodies.save_meta(obj, gen.OUT_PROP, dict(saved, form=dict(saved["form"], safety=min(numbers), answers=[{"safety": n, "movement": 0.2} for n in numbers])))
         return gen.row_of(obj)
 
-    for numbers, state, mark, words in (((1.94,), core.BELOW, "(below its limits)", "1.94 was found where 2 was asked"), ((1.996,), core.BELOW, "(below its limits)", "1.996"),
-                                        ((2.1,), core.UNCHECKED, "(not checked)", "not checked on a finer mesh")):  # fmt: skip
+    for numbers, state, mark, words in (((1.94,), core.BELOW, "(below its limits)", "1.94 was found where 2 was asked"), ((1.996,), core.BELOW, "(below its limits)", "1.99 was found where 2 was asked"),
+                                        ((2.1,), core.UNCHECKED, "(close to the limit)", "not checked on a finer mesh")):  # fmt: skip
         row = form(*numbers)
         check(row["state"] == core.MEETS and core.form_state(row)[0] == state, "a form of %s: no pass, its solid holds" % numbers, core.form_state(row))
         check(gen._body_name(obj, "form").endswith(mark) and gen._body_name(obj) == "Design from Outcome 1", "its body's name says so, the solid's does not", gen._body_name(obj, "form"))
         check("The form does not meet what was asked" in gen.warning(row, kind="form") and words in gen.warning(row, kind="form") and gen.warning(row) == "", "so does the message", gen.warning(row, kind="form"))
-        check(core.heading(row) == "Outcome 1: Meets the limits. Its editable form: %s" % core.state_text({"state": state}).lower(), "and the first line about it", core.heading(row))
+        check(core.heading(row) == "Outcome 1: Meets the limits. Its editable form: %s" % ("below the limits" if state == core.BELOW else "close to the limit"), "and the first line about it", core.heading(row))
         said = ai._form(row)
-        check(said["result"] == core.state_text({"state": state, "make": row["make"]}) and said["safety_factor"] == numbers[0], "and the answer to the AI", said)
+        check(said["result"] == ("Below the limits" if state == core.BELOW else "Close to the limit") and said["safety_factor"] == int(100 * numbers[0] + 1e-6) / 100, "and the answer to the AI", said)
     check("Take the solid body" in core.form_text(form(1.94)) or "take the solid body" in core.form_text(form(1.94)), "and the outcome's text", core.form_text(form(1.94)))
     row = form(2.5)
     check(core.form_state(row)[0] == core.MEETS and core.heading(row) == "Outcome 1: Meets the limits", "well above it: it holds", core.heading(row))
@@ -436,6 +436,7 @@ def thin_ribs():
         check(row["state"] == core.MEETS and sizes == 2 * [[], [([30.0, 0.0, 5.0], 2.25)]] and not any(c.size for c in Check.seen if c.size != 3.0), "a rib of 3 mm on elements of 3 mm: a finer mesh at the rib, not everywhere", sizes)
         row, sizes = go(1.0)
         check(row["state"] == core.UNCHECKED and len(sizes) == 3 and "thinnest rib, 1 mm, has less than two elements" in row["why"] and core.reasons([row])[0] is None, "no mesh gets that fine: not checked", (row["state"], row["why"], sizes))
+        check(not row.get("form") and row["no_form"] == gen.NO_RIBS, "and no form is made: it would have the same rib", row["no_form"])
         STATE["rib_holds"], Check.ratio, usual = 4.5, 2.0, Check.ratio
         row, sizes = go(1.0)
         Check.ratio = usual
@@ -641,16 +642,16 @@ def the_form_holds_and_the_solid_is_open():
         run.wait(60)
         obj, row = gen.outcomes(study)[0], gen.rows(study)[0]
         check(row["state"] == core.UNCHECKED and core.form_state(row) == (core.MEETS, ""), "the solid is open, its form holds", (row["state"], core.form_state(row)))
-        check(run.tasks[0].words == "Not checked. Editable form: meets the limits, safety factor 2.6", "the list says both", run.tasks[0].words)
-        check(core.heading(row) == "Outcome 1: Not checked. Its editable form: meets the limits, safety factor 2.6", "so does the first line about it", core.heading(row))
+        check(run.tasks[0].words == "Close to the limit: between 1.8 and 2.7. Editable form: meets the limits, safety factor 2.6", "the list says both", run.tasks[0].words)
+        check(core.heading(row) == "Outcome 1: Close to the limit: between 1.8 and 2.7. Its editable form: meets the limits, safety factor 2.6", "so does the first line about it", core.heading(row))
         best, why = advised(study)
-        check(best is not None and why.startswith("The editable form of Outcome 1: the only one") and "Take the editable form, not the solid body: that one is not checked." in why, "the form is recommended, by name", why)
+        check(best is not None and why.startswith("The editable form of Outcome 1: the only one") and "Take the editable form, not the solid body: that one is close to the limit, between 1.8 and 2.7." in why, "the form is recommended, by name", why)
         check(any(n.startswith("The editable form is stronger than asked, a safety factor of 2.6 for 2") for n in row["notes"]), "the closing words are about the form", row["notes"])
         check(core.filtered([row], meets=True) == [row], "it is not hidden with what misses the limits")
         said = ai._row(row)
-        check(said["take"] == "the editable form" and said["result"] == "Not checked" and said["editable_form"]["result"] == "Meets the limits", "the AI reads which to take", said)
+        check(said["take"] == "the editable form" and said["result"] == "Close to the limit: between 1.8 and 2.7" and said["editable_form"]["result"] == "Meets the limits", "the AI reads which to take", said)
         check(gen._body_name(obj, "form") == "Design from Outcome 1" and gen.warning(row, kind="form") == "", "the form's body has no flaw", gen.warning(row, kind="form"))
-        check(gen._body_name(obj).endswith("(not checked)") and gen.warning(row).endswith("Its editable form does: make that one instead."), "the solid's has, and points to the form", gen.warning(row))
+        check(gen._body_name(obj).endswith("(close to the limit)") and gen.warning(row).endswith("Its editable form does: make that one instead."), "the solid's has, and points to the form", gen.warning(row))
 
         class Ctx:  # (what the assistant's tools get)
             need_doc = staticmethod(lambda: doc)
@@ -679,6 +680,95 @@ def the_form_holds_and_the_solid_is_open():
     finally:
         core.TRIES, gen.ENGINE["form"] = tried, real
         Check.ratio, STATE["doubt"], STATE["finer"] = 1.5, None, 1.0
+    App.closeDocument(doc.Name)
+
+
+def the_solids_come_first():
+    """A form takes ten minutes and more: every outcome's solid is in the design and can be used before the first form is made, and Cancel
+    during the forms ends only them. (It threw away a solid that had passed.)"""
+    from fission180.ai.actions import generative_actions as ai
+
+    doc, left, right, away, study = ready("Later", materials=["aluminium", "steel"])
+    tried, core.TRIES, real = core.TRIES, 1, gen.ENGINE["form"]
+    laid = []
+
+    def there():
+        return len(gen.outcomes(study))
+
+    def until(run, what):
+        for _i in range(6000):
+            if what() or run.poll() != gen.WORKING:
+                return what()
+            time.sleep(0.002)
+        return False
+
+    def lay(*args):
+        laid.append(there())
+        while hold and args[-1]():
+            time.sleep(0.005)
+        if hold:
+            raise ValueError("stopped")
+        return real(*args)
+
+    hold = [True]
+    gen.ENGINE["form"] = lay
+    try:
+        Check.ratio = 2.0
+        run = gen.generate(study)
+        check(until(run, lambda: laid) and laid == [2], "both solids are there before the first form is begun", laid)
+        rows, said = gen.rows(study), [t.words for t in run.tasks]
+        check(run.only_forms() and all(r["state"] == core.MEETS and not r.get("form") for r in rows), "they hold, and only the forms are missing", [r["state"] for r in rows])
+        check(said[0] == "Making the editable form" and said[1] == "Meets the limits. The editable form comes later", "the list says what is done now", said)
+        check(gen.no_form(gen.outcomes(study)[0]) == gen.COMING, "the form's button says why it waits", gen.no_form(gen.outcomes(study)[0]))
+        best = advised(study)[0]
+        body = gen.create(doc.getObject(best["name"]), "solid")
+        check(best is not None and body.Shape.isValid() and run.state == gen.WORKING, "a solid can be made meanwhile", body.Label)
+        run.cancel()
+        run.wait(20)
+        after = gen.rows(study)
+        check(run.state == gen.DONE and [r["state"] for r in after] == [core.MEETS] * 2 and not any(r["stale"] for r in after), "Cancel keeps both", (run.state, [r["state"] for r in after]))
+        check(laid == [2] and all(gen.no_form(o) == gen.NOT_MADE for o in gen.outcomes(study)), "no form is made, and the outcome says that it was cancelled", [gen.no_form(o) for o in gen.outcomes(study)])
+        check(body.Document is doc and [r["safety"] for r in after] == [r["safety"] for r in rows], "with the numbers they had")
+
+        # the assistant gets its answer with the solids; waiting for the forms never begins a new search
+        real_study, ai.study_of = ai.study_of, lambda ctx, name: study
+        try:
+            del laid[:]
+            said = ai.generate_outcomes(None, {"timeout": 60})
+            run = gen.run_of(study)
+            check(run is not None and run.only_forms() and "its solid can be used" in str(said), "the assistant's answer does not wait for the forms", str(said)[:300])
+            said = ai.list_outcomes(None, {"wait": 0.2})
+            check(run.only_forms() and gen.run_of(study) is run and "Making the editable form" in str(said), "it can wait a while, and the forms go on", str(said)[:300])
+            hold.clear()
+            run.cancel()
+            said = ai.list_outcomes(None, {"wait": 60})
+            check(run.state == gen.DONE and gen.run_of(study) is None and "2 outcomes" in str(said), "or until they are done", str(said)[:300])
+        finally:
+            ai.study_of = real_study
+
+        run = gen.generate(study)
+        until(run, lambda: run.now is not None and run.now.words.startswith("Checking the form"))
+        first = run.now
+        run.cancel(first)
+        until(run, lambda: run.now is not first)
+        row = gen.row_of(first.outcome)
+        check(row["state"] == core.MEETS and core.form_state(row)[0] == core.UNCHECKED and "cancelled" in core.form_state(row)[1], "one cancelled while its form is checked: the form says it was not", core.form_state(row))
+        check("its Static Stress check was cancelled" in core.form_text(row) and core.form_line(row) != "", "in the list and in the text", (core.form_line(row), core.form_text(row)))
+        gone = run.tasks[1]
+        name = gone.outcome.Name
+        doc.removeObject(name)
+        run.wait(20)
+        check(run.state == gen.DONE and there() == 1 and gone.words == "Deleted", "one that is deleted meanwhile stays deleted", (there(), gone.words))
+
+        gen.ENGINE["form"] = lambda *a: (_ for _ in ()).throw(MemoryError("full"))
+        row = made(study)
+        check(row["state"] == core.MEETS and not row.get("form") and gen.no_form(gen.outcomes(study)[0]).startswith("No editable form"), "a form that breaks off costs nothing else", gen.no_form(gen.outcomes(study)[0]))
+        obj = gen.outcomes(study)[0]
+        bodies.save_meta(obj, gen.OUT_PROP, dict(bodies.load_meta(obj, gen.OUT_PROP), no_form=gen.COMING))
+        check(gen.no_form(obj) == gen.NOT_FINISHED, "a design that was closed meanwhile does not wait for ever", gen.no_form(obj))
+    finally:
+        core.TRIES, gen.ENGINE["form"] = tried, real
+        Check.ratio = 1.5
     App.closeDocument(doc.Name)
 
 
@@ -931,7 +1021,7 @@ def an_edge():
     App.closeDocument(doc.Name)
 
 
-ALL = (todays_limits, other_settings, its_own_material, one_sheet, clearance_kept, no_strength, weak_ones_say_so, its_form, form_too_near, bare_material, no_target, a_floor, thin_ribs, a_thin_rib_for_real, no_corner_in_a_room, each_space_once, the_form_holds_and_the_solid_is_open, a_crease_nobody_can_judge, stopped_by_a_bound, a_sharp_corner, a_weight_missed, looking_changes_nothing, nothing_left_behind, cancelled_while_waiting, undone_study, an_edge)
+ALL = (todays_limits, other_settings, its_own_material, one_sheet, clearance_kept, no_strength, weak_ones_say_so, its_form, form_too_near, bare_material, no_target, a_floor, thin_ribs, a_thin_rib_for_real, no_corner_in_a_room, each_space_once, the_form_holds_and_the_solid_is_open, the_solids_come_first, a_crease_nobody_can_judge, stopped_by_a_bound, a_sharp_corner, a_weight_missed, looking_changes_nothing, nothing_left_behind, cancelled_while_waiting, undone_study, an_edge)
 
 
 def main():

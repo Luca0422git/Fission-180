@@ -58,9 +58,30 @@ checked at most, and the lightest that holds stays.
 
 - The part says how many weights were tried. It is the lightest **of those**: a finer Detail may find a lighter one. When it is still
   much stronger than you asked, it says why it got no lighter.
-- One weight of a small part takes about three minutes, a finer Detail longer. The window says before you start how long all of it may
+- One weight of a small part takes about three minutes when it holds with room to spare. Close to the limit the finer meshes add several
+  minutes each, and a finer Detail takes longer. The window says before you start how long all of it may
   take.
-- A part that only just passes is checked a second time with a finer mesh, and the lower number counts. You can read both.
+- **The solids come first, the editable forms after them.** As soon as a part is in the list you can look at it in Explore and make a
+  body of it. When every part is there, their editable forms are made one after the other. That takes a while: for one small part on a busy
+  computer, a minute and a half to make the form and eight and a half to check it once. Close to the limit it is checked up to four times.
+- **Cancel** while the forms are being made ends only the forms. Every part stays, and its text says when its form was not made or
+  not checked. Before a part is in the list, Cancel throws it away.
+- A part that only just passes is checked again, up to three more times, each time with a finer mesh. The lowest number counts, and you can
+  read them all.
+- **"Close to the limit"** means that the check has an answer, but not a settled one: "between 1.95 and 2.34" where you asked for 2, for
+  example. The part may hold or not, so it is never recommended. A little more weight (a higher safety factor or target mass) helps, or
+  another Detail.
+- **"Not checked"** means that the check has no answer you can use: it was cancelled, or something was too small to measure. Such a part is
+  never recommended either, but it is not a fail. What you can do depends on the reason in the part's text:
+
+| The text says | Try |
+|---|---|
+| a small inside corner is measured too coarsely | a little more weight (a higher safety factor or target mass), or another Detail |
+| nobody can judge the stress in an inside corner | another Detail: the shape comes out a little different |
+| a mesh with small enough elements would be too big | a coarser Detail, or more weight |
+| there was not enough free memory | close other programs and generate again |
+
+  More reasons are explained in [Shape Optimization](shape-optimization.md), "What the amber sentences mean": both use the same check.
 - When none passes, the part says so and is never recommended.
 - A part that lost more than a quarter of a face that is held or loaded has no safety factor: the study would not have pressed on what
   you asked for.
@@ -72,8 +93,8 @@ checked at most, and the lightest that holds stays.
 - The line at the top recommends one and says why. An unrestricted part has no printer or cutter to suit. When it still
   comes out heavier than a printed or milled one, the line says so: the search had less luck there, and the lighter part is the better one.
 - An outcome has up to two bodies, a **solid** and an **editable form**, and each is checked by itself. Sometimes the study cannot settle
-  a corner between two small flat faces of the solid, and the smooth form has no such corner. Then the list says both ("not checked",
-  "form holds"), the line at the top says which of the two to take, and that button has a blue edge.
+  a corner between two small flat faces of the solid, and the smooth form has no such corner. Then the list says both ("close to
+  the limit", "form holds"), the line at the top says which of the two to take, and that button has a blue edge.
 - **Only what meets the limits** hides the others. When none is left, the line says how many are hidden.
 - Click a part to see it in the 3D view. Ctrl+click up to four to see them side by side.
 - A part that did not reach what you asked stays in the list and says so. It is never recommended.
@@ -83,7 +104,7 @@ checked at most, and the lightest that holds stays.
   1 %) says how much is left, and is not recommended. What only the bodies you keep are to blame for is named apart. Round holes in
   them are taken as drilled.
 - **Every part is judged by today's limits.** Raise the safety factor from 2 to 4, and the parts made for 2 say "Below the limits" at
-  once, without a new run; put it back, and they hold again. A part that comes close to a limit it was not made for says "Not checked"
+  once, without a new run; put it back, and they hold again. A part that comes near a limit it was not made for says "Close to the limit"
   until you generate again, because it was not checked finely enough for that limit. After you raise the safety factor that goes for
   every part with less than 1.5 times the new one: raise it from 2 to 2.5, and a part needs 3.75 to count without a new run.
 - "Out of date" means that another part would come out today, so generate again. That is after a change of the space, the loads, the

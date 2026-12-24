@@ -49,14 +49,26 @@ counts. So a part that seems to pass at first may still turn out red, and the ch
 
 ### What the amber sentences mean
 
+Amber is common, above all when the part comes out just as strong as you asked. Mostly it is **one steep corner**: a place where the new
+skin runs into a flat face, a hole you keep, or a body it has to go round. In a real part such a corner is a little round; in the
+calculation it is sharp, and there the stress has no exact number. So the card says "Close to the limit" or gives two numbers, a careful one and
+a plain one, instead of a promise. What to do, the easiest first:
+
+1. **Let 5 to 10 % more stay**, or ask for a little more safety, and solve again. The new shape has other corners.
+2. **Look where it is**: the card or a note under it names the place. If it is a corner you drew, put a fillet there in the original. If the skin runs into a
+   face or a hole that stays, a **Preserve Region** round it moves the corner away from where the part works hardest.
+3. **Round it afterwards**: Create Body, a fillet on that corner, then an ordinary Static Stress study on the result.
+4. Amber still? Then print one and load it more than it will ever be loaded. The part may well hold; the program just cannot promise it.
+
 | The card says | What to do |
 |---|---|
 | "This shape is poor" | Strong enough, but the same weight could do much more. Let more stay, or choose a finer **Detail** |
 | "Close to the limit ... could not be checked on a finer mesh" | It passed once, narrowly, and nothing confirms it. Let a bit more stay |
 | "Close to the limit ... it still got worse with every finer mesh" | The closer one looks, the harder some spot works. Let a bit more stay |
 | "The check is settled at safety factor 2.6 ..., but a small inside corner elsewhere is still measured too coarsely" | It is probably strong enough, but one tiny corner could not be seen well. Let a bit more stay, or another Detail |
-| "somewhere between 1.80 and 2.53" | The number comes from a sharp corner nobody can judge exactly. Put a fillet there, or let a bit more stay |
+| "somewhere between 1.80 and 2.53" | The most common one. 1.80 is the careful number, 2.53 the plain one, and the truth lies between. The number comes from a sharp corner: see above |
 | "at a sharp inside corner of the part itself" | You drew a corner without a rounding. Put a **fillet** on it in the original and solve again: the part gets stronger, and the number can be trusted |
+| "where the new skin runs into a round face" | The same, but the new shape made the corner, for example at a round boss that stays. Let a bit more stay, or put a **fillet** on that corner of the new body and check it again |
 | "this computer hasn't enough free memory for a finer look" | Close other programs and solve again. The card says how much is needed |
 | "a mesh with small enough elements would be bigger than this check makes" | The body is too big or too detailed for an exact look. Let a bit more stay, or choose a coarser **Detail** |
 | "nobody can judge the stress in one inside corner" | A hair-thin face lies beside a very big one there. Solve again with another **Detail** or a slightly different weight |

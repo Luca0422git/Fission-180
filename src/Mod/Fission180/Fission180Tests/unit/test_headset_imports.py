@@ -20,6 +20,7 @@ ELSEWHERE = {
     "Fem": "Simulation is left out", "ObjectsFem": "Simulation is left out", "femmesh": "Simulation is left out",
     "femsolver": "Simulation is left out", "feminout": "Simulation is left out",
     "scipy": "Shape Optimization, Electronics Cooling and Generative Design are left out",
+    "vtk": "only Shape Optimization and Generative Design ask it, and they are left out (see scipy)",
     "Path": "Manufacture is left out", "PathScripts": "Manufacture is left out", "ocl": "Manufacture is left out",
     "opencamlib": "Manufacture is left out",
     "PIL": "the simulation report's pictures", "OCC": "tried first, else FreeCAD's Part",

@@ -81,6 +81,10 @@ def label_text(row, say):
 
 
 # -- Generate --------------------------------------------------------------------------------------
+FORMS = "%d of %d outcomes are there and can be used: Explore shows them. Their editable forms are being made now, which can take " \
+    "longer than the outcomes did. Cancel All ends only the forms."
+
+
 class GenerateDialog(FocusBack, QtWidgets.QDialog):
     """Before: what is missing and which outcomes there will be. While it works: how far each one is, and Cancel."""
 
@@ -198,14 +202,17 @@ class GenerateDialog(FocusBack, QtWidgets.QDialog):
                 else "%d outcome%s: one for each way of making, objective and material. %s" % (count, "" if count == 1 else "s", gen.how_long(self.study))
             )
         else:
-            done = sum(1 for t in run.tasks if t.state == gen.DONE)
+            done = sum(1 for t in run.tasks if t.state == gen.DONE or t.later)
             words = {gen.WORKING: "Working", gen.DONE: "Finished"}.get(run.state, run.state.capitalize())
-            self.head.setText("%s: %d of %d outcomes are there." % (words, done, count))
+            only_forms = run.only_forms()
+            self.head.setText(FORMS % (done, count) if only_forms else "%s: %d of %d outcomes are there." % (words, done, count))
+            self.stop.setToolTip("Ends only the editable forms. Every outcome stays." if only_forms else "")
             for (bar, cancel), task in zip(self.bars, run.tasks):
-                bar.setValue(int(1000 * (1.0 if task.state == gen.DONE else task.share)))
+                bar.setValue(int(1000 * (1.0 if task.state == gen.DONE and not task.later else task.share)))
                 bar.setFormat(self.say.text(task.words))
                 bar.setToolTip(self.say.text(task.words))
-                cancel.setEnabled(task.state in (gen.WAITING, gen.WORKING) and not task.stopped)
+                cancel.setEnabled((task.state in (gen.WAITING, gen.WORKING) or bool(task.later)) and not task.stopped)
+                cancel.setToolTip("Leave out its editable form only" if task.later else "Cancel this outcome only")
         for _bar, cancel in self.bars if run is None else ():
             cancel.setVisible(False)
         self.go.setVisible(not working)
@@ -392,7 +399,7 @@ class Chart(QtWidgets.QWidget):
             painter.setBrush(color if row["state"] == core.MEETS and not row["stale"] else QtGui.QBrush(QtCore.Qt.NoBrush))
             painter.drawEllipse(at, radius, radius)
             painter.setPen(ink)
-            words = row["title"]
+            words = row["title"] + (", close to the limit" if row["state"] == core.UNCHECKED and core.close_words(row.get("why")) else "")
             wide = metrics.horizontalAdvance(words)
             box = QtCore.QRectF(at.x() + 11, at.y() - 9, wide, 18)
             if box.right() > self.width() - 4:
@@ -436,7 +443,7 @@ def facts(row, say):
         lines.append("Safety factor %s, largest movement %s, highest stress %s (Static Stress study)" % (
             core.safety_text(row), say.length(row["movement"]), say.stress(row["stress"])))
     if len(row.get("cases") or []) > 1:
-        lines += ["  %s: safety factor %s, movement %s" % (c["label"], core.fmt(c["safety"], 3), say.length(c["movement"])) for c in row["cases"]]
+        lines += ["  %s: safety factor %s, movement %s" % (c["label"], core.safety_text(dict(row, safety=c["safety"])), say.length(c["movement"])) for c in row["cases"]]
     if row.get("why"):
         lines.append(say.text(row["why"]))
     lines.append(say.text(row["make"]["words"]))
@@ -505,7 +512,7 @@ class ExplorePanel(QtWidgets.QWidget):
         self.pictures.setObjectName("Fission180GenPictures")
         self.pictures.setViewMode(QtWidgets.QListView.IconMode)
         self.pictures.setIconSize(QtCore.QSize(*THUMB))
-        self.pictures.setGridSize(QtCore.QSize(THUMB[0] + 18, THUMB[1] + 62))
+        self.pictures.setGridSize(QtCore.QSize(THUMB[0] + 18, THUMB[1] + 92))
         self.pictures.setResizeMode(QtWidgets.QListView.Adjust)
         self.pictures.setMovement(QtWidgets.QListView.Static)
         self.pictures.setWordWrap(True)
@@ -618,7 +625,7 @@ class ExplorePanel(QtWidgets.QWidget):
             self._fill_pictures()
             self._fill_table()
             legend = ['<span style="color: %s">●</span> %s' % (WAY_COLORS[w], core.WAY_TITLES[w]) for w in ways]
-            self.legend.setText("&nbsp;&nbsp;".join(legend + ["○ below the limits, or out of date"]))
+            self.legend.setText("&nbsp;&nbsp;".join(legend + ["○ below or close to the limits, not checked, or out of date"]))
         finally:
             self.busy = False
         self._show_chosen()
@@ -786,7 +793,7 @@ class ExplorePanel(QtWidgets.QWidget):
 
 def _key(rows):
     """What the window shows of these outcomes: another key, and it is drawn anew."""
-    return repr([(r["name"], r["title"], r["state"], r["stale"], r["mass"], r["goal"], r["why"]) for r in rows])
+    return repr([(r["name"], r["title"], r["state"], r["stale"], r["mass"], r["goal"], r["why"], r.get("no_form"), core.form_line(r)) for r in rows])
 
 
 def _guarded(fn):

@@ -250,7 +250,7 @@ def hairline():
         hot[gap] = chip(done)["highest"]
         print("cooling    gap %.2f mm: chip %.1f, %s" % (gap, hot[gap], rows["Chip"]), flush=True)
         expect("the chip is judged", not rows["Chip"].startswith("Not judged"), str(rows))
-        expect("the gap is told", ("(0.08 mm) are drawn with a little air" in said) == (gap == 0.08), said)
+        expect("the gap is told", ("(about 0.08 mm) are drawn with a little air" in said) == (gap == 0.08), said)
     # (over 225 mm2 the air holds back 1 K for every 0.1 mm and 0.6 W)
     expect("between the two", hot[0.0] + 1.0 < hot[0.08] < hot[0.12], str(hot))
     expect("near what it must be", abs(hot[0.08] - (hot[0.0] + (hot[0.12] - hot[0.0]) * 0.08 / 0.12)) < 0.35 * (hot[0.12] - hot[0.0]), str(hot))

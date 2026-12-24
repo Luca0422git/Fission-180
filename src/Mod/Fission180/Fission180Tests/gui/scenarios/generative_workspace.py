@@ -238,8 +238,31 @@ go.done = lambda: gen().busy() is None and len(gen().outcomes(study())) == 6
 go.done_what = "the outcomes"
 
 
+def while_forms():
+    """What the window says while only the editable forms are missing (the stand-ins make them too fast to see it)."""
+    window = explore().window("generate")
+    run, words = window.run, [t.words for t in window.run.tasks]
+    try:
+        run.state = gen().WORKING
+        for i, task in enumerate(run.tasks):
+            task.later, task.share = {"seconds": 1.0}, 0.9
+            task.words = "Making the editable form" if not i else "Meets the limits. The editable form comes later"
+        window.show_progress()
+        head = window.head.text()
+        h.check("only the forms are missing: the window says so", head.startswith("6 of 6 outcomes are there and can be used") and "Cancel All ends only the forms" in head, head)
+        h.check("Cancel All and Explore can be clicked", window.stop.isVisible() and window.stop.isEnabled() and window.explore.isEnabled())
+        h.check("the cross leaves out one form", window.bars[1][1].isEnabled() and "form only" in window.bars[1][1].toolTip(), window.bars[1][1].toolTip())
+        window.grab().save(os.path.join(h.OUT_DIR, "generative_workspace-forms.png"))
+    finally:
+        run.state = gen().DONE
+        for task, said in zip(run.tasks, words):
+            task.later, task.share, task.words = None, 1.0, said
+        window.show_progress()
+
+
 def generated():
     h.shot("generated")
+    while_forms()
     labels = st.browser_labels()
     h.check("they are in the browser", sum(1 for x in labels if x.startswith("Outcome ")) == 6, labels)
     st.click_widget(explore().window("generate").explore)
@@ -263,6 +286,22 @@ def bodies_to_take(window):
     return marked, words
 
 
+def score_core():
+    from fission180 import shape_study_core
+
+    return shape_study_core
+
+
+def filled(window):
+    """The lists once more, for the rows as they are now; what was chosen stays."""
+    window.busy = True
+    try:
+        window._fill_pictures()
+        window._fill_table()
+    finally:
+        window.busy = False
+
+
 def which_first():
     """The body to take stands out and comes first in the menu: the solid when both hold, the form beside a solid nobody can judge."""
     window, real = explore().window("explore"), gen().row_of
@@ -274,11 +313,17 @@ def which_first():
     gen().row_of = lambda obj: row if obj.Name == row["name"] else real(obj)
     try:
         # (the stand-in's form is weaker than the 3 asked for: here it gets the numbers of the solid that holds)
-        row.update(state="unchecked", form=dict(row["form"], **{k: row[k] for k in ("safety", "movement", "answers", "broke", "coarse")}))
+        row.update(state="unchecked", why=score_core().DOUBT % ("1.95", "2.34", "2", "the faces are wide there"), form=dict(row["form"], **{k: row[k] for k in ("safety", "movement", "answers", "broke", "coarse")}))
         window._show_chosen()
         found = bodies_to_take(window)
         h.check("nobody can judge the solid, its form holds: the form stands out and is first", found == (["form"], [form, solid]), found)
-        h.shot("explore form first")
+        filled(window)
+        words = " | ".join([window.pictures.item(i).text() for i in range(window.pictures.count())] + [window.table.item(i, 7).text() for i in range(window.table.rowCount())])
+        h.check("a check that is not settled is called so, with its numbers", words.lower().count("close to the limit: between 1.95 and 2.34") == 2, words)
+        for tab, name in enumerate(("pictures", "table", "chart")):
+            window.tabs.setCurrentIndex(tab)
+            window.tabs.grab().save(os.path.join(h.OUT_DIR, "generative_workspace-close-%s.png" % name))
+        window.tabs.setCurrentIndex(0)
         row.update(form=None)
         window._show_chosen()
         found = bodies_to_take(window)
@@ -287,6 +332,7 @@ def which_first():
         gen().row_of = real
         row.clear()
         row.update(before)
+        filled(window)
         window._show_chosen()
 
 

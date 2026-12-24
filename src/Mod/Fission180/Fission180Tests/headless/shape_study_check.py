@@ -1249,6 +1249,71 @@ def the_sharp_corner():
     check("... from 1.5 times on green, with the sentence", score.verdict(one, one["safety"] / 1.55)[0] == score.GOOD)
     check("... the round one is green in both", all(score.verdict(two, two["safety"] / f)[0] == score.GOOD for f in (1.4, 1.55)))
     App.closeDocument(doc.Name)
+    _new_on_round()
+
+
+def _new_on_round():
+    """A cone of the new skin meets a round pin that stays: no crease (none of the two is flat), and no corner that a person drew."""
+    import FreeCAD as App
+    import numpy as np
+    import Part
+
+    from fission180 import material, shape_setup, simulation as sim
+    from fission180 import shape_study_check as checking, shape_study_core as score
+
+    doc, way = new_doc(), App.Vector(1, 0, 0)
+    disc = Part.makeCylinder(14, 3, App.Vector(0, 0, 0), way)
+    pin = Part.makeCylinder(5, 48, App.Vector(12, 0, 0), way)
+    cone = Part.makeCone(14, 5, 6, App.Vector(9, 0, 0), way)
+    whole = disc.fuse([Part.makeCylinder(14, 6, App.Vector(3, 0, 0), way), cone, pin]).removeSplitter()
+    answers = []
+    for drawn in (Part.makeCompound([disc, pin]), whole):
+        body = make_body(doc, drawn, "Pin")
+        material.assign(body, "steel")
+        study = sim.create_study(doc, "static_stress", None, [body])
+        sim.add_item(study, "constraint", "fixed", [(body, one_face(body, at("x", 0.0)))])
+        sim.add_item(study, "load", "force", [(body, one_face(body, at("x", 60.0)))], {"magnitude": 300.0, "direction": "vector", "vector": [0, 0, -1]})
+        setup = shape_setup.setup_of(study)
+        setup.asked = 1.0
+        answers.append(checking.check_part(whole, setup))
+    new, own = answers
+    check("a new round skin that runs into a round pin that stays: a corner with its own number", new["round"] and not new["own"] and not new["sharp"]
+          and abs(new["round"]["at"][0] - 15) < 6.0 and new["round"]["safety"] <= 1.1 * new["safety"], (new["round"], new["own"], new["sharp"], new["safety"]))
+    wanted = new["safety"] / 1.3
+    state, text = score.verdict(new, wanted)
+    check("... amber under 1.5 times, not called the part's own", state == score.UNKNOWN and "new skin runs into a round face" in text and "part itself" not in text
+          and score.tone({"state": state, "text": text}) == "amber", (state, text))
+    check("... green from there on, with a note", score.verdict(new, new["round"]["safety"] / 1.55)[0] == score.GOOD
+          and len([n for n in new["notes"] if score.MET_FILLET in n]) == 1, new["notes"])
+    check("... drawn by the person it is the part's own", own["round"] is None and own["own"] and "part itself" in score.verdict(own, own["safety"] / 1.3)[1],
+          (own["round"], own["own"]))
+    # all of the nodes round a drawn corner are looked at, not only those at the ends of eight pieces
+    skin = _meshed(whole, setup)
+    count = np.arange(len(skin.points))
+    nodes = [n for n in count if abs(skin.points[n][0] - 15) < 1e-4 and abs(math.hypot(*skin.points[n][1:]) - 5) < 1e-3]
+    missed = [n for n in nodes if max((u["stress"] for u in skin.own((count == n) * 1.0, count >= 0)), default=0.0) < 1.0]
+    check("... every node round it counts", len(nodes) >= 8 and not missed, (len(nodes), len(missed)))
+    # inside or outside is told by which way round the edges go: the same as asking the body
+    for name, shape in (("pin on a cone", whole), ("two round bars across", Part.makeCylinder(8, 60, App.Vector(-30, 0, 0), way).fuse(
+            Part.makeCylinder(6, 60, App.Vector(0, 0, -30))).removeSplitter()),
+            ("a cross hole", Part.makeCylinder(8, 60, App.Vector(-30, 0, 0), way).cut(Part.makeCylinder(4, 60, App.Vector(0, 0, -30))))):
+        skin = _meshed(whole, setup) if shape is whole else checking.creases.Skin(shape, shape, _one_tet())
+        rows = [row for row in skin.round if all(skin.normals[n] is None for n in row["faces"])]
+        turns = [skin._turns(row["edge"], row["faces"]) for row in rows]
+        asked = [skin._inside_corner(row["edge"], row["faces"]) for row in rows]
+        check("inside corners of %s" % name, rows and all((max(t) > 0.0) == (a > 0.0) for t, a in zip(turns, asked)), (turns, asked))
+    App.closeDocument(doc.Name)
+
+
+def _one_tet():
+    """A mesh of one element: for what only asks the shape."""
+    import Fem
+
+    mesh = Fem.FemMesh()
+    for n, p in enumerate(((0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1)), 1):
+        mesh.addNode(*map(float, p), n)
+    mesh.addVolume([1, 2, 3, 4])
+    return mesh
 
 
 def _prism(points, y0, y1):
@@ -2171,8 +2236,9 @@ def the_thin():
     near("the weight asked for", done["part"], 0.12, 0.02)
     apart = max(new["movement"] / guess["movement"], guess["movement"] / new["movement"])
     check("movement: the check and the estimate", apart < score.MOVEMENT_APART, "%.4g and %.4g mm" % (new["movement"], guess["movement"]))
-    apart = max(new["safety"] / guess["safety"], guess["safety"] / new["safety"])
-    check("safety: the check and the estimate", apart < score.SAFETY_APART, "%.3g and %.3g" % (new["safety"], guess["safety"]))
+    plain = max(new["safety"], new.get("surely") or 0.0)  # (the estimate knows no crease, and nothing of its careful bound)
+    apart = max(plain / guess["safety"], guess["safety"] / plain)
+    check("safety: the check and the estimate", apart < score.SAFETY_APART and not done["doubt"], "%.3g (with its bound %.3g) and %.3g" % (plain, new["safety"], guess["safety"]))
     # a shape the optimizer stopped at too early agrees with its check as well (2026-12-23: 1.02 mm): so against a plain solid bar
     # of that weight, 12 % as wide
     e = 210000.0
