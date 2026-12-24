@@ -42,6 +42,9 @@ class TooLittle(VoxelError):
     """The material that may stay is not enough for ribs that thick."""
 
 
+MOST = 4_000_000  # cells of the grid: more does not fit an ordinary computer (about 1 kB each)
+
+
 class Tuning:
     """How optimize() works inside; the defaults are for people's parts, the benchmarks set what a paper used."""
 
@@ -56,8 +59,8 @@ class Tuning:
         self.weak = 1.8  # a part so many times softer than that is poor: ribs this thick are too few for the job
         self.lost = 10.0  # the judged, thinner part so many times softer than the part itself: it has come apart, and the
         # last rounds only tried to mend it instead of making the part stiffer
-        self.poor = 0.4  # Result.efficiency under this
-        self.usual = 1.0  # and under this (0.6 with a way of making) thinner ribs are tried too, if nobody said how thin
+        self.poor = 0.35  # Result.efficiency under this
+        self.usual = 1.0  # and under this thinner ribs are tried too, if nobody said how thin
         self.hopeless = 20.0  # and so many times while the step is still soft: not worth going on. 0 = go on always
         self.thin = (1.0,)  # and what part of `erode` is taken off in them
         self.edge = 0.5  # how much of the emptiness beyond the edge of the part counts in the blur (see Blur)
@@ -71,7 +74,7 @@ class Tuning:
         self.big = 20000  # more cells than this start on a grid of cubes twice as big
         self.refine = (8.0, 32.0)  # and then go on with this steepness
         self.join = True  # kept areas nothing is attached to get a rib
-        self.start = None  # cells to start from
+        self.start = None  # cells to start from; set by the engine itself between two tries of the goal "light"
         for name, value in changes.items():
             if not hasattr(self, name):
                 raise TypeError(name)
@@ -108,7 +111,8 @@ class Blur:
             holds = scipy.ndimage.maximum_filter(holds, 2 * self.reach)[tuple(slice(1, None) for _ in range(3))]
             inside = tuple(slice(self.reach, -self.reach) for _ in range(3))
             out = Blur(np.ones(empty.shape, bool), self.radius)._spread((empty & ~holds).astype(float))[inside]
-            weight = np.where(cells, weight + edge * np.maximum(out, 0), 0.0)
+            # (a plate thinner than the blur is wide is mostly edge: the whole part must still count as nearly full)
+            weight = np.where(cells, np.minimum(weight + edge * np.maximum(out, 0), weight / 0.84), 0.0)
         self.weight = np.where(cells, weight, 1.0)
 
     def _spread(self, v):
@@ -140,8 +144,6 @@ class Mirrors:
         if not any(mirror) or not cells.any():
             return
         where = np.array(np.nonzero(cells))
-        if planes is None:
-            planes = _middle(grid, cells)
         flat = np.ravel_multi_index(tuple(where), grid.shape)
         lowest = flat.copy()
         size = np.array(grid.shape)[:, None]
@@ -270,8 +272,11 @@ class Loads:
     def __init__(self, problem, brick, threads=None):
         self.problem = problem
         grid = problem.grid
-        if not problem.solid.any():
-            raise VoxelError("There is no material to work on: the part has no cells at this size.")
+        _some(problem)
+        if problem.solid.size > MOST:
+            raise VoxelError(
+                f"{problem.solid.size / 1e6:.3g} million cubes are too many (the most is {MOST / 1e6:.3g} million): use bigger ones."
+            )
         if not problem.e > 0:
             raise VoxelError("The material needs a stiffness (Young's modulus) of more than 0.")
         if not problem.cases:
@@ -301,6 +306,7 @@ class Loads:
             self.which.append(keys[key])
             self.forces.append(force.T.reshape(shape))
             self.moved.append(moved.T.reshape(shape) if moved.any() else None)
+        self.left = 0.0  # of the forces, in the last solve: how far it was from settled
         self.last = [None] * len(problem.cases)
         weights = np.array([c.weight for c in problem.cases])
         self.weights = weights / weights.sum()
@@ -323,6 +329,10 @@ class Loads:
         loaded = _touching(grid, pieces, case.nodes[pushed])
         if len(loaded) and (loaded.max(axis=1) == 0).any():
             raise VoxelError(f"A load in {_name(case, n)} acts where there is no material.")
+        for nodes in (case.held[case.axes.any(axis=1)], case.guided):
+            for mine in _patches(grid, nodes):
+                if not _touching(grid, pieces, nodes[mine]).any():
+                    raise VoxelError(f"A constraint in {_name(case, n)} acts where there is no material.")
         points, along, held = [], [], []
         nodes = grid.nodes()
         for a in range(3):
@@ -337,10 +347,14 @@ class Loads:
         around = _touching(grid, pieces, held)
         need = set(np.unique(loaded).tolist()) - {0}
         if np.any(case.pull):
-            need |= set(np.unique(around).tolist()) - {0}
+            need |= set(range(1, int(pieces.max()) + 1))
         for piece in sorted(need):
             mine = (around == piece).any(axis=1)
             why = _freedom(points[mine], along[mine])
+            if why == "nothing holds it" and not (loaded == piece).any():
+                raise VoxelError(
+                    f"A loose piece of the part falls in {_name(case, n)}: its own weight pulls it and nothing holds it."
+                )
             if why == "nothing holds it":
                 raise VoxelError(
                     f"The load in {_name(case, n)} cannot reach a constraint: the material between them has a gap."
@@ -368,15 +382,18 @@ class Loads:
             solver.stiffness(stiff)
         slope = np.zeros_like(density)
         each = []
+        self.left = 0.0
         for n in range(len(p.cases)):
             solver = self.solvers[self.which[n]]
             f = self.force(n, density)
             u = solver.solve(f, self.last[n], self.moved[n], tolerance or tuning.tolerance)
             self.last[n] = u
+            self.left = max(self.left, solver.left)
             energy = solver.bricks.energy(u) * p.grid.step
             worth = -p.e * (1 - tuning.empty) * power * density ** (power - 1) * energy
             # force times movement, less what the given movements take: 2 f.u - u'Ku
-            value = 2 * fem.dot(f, u) - float((stiff * energy).sum()) - self._sprung(solver, u)
+            counts = stiff if solver.bare is None else np.where(solver.bare, stiff, 0.0)
+            value = 2 * fem.dot(f, u) - float((counts * energy).sum()) - self._sprung(solver, u)
             if self.pulls[n] is not None:
                 worth += 2 * self._weigh(u, self.pulls[n])
             each.append(value)
@@ -398,11 +415,13 @@ class Loads:
         v = u.reshape(3, -1)[:, nodes]
         return float(np.einsum("am,mab,bm->", v, blocks, v))
 
-    def furthest(self, moves):
-        """mm: the furthest any loaded node moves."""
+    def furthest(self, moves, density):
+        """mm: the furthest any loaded node moves; own weight loads every bit of the part."""
         most = 0.0
         for case, u in zip(self.problem.cases, moves):
             nodes = case.nodes[np.abs(case.forces).sum(axis=1) > 0]
+            if np.any(case.pull):
+                nodes = np.flatnonzero(self.problem.grid.touched(density >= 0.5))
             if len(nodes):
                 most = max(most, float(np.sqrt((u.reshape(3, -1)[:, nodes] ** 2).sum(axis=0)).max()))
         return most
@@ -450,7 +469,7 @@ def better(x, slope, cost, target, now, move, free):
 def _target(problem, options):
     """How many full cells may stay."""
     whole = float(problem.solid.sum())
-    if options.mass:
+    if options.mass is not None:
         cells = options.mass / (problem.density * problem.grid.cell_volume)
         said = f"{options.mass * 1e6:.4g} g"
     else:
@@ -473,12 +492,24 @@ def _pieces(density, level=0.5):
     return scipy.ndimage.label(density >= level)
 
 
+def _patches(grid, nodes):
+    """The groups of nodes that lie together, each as places in `nodes`."""
+    if not len(nodes):
+        return []
+    here = np.zeros(grid.node_shape, bool)
+    here.reshape(-1)[nodes] = True
+    labels, count = scipy.ndimage.label(here, np.ones((3, 3, 3)))
+    which = labels.reshape(-1)[nodes]
+    return [np.flatnonzero(which == n) for n in range(1, count + 1)]
+
+
 def _carrying(problem, density):
-    """(bool cells: the pieces that carry something: they touch a load and a constraint; one bool: every load hangs
-    together with a constraint)."""
+    """(bool cells: the pieces that carry something: they touch a load and a constraint; one bool: the loads hang together
+    with a constraint, but for a small part of them; bool cells: around the loads that do not)."""
     labels, count = _pieces(density)
+    lost = np.zeros(density.shape, bool)
     if not count:
-        return np.zeros(density.shape, bool), False
+        return lost.copy(), False, lost
     carry = np.zeros(count + 1, bool)
     joined = True
     for case in problem.cases:
@@ -486,18 +517,29 @@ def _carrying(problem, density):
         at_held = np.zeros(count + 1, bool)
         at_held[np.unique(_touching(problem.grid, labels, held))] = True
         at_held[0] = False
-        pushed = case.nodes[np.abs(case.forces).sum(axis=1) > 0]
+        size = np.sqrt((case.forces**2).sum(axis=1))
+        pushed = case.nodes[size > 0]
+        size = size[size > 0]
         if len(pushed):
             loaded = _touching(problem.grid, labels, pushed)
             good = at_held[loaded]
-            joined &= bool(good.any(axis=1).mean() > 0.5)
             carry[np.unique(loaded[good])] = True
+            alone = 0.0
+            for mine in _patches(problem.grid, pushed):
+                if good[mine].any(axis=1).mean() <= 0.5:
+                    alone += size[mine].sum()
+                    at = np.array(np.unravel_index(pushed[mine], problem.grid.node_shape))
+                    for corner in fem.CORNERS:
+                        cell = at - corner[:, None]
+                        cell = cell[:, ((cell >= 0) & (cell < np.array(density.shape)[:, None])).all(axis=0)]
+                        lost[tuple(cell)] = True
+            joined &= bool(alone <= size.sum() / 3)
         else:
             sizes = np.bincount(labels.reshape(-1), minlength=count + 1) * at_held
             carry[np.argmax(sizes)] = True
             joined &= bool(sizes.any())
     carry[0] = False
-    return carry[labels], joined
+    return carry[labels], joined, lost & problem.solid
 
 
 def thick(full, cells=2):
@@ -541,14 +583,16 @@ def thinner(density, cells):
 
 
 def _ribs(problem, blurred, density, width):
-    """Cells that join every kept area (and every carrying piece) with the biggest piece: the way of the most
-    material through design cells, `width` cells thick. bool cells, and how many areas it joined."""
-    labels, count = _pieces(np.where(problem.keep, 1.0, density))
+    """Cells that join every kept area (and every carrying piece, and every load that lost its material) with the biggest
+    piece: the way of the most material through design cells, `width` cells thick. bool cells, and how many kept areas and
+    how many loads it joined."""
+    main, joined, lost = _carrying(problem, density)
+    lost = lost & joined  # (a big load that came apart is no matter of a rib)
+    labels, count = _pieces(np.where(problem.keep | lost, 1.0, density))
     ribs = np.zeros(density.shape, bool)
-    main, _joined = _carrying(problem, density)
-    wanted = np.unique(labels[(problem.keep | main) & (labels > 0)])
+    wanted = np.unique(labels[(problem.keep | main | lost) & (labels > 0)])
     if len(wanted) < 2:
-        return ribs, 0
+        return lost & problem.design, 0, 0
     sizes = np.bincount(labels[main] if main.any() else labels.reshape(-1), minlength=count + 1)
     home = int(wanted[np.argmax(sizes[wanted])])
     solid = problem.solid
@@ -573,20 +617,42 @@ def _ribs(problem, blurred, density, width):
     _far, before = scipy.sparse.csgraph.dijkstra(graph, directed=False, indices=source, return_predecessors=True)
     where = np.flatnonzero(solid.reshape(-1))
     flat = ribs.reshape(-1)
-    joined = 0
+    joined, loads = 0, 0
+    with_load = np.unique(labels[lost])
     for piece in wanted:
         if piece == home:
             continue
         at = int(index[labels == piece][0])
         if before[at] < 0:
             continue
-        joined += 1
+        if piece in with_load:
+            loads += 1
+        else:
+            joined += 1
         while at >= 0:
             flat[where[at]] = True
             at = int(before[at])
-    away = scipy.ndimage.distance_transform_edt(~(ribs & (labels == 0)))
-    ribs = (away <= max(width / 2, 1.0)) & problem.design
-    return ribs, joined
+    ribs = (ribs & (labels == 0)) | lost
+    if ribs.any():
+        ribs = scipy.ndimage.distance_transform_edt(~ribs) <= max(width / 2, 1.0)
+    return ribs & problem.design, joined, loads
+
+
+def _joined_words(kept, loads):
+    words = []
+    if kept:
+        words.append(
+            "One area to keep carries no load; a rib joins it with the rest."
+            if kept == 1
+            else f"{kept} areas to keep carry no load; ribs join them with the rest."
+        )
+    if loads:
+        words.append(
+            "One small load had lost its material; a rib joins it with the rest."
+            if loads == 1
+            else f"{loads} small loads had lost their material; ribs join them with the rest."
+        )
+    return words
 
 
 def _made(options, problem):
@@ -608,6 +674,20 @@ def optimize(problem, options=None, progress=None, tuning=None):
         raise VoxelError("Shape optimization needs SciPy, which is not here.")
     if options.goal not in (STIFF, LIGHT):
         raise VoxelError(f"The goal is {STIFF} or {LIGHT}.")
+    _some(problem)
+    options = copy.copy(options)
+    options.planes = _planes(problem, options)
+    problem, crumbs = _without_crumbs(problem)
+    try:
+        result = _asked(problem, options, tuning, progress)
+    except MemoryError:
+        raise VoxelError("There is not enough memory for so many cubes: use bigger ones.") from None
+    if crumbs:
+        result.notes.append(f"Loose bits that nothing holds ({crumbs} cubes) were left out.")
+    return result
+
+
+def _asked(problem, options, tuning, progress):
     if options.goal == LIGHT:
         if not problem.yield_:
             raise VoxelError("The lightest part needs a material with a yield strength.")
@@ -616,7 +696,125 @@ def optimize(problem, options=None, progress=None, tuning=None):
         return _lightest(problem, options, tuning, progress)
     _target(problem, options)
     loads = Loads(problem, fem.Brick(problem.nu, tuning.brick))
+    if not problem.design.any():
+        whole = _whole_part(problem, options, tuning, loads)
+        whole.met = whole.met and _target(problem, options) >= 0.98 * problem.solid.sum()
+        whole.notes.append(ALL_KEPT)
+        return whole
     return _stiffest(problem, options, tuning, loads, progress)
+
+
+ALL_KEPT = "All of the part is an area to keep: there is nothing to take away."
+
+
+def _some(problem):
+    if not problem.solid.any():
+        raise VoxelError("There is no material to work on: the part has no cells at this size.")
+
+
+def _without_crumbs(problem):
+    """(the problem without small bits that hang on nothing and would fall by their own weight; how many cells they had)."""
+    labels, count = scipy.ndimage.label(problem.solid)
+    crumbs = np.zeros(count + 1, bool)
+    for case in problem.cases:
+        if count > 1 and np.any(case.pull):
+            held = np.concatenate([case.held[case.axes.any(axis=1)], case.guided])
+            alone = np.ones(count + 1, bool)
+            alone[np.unique(_touching(problem.grid, labels, np.concatenate([held, case.nodes])))] = False
+            crumbs |= alone
+    crumbs[0] = False
+    crumbs[np.unique(labels[problem.keep])] = False
+    cells = crumbs[labels]
+    if not 0 < cells.sum() <= 0.01 * problem.solid.sum():
+        return problem, 0
+    problem = copy.copy(problem)
+    problem.design = problem.design & ~cells
+    return problem, int(cells.sum())
+
+
+def _planes(problem, options):
+    """The mirror planes in mm: those asked for, or the middle of the part."""
+    if options.planes is None or not any(options.mirror):
+        return tuple(_middle(problem.grid, problem.solid))
+    where = np.array(np.nonzero(problem.solid))
+    low = problem.grid.origin + problem.grid.step * where.min(axis=1)
+    high = problem.grid.origin + problem.grid.step * (where.max(axis=1) + 1)
+    for a in range(3):
+        if options.mirror[a] and not low[a] < options.planes[a] < high[a]:
+            raise VoxelError(
+                f"The mirror plane at {'XYZ'[a]} = {options.planes[a]:.4g} mm lies outside the part "
+                f"({low[a]:.4g} to {high[a]:.4g} mm)."
+            )
+    return tuple(options.planes)
+
+
+def _uneven(problem, options, density, reach):
+    """What the mirror planes find different, as sentences, and whether that is the engine's or the way of making's doing
+    (more than 1 % of the shape), not that of the part or of a kept area on one side only (and the `reach` cells around it)."""
+    full = density >= 0.5
+    ours, given = np.zeros(full.shape, bool), np.zeros(full.shape, bool)
+    near = problem.keep
+    if near.any():
+        near = scipy.ndimage.distance_transform_edt(~near) <= reach
+    for a in range(3):
+        if not options.mirror[a]:
+            continue
+        twice = round(2 * (options.planes[a] - problem.grid.origin[a]) / problem.grid.step)
+        image = twice - 1 - np.arange(full.shape[a])
+        inside = (image >= 0) & (image < full.shape[a])
+
+        def other(cells, a=a, image=image, inside=inside):
+            found = np.take(cells, np.clip(image, 0, cells.shape[a] - 1), axis=a)
+            return found & inside.reshape([-1 if n == a else 1 for n in range(3)])
+
+        missing = full & ~other(full)
+        theirs = ~other(problem.solid) | near | other(near)
+        given |= missing & theirs
+        ours |= missing & ~theirs
+    count = max(int(full.sum()), 1)
+    notes = []
+    bad = ours.sum() > 0.01 * count
+    if bad:
+        notes.append(
+            f"{int(ours.sum())} cubes have no twin on the other side of the mirror plane"
+            + (": the way of making does not allow it." if options.make else ".")
+        )
+    if given.sum() > 0.01 * count:
+        notes.append(
+            f"The part or an area to keep is not the same on both sides of the mirror plane, so {given.sum() / count * 100:.2g} % "
+            "of the shape is not either."
+        )
+    return notes, bad
+
+
+def _unmakeable(problem, options, density):
+    """A sentence when the part breaks the way of making asked for, or None."""
+    if not options.make:
+        return None
+    from . import shape_make_core
+
+    found = shape_make_core.broken(options.make, problem, density)
+    places = int(found["cells"].sum()) - found["kept"]
+    if places <= 0.01 * (density >= 0.5).sum():
+        return None
+    return f"{places} cubes cannot be made the way asked for (the kept areas and their sides not counted)."
+
+
+def _whole_part(problem, options, tuning, loads):
+    """The Result of leaving everything."""
+    density = np.where(problem.solid, 1.0, 0.0)
+    value, _slope, _each, moves = loads.solve(density, tuning, 1e-5)
+    if loads.left > fem.UNSETTLED:
+        raise VoxelError("The calculation of the whole part does not settle: something in it is hardly held.")
+    stress = fem.von_mises(problem, density, moves, loads.brick)
+    highest = fem.highest(stress, density)
+    notes, bad = _uneven(problem, options, density, _radius(options, problem.grid, tuning))
+    unmade = _unmakeable(problem, options, density)
+    return Result(
+        density.astype(np.float32), [], value, 1.0, stress, full=value, mass=problem.mass, highest=highest,
+        safety=problem.yield_ / highest if problem.yield_ and highest > 0 else None,
+        movement=loads.furthest(moves, density), met=not (bad or unmade), notes=notes + ([unmade] if unmade else []),
+    )
 
 
 def _strain(problem, options, result):
@@ -633,32 +831,35 @@ def _lightest(problem, options, tuning, progress):
     the strongest one (every bit works about as hard), so its highest stress falls about as its share grows."""
     whole = float(problem.solid.sum())
     loads = Loads(problem, fem.Brick(problem.nu, tuning.brick))
-    whole_part = np.where(problem.solid, 1.0, 0.0)
-    value, _slope, _each, moves = loads.solve(whole_part, tuning, 1e-5)
-    stress = fem.von_mises(problem, whole_part, moves, loads.brick)
-    full = Result(
-        whole_part.astype(np.float32), [], value, 1.0, stress, full=value, mass=problem.mass,
-        highest=fem.highest(stress, whole_part), movement=loads.furthest(moves),
-    )
+    full = _whole_part(problem, options, tuning, loads)
     ratio = _strain(problem, options, full)
-    if ratio > 1:
+    ratio_full = ratio
+
+    def too_weak():
+        end = "use a stronger material, a smaller load or more room."
         if options.safety * full.highest / problem.yield_ > 1:
-            raise VoxelError(
-                f"Even the whole part only reaches a safety factor of about {problem.yield_ / full.highest:.2g}, not "
-                f"{options.safety:.3g}: use a stronger material, a smaller load or more room."
+            return VoxelError(
+                f"Even the whole part only reaches a safety factor of about {full.safety:.2g}, not {options.safety:.3g}: {end}"
             )
-        raise VoxelError(
+        return VoxelError(
             f"Even the whole part moves about {full.movement:.3g} mm, more than the {options.movement:.3g} mm allowed: "
-            "use a stiffer material, a smaller load or more room."
+            f"{end.replace('stronger', 'stiffer')}"
         )
+
+    # (only where own weight pulls can a lighter part do what the whole one cannot)
+    if ratio > 1 and not (problem.design.any() and any(np.any(c.pull) for c in problem.cases)):
+        raise too_weak()
+    if not problem.design.any():
+        full.notes.append(ALL_KEPT)
+        return full
     least = max(1.05 * float(problem.keep.sum()) / whole, 0.02)
     known = [(1.0, ratio)]  # (share, how near the limit)
-    share = min(max(ratio**0.8, least, 0.05), 0.9)
+    share = max(min(max(ratio**0.8, least, 0.05), 0.9) if ratio <= 1 else 0.6, least)
     best, history = full, []
     turns = 9
-    usual = tuning.usual * (0.6 if options.make else 1.0)
-    start, begun = tuning.start, 0.0
-    kept_share = float(problem.keep.sum()) / whole
+    usual = tuning.usual
+    start, begun = None, 0.0
+    kept_share = _idle(problem)
     fine = bool(options.thinnest or tuning.radius)
     for turn in range(turns):
         ask = copy.copy(options)
@@ -681,12 +882,12 @@ def _lightest(problem, options, tuning, progress):
 
         try:
             run = _rounds(problem, ask, inside, loads, tell)
-            result = _finish(problem, ask, inside, loads, run)
+            result = _finish(problem, ask, inside, loads, run, exact=False)
             poor = _softness(result, run.least, tuning, kept_share) > 1
             if poor and carried_on:
                 start = None  # the same share again, from the beginning
                 continue
-            if not fine and (result.thin > 0.2 or poor or (_worth(result, kept_share) or usual) < usual):
+            if not fine and (result.thin > 0.2 or poor or (result.efficiency or usual) < usual):
                 fine, start, known = True, None, known[:1]  # thinner ribs, the same share again
                 continue
             if poor:
@@ -695,9 +896,8 @@ def _lightest(problem, options, tuning, progress):
             start, begun = np.where(run.chain.keep, 1.0, run.x), result.part
             history += result.history
             known.append((result.part, ratio))
-            if ratio <= 1 and result.part < best.part:
-                best = result
-                best.notes = [n for n in result.notes if "asked for" not in n]
+            if ratio <= 1 and (best is full or (result.met, -result.part) > (best.met, -best.part)):
+                best = result  # (one that keeps to everything asked for, before a lighter one that does not)
         except VoxelError:  # too little to join anything, or to make a good shape of
             if not fine:
                 fine, start, known = True, None, known[:1]
@@ -706,7 +906,12 @@ def _lightest(problem, options, tuning, progress):
             known.append((share, ratio))
         if 0.95 <= ratio <= 1 or (ratio <= 1 and share <= least * 1.001):
             break
-        good = min(s for s, r in known if r <= 1)
+        good = min((s for s, r in known if r <= 1), default=None)
+        if good is None:
+            if share <= least * 1.001:
+                break
+            share = max(0.6 * share, least)
+            continue
         bad = max((s for s, r in known if r > 1 and s < good), default=0.0)
         if good - bad < 0.01 * good:
             break
@@ -723,8 +928,9 @@ def _lightest(problem, options, tuning, progress):
         if not bad < share < good:
             share = math.sqrt(good * max(bad, least / 2))
         share = min(max(share, least), 1.0)
+    if best is full and ratio_full > 1:
+        raise too_weak()
     best.history = [(n + 1, *h[1:]) for n, h in enumerate(history)]
-    best.met = True
     if fine and best is not full and not (options.thinnest or tuning.radius):
         best.notes.append(_two_cubes(problem.grid.step))
     best.notes.append(
@@ -787,8 +993,6 @@ def _start(problem, options, tuning, progress):
     ask.mass = None
     share = _target(problem, options) / problem.solid.sum()
     ask.part = min(max(share, 1.05 * small.keep.sum() / small.solid.sum()), 1.0)
-    if options.planes is None and any(options.mirror):
-        ask.planes = tuple(_middle(grid, problem.design))
     try:
         loads = Loads(small, fem.Brick(problem.nu, tuning.brick))
         out = _rounds(small, ask, more, loads, lambda f, w, d: progress is None or progress(0.4 * f, w, d))
@@ -808,7 +1012,7 @@ def _stiffest(problem, options, tuning, loads, progress):
     ribs as thin as the cubes can show (if nobody said how thin), then once more slowly. The best of them."""
     step = problem.grid.step
     asked = options.thinnest or tuning.radius
-    kept_share = float(problem.keep.sum() / max(problem.solid.sum(), 1))
+    kept_share = _idle(problem)
     best, bad, failed, finer = None, 0.0, None, False
     at = 0.0  # (the bar of progress goes on where it stood)
 
@@ -830,14 +1034,18 @@ def _stiffest(problem, options, tuning, loads, progress):
             best, bad = result, soft
         return result
 
+    # always from the beginning: carried on from the shape of another weight it ended softer (two bosses, 2026-12-23: 0.32 to
+    # 0.61 of efficiency against 0.64)
+    tuning = copy.copy(tuning)
+    tuning.start = None
     first = copy.copy(tuning)
     first.hopeless = 0.0 if asked else tuning.hopeless
     result = run(options, first)
     more = copy.copy(tuning)
     more.hopeless = 0.0
     ask = options
-    usual = tuning.usual * (0.6 if options.make else 1.0)
-    if not asked and (result is None or bad > 1 or result.thin > 0.2 or (_worth(result, kept_share) or usual) < usual):
+    usual = tuning.usual
+    if not asked and (result is None or bad > 1 or result.thin > 0.2 or (result.efficiency or usual) < usual):
         thin = copy.copy(options)
         thin.thinnest = FEWEST * step
         kept, was, good = best, bad, best is not None and bad <= 1 and best.thin <= 0.2
@@ -881,8 +1089,25 @@ def _stiffest(problem, options, tuning, loads, progress):
     return best
 
 
+def _idle(problem):
+    """The share of the whole that kept areas take up which no load and no constraint touches: they are there for another
+    reason, and a part is not to blame for their weight."""
+    labels, count = scipy.ndimage.label(problem.keep)
+    if not count:
+        return 0.0
+    cells = np.pad(labels, 1)
+    busy = set()
+    for case in problem.cases:
+        for nodes in (case.nodes, case.held, case.guided):
+            i, j, k = np.unravel_index(np.asarray(nodes, int), problem.grid.node_shape)
+            for a, b, c in np.ndindex(2, 2, 2):
+                busy.update(np.unique(cells[i + a, j + b, k + c]).tolist())
+    sizes = np.bincount(labels.reshape(-1), minlength=count + 1)
+    return float(sum(sizes[n] for n in range(1, count + 1) if n not in busy) / max(problem.solid.sum(), 1))
+
+
 def _worth(result, kept):
-    """The efficiency without the kept areas, `kept` of the whole: they may be there for another reason than the load."""
+    """The efficiency without the idle kept areas, `kept` of the whole."""
     return result.efficiency * result.part / max(result.part - kept, 0.1 * result.part) if result.efficiency else None
 
 
@@ -897,7 +1122,7 @@ def _softness(result, least, tuning, kept=0.0):
         signs.append(result.compliance / least / tuning.weak)
     if result.history and tuning.erode:
         signs.append(result.history[-1][1] / result.compliance / tuning.lost)
-    return max(signs)
+    return min(max(signs), 1.0) if worth and worth >= 1 else max(signs)  # (stiffer than usual is never poor)
 
 
 def _two_cubes(step):
@@ -935,6 +1160,8 @@ def _rounds(problem, options, tuning, loads, progress):
     notes = []
 
     full = loads.solve(np.where(problem.solid, 1.0, 0.0), tuning)[0]
+    if loads.left > 0.1:
+        raise VoxelError("The calculation of the whole part does not settle: something in it is hardly held.")
     even = float(np.clip((target - kept) / max(design.sum(), 1), 0.0, 1.0))
     begin, history, least = _start(problem, options, tuning, progress)
     before = 0.4 if history else 0.0
@@ -1036,21 +1263,18 @@ def _cut(chain, blurred, sharp, target, low, high, turns=8):
 def _join(problem, chain, x, sharp, radius, notes):
     blurred = chain.blurred(x)
     density = chain.part(blurred, 0.5, max(sharp, 8.0)).density
-    ribs, joined = _ribs(problem, blurred, density, radius)
-    if not joined:
+    ribs, *joined = _ribs(problem, blurred, density, radius)
+    if not ribs.any():
         return
-    ribs = chain.mirrors.even(ribs.astype(float)) > 0
+    ribs = (chain.even(ribs.astype(float)) > 0) & chain.design
     chain.keep = chain.keep | ribs
     chain.design = chain.design & ~ribs
-    notes.append(
-        "One area to keep carries no load; a rib joins it with the rest."
-        if joined == 1
-        else f"{joined} areas to keep carry no load; ribs join them with the rest."
-    )
+    notes += _joined_words(*joined)
 
 
-def _finish(problem, options, tuning, loads, out):
-    """The step cut where the share is exactly right, loose bits away, then judged once more."""
+def _finish(problem, options, tuning, loads, out, exact=True):
+    """The step cut where the share is exactly right, loose bits away, then judged once more. exact: another share than the
+    one asked for is a miss."""
     chain, x, sharp, radius, target, notes = out.chain, out.x, out.sharp, out.radius, out.target, out.notes
     whole = float(problem.solid.sum())
     blurred = chain.blurred(x)
@@ -1058,18 +1282,21 @@ def _finish(problem, options, tuning, loads, out):
     met = True
     if sharp:
         density = np.where(density < 1e-3, 0.0, np.where(density > 0.999, 1.0, density))
-        main, joined = _carrying(problem, density)
+        main, joined, _lost = _carrying(problem, density)
         if not joined:
             raise TooLittle(
                 "This little material cannot join the loads with the constraints: let more stay, or allow "
                 "thinner ribs."
             )
         if tuning.join:
-            ribs, orphans = _ribs(problem, blurred, density, radius)
-            if orphans:
-                ribs = chain.mirrors.even(ribs.astype(float)) > 0
+            ribs, *joined = _ribs(problem, blurred, density, radius)
+            if ribs.any():
+                ribs = (chain.even(ribs.astype(float)) > 0) & problem.design
                 density = np.where(ribs, 1.0, density)
-                main, joined = _carrying(problem, density)
+                notes += [n for n in _joined_words(*joined) if n not in notes]
+                main, _joined, lost = _carrying(problem, density)
+                if lost.any():
+                    raise TooLittle("A load cannot be joined with the constraints: let more material stay.")
         labels, _count = _pieces(density)
         home = np.unique(labels[main])
         loose = (labels > 0) & ~np.isin(labels, home)
@@ -1083,13 +1310,17 @@ def _finish(problem, options, tuning, loads, out):
         elif len(home) > 1:
             notes.append("The loads are carried by separate pieces that do not touch.")
     value, _slope, _each, moves = loads.solve(density, tuning, min(tuning.tolerance, 1e-6))
+    if loads.left > fem.UNSETTLED:
+        met = False
+        notes.append("The calculation of this shape did not settle: its stiffness, movement and stress may be far off.")
     share = float(density.sum())
     stress = fem.von_mises(problem, density, moves, loads.brick)
     highest = fem.highest(stress, density)
-    if abs(share - target) > 0.02 * target:
+    if exact and abs(share - target) > 0.02 * target:
         met = False
         notes.append(
             f"{share / whole * 100:.3g} % of the material stayed, not the {target / whole * 100:.3g} % asked for."
+            + (" More would only add weight to carry." if share < target and any(np.any(c.pull) for c in problem.cases) else "")
         )
     across = _across(options, problem.grid)
     free = np.where(problem.keep, 0.0, density)  # (a kept plate may be as thin as it likes)
@@ -1101,17 +1332,14 @@ def _finish(problem, options, tuning, loads, out):
             f"{thin * 100:.0f} % of the shape is thinner than {across * size:.3g} mm: let more material stay, or use cubes "
             f"smaller than {size:.3g} mm."
         )
-    if options.make and sharp:
-        from . import shape_make_core
-
-        found = shape_make_core.broken(options.make, problem, density)
-        places = int(found["cells"].sum()) - found["kept"]
-        if places > 0.01 * (density >= 0.5).sum():
-            met = False
-            notes.append(f"{places} cubes cannot be made the way asked for (the kept areas and their sides not counted).")
+    if sharp:
+        unmade = _unmakeable(problem, options, density)
+        words, uneven = _uneven(problem, options, density, radius)
+        notes += words + ([unmade] if unmade else [])
+        met = met and not (unmade or uneven)
     return Result(
         density.astype(np.float32), out.history, value, share / whole, stress, full=out.full,
         mass=share * problem.grid.cell_volume * problem.density, highest=highest,
         safety=problem.yield_ / highest if problem.yield_ and highest > 0 else None,
-        movement=loads.furthest(moves), met=met, notes=notes, thin=thin,
+        movement=loads.furthest(moves, density), met=met, notes=notes, thin=thin,
     )
