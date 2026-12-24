@@ -141,7 +141,7 @@ class _Job:
         self.progress, self.cancel = progress, cancel
         self.items = items.Items(self.board, zones=False)
         self.notes = []
-        self.filled = {}  # (zone uid, layer) -> polygons
+        self.filled, self.spoked = {}, {}  # (zone uid, layer) -> polygons
         self.areas = {}  # zone uid -> its outline as polygons
         self.zones = [one for one in self.board.zones if not one.keepout]
         self.part_of = {}  # zone uid -> its footprint: such a zone's points are in the footprint's frame
@@ -348,6 +348,7 @@ class _Job:
                 if b and not geom._boxes_apart(b, bounds, by + half):
                     grown(there, by + SAFE + half)
         # pads with spokes
+        self.spoked[zone.uid, layer] = own_pads
         gaps = {}
         for one in own_pads:
             gap = self.gap_of(zone, one, layer)
@@ -374,11 +375,11 @@ class _Job:
                     poly._add(edges, made, 1)
         if gaps:
             shapes = [geom.area(polygon) for polygon in thin]
-            loose = []
+            loose, held = [], []
             for parts in gaps.values():
-                for polygon in self.spokes(zone, layer, parts, shapes, half, loose):
+                for polygon in self.spokes(zone, layer, parts, shapes, half, loose, held):
                     poly._add_polygon(edges, polygon, 1)
-            for polygon in self.bridges(zone, layer, loose):
+            for polygon in self.bridges(zone, layer, loose, held):
                 poly._add_polygon(edges, polygon, 1)
         made = poly._made(edges, lambda winding: winding > 0)
         if zone.fill == "hatch" and made:
@@ -499,9 +500,9 @@ class _Job:
         return poly.difference(made, whole) if whole else made
 
     # ---- spokes
-    def spokes(self, zone, layer, parts, thin, half, loose):
+    def spokes(self, zone, layer, parts, thin, half, loose, held):
         """The spokes of one pad (its `parts`: the Items of its copper on the layer) as polygons. `loose` gets those that end
-        in nothing: (pad, Shape, end, ring)."""
+        in nothing: (pad, Shape, end, ring); `held` the others: (pad, Shape)."""
         pad, part = parts[0].thing, parts[0].owner
         gap, width = self.gap_of(zone, parts[0], layer), self.spoke_of(zone, parts[0], layer)
         drawn = items.on_layer(pad, layer)
@@ -532,29 +533,31 @@ class _Job:
             end = Shape(((ex, ey),), half - 1)
             ring = [(round(sx + nx), round(sy + ny)), (round(sx - nx), round(sy - ny)),
                     (round(ex - nx), round(ey - ny)), (round(ex + nx), round(ey + ny))]
-            if any(geom.touches(end, shape) for shape in thin) or any(
-                one.kind == "pad" and one.net == zone.net and one.thing is not pad and one.shape.contains(ex, ey)
-                for one in self.items.near(layer, end.bounds)
-            ):  # the copper, or the next pad of the net
+            if any(geom.touches(end, shape) for shape in thin):
                 made = self._free(zone, layer, [ring], pad, (ex, ey))
                 if made:
                     out += made
+                    held.append((pad, Shape(ring, 0, True)))
                     # (where something stands close by, spoke and copper together may be wide enough where neither is alone)
                     if self._blocks(zone, layer, Shape((ring[2], ring[3]), 2 * half), pad):
                         out += self._squeezed(zone, layer, parts, voids, ring, (ex, ey), thin, half) or []
                     continue
             # (KiCad takes it when it ends in the copper grown back with square corners; measured on real boards)
-            wide = Shape(((ex, ey),), int(math.sqrt(2) * (half + 1_000)))
+            # (measured from the edge of the gap: there KiCad's limit is within 0.003 mm of this)
+            wide = Shape(((round(x0 + ux * far), round(y0 + uy * far)),), int(math.sqrt(2) * (half + 1_000)))
             made = self._squeezed(zone, layer, parts, voids, ring, (ex, ey), thin, half) if any(
                 geom.touches(wide, shape) for shape in thin) else None
             if made is not None:
                 out += made
+                if made:
+                    held.append((pad, Shape(ring, 0, True)))
             else:
                 loose.append((pad, Shape(ring, 0, True), (ex, ey), ring))
         return out
 
-    def bridges(self, zone, layer, loose):
-        """The spokes of two neighbouring pads that run into each other, though there is no other copper between them."""
+    def bridges(self, zone, layer, loose, held):
+        """The spokes of two neighbouring pads that run into each other, though there is no other copper between them; and
+        those that end in a spoke of another pad."""
         from .index import Grid
 
         by = zone.min_width // 2
@@ -566,12 +569,15 @@ class _Job:
             dx, dy = round((bx - ax) / long * by), round((by_ - ay) / long * by)
             return ring[:2] + [(x + dx, y + dy) for x, y in ring[2:]], (dx, dy)
 
+        grid, others, out, taken = Grid(2_000_000), Grid(2_000_000), [], set()
+        for number, (_, shape) in enumerate(held):
+            others.add(number, shape.bounds)
         for number, (pad, _, (x, y), ring) in enumerate(loose):
+            if any(held[n][0] is not pad and held[n][1].contains(x, y) for n in others.near((x, y, x, y))):
+                taken.add(number)
             ring, (dx, dy) = longer(ring)
             loose[number] = pad, Shape(ring, 0, True), (x + dx, y + dy), ring
-        grid, out, taken = Grid(2_000_000), [], set()
-        for number, one in enumerate(loose):
-            grid.add(number, one[1].bounds)
+            grid.add(number, loose[number][1].bounds)
         for a, b in grid.pairs():
             (pad_a, shape_a, end_a, _), (pad_b, shape_b, end_b, _) = loose[a], loose[b]
             if pad_a is not pad_b and shape_a.contains(*end_b) and shape_b.contains(*end_a):
@@ -684,6 +690,12 @@ class _Job:
 
     def held(self, net):
         """What hangs on a pad of the net: uids of pads, tracks and vias, and (zone uid, layer, number) of pieces."""
+        groups, pads = self.groups(net)
+        good = {groups[uid] for uid in pads}
+        return {key for key, group in groups.items() if group in good}
+
+    def groups(self, net):
+        """({uid, or (zone uid, layer, number) of a piece: the name of the group it hangs together with}, uids of pads)."""
         joined, things, pads = {}, {}, set()
 
         def root(key):
@@ -716,8 +728,24 @@ class _Job:
                 (key1, shape1), (key2, shape2) = there[one], there[two]
                 if root(key1) != root(key2) and geom.touches(shape1, shape2):
                     joined[root(key1)] = root(key2)
-        good = {root(uid) for uid in pads}
-        return {key for key in joined if root(key) in good}
+        return {key: root(key) for key in list(joined)}, pads
+
+    def left_open(self, net):
+        """[(Item of a pad, layer)]: pads with spokes that their pour does not reach: no room for a spoke, or only one to
+        a small piece of the pour that hangs on nothing else."""
+        groups, out = None, {}
+        for (uid, layer), pads in self.spoked.items():
+            if not pads or pads[0].net != net:
+                continue
+            pieces = self.filled.get((uid, layer), ())
+            if not pieces:
+                continue
+            groups = groups or self.groups(net)[0]
+            most = max(range(len(pieces)), key=lambda n: poly.area([pieces[n]]))
+            for one in pads:
+                if groups.get(one.uid) != groups[uid, layer, most]:
+                    out.setdefault(one.uid, (one, layer))
+        return list(out.values())
 
 
 def hatch_of(zone):
@@ -856,6 +884,12 @@ def fill(design, zones=None, progress=None, cancel=None):
     done = {}
     for zone, layer in steps:
         done.setdefault(zone.uid, (zone, {}))[1][layer] = job.filled.get((zone.uid, layer), [])
+    for net in sorted({zone.net for zone, _ in done.values() if zone.net}):
+        apart = ["%s pad %s" % (one.owner.reference, one.thing.number) for one, _ in job.left_open(net)]
+        if apart:
+            job.notes.append("The pour of %s does not reach %s%s: there is no room for a spoke that joins it to the rest. "
+                             "Draw a track to it, or let the pad join the pour solidly." % (
+                                 net, ", ".join(apart[:8]), " and %d more" % (len(apart) - 8) if len(apart) > 8 else ""))
     held = {net: job.held(net) for net in {zone.net for zone, _ in done.values() if zone.net and zone.islands != "remove"}}
     for zone, layers in done.values():
         zone.filled = {layer: job.placed(zone, polygons, True) for layer, polygons in layers.items()}
