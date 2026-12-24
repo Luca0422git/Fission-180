@@ -1287,6 +1287,18 @@ def _new_on_round():
           and len([n for n in new["notes"] if score.MET_FILLET in n]) == 1, new["notes"])
     check("... drawn by the person it is the part's own", own["round"] is None and own["own"] and "part itself" in score.verdict(own, own["safety"] / 1.3)[1],
           (own["round"], own["own"]))
+    # as steep as half a right angle and less it counts too: 28 degrees, on one mesh 2.05 of 1.58 and on finer ones 1.52
+    slim = disc.fuse([Part.makeCylinder(14, 6, App.Vector(3, 0, 0), way), Part.makeCone(14, 5, 9 / math.tan(math.radians(28)), App.Vector(9, 0, 0), way), pin]).removeSplitter()
+    body = make_body(doc, Part.makeCompound([disc, pin]), "Slim")
+    material.assign(body, "steel")
+    study = sim.create_study(doc, "static_stress", None, [body])
+    sim.add_item(study, "constraint", "fixed", [(body, one_face(body, at("x", 0.0)))])
+    sim.add_item(study, "load", "force", [(body, one_face(body, at("x", 60.0)))], {"magnitude": 300.0, "direction": "vector", "vector": [0, 0, -1]})
+    setup_ = shape_setup.setup_of(study)
+    setup_.asked = 1.0
+    flat = checking.check_part(slim, setup_)
+    state, text = score.verdict(flat, flat["safety"] / 1.3)
+    check("... a slim cone of 28 degrees as well", flat["round"] and state == score.UNKNOWN and "new skin runs into a round face" in text, (flat["round"], flat["safety"], text))
     # all of the nodes round a drawn corner are looked at, not only those at the ends of eight pieces
     skin = _meshed(whole, setup)
     count = np.arange(len(skin.points))

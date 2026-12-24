@@ -26,6 +26,7 @@ PIECE, PIECE_END = 0.15, 0.075  # of the reach of a mean: how big its pieces are
 FINE = 0.2  # of the narrower facet's width: elements longer than the reach of the mean there do not see its stress
 BLIND = 0.3  # of that width: with longer elements the mean itself is far too low (score.SEEN)
 JOINT = 30.0  # degrees: where the new skin meets a flat face that stays in a sharper corner than this, no node has a final value either
+MET = 15.0  # degrees: the same where neither face is flat and not both are drawn; no other rule sees it (a new cone at 28 degrees on a round pin: 2.05, then 1.52, 2026-12-24)
 SMALL = 10.0  # degrees: a crease that turns no more than this does not ask how thick the part is
 FLAT = 1.0  # degrees: less is no crease
 NEAR = 1e-3  # mm: on a face
@@ -876,7 +877,7 @@ class Skin:
         return any(np.linalg.norm(p - a - min(max((p - a) @ (b - a) / max((b - a) @ (b - a), 1e-18), 0.0), 1.0) * (b - a)) <= near for a, b, _beside in lines)
 
     def _met_lines(self):
-        """[(from, to, how far beside it a node of it may lie, mm)] of the inside corners over JOINT between two faces that are not flat, not
+        """[(from, to, how far beside it a node of it may lie, mm)] of the inside corners over MET between two faces that are not flat, not
         both drawn by a person. No other rule sees them: a crease needs a flat face, _own_lines() a person's (a new cone on a round pin that
         stays: 1.54 on one mesh, then 1.19, 1.05, 2026-12-24). The corner changes along its edge: each piece of it is asked."""
         if self.meets is None:
@@ -885,7 +886,7 @@ class Skin:
                 if any(self.normals[n] is not None for n in row["faces"]):
                     continue
                 edge = row["edge"]
-                sharp = [k for k, turn in enumerate(self._turns(edge, row["faces"])) if turn > JOINT]
+                sharp = [k for k, turn in enumerate(self._turns(edge, row["faces"])) if turn > MET]
                 if not sharp or all(self._drawn(n) for n in row["faces"]):
                     continue
                 self.meets += self._bits(edge, sharp)

@@ -174,7 +174,7 @@ known on Linux and Windows; elsewhere the mesh is just tried. The look on Window
 **Known: too strict at uneven faces.** Where two small faces of a crease are very different in size, the careful number was up to twice
 the stress of the round shape. On the finer meshes it was never more than 0.5 % lower (44 comparisons, half of them at most 13 % too high). So a good part can stay amber or read weaker than it is.
 
-**A new skin on a round face.** An inside corner of more than 30 degrees between two faces that are not flat (a form's skin on the side of a
+**A new skin on a round face.** An inside corner of more than 15 degrees between two faces that are not flat (a form's skin on the side of a
 round boss that stays) belongs to no crease, and nobody drew it. It has its own number, like a drawn corner: under 1.5 times what is wanted
 the card is amber and names it. (A new cone on a round pin: 1.54 on the first mesh, then 1.19 and 1.05, still falling.) The estimate on
 the cubes knows no crease and none of its careful numbers, so the two are compared without them.
