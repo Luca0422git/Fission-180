@@ -314,6 +314,15 @@ Made afterwards from the saved design with the check of 1a299c96ead (a script ou
 - `LOOK      [4.9253, 0.0398, 9.5607]: [(1.024, 90.0, 'outside', 25.133, [(473.76, 'Plane'), (251.327, 'Cylinder')])]`
 - `LOOK done`
 - `LOOK cut Outcome 1: 46.84 g, safety in the run 2.352, 65 faces, cube 2.331 mm, EVERYTHING AT HALF SIZE`
+- `LOOK   mesh 1, Load Case 1: 27625 nodes, 20 s, safety 2.361, counted 116.91 MPa, at the edge of what Fixed 1 holds (there 252.5 MPa, grown 1.24 times); OUTSIDE the rims 106.28 MPa at [4.8849, -0.5473, 9.5532], elements 0.696 mm`
+- `LOOK      [4.8849, -0.5473, 9.5532]: [(1.019, 90.0, 'outside', 0.518, [(1734.887, 'Plane'), (251.327, 'Cylinder')]), (1.022, 90.0, 'outside', 4.927, [(1734.887, 'Plane'), (251.327, 'Cylinder')]), (1.132, 90.0, 'outside', 2.259, [(1734.887, 'Plane'), (251.327, 'Cylinder')])]`
+- `LOOK   mesh 1, Aside: 27625 nodes, 20 s, safety 7.555, counted 36.533 MPa, at the edge of what Fixed 1 holds (there 36.53 MPa, grown 1.01 times); OUTSIDE the rims 36.188 MPa at [1.4302, -3.7356, 4.031], elements 0.7 mm`
+- `LOOK      [1.4302, -3.7356, 4.031]: []`
+- `LOOK   mesh 2, Load Case 1: 106550 nodes, 129 s, safety 2.371, counted 116.41 MPa, at the edge of what Fixed 1 holds (there 296.8 MPa, grown 1.22 times); OUTSIDE the rims 105.83 MPa (-0.4 %) at [4.976, 0.136, 0.2133], elements 0.305 mm`
+- `LOOK      [4.976, 0.136, 0.2133]: [(1.001, 90.0, 'outside', 2.259, [(1734.887, 'Plane'), (251.327, 'Cylinder')]), (1.008, 90.0, 'outside', 0.518, [(1734.887, 'Plane'), (251.327, 'Cylinder')]), (1.221, 90.0, 'outside', 4.927, [(1734.887, 'Plane'), (251.327, 'Cylinder')])]`
+- `LOOK   mesh 2, Aside: 106550 nodes, 129 s, safety 7.509, counted 36.756 MPa, at the edge of what Fixed 1 holds (there 36.76 MPa, grown 1.01 times); OUTSIDE the rims 36.161 MPa (-0.1 %) at [1.3462, -3.7667, 5.6182], elements 0.404 mm`
+- `LOOK      [1.3462, -3.7667, 5.6182]: []`
+- `LOOK done`
 
 ## Passes where a finer mesh raised the stress by more than the room left
 
