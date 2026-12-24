@@ -378,12 +378,109 @@ def ball(doc):
     check("Ball on a floor: it leaves with, mm/s", speed, (ways[1] - ways[0]) / (times[1] - times[0]), 2)
 
 
+SIDES_OF_10 = (((0, 1, 2), (4, 5, 6)), ((0, 1, 3), (4, 8, 7)), ((1, 2, 3), (5, 9, 8)), ((2, 0, 3), (6, 7, 9)))
+
+
+def _friction_work(kept):
+    """(mJ, misfit of the areas): friction force x slip, added up over every node that presses and every step
+    written. Each side of the contact carries a part of the force. kept: {"nodes", "volumes", "contact",
+    "speeds": [(time, ids, values)], "force": [(time, N)]}."""
+    import numpy as np
+    from scipy.interpolate import griddata
+
+    nodes, speeds = kept["nodes"], {t: (ids, v) for t, ids, v in kept["speeds"]}
+    times = np.array([t for t, _i, _v in kept["contact"]])
+    press = [{n: v for n, v in zip(ids, values) if v[3] > 0} for _t, ids, values in kept["contact"]]
+    heights = sorted({round(nodes[n][2], 5) for row in press for n in row})
+    if len(heights) != 2:
+        raise ValueError("the contact is not one flat pair: %s" % heights)
+    behind = {}  # middle node -> the area behind it (the solver gives a face's force to those)
+    faces = [[v[k] for k in a + b] for v in kept["volumes"] for a, b in SIDES_OF_10]
+    faces = {tuple(sorted(face)): face for face in faces}
+    for face in faces.values():
+        x = np.array([nodes[n] for n in face], float)
+        if any(np.all(np.abs(x[:, 2] - h) < 1e-5) for h in heights):
+            (a, b), (c, d) = (x[1] - x[0])[:2], (x[2] - x[0])[:2]
+            for n in face[3:]:
+                behind[n] = behind.get(n, 0.0) + abs(a * d - b * c) / 6.0
+    side = {n: heights.index(round(nodes[n][2], 5)) for row in press for n in row}
+    carried = np.array(
+        [
+            [sum(v[3] * behind.get(n, 0.0) for n, v in row.items() if side[n] == s) for s in (0, 1)]
+            for row in press
+        ]
+    )
+    given = np.interp(times, *zip(*kept["force"]))
+    weights = np.linalg.lstsq(carried, given, rcond=None)[0]
+    misfit = float(np.linalg.norm(carried @ weights - given) / np.linalg.norm(given))
+    upper = sorted(n for n, s in side.items() if s == 1)
+    where, work, steps_ = np.array([nodes[n][:2] for n in upper]), 0.0, np.gradient(times)
+    for t, step, row in zip(times, steps_, press):
+        if not row:
+            continue
+        ids, values = speeds[t]
+        at = {n: k for k, n in enumerate(ids)}
+        moves = np.array([values[at[n]][:2] for n in upper])
+        for s in (0, 1):
+            own = [n for n in row if side[n] == s and n in behind]
+            if not own:
+                continue
+            # (the lower part is the floor, which stands still: what slides past its nodes is the part above)
+            places = np.array([nodes[n][:2] for n in own])
+            slip = np.stack([np.nan_to_num(griddata(where, moves[:, k], places)) for k in (0, 1)], 1)
+            shear = np.array([row[n][4:6] * behind[n] * weights[s] for n in own])
+            # (the floor feels the opposite force; its normal points the other way too, which turns the second
+            # direction of its shear round once more)
+            work += step * float((shear * slip * ((-1, 1) if s == 0 else (1, 1))).sum())
+    return abs(work), misfit
+
+
+@case
+def rubs(doc):
+    """The cube of used() with the usual friction: the solver's energies miss some of it. What is missing must
+    be the work of friction (force x slip at the nodes, added up here), and nothing else."""
+    block(doc, "Part", (10, 10, 10), (0, 0, 30), "aluminium_6061")
+    study = study_of(doc, [], 6.0, event_duration=1.2e-5, event_intervals=4)
+    dropping.drop_test(study, 2000.0)
+    kept, finer, read = {}, event.finer, dropping.Event._read
+
+    def look(self):
+        import glob
+
+        path = max(glob.glob(os.path.join(self.job.work, "*.frd")), key=os.path.getmtime)
+        for key, name in (("contact", "CONTACT"), ("speeds", "VELO")):
+            times = []
+            rows = dropping.sio.read_fields(path, (name,), None, times)
+            kept[key] = [(t, ids, values) for (_n, _s, ids, values), t in zip(rows, times)]
+        kept["nodes"], kept["volumes"] = dict(self.job._plain.nodes), list(self.job._plain.volumes.values())
+        read(self)
+        force = max(self.pin_forces.values(), key=lambda rows: max(abs(f[2]) for _t, f in rows))
+        kept["force"] = [(t, abs(f[2])) for t, f in force]
+
+    event.finer, dropping.Event._read = (lambda *_a: 100), look  # (every step is written)
+    try:
+        done = solve(study)
+    finally:
+        event.finer, dropping.Event._read = finer, read
+    end = done["energy"]["rows"][-1]
+    missing = end["start"] + end["work"] - end["kinetic"] - end["internal"] - end["contact"]
+    work, misfit = _friction_work(kept)
+    print("  (the solver tells %.3f mJ of friction; areas fit to %.1f %%)" % (end["friction"], 100 * misfit))
+    if misfit > 0.05:
+        bad("the areas behind the nodes do not fit: %.3f" % misfit)
+    check("Cube with friction: missing energy = friction's work, mJ", work, missing, 15)
+    said = event.energy_sentence(done["energy"]["drift"], done["energy"]["at"], done["energy"]["rubs"])
+    if "only a part of the heat of friction" not in said:
+        bad("friction's missing heat is not told: %s" % said)
+
+
 @case
 def used(doc):
     """What a person does with it: Drop Test and undo, wrong inputs, save and open again."""
     doc.UndoMode = 1
     block(doc, "Part", (10, 10, 10), (0, 0, 30), "aluminium_6061")
-    study = study_of(doc, [], 6.0, event_duration=2e-5, event_intervals=4)
+    # (friction 0: only then the energies tell what the arithmetic loses; rubs() has it with friction)
+    study = study_of(doc, [], 6.0, event_duration=2e-5, event_intervals=4, friction=0.0)
 
     def said(text):
         return any(text in t for _level, t in sim.precheck(study))

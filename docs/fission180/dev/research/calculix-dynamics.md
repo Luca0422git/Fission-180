@@ -49,9 +49,8 @@ that, as the wave comes back doubled):
 | implicit | | | stopped: a step of no length (see below); without that, the impact rule |
 | implicit with ballast | | | 86 % of the way in 600 s, nearly all at the smallest step |
 
-The overshoot at the first touch is the contact spring's: with 50 E / h it is 86 %, with 0.5 E / h none,
-but then the bar stays 6 to 7 % too long at the wall. 5 E / h is the middle that keeps all four numbers.
-A peak force read in the first few steps of a hard, flat hit is therefore too high by up to a third.
+The overshoot at the first touch is the contact spring's: with 50 E / h it is 86 %, with 0.5 E / h none, but
+then the bar stays 6 to 7 % too long. So the first peak of a hard, flat hit reads up to a third too high.
 
 ## Cards that work
 
@@ -76,10 +75,9 @@ A peak force read in the first few steps of a hard, flat hit is therefore too hi
   `*CONTACT PAIR,TYPE=NODE TO SURFACE`. Without the second number open contacts pull with 3 MPa.
 - Speeds at the start: `*INITIAL CONDITIONS,TYPE=VELOCITY`, before the step; no empty step first. A rigid
   body needs them on its nodes, its reference node, and its turning node (there: rad/s).
-- Output: everything printed or filed shares one frequency or list of times; the last card given wins.
-- Energies: ELSE or ELKE makes the solver say them at every step. What is lost is told as a share of the largest energy of the event. (As a share of what there
-  was up to that moment, the load at once reads 5 % in its third step, for 4 mJ of the 920 it comes to.)
-- Accelerations are not written: they are taken from the speeds of the moments around.
+- Everything printed or filed shares one frequency or list of times: the last card given wins.
+- Energies: ELSE or ELKE makes the solver say them at every step. What is lost is told as a share of the
+  largest energy of the whole event (of the little there is in the first steps, a few mJ would be a lot).
 
 ## The explicit way's energies
 
@@ -92,7 +90,13 @@ The solver's own sum swings by 7 % and more after a hit, also in free flight. A 
 
 The explicit way moves the mass in the nodes, so that is the sum that stays, and the one shown. Neither ALPHA
 nor a ten times shorter step changes the swing. The implicit way's loss is ALPHA's: 1.0 %, with a quarter of
-the step 0.1 %, with ALPHA 0 none. **Friction's heat is told too low** (6.6 mJ where the block lost 25.7).
+the step 0.1 %, with ALPHA 0 none. **Friction's heat is told too low**: of blocks
+that slide to rest 18 to 55 %, of an aluminium cube that falls flat from 2 m 12 to 18 %. What the sum misses
+there is friction's work: force x slip, added up at the nodes at every step (case `rubs`). Friction 0.1:
+3.23 mJ for the 3.31 missing (solver: 0.39); 0.3: 3.02 for 3.12 (0.55); 0: nothing, 0.09 of 53 missing.
+Most of it is **shaking sideways**, not the face spreading: a node ends 0.5 um from where it touched, but goes
+3.2 um to and fro (4.8 without friction). On a finer mesh: not measured. The study does not show this work: it
+needs the contact at every step, too much to write for a large model.
 
 ## What does not work
 
@@ -102,19 +106,15 @@ the step 0.1 %, with ALPHA 0 none. **Friction's heat is told too low** (6.6 mJ w
   creeps, with ballast, softer contact, other ALPHA or longer patience too. The explicit way follows them.
 - Mass scaling (a third number after `*DYNAMIC,EXPLICIT`): 4 to 11 times as quick, but it scales every
   element, and "artificial energy" came to 40 times what there was.
-- A contact surface given as nodes (`TYPE=NODE`) in place of element faces: the solver does not know the
-  area behind a node. The bar at the wall: first peak +94 % the implicit way, blown apart the explicit way.
+- A contact surface given as nodes (`TYPE=NODE`): the bar's first peak +94 %, or blown apart (explicit).
 - `SURFACE TO SURFACE` contact: the implicit way finds no balance, the explicit one makes energy (3.5 x).
 - `MASSLESS` contact refuses a held floor. 4-node tetrahedra: a bent cantilever moved 0.92 for 1.965.
-- The solver's own free choice of the implicit step (no largest step): the load at once gave 1.77 for 2.
+- Implicit steps the solver chooses freely: the load at once gave 1.77 for 2. In 12 steps to 2 L / c: no balance.
 - `*DYNAMIC,DIRECT` with `*TIME POINTS`: an error. ALPHA -0.3: no steadier, and it loses more energy.
 - Driven parts that meet others, the implicit way: the work of a given movement is not in the solver's
   energies ("external work" reads 0). Its impact rule sees a balance that is off and cuts the step without
   end (a snap hook, the bar above). Ballast, a heavy slow element far away, gets past it.
 - Implicit steps that add up to a `*TIME POINTS` time exactly: a rounding error (1e-17 s) is left, the solver
   takes a step of that length, and once in a while the forces run away. The steps are made 1.001 x as long.
-- Coarse implicit steps with a hard contact (2 L / c in 12 steps): no balance.
 
-## Not measured yet
-
-Two soft bodies hitting each other, damping cards, rubber the explicit way, implicit models above 3700 nodes.
+Not measured yet: two soft bodies hitting each other, damping cards, rubber the explicit way, implicit models above 3700 nodes.
