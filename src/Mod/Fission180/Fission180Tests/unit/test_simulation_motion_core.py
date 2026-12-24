@@ -90,7 +90,7 @@ class TestMeeting(unittest.TestCase):
         )
         self.assertIn("SFS1,SFM1", text)
         self.assertIn("*SURFACE,NAME=SFS1,TYPE=ELEMENT\n2,S2", text)
-        self.assertIn("2500,%g" % core.CONTACT_PULL, text)
+        self.assertIn("2500,%g" % motion.PULL[motion.QUASI], text)
 
     def test_what_comes_near(self):
         box = motion.swept((0, 0, 0, 1, 1, 1), [(0, 5), (0, 0), (0, 0)], 0.1)

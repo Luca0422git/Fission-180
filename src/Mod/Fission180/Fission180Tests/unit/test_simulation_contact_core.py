@@ -167,6 +167,14 @@ class TestMesh(unittest.TestCase):
         self.assertEqual(slow.two_digits(12.96), 12.0)
 
 
+class TestBends(unittest.TestCase):
+    def test_a_rounded_edge_gets_a_third_of_its_radius(self):
+        self.assertAlmostEqual(slow.bend_size(0.3, 0.5), 0.1)
+        self.assertIsNone(slow.bend_size(1.5, 0.5))  # (the usual elements follow it well enough)
+        self.assertIsNone(slow.bend_size(3.0, 0.5))
+        self.assertIsNone(slow.bend_size(0.0, 0.5))
+
+
 class TestWhy(unittest.TestCase):
     def test_from_the_last_rounds(self):
         def table(*touching):

@@ -386,14 +386,6 @@ def snaps(doc, snap, key):
         if f.BoundBox.ZMin > low - 1e-6 and f.BoundBox.ZLength > 1e-3
     ]
     sim.add_item(study, "mesh", "local", nose, {"size": size})
-    if os.environ.get("QUASI_BEND_MM"):  # the size on the rounded edges of both
-        bends = [
-            (body, "Face%d" % k)
-            for body in (arm, catch)
-            for k, f in enumerate(body.Shape.Faces, 1)
-            if f.Surface.TypeId == "Part::GeomCylinder"
-        ]
-        sim.add_item(study, "mesh", "local", bends, {"size": float(os.environ["QUASI_BEND_MM"])})
     moves = {"x": snap.travel, "y": 0.0, "z": 0.0}
     push = sim.add_item(study, "constraint", "prescribed_translation", [flat(arm, 0, 0.0)], moves)
     steps.set_item_curve(push, [[0, 0], [1, 1], [2, 0]])
@@ -436,7 +428,6 @@ def predicted(snap, young):
 
 
 # (length, thick, wide, over, front, back, mu, at, deep, travel)
-HOOK = Snap(20.0, 2.0, 1.0, 0.667, 30.0, 45.0, 0.3, 22.3, 2.0, 6.0)
 # Another in everything. Its forces were written down and pushed before it was solved for the first time
 # (polypropylene, E 1470): ramp in 0.0252 N, under the catch 0.0776 N, ramp out 0.0515 N, under the catch
 # going back 0.0755 N.
@@ -445,7 +436,8 @@ HOOK_TWO = Snap(30.0, 1.6, 1.5, 0.9, 25.0, 50.0, 0.15, 33.1, 2.5, 7.4)
 
 @still_open
 def hook(doc):
-    snaps(doc, HOOK, "abs")
+    over = float(os.environ.get("QUASI_HOOK_OVER", "0.667"))
+    snaps(doc, Snap(20.0, 2.0, 1.0, over, 30.0, 45.0, 0.3, 22.3, 2.0, 6.0), "abs")
 
 
 @still_open

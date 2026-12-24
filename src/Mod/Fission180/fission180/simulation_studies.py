@@ -1636,6 +1636,10 @@ def checks(study, case, touching, summary):
         from . import simulation_motion
 
         out += simulation_motion.checks(study, case, touching)
+    if kind == motion.QUASI:
+        from . import simulation_bends
+
+        out += simulation_bends.checks(study)
     if kind == motion.EVENT:
         from . import simulation_event
 

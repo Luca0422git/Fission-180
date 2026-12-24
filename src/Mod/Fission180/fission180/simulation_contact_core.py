@@ -17,6 +17,30 @@ from . import simulation_studies_core as studies
 # yet. Those turn it on for themselves (sim_quasi_check.py, QUASI_SLOW=1).
 SECOND_TRY = False
 
+# -- rounded edges -------------------------------------------------------------------------------------
+# A hook of 0.5 mm elements had two flat pieces round its catch's edge of radius 0.3: at the first touch the
+# solver found no balance in 3 of 6 tries. With a third of the radius the same way took 15 steps, none cut.
+BEND_PARTS = 3.0  # elements of a rounded edge that another part runs over: its radius / this
+MOST_BENDS = 6000.0  # their area / the size squared, all together: more takes hours
+MOST_TURN = math.radians(181.0)  # round a cylinder: more is a pin or a hole
+NEAR = 0.1  # of the other part's size: so far past its way are edges still looked at
+BENDS = (
+    "The rounded edges that the parts run over have elements of %s mm, a third of their radius, so that the contact "
+    "goes smoothly over them. A Local Mesh Control on such a face sets another size."
+)
+MANY_BENDS = (
+    "%s has rounded edges that another part can run over. Their elements should be about %s mm, and that is too "
+    "many for one study. If the solve stops where the parts first touch, put a Local Mesh Control of that size on "
+    "the edges that really meet."
+)
+
+
+def bend_size(radius, usual):
+    """The element size (mm) of a rounded edge, None when the usual one is small enough."""
+    size = float(radius) / BEND_PARTS
+    return size if 0 < size < 0.999 * usual else None
+
+
 # -- how slowly ------------------------------------------------------------------------------------
 PERIODS = 20  # of the slowest swing, for a step of the study (10: a hook's force rang by 25 %)
 PER_STEP = 150  # solver steps for a step of the study, at the longest
