@@ -9,8 +9,8 @@ in New Study stays grey until the last checks and a second pair of eyes are thro
 | What | Proof |
 |---|---|
 | New Study > Electronics Cooling, COOLING > Cooling (Heat Source, Fan, Vent, Circuit Board, Temperature Limit, Surface), Airflow Settings, Solve, the results | `sim_cooling`: real clicks in the real program from the ribbon to the results, 50 checks; its pictures looked at |
-| The air is found from the drawn parts: nobody draws air | open, closed and turned designs in `cooling_setup_check` (26 cases) |
-| The numbers | 16 cases, all pass: two warm plates 10 % above the published formula; the air behind a fan 26.6 °C, 26.7 by hand; the outside of a shut steel box 13.7 °C over the room, 13.9 by hand. All of them: `parity/electronics-cooling.md`. The solver against published measurements: `dev/bench/air-5.md` |
+| The air is found from the drawn parts: nobody draws air | open, closed and turned designs in `cooling_setup_check` (28 cases) |
+| The numbers | 17 cases, all pass: two warm plates 10 % above the published formula; the air behind a fan 26.6 °C, 26.7 by hand; the outside of a shut steel box 13.7 °C over the room, 13.9 by hand. All of them: `parity/electronics-cooling.md`. The solver against published measurements: `dev/bench/air-5.md` |
 | The heat that goes in comes out | within 0.1 % in every case |
 | The window stays quick while it solves: the airflow is worked out by a second, invisible Fission 180 (`own_process.py`) | `sim_cooling`: the airflow takes 22 s in the window and 21 s alone, the window never waited longer than 0.04 s; Cancel, a crash and closing Fission leave nothing behind (`test_own_process`, on Linux) |
 | Numbers that do not add up are never judged | when more than 5 % of the heat is missing, no part is called fine or too hot, whatever the solver says of itself |
@@ -56,7 +56,7 @@ in New Study stays grey until the last checks and a second pair of eyes are thro
 - **Black paint in a closed cabinet** helps in reality by 22 °C, in the study by 16.
 - **Fins in a fan's air need 4 cells between them**, or they read up to 30 % too hot.
 - **Parts drawn less than 0.1 mm apart count as touching.** The results say so and do not judge them. Nor any part
-  joined to them by touching, because the heat goes on through it. Thin walls that stand slanted
+  joined to them by touching or by thin air that carries enough heat, because the heat goes on through it. Thin walls that stand slanted
   are worked out in steps: how much heat they spread is a rough guess. The results say so too.
 - **Fast, whirling air** takes up heat within about 20 % of what is calculated. Such a part is only green with that much to spare.
 - **Fine holes in a grille that is not drawn**: give the Vent its Hole Size, or parts may get warmer than shown. The study asks for it,
@@ -68,7 +68,7 @@ in New Study stays grey until the last checks and a second pair of eyes are thro
 
 1. Narrow gaps with few cells across: too much air goes through. The study says by how much; Normal or Fine helps.
 2. A gap under 0.05 mm between curved or slanted faces counts as touching, and it may not be noticed (3 of 10 missed at 0.03 mm). From
-   0.05 to 0.1 mm all 40 tried were noticed, and flat faces from 0.001 mm on.
+   0.05 to 0.1 mm every shape tried was noticed (that is no promise for every shape), and flat faces from 0.001 mm on.
 3. Fast, whirling air between plates: 5 to 9 % too much heat taken up.
 4. A grille without its Hole Size: fine holes hold air back more than the study knows. It asks for the size.
 
