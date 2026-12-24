@@ -33,6 +33,8 @@ the right size. Give each body its material first (MODIFY > Physical Material): 
   slider moves the cut.
 - **How sure**: Fission 180 calculates on two grids and tells you how much the finer one changed. "Did not settle" in red means:
   do not use these numbers.
+- **Not judged: use a finer grid**: the coarse grid leaves too much doubt, more than a quarter of the part's rise over the room, or
+  more than its way to the limit. Do not read the part as fine or as too hot. Choose Normal or Fine in Airflow Settings and solve again.
 
 The other RESULTS tools work as in every study: probes, slice, min / max, report.
 
