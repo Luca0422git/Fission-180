@@ -782,12 +782,43 @@ class Steps(meeting.Meeting, studies.Side):
                 out[basis][rows] = np.fmin(out[basis][rows], strength)
         return out
 
+    def _curves(self):
+        """[(rows of a body that yields, its stresses, its plastic strains)]. A node that a body which
+        does not yield shares is left out: its stress is the mean of both."""
+        import numpy as np
+
+        at, out, owned = {n: k for k, n in enumerate(self.node_ids)}, [], []
+        plain = np.zeros(len(self.node_ids), dtype=bool)
+        for index, body in enumerate(self.job._owners, 1):
+            nodes = self.job._solid_nodes.get(index)
+            if nodes is None:
+                nodes = self.node_ids if len(self.job._owners) == 1 else ()
+            rows = np.array([at[n] for n in nodes if n in at], dtype=np.int64)
+            curve = self.behaviours[body.Name].get("curve")
+            if curve:
+                owned.append((rows, curve))
+            else:
+                plain[rows] = True
+        for rows, curve in owned:
+            out.append((rows[~plain[rows]], [s for s, _p in curve], [p for _s, p in curve]))
+        return out
+
+    def _within(self, row):
+        """The stress of a moment, on the curve of the material where that yields."""
+        import numpy as np
+
+        limit = np.full(len(self.node_ids), np.nan)
+        for rows, stresses, strains in self._yielding:
+            # (where two bodies that yield share a node: the stronger one's)
+            limit[rows] = np.fmax(limit[rows], np.interp(row["plastic"][rows, 0], strains, stresses))
+        return nl.within_curve(row["stress"], limit)
+
     def columns_of(self, row, strengths):
         """({result property: values}, {result key: values}) of a moment."""
         import numpy as np
 
         sim = studies._sim()
-        s, e, d = row["stress"], row["strain"], row["displacement"]
+        s, e, d = self._within(row), row["strain"], row["displacement"]
         # (the file has XX YY ZZ XY YZ ZX; FreeCAD's objects XX YY ZZ XY XZ YZ)
         order = [0, 1, 2, 3, 5, 4]
         s, e = s[:, order], e[:, order]
@@ -861,6 +892,7 @@ class Steps(meeting.Meeting, studies.Side):
             self._points = np.array([job._plain.nodes[n] for n in self.node_ids], dtype=float)
             self._meet = [tuple(self._face_rows(s) for s in sides) for sides in self.sides_that_meet()]
         strengths = self._strengths()
+        self._yielding = self._curves()
         count = len(self.node_ids)
         start = {"seconds": 0.0, "forces": None, "contact": None, "displacement": np.zeros((count, 3))}
         start.update(stress=np.zeros((count, 6)), strain=np.zeros((count, 6)), plastic=np.zeros((count, 1)))

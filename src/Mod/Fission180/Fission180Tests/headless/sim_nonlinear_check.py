@@ -367,6 +367,20 @@ def ball_gives_way(doc):
         bad("the ball gave way: %s" % steps.nl.sentences(KIND, done))
 
 
+@case
+def stays_on_its_curve(doc):
+    """A clamped bar of steel that yields at 207 MPa and gets no stronger, bent far: no node shows more,
+    also at the clamped edge, where the numbers carried out of the elements overshoot."""
+    body = box(doc, 60.0, 10.0, 5.0)
+    study = study_of(doc, [body], 6.0, steps=2)
+    steps.set_choice(study, body, {"model": "plastic", "numbers": {"yield": 207.0, "tangent": 0.0}})
+    hold(study, [flat(body, 0, 0.0)])
+    hold(study, [flat(body, 0, 60.0)], "displacement", x=None, y=None, z=-2.0)
+    done = solve(study)
+    check("Bar past its yield point: its highest stress, MPa", 207.0, done["stats"]["von_mises"]["max"], 0.1)
+    check("Bar past its yield point: its safety factor", 1.0, done["stats"]["safety"]["min"], 0.1)
+
+
 # -- rubber ----------------------------------------------------------------------------------------
 @case
 def rubber(doc):
