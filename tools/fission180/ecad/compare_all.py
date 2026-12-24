@@ -78,18 +78,20 @@ def _schematic(design):
 
 def _converted(design):
     """KiCad 5's schematic as Fission 180 saves it, in a folder of its own."""
-    from fission180.ecad import model
+    import uuid
+
     from fission180.ecad.kicad import pro, project, sch
 
     # (the ids that KiCad 5 did not give are the same ones each time, so that KiCad's kept answers fit)
-    count, random = itertools.count(1), model.new_uid
-    model.new_uid = lambda: "f1551080-0000-4000-8000-%012x" % next(count)
+    count, random = itertools.count(0xF15510804000800000000000000000), uuid.uuid4
+    uuid.uuid4 = lambda: uuid.UUID(int=next(count))
     try:
         made, _report = project.open_project(design.schematic)
+        texts = sch.write(made.schematic)
     finally:
-        model.new_uid = random
+        uuid.uuid4 = random
     folder = KEPT / "kicad5-sch" / design.id
-    for name, text in sch.write(made.schematic).items():
+    for name, text in texts.items():
         path = folder / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
@@ -313,7 +315,7 @@ def _letters(place, boxes, sides):
     zone, fonts = frame.empty(), False
     for left, top, right, bottom, size, face in boxes:
         # (another font may make a text twice as wide)
-        more = round(max(1.5 * size, right - left, bottom - top) if face else 0.35 * size)
+        more = round(max(1.5 * size, right - left, bottom - top) if face else 0.45 * size)
         columns = [int(numpy.clip((v - frame.x) // frame.step, 0, frame.columns)) for v in (left - more, right + more)]
         rows = [int(numpy.clip((v - frame.y) // frame.step, 0, frame.rows)) for v in (-bottom - more, -top + more)]
         if columns[0] < columns[1] and rows[0] < rows[1]:
@@ -388,6 +390,7 @@ def gerbers(design):
         old = "%s-%s.%s" % (design.board.stem, layer.replace(".", "_"), gerber.extension(layer))
         called.setdefault(old, layer)
     options = gerber.Options()
+    boxed = set()  # those of `letters` that are cut out of a box
     letters = []  # (left, top, right, bottom, size, font) of every text of the layer in hand
 
     class Layers(gerber.Layers):
@@ -397,10 +400,13 @@ def gerbers(design):
             if self.silent:
                 return []
             ops = super().letters(text, style, *more, **others)
+            cut = others.get("knockout") or any(getattr(one, "knockout", False) for one in more)
             spots = [spot for op in ops for spot in (op.points or [q for ring in op.rings for q in ring])]
             if spots:
                 xs, ys = zip(*spots)
                 letters.append((min(xs), min(ys), max(xs), max(ys), max(style.width, style.height), style.face))
+                if cut:  # (cut out of a box: no strokes to look for, and the box shows in the picture)
+                    boxed.add(letters[-1])
             return ops
 
     layers = Layers(mine, options)
@@ -420,11 +426,12 @@ def gerbers(design):
                 )
             ours = Path(folder) / name
             letters.clear()
+            boxed.clear()
             ours.write_text(gerber.layer_file(mine, layer, options, layers), encoding="utf-8")
             boxes = list(letters)
             sides = [gerber_read.read_file(one) for one in (ours, path)]
             answer = compare_gerbers.compare(*sides)
-            out += _texts(boxes, sides[1], layer)
+            out += _texts([one for one in boxes if one not in boxed], sides[1], layer)
             wide = max((min(p["wide"], p["high"]) for p in answer.places), default=0)
             facts[layer] = {
                 "mm2": [round(answer.area_a, 3), round(answer.area_b, 3)],

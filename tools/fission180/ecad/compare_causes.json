@@ -39,5 +39,6 @@
  {"step": "board", "kind": "^DRC$", "designs": ["splitflap"], "whose": "wanted", "cause": "The same gap, measured 0.0001 mm smaller: the round corners of KiCad 5's pours are rounded another way (at most 0.001 mm)."},
  {"step": "board", "kind": "^DRC$", "designs": ["demo-cm5"], "whose": "kicad", "cause": "Two pads with the number 4 lie over each other (one with a hole, one flat); a printed line runs over both and KiCad names the one it meets first."},
  {"step": "erc", "kind": "^label_dangling: only ours", "designs": ["solo"], "whose": "kicad", "cause": "24 labels of that sheet are on nothing and lead to the sheet above. KiCad tells of 21 of them and leaves out CHARGE2, CHARGE3 and R, which stand there in the same way. Why it does so is not known; we tell of all of them."},
- {"step": "schematic", "kind": "another net than on the board", "designs": ["solo"], "whose": "check", "cause": "The board is older than the schematic: its N1 is wired like the part AS3956, the schematic has the AS3953 with other pin numbers. (Both are read as they are.)"}
+ {"step": "schematic", "kind": "another net than on the board", "designs": ["solo"], "whose": "check", "cause": "The board is older than the schematic: its N1 is wired like the part AS3956, the schematic has the AS3953 with other pin numbers. (Both are read as they are.)"},
+ {"step": "gerbers", "kind": "other layers: only KiCad", "designs": ["orangecrab"], "match": "0.0001 mm2", "whose": "kicad", "cause": "Texts whose height is 0 in the file: KiCad draws them 0.001 mm high, we draw nothing."}
 ]
