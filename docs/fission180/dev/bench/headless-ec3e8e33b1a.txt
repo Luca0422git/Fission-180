@@ -1,0 +1,51 @@
+=== study
+FAIL the lightest: tried again, stronger, until the check agrees (5, 'Strong enough: safety factor 4.76, wanted 3.')
+-- study: 253.0 s
+SHAPE STUDY: 34 checks, 1 failed
+=== cubes
+-- cubes: 0.9 s
+SHAPE STUDY: 18 checks, 0 failed
+=== frames
+-- frames: 0.2 s
+SHAPE STUDY: 4 checks, 0 failed
+=== rims
+-- rims: 0.9 s
+SHAPE STUDY: 31 checks, 0 failed
+=== body
+-- body: 7.5 s
+SHAPE STUDY: 32 checks, 0 failed
+=== tools
+-- tools: 9.9 s
+SHAPE STUDY: 20 checks, 0 failed
+=== odd
+-- odd: 12.1 s
+SHAPE STUDY: 5 checks, 0 failed
+=== review
+-- review: 149.1 s
+SHAPE STUDY: 47 checks, 0 failed
+=== stepped
+-- stepped: 249.9 s
+SHAPE STUDY: 8 checks, 0 failed
+=== hold
+-- hold: 226.3 s
+SHAPE STUDY: 12 checks, 0 failed
+=== gravity
+-- gravity: 306.1 s
+SHAPE STUDY: 14 checks, 0 failed
+=== thin
+-- thin: 272.6 s
+SHAPE STUDY: 8 checks, 0 failed
+=== whole
+-- whole: 86.2 s
+SHAPE STUDY: 13 checks, 0 failed
+=== ways
+-- ways: 308.7 s
+SHAPE STUDY: 12 checks, 0 failed
+=== sharp
+-- sharp: 612.3 s
+SHAPE STUDY: 4 checks, 0 failed
+=== limit
+-- limit: 947.2 s
+SHAPE STUDY: 7 checks, 0 failed
+=== bracket
+FAIL an estimate that is far kinder than the check is said (2.479955262184651, '')
