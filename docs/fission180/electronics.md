@@ -168,7 +168,7 @@ differences between two parts of the same kind are not in it either. The limits 
 What is not among Fission 180's own parts, you can bring in. Whatever you place is copied into your design, with its footprint and
 its 3D model: the design opens on any computer, also without the library.
 
-**From KiCad, when it is installed.** There is nothing to do. `Place Component` (`P`) finds KiCad's own parts, more than 20,000 of
+**From KiCad, when it is installed.** There is nothing to do. `Place Component` (`A`) finds KiCad's own parts, more than 20,000 of
 them, as soon as you type. The first time it needs a few seconds to read them. Nothing is copied from KiCad except the parts you place.
 
 **From a website.** Many part makers and part websites offer a download for KiCad or EAGLE, mostly a zip.
