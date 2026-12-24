@@ -1,0 +1,591 @@
+== body
+ok   the body is the shape found 13468.7, by hand 13468.7 (0 %)
+ok   one undo step ['Create Optimized Body']
+ok   its own step in the timeline Bar, optimized (2)
+ok   the original is as it was 
+ok   a second study, of the new body Check of Bar, optimized
+ok   green in the study, green in its check ('Strong enough: safety factor 2.19, wanted 1.5.', ('meets', 'Meets the safety factor target: the lowest safety factor is 2.347 (target 1.5 to 6).', ['Make the mesh finer near the lowest safety factor to confirm the number.']))
+ok   other studies keep the usual target 
+ok   it looks like the original {'color': [0.62, 0.63, 0.65], 'group': 'Metal', 'key': 'steel_satin', 'label': 'Steel, satin', 'shininess': 0.45, 'transparency': 0.0}
+ok   it says what the check said: safety (2.346547075274746, 2.1871605502898315)
+ok   it says what the check said: movement 0.323039, by hand 0.326026 (0.916 %)
+ok   making the body does not make the study out of date 
+ok   later steps go on it 13268.67258771282
+ok   Undo takes all of it back set()
+ok   Redo brings it again ['Cut']
+[Fission 180] shape check: Load Case 1: safety factor 6.681, 30.98 MPa at 0, 20, 10, at the edge of what Fixed 1 holds (there 38.45 MPa, grown 1.2 times); elements 0.912 mm there, evenness 0.37
+[Fission 180] shape check: Load Case 1: safety factor 2.187, 94.64 MPa at 78, 10, 2.25, away from held edges; elements 2.46 mm there, evenness 0.25
+ok   a mesh body, closed Bar, optimized (3)
+ok   saved, opened and worked out again: the same body 13468.7, by hand 13468.7 (0 %)
+ok   still a step of its own, valid Bar, optimized (2)
+ok   its check is still there 
+ok   its STEP is the body 13468.7, by hand 13468.7 (0 %)
+ok   the body as STL (Binary): closed 240
+ok   the body as STL (Binary): as big 13469.3, by hand 13468.7 (0.00456 %)
+ok   the body as STL (ASCII): closed 240
+ok   the body as STL (ASCII): as big 13469.3, by hand 13468.7 (0.00451 %)
+ok   the body as 3MF: closed 240
+ok   the body as 3MF: as big 13469.3, by hand 13468.7 (0.00456 %)
+ok   the mesh body as STL (Binary): as big 13468.8, by hand 13468.7 (0.000727 %)
+ok   the mesh body as STL (ASCII): closed 544
+ok   the mesh body as STL (ASCII): as big 13468.8, by hand 13468.7 (0.000749 %)
+ok   the mesh body as 3MF: closed 544
+ok   the mesh body as 3MF: as big 13468.8, by hand 13468.7 (0.000749 %)
+-- body: 8.0 s
+SHAPE STUDY: 32 checks, 0 failed
+== bracket
+[Fission 180] shape check: Load Case 1: safety factor 9.974, 20.75 MPa at 20, 30, 31.5, at the edge of what Fixed 1 holds (there 33.19 MPa, grown 1.2 times); elements 0.333 mm there, evenness 0.38
+[Fission 180] shape check: Sideways: safety factor 15, 6.697 MPa at 0, 32.74, 32.82, at the edge of what Fixed 1 holds (there 10.02 MPa, grown 1.15 times); elements 0.28 mm there, evenness 0.36
+[Fission 180] shape check: Load Case 1: safety factor 2.433, 85.09 MPa at 19.4, 16.45, 27.46, in a crease, an inside corner of 108 degrees between two faces of its skin (at one point there 48.85 MPa); elements 1.47 mm there, evenness 1
+[Fission 180] shape check: Sideways: safety factor 13.47, 15.37 MPa at 20, 30.69, 31.57, at the edge of what Fixed 1 holds (there 21.41 MPa, grown 1.19 times); elements 0.322 mm there, evenness 0.24
+ok   solved, and checked by CalculiX Close to the limit: the safety factor is somewhere between 1.98 and 3.97, wanted 2. The stress there has no settled value: two faces of the new skin meet there in an inside corner of 108 degrees.
+ok   the weight asked for 0.351571, by hand 0.35 (0.449 %)
+ok   both load cases are checked [{'at': [19.5227, 16.4577, 27.5178], 'edge': 0.13696400987120813, 'even': 1.0, 'id': '1', 'label': 'Load Case 1', 'long': False, 'movement': 0.03031927136948871, 'open': 'two faces of the new skin meet there in an inside corner of 108 degrees', 'peak': 121.37317988935118, 'places': [[[19.5227, 16.4577, 27.5178], 0.13696400987120813]], 'rough': False, 'safety': 1.984457003868669, 'stress': 104.31065001481846, 'surely': 3.968914007737338, 'where': 'in a crease, an inside corner of 108 degrees between two faces of its skin (at one point there 121.4 MPa)'}, {'at': [20.1618, 18.1705, 26.3991], 'edge': 0.14044493582895642, 'even': 1.0, 'id': '2', 'label': 'Sideways', 'long': False, 'movement': 0.009217065913508722, 'open': 'the faces of the new skin are wide there against the thickness of the part', 'peak': 27.522833862789273, 'places': [[[20.1618, 18.1705, 26.3991], 0.14044493582895642]], 'rough': True, 'safety': 7.253796285809278, 'stress': 28.536781547747285, 'surely': 12.302415005372321, 'where': 'in a crease, an inside corner of 158 degrees between two faces of its skin (at one point there 27.52 MPa)'}]
+ok   as stiff as its weight allows, about 0.9401020625827642
+ok   movement: the check and the estimate 0.0303193, by hand 0.0314159 (3.49 %)
+ok   an estimate that is far kinder than the check is said (2.143059034219741, 'The body as a whole is as stiff as worked out, but one small place (at 19.5, 16.5, 27.5 mm) works much harder than estimated (safety factor 1.98, estimated 4.25).')
+ok   the bolt holes are whole 1759.29, by hand 1759.29 (0 %)
+ok   the loaded hole is whole 753.982, by hand 753.982 (0 %)
+ok   one closed body 2240
+[Fission 180] shape check: Load Case 1: safety factor 2.026, 102.2 MPa at 19.4, 16.45, 27.46, in a crease, an inside corner of 108 degrees between two faces of its skin (at one point there 72.05 MPa); elements 0.338 mm there, evenness 1
+[Fission 180] shape check: Sideways: safety factor 7.313, 28.31 MPa at 20.16, 18.17, 26.4, in a crease, an inside corner of 158 degrees between two faces of its skin (at one point there 19.33 MPa); elements 0.386 mm there, evenness 1
+[Fission 180] shape check: elements at 19.4, 16.45, 27.46: 0.338 mm, before 2.07: finer
+[Fission 180] shape check: elements at 20.16, 18.17, 26.4: 0.386 mm, before 1.97: finer
+[Fission 180] shape check: Load Case 1: safety factor 1.984, 104.3 MPa at 19.52, 16.46, 27.52, in a crease, an inside corner of 108 degrees between two faces of its skin (at one point there 121.4 MPa); elements 0.137 mm there, evenness 1
+[Fission 180] shape check: Sideways: safety factor 7.254, 28.54 MPa at 20.16, 18.17, 26.4, in a crease, an inside corner of 158 degrees between two faces of its skin (at one point there 27.52 MPa); elements 0.14 mm there, evenness 1
+[Fission 180] shape check: elements at 19.52, 16.46, 27.52: 0.137 mm, before 0.43: finer
+[Fission 180] shape check: elements at 20.16, 18.17, 26.4: 0.14 mm, before 0.397: finer
+ok   safety: a much finer mesh (145684 nodes, was 139411) stays inside the band that is checked twice (1.984457003868669, 2.384878663461192, 0.8320997769289495)
+ok   green only when the finer mesh says so too ('Close to the limit: the safety factor is somewhere between 1.98 and 3.97, wanted 2. The stress there has no settled value: two faces of the new skin meet there in an inside corner of 108 degrees.', 2.384878663461192)
+-- bracket: 964.4 s
+SHAPE STUDY: 12 checks, 0 failed
+== check
+ok   bar: how far its end moves 0.099712, by hand 0.1 (0.288 %)
+ok   bar: its weight 0.158, by hand 0.158 (1.76e-14 %)
+ok   nothing is left behind dict_keys(['ShapeStudy'])
+ok   the check is the study made by hand (but for the mesher's second pass) 30.9812, by hand 30.9903 (0.0294 %)
+ok   ... and its safety factor 6.68147, by hand 6.67951 (0.0294 %)
+ok   a safety factor above the study's 15 is known ({'safety': 7347.455546647511, 'stress': 0.02817301835796063, 'at': [2.3308, 1.1504, 0.0], 'even': 0.185652, 'edge': 1.7097851165803042}, {'safety': 7.3474555466475095, 'stress': 28.173018357960636, 'at': [2.3308, 1.1504, 0.0], 'even': 0.185652, 'edge': 1.7097851165803042})
+ok   ... and shown as 15 
+ok   a part with a hole moves a bit more 1.027766138079777
+ok   a part without its held face is refused Fixed 1: the face it was on is not in the new part, so it cannot be checked there.
+ok   cancelled: nothing left Cancelled.
+[Fission 180] shape check: Load Case 1: safety factor 6.681, 30.98 MPa at 0, 20, 10, at the edge of what Fixed 1 holds (there 38.45 MPa, grown 1.2 times); elements 0.912 mm there, evenness 0.37
+[Fission 180] shape check: Load Case 1: safety factor 6.026, 34.35 MPa at 0, 20, 10, at the edge of what Fixed 1 holds (there 38.52 MPa, grown 1.22 times); elements 0.905 mm there, evenness 0.35
+ok   ... with the same answer 0.0997144, by hand 0.099712 (0.00233 %)
+ok   refused four times: done without evening out the elements, and said ([0.0, 8.70990815106566, 6.831300510639733, 13.662601021279466], ['Right at the edge of what Fixed 1 holds (at 0, 0, 10 mm) the calculated safety factor is 5.3, but that number depends on the mesh: a real bolt or wall gives a little, the calculated one does not. So this edge is counted with up to a tenth on top of the highest stress beside it: 6.68. Check the bolt and what it presses on separately.', 'The check could only be meshed without evening out its elements: its numbers are a little less exact.'])
+[Fission 180] shape check: no mesh with elements of 10.2 mm: Gmsh could not mesh some faces of Body.
+[Fission 180] shape check: Load Case 1: safety factor 6.694, 30.92 MPa at 0, 0, 0, at the edge of what Fixed 1 holds (there 38.72 MPa, grown 1.24 times); elements 0.883 mm there, evenness 0.33
+[Fission 180] shape check: no mesh with elements of 10.2 mm: Gmsh could not mesh some faces of Body.
+[Fission 180] shape check: no mesh with elements of 8.71 mm: Gmsh could not mesh some faces of Body.
+[Fission 180] shape check: no mesh with elements of 6.83 mm: Gmsh could not mesh some faces of Body.
+[Fission 180] shape check: no mesh with elements of 13.7 mm: Gmsh could not mesh some faces of Body.
+[Fission 180] shape check: Load Case 1: safety factor 6.68, 30.99 MPa at 0, 0, 10, at the edge of what Fixed 1 holds (there 39.07 MPa, grown 1.21 times); elements 0.959 mm there, evenness 0.31
+[Fission 180] shape check: no mesh with elements of 10.2 mm: Gmsh could not mesh some faces of Body.
+ok   a peak on a flat element, then on a good one: meshed again with smaller elements, both sizes solved twice, with the second pass [(0.0, True), (0.0, True), (8.71, True), (8.71, True)]
+ok   ... the new number counts, nothing is said (30.921599385035965, 30.981210215080402, ['Right at the edge of what Fixed 1 holds (at 0, 0, 0 mm) the calculated safety factor is 5.35, but that number depends on the mesh: a real bolt or wall gives a little, the calculated one does not. So this edge is counted with up to a tenth on top of the highest stress beside it: 6.69. Check the bolt and what it presses on separately.'])
+[Fission 180] shape check: no mesh with elements of 8.71 mm: Gmsh could not mesh some faces of Body.
+[Fission 180] shape check: no mesh with elements of 6.83 mm: Gmsh could not mesh some faces of Body.
+[Fission 180] shape check: no mesh with elements of 13.7 mm: Gmsh could not mesh some faces of Body.
+[Fission 180] shape check: no mesh with elements of 10.2 mm: Gmsh could not mesh some faces of Body.
+[Fission 180] shape check: Load Case 1: safety factor 6.681, 30.98 MPa at 0, 20, 10, at the edge of what Fixed 1 holds (there 38.45 MPa, grown 1.2 times); elements 0.912 mm there, evenness 1e-5
+[Fission 180] shape check: the highest stress is on a flat element (1e-05): meshed again
+[Fission 180] shape check: Load Case 1: safety factor 6.694, 30.92 MPa at 0, 0, 0, at the edge of what Fixed 1 holds (there 38.72 MPa, grown 1.24 times); elements 0.883 mm there, evenness 0.33
+ok   ... the higher stress counts, and it is said (30.981210215080402, 30.981210215080402, ['The highest stress (at 0, 20, 10 mm) sits on an element of the mesh that has next to no height, in two meshes: the number is rough. The higher stress of the two counts.', 'Right at the edge of what Fixed 1 holds (at 0, 20, 10 mm) the calculated safety factor is 5.38, but that number depends on the mesh: a real bolt or wall gives a little, the calculated one does not. So this edge is counted with up to a tenth on top of the highest stress beside it: 6.68. Check the bolt and what it presses on separately.'])
+ok   a finer check has elements half as long at the deciding place (51981, 6408)
+ok   ... and the same answer 30.912, by hand 30.9812 (0.223 %)
+[Fission 180] shape check: Load Case 1: safety factor 6.681, 30.98 MPa at 0, 20, 10, at the edge of what Fixed 1 holds (there 38.45 MPa, grown 1.2 times); elements 0.912 mm there, evenness 1e-5
+[Fission 180] shape check: the highest stress is on a flat element (1e-05): meshed again
+[Fission 180] shape check: Load Case 1: safety factor 6.694, 30.92 MPa at 0, 0, 0, at the edge of what Fixed 1 holds (there 38.72 MPa, grown 1.24 times); elements 0.883 mm there, evenness 1e-5
+[Fission 180] shape check: Load Case 1: safety factor 6.696, 30.91 MPa at 0, 10.73, 10, at the edge of what Fixed 1 holds (there 42.66 MPa, grown 1.2 times); elements 0.399 mm there, evenness 0.35
+[Fission 180] shape check: elements at 3.986, 1.834, 10: 0.677 mm, before 1.69: finer
+[Fission 180] shape check: Load Case 1: safety factor 6.702, 30.89 MPa at 0, 0, 10, at the edge of what Fixed 1 holds (there 38.33 MPa, grown 1.2 times); elements 0.869 mm there, evenness 0.36
+[Fission 180] shape check: elements at 4.011, 1.432, 10: 1.77 mm, before 1.69: not finer
+[Fission 180] shape check: Load Case 1: safety factor 6.702, 30.89 MPa at 0, 0, 10, at the edge of what Fixed 1 holds (there 38.33 MPa, grown 1.2 times); elements 0.869 mm there, evenness 0.36
+[Fission 180] shape check: elok   a mesh that a smaller element size does not change is no second check The mesh did not get finer where the stress is highest.
+ok   an ordinary study is meshed as ever 
+ok   nothing is left behind by the tries dict_keys(['ShapeStudy'])
+ok   the L's inside edge is one, its ends too 
+ok   a flat face is not [40, 20, 20]
+ok   an outside edge is not [80, 20, 20]
+ok   a bolt hole's rim is not [20, 10, 31.5]
+ok   a fillet is not [28, 20, 20]
+ok   nowhere is not None
+-- check: 116.5 s
+SHAPE STUDY: 29 checks, 0 failed
+== corner
+ok   a sharp inside corner of the part itself is found ({'safety': 2.4597096319817413, 'at': [15.0, 3.8951, 16.0649], 'edge': 2.8571500000000003}, ['The highest stress is at a sharp inside corner of the part itself (at 15, 3.9, 16.1 mm): the stress there has no final value, every finer mesh finds a higher one. A fillet there makes the part stronger and gives a number to rely on.'], [{'id': '1', 'label': 'Load Case 1', 'safety': 2.4597096319817413, 'surely': 2.4597096319817413, 'movement': 0.12899376021918857, 'stress': 84.1562749149476, 'at': [15.0, 3.8951, 16.0649], 'even': 0.448229, 'edge': 3.0576136546304844, 'places': [[[15.0, 3.8951, 16.0649], 3.0576136546304844]], 'where': 'away from held edges', 'open': '', 'rough': False, 'long': False, 'peak': None}])
+ok   ... with a fillet there is nothing to say (None, [], [{'id': '1', 'label': 'Load Case 1', 'safety': 2.8884249965129105, 'surely': 2.8884249965129105, 'movement': 0.12146597014693941, 'stress': 71.66535404239455, 'at': [15.0765, 6.3813, 20.0449], 'even': 0.331294, 'edge': 2.777706251392356, 'places': [[[15.0765, 6.3813, 20.0449], 2.777706251392356]], 'where': 'away from held edges', 'open': '', 'rough': False, 'long': False, 'peak': None}])
+ok   ... under 1.5 times what is asked for it is amber Close to the limit: safety factor 2.46, wanted 1.76, at a sharp inside corner of the part itself (at 15, 3.9, 16.1 mm): the stress there has no final value, every finer mesh finds a higher one. A fillet there makes the part stronger and gives a number to rely on.
+ok   ... from 1.5 times on green, with the sentence 
+ok   ... the round one is green in both 
+-- corner: 13.5 s
+SHAPE STUDY: 5 checks, 0 failed
+== creases
+ok   every node counts: the number is a node's, and climbs (114.54208973944355, 150.28907479781003, 193.79361253770003)
+ok   elements longer than 0.3 of a facet at the highest stress: rough; then finer ones: not rough (True, True, False, [{'id': '1', 'label': 'Load Case 1', 'safety': 1.8071959440488343, 'surely': 1.8071959440488343, 'movement': 0.019548741853698606, 'stress': 114.54208973944355, 'at': [30.0, 3.0, 10.0], 'even': 0.106214, 'edge': 4.0896519134843095, 'places': [[[30.0, 3.0, 10.0], 4.0896519134843095]], 'where': 'away from held edges', 'open': '', 'rough': True, 'long': False, 'peak': None}], [{'id': '1', 'label': 'Load Case 1', 'safety': 1.0681466601987764, 'surely': 1.0681466601987764, 'movement': 0.019714902492214588, 'stress': 193.79361253770003, 'at': [30.0, 3.677, 10.0], 'even': 0.226893, 'edge': 0.22919489845406243, 'places': [[[30.0, 3.677, 10.0], 0.22919489845406243]], 'where': 'away from held edges', 'open': '', 'rough': False, 'long': False, 'peak': None}])
+ok   rough: a pass by 1.4 times is looked at again 
+ok   the round notch: about one and a half times the 83 MPa of its neck, which is pulled and bent 120.66695409035046
+[Fission 180] shape check: Load Case 1: safety factor 1.807, 114.5 MPa at 30, 3, 10, away from held edges; elements 4.09 mm there, evenness 0.11
+[Fission 180] shape check: Load Case 1: safety factor 1.377, 150.3 MPa at 30, 3, 10, away from held edges; elements 0.784 mm there, evenness 0.33
+[Fission 180] shape check: elements at 30, 3, 10: 0.784 mm, before 3.54: finer
+[Fission 180] shape check: Load Case 1: safety factor 1.068, 193.8 MPa at 30, 3.677, 10, away from held edges; elements 0.229 mm there, evenness 0.23
+[Fission 180] shape check: elements at 30, 3.677, 10: 0.229 mm, before 0.898: finer
+[Fission 180] shape check: Load Case 1: safety factor 1.923, 107.6 MPa at 30, 3, 10, away from held edges; elements 3.72 mm there, evenness 0.28
+[Fission 180] shape check: Load Case 1: safety factor 1.715, 120.7 MPa at 30.64, 2.964, 10.04, away from held edges; elements 1.54 mm there, evenness 0.43
+[Fission 180] shape check: elements at 30.64, 2.964, 10.04: 1.54 mm, before 3.72: finer
+ok   the same with facets that turn 25 degrees: 3 % too low to 25 % too high, not the peak of one point (120.66695409035046, 112.81298505086065, 136.53005637290994, {'id': '1', 'label': 'Load Case 1', 'safety': 1.5161496706235345, 'surely': 1.5161496706235345, 'movement': 0.01969953163165216, 'stress': 136.53005637290994, 'at': [30.0, 4.2857, 10.0], 'even': 1.0, 'edge': 0.3932359430418322, 'places': [[[30.0, 4.2857, 10.0], 0.3932359430418322]], 'where': 'in a crease, an inside corner of 155 degrees between two faces of its skin (at one point there 162.8 MPa)', 'open': '', 'rough': False, 'long': False, 'peak': 162.83568491492193}, {'id': '1', 'label': 'Load Case 1', 'safety': 1.4578071167184414, 'surely': 1.4578071167184414, 'movement': 0.019694512823844133, 'stress': 141.9940934751107, 'at': [30.0, 3.0, 10.0], 'even': 1.0, 'edge': 0.2019899999999999, 'places': [[[30.0, 3.0, 10.0], 0.2019899999999999]], 'where': 'in a crease, an inside corner of 155 degrees between two faces of its skin (at one point there 215.5 MPa)', 'open': '', 'rough': False, 'long': False, 'peak': 215.5348877637924})
+ok   ... and the next mesh says the same (136.53005637290994, 141.9940934751107, False)
+[Fission 180] shape check: Load Case 1: safety factor 1.835, 112.8 MPa at 30, 3, 10, in a crease, an inside corner of 155 degrees between two faces of its skin (at one point there 114.5 MPa); elements 2.16 mm there, evenness 1
+[Fission 180] shape check: Load Case 1: safety factor 1.516, 136.5 MPa at 30, 4.286, 10, in a crease, an inside corner of 155 degrees between two faces of its skin (at one point there 162.8 MPa); elements 0.393 mm there, evenness 1
+[Fission 180] shape check: elements at 30, 4.286, 10: 0.393 mm, before 3.3: finer
+[Fission 180] shape check: Load Case 1: safety factor 1.458, 142 MPa at 30, 3, 10, in a crease, an inside corner of 155 degrees between two faces of its skin (at one point there 215.5 MPa); elements 0.202 mm there, evenness 1
+[Fission 180] shape check: elements at 30, 3, 10: 0.202 mm, before 0.659: finer
+[Fission 180] shape check: Load Case 1: safety factor 1.948, 106.3 MPa at 30, 3, 10, in a crease, an inside corner of 140 degrees between two faces of its skin (at one point there 110.6 MPa); elements 3.45 mm there, evenness 1
+[Fission 180] shape check: Load Case 1: safety factor 1.44, 143.8 MPa at 30, 5, 10, in a crease, an inside corner of 140 degrees between two faces of its skin (at one point there 186 MPa); elements 0.659 mm there, evenness 1
+[Fission 180] shape check: elements at 30, 5, 10: 0.659 mm, before 3.84: finer
+[Fission 180] shape check: Load Case 1: safety factor 1.448, 143 MPa at 30, 3.333,ok   the same with facets that turn 40 degrees: 3 % too low to 25 % too high, not the peak of one point (120.66695409035046, 106.25586782756027, 143.79683290286033, {'id': '1', 'label': 'Load Case 1', 'safety': 1.439531009280542, 'surely': 1.439531009280542, 'movement': 0.018791365681610266, 'stress': 143.79683290286033, 'at': [30.0, 5.0, 10.0], 'even': 1.0, 'edge': 0.6586154799274009, 'places': [[[30.0, 5.0, 10.0], 0.6586154799274009]], 'where': 'in a crease, an inside corner of 140 degrees between two faces of its skin (at one point there 186 MPa)', 'open': '', 'rough': False, 'long': False, 'peak': 186.00829482054166}, {'id': '1', 'label': 'Load Case 1', 'safety': 1.447922572446618, 'surely': 1.447922572446618, 'movement': 0.018797845253516642, 'stress': 142.96344565595317, 'at': [30.0, 3.3333, 10.0], 'even': 1.0, 'edge': 0.1975610143727758, 'places': [[[30.0, 3.3333, 10.0], 0.1975610143727758]], 'where': 'in a crease, an inside corner of 140 degrees between two faces of its skin (at one point there 257.4 MPa)', 'open': '', 'rough': False, 'long': False, 'peak': 257.4235850913243})
+ok   ... and the next mesh says the same (143.79683290286033, 142.96344565595317, False)
+ok   the same with facets that turn 40 degrees, a facet lowest: 3 % too low to 25 % too high, not the peak of one point (120.66695409035046, 103.1144621096263, 122.0723626148036, {'id': '1', 'label': 'Load Case 1', 'safety': 1.6957155212370512, 'surely': 1.6957155212370512, 'movement': 0.018824081281980907, 'stress': 122.0723626148036, 'at': [31.7101, 2.3333, 10.3015], 'even': 1.0, 'edge': 0.35294000000000025, 'places': [[[31.7101, 2.3333, 10.3015], 0.35294000000000025]], 'where': 'in a crease, an inside corner of 140 degrees between two faces of its skin (at one point there 194.9 MPa)', 'open': '', 'rough': False, 'long': False, 'peak': 194.9214567514721}, {'id': '1', 'label': 'Load Case 1', 'safety': 1.6921044373826708, 'surely': 1.6921044373826708, 'movement': 0.018839579185189328, 'stress': 122.33287463047222, 'at': [28.2899, 3.3333, 10.3015], 'even': 1.0, 'edge': 0.2673466523074473, 'places': [[[28.2899, 3.3333, 10.3015], 0.2673466523074473]], 'where': 'in a crease, an inside corner of 140 degrees between two faces of its skin (at one point there 230.3 MPa)', 'open': '', 'rough': False, 'long': False, 'peak': 230.29161604064922})
+ok   ... and the next mesh says the same (122.0723626148036, 122.33287463047222, False)
+[Fission 180] shape check: elements at 30, 3.333, 10: 0.198 mm, before 1.16: finer
+[Fission 180] shape check: Load Case 1: safety factor 2.007, 103.1 MPa at 29.14, 4.5, 10.3, away from held edges; elements 3.52 mm there, evenness 0.11
+[Fission 180] shape check: Load Case 1: safety factor 1.812, 114.2 MPa at 28.29, 3.333, 10.3, in a crease, an inside corner of 140 degrees between two faces of its skin (at one point there 137.2 MPa); elements 1.2 mm there, evenness 1
+[Fission 180] shape check: elements at 28.29, 3.333, 10.3: 1.2 mm, before 3.81: finer
+[Fission 180] shape check: Load Case 1: safety factor 1.696, 122.1 MPa at 31.71, 2.333, 10.3, in a crease, an inside corner of 140 degrees between two faces of its skin (at one point there 194.9 MPa); elements 0.353 mm there, evenness 1
+[Fission 180] shape check: elements at 31.71, 2.333, 10.3: 0.353 mm, before 1.48: finer
+[Fission 180] shape check: Load Case 1: safety factor 1.692, 122.3 MPa at 28.29, 3.333, 10.3, in a crease, an inside corner of 140 degrees between two faces of its skin (at one point there 230.3 MPa); elements 0.267 mm there, evenness 1
+[Fission 180] shape check: elements at 28.29, 3.333, 10.3: 0.267 mm, before 0.574: finer
+[Fission 180] shape check: Load Case 1: safety factor 1.643, 126 MPa at 30, 3.273, 10, in a crease, an inside corner of 60 degrees between two faces of its skin (at one point there 74.78 MPa); ok   a V of 60 degrees counts with more than its neck with the bending in it (83.33333333333334, {'id': '1', 'label': 'Load Case 1', 'safety': 1.0622896493590617, 'surely': 2.1245792987181233, 'movement': 0.01490731242285748, 'stress': 194.86210764163482, 'at': [30.0, 0.0, 10.0], 'even': 1.0, 'edge': 1.3793927858300539, 'places': [[[30.0, 0.0, 10.0], 1.3793927858300539]], 'where': 'in a crease, an inside corner of 60 degrees between two faces of its skin (at one point there 170.4 MPa)', 'open': 'two faces of the new skin meet there in an inside corner of 60 degrees', 'rough': False, 'long': False, 'peak': 170.4401384772321})
+ok   ... a part whose neck alone is too weak fails (1.0622896493590617, 2.1245792987181233, 2.4839999999999995)
+ok   ... and with a fifth more in its ground it never passes (1.0622896493590617, 2.1245792987181233)
+ok   ... its number is not settled, and says so two faces of the new skin meet there in an inside corner of 60 degrees
+ok   ... it is no pass and no failure either Close to the limit: the safety factor is somewhere between 1.06 and 2.12, wanted 1.17. The stress there has no settled value: two faces of the new skin meet there in an inside corner of 60 degrees.
+ok   a V of 130 degrees counts with more than its neck with the bending in it (83.33333333333334, {'id': '1', 'label': 'Load Case 1', 'safety': 1.1006775461751837, 'surely': 2.2013550923503673, 'movement': 0.0187688412226849, 'stress': 188.06597874129244, 'at': [30.0, 3.0, 10.0], 'even': 1.0, 'edge': 1.5312055539345455, 'places': [[[30.0, 3.0, 10.0], 1.5312055539345455]], 'where': 'in a crease, an inside corner of 130 degrees between two faces of its skin (at one point there 124.4 MPa)', 'open': 'the faces of the new skin are wide there against the thickness of the part', 'rough': False, 'long': False, 'peak': 124.4339788065599})
+ok   ... a part whose neck alone is too weak fails (1.1006775461751837, 2.2013550923503673, 2.484)
+ok   ... and with a fifth more in its ground it never passes (1.1006775461751837, 2.2013550923503673)
+ok   the original's own corners are real ones {'id': '1', 'label': 'Load Case 1', 'safety': 1.8071959440488343, 'surely': 1.8071959440488343, 'movement': 0.019548741853698606, 'stress': 114.54208973944355, 'at': [30.0, 3.0, 10.0], 'even': 0.106214, 'edge': 4.0896519134843095, 'places': [[[30.0, 3.0, 10.0], 4.0896519134843095]], 'where': 'away from held edges', 'open': '', 'rough': False, 'long': False, 'peak': None}
+[Fission 180] shape check: Load Case 1: safety factor 1.062, 194.9 MPa at 30, 0, 10, in a crease, an inside corner of 60 degrees between two faces of its skin (at one point there 170.4 MPa); elements 1.38 mm there, evenness 1
+[Fission 180] shape check: elements at 30, 0, 10: 1.38 mm, before 4.87: finer
+[Fission 180] shape check: Load Case 1: safety factor 1.33, 155.6 MPa at 30, 3, 10, in a crease, an inside corner of 130 degrees between two faces of its skin (at one point there 88.77 MPa); elements 6 mm there, evenness 1
+[Fission 180] shape check: Load Case 1: safety factor 1.101, 188.1 MPa at 30, 3, 10, in a crease, an inside corner of 130 degrees between two faces of its skin (at one point there 124.4 MPa); elements 1.53 mm there, evenness 1
+[Fission 180] shape check: elements at 30, 3, 10: 1.53 mm, before 4.69: finer
+[Fission 180] shape check: Load Case 1: safety factor 1.807, 114.5 MPa at 30, 3, 10, away from held edges; elements 4.09 mm there, evenness 0.11
+ok   ... the same number on a finer mesh, while its node climbs (117.75190196563715, 291.53567373300496, 289.5561203742499, 276.4012540811396, 398.25876979228906)
+[Fission 180] shape check: Load Case 1: safety factor 1.758, 117.8 MPa at 31, 3, 10.1, away from held edges; elements 4.21 mm there, evenness 0.12
+[Fission 180] shape check: Load Case 1: safety factor 0.8093, 255.8 MPa at 30, 1.6, 10, in a crease, an inside corner of 84.3 degrees between its skin and a face that stays (at one point there 177.8 MPa); elements 0.75 mm there, evenness 1
+[Fission 180] shape check: elements at 30, 1.6, 10: 0.75 mm, before 3.85: finer
+[Fission 180] shape check: Load Case 1: safety factor 0.71, 291.5 MPa at 30, 1.4, 10, in a crease, an inside corner of 84.3 degrees between its skin and a face that stays (at one point there 276.4 MPa); elements 0.225 mm there, evenness 1
+[Fission 180] shape check: elements at 30, 1.4, 10: 0.225 mm, before 0.903: finer
+[Fission 180] shape check: Load Case 1: safety factor 0.7149, 289.6 MPa at 30, 4.8, 10, in a crease, an inside corner of 84.3 degrees between its skin and a face that stays (at one point there 398.3 MPa); elements 0.187 mm there, evenness 1
+[Fission 180] shape check: elements at 30, 4.8, 10: 0.187 mm, before 0.282: finer
+ok   the same with flat faces, where creases of both kinds meet: 3 % too low to 25 % too high (133.004903173574, 139.83368564823397, 157.80357805770842, 160.77759330674806)
+ok   ... settled, while single points climb (157.80357805770842, {'id': '1', 'label': 'Load Case 1', 'safety': 1.2874928386635573, 'surely': 1.2874928386635573, 'movement': 0.011526770680934361, 'stress': 160.77759330674806, 'at': [30.0, -2.4602, 4.3529], 'even': 1.0, 'edge': 0.13756074621780703, 'places': [[[30.0, -2.4602, 4.3529], 0.13756074621780703]], 'where': 'in a crease, an inside corner of 155 degrees between two faces of its skin (at one point there 253 MPa)', 'open': '', 'rough': False, 'long': False, 'peak': 253.00940196450844})
+-- creases: 350.1 s
+SHAPE STUDY: 24 checks, 0 failed
+== cubes
+ok   Force 1: force and moment off by 8.9e-15 and 3.3e-15, 231 corners
+ok   Force 2: force and moment off by 4.3e-15 and 5.1e-06, 635 corners
+ok   Pressure 1: force and moment off by 6e-16 and 5.4e-06, 635 corners
+ok   Moment 1: force and moment off by 7.7e-12 and 2.4e-13, 231 corners
+ok   Remote Force 1: force and moment off by 1.4e-12 and 5.8e-13, 231 corners
+ok   Bearing Load 1: force and moment off by 1.4e-15 and 4.9e-05, 220 corners
+ok   Hydrostatic Pressure 1: force and moment off by 1.4e-17 and 6.4e-06, 231 corners
+ok   Force 3: force and moment off by 7.6e-16 and 7.8e-16, 21 corners
+ok   held corners lie on the held face 231 corners, off by 0 mm
+ok   Force 1 (askew): force and moment off by 9.9e-15 and 3.4e-15, 449 corners
+ok   Force 2 (askew): force and moment off by 3.3e-15 and 5.1e-06, 652 corners
+ok   Pressure 1 (askew): force and moment off by 4e-16 and 5.4e-06, 652 corners
+ok   Moment 1 (askew): force and moment off by 7.6e-12 and 2.4e-13, 449 corners
+ok   Remote Force 1 (askew): force and moment off by 1.4e-12 and 5.8e-13, 449 corners
+ok   Bearing Load 1 (askew): force and moment off by 4.5e-16 and 4.9e-05, 271 corners
+ok   Hydrostatic Pressure 1 (askew): force and moment off by 4.2e-17 and 6.4e-06, 449 corners
+ok   Force 3 (askew): force and moment off by 6.5e-15 and 7e-15, 40 corners
+ok   held corners lie on the held face (askew) 309 corners, off by 1.45 mm
+-- cubes: 1.2 s
+SHAPE STUDY: 18 checks, 0 failed
+== frames
+ok   a straight part keeps the design's axes 
+ok   the axes of a turned part are square 
+ok   turned straight, its box is the box BoundBox (-4.44089e-15, -4.16334e-16, -1.77636e-15, 30, 20, 10)
+ok   and back 
+-- frames: 0.2 s
+SHAPE STUDY: 4 checks, 0 failed
+== gravity
+ok   its own weight alone: what goes away is said before ['Only its own weight acts on the part, so whatever carries nothing but itself goes away, whole ends too. Keep what must stay with Preserve Region, or add the load it is there for.']
+-- its own weight alone
+ok   solved, and checked by CalculiX The shape is not all it was to be, the notes say why. Strong enough: safety factor 15, wanted 2.
+ok   its own weight alone: movement, the check and the estimate (0.002553466101561045, {'movement': 0.002572588550397416, 'safety': 525.184357450658})
+ok   its own weight alone: the part as it is, by the beam formula 0.0024128, by hand 0.00242086 (0.333 %)
+ok   its own weight alone: not much softer than a plain bar of that weight (0.002553466101561045, 0.0024208617736799997)
+-- a movement limit under its own weight
+[Fission 180] shape check: Load Case 1: safety factor 15, 0.4858 MPa at 0, 40, 0, at the edge of what Fixed 1 holds (there 0.7522 MPa, grown 1.18 times); elements 3.55 mm there, evenness 0.36
+[Fission 180] shape check: Load Case 1: safety factor 15, 0.5437 MPa at 112.7, 20.13, 48.05, in a crease, an inside corner of 167 degrees between two faces of its skin (at one point there 0.5597 MPa); elements 5.73 mm there, evenness 1
+[Fission 180] shape check: Load Case 1: safety factor 15, 0.3956 MPa at 0, 0, 80, at the edge of what Fixed 1 holds (there 0.4821 MPa, grown 1.17 times); elements 3.47 mm there, evenness 0.37
+ok   solved, and checked by CalculiX Strong enough: safety factor 15, wanted 1.
+ok   a movement limit under its own weight: movement, the check and the estimate (0.0018762359301230421, {'movement': 0.001866210514287935, 'safety': 588.431671527222})
+ok   a movement limit the whole bar breaks under its own weight: a lighter one keeps it ('good', 'Strong enough: safety factor 15, wanted 1.', 0.5994924781958405, 0.0021787755963119998)
+-- its weight and a load, askew
+ok   solved, and checked by CalculiX Strong enough: safety factor 15, wanted 2.
+ok   its weight and a load, askew: movement, the check and the estimate (0.06450047632824273, {'movement': 0.06751500373854677, 'safety': 21.738541871248238})
+ok   its weight and a load, askew: the part as it is, by the beam formula 0.0347083, by hand 0.0346459 (0.18 %)
+-- 2000 N and 1 N
+[Fission 180] shape check: Load Case 1: safety factor 15, 5.382 MPa at 0, 0, 0, at the edge of what Fixed 2 holds (there 8.111 MPa, grown 1.2 times); elements 3.47 mm there, evenness 0.36
+[Fission 180] shape check: Load Case 1: safety factor 15, 13.14 MPa at 78.93, 85.78, 77.43, in a crease, an inside corner of 159 degrees between two faces of its skin (at one point there 11.02 MPa); elements 3.22 mm there, evenness 1
+ok   solved, and checked by CalculiX Strong enough: safety factor 4.24, wanted 2.
+ok   2000 N and 1 N: movement, the check and the estimate (0.24984617124906394, {'movement': 0.2566943967043149, 'safety': 5.808958828441133})
+ok   2000 N and 1 N: both are checked [{'at': [97.8291, 21.6526, 59.8092], 'edge': 8.132259041777811, 'even': 0.364982, 'id': '1', 'label': 'Load Case 1', 'long': False, 'movement': 0.24984617124906394, 'open': '', 'peak': None, 'places': [[[97.8291, 21.6526, 59.8092], 8.132259041777811]], 'rough': True, 'safety': 4.240358331911125, 'stress': 48.81662911414973, 'surely': 4.240358331911125, 'where': 'away from held edges'}, {'at': [110.1685, 8.3663, 78.5946], 'edge': 1.8278138807055853, 'even': 1.0, 'id': '2', 'label': 'A finger', 'long': True, 'movement': 0.0012447388184930735, 'open': '', 'peak': 0.13624072784153507, 'places': [[[110.1685, 8.3663, 78.5946], 1.8278138807055853]], 'rough': True, 'safety': 15.0, 'stress': 0.13415208230112352, 'surely': 15.0, 'where': 'in a crease, an inside corner of 125 degrees between two faces of its skin (at one point there 0.1362 MPa)'}]
+-- gravity: 295.4 s
+SHAPE STUDY: 14 checks, 0 failed
+== hold
+ok   pulled in its plane: the rim is real, it counts, the plate is too weak (1.1623238781889618, 178.09149745983927, 177.40803683086813, 1.0042446926916266, [])
+ok   ... the stress another program run found, in proportion to the load 178.091, by hand 177.694 (0.224 %)
+ok   a hole of 2 mm radius, pulled in its plane: far too weak 0.871477, by hand 0.87 (0.17 %)
+[Fission 180] shape check: Load Case 1: safety factor 1.162, 178.1 MPa at 31.98, 26.52, 5.927, away from held edges; elements 0.822 mm there, evenness 0.17
+[Fission 180] shape check: Load Case 1: safety factor 0.8715, 237.5 MPa at 31.23, 31.58, 6.83, away from held edges; elements 1.21 mm there, evenness 0.24
+ok   pushed across: the rim grows, it counts with a tenth more than beside it, and it is said (129.76004843004407, 258.969681137662, 1.2220038863274718)
+ok   ... a tenth more than the finest mesh's stress away from it 129.76, by hand 131.78 (1.53 %)
+ok   a strip pulled over its second hole: at least Peterson's hole counts, at most the rim or a tenth more ({'safety': 2.7500900479625745, 'stress': 75.27026256953206, 'at': [34.3608, 21.1104, 0.0], 'mean': 71.22403189601098, 'even': 0.254815, 'edge': 0.39820488010449584, 'case': '1', 'face': 'Face7', 'label': 'Fixed 4', 'band': 1.125, 'coarser': 1.0, 'times': 1.1593631437034486, 'share': 0.0, 'counted': 70.14372356483838}, 70.14372356483838, 64.58333333333333)
+[Fission 180] shape check: Load Case 1: safety factor 1.595, 129.8 MPa at 33.98, 29.6, 0, at the edge of what Fixed 3 holds (there 259 MPa, grown 1.22 times); elements 0.351 mm there, evenness 0.22
+[Fission 180] shape check: Load Case 1: safety factor 2.951, 70.14 MPa at 34.36, 21.11, 0, at the edge of what Fixed 4 holds (there 75.27 MPa, grown 1.16 times); elements 0.398 mm there, evenness 0.25
+ok   Bar, 20 high, held by its end: a tenth more than the finest mesh beside the edge 31.2995, by hand 31.009 (0.937 %)
+ok   Bar, 20 high: the beam formula where the band ends 28.4541, by hand 29.4 (3.22 %)
+[Fission 180] shape check: Load Case 1: safety factor 6.614, 31.3 MPa at 0, 10, 0, at the edge of what Fixed 5 holds (there 46.82 MPa, grown 1.17 times); elements 0.888 mm there, evenness 0.36
+ok   Bar, 10 high, held by its end: a tenth more than the finest mesh beside the edge 61.9624, by hand 61.666 (0.481 %)
+ok   Bar, 10 high: the beam formula where the band ends 56.3295, by hand 58.8 (4.2 %)
+ok   a rib that is too weak right at the hold is still too weak (1.1412326866366211, 181.38281739025467, 172.8)
+[Fission 180] shape check: Load Case 1: safety factor 3.341, 61.96 MPa at 0, 20, 10, at the edge of what Fixed 6 holds (there 76.9 MPa, grown 1.2 times); elements 0.912 mm there, evenness 0.37
+[Fission 180] shape check: Load Case 1: safety factor 1.141, 181.4 MPa at 0, 0, 5, at the edge of what Fixed 7 holds (there 220.8 MPa, grown 1.19 times); elements 0.513 mm there, evenness 0.36
+ok   a section too weak in the middle of a hold is found: the band goes round the edges only (1.31093736379424, 157.9022810066843, 151.5151515151515, [5.5094, 1.5028, 16.5])
+-- hold: 267.5 s
+SHAPE STUDY: 12 checks, 0 failed
+== light
+[Fission 180] shape check: Load Case 1: safety factor 10.54, 19.63 MPa at 0, 0, 0, at the edge of what Fixed 1 holds (there 30.36 MPa, grown 1.18 times); elements 1.76 mm there, evenness 0.38
+[Fission 180] shape check: Load Case 1: safety factor 1.718, 120.5 MPa at 37.19, 10.24, 34.85, in a crease, an inside corner of 168 degrees between two faces of its skin (at one point there 124 MPa); elements 2.36 mm there, evenness 1
+[Fission 180] shape check: Load Case 1: safety factor 2.124, 97.46 MPa at 37.02, 9.62, 5.562, away from held edges; elements 2.72 mm there, evenness 0.42
+ok   solved, and checked by CalculiX Close to the limit: the safety factor is somewhere between 1.88 and 2.33, wanted 2. The stress there has no settled value: the faces of the new skin are wide there against the thickness of the part.
+FAIL strong enough by CalculiX ('Close to the limit: the safety factor is somewhere between 1.88 and 2.33, wanted 2. The stress there has no settled value: the faces of the new skin are wide there against the thickness of the part.', 3)
+ok   and not much more than asked for 1.8826316828476006
+ok   lighter than the 35 % of the_whole 0.24601642772313354
+-- light: 465.1 s
+SHAPE STUDY: 4 checks, 1 failed
+== limit
+[Fission 180] shape check: Load Case 1: safety factor 4.156, 49.81 MPa at 20, 30, 31.5, at the edge of what Fixed 1 holds (there 79.65 MPa, grown 1.2 times); elements 0.333 mm there, evenness 0.38
+[Fission 180] shape check: Sideways: safety factor 12.88, 16.07 MPa at 0, 32.74, 32.82, at the edge of what Fixed 1 holds (there 24.05 MPa, grown 1.15 times); elements 0.28 mm there, evenness 0.36
+[Fission 180] shape check: Load Case 1: safety factor 0.899, 230.3 MPa at 19.27, 23.67, 27.45, in a crease, an inside corner of 138 degrees between two faces of its skin (at one point there 134.9 MPa); elements 1.87 mm there, evenness 1
+[Fission 180] shape check: Sideways: safety factor 3.22, 64.29 MPa at 20.16, 17.94, 26.41, in a crease, an inside corner of 163 degrees between two faces of its skin (at one point there 38.07 MPa); elements 1.01 mm there, evenness 1
+ok   solved, and checked by CalculiX Too weak: it bends for good or breaks under these loads (safety factor 0.899).
+FAIL near its limit ({'at': [19.2713, 23.6746, 27.4549], 'cases': [{'at': [19.2713, 23.6746, 27.4549], 'edge': 1.8715756944350403, 'even': 1.0, 'id': '1', 'label': 'Load Case 1', 'long': True, 'movement': 0.07280544229795465, 'open': 'the faces of the new skin are wide there against the thickness of the part', 'peak': 134.92945064781074, 'places': [[[19.2713, 23.6746, 27.4549], 1.8715756944350403]], 'rough': True, 'safety': 0.8990023722488282, 'stress': 230.25523223280885, 'surely': 1.7348422477562386, 'where': 'in a crease, an inside corner of 138 degrees between two faces of its skin (at one point there 134.9 MPa)'}, {'at': [20.1586, 17.9437, 26.415], 'edge': 1.0107094933758167, 'even': 1.0, 'id': '2', 'label': 'Sideways', 'long': True, 'movement': 0.022201233559074596, 'open': 'the faces of the new skin are wide there against the thickness of the part', 'peak': 38.069896542610934, 'places': [[[20.1586, 17.9437, 26.415], 1.0107094933758167]], 'rough': True, 'safety': 3.2196866477941217, 'stress': 64.29197081704217, 'surely': 5.82487414527241, 'where': 'in a crease, an inside corner of 163 degrees between two faces of its skin (at one point there 38.07 MPa)'}], 'element': 0.0, 'even': 1.0, 'mass': 0.2974552934189262, 'movement': 0.07280544229795465, 'nodes': 107692, 'notes': ['The highest stress (at 19.3, 23.7, 27.5 mm) has no settled value: the faces of the new skin are wide there against the thickness of the part. So it counts with a careful number, 230 MPa. A fillet there helps.', 'Fission 180 made 1 curved mesh element straight-sided: at tight curves it would have turned inside out.'], 'open': 'the faces of the new skin are wide there against the thickness of the part', 'rims': [{'at': [0.0, 30.0, 31.5], 'band': 0.8750000000000001, 'case': '1', 'coarser': 1.0, 'counted': 119.31920626657774, 'edge': 0.29415712282280293, 'even': 0.402318, 'face': 'Face852', 'label': 'Fixed 1', 'mean': 106.84198698540243, 'safety': 1.7348422477562386, 'share': 0.0, 'stress': 119.31920626657774, 'times': 1.200159179952205}, {'at': [20.0, 28.3261, 64.9262], 'band': 0.8750000000000001, 'case': '1', 'coarser': 1.0, 'counted': 0.24003207279834252, 'edge': 0.27608182594120934, 'even': 0.312939, 'face': 'Face853', 'label': 'Fixed 1', 'mean': 0.21273138885401446, 'safety': 862.3847537820762, 'share': 0.047918696894091964, 'stress': 0.24003207279834252, 'times': 1.0961665042484727}, {'at': [0.0, 9.6515, 31.5174], 'band': 0.8750000000000001, 'case': '1', 'coarser': 1.0, 'counted': 118.69183042825813, 'edge': 0.2803727770742267, 'even': 0.332419, 'face': 'Face762', 'label': 'Fixed 1', 'mean': 106.71777242381992, 'safety': 1.7440121974116718, 'share': 0.0, 'stress': 118.69183042825813, 'times': 1.2169571473253942}, {'at': [20.0, 11.6739, 64.9262], 'band': 0.8750000000000001, 'case': '1', 'coarser': 1.0, 'counted': 0.22012204293593587, 'edge': 0.28867795838245947, 'even': 0.382299, 'face': 'Face763', 'label': 'Fixed 1', 'mean': 0.1998621456937086, 'safety': 940.3874198107687, 'share': 0.0, 'stress': 0.22012204293593587, 'times': 1.1172394204844955}, {'at': [20.0, 30.0, 31.5], 'band': 0.8750000000000001, 'case': '2', 'coarser': 1.0, 'counted': 35.537248503129554, 'edge': 0.3243126185208939, 'even': 0.354565, 'face': 'Face852', 'label': 'Fixed 1', 'mean': 46.76625774854444, 'safety': 4.09055081008771, 'share': 0.0, 'stress': 50.60443192381749, 'times': 1.2214786973959824}, {'at': [20.0, 31.6739, 64.9262], 'band': 0.8750000000000001, 'case': '2', 'coarser': 1.0, 'counted': 0.14146658103456236, 'edge': 0.2754254399506782, 'even': 0.325545, 'face': 'Face853', 'label': 'Fixed 1', 'mean': 0.12162080622780828, 'safety': 1463.243110041847, 'share': 0.3202612882960945, 'stress': 0.14146658103456236, 'times': 1.0743790969363125}, {'at': [20.0, 9.6515, 31.5174], 'band': 0.8750000000000001, 'case': '2', 'coarser': 1.0, 'counted': 35.537248503129554, 'edge': 0.30088138230007155, 'even': 0.361675, 'face': 'Face762', 'label': 'Fixed 1', 'mean': 46.88106367431543, 'safety': 4.03695337901768, 'share': 0.0, 'stress': 51.276291937354436, 'times': 1.1965633645878087}, {'at': [20.0, 8.0284, 65.1082], 'band': 0.8750000000000001, 'case': '2', 'coarser': 1.0, 'counted': 0.1373600081524732, 'edge': 0.30697110801840205, 'even': 0.344309, 'face': 'Face763', 'label': 'Fixed 1', 'mean': 0.12087937389172046, 'safety': 1506.9888447460237, 'share': 0.21427732802097846, 'stress': 0.1373600081524732, 'times': 1.0828578137583218}], 'rough': True, 'safety': 0.8990023722488282, 'seconds': 105.0, 'sharp': None, 'stress': 230.25523223280885, 'surely': 1.7348422477562386, 'usual': 11.393007283338873, 'volume': 37652.56878720584}, {'movement': 0.07539927743411542, 'safety': 1.7720266460665337})
+ok   near its limit: movement, the check and the estimate 0.0728054, by hand 0.0753993 (3.44 %)
+FAIL said to be too weak Too weak: it bends for good or breaks under these loads (safety factor 0.899).
+ok   a heavier part is offered {'percent': 90, 'text': 'Try again with 90 % of the weight.'}
+ok   solved, and checked by CalculiX Strong enough: safety factor 4.16, wanted 2.
+ok   and that one is strong enough 90 % : Strong enough: safety factor 4.16, wanted 2.
+-- limit: 950.0 s
+SHAPE STUDY: 7 checks, 2 failed
+== odd
+ok   the symmetry planes are the part's middle, as they are drawn (80.0, 3.0, 9.0)
+ok   a shape that misses what was asked for says so, with every note ('The shape is not all it was to be, the notes say why. Strong enough: safety factor 2.29, wanted 1.5.', ['One said by the engine.', 'And 7 mm of another.'])
+ok   what a body is made of can be kept for another try {'why': (), 'origin': (3,), 'step': (), 'density': (150, 30, 15), 'share': (), 'solid': (150, 30, 15), 'volume': (), 'part': (), 'kept': (2,), 'body': ()}
+[Fission 180] shape check: Load Case 1: safety factor 6.675, 31.01 MPa at 30, 13, 14, at the edge of what Fixed 1 holds (there 38.46 MPa, grown 1.18 times); elements 0.91 mm there, evenness 0.37
+[Fission 180] shape check: Load Case 1: safety factor 2.286, 90.54 MPa at 108, 9, 6.25, away from held edges; elements 2.62 mm there, evenness 0.11
+[Fission 180] shape check: Load Case 1: safety factor 2.286, 90.54 MPa at 108, 9, 6.25, away from held edges; elements 2.62 mm there, evenness 0.11
+[Fission 180] shape check: Load Case 1: safety factor 2.286, 90.54 MPa at 108, 9, 6.25, away from held edges; elements 2.62 mm there, evenness 0.11
+ok   a support that is not on the part: said, and the last result stays ('failed', "Fixed 2 is not on a face, edge or corner of the study's body.")
+-- odd: 11.6 s
+SHAPE STUDY: 5 checks, 0 failed
+== review
+ok   two holes moved apart: out of date 
+[Fission 180] shape check: Load Case 1: safety factor 2.213, 93.53 MPa at 0, 18.5, 10, at the edge of what Fixed 1 holds (there 98.61 MPa, grown 1.25 times); elements 0.841 mm there, evenness 0.25
+[Fission 180] shape check: Load Case 1: safety factor 1.432, 144.6 MPa at 38.89, 15.13, 0, away from held edges; elements 4.02 mm there, evenness 0.21
+[Fission 180] shape check: Load Case 1: safety factor 1.602, 129.2 MPa at 10.89, 15.13, 10, away from held edges; elements 4.17 mm there, evenness 0.27
+[Fission 180] shape check: Load Case 1: safety factor 1.519, 136.2 MPa at 13.11, 15.13, 0, away from held edges; elements 4.25 mm there, evenness 0.37
+ok   the second try is refused by the engine: the first shape stays, with its verdict and the reason ([2], 'done', 'Done', 'Weaker than you asked for: safety factor 3.76, wanted 6.5.', ['A stronger shape could not be found: Even the whole part only reaches a safety factor of about 7.5, not 1e+03: use a stronger material, a smaller load or more room.'])
+[Fission 180] shape check: Load Case 1: safety factor 1.602, 129.2 MPa at 10.89, 15.13, 10, away from held edges; elements 4.17 mm there, evenness 0.27
+[Fission 180] shape check: Load Case 1: safety factor 1.519, 136.2 MPa at 13.11, 15.13, 0, away from held edges; elements 4.25 mm there, evenness 0.37
+[Fission 180] shape check: Load Case 1: safety factor 6.681, 30.98 MPa at 0, 20, 10, at the edge of what Fixed 1 holds (there 38.45 MPa, grown 1.2 times); elements 0.912 mm there, evenness 0.37
+[Fission 180] shape check: Load Case 1: safety factor 3.762, 55.03 MPa at 23.73, 0, 0, away from held edges; elements 6.05 mm there, evenness 0.1
+[Fission 180] shape check: Load Case 1: safety factor 3.762, 55.03 MPa at 23.73, 0, 0, away from held edges; elements 6.05 mm there, even[Fission 180] shape optimization, try 2: MemoryError('no room')
+ok   the second try ends in a fault: the first shape stays, with its verdict and the reason ([2], 'done', 'Done', 'Weaker than you asked for: safety factor 3.76, wanted 6.', ['A stronger shape could not be found: no room'])
+ok   a study without chosen bodies: its own new body does not make it out of date ['Bar', 'Bar, optimized']
+ok   and by the AI's tool Done: 'Bar, optimized' (id 'Body') is in the design, 106.4 g; the original is hidden. Check of Bar, optimized (id 'SimStudy001'): solved, study_results has its numbers.
+ok   another body of the design changes nothing either 
+ok   its own body does 
+ok   the check is held to what was wanted (1.5, 6.0)
+ok   also when the study asks for something else by now 
+ok   and when the study is gone ('meets', 'Meets the safety factor target: the lowest safety factor is 2.347 (target 1.5 to 6).')
+[Fission 180] shape check: Load Case 1: safety factor 2.187, 94.64 MPa at 78, 10, 2.25, away from held edges; elements 2.46 mm there, evenness 0.25
+ok   a face 1 mm deep in cubes of 2.5: a layer stays, and it is said (128, 416, ['Preserve Region 1: 1 mm deep is less than a cube, so one layer of cubes stays: 2.5 mm.'])
+ok   a ball of 0.5 mm: a cube at least stays, and it is said (128, 130, ['Preserve Region 1 is smaller than a cube, so it keeps whole cubes: about 2.5 mm.'])
+ok   a box of 0.4 mm: a layer stays (128, 176, ['Preserve Region 1 is smaller than a cube, so it keeps whole cubes: about 2.5 mm.'])
+[Fission 180] shape check: Load Case 1: safety factor 2.187, 94.64 MPa at 78, 10, 2.25, away from held edges; elements 2.46 mm there, evenness 0.25
+[Fission 180] shape check: Load Case 1: safety factor 2.187, 94.64 MPa at 78, 10, 2.25, away from held edges; elements 2.46 mm there, evenness 0.25
+[Fission 180] shape check: Load Case 1: safety factor 2.187, 94.64 MPa at 78, 10, 2.25, away from held edges; elements 2.46 mm there, evenness 0.25
+[Fission 180] shape check: Load Case 1: safety factor 2.187, 94.64 MPa at 78, 10, 2.25, away from held edges; elements 2.46 mm there, evenness 0.25
+ok   nothing of it is said otherwise []
+ok   the engine goes by the strength the check goes by (207.0, 345.0)
+[Fission 180] shape check: Load Case 1: safety factor 2.187, 94.64 MPa at 78, 10, 2.25, away from held edges; elements 2.46 mm there, evenness 0.25
+[Fission 180] shape check: Load Case 1: safety factor 2.187, 94.64 MPa at 78, 10, 2.25, away from held edges; elements 2.46 mm there, evenness 0.25
+[Fission 180] shape check: Load Case 1: safety factor 10.77, 30.98 MPa at 0, 20, 10, at the edge of what Fixed 1 holds (there 38.45 MPa, grown 1.2 times); elements 0.912 mm there, evenness 0.37
+[Fission 180] shape check: Load Case 1: safety factor 3.254, 94.64 MPa at 78, 10, 2.25, away from held edges; elements 2.46 mm there, evenness 0.25
+ok   the browser shows the limit that decided it 
+ok   the AI hears that it moves too far The new shape has 67.3 % of the weight: 106.4 g instead of 158 g. Checked with a Static Stress solve: It moves too far: 0.326 mm, allowed 0.001 mm. The part moves too far as it is (0.0997 mm, allowed 0.001 mm): make it bigger, use a stiffer material, or allow more movement. Tell the person it is strong enough but moves too far.
+ok   the body is called so Bar, optimized (moves too far)
+ok   not known is not called too weak ('doubt', '67.3 % of the weight, safety factor 2.19: do not rely on it yet')
+ok   the AI's solve says every note, and that it is not known Done: Study 1 - Shape Optimization solved (took 2.7 s). The new shape has 67.3 % of the weight: 106.4 g instead of 158 g. Checked with a Static Stress solve: The check says safety factor 2.19, wanted 1.5, but do not rely on it yet. The check does not agree with the estimate the shape was worked out by (movement 0.326 mm, estimated 0.1 mm). Do not rely on this body: a rib may be nearly cut through. Try again with Detail: Medium. Notes: The weight came out at 64 %, 60 % were wanted. Tell the person nobody can say yet whether it is strong enough: it is not known, neither good nor too weak.
+ok   what the study has checked is not called unchecked Done: Study 1 - Shape Optimization solved (took 2.7 s). The new shape has 67.3 % of the weight: 106.4 g instead of 158 g. Checked with a Static Stress solve: The check says safety factor 2.19, wanted 1.5, but do not rely on it yet. The check does not agree with the estimate the shape was worked out by (movement 0.326 mm, estimated 0.1 mm). Do not rely on this body: a rib may be nearly cut through. Try again with Detail: Medium. Notes: The weight came out at 64 %, 60 % were wanted. Tell the person nobody can say yet whether it is strong enough: it is not known, neither good nor too weak.
+ok   its results too 5],"edge":2.4649365950411006,"even":0.249426,"id":"1","label":"Load Case 1","long":false,"movement":0.32602633016388255,"open":"","peak":null,"places":[[[78,10,2.25],2.4649365950411006]],"rough":false,"safety":2.1871605502898315,"stress":94.64325788638124,"surely":2.1871605502898315,"where":"away from held edges"}]},
+ok   Solve Configurations is refused with the reason Not for a Shape Optimization study yet: activate one configuration at a time and solve.
+ok   a wish the check cannot show is refused shape: The safety factor wanted: more than 0, 15 at most (a check counts no further).
+ok   an inch design reads pounds and ounces before the solve The target weight is not less than the part weighs now (5.57 oz): make it smaller.
+ok   and after it The new body has 67.3 % of the weight (3.75 oz of 5.57 oz).
+ok   no check of the part as it is: said, with the reason ['The part as it is could not be checked, so there is nothing to compare the new one with: The mesher refused the original.']
+[Fission 180] shape check: Load Case 1: safety factor 2.187, 94.64 MPa at 78, 10, 2.25, away from held edges; elements 2.46 mm there, evenness 0.25
+[Fission 180] shape check: Load Case 1: safety factor 2.187, 94.64 MPa at 78, 10, 2.25, away from held edges; elements 2.46 mm there, evenness 0.25
+[Fission 180] shape check: Load Case 1: safety factor 2.187, 94.64 MPa at 78, 10, 2.25, away from held edges; elements 2.46 mm there, evenness 0.25
+ok   ... the AI is told The new shape has 67.3 % of the weight: 106.4 g instead of 158 g. Checked with a Static Stress solve: This shape is poor: the same weight could do much more, the notes say how. Strong enough: safety factor 2.19, wanted 1.2. Tell the person it is strong enough, but not a good shape: the same weight could do more. Say what the notes advise, and do not call it finished.
+ok   ... and the new body's name says it Bar, optimized (poor shape)
+ok   strong enough but not as asked: amber, and said first ('The shape is not all it was to be, the notes say why. Strong enough: safety factor 2.19, wanted 1.2.', 'meets', '67.3 % of the weight, safety factor 2.19, but not all that was asked')
+ok   ... the AI is told The new shape has 67.3 % of the weight: 106.4 g instead of 158 g. Checked with a Static Stress solve: The shape is not all it was to be, the notes say why. Strong enough: safety factor 2.19, wanted 1.2. Tell the person it is strong enough, but not all that was asked: say what the notes say.
+ok   ... and the new body's name says it Bar, optimized (not as asked)
+ok   other names for the same faces: nothing is lost []
+[Fission 180] shape check: Load Case 1: safety factor 6.681, 30.98 MPa at 0, 20, 10, at the edge of what Fixed 1 holds (there 38.45 MPa, grown 1.2 times); elements 0.912 mm there, evenness 0.37
+[Fission 180] shape check: Load Case 1: safety factor 2.187, 94.64 MPa at 78, 10, 2.25, away from held edges; elements 2.46 mm there, evenness 0.25
+[Fission 180] shape check: Load Case 1: safety factor 2.187, 94.64 MPa at 78, 10, 2.25, away from held edges; elements 2.46 mm there, evenness 0.25
+[Fission 180] shape check: Load Case 1: safety factor 2.187, 94.64 MPa at 78, 10, 2.25, away from held edges; elements 2.46 mm there, evenness 0.25
+ok   and its check is loaded and held there too 0.322972, by hand 0.326663 (1.13 %)
+ok   Fixed 1 on a face that is gone: a sentence, before and in the solve ('Fixed 1 lost what it was on: edit and pick again.', 'Fixed 1 lost what it was on: edit and pick again.', 'Not solved (after 0.0 s): Fixed 1 lost what it was on: edit and pick again.')
+ok   Force 1 on a face that is gone: a sentence, before and in the solve ('Force 1 lost what it was on: edit and pick again.', 'Force 1 lost what it was on: edit and pick again.', 'Not solved (after 0.0 s): Force 1 lost what it was on: edit and pick again.')
+ok   Preserve Region 1 on a face that is gone: a sentence, before and in the solve ('Preserve Region 1 lost what it was on: edit and pick again.', 'Preserve Region 1 lost what it was on: edit and pick again.', 'Not solved (after 0.0 s): Preserve Region 1 lost what it was on: edit and pick again.')
+[Fission 180] shape check: Load Case 1: safety factor 6.675, 31.01 MPa at 0, 20, 10, at the edge of what Fixed 1 holds (there 38.42 MPa, grown 1.2 times); elements 0.88 mm there, evenness 0.37
+[Fission 180] shape check: Load Case 1: safety factor 2.183, 94.82 MPa at 78, 10, 2.25, away from held edges; elements 2.46 mm there, evenness 0.25
+[Fission 180] shape check: Load Case 1: safety factor 6.681, 30.98 MPa at 0, 20, 10, at the edge of what Fixed 1 holds (there 38.45 MPa, grown 1.2 times); elements 0.912 mm there, evenness 0.37
+[Fission 180] shape check: Load Case 1: safety factor 2.187, 94.64 MPa at 78, 10, 2.25, away from held edges; elements 2.46 mm there, evenness 0.25
+[Fission 180] shape check: Load Case 1: safety factor 13.2, 15.68 MPa at 0, 20, 14, at the edge of what Fixed 1 holds (there 20.53 MPa, grown 1.21 times); elements 1.23 mm there, evenness 0.39
+[Fission 180] shape check: Load Case 1: safety factor 6.778, 30.54 MPa at 78, 2, 4.25, away from held edges; elements 1.96 mm there, evenness 0.23
+[Fission 180] shape check: Load Case 1: safety factor 6.681, 30.98 MPa at 0, 20, 10, at the edge of what Fixed 1 holds (there 38.45 MPa, grown 1.2 times); elements 0.912 mm there, evenness 0.37
+[Fission 180] shape check: Load Case 1: safety factor 2.187, 94.64 MPa at 78, 10, 2.25, away from held edges; elements 2.46 mm there, evenness 0.25
+[Fission 180] shape check: Load Case 1: safety factor 13.2, 15.68 MPa at 0, 20, 14, at the edge of what Fixed 1 holds (there 20.53 MPa, grown 1.21 times); elements 1.23 mm there, evenness 0.39
+[Fission 180] shape check: Load Case 1: safety factor 6.778, 30.54 MPa at 78, 2, 4.25, away from held edges; elements 1.96 mm there, evenness 0.23
+[Fission 180] shape check: Load Case 1: safety factor 6.681, 30.98 MPa at 0, 20, 10, at the edge of what Fixed 1 holds (there 38.45 MPa, grown 1.2 times); elements 0.912 mm there, evenness 0.37
+[Fission 180] shape check: Load Case 1: safety factor 2.187, 94.64 MPa at 78, 10, 2.25, away from held edges; elements 2.46 mm there, evenness 0.25
+[Fission 180] shape check: Load Case 1: safety factor 13.2, 15.68 MPa at 0, 20, 14, at the edge of what Fixed 1 holds (there 20.53 MPa, grown 1.21 times); elements 1.23 mm there, evenness 0.39
+-- review: 141.6 s
+SHAPE STUDY: 46 checks, 0 failed
+== rims
+ok   a held end of 20 x 40: its four edges, elements of 2 mm, a band of 4 [{'label': 'Fixed 1', 'face': 'Face1', 'element': <Edge object at 0x55679d5411e0>, 'size': 1.9999999999999993, 'arc': 9.999999999999996, 'name': 'Edge1', 'coarser': 1.0, 'band': 3.9999999999999987}, {'label': 'Fixed 1', 'face': 'Face1', 'element': <Edge object at 0x55679d541650>, 'size': 1.9999999999999993, 'arc': 9.999999999999996, 'name': 'Edge2', 'coarser': 1.0, 'band': 3.9999999999999987}, {'label': 'Fixed 1', 'face': 'Face1', 'element': <Edge object at 0x55679d541700>, 'size': 1.9999999999999993, 'arc': 9.999999999999996, 'name': 'Edge3', 'coarser': 1.0, 'band': 3.9999999999999987}, {'label': 'Fixed 1', 'face': 'Face1', 'element': <Edge object at 0x55679d541130>, 'size': 1.9999999999999993, 'arc': 9.999999999999996, 'name': 'Edge4', 'coarser': 1.0, 'band': 3.9999999999999987}]
+ok   in the band: by distance [True, False, True, False, False, True]
+ok   on the rim itself [True, False, False, False, False, False]
+ok   two held faces: the edge between them is no rim 6
+ok   a held hole of 4 mm radius: its two circles, elements of 0.4 mm, a band of 1; Frictionless has none [{'label': 'Fixed 3', 'face': 'Face7', 'element': <Edge object at 0x55679da252c0>, 'size': 0.4, 'arc': 4.0, 'name': 'Edge10', 'coarser': 1.0, 'band': 1.0}, {'label': 'Fixed 3', 'face': 'Face7', 'element': <Edge object at 0x55679da285a0>, 'size': 0.4, 'arc': 4.0, 'name': 'Edge14', 'coarser': 1.0, 'band': 1.0}]
+ok   a round rim: points between the ones it is measured with are on it too 
+ok   a hole in a thin sheet: the band goes by its 2 mm length, half of the bore stays outside [{'label': 'Fixed 4', 'face': 'Face7', 'element': <Edge object at 0x55679dabed70>, 'size': 0.2, 'arc': 4.0, 'name': 'Edge10', 'coarser': 1.0, 'band': 0.5}, {'label': 'Fixed 4', 'face': 'Face7', 'element': <Edge object at 0x55679dabeed0>, 'size': 0.2, 'arc': 4.0, 'name': 'Edge14', 'coarser': 1.0, 'band': 0.5}]
+ok   too many nodes: bigger elements, and the band with them [{'label': 'Fixed 3', 'face': 'Face7', 'element': <Edge object at 0x55679daccce0>, 'size': 0.8796459430051421, 'arc': 4.0, 'name': 'Edge10', 'coarser': 2.199114857512855, 'band': 2.199114857512855}, {'label': 'Fixed 3', 'face': 'Face7', 'element': <Edge object at 0x55679dacce40>, 'size': 0.8796459430051421, 'arc': 4.0, 'name': 'Edge14', 'coarser': 2.199114857512855, 'band': 2.199114857512855}]
+ok   held along an edge: that edge [{'label': 'Fixed 5', 'face': 'Edge1', 'element': <Edge object at 0x55679dc6ce20>, 'size': 2.0, 'arc': 20.0, 'name': 'Edge1', 'coarser': 1.0, 'band': 5.0}]
+ok   finer where it decides; another load case far from it, at the smallest element there is, does not matter 
+ok   ... near it, at the smallest element there is: as fine as it gets 
+ok   ... near it and simply not finer: no second answer 
+ok   the deciding place at the smallest element there is: could not be checked finer 
+ok   a case that turned into the deciding one has to be finer too 
+ok   ... compared with the elements that were at the same place before 
+ok   an edge at its cap: the place beside it is the deciding one [{'id': '1', 'label': 'Case 1', 'safety': 1.8181818181818181, 'surely': 1.8181818181818181, 'movement': 0.1, 'stress': 110.00000000000001, 'at': [1, 0, 0], 'even': 1.0, 'edge': 0.052, 'places': [[[9, 0, 0], 0.53]], 'where': 'at the edge of what Fixed 1 holds (there 250 MPa, grown 1.25 times)', 'open': '', 'rough': False, 'long': False, 'peak': None}]
+ok   ... and the finer check passes when that got finer 
+ok   ... an edge that counts in full decides itself [{'id': '1', 'label': 'Case 1', 'safety': 0.8, 'surely': 0.8, 'movement': 0.1, 'stress': 250.0, 'at': [1, 0, 0], 'even': 1.0, 'edge': 0.4, 'places': [[[1, 0, 0], 0.4]], 'where': 'at the edge of what Fixed 1 holds (there 250 MPa, grown 1 times)', 'open': '', 'rough': False, 'long': False, 'peak': None}]
+ok   grown in both: a tenth more than beside it counts, and it is said ({'safety': 1.8181818181818181, 'movement': 0.1, 'stress': 110.00000000000001, 'at': [1, 0, 0], 'even': 1.0, 'open': '', 'surely': 1.8181818181818181, 'rough': False, 'cases': [{'id': '1', 'label': 'Case 1', 'safety': 1.8181818181818181, 'surely': 1.8181818181818181, 'movement': 0.1, 'stress': 110.00000000000001, 'at': [1, 0, 0], 'even': 1.0, 'edge': 0.0, 'places': [], 'where': 'at the edge of what Fixed 1 holds (there 160 MPa, grown 1.28 times)', 'open': '', 'rough': False, 'long': False, 'peak': None}, {'id': '2', 'label': 'Case 2', 'safety': 3.6363636363636362, 'surely': 3.6363636363636362, 'movement': 0.1, 'stress': 55.00000000000001, 'at': [1, 0, 0], 'even': 1.0, 'edge': 0.0, 'places': [], 'where': 'at the edge of what Fixed 1 holds (there 61 MPa, grown 1.22 times)', 'open': '', 'rough': False, 'long': False, 'peak': None}], 'rims': [{'safety': 1.25, 'stress': 160, 'at': [1, 0, 0], 'mean': 160, 'case': '1', 'face': 'Face1', 'label': 'Fixed 1', 'band': 1.0, 'coarser': 1.0, 'times': 1.28, 'share': 0.0, 'counted': 110.00000000000001}, {'safety': 3.278688524590164, 'stress': 61, 'at': [1, 0, 0], 'mean': 61, 'case': '2', 'face': 'Face1', 'label': 'Fixed 1', 'band': 1.0, 'coarser': 1.0, 'times': 1.22, 'share': 0.0, 'counted': 55.00000000000001}]}, 'Right at the edge of what Fixed 1 holds (at 1, 0, 0 mm) the calculated safety factor is 1.25, but that number depends on the mesh: a real bolt or wall gives a little, the calculated one does not. So this edge is counted with up to a tenth on top of the highest stress beside it: 1.82. Check the bolt and what it presses on separately.')
+ok   grown in one case, settled in the other: that one counts there in full {'safety': 1.6, 'movement': 0.1, 'stress': 125.0, 'at': [1, 0, 0], 'even': 1.0, 'open': '', 'surely': 1.6, 'rough': False, 'cases': [{'id': '1', 'label': 'Case 1', 'safety': 1.8181818181818181, 'surely': 1.8181818181818181, 'movement': 0.1, 'stress': 110.00000000000001, 'at': [1, 0, 0], 'even': 1.0, 'edge': 0.0, 'places': [], 'where': 'at the edge of what Fixed 1 holds (there 160 MPa, grown 1.28 times)', 'open': '', 'rough': False, 'long': False, 'peak': None}, {'id': '2', 'label': 'Case 2', 'safety': 1.6, 'surely': 1.6, 'movement': 0.1, 'stress': 125.0, 'at': [1, 0, 0], 'even': 1.0, 'edge': 0.0, 'places': [], 'where': 'at the edge of what Fixed 1 holds (there 125 MPa, grown 1.01 times)', 'open': '', 'rough': False, 'long': False, 'peak': None}], 'rims': [{'safety': 1.25, 'stress': 160, 'at': [1, 0, 0], 'mean': 160, 'case': '1', 'face': 'Face1', 'label': 'Fixed 1', 'band': 1.0, 'coarser': 1.0, 'times': 1.28, 'share': 0.0, 'counted': 110.00000000000001}, {'safety': 1.6, 'stress': 125, 'at': [1, 0, 0], 'mean': 125, 'case': '2', 'face': 'Face1', 'label': 'Fixed 1', 'band': 1.0, 'coarser': 1.0, 'times': 1.0080645161290323, 'share': 1.0, 'counted': 125.0}]}
+ok   settled: it counts, nothing to say 150.0
+ok   half way: half of it counts, in the stress and in the safety factor ({'safety': 1.6, 'movement': 0.1, 'stress': 125.0, 'at': [1, 0, 0], 'even': 1.0, 'open': '', 'surely': 1.6, 'rough': False, 'cases': [{'id': '1', 'label': 'Case 1', 'safety': 1.6, 'surely': 1.6, 'movement': 0.1, 'stress': 125.0, 'at': [1, 0, 0], 'even': 1.0, 'edge': 0.0, 'places': [], 'where': 'at the edge of what Fixed 1 holds (there 150 MPa, grown 1.06 times)', 'open': '', 'rough': False, 'long': False, 'peak': None}], 'rims': [{'safety': 1.3333333333333333, 'stress': 150, 'at': [1, 0, 0], 'mean': 150, 'case': '1', 'face': 'Face1', 'label': 'Fixed 1', 'band': 1.0, 'coarser': 1.0, 'times': 1.06, 'share': 0.5, 'counted': 125.0}]}, 'Right at the edge of what Fixed 1 holds (at 1, 0, 0 mm) the calculated safety factor is 1.33, but that number depends on the mesh: a real bolt or wall gives a little, the calculated one does not. So this edge is counted only partly: 1.6. Check the bolt and what it presses on separately.')
+ok   a rim less than a tenth above the rest counts as it is, whatever it grew by 107
+ok   it goes over evenly, without a jump 0.625000000000071
+ok   the mean along the rim says how much it grew, not one point {'safety': 1.25, 'movement': 0.1, 'stress': 160.0, 'at': [1, 0, 0], 'even': 1.0, 'open': '', 'surely': 1.25, 'rough': False, 'cases': [{'id': '1', 'label': 'Case 1', 'safety': 1.25, 'surely': 1.25, 'movement': 0.1, 'stress': 160.0, 'at': [1, 0, 0], 'even': 1.0, 'edge': 0.0, 'places': [], 'where': 'at the edge of what Fixed 1 holds (there 160 MPa, grown 1.01 times)', 'open': '', 'rough': False, 'long': False, 'peak': None}], 'rims': [{'safety': 1.25, 'stress': 160, 'at': [1, 0, 0], 'mean': 100, 'case': '1', 'face': 'Face1', 'label': 'Fixed 1', 'band': 1.0, 'coarser': 1.0, 'times': 1.0101010101010102, 'share': 1.0, 'counted': 160.0}]}
+ok   no second mesh: the rim counts {'safety': 1.25, 'movement': 0.1, 'stress': 160.0, 'at': [1, 0, 0], 'even': 1.0, 'open': '', 'surely': 1.25, 'rough': False, 'cases': [{'id': '1', 'label': 'Case 1', 'safety': 1.25, 'surely': 1.25, 'movement': 0.1, 'stress': 160.0, 'at': [1, 0, 0], 'even': 1.0, 'edge': 0.0, 'places': [], 'where': 'at the edge of what Fixed 1 holds (there 160 MPa, grown 0 times)', 'open': '', 'rough': False, 'long': False, 'peak': None}], 'rims': [{'safety': 1.25, 'stress': 160, 'at': [1, 0, 0], 'mean': 160, 'case': '1', 'face': 'Face1', 'label': 'Fixed 1', 'band': 1.0, 'coarser': 1.0, 'times': 0.0, 'share': 1.0, 'counted': 160.0}]}
+ok   a finer check keeps what the first found out 1.8001800180018
+ok   a true safety factor of 16 beside a rim: 14.55 {'safety': 14.545454545454545, 'movement': 0.1, 'stress': 110.00000000000001, 'at': [1, 0, 0], 'even': 1.0, 'open': '', 'surely': 14.545454545454545, 'rough': False, 'cases': [{'id': '1', 'label': 'Case 1', 'safety': 14.545454545454545, 'surely': 14.545454545454545, 'movement': 0.1, 'stress': 110.00000000000001, 'at': [1, 0, 0], 'even': 1.0, 'edge': 0.0, 'places': [], 'where': 'at the edge of what Fixed 1 holds (there 200 MPa, grown 2 times)', 'open': '', 'rough': False, 'long': False, 'peak': None}], 'rims': [{'safety': 8.0, 'stress': 200, 'at': [1, 0, 0], 'mean': 200, 'case': '1', 'face': 'Face1', 'label': 'Fixed 1', 'band': 1.0, 'coarser': 1.0, 'times': 2.0, 'share': 0.0, 'counted': 110.00000000000001}]}
+ok   a true safety factor of 16.6 beside a rim: 15 {'safety': 15.0, 'movement': 0.1, 'stress': 110.00000000000001, 'at': [1, 0, 0], 'even': 1.0, 'open': '', 'surely': 15.0, 'rough': False, 'cases': [{'id': '1', 'label': 'Case 1', 'safety': 15.0, 'surely': 15.0, 'movement': 0.1, 'stress': 110.00000000000001, 'at': [1, 0, 0], 'even': 1.0, 'edge': 0.0, 'places': [], 'where': 'at the edge of what Fixed 1 holds (there 200 MPa, grown 2 times)', 'open': '', 'rough': False, 'long': False, 'peak': None}], 'rims': [{'safety': 8.3, 'stress': 200, 'at': [1, 0, 0], 'mean': 200, 'case': '1', 'face': 'Face1', 'label': 'Fixed 1', 'band': 1.0, 'coarser': 1.0, 'times': 2.0, 'share': 0.0, 'counted': 110.00000000000001}]}
+ok   a true safety factor of 400 beside a rim: 15 {'safety': 15.0, 'movement': 0.1, 'stress': 110.00000000000001, 'at': [1, 0, 0], 'even': 1.0, 'open': '', 'surely': 15.0, 'rough': False, 'cases': [{'id': '1', 'label': 'Case 1', 'safety': 15.0, 'surely': 15.0, 'movement': 0.1, 'stress': 110.00000000000001, 'at': [1, 0, 0], 'even': 1.0, 'edge': 0.0, 'places': [], 'where': 'at the edge of what Fixed 1 holds (there 200 MPa, grown 2 times)', 'open': '', 'rough': False, 'long': False, 'peak': None}], 'rims': [{'safety': 200.0, 'stress': 200, 'at': [1, 0, 0], 'mean': 200, 'case': '1', 'face': 'Face1', 'label': 'Fixed 1', 'band': 1.0, 'coarser': 1.0, 'times': 2.0, 'share': 0.0, 'counted': 110.00000000000001}]}
+ok   a rim far below the rest needs no second mesh 
+-- rims: 1.2 s
+SHAPE STUDY: 31 checks, 0 failed
+== sharp
+[Fission 180] shape check: Load Case 1: safety factor 10.36, 19.98 MPa at 20, 29.65, 31.52, at the edge of what Fixed 1 holds (there 33.72 MPa, grown 1.18 times); elements 0.288 mm there, evenness 0.38
+[Fission 180] shape check: Sideways: safety factor 15, 5.472 MPa at 0, 31.97, 32.11, at the edge of what Fixed 1 holds (there 10.73 MPa, grown 1.16 times); elements 0.32 mm there, evenness 0.38
+[Fission 180] shape check: Load Case 1: safety factor 2.913, 71.07 MPa at 20, 29.14, 20, away from held edges; elements 6.48 mm there, evenness 0.044
+[Fission 180] shape check: Sideways: safety factor 8.037, 25.76 MPa at 20.6, 5.712, 20, away from held edges; elements 2.06 mm there, evenness 0.088
+ok   solved, and checked by CalculiX Close to the limit: safety factor 2.91, wanted 2, at a sharp inside corner of the part itself (at 20, 29.1, 20 mm): the stress there has no final value, every finer mesh finds a higher one. A fillet there makes the part stronger and gives a number to rely on.
+ok   movement: the check and the estimate 0.0354137, by hand 0.0373827 (5.27 %)
+ok   the highest stress is at the corner, and that is said once ([20.0, 29.1396, 20.0], ['The highest stress is at a sharp inside corner of the part itself (at 20, 29.1, 20 mm): the stress there has no final value, every finer mesh finds a higher one. A fillet there makes the part stronger and gives a number to rely on.'])
+ok   the body is not blamed ('Close to the limit: safety factor 2.91, wanted 2, at a sharp inside corner of the part itself (at 20, 29.1, 20 mm): the stress there has no final value, every finer mesh finds a higher one. A fillet there makes the part stronger and gives a number to rely on.', '')
+-- sharp: 532.5 s
+SHAPE STUDY: 4 checks, 0 failed
+== stepped
+ok   the bar in two steps weighs about as much 508000, by hand 480000 (5.83 %)
+ok   solved, and checked by CalculiX This shape is poor: the same weight could do much more, the notes say how. Strong enough: safety factor 15, wanted 2.
+ok   own weight, 20 %, cubes of 10 mm: as good as the bar drawn by hand, or called poor (0.006501141622126148, 0.00687448174309923, 'This shape is poor: the same weight could do much more, the notes say how. Strong enough: safety factor 15, wanted 2.', False)
+ok   own weight, 20 %, cubes of 10 mm: the check and the estimate (0.006501141622126148, {'movement': 0.00743168169167104, 'safety': 155.1631524811164})
+[Fission 180] shape check: Load Case 1: safety factor 15, 1.437 MPa at 200, 36, 60, in a crease, an inside corner of 90 degrees between two faces of its skin (at one point there 0.8556 MPa); elements 14.1 mm there, evenness 1
+[Fission 180] shape check: Load Case 1: safety factor 15, 0.3797 MPa at 0, 60, 0, at the edge of what Fixed 1 holds (there 0.6094 MPa, grown 1.22 times); elements 4.9 mm there, evenness 0.34
+[Fission 180] shape check: Load Case 1: safety factor 15, 1.301 MPa at 268, 27.76, 21.67, in a crease, an inside corner of 164 degrees between two faces of its skin (at one point there 1.32 MPa); elements 6.46 mm there, evenness 1
+ok   solved, and checked by CalculiX The shape is not all it was to be, the notes say why. Strong enough: safety factor 15, wanted 2.
+ok   own weight, 20 %, cubes of 6.67 mm: as good as the bar drawn by hand, or called poor (0.0012291731685781535, 0.00687448174309923, 'The shape is not all it was to be, the notes say why. Strong enough: safety factor 15, wanted 2.', False)
+ok   own weight, 20 %, cubes of 6.67 mm: the check and the estimate (0.0012291731685781535, {'movement': 0.0013676155060932081, 'safety': 533.0357736844335})
+ok   own weight, 20 %: with the finer cubes it is as good 0.0012291731685781535
+-- stepped: 264.4 s
+SHAPE STUDY: 8 checks, 0 failed
+== study
+ok   a new study: the stiffest at 30 %, nothing missing []
+ok   faces deep on an edge are refused Preserve Region: pick faces, or choose Box, Cylinder or Sphere for an edge or a corner.
+ok   a region is of the study, not of a load case {'category': 'preserve', 'kind': 'region', 'options': {'depth': 0.0, 'length': 0.0, 'radius': 5.0, 'shape': 'sphere', 'sizes': [0.0, 0.0, 0.0]}, 'sigs': [['Bar', 'Edge10', {'center': [50.0, 0.0, 10.0], 'kind': 'Edge', 'length': 100.0, 'made': {'c': [50.0, 0.0, 10.0], 'k': 'Edge', 'm': ['BarShape.f3', 'BarShape.f6'], 'mi': {'BarShape': 0}, 'o': [], 't': 'Part::GeomLine', 'v': 3}, 'type': 'GeomLine'}]]}
+ok   it solves in its stages ('done', 'Done', {'shape', 'check', 'model', 'results', 'body'})
+ok   no scratch design is left 
+ok   part that stays 0.673434, by hand 0.673434 (1.65e-14 %)
+ok   the original, the target and the new part {'advice': None, 'body': 'Bar', 'body_label': 'Bar', 'criteria': {'along': 'z', 'cube': 0.0, 'depth': 0.0, 'detail': 'medium', 'goal': 'stiff', 'keep_loaded': True, 'make': 'any', 'mass': 0.0, 'mirror': [False, False, False], 'movement': 0.0, 'overhang': 45.0, 'percent': 60.0, 'safety': 1.5, 'target': 'percent', 'thinnest': 0.0, 'tool': 6.0, 'up': '+z', 'ways': ['+z', '-z']}, 'cube': 0.6666666666666666, 'cubes': 67500, 'doubt': '', 'efficiency': None, 'estimate': {'movement': 0.0, 'safety': None}, 'facts': {'valid': True, 'watertight': True}, 'imperial': False, 'material': 'Steel-Generic', 'met': True, 'new': {'at': [78.0, 10.0, 2.25], 'cases': [{'at': [78.0, 10.0, 2.25], 'edge': 2.4649365950411006, 'even': 0.249426, 'id': '1', 'label': 'Load Case 1', 'long': False, 'movement': 0.32602633016388255, 'open': '', 'peak': None, 'places': [[[78.0, 10.0, 2.25], 2.4649365950411006]], 'rough': False, 'safety': 2.1871605502898315, 'stress': 94.64325788638124, 'surely': 2.1871605502898315, 'where': 'away from held edges'}], 'element': 0.0, 'even': 0.249426, 'mass': 0.10640251344293127, 'movement': 0.32602633016388255, 'nodes': 5618, 'notes': [], 'open': '', 'rims': [{'at': [0.0, 0.0, 10.0], 'band': 1.9999999999999993, 'case': '1', 'coarser': 1.0, 'counted': 31.383314517840002, 'edge': 1.8686585385169885, 'even': 0.364469, 'face': 'Face1', 'label': 'Fixed 1', 'mean': 26.857219422869026, 'safety': 6.5958616283926865, 'share': 1.0, 'stress': 31.383314517840002, 'times': 0.0}], 'rough': False, 'safety': 2.1871605502898315, 'seconds': 2.5, 'sharp': None, 'stress': 94.64325788638124, 'surely': 2.1871605502898315, 'usual': 10.2469507659596, 'volume': 13468.672587712817}, 'original': {'at': [0.0, 20.0, 10.0], 'cases': [{'at': [0.0, 20.0, 10.0], 'edge': 0.9116278865031576, 'even': 0.367488, 'id': '1', 'label': 'Load Case 1', 'long': False, 'movement': 0.09971204693804106, 'open': '', 'peak': None, 'places': [[[3.9387, 18.556, 0.0], 1.5613300327203392]], 'rough': False, 'safety': 6.681469140906598, 'stress': 30.981210215080402, 'surely': 6.681469140906598, 'where': 'at the edge of what Fixed 1 holds (there 38.45 MPa, grown 1.2 times)'}], 'element': 0.0, 'even': 0.367488, 'mass': 0.15799999999999997, 'movement': 0.09971204693804106, 'nodes': 6408, 'notes': ['Right at the edge of what Fixed 1 holds (at 0, 20, 10 mm) the calculated safety factor is 5.38, but that number depends on the mesh: a real bolt or wall gives a little, the calculated one does not. So this edge is counted with up to a tenth on top of the highest stress beside it: 6.68. Check the bolt and what it presses on separately.'], 'open': '', 'rims': [{'at': [0.0, 20.0, 10.0], 'band': 1.9999999999999993, 'case': '1', 'coarser': 1.0, 'counted': 30.981210215080402, 'edge': 0.9116278865031576, 'even': 0.367488, 'face': 'Face1', 'label': 'Fixed 1', 'mean': 32.30138494979223, 'safety': 5.383647846853419, 'share': 0.0, 'stress': 38.44976601153162, 'times': 1.200834182216535}], 'rough': False, 'safety': 6.681469140906598, 'seconds': 5.0, 'sharp': None, 'stress': 30.981210215080402, 'surely': 6.681469140906598, 'usual': 10.2469507659596, 'volume': 19999.999999999996}, 'part': 0.673433629385641, 'state': 'good', 'target': {'mass': 0.09479999999999998, 'movement': 0.0, 'safety': 1.5}, 'text': 'Strong enough: safety factor 2.19, wanted 1.5.', 'tried': [{'movement': 0.32602633016388255, 'of': '8a88985ef6896d35ce6803a9127074666dee4f66', 'part': 0.673433629385641, 'safety': 2.1871605502898315, 'wanted': [1.5, 0.0]}], 'tries': 1, 'wanted': 1.5}
+ok   what the engine was asked 
+ok   not out of date 
+ok   another criterion: out of date 
+ok   weaker than asked for is weak, and says what to do Weaker than you asked for: safety factor 2.19, wanted 14.
+[Fission 180] shape check: Load Case 1: safety factor 6.681, 30.98 MPa at 0, 20, 10, at the edge of what Fixed 1 holds (there 38.45 MPa, grown 1.2 times); elements 0.912 mm there, evenness 0.37
+[Fission 180] shape check: Load Case 1: safety factor 2.187, 94.64 MPa at 78, 10, 2.25, away from held edges; elements 2.46 mm there, evenness 0.25
+[Fission 180] shape check: Load Case 1: safety factor 2.187, 94.64 MPa at 78, 10, 2.25, away from held edges; elements 2.46 mm there, evenness 0.25
+[Fission 180] shape check: Load Case 1: safety factor 0.1426, 1452 MPa at 78, 10, 0.5, away from held edges; elements 1.91 mm there, evenness 0.091
+[Fission 180] shape check: Load Case 1: safeok   the lightest: tried again, stronger, until the check agrees (3, 'Strong enough: safety factor 4.76, wanted 3.')
+ok   cancelled in the check: the last result stays, nothing else does Cancelled.
+ok   Clone Study takes the criteria and regions 
+ok   a solve is no undo step []
+ok   the lightest within a movement: tried again, stiffer (2, 'Strong enough: safety factor 2.92, wanted 1.', [0.13959686571325747, 0.04420404171599837], 0.09971204693804106, 0.12091600013186671)
+ok   no green without the second answer, with the first number and the reason Close to the limit: safety factor 2.19, wanted 1.8, and it could not be checked on a finer mesh: The mesher refused.
+[Fission 180] shape check: Load Case 1: safety factor 4.756, 43.52 MPa at 79.51, 8.958, 4.061, away from held edges; elements 0.793 mm there, evenness 0.47
+[Fission 180] shape check: Load Case 1: safety factor 1.722, 120.2 MPa at 78, 10, 2, away from held edges; elements 2.47 mm there, evenness 0.16
+[Fission 180] shape check: Load Case 1: safety factor 2.917, 70.95 MPa at 80.36, 0, 4.975, away from held edges; elements 0.485 mm there, evenness 0.069
+[Fission 180] shape check: Load Case 1: safety factor 2.187, 94.64 MPa at 78, 10, 2.25, away from held edges; elements 2.46 mm there, evenness 0.25
+ok   ... it settles on the third mesh: green, all three are said (3, 'Strong enough: safety factor 1.61, wanted 1.5.')
+[Fission 180] shape check: Load Case 1: safety factor 2.187, 94.64 MPa at 78, 10, 2.25, away from held edges; elements 2.46 mm there, evenness 0.25
+[Fission 180] shape check: Load Case 1: safety factor 1.97, 105.1 MPa at 78.3, 7.186, 7.727, away from held edges; elements 0.797 mm there, evenness 0.39
+[Fission 180] shape check: elements at 78.3, 7.186, 7.727: 0.797 mm, before 2.98: finer
+[Fission 180] shape check: Load Case 1: safety factor 2.187, 94.64 MPa at 78, 10, 2.25, away from held edges; elements 2.46 mm there, evenness 0.25
+[Fission 180] shape check: Load Case 1: safety factor 1.97, 105.1 MPa at 78.3, 7.186, 7.727, away from held edges; elements 0.797 mm there, evenness 0.39
+[Fission 180] shape check: elements at 78.3, 7.186, 7.727: 0.797 mm, before 2.98: finer
+[Fission 180] shape check: Load Case 1: safety factor 1.864, 111.1 MPa at 78.31, 11.25, 2.274, away from held edges; elements 0.344 mm there, evenness 0.26
+[Fission 180] shape check: elements at 78.31, 11.25, 2.274: 0.344 mm, before 0.861: finer
+[Fission 180] shape check: Load Case 1: safety factor 2.187, 94.64 MPa at 78, 10, 2.25, away from held ok   ... it goes on getting worse: no pass, amber, a heavier part is offered (3, 'Close to the limit: safety factor 1.51, wanted 1.5, and it still got worse with every finer mesh (the last time by 7.3 %).', {'percent': 80, 'text': 'Try again with 80 % of the weight.'})
+ok   the weight between a weak and a much too strong try is offered ('Too weak: it bends for good or breaks under these loads (safety factor 0.143).', 0.4634336293856407, 'Strong enough: safety factor 4.76, wanted 2.5.', 0.8805493807017024, {'percent': 70, 'text': 'Try 70 % of the weight: 46 % was too little, 88 % is stronger than it has to be.'})
+[Fission 180] shape check: Load Case 1: safety factor 1.97, 105.1 MPa at 78.3, 7.186, 7.727, away from held edges; elements 0.797 mm there, evenness 0.39
+[Fission 180] shape check: elements at 78.3, 7.186, 7.727: 0.797 mm, before 2.98: finer
+[Fission 180] shape check: Load Case 1: safety factor 1.864, 111.1 MPa at 78.31, 11.25, 2.274, away from held edges; elements 0.344 mm there, evenness 0.26
+[Fission 180] shape check: elements at 78.31, 11.25, 2.274: 0.344 mm, before 0.861: finer
+[Fission 180] shape check: Load Case 1: safety factor 0.1426, 1452 MPa at 78, 10, 0.5, away from held edges; elements 1.91 mm there, evenness 0.091
+[Fission 180] shape check: Load Case 1: safety factor 4.756, 43.52 MPa at 79.51, 8.958, 4.061, away from held edges; elements 0.793 mm there, evenness 0.47
+ok   an estimate far from the check: not said to be strong, with the reason, a finer detail offered ('The check says safety factor 2.19, wanted 1.5, but do not rely on it yet.', 'The check does not agree with the estimate the shape was worked out by (movement 0.326 mm, estimated 0.1 mm). Do not rely on this body: a rib may be nearly cut through.')
+ok   too little for the cubes: said before anything is worked out ('failed', '5 % of the weight is too little for cubes of 1 mm: what has to stay and one rib of 2 mm to the loads take at least 7 %. Let more stay, keep less, or choose Detail: Medium.')
+ok   its surface is kept 
+ok   save and reopen: the result 
+ok   save and reopen: the body 13468.7, by hand 13468.7 (0 %)
+ok   save and reopen: not out of date, the region there 
+ok   nothing holds it: said before the solve ['Nothing holds the part: add a constraint (a Fixed face is the simplest).']
+ok   what cannot be used is refused with the reason ['Remote 1 cannot be used: a shape cannot be worked out with a Remote constraint yet: hold faces with Fixed or Pin. Suppress it or delete it.']
+ok   refused in other study types 
+-- study: 197.9 s
+SHAPE STUDY: 31 checks, 0 failed
+== thin
+ok   solved, and checked by CalculiX Close to the limit: the safety factor is somewhere between 1.96 and 2.16, wanted 2. The stress there has no settled value: the faces of the new skin are wide there against the thickness of the part.
+ok   the weight asked for 0.120287, by hand 0.12 (0.239 %)
+ok   movement: the check and the estimate 0.08561 and 0.09161 mm
+ok   safety: the check and the estimate 1.96 and 2.14
+ok   as stiff as its weight allows, about 0.8553899209029897
+ok   not much softer than a plain bar of that weight 0.0856, plain bar 0.0697 mm
+ok   the verdict is the check's Close to the limit: the safety factor is somewhere between 1.96 and 2.16, wanted 2. The stress there has no settled value: the faces of the new skin are wide there against the thickness of the part.
+ok   one closed body 2813
+-- thin: 129.4 s
+SHAPE STUDY: 8 checks, 0 failed
+== tools
+ok   create_study answers Done: new Shape Optimization study 'Study 1 - Shape Optimization' (id 'SimStudy') of Bar. Next: add_constraint (where it is held), add_load (what pushes on it), study_settings shape (the weight wanted), preserve_region, then solve_study.
+ok   add_constraint answers Done: Fixed 'Fixed 1' (id 'SimItem') in Study 1 - Shape Optimization, on Bar.Face1.
+ok   add_load answers Done: Force 100 N 'Force 1' (id 'SimItem001') in Study 1 - Shape Optimization, on Bar.Face2.
+ok   study_settings answers Study 1 - Shape Optimization: Stiffest at 60 % of the weight, same on both sides in Y.
+ok   study_settings is refused The target weight is not less than the part weighs now (158 g): make it smaller.
+ok   study_settings is refused mesh_size: a Shape Optimization study has shape and gravity.
+ok   preserve_region answers Done: 'Preserve Region 1' (id 'SimItem002') in Study 1 - Shape Optimization: Stays: these faces, 2 mm deep on Bar.Face6.
+ok   create_optimized_body is refused Study 1 - Shape Optimization has not been solved yet: call solve_study first.
+ok   study_setup answers Study 1 - Shape Optimization: 3 constraints and loads, 0 bonded contacts, every body is held.
+ok   study_setup has the criteria 
+ok   precheck_study answers Study 1 - Shape Optimization: ready to solve.
+ok   solve_study answers Done: Study 1 - Shape Optimization solved (took 6.6 s). The new shape has 67.3 % of the weight: 106.4 g instead of 158 g. Checked with a Static Stress solve: Strong enough: safety factor 2.19, wanted 1.5. create_optimized_body puts it into the design.
+ok   it says how strong it is Done: Study 1 - Shape Optimization solved (took 6.6 s). The new shape has 67.3 % of the weight: 106.4 g instead of 158 g. Checked with a Static Stress solve: Strong enough: safety factor 2.19, wanted 1.5. create_optimized_body puts it into the design.
+ok   study_results answers The new shape has 67.3 % of the weight: 106.4 g instead of 158 g. Checked with a Static Stress solve: Strong enough: safety factor 2.19, wanted 1.5. create_optimized_body puts it into the design.
+ok   the three columns 
+[Fission 180] shape check: Load Case 1: safety factor 6.681, 30.98 MPa at 0, 20, 10, at the edge of what Fixed 1 holds (there 38.45 MPa, grown 1.2 times); elements 0.912 mm there, evenness 0.37
+[Fission 180] shape check: Load Case 1: safety factor 2.187, 94.64 MPa at 78, 10, 2.25, away from held edges; elements 2.46 mm there, evenness 0.25
+ok   the check is solved 
+ok   study_settings answers Study 1 - Shape Optimization: Stiffest at 60 % of the weight, same on both sides in Y.
+ok   solve_study answers Done: Study 1 - Shape Optimization solved (took 2.8 s). The new shape has 67.3 % of the weight: 106.4 g instead of 158 g. Checked with a Static Stress solve: Weaker than you asked for: safety factor 2.19, wanted 14. The part is too weak as it is (safety factor
+ok   create_optimized_body is refused Not made: Weaker than you asked for: safety factor 2.19, wanted 14. The part is too weak as it is (safety factor 6.7, wanted 14): taking material away cannot help. Use a stronger material, make the part bigger, or ask for less. (weak_too: true makes it all the
+-- tools: 11.9 s
+SHAPE STUDY: 20 checks, 0 failed
+== ways
+ok   cut: solves ('Done', {'shape': 25.523568630218506, 'body': 35.58973574638367, 'check': 59.73692846298218})
+ok   cut: the weight asked for 0.400076, by hand 0.4 (0.0191 %)
+ok   cut: movement, the check and the estimate (0.02479958530255193, {'movement': 0.027121530278364378, 'safety': 6.968034810506124})
+ok   cut: the same all the way through [1599.9032498204065, 1599.7276606681714, 1599.957443373306]
+[Fission 180] shape check: Load Case 1: safety factor 15, 9.816 MPa at 0, 0, 0, at the edge of what Fixed 1 holds (there 15.18 MPa, grown 1.18 times); elements 1.76 mm there, evenness 0.38
+[Fission 180] shape check: Load Case 1: safety factor 6.99, 29.61 MPa at 0, 0, 0, at the edge of what Fixed 1 holds (there 35.22 MPa, grown 1.17 times); elements 1.55 mm there, evenness 0.18
+ok   mill: the weight asked for 0.399939, by hand 0.4 (0.0153 %)
+ok   mill: movement, the check and the estimate (0.020061926849104898, {'movement': 0.020593106365922913, 'safety': 10.025770852569524})
+ok   mill: no hollow the cutter cannot reach 
+ok   print: solves ('Done', {'shape': 21.413811683654785, 'body': 23.63297724723816, 'check': 46.92457914352417})
+ok   print: the weight asked for 0.399102, by hand 0.4 (0.225 %)
+ok   print: movement, the check and the estimate (0.018026407291092214, {'movement': 0.01854550639940007, 'safety': 9.815130537411228})
+ok   print: hardly an underside flatter than the printer can do 184 of 13480 mm2
+-- ways: 302.0 s
+SHAPE STUDY: 12 checks, 0 failed
+== whole
+ok   the real thing solves ('done', 'Done', {'shape': 7.440119743347168, 'body': 24.804333686828613, 'check': 57.58189058303833})
+ok   the shape was seen growing 9
+ok   the weight asked for 0.350012, by hand 0.35 (0.00353 %)
+ok   the check agrees with the estimate on the cubes: movement 0.0235167, by hand 0.0244135 (3.67 %)
+ok   the original by the beam formula 0.00899548, by hand 0.0087875 (2.37 %)
+ok   one closed body 2766
+ok   the held face is whole 800, by hand 800 (1.42e-14 %)
+ok   the loaded face is whole 800, by hand 800 (1.42e-14 %)
+ok   nothing sticks out BoundBox (0, -4.88498e-15, -4.44089e-15, 100, 20, 40)
+ok   even in Y and Z Vector (46.419604178109, 9.981017201281274, 20.013024913047975)
+ok   stiffer than a plain bar of that weight 0.0235, plain bar 0.0251 mm
+[Fission 180] shape check: Load Case 1: safety factor 15, 9.816 MPa at 0, 0, 0, at the edge of what Fixed 1 holds (there 15.18 MPa, grown 1.18 times); elements 1.76 mm there, evenness 0.38
+[Fission 180] shape check: Load Case 1: safety factor 8.289, 24.97 MPa at 0, 20, 40, at the edge of what Fixed 1 holds (there 30.71 MPa, grown 1.16 times); elements 1.45 mm there, evenness 0.26
+ok   its STL is the body 28001, by hand 28001 (6.97e-05 %)
+-- whole: 94.0 s
+SHAPE STUDY: 13 checks, 0 failed
+== light_heard
+HEARD check 1 (new body): 632.00 g, 80000.0 mm3, nodes 6806, element 0.0, counted 10.543548135428944, surely 10.543548135428944, open '', rough False
+HEARD    Load Case 1: counted 10.5435, surely 10.543548135428944, open '', peak None, at [0.0, 0.0, 0.0], at the edge of what Fixed 1 holds (there 30.36 MPa, grown 1.18 times)
+HEARD check 2 (new body): 112.24 g, 14208.0 mm3, nodes 28364, element 0.0, counted 1.7181448573089957, surely 1.7181448573089957, open '', rough True
+HEARD    Load Case 1: counted 1.7181, surely 1.7181448573089957, open '', peak 123.97465636670746, at [37.19, 10.24, 34.85], in a crease, an inside corner of 168 degrees between two faces of its skin (at one point there 124 MPa)
+[Fission 180] shape check: Load Case 1: safety factor 10.54, 19.63 MPa at 0, 0, 0, at the edge of what Fixed 1 holds (there 30.36 MPa, grown 1.18 times); elements 1.76 mm there, evenness 0.38
+[Fission 180] shape check: Load Case 1: safety factor 1.718, 120.5 MPa at 37.19, 10.24, 34.85, in a crease, an inside corner of 168 degrees between two faces of its skin (at one point there 124 MPa); elements 2.36 mm there, evenness 1
+HEARD check 3 (new body): 142.03 g, 17977.9 mm3, nodes 29848, element 0.0, counted 2.123943713997422, surely 2.123943713997422, open '', rough True
+HEARD    Load Case 1: counted 2.1239, surely 2.123943713997422, open '', peak None, at [37.02, 9.62, 5.56], away from held edges
+HEARD check 4 (same body, finer): 142.03 g, 17977.9 mm3, nodes 35916, element 6.572670690061993, counted 1.8778666284045247, surely 1.8778666284045247, open '', rough True
+HEARD    Load Case 1: counted 1.8779, surely 1.8778666284045247, open '', peak 118.8397782314358, at [35.74, 9.87, 5.36], in a crease, an inside corner of 154 degrees between two faces of its skin (at one point there 118.8 MPa)
+HEARD check 5 (new body): 155.48 g, 19681.3 mm3, nodes 30142, element 0.0, counted 2.781319516286222, surely 2.781319516286222, open '', rough True
+HEARD    Load Case 1: counted 2.7813, surely 2.781319516286222, open '', peak None, at [93.21, 10.11, 12.09], away from held edges
+HEARD check 6 (same body, finer): 155.48 g, 19681.3 mm3, nodes 33885, element 6.572670690061993, counted 1.8826316828476006, surely 2.330472543163645, open 'the faces of the new skin are wide there against the thickness of the part', rough True
+HEARD    Load Case 1: counted 1.8826, surely 2.330472543163645, open 'the faces of the new skin are wide there against the thickness of the part', peak 104.85950696627512, at [93.97, 9.18, 12.3], in a crease, an inside corner of 148 degrees between two faces of its skin (at one point there 104.9 MPa)
+[Fission 180] shape check: Load Case 1: safety factor 2.124, 97.46 MPa at 37.02, 9.62, 5.562, away from held edges; elements 2.72 mm there, evenness 0.42
+[Fission 180] shape check: Load Case 1: safety factor 1.878, 110.2 MPa at 35.74, 9.873, 5.359, in a crease, an inside corner of 154 degrees between two faces of its skin (at one point there 118.8 MPa); elements 0.722 mm there, evenness 1
+[Fission 180] shape check: elements at 35.74, 9.873, 5.359: 0.722 mm, before 2.73: finer
+[Fission 180] shape check: Load Case 1: safety factor 2.781, 74.43 MPa at 93.21, 10.11, 12.09, away from held edges; elements 2.07 mm there, evenness 0.33
+[Fission 180] shape check: Load Case 1: safety factor 1.883, 110 MPa at 93.97, 9.181, 12.3, in a crease, an inside corner of 148 degrees between two faces of its skin (at one point there 104.9 MPa); elements 0.64 mm there, evenness 1
+[Fission 180] shape check: elements at 93.97, 9.181, 12.3: 0.64 mm, before 2.23: finer
+ok   solved, and checked by CalculiX Close to the limit: the safety factor is somewhere between 1.88 and 2.33, wanted 2. The stress there has no settled value: the faces of the new skin are wide there against the thickness of the part.
+FAIL strong enough by CalculiX ('Close to the limit: the safety factor is somewhere between 1.88 and 2.33, wanted 2. The stress there has no settled value: the faces of the new skin are wide there against the thickness of the part.', 3)
+ok   and not much more than asked for 1.8826316828476006
+ok   lighter than the 35 % of the_whole 0.24601642772313354
+-- light: 431.9 s
+SHAPE STUDY: 4 checks, 1 failed
+== light_old
+[Fission 180] shape check: Load Case 1: safety factor 10.54, 19.63 MPa at 0, 0, 0, at the edge of what Fixed 1 holds (there 30.36 MPa, grown 1.18 times); elements 1.76 mm there, evenness 0.38
+[Fission 180] shape check: Load Case 1: safety factor 1.67, 124 MPa at 37.19, 10.24, 34.85, away from held edges; elements 2.59 mm there, evenness 0.4
+ok   solved, and checked by CalculiX Strong enough: safety factor 2.53, wanted 2.
+ok   strong enough by CalculiX ('Strong enough: safety factor 2.53, wanted 2.', 3)
+ok   and not much more than asked for 2.532593363520165
+ok   lighter than the 35 % of the_whole 0.24226109856616432
+-- light: 355.7 s
+SHAPE STUDY: 4 checks, 0 failed
