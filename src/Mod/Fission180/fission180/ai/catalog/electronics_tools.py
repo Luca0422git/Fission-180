@@ -720,12 +720,13 @@ def define_simulate():
         "with that voltage by itself; supplies says the others: a number of volts, or a source in SPICE's words "
         "(PULSE(0 5 0 1n 1n 1u 2u), SIN(0 1 1k), DC 0 AC 1: ac needs one with AC); sources the person set in the window count too. Answers op with every value; the others with "
         "min, max, last, period or corner frequency of each curve, and with points for the curves you name. verdict holds each part against "
-        "what it stands: over_limit, look_at (an LED that stays dark, a regulator that gives too little), no_limit_known, and not_simulated "
+        "what it stands: over_limit, look_at (an LED that stays dark, a regulator that gives too little, what this analysis cannot show and the one that does), "
+        "seen (an LED blinks: how often, with what current), no_limit_known, and not_simulated "
         "with what the rule check finds about those parts' wiring. It is no proof that the circuit works: pass on what was left out. "
         "switches says how buttons and switches stand. Changes nothing.",
         schema(
             {
-                "analysis": string("op, or tran, dc, ac with their values", default="op"),
+                "analysis": string("op, or tran, dc, ac with their values; left out: op, or over some periods where the circuit switches on and off by itself (a 555 that blinks an LED)"),
                 "supplies": {"type": "object", "description": 'net to its source, {"VIN": 12}; null: none for this net'},
                 "switches": {"type": "object", "description": 'switch to how it stands, {"SW1": "closed", "SW2": "3"} (a change-over switch: the pin its middle one joins); the others as the person set them, else open'},
                 "curves": array(string(), 'only these, with points: ["V(OUT)", "I(R1)"]', 1, 12),
@@ -736,7 +737,7 @@ def define_simulate():
         extra=_extra_simulate,
         changes=False,
         examples=[
-            example({}, "every voltage and current at rest"),
+            example({}, "every voltage and current at rest; a blinker over some periods"),
             example({"analysis": "tran 1m 2", "curves": ["V(OUT)"]}, "a curve over two seconds"),
         ],
     )

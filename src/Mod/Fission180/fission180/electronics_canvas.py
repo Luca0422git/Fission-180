@@ -24,6 +24,7 @@ from . import electronics_draw as draw
 from . import touch_core, touchpad_core, warn
 from .compat import QtCore, QtGui, QtWidgets, Signal
 from .ecad import units
+from .ecad.model import Fact
 from .ecad.store import unswept
 
 Scene, Layer, Item, Grid, View, Palette = draw.Scene, draw.Layer, draw.Item, draw.Grid, draw.View, draw.Palette
@@ -390,7 +391,7 @@ class Canvas(QtWidgets.QWidget):
     left = Signal()  # the pointer left the picture
     hint_changed = Signal(str)
     tool_changed = Signal(object)
-    told = Signal(str)  # a refusal or a remark, in words
+    told = Signal(object)  # a refusal or a remark, in words; a Fact (ecad/model.py) when nothing needs looking at
 
     def __init__(self, scene=None, parent=None, grid=None, look=None):
         super().__init__(parent)
@@ -1205,11 +1206,11 @@ class EditorPage(QtWidgets.QWidget):
             pass
 
     def tell(self, text):
-        """A remark or a refusal: in the line for six seconds, and in the log."""
+        """A remark or a refusal: in the line for six seconds, and in the log. Orange, unless it is a Fact (ecad/model.py)."""
         from . import log
 
         log("electronics: %s" % text)
-        self.words.setProperty("told", True)
+        self.words.setProperty("told", not isinstance(text, Fact))
         self.words.style().polish(self.words)
         self.words.setText(text)
         self.words.setToolTip(text)

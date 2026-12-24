@@ -161,3 +161,21 @@ def test_an_arc_is_cut_twice():
     for t in d.board.tracks:
         assert ops.arc_circle((t.x1, t.y1), t.mid, (t.x2, t.y2)) == pytest.approx((5 * MM, 0, 5 * MM), abs=200)
     assert connect.Connections(d.board).open_count == 0
+
+
+def test_good_news_is_a_fact():
+    """What the line under the picture shows in orange is what is left, refused or found (model.Fact)."""
+    from fission180.ecad import autoroute, model
+
+    def fact(words):
+        return isinstance(words, model.Fact)
+
+    assert fact(tidy.Fanned(done=["U1.1"]).words()) and fact(tidy.Fanned(done=["U1.1"], joined=["U1.2"]).words())
+    assert not fact(tidy.Fanned(done=["U1.1"], left=["U1.2"]).words()) and not fact(tidy.Fanned().words())
+    one, two = model.Fact("R1 is 330 now."), model.Fact("R2 is 470 now.")
+    assert model.told([one, two]) == "R1 is 330 now. R2 is 470 now." and fact(model.told([one, two]))
+    assert not fact(model.told([one, "This joined net A and net B."]))
+    made = autoroute.Made(asked=2)
+    assert fact(made.words())
+    made.left = [("A", "J1.1", "J2.1")]
+    assert not fact(made.words())

@@ -391,7 +391,7 @@ def _apply(kind):
         except Exception as exc:
             warn("electronics ribbon: %s" % exc)
     flat = kind is not None and kind != THREE_D
-    workspace_switch.hold_timeline(NAME, flat)
+    workspace_switch.hold_timeline(NAME, flat, edits=True)
     workspace_switch.hold_design_keys(NAME, flat)
     navbar_ui.hold(NAME, flat)  # (orbit and look-at are not for a flat sheet)
     if was not in (None, THREE_D) and not flat:
@@ -495,7 +495,7 @@ def _tick():
         if STATE["on"] and STATE["kind"] != THREE_D:
             from . import workspace_switch
 
-            workspace_switch.hold_timeline(NAME, True)
+            workspace_switch.hold_timeline(NAME, True, edits=True)
     except Exception as exc:
         warn("electronics workspace: %s" % exc)
 

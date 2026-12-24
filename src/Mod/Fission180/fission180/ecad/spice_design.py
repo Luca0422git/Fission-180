@@ -230,6 +230,7 @@ def stands(info, how):
 
 
 # ------------------------------------------------------------------------------------------------- why a part is left out
+IDLE = "a connector or test point does nothing by itself; supply its nets"
 def _why(info, design_part):
     """Why a part takes no part, for the person."""
     from . import parts
@@ -243,7 +244,7 @@ def _why(info, design_part):
     if kind == "Logic" and symbol.rpartition(":")[2].startswith("74"):
         return "chips that remember or switch their outputs off (flip-flops, registers, decoders) have no model; simple gates and the 74HC14 have one"
     if kind in ("Connectors", "Marks") or letters in ("J", "P", "X", "TP", "H", "MH", "FID", "CN", "CON"):
-        return "a connector or test point does nothing by itself; supply its nets"
+        return IDLE
     return "nothing is known of how “%s” behaves" % value
 
 
@@ -378,6 +379,12 @@ def work_out(made, analysis="op", stopped=None):
         raise spice.Problem("“%s” is no analysis: op, tran, ac or dc." % kind)
     if kind.lower() == "ac" and not any(getattr(getattr(part, "signal", None), "ac", 0) for part in circuit.parts):
         raise spice.Problem("For an AC sweep one supply needs a small-signal part, such as {“IN”: “DC 0 AC 1”}.")
+    if kind.lower() == "tran":  # (what swings by itself starts as the real one does when the supply comes on)
+        from . import spice_swing
+
+        for one in spice_swing.swings(made):
+            if one.begin:
+                circuit.starts.setdefault(circuit.node(made.node[one.begin]), 0.0)
     result = spice.run(circuit, kind.lower(), words, stopped)
     if result.axis and result.axis != "frequency":  # (the currents that at rest stand beside the voltages)
         for part in circuit.parts:

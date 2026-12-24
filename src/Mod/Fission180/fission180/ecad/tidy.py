@@ -12,6 +12,7 @@ import math
 from dataclasses import dataclass, field
 
 from . import board_ops, connect, geom, place
+from . import model as m
 from .board_ops import BoardError
 from .geom import Shape
 from .route import World
@@ -169,7 +170,8 @@ class Fanned:
             out.append("%s had one already." % many(len(self.joined)).capitalize())
         if self.left:
             out.append("No room for %s: %s." % (many(len(self.left)), board_ops._and(self.left)))
-        return " ".join(out)
+        words = " ".join(out)
+        return m.Fact(words) if self.done and not self.left else words
 
 
 def _crossings(track, a, b):
