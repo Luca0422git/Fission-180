@@ -6,8 +6,10 @@ done, what was learned, what is next. Newest session goes at the top of the log.
 
 **0.1.0-beta.6.0 is out (2026-12-24): `develop` is open again.** Branches that started from `track/all` join `develop` now (`git merge
 origin/develop` first). Before a push that starts the tests, run all quick unit tests (under four minutes: `docs/fission180/dev/lessons.md`).
-- **The next patch (6.0.1):** the gloss on a finished form is slightly jagged on screen; GitHub's own building blocks that still name
-  Node.js 20 (the yellow warnings of every run: `actions/cache` and others in `.github/workflows/`).
+- **0.1.0-beta.6.0.1, a patch, is on `develop`; Luca: "Release the patch once it's done" (2026-12-24).** In it: a drawing opens with its
+  whole sheet in sight (`drawing_ui._keep_middle`, `_bring_in_sight`) and caches that ask for the shape itself and not its memory
+  address (both found by the session on `next/generative`), the gloss on finished forms, and GitHub's building blocks on Node.js 24
+  (`fission180*.yml`; FreeCAD's own `sub_*.yml` are left as they came; the full build has not run with them yet).
 - The Partdown importer is paused, about half done, on `track/partdown` (hand-over: `docs/fission180/dev/briefs/partdown.md` there).
 - `shape_print.marks(shape)` is what tells a changed shape (volume, area, box and middle do not): anything kept for later asks it.
 **2026-12-23/24: beyond Fusion, everything into one release, 0.1.0-beta.6.0 (session_01FXUmC61yiA69kiCkpNBTtJ).** Luca's goal

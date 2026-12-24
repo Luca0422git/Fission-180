@@ -212,7 +212,7 @@ jobs:
           submodules: false
 
       - name: Cache FreeCAD for Windows
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         with:
           path: .fission180-cache/freecad-windows
           key: freecad-windows-1.1.4
@@ -379,7 +379,7 @@ jobs:
         if: runner.os == 'Windows'
         continue-on-error: true
         timeout-minutes: 20
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         with:
           path: D:\ccache
           key: ccache-${{ matrix.target }}-${{ github.run_id }}-${{ github.run_attempt }}
@@ -437,7 +437,7 @@ jobs:
         if: runner.os == 'Linux' && runner.environment == 'github-hosted'
         continue-on-error: true
         timeout-minutes: 20
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         with:
           path: ~/ccache
           key: ccache-${{ matrix.target }}-${{ github.run_id }}-${{ github.run_attempt }}
@@ -487,7 +487,7 @@ jobs:
         if: always() && runner.os == 'Windows' && steps.compile.outcome != 'skipped' && github.ref_type == 'branch'
         continue-on-error: true
         timeout-minutes: 20
-        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         with:
           path: D:\ccache
           key: ccache-${{ matrix.target }}-${{ github.run_id }}-${{ github.run_attempt }}
@@ -526,7 +526,7 @@ jobs:
         if: always() && runner.os == 'Linux' && runner.environment == 'github-hosted' && steps.compile.outcome != 'skipped' && github.ref_type == 'branch'
         continue-on-error: true
         timeout-minutes: 20
-        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         with:
           path: ~/ccache
           key: ccache-${{ matrix.target }}-${{ github.run_id }}-${{ github.run_attempt }}
@@ -570,7 +570,7 @@ jobs:
         id: renderer_cache
         continue-on-error: true
         timeout-minutes: 10
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         with:
           path: package/rattler-build/renderer
           key: fission180-renderer-${{ matrix.target }}-${{ hashFiles('tools/fission180/render/build_renderer.py', 'tools/fission180/render/*.patch', 'tools/fission180/render/*.h') }}
@@ -592,7 +592,7 @@ jobs:
         if: steps.renderer.outcome == 'success' && github.ref_type == 'branch'
         continue-on-error: true
         timeout-minutes: 10
-        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         with:
           path: package/rattler-build/renderer
           key: ${{ steps.renderer_cache.outputs.cache-primary-key }}
@@ -616,7 +616,7 @@ jobs:
       # The scenarios (about 2 hours on one machine) run afterwards in the "scenarios" job.
       - name: Upload Linux AppImage
         if: runner.os == 'Linux'
-        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: Fission180-Linux-${{ env.BUILD_TAG }}
           path: |
@@ -641,7 +641,7 @@ jobs:
       # Uploaded first: a failing test must not throw away 3 hours of compiling (run #3).
       - name: Upload Windows installer
         if: runner.os == 'Windows'
-        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: Fission180-Windows-installer-${{ env.BUILD_TAG }}
           path: |
@@ -654,7 +654,7 @@ jobs:
 
       - name: Upload Windows portable build
         if: runner.os == 'Windows'
-        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: Fission180-Windows-portable-${{ env.BUILD_TAG }}
           path: |
@@ -687,7 +687,7 @@ jobs:
 
       - name: Upload test reports
         if: always()
-        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: test-output-${{ matrix.target }}
           path: test-output/
@@ -799,7 +799,7 @@ jobs:
         run: rm -rf "${RUNNER_TEMP}/f180-keys"
 
       - name: Upload the APK
-        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: Fission180-Android-${{ env.BUILD_TAG }}
           path: out/*.apk
@@ -854,7 +854,7 @@ jobs:
 
       - name: Upload scenario reports
         if: always()
-        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: scenarios-linux-${{ env.PART }}
           path: test-output/
@@ -963,7 +963,7 @@ jobs:
           cat attach.txt
 
       - name: Upload the release files (dry run result)
-        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: release-files-${{ env.TAG }}
           path: release-files/

@@ -55,7 +55,7 @@ import time
 import FreeCAD as App
 
 from . import bodies, body_gap, log, warn
-from . import shape_print
+from . import shape_id, shape_print
 from . import simulation_balance
 from . import simulation_core as core
 from . import simulation_extras as extras
@@ -1058,7 +1058,7 @@ def _local_shape(obj):
             tuple(round(x, 9) for x in own.Placement.toMatrix().A),
         )
         hit = _LOCAL_SHAPES.get(key)
-        if hit is not None and hit[0].isSame(own):
+        if hit is not None:
             return hit[1]
     except Exception:
         key = None
@@ -1533,10 +1533,11 @@ def _geometry_key(found, tol):
             rows.append(
                 (
                     b.Name,
-                    shape.hashCode(),
-                    # (cheap checks besides the hash, which a new shape at a freed one's
-                    # memory could repeat; counted, not listed: the lists made every face,
-                    # edge and vertex a Python object, 35 ms on a 366-face plate, sweep S12-07)
+                    # (not its hashCode: a new shape at a freed one's memory repeats it, and a hole that
+                    # moved keeps all the numbers below)
+                    shape_id.number((b.Document.Name, b.Name), shape),
+                    # (counted, not listed: the lists made every face, edge and vertex a Python object, 35 ms
+                    # on a 366-face plate, sweep S12-07)
                     (
                         shape.countElement("Face"),
                         shape.countElement("Edge"),
@@ -1958,19 +1959,19 @@ def _expected_nodes(study, found):
         return 0.0
 
 
-_WALLS = {}  # {(solid's hash, area, held faces and edges): [(wall, span, held around)]}
+_WALLS = {}  # {(solid's own number, held faces and edges): [(wall, span, held around)]}
 
 
-def _walls(shape, held):
+def _walls(shape, held, who=None):
     """[(wall thickness 2 V / A, span 4 A / P, whether it is held or joined to other walls round
-    most of its edge)] of the wide faces of a body (mm). held: the faces and edges constraints
-    hold."""
+    most of its edge)] of the wide faces of a body (mm). held: its faces and edges that constraints
+    hold. who: the body, as in shape_id.number."""
     import Part
 
     area = shape.Area
     if area <= 0 or shape.Volume <= 0:
         return []
-    key = (shape.hashCode(), round(area, 6), tuple(sorted(e.hashCode() for e in held)))
+    key = (shape_id.number(("walls", who), shape), tuple(sorted(e.hashCode() for e in held)))
     if key in _WALLS:
         return _WALLS[key]
     wall = 2.0 * shape.Volume / area
@@ -2055,7 +2056,8 @@ def _coarse_walls(study, found, kind, case):
                         held.append(shape.getElement(sub.split(".")[-1]))
                     except Exception:
                         pass
-        walls = _walls(shape, [e for e in held if e.ShapeType in ("Face", "Edge")])
+        held = [e for e in held if e.ShapeType in ("Face", "Edge")]
+        walls = _walls(shape, held, (study.Document.Name, name))
         if not rules.has_modes(kind):
             walls = [w for w in walls if w[2]]
         worst = max(walls, key=lambda w: core.too_stiff(size, *w), default=None)

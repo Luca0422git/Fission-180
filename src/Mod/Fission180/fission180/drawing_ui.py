@@ -161,6 +161,43 @@ def page_widget():
     return None
 
 
+_IN_SIGHT = "fission180_in_sight"  # (a mark on the sheet's view: gone with its tab)
+
+
+def _keep_middle(gv):
+    """When the sheet's view changes its size (the DRAWING ribbon comes, the window grows), its
+    middle stays where it is. TechDraw holds the point under the pointer, and with the pointer
+    over the view a drawing just opened slid out of the window: a corner of the sheet at the
+    pointer, the rest outside. (The wheel still zooms at the pointer: that is the other anchor.)"""
+    try:
+        gv.setResizeAnchor(QtWidgets.QGraphicsView.AnchorViewCenter)
+    except (AttributeError, RuntimeError):
+        pass
+
+
+def _bring_in_sight(gv):
+    """The whole sheet, once, in a view that is new: TechDraw fits it before its tab has its
+    size. Later the zoom is the user's own (another tab and back changes nothing)."""
+    try:
+        _keep_middle(gv)
+        if gv.property(_IN_SIGHT):
+            return
+        gv.setProperty(_IN_SIGHT, True)
+    except (AttributeError, RuntimeError):
+        return
+    _later(_fit_sheet, gv, ms=0)  # (after the ribbon and the sheet bar have taken their room)
+
+
+def _fit_sheet(gv):
+    """As Fit (F6) does in a drawing."""
+    try:
+        rect = gv.scene().itemsBoundingRect()
+        if rect.width() > 0 and rect.height() > 0:
+            gv.fitInView(rect, QtCore.Qt.KeepAspectRatio)
+    except (AttributeError, RuntimeError):
+        pass  # the tab was closed meanwhile
+
+
 def _rez(gv, page):
     """Scene units per millimetre (TechDraw draws at 10 units per mm by default)."""
     try:
@@ -218,29 +255,16 @@ def open_drawing(page):
     try:
         page.ViewObject.show()
         log("drawing %s shown (active: %s)" % (page.Label, getattr(active_page(), "Label", None)))
-        _hold_the_middle()
     except Exception as exc:
         warn("could not open %s: %s" % (page.Label, exc))
         return
+    _keep_middle(page_widget())
     if saved:
         # TechDraw opens a tab by setting the page's Visibility, which marked a saved design
         # as changed (Fusion: looking at a drawing changes nothing)
         _not_modified(gdoc)
         _later(_not_modified, gdoc, ms=0)
     _later(sync_mode, ms=50)
-
-
-def _hold_the_middle():
-    """A sheet keeps its middle where it is when its view changes size. TechDraw keeps the point under
-    the pointer instead (its Zoom at Cursor setting does that for the wheel and for sizes alike): a
-    drawing opened with the pointer over the view jumped off the screen as the toolbar, the task
-    panel and the sheet tabs took their places (2026-12-24). The wheel still zooms at the pointer."""
-    try:
-        gv = page_widget()
-        if gv is not None:
-            gv.setResizeAnchor(QtWidgets.QGraphicsView.AnchorViewCenter)
-    except Exception as exc:
-        warn("the sheet's place: %s" % exc)
 
 
 def _not_modified(gdoc):
@@ -373,6 +397,8 @@ def sync_mode():
             drawing_sheets_ui.ensure_bar(page)
         except Exception as exc:
             warn("sheet bar: %s" % exc)
+    if gv is not None:
+        _bring_in_sight(gv)
     current = taskui.current()
     if isinstance(current, DrawingPanel) and (page is None or not drawing.same(current.page, page)):
         current.finish()  # another tab: the drawing command ends, like Fusion's

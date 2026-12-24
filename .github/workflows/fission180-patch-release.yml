@@ -285,7 +285,7 @@ jobs:
 
       - name: Upload the new module
         if: steps.mode.outputs.mode == 'patch'
-        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: patch-module
           path: patch/
@@ -350,7 +350,7 @@ jobs:
           tools/fission180/test_installer.ps1 -Installer $exe.FullName
 
       - name: Upload the Windows files
-        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: patch-windows
           path: |
@@ -361,7 +361,7 @@ jobs:
 
       - name: Upload the test reports
         if: always()
-        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: patch-test-windows
           path: test-output/
@@ -400,7 +400,7 @@ jobs:
           rm -rf base
 
       - name: Upload the AppImage
-        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: patch-linux
           path: out/*.AppImage
@@ -416,7 +416,7 @@ jobs:
 
       - name: Upload the test reports
         if: always()
-        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: patch-test-linux
           path: test-output/
@@ -496,7 +496,7 @@ jobs:
 
       - name: Upload the base APK
         if: steps.find.outputs.found == 'true'
-        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: patch-android-base
           path: base/*.apk
@@ -528,7 +528,7 @@ jobs:
           submodules: false
 
       - name: The new module and the base APK
-        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           pattern: patch-{module,android-base}
           path: in
@@ -561,7 +561,7 @@ jobs:
         run: rm -rf "${RUNNER_TEMP}/f180-keys"
 
       - name: Upload the APK
-        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: patch-android
           path: out/*.apk
@@ -676,7 +676,7 @@ jobs:
           cat attach.txt
 
       - name: Upload the release files (trial run result)
-        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: release-files-${{ env.TAG }}
           path: release-files/
