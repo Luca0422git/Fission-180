@@ -76,11 +76,14 @@ def _run(doc):
 def _run_untracked(doc):
     """_run on a design at the end of its opening: none of it is a step to undo. (It joined the undo step that was
     open: a source read in the background for Update Derive was given its root Origin, and closing that copy ended
-    the step of the design in front: nothing could be undone, 2026-12-23.) A design just read has an empty undo list,
-    so switching it off and on loses nothing."""
+    the step of the design in front: nothing could be undone, 2026-12-23.) Switching Undo off empties the list, so
+    only where it is empty: a NEW design is activated for the first time when one comes back to it from another
+    one, with all its steps in the list."""
+    undo = None
     try:
-        undo = doc.UndoMode
-        doc.UndoMode = 0
+        if not (doc.UndoNames or doc.RedoNames or doc.HasPendingTransaction):
+            undo = doc.UndoMode
+            doc.UndoMode = 0
     except Exception:
         undo = None
     try:

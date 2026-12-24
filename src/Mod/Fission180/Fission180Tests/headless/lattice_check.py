@@ -1067,7 +1067,7 @@ def check_drain():
         step.Drain, step.DrainFaces, step.DrainNear, step.DrainDiameter = True, [], [], 30.0
         doc.recompute()
         _print(clean(step) and shut(step) == 2 and "no drain holes of 30 mm; 2 stay closed (there is no room for a hole "
-               "of that size)" in step.StepInfo, step.StepInfo)
+               "of that size that leaves" in step.StepInfo, step.StepInfo)
         step.DrainDiameter = 0.0
         doc.recompute()
         _print("diameter" in mesh.problem(step).lower(), mesh.problem(step))

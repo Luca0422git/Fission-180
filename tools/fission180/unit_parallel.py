@@ -2,12 +2,14 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """The unit tests, several files at a time (tools/fission180/run_tests.sh --only unit).
 
-    python3 tools/fission180/unit_parallel.py [--jobs N] [--log FILE] [PATTERN...]
+    python3 tools/fission180/unit_parallel.py [--jobs N] [--log FILE] [--share K/N] [PATTERN...]
 
 Every test file runs in a Python of its own, as many at once as the machine has processors: one
 after the other they took 40 of the release's 60 minutes (2026-12-22, 0.1.0-beta.4.5.3 was cut off).
 A file whose checks measure time, or that needs something only one program can have, says
 ALONE = True: those run at the end, one by one. PATTERN: only files with it in their name.
+--share K/N: the K-th of N shares, for machines side by side (GitHub's tests since 2026-12-23: all of
+them took 79 of a job's 90 minutes, and the golden models after them were cut off).
 
 The last lines say what failed, as unittest does. A file that runs no test at all counts as failed
 (before Python 3.12 unittest calls that OK). The exit code is 0 only when every file passed.
@@ -41,7 +43,26 @@ def order(paths):
     return sorted(paths, key=lambda p: ("freecad" not in os.path.basename(p), -os.path.getsize(p), p))
 
 
-def run(path):
+def share(paths, which):
+    """The K-th of N shares ("K/N") of the files, slow and quick ones evenly; all shares together: every file."""
+    index, count = (int(n) for n in which.split("/"))
+    if not 1 <= index <= count:
+        raise ValueError("--share must be K/N with 1 <= K <= N, e.g. 1/2")
+    apart = [p for p in paths if alone(p)]
+    ranked = order(p for p in paths if p not in apart) + sorted(apart)
+    return sorted(ranked[index - 1 :: count])
+
+
+def surroundings(jobs):
+    """The programs' environment. Several at a time: the simulation's solver gets one processor each. (Left to
+    itself every one takes all but one, and four of them at once mostly waited for one another.)"""
+    env = dict(os.environ)
+    if jobs > 1:
+        env.setdefault("OMP_NUM_THREADS", "1")
+    return env
+
+
+def run(path, env=None):
     """(file, passed, output, tests, skipped, seconds)"""
     began = time.monotonic()
     command = [sys.executable, "-m", "unittest", "discover", "-v", "-s", "Fission180Tests/unit"]
@@ -49,7 +70,7 @@ def run(path):
     try:
         done = subprocess.run(
             command, cwd=MODULE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=LIMIT,
-            stdin=subprocess.DEVNULL,
+            stdin=subprocess.DEVNULL, env=env,
         )
         text, code = done.stdout.decode("utf-8", "replace"), done.returncode
     except subprocess.TimeoutExpired as exc:
@@ -77,11 +98,13 @@ def main(argv):
     parse = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parse.add_argument("--jobs", type=int, default=os.cpu_count() or 2)
     parse.add_argument("--log", default="")
+    parse.add_argument("--share", default="1/1")
     parse.add_argument("patterns", nargs="*")
     args = parse.parse_args(argv)
     paths = sorted(glob.glob(os.path.join(UNIT, "test_*.py")))
     if args.patterns:
         paths = [p for p in paths if any(w in os.path.basename(p) for w in args.patterns)]
+    paths = share(paths, args.share)
     if not paths:
         print("[Fission 180] no unit test file is called that")
         return 2
@@ -96,7 +119,8 @@ def main(argv):
             log.flush()
 
     with concurrent.futures.ThreadPoolExecutor(max(args.jobs, 1)) as pool:
-        waiting = [pool.submit(run, p) for p in order(p for p in paths if p not in apart)]
+        env = surroundings(args.jobs)
+        waiting = [pool.submit(run, p, env) for p in order(p for p in paths if p not in apart)]
         for one in concurrent.futures.as_completed(waiting):
             keep(one.result())
     for path in apart:

@@ -13,7 +13,9 @@ rec["p"] = [[pattern's name, the copy, how it stood there], ...], the last patte
 is counted along each direction from the original ([2, 0]: the third along direction 1; the
 other way on a symmetric pattern: [-1, 0]), so it stays that copy when the count changes.
 follow() then answers for a pick after a recompute: its element is on its copy still, is
-called something else now, or went with its copy.
+called something else now, or went with its copy. The last of those entries also says where in the
+thing that is repeated the pick was (a fourth item: _part_of): pins that stand on a plate made
+thicker went up with it, and the lower rim of a pin is then nearer to where the upper one was.
 
 No GUI code. Logs are prefixed "[Fission 180]" by the callers.
 """
@@ -245,8 +247,9 @@ def _home(linked):
     return linked.Placement if linked.TypeId == "PartDesign::Body" else App.Placement()
 
 
-def _where(linked, patterns, element):
-    """[(pattern, copy, placement)] of the element, for the patterns it was repeated by."""
+def _where(linked, patterns, element, original=None):
+    """[(pattern, copy, placement)] of the element, for the patterns it was repeated by. `original`:
+    a list that gets its points as they are on what is repeated."""
     if not patterns:
         return []
     home = _home(linked).inverse()
@@ -261,7 +264,42 @@ def _where(linked, patterns, element):
         found.append((step, copy, move))
         back = move.inverse()
         points = [back.multVec(p) for p in points]  # (on the original: an earlier pattern's)
+    if original is not None:
+        original += points
     return found
+
+
+def _box_of(tool):
+    box = tool.BoundBox
+    return [box.XMin, box.YMin, box.ZMin, box.XMax, box.YMax, box.ZMax]
+
+
+def _part_of(step, points):
+    """[which of the solids that `step` repeats the points are on, of how many, its box], or None."""
+    copies = _of(step)
+    on = [
+        i
+        for i, (tool, box) in enumerate(zip(copies.tools, copies.boxes))
+        if all(box.isInside(p) for p in points)
+        and (not copies._exact or all(tool.isInside(p, NEAR, True) for p in points))
+    ]
+    return [on[0], len(copies.tools), _box_of(copies.tools[on[0]])] if len(on) == 1 else None
+
+
+def _went_along(step, kept, at):
+    """(where a point `at` on what `step` repeats is now, did that keep its size) from where it was
+    in the box of its solid (`kept`: _part_of() then), or None."""
+    tools = _of(step).tools
+    if len(tools) != kept[1]:
+        return None
+    was, now = kept[2], _box_of(tools[kept[0]])
+    out, same = [], True
+    for k, x in enumerate(at):
+        size, size_now = was[k + 3] - was[k], now[k + 3] - now[k]
+        same = same and abs(size - size_now) <= NEAR
+        share = (x - was[k]) / size if size > NEAR else 0.5
+        out.append(now[k] + share * size_now)
+    return App.Vector(*out), same
 
 
 _BEHIND = [None]  # ((the body's shape, its last step's), the answer) of behind()
@@ -299,13 +337,17 @@ def mark(linked, name, rec):
         patterns = _patterns(linked)
         if not patterns:
             return
-        rows = _where(linked, patterns, linked.Shape.getElement(name))
+        points = []
+        rows = _where(linked, patterns, linked.Shape.getElement(name), points)
         if rows:
             stood = _home(linked).toMatrix()
             rec["p"] = []
             for step, copy, move in rows:
                 stood = stood * move.toMatrix()
                 rec["p"].append([step.Name, list(copy), list(stood.A)])
+            part = _part_of(rows[-1][0], points)
+            if part is not None:
+                rec["p"][-1].append(part)
     except Exception:
         pass
 
@@ -321,7 +363,7 @@ def follow(linked, name, rec):
         patterns = {step.Name: step for step in _patterns(linked)}
         now = _home(linked).toMatrix()
         wanted = []
-        for step_name, copy, _stood in kept:
+        for step_name, copy, *_stood in kept:
             step = patterns.get(step_name)
             if step is None:
                 return GONE if any(copy) and _switched_off(linked, step_name) else None
@@ -333,10 +375,35 @@ def follow(linked, name, rec):
                 return GONE
             wanted.append((step_name, tuple(copy)))
             now = now * move.toMatrix()
-        then = App.Matrix(*kept[-1][2])
-        return _on_copy(linked, name, rec, wanted, now * then.inverse(), list(patterns.values()))
+        back = App.Matrix(*kept[-1][2]).inverse()
+        at = same = None
+        if len(kept[-1]) > 3:  # (where it was on what is repeated, and is now)
+            went = _went_along(
+                patterns[kept[-1][0]], kept[-1][3], back.multVec(App.Vector(*rec["c"]))
+            )
+            at, same = (now.multVec(went[0]), went[1]) if went else (None, None)
+        steps = list(patterns.values())
+        return _on_copy(linked, name, rec, wanted, now * back, steps, at, same)
     except Exception:
         return None
+
+
+def find_again(linked, pool, rec, taken):
+    """refind.find_again(), and where that cannot tell which of several alike it is: the one made by the same
+    sketch curves that is on the copy `rec` was on. (Of six pins' rims the last one was given up when the five
+    others were found: FreeCAD names the copies alike, and "one of several is left" is no answer.)
+    """
+    from . import refind
+
+    found = refind.find_again(pool, rec, taken)
+    if found.name is not None or not rec or not rec.get("p") or not refind.origins_of(rec):
+        return found
+    name = follow(linked, "?%s0" % rec["k"], rec)
+    if name in (None, GONE) or name in taken:
+        return found
+    if name not in ["%s%d" % (rec["k"], i) for i in pool.made_by(rec["k"], rec)]:
+        return found
+    return refind.Found(name, refind.MADE, 1)
 
 
 def _switched_off(linked, step_name):
@@ -346,12 +413,15 @@ def _switched_off(linked, step_name):
     return step is not None and pattern._suppressed(step)
 
 
-def _on_copy(linked, name, rec, wanted, move, patterns):
-    """The name of the element on the copies `wanted`, moved from where `rec` had it."""
+def _on_copy(linked, name, rec, wanted, move, patterns, at=None, same=None):
+    """The name of the element on the copies `wanted`, moved from where `rec` had it. `at`: where it
+    is when it went with what is repeated, which kept its size (`same`) or not."""
     from . import refind
 
     pool = refind.pool_of(linked.Shape)
     moved = _moved(rec, move)
+    if at is not None and same:
+        moved["c"] = list(at)
     kind = rec["k"]
     scale = refind._scale(pool.box())
     here = int(name[len(kind) :]) if not name.startswith("?") else 0
@@ -364,13 +434,18 @@ def _on_copy(linked, name, rec, wanted, move, patterns):
         rows = _where(linked, patterns, pool.element(kind, index))
         return [(step.Name, copy) for step, copy, _move in rows] == wanted
 
-    at = App.Vector(*moved["c"])
+    def order_from(point):
+        def off(index):
+            return (App.Vector(*pool.place_rec(kind, index)["c"]) - point).Length
 
-    def off(index):
-        return (App.Vector(*pool.place_rec(kind, index)["c"]) - at).Length
+        return sorted((off(i), i) for i in alike)
 
-    order = sorted((off(i), i) for i in alike)
+    order = order_from(App.Vector(*moved["c"]))
     exact = [i for gap, i in order if gap <= 1e-6 * scale]
+    if at is not None and not same:  # (what is repeated has another size: here, or still there)
+        grown = order_from(at)
+        there = [i for gap, i in grown if gap <= 1e-6 * scale]
+        order, exact = (grown, there) if not exact else (order, sorted(set(exact + there)))
     if here in exact or (not exact and here in alike and right(here)):
         return name  # (what is repeated was made bigger, moved...)
     if exact:

@@ -6,6 +6,8 @@ A  A design and a STEP file dropped together on a design's 3D view: a tab each, 
 B  A text file, a picture and a damaged STEP file: nothing opens, one message says why for each.
 C  The same mesh file dropped on Home: a new design with a mesh body.
 D  File > Open on a design that is gone: "... is not there any more.", no word of damage.
+E  A design and a STEP file dropped on the cards of a Data Panel that has only just opened: they are
+   copied into the project (Upload), not opened. (Qt turned drops off when the cards were laid out.)
 """
 
 import os
@@ -15,6 +17,9 @@ import FreeCAD as App
 from PySide import QtCore, QtGui, QtWidgets
 
 from Fission180Tests.gui import harness as h
+from Fission180Tests.gui import versions_input as vi
+
+PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180/Files"
 
 s = {"told": []}
 
@@ -129,7 +134,41 @@ def d_said():
     exchange_ui.OPEN_PICKER = None
     h.check("D it says that the file is gone", s["told"] == ["Gone.FCStd is not there any more."], s["told"])
     h.check("D no window", windows() == [], windows())
+    s["told"].clear()
 
 
-h.run("drop_files", [setup, a_drop, a_opened, b_drop, b_said, c_home, c_drop, c_opened, d_gone, d_said],
+def e_panel():
+    from fission180 import versions_ui
+
+    s["project"] = tempfile.mkdtemp()
+    App.ParamGet(PREFS).SetString("ProjectFolder", s["project"])
+    versions_ui.show_panel()
+
+
+e_panel.done = lambda: vi.data_panel() is not None and vi.data_panel().folder == s["project"]
+e_panel.done_what = "the Data Panel"
+
+
+def e_drop():
+    s["open"] = titles()
+    drop(vi.panel_list().viewport(), ["Lid.FCStd", "Wheel.step"])
+
+
+e_drop.done = lambda: vi.panel_list().count() == 2 or titles() != s["open"] or bool(s["told"])
+e_drop.done_what = "the cards"
+
+
+def e_there():
+    from fission180 import versions_ui
+
+    files = sorted(n for n in os.listdir(s["project"]) if not n.startswith("."))
+    h.check("E both are in the project", files == ["Lid.FCStd", "Wheel.step"], files)
+    h.check("E nothing opened", titles() == s["open"], titles())
+    h.check("E no window", windows() == [], windows())
+    versions_ui.hide_panel()
+    App.ParamGet(PREFS).RemString("ProjectFolder")
+
+
+h.run("drop_files", [setup, a_drop, a_opened, b_drop, b_said, c_home, c_drop, c_opened, d_gone, d_said,
+                     e_panel, e_drop, e_there],
       paced_by="state")

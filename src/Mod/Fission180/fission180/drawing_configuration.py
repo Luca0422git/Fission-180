@@ -30,7 +30,7 @@ import FreeCAD as App
 from . import bodies
 from . import configurations as conf
 from . import configurations_core as core
-from . import drawing, drawing_exploded, log, warn
+from . import drawing, drawing_exploded, log, shape_print, warn
 
 
 class ConfigurationCopy(drawing_exploded.ExplodedCopy):
@@ -152,7 +152,7 @@ def _state(copy):
         shape = body.Shape
         place = body.getGlobalPlacement()
         solids.append(
-            [body.Name, "%.6g %.6g" % (shape.Volume, shape.Area)]
+            [body.Name, "%.6g %.6g" % (shape.Volume, shape.Area), shape_print.marks(shape)]
             + [round(v, 6) for v in tuple(place.Base) + tuple(place.Rotation.Q)]
         )
     values = core.resolve(table, copy.Configuration)
@@ -327,4 +327,5 @@ def _signature(copy):
     if copy.Shape.isNull():
         return None
     box = copy.Shape.BoundBox
-    return (list(copy.Bodies), round(copy.Shape.Volume, 6), round(copy.Shape.Area, 6), str(box))
+    size = (round(copy.Shape.Volume, 6), round(copy.Shape.Area, 6), str(box))
+    return (list(copy.Bodies), size, shape_print.marks(copy.Shape))
