@@ -238,8 +238,31 @@ go.done = lambda: gen().busy() is None and len(gen().outcomes(study())) == 6
 go.done_what = "the outcomes"
 
 
+def while_forms():
+    """What the window says while only the editable forms are missing (the stand-ins make them too fast to see it)."""
+    window = explore().window("generate")
+    run, words = window.run, [t.words for t in window.run.tasks]
+    try:
+        run.state = gen().WORKING
+        for i, task in enumerate(run.tasks):
+            task.later, task.share = {"seconds": 1.0}, 0.9
+            task.words = "Making the editable form" if not i else "Meets the limits. The editable form comes later"
+        window.show_progress()
+        head = window.head.text()
+        h.check("only the forms are missing: the window says so", head.startswith("6 of 6 outcomes are there and can be used") and "Cancel All ends only the forms" in head, head)
+        h.check("Cancel All and Explore can be clicked", window.stop.isVisible() and window.stop.isEnabled() and window.explore.isEnabled())
+        h.check("the cross leaves out one form", window.bars[1][1].isEnabled() and "form only" in window.bars[1][1].toolTip(), window.bars[1][1].toolTip())
+        window.grab().save(os.path.join(h.OUT_DIR, "generative_workspace-forms.png"))
+    finally:
+        run.state = gen().DONE
+        for task, said in zip(run.tasks, words):
+            task.later, task.share, task.words = None, 1.0, said
+        window.show_progress()
+
+
 def generated():
     h.shot("generated")
+    while_forms()
     labels = st.browser_labels()
     h.check("they are in the browser", sum(1 for x in labels if x.startswith("Outcome ")) == 6, labels)
     st.click_widget(explore().window("generate").explore)
@@ -250,8 +273,48 @@ generated.done_what = "Explore"
 
 
 # -- E: Explore ------------------------------------------------------------------------------------
+def bodies_to_take(window):
+    """(the buttons of Explore that stand out, the browser menu's words for the outcome's two bodies from the top)."""
+    from Fission180Tests.gui import timeline_input as t
+    from fission180 import generative_browser
+
+    name = window.chosen[0]
+    menu = generative_browser.build_menu(t.tree(), None, {"kind": generative_browser.OUTCOME, "object": name, "study": study().Name, "key": name})
+    words = [a.text() for a in menu.actions() if a.text().startswith("Make ")]
+    menu.deleteLater()
+    marked = [kind for kind, b in (("solid", window.make_body), ("form", window.make_form)) if "border" in b.styleSheet()]
+    return marked, words
+
+
+def which_first():
+    """The body to take stands out and comes first in the menu: the solid when both hold, the form beside a solid nobody can judge."""
+    window, real = explore().window("explore"), gen().row_of
+    solid, form = "Make a Body of It", "Make an Editable Form of It"
+    found = bodies_to_take(window)
+    h.check("both hold: the solid stands out and is first in the menu", found == (["solid"], [solid, form]), found)
+    row = next(r for r in window.rows if r["name"] == window.chosen[0])
+    before = dict(row)
+    gen().row_of = lambda obj: row if obj.Name == row["name"] else real(obj)
+    try:
+        # (the stand-in's form is weaker than the 3 asked for: here it gets the numbers of the solid that holds)
+        row.update(state="unchecked", form=dict(row["form"], **{k: row[k] for k in ("safety", "movement", "answers", "broke", "coarse")}))
+        window._show_chosen()
+        found = bodies_to_take(window)
+        h.check("nobody can judge the solid, its form holds: the form stands out and is first", found == (["form"], [form, solid]), found)
+        row.update(form=None)
+        window._show_chosen()
+        found = bodies_to_take(window)
+        h.check("neither holds: no button stands out", found == ([], [solid, form]), found)
+    finally:
+        gen().row_of = real
+        row.clear()
+        row.update(before)
+        window._show_chosen()
+
+
 def explored():
     window = explore().window("explore")
+    which_first()
     h.shot("explore pictures")
     h.check("the best one shows", view().shown() == [window.best], view().shown())
     window.tabs.setCurrentIndex(1)

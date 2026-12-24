@@ -75,10 +75,16 @@ def label_text(row, say):
         lines.append("SF %s" % core.safety_text(row))
     if row.get("stale") or row["state"] != core.MEETS:
         lines.append(core.status(row).lower())
+    if core.form_line(row):
+        lines.append(core.form_line(row, True))
     return "\n".join(lines)
 
 
 # -- Generate --------------------------------------------------------------------------------------
+FORMS = "%d of %d outcomes are there and can be used: Explore shows them. Their editable forms are being made now, which can take " \
+    "longer than the outcomes did. Cancel All ends only the forms."
+
+
 class GenerateDialog(FocusBack, QtWidgets.QDialog):
     """Before: what is missing and which outcomes there will be. While it works: how far each one is, and Cancel."""
 
@@ -196,14 +202,17 @@ class GenerateDialog(FocusBack, QtWidgets.QDialog):
                 else "%d outcome%s: one for each way of making, objective and material. %s" % (count, "" if count == 1 else "s", gen.how_long(self.study))
             )
         else:
-            done = sum(1 for t in run.tasks if t.state == gen.DONE)
+            done = sum(1 for t in run.tasks if t.state == gen.DONE or t.later)
             words = {gen.WORKING: "Working", gen.DONE: "Finished"}.get(run.state, run.state.capitalize())
-            self.head.setText("%s: %d of %d outcomes are there." % (words, done, count))
+            only_forms = run.only_forms()
+            self.head.setText(FORMS % (done, count) if only_forms else "%s: %d of %d outcomes are there." % (words, done, count))
+            self.stop.setToolTip("Ends only the editable forms. Every outcome stays." if only_forms else "")
             for (bar, cancel), task in zip(self.bars, run.tasks):
-                bar.setValue(int(1000 * (1.0 if task.state == gen.DONE else task.share)))
+                bar.setValue(int(1000 * (1.0 if task.state == gen.DONE and not task.later else task.share)))
                 bar.setFormat(self.say.text(task.words))
                 bar.setToolTip(self.say.text(task.words))
-                cancel.setEnabled(task.state in (gen.WAITING, gen.WORKING) and not task.stopped)
+                cancel.setEnabled((task.state in (gen.WAITING, gen.WORKING) or bool(task.later)) and not task.stopped)
+                cancel.setToolTip("Leave out its editable form only" if task.later else "Cancel this outcome only")
         for _bar, cancel in self.bars if run is None else ():
             cancel.setVisible(False)
         self.go.setVisible(not working)
@@ -306,6 +315,7 @@ class Chart(QtWidgets.QWidget):
         self.what, self.say, self.asked = "safety", None, None
 
     def show_rows(self, rows, chosen, what, say):
+        rows = [dict(t, title="%s (form)" % r["title"]) if t and t["take"] == core.FORM else r for r in rows for t in [core.taken(r)]]
         self.rows = [r for r in rows if r.get("mass") and r.get(what) is not None]
         self.chosen, self.what, self.say = list(chosen), what, say
         asked = {r["goal"].get("safety" if what == "safety" else "movement") for r in rows}
@@ -409,7 +419,7 @@ class Chart(QtWidgets.QWidget):
     def mouseMoveEvent(self, event):
         try:
             row = self.at(event.position() if hasattr(event, "position") else event.pos())
-            self.setToolTip(facts(row, self.say) if row is not None else "")
+            self.setToolTip(facts(row.get("whole", row), self.say) if row is not None else "")
         except Exception as exc:
             warn("generative chart: %s" % exc)
 
@@ -628,7 +638,7 @@ class ExplorePanel(QtWidgets.QWidget):
                 "★ " if r["name"] == self.best else "", r["title"], self.say.mass(r["mass"]),
                 "SF %s" % core.safety_text(r) if r.get("safety") else "not checked",
                 "\n" + core.status(r).lower() if r["stale"] or r["state"] != core.MEETS else "",
-            )  # fmt: skip
+            ) + ("\n" + core.form_line(r, True) if core.form_line(r) else "")  # fmt: skip
             item = QtWidgets.QListWidgetItem(words)
             item.setData(QtCore.Qt.UserRole, r["name"])
             item.setToolTip(facts(r, self.say))
@@ -658,7 +668,7 @@ class ExplorePanel(QtWidgets.QWidget):
                 _Number(core.safety_text(r), r.get("safety")),
                 _Number(self.say.length(r.get("movement")), r.get("movement")),
                 _Number({0: "yes", 1: "with some help", 2: "hard"}[r["make"]["level"]], r["make"]["share"]),
-                QtWidgets.QTableWidgetItem(core.status(r)),
+                QtWidgets.QTableWidgetItem(". ".join(x for x in (core.status(r), core.form_line(r).capitalize()) if x)),
             ]
             for column, cell in enumerate(cells):
                 cell.setToolTip(facts(r, self.say))
@@ -730,6 +740,9 @@ class ExplorePanel(QtWidgets.QWidget):
         lacks = gen.no_form(self.study.Document.getObject(found[0]["name"])) if one else ""
         self.make_form.setEnabled(one and not lacks)
         self.make_form.setToolTip(lacks or "\n".join(x for x in (FORM_TIP, core.form_text(found[0], self.say.length, self.say.mass) if one else "") if x))
+        take = (core.taken(found[0]) or {}).get("take") if one else None
+        for button, kind in ((self.make_body, core.SOLID), (self.make_form, core.FORM)):  # (the one that keeps the limits stands out)
+            _grey_words(button, take == kind)
         self.drop.setEnabled(bool(found))
         if _ui().active():
             before = len(generative_view.shown())
@@ -780,7 +793,7 @@ class ExplorePanel(QtWidgets.QWidget):
 
 def _key(rows):
     """What the window shows of these outcomes: another key, and it is drawn anew."""
-    return repr([(r["name"], r["title"], r["state"], r["stale"], r["mass"], r["goal"], r["why"]) for r in rows])
+    return repr([(r["name"], r["title"], r["state"], r["stale"], r["mass"], r["goal"], r["why"], r.get("no_form"), core.form_line(r)) for r in rows])
 
 
 def _guarded(fn):
@@ -795,11 +808,12 @@ def _guarded(fn):
     return run
 
 
-def _grey_words(button):
-    """The dark and the light look grey only a push button's icon: its words too, so that it is seen it cannot be used."""
+def _grey_words(button, first=False):
+    """The dark and the light look grey only a push button's icon: its words too, so that it is seen it cannot be used. first: the one to
+    use, with a blue edge."""
     from .value_limits import _disabled_color
 
-    button.setStyleSheet("QPushButton:disabled { color: %s; }" % _disabled_color())
+    button.setStyleSheet("QPushButton:disabled { color: %s; }%s" % (_disabled_color(), " QPushButton { border: 2px solid #3d8bd9; font-weight: bold; }" if first else ""))
 
 
 def _put_away(panel):

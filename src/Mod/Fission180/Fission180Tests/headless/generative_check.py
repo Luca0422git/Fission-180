@@ -126,7 +126,7 @@ class Check:
 
     def __init__(self, shape, setup, element_size=0.0, like=None, fine=(), rib=None):
         self.shape, self.setup, self.turns, self.size, self.like, self.fine = shape, setup, 0, element_size, like, list(fine)
-        self.rib = rib
+        self.rib, self.asked = rib, getattr(setup, "asked", None)
         Check.seen.append(self)
         self.message = "no answer"
 
@@ -151,6 +151,8 @@ class Check:
             "cases": [{"id": "1", "label": "Load Case 1", "safety": 2.0, "movement": 0.2, "stress": 100.0}],
             "notes": [],
         }
+        # (its one load case says what the whole does: with 2.0 there, whatever the body had, no body held a limit above 2)
+        self.result["cases"][0]["safety"] = self.result["safety"]
         if STATE["doubt"]:  # (times that: the safety factor without the bound for a crease)
             self.result.update(surely=STATE["doubt"] * self.result["safety"], open="the crease is steep")
         if STATE["sharp"]:  # (times that: the safety factor at a sharp inside corner)
@@ -312,10 +314,20 @@ def the_space():
     near(space.box[0], -15.0, "the box reaches the margin past the kept bodies")
     near(space.box[5], 15.0, "above too")
     # by hand: the box 90 x 30 x 20 less the tool 10 x 10 x 20, less two holes d 8 that stand 16 mm out on both sides (20 deep),
-    # less the room in front of each boss's two end faces, up to the box's end 5 mm on: 20 x 20 at the face, 30 x 30 at the end, the
-    # corners rounded by two cubes at the face and 5 mm more at the end
-    turn = min(2 * core.step_for(space.box, gen.settings(study)), 9.0)
-    heads = 4 * ((30**3 - 20**3) / 6 - (4 - math.pi) * ((turn + 5) ** 3 - turn**3) / 3 - math.pi * 16 * 5)
+    # less the room in front of each boss's two end faces, up to the box's end 5 mm on: 20 x 20 at the face, wider on every side by a round
+    # of 2.5 cubes that starts level with it, then by a slope of 45 degrees; the box ends 5 mm beside the boss
+    cube = core.step_for(space.box, gen.settings(study))
+    foot = 2.5 * cube * math.tan(math.pi / 8)
+    if 0 < math.hypot(5, 5) - 5 - foot < 0.3 * cube:  # (up to the box's corner, where a sliver would stay)
+        foot = math.hypot(5, 5) - 5 + 0.01
+    bend, heads, steps = foot / math.tan(math.pi / 8), 0.0, 100000
+    for k in range(steps):
+        z = 5 * (k + 0.5) / steps
+        w = math.sqrt(bend**2 - (bend - z) ** 2) if z < bend * (1 - math.sqrt(0.5)) else foot + z
+        # (at each corner a quarter of a disc, cut off by the box: on two sides, and only on one towards the other boss)
+        side = min(w, 5.0)
+        off = 0.5 * w * w * math.acos(side / w) - 0.5 * side * math.sqrt(w * w - side * side)
+        heads += 4 * 5 / steps * (400 + 60 * side + 20 * w + math.pi * w * w - 6 * off - math.pi * 16)
     near(space.shape.Volume, 90 * 30 * 20 - 10 * 10 * 20 - 2 * math.pi * 16 * 20 - heads, "the space's volume", 1e-5)
     screw = Part.makeCylinder(8, 5, V(0, 0, 10))  # (a head with its washer, twice as wide as the hole)
     check(space.shape.common(screw).Volume < 1e-6, "a screw's head has its place on the boss", space.shape.common(screw).Volume)
@@ -374,15 +386,18 @@ def sheets():
 
 def mouths():
     """The room in front of a hole's end, against volumes by hand: 8 mm deep, a slope to half of that, then upright, 4 mm of round between
-    the two and 2 mm at the rim."""
+    the two and 2 mm at the rim; for any shape it leaves the level of the face in a round of 5 mm."""
 
-    def turned(least, lean=45.0):
+    def turned(least, lean=45.0, bend=0.0):
         turn = math.radians(90.0 - lean)  # (from the slope to upright)
-        aside, cut = 4 / math.tan(math.radians(lean)), 4 * math.tan(0.5 * turn)
+        foot = bend * math.tan(0.5 * math.radians(lean))
+        aside, cut = foot + 4 / math.tan(math.radians(lean)), 4 * math.tan(0.5 * turn)
 
         def wide(z):
+            if z < bend * (1 - math.cos(math.radians(lean))):
+                return least + math.sqrt(bend**2 - (bend - z) ** 2)
             if z < 4 - cut * math.cos(turn):
-                return least + z * math.tan(turn)
+                return least + foot + z * math.tan(turn)
             if z < 4 + cut:
                 return least + aside - 4 + math.sqrt(16 - (4 + cut - z) ** 2)
             return least + aside - (2 - math.sqrt(4 - (z - 6) ** 2) if z > 6 else 0)
@@ -401,11 +416,11 @@ def mouths():
     near(sum(s.Volume for s in gen._mouth([boss], top, up, 4.0, how("cut"))), math.pi * 81 * 8, "straight for cutting")
     # (12.2 mm wide, a round of 2.88 mm taken off its foot and one of 3.2 mm off its rim: Pappus)
     off = sum(2 * math.pi * (12.2 - r * (10 - 3 * math.pi) / (12 - 3 * math.pi)) * (1 - math.pi / 4) * r**2 for r in (2.88, 3.2))
-    near(sum(s.Volume for s in gen._mouth([boss], top, up, 4.0)), turned(9), "any shape: a slope on every side")
+    near(sum(s.Volume for s in gen._mouth([boss], top, up, 4.0)), turned(9, bend=5), "any shape: a slope on every side, level with the face at first")
     near(sum(s.Volume for s in gen._mouth([boss], top, up, 4.0, how("print", 45.0, "+z"))), math.pi * 12.2**2 * 8 - off, "where a print goes up from the face: a round that starts flush with it")
     check(how("print", 45.0, "+z").key != how("print").key, "each build direction has rooms of its own")
     plate = Part.makeBox(80, 60, 10, V(-20, -30, 0)).cut(hole)
-    near(sum(s.Volume for s in gen._mouth([plate], top, up, 4.0)), turned(8), "a hole in a plate: a ring round it")
+    near(sum(s.Volume for s in gen._mouth([plate], top, up, 4.0)), turned(8, bend=5), "a hole in a plate: a ring round it")
     wall = Part.makeBox(4, 60, 20, V(10, -30, 10))
     room = gen._mouth([boss, wall], top, up, 4.0)
     check(all(s.isValid() and s.common(wall).Volume < 1e-6 for s in room), "another kept body beside it stays whole")
@@ -659,6 +674,7 @@ def corrected():
     STATE["finer"] = 0.95
     run, row = go(1.2, searches=1)
     check(row["state"] == core.MEETS and row["tries"] == 1 and len(Check.seen) == 4 and not Check.seen[2].size and Check.seen[3].size > 0 and Check.seen[1].like == Check.seen[0].result and Check.seen[1].size > 0, "a narrow pass is checked again with smaller elements, and so is its form", (row, len(Check.seen)))
+    check([c.asked for c in Check.seen] == [2.0] * 4, "and each check knows the safety factor asked for", [c.asked for c in Check.seen])
     near(row["safety"], 2.4 * 0.95, "and the lower number counts")
     check(any("made twice" in n and "2.4" in n and "2.28" in n for n in row["notes"]), "both can be read", row["notes"])
     run, row = go(1.05, searches=1)

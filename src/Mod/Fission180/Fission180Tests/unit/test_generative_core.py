@@ -487,6 +487,22 @@ class Tries(unittest.TestCase):
                     self.assertEqual(core.form_state(now)[0], core.UNCHECKED, core.form_state(now))
         self.assertEqual(shape_study_core.kept({"safety": 2, "a_new_kind": {"at": (1, 2)}, "notes": ["x"]}), {"safety": 2, "a_new_kind": {"at": [1, 2]}})
 
+    def test_a_raised_limit_needs_a_new_check(self):
+        """The checks look closer only at what could come under 1.5 times what they were made for: 3 times on three meshes that agree is no
+        pass by 2.5 where 2 was asked; 3.8 is. The solid and the form."""
+        chosen = copy.deepcopy(core.DEFAULTS)
+        chosen["light"].update(on=True, safety=2.0, movement=0.0)
+        goal, making = core.objectives(chosen)[0], core.makings(chosen)[0]
+        for safety, today, state in ((3.0, 2.0, core.MEETS), (3.0, 1.5, core.MEETS), (3.0, 2.5, core.UNCHECKED), (3.8, 2.5, core.MEETS), (3.0, 3.5, core.BELOW)):
+            for meshes in (1, 2, 3):
+                with self.subTest(safety=safety, today=today, meshes=meshes):
+                    body = {"safety": safety, "movement": 0.1, "mass": 0.05, "answers": [{"safety": safety, "movement": 0.1}] * meshes}
+                    row = dict(body, goal=goal, making=making, state=core.MEETS, why="", notes=[], make={"level": 0, "words": ""}, form=dict(body, make=None))
+                    chosen["light"]["safety"] = today
+                    now = core.judged(row, chosen)
+                    self.assertEqual((now["state"], core.form_state(now)[0]), (state, state), now["why"])
+                    self.assertEqual("Generate again" in now["why"], state == core.UNCHECKED, now["why"])
+
     def test_none_left_to_show(self):
         """"There is no outcome yet" was said of six that were hidden."""
         one, two = dict(making={"way": "free"}, material="Steel", state=core.BELOW), dict(making={"way": "mill"}, material="Steel", state=core.UNMADE)
@@ -496,6 +512,34 @@ class Tries(unittest.TestCase):
         self.assertIn("The only outcome of these does not meet", core.all_hidden([one, two], [two]))
         self.assertIn("None of the 2 outcomes is of this way of making", core.all_hidden([one, two], []))
         self.assertIn("another way of making", core.all_hidden([one], []))
+
+    def test_which_of_the_two_to_take(self):
+        """The solid when both hold, the form when only that does, neither when none does; the lightest is the lightest of those."""
+        def row(title, state, mass, form=None, form_mass=None, **more):
+            made = form and {"safety": form, "movement": 0.1, "mass": form_mass or mass, "answers": [{"safety": form, "movement": 0.1}] * 3, "make": None}
+            return dict({"title": title, "name": title, "state": state, "why": "", "stale": False, "goal": self.goal, "make": {"level": 0, "words": "Yes."}, "making": {"way": "free"},
+                         "material": "Steel", "mass": mass, "safety": 2.4, "movement": 0.1, "form": made}, **more)
+
+        def take(one):
+            return (core.taken(one) or {}).get("take")
+
+        self.assertEqual(take(row("A", core.MEETS, 0.05, 2.6)), core.SOLID)
+        self.assertEqual(take(row("A", core.MEETS, 0.05, 1.9)), core.SOLID)
+        self.assertEqual(take(row("A", core.UNCHECKED, 0.05, 2.6)), core.FORM)
+        for other in (row("A", core.UNCHECKED, 0.05, 1.9), row("A", core.UNCHECKED, 0.05), row("A", core.UNCHECKED, 0.05, 2.6, stale=True), row("A", core.UNCHECKED, 0.05, 2.6, met=False)):
+            self.assertIsNone(take(other))
+        heavy, light = row("Heavy", core.MEETS, 0.048, 2.5), row("Light", core.UNCHECKED, 0.0434, 2.59, 0.0433)
+        best, why = core.reasons([heavy, light])
+        self.assertIs(best, light)
+        self.assertIn("The editable form of Light: the lightest of these at 43.3 g", why)
+        self.assertIn("safety factor of 2.59", why)
+        self.assertEqual(light["state"], core.UNCHECKED)  # (the solid borrows nothing)
+        self.assertIn("Take the solid body; its editable form holds too", core.reasons([heavy])[1])
+        self.assertIn("Take the solid body: its editable form is below the limits.", core.reasons([row("B", core.MEETS, 0.05, 1.9)])[1])
+        self.assertNotIn("Take", core.reasons([row("B", core.MEETS, 0.05)])[1])
+        stiff = dict(self.goal, goal=core.STIFF, mass=0.05)
+        self.assertEqual(take(row("A", core.UNCHECKED, 0.05, 2.6, 0.0504, goal=stiff)), core.FORM)
+        self.assertIsNone(take(row("A", core.UNCHECKED, 0.05, 2.6, 0.053, goal=stiff)), "heavier than the target mass")
 
     def test_what_is_wrong_with_the_form(self):
         row = {"title": "Outcome 1", "state": core.UNMADE, "stale": False, "goal": self.goal, "make": {"level": 2, "words": "No."}, "making": {"way": "mill"},
@@ -592,8 +636,11 @@ class Tries(unittest.TestCase):
         rows = [{"seconds": 3000.0, "tries": 5, "cube": 1.5}, {"seconds": 60.0, "tries": 6, "cube": 2.4}]
         said = core.how_long([light], rows, 1.5)
         self.assertTrue("10 minutes each on this computer" in said and "about 60 minutes in all" in said, said)
-        self.assertIn("a small part", core.how_long([light], rows, 5.0))  # (another Detail: not measured here)
+        self.assertIn("a small part took", core.how_long([light], rows, 5.0))  # (another Detail: not measured here)
         self.assertEqual(core.how_long([], []), "")
+        self.assertIn("the editable forms, about 10 minutes each for a small part", core.how_long([light], []))
+        formed = [dict(rows[0], form={"safety": 2.5}, form_seconds=1200.0)]
+        self.assertIn("the editable forms, about 20 minutes each the last time", core.how_long([light], formed, 1.5))
 
     def test_why_it_got_no_lighter(self):
         rows = self.tries((1, 0.07, 2.9), (1, 0.06, 2.6))

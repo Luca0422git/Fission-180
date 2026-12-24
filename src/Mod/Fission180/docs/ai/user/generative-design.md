@@ -60,6 +60,11 @@ checked at most, and the lightest that holds stays.
   much stronger than you asked, it says why it got no lighter.
 - One weight of a small part takes about three minutes, a finer Detail longer. The window says before you start how long all of it may
   take.
+- **The solids come first, the editable forms after them.** As soon as a part is in the list you can look at it in Explore and make a
+  body of it. When every part is there, their editable forms are made one after the other. That takes a while: for one small part on a busy
+  computer, a minute and a half to make the form and eight and a half to check it once. Close to the limit it is checked up to three times.
+- **Cancel** while the forms are being made ends only the forms. Every part stays, and its text says when its form was not made or
+  not checked. Before a part is in the list, Cancel throws it away.
 - A part that only just passes is checked a second time with a finer mesh, and the lower number counts. You can read both.
 - When none passes, the part says so and is never recommended.
 - A part that lost more than a quarter of a face that is held or loaded has no safety factor: the study would not have pressed on what
@@ -71,6 +76,9 @@ checked at most, and the lightest that holds stays.
 
 - The line at the top recommends one and says why. An unrestricted part has no printer or cutter to suit. When it still
   comes out heavier than a printed or milled one, the line says so: the search had less luck there, and the lighter part is the better one.
+- An outcome has up to two bodies, a **solid** and an **editable form**, and each is checked by itself. Sometimes the study cannot settle
+  a corner between two small flat faces of the solid, and the smooth form has no such corner. Then the list says both ("not checked",
+  "form holds"), the line at the top says which of the two to take, and that button has a blue edge.
 - **Only what meets the limits** hides the others. When none is left, the line says how many are hidden.
 - Click a part to see it in the 3D view. Ctrl+click up to four to see them side by side.
 - A part that did not reach what you asked stays in the list and says so. It is never recommended.
@@ -81,7 +89,8 @@ checked at most, and the lightest that holds stays.
   them are taken as drilled.
 - **Every part is judged by today's limits.** Raise the safety factor from 2 to 4, and the parts made for 2 say "Below the limits" at
   once, without a new run; put it back, and they hold again. A part that comes close to a limit it was not made for says "Not checked"
-  until you generate again, because it was not checked finely enough for that limit.
+  until you generate again, because it was not checked finely enough for that limit. After you raise the safety factor that goes for
+  every part with less than 1.5 times the new one: raise it from 2 to 2.5, and a part needs 3.75 to count without a new run.
 - "Out of date" means that another part would come out today, so generate again. That is after a change of the space, the loads, the
   kept or avoided bodies or their material, and after a change of how it is made: print angle, build direction, cutter, sheet. It is
   never recommended. A part that is too weak as well says both. So is a part made for a target mass once you take the target away.
@@ -103,7 +112,7 @@ checked at most, and the lightest that holds stays.
   editable form: safety factor ..."). A form near the limit is checked on finer meshes as well, and one that is too weak says so in
   the outcome's text, in the message and in the body's name, even where the solid holds: take the solid then. After pulling it, run a
   study again. The button is grey, with the reason, where no form came out
-  (thin or crowded places) or where the part does not hold.
+  (thin or crowded places) or where the part is too weak.
 
 Your own bodies are hidden, not changed. One Undo takes it all back.
 

@@ -46,6 +46,8 @@ REACH = 0.6  # cubes: how far past a ball in the material a cube may lie and sti
 HOLD = 1.3  # cubes: how thick the material under a kept face is at least
 SHALLOW = 0.25  # cubes: how far a calmer surface may be pushed in for the weight asked for (then it stays heavier, and says so)
 EASED = 2.5  # cubes: how far round a place where facets go through one another the surface is rounded (Work.eased)
+FILLET = 0.0  # cubes: inside corners of the free surface are filled up to this radius
+SLANT = 0.04  # of that radius: how far behind a kept face the ball is that a filling follows
 BUBBLE = 8  # cubes: a closed space in the material smaller than this is filled
 FINE = 2.0**-17  # mm: the free surface's corners lie on multiples of this (keeps the exact cutting's numbers short)
 
@@ -111,6 +113,7 @@ class Work:
         self.asked = None
         self.room = _depth(np.pad(np.maximum(self.filled, self.held), PAD) - 0.5)  # how deep in the original
         self.halves = None  # the material there must be, and there may be, in cubes half as big, for against_density
+        self.kept_depth = None  # (of _fillets)
         self.outside = None  # cubes from each padded cube to where the free surface ends outside the original
 
     def anew(self):
@@ -231,8 +234,9 @@ class Work:
         return _joins(body_, least & ~body_, 2 * 8), _joins(most, body_ & ~most, 2 * 8)
 
     # -------------------------------------------------------------- 3: the surface
-    def surface(self, field):
-        """The surface where the field is 0, in cubes of the grid: closed, seen from outside counter-clockwise."""
+    def surface(self, field, fillet=0.0):
+        """The surface where the field is 0, in cubes of the grid: closed, seen from outside counter-clockwise. `fillet`
+        (cubes): inside corners tighter than this are filled up to it (_fillets)."""
         from scipy import ndimage
 
         if self.outside is None:
@@ -250,6 +254,8 @@ class Work:
             f = ndimage.zoom(coarse, [a / b for a, b in zip(n, coarse.shape)], order=3, mode="nearest", grid_mode=False)
             if self.calm:
                 f = np.clip(f, *_between(coarse))
+        if fillet:
+            f = self._fillets(f, fine, fillet)
         for axis in range(3):  # (closed at the far ends, whatever is there)
             ends = np.moveaxis(f, axis, 0)
             ends[0] = np.minimum(ends[0], -0.5)
@@ -261,6 +267,48 @@ class Work:
         if not len(t):
             return np.zeros((0, 3)), np.zeros((0, 3), dtype=np.int64)
         return p.astype(float) / fine - 1.0 - PAD + 0.5, t.astype(np.int64)
+
+    def _fillets(self, f, fine, radius):
+        """`f` (`fine` points to a cube) with every inside corner filled up to a ball of `radius` cubes, between the free surface
+        and itself or a volume to keep: all that no such ball can touch from outside. Only ever more material, and nowhere
+        where that would shut an opening or join two ribs."""
+        from scipy import ndimage
+
+        at = np.stack(np.meshgrid(*[np.arange(n) / fine - 0.5 for n in f.shape], indexing="ij"), axis=-1) - PAD  # (in cubes)
+        there = _depth(f) / fine
+        if self.kept_depth is None or self.kept_depth.shape != f.shape:
+            self.kept_depth = np.full(f.shape, -np.inf, dtype=np.float32)
+            for p, t in self.volumes:
+                q = (p - self.grid.origin) / self.step
+                here = ((at > q.min(axis=0) - 4.0) & (at < q.max(axis=0) + 4.0)).all(axis=-1)
+                self.kept_depth[here] = np.maximum(self.kept_depth[here], _signed(at[here], q, t))
+        # (it runs out on a kept face at some 30 degrees: along it, the cut would leave slivers without end)
+        there = np.maximum(there, self.kept_depth - SLANT * radius)
+        full = _depth(there * fine + radius * fine) / fine - radius
+        room = ndimage.map_coordinates(self.room, (at + PAD - 0.5).reshape(-1, 3).T, order=1, mode="nearest").reshape(f.shape) > 0
+        base = (there > 0) & room
+        extra = (full > 0) & room & ~base
+        # (where a filling would shut an opening or join two ribs it is made less deep, in steps, and none at last)
+        most = np.full(f.shape, np.inf)
+        left = extra
+        for deep in (0.7, 0.55, 0.45, 0.35, 0.28, 0.21, 0.14, 0.07, 0.0):
+            label, _many = ndimage.label(left, np.ones((3, 3, 3)))
+            bad = np.zeros_like(extra)
+            for k, box in enumerate(ndimage.find_objects(label), 1):
+                box = tuple(slice(max(0, side.start - 2), side.stop + 2) for side in box)
+                one = label[box] == k
+                if _euler(base[box] | one) != _euler(base[box]):
+                    bad[box] |= one
+            if not bad.any():
+                break
+            # (deeper again little by little away from there: a step would be a new corner)
+            away = np.maximum(0.0, ndimage.distance_transform_edt(~bad) - 2.0) / fine
+            most = np.minimum(np.where(bad, deep * radius, most), deep * radius + 0.5 * away)
+            left = bad & (there > -deep * radius)
+        self.unfilled = int(bad.sum()) / fine**3
+        full = np.minimum(full, there + most)
+        near = ndimage.binary_dilation((full - there > 0.03) & (np.abs(there) < radius), np.ones((3, 3, 3)))
+        return np.where(near, np.maximum(f, full), f).astype(np.float32)
 
     def around(self):
         """The triangles of the original and of the kept volumes, in cubes of the grid."""
@@ -352,6 +400,8 @@ class Work:
         within = np.minimum(field, self.room)
         half, gap = _half_width(within), _half_width(-within)
 
+        last = []  # (the field of the newest surface)
+
         def at(shift):
             """The surface moved out by `shift` cubes, and the volume it gives."""
             self.say(min(0.55, 0.3 + 0.03 * len(tried)), "Finding the volume")
@@ -371,7 +421,8 @@ class Work:
                 # (only what is near the surface counts: how deep the empty beside it is would eat a rib away)
                 near = np.clip(moved, -0.4, 0.4)
                 moved += self.soft * (ndimage.gaussian_filter(near, 0.8, mode="nearest") - moved)
-            free = self.surface(self.ruled(moved))
+            last[:] = [self.ruled(moved)]
+            free = self.surface(last[0])
             have = self.volume_of(*free)
             tried.append((shift, have))
             return free, have
@@ -388,6 +439,8 @@ class Work:
         best, off = None, 0.0  # (off: what the exact cutting gives more than volume_of)
         for turn in range(3):
             shift, free = _found(at, tried, self.asked - off, WITHIN * self.asked)
+            if FILLET:
+                free = self.surface(last[0], FILLET)
             lo = 0.55 + 0.12 * turn
             self.say(lo, "Making the surface")
             p, t = _fewer(*free, self.faces, 0.03)
@@ -514,6 +567,26 @@ def _run_on(rho, known):
         return rho
     at = ndimage.distance_transform_edt(~known, return_distances=False, return_indices=True)
     return rho[tuple(at)]
+
+
+def _signed(at, p, t):
+    """How deep each place `at` lies in the closed mesh (p, t): less than 0 outside."""
+    import vtk
+    from vtk.util import numpy_support
+
+    body_ = vtk.vtkPolyData()
+    points = vtk.vtkPoints()
+    points.SetData(numpy_support.numpy_to_vtk(np.ascontiguousarray(p, dtype=float), deep=1))
+    cells = vtk.vtkCellArray()
+    cells.SetCells(len(t), numpy_support.numpy_to_vtkIdTypeArray(
+        np.hstack([np.full((len(t), 1), 3), t]).astype(np.int64).reshape(-1), deep=1))
+    body_.SetPoints(points)
+    body_.SetPolys(cells)
+    far = vtk.vtkImplicitPolyDataDistance()
+    far.SetInput(body_)
+    out = vtk.vtkDoubleArray()
+    far.FunctionValue(numpy_support.numpy_to_vtk(np.ascontiguousarray(at, dtype=float), deep=1), out)
+    return -numpy_support.vtk_to_numpy(out)
 
 
 def _depth(f):
