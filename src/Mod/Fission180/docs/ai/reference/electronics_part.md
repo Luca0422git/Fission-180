@@ -13,7 +13,7 @@ Change the electronic parts of a design's own, by a list of operations: one undo
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `ops` (required) | array of objects |  |  | at least 1 item(s), at most 200 item(s) | the operations, in order |
-| `design` | string |  |  |  | which electronics design (its name); only needed with several |
+| `design` | string |  |  |  | the design's name; only with several |
 
 ## Answer
 

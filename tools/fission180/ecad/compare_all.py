@@ -29,6 +29,7 @@ import concurrent.futures
 import fcntl
 import functools
 import hashlib
+import itertools
 import json
 import os
 import re
@@ -70,9 +71,35 @@ def finding(kind, text, place=None, **more):
 def _schematic(design):
     if design.schematic is None:
         raise NotCompared("the design has no schematic")
-    if design.schematic.suffix == ".sch":
-        raise NotCompared("a schematic of KiCad 5: kicad-cli does not read those (see compare_old.py)")
+    if design.schematic.suffix == ".sch":  # kicad-cli does not read those of KiCad 5: it gets what we made of it
+        return _converted(design)
     return design.schematic
+
+
+def _converted(design):
+    """KiCad 5's schematic as Fission 180 saves it, in a folder of its own."""
+    from fission180.ecad import model
+    from fission180.ecad.kicad import pro, project, sch
+
+    # (the ids that KiCad 5 did not give are the same ones each time, so that KiCad's kept answers fit)
+    count, random = itertools.count(1), model.new_uid
+    model.new_uid = lambda: "f1551080-0000-4000-8000-%012x" % next(count)
+    try:
+        made, _report = project.open_project(design.schematic)
+    finally:
+        model.new_uid = random
+    folder = KEPT / "kicad5-sch" / design.id
+    for name, text in sch.write(made.schematic).items():
+        path = folder / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+    root = folder / made.schematic.root
+    root.with_suffix(".kicad_pro").write_text(pro.write(made.rules, root.stem), encoding="utf-8")
+    return root
+
+
+def _notes(design):
+    return ["KiCad 5's schematic as Fission 180 saves it"] if design.schematic.suffix == ".sch" else []
 
 
 def netlist(design):
@@ -93,7 +120,7 @@ def netlist(design):
         )
         out.append(finding(next(name for start, name in words if re.search(start, text)), text))
     bad = len({one["text"].split(":")[0] for one in out if one["text"].startswith("net ")})
-    return {"what": "nets", "same": max(0, nets - bad), "found": out}
+    return {"what": "nets", "same": max(0, nets - bad), "found": out, "notes": _notes(design)}
 
 
 def erc(design):
@@ -101,7 +128,7 @@ def erc(design):
     import compare_erc
 
     path = _schematic(design)
-    known = baseline.load(design).erc
+    known = kicad_run.erc(path, VERSION) if path != design.schematic else baseline.load(design).erc
     if known is None:
         raise NotCompared("KiCad gave no ERC report")
     compare_erc.files.kept = lambda folder, path, kind, ask: known
@@ -142,7 +169,7 @@ def erc(design):
             moved += 1
             text = "%s (%s) on %s" % (text, level, sheet)
             out.append(finding("%s: KiCad names another place" % rule, text, [x, y]))
-    return {"what": "findings", "same": max(0, same - moved), "found": out, "aside": aside}
+    return {"what": "findings", "same": max(0, same - moved), "found": out, "aside": aside, "notes": _notes(design)}
 
 
 @functools.cache
@@ -458,10 +485,7 @@ def positions(design):
 def bom(design):
     import fab_vs_kicad
 
-    _schematic(design)
-    if design.schematic != design.board.with_suffix(".kicad_sch"):
-        raise NotCompared("the schematic has another name than the board")
-    said, found = fab_vs_kicad.compare_bom(design.board, VERSION)
+    said, found = fab_vs_kicad.compare_bom(_schematic(design).with_suffix(".kicad_pcb"), VERSION)
     number = re.match(r"\d+", said)
     if not number:
         raise NotCompared(said)
@@ -508,6 +532,17 @@ def schematic_through(design):
     """The schematic read and written by us: nothing is missing, KiCad finds the same netlist and ERC."""
     import kicad_files
 
+    if design.schematic and design.schematic.suffix == ".sch":
+        # KiCad 5's: is each pad on the net that the project's own board says (KiCad 5 took them from this schematic)?
+        import compare_old
+
+        answer = compare_old.compare(design.schematic, str(design.new_board))
+        out = [
+            finding("another net than on the board", "%s on the board is here %s" % (net, ours))
+            for net, ours in answer["differ"]
+        ]
+        notes = ["KiCad 5's schematic: %d of %d nets are as on the board" % (answer["same"], answer["nets"])]
+        return {"what": "schematics", "same": int(not out), "found": out, "notes": notes + answer["notes"]}
     answer = kicad_files.check_schematic(_schematic(design))
     out = [finding("a piece of the file " + one.split(": ")[1], one) for one in answer["lost"]]
     if answer["netlist"]:
@@ -541,7 +576,7 @@ USES = {  # the comparing scripts each step is made of (their imports are follow
     "positions": ["fab_vs_kicad"],
     "bom": ["fab_vs_kicad"],
     "board": ["board_through"],
-    "schematic": ["kicad_files"],
+    "schematic": ["kicad_files", "compare_old"],
 }
 BOARD = [MODULE / "fission180/ecad/kicad" / name for name in ("pcb.py", "pro.py")]
 MORE = {"gerbers": [MODULE / "fission180/ecad/gerber.py"] + BOARD, "drc": BOARD, "drill": BOARD, "positions": BOARD}
@@ -593,6 +628,7 @@ def _code(step):
             "_rows",
             "finding",
             "_schematic",
+            "_converted",
             "_texts",
             "_letters",
             "_Pieces",
