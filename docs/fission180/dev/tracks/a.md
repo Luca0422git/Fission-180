@@ -116,7 +116,13 @@ And the loud ones (a step was red or switched off although its face was there):
   Asymmetric set**: the other edges keep the radii they had, and the side that Distance 1 was on. Proof: three edges
   in a row round from 1 to 4 mm, the middle one gone: the same volume (50,748.768 mm³) as the two others rounded by hand
   with the radii worked out on paper. Opened in its dialog, the step shows the two pieces as two sets with those radii.
-- **A slot across a bevelled edge that is made shorter again**: the edge is whole, but the bevel was red.
+- **A slot across a bevelled edge that is made shorter again**: the edge is whole, but the bevel was red. A bevel that was
+  on every piece of the edge is on the whole edge now, and on every piece again when the slot comes back. One that was
+  on *one* of the pieces only is red while there is no such piece, and back on its own piece afterwards.
+  (My first repair of this, at 20:40, took the whole edge in both cases, and the bevel came back on the *other* piece without
+  a word: a silent fault that I had made myself. The big search found it the same evening; six checks watch it now.)
+- **Six pins repeated by a pattern, the plate made thicker and thin again**: the bevel of the sixth pin was left out
+  ("1 of its 6 edges is no longer there") although the pin was there. Each pin's rim is told by its place in the pattern now.
 - More than six steps in a row that keep no names (Press Pull, Delete Face, Move, Scale...): the seventh was
   switched off.
 - **Imported bodies (STEP)**: a fillet, sketch, hole, Press Pull, shell or joint on one keeps its place when a

@@ -388,6 +388,24 @@ def follow(linked, name, rec):
         return None
 
 
+def find_again(linked, pool, rec, taken):
+    """refind.find_again(), and where that cannot tell which of several alike it is: the one made by the same
+    sketch curves that is on the copy `rec` was on. (Of six pins' rims the last one was given up when the five
+    others were found: FreeCAD names the copies alike, and "one of several is left" is no answer.)
+    """
+    from . import refind
+
+    found = refind.find_again(pool, rec, taken)
+    if found.name is not None or not rec or not rec.get("p") or not refind.origins_of(rec):
+        return found
+    name = follow(linked, "?%s0" % rec["k"], rec)
+    if name in (None, GONE) or name in taken:
+        return found
+    if name not in ["%s%d" % (rec["k"], i) for i in pool.made_by(rec["k"], rec)]:
+        return found
+    return refind.Found(name, refind.MADE, 1)
+
+
 def _switched_off(linked, step_name):
     from . import pattern
 

@@ -697,7 +697,7 @@ def _wrong(
             taken.setdefault(linked.Name, set()).add(short)
     for e, k, linked, short, rec, lost in wrong:
         used = taken.setdefault(linked.Name, set())
-        result = finder.find_again(finder.pool_of(linked.Shape, linked), rec, used)
+        result = pattern_copies.find_again(linked, finder.pool_of(linked.Shape, linked), rec, used)
         # (a lost one whose own step went stays lost, whatever is near: the timeline says so)
         sure = result.why in finder.SURE + (finder.TOGETHER,)
         if result.name is None or ((strict or (lost and not near)) and not sure):
@@ -1057,7 +1057,7 @@ def _in_order(obj, prop, memory=PICKS):
 
 def how_many(doc, base, more):
     """`base` was computed: the fillets, chamfers, shells and drafts right behind it take back a
-    pick that is there again, and (`more`: it has more faces or edges now) all the pieces of one
+    pick that is there again, and (`more`: it has another number of faces or edges now) all the pieces of one
     that was cut (some_picks.py)."""
     for user in {user.Name: user for user in base.InList}.values():
         if sketch_kept.kept(user):
@@ -1545,8 +1545,9 @@ class Keeper:
         _renumbered(obj, before, on_copy, self._numbers_below(obj), self._renamed)
         if self._pending:  # (lost now, by our own word: the step goes on without)
             self._fix(doc, obj)
-        # (a step just put in, before a chamfer, has no numbers of before: it can have cut its edge too)
-        how_many(doc, obj, bool(now and (before is None or now[1:] > before[1:])))
+        # (a step just put in, before a chamfer, has no numbers of before: it can have cut its edge too;
+        # a slot opened to the side cuts the edge there and leaves the part with fewer edges than before)
+        how_many(doc, obj, bool(now and (before is None or now[1:] != before[1:])))
 
     def _still_that_one(self, obj, lost):
         """The picks on `obj` that were lost until now (`lost`) and that FreeCAD found by their old

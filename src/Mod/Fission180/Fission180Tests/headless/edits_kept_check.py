@@ -15,7 +15,9 @@ case that lost something and "edits kept done <n> lost <k>" at the end.
 """
 
 import itertools
+import math
 import os
+import tempfile
 import traceback
 
 import FreeCAD as App
@@ -1193,6 +1195,84 @@ def check_variable_edge_cut():
     return "; ".join(bad)
 
 
+def check_half_an_edge(how, which):
+    """A slot cuts a plate's edge in two; `how` stands on the `which` piece(s). The slot is moved off the
+    edge and back. A step on one of the two is red with the reason meanwhile and on that same piece
+    afterwards (it took the whole edge without a word, and came back on the other piece: 2026-12-23); one on
+    both is on the whole edge, then on both again. Put back by hand, by Undo, and in the file saved while
+    the slot was away."""
+    from fission180 import picks, timeline_ops
+
+    picks.install()
+    steps = [
+        sketch("s0", "XY", [rect("o", 0, 0, 100, 40)]),
+        extrude("e0", "s0", 20, "new_body"),
+        sketch("s1", "XY", [rect("k", 30, -5, 50, 15)], 20, face(UP, z=20)),
+        extrude("e1", "s1", -6, "cut"),
+    ]
+    b, bad = _build("Half", steps), []
+    cut, slot = b.objects["e1"], b.objects["s1"]
+
+    def pieces():
+        found = []
+        for i, edge in enumerate(cut.Shape.Edges):
+            box = edge.BoundBox
+            if max(abs(box.YMin), abs(box.YMax), abs(box.ZMin - 20), abs(box.ZMax - 20)) < 1e-6:
+                found.append((round(box.XMin, 6), round(box.XMax, 6), "Edge%d" % (i + 1)))
+        return sorted(found)
+
+    there = pieces()
+    if [row[:2] for row in there] != [(0, 30), (50, 100)]:
+        return "the slot leaves %s" % (there,)
+    mine = {"left": there[:1], "right": there[1:], "both": there}[which]
+    step_ = b.body.newObject("PartDesign::" + how, how)
+    step_.Base = (cut, [name for _x0, _x1, name in mine])
+    setattr(step_, "Radius" if how == "Fillet" else "Size", 2)
+    timeline_ops.recompute(b.doc)
+    # what 2 mm off a square edge takes away, for each mm of it
+    each = 4 - math.pi if how == "Fillet" else 2.0
+    long = sum(x1 - x0 for x0, x1, _name in mine)
+    want = 80000 - 20 * 15 * 6 - each * long
+
+    def expect(what, volume, red=False):
+        kind, said = timeline_ops.problem(step_)
+        on = [row[:2] for row in pieces() if row[2] in step_.Base[1]]
+        if red:
+            if kind != "error" or "gone" not in said:
+                bad.append("%s: not red with the reason, but %r %r on %s" % (what, kind, said, on))
+        elif kind or abs(step_.Shape.Volume - volume) > 1e-6:
+            bad.append("%s: %.6f, not %.6f, %r %r on %s" % (what, step_.Shape.Volume, volume, kind, said, on))
+        elif len(pieces()) == 2 and on != [row[:2] for row in mine]:
+            bad.append("%s: on %s, not on %s" % (what, on, mine))
+
+    expect("made", want)
+    was = App.Placement(slot.AttachmentOffset)
+    off = App.Placement(V(0, 10, 0), App.Rotation()).multiply(was)
+    away, doc = (80000 - 20 * 20 * 6 - each * 100, which != "both"), b.doc
+    for turn in ("back", "undone", "reopened"):
+        doc.UndoMode = 1
+        doc.openTransaction("Move the slot")
+        slot.AttachmentOffset = off
+        timeline_ops.recompute(doc)
+        doc.commitTransaction()
+        expect("away, to be " + turn, *away)
+        if turn == "undone":
+            doc.undo()
+        elif turn == "reopened":
+            names = [obj.Name for obj in (cut, slot, step_)]
+            with tempfile.TemporaryDirectory() as folder:
+                path = os.path.join(folder, "half.FCStd")
+                doc.saveAs(path)
+                App.closeDocument(doc.Name)
+                doc = App.openDocument(path)
+            cut, slot, step_ = (doc.getObject(name) for name in names)
+        if turn != "undone":
+            slot.AttachmentOffset = was
+        timeline_ops.recompute(doc)
+        expect(turn, want)
+    return "; ".join(bad)
+
+
 def pins(p):
     """Low pins on a plate, repeated in two directions, their upper rims bevelled: the lower rims are
     circles of the same size between a flat face and the pin too."""
@@ -1255,6 +1335,12 @@ CHECKS = [
     ("sets_slot_bevel", bevelled, {}, _cut_slot, {}, _bevelled_fresh),
     ("sets_slot_round", bevelled, ROUNDS, _cut_slot, ROUNDS, _bevelled_fresh),
     ("variable_edge_cut", check_variable_edge_cut),
+    ("half_left_fillet", lambda: check_half_an_edge("Fillet", "left")),
+    ("half_left_chamfer", lambda: check_half_an_edge("Chamfer", "left")),
+    ("half_right_fillet", lambda: check_half_an_edge("Fillet", "right")),
+    ("half_right_chamfer", lambda: check_half_an_edge("Chamfer", "right")),
+    ("half_both_fillet", lambda: check_half_an_edge("Fillet", "both")),
+    ("half_both_chamfer", lambda: check_half_an_edge("Chamfer", "both")),
     ("slot_there_and_shorter", bevelled, {"kind": "plain"}, _both(_cut_slot, _slot_shorter),
      {"kind": "plain"}, _bevelled_in),
     ("sets_slot_and_shorter", bevelled, ROUNDS, _both(_cut_slot, _slot_shorter), ROUNDS, _bevelled_in),
