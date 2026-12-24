@@ -20,6 +20,11 @@ fi
 git merge-base --is-ancestor HEAD "$TRUNK" && { echo "nothing to deliver"; exit 0; }
 git log -1 --format=%B | grep -qF "[skip ci]" || { echo "the last commit's text has no [skip ci]"; exit 5; }
 PY="${FISSION180_PYTHON:-python3}"
+# the AI's copy of the guides is made from the guides: a join leaves it out of date
+if [ -z "$(git status --porcelain -uno)" ] && ! "$PY" tools/fission180/make_ai_docs.py --check > /dev/null 2>&1; then
+    "$PY" tools/fission180/make_ai_docs.py > /dev/null && git add -A src/Mod/Fission180/docs/ai &&
+        git commit -q -m "The AI's copy of the guides, made again [skip ci]"
+fi
 (cd src/Mod/Fission180 && timeout 600 "$PY" -m pytest -q -x -p no:cacheprovider --durations=5 Fission180Tests/unit/test_ecad_*.py \
     Fission180Tests/unit/test_{layout_items_source,neon_panels,ai_wire,every_tool_called,typed_numbers}.py) || {
     echo "NOT delivered: a test fails"; exit 6; }
