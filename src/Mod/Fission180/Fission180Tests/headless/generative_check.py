@@ -90,6 +90,8 @@ class Made:
         self.shape = shape
         p, t = shape.tessellate(0.1)
         self.points = np.array([tuple(q) for q in p], float)
+        if STATE["full"] and STATE["volume"] and len(STATE["asked"]) == 1:  # (the first shape gets no heavier than so much)
+            self.facts = {"asked": STATE["volume"], "volume": min(STATE["volume"], STATE["full"]), "shift": 0.0}
         self.triangles = np.array(t)
 
 
@@ -137,7 +139,7 @@ class Check:
 
 
 STATE = {"asked": [], "problems": [], "slow": 0.0, "options": [], "refuse": False, "unsound": 0, "bodies": [], "finer": 1.0, "blind": False, "met": True, "breaks": 0}
-STATE["unlaid"] = False
+STATE.update(unlaid=False, full=None)
 STATE["high"] = None  # MPa: the search's own estimate
 STATE.update(safety=2.0, first=None, more=1.0, follow=False)  # follow: a heavier body is a stronger one
 
@@ -492,6 +494,14 @@ def corrected():
     run, row = go(0.3, refuse=True)
     check(run.tasks[0].state == gen.DONE and row["state"] == core.BELOW and row["tries"] == 1, "no stronger one possible: the first stays, marked", row)
     check(any("Even the whole part" in n for n in row["notes"]), "with the reason", row["notes"])
+    run, row = go(0.95, searches=1)
+    tried = STATE["volume"]
+    STATE["full"], count = 1.001 * STATE["first"], len(Check.seen)
+    run, row = go(0.95, searches=2)
+    check(tried > STATE["first"] and len(STATE["asked"]) == 2 and row["state"] == core.MEETS, "a shape that gets no thicker: another search at once", (STATE["asked"], row["tries"]))
+    masses = [c.result["mass"] for c in Check.seen[count:] if c.result and not c.size]
+    check(sum(abs(m / masses[0] - 1) < 0.005 for m in masses) == 1, "and the body that missed its weight is no try", masses)
+    STATE["full"] = None
     gen.change_settings(study, {"light": {"on": False}, "stiff": {"on": True}})
     STATE["safety"] = 2.0
     run, row = go(0.6)

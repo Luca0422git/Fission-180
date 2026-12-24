@@ -292,6 +292,21 @@ def mass_for(goal, tries, least=0.0, most=float("inf")):
     return float(mass) if tries[-1]["mass"] < mass <= most else None
 
 
+def of_no_use(tries):
+    """"" or a sentence: the last two bodies are both weakest at a rim that is held Fixed, and the heavier one is hardly stronger. More
+    weight elsewhere does nothing there."""
+    if len(tries) < 2:
+        return ""
+    one, two = sorted(tries[-2:], key=lambda t: t["mass"] or 0.0)
+    if any(t.get("good") or not t.get("rim") or not t.get("found") or not t["mass"] for t in (one, two)) or two["mass"] < 1.02 * one["mass"]:
+        return ""
+    if two["found"] >= 1.05 * one["found"]:
+        return ""
+    return "More weight elsewhere does not help there: %s %% more made it %s." % (
+        fmt(100 * (two["mass"] / one["mass"] - 1), 2),
+        "no stronger" if two["found"] <= 1.005 * one["found"] else "only %s %% stronger" % fmt(100 * (two["found"] / one["found"] - 1), 2))
+
+
 def next_try(goal, tries, least=0.0, most=float("inf")):
     """{"mass": kg, "shape": number or None} of the next try, or None when no other one is worth it.
     tries: [{"shape": which search it came from, "found" (the real study's safety factor), "moved", "mass", "wanted" (the mass
@@ -303,6 +318,8 @@ def next_try(goal, tries, least=0.0, most=float("inf")):
     does (shape None) a new search is made for the mass. A body that holds is not the end while tries are left: a thinner one, and
     then another search with less material, may hold too."""
     if not tries or len(tries) >= TRIES:
+        return None
+    if of_no_use(tries):
         return None
     if goal["goal"] != LIGHT and (goal.get("mass") or any(t["good"] for t in tries)):
         return None  # (the stiffest part: a mass that was asked for stays; without one it gets heavier until it holds)

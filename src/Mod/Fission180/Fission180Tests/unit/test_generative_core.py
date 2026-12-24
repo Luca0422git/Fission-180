@@ -347,6 +347,20 @@ class Tries(unittest.TestCase):
         rows[0]["stuck"] = [75.93]
         self.assertEqual(core.next_try(self.goal, rows, 18.9)["shape"], 1)  # (thinner may do)
 
+    def test_weight_that_does_not_help_a_held_rim(self):
+        """2026-12-24, cut: weakest at the rim of a hole held Fixed, however heavy the rest got."""
+        rows = self.tries((1, 50.0, 1.90), (2, 54.27, 1.97))
+        self.assertEqual(core.of_no_use(rows), "")
+        self.assertIsNotNone(core.next_try(self.goal, rows, 18.9))
+        for row in rows:
+            row["rim"] = "Left"
+        self.assertIn("8.5 % more made it only 3.7 % stronger", core.of_no_use(rows))
+        self.assertIsNone(core.next_try(self.goal, rows, 18.9))
+        rows[1]["found"] = 2.0
+        self.assertEqual(core.of_no_use(rows), "")
+        rows[1].update(found=1.97, good=True)
+        self.assertEqual(core.of_no_use(rows), "")
+
     def test_the_same_search_is_not_made_twice(self):
         """2026-12-24: 44.96 g gave no sound solid, 48.51 g of the same shape was too weak, and 44.96 g was searched again."""
         rows = self.tries((1, 52.9, 2.54), (2, 48.51, 1.33))

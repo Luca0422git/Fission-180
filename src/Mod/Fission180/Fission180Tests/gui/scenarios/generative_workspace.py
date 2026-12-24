@@ -7,7 +7,8 @@ S  New Study; Keep: two bodies clicked in the 3D view; Avoid: one; Preview Space
    Materials changed in their dialogs; Undo takes each back, Redo gives it back.
 G  Generate: the outcomes to come are listed; each one's bar moves; they are in the browser at the end.
 E  Explore: the pictures, the table and the chart; two outcomes chosen show side by side in the 3D view; Close: the design.
-M  Make a Body of It: one solid in the design, the kept bodies hidden and unchanged; Design shows it."""
+M  Make a Body of It: one solid in the design, the kept bodies hidden and unchanged; one Undo; then as a form;
+   Design shows it."""
 
 import os
 
@@ -286,8 +287,31 @@ def made():
     h.check("the kept bodies are hidden, not changed", not keep["left"].ViewObject.Visibility and keep["left"].Shape.isValid())
 
 
-def in_design():
+def made_bodies():
+    return [b for b in keep["doc"].findObjects("PartDesign::Body") if b.Label.startswith("Design from")]
+
+
+def make_form():
     h.shot("made")
+    keep["doc"].undo()
+    h.check("one Undo takes it away", made_bodies() == [])
+    explore().open_explore(study())
+    button = explore().window("explore").make_form
+    h.check("a form can be made of it", button.isEnabled(), button.toolTip())
+    st.click_widget(button)
+
+
+make_form.done = lambda: made_bodies() != []
+make_form.done_what = "the outcome as a form"
+
+
+def form_made():
+    body = made_bodies()[0]
+    h.check("the form is one solid", len(body.Shape.Solids) == 1 and body.Shape.isValid())
+
+
+def in_design():
+    h.shot("form")
     from fission180 import timeline_ui
 
     high = timeline_ui.widget().height()
@@ -297,6 +321,6 @@ def in_design():
 steps = [design] + ws.leg("menu", lambda: ws.menu("generative"), "generative") + [new_study, keep_left, keep_right, avoid_one, space_set, loads]
 steps += [dialog("Objective"), objective, dialog("Ways of Making"), ways, undone, dialog("Study Materials"), materials]
 steps += [dialog("Symmetry", "DESIGN SPACE"), look("symmetry"), dialog("Study Settings", "STUDY"), look("settings")]
-steps += [space, space_seen, generate, go, generated, explored, table, chart, close, make, made]
+steps += [space, space_seen, generate, go, generated, explored, table, chart, close, make, made, make_form, form_made]
 steps += ws.leg("menu_design", lambda: ws.menu("design"), "design") + [in_design]
 h.run("generative_workspace", steps, paced_by="state")

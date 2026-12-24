@@ -1094,11 +1094,11 @@ class Run:
             if "measured" in self._box:
                 self._finish(task)
                 return
-            same = _same_body(task, self._box)
-            if same is not None:  # (no try of its own: the study would only say the same again)
+            same = _repeats(task, self._box)
+            if same is not None:  # (no try of its own: the study would say about the same again)
                 same.setdefault("stuck", []).append(self._box["wanted"])
-                log("%s: outcome %d, %s g of shape %d comes out as the body of %s g again" % (
-                    self.label, task.number, core.fmt(1e3 * self._box["wanted"], 4), self._box["shape"], core.fmt(1e3 * same["mass"], 4)))
+                log("%s: outcome %d, shape %d cannot be made %s g heavy (%s g was checked)" % (
+                    self.label, task.number, self._box["shape"], core.fmt(1e3 * self._box["wanted"], 4), core.fmt(1e3 * same["mass"], 4)))
                 again = self._next(task)
                 if again is None:
                     self._settle(task)
@@ -1308,6 +1308,12 @@ class Run:
             row["met"] = getattr(box["result"], "met", None) is not False  # (the way of making and the ribs' thickness, on its cubes)
             row.update(found=found.get("safety"), result=found, made=box["made"], density=box["result"], searched=box.get("searched"))
             row["apart"] = _apart(found, box["result"])
+            row["rim"] = self._held_rim(found.get("at"))
+            facts, missed = getattr(box["made"], "facts", None) or {}, _missed(box["made"])
+            if missed and row["mass"]:
+                row["stuck"] = [row["mass"] * missed / facts["volume"]]
+            elif row["mass"] and (facts.get("shift") or 0.0) > self.step:  # (moved out by more than a cube already)
+                row["stuck"] = [1.05 * row["mass"]]
             high = getattr(box["result"], "highest", None)
             log("%s: outcome %d, body %d of shape %d: safety factor %s (estimate %s), movement %s mm (estimate %s), %s g" % (
                 self.label, task.number, len(task.tries) + 1, box["shape"], core.fmt(found.get("safety"), 3),
@@ -1394,7 +1400,7 @@ class Run:
         if state == core.UNCHECKED:
             why = shape_study_core.verdict(found, *core.asked_of(wish["goal"]))[1] if found else "The Static Stress check could not be done: %s" % best.get("why", "")
         elif state == core.BELOW:
-            why = " ".join(x for x in (_below(wish["goal"], found), self._heavier(task), self._weakest(found)) if x)
+            why = " ".join(x for x in (_below(wish["goal"], found), self._heavier(task), self._weakest(found), core.of_no_use(task.tries)) if x)
         elif state == core.UNMADE and box["make"]["level"] == 2:
             why = "%s: %s" % (core.state_text({"state": state, "make": box["make"], "making": wish["making"]}), box["make"]["words"])
         elif state == core.UNMADE:
@@ -1448,6 +1454,13 @@ class Run:
         mass = core.mass_for(goal, task.tries, self.kept_volume * weight, WHOLE * self.whole_volume * weight)
         return "Too weak at this target mass: try about %s g, or leave the target mass open." % core.fmt(1e3 * mass, 2) if mass else ""
 
+    def _held_rim(self, at):
+        """The label of the kept body whose Fixed face has its rim at this place, or ""."""
+        import Part
+
+        place = Part.Vertex(App.Vector(*at)) if at else None
+        return next((label for label, rim in self.rims if place is not None and rim.distToShape(place)[0] < 0.02 * self.step), "")
+
     def _weakest(self, found):
         """Where the stress is highest, when that is at a body the search may not change."""
         import Part
@@ -1455,13 +1468,12 @@ class Run:
         at = found.get("at")
         if not at or found.get("safety") is None:
             return ""
-        place = Part.Vertex(App.Vector(*at))
-        for label, rim in self.rims:
-            if rim.distToShape(place)[0] < 0.02 * self.step:
-                return (
-                    "The highest stress is at the rim of the face of %s that is held Fixed: a study holds it perfectly stiff there, "
-                    "which a real bolt does not. Hold it with a Pin, or make that body thicker." % label
-                )
+        label, place = self._held_rim(at), Part.Vertex(App.Vector(*at))
+        if label:
+            return (
+                "The highest stress is at the rim of the face of %s that is held Fixed: a study holds it perfectly stiff there, "
+                "which a real bolt does not. Hold it with a Pin, or make that body thicker." % label
+            )
         for label, shape in zip(self.space.kept_names, self.space.keep):
             if shape.isInside(place.Point, 1e-3, True) or shape.distToShape(place)[0] < 0.02 * self.step:
                 return "The highest stress is at %s, a body you keep: made thicker or bigger it carries more." % label
@@ -1556,16 +1568,24 @@ def _apart(found, result):
     return shape_study_core.disagree({"movement": found.get("movement")}, {"movement": getattr(result, "movement", None)})
 
 
-def _same_body(task, box):
-    """The try before that this body only repeats, or None. (Ribs made thicker close a window at once, or do not: between the two
-    there is no body, and the nearest one comes out again.)"""
+def _missed(made):
+    """The volume (mm3) that was asked for when the body missed it by more than 1 %, else None. (The mesher moves the surface out by
+    1.5 cubes at most, and a window closes at once or not at all: then another body than the one asked for comes out.)"""
+    facts = getattr(made, "facts", None) or {}
+    volume, asked = facts.get("volume"), facts.get("asked")
+    return asked if volume and asked and abs(volume / asked - 1.0) > 0.01 else None
+
+
+def _repeats(task, box):
+    """The try of the same shape that a body made thicker or thinner should have left behind, when it is that body once more or not the
+    one asked for; else None."""
+    mine = [t for t in task.tries if t["shape"] == box["shape"] and t["mass"]]
     volume = (getattr(box.get("made"), "facts", None) or {}).get("volume")
-    if not volume or box.get("base") is None:
+    if not volume or box.get("base") is None or not mine:
         return None
-    for one in task.tries:
-        before = (getattr(one["made"], "facts", None) or {}).get("volume")
-        if one["shape"] == box["shape"] and before and abs(volume / before - 1.0) < 0.005:
-            return one
+    before = [(getattr(t["made"], "facts", None) or {}).get("volume") for t in mine]
+    if _missed(box["made"]) or any(b and abs(volume / b - 1.0) < 0.005 for b in before):
+        return min(mine, key=lambda t: abs(t["mass"] - box["wanted"]))
     return None
 
 
