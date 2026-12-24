@@ -585,7 +585,10 @@ def local_mesh_control():
 
 # -- SETUP: SHAPE OPTIMIZATION -----------------------------------------------------------------
 def shaped(**criteria):
+    from Fission180Tests.headless import shape_study_check
     from fission180 import shape_study
+
+    shape_study_check.switch_on()  # (its card may still be grey)
 
     body, study = bracket(kind="shape_optimization")
     shape_study.set_criteria(study, criteria)

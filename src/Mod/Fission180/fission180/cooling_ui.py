@@ -61,8 +61,7 @@ class CoolingPanel(simulation_panels.ItemPanel):
                 self.fields["limited"] = tick
             field = _number_field(key, opts[key], family, tip, self.units.get(family))
             field.editingFinished.connect(self._value_typed)
-            self._row(form, key, label, field)
-            self.rows[key].layout().itemAt(0).widget().setMinimumWidth(110)
+            self._row(form, key, label, field, 110)
         if kind == "fan":
             flip = _toggle("flip", "Flip Direction", opts["flip"], "Blow the other way")
             flip.toggled.connect(lambda _on: self.schedule())

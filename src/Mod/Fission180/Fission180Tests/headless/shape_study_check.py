@@ -242,6 +242,126 @@ def the_check():
 
 
 # -- the study with stand-ins for the engine and the mesher -------------------------------------------------
+def odd():
+    """What people ask that no example has: the planes of a part whose kept areas are all on one side, notes and shapes that miss
+    what was asked, everything kept, a support that is not on the part. (No shape is worked out.)"""
+    import FreeCAD as App
+    import Part
+
+    from fission180 import material, shape_study, simulation as sim
+
+    doc = new_doc("ShapeOdd")
+    body = make_body(doc, Part.makeBox(100, 20, 10, App.Vector(30, -7, 4)), "Bar")
+    beside = make_body(doc, Part.makeBox(20, 20, 10, App.Vector(0, 100, 0)), "Beside")
+    material.assign(body, "steel")
+    study = sim.create_study(doc, "shape_optimization", None, [body])
+    sim.add_item(study, "constraint", "fixed", [(body, one_face(body, at("x", 30.0)))])
+    sim.add_item(study, "load", "force", [(body, one_face(body, at("x", 130.0)))], {"magnitude": 100.0, "direction": "vector", "vector": [0, 0, -1]})
+    top = next("Edge%d" % i for i, e in enumerate(body.Shape.Edges, 1) if e.CenterOfMass.z > 13.9 and e.CenterOfMass.x == 80)
+    shape_study.add_region(study, [(body, top)], {"shape": "sphere", "radius": 6.0})  # (on one side of the middle)
+    shape_study.set_criteria(study, {"percent": 60.0, "safety": 1.5, "mirror": [False, True, True]})
+    with StandIns() as fake:
+        sim.solve(study)
+    check("the symmetry planes are the part's middle, as they are drawn", max(abs(a - b) for a, b in zip(fake.asked[0].planes, (80, 3, 9))) < 1e-6,
+          fake.asked[0].planes)
+
+    def missed(problem, options, progress):
+        found = fake.optimize(problem, options, progress)
+        found.met, found.notes = False, ["One said by the engine.", "And 7 mm of another."]
+        return found
+
+    with StandIns() as fake:
+        shape_study.optimize = missed
+        sim.solve(study)
+    done, notes = shape_study.found(study), sim.summary(study)["notes"]
+    check("a shape that misses what was asked for says so, with every note", done["state"] == "good" and done["text"].endswith("read the notes.")
+          and {"One said by the engine.", "And 7 mm of another."} <= set(notes), (done["text"], notes))
+    before = done
+
+    def refused(what, words):
+        job = sim.Job(study)
+        with StandIns():
+            job.wait(100)
+        check("%s: said, and the last result stays" % what, job.state == "failed" and words in job.message
+              and shape_study.found(study) == before, (job.state, job.message))
+
+    everything = shape_study.add_region(study, [(body, top)], {"shape": "box", "sizes": [400.0, 400.0, 400.0]})
+    refused("everything kept", "Nothing is left to take away")
+    everything.Suppressed = True
+    sim.add_item(study, "constraint", "fixed", [(beside, one_face(beside, at("z", 10.0)))])
+    refused("a support that is not on the part", "is not on a face, edge or corner of the study's body")
+    App.closeDocument(doc.Name)
+
+
+def the_gravity():
+    """Its own weight, alone and with a load, with a limit on the movement, on a part that stands askew; two loads of very
+    different size. The real engine, body and check."""
+    import FreeCAD as App
+    import Part
+
+    from fission180 import material, shape_setup, shape_study, simulation as sim
+
+    size, g = (400.0, 40.0, 80.0), 9806.65
+    doc = new_doc("ShapeGravity")
+
+    def bar(askew=0.0, force=0.0):
+        turn = App.Rotation(App.Vector(0, 0, 1), askew)
+        shape = Part.makeBox(*size).transformed(App.Placement(App.Vector(), turn).toMatrix(), True)
+        body = make_body(doc, shape, "Shelf")
+        material.assign(body, "steel")
+        study = sim.create_study(doc, "shape_optimization", None, [body])
+        ends = [next("Face%d" % i for i, f in enumerate(body.Shape.Faces, 1)
+                     if (f.CenterOfMass - turn.multVec(App.Vector(x, 20, 40))).Length < 1e-6) for x in (0.0, size[0])]
+        sim.add_item(study, "constraint", "fixed", [(body, ends[0])])
+        if force:
+            sim.add_item(study, "load", "force", [(body, ends[1])], {"magnitude": force, "direction": "vector", "vector": [0, 0, -1]})
+        sim.set_case_gravity(study, sim.load_cases(study)[0]["id"], {"on": True, "direction": [0, 0, -1], "g": g})
+        return body, study, ends
+
+    def run(study, name, **criteria):
+        shape_study.set_criteria(study, dict({"percent": 45.0, "cube": 10.0}, **criteria))
+        print("-- %s" % name, flush=True)
+        done = solve(study)
+        if done:
+            guess = done["estimate"]["movement"]
+            apart = done["new"]["movement"] / guess if guess else 0.0  # (0: the engine did not say)
+            check("%s: movement, the check and the estimate" % name, 1 / 1.5 < apart < 1.5, (done["new"]["movement"], done["estimate"]))
+        return done
+
+    # by hand: q L^4 / 8 E I + F L^3 / 3 E I + shear
+    body, study, ends = bar()
+    alone = [t for _level, t in shape_study.precheck(study)]
+    shape_study.add_region(study, [(body, ends[1])])  # (or nothing would need the far end)
+    check("its own weight alone: what goes away is said before", shape_study.ONLY_WEIGHT in alone
+          and shape_study.ONLY_WEIGHT not in [t for _level, t in shape_study.precheck(study)], alone)
+    card = shape_setup.setup_of(study).material
+    e, area, inertia = card["youngs_mpa"], size[1] * size[2], size[1] * size[2] ** 3 / 12.0
+    q = float(card["density"]) * 1e-12 * g * area
+    sag = q * size[0] ** 4 / (8 * e * inertia) + q * size[0] ** 2 / 2 / (5 / 6.0 * e / 2.6 * area)
+    done = run(study, "its own weight alone")
+    if done:
+        near("its own weight alone: the part as it is, by the beam formula", done["original"]["movement"], sag, 0.05)
+        check("its own weight alone: less than a plain bar sags", done["new"]["movement"] < sag, (done["new"]["movement"], sag))
+    done = run(study, "a movement limit under its own weight", goal="light", safety=1.0, movement=0.9 * sag)
+    if done:
+        check("a movement limit under its own weight: kept, or said", (done["new"]["movement"] <= 0.9 * sag) == (done["state"] == "good"),
+              (done["state"], done["text"], done["part"], 0.9 * sag))
+    body, study, _ends = bar(30.0, 500.0)
+    done = run(study, "its weight and a load, askew")
+    if done:
+        push = 500 * size[0] ** 3 / (3 * e * inertia) + 500 * size[0] / (5 / 6.0 * e / 2.6 * area)
+        near("its weight and a load, askew: the part as it is, by the beam formula", done["original"]["movement"], sag + push, 0.05)
+    body, study, ends = bar(0.0, 2000.0)
+    sim.set_case_gravity(study, sim.load_cases(study)[0]["id"], {"on": False})
+    small = sim.add_load_case(study, "A finger")
+    sim.add_item(study, "constraint", "fixed", [(body, ends[0])], None, None, small)
+    sim.add_item(study, "load", "force", [(body, ends[1])], {"magnitude": 1.0, "direction": "vector", "vector": [0, 1, 0]}, None, small)
+    done = run(study, "2000 N and 1 N")
+    if done:
+        check("2000 N and 1 N: both are checked", [c["label"] for c in done["new"]["cases"]] == ["Load Case 1", "A finger"], done["new"]["cases"])
+    App.closeDocument(doc.Name)
+
+
 class StandIns:
     """A shape worked out in no time: a slot through the bar's middle, `width` mm high (a list: one for each try)."""
 
@@ -353,6 +473,16 @@ def the_study():
         check("Clone Study takes the criteria and regions", shape_study.criteria(two) == shape_study.criteria(study)
               and len(shape_study.regions(two)) == 1 and not sim.summary(two))
         check("a solve is no undo step", doc.UndoCount == 0, doc.UndoNames)
+    # the check moves farther than the estimate said: tried again with a tighter limit, until it keeps to the real one
+    limit = 1.4 * done["original"]["movement"]
+    shape_study.set_criteria(study, {"goal": "light", "safety": 1.0, "movement": limit})
+    with StandIns(widths=(6.0, 0.5)) as fake:
+        sim.solve(study)
+    done = shape_study.found(study)
+    check("the lightest within a movement: tried again, stiffer", done["tries"] == 2 and done["state"] == "good"
+          and fake.asked[1].movement < fake.asked[0].movement == limit and fake.asked[1].safety == 1.0,
+          (done["tries"], done["text"], [a.movement for a in fake.asked], done["original"]["movement"], done["new"]["movement"]))
+    shape_study.set_criteria(study, {"movement": 0.0})
     # a narrow pass (1.82 of 1.5) whose second check, on a finer mesh, gives no answer: no green
     from fission180 import shape_study_check
 
@@ -379,6 +509,19 @@ def the_study():
     done = shape_study.found(study)
     check("with it, green, and both are said", done["state"] == "good"
           and any("made twice" in n for n in sim.summary(study)["notes"]), (done["text"], sim.summary(study)["notes"]))
+    # an inch design reads inches, in every sentence of the result and before it
+    metric, doc.UnitSystem = doc.UnitSystem, doc.getEnumerationsOfProperty("UnitSystem")[3]
+    try:
+        shape_study.set_criteria(study, {"goal": "light", "safety": 1.5, "movement": 0.001, "cube": 9.0})
+        with StandIns():
+            sim.solve(study)
+        done = shape_study.found(study)
+        words = [done["text"], done["doubt"], (done["advice"] or {}).get("text")] + sim.summary(study)["notes"] + [
+            t for _level, t in shape_study.precheck(study)]
+        check("an inch design: no sentence in mm", "It moves too far" in done["text"] and " in, allowed 3.94e-5 in." in done["text"]
+              and any("for cubes of 0.197 in" in w for w in words if w) and not any(" mm" in w for w in words if w), words)
+    finally:
+        doc.UnitSystem = metric
     shape_study.set_criteria(study, old)
     with StandIns(movement=0.1):
         old = shape_study.criteria(study)
@@ -814,7 +957,7 @@ def the_limit():
     App.closeDocument(doc.Name)
 
 
-PARTS = {"cubes": forces_on_cubes, "frames": frames, "check": the_check, "study": the_study, "body": the_body, "tools": the_tools,
+PARTS = {"cubes": forces_on_cubes, "frames": frames, "check": the_check, "study": the_study, "body": the_body, "tools": the_tools, "odd": odd, "gravity": the_gravity,
          "whole": the_whole, "bracket": the_bracket, "sharp": the_sharp,
          "limit": the_limit, "thin": the_thin, "light": the_light, "ways": the_ways}
 

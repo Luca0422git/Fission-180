@@ -8,6 +8,7 @@ The design: two bosses 20 x 20 x 10 mm with an 8 mm hole, 60 mm apart, and a blo
 
 import math
 import os
+import sys
 import tempfile
 import time
 
@@ -132,7 +133,7 @@ class Check:
         self.poll = lambda: "cancelled"
 
 
-STATE = {"asked": [], "problems": [], "slow": 0.0, "options": [], "refuse": False, "unsound": 0, "bodies": [], "finer": 1.0, "blind": False}
+STATE = {"asked": [], "problems": [], "slow": 0.0, "options": [], "refuse": False, "unsound": 0, "bodies": [], "finer": 1.0, "blind": False, "met": True}
 STATE.update(safety=2.0, first=None, more=1.0, follow=False)  # follow: a heavier body is a stronger one
 
 
@@ -163,7 +164,8 @@ def stand_in():
             elif STATE["follow"]:
                 density[problem.design] = 0.4
             part = 0.3
-            notes = ["A note."]
+            notes = ["A note."] if STATE["met"] else ["12 cubes cannot be made the way asked for."]
+            met = STATE["met"]
 
         return Result()
 
@@ -254,16 +256,27 @@ def the_space():
     space = gen.Space(study)
     near(space.box[0], -15.0, "the box reaches the margin past the kept bodies")
     near(space.box[5], 15.0, "above too")
-    # by hand: the box 90 x 30 x 20 less the tool 10 x 10 x 20, less two holes d 8 that stand 16 mm out on both sides (20 deep)
-    near(space.shape.Volume, 90 * 30 * 20 - 10 * 10 * 20 - 2 * math.pi * 16 * 20, "the space's volume")
+    # by hand: the box 90 x 30 x 20 less the tool 10 x 10 x 20, less two holes d 8 that stand 16 mm out on both sides (20 deep),
+    # less the room of a bolt's head d 16 round each of their four mouths, 5 mm to the box's end
+    heads = 4 * math.pi * (64 - 16) * 5
+    near(space.shape.Volume, 90 * 30 * 20 - 10 * 10 * 20 - 2 * math.pi * 16 * 20 - heads, "the space's volume")
     gen.change_settings(study, {"holes": False})
     filled = 90 * 30 * 20 - 10 * 10 * 20  # (the holes are free to grow into)
     near(gen.Space(study).shape.Volume, filled, "with the holes given up")
     gen.change_settings(study, {"holes": True, "clearance": 2.0})
     # (14 x 14, its corners rounded by the 2 mm)
     round_ = (14 * 14 - (4 - math.pi) * 4) * 20
-    near(gen.Space(study).shape.Volume, 90 * 30 * 20 - round_ - 2 * math.pi * 16 * 20, "with a clearance of 2 mm")
+    near(gen.Space(study).shape.Volume, 90 * 30 * 20 - round_ - 2 * math.pi * 16 * 20 - heads, "with a clearance of 2 mm")
     gen.change_settings(study, {"clearance": 0.0, "detail": "draft"})
+    # an end face round a hole that carries the load itself: the bolt head's room takes nothing of a kept body
+    top = right, face(right, lambda f: f.CenterOfMass.z > 9.99)
+    pushed = sim.add_item(study, "load", "force", [top], {"magnitude": 10.0, "direction": "vector", "vector": [0, 0, -1]})
+    space = gen.Space(study)
+    for shape in space.keep:
+        near(space.shape.common(shape).Volume, shape.Volume, "a kept body stays whole beside its bolt's room")
+    check(not any(s.common(k).Volume > 1e-6 for s in space.taken for k in space.keep if s not in space.holes), "nothing kept is given up")
+    doc.removeObject(pushed.Name)
+    space = gen.Space(study)
     loaded(study, left, right)
     run = gen.generate(study)
     run.wait(60)
@@ -326,9 +339,21 @@ def again(doc, study, left, right):
     before = gen.rows(study)
     name = doc.Name
     App.closeDocument(name)
-    doc = App.openDocument(path)
-    study = gen.studies(doc)[0]
-    check(gen.rows(study) == before, "read back the same")
+    # a headset has no SciPy: the design opens there, is recomputed and keeps its outcomes
+    kept = {n: sys.modules.pop(n) for n in list(sys.modules) if n.partition(".")[0] == "scipy"}
+    sys.modules["scipy"] = None
+    try:
+        doc = App.openDocument(path)
+        for obj in doc.Objects:
+            obj.touch()
+        doc.recompute()
+        study = gen.studies(doc)[0]
+        check(gen.rows(study) == before, "read back the same, without SciPy too")
+        wrong = [o.Label for o in doc.Objects if "Invalid" in o.State or "Error" in o.State]
+        check(not wrong and gen.solid_of(gen.outcomes(study)[0]).isValid(), "nothing in the design needs it", wrong)
+    finally:
+        del sys.modules["scipy"]
+        sys.modules.update(kept)
     check([b.Label for b in gen.kept(study)] == ["Left", "Right"] and len(gen.avoided(study)) == 1, "and what it keeps and avoids")
     obj = gen.outcomes(study)[0]
     check(gen.solid_of(obj) is not None and gen.solid_of(obj).isValid(), "the solid too")
@@ -408,7 +433,11 @@ def corrected():
     run, row = go(1.05)
     core.TRIES = tries
     check(row["state"] == core.UNCHECKED and row["why"].startswith("Not checked well enough: safety factor 2.1, wanted 2,") and "no answer" in row["why"] and core.reasons([row])[0] is None, "no second check, no pass", (row["state"], row["why"]))
-    STATE.update(finer=1.0, blind=True)
+    STATE.update(finer=1.0, met=False)
+    run, row = go(1.3)
+    check(row["state"] == core.MEETS and not row["met"] and core.reasons([row])[0] is None, "a search that did not keep what was asked is never recommended", (row["state"], row["met"]))
+    check(any("12 cubes" in n for n in row["notes"]) and "not recommended" in row["why"], "and what it was is said", (row["notes"], row["why"]))
+    STATE.update(met=True, blind=True)
     run, row = go(1.3)
     check(row["state"] == core.MEETS and STATE["options"][-1].goal == "stiff" and "1.2" not in str(row["why"]) + str(row["notes"]), "the search's own guess of the strength stops nothing and is not shown", (row["state"], row["notes"]))
     STATE.update(unsound=2, bodies=[], blind=False)

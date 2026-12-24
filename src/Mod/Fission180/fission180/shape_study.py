@@ -117,8 +117,28 @@ def fingerprint(study):
     return json.dumps(criteria(study), sort_keys=True)
 
 
+ONLY_WEIGHT = (
+    "Only its own weight acts on the part, so whatever carries nothing but itself goes away, whole ends too. Keep what must stay "
+    "with Preserve Region, or add the load it is there for.")
+
+
+def spoken(doc):
+    """A function that puts a sentence's lengths in the unit the design shows."""
+    from . import simulation_browser as browser
+    from . import simulation_setup_core as setup_core
+
+    unit = browser._units(doc).get("length") or "mm"
+    factor = setup_core.unit_factor("length", unit)
+    return lambda text: score.in_units(text, unit, factor)
+
+
 def precheck(study, case="active"):
     """[(level, sentence)]: "error" (cannot solve) or "warning"."""
+    say = spoken(study.Document)
+    return [(level, say(text)) for level, text in _precheck(study, case)]
+
+
+def _precheck(study, case):
     sim = _sim()
     out = [("error", why) for why in (problem(),) if why]
     opts = criteria(study)
@@ -167,6 +187,8 @@ def precheck(study, case="active"):
         out.append(("error", "Nothing holds the part: add a constraint (a Fixed face is the simplest)."))
     if not loaded and not extras.acts_on_mass(study, case) and not sim.case_gravity(study, sim.active_case(study) if case == "active" else case)["on"]:
         out.append(("error", "Nothing pushes on the part: add a load. The shape follows the loads."))
+    elif not loaded and not regions(study):
+        out.append(("warning", ONLY_WEIGHT))
     if held:
         for piece, free in sim.not_held(study, [], case):
             if body in piece:
@@ -278,9 +300,11 @@ class ShapeJob(own.OwnJob):
         self.check = None
         self.original = None
         self.timings = {}
+        self.say = spoken(study.Document)
 
     def poll(self):
         state = super().poll()
+        self.message = self.say(self.message)
         if App.GuiUp:
             from . import shape_study_view
 
@@ -307,6 +331,7 @@ class ShapeJob(own.OwnJob):
         h = score.cube_size(setup.volume, (box.XLength, box.YLength, box.ZLength), self.opts)
         points, triangles = local.tessellate(0.05 * h)
         points = [tuple(p) for p in points]
+        self.middle = score.middle_of(points)
         self.text = local.exportBrepToString()
         faces = [f for _l, f, _p in setup.kept] if self.opts["keep_loaded"] else []
         faces += [f for r in setup.regions if r["shape"] == "faces" for f in r["faces"]]
@@ -327,6 +352,8 @@ class ShapeJob(own.OwnJob):
         self.problem = shape_setup.problem_of(self.setup, self.grid, solid, keep)
         self.solid = solid
         self.density = solid.astype(np.float32)
+        if not (solid & ~keep).any():
+            raise SimulationError(score.all_kept(self.opts["depth"] or score.KEEP_CUBES * self.grid.step, score.finer(self.opts)))
         if self.opts["goal"] == "stiff":
             asked = score.share(self.opts, self.setup.mass)
             least = score.least_share(self.problem, self.opts["thinnest"])
@@ -335,7 +362,7 @@ class ShapeJob(own.OwnJob):
 
     # -- the shape
     def stage_shape(self):
-        self.tries, self.asked = 1, self.opts["safety"]
+        self.tries, self.asked, self.allowed = 1, self.opts["safety"], self.opts["movement"]
         yield from self._shape()
 
     def _shape(self):
@@ -346,7 +373,7 @@ class ShapeJob(own.OwnJob):
         self.timings["shape"] = self.timings.get("shape", 0.0) + time.time() - started
 
     def _optimize(self):
-        options = score.engine_options(self.opts, self.setup.mass, self.asked)
+        options = score.engine_options(self.opts, self.setup.mass, self.asked, self.middle, self.allowed)
         first = "" if self.tries == 1 else "Try %d, a little stronger: " % self.tries
 
         def progress(share, words="", density=None, *_more):
@@ -392,9 +419,11 @@ class ShapeJob(own.OwnJob):
             if self.original is not None:
                 _ORIGINALS[self.key] = self.original
         yield from self._checked_well("The new body")
-        while self._too_weak() and self.tries < TRIES:
+        while self.tries < TRIES and any(self._missed()):
             # (the estimate on cubes was kinder than the real check: ask the engine for that much more)
-            self.asked *= max(self.opts["safety"] / self.answer["safety"], 1.0) * 1.05
+            weak, far = self._missed()
+            self.asked *= weak * 1.05 if weak else 1.0
+            self.allowed /= far * 1.05 if far else 1.0
             self.tries += 1
             kept = (self.found, self.made, self.new, self.answer)
             try:
@@ -407,11 +436,17 @@ class ShapeJob(own.OwnJob):
                 break
         self.timings["check"] = time.time() - started
 
-    def _too_weak(self):
-        safety = (self.answer or {}).get("safety")
-        whole = (self.original or {}).get("safety")
-        return (self.opts["goal"] == "light" and safety is not None and safety < self.opts["safety"]
-                and whole is not None and whole > self.opts["safety"])
+    def _missed(self):
+        """(times too weak, times too far) of the "lightest" part by its check; 0 where it is well or no shape could do it."""
+        new, whole, opts = self.answer or {}, self.original or {}, self.opts
+        if opts["goal"] != "light":
+            return 0.0, 0.0
+        weak = far = 0.0
+        if new.get("safety") and (whole.get("safety") or 0.0) > opts["safety"] > new["safety"]:
+            weak = opts["safety"] / new["safety"]
+        if opts["movement"] and new.get("movement") and (whole.get("movement") or 1e9) < opts["movement"] < new["movement"]:
+            far = new["movement"] / opts["movement"]
+        return weak, far
 
     def _checked_well(self, words):
         """The new body's check; a narrow pass is checked again on a finer mesh."""
@@ -479,14 +514,20 @@ class ShapeJob(own.OwnJob):
             state = score.UNKNOWN
             text = "The check says safety factor %s, wanted %s, but do not rely on it yet." % (
                 core.fmt(self.answer["safety"], 3), core.fmt(opts["safety"], 3))
+        if state == score.GOOD and not self.found.met:
+            text += score.NOT_MET
         advice = None
         if state == score.WEAK or damaged:
-            advice = score.advice(part, self.answer, self.original, opts["safety"], opts["goal"], score.finer(opts) if damaged else None)
+            advice = score.advice(part, self.answer, self.original, opts["safety"], opts["goal"], score.finer(opts) if damaged else None,
+                                  opts["movement"])
         facts = dict(self.made["facts"])
         notes = ([doubt] if doubt else [score.at_corner(at)] if corner else []) + list(self.notes) + list(getattr(self.found, "notes", [])) + list(facts.pop("notes", []) or [])
         thin_at = [float(v) for v in (np.asarray(facts.get("thinnest_at") or (0, 0, 0)) @ np.asarray(setup.frame, float))]
         thin = score.too_thin(facts.get("thinnest"), thin_at, opts["thinnest"] or score.THIN_CUBES * self.grid.step)
         notes += ([thin] if thin else []) + list((self.answer or {}).get("notes", []))
+        notes, text, doubt = [self.say(n) for n in notes], self.say(text), self.say(doubt)
+        if advice:
+            advice = dict(advice, text=self.say(advice["text"]))
         shape = {
             "state": state, "text": text, "advice": advice, "body": self.body.Name, "body_label": self.body.Label,
             "original": dict(self.original or {}, mass=setup.mass, volume=setup.volume), "target": target, "new": new,

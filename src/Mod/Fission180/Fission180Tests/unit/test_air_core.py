@@ -66,6 +66,10 @@ class PlainRules(unittest.TestCase):
             (100, 0.0, float("nan"), "moving"),
         ):
             self.assertEqual(ag.steadiness(rise, swing, drift), said, (rise, swing, drift))
+        # a wide swing: only when its highest value came back as well
+        self.assertEqual(ag.steadiness(100, 12.0, 0.2, 0.9), "swings")
+        self.assertEqual(ag.steadiness(100, 12.0, 0.2, -1.1), "moving")
+        self.assertEqual(ag.steadiness(100, 12.0, 1.1, 0.1), "moving")
 
 
 def hollow_box(size, wall, turn=None):
@@ -169,12 +173,18 @@ class ThinWalls(unittest.TestCase):
 
     def test_a_lost_wall_is_refused_by_name(self):
         """Should the walls ever get lost again: no result, and the body is named."""
-        size = (120.0, 80.0, 50.0)
-        case = self.case_of(size, [ag.Solid("Case", mesh=hollow_box(size, 0.5))])
-        grid = ag.Grid(*(np.arange(lo + 0.7, hi, 6.0) for lo, hi in zip(case.lo, case.hi)))
-        with self.assertRaisesRegex(ag.BadCase, "walls of Case are lost"):
-            ag.rasterize(case, grid, thin=False)
-        ag.rasterize(case, grid)
+        size = x, y, z = (120.0, 80.0, 50.0)
+        t = 0.5
+        boxes = [((0, 0, 0), (x, y, t)), ((0, 0, z - t), (x, y, z)), ((0, 0, 0), (t, y, z)),
+                 ((x - t, 0, 0), (x, y, z)), ((0, 0, 0), (x, t, z)), ((0, y - t, 0), (x, y, z))]
+        for solid in (ag.Solid("Case", mesh=hollow_box(size, t)), ag.Solid("Case", boxes=boxes)):
+            case = self.case_of(size, [solid])
+            grid = ag.Grid(*(np.arange(lo + 0.7, hi, 6.0) for lo, hi in zip(case.lo, case.hi)))
+            with self.assertRaisesRegex(ag.BadCase, "walls of Case are lost"):
+                ag.rasterize(case, grid, thin=False)
+            ag.rasterize(case, grid)
+        case.solids[0].boxes = boxes[1:]  # drawn open below: nothing is lost
+        ag.rasterize(case, grid, thin=False)
 
     def test_a_gap_beside_a_sheet_stays_open(self):
         """Closing walls must not close the air beside them: a sheet with a hole lets air through."""
@@ -237,6 +247,15 @@ class Swinging(unittest.TestCase):
         self.assertAlmostEqual(high - low, 2, delta=0.02)
         self.assertEqual((steady, rest), ("swings", True))
 
+    def test_a_wide_swing_counts_when_it_comes_back_the_same(self):
+        wave = lambda count: 6 * np.sin(np.arange(count) * 2 * np.pi / 25)
+        (*_x, steady), rest = self.parts(80 + wave(100))
+        self.assertEqual((steady, rest), ("swings", False), "one stretch is too short to believe it")
+        (*_x, steady), rest = self.parts(80 + wave(200))
+        self.assertEqual((steady, rest), ("swings", True))
+        (*_x, steady), rest = self.parts(80 + wave(200) * np.linspace(0.6, 1, 200))  # it still grows
+        self.assertEqual((steady, rest), ("moving", False))
+
     def test_a_slow_creep_is_no_swing(self):
         n = np.arange(100)
         for speed in (0.03, -0.03):  # 3 K over the stretch: its width alone would pass as a small swing
@@ -258,7 +277,7 @@ class OneState(unittest.TestCase):
         one = types.SimpleNamespace(solids=[part], fans=[], notes=[], coarse=None, turbulence=None,
                                     balance=ag.Balance(made=2.0, missing=heat, air_missing=air))
         ah._state(types.SimpleNamespace(samples=[]), one, settled)
-        ah._judge(one, None)
+        ah._judge(one, None, 20.0)
         return one
 
     def test_nothing_missing_is_settled(self):
@@ -299,6 +318,28 @@ class Heat(unittest.TestCase):
         self.assertIsNotNone(r.coarse)
         self.assertEqual({h["grid"] for h in r.history}, {1})
 
+    def test_light_that_is_mirrored_on_counts(self):
+        """The gap between two bare fins sends out far more than a flat plate of that metal: its walls pass the light on."""
+        case = ag.Case((0, 0, 0), (40, 12, 60), ambient=20.0)
+        case.sides = {k: ag.Side("open" if k == "z+" else "slip") for k in ag.SIDES}
+        case.solids = [ag.Solid("Fins", boxes=[((0, 0, 0), (40, 12, 5)), ((0, 0, 0), (40, 1, 30)), ((0, 11, 0), (40, 12, 30))],
+                                emissivity=0.2, held=60.0)]
+        grid = (np.linspace(0, 40, 5), np.array([0, 1, 3.5, 6, 8.5, 11, 12.0]), np.array([0, 5, 10, 15, 20, 25, 30, 40, 60.0]))
+        out = ah.solve(case, ag.Options(edges=grid, flow=False))
+        flat = 5.670374e-8 * (333.15**4 - 293.15**4) * 0.04 * 0.012 * 0.2
+        self.assertTrue(2.2 < out.balance.by_radiation / flat < 2.8, out.balance.by_radiation / flat)
+        self.assertLess(out.balance.missing, 1e-3)
+
+    def test_a_very_hot_body_settles_by_radiation(self):
+        still = ag.Air(density=1.0, viscosity=1e-5, heat=1000.0, conductivity=1e-9, expansion=0.003)
+        case = ag.Case((-60, -60, -60), (100, 100, 100), ambient=20.0, air=still)
+        case.sides = {k: ag.Side("open") for k in ag.SIDES}
+        case.solids = [ag.Solid("Cube", boxes=[((0, 0, 0), (40, 40, 40))], conductivity=1e4, power=1000.0, emissivity=0.6)]
+        out = ah.solve(case, ag.Options(cells=2000, flow=False, check=False, tolerance=1e-6))
+        right = (1000.0 / (0.6 * 5.670374e-8 * 6 * 0.04**2) + 293.15**4) ** 0.25 - 273.15
+        self.assertEqual(out.steady, "settled")
+        self.assertAlmostEqual(out.solid_result("Cube").mean, right, delta=1.0)
+
     def test_twice_the_heat_is_warmer(self):
         a, b = (ah.solve(box(power=p), ag.Options(cells=4000, check=False)) for p in (1.0, 2.0))
         self.assertGreater(b.solid_result("Chip").highest, a.solid_result("Chip").highest + 5)
@@ -310,7 +351,7 @@ class Air(unittest.TestCase):
         still = ah.solve(box(vents=True), ag.Options(cells=6000, check=False))
         blown = ah.solve(box(fan=True), ag.Options(cells=6000, check=False))
         self.assertEqual(blown.converged, blown.steady != "moving")
-        self.assertTrue(blown.words.startswith({"settled": "Settled:", "swings": "Swings a little:", "moving": "Not settled:"}[blown.steady]))
+        self.assertTrue(blown.words.startswith({"settled": "Settled:", "swings": "Swings ", "moving": "Not settled:"}[blown.steady]))
         for s in blown.solids:
             self.assertLessEqual(s.valley, s.highest)
             self.assertLessEqual(s.highest, s.peak)

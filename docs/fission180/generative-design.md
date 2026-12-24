@@ -78,8 +78,8 @@ After you changed the body, check it again: SIMULATION > New Study > Static Stre
 
 - Begin with **Detail: Draft** (Study Settings). It shows within a minute or two whether loads and space are right.
 - More room gives lighter parts.
-- Round holes of the bodies you keep stay open, and so does the room in front of a flat face that is held or pushed: something is
-  screwed on or pushes there.
+- Round holes of the bodies you keep stay open, with room at their ends for a bolt's head or a washer (twice as wide as the hole).
+  Nothing grows in front of a flat face that is held or pushed either: something is screwed on or pushes there.
 - A part that comes out as a solid block: the load is too much for the material and the room.
 - A part with thin threads: type a thinnest wall in Study Settings.
 - The check is a linear one: it says when the material begins to bend for good. It does not know about impacts, wear or millions of

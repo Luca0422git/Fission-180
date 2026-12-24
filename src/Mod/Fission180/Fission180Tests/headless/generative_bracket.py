@@ -73,7 +73,9 @@ def loads(study, rings, lugs):
     sim.rename_load_case(study, first, "Up") if hasattr(sim, "rename_load_case") else None
 
 
-def main(detail="standard", ways=None, safety=1.1, keep=None):
+def main(detail="standard", ways=None, safety=1.1, keep=None, tries=core.TRIES):
+    """tries: weights the real study may judge for each outcome."""
+    core.TRIES = tries
     doc, rings, lugs, away, room = design()
     study = gen.create_study(doc, keep=rings + lugs, avoid=away, start=room)
     loads(study, rings, lugs)

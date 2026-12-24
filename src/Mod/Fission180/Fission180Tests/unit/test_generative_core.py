@@ -214,6 +214,11 @@ class Recommendation(unittest.TestCase):
         self.assertEqual(best["title"], "A")
         self.assertIn("B is lighter but harder to make", why)
         self.assertIsNone(core.reasons([outcome("B", 0.3, level=2)])[0])
+        best, why = core.reasons([outcome("A", 0.5), outcome("B", 0.3, met=False)])
+        self.assertEqual(best["title"], "A")  # (the search did not keep what was asked of B)
+        best, why = core.reasons([outcome("B", 0.3, met=False)])
+        self.assertIsNone(best)
+        self.assertIn("did not keep everything", why)
 
     def test_never_one_that_failed_or_is_out_of_date(self):
         for state in ("below", "unchecked", "failed", "cancelled"):
@@ -294,6 +299,11 @@ class Tries(unittest.TestCase):
         rows[-1].update(found=1.0, good=False)  # (does not, and would weigh more than the first one)
         self.assertIsNotNone(core.next_try(self.goal, rows, 18.9))
         self.assertLess(core.next_try(self.goal, rows, 18.9)["mass"], 0.98 * 49.93)
+
+    def test_a_heavier_and_weaker_body_is_no_trend(self):
+        """The two bosses with 6,000 cubes (2026-12-23): 1.84 at 35.31 g, 1.48 at 39.65 g; the next one was asked for 67.4 g."""
+        new = core.next_try(self.goal, self.tries((1, 35.31, 1.84), (1, 39.65, 1.48)), 18.9)
+        self.assertTrue(46.0 < new["mass"] < 50.0, new)
 
     def test_much_too_strong_gets_thinner_first(self):
         new = core.next_try(self.goal, self.tries((1, 40.0, 3.4)), 18.9)

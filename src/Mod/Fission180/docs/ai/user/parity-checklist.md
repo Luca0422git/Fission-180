@@ -246,8 +246,8 @@ not cover, or a name the alias file should map. Greyed entries are left out.
 - `tab:mesh_direct`: Grow, Shrink, Invert, Expand To Face Group, Expand To Connected, Clear Selection, Finish Direct Editing
 - `tab:form`: Wrap Mesh, Sculpt, Cylindrify, Clay Analysis, User Coordinate System, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties, Insert Component, Insert STEP, Insert Catalogue Part..., Cancel Form
 - `tab:flat_pattern`: Edit Flat Pattern, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties, Export STEP
-- `tab:sim_setup`: Preserve Region, Shape Criteria, Solve Configurations, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties
-- `tab:sim_results`: Create Body, Create Mesh Body, Shape Criteria, Legend Min/Max, Undeformed Model, Loads and Constraints, Heat Curve, Shake Curve
+- `tab:sim_setup`: Cooling, Airflow Settings, Preserve Region, Shape Criteria, Solve Configurations, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties
+- `tab:sim_results`: Create Body, Create Mesh Body, Shape Criteria, Legend Min/Max, Undeformed Model, Loads and Constraints, Cooling Results, Heat Curve, Shake Curve
 - `tab:cam_milling`: NC Program, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties
 - `tab:rnd_render`: Scene Settings, Lamps, Texture Map Controls, In-canvas Render, Render, Turntable
 - `tab:gen_design`: Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties

@@ -91,7 +91,7 @@ class Verdict(unittest.TestCase):
         self.assertNotIn("cut through", said)
         self.assertNotIn("fillet", said)
         sharp = score.disagree(corner, {"safety": 4.19, "movement": 0.0554}, True)
-        self.assertIn("sharp inside corner of the original (at 20, 11, 20): the number there depends on the mesh. A fillet", sharp)
+        self.assertIn("sharp inside corner of the original (at 20, 11, 20 mm): the number there depends on the mesh. A fillet", sharp)
         self.assertEqual(score.disagree({"safety": 15.0, "movement": 1}, {"safety": 60.0, "movement": 1}), "")
         self.assertIn("stronger", score.disagree({"safety": 9, "movement": 1}, {"safety": 3, "movement": 1}))
         self.assertEqual(score.finer(score.options({"detail": "coarse"})), "medium")
@@ -99,7 +99,7 @@ class Verdict(unittest.TestCase):
         self.assertEqual(score.advice(0.12, {"safety": 0.2}, {"safety": 15}, 2, detail="medium")["detail"], "medium")
 
     def test_a_rib_thinner_than_promised_is_said(self):
-        self.assertIn("only 0.93 mm (at 53.6, 19.5, 31.2)", score.too_thin(0.932, (53.615, 19.534, 31.203), 5.0))
+        self.assertIn("only 0.93 mm (at 53.6, 19.5, 31.2 mm)", score.too_thin(0.932, (53.615, 19.534, 31.203), 5.0))
         self.assertEqual(score.too_thin(4.0, (0, 0, 0), 5.0), "")
         self.assertEqual(score.too_thin(None, (0, 0, 0), 5.0), "")
 
@@ -115,6 +115,8 @@ class Verdict(unittest.TestCase):
         self.assertIn("2, and 1.8 with a finer mesh", both["notes"][0])
         self.assertEqual(score.verdict(both, 2.0)[0], score.WEAK)
         self.assertEqual(score.lower_of(first, dict(first, safety=2.3))["safety"], 2.0015)
+        said = score.in_units("The ribs are 5 mm thick (at 20, 25.4, -20 mm); elements of 5 and 3 mm; 35 %, 120 N mm.", "in", 25.4)
+        self.assertEqual(said, "The ribs are 0.197 in thick (at 0.787, 1, -0.787 in); elements of 0.197 and 0.118 in; 35 %, 120 N mm.")
         state, text = score.verdict(dict(first, once="No mesh."), 2.0)  # (the second check failed: no green)
         self.assertEqual(state, score.UNKNOWN)
         self.assertIn("safety factor 2, wanted 2, is too close to rely on one mesh", text)
@@ -128,6 +130,12 @@ class Verdict(unittest.TestCase):
         self.assertIsNone(score.advice(0.95, {"safety": 1.0}, {"safety": 2.1}, 2)["percent"])
         # 2.51 at 72 %, 5.52 whole, 4 wanted: something in between does it
         self.assertEqual(score.advice(0.72, {"safety": 2.51}, {"safety": 5.52}, 4)["percent"], 90)
+        far = score.advice(0.35, {"safety": 9, "movement": 0.02}, {"safety": 15, "movement": 0.002}, 2, movement=0.01)
+        self.assertEqual(far["percent"], 80)  # (twice as far as allowed: about twice the material)
+        far = score.advice(0.35, {"safety": 9, "movement": 0.02}, {"safety": 15, "movement": 0.002}, 2, movement=0.005)
+        self.assertEqual(far["percent"], 60)  # (between the two known: 1 / 0.02, 1 / 0.002)
+        far = score.advice(0.35, {"safety": 9, "movement": 0.02}, {"safety": 15, "movement": 0.004}, 2, movement=0.003)
+        self.assertIn("moves too far as it is (0.004 mm, allowed 0.003 mm)", far["text"])
         self.assertIn("stiffest", score.advice(0.3, {"safety": 1.5}, {"safety": 5}, 2, "light")["text"])
 
     def test_headlines(self):

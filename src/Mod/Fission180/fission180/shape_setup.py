@@ -406,7 +406,7 @@ def cases_of(setup, grid, solid):
     for row in setup.cases:
         case = voxel_core.Case(row["label"], row["weight"])
         if row["pull"]:
-            case.pull = tuple(setup.local([row["pull"]])[0])
+            case.pull = setup.local([row["pull"]])[0]
         for push in row["pushes"]:
             nodes, forces = snap.forces(setup.local(push["points"]), setup.local(push["forces"]))
             case.nodes = np.concatenate([case.nodes, nodes])
