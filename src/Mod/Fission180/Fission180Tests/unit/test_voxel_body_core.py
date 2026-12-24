@@ -220,6 +220,23 @@ class Body(unittest.TestCase):
         self.assertFalse(vb.crosses(out, t))
         self.assertLess(np.linalg.norm(out - p, axis=1).max(), 0.5)
 
+    def test_thicker_with_its_opening(self):
+        """More material than the density has (a search for a stronger part): it grows where there is room and the opening stays,
+        until there is no other place; then it may close, and that is said. (Round 3 of Generative Design, 2026-12-24: a
+        body refused, others up to 18 % too light.)"""
+        size, grid = (28, 20, 8), Grid((0, 0, 0), 1.0, (28, 20, 8))
+        density = np.zeros(grid.shape)
+        density[4:24] = 1.0
+        density[11:17, 5:15] = 0.0
+        for asked, closed in ((3400, 0), (4300, 0), (4476, None)):
+            p, t, facts = vb.body(grid, density, box((0, 0, 0), size), volume=asked)
+            self.sound(p, t, facts, box((0, 0, 0), size))
+            if closed is None:
+                self.assertEqual(any("grew shut" in note for note in facts["notes"]), facts["closed"] > 0)
+            else:
+                self.assertEqual(facts["closed"], closed)
+                self.assertEqual(len(np.unique(t)) - len(t) // 2, 0)  # (Euler: one hole through it)
+
     def test_no_rib_is_lost(self):
         """A bar with diagonal ribs two cubes wide between two chords (Shape Optimization, cut through, 2026-12-24: the ribs
         ended in a gap before the chords), and that a rib that would go missing is seen and brought back."""
