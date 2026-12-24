@@ -13,10 +13,15 @@ places="1 2 3"
 [ -n "${FISSION180_SLOT:-}" ] && exec "$@"
 export FISSION180_SLOT=1
 base="$(git -C "$(dirname "$0")" rev-parse --path-format=absolute --git-common-dir)/ecad-slot"
+exec 9>"$base.queue-${places// /}"  # first come, first served: only the first in the line looks for a free place
+flock 9
 while :; do
     for n in $places; do
         exec 8>"$base.$n"
-        flock -n 8 && exec nice -n $([ "$places" = "1 2 3" ] && echo 12 || { [ "$places" = "s1 s2" ] && echo 8 || echo 3; }) "$@"
+        flock -n 8 || continue
+        exec 9>&-
+        # (the place is held by this script, not by what it starts: a leftover, an Xvfb say, once held a place for hours)
+        nice -n $([ "$places" = "1 2 3" ] && echo 12 || { [ "$places" = "s1 s2" ] && echo 8 || echo 3; }) "$@" 8>&- && exit 0 || exit $?
     done
     sleep 1
 done
