@@ -300,7 +300,8 @@ STRAYS = "At %s the force of %s jumps and comes back: do not trust that moment, 
 
 
 def _stands_out(times, row, k):
-    """How far value k lies outside of both its neighbours, and off every line through those round it."""
+    """How far value k lies outside of both its neighbours, and off every line through those round it. A jump
+    counts only as far as the force comes back: 0, 16.4, 12.7 kN at a first touch stands out by 3.7."""
     t, value, before, after = times[k], row[k], row[k - 1], row[k + 1]
 
     def line(a, b):
