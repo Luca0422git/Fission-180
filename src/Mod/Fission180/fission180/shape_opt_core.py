@@ -42,6 +42,7 @@ class TooLittle(VoxelError):
     """The material that may stay is not enough for ribs that thick."""
 
 
+PLATE = 8  # cubes: a part mostly thinner than this does not start on bigger cubes
 MOST = 4_000_000  # cells of the grid: more does not fit an ordinary computer (about 1 kB each)
 
 
@@ -67,9 +68,9 @@ class Tuning:
         self.erode = 0.2  # the judged part is cut at 0.5 + this; 0 = the part itself
         self.sharp = (1.0, 1.0, 2.0, 4.0, 8.0, 16.0, 32.0)  # steepness, one stage after the other; 0 = no step at all
         self.slack = 0.3  # the cut may be this much under 0.5 in the first stage (less and less, 0 in the last one)
-        self.stage = 6  # rounds in each stage at most (Options.rounds shares them out evenly)
+        self.stage = 10  # rounds in each stage at most (Options.rounds shares them out evenly)
         self.settled = 0.002  # a stage ends when the goal changed less than this part of itself twice in a row; 0 = never
-        self.move = 0.2  # the most a number changes in one round
+        self.move = 0.1  # the most a number changes in one round
         self.tolerance = 3e-3  # of the forces left over in each round (the last look is finer)
         self.big = 20000  # more cells than this start on a grid of cubes twice as big
         self.refine = (8.0, 32.0)  # and then go on with this steepness
@@ -89,6 +90,8 @@ class Blur:
     counts as if it went on outside and may be half as thick as asked for. edge 0.5: the emptiness beyond the edge counts
     half: a full wall and a sheet of three cubes still stand (0.8), a sheet of two does not (0.65; cut at 0.7). Not beside the `touched` nodes, where
     loads and constraints hold on: there the thinner, judged part would lose its hold and tell nothing any more."""
+
+    whole = 0.84  # what a full part counts at least
 
     def __init__(self, cells, radius, edge=0.0, touched=()):
         self.cells = cells
@@ -112,7 +115,7 @@ class Blur:
             inside = tuple(slice(self.reach, -self.reach) for _ in range(3))
             out = Blur(np.ones(empty.shape, bool), self.radius)._spread((empty & ~holds).astype(float))[inside]
             # (a plate thinner than the blur is wide is mostly edge: the whole part must still count as nearly full)
-            weight = np.where(cells, np.minimum(weight + edge * np.maximum(out, 0), weight / 0.84), 0.0)
+            weight = np.where(cells, np.minimum(weight + edge * np.maximum(out, 0), weight / self.whole), 0.0)
         self.weight = np.where(cells, weight, 1.0)
 
     def _spread(self, v):
@@ -582,12 +585,12 @@ def thinner(density, cells):
     return float((full & ~good).sum()) / count
 
 
-def _ribs(problem, blurred, density, width):
+def _ribs(problem, blurred, density, width, loads_too=True):
     """Cells that join every kept area (and every carrying piece, and every load that lost its material) with the biggest
-    piece: the way of the most material through design cells, `width` cells thick. bool cells, and how many kept areas and
-    how many loads it joined."""
+    piece: the way of the most material through design cells, `width` cells thick. bool cells, and how many kept areas that
+    carry nothing and how many loads it joined."""
     main, joined, lost = _carrying(problem, density)
-    lost = lost & joined  # (a big load that came apart is no matter of a rib)
+    lost = lost & (joined and loads_too)  # (a big load that came apart is no matter of a rib)
     labels, count = _pieces(np.where(problem.keep | lost, 1.0, density))
     ribs = np.zeros(density.shape, bool)
     wanted = np.unique(labels[(problem.keep | main | lost) & (labels > 0)])
@@ -619,6 +622,8 @@ def _ribs(problem, blurred, density, width):
     flat = ribs.reshape(-1)
     joined, loads = 0, 0
     with_load = np.unique(labels[lost])
+    touched = np.concatenate([np.concatenate([c.nodes, c.held, c.guided]) for c in problem.cases]).astype(int)
+    busy = np.unique(_touching(problem.grid, labels, touched))
     for piece in wanted:
         if piece == home:
             continue
@@ -627,7 +632,7 @@ def _ribs(problem, blurred, density, width):
             continue
         if piece in with_load:
             loads += 1
-        else:
+        elif piece not in busy:
             joined += 1
         while at >= 0:
             flat[where[at]] = True
@@ -698,8 +703,11 @@ def _asked(problem, options, tuning, progress):
     loads = Loads(problem, fem.Brick(problem.nu, tuning.brick))
     if not problem.design.any():
         whole = _whole_part(problem, options, tuning, loads)
-        whole.met = whole.met and _target(problem, options) >= 0.98 * problem.solid.sum()
         whole.notes.append(ALL_KEPT)
+        share = _target(problem, options) / problem.solid.sum()
+        if share < 0.98:
+            whole.met = False
+            whole.notes.append(f"So it is not the {share * 100:.3g} % asked for.")
         return whole
     return _stiffest(problem, options, tuning, loads, progress)
 
@@ -933,6 +941,8 @@ def _lightest(problem, options, tuning, progress):
     best.history = [(n + 1, *h[1:]) for n, h in enumerate(history)]
     if fine and best is not full and not (options.thinnest or tuning.radius):
         best.notes.append(_two_cubes(problem.grid.step))
+    if best.efficiency and best.efficiency < SOFT:
+        best.notes.append(_soft_words(best))
     best.notes.append(
         "The least material is an estimate on cubes. A study of the finished body mostly finds more stress (up to 1.5 times "
         "as much in the parts compared), so check it before you rely on it."
@@ -985,6 +995,8 @@ def _start(problem, options, tuning, progress):
     grid = problem.grid
     if tuning.start is not None or problem.solid.sum() <= tuning.big or min(grid.shape) < 4:
         return tuning.start, [], 0.0
+    if thinner(problem.solid, PLATE) > 0.5:
+        return None, [], 0.0  # a plate has too few of the bigger cubes across it to show a rib: it ended three times softer
     small = _halved(problem)
     more = copy.copy(tuning)
     more.radius = max(_radius(options, grid, tuning) / 2, 1.2)
@@ -1050,6 +1062,8 @@ def _stiffest(problem, options, tuning, loads, progress):
         thin.thinnest = FEWEST * step
         kept, was, good = best, bad, best is not None and bad <= 1 and best.thin <= 0.2
         best, bad = None, 0.0
+        if problem.solid.sum() < 4 * tuning.big:
+            more.big = 10**9  # another way in: not from bigger cubes
         second = run(thin, more)
         # thinner ribs than usual have to be worth it, unless the first try was no good at all
         if second is None or (kept is not None and kept.thin <= 0.2 and second.compliance > (0.85 if good else 1) * kept.compliance):
@@ -1086,7 +1100,19 @@ def _stiffest(problem, options, tuning, loads, progress):
             f"This shape is poor: {best.part * 100:.3g} % of the material carries only {best.full / best.compliance * 100:.2g} % of "
             f"the load that the whole part does at the same movement. To do better, {advice}"
         )
+    elif best.efficiency and best.efficiency < SOFT:
+        best.notes.append(_soft_words(best))
     return best
+
+
+SOFT = 0.9  # an efficiency under this gets a sentence
+
+
+def _soft_words(result):
+    return (
+        f"For its weight this part is {(1 - result.efficiency) * 100:.0f} % softer than the whole one: so little material makes "
+        "ribs of only a few cubes, or the areas to keep take up most of it. More material or smaller cubes make a better one."
+    )
 
 
 def _idle(problem):
@@ -1263,7 +1289,7 @@ def _cut(chain, blurred, sharp, target, low, high, turns=8):
 def _join(problem, chain, x, sharp, radius, notes):
     blurred = chain.blurred(x)
     density = chain.part(blurred, 0.5, max(sharp, 8.0)).density
-    ribs, *joined = _ribs(problem, blurred, density, radius)
+    ribs, *joined = _ribs(problem, blurred, density, radius, False)
     if not ribs.any():
         return
     ribs = (chain.even(ribs.astype(float)) > 0) & chain.design
@@ -1279,9 +1305,13 @@ def _finish(problem, options, tuning, loads, out, exact=True):
     whole = float(problem.solid.sum())
     blurred = chain.blurred(x)
     density = chain.part(blurred, _cut(chain, blurred, sharp, target, 0.02, 0.98, 30) if sharp else 0.5, sharp).density
-    met = True
+    missed = []  # a sentence for each thing that was asked for and is not so
+
+    def tidy(density):
+        return np.where(density < 1e-3, 0.0, np.where(density > 0.999, 1.0, density))
+
     if sharp:
-        density = np.where(density < 1e-3, 0.0, np.where(density > 0.999, 1.0, density))
+        density = tidy(density)
         main, joined, _lost = _carrying(problem, density)
         if not joined:
             raise TooLittle(
@@ -1292,11 +1322,13 @@ def _finish(problem, options, tuning, loads, out, exact=True):
             ribs, *joined = _ribs(problem, blurred, density, radius)
             if ribs.any():
                 ribs = (chain.even(ribs.astype(float)) > 0) & problem.design
-                density = np.where(ribs, 1.0, density)
                 notes += [n for n in _joined_words(*joined) if n not in notes]
-                main, _joined, lost = _carrying(problem, density)
-                if lost.any():
-                    raise TooLittle("A load cannot be joined with the constraints: let more material stay.")
+                # what they weigh comes off the rest, as long as that holds together
+                chain.keep, chain.design = chain.keep | ribs, chain.design & ~ribs
+                less = tidy(chain.part(blurred, _cut(chain, blurred, sharp, target, 0.02, 0.98, 30), sharp).density)
+                main, joined, lost = _carrying(problem, less)
+                density = less if joined and not lost.any() else np.where(ribs, 1.0, density)
+                main, _joined, _lost = _carrying(problem, density)
         labels, _count = _pieces(density)
         home = np.unique(labels[main])
         loose = (labels > 0) & ~np.isin(labels, home)
@@ -1304,21 +1336,18 @@ def _finish(problem, options, tuning, loads, out, exact=True):
         near = scipy.ndimage.binary_dilation((labels > 0) & ~loose, np.ones((3, 3, 3)))
         density = np.where(near & ~loose, density, 0.0)
         if (loose & problem.keep).any():
-            met = False
             density = np.where(problem.keep, 1.0, density)
-            notes.append("An area to keep hangs on nothing: there is no material between it and the rest.")
+            missed.append("An area to keep hangs on nothing: there is no material between it and the rest.")
         elif len(home) > 1:
             notes.append("The loads are carried by separate pieces that do not touch.")
     value, _slope, _each, moves = loads.solve(density, tuning, min(tuning.tolerance, 1e-6))
     if loads.left > fem.UNSETTLED:
-        met = False
-        notes.append("The calculation of this shape did not settle: its stiffness, movement and stress may be far off.")
+        missed.append("The calculation of this shape did not settle: its stiffness, movement and stress may be far off.")
     share = float(density.sum())
     stress = fem.von_mises(problem, density, moves, loads.brick)
     highest = fem.highest(stress, density)
     if exact and abs(share - target) > 0.02 * target:
-        met = False
-        notes.append(
+        missed.append(
             f"{share / whole * 100:.3g} % of the material stayed, not the {target / whole * 100:.3g} % asked for."
             + (" More would only add weight to carry." if share < target and any(np.any(c.pull) for c in problem.cases) else "")
         )
@@ -1326,20 +1355,19 @@ def _finish(problem, options, tuning, loads, out, exact=True):
     free = np.where(problem.keep, 0.0, density)  # (a kept plate may be as thin as it likes)
     thin = thinner(free, across) if sharp and not tuning.radius and thick(problem.solid).any() else 0.0
     if thin > 0.05:
-        met = met and thin < 0.2
         size = problem.grid.step
-        notes.append(
-            f"{thin * 100:.0f} % of the shape is thinner than {across * size:.3g} mm: let more material stay, or use cubes "
+        (missed if thin >= 0.2 else notes).append(
+            f"{thin * 100:.0f} % of the shape is thinner than the {across * size:.3g} mm its ribs should have: let more material stay, or use cubes "
             f"smaller than {size:.3g} mm."
         )
     if sharp:
         unmade = _unmakeable(problem, options, density)
         words, uneven = _uneven(problem, options, density, radius)
-        notes += words + ([unmade] if unmade else [])
-        met = met and not (unmade or uneven)
+        (missed if uneven else notes).extend(words)
+        missed += [unmade] if unmade else []
     return Result(
         density.astype(np.float32), out.history, value, share / whole, stress, full=out.full,
         mass=share * problem.grid.cell_volume * problem.density, highest=highest,
         safety=problem.yield_ / highest if problem.yield_ and highest > 0 else None,
-        movement=loads.furthest(moves, density), met=met, notes=notes, thin=thin,
+        movement=loads.furthest(moves, density), met=not missed, notes=missed + notes, thin=thin,
     )
