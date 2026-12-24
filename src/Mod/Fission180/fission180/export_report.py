@@ -277,6 +277,7 @@ def design_facts(doc, objects=None, fmt="step", unit="Millimeter", per_body=Fals
     out["materials"] = materials
     out["threads"] = _cosmetic_threads(doc, {b.Name for b in solids})
     out["pictures"] = _pictures(doc, history_scope, {b.Name for b in solids})
+    out["print"] = 0 if key == "usdz" else _printed_boards(solids)
     if key in core.MESH_FORMATS:
         out["open_meshes"] = _open_meshes(mesh_bodies)
         out["undone"] = _undone(mesh_bodies)
@@ -459,6 +460,16 @@ def _cosmetic_threads(doc, names):
             if body is not None and body.Name in names and bodies.is_active_step(obj):
                 count += 1
         return count
+    except Exception:
+        return 0
+
+
+def _printed_boards(solids):
+    """How many of the bodies are circuit boards with a print on them."""
+    try:
+        from . import electronics_board3d_look
+
+        return sum(1 for body in solids if electronics_board3d_look.mark_of(body))
     except Exception:
         return 0
 
