@@ -492,29 +492,41 @@ def check_folded():
     through = voxel_solid._facetted(p, t)
     _print(through.isValid() and voxel_solid.flaw(through, 2.0) == "it goes through itself",
            "a solid that goes through itself is seen (isValid: %s, %s)" % (through.isValid(), voxel_solid.flaw(through, 2.0)))
-    one_more_size()
+    one_more_size(made)
 
 
-def one_more_size():
-    """Everything spent on facets of one size, and an element with nothing in it is left: the next size has its turn, once."""
-    import types
-
-    said = {1.0: 5e-15, 0.88: 0.006}  # (what was found on a body with its corners filled, 2026-12-24)
+def one_more_size(made):
+    """Everything spent on facets of one size, and an element with nothing in it is left: the next size has its turn, once.
+    `made`: a body to do it with; only the word on the first solid's elements is ours, the solids are really cut."""
     own = voxel_solid._one_solid, voxel_solid.worst_element
-    for second, tries, quality in ((0.006, 2, 0.006), (0.0, 2, 5e-15)):
-        said[0.88], asked, work = second, [], types.SimpleNamespace(step=1.0)
+    work, sizes = made.work, []
 
-        def made(work, _shape, _volumes, _facts, _faces, size, _tell):
-            asked.append(size)
-            work.spent = work.most
-            return size, ""
+    def one(work, shape, volumes, facts, faces, size, tell):
+        sizes.append(size)
+        if len(sizes) == 1:
+            out = own[0](work, shape, volumes, facts, faces, size, tell)
+            work.spent = work.most  # (as if the mending had taken it all)
+            return out
+        return own[0](work, shape, volumes, facts, faces, size, tell)
 
-        voxel_solid._one_solid, voxel_solid.worst_element = made, lambda size, _step: said[size]
-        try:
-            best = voxel_solid._sizes(work, None, [], {}, 0, lambda _part: None, 0.0)
-        finally:
-            voxel_solid._one_solid, voxel_solid.worst_element = own
-        _print((len(asked), best.quality) == (tries, quality), "one more size where the worst element is flat: %s, %r" % (asked, best.quality))
+    def flat_first(shape, step):
+        return 5e-15 if len(sizes) == 1 else own[1](shape, step)
+
+    voxel_solid._one_solid, voxel_solid.worst_element = one, flat_first
+    try:
+        best = voxel_solid._sizes(work, made.original, made.volumes, made.facts, voxel_solid.FACES, lambda _part: None, 0.0)
+        _print(sizes == [1.0, 0.88], "the first solid is flat and all is spent: one more size (%s)" % sizes)
+        _print(best.shape is not None and best.good and best.tries == 2 and work.most == 2 * voxel_solid.SPENT,
+               "the second one is taken: sound, worst element %r" % best.quality)
+        _print(best.shape is not None and abs(best.shape.Volume / made.shape.Volume - 1.0) < 0.01, "and it is the same body")
+        # flat again: no third one, the time is limited
+        del sizes[:]
+        voxel_solid._one_solid = lambda work, *_a: (sizes.append(_a[4]), setattr(work, "spent", work.most), (made.shape, ""))[2]
+        voxel_solid.worst_element = lambda _shape, _step: 5e-15
+        best = voxel_solid._sizes(work, made.original, made.volumes, made.facts, voxel_solid.FACES, lambda _part: None, 0.0)
+        _print(sizes == [1.0, 0.88] and best.flat, "flat again: it stops there (%s)" % sizes)
+    finally:
+        voxel_solid._one_solid, voxel_solid.worst_element = own
 
 
 # ------------------------------------------------------------------ trying to break it
