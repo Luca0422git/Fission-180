@@ -19,7 +19,10 @@ OPEN = {"generate": None, "explore": None}
 DOCK = [None]
 WAY_COLORS = {core.FREE: "#5aa9e6", core.PRINT: "#f2a541", core.MILL: "#57c084", core.CUT: "#c58af0"}
 THUMB = (168, 122)
-FORM_TIP = "A form you can push and pull (Edit Form); it stays clear of the avoided bodies, and the kept ones stay as they are"
+FORM_TIP = (
+    "A form you can push and pull (Edit Form); it stays clear of the avoided bodies, and the kept ones stay as they are.\n"
+    "Not every part gives one: about half of those tried so far did, and parts with thin or crowded ribs mostly do not. The solid is always there."
+)
 HINT = "Click an outcome to see it in the 3D view; Ctrl+click up to four to compare them side by side."
 
 
@@ -69,11 +72,9 @@ def label_text(row, say):
     """An outcome's words over it in the 3D view."""
     lines = [row["title"], say.mass(row["mass"])]
     if row.get("safety"):
-        lines.append("SF %s" % core.fmt(row["safety"], 3))
-    if row.get("stale"):
-        lines.append("out of date")
-    elif row["state"] != core.MEETS:
-        lines.append(core.state_text(row).lower())
+        lines.append("SF %s" % core.safety_text(row))
+    if row.get("stale") or row["state"] != core.MEETS:
+        lines.append(core.status(row).lower())
     return "\n".join(lines)
 
 
@@ -406,32 +407,38 @@ class Chart(QtWidgets.QWidget):
         return min(near, key=lambda n: n[0])[1] if near else None
 
     def mouseMoveEvent(self, event):
-        row = self.at(event.position() if hasattr(event, "position") else event.pos())
-        self.setToolTip(facts(row, self.say) if row is not None else "")
+        try:
+            row = self.at(event.position() if hasattr(event, "position") else event.pos())
+            self.setToolTip(facts(row, self.say) if row is not None else "")
+        except Exception as exc:
+            warn("generative chart: %s" % exc)
 
     def mousePressEvent(self, event):
-        row = self.at(event.position() if hasattr(event, "position") else event.pos())
-        if row is not None:
-            self.picked.emit(row["name"], bool(event.modifiers() & QtCore.Qt.ControlModifier))
+        try:
+            row = self.at(event.position() if hasattr(event, "position") else event.pos())
+            if row is not None:
+                self.picked.emit(row["name"], bool(event.modifiers() & QtCore.Qt.ControlModifier))
+        except Exception as exc:
+            warn("generative chart: %s" % exc)
 
 
 def facts(row, say):
     """All there is to say about one outcome."""
     lines = [
-        "%s: %s" % (row["title"], "Out of date" if row["stale"] else core.state_text(row)),
+        core.heading(row),
         "%s, %s" % (core.way_text(row["making"]), row["material"]),
         "Mass %s" % say.mass(row["mass"]),
     ]
     if row.get("safety") is not None:
         lines.append("Safety factor %s, largest movement %s, highest stress %s (Static Stress study)" % (
-            core.fmt(row["safety"], 3), say.length(row["movement"]), say.stress(row["stress"])))
+            core.safety_text(row), say.length(row["movement"]), say.stress(row["stress"])))
     if len(row.get("cases") or []) > 1:
         lines += ["  %s: safety factor %s, movement %s" % (c["label"], core.fmt(c["safety"], 3), say.length(c["movement"])) for c in row["cases"]]
     if row.get("why"):
         lines.append(say.text(row["why"]))
     lines.append(say.text(row["make"]["words"]))
     if row["stale"]:
-        lines.append("The study or a body was changed since: these numbers are of what it was before. Generate again.")
+        lines.append(say.text(row["stale_why"]))
     lines += [core.form_text(row, say.length, say.mass)] if row.get("form") else []
     lines += [say.text(n) for n in row.get("notes") or []]
     return "\n".join(lines)
@@ -474,7 +481,7 @@ class ExplorePanel(QtWidgets.QWidget):
         self.material = self._combo(row, "Material", "Material")
         self.meets = QtWidgets.QCheckBox("Only what meets the limits")
         self.meets.setObjectName("Fission180GenMeets")
-        self.meets.toggled.connect(lambda *_a: self.fill())
+        self.meets.toggled.connect(_guarded(lambda *_a: self.fill()))
         row.addWidget(self.meets)
         row.addStretch(1)
         self.make_body = self._button(row, "Make a Body of It", lambda: self._make("solid"), "A solid body in the design; its faces can be changed like any body's")
@@ -519,14 +526,14 @@ class ExplorePanel(QtWidgets.QWidget):
         self.up.setObjectName("Fission180GenUp")
         self.up.addItem("Safety Factor", "safety")
         self.up.addItem("Largest Movement", "movement")
-        self.up.currentIndexChanged.connect(lambda *_a: self._chart())
+        self.up.currentIndexChanged.connect(_guarded(lambda *_a: self._chart()))
         bar.addWidget(self.up)
         bar.addStretch(1)
         self.legend = QtWidgets.QLabel()
         bar.addWidget(self.legend)
         layout_items.add_layout(column, bar)
         self.chart = Chart()
-        self.chart.picked.connect(self._chart_picked)
+        self.chart.picked.connect(_guarded(self._chart_picked))
         column.addWidget(self.chart, 1)
         self.tabs.addTab(page, "Chart")
         middle.addWidget(self.tabs)
@@ -555,7 +562,7 @@ class ExplorePanel(QtWidgets.QWidget):
         row.addWidget(QtWidgets.QLabel(title))
         box = QtWidgets.QComboBox()
         box.setObjectName("Fission180GenFilter" + name)
-        box.currentIndexChanged.connect(lambda *_a: self.fill() if not self.busy else None)
+        box.currentIndexChanged.connect(_guarded(lambda *_a: self.fill() if not self.busy else None))
         row.addWidget(box)
         return box
 
@@ -590,7 +597,7 @@ class ExplorePanel(QtWidgets.QWidget):
 
     def fill(self):
         every = gen.rows(self.study)
-        self.key = repr([(r["name"], r["title"], r["state"], r["stale"], r["mass"]) for r in every])
+        self.key = _key(every)
         self.busy = True
         try:
             ways = list(dict.fromkeys(r["making"]["way"] for r in every))
@@ -599,6 +606,8 @@ class ExplorePanel(QtWidgets.QWidget):
             way, material = self.way.currentData(), self.material.currentData()
             self.rows = core.filtered(core.ordered(every), [way] if way else None, [material] if material else None, self.meets.isChecked())
             best, why = core.reasons(self.rows, self.say.mass, self.say.length)
+            if not self.rows:
+                why = core.all_hidden(every, core.filtered(every, [way] if way else None, [material] if material else None))
             self.best = best["name"] if best is not None else None
             self.advice.setText(("Recommended: " if best is not None else "") + self.say.text(why))
             there = {r["name"] for r in self.rows}
@@ -617,8 +626,8 @@ class ExplorePanel(QtWidgets.QWidget):
         for r in self.rows:
             words = "%s%s\n%s, %s%s" % (
                 "★ " if r["name"] == self.best else "", r["title"], self.say.mass(r["mass"]),
-                "SF %s" % core.fmt(r["safety"], 3) if r.get("safety") else "not checked",
-                "\nout of date" if r["stale"] else "" if r["state"] == core.MEETS else "\n" + core.state_text(r).lower(),
+                "SF %s" % core.safety_text(r) if r.get("safety") else "not checked",
+                "\n" + core.status(r).lower() if r["stale"] or r["state"] != core.MEETS else "",
             )  # fmt: skip
             item = QtWidgets.QListWidgetItem(words)
             item.setData(QtCore.Qt.UserRole, r["name"])
@@ -646,10 +655,10 @@ class ExplorePanel(QtWidgets.QWidget):
                 QtWidgets.QTableWidgetItem(core.way_text(r["making"])),
                 QtWidgets.QTableWidgetItem(r["material"]),
                 _Number(self.say.mass(r["mass"]), r["mass"]),
-                _Number(core.fmt(r.get("safety"), 3), r.get("safety")),
+                _Number(core.safety_text(r), r.get("safety")),
                 _Number(self.say.length(r.get("movement")), r.get("movement")),
                 _Number({0: "yes", 1: "with some help", 2: "hard"}[r["make"]["level"]], r["make"]["share"]),
-                QtWidgets.QTableWidgetItem("Out of date" if r["stale"] else core.state_text(r)),
+                QtWidgets.QTableWidgetItem(core.status(r)),
             ]
             for column, cell in enumerate(cells):
                 cell.setToolTip(facts(r, self.say))
@@ -720,7 +729,7 @@ class ExplorePanel(QtWidgets.QWidget):
         self.make_body.setEnabled(one)
         lacks = gen.no_form(self.study.Document.getObject(found[0]["name"])) if one else ""
         self.make_form.setEnabled(one and not lacks)
-        self.make_form.setToolTip(lacks or FORM_TIP)
+        self.make_form.setToolTip(lacks or "\n".join(x for x in (FORM_TIP, core.form_text(found[0], self.say.length, self.say.mass) if one else "") if x))
         self.drop.setEnabled(bool(found))
         if _ui().active():
             before = len(generative_view.shown())
@@ -767,6 +776,23 @@ class ExplorePanel(QtWidgets.QWidget):
         except Exception as exc:
             warn("explore: %s" % exc)
         give_back_focus()
+
+
+def _key(rows):
+    """What the window shows of these outcomes: another key, and it is drawn anew."""
+    return repr([(r["name"], r["title"], r["state"], r["stale"], r["mass"], r["goal"], r["why"]) for r in rows])
+
+
+def _guarded(fn):
+    """fn for a signal: what it raises is logged and goes no further (the study may be gone since the last look: Undo)."""
+
+    def run(*args):
+        try:
+            fn(*args)
+        except Exception as exc:
+            warn("explore: %s: %s" % (type(exc).__name__, exc))
+
+    return run
 
 
 def _grey_words(button):
@@ -853,7 +879,7 @@ def follow():
             dialog.reject()
         else:
             rows = gen.rows(dialog.study)
-            if repr([(r["name"], r["title"], r["state"], r["stale"], r["mass"]) for r in rows]) != dialog.key:
+            if _key(rows) != dialog.key:
                 dialog.fill()
     dialog = window("generate")
     if dialog is not None and dialog.run is None:
@@ -882,12 +908,13 @@ def make(obj, kind="solid"):
     if obj is None or not commands.finish_open_dialog():
         return None
     try:
+        row = gen.row_of(obj)
         body = gen.create(obj, kind)
     except core.GenerativeError as exc:
         commands.tell(str(exc))
         return None
     generative_view.show_outcomes(obj.Document, [])
-    commands.tell("%s is in the design now." % body.Label)
+    commands.tell(" ".join(x for x in ("%s is in the design now." % body.Label, gen.warning(row, Say(obj.Document).text, kind) if row else "") if x))
     log("%s made from %s" % (body.Label, obj.Label))
     _ui().refresh()
     return body

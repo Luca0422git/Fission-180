@@ -97,6 +97,8 @@ class Made:
         self.points = np.array([tuple(q) for q in p], float)
         if STATE["full"] and STATE["volume"] and len(STATE["asked"]) == 1:  # (the first shape gets no heavier than so much)
             self.facts = {"asked": STATE["volume"], "volume": min(STATE["volume"], STATE["full"]), "shift": 0.0}
+        if STATE["thin"]:
+            self.facts = STATE["facts"]
         if STATE["said"]:
             self.facts = {"notes": [STATE["said"]]}
         self.triangles = np.array(t)
@@ -107,6 +109,12 @@ class Setup:
 
     def __init__(self, props):
         self.material = props
+
+
+def _finer(level):
+    """STATE["finer"]: how many times stronger a body is on a finer mesh, or on each one after the other."""
+    steps = STATE["finer"]
+    return 1.0 if not level else steps[min(level, len(steps)) - 1] if isinstance(steps, (list, tuple)) else steps
 
 
 class Check:
@@ -127,10 +135,12 @@ class Check:
             raise RuntimeError("the solver is gone")
         if Check.ratio is None or (self.size and STATE["finer"] is None):
             return "failed"
+        self.level = 1 + self.like.get("level", 0) if self.size else 0
         volume = STATE["volume"] if STATE["follow"] else self.shape.Volume
         mass = volume * self.setup.material["density"] * 1e-9
         self.result = {
-            "safety": Check.ratio * STATE["safety"] * STATE["more"] ** 4 * (STATE["finer"] if self.size else 1.0),
+            "level": self.level,
+            "safety": Check.ratio * STATE["safety"] * STATE["more"] ** 4 * _finer(self.level),
             "movement": 0.2,
             "stress": 100.0,
             "mass": mass,
@@ -138,6 +148,8 @@ class Check:
             "cases": [{"id": "1", "label": "Load Case 1", "safety": 2.0, "movement": 0.2, "stress": 100.0}],
             "notes": [],
         }
+        if STATE.get("at"):
+            self.result["at"] = STATE["at"]
         return "done"
 
     def cancel(self):
@@ -146,7 +158,7 @@ class Check:
 
 
 STATE = {"asked": [], "problems": [], "slow": 0.0, "options": [], "refuse": False, "unsound": 0, "bodies": [], "finer": 1.0, "blind": False, "met": True, "breaks": 0}
-STATE.update(said="", shut=None, unlaid=False, full=None, formed=None)
+STATE.update(flat=False, thin=None, said="", shut=None, unlaid=False, full=None, formed=None)
 STATE["high"] = None  # MPa: the search's own estimate
 STATE.update(safety=2.0, first=None, more=1.0, follow=False)  # follow: a heavier body is a stronger one
 
@@ -185,7 +197,10 @@ def stand_in():
 
     def solid(grid, density, shape, keep, volume, known, progress, *_rule):
         STATE["first"], STATE["volume"] = STATE["first"] or volume, volume
-        STATE["more"] = volume / STATE["first"] if STATE["follow"] else 1.0
+        STATE["more"] = volume / STATE["first"] if STATE["follow"] and not STATE["flat"] else 1.0
+        if STATE["thin"]:  # (no body of this study comes out lighter than this part of the first one)
+            STATE["facts"] = {"asked": volume, "volume": max(volume, STATE["thin"] * STATE["first"]), "shift": 0.0}
+            STATE["volume"] = STATE["facts"]["volume"]
         STATE["bodies"].append(volume)
         if STATE["unsound"] or STATE["shut"] and STATE["shut"](volume):
             from fission180.voxel_core import VoxelError
@@ -529,7 +544,7 @@ def again(doc, study, left, right):
     doc.recompute()
     check(not any(r["stale"] for r in gen.rows(study)), "changed back: they hold again")
     gen.change_settings(study, {"materials": ["steel"]})
-    check(not any(r["stale"] for r in gen.rows(study)), "another list of materials does not touch them")
+    check(all(r["stale"] == (r["material"] != "Steel") for r in gen.rows(study)), "a material that is not asked for any more: out of date, the others are not", [(r["material"], r["stale"]) for r in gen.rows(study)])
     item = sim.items(study, "load")[0]
     sim.update_item(item, opts=dict(sim.item_data(item)["options"], magnitude=900.0))
     check(all(r["stale"] for r in gen.rows(study)), "another force does")
@@ -604,7 +619,7 @@ def corrected():
     STATE["safety"] = 2.0
     run, row = go(0.6)
     check(row["state"] == core.MEETS and row["safety"] >= 2.0 and row["tries"] > 1, "the stiffest without a mass gets heavier until it holds", (row["state"], row["safety"], row["tries"]))
-    check(any("30 % of the space was too weak" in n and "heavier" in n for n in row["notes"]), "which is said", row["notes"])
+    check(sum("With 30 % of the space, " in n and "until it held: it has %s g." % core.fmt(1e3 * row["mass"], 3) in n for n in row["notes"]) == 1 and not any("evenly" in n for n in row["notes"]), "which is said once, in weights", row["notes"])
     run, row = go(1.5)
     check(row["state"] == core.MEETS and row["tries"] == 1, "one that holds stays as stiff as it is", row["tries"])
     STATE["high"] = gen.materials(study)[0]["yield_mpa"] / 1.0  # (an estimate of 1 where 2 is asked)
@@ -618,14 +633,44 @@ def corrected():
     check(said and float(said.group(1)) > 1e3 * row["mass"], "and what may hold is said", row["why"])
     gen.change_settings(study, {"light": {"on": True}, "stiff": {"on": False, "mass": None}})
     Check.seen.clear()
-    STATE["finer"] = 0.9
+    STATE["finer"] = 0.95
     run, row = go(1.2, searches=1)
-    check(row["state"] == core.MEETS and row["tries"] == 1 and len(Check.seen) == 3 and not Check.seen[2].size and Check.seen[1].like == Check.seen[0].result and Check.seen[1].size > 0, "a narrow pass is checked again with smaller elements, the form once", (row, len(Check.seen)))
-    near(row["safety"], 2.4 * 0.9, "and the lower number counts")
-    check(any("made twice" in n and "2.4" in n and "2.16" in n for n in row["notes"]), "both can be read", row["notes"])
+    check(row["state"] == core.MEETS and row["tries"] == 1 and len(Check.seen) == 4 and not Check.seen[2].size and Check.seen[3].size > 0 and Check.seen[1].like == Check.seen[0].result and Check.seen[1].size > 0, "a narrow pass is checked again with smaller elements, and so is its form", (row, len(Check.seen)))
+    near(row["safety"], 2.4 * 0.95, "and the lower number counts")
+    check(any("made twice" in n and "2.4" in n and "2.28" in n for n in row["notes"]), "both can be read", row["notes"])
     run, row = go(1.05, searches=1)
     check(row["state"] == core.MEETS and row["tries"] >= 2, "too weak on the finer mesh: another try", (row["tries"], row["safety"]))
-    check(any("ribs were made evenly thicker" in n and "%" in n for n in row["notes"]), "how much was added is said", row["notes"])
+    check(any("ribs were made evenly thicker" in n and " g to %s g" % core.fmt(1e3 * row["mass"], 3) in n for n in row["notes"]), "how much was added is said", row["notes"])
+    STATE.update(flat=True, finer=1.0)
+    Check.seen.clear()
+    run, row = go(1.6, searches=1)
+    steps = [c.result["mass"] for c in Check.seen if c.result and c.level == 0][:-1]
+    check(len(steps) > 3 and steps[-1] < 0.8 * steps[0] and row["mass"] == min(steps), "a strength that does not answer to the weight: down in weight all the same", (steps, row["mass"]))
+    label, body = run.space.kept_names[0], run.space.keep[0]
+    STATE["at"] = list(body.Vertexes[0].Point)
+    Check.seen.clear()
+    run, row = go(1.12)  # (three searches, near enough to the limit by the number, and always decided at a kept body)
+    STATE["at"] = None
+    check(row["tries"] == core.TRIES and row["mass"] == min(c.result["mass"] for c in Check.seen if c.result), "a kept body decides: every weight is used", (row["tries"], row["mass"]))
+    check(all(c.like is not None for c in Check.seen[1::2]) and len(Check.seen) == 2 * (core.TRIES + 1), "and each one is checked on a finer mesh too, the form of the chosen one as well", len(Check.seen))
+    check(any("%s, a body you keep, decides it" % label in n for n in row["notes"]), "and it is said", row["notes"])
+    STATE["thin"] = 0.93
+    Check.seen.clear()
+    run, row = go(1.6, searches=1)
+    STATE.update(flat=False, thin=None)
+    check(row["state"] == core.MEETS and any("this shape cannot be made with" in n for n in row["notes"]), "a weight that cannot be made is said", (row["mass"], row["notes"]))
+    Check.seen.clear()
+    STATE["finer"] = [0.9, 0.895]
+    run, row = go(1.2, searches=1)
+    check(row["state"] == core.MEETS and [c.level for c in Check.seen[:3]] == [0, 1, 2] and Check.seen[2].like == Check.seen[1].result, "a pass that could still fail: a third mesh, and there it has settled", (row["safety"], [c.level for c in Check.seen]))
+    check(any("made 3 times" in n for n in row["notes"]), "all three can be read", row["notes"])
+    STATE["finer"] = [0.9, 0.84]
+    core.TRIES, tries = 1, core.TRIES
+    run, row = go(1.2, searches=1)
+    check(row["state"] == core.UNCHECKED and row["why"].startswith("Close to the limit") and "got worse with every finer mesh" in row["why"] and core.reasons([row])[0] is None, "worse with every finer mesh: no pass", (row["state"], row["safety"], row["why"]))
+    core.TRIES = tries
+    run, row = go(1.2, searches=1)
+    check(row["tries"] > 1 and STATE["more"] > 1, "and a heavier one is tried", (row["tries"], STATE["more"], row["state"]))
     STATE["finer"] = None
     core.TRIES, tries = 1, core.TRIES
     run, row = go(1.05)
@@ -867,10 +912,6 @@ def a_form():
     except gen.GenerativeError as exc:
         check("solid body" in str(exc) and len(doc.Objects) == count, "no form was laid: refused in words, nothing is left behind", str(exc))
     check(gen.create(obj, "solid") is not None, "the solid is there all the same")
-    if gen.FORM_NOT_YET:
-        del os.environ["FISSION180_GENERATIVE"]
-        check(gen.no_form(obj) == gen.FORM_NOT_YET, "until enough real parts became one, no form is offered at all")
-        os.environ["FISSION180_GENERATIVE"] = "1"
     App.closeDocument(doc.Name)
 
 
@@ -990,18 +1031,11 @@ def refusal():
         check("Nothing is left" in str(exc), "a refused body is known as one", exc)
 
 
-def main():
-    import inspect
+def run(parts):
+    """The parts one after the other: one that stops is a failed check, and the others still run."""
     import traceback
 
-    try:
-        inspect.signature(gen.ENGINE["optimize"]).bind("problem", "options", "progress")
-        check(True, "the real optimizer takes what a try gives it")
-    except TypeError as exc:
-        check(False, "the real optimizer takes what a try gives it", exc)
-    stand_in()
-
-    for one in (studies_apart, checks_before, the_space, sheets, mouths, no_strips, faces_that_stay, outcomes_made, corrected, poor_ones, cancelled, the_real_study, undone, a_form, renumbered, turned, thin_ones, others_stay, refusal):
+    for one in parts:
         start = time.time()
         try:
             one()
@@ -1010,3 +1044,15 @@ def main():
             traceback.print_exc()
             check(False, one.__name__, "stopped: %s" % traceback.format_exc().replace("\n", " | "))
     print("generative done %d" % _count[0], flush=True)
+
+
+def main():
+    import inspect
+
+    try:
+        inspect.signature(gen.ENGINE["optimize"]).bind("problem", "options", "progress")
+        check(True, "the real optimizer takes what a try gives it")
+    except TypeError as exc:
+        check(False, "the real optimizer takes what a try gives it", exc)
+    stand_in()
+    run((studies_apart, checks_before, the_space, sheets, mouths, no_strips, faces_that_stay, outcomes_made, corrected, poor_ones, cancelled, the_real_study, undone, a_form, renumbered, turned, thin_ones, others_stay, refusal))

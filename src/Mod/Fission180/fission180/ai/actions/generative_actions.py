@@ -228,10 +228,10 @@ def _row(row):
         "material": row["material"],
         "objective": "lightest" if row["goal"]["goal"] == core.LIGHT else "stiffest",
         "mass_kg": _rounded(row["mass"]),
-        "safety_factor": _rounded(row.get("safety"), 3),
+        "safety_factor": None if row.get("safety") is None else float(core.safety_text(row).replace("no limit", "inf")),
         "movement_mm": _rounded(row.get("movement"), 3),
         "stress_mpa": _rounded(row.get("stress"), 3),
-        "result": core.state_text(row),
+        "result": core.status(row),
         "makeable": row["make"]["words"],
     }
     if len(row.get("cases") or []) > 1:
@@ -239,9 +239,28 @@ def _row(row):
     if row.get("why"):
         out["why"] = row["why"]
     if row["stale"]:
-        out["out_of_date"] = True
+        out["out_of_date"] = row["stale_why"]
     if row.get("notes"):
         out["notes"] = row["notes"]
+    if row.get("form"):
+        out["editable_form"] = _form(row)
+    return out
+
+
+def _form(row):
+    """The outcome as an editable form: a body of its own, with its own Static Stress check."""
+    core = _core()
+    form, (state, why) = row["form"], core.form_state(row)
+    out = {
+        "mass_kg": _rounded(form.get("mass")),
+        "safety_factor": None if form.get("safety") is None else float(core.safety_text(dict(form, goal=row["goal"])).replace("no limit", "inf")),
+        "movement_mm": _rounded(form.get("movement"), 3),
+        "result": core.status(dict(row, state=state)),
+    }
+    if form.get("make"):
+        out["makeable"] = form["make"]["words"]
+    if why:
+        out["why"] = why
     return out
 
 
@@ -265,11 +284,14 @@ def list_outcomes(ctx, args):
     rows = gen.rows(study)
     if not rows and run is None:
         raise UserError("%s has no outcome yet: generate_outcomes works them out." % study.Label)
-    material = args.get("material")
+    every, material = rows, args.get("material")
     if material:
         rows = [r for r in rows if material.lower() in r["material"].lower()]
-    rows = _core().filtered(rows, [LANGUAGE[args["way"]]] if args.get("way") else None, None, bool(args.get("meets")))
+    asked = _core().filtered(rows, [LANGUAGE[args["way"]]] if args.get("way") else None)
+    rows = _core().filtered(asked, None, None, bool(args.get("meets")))
     out = _table(study, rows)
+    if every and not rows:
+        out["advice"] = _core().all_hidden(every, asked)
     note = ""
     if "show" in args:
         note = _show(ctx, study, args["show"])
@@ -322,10 +344,11 @@ def make_outcome(ctx, args):
     volume = body.Shape.Volume
     facts["volume_mm3"] = _rounded(volume, 6)
     warn = ""
-    if row["state"] != _core().MEETS:
-        warn = " It does not meet what was asked: %s" % (row.get("why") or "")
+    if gen.warning(row, kind=kind):
+        warn = " " + gen.warning(row, kind=kind)
     if kind == "form":
+        for key in ("stress_mpa", "load_cases", "notes", "why"):  # (the form's own numbers, not its solid's)
+            facts.pop(key, None)
+        facts.update(_form(row))
         warn += " %s After changing it, check it with a Static Stress study." % _core().form_text(row)
-    if row["stale"]:
-        warn += " It is out of date: the study or a body was changed since it was made."
     return json_result(facts, "Done: %s (id '%s') is in the design, made of %s.%s" % (body.Label, body.Name, obj.Label, warn))

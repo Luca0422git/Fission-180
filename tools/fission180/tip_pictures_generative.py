@@ -52,11 +52,11 @@ def holder():
         return body, "Face%d" % (best[1] + 1)
 
     sim.add_item(study, "constraint", "fixed", [hole(b) for b in low])
-    sim.add_item(study, "load", "force", [hole(high)], {"magnitude": 900.0, "direction": "vector", "vector": [0, 0.6, -0.8]})
+    sim.add_item(study, "load", "force", [hole(high)], {"magnitude": 700.0, "direction": "vector", "vector": [0, 0.6, -0.8]})
     gen.change_settings(study, {
         "materials": ["aluminium_6061"], "margin": 6.0, "detail": "draft",
         "light": {"on": False}, "stiff": {"on": True, "mass": 0.075},
-        "ways": {"free": {"on": True}, "print": {"on": True, "up": ["+z"]}, "mill": {"on": True, "ways": ["+x", "-x", "+z"], "tool": 6}},
+        "ways": {"free": {"on": True}, "print": {"on": True, "up": ["+z"]}, "mill": {"on": True, "ways": ["+x", "-x", "+y", "-y", "+z"], "tool": 6}},
     })  # fmt: skip
     return doc, study
 
@@ -86,8 +86,10 @@ def gen_outcomes():
 
     doc, study = holder()
     run = gen.generate(study)
-    run.wait(1500, lambda: tp.wait(50))
+    run.wait(2400, lambda: tp.wait(50))
     rows = sorted(gen.rows(study), key=lambda r: r["number"])
+    if len(rows) != 3 or not all(r["state"] == "meets" for r in rows):  # (one alone made a picture too, 2026-12-24)
+        raise RuntimeError("three outcomes that hold are wanted: %s, %s" % ([(r["title"], r["state"]) for r in rows], [t.words for t in run.tasks]))
     for row in rows:
         tp.log("%s: %.0f g, safety factor %s" % (row["title"], 1000 * row["mass"], row["safety"]))
     tp.camera()
