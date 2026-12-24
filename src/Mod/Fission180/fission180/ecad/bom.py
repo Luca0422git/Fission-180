@@ -166,7 +166,7 @@ def parts(design):
                 one.in_bom and all(box.in_bom for box in boxes), one.on_board and all(box.on_board for box in boxes),
             )  # fmt: skip
             for each in one.fields:
-                made.fields[each.name] = textvars.expand(each.value, design, one, more={"REFERENCE": reference})
+                made.fields[each.name] = textvars.expand(each.value, design, one, more={"REFERENCE": reference}).strip()
             made.fields["Reference"] = reference
             key = reference if reference and not reference.endswith("?") else one.uid + path
             before = found.get(key)
@@ -179,7 +179,7 @@ def parts(design):
                 before.fitted = before.fitted and made.fitted
     if not found:
         for one in design.board.footprints:
-            fields = {each.name: textvars.expand(each.value, design, one) for each in one.fields}
+            fields = {each.name: textvars.expand(each.value, design, one).strip() for each in one.fields}
             fields["Footprint"] = one.id
             fields.setdefault("Reference", "")
             found[one.uid] = Item(one.reference, fields, one.fitted and not marked_unfitted(one), one.in_bom)

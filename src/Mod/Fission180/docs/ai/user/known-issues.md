@@ -56,8 +56,9 @@ time you start it, but treat that as a safety net, not a plan.
 - **A part with a lattice in a study is a softer solid**: Static Stress says how far it bends (right to
   about 15 %), and the stress in its skin and in the solid parts round it. It does **not** say whether the
   lattice's own thin walls hold: they are grey in the results, and no answer calls such a part strong
-  enough. It needs a skin on all faces, the same Solidity everywhere and cells as long as they are
-  wide; the other studies, and other lattices, say why they cannot.
+  enough. It needs a skin on all faces, the same Solidity everywhere, cells as long as they are
+  wide, a body some cells thick (Cross 2, X-Cell 3, the others 1 or half a one) and a small Blend Distance (none with
+  Cross); the other studies, and other lattices, say why they cannot. *Workaround:* smaller cells, or Gyroid.
 - **3D-printed bodies in a study are an estimate** (Study Materials > 3D-printed): the infill's pattern and the
   printer's quality are not known, the numbers come from published tests of other prints, and a print with
   walls thinner than the mesh's elements bends too much, 16 to 80 % by the elements' size (a note says how much).

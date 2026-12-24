@@ -573,6 +573,8 @@ BRIEF = {
     "or the design as a KiCad project.",
     "electronics_part": "Change a design's own electronic parts: ops, one undo step, all or none. Fission 180's own parts never "
     "change: copy one first. A new part: electronics_library make.",
+    "electronics_library_files": "Look into or import a KiCad / EAGLE library or a part website's zip, export parts, keep some in "
+    "My Library, list or switch the libraries on this computer.",
     "electronics_picture": "A picture of the schematic or the board: look at your work after each arrange and before export.",
     "electronics_to_design": "The circuit board with its parts as a component of the 3D design; enclosure: a box and lid round it too. Both follow the board.",
     "my_library": "The person's own parts, kept for every design: search (look here before drawing a bought part), insert a copy, "
@@ -624,6 +626,18 @@ ARGS = {
     "electronics_part.prefix": "R, U",
     "electronics_part.card": "spice: the .model or .subckt text",
     "electronics_part.package": "{\"family\": \"soic\", \"sizes\": {...}}",
+    "electronics_library_files.path": "",
+    "electronics_library_files.names": "only these parts",
+    "electronics_library_files.license": "as its maker states it",
+    "electronics_library_files.source": "",
+    "electronics_library_files.into": "",
+    "electronics_library_files.category": "",
+    "electronics_library_files.supplier": "",
+    "electronics_library_files.number": "",
+    "electronics_library_files.replace": "same names",
+    "electronics_library_files.name": "of the export",
+    "electronics_library_files.on": "searched or not",
+    "electronics_library_files.forget": "off the list",
     "electronics_board.angle": "degrees, counter-clockwise",
     "lattice.body": "(default: the only one)",
     "lattice.lattice": "change this one (its id)",

@@ -45,6 +45,13 @@ def _script(ctx, module, args):
     """Runs the operations of a call: (the electronics design, the report)."""
     obj = the_design(ctx, args.get("design"))
     electronics = _elec()
+    if module is script_sch:
+        from ... import electronics_my_library
+
+        try:
+            electronics_my_library.prepare(electronics.read(obj), [op.get("part") for op in args["ops"] if isinstance(op, dict)])
+        except ValueError as exc:
+            raise UserError("Not done: %s. Nothing was changed." % str(exc).rstrip("."))
 
     def work():
         try:
@@ -326,14 +333,36 @@ def _search(ctx, args):
     names = {p.name for p in found}
     mine = [p for p in _all_parts(ctx, args)[0] if p.name not in names and all(
         w in " ".join([p.name, p.value, p.description, p.category]).lower() for w in words.lower().split())]
-    if not found and not mine:
+    further = _further(words) if not category else []
+    if not found and not mine and not further:
         return bridge_core.result(
             "No part fits all of %r. Try fewer words, or make one: electronics_library action make, with the sizes and pins of its data "
             "sheet (families lists the packages)." % words)
     rows = [dict({"part": p.name, "is": p.description, "footprint": p.footprint.split(":")[-1]}, **({"of_this_design": True} if p in mine else {}))
-            for p in mine + found]
+            for p in mine] + [row for row in further if row["from"] == "My Library"] + [
+        {"part": p.name, "is": p.description, "footprint": p.footprint.split(":")[-1]} for p in found] + [row for row in further if row["from"] != "My Library"]
     text = "%d parts%s:" % (len(rows), ", the 40 closest" if len(rows) > 40 else "")
     return json_result([{k: v for k, v in row.items() if v} for row in rows[:40]], text)
+
+
+def _further(words):
+    """Parts of My Library and of the other libraries on this computer: place them by the name that is given here."""
+    from ... import electronics_my_library as mine
+
+    if not mine.ready():
+        mine.refresh()
+    return [{"part": row.id, "is": row.description, "footprint": row.footprint.split(":")[-1], "from": row.place.title, "license": row.license or "not stated"}
+            for row in mine.SHELVES.search(words, 40)]
+
+
+def _lent(name):
+    from ... import electronics_my_library as mine
+
+    try:
+        row = mine.SHELVES.find(name)
+        return mine.SHELVES.fetch(row) if row is not None else None
+    except ValueError as exc:
+        raise UserError("Not done: %s" % exc)
 
 
 def _show(ctx, args):
@@ -343,11 +372,16 @@ def _show(ctx, args):
         part = next((p for p in list(mine) + list(theirs) if same(p)), None)
         if part is not None:
             break
+    lent = _lent(name) if part is None else None
+    if lent is not None:
+        part = lent.thing
     if part is None:
         near = [p.name for p in parts.find(name)][:8]
         raise UserError("There is no part %r%s." % (name, "; there is " + ", ".join(near) if near else ": search finds the names"))
     own = _own(ctx, args)
     shelves = ([_elec().read(own).library] if own is not None else []) + [parts.library()]
+    if lent is not None:
+        shelves = [lent.library]
     symbol, library = sch_ops.find_symbol(shelves, part.symbol)
     footprint = sch_ops.find_footprint(shelves, part.footprint) if part.footprint else None
     out = {"part": part.name, "is": part.description, "value": part.value, "category": part.category}
@@ -710,30 +744,32 @@ def electronics_to_design(ctx, args):
     elec, how, done = _elec(), args.get("outline"), ""
     zero = list(elec.read(obj).link.origin)
     case, about = None, []
+    if how == "own" and electronics_sketch.linked(obj) is None:
+        raise UserError("The outline follows no sketch: it is the board's own already.")
+    sketch = _sketch(ctx, how) if how and how != "own" else None
 
     def all_of_it():
+        """One undo step: when the box cannot be made, the outline is as it was too."""
         nonlocal case
+        if how == "own":
+            electronics_sketch.unlink(obj)
+        elif how:
+            (electronics_sketch.link if args.get("follow", True) else electronics_sketch.copy)(obj, sketch)
+        if script_board.size(elec.read(obj)) == "no outline yet":
+            raise UserError("The board has no outline yet: electronics_board outline (or arrange) draws one, or outline here names a sketch.")
         report = electronics_board3d.update(obj)
         if args.get("enclosure") is not None:
             case = _enclosure(obj, args["enclosure"], about)
         return report
 
     try:
-        if how == "own":
-            if electronics_sketch.linked(obj) is None:
-                raise UserError("The outline follows no sketch: it is the board's own already.")
-            ctx.change(lambda: electronics_sketch.unlink(obj))
-            done = " The outline is the board's own again."
-        elif how:
-            sketch = _sketch(ctx, how)
-            take = electronics_sketch.link if args.get("follow", True) else electronics_sketch.copy
-            ctx.change(lambda: take(obj, sketch))
-            done = " Its outline %s the sketch %s." % ("follows" if args.get("follow", True) else "was taken from", sketch.Label)
-        if script_board.size(elec.read(obj)) == "no outline yet":
-            raise UserError("The board has no outline yet: electronics_board outline (or arrange) draws one, or outline here names a sketch.")
         report = ctx.change(all_of_it)
     except elec.ElectronicsError as exc:
         raise UserError("Not done: %s" % exc)
+    if how == "own":
+        done = " The outline is the board's own again."
+    elif how:
+        done = " Its outline %s the sketch %s." % ("follows" if args.get("follow", True) else "was taken from", sketch.Label)
     design = elec.read(obj)
     board = electronics_board3d.component(obj)
     out = {"component": board.Name, "label": board.Label, "parts": len(electronics_board3d.parts_in(board)), "for_a_case": _for_a_case(design, board)}
@@ -833,7 +869,8 @@ def electronics_export(ctx, args):
                 pdf = drawing_pdf(order.sheets(house), order.name)
                 if pdf:
                     made["%s-drawing.pdf" % fab.gerber.safe_name(order.name)] = pdf
-            _check_overwrite(ctx, [os.path.join(folder, name) for name in made])
+            zips = ["%s-gerbers.zip" % fab.gerber.safe_name(order.name)] if args.get("zip") else []
+            _check_overwrite(ctx, [os.path.join(folder, name) for name in list(made) + zips])
             order.look_over(seconds=60)
             report.problems, report.notes = order.problems, order.notes + [n for n in report.notes if n not in order.notes]
             if "drawing" in makers and not pdf:

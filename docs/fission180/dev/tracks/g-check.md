@@ -50,7 +50,7 @@ quotes, `10,5`) now say what to write here. `width: float = 5`, `["top", "bottom
 - **Windows, a Mac and a real headset were not tried.** The memory limit for Windows is new and written without a Windows to run it on (when it
   fails it says so in the log and goes on). A Mac has no memory limit.
 - When the number of holes changes and all of them move, a fillet on one hole's rim turns red: nobody can tell which hole it was.
-- Raised or engraved thick letters are slow (26 of them: 12 s). Not of this track: the **volume shown** for two rings that cut into each other can be 0.14 % too large. The part is right, the measuring is not.
+- Raised or engraved thick letters are slow (26 of them: 12 s). The volume shown for two rings that cut into each other was 0.14 % too large; it is exact since the sculpting track's new measuring (checked 2026-12-23).
 
 ## Decided without asking
 

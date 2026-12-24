@@ -123,27 +123,57 @@ def pressed(down=0.01, along=0.0):
 REAL = {
     ("gyroid", 30, 1.6, 2): (0.30004, (162.49, 36.44), (161.14, 35.74)),
     ("cross", 30, 1.6, 2): (0.30028, (168.76, 28.11), (170.98, 26.00)),
-    ("x_cell", 30, 1.6, 2): (0.30033, (144.73, 35.75), (136.23, 35.84)),
+    ("x_cell", 30, 1.6, 3): (0.3, (153.87, 42.02), (145.24, 42.01)),
     ("schwarz_p", 30, 1.6, 2): (0.30009, (157.98, 38.16), (152.47, 38.43)),
     ("schwarz_d", 30, 1.6, 2): (0.30007, (167.48, 35.54), (168.04, 34.99)),
     ("octet", 30, 1.6, 2): (0.30146, (150.51, 34.87), (147.94, 34.94)),
     ("x_cell_2_5d", 30, 1.6, 2): (0.28903, (208.7, 38.54), (212.81, 39.17)),
     ("cross", 30, 0.8, 2): (0.29790, (111.66, 17.22), (112.08, 15.15)),
-    ("x_cell", 55, 0.8, 2): (0.55165, (143.49, 40.94), (126.27, 39.84)),
     ("gyroid", 12, 1.6, 2): (0.11808, (136.65, 26.19), (136.16, 25.88)),
 }
+# The same with a Blend Distance and drain holes, the real one of the step's own triangles; and flat blocks, with
+# the cells moved to where they are worst: (shape, solidity, skin, cells along x, y, z, what else is asked)
+MORE_REAL = (
+    (("gyroid", 30, 1.6, (2, 2, 2), {"blend": 1}), (0.2984, (165.05, 35.74), (160.86, 35.63))),
+    (("gyroid", 30, 1.6, (2, 2, 2), {"blend": 1, "drain": {"diameter": 3}}),
+     (0.2925, (165.04, 35.72), (159.91, 35.27))),
+    (("octet", 30, 1.6, (3, 3, 1), {"blend": 1, "move": [1.6, 1.6, 5.6]}),
+     (0.2971, (471.90, 124.58), (448.53, 130.38))),
+    (("schwarz_p", 30, 0.8, (3, 3, 1), {"blend": 1, "move": [0.8, 0.8, 0.8], "turn": [0, 45, 0]}),
+     (0.2994, (407.22, 88.00), (402.09, 77.81))),
+    (("x_cell", 55, 0.8, (3, 3, 3), {"move": [0.8, 0.8, 0.8], "turn": [0, 45, 0]}),
+     (0.55, (202.02, 40.86), (193.01, 37.27))),
+)
 
 
 @case
 def really_meshed():
-    """Blocks of 2 x 2 x 2 cells of 8 mm in a skin, against the same lattices with every wall meshed."""
-    for (shape, asked, skin, across), (share, real, soft) in REAL.items():
-        side = across * CELL + 2 * skin
-        block("Real", (side,) * 3, cell_shape=shape, cell_size=CELL, solidity=asked, skin=skin)
-        what = "%s %g %%, skin %g" % (shape, asked, skin)
+    """Blocks of 2 or 3 cells of 8 mm each way in a skin, against the same lattices with every wall meshed."""
+    against([((shape, asked, skin, (across,) * 3, {}), numbers)
+             for (shape, asked, skin, across), numbers in REAL.items()])
+
+
+@case
+def blended_drained_and_flat():
+    against(MORE_REAL)
+
+
+def against(rows):
+    for (shape, asked, skin, cells, more), (share, real, soft) in rows:
+        block("Real", [n * CELL + 2 * skin for n in cells], cell_shape=shape, cell_size=CELL, solidity=asked,
+              skin=skin, **more)
+        what = " ".join(["%s %g %%, skin %g" % (shape, asked, skin), "x".join(map(str, cells))] + sorted(more))
         force = pressed(0.01, 0.01)
         props = steel()
-        found = softer.inside(study(), solid())["share"]
+        facts = softer.inside(study(), solid())
+        found = facts["share"]
+        near(what + ": cells across", min(cells), facts["cells"], 4.0)
+        if "blend" in more:
+            # (the step itself remembers it until the design is closed; the study reads it off the triangles)
+            left, told = softer.own_walls(study(), solid(), light()) / found, lattice.facts_of(light())["part"]
+            check(abs(left - told) < 0.07, what + ": what the blend leaves the walls", (left, told))
+        said = " ".join(row[1] for row in softer.checks(study(), sim.study_bodies(study())))
+        check(("drain holes are not in the study" in said) == ("drain" in more), what + ": drain holes said", said)
         near(what + ": share filled", share, found, 1.5)
         for n, way in enumerate(("pressed", "pushed aside")):
             stiffer = props["youngs_mpa"] / 2000.0
@@ -167,7 +197,7 @@ def parts(size, skin, share, shape, turn45=False):
 def pulled_bar():
     """A long bar pulled at its end: skin and inside side by side. Struts along the bar, and turned 45
     degrees about its y, where the same lattice is four times softer."""
-    size = (60.0, 14.0, 14.0)
+    size = (60.0, 16.0, 16.0)
     for turned in (False, True):
         block("Bar", size, cell_shape="cross", cell_size=7, solidity=40, skin=1.0,
               **({"turn": [0, 45, 0]} if turned else {}))
@@ -237,13 +267,16 @@ def weight():
     """Gravity: what the support carries is what the lattice's own triangles weigh, and so says the
     study's mass."""
     size, skin = (30.0, 20.0, 20.0), 1.2
-    block("Weight", size, material="aluminium_6061", cell_shape="gyroid", cell_size=8, solidity=35, skin=skin)
-    held(z=-1)
-    m.call("study_settings", gravity=True)
-    done, _said = solve()
-    volume = mesh.signed_volume(light().Mesh)
-    near("weight on the support (N)", volume * 2700e-9 * 9.80665, abs(sum(r["z"] for r in done["reactions"].values())), 0.5)
-    check((done.get("balance") or {}).get("ok"), "the loads arrive", done.get("balance"))
+    for more in ({}, {"blend": 1, "drain": {"diameter": 5}}):
+        block("Weight", size, material="aluminium_6061", cell_shape="gyroid", cell_size=8, solidity=35, skin=skin, **more)
+        held(z=-1)
+        m.call("study_settings", gravity=True)
+        done, _said = solve()
+        volume = mesh.signed_volume(light().Mesh)
+        near(" ".join(["weight on the support (N)"] + sorted(more)), volume * 2700e-9 * 9.80665,
+             abs(sum(r["z"] for r in done["reactions"].values())), 0.5)
+        check((done.get("balance") or {}).get("ok"), "the loads arrive", done.get("balance"))
+        App.closeDocument(App.ActiveDocument.Name)
 
 
 # ------------------------------------------------------------------ what a person does
@@ -291,12 +324,12 @@ def suppressed_undone_saved():
 @case
 def in_a_component_beside_another():
     """The lattice's body in a component that is moved and turned, on a solid block of the design."""
-    small("Alone")
-    alone = moved(solve()[0])
+    small("Alone", blend=0.5)
+    alone, walls = moved(solve()[0]), softer.own_walls(study(), solid(), light())
     App.closeDocument(App.ActiveDocument.Name)
     m.new("Moved")
     m.call("new_component", label="Turned")
-    block(None, (30.0, 12.0, 12.0), cell_shape="gyroid", cell_size=8, solidity=30, skin=1.5)
+    block(None, (30.0, 12.0, 12.0), cell_shape="gyroid", cell_size=8, solidity=30, skin=1.5, blend=0.5)
     part = solid().getParentGeoFeatureGroup()
     check(part is not None and part.Label == "Turned", "it is in the component", part)
     part.Placement = App.Placement(App.Vector(5, 7, 9), App.Rotation(App.Vector(0, 0, 1), 90))
@@ -305,6 +338,7 @@ def in_a_component_beside_another():
     m.call("add_constraint", kind="fixed", on=picks(solid(), -1))
     m.call("add_load", kind="force", on=picks(solid(), 1), magnitude=100, direction="vector", vector=[0, 0, -1])
     near("in a component turned 90 degrees (mm)", alone, moved(solve()[0]), 0.5)
+    near("and what its walls fill", walls, softer.own_walls(study(), solid(), light()), 1.0)
 
 
 def picks(body, end):
@@ -397,6 +431,13 @@ def refused():
         ("a density that changes", {"grade": {"kind": "along", "axis": "x", "to_solidity": 60}}, "solidity changes"),
         ("no skin", {"skin": 0}, "no skin"),
         ("a skin like paper", {"skin": 0.5}, "tenth of a cell"),
+        ("a Cross with a blend", {"cell_shape": "cross", "cell_size": 6, "blend": 0.5}, "up to a fifth stiffer"),
+        ("a big blend", {"solidity": 45, "blend": 1.5}, "more than an eighth of a cell"),
+        ("a blend that takes the walls' material", {"cell_shape": "schwarz_d", "solidity": 18, "blend": 1},
+         "rounds of its Blend Distance"),
+        ("a Cross less than two cells thick", {"cell_shape": "cross", "cell_size": 10}, "from 2 cells on"),
+        ("an X-Cell less than three cells thick", {"cell_shape": "x_cell", "cell_size": 7}, "from 3 cells on"),
+        ("a blend less than a cell thick", {"cell_size": 20, "skin": 2, "blend": 1}, "from 1 cell on"),
         ("long cells", {"cell_sizes": [8, 8, 12], "cell_size": None}, "not the same size"),
     ):
         options = {k: v for k, v in dict(good, **change).items() if v is not None}
@@ -407,6 +448,15 @@ def refused():
     m.call("create_study", name="Modes", type="modal")
     m.call("add_constraint", kind="fixed", on=at(x=-1))
     says("a modal study", "Static Stress study only")
+    # an L of two walls, each thin, in a big box: it is the walls that count
+    m.new("Thin")
+    outline = m.sketch([{"polyline": [[0, 0], [40, 0], [40, 9], [9, 9], [9, 40], [0, 40], [0, 0]]}])
+    m.call("extrude", profile=outline, distance=30, name="Block", operation="new_body")
+    m.call("physical_material", body=solid().Name, material="steel")
+    fill(cell_shape="x_cell", cell_size=5, solidity=30, skin=1)
+    said = m.headless.call("create_study", {"name": "Thin"}, m.HOST)["text"]
+    found = " ".join(row[1] for row in softer.checks(study(), sim.study_bodies(study())))
+    check("from 3 cells on" in found, "an L of thin walls", said + found)
     block("Printed", size, **good)
     held(x=-1)
     m.call("add_load", kind="force", on=at(x=1), magnitude=100, direction="vector", vector=[0, 0, -1])
@@ -418,7 +468,7 @@ def refuses(what, words):
     """The study of the one body there is: refused when it is made, or by its pre-check and its solve."""
     answer = m.headless.call("create_study", {"name": "No"}, m.HOST)
     if answer["is_error"]:
-        check(words in answer["text"] or "lattice" in answer["text"], what, answer["text"])
+        check(words in answer["text"], what, answer["text"])
         return
     if not sim.study_bodies(study()):
         found = " ".join(row[1] for row in softer.checks(study(), []))

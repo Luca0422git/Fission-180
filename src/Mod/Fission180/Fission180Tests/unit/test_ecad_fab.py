@@ -361,6 +361,12 @@ def test_bom_groups_equal_parts():
     assert "R2,R10" in bom.text(design, bom.Options(format="text"))
 
 
+def test_bom_does_not_mind_a_blank_after_a_value():
+    design, add = schematic()
+    add(design.schematic.top, "R11", "10k ")
+    assert [row.references for row in bom.rows(design)][0] == ["R2", "R10", "R11"]
+
+
 def test_bom_of_a_sheet_used_twice():
     design, add = schematic()
     top = design.schematic.top
@@ -463,6 +469,32 @@ def test_write_all(tmp_path):
     assert facts["Size"] == "30 mm x 20 mm" and facts["Narrowest track"] == "0.18 mm" and facts["Copper layers"] == "2"
     assert facts["Holes"] == "5 (4 plated, 1 not plated, 1 of them slots)"
     assert "30 mm x 20 mm" in report.text()
+
+
+def test_an_export_that_fails_leaves_the_one_before(tmp_path, monkeypatch):
+    """Old and new files mixed in one folder would be made as a wrong board."""
+    from fission180.ecad import together
+
+    design = board()
+    fab.write_all(design, str(tmp_path))
+    before = {one.name: one.read_bytes() for one in tmp_path.iterdir()}
+    design.board.graphics[0].points[1] = (50 * MM, 20 * MM)
+    replace, count = together.os.replace, []
+
+    def full(src, dst):
+        count.append(dst)
+        if len(count) == 6:
+            raise PermissionError(13, "held by another program", dst)
+        replace(src, dst)
+
+    monkeypatch.setattr(together.os, "replace", full)
+    with pytest.raises(OSError):
+        fab.write_all(design, str(tmp_path))
+    assert {one.name: one.read_bytes() for one in tmp_path.iterdir()} == before
+    monkeypatch.undo()
+    fab.write_all(design, str(tmp_path))
+    after = {one.name: one.read_bytes() for one in tmp_path.iterdir()}
+    assert set(after) == set(before) and after != before
 
 
 def test_what_is_wrong_is_said(tmp_path):

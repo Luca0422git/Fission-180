@@ -363,6 +363,111 @@ class RunLawTests(unittest.TestCase):
             core.run_laws(1.0, 1.0, [[1.5, 2.0]], found)
 
 
+class SetsWithoutAnEdgeTests(unittest.TestCase):
+    """A Variable set goes on without an edge that is gone: the others keep the radii they had."""
+
+    @staticmethod
+    def radii(found, laws):
+        """{edge: its radii at 0, 0.3, 0.55 and 1 of its own length}."""
+        out = {}
+        for run, law in zip(found, laws):
+            for at, (i, reverse) in enumerate(run["edges"]):
+                a, b = run["bounds"][at], run["bounds"][at + 1]
+                a, b = (b, a) if reverse else (a, b)
+                out[i] = [core.law(law, a + f * (b - a)) for f in (0.0, 0.3, 0.55, 1.0)]
+        return out
+
+    def left(self, edges, picked, gone, points=(), start=1.0, end=4.0):
+        """(the radii before, after) of the edges that stay. `picked`: the first ones were picked."""
+        found = core.runs(edges)
+        note = core.runs_note(found, picked)
+        before = self.radii(found, core.run_laws(start, end, points, found))
+        stay = [i for i in range(len(edges)) if i not in gone]
+        fewer = core.runs([edges[i] for i in stay])
+        kept = {now: note["picks"][i] for now, i in enumerate(stay) if i < picked}
+        after = self.radii(*core.laws_kept(start, end, points, note, kept, fewer))
+        return {i: before[i] for i in stay}, {i: after[now] for now, i in enumerate(stay)}
+
+    def same(self, before, after, told=""):
+        for i in before:
+            for x, y in zip(before[i], after[i]):
+                self.assertAlmostEqual(
+                    x, y, 6, "edge %s %s: %s %s" % (i, told, before[i], after[i])
+                )
+
+    def test_the_middle_of_three(self):
+        # 80 + 50 + 80 long from 1 to 4 mm: 1 + 3 * 80 / 210 and 1 + 3 * 130 / 210 at the corners
+        before, after = self.left([("a", "b", 80), ("c", "b", 50), ("c", "d", 80)], 3, {1})
+        self.same(before, after)
+        self.assertAlmostEqual(after[0][3], 1 + 3 * 80 / 210.0)
+        self.assertAlmostEqual(after[2][0], 1 + 3 * 130 / 210.0)
+        self.assertAlmostEqual(after[2][3], 4.0)
+
+    def test_a_radius_point_stays_on_its_run(self):
+        edges = [("a", "b", 10), ("c", "d", 10), ("e", "f", 10)]
+        before, after = self.left(edges, 3, {0}, [[0.4, 2.5, 1], [0.6, 3.5, 2]])
+        self.same(before, after)
+
+    def test_any_net_of_edges(self):
+        import random
+
+        rng, tried = random.Random(180), 0
+        for _ in range(400):
+            corners = "abcdefg"[: rng.randint(3, 7)]
+            edges = []
+            for _edge in range(rng.randint(2, 7)):
+                a, b = rng.sample(corners, 2)
+                if {a, b} not in [{x, y} for x, y, _length in edges]:
+                    edges.append((a, b, rng.choice((5.0, 8.0, 20.0, 31.0))))
+            found = core.runs(edges)
+            points = []
+            for run in range(len(found)):
+                if rng.random() < 0.4:
+                    points.append([rng.choice((0.21, 0.5, 0.83)), rng.uniform(0.5, 6), run])
+            gone = set(rng.sample(range(len(edges)), rng.randint(0, len(edges) - 1)))
+            before, after = self.left(edges, len(edges), gone, points)
+            self.same(before, after, (edges, gone, points))
+            tried += 1
+        self.assertGreater(tried, 300)
+
+    def test_a_loop(self):
+        ring = [("a", "b", 5), ("b", "c", 8), ("c", "d", 5), ("d", "a", 8)]
+        for gone in ({0}, {1}, {2}, {3}, {1, 3}, set()):
+            before, after = self.left(ring, 4, gone, [[0.4, 2.0]])
+            self.same(before, after, gone)
+
+    def test_the_edges_that_go_on_smoothly_too(self):
+        # picked: 0, 1 and 2; 3 and 4 follow on smoothly from 0, 5 from 2; 1 stands apart and goes
+        edges = [
+            ("b", "c", 10),
+            ("x", "y", 7),
+            ("e", "f", 9),
+            ("a", "b", 4),
+            ("c", "d", 6),
+            ("f", "g", 5),
+        ]
+        before, after = self.left(edges, 3, {1}, [[0.33, 2.0], [0.7, 0.8, 2]])
+        self.same(before, after)
+        # and round a smooth loop with one edge of two gone and in its place another one, of any length
+        found = core.runs([("a", "b", 10), ("c", "d", 10), ("b", "c", 3), ("d", "a", 3)])
+        note = core.runs_note(found, 2)
+        fewer = core.runs([("a", "b", 10), ("b", "c", 3), ("d", "a", 3), ("c", "d", 12)])
+        kept = {0: note["picks"][0]}
+        now = core.laws_kept(2.0, 2.0, [[0.2, 5.0]], note, kept, fewer, {"a"})
+        self.assertAlmostEqual(now[1][0][0][1], now[1][0][-1][1])
+        now = self.radii(*now)
+        was = self.radii(found, core.run_laws(2.0, 2.0, [[0.2, 5.0]], found, {"a"}))
+        self.same({0: was[0]}, now)
+
+    def test_a_dialog_makes_it_a_new_set(self):
+        # runs 0, 1, 2; the second edge is gone: the point of run 2 is on run 1 now, the one of run 1 goes
+        found = core.runs([("a", "b", 10), ("c", "d", 10), ("e", "f", 10)])
+        note = core.runs_note(found, 3)
+        points = [[0.5, 2.0], [0.4, 3.0, 1], [0.6, 4.0, 2]]
+        fewer = core.runs([("a", "b", 10), ("e", "f", 10)])
+        self.assertEqual(core.points_anew(points, note, [0, 2], fewer), [[0, 0], [2, 1]])
+
+
 class AsymmetricSideTests(unittest.TestCase):
     """Which face of each edge of an Asymmetric set gets Distance 1."""
 
@@ -383,6 +488,16 @@ class AsymmetricSideTests(unittest.TestCase):
         self.assertEqual(
             core.d1_faces(edges, lambda i: "front" if i == 0 else "back"), ["front", "back"]
         )
+
+    def test_a_set_without_its_first_edge_goes_on_as_it_was(self):
+        edges = [
+            ("a", "b", ("front", "top")),
+            ("d", "c", ("back", "top")),
+            ("c", "e", ("back", "left")),
+        ]
+        self.assertEqual(core.d1_faces(edges[1:], lambda i: edges[i + 1][2][0]), ["back", "back"])
+        kept = core.d1_faces(edges[1:], lambda i: edges[i + 1][2][0], {0: "top"})
+        self.assertEqual(kept, ["top", "left"])
 
     def test_nothing_shared(self):
         edges = [("a", "b", ("f1", "f2")), ("c", "d", ("f3", "f4"))]

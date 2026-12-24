@@ -15,7 +15,7 @@ Start an electronics design (a schematic and its board, always linked) in the op
 | `action` | `new` \| `open` \| `rename` |  | `"new"` |  | what to do |
 | `name` | string |  |  |  | the design's (new) name |
 | `layers` | integer |  | `2` | >= 2, <= 32 | new: copper layers |
-| `design` | string |  |  |  | the design's name; only with several |
+| `design` | string |  |  |  | with several: its name |
 | `path` | string |  |  |  | open: the KiCad or EAGLE file (full path) |
 
 ## Answer

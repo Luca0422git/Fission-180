@@ -629,5 +629,12 @@
  "to_light": "fdf721402d3e7ba0e7963d02ca2448d0f79627cc0721e3a8e1d4ab75f7202a56",
  "translate_to_dark": "45a11cae889968688d7c8139ce95e2963e1e894949061f527e403939d44c70b6",
  "translate_to_light": "db87408a6dd7107ff2d19a2746a6d7341026d6cd13009dc6c83266a14bb06547",
- "viewer_settings_dark": "7ac023659f51058e8a6b6d381dc5701963ff584388f56a93f7e409a5c2120959"
+ "viewer_settings_dark": "7ac023659f51058e8a6b6d381dc5701963ff584388f56a93f7e409a5c2120959",
+ "icon:elec_dimension.svg": "6d195f548768e5b4c7db0f4b073b9ed68d6675abf080801f785ff426c056d6b0",
+ "icon:elec_fanout.svg": "4611897b91102e26c0df4812cd9957b02fe94269653ba6a7a919224380ffeefd",
+ "icon:elec_fanout_net.svg": "9cec67a1b4df4f8a50ba744cc4fff0bfe0fd2ad5ec071e5b0e195ff93c34e6e6",
+ "icon:elec_miter.svg": "e3b8d582549206adb1dffd13510158a7387bf31eefcf0cd8ef7d86c2b1aeb260",
+ "icon:elec_multiple.svg": "51b84a825900d6b3050fa26c6efb0955c31b8da28120f8457143d3963db85e0c",
+ "icon:elec_pair.svg": "075a9ad3703d7fbe5db85f35d7ffa3a23be5784b54882140fd954b1b95ee94d8",
+ "icon:elec_pin_swap.svg": "4d4bc2ae79b1ef5eb84f46cf46c9d109660ef6768f56d4502150e4547e0a4e19"
 }

@@ -60,12 +60,12 @@ The call:
 The answer:
 
 ```text
-Rendered /home/me/fission180/plate.png: 640 x 480 pixels in 20.7 s.
+Rendered /home/me/fission180/plate.png: 640 x 480 pixels in 28.4 s.
 {"file":"/home/me/fission180/plate.png",
 "width":640,
 "height":480,
 "quality":"draft",
-"seconds":20.7,
+"seconds":28.4,
 "bodies":["Body1"],
 "triangles":300,
 "scene":{"environment":"studio",
@@ -113,15 +113,31 @@ The call:
 The answer:
 
 ```text
-Rendered 2 of 2 configurations, 320 x 240 pixels each, in 37.1 s. The small copy shows them side by side, in the order of files.
+Rendered 2 of 2 configurations, 320 x 240 pixels each, in 15.6 s. The small copy shows them side by side, in the order of files.
 {"files":[{"configuration":"Example","file":"/home/me/fission180/plate-Example.png"},{"configuration":"Thick","file":"/home/me/fission180/plate-Thick.png"}],
 "not_done":[],
 "width":320,
 "height":240,
 "quality":"draft",
 "scale":"same",
-"seconds":37.1,
-"scene":{"environment":"studio","rotation":0,"brightness":100,"background":"color","color":"#ffffff","ground":true,"reflections":false,"camera":"view","focal_length":50,"exposure":0,"aspect":"view"}}
+"seconds":15.6,
+"scene":{"environment":"studio",
+"rotation":0,
+"brightness":100,
+"background":"color",
+"color":"#ffffff",
+"ground":true,
+"reflections":false,
+"camera":"view",
+"focal_length":50,
+"exposure":0,
+"blur":false,
+"f_number":5.6,
+"focus":[],
+"aspect":"view",
+"relief":true,
+"lamps":[],
+"picture":""}}
 ```
 
 With it, the picture itself: a 646 x 240 PNG (MCP image content).

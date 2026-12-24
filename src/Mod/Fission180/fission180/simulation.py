@@ -2921,6 +2921,13 @@ def _remove_run(study, link="SimRun"):
 _LIVE_RUNS = set()
 
 
+def _run_material(obj):
+    """A material a run made (FreeCAD's own object, by the name _make_run gives it). The app for
+    headsets and phones has no Fem: a design saved there loses its runs but keeps their materials,
+    one more after every such round trip."""
+    return obj.TypeId == "App::MaterialObjectPython" and obj.Name.startswith("SimMaterial")
+
+
 def _orphans(doc):
     """The objects of solves that no study links and no job is still making: a design saved
     while a solve ran keeps that solve's half-made run (its mesh too), which nothing else would
@@ -2935,7 +2942,10 @@ def _orphans(doc):
         run = doc.getObject(name) if doc_name == doc.Name else None
         if run is not None:
             kept.update(o.Name for o in _run_members(run))
-    found = [o for o in doc.Objects if _type(o) in (RUN, MODEL, HELPER) and o.Name not in kept]
+    found = [
+        o for o in doc.Objects
+        if (_type(o) in (RUN, MODEL, HELPER) or _run_material(o)) and o.Name not in kept
+    ]
     # (a run's members with it)
     out = []
     for obj in found:

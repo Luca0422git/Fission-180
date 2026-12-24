@@ -17,10 +17,11 @@ check and "spun done <n>" at the end. Everything is worked out by hand.
 import math
 import os
 import tempfile
-import time
 
 import FreeCAD as App
 import Part
+
+from Fission180Tests.headless import work_clock
 
 V = App.Vector
 _count = [0]
@@ -266,8 +267,8 @@ def eight():
             plate = plate.cut(Part.makeCylinder(3, 40, V(-33 + 13 * i, -33 + 13 * j, -5)))
     for k in range(6):
         plate = plate.cut(Part.makeCylinder(2, 100, V(-50, -30 + 12 * k, 15), V(1, 0, 0)))
-    start = time.time()
+    start = work_clock.start()
     face = spun.compute([plate], (V(0, 0, 0), V(0, 0, 1)), XZ)
-    took = time.time() - start
+    took = work_clock.since(start)
     print("spun seconds with 42 holes: %.2f, %d curves" % (took, len(face.Edges)))
     check("8 many holes: no more than a while", took < 40, took)

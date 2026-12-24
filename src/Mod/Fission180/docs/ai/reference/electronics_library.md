@@ -6,7 +6,7 @@ Fusion: ELECTRONICS > LIBRARY > Library. Category: Electronics. Changes the desi
 
 ## What it does
 
-Find and make electronic parts. search: words ("resistor 0805", "usb c", "attiny"), all must fit; the answer has each part's name for electronics_schematic's place. Without words: the categories. show: one part with its pins (number, name, what it does), its pads and its size. make: a part of the design's own: a footprint that is there, or a package {family, sizes} made from a family's sizes in mm, with a symbol that is there (R, LED) or a box with your pins. A real part's sizes and pins come from its data sheet, never from memory: say in source which one. families: the packages that can be made and the sizes each takes. The name also finds it again: a part of the design comes before one of the library.
+Find and make electronic parts. search: words ("resistor 0805", "usb c", "attiny"), all must fit; the answer has each part's name for electronics_schematic's place. Without words: the categories. show: one part with its pins (number, name, what it does), its pads and its size. make: a part of the design's own: a footprint that is there, or a package {family, sizes} made from a family's sizes in mm, with a symbol that is there (R, LED) or a box with your pins. A real part's sizes and pins come from its data sheet, never from memory: say in source which one. families: the packages that can be made and the sizes each takes. The name also finds it again: a part of the design comes before one of the library. search and show also look in My Library and the other libraries on this computer that are switched on (from says which); place takes the name as it is given, and copies the part into the design.
 
 ## Arguments
 
@@ -27,7 +27,7 @@ Find and make electronic parts. search: words ("resistor 0805", "usb c", "attiny
 | `description` | string |  |  |  | make: what it is |
 | `source` | string |  |  |  | make: where the sizes and pins are from |
 | `prefix` | string |  |  |  | make: the letter of its names (R, U, J) |
-| `design` | string |  |  |  | the design's name; only with several |
+| `design` | string |  |  |  | with several: its name |
 
 ## Answer
 

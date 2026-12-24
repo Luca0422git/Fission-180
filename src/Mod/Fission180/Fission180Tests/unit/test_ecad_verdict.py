@@ -240,8 +240,11 @@ def test_over_frequency_the_resting_state_counts():
 def test_words_and_sizes():
     assert spice_verdict.e12(150) == 150 and spice_verdict.e12(151.6) == 180 and spice_verdict.e12(0.9) == pytest.approx(1.0)
     assert limits.resistor_watts("Fission180:R_0805") == 0.125 and limits.resistor_watts("Fission180:R_1812") is None
-    assert limits.of("1N4148WS").volts == 75 and limits.of("1N4148").amps == 0.2 and limits.of("LM7805").amps == 1.5
+    assert limits.of("1N4148WS").volts == 75 and limits.of("1N4148").amps == 0.15 and limits.of("LM7805").amps == 1.5
     assert limits.of("NOPE") is None and limits.of("") is None
+    # read in the data sheets themselves (makers differ: the lower number counts; without a data sheet at hand these were too high)
+    assert limits.of("NE5532").volts == 36 and limits.of("LM7905").volts == 25 and (limits.of("LM7912").volts, limits.of("LM7912").across) == (35, 30)
+    assert limits.of("MMBT3904").watts == limits.of("BC847B").watts == 0.225 and limits.of("LM317").heat("Fission180:SOT-223") == 1.5
 
 
 def test_every_limit_stands_in_the_documentation_with_its_source():

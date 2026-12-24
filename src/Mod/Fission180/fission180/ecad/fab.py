@@ -16,6 +16,7 @@ import zipfile
 from dataclasses import dataclass, field
 
 from . import bom, connect, drc, drill, geom, gerber, items, positions, pour
+from . import together as together_
 from .model import field_value
 
 
@@ -312,7 +313,7 @@ def _older(folder, base, names):
 
 def save(made, report, folder, name, together=False, upload=True):
     """Writes the files of make_all() into `folder` (made when it is not there) and tells the report. `name`: the files'
-    first part. `upload`: the zip of what a board house wants uploaded, too; `together`: nothing but one zip with every file.
+    first part. All or none: never some of this export and some of the one before. `upload`: the zip of what a board house wants uploaded, too; `together`: nothing but one zip with every file.
     Raises OSError as open() does."""
     base = gerber.safe_name(name)
     os.makedirs(folder, exist_ok=True)
@@ -332,10 +333,8 @@ def save(made, report, folder, name, together=False, upload=True):
                 "Still in the folder, from an earlier export and not of the board as it is now: %s%s."
                 % (", ".join(left[:6]), " and %d more" % (len(left) - 6) if len(left) > 6 else "")
             )
-    for one, content in out.items():
-        with open(os.path.join(folder, one), "wb") as file:
-            file.write(content)
-        report.files.append(one)
+    together_.write({os.path.join(folder, one): content for one, content in out.items()})
+    report.files += out
     return report
 
 

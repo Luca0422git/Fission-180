@@ -16,6 +16,7 @@ A part that was made here has the nickname OWN: "Design:LM317". A step takes the
 Keys of what is in a drawing: ("pin", n), ("graphic", n), ("field", name), ("pad", n), n being its place in the list.
 Symbols: y UP; footprints: y DOWN; whole nm; angles counter-clockwise as seen."""
 
+import json
 from dataclasses import dataclass, field
 
 from . import annotate, auto_symbol, netlist, parts, place, sch_ops
@@ -1556,12 +1557,26 @@ def take_in(design, library, names=None, license="", source="", replace=False):
 
 def part_of(symbol):
     """The Part that a symbol of KiCad's is by itself: its fields say what it is and which footprint it has."""
-    fields = {f.name: f.value for f in symbol.fields if f.value and not f.name.startswith("ki_") and f.name not in STANDARD and f.name not in ("License", "Source")}
+    fields = {f.name: f.value for f in symbol.fields if f.value and not f.name.startswith("ki_") and f.name not in STANDARD and f.name not in ("License", "Source", "Category", SPICE)}
     sheet = m.field_value(symbol, "Datasheet")
     return m.Part(
-        name=symbol.name, description=m.field_value(symbol, "Description"), category=symbol.library, symbol=symbol.id, value=m.field_value(symbol, "Value") or symbol.name,
+        name=symbol.name, description=m.field_value(symbol, "Description"), category=m.field_value(symbol, "Category") or symbol.library, symbol=symbol.id, value=m.field_value(symbol, "Value") or symbol.name,
         footprint=m.field_value(symbol, "Footprint"), fields=fields, origin=dict(symbol.origin), datasheet="" if sheet == "~" else sheet,
+        spice=_spice_of(symbol),
     )
+
+
+SPICE = "Fission180.Simulation"  # the field a part's simulation model travels in: a KiCad file has no other place for all of it
+
+
+def _spice_of(symbol):
+    try:
+        said = json.loads(m.field_value(symbol, SPICE) or "{}")
+        pins = {pin.number for pin in symbol.pins}
+        good = isinstance(said, dict) and said.get("device") in DEVICES and set(said.get("pins", ())) <= pins
+        return {key: said[key] for key in ("device", "pins", "model", "card") if key in said} if good else {}
+    except (ValueError, TypeError):
+        return {}
 
 
 def state_origin(one):
@@ -1594,7 +1609,6 @@ def _package(footprint):
 def mark_of(part, symbol, footprint):
     """A short text that is another one when the part is another one: its drawing, package and data."""
     import hashlib
-    import json
 
     data = [part.description, part.value, part.pads, part.fields, part.datasheet, part.spice]
     said = [data, _drawing(symbol) if symbol is not None else None, _package(footprint) if footprint is not None else None]
@@ -1721,6 +1735,10 @@ def to_write(design, names, nickname=""):
         m.set_field(made, "Value", part.value or part.name)
         m.set_field(made, "Datasheet", part.datasheet)
         m.set_field(made, "Description", part.description)
+        if part.category and part.category != symbol.library:
+            texts["Category"] = part.category
+        if part.spice:
+            texts[SPICE] = json.dumps(part.spice, sort_keys=True)
         for label, text in texts.items():
             if text:
                 m.set_field(made, label, text)

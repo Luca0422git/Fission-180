@@ -13,6 +13,8 @@ import FreeCAD as App
 import numpy as np
 import Part
 
+from Fission180Tests.headless import work_clock
+
 DONE = [0]
 
 
@@ -109,7 +111,6 @@ def _walls(measure):
 def _by_code(measure):
     """Shapes a Code step makes (2026-12-23): a coil, whose wall goes right round in one rational stretch,
     and a lofted wall through 96 points, that took 25 s."""
-    import time
 
     from fission180 import code_run
 
@@ -121,14 +122,51 @@ def _by_code(measure):
     return polygon([((d / 2 + 2 * cos(8 * a)) * cos(a), (d / 2 + 2 * cos(8 * a)) * sin(a))
                     for a in [i * 3.75 for i in range(96)]], smooth=True).move(z=z)
 make(loft([ring(90, 0), ring(85, 40), ring(60, 80)]))""").shape
-    began = time.perf_counter()
+    began = work_clock.start()
     got = measure(shade).volume
-    took = time.perf_counter() - began
+    took = work_clock.since(began)
     # (across: pi (r2 + 2) for r + 2 cos 8a; r along the height is the parabola through 45, 42.5 and 30)
     r = np.polyfit([0, 40, 80], [45, 42.5, 30], 2)
     squares = np.polyval(np.polyint(np.polymul(r, r)), 80)
     _near("a wall lofted through 96 points", got, math.pi * (squares + 2 * 80), 2e-4)
     check("it is read in a moment", took < 5.0, "%.2f s" % took)
+
+
+def _many_faces(measure):
+    """A smooth plate full of holes, more faces than the slabs are cut for (mass_exact.MAX_FACES): the number a person
+    sees was FreeCAD's own, up to 3 % off on a part with long smooth walls (2026-12-23)."""
+    from fission180 import face_facts, mass_exact, volume_exact
+
+    ring = [i * math.pi / 14 for i in range(28)]
+    outline = Part.BSplineCurve()
+    outline.interpolate([App.Vector(math.cos(a), math.sin(a)) * (52 + 9 * math.cos(7 * a)) for a in ring], PeriodicFlag=True)
+    at, weights = np.polynomial.legendre.leggauss(8)  # (exact for the polynomial between two knots)
+    knots, flat = outline.getKnots(), 0.0
+    for a, b in zip(knots, knots[1:]):
+        for x, w in zip(at, weights):
+            p, d = outline.getD1((a + b) / 2 + x * (b - a) / 2)
+            flat += w * (b - a) / 4 * (p.x * d.y - p.y * d.x)
+    places = [App.Vector(3 * i, 3 * j, -1) for i in range(-10, 11) for j in range(-10, 11)]
+    plate = Part.Face(Part.Wire(outline.toShape())).extrude(App.Vector(0, 0, 6))
+    part = plate.cut([Part.makeCylinder(1, 8, p) for p in places]).Solids[0]
+    want = (abs(flat) - len(places) * math.pi) * 6
+    own = abs(part.Volume / want - 1)
+    check("a plate of %d faces: FreeCAD's own number is off" % len(part.Faces), own > 1e-6, own)
+    check("... and it has more faces than the slabs take", len(part.Faces) > mass_exact.MAX_FACES)
+    _near("... its volume", mass_exact.volume(part), want, 1e-9)
+    _near("... in its properties", mass_exact.solid_properties(part)["volume"], want, 1e-9)
+    # the next step of its timeline: only the faces it changed are read
+    next_ = part.cut(Part.makeCylinder(1.2, 8, App.Vector(40, 0, -1))).Solids[0]
+    read, share = [], volume_exact._share
+    volume_exact._share = lambda face, origin: read.append(face) or share(face, origin)
+    try:
+        got = measure(next_)
+    finally:
+        volume_exact._share = share
+    check("one more hole: only the changed faces are read", 0 < len(read) <= 3, len(read))
+    _near("... and its volume is right", got.volume, want - 1.44 * math.pi * 6, 1e-9)
+    face_facts.forget()
+    _near("... as read from nothing", measure(next_).volume, got.volume, 1e-12)
 
 
 def _pairs(measure):
@@ -185,7 +223,7 @@ def _pairs(measure):
 def main():
     from fission180 import volume_exact
 
-    for part in (_formulas, _pairs, _forms, _by_code, _beside_a_big_tool, _walls):
+    for part in (_formulas, _pairs, _forms, _by_code, _beside_a_big_tool, _walls, _many_faces):
         try:
             part(volume_exact.measure)
         except Exception as exc:

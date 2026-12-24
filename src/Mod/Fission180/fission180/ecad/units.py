@@ -6,12 +6,21 @@ KiCad's files hold millimetres with six decimals, so nothing is lost on the way 
 MM = 1_000_000
 MIL = 25_400
 INCH = 25_400_000
+FAR = 2147  # mm: KiCad's own limit for a place or a size (whole nanometres in 32 bits); farther out nothing can be made
 
 
 def nm(mm):
     """Millimetres (a number or its text) as whole nanometres, halves away from zero."""
     value = float(mm) * MM
     return int(value + 0.5) if value >= 0 else -int(-value + 0.5)
+
+
+def typed(mm):
+    """nm() of a length that somebody gives; ValueError for one that no board or sheet can have (1e12, nan)."""
+    value = float(mm)
+    if not abs(value) <= FAR:
+        raise ValueError("%g mm is too far: a board and its drawing end at %d mm" % (value, FAR))
+    return nm(value)
 
 
 def mil(value):

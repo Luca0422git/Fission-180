@@ -33,6 +33,29 @@ KiCad libraries. Spec: `../../parity/electronics.md` section 5. The parts Fissio
 Tests: `unit/test_ecad_lib.py` (steps), `unit/test_ecad_licenses.py` (where everything bundled is from), `headless/elec_lib_check.py` (the page
 without a screen), `headless/elec_library_check.py` (real FreeCAD: undo, redo, save, reopen, 3D board, files), GUI scenario `elec_library`.
 
+## Libraries on this computer, and My Library
+
+`my-library.md` is the contract for My Library; this is its electronic half.
+
+| File | What |
+|---|---|
+| `ecad/shelf.py` | without FreeCAD: `Place` (a folder or a file, its index with a cache, read only in the parts that are asked for), `Shelves` (several of them: search, find, fetch), `Loan` (one part with everything it needs), `installed_kicads` |
+| `ecad/zipped.py` | a zip read safely (sizes limited, no path outside, nothing executed) and joined into one part |
+| `electronics_my_library.py` | which libraries are searched (setting `Libraries`), reading beside the window, writing into My Library, `PROVIDER` for the common window |
+| `electronics_my_library_ui.py` | pictures, insert, `Copy to My Library`, the window `Libraries on This Computer` |
+
+- **A placed part is a copy** that remembers where it came from and how it looked (`Part.came = {id, mark}`). `lib_ops.renew` brings the
+  library's newer one, unless the part was edited in the design (its mark is another one): that is said, and it stays.
+- **STEP files are never read inside an undo step** (FreeCAD's reader opens a document). `electronics_my_library.fetch`, `prepare` and `renewals` read
+  before; the follower `keep_lent` puts them into the design inside the step.
+- **Only My Library is written to**: into a new folder beside, read again and compared, then renamed into place. What was there goes to
+  `.fission180-trash/Electronics`. A different part of the same name is refused until `replace` is said.
+- `FISSION180_MY_LIBRARY` and `FISSION180_KICAD` give tests their own folders; `run_tests.sh` leaves this computer's KiCad out.
+- Measured with KiCad 9's libraries (22,583 symbols): first index 2.5 to 3.5 s, from the cache 0.3 s, a search at most 0.05 s.
+
+Tests: `unit/test_ecad_shelf.py`, `unit/test_ecad_zipped.py`, `headless/elec_shelf_check.py` (without a screen),
+`headless/elec_my_library_check.py` (real FreeCAD), GUI scenario `elec_shelf`.
+
 ## Which gaps stop a part from being placed
 
 Serious: a symbol without pins and lines, a pin with no pad while there is a footprint, a pin that names a pad that is not there, a
@@ -42,7 +65,7 @@ symbol or footprint that is not there. Only told: no footprint (it can stand in 
 
 - **Symbols of several units** (a quad op amp) can be taken in from a library, looked at and changed pin by pin; they cannot be made here, and
   the box does not draw itself for them. `Add Part` in the ribbon is grey with that reason.
-- **Library Manager** (which libraries are searched) and libraries shared between designs: a library travels as KiCad files for now.
+- A part is taken out of an EAGLE file in My Library only together with the whole file.
+- KiCad's own 3D models are found when they are installed as STEP; the ones that are only there as WRL are left out, and it is said.
 - One 3D model for each footprint can be changed; further ones from a KiCad file are kept and shown.
-- STEP files are written without colours.
 - Pads of a free shape and trapezoids from a file are kept, shown and moved; their sizes cannot be typed.

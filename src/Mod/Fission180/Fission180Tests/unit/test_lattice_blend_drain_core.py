@@ -4,9 +4,11 @@ lattice_drain_core.py).
 
 Known from elsewhere: a corner rounded by a ball of radius r is r from the ball's middle everywhere; what a corner
 between a round strut and a flat skin holds (Pappus); which empty spaces are closed is asked of headless/flood.py,
-which floods the finished mesh and knows no lattice; "nothing crossing" is said by headless/crossings.py."""
+which floods the finished mesh and knows no lattice; "nothing crossing" is said by headless/crossings.py.
 
-import math
+The holes themselves: test_lattice_drain_core.py, test_lattice_drain2_core.py (as one file they took three minutes
+here and over four on Windows, where that was the limit)."""
+
 import unittest
 
 import numpy as np
@@ -16,7 +18,7 @@ from fission180 import lattice_drain_core as draining
 from Fission180Tests.headless.crossings import crossing
 from Fission180Tests.headless.flood import closed_spaces
 from Fission180Tests.unit import test_lattice_core
-from Fission180Tests.unit.test_lattice_core import ball, box, is_closed, turned, volume
+from Fission180Tests.unit.test_lattice_core import box, is_closed, volume
 
 BOX = (24.0, 20.0, 16.0)
 
@@ -124,7 +126,7 @@ class Blend(Lattices):
                 core.make(points, faces, pattern, core.Even(0.15), 1.5, "Low", blend=blend)
 
 
-class Drain(Lattices):
+class Drained(Lattices):
     def drained(self, points, faces, shape, drain, cell=6.0, spaces=None, fill=core.make, **more):
         """Made with and without the holes; which spaces are shut before and after, by flooding."""
         pattern = core.Pattern(shape, (cell,) * 3)
@@ -140,91 +142,6 @@ class Drain(Lattices):
         self.assertEqual(self.shut(kept, g, cell, blend), facts["left"], shape)
         self.assertAlmostEqual(volume(p, f) - volume(q, g), facts["bored"], delta=0.01)
         return q, g, facts
-
-    def test_every_cell_shape_gets_its_holes(self):
-        """A gyroid and its kin have two empty spaces, struts one; each gets a hole and none stays closed."""
-        for shape in core.SHAPES:
-            if shape == "2.5D X-Cell":
-                continue
-            many = 2 if core.is_walls(shape) else 1
-            for points, faces in (box(*BOX), ball(11.0, 14)):
-                _p, _f, facts = self.drained(points, faces, shape, draining.Drain(2.5), spaces=many)
-                self.assertEqual((facts["holes"], facts["left"], facts["why"]), (many, 0, {}), shape)
-
-    def test_standing_walls_have_many_spaces(self):
-        """The 2.5D X-Cell's are pipes along z: each has a hole from below, but the slim ones at the skin."""
-        _p, _f, facts = self.drained(*box(*BOX), "2.5D X-Cell", draining.Drain(2.5))
-        self.assertGreater(facts["spaces"], 20)
-        self.assertLessEqual(facts["holes"] + facts["left"], facts["spaces"])  # (one hole may open two)
-        self.assertEqual(facts["why"], {"narrow": facts["left"]})
-        self.assertLess(facts["left"], 0.4 * facts["spaces"])
-
-    def test_the_skin_beside_a_hole_stays(self):
-        """A wide hole into a pipe at the side took the skin there with it: 0.22 mm of 1.5 were left."""
-        p, _f, facts = core.make(*box(*BOX), core.Pattern("2.5D X-Cell", (6.0,) * 3), core.Even(0.3), 1.5, "Low",
-                                 drain=draining.Drain(4.5))
-        self.assertGreater(facts["holes"], 5)
-        x, y, z = p.T
-        side = np.minimum.reduce([x, BOX[0] - x, y, BOX[1] - y])
-        within = (side > 0.02) & (z > 0.02) & (z < BOX[2] - 0.02)  # (neither on the box's sides nor its ends)
-        self.assertGreater(side[within].min(), 0.85 * 1.5)
-
-    def test_the_holes_are_round_and_as_wide_as_asked(self):
-        p, f, facts = self.drained(*box(*BOX), "Gyroid", draining.Drain(3.0))
-        # the bottom face: what is left of it
-        t = p[f][(p[f][:, :, 2] < 1e-6).all(axis=1)]
-        area = 0.5 * np.linalg.norm(np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]), axis=1).sum()
-        self.assertAlmostEqual(BOX[0] * BOX[1] - area, 2 * math.pi * 1.5**2, delta=0.01)
-        self.assertGreater(facts["bored"], 2 * math.pi * 1.5**2 * 1.2)
-        self.assertLess(facts["bored"], 2 * math.pi * 1.5**2 * 3.0)
-
-    def test_in_the_picked_faces_near_a_point(self):
-        points, faces = box(*BOX)
-        near = (24.0, 6.0, 11.0)
-        _p, _f, facts = self.drained(points, faces, "Schwarz D", draining.Drain(2.0, (points, faces[6:8]), near))
-        self.assertEqual((facts["holes"], facts["left"]), (2, 0))
-        for at in facts["holes_at"]:
-            self.assertAlmostEqual(at[0], 24.0, delta=1e-6)
-            self.assertLess(math.dist(at, near), 6.0)
-
-    def test_up_is_told(self):
-        """Holes from below, whichever way that is; the body turned as well."""
-        points, faces = box(*BOX)
-        _p, _f, facts = self.drained(points, faces, "Cross", draining.Drain(2.0, up=(0, 0, -1)))
-        self.assertAlmostEqual(facts["holes_at"][0][2], 16.0, delta=0.3)
-        _p, _f, facts = self.drained(turned(points, 5), faces, "Gyroid", draining.Drain(2.0))
-        self.assertEqual((facts["holes"], facts["left"]), (2, 0))
-
-    def test_the_hollow_of_a_body_with_a_blend(self):
-        for blend in (0.0, 0.5):
-            _p, _f, facts = self.drained(*hollow(), "Gyroid", draining.Drain(2.5), spaces=2, fill=core.fill_hollows,
-                                         blend=blend)
-            self.assertEqual((facts["holes"], facts["left"]), (2, 0))
-
-    def test_two_bodies_and_an_open_face(self):
-        points, faces = box(14, 14, 14)
-        q, g = box(14, 14, 14, at=(17, 0, 0))
-        both = np.concatenate([points, q]), np.concatenate([faces, g + 8])
-        _p, _f, facts = self.drained(*both, "Gyroid", draining.Drain(2.0), spaces=4)
-        self.assertEqual((facts["holes"], facts["left"]), (4, 0))
-        skinned = np.ones(len(faces), dtype=bool)
-        skinned[2:4] = False
-        _p, _f, facts = self.drained(points, faces, "Gyroid", draining.Drain(2.0), spaces=0, skinned=skinned)
-        self.assertEqual((facts["holes"], facts["left"]), (0, 0))
-
-    def test_why_not(self):
-        points, faces = box(*BOX)
-        _p, _f, facts = self.drained(points, faces, "Gyroid", draining.Drain(30.0))
-        self.assertEqual((facts["holes"], facts["left"], facts["why"]), (0, 2, {"narrow": 2}))
-        for wrong in (0.0, -1.0, float("nan")):
-            with self.assertRaisesRegex(core.LatticeError, "diameter"):
-                draining.Drain(wrong)
-
-    def test_the_quick_look_shows_where(self):
-        p, f, facts = core.make(*box(*BOX), core.Pattern("Gyroid", (6.0,) * 3), core.Even(0.3), 1.2, "Draft",
-                                look=True, drain=draining.Drain(2.5))
-        self.assertEqual((facts["holes"], facts["left"]), (2, 0))
-        self.assertLess(p[:, 2].min(), 0.0)  # (the tubes stand out of the body)
 
 
 if __name__ == "__main__":

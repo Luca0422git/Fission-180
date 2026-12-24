@@ -93,7 +93,7 @@ The two lists also have a place of their own in the same menu, as tables to look
 ## Good to know
 
 - **The library** has the usual parts: resistors, capacitors, LEDs, transistors, regulators, connectors, some chips. What
-  is missing you make from its data sheet ("A part of your own", below), or bring in from a KiCad or EAGLE library. Check the size of the pads against the data sheet
+  is missing you [bring in](#bring-in-a-part), or make from its data sheet ([A part of your own](#a-part-of-your-own)). Check the size of the pads against the data sheet
   before you order: a footprint that is a little wrong is the most common reason for a board that does not work.
 - **Each side undoes the other:** `Ctrl+Z` in the schematic also takes back what it did to the board.
 - **Larger circuits** go on several sheets: the **+** beside the sheet's tab at the bottom makes one, the small arrow at the left lists
@@ -152,6 +152,38 @@ that was left out you can give a SPICE model from its maker: click its line. Hea
 differences between two parts of the same kind are not in it either. The limits come from data sheets
 ([the list](dev/tracks/electronics-parts.md#what-the-parts-stand)); check the ones that matter with the sheet of the part you buy.
 
+## Bring in a part
+
+What is not among Fission 180's own parts, you can bring in. Whatever you place is copied into your design, with its footprint and
+its 3D model: the design opens on any computer, also without the library.
+
+**From KiCad, when it is installed.** There is nothing to do. `Place Component` (`P`) finds KiCad's own parts, more than 20,000 of
+them, as soon as you type. The first time it needs a few seconds to read them. Nothing is copied from KiCad except the parts you place.
+
+**From a website.** Many part makers and part websites offer a download for KiCad or EAGLE, mostly a zip.
+
+1. Download the part for KiCad 6 or newer, or for EAGLE, with its 3D model (STEP) when there is one. Leave the zip packed.
+2. Drop it on the window while your electronics design is open, or choose `LIBRARY > Open Library Manager`, then `More > Import Library...`.
+3. Choose under `Into`: **This design**, or **My Library** if you will want it in other designs too.
+4. Look at it once: do the pads fit the data sheet, does the 3D model stand on them? When the files do not say where the 3D model
+   stands, Fission 180 puts it over the middle of the pads and tells you.
+
+**From your own library.** My Library holds parts for all your designs. A part of a design goes in with `More > Copy to My Library`
+in the Library tab. `Place Component` lists My Library at the top. When you change a part there, `Update Design from All Libraries`
+brings the change into a design that uses it. A part you edited in the design itself stays as you made it. My Library is an ordinary folder with
+KiCad files: you can copy it, back it up, and open it in KiCad. What you remove or replace moves to the folder `.fission180-trash` beside it.
+
+**From other libraries.** `Libraries...` beside `Place` shows which ones are searched. Untick what you do not need; the arrow opens a
+library so you can untick parts of it. `Add File` and `Add Folder` take in a `.kicad_sym`, an EAGLE `.lbr`, or a folder of them: a
+team's, or a collection you downloaded. They stay where they are and are never changed. If a folder is not there, for example on
+an unplugged drive, the list says so and everything else goes on working.
+
+My Library is one place for electronic and mechanical parts: **INSERT > My Library...** shows both ([more about it](my-library.md)). An
+electronic part goes from there onto your schematic. In a design without electronics it goes in as a component with its 3D model, for
+example to build a case around a connector.
+
+**The license** is shown with each part. "Not stated" means that its files say nothing: look where you got it before you pass it on.
+
 ## A part of your own
 
 In the schematic's or the board's ribbon: `LIBRARY > Open Library Manager`. On the left is the list of all parts: yours under "In this design", then Fission 180's.
@@ -201,10 +233,7 @@ you draw for it. It is one step of Undo.
 what you want, and say which license it has and where it is from. `Place Component` offers the parts at once. A part of the same
 name stays as it is unless you tick `Replace`.
 
-**A part from a website.** Most part websites hand out a zip. Leave it packed: import the `.zip` the same way, or drop it on the
-window while your electronics design is open. Symbol, footprint and 3D model (STEP) come in as one part, and the 3D model is
-kept in your design. Take the download for KiCad 6 or newer, or for EAGLE. If the files do not say where the 3D model stands, it
-is put over the middle of the pads and you are told: look at it once in the Library tab.
+**A part from a website**, or a library that all your designs use: see [Bring in a part](#bring-in-a-part).
 
 **Go back to KiCad.** `File > Export KiCad Project`, then choose a folder. When files are there already, you see which ones would be
 replaced, and nothing is written before you say so. Export into the folder the project came from and the files that did not

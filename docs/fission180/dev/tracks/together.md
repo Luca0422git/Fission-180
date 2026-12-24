@@ -72,8 +72,8 @@ inside the round strut: Low 8 to 12 %, Medium 5 to 8 %, High 2 to 4 %. (It was s
 | A row that cannot be made | Named in the window with its reason; the others are made |
 | **Stop** | At once, while reading and while rendering; finished pictures stay; no program and no temporary file is left |
 
-Checked: 95 checks without a window with the real renderer, a window scenario of 71 checks, the RENDER scenario of
-track F again (90 checks).
+Checked: 95 checks without a window with the real renderer, a window scenario of 86 checks, the RENDER scenario of
+track F again (108 checks).
 
 ### 4. How far does a part with a lattice bend?
 
@@ -88,24 +88,34 @@ material), kept as a table in the program. *How much is filled* is measured on t
 
 | What | The proof |
 |---|---|
-| **Against real lattices**, every wall there: 27 blocks, all 7 shapes, 12 to 55 % filled, 1 to 4 cells across, pressed and pushed aside | 45 of the 54 numbers within 6 %, all within 12.1 %. Where it is far off the real one is stiffer, so it moves *less* than we say. We say "right to about 15 %" |
-| The same softer block solved by another program | 0.0 to 1.1 % |
+| **Against real lattices**, every wall there: 82 blocks, all 7 shapes, 12 to 55 % filled, half a cell to 3 cells across, the cells straight, moved and turned, with a Blend Distance and with drain holes, pressed and pushed aside | 121 of the 164 numbers within 6 %, 148 within 10 %, **all within 14.5 %**. We say "right to about 15 %" |
+| The same for lattices a study refuses | Up to 26 % off. That is why it refuses them |
+| The same softer block solved by another program | 0.0 to 1.7 % |
 | A bar pulled; the same with cells turned by 45 degrees (textbook) | 0.9 and 0.7 % |
 | A beam that bends (textbook, two materials): movement; stress on its skin | 0.7 %; 0.1 % |
 | What the support carries under gravity, against the triangles of the file you print | 0.0 % |
 | Undo, redo, suppressed and back, saved and opened, a component moved and turned, a row of a table | The same number again |
 | Two bodies glued, inches, a cylinder, a part rounded all over, an L, one with a hole, an older design | Solved, in 1 to 70 s |
 
-Checked: 129 checks without a window, a window scenario of 22 checks, 13 of the numbers alone.
+Checked: 191 checks without a window, a window scenario of 26 checks, 17 of the numbers alone.
 
 **How the numbers of a real lattice were made.** By a second program without FreeCAD and CalculiX
-(`tools/fission180/measure_real_lattice.py`): the block is cut into up to 200,000 small cubes, twice, and the answer is where the two
+(`tools/fission180/measure_real_lattice.py`): the block is cut into up to 600,000 small cubes, twice, and the answer is where the two
 lead to. That program was itself checked against CalculiX: a solid and a hollow block (0.0 to 0.5 % apart), and three
 real lattices whose own triangles were filled with tetrahedra: 1.2 to 1.6 % apart when pressed, 0.1 to 5 % when pushed aside.
 
 **Taken**: a Static Stress study; the lattice in the whole body with a skin on *All Faces* of at least a tenth of a cell; the
-same Solidity everywhere, 10 % or more; cells as long as they are wide. **Everything else is refused with its reason**: with no
-skin, for instance, a small block was up to 40 % off.
+same Solidity everywhere, 10 % or more; cells as long as they are wide. And, found when the new Blend Distance was measured:
+
+- **The body must be some cells thick**: 2 for Cross, 3 for X-Cell, 1 for Octet and Schwarz P, half a one for the others. In a
+  thin plate the skins hold the struts so tightly that the real part is up to 20 % stiffer than we would say.
+- **A Blend Distance** up to an eighth of a cell, not with Cross, and not when the rounds take most of the material from the
+  walls in the middle. A light lattice with a big round was 26 % softer than we would have said, and that is the dangerous side.
+- **Drain holes** are fine (up to 8 mm tried): they are in the weight. The skin right beside a hole is weaker than the colors
+  show; the study says so.
+
+**Everything else is refused with its reason**: with no skin, for instance, a small block was up to 40 % off. Usually smaller
+cells, or Gyroid as the shape, will do.
 
 ## What does not work, or was not tried
 
@@ -126,7 +136,8 @@ skin, for instance, a small block was up to 40 % off.
 - **Pictures**: the same scale for all rows unless you choose another; the files are called `picture-row.png`; what the eye hides is
   in no picture; at most 12 million triangles for all rows together.
 - **A lattice in a study**: SIMULATION shows the solid in the lattice's place, without touching the design. Adaptive Mesh
-  Refinement is left out with a note. "About 15 %" is said although nothing was more than 12.1 % off.
+  Refinement is left out with a note. The limits above are drawn where the measurements stay under 15 %; some lattices that are
+  refused would have been right (an X-Cell of 2 cells that is not turned, for one).
 
 ## For whoever works on it next
 
@@ -134,6 +145,10 @@ skin, for instance, a small block was up to 40 % off.
   in the model as two solids), `parameters.py`, `configurations*.py`, `render*.py`, `ai/executor.py`, `ai/stress_facts.py`,
   `ai/approach_core.py`, the catalog. The lattice's own files are as they were.
 - `fixtures/look_baseline/`: pictures that show the SOLVE menu differ (a new entry). They were not made again here.
+- A lesson: my first proof took blocks as thick as they are wide, with the cells in one position. All of them were
+  within 12 %, and thin plates, moved and turned cells were not. Try the shapes and positions people make, not the handy ones.
+- Another: a check that accepted any message with the word "lattice" in it hid that, with only a refused lattice in the design,
+  the AI was told "no solid body yet" and not why. It is told now, and so are Generate Mesh, DOF View and Study Materials.
 - New shapes of lattice: `tools/fission180/make_lattice_stiffness.py` (hours) and a row in `REAL` of `sim_lattice_check.py`.
 - A lesson: tetrahedra of a lattice need a *finely divided outside*. Gmsh keeps the triangles it gets, and two big ones on each
   face of the block made it 15 to 20 % too stiff.

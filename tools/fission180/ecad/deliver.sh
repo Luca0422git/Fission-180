@@ -21,7 +21,7 @@ git merge-base --is-ancestor HEAD "$TRUNK" && { echo "nothing to deliver"; exit 
 git log -1 --format=%B | grep -qF "[skip ci]" || { echo "the last commit's text has no [skip ci]"; exit 5; }
 PY="${FISSION180_PYTHON:-python3}"
 (cd src/Mod/Fission180 && timeout 600 "$PY" -m pytest -q -x -p no:cacheprovider --durations=5 Fission180Tests/unit/test_ecad_*.py \
-    Fission180Tests/unit/test_{layout_items_source,neon_panels}.py) || {
+    Fission180Tests/unit/test_{layout_items_source,neon_panels,ai_wire,every_tool_called,typed_numbers}.py) || {
     echo "NOT delivered: a test fails"; exit 6; }
 git push -q . "HEAD:$TRUNK"
 for try in 1 2 3 4; do
