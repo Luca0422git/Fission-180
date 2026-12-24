@@ -220,7 +220,7 @@ def _lost_on_the_grid(ag):
         side = np.linspace(0.0, 30.0, 7)
         said = lost(made, *around(made, side, side, [0, 5, 10, 15, 20] + ([10.4, 20.4] if line else [])))
         expect("gap %g, line %s" % (gap, line),
-               (len(said) == 1 and said[0][0] == "warning" and "Sink (0.4 mm) are drawn with a little air" in said[0][1]) if wanted else said == [], str(said))
+               (len(said) == 1 and said[0][0] == "warning" and "Sink (about 0.4 mm) are drawn with a little air" in said[0][1]) if wanted else said == [], str(said))
         App.closeDocument(doc.Name)
 
     # round, slanted and finned bodies on the grids people use: nothing is missing
@@ -677,7 +677,7 @@ def no_green_past_a_doubt():
     designs.set_material(sink, "aluminium_6061")
     doc.recompute()
     study = study_of(doc, parts, power=1.0, limit=200.0)
-    told = "(0.08 mm) are drawn with a little air"
+    told = "(about 0.08 mm) are drawn with a little air"
     expect("a hair of air: the pre-check tells", any(told in text for _level, text in sim.precheck(study)), str(sim.precheck(study)))
     sim.solve(study, timeout=300)
     state, short, rows, said = judged(study)
@@ -798,7 +798,7 @@ def through_a_part():
         sim.solve(study, timeout=300)
         state, _short, rows, said = judged(study)
         expect("nothing lost: the chip is judged", rows["Chip"] == "Stays cool enough", "%s %s" % (kind, judged(study)))
-        expect("only a gap is told", ("(0.09 mm) are drawn with a little air" in said) == ("gap" in kind), "%s %s" % (kind, said))
+        expect("only a gap is told", ("(about 0.09 mm) are drawn with a little air" in said) == ("gap" in kind), "%s %s" % (kind, said))
         if kind.get("sleeve") == 0.06:
             expect("the sleeve itself is not", rows["Sleeve"].startswith("Not judged") and state == "meets", "%s %s" % (state, rows))
         else:
@@ -902,6 +902,41 @@ def boxed_heater(gap, boss, long=120.0, high=100.0):
             ("Chip", heater.removeSplitter(), ALU), ("Battery", box(80, 80, 70, 20, 20, 3), ALU)]
 
 
+def leaning(lean, pad=0.0, sheet=0.0):
+    """In a closed case on a sink: 1 mm of air, a chip, and on it a plastic pad of `pad` mm with fins; or without the pad a sheet of `sheet`
+    mm that lies on the sink's side of the air. All of it leans by `lean` degrees. And a battery that stands apart."""
+    def turned(shape):
+        shape.rotate(V(36, 38, 30), V(0, 1, 0), -lean)
+        return shape
+
+    case_ = box(0, 0, 0, 120, 120, 98).cut(box(2, 2, 2, 116, 116, 100)).cut(box(16, 18, -1, 40, 40, 4))
+    sink = box(16, 18, -20, 40, 40, 28).fuse(turned(box(16, 18, 12, 40, 40, 17 - sheet))).fuse(box(-40, -40, -26, 200, 200, 6))
+    rows = [("Case", case_, "abs"), ("Lid", box(0, 0, 98, 120, 120, 2), "abs"), ("Sink", sink.removeSplitter(), ALU),
+            ("Chip", turned(box(16, 18, 30, 40, 40, 8)), ALU), ("Battery", box(86, 86, 78, 20, 20, 3), ALU)]
+    if sheet:
+        rows.append(("Sheet", turned(box(16, 18, 29 - sheet, 40, 40, sheet)), ALU))
+    if pad:
+        fins = box(16, 18, 38 + pad, 40, 40, 3).fuse(box(16, 18, 41 + pad, 40, 4, 30)).fuse(box(16, 54, 41 + pad, 40, 4, 30))
+        rows += [("Pad", turned(box(16, 18, 38, 40, 40, pad)), "abs"), ("Fins", turned(fins.removeSplitter()), ALU)]
+    return rows
+
+
+@case
+def beside_a_leaning_pad():
+    """The grid makes a thin pad that leans thicker, so too little heat gets to the fins behind it: with the real solver a battery beside
+    them was 48 degrees instead of 59. So no green for it, unless there is that much room. A flat pad is as thick as drawn."""
+    for lean, wanted in ((0, "Stays cool enough"), (15, cooling_core.MAYBE), (35, cooling_core.MAYBE)):
+        study, parts = pile(leaning(lean, pad=0.3), power=10.0, limit=900.0)
+        sim.add_item(study, "load", "temperature_limit", [(parts["Battery"], "")], {"limit": 62.0})
+        for grid in ("fast", "normal"):
+            cooling.set_settings(study, {"grid": grid})
+            sim.solve(study, timeout=300)
+            _state, _short, rows, said = judged(study)
+            expect("a pad that leans %d, %s" % (lean, grid), rows["Battery"] == wanted, "%s %s" % (rows, said))
+            expect("and it is said", ("Pad is thin and slanted or round" in said) == bool(lean), said)
+        App.closeDocument(study.Document.Name)
+
+
 def posts(doc, parts, pins=0.0, screws=0.0):
     """Puts the board of a boxed design on four round posts of 6 mm, over holes of 3.4 mm: empty ones, or with pins of the case or steel
     screws that have so many mm of play."""
@@ -989,6 +1024,7 @@ def every_false_touch():
         ("a sleeve with a collar", [("Chip", box(40, 40, 1.6, 15, 15, 2), ALU), ("Block", block, ALU), ("Sleeve", collar, "abs"),
                                     ("Sink", sink, ALU)], "Block Sink", None, 0),
         ("a boss, 0.09 mm", padded(3.5, 0.09), "Sink Spreader", air(3.5 * 3.5, 0.09), 0.1),
+        ("a thin sheet that leans, 1 mm", leaning(15, sheet=0.3), "Chip Sheet", air(1600.0, 1.0), 0.4),
         ("a pin that fits", pin("round", 0.0), "Block Sink", 0.0, 0),
         ("plates that touch", [("Chip", box(30, 30, 0, 10, 10, 2), ALU), plate("Block", 2, 3), plate("Sink", 5, 9)], "Block Sink", 0.0, 0),
         ("feet that touch", [("Chip", box(30, 30, 0, 10, 10, 2), ALU), plate("Block", 2, 2.98), ("Sink", pads.fuse(

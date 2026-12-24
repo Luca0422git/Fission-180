@@ -81,6 +81,10 @@ def label_text(row, say):
 
 
 # -- Generate --------------------------------------------------------------------------------------
+FORMS = "%d of %d outcomes are there and can be used: Explore shows them. Their editable forms are being made now, which can take " \
+    "longer than the outcomes did. Cancel All ends only the forms."
+
+
 class GenerateDialog(FocusBack, QtWidgets.QDialog):
     """Before: what is missing and which outcomes there will be. While it works: how far each one is, and Cancel."""
 
@@ -198,14 +202,17 @@ class GenerateDialog(FocusBack, QtWidgets.QDialog):
                 else "%d outcome%s: one for each way of making, objective and material. %s" % (count, "" if count == 1 else "s", gen.how_long(self.study))
             )
         else:
-            done = sum(1 for t in run.tasks if t.state == gen.DONE)
+            done = sum(1 for t in run.tasks if t.state == gen.DONE or t.later)
             words = {gen.WORKING: "Working", gen.DONE: "Finished"}.get(run.state, run.state.capitalize())
-            self.head.setText("%s: %d of %d outcomes are there." % (words, done, count))
+            only_forms = run.only_forms()
+            self.head.setText(FORMS % (done, count) if only_forms else "%s: %d of %d outcomes are there." % (words, done, count))
+            self.stop.setToolTip("Ends only the editable forms. Every outcome stays." if only_forms else "")
             for (bar, cancel), task in zip(self.bars, run.tasks):
-                bar.setValue(int(1000 * (1.0 if task.state == gen.DONE else task.share)))
+                bar.setValue(int(1000 * (1.0 if task.state == gen.DONE and not task.later else task.share)))
                 bar.setFormat(self.say.text(task.words))
                 bar.setToolTip(self.say.text(task.words))
-                cancel.setEnabled(task.state in (gen.WAITING, gen.WORKING) and not task.stopped)
+                cancel.setEnabled((task.state in (gen.WAITING, gen.WORKING) or bool(task.later)) and not task.stopped)
+                cancel.setToolTip("Leave out its editable form only" if task.later else "Cancel this outcome only")
         for _bar, cancel in self.bars if run is None else ():
             cancel.setVisible(False)
         self.go.setVisible(not working)
@@ -786,7 +793,7 @@ class ExplorePanel(QtWidgets.QWidget):
 
 def _key(rows):
     """What the window shows of these outcomes: another key, and it is drawn anew."""
-    return repr([(r["name"], r["title"], r["state"], r["stale"], r["mass"], r["goal"], r["why"]) for r in rows])
+    return repr([(r["name"], r["title"], r["state"], r["stale"], r["mass"], r["goal"], r["why"], r.get("no_form"), core.form_line(r)) for r in rows])
 
 
 def _guarded(fn):

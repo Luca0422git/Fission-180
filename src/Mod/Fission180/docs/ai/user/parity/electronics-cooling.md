@@ -75,6 +75,7 @@ a test's size and not a study's.
 | The same with the boss of 3.5 mm on 197,000 cells, gaps of 0.06, 0.09, 0.11, 0.13 and 0.3 mm | chip 215.9 °C; 220.2; 222.3; 223.5; 229.2 | the same | 0.01 % |
 | A board with 3.4 mm holes on four 6 mm posts, 55,000 to 75,000 cells (Fast): empty holes, pins with 0.2 and 0.5 mm play, steel screws with 0.2 mm play | chip 119.0 °C; 119.0; 119.0; 118.2 | 119.0 °C without posts | 0.06 % |
 | A closed case with a heater whose way out is a gap of 0.09 mm, or one of 0.3 mm that lets the same through, and a battery that stands apart; 190,000 cells | battery 61.1 °C; 60.7 | the two must be alike | 0.04 % |
+| A loose metal sheet of 0.3 mm on a sink, 1 mm (0.6 mm) of air, a chip of 5 W, all leaning 35 (15) degrees, 190,000 cells | between chip and sheet 29.0 °C (29.7) | the grid makes the sheet thicker, so it touches the chip there: 0.8 °C (4.4) before that air was counted | 0.01 % |
 | A pin in a bore with a plastic sleeve of 0.06 mm, which the grid makes one cell thick; with 1 mm, which it has | chip 112.9 °C, "Not judged"; 80.7 °C | too warm, never too cool; must not be judged | |
 | The fan's slots with six cells each instead of one | chip 64.37 instead of 68.71 °C | the change must lie inside the doubt that is left: 6.6 °C for the grid alone | |
 | A sink that touches the chip, 0.08 mm over it, 0.12 mm over it; 5 W | chip 153.4 °C; 161.8; 163.9 | the gap in between must fit in | 0.003 % |
@@ -144,10 +145,10 @@ steps on a round or slanted gap do not count twice. Checked by hand (`every_fals
 few cells half of what it should be (the warm side). Gaps under 0.03 mm between round or slanted faces count as touching.
 
 Not judged at all: a part too thin or too small for the grid (a sheet made one cell thick holds back more than it really does; its own temperature is a rough guess),
-every part joined to one of these by touching, over any number of parts, and a body that stands for a fan or a grille. A part that touches none of them is judged. Fins
-inside a case that get their heat only through such a sheet could warm the parts beside them too little. Tried on one design (14 W, a sleeve of 0.06 mm between a
-heater and its fins, a battery beside them): the battery gets to 62.9 °C; 62.8 with a sleeve of 1 mm that holds back the same, 63.0 with one that holds back nothing.
-Which sheets are made thicker: only round or slanted ones. Flat walls and lids down to 0.5 mm, a bent steel tray, pads, foils, labels and fins of 0.4 mm
+every part joined to one of these by touching, over any number of parts, and a body that stands for a fan or a grille. A part that touches none of them is judged. Parts behind or
+beside a sheet that the grid makes thicker, that lies between two others and through which heat must go, get a doubt of their own: 100 % of their rise. Measured: a battery beside fins on
+a plastic pad of 0.3 mm that leans 35 degrees came to 48.3 °C instead of 58.6 (44 % of its rise); beside a sleeve of 0.06 mm round a pin to 62.9, with 62.8 for a
+sleeve of 1 mm that holds back the same and 63.0 for none. A touching pad that leans 2 to 8 degrees can conduct up to 1.39 times too well (3 °C at a chip, inside the 18 stated). Which sheets are made thicker: only round or slanted ones. Flat walls and lids down to 0.5 mm, a bent steel tray, pads, foils, labels and fins of 0.4 mm
 were all judged on Fast, Normal and Fine, and so were a chip in a round can of 1 mm and in cases with round corners (20 designs, with a stand-in for the airflow). No finer grid is advised where none would help. When the calculation had less heat
 than the study gives its parts, nothing is judged (red); heat on a body that stands for a fan or a grille is refused before the solve.
 Results of a design that has changed since show no green: "Out of date: solve again", in the window, the legend, the panel and

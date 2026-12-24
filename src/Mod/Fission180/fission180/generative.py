@@ -1462,6 +1462,12 @@ ENGINE = {"optimize": _optimize, "solid": _solid, "setup": _setup, "cases": _cas
 WAITING, WORKING, DONE = "waiting", "working", "done"
 
 
+COMING = "The editable form is still being made. The solid can be used already."
+NO_RIBS = "No editable form was made: its ribs would be too thin to be judged as well."
+NOT_FINISHED = "The editable form was not finished. Generate again to get one."
+NOT_MADE = "The editable form was cancelled before it was made. Generate again to get one."
+
+
 class Task:
     """One outcome of a run: .wish (generative_core.plan's row), .state WAITING / WORKING / DONE / "failed" / "cancelled", .share 0..1,
     .words what it is doing, .outcome the object made."""
@@ -1479,6 +1485,7 @@ class Task:
         self.start = None  # kg: what the stiffest part without a target mass began with
         self.settled = False  # the tries are over, the best one is being measured
         self.refused = []  # bodies that did not come out sound or could not be checked (core.after_refusal's rows): tries that failed
+        self.later = None  # its solid is in the design and its editable form still to come: {"best", "box", "seconds"}
         self.notes = []
         self.view = None  # the newest density on the way there (generative_view draws it)
         self.seconds = 0.0
@@ -1606,12 +1613,16 @@ class Run:
     # -- what the person does
     def cancel(self, task=None):
         for one in self.tasks if task is None else [task]:
-            if one.state in (WAITING, WORKING):
+            if one.state in (WAITING, WORKING) or one.later:  # (one with its solid in the design loses only its form)
                 one.stopped = True
                 if one.state == WAITING:
                     one.state, one.words = "cancelled", "Cancelled"
 
-    share = property(lambda self: sum(1.0 if t.state not in (WAITING, WORKING) else t.share for t in self.tasks) / len(self.tasks))
+    share = property(lambda self: sum(t.share if t.later or t.state in (WAITING, WORKING) else 1.0 for t in self.tasks) / len(self.tasks))
+
+    def only_forms(self):
+        """Every outcome's solid is in the design, and only their editable forms are still being made."""
+        return self.state == WORKING and any(t.later for t in self.tasks) and all(t.later or t.state not in (WAITING, WORKING) for t in self.tasks)
 
     def _alive(self):
         try:
@@ -1644,6 +1655,17 @@ class Run:
 
     def _lost(self, task, exc):
         """Something broke on the way: what was found before it is kept, else the outcome failed."""
+        if task.later is not None:  # (its solid is in the design: only the form is lost)
+            warn("generative design, outcome %d, its form: %s: %s" % (task.number, type(exc).__name__, exc))
+            if self._check is not None:
+                self._check.cancel()
+            broke, task.later["broke"] = task.later.get("broke"), True
+            if not broke:
+                self._without_form(task, "The editable form could not be made (%s). Make a solid body of it." % type(exc).__name__)
+            else:
+                task.later, task.state = None, DONE
+                self._leave(task)
+            return
         answers, check = self._box.get("answers"), self._check
         if (answers or task.tries) and not (task.settled or task.stopped):
             warn("generative design, outcome %d, a later try: %s: %s" % (task.number, type(exc).__name__, exc))
@@ -1678,7 +1700,7 @@ class Run:
 
     def _turn(self):
         if self._ready is not None:
-            if self._ready[0].stopped:  # (cancelled while it waited for the open command)
+            if self._ready[0].stopped and not self._ready[0].later:  # (cancelled while it waited for the open command)
                 task, self._ready = self._ready[0], None
                 self._cancelled(task)
                 return
@@ -1686,7 +1708,10 @@ class Run:
             return
         task = self.now
         if task is None:
-            task = next((t for t in self.tasks if t.state == WAITING), None)
+            task = next((t for t in self.tasks if t.state == WAITING), None) or next((t for t in self.tasks if t.later), None)
+            if task is not None and task.later:  # (the forms come last: a form takes ten minutes and more, and every solid can be used meanwhile)
+                self._form_of(task)
+                return
             if task is None:
                 self.state = DONE if any(t.state == DONE for t in self.tasks) else "cancelled" if all(t.state == "cancelled" for t in self.tasks) else DONE
                 log("%s: %s in %.0f s" % (self.label, ", ".join(t.state for t in self.tasks), time.time() - self.started))
@@ -2133,15 +2158,48 @@ class Run:
             box["volume"] = core.volume(made.points, made.triangles)
             box["near"] = self._too_near(made.shape)
             box["shut"] = core.shut_holes(made.points, made.triangles, self.meshes["keep"], self._bores())
-            box["form"], box["no_form"] = self._laid(task, best)
-            if box["form"]:
-                laid = _from_text(box["form"]["shape"])
-                box["form"]["near"] = self._too_near(laid)
-                if making["way"] != core.FREE:
-                    box["form"]["make"] = core.makeability(*_tessellated(laid, self.step), making, given)
+            # (a doubt about the solid is often one about its flat pieces: the form has none)
+            thin = not best["good"] and (best.get("result") or {}).get("coarse")  # (a form's ribs are as thin as the solid's)
+            box["no_form"] = COMING if best["good"] or best.get("unsure") and not thin else NO_RIBS if thin else (
+                "A form is made only of a part that keeps the limits. Make a solid body of it.")
         except BaseException as exc:
             box["error"] = exc
         box["measured"] = True
+
+    def _form_of(self, task):
+        """Goes on with an outcome whose solid is in the design: its editable form."""
+        self.now, task.state, task.later["began"] = task, WORKING, time.time()
+        self._take_place(task)
+        self._best, self._box = task.later["best"], dict(task.later["box"])
+        if task.stopped:
+            self._without_form(task, NOT_MADE)
+            return
+        task.words, task.share = "Making the editable form", 0.97
+        self._thread = threading.Thread(target=self._form, args=(task, self._best, self._box), daemon=True)
+        self._thread.start()
+
+    def _form(self, task, best, box):
+        try:
+            box["form"], box["no_form"] = self._laid(task, best)
+            if box["form"]:
+                laid, making = _from_text(box["form"]["shape"]), task.wish["making"]
+                box["form"]["near"] = self._too_near(laid)
+                if making["way"] != core.FREE:
+                    given = self.meshes["keep"] + self.meshes["avoid"][: len(self.space.holes)]
+                    box["form"]["make"] = core.makeability(*_tessellated(laid, self.step), making, given)
+        except BaseException as exc:
+            box["error"] = exc
+
+    def _without_form(self, task, why):
+        """Ends the form's step before its time: the outcome keeps all that was found of its solid. A form that was made stays, not checked."""
+        form = self._box.get("form")
+        if form and task.stopped:
+            answers = form.get("answers") or []
+            form["broke"] = core.CANCELLED
+            form["found"] = shape_study_core.together(answers, *core.asked_of(task.wish["goal"]), form["broke"]) if answers else {}
+        else:
+            self._box["form"], self._box["no_form"] = None, why
+        self._finish(task)
 
     def _bores(self):
         """core.shut_holes' bores, each with the name of the kept body it is in."""
@@ -2165,9 +2223,6 @@ class Run:
 
     def _laid(self, task, best):
         """(the outcome as an editable form, generative_form.cage_of's row, or None; why there is none)."""
-        if not best["good"] and not best.get("unsure"):  # (a doubt about the solid is often one about its flat pieces: the form has none)
-            return None, "A form is made only of a part that keeps the limits. Make a solid body of it."
-        task.words = "Making the editable form"
         try:
             return ENGINE["form"](best["made"], self.texts[0], self.texts[1], self.step, lambda *_a: not task.stopped), ""
         except Exception as exc:
@@ -2243,7 +2298,8 @@ class Run:
             "notes": list(dict.fromkeys(str(n) for n in notes)),
             "tries": len(task.tries),
             "triangles": len(best["made"].triangles),
-            "seconds": round(time.time() - task.started, 1),
+            "seconds": task.later["seconds"] if task.later else round(time.time() - task.started, 1),
+            "form_seconds": round(time.time() - task.later["began"], 1) if task.later and not task.stopped else None,
             "cube": self.step,
         }
         form = box.get("form")
@@ -2299,6 +2355,10 @@ class Run:
             return
         self._ready = None
         obj = next((o for o in outcomes(self.study) if bodies.load_meta(o, OUT_PROP).get("key") == row["key"]), None)
+        if obj is None and task.later:  # (deleted while its form was made: it stays deleted)
+            task.later, task.state, task.words = None, DONE, "Deleted"
+            self._leave(task)
+            return
         if obj is None:
             obj = self.doc.addObject("App::FeaturePython", OUTCOME)
             OutcomeProxy(obj)
@@ -2314,17 +2374,24 @@ class Run:
         setattr(obj, KEPT_PROP, _together(self.texts[1]) if cage else _nothing())
         bodies.save_meta(obj, OUT_PROP, row)
         _sim()._clean(obj)
-        task.outcome, task.state, task.share = obj, DONE, 1.0
-        task.words = ". ".join(x for x in (core.state_text(row), core.form_line(row).capitalize()) if x)
+        task.outcome, task.state = obj, DONE
+        coming = row["no_form"] == COMING
+        task.share = 0.9 if coming else 1.0
+        task.later = {"best": self._best, "box": self._box, "seconds": row["seconds"]} if coming else None
+        task.words = ". ".join(x for x in (core.state_text(row), "The editable form comes later" if coming else core.form_line(row).capitalize()) if x)
         self._leave(task)
 
     def _leave(self, task):
         task.seconds = time.time() - task.started
         task.view = None
-        task.tries = []
+        if not task.later:
+            task.tries = []
         self.now, self._thread, self._check, self._box, self._best = None, None, None, {}, None
 
     def _cancelled(self, task):
+        if task.later:
+            self._without_form(task, NOT_MADE)
+            return
         task.state, task.words = "cancelled", "Cancelled"
         self._leave(task)
 
@@ -2628,7 +2695,10 @@ def no_form(obj):
     """Why no editable form can be made of this outcome, "" when one can."""
     if getattr(obj, CAGE_PROP, ""):
         return ""
-    return bodies.load_meta(obj, OUT_PROP).get("no_form") or "It was worked out before forms could be made of it: Generate again."
+    why, study = bodies.load_meta(obj, OUT_PROP).get("no_form"), getattr(obj, STUDY_LINK, None)
+    if why == COMING and (study is None or run_of(study) is None):  # (the program was closed meanwhile)
+        return NOT_FINISHED
+    return why or "It was worked out before forms could be made of it: Generate again."
 
 
 def _nothing():

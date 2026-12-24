@@ -638,8 +638,11 @@ class Tries(unittest.TestCase):
         rows = [{"seconds": 3000.0, "tries": 5, "cube": 1.5}, {"seconds": 60.0, "tries": 6, "cube": 2.4}]
         said = core.how_long([light], rows, 1.5)
         self.assertTrue("10 minutes each on this computer" in said and "about 60 minutes in all" in said, said)
-        self.assertIn("a small part", core.how_long([light], rows, 5.0))  # (another Detail: not measured here)
+        self.assertIn("a small part took", core.how_long([light], rows, 5.0))  # (another Detail: not measured here)
         self.assertEqual(core.how_long([], []), "")
+        self.assertIn("the editable forms, about 10 minutes each for a small part", core.how_long([light], []))
+        formed = [dict(rows[0], form={"safety": 2.5}, form_seconds=1200.0)]
+        self.assertIn("the editable forms, about 20 minutes each the last time", core.how_long([light], formed, 1.5))
 
     def test_why_it_got_no_lighter(self):
         rows = self.tries((1, 0.07, 2.9), (1, 0.06, 2.6))

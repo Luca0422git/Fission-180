@@ -89,9 +89,10 @@ In five ways a part may really be **warmer** than shown, the dangerous side:
   such a gap cannot be told from a part that fits. Wider ones, and gaps between flat faces, are counted as still
   air. That was tried with pins (round, square, leaning, with a thread), small feet, a foil and slightly tilted blocks, and came within about 15 % of a
   calculation by hand on a fine enough grid. On a coarse one the gap round a pin can hold back twice what it really does (the warm side).
-- **A thin slanted or round sheet between a warm part and fins** (a sleeve, a leaning pad): the grid makes it thicker than it is, so too little heat may
-  reach the fins, and parts beside them may really be warmer than shown. A thin leaning sheet is not judged, nor what touches it; the parts
-  beside it are.
+- **A thin slanted or round sheet between two parts** (a sleeve, a leaning pad): the grid makes it thicker than it is, so too little heat may
+  get to the part behind it, fins for example, and what is beside them may really be warmer than shown. The results say so, and no part is green
+  then unless it has as much room again as its rise over the room. Is it a touching pad that leans only a little (2 to 8 degrees), then it can also pass
+  up to 1.4 times too much heat, which made a chip 3 °C too cool. Draw pads flat to the sides of the case where you can.
 - **Fast, whirling air between plates**: it takes up 5 to 9 % more heat than in reality.
 - **A grille without its Hole Size**: fine holes (a few mm) hold slow air back much more than their open share says. Holes you drew
   are measured; for a grille you did not draw, type the size. Solve and the results remind you.
