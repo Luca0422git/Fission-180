@@ -542,6 +542,53 @@ def clear_of(p, f, tri, distance):
     return p
 
 
+def flush(p, f, tri, out, near=0.2, past=0.5):
+    """Where the free surface runs along a face of `tri` (n, 3, 3), next to it, the two are nearly one surface: cut with one
+    another they leave slivers without end. There it goes `past` cubes beyond that face, so the face itself is what stays.
+    out: 1 for the original (out of it), -1 for a kept volume (into it). Farther behind the face than `near`: as it is."""
+    from scipy.spatial import cKDTree
+
+    if not len(tri) or not len(f):
+        return p
+    at, who = lattice_core.samples(tri.reshape(-1, 3), np.arange(3 * len(tri)).reshape(-1, 3), 0.3)
+    ways = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+    ways /= np.maximum(np.linalg.norm(ways, axis=1), 1e-300)[:, None]
+    far, k = cKDTree(at).query(p, distance_upper_bound=past + 0.3, workers=2)
+    some = np.flatnonzero(np.isfinite(far))
+    way = ways[who[k[some]]]
+    gap = out * _dot(p[some] - at[k[some]], way)  # (more than 0: beyond the face already)
+    along = _dot(normals(p, f)[some], way) > 0.94
+    here = along & (gap > -near) & (gap < past)
+    moved = p.copy()
+    moved[some[here]] += (out * (past - gap[here]))[:, None] * way[here]
+    return _unturned(p, moved, f)
+
+
+def _unturned(p, moved, f, least=0.3):
+    """`moved`, but for the corners of triangles that would turn over or shrink to nothing: they stay at `p`."""
+    for _ in range(4):
+        before, after = (np.cross(q[f[:, 1]] - q[f[:, 0]], q[f[:, 2]] - q[f[:, 0]]) for q in (p, moved))
+        held = np.unique(f[_dot(before, after) < least * _dot(before, before)])
+        if not len(held) or (moved[held] == p[held]).all():
+            break
+        moved[held] = p[held]
+    return moved
+
+
+def nudged(p, f, places, by, turn):
+    """The corners of the triangles nearest to each of `places` slid a little along the surface (each `turn` another way): a
+    needle that a cut leaves there is gone after it, mostly."""
+    places = np.asarray(places, dtype=float).reshape(-1, 3)
+    near = np.linalg.norm(p[None] - places[:, None], axis=2)  # (few places)
+    normal, moved, dice = normals(p, f), p.copy(), np.random.default_rng(turn)
+    for row in near:
+        for one in np.argsort(row)[:3]:
+            way = dice.normal(size=3)
+            way -= normal[one] * (way @ normal[one])
+            moved[one] = p[one] + by * way / max(np.linalg.norm(way), 1e-9)
+    return _unturned(p, moved, f)
+
+
 def clear_of_edges(p, f, tri, distance):
     """Where an edge of the original (between two of its faces `tri`) runs through the free surface it should not pass
     just beside a side of a triangle there: that side would leave an edge a thousandth of a mm long. Such a side is slid

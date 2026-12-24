@@ -404,6 +404,30 @@ def check_wall():
     picture("wall", made)
 
 
+def check_folded():
+    """The bracket whose first solid went through itself (Shape Optimization, 2026-12-23: OpenCASCADE called it valid, Gmsh and
+    Netgen could not mesh it; fixtures/folded_bracket.npz, what the optimizer gave), and that such a solid is seen."""
+    original = Part.makeBox(80, 40, 20).fuse(Part.makeBox(20, 40, 80)).removeSplitter()
+    for y, z in ((10, 35), (30, 35), (10, 68), (30, 68)):
+        original = original.cut(Part.makeCylinder(3.5, 20, V(0, y, z), V(1, 0, 0)))
+    original = original.cut(Part.makeCylinder(6, 20, V(65, 20, 0)))
+    with np.load(os.path.join(os.path.dirname(os.path.dirname(__file__)), "fixtures", "folded_bracket.npz")) as data:
+        density, known = data["density"] / 1000.0, data["solid"]
+        grid = Grid(data["origin"], float(data["step"]), density.shape)
+    made = voxel_solid.solid(grid, density, original, round_faces(original), known=known)
+    solid_too("folded", made, original, 4.0, 2.5)
+    holes_kept("folded", made, original)
+    # a ball with one corner pushed out through the far side: every program but ours calls it a fine solid
+    ball = Part.makeSphere(10).tessellate(1.0)
+    p, t = vb._whole([tuple(q) for q in ball[0]], ball[1])
+    _print(voxel_solid.flaw(voxel_solid._facetted(p, t), 2.0) == "", "a ball of facets: no flaw")
+    p = p.copy()
+    p[int(np.argmin(np.abs(p[:, 2]) - p[:, 0] * 1e-3))] *= -1.4
+    through = voxel_solid._facetted(p, t)
+    _print(through.isValid() and voxel_solid.flaw(through, 2.0) == "it goes through itself",
+           "a solid that goes through itself is seen (isValid: %s, %s)" % (through.isValid(), voxel_solid.flaw(through, 2.0)))
+
+
 # ------------------------------------------------------------------ trying to break it
 def check_break():
     grid, block = Grid((0, 0, 0), 1.0, (20, 20, 20)), Part.makeBox(20, 20, 20)
@@ -465,7 +489,7 @@ def check_unit():
 
 CASES = {
     "ball": check_ball, "ring": check_ring, "gyroid": check_gyroid, "bracket": check_bracket, "bush": check_bush,
-    "bosses": check_bosses, "beam": check_beam, "wall": check_wall, "break": check_break, "unit": check_unit,
+    "bosses": check_bosses, "folded": check_folded, "beam": check_beam, "wall": check_wall, "break": check_break, "unit": check_unit,
 }
 
 
