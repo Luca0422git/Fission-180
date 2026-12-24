@@ -525,7 +525,9 @@ class Tools(unittest.TestCase):
         said = cool.across_words([("Chip", "Spreader", 0.15)])
         self.assertIn("between Chip and Spreader (0.15 mm)", said)
         self.assertIn("much warmer", said)
-        self.assertIn("make Alone, Far warmer than shown: by about 6 °C at most", cool.less_words({"Far": 0.6, "Alone": 6.0}))
+        said = cool.counted_gap_words([("Sink", "Spreader", 0.09)])
+        self.assertIn("Sink and Spreader (0.09 mm) are drawn with a little air", said)
+        self.assertNotIn(cool.LOST_GAPS, said)
         said = cool.wider_words(1.25, 1.6, 2.4, "normal")
         self.assertIn("1.6 mm is 2.4 mm wide", said)
         self.assertIn("125 %", said)
@@ -534,10 +536,10 @@ class Tools(unittest.TestCase):
 
     def test_a_layer_the_grid_does_not_have(self):
         one = cool.lost_layer_words(["Sleeve"], False)
-        self.assertIn("Sleeve is too thin for the grid: heat passes there as if it were not drawn", one)
-        self.assertIn("No finer grid helps", one)
+        self.assertIn("Sleeve is too thin for a cell of the grid: the heat is held back as drawn, but its own temperature is not known", one)
+        self.assertNotIn("finer", one)
         self.assertIn("A, B are too thin", cool.lost_layer_words(["A", "B"]))
-        self.assertIn("choose a finer Grid", cool.lost_layer_words(["A"]))
+        self.assertIn("a finer Grid may", cool.lost_layer_words(["A"]))
 
     def test_every_reason_has_a_line_and_a_sentence(self):
         for short, long_ in cool.WHY.values():

@@ -234,85 +234,118 @@ def two_at_once():
 
 @case
 def hairline():
-    """A sink drawn 0.08 mm above the chip: heat passes as if they touched, so neither is judged; what helps is said, and it
-    is not a finer grid."""
-    study, parts = boxed(True, False)
-    sim.update_item(sim.items(study, "load")[0], opts={"limit": 200.0})
-    doc = study.Document
-    box = parts["chip"].Shape.BoundBox
-    sink = make_body(doc, Part.makeBox(30, 30, 10, V(box.Center.x - 15, box.Center.y - 15, box.ZMax + 0.08)), "Sink")
-    designs.set_material(sink, "aluminium_6061")
-    doc.recompute()
-    sim.add_item(study, "load", "temperature_limit", [(sink, "")], {"limit": 200.0})
-    done = solve(study, 40000)
-    result = cooling.air_result(study)
-    print("cooling    touching %s, chip %.1f" % (result.touching, chip(done)["highest"]), flush=True)
-    expect("the solver names them", [set(row[:2]) for row in result.touching] == [{"Sink", "Chip"}], str(result.touching))
-    state, short, rows, said = judged(study)
-    expect("neither is judged", all(rows[n].startswith("Not judged") and "gap" in rows[n] for n in ("Chip", "Sink")), str(rows))
-    expect("no green", state == "meets" and "cool enough" not in short, "%s %s" % (state, short))
-    expect("the gap, once", said.count("too narrow for the grid") == 1 and "are closed here" not in said, said)
-    finer = [said.find(x) for x in ("finer Grid", "finer grid", "choose Fine", "choose Normal") if x in said]
-    expect("and before any finer grid", not finer or said.find("too narrow for the grid") < min(finer), said)
+    """A sink drawn 0.08 mm above the chip: no grid has that air, so what it holds back is counted, and it is told. It fits in
+    with a sink that touches and with one 0.12 mm off, which the grid has."""
+    hot = {}
+    for gap in (0.0, 0.08, 0.12):
+        study, parts = boxed(True, False)
+        sim.update_item(sim.items(study, "load")[0], opts={"power": 5.0, "limit": 200.0})
+        doc = study.Document
+        box = parts["chip"].Shape.BoundBox
+        sink = make_body(doc, Part.makeBox(30, 30, 10, V(box.Center.x - 15, box.Center.y - 15, box.ZMax + gap)), "Sink")
+        designs.set_material(sink, "aluminium_6061")
+        doc.recompute()
+        done = solve(study, 40000)
+        _state, short, rows, said = judged(study)
+        hot[gap] = chip(done)["highest"]
+        print("cooling    gap %.2f mm: chip %.1f, %s" % (gap, hot[gap], rows["Chip"]), flush=True)
+        expect("the chip is judged", not rows["Chip"].startswith("Not judged"), str(rows))
+        expect("the gap is told", ("(0.08 mm) are drawn with a little air" in said) == (gap == 0.08), said)
+    # (over 225 mm2 the air holds back 1 K for every 0.1 mm and 0.6 W)
+    expect("between the two", hot[0.0] + 1.0 < hot[0.08] < hot[0.12], str(hot))
+    expect("near what it must be", abs(hot[0.08] - (hot[0.0] + (hot[0.12] - hot[0.0]) * 0.08 / 0.12)) < 0.35 * (hot[0.12] - hot[0.0]), str(hot))
+
+
+def same(what, one, other, room=25.0, share=0.06):
+    """Two temperatures that must be alike, but for this share of their rise."""
+    expect(what, abs(one - other) <= share * (max(one, other) - room), "%.1f and %.1f" % (one, other))
 
 
 @case
 def through_a_part():
-    """Chip, spreader, 0.09 mm of air, sink: on the grid the heat passes as if they touched, so the chip looks far too cool
-    although the gap is not beside it. With 0.11 mm the grid has the gap: the chip shows what it really gets to."""
+    """Chip, spreader, 0.09 mm of air, sink: no grid has that gap, and the chip gets as hot as it does with 0.11 mm, which the
+    grid has. Heat passed there as if they touched once: the chip was 130 K cooler."""
     hot = {}
     for gap in (0.09, 0.11):
         study, _parts = stacked(gap=gap, power=5.0, limit=180.0)
         done = solve(study, 40000)
-        state, short, rows, said = judged(study)
+        _state, short, rows, said = judged(study)
         hot[gap] = chip(done)["highest"]
         print("cooling    gap %.2f mm: chip %.1f, %s; %s" % (gap, hot[gap], short, rows), flush=True)
         expect("the part that stands alone keeps its verdict", rows["Alone"] == "Stays cool enough", str(rows))
-        if gap < 0.1:
-            expect("the chip is not judged", rows["Chip"].startswith("Not judged") and "gap" in rows["Chip"], str(rows))
-            expect("no green", state == "meets" and "cool enough" not in short, "%s %s" % (state, short))
-        else:
-            expect("the real one is too hot", rows["Chip"].startswith("Too hot"), str(rows))
-    expect("the gap matters", hot[0.11] > hot[0.09] + 50.0, str(hot))
-    # a sleeve of plastic so thin that the grid does not have it
-    study, _parts = stacked(sleeve=0.06, power=1.0, limit=180.0)
-    done = solve(study, 40000)
-    state, short, rows, said = judged(study)
-    print("cooling    a lost sleeve: chip %.1f, %s; %s" % (chip(done)["highest"], short, rows), flush=True)
-    expect("a lost sleeve: not judged", state == "meets" and rows["Chip"].startswith("Not judged"), "%s %s" % (state, rows))
+        expect("too hot", rows["Chip"].startswith("Too hot"), str(rows))
+    same("the grid's gap and the counted one", hot[0.09], hot[0.11])
+    # a sleeve of plastic, 0.06 mm: this grid makes it one cell thick, so it holds back more than it really does. That is on the
+    # warm side (a sleeve of 1 mm, which the grid has, really holds back more), and the chip is not judged
+    for sleeve in (0.0601, 1.0):
+        study, _parts = stacked(sleeve=sleeve, power=1.0, limit=180.0)
+        done = solve(study, 40000)
+        _state, short, rows, said = judged(study)
+        hot[sleeve] = chip(done)["highest"]
+        expect("a sheet made thicker is not judged", rows["Chip"].startswith("Not judged") == (sleeve < 1.0), str(rows))
+        print("cooling    a sleeve of %g mm: chip %.1f, %s; %s" % (sleeve, hot[sleeve], short, rows), flush=True)
+    expect("judged only where the grid has it", hot[0.0601] > hot[1.0] and rows["Chip"] == "Stays cool enough", "%s %s" % (hot, rows))
 
 
 @case
 def across_the_air():
-    """A gap lost behind 0.15 mm of air that the grid has, and a gap round a pin that is small beside the parts it joins: the chip
-    is not judged. Drawn so that the grid has the gap, the first chip is far warmer."""
+    """The same gap behind 0.15 mm of air, and behind a plastic pad with a small boss: the third review's green that was none."""
     from Fission180Tests.headless import cooling_setup_check as setup
 
-    warm = {}
-    for gap in (0.09, 0.11):
-        study, _parts = setup.pile(setup.bossed(gap), power=5.0, limit=205.0)
-        done = solve(study, 12000)
-        part = chip(done)
-        warm[gap] = part["highest"]
-        print("cooling    behind thin air, gap %g mm: chip %.1f, %s" % (gap, part["highest"], cooling_core.judged_words(done, part)), flush=True)
-        if gap < 0.1:
-            expect("the chip behind thin air is not judged", cooling_core.judged_words(done, part).startswith("Not judged: a gap"))
-            expect("it says through which air", "Chip and Spreader (0.15 mm)" in " ".join(cooling.said(study)), str(cooling.said(study)))
-        else:
-            expect("no gap is lost", part["why"] is None, str(part["why"]))
-    expect("the lost gap hid much", warm[0.11] > warm[0.09] + 30.0, str(warm))
-    # a plastic pad on the way, and a small boss: the third review's green that was none
-    for boss in (3.5, 7.0):
-        for gap in (0.09, 0.11):
-            study, _parts = setup.pile(setup.padded(boss, gap), power=5.0, limit=210.0)
+    for what, rows_of, gaps in (("behind thin air", setup.bossed, (0.09, 0.11)),
+                                ("behind a pad, boss 3.5", lambda gap: setup.padded(3.5, gap), (0.09, 0.11, 0.3))):
+        warm = {}
+        for gap in gaps:
+            study, _parts = setup.pile(rows_of(gap), power=5.0, limit=190.0)
             done = solve(study, 12000)
             part = chip(done)
-            warm[boss, gap] = part["highest"]
-            print("cooling    behind air and a pad, boss %g, gap %g mm: chip %.1f, %s" % (
-                boss, gap, part["highest"], cooling_core.judged_words(done, part)), flush=True)
-            if gap < 0.1:
-                expect("the chip behind a pad is not judged", cooling_core.judged_words(done, part).startswith("Not judged: a gap"))
-        expect("the lost gap hid much, boss %g" % boss, warm[boss, 0.11] > warm[boss, 0.09] + 30.0, str(warm))
+            warm[gap] = part["highest"]
+            print("cooling    %s, gap %g mm: chip %.1f, %s" % (what, gap, part["highest"], cooling_core.judged_words(done, part)), flush=True)
+            expect("%s: too hot" % what, cooling_core.judged_words(done, part).startswith("Too hot"), str(warm))
+            expect("%s: no reason not to judge" % what, part["why"] is None, str(part["why"]))
+        same(what, warm[0.09], warm[0.11])
+        expect("%s: the wider the gap the warmer" % what, sorted(warm.values()) == [warm[gap] for gap in gaps], str(warm))
+
+
+@case
+def board_on_posts():
+    """A board with holes for screws on four posts: empty holes, pins with play and screws change the chip by next to nothing, and it is
+    judged like the board without them."""
+    from Fission180Tests.headless import cooling_setup_check as setup
+
+    hot = {}
+    for what, kind in (("no posts", None), ("empty holes", {}), ("pins", {"pins": 0.2}), ("screws", {"screws": 0.2})):
+        doc, parts = setup.new(vents=True, fan=True)
+        if kind is not None:
+            setup.posts(doc, parts, **kind)
+        study = setup.study_of(doc, parts, power=1.0, limit=120.0)
+        fan = designs.face_of(parts["case"], lambda f: "Cylinder" in type(f.Surface).__name__ and abs(f.Surface.Radius - 12) < 0.01)
+        sim.add_item(study, "load", "fan", [(parts["case"], fan)], {"flow": 5.0})
+        done = solve(study, 40000)
+        hot[what] = chip(done)["highest"]
+        words = cooling_core.judged_words(done, chip(done))
+        print("cooling    %s: chip %.1f, %s" % (what, hot[what], words), flush=True)
+        expect("%s: green" % what, words == "Stays cool enough", words)
+        same(what, hot[what], hot["no posts"], share=0.03)
+
+
+@case
+def stands_apart():
+    """A battery that stands apart in a closed case with a heater, whose way out is a gap that no grid has: it gets as warm as with a
+    wider gap that lets the same through (0.09 mm over 36 mm2, 0.3 mm over 120). It was 20 K too cool, and green, once."""
+    from Fission180Tests.headless import cooling_setup_check as setup
+
+    hot = {}
+    for gap, boss in ((0.09, 6.0), (0.3, 10.95)):
+        study, parts = setup.pile(setup.boxed_heater(gap, boss), power=14.0, limit=300.0)
+        sim.add_item(study, "load", "temperature_limit", [(parts["Battery"], "")], {"limit": 70.0})
+        done = solve(study, 20000)
+        (battery,) = [part for part in done["parts"] if part["label"] == "Battery"]
+        hot[gap] = battery["highest"]
+        words = cooling_core.judged_words(done, battery)
+        print("cooling    gap %g mm: battery %.1f, heater %.1f, %s" % (gap, hot[gap], chip(done)["highest"], words), flush=True)
+        expect("no green", words != "Stays cool enough", words)
+    same("the battery", hot[0.09], hot[0.3])
 
 
 @case

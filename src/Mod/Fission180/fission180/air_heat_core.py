@@ -11,6 +11,7 @@ try:
 except ImportError:
     np = None
 
+from . import air_contact_core
 from . import air_core as ac
 from . import air_grid_core as ag
 
@@ -50,6 +51,12 @@ class Heat:
                 self.known |= lab == i
                 self.t[lab == i] = float(s.held)
         self.free = ~self.known
+        self.between = None  # m2 K/W on the upper faces: what is drawn between two bodies that meet on this grid
+        extra = air_contact_core.contacts(case, space.grid, space.label.reshape(space.S)[inside], air)
+        if extra is not None:
+            self.between = [np.zeros(n) for _ in range(3)]
+            for a in range(3):
+                self.between[a].reshape(space.S)[inside] = extra[a]
         self.source = np.zeros(n)  # W per cell
         for i, s in enumerate(case.solids):
             if s.power:
@@ -125,6 +132,8 @@ class Heat:
                     core + ac.shifted(core, s[a], NOTHING),
                     wall + ac.shifted(wall, s[a], NOTHING),
                 )
+            if self.between is not None:
+                r = r + self.between[a]
             c = np.where(r < 0.5 * NOTHING, sp_.area[a] / np.maximum(r, 1e-30), 0.0)
             c[~(inside | ac.shifted(inside, s[a], False))] = 0.0
             self.spread.append(c)
@@ -770,7 +779,8 @@ def solve(case, options=None, progress=None):
     out.wall_cells = _thick_walls(run)
     if len(results) > 1:
         out.coarse = results[0]
-    out.touching = ag.closed_gaps(case, run.grid, run.label)
+    # (between bodies with a surface that air is counted: Heat.between)
+    out.touching = [] if air_contact_core.drawn(case) else ag.closed_gaps(case, run.grid, run.label)
     for one, other, wide in out.touching[:3]:
         out.notes.append(
             f"{one} and {other} are drawn {wide:.2g} mm apart. Gaps up to {ag.TOUCH:g} mm are closed here, so heat goes from one to "

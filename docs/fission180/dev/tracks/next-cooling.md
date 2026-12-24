@@ -9,17 +9,17 @@ in New Study stays grey until the last checks and a second pair of eyes are thro
 | What | Proof |
 |---|---|
 | New Study > Electronics Cooling, COOLING > Cooling (Heat Source, Fan, Vent, Circuit Board, Temperature Limit, Surface), Airflow Settings, Solve, the results | `sim_cooling`: real clicks in the real program from the ribbon to the results, 50 checks; its pictures looked at |
-| The air is found from the drawn parts: nobody draws air | open, closed and turned designs in `cooling_setup_check` (29 cases) |
-| The numbers | 17 cases, all pass: two warm plates 10 % above the published formula; the air behind a fan 26.6 °C, 26.7 by hand; the outside of a shut steel box 13.7 °C over the room, 13.9 by hand. All of them: `parity/electronics-cooling.md`. The solver against published measurements: `dev/bench/air-5.md` |
+| The air is found from the drawn parts: nobody draws air | open, closed and turned designs in `cooling_setup_check` (28 cases) |
+| The numbers | 19 cases, all pass: two warm plates 10 % above the published formula; the air behind a fan 26.6 °C, 26.7 by hand; the outside of a shut steel box 13.7 °C over the room, 13.9 by hand. All of them: `parity/electronics-cooling.md`. The solver against published measurements: `dev/bench/air-5.md` |
 | The heat that goes in comes out | within 0.1 % in every case |
 | The window stays quick while it solves: the airflow is worked out by a second, invisible Fission 180 (`own_process.py`) | `sim_cooling`: the airflow takes 22 s in the window and 21 s alone, the window never waited longer than 0.04 s; Cancel, a crash and closing Fission leave nothing behind (`test_own_process`, on Linux) |
 | Numbers that do not add up are never judged | when more than 5 % of the heat is missing, no part is called fine or too hot, whatever the solver says of itself |
 | A wall that is too thin for the calculation is never quietly left out | the study does not solve then and names the part; checked on grids made by hand (`lost_on_the_grid`) and on closed cases of 12 to 120 cm with 1, 2 and 3 mm walls |
 | A grille clicked on a plain wall or lid opens only that wall, not the side walls, the floor or a rib behind it | `cooling_setup_check`, case `grille_not_drawn` |
 | A grid that is too coarse is not trusted | when another grid changes a part a lot, the study does not call it cool enough but says "Not judged: use a finer grid" (over its limit: "Too hot (use a finer grid to be sure)"), in the table, on the model, in the report and in Claude's answer (`few_cells`) |
-| What the words say may be much warmer is never green | a gap lost on the grid, grille holes of unknown size, fast air, a grid too coarse outside: amber, with how warm it may get (`no_green_past_a_doubt`) |
-| A lost gap counts for every part that touches | a chip under a spreader, 0.09 mm of air, a sink: the study shows 139 °C and does not judge it; with 0.11 mm it shows 267 °C, too hot. A part that touches none of them keeps its verdict (`through_a_part`) |
-| It also counts through thin air | the same with 0.15 mm of air between chip and spreader: 149 °C, not judged; the real one gets to 223 °C (`across_the_air`) |
+| What the words say may be much warmer is never green | grille holes of unknown size, fast air, a grid too coarse outside: amber, with how warm it may get (`no_green_past_a_doubt`) |
+| A gap too narrow for the grid is counted | a chip, a spreader, 0.09 mm of air, a sink: 256 °C, and 267 with 0.11 mm, which the grid has. Before, 0.09 mm counted as touching and gave 139 °C (`through_a_part`, `across_the_air`) |
+| A board on four posts, with empty holes, pins or screws | the chip gets as hot as without the posts, within 1 °C, and is judged (`board_on_posts`) |
 | No heat gets lost | the heat in the calculation is compared with the heat typed in; if some is missing, nothing is judged. Heat on a body that is a fan or a grille is refused (`no_heat_gets_lost`) |
 | An edit does not move the fan | a face that gets another number is found again by its shape, and the study says so; a hole that is gone is asked for (`after_an_edit`) |
 | Holes that are drawn are measured | nobody has to type how open a drawn grille is, neither in the dialog nor Claude (`holes_as_drawn`) |
@@ -56,9 +56,9 @@ in New Study stays grey until the last checks and a second pair of eyes are thro
 - **Short upright fins without a fan** (5 mm) come out up to 22 % too warm against the published numbers. Not explained.
 - **Black paint in a closed cabinet** helps in reality by 22 °C, in the study by 16.
 - **Fins in a fan's air need 4 cells between them**, or they read up to 30 % too hot.
-- **Parts drawn less than 0.1 mm apart count as touching.** The results say so and do not judge them. Nor any part
-  joined to them by touching or by air of 10 mm or less, because the heat goes on through it. Thin walls that stand slanted
+- **Parts too thin for the grid** (a thin sleeve, a curved foil) are not judged, nor what touches them: the grid makes them thicker than they are. Thin walls that stand slanted
   are worked out in steps: how much heat they spread is a rough guess. The results say so too.
+- **A part beside fins that get their heat only through such a thin sheet** may really be warmer than shown. It is judged all the same.
 - **Fast, whirling air** takes up heat within about 20 % of what is calculated. Such a part is only green with that much to spare.
 - **Fine holes in a grille that is not drawn**: give the Vent its Hole Size, or parts may get warmer than shown. The study asks for it,
   and without it most parts are amber.
@@ -68,8 +68,7 @@ in New Study stays grey until the last checks and a second pair of eyes are thro
 **Four ways a part may be shown too cool** (the dangerous side):
 
 1. Narrow gaps with few cells across: too much air goes through. The study says by how much; Normal or Fine helps.
-2. A gap under 0.05 mm between curved or slanted faces counts as touching, and it may not be noticed (3 of 10 missed at 0.03 mm). From
-   0.05 to 0.1 mm every shape tried was noticed (that is no promise for every shape), and flat faces from 0.001 mm on.
+2. A gap under 0.03 mm between round or slanted faces counts as touching. Wider ones, and every gap between flat faces, are counted as still air.
 3. Fast, whirling air between plates: 5 to 9 % too much heat taken up.
 4. A grille without its Hole Size: fine holes hold air back more than the study knows. It asks for the size.
 
