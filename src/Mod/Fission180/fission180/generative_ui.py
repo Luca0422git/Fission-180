@@ -21,7 +21,7 @@ NAME = "generative"
 TICK_MS = 500
 RUN_MS = 150
 # Why the workspace is greyed in the workspace menu ("" = it is ready). FISSION180_GENERATIVE=1 opens it for the tests.
-NOT_YET = "Generative Design is being built: it opens here once a finished part has passed all its checks."
+NOT_YET = ""  # (a sentence here greys the workspace out and says why)
 STATE = {
     "on": False,
     "docs": {},  # document name -> in the workspace

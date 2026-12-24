@@ -19,6 +19,25 @@ four minutes: `docs/fission180/dev/lessons.md`).
   own `sub_*.yml` are left as they came; tests and patch release ran with them, the full build has not yet).
 - The Partdown importer is paused, about half done, on `track/partdown` (hand-over: `docs/fission180/dev/briefs/partdown.md` there).
 - `shape_print.marks(shape)` is what tells a changed shape (volume, area, box and middle do not): anything kept for later asks it.
+**2026-12-23/24: Shape Optimization, Generative Design, Electronics Cooling on `next/generative` (session_01FXUmC3yQ7sFgVeZZHCJZP7).**
+Luca (23 Dec): build the three "for the release after" beta.6.0, no GPL code inside Fission, every optimized part checked again with a
+normal Static Stress study, a feature stays greyed out with the reason until it really works. They go into Beta 7: Luca's session "Beta 7
+merge" (session_01FXUmC6zUCXDSzGwDJ7Bsy2) merges the three feature sessions when Luca says go. Pages:
+`docs/fission180/dev/tracks/next-shape.md`, `next-generative.md`, `next-cooling.md`; lessons: `docs/fission180/dev/lessons.md`.
+- [x] **Electronics Cooling** is on: heat from chips, fans, vents, natural airflow; own solver on two grids. Not compared with a real box.
+- [x] **Shape Optimization** is on: loads, areas to keep, weight or safety factor, symmetry, ways of making; a smooth closed solid.
+- [x] **Generative Design** is on: keep and avoid, several outcomes side by side, solid first, an editable form where one can be laid.
+- How "strong enough" is said (`shape_study_creases.py`, `shape_study_check.py`): the stress at an inside corner of the new skin is the area
+  mean beside it times a factor from 108 corners with known stress (a unit test holds them); green needs the counted number on settled
+  meshes, amber is "between ... and ...", red when even the mean fails; a held hole's rim counts as at most 1.10 of the highest elsewhere.
+  Never over 200,000 nodes. **Change it only with the kept bodies judged again** (`docs/fission180/dev/bench` on `next/bench*`).
+- Found by independent readers who tried to build a wrong green, after the makers' own tests were green: plan that reader before the features.
+- Decided: no new library; a form that holds is recommended beside a solid that is only close; rounding skin corners stays off
+  (`voxel_body_core.FILLET`), the next try is only for a part that is weak in such a corner.
+- Open, for a patch: parts often come out "Close to the limit" and need 5 to 10 % more weight; the first check of a form takes about six
+  minutes, hardly any of it in the solver; the two older corner rules ask only the middle of an edge (code on a local branch, idea in the
+  parity page); searches take 20 minutes to hours; Fine is not timed; no real part or box was measured.
+- Branches `next/bench*` are measuring records: take single files, never merge them. `next/gen-b-set`, `next/gen-*-trial`: never merge.
 **2026-12-23/24: beyond Fusion, everything into one release, 0.1.0-beta.6.0 (session_01FXUmC61yiA69kiCkpNBTtJ).** Luca's goal
 (23 Dec): "take Fission 180 beyond Fusion parity into the most universal modeling program", seven tracks, hard stop Thu 24 Dec 5 PM
 Pacific. Then: "Just put the form release with everything else. Nothing needs my approval. Once it's done, release it"; and "lets aim

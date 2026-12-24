@@ -26,6 +26,7 @@ PIECE, PIECE_END = 0.15, 0.075  # of the reach of a mean: how big its pieces are
 FINE = 0.2  # of the narrower facet's width: elements longer than the reach of the mean there do not see its stress
 BLIND = 0.3  # of that width: with longer elements the mean itself is far too low (score.SEEN)
 JOINT = 30.0  # degrees: where the new skin meets a flat face that stays in a sharper corner than this, no node has a final value either
+MET = 15.0  # degrees: the same where neither face is flat and not both are drawn; no other rule sees it (a new cone at 28 degrees on a round pin: 2.05, then 1.52, 2026-12-24)
 SMALL = 10.0  # degrees: a crease that turns no more than this does not ask how thick the part is
 FLAT = 1.0  # degrees: less is no crease
 NEAR = 1e-3  # mm: on a face
@@ -209,6 +210,7 @@ class Skin:
         self.way = np.array([c.b - c.a for c in self.creases]).reshape(-1, 3)
         self.widest = np.array([max(c.widths) for c in self.creases])
         self.rounds = None  # _beside_round(): once
+        self.meets = None  # _met_lines(): once
 
     def _over(self, crease):
         """The crease with the splinters beside it taken for what they are. A facet narrower than the shortest reach stands for nothing
@@ -415,6 +417,24 @@ class Skin:
             if row["corner"]:
                 return row
         return None
+
+    def _turns(self, edge, faces):
+        """How many degrees an inside corner between two round faces turns at eight places along it; 0 where it is an outside edge. By where the
+        edge runs in each face and which way round it goes: to ask the body whether a point is inside it takes 0.2 s in a grown form."""
+        import numpy as np
+
+        normals, places = [], [(k + 0.5) / 8 for k in range(8)]
+        for n in faces:
+            line, first, last = self.faces[n].curveOnSurface(edge)[:3]
+            spots = [line.value(first + part * (last - first)) for part in places]
+            normals.append([np.array(tuple(self.faces[n].normalAt(p.x, p.y))) for p in spots])
+        ahead = next(e for e in self.faces[faces[0]].Edges if e.isSame(edge)).Orientation == "Forward"  # (a face lies to the left of its edges)
+        out = []
+        for one, two, part in zip(*normals, places):
+            along = np.array(tuple(edge.tangentAt(edge.FirstParameter + part * (edge.LastParameter - edge.FirstParameter))))
+            into = np.cross(one, along if ahead else -along)
+            out.append(2.0 * math.degrees(math.asin(min(0.5 * float(np.linalg.norm(one - two)), 1.0))) if into @ two > 0.0 else 0.0)
+        return out
 
     def _inside_corner(self, edge, faces):
         """How many degrees an inside corner beside a round face turns; 0 for an outside edge and a smooth one."""
@@ -837,24 +857,62 @@ class Skin:
         body to keep. Every finer mesh finds more there."""
         return self._highest_on(self._own_lines(), stress, used)
 
+    def met(self, stress, used):
+        """[{"stress", "at", "edge"}]: the same for the inside corners where the new skin meets a round face, and neither is flat
+        (_met_lines()): a form's skin on the side of a round boss that stays."""
+        return self._highest_on(self._met_lines(), stress, used)
+
+    def beside_met(self, p, near):
+        """True when a point lies within `near` mm of a corner of met()."""
+        return self._beside(self._met_lines(), p, near)
+
     def beside_own(self, p, near):
         """True when a point lies within `near` mm of a corner of own()."""
+        return self._beside(self._own_lines(), p, near)
+
+    @staticmethod
+    def _beside(lines, p, near):
         import numpy as np
 
-        return any(np.linalg.norm(p - a - min(max((p - a) @ (b - a) / max((b - a) @ (b - a), 1e-18), 0.0), 1.0) * (b - a)) <= near for a, b, _beside in self._own_lines())
+        return any(np.linalg.norm(p - a - min(max((p - a) @ (b - a) / max((b - a) @ (b - a), 1e-18), 0.0), 1.0) * (b - a)) <= near for a, b, _beside in lines)
+
+    def _met_lines(self):
+        """[(from, to, how far beside it a node of it may lie, mm)] of the inside corners over MET between two faces that are not flat, not
+        both drawn by a person. No other rule sees them: a crease needs a flat face, _own_lines() a person's (a new cone on a round pin that
+        stays: 1.54 on one mesh, then 1.19, 1.05, 2026-12-24). The corner changes along its edge: each piece of it is asked."""
+        if self.meets is None:
+            self.meets = []
+            for row in self.round:
+                if any(self.normals[n] is not None for n in row["faces"]):
+                    continue
+                edge = row["edge"]
+                sharp = [k for k, turn in enumerate(self._turns(edge, row["faces"])) if turn > MET]
+                if not sharp or all(self._drawn(n) for n in row["faces"]):
+                    continue
+                self.meets += self._bits(edge, sharp)
+        return self.meets
 
     def _own_lines(self):
         """[(from, to, how far beside it a node of it may lie, mm)]"""
-        import numpy as np
-
         if self.lines is None:
             self.lines = [(c.a, c.b, NEAR) for c in self.creases if c.sharp > JOINT and not any(self._free(n) for n in c.faces)]
             for row in self.round:
                 if row["corner"] is None:
                     row["corner"] = self._inside_corner(row["edge"], row["faces"])
                 if row["corner"] > JOINT and all(self._drawn(n) for n in row["faces"]):  # (drawn with straight pieces: a node lies a little beside them)
-                    self.lines += [(a, b, 0.05 * float(np.linalg.norm(b - a))) for a, b in zip(row["line"][:-1], row["line"][1:])]
+                    self.lines += self._bits(row["edge"])
         return self.lines
+
+    @staticmethod
+    def _bits(edge, eighths=range(8)):
+        """[(from, to, how far beside it a node of it may lie, mm)] of an edge, each eighth of it in four straight pieces: on a whole circle a
+        node lies 0.005 of its radius beside such a piece and is looked for within 0.01. (With eight pieces for all of it: 0.08 and 0.04.
+        Half of the nodes round a drawn boss were missed, and their stress read up to 17 % too low, 2026-12-24.)"""
+        import numpy as np
+
+        first, long = edge.FirstParameter, edge.LastParameter - edge.FirstParameter
+        lines = [[np.array(tuple(edge.valueAt(first + (k + q / 4) / 8 * long))) for q in range(5)] for k in eighths]
+        return [(a, b, 0.05 * float(np.linalg.norm(b - a))) for line in lines for a, b in zip(line[:-1], line[1:])]
 
     def cut(self, stress, used):
         """[{"stress", "at", "edge"}]: the same for the inside corners that a body to be kept free, or the edge of the space, cut into

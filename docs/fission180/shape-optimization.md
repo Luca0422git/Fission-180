@@ -1,7 +1,5 @@
 # Shape Optimization: take away what a part does not need
 
-**Not available yet**: the study is still greyed out in Fission 180 while the parts it makes are checked for strength.
-
 You say where a part is held, what pushes on it and how light it should get. Fission 180 works out where material is really
 needed, takes the rest away and gives you a smooth, closed body to print or go on with. Every new part is then checked with an
 ordinary Static Stress study, and you see the numbers beside those of the part you started from.
@@ -66,6 +64,7 @@ a plain one, instead of a promise. What to do, the easiest first:
 | "The check is settled at safety factor 2.6 ..., but a small inside corner elsewhere is still measured too coarsely" | It is probably strong enough, but one tiny corner could not be seen well. Let a bit more stay, or another Detail |
 | "somewhere between 1.80 and 2.53" | The most common one. 1.80 is the careful number, 2.53 the plain one, and the truth lies between. The number comes from a sharp corner: see above |
 | "at a sharp inside corner of the part itself" | You drew a corner without a rounding. Put a **fillet** on it in the original and solve again: the part gets stronger, and the number can be trusted |
+| "where the new skin runs into a round face" | The same, but the new shape made the corner, for example at a round boss that stays. Let a bit more stay, or put a **fillet** on that corner of the new body and check it again |
 | "this computer hasn't enough free memory for a finer look" | Close other programs and solve again. The card says how much is needed |
 | "a mesh with small enough elements would be bigger than this check makes" | The body is too big or too detailed for an exact look. Let a bit more stay, or choose a coarser **Detail** |
 | "nobody can judge the stress in one inside corner" | A hair-thin face lies beside a very big one there. Solve again with another **Detail** or a slightly different weight |

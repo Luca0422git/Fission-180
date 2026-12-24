@@ -10,7 +10,7 @@ from .registry import define, example
 
 SIDES = ("+x", "-x", "+y", "-y", "+z", "-z")
 AXES = ("x", "y", "z")
-READY = False  # (as generative_ui.NOT_YET, which the Claude extension's server does not carry)
+READY = True  # (as generative_ui.NOT_YET, which the Claude extension's server does not carry)
 _WAITING = []
 
 

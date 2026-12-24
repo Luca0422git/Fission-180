@@ -1249,6 +1249,93 @@ def the_sharp_corner():
     check("... from 1.5 times on green, with the sentence", score.verdict(one, one["safety"] / 1.55)[0] == score.GOOD)
     check("... the round one is green in both", all(score.verdict(two, two["safety"] / f)[0] == score.GOOD for f in (1.4, 1.55)))
     App.closeDocument(doc.Name)
+    _new_on_round()
+
+
+def _new_on_round():
+    """A cone of the new skin meets a round pin that stays: no crease (none of the two is flat), and no corner that a person drew."""
+    import FreeCAD as App
+    import numpy as np
+    import Part
+
+    from fission180 import material, shape_setup, simulation as sim
+    from fission180 import shape_study_check as checking, shape_study_core as score
+
+    doc, way = new_doc(), App.Vector(1, 0, 0)
+    disc = Part.makeCylinder(14, 3, App.Vector(0, 0, 0), way)
+    pin = Part.makeCylinder(5, 48, App.Vector(12, 0, 0), way)
+    cone = Part.makeCone(14, 5, 6, App.Vector(9, 0, 0), way)
+    whole = disc.fuse([Part.makeCylinder(14, 6, App.Vector(3, 0, 0), way), cone, pin]).removeSplitter()
+    answers = []
+    for drawn in (Part.makeCompound([disc, pin]), whole):
+        body = make_body(doc, drawn, "Pin")
+        material.assign(body, "steel")
+        study = sim.create_study(doc, "static_stress", None, [body])
+        sim.add_item(study, "constraint", "fixed", [(body, one_face(body, at("x", 0.0)))])
+        sim.add_item(study, "load", "force", [(body, one_face(body, at("x", 60.0)))], {"magnitude": 300.0, "direction": "vector", "vector": [0, 0, -1]})
+        setup = shape_setup.setup_of(study)
+        setup.asked = 1.0
+        answers.append(checking.check_part(whole, setup))
+    new, own = answers
+    check("a new round skin that runs into a round pin that stays: a corner with its own number", new["round"] and not new["own"] and not new["sharp"]
+          and abs(new["round"]["at"][0] - 15) < 6.0 and new["round"]["safety"] <= 1.1 * new["safety"], (new["round"], new["own"], new["sharp"], new["safety"]))
+    wanted = new["safety"] / 1.3
+    state, text = score.verdict(new, wanted)
+    check("... amber under 1.5 times, not called the part's own", state == score.UNKNOWN and "new skin runs into a round face" in text and "part itself" not in text
+          and score.tone({"state": state, "text": text}) == "amber", (state, text))
+    check("... green from there on, with a note", score.verdict(new, new["round"]["safety"] / 1.55)[0] == score.GOOD
+          and len([n for n in new["notes"] if score.MET_FILLET in n]) == 1, new["notes"])
+    check("... drawn by the person it is the part's own", own["round"] is None and own["own"] and "part itself" in score.verdict(own, own["safety"] / 1.3)[1],
+          (own["round"], own["own"]))
+    # as steep as half a right angle and less it counts too: 28 degrees, on one mesh 2.05 of 1.58 and on finer ones 1.52
+    slim = disc.fuse([Part.makeCylinder(14, 6, App.Vector(3, 0, 0), way), Part.makeCone(14, 5, 9 / math.tan(math.radians(28)), App.Vector(9, 0, 0), way), pin]).removeSplitter()
+    body = make_body(doc, Part.makeCompound([disc, pin]), "Slim")
+    material.assign(body, "steel")
+    study = sim.create_study(doc, "static_stress", None, [body])
+    sim.add_item(study, "constraint", "fixed", [(body, one_face(body, at("x", 0.0)))])
+    sim.add_item(study, "load", "force", [(body, one_face(body, at("x", 60.0)))], {"magnitude": 300.0, "direction": "vector", "vector": [0, 0, -1]})
+    setup_ = shape_setup.setup_of(study)
+    setup_.asked = 1.0
+    flat = checking.check_part(slim, setup_)
+    state, text = score.verdict(flat, flat["safety"] / 1.3)
+    check("... a slim cone of 28 degrees as well", flat["round"] and state == score.UNKNOWN and "new skin runs into a round face" in text, (flat["round"], flat["safety"], text))
+    # all of the nodes round a drawn corner are looked at, not only those at the ends of eight pieces
+    skin = _meshed(whole, setup)
+    count = np.arange(len(skin.points))
+    nodes = [n for n in count if abs(skin.points[n][0] - 15) < 1e-4 and abs(math.hypot(*skin.points[n][1:]) - 5) < 1e-3]
+    missed = [n for n in nodes if max((u["stress"] for u in skin.own((count == n) * 1.0, count >= 0)), default=0.0) < 1.0]
+    check("... every node round it counts", len(nodes) >= 8 and not missed, (len(nodes), len(missed)))
+    # a fault of the program itself: no number and no colour, plain words for the person, the rest for the log
+    keep, checking.creases.Skin.met = checking.creases.Skin.met, lambda self, stress: None
+    try:
+        checking.check_part(whole, setup)
+        said = "an answer"
+    except sim.SimulationError as exc:
+        said = str(exc)
+    finally:
+        checking.creases.Skin.met = keep
+    check("a fault of the program is no answer, and said in plain words", said == checking.FAULT and "argument" not in said, said)
+    # inside or outside is told by which way round the edges go: the same as asking the body
+    for name, shape in (("pin on a cone", whole), ("two round bars across", Part.makeCylinder(8, 60, App.Vector(-30, 0, 0), way).fuse(
+            Part.makeCylinder(6, 60, App.Vector(0, 0, -30))).removeSplitter()),
+            ("a cross hole", Part.makeCylinder(8, 60, App.Vector(-30, 0, 0), way).cut(Part.makeCylinder(4, 60, App.Vector(0, 0, -30))))):
+        skin = _meshed(whole, setup) if shape is whole else checking.creases.Skin(shape, shape, _one_tet())
+        rows = [row for row in skin.round if all(skin.normals[n] is None for n in row["faces"])]
+        turns = [skin._turns(row["edge"], row["faces"]) for row in rows]
+        asked = [skin._inside_corner(row["edge"], row["faces"]) for row in rows]
+        check("inside corners of %s" % name, rows and all((max(t) > 0.0) == (a > 0.0) for t, a in zip(turns, asked)), (turns, asked))
+    App.closeDocument(doc.Name)
+
+
+def _one_tet():
+    """A mesh of one element: for what only asks the shape."""
+    import Fem
+
+    mesh = Fem.FemMesh()
+    for n, p in enumerate(((0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1)), 1):
+        mesh.addNode(*map(float, p), n)
+    mesh.addVolume([1, 2, 3, 4])
+    return mesh
 
 
 def _prism(points, y0, y1):
@@ -1735,7 +1822,7 @@ def the_study():
 
     import FreeCAD as App
 
-    from fission180 import shape_study, shape_study_core as score, simulation as sim, simulation_core as core
+    from fission180 import shape_study, shape_study_check as checking, shape_study_core as score, simulation as sim, simulation_core as core
 
     doc = new_doc()
     doc.UndoMode = 1
@@ -1771,11 +1858,33 @@ def the_study():
         done = shape_study.found(study)
         check("weaker than asked for is weak, and says what to do", done["state"] == "weak" and "too weak as it is" in done["advice"]["text"], done["text"])
         shape_study.set_criteria(study, {"goal": "light", "safety": 3.0})
-        fake.widths, fake.asked = [9.0, 8.6, 2.0], []
+        fake.widths, fake.asked = [9.0, 8.6, 4.0], []  # (safety factors 0.14, 0.25 and 3.76)
         sim.solve(study)
         done = shape_study.found(study)
         check("the lightest: tried again, stronger, until the check agrees", done["tries"] == 3 and done["state"] == "good"
-              and fake.asked[2].safety > fake.asked[1].safety > fake.asked[0].safety == 3.0, (done["tries"], done["text"]))
+              and len(fake.asked) == 3 and fake.asked[2].safety > fake.asked[1].safety > fake.asked[0].safety == 3.0, (done["tries"], done["text"]))
+        # one that holds with half as much again to spare is no end: once more, between it and the one that just failed
+        fake.widths, fake.asked = [9.0, 5.5, 2.0, 4.0], []  # (0.14, 2.2, then 5, then 3.76)
+        sim.solve(study)
+        done = shape_study.found(study)
+        check("... and lighter again when it came out much too strong", done["tries"] == 4 and done["state"] == "good" and len(fake.asked) == 4
+              and fake.asked[1].safety < fake.asked[3].safety < fake.asked[2].safety and abs(done["part"] - 0.762) < 0.002, (done["tries"], done["part"], done["text"]))
+        fake.widths, fake.asked = [9.0, 5.5, 2.0, 6.6, 6.2], []  # (both of the lighter ones are too weak)
+        sim.solve(study)
+        done = shape_study.found(study)
+        check("... twice at most, and the one that holds is kept", done["tries"] == 5 and done["state"] == "good" and len(fake.asked) == 5
+              and abs(done["part"] - 0.881) < 0.002, (done["tries"], done["part"], done["text"]))
+        # a try that comes out as a body that was checked already is not checked again, and ends the search
+        fake.widths, fake.asked, checked, keep = [9.0, 5.5, 2.0], [], [], checking.Check
+        checking.Check = lambda shape, setup, size=0.0, *more: checked.append((round(shape.Volume, 3), size)) or keep(shape, setup, size, *more)
+        try:
+            sim.solve(study)
+        finally:
+            checking.Check = keep
+        done = shape_study.found(study)
+        check("... the same body once more: no second check, and no more tries", (done["tries"], len(fake.asked), done["state"]) == (4, 4, "good")
+              and len(checked) == len(set(checked)) and len({volume for volume, _size in checked}) == 3 and abs(done["part"] - 0.881) < 0.002,
+              (done["tries"], checked, done["text"]))
         # a new shape is not always a stronger one: five tries, and the best of them stays, not the last
         shape_study.set_criteria(study, {"safety": 1.0})
         fake.widths = [8.0]
@@ -2171,8 +2280,9 @@ def the_thin():
     near("the weight asked for", done["part"], 0.12, 0.02)
     apart = max(new["movement"] / guess["movement"], guess["movement"] / new["movement"])
     check("movement: the check and the estimate", apart < score.MOVEMENT_APART, "%.4g and %.4g mm" % (new["movement"], guess["movement"]))
-    apart = max(new["safety"] / guess["safety"], guess["safety"] / new["safety"])
-    check("safety: the check and the estimate", apart < score.SAFETY_APART, "%.3g and %.3g" % (new["safety"], guess["safety"]))
+    plain = max(new["safety"], new.get("surely") or 0.0)  # (the estimate knows no crease, and nothing of its careful bound)
+    apart = max(plain / guess["safety"], guess["safety"] / plain)
+    check("safety: the check and the estimate", apart < score.SAFETY_APART and not done["doubt"], "%.3g (with its bound %.3g) and %.3g" % (plain, new["safety"], guess["safety"]))
     # a shape the optimizer stopped at too early agrees with its check as well (2026-12-23: 1.02 mm): so against a plain solid bar
     # of that weight, 12 % as wide
     e = 210000.0
@@ -2259,8 +2369,9 @@ def the_bracket():
     check("both load cases are checked", len(first["new"]["cases"]) == 2, first["new"]["cases"])
     check("as stiff as its weight allows, about", first["efficiency"] > 0.8, first["efficiency"])
     near("movement: the check and the estimate", first["new"]["movement"], first["estimate"]["movement"], 0.15)
-    # (the estimate is mostly too kind, cubes cannot show a fillet: a hot spot is the check's to find, and the person is told)
-    apart = first["estimate"]["safety"] / first["new"]["safety"]
+    # (the estimate is mostly too kind, cubes cannot show a fillet: a hot spot is the check's to find, and the person is told; it knows
+    # nothing of a crease's careful bound: compared without that)
+    apart = first["estimate"]["safety"] / max(first["new"]["safety"], first["new"].get("surely") or 0.0)
     check("an estimate that is far kinder than the check is said", (apart > 2.0) == bool(first["doubt"]), (apart, first["doubt"]))
     solid = shape_study.solid_of(study)
     rounds = [f for f in solid.Faces if f.Surface.TypeId == "Part::GeomCylinder"]

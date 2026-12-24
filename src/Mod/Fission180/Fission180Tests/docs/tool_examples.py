@@ -97,7 +97,9 @@ SIM_SOLVED = SIM_READY + [call("solve_study")]
 # ... and the plate as a Shape Optimization study, on few cubes (the engine, the body and its check for real)
 SHAPE_READY = PLATE + [
     call("create_study", type="shape_optimization"),
-    *SIM_READY[len(SIM_STUDY) :],
+    *SIM_HELD[len(SIM_STUDY) :],
+    # (2000 N as in SIM_READY is too much for the whole plate: safety factor 1.2)
+    call("add_load", kind="force", on=[{"face": {"normal": [1, 0, 0], "count": 1}}], magnitude=500, direction="vector", vector=[0, 0, -1]),
     call("study_settings", shape={"percent": 60, "cube": 2.5}),
 ]
 SHAPE_SOLVED = SHAPE_READY + [call("solve_study")]
@@ -1383,6 +1385,19 @@ EXAMPLES = [
         "note": "which of three thicknesses has a safety factor of 2",
     },
     {
+        "tool": "study_settings",
+        "setup": "shape_ready",
+        "args": {"shape": {"percent": 35, "mirror": ["y"], "safety": 3}},
+        "note": "a Shape Optimization study: 35 % of the weight, both sides the same, safety factor 3",
+    },
+    {
+        "tool": "preserve_region",
+        "setup": "shape_ready",
+        "args": {"on": [{"face": {"normal": [0, 0, 1], "count": 1}}], "depth": 3},
+        "note": "the top stays, 3 mm deep",
+    },
+    {"tool": "create_optimized_body", "setup": "shape_solved", "args": {}, "note": "the shape found as a body, checked"},
+    {
         "tool": "study_results",
         "setup": "sim_solved",
         "args": {"results": ["safety", "von_mises", "displacement"], "target": 2},
@@ -2625,6 +2640,6 @@ GEN_EXAMPLES = [
     },
     {"tool": "generate_outcomes", "setup": "gen_study", "cubes": 1500, "volatile": True, "args": {"study": "Link"}, "note": "worked out and checked"},
     {"tool": "list_outcomes", "setup": "gen_done", "cubes": 1500, "volatile": True, "args": {}, "note": "the outcomes and which one to take"},
-    {"tool": "make_outcome", "setup": "gen_done", "cubes": 1500, "volatile": True, "args": {"as": "solid"}, "note": "the recommended one as a body"},
+    {"tool": "make_outcome", "setup": "gen_done", "cubes": 1500, "volatile": True, "args": {}, "note": "the recommended one as a body: its solid, or its form where only that keeps the limits"},
 ]  # fmt: skip
 EXAMPLES += GEN_EXAMPLES if generative_tools.READY else []  # (none for a grey workspace)

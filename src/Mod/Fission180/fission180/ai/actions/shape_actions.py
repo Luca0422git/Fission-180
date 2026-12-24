@@ -153,7 +153,7 @@ def results(study):
         "new": dict(column(done["new"]), at=done["new"].get("at"), load_cases=done["new"].get("cases")),
         # (a crease nobody can judge counts with a careful bound: the safety factor without it, and why)
         "not_settled": {"because": done["new"]["open"], "safety_without_the_bound": done["new"].get("surely")} if done["new"].get("open") else None,
-        "estimate_on_cubes": done["estimate"], "doubt": done.get("doubt") or None, "cube_mm": done["cube"],
+        "estimate_on_cubes": dict(done["estimate"], note="made before the check; the check counts"), "doubt": done.get("doubt") or None, "cube_mm": done["cube"],
         "material": done["material"], "tries": done.get("tries", 1),
         "seconds": sim.summary(study).get("timings"), "notes": sim.summary(study).get("notes"),
     }
