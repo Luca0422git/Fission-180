@@ -20,7 +20,7 @@ timeline_ops.py, the layout logic by timeline_core.py."""
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import _remember, components, deleted_need, doc_epoch, hidden_helpers, opened_look
+from . import _remember, components, deleted_need, display_detail, doc_epoch, hidden_helpers, opened_look
 from . import picks, plain_tip, plane_resize, plane_size
 from . import timeline_core as core, undo_fast
 from . import timeline_ops as ops
@@ -867,6 +867,7 @@ class TimelineWidget(QtWidgets.QWidget):
         plane_size.install()  # a construction plane on a face is drawn at the face's size
         plane_resize.install()  # and a selected one can be resized by dragging its edges
         opened_look.install()  # a design saved without a window opens showing its parts
+        display_detail.install()  # a finished form saved by an older version is drawn finely
         components.install_root_origin()  # a design of components only: its root Origin
         try:
             ops.install_guard(_defer)

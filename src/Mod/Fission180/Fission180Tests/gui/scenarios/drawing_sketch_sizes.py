@@ -78,6 +78,8 @@ def a_command():
 
 
 def a_line():
+    from fission180 import drawing_ui
+
     w.click(5.0, 3.0)
     w.click(-40.0, -25.0)
     w.move(-30.0, 0.0)
@@ -85,7 +87,10 @@ def a_line():
     h.check("two boxes show the line's size", sorted(boxes) == ["angle", "length"], list(boxes))
     h.check("shown on the sheet", all(b.isVisible() for b in boxes.values()))
     shown = boxes["length"].text()
-    h.check("L with the length", shown.startswith("L 26.9"), shown)
+    # (the pointer stands on a whole pixel: how near that is to 26.93 depends on the zoom)
+    pixel = drawing_ui.mm_per_pixel(d.gv(), d.page()) / w.base().Scale
+    parts = shown.split()
+    h.check("L with the length", parts[0] == "L" and abs(float(parts[1]) - 26.926) <= pixel, shown)
     d.key("30")
     d.key(QtCore.Qt.Key_Tab)
     d.key("90")

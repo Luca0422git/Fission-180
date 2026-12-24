@@ -44,7 +44,6 @@ All made by the program itself, during its own tests.
 - **Render uses the processor,** not the graphics card, and shows the ordinary view while you turn it.
 - **OpenSCAD:** hull, minkowski and a few others are listed as not known, never guessed.
 - **Bolts in the heat studies** carry no heat between two plates.
-- **The gloss on a finished form looks a little jagged** on the screen. The solid itself is smooth; only its drawing is coarse.
 - **One crash without a known cause.** On 23 December FreeCAD stopped once in a test that changes the parameters of a configured
   design, in a version of that afternoon. It did not come back in 48 more runs, nor under a program that watches every memory access.
 - **An Extrude turned to its other side** mirrors the sketches on its end. It says so.

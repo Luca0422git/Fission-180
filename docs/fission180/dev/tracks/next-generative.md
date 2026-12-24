@@ -14,31 +14,40 @@ you choose becomes a body.
 ## Real runs
 
 The same part each time: two small aluminium bosses 60 mm apart with a tool's room between them, 3,500 cubes, a safety factor of 2 asked.
-"Found" is the Static Stress study's answer, never the search's own guess.
+"Found" is the Static Stress study's answer, never the search's own guess. Round four, 24 December (the whole record:
+[bench/generative-4.md](../bench/generative-4.md)):
 
-**These are trials (third round, 24 December): the smooth body and the check itself are still being changed, so everything runs once more.**
+| Way | Found | Weight | Weights tried | Time | As a form | Result |
+|---|---|---|---|---|---|---|
+| Cutting | 2.35 | 45.3 g | 6 | 15 min | 2.37, 45.2 g | proven: the stress stays the same on four finer and finer meshes |
+| Milling from above and below, 6 mm cutter | 2.28 | 52.4 g | 3 | 24 min | 2.31, 52.4 g | holds, subject to the look on four meshes |
+| 3D print, upwards | 2.04 | 44.2 g | 4 | 26 min | 1.94, 44.2 g: **too weak** | the solid holds, barely: 2.27, 2.05 and 2.04 on three finer and finer meshes |
+| Any shape | 2.28 | 54.6 g | 3 | 25 min | 2.30, 54.4 g | holds, but it is a fifth heavier than the printed one: it stopped too early. It runs again, and so does milling |
+| Own weight, two in one go | | | | | | running |
+| The jet engine bracket (GE, 2013) | | | | | | after those: in the first run it was held at the wrong faces, which says nothing |
 
-| Way | Found | Weight | Weights tried | Time | Result |
-|---|---|---|---|---|---|
-| Any shape, lightest | 2.07 | 50.5 g | 3 | 332 s | holds |
-| 3D print, upwards | 2.67 | 45.7 g | 5 | 637 s | holds |
-| Milling from above and below, 6 mm cutter | 2.13 | 48.9 g | 3 | 300 s | holds; the cutter misses 0.009 % of the surface |
-| Cutting | 1.97 | 54.3 g | 4 | 247 s | **too weak** by a little, and says so |
-| Stiffest, any shape and printed, in one go | 2.06 and 2.72 | 43.0 g and 48.3 g | 1 each | 335 s | both hold |
-| With its own weight a hundred times over | 2.07 | 43.0 g | 1 | 228 s | holds |
-| The jet engine bracket (GE, 2013) | | | | | the first run held it at the wrong faces (the outside of the bolts' rings) and says nothing; it is made again |
-
-The safety factors of most of these are read at the rim of a hole that is held Fixed. Such a rim is a sharp edge held perfectly stiff, and
-the stress there grows with every finer mesh (129 MPa as checked, 282 MPa with elements a sixteenth as long). The shared check is being
-changed for that, so the weights above will change too.
+The stress right at the rim of a hole that is held Fixed grows with every finer mesh (such a rim is a sharp edge, held perfectly stiff).
+The check leaves those rims out and says so; the numbers above are from everywhere else.
 
 The weight of one search is a matter of luck to about a quarter. "The lightest" means the lightest of the ones tried that holds, and the
 part says how many that were.
 
+## Tests
+
+- `test_generative_core`, `_form`, `_mill`: the rules, without FreeCAD.
+- `test_generative_freecad`, `test_generative_limits_freecad`: everything round the solver in real FreeCAD, with quick stand-ins.
+- `test_generative_real_freecad`: the real search, mesher and check. Only a small part of one given weight always runs. The other eight take 3 to 25
+  minutes each and run with `FISSION180_LONG=1`; a skipped one says so.
+
 ## What I decided
 
 - **A narrow pass is not a pass yet.** Under 1.25 times the safety factor asked, the part is checked again on a finer mesh and the lower
-  number counts (the rule of Shape Optimization). So the parts aim at 1.3 times what was asked and are a little heavier for it.
+  number counts (the rule of Shape Optimization); when the two differ by much, a third mesh decides, and a stress that keeps growing is no
+  pass. The search begins at 1.3 times what was asked; once a part holds, the next ones aim at
+  1.1 times. A lightest part that ends above 1.15 times says why it got no lighter, one that ends too weak why it got no stronger.
+- **Weight goes down as long as there is weight to win.** The line through the two lightest parts that hold says how light the next may be;
+  5 % or more, and it is made and checked. (It stopped before where the number was "near enough", though the strength hardly fell.)
+  When a part of any shape still comes out heavier than a printed or milled one, Explore says so.
 - When the check says too weak, the ribs get evenly thicker, or another shape is searched, six bodies at most. A body that does not come out
   sound, or that no study can be made of, counts as one of the six; the search goes on with another weight, and the part says how many
   were left out. It also says how much weight thicker ribs added; it can never get heavier than 98 % of the solid space.
@@ -46,14 +55,30 @@ part says how many that were.
   counted apart. Inside corners round an avoided body get the cutter's radius.
 - A part whose check gives no answer is "Not checked", never green.
 - A part whose search could not keep everything that was asked (too thin, not makeable that way) says so and is never recommended.
+- **What is held or pushed has to stay bare.** A constraint or load on a face that new material could cover by more than a quarter is
+  refused before Generate, with the face and the cure (the first jet engine bracket was held at the outside of its bolts' rings, and
+  its numbers meant nothing). A finished part that lost more than a quarter of such a face gets no safety factor.
+- Before Generate the window says how long it may take: from the last run on that computer, else from a measured small part.
 - Cut parts come from one sheet, as thick as what the kept bodies share along the cut. The part says how thick that is.
 - Headset and phone leave this workspace out, like Simulation: the solver and SciPy are not there. A design with such parts opens
   there and keeps them.
 
+- **Today's limits judge every part** (an independent review found old ones still recommended). Raise the safety factor and the parts made
+  before say "Below the limits" at once. Where another part would come out (space, loads, material, print angle, cutter), they are out of
+  date. The new body gets the material the part was checked with, and its name says when something is wrong with it.
+- No known strength, no pass. A kept body that stands out of the sheet, and a clearance that is not kept on the finished part: no pass.
+- Outcomes of a study that was undone stay as long as Redo may bring it back; they are taken out when the design is next opened
+
+- **The form follows the solid's rule**: finer meshes near the limit, today's limits, its own numbers in the answers. (The first printed
+  part held with 2.04; its form had 1.94, was checked on one mesh, and only a sentence said so.)
+
 ## Missing
 
-- **The editable form** works and is still grey. An outcome becomes a form you push and pull; a second step keeps the avoided bodies free
-  and the kept ones exact, and the form gets a Static Stress check of its own. On real bodies 2 of 3 became one so far. The button
-  opens when the rate on all the parts above is known.
+- **An editable form of every part.** An outcome becomes a form you push and pull; a second step keeps the avoided bodies free
+  and the kept ones exact, and the form gets a Static Stress check of its own. In round four 4 of 4 became one so far, and
+  3 of the 4 keep the limits. Of 39
+  harder bodies kept for judging, 20 gave a right form, 19 were refused with the reason (13 thin or crowded places, 5 no strength check
+  could be run, 1 lost a rib or an opening), and none came out wrong. The solid is always there, and the button, the help page and the
+  AI tool say so.
 - Each part takes 3 to 4 MB in the design file.
 - Costs, casting, slanted tool or print directions, vibration limits.

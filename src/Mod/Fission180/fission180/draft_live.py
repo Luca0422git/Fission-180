@@ -124,7 +124,7 @@ class Picture:
             key = None
         cache = self.__dict__.setdefault("_flat", {})
         if key is not None and key in cache:
-            return cache[key]
+            return cache[key][1]
         normal = None
         if face.Surface.__class__.__name__ == "Plane":
             try:
@@ -133,7 +133,7 @@ class Picture:
             except Exception:
                 normal = None
         if key is not None:
-            cache[key] = normal
+            cache[key] = (face, normal)  # (the face kept: its number stays its own)
         return normal
 
     def _is_drafted(self, face):

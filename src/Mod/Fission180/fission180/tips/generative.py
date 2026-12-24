@@ -146,7 +146,7 @@ TIPS = {
             "3D view, up to four side by side."
         ),
         "steps": ["Click an outcome, or Ctrl+click up to four.", "Read how heavy, how strong and how it is made.", "Click Make a Body of It."],
-        "tips": ["The new body takes holes and fillets like any other.", "An outcome that failed its check is never recommended."],
+        "tips": ["The new body takes holes and fillets like any other.", "Not every part can be an editable form: about half did so far. The solid is always there.", "An outcome that failed its check is never recommended."],
         "picture": OUTCOMES,
     },
 }

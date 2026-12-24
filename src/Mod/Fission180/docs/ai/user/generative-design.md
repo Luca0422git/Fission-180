@@ -41,9 +41,9 @@ Open the workspace menu (DESIGN, top left) > **Generative Design**.
 | Way | What it means for the shape |
 |---|---|
 | **Unrestricted** | Any shape. Often the lightest, and the hardest to make. |
-| **3D print** | No overhang flatter than the angle you type (45° suits most printers), so it needs no supports inside. Tick several build directions to compare them. |
+| **3D print** | No overhang flatter than the angle you type (45° suits most printers), so what grows needs no supports. 20° to 70°. A body you keep may still need some; the part says so. Tick several build directions to compare them. |
 | **Milling** | The tool reaches every place from the sides you tick, and nothing is narrower than the tool. Inside corners are as round as the tool. |
-| **Cutting** | The same outline all the way through, for a laser or a waterjet: walls of straight and round pieces that run into one another. The sheet is as thick as what the kept bodies share along the cut, level with their faces. |
+| **Cutting** | The same outline all the way through, for a laser or a waterjet: walls of straight and round pieces that run into one another. The sheet is as thick as what the kept bodies share along the cut, level with their faces. A kept body that stands out of the sheet cannot be cut in one go: Pre-check names it, and the part is not recommended. |
 
 ## Generate
 
@@ -53,7 +53,8 @@ The cross beside a part cancels that one only.
 
 At the end every part is checked with an **ordinary Static Stress study** of the finished body. The safety factor you read in
 Explore is that study's answer, not the search's own guess. When the study says too weak, the ribs get thicker, or another shape
-is searched. When the part holds, lighter ones are tried. Six weights are checked at most, and the lightest that holds stays.
+is searched. When the part holds, lighter ones are tried, as long as the numbers so far promise at least 5 % less weight. Six weights are
+checked at most, and the lightest that holds stays.
 
 - The part says how many weights were tried. It is the lightest **of those**: a finer Detail may find a lighter one. When it is still
   much stronger than you asked, it says why it got no lighter.
@@ -68,7 +69,9 @@ is searched. When the part holds, lighter ones are tried. Six weights are checke
 
 **EXPLORE > Explore** opens under the 3D view: pictures, a table, and a chart of weight against strength.
 
-- The line at the top recommends one and says why.
+- The line at the top recommends one and says why. An unrestricted part has no printer or cutter to suit. When it still
+  comes out heavier than a printed or milled one, the line says so: the search had less luck there, and the lighter part is the better one.
+- **Only what meets the limits** hides the others. When none is left, the line says how many are hidden.
 - Click a part to see it in the 3D view. Ctrl+click up to four to see them side by side.
 - A part that did not reach what you asked stays in the list and says so. It is never recommended.
 - "Strong enough, but cannot be milled like this" (or cut, or printed): it carries the load, but the way you ticked cannot make it.
@@ -76,16 +79,30 @@ is searched. When the part holds, lighter ones are tried. Six weights are checke
 - **Makeable** is measured on the finished part. A milled part whose surface the cutter does not reach everywhere (more than
   1 %) says how much is left, and is not recommended. What only the bodies you keep are to blame for is named apart. Round holes in
   them are taken as drilled.
-- "Out of date" means that you changed the study or a body since. Generate again.
+- **Every part is judged by today's limits.** Raise the safety factor from 2 to 4, and the parts made for 2 say "Below the limits" at
+  once, without a new run; put it back, and they hold again. A part that comes close to a limit it was not made for says "Not checked"
+  until you generate again, because it was not checked finely enough for that limit.
+- "Out of date" means that another part would come out today, so generate again. That is after a change of the space, the loads, the
+  kept or avoided bodies or their material, and after a change of how it is made: print angle, build direction, cutter, sheet. It is
+  never recommended. A part that is too weak as well says both. So is a part made for a target mass once you take the target away.
+- A material without a known strength (concrete, or your own without a yield strength) gives no safety factor. Such a part is never
+  recommended; Pre-check says it before. A material without a known stiffness, Poisson's ratio or density cannot be used at all, and
+  Pre-check says that too.
+- The **clearance** round an avoided body is exact for most bodies. Round one whose shape cannot be widened exactly (some smooth blends)
+  the grid's cubes keep it, and it is measured on the finished part, and on its editable form: one that comes nearer says so and is not recommended.
 
 ## Into your design
 
 - **Make a Body of It**: a solid. Its kept bodies are exactly the ones you drew, so your bolts fit. Add holes and fillets, make a
-  drawing, export it.
-- **Make an Editable Form of It** (grey for now: it is still being tried on real parts) puts a form into the design that you push and pull (Edit Form). A second step in the timeline, "Cut
-  to the Original", keeps the avoided bodies and the bolts' rooms free and the kept bodies exact, however you pull it. The form is a
+  drawing, export it. It is of the material the part was checked with. A body of a part that is too weak, out of date or not as you
+  asked says so in its name, such as "Design from Outcome 1 (below its limits)".
+- **Make an Editable Form of It** puts a form into the design that you push and pull (Edit Form). **Not every part can become one:** about
+  half of the parts tried so far did, and parts with thin or crowded ribs mostly do not. The solid is always there. A second step in
+  the timeline, "Cut to the Original", keeps the avoided bodies and the bolts' rooms free and the kept bodies exact, however you pull it. The form is a
   little off the body that was checked, so it gets a Static Stress study of its own; the outcome's text says what it found ("As an
-  editable form: safety factor ..."). After pulling it, run a study again. The button is grey, with the reason, where no form came out
+  editable form: safety factor ..."). A form near the limit is checked on finer meshes as well, and one that is too weak says so in
+  the outcome's text, in the message and in the body's name, even where the solid holds: take the solid then. After pulling it, run a
+  study again. The button is grey, with the reason, where no form came out
   (thin or crowded places) or where the part does not hold.
 
 Your own bodies are hidden, not changed. One Undo takes it all back.

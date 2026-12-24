@@ -92,17 +92,18 @@ class OutcomeProxy:
         OutcomeProxy.ensure(obj)
 
     @staticmethod
-    def ensure(obj):
+    def ensure(obj, opened=False):
         bodies.add_prop(obj, "App::PropertyString", OUT_PROP, "Fission180")
         bodies.add_prop(obj, "App::PropertyString", MESH_PROP, "Fission180")
         bodies.add_prop(obj, "Part::PropertyPartShape", SOLID_PROP, "Fission180")
         bodies.add_prop(obj, "App::PropertyString", CAGE_PROP, "Fission180")
         bodies.add_prop(obj, "Part::PropertyPartShape", SPACE_PROP, "Fission180")
         bodies.add_prop(obj, "Part::PropertyPartShape", KEPT_PROP, "Fission180")
-        bodies.add_prop(obj, "App::PropertyLinkHidden", STUDY_LINK, "Fission180")
+        if not opened:  # (one that came without it, from another version, would look like one whose study is gone, and be taken out)
+            bodies.add_prop(obj, "App::PropertyLinkHidden", STUDY_LINK, "Fission180")
 
     def onDocumentRestored(self, obj):
-        OutcomeProxy.ensure(obj)
+        OutcomeProxy.ensure(obj, opened=True)
 
     def execute(self, obj):
         pass
@@ -290,8 +291,16 @@ def materials(study):
     for body in kept(study):
         name, props = sim.model_material(body)
         label = sim.material_label(name)
-        found.setdefault(label, dict(_plain_props(props), key="own:" + name, name=label))
+        found.setdefault(label, dict(_plain_props(props), key="own:" + name, name=label, library=_library_key(body)))
     return list(found.values())
+
+
+def _library_key(body):
+    """The key in the material list of what this body is made of (one that was given none counts as the default); "" for a material that
+    only this design has."""
+    from . import material
+
+    return material.key_of(body) or (material.default_key() if (bodies.material_name(body) or "Default") == "Default" else "")
 
 
 # -- the space -------------------------------------------------------------------------------------
@@ -523,17 +532,21 @@ def coverable(study, space):
     the search had made 1.1, 2026-12-24)."""
     from . import shape_study_check
 
-    out, done, index = [], {}, _sim()._model_index(space.shape)
+    out, done, index, room = [], {}, _sim()._model_index(space.shape), None
     for item in _sim().items(study):
         if item.Suppressed:
             continue
         for body, sub in _on(item):
-            if not sub.startswith("Face"):
+            if not sub.startswith(("Face", "Edge")):
                 continue
             if (body.Name, sub) not in done:
                 face = bodies.global_shape(body, copy=False).getElement(sub)
-                bare = sum(space.shape.getElement(n).Area for n in shape_study_check.on_shape(space.shape, face, index))
-                done[body.Name, sub] = (_face_words(face), body.Label, 1.0 - bare / max(face.Area, 1e-12))
+                if sub.startswith("Edge"):  # (it is gone where anything touches it: a wall that goes on in the same plane has no edge)
+                    room = room or space.shape.cut(space.keep)
+                    done[body.Name, sub] = ("an edge", body.Label, sum(e.Length for e in face.common(room).Edges) / max(face.Length, 1e-12))
+                else:
+                    bare = sum(space.shape.getElement(n).Area for n in shape_study_check.on_shape(space.shape, face, index))
+                    done[body.Name, sub] = (_face_words(face), body.Label, 1.0 - bare / max(face.Area, 1e-12))
             if done[body.Name, sub][2] > 0.01:
                 out.append((item.Label,) + done[body.Name, sub])
     return list(dict.fromkeys(out))
@@ -556,7 +569,7 @@ def _face_words(face):
 
 
 def lost_faces(shape, setup):
-    """[(item's label, share)] of the setup's faces of which less than LEFT is still there in the finished body `shape`: there the study
+    """[(item's label, share, "face" or "edge")] of the setup's faces and edges of which less than LEFT is still there in the finished body `shape`: there the study
     does not press on what was asked, so its answer is no verdict."""
     from . import shape_study_check
 
@@ -565,12 +578,12 @@ def lost_faces(shape, setup):
         if item["category"] not in ("constraint", "load"):
             continue
         for element in item["elements"]:
-            if element.ShapeType != "Face":
+            if element.ShapeType == "Vertex":
                 continue
-            index = index or _sim()._model_index(shape)
-            left = sum(shape.getElement(n).Area for n in shape_study_check.on_shape(shape, element, index)) / max(element.Area, 1e-12)
+            index, size = index or _sim()._model_index(shape), "Area" if element.ShapeType == "Face" else "Length"
+            left = sum(getattr(shape.getElement(n), size) for n in shape_study_check.on_shape(shape, element, index)) / max(getattr(element, size), 1e-12)
             if left < LEFT:
-                out.append((item["label"], left))
+                out.append((item["label"], left, "face" if size == "Area" else "edge"))
     return list(dict.fromkeys(out))
 
 
@@ -610,6 +623,55 @@ def _without(space, taken):
             raise GenerativeError("The space could not be made: an avoided body, or what stays free in front of a face, cannot be cut out of it. Change the margin a little.")
         space, full = cut, left
     return space
+
+
+NO_OFFSET = "The clearance round %s (%s mm) is kept by the grid's cubes, because its shape has no exact offset; it is measured on the finished part."
+
+
+def _grown(solid, clear):
+    """All places nearer to `solid` than `clear`, or None where OpenCASCADE has no such body. It gives none where a hole closes: the hole
+    is filled first (all of it is that near). And it may give a wrong one that calls itself valid, so the distance is measured."""
+    import Part
+
+    def tried(shape, join):
+        try:
+            grown = shape.makeOffsetShape(clear, 1e-4, join=join)
+            if grown.isNull() or not grown.Shells:
+                return None
+            grown = grown if grown.Solids else Part.Solid(grown.Shells[0])
+            if not grown.isValid() or grown.Volume <= shape.Volume or len(grown.Shells) != len(shape.Shells):
+                return None
+            return grown if min(shell.distToShape(shape)[0] for shell in grown.Shells) > 0.999 * clear else None
+        except Exception:
+            return None
+
+    def filled():
+        plugs = []
+        for face in solid.Faces:
+            surface = face.Surface
+            if isinstance(surface, Part.Cylinder) and surface.Radius <= clear * (1 + 1e-9):
+                u0, u1, v0, v1 = face.ParameterRange
+                middle = face.valueAt(0.5 * (u0 + u1), 0.5 * (v0 + v1))
+                axis = App.Vector(surface.Axis).normalize()
+                foot = surface.Center + axis * (middle - surface.Center).dot(axis)
+                if face.normalAt(0.5 * (u0 + u1), 0.5 * (v0 + v1)).dot(middle - foot) < 0:
+                    ends = [(v.Point - surface.Center).dot(axis) for v in face.Vertexes]
+                    plugs.append(Part.makeCylinder(surface.Radius, max(ends) - min(ends), surface.Center + axis * min(ends), axis))
+        if not plugs:
+            return None
+        whole = solid.fuse(plugs).removeSplitter()
+        return whole.Solids[0] if whole.isValid() and len(whole.Solids) == 1 else None
+
+    for make in (lambda: solid, filled):
+        try:
+            shape = make()
+        except Exception:
+            shape = None
+        for join in (0, 2) if shape is not None else ():
+            grown = tried(shape, join)
+            if grown is not None:
+                return grown
+    return None
 
 
 WIDER = (0.0, 0.2, 0.45, 0.8)  # cubes
@@ -670,7 +732,7 @@ class Space:
         if how.opens != STRAIGHT:
             how.foot = max(how.foot, core.step_for(self.box, chosen)) + more * core.step_for(self.box, chosen)
         how.sides = (self.box, core.step_for(self.box, chosen))
-        self.sheet = ""
+        self.sheet, self.layer = "", None  # (axis, low, high) of the sheet a cut part comes from
         slab = self._one_sheet(how.along, middle) if how.along is not None else []
         self.outs = []  # which way each room in front of a face opens
         self.holes, heads = _holes(self.keep, self.box, how, self.outs) if chosen["holes"] else ([], [])
@@ -679,18 +741,14 @@ class Space:
             low = App.Vector(*self.box[:3])
             space = Part.makeBox(*[self.box[i + 3] - self.box[i] for i in range(3)], low)
         taken, own = list(self.holes) + heads + _in_front(study, self.keep, how, self.outs) + slab + self.avoid, [b.Label for b in avoided(study)]
-        clear = chosen["clearance"]
+        clear, self.wide = chosen["clearance"], []  # (number, label, shape) of the avoided bodies round which only the cubes keep the clearance
         if clear > 0:
-            for shape in self.avoid:
-                try:
-                    grown = shape.makeOffsetShape(clear, 1e-4, join=0)
-                    if grown.isNull() or not grown.isValid() or grown.Volume <= shape.Volume:
-                        raise ValueError("no offset")
-                    taken.append(grown if grown.Solids else Part.Solid(grown.Shells[0]))
-                except Exception:
-                    self.notes.append(
-                        "The clearance round one avoided body is kept to about a cube's width only: its shape has no exact offset."
-                    )
+            for shape, label in zip(self.avoid, own):
+                grown = [_grown(s, clear) for s in shape.Solids]
+                taken += [g for g in grown if g is not None]
+                if None in grown:
+                    self.wide.append((len(self.wide), label, Part.Compound([s for s, g in zip(shape.Solids, grown) if g is None])))
+                    self.notes.append(NO_OFFSET % (label, core.fmt(clear, 4)))
         self.taken = taken
         first = len(self.holes) + len(self.outs)
         self.beside = range(first, first + len(slab))  # (of .taken: what is above and under the sheet a cut part comes from)
@@ -716,6 +774,12 @@ class Space:
             raise GenerativeError(
                 "The kept bodies share no thickness along %s, so no one sheet can be cut to join them. Choose another cutting direction." % core.AXES[axis].upper())
         self.sheet = "It is cut from one sheet %s mm thick: as thick as what the kept bodies share along %s." % (core.fmt(high - low, 4), core.AXES[axis].upper())
+        out = [label for label, box in zip(self.kept_names, boxes) if max(low - box[axis], box[axis + 3] - high) > core.LEVEL * (middle[axis + 3] - middle[axis])]
+        if out:
+            self.sheet = ""
+            self.notes.append("%s %s out of the sheet that the kept bodies share along %s, %s mm thick: no one cut makes such a part, so what is cut along %s will not be recommended. Make them equally high, or choose another way of making." % (
+                _listed(out), "stands" if len(out) == 1 else "stand", core.AXES[axis].upper(), core.fmt(high - low, 4), core.AXES[axis].upper()))
+        self.layer = (axis, low, high)
         a, b = middle[axis], middle[axis + 3]
         if self.planes[axis] is not None:  # (the box stays the same on both sides of a symmetry plane)
             half = max(self.planes[axis] - a, b - self.planes[axis])
@@ -777,10 +841,18 @@ def precheck(study):
             else:
                 out.append(("error", "%sNothing loads the part: add a load to a face of a kept body." % where))
     rows = materials(study) if keep else []
+    for m in rows:  # (without them neither the search nor the Static Stress check can be done, or the weight means nothing)
+        out += [("error", text) for text in simulation_core.material_problems(m["name"], m)]
+        if not (m["density"] or 0.0) > 0:
+            out.append(("error", "%s has no density, so no weight is known: choose another study material." % m["name"]))
     if chosen["light"]["on"]:
         weak = [m["name"] for m in rows if not _strength(study, m)]
         if weak:
             out.append(("error", "%s: no strength is known, so a safety factor means nothing. Choose another material, or the stiffest part alone." % ", ".join(weak)))
+    elif chosen["stiff"]["on"]:
+        weak = [m["name"] for m in rows if not _strength(study, m)]
+        if weak:
+            out.append(("warning", "%s: no strength is known, so no safety factor can be found. A part of it is never called strong enough, nor recommended." % ", ".join(weak)))
     out += [("warning", simulation_core.BREAKS_FIRST % (m["name"], "The safety factor")) for m in rows if simulation_core.breaks_first(m)]
     if chosen["materials"] and len(rows) < len(chosen["materials"]):
         out.append(("warning", "A material this study uses is no longer in the list."))
@@ -903,6 +975,37 @@ def row_number(obj):
     return int(bodies.load_meta(obj, OUT_PROP).get("number", 0))
 
 
+_NEEDED = ("making", "goal", "material", "material_from", "material_key", "state", "mass", "make")
+
+
+def orphans(doc):
+    """The outcomes whose study is gone: Undo of New Study leaves them, so that Redo has them again. (One that does not say at all which
+    study it is of is none of them.)"""
+    return [o for o in doc.Objects if bodies.kind(o) == OUTCOME and STUDY_LINK in o.PropertiesList and getattr(o, STUDY_LINK) not in doc.Objects]
+
+
+def drop_orphans(doc):
+    """Once a design is opened (doc_opened): megabytes that nobody can see or delete do not stay in the file for good. Only where there
+    is nothing to undo or redo: a Redo that links to an object that is gone ended FreeCAD, and Undo of a deleted study did not bring it
+    back (2026-12-24)."""
+    try:
+        gone = [] if doc.UndoCount or doc.RedoCount else [o for o in orphans(doc) if getattr(o, STUDY_LINK) is None]
+        window = None
+        if gone and App.GuiUp:
+            import FreeCADGui as Gui
+
+            window = Gui.getDocument(doc.Name)
+        clean = window is not None and not window.Modified
+        for obj in gone:
+            doc.removeObject(obj.Name)
+        if clean:  # (nobody is asked to save what they did not change)
+            window.Modified = False
+        if gone:
+            log("%d outcomes of a study that is gone were taken out of the design" % len(gone))
+    except Exception as exc:
+        warn("outcomes without a study: %s" % exc)
+
+
 def rows(study, now=None):
     """The outcomes as plain rows for the lists: generative_core's words ("state", "mass" kg, "safety", "movement" mm, "stress" MPa,
     "make", "goal", "making", "material", "title", "number", "stale", "cases", "notes", "why") and "name", the object's."""
@@ -910,19 +1013,30 @@ def rows(study, now=None):
     if not found:
         return []
     now = now or fingerprint(study)
-    here = {m["name"]: _material_key(m) for m in materials(study)}
+    here, chosen = {m["key"]: _material_key(m) for m in materials(study)}, settings(study)
     out = []
     for obj in found:
         row = bodies.load_meta(obj, OUT_PROP)
+        if any(row.get(k) is None for k in _NEEDED) or not isinstance(row["make"], dict) or "level" not in row["make"] or "words" not in row["make"]:
+            warn("%s cannot be read from the file: Generate again, or delete it" % obj.Label)
+            continue
         row["name"] = obj.Name
         row["title"] = obj.Label
-        row["stale"] = row.get("signature") != now or here.get(row["material"], row.get("material_key")) != row.get("material_key")
+        row["stale"], row["stale_why"] = row.get("signature") != now, core.CHANGED
+        if not row["stale"] and here.get(row["material_from"]) != row["material_key"]:
+            row.update(stale=True, stale_why="%s is not a material of this study any more, or its values were changed. Generate again." % row["material"])
+        try:
+            row = core.judged(row, chosen)
+        except Exception as exc:  # (damaged numbers: it stays in the list, and nothing is claimed for it)
+            warn("%s: %s: %s" % (row["title"], type(exc).__name__, exc))
+            row.update(stale=True, stale_why="It cannot be read well from the file. Generate again.")
         out.append(row)
     return out
 
 
 def row_of(obj):
-    return next((r for r in rows(getattr(obj, STUDY_LINK)) if r["name"] == obj.Name), None)
+    study = getattr(obj, STUDY_LINK, None)
+    return next((r for r in rows(study) if r["name"] == obj.Name), None) if study is not None else None
 
 
 def mesh_of(obj):
@@ -951,36 +1065,48 @@ def _optimize(problem_, options, progress):
 class _Made:
     """The body of a try: .points, .triangles, .facts; `read()` on the caller's thread gives .shape."""
 
-    def __init__(self, folder, row):
-        self.folder, self.path = folder, row["solid"]
+    def __init__(self, row):
+        with open(row["solid"], encoding="utf-8") as handle:
+            self.text = handle.read()
         self.points, self.triangles, self.facts, self.free = row["points"], row["triangles"], row["facts"], row["free"]
         self.shape = None
 
     def read(self):
-        from . import shape_study_make
-
-        try:
-            self.shape = shape_study_make.read_solid(self.path)
-        finally:
-            shutil.rmtree(self.folder, ignore_errors=True)
+        self.shape, self.text = _from_text(self.text), ""
 
 
 def _solid(grid, density, shape, keep, volume, known, progress, rule=None):
     """shape, keep: BREP texts. Runs in the run's thread; the cutting is done in a FreeCAD beside this one."""
-    from . import shape_study_make
+    from . import os_files, shape_study_make
 
-    folder = tempfile.mkdtemp(prefix="fission180_generative_")
+    folder = tempfile.mkdtemp(prefix="%s%d_" % (FOLDER, os.getpid()))
     try:
         row = shape_study_make.made(
             folder, grid, density, shape, keep, volume, known, tell=lambda share=None, words=None: progress(None, words), rule=rule
         )
-        return _Made(folder, row)
+        return _Made(row)
     except _sim().SimulationError as exc:  # (so the FreeCAD beside this one says that no sound solid came out)
-        shutil.rmtree(folder, ignore_errors=True)
         raise _voxel_error()(str(exc)) from exc
-    except BaseException:
-        shutil.rmtree(folder, ignore_errors=True)
-        raise
+    finally:
+        os_files.drop_folder(folder)
+
+
+FOLDER = "fission180_generative_"  # and the number of the program that made it
+
+
+def _sweep():
+    """The folders of a Fission 180 that was killed."""
+    from . import crashlog_core, os_files
+
+    try:
+        top = tempfile.gettempdir()
+        for name in os.listdir(top):
+            if name.startswith(FOLDER):
+                owner, path = name[len(FOLDER):].partition("_")[0], os.path.join(top, name)
+                if not crashlog_core.pid_alive(owner) if owner.isdigit() and "_" in name[len(FOLDER):] else time.time() - os.path.getmtime(path) > 86400:
+                    os_files.drop_folder(path)
+    except OSError as exc:
+        log("old folders of Generative Design could not be looked for: %s" % exc)
 
 
 def _setup(study, keep, material_row, step):
@@ -1075,6 +1201,7 @@ def generate(study, only=None):
     bad = [text for level, text in precheck(study) if level == "error"]
     if bad:
         raise GenerativeError(" ".join(bad))
+    _sweep()
     _sim().repair_picks(study)  # (as a simulation does before it solves)
     run = Run(study, only)
     RUNS[study.Document.Name] = run
@@ -1196,15 +1323,16 @@ class Run:
 
     def _lost(self, task, exc):
         """Something broke on the way: what was found before it is kept, else the outcome failed."""
-        first, check = self._box.get("first"), self._check
-        if (first is not None or task.tries) and not (task.settled or task.stopped):
+        answers, check = self._box.get("answers"), self._check
+        if (answers or task.tries) and not (task.settled or task.stopped):
             warn("generative design, outcome %d, a later try: %s: %s" % (task.number, type(exc).__name__, exc))
             try:
                 if check is not None:
                     self._check = None
                     check.cancel()
-                if first is not None:  # (the check with the finer mesh)
-                    self._judge(task, dict(first, once=str(exc) or type(exc).__name__), None)
+                if answers:  # (the check with a finer mesh)
+                    asked = core.asked_of(task.wish["goal"])
+                    self._judge(task, shape_study_core.together(answers, *asked, str(exc) or type(exc).__name__), None)
                 else:
                     task.notes.append("Another try broke off: %s" % (str(exc) or type(exc).__name__))
                     self._settle(task)
@@ -1229,6 +1357,10 @@ class Run:
 
     def _turn(self):
         if self._ready is not None:
+            if self._ready[0].stopped:  # (cancelled while it waited for the open command)
+                task, self._ready = self._ready[0], None
+                self._cancelled(task)
+                return
             self._write()
             return
         task = self.now
@@ -1308,30 +1440,44 @@ class Run:
                 return
             found = dict(getattr(check, "result", None) or {}) if state == "done" else {}
             if "part" in self._box:
-                self._box["form"]["found"] = found
+                form = self._box["form"]
+                again, found, form["broke"] = self._enough(task, self._box["part"], form.setdefault("answers", []), found, check, "the form")
+                if again:
+                    return
+                form["found"] = found
                 if lost_faces(self._box["part"], self.setups[task.wish["material"]["key"]]):
                     self._box["form"], self._box["no_form"] = None, "The form lost part of a face that is held or loaded. Make a solid body of it."
                 self._finish(task)
                 return
-            first = self._box.get("first")
-            gone = lost_faces(self._box["made"].shape, self.setups[task.wish["material"]["key"]]) if found and first is None else []
+            answers = self._box.setdefault("answers", [])
+            gone = lost_faces(self._box["made"].shape, self.setups[task.wish["material"]["key"]]) if found and not answers else []
             if gone:  # (no try that failed for its strength: no study of what was asked)
                 found, check = {}, None
-                self._judge(task, found, "Only %d %% of the face that %s is on is left in this part, so its strength is not known for what was asked." % (
-                    round(100 * gone[0][1]), gone[0][0]))
+                self._judge(task, found, "Only %d %% of the %s that %s is on is left in this part, so its strength is not known for what was asked." % (
+                    round(100 * gone[0][1]), gone[0][2], gone[0][0]))
                 return
-            if first is None and found and core.doubtful(task.wish["goal"], found):
-                self._box["first"] = found  # (a narrow pass is none until a finer mesh says so too)
-                task.words = "Close to the limit: checking it once more with a finer mesh"
+            again, found, _broke = self._enough(task, self._box["made"].shape, answers, found, check)
+            if not again:
+                self._judge(task, found, check)
+
+    def _enough(self, task, shape, answers, found, check, what="it"):
+        """After a check of `shape`: (True, None, "") when a finer one was begun, else (False, the answer of all of them, why the last one
+        gave none or ""). answers: the ones before; a narrow pass is none until finer meshes say so too."""
+        asked, failed = core.asked_of(task.wish["goal"]), None
+        if found and (not answers or found.get("safety") is not None):
+            answers.append(found)
+            if shape_study_core.once_more(answers, *asked):
+                task.words = "Close to the limit: checking %s %s with a finer mesh" % (what, "once more" if len(answers) == 1 else "a third time")
                 size = shape_study_core.FINER * (found.get("element") or found.get("usual") or self.step)
-                self._check = ENGINE["check"](self._box["made"].shape, self.setups[task.wish["material"]["key"]], size, like=found)
-                return
-            if first is not None:
-                sure = bool(found) and found.get("safety") is not None
-                log("%s: outcome %d, checked again with a finer mesh: safety factor %s, before %s" % (
-                    self.label, task.number, core.fmt(found.get("safety"), 3), core.fmt(first["safety"], 3)))
-                found = shape_study_core.lower_of(first, found) if sure else dict(first, once=getattr(check, "message", "") or "")
-            self._judge(task, found, check)
+                self._check = ENGINE["check"](shape, self.setups[task.wish["material"]["key"]], size, like=found)
+                return True, None, ""
+        else:
+            failed = getattr(check, "message", "") or ""
+        if len(answers) > 1 or answers and failed is not None:
+            log("%s: outcome %d, %s checked with finer meshes: safety factors %s%s" % (
+                self.label, task.number, what, ", ".join(core.fmt(a["safety"], 3) for a in answers), "" if failed is None else ", then no answer: %s" % failed))
+            found = shape_study_core.together(answers, *asked, failed)
+        return False, found, failed or ""
 
     def _start(self, task, new=None):
         """The long work of one try in a thread of its own. new: None = the first; else core.next_try's row."""
@@ -1478,6 +1624,17 @@ class Run:
             design &= ~cells
             if thin and i in self.space.avoided:
                 self.space.notes.append("%s is thinner than the grid's cubes (%s mm): a gap of a cube's width stays free there." % (self.space.avoided[i], core.fmt(h, 2)))
+        if self.space.layer is not None:  # (the grid's outermost cubes stand out of the space by up to a half: a layer of them lay on a tall kept body)
+            axis, low, high = self.space.layer
+            at = (grid.origin[axis] + h * (np.arange(grid.shape[axis]) + 0.5)).reshape([-1 if a == axis else 1 for a in range(3)])
+            design &= (at > low) & (at < high)
+        for _number, _label, shape in self.space.wide:
+            from scipy import ndimage
+
+            # (from a cube's middle to the body: its own half and that of the first cube the body touches come off, and it may get a little thicker)
+            touched = voxelize_core.fill(grid, *_tessellated(shape, h)) > 1e-6
+            if touched.any():
+                design &= h * ndimage.distance_transform_edt(~touched) > self.chosen["clearance"] + ROUGHLY * h
         keep = np.zeros(grid.shape, bool)
         for (points, triangles), label in zip(self.meshes["keep"], self.space.kept_names):
             cells, thin = _cells(voxelize_core.fill(grid, points, triangles))
@@ -1516,7 +1673,7 @@ class Run:
     def _next(self, task):
         """core.next_try's row for the tries so far, or None."""
         weight = (task.wish["material"]["density"] or 0.0) * 1e-9
-        again = core.next_try(task.wish["goal"], task.tries, self.kept_volume * weight, WHOLE * self.whole_volume * weight, task.refused)
+        again = core.next_try(task.wish["goal"], task.tries, self.kept_volume * weight, WHOLE * self.whole_volume * weight, task.refused, not self.chosen["thinnest"])
         if again is not None:
             log("%s: outcome %d, next: %s g, %s" % (
                 self.label, task.number, core.fmt(1e3 * again["mass"], 4), "the same shape" if again["shape"] else "another shape"))
@@ -1525,8 +1682,11 @@ class Run:
     def _no_lighter(self, task, best):
         """[] or [why the lightest part got no lighter]."""
         weight = (task.wish["material"]["density"] or 0.0) * 1e-9
-        words = core.no_lighter(task.wish["goal"], task.tries, best, task.refused, self.kept_volume * weight)
-        return [words] if words else []
+        words = core.no_lighter(task.wish["goal"], task.tries, best, task.refused, self.kept_volume * weight, None, not self.chosen["thinnest"])
+        body = core.decided(task.tries) if task.wish["goal"]["goal"] == core.LIGHT and best["good"] else ""
+        if body:
+            words += " Its strength hardly changes with its weight: %s, a body you keep, decides it. Thicker there helps." % body
+        return [words.strip()] if words else []
 
     def _no_stronger(self, task):
         weight = (task.wish["material"]["density"] or 0.0) * 1e-9
@@ -1538,8 +1698,10 @@ class Run:
         if found:
             row = {"shape": box["shape"], "wanted": box["wanted"], "found": found.get("safety"), "moved": found.get("movement"), "mass": found.get("mass")}
             row["good"] = core.good(goal, found)
+            row["unsure"] = found.get("once") is not None or bool(found.get("rising"))  # (no pass, though its number is above the limit)
             row["met"] = getattr(box["result"], "met", None) is not False  # (the way of making and the ribs' thickness, on its cubes)
             row.update(found=found.get("safety"), result=found, made=box["made"], density=box["result"], searched=box.get("searched"))
+            row["decides"] = self._decides(found)
             row["apart"] = _apart(found, box["result"])
             facts, missed = getattr(box["made"], "facts", None) or {}, _missed(box["made"])
             if missed and row["mass"]:
@@ -1560,8 +1722,9 @@ class Run:
             flaw = (getattr(box["made"], "facts", None) or {}).get("needles")
             if flaw:  # (the study may find more stress there than there is)
                 log("%s: outcome %d, the solid of this body has %s" % (self.label, task.number, flaw))
+            row["answers"] = [{"safety": a.get("safety"), "movement": a.get("movement")} for a in box.get("answers") or [found]]
             task.tries.append(row)
-            again = self._next(task)
+            again = self._next(task) if found.get("safety") is not None else None  # (no strength to compare with: no weight changes that)
             if again is not None:
                 task.words = ("It holds, trying a lighter one: a safety factor of %s was found" if row["good"] else "Trying again: the check found a safety factor of %s") % core.fmt(found.get("safety"), 3)
                 self._start(task, again)
@@ -1602,12 +1765,26 @@ class Run:
                 box["make"] = max(box["make"], solid, key=lambda m: m["share"])
             box["text"] = core.pack(made.points, made.triangles)
             box["volume"] = core.volume(made.points, made.triangles)
+            box["near"] = self._too_near(made.shape)
             box["form"], box["no_form"] = self._laid(task, best)
-            if box["form"] and making["way"] != core.FREE:
-                box["form"]["make"] = core.makeability(*_tessellated(_from_text(box["form"]["shape"]), self.step), making, given)
+            if box["form"]:
+                laid = _from_text(box["form"]["shape"])
+                box["form"]["near"] = self._too_near(laid)
+                if making["way"] != core.FREE:
+                    box["form"]["make"] = core.makeability(*_tessellated(laid, self.step), making, given)
         except BaseException as exc:
             box["error"] = exc
         box["measured"] = True
+
+    def _too_near(self, shape):
+        """Where only the cubes kept the clearance: why the finished part is no pass, "" when it stays as far away as was asked."""
+        out, asked = [], self.chosen["clearance"]
+        for _number, label, body in self.space.wide:
+            own = min(k.distToShape(body)[0] for k in self.space.keep)  # (a kept body stands where it was drawn)
+            far = min([f.distToShape(body)[0] for f in shape.Faces], default=0.0)
+            if far < min(asked, own) - 0.01 * asked:
+                out.append("It comes within %s mm of %s, and %s mm were to stay free." % (core.fmt(far, 3), label, core.fmt(asked, 3)))
+        return " ".join(out)
 
     def _laid(self, task, best):
         """(the outcome as an editable form, generative_form.cage_of's row, or None; why there is none)."""
@@ -1625,25 +1802,36 @@ class Run:
     def _finish(self, task):
         best, box, wish = self._best, self._box, task.wish
         found, material = best["result"], wish["material"]
-        state = core.UNCHECKED if not found or found.get("once") is not None else core.MEETS if best["good"] else core.BELOW
-        if state == core.MEETS and (box["make"]["level"] == 2 or not best.get("met", True)):
+        state = core.UNCHECKED if not found or found.get("safety") is None or found.get("once") is not None or found.get("rising") else (
+            core.MEETS if best["good"] else core.BELOW)
+        unmade = ""  # why it is not to be recommended though it holds
+        if box["make"]["level"] == 2:
+            unmade = "%s: %s" % (core.state_text({"state": core.UNMADE, "make": box["make"], "making": wish["making"]}), box["make"]["words"])
+        elif box.get("near"):
+            unmade = box["near"]
+        elif not best.get("met", True):
+            missed = list(getattr(best["density"], "notes", None) or [])[:1]  # (what was missed comes first)
+            unmade = " ".join(["Strong enough, but the search could not keep everything that was asked, so it is not recommended."] + [str(n) for n in missed])
+        if state == core.MEETS and unmade:
             state = core.UNMADE
         notes = task.notes + ([best["apart"]] if best.get("apart") else []) + list(getattr(best["density"], "notes", None) or []) + list(found.get("notes") or []) + self.space.notes
         grown = [str(n) for n in (getattr(best["made"], "facts", None) or {}).get("notes") or []]  # (an opening that grew shut, ...)
+        weights = _weights(task, state, best)
+        grew = [] if weights and wish["goal"]["goal"] == core.STIFF else _thickened(best)
         hollow = shape_study_core.hollow(int((getattr(best["made"], "facts", None) or {}).get("hollows") or 0))
-        notes = ([self.space.sheet] if self.space.sheet else []) + _weights(task, state, best) + self._no_lighter(task, best) + _left_out(task) + _thickened(best) + ([hollow] if hollow else []) + grown + notes
+        notes = ([self.space.sheet] if self.space.sheet else []) + weights + self._no_lighter(task, best) + _left_out(task) + grew + ([hollow] if hollow else []) + grown + notes
         why = ""
         if state == core.UNCHECKED:
             why = shape_study_core.verdict(found, *core.asked_of(wish["goal"]))[1] if found else "The Static Stress check could not be done: %s" % best.get("why", "")
         elif state == core.BELOW:
-            why = " ".join(x for x in (_below(wish["goal"], found), self._no_stronger(task), self._heavier(task), self._weakest(found)) if x)
-        elif state == core.UNMADE and box["make"]["level"] == 2:
-            why = "%s: %s" % (core.state_text({"state": state, "make": box["make"], "making": wish["making"]}), box["make"]["words"])
+            why = " ".join(x for x in (core.below(wish["goal"], found), self._no_stronger(task), self._heavier(task), self._weakest(found)) if x)
         elif state == core.UNMADE:
-            missed = list(getattr(best["density"], "notes", None) or [])[:1]  # (what was missed comes first)
-            why = " ".join(["Strong enough, but the search could not keep everything that was asked, so it is not recommended."] + [str(n) for n in missed])
+            why = unmade
         row = {
-            "met": best.get("met", True),
+            "met": best.get("met", True) and not box.get("near"),
+            "unmade": unmade,
+            "answers": best.get("answers") or [],  # (of each mesh it was checked on: other limits judge it by them, core.judged)
+            "broke": found.get("once") or "",
             "key": wish["key"],
             "number": task.number,
             "making": wish["making"],
@@ -1651,6 +1839,7 @@ class Run:
             "material": material["name"],
             "material_from": material["key"],
             "material_key": _material_key(material),
+            "library": material.get("library") or "",
             "signature": self.signature,
             "state": state,
             "why": why,
@@ -1672,7 +1861,8 @@ class Run:
         row["no_form"] = box.get("no_form", "")
         if form:
             had = form.get("found") or {}
-            row["form"] = {"safety": had.get("safety"), "movement": had.get("movement"), "mass": had.get("mass"), "make": form.get("make")}
+            row["form"] = {"safety": had.get("safety"), "movement": had.get("movement"), "mass": had.get("mass"), "make": form.get("make"), "broke": form.get("broke", ""), "near": form.get("near") or "",
+                           "answers": [{"safety": a.get("safety"), "movement": a.get("movement")} for a in form.get("answers") or []]}
         self._ready = (task, row, box["text"], best["made"].shape, form["cage"] if form else "")
         self._write()
 
@@ -1696,6 +1886,11 @@ class Run:
 
     def _weakest(self, found):
         """Where the stress is highest, when that is at a body the search may not change."""
+        label = self._decides(found)
+        return "The highest stress is at %s, a body you keep: made thicker or bigger it carries more." % label if label else ""
+
+    def _decides(self, found):
+        """The kept body at which the stress is highest, "" when it is not at one."""
         import Part
 
         at = found.get("at")
@@ -1704,7 +1899,7 @@ class Run:
         place = Part.Vertex(App.Vector(*at))
         for label, shape in zip(self.space.kept_names, self.space.keep):
             if shape.isInside(place.Point, 1e-3, True) or shape.distToShape(place)[0] < 0.02 * self.step:
-                return "The highest stress is at %s, a body you keep: made thicker or bigger it carries more." % label
+                return label
         return ""
 
     def _write(self):
@@ -1759,6 +1954,9 @@ class Run:
         self._leave(task)
 
 
+ROUGHLY = 1.5  # cubes
+
+
 def _cells(share):
     """(cubes that count as this body, whether it is too thin for them). share: how full each cube is. A wall thinner than a cube
     fills none by half: then every cube it runs through counts, so that it is not there for nothing."""
@@ -1775,17 +1973,6 @@ def _label(doc, obj, text):
         n += 1
         out = "%s (%d)" % (text, n)
     return out
-
-
-def _below(goal, found):
-    out = []
-    if found.get("safety") is not None and found["safety"] < goal.get("safety", 1.0):
-        out.append("a safety factor of %s was found where %s was asked" % (core.fmt(found["safety"], 3), core.fmt(goal["safety"], 3)))
-        if found["safety"] < 1:
-            out[-1] += ", so it breaks or bends for good"
-    if goal.get("movement") and (found.get("movement") or 0) > goal["movement"]:
-        out.append("it moves %s mm where %s mm were allowed" % (core.fmt(found["movement"], 3), core.fmt(goal["movement"], 3)))
-    return "Checked with a Static Stress study: %s." % (", and ".join(out) or "the limits are not kept")
 
 
 def _apart(found, result):
@@ -1822,13 +2009,15 @@ def _weights(task, state, best):
     if task.wish["goal"]["goal"] == core.STIFF and not task.wish["goal"].get("mass"):
         first, now = task.start, best.get("mass")
         if first and now and now > 1.02 * first:
-            return ["No target mass was given: 30 %% of the space was too weak, so it was made %s %% heavier." % core.fmt(100 * (now / first - 1), 2)]
+            return ["No target mass was given. With 30 %% of the space, %s g, it was too weak, so it was made heavier%s: it has %s g." % (
+                core.fmt(1e3 * first, 3), " until it held" if best.get("good") else "", core.fmt(1e3 * now, 3))]
         return []
     if task.wish["goal"]["goal"] != core.LIGHT or state not in (core.MEETS, core.UNMADE):
         return []
     count = len(task.tries)
     return ["%s; a finer Detail may find a lighter one." % (
-        "Only this weight was tried" if count == 1 else "%d weights were tried and this is the lightest of them that holds" % count)]
+        "Only this weight was tried" if count == 1 else "%d weights were tried and this is the lightest of them that holds%s" % (
+            count, " and can be made as asked" if any(t["good"] and (t["mass"] or 0.0) < (best.get("mass") or 0.0) for t in task.tries) else ""))]
 
 
 def _left_out(task):
@@ -1841,15 +2030,16 @@ def _left_out(task):
 
 
 def _thickened(best):
-    """[] or a sentence: how much weight the ribs gained (lost) after the search."""
+    """[] or a sentence: how much weight the ribs gained (lost) after the search. (Not beside _weights' own two weights: the part named
+    two different gains in a row, 70 % and 15 %, 2026-12-24.)"""
     was, now = best.get("searched"), best.get("mass")
     if not was or not now or abs(now / was - 1.0) < 0.01:
         return []
     if not best.get("wanted"):  # (what the way of making and the rounds beside the kept bodies need)
         return []
     until = ", until the Static Stress study was content" if best.get("good") else ""
-    return ["Its ribs were made evenly %s after the search%s: %s %% %s weight in all." % (
-        ("thicker", until, core.fmt(100 * (now / was - 1.0), 2), "more") if now > was else ("thinner", until, core.fmt(100 * (1.0 - now / was), 2), "less"))]
+    return ["Its ribs were made evenly %s after the search%s: from %s g to %s g." % (
+        "thicker" if now > was else "thinner", until, core.fmt(1e3 * was, 3), core.fmt(1e3 * now, 3))]
 
 
 def _voxel_error():
@@ -1908,17 +2098,12 @@ def create_now(obj, kind="solid", hide_kept=True, check=False):
         raise GenerativeError("A body is one of solid, form.")
     if kind == "form" and no_form(obj):
         raise GenerativeError("%s: %s" % (obj.Label, no_form(obj)))
+    row = (row_of(obj) if study is not None else None) or bodies.load_meta(obj, OUT_PROP)
+    here = kept(study) if study is not None else []
+    give = _its_material(row, here)
     _studies_stay(doc)
     body = ENGINE_CREATE[kind](doc, shape, obj)
-    row = bodies.load_meta(obj, OUT_PROP)
-    here = kept(study) if study is not None else []
-    from . import material
-
-    key = row.get("material_from", "")
-    if key and not key.startswith("own:") and material.entry(key):
-        material.assign(body, key)
-    elif here:
-        material.assign(body, material.key_of(here[0]) or material.default_key())
+    give(body)
     if hide_kept:
         from . import body_visibility
 
@@ -1928,10 +2113,60 @@ def create_now(obj, kind="solid", hide_kept=True, check=False):
     if check and kind == "solid" and here:
         from . import shape_study_check
 
-        rows = [m for m in materials(study) if m["key"] == key] or materials(study)[:1]
+        rows = [m for m in materials(study) if m["key"] == row["material_from"] and _material_key(m) == row["material_key"]]
+        if not rows:
+            raise GenerativeError("%s was made of %s, which is not a material of the study any more: Generate again." % (obj.Label, row["material"]))
         setup = _setup(study, here, rows[0], core.step_for(Space(study).box, settings(study)))
         shape_study_check.make_study(doc, body, setup, "Check of %s" % body.Label)
     return body
+
+
+def _its_material(row, here):
+    """What gives a new body the material the outcome was checked with. (It was the first kept body's: steel's safety factor on a body of
+    ABS, 2026-12-24.)"""
+    from . import material
+
+    key = row.get("material_from", "")
+    key = row.get("library", "") if key.startswith("own:") else key
+    if key and material.entry(key):
+        return lambda body: material.assign(body, key)
+    for other in here:  # (a material that only this design has)
+        name, props = _sim().model_material(other)
+        if "own:" + name == row.get("material_from") and _material_key(_plain_props(props)) == row.get("material_key"):
+            def copy(body, mat=other.ShapeMaterial):
+                for one in [body] + list(body.Group):
+                    if "ShapeMaterial" in one.PropertiesList:
+                        one.ShapeMaterial = mat
+            return copy
+    raise GenerativeError("%s was made of %s, and that material is not there any more: Generate again." % (row.get("title", "This outcome"), row.get("material", "a material")))
+
+
+MARKS = {core.BELOW: "below its limits", core.UNMADE: "not as asked", core.UNCHECKED: "not checked"}
+
+
+def _misses(row, kind):
+    """[(what, state, why)] of what is made of an outcome and does not meet the limits: the form's own first, then the solid's, which the
+    form is laid on."""
+    found = [("The form", *core.form_state(row))] if kind == "form" and core.form_state(row) else []
+    found.append(("The solid it was laid on" if found else "It", row["state"], row.get("why") or ""))
+    return [f for f in found if f[1] != core.MEETS]
+
+
+def _body_name(obj, kind="solid"):
+    """The new body's name, with what is wrong with it: the body is still there when the outcome is long gone."""
+    row = row_of(obj) if getattr(obj, STUDY_LINK, None) is not None else None
+    wrong = list(dict.fromkeys(MARKS[state] for _what, state, _why in _misses(row, kind) if state in MARKS)) if row else []
+    if row and row["stale"]:
+        wrong.append("out of date")
+    return "Design from %s%s" % (obj.Label, " (%s)" % ", ".join(wrong) if wrong else "")
+
+
+def warning(row, spoken=lambda text: text, kind="solid"):
+    """What a person has to know who makes a body of this outcome, "" when nothing is wrong with it."""
+    out = ["%s does not meet what was asked: %s" % (what, spoken(why or core.state_text(dict(row, state=state)))) for what, state, why in _misses(row, kind)]
+    if row["stale"]:
+        out.append("It is out of date: %s" % spoken(row.get("stale_why") or core.CHANGED))
+    return " ".join(out)
 
 
 def _studies_stay(doc):
@@ -1962,7 +2197,7 @@ def _like(obj):
 def _as_solid(doc, shape, obj):
     from . import shape_study_body
 
-    return shape_study_body.body_from(doc, shape, "Design from %s" % obj.Label, _like(obj), "solid", step=STEP_TYPE)
+    return shape_study_body.body_from(doc, shape, _body_name(obj), _like(obj), "solid", step=STEP_TYPE)
 
 
 def _as_form(doc, shape, obj):
@@ -1974,14 +2209,8 @@ def _as_form(doc, shape, obj):
         raise GenerativeError("%s Make a solid body of it." % exc)
 
 
-# Why no editable form is offered at all, "" once enough real outcomes became one. (FISSION180_GENERATIVE=1 opens it for the tests.)
-FORM_NOT_YET = "Editable forms are still being tried on real parts: make a solid body of it."
-
-
 def no_form(obj):
     """Why no editable form can be made of this outcome, "" when one can."""
-    if FORM_NOT_YET and not os.environ.get("FISSION180_GENERATIVE"):
-        return FORM_NOT_YET
     if getattr(obj, CAGE_PROP, ""):
         return ""
     return bodies.load_meta(obj, OUT_PROP).get("no_form") or "It was worked out before forms could be made of it: Generate again."

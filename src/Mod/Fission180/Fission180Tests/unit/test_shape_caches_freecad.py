@@ -11,7 +11,7 @@ from Fission180Tests.unit.test_sim_studies_freecad import Runs, _command
 @unittest.skipUnless(_command(), "FreeCAD not given (FISSION180_FC_CMD)")
 class ShapeCaches(Runs, unittest.TestCase):
     def test_the_shape_is_kept_with_what_is_remembered_of_it(self):
-        self._check("shape_caches_check", "shape caches", 17)
+        self._check("shape_caches_check", "shape caches", 24)
 
 
 if __name__ == "__main__":

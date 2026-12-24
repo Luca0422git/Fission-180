@@ -153,8 +153,8 @@ _offer(
     "simulate",
     "GENERATIVE DESIGN > EXPLORE > Explore",
     "The outcomes of a generative study: mass, safety factor, largest movement and stress of its Static Stress check, how well "
-    "it can be made, whether it meets what was asked, and the recommended one with the reason. One that fails is listed but "
-    "never recommended; out_of_date: the study or a body was changed since. show: outcomes to show side by side in the 3D view.",
+    "it can be made, whether it meets today's limits, and the recommended one with the reason. One that fails is listed but "
+    "never recommended; out_of_date: why another part would come out now (generate again). show: outcomes to show side by side in the 3D view.",
     schema(
         {
             "study": _study(),
@@ -175,7 +175,8 @@ _offer(
     "simulate",
     "GENERATIVE DESIGN > EXPLORE > Make a Body of It",
     "Put an outcome into the design. as solid: a body with flat and round faces where the kept bodies are, to go on with (holes, "
-    "fillets, drawing, export). as form: one to push and pull (edit_form); it was checked by itself, and it is refused with the reason where none came out. "
+    "fillets, drawing, export). as form: one to push and pull (edit_form), checked by itself. Never promise a form: only about half of the parts tried so far "
+    "gave one, ones with thin or crowded ribs mostly do not, and it is refused with the reason then (list_outcomes says which have one). The solid is always there. "
     "The kept and avoided bodies stay as they are. One undo step.",
     schema(
         {

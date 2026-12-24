@@ -189,7 +189,8 @@ def step_workspace(by):
     if App.ActiveDocument is None or _home() is not None:
         commands.tell("Open a design first: a workspace shows a design.")
         return
-    names = [name for name, _label in ribbon_ui.WORKSPACES]
+    # (a greyed one is passed by, as its row in the menu cannot be clicked: Ctrl+] stayed in Design for good, 2026-12-24)
+    names = [name for name, _label in ribbon_ui.WORKSPACES if name == workspace_switch.current() or not ribbon_ui.refused(name)]
     at = names.index(workspace_switch.current()) + by
     if 0 <= at < len(names):
         ribbon_ui.switch_workspace(names[at])
