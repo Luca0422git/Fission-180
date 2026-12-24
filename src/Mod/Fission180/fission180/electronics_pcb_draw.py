@@ -14,7 +14,7 @@ import math
 
 from . import electronics_draw as draw
 from .compat import QtCore, QtGui
-from .ecad import board_ops, items, place
+from .ecad import board_ops, dimension, items, place
 
 MM = 1_000_000
 SHOWN = ("F.SilkS", "B.SilkS", "Edge.Cuts", "Dwgs.User", "Cmts.User", "Eco1.User", "Eco2.User", "Margin")
@@ -79,6 +79,28 @@ class Look:
         for name in ("fills", "airwires", "names"):
             setattr(self, name, bool(held.get(name, getattr(self, name))))
         self.colours = dict(held.get("colours", {}))
+
+
+def _padlock(zone):
+    """A small padlock in the middle of a locked part, no larger than the part."""
+    xs, ys = [p[0] for p in zone], [p[1] for p in zone]
+    x, y = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
+    k = min(1.5 * MM, 0.45 * min(max(xs) - min(xs), max(ys) - min(ys))) / 2
+    bow = [(x - 0.55 * k * math.cos(a * math.pi / 8), y - 0.25 * k - 0.6 * k * math.sin(a * math.pi / 8)) for a in range(9)]
+    body = [(x - 0.85 * k, y - 0.1 * k), (x + 0.85 * k, y - 0.1 * k), (x + 0.85 * k, y + k), (x - 0.85 * k, y + k)]
+    return [("line", [(bow[0][0], y)] + bow + [(bow[-1][0], y)], 0.45 * k, "hole"), ("line", [(bow[0][0], y)] + bow + [(bow[-1][0], y)], 0.25 * k, "probe"),
+            ("area", [[(px + (0.1 * k if px > x else -0.1 * k), py + (0.1 * k if py > y else -0.1 * k)) for px, py in body]], "hole"),
+            ("area", [body], "probe")]
+
+
+def dimension_prims(one):
+    """A dimension or an alignment mark as primitives, [] for what is not drawn (a table, a barcode)."""
+    drawn = dimension.prims(one)
+    if drawn is None:
+        return []
+    out = [("line", points, width, None) for width, points in drawn.lines]
+    out += [("ring", x, y, r, width, None) for width, x, y, r in drawn.circles]
+    return out + [draw.text_of(text, x, y, style, None, angle) for text, style, x, y, angle in drawn.texts]
 
 
 def _shape_prims(shape, colour=None):
@@ -192,7 +214,8 @@ class Picture:
         zone = self._body_of(one)
         out += [item(one.uid, layer, prims, 0) for layer, prims in lines.items()]
         if zone:
-            out.append(item(one.uid, "parts", [], 0, zone=zone, tip="%s  %s" % (one.reference, one.value)))
+            out.append(item(one.uid, "parts", _padlock(zone) if one.locked else [], 0, zone=zone,
+                            tip="%s  %s%s" % (one.reference, one.value, ", locked" if one.locked else "")))
         out += self._fields(one, matrix)
         return out
 
@@ -261,6 +284,9 @@ class Picture:
         item = draw.Item
         if one.hidden:
             return []
+        if one.kind == "other":
+            prims = dimension_prims(one)
+            return [item(one.uid, one.layer, prims, 1)] if prims else []
         if one.kind in ("text", "textbox") and one.points:
             text = items.shown_text(one.text, self.board)
             if one.kind == "text":

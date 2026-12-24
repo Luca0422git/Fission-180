@@ -134,7 +134,7 @@ def too_near(design, slack=1.0):
             for polygon in job.placed(zone, zone.filled.get(layer, [])):
                 area = geom.area(polygon)
                 for one in job.items.near(layer, area.bounds, job.reach):
-                    if one.kind != "zone" and (one.net != zone.net or not zone.net):
+                    if one.kind != "zone" and (one.net != zone.net or not zone.net) and not job.ties(one, zone.net):
                         want = job.clearance(zone, one, layer)
                         gap = geom.closer(area, one.shape, want - slack)
                         if gap is not None:

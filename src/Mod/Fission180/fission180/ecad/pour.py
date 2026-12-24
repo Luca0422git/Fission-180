@@ -29,6 +29,7 @@ from dataclasses import dataclass, field
 from . import geom, items, netrules, place, poly
 from .geom import Shape
 
+LAP = 2_000  # nm: so far two pours of one net lie over each other
 SAFE = 500  # nm: so much more than asked for is kept (KiCad's own fills do the same)
 OVER = 5_000  # nm: so far a spoke reaches into the copper, twice
 _MANY = poly._MANY
@@ -64,8 +65,8 @@ def rank(zone):
     return zone.priority, zone.uid
 
 
-def _corner(ring, kind, radius, error, sharp=None):
-    """The ring with its outer corners cut or rounded, but for those where `sharp(x, y)` is true."""
+def _corner(ring, kind, radius, error):
+    """The ring with its outer corners cut or rounded."""
     if poly.ring_area(ring) < 0:
         ring = ring[::-1]
     points = [tuple(p) for n, p in enumerate(ring) if tuple(p) != tuple(ring[n - 1])]
@@ -74,7 +75,7 @@ def _corner(ring, kind, radius, error, sharp=None):
         (ax, ay), (x, y), (bx, by) = points[n - 1], points[n], points[(n + 1) % count]
         ux, uy, vx, vy = ax - x, ay - y, bx - x, by - y
         long1, long2 = math.hypot(ux, uy), math.hypot(vx, vy)
-        if vx * uy - vy * ux <= 0 or (sharp is not None and sharp(x, y)):  # a hollow corner stays
+        if vx * uy - vy * ux <= 0:  # a hollow corner stays
             out.append((x, y))
             continue
         cosine = max(-1.0, min(1.0, (ux * vx + uy * vy) / long1 / long2))
@@ -104,18 +105,29 @@ def _corner(ring, kind, radius, error, sharp=None):
     return out
 
 
-def area_of(zone, error=5_000, sharp=None):
-    """The zone's outline as proper polygons, with its corners chamfered or rounded where it says so (`sharp`: see
-    _corner())."""
+def area_of(zone, error=5_000, beside=()):
+    """The zone's outline as proper polygons, with its corners chamfered or rounded where it says so. `beside`: the net's
+    zones that touch it: a corner that lies in one of them is no corner of the copper and stays."""
     found = []
     for rings in zone.outline:
         found += poly.clean([ring for ring in rings if len(ring) > 2], "odd")
     if len(found) > 1:
         found = poly.union(found)
     if zone.corners and zone.corner_radius > 0:
-        found = [[_corner(ring, zone.corners, zone.corner_radius, error, sharp) if not n else ring
-                  for n, ring in enumerate(polygon)] for polygon in found]
+        whole = poly.union(found, *[area_of(dataclasses.replace(one, corners="")) for one in beside]) if beside else found
+        whole = [[_corner(ring, zone.corners, zone.corner_radius, error) if not n else ring
+                  for n, ring in enumerate(polygon)] for polygon in whole]
+        found = poly.intersection(whole, found) if beside else whole
     return found
+
+
+def _safe(one):
+    """How much farther than asked for a pour keeps from an Item: what is round is drawn with straight pieces, which lie
+    up to ARC_ERROR inside the true line."""
+    thing = one.thing
+    if one.kind == "arc" or getattr(thing, "kind", "") in ("arc", "circle", "curve") or getattr(thing, "radius", 0):
+        return SAFE + geom.ARC_ERROR
+    return SAFE
 
 
 # ----------------------------------------------------------------------------------------- what is in the way
@@ -217,19 +229,15 @@ class _Job:
         if self.custom is not None:
             for kind in ("clearance", "hole_clearance", "edge_clearance", "thermal_relief_gap"):
                 found += [max(one.min or 0, one.opt or 0) for _rule, one in self.custom.custom.of(kind)]
-        return max(found) + SAFE
+        return max(found) + SAFE + geom.ARC_ERROR
 
     def outline(self, zone):
         if zone.uid not in self.areas:
-            sharp = None
+            beside = []
             if zone.corners and zone.corner_radius > 0 and zone.net and zone.uid not in self.part_of:
-                # a corner that lies in another pour of the net is no corner of the copper
-                beside = [geom.area(polygon) for one in self.zones
-                          if one is not zone and one.net == zone.net and set(one.layers) & set(zone.layers) and one.uid not in self.part_of
-                          for polygon in area_of(dataclasses.replace(one, corners=""))]
-                if beside:
-                    sharp = lambda x, y: any(one.contains(x, y) for one in beside)  # noqa: E731
-            self.areas[zone.uid] = self.placed(zone, area_of(zone, self.error, sharp))
+                beside = [one for one in self.zones if one is not zone and one.net == zone.net
+                          and set(one.layers) & set(zone.layers) and one.uid not in self.part_of]
+            self.areas[zone.uid] = self.placed(zone, area_of(zone, self.error, beside))
         return self.areas[zone.uid]
 
     def placed(self, zone, polygons, back=False):
@@ -277,9 +285,10 @@ class _Job:
             frame = [(min(x1, b[0]) - wide, min(y1, b[1]) - wide), (max(x2, b[2]) + wide, max(y2, b[3]) + wide)]
             (fx1, fy1), (fx2, fy2) = frame
             poly._add(edges, [(fx1, fy1), (fx2, fy1), (fx2, fy2), (fx1, fy2)], 1)
+            off = self.rules.edge_clearance + max(map(_safe, self.edge), default=SAFE)
             for polygon in self.inside:
                 for ring in polygon:
-                    made = poly._offset_ring(ring, -(self.rules.edge_clearance + SAFE + half), self.error, True, "round")
+                    made = poly._offset_ring(ring, -(off + half), self.error, True, "round")
                     if made:
                         poly._add(edges, made, -1)
         bounds, margin = (x1, y1, x2, y2), self.reach
@@ -287,15 +296,15 @@ class _Job:
             by = self.beside_edge(zone, one, layer)
             if self.inside and one.owner is None and by <= self.rules.edge_clearance:
                 continue  # (it is in the board's outline)
-            by += SAFE + half
+            by += _safe(one) + half
             if not geom._boxes_apart(one.shape.bounds, bounds, by):
                 cut(geom.polygon(one.shape.grown(by), self.error))
         # copper and holes
-        own_pads, texts = [], set()
+        own_pads, texts, discs = [], set(), {}
         shapes = [geom.area(polygon) for polygon in area]
         for one in self.items.near(layer, bounds, margin):
             same = one.net == zone.net and bool(zone.net)
-            if one.kind == "zone" or (same and one.kind != "pad"):
+            if one.kind == "zone" or (same and one.kind != "pad") or self.ties(one, zone.net):
                 continue
             if same:
                 how = self.connection(zone, one, layer)
@@ -304,17 +313,22 @@ class _Job:
                 if how == "thermal":
                     own_pads.append(one)
                     continue
-            by = self.clearance(zone, one, layer) + SAFE + half
+            by = self.clearance(zone, one, layer) + _safe(one) + half
             if one.kind == "text":
                 if id(one.thing) not in texts:
                     texts.add(id(one.thing))
                     cut([self.text_box(one, by, half)])
                 continue
-            cut(geom.polygon(self.around(one).grown(by), self.error))
+            around = self.around(one)
+            if len(around.points) == 1:
+                discs[around.points[0]] = max(discs.get(around.points[0], 0), around.radius + by)
+            cut(geom.polygon(around.grown(by), self.error))
         for one in self.items.near("holes", bounds, margin):
             if one.net == zone.net and zone.net and one.kind != "npth" or not self.reaches(one, layer):
                 continue
             by = self.beside_hole(zone, one, layer) + SAFE + half
+            if len(one.shape.points) == 1 and one.shape.radius + by <= discs.get(one.shape.points[0], 0):
+                continue  # (its ring needs more)
             cut(geom.polygon(one.shape.grown(by), self.error))
         for layers, polygons in self.keepouts:
             if layer in layers:
@@ -354,7 +368,8 @@ class _Job:
         edges = {}
         for polygon in thin:
             for ring in polygon:
-                made = poly._offset_ring(ring, half - 1, self.error, False, "round")
+                # (a hair more than was taken off, so that two pours of a net whose outlines share a line touch)
+                made = poly._offset_ring(ring, half + 2, self.error, False, "round")
                 if made:
                     poly._add(edges, made, 1)
         if gaps:
@@ -369,9 +384,9 @@ class _Job:
         if zone.fill == "hatch" and made:
             self.check()
             made = self.hatched(zone, layer, made)
-        for there in joined:  # of the same net: only what the other one leaves
+        for there in joined:  # of the same net: only what the other one leaves, and a hair more, so that they are one copper
             if made and not geom._boxes_apart(poly.bounds(made), poly.bounds(there), 0):
-                made = poly.difference(made, there)
+                made = poly.difference(made, poly.offset(there, -LAP, self.error))
         return made
 
     # ---- how much room
@@ -394,6 +409,14 @@ class _Job:
             if custom is not None and custom.min is not None:
                 return int(custom.min)
         return self.net_rules.clearance(zone.net, one.net, None, own, zone.clearance)
+
+    @staticmethod
+    def ties(one, net):
+        """Whether this is the copper of a net tie that joins the net with another one (both nets' pours may touch it)."""
+        if one.kind != "graphic" or one.owner is None or not one.owner.net_ties or not net:
+            return False
+        numbers = {pad.number for pad in one.owner.pads if pad.net == net}
+        return any(numbers & {n.strip() for n in group.split(",")} for group in one.owner.net_ties)
 
     def reaches(self, one, layer):
         """Whether this hole goes through the layer (a blind or buried via's does not go through all)."""
@@ -516,6 +539,9 @@ class _Job:
                 made = self._free(zone, layer, [ring], pad, (ex, ey))
                 if made:
                     out += made
+                    # (where something stands close by, spoke and copper together may be wide enough where neither is alone)
+                    if self._blocks(zone, layer, Shape((ring[2], ring[3]), 2 * half), pad):
+                        out += self._squeezed(zone, layer, parts, voids, ring, (ex, ey), thin, half) or []
                     continue
             # (KiCad takes it when it ends in the copper grown back with square corners; measured on real boards)
             wide = Shape(((ex, ey),), int(math.sqrt(2) * (half + 1_000)))
@@ -531,8 +557,10 @@ class _Job:
         """The spokes of two neighbouring pads that run into each other, though there is no other copper between them."""
         from .index import Grid
 
-        def longer(ring, by=15_000):
-            """The spoke, longer by `by` at its end (KiCad still joins two that end 0.022 mm from each other)."""
+        by = zone.min_width // 2
+
+        def longer(ring):
+            """The spoke, longer at its end (KiCad joins two whose ends are not farther apart than the smallest width)."""
             (ax, ay), (bx, by_) = ring[1], ring[2]
             long = math.hypot(bx - ax, by_ - ay) or 1
             dx, dy = round((bx - ax) / long * by), round((by_ - ay) / long * by)
@@ -601,9 +629,11 @@ class _Job:
         """What is not free in `shape` for the spokes of the pad: the things of other nets with their clearance."""
         blocks = []
         for one in self.items.near(layer, shape.bounds, self.reach):
-            if one.thing is pad or one.kind == "zone" or (one.net == zone.net and zone.net and (one.kind != "pad" or self.connection(zone, one, layer) != "none")):
+            if one.thing is pad or one.kind == "zone" or self.ties(one, zone.net) or (
+                one.net == zone.net and zone.net and (one.kind != "pad" or self.connection(zone, one, layer) != "none")
+            ):
                 continue
-            by = self.clearance(zone, one, layer) + SAFE
+            by = self.clearance(zone, one, layer) + _safe(one)
             if one.kind == "text":
                 blocks.append([self.text_box(one, by)])
             elif geom.closer(shape, one.shape, by) is not None:
@@ -615,7 +645,7 @@ class _Job:
             if geom.closer(shape, one.shape, by) is not None:
                 blocks.append(geom.polygon(one.shape.grown(by), self.error))
         for one in self.edge:
-            by = self.beside_edge(zone, one, layer) + SAFE
+            by = self.beside_edge(zone, one, layer) + _safe(one)
             if geom.closer(shape, one.shape, by) is not None:
                 blocks.append(geom.polygon(one.shape.grown(by), self.error))
         for layers, polygons in self.keepouts:

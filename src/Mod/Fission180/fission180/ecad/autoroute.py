@@ -207,6 +207,13 @@ class _Board:
                 self._area(kind.via, grown(one, item.shape.radius + world.gap(item, net) + ring), self.number(item.net))
                 if smd:  # (no via in or half on a pad that gets solder paste: it would draw the solder away)
                     self._area(kind.via, grown(one, item.shape.radius + ring), HARD)
+        for index, layer in enumerate(self.layers):
+            for item in world.items.on(world.bared[layer]) if layer in world.bared else ():
+                # (what is bared by the solder mask's opening: roughly here, exactly in _keeps_the_rules)
+                if item.net or item.kind == "pad":
+                    for one in octagons(item.shape):
+                        self._area(kind.owner[index], grown(one, item.shape.radius + world.mask_reach + kind.half), self.number(item.net))
+                        self._area(kind.via, grown(one, item.shape.radius + world.mask_reach + ring), self.number(item.net))
         for item in world.items.on("holes"):
             number = HARD if item.kind == "npth" else self.number(item.net)
             for one in octagons(item.shape):

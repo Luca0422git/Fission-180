@@ -1,0 +1,8 @@
+* LM317 set to 5 V: the input goes from 0 to 12 V
+.fission LM317 TO-220
+V1 in 0 0
+X1 adj out in FISSION_LM317
+Ra out adj 240
+Rb adj 0 720
+R1 out 0 10
+.dc V1 0 12 0.25

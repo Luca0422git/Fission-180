@@ -1,0 +1,8 @@
+* TL431 as a reference of 5 V: the supply goes from 0 to 24 V
+.fission TL431
+V1 v 0 0
+R1 v k 470
+R2 k r 10k
+R3 r 0 10k
+X1 r 0 k FISSION_TL431
+.dc V1 0 24 0.5

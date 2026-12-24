@@ -180,7 +180,7 @@ class _Env:
 
     def __init__(self, checker):
         self.checker = checker
-        self._areas, self._groups, self._yards = {}, None, None
+        self._areas, self._groups, self._yards = {}, None, {}
 
     def classes(self, net):
         return self.checker.nets.classes(net)
@@ -237,24 +237,32 @@ class _Env:
                     return True
         return False
 
-    def _in_courtyard(self, node, name, side):
-        if self._yards is None:
-            self._yards = {}
-            for item in self.checker.courtyards()[0]:
-                self._yards.setdefault(item.owner.uid, []).append(item)
-        from fnmatch import fnmatchcase
+    def _rooms(self, name, side):
+        """The courtyards of the footprints that `name` means."""
+        found = self._yards.get((name, side))
+        if found is None:
+            from fnmatch import fnmatchcase
 
-        shapes, want = self.checker.shapes_of(node), name.lower()
-        for footprint in self.checker.board.footprints:
-            words = (footprint.id, footprint.reference) if ":" in name else (footprint.id, footprint.name, footprint.reference)
-            if not any(fnmatchcase(word.lower(), want) for word in words):
-                continue
-            for item in self._yards.get(footprint.uid, ()):
-                if side and item.layer[0] != side:
-                    continue
-                if any(geom.touches(one, item.shape) for one in shapes):
-                    return True
-        return False
+            want, found = name.lower(), []
+            for item in self.checker.courtyards()[0]:
+                footprint = item.owner
+                words = (footprint.id, footprint.reference) if ":" in name else (footprint.id, footprint.name, footprint.reference)
+                if (not side or item.layer[0] == side) and any(fnmatchcase(word.lower(), want) for word in words):
+                    found.append(item.shape)
+            self._yards[name, side] = found
+        return found
+
+    def _in_courtyard(self, node, name, side):
+        rooms = self._rooms(name, side)
+        return bool(rooms) and any(geom.touches(one, room) for one in self.checker.shapes_of(node) for room in rooms)
+
+
+def _place_in(kept):
+    """The first point of a drawing that is kept as the file's text (a dimension)."""
+    if kept.points:
+        return kept.points[0]
+    found = re.search(r"\(xy (-?[\d.]+) (-?[\d.]+)\)", " ".join(one for one in kept.extra if isinstance(one, str)))
+    return tuple(round(float(one) * 1_000_000) for one in found.groups()) if found else None
 
 
 def _inside(shape, area):
@@ -457,7 +465,12 @@ class Checker:
     @staticmethod
     def tied(a, b):
         """Is this what a net tie is for: a package that joins nets on purpose? Its own pads and the copper drawn between
-        them; and that copper with whatever is on the net of one of the pads."""
+        them; and that copper with whatever is on the net of one of the pads. Or are both one free pin made of several
+        pads? (Each of those has a net of its own: "unconnected-(U1-NC-Pad5)", "unconnected-(U1-NC-Pad5)_1" ...)"""
+        if a.owner is not None and a.owner is b.owner and a.net.startswith("unconnected-") and b.net.startswith("unconnected-"):
+            number = getattr(a.thing, "number", "")
+            if number and number == getattr(b.thing, "number", None):
+                return True
         for one, other in ((a, b), (b, a)):
             owner = one.owner
             if owner is None or not owner.net_ties:
@@ -746,6 +759,12 @@ class Checker:
                     self.add("padstack_invalid", "%s is drawn in pieces that do not touch: only one of them is soldered." % name, [uid], spot)
                 if pad.purpose == "castellated" and pad.kind != "thru":
                     self.add("padstack", "%s is a castellated pad, but has no plated hole." % name, [uid], spot)
+                if pad.shape != "custom" and any(layer.endswith(".Paste") for layer in layers):
+                    ratio = items.paste_ratio_of(self.board, one, pad)
+                    less = -items.margin_of(self.board, one, pad, "paste")
+                    small = min(pad.width, pad.height)
+                    if small > 0 and less - small * ratio >= small / 2:
+                        self.add("padstack", "%s gets no solder paste: the opening for it is made smaller than nothing." % name, [uid], spot)
                 if pad.kind == "thru" and pad.drill > 0:
                     if not on:
                         self.add("padstack", "%s is a plated hole without copper on any layer." % name, [uid], spot)
@@ -1090,6 +1109,8 @@ class Checker:
                 for one in silk:
                     seen = set()
                     for mask in self.state.near(side + ".Mask", one.shape.bounds, most + max(0, -self.board.mask_margin)):
+                        if mask.thing is one.thing:
+                            continue
                         if mask.kind != "pad":
                             self._silk_on_mask(one, mask)
                         elif id(mask.thing) not in seen:
@@ -1113,7 +1134,7 @@ class Checker:
         narrow between two of them is gone too."""
         web = self.board.mask_min_width
         for one in silk:
-            near = self.state.near(side + ".Mask", one.shape.bounds, web)
+            near = [mask for mask in self.state.near(side + ".Mask", one.shape.bounds, web) if mask.thing is not one.thing]
             if not near:
                 continue
             hit = next((mask for mask in near if _overlap(one.shape, mask.shape)), None)
@@ -1152,7 +1173,7 @@ class Checker:
     def _silk_pair(self, a, b):
         if a.thing is b.thing:
             return
-        if a.kind != "text" and b.kind != "text" and a.owner is b.owner:
+        if a.owner is b.owner and (a.kind == b.kind != "text" or not {a.kind, b.kind} & {"text", "pad"}):
             return  # the lines of one drawing
         want, level = self.rules.silk_clearance, None
         found = self.custom_limit("silk_clearance", a, b, a.layer)
@@ -1194,7 +1215,9 @@ class Checker:
     def _mask_over(self, opening, under, side, free):
         """An opening alone joins nothing: it has to bare copper of two nets, or run into another net's opening."""
         first = None
-        if opening.owner is not None and (free or any("allow_soldermask_bridges" in one for one in opening.owner.extra)):
+        if opening.owner is not None and any("allow_soldermask_bridges" in one for one in opening.owner.extra):
+            return  # a jumper for solder: that is what it is for
+        if opening.owner is not None and free:
             under = [pair for pair in under if pair[0].owner is not opening.owner]
         seen = set()
         for one, reach in under:
@@ -1220,8 +1243,11 @@ class Checker:
         if _bare_hole(a) or _bare_hole(b):
             return  # nothing there that solder could stick to
         if not a.net or not b.net:
-            if a.kind != "pad" and b.kind != "pad" or a.owner is b.owner and a.owner is not None and a.net == b.net:
+            if a.kind != "pad" and b.kind != "pad":
                 return
+            if a.owner is b.owner and a.owner is not None and a.net == b.net and (
+                    a.kind != b.kind or a.thing.number and a.thing.number == b.thing.number):
+                return  # one pad made of pieces (two free pins beside each other are two things)
             if a.kind == "graphic" and not a.net and b.kind != "zone" or b.kind == "graphic" and b.layer.endswith(".Mask"):
                 return
         if a.owner is not None and a.owner is b.owner and (
@@ -1269,7 +1295,7 @@ class Checker:
         for net in sorted(tracks):
             other = pair_partner(net)
             if other in tracks and net < other:
-                self._pair(net, other, tracks[net], tracks[other], totals)
+                self._pair(net, other, tracks[net], tracks[other])
 
     def _via_height(self, item):
         """How far the signal goes through a via: from the first to the last layer that something of the net joins it on."""
@@ -1320,21 +1346,30 @@ class Checker:
                         net, self.size(longest - total), name, self.size(limit.max)), [item.uid], item.shape.points[0], item.layer,
                         longest - total, limit.max, rule.severity or None)
 
-    def _pair(self, net, other, mine, theirs, totals):
-        """The gap between the two tracks of a pair where they run beside each other, and how much of them does not."""
-        coupled, first = 0, None
+    def _pair(self, net, other, mine, theirs):
+        """The gap between the two tracks of a pair where they run beside each other, and how much of them does not (for
+        each rule by itself: one for the outer layers does not see the inner ones)."""
+        coupled, first, lengths = {}, {}, {}
+        asks = bool(self.custom.of("diff_pair_uncoupled"))
+        for group, partner in ((mine, theirs[0][0]), (theirs, mine[0][0])):
+            for item, long in group:
+                found = self.custom_limit("diff_pair_uncoupled", item, partner, item.layer) if asks else None
+                if found is not None and found[1].max is not None and item.kind == "track":
+                    lengths.setdefault(id(found[0]), (found, {}))[1].setdefault(item.net, []).append((long, item))
         for item, _long in mine:
             best = None
             for two, _length in theirs:
                 if two.layer == item.layer and item.kind == two.kind == "track":
                     found = _beside(item.thing, two.thing)
-                    if found is not None and (best is None or found[0] < best[0]):
+                    if found is not None and (best is None or found[0] < best[0]) and self._see_each_other(item, two, found[2]):
                         best = found + (two,)
             if best is None:
                 continue
-            gap, along, two = best
-            coupled += along
-            first = first or (item, two)
+            gap, along, _way, two = best
+            rule = self.custom_limit("diff_pair_uncoupled", item, two, item.layer) if asks else None
+            if rule is not None:
+                coupled[id(rule[0])] = coupled.get(id(rule[0]), 0) + along
+                first.setdefault(id(rule[0]), (item, two))
             found = self.custom_limit("diff_pair_gap", item, two, item.layer)
             low, high = (found[1].min, found[1].max) if found is not None else (self.rules.clearance, None)
             level = found[0].severity or None if found is not None else None
@@ -1343,13 +1378,24 @@ class Checker:
                 self.add("diff_pair_gap_out_of_range", "The tracks of the pair %s / %s are %s apart; %s." % (
                     net, other, self.size(gap), "at least %s is needed" % self.size(low) if near else "at most %s is allowed" % self.size(high)),
                     [item.uid, two.uid], geom.nearest(item.shape, two.shape), item.layer, gap, low if near else high, level)
-        one, two = first or (mine[0][0], theirs[0][0])
-        found = self.custom_limit("diff_pair_uncoupled", one, two, one.layer)
-        apart = max(totals[net][1], totals[other][1]) - coupled
-        if found is not None and found[1].max is not None and apart > found[1].max + EPSILON:
-            self.add("diff_pair_uncoupled_length_too_long", "The pair %s / %s runs apart for %s; at most %s is allowed." % (
-                net, other, self.size(apart), self.size(found[1].max)), [one.uid, two.uid], one.shape.points[0], one.layer,
-                apart, found[1].max, found[0].severity or None)
+        for key, ((rule, limit), nets) in lengths.items():
+            apart = max(sum(long for long, _item in there) for there in nets.values()) - coupled.get(key, 0)
+            if apart > limit.max + EPSILON:
+                one, two = first.get(key) or (nets.get(net, mine)[0][-1 if net in nets else 0], nets.get(other, theirs)[0][-1 if other in nets else 0])
+                self.add("diff_pair_uncoupled_length_too_long", "The pair %s / %s runs apart for %s; at most %s is allowed." % (
+                    net, other, self.size(apart), self.size(limit.max)), [one.uid, two.uid], one.shape.points[0], one.layer,
+                    apart, limit.max, rule.severity or None)
+
+    def _see_each_other(self, one, two, way):
+        """Is there no other track, no via and nothing of another net between the two (at the middle of where they are
+        beside each other)?"""
+        ray = Shape(way, 0)
+        for other in self.state.near(one.layer, ray.bounds, 0):
+            if other.thing is one.thing or other.thing is two.thing or other.kind == "zone":
+                continue
+            if (other.kind in ("track", "via") or other.net not in (one.net, two.net)) and geom.touches(ray, other.shape):
+                return False
+        return True
 
     def on_physical(self):
         """The two "physical" clearances of custom rules, which count between things of one net too (KiCad names what it
@@ -1477,7 +1523,7 @@ class Checker:
         for one in self.board.graphics:
             if one.kind == "other" and one.text == "dimension" and one.layer == "Edge.Cuts":
                 self.add("text_on_edge_cuts", "A dimension is on the layer of the board's edge.", [one.uid],
-                         one.points[0] if one.points else (0, 0), one.layer)
+                         _place_in(one), one.layer)
         for uid, one, text, layer, spot, footprint in self.texts_of():
             style = one.style or TextStyle()
             shown = items.shown_text(text, self.board, footprint)
@@ -1596,7 +1642,7 @@ def _track_length(track):
 
 
 def _beside(one, two):
-    """(gap, length) where two straight tracks run beside each other, or None."""
+    """(gap, length, the way across in the middle) where two straight tracks run beside each other, or None."""
     ux, uy, vx, vy = one.x2 - one.x1, one.y2 - one.y1, two.x2 - two.x1, two.y2 - two.y1
     long, other = math.hypot(ux, uy), math.hypot(vx, vy)
     if not long or not other or abs(ux * vy - uy * vx) > 0.001 * long * other:
@@ -1605,8 +1651,11 @@ def _beside(one, two):
     along = min(long, ends[1]) - max(0, ends[0])
     if along <= 0:
         return None
-    apart = abs(ux * (two.y1 - one.y1) - uy * (two.x1 - one.x1)) / long
-    return apart - (one.width + two.width) / 2, along
+    across = (ux * (two.y1 - one.y1) - uy * (two.x1 - one.x1)) / long
+    middle = (min(long, ends[1]) + max(0, ends[0])) / 2 / long
+    x, y = one.x1 + ux * middle, one.y1 + uy * middle
+    way = ((round(x), round(y)), (round(x - uy / long * across), round(y + ux / long * across)))
+    return abs(across) - (one.width + two.width) / 2, along, way
 
 
 def _packages_kind(footprint):
@@ -1658,16 +1707,27 @@ def _cells_of(edge, size, more):
 
 
 def facing(shape, limit):
-    """[(width, (x, y))]: where two sides of a _right_way() shape face each other across less than `limit` of copper."""
+    """[(width, p, q)]: where two places p and q of the edge of a _right_way() shape have less than `limit` of copper
+    between them. Not the tip of a corner: the way along the edge from one to the other is long enough that wide copper may lie
+    beyond."""
     out, edges, cells = [], shape.edges, {}
     size = 2 * limit
+    rings, starts, far = [], [], []  # each edge's ring; how far along it the edge starts; each ring's length
+    known = set(edges)
+    seam = [edge[2:] + edge[:2] in known for edge in edges]  # (a hole hangs on the outline by a cut there and back)
     for number, edge in enumerate(edges):
-        for key in _cells_of(edge, size, 0):
+        for key in () if seam[number] else _cells_of(edge, size, 0):
             cells.setdefault(key, []).append(number)
+        if not number or edge[:2] != edges[number - 1][2:]:
+            far.append(0)
+        rings.append(len(far) - 1)
+        starts.append(far[-1])
+        far[-1] += math.dist(edge[:2], edge[2:])
     for number, one in enumerate(edges):
+        if seam[number]:
+            continue
         ax, ay, bx, by = one
         ux, uy = bx - ax, by - ay
-        uu = ux * ux + uy * uy
         seen = set()
         for key in _cells_of(one, size, limit):
             seen.update(cells.get(key, ()))
@@ -1676,10 +1736,6 @@ def facing(shape, limit):
                 continue
             two = edges[other]
             cx, cy, dx, dy = two
-            vx, vy = dx - cx, dy - cy
-            along = ux * vx + uy * vy
-            if along >= 0 or along * along < 0.1 * uu * (vx * vx + vy * vy):
-                continue
             # one lies on the copper's side of the other
             if ux * (cy - ay) <= uy * (cx - ax) and ux * (dy - ay) <= uy * (dx - ax):
                 continue
@@ -1687,41 +1743,83 @@ def facing(shape, limit):
             if not num or num >= limit * limit * den:
                 continue
             (px, py), (qx, qy) = geom.nearest_pair(Shape((one[:2], one[2:])), Shape((two[:2], two[2:])))
-            wide = math.dist((px, py), (qx, qy))
-            if (ux * (qy - py) - uy * (qx - px)) < 0.5 * wide * math.sqrt(uu):
+            if ux * (qy - py) <= uy * (qx - px) or (dx - cx) * (py - qy) <= (dy - cy) * (px - qx):
                 continue
-            if (vx * (py - qy) - vy * (px - qx)) < 0.5 * wide * math.hypot(vx, vy):
-                continue
-            out.append((wide, ((px + qx) // 2, (py + qy) // 2)))
+            if rings[number] == rings[other]:
+                way = abs(starts[other] + math.dist(two[:2], (qx, qy)) - starts[number] - math.dist(one[:2], (px, py)))
+                if min(way, far[rings[number]] - way) < 2 * limit:
+                    continue
+            out.append((math.dist((px, py), (qx, qy)), (px, py), (qx, qy)))
     return out
+
+
+def _cut_to(ring, bounds):
+    """What of a ring lies in an upright box (where it leaves the box it goes on along its sides)."""
+    for axis, limit, sign in ((0, bounds[0], 1), (0, bounds[2], -1), (1, bounds[1], 1), (1, bounds[3], -1)):
+        out = []
+        if ring:
+            a, inside = ring[-1], (ring[-1][axis] - limit) * sign >= 0
+        for b in ring:
+            now = (b[axis] - limit) * sign >= 0
+            if now != inside:
+                t = (limit - a[axis]) / (b[axis] - a[axis])
+                over = round(a[1 - axis] + t * (b[1 - axis] - a[1 - axis]))
+                out.append((over, limit) if axis else (limit, over))
+            if now:
+                out.append(b)
+            a, inside = b, now
+        ring = out
+    return ring
 
 
 def necks(shape, limit):
-    """[((x, y), width)]: where two parts of a poured piece are held together by less than `limit` of copper. (Shrunk by
-    half of it, the piece falls apart there; what a dead end has of narrow copper holds nothing together.)"""
+    """[((x, y), width)]: where a poured piece goes on through less than `limit` of copper: with the copper cut across
+    there, a disc as wide as the limit has room on both sides. (What a dead end has of narrow copper leads nowhere. That
+    the two sides also meet another way round does not help the current that goes through here.) Looked at in small
+    windows round the places where the edge comes near itself: a plane may have 100,000 corners."""
     limit -= EPSILON
-    if limit <= 0 or not facing(_right_way(_polygon(shape)), limit):
+    if limit <= 0:
         return []
-    out = []
-    for polygon in poly.union([_polygon(shape)]):  # (a file's holes hang on the outline by a cut without a width)
-        narrow = facing(_right_way(polygon), limit)
-        if not narrow:
-            continue
-        half = limit // 2
-        pieces = [one for one in poly.offset([polygon], -half, EPSILON) if poly.area([one]) > half * half]
-        if len(pieces) < 2:
-            continue
-        back = [poly.offset([one], half + 2 * EPSILON, EPSILON) for one in pieces]
-        rest = poly.difference([polygon], poly.union(*back))
-        back = [[geom.area(ring) for ring in one] for one in back]
-        for region in rest:
-            region = geom.area(region)
-            held = [n for n, one in enumerate(back) if any(geom.touches(region, area) for area in one)]
-            here = [(wide, spot) for wide, spot in narrow if geom.closer(region, Shape([spot]), half) is not None]
-            if len(held) > 1 and here:
-                wide, spot = min(here)
-                out.append((spot, wide))
+    whole = _right_way(_polygon(shape))
+    out, taken = [], {}
+    for wide, p, q in sorted(facing(whole, limit)):
+        spot = (p[0] + q[0]) // 2, (p[1] + q[1]) // 2
+        x, y = spot[0] // limit, spot[1] // limit
+        if any(math.dist(spot, other) < limit for dx in (-1, 0, 1) for dy in (-1, 0, 1) for other in taken.get((x + dx, y + dy), ())):
+            continue  # one more pair of corners at a place that is known
+        reach = 4 * limit
+        while True:
+            leads = _leads_on(whole, p, q, reach, limit)
+            if leads is not None or reach > 100 * limit:
+                break
+            reach *= 3  # (it goes on outside the window)
+        if leads:
+            taken.setdefault((x, y), []).append(spot)
+            out.append((spot, wide))
     return out
+
+
+def _leads_on(whole, p, q, reach, limit):
+    """Is there wide copper on both sides of the line from p to q? None: not to be said, a narrow stretch goes on outside
+    the window."""
+    x, y = (p[0] + q[0]) // 2, (p[1] + q[1]) // 2
+    window = (x - reach, y - reach, x + reach, y + reach)
+    rings = [ring for ring in (_cut_to(list(ring), window) for ring in (whole.points, *whole.holes)) if len(ring) > 2]
+    wide = math.dist(p, q)
+    ux, uy = (q[0] - p[0]) / wide, (q[1] - p[1]) / wide
+    more, thick = 2 * EPSILON, EPSILON  # the cut is a little longer than the place is wide, and 1 um thick
+    corners = [(round(at[0] + ux * a - uy * b), round(at[1] + uy * a + ux * b))
+               for at, a, b in ((p, -more, -thick), (q, more, -thick), (q, more, thick), (p, -more, thick))]
+    parts = poly.difference(poly.clean(rings, "positive"), [[corners]])
+    for side in (1, -1):
+        near = Shape([(round(x - uy * side * 2 * thick), round(y + ux * side * 2 * thick))])
+        part = next((one for one in parts if geom.closer(geom.area(one), near, thick) is not None), None)
+        if part is None:
+            return False
+        if not any(poly.area([one]) > 0 for one in poly.offset([part], -(limit // 2), EPSILON)):
+            x1, y1, x2, y2 = geom.area(part).bounds
+            return None if x1 <= window[0] or y1 <= window[1] or x2 >= window[2] or y2 >= window[3] else False
+    return True
 
 
 # ------------------------------------------------------------------------------------------------- the check
@@ -1824,7 +1922,7 @@ class Live:
             self.wires.update(moved)
         look = self._base
         look.found, look._nodes, look._shapes, look.let = {}, {}, {}, set()
-        look._courtyards = (self._courtyards(moved), [])
+        look._courtyards, look.env = (self._courtyards(moved), []), _Env(look)
         state, most = self.state, self._most
         order = {}
         for uid in moved:

@@ -144,7 +144,7 @@ def _names(description, most=500):
 def _extra_design(args, problems):
     what = args.get("action", "new")
     if what == "open" and "path" not in args:
-        problems.append("open needs path: the .kicad_pro, .kicad_sch or .kicad_pcb file, or EAGLE's .sch or .brd")
+        problems.append("open needs path: the .kicad_pro, .kicad_sch or .kicad_pcb file, KiCad 5's .pro, or EAGLE's .sch or .brd")
     if what != "open" and "path" in args:
         problems.append("path goes with action open")
     if what == "rename" and "name" not in args:
@@ -176,7 +176,7 @@ def define_design(opens=True):
         "Start an electronics design (a schematic and its board, always linked) in the open design"
         + (", or open a KiCad project or an EAGLE design as one" if opens else "")
         + ". action new: an empty one with 2, 4 or more copper layers. "
-        + ("open: path is a .kicad_pro, .kicad_sch or .kicad_pcb file, or a .sch or .brd of EAGLE 6 or newer "
+        + ("open: path is a .kicad_pro, .kicad_sch or .kicad_pcb file, a .pro or .sch of KiCad 5, or a .sch or .brd of EAGLE 6 or newer "
            "(the other one beside it comes along); the schematic, the board, the footprints and the rules "
            "come in, and the answer says what of it Fission 180 keeps but does not understand. " if opens else "")
         + "rename. Then: electronics_schematic draws the circuit, electronics_board makes the board, electronics_check checks "
@@ -419,9 +419,9 @@ def define_library_files():
         "Import or Export Parts",
         "electronics",
         "ELECTRONICS > LIBRARY > More > Import, Export",
-        "KiCad library files. look: what a .kicad_sym, a .kicad_mod, a .pretty folder or a folder of them has, and the license it states. "
+        "Library files of KiCad and EAGLE. look: what a .kicad_sym, .kicad_mod or .lbr, a .pretty folder or a folder of them has, and the license it states. "
         "import: takes its symbols and footprints (names: only these) into the design's own library. license and source: only what "
-        "the files or the person say; ask when they say nothing, or leave them out: the part then says that nobody said. export: writes "
+        "the files or the person say; ask when they say nothing, or leave them out: the part then says 'not stated'. export: writes "
         "parts of the design (names; else all its own) into the folder path as a .kicad_sym, a .pretty folder and STEP files.",
         schema(
             {

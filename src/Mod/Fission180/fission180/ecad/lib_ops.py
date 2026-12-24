@@ -136,7 +136,7 @@ def footprint_of(design, part):
 
 
 def origin_of(design, one):
-    """(license, source) in words of a Part, Symbol or Footprint, "" where nobody said. Fission 180's own say theirs."""
+    """(license, source) in words of a Part, Symbol or Footprint, "" where it is not stated. Fission 180's own say theirs."""
     if isinstance(one, m.Part):
         if not is_own(design, one) and _theirs(one.name) is not None:
             return parts.LICENSE, parts.SOURCE  # (Part.source says what its pins were checked against: not where it is from)
@@ -1416,15 +1416,29 @@ def _update_board(design, references, did, sync):
 
 
 # ----------------------------------------------------------------------------------------------- KiCad's files
+def _states(library, field):
+    """What the symbols and footprints of an opened library state in that field: a set, "" for those that state nothing."""
+    return {m.field_value(one, field) for one in list(library.symbols) + list(library.footprints)}
+
+
 def said_origin(library):
-    """What an opened library says itself of its license and source: (license, source), "" where it says nothing."""
-    licenses, sources = [], []
-    for one in list(library.symbols) + list(library.footprints):
-        licenses.append(m.field_value(one, "License"))
-        sources.append(m.field_value(one, "Source"))
-    first = licenses[0] if licenses and all(one == licenses[0] for one in licenses) else ""
-    second = sources[0] if sources and all(one == sources[0] for one in sources) else ""
-    return first, second
+    """What an opened library says itself of its license and source: (license, source), "" where it says nothing or its things differ."""
+    out = []
+    for field, whole in (("License", library.license), ("Source", library.source)):
+        stated = _states(library, field)
+        out.append((stated.pop() if len(stated) == 1 else "") or (whole if not any(stated) else ""))
+    return tuple(out)
+
+
+def stated(library):
+    """{license: how many symbols and footprints state it} ("": none), {} when no one states any."""
+    many = [m.field_value(one, "License") for one in list(library.symbols) + list(library.footprints)]
+    return {one: many.count(one) for one in sorted(set(many))} if any(many) else {}
+
+
+def says_different(library):
+    """Whether its symbols and footprints state different licenses or sources: each keeps what it states."""
+    return any(len(_states(library, field)) > 1 for field in ("License", "Source"))
 
 
 def take_in(design, library, names=None, license="", source="", replace=False):
@@ -1438,8 +1452,13 @@ def take_in(design, library, names=None, license="", source="", replace=False):
         raise NotPossible("Nothing was chosen.")
     clash, same, drawn_as = [], 0, 0
 
-    def origin(one):
-        given = {"license": license or m.field_value(one, "License"), "source": source or m.field_value(one, "Source")}
+    mixed = {field: len(_states(library, field)) > 1 for field in ("License", "Source")}
+
+    def origin(one):  # (where they differ, what the person said is for those that state nothing)
+        given = {}
+        for key, field, said in (("license", "License", license), ("source", "Source", source)):
+            stated = m.field_value(one, field)
+            given[key] = stated or said if mixed[field] else said or stated
         return {key: value for key, value in given.items() if value}
 
     def nick(one):
@@ -1478,6 +1497,24 @@ def take_in(design, library, names=None, license="", source="", replace=False):
         old = next((p for p in own_.parts if p.symbol == made.id), None)
         if old is None and any(p.name.lower() == name.lower() for shelf in shelves(design) for p in shelf.parts):
             name = _free("%s (%s)" % (name, made.library), {p.name for shelf in shelves(design) for p in shelf.parts})
+        said = [p for p in library.parts if p.symbol == one.id]
+        if said:  # (EAGLE's devices: which pin goes to which pad, several values of one drawing)
+            for given in said:
+                part = given.copy()
+                part.symbol, part.origin, part.source = made.id, dict(made.origin), ""
+                part.category = part.category or made.library
+                part.footprint = next((f.id for f in own_.footprints if f.name == given.footprint.split(":")[-1] and f.library in (given.footprint.split(":")[0], made.library)), "")
+                here = next((n for n, p in enumerate(own_.parts) if p.symbol == made.id and p.name == part.name), None)
+                if here is not None:
+                    own_.parts[here] = part
+                else:
+                    if any(p.name.lower() == part.name.lower() for shelf in shelves(design) for p in shelf.parts):
+                        part.name = _free("%s (%s)" % (part.name, made.library), {p.name for shelf in shelves(design) for p in shelf.parts})
+                    own_.parts.append(part)
+                did.added.append(part)
+                if given.footprint and not part.footprint:
+                    did.notes.append("%s: its footprint %s is in no library here: choose one." % (part.name, given.footprint))
+            continue
         part = m.Part(
             name=old.name if old else name, description=m.field_value(made, "Description"), category=made.library, symbol=made.id, value=m.field_value(made, "Value") or made.name,
             footprint=_there(design, m.field_value(made, "Footprint")), fields=fields, origin=dict(made.origin),
@@ -1502,7 +1539,7 @@ def take_in(design, library, names=None, license="", source="", replace=False):
     if clash:
         did.notes.append("Here already and different, left as %s: %s." % ("it is" if len(clash) == 1 else "they are", ", ".join(clash[:6]) + (" and %d more" % (len(clash) - 6) if len(clash) > 6 else "")))
     if not license:
-        did.notes.append("Nobody said under which license they are: the parts show that.")
+        did.notes.append("Their license is not stated: the parts show that.")
     return did
 
 

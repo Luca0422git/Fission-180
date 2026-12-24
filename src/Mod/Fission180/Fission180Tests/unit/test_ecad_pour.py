@@ -131,10 +131,10 @@ def test_priority():
     assert areas(design) == pytest.approx([51.4228], abs=0.06) and areas(design, "a") == pytest.approx([14.2915], abs=0.04)
 
 
-def test_two_zones_of_one_net_join_without_overlapping():
+def test_two_zones_of_one_net_join():
     design = filled(zone(ring=LEFT), zone(ring=RIGHT, uid="a", priority=2), pad(1, 5, w=0.5), pad(9, 5, w=0.5))
     one, two = design.board.zones[0].filled["F.Cu"], design.board.zones[1].filled["F.Cu"]
-    assert poly.area(poly.intersection(one, two)) < 1e6 and geom.touches(geom.area(one[0]), geom.area(two[0]))
+    assert 0 < poly.area(poly.intersection(one, two)) < 2.1e3 * nm(12) and geom.touches(geom.area(one[0]), geom.area(two[0]))
     assert len(poly.union(one, two)) == 1
 
 
@@ -367,3 +367,57 @@ def test_a_corner_inside_the_nets_next_pour_stays_sharp():
     both = filled(first, beside)
     assert any(geom.contains(geom.area(p), nm(5.9), nm(0.1)) for z in both.board.zones for p in z.filled["F.Cu"])
     assert poly.area(poly.union(*[z.filled["F.Cu"] for z in both.board.zones])) / 1e12 == pytest.approx(84 + 50 - 0.8584 * 2, abs=0.3)
+
+
+@pytest.mark.parametrize("x, y, wanted", [  # KiCad's areas; a hair nearer and it leaves the spoke out
+    (7.0, 5.35, 92.4792), (7.0, 5.4, 93.1257), (7.05, 5.3, 92.4593), (7.05, 5.35, 93.1108),
+    (7.1, 5.25, 92.4460), (7.1, 5.3, 93.1043), (7.15, 5.2, 92.4467), (7.15, 5.25, 93.1090)])  # fmt: skip
+def test_a_spoke_that_just_gets_past_something(x, y, wanted):
+    design = filled(zone(), pad(5, 5, "rect", 2, 2), pad(x, y, "circle", 0.4, 0.4, "X"))
+    assert sum(areas(design)) == pytest.approx(wanted, abs=0.006)
+
+
+@pytest.mark.parametrize("apart, joined", [(0.195, True), (0.2425, True), (0.3, True)])
+def test_the_spokes_of_two_pads_meet_across_a_narrow_place(apart, joined):
+    """As KiCad: the strip between the two gaps is narrower than the smallest width, the spokes go through all the same."""
+    design = filled(zone(thermal_gap=nm(0.5), thermal_width=nm(0.5)), pad(4 - apart / 2, 5, "rect", 1, 1),
+                    pad(6 + apart / 2, 5, "rect", 1, 1))
+    assert any(geom.contains(geom.area(p), nm(5), nm(5)) for p in design.board.zones[0].filled["F.Cu"]) == joined
+
+
+def test_two_zones_of_one_net_that_share_a_line_are_one_copper():
+    first = zone(ring=[(0, 0), (nm(7), 0), (nm(6.3), nm(10)), (0, nm(10))])
+    second = zone(ring=[(nm(7), 0), (nm(12), 0), (nm(12), nm(10)), (nm(6.3), nm(10))], uid="b", priority=1)
+    design = filled(first, second, pad(2, 5), pad(10, 5))
+    one, two = (z.filled["F.Cu"] for z in design.board.zones)
+    assert geom.touches(geom.area(one[0]), geom.area(two[0])) and len(poly.union(one, two)) == 1
+
+
+@pytest.mark.parametrize("ties, wanted", [(["1, 2"], True), ([], False)])
+def test_a_net_ties_copper_is_no_obstacle_for_its_nets(ties, wanted):
+    tie = pad(5, 4, "circle", 0.5, 0.5)
+    tie.pads.append(model.Pad(number="2", shape="circle", y=nm(1), width=nm(0.5), height=nm(0.5), net="GNDA", kind="smd", layers=["F.Cu"]))
+    tie.graphics = [model.Graphic(kind="poly", points=[(nm(-0.25), 0), (nm(0.25), 0), (nm(0.25), nm(1)), (nm(-0.25), nm(1))],
+                                  layer="F.Cu", fill="solid")]
+    tie.net_ties = ties
+    ring = square(0, 0, 10, 4.4)
+    design = filled(zone(ring=ring, connect="solid"), tie)
+    pieces = [geom.area(p) for p in design.board.zones[0].filled["F.Cu"]]
+    assert any(geom.contains(p, nm(5.4), nm(4)) for p in pieces) == wanted
+    other = zone(net="X", ring=ring, connect="solid")  # another net keeps away
+    assert not any(geom.contains(geom.area(p), nm(5.4), nm(4)) for p in filled(other, tie).board.zones[0].filled["F.Cu"])
+
+
+def test_round_things_get_their_whole_clearance():
+    """An arc is measured as straight pieces, which lie a little inside it: against the true circle nothing is too near."""
+    middle, radius = nm(5), nm(3)
+    arc = model.Track(middle - radius, middle, middle + radius, middle, nm(0.25), "F.Cu", "X", mid=(middle, middle - radius))
+    near = []
+    for p in filled(zone(), arc).board.zones[0].filled["F.Cu"]:
+        for ring in p:
+            for (x1, y1), (x2, y2) in zip(ring, ring[1:] + ring[:1]):
+                for n in range(8):
+                    x, y = x1 + (x2 - x1) * n / 8, y1 + (y2 - y1) * n / 8
+                    if y < middle - nm(0.5) and abs(x - middle) < nm(2.9):
+                        near.append(abs(math.dist((x, y), (middle, middle)) - radius))
+    assert min(near) >= nm(0.125) + nm(0.3)

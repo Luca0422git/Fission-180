@@ -6,7 +6,7 @@ import time
 
 import pytest
 
-from fission180.ecad import drc
+from fission180.ecad import drc, items
 from fission180.ecad import model as m
 from fission180.ecad import netlist
 from fission180.ecad.units import nm
@@ -323,6 +323,65 @@ def test_narrow_places_of_a_pour():
     assert check("connection_width", two_halves(0.13), rules=rules) == [] == check("connection_width", two_halves(0.1))
 
 
+def test_narrow_places_between_two_holes_of_a_plane():
+    """The plane goes on round them, but what flows between them has 0.1 mm of copper; a dead end is no such place."""
+    def plane(*holes):
+        return zone("z", (30, 30, 60, 50), fills=[[ring(30, 30, 60, 50), *holes]])
+
+    rules = m.Rules(connection=nm(0.25))
+    found = drc.check(design(plane(ring(40, 35, 44, 45), ring(44.1, 35, 48, 45)), rules=rules), only={"connection_width"})
+    assert names(found) == [("connection_width", "z")] and found[0].value == pytest.approx(nm(0.1), rel=0.02)
+    assert check("connection_width", plane(ring(40, 35, 44, 45), ring(44.3, 35, 48, 45)), rules=rules) == []
+    # two sharp corners that point at each other: a disc has room right up to them on both sides
+    spikes = [[(nm(x), nm(y)) for x, y in chain] for chain in (((40, 35), (44, 35), (44.98, 40), (44, 45), (40, 45)), ((50, 35), (50, 45), (46, 45), (45.02, 40), (46, 35)))]
+    found = drc.check(design(plane(*spikes), rules=rules), only={"connection_width"})
+    assert len(found) == 1 and found[0].value == pytest.approx(nm(0.04), rel=0.02) and found[0].place == pytest.approx((nm(45), nm(40)), abs=2000)
+    whisker = [(nm(x), nm(y)) for x, y in ((30, 30), (60, 30), (60, 50), (45.1, 50), (45.1, 52), (45, 52), (45, 50), (30, 50))]
+    assert check("connection_width", zone("z", (30, 30, 60, 52), fills=[[whisker]]), rules=rules) == []
+
+
+def test_a_pad_whose_paste_opening_is_smaller_than_nothing():
+    one = pad("p", w=1, h=2)
+    one.layers = ["F.Cu", "F.Mask", "F.Paste"]
+    for margin, count in ((-0.49, 0), (-0.5, 1), (-1, 1)):
+        one.margins = {"paste": nm(margin)}
+        assert len(drc.check(design(part("a", 10, 10, one)), only={"padstack"})) == count
+    one.layers = ["F.Cu", "F.Mask"]
+    assert drc.check(design(part("a", 10, 10, one)), only={"padstack"}) == []
+
+
+def test_a_free_pin_made_of_several_pads_is_no_short():
+    def pins(second):
+        return part("u", 10, 10, pad("1", net="unconnected-(U1-NC-Pad5)", w=1, h=1), pad("2", x=0.5, net=second, w=1, h=1))
+
+    rules = {"shorting_items", "clearance", "solder_mask_bridge"}
+    for number, nets, count in ((("5", "5"), "unconnected-(U1-NC-Pad5)_1", 0), (("5", "6"), "unconnected-(U1-NC-Pad6)", 2), (("5", "5"), "GND", 2)):
+        one = pins(nets)
+        for each, name in zip(one.pads, number):
+            each.number = name
+        assert len(drc.check(design(one), only=rules)) == count, (number, nets)
+
+
+def test_pairs_do_not_see_each_other_through_a_third_track():
+    made = design(track("p1", 10, 10, 30, 10, "X_P"), track("n1", 10, 12, 30, 12, "X_N"))
+    made.rules.custom = custom("(constraint diff_pair_gap (max 1mm))", "A.inDiffPair('*')")
+    assert len(drc.check(made, only={"diff_pair_gap_out_of_range"})) == 1
+    made.board.tracks.append(track("n2", 5, 11, 35, 11, "OTHER"))
+    assert drc.check(made, only={"diff_pair_gap_out_of_range"}) == []
+
+
+def test_a_text_that_would_stand_on_its_head_keeps_its_alignment():
+    """KiCad 10 turns such a text of a part by 180 degrees about its place and leaves the rest: checked in the Gerber
+    files it makes for 57 mixes of side, turn and alignment (jetson-agx-thor-baseboard)."""
+    for mirror, right in ((False, True), (True, False)):
+        style = m.TextStyle(justify="left", vertical="bottom", mirror=mirror)
+        for angle in (0, 180):  # both run the same way
+            drawn = items._text_shapes(m.Graphic(kind="text", text="HELLO", points=[(0, 0)], angle=angle, style=style), (1, 0, 0, 1, 0, 0), "HELLO")
+            boxes = [one.bounds for one in drawn]
+            assert (min(b[0] for b in boxes) > -nm(0.3)) is right and (max(b[2] for b in boxes) < nm(0.3)) is not right
+            assert max(b[3] for b in boxes) < nm(0.3)
+
+
 def test_pours_of_one_rank():
     a, b = zone("a", (5, 5, 15, 15), fills=[]), zone("b", (10, 5, 20, 15), fills=[])
     assert check("zones_intersect", a, b) == [("a", "b")]
@@ -623,8 +682,9 @@ def test_an_opening_without_copper_has_to_bare_two_nets():
 
 
 def test_a_dimension_on_the_layer_of_the_edge():
-    made = design(m.Graphic("other", [(nm(10), nm(10))], 0, layer="Edge.Cuts", text="dimension", uid="d"))
-    assert names(drc.check(made, only={"text_on_edge_cuts"})) == [("text_on_edge_cuts", "d")]
+    made = design(m.Graphic("other", [], 0, layer="Edge.Cuts", text="dimension", uid="d", extra=["(dimension (pts (xy 1.5 -2) (xy 3 4)))"]))
+    found = drc.check(made, only={"text_on_edge_cuts"})
+    assert names(found) == [("text_on_edge_cuts", "d")] and found[0].place == (1_500_000, -2_000_000)
 
 
 def test_two_outlines_of_a_courtyard_that_cross_are_one_area():
@@ -638,9 +698,37 @@ def test_two_outlines_of_a_courtyard_that_cross_are_one_area():
     assert names(drc.check(made, only={"malformed_courtyard", "courtyards_overlap"})) == [("courtyards_overlap", "a", "b")]
 
 
+def test_a_rule_by_courtyard_while_the_part_moves():
+    room = m.Graphic("rect", [(nm(-1), nm(-1)), (nm(1), nm(1))], nm(0.05), layer="F.CrtYd", uid="ra")
+    made = design(part("a", 10, 10, room, pad("p", net="A")), track("t", 10.6, 5, 10.6, 15, "B", w=0.1))
+    made.rules.custom = "(version 1) (rule near (constraint clearance (min 0.5mm)) (condition \"A.insideCourtyard('A') && B.insideCourtyard('A')\"))"
+    look = drc.Live(made)
+    seen = lambda: [one.rule for one in look.moved({"a"}) if one.rule == "clearance"]
+    before = seen()
+    made.board.footprints[0].x = nm(30)
+    away = seen()
+    made.board.footprints[0].x = nm(10)
+    assert (before, away, seen()) == (["clearance"], [], ["clearance"])
+
+
 def test_two_holes_made_by_a_laser_may_be_near_each_other():
     vias = [via(uid, x, 10, "N", 0.3, 0.1, kind="micro", layers=["F.Cu", "B.Cu"]) for x, uid in ((10, "a"), (10.2, "b"))]
     made = design(*vias)
     assert not drc.check(made, only={"hole_to_hole"})
     vias[0].kind = "blind"
     assert names(drc.check(made, only={"hole_to_hole"})) == [("hole_to_hole", "a", "b")]
+
+
+def test_the_mask_between_two_pads_without_a_net():
+    made = design(part("p", 50, 50, pad("a", 0, number="1", net=""), pad("b", 1.05, number="2", net="")))
+    made.board.mask_margin = nm(0.05)
+    assert names(drc.check(made, only={"solder_mask_bridge"})) == [("solder_mask_bridge", "a", "b")]
+    made.board.footprints[0].pads[1].number = "1"  # one pad in two pieces
+    assert names(drc.check(made, only={"solder_mask_bridge"})) == []
+
+
+def test_a_pad_that_is_printed_too():
+    printed = pad("a", layers=["*.Cu", "*.Mask", "F.SilkS"])
+    made = design(part("p", 50, 50, printed, line("l", -2, 0, 2, 0)), text("t", "HELLO", 50, 50))
+    found = names(drc.check(made, only={"silk_overlap", "silk_over_copper"}))
+    assert ("silk_overlap", "a", "l") in found and ("silk_overlap", "a", "t") in found and ("silk_over_copper", "a") not in found

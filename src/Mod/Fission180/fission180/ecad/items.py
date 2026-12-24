@@ -315,8 +315,9 @@ def _text_shapes(one, matrix, text):
 
 
 def standing(style, angle, upright_too, at):
-    """(style, x, y, angle) of a text at `at`: turned round about its place where it would stand on its head. Which side hangs
-    on the place does not change with that (KiCad 9 and 10 do it so: a text left of its place is then right of it)."""
+    """(style, x, y, angle) of a text at `at`: turned by 180 degrees about its place where it would stand on its head.
+    (What it is aligned to stays: a text that began at its place and ran to the left then runs to the right of it.
+    KiCad 10 prints it so, for every side, turn and alignment.)"""
     return style, at[0], at[1], upright(angle) if upright_too else angle % 360
 
 
@@ -572,6 +573,8 @@ def of_pad(pad, footprint, board, copper, ends=None, uid=None, error=geom.ARC_ER
         elif layer.endswith(".Paste"):
             ratio, grow = paste_ratio_of(board, footprint, pad), margin_of(board, footprint, pad, "paste")
             grow, grow_y = grow + int(ratio * pad.width), grow + int(ratio * pad.height)
+        elif layer.endswith(".SilkS"):  # (older libraries print the pad too)
+            grow = 0
         else:
             continue
         for shape in pad_shapes(pad, matrix, grow, error, layer[0] + ".Cu", grow_y):

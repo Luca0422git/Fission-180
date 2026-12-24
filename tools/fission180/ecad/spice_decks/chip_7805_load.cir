@@ -1,0 +1,6 @@
+* 7805: the load goes from nothing to 1.5 A
+.fission LM7805
+V1 in 0 12
+X1 in 0 out FISSION_LM7805
+I1 out 0 0
+.dc I1 0 1.5 0.05

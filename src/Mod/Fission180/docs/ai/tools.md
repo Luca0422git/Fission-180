@@ -2,7 +2,7 @@
 
 <!-- Generated from the tool catalogue (src/Mod/Fission180/fission180/ai/catalog) by tools/fission180/make_ai_docs.py: do not edit by hand. The unit test test_ai_docs_contract.py fails when this file and the catalogue differ. -->
 
-Fission 180 offers 266 tools to AI apps (through MCP, the built-in chat panel and the command line), listed here in the order tools/list gives them. All lengths are in millimetres (mm) and all angles in degrees. A length may also be given as a text with its unit, as a person types it ("1 1/2 in", "3/4 in", "38 mm"); a text without a unit is in the design's units (get_design: design_units). Every tool that changes the design is one undo step named "AI: ..."; errors come back as plain sentences. Each tool has a reference page (reference/<tool>.md: every argument, the answer, the errors and a complete example with its real answer); the resource fission180://tools has every schema as JSON.
+Fission 180 offers 268 tools to AI apps (through MCP, the built-in chat panel and the command line), listed here in the order tools/list gives them. All lengths are in millimetres (mm) and all angles in degrees. A length may also be given as a text with its unit, as a person types it ("1 1/2 in", "3/4 in", "38 mm"); a text without a unit is in the design's units (get_design: design_units). Every tool that changes the design is one undo step named "AI: ..."; errors come back as plain sentences. Each tool has a reference page (reference/<tool>.md: every argument, the answer, the errors and a complete example with its real answer); the resource fission180://tools has every schema as JSON.
 
 ## All tools
 
@@ -264,6 +264,8 @@ Fission 180 offers 266 tools to AI apps (through MCP, the built-in chat panel an
 | [`electronics_design`](fission180://docs/reference/electronics_design.md) | Electronics Design | Electronics | ELECTRONICS > New Electronics Design | changes the design (one undo step) | nothing |
 | [`electronics_info`](fission180://docs/reference/electronics_info.md) | Electronics Info | Electronics | ELECTRONICS > Design Manager | read-only | an open design |
 | [`electronics_library`](fission180://docs/reference/electronics_library.md) | Electronics Library | Electronics | ELECTRONICS > LIBRARY > Library | changes the design (one undo step) | nothing |
+| [`electronics_part`](fission180://docs/reference/electronics_part.md) | Edit Own Part | Electronics | ELECTRONICS > LIBRARY > Create, Symbol, Footprint, Package, Connect | changes the design (one undo step) | an open design |
+| [`electronics_library_files`](fission180://docs/reference/electronics_library_files.md) | Import or Export Parts | Electronics | ELECTRONICS > LIBRARY > More > Import, Export | changes the design (one undo step), writes files | an open design |
 | [`electronics_schematic`](fission180://docs/reference/electronics_schematic.md) | Schematic | Electronics | ELECTRONICS > SCHEMATIC | changes the design (one undo step) | an open design |
 | [`electronics_board`](fission180://docs/reference/electronics_board.md) | 2D PCB | Electronics | ELECTRONICS > 2D PCB | changes the design (one undo step) | an open design |
 | [`electronics_check`](fission180://docs/reference/electronics_check.md) | ERC and DRC | Electronics | ELECTRONICS > VALIDATE > ERC, RULES > DRC | read-only | an open design |
@@ -598,6 +600,8 @@ Fission 180 offers 266 tools to AI apps (through MCP, the built-in chat panel an
 - [`electronics_design`](fission180://docs/reference/electronics_design.md): Start an electronics design (a schematic and its board, always linked) in the open design, or open a KiCad project or an EAGLE design as one.
 - [`electronics_info`](fission180://docs/reference/electronics_info.md): Read an electronics design: its parts, nets, sheets, the board's size and layers, what is not connected or routed yet.
 - [`electronics_library`](fission180://docs/reference/electronics_library.md): Find and make electronic parts.
+- [`electronics_part`](fission180://docs/reference/electronics_part.md): Change the electronic parts of a design's own, by a list of operations: one undo step, all or none.
+- [`electronics_library_files`](fission180://docs/reference/electronics_library_files.md): Library files of KiCad and EAGLE.
 - [`electronics_schematic`](fission180://docs/reference/electronics_schematic.md): Draw or change the schematic: ops is a list, done in order as one undo step; when one cannot be done nothing is changed.
 - [`electronics_board`](fission180://docs/reference/electronics_board.md): Make or change the board: ops is a list, done in order as one undo step; when one cannot be done nothing is changed.
 - [`electronics_check`](fission180://docs/reference/electronics_check.md): Check an electronics design: erc (the schematic: open pins, inputs nothing drives, outputs on each other, supplies nobody feeds), drc (the board: clearances, widths, holes, edges, silkscreen, parts on each other, what is not routed).

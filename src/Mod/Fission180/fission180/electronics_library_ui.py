@@ -419,7 +419,7 @@ class LibraryPage(EditorPage):
         return out + [
             None, ("Place in Schematic", self.place_it, part or "Choose a part first."),
             ("Update Placed", self.update_placed, own), ("Update All from Libraries", self.update_all),
-            None, ("Import KiCad Library...", self.import_library), ("Import KiCad Library Folder...", lambda: self.import_library(True)),
+            None, ("Import Library...", self.import_library), ("Import Library Folder...", lambda: self.import_library(True)),
             ("Export as KiCad Library...", self.export_library, bool(part or placed) or "There is no part yet."),
         ]
 
@@ -925,11 +925,11 @@ class LibraryPage(EditorPage):
             self.panels_.NotesWindow(self, title, notes).show_()
 
     def import_library(self, folder=False, path=None):
-        """KiCad's .kicad_sym, .kicad_mod, .pretty, or a folder of them: a person's own copy."""
+        """KiCad's .kicad_sym, .kicad_mod, .pretty or a folder of them, EAGLE's .lbr: a person's own copy."""
         if path is None and folder:
-            path = QtWidgets.QFileDialog.getExistingDirectory(self, "Import KiCad Library Folder")
+            path = QtWidgets.QFileDialog.getExistingDirectory(self, "Import Library Folder")
         elif path is None:
-            path, _kind = QtWidgets.QFileDialog.getOpenFileName(self, "Import KiCad Library", "", "KiCad libraries (*.kicad_sym *.kicad_mod)")
+            path, _kind = QtWidgets.QFileDialog.getOpenFileName(self, "Import Library", "", "Libraries of KiCad and EAGLE (*.kicad_sym *.kicad_mod *.lib *.lbr)")
         if not path:
             return None
         try:

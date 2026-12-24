@@ -2918,13 +2918,13 @@ ELEC_PCB_ROUTE = group(
     ["Route Manual", "Via", "Ratsnest"],
     [
         item("Route Manual", "Fission180_ElecPcbRoute", "elec_route", "R"),
-        item("Route Differential Pair", None, None, "Ctrl+R"),
-        item("Route Multiple", None, None, "Shift+R"),
+        item("Route Differential Pair", "Fission180_ElecPcbPair", "elec_pair", "Ctrl+R"),
+        item("Route Multiple", "Fission180_ElecPcbMultiple", "elec_multiple", "Shift+R"),
         item("Via", "Fission180_ElecPcbVia", "elec_via", "Alt+V"),
         item("Via Stitching", "Fission180_ElecPcbStitch", "elec_stitch"),
         SEP,
-        item("Fanout Device", None),
-        item("Fanout Signal", None),
+        item("Fanout Device", "Fission180_ElecPcbFanout", "elec_fanout"),
+        item("Fanout Signal", "Fission180_ElecPcbFanoutNet", "elec_fanout_net"),
         item("Meander", None),
         item("Ratsnest", "Fission180_ElecPcbRatsnest", "elec_ratsnest"),
     ],
@@ -2983,11 +2983,11 @@ ELEC_PCB_MODIFY = group(
         SEP,
         item("Name", "Fission180_ElecPcbName", "elec_name", "N"),
         item("Value", "Fission180_ElecPcbValue", "elec_value", "V"),
-        item("Replace", None),
+        item("Replace", "Fission180_ElecPcbReplace", "elec_replace"),
         SEP,
-        item("Miter", None),
+        item("Miter", "Fission180_ElecPcbMiter", "elec_miter"),
         item("Split", "Fission180_ElecPcbSplit", "elec_split"),
-        item("Optimize", None),
+        item("Optimize", "Fission180_ElecPcbOptimize", "elec_optimize"),
         item("Slice", None),
         item("Delete", "Fission180_ElecPcbDelete", "delete", "Del"),
     ],
@@ -3003,7 +3003,7 @@ ELEC_PCB_DOCUMENT = group(
         item("Circle", "Fission180_ElecPcbCircle", "sk_circle"),
         item("Rectangle", "Fission180_ElecPcbRectangle", "sk_rectangle"),
         item("Polygon Shape", "Fission180_ElecPcbPolygon", "elec_polygon"),
-        item("Dimension", None),
+        item("Dimension", "Fission180_ElecPcbDimension", "elec_dimension"),
     ],
 )
 ELEC_PCB_RULES = group(
@@ -3051,7 +3051,7 @@ ELEC_PCB_SELECT = group(
         item("Info", "Fission180_ElecPcbInfo", "elec_info"),
         item("Show", "Fission180_ElecPcbShow", "elec_show"),
         item("Measure", "Fission180_ElecPcbMeasure", "elec_measure"),
-        item("Grid Settings", None),
+        item("Grid Settings", "Fission180_ElecPcbGrid", "elec_grid"),
         item("Display Layers", "Fission180_ElecPcbLayers", "elec_layers"),
         item("View from Below", "Fission180_ElecPcbBelow", "elec_below", "F"),
     ],
@@ -3097,10 +3097,11 @@ ELEC_3D_PCB = group(
 ELEC_3D_CREATE = group(
     "elec_3d_create",
     "CREATE",
-    ["Create Sketch", "PCB Hole"],
+    ["Create Sketch", "PCB Hole", "Create Enclosure from Board"],
     [
         _same(SOLID_CREATE, "Create Sketch"),
         item("PCB Hole", "Fission180_ElecHole3D", "elec_hole"),
+        item("Create Enclosure from Board", "Fission180_ElecEnclosure", "elec_enclosure", note="A box and a lid whose cut-outs follow the board (Fission 180's own)"),
     ],
 )
 ELEC_3D_MODIFY = group(

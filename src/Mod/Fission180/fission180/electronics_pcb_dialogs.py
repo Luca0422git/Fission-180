@@ -5,12 +5,13 @@ editor.edit(); a refusal stays in the window, in words."""
 
 import threading
 
-from . import warn
+from . import layout_items, warn
 from .compat import QtCore, QtWidgets
-from .ecad import board_ops, drc, model
+from .ecad import board_ops, drc, model, tidy
 from .electronics_canvas import length_text, read_length
 from .electronics_pcb_draw import title
 from .electronics_pcb_panels import Inspector, Row
+from .progress_window import ProgressWindow
 
 MM = 1_000_000
 
@@ -246,6 +247,49 @@ def array_form(editor, uids):
     return window
 
 
+def fanout_form(editor, uids=None):
+    """Fanout Device (of the chosen parts) and Fanout Signal (without them: a net is asked for)."""
+    design = editor.design
+    nets = sorted({pad.net for _fp, pad in tidy.pads_of(design)}, key=board_ops.natural)
+    if not nets:
+        raise ValueError("Fanout gives surface pads a via: there is none with a signal on this board.")
+    chosen = [net for net in editor._nets_chosen() if net in nets]
+    how = {"net": (chosen or nets)[0], "far": 2_500_000}
+
+    def rows():
+        count = len(tidy.pads_of(design, uids, None if uids else how["net"]))
+        first = Row("Parts", "info", board_ops._and([board_ops.title(*board_ops.find(design, uid)) for uid in uids])) if uids else (
+            Row("Signal", "choice", how["net"], _setter(how, "net"), [(n, n) for n in nets]))
+        return [first, Row("Surface pads", "info", str(count)),
+                Row("No farther than", "length", how["far"], _setter(how, "far"), hint="From the pad's edge to the via")]
+
+    def done():
+        if how["far"] <= 0:
+            raise ValueError("The distance is more than 0.")
+        wait, told = ProgressWindow("Placing vias...", cancel="Stop", name="Fission180ElecFanning", after_ms=400), []
+
+        def tell(part):
+            wait.set(part)
+            wait.pump()
+            return wait.cancelled()
+
+        def change(design):
+            made = tidy.fanout(design, tidy.pads_of(design, uids, None if uids else how["net"]), how["far"], tell)
+            told.append(made.words())
+            if not made.uids:
+                raise board_ops.BoardError(made.words())
+            return made.uids
+
+        try:
+            window.change("Fanout", change)
+        finally:
+            wait.close()
+        editor.say(told[-1])
+
+    window = Form(editor, "Fission180ElecFanout", "Fanout", rows, done)
+    return window
+
+
 def stitch_form(editor, zone=None):
     nets = sorted({one.net for one in editor.design.board.zones if one.net and not one.keepout}, key=board_ops.natural)
     if not nets:
@@ -324,7 +368,8 @@ class RulesWindow(Window):
         self.classes.setObjectName("Fission180ElecClasses")
         self.classes.setHorizontalHeaderLabels([text for _k, text in CLASS_COLUMNS])
         self.classes.verticalHeader().hide()
-        self.classes.horizontalHeader().setSectionResizeMode(QtWidgets.QHeaderView.Stretch)
+        self.classes.horizontalHeader().setSectionResizeMode(QtWidgets.QHeaderView.ResizeToContents)  # (no heading is cut off)
+        self.classes.horizontalHeader().setSectionResizeMode(0, QtWidgets.QHeaderView.Stretch)
         self.classes.setMinimumHeight(150)
         over.addWidget(self.classes)
         line = QtWidgets.QHBoxLayout()
@@ -337,7 +382,7 @@ class RulesWindow(Window):
         line.addWidget(plus)
         line.addWidget(minus)
         line.addStretch(1)
-        over.addLayout(line)
+        layout_items.add_layout(over, line)
         words = QtWidgets.QLabel("Each net is in one class; the first one is for all the others.")
         over.addWidget(words)
         self.nets = QtWidgets.QTableWidget(0, 2)
@@ -529,7 +574,7 @@ class StackWindow(Window):
         self.total.setMaximumWidth(110)
         self.total.editingFinished.connect(self._total_typed)
         line.addWidget(self.total)
-        self.over.addLayout(line)
+        layout_items.add_layout(self.over, line)
         self.table = QtWidgets.QTableWidget(0, len(self.COLUMNS))
         self.table.setObjectName("Fission180ElecStackTable")
         self.table.setHorizontalHeaderLabels(self.COLUMNS)
@@ -700,7 +745,7 @@ class AutorouterWindow(Window):
             self.which.setCurrentIndex(1)
         form = QtWidgets.QFormLayout()
         form.addRow("Signals", self.which)
-        self.over.addLayout(form)
+        layout_items.add_layout(self.over, form)
         self.layers = {}
         for name in board.copper:
             box = QtWidgets.QCheckBox(title(board, name))

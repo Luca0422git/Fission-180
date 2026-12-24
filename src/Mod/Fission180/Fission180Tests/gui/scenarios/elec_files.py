@@ -9,7 +9,6 @@ E  A long opening shows a window with Cancel: Cancel stops it and nothing opens.
 
 import os
 import tempfile
-import time
 
 import FreeCAD as App
 import FreeCADGui as Gui
@@ -48,8 +47,9 @@ def dialogs():
     return [one for one in QtWidgets.QApplication.topLevelWidgets() if isinstance(one, QtWidgets.QDialog) and one.isVisible()]
 
 
-def press(window, text):
-    """The dialog's button, clicked with the mouse; what the dialog says is kept."""
+def press(window, text, name):
+    """The dialog's button, clicked with the mouse; what the dialog says and its picture are kept."""
+    window.grab().save(os.path.join(h.OUT_DIR, "elec_files-%s.png" % name))
     s["asked"] = window.text() if isinstance(window, QtWidgets.QMessageBox) else ""
     button = next(one for one in window.findChildren(QtWidgets.QPushButton) if one.text().replace("&", "") == text)
     QtTest.QTest.mouseClick(button, QtCore.Qt.LeftButton)
@@ -144,8 +144,7 @@ def d_export():
 
 
 def d_cancel():
-    h.shot("kicad export asks")
-    press(next(one for one in dialogs() if isinstance(one, QtWidgets.QMessageBox)), "Cancel")
+    press(next(one for one in dialogs() if isinstance(one, QtWidgets.QMessageBox)), "Cancel", "kicad_export_asks")
 
 
 def written():
@@ -157,7 +156,7 @@ def d_cancelled():
     h.check("D the files are named", "Lamp.kicad_sch" in s["asked"] and "Lamp.kicad_pcb" in s["asked"], s["asked"])
     h.check("D Cancel wrote nothing", written() == OLD and os.listdir(path("Out", "Lamp")).__len__() == 2)
     h.when(lambda: any(isinstance(one, QtWidgets.QMessageBox) for one in dialogs()),
-           lambda: press(next(one for one in dialogs() if isinstance(one, QtWidgets.QMessageBox)), "Replace"), "the question again")  # fmt: skip
+           lambda: press(next(one for one in dialogs() if isinstance(one, QtWidgets.QMessageBox)), "Replace", "kicad_export_asks_again"), "the question again")  # fmt: skip
     Gui.runCommand("Fission180_ElecExportKiCad")
 
 
@@ -185,9 +184,8 @@ def e_slow():
     s["read"], s["before"] = files.read, titles()
 
     def endless(_path, tell):
-        while True:  # (until it is stopped: the thread's own breaks, no waiting by the test)
+        while True:  # (until it is stopped)
             tell(0.4, "The board")
-            time.sleep(0.001)
 
     files.read = endless
     exchange_ui.OPEN_PICKER = lambda: path("Lamp", "Lamp.kicad_pro")
@@ -196,8 +194,7 @@ def e_slow():
 
 
 def e_cancel():
-    h.shot("kicad opening")
-    press(progress(), "Cancel")
+    press(progress(), "Cancel", "kicad_opening")
 
 
 e_slow.done = lambda: "Stopped: Lamp.kicad_pro was not opened." in s["told"][-1] and progress() is None

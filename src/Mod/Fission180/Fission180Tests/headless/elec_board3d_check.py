@@ -313,6 +313,19 @@ def own_shapes():
     App.closeDocument(doc.Name)
 
 
+def trimmed():
+    """The print on the board ends at its edge and at a cut-out."""
+    from fission180 import electronics_board3d_look as look
+
+    design = model.new_design("Trimmed")
+    board_ops.set_outline(design, board_ops.circle(10 * MM, 10 * MM, 10 * MM) + board_ops.circle(10 * MM, 10 * MM, 2 * MM))
+    design.board.graphics.append(model.Graphic("line", [(0, 10 * MM), (20 * MM, 10 * MM)], width=MM, layer="F.SilkS"))
+    design.board.graphics.append(model.Graphic("line", [(0, MM), (20 * MM, MM)], width=MM, layer="F.SilkS"))
+    image, box_ = look.image_of(design, False, 10)
+    there = [image.pixelColor(round(x * 10), round(y * 10)).alpha() for x, y in ((5, 10), (10, 10), (1, 1), (10, 1), (18, 1))]
+    say(there == [255, 0, 0, 255, 0], "the print ends at the board's edge", there)
+
+
 def models():
     doc = new_doc("Models")
     design = model.new_design("Models")
@@ -320,6 +333,8 @@ def models():
     fp = packages.make("R_1206")
     fp.models = [model.Model3D("${KICAD9_3DMODEL_DIR}/Nowhere.3dshapes/R_1206.wrl")]
     fp.name = "Sensor_of_ours"  # (a name that says nothing)
+    drawn = fp.copy()
+    fp.graphics = [one for one in fp.graphics if one.layer == "F.CrtYd"]
     board_ops.place_footprint(design, fp, 20 * MM, 20 * MM, reference="R1")
     obj = electronics.create(doc, "Models", design=design)
     report = b3d.update(obj)
@@ -327,6 +342,12 @@ def models():
     x1, y1, x2, y2 = b3d.courtyard(electronics.read(obj).board.footprints[0])
     b = box(shape_of(part(obj, "R1")))
     say(close(b.XLength, x2 - x1) and close(b.YLength, y2 - y1) and close(b.ZMin, 1.6), "... and a box of its courtyard stands there", b)
+    with electronics.edit(obj, "Place") as d:
+        board_ops.place_footprint(d, drawn, 20 * MM, 10 * MM, reference="U1")
+    b = box(shape_of(part(obj, "U1")))
+    say(close(b.XLength, 3.2) and close(b.YLength, 1.6) and "1 shows a plain body of the size it is drawn" in b3d.notes(obj)[0], "one with a drawing is as large as it is drawn", (b, b3d.notes(obj)))
+    with electronics.edit(obj, "Delete") as d:
+        board_ops.delete(d, [board_ops.footprint(d, "U1").uid])
 
     import Import
     import Part
@@ -444,7 +465,7 @@ def many():
 
 
 def main():
-    for part_ in (first, turned, assembly, back, models, own_shapes, odd, copper, many):
+    for part_ in (first, turned, assembly, back, models, trimmed, own_shapes, odd, copper, many):
         try:
             part_()
         except Exception as exc:

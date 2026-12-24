@@ -463,6 +463,128 @@ class Board(unittest.TestCase):
         self.canvas.key("Esc")
         self.assertEqual(self.page.net, "")
 
+    def test_a_locked_part_shows_it(self):
+        uid = self.hold.now.board.footprints[0].uid
+
+        def shown():
+            return [prim for item in self.page.picture.items_of("footprint", self.hold.now.board.footprints[0]) if item.layer == "parts" for prim in item.prims]
+
+        self.assertFalse(shown())
+        self.canvas.choose([uid])
+        self.page.lock_chosen(True)
+        self.assertTrue(shown())
+        self.page.lock_chosen(False)
+        self.assertFalse(shown())
+
+    def test_corners_joints_and_fanout(self):
+        design = self.hold.now
+        board_ops.add_track(design, [(3 * MM, 3 * MM), (6 * MM, 3 * MM), (9 * MM, 3 * MM), (9 * MM, 8 * MM)], "F.Cu", net="GND")
+        self.page.read()
+        self.page.optimize()
+        self.assertEqual(len(self.hold.now.board.tracks), 2)
+        long = next(t for t in self.hold.now.board.tracks if t.y1 == t.y2)
+        shown = self.page.picture.scene.box([long.uid])
+        self.assertGreaterEqual(shown[2] - shown[0], 6 * MM)  # (the picture has the whole of it, not its first piece)
+        self.page.optimize()
+        self.assertEqual(self.hold.names, ["Optimize"])
+        self.page.start_miter()
+        self.assertEqual([row.label for row in self.canvas.tool.options()], ["Corner", "Size"])
+        self.canvas.click(9.1 * MM, 2.9 * MM)
+        self.assertEqual(self.hold.names, ["Optimize", "Miter"])
+        self.assertIn((8 * MM, 3 * MM, 9 * MM, 4 * MM), [(t.x1, t.y1, t.x2, t.y2) for t in self.hold.now.board.tracks])
+        self.canvas.key("Esc")
+
+    def pairs(self):
+        for name, x in (("R8", 8), ("R9", 32)):
+            board_ops.place_footprint(self.hold.now, parts.footprint("R_0805"), x * MM, 22 * MM, 90, reference=name, nets={"1": "A_P", "2": "A_N"})
+        self.page.read()
+
+    def test_a_differential_pair(self):
+        self.pairs()
+        tool = self.page.start_bundle() or self.canvas.tool
+        self.assertEqual(tool.name, "Route Differential Pair")
+        self.canvas.click(*self.pad("R1", "1"))
+        self.assertIn("not one of a pair", self.said[-1])
+        self.canvas.click(*self.pad("R8", "1"))
+        self.assertTrue(tool.busy)
+        self.canvas.move(20 * MM, 24 * MM)
+        tool.settle()
+        self.assertIn("skew", tool.hint)
+        self.assertEqual([row.label for row in tool.options()], ["Signals", "Layer", "Width", "Gap", "Length of A_P", "Length of A_N", "Skew"])
+        self.page.grab()
+        self.canvas.click(20 * MM, 24 * MM)
+        self.canvas.click(*self.pad("R9", "2"))
+        self.assertFalse(tool.busy)
+        self.assertEqual(self.hold.names, ["Route Differential Pair"])
+        self.assertEqual({one.net for one in self.hold.now.board.tracks}, {"A_P", "A_N"})
+        self.assertFalse([w for w in self.page.live.wires.airwires() if w[0].startswith("A_")])
+        self.assertEqual([n.text for n in drc.check(self.hold.now) if n.rule in ("clearance", "shorting_items", "tracks_crossing")], [])
+        self.canvas.key("Esc")
+        self.hold.undo(self.page)
+        self.assertFalse(self.hold.now.board.tracks)
+
+    def test_a_pair_that_ends_in_the_open(self):
+        self.pairs()
+        self.page.start_bundle()
+        self.canvas.click(*self.pad("R8", "1"))
+        self.canvas.click(20 * MM, 22 * MM)
+        self.canvas.key("Enter")
+        self.assertEqual(self.hold.names, ["Route Differential Pair"])
+        self.page.start_bundle()
+        self.canvas.click(*self.pad("R9", "1"))
+        self.canvas.move(20 * MM, 26 * MM)
+        self.canvas.key("Esc")  # nothing was clicked: nothing stays
+        self.assertEqual(self.hold.names, ["Route Differential Pair"])
+
+    def test_route_multiple(self):
+        self.pairs()
+        self.page.start_bundle(True)
+        tool = self.canvas.tool
+        for number in ("1", "2"):
+            self.canvas.click(*self.pad("R8", number))
+        self.assertEqual(len(tool.gathered), 2)
+        self.canvas.key("Enter")
+        self.assertTrue(tool.busy)
+        self.canvas.click(*self.pad("R9", "1"))
+        self.assertEqual(self.hold.names, ["Route Multiple"])
+        self.assertFalse([w for w in self.page.live.wires.airwires() if w[0].startswith("A_")])
+
+    def test_a_dimension(self):
+        self.page.start_dimension()
+        tool = self.canvas.tool
+        for spot in (self.pad("R1", "1"), self.pad("D1", "2"), (25 * MM, 4 * MM)):
+            self.canvas.move(*spot)
+            self.page.grab()
+            self.canvas.click(*spot)
+        self.assertEqual(self.hold.names, ["Dimension"])
+        one = self.hold.now.board.graphics[-1]
+        self.assertIn(" mm", one.extra[0])
+        self.assertEqual([row.label for row in tool.options()], ["Measure", "Layer"])
+        self.canvas.key("Esc")
+        self.canvas.key("Esc")
+        self.assertIs(self.canvas.tool, self.canvas.idle)
+        self.assertEqual(self.canvas.pick(24 * MM, 4 * MM), [one.uid])
+        self.canvas.press(24 * MM, 4 * MM)
+        self.canvas.move(24 * MM, 3 * MM)
+        self.canvas.move(24 * MM, 2 * MM)
+        self.canvas.release(24 * MM, 2 * MM)
+        self.assertEqual(self.hold.names, ["Dimension", "Move"])
+        self.assertEqual(self.canvas.pick(24 * MM, 2 * MM), [one.uid])
+
+    def test_replace(self):
+        from fission180.electronics_pcb_replace import ReplaceWindow
+
+        uid = self.part("R1").uid
+        window = ReplaceWindow(self.page, [uid])
+        self.addCleanup(window.deleteLater)
+        window.search.setText("r_0603")
+        self.assertTrue(window.choose("R_0603"))
+        window.grab()
+        window._take()
+        self.assertEqual((self.hold.names, self.part("R1").name, self.part("R1").uid), (["Replace"], "R_0603", uid))
+        self.hold.undo(self.page)
+        self.assertEqual(self.part("R1").name, "R_0805")
+
     def test_push_and_shove(self):
         design = self.hold.now
         board_ops.add_track(design, [(14 * MM, 18 * MM), (14 * MM, 28 * MM)], "F.Cu", net="VCC")

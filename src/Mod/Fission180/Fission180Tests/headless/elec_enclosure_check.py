@@ -1,0 +1,232 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""The box around the circuit board (fission180/electronics_enclosure.py), in real FreeCAD without a window; run by
+Fission180Tests/unit/test_electronics_freecad.py. Prints "[Fission 180] electronics enclosure ok|BAD <what>" and "... done <n>".
+The volumes are worked out by hand from the parameters."""
+
+import math
+import os
+import tempfile
+
+import FreeCAD as App
+
+from fission180 import electronics, parameters
+from fission180 import electronics_board3d as b3d
+from fission180 import electronics_enclosure as case
+from fission180.ecad import board_ops, model
+from fission180.ecad.parts import packages
+from fission180.ecad.units import MM
+
+from . import elec_board3d_check as bc
+
+COUNT = [0]
+
+
+def say(ok, what, seen=""):
+    COUNT[0] += 1
+    print("[Fission 180] electronics enclosure %s %s%s" % ("ok" if ok else "BAD", what, "" if ok else " (%s)" % (seen,)))
+    return bool(ok)
+
+
+def close(a, b, tol=1e-4):
+    return abs(a - b) <= tol
+
+
+def box(shape):
+    b = shape.BoundBox
+    return [round(v, 4) for v in (b.XMin, b.YMin, b.ZMin, b.XMax, b.YMax, b.ZMax)]
+
+
+def inside(shape, x, y, z):
+    return shape.isInside(App.Vector(x, y, z), 1e-6, True)
+
+
+def scene(name="Boxed", mounts=True):
+    """50 x 30 mm, 1.6 thick, a hole of 3.2 mm in each corner, a header of 4 pins 1 mm from the left edge, a resistor."""
+    doc = bc.new_doc(name)
+    design = model.new_design(name)
+    board_ops.set_outline(design, board_ops.rectangle(0, 0, 50 * MM, 30 * MM))
+    if mounts:
+        for n, (x, y) in enumerate(((4, 4), (46, 4), (46, 26), (4, 26))):
+            board_ops.place_footprint(design, packages.make("MountingHole_M3_3.2mm"), x * MM, y * MM, reference="H%d" % (n + 1))
+    board_ops.place_footprint(design, packages.make("PinHeader_1x04_2.54mm"), 2_270_000, 15 * MM, reference="J1")
+    board_ops.place_footprint(design, packages.make("R_1206"), 25 * MM, 15 * MM, reference="R1")
+    obj = electronics.create(doc, name, design=design)
+    b3d.update(obj)
+    return doc, obj
+
+
+def halves(part):
+    data = case._load(part)
+    return [part.Document.getObject(data[name]).Shape for name in ("base", "lid")]
+
+
+def value(part, name):
+    return parameters.value_of(part.Document, "%s_%s" % (case._load(part)["prefix"], name))
+
+
+def opening(part):
+    """(base, lid): how much of the walls the header's cut-out takes away: 11.16 wide, 2 thick, from 1.1 to 10.64 high."""
+    split = 1.6 + value(part, "Split")
+    return 11.16 * (2 * (split - 1.1) - 1.5), 11.16 * 2 * (1.6 + 8.54 + 0.5 - split)
+
+
+def by_hand(part, stands=4, cut=True):
+    """The volumes with square corners."""
+    v = {name: value(part, name) for name, _w, _d in case.VALUES}
+    ring = 56 * 36 - 52 * 32
+    base = 56 * 36 * v["Floor"] + ring * (v["Below"] + 1.6 + v["Split"]) - (54 * 34 - 52 * 32) * v["Lip"]
+    base += stands * math.pi / 4 * (v["Standoff"] ** 2 - v["Screw"] ** 2) * v["Below"]
+    thick = 1 - v["Gap"]
+    lip = ((52 + 2 * thick) * (32 + 2 * thick) - 52 * 32) * (v["Lip"] - v["Gap"])
+    lid = 56 * 36 * v["Lid"] + ring * (v["Above"] - v["Split"]) + lip
+    if cut:
+        a, b = opening(part)
+        base, lid = base - a, lid - b - 11.16 * thick * (v["Lip"] - v["Gap"])
+    return base, lid
+
+
+def made():
+    doc, obj = scene()
+    names = list(doc.UndoNames)
+    part = case.make(obj, {"Radius": 0})
+    say(len(doc.UndoNames) == len(names) + 1 and doc.UndoNames[0] == "Create Enclosure", "one undo step", doc.UndoNames)
+    say([value(part, n) for n in ("Below", "Above", "Split", "Standoff", "Screw")] == [3, 10, 4.27, 6, 2.5], "sizes worked out from the board",
+        [value(part, n) for n in ("Below", "Above", "Split", "Standoff", "Screw")])  # fmt: skip
+    base, lid = halves(part)
+    want = by_hand(part)
+    say(base.isValid() and lid.isValid() and len(base.Solids) == len(lid.Solids) == 1, "two whole solids", (len(base.Solids), len(lid.Solids)))
+    say(close(base.Volume, want[0], 1e-3), "the base's volume", (base.Volume, want[0]))
+    say(close(lid.Volume, want[1], 1e-3), "the lid's volume", (lid.Volume, want[1]))
+    say(box(base) == [-3, -3, -5, 53, 33, 5.87] and box(lid) == [-3, -3, 4.52, 53, 33, 13.6], "where they stand", (box(base), box(lid)))
+    board = [b for b in b3d.component(obj).Group if b.TypeId == "PartDesign::Body"][0].Shape
+    others = [bc.shape_of(b3d.part_of(obj, fp.uid)) for fp in electronics.read(obj).board.footprints if b3d.part_of(obj, fp.uid)]
+    meet = [a.common(b).Volume for a, b in [(base, lid), (base, board), (lid, board)] + [(h, o) for h in (base, lid) for o in others]]
+    say(max(meet) < 1e-6, "nothing runs into anything", meet)
+    say(inside(base, 4, 26, -5 + 1) and not inside(base, 4, 26, -1) and inside(base, 4 + 2, 26, -1), "a standoff under a mounting hole, with its screw hole")
+    say(not inside(base, -2, 15, 3) and inside(base, -2, 15 - 6, 3) and not inside(lid, -2, 15, 8), "the cut-out beside the connector, not beyond")
+    doc.undo()
+    say(not case.enclosures(obj) and not [b for b in doc.findObjects("PartDesign::Body") if b.Label in ("Base", "Lid")], "undo takes it all away")
+    say(not [n for n in parameters.user_names(doc) if n.startswith("Case")], "... the parameters too", parameters.user_names(doc))
+    doc.redo()
+    doc.recompute()
+    part = case.enclosures(obj)[0]
+    say(close(halves(part)[0].Volume, want[0], 1e-3), "redo brings it back", halves(part)[0].Volume)
+    App.closeDocument(doc.Name)
+
+
+def follows():
+    doc, obj = scene("Moving")
+    part = case.make(obj, {"Radius": 0})
+    fp = board_ops.footprint(electronics.read(obj), "J1")
+    names = list(doc.UndoNames)
+    with electronics.edit(obj, "Move") as design:
+        board_ops.move_to(design, fp.uid, fp.x, 12 * MM)
+    base, lid = halves(part)
+    say(len(doc.UndoNames) == len(names) + 1, "the board's edit and the box are one step", doc.UndoNames)
+    say(not inside(base, -2, 30 - 12 + 5, 3) and inside(base, -2, 30 - 15 - 5, 3), "the connector 3 mm up: its cut-out too")
+    say(close(base.Volume, by_hand(part)[0], 1e-3), "... as big as before", (base.Volume, by_hand(part)[0]))
+    doc.undo()
+    base, lid = halves(part)
+    say(inside(base, -2, 30 - 12 + 5, 3) and not inside(base, -2, 30 - 15 - 5, 3), "undo: both back")
+    with electronics.edit(obj, "Move") as design:
+        board_ops.move_to(design, fp.uid, 20 * MM, 15 * MM)
+    base, lid = halves(part)
+    want = by_hand(part, cut=False)
+    say(close(base.Volume, want[0], 1e-3) and close(lid.Volume, want[1], 1e-3), "away from the edge: no cut-out", (base.Volume, lid.Volume, want))
+    with electronics.edit(obj, "Move") as design:
+        board_ops.move_to(design, fp.uid, 25 * MM, 2_270_000, 90)
+    base, lid = halves(part)
+    say(close(base.Volume, by_hand(part)[0], 1e-3) and not inside(base, 25, 32, 3) and inside(base, -2, 15, 3), "at another edge, turned: the cut-out is there", (base.Volume, by_hand(part)[0]))
+    with electronics.edit(obj, "Move") as design:
+        board_ops.move_to(design, fp.uid, 25 * MM, -MM // 2, 90)
+    base, lid = halves(part)
+    pins = bc.shape_of(b3d.part_of(obj, fp.uid))
+    say(not inside(base, 25, 32, 3) and inside(base, 25, -2, 3) and max(h.common(pins).Volume for h in (base, lid)) < 1e-6, "its middle over the edge: outwards, not into the board")
+    with electronics.edit(obj, "Outline") as design:
+        board_ops.set_outline(design, board_ops.rectangle(0, 0, 60 * MM, 30 * MM))
+    base, lid = halves(part)
+    say(box(base)[3] == 63 and box(lid)[3] == 63, "a longer board: a longer box", (box(base), box(lid)))
+    with electronics.edit(obj, "Outline") as design:
+        board_ops.set_outline(design, board_ops.rectangle(0, 0, 60 * MM, 30 * MM, 5 * MM))
+    base, lid = halves(part)
+    say(base.isValid() and lid.isValid() and base.common(lid).Volume < 1e-6, "round corners on the board", base.common(lid).Volume)
+    App.closeDocument(doc.Name)
+
+
+def by_parameter():
+    doc, obj = scene("Values")
+    part = case.make(obj, {"Radius": 0})
+    names = list(doc.UndoNames)
+    design = electronics.read(obj)
+    low = case._plan(obj, design, {**case._read_values(doc, "Case"), "Above": 5}, {}).words
+    say(low == ["The box is too low for J1: raise the room above or below the board."], "a part that is too high is named", low)
+    doc.openTransaction("Change Parameter")
+    parameters.set_user(doc, "Case_Clearance", "2")
+    parameters.set_user(doc, "Case_Floor", "3")
+    doc.recompute()
+    doc.commitTransaction()
+    base, lid = halves(part)
+    say(box(base) == [-4, -4, -6, 54, 34, 5.87] and box(lid)[3] == 54, "clearance and floor by their parameters", (box(base), box(lid)))
+    say(len(doc.UndoNames) == len(names) + 1, "... in one undo step", doc.UndoNames)
+    doc.undo()
+    doc.recompute()
+    say(box(halves(part)[0]) == [-3, -3, -5, 53, 33, 5.87], "undo: as before", box(halves(part)[0]))
+    doc.openTransaction("Change Parameter")
+    parameters.set_user(doc, "Case_Radius", "6")
+    doc.recompute()
+    doc.commitTransaction()
+    base = halves(part)[0]
+    say(not inside(base, -2.9, -2.9, 0) and base.isValid() and box(base) == [-3, -3, -5, 53, 33, 5.87], "round corners", box(base))
+    path = os.path.join(tempfile.mkdtemp(prefix="fission180-case-"), "case.FCStd")
+    volume = base.Volume
+    doc.saveAs(path)
+    App.closeDocument(doc.Name)
+    doc = App.openDocument(path)
+    obj = electronics.designs(doc)[0]
+    electronics.read(obj)
+    part = case.enclosures(obj)[0]
+    say(close(halves(part)[0].Volume, volume, 1e-6), "saved and opened: the same", halves(part)[0].Volume)
+    before = box(halves(part)[1])
+    with electronics.edit(obj, "Outline") as design:
+        board_ops.set_outline(design, board_ops.rectangle(0, 0, 50 * MM, 40 * MM))
+    say(box(halves(part)[1])[4] - before[4] == 0 and box(halves(part)[1])[1] == before[1] - 10, "... and it still follows", (before, box(halves(part)[1])))
+    App.closeDocument(doc.Name)
+
+
+def choices():
+    doc, obj = scene("Chosen", mounts=False)
+    found = case.openings(obj)
+    say([one[1:] for one in found] == [("J1", True)], "the connector at the edge is offered", found)
+    part = case.make(obj, {"Radius": 0}, chosen={found[0][0]: False})
+    want = by_hand(part, stands=0, cut=False)
+    say(close(halves(part)[0].Volume, want[0], 1e-3), "no cut-out when it is not wanted, no standoffs without holes", (halves(part)[0].Volume, want[0]))
+    case.choose(part, {found[0][0]: True})
+    want = by_hand(part, stands=0)
+    say(close(halves(part)[0].Volume, want[0], 1e-3) and close(halves(part)[1].Volume, want[1], 1e-3), "chosen later: both halves are cut", [h.Volume for h in halves(part)])
+    with electronics.edit(obj, "Holes") as design:
+        board_ops.place_footprint(design, packages.make("MountingHole_M3_3.2mm"), 40 * MM, 15 * MM, reference="H1")
+    want = by_hand(part, stands=1)
+    say(close(halves(part)[0].Volume, want[0], 1e-3), "a mounting hole comes: a standoff", (halves(part)[0].Volume, want[0]))
+    second = case.make(obj)
+    say(value(second, "Wall") == 2 and case._load(second)["prefix"] == "Case2" and len(case.enclosures(obj)) == 2, "a second box has its own parameters")
+    App.closeDocument(doc.Name)
+    doc = bc.new_doc("Bare")
+    obj = electronics.create(doc, "Bare", design=model.new_design("Bare"))
+    try:
+        case.make(obj)
+        say(False, "a board without an outline is refused")
+    except electronics.ElectronicsError as exc:
+        say("outline" in str(exc).lower() and not doc.findObjects("App::Part", Label=".*Enclosure"), "a board without an outline is refused", exc)
+    App.closeDocument(doc.Name)
+
+
+def main():
+    for part_ in (made, follows, by_parameter, choices):
+        try:
+            part_()
+        except Exception as exc:
+            import traceback
+
+            traceback.print_exc()
+            say(False, "%s stopped" % part_.__name__, exc)
+    print("[Fission 180] electronics enclosure done %d" % COUNT[0])

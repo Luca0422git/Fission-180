@@ -18,7 +18,7 @@ from . import electronics_pcb_draw as picture_
 from . import electronics_pcb_tools as tools
 from . import warn
 from .compat import QtCore, QtWidgets
-from .ecad import board_ops, drc, model, outline, place
+from .ecad import board_ops, drc, model, outline, place, tidy
 from .electronics_canvas import Canvas, EditorPage, length_text
 from .electronics_pcb_draw import title
 from .electronics_pcb_panels import MIXED, Errors, Inspector, Layers, Row
@@ -37,6 +37,8 @@ def many(count, word):
 
 
 class BoardEditor(EditorPage):
+    ahead = None  # (the design, its drc.Live): worked out before the editor is made, beside the window; used once
+
     def __init__(self, hold, look=None, parent=None):
         inch = hold.unit == "inch"
         grids = GRIDS_INCH if inch else GRIDS_MM
@@ -45,6 +47,8 @@ class BoardEditor(EditorPage):
         self.setObjectName("Fission180PcbEditor")
         self.hold = hold
         self.look = picture_.Look()
+        self.dimensions = {"way": "parallel", "layer": "Dwgs.User"}
+        self.bundles = {False: {"width": 0, "gap": 0}, True: {"width": 0, "gap": 0}}  # Route Differential Pair, Route Multiple
         self.routing = {"mode": "walk", "corner": "45", "loops": True, "width": 0, "via": 0, "drill": 0, "via_net": ""}
         self.filtered = set()  # kinds a click does not take
         self.live_on = True
@@ -122,7 +126,11 @@ class BoardEditor(EditorPage):
         design = self.design
         self._draft = self._table = None
         self.zero = tuple(design.link.origin or (0, 0))
-        self.live = drc.Live(design, "mm" if self.unit == "mm" else "in")
+        ahead, BoardEditor.ahead = BoardEditor.ahead, None
+        if ahead is not None and ahead[0] is design:
+            self.live = ahead[1]
+        else:
+            self.live = drc.Live(design, "mm" if self.unit == "mm" else "in")
         if self.look.active not in design.board.copper:
             self.look.active = design.board.copper[0]
         self.look.many = len(design.board.copper) > 2
@@ -622,6 +630,8 @@ class BoardEditor(EditorPage):
             add("Rotate 90\u00b0", "", lambda: self.turn_chosen(90))
             if parts:
                 add("Turn Over to the Other Side", "", self.flip_chosen)
+                if command("replace"):
+                    add("Replace...", "", command("replace"))
             if kinds <= {"track", "via"}:
                 add("Ripup\tU", "", lambda: self.rip_up(self.chosen_uids()))
                 add("Ripup from Pad to Pad", "", lambda: self.rip_up(self.chosen_uids(), "path"))
@@ -665,6 +675,14 @@ class BoardEditor(EditorPage):
         self.show_panel(self.inspector)
         return self.canvas.start(tools.RouteTool(self))
 
+    def start_bundle(self, multiple=False):
+        """Route Differential Pair, Route Multiple."""
+        from .electronics_pcb_bundle import BundleTool
+
+        self.canvas.setFocus()
+        self.show_panel(self.inspector)
+        return self.canvas.start(BundleTool(self, multiple))
+
     def start_via(self):
         self.show_panel(self.inspector)
         return self.canvas.start(tools.ViaTool(self))
@@ -678,6 +696,13 @@ class BoardEditor(EditorPage):
 
     def start_measure(self):
         return self.canvas.start(tools.MeasureTool(self))
+
+    def start_dimension(self):
+        from .electronics_pcb_dimension import DimensionTool
+
+        self.canvas.setFocus()
+        self.show_panel(self.inspector)
+        return self.canvas.start(DimensionTool(self))
 
     def _needs(self, words="Choose something on the board first."):
         uids = self.chosen_uids()
@@ -790,6 +815,42 @@ class BoardEditor(EditorPage):
             return self.say("Click on a trace.")
 
         return self.canvas.start(tools.SpotTool(self, "Split", "Click on a trace where it gets a corner", put))
+
+    def start_miter(self):
+        """Corners of traces are cut off or rounded, one click each."""
+        how = self.corner_kind = getattr(self, "corner_kind", None) or {"size": MM, "rounded": False}
+
+        def put(x, y):
+            if self.edit("Miter", lambda design: tidy.miter(design, x, y, how["size"], how["rounded"], self.canvas.tool.reach * 2)):
+                self.say("Click the next corner.")
+
+        def rows():
+            return [Row("Corner", "choice", how["rounded"], lambda v: how.update(rounded=v), [(False, "Straight"), (True, "Rounded")]),
+                    Row("Size", "length", how["size"], lambda v: how.update(size=v), hint="From the corner to where the cut begins")]
+
+        self.show_panel(self.inspector)
+        return self.canvas.start(tools.SpotTool(self, "Miter", "Click a corner of a trace", put, rows=rows, exact=True))
+
+    def optimize(self):
+        """Pieces of traces that go straight on become one: of the chosen ones, or everywhere."""
+        chosen = [uid for uid in self.chosen_uids() if self.table()[uid][0] == "track"]
+        nets = {self.thing(uid).net for uid in chosen}
+        uids = [one.uid for one in self.board.tracks if one.net in nets] if chosen else None
+        if not self.board.tracks:
+            return self.say("There is nothing routed yet.")
+        trial = self.design.copy()
+        if not tidy.optimize(trial, uids):
+            return self.say("There is no needless joint in %s." % ("these traces" if chosen else "the traces"))
+        told = []
+
+        def change(design):
+            before = {one.uid: (one.x1, one.y1, one.x2, one.y2) for one in design.board.tracks}
+            told.append(tidy.optimize(design, uids))
+            return [one.uid for one in design.board.tracks if before[one.uid] != (one.x1, one.y1, one.x2, one.y2)]
+
+        self.edit("Optimize", change)
+        if told:
+            self.say("%d piece%s of traces taken together. The copper is as it was." % (told[0], "" if told[0] == 1 else "s"))
 
     def name_chosen(self, value=False):
         """Name (N) and Value (V)."""
