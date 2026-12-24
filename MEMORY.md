@@ -45,9 +45,14 @@ merge" (session_01FXUmC6zUCXDSzGwDJ7Bsy2) merges the three feature sessions when
 - Found by independent readers who tried to build a wrong green, after the makers' own tests were green: plan that reader before the features.
 - Decided: no new library; a form that holds is recommended beside a solid that is only close; rounding skin corners stays off
   (`voxel_body_core.FILLET`), the next try is only for a part that is weak in such a corner.
+- 24 Dec, last findings, all in: a pass on ONE mesh counts only from 2.0 times what is wanted (Windows and Linux gave 2.92 and 3.76 for one
+  bar with 3 wanted: 2.92 is right); shapes remembered by `refind`, `simulation._MEASURED` and `_LOCAL_SHAPES` are given back when a check
+  closes (a search had grown to 5 GB); an avoided body in a cut part gets round corners.
 - Open, for a patch: parts often come out "Close to the limit" and need 5 to 10 % more weight; the first check of a form takes about six
   minutes, hardly any of it in the solver; the two older corner rules ask only the middle of an edge (code on a local branch, idea in the
   parity page); searches take 20 minutes to hours; Fine is not timed; no real part or box was measured.
+- To look at: with one editable form of 696 smooth faces FreeCAD's own cut gave a kept body back whole (`generative_real_check`, "free"); the
+  form itself was sound (weight, strength, holes). Whoever cuts such a form with another body may meet that. Not proven on the kept form.
 - Branches `next/bench*` are measuring records: take single files, never merge them. `next/gen-b-set`, `next/gen-*-trial`: never merge.
 **2026-12-23/24: the Electronics workspace, on its own branch `next/electronics`, NOT in 6.0 (session_01FXUmC7YT4NhFbE7QxCZdvz).** Luca's
 goal: Fusion's Electronics workspace (Schematic, 2D PCB, 3D PCB, Library, linked), native code only, for the release after 6.0; no hard stop

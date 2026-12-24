@@ -1330,3 +1330,12 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
 - **How long a patch takes now** (6.0.1, 2026-12-24): full tests 1 h to 1 h 25, then the release run 1 h 15 to 1 h 55: its Linux part tests
   the finished program again, and GitHub's machines differ by almost a factor of two (that part may take 150 minutes at most). A
   background watch here ends after two hours; the run on GitHub goes on without it.
+- **Two machines that disagree are a finding, not a nuisance** (2026-12-24): the same optimized bar passed on Linux (3.76) and failed on
+  Windows (2.92, 3 wanted). Not the machine: the meshes differed, a pass on one mesh was believed from 1.25 times what was wanted, and Windows
+  was right. The limit is 2.0 now. Moving the test's number would have shipped a wrong "strong enough".
+- **A remembered shape of a scratch design lives as long as the session** (2026-12-24): three small caches (24 shapes, 500 bodies, 8 shapes)
+  held every body the strength check had looked at, 0.3 GB each. Who closes a scratch design empties what was remembered of it
+  (`refind.forget_since`, `simulation.forget_shapes`). To find such a thing: solve the same body five times and empty the caches one by one.
+- **After a merge, compare the arguments of shared functions, not only the text** (2026-12-24): `simulation_studies_core.refused_item` had got a
+  fourth argument on one branch, two modules answered it with three on another; git saw no conflict, and Electronics Cooling's dialog did not
+  open. `test_simulation_own` compares them now.

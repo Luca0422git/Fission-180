@@ -45,6 +45,8 @@ means that the check gives two numbers with the 2 between them: the part may hol
 | Milling from above and below, 6 mm cutter | 46.2 g | **holds** | 2.34 | 6 | 41 min |
 | Any shape | 47.2 g | **holds** | 2.34 | 5 | 49 min |
 | Own weight pulls too | 50.3 g | **holds** | 2.41 | 2 | 19 min |
+| Any shape (a new search, 24 December) | 41.9 g | **holds** | 2.20, its form 2.18 | 6 | 40 min, beside another search |
+| Milling (a new search, 24 December) | 47.5 g | **holds** | 2.17 | 6 | the run ended early, out of memory (mended since) |
 | 3D print, upwards | 52.5 g | **holds** | 2.59 | | the run ended early, out of memory |
 | Cutting, with round corners round the avoided body (a new search, 24 December) | 44.8 g | **holds** | 2.31 | 6 | 24 min |
 | Own weight pulls too (a new search, 24 December) | 47.4 g | **holds** | 2.45 | | 12 min; its editable form was not fully checked: it could not be meshed finer |
