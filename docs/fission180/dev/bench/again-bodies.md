@@ -15,4 +15,4 @@ Each FCStd: the design, its study (held faces, forces, load cases, material, ask
 
 With `settle_look.py`: `LOOK_FILE=again-cut.FCStd LOOK_COARSE=1`. The bracket has no outcome in its file, the body comes on its own: `LOOK_FILE=again-bracket.FCStd LOOK_BREP=again-bracket-body1.brep.gz`, without `LOOK_COARSE`; its first mesh must give 106783 nodes and 1.102.
 
-Shape Optimization: no saved designs were kept. There are three bodies, `shape-settles-light.brep`, `shape-settles-limit.brep`, `shape-settles-sharp.brep` (asked 2 each; found 2.427, 1.534, 2.913 on the first mesh); their loads come from `shape_study_check.settles('light' | 'limit' | 'sharp')`, which makes the body anew.
+Shape Optimization: no saved designs were kept. There are three bodies, `shape-settles-light.brep`, `shape-settles-limit.brep`, `shape-settles-sharp.brep` (light and limit: 2 asked; for sharp none was found in the test; safety 2.427, 1.534, 2.913 on the first mesh); their loads come from `shape_study_check.settles('light' | 'limit' | 'sharp')`, which makes the body anew.
