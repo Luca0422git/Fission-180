@@ -4082,8 +4082,12 @@ def _solver_cards(
             for sub in subs[item.Name]:
                 taken.update(mesh.nodes_of(model, sub))
             continue
-        item_rows, nodes = _constraint_rows(item, model, mesh, subs[item.Name])
-        if not nodes:
+        own = side.rounds(item, model, subs[item.Name]) if side is not None else ()
+        rest = [s for s in subs[item.Name] if s not in own]
+        item_rows, nodes = _constraint_rows(item, model, mesh, rest)
+        for sub in own:
+            taken.update(mesh.nodes_of(model, sub))
+        if not nodes and not own:
             raise SimulationError(
                 "%s found no mesh nodes on what it holds: make the mesh finer there." % item.Label
             )
@@ -4148,6 +4152,7 @@ def _solver_cards(
         if kind == "spc" and data[1]:
             moved.setdefault((node, data[0]), source)
     if side is not None:
+        side.hold_rounds(model, mesh)
         side.stiffen(model, mesh, subs, set(directions) | {n for n, _dof in tied})
     loads, loads_by = {}, {}
     for item in items(study, "load", case):
@@ -5385,8 +5390,12 @@ class Job:
         elif self._contact_info:
             youngs = max(m[1] for m in materials)
             penalty = core.contact_penalty(youngs, self.mesh_info.get("size") or 1.0)
+            follows = self._side is not None and self._side.bends
+            found = self._contact_info
+            if follows:
+                found = self._side.reaching(found, cards)
             lines, nonlinear = sio.contact_cards(
-                self._contact_info, penalty, tied_down, self._equation_nodes, taken
+                found, penalty, tied_down, self._equation_nodes, taken, bends=follows
             )
             extra["model"] += "\n".join(lines) + "\n"
             extra["nonlinear"] = nonlinear

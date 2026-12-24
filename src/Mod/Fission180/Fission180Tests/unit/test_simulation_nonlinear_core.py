@@ -5,6 +5,8 @@ came, and the sentences."""
 import math
 import unittest
 
+import numpy as np
+
 from fission180 import simulation_core as core
 from fission180 import simulation_nonlinear_core as nl
 from fission180 import simulation_studies_core as rules
@@ -102,6 +104,12 @@ class Materials(unittest.TestCase):
         self.assertEqual("elastic", made["model"])
         self.assertIn("breaks at 38.8 MPa", made["said"])
         self.assertEqual("", nl.behaviour("ABS", abs_card, {"model": "elastic"})["said"])
+
+    def test_how_far_a_face_turned(self):
+        points = np.array([[0.0, 0, 0], [3, 0, 0], [0, 2, 0], [1, 1, 1]])
+        c, s = math.cos(0.3), math.sin(0.3)
+        turned = points @ np.array([[c, s, 0], [-s, c, 0], [0, 0, 1]]) + 5.0
+        self.assertAlmostEqual(math.degrees(0.3), nl.turned_by(points, turned), 6)
 
     def test_a_rubber_is_as_stiff_as_its_card_at_small_strains(self):
         c10, d1 = nl.rubber_numbers({"youngs_mpa": 3.0, "poisson": 0.49})

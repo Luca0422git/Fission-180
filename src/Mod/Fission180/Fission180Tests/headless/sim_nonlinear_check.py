@@ -220,6 +220,48 @@ def swings_unheld(doc):
         bad("the lever is held by nothing but its pin and has a stress of %s MPa" % high)
 
 
+@case
+def shaft_turns(doc):
+    """A shaft in a Frictionless bore on a slanted axis, turned by its arm: nothing holds it back. Pulled
+    along the bore it stretches as in Static Stress."""
+    place = App.Placement(V(3, 4, 5), App.Rotation(V(1, 2, 0.5), 50))
+    arm = Part.makeBox(30, 6, 6, V(0, -3, 20))
+    round_face = lambda f: f.Surface.TypeId == "Part::GeomCylinder"
+    shaft = make_body(doc, Part.makeCylinder(5, 20).fuse(arm).removeSplitter(), "Shaft")
+    materials.assign(shaft, "steel")
+    shaft.Placement = place
+    doc.recompute()
+
+    def there(elements, point):
+        point = place.multVec(V(*point))
+        return next(i for i, e in enumerate(elements, 1) if near((e.CenterOfMass - point).Length, 0, 1e-4))
+
+    study = study_of(doc, [shaft], 6.0, steps=2)
+    held = hold(study, [(shaft, one_face(shaft, round_face))], "frictionless")
+    hold(study, [(shaft, "Face%d" % there(shaft.Shape.Faces, (0, 0, 0)))], "frictionless")
+    up = place.Rotation.multVec(V(0, 1, 0))
+    k = max(range(3), key=lambda i: abs(up[i]))
+    way = {a: None for a in "xyz"}
+    way["xyz"[k]] = math.copysign(15.0, up[k])
+    hold(study, [(shaft, "Edge%d" % there(shaft.Shape.Edges, (30, -3, 23)))], "displacement", **way)
+    done = solve(study)
+    if done["stats"]["von_mises"]["max"] > 0.1 or done["reactions"][held.Label]["total"] > 0.1:
+        bad("the shaft turns freely but feels %s" % done["reactions"])
+
+    bar = make_body(doc, Part.makeCylinder(5, 20), "Bar")
+    materials.assign(bar, "steel")
+    found = {}
+    for kind in (KIND, "static_stress"):
+        study = sim.create_study(doc, kind, study_bodies=[bar])
+        sim.set_settings(study, {"mesh": {"size_mm": 5.0}})
+        hold(study, [(bar, one_face(bar, round_face))], "frictionless")
+        hold(study, [flat(bar, 2, 0.0)], "frictionless")
+        hold(study, [(bar, "Vertex1")], "displacement", x=None, y=0.0, z=None)
+        push(study, "force", [flat(bar, 2, 20.0)], magnitude=5000.0, direction="vector", vector=[0, 0, 1])
+        found[kind] = sim.solve(study, timeout=600)["stats"]["displacement"]["max"]
+    check("Bar pulled along its frictionless bore, mm", found["static_stress"], found[KIND], 0.2)
+
+
 # -- yielding --------------------------------------------------------------------------------------
 @case
 def bent_past_yield(doc):
@@ -393,6 +435,59 @@ def leaves(doc):
     stiff = 2.0 * material(study, parts[0])["youngs_mpa"] * b * h**3 / 12.0
     down = -moved(study, "t2", (0, length))[2]
     check("Two leaves that slide: the tip goes down, mm", force * length**3 / (8.0 * stiff), down, 2.0)
+
+
+@case
+def leaves_slide(doc):
+    """Two leaves with a Sliding contact, bent far together: they slide along each other and stay on each
+    other. Bent a little they do what Static Stress says."""
+    length, b, h = 60.0, 6.0, 2.0
+    lower, upper = box(doc, length, b, h, name="Lower"), box(doc, length, b, h, name="Upper")
+    upper.Placement.Base = upper.Placement.Base + V(0, 0, h)
+    doc.recompute()
+    small = {}
+    for kind, force in ((KIND, 1200.0), (KIND, 1.0), ("static_stress", 1.0)):
+        study = sim.create_study(doc, kind, study_bodies=[lower, upper])
+        sim.set_settings(study, {"mesh": {"size_mm": 6.0}})
+        if kind == KIND:
+            sim.set_settings(study, {"steps": 2})
+            for body in (lower, upper):
+                steps.set_choice(study, body, {"model": "elastic"})
+        sim.set_contact(study, lower, upper, "sliding")
+        hold(study, [flat(lower, 0, 0.0), flat(upper, 0, 0.0)])
+        push(study, "force", [flat(upper, 0, length)], magnitude=force, direction="vector", vector=[0, 0, -1])
+        done = sim.solve(study, timeout=600)
+        if force == 1.0:
+            small[kind] = done["stats"]["displacement"]["max"]
+            continue
+        for moment in ("t1", "t2"):
+            apart = _apart(sim.results(study, moment), h / 2)
+            print("| Leaves that slide: farthest apart, mm | 0 | %.4f | |" % apart, flush=True)
+            if apart > 0.05:
+                bad("the leaves are %.3f mm apart or in each other (%s)" % (apart, moment))
+    check("Leaves that slide, bent a little, mm", small["static_stress"], small[KIND], 0.2)
+
+
+def _apart(res, height):
+    """The farthest that a node of the upper leaf is from the lower leaf's face, both at `height` at the
+    start and seen from the side; those past its end are left out."""
+    twins = {}
+    for p, d in zip(res.points, res.displacements()):
+        if near(p.z, height):
+            twins.setdefault((round(p.x, 3), round(p.y, 3)), []).append(p + d)
+    pairs = [(x, both) for (x, _y), both in sorted(twins.items()) if len(both) == 2]
+    lower = sorted((both[0].x, both[0].z) for _x, both in pairs)
+    worst = 0.0
+    for _x, both in pairs:
+        q = (both[1].x, both[1].z)
+        for a, c in zip(lower, lower[1:]):
+            if a[0] <= q[0] <= c[0] and c[0] - a[0] > 1e-6:
+                along = (c[0] - a[0], c[1] - a[1])
+                worst = max(
+                    worst, abs((q[0] - a[0]) * along[1] - (q[1] - a[1]) * along[0]) / math.hypot(*along)
+                )
+                break
+    return worst
 
 
 # -- what a person does with it --------------------------------------------------------------------

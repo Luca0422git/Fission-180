@@ -374,6 +374,31 @@ def element_faces(mesh, face_elements):
     return out
 
 
+def smooth_faces(mesh, start, skin, least=0.94):
+    """The element faces of `skin` ([(volume, CalculiX face number)]) that go on from those of `start`
+    without an edge: the next one is turned by less than about 20 degrees (`least`: its cosine)."""
+    corners, normals, by_edge = {}, {}, {}
+    for row in set(skin) | set(start):
+        nodes = mesh.volumes[row[0]]
+        a, b, c = corners[row] = tuple(nodes[k] for k in CCX_TET_FACES[row[1] - 1])
+        p = [mesh.nodes[n] for n in (a, b, c)]
+        normal = _cross(_sub(p[1], p[0]), _sub(p[2], p[0]))
+        length = math.sqrt(_dot(normal, normal)) or 1.0
+        normals[row] = tuple(q / length for q in normal)
+        for edge in ((a, b), (b, c), (c, a)):
+            by_edge.setdefault(frozenset(edge), []).append(row)
+    found, todo = set(start), list(start)
+    while todo:
+        row = todo.pop()
+        a, b, c = corners[row]
+        for edge in ((a, b), (b, c), (c, a)):
+            for other in by_edge[frozenset(edge)]:
+                if other not in found and _dot(normals[row], normals[other]) >= least:
+                    found.add(other)
+                    todo.append(other)
+    return sorted(found)
+
+
 class Soft(tuple):
     """A row of write_input's `materials` for the inside of a lattice, a softer solid: its youngs and
     poisson are only about right; elastic: its *ELASTIC cards; turned: None, or its own x and y
@@ -688,6 +713,8 @@ def split_contacts(mesh, pairs, face_solids):
                 "friction": float(pair.get("friction", 0.0)),
                 "penetration": pair.get("penetration", "symmetric"),
                 "pairs": sorted(twin.items()),
+                "a": sorted({i for i, _j in own}),
+                "b": sorted({j for _i, j in own}),
                 "a_faces": sorted((v, f) for v, f, _c, _o in a_faces),
                 "b_faces": sorted((v, f) for v, f, _c, _o in b_faces),
                 "normals": normals,
@@ -711,13 +738,21 @@ def _equation(terms):
     return lines
 
 
-def contact_cards(contacts, penalty, held=(), in_equations=None, taken=()):
+# A Sliding contact between parts that turn far: the pull it could take (x the penalty stiffness), and how
+# far a node may be off the other face (x the size of its element face) and still be held to it
+SLIDING_PULL = 1.0e4
+SLIDING_NEAR = 0.05
+
+
+def contact_cards(contacts, penalty, held=(), in_equations=None, taken=(), bends=False):
     """(CalculiX lines before the step, nonlinear) for the contacts split_contacts made:
     Separation and Rough as node-to-face penalty contact (the second body's nodes slave to the
     first's faces), Sliding as an equation per node and its twin (they move together across the
     contact, freely along it), No Contact as nothing. `penalty`: MPa per mm of overclosure
     (simulation_core.contact_penalty); `held`: nodes a constraint holds (an equation must not
-    work out a held direction); `taken`: (node, dof) a connector's equation works out."""
+    work out a held direction); `taken`: (node, dof) a connector's equation works out; `bends`:
+    the study follows large movements, where a Sliding contact is a node-to-face contact that pulls as
+    it pushes (an equation would keep the direction the faces have at the start)."""
     from . import simulation_core as core
 
     # the directions a constraint holds at each node: an equation must not work one out
@@ -734,7 +769,8 @@ def contact_cards(contacts, penalty, held=(), in_equations=None, taken=()):
         in_equations = set()  # (filled: the nodes in a Sliding contact's equations)
     for k, c in enumerate(contacts, 1):
         kind = c["type"]
-        if kind in core.CONTACT_NONLINEAR and c["a_faces"] and c["b_faces"]:
+        slides = bends and kind == "sliding"
+        if (slides or kind in core.CONTACT_NONLINEAR) and c["a_faces"] and c["b_faces"]:
             nonlinear = True
             lines.append("** contact %d: %s (%s)" % (k, c["label"], core.contact_title(kind)))
             for name, faces in (("SFCA%d" % k, c["a_faces"]), ("SFCB%d" % k, c["b_faces"])):
@@ -742,7 +778,13 @@ def contact_cards(contacts, penalty, held=(), in_equations=None, taken=()):
                 lines += ["%d,S%d" % (v, f) for v, f in faces]
             lines.append("*SURFACE INTERACTION, NAME=SFCI%d" % k)
             lines.append("*SURFACE BEHAVIOR, PRESSURE-OVERCLOSURE=LINEAR")
-            lines.append("%.6g,%.6g" % (penalty, core.CONTACT_PULL))
+            if slides:
+                # p = K d (1/2 + atan(d / e) / pi), e = pi pull / K: with a pull this far above every
+                # stress a spring of K / 2 both ways, there from the first moment on
+                law = (2.0 * penalty, SLIDING_PULL * penalty, SLIDING_NEAR)
+                lines.append("%.6g,%.6g,%.6g" % law)
+            else:
+                lines.append("%.6g,%.6g" % (penalty, core.CONTACT_PULL))
             friction = core.ROUGH_FRICTION if kind == "rough" else c["friction"]
             if friction > 0:
                 lines.append("*FRICTION")
