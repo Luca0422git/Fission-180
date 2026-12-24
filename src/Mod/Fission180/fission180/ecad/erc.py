@@ -81,6 +81,7 @@ NOT_CHECKED = {
     "simulation_model_issue": "the simulator says it when it reads the models",
 }
 
+_BLANKS = re.compile("[\\s\u200b-\u200f\u2060\ufeff]+")
 KINDS = ("input", "output", "bidirectional", "tri_state", "passive", "free", "unspecified", "power_in", "power_out",
          "open_collector", "open_emitter", "no_connect")  # fmt: skip
 KIND_NAMES = ("input", "output", "bidirectional", "tri-state", "passive", "free", "unspecified", "power input", "power output",
@@ -484,18 +485,19 @@ class _Check:
                      else "net", one[1] if group.bus else group.net), group.use, [one[3], two[3]], _spot(one[3]))  # fmt: skip
 
     def _similar(self, everywhere, by_text):
-        """Names that differ by upper and lower case only."""
+        """Names that look the same and are not: upper and lower case, blanks (a file may have them), signs that nobody sees."""
         low = {}
         for names in [everywhere] + list(by_text.values()):
             for text, many in names.items():
-                low.setdefault(text.lower(), {}).setdefault(text, many[0])
+                low.setdefault(_BLANKS.sub("", text.lower()) or text, {}).setdefault(text, many[0])
         for texts in low.values():
             many = list(texts.items())
             for index, (text, (group, giver)) in enumerate(many[1:], 1):
                 for other, (_group, first) in many[:index]:
                     power = [isinstance(one[3], netlist.PinAt) for one in (giver, first)]
                     rule = "similar_power" if all(power) else "similar_label_and_power" if any(power) else "similar_labels"
-                    self.add(rule, '"%s" and "%s" differ in upper and lower case only: they are two nets.' % (text, other), group.use,
+                    what = "upper and lower case" if len(text) == len(other) and text.lower() == other.lower() else "blanks or signs that are not seen"
+                    self.add(rule, '"%s" and "%s" differ in %s only: they are two nets.' % (text, other, what), group.use,
                              [giver[3], first[3]], _spot(giver[3]))  # fmt: skip
 
     # ------------------------------------------------------------------------------------------ buses, sheets

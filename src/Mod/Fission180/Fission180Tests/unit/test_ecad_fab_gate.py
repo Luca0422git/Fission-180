@@ -134,3 +134,19 @@ def test_a_hole_that_is_not_drilled_and_vias_few_makers_make(lamp):
     lamp.board.vias.append(m.Via(2 * MM, 2 * MM, kind="micro", net="GND"))
     notes = said(lamp)[1]
     assert "Pad 1 of R1 has a hole" in notes and "do not go through the whole board" in notes
+
+
+@pytest.mark.parametrize("name, said_of_it", [("SDA ", "blanks"), ("S DA", "blanks"), ("S\u200bDA", "not seen"), ("sda", "case")])
+def test_a_name_that_only_looks_the_same(name, said_of_it):
+    design = m.new_design("Bus")
+    script_sch.run(design, [part("Resistor 0805", ref, {"1": net, "2": "GND"}) for ref, net in (("R1", "SDA"), ("R2", "SDA"), ("R3", "SCL"), ("R4", "SCL"))])
+    for label in design.schematic.top.labels:
+        if label.text == "SCL":
+            label.text = name
+    assert said_of_it in said(design)[1]
+
+
+def test_a_mistyped_name():
+    design = m.new_design("Bus")
+    script_sch.run(design, [part("Resistor 0805", ref, {"1": net, "2": "GND"}) for ref, net in (("R1", "SDA"), ("R2", "SDL"))])
+    assert "goes to one pin only" in said(design)[1]
