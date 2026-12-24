@@ -298,17 +298,11 @@ def the_space():
     near(space.box[0], -15.0, "the box reaches the margin past the kept bodies")
     near(space.box[5], 15.0, "above too")
     # by hand: the box 90 x 30 x 20 less the tool 10 x 10 x 20, less two holes d 8 that stand 16 mm out on both sides (20 deep),
-    # less the room in front of each boss's two end faces, up to the box's end 5 mm on: 20 x 20 and a cube and 3.2 mm more all
-    # round, but for a round of 2.88 mm at its foot
-    import numpy as np
-
-    high = (np.arange(20000) + 0.5) / 20000 * 5
-    wide = core.step_for(space.box, gen.settings(study)) + 3.2 - 2.88 + np.sqrt(2.88**2 - np.maximum(2.88 - high, 0) ** 2)
-    in_box = np.minimum(wide, 5)  # (the box ends 5 mm beside the bosses, on three sides)
-    corner = lambda x, y: np.array([np.minimum(np.sqrt(np.maximum(w * w - ((np.arange(400) + 0.5) / 400 * min(x, w)) ** 2, 0)), y).mean() * min(x, w) for w in wide[100::200]])
-    area = 400 + 20 * (3 * in_box + wide)
-    heads = 4 * (area.mean() + 2 * corner(5, 5).mean() + 2 * corner(99, 5).mean() - math.pi * 16) * 5
+    # less the room in front of each boss's two end faces, up to the box's end 5 mm on: 20 x 20 at the face, 30 x 30 at the end
+    heads = 4 * ((30**3 - 20**3) / 6 - math.pi * 16 * 5)
     near(space.shape.Volume, 90 * 30 * 20 - 10 * 10 * 20 - 2 * math.pi * 16 * 20 - heads, "the space's volume", 1e-5)
+    screw = Part.makeCylinder(8, 5, V(0, 0, 10))  # (a head with its washer, twice as wide as the hole)
+    check(space.shape.common(screw).Volume < 1e-6, "a screw's head has its place on the boss", space.shape.common(screw).Volume)
     gen.change_settings(study, {"holes": False})
     filled = 90 * 30 * 20 - 10 * 10 * 20  # (the holes are free to grow into)
     near(gen.Space(study).shape.Volume, filled, "with the holes given up")
@@ -945,6 +939,44 @@ def renumbered():
     App.closeDocument(doc.Name)
 
 
+def bolts_get_in():
+    """Milled from above: over a bolt's head nothing grows, all the way up. Milled from the side, as far as the head needs."""
+    doc, left, right, away = design("Bolts")
+    study = gen.create_study(doc, keep=[left, right], avoid=[away])
+    sim.add_item(study, "constraint", "fixed", [hole(left)])
+    sim.add_item(study, "load", "force", [hole(right)], {"magnitude": 500.0, "direction": "vector", "vector": [0, 0, -1]})
+    gen.change_settings(study, {"detail": "draft", "margin": 25.0})
+    box, radius = bodies.global_shape(left).BoundBox, 4.0
+    middle = V(0.5 * (box.XMin + box.XMax), 0.5 * (box.YMin + box.YMax), box.ZMax)
+    for ways, over in ((["+z", "-z"], False), (["+z"], False), (["+y", "-y"], True)):
+        space = gen.Space(study, {"way": "mill", "ways": ways, "tool": 6.0, "depth": None})
+        solid = [space.shape.isInside(middle + V(6.0, 0, high), 1e-6, False) for high in (1.0, 2 * radius - 0.5, 2 * radius + 1.0, 24.0)]
+        check(solid == [False, False, over, over], "milled from %s: the room over a bolt" % ways, solid)
+        check(space.shape.isValid(), "and the space is sound")
+    under = gen.Space(study, {"way": "mill", "ways": ["+z"], "tool": 6.0, "depth": None}).shape.isInside(V(middle.x + 6.0, middle.y, box.ZMin - 2 * radius - 1.0), 1e-6, False)
+    check(under, "under the other end material may stand: no cutter comes from there")
+    App.closeDocument(doc.Name)
+
+
+def flat_strip():
+    """Beside a flat face that is held, new material keeps a cube away as far out as the face is. (It grew to the face's edge and stood
+    there in a sharp notch, where the hold ends: 3.59 of 2 became 1.37 in a part of 20 g, 2026-12-24.)"""
+    doc, left, right, away = design("Strip")
+    study = gen.create_study(doc, keep=[left, right], avoid=[away])
+    end = next("Face%d" % (i + 1) for i, f in enumerate(bodies.global_shape(left).Faces) if isinstance(f.Surface, Part.Plane) and f.normalAt(0, 0).x < -0.9)
+    sim.add_item(study, "constraint", "fixed", [(left, end)])
+    sim.add_item(study, "load", "force", [hole(right)], {"magnitude": 500.0, "direction": "vector", "vector": [0, 0, -1]})
+    gen.change_settings(study, {"detail": "draft", "margin": 12.0})
+    space, body_ = gen.Space(study), bodies.global_shape(left)
+    box, cube = body_.BoundBox, core.step_for(gen.Space(study).box, gen.settings(study))
+    print("[Fission 180] flat strip: a cube %.2f mm" % cube)
+    for name, at, out in (("under", V(box.XMin - 0.05, 0, box.ZMin), V(0, 0, -1)), ("over", V(box.XMin - 0.05, 0, box.ZMax), V(0, 0, 1)),
+                          ("beside", V(box.XMin - 0.05, box.YMax, 0.5 * (box.ZMin + box.ZMax)), V(0, 1, 0))):
+        free = [space.shape.isInside(at + out * (share * cube), 1e-6, False) for share in (0.1, 0.5, 0.95)]
+        check(not any(free), "a cube %s a held flat face stays free" % name, free)
+    App.closeDocument(doc.Name)
+
+
 def thin_ones():
     """A wall thinner than the cubes, kept or avoided, is there for the search too; the strength is what the study divides."""
     doc, left, right, away = design("Thin")
@@ -1056,4 +1088,4 @@ def main():
     except TypeError as exc:
         check(False, "the real optimizer takes what a try gives it", exc)
     stand_in()
-    run((studies_apart, checks_before, the_space, sheets, mouths, no_strips, faces_that_stay, outcomes_made, corrected, poor_ones, cancelled, the_real_study, undone, a_form, renumbered, turned, thin_ones, others_stay, refusal))
+    run((studies_apart, checks_before, the_space, sheets, mouths, no_strips, faces_that_stay, outcomes_made, corrected, poor_ones, cancelled, the_real_study, undone, a_form, renumbered, turned, bolts_get_in, flat_strip, thin_ones, others_stay, refusal))

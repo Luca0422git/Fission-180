@@ -14,6 +14,7 @@ Spec: docs/fission180/dev/briefs/next-generative.md; the arithmetic: generative_
 What does the work comes from the other pieces, through ENGINE (the tests put a stand-in there).
 """
 
+import copy
 import json
 import math
 import os
@@ -332,7 +333,8 @@ class _Rooms:
         self.along = "xyz".index(making["along"]) if making["way"] == core.CUT else None
         if making["way"] == core.MILL:
             self.foot = 0.525 * making["tool"]
-        self.sides = None  # (the space's box, a cube): set by Space
+        self.sides, self.rounds = None, None  # (the space's box, a cube), these rooms with rounds (front): set by Space
+        self.ways = [App.Vector(*core.SIDE_VECTORS[w]) for w in making["ways"]] if making["way"] == core.MILL else []
         up = making["up"] if making["way"] == core.PRINT else None
         self.up = App.Vector(*core.SIDE_VECTORS[up]) if up else None
         self.key = (self.opens, self.lean, self.foot, self.along, up)
@@ -379,6 +381,23 @@ class _Rooms:
         axis = max(range(3), key=lambda i: abs(out[i]))
         left = (box[axis + 3] - at[axis] if out[axis] > 0 else at[axis] - box[axis]) - deep
         return deep + left + 0.01 if abs(out[axis]) > 0.9999 and 0 < left < 0.3 * cube else deep
+
+    def through(self, room, out):
+        """`room`, open up to the space's side where a cutter comes from there. (Its far end had material over it, which the cutter cannot
+        reach under, and nobody gets a bolt in: 4.7 % of a holder's surface, 2026-12-24.)"""
+        if self.sides is None or not any(out.dot(way) > 0.9999 for way in self.ways):
+            return room
+        box, axis = self.sides[0], max(range(3), key=lambda i: abs(out[i]))
+        level = max(v.Point.dot(out) for v in room.Vertexes)
+        more = (box[axis + 3] if out[axis] > 0 else -box[axis]) - level
+        ends = [f for f in room.Faces if all(abs(v.Point.dot(out) - level) < 1e-6 for v in f.Vertexes)]
+        return room.fuse([f.extrude(out * (more + 0.01)) for f in ends]) if more > 0 and ends else room
+
+    def front(self):
+        """The rooms in front of a flat face that is held or loaded. A slope there is a steep one (it widens by a quarter of its depth):
+        what grew beside the face stood on its edge in a notch, right where the hold ends, and a part of 20 g fell from 3.59 to 1.37,
+        2026-12-24. So any shape has rounds there."""
+        return self if self.up is not None or self.opens != SLOPE else self.rounds
 
     def of(self, out):
         """How a room that opens along `out` is. (What stands round one that opens upwards hangs over nothing, so it is round for a
@@ -469,7 +488,7 @@ def _open_room(line, out, deep, wide, how):
         except Exception as exc:
             log("the room in front of a face has straight sides: %s" % exc)
             room = None
-    return room if room is not None else face.extrude(out * deep)
+    return how.through(room if room is not None else face.extrude(out * deep), out)
 
 
 def _mouth(shapes, mouth, out, radius, how=None):
@@ -493,7 +512,7 @@ def _mouth(shapes, mouth, out, radius, how=None):
     if room is None and how.opens == STRAIGHT:
         room = Part.makeCylinder(HEAD * radius, deep, mouth, out)
     if room is None:  # (a round that starts flush with the larger face would end what grows on it in an edge like a knife's)
-        room = Part.makeCone(HEAD * radius, HEAD * radius + deep / math.tan(math.radians(max(how.lean, 45.0))), deep, mouth, out)
+        room = how.through(Part.makeCone(HEAD * radius, HEAD * radius + deep / math.tan(math.radians(max(how.lean, 45.0))), deep, mouth, out), out)
     return [s for s in room.cut(shapes).Solids if s.Volume > 0]
 
 
@@ -518,7 +537,7 @@ def _in_front(study, keep, how=None, outs=None):
                 if type(face.Surface).__name__ != "Plane":
                     continue
                 deep = math.sqrt(face.Area)
-                room = _open_room(face.OuterWire, face.normalAt(0, 0), deep, 0.25 * deep, how)
+                room = _open_room(face.OuterWire, face.normalAt(0, 0), deep, 0.25 * deep, how.front())
                 rooms = [s for s in room.cut(keep).Solids if s.Volume > 0]
                 out += rooms
                 if outs is not None:
@@ -735,6 +754,8 @@ class Space:
         if how.opens != STRAIGHT:
             how.foot = max(how.foot, core.step_for(self.box, chosen)) + more * core.step_for(self.box, chosen)
         how.sides = (self.box, core.step_for(self.box, chosen))
+        how.rounds = copy.copy(how)
+        how.rounds.opens = ROUND
         self.sheet, self.layer = "", None  # (axis, low, high) of the sheet a cut part comes from
         slab = self._one_sheet(how.along, middle) if how.along is not None else []
         self.outs = []  # which way each room in front of a face opens
