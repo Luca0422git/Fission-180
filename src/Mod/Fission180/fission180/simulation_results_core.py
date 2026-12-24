@@ -674,6 +674,17 @@ OUT_OF_DATE = (
     "These results are out of date: the design or the study changed after the solve. Solve "
     "again to see results for the design as it is now."
 )
+OLD = "Out of date, solve again. It said: %s"
+
+
+def dated(state, head, old):
+    """(state, headline) as they are shown: of results out of date the headline itself says so, and
+    never in the colour of a good one. A doubt keeps its own colour."""
+    if not old or not head:
+        return state, head
+    return ("doubt" if state == "doubt" else "old"), OLD % head
+
+
 NOTHING_IN_COMMON = (
     "These studies have no result in common to compare: choose studies of the same type (a "
     "Thermal Stress study also compares with a Static Stress or a Thermal one)."
@@ -1749,7 +1760,7 @@ table { border-collapse: collapse; margin: 8px 0 16px 0; }
 th, td { border: 1px solid #c9ced6; padding: 4px 10px; text-align: left; font-size: 13px; }
 th { background: #eef1f5; }
 .verdict { padding: 10px 14px; border-radius: 6px; margin: 12px 0; }
-.below, .doubt { background: #fde2e1; } .meets { background: #fff3cd; } .above { background: #dbeafe; }
+.below, .doubt { background: #fde2e1; } .old { background: #ffe0b2; } .meets { background: #fff3cd; } .above { background: #dbeafe; }
 .none { background: #eef1f5; }
 .warning { background: #fff3cd; padding: 8px 12px; border-left: 4px solid #e8a400; }
 .limits { color: #5b6573; font-size: 12px; }
@@ -1843,6 +1854,7 @@ def _study_html(data):
     verdict_data = data.get("verdict")
     if verdict_data:
         state, head, advice = verdict_data
+        state, head = dated(state, head, data.get("out_of_date"))
         parts.append('<div class="verdict %s"><b>%s</b>' % (esc(state), esc(head)))
         if advice:
             parts.append("<ul>%s</ul>" % "".join("<li>%s</li>" % esc(a) for a in advice))
