@@ -802,6 +802,16 @@ class ReportTests(unittest.TestCase):
         self.assertEqual(text.count("<h2>Results</h2>"), 2)
         self.assertEqual(text.count('class="warning"'), 1)  # only Heavy is out of date
 
+    def test_a_headline_out_of_date_says_so_itself(self):
+        self.assertEqual(core.dated("above", "Strong", False), ("above", "Strong"))
+        self.assertEqual(core.dated("above", "Strong", True)[0], "old")
+        self.assertTrue(core.dated("above", "Strong", True)[1].startswith("Out of date, solve again"))
+        self.assertEqual(core.dated("doubt", "Do not trust", True)[0], "doubt")
+        self.assertEqual(core.dated("none", "", True), ("none", ""))
+        page = "".join(core._study_html({"out_of_date": True, "verdict": ("above", "Strong", [])}))
+        self.assertIn('class="verdict meets"><b>Out of date, solve again', page)
+        self.assertNotIn('class="verdict above"', page)
+
     def test_empty_report(self):
         text = core.report_html({})
         self.assertIn("Static Stress report", text)

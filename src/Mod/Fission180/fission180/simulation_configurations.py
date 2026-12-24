@@ -27,6 +27,7 @@ from . import configurations as conf
 from . import configurations_core
 from . import simulation as sim
 from . import simulation_configurations_core as core
+from . import simulation_meeting_core as meets
 from . import simulation_nonlinear_core as nl
 
 PROP = "Fission180SimConfigurations"  # on the study, JSON (saved in designs: keep the name)
@@ -352,6 +353,8 @@ def _stopped(kind, done):
         return ""
     if done.get("crushed"):
         return nl.CRUSHED % nl.moment_label(kind, done["moments"][-1]).lower()
+    if done.get("went_in"):
+        return meets.WENT_IN % (nl.moment_label(kind, done["moments"][-1]).lower(), *done["went_in"])
     return nl.stopped_sentence(
         kind, done["reached"], done["end"], bool(done.get("yields_at")), bool(done.get("contact"))
     )

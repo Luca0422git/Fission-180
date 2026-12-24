@@ -1,0 +1,152 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Small elements on the rounded edges that parts of a Quasi-Static study run over.
+
+A snap hook starts to climb on the rounded edge of its catch. With one or two flat pieces round that edge the
+contact finds no balance there and the solve stops. The rules and the numbers: simulation_contact_core.py."""
+
+import math
+
+from . import simulation_contact_core as rules
+from . import simulation_core as core
+from . import simulation_motion_core as motion
+from . import simulation_nonlinear as steps
+from . import simulation_studies as studies
+
+
+def rounded(face):
+    """The radius (mm) of a face that rounds off an outer edge or corner; None for any other face."""
+    import FreeCAD as App
+
+    surface = face.Surface
+    kind = surface.TypeId
+    if kind not in ("Part::GeomCylinder", "Part::GeomToroid", "Part::GeomSphere"):
+        return None
+    u0, u1, v0, v1 = face.ParameterRange
+    if kind == "Part::GeomCylinder" and u1 - u0 > rules.MOST_TURN:
+        return None  # (a pin or a hole, not an edge)
+    radius = surface.MinorRadius if kind == "Part::GeomToroid" else surface.Radius
+    u, v = (u0 + u1) / 2.0, (v0 + v1) / 2.0
+    # (from an outer edge the middle of the bend lies inside the body)
+    middle = face.valueAt(u, v) - App.Vector(face.normalAt(u, v)).normalize() * radius
+    away = middle - surface.Center
+    if kind != "Part::GeomSphere":
+        along = App.Vector(surface.Axis) * away.dot(surface.Axis)
+        away = away - along
+    off = away.Length
+    if kind == "Part::GeomToroid":
+        off = math.hypot(off - surface.MajorRadius, along.Length)
+    return radius if off < 1e-3 * radius else None
+
+
+def ways(study):
+    """{body name: [(least, most) per axis]} of how far each body is moved, as its movements say; None for one
+    that a load or a turn can take anywhere."""
+    sim, out = studies._sim(), {b.Name: [(0.0, 0.0)] * 3 for b in studies._sim().study_bodies(study)}
+    end = None
+    for item in sim.items(study, "all"):
+        if item.Suppressed:
+            continue
+        data = sim.item_data(item)
+        if data["category"] not in ("constraint", "load"):
+            continue
+        opts = core.options(data["category"], data["kind"], data["options"])
+        still = data["category"] == "constraint" and data["kind"] != "prescribed_rotation"
+        for body, _subs, _moved in sim.resolve_picks(item):
+            if not still:
+                out[body.Name] = None
+            elif data["kind"] == "prescribed_translation" and out.get(body.Name):
+                points = steps.item_curve(item) or motion.default_curve(motion.QUASI, end, "displacement")
+                row = out[body.Name]
+                for k, axis in enumerate("xyz"):
+                    far = [float(opts.get(axis) or 0.0) * m for _t, m in points]
+                    row[k] = (min(far + [row[k][0]]), max(far + [row[k][1]]))
+    if sim.settings(study)["gravity"]["on"]:
+        return {name: None for name in out}
+    return out
+
+
+def _own(study):
+    """{(body name, element name, "" for the whole body)} with a Local Mesh Control: that one counts."""
+    sim, out = studies._sim(), set()
+    for item in sim.items(study, "mesh"):
+        if not item.Suppressed:
+            out.update((body.Name, sub) for body, subs, _moved in sim.resolve_picks(item) for sub in subs)
+    return out
+
+
+def plan(study):
+    """The rounded edges that another body can run over: [(body, face, element size mm, whether all of them
+    together take too many elements)]."""
+    import Part
+
+    from . import simulation_motion
+    from . import simulation_simplify as simplify
+
+    sim = studies._sim()
+    pairs = [(a, b) for a, b, how in simulation_motion.pairs(study) if how["type"] == "separation"]
+    if not pairs:
+        return []
+    shapes = {b.Name: simplify.shape_of(study, b) for b in sim.study_bodies(study)}
+    usual = sim._global_size(study, Part.makeCompound(list(shapes.values())))
+    moved, own, found, area = ways(study), _own(study), {}, 0.0
+    for pair in pairs:
+        for mine, other in (pair, pair[::-1]):
+            box = shapes[other.Name].BoundBox
+            whole = (box.XMin, box.YMin, box.ZMin, box.XMax, box.YMax, box.ZMax)
+            ways_mine, ways_other = moved[mine.Name], moved[other.Name]
+            grown = None
+            if ways_mine is not None and ways_other is not None:
+                seen = [
+                    (ways_other[k][0] - ways_mine[k][1], ways_other[k][1] - ways_mine[k][0])
+                    for k in range(3)
+                ]
+                grown = motion.swept(whole, seen, rules.NEAR * box.DiagonalLength)
+            for index, face in enumerate(shapes[mine.Name].Faces, 1):
+                if (mine.Name, index) in found or {(mine.Name, ""), (mine.Name, "Face%d" % index)} & own:
+                    continue
+                here = face.BoundBox
+                here = (here.XMin, here.YMin, here.ZMin, here.XMax, here.YMax, here.ZMax)
+                if grown is not None and not motion.boxes_meet(here, grown):
+                    continue
+                radius = rounded(face)
+                size = rules.bend_size(radius, usual) if radius else None
+                if size:
+                    found[mine.Name, index] = (mine, face, size)
+                    area += face.Area / size**2
+    return [row + (area > rules.MOST_BENDS,) for row in found.values()]
+
+
+def finer(side):
+    """{model face index: element size mm} for simulation._size_fields. side: a simulation_motion.Moving."""
+    sim, job, out = studies._sim(), side.job, {}
+    rows = [row for row in plan(job.study) if not row[3]]
+    if not rows:
+        return out
+    model = job._model_shape.Faces
+    for index, solids in sim._face_solids(job._model_shape).items():
+        names = {job._owners[k - 1].Name for k in solids}
+        for body, face, size, _many in rows:
+            if body.Name in names and _same(model[index - 1], face):
+                out[index] = min(size, out.get(index, size))
+    if out:
+        side.note(rules.BENDS % core.fmt(min(out.values()), 3))
+    return out
+
+
+def _same(one, other):
+    """Whether a face of the model is one of a body, or a piece of it."""
+    if one.Surface.TypeId != other.Surface.TypeId or one.Area > 1.001 * other.Area:
+        return False
+    u0, u1, v0, v1 = one.ParameterRange
+    point = one.valueAt((u0 + u1) / 2.0, (v0 + v1) / 2.0)
+    return other.isInside(point, 1e-4, True)
+
+
+def checks(study):
+    """[(level, sentence)] for the pre-check."""
+    out, said = [], set()
+    for body, _face, size, many in plan(study):
+        if many and body.Name not in said:
+            said.add(body.Name)
+            out.append(("warning", rules.MANY_BENDS % (body.Label, core.fmt(size, 3))))
+    return out

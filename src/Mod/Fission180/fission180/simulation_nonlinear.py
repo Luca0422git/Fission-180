@@ -569,9 +569,10 @@ class Steps(meeting.Meeting, studies.Side):
         plastic = any(b["yield"] for b in self.behaviours.values())
         f.write(self.step(text, plastic, self.touching or bool(extra.get("contact_output"))))
 
-    def _paced(self, points):
-        """A curve on the solver's clock."""
-        return points if self.pace == 1.0 else tuple((t * self.pace, m) for t, m in points)
+    def _paced(self, points, by=None):
+        """A curve on the solver's clock (or, with by, from it)."""
+        by = by or self.pace
+        return points if by == 1.0 else tuple((t * by, m) for t, m in points)
 
     def step(self, inner, plastic, contact):
         """The solver's step. inner: what is in it; contact: whether bodies touch."""
@@ -679,6 +680,7 @@ class Steps(meeting.Meeting, studies.Side):
             wrong.whole = True
             raise wrong
         self._leave_out_crushed()
+        self._leave_out_inside()
         self.pin_forces = {
             name: [(t / self.pace, force) for t, force in rows]
             for name, rows in nl.reactions_over(self.text()).items()
@@ -735,7 +737,7 @@ class Steps(meeting.Meeting, studies.Side):
             text = f.read()
         wanted = set(self.held).union(*self.carried.values())
         self.at_held = [
-            (points, core.inp_loads_at(text, wanted, name))
+            (self._paced(points, 1.0 / self.pace), core.inp_loads_at(text, wanted, name))
             for name, points in nl.amplitudes(text).items()
         ]
 
@@ -990,7 +992,8 @@ class Steps(meeting.Meeting, studies.Side):
             "can_yield": any(b["yield"] for b in self.behaviours.values()),
             "contact": self._touches,
             "tries": len(self.tries),
-            "crushed": self.crushed,
+            "crushed": self.crushed and not self.went_in,
+            "went_in": list(self.went_in or ()),
             "safety_basis": sim.study_basis(job.study),
         }
         self._whole(load)
@@ -1052,7 +1055,15 @@ def checks(study, case):
             title = core.kind_info(info["category"], info["kind"])["title"]
             out.append(("error", "%s: %s" % (item.Label, TURNS_WRONG % title)))
     if not motion.moving(studies.kind_of(study)):
-        for a, b, _face, size, many in meeting.round_plan(study):
-            if many:
-                out.append(("warning", meets.MANY % (a.Label, b.Label, core.fmt(size, 3))))
+        linear = sim.settings(study)["mesh"]["order"] != "parabolic"
+        for row in meeting.round_plan(study):
+            names, size, own = (row["a"].Label, row["b"].Label), row["size"], row["own"]
+            most = row["face"].Surface.Radius
+            if linear:
+                out.append(("warning", meets.STRAIGHT % names))
+            elif own is None and row["many"]:
+                out.append(("warning", meets.MANY % (names + (core.fmt(size, 3),))))
+            elif own is not None and own > most / meets.OWN_COARSE:
+                sizes = core.fmt(own, 3), core.fmt(most / meets.ROUND_PARTS, 3)
+                out.append(("warning", meets.OWN % (names + sizes)))
     return out

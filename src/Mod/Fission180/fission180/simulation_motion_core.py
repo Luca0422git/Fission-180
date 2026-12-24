@@ -195,6 +195,9 @@ def drop(height, g=9806.65):
 
 # -- the solver's contact cards --------------------------------------------------------------------
 STIFF = {QUASI: 5.0, EVENT: 5.0}  # contact stiffness: so many times Young's modulus / element size
+# The solver's second number of a linear contact (MPa): how much two sides pull before they part. A hook's
+# first touch stopped 3 of 6 solves with 0.01 and none with a tenth of it, on three meshes.
+PULL = {QUASI: 0.001, EVENT: core.CONTACT_PULL}
 # The stiffness along the faces before they slide, as a share of the one across (an event has its own for each
 # way of solving: simulation_event_core.sticking)
 STICK = 0.1
@@ -219,7 +222,7 @@ def contact_cards(number, sides, youngs, sizes, friction, rigid, kind, targets=N
         lines.append("*SURFACE,NAME=%s%d,TYPE=ELEMENT" % (name, number))
         lines += ["%d,S%d" % row for row in faces]
     lines += ["*SURFACE INTERACTION,NAME=SFMEET%d" % number]
-    lines += ["*SURFACE BEHAVIOR,PRESSURE-OVERCLOSURE=LINEAR", "%.6g,%.6g" % (stiff, core.CONTACT_PULL)]
+    lines += ["*SURFACE BEHAVIOR,PRESSURE-OVERCLOSURE=LINEAR", "%.6g,%.6g" % (stiff, PULL[kind])]
     if friction > 0:
         lines += ["*FRICTION", "%.6g,%.6g" % (friction, STICK * stiff)]
     way = CONTACT_TYPE[kind]

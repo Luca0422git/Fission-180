@@ -92,7 +92,7 @@ class SimStudies(unittest.TestCase):
         )
 
     def test_a_shaft_in_a_ring(self):
-        self._steps("sim_nonlinear_check", "nonlinear", "shaft_in_a_ring", "pin_in_a_ring")
+        self._steps("sim_nonlinear_check", "nonlinear", "shaft_in_a_ring", "pin_in_a_ring", "round_faces_fit")
 
     def test_loads_on_what_is_held(self):
         self._steps("sim_nonlinear_check", "nonlinear", "pushed_where_held", "swings_unheld")
@@ -102,7 +102,9 @@ class SimStudies(unittest.TestCase):
             "sim_quasi_check", "quasi", "friction", "pin_pushes", "turned", "rigid_slider"
         )
         self._steps("sim_quasi_check", "quasi", "glued", "used", "pressed", "edge_on")
-        self._steps("sim_quasi_check", "quasi", "bent_onto", "moved_only", "leaves")
+        self._steps(
+            "sim_quasi_check", "quasi", "bent_onto", "moved_only", "leaves", "rounded_edges", "went_in"
+        )
 
     def test_what_the_solver_makes_of_an_event(self):
         self._check("sim_event_solver_check", "event solver", 4)
@@ -111,7 +113,7 @@ class SimStudies(unittest.TestCase):
         self._steps("sim_event_check", "event", "throw", "wall", "spun", "sudden")
 
     def test_parts_that_yield_bounce_and_slide(self):
-        self._steps("sim_event_check", "event", "crushed", "ball", "slides")
+        self._steps("sim_event_check", "event", "crushed", "ball", "slides", "flush")
 
     def test_a_drop_test(self):
         self._steps("sim_event_check", "event", "dropped", "used", "on_a_beam")

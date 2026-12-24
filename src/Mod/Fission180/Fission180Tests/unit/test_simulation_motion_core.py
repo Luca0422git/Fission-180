@@ -90,7 +90,7 @@ class TestMeeting(unittest.TestCase):
         )
         self.assertIn("SFS1,SFM1", text)
         self.assertIn("*SURFACE,NAME=SFS1,TYPE=ELEMENT\n2,S2", text)
-        self.assertIn("2500,%g" % core.CONTACT_PULL, text)
+        self.assertIn("2500,%g" % motion.PULL[motion.QUASI], text)
 
     def test_nodes_are_kept_out_of_what_is_named(self):
         # (bodies that lie on each other: the nodes of all their faces, the rims are no target)

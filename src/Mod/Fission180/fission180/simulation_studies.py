@@ -13,6 +13,7 @@ import os
 import time
 
 from . import bodies, log, warn
+from . import simulation_contact_core as contact_core
 from . import simulation_core as core
 from . import simulation_extras_core as xcore
 from . import simulation_io as sio
@@ -67,6 +68,10 @@ def side_of(job):
             from . import simulation_event
 
             made = simulation_event.Event
+        elif contact_core.SECOND_TRY:
+            from . import simulation_slow
+
+            made = simulation_slow.Quasi
     return made(job) if made is not None and not job.mesh_only else None
 
 
@@ -125,6 +130,15 @@ class Side:
     def finer(self):
         """(caller's thread) {model face index: element size mm} that the type wants smaller."""
         return {}
+
+    def round_faces(self, pairs):
+        """(caller's thread) the round faces where the bodies of these contacts touch: what `fitted` gets."""
+        return []
+
+    def fitted(self, plain, faces):
+        """(in the background) the mesh just read, before the bodies are cut apart: may move middle nodes.
+        Returns how many times smaller the elements Fission 180 chose there are to be (1.0: they are good)."""
+        return 1.0
 
     def reaching(self, contacts, cards):
         """(caller's thread) the contacts with the faces that can come to touch (only when it bends)."""
@@ -1631,6 +1645,10 @@ def checks(study, case, touching, summary):
         from . import simulation_motion
 
         out += simulation_motion.checks(study, case, touching)
+    if kind == motion.QUASI:
+        from . import simulation_bends
+
+        out += simulation_bends.checks(study)
     if kind == motion.EVENT:
         from . import simulation_event
 

@@ -1581,8 +1581,10 @@ class DetailsDialog(QtWidgets.QDialog):
         lower, upper = session.targets
         rows = results_data.body_rows(study)
         state, head, advice = results_data.verdict(study, lower, upper, rows=rows)
+        old = results_data.out_of_date(study)
+        state, head = core.dated(state, head, old)
         self.state = state
-        colours = {"doubt": "#7a2b2b", "below": "#7a2b2b", "meets": "#6b5520", "above": "#24476e", "none": "#4b5262"}
+        colours = {"old": "#6b5520", "doubt": "#7a2b2b", "below": "#7a2b2b", "meets": "#6b5520", "above": "#24476e", "none": "#4b5262"}
         self.headline.setText(head)
         self.headline.setStyleSheet(
             "QLabel { background: %s; color: #ffffff; padding: 8px; border-radius: 4px; "
@@ -1590,7 +1592,7 @@ class DetailsDialog(QtWidgets.QDialog):
         )
         self.advice.setText("\n".join("- " + a for a in advice))
         self.advice.setVisible(bool(advice))
-        self.stale.setVisible(results_data.out_of_date(study))
+        self.stale.setVisible(old)
         if self.modes is not None:
             self._fill_modes(study)
         if self.heat is not None:

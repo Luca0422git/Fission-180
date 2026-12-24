@@ -65,6 +65,7 @@ _BESIDE = (
     "code_examples.py",
     "simulation_core.py",  # (study_kinds.py: the study types)
     "simulation_event_core.py",
+    "simulation_meeting_core.py",
     "simulation_nonlinear_core.py",
 )
 _CATALOG = "catalog"  # a package: every .py file in it goes into the extension

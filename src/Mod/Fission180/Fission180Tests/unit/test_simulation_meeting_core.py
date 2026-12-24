@@ -3,6 +3,7 @@
 
 
 import math
+import types
 import unittest
 
 from fission180 import simulation_io as sio
@@ -39,12 +40,54 @@ class Surfaces(unittest.TestCase):
         self.assertFalse(wrong)
         self.assertAlmostEqual(10.2, stress)
         self.assertIn("up to about 10 MPa", text)
-        self.assertIn("0.5 mm", text)  # (a fifth of the radius it has already)
+        self.assertIn("0.6 mm", text)  # (a fifth of the radius it has already)
         wrong, text, _stress = meeting.slid(dict(row, off=3e-4, edge=4.0), 2.5)
         self.assertTrue(wrong)
         self.assertIn("no result", text)
         self.assertIn("1 mm or less", text)
         self.assertFalse(meeting.slid(dict(row, type="separation", off=3e-4), 2.5)[0])
+
+    def test_what_was_measured_at_other_sizes(self):
+        # (steel shafts turned by 30 degrees: radius, off / edge, longest edge, MPa seen, refused, size named;
+        # the edges at radius 5 are those at radius 1, five times)
+        for radius, off, edge, seen, refused, size in (
+            (1.0, 2.46e-5, 0.271, 5.34, False, "0.14 mm"),
+            (5.0, 2.46e-5, 1.355, 7.97, False, "0.68 mm"),
+            (25.0, 2.76e-5, 7.41, 9.55, False, "3.7 mm"),
+            (25.0, 5.23e-5, 8.85, 37.8, True, "5 mm or less"),
+            (5.0, 1.44e-4, 2.99, 75.0, True, "1 mm or less"),
+        ):
+            row = {"label": "", "type": "sliding", "radius": radius, "off": off, "edge": edge, "youngs": [2e5, 2e5]}
+            wrong, text, stress = meeting.slid(row, 0.5 * radius)
+            self.assertEqual(refused, wrong)
+            self.assertIn(size, text)
+            self.assertTrue(seen / 2 < stress < 2 * seen, (radius, stress, seen))
+
+    def test_middle_nodes_that_follow_a_hole(self):
+        # (an element at the edge of a hole in a cylinder: its middle node lies on the cylinder, but aside)
+        def on(turn, z):
+            return (5.0 * math.cos(turn), 5.0 * math.sin(turn), z)
+
+        nodes = {1: on(0.0, 0.0), 2: on(0.25, 0.0), 3: on(0.1, 1.2)}
+        nodes.update({4: on(0.125, 0.0), 5: on(0.175, 0.6), 6: on(0.02, 0.6)})
+        mesh = types.SimpleNamespace(nodes=nodes, faces={7: (1, 2, 3, 4, 5, 6)})
+        face = {"centre": (0.0, 0.0, 3.0), "axis": (0.0, 0.0, 1.0), "radius": 5.0, "elements": [7, 99]}
+        before, longest = meeting.face_error([nodes[n] for n in range(1, 7)], lambda p: meeting.on_round(p, face))
+        self.assertGreater(before / longest, 5 * meeting.COARSE)
+        self.assertLess(meeting.fit(mesh, face), meeting.COARSE)
+        self.assertAlmostEqual(0.05, math.atan2(nodes[6][1], nodes[6][0]), 4)
+        self.assertAlmostEqual(5.0, math.hypot(*nodes[6][:2]))
+        self.assertIsNone(meeting.fit(mesh, dict(face, elements=[99])))
+
+    def test_how_much_smaller(self):
+        self.assertEqual(1.0, meeting.smaller(None))
+        self.assertEqual(1.0, meeting.smaller(0.8 * meeting.COARSE))
+        self.assertAlmostEqual(0.85, meeting.smaller(1.14 * meeting.COARSE), 2)  # (a shaft of radius 1.5, 6 long)
+        self.assertEqual(0.6, meeting.smaller(50 * meeting.COARSE))
+
+    def test_next_to_a_ball(self):
+        ball = {"centre": (1.0, 0.0, 0.0), "axis": None, "radius": 2.0}
+        self.assertEqual((1.0, 2.0, 0.0), meeting.on_round((1.0, 7.0, 0.0), ball))
 
     def test_two_materials(self):
         row = {"label": "", "type": "sliding", "radius": 5.0, "off": 2.46e-5, "edge": 1.2, "youngs": [2300.0, 2e5]}
@@ -58,6 +101,34 @@ class Surfaces(unittest.TestCase):
         contact.update(friction=0.0, share=0.1)
         lines, _nonlinear = sio.contact_cards([contact], 1.0e6, bends=True)
         self.assertIn("200000,1e+09,0.05", lines)
+
+
+class TestInside(unittest.TestCase):
+    def setUp(self):
+        import numpy as np
+
+        self.np = np
+        # (a cube of side 2 at the origin: six tetrahedra round the diagonal, twelve triangles)
+        c = np.array([[x, y, z] for x in (0, 2) for y in (0, 2) for z in (0, 2)], dtype=float)
+        ways = ((4, 6), (6, 2), (2, 3), (3, 1), (1, 5), (5, 4))
+        self.corners = np.array([[c[0], c[a], c[b], c[7]] for a, b in ways])
+        self.skin = np.array([[c[0], c[a], c[b]] for a, b in ways] + [[c[7], c[a], c[b]] for a, b in ways])
+
+    def deep(self, *points):
+        return meeting.deepest(self.np.array(points, dtype=float), self.corners, self.skin)[0]
+
+    def test_how_deep_a_point_lies_in_a_body(self):
+        self.assertAlmostEqual(self.deep((0.3, 0.9, 1.1)), 0.3)
+        self.assertAlmostEqual(self.deep((1.2, 0.7, 1.75), (3, 1, 1)), 0.25)
+        self.assertAlmostEqual(self.deep((0.1, 0.9, 1.1), (0.9, 1.0, 1.05)), 0.9)
+
+    def test_the_share_goes_by_the_face_next_to_it(self):
+        deep, share = meeting.deepest(self.np.array([[0.3, 0.9, 1.1]]), self.corners, self.skin)
+        self.assertAlmostEqual(share, 0.3 / 8**0.5)
+
+    def test_what_is_outside_or_only_touches(self):
+        self.assertEqual(self.deep((3, 1, 1), (-0.1, 1, 1)), 0.0)
+        self.assertLess(self.deep((2.0, 0.9, 1.1)), 1e-9)
 
 
 if __name__ == "__main__":

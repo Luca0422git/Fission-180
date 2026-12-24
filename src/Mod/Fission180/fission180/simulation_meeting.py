@@ -6,6 +6,7 @@ import math
 
 import FreeCAD as App
 
+from . import log
 from . import simulation_core as core
 from . import simulation_io as sio
 from . import simulation_meeting_core as rules
@@ -35,8 +36,9 @@ def same_round(one, other):
 
 def round_plan(study):
     """The round faces with a Sliding contact, which get small elements of their own so that the parts can
-    turn there: [(body, body, a face of it, element size mm, whether that takes too many elements)]. Not
-    the faces that have a Local Mesh Control: that one counts."""
+    turn there: [{"a", "b": the bodies, "face": one of it, "size": mm of the elements there, "smaller": than the
+    others, "many": whether that takes too many, "own": the size of a Local Mesh Control on it (that one
+    counts) or None}]."""
     import Part
 
     from . import simulation_simplify as simplify
@@ -47,10 +49,13 @@ def round_plan(study):
         return out
     whole = Part.makeCompound([simplify.shape_of(study, b) for b in sim.study_bodies(study)])
     usual = sim._global_size(study, whole)
-    own = set()
+    own = {}
     for item in sim.items(study, "mesh"):
         if not item.Suppressed:
-            own.update((body.Name, sub) for body, subs, _moved in sim.resolve_picks(item) for sub in subs)
+            wish = float(core.options("mesh", "local", sim.item_data(item)["options"])["size"])
+            for body, subs, _moved in sim.resolve_picks(item):
+                for sub in subs:
+                    own[body.Name, sub] = min(wish, own.get((body.Name, sub), wish))
     for pair in pairs:
         sides = [simplify.shape_of(study, b).Faces for b in pair]
         seen = []
@@ -58,15 +63,25 @@ def round_plan(study):
             if any(same_round(face, f) for f in seen) or not any(same_round(face, f) for f in sides[1]):
                 continue
             seen.append(face)
-            size, area, chosen = face.Surface.Radius / rules.ROUND_PARTS, 0.0, False
+            size, area, wishes = face.Surface.Radius / rules.ROUND_PARTS, 0.0, []
             for body, faces in zip(pair, sides):
-                chosen = chosen or (body.Name, "") in own
+                wishes.append(own.get((body.Name, "")))
                 for index, other in enumerate(faces, 1):
                     if same_round(face, other):
                         area += other.Area
-                        chosen = chosen or (body.Name, "Face%d" % index) in own
-            if size < usual and not chosen:
-                out.append((pair[0], pair[1], face, size, area / size**2 > rules.MOST_ROUND))
+                        wishes.append(own.get((body.Name, "Face%d" % index)))
+            wishes = [w for w in wishes if w is not None]
+            out.append(
+                {
+                    "a": pair[0],
+                    "b": pair[1],
+                    "face": face,
+                    "size": min(size, usual),
+                    "smaller": size < usual,
+                    "many": size < usual and area / size**2 > rules.MOST_ROUND,
+                    "own": min(wishes + [usual]) if wishes else None,
+                }
+            )
     return out
 
 
@@ -82,6 +97,7 @@ class Meeting:
         self.reach = None  # _reach
         self.looked = []  # [((body name, its ways), the same of the other, mm looked at beyond them)]
         self.meet = []  # [(element faces of one side, of the other)]: those looked at
+        self.chosen = set()  # _finer
         self.curved = []  # what _curved_contact knows of the contacts on curved faces
 
     def _sort_nodes(self, mesh, model):
@@ -275,15 +291,51 @@ class Meeting:
     def _finer(self):
         """{model face index: element size mm} of the round faces with a Sliding contact (round_plan)."""
         sim, job, out = studies._sim(), self.job, {}
-        rows = [r for r in round_plan(job.study) if not r[4]]
+        rows = [r for r in round_plan(job.study) if not r["many"] and r["own"] is None]
         model = job._model_shape.Faces if rows else ()
-        for a, b, face, size, _many in rows:
+        self.chosen = set()  # the model faces whose elements are Fission 180's choice
+        said, job.round_notes = job.round_notes, []
+        for row in rows:
+            size = row["size"] * job.round_scale
             for index, solids in sim._face_solids(job._model_shape).items():
-                if {job._owners[k - 1].Name for k in solids} & {a.Name, b.Name}:
-                    if same_round(face, model[index - 1]):
-                        out[index] = min(size, out.get(index, size))
-            self.note(rules.FINER % (a.Label, b.Label, core.fmt(size, 3), core.fmt(5.0 * size, 3)))
+                if {job._owners[k - 1].Name for k in solids} & {row["a"].Name, row["b"].Name}:
+                    if same_round(row["face"], model[index - 1]):
+                        self.chosen.add(index)
+                        if row["smaller"] or job.round_scale < 1.0:
+                            out[index] = min(size, out.get(index, size))
+            if row["smaller"] or job.round_scale < 1.0:
+                radius = row["face"].Surface.Radius
+                job.round_notes.append(
+                    rules.FINER % (row["a"].Label, row["b"].Label, core.fmt(size, 3), core.fmt(radius, 3))
+                )
+        job.notes[:] = [n for n in job.notes if n not in said]  # (of the mesh before this one)
+        for text in job.round_notes:
+            self.note(text)
         return out
+
+    def round_faces(self, pairs):
+        """The cylinders and balls where the bodies of these contacts touch (rules.fit)."""
+        job, out = self.job, []
+        sides = [(set(p["a"]), set(p["b"])) for p in pairs or ()]
+        for index, solids in studies._sim()._face_solids(job._model_shape).items():
+            if len(solids) != 2 or not any(set(solids) & a and set(solids) & b for a, b in sides):
+                continue
+            surface = job._model_shape.Faces[index - 1].Surface
+            if surface.TypeId not in ("Part::GeomCylinder", "Part::GeomSphere"):
+                continue
+            axis = tuple(surface.Axis) if surface.TypeId == "Part::GeomCylinder" else None
+            row = {"index": index, "centre": tuple(surface.Center), "axis": axis, "radius": surface.Radius}
+            out.append(dict(row, chosen=index in self.chosen))
+        return out
+
+    def fitted(self, plain, faces):
+        share = 1.0
+        for face in faces:
+            group = (plain.groups.get("Face") or {}).get(face["index"])
+            worst = rules.fit(plain, dict(face, elements=group[0])) if group else None
+            if face["chosen"]:
+                share = min(share, rules.smaller(worst))
+        return share
 
     def _curved_contact(self, contact):
         """How well the elements follow the curved faces where two bodies touch, remembered for _slid.
@@ -378,3 +430,55 @@ class Meeting:
             if past(*one) + past(*other) > room:
                 both = [" with ".join(labels[n] for n in parts(name)) for name in (one[0], other[0])]
                 self.note(WENT_PAST % tuple(both))
+
+    def _leave_out_inside(self):
+        """The moments from the first one on where the solver put one part inside another are no results
+        (simulation_meeting_core.deepest). self.went_in: the two parts, when there were such."""
+        import numpy as np
+
+        self.went_in = None
+        plain, most = self.job._plain, 0.0
+        at = {n: i for i, n in enumerate(self.node_ids)}
+        xyz = np.array([plain.nodes[n] for n in self.node_ids], dtype=float)
+        owner = {}
+        for index in range(1, len(self.job._owners) + 1):
+            for volume in plain.groups["Solid"][index][0] if self.meet else ():
+                owner[volume] = index
+
+        def rows(faces):
+            corners = [[plain.volumes[v][k] for k in sio.CCX_TET_FACES[n - 1]] for v, n in faces]
+            return np.array([[at[n] for n in c] for c in corners if all(n in at for n in c)], dtype=int)
+
+        looks = []
+        for one, other in self.meet:
+            for mine, its in ((one, other), (other, one)):
+                solids = {owner[v] for v, _n in its if v in owner}
+                body = [plain.volumes[v][:4] for v, index in owner.items() if index in solids]
+                body = np.array([[at[n] for n in c] for c in body if all(n in at for n in c)], dtype=int)
+                points, skin = rows(mine), rows(its)
+                if len(points) and len(skin) and len(body):
+                    # (a node the two share is on both)
+                    points = np.setdiff1d(points, body)
+                    looks.append((points, body, skin, mine[0][0], its[0][0]))
+        for k, row in enumerate(self.fields):
+            now = xyz + row["displacement"]
+            for points, body, skin, mine, its in looks:
+                if self.job._cancelled_check():
+                    return
+                deep, share = rules.deepest(now[points], now[body], now[skin])
+                most = max(most, share)
+                if share <= rules.INSIDE:
+                    continue
+                names = tuple(self.job._owners[owner[v] - 1].Label for v in (mine, its))
+                told = (row["seconds"], names[0], deep, names[1])
+                log("simulation: at %.4g %s is %.3g mm inside %s: left out from there" % told)
+                if not k:
+                    wrong = core.SimulationError(rules.WENT_IN_AT_ONCE % names)
+                    wrong.whole = True
+                    raise wrong
+                self.went_in = names
+                self.fields = self.fields[:k]
+                self.reached = self.fields[-1]["seconds"]
+                return
+        if looks:
+            log("simulation: the parts overlap by at most %.2g of an element" % most)

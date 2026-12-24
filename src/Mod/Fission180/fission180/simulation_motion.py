@@ -204,6 +204,14 @@ class Moving(steps.Steps):
         points = [p for _n, p in self.curves.values() if len(p) <= nl.MOST_POINTS]
         return nl.result_times(count, points, self.end, max(count, nl.MOST_RESULTS))
 
+    def finer(self):
+        """Rounded edges that a part runs over get small elements of their own (simulation_bends)."""
+        if self.kind != motion.QUASI:
+            return {}
+        from . import simulation_bends
+
+        return simulation_bends.finer(self)
+
     # -- curves
     def cards(self, cards):
         self._own_curves()
