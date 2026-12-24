@@ -37,6 +37,8 @@ CONNECTOR = re.compile(r"^(J|P|X|CN|CON|USB|SW|BT)\d", re.IGNORECASE)
 REACH = 1.5  # mm: a connector this near to the edge reaches it
 NEAR = 5.0  # mm: parts this near to the edge are offered for a cut-out
 SMALLEST_MOUNT = 1.5  # mm
+NOTCH = 6.0  # mm: the walls pass over notches of the board's edge that are narrower than this
+MANY, FINE = 40, 0.05  # an outline of more pieces than this is drawn again, this near (mm)
 
 VALUES = (  # name, comment, default (None: worked out from the board)
     ("Wall", "Thickness of the walls", 2.0),
@@ -125,6 +127,46 @@ def _face(wire):
     return Part.Face(wire)
 
 
+def _plain(edge):
+    """The board's edge as a box follows it: notches narrower than NOTCH are passed over, and a curve drawn as dozens of short
+    lines is a few longer ones (within FINE). Never inside the board."""
+    import Part
+
+    out, board = edge, _face(edge)
+    if len(edge.Edges) > MANY:
+        ring = edge.discretize(Deflection=FINE / 5)[:-1]
+        points = _thinned([(p.x, p.y) for p in ring], FINE)
+        if len(points) > 2:
+            made = Part.makePolygon([App.Vector(x, y, 0) for x, y in points + points[:1]])
+            out = _grown(made, FINE)
+    if len(out.Edges) > 4:
+        try:
+            closed = _grown(_grown(out, NOTCH / 2), -NOTCH / 2)
+            if len(closed.Edges) < len(out.Edges):
+                out = closed
+        except EnclosureError:
+            pass
+    if out is not edge and (not out.isValid() or board.cut(_face(out)).Area > 1e-3):
+        return edge
+    return out
+
+
+def _thinned(ring, error):
+    """The corners of a closed ring that are needed to stay within `error` of it (Douglas and Peucker)."""
+    far = max(range(len(ring)), key=lambda n: math.dist(ring[0], ring[n]))
+
+    def halve(chain):
+        a, b = chain[0], chain[-1]
+        long = math.dist(a, b)
+        off = [abs((b[0] - a[0]) * (a[1] - p[1]) - (a[0] - p[0]) * (b[1] - a[1])) / long if long > 1e-9 else math.dist(a, p) for p in chain[1:-1]]
+        if not off or max(off) <= error:
+            return [a]
+        n = off.index(max(off)) + 1
+        return halve(chain[: n + 1]) + halve(chain[n:])
+
+    return halve(ring[: far + 1]) + halve(ring[far:] + ring[:1])
+
+
 def _inner(edge, clearance, radius):
     """The inside of the walls: `clearance` around the board, its corners rounded as far as the board's own corners leave room."""
     straight = _grown(edge, clearance)
@@ -152,6 +194,16 @@ def _exit(face, start, way):
         ends = [(v.Point - start).Length for v in piece.Vertexes]
         return max(ends) if min(ends) < 1e-6 else 0.0
     return 0.0
+
+
+def _over(face, middle, way):
+    """The same for a part whose middle is not on the board: how far the board reaches past it, 0 or less when the board lies
+    behind it; None when the board is not that way at all."""
+    import Part
+
+    long = face.BoundBox.DiagonalLength * 2 + (middle - face.BoundBox.Center).Length + 10
+    line = Part.makeLine(middle - way * long, middle + way * long)
+    return max(((v.Point - middle).dot(way) for v in line.common(face).Vertexes), default=None)
 
 
 def _boxes(obj, design):
@@ -183,10 +235,15 @@ def _at_edge(face, place, box):
     middle.z = 0
     if face.OuterWire.distToShape(Part.Vertex(middle))[0] > math.hypot(box.XLength, box.YLength) / 2 + NEAR:
         return None
+    on = face.isInside(middle, 1e-6, False)
     for x, y in ((1, 0), (0, 1), (-1, 0), (0, -1)):
         way = place.Rotation.multVec(App.Vector(x, y, 0))
         deep, wide = (box.XLength / 2, box.YLength / 2) if x else (box.YLength / 2, box.XLength / 2)
-        found.append((_exit(face, middle, way) - deep, len(found), way, deep, wide, middle))
+        out = _exit(face, middle, way) if on else _over(face, middle, way)
+        if out is not None:
+            found.append((out - deep, len(found), way, deep, wide, middle))
+    if not found:
+        return None
     gap, _n, way, deep, wide, middle = min(found, key=lambda one: one[:2])
     return gap, way, deep, wide, middle
 
@@ -229,7 +286,7 @@ def _plan(obj, design, value, chosen):
         raise EnclosureError("The enclosure's walls, floor and lid need a thickness.")
     plan = Plan()
     asked = max(0.0, value["Radius"] - wall)
-    plan.inner, got = _inner(edge, clearance, asked)
+    plan.inner, got = _inner(_plain(edge), clearance, asked)
     if got < asked - 1e-6:
         plan.words.append("The corners are rounded less than %g mm: the board's own corners need the room." % value["Radius"])
     square = value["Radius"] < 1e-6
