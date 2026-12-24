@@ -107,7 +107,7 @@ break when the lid clicks on? How hard must I push? Does the pin stay in?
 7. **Settings**: Friction between the parts. Dry plastic on plastic is about 0.2 to 0.4, oiled steel 0.1. Number of Result Intervals is how many
    pictures you get of each step.
 8. **Solve**. Parts that are pressed together take minutes. A snap fit takes long: the first one Fission 180 was tried on, 20 mm long,
-   needed 46 minutes, others up to two hours. The study says so beforehand.
+   needed half an hour, a larger one an hour, and it can be more. The study says so beforehand.
    **Cancel** keeps the moments that are solved by then; press it a second time to drop them too.
 
 The parts find each other by themselves: nothing has to be set for contacts. In the Contact Manager you can give one pair a friction of its own, glue two

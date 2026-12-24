@@ -39,9 +39,9 @@ Arm 20 long, 2 thick, 1 wide, nose 0.667 over the catch, ramps 30 and 45 degrees
 | 0.5, 0.667 | -2.2 % | -2.2 % | +2.3 % | +0.3 % | the first; 1717 s, 10 012 nodes (5 E / h: the first too, 2734 s) |
 | 0.4, 0.667 | -3.5 % | -2.2 % | +2.5 % | +0.3 % | the first; 1739 s (5 E / h stopped at 1.30 of 2) |
 | 0.3, 0.667 | -4.5 % | -2.1 % | +2.8 % | +0.4 % | 5 E / h, the first; 3288 s |
-| 0.5, 0.6 | -3.2 % | -2.0 % | +1.8 % | +0.2 % | 5 E / h stopped at 0.83 of 2, 1 E / h went through; 4148 s |
+| 0.5, 0.6 | -3.2 % | -2.0 % | +1.8 % | +0.2 % | the first; 1650 s (5 E / h stopped at 0.83 of 2) |
 | 0.5, 0.75 | -5.3 % | -2.4 % | +2.3 % | +0.3 % | 5 E / h, the first; 2903 s |
-| **the other hook below, forecast before its first solve** | -0.8 % | -0.1 % | +2.6 % | +1.0 % | 5 E / h, the first; 6909 s, 12 743 nodes |
+| **the other hook below, forecast before its first solve** | -2.0 % | -0.2 % | +2.6 % | +0.9 % | the first; 3596 s, 12 743 nodes (5 E / h, its first solve ever: the first, 6909 s; -0.8, -0.1, +2.6, +1.0) |
 
 The bare formula would be 30 and 20 % off on the ramp out. Single moments of the small force along the arm under the catch lie up
 to 31 % off (0.008 for 0.011 N). About 25 rounds for every element of the rounded edge that the hook goes along.
@@ -100,8 +100,7 @@ way was taken out of the product (2026-12-24).
 
 ## A ring pressed on a shaft
 
-Shaft 20, ring 40 outside, 20 long, 0.1 too tight, friction 0.15, steel, elastic, a quarter, 3 mm elements. Lame's pressure
-times friction gives the push: 70.7 kN when it is in.
+Shaft 20, ring 40, 20 long, 0.1 too tight, friction 0.15, steel, elastic, a quarter, 3 mm elements. Push when it is in, by Lame: 70.7 kN.
 
 **Not reliable on the way in, so refused for now** (`simulation_contact_core.pressed_in`). In its place, without friction, it is right:
 pressure -4.2 %, hoop +1.5 % (2 mm; 3 mm: -6.2, +1.1; the usual 4.1: -8.1, -2.9). What was found, one after the other:
