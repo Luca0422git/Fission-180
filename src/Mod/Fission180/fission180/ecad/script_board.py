@@ -8,6 +8,7 @@ The catalogue (ai/catalog/electronics_tools.py) says what each takes; the work i
 autoroute.py, the same as for the board editor. Places: x to the right, y up from the board's zero, as the editor shows them."""
 
 import importlib
+import math
 
 from . import auto_place, auto_text, board_ops, place, script
 from .script import Refused, mm, near, nm
@@ -80,7 +81,8 @@ class Script:
         self.named = set()  # parts that moved: their names look for a place
         self.steps = {name: getattr(self, "do_" + name) for name in (
             "outline", "cutout", "hole", "layers", "arrange", "place", "lock", "route", "autoroute", "via", "pour", "keepout",
-            "unroute", "rules", "net_class", "text", "delete", "route_pair", "fanout", "replace", "dimension")}
+            "unroute", "rules", "net_class", "text", "delete", "route_pair", "fanout", "replace", "dimension", "draw", "slice", "split", "miter",
+            "optimize", "stitch")}
 
     # -- the board itself
     def _pieces(self, op):
@@ -176,7 +178,12 @@ class Script:
                 self.changed += board_ops.turn(design, [fp.uid], op["angle"] - fp.angle) or []
 
     def do_lock(self, op):
-        self.changed += board_ops.lock(self.design, self._uids(op["refs"]), op.get("on", True))
+        uids = self._uids(op.get("refs", ()))
+        if op.get("everything"):
+            uids += [fp.uid for fp in self.board.footprints]
+        nets = {net_named(self.board, one) for one in op.get("nets", ())}
+        uids += [one.uid for one in self.board.tracks + self.board.vias if one.net in nets]
+        self.changed += board_ops.lock(self.design, uids, op.get("on", True))
 
     # -- copper
     def do_route(self, op):
@@ -263,7 +270,8 @@ class Script:
     def do_fanout(self, op):
         from . import tidy
 
-        done = tidy.fanout(self.design, tidy.pads_of(self.design, self._uids(op["refs"])))
+        net = net_named(self.board, op["net"]) if "net" in op else None
+        done = tidy.fanout(self.design, tidy.pads_of(self.design, self._uids(op["refs"]) if "refs" in op else None, net))
         self.changed += done.uids
         self.notes.append(done.words())
 
@@ -319,13 +327,64 @@ class Script:
     def do_unroute(self, op):
         if op.get("everything"):
             gone = board_ops.rip_up(self.design, all=True)
+        elif "at" in op:
+            gone = board_ops.rip_up(self.design, board_ops.connected(self.design, self._track_at(op["at"], vias=True)))
         else:
             if "net" not in op and "nets" not in op:
-                raise Refused("unroute needs net, nets or everything: true")
+                raise Refused("unroute needs net, nets, at or everything: true")
             gone = []
             for name in ([op["net"]] if "net" in op else []) + list(op.get("nets", ())):
                 gone += board_ops.rip_up(self.design, net=net_named(self.board, name))
         self.notes.append("%d traces and vias taken away." % len(gone))
+
+    # -- traces that are there
+    def _track_at(self, at, vias=False):
+        """The uid of the trace (or via) at a place."""
+        x, y = spot(self.design, at)
+        found = []
+        for one in self.board.tracks:
+            px, py = board_ops.nearest_on_track(one, x, y)[:2]
+            found.append((max(0, math.dist((px, py), (x, y)) - one.width / 2), one.uid))
+        found += [(max(0, math.dist((one.x, one.y), (x, y)) - one.size / 2), one.uid) for one in self.board.vias if vias]
+        far, uid = min(found, default=(1e12, ""))
+        if far > 100_000:
+            raise Refused("there is no trace at %s, %s" % tuple(at[:2]))
+        return uid
+
+    def do_slice(self, op):
+        from . import tidy
+
+        for layer in op.get("layers") or ():
+            board_ops.need_layer(self.board, layer, copper=True)
+        a, b = (spot(self.design, point) for point in op["points"])
+        self.changed += tidy.cut(self.design, a, b, nm(op.get("width", 0)), op.get("layers"))
+
+    def do_split(self, op):
+        self.changed += board_ops.split_track(self.design, self._track_at(op["at"]), *spot(self.design, op["at"]))
+
+    def do_miter(self, op):
+        from . import tidy
+
+        self.changed += tidy.miter(self.design, *spot(self.design, op["at"]), nm(op.get("radius", 1)), op.get("way") == "round")
+
+    def do_optimize(self, op):
+        from . import tidy
+
+        nets = [net_named(self.board, one) for one in op["nets"]] if "nets" in op else None
+        uids = None if nets is None else [one.uid for one in self.board.tracks if one.net in nets]
+        count = tidy.optimize(self.design, uids) if uids or nets is None else 0
+        self.notes.append("%d pieces of traces taken together; the copper is as it was." % count)
+
+    def do_stitch(self, op):
+        from . import stitch
+
+        pour = engine("pour")
+        if pour is not None and any(z.keepout is None and not z.fresh for z in self.board.zones):
+            pour.fill(self.design)
+        sizes = {inner: nm(op[key]) for key, inner in (("pitch", "pitch"), ("diameter", "size"), ("drill", "drill")) if key in op}
+        made = stitch.stitch(self.design, net_named(self.board, op["net"]), **sizes)
+        self.changed += made
+        self.notes.append("%d vias join the pours of %s." % (len(made), op["net"]))
 
     # -- rules
     def do_rules(self, op):
@@ -348,6 +407,17 @@ class Script:
     def do_text(self, op):
         layer = op.get("layer", "F.SilkS")
         self.changed += board_ops.add_text(self.design, op["text"], *spot(self.design, op["at"]), layer, nm(op.get("height", 1)), angle=op.get("angle", 0)) or []
+
+    def do_draw(self, op):
+        kind, points = script.shape(op)
+        layer = op.get("layer", "F.SilkS")
+        if layer == EDGE:
+            raise Refused("the board's edge is made with outline and cutout")
+        if op.get("fill") and kind in ("line", "arc"):
+            raise Refused("%s has no inside to fill" % kind)
+        kind = "polyline" if kind == "line" and len(points) > 2 else kind
+        self.changed += board_ops.add_graphic(
+            self.design, kind, [spot(self.design, p) for p in points], layer, nm(op.get("width", 0.15)), "solid" if op.get("fill") else "")
 
     def do_delete(self, op):
         uids = self._uids(op.get("refs", ()))

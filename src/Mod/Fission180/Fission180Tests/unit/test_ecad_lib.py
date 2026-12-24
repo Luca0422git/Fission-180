@@ -608,3 +608,26 @@ def test_packages_whose_names_differ_in_case_only_become_two_files():
     out = lib.to_write(design, ["A", "B"], "mine")
     assert [one.name for one in out.footprints] == ["led", "LED_2"]
     assert [m.field_value(one, "Footprint") for one in out.symbols] == ["mine:led", "mine:LED_2"]
+
+
+def test_shapes_and_texts_by_a_list_and_a_drawing_nothing_uses():
+    design = m.Design()
+    lib.new_part(design, "PLUG", "J")
+    said = by_list(
+        design, {"do": "pins", "part": "PLUG", "pins": [{"number": "1", "name": "A"}]},
+        {"do": "pads", "part": "PLUG", "pads": [{"number": "1", "at": [0, 0], "size": [1, 2]}]},
+        {"do": "draw_symbol", "part": "PLUG", "shape": "circle", "points": [[0, 0], [2.54, 0]], "replace": True},
+        {"do": "draw_footprint", "part": "PLUG", "shape": "line", "points": [[-2, 3], [2, 3], [2, -3]]},
+        {"do": "draw_footprint", "part": "PLUG", "text": "USB", "points": [[-1, 4]]},
+    )
+    part = lib.find(design, "PLUG")
+    symbol, footprint = lib.symbol_of(design, part), lib.footprint_of(design, part)
+    assert [one.kind for one in symbol.graphics] == ["circle"] and len(symbol.pins) == 1 and said["parts"][0]["can_be_placed"]
+    lines, texts = ([one for one in footprint.graphics if one.kind == kind and one.layer == "F.SilkS"] for kind in ("line", "text"))
+    assert [tuple(p) for p in lines[0].points] == [(-2_000_000, -3_000_000), (2_000_000, -3_000_000)] and len(lines) == 2
+    assert [(one.text, tuple(one.points[0])) for one in texts] == [("USB", (-1_000_000, -4_000_000))]
+    with pytest.raises(script.Refused, match="copy"):
+        by_list(design, {"do": "draw_symbol", "part": "LED 0805", "shape": "line", "points": [[0, 0], [1, 1]]})
+    design.library.footprints.append(m.Footprint(library="Mine", name="LONELY"))
+    assert by_list(design, {"do": "delete", "part": "LONELY"})["deleted"] == ["LONELY"]
+    assert not any(one.name == "LONELY" for one in design.library.footprints)

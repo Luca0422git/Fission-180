@@ -203,6 +203,81 @@ def more(c, folder):
     c.ok(data["name"] == "Lampe", "renamed")
 
 
+def every_command(c, folder):
+    """The operations for what is left of the ribbon and the menus (unit/test_ai_electronics_commands.py), one undo step each."""
+    import FreeCAD as App
+
+    from fission180 import electronics, electronics_board3d
+
+    c.call("new_design", name="Rest")
+    doc = App.ActiveDocument
+    c.call("electronics_design", action="new", name="Rest")
+    c.call("electronics_schematic", ops=CIRCUIT)
+
+    def step(tool, **args):
+        before, steps = same(doc), doc.UndoCount
+        text, data = c.call(tool, **args)
+        after = same(doc)
+        words = [one["do"] for one in args.get("ops", ())] or sorted(args)
+        c.ok(after != before and doc.UndoCount == steps + 1, "%s %s: one undo step, not %d" % (tool, words, doc.UndoCount - steps))
+        doc.undo()
+        c.ok(same(doc) == before, "undo of %s %s" % (tool, words))
+        doc.redo()
+        c.ok(same(doc) == after, "redo of %s %s" % (tool, words))
+        return text, data
+
+    def design():
+        return electronics.read(electronics.designs(doc)[0])
+
+    for op in (
+        {"do": "replace", "refs": ["R1"], "part": "Resistor 0603"}, {"do": "swap", "pins": ["R1.1", "R1.2"]}, {"do": "bus", "points": [[200, 150], [200, 100]], "net": "D[0..3]"},
+        {"do": "breakout", "at": [200, 140]}, {"do": "wire", "points": [[25.4, 25.4], [50.8, 25.4], [50.8, 12.7]]}, {"do": "miter", "at": [50.8, 25.4]},
+        {"do": "split", "points": [[38.1, 25.4], [38.1, 33.02]]}, {"do": "draw", "shape": "rect", "points": [[12.7, 12.7], [76.2, 38.1]]}, {"do": "delete", "at": [25.4, 25.4]},
+        {"do": "sheet", "name": "Power"}, {"do": "sheet", "sheet": "Power", "name": "Supply"}, {"do": "delete", "sheet": "Supply"},
+        {"do": "set", "refs": ["J1"], "fields": {"Sim.Device": "-"}}, {"do": "place", "part": "NE555 SOIC-8", "ref": "U1"}, {"do": "breakout", "refs": ["U1"]},
+        {"do": "delete", "refs": ["U1"]},
+    ):
+        step("electronics_schematic", ops=[op])
+    c.ok(netlist_of(design())["+5V"] == ["J1.1", "R1.2"], "the pins changed places: %s" % netlist_of(design()))
+    c.call("electronics_schematic", ops=[{"do": "wire", "points": [[25.4, 50.8], [38.1, 50.8]]}, {"do": "wire", "points": [[63.5, 50.8], [38.1, 50.8]]}])
+    text, _data = c.call("electronics_schematic", ops=[{"do": "optimize"}])
+    c.ok("ops" not in text, "optimize of the wires: %s" % text)
+    c.call("electronics_board", ops=[{"do": "outline", "size": [60, 40]}, {"do": "arrange"}])
+    for op in (
+        {"do": "route", "net": "GND", "points": [[40, 5], [50, 5], [50, 15]]}, {"do": "split", "at": [45, 5]}, {"do": "optimize"}, {"do": "miter", "at": [50, 5], "radius": 2, "way": "round"},
+        {"do": "slice", "points": [[44, 0], [44, 10]], "width": 1}, {"do": "lock", "nets": ["GND"]}, {"do": "lock", "nets": ["GND"], "on": False}, {"do": "unroute", "at": [50, 10]},
+        {"do": "lock", "everything": True}, {"do": "fanout", "net": "LED_A"}, {"do": "pour", "net": "GND", "layers": ["F.Cu", "B.Cu"]}, {"do": "stitch", "net": "GND", "pitch": 5},
+        {"do": "draw", "shape": "circle", "points": [[30, 35], [32, 35]], "fill": True},
+    ):
+        step("electronics_board", ops=[op])
+    c.ok(len(design().board.vias) > 20 and all(fp.locked for fp in design().board.footprints), "stitched and locked: %d vias" % len(design().board.vias))
+    step("electronics_part", ops=[{"do": "copy", "part": "LED 0805", "name": "Status"}])
+    step("electronics_part", ops=[{"do": "draw_symbol", "part": "Status", "shape": "circle", "points": [[0, 0], [3.81, 0]]}])
+    step("electronics_part", ops=[{"do": "draw_footprint", "part": "Status", "text": "ST", "points": [[0, 2]]}])
+    c.call("electronics_part", ops=[{"do": "update"}])
+    c.call("electronics_to_design")
+    step("electronics_to_design", show=["vias", "copper"])
+    obj = electronics.designs(doc)[0]
+    group = electronics_board3d.component(obj)
+    c.ok(design().link.copper and design().link.options == {"vias": True, "plain": True} and any("opper" in one.Name + one.Label for one in group.Group), "copper in 3D: %s" % [one.Label for one in group.Group])
+    step("electronics_to_design", show=["print"])
+    c.ok(not design().link.copper and not design().link.options, "and as it was")
+    steps = doc.UndoCount
+    _text, data = c.call("electronics_to_design", enclosure={"split": 4})
+    c.ok(doc.UndoCount == steps + 1 and data["enclosure"]["bodies"], "where the lid begins: %s" % data["enclosure"])
+    before, steps, board = same(doc), doc.UndoCount, group.Name
+    c.call("electronics_design", action="delete", design="Rest")
+    c.ok(not electronics.designs(doc) and doc.UndoCount == steps + 1 and doc.getObject(board) is None, "deleted, with its board")
+    doc.undo()
+    c.ok(same(doc) == before and electronics_board3d.component(electronics.designs(doc)[0]) is not None, "and back")
+
+
+def netlist_of(design):
+    from fission180.ecad import netlist
+
+    return {name.rsplit("/", 1)[-1]: sorted("%s.%s" % pin[:2] for pin in pins) for name, pins in netlist.build(design.schematic).nets.items()}
+
+
 def in_3d(c, folder):
     """The board's edge from a sketch, in a design where the board stands elsewhere; what a case needs to know."""
     import FreeCAD as App
@@ -309,6 +384,7 @@ def main():
         more(c, folder)
         wrong(c, folder)
         in_3d(c, folder)
+        every_command(c, folder)
     except Exception:
         sys.stdout.write("%s BAD %s\n" % (WORDS, traceback.format_exc().replace("\n", " | ")))
     finally:

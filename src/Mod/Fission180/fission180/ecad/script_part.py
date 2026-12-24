@@ -6,7 +6,7 @@ test, a macro). The steps are lib_ops.py's. Without FreeCAD.
 
 `models(design, name, op)` puts a file's or a body's shape on a part (electronics_library: it needs FreeCAD) and returns a Did."""
 
-from . import lib_ops, script
+from . import lib_ops, model as m, script
 from .script import Refused, nm
 
 INFO = {"description": "description", "category": "category", "value": "value", "datasheet": "datasheet", "checked_with": "facts",
@@ -14,8 +14,8 @@ INFO = {"description": "description", "category": "category", "value": "value", 
 
 
 class Script:
-    def __init__(self, design, models=None):
-        self.design, self.models = design, models
+    def __init__(self, design, models=None, loans=None):
+        self.design, self.models, self.loans = design, models, loans or {}
         self.touched, self.gone, self.notes = [], [], []
         self.updated = None
         self.steps = {name[4:]: getattr(self, name) for name in dir(self) if name.startswith("_do_")}
@@ -57,6 +57,13 @@ class Script:
         self.touch(new)
 
     def _do_delete(self, op):
+        library, names = self.design.library, {part.name for part in self.design.library.parts}
+        for kind, many in (("symbol", library.symbols), ("footprint", library.footprints)):
+            bare = next((one for one in many if op["part"] in (one.id, one.name)), None)
+            if op["part"] not in names and bare is not None:  # (a drawing no part uses)
+                self.did(lib_ops.delete_drawing(self.design, kind, bare.id))
+                self.gone.append(op["part"])
+                return
         name = self.name(op)
         self.did(lib_ops.delete_part(self.design, name))
         self.touched = [one for one in self.touched if one != name]
@@ -112,6 +119,36 @@ class Script:
         name = self.name(op)
         self.did(lib_ops.draw_outline(self.design, name, nm(op["size"][0]), nm(op["size"][1]), nm(op.get("courtyard", 0.25))), name)
 
+    def _do_draw_symbol(self, op):
+        self._draw(op, "symbol")
+
+    def _do_draw_footprint(self, op):
+        self._draw(op, "footprint")
+
+    def _draw(self, op, side):
+        """A shape or a text on the symbol, or on the footprint's silkscreen: as the editor's Line, Circle, Text... draw them."""
+        name, up = self.name(op), -1  # (y up; a symbol has it up itself)
+        flat = side == "footprint"
+        points = [(nm(x), nm(y) * (up if flat else 1)) for x, y in op["points"]]
+        if op.get("replace"):
+            part = lib_ops.find(self.design, name)
+            owner = lib_ops.footprint_of(self.design, part) if flat else lib_ops.symbol_of(self.design, part)
+            if owner is not None and owner.graphics:
+                self.did(lib_ops.delete(self.design, name, side, [("graphic", n) for n in range(len(owner.graphics))]))
+        layer = "F.SilkS" if flat else ""
+        if "text" in op:
+            high = 1_000_000 if flat else 1_270_000
+            style = m.TextStyle(height=high, width=high if flat else 0, thickness=150_000 if flat else 0, justify="left")
+            made = [m.Graphic("text", points[:1], text=op["text"], style=style, layer=layer)]
+        else:
+            kind, _points = script.shape(op)
+            if flat and kind == "line":
+                made = [m.Graphic("line", [a, b], width=120_000, layer=layer) for a, b in zip(points, points[1:])]
+            else:
+                made = [m.Graphic("polyline" if kind == "line" else kind, points, width=120_000 if flat else 254_000, layer=layer)]
+        for one in made:
+            self.did(lib_ops.add_graphic(self.design, name, side, one), name)
+
     def _do_connect(self, op):
         name = self.name(op)
         if op.get("by_name"):
@@ -139,6 +176,9 @@ class Script:
     # -- the placed ones
     def _do_update(self, op):
         names = [self.name({"part": one}) for one in op["parts"]] if op.get("parts") else None
+        if names is None:
+            for part in self.did(lib_ops.renew(self.design, self.loans)).changed:
+                self.touch(part.name)
         did = self.did(lib_ops.update_placed(self.design, names))
         self.updated = (self.updated or 0) + len(did.changed)
 
@@ -167,8 +207,9 @@ class Script:
         return {key: value for key, value in out.items() if value or key == "placed_changed"}
 
 
-def run(design, ops, models=None):
-    """Does all of them on `design` (Refused: some are done; the caller takes them back)."""
-    one = Script(design, models)
+def run(design, ops, models=None, loans=None):
+    """Does all of them on `design` (Refused: some are done; the caller takes them back). `loans`: what the libraries on this computer
+    have now for the parts taken from them (lib_ops.renew), for `update` without parts."""
+    one = Script(design, models, loans)
     script.run(one.steps, ops)
     return one

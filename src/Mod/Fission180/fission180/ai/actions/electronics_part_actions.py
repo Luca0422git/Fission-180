@@ -45,6 +45,8 @@ def electronics_part(ctx, args):
     obj, electronics = the_design(ctx, args.get("design")), _elec()
     ops = args["ops"]
     shapes = _shapes(ctx, obj, ops)
+    # (read before the step: what the libraries on this computer have now, as Update Design from All Libraries does it)
+    loans = _mine().renewals(electronics.read(obj)) if any(op.get("do") == "update" and not op.get("parts") for op in ops) else {}
 
     def models(design, name, op):
         return _library().put_shape(obj, design, name, *shapes[id(op)])
@@ -52,7 +54,7 @@ def electronics_part(ctx, args):
     def work():
         try:
             with electronics.edit(obj, ctx.title) as design:
-                done = script_part.run(design, ops, models)
+                done = script_part.run(design, ops, models, loans)
                 _library().clear_unused(obj, design)
                 return done.report()
         except script.Refused as exc:

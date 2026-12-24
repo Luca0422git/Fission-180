@@ -118,7 +118,7 @@ class Script:
         self.board = None
         self.steps = {name: getattr(self, "do_" + name) for name in (
             "place", "connect", "disconnect", "no_connect", "wire", "label", "name_net", "move", "set", "delete", "sheet", "arrange",
-            "number", "text")}
+            "number", "text", "swap", "replace", "bus", "breakout", "draw", "miter", "split", "optimize")}
 
     # -- names
     def file_of(self, name):
@@ -551,6 +551,36 @@ class Script:
             for file, symbol in many:
                 sch_ops.delete(self.design, [symbol.uid], file, board=False)
             self.circuit = _Circuit(self.design)
+        if "at" in op:
+            file = self.file_of(op.get("sheet"))
+            found = [one for one in self._things_at(op["at"], file) if not isinstance(one, m.SheetSymbol)]
+            if not found:
+                raise Refused("there is no wire, name, line or text at %s, %s (parts are deleted by refs)" % tuple(op["at"]))
+            sch_ops.delete(self.design, [found[0].uid], file, board=False)
+            self.circuit = _Circuit(self.design)
+        elif "sheet" in op:
+            file, box = self._box(op["sheet"])
+            sch_ops.delete(self.design, [box.uid], file, board=False)
+            self.circuit = _Circuit(self.design)
+
+    def _box(self, name):
+        """(file, SheetBox) of a sheet's box on the sheet above."""
+        file = self.file_of(name)
+        for above, sheet in self.design.schematic.sheets.items():
+            for box in sheet.sheets:
+                if box.file == file:
+                    return above, box
+        raise Refused("the first sheet has no box: it stays")
+
+    def _things_at(self, at, file, kinds=None):
+        high = paper_size(self.design.schematic.sheets[file])[1]
+        return sch_ops.pick(self.design, nm(at[0]), high - nm(at[1]), file, kinds=kinds)
+
+    def _wire_at(self, at, file, bus=None):
+        wires = [one for one in self._things_at(at, file, ("Wire",)) if bus is None or one.bus == bus]
+        if not wires:
+            raise Refused("there is no %s at %s, %s" % ("bus" if bus else "wire", *at[:2]))
+        return wires[0]
 
     def _hangs(self, file, pin):
         symbol = sch_ops.find(self.design, pin[0])[1]
@@ -682,6 +712,10 @@ class Script:
                 found = self._footprint(op["footprint"])
                 sch_ops.change_footprint(self.design, uid, found.id, self.libraries)
             for name, value in (op.get("fields") or {}).items():
+                if name == "Sim.Device":  # ("-": left out of the simulation, as the window's Add Model says it)
+                    for _file, symbol in many:
+                        symbol.in_simulation = value != "-"
+                    value = "" if value == "-" else value
                 if name.lower() == "reference":
                     raise Refused("a part's name is changed with name")
                 sch_ops.set_field(self.design, uid, name, value, hidden=None)
@@ -703,6 +737,10 @@ class Script:
 
     def do_sheet(self, op):
         self.flush()
+        if "sheet" in op:
+            sch_ops.rename_sheet(self.design, self._box(op["sheet"])[1].uid, op["name"])
+            self.circuit = _Circuit(self.design)
+            return
         root = self.design.schematic.root
         boxes = list(sch_ops.bounds(self.design, root).values())
         x = (max(b[2] for b in boxes) // G + 10) * G if boxes else 40 * G
@@ -718,6 +756,97 @@ class Script:
         x, y = self.spot(op["at"], file)
         style = m.TextStyle(justify="left", vertical="bottom")
         self.design.schematic.sheets[file].graphics.append(m.Graphic("text", [(x, y)], text=op["text"], style=style))
+
+    def do_draw(self, op):
+        kind, points = script.shape(op)
+        file = self.file_of(op.get("sheet"))
+        points = [self.spot(p, file) for p in points]
+        script.shape({"shape": kind, "points": points})  # (on the grid they can fall together)
+        self.design.schematic.sheets[file].graphics.append(m.Graphic("polyline" if kind == "line" else kind, points, uid=m.new_uid()))
+
+    # -- a part's pins, units and drawing
+    def do_swap(self, op):
+        self.flush()
+        references, ends = {text.partition(".")[0] for text in op["pins"]}, []
+        if len(op["pins"]) != 2 or len(references) != 1:
+            raise Refused("swap takes two pins of one part")
+        reference = references.pop()
+        many = self.symbols(reference)
+        drawn = netlist.drawing(self.design.schematic, many[0][1])
+        for text in op["pins"]:
+            wanted = text.partition(".")[2]
+            pins = drawn.pins if drawn else ()
+            pin = next((p for p in pins if wanted in netlist.pin_numbers(p.number)), None) or next((p for p in pins if p.name.lower() == wanted.lower()), None)
+            if pin is None:
+                raise Refused("%s has no pin %s" % (reference, wanted))
+            ends.append(pin)
+        one, two = ends
+        file, symbol = next(((f, s) for f, s in many if one.unit in (0, s.unit)), many[0])
+        path = sch_ops.paths_of(self.design, file)[0]
+        if one.unit and two.unit and one.unit != two.unit:
+            if len({tuple(sorted(p.kind for p in drawn.pins if p.unit == unit)) for unit in (one.unit, two.unit)}) > 1:
+                raise Refused("units %d and %d of %s are of different kinds: only units that do the same can change places" % (one.unit, two.unit, reference))
+            sch_ops.swap_unit(self.design, symbol.uid, two.unit, path)
+            self.notes.append("%s: units %d and %d changed places." % (reference, one.unit, two.unit))
+        else:
+            self.notes += sch_ops.swap_pins(self.design, symbol.uid, one.number, two.number, path).notes
+        self.touched.update(symbol.uid for _file, symbol in many)
+        self.circuit = _Circuit(self.design)
+
+    def do_replace(self, op):
+        self.flush()
+        what = self._part(op["part"])
+        for reference in op["refs"]:
+            _file, symbol = self.symbols(reference)[0]
+            did = sch_ops.replace_part(self.design, symbol.uid, what, self.libraries)
+            self.notes += did.notes
+            self.touched.update(one.uid for one in did.changed)
+            now = netlist.reference_of(did.changed[0], sch_ops.paths_of(self.design, did.sheet)[0])
+            if now != reference:
+                self.moved_names[reference] = now
+        self.circuit = _Circuit(self.design)
+
+    # -- buses and wires that are there
+    def do_bus(self, op):
+        self.flush()
+        file = self.file_of(op.get("sheet"))
+        points = [self.spot(p, file) for p in op["points"]]
+        sch_ops.wire(self.design, points, file, bus=True)
+        sch_ops.label(self.design, op["net"].strip(), *points[0], file, "local")
+        self.circuit = _Circuit(self.design)
+
+    def do_breakout(self, op):
+        self.flush()
+        for reference in op.get("refs", ()):
+            for file, symbol in self.symbols(reference):
+                sch_ops.net_breakout(self.design, symbol.uid, file)
+        if "at" in op:
+            file = self.file_of(op.get("sheet"))
+            sch_ops.bus_breakout(self.design, self._wire_at(op["at"], file, True).uid, *self.spot(op["at"], file), sch_ops.paths_of(self.design, file)[0])
+        self.circuit = _Circuit(self.design)
+
+    def do_miter(self, op):
+        self.flush()
+        file = self.file_of(op.get("sheet"))
+        slanted = [one for one in self._things_at(op["at"], file, ("Wire",)) if not sch_ops._flat(one)]
+        if slanted:
+            sch_ops.sharpen(self.design, slanted[0].uid)
+        else:
+            sch_ops.miter(self.design, *self.spot(op["at"], file), sheet=file)
+        self._same("This")
+
+    def do_split(self, op):
+        self.flush()
+        file = self.file_of(op.get("sheet"))
+        if len(op["points"]) != 2:
+            raise Refused("split takes a point on the wire and the point it is led over")
+        sch_ops.split(self.design, self._wire_at(op["points"][0], file).uid, *self.spot(op["points"][1], file), file)
+        self._same("This")
+
+    def do_optimize(self, op):
+        self.flush()
+        sch_ops.tidy(self.design, self.file_of(op.get("sheet")))
+        self._same("Tidying the wires")
 
     def do_arrange(self, op):
         self.flush()

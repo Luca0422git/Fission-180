@@ -78,6 +78,11 @@ def electronics_design(ctx, args):
             raise UserError("Not done: %s needs a name." % old)
         ctx.change(lambda: electronics.rename(obj, args["name"]))
         return bridge_core.result("%s is called %s now." % (old, obj.Label))
+    if what == "delete":
+        obj = the_design(ctx, args.get("design"))
+        old = obj.Label
+        ctx.change(lambda: electronics.remove(obj))
+        return bridge_core.result("%s is deleted, with its 3D board when it had one. Undo brings it back." % old)
     design, told = None, {}
     if what == "open":
         design, told = _opened(ctx, args)
@@ -762,6 +767,9 @@ def electronics_to_design(ctx, args):
             (electronics_sketch.link if args.get("follow", True) else electronics_sketch.copy)(obj, sketch)
         if script_board.size(elec.read(obj)) == "no outline yet":
             raise UserError("The board has no outline yet: electronics_board outline (or arrange) draws one, or outline here names a sketch.")
+        if "show" in args:
+            with elec.edit(obj, ctx.title, ["design"]) as design:
+                electronics_board3d.shows(design, args["show"])
         report = electronics_board3d.update(obj)
         if args.get("enclosure") is not None:
             case = _enclosure(obj, args["enclosure"], about)

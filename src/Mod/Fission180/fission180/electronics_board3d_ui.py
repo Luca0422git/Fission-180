@@ -281,12 +281,7 @@ class SettingsPanel(taskui.Panel):
         self._timer.stop()
         electronics_board3d.set_model_folder(self.folder.text().strip())
         with electronics.edit(self.obj, "3D PCB Settings", ["design"]) as design:
-            design.link.copper = self.copper.isChecked()
-            for name, on in (("vias", self.vias.isChecked()), ("plain", not self.look.isChecked())):
-                if on:
-                    design.link.options[name] = True
-                else:
-                    design.link.options.pop(name, None)
+            electronics_board3d.shows(design, [name for name, box in (("print", self.look), ("vias", self.vias), ("copper", self.copper)) if box.isChecked()])
         self.cleanup()
         taskui._end_transaction(self.doc)
         self._close()

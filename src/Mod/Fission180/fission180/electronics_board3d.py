@@ -224,6 +224,16 @@ def _off(x, y, ax, ay, bx, by):
     return ((x - ax - t * dx) ** 2 + (y - ay - t * dy) ** 2) ** 0.5
 
 
+def shows(design, what):
+    """3D PCB Settings: what the 3D board has besides its body and parts, any of "print", "vias" and "copper"."""
+    design.link.copper = "copper" in what
+    for name, on in (("vias", "vias" in what), ("plain", "print" not in what)):
+        if on:
+            design.link.options[name] = True
+        else:
+            design.link.options.pop(name, None)
+
+
 def board_shape(design):
     """(shape, colours, words): the bare board; (None, [], [why]) without a closed outline."""
     import Part

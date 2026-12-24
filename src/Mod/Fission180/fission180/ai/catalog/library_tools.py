@@ -9,6 +9,7 @@ from .registry import define, example
 ONLY = {
     "search": ("search", "category"),
     "insert": ("part", "at"),
+    "edit": ("part", "name", "category", "supplier", "number", "link", "license", "words"),
     "add": ("path", "component", "name", "category", "supplier", "number", "link", "license", "words"),
 }
 
@@ -19,8 +20,10 @@ def _extra(args, problems):
     for name in sorted(set(args) - {"action"} - set(allowed)):
         if name in {n for names in ONLY.values() for n in names}:
             problems.append("%s is not used by %s" % (name, action))
-    if action == "insert" and not args.get("part"):
-        problems.append("insert needs part: the name of a part that search answered")
+    if action in ("insert", "edit") and not args.get("part"):
+        problems.append("%s needs part: the name of a part that search answered" % action)
+    if action == "edit" and not set(args) - {"action", "part"}:
+        problems.append("edit needs what changes: name, category, supplier, number, link, license or words")
     if action == "add" and bool(args.get("path")) == bool(args.get("component")):
         problems.append("add needs path (a STEP, IGES or FCStd file) or component (one of this design), one of them")
 
@@ -33,14 +36,14 @@ define(
     "The person's own parts, kept for every design (a folder of theirs). search: by name, size, supplier or part number (empty: all "
     "of them). Look here before drawing a bought part. insert: a copy of a part as a component of the active design, at a point; the "
     "same part again is another occurrence of the first. add: a STEP, IGES or FCStd file, or a component or body of the design, into "
-    "the library. supplier, number, link and license: only what the person or the file says, never a guess (left out: 'not stated'). "
+    "the library. edit: another name, category or facts for a part of theirs (taking one out is the person's: the window asks first). supplier, number, link and license: only what the person or the file says, never a guess (left out: 'not stated'). "
     "Fission 180 downloads nothing: the person gets a supplier's file in their own browser. Standard screws, nuts and bearings that "
     "search answers are made by insert_hardware.",
     schema(
         {
-            "action": enum(("search", "insert", "add"), "what to do"),
+            "action": enum(("search", "insert", "add", "edit"), "what to do"),
             "search": string("search: the words, a size or a part number"),
-            "part": string("insert: the part's name, or the key search answered"),
+            "part": string("insert, edit: the part's name, or the key search answered"),
             "at": array(number("mm"), "insert: where its origin goes [x, y, z] (default: the design's origin)", 3, 3),
             "path": string("add: the file (a full path)"),
             "component": string("add: a component or a body of this design (its id or name)"),
