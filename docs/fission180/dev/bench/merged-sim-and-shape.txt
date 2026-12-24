@@ -1,0 +1,343 @@
+=== sim_benchmarks, 40b140fd8f8
+RUN sim_benchmarks exit 0 after 248 s
+=== sim_modes_check, 40b140fd8f8
+| cantilever, 1st bending (Hz) | 203.2 | 204.4 | +0.6 % |
+| cantilever, 1st bending the stiff way | 406.4 | 405.6 | -0.2 % |
+| cantilever, 2nd bending | 1273 | 1268 | -0.4 % |
+| cantilever, mass in the 1st mode (%) | 61.3 | 61.58 | +0.5 % |
+| cantilever, shape at half length | 0.3395 | 0.3384 | -0.3 % |
+| free beam, 1st bending (Hz) | 1293 | 1283 | -0.8 % |
+| slim cantilever, 20 mm mesh | 30.48 | 30.63 | +0.5 % |
+| slim cantilever, 5 mm mesh | 30.48 | 30.52 | +0.1 % |
+| 0.5 kg on the end (Hz) | 74.24 | 74.62 | +0.5 % |
+| 0.5 kg 60 mm beyond the end | 54.02 | 52.61 | -2.6 % |
+| pressed with half the buckling load | 144.6 | 147.9 | +2.3 % |
+| pulled with half the buckling load | 250.4 | 245.9 | -1.8 % |
+| column free at one end (x 1 kN) | 20.56 | 20.7 | +0.6 % |
+| column pinned at both ends (x 1 kN) | 82.25 | 80.53 | -2.1 % |
+| column held at one, pinned at the other (x 1 kN) | 168.2 | 165.3 | -1.8 % |
+| column held at both ends (x 1 kN) | 329 | 322.5 | -2.0 % |
+| 5 times the buckling load | 0.2 | 0.2013 | +0.6 % |
+| square plate pressed (x 1 kN) | 28.92 | 28.91 | -0.0 % |
+| two bars glued, 1st bending (Hz) | 203.2 | 204.3 | +0.5 % |
+| free tube, 1st twisting (Hz) | 1.56e+04 | 1.561e+04 | +0.0 % |
+modes done 14
+RUN sim_modes_check exit 0 after 42 s
+=== sim_heat_check, 40b140fd8f8
+| wall, heat (W) | 2000 | 2000 | +0.00 % |
+| wall, heat flux (kW/m2) | 200 | 200 | -0.00 % |
+| wall, gradient (deg/mm) | 4 | 4 | +0.00 % |
+| wall, half way | 60 | 60 | +0.00 % |
+| three layers, heat (W) | 0.49812 | 0.49812 | -0.00 % |
+| three layers, 1st joint | 89.004 | 89.004 | +0.00 % |
+| three layers, 2nd joint | 10.188 | 10.188 | +0.00 % |
+| air on both sides, heat (W) | 3.6842 | 3.6842 | +0.00 % |
+| air on both sides, warm face | 45.263 | 45.263 | -0.00 % |
+| air on both sides, cold face | 36.053 | 36.053 | +0.00 % |
+| fin, 10 mm mesh, heat (W) | 7.7392 | 7.7322 | -0.09 % |
+| fin, its end | 40.286 | 40.298 | +0.03 % |
+| fin, 3 mm mesh, heat (W) | 7.7392 | 7.7322 | -0.09 % |
+| fin, its end | 40.286 | 40.309 | +0.06 % |
+| glowing plate, open face | 501.78 | 501.78 | +0.00 % |
+| glowing plate, heated face | 503.06 | 503.06 | +0.00 % |
+| glowing plate, heat out (W) | 40 | 40 | +0.00 % |
+| heat from inside, middle | 100 | 100 | +0.00 % |
+| heat per area (W) | 4 | 4 | +0.00 % |
+| heat on an edge (W) | 3 | 3 | +0.00 % |
+| 3 W on each of two corners | 6 | 6 | +0.00 % |
+| held and heated, stress (MPa) | -240 | -240 | -0.00 % |
+| held and heated, von Mises | 240 | 240 | -0.00 % |
+| held and heated, temperature | 120 | 120 | +0.00 % |
+| free to grow (mm) | 0.12 | 0.12 | +0.00 % |
+| grows and pulled (mm) | 0.13 | 0.13 | -0.00 % |
+| pulled, stress (MPa) | 20 | 20 | -0.00 % |
+| tube, heat (W) | 457.54 | 457.61 | +0.02 % |
+| tube, stress at the inner wall (MPa) | 183.74 | 177.28 | -3.52 % |
+| tube, stress at the outer wall (MPa) | 90.547 | 91.575 | +1.13 % |
+| tube of bad curves, thermal: heat (W) | 567.08 | 566.79 | -0.05 % |
+| tube of bad curves, thermal_stress: heat (W) | 567.08 | 566.79 | -0.05 % |
+| two metals, bend (1/m) | -0.082946 | -0.083237 | +0.35 % |
+| bonded, heat (W) | 10 | 10 | +0.00 % |
+| sliding, heat (W) | 10 | 10 | +0.00 % |
+| separation, heat (W) | 10 | 10 | +0.00 % |
+| held end, heat (W) | 2.2222 | 2.2222 | -0.00 % |
+| turned component, heat (W) | 127 | 127 | +0.00 % |
+heat done 15
+RUN sim_heat_check exit 0 after 23 s
+=== sim_nonlinear_check, 40b140fd8f8
+| Strip, load 1 EI/L2: down / length | 0.3017 | 0.30142 | -0.09 % |
+| Strip, load 1 EI/L2: inward / length | 0.0564 | 0.05634 | -0.11 % |
+| Strip, load 3 EI/L2: down / length | 0.6033 | 0.60282 | -0.08 % |
+| Strip, load 3 EI/L2: inward / length | 0.2544 | 0.25412 | -0.11 % |
+| Strip, load 5 EI/L2: down / length | 0.7138 | 0.71337 | -0.06 % |
+| Strip, load 5 EI/L2: inward / length | 0.3876 | 0.38727 | -0.09 % |
+| Strip: what holds it carries the force | 4.1667 | 4.1667 | +0.00 % |
+| Strip rolled to 29 deg: x | 0.95493 | 0.95513 | +0.02 % |
+| Strip rolled to 29 deg: z | 0.25587 | 0.25513 | -0.29 % |
+| Strip rolled to 59 deg: x | 0.82699 | 0.82775 | +0.09 % |
+| Strip rolled to 59 deg: z | 0.47746 | 0.47617 | -0.27 % |
+| Lever on a pin, turned 38.4 deg: x | -10.836 | -10.836 | +0.00 % |
+| Lever on a pin: y | 31.084 | 31.084 | -0.00 % |
+| Load on what a pin holds, N | -50 | -50 | +0.00 % |
+| The weight a pin carries, N | 0.13288 | 0.13288 | +0.00 % |
+| Load on what a pin holds, N | -100 | -100 | +0.00 % |
+| The weight a pin carries, N | 0.26576 | 0.26577 | +0.00 % |
+| Load on what a remote holds, N | -50 | -50 | -0.00 % |
+| The weight a remote carries, N | 0.13288 | 0.13288 | +0.00 % |
+| Load on what a remote holds, N | -100 | -100 | -0.00 % |
+| The weight a remote carries, N | 0.26576 | 0.26577 | +0.00 % |
+| Bar pulled along its frictionless bore, mm | 0.0047421 | 0.0047431 | +0.02 % |
+| Beam bent to 1.375 x its first yield: turn of its end | 0.029926 | 0.029519 | -1.36 % |
+| Beam let go: the turn that stays | 0.0093008 | 0.008934 | -1.23 % |
+| Beam let go: stress left at its surface, MPa | 93.75 | 90.144 | -1.44 % |
+| Bar stretched by 2.625 %: true stress, MPa | 300 | 300.19 | +0.06 % |
+| Bar: permanent strain | 0.02475 | 0.024847 | +0.39 % |
+| Bar: the force that stretches it, N | 29240 | 29259 | +0.07 % |
+| Thick ball: gives way at, MPa | 332.71 | 330.95 | -0.53 % |
+| Thick ball at 279 MPa: the outside moves, mm | 0.0065402 | 0.0065931 | +0.81 % |
+| Bar past its yield point: its highest stress, MPa | 207 | 207 | +0.00 % |
+| Bar past its yield point: its safety factor | 1 | 1 | -0.00 % |
+| 0.5/0 to 0.75 x its length, N | -102.78 | -102.75 | -0.03 % |
+| 0.5/0 to 1.5 x its length, N | 105.56 | 105.5 | -0.06 % |
+| 0.5/0 to 2 x its length, N | 175 | 174.84 | -0.09 % |
+| 0.4/0.1 to 0.75 x its length, N | -109.63 | -109.59 | -0.03 % |
+| 0.4/0.1 to 1.5 x its length, N | 98.519 | 98.468 | -0.05 % |
+| 0.4/0.1 to 2 x its length, N | 157.5 | 157.37 | -0.08 % |
+| Steel on aluminium, 100 MPa: how much shorter, mm | 0.053541 | 0.053698 | +0.29 % |
+| Steel on aluminium: contact pressure, MPa | 100 | 100.3 | +0.30 % |
+| Steel on aluminium: stress, MPa | 100 | 99.999 | -0.00 % |
+| Two leaves that slide: the tip goes down, mm | 0.46875 | 0.46185 | -1.47 % |
+| Block pulled along a plate, moment 2: friction, N | -300 | -300.08 | +0.03 % |
+| Block pulled along a plate, moment 2: weight on it, N | 1000 | 1000 | -0.00 % |
+| Block pulled along a plate, moment 3: friction, N | -300 | -300.14 | +0.05 % |
+| Block pulled along a plate, moment 3: weight on it, N | 1000 | 1000 | -0.00 % |
+| Block pulled along a plate, moment 4: friction, N | -300 | -300.11 | +0.04 % |
+| Block pulled along a plate, moment 4: weight on it, N | 1000 | 1000 | +0.00 % |
+| Leaves that slide: farthest apart, mm | 0 | 0.0189 | |
+| Leaves that slide: farthest apart, mm | 0 | 0.0365 | |
+| Leaves that slide, bent a little, mm | 0.044565 | 0.044564 | -0.00 % |
+| Shaft turned in a ring: stress that is not real, MPa | 0 | 7.97 | |
+| Pin pulled in a ring, mm | 0.0067881 | 0.0067947 | +0.10 % |
+| Round face, small: off it, of what is allowed | 1 | 0.58 | |
+| Round face, keyway: off it, of what is allowed | 1 | 0.62 | |
+| Round face, hole: off it, of what is allowed | 1 | 0.80 | |
+| Round face, long: off it, of what is allowed | 1 | 0.82 | |
+| Two curves: what holds it at the end, N | 2 | 2 | +0.00 % |
+nonlinear done 20
+RUN sim_nonlinear_check exit 0 after 564 s
+=== sim_quasi_check, 40b140fd8f8
+| Block dragged with friction 0.3 under 1000 N: the drag, N | 300 | 300.05 | +0.02 % |
+| Block dragged: what the floor carries, N | 1000 | 1000 | +0.00 % |
+| Pin bends a post 2 mm: force, N | 87.791 | 88.718 | +1.06 % |
+| Beam bent onto a block: both carry, N | 75 | 75 | -0.00 % |
+| Stopped on the way: what the beam's root carries, N | 18.75 | 18.75 | -0.00 % |
+| Two leaves that slide: the tip goes down, mm | 0.46875 | 0.46185 | -1.47 % |
+| Rigid body with 100 N on it: sideways, N | -60 | -60 | +0.00 % |
+| Rigid body with 100 N on it: what lifts it, N | 80.077 | 80.077 | -0.00 % |
+| Bar turned by 90 degrees: its end in X, mm | -40 | -40 | -0.00 % |
+| Bar turned by 90 degrees: its end in Y, mm | 40 | 40 | +0.00 % |
+quasi BAD a lever thrown by a force: The solver found no balance even for a small part of the load. Usually a body can still move or spin freely: hold every body in X, Y and Z. Or the load is far too big: try a hundredth of it.
+RUN sim_quasi_check exit 124 after 900 s
+=== sim_event_check, 40b140fd8f8
+| Thrown up: time of the top, s | 0.1 | 0.1 | +0.00 % |
+| Thrown up: height, mm | 49.033 | 49.033 | -0.00 % |
+| Thrown up: speed at the start, mm/s | 980.66 | 980.66 | +0.00 % |
+| Thrown up: speed at the end, mm/s | 980.66 | 980.66 | +0.00 % |
+| Thrown up: height at the end, mm | 0 | -4.6292e-11 | -0.00 % |
+| Thrown up: acceleration, mm/s2 | 9806.6 | 9806.6 | -0.00 % |
+| Thrown up: energy lost, % | 0 | 1.9743e-05 | +0.00 % |
+| Bar at a wall: pressure rho c v, MPa | 203.01 | 202.43 | -0.29 % |
+| Bar at a wall: stress in the middle of its face, MPa | 203.01 | 196.53 | -3.19 % |
+| Bar at a wall: push over time, N s | 0.785 | 0.77266 | -1.57 % |
+| Bar at a wall: contact time 2 L / c, us | 38.668 | 38.458 | -0.54 % |
+| Bar at a wall: rebound, mm/s | 5000 | 4873 | -2.54 % |
+| Bar at a wall: energy lost, % | 0 | -0.17152 | -0.17 % |
+| Bar dropped from 1 m: speed, mm/s | 4428.7 | 4428.7 | +0.00 % |
+| Bar dropped from 1 m: force rho c v A, N | 17981 | 17877 | -0.58 % |
+| Bar dropped from 1 m: push, N s | 0.6953 | 0.68465 | -1.53 % |
+| Bar dropped from 1 m: energy lost, % | 0 | -0.14987 | -0.15 % |
+| Round bar lands flat: push, N s | 0.39319 | 0.38683 | -1.62 % |
+| Block thrown and turned, soft: angle, rad | 1 | 0.99985 | -0.02 % |
+| Block thrown and turned, soft: way, mm | 10 | 10 | -0.00 % |
+| Block thrown and turned, rigid: angle, rad | 1 | 1 | -0.00 % |
+| Block thrown and turned, rigid: way, mm | 10 | 10 | +0.00 % |
+| Load at once: stretch at 2 L / c, mm | 0.095238 | 0.093486 | -1.84 % |
+| Load at once: stretch at 4 L / c, mm | 0 | 0.0023613 | +2.48 % |
+| Load at once: mean force on the hold, N | 10000 | 9991.8 | -0.08 % |
+| Load at once: energy lost, % | 0 | -0.036578 | -0.04 % |
+| Sheet dropped flat: push, N s | 0.008795 | 0.0080437 | -8.54 % |
+| Sheet dropped flat: energy lost, % | 0 | -2.6294 | -2.63 % |
+| Bar that yields: pressure on the wall, MPa | 250 | 249.51 | -0.20 % |
+| Bar that yields: rebound, mm/s | 3078.7 | 3494.4 | +4.50 % |
+| Bar that yields: energy lost, % | 0 | -0.0069699 | -0.01 % |
+| 1 kg from 100 mm on a beam: way down, mm | 4.4909 | 4.4186 | -1.61 % |
+RUN sim_event_check exit 124 after 900 s
+=== a lever thrown by a force, by itself: develop 0b30531a94, 40b140fd8f8, 3a8a6e40
+== dev exit 0 311 s
+quasi BAD a lever thrown by a force: The solve took longer than 300 s.
+== merge exit 0 253 s
+quasi BAD a lever thrown by a force: The solver found no balance even for a small part of the load. Usually a body can still move or spin freely: hold every body in X, Y and Z. Or the load is far too big: try a hundredth of it.
+== end2 exit 0 255 s
+quasi BAD a lever thrown by a force: The solver found no balance even for a small part of the load. Usually a body can still move or spin freely: hold every body in X, Y and Z. Or the load is far too big: try a hundredth of it.
+=== headless study, 3a8a6e40
+ok   a new study: the stiffest at 30 %, nothing missing []
+ok   faces deep on an edge are refused Preserve Region: pick faces, or choose Box, Cylinder or Sphere for an edge or a corner.
+ok   a region is of the study, not of a load case {'category': 'preserve', 'kind': 'region', 'options': {'depth': 0.0, 'length': 0.0, 'radius': 5.0, 'shape': 'sphere', 'sizes': [0.0, 0.0, 0.0]}, 'sigs': [['Bar', 'Edge10'
+ok   it solves in its stages ('done', 'Done', {'check', 'results', 'body', 'shape', 'model'})
+ok   no scratch design is left 
+ok   part that stays 0.673434, by hand 0.673434 (1.65e-14 %)
+ok   the original, the target and the new part {'advice': None, 'body': 'Bar', 'body_label': 'Bar', 'criteria': {'along': 'z', 'cube': 0.0, 'depth': 0.0, 'detail': 'medium', 'goal': 'stiff', 'keep_loaded': True, 'make': 
+ok   what the engine was asked 
+ok   not out of date 
+ok   another criterion: out of date 
+ok   weaker than asked for is weak, and says what to do Weaker than you asked for: safety factor 2.18, wanted 14.
+[Fission 180] Study 1 - Shape Optimization, try 1: 46.3 % of the weight, safety factor 0.143
+[Fission 180] Study 1 - Shape Optimization, try 2: 48.7 % of the weight, safety factor 0.248
+[Fission 180] Study 1 - Shape Optimization, try 3: 76.2 % of the weight, safety factor 3.76
+ok   the lightest: tried again, stronger, until the check agrees (3, 'Strong enough: safety factor 3.76, wanted 3.')
+[Fission 180] Study 1 - Shape Optimization, try 1: 46.3 % of the weight, safety factor 0.143
+[Fission 180] Study 1 - Shape Optimization, try 2: 67.3 % of the weight, safety factor 2.19
+[Fission 180] Study 1 - Shape Optimization, try 3: 88.1 % of the weight, safety factor 4.76
+[Fission 180] Study 1 - Shape Optimization, try 4: 76.2 % of the weight, safety factor 3.76
+ok   ... and lighter again when it came out much too strong (4, 0.7621975228068102, 'Strong enough: safety factor 3.76, wanted 3.')
+[Fission 180] Study 1 - Shape Optimization, try 1: 46.3 % of the weight, safety factor 0.143
+[Fission 180] Study 1 - Shape Optimization, try 2: 67.3 % of the weight, safety factor 2.19
+[Fission 180] Study 1 - Shape Optimization, try 3: 88.1 % of the weight, safety factor 4.76
+[Fission 180] Study 1 - Shape Optimization, try 4: 60.7 % of the weight, safety factor 1.27
+[Fission 180] Study 1 - Shape Optimization, try 5: 63.1 % of the weight, safety factor 1.6
+ok   ... twice at most, and the one that holds is kept (5, 0.8805493807017024, 'Strong enough: safety factor 4.76, wanted 3.')
+[Fission 180] Study 1 - Shape Optimization, try 1: 46.3 % of the weight, safety factor 0.143
+[Fission 180] Study 1 - Shape Optimization, try 2: 67.3 % of the weight, safety factor 2.19
+[Fission 180] Study 1 - Shape Optimization, try 3: 88.1 % of the weight, safety factor 4.76
+[Fission 180] Study 1 - Shape Optimization, try 4: 88.1 % of the weight, safety factor 4.76
+ok   ... the same body once more: no second check, and no more tries (4, [(9268.673, 0.0), (13468.673, 0.0), (17610.988, 0.0)], 'Strong enough: safety factor 4.76, wanted 3.')
+[Fission 180] Study 1 - Shape Optimization, try 1: 52.3 % of the weight, safety factor 0.485
+[Fission 180] Study 1 - Shape Optimization, try 2: 52.3 % of the weight, safety factor 0.485
+[Fission 180] Study 1 - Shape Optimization, try 3: 52.3 % of the weight, safety factor 0.485
+[Fission 180] Study 1 - Shape Optimization, try 1: 48.7 % of the weight, safety factor 0.248
+[Fission 180] Study 1 - Shape Optimization, try 2: 52.3 % of the weight, safety factor 0.485
+[Fission 180] Study 1 - Shape Optimization, try 3: 47.5 % of the weight, safety factor 0.194
+[Fission 180] Study 1 - Shape Optimization, try 4: 49.3 % of the weight, safety factor 0.277
+[Fission 180] Study 1 - Shape Optimization, try 5: 48.1 % of the weight, safety factor 0.244
+ok   none is strong enough: the best of five tries is kept (5, 0.5234336293856409, 0.5234336293856409, 0.4850463240401891, 0.4850463240401891)
+ok   ... and it says what most likely does Too weak: it bends for good or breaks under these loads (safety factor 0.485). This is the best of 5 tries. Most likely enough: the stiffest part at 65 % of the weight or a safe
+ok   ... its body is the kept one 
+ok   cancelled in the check: the last result stays, nothing else does Cancelled.
+ok   Clone Study takes the criteria and regions 
+ok   a solve is no undo step []
+[Fission 180] Study 1 - Shape Optimization, try 1: 64.3 % of the weight, safety factor 1.72
+[Fission 180] Study 1 - Shape Optimization, try 2: 97 % of the weight, safety factor 2.92
+ok   the lightest within a movement: tried again, stiffer (2, 'Strong enough: safety factor 2.92, wanted 1.', [0.13959686571325747, 0.04420404171599837], 0.09971204693804106, 0.12091600013186671)
+ok   no green without the second answer, with the first number and the reason Close to the limit: safety factor 2.19, wanted 1.8, and it could not be checked on a finer mesh: The mesher refused.
+ok   with it, green, and both are said (2, 'Strong enough: safety factor 1.75, wanted 1.5.', ['This close to the limit the check was made twice: safety factor 1.8, and 1.75 with a finer mesh. The lower one counts.'])
+ok   ... it settles on the third mesh: green, all three are said (3, 'Strong enough: safety factor 1.61, wanted 1.5.')
+ok   ... it goes on getting worse: no pass, amber, a heavier part is offered (3, 'Close to the limit: safety factor 1.51, wanted 1.5, and it still got worse with every finer mesh (the last time by 7.3 %).', {'percent': 8
+ok   the weight between a weak and a much too strong try is offered ('Too weak: it bends for good or breaks under these loads (safety factor 0.142).', 0.4634336293856407, 'Strong enough: safety factor 4.76, wanted 2.5.',
+[Fission 180] Study 1 - Shape Optimization, try 1: 67.3 % of the weight, safety factor 2.19
+ok   an inch design: no sentence in mm ['It moves too far: 0.0128 in, allowed 3.94e-5 in.', '', 'The part moves too far as it is (0.00393 in, allowed 3.94e-5 in): make it bigger, use a stiffer material, or allow more mov
+ok   an estimate far from the check: not said to be strong, with the reason, a finer detail offered ('The check says safety factor 2.19, wanted 1.5, but do not rely on it yet.', 'The check does not agree with the estimat
+ok   too little for the cubes: said before anything is worked out ('failed', '5 % of the weight is too little for cubes of 1 mm: what has to stay and one rib of 2 mm to the loads take at least 7 %. Let more stay, keep le
+[Fission 180] Study 1 - Shape Optimization, try 1: 67.3 % of the weight, safety factor 2.19
+ok   its surface is kept 
+ok   save and reopen: the result 
+ok   save and reopen: the body 13468.7, by hand 13468.7 (0 %)
+ok   save and reopen: not out of date, the region there 
+ok   nothing holds it: said before the solve ['Nothing holds the part: add a constraint (a Fixed face is the simplest).']
+ok   what cannot be used is refused with the reason ['Remote 1 cannot be used: a shape cannot be worked out with a Remote constraint yet: hold faces with Fixed or Pin. Suppress it or delete it.']
+ok   refused in other study types 
+-- study: 281.4 s
+SHAPE STUDY: 37 checks, 0 failed
+=== headless check, 3a8a6e40
+ok   no copy of the checked body stays in memory (0.3 GB for each check of a big one) [1, 0, 1, 1, 0, 1]
+ok   bar: how far its end moves 0.099712, by hand 0.1 (0.288 %)
+ok   bar: its weight 0.158, by hand 0.158 (1.76e-14 %)
+ok   nothing is left behind dict_keys(['ShapeStudy'])
+ok   the check is the study made by hand (but for the mesher's second pass) 30.9812, by hand 30.9903 (0.0294 %)
+ok   ... and its safety factor 6.68147, by hand 6.67951 (0.0294 %)
+ok   a safety factor above the study's 15 is known ({'safety': 7347.455546647511, 'stress': 0.02817301835796063, 'at': [2.3308, 1.1504, 0.0], 'even': 0.185652, 'edge': 1.7097851165803042}, {'safety': 7.3474555466475095, 
+ok   ... and shown as 15 
+ok   a part with a hole moves a bit more 1.027766138079777
+ok   a part without its held face is refused Fixed 1: the face it was on is not in the new part, so it cannot be checked there.
+ok   cancelled: nothing left Cancelled.
+ok   cancelled while it looks for the weakest place: nothing left ('Looking for the weakest place', 'cancelled', 'Cancelled.')
+ok   a mesher that never ends is stopped after ten minutes, and the body meshed another way ('done', 'Done', ['2', '6', '6'], [True], [[0.0, 600.0]])
+ok   ... with the same answer 0.0997071, by hand 0.099712 (0.00501 %)
+ok   ... and the next mesh of this body goes that way at once 
+ok   where the mesh before took long, it gets twenty times that [[600.0, 2000.0]]
+ok   stuck twice: no number, a sentence, nothing left ('failed', 'The check could not be meshed: the mesher got stuck on this body, twice. Nobody can say how strong it is. Try again with another Detail or a slightly diff
+ok   the finer mesh stuck twice: no second answer ('failed', 'The check could not be meshed: the mesher got stuck on this body, twice. Nobody can say how strong it is. Try again with another Detail or a slightly differen
+ok   a mesher that ends is left alone ('done', ['2', '2'])
+ok   there is room: every crease gets shorter ones ('cancelled', 'Cancelled.', 34, 29)
+ok   ... and the mesh has about as many nodes as it was planned for (62289, 62837.30900451334)
+ok   room for less and less: the elements everywhere else, then the creases, the weakest last, never the place that decides [(True, [20.0, 35.0, 50.0, 65.0, 80.0], 34, True, True), (False, [20.0, 35.0, 50.0, 65.0, 80.0],
+ok   the mesh comes out too big: once more with less, and that one is solved ('cancelled', 'Cancelled.', 57904.58024765905, 33)
+ok   still too big: it is not solved, and why ('failed', 'a mesh with small enough elements would be bigger than this check makes (200,000 nodes at most).')
+ok   ... without a single weak crease too ('cancelled', 'Cancelled.', 8877, 51981)
+ok   the first mesh of a body has the same end ('failed', 'a mesh with small enough elements would be bigger than this check makes (200,000 nodes at most).')
+ok   not enough free memory: no finer mesh, and how much it needs this computer hasn't enough free memory for a finer look (it needs about 2.1 GB, 0.5 GB are free). Close other programs and solve again.
+ok   ... amber, and it says so ('unknown', "Close to the limit: safety factor 2.2, wanted 2, and it could not be checked on a finer mesh: this computer hasn't enough free memory for a finer look (it needs about 2.1 GB, 0
+ok   nobody knows how much is free: it is tried 
+ok   the solver dies for want of memory (killed): not again, and the reason ("this computer hasn't enough free memory to solve it (it ran out with a mesh of 62289 nodes). Close other programs and solve again.", [1])
+ok   the solver dies for want of memory (said): not again, and the reason ("this computer hasn't enough free memory to solve it (it ran out with a mesh of 62289 nodes). Close other programs and solve again.", [1, 2])
+ok   the computer's free memory is known here 12.272013312
+ok   creases at 1.88, 1.95 and 2.1 times: the next mesh sees them, one at 2.3 is let be; only the first decides ([], [[([20.0, 10.0, 10.0], 3.0)], [([35.0, 10.0, 10.0], 3.0)], [([50.0, 10.0, 10.0], 3.0)]], 1)
+ok   the mesh after the last planned one: the same elements everywhere, shorter ones at those creases, and the earlier places kept ('Cancelled.', 0.0, [[80.0, 10.0, 5.0, 3.0, 1.2], [20.0, 10.0, 10.0, 6.0, 1.2000000000000
+ok   no room for the crease that decides: no such mesh, and why ('failed', 'a mesh with small enough elements would be bigger than this check makes (200,000 nodes at most).')
+ok   refused once: done with smaller elements, and said ([0.0], ['Right at the edge of what Fixed 1 holds (at 0, 0, 0 mm) the calculated safety factor is 5.35, but that number depends on the mesh: a real bolt or wall giv
+ok   ... with the same answer 0.0997144, by hand 0.099712 (0.00233 %)
+ok   refused four times: done without evening out the elements, and said ([0.0, 8.70990815106566, 6.831300510639733, 13.662601021279466], ['Right at the edge of what Fixed 1 holds (at 0, 0, 10 mm) the calculated safety f
+ok   refused five times: no number, four sizes named ([0.0, 8.70990815106566, 6.831300510639733, 13.662601021279466, 10.2469507659596], SimulationError('The check could not be meshed (tried elements of 10, 8.7, 6.8, 14 m
+ok   a peak on a flat element, then on a good one: meshed again with smaller elements, both sizes solved twice, with the second pass [(0.0, True), (0.0, True), (8.71, True), (8.71, True)]
+ok   ... the new number counts, nothing is said (30.921599385035965, 30.981210215080402, ['Right at the edge of what Fixed 1 holds (at 0, 0, 0 mm) the calculated safety factor is 5.35, but that number depends on the mesh
+ok   a peak on a flat element, again: meshed again with smaller elements, both sizes solved twice, with the second pass [(0.0, True), (0.0, True), (8.71, True), (8.71, True)]
+ok   ... the higher stress counts, and it is said (30.981210215080402, 30.981210215080402, ['The highest stress (at 0, 20, 10 mm) sits on an element of the mesh that has next to no height, in two meshes: the number is ro
+ok   a finer check has elements half as long at the deciding place (51981, 6408)
+ok   ... and the same answer 30.912, by hand 30.9812 (0.223 %)
+ok   a mesh that a smaller element size does not change is no second check The mesh did not get finer where the stress is highest.
+ok   another mesh: solved once, and not again when the next one is no other ([6830], 'The mesh did not get finer where the stress is highest.')
+ok   the same mesh: not solved again, and it says why ([], 'The mesh did not get finer where the stress is highest.')
+ok   an ordinary study is meshed as ever 
+ok   nothing is left behind by the tries dict_keys(['ShapeStudy'])
+ok   the L's inside edge is one, its ends too 
+ok   a flat face is not [40, 20, 20]
+ok   an outside edge is not [80, 20, 20]
+ok   a bolt hole's rim is not [20, 10, 31.5]
+ok   a fillet is not [28, 20, 20]
+ok   nowhere is not None
+-- check: 189.2 s
+SHAPE STUDY: 56 checks, 0 failed
+=== headless tools, 3a8a6e40
+ok   create_study answers Done: new Shape Optimization study 'Study 1 - Shape Optimization' (id 'SimStudy') of Bar. Next: add_constraint (where it is held), add_load (what pushes on it), study_settings shape (the weight 
+ok   add_constraint answers Done: Fixed 'Fixed 1' (id 'SimItem') in Study 1 - Shape Optimization, on Bar.Face1.
+ok   add_load answers Done: Force 100 N 'Force 1' (id 'SimItem001') in Study 1 - Shape Optimization, on Bar.Face2.
+ok   study_settings answers Study 1 - Shape Optimization: Stiffest at 60 % of the weight, same on both sides in Y.
+ok   study_settings is refused The target weight is not less than the part weighs now (158 g): make it smaller.
+ok   study_settings is refused mesh_size: a Shape Optimization study has shape and gravity.
+ok   preserve_region answers Done: 'Preserve Region 1' (id 'SimItem002') in Study 1 - Shape Optimization: Stays: these faces, 2 mm deep on Bar.Face6.
+ok   create_optimized_body is refused Study 1 - Shape Optimization has not been solved yet: call solve_study first.
+ok   study_setup answers Study 1 - Shape Optimization: 3 constraints and loads, 0 bonded contacts, every body is held.
+ok   study_setup has the criteria 
+ok   precheck_study answers Study 1 - Shape Optimization: ready to solve.
+ok   solve_study answers Done: Study 1 - Shape Optimization solved (took 6.4 s). The new shape has 67.3 % of the weight: 106.4 g instead of 158 g. Checked with a Static Stress solve: Strong enough: safety factor 2.19, wa
+ok   it says how strong it is Done: Study 1 - Shape Optimization solved (took 6.4 s). The new shape has 67.3 % of the weight: 106.4 g instead of 158 g. Checked with a Static Stress solve: Strong enough: safety factor 2.1
+ok   study_results answers The new shape has 67.3 % of the weight: 106.4 g instead of 158 g. Checked with a Static Stress solve: Strong enough: safety factor 2.19, wanted 1.5. create_optimized_body puts it into the desig
+ok   the three columns 
+ok   create_optimized_body answers Done: 'Bar, optimized' (id 'Body') is in the design, 106.4 g; the original is hidden. Check of Bar, optimized (id 'SimStudy001'): solved, study_results has its numbers.
+ok   the check is solved 
+ok   study_settings answers Study 1 - Shape Optimization: Stiffest at 60 % of the weight, same on both sides in Y.
+ok   solve_study answers Done: Study 1 - Shape Optimization solved (took 2.5 s). The new shape has 67.3 % of the weight: 106.4 g instead of 158 g. Checked with a Static Stress solve: Weaker than you asked for: safety fac
+ok   create_optimized_body is refused Not made: Weaker than you asked for: safety factor 2.18, wanted 14. The part is too weak as it is (safety factor 6.7, wanted 14): taking material away cannot help. Use a stronger mat
+-- tools: 12.8 s
+SHAPE STUDY: 20 checks, 0 failed
+=== headless light, 3a8a6e40
+[Fission 180] Study 1 - Shape Optimization, try 1: 17.8 % of the weight, safety factor 1.5 (1.57 without its careful bound)
+[Fission 180] Study 1 - Shape Optimization, try 2: 25.3 % of the weight, safety factor 1.28 (2.2 without its careful bound)
+[Fission 180] Study 1 - Shape Optimization, try 3: 39.6 % of the weight, safety factor 4.66
+[Fission 180] Study 1 - Shape Optimization, try 4: 26.9 % of the weight, safety factor 2.27
+ok   solved, and checked by CalculiX Strong enough: safety factor 2.27, wanted 2.
+ok   strong enough by CalculiX ('Strong enough: safety factor 2.27, wanted 2.', 4)
+ok   and not much more than asked for 2.273447402441478
+ok   lighter than the 35 % of the_whole 0.2685608347087738
+-- light: 1298.2 s
+SHAPE STUDY: 4 checks, 0 failed
+light: FreeCAD's own peak and the solver's, kB: 2574788 3657336
