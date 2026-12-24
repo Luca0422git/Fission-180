@@ -116,5 +116,5 @@ needs the contact at every step, too much to write for a large model.
   end (a snap hook, the bar above). Ballast, a heavy slow element far away, gets past it.
 - Implicit steps that add up to a `*TIME POINTS` time exactly: a rounding error (1e-17 s) is left, the solver
   takes a step of that length, and once in a while the forces run away. The steps are made 1.001 x as long.
-
-Not measured yet: two soft bodies hitting each other, damping cards, rubber the explicit way, implicit models above 3700 nodes.
+- Copper bar (Taylor), 227 m/s, usual mesh: at 12 of 80 us an element has 42 % of its volume, cut off there.
+Not measured: two soft bodies that hit, damping cards, rubber (explicit), implicit models above 3700 nodes.

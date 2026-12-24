@@ -190,6 +190,8 @@ Fission 180 works out a great many tiny moments one after the other. To keep tha
   | 1 (rubber) | 4 to 8 % too long | 4 to 10 % too low |
 
   From 0.5 on the result says so, above 0.6 the check before the solve too.
+- **Not for parts that are squashed flat at high speed.** A copper bar shot at a wall with 227 m/s, a well-known test, came through only the first
+  12 of 80 µs with the usual mesh. There a piece of the mesh was crushed too far; the study leaves out what comes after and says so.
 - Two rigid bodies pass through each other. The air is not worked out.
 - When you change the Total Event Duration of a drop, use Drop Test again: the gap to the floor goes by it.
 
