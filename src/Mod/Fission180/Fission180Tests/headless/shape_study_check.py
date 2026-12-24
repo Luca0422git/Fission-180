@@ -1136,13 +1136,19 @@ def creases_by_their_means():
     shape_study_creases.MEANS = True
     check("every node counts: the number is a node's, and climbs", one["cases"][0]["where"] == "away from held edges" and third["stress"] > 1.05 * one["stress"], (one["stress"], two["stress"], third["stress"]))
     check("elements longer than 0.3 of a facet at the highest stress: rough; then finer ones: not rough", one["rough"] and not third["rough"], (one["rough"], two["rough"], third["rough"], one["cases"], third["cases"]))
-    check("rough: a pass by 1.4 times is looked at again", score.near_limit(one, one["safety"] / 1.4) and not score.near_limit(third, third["safety"] / 1.4))
+    check("rough: a pass by 1.4 times is looked at again", score._too_long(one, "rough", one["safety"] / 1.4) and not score._too_long(third, "rough", third["safety"] / 1.4))
     true = twice(bar.cut(Part.makeCylinder(5, 8, App.Vector(30, -1, 15), App.Vector(0, 1, 0))).Solids[0])[1]["stress"]
     check("the round notch: about one and a half times the 83 MPa of its neck, which is pulled and bent", 110.0 < true < 140.0, true)
     for step, first in ((25.0, 0.0), (40.0, 0.0), (40.0, 20.0)):
         one, two = twice(arc(step, first))
         third = checking.check_part(arc(step, first), setup, score.FINER * (two["element"] or two["usual"]), like=two)
-        finest = checking.check_part(arc(step, first), setup, score.FINER * third["element"], like=third) if two["rough"] else third
+        finest = third
+        if two["rough"]:
+            try:
+                finest = checking.check_part(arc(step, first), setup, score.FINER * third["element"], like=third)
+            except Exception as error:
+                if str(error) != checking.NOT_FINER:  # (the third's 33,956 nodes again: it is the finest there is)
+                    raise
         two = third if two["rough"] else two  # (the rule is for elements shorter than 0.3 of the facet)
         mean, last = (a["stress"] * a["safety"] / a["surely"] for a in (two, finest))
         check("the same with facets that turn %g degrees%s: 3 %% too low to 40 %% too high, not the peak of one point" % (step, ", a facet lowest" if first else ""),
