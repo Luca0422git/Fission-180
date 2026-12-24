@@ -56,8 +56,13 @@ def todays_limits():
     gen.change_settings(study, {"light": {"safety": 2.0, "movement": 0.01}})
     row = gen.rows(study)[0]
     check(row["state"] == core.BELOW and "it moves 0.2 mm where 0.01 mm" in row["why"], "a limit on the movement", row["why"])
-    gen.change_settings(study, {"light": {"safety": 0.99 * best / core.shape_study_core.NEAR, "movement": None}})
-    check(gen.rows(study)[0]["state"] == core.MEETS, "well above another limit: it holds")
+    gen.change_settings(study, {"light": {"safety": 2.1, "movement": None}})  # (the check looked closer only at what could come under 3)
+    row = gen.rows(study)[0]
+    check(row["state"] == core.UNCHECKED and "Generate again" in row["why"] and advised(study)[0] is None, "a raised limit, and less than 1.5 times that: not checked for it", (row["state"], row["why"]))
+    obj, saved = gen.outcomes(study)[0], bodies.load_meta(gen.outcomes(study)[0], gen.OUT_PROP)
+    bodies.save_meta(obj, gen.OUT_PROP, dict(saved, safety=3.2, answers=[{"safety": 3.2, "movement": 0.2}]))
+    check(gen.rows(study)[0]["state"] == core.MEETS, "well above another limit: it holds", gen.rows(study)[0]["why"])
+    bodies.save_meta(obj, gen.OUT_PROP, saved)
     gen.change_settings(study, {"light": {"safety": 2.0}})
     row = gen.rows(study)[0]
     check(row["state"] == core.MEETS and not any("other limits" in n for n in row["notes"]), "changed back: as it was", row["notes"])
@@ -431,8 +436,9 @@ def thin_ribs():
         check(row["state"] == core.MEETS and sizes == 2 * [[], [([30.0, 0.0, 5.0], 2.25)]] and not any(c.size for c in Check.seen if c.size != 3.0), "a rib of 3 mm on elements of 3 mm: a finer mesh at the rib, not everywhere", sizes)
         row, sizes = go(1.0)
         check(row["state"] == core.UNCHECKED and len(sizes) == 3 and "thinnest rib, 1 mm, has less than two elements" in row["why"] and core.reasons([row])[0] is None, "no mesh gets that fine: not checked", (row["state"], row["why"], sizes))
-        STATE["rib_holds"] = 4.5
+        STATE["rib_holds"], Check.ratio, usual = 4.5, 2.0, Check.ratio
         row, sizes = go(1.0)
+        Check.ratio = usual
         check(row["state"] == core.MEETS and sizes == [[], []], "a rib that holds more than twice what is asked: nobody needs a finer mesh for it", (row["state"], row["why"], sizes))
         gen.change_settings(study, {"light": {"safety": 2.3}})
         check("thinnest rib, 1 mm" in gen.rows(study)[0]["why"], "but one that was made for less is judged again", gen.rows(study)[0]["why"])
