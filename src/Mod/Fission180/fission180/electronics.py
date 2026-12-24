@@ -266,6 +266,7 @@ def edit(obj, name, sections=None):
     proxy._editing, proxy._sections, proxy._failed = True, None if sections is None else set(sections), None
     changed = []
     try:
+        proxy._own_step = App.getActiveTransaction() is None and obj.Document.Name not in _CLOSING
         with _step(obj.Document, name):
             yield design
             if proxy._failed is not None:
@@ -282,6 +283,11 @@ def edit(obj, name, sections=None):
         proxy._editing, proxy._failed = False, None
     if changed:
         _tell(obj, changed)
+
+
+def undoes(obj):
+    """Inside edit(): whether an error takes back everything (the undo step is edit's own, not a dialog's that stays open)."""
+    return bool(getattr(obj.Proxy, "_own_step", False))
 
 
 def editing(obj):
