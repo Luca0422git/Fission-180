@@ -149,5 +149,23 @@ part says how many that were.
   harder bodies kept for judging, 20 gave a right form, 19 were refused with the reason (13 thin or crowded places, 5 no strength check
   could be run, 1 lost a rib or an opening), and none came out wrong. The solid is always there, and the button, the help page and the
   AI tool say so.
+- **Steep inside corners in the skin make some parts weaker than their weight.** Rounding them is built and switched off (`FILLET` in
+  `voxel_body_core.py`). Four bodies were made with and without it and checked on two meshes (24 December,
+  `bench/2026-12-24-corners.txt` on branch `next/bench3`). "Skin corners" is the length of inside corners over 40 degrees between two
+  faces of the new skin; the factor is the counted one on the second mesh:
+
+  | Body | Skin corners: as now | rounded | Weight | Factor: as now | rounded | For its weight | Form: as now | rounded |
+  |---|---|---|---|---|---|---|---|---|
+  | r3_print_1 | 124 mm | 35 mm | -0.9 % | **0.61** | **2.14** | 3.5 times | none | yes |
+  | r3_print_3 | 130 mm | 37 mm | -0.1 % | 2.58 | 2.60 | +0.8 % | none | none |
+  | r4_print_3 | 19 mm | 10 mm | +0.4 % | 2.685 | 2.678 | -0.7 % | yes | **none** |
+  | free2 | 233 mm | 70 mm | +1.6 % | 2.31 | 2.09 | -10.8 % | none | none |
+
+  It rescues the one body that fails in such a corner, does nothing for two that hold anyway, and one of those lost its form. The rule set
+  before the runs (5 % more on two of the three prints, no form lost) is not met, so it stays off. free2 says little: its two solids
+  also have facets of different sizes at the place that decides.
+  **Next:** make a part that comes out too weak in a skin corner once more, rounded, and check it again; a part that holds is never
+  replaced. **After that:** facets half as big at the corners that are left. Tried on free2's surface only: 6,678 facets for 5,242, corners
+  over 40 degrees 62 mm for 79. The seams between the two sizes were not cleaned in that try, and nothing was checked for strength.
 - Each part takes 3 to 4 MB in the design file.
 - Costs, casting, slanted tool or print directions, vibration limits.

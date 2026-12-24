@@ -21,6 +21,7 @@ FACES = 2500  # facets of the free surface, about
 SIZES = (1.0, 0.88, 1.13, 0.76, 0.66, 0.55, 0.45)  # of the facets, one after the other, until the solid is sound
 FOLD = -0.94  # the cosine between two facets side by side: less than 20 degrees between them is a fold
 SHUT = -0.85  # and from here on the facets are made half as big there
+INTO = 0.5  # cubes: how far the free surface goes into a kept body whose face it runs along
 NEEDLE = 0.02  # cubes: a shorter edge or a lower face is one
 NARROW = 0.05  # cubes: and up to here it is mended where that can be done
 TURNS = 8  # tries to mend it
@@ -29,7 +30,7 @@ MESHED = (3.86, 2.57)  # cubes: the size of the elements in the trial meshes
 CUTS = 3  # cages that got as far as the cut, before the form is refused
 EASE = 2  # times at most that a surface is rounded off where its facets fold, before a body is refused
 LONG = 120.0  # seconds: no other cage is begun after that
-SPENT = 45000  # facets in all these tries together: about two minutes; then the best so far, or a refusal
+SPENT = 45000  # facets in all these tries together: about two minutes; then the best so far (_sizes), or a refusal
 MOST = 2500  # faces of a form (form_wrap.MOST: more is no pleasure to edit)
 
 
@@ -139,9 +140,12 @@ class Try:
         self.shape, self.words, self.quality, self.tries = shape, words, quality, tries
 
     @property
+    def flat(self):  # (a strength check would have an element with nothing in it)
+        return self.quality is not None and self.quality < FLAT
+
+    @property
     def rank(self):  # (the less the better)
-        flat = self.quality is not None and self.quality < FLAT
-        return self.shape is None, bool(self.words) + flat, -(1.0 if self.quality is None else self.quality)
+        return self.shape is None, bool(self.words) + self.flat, -(1.0 if self.quality is None else self.quality)
 
     @property
     def good(self):
@@ -164,6 +168,11 @@ def _sizes(work, shape, volumes, facts, faces, say, start, patience=1):
             if best is None or now.rank < best.rank:
                 best = now
         # (tiny edges alone can be meshed, with a few poor elements: better than nothing where none of three sizes is without)
+        if best is not None and best.flat and work.spent >= 0.9 * work.most and work.most == patience * SPENT:
+            # (all spent on mending facets of one size, at places that are not the bad one: a skin that crosses an edge of the
+            # original right beside its corner. Facets of another size cross it elsewhere: one more size)
+            work.most += SPENT
+            continue
         if work.spent >= 0.9 * work.most or best is not None and (best.good or tries >= 3 and patience == 1):
             break
     if best is None:
@@ -421,7 +430,7 @@ def coarse(work, faces, off=0.0, size=1.0):
     work.edge = edge
     many = len(work.inside[1])
     for past in (0.5, 0.3, 0.15):  # (less where that much would turn a triangle over)
-        q = core.flush(core.flush(q, f, original[many:], -1, past=past), f, original[:many], 1, past=past)
+        q = core.flush(core.flush(q, f, original[many:], -1, past=min(past, INTO)), f, original[:many], 1, past=past)
     q = core.clear_of(q, f, original, 0.2 * edge)
     return work.in_mm(core.clear_of_edges(q, f, original, 0.12 * edge)), f
 
