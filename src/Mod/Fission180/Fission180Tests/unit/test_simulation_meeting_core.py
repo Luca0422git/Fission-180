@@ -39,12 +39,28 @@ class Surfaces(unittest.TestCase):
         self.assertFalse(wrong)
         self.assertAlmostEqual(10.2, stress)
         self.assertIn("up to about 10 MPa", text)
-        self.assertIn("0.5 mm", text)  # (a fifth of the radius it has already)
+        self.assertIn("0.6 mm", text)  # (a fifth of the radius it has already)
         wrong, text, _stress = meeting.slid(dict(row, off=3e-4, edge=4.0), 2.5)
         self.assertTrue(wrong)
         self.assertIn("no result", text)
         self.assertIn("1 mm or less", text)
         self.assertFalse(meeting.slid(dict(row, type="separation", off=3e-4), 2.5)[0])
+
+    def test_what_was_measured_at_other_sizes(self):
+        # (steel shafts turned by 30 degrees: radius, off / edge, longest edge, MPa seen, refused, size named;
+        # the edges at radius 5 are those at radius 1, five times)
+        for radius, off, edge, seen, refused, size in (
+            (1.0, 2.46e-5, 0.271, 5.34, False, "0.14 mm"),
+            (5.0, 2.46e-5, 1.355, 7.97, False, "0.68 mm"),
+            (25.0, 2.76e-5, 7.41, 9.55, False, "3.7 mm"),
+            (25.0, 5.23e-5, 8.85, 37.8, True, "5 mm or less"),
+            (5.0, 1.44e-4, 2.99, 75.0, True, "1 mm or less"),
+        ):
+            row = {"label": "", "type": "sliding", "radius": radius, "off": off, "edge": edge, "youngs": [2e5, 2e5]}
+            wrong, text, stress = meeting.slid(row, 0.5 * radius)
+            self.assertEqual(refused, wrong)
+            self.assertIn(size, text)
+            self.assertTrue(seen / 2 < stress < 2 * seen, (radius, stress, seen))
 
     def test_two_materials(self):
         row = {"label": "", "type": "sliding", "radius": 5.0, "off": 2.46e-5, "edge": 1.2, "youngs": [2300.0, 2e5]}
