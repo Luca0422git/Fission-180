@@ -23,6 +23,8 @@ from fission180 import bodies, generative as gen, generative_core as core
 from fission180 import simulation as sim
 from Fission180Tests.headless import generative_check as gc
 
+os.environ["FISSION180_GENERATIVE"] = "1"  # (what is still kept back is open here)
+
 LBF, INCH = 4.4482216, 25.4
 V = App.Vector
 ORIGINAL, WINNER = 2.033, 0.327  # kg

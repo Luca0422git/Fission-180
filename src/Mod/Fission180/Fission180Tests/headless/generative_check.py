@@ -20,6 +20,8 @@ from fission180 import bodies, generative as gen, generative_core as core
 from fission180 import simulation as sim
 from Fission180Tests.headless.sim_benchmarks import material as give_material
 
+os.environ["FISSION180_GENERATIVE"] = "1"  # (what is still kept back is open here)
+
 V = App.Vector
 _count = [0]
 
@@ -722,6 +724,10 @@ def a_form():
     except gen.GenerativeError as exc:
         check("solid body" in str(exc) and len(doc.Objects) == count, "no form was laid: refused in words, nothing is left behind", str(exc))
     check(gen.create(obj, "solid") is not None, "the solid is there all the same")
+    if gen.FORM_NOT_YET:
+        del os.environ["FISSION180_GENERATIVE"]
+        check(gen.no_form(obj) == gen.FORM_NOT_YET, "until enough real parts became one, no form is offered at all")
+        os.environ["FISSION180_GENERATIVE"] = "1"
     App.closeDocument(doc.Name)
 
 

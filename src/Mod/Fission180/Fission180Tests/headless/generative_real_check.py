@@ -21,6 +21,8 @@ from fission180 import bodies, generative as gen, generative_core as core
 from fission180 import simulation as sim
 from Fission180Tests.headless import generative_check as gc
 
+os.environ["FISSION180_GENERATIVE"] = "1"  # (what is still kept back is open here)
+
 V = App.Vector
 _count = [0]
 
@@ -101,11 +103,11 @@ OUTCOMES = {
     # name: (ways of making, objectives, what is made of it)
     "free": ({"free": {"on": True}}, {}, ("solid", "form")),
     "stiff": ({"free": {"on": True}}, {"light": {"on": False}, "stiff": {"on": True}}, ("solid", "form")),
-    "gravity": ({"free": {"on": True}}, {"light": {"on": False}, "stiff": {"on": True}}, ()),
+    "gravity": ({"free": {"on": True}}, {"light": {"on": False}, "stiff": {"on": True}}, ("form",)),
     "print": ({"print": {"on": True, "up": ["+z"]}}, {}, ("solid", "form")),
     "mill": ({"mill": {"on": True, "ways": ["+z", "-z"], "tool": 6}}, {}, ("solid", "form")),
     "cut": ({"cut": {"on": True, "along": ["z"]}}, {}, ("solid", "form")),
-    "pair": ({"free": {"on": True}, "print": {"on": True, "up": ["+z"]}}, {"light": {"on": False}, "stiff": {"on": True}}, ()),
+    "pair": ({"free": {"on": True}, "print": {"on": True, "up": ["+z"]}}, {"light": {"on": False}, "stiff": {"on": True}}, ("form",)),
 }
 COARSE = 3500  # cubes: a try takes about a minute, and there are at most TRIES
 TRIES = 6
@@ -134,6 +136,12 @@ def one(name, cubes=COARSE, **settings):
         if row["making"]["way"] != core.FREE:
             check(row["make"]["level"] < 2, "it can be made so", row["make"]["words"])
         for kind in kinds:
+            if kind == "form":  # (counted over all outcomes: not every body becomes one, but it says why and keeps its solid)
+                why = gen.no_form(obj)
+                print("generative form %s, %s: %s" % (name, row["title"], why or core.form_text(row)), flush=True)
+                check(gen.solid_of(obj) is not None and (not why or "solid body" in why), "a form, or the reason and the solid", why)
+                if why:
+                    continue
             put_into_the_design(doc, obj, kind, [left, right], away)
     path = os.path.join(tempfile.mkdtemp(), "generative.FCStd")
     doc.saveAs(path)

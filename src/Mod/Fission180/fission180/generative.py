@@ -1750,8 +1750,14 @@ def _as_form(doc, shape, obj):
         raise GenerativeError("%s Make a solid body of it." % exc)
 
 
+# Why no editable form is offered at all, "" once enough real outcomes became one. (FISSION180_GENERATIVE=1 opens it for the tests.)
+FORM_NOT_YET = "Editable forms are still being tried on real parts: make a solid body of it."
+
+
 def no_form(obj):
     """Why no editable form can be made of this outcome, "" when one can."""
+    if FORM_NOT_YET and not os.environ.get("FISSION180_GENERATIVE"):
+        return FORM_NOT_YET
     if getattr(obj, CAGE_PROP, ""):
         return ""
     return bodies.load_meta(obj, OUT_PROP).get("no_form") or "It was worked out before forms could be made of it: Generate again."

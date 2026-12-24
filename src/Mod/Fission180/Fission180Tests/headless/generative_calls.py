@@ -8,6 +8,9 @@ bosses joined by the program itself, with a tool's room between them that stays 
 runs these calls alone."""
 
 import json
+import os
+
+os.environ["FISSION180_GENERATIVE"] = "1"  # (what is still kept back is open here)
 
 
 def _numbers(answer):
