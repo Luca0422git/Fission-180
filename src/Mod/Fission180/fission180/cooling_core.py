@@ -316,7 +316,7 @@ def area_words(mm2, units=None):
 
 
 def width_words(mm, units=None):
-    """A hole's width in the design's units: "4 mm" or "0.16 in"."""
+    """The width of a round hole that brakes the air as much, in the design's units: "4 mm" or "0.16 in"."""
     inch = str((units or {}).get("length", "")) in ("in", "ft")
     return "%s in" % _fmt(mm / 25.4, 2) if inch else "%s mm" % _fmt(mm, 2)
 
