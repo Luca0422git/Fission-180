@@ -56,9 +56,9 @@ in New Study stays grey until the last checks and a second pair of eyes are thro
 - **Short upright fins without a fan** (5 mm) come out up to 22 % too warm against the published numbers. Not explained.
 - **Black paint in a closed cabinet** helps in reality by 22 °C, in the study by 16.
 - **Fins in a fan's air need 4 cells between them**, or they read up to 30 % too hot.
-- **Parts too thin for the grid** (a thin sleeve, a curved foil) are not judged, nor what touches them: the grid makes them thicker than they are. Thin walls that stand slanted
-  are worked out in steps: how much heat they spread is a rough guess. The results say so too.
-- **A part beside fins that get their heat only through such a thin sheet** may really be warmer than shown. It is judged all the same.
+- **A round or slanted part that is thin all over** (a sleeve, a wrapped foil) is not judged, nor what touches it: the grid makes it thicker than it is. Flat
+  lids, trays, pads and foils are fine, and so are round cans and cases with round corners. Thin walls that stand slanted
+  are worked out in steps: how much heat they spread is a rough guess. The results say so.
 - **Fast, whirling air** takes up heat within about 20 % of what is calculated. Such a part is only green with that much to spare.
 - **Fine holes in a grille that is not drawn**: give the Vent its Hole Size, or parts may get warmer than shown. The study asks for it,
   and without it most parts are amber.
