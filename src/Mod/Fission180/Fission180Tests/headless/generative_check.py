@@ -97,6 +97,8 @@ class Made:
         self.points = np.array([tuple(q) for q in p], float)
         if STATE["full"] and STATE["volume"] and len(STATE["asked"]) == 1:  # (the first shape gets no heavier than so much)
             self.facts = {"asked": STATE["volume"], "volume": min(STATE["volume"], STATE["full"]), "shift": 0.0}
+        if STATE["said"]:
+            self.facts = {"notes": [STATE["said"]]}
         self.triangles = np.array(t)
 
 
@@ -144,7 +146,7 @@ class Check:
 
 
 STATE = {"asked": [], "problems": [], "slow": 0.0, "options": [], "refuse": False, "unsound": 0, "bodies": [], "finer": 1.0, "blind": False, "met": True, "breaks": 0}
-STATE.update(shut=None, unlaid=False, full=None, formed=None)
+STATE.update(said="", shut=None, unlaid=False, full=None, formed=None)
 STATE["high"] = None  # MPa: the search's own estimate
 STATE.update(safety=2.0, first=None, more=1.0, follow=False)  # follow: a heavier body is a stronger one
 
@@ -575,6 +577,13 @@ def corrected():
     check(row["safety"] < 2.0 * core.ENOUGH or any("stronger than asked" in n for n in row["notes"]), "near what was asked, or why not", (row["safety"], row["notes"]))
     check("on this computer the last time" in gen.how_long(study), "how long it may take is said before the next one", gen.how_long(study))
     check(any("%d weights were tried" % row["tries"] in n for n in row["notes"]), "how many were tried is said", row["notes"])
+    STATE["said"] = "An opening of the shape grew shut, because of the material asked for."
+    run, row = go(1.6)
+    STATE["said"] = ""
+    check(sum("grew shut" in n for n in row["notes"]) == 1, "what the body's making says is passed on", row["notes"])
+    from fission180.ai.actions import generative_actions
+
+    check(any("grew shut" in str(n) for n in generative_actions._row(row).get("notes", [])), "to the AI too", row["notes"])
     run, row = go(1e-4)
     check(row["state"] == core.BELOW and len(STATE["asked"]) <= core.TRIES, "never strong enough is said", (row["state"], STATE["asked"]))
     check("was found where 2 was asked" in row["why"], "with the numbers", row["why"])
