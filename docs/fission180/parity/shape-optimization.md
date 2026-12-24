@@ -104,7 +104,9 @@ passes. If it passes only with the mean itself, the card is amber and gives both
 than 90 degrees, and faces narrower than 0.17 mm (they count at least 2 times).
 
 Where the new skin meets a flat face that stays, in a corner of more than 30 degrees, the corner is real and its stress has no final value
-either. Its mean counts 1.5 times, always "not settled": as much to spare as at a sharp corner that a person drew. Beside a round face, where no mean can be taken, the point counts 1.5 times. On a printed bracket the rule gives
+either. Its mean counts 1.5 times, always "not settled": as much to spare as at a sharp corner that a person drew. Beside a round face the
+same mean is taken, on both faces as far as on the flat one (at most 0.2 of the round one's radius), and it counts with the factor of its turn from the first table;
+a single point there climbed without end (24 December 2026, a bracket: 487, then 954 MPa). On a printed bracket the rule gives
 65.6, 66.4 and 68.5 MPa on ever finer meshes, its smooth form 63.0 (one point: 80, 98, 164). A held edge is compared with the mean, not
 with such a careful number.
 
@@ -114,16 +116,29 @@ the mean of the skin round it said 2.51). Right at that end the crease has no fi
 Every crease is looked at with its factor, not only those where a node is high: a steep one can be the weakest place although
 the highest node is elsewhere.
 
+**Splinters and small faces.** The shape is made from cubes, and nothing much smaller than a cube is in it. A face that is only a splinter
+says nothing about the shape, but its two creases would count with next to no mean and next to no turn. So no mean reaches less far than
+0.1 of a cube, and where a face is narrower than that, the corner is judged across it: the whole turn, and the faces beyond. The mean
+is taken over small pieces of the skin, only as small as the reach at that place asks for: a long crease in sections one after the other, each
+end by itself with the size of the small face there, and long splinters cut across. (With one size for a whole crease an ordinary edge of
+7.2 mm with a tiny face at one end took more than 200,000 pieces, and a grown form of 43.29 g was red for it on 24 December 2026.) Should a
+place still take more than 200,000, it cannot be judged. That is said, in amber, but only where it could decide: when twice the highest
+single point there would still pass, there is no doubt and no word about it. Every triangle that comes within reach counts: until the same day
+they were looked up by their middle, and a long one beside short ones could be missed (one mean in thirty was off, by 16 % at most).
+
 **A second check that is one.** A smaller element size alone can leave the mesh as it was, where the held edges and the round faces set
 it. So the finer check puts elements less than half as long at the places the first numbers came from and at those within a tenth of
 them, turns half as far per element, and then compares the lengths at the place that decides now with those that were there before: not at
 least a quarter shorter, it is meshed once more with that place too; still not, there is no second answer, and the card says "could not
 be checked on a finer mesh", in amber. A place far from deciding, or one that has the smallest elements there are, does not stop it. Long
 elements beside an inside crease between two flat faces of the new skin read the stress there far too low (one body: 85 MPa, then 108,
-156 and 246). So when the elements at the highest stress are longer than 0.3 of the narrower face there, a pass by less than 1.5 times is
-checked again, not 1.25. The same goes for a crease with such long elements that is not the highest place yet but could come under 1.5 times
-too (a body of 40.5 g: 2.32 at one corner, then 1.58, 1.54 and 1.54 at another, whose elements had been too long), and for "somewhere between 1.80 and 2.53": from such elements neither number can be trusted. That goes for each load case by itself, and the next mesh gets shorter elements at every such crease (the 40 weakest). A third mesh is made only when the number itself is still
-the mean of a crease with too long elements, or one that could come under 1.5 times is still left; a held edge that has settled is no reason. If the body lost more from the first to the second mesh than what is left to the limit (2.43, then
+156 and 246). So when the elements at the highest stress are longer than 0.2 of the narrower face there, which is as far as the mean reaches, a pass by less than 1.5 times is
+checked again, not 1.25. A crease that is not the highest place yet can be too (a body of 40.5 g: 2.32 at one corner, then 1.58, 1.54 and 1.54 at another, whose elements
+had been too long). How much such elements hide was measured on 128 creases of four grown bodies, on an earlier mesh against the last one: up to 0.3 of
+the face the mean read 0.85 of the later one or more, with longer ones as little as 0.54, whatever the turn. So there is no green while a crease with elements longer than
+0.3 of its narrower face shows less than 1.9 times the wanted safety factor. A second look is also made for "somewhere between 1.80 and 2.53": from such elements neither number can be trusted. That goes for each load case by itself, and the next mesh gets shorter elements at every such crease and at those under 2.2 times (the 40 weakest, within the size below) and keeps those of the mesh before. (2.2: a crease that shows 1.89, 1.905 and 1.90 times on three meshes would turn the verdict each time.) A third mesh is made only when the number itself is still
+the mean of a crease with too long elements, or one under 1.9 times is still left. So is one when the second still says "somewhere between" and the elements at that very place are too long. After the third, a last mesh is made only when nothing else stands between the body and green than such creases: shorter elements there, all the rest as it was. What is unclear then stays amber: "settled ..., but a small inside corner elsewhere is still measured too coarsely to rule it out". A held edge that has settled is no reason. (Small elements at every
+steep corner from the first mesh on would cost 2.5 to 2.9 times the nodes, and were left out.) If the body lost more from the first to the second mesh than what is left to the limit (2.43, then
 2.19 of 2 asked: 11 % lost, 9.5 % left), a third mesh is made; each load case is looked at by itself. When that is still so there, or it cannot be made, it is no pass: amber, "it still got worse
 with every finer mesh". "Lightest" then tries a stronger part: up to five, each asked for a little
 more than what was missing (5, 10, 20 %), and the best of all is kept, never just the last. At a sharp inside corner of the
@@ -138,6 +153,24 @@ Red is only what fails without the careful factors too; the card then gives both
 pass over the mesh (its Netgen optimizer; no other study does), and looks at the elements its numbers come from: is one flatter than a
 thousandth of an even one, the body is meshed again with elements of 0.85 of the size; still flat, the higher stress of the two counts
 and the notes say so.
+
+**A mesher without end.** On a closed free-formed face Gmsh once went round for ever (24 December 2026: 14 minutes at full load, the mesh
+before took a second). The check stops a mesher after ten minutes, or twenty times what the mesh of this body before took if that is
+longer, and meshes once more with Gmsh's Frontal-Delaunay for the faces. Stuck again: no number, "the mesher got stuck on this body, twice", and a
+search goes on with its next try. Ordinary studies do not have this limit; their Cancel stops the mesher.
+
+**How big a finer mesh gets.** One of 252,809 nodes took 5.6 GB in the solver and 3 GB in FreeCAD beside it, and the solver was ended
+for want of memory (24 December 2026). No mesh with more than 200,000 nodes is solved, the first one of a body included. A finer one is planned for at most 195,000. When there is
+not room for everything, the shorter elements everywhere else go first, then those near the highest stress, then those at the strongest of the
+unclear creases (which is never green under 1.9 times); the place that decides always gets them. A mesh that comes out bigger all the same is
+made once more with less, and if that does not help there is none: amber, "a mesh with small enough elements would be bigger than this check
+makes". Before a finer mesh is made, and again before it is solved, the check looks at the computer's
+free memory (85,000 nodes take about 2.6 GB with what reads the results, 160,000 about 4.4); with too little there is no finer mesh:
+amber, with both numbers. A solver that dies for want of memory is not started again on the same mesh. The computer's free memory is
+known on Linux and Windows; elsewhere the mesh is just tried. The look on Windows has not been tried on a real one.
+
+**Known: too strict at uneven faces.** Where two small faces of a crease are very different in size, the careful number was up to 79 %
+higher than the stress of the round shape. It was never lower on a finer mesh. So a good part can stay amber or read weaker than it is.
 
 **Known: own weight.** A shelf of 400 x 60 x 100 mm held at one end, nothing on it but its own weight, 20 % to stay: with cubes of 10 mm
 the result sags 0.0070 to 0.0095 mm, a plain V of two ribs 0.0032 mm. The study calls it poor. With cubes of 6.7 mm it sags 0.0013 to

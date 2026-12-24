@@ -1412,7 +1412,7 @@ def _check(shape, setup, element_size=0.0, like=None, fine=(), rib=None):
     from . import shape_study_check
 
     if fine:
-        like.close = list(like.close) + list(fine)  # (Answer: closer() makes the mesh finer there too)
+        like.close = list(like.close) + list(fine)  # (Answer: finer_mesh() makes the mesh finer there too)
     check = shape_study_check.Check(shape, setup, element_size, like=like)
     if rib is not None:
         done = check._done
@@ -1844,7 +1844,7 @@ class Run:
         if found and (not answers or found.get("safety") is not None):
             answers.append(found)
             if shape_study_core.once_more(answers, *asked):
-                task.words = "Close to the limit: checking %s %s with a finer mesh" % (what, "once more" if len(answers) == 1 else "a third time")
+                task.words = "Close to the limit: checking %s %s with a finer mesh" % (what, {1: "once more", 2: "a third time"}.get(len(answers), "a last time"))
                 size = shape_study_core.FINER * (found.get("element") or found.get("usual") or self.step)
                 self._look(task, shape, size, found)
                 return True, None, ""

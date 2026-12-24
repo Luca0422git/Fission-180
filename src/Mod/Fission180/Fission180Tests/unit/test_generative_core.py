@@ -448,11 +448,13 @@ class Tries(unittest.TestCase):
     AMBER = {  # what verdict() calls unknown: the answers of the meshes, why the last check gave none, the thinnest rib without two elements
         "ONCE": ([{"safety": 2.1}], "no answer", ""),
         "STILL_ROUGH": ([{"safety": s, "rough": True, "long": True, "cases": [{"safety": s, "rough": True, "long": True}]} for s in (2.8, 2.7, 2.65)], None, ""),
+        "UNSEEN": ([{"safety": 2.6, "cases": [{"safety": 2.6, "least": 3.7}]}] * 4, None, ""),
         "COARSE": ([{"safety": 3.4}], None, "1.2"),
         "RISING": ([{"safety": s} for s in (2.3, 2.2, 2.05)], None, ""),
         "SHARP": ([{"safety": 2.6, "sharp": {"safety": 2.6, "at": (0.0, 0.0, 0.0)}}], None, ""),
         "OWN": ([{"safety": 3.4, "own": {"safety": 2.6, "at": (0.0, 0.0, 0.0)}}], None, ""),
         "CUT": ([{"safety": 3.4, "cut": {"safety": 2.6, "at": (0.0, 0.0, 0.0)}}], None, ""),
+        "UNJUDGED": ([{"safety": 3.4, "unjudged": {"safety": 1.9, "at": (0.0, 0.0, 0.0)}}], None, ""),
         "DOUBT": ([{"safety": 1.74, "surely": 2.48, "open": "a corner"}], None, ""),
     }
 
