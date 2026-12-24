@@ -15,11 +15,13 @@ does with each card: docs/fission180/dev/research/calculix-dynamics.md."""
 
 import os
 import re
+import time
 
-from . import bodies
+from . import bodies, log, shape_id
 from . import simulation_core as core
 from . import simulation_event_core as event
 from . import simulation_io as sio
+from . import simulation_meeting_core as meets
 from . import simulation_motion as moving
 from . import simulation_motion_core as motion
 from . import simulation_nonlinear as steps
@@ -41,6 +43,10 @@ class Event(moving.Moving):
         super()._fresh()
         self.probing = False  # only the first few steps, to see how long the solver makes them
         self.real = None  # that length, s
+        self.touching_spot = None  # _spot()'s
+        self.begun, self.step_cost = 0.0, 0.0  # when the solver's input was written; s a step took in the probe
+        self.paced, self.since = None, 0.0  # the input that is solved, and since when
+        self.forced = None  # the way that is left after the other one stopped
         self.plan = None  # how it is followed (simulation_event_core.plan)
         self.speeds = {}  # node -> (vx, vy, vz) at the start
         self.spin = 0.0  # the fastest turning, rad/s
@@ -159,7 +165,7 @@ class Event(moving.Moving):
             self.touching,
             calm=calm,
             spin=self.spin,
-            way=way or self.opts.get("event_way"),
+            way=way or self.forced or self.opts.get("event_way"),
             driven=any(v for row in self.whole.values() for k, (_l, v) in row.items() if k != "point")
             or bool(self.moved),
             real=self.real,
@@ -183,12 +189,16 @@ class Event(moving.Moving):
         self.note(said)
 
     def _write(self, path):
-        plain = self.materials
+        self.begun = time.time()
+        plain, given = self.materials, self._given
         self.materials = [(row, text + self.damping) for row, text in plain]
+        extra = given[3]
+        lines = event.sticking(extra["model"].split("\n"), self.plan["way"])
+        self._given = given[:3] + (dict(extra, model="\n".join(lines)),)
         try:
             super()._write(path)
         finally:
-            self.materials = plain
+            self.materials, self._given = plain, given
 
     def _finer(self, times):
         """`times` with moments between them, for the curves."""
@@ -202,13 +212,18 @@ class Event(moving.Moving):
 
     def step(self, inner, plastic, contact):
         output = nl.OUTPUT
-        if self.plan["way"] == event.EXPLICIT:
-            # (its *TIME POINTS are not kept to: every step is written)
+        self.plan = event.rounded(self.plan, len(self.kept) - 1)
+        if self._counted():
+            # (the explicit way does not keep to *TIME POINTS, even steps may not have them)
             every = max(1, self.plan["steps"] // (len(self.kept) - 1))
             output = "FREQUENCY=%d" % (event.PROBE_WRITES if self.probing else every)
             inner = inner.replace(nl.OUTPUT, output)
         most = {"most": event.PROBE} if self.probing else {}
         return event.dynamic_step(self.plan, self.end, inner, output, plastic, contact, **most)
+
+    def _counted(self):
+        """The results are written every so many steps, not at given times."""
+        return self.plan["way"] == event.EXPLICIT or bool(self.plan.get("even"))
 
     # -- while it solves
     def _sta(self):
@@ -224,10 +239,17 @@ class Event(moving.Moving):
             return 0.0, 0
 
     def watch(self):
-        super().watch()
-        if self.plan:
-            reached, _count = self._sta()
-            self.job.message = event.progress_text(self.plan, self.probing, reached / self.end, len(self.tries))
+        # (not Steps.watch: with mass and speed no part "flies off" for want of a balance)
+        now = time.time()
+        if self.plan is None or now - self._looked < steps.WATCH_SECONDS:
+            return
+        self._looked = now
+        if self.paced != self.job._input:
+            self.paced, self.since = self.job._input, now
+        reached, _count = self._sta()
+        self.job.message = event.progress_text(
+            self.plan, self.probing, reached / self.end, len(self.tries), now - self.since, self.step_cost
+        )
 
     # -- the results
     def _probed(self):
@@ -236,6 +258,7 @@ class Event(moving.Moving):
         times = times or [float(t) for t in re.findall(r"energy.*time\s+([0-9.E+-]+)", self.text())]
         self.probing = False
         self.real = event.real_step(sorted(set(times)))
+        self.step_cost = event.step_cost(time.time() - self.begun)
         self.plan = self._made()
         self._damp()
         self.run(self.job._input + "A", self.job.message, self._write)
@@ -251,14 +274,14 @@ class Event(moving.Moving):
             reached = self.end
         if reached < self.end * (1 - 1e-6):
             if not reached and not self.tries and not nl.gave_up(out) and not count:
-                if self.plan["way"] != event.EXPLICIT:
+                if self.plan["way"] != event.EXPLICIT and not self.plan.get("even"):
                     return self.failed()  # (it never came to solving)
             self.tries.append((job._input, self.kept, reached, self.plan, out))
-            other = event.shorter(self.plan, len(self.tries))
-            if other is None and self.plan["way"] != event.EXPLICIT:
-                other = self._made(event.EXPLICIT)
-                if other["steps"] > event.MOST_EXPLICIT:
-                    other = None
+            other = self._made(event.EXPLICIT) if self.plan["way"] != event.EXPLICIT else None
+            if other is not None and event.worth_it(other, self.plan):
+                self.forced, self.probing = event.EXPLICIT, True
+            else:
+                other = event.shorter(self.plan, len(self.tries))
             if other is not None:
                 self.plan = other
                 self._damp()
@@ -266,22 +289,28 @@ class Event(moving.Moving):
                 return True
             job._input, self.kept, reached, self.plan, out = max(self.tries, key=lambda row: row[2])
             if not reached:
-                raise SimulationError(steps.NO_START)
+                raise SimulationError(self.no_start())
         self.reached = min(reached, self.end)
         self.told = out
         job._background_call(self._read, "results")
         job.message = "Reading the results"
         return True
 
+    def no_start(self):
+        study = self.job.study
+        rows = studies._sim().overlaps(study) if len(studies._sim().study_bodies(study)) > 1 else ()
+        return event.no_start([(a.Label, b.Label) for a, b, _volume in rows])
+
     def _blocks(self, path, times):
         """Only the moments kept, and the speeds right before and after each."""
         stamps = sio.frd_times(path)
-        if self.plan["way"] == event.EXPLICIT:
-            self._chosen = event.nearest(stamps, self.shown, self.end)
+        if self._counted():
+            self._chosen = event.nearest(stamps, self.shown, self.end, self.reached)
         else:
             self._chosen = [(k, t) for k, t in super()._moments(stamps)]
         whole = {stamps[k] for k, _t in self._chosen}
         beside = {stamps[k + d] for k, _t in self._chosen for d in (-1, 1) if 0 <= k + d < len(stamps)}
+        beside = {t for t in beside if event.balanced(t, self.reached)}
         self.stamps, self.velocities = stamps, {}
 
         def wanted(name, t):
@@ -344,13 +373,88 @@ class Event(moving.Moving):
             props[sim.EVENT_PROPS[key]] = keys[key] = size
         return props, keys
 
+    def _kinetic(self):
+        """([(time, mJ)], mJ at the start) with the mass where the explicit way has it, or None."""
+        import numpy as np
+
+        plain = self.job._plain
+        index = {n: i for i, n in enumerate(plain.nodes)}
+        points = np.array([plain.nodes[n] for n in plain.nodes], float)
+        dense = {}
+        for row, _text in self.materials:
+            for v in plain.volumes if row[4] is None else row[4]:
+                dense[v] = row[3] * 1e-12
+        mass = np.zeros(len(points))
+        for size in {len(nodes) for nodes in plain.volumes.values()}:
+            if size not in event.NODE_SHARES:
+                return None
+            own = [v for v, nodes in plain.volumes.items() if len(nodes) == size]
+            if any(v not in dense for v in own):
+                return None
+            table = [[index[n] for n in plain.volumes[v]] for v in own]
+            mass += event.node_masses(points, table, [dense[v] for v in own])
+
+        def energy(ids, speeds):
+            where = [(index[n], i) for i, n in enumerate(ids) if n in index]
+            to, frm = (list(x) for x in zip(*where))
+            return float(0.5 * (mass[to] * (np.asarray(speeds)[frm] ** 2).sum(axis=1)).sum())
+
+        start = energy(list(self.speeds), list(self.speeds.values())) if self.speeds else 0.0
+        return [(self.stamps[k], energy(*v)) for k, v in self.velocities.items()], start
+
+    def _read(self):
+        super()._read()
+        try:  # (now: the moments are not kept)
+            self.touching_spot = self._spot()
+        except Exception as exc:  # (a hint: the results do not depend on it)
+            log("simulation: how wide the touching spot is was not found: %s" % exc)
+
+    def _spot(self):
+        """The round contact with the fewest elements across it when it presses hardest: {"bodies", "across",
+        "size"}, or None."""
+        import numpy as np
+
+        job, plain, least = self.job, self.job._plain, None
+        index = {n: i for i, n in enumerate(self.node_ids)}
+        round_, groups = set(), plain.groups.get("Face") or {}
+        for k, face in enumerate(job._model_shape.Faces, 1):
+            if k in groups and face.Surface.TypeId != "Part::GeomPlane":
+                elements, nodes = groups[k][:2]
+                round_.update(nodes or [n for e in elements or () for n in plain.element_nodes(e)])
+        for (label, _a, _b), sides in zip(self.contacts, self.meet):
+            faces = [[plain.volumes[v][c] for c in sio.CCX_TET_FACES[f - 1][:3]] for s in sides for v, f in s]
+            own = {n for face in faces for n in face}
+            best, top = [], 0.0
+            for row in self.fields:
+                if row["contact"] is None or row["contact"][1].shape[1] < 4:
+                    continue
+                press = {n: v[3] for n, v in zip(*row["contact"]) if n in own and n in index and v[3] > 0}
+                if sum(press.values()) > top:
+                    top, most = sum(press.values()), max(press.values())
+                    best = [n for n, p in press.items() if p > 0.01 * most]
+            if not best or not round_ & set(best):
+                continue
+            there = [face for face in faces if set(face) & set(best) & round_]
+            points = np.array([[plain.nodes[n] for n in face] for face in there], float)
+            size = float(np.median(np.linalg.norm(points - np.roll(points, 1, axis=1), axis=2)))
+            width, across = event.spot([plain.nodes[n] for n in best], size)
+            if least is None or across < least["across"]:
+                least = {"bodies": label, "across": across, "size": event.finer_spot(width, size)}
+        return least
+
     def _whole(self, load):
-        rows = event.energies(self.told)
+        super()._whole(load)
+        rows = [r for r in event.energies(self.told) if event.balanced(r["seconds"], self.reached)]
+        if self.plan["way"] == event.EXPLICIT:
+            found = self._kinetic()
+            if found:
+                rows = event.lumped(rows, found[0], found[1], 0.6 * self.plan["step"]) or rows
         share, at = event.losing(rows)
         load["energy"] = {
             "rows": event.thinned(rows),
             "drift": share,
             "at": at,
+            "rubs": event.rubbing(rows),
         }
         load["forces"], load["hits"], best = {}, {}, None
         floors = {i.Label for i in self.rigid_items if studies._sim().item_data(i)["kind"] == "fixed"}
@@ -370,9 +474,14 @@ class Event(moving.Moving):
             if best is None or size > best["force"]:
                 best = {"label": label, "force": size, "seconds": when}
         load["peak"] = best
+        load["spot"] = self.touching_spot
         load["coarse"] = self.plan["coarse"]
         load["way"] = self.plan["way"]
         load["time_step"] = self.plan["step"]
+        if load.get("missed") and max([abs(r["contact"]) for r in rows] or [0.0]) > meets.SPENT:
+            load["missed"] = None  # (a touch between two of the moments kept: it was pressed there)
+        if not load.get("missed") and self.calm and len({b.Name for b in self.job._owners}) == 1:
+            load["missed"] = {"why": meets.ALONE, "bodies": [[self.job._owners[0].Label]]}
 
 
 # -- Drop Test -------------------------------------------------------------------------------------
@@ -401,6 +510,10 @@ def drop_test(study, height, floor=None):
     falling = [b for b in sim.chosen_bodies(study) if b is not floor and b is not old]
     if not falling:
         raise SimulationError(event.DROP_NOTHING)
+    if floor is not None:  # (before anything is made: a design without undo keeps what was)
+        level, wrong = _drop_misses(study, float(height), floor, falling, before)
+        if level == "error":
+            raise SimulationError(wrong)
     own = not doc.HasPendingTransaction  # (inside a command: its undo step)
     if own:
         doc.openTransaction("Drop Test")
@@ -517,10 +630,214 @@ def _forget(study, body):
     moving.set_rigid(study, [b for b in rigid if b is not None and b is not body])
 
 
+# -- whether anything is hit at all ------------------------------------------------------------------
+NEAR = 0.01  # mm: that close is a touch
+MOST_FACES = 4000  # faces of one side x faces of the other: more takes too long before a solve
+MOST_TIME = 2.0  # s for looking
+_WAYS = {}  # (document, study) -> (what it was worked out for, no_hit()'s answer)
+
+
+def no_hit(study, case):
+    """("error" or "warning", sentence) when the bodies cannot come together in this event, ("", "") when they
+    can or when it cannot be told: something pushes or drives a body that is free, the shapes are too many.
+    """
+    ways = _ways(study, case)
+    if ways is None:
+        return "", ""
+    rigid, end = set(moving.rigid_names(study)), moving.end_of(study)
+    apart = {(a.Name, b.Name) for a, b, opts in moving.pairs(study) if opts["type"] != "separation"}
+    rows = []
+    for k, one in enumerate(ways):
+        for other in ways[k + 1 :]:
+            met = [
+                (a, b)
+                for a in one["bodies"]
+                for b in other["bodies"]
+                if not {(a.Name, b.Name), (b.Name, a.Name)} & apart
+                and not {a.Name, b.Name} <= rigid
+            ]
+            if met:
+                rows.append((one, other, met))
+    if not rows:
+        return "", ""
+    key = (
+        end,
+        tuple(sorted(rigid)),
+        tuple(
+            (
+                a.Name,
+                b.Name,
+                shape_id.of(bodies.global_shape(a, copy=False)),
+                shape_id.of(bodies.global_shape(b, copy=False)),
+            )
+            for _one, _other, met in rows
+            for a, b in met
+        ),
+        tuple((w["speed"], w["pull"], w["turns"]) for w in ways),
+    )
+    at = (study.Document.Name, study.Name)
+    if at in _WAYS and _WAYS[at][0] == key:
+        return _WAYS[at][1]
+    _WAYS[at] = (key, _no_hit(rows, end, time.monotonic() + MOST_TIME))
+    return _WAYS[at][1]
+
+
+def _drop_misses(study, height, floor, falling, before):
+    """no_hit() of a Drop Test on a floor of the person's own, before it is set up."""
+    sim = studies._sim()
+    case = sim.active_case(study)
+    ways = _ways(study, case, set(before.get("items") or ()))
+    if ways is None:
+        return "", ""
+    gravity = sim.case_gravity(study, case)
+    down, g = core.unit_vector(gravity["direction"]), float(gravity["g"])
+    names, rest = {b.Name for b in falling}, (0.0, 0.0, 0.0)
+    if any(w["held"] and names & {b.Name for b in w["bodies"]} for w in ways):
+        return "", ""  # (something else holds a part: the checks before the solve see to it)
+    speed, rows = motion.drop(height, g), []
+    for w in ways:
+        own = [b for b in w["bodies"] if b.Name in names]
+        if own:
+            one = dict(
+                w,
+                bodies=own,
+                speed=[v + speed * c for v, c in zip(w["speed"], down)],
+                pull=[g * c for c in down],
+            )
+            met = [(b, floor) for b in own]
+            rows.append(
+                (
+                    one,
+                    {"bodies": [floor], "speed": rest, "pull": rest, "turns": False, "held": True},
+                    met,
+                )
+            )
+    return _no_hit(rows, moving.end_of(study), time.monotonic() + MOST_TIME) if rows else ("", "")
+
+
+def _no_hit(rows, end, until):
+    late = None
+    for one, other, met in rows:
+        speed = [a - b for a, b in zip(one["speed"], other["speed"])]
+        pull = [a - b for a, b in zip(one["pull"], other["pull"])]
+        found = meets.meeting_time(_gap(met, until), speed, pull, event.LONGEST, NEAR)
+        if found is False or (found is not None and found <= end):
+            return "", ""
+        if found is not None and (late is None or found < late[0]):
+            late = (found, one, other)
+    turns = any(w["turns"] for row in rows for w in row[:2])
+    one, other = late[1:] if late else rows[0][:2]
+    if one["held"]:
+        one, other = other, one
+    names = [", ".join(b.Label for b in w["bodies"]) for w in (one, other)]
+    if late:
+        text = event.TOO_LATE % (*names, event.time_text(late[0]), event.time_text(end))
+    else:
+        text = event.NEVER_THERE % tuple(names)
+    return ("warning", text + event.PERHAPS) if turns else ("error", text)
+
+
+def _gap(met, until):
+    """apart(way) for simulation_meeting_core.meeting_time: how far the nearest two of the pairs `met` are from
+    each other when the first of each has gone `way`: by their boxes, and by their shapes where those meet.
+    """
+    import FreeCAD as App
+
+    shapes = {b.Name: bodies.global_shape(b, copy=False) for pair in met for b in pair}
+    boxes = {}
+    for name, shape in shapes.items():
+        box = shape.BoundBox
+        boxes[name] = (box.XMin, box.YMin, box.ZMin, box.XMax, box.YMax, box.ZMax)
+
+    def apart(way):
+        least = None
+        for a, b in met:
+            gap = meets.boxes_apart(boxes[a.Name], boxes[b.Name], way)
+            if gap <= NEAR:
+                one, other = shapes[a.Name], shapes[b.Name]
+                if len(one.Faces) * len(other.Faces) > MOST_FACES or time.monotonic() > until:
+                    return None
+                one = one.copy(False)
+                one.translate(App.Vector(*way))
+                gap = one.distToShape(other)[0]
+            least = gap if least is None else min(least, gap)
+        return least
+
+    return apart
+
+
+def _ways(study, case, without=()):
+    """[{"bodies", "speed", "pull", "turns", "held"}]: the bodies that go the same way until they hit
+    something; None when a body goes a way that is not known beforehand. without: names of items to
+    leave out."""
+    sim = studies._sim()
+    found = sim.study_bodies(study)
+    held, pushed, turning = set(), set(), set()
+    speeds = {b.Name: [0.0, 0.0, 0.0] for b in found}
+    for item in sim.items(study, case=case):
+        data = sim.item_data(item)
+        if (
+            item.Suppressed
+            or item.Name in without
+            or data["category"] not in ("constraint", "load")
+        ):
+            continue
+        opts = core.options(data["category"], data["kind"], data["options"])
+        names = set()
+        for obj, _sub in sim._picks(item.References):
+            body = obj if bodies.is_body(obj) else bodies.body_of(obj)
+            if body is not None:
+                names.add(body.Name)
+        if data["kind"] == "fixed" and all(opts.get(a) for a in "xyz"):
+            held |= names
+        elif data["kind"] == "prescribed_translation" and all(opts.get(a) == 0 for a in "xyz"):
+            held |= names
+        elif data["kind"] == "linear_velocity":
+            for name in names & set(speeds):
+                speeds[name] = [a + float(b) for a, b in zip(speeds[name], opts["vector"])]
+        elif data["kind"] == "angular_velocity":
+            turning |= names
+        elif names:
+            pushed |= names
+        else:
+            return None  # (it acts on everything)
+    glued = [(a.Name, b.Name) for a, b, opts in moving.pairs(study) if opts["type"] == "bonded"]
+    gravity = sim.case_gravity(study, case)
+    pull = (0.0, 0.0, 0.0)
+    if gravity["on"] and gravity["g"]:
+        pull = tuple(float(gravity["g"]) * c for c in core.unit_vector(gravity["direction"]))
+    by_name, out = {b.Name: b for b in found}, {}
+    for group in meets.groups([b.Name for b in found], glued):
+        still = bool(held & set(group))
+        if not still and pushed & set(group):
+            return None
+        ways = {tuple(speeds[n]) for n in group}
+        if not still and len(ways) > 1:
+            return None
+        turns = not still and bool(turning & set(group))
+        key = ("held",) if still else (ways.pop(), turns)
+        row = out.setdefault(key, {
+            "bodies": [], "held": still, "turns": turns,
+            "speed": (0.0, 0.0, 0.0) if still else key[0], "pull": (0.0, 0.0, 0.0) if still else pull,
+        })  # fmt: skip
+        row["bodies"] += [by_name[n] for n in group]
+    return list(out.values())
+
+
+def _is_rubber(study, body):
+    if steps.choice_of(study, body).get("model") in nl.RUBBER_MODELS:
+        return True
+    try:
+        return float(studies._sim().study_material(study, body)[1]["poisson"]) >= event.RUBBER
+    except (KeyError, TypeError, ValueError):
+        return False
+
+
 def checks(study, case):
     """[(level, sentence)] of what an Event Simulation lacks, besides what every event study does."""
     sim = studies._sim()
     out, happens = [], bool(sim.settings(study)["gravity"]["on"])
+    rigid = set(moving.rigid_names(study))
     for item in sim.items(study, case=case):
         if item.Suppressed:
             continue
@@ -546,4 +863,11 @@ def checks(study, case):
                 out.append(("warning", event.FAST_SAID % body.Label))
     if not happens:
         out.append(("error", event.NOTHING_HAPPENS))
+        return out
+    for body in sim.study_bodies(study):
+        if body.Name not in rigid and _is_rubber(study, body):
+            out.append(("warning", event.RUBBER_LONG % body.Label))
+    level, text = no_hit(study, case)
+    if level:
+        out.append((level, text))
     return out

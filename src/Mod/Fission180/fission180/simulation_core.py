@@ -240,7 +240,7 @@ def settings(data=None):
     out["steps"] = min(max(int(out["steps"]), 1), 1000)
     out["step_intervals"] = min(max(int(out["step_intervals"]), 1), 100)
     out["event_intervals"] = min(max(int(out["event_intervals"]), 1), 100)
-    out["event_duration"] = min(max(float(out["event_duration"]), 1e-9), 1e4)
+    out["event_duration"] = min(max(float(out["event_duration"]), 1e-6), 10.0)
     out["friction"] = min(max(float(out["friction"]), 0.0), 10.0)
     for key in ("rayleigh_alpha", "rayleigh_beta"):
         out[key] = max(float(out[key]), 0.0)

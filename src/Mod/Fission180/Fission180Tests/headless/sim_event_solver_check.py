@@ -117,8 +117,9 @@ def follow(folder, blocks, model, inner, duration, moments, way, contact=False, 
     made = event.plan(duration, moments, parts, elements, nodes, contact, calm=calm, spin=spin, way=way)
     times = [duration * (k + 1) / moments for k in range(moments)]
     lines = list(model)
+    made = event.rounded(made, moments)
     results = "FREQUENCY=%d" % max(1, made["steps"] // moments)
-    if way == event.IMPLICIT:
+    if way == event.IMPLICIT and not made["even"]:
         results = "TIME POINTS=WHEN"
         lines += ["*TIME POINTS,NAME=WHEN"] + ["%.13g" % t for t in times]
     lines += ["*ELSET,ELSET=ALL", "EA"]
@@ -134,9 +135,11 @@ def follow(folder, blocks, model, inner, duration, moments, way, contact=False, 
     if "Job finished" not in run.stdout or "*ERROR" in run.stdout:
         raise RuntimeError("CalculiX: %s" % run.stdout[-1500:])
     stamps, fields = [], {}
-    for name, _step, ids, values in sio.read_fields(path + ".frd", ("DISP", "VELO"), None, stamps):
+    # (the times are known when all of the file is read)
+    found = sio.read_fields(path + ".frd", ("DISP", "VELO"), None, stamps)
+    for (name, _step, ids, values), at in zip(found, stamps):
         order = np.argsort(np.asarray(ids))
-        fields.setdefault(name, []).append((stamps[-1], np.asarray(values)[order, :3]))
+        fields.setdefault(name, []).append((at, np.asarray(values)[order, :3]))
     return {
         "fields": fields,
         "energies": event.energies(run.stdout),
@@ -226,6 +229,31 @@ def _touching(bar, wall):
     return out + ["*CONTACT PAIR,INTERACTION=TOUCH,TYPE=NODE TO SURFACE", "LOW,TOP"]
 
 
+def _cube(folder, way):
+    """A steel cube that fell 500 mm: free again after the hit, nothing may take its energy. The solver's own
+    sum of the explicit way swings by 7 % there; with the mass in the nodes it has to stay."""
+    speed, length = 3131.6, 10.0
+    cube = Block((length,) * 3, (3, 3, 3))
+    wall = Block((20.0, 20.0, 5.0), (2, 2, 1), (-5.0, -5.0, -5.0), first=len(cube.points) + 1)
+    model = cube.cards("A") + wall.cards("B") + _touching(cube, wall)
+    model = [line.replace("%.13g,0" % E, "%.13g,0.3" % E) if line == "%.13g,0" % E else line for line in model]
+    model += ["*BOUNDARY", "NB,1,3"] + event.speed_cards({n: (0.0, 0.0, -speed) for n in cube.ids()})
+    inner = ["*NODE PRINT,NSET=NB,WHEN_WRITTEN,TOTALS=ONLY", "RF"]
+    done = follow(folder, [cube, wall], model, inner, 6 * event.crossing(length, C), 60, way, contact=True)
+    rows = done["energies"]
+    print("  (the solver's own sum, %s: %+.2f %%)" % (way, 100 * event.losing(rows)[0]))
+    if way == event.EXPLICIT:
+        mass = event.node_masses(cube.points, cube.tets, RHO * 1e-12)
+        size = len(cube.points)
+        known = [(t, float(0.5 * mass @ (v[:size] ** 2).sum(axis=1))) for t, v in done["fields"]["VELO"]]
+        rows = event.lumped(rows, known, 0.5 * mass.sum() * speed**2, 1e-8)
+    off = event.drift(rows)
+    check("Cube, %s: energy lost after the hit, %%" % way, 0.0, 100 * off[-1], 2, whole=100)
+    late = [100 * v for r, v in zip(rows, off) if r["contact"] == 0 and r["seconds"] > 6e-6]
+    check("Cube, %s: how much it swings when free, %%" % way, 0.0, max(late) - min(late), 1, whole=100)
+    print("  (%d moments)" % len(late))
+
+
 def _wall(folder, way):
     length, speed = 100.0, 5000.0
     bar = Block((10.0, 10.0, length), (2, 2, 20))
@@ -249,6 +277,16 @@ def _wall(folder, way):
 def wall(folder):
     """A bar flies at a rigid wall (one-dimensional waves)."""
     _wall(folder, event.IMPLICIT)
+
+
+@case
+def cube(folder):
+    _cube(folder, event.EXPLICIT)
+
+
+@slow
+def cube_implicit(folder):
+    _cube(folder, event.IMPLICIT)
 
 
 @slow

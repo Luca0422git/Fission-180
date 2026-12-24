@@ -541,6 +541,10 @@ def verdict(summary, target, touched=None):
     touched: hits()."""
     kind, rows = summary["stepped"], summary["moments"]
     said = nl.sentences(kind, summary)
+    if summary.get("missed"):  # (a safety factor of parts that met nothing is no answer)
+        said.append(MISSED_NEXT[kind])
+        doubt = core.linear_doubt(summary.get("mesh"))
+        return " ".join((["NOT TO BE TRUSTED YET: %s As it was solved:" % doubt] if doubt else []) + said)
     low, row = lowest(rows)
     plastic = max((r.get("plastic") or 0.0) for r in rows)
     if low is None:
@@ -578,6 +582,12 @@ def verdict(summary, target, touched=None):
     return "NOT TO BE TRUSTED YET: %s As it was solved: %s" % (doubt, text) if doubt else text
 
 
+MISSED_NEXT = {
+    motion.QUASI: "No verdict: let the prescribed_translation go far enough and the right way, or move the parts, "
+    "then solve again.",
+    motion.EVENT: "No verdict: use drop_test without floor (it puts one right under the part), or another "
+    "start speed or event_duration, then solve again.",
+}
 GOES_OFF = {
     nl.NONLINEAR: "load_curve unload",
     nl.QUASI: "a curve that goes back to 0 in a later step",

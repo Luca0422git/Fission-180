@@ -630,7 +630,7 @@ class Steps(meeting.Meeting, studies.Side):
                 return True
             job._input, self.kept, reached = max(self.tries, key=lambda row: row[2])
             if not reached:
-                raise SimulationError(NO_START)
+                raise SimulationError(self.no_start())
         self.reached = min(reached, self.end)
         job._background_call(self._read, "results")
         job.message = "Reading the results"
@@ -692,7 +692,7 @@ class Steps(meeting.Meeting, studies.Side):
             self._more(row, tables, at)
             self.fields.append(row)
         if not self.fields:
-            wrong = SimulationError(NO_START)
+            wrong = SimulationError(self.no_start())
             wrong.whole = True
             raise wrong
         self._leave_out_crushed()
@@ -706,6 +706,10 @@ class Steps(meeting.Meeting, studies.Side):
         self._turned()
         self._went_past()
         self.ready = True
+
+    def no_start(self):
+        """What is said when there is not one moment of results."""
+        return NO_START
 
     def _turned(self):
         """A note for every curved face held along the directions of the start that turned away from them."""
@@ -922,6 +926,10 @@ class Steps(meeting.Meeting, studies.Side):
                 out.append([self._at[nodes[k]] for k in turns])
         return out
 
+    def unbent(self):
+        """The names of the bodies that do not bend."""
+        return ()
+
     def _at_start(self, start):
         """What else the start has (its field, before any load)."""
 
@@ -1005,7 +1013,8 @@ class Steps(meeting.Meeting, studies.Side):
             "reached": self.reached if self.reached < self.end * (1 - 1e-6) else self.end,
             "end": self.end,
             "yields_at": first,
-            "can_yield": any(b["yield"] for b in self.behaviours.values()),
+            # (a rigid body has no stress: with a steel floor alone a rubber part would "not yield")
+            "can_yield": any(b["yield"] for n, b in self.behaviours.items() if n not in self.unbent()),
             "contact": self._touches,
             "tries": len(self.tries),
             "crushed": self.crushed and not self.went_in,

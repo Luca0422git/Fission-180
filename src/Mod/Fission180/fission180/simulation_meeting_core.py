@@ -289,3 +289,130 @@ def _distance(point, triangles):
         best = np.minimum(best, np.linalg.norm(point - start - t[:, None] * way, axis=1))
     flat = np.abs(np.einsum("ij,ij->i", point - a, normal)) / np.sqrt(size)
     return np.where(over, flat, best)
+
+
+# -- parts that never met --------------------------------------------------------------------------
+# Without a contact force the stresses say nothing about a hit or a push: "Nothing yields" would read as "it
+# holds". So the first thing a solve says is that nothing touched, and why.
+NEVER, APART, OFF, RIGID, ALONE = "never", "apart", "off", "rigid", "alone"
+FORCE = 1e-9  # N: less on what is held is no touch
+PRESSURE = 1e-7  # MPa: less is rounding (a rubber cube of 10 mm rests with 1e-4)
+SPENT = 1e-9  # mJ in the contacts: less is rounding
+
+MISSED = {
+    True: {  # an event
+        NEVER: "Nothing was hit in this event: %s never touched. So these results do not say whether a part "
+        "survives a hit.",
+        APART: "%s never touched in this event: what is shown does not say what that hit would do.",
+        ALONE: "Nothing was hit in this event: %s meets nothing and nothing pushes on it. So these results do "
+        "not say whether it survives a hit.",
+    },
+    False: {
+        NEVER: "Nothing touched in this study: %s never met. So these results do not say what happens when they "
+        "push on each other.",
+        APART: "%s never touched in this study: what is shown does not say what happens when they do.",
+    },
+}
+MISSED_ANY = {
+    OFF: "The contacts between the bodies are off: %s feel nothing of each other and would pass through. So "
+    "these results do not say what happens when they meet.",
+    RIGID: "%s are rigid: rigid bodies do not feel each other and pass through. So these results do not say "
+    "what happens when they meet. Let one of them bend.",
+}
+MISSED_SHORT = {
+    True: {NEVER: "Nothing was hit", APART: "Some parts never touched", ALONE: "Nothing was hit"},
+    False: {NEVER: "Nothing touched", APART: "Some parts never touched"},
+}
+MISSED_SHORT_ANY = {OFF: "The contacts are off", RIGID: "Rigid parts do not touch"}
+
+
+def groups(names, joined):
+    """The bodies that hang together: [[name]], in the order of names. joined: pairs of names."""
+    root = {n: n for n in names}
+
+    def top(n):
+        while root[n] != n:
+            n = root[n]
+        return n
+
+    for a, b in joined:
+        if a in root and b in root:
+            root[top(b)] = top(a)
+    out = {}
+    for n in names:
+        out.setdefault(top(n), []).append(n)
+    return list(out.values())
+
+
+def missed(names, pairs, touched, rigid=()):
+    """{"why", "bodies": [[name]]} when parts that were to meet did not; None when they did.
+    names: the bodies; pairs: [(name, name, "separation", "bonded" or "no_contact")]; touched: the pairs
+    (name, name) with a force between them; rigid: names of the rigid ones."""
+    glued = [(a, b) for a, b, how in pairs if how == "bonded"]
+    parts = groups(names, glued)
+    if len(parts) < 2:
+        return None
+    can = [(a, b) for a, b, how in pairs if how == "separation"]
+    if not touched:
+        why = NEVER
+        if not can:
+            why = OFF
+        elif all(a in rigid and b in rigid for a, b in can):
+            why = RIGID
+        return {"why": why, "bodies": parts}
+    off = [(a, b) for a, b, how in pairs if how == "no_contact"]  # (they are not to touch)
+    parts = groups(names, glued + list(touched) + off)
+    return {"why": APART, "bodies": parts} if len(parts) > 1 else None
+
+
+def _listed(rows):
+    """[["Lid", "Box"], ["Floor"]] as "Lid, Box and Floor"."""
+    rows = [", ".join(row) for row in rows]
+    return rows[0] if len(rows) < 2 else "%s and %s" % (", ".join(rows[:-1]), rows[-1])
+
+
+def missed_sentence(found, event):
+    """What it means that parts never met. found: missed() with labels; event: an Event Simulation."""
+    text = MISSED_ANY.get(found["why"]) or MISSED[bool(event)].get(found["why"]) or MISSED[bool(event)][NEVER]
+    return text % _listed(found["bodies"])
+
+
+def missed_short(found, event):
+    """The same in a few words, for the legend."""
+    rows = MISSED_SHORT[bool(event)]
+    return MISSED_SHORT_ANY.get(found["why"]) or rows.get(found["why"]) or rows[NEVER]
+
+
+# -- whether they can meet at all, before the solve --------------------------------------------------
+LOOKS = 60  # at how many places on its way a part is looked at, at most
+
+
+def meeting_time(apart, speed, pull, longest, near):
+    """When a body that goes its way comes to the others: seconds, or None (not within `longest`), or False
+    when it cannot be told. The way is speed x t + pull x t^2 / 2 (mm/s, mm/s^2: three numbers each), without a
+    turn. apart(way): how far it is from them (mm) after a movement `way`; a smaller number than that is
+    right as well. It goes on by what is free, so nothing on the way is jumped over. near: mm that count as
+    a touch."""
+    size = lambda v: math.sqrt(sum(float(c) ** 2 for c in v))  # noqa: E731
+    v, g, t = size(speed), size(pull), 0.0
+    if not v and not g:
+        return None
+    for _k in range(LOOKS):
+        way = [speed[k] * t + pull[k] * t * t / 2.0 for k in range(3)]
+        free = apart(way)
+        if free is None:
+            return False
+        if free <= near:
+            return t
+        now = size([speed[k] + pull[k] * t for k in range(3)])
+        # (how long it needs at least for that much: now dt + g dt^2 / 2 = free)
+        t += (-now + math.sqrt(now * now + 2.0 * g * free)) / g if g else free / v
+        if t > longest:
+            return None
+    return False
+
+
+def boxes_apart(a, b, way):
+    """How far two boxes (x0, y0, z0, x1, y1, z1) are apart when the first is moved by `way`."""
+    gaps = [max(b[k] - (a[k + 3] + way[k]), (a[k] + way[k]) - b[k + 3], 0.0) for k in range(3)]
+    return math.sqrt(sum(c * c for c in gaps))

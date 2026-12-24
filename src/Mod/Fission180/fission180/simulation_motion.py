@@ -13,9 +13,11 @@ The rules are simulation_motion_core.py's."""
 
 import math
 
-from . import bodies
+from . import bodies, log
 from . import simulation_core as core
+from . import simulation_event_core as event
 from . import simulation_io as sio
+from . import simulation_meeting_core as meets
 from . import simulation_motion_core as motion
 from . import simulation_nonlinear as steps
 from . import simulation_nonlinear_core as nl
@@ -212,6 +214,66 @@ class Moving(steps.Steps):
 
         return simulation_bends.finer(self)
 
+    def unbent(self):
+        return self.rigid
+
+    # -- whether they met
+    def gather(self):
+        self.met = self._met()
+        yield from super().gather()
+
+    def _met(self):
+        """The pairs of bodies (names) with a force between them at some moment."""
+        rows = [r["contact"] for r in self.fields or () if r["contact"] is not None]
+        volumes, out = self.job._plain.volumes, []
+        still = {n for n, force in self._forces_on_held().items() if force <= meets.FORCE}
+        for (_label, a, b), sides in zip(self.contacts, self.meet):
+            if {a, b} & still:
+                continue
+            own = set()
+            for v, f in (row for side in sides for row in side):
+                turns = sio.CCX_TET_FACES[f - 1]
+                if len(volumes[v]) == 10:
+                    turns = turns + sio._TET10_MIDS[f - 1]
+                own.update(volumes[v][c] for c in turns)
+            for ids, values in rows:
+                if values.shape[1] > 3 and any(
+                    p > meets.PRESSURE and n in own for n, p in zip(ids, values[:, 3])
+                ):
+                    out.append((a, b))
+                    break
+        return out
+
+    def _forces_on_held(self):
+        """{name: the largest force on it, N} of the rigid bodies that are held still: only what touches them
+        pushes on those, and their force is known at more moments than the pressures."""
+        sim, out = studies._sim(), {}
+        still = {i.Label for i in self.rigid_items if sim.item_data(i)["kind"] == "fixed"}
+        for target, nodes in self.carried.items():
+            label = self.pins.get(target)
+            labels = {label} if isinstance(label, str) else set(label or ()) - {""}
+            if not labels or not labels <= still:
+                continue
+            name = next((n for n in self.rigid if self.nodes_by_body.get(n) == nodes), None)
+            sizes = [
+                sum(c * c for c in force) ** 0.5
+                for t, force in self.pin_forces.get(target) or ()
+                if t <= self.reached * (1 + 1e-6)
+            ]
+            if name and sizes:
+                out[name] = max(sizes)
+        return out
+
+    def _whole(self, load):
+        super()._whole(load)
+        found = studies._sim().study_bodies(self.job.study)
+        labels = {b.Name: b.Label for b in found}
+        every = [(a.Name, b.Name, opts["type"]) for a, b, opts in pairs(self.job.study)]
+        missed = meets.missed([b.Name for b in found], every, self.met, self.rigid)
+        if missed:
+            missed["bodies"] = [[labels[n] for n in row] for row in missed["bodies"]]
+        load["missed"] = missed
+
     # -- curves
     def cards(self, cards):
         self._own_curves()
@@ -372,6 +434,7 @@ class Moving(steps.Steps):
                 if row[4] is None or set(row[4]) & set(job._plain.groups["Solid"][index][0]):
                     young[body.Name] = max(row[1], young.get(body.Name, 0.0))
         self._look(cards)
+        touch = [{a.Name, b.Name} for a, b, _k in studies._sim()._contact_data(job.study)[0]]
         lines = []
         for a, b, opts in chosen:
             if a.Name not in outer or b.Name not in outer:
@@ -390,10 +453,30 @@ class Moving(steps.Steps):
                 opts["friction"],
                 (a.Name in self.rigid, b.Name in self.rigid),
                 self.kind,
+                self._without_rims(a.Name, b.Name, near_a, near_b) if {a.Name, b.Name} in touch else None,
             )
         self.touching = bool(self.contacts)
         self.contact_lines = lines
         cards["model"] += lines
+
+
+def _too_deep(study, a, b):
+    """Whether two bodies that push on each other are further inside each other than the contact tolerance
+    when an event starts: the solver loses them at once. (The shapes are asked, not the meshes: what only
+    touches has nothing in common. A thin layer in common is 2 x volume / area thick; a thicker piece is
+    thicker than that says, so nobody is refused for less than the tolerance.)"""
+    sim = studies._sim()
+    key = {a.Name, b.Name}
+    if not any({x.Name, y.Name} == key and o["type"] == "separation" for x, y, o in pairs(study)):
+        return False
+    try:
+        common = bodies.global_shape(a, copy=False).common(bodies.global_shape(b, copy=False))
+        thick = 2.0 * common.Volume / common.Area if common.Area > 0 else 0.0
+    except Exception as exc:  # (then the warning stays)
+        log("simulation: how deep %s is in %s was not found: %s" % (a.Label, b.Label, exc))
+        return False
+    return thick > float(sim.settings(study)["contact_tolerance"])
+
 
 def checks(study, case, touching):
     """[(level, sentence)] of what an event study lacks."""
@@ -445,6 +528,9 @@ def checks(study, case, touching):
         if not moves and not sim.settings(study)["gravity"]["on"]:
             out.append(("error", ALL_HELD))
     for a, b, volume in sim._contact_data(study)[1] if len(sim.study_bodies(study)) > 1 else ():
+        if kind == motion.EVENT and _too_deep(study, a, b):
+            out.append(("error", event.IN_EACH_OTHER % (a.Label, b.Label)))
+            continue
         out.append(("warning", OVERLAP % (a.Label, b.Label, core.fmt(volume, 3))))
     for a, b, t in touching:
         if t == "separation" and {a.Name, b.Name} <= rigid and pushed & {a.Name, b.Name}:

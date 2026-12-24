@@ -9,6 +9,8 @@ B  Solve: the slider names the times, true size; Velocity and Acceleration in th
 C  Step Curve over the time: the force of the hit on the floor, the energies.
 D  Results Details: the highest speed of every moment.
 E  Saved and opened again: the drop and its results are still there.
+F  A floor that is not under the part is refused in the window; a cube that turns and flies away from the
+   floor is solved, and the legend and Results Details say that nothing was hit, not that nothing yields.
 """
 
 import FreeCADGui as Gui
@@ -241,6 +243,71 @@ def e_check():
     h.check("with the energies", bool((s.summary().get("energy") or {}).get("rows")))
 
 
+# -- F ------------------------------------------------------------------------------------------
+def f_aside():
+    from fission180 import simulation
+
+    s.workspace("Simulation")
+    study = s.study()
+    s.beam(App.ActiveDocument, "Beside", (30.0, 30.0, 5.0), (100.0, 0.0, -20.0))
+    study.SimBodies = simulation.design_bodies(App.ActiveDocument)
+    h.check("three bodies", len(simulation.study_bodies(study)) == 3, _labels())
+    setup_steps.menu_item("LOADS", "Drop Test")
+
+
+def f_choose():
+    floor = s.panel_field("Fission180Sim_drop_floor", QtWidgets.QComboBox)
+    ui.choose(floor, next(floor.itemText(k) for k in range(floor.count()) if "Beside" in floor.itemText(k)))
+    setup_steps.ok()
+
+
+def f_refused():
+    said = setup_steps.message()
+    h.check("a floor beside the part is refused", "never comes to Beside" in said, said)
+    h.check("with the way out", "no floor chosen" in said, said)
+    h.shot("aside")
+    setup_steps.cancel()
+
+
+def f_solve():
+    from fission180 import simulation
+
+    study = s.study()
+    cube = next(b for b in simulation.study_bodies(study) if b.Label == "Cube")
+    study.SimBodies = [b for b in simulation.study_bodies(study) if b.Label != "Beside"]
+    for item in simulation.items(study, "load"):
+        simulation.delete_item(item)
+    simulation.add_item(study, "load", "linear_velocity", [(cube, "")], {"vector": [0, 0, 3000.0]})
+    simulation.add_item(
+        study, "load", "angular_velocity", [(cube, "")], {"axis": [0, 0, 1], "velocity": 1.0}
+    )
+    s.solve(study)
+
+
+def f_open():
+    from fission180 import simulation_ui
+
+    h.check("the results of the miss opened", simulation_ui.open_results(s.study()))
+
+
+def f_legend():
+    from fission180 import simulation_results
+
+    h.shot("missed")
+    said = simulation_results.short_verdict(s.study(), None, None)
+    h.check("the legend: nothing was hit, in amber", tuple(said) == ("meets", "Nothing was hit"), said)
+    s.big("Results Details")
+
+
+def f_details():
+    dialog = s.dialog("Fission180SimDetails")
+    if h.check("Results Details open again", dialog is not None):
+        h.shot("missed_details")
+        texts = [w.text() for w in dialog.findChildren(QtWidgets.QLabel)]
+        h.check("it is the first thing said", any(t.startswith("Nothing was hit") for t in texts), texts)
+        dialog.close()
+
+
 h.run(
     "simres_event",
     [
@@ -264,6 +331,13 @@ h.run(
         d_check,
         e_save,
         e_check,
+        f_aside,
+        f_choose,
+        f_refused,
+        f_solve,
+        f_open,
+        f_legend,
+        f_details,
     ],
     paced_by="state",
 )

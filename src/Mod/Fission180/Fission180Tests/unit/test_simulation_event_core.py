@@ -92,10 +92,19 @@ class Plans(unittest.TestCase):
 
     def test_tries(self):
         made = event.plan(1e-3, 20, bar(), 500, 1000, True, way=event.IMPLICIT)
-        second = event.shorter(made, 1)
+        self.assertTrue(made["even"])  # (steps of one length first, then ones the solver may cut)
+        cut = event.shorter(made, 1)
+        self.assertFalse(cut["even"])
+        self.assertEqual(cut["step"], made["step"])
+        self.assertAlmostEqual(cut["seconds"], 4 * made["seconds"])
+        second = event.shorter(cut, 2)
         self.assertAlmostEqual(second["step"], made["step"] / 4)
-        self.assertIsNotNone(event.shorter(second, 2))
         self.assertIsNone(event.shorter(second, 3))
+        # (the explicit way comes before them, unless it takes for ever)
+        quick = dict(made, way=event.EXPLICIT, steps=80000, seconds=1000.0)
+        self.assertTrue(event.worth_it(quick, dict(made, seconds=60.0)))
+        self.assertFalse(event.worth_it(dict(quick, seconds=1e5), dict(made, seconds=60.0)))
+        self.assertFalse(event.worth_it(dict(quick, steps=10**7), dict(made, seconds=1e6)))
         self.assertIsNone(event.shorter(dict(made, way=event.EXPLICIT), 1))
 
 
@@ -121,6 +130,11 @@ class Cards(unittest.TestCase):
 
     def test_the_step(self):
         made = event.plan(1e-3, 20, bar(), 500, 1000, True, way=event.IMPLICIT)
+        even = event.rounded(made, 80)
+        self.assertEqual(even["steps"] % 80, 0)
+        self.assertAlmostEqual(even["steps"] * even["step"], 1e-3)
+        self.assertIn("*DYNAMIC,DIRECT\n", event.dynamic_step(even, 1e-3, "", "FREQUENCY=4"))
+        made = event.shorter(made, 1)
         text = event.dynamic_step(made, 1e-3, "INNER\n", "TIME POINTS=T", contact=True)
         self.assertIn("*DYNAMIC\n", text)
         self.assertNotIn("DIRECT", text)
@@ -196,6 +210,13 @@ class Energies(unittest.TestCase):
         self.assertEqual(event.energy_sentence(0.02, 1e-3), "")
         self.assertIn("5 % of the energy got lost", event.energy_sentence(-0.05, 1e-3))
         self.assertIn("Do not trust", event.energy_sentence(0.2, 1e-3))
+        # (the heat of friction is told too low: that is no reason to call the result wrong, nor right)
+        self.assertIn("only a part of the heat of friction", event.energy_sentence(-0.2, 1e-3, True))
+        self.assertIn("Do not trust", event.energy_sentence(0.2, 1e-3, True))
+        row = {"start": 98.0, "work": 0.0, "kinetic": 70.0, "friction": 6.6}
+        self.assertTrue(event.rubbing([row]))
+        self.assertFalse(event.rubbing([dict(row, friction=0.0)]))
+        self.assertFalse(event.rubbing([]))
 
     def test_thinned(self):
         rows = list(range(1000))
@@ -208,6 +229,15 @@ class OverTime(unittest.TestCase):
         stamps = [0.9e-4, 2.1e-4, 2.9e-4, 4e-4]
         found = event.nearest(stamps, [0.0, 1e-4, 2e-4, 3e-4, 4e-4], 4e-4)
         self.assertEqual(found, [(0, 0.9e-4), (1, 2.1e-4), (2, 2.9e-4), (3, 4e-4)])
+
+    def test_an_attempt_without_balance_is_no_result(self):
+        # (as the solver left it: it came to 1.7068 ms, and wrote the step after that too)
+        stamps, asked = [1.428e-3, 1.632e-3, 1.7136e-3], [0.0, 1.36e-3, 1.53e-3, 1.7e-3, 1.87e-3, 2.04e-3]
+        found = event.nearest(stamps, asked, 2.04e-3, 1.7068e-3)
+        self.assertEqual([t for _k, t in found], [1.428e-3, 1.632e-3])
+        self.assertEqual(event.nearest(stamps, asked, 2.04e-3, 0.0), [])
+        self.assertTrue(event.balanced(1.7068e-3, 1.706804e-3))
+        self.assertFalse(event.balanced(1.7136e-3, 1.7068e-3))
 
     def test_acceleration(self):
         times = {0: 0.0, 1: 1.0, 2: 2.0}
@@ -240,6 +270,43 @@ class OverTime(unittest.TestCase):
         self.assertEqual(nl.moment_label(nl.EVENT, {"seconds": 5e-4}), "500 µs")
         self.assertEqual(event.speed_text(1401.0), "1.4 m/s")
 
+    def test_the_sticking_spring_of_each_way(self):
+        lines = ["*SURFACE BEHAVIOR,PRESSURE-OVERCLOSURE=LINEAR", "50000,0.01", "*FRICTION", "0.3,5000", "X"]
+        self.assertEqual(event.sticking(lines, event.EXPLICIT)[3], "0.3,50000")
+        self.assertEqual(event.sticking(lines, event.IMPLICIT)[3], "0.3,500")
+        self.assertEqual(event.sticking(lines, event.IMPLICIT)[4], "X")
+        self.assertEqual(event.sticking(lines[:2], event.IMPLICIT), lines[:2])
+
+    def test_the_mass_in_the_nodes(self):
+        corners = [(0, 0, 0), (6.0, 0, 0), (0, 6.0, 0), (0, 0, 6.0)]
+        middles = [(3.0, 0, 0), (3.0, 3.0, 0), (0, 3.0, 0), (0, 0, 3.0), (3.0, 0, 3.0), (0, 3.0, 3.0)]
+        mass = event.node_masses(corners + middles, [list(range(10))], 2.0)
+        self.assertAlmostEqual(sum(mass), 72.0)  # (36 mm3)
+        self.assertAlmostEqual(mass[0], 2.0)
+        self.assertAlmostEqual(mass[9], 72.0 * 4 / 27)
+        self.assertAlmostEqual(sum(event.node_masses(corners, [[0, 1, 2, 3]], 2.0)), 72.0)
+
+    def test_the_energies_with_that_mass(self):
+        row = {"start": 9.0, "work": 0.0, "internal": 1.0, "kinetic": 8.5, "contact": 0.0, "friction": 0.0}
+        rows = [dict(row, seconds=1e-6), dict(row, seconds=2e-6)]
+        found = event.lumped(rows, [(2.01e-6, 9.0), (5e-6, 1.0)], 10.0, 1e-7)
+        self.assertEqual([(r["seconds"], r["kinetic"]) for r in found], [(2e-6, 9.0)])
+        self.assertAlmostEqual(event.losing(found)[0], 0.0)
+
+    def test_a_small_spot(self):
+        ring = [(1.3 * math.cos(a), 1.3 * math.sin(a), 0.0) for a in np.linspace(0, 6, 13)]
+        width, across = event.spot(ring, 0.5)
+        self.assertGreater(across, 5)
+        roller = [(x, y, 0.0) for x in np.linspace(0, 30, 11) for y in (-0.4, 0.0, 0.4)]
+        self.assertAlmostEqual(event.spot(roller, 1.0)[1], 1.3)
+        width, across = event.spot([(0, 0, 0)], 2.0)
+        self.assertAlmostEqual(across, 0.5)
+        found = {"bodies": "Ball and Floor", "across": across, "size": event.finer_spot(width, 2.0)}
+        said = event.sentences({"spot": found}, lambda mm: "%.2g mm" % mm)
+        self.assertIn("Ball and Floor touch on a spot only about 1 element wide", said[0])
+        self.assertIn("about 0.33 mm", said[0])
+        self.assertEqual(event.sentences({"spot": dict(found, across=3.0)}, str), [])
+
     def test_what_is_said_while_it_runs(self):
         made = {"seconds": 400.0}
         self.assertIn("a few steps first", event.progress_text(made, True, 0.0, 0))
@@ -254,6 +321,29 @@ class OverTime(unittest.TestCase):
         said = event.sentences(done)
         self.assertIn("Fixed 1 is 20300 N, at 20 µs", said[0])
         self.assertEqual(said[1], event.COARSE_SAID)
+
+
+class TestRefused(unittest.TestCase):
+    def test_a_length_or_a_speed_past_the_limits(self):
+        for seconds in (0, -1, 1e-9, 11, 1e9, float("nan"), None, "x"):
+            self.assertIn("goes from 1", event.duration_problem(seconds))
+        for seconds in (1e-6, 0.001, 10.0):
+            self.assertEqual("", event.duration_problem(seconds))
+        self.assertEqual("", event.speed_problem("Speed", -1e6))
+        self.assertIn("2000 m/s", event.speed_problem("Speed", 2e6))
+
+    def test_the_time_it_takes_goes_by_the_pace_once_that_is_known(self):
+        plan = {"seconds": 71 * 60.0}
+        self.assertIn("71 minutes in all on a free", event.progress_text(plan, False, 0.01, 0, 300.0))
+        self.assertIn("about 8 hours in all at this pace", event.progress_text(plan, False, 0.03, 0, 880.0))
+        # (a soft rubber cube: 28900 steps, the first 40 took 4.2 s; guessed at 6 minutes before)
+        plan = {"way": event.EXPLICIT, "steps": 28900, "seconds": 380.0}
+        said = event.progress_text(plan, False, 0.0, 1, 1.0, event.step_cost(4.2))
+        self.assertIn("about 45 minutes in all", said)
+
+    def test_no_start_names_what_is_inside_what(self):
+        self.assertIn("Part and Table are inside each other", event.no_start([("Part", "Table")]))
+        self.assertNotIn("hold every body", event.no_start())
 
 
 if __name__ == "__main__":

@@ -384,7 +384,7 @@ def energy_lines(done):
 def energy_said(done):
     """How far the solve can be trusted, by its energy."""
     found = done.get("energy") or {}
-    return event.energy_sentence(found.get("drift", 0.0), found.get("at", 0.0)) or (
+    return event.energy_sentence(found.get("drift", 0.0), found.get("at", 0.0), found.get("rubs")) or (
         "The energy adds up within %s %%: the time steps are short enough."
         % core.fmt(100.0 * event.DRIFT_SAID)
     )
