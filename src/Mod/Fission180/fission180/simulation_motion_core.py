@@ -195,10 +195,9 @@ def drop(height, g=9806.65):
 
 # -- the solver's contact cards --------------------------------------------------------------------
 STIFF = {QUASI: 5.0, EVENT: 5.0}  # contact stiffness: so many times Young's modulus / element size
-# The stiffness along the faces before they slide, as a share of the one across. (An event: with 0.1 the
-# friction of a block that comes to rest turned round within one step, and the solver found no balance;
-# 0.01 stops it where the formula says to 0.01 %, with 0.001 the explicit way is 8 % off.)
-STICK = {QUASI: 0.1, EVENT: 0.01}
+# The stiffness along the faces before they slide, as a share of the one across (an event has its own for each
+# way of solving: simulation_event_core.sticking)
+STICK = 0.1
 
 
 def contact_cards(number, sides, youngs, sizes, friction, rigid, kind, targets=None):
@@ -222,7 +221,7 @@ def contact_cards(number, sides, youngs, sizes, friction, rigid, kind, targets=N
     lines += ["*SURFACE INTERACTION,NAME=SFMEET%d" % number]
     lines += ["*SURFACE BEHAVIOR,PRESSURE-OVERCLOSURE=LINEAR", "%.6g,%.6g" % (stiff, core.CONTACT_PULL)]
     if friction > 0:
-        lines += ["*FRICTION", "%.6g,%.6g" % (friction, STICK[kind] * stiff)]
+        lines += ["*FRICTION", "%.6g,%.6g" % (friction, STICK * stiff)]
     way = CONTACT_TYPE[kind]
     lines += ["*CONTACT PAIR,INTERACTION=SFMEET%d,TYPE=%s" % (number, way)]
     end = "T" if targets else ""

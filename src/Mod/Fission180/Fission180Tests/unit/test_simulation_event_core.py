@@ -210,6 +210,13 @@ class Energies(unittest.TestCase):
         self.assertEqual(event.energy_sentence(0.02, 1e-3), "")
         self.assertIn("5 % of the energy got lost", event.energy_sentence(-0.05, 1e-3))
         self.assertIn("Do not trust", event.energy_sentence(0.2, 1e-3))
+        # (the heat of friction is told too low: that is no reason to call the result wrong, nor right)
+        self.assertIn("only a part of the heat of friction", event.energy_sentence(-0.2, 1e-3, True))
+        self.assertIn("Do not trust", event.energy_sentence(0.2, 1e-3, True))
+        row = {"start": 98.0, "work": 0.0, "kinetic": 70.0, "friction": 6.6}
+        self.assertTrue(event.rubbing([row]))
+        self.assertFalse(event.rubbing([dict(row, friction=0.0)]))
+        self.assertFalse(event.rubbing([]))
 
     def test_thinned(self):
         rows = list(range(1000))
@@ -262,6 +269,13 @@ class OverTime(unittest.TestCase):
             self.assertEqual(event.time_text(seconds), said)
         self.assertEqual(nl.moment_label(nl.EVENT, {"seconds": 5e-4}), "500 µs")
         self.assertEqual(event.speed_text(1401.0), "1.4 m/s")
+
+    def test_the_sticking_spring_of_each_way(self):
+        lines = ["*SURFACE BEHAVIOR,PRESSURE-OVERCLOSURE=LINEAR", "50000,0.01", "*FRICTION", "0.3,5000", "X"]
+        self.assertEqual(event.sticking(lines, event.EXPLICIT)[3], "0.3,5000")
+        self.assertEqual(event.sticking(lines, event.IMPLICIT)[3], "0.3,500")
+        self.assertEqual(event.sticking(lines, event.IMPLICIT)[4], "X")
+        self.assertEqual(event.sticking(lines[:2], event.IMPLICIT), lines[:2])
 
     def test_the_mass_in_the_nodes(self):
         corners = [(0, 0, 0), (6.0, 0, 0), (0, 6.0, 0), (0, 0, 6.0)]

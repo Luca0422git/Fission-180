@@ -185,12 +185,15 @@ class Event(moving.Moving):
         self.note(said)
 
     def _write(self, path):
-        plain = self.materials
+        plain, given = self.materials, self._given
         self.materials = [(row, text + self.damping) for row, text in plain]
+        extra = given[3]
+        lines = event.sticking(extra["model"].split("\n"), self.plan["way"])
+        self._given = given[:3] + (dict(extra, model="\n".join(lines)),)
         try:
             super()._write(path)
         finally:
-            self.materials = plain
+            self.materials, self._given = plain, given
 
     def _finer(self, times):
         """`times` with moments between them, for the curves."""
@@ -432,6 +435,7 @@ class Event(moving.Moving):
             "rows": event.thinned(rows),
             "drift": share,
             "at": at,
+            "rubs": event.rubbing(rows),
         }
         load["forces"], load["hits"], best = {}, {}, None
         floors = {i.Label for i in self.rigid_items if studies._sim().item_data(i)["kind"] == "fixed"}

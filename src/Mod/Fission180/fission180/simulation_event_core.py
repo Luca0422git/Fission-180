@@ -152,6 +152,25 @@ def real_step(times):
     return (times[-1] - times[0]) / (len(times) - 1) / PROBE_WRITES
 
 
+# The stiffness along the faces before they slide, as a share of the one across. The implicit way needs a soft
+# one: with 0.1 the friction of a block that comes to rest turns round within one step, and there is no
+# balance. The explicit way needs a hard one: its nodes chatter, and every touch winds the spring up again.
+# With 0.01 a touch of a dozen steps ended before the friction was all there (a block went 23 % too far).
+STICK = {IMPLICIT: 0.01, EXPLICIT: 0.1}
+
+
+def sticking(lines, way):
+    """The contact cards with the sticking stiffness of a way of solving."""
+    out, across = [], 0.0
+    for before, line in zip([""] + list(lines), lines):
+        if before.startswith("*SURFACE BEHAVIOR"):
+            across = float(line.split(",")[0])
+        if before == "*FRICTION":
+            line = "%s,%.6g" % (line.split(",")[0], STICK[way] * across)
+        out.append(line)
+    return out
+
+
 def worth_it(explicit, stopped):
     """Whether the explicit way comes next after an implicit try that stopped. It has no balance to miss;
     shorter implicit steps mostly stop at the same touch again (a block that slides: four tries, 15 minutes),
@@ -543,11 +562,24 @@ STILL_TOUCHES = (
 STOPPED = "The solver came only to %s of %s; what it found up to there is kept."
 
 
-def energy_sentence(share, at):
-    """What the energy check says ("" when it is fine)."""
+def rubbing(rows):
+    """Whether parts rub in energies() so much that the heat is missed: the solver counts only a part of it
+    (6.6 mJ where a sliding block had lost 25.7)."""
+    most = max([max(abs(r["start"]), abs(r["work"]), r["kinetic"]) for r in rows] or [0.0])
+    return bool(rows) and max(abs(r["friction"]) for r in rows) > 0.002 * most > 0
+
+
+def energy_sentence(share, at, rubs=False):
+    """What the energy check says ("" when it is fine). rubs: rubbing()'s."""
     if abs(share) < DRIFT_SAID:
         return ""
     much = "%s %% of the energy" % fmt(100.0 * abs(share), 2)
+    if share < 0 and rubs:
+        return (
+            "%s is not accounted for by %s: parts rub on each other, and the solver counts only a part of the "
+            "heat of friction. How much was lost in the arithmetic cannot be told; a solve with friction 0 "
+            "shows it." % (much, time_text(at))
+        )
     if share > 0:
         text = "%s came from nowhere by %s: the time steps are too long there." % (much, time_text(at))
     else:
@@ -612,7 +644,7 @@ def sentences(done, length=None):
         if not found["ended"]:
             out.append(STILL_TOUCHES % (label, time_text(found["from"])))
     energy = done.get("energy") or {}
-    said = energy_sentence(energy.get("drift", 0.0), energy.get("at", 0.0))
+    said = energy_sentence(energy.get("drift", 0.0), energy.get("at", 0.0), energy.get("rubs"))
     if said:
         out.append(said)
     said = spot_sentence(done.get("spot"), length)
