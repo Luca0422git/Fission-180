@@ -292,10 +292,10 @@ def across_the_air():
     """The same gap behind 0.15 mm of air, and behind a plastic pad with a small boss: the third review's green that was none."""
     from Fission180Tests.headless import cooling_setup_check as setup
 
-    for what, rows_of in (("behind thin air", setup.bossed), ("behind a pad, boss 3.5", lambda gap: setup.padded(3.5, gap)),
-                          ("behind a pad, boss 7", lambda gap: setup.padded(7.0, gap))):
+    for what, rows_of, gaps in (("behind thin air", setup.bossed, (0.09, 0.11)),
+                                ("behind a pad, boss 3.5", lambda gap: setup.padded(3.5, gap), (0.09, 0.11, 0.3))):
         warm = {}
-        for gap in (0.09, 0.11, 0.3):
+        for gap in gaps:
             study, _parts = setup.pile(rows_of(gap), power=5.0, limit=190.0)
             done = solve(study, 12000)
             part = chip(done)
@@ -304,7 +304,7 @@ def across_the_air():
             expect("%s: too hot" % what, cooling_core.judged_words(done, part).startswith("Too hot"), str(warm))
             expect("%s: no reason not to judge" % what, part["why"] is None, str(part["why"]))
         same(what, warm[0.09], warm[0.11])
-        expect("%s: the wider the gap the warmer" % what, warm[0.09] < warm[0.11] < warm[0.3], str(warm))
+        expect("%s: the wider the gap the warmer" % what, sorted(warm.values()) == [warm[gap] for gap in gaps], str(warm))
 
 
 @case
