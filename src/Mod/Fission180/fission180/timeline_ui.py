@@ -869,6 +869,12 @@ class TimelineWidget(QtWidgets.QWidget):
         opened_look.install()  # a design saved without a window opens showing its parts
         display_detail.install()  # a finished form saved by an older version is drawn finely
         components.install_root_origin()  # a design of components only: its root Origin
+        self.watch()
+        self.refresh()
+        self._timer.start()
+
+    def watch(self):
+        """The settle after every recompute and the recompute after Undo, also while the timeline is away."""
         try:
             ops.install_guard(_defer)
             if self._undo_watch is None:
@@ -876,8 +882,19 @@ class TimelineWidget(QtWidgets.QWidget):
                 App.addDocumentObserver(self._undo_watch)
         except Exception as exc:
             warn("timeline: %s" % exc)
-        self.refresh()
-        self._timer.start()
+
+    def watching(self):
+        return self._undo_watch is not None
+
+    def away(self):
+        """Not seen (another workspace, a drawing, hidden by the person), but the design is edited and undone all the
+        same: nothing is read for steps nobody sees, and watch() goes on. With stop() an Undo left steps "touched";
+        that was saved, and the design opened again counted as changed (2026-12-24, undo_in_workspaces)."""
+        self._timer.stop()
+        self._play_timer.stop()
+        self.unhover()
+        self._sig = None  # (read again when it comes back)
+        self.watch()
 
     def stop(self):
         self._timer.stop()
@@ -949,7 +966,8 @@ class TimelineWidget(QtWidgets.QWidget):
                 ops.recompute_kept(doc)
             ops.remember_references(doc)  # (nothing was rebuilt: what the next edit starts from)
             ops.show_marker_state(doc)  # sketches/planes drawn as the marker says
-            self.refresh(force=True)
+            if self._timer.isActive():  # (away: read when it comes back)
+                self.refresh(force=True)
         except Exception as exc:
             warn("timeline after undo: %s" % exc)
 
@@ -2119,15 +2137,16 @@ _SHOW_AFTER = [False]
 
 
 def hold(reason, on):
-    """`reason`'s page is in front (on) or not: the timeline away / back. Never raises."""
+    """`reason`'s page is in front (on) or not: the timeline away / back. What follows an Undo or a
+    recompute still runs (TimelineWidget.away). Never raises."""
     try:
         dock = _ensure_dock()
         if on:
             if not _HOLDS:
                 _SHOW_AFTER[0] = dock.isVisible()
             _HOLDS[reason] = True
-            if dock.isVisible():
-                dock.widget().stop()
+            if dock.isVisible() or not dock.widget().watching():  # (started with this page in front: never shown yet)
+                dock.widget().away()
                 dock.hide()
         elif _HOLDS.pop(reason, None) and not _HOLDS and _SHOW_AFTER[0]:
             _SHOW_AFTER[0] = False
@@ -2153,6 +2172,13 @@ def show():
 
 
 def hide():
+    if _dock is not None:
+        _dock.widget().away()
+        _dock.hide()
+
+
+def off():
+    """Fission 180's interface goes away: the timeline, and all it watches."""
     if _dock is not None:
         _dock.widget().stop()
         _dock.hide()

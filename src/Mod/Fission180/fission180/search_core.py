@@ -152,6 +152,7 @@ WORKSPACE_TABS = {
     "manufacture": ("cam_milling",),
     "animation": ("anim_animation",),
     "render": ("rnd_render",),
+    "electronics": ("elec_schematic", "elec_pcb", "elec_pcb3d", "elec_library"),
 }
 # FreeCAD's own commands under their own names (beyond Fusion) belong to the workspace their
 # workbench is for: a modelling workbench's to Design (UTILITIES > FREECAD TOOLS), TechDraw's to
@@ -278,6 +279,10 @@ NEVER_HERE = {
     "Fission180_RenderCanvas": ("render_ui", "problem"),
     "Fission180_RenderLamps": ("render_ui", "problem"),
     "Fission180_RenderTurntable": ("render_ui", "problem"),
+    "Fission180_ElecSwitchSchematic": ("electronics_ui", "no_schematic"),
+    "Fission180_ElecSwitchPCB": ("electronics_ui", "no_pcb"),
+    "Fission180_ElecLibrary": ("electronics_ui", "no_library"),
+    "Fission180_Elec3DPCB": ("electronics_ui", "no_board3d"),
     "Fission180_CreateForm": ("form_ui", "problem"),
 }
 
@@ -291,6 +296,18 @@ def why_never(name):
         import importlib
 
         return getattr(importlib.import_module("." + where[0], __package__), where[1])() or ""
+    except Exception:
+        return ""
+
+
+def electronics_says(name):
+    """What an electronics command waits for, in its own words (electronics_ui.waits_for); "" for others."""
+    if not name.startswith("Fission180_Elec"):
+        return ""
+    try:
+        from . import electronics_ui
+
+        return electronics_ui.waits_for(name)
     except Exception:
         return ""
 
@@ -318,6 +335,9 @@ def why_greyed(name, note="", facts=None):
             return said
     if name in WHY:
         return WHY[name]
+    said = electronics_says(name)
+    if said:
+        return said
     note = (note or "").strip()
     if note.lower().startswith(CONDITION_STARTS):
         return note if note.endswith(".") else note + "."

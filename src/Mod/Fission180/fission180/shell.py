@@ -404,7 +404,7 @@ def _disable():
     _safely(_sketch_mode_off)
     if not config.USE_RIBBON:
         shortcuts.restore()
-        timeline_ui.hide()
+        timeline_ui.off()
         return
     for step in (
         lambda: __import__("fission180.titlebar_ui").titlebar_ui.disable(),
@@ -427,7 +427,7 @@ def _disable():
         lambda: __import__("fission180.marking_menu").marking_menu.disable(),
         lambda: __import__("fission180.file_drop").file_drop.disable(),
         shortcuts.restore,
-        timeline_ui.hide,
+        timeline_ui.off,
         navbar_ui.hide,
         lambda: __import__("fission180.viewcube_ui").viewcube_ui.disable(),
         _restore_panels,

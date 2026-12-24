@@ -179,11 +179,16 @@ def _console():
         return None
 
 
+def _said(msg):
+    """The text as FreeCAD's report takes it: it raises for half characters (a file name with odd bytes)."""
+    return str(msg).encode("utf-8", "backslashreplace").decode("utf-8").replace("\0", "\\0")
+
+
 def log(msg):
     _remember("info", msg)
     console = _console()
     if console:
-        console.PrintMessage("[Fission 180] %s\n" % msg)
+        console.PrintMessage("[Fission 180] %s\n" % _said(msg))
     else:
         print("[Fission 180] %s" % msg)
 
@@ -192,7 +197,7 @@ def warn(msg):
     _remember("WARNING", msg)
     console = _console()
     if console:
-        console.PrintWarning("[Fission 180] %s\n" % msg)
+        console.PrintWarning("[Fission 180] %s\n" % _said(msg))
     else:
         print("[Fission 180] WARNING: %s" % msg)
 

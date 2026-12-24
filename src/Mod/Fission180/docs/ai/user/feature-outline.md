@@ -16,7 +16,7 @@ Handoff document for the implementing model. Read sections 0-5 fully before writ
 2. **Press/Pull is mandatory** and is a centerpiece (see 7.0). The single smart tool that offsets faces, moves faces, and edits fillets and chamfers by dragging or typing a value, with live preview, recorded in the timeline.
 3. **A fork of FreeCAD is explicitly allowed and expected** wherever an add-on cannot reach Fusion parity. Do not stop at "the add-on API doesn't allow it." Go into the C++ core.
 4. **This is a long-term moonshot, not a quick win.** Do not trade parity for speed of delivery. Order the work by dependency and risk, and do the hard parts first rather than last.
-5. **Out of scope** (do not build): flow / CFD, shape optimization and generative design, electronics, cloud collaboration. See section 8. **In scope since 2026-12-23 (Luca):** sculpting (7.23), rendering (7.26) and the modal, thermal and buckling studies (7.18); later the same day also the nonlinear, quasi-static event, event and injection molding studies (7.18). (The Animation and Manufacture workspaces came into scope on 2026-11-11: 7.19, 7.20.)
+5. **Out of scope** (do not build): flow / CFD, shape optimization and generative design, cloud collaboration. See section 8. **In scope since 2026-12-23 (Luca):** sculpting (7.23), rendering (7.26) and the modal, thermal and buckling studies (7.18); later the same day also the nonlinear, quasi-static event, event and injection molding studies (7.18), and electronics (7.28). (The Animation and Manufacture workspaces came into scope on 2026-11-11: 7.19, 7.20.)
 6. **Everything stays local and open.** No telemetry, no accounts, no cloud dependency. Project files live on the owner's NAS.
 7. **Copy behavior, never assets.** No Autodesk icons, artwork, wording, code, or binaries. Black-box observation of how Fusion behaves is the method; reverse engineering Fusion's software is forbidden (see 2.5).
 8. **Honesty over optimism.** If something cannot reach parity with the OpenCASCADE kernel, say so with evidence (a failing benchmark), and propose the real fix (kernel work, a different algorithm), not a workaround that quietly lowers the bar.
@@ -265,6 +265,21 @@ Fusion's RENDER workspace: Scene Settings, environments, the materials' own look
 ### 7.27 Modeling with code [P2, L1] (added 2026-12-23, Luca)
 A part written as a short program, kept in the design as a step like any other: its numbers are parameters, a change of the code rebuilds the part, and later steps go on from it. Started only when 7.18, 7.23 and 7.24 stand.
 
+### 7.28 Electronics [P1, L2] (added 2026-12-23, Luca, for the release after 0.1.0-beta.6.0)
+Fusion's Electronics workspace: a linked Schematic, 2D PCB, 3D PCB and Library in one design. Native Fission 180 code only: nothing of KiCad, LibrePCB or Freerouting (GPL) is copied or bundled; KiCad may run as a separate program for checks. In this order:
+- **The thin path:** an LED, a resistor and a connector from schematic to routed 2-layer board, to the 3D board in an assembly, to Gerber and drill files.
+- **KiCad files:** schematic, board, symbol and footprint files read and written; what is not understood is kept, never dropped silently.
+- **Schematic:** symbols, wires, net labels, power, several sheets, electrical rule check (ERC).
+- **PCB:** outline from a Fission 180 sketch, placement, ratsnest, manual routing, vias, copper pours, net classes, live design rule check (DRC), 2 and 4 layers.
+- **Library editor** with 3D models; the license of every bundled part is checked.
+- **3D link both ways:** moving a connector or changing the outline updates both sides; an enclosure with cutouts that follow the board.
+- **Fabrication:** Gerber, drill, BOM and pick-and-place files.
+- **Then:** push-and-shove routing, a simple autorouter, SPICE simulation, EAGLE import.
+
+The core (netlist, geometry, DRC, file formats) is plain Python, tested without FreeCAD. Spec: `docs/fission180/dev/briefs/electronics.md`; behavior: `docs/fission180/parity/electronics.md`.
+
+*Acceptance:* the thin path through the window and through the AI tools; on real open-source boards the ERC, the DRC and the Gerber files agree with `kicad-cli`, and every difference is written down with its reason; a board read from KiCad and written again is the same board to KiCad.
+
 ### 7.17 Quality and packaging [P0]
 Installer, portable zip, side-by-side install with FreeCAD, Linux package, docs (cheat sheet, "Fusion to Fission 180" mapping), update mechanism, compatibility notes.
 
@@ -272,9 +287,9 @@ Installer, portable zip, side-by-side install with FreeCAD, Linux package, docs 
 
 ## 8. Explicitly out of scope
 
-(What Luca took out of this list: the Form workspace, T-splines, on 2026-12-22 (7.23); rendering and the modal, buckling and thermal studies on 2026-12-23 (7.26, 7.18); nonlinear simulation, event simulation and injection molding also on 2026-12-23 (7.18).)
+(What Luca took out of this list: the Form workspace, T-splines, on 2026-12-22 (7.23); rendering and the modal, buckling and thermal studies on 2026-12-23 (7.26, 7.18); nonlinear simulation, event simulation and injection molding also on 2026-12-23 (7.18); PCB / electronics on 2026-12-23 (7.28).)
 
-Simulation other than the studies of 7.18 (no flow / CFD, electronics cooling or shape optimization), generative design, turning / additive / multi-axis manufacturing, PCB/electronics, cloud collaboration, accounts, cloud storage or cloud rendering, team data management, mobile apps as a product of their own (the Quest and Android package is the same program). Do not spend time on them and do not design the architecture around them.
+Simulation other than the studies of 7.18 (no flow / CFD, electronics cooling or shape optimization), generative design, turning / additive / multi-axis manufacturing, cloud collaboration, accounts, cloud storage or cloud rendering, team data management, mobile apps as a product of their own (the Quest and Android package is the same program). Do not spend time on them and do not design the architecture around them.
 
 ## 9. Hard technical programs
 

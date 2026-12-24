@@ -1383,6 +1383,40 @@ def catalogue_part():
     return panel_picture()
 
 
+@picture("solid_my_library.png")
+def my_library():
+    """The window with four parts made here."""
+    import os
+    import tempfile
+
+    import Part
+    from fission180 import my_library as library
+    from fission180 import my_library_ui
+
+    folder = tempfile.mkdtemp()
+    os.environ["FISSION180_MY_LIBRARY"] = os.path.join(folder, "My Library")
+    V = tp._app().Vector
+    screw = Part.makeCylinder(4.2, 5).fuse(Part.makeCylinder(2.5, 14, V(0, 0, -14))).cut(Part.makeCylinder(2.2, 3, V(0, 0, 2)))
+    plate = Part.makeBox(30, 20, 3).cut(Part.makeCylinder(2.6, 3, V(6, 10, 0))).cut(Part.makeCylinder(2.6, 3, V(24, 10, 0)))
+    ring = Part.makeCylinder(11, 7).cut(Part.makeCylinder(4, 7)).cut(Part.makeCylinder(8.5, 1, V(0, 0, 6)).cut(Part.makeCylinder(6, 1, V(0, 0, 6))))
+    spacer = Part.makeCylinder(5, 14).cut(Part.makeCylinder(2.6, 14))
+    tp.new_design()
+    for name, shape, category in (("M5 cap screw", screw, "Fasteners"), ("Plate", plate, "Brackets"), ("Bearing 608", ring, "Bearings"), ("Spacer", spacer, "Fasteners")):
+        path = os.path.join(folder, name + ".step")
+        shape.exportStep(path)
+        library.add_step(path, category=category)
+    window = my_library_ui.open_window()
+    window.resize(760, 470)
+    tp.wait_for(lambda: not window.busy(), "the pictures")
+    window.choose(next(k for k, e in window.entries.items() if e.name.startswith("M5")))
+    window.status.setText("%d parts" % len(window.entries))
+    try:
+        return tp.dialog_picture(tp.grab(window))
+    finally:
+        window.close()
+        os.environ.pop("FISSION180_MY_LIBRARY", None)
+
+
 # ---------------------------------------------------------------- SELECT
 def three_bosses():
     tp.new_design()

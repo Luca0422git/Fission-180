@@ -47,9 +47,13 @@ from . import analysis_actions  # noqa: E402,F401
 # wave 8, ai-mesh: the MESH tab
 from . import mesh_actions  # noqa: E402,F401
 from . import lattice_actions  # noqa: E402,F401
+from . import library_actions  # noqa: E402,F401
 from . import code_actions  # noqa: E402,F401
 # the FORM workspace
 from . import form_actions  # noqa: E402,F401
+# the ELECTRONICS workspace
+from . import electronics_actions  # noqa: E402,F401
+from . import electronics_part_actions  # noqa: E402,F401
 # gap G-66: the CONFIGURE panel
 from . import configuration_actions  # noqa: E402,F401
 # (last: it runs all the others)

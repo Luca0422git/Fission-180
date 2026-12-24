@@ -18997,5 +18997,1443 @@
    "text": "Done: new event study 'Study 1 - Event Simulation' (id 'SimStudy'): Body1 hits Floor at 4.43 m/s after a fall of 1000 mm, and is followed for 1 ms. Floor (id 'Body001') is rigid and held, a new body of the design. It lands as it stands: turn the part first for a corner or an edge. Next: set_study_material, study_settings mesh_size (coarse first), solve_study: it can take many minutes; study_results then says when the hit was not over yet.",
    "is_error": false
   }
+ },
+ "my_library#1": {
+  "setup": "plate_hole",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "geometry": [
+      {
+       "rect": [
+        0,
+        0,
+        60,
+        40
+       ],
+       "name": "base"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch1",
+     "distance": 10
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "offset": 10,
+     "geometry": [
+      {
+       "circle": [
+        30,
+        20,
+        4
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "tool": "hole",
+    "args": {
+     "sketch": "Sketch2",
+     "diameter": 8,
+     "through_all": true
+    }
+   }
+  ],
+  "args": {
+   "action": "add",
+   "component": "Body1",
+   "name": "Mounting plate",
+   "category": "Brackets"
+  },
+  "note": "keep a part of this design for the others",
+  "answer": {
+   "text": "Mounting plate is in My Library (key mech:Brackets/Mounting plate.FCStd). The design is not changed.\n{\"key\":\"mech:Brackets/Mounting plate.FCStd\",\"name\":\"Mounting plate\",\"category\":\"Brackets\",\"kind\":\"mechanical\",\"source\":\"Example\"}",
+   "is_error": false
+  }
+ },
+ "my_library#2": {
+  "setup": "plate_hole",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "geometry": [
+      {
+       "rect": [
+        0,
+        0,
+        60,
+        40
+       ],
+       "name": "base"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch1",
+     "distance": 10
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "offset": 10,
+     "geometry": [
+      {
+       "circle": [
+        30,
+        20,
+        4
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "tool": "hole",
+    "args": {
+     "sketch": "Sketch2",
+     "diameter": 8,
+     "through_all": true
+    }
+   },
+   {
+    "tool": "my_library",
+    "args": {
+     "action": "add",
+     "component": "Body1",
+     "name": "Mounting plate",
+     "category": "Brackets"
+    }
+   }
+  ],
+  "args": {
+   "action": "search",
+   "search": "plate"
+  },
+  "note": "is there one already?",
+  "answer": {
+   "text": "9 found, 1 of them the person's own.\n{\"parts\":[\n{\"key\":\"mech:Brackets/Mounting plate.FCStd\",\"name\":\"Mounting plate\",\"category\":\"Brackets\",\"kind\":\"mechanical\",\"source\":\"Example\"},\n{\"key\":\"elec:fission|Mounting hole M2\",\"name\":\"Mounting hole M2\",\"category\":\"Marks\",\"kind\":\"electronic\",\"license\":\"LGPL-2.1-or-later, free to use in your own designs\",\"insert_with\":\"electronics_schematic\"},\n{\"key\":\"elec:fission|Mounting hole M2 with pad\",\"name\":\"Mounting hole M2 with pad\",\"category\":\"Marks\",\"kind\":\"electronic\",\"license\":\"LGPL-2.1-or-later, free to use in your own designs\",\"insert_with\":\"electronics_schematic\"},\n{\"key\":\"elec:fission|Mounting hole M2.5\",\"name\":\"Mounting hole M2.5\",\"category\":\"Marks\",\"kind\":\"electronic\",\"license\":\"LGPL-2.1-or-later, free to use in your own designs\",\"insert_with\":\"electronics_schematic\"},\n{\"key\":\"elec:fission|Mounting hole M2.5 with pad\",\"name\":\"Mounting hole M2.5 with pad\",\"category\":\"Marks\",\"kind\":\"electronic\",\"license\":\"LGPL-2.1-or-later, free to use in your own designs\",\"insert_with\":\"electronics_schematic\"},\n{\"key\":\"elec:fission|Mounting hole M3\",\"name\":\"Mounting hole M3\",\"category\":\"Marks\",\"kind\":\"electronic\",\"license\":\"LGPL-2.1-or-later, free to use in your own designs\",\"insert_with\":\"electronics_schematic\"},\n{\"key\":\"elec:fission|Mounting hole M3 with pad\",\"name\":\"Mounting hole M3 with pad\",\"category\":\"Marks\",\"kind\":\"electronic\",\"license\":\"LGPL-2.1-or-later, free to use in your own designs\",\"insert_with\":\"electronics_schematic\"},\n{\"key\":\"elec:fission|Mounting hole M4\",\"name\":\"Mounting hole M4\",\"category\":\"Marks\",\"kind\":\"electronic\",\"license\":\"LGPL-2.1-or-later, free to use in your own designs\",\"insert_with\":\"electronics_schematic\"},\n{\"key\":\"elec:fission|Mounting hole M4 with pad\",\"name\":\"Mounting hole M4 with pad\",\"category\":\"Marks\",\"kind\":\"electronic\",\"license\":\"LGPL-2.1-or-later, free to use in your own designs\",\"insert_with\":\"electronics_schematic\"}]}",
+   "is_error": false
+  }
+ },
+ "my_library#3": {
+  "setup": "plate_hole",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "geometry": [
+      {
+       "rect": [
+        0,
+        0,
+        60,
+        40
+       ],
+       "name": "base"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch1",
+     "distance": 10
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "offset": 10,
+     "geometry": [
+      {
+       "circle": [
+        30,
+        20,
+        4
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "tool": "hole",
+    "args": {
+     "sketch": "Sketch2",
+     "diameter": 8,
+     "through_all": true
+    }
+   },
+   {
+    "tool": "my_library",
+    "args": {
+     "action": "add",
+     "component": "Body1",
+     "name": "Mounting plate",
+     "category": "Brackets"
+    }
+   },
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Robot"
+    }
+   }
+  ],
+  "args": {
+   "action": "insert",
+   "part": "Mounting plate",
+   "at": [
+    0,
+    0,
+    50
+   ]
+  },
+  "note": "a copy of it in another design, one undo step",
+  "answer": {
+   "text": "Inserted Mounting plate from My Library as component 'Mounting plate' (id 'Component'), in the design from [0, 0, 50] to [60, 40, 60].",
+   "is_error": false
+  }
+ },
+ "electronics_design#1": {
+  "setup": "empty",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   }
+  ],
+  "args": {
+   "action": "new",
+   "name": "Lamp"
+  },
+  "note": "an empty schematic and a board of two copper layers",
+  "answer": {
+   "text": "Lamp is there: an empty schematic and an empty board with 2 copper layers. Next: electronics_schematic with the parts and their nets.",
+   "is_error": false
+  }
+ },
+ "electronics_library#1": {
+  "setup": "lamp_empty",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "electronics_design",
+    "args": {
+     "action": "new",
+     "name": "Lamp"
+    }
+   }
+  ],
+  "args": {
+   "words": "led 0805"
+  },
+  "note": "the names of parts, for electronics_schematic",
+  "answer": {
+   "text": "5 parts:\n[\n{\"part\":\"LED 0805\",\"is\":\"Chip LED, size 0805, pad 1 is the cathode\",\"footprint\":\"LED_0805\"},\n{\"part\":\"LED 0805 green\",\"is\":\"Chip LED, size 0805, green, pad 1 is the cathode\",\"footprint\":\"LED_0805\"},\n{\"part\":\"LED 0805 blue\",\"is\":\"Chip LED, size 0805, blue, pad 1 is the cathode\",\"footprint\":\"LED_0805\"},\n{\"part\":\"LED 0805 yellow\",\"is\":\"Chip LED, size 0805, yellow, pad 1 is the cathode\",\"footprint\":\"LED_0805\"},\n{\"part\":\"LED 0805 white\",\"is\":\"Chip LED, size 0805, white, pad 1 is the cathode\",\"footprint\":\"LED_0805\"}]",
+   "is_error": false
+  }
+ },
+ "electronics_library#2": {
+  "setup": "lamp_empty",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "electronics_design",
+    "args": {
+     "action": "new",
+     "name": "Lamp"
+    }
+   }
+  ],
+  "args": {
+   "action": "show",
+   "part": "LED 0805"
+  },
+  "note": "its pins (A and K), its pads and its size",
+  "answer": {
+   "text": "{\"part\":\"LED 0805\",\n\"is\":\"Chip LED, size 0805, pad 1 is the cathode\",\n\"value\":\"Red\",\n\"category\":\"Optoelectronics\",\n\"pins\":[{\"pin\":\"1\",\"name\":\"K\",\"kind\":\"passive\"},{\"pin\":\"2\",\"name\":\"A\",\"kind\":\"passive\"}],\n\"footprint\":{\"name\":\"LED_0805\",\"needs_room\":[3.38,1.92],\"pads\":[{\"pad\":\"1\",\"at\":[-0.935,0],\"size\":[1,1.42]},{\"pad\":\"2\",\"at\":[0.935,0],\"size\":[1,1.42]}]}}",
+   "is_error": false
+  }
+ },
+ "electronics_part#1": {
+  "setup": "lamp_empty",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "electronics_design",
+    "args": {
+     "action": "new",
+     "name": "Lamp"
+    }
+   }
+  ],
+  "args": {
+   "ops": [
+    {
+     "do": "copy",
+     "part": "LED 0805",
+     "name": "Status LED"
+    },
+    {
+     "do": "set",
+     "part": "Status LED",
+     "value": "Green",
+     "fields": {
+      "Manufacturer": "Example",
+      "MPN": "EX-0805-G"
+     }
+    }
+   ]
+  },
+  "note": "a copy of one of Fission 180's own parts, with a maker's number; then electronics_schematic places it by this name",
+  "answer": {
+   "text": "Lamp: its library is changed (one undo step).\n{\"parts\":[{\"part\":\"Status LED\",\"pins\":2,\"pads\":2,\"model\":true,\"license\":\"LGPL-2.1-or-later, free to use in your own designs\",\"source\":\"copy of Fission 180's own LED 0805\",\"can_be_placed\":true}]}",
+   "is_error": false
+  }
+ },
+ "electronics_library_files#1": {
+  "setup": "lamp_empty",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "electronics_design",
+    "args": {
+     "action": "new",
+     "name": "Lamp"
+    }
+   }
+  ],
+  "args": {
+   "action": "export",
+   "path": "{tmp}/parts",
+   "names": [
+    "LED 0805"
+   ],
+   "name": "mine"
+  },
+  "note": "a library that KiCad opens too; look and import take one in",
+  "answer": {
+   "text": "3 files are in /home/me/fission180/parts:\nmine.kicad_sym\nmine.3dshapes/LED_0805.step\nmine.pretty/LED_0805.kicad_mod\nThe 3D models are STEP files in mine.3dshapes (without colours); the footprints name them with their full path.",
+   "is_error": false
+  }
+ },
+ "electronics_schematic#1": {
+  "setup": "lamp_empty",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "electronics_design",
+    "args": {
+     "action": "new",
+     "name": "Lamp"
+    }
+   }
+  ],
+  "args": {
+   "ops": [
+    {
+     "do": "place",
+     "part": "Pin header 1x02",
+     "ref": "J1",
+     "nets": {
+      "1": "+5V",
+      "2": "GND"
+     }
+    },
+    {
+     "do": "place",
+     "part": "Resistor 0805",
+     "ref": "R1",
+     "value": "330",
+     "nets": {
+      "1": "+5V",
+      "2": "LED_A"
+     }
+    },
+    {
+     "do": "place",
+     "part": "LED 0805",
+     "ref": "D1",
+     "nets": {
+      "A": "LED_A",
+      "K": "GND"
+     }
+    }
+   ]
+  },
+  "note": "a whole circuit given as nets: placed and wired by itself, and on the board",
+  "answer": {
+   "text": "Lamp: the schematic is changed (one undo step).\n{\"placed\":{\"D1\":\"Red [LED_0805]\",\"J1\":\"Header 1x02 [PinHeader_1x02_2.54mm]\",\"R1\":\"330 [R_0805]\"},\n\"nets\":{\"+5V\":[\"J1.1\",\"R1.1\"],\"LED_A\":[\"D1.2\",\"R1.2\"],\"GND\":[\"D1.1\",\"J1.2\"]},\n\"open_pins\":[],\n\"new_on_board\":[\"D1\",\"J1\",\"R1\"]}",
+   "is_error": false
+  }
+ },
+ "electronics_board#1": {
+  "setup": "lamp_circuit",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "electronics_design",
+    "args": {
+     "action": "new",
+     "name": "Lamp"
+    }
+   },
+   {
+    "tool": "electronics_schematic",
+    "args": {
+     "ops": [
+      {
+       "do": "place",
+       "part": "Pin header 1x02",
+       "ref": "J1",
+       "nets": {
+        "1": "+5V",
+        "2": "GND"
+       }
+      },
+      {
+       "do": "place",
+       "part": "Resistor 0805",
+       "ref": "R1",
+       "value": "330",
+       "nets": {
+        "1": "+5V",
+        "2": "LED_A"
+       }
+      },
+      {
+       "do": "place",
+       "part": "LED 0805",
+       "ref": "D1",
+       "nets": {
+        "A": "LED_A",
+        "K": "GND"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "args": {
+   "ops": [
+    {
+     "do": "outline",
+     "size": [
+      30,
+      20
+     ],
+     "radius": 2
+    },
+    {
+     "do": "arrange"
+    },
+    {
+     "do": "pour",
+     "net": "GND",
+     "layers": [
+      "B.Cu"
+     ]
+    },
+    {
+     "do": "autoroute"
+    }
+   ]
+  },
+  "note": "a board of 30 x 20 mm, its parts placed, ground on the back, all routed",
+  "answer": {
+   "text": "Lamp: the board is changed (one undo step).\n{\"parts\":{\"D1\":[19.5,16.5,270],\"J1\":[12.5,17.5,270],\"R1\":[17,16.5,270]},\n\"board\":{\"size\":[30,20],\"lower_left\":[0,0]},\n\"routed\":{\"nets\":[\"+5V\",\"GND\",\"LED_A\"],\"tracks\":5,\"vias\":1},\n\"not_routed\":\"nothing: every net is routed\"}",
+   "is_error": false
+  }
+ },
+ "electronics_board#2": {
+  "setup": "lamp_circuit",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "electronics_design",
+    "args": {
+     "action": "new",
+     "name": "Lamp"
+    }
+   },
+   {
+    "tool": "electronics_schematic",
+    "args": {
+     "ops": [
+      {
+       "do": "place",
+       "part": "Pin header 1x02",
+       "ref": "J1",
+       "nets": {
+        "1": "+5V",
+        "2": "GND"
+       }
+      },
+      {
+       "do": "place",
+       "part": "Resistor 0805",
+       "ref": "R1",
+       "value": "330",
+       "nets": {
+        "1": "+5V",
+        "2": "LED_A"
+       }
+      },
+      {
+       "do": "place",
+       "part": "LED 0805",
+       "ref": "D1",
+       "nets": {
+        "A": "LED_A",
+        "K": "GND"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "args": {
+   "ops": [
+    {
+     "do": "outline",
+     "size": [
+      30,
+      20
+     ]
+    },
+    {
+     "do": "place",
+     "refs": [
+      "J1"
+     ],
+     "at": [
+      4,
+      10
+     ],
+     "angle": 90
+    },
+    {
+     "do": "place",
+     "refs": [
+      "R1"
+     ],
+     "at": [
+      14,
+      13
+     ]
+    },
+    {
+     "do": "place",
+     "refs": [
+      "D1"
+     ],
+     "at": [
+      22,
+      13
+     ]
+    },
+    {
+     "do": "route",
+     "from": "R1.2",
+     "to": "D1.A",
+     "width": 0.4
+    }
+   ]
+  },
+  "note": "the same by hand: every place given, one track from pad to pad",
+  "answer": {
+   "text": "Lamp: the board is changed (one undo step).\n{\"parts\":{\"D1\":[22,13,0],\"J1\":[4,10,90],\"R1\":[14,13,0]},\n\"board\":{\"size\":[30,20],\"lower_left\":[0,0]},\n\"routed\":{\"nets\":[\"LED_A\"],\"tracks\":3,\"vias\":0},\n\"not_routed\":[\"GND: D1.1 - J1.2\",\"+5V: J1.1 - R1.1\"]}",
+   "is_error": false
+  }
+ },
+ "electronics_info#1": {
+  "setup": "lamp_board",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "electronics_design",
+    "args": {
+     "action": "new",
+     "name": "Lamp"
+    }
+   },
+   {
+    "tool": "electronics_schematic",
+    "args": {
+     "ops": [
+      {
+       "do": "place",
+       "part": "Pin header 1x02",
+       "ref": "J1",
+       "nets": {
+        "1": "+5V",
+        "2": "GND"
+       }
+      },
+      {
+       "do": "place",
+       "part": "Resistor 0805",
+       "ref": "R1",
+       "value": "330",
+       "nets": {
+        "1": "+5V",
+        "2": "LED_A"
+       }
+      },
+      {
+       "do": "place",
+       "part": "LED 0805",
+       "ref": "D1",
+       "nets": {
+        "A": "LED_A",
+        "K": "GND"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "tool": "electronics_board",
+    "args": {
+     "ops": [
+      {
+       "do": "outline",
+       "size": [
+        30,
+        20
+       ],
+       "radius": 2
+      },
+      {
+       "do": "arrange"
+      },
+      {
+       "do": "pour",
+       "net": "GND",
+       "layers": [
+        "B.Cu"
+       ]
+      },
+      {
+       "do": "autoroute"
+      }
+     ]
+    }
+   }
+  ],
+  "args": {},
+  "note": "the summary",
+  "answer": {
+   "text": "{\"name\":\"Lamp\",\"parts\":3,\"nets\":3,\"sheets\":1,\"open_pins\":[],\"board\":{\"outline\":{\"size\":[30,20],\"lower_left\":[0,0]},\"layers\":[\"F.Cu\",\"B.Cu\"],\"parts\":3,\"tracks\":5,\"vias\":1,\"pours\":1},\"not_routed\":[]}",
+   "is_error": false
+  }
+ },
+ "electronics_info#2": {
+  "setup": "lamp_board",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "electronics_design",
+    "args": {
+     "action": "new",
+     "name": "Lamp"
+    }
+   },
+   {
+    "tool": "electronics_schematic",
+    "args": {
+     "ops": [
+      {
+       "do": "place",
+       "part": "Pin header 1x02",
+       "ref": "J1",
+       "nets": {
+        "1": "+5V",
+        "2": "GND"
+       }
+      },
+      {
+       "do": "place",
+       "part": "Resistor 0805",
+       "ref": "R1",
+       "value": "330",
+       "nets": {
+        "1": "+5V",
+        "2": "LED_A"
+       }
+      },
+      {
+       "do": "place",
+       "part": "LED 0805",
+       "ref": "D1",
+       "nets": {
+        "A": "LED_A",
+        "K": "GND"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "tool": "electronics_board",
+    "args": {
+     "ops": [
+      {
+       "do": "outline",
+       "size": [
+        30,
+        20
+       ],
+       "radius": 2
+      },
+      {
+       "do": "arrange"
+      },
+      {
+       "do": "pour",
+       "net": "GND",
+       "layers": [
+        "B.Cu"
+       ]
+      },
+      {
+       "do": "autoroute"
+      }
+     ]
+    }
+   }
+  ],
+  "args": {
+   "show": [
+    "pins",
+    "routing"
+   ],
+   "refs": [
+    "R1"
+   ],
+   "nets": [
+    "LED_A"
+   ]
+  },
+  "note": "the pins of a part and the copper of a net",
+  "answer": {
+   "text": "{\"pins\":{\"R1\":[{\"pin\":\"1\",\"kind\":\"passive\",\"net\":\"+5V\",\"pad_at\":[17,17.435]},{\"pin\":\"2\",\"kind\":\"passive\",\"net\":\"LED_A\",\"pad_at\":[17,15.565]}]},\n\"routing\":{\"track\":\"[layer, width, x1, y1, x2, y2]\",\"via\":\"[x, y, diameter, drill]\",\"nets\":{\"LED_A\":{\"tracks\":[[\"F.Cu\",0.25,19.5,15.565,17,15.565]],\"vias\":[]}},\"not_routed\":[]}}",
+   "is_error": false
+  }
+ },
+ "electronics_check#1": {
+  "setup": "lamp_circuit",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "electronics_design",
+    "args": {
+     "action": "new",
+     "name": "Lamp"
+    }
+   },
+   {
+    "tool": "electronics_schematic",
+    "args": {
+     "ops": [
+      {
+       "do": "place",
+       "part": "Pin header 1x02",
+       "ref": "J1",
+       "nets": {
+        "1": "+5V",
+        "2": "GND"
+       }
+      },
+      {
+       "do": "place",
+       "part": "Resistor 0805",
+       "ref": "R1",
+       "value": "330",
+       "nets": {
+        "1": "+5V",
+        "2": "LED_A"
+       }
+      },
+      {
+       "do": "place",
+       "part": "LED 0805",
+       "ref": "D1",
+       "nets": {
+        "A": "LED_A",
+        "K": "GND"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "args": {
+   "which": "drc",
+   "limit": 3
+  },
+  "note": "a board nobody has routed yet: what is open, and what helps",
+  "answer": {
+   "text": "4 errors, 0 warnings.\n{\"drc\":{\"errors\":4,\"warnings\":0},\n\"findings\":[\n{\"check\":\"drc\",\"rule\":\"invalid_outline\",\"is\":\"error\",\"text\":\"The board has no edge: nothing is drawn on the layer Edge.Cuts.\",\"at\":[0,0],\"layer\":\"Edge.Cuts\"},\n{\"check\":\"drc\",\"rule\":\"unconnected_items\",\"is\":\"error\",\"text\":\"GND is not connected yet: pad 1 of D1 (GND) to pad 2 of J1 (GND).\",\"at\":[-14.835,-1]},\n{\"check\":\"drc\",\"rule\":\"unconnected_items\",\"is\":\"error\",\"text\":\"/LED_A is not connected yet: pad 2 of D1 (/LED_A) to pad 2 of R1 (/LED_A).\",\"at\":[-12.965,-1]}],\n\"more\":1,\n\"what_helps\":{\"invalid_outline\":\"The board's outline has to be one closed line: draw it anew, or close the gap.\",\"unconnected_items\":\"Route a track between the two, or pour copper of this net over both.\"}}",
+   "is_error": false
+  }
+ },
+ "electronics_simulate#1": {
+  "setup": "lamp_circuit",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "electronics_design",
+    "args": {
+     "action": "new",
+     "name": "Lamp"
+    }
+   },
+   {
+    "tool": "electronics_schematic",
+    "args": {
+     "ops": [
+      {
+       "do": "place",
+       "part": "Pin header 1x02",
+       "ref": "J1",
+       "nets": {
+        "1": "+5V",
+        "2": "GND"
+       }
+      },
+      {
+       "do": "place",
+       "part": "Resistor 0805",
+       "ref": "R1",
+       "value": "330",
+       "nets": {
+        "1": "+5V",
+        "2": "LED_A"
+       }
+      },
+      {
+       "do": "place",
+       "part": "LED 0805",
+       "ref": "D1",
+       "nets": {
+        "A": "LED_A",
+        "K": "GND"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "args": {},
+  "note": "at rest: the LED gets 9.5 mA",
+  "answer": {
+   "text": "At rest, in V and A. Nothing exceeds a limit that is known.\n{\"verdict\":\"Nothing exceeds a limit that is known.\",\n\"not_simulated\":[\"J1: a connector, nothing to simulate.\"],\n\"rest\":{\"I(D1)\":0.009472,\"I(R1)\":0.009472,\"I(supply +5V)\":-0.009472,\"V(+5V)\":5,\"V(GND)\":0,\"V(LED_A)\":1.874},\n\"supplies\":{\"+5V\":\"DC 5\"},\n\"notes\":[\"+5V is supplied with 5 V, as its name says.\"]}",
+   "is_error": false
+  }
+ },
+ "electronics_simulate#2": {
+  "setup": "lamp_circuit",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "electronics_design",
+    "args": {
+     "action": "new",
+     "name": "Lamp"
+    }
+   },
+   {
+    "tool": "electronics_schematic",
+    "args": {
+     "ops": [
+      {
+       "do": "place",
+       "part": "Pin header 1x02",
+       "ref": "J1",
+       "nets": {
+        "1": "+5V",
+        "2": "GND"
+       }
+      },
+      {
+       "do": "place",
+       "part": "Resistor 0805",
+       "ref": "R1",
+       "value": "330",
+       "nets": {
+        "1": "+5V",
+        "2": "LED_A"
+       }
+      },
+      {
+       "do": "place",
+       "part": "LED 0805",
+       "ref": "D1",
+       "nets": {
+        "A": "LED_A",
+        "K": "GND"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "args": {
+   "analysis": "dc +5V 0 5 0.1",
+   "curves": [
+    "I(R1)"
+   ],
+   "points": 8
+  },
+  "note": "the current while the supply rises from 0 to 5 V",
+  "answer": {
+   "text": "A supply swept. Nothing exceeds a limit that is known.\n{\"verdict\":\"Nothing exceeds a limit that is known.\",\n\"not_simulated\":[\"J1: a connector, nothing to simulate.\"],\n\"over\":\"+5V, V\",\n\"points_calculated\":51,\n\"from\":0,\n\"to\":5,\n\"curves\":{\"I(R1)\":{\"min\":0,\"max\":0.009472,\"last\":0.009472,\"points\":[[0,0],[1.5,1.046e-05],[1.6,5.685e-05],[1.7,0.0001822],[2,0.0008502],[2.6,0.002486],[3.6,0.005365],[5,0.009472]]}},\n\"supplies\":{\"+5V\":\"DC 5\"},\n\"notes\":[\"+5V is supplied with 5 V, as its name says.\"]}",
+   "is_error": false
+  }
+ },
+ "electronics_picture#1": {
+  "setup": "lamp_board",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "electronics_design",
+    "args": {
+     "action": "new",
+     "name": "Lamp"
+    }
+   },
+   {
+    "tool": "electronics_schematic",
+    "args": {
+     "ops": [
+      {
+       "do": "place",
+       "part": "Pin header 1x02",
+       "ref": "J1",
+       "nets": {
+        "1": "+5V",
+        "2": "GND"
+       }
+      },
+      {
+       "do": "place",
+       "part": "Resistor 0805",
+       "ref": "R1",
+       "value": "330",
+       "nets": {
+        "1": "+5V",
+        "2": "LED_A"
+       }
+      },
+      {
+       "do": "place",
+       "part": "LED 0805",
+       "ref": "D1",
+       "nets": {
+        "A": "LED_A",
+        "K": "GND"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "tool": "electronics_board",
+    "args": {
+     "ops": [
+      {
+       "do": "outline",
+       "size": [
+        30,
+        20
+       ],
+       "radius": 2
+      },
+      {
+       "do": "arrange"
+      },
+      {
+       "do": "pour",
+       "net": "GND",
+       "layers": [
+        "B.Cu"
+       ]
+      },
+      {
+       "do": "autoroute"
+      }
+     ]
+    }
+   }
+  ],
+  "args": {
+   "view": "board",
+   "width": 600
+  },
+  "note": "the board as an image",
+  "answer": {
+   "text": "The board of Lamp, 600 x 478.",
+   "is_error": false,
+   "image": [
+    600,
+    478
+   ]
+  }
+ },
+ "electronics_to_design#1": {
+  "setup": "lamp_board",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "electronics_design",
+    "args": {
+     "action": "new",
+     "name": "Lamp"
+    }
+   },
+   {
+    "tool": "electronics_schematic",
+    "args": {
+     "ops": [
+      {
+       "do": "place",
+       "part": "Pin header 1x02",
+       "ref": "J1",
+       "nets": {
+        "1": "+5V",
+        "2": "GND"
+       }
+      },
+      {
+       "do": "place",
+       "part": "Resistor 0805",
+       "ref": "R1",
+       "value": "330",
+       "nets": {
+        "1": "+5V",
+        "2": "LED_A"
+       }
+      },
+      {
+       "do": "place",
+       "part": "LED 0805",
+       "ref": "D1",
+       "nets": {
+        "A": "LED_A",
+        "K": "GND"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "tool": "electronics_board",
+    "args": {
+     "ops": [
+      {
+       "do": "outline",
+       "size": [
+        30,
+        20
+       ],
+       "radius": 2
+      },
+      {
+       "do": "arrange"
+      },
+      {
+       "do": "pour",
+       "net": "GND",
+       "layers": [
+        "B.Cu"
+       ]
+      },
+      {
+       "do": "autoroute"
+      }
+     ]
+    }
+   }
+  ],
+  "args": {},
+  "note": "the board with its parts as a component, to build a case round it",
+  "answer": {
+   "text": "The board is in the 3D design, and follows every change from now on.\n{\"component\":\"Component\",\n\"label\":\"Lamp PCB\",\n\"parts\":3,\n\"for_a_case\":{\"boxes\":\"[x1, y1, z1, x2, y2, z2] mm\",\"all\":[0,0,-1.4,30,20,10.14],\"board_thickness\":1.6,\"connectors\":{\"J1\":[9.96,16.23,-1.4,15.04,18.77,10.14]}}}",
+   "is_error": false
+  }
+ },
+ "electronics_to_design#2": {
+  "setup": "lamp_sketch",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "electronics_design",
+    "args": {
+     "action": "new",
+     "name": "Lamp"
+    }
+   },
+   {
+    "tool": "electronics_schematic",
+    "args": {
+     "ops": [
+      {
+       "do": "place",
+       "part": "Pin header 1x02",
+       "ref": "J1",
+       "nets": {
+        "1": "+5V",
+        "2": "GND"
+       }
+      },
+      {
+       "do": "place",
+       "part": "Resistor 0805",
+       "ref": "R1",
+       "value": "330",
+       "nets": {
+        "1": "+5V",
+        "2": "LED_A"
+       }
+      },
+      {
+       "do": "place",
+       "part": "LED 0805",
+       "ref": "D1",
+       "nets": {
+        "A": "LED_A",
+        "K": "GND"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "name": "Board outline",
+     "geometry": [
+      {
+       "rect": [
+        0,
+        0,
+        40,
+        25
+       ]
+      }
+     ]
+    }
+   }
+  ],
+  "args": {
+   "outline": "Board outline"
+  },
+  "note": "the board's edge from a sketch, and following it from now on",
+  "answer": {
+   "text": "The board is in the 3D design, and follows every change from now on. Its outline follows the sketch Board outline.\n{\"component\":\"Component\",\n\"label\":\"Lamp PCB\",\n\"parts\":3,\n\"for_a_case\":{\"boxes\":\"[x1, y1, z1, x2, y2, z2] mm\",\"all\":[0,0,-1.4,40,25,10.14],\"board_thickness\":1.6,\"connectors\":{\"J1\":[5.58,4.77,-1.4,8.12,9.85,10.14]}},\n\"notes\":[\"The board's zero is now the sketch's own: places of electronics_board count from there.\"]}",
+   "is_error": false
+  }
+ },
+ "electronics_to_design#3": {
+  "setup": "lamp_board",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "electronics_design",
+    "args": {
+     "action": "new",
+     "name": "Lamp"
+    }
+   },
+   {
+    "tool": "electronics_schematic",
+    "args": {
+     "ops": [
+      {
+       "do": "place",
+       "part": "Pin header 1x02",
+       "ref": "J1",
+       "nets": {
+        "1": "+5V",
+        "2": "GND"
+       }
+      },
+      {
+       "do": "place",
+       "part": "Resistor 0805",
+       "ref": "R1",
+       "value": "330",
+       "nets": {
+        "1": "+5V",
+        "2": "LED_A"
+       }
+      },
+      {
+       "do": "place",
+       "part": "LED 0805",
+       "ref": "D1",
+       "nets": {
+        "A": "LED_A",
+        "K": "GND"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "tool": "electronics_board",
+    "args": {
+     "ops": [
+      {
+       "do": "outline",
+       "size": [
+        30,
+        20
+       ],
+       "radius": 2
+      },
+      {
+       "do": "arrange"
+      },
+      {
+       "do": "pour",
+       "net": "GND",
+       "layers": [
+        "B.Cu"
+       ]
+      },
+      {
+       "do": "autoroute"
+      }
+     ]
+    }
+   }
+  ],
+  "args": {
+   "enclosure": {
+    "wall": 2.5,
+    "openings": {
+     "J1": true
+    }
+   }
+  },
+  "note": "a box and a lid round the board, with a cut-out that follows the connector",
+  "answer": {
+   "text": "The board is in the 3D design, and follows every change from now on. The box round it follows it too.\n{\"component\":\"Component\",\n\"label\":\"Lamp PCB\",\n\"parts\":3,\n\"for_a_case\":{\"boxes\":\"[x1, y1, z1, x2, y2, z2] mm\",\"all\":[0,0,-1.4,30,20,10.14],\"board_thickness\":1.6,\"connectors\":{\"J1\":[9.96,16.23,-1.4,15.04,18.77,10.14]}},\n\"enclosure\":{\"component\":\"Component004\",\"label\":\"Lamp Enclosure\",\"bodies\":[\"Body005\",\"Body006\"],\"parameters\":\"Case_...\",\"openings\":[\"J1\"]},\n\"notes\":[\"The board has no mounting holes, so the base has no standoffs.\"]}",
+   "is_error": false
+  }
+ },
+ "electronics_export#1": {
+  "setup": "lamp_board",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "electronics_design",
+    "args": {
+     "action": "new",
+     "name": "Lamp"
+    }
+   },
+   {
+    "tool": "electronics_schematic",
+    "args": {
+     "ops": [
+      {
+       "do": "place",
+       "part": "Pin header 1x02",
+       "ref": "J1",
+       "nets": {
+        "1": "+5V",
+        "2": "GND"
+       }
+      },
+      {
+       "do": "place",
+       "part": "Resistor 0805",
+       "ref": "R1",
+       "value": "330",
+       "nets": {
+        "1": "+5V",
+        "2": "LED_A"
+       }
+      },
+      {
+       "do": "place",
+       "part": "LED 0805",
+       "ref": "D1",
+       "nets": {
+        "A": "LED_A",
+        "K": "GND"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "tool": "electronics_board",
+    "args": {
+     "ops": [
+      {
+       "do": "outline",
+       "size": [
+        30,
+        20
+       ],
+       "radius": 2
+      },
+      {
+       "do": "arrange"
+      },
+      {
+       "do": "pour",
+       "net": "GND",
+       "layers": [
+        "B.Cu"
+       ]
+      },
+      {
+       "do": "autoroute"
+      }
+     ]
+    }
+   }
+  ],
+  "args": {
+   "folder": "{tmp}/lamp",
+   "zip": true
+  },
+  "note": "everything a board maker asks for",
+  "answer": {
+   "text": "The files are written.\n{\"folder\":\"/home/me/fission180/lamp\",\n\"files\":[\"Lamp-F_Cu.gtl\",\"Lamp-B_Cu.gbl\",\"Lamp-F_Paste.gtp\",\"Lamp-B_Paste.gbp\",\"Lamp-F_Silkscreen.gto\",\"Lamp-B_Silkscreen.gbo\",\"Lamp-F_Mask.gts\",\"Lamp-B_Mask.gbs\",\"Lamp-Edge_Cuts.gm1\",\"Lamp-job.gbrjob\",\"Lamp-PTH.drl\",\"Lamp-NPTH.drl\",\"Lamp-bom.csv\",\"Lamp-all-pos.csv\",\"Lamp-drawing.pdf\",\"Lamp-gerbers.zip\"],\n\"order_form\":{\"Size\":\"30 mm x 20 mm\",\n\"Copper layers\":\"2\",\n\"Thickness\":\"1.6 mm\",\n\"Copper\":\"35 um\",\n\"Narrowest track\":\"0.25 mm\",\n\"Smallest gap\":\"0.5 mm\",\n\"Smallest drill\":\"0.3 mm\",\n\"Narrowest ring of a via\":\"0.15 mm\",\n\"Holes\":\"3 (3 plated, 0 not plated)\",\n\"Parts to place\":\"3 on the front, 0 on the back\"}}",
+   "is_error": false
+  }
  }
 }

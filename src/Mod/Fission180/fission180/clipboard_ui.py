@@ -194,7 +194,7 @@ def paste(into=None, new=False):
         return _paste_cut(doc, found, into)
     if other is not None:
         return _paste_between(doc, found, into, new)
-    from . import mesh_copies
+    from . import electronics_carry, mesh_copies
 
     parts = [o for o in found if components.is_component(o)]
     others = [o for o in found if not components.is_component(o)]
@@ -202,16 +202,17 @@ def paste(into=None, new=False):
     if parts:
         doc.openTransaction("Paste New" if new else "Paste")
         try:
-            for part in parts:
-                where = _target(doc, part, into)
-                # (wave 7) the paste stands on the occurrence that was copied, not on
-                # its original: a copy of Bolt:5 starts where Bolt:5 is (book parity
-                # report, Tesla Turbine: its place was lost)
-                here = instances.global_placement(part)
-                if new:
-                    made.append(instances.paste_new(part, where, placement=here))
-                else:
-                    made.append(instances.make_instance(part, where, placement=here))
+            with electronics_carry.together() as words:  # (a circuit board and its enclosure)
+                for part in parts:
+                    where = _target(doc, part, into)
+                    # (wave 7) the paste stands on the occurrence that was copied, not on
+                    # its original: a copy of Bolt:5 starts where Bolt:5 is (book parity
+                    # report, Tesla Turbine: its place was lost)
+                    here = instances.global_placement(part)
+                    if new:
+                        made.append(instances.paste_new(part, where, placement=here))
+                    else:
+                        made.append(instances.make_instance(part, where, placement=here))
             doc.recompute()
             if mesh_copies.sync(doc):
                 doc.recompute()
@@ -224,6 +225,8 @@ def paste(into=None, new=False):
         transactions.close(doc)
         log("pasted %s" % ", ".join(p.Label for p in made))
         _refresh_browser()
+        if words:
+            commands.tell(" ".join(words))
         for said in [] if new else filter(None, map(instances.without_words, made)):
             commands.tell(said)
         step = "Paste New" if new else "Paste"
@@ -287,7 +290,7 @@ def _joined_now(doc):
 
 def _paste_between(doc, found, into, new):
     """Paste into another design than the one it was copied in: one undo step, then Move."""
-    from . import design_paste
+    from . import design_paste, electronics_carry
 
     if any(_is_mesh(o) for o in found):
         commands.tell(
@@ -305,7 +308,8 @@ def _paste_between(doc, found, into, new):
         return []
     doc.openTransaction(step)
     try:
-        made = design_paste.paste(doc, found, where)
+        with electronics_carry.together() as words:
+            made = design_paste.paste(doc, found, where)
         doc.recompute()
     except Exception as exc:
         transactions.close(doc, abort=True)
@@ -322,6 +326,7 @@ def _paste_between(doc, found, into, new):
     commands.tell(
         "Pasted from %s: %s, an independent copy with its own features."
         % (found[0].Document.Label, ", ".join(p.Label for p in made))
+        + "".join(" " + one for one in words)
     )
     names = [p.Name for p in made if components.is_component(p)]
     others = [p.Name for p in made if not components.is_component(p)]

@@ -25,8 +25,8 @@ except Exception:  # (a test's stand-in for Qt: the module must still load)
 
 class NavBar(QtWidgets.QWidget):
     def setVisible(self, on):
-        """Shown only while the person wants it (Home and a drawing show it again after them)."""
-        super().setVisible(bool(on) and wanted())
+        """Shown only while the person wants it and nobody holds it away (Home and a drawing show it again after them)."""
+        super().setVisible(bool(on) and wanted() and not _AWAY)
 
     def __init__(self, area):
         super().__init__(area)
@@ -214,7 +214,25 @@ def want(on):
         return
     from . import home_ui
 
-    if not home_ui.is_active():
+    if not home_ui.is_active() and not _AWAY:
+        _bar.show()
+        _bar.place()
+
+
+_AWAY = set()  # who keeps the bar away: an electronics editor's sheet is in front (electronics_ui)
+
+
+def hold(reason, on):
+    """`reason` keeps the bar away (on) or no longer does: whoever shows it in between, it waits."""
+    before = bool(_AWAY)
+    (_AWAY.add if on else _AWAY.discard)(reason)
+    if _bar is None or bool(_AWAY) == before:
+        return
+    from . import home_ui
+
+    if _AWAY:
+        _bar.hide()
+    elif wanted() and not home_ui.is_active():
         _bar.show()
         _bar.place()
 
@@ -229,8 +247,9 @@ def show():
                 return
             _bar = NavBar(area)
         _bar.neon_sync()
-        _bar.show()
-        _bar.place()
+        if not _AWAY:
+            _bar.show()
+            _bar.place()
     except Exception as exc:
         warn("navigation bar: %s" % exc)
     # what the bar's menus set: display settings, the layout grid (remembered choices)

@@ -1150,6 +1150,22 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   down what it saw in every run; the difference between a good and a bad one says it.
 - **Luca's server runs twelve test files at a time**: a limit in seconds is read with `work_clock`, and what needs the machine to itself says
   `ALONE = True`.
+- **Electronics, 2026-12-24** (the reports: `dev/tracks/electronics*.md`):
+  - *An Undo's follow-up ran only while the timeline was on the screen*: `timeline_ui.hold` stopped its watcher, so steps stayed "touched",
+    FreeCAD wrote that into the file, and the design counted as changed as soon as it was opened. The other
+    workspaces and a hidden timeline did the same: now it watches whenever a design is open (`TimelineWidget.away`, `undo_in_workspaces`).
+    To find such a thing: `unzip -p x.FCStd Document.xml | grep 'Touched="1"'`.
+  - *Walk the whole way yourself, once, as a person would* (`elec_long_walk`). Thousands of green tests of the single steps had not seen
+    four faults that lay between them.
+  - *A helper who did not write the code finds other things*: two reviews ("nobody loses work", "is the made board right?") found about
+    35 faults, crashes among them, in code whose own tests were green. Give each one question, not a list of files.
+  - `kicad-cli sch upgrade` damages designs: never use what it wrote as the truth. `drc --refill-zones` can hang.
+  - Judge an autorouter without a tight limit in seconds: on a busy machine it gives up earlier and looks worse than it is.
+  - A picture taken in a test says more with a check for widgets lying over one another (`gui/overlaps.py`): text over text after a change of the look.
+  - A Qt widget's method must not be called `connect`, `update` or `size`; `try/except` round a start hides a wrong name (`test_unknown_names` finds it).
+  - Side by side in one clone: every helper its own worktree and its own scratch folder, no `git fetch` (the clone is shallow), places for the heavy
+    tests (`tools/fission180/ecad/slot.sh`), one script that joins, tests and pushes (`deliver.sh`). A place is held by the script, not by what it started.
+  - An observer that touches a view while a file is being read crashes FreeCAD: look at `Document.Restoring` first, and watch finished objects only.
 - **Volume, area, box and middle do not tell a shape** (2026-12-24): two holes moved apart, or a ring of holes turned, keep all four,
   and a study went on showing 2.45 where 1.62 was right; toolpaths, linked parts and drawings had the same hole. Anything kept
   for later that depends on a shape asks `shape_print.marks(shape)`. Test it with a change that keeps the part's size.

@@ -41,7 +41,9 @@ Unavailable items are greyed out. Separators group related commands.
 - **Icons are original** (`tools/fission180/make_icons.py`): same visual language (flat-shaded grey
   solids with a light-blue acted-on face, thin light sketch strokes with blue points, red
   constraint glyphs, green "create" badge), drawn from scratch. No Autodesk artwork (outline 2.5).
-- Omitted on purpose: Create Form (sculpt, out of scope), Create PCB (electronics, out of scope),
+- Create PCB (CREATE menu) is in scope since 2026-12-23 (Luca), with the whole Electronics workspace: `parity/electronics.md`.
+  (It was left out on purpose until then.)
+- Omitted on purpose: Create Form (sculpt, out of scope),
   McMaster-Carr / manufacturer / TraceParts inserts (cloud catalogues; INSERT > Hardware... is
   Fission 180's offline library of standard hardware instead, parity/hardware.md), CONFIGURE group.
 - Tabs not shown: SHEET METAL, PLASTIC, MANAGE. Out of scope; Luca confirmed he does not need
@@ -431,7 +433,7 @@ it, **Guess** = what a Fusion user would expect, not confirmed.
 | Fit (F6) frames the model. | Autodesk (Fit in the navigation bar); Book | `Fission180_Fit` (F6, the navigation bar, the marking menu, a double middle click, the ViewCube's Home with Fit to View): the design; in an open sketch the sketch's own curves; a design with nothing in it: the origin in the middle. The layout grid sits in FreeCAD's `SoSkipBoundingGroup`, so no fit frames it (each Fit had doubled the view: 24 m after a few). |
 | Toolbar, Solid tab: CREATE, AUTOMATE, MODIFY, ASSEMBLE, CONFIGURE, CONSTRUCT, INSPECT, INSERT, SELECT. | Book (ASSEMBLE after MODIFY); Autodesk blog (Create, Modify, Assemble named in that order) | CREATE, MODIFY, **ASSEMBLE**, CONSTRUCT, INSPECT, INSERT, SELECT (AUTOMATE and CONFIGURE are left out on purpose, see Decisions). |
 | The sketch's MODIFY menu ends with Change Parameters. | Book | Added (the same entry as SOLID > MODIFY). |
-| Workspaces: Design, Generative Design, Render, Animation, Simulation, Manufacture, Drawing. | Autodesk help "Workspaces"; engineering.com | Design, (Animation: its builder's line), Simulation, Manufacture, Drawing, in that order. Render and Generative Design are out of scope. |
+| Workspaces: Design, Generative Design, Render, Animation, Simulation, Manufacture, Drawing. | Autodesk help "Workspaces"; engineering.com | Design, (Animation: its builder's line), Simulation, Manufacture, Drawing, in that order. Render and Generative Design are out of scope. **Electronics** (Fusion opens it with a document, not from this menu) is in scope since 2026-12-23: `parity/electronics.md`. |
 | A "+" at the end of the design tabs opens a new design. | Book | The `+` right after the last tab (`ribbon_ui.new_tab`). |
 | The profile button at the top right holds Preferences. | Book; Guess (no account in Fission 180) | A profile button at the far right; its menu has **Preferences** only. The application menu's Edit > Preferences opens Fission 180's Preferences too; FreeCAD's own Preferences stay under UTILITIES > FreeCAD Tools (in FreeCAD's interface). |
 | Preferences > General: Default modeling orientation; User Language. | Book | "Default modeling orientation" moved from General > Design to **General**. **User Language** lists English (what Fission 180 has), plus the language FreeCAD itself runs in when that is another one. |

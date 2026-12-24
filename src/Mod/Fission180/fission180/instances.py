@@ -1097,9 +1097,12 @@ def paste_new(source, parent=components.KEEP, placement=None):
         raise ValueError("That component's original was deleted: Paste New cannot copy it.")
     doc = source.Document
     labels = [o.Label for o in components.list_components(doc)]
-    copy = doc.copyObject(source, True)
-    if isinstance(copy, (list, tuple)):
-        copy = copy[0]
+    before = {o.Name for o in doc.Objects}
+    from . import design_paste, design_sync
+
+    copy = design_sync.copy_all(doc, [source])[0][0]
+    # (FreeCAD copies the set of user parameters too: the copy followed that hidden second set, not Change Parameters)
+    design_paste.merge_parameters(doc, doc, [o for o in doc.Objects if o.Name not in before])
     copy.Label = core.paste_new_label(source.Label, labels)
     components.mark(copy)
     where = components.container_of(source) if parent is components.KEEP else parent
@@ -1124,6 +1127,9 @@ def paste_new(source, parent=components.KEEP, placement=None):
         if made.Label != original.Label and bodies.is_body(made):
             made.Label = original.Label
     _step_before_its_features(copy)
+    from . import electronics_carry
+
+    electronics_carry.carry([(source, copy)])
     if joints_carry.needs(source):
         doc.recompute()
         joints_carry.carry_inside(source, copy)
@@ -1176,8 +1182,13 @@ class _Watch:
 
     def _later(self, doc):
         try:
+            from . import timeline_ops
+
             name = doc.Name
-            if name in self._pending or not _any_instance(doc):
+            if name in self._pending:
+                return
+            # (300 parts are being added: not asked for each of them, sync() looks once afterwards)
+            if name not in timeline_ops._ADDING and not _any_instance(doc):
                 return
             self._pending.add(name)
             from .compat import QtCore

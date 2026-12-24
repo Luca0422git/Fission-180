@@ -192,8 +192,15 @@ X11 desktop (not Wayland). How to try it: [docs/fission180/vr-view.md](docs/fiss
 **Sculpting:** SOLID > CREATE > Create Form: push and pull a shape like clay, then Finish Form makes an ordinary
 solid of it. First steps: [docs/fission180/sculpting.md](docs/fission180/sculpting.md).
 
-**Does not (yet):** simulation of drops, impacts or air flow, shape optimization, turning and additive CAM,
-electronics, cloud collaboration, macOS, other languages than English, Fusion's `.f3d` files
+**Electronics:** draw a schematic, turn it into a circuit board of 2 or 4 layers, route it, see it in 3D inside your
+design, and write the files a board maker needs. First board, step by step:
+[docs/fission180/electronics.md](docs/fission180/electronics.md).
+
+**My Library:** the parts you use again and again, a downloaded screw or your own bracket, found by name, size or part number
+in every design: [docs/fission180/my-library.md](docs/fission180/my-library.md).
+
+**Does not (yet):** simulation of air flow, shape optimization, turning and additive CAM,
+cloud collaboration, macOS, other languages than English, Fusion's `.f3d` files
 (export STEP from Fusion instead), and some options inside tools that exist (shown greyed out,
 with the reason). Press Pull is still rough on complex curved shapes. The full, honest list with
 workarounds is in **[Known issues](docs/fission180/known-issues.md)**.

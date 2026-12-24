@@ -46,6 +46,11 @@ time you start it, but treat that as a safety net, not a plan.
   The details are in [parity/sheet-metal.md](parity/sheet-metal.md),
   [parity/sheet-metal-flat.md](parity/sheet-metal-flat.md) and
   [parity/plastic-2.md](parity/plastic-2.md).
+- **Electronics** ([electronics.md](electronics.md)): the circuit simulator does not run programs, so microcontrollers, memories, sensors,
+  crystals, relays and shift registers are left out of it (the panel names them; *workaround:* a SPICE model from the part's maker). The
+  autorouter is simple and leaves some connections of a dense board open (it lists them). Traces show in the window, in Render and in
+  USDZ, not in STEP, STL, 3MF, OBJ or FBX. On a board with hundreds of parts the full rule check can take minutes. Export ODB++, Meander,
+  Run ULP and a few more are grey and say what to use instead.
 - **Simulation has nine of Fusion's study types**: Static Stress, Modal Frequencies, Structural
   Buckling, Thermal, Thermal Stress, Nonlinear Static Stress, Quasi-Static
   Event Simulation, Event Simulation and Injection Molding (an estimate). Structural Buckling has no adaptive mesh refinement. A
@@ -168,9 +173,10 @@ time you start it, but treat that as a safety net, not a plan.
   surface modeling, patterns, components and joints, mesh, drawings, 3D printing, and more;
   the Form workspace (sculpting: [sculpting.md](sculpting.md));
   the Simulation workspace's Static Stress, Modal Frequencies, Structural Buckling,
-  Thermal, Thermal Stress, Nonlinear Static Stress and Injection Molding (an estimate) studies; Render ([render.md](render.md): its renderer comes with the next full build);
-  Animation; and Manufacture's milling. It does **not** have
-  the other simulation studies (events such as drops and impacts, shape optimization), turning, multi-axis or additive CAM, electronics, Generative
+  Thermal, Thermal Stress, Nonlinear Static Stress, Quasi-Static Event Simulation, Event Simulation
+  and Injection Molding (an estimate) studies; Render ([render.md](render.md): its renderer comes with the next full build);
+  Animation; Manufacture's milling; and Electronics ([electronics.md](electronics.md)). It does **not** have
+  the other simulation studies (shape optimization, electronics cooling), turning, multi-axis or additive CAM, Generative
   Design, or cloud collaboration. Some options inside the tools that do exist are shown greyed
   out with the reason. For example, the Fillet options Setback corners and Curvature (G2)
   continuity, and the Chamfer corner types Miter and Blend, need work

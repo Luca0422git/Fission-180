@@ -44,6 +44,7 @@ class Run:
 
         self.folder = folder
         self.host = headless.HeadlessHost(allow_overwrite=False)
+        os.environ["FISSION180_MY_LIBRARY"] = os.path.join(folder, "My Library")  # (never the person's)
         self.ids = {}
         self.called = set()
         self.results = []
@@ -2288,6 +2289,14 @@ def main():
         from Fission180Tests.headless import study_calls
 
         run_session(run, study_calls.SESSION, os.environ.get("FISSION180_HEADLESS_FILTER", ""))
+        # the ELECTRONICS workspace (elec_calls.py)
+        from Fission180Tests.headless import elec_calls
+
+        run_session(run, elec_calls.SESSION, os.environ.get("FISSION180_HEADLESS_FILTER", ""))
+        # My Library (library_calls.py)
+        from Fission180Tests.headless import library_calls
+
+        run_session(run, library_calls.SESSION, os.environ.get("FISSION180_HEADLESS_FILTER", ""))
         # Volumetric Lattice (lattice_calls.py)
         from Fission180Tests.headless import lattice_calls
 

@@ -1,0 +1,11 @@
+.model N NPN(IS=1e-14 BF=200 VAF=100 RB=10 CJE=10p CJC=5p TF=300p)
+VCC c 0 12
+V1 in 0 AC 1
+C1 in b 1u
+R1 c b 47k
+R2 b 0 10k
+RC c o 2.2k
+RE e 0 1k
+CE e 0 47u
+Q1 o b e N
+.ac dec 10 10 100meg

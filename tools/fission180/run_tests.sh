@@ -144,6 +144,7 @@ for dir in "${TEMPLATE}" "${PROFILE}"; do
     fi
 done
 export FREECAD_USER_HOME="${PROFILE}"
+export FISSION180_KICAD=""  # (this computer's own KiCad libraries would change what a search finds)
 # The same virtual screen, fonts and Qt settings as on CI (tools/fission180/gui_env.sh)
 # shellcheck source=gui_env.sh
 source "${REPO}/tools/fission180/gui_env.sh"

@@ -146,10 +146,11 @@ def _part_of_info(info):
 def _in_design():
     """Component Drag belongs to the Design workspace: Animation, Simulation and Manufacture
     never change the design (a drag in Animation moved the part in the design itself, and Undo
-    there does not take a step of the design back)."""
+    there does not take a step of the design back). Electronics does: its 3D PCB tab is the
+    design's own 3D view, and a part dragged there takes its footprint along."""
     from . import workspace_switch
 
-    return workspace_switch.other("", App.ActiveDocument) is None
+    return workspace_switch.other("electronics", App.ActiveDocument) is None
 
 
 def can_start(gl, view, pos):
@@ -230,6 +231,8 @@ class DragSession:
         self.start_places = joints.placements(doc)
         self.rest_before = joints.rest_values(doc)  # Fusion's Rest: see finish()
         self.view_dir = App.Vector(view.getViewDirection()).normalize()
+        if getattr(part, "ElecPart", ""):  # a part of a circuit board slides on the board (electronics_board3d)
+            self.view_dir = part.getGlobalPlacement().Rotation.multVec(App.Vector(0, 0, 1))
         joint = self.plan.get("joint")
         if joint is not None:
             self.joint = joint

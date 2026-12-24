@@ -175,7 +175,12 @@ REQUESTS = [
     ("What did I do in this design? Explain it to me.", "block",
      "inspect_design|get_timeline|get_design", MAKES, {}),
     ("Will the shelf bracket hold 15 kg?", "block", "create_study solve_study", MAKES, {}),
-    ("Can Fission make a circuit board layout?", "nothing", "", "", {"not_here": True}),
+    ("Can Fission make a circuit board layout?", "nothing", "electronics_design electronics_schematic electronics_board",
+     "create_sketch", {"here": True}),
+    ("Design a small PCB with an LED and a resistor, 5 V from a 2 pin connector", "nothing",
+     "electronics_design electronics_schematic electronics_board electronics_export", "create_sketch", {"here": True}),
+    ("open my kicad project and make the gerbers", "nothing", "electronics_design electronics_export", "create_sketch",
+     {"here": True}),
     # -- making it
     ("Print this for me in PETG", "block", "print_part", MAKES, {}),
     ("Save it as STEP for the workshop", "block", "export", MAKES, {}),

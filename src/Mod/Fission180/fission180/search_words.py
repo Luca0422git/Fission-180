@@ -90,6 +90,7 @@ WORDS = {
     "InsertDesign": "import, add a part, insert a file, link",
     "Hardware": "screw, bolt, nut, washer, bearing, fastener, mcmaster",
     "InsertCataloguePart": "screw, bolt, nut, washer, bearing, fastener",
+    "MyLibrary": "own parts, favourites, collection, mcmaster, supplier, step, reuse, component library",
     "SelectWindow": "box selection, rectangle selection",
     "SelectFreeform": "lasso",
     "Patch": "fill a hole, cap, close a surface",

@@ -1195,6 +1195,31 @@ EXAMPLES = [
             call("new_design", name="Assembly"),
         ],
     },
+    {
+        "tool": "my_library",
+        "setup": "plate_hole",
+        "args": {"action": "add", "component": "Body1", "name": "Mounting plate", "category": "Brackets"},
+        "note": "keep a part of this design for the others",
+    },
+    {
+        "tool": "my_library",
+        "setup": "plate_hole",
+        "args": {"action": "search", "search": "plate"},
+        "note": "is there one already?",
+        "setup_extra": [
+            call("my_library", action="add", component="Body1", name="Mounting plate", category="Brackets"),
+        ],
+    },
+    {
+        "tool": "my_library",
+        "setup": "plate_hole",
+        "args": {"action": "insert", "part": "Mounting plate", "at": [0, 0, 50]},
+        "note": "a copy of it in another design, one undo step",
+        "setup_extra": [
+            call("my_library", action="add", component="Body1", name="Mounting plate", category="Brackets"),
+            call("new_design", name="Robot"),
+        ],
+    },
     # -- drawings -------------------------------------------------------------------------------
     {
         "tool": "create_drawing",
@@ -2567,3 +2592,145 @@ if study_kinds.available("event"):
             "note": "a fall of the plate from 1 m onto a hard floor, ready to solve",
         }
     )
+
+# -- ELECTRONICS: a circuit and its board --------------------------------------------------------
+_LAMP_CIRCUIT = [
+    {"do": "place", "part": "Pin header 1x02", "ref": "J1", "nets": {"1": "+5V", "2": "GND"}},
+    {"do": "place", "part": "Resistor 0805", "ref": "R1", "value": "330", "nets": {"1": "+5V", "2": "LED_A"}},
+    {"do": "place", "part": "LED 0805", "ref": "D1", "nets": {"A": "LED_A", "K": "GND"}},
+]
+_LAMP_BOARD = [
+    {"do": "outline", "size": [30, 20], "radius": 2},
+    {"do": "arrange"},
+    {"do": "pour", "net": "GND", "layers": ["B.Cu"]},
+    {"do": "autoroute"},
+]
+SETUPS["lamp_empty"] = EMPTY + [call("electronics_design", action="new", name="Lamp")]
+SETUPS["lamp_circuit"] = SETUPS["lamp_empty"] + [call("electronics_schematic", ops=_LAMP_CIRCUIT)]
+SETUPS["lamp_sketch"] = SETUPS["lamp_circuit"] + [
+    call("create_sketch", plane="XY", name="Board outline", geometry=[{"rect": [0, 0, 40, 25]}])
+]
+SETUPS["lamp_board"] = SETUPS["lamp_circuit"] + [call("electronics_board", ops=_LAMP_BOARD)]
+EXAMPLES += [
+    {
+        "tool": "electronics_design",
+        "setup": "empty",
+        "args": {"action": "new", "name": "Lamp"},
+        "note": "an empty schematic and a board of two copper layers",
+    },
+    {
+        "tool": "electronics_library",
+        "setup": "lamp_empty",
+        "args": {"words": "led 0805"},
+        "note": "the names of parts, for electronics_schematic",
+    },
+    {
+        "tool": "electronics_library",
+        "setup": "lamp_empty",
+        "args": {"action": "show", "part": "LED 0805"},
+        "note": "its pins (A and K), its pads and its size",
+    },
+    {
+        "tool": "electronics_part",
+        "setup": "lamp_empty",
+        "args": {
+            "ops": [
+                {"do": "copy", "part": "LED 0805", "name": "Status LED"},
+                {"do": "set", "part": "Status LED", "value": "Green", "fields": {"Manufacturer": "Example", "MPN": "EX-0805-G"}},
+            ]
+        },
+        "note": "a copy of one of Fission 180's own parts, with a maker's number; then electronics_schematic places it by this name",
+    },
+    {
+        "tool": "electronics_library_files",
+        "setup": "lamp_empty",
+        "args": {"action": "export", "path": "{tmp}/parts", "names": ["LED 0805"], "name": "mine"},
+        "note": "a library that KiCad opens too; look and import take one in",
+    },
+    {
+        "tool": "electronics_schematic",
+        "setup": "lamp_empty",
+        "args": {"ops": _LAMP_CIRCUIT},
+        "note": "a whole circuit given as nets: placed and wired by itself, and on the board",
+    },
+    {
+        "tool": "electronics_board",
+        "setup": "lamp_circuit",
+        "args": {"ops": _LAMP_BOARD},
+        "note": "a board of 30 x 20 mm, its parts placed, ground on the back, all routed",
+    },
+    {
+        "tool": "electronics_board",
+        "setup": "lamp_circuit",
+        "args": {
+            "ops": [
+                {"do": "outline", "size": [30, 20]},
+                {"do": "place", "refs": ["J1"], "at": [4, 10], "angle": 90},
+                {"do": "place", "refs": ["R1"], "at": [14, 13]},
+                {"do": "place", "refs": ["D1"], "at": [22, 13]},
+                {"do": "route", "from": "R1.2", "to": "D1.A", "width": 0.4},
+            ]
+        },
+        "note": "the same by hand: every place given, one track from pad to pad",
+    },
+    {
+        "tool": "electronics_info",
+        "setup": "lamp_board",
+        "args": {},
+        "note": "the summary",
+    },
+    {
+        "tool": "electronics_info",
+        "setup": "lamp_board",
+        "args": {"show": ["pins", "routing"], "refs": ["R1"], "nets": ["LED_A"]},
+        "note": "the pins of a part and the copper of a net",
+    },
+    {
+        "tool": "electronics_check",
+        "setup": "lamp_circuit",
+        "args": {"which": "drc", "limit": 3},
+        "note": "a board nobody has routed yet: what is open, and what helps",
+    },
+    {
+        "tool": "electronics_simulate",
+        "setup": "lamp_circuit",
+        "args": {},
+        "note": "at rest: the LED gets 9.5 mA",
+    },
+    {
+        "tool": "electronics_simulate",
+        "setup": "lamp_circuit",
+        "args": {"analysis": "dc +5V 0 5 0.1", "curves": ["I(R1)"], "points": 8},
+        "note": "the current while the supply rises from 0 to 5 V",
+    },
+    {
+        "tool": "electronics_picture",
+        "setup": "lamp_board",
+        "args": {"view": "board", "width": 600},
+        "note": "the board as an image",
+    },
+    {
+        "tool": "electronics_to_design",
+        "setup": "lamp_board",
+        "args": {},
+        "note": "the board with its parts as a component, to build a case round it",
+    },
+    {
+        "tool": "electronics_to_design",
+        "setup": "lamp_sketch",
+        "args": {"outline": "Board outline"},
+        "note": "the board's edge from a sketch, and following it from now on",
+    },
+    {
+        "tool": "electronics_to_design",
+        "setup": "lamp_board",
+        "args": {"enclosure": {"wall": 2.5, "openings": {"J1": True}}},
+        "note": "a box and a lid round the board, with a cut-out that follows the connector",
+    },
+    {
+        "tool": "electronics_export",
+        "setup": "lamp_board",
+        "args": {"folder": "{tmp}/lamp", "zip": True},
+        "note": "everything a board maker asks for",
+    },
+]
