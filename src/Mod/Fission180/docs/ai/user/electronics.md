@@ -103,6 +103,16 @@ The two lists also have a place of their own in the same menu, as tables to look
 - **Wider traces for one net:** right-click the net in the schematic, **Class**. The board takes it over.
 - **Title block:** click an empty place on the sheet; title, date and revision are in the Inspector. `${NAME}` stands for a variable of the
   project, as in KiCad.
+- **When a trace is in the way:** while Route Manual runs, the Inspector's **Obstacles** says what happens. *Walkaround* goes round it,
+  *Push* moves the other traces and vias aside.
+- **USB and other pairs** (two nets called alike but for `+` and `-`, or `_P` and `_N`): **ROUTE > Route Differential Pair** (`Ctrl+R`),
+  click a pad of one of them, then the pads at the other end. Both traces run side by side; the line under the board says how long each is and
+  by how much they differ (the skew). They stay on one layer. Width and gap come from the net class.
+- **Several traces beside each other:** **ROUTE > Route Multiple** (`Shift+R`), click their pads one after the other, press **Enter**,
+  then click where they go.
+- **A part in another size:** choose it on the board, **MODIFY > Replace**. The list shows what has the same pins; the schematic is told.
+- **Distances on the drawing:** **DOCUMENT > Dimension**, click two places and then where the line goes. It is for people to read,
+  and is not made in copper.
 - **More layers:** RULES > Layer Stack Manager, 2 or 4 copper layers.
 - **Net classes** (RULES > Net Classes) give a group of nets wider traces: 0.5 mm for supplies is a good habit.
 - **Mains voltage** is not for a first board. The checks here know distances, not what keeps a person safe.
@@ -165,6 +175,10 @@ look at the wires and traces, for they stay where they were. The message names e
 
 Not possible yet: a part with several symbols, such as a chip with four amplifiers drawn one by one. You can bring one in
 from a KiCad library, but not make one here.
+
+**May I sell what I make with them?** Yes. The parts that come with Fission 180 are free to use in your own designs, also in things
+you sell, and you need not name Fission 180. The exact words: [parts-license.md](parts-license.md). Parts you bring in from other
+libraries keep the terms their authors gave them.
 
 ## Files of KiCad and EAGLE
 
