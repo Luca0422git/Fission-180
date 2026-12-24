@@ -1167,3 +1167,6 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   What helps is the distance to the true surface (`Deviation`), not the angle: 0.05 % for a form (`display_detail.FORMS`).
 - **What opening a design changes must not count as a change**: look at `Modified` and `UndoNames` in a test with a file that the last
   release would have saved (`form_reopened`). Setting it on opening is needed too: `bodies_gui.sync` runs at the first change only.
+- **TechDraw's sheet holds the point under the pointer when its view changes its size** (`AnchorUnderMouse`): what is seen after an
+  opening then depends on where the pointer was, and a test whose menu is one row longer turns red. `drawing_ui._keep_middle`
+  (2026-12-24). A test that fails on one branch only can still be showing a fault that every user has.

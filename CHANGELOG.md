@@ -10,11 +10,14 @@ releases published under the old name (their tags are `sciforge-v...`).
 
 ## 0.1.0-beta.6.0.1
 
-**A small update:** a smooth gloss on sculpted parts, and answers that can no longer belong to another part. Only Fission 180's own
-files changed, so **Update now** is quick.
+**A small update:** drawings that open in sight, a smooth gloss on sculpted parts, and answers that can no longer belong to another
+part. Only Fission 180's own files changed.
 
 ### Fixed
 
+- **A drawing opens with its whole sheet in the window.** When the pointer was over the view while a drawing opened, most of the
+  sheet ended up outside the window, and you had to press Fit (F6) to find it. The sheet also stays in the middle now when the
+  window changes its size, and after opening a saved design it is no longer a little too big for the window.
 - **The gloss on a finished form is smooth.** It ran over the soft curves in little jags, because the 3D view drew them too
   coarsely. The solid itself was always smooth. A form you saved with an older version is drawn smoothly when you open it.
 - **A drawing no longer leaves out the radius of a round hole now and then.** It happened on parts with free-form faces: Fission
