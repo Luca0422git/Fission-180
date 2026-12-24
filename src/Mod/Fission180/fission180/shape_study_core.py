@@ -597,11 +597,38 @@ def tone(shape):
 ORIGINAL_UNCHECKED = "The part as it is could not be checked, so there is nothing to compare the new one with: %s"
 
 
+# How many times its mean a crease of the skin counts with (shape_study_creases): (degrees it turns, times), straight lines between. ROW: above
+# every hole, notch, corner and groove of flat faces that was measured against the round one (docs/fission180/parity/shape-optimization.md; the
+# points are in the unit test). A face wider than WIDE times the thickness of the part there adds WIDER for each thickness more, WIDEST at most.
+# ALONE: a corner with no other inside crease beside it, the worst of 48 of them, wide ones too.
+ROW = ((30.0, 1.0), (45.0, 1.2), (60.0, 1.45), (72.0, 2.0))
+WIDE, WIDER, WIDEST = 0.5, 0.75, 0.3
+ALONE = ((30.0, 1.0), (45.0, 1.5), (60.0, 1.5), (75.0, 1.55), (90.0, 1.75))
+
+
+def times(turn, wide=0.0, alone=False):
+    """How many times its mean a crease counts with that turns `turn` degrees, its wider facet `wide` times the thickness."""
+    def on(line):
+        at = line[0][1]
+        for (low, one), (high, two) in zip(line, line[1:]):
+            if turn > low:
+                at = one + (two - one) * min((turn - low) / (high - low), 1.0)
+        return at
+
+    row = on(ROW) + min(max(wide - WIDE, 0.0) * WIDER, WIDEST)
+    return min(row, on(ALONE)) if alone else row
+
+
 def _too_long(found, key, wanted):
-    """True when the elements are too long at a crease of a load case that could still decide. key: "rough", near its highest stress;
-    "long", at the place whose mean is its number."""
+    """True when the elements are too long at a crease of a load case that could still decide. key: "rough", near its highest stress, or
+    at any crease that came near enough ("least"); "long", at the place whose mean is its number."""
     cases = [c for c in found.get("cases") or () if key in c] or [found]
-    return any(c.get(key) and c.get("safety") is not None and c["safety"] < ROUGH * wanted for c in cases)
+    return any(c.get(key) and c.get("safety") is not None and c["safety"] < ROUGH * wanted for c in cases) or key == "rough" and _unseen(found, wanted)
+
+
+def _unseen(found, wanted):
+    """True when a crease anywhere has elements too long to see its stress and could come under ROUGH times what is asked."""
+    return any(c.get("least") is not None and c["least"] < ROUGH * wanted for c in found.get("cases") or ())
 
 
 def near_limit(found, wanted, movement=0.0):
@@ -650,11 +677,15 @@ STILL_ROUGH = "The elements at the highest stress stayed too long for the small 
 
 
 def once_more(answers, wanted, movement=0.0):
-    """True when the body has to be checked on another, finer mesh before its pass counts: a narrow pass on one mesh, or one that
-    could still fail (_unsettled, _still_rough). answers: the results of its checks so far, each on a finer mesh than the one before."""
-    if not answers or len(answers) >= MESHES or verdict(answers[-1], wanted, movement)[0] != GOOD:
+    """True when the body has to be checked on another, finer mesh before its answer counts: a narrow pass on one mesh, one that
+    could still fail (_unsettled, _still_rough), or "between this and that" from elements that are too long. answers: the results of its checks so far, each on a finer mesh than the one before."""
+    state = verdict(answers[-1], wanted, movement)[0] if answers else WEAK
+    if len(answers) == 1 and state == UNKNOWN and _too_long(answers[0], "rough", wanted):
+        return True  # ("somewhere between 1.80 and 2.53", from elements too long to say so: 1.54 on finer ones, 2026-12-24)
+    if not answers or len(answers) >= MESHES or state != GOOD:
         return False
-    return near_limit(answers[0], wanted, movement) if len(answers) == 1 else _unsettled(answers, wanted, movement) or _still_rough(answers, wanted, movement)
+    return near_limit(answers[0], wanted, movement) if len(answers) == 1 else (
+        _unsettled(answers, wanted, movement) or _still_rough(answers, wanted, movement) or _unseen(answers[-1], wanted))
 
 
 def together(answers, wanted, movement=0.0, failed=None):
@@ -749,6 +780,11 @@ FILLET = "the stress there has no final value, every finer mesh finds a higher o
 
 CUT_FILLET = "the stress there has no final value, every finer mesh finds a higher one. The part cannot fill that corner by itself: put a fillet on " \
     "the body to be kept free."
+
+
+def not_twice(notes, text):
+    """The notes without what the text says already of a sharp corner."""
+    return [n for n in notes if not any(said in n and said in text for said in (FILLET, CUT_FILLET))]
 
 
 def at_cut(result):
