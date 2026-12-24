@@ -1069,7 +1069,7 @@ def _local_shape(obj):
         )
         hit = _LOCAL_SHAPES.get(key)
         if hit is not None:
-            return hit
+            return hit[1]
     except Exception:
         key = None
     shape = own.copy(False)  # (FreeCAD's own is read-only; this copy shares geometry)
@@ -1077,7 +1077,9 @@ def _local_shape(obj):
     if key is not None:
         if len(_LOCAL_SHAPES) >= 8:
             _LOCAL_SHAPES.pop(next(iter(_LOCAL_SHAPES)))
-        _LOCAL_SHAPES[key] = shape
+        # hashCode() is a memory address: keeping the original too stops a changed shape of the
+        # same outer size from getting the address, and with it the old shape.
+        _LOCAL_SHAPES[key] = (own, shape)
     return shape
 
 
