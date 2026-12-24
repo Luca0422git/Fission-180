@@ -101,6 +101,7 @@ class Doubt(unittest.TestCase):
         self.assertEqual(self._said(200.0, 90.0, limit=None), "none")
         done = dict(result(200.0, None, unsure=90.0), room=25.0, steady="settled")
         self.assertIn("Do not rely on the temperature of U1 yet", " ".join(cool.sentences(done)))
+        self.assertIn("Do not rely on the temperature of U1 yet", " ".join(cool.sure_words(done)))  # (what the AI tools read)
         done["parts"][0]["unsure"] = 5.0
         self.assertNotIn("Do not rely", " ".join(cool.sentences(done)))
 

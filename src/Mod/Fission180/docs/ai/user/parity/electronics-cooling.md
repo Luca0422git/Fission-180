@@ -22,7 +22,7 @@ opened from where this was written), G = Fission 180's own choice.
 | C7 | Ambient temperature 25 °C | Same, Airflow Settings | A |
 | C8 | - | **Vent**: a face or holes that are a grille (open share) or a filter (Pa at 1 m/s). Hole Size: fine holes brake slow air more; not given and no fan, the pre-check and the results say so. On a wall without a hole: the wall itself, not the side walls behind its edges nor where another body lies against it; the same for a plain filter plate over a hole. Holes drawn one by one need no Vent; picked anyway, share and size are measured from them | G |
 | C9 | - | **Circuit Board**: conducts along itself and through itself differently, from copper layers, thickness and coverage (layers side by side along, one after the other through; FR-4 0.8 and 0.3 W/(m K)) | G |
-| C10 | - | **Surface**: emissivity. Without it the material decides: metals 0.1, anodised 0.8, everything else 0.9. Radiation can be switched off | G |
+| C10 | - | **Surface**: emissivity. Without it the material decides: metals 0.1, anodised 0.8, everything else 0.9. Radiation can be switched off. A Vent lets its open share of it through, the rest meets bars as warm as the body around it; a fan is taken as half open | G |
 | C11 | - | On a table (no air under the case) or free in the air; height above the sea (thinner air) | G |
 | C12 | Results: temperature colours, airflow | The RESULTS tab as in every study, plus **Cooling Results**: parts against their limits, fans and vents, where the heat goes, how sure the numbers are; the air's speed or temperature on a movable cut, arrows, lines | A; the window G |
 | C13 | Pre-check | Plain sentences: heat with no way out, no heat source, a fan blowing at a wall, a fan or vent on nothing, a part in a room without an opening, a part too small for the grid, bodies without a conductivity | G |
@@ -55,39 +55,53 @@ the simulate_* tools say and do for this type), `simulation_own.py` (the hook fo
 ## From a design to its numbers
 
 `cooling_check.py`: drawn bodies, the study's own items, the real solver. A case of 120 x 80 x 40 mm in 2 mm ABS, a board of
-80 x 50 x 1.6 mm, a chip of 15 x 15 x 2 mm that makes 2 W, a room of 25 °C. Grids of about 12,000 cells, a test's size and not a
-study's: 7 to 13 s each.
+80 x 50 x 1.6 mm, a chip of 15 x 15 x 2 mm that makes 2 W, a room of 25 °C. Grids of 12,000 to 33,000 cells unless a row says more:
+a test's size and not a study's.
 
 | Case | Found | To compare with | Heat missing |
 |---|---|---|---|
-| Closed case, standing on a table | chip 109.3 °C; its sides and lid, 8.0 K over the room, give the air 0.830 W (0.836 W on 60,000 and on 198,000 cells) | 0.823 W by the formula for a whole warm block, see below | 0.002 % |
-| Slots in both ends | chip 106.3 °C | must be cooler than closed | 0.003 % |
-| Closed case with one end and the lid as grilles that are not drawn, 40 % open | chip 100.6 °C; 2.731 x 10⁻⁵ m³/s in, 2.729 out; leaves at 39.7 °C | as much out as in | |
-| Fan, 3 m³/h | chip 77.9 °C; the air leaves at 26.5 °C | 26.7 °C by P / (rho c Q) | 0.03 % |
-| The same fan on the Normal grid, 194,000 cells, 197 s | chip 69.2 °C, may be off by 4.3 °C for the grid; the air leaves at 26.4 °C | 26.7 °C by P / (rho c Q) | 0.02 % |
-| Two grilles that are not drawn, on the Normal grid, 199,000 cells, 150 s | chip 96.9 °C, may be off by 1.9 °C for the grid | | 0.0002 % |
-| Two warm plates, 8 mm apart, 80 mm high | 6.26 W/(m² K) | 5.97, Bar-Cohen and Rohsenow 1984 (their formula, worked out here): +5 % | 0.0003 % |
-| A fan's case drawn, solved and read with the AI tools | chip 75.8 °C | within 12 K of the one above (a little smaller case) | |
-| Shut case of 1 mm bare steel, 240 x 160 x 80 mm, 6 W in the board, 59,000 cells | its outside is 13.47 K over the room | 13.89 K by hand (the formula below and radiation): -3 % | 0.0004 % |
-| Shut case of 1 mm bare steel, 300 x 200 x 100 mm, 10 W, 20,000 cells: its radiation | 1.533 W | 1.531 W by hand from the temperature of its outside | |
+| Closed case, standing on a table | chip 98.8 °C; its sides and lid give the air 0.780 W | 0.865 W by the formula for a whole warm block, see below: -10 % | 0.01 % |
+| Slots in both ends | chip 95.9 °C | must be cooler than closed | 0.003 % |
+| Closed case with one end and the lid as grilles that are not drawn, 40 % open | chip 91.2 °C; 6.47 x 10⁻⁵ m³/s in and out; leaves at 38.5 °C | as much out as in | 0.01 % |
+| The same on the Normal grid, 198,000 cells, 154 s | chip 88.5 °C, may be off by 3.4 °C for the grid | | 0.001 % |
+| Fan, 3 m³/h | chip 68.7 °C; the air leaves at 26.59 °C | 26.70 °C by P / (rho c Q) | 0.01 % |
+| The same fan on the Normal grid, 198,000 cells, 334 s | chip 64.7 °C, may be off by 4.0 °C for the grid; the air leaves at 26.51 °C | 26.67 °C by P / (rho c Q) | 0.02 % |
+| Two warm plates, 8 mm apart, 80 mm high | 6.45 W/(m² K) | 5.86, Bar-Cohen and Rohsenow 1984 (their formula, worked out here): +10 % | 0.02 % |
+| A fan's case drawn, solved and read with the AI tools | chip 67.1 °C | within 12 K of the one above (a little smaller case) | |
+| Steel case, 300 x 200 x 100 mm, 1 mm walls, 10 W, two grilles 40 % open, 68,000 cells | its sides and lid give the air 5.57 W | 5.46 W by the formula: +2 % | 0.02 % |
+| The same with a board that does not radiate: all that is radiated | 1.331 W | 1.275 W by hand, 0.204 of it through the grilles: +4 % | 0.002 % |
+| The same with the board as it is: what shines out through the grilles | 0.787 W | 0.697 W by hand: +13 % (without bars it would be 1.635 W) | 0.006 % |
+| Shut steel case, 240 x 160 x 80 mm, 1 mm walls, 6 W, 60,000 cells | its outside is 13.73 K over the room | 13.89 K by the formula and radiation: -1 % | 0.0003 % |
+| Shut steel case, 300 x 200 x 100 mm, 10 W: its radiation (solved once by hand, with the solver of the day before) | 1.533 W | 1.531 W by hand from the temperature of its outside | |
+| Big shut steel case on too few cells, chip's limit 88 °C | chip 78.3 °C, may be off by 14 °C | must say "Not judged" | 0.08 % |
 
-The shut 240 mm case was a blind test: its size and power were in no solve before, and the rule (within 15 %) was in the
-repository before the case was solved. One case within 3 % does not show 3 % accuracy: the formula itself is good for about 15 %.
+The rules were in the repository before the solves: 15 % for the formula and the walls' radiation, 25 % for what shines through the
+grilles. The shut 240 mm case was a blind test when it was first solved (13.47 K, with the solver before the thin outer cells): its
+size and power were in no solve before. One case within a few percent does not show that accuracy: the formula itself is good for
+about 15 %. Two rules were changed after a first look: the steel case with grilles compares only the heat the air takes, and
+the board that does not radiate has the warm steel inside in its hand sum. Both sums had left out a real way out for the heat.
 
 The formula for a whole warm block in still air is M. M. Yovanovich's, Nu = 3.47 + 0.97 x 0.513 Ra^0.25 on the square root of
 the area. A formula, not read in the original.
+
+**The numbers moved a lot in the last days, more than the doubt that was given with them.** On the Normal grid the case with two
+grilles came out at 96.9 °C, "may be off by 1.9 °C", before the board got three cells through its thickness and the outer walls thin
+first cells; now it is 88.5 °C. The doubt only counts what another grid changes, not what a grid of either size gets wrong.
+
+The solver itself against published measurements and formulas, every row with its source and its misses:
+[dev/bench/air-5.md](../dev/bench/air-5.md).
 
 All of them settled. The rule, per part, for the hottest place over the last rounds: it settled when the average no longer drifts and
 the swing (highest minus lowest) is at most 0.5 °C or 1 % of the rise over the room, whichever is larger. Up to 5 % of the rise the
 part is judged on the highest value and the swing is said. A wider swing is treated the same way only when its average and its highest
 value came back the same in both halves of the last stretch. Otherwise, or while the average drifts, no part is judged.
 
-The small grid shows the chip with the fan 9 °C hotter than the Normal one does: look at these rows for whether the study hangs
+The small grid shows the chip with the fan 4 °C hotter than the Normal one does: look at these rows for whether the study hangs
 together, and use Normal for numbers.
 
 What the results count as doubt when a part is held against its limit: how much the second grid changed, how much the air
 swings, 2 / n² of the rise over the room where only n < 6 cells fit across a gap, and 20 % of the rise in turbulent air.
 
 When the second grid moved a part by more than a quarter of its rise over the room (and more than 2 °C), or by more than its way to
-the limit, or when no second grid could be compared, the part is not judged at all: "Not judged: use a finer grid", amber, never
+the limit, or when the solver itself says so (it adds the error of thick cells at the walls, and with a fan at least 10 % of the rise), or when no second grid could be compared, the part is not judged at all: "Not judged: use a finer grid", amber, never
 green, in the table, on the model, in the report and in the AI tools' answer. A coarse grid can settle and still be far too hot.

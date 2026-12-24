@@ -777,7 +777,7 @@ def sure_words(cooling, units=None):
     return ([words] if words else []) + said + [LIMITS_SHORT]
 
 
-_DOUBTS = ("The temperatures may be off by", "The air never comes to rest", NO_DOUBT_KNOWN)
+_DOUBTS = ("The temperatures may be off by", "Do not rely on the temperature of ", "The air never comes to rest", NO_DOUBT_KNOWN)
 
 
 def solver_words(words):
@@ -928,6 +928,7 @@ LIMITS = (
     "first look: use Normal for numbers. Parts beside narrow slots may really be warmer than shown, a part alone in a fan's air "
     "cooler, and fins in a fan's air with fewer than 4 cells between them can read 30 % too hot. When the air swings evenly, "
     "parts are judged by their highest value: that does not promise that it is right. "
+    "\"May be off by\" counts what another grid changes; the real error can be larger. "
     "Results are a guide, not a guarantee: measure a real case before you rely on it."
 )
 
