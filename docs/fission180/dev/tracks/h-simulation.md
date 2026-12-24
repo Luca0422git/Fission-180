@@ -1,13 +1,13 @@
 # The remaining simulation studies
 
 Branch `next/simulation` (made from `track/all`). For Luca. Nothing of it is in `develop` or `Release`.
-**This report is being written while the work goes on: state of 2026-12-24, 03:40 UTC.** The last lines to be filled in are marked "open".
+**This report is being written while the work goes on: state of 2026-12-24, 06:10 UTC.** The last lines to be filled in are marked "open".
 
 | Study | State |
 |---|---|
 | Nonlinear Static Stress | **Switched on.** Every check passes |
-| Quasi-Static Event Simulation | Every check of parts that slide, press and turn passes. Open: snap hook (one run went in and out, all forces within 2.5 %, but it does not get through reliably yet), pressed ring |
-| Event Simulation | Open: a block that slides to a stop with friction goes 23 % too far when the event is solved the fast (explicit) way; then all cases in one run. Hits without friction, the windows, Drop Test and AI tools are done |
+| Quasi-Static Event Simulation | Every check of parts that slide, press and turn passes. Open: two more snap hooks of five, a warning for a moment whose force jumps, the pressed ring. A second hook, forecast before its first solve, came out within 2.6 % |
+| Event Simulation | Ten of eleven cases pass in one run. Open: the energy of a dropped cube (6 % lost, 5 % allowed), and a drop that never lands must not read as "survived" |
 | Injection Molding (an estimate) | **Switched on.** What it can and cannot tell: [h4-molding.md](h4-molding.md) |
 
 A study that is not switched on stands greyed in the list, with the reason.
@@ -36,7 +36,8 @@ Each row: what the textbook says against what the program shows, through the who
 
 The checks are in `Fission180Tests/headless/sim_nonlinear_check.py` (20 cases) and `sim_quasi_check.py` (10 cases); all of
 them, the contact checks (27), the AI's checks and the windows passed together on commit 5d9a82546. The nonlinear ones, the
-contacts and the AI's checks passed again on 3f12fcf6f, after the corrections for round faces.
+contacts and the AI's checks passed again on 8e9f982ac, after the corrections for round faces and long shafts and with the guard
+against parts that lie inside each other (13 quasi-static cases by then).
 
 ## A fault in the Static Stress that is out already
 
@@ -44,12 +45,14 @@ With three parts that touch each other and contacts of different types, Static S
 **showed 0 N on a block that carries 13,333 N, and said nothing.** All parts Bonded, or only two parts, were always right.
 Repaired here (commit 9e16838c9). Luca, 2026-12-23: it goes out with this update, beta.6.0 is not held for it.
 
-## Two faults in every study that is out already, repaired here
+## Three faults in every study that is out already, repaired here
 
 - **Old results that still said they were up to date** (found and repaired by the session of `next/generative`, commit 63e7e5836): after a
   change that is the same on both sides of a part's middle, such as two holes moved apart. Results saved earlier stay valid.
 - **A good headline above old results**: only a line below said "out of date". Now the headline itself starts with "Out of date, solve
   again" (Results Details, the legend, the report).
+- **A changed part taken for the one before it**, rarely: contacts, wall thickness, stand-ins and picks remembered shapes by a memory address that
+  is used again. In a forced loop 1 of 400 changes that kept the outer size (found by the session of `next/generative`; three more places here).
 
 ## Decided without asking
 
