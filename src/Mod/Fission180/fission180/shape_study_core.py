@@ -1254,6 +1254,10 @@ def refused_item(category, family):
     return ""
 
 
+def no_adaptive(over_time=False):
+    return "A Shape Optimization study makes the mesh of its check finer by itself where the stress decides."
+
+
 def next_step(held, pushed, heated=False):
     if not held:
         return "Next: CONSTRAINTS, to click where the part is held."
