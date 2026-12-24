@@ -13,7 +13,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspa
 
 try:
     import numpy as np
-    import scipy  # noqa: F401
+    from scipy import ndimage
 
     from fission180 import mesh_boolean_core, voxelize_core
     from fission180 import voxel_body_core as vb
@@ -83,9 +83,14 @@ class Body(unittest.TestCase):
 
     def test_no_stairs_on_a_slanted_bar(self):
         way = np.array([-1.0 / 12, 0, 1]) / math.hypot(1, 1.0 / 12)  # one cube up every twelve
-        p, t, facts, off = self.made(lambda q: np.abs((q - np.array([40, 0, 10])) @ way) - 3.2, (80, 12, 20))
-        # (steps: 0.29 of a cube off on average, and half a cube at the most)
-        self.assertLess(off.std(), 0.12)
+        far = lambda q: np.abs((q - np.array([40, 0, 10])) @ way) - 3.2  # noqa: E731
+        p, t, facts, off = self.made(far, (80, 12, 20))
+        # (steps: 0.29 of a cube off on average, and half a cube at the most. By area: there are more corners where the
+        # surface bends)
+        q = p[t]
+        middle, area = q.mean(axis=1), np.linalg.norm(np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]), axis=1)
+        free = ((middle > 1e-6) & (middle < np.array([80, 12, 20]) - 1e-6)).all(axis=1)
+        self.assertLess(math.sqrt((area * far(middle) ** 2)[free].sum() / area[free].sum()), 0.12)
         self.assertLess(np.abs(off).max(), 0.35)
         self.assertAlmostEqual(facts["thinnest"], 6.4, delta=0.7)
 
@@ -214,6 +219,28 @@ class Body(unittest.TestCase):
         self.assertLessEqual((vb._beside(out, sides, a, b, 0.05)[3] < 0.05).sum(), 0)
         self.assertFalse(vb.crosses(out, t))
         self.assertLess(np.linalg.norm(out - p, axis=1).max(), 0.5)
+
+    def test_no_rib_is_lost(self):
+        """A bar with diagonal ribs two cubes wide between two chords (Shape Optimization, cut through, 2026-12-24: the ribs
+        ended in a gap before the chords), and that a rib that would go missing is seen and brought back."""
+        path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "fixtures", "ribs_body.npz")
+        with np.load(path) as data:
+            density, known, grid = data["density"] / 1000.0, data["known"], None
+            grid = Grid(data["origin"], float(data["step"]), density.shape)
+        inside, old = box((0, 0, 0), (100, 20, 40)), (vb._thickness, vb._lost, vb.SLIM)
+        wide = lambda field: np.maximum(ndimage.maximum_filter(field, 5, mode="nearest"), 0.05)  # noqa: E731
+        for way in (old, (wide, lambda first, out: 0.0 * out, 1.0)):  # (the second is what lost them)
+            vb._thickness, vb._lost, vb.SLIM = way
+            try:
+                p, t, facts = vb.body(grid, density, inside, known=known)
+            finally:
+                vb._thickness, vb._lost, vb.SLIM = old
+            self.assertEqual(facts["mended"] > 0, way is not old)
+            self.assertEqual(facts["dropped"], 0)
+            self.assertGreater(facts["thinnest"], 0.5 * grid.step)  # (its end plate is one cube: half of it may go)
+            self.assertAlmostEqual(facts["volume"] / facts["asked"], 1.0, delta=0.01)
+            own = voxelize_core.fill(grid, p, t) >= 0.5
+            self.assertEqual(vb._euler(own[:, 4:5, :]), vb._euler(density[:, 4:5, :] >= 0.5))
 
     def test_a_narrow_gap_stays_a_gap(self):
         """A slit two cubes wide, and more volume asked for than the density has: the walls do not close on one another."""

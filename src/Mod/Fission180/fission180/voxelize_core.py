@@ -63,7 +63,7 @@ def fill(grid, points, triangles):
     """What part of each cube of `grid` lies inside the closed mesh, 0..1: (nx, ny, nz). Shells that overlap count
     once, but for the cubes both of their surfaces run through. A mesh turned inside out is read the right way."""
     p, f = _mesh(points, triangles)
-    p = (p - grid.origin) / grid.step
+    p = _on_planes((p - grid.origin) / grid.step)
     nx, ny, nz = grid.shape
     beyond = np.zeros(nx * ny)
     here = np.zeros(nx * ny * nz)  # what a cube gets from the surface in it
@@ -103,7 +103,7 @@ def face_nodes(grid, points, triangles, solid=None):
     another cube goes to the nearest of them, up to two cubes away; then a share may be less than 0 (it is what keeps the
     moment right). Raises VoxelError where there is none so near."""
     p, f = _mesh(points, triangles)
-    q = (p - grid.origin) / grid.step
+    q = _on_planes((p - grid.origin) / grid.step)
     middles, areas, cells = [], [], []
     for first in range(0, len(f), AT_ONCE):
         poly, many, cell = pieces(q[f[first : first + AT_ONCE]])
@@ -177,6 +177,13 @@ def pieces(t):
         poly, many, cell, who = _cut_on(poly, many, axis)
         cells = np.column_stack([cells[who], cell])
     return poly, many, cells
+
+
+def _on_planes(p):
+    """Corners a hair off a plane of the grid are put on it: a flat face that rounding has made 14.000000000000007 high here
+    and 14 there has no line where it crosses that plane, and its pieces would not add up to the face."""
+    near = np.round(p)
+    return np.where(np.abs(p - near) < 1e-7, near, p)
 
 
 def _cut_on(poly, many, axis):
