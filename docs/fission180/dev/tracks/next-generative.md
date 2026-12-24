@@ -47,6 +47,10 @@ means that the check gives two numbers with the 2 between them: the part may hol
 | Own weight pulls too | 50.3 g | **holds** | 2.41 | 2 | 19 min |
 | 3D print, upwards | 52.5 g | **holds** | 2.59 | | the run ended early, out of memory |
 | Cutting, with round corners round the avoided body (a new search, 24 December) | 44.8 g | **holds** | 2.31 | 6 | 24 min |
+| Own weight pulls too (a new search, 24 December) | 47.4 g | **holds** | 2.45 | | 12 min; its editable form was not fully checked: it could not be meshed finer |
+| Stiffest, any shape (new, 24 December) | 47.4 g | **holds** | 2.45, its form 2.51 | 1 | 10 to 14 min |
+| Stiffest, 3D print upwards (new, 24 December) | 48.5 g | **holds** | 2.31, its form 2.32 | 1 | (with the one above: 50 min on a busy machine) |
+| The smallest part, 1.2 asked (new, 24 December) | 70.1 g | **holds** | 2.43 | | 5 min |
 | Any shape, the editable form | 43.29 g | **holds** | 2.59 | | |
 | Any shape, the solid of that form | 43.35 g | close to the limit | 1.96 to 2.54 | | |
 | 3D print, upwards | 44.2 g | close to the limit (was "holds") | 1.48 to 2.03 | 4 | 26 min |

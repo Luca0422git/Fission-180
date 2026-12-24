@@ -535,6 +535,18 @@ def pool_of(shape, owner=None):
     return pool
 
 
+def pools_now():
+    """What is remembered now, for forget_since()."""
+    return list(_POOLS)
+
+
+def forget_since(before):
+    """Forgets every shape met since pools_now(): those of a scratch design that is closed again (0.2 GB for the body of
+    a strength check). Another design's that was met meanwhile goes too: it is described again when it is asked for."""
+    known = {id(p) for p in before}
+    _POOLS[:] = [p for p in _POOLS if id(p) in known]
+
+
 # -- alike ----------------------------------------------------------------------------------------
 def _dot(a, b):
     return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]

@@ -742,6 +742,7 @@ class Check:
         self.watched, self.since = None, 0.0  # the mesher's thread, and when it was first seen
         self.meshing = like.meshing if isinstance(like, Answer) else 0.0  # s, the longest mesh so far
         self.job = self._doc = None
+        self._known = []  # (the shapes remembered before the scratch document: what comes after goes with it)
 
     @property
     def share(self):
@@ -757,10 +758,11 @@ class Check:
     def _start(self):
         import Part
 
-        from . import insert
+        from . import insert, refind
 
         design = App.ActiveDocument
         active = design.Name if design is not None else None
+        self._known = refind.pools_now()
         doc = App.newDocument("Fission180ShapeCheck", "check", True, True)
         self._doc = doc.Name
         try:
@@ -1061,7 +1063,7 @@ class Check:
         """The scratch document goes."""
         name, self._doc = self._doc, None
         if name and name in App.listDocuments():
-            from . import insert
+            from . import insert, refind, simulation
 
             design = App.ActiveDocument
             active = design.Name if design is not None and design.Name != name else None
@@ -1070,6 +1072,9 @@ class Check:
             except Exception as exc:
                 warn("shape check: %s" % exc)
             insert.restore_active_document(active)
+            simulation.forget_shapes(name)
+            refind.forget_since(self._known)
+            self._known = []
 
     def cancel(self):
         """Stops Gmsh or CalculiX and closes the scratch document."""
