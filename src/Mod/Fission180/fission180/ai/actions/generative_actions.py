@@ -283,7 +283,7 @@ def _form(row):
         "mass_kg": _rounded(form.get("mass")),
         "safety_factor": None if form.get("safety") is None else float(core.safety_text(dict(form, goal=row["goal"])).replace("no limit", "inf")),
         "movement_mm": _rounded(form.get("movement"), 3),
-        "result": core.status(dict(row, state=state)),
+        "result": core.status(dict(row, state=state, why=why)),
     }
     if form.get("make"):
         out["makeable"] = form["make"]["words"]

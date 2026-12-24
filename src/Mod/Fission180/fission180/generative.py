@@ -2638,7 +2638,8 @@ def _misses(row, kind):
 def _body_name(obj, kind="solid"):
     """The new body's name, with what is wrong with it: the body is still there when the outcome is long gone."""
     row = row_of(obj) if getattr(obj, STUDY_LINK, None) is not None else None
-    wrong = list(dict.fromkeys(MARKS[state] for _what, state, _why in _misses(row, kind) if state in MARKS)) if row else []
+    wrong = list(dict.fromkeys(core.CLOSE_TO.lower() if state == core.UNCHECKED and core.close_words(why) else MARKS[state]
+                               for _what, state, why in _misses(row, kind) if state in MARKS)) if row else []
     if row and row["stale"]:
         wrong.append("out of date")
     return "Design from %s%s" % (obj.Label, " (%s)" % ", ".join(wrong) if wrong else "")
@@ -2646,7 +2647,7 @@ def _body_name(obj, kind="solid"):
 
 def warning(row, spoken=lambda text: text, kind="solid"):
     """What a person has to know who makes a body of this outcome, "" when nothing is wrong with it."""
-    out = ["%s does not meet what was asked: %s" % (what, spoken(why or core.state_text(dict(row, state=state)))) for what, state, why in _misses(row, kind)]
+    out = ["%s does not meet what was asked: %s" % (what, spoken(why or core.state_text(dict(row, state=state, why="")))) for what, state, why in _misses(row, kind)]
     if row["stale"]:
         out.append("It is out of date: %s" % spoken(row.get("stale_why") or core.CHANGED))
     elif kind == "solid" and out and (core.taken(row) or {}).get("take") == core.FORM:

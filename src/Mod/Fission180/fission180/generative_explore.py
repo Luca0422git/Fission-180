@@ -399,7 +399,7 @@ class Chart(QtWidgets.QWidget):
             painter.setBrush(color if row["state"] == core.MEETS and not row["stale"] else QtGui.QBrush(QtCore.Qt.NoBrush))
             painter.drawEllipse(at, radius, radius)
             painter.setPen(ink)
-            words = row["title"]
+            words = row["title"] + (", close to the limit" if row["state"] == core.UNCHECKED and core.close_words(row.get("why")) else "")
             wide = metrics.horizontalAdvance(words)
             box = QtCore.QRectF(at.x() + 11, at.y() - 9, wide, 18)
             if box.right() > self.width() - 4:
@@ -512,7 +512,7 @@ class ExplorePanel(QtWidgets.QWidget):
         self.pictures.setObjectName("Fission180GenPictures")
         self.pictures.setViewMode(QtWidgets.QListView.IconMode)
         self.pictures.setIconSize(QtCore.QSize(*THUMB))
-        self.pictures.setGridSize(QtCore.QSize(THUMB[0] + 18, THUMB[1] + 62))
+        self.pictures.setGridSize(QtCore.QSize(THUMB[0] + 18, THUMB[1] + 92))
         self.pictures.setResizeMode(QtWidgets.QListView.Adjust)
         self.pictures.setMovement(QtWidgets.QListView.Static)
         self.pictures.setWordWrap(True)
@@ -625,7 +625,7 @@ class ExplorePanel(QtWidgets.QWidget):
             self._fill_pictures()
             self._fill_table()
             legend = ['<span style="color: %s">●</span> %s' % (WAY_COLORS[w], core.WAY_TITLES[w]) for w in ways]
-            self.legend.setText("&nbsp;&nbsp;".join(legend + ["○ below the limits, or out of date"]))
+            self.legend.setText("&nbsp;&nbsp;".join(legend + ["○ below or close to the limits, not checked, or out of date"]))
         finally:
             self.busy = False
         self._show_chosen()
