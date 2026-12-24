@@ -728,6 +728,16 @@ wrapper done 332 s
 bracket materials [{'youngs_mpa': 114000.0, 'poisson': 0.33000001311302185, 'density': 4430.0, 'yield_mpa': 910.0, 'ultimate_mpa': 975.5, 'key': 'titanium', 'name': 'Titanium'}]
 bracket precheck []
 KEPT inputs of make-1
+CHECKED {"state": "done", "make": 1, "safety": 0.25925726768476853, "stress": 3510.026963280624, "at": [15.1136, 28.2954, -0.0], "element": 0.0, "usual": 22.64799344983624, "nodes": 17478, "movement": 0.9114735758918083, "mass": 0.7765582863868777}
+[Fission 180] Generative Study 1: 2 outcomes to work out
+[Fission 180] Generative Study 1: outcome 1, a search for the objective
+[Fission 180] simulation Study 1 - Static Stress solved: 17478 nodes, max von Mises 3510 MPa, max displacement 0.9115 mm
+[Fission 180] simulation Study 1 - Static Stress solved: 17478 nodes, max von Mises 2317 MPa, max displacement 0.7012 mm
+[Fission 180] simulation Study 1 - Static Stress solved: 17478 nodes, max von Mises 1764 MPa, max displacement 0.408 mm
+[Fission 180] simulation Study 1 - Static Stress solved: 17478 nodes, max von Mises 513.7 MPa, max displacement 0.1271 mm
+[Fission 180] shape check done: Done
+[Fission 180] Generative Study 1: outcome 1, body 1 of shape 1: safety factor 0.259 (estimate 1.47), movement 0.9115 mm (estimate 0.3446), 776.6 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency 1.8, too thin 0.0737, met True: 7 % of the shape is thinner than the 8.17 mm its ribs should have: let more material stay, or use cubes smaller than 2.72 mm.: The least material is an estimate on cubes. A study of the finished body mostly finds more stress (up to 1.5 times as much in the parts com     686 s  Unrestricted, Titanium: Trying again: the check found a safety factor of 0.259
 ```
 
 ## Kept files of runs with a BAD line
