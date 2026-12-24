@@ -130,6 +130,12 @@ class Verdict(unittest.TestCase):
         self.assertIsNone(score.advice(0.95, {"safety": 1.0}, {"safety": 2.1}, 2)["percent"])
         # 2.51 at 72 %, 5.52 whole, 4 wanted: something in between does it
         self.assertEqual(score.advice(0.72, {"safety": 2.51}, {"safety": 5.52}, 4)["percent"], 90)
+        far = score.advice(0.35, {"safety": 9, "movement": 0.02}, {"safety": 15, "movement": 0.002}, 2, movement=0.01)
+        self.assertEqual(far["percent"], 80)  # (twice as far as allowed: about twice the material)
+        far = score.advice(0.35, {"safety": 9, "movement": 0.02}, {"safety": 15, "movement": 0.002}, 2, movement=0.005)
+        self.assertEqual(far["percent"], 60)  # (between the two known: 1 / 0.02, 1 / 0.002)
+        far = score.advice(0.35, {"safety": 9, "movement": 0.02}, {"safety": 15, "movement": 0.004}, 2, movement=0.003)
+        self.assertIn("moves too far as it is (0.004 mm, allowed 0.003 mm)", far["text"])
         self.assertIn("stiffest", score.advice(0.3, {"safety": 1.5}, {"safety": 5}, 2, "light")["text"])
 
     def test_headlines(self):
