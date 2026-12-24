@@ -11,6 +11,7 @@ joins anything else is refused. The board follows (sync.py). Places: x to the ri
 from . import annotate, netlist, parts, sch_ops, script, sync, units
 from . import auto_draw, auto_layout
 from . import model as m
+from . import shelf as lending
 from .script import Refused, mm, near, nm
 
 G = sch_ops.GRID
@@ -251,6 +252,9 @@ class Script:
             return symbol
         if name in self.design.schematic.symbols:
             return self.design.schematic.symbols[name]
+        lent = lending.lend(name)
+        if lent is not None:
+            return lent
         found = [part.name for part in parts.find(name)][:6]
         if len(found) == 1:
             return self._part(found[0])
@@ -259,7 +263,7 @@ class Script:
 
     def _footprint(self, name):
         shelves = sch_ops._shelves(self.design, self.libraries)
-        found = sch_ops.find_footprint(shelves, name)
+        found = sch_ops.find_footprint(shelves, name) or lending.lend_footprint(name)
         if found is None:
             names = [one.name for shelf in shelves for one in shelf.footprints]
             raise Refused("there is no footprint %s%s" % (name, near(name, names)))

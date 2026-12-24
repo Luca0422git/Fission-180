@@ -8,7 +8,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
-from fission180.ecad import advice, auto_symbol, auto_text, board_ops, connect, drc, netlist, script, script_board, script_sch, units  # noqa: E402
+from fission180.ecad import advice, auto_symbol, auto_text, board_ops, connect, drc, netlist, parts, script, script_board, script_sch, units  # noqa: E402
 from fission180.ecad import model as m  # noqa: E402
 
 MM = units.MM
@@ -193,6 +193,29 @@ class Routing(unittest.TestCase):
         self.assertTrue(report["not_routed"].startswith("nothing"), report)
         self.assertEqual([f.text for f in drc.check(design)], [])
         self.assertEqual(connect.Connections(design.board).open_count, 0)
+
+    def test_a_dimension_a_fanout_and_another_footprint(self):
+        design = made(LED)
+        report = script_board.run(design, [
+            {"do": "outline", "size": [40, 20]}, {"do": "arrange"}, {"do": "replace", "refs": ["R1"], "footprint": "R_0603"},
+            {"do": "fanout", "refs": ["R1"]}, {"do": "dimension", "points": [[0, 0], [40, 0]], "at": [0, -3], "way": "horizontal"}]).report()
+        self.assertEqual(board_ops.footprint(design, "R1").name, "R_0603")
+        self.assertEqual(len(design.board.vias), 2)
+        self.assertIn("40.00 mm", design.board.graphics[-1].extra[0])
+        self.assertTrue(any("via" in one for one in report["notes"]), report)
+        with self.assertRaisesRegex(ValueError, "same pins"):
+            script_board.run(design, [{"do": "replace", "refs": ["R1"], "footprint": "SOT-23"}])
+
+    def test_a_pair(self):
+        design = made(LED)
+        script_board.run(design, [{"do": "outline", "size": [40, 20]}])
+        for name, x in (("R8", 8), ("R9", 32)):
+            board_ops.place_footprint(design, parts.footprint("R_0805"), *script_board.spot(design, (x, 5)), 90, reference=name, nets={"1": "D+", "2": "D-"})
+        report = script_board.run(design, [{"do": "route_pair", "from": "R8.1", "to": "R9.1"}]).report()
+        self.assertEqual({one.net for one in design.board.tracks}, {"D+", "D-"})
+        self.assertIn("skew", report["notes"][0])
+        with self.assertRaisesRegex(ValueError, "same signal"):
+            script_board.run(design, [{"do": "route_pair", "from": "R8.1", "to": "R9.2"}])
 
     def test_what_has_no_way_is_told(self):
         design = made(LED)

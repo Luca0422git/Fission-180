@@ -20,8 +20,23 @@ _KINDS = {"R": "R", "C": "C", "L": "L", "D": "D", "NPN": "Q", "PNP": "Q", "NMOS"
 
 
 @dataclass
+class Placed:
+    """A part as it stands in the deck: `name` there, its `letter`, the drawn pins in the order of its nodes, its nets there, the
+    PartInfo, the library's Part it was taken for (None: none) and the name of its model."""
+
+    name: str
+    letter: str
+    pins: list
+    nets: list
+    info: object
+    part: object = None
+    model: str = ""
+
+
+@dataclass
 class Deck:
-    """`text`: the deck. `node`: {net name: node}. `left_out`: [(reference, why)]. `supplies`: {net: its source's words}."""
+    """`text`: the deck. `node`: {net name: node}. `left_out`: [(reference, why)]. `supplies`: {net: its source's words}. `placed`: {reference:
+    Placed}. `switches`: {reference: how it stands}."""
 
     text: str = ""
     models: str = ""
@@ -30,6 +45,8 @@ class Deck:
     supplies: dict = field(default_factory=dict)
     ground: str = ""
     notes: list = field(default_factory=list)
+    placed: dict = field(default_factory=dict)
+    switches: dict = field(default_factory=dict)
 
     def circuit(self):
         circuit = spice.parse(self.text, models=self.models)
@@ -140,13 +157,13 @@ def _library_parts(design):
     return found
 
 
-def _looked_up(info, shelf):
+def _part_of(info, shelf):
+    """The library's Part that a drawn one is, or None."""
+    return next((shelf[key] for key in (info.fields.get("MPN"), (info.symbol, info.footprint, info.value), (info.symbol, info.value), info.value) if key and key in shelf), None)
+
+
+def _looked_up(info, part):
     """The library's words for a part: (device, pins, words, card), or None."""
-    part = None
-    for key in (info.fields.get("MPN"), (info.symbol, info.footprint, info.value), (info.symbol, info.value), info.value):
-        if key and key in shelf:
-            part = shelf[key]
-            break
     if part is None:
         return None
     say = part.spice
@@ -165,6 +182,71 @@ def says(card):
     return " ".join(out)
 
 
+# ------------------------------------------------------------------------------------------------- switches
+CLOSED, OPEN = 0.1, 1e8  # (ohms: C&K's PTS645 has 100 mohm at most, and at least 100 Mohm when it is open)
+_OPENER = re.compile(r"_Open|_NC\b|Opener", re.I)
+
+
+def switch_ways(info):
+    """How a drawn switch can stand: {what it is called: the pins that are joined}, the usual one first; None when it is none
+    that can be worked out. A button and an on-off switch: "open", "closed"; a change-over switch: "1", "3" (the pin its middle one is joined to)."""
+    name = info.symbol.rpartition(":")[2]
+    pins = sorted({number for number, _name, _kind in info.pins}, key=nets.natural)
+    if re.match(r"SW_(Push|SPST|Reed|Slide_SPST)", name) and len(pins) == 2:
+        ways = {"open": (), "closed": tuple(pins)}
+        return dict(reversed(ways.items())) if _OPENER.search(name) else ways
+    if re.match(r"SW_(SPDT|Push_SPDT|Slide_SPDT)", name) and len(pins) == 3:
+        names = {word.upper(): number for number, word, _kind in info.pins}
+        middle = names.get("B") or names.get("COM") or pins[1]
+        return {one: (one, middle) for one in pins if one != middle}
+    return None
+
+
+def switches(design, found=None):
+    """{reference: (how it stands, [how it can stand])} of the switches in the drawing. `design.simulation["switches"]` keeps
+    what the person chose."""
+    kept, out = (design.simulation or {}).get("switches") or {}, {}
+    for reference, info in sorted((found or nets.build(design.schematic)).parts.items(), key=lambda one: nets.natural(one[0])):
+        ways = switch_ways(info)
+        if ways:
+            out[reference] = (kept[reference] if kept.get(reference) in ways else next(iter(ways)), list(ways))
+    return out
+
+
+def _switch(info, stands):
+    """The words of a switch as it stands: a resistor between each two pins."""
+    ways = switch_ways(info)
+    pins = sorted({number for number, _name, _kind in info.pins}, key=nets.natural)
+    name = "FISSION_CONTACT_%s_%s" % (len(pins), "_".join(ways[stands]) or "open")
+    lines = [".subckt %s %s" % (name, " ".join("p" + one for one in pins))]
+    for n, one in enumerate(pins):
+        lines += ["R%s_%s p%s p%s %g" % (one, two, one, two, CLOSED if {one, two} == set(ways[stands]) else OPEN) for two in pins[n + 1 :]]
+    return "X", pins, name, "\n".join([*lines, ".ends"])
+
+
+def stands(info, how):
+    """ "closed", or for a change-over switch "at pin 3"."""
+    return how if how in ("open", "closed") else "at pin %s" % how
+
+
+# ------------------------------------------------------------------------------------------------- why a part is left out
+def _why(info, design_part):
+    """Why a part takes no part, for the person."""
+    from . import parts
+
+    kind = next((one.category for one in parts.library().parts if one.symbol == info.symbol), "") if design_part is None else design_part.category
+    letters, symbol, value = re.match(r"[A-Za-z]*", info.reference).group(0).upper(), info.symbol.lower(), info.value or info.symbol
+    if kind == "Crystals" or "crystal" in symbol or "resonator" in symbol:
+        return "a crystal swings only with the chip it belongs to; give the net a square wave of its frequency (Source Setup) if you need the clock"
+    if kind == "Microcontrollers" or symbol.startswith("mcu_"):
+        return "its program is not run here; give a net a source (Source Setup) to stand in for a pin that switches"
+    if kind == "Logic" and symbol.rpartition(":")[2].startswith("74"):
+        return "chips that remember or switch their outputs off (flip-flops, registers, decoders) have no model; simple gates and the 74HC14 have one"
+    if kind in ("Connectors", "Marks") or letters in ("J", "P", "X", "TP", "H", "MH", "FID", "CN", "CON"):
+        return "a connector or test point does nothing by itself; supply its nets"
+    return "nothing is known of how “%s” behaves" % value
+
+
 def _by_letter(info):
     """R7 with the value 4k7 is a resistor, whoever drew its symbol."""
     letter = re.match(r"[A-Za-z]*", info.reference).group(0).upper()
@@ -178,9 +260,9 @@ def _by_letter(info):
     return None
 
 
-def deck(design, supplies=None, ground=None, extra=""):
+def deck(design, supplies=None, ground=None, extra="", switched=None):
     """The Deck of a design. `ground`: the net that counts as 0 V (GND where there is one). `extra`: further lines of SPICE
-    text; nets are called there as in Deck.node."""
+    text; nets are called there as in Deck.node. `switched`: {switch: how it stands}, before what the design keeps."""
     found = nets.build(design.schematic)
     out = Deck()
     names = list(found.nets)
@@ -194,6 +276,15 @@ def deck(design, supplies=None, ground=None, extra=""):
         out.node[name] = "0" if same else _safe(name, used)
     shelf = _library_parts(design)
     lines, cards, sourced, told = [], {}, set(), {}
+    out.switches = {reference: how for reference, (how, _ways) in switches(design, found).items()}
+    for name, how in (switched or {}).items():
+        reference = next((one for one in out.switches if one.lower() == name.lower()), None)
+        ways = switch_ways(found.parts[reference]) if reference else None
+        if ways is None:
+            raise spice.Problem("“%s” is no switch of this drawing%s." % (name, "; it has: %s" % ", ".join(out.switches) if out.switches else ""))
+        if str(how).lower() not in ways:
+            raise spice.Problem("%s can stand: %s; not “%s”." % (reference, ", ".join(ways), how))
+        out.switches[reference] = str(how).lower()
     for reference, info in sorted(found.parts.items(), key=lambda one: nets.natural(one[0])):
         if reference.startswith("#"):
             continue
@@ -204,13 +295,23 @@ def deck(design, supplies=None, ground=None, extra=""):
         if placed is not None and not placed.in_simulation or info.fields.get("Sim.Enable") == "0":
             out.left_out.append((reference, "it is marked as not for the simulation"))
             continue
+        part = _part_of(info, shelf)
         try:
-            words = _own_words(info) or _looked_up(info, shelf) or _by_letter(info)
-            if words is None and re.match(r"(J|P|X|TP|H|MH|FID|CN|CON)\d", reference) and "crystal" not in info.symbol.lower():
-                raise spice.Problem("a connector or test point does nothing by itself; supply its nets")
+            words = _own_words(info)
+            if words is not None:
+                part = None  # (its own words count, not what the library says of a part of this name)
+            else:
+                words = _switch(info, out.switches[reference]) if reference in out.switches else _looked_up(info, part) or _by_letter(info)
             if words is None:
-                raise spice.Problem("nothing is known of how “%s” behaves" % (info.value or info.symbol))
+                raise spice.Problem(_why(info, part))
             letter, pins, text, card = words
+            if text.startswith("FISSION_74HC"):  # (only the gates that something hangs on)
+                from .parts import behaviour
+
+                ends = {number: found.pads.get((reference, number)) for number in pins}
+                used = {int(number) for number, net in ends.items() if net and len(found.nets.get(net, ())) > 1}
+                pruned = behaviour.gates(text[len("FISSION_74HC"):], used)
+                text, card = pruned["model"], pruned["card"]
             if letter in "RCL":
                 text = _amount(text)
         except spice.Problem as problem:
@@ -223,7 +324,8 @@ def deck(design, supplies=None, ground=None, extra=""):
                 net = "open %s %s" % (reference, number)
                 out.node[net] = _safe("open_%s_%s" % (reference, number), used)
             ends.append(out.node[net])
-        name = reference if reference[0].upper() == letter else letter + "_" + reference
+        name = re.sub(r"\s", "_", reference if reference[0].upper() == letter else letter + "_" + reference)
+        out.placed[reference] = Placed(name, letter, list(pins), [found.pads.get((reference, number)) or "" for number in pins], info, part, text if letter not in "RCLVI" else "")
         if letter == "M" and len(ends) == 3:
             ends.append(ends[2])
         if letter == "V":
@@ -231,8 +333,8 @@ def deck(design, supplies=None, ground=None, extra=""):
         if card:
             cards[card] = True
             if says(card):
-                told.setdefault(card, []).append(reference)
-        lines.append(" ".join([re.sub(r"\s", "_", name), *ends, text]))
+                told.setdefault(says(card), []).append(reference)
+        lines.append(" ".join([name, *ends, text]))
     wanted = dict(supplies or {})
     for name in names:
         if name in wanted or name.strip("/") in wanted or out.node[name] == "0" or out.node[name] in sourced:
@@ -254,16 +356,17 @@ def deck(design, supplies=None, ground=None, extra=""):
         lines.append("Vsupply%d %s 0 %s" % (count, out.node[net], words))
     out.text = "\n".join(lines + ([extra] if extra else [])) + "\n"
     out.models = "\n".join(cards)
-    out.notes += ["The model of %s: %s" % (", ".join(who), says(card)) for card, who in told.items()]
+    out.notes += ["The model of %s: %s" % (", ".join(who), words) for words, who in told.items()]
+    out.notes += ["%s is %s." % (one, stands(found.parts[one], how)) for one, how in out.switches.items() if one in out.placed]
     out.notes += ["%s takes no part: %s." % one for one in out.left_out]
     return out
 
 
-def simulate(design, analysis="op", supplies=None, ground=None, extra="", stopped=None):
+def simulate(design, analysis="op", supplies=None, ground=None, extra="", stopped=None, switched=None):
     """(Deck, Result) with the result's curves under the nets' own names: "V(GND)" is 0, "V(+5V)", "I(R1)" at rest.
     `analysis`: as in SPICE: "op", "tran 10u 5m", "ac dec 20 10 1meg", "dc Vsupply1 0 5 0.1". `stopped()`: asked now and then;
     True ends it with what there is so far."""
-    made = deck(design, supplies, ground, extra)
+    made = deck(design, supplies, ground, extra, switched)
     return made, work_out(made, analysis, stopped)
 
 
@@ -276,7 +379,16 @@ def work_out(made, analysis="op", stopped=None):
     if kind.lower() == "ac" and not any(getattr(getattr(part, "signal", None), "ac", 0) for part in circuit.parts):
         raise spice.Problem("For an AC sweep one supply needs a small-signal part, such as {“IN”: “DC 0 AC 1”}.")
     result = spice.run(circuit, kind.lower(), words, stopped)
-    if result.axis:  # (the currents through the resistors, which the solver itself does not need)
+    if result.axis and result.axis != "frequency":  # (the currents that at rest stand beside the voltages)
+        for part in circuit.parts:
+            ends = result.ends.get(part.name)
+            if ends and isinstance(part, (spice.Resistor, spice.Diode)):
+                result.values["%s#i" % part.name.lower()] = list(ends[0][1])
+            elif ends and isinstance(part, spice.Transistor):
+                result.values.update({"%s#ic" % part.name.lower(): list(ends[0][1]), "%s#ib" % part.name.lower(): list(ends[1][1])})
+            elif ends and isinstance(part, spice.Mosfet):
+                result.values["%s#id" % part.name.lower()] = list(ends[0][1])
+    elif result.axis:
         for part in circuit.parts:
             if isinstance(part, spice.Resistor) and "." not in part.name:
                 ends = [_curve(circuit, result, node) for node in part.nodes]

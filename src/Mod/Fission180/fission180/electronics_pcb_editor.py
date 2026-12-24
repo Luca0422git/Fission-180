@@ -47,6 +47,7 @@ class BoardEditor(EditorPage):
         self.setObjectName("Fission180PcbEditor")
         self.hold = hold
         self.look = picture_.Look()
+        self.dimensions = {"way": "parallel", "layer": "Dwgs.User"}
         self.bundles = {False: {"width": 0, "gap": 0}, True: {"width": 0, "gap": 0}}  # Route Differential Pair, Route Multiple
         self.routing = {"mode": "walk", "corner": "45", "loops": True, "width": 0, "via": 0, "drill": 0, "via_net": ""}
         self.filtered = set()  # kinds a click does not take
@@ -629,6 +630,8 @@ class BoardEditor(EditorPage):
             add("Rotate 90\u00b0", "", lambda: self.turn_chosen(90))
             if parts:
                 add("Turn Over to the Other Side", "", self.flip_chosen)
+                if command("replace"):
+                    add("Replace...", "", command("replace"))
             if kinds <= {"track", "via"}:
                 add("Ripup\tU", "", lambda: self.rip_up(self.chosen_uids()))
                 add("Ripup from Pad to Pad", "", lambda: self.rip_up(self.chosen_uids(), "path"))
@@ -693,6 +696,13 @@ class BoardEditor(EditorPage):
 
     def start_measure(self):
         return self.canvas.start(tools.MeasureTool(self))
+
+    def start_dimension(self):
+        from .electronics_pcb_dimension import DimensionTool
+
+        self.canvas.setFocus()
+        self.show_panel(self.inspector)
+        return self.canvas.start(DimensionTool(self))
 
     def _needs(self, words="Choose something on the board first."):
         uids = self.chosen_uids()
@@ -1322,7 +1332,7 @@ class BoardEditor(EditorPage):
                 Row("X", "length", x, put("Move", lambda d, v: board_ops.move(d, uids, self.real_place(x=v)[0] - one.points[0][0], 0))),
                 Row("Y", "length", y, put("Move", lambda d, v: board_ops.move(d, uids, 0, self.real_place(y=v)[1] - one.points[0][1]))),
             ]
-        elif all(one.kind not in ("text", "textbox") for one in things):
+        elif all(one.kind not in ("text", "textbox", "other") for one in things):
             def width(design, value):
                 if value <= 0:
                     raise board_ops.BoardError("A line's width is more than 0.")

@@ -21,6 +21,7 @@ import argparse
 import collections
 import hashlib
 import json
+import math
 import re
 import sys
 import time
@@ -143,6 +144,14 @@ def net_of(text):
     return found.group(1) if found else ""
 
 
+PAIR = "diff_pair_uncoupled_length_too_long"
+
+
+def _square(place):
+    """The square of 0.02 mm that a place is in (one narrow place on several layers is one)."""
+    return int(place[0] // 20_000), int(place[1] // 20_000)
+
+
 def compare(path, version=10, rules=None, parity=False, cache=None):
     """{rule: {"both": n, "ours": [Finding], "theirs": [their finding], "cut": bool}}, and what else there is to say."""
     design = load(path)
@@ -158,8 +167,14 @@ def compare(path, version=10, rules=None, parity=False, cache=None):
     name_ours, name_theirs, edges = names_of(path, design)
     ours_by, theirs_by = collections.defaultdict(dict), collections.defaultdict(dict)
     count = collections.Counter(one["type"] for one in other)
+    middles = {}
+    net_of = {one.uid: one.net for one in design.board.tracks}
     for one in mine:
-        if parity or one.rule not in PARITY:
+        if one.rule == "connection_width":
+            middles.setdefault(_square(one.place), one)
+        elif one.rule == PAIR:
+            ours_by[PAIR][frozenset(net_of.get(uid, uid) for uid in one.items)] = one
+        elif parity or one.rule not in PARITY:
             ours_by[one.rule][things(map(name_ours, one.items), one.rule, edges)] = one
     for one in other:
         rule = one["type"]
@@ -168,7 +183,22 @@ def compare(path, version=10, rules=None, parity=False, cache=None):
         if rule not in drc.SEVERITIES or (rule in PARITY and not parity):
             skipped[rule] += 1
             continue
+        if rule == "connection_width":  # KiCad names what is beside the narrow place, we name the pour: matched by place
+            spot = [sum(item[k] for item in one["items"]) / len(one["items"]) * 1e6 for k in "xy"]
+            x, y = _square(spot)
+            here = [(x + dx, y + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1) if (x + dx, y + dy) in middles]
+            if not here:  # (with nothing beside it KiCad names the pour, whose own place is far away: by the width then)
+                wide = re.search(r"actual ([\d.]+) mm", one["text"])
+                here = [k for k, found in middles.items() if wide and abs(found.value / 1e6 - float(wide[1])) < 0.0001][:1]
+            key = min(here, key=lambda k: math.dist(middles[k].place, spot)) if here else (x, y)
+            theirs_by[rule][frozenset([key])] = one
+            continue
+        if rule == PAIR:  # (one finding for a pair: which of its tracks are named is no matter)
+            theirs_by[rule][frozenset(net_of.get(item["uuid"], item["uuid"]) for item in one["items"])] = one
+            continue
         theirs_by[rule][things(map(name_theirs, one["items"]), rule, edges)] = one
+    if middles:
+        ours_by["connection_width"] = {frozenset([key]): one for key, one in middles.items()}
     out = {}
     lines = {}
     for rule in sorted(set(ours_by) | set(theirs_by)):

@@ -39,6 +39,7 @@ import tempfile
 import time
 import traceback
 from pathlib import Path
+from types import SimpleNamespace
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
@@ -248,6 +249,29 @@ def _kind_of(layer):
     return ends.get(layer.split(".")[-1], "other layers")
 
 
+class _Pieces:
+    """A Gerber layer cut into its pieces, so that a small part of it is drawn without the rest."""
+
+    def __init__(self, layer):
+        self.layer, self.made = layer, None
+
+    def near(self, box):
+        """Those that reach into the box (nm), as a layer that raster.draw takes."""
+        if self.made is None:
+            self.made = []
+            for item in self.layer.items:
+                areas = item.polygons()
+                spots = [spot for rings in areas for ring in rings for spot in ring]
+                if spots:
+                    xs, ys = zip(*spots)
+                    bounds = min(xs), min(ys), max(xs), max(ys)
+                    self.made.append((bounds, SimpleNamespace(dark=item.dark, polygons=lambda areas=areas: areas)))
+        left, low, right, high = box
+        return SimpleNamespace(
+            items=[one for b, one in self.made if b[0] <= right and b[2] >= left and b[1] <= high and b[3] >= low]
+        )
+
+
 def _letters(place, boxes, sides):
     """Is all that differs at a place of compare_gerbers within texts (boxes in nm, y down) and a little room around them?
     "": no; else what kind of letters."""
@@ -257,10 +281,12 @@ def _letters(place, boxes, sides):
     step = 10_000
     wide, high = (round(place[side] * 5e5) + 2 * step for side in ("wide", "high"))
     x, y = round(place["x"] * 1e6), round(place["y"] * 1e6)
-    frame = raster.Frame([x - wide, y - high, x + wide, y + high], step)
+    area = [x - wide, y - high, x + wide, y + high]
+    frame = raster.Frame(area, step)
     zone, fonts = frame.empty(), False
     for left, top, right, bottom, size, face in boxes:
-        more = round((1.5 if face else 0.35) * size)
+        # (another font may make a text twice as wide)
+        more = round(max(1.5 * size, right - left, bottom - top) if face else 0.35 * size)
         columns = [int(numpy.clip((v - frame.x) // frame.step, 0, frame.columns)) for v in (left - more, right + more)]
         rows = [int(numpy.clip((v - frame.y) // frame.step, 0, frame.rows)) for v in (-bottom - more, -top + more)]
         if columns[0] < columns[1] and rows[0] < rows[1]:
@@ -269,7 +295,7 @@ def _letters(place, boxes, sides):
     if not zone.any():
         return ""
     if not zone.all():
-        one, two = (raster.draw(side, frame) for side in sides)
+        one, two = (raster.draw(side.near(area), frame) for side in sides)
         off = one & ~raster.grown(two, 2) if place["in"] == "A" else two & ~raster.grown(one, 2)
         if (off & ~zone).any():
             return ""
@@ -392,11 +418,12 @@ def gerbers(design):
                         text = "%s: %.4f mm2 beside a text" % (layer, place["area"])
                         spot = [place["x"], -place["y"]]
                         out.append(finding("%s: only ours" % _kind_of(layer), text, spot, area=place["area"]))
+            pieces = [_Pieces(one) for one in sides]
             for place in answer.places:
                 side = "only ours" if place["in"] == "A" else "only KiCad"
                 text = "%s: %.4f mm2 in %.3f x %.3f mm" % (layer, place["area"], place["wide"], place["high"])
                 more = {"area": place["area"], "layer": layer}
-                side = _letters(place, boxes, sides) or side
+                side = _letters(place, boxes, pieces) or side
                 out.append(finding("%s: %s" % (_kind_of(layer), side), text, [place["x"], -place["y"]], **more))
     return {"what": "layers", "same": same, "found": out, "facts": facts, "of": len(theirs), "notes": notes}
 
@@ -483,7 +510,12 @@ def schematic_through(design):
 
     answer = kicad_files.check_schematic(_schematic(design))
     out = [finding("a piece of the file " + one.split(": ")[1], one) for one in answer["lost"]]
-    out += [finding("KiCad's " + name, answer[name]) for name in ("netlist", "erc") if answer[name]]
+    if answer["netlist"]:
+        out.append(finding("KiCad's netlist", answer["netlist"]))
+    lines = answer["erc"].split("\n")
+    for line in lines if len(lines) == 1 else [lines[0].split(": ", 1)[1]] + lines[1:]:
+        if line:  # ("+ rule severity sheet [things]", or without a sign where one took another's place)
+            out.append(finding("KiCad's ERC: " + line.strip().lstrip("+- ").split(" ")[0], line.strip()))
     if not answer["same"]:
         out.append(finding("read again it is not the same", design.schematic.name))
     return {"what": "schematics", "same": int(not out), "found": out, "notes": answer["notes"]}
@@ -556,13 +588,14 @@ def _code(step):
     # of this file only the step itself (and what it calls here) counts
     text = Path(__file__).read_text(encoding="utf-8")
     for node in ast.parse(text).body:
-        if isinstance(node, ast.FunctionDef) and node.name in (
+        if isinstance(node, (ast.FunctionDef, ast.ClassDef)) and node.name in (
             STEPS[step][0].__name__,
             "_rows",
             "finding",
             "_schematic",
             "_texts",
             "_letters",
+            "_Pieces",
             "_design",
             "_any_board",
             "_plain_board",

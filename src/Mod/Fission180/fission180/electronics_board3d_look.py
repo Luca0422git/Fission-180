@@ -21,12 +21,13 @@ def image_of(design, back, pixels=PIXELS, everything=None):
     """(QImage with clear parts, its box on the board in nm) of one side, as seen from the front. `everything`: items.everything
     of the board, for who has it already."""
     from . import electronics_draw as draw
-    from .compat import QtGui
+    from .compat import QtCore, QtGui
     from .ecad import board_ops, items, outline
     from .electronics_pcb_draw import _shape_prims
 
     board = design.board
-    box = board_ops.join_boxes(outline.box(one) for one in outline.loops(board))
+    loops = outline.loops(board)
+    box = board_ops.join_boxes(outline.box(one) for one in loops)
     if box is None:
         return None, None
     x1, y1, x2, y2 = box
@@ -73,6 +74,13 @@ def image_of(design, back, pixels=PIXELS, everything=None):
         paint(silk)
         painter.setCompositionMode(QtGui.QPainter.CompositionMode_DestinationOut)
         paint(holes)
+        beyond = QtGui.QPainterPath()  # (nothing is printed past the edge, or in a cut-out)
+        beyond.addRect(x1 - 1e6, y1 - 1e6, x2 - x1 + 2e6, y2 - y1 + 2e6)
+        for one in loops:
+            if one.closed:
+                beyond.addPolygon(QtGui.QPolygonF([QtCore.QPointF(*p) for p in one.ring]))
+                beyond.closeSubpath()
+        painter.fillPath(beyond, QtGui.QColor("#000000"))
     finally:
         painter.end()
     return image, box

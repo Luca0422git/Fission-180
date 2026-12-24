@@ -29,6 +29,14 @@ def test_room_is_kicads():
         assert font.width_of(char, style) == pytest.approx(room * 1e6, abs=1_100), char
 
 
+def test_room_of_cyrillic_letters_is_kicads():
+    rooms = {18: "ГҐвлчъэясє", 19: "бднпцрао", 20: "ЗУЧи", 21: "БЬЭЯЄ", 22: "ИЙЛПФЦмф", 23: "Ъ", 24: "Джыщш№", 26: "ю",
+             29: "Ы", 30: "ШЩЮ", 32: "Ж", 14: "т", 15: "гґ", 16: "зу", 17: "кьхѕ", 12: "ї", 10: "ЇІіј"}  # fmt: skip
+    assert {char: font.glyph(char)[0] for room in rooms for char in rooms[room]} == {
+        char: room for room in rooms for char in rooms[room]
+    }
+
+
 def test_place_of_a_letter():
     """H 1 mm high with a 0.01 mm pen: where kicad-cli puts its strokes (0.245..0.816 across is KiCad's own H)."""
     for vertical, top, foot in (("", -0.538, 0.462), ("top", 0.047, 1.047), ("bottom", -1.123, -0.123)):
@@ -73,6 +81,7 @@ def test_markup():
 def test_every_likely_character_is_drawn():
     signs = [chr(c) for c in list(range(0x21, 0x7F)) + list(range(0xA1, 0x100)) if c != 0xAD]
     signs += list("ΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡΣΤΥΦΧΨΩαβγδεζηθικλμνξοπρστυφχψωΩμČčŠšŽžŐőŰűĄąĘęŁł–—•…€™←↑→↓≤≥≠∞√⌀")
+    signs += [chr(c) for c in range(0x410, 0x450)] + list("ЁёЄєЇїІіҐґЅѕЈј№")
     assert [c for c in signs if not font.has(c)] == []
     for char in signs:
         room, chains = font.glyph(char)
@@ -86,3 +95,4 @@ def test_every_likely_character_is_drawn():
 def test_nothing_and_blank():
     assert font.strokes("", TextStyle()) == [] and font.strokes("  \n ", TextStyle()) == []
     assert font.width_of("", TextStyle()) == 0
+    assert font.strokes("U1", TextStyle(height=0, thickness=150_000)) == []

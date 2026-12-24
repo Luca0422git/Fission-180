@@ -1,0 +1,9 @@
+* An exclusive or: one input swept while the other is low (output 3) or high (output 6)
+* only the outer nets: inside, a net between transistors that are all off has no voltage of its own, leakage decides
+.fission 74HC86 DIP-14
+V1 v 0 5
+V2 a 0 0
+X1 a 0 q a v r 0 n8 0 v n11 v v v FISSION_74HC86
+R1 q 0 1k
+R2 v r 1k
+.dc V2 0 5 0.05

@@ -475,7 +475,7 @@ class Simulating(Case):
         self.assertEqual(self.page.net_values["+5V"], "5 V")
         self.assertEqual(self.page.net_values["GND"], "0 V")
         self.assertTrue(self.canvas.scene.has(("value", "+5V")))
-        self.assertIn("J1", [self.panel.out.item(n).data(QtCore.Qt.UserRole) for n in range(self.panel.out.count())])
+        self.assertEqual([line.references for line in self.panel.verdict.of("left")], [["J1"]])
         tags = [item for item in self.canvas.scene.items if item.layer == "values"]
         others = [item.box for item in self.canvas.scene.items if item.layer in ("symbols", "texts", "joints")]
         for tag in tags:
@@ -485,6 +485,70 @@ class Simulating(Case):
         self.page.show_net_values({})
         self.assertFalse(self.canvas.scene.has(("value", "+5V")))
         self.assertEqual(self.doc.UndoCount, steps)
+
+    def lines(self):
+        tree = self.panel.lines
+        return [tree.topLevelItem(n) for n in range(tree.topLevelItemCount())]
+
+    def click(self, item):
+        self.panel.lines.itemClicked.emit(item, 0)
+        APP.processEvents()
+
+    def test_the_verdict_and_its_clicks(self):
+        self.page.do("t", sch_ops.set_value, sch_ops.symbol_called(self.page.design, "R1")[0][2].uid, "47")
+        self.panel.run()
+        self.finish()
+        self.assertFalse(self.panel.verdict_head.isHidden())
+        self.assertIn("more than", self.panel.verdict_head.text())
+        self.assertEqual(self.page.results().verdict.text(), self.panel.verdict_head.text())
+        led = next(item for item in self.lines() if item.text(0).startswith("D1: "))
+        self.assertIn("A larger resistor helps", led.text(0))
+        self.click(led)
+        self.assertEqual(list(self.canvas.selection), [sch_ops.symbol_called(self.page.design, "D1")[0][2].uid])
+        self.assertIs(self.page.panels.currentWidget(), self.panel)
+        # what the rule check finds about a part that took no part, of the drawing as it is now
+        self.page.do("t", sch_ops.delete, [sch_ops.symbol_called(self.page.design, "J1")[0][2].uid])
+        self.assertTrue(self.panel.verdict_head.isHidden())
+        self.assertIn("changed", self.panel.said.text())
+        self.put("ATtiny85-20PU", 60, 40)
+        self.panel.run()
+        self.finish()
+        left = next(item for item in self.lines() if "was not simulated" in item.text(0))
+        self.assertIn("Its wiring: ", left.text(0))
+        self.assertGreater(left.childCount(), 0)
+        kind, key = left.child(0).data(0, QtCore.Qt.UserRole)
+        self.assertEqual(kind, "finding")
+        self.click(left.child(0))
+        self.assertIs(self.page.panels.currentWidget(), self.page.errors)
+        self.assertEqual([item.data(0, QtCore.Qt.UserRole) for item in self.page.errors.tree.selectedItems()], [key])
+
+    def test_other_settings_take_the_verdict_away(self):
+        self.panel.run()
+        self.finish()
+        self.panel.supply_at("+5V")
+        self.panel._set(lambda setup: setup["supplies"].update({"+5V": {"kind": "dc", "v": "9"}}))
+        self.assertIsNone(self.panel.verdict)
+        self.assertIn("settings have changed", self.panel.said.text())
+
+    def test_a_switch_is_closed_undone_and_saved(self):
+        self.assertTrue(self.panel.switch_head.isHidden())
+        self.put("Push button 6 x 6 mm", 60, 30)
+        self.panel.refresh()
+        (name,) = self.panel.switch_rows
+        box = self.panel.switch_rows[name]
+        self.assertEqual([box.itemData(n) for n in range(box.count())], ["open", "closed"])
+        self.panel.run()
+        self.finish()
+        box.setCurrentIndex(1)
+        box.activated.emit(1)
+        APP.processEvents()
+        self.assertEqual(self.page.design.simulation["switches"], {name: "closed"})
+        self.finish()  # (it was worked out again by itself)
+        self.assertEqual(self.panel.ready.deck.switches, {name: "closed"})
+        self.assertIsNotNone(self.panel.verdict)
+        self.doc.undo()
+        APP.processEvents()
+        self.assertEqual(self.panel.switch_rows[name].currentData(), "open")
 
     def test_a_changed_drawing_takes_its_values_away(self):
         self.panel.run()
@@ -795,6 +859,15 @@ class Drawing(Case):
         self.assertEqual(sum(one[0] == "line" for one in drawn["t"]), 2)
         note = next(one for one in drawn["n"] if one[0] == "text")
         self.assertIn("\n", note[3])
+        where = sch_ops.bounds_of(self.page.design, kept)
+        self.assertEqual([round(one / 1e6) for one in where], [10, 10, 50, 15])
+        design = self.page.design
+        sch_ops.move(design, ["t"], G, 0)
+        self.assertEqual(sch_ops.bounds_of(design, kept)[0] - where[0], G)
+        with self.assertRaises(sch_ops.NotPossible):
+            sch_ops.turn(design, ["t"])
+        sch_ops.paste(design, sch_ops.copy(design, ["t"]), 0, 10 * G)
+        self.assertEqual(sch_ops.bounds_of(design, self.sheet.graphics[-1])[1] - where[1], 10 * G)
         self.page.design.board.graphics.append(kept)
         shown = electronics_pcb_draw.Picture(self.page.design.board)._graphic(kept)
         (there,) = shown

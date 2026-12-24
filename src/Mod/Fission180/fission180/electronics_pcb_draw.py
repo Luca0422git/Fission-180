@@ -93,6 +93,20 @@ def _padlock(zone):
             ("area", [body], "probe")]
 
 
+def dimension_prims(one, board=None, matrix=None, footprint=None):
+    """A dimension, a table or an alignment mark as primitives, [] for what is not drawn (a barcode)."""
+    drawn = drawings.kept(one)
+    if drawn is None:
+        return []
+    put = (lambda x, y: place.apply(matrix, x, y)) if matrix is not None else (lambda x, y: (x, y))
+    out = [("line", [put(*p) for p in points], width, None) for width, points in drawn.lines]
+    out += [("line", [put(*p) for p in points], width, None, kind) for width, points, kind in drawn.dashed]
+    out += [("ring", *put(x, y), r, width, None) for width, x, y, r in drawn.circles]
+    turned = footprint.angle if footprint is not None else 0
+    return out + [draw.text_of(items.shown_text(text, board, footprint), *put(x, y), style, None, angle + turned)
+                  for text, style, x, y, angle in drawn.texts]
+
+
 def _shape_prims(shape, colour=None):
     """A geom.Shape as primitives."""
     points, r = shape.points, shape.radius
@@ -195,7 +209,7 @@ class Picture:
                 for shape in items.graphic_shapes(graphic, matrix):
                     lines.setdefault(graphic.layer, []).extend(_shape_prims(shape))
             elif graphic.kind == "other" and not graphic.hidden:
-                made = self._kept(graphic, matrix, one)
+                made = dimension_prims(graphic, self.board, matrix, one)
                 for layer in place.expand_layers([graphic.layer], self.copper) if made else ():
                     lines.setdefault(layer, []).extend(made)
             elif graphic.kind in ("text", "textbox") and not graphic.hidden and graphic.style and graphic.points:
@@ -278,6 +292,9 @@ class Picture:
         item = draw.Item
         if one.hidden:
             return []
+        if one.kind == "other":
+            prims = dimension_prims(one, self.board)
+            return [item(one.uid, layer, prims, 1) for layer in place.expand_layers([one.layer], self.copper)] if prims else []
         if one.kind in ("text", "textbox") and one.points:
             text = items.shown_text(one.text, self.board)
             if one.kind == "text":
@@ -285,9 +302,6 @@ class Picture:
             else:
                 made = [prim for shape in items.graphic_shapes(one, text=text) for prim in _shape_prims(shape)]
             return [item(one.uid, layer, made, 1) for layer in place.expand_layers([one.layer], self.copper)]
-        if one.kind == "other":
-            made = self._kept(one)
-            return [item(one.uid, layer, made, 1) for layer in place.expand_layers([one.layer], self.copper)] if made else []
         if one.layer == "Edge.Cuts":
             shapes = items.graphic_shapes(one, thick=100_000) if not one.fill else [m.shape for m in items.of_graphic(one, self.copper)]
             prims = [prim for shape in shapes for prim in _shape_prims(shape)]
@@ -296,20 +310,6 @@ class Picture:
         for made in items.of_graphic(one, self.copper, board=self.board):
             prims.setdefault(made.layer, []).extend(_shape_prims(made.shape))
         return [item(one.uid, layer, some, 1) for layer, some in prims.items()]
-
-    def _kept(self, one, matrix=None, footprint=None):
-        """A dimension, a table, an alignment mark: what the Gerber files have of it."""
-        made = drawings.kept(one)
-        if made is None:
-            return []
-        put = (lambda x, y: place.apply(matrix, x, y)) if matrix is not None else (lambda x, y: (x, y))
-        out = [("line", [put(*p) for p in points], width, None) for width, points in made.lines]
-        out += [("line", [put(*p) for p in points], width, None, kind) for width, points, kind in made.dashed]
-        out += [("ring", *put(x, y), r, width, None) for width, x, y, r in made.circles]
-        turned = footprint.angle if footprint is not None else 0
-        for text, style, x, y, angle in made.texts:
-            out.append(draw.text_of(items.shown_text(text, self.board, footprint), *put(x, y), style, None, angle + turned))
-        return out
 
     def _body(self):
         """The board itself, under everything."""

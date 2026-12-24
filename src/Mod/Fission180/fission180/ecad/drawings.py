@@ -333,13 +333,23 @@ def _table_line(out, owner, points):
 
 
 def _cell_corners(cell):
-    """Upper left, upper right, lower right, lower left."""
+    """Upper left, upper right, lower right, lower left, as the cell's text is read."""
+    corners, at = _cell_box(cell), sexpr.child(cell, "at")
+    angle = float(at[3]) if at is not None and len(at) > 3 else float(sexpr.value(cell, "angle", "0"))
+    for _quarter in range(round(angle / 90) % 4):  # (counter-clockwise: read from the right, "left" is the lower end)
+        corners = corners[3:] + corners[:3]
+    return corners
+
+
+def _cell_box(cell):
     points = [sexpr.point(one) for one in sexpr.children(sexpr.child(cell, "pts") or ["pts"], "xy")]
     if len(points) == 4:
-        return points
+        xs, ys = [p[0] for p in points], [p[1] for p in points]
+        return [(min(xs), min(ys)), (max(xs), min(ys)), (max(xs), max(ys)), (min(xs), max(ys))]
     x, y = sexpr.point(sexpr.child(cell, "start") or sexpr.child(cell, "at"))
     size = sexpr.child(cell, "size")
     ex, ey = (x + sexpr.nm(size[1]), y + sexpr.nm(size[2])) if size is not None else sexpr.point(sexpr.child(cell, "end"))
+    x, ex, y, ey = min(x, ex), max(x, ex), min(y, ey), max(y, ey)
     return [(x, y), (ex, y), (ex, ey), (x, ey)]
 
 

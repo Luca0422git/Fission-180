@@ -6,7 +6,7 @@ import time
 
 import pytest
 
-from fission180.ecad import drc
+from fission180.ecad import drc, items
 from fission180.ecad import model as m
 from fission180.ecad import netlist
 from fission180.ecad.units import nm
@@ -321,6 +321,65 @@ def test_narrow_places_of_a_pour():
     assert names(found) == [("connection_width", "z")]
     assert found[0].value == pytest.approx(nm(0.2), rel=0.02) and nm(44) <= found[0].place[0] <= nm(46)
     assert check("connection_width", two_halves(0.13), rules=rules) == [] == check("connection_width", two_halves(0.1))
+
+
+def test_narrow_places_between_two_holes_of_a_plane():
+    """The plane goes on round them, but what flows between them has 0.1 mm of copper; a dead end is no such place."""
+    def plane(*holes):
+        return zone("z", (30, 30, 60, 50), fills=[[ring(30, 30, 60, 50), *holes]])
+
+    rules = m.Rules(connection=nm(0.25))
+    found = drc.check(design(plane(ring(40, 35, 44, 45), ring(44.1, 35, 48, 45)), rules=rules), only={"connection_width"})
+    assert names(found) == [("connection_width", "z")] and found[0].value == pytest.approx(nm(0.1), rel=0.02)
+    assert check("connection_width", plane(ring(40, 35, 44, 45), ring(44.3, 35, 48, 45)), rules=rules) == []
+    # two sharp corners that point at each other: a disc has room right up to them on both sides
+    spikes = [[(nm(x), nm(y)) for x, y in chain] for chain in (((40, 35), (44, 35), (44.98, 40), (44, 45), (40, 45)), ((50, 35), (50, 45), (46, 45), (45.02, 40), (46, 35)))]
+    found = drc.check(design(plane(*spikes), rules=rules), only={"connection_width"})
+    assert len(found) == 1 and found[0].value == pytest.approx(nm(0.04), rel=0.02) and found[0].place == pytest.approx((nm(45), nm(40)), abs=2000)
+    whisker = [(nm(x), nm(y)) for x, y in ((30, 30), (60, 30), (60, 50), (45.1, 50), (45.1, 52), (45, 52), (45, 50), (30, 50))]
+    assert check("connection_width", zone("z", (30, 30, 60, 52), fills=[[whisker]]), rules=rules) == []
+
+
+def test_a_pad_whose_paste_opening_is_smaller_than_nothing():
+    one = pad("p", w=1, h=2)
+    one.layers = ["F.Cu", "F.Mask", "F.Paste"]
+    for margin, count in ((-0.49, 0), (-0.5, 1), (-1, 1)):
+        one.margins = {"paste": nm(margin)}
+        assert len(drc.check(design(part("a", 10, 10, one)), only={"padstack"})) == count
+    one.layers = ["F.Cu", "F.Mask"]
+    assert drc.check(design(part("a", 10, 10, one)), only={"padstack"}) == []
+
+
+def test_a_free_pin_made_of_several_pads_is_no_short():
+    def pins(second):
+        return part("u", 10, 10, pad("1", net="unconnected-(U1-NC-Pad5)", w=1, h=1), pad("2", x=0.5, net=second, w=1, h=1))
+
+    rules = {"shorting_items", "clearance", "solder_mask_bridge"}
+    for number, nets, count in ((("5", "5"), "unconnected-(U1-NC-Pad5)_1", 0), (("5", "6"), "unconnected-(U1-NC-Pad6)", 2), (("5", "5"), "GND", 2)):
+        one = pins(nets)
+        for each, name in zip(one.pads, number):
+            each.number = name
+        assert len(drc.check(design(one), only=rules)) == count, (number, nets)
+
+
+def test_pairs_do_not_see_each_other_through_a_third_track():
+    made = design(track("p1", 10, 10, 30, 10, "X_P"), track("n1", 10, 12, 30, 12, "X_N"))
+    made.rules.custom = custom("(constraint diff_pair_gap (max 1mm))", "A.inDiffPair('*')")
+    assert len(drc.check(made, only={"diff_pair_gap_out_of_range"})) == 1
+    made.board.tracks.append(track("n2", 5, 11, 35, 11, "OTHER"))
+    assert drc.check(made, only={"diff_pair_gap_out_of_range"}) == []
+
+
+def test_a_text_that_would_stand_on_its_head_keeps_its_alignment():
+    """KiCad 10 turns such a text of a part by 180 degrees about its place and leaves the rest: checked in the Gerber
+    files it makes for 57 mixes of side, turn and alignment (jetson-agx-thor-baseboard)."""
+    for mirror, right in ((False, True), (True, False)):
+        style = m.TextStyle(justify="left", vertical="bottom", mirror=mirror)
+        for angle in (0, 180):  # both run the same way
+            drawn = items._text_shapes(m.Graphic(kind="text", text="HELLO", points=[(0, 0)], angle=angle, style=style), (1, 0, 0, 1, 0, 0), "HELLO")
+            boxes = [one.bounds for one in drawn]
+            assert (min(b[0] for b in boxes) > -nm(0.3)) is right and (max(b[2] for b in boxes) < nm(0.3)) is not right
+            assert max(b[3] for b in boxes) < nm(0.3)
 
 
 def test_pours_of_one_rank():

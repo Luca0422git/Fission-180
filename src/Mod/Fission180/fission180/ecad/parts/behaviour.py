@@ -108,3 +108,78 @@ def reference(name="TL431"):
         ".model FISSION_SHUNT NPN(IS=8e-15 BF=200)", ".model FISSION_CASCADE D(IS=1e-11 N=3.6)",
     ]  # fmt: skip
     return _made(name, (1, 2, 3), lines, "Shows the reference (2.495 V), the current it takes and the least voltage at the cathode (about 2 V). Does not show: which capacitors make it swing, heat.")
+
+
+# ------------------------------------------------------------------------------------------------- logic of the family 74HC
+_FOUR = [(1, 2, 3), (4, 5, 6), (9, 10, 8), (12, 13, 11)]  # (the pins of four gates with two inputs: in, in, out)
+_FOUR_OUT_FIRST = [(2, 3, 1), (5, 6, 4), (8, 9, 10), (11, 12, 13)]
+_SIX = [(1, 2), (3, 4), (5, 6), (9, 8), (11, 10), (13, 12)]
+GATES = {"00": ("nand", _FOUR), "02": ("nor", _FOUR_OUT_FIRST), "04": ("not", _SIX), "08": ("and", _FOUR), "14": ("schmitt", _SIX), "32": ("or", _FOUR), "86": ("xor", _FOUR)}
+
+# the Schmitt stage's third transistors beside those of the row: tried until the thresholds at 4.5 V were 2.5 and 1.6 V
+_LIFT, _LOWER = 0.5, 1.27
+
+
+def gates(number, only=None):
+    """`only`: the outputs that count; the other gates are left away (a simulation with fewer transistors is quicker).
+    A 74HC chip with simple gates, made as the real one is: complementary MOS transistors between VCC (14) and GND (7). So its
+    levels, its threshold at half the supply and the resistance of its outputs follow the supply by themselves.
+    The outputs: 4 mA at 4.5 V take 0.17 V from GND and 0.2 V from VCC (typical); 0.7 V is the threshold that makes both this and the
+    0.15 V at 5.2 mA and 6 V come out. The delay (typically 8 ns) is a resistor and the input's 3 pF."""
+    kind, units = GATES[number]
+    lines, count = [], [0]
+
+    def mos(which, drain, gate, source, size=1.0):
+        count[0] += 1
+        lines.append("M%d %s %s %s %s FISSION_%s W=%.4gu L=100u" % (count[0], drain, gate, source, "p7" if which == "N" else "p14", which, 100 * size))
+
+    def pair(kind, ins, out, size=1.0):
+        """ "nand" / "nor" / "not": one kind of transistor in a row, the other side by side."""
+        row, side = ("N", "P") if kind != "nor" else ("P", "N")
+        ends = {"N": "p7", "P": "p14"}
+        at = ends[row]
+        for n, one in enumerate(ins):
+            to = out if n == len(ins) - 1 else "%s%d" % (out.replace("p", "s"), n)
+            mos(row, to, one, at, size * len(ins))
+            at = to
+            mos(side, out, one, ends[side], size)
+
+    ports = [*{p for unit in units for p in unit}, 7, 14]
+    if only is not None:
+        units = [unit for unit in units if unit[-1] in only]
+    for *ins, out in units:
+        inner = []
+        for k, one in enumerate(ins):
+            node = "i%d" % one
+            lines.append("R%d p%d %s 3.6k" % (one, one, node))
+            lines.append("C%d %s p7 3p" % (one, node))
+            inner.append(node)
+        end = "p%d" % out
+        if kind in ("nand", "nor", "not"):
+            pair(kind, inner, end)
+        elif kind in ("and", "or"):
+            pair("n" + kind, inner, "m%d" % out, 0.2)
+            pair("not", ["m%d" % out], end)
+        elif kind == "xor":  # out is pulled down where both are the same, up where they differ
+            a, b = inner
+            na, nb = "n%da" % out, "n%db" % out
+            pair("not", [a], na, 0.2)
+            pair("not", [b], nb, 0.2)
+            for which, rail, ways in (("N", "p7", ((a, b), (na, nb))), ("P", "p14", ((na, b), (a, nb)))):
+                for k, (one, two) in enumerate(ways):
+                    between = "x%d%s%d" % (out, which.lower(), k)
+                    mos(which, between, one, rail, 2)
+                    mos(which, end, two, between, 2)
+        else:  # the stage with the two thresholds: a third transistor lifts the middle of the row until the output has turned
+            (a,) = inner
+            for which, rail, other, share in (("N", "p7", "p14", _LIFT), ("P", "p14", "p7", _LOWER)):
+                between = "h%d%s" % (out, which.lower())
+                mos(which, between, a, rail, 2)
+                mos(which, end, a, between, 2)
+                mos(which, other, end, between, 2 * share)
+                lines.append("Ch%d%s %s p7 2p" % (out, which.lower(), between))
+            lines.append("Co%d %s p7 10p" % (out, end))
+    lines += [".model FISSION_N NMOS(VTO=0.7 KP=6.3m LAMBDA=0.01)", ".model FISSION_P PMOS(VTO=-0.7 KP=5.2m LAMBDA=0.01)"]
+    two = "its two thresholds (2.5 and 1.6 V at 4.5 V)" if kind == "schmitt" else "the threshold at half the supply"
+    name = "74HC" + number + "".join("_%d" % unit[-1] for unit in units if only is not None)
+    return _made(name, ports, lines, "Shows levels, %s, the resistance of the outputs and a delay of about 10 ns. Does not show: the spread of the thresholds, the diodes at the inputs (keep them between GND and VCC), heat. An input left open counts as low: a real one may be anything." % two)
