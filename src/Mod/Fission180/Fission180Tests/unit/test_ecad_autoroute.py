@@ -6,7 +6,7 @@ import sys
 
 sys.path[:0] = [str(pathlib.Path(__file__).resolve().parents[2]), str(pathlib.Path(__file__).resolve().parents[1])]
 import ecad_lamp  # noqa: E402
-from fission180.ecad import autoroute, board_ops, connect, drc, model, store  # noqa: E402
+from fission180.ecad import autoroute, board_ops, connect, drc, model, place, store  # noqa: E402
 from fission180.ecad.parts import packages  # noqa: E402
 from fission180.ecad.units import MM  # noqa: E402
 
@@ -71,11 +71,23 @@ def test_what_cannot_be_is_said():
     made = autoroute.propose(design, layers=["F.Cu"])
     assert not made.runs and [net for net, _a, _b in made.left] == ["N1", "N2", "N3"]
     assert made.left[0] == ("N1", "J1.1", "J2.3") and "Still open: N1, N2, N3." in made.words()
+    assert len(made.spots) == 3 and made.tips[0] == "Let it use every layer." and "Something is in between" in made.tips[1]
+
+
+def test_a_pad_with_no_way_out_is_named():
+    design = crossed(2)
+    fp = design.board.footprints[0]
+    x, y = (round(v) for v in place.pad_position(fp, fp.pads[0]))
+    zone = model.Zone(net="", layers=["F.Cu", "B.Cu"], outline=[[[(x - 4 * MM, y - 4 * MM), (x + 4 * MM, y - 4 * MM), (x + 4 * MM, y + 4 * MM), (x - 4 * MM, y + 4 * MM)]]])
+    zone.keepout = {"tracks": True, "vias": True, "pads": False, "pour": True, "footprints": False}
+    design.board.zones.append(zone)
+    made = autoroute.propose(design)
+    assert sorted(made.closed) == ["J1.1", "J1.2"] and len(made.tips) == 1 and "No trace gets out of J1.1, J1.2" in made.tips[0]
 
 
 def test_it_can_be_stopped():
     made = autoroute.propose(crossed(8), stopped=lambda: True)
-    assert made.stopped and len(made.left) == 8
+    assert made.stopped and len(made.left) == 8 and "run it again" in made.tips[0]
 
 
 def wall(design, margin):

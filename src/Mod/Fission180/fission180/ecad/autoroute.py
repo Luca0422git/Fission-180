@@ -23,6 +23,7 @@ from array import array
 from dataclasses import dataclass, field
 
 from . import board_ops, geom, items, model, place, pour
+from . import tidy as small
 from .connect import Connections
 from .geom import Shape
 from .route import World
@@ -56,6 +57,9 @@ class Run:
 class Made:
     runs: list = field(default_factory=list)
     left: list = field(default_factory=list)  # [(net, "R1.1", "D1.2")]
+    spots: list = field(default_factory=list)  # [((x, y), (x, y))]: where those are
+    closed: list = field(default_factory=list)  # ["U3.5"]: pads that no trace gets out of
+    tips: list = field(default_factory=list)  # sentences: what may help with what is left
     narrower: list = field(default_factory=list)  # nets that had to go with less than their class's width
     starved: list = field(default_factory=list)  # what the rule check says of pads that a pour now holds by too few spokes
     asked: int = 0  # how many connections were open
@@ -63,6 +67,7 @@ class Made:
     seconds: float = 0.0
     stopped: bool = False
     grid: int = 0  # nm
+    spare: small.Spare = field(default_factory=small.Spare)  # vias of a fanout that these ways do not need
 
     @property
     def joined(self):
@@ -78,6 +83,7 @@ class Made:
 
     def apply(self, design):
         uids = []
+        self.spare.apply(design)
         for run in self.runs:
             for layer, points in run.pieces:
                 uids += board_ops.add_track(design, points, layer, run.width or None, run.net)
@@ -93,6 +99,9 @@ class Made:
             text += " Still open: %s%s." % (", ".join(nets[:8]), " and %d more nets" % (len(nets) - 8) if len(nets) > 8 else "")
         if self.narrower:
             text += " Thinner than their net class, to fit between the pads: %s." % ", ".join(self.narrower[:8])
+        if self.spare.vias:
+            count = len(self.spare.vias)
+            text += " %s of a fanout led nowhere now and went away." % ("1 via" if count == 1 else "%d vias" % count)
         if self.starved:
             text += " " + self.cut()
         if self.stopped:
@@ -110,6 +119,7 @@ class Report:
     uids: list = field(default_factory=list)
     left: list = field(default_factory=list)  # [(net, "R1.1", "D1.2")]
     notes: list = field(default_factory=list)
+    tips: list = field(default_factory=list)  # what may help with what is left
     narrower: list = field(default_factory=list)
     stopped: bool = False
 
@@ -469,6 +479,8 @@ class _Net:
         self.net = net
         pieces = connections.pieces
         self.groups, self.real, self.nodes, self.boxes = [], [], {}, []
+        self.closed = []  # pads that no trace gets out of
+        self.pads = []  # of each group, by name
         for keys in connections.groups(net):
             if ends is not None and not any(id(pieces[key].thing) in ends for key in keys):
                 continue
@@ -485,9 +497,11 @@ class _Net:
                 for node, cost, points in found:
                     entries[node] = cost, points
             if not entries:
+                self.closed += [_name(pieces[key], (0, 0)) for key in keys if pieces[key].kind == "pad"]
                 continue
             number = len(self.groups)
             self.groups.append(entries)
+            self.pads.append([_name(pieces[key], (0, 0)) for key in keys if pieces[key].kind == "pad"])
             self.real.append(any(pieces[key].kind != "zone" for key in keys))
             plain = [(0.0, [], number)]
             for node, (cost, points) in entries.items():
@@ -661,6 +675,26 @@ def _route_net(board, search, one, price, strict, stopped):
     return ways
 
 
+def _shut_in(board, net, group):
+    """From these places only a small part of the board can be reached, whatever is taken out of the way."""
+    kind, number, places = board.kind_of[net], board.numbers.get(net, 0), board.places
+    count, seen, todo = len(board.layers), set(group), list(group)
+    most = count * places // 20
+    while todo:
+        if len(seen) > most:
+            return False
+        layer, spot = divmod(todo.pop(), places)
+        x, y = spot % board.columns, spot // board.columns
+        near = [layer * places + spot + dy * board.columns + dx for dx, dy in STEPS[::2] if 0 <= x + dx < board.columns and 0 <= y + dy < board.rows]
+        if kind.via[spot] in (0, number):
+            near += [other * places + spot for other in range(count)]
+        for node in near:
+            if node not in seen and kind.owner[node // places][node % places] in (0, number):
+                seen.add(node)
+                todo.append(node)
+    return True
+
+
 def _shared(board, net, ways):
     """The nodes of a net's ways that lie too near to another net's."""
     kind, places = board.kind_of[net], board.places
@@ -723,11 +757,11 @@ def _new_field(board, net, layer):
 
 
 def _once(design, nets, layers, ends, width_of, rounds, until, stopped, progress):
-    """One turn: (runs, how many rounds, nm of the grid)."""
+    """One turn: a Made with its runs, how many rounds, nm of the grid, the pads with no way out."""
     connections = Connections(design.board)
     wanted = [net for net in connections.nets() if net and (nets is None or net in nets) and connections.airwires(net)]
     if not wanted:
-        return [], 0, 0
+        return Made()
     begun = time.monotonic()
     board = _Board(design, wanted, layers, width_of)
     out = Made(grid=board.pitch)
@@ -798,9 +832,13 @@ def _once(design, nets, layers, ends, width_of, rounds, until, stopped, progress
             board.paint(net, [way for way, _run_ in good])
         out.runs += [run for _way, run in good]
     _second_try(board, search, design, failed, out, ended, ends)
+    out.closed = [name for one in todo for name in one.closed]
+    for one in todo:
+        if len(ways.get(one.net, ())) < sum(one.real) - 1 and not ended():
+            out.closed += [name for group, pads, real in zip(one.groups, one.pads, one.real) if real and _shut_in(board, one.net, group) for name in pads]
     tell(0.93, "Drawing the ways tight")
     _tighten(board, out, ended)
-    return out.runs, out.rounds, out.grid
+    return out
 
 
 def propose(design, nets=None, ends=None, layers=None, width=None, rounds=30, seconds=120.0, stopped=None, progress=None):
@@ -859,9 +897,11 @@ def propose(design, nets=None, ends=None, layers=None, width=None, rounds=30, se
                 progress(1 - (1 - part) * 0.4**turn if turn else part * 0.6, words)
 
         only = {wire[0] for wire in wires}
-        runs, count, grid = _once(now, only, layers, both, width_of, rounds, until, asked, tell)
-        out.rounds += count
-        out.grid = out.grid or grid
+        found = _once(now, only, layers, both, width_of, rounds, until, asked, tell)
+        runs = found.runs
+        out.rounds += found.rounds
+        out.grid = out.grid or found.grid
+        out.closed = found.closed
         if not runs:
             if turn:
                 break
@@ -871,14 +911,24 @@ def propose(design, nets=None, ends=None, layers=None, width=None, rounds=30, se
         out.narrower += [run.net for run in runs if width is None and run.width < rules.width(run.net)]
         _fill(now, stopped)
         there, wires = open_ones()
+    if out.runs:
+        out.spare = small.spare_fanouts(now, {run.net for run in out.runs})
+        if out.spare.vias:
+            _fill(now, stopped)
+        there, wires = open_ones()
     out.narrower = list(dict.fromkeys(out.narrower))
     if out.runs:
         out.starved = [text for text in _starved(now) if text not in held]
     out.stopped = out.stopped or bool(wires) and time.monotonic() > begun + seconds
     if pads is not None:
         out.left = [(net, _name(one, one.anchors()[0]), _name(two, two.anchors()[0])) for net, one, two in wires]
+        out.spots = [(one.anchors()[0], two.anchors()[0]) for _net, one, two in wires]
     else:
         out.left = [(net, _spot_name(there, uid_a, a), _spot_name(there, uid_b, b)) for net, a, b, uid_a, uid_b in wires]
+        out.spots = [(a, b) for _net, a, b, _uid_a, _uid_b in wires]
+    named = {name for _net, *names in out.left for name in names}
+    out.closed = [name for name in dict.fromkeys(out.closed) if name in named]
+    out.tips = _tips(now, out, layers)
     out.seconds = time.monotonic() - begun
     if progress:
         progress(1.0, out.words())
@@ -888,7 +938,7 @@ def propose(design, nets=None, ends=None, layers=None, width=None, rounds=30, se
 def route(design, nets=None, ends=None, layer=None, width=None, seconds=60, progress=None, cancel=None):
     """propose(), laid into the design, with its pours filled round it: a Report. What cannot be done is in .left."""
     made = propose(design, nets, ends, [layer] if layer is not None else None, width, seconds=seconds, stopped=cancel, progress=progress)
-    out = Report(made.apply(design), made.left, [], made.narrower, made.stopped)
+    out = Report(made.apply(design), made.left, [], made.tips, made.narrower, made.stopped)
     if out.uids:
         _fill(design, None)
     if made.narrower:
@@ -898,6 +948,29 @@ def route(design, nets=None, ends=None, layer=None, width=None, seconds=60, prog
     if made.stopped:
         out.notes.append("Stopped after %.0f seconds." % made.seconds)
     return out
+
+
+def _tips(design, made, layers):
+    """What may help with the connections that are left, the likeliest first."""
+    if not made.left:
+        return []
+    copper, tips, closed = design.board.copper, [], made.closed
+    if made.stopped:
+        tips.append("It ended before it was through: run it again, and it goes on from here.")
+    if closed:
+        tips.append("No trace gets out of %s%s: a thinner trace or a smaller clearance in the net class gives %s a way, or Fanout before the rest is routed." % (
+            ", ".join(closed[:6]), " and %d more" % (len(closed) - 6) if len(closed) > 6 else "", "it" if len(closed) == 1 else "them"))
+    poured = {zone.net for zone in design.board.zones if zone.keepout is None}
+    apart = list(dict.fromkeys(net for net, one, two in made.left if net in poured and one.startswith("copper") and two.startswith("copper")))
+    if apart:
+        tips.append("The pour of %s is in pieces: a via of that signal, or Via Stitching, joins them over another layer." % ", ".join(apart[:4]))
+    if len(closed) + len(apart) < len(made.left) and not made.stopped:
+        if layers and len(layers) < len(copper):
+            tips.append("Let it use every layer.")
+        tips.append("Something is in between: turn or move the parts that these join, or take the traces between them back with Ripup and route these first.")
+        if len(copper) < 4 and len(made.left) > 3:
+            tips.append("Four copper layers (Layer Stack Manager) give much more room.")
+    return tips
 
 
 def _fill(design, stopped):

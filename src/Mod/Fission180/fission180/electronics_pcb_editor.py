@@ -56,6 +56,7 @@ class BoardEditor(EditorPage):
         self.live_on = True
         self.own_change = False
         self.refused = ""  # why the last edit did not go
+        self._wrong_said = ""  # by the live check, in the line under the picture
         self.marks, self.found, self.at_finding = [], None, None  # live findings, the last whole check, the one gone to
         self.changed_since = False
         self.remembered = False  # measures of accepted findings that are not written yet (drc.remember)
@@ -147,6 +148,7 @@ class BoardEditor(EditorPage):
             self.canvas.opening, self.canvas.fit_opening = self.outline_box, True  # (notes beside the board come second)
             self.canvas.fit_first()
         self.marks = []
+        self._unsay()
         self._lights()
         self._counted()
         self._layer_box()
@@ -217,6 +219,7 @@ class BoardEditor(EditorPage):
                 self._changed_since()
             else:
                 self._table = None
+                self._unsay()
                 self.live.update(changed)
                 self._freshen(changed)
                 self._changed_since()
@@ -298,7 +301,15 @@ class BoardEditor(EditorPage):
         self.marks = self.live.moved(changed, update=False)
         errors = [one for one in self.marks if one.severity == "error"]
         if errors:
-            self.say(errors[0].text + ("   (and %d more)" % (len(errors) - 1) if len(errors) > 1 else ""))
+            self._wrong_said = errors[0].text + ("   (and %d more)" % (len(errors) - 1) if len(errors) > 1 else "")
+            self.say(self._wrong_said)
+
+    def _unsay(self):
+        """What the live check said is about the board before this: its line goes."""
+        said, self._wrong_said = self._wrong_said, ""
+        if said and self.words.text() == said:
+            self._said.stop()
+            self._hint_back()
 
     # --------------------------------------------------------------------------------------------- what is where
     def table(self):
@@ -1096,6 +1107,7 @@ class BoardEditor(EditorPage):
         if drc.remember(self.design.rules, found):
             self.remembered = True  # (no step of the person's: it is written along with the next one)
         self.found, self.changed_since, self.at_finding, self.marks = found, False, None, []
+        self._unsay()
         self.errors.show_found(found)
         self.show_panel(self.errors)
         self.canvas.update()

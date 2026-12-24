@@ -252,13 +252,25 @@ class Script:
         layer = op.get("layer") or next(iter(board_ops.pad_layers(one[1], self.board.copper)))
         board_ops.need_layer(self.board, layer, copper=True)
         bundle = route_bundle.pair(design, *(round(v) for v in place.pad_position(*one)), layer)
-        made = bundle.move(*(round(v) for v in place.pad_position(*two)))
+        to = tuple(round(v) for v in place.pad_position(*two))
+        for point in op.get("points", ()):
+            bundle.change_layer(point[2] if len(point) == 3 else None, at=spot(design, point))
+        there = board_ops.pad_layers(two[1], self.board.copper)
+        if bundle.layer not in there:
+            start = bundle.done[-1].vias[0] if bundle.done else None
+            begun = (start.x, start.y) if start else place.pad_position(*one)
+            bundle.change_layer(there[0], at=[round((a + b) / 2) for a, b in zip(begun, to)])
+        made = bundle.move(*to)
+        if bundle.swapped:
+            made = bundle.cross_over(*to)
         if not made.reached:
             raise Refused("found no way for the pair: %s" % (made.why or "it does not come to these pads side by side"))
         bundle.fix()
+        said = "%s: %s mm long, skew %.3g mm%s." % (
+            " and ".join(shown(net) for net in bundle.nets), " and ".join("%.4g" % (long / 1e6) for long in bundle.lengths().values()), bundle.skew / 1e6,
+            ", %d vias" % (2 * len(bundle.done)) if bundle.done else "")
         self.changed += bundle.commit(design)
-        self.notes.append("%s: %s mm long, skew %.3g mm." % (
-            " and ".join(shown(net) for net in bundle.nets), " and ".join("%.4g" % (one / 1e6) for one in bundle.lengths().values()), bundle.skew / 1e6))
+        self.notes.append(said)
 
     def do_fanout(self, op):
         from . import tidy
@@ -288,7 +300,8 @@ class Script:
         self.changed += done.uids
         self.notes += done.notes
         if done.left:
-            self.notes.append("Could not route %s. More room between the parts, thinner tracks or another placement helps." % self._left(done))
+            more = " and %d more" % (len(done.left) - 6) if len(done.left) > 6 else ""
+            self.notes.append("Could not route %s%s. %s" % (self._left(done), more, " ".join(done.tips)))
 
     def do_via(self, op):
         size, drill = (nm(op[key]) if key in op else None for key in ("diameter", "drill"))

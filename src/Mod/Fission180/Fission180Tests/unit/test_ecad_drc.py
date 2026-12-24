@@ -6,10 +6,11 @@ import time
 
 import pytest
 
-from fission180.ecad import drc, items
+from fission180.ecad import board_ops, drc, items
 from fission180.ecad import model as m
-from fission180.ecad import netlist
-from fission180.ecad.units import nm
+from fission180.ecad import netlist, pour
+from fission180.ecad.parts import packages
+from fission180.ecad.units import MM, nm
 
 THRU = {"kind": "thru", "shape": "circle", "layers": ["*.Cu", "*.Mask"]}
 NPTH = dict(THRU, kind="npth")
@@ -535,6 +536,23 @@ def test_live_sees_what_the_whole_check_sees_of_the_moved_part():
         assert names(found) == names(whole)
         assert {one.key(): one.value for one in found} == pytest.approx({one.key(): one.value for one in whole})
     assert names(drc.live(made, [moved])) == names(found)
+
+
+def test_live_leaves_out_the_pours():
+    """They are poured again when the part is put down: what is filled now says nothing about its new place."""
+    made = m.new_design("Pour")
+    board_ops.set_outline(made, board_ops.rectangle(0, 0, 40 * MM, 30 * MM))
+    board_ops.place_footprint(made, packages.make("PinHeader_1x02_2.54mm"), 10 * MM, 10 * MM, reference="J1", nets={"1": "+5V", "2": "GND"})
+    board_ops.pour_from_outline(made, ["F.Cu", "B.Cu"], "GND")
+    pour.fill(made)
+    part = made.board.footprints[0]
+    live = drc.Live(made)
+    assert not live.moved([part.uid])
+    board_ops.move(made, [part.uid], 3 * MM, 0)
+    assert not live.moved([part.uid])
+    assert "hole_clearance" in {one.rule for one in drc.check(made)}  # (the whole check does say it, until it is filled anew)
+    pour.fill(made)
+    assert "hole_clearance" not in {one.rule for one in drc.check(made)}
 
 
 def test_live_is_quick_on_a_board_of_300_parts():
