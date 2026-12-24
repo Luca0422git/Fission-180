@@ -201,6 +201,46 @@ class Meeting:
         other body that slips back from that edge by a hair would count as deep inside them."""
         return sio.smooth_faces(self.job._plain, touching, skin)
 
+    def _touching(self, faces, name):
+        """Those of a body's element faces that lie on the body `name` at the start."""
+        import numpy as np
+        import Part
+
+        plain, job = self.job._plain, self.job
+        middles, lengths = [], []
+        for volume, number in faces:
+            nodes = plain.volumes[volume]
+            corners = np.array([plain.nodes[nodes[k]] for k in sio.CCX_TET_FACES[number - 1]], dtype=float)
+            middle = corners.mean(axis=0)
+            if len(nodes) == 10:  # (of the curved face)
+                mids = np.array([plain.nodes[nodes[k]] for k in sio._TET10_MIDS[number - 1]], dtype=float)
+                middle = (4.0 * mids.sum(axis=0) - corners.sum(axis=0)) / 9.0
+            middles.append(middle)
+            lengths.append(np.linalg.norm(corners[0] - corners[1]))
+        middles = np.array(middles).reshape(-1, 3)
+        near = 2e-3 * float(np.median(lengths)) if lengths else 0.0
+        found = set()
+        for solid, owner in zip(job._model_shape.Solids, job._owners):
+            if owner.Name != name:
+                continue
+            for face in solid.Faces:
+                box = face.BoundBox
+                low = np.array([box.XMin, box.YMin, box.ZMin]) - near
+                high = np.array([box.XMax, box.YMax, box.ZMax]) + near
+                for k in np.flatnonzero(((middles >= low) & (middles <= high)).all(axis=1)):
+                    if k not in found and face.distToShape(Part.Vertex(*middles[k]))[0] <= near:
+                        found.add(k)
+        return [faces[k] for k in sorted(found)]
+
+    def _without_rims(self, a, b, near_a, near_b):
+        """The element faces of two bodies that can meet, without those round the edge of the surfaces
+        that touch from the start (_surface_of)."""
+        sides = []
+        for faces, other in ((near_a, b), (near_b, a)):
+            touching = self._touching(faces, other)
+            sides.append(set(faces).difference(self._surface_of(touching, faces)[1]) if touching else faces)
+        return [sorted(side) for side in sides]
+
     def _reach(self):
         """How far (mm) a body that bends can be pushed out of its place: as far as anything is moved.
         None: any distance, since a load pushes one that bends or is free, or a body turns. (A load on a

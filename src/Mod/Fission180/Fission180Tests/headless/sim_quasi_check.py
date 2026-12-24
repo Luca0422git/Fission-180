@@ -128,6 +128,23 @@ def bent_onto(doc):
 
 
 @case
+def leaves(doc):
+    """Two leaves of a spring that lie on each other from the start and slide: each carries half
+    (F L3 / 3 E I). Their ends and sides are flush: a node that slips back from an edge must not catch."""
+    length, b, h, force = 100.0, 10.0, 2.0, 10.0
+    parts = [block(doc, name, (length, b, h), (0, 0, z)) for name, z in (("Lower", 0), ("Upper", h))]
+    study = study_of(doc, parts, 4.0, friction=0.0, step_intervals=2)
+    for body in parts:
+        steps.set_choice(study, body, {"model": "elastic"})
+    hold(study, [flat(p, 0, 0.0) for p in parts])
+    base.push(study, "force", [flat(parts[1], 2, 2 * h)], magnitude=force, direction="vector", vector=[0, 0, -1])
+    solve(study)
+    stiff = 2.0 * base.material(study, parts[0])["youngs_mpa"] * b * h**3 / 12.0
+    down = -base.moved(study, "t2", (0, length))[2]
+    check("Two leaves that slide: the tip goes down, mm", force * length**3 / (8.0 * stiff), down, 3.0)
+
+
+@case
 def moved_only(doc):
     """A rigid body nothing holds but Prescribed Translations, with a force and its weight on it."""
     part = block(doc, "Part", (10, 10, 10), (5, 5, 2))
