@@ -44,7 +44,7 @@ All of it can be undone and survives save and reopen.
   holes (12,425), positions (3,970) and parts list lines (1,243) are all the same. Of the rule checks' findings 2,612 and 4,486 are the
   same, 29 and 133 differ; each kind has its written cause, and none known is a fault of ours. KiCad ran as a separate program; nothing of it is in Fission 180.
 - **The simulator** beside ngspice on 14 circuits; the parts' pins and limits beside 48 data sheets ([electronics-parts](electronics-parts.md)).
-- **Two reviews by helpers who had not written the code**: "nobody loses work" and "is the made board right?". They found about 35
+- **Two reviews by helpers who had not written the code**: "nobody loses work" and "is the made board right?". They found about 45
   faults, some of them crashes; all but the ones below are repaired and have a test.
 - **One walk from an empty design to the reopened file**, by mouse and keys in the real window (`elec_long_walk`).
 
@@ -54,13 +54,16 @@ All of it can be undone and survives save and reopen.
 
 - **The simulator does not run programs.** Microcontrollers, memories, sensors, crystals, relays and shift registers are left out; the panel
   says which. You can give a part a SPICE model from its maker.
-- **The autorouter is simple.** It is right for boards like the examples; on a dense one it leaves connections open (it says which) and
-  some loose trace ends (the check lists them).
-- **Pairs such as USB** keep their width and gap; their length is shown, not evened out by itself.
+- **The autorouter is simple.** It is right for boards like the examples. On two dense boards of other people it joined 119 of 122 and 180 of
+  181; what stays open is listed, with a click to go there.
+- **Pairs such as USB** keep their width and gap and change the layer together; their length is shown, not evened out by itself.
 - **Files with traces on them:** renders and USDZ only. STEP, STL, 3MF, OBJ and FBX show the board and the parts without copper.
 - **Grey, with the reason and what to use instead in the tooltip:** Export ODB++, Meander, QuickRoute Guided and Smooth, Design Preferences,
   Reference a Schematic / a PCB, Insert Electronic Design, Run ULP, and in the library Finish and Add Part.
 - **Large boards** (hundreds of parts): the full rule check can take minutes. It shows how far it is and can be stopped.
+
+- **Library changes that reach no old part:** a part placed before you gave it only another 3D model in My Library does not
+  notice it; place it again. A box copied without its board follows none (it says so).
 
 **Told apart from KiCad on purpose**
 
@@ -85,6 +88,11 @@ All of it can be undone and survives save and reopen.
 2. Length matching for pairs and buses, then more than 4 layers in the window.
 3. The left-out chips in the simulator (shift registers first), and a simple square wave "as if" for microcontrollers with one click.
 4. A stronger autorouter.
+
+## For the session that releases it
+
+Join `next/electronics` to `develop` (it holds develop's 6fa8b94a8f8). It needs no full build of its own: all of it is
+Python and data, no core patch. The words for the changelog: [electronics-changelog.md](electronics-changelog.md).
 
 ## Licenses
 

@@ -1152,7 +1152,8 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   `ALONE = True`.
 - **Electronics, 2026-12-24** (the reports: `dev/tracks/electronics*.md`):
   - *An Undo's follow-up ran only while the timeline was on the screen*: `timeline_ui.hold` stopped its watcher, so steps stayed "touched",
-    FreeCAD wrote that into the file, and the design counted as changed as soon as it was opened. A page that edits the design holds with `edits=True`.
+    FreeCAD wrote that into the file, and the design counted as changed as soon as it was opened. The other
+    workspaces and a hidden timeline did the same: now it watches whenever a design is open (`TimelineWidget.away`, `undo_in_workspaces`).
     To find such a thing: `unzip -p x.FCStd Document.xml | grep 'Touched="1"'`.
   - *Walk the whole way yourself, once, as a person would* (`elec_long_walk`). Thousands of green tests of the single steps had not seen
     four faults that lay between them.

@@ -44,6 +44,11 @@ time you start it, but treat that as a safety net, not a plan.
   The details are in [parity/sheet-metal.md](parity/sheet-metal.md),
   [parity/sheet-metal-flat.md](parity/sheet-metal-flat.md) and
   [parity/plastic-2.md](parity/plastic-2.md).
+- **Electronics** ([electronics.md](electronics.md)): the circuit simulator does not run programs, so microcontrollers, memories, sensors,
+  crystals, relays and shift registers are left out of it (the panel names them; *workaround:* a SPICE model from the part's maker). The
+  autorouter is simple and leaves some connections of a dense board open (it lists them). Traces show in the window, in Render and in
+  USDZ, not in STEP, STL, 3MF, OBJ or FBX. On a board with hundreds of parts the full rule check can take minutes. Export ODB++, Meander,
+  Run ULP and a few more are grey and say what to use instead.
 - **Simulation has Fusion's linear studies only**: Static Stress, Modal Frequencies, Structural
   Buckling, Thermal and Thermal Stress. Structural Buckling has no adaptive mesh refinement. A
   Thermal study finds the temperatures after a long time, or over time (Study Settings > Heat over Time)

@@ -13,6 +13,24 @@ between would start that over. **Locked 2026-12-24, 03:20 UTC**: `develop` holds
   gone then). Do not push to `track/all`. Every push without `[skip ci]` in the subject line starts an hour of tests.
 - What is there already: `docs/fission180/dev/tracks/*.md`, `docs/fission180/dev/remaining-gaps.md` and `CHANGELOG.md` on `track/all`.
 - The Partdown importer is paused, about half done, on `track/partdown` (hand-over: `docs/fission180/dev/briefs/partdown.md` there).
+**2026-12-23/24: the Electronics workspace, on its own branch `next/electronics`, NOT in 6.0 (session_01FXUmC7YT4NhFbE7QxCZdvz).** Luca's
+goal: Fusion's Electronics workspace (Schematic, 2D PCB, 3D PCB, Library, linked), native code only, for the release after 6.0; no hard stop
+("continue working until everything is done and tested"). Luca's report: `docs/fission180/dev/tracks/electronics.md`; words for the changelog:
+`electronics-changelog.md` beside it; guide: `docs/fission180/electronics.md`; against KiCad: `dev/tracks/electronics-vs-kicad.md`; lessons: `dev/lessons.md` ("Electronics").
+- [x] Thin path, then all seven points of Luca's list: KiCad files, schematic with checks, board with live check and pours, library editor, 3D link and
+  enclosure, files for the maker, push-and-shove, autorouter, a simulator of our own, EAGLE import. Added on Luca's word: a verdict in words
+  ("D1 blinks") and one **My Library** for electronic and mechanical parts.
+- [x] Reviewed by helpers who had not written it (lost work, made boards), all findings repaired; the AI can do every command that is not grey.
+- [ ] Join it to `develop` after 6.0 is out: it holds develop's 6fa8b94a8f8 already. Python and data only, no core patch. If `develop` moved, join that
+  first and run the tests again.
+- Where it lives: `fission180/ecad/` (plain Python, tests `test_ecad_*` without FreeCAD), `fission180/electronics*.py`, `my_library*.py`;
+  tools `tools/fission180/ecad/` (KiCad as a separate program for checks, the comparison, `deliver.sh`).
+- Decided: built-in parts are our own drawings, free to use; no code or library of KiCad, LibrePCB or Freerouting. What a file holds that we do not
+  understand is kept and told. Texts have our own letter shapes.
+- Found on the way, older than Electronics: an Undo in another workspace, in a drawing or with the timeline hidden left steps "touched"; saved so, the
+  design counted as changed when opened. The timeline now always watches (`TimelineWidget.away`; scenario `undo_in_workspaces`).
+- Only Luca can try: a real McMaster-Carr file and a zip from a part website, uploading the Gerbers to a board maker, Windows.
+
 **2026-12-23/24: beyond Fusion, everything into one release, 0.1.0-beta.6.0 (session_01FXUmC61yiA69kiCkpNBTtJ).** Luca's goal
 (23 Dec): "take Fission 180 beyond Fusion parity into the most universal modeling program", seven tracks, hard stop Thu 24 Dec 5 PM
 Pacific. Then: "Just put the form release with everything else. Nothing needs my approval. Once it's done, release it"; and "lets aim
