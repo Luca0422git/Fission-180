@@ -15,7 +15,7 @@ import traceback
 import FreeCAD as App
 import Part
 
-from fission180 import cooling, cooling_core
+from fission180 import cooling, cooling_core, simulation_results
 from fission180 import simulation as sim
 from Fission180Tests.headless import cooling_designs as designs
 from Fission180Tests.headless.cooling_setup_check import bad, expect, near
@@ -73,6 +73,14 @@ def boxed(vents, fan, power=2.0, flow=None):
 
 def chip(done):
     return [p for p in done["parts"] if p["label"] == "Chip"][0]
+
+
+def judged(study):
+    """(state, the legend's words, {part: the table's words}, all sentences) of a solved study."""
+    done = cooling.cooling_of(study)
+    rows = {p["label"]: cooling_core.judged_words(done, p) for p in done["parts"]}
+    return simulation_results.verdict(study)[0], simulation_results.short_verdict(study, None, None)[1], rows, " ".join(
+        cooling_core.sentences(done))
 
 
 def still_air(warmer, area):
@@ -212,6 +220,57 @@ def two_at_once():
                    "%s %s" % (done["parts"], alone["parts"]))
     finally:
         cooling_core.GRIDS = kept
+
+
+@case
+def hairline():
+    """A sink drawn 0.08 mm above the chip: heat passes as if they touched, so neither is judged; what helps is said, and it
+    is not a finer grid."""
+    study, parts = boxed(True, False)
+    sim.update_item(sim.items(study, "load")[0], opts={"limit": 200.0})
+    doc = study.Document
+    box = parts["chip"].Shape.BoundBox
+    sink = make_body(doc, Part.makeBox(30, 30, 10, V(box.Center.x - 15, box.Center.y - 15, box.ZMax + 0.08)), "Sink")
+    designs.set_material(sink, "aluminium_6061")
+    doc.recompute()
+    sim.add_item(study, "load", "temperature_limit", [(sink, "")], {"limit": 200.0})
+    done = solve(study, 40000)
+    result = cooling.air_result(study)
+    print("cooling    touching %s, chip %.1f" % (result.touching, chip(done)["highest"]), flush=True)
+    expect("the solver names them", [set(row[:2]) for row in result.touching] == [{"Sink", "Chip"}], str(result.touching))
+    state, short, rows, said = judged(study)
+    expect("neither is judged", all(rows[n].startswith("Not judged") and "gap" in rows[n] for n in ("Chip", "Sink")), str(rows))
+    expect("no green", state == "meets" and "cool enough" not in short, "%s %s" % (state, short))
+    expect("the gap, once", said.count("too narrow for the grid") == 1 and "are closed here" not in said, said)
+    finer = [said.find(x) for x in ("finer Grid", "finer grid", "choose Fine", "choose Normal") if x in said]
+    expect("and before any finer grid", not finer or said.find("too narrow for the grid") < min(finer), said)
+
+
+@case
+def guard():
+    """A fan with a guard on its own hole: the guard brakes the fan that has a curve, both move the same air, and a fan
+    with a fixed flow must press harder."""
+    found = {}
+    for given in ("curve", "flow"):
+        for guarded in (False, True):
+            study, parts = boxed(True, True, flow=3.0)
+            (fan,) = [i for i in sim.items(study, "load") if sim.item_data(i)["kind"] == "fan"]
+            if given == "curve":
+                sim.update_item(fan, opts={"given": "curve", "free_flow": 4.0, "stall": 10.0})
+            if guarded:
+                sim.add_item(study, "load", "vent", [(parts["case"], designs.round_hole(parts["case"]))], {"free": 25.0, "hole": 3.0})
+            done = solve(study, 40000)
+            found[given, guarded] = row, _vents, hot = done["fans"][0], done["vents"], chip(done)["highest"]
+            print("cooling    %s, guard %s: %.3f m³/h, %.2f Pa, chip %.1f" % (given, guarded, row["flow"] * 3600, row["pressure"], hot),
+                  flush=True)
+    free, braked = found["curve", False], found["curve", True]
+    expect("the guard brakes the fan", braked[0]["flow"] < 0.97 * free[0]["flow"], str((free[0], braked[0])))
+    expect("less air, a warmer chip", braked[2] > free[2], "%.1f %.1f" % (braked[2], free[2]))
+    (vent,) = braked[1]
+    near("both move the same air", abs(vent["flow_in"] - vent["flow_out"]), braked[0]["flow"], 0.01 * braked[0]["flow"])
+    free, braked = found["flow", False], found["flow", True]
+    near("a fixed flow stays", braked[0]["flow"], 3.0 / 3600.0, 1e-3 * 3.0 / 3600.0)
+    expect("but the fan must press harder", braked[0]["pressure"] > free[0]["pressure"] + 0.1, str((braked[0], free[0])))
 
 
 @case

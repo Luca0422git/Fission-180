@@ -316,7 +316,7 @@ def area_words(mm2, units=None):
 
 
 def width_words(mm, units=None):
-    """A hole's width in the design's units: "4 mm" or "0.16 in"."""
+    """The width of a round hole that brakes the air as much, in the design's units: "4 mm" or "0.16 in"."""
     inch = str((units or {}).get("length", "")) in ("in", "ft")
     return "%s in" % _fmt(mm / 25.4, 2) if inch else "%s mm" % _fmt(mm, 2)
 
@@ -488,6 +488,11 @@ def lost_gap_words(near, finer=True):
     what = "Airflow Settings: choose a finer Grid, or draw a wider gap" if finer else "No finer grid helps: draw a wider gap"
     return ("The gap between %s is too narrow for the grid: heat passes there %s, so the parts may really be much warmer "
             "than shown. %s (or none, if they really touch)." % (_named(said), LOST_GAPS, what))
+
+
+def gaps_first(notes):
+    """The sentences with a lost gap in front: there the drawing must change, so nobody should try a finer grid first."""
+    return sorted(notes, key=lambda note: LOST_GAPS not in note)
 
 
 def closed_gap(note):

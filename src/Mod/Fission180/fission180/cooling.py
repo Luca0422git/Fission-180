@@ -834,6 +834,10 @@ def _air_checks(made, air):
     nowhere, gaps too narrow for it."""
     ag, np = _grid(), _np()
     case, out = made.case, []
+    for n, one in enumerate(case.fans):  # (the solver refuses it too, but only after Solve)
+        for other in case.fans[n + 1:]:
+            if ag.same_hole(one, other):
+                raise ag.BadCase(ag.one_hole(one.name, other.name))
     grid = ag.make_grid(case, ag.Options(cells=made.cells))
     label, openings, notes = ag.rasterize(case, grid)
     lost = _lost(case, grid, openings, label, air["grid"] == "fine")
@@ -1380,13 +1384,13 @@ class Job(simulation_own.OwnJob):
             "safety_basis": None,
             "words": [],
             "reactions": {},
-            "notes": list(dict.fromkeys(self.notes + [words for _note, words in said if words])),
+            "notes": core.gaps_first(dict.fromkeys(self.notes + [words for _note, words in said if words])),
             "cooling": {
                 "converged": bool(r.converged),
                 "steady": r.steady,
                 "words": core.solver_words(r.words),
-                "rough": list(dict.fromkeys([words for _note, words in said if words] + self.notes
-                                            + [core.hole_words(name) for name in self.plan.unsized])),
+                "rough": core.gaps_first(dict.fromkeys([words for _note, words in said if words] + self.notes
+                                                       + [core.hole_words(name) for name in self.plan.unsized])),
                 "grid": grid,
                 "parts": sorted(parts, key=lambda p: -(p["highest"] if p["highest"] is not None else -1e9)),
                 "fans": [

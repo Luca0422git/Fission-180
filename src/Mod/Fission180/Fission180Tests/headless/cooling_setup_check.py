@@ -696,6 +696,7 @@ def no_green_past_a_doubt():
     def hair(case, *more, **kind):
         result = real(case, *more, **kind)
         result.touching = [("Chip", "Board", 0.05)]
+        result.notes.append("A gap of 1 mm has only 2 cells across it")
         result.notes.append("Chip and Board are drawn 0.05 mm apart. Gaps up to 0.1 mm are closed here, so heat goes too easily.")
         return result
 
@@ -706,7 +707,8 @@ def no_green_past_a_doubt():
         expect("a hair of air: not judged", state == "meets" and "gap" in rows["Chip"] and rows["Chip"].startswith("Not judged"),
                "%s %s" % (state, rows))
         expect("said once", said.count("between Chip and Board") == 1 and "are closed here" not in said, said)
-        expect("no finer grid", "finer Grid" not in said and "finer grid" not in short + rows["Chip"], short + said)
+        expect("no finer grid for it", "finer Grid" not in said and "finer grid" not in short + rows["Chip"], short + said)
+        expect("the gap before the grid's other faults", 0 < said.find("between Chip and Board") < said.find("choose Fine"), said)
     finally:
         cooling.solver = real
     kept, cooling._coarse_outside = cooling._coarse_outside, lambda *_a: True
@@ -735,6 +737,22 @@ def no_green_past_a_doubt():
     sim.update_item(vent, opts={"hole": 4.0})
     sim.solve(study, timeout=300)
     expect("measured: green", judged(study)[0] == "above", str(judged(study)))
+
+
+@case
+def two_in_one_hole():
+    """Two fans in one hole are refused before Solve; a guard on a fan's hole is fine."""
+    doc, parts = new(vents=True, fan=True)
+    study = study_of(doc, parts)
+    hole = (parts["case"], designs.round_hole(parts["case"]))
+    sim.add_item(study, "load", "fan", [hole], {"flow": 3.0})
+    guard = sim.add_item(study, "load", "vent", [hole], {"free": 60.0, "hole": 3.0})
+    expect("a guard is fine", not errors(study), str(errors(study)))
+    sim.delete_item(guard)
+    second = sim.add_item(study, "load", "fan", [hole], {"flow": 2.0, "flip": True})
+    expect("two fans are not", [t for t in errors(study) if "Fan 1 and Fan 2 blow through the same hole" in t], str(errors(study)))
+    sim.delete_item(second)
+    expect("one again", not errors(study), str(errors(study)))
 
 
 @case

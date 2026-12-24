@@ -64,9 +64,14 @@ a test's size and not a study's.
 | Closed case, standing on a table | chip 98.8 °C; its sides and lid give the air 0.780 W | 0.865 W by the formula for a whole warm block, see below: -10 % | 0.01 % |
 | Slots in both ends | chip 95.9 °C | must be cooler than closed | 0.003 % |
 | Closed case with one end and the lid as grilles that are not drawn, 40 % open | chip 91.2 °C; 6.47 x 10⁻⁵ m³/s in and out; leaves at 38.5 °C | as much out as in | 0.01 % |
-| The same on the Normal grid, 198,000 cells, 154 s | chip 88.5 °C, may be off by 3.4 °C for the grid | | 0.001 % |
+| The same on the Normal grid, 198,000 cells, 123 s | chip 88.5 °C, may be off by 3.4 °C for the grid | | 0.001 % |
 | Fan, 3 m³/h | chip 68.7 °C; the air leaves at 26.59 °C | 26.70 °C by P / (rho c Q) | 0.01 % |
-| The same fan on the Normal grid, 198,000 cells, 334 s | chip 64.7 °C, may be off by 4.0 °C for the grid; the air leaves at 26.51 °C | 26.67 °C by P / (rho c Q) | 0.02 % |
+| The same fan on the Normal grid, 198,000 cells, 323 s | chip 64.7 °C, may be off by 4.0 °C for the grid; against 85 °C "Under its limit, but not surely"; the air leaves at 26.51 °C | 26.67 °C by P / (rho c Q) | 0.02 % |
+| A fan with a data sheet (4 m³/h free, 10 Pa at most), without and with a guard on its hole, 25 % open | 2.95 m³/h at 2.63 Pa, chip 68.9 °C; 1.02 m³/h at 7.45 Pa, chip 76.4 °C | the fan's own line: 2.95 and 1.02 m³/h at those pressures | 0.06 % |
+| The fan with a fixed flow, without and with that guard | chip 68.7 °C both times; the fan must make 2.75 and 64.4 Pa | the flow is given, so only the pressure may change; few small fans make 64 Pa | 0.01 % |
+| A sink drawn 0.08 mm over the chip | chip 84.2 °C, sink 84.1 °C | both must say "Not judged", with the gap named before any finer grid | 0.003 % |
+| Closed case with four screw holes in the lid, without and with a Vent on the lid | chip 98.9 and 98.6 °C | the Vent may not cool more than the holes that are drawn (0.4 % of the lid) | 0.01 % |
+| Two studies solved at the same time | 95.8819 and 68.7131 °C | the same numbers alone, to the last digit | |
 | Two warm plates, 8 mm apart, 80 mm high | 6.45 W/(m² K) | 5.86, Bar-Cohen and Rohsenow 1984 (their formula, worked out here): +10 % | 0.02 % |
 | A fan's case drawn, solved and read with the AI tools | chip 67.1 °C | within 12 K of the one above (a little smaller case) | |
 | Steel case, 300 x 200 x 100 mm, 1 mm walls, 10 W, two grilles 40 % open, 68,000 cells | its sides and lid give the air 5.57 W | 5.46 W by the formula: +2 % | 0.02 % |
@@ -74,7 +79,7 @@ a test's size and not a study's.
 | The same with the board as it is: what shines out through the grilles | 0.787 W | 0.697 W by hand: +13 % (without bars it would be 1.635 W) | 0.006 % |
 | Shut steel case, 240 x 160 x 80 mm, 1 mm walls, 6 W, 60,000 cells | its outside is 13.73 K over the room | 13.89 K by the formula and radiation: -1 % | 0.0003 % |
 | Shut steel case, 300 x 200 x 100 mm, 10 W: its radiation (solved once by hand, with the solver of the day before) | 1.533 W | 1.531 W by hand from the temperature of its outside | |
-| Big shut steel case on too few cells, chip's limit 88 °C | chip 78.3 °C, may be off by 14 °C | must say "Not judged" | 0.08 % |
+| Big shut steel case on too few cells, chip's limit 88 °C | chip 78.3 °C, may be off by 15 °C | must say "Not judged" | 0.08 % |
 
 The rules were in the repository before the solves: 15 % for the formula and the walls' radiation, 25 % for what shines through the
 grilles. The shut 240 mm case was a blind test when it was first solved (13.47 K, with the solver before the thin outer cells): its
@@ -95,7 +100,8 @@ counts only what another grid changes, not what both get wrong.
 23,000 to 198,000 cells against one of about 500,000 ([dev/bench/cooling-doubt.md](../dev/bench/cooling-doubt.md)). No chip came
 out cooler than on the finest grid. In 9 of 12 the distance was inside the stated doubt. 3 were outside, all shown too hot: the fan
 case by 5.1 and 5.2 °C (stated 4.4) on 32,000 and 58,000 cells, the grilles by 2.8 °C (stated 1.6) on 23,000. On the Normal grid all
-four were inside. What this does not measure: only the grid's part of the error, in four small cases with the same box and
+four were inside. Since then the doubt has floors (15 % of the rise with a fan, 6 % without, below 100,000 cells), and all 12 would be inside: the fan
+case states 6.6 °C, the grilles 4.0. That proves nothing new, because the floors were taken from these same runs. What this does not measure: only the grid's part of the error, in four small cases with the same box and
 chip, against a grid that has a doubt of its own (1.5 to 3.9 °C). It says nothing about the distance to a real case.
 
 The solver itself against published measurements and formulas, every row with its source and its misses:
