@@ -47,9 +47,9 @@ in New Study stays grey until the last checks and a second pair of eyes are thro
 - **The checks ran on small grids** because the computer was shared. Two cases also ran on Normal: with a fan (198,000 cells,
   5 and a half minutes) the chip came out at 64.7 °C there and 68.7 °C on the small grid; with two grilles (2 minutes) at 88.5
   and 91.2 °C. So use Normal for numbers.
-- **Green is rare with a fan, or in a tight case.** Everything that may make a part warmer counts against a green: in the test case with
-  a fan on Normal the chip shows 64.7 °C, and with a limit of 85 °C the study says "Under its limit, but not surely" (up to 96 °C). That is
-  on purpose: it says what is not known. An open board without a fan can be green (see the five minutes below).
+- **Green needs a lot of room.** Everything that may make a part warmer counts against a green, and the doubts are added up. In the test case
+  with a fixed-flow fan on Normal the chip shows 64.7 °C and is green against 85 °C, but only just: with all doubts it could reach 84. On the
+  small grid, or with a fan from its data sheet, the same chip is amber: "Under its limit, but not surely". That is on purpose.
 - **A fan with a fixed flow always moves that much air**, whatever is in its way. Look at its pressure in the results: a small fan
   makes some tens of Pa at most. With the numbers from its data sheet the study finds the real flow.
 - **Short upright fins without a fan** (5 mm) come out up to 22 % too warm against the published numbers. Not explained.
