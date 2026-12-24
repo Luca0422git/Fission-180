@@ -97,7 +97,9 @@ SIM_SOLVED = SIM_READY + [call("solve_study")]
 # ... and the plate as a Shape Optimization study, on few cubes (the engine, the body and its check for real)
 SHAPE_READY = PLATE + [
     call("create_study", type="shape_optimization"),
-    *SIM_READY[len(SIM_STUDY) :],
+    *SIM_HELD[len(SIM_STUDY) :],
+    # (2000 N as in SIM_READY is too much for the whole plate: safety factor 1.2)
+    call("add_load", kind="force", on=[{"face": {"normal": [1, 0, 0], "count": 1}}], magnitude=500, direction="vector", vector=[0, 0, -1]),
     call("study_settings", shape={"percent": 60, "cube": 2.5}),
 ]
 SHAPE_SOLVED = SHAPE_READY + [call("solve_study")]
@@ -1382,6 +1384,19 @@ EXAMPLES = [
         "args": {"target": 2},
         "note": "which of three thicknesses has a safety factor of 2",
     },
+    {
+        "tool": "study_settings",
+        "setup": "shape_ready",
+        "args": {"shape": {"percent": 35, "mirror": ["y"], "safety": 3}},
+        "note": "a Shape Optimization study: 35 % of the weight, both sides the same, safety factor 3",
+    },
+    {
+        "tool": "preserve_region",
+        "setup": "shape_ready",
+        "args": {"on": [{"face": {"normal": [0, 0, 1], "count": 1}}], "depth": 3},
+        "note": "the top stays, 3 mm deep",
+    },
+    {"tool": "create_optimized_body", "setup": "shape_solved", "args": {}, "note": "the shape found as a body, checked"},
     {
         "tool": "study_results",
         "setup": "sim_solved",

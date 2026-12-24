@@ -68,6 +68,7 @@ def a_check():
         "Thermal",
         "Thermal Stress",
         "Structural Buckling",
+        "Shape Optimization",
         "Electronics Cooling",
     ]
     h.check("the types it solves are available", enabled == solved, enabled)
