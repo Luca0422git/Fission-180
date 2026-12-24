@@ -245,13 +245,15 @@ d_placed.done_what = "My Library opens again"
 
 
 def e_again():
-    h.check("E1 it still shows what was searched for", window().search.text() == "m5 screw", window().search.text())
-    click_card(SCREW)
-    wi.click(window().insert)
+    w = window()
+    h.check("E1 it still shows what was searched for", w.search.text() == "m5 screw", w.search.text())
+    wi.key(w.search, QtCore.Qt.Key_Return)
+    h.check("E2 Enter goes to the first card", w.chosen() is not None and w.chosen().name == SCREW, names()[:2])
+    wi.key(w.cards, QtCore.Qt.Key_Return)
 
 
 e_again.done = lambda: c2.component_panel() is not None
-e_again.done_what = "Insert puts a second one in"
+e_again.done_what = "Enter puts a second one in"
 
 
 def e_ok():
@@ -263,7 +265,7 @@ def e_checked():
 
     bh.no_dialog("Move OK")
     both = [c for c in components.list_components(bh.doc()) if c.Label.startswith(SCREW)]
-    h.check("E2 another occurrence of the same part", len(both) == 2 and sum(instances.is_instance(c) for c in both) == 1, [c.Label for c in both])
+    h.check("E3 another occurrence of the same part", len(both) == 2 and sum(instances.is_instance(c) for c in both) == 1, [c.Label for c in both])
     s.menu("INSERT", "My Library...")
 
 

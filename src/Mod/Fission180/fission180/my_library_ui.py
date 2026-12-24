@@ -19,7 +19,7 @@ import threading
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import commands, layout_items, log, my_library, theme, ui_icon, ui_icon_path, warn
+from . import commands, layout_items, log, my_library, ui_icon, ui_icon_path, warn
 from . import my_library_core as core
 from .compat import QtCore, QtGui, QtWidgets
 from .my_library_core import LibraryError
