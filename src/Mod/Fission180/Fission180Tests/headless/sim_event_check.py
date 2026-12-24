@@ -136,6 +136,17 @@ def wall(doc):
     area, full = 100.0, rho * 1e-12 * c * speed
     level = [abs(f[3]) / area for f in force if 0.2 * there < f[0] < 0.8 * there]
     check("Bar at a wall: pressure rho c v, MPa", full, sum(level) / len(level), 2)
+    # (what the person sees there too: the stress in the middle of the face that hits; it swings from moment to
+    # moment, so the mean of the same time)
+    seen = []
+    for k, moment in enumerate(done["moments"]):
+        if 0.2 * there < moment["seconds"] < 0.8 * there:
+            res = at_moment(study, k)
+            own = [i for i, w in enumerate(shares(res, bar)) if w > 0]
+            node = min(own, key=lambda i: (res.points[i] - V(5, 5, 0)).Length)
+            seen.append(-res.values("szz")[node])
+    print("  (in the middle of the face, MPa: %s)" % " ".join("%.0f" % v for v in seen))
+    check("Bar at a wall: stress in the middle of its face, MPa", full, sum(seen) / len(seen), 5)
     push = sum((b[0] - a[0]) * (abs(a[3]) + abs(b[3])) / 2 for a, b in zip([[0] * 4] + force, force))
     mass = rho * 1e-12 * area * length
     check("Bar at a wall: push over time, N s", 2 * mass * speed, push, 2)
