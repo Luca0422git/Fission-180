@@ -541,7 +541,7 @@ class ShapeJob(own.OwnJob):
         part = self.new.Volume / max(setup.volume, 1e-9)
         estimate = {"safety": self.found.safety, "movement": self.found.movement}
         at = (self.answer or {}).get("at")
-        corner = checking.inside_corner(setup.shape, at)
+        corner = ((self.answer or {}).get("sharp") or {}).get("at") == at and at is not None
         doubt = score.disagree(self.answer, estimate, corner)
         damaged = score.damaged(self.answer, estimate)
         if damaged and state == score.GOOD:
@@ -566,14 +566,14 @@ class ShapeJob(own.OwnJob):
                 "of": self.key, "wanted": [opts["safety"], opts["movement"]], "part": part, "safety": self.answer["safety"],
                 "movement": self.answer["movement"]}]
         facts = dict(self.made["facts"])
-        notes = ([doubt] if doubt else [score.at_corner(at)] if corner else []) + list(self.notes) + list(getattr(self.found, "notes", [])) + list(facts.pop("notes", []) or [])
+        notes = ([doubt] if doubt else []) + list(self.notes) + list(getattr(self.found, "notes", [])) + list(facts.pop("notes", []) or [])
         thin_at = [float(v) for v in (np.asarray(facts.get("thinnest_at") or (0, 0, 0)) @ np.asarray(setup.frame, float))]
         thin = score.too_thin(facts.get("thinnest"), thin_at, opts["thinnest"] or score.THIN_CUBES * self.grid.step)
         if self.answer:
             notes = [n for n in notes if "estimate on cubes" not in n]  # ("so check it": it has been checked)
         if any("thinner than the" in n for n in notes):
             thin = ""  # (the engine has said it already: three sentences about one thing read like an alarm)
-        notes += ([thin] if thin else []) + list((self.answer or {}).get("notes", []))
+        notes += ([thin] if thin else []) + [n for n in (self.answer or {}).get("notes", []) if not (corner and doubt and n == score.at_corner(at))]
         hollow = score.hollow(int(facts.get("hollows") or 0))
         notes += [hollow] if hollow else []
         notes, text, doubt = [self.say(n) for n in notes], self.say(text), self.say(doubt)

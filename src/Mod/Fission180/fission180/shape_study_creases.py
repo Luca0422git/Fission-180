@@ -30,8 +30,8 @@ BOUND = 2.0  # times the mean: what a crease counts with when nobody has shown t
 BOUND_STEEP = 1.5  # the same for a crease that turns more than STEEP, up to 90 degrees (measured: the mean is up to 32 % too low there)
 BOUND_WIDE = 1.25  # the same for facets wider than WIDE, up to the whole thickness (measured: the mean is up to 16.6 % too low there)
 OPEN = {
-    "steep": "two faces of the new skin meet there in a corner as sharp as %.0f degrees",
-    "joint": "the new skin meets a face that stays there in a corner as sharp as %.0f degrees",
+    "steep": "two faces of the new skin meet there in an inside corner of %.0f degrees",
+    "joint": "the new skin meets a face that stays there in an inside corner of %.0f degrees",
     "long": "the faces of the new skin are wide there against the thickness of the part",
     "narrow": "a face of the new skin there is only %.2g mm wide",
 }

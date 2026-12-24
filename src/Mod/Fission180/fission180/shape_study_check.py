@@ -423,7 +423,9 @@ def measured(study, held=(), skin_of=None):
             free = (row_of >= 0) & (used & ~inside)[row_of]
             tops = skin.highest(np.where(free, np.nan_to_num(stress[row_of]), 0.0), free, CLOSE)
             top, low = tops[0], max(tops, key=lambda t: t["low"])
-            row["low"] = {"stress": low["low"], "safety": away["safety"] * away["stress"] / low["low"], "at": low["at"], "edge": low["edge"]}
+            row["low"] = {"stress": low["low"], "safety": away["safety"] * away["stress"] / low["low"], "at": low["at"], "edge": low["edge"],
+                          "long": low["crease"] is not None and skin.rough(low)}
+            row["points"] = [{"safety": away["safety"] * away["stress"] / t["stress"], "at": t["at"], "edge": skin.spots(t)[0][1]} for t in tops if t["crease"] is None]
             if low["node"] is not None:
                 row["low"]["node"] = found.node_ids[row_of[low["node"]]]
                 places.append(row["low"])
@@ -433,9 +435,9 @@ def measured(study, held=(), skin_of=None):
                 places.remove(away)
                 row["away"] = {
                     "stress": top["stress"], "safety": away["safety"] * away["stress"] / top["stress"], "at": top["at"],
-                    "even": 1.0, "edge": top["edge"], "peak": top["peak"], "open": top["open"],
-                    "where": "in a crease of %.3g degrees %s (at one point there %.4g MPa)" % (
-                        top["crease"].turn, "between its skin and a face that stays" if top["crease"].joint else "between two faces of its skin", top["peak"])}
+                    "even": 1.0, "edge": top["edge"], "peak": top["peak"], "open": top["open"], "long": skin.rough(top),
+                    "where": "in a crease, an inside corner of %.3g degrees %s (at one point there %.4g MPa)" % (
+                        180.0 - top["crease"].turn, "between its skin and a face that stays" if top["crease"].joint else "between two faces of its skin", top["peak"])}
             else:
                 n = row_of[top["node"]]
                 away.update(stress=float(stress[n]), safety=float(safety[n]), at=top["at"], node=found.node_ids[n])
@@ -551,7 +553,9 @@ def judged(rows, before=None, known=None, held=()):
                       "edge": top.get("edge", 0.0),
                       # (the place that sets the number: that of an edge at its cap is beside it)
                       "places": [[p["at"], p["edge"]] for p in [beside if top is not away and _capped(low, top) else top] if p.get("edge") and p.get("at")],
-                      "where": top.get("where") or "away from held edges", "open": top.get("open", ""), "rough": bool(row.get("rough")), "peak": top.get("peak")})
+                      "where": top.get("where") or "away from held edges", "open": top.get("open", ""),
+                      # (elements too long for a crease near the highest stress; for the very one whose mean sets the number)
+                      "rough": bool(row.get("rough")), "long": bool((beside if top is not away and _capped(low, top) else top).get("long")), "peak": top.get("peak")})
     worst = max(cases, key=lambda c: c["stress"] or 0.0)
     known_ = [c["safety"] for c in cases if c["safety"] is not None]
     return {
@@ -698,8 +702,9 @@ class Check:
         """The result, from the rows of the last solve."""
         self.job = job
         self.result = Answer(judged(rows, self.before, self.like and self.like.get("rims"), self.rims), volume=self.shape.Volume)
+        self.result["sharp"] = self._sharp(rows)
         self.result["mass"] = self.shape.Volume * float(self.setup.material.get("density") or 0.0) * 1e-9
-        self.result["notes"] = score.at_rims(self.result["rims"], self.result) + score.at_crease(self.result) + self.notes + self._worth_saying()
+        self.result["notes"] = score.at_rims(self.result["rims"], self.result) + score.at_crease(self.result) + ([score.at_corner(self.result["sharp"]["at"])] if self.result["sharp"] else []) + self.notes + self._worth_saying()
         if self.refused:
             self.result["notes"].append(UNEVEN if self.plain else OTHER_SIZE % (score.fmt(self.usual, 2), score.fmt(self.element_size, 2)))
         self.result["element"] = self.element_size  # (0: the usual size)
@@ -714,6 +719,17 @@ class Check:
             log("shape check: %s: safety factor %s, %s MPa at %s, %s; elements %s mm there, evenness %s" % (
                 case["label"], score.fmt(case["safety"] or 0.0, 4), score.fmt(case["stress"] or 0.0, 4),
                 ", ".join(score.fmt(v, 4) for v in case["at"] or ()), case["where"], score.fmt(case["edge"], 3), score.fmt(case["even"], 2)))
+
+    def _sharp(self, rows):
+        """{"safety", "at"} where the highest stress of a load case, or one within a tenth of it, lies within an element of a sharp
+        inside corner that no rule judges (the lowest of them), or None: a corner of the part as it was drawn, or one where the new skin
+        meets a round face that stays. What a held edge does is judged() already."""
+        found = [dict(p, safety=min(p["safety"], core.SAFETY_CAP)) for row in rows for p in row.get("points") or ()]
+        for place in sorted(found, key=lambda f: f["safety"]):
+            near_ = max(0.5, place["edge"])
+            if all(inside_corner(s, place["at"], near_) for s in (self.setup.shape, self.shape)) or creases.MEANS and inside_corner(self.shape, place["at"], 0.02):
+                return place
+        return None
 
     def _skin(self, mesh):
         """What the stress in the creases of a grown skin counts with: creases.Skin."""
