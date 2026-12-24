@@ -1,0 +1,7 @@
+========
+== test_generative_limits_freecad.py (55 s)
+test_every_case_ran (test_generative_limits_freecad.GenerativeLimits.test_every_case_ran) ... ok
+test_every_check_passed (test_generative_limits_freecad.GenerativeLimits.test_every_check_passed) ... ok
+----------------------------------------------------------------------
+Ran 2 tests in 54.604s
+OK

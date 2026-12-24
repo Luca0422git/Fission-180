@@ -1,0 +1,236 @@
+========
+== test_mesh_touching_freecad.py (12 s)
+test_every_case_ran (test_mesh_touching_freecad.MeshTouching.test_every_case_ran) ... ok
+test_every_check_passed (test_mesh_touching_freecad.MeshTouching.test_every_check_passed) ... ok
+test_no_crash (test_mesh_touching_freecad.MeshTouching.test_no_crash) ... ok
+----------------------------------------------------------------------
+Ran 3 tests in 11.719s
+OK
+========
+== test_mesh_big_combine_freecad.py (12 s)
+test_every_case_ran (test_mesh_big_combine_freecad.MeshBigCombine.test_every_case_ran) ... ok
+test_every_check_passed (test_mesh_big_combine_freecad.MeshBigCombine.test_every_check_passed) ... ok
+----------------------------------------------------------------------
+Ran 2 tests in 11.793s
+OK
+========
+== test_combine_used_up_freecad.py (3 s)
+test_every_case_ran (test_combine_used_up_freecad.CombineUsedUp.test_every_case_ran) ... ok
+test_every_check_passed (test_combine_used_up_freecad.CombineUsedUp.test_every_check_passed) ... ok
+----------------------------------------------------------------------
+Ran 2 tests in 3.006s
+OK
+========
+== test_combine_follow_freecad.py (5 s)
+test_every_case_ran (test_combine_follow_freecad.CombineFollow.test_every_case_ran) ... ok
+test_every_check_passed (test_combine_follow_freecad.CombineFollow.test_every_check_passed) ... ok
+----------------------------------------------------------------------
+Ran 2 tests in 4.505s
+OK
+========
+== test_mesh_convert_freecad.py (4 s)
+test_every_case_ran (test_mesh_convert_freecad.MeshConvert.test_every_case_ran) ... ok
+test_every_check_passed (test_mesh_convert_freecad.MeshConvert.test_every_check_passed) ... ok
+----------------------------------------------------------------------
+Ran 2 tests in 4.331s
+OK
+========
+== test_mesh_boolean_freecad.py (6 s)
+test_every_case_ran (test_mesh_boolean_freecad.MeshBooleanOrder.test_every_case_ran) ... ok
+test_every_check_passed (test_mesh_boolean_freecad.MeshBooleanOrder.test_every_check_passed) ... ok
+----------------------------------------------------------------------
+Ran 2 tests in 6.437s
+OK
+========
+== test_mesh_big_work_freecad.py (85 s)
+test_every_case_ran (test_mesh_big_work_freecad.MeshBigWork.test_every_case_ran) ... ok
+test_every_check_passed (test_mesh_big_work_freecad.MeshBigWork.test_every_check_passed) ... ok
+----------------------------------------------------------------------
+Ran 2 tests in 85.026s
+OK
+========
+== test_lattice_configurations_freecad.py (99 s)
+test_every_case_ran (test_lattice_configurations_freecad.LatticeConfigurations.test_every_case_ran) ... ok
+test_every_check_passed (test_lattice_configurations_freecad.LatticeConfigurations.test_every_check_passed) ... ok
+test_the_mill_found_nothing (test_lattice_configurations_freecad.LatticeConfigurations.test_the_mill_found_nothing) ... ok
+----------------------------------------------------------------------
+Ran 3 tests in 99.170s
+OK
+========
+== test_lattice_core.py (44 s)
+test_it_needs_numpy_alone (test_lattice_core.Alone.test_it_needs_numpy_alone)
+So it works on the Quest too, which has no SciPy. ... ok
+test_a_round_body (test_lattice_core.Closed.test_a_round_body) ... ok
+test_an_open_face (test_lattice_core.Closed.test_an_open_face) ... ok
+test_nothing_crosses (test_lattice_core.Closed.test_nothing_crosses) ... ok
+test_sharp_edges_stay_sharp (test_lattice_core.Closed.test_sharp_edges_stay_sharp)
+Without a skin: no point outside the box, and the lattice's own points on its edges. ... ok
+test_the_quick_look_at_a_big_lattice_is_a_slice (test_lattice_core.Closed.test_the_quick_look_at_a_big_lattice_is_a_slice) ... ok
+test_the_quick_look_is_the_lattice_alone (test_lattice_core.Closed.test_the_quick_look_is_the_lattice_alone) ... ok
+test_a_triangle_too_flat_for_a_file_goes (test_lattice_core.Flat.test_a_triangle_too_flat_for_a_file_goes)
+A box whose top has a corner a hair beside the middle of its diagonal: the flat triangle there ... ok
+test_along (test_lattice_core.Graded.test_along) ... ok
+test_between_faces_is_the_same_between_two_flat_ones (test_lattice_core.Graded.test_between_faces_is_the_same_between_two_flat_ones) ... ok
+test_from_the_skin_inward (test_lattice_core.Graded.test_from_the_skin_inward) ... ok
+test_a_shelled_box_is_filled (test_lattice_core.Hollow.test_a_shelled_box_is_filled) ... ok
+test_a_bad_cell (test_lattice_core.Refused.test_a_bad_cell) ... ok
+test_in_words (test_lattice_core.Refused.test_in_words) ... ok
+test_a_plate_with_a_hole (test_lattice_core.Skin.test_a_plate_with_a_hole)
+The sharp ends of long thin triangles were not looked at: the lattice came out through the ... ok
+test_samples_leave_no_gap (test_lattice_core.Skin.test_samples_leave_no_gap) ... ok
+test_level_and_share_are_each_others_inverse (test_lattice_core.Solidity.test_level_and_share_are_each_others_inverse) ... ok
+test_struts_by_hand (test_lattice_core.Solidity.test_struts_by_hand) ... ok
+test_the_struts_are_as_thick_as_asked (test_lattice_core.Solidity.test_the_struts_are_as_thick_as_asked)
+A Cross' rod cut across between two nodes: its area is that of circles of the asked diameter, ... ok
+test_the_walls_are_as_thick_as_asked (test_lattice_core.Solidity.test_the_walls_are_as_thick_as_asked)
+From faces in the middle of the block straight through the wall to its other side. ... ok
+test_walls_against_the_tube_formula (test_lattice_core.Solidity.test_walls_against_the_tube_formula) ... ok
+test_what_is_asked_comes_out (test_lattice_core.Solidity.test_what_is_asked_comes_out)
+Within 2 points, with a skin and without: the volume of the mesh against the box's. ... ok
+test_a_ball_of_marching_cubes (test_lattice_core.Surfaces.test_a_ball_of_marching_cubes) ... ok
+test_marching_cubes_closes_every_pattern (test_lattice_core.Surfaces.test_marching_cubes_closes_every_pattern) ... ok
+test_crossings_are_found (test_lattice_core.TheCheckItself.test_crossings_are_found)
+Two boxes: apart, touching, one through the other; and a triangle folded onto its neighbour. ... ok
+test_faces_folded_on_each_other_are_seen (test_lattice_core.Tidy.test_faces_folded_on_each_other_are_seen)
+A flap of no thickness is what bringing points together can leave. ... ok
+test_no_shortest_edges_are_left_where_they_can_go (test_lattice_core.Tidy.test_no_shortest_edges_are_left_where_they_can_go) ... ok
+test_a_frame_has_more_surface_than_its_box (test_lattice_core.TooMuch.test_a_frame_has_more_surface_than_its_box) ... ok
+test_a_thin_rod_askew_is_refused_before_it_starts (test_lattice_core.TooMuch.test_a_thin_rod_askew_is_refused_before_it_starts)
+Few triangles, but its box is nearly empty and the grid goes through all of it: 100 GB. ... ok
+test_lumps (test_lattice_core.TooMuch.test_lumps) ... ok
+test_the_count_told_before (test_lattice_core.TooMuch.test_the_count_told_before)
+Within a factor of 1.5 of what comes out: flat, round and slanted, with and without a skin. ... ok
+test_the_count_told_before_a_blend (test_lattice_core.TooMuch.test_the_count_told_before_a_blend)
+A blend thins the walls, which needs a finer grid: it was told 2 to 5 times too low. ... ok
+----------------------------------------------------------------------
+Ran 32 tests in 43.881s
+OK
+========
+== test_mesh_boolean_core.py (25 s)
+test_an_open_body_is_refused (test_mesh_boolean_core.Behaviour.test_an_open_body_is_refused) ... ok
+test_inside_out_bodies_are_turned_round (test_mesh_boolean_core.Behaviour.test_inside_out_bodies_are_turned_round) ... ok
+test_progress_and_cancel (test_mesh_boolean_core.Behaviour.test_progress_and_cancel) ... ok
+test_unknown_operation (test_mesh_boolean_core.Behaviour.test_unknown_operation) ... ok
+test_apart (test_mesh_boolean_core.Boxes.test_apart) ... ok
+test_crossing (test_mesh_boolean_core.Boxes.test_crossing) ... ok
+test_flush_with_a_side (test_mesh_boolean_core.Boxes.test_flush_with_a_side) ... ok
+test_identical_with_other_diagonals (test_mesh_boolean_core.Boxes.test_identical_with_other_diagonals) ... ok
+test_random_boxes_on_a_grid (test_mesh_boolean_core.Boxes.test_random_boxes_on_a_grid) ... ok
+test_resting_on_an_edge (test_mesh_boolean_core.Boxes.test_resting_on_an_edge) ... ok
+test_side_by_side_share_a_face_and_join_into_one (test_mesh_boolean_core.Boxes.test_side_by_side_share_a_face_and_join_into_one) ... ok
+test_stacked (test_mesh_boolean_core.Boxes.test_stacked) ... ok
+test_turned_and_rounded_to_single_precision (test_mesh_boolean_core.Boxes.test_turned_and_rounded_to_single_precision) ... ok
+test_a_flat_facet_is_taken_out (test_mesh_boolean_core.FlatFacets.test_a_flat_facet_is_taken_out) ... ok
+test_one_sphere_two_ways_at_10000_faces_in_seconds (test_mesh_boolean_core.NearlyCoincident.test_one_sphere_two_ways_at_10000_faces_in_seconds) ... ok
+test_memory (test_mesh_boolean_core.PairsOfBoxes.test_memory)
+Large ones beside tiny ones, about what an optimized part has: not noticeably more memory than before. ... ok
+test_nothing_there (test_mesh_boolean_core.PairsOfBoxes.test_nothing_there) ... ok
+test_one_over_the_whole_field (test_mesh_boolean_core.PairsOfBoxes.test_one_over_the_whole_field) ... ok
+test_random (test_mesh_boolean_core.PairsOfBoxes.test_random) ... ok
+test_touching_only (test_mesh_boolean_core.PairsOfBoxes.test_touching_only) ... ok
+test_small_portions_same_pairs (test_mesh_boolean_core.Portions.test_small_portions_same_pairs) ... ok
+test_inside_touching_at_the_top (test_mesh_boolean_core.RoundBodies.test_inside_touching_at_the_top) ... ok
+test_one_sphere_two_ways (test_mesh_boolean_core.RoundBodies.test_one_sphere_two_ways) ... ok
+test_random_bodies_agree_with_each_other (test_mesh_boolean_core.RoundBodies.test_random_bodies_agree_with_each_other) ... ok
+test_two_spheres_of_10000_faces (test_mesh_boolean_core.RoundBodies.test_two_spheres_of_10000_faces) ... ok
+test_cubes_stacked_in_one_body_lose_their_inner_wall (test_mesh_boolean_core.SelfCrossing.test_cubes_stacked_in_one_body_lose_their_inner_wall) ... ok
+test_three_surfaces_meeting_at_a_point (test_mesh_boolean_core.SelfCrossing.test_three_surfaces_meeting_at_a_point) ... ok
+test_two_boxes_crossing_in_one_body (test_mesh_boolean_core.SelfCrossing.test_two_boxes_crossing_in_one_body) ... ok
+test_two_crossing_spheres_in_one_body (test_mesh_boolean_core.SelfCrossing.test_two_crossing_spheres_in_one_body) ... ok
+test_a_clean_body_is_left_alone (test_mesh_boolean_core.Untangle.test_a_clean_body_is_left_alone) ... ok
+test_two_crossing_spheres_in_one_body (test_mesh_boolean_core.Untangle.test_two_crossing_spheres_in_one_body) ... ok
+----------------------------------------------------------------------
+Ran 31 tests in 25.094s
+OK
+========
+== test_lattice_freecad.py (264 s)
+test_every_case_ran (test_lattice_freecad.Lattices.test_every_case_ran) ... ok
+test_every_check_passed (test_lattice_freecad.Lattices.test_every_check_passed) ... ok
+----------------------------------------------------------------------
+Ran 2 tests in 263.811s
+OK
+========
+== test_mesh_touching.py (0 s)
+test_above_single_precision (test_mesh_touching.Tolerance.test_above_single_precision) ... ok
+test_grows_with_size_and_distance (test_mesh_touching.Tolerance.test_grows_with_size_and_distance) ... ok
+test_never_zero (test_mesh_touching.Tolerance.test_never_zero) ... ok
+test_words (test_mesh_touching.Tolerance.test_words) ... ok
+test_beyond_the_tolerance (test_mesh_touching.Touching.test_beyond_the_tolerance) ... ok
+test_corner_counts_within_a_tenth_of_the_tolerance (test_mesh_touching.Touching.test_corner_counts_within_a_tenth_of_the_tolerance) ... ok
+test_corner_just_beside_the_face_does_not_touch (test_mesh_touching.Touching.test_corner_just_beside_the_face_does_not_touch) ... ok
+test_corner_on_a_face (test_mesh_touching.Touching.test_corner_on_a_face) ... ok
+test_corner_on_an_edge_of_a_facet (test_mesh_touching.Touching.test_corner_on_an_edge_of_a_facet) ... ok
+test_crossing_bodies_do_not_touch (test_mesh_touching.Touching.test_crossing_bodies_do_not_touch) ... ok
+test_crossing_in_one_plane_without_a_corner_inside (test_mesh_touching.Touching.test_crossing_in_one_plane_without_a_corner_inside) ... ok
+test_degenerate_facets_are_ignored (test_mesh_touching.Touching.test_degenerate_facets_are_ignored) ... ok
+test_edge_on_a_face (test_mesh_touching.Touching.test_edge_on_a_face) ... ok
+test_either_order (test_mesh_touching.Touching.test_either_order) ... ok
+test_empty (test_mesh_touching.Touching.test_empty) ... ok
+test_facet_order_and_density_do_not_matter (test_mesh_touching.Touching.test_facet_order_and_density_do_not_matter) ... ok
+test_far_apart (test_mesh_touching.Touching.test_far_apart) ... ok
+test_flush_pocket (test_mesh_touching.Touching.test_flush_pocket) ... ok
+test_hovering_corner_does_not_touch (test_mesh_touching.Touching.test_hovering_corner_does_not_touch) ... ok
+test_identical (test_mesh_touching.Touching.test_identical) ... ok
+test_one_floor (test_mesh_touching.Touching.test_one_floor) ... ok
+test_one_inside_the_other_does_not_touch (test_mesh_touching.Touching.test_one_inside_the_other_does_not_touch) ... ok
+test_plane_is_reported_before_touch (test_mesh_touching.Touching.test_plane_is_reported_before_touch) ... ok
+test_side_by_side (test_mesh_touching.Touching.test_side_by_side) ... ok
+test_stacked (test_mesh_touching.Touching.test_stacked) ... ok
+test_within_the_tolerance (test_mesh_touching.Touching.test_within_the_tolerance) ... ok
+----------------------------------------------------------------------
+Ran 26 tests in 0.015s
+OK
+========
+== test_mesh_boolean_confirm.py (0 s)
+test_a_changed_result_is_taken_at_once (test_mesh_boolean_confirm.BooleanConfirm.test_a_changed_result_is_taken_at_once) ... ok
+test_a_real_nothing_is_kept_when_another_order_agrees (test_mesh_boolean_confirm.BooleanConfirm.test_a_real_nothing_is_kept_when_another_order_agrees) ... [Fission 180] mesh Cut: computed again with the faces in another order (1)
+ok
+test_bodies_apart_need_no_second_order (test_mesh_boolean_confirm.BooleanConfirm.test_bodies_apart_need_no_second_order) ... ok
+test_cut_left_whole_is_computed_again (test_mesh_boolean_confirm.BooleanConfirm.test_cut_left_whole_is_computed_again) ... [Fission 180] mesh Cut: computed again with the faces in another order (1)
+ok
+test_did_nothing_never_raises (test_mesh_boolean_confirm.BooleanConfirm.test_did_nothing_never_raises) ... ok
+test_empty_intersect_is_computed_again (test_mesh_boolean_confirm.BooleanConfirm.test_empty_intersect_is_computed_again) ... [Fission 180] mesh Intersect: computed again with the faces in another order (1)
+ok
+test_join_of_both_volumes_is_computed_again (test_mesh_boolean_confirm.BooleanConfirm.test_join_of_both_volumes_is_computed_again) ... [Fission 180] mesh Join: computed again with the faces in another order (1)
+ok
+test_nothing_then_only_open_results_keeps_the_first_as_before (test_mesh_boolean_confirm.BooleanConfirm.test_nothing_then_only_open_results_keeps_the_first_as_before) ... ok
+test_cancel_stops_without_another_way (test_mesh_boolean_confirm.CorefinedFirst.test_cancel_stops_without_another_way) ... ok
+test_its_answer_is_taken_and_nothing_else_runs (test_mesh_boolean_confirm.CorefinedFirst.test_its_answer_is_taken_and_nothing_else_runs) ... ok
+test_no_answer_falls_back_to_the_mesh_booleans (test_mesh_boolean_confirm.CorefinedFirst.test_no_answer_falls_back_to_the_mesh_booleans) ... ok
+test_nothing_done_big_bodies_keep_the_exact_answer_over_mesh_booleans (test_mesh_boolean_confirm.CorefinedFirst.test_nothing_done_big_bodies_keep_the_exact_answer_over_mesh_booleans) ... [Fission 180] mesh Cut: FreeCAD's mesh booleans changed the body where the exact way did not; the exact way's answer is kept
+ok
+test_nothing_done_confirmed_by_the_solids_is_kept (test_mesh_boolean_confirm.CorefinedFirst.test_nothing_done_confirmed_by_the_solids_is_kept) ... ok
+test_nothing_done_small_bodies_take_the_solids_answer_when_they_differ (test_mesh_boolean_confirm.CorefinedFirst.test_nothing_done_small_bodies_take_the_solids_answer_when_they_differ) ... [Fission 180] WARNING: mesh Cut: the two ways disagree (nothing changed / changed): the solids' answer is taken
+ok
+----------------------------------------------------------------------
+Ran 14 tests in 0.043s
+OK
+========
+== test_lattice_blend_drain_core.py (93 s)
+test_in_the_hollow_of_a_body_and_with_an_open_face (test_lattice_blend_drain_core.Blend.test_in_the_hollow_of_a_body_and_with_an_open_face) ... ok
+test_in_words (test_lattice_blend_drain_core.Blend.test_in_words) ... ok
+test_no_pockets_are_cut_off_in_the_corners (test_lattice_blend_drain_core.Blend.test_no_pockets_are_cut_off_in_the_corners)
+Rounding closes narrow ways into the corners of the skin: what is behind them is filled, not left. ... ok
+test_none_is_the_mesh_there_was (test_lattice_blend_drain_core.Blend.test_none_is_the_mesh_there_was) ... ok
+test_the_corner_is_as_round_as_asked (test_lattice_blend_drain_core.Blend.test_the_corner_is_as_round_as_asked)
+Struts of radius 1, 8 mm apart, that end square on a skin: every point of the mesh in their corners. ... ok
+test_the_skin_of_a_plate_with_a_hole (test_lattice_blend_drain_core.Blend.test_the_skin_of_a_plate_with_a_hole)
+Long thin triangles: a tenth to a fifth of the skin was left there, with a blend and drain holes too ... ok
+test_the_solidity_stays_as_asked (test_lattice_blend_drain_core.Blend.test_the_solidity_stays_as_asked) ... ok
+test_every_cell_shape_gets_its_holes (test_lattice_blend_drain_core.Drain.test_every_cell_shape_gets_its_holes)
+A gyroid and its kin have two empty spaces, struts one; each gets a hole and none stays closed. ... ok
+test_in_the_picked_faces_near_a_point (test_lattice_blend_drain_core.Drain.test_in_the_picked_faces_near_a_point) ... ok
+test_standing_walls_have_many_spaces (test_lattice_blend_drain_core.Drain.test_standing_walls_have_many_spaces)
+The 2.5D X-Cell's are pipes along z: each has a hole from below, but the slim ones at the skin. ... ok
+test_the_holes_are_round_and_as_wide_as_asked (test_lattice_blend_drain_core.Drain.test_the_holes_are_round_and_as_wide_as_asked) ... ok
+test_the_hollow_of_a_body_with_a_blend (test_lattice_blend_drain_core.Drain.test_the_hollow_of_a_body_with_a_blend) ... ok
+test_the_quick_look_shows_where (test_lattice_blend_drain_core.Drain.test_the_quick_look_shows_where) ... ok
+test_the_skin_beside_a_hole_stays (test_lattice_blend_drain_core.Drain.test_the_skin_beside_a_hole_stays)
+A wide hole into a pipe at the side took the skin there with it: 0.22 mm of 1.5 were left. ... ok
+test_two_bodies_and_an_open_face (test_lattice_blend_drain_core.Drain.test_two_bodies_and_an_open_face) ... ok
+test_up_is_told (test_lattice_blend_drain_core.Drain.test_up_is_told)
+Holes from below, whichever way that is; the body turned as well. ... ok
+test_why_not (test_lattice_blend_drain_core.Drain.test_why_not) ... ok
+----------------------------------------------------------------------
+Ran 17 tests in 93.188s
+OK

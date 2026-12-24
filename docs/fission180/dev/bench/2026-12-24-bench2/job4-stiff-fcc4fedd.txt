@@ -1,0 +1,476 @@
+    1.4 s  Waiting
+    1.5 s  Filling the space with cubes
+    1.6 s  Finding the shape
+    2.2 s  Round 1: 32.6 % of the material
+    2.3 s  Round 2: 30.0 % of the material
+    2.4 s  Round 3: 30.0 % of the material
+    2.6 s  Round 4: 30.0 % of the material
+    2.8 s  Round 6: 30.0 % of the material
+    3.0 s  Round 8: 30.0 % of the material
+    3.1 s  Round 10: 30.0 % of the material
+    3.3 s  Round 11: 30.0 % of the material
+    3.5 s  Round 12: 30.0 % of the material
+    3.6 s  Round 13: 30.0 % of the material
+    3.7 s  Round 14: 30.0 % of the material
+    3.8 s  Round 15: 30.0 % of the material
+    3.9 s  Round 16: 30.0 % of the material
+    4.1 s  Round 17: 30.0 % of the material
+    4.2 s  Round 18: 30.0 % of the material
+    4.3 s  Round 19: 30.0 % of the material
+    4.4 s  Round 20: 30.0 % of the material
+    4.6 s  Round 21: 30.0 % of the material
+    4.8 s  Round 22: 30.0 % of the material
+    5.0 s  Round 23: 30.0 % of the material
+    5.2 s  Round 24: 30.0 % of the material
+    5.4 s  Round 25: 30.0 % of the material
+    5.6 s  Round 26: 30.0 % of the material
+    5.8 s  Round 27: 30.0 % of the material
+    6.0 s  Round 28: 30.0 % of the material
+    6.2 s  Round 29: 30.0 % of the material
+    6.4 s  Round 30: 30.0 % of the material
+    6.8 s  Round 31: 30.0 % of the material
+    7.2 s  Round 32: 30.0 % of the material
+    7.6 s  Round 33: 30.0 % of the material
+    8.0 s  Round 34: 30.0 % of the material
+    8.4 s  Round 35: 30.0 % of the material
+    8.9 s  Round 36: 30.0 % of the material
+    9.3 s  Round 37: 30.0 % of the material
+    9.8 s  Round 38: 30.0 % of the material
+   10.2 s  Round 39: 30.0 % of the material
+   10.7 s  Round 40: 30.0 % of the material
+   11.0 s  Round 1: 30.8 % of the material
+   11.1 s  Round 2: 30.1 % of the material
+   11.3 s  Round 3: 30.0 % of the material
+   11.4 s  Round 4: 30.0 % of the material
+   11.6 s  Round 5: 30.0 % of the material
+   11.7 s  Round 6: 30.0 % of the material
+   11.9 s  Round 7: 30.0 % of the material
+   12.0 s  Round 8: 30.0 % of the material
+   12.1 s  Round 9: 30.0 % of the material
+   12.2 s  Round 10: 30.0 % of the material
+   12.4 s  Round 11: 30.0 % of the material
+   12.6 s  Round 12: 30.0 % of the material
+   12.8 s  Round 13: 30.0 % of the material
+   12.9 s  Round 14: 30.0 % of the material
+   13.1 s  Round 15: 30.0 % of the material
+   13.2 s  Round 16: 30.0 % of the material
+   13.4 s  Round 17: 30.0 % of the material
+   13.5 s  Round 18: 30.0 % of the material
+   13.7 s  Round 19: 30.0 % of the material
+   13.8 s  Round 20: 30.0 % of the material
+   14.0 s  Round 21: 30.0 % of the material
+   14.2 s  Round 22: 30.0 % of the material
+   14.5 s  Round 23: 30.0 % of the material
+   14.7 s  Round 24: 30.0 % of the material
+   14.9 s  Round 25: 30.0 % of the material
+   15.1 s  Round 26: 30.0 % of the material
+   15.3 s  Round 27: 30.0 % of the material
+   15.5 s  Round 28: 30.0 % of the material
+   15.6 s  Round 29: 30.0 % of the material
+   15.8 s  Round 30: 30.0 % of the material
+   16.1 s  Round 31: 30.0 % of the material
+   16.5 s  Round 32: 30.0 % of the material
+   16.8 s  Round 33: 30.0 % of the material
+   17.2 s  Round 34: 30.0 % of the material
+   17.5 s  Round 35: 30.0 % of the material
+   17.8 s  Round 36: 30.0 % of the material
+   18.1 s  Round 37: 30.0 % of the material
+   18.5 s  Round 38: 30.0 % of the material
+   18.8 s  Round 39: 30.0 % of the material
+   19.1 s  Round 40: 30.0 % of the material
+   20.4 s  Round 41: 26.1 % of the material
+   20.9 s  Round 42: 30.0 % of the material
+   21.5 s  Round 43: 30.0 % of the material
+   22.0 s  Round 44: 30.0 % of the material
+   22.7 s  Round 45: 30.0 % of the material
+   23.2 s  Round 46: 30.0 % of the material
+   23.7 s  Round 47: 30.0 % of the material
+   24.2 s  Round 48: 30.0 % of the material
+   24.8 s  Round 49: 30.0 % of the material
+   25.5 s  Round 50: 30.0 % of the material
+   27.5 s  Round 51: 28.3 % of the material
+   29.5 s  Round 52: 30.0 % of the material
+   30.2 s  Round 53: 30.0 % of the material
+   30.7 s  Round 54: 30.0 % of the material
+   31.1 s  Round 55: 30.0 % of the material
+   31.6 s  Round 56: 30.0 % of the material
+   32.0 s  Round 57: 30.0 % of the material
+   32.4 s  Round 58: 30.0 % of the material
+   32.7 s  Round 59: 30.0 % of the material
+   33.2 s  Round 60: 30.0 % of the material
+   33.5 s  Round 61: 29.1 % of the material
+   33.9 s  Round 62: 30.8 % of the material
+   34.2 s  Round 63: 30.3 % of the material
+   34.6 s  Round 64: 30.3 % of the material
+   34.9 s  Round 65: 30.4 % of the material
+   35.3 s  Round 66: 30.5 % of the material
+   35.6 s  Round 67: 30.6 % of the material
+   36.0 s  Round 68: 30.7 % of the material
+   36.3 s  Round 69: 30.7 % of the material
+   36.7 s  Round 70: 30.8 % of the material
+   37.4 s  Round 1: 30.8 % of the material
+   37.6 s  Round 2: 30.0 % of the material
+   37.7 s  Round 3: 30.0 % of the material
+   37.8 s  Round 4: 30.0 % of the material
+   38.0 s  Round 5: 30.0 % of the material
+   38.1 s  Round 6: 30.0 % of the material
+   38.2 s  Round 7: 30.0 % of the material
+   38.3 s  Round 8: 30.0 % of the material
+   38.5 s  Round 9: 30.0 % of the material
+   38.6 s  Round 11: 30.0 % of the material
+   38.8 s  Round 13: 30.0 % of the material
+   39.0 s  Round 15: 30.0 % of the material
+   39.3 s  Round 17: 30.0 % of the material
+   39.4 s  Round 18: 30.0 % of the material
+   39.6 s  Round 19: 30.0 % of the material
+   39.7 s  Round 20: 30.0 % of the material
+   39.9 s  Round 21: 30.0 % of the material
+   40.0 s  Round 22: 30.0 % of the material
+   40.2 s  Round 23: 30.0 % of the material
+   40.3 s  Round 24: 30.0 % of the material
+   40.4 s  Round 25: 30.0 % of the material
+   40.6 s  Round 26: 30.0 % of the material
+   40.7 s  Round 27: 30.0 % of the material
+   40.8 s  Round 28: 30.0 % of the material
+   40.9 s  Round 29: 30.0 % of the material
+   41.1 s  Round 30: 30.0 % of the material
+   41.2 s  Round 31: 30.0 % of the material
+   41.3 s  Round 32: 30.0 % of the material
+   41.5 s  Round 33: 30.0 % of the material
+   41.7 s  Round 34: 30.0 % of the material
+   41.9 s  Round 35: 30.0 % of the material
+   42.2 s  Round 36: 30.0 % of the material
+   42.3 s  Round 37: 30.0 % of the material
+   42.5 s  Round 38: 30.0 % of the material
+   42.7 s  Round 39: 30.0 % of the material
+   42.9 s  Round 40: 30.0 % of the material
+   43.0 s  Round 41: 30.0 % of the material
+   43.1 s  Round 42: 30.0 % of the material
+   43.3 s  Round 43: 30.0 % of the material
+   43.4 s  Round 44: 30.0 % of the material
+   43.5 s  Round 45: 30.0 % of the material
+   43.6 s  Round 46: 30.0 % of the material
+   43.8 s  Round 47: 30.0 % of the material
+   43.9 s  Round 48: 30.0 % of the material
+   44.3 s  Round 49: 30.0 % of the material
+   44.6 s  Round 50: 30.0 % of the material
+   45.0 s  Round 51: 30.0 % of the material
+   45.3 s  Round 52: 30.0 % of the material
+   45.6 s  Round 53: 30.0 % of the material
+   45.9 s  Round 54: 30.0 % of the material
+   46.3 s  Round 55: 30.0 % of the material
+   46.6 s  Round 56: 30.0 % of the material
+   46.9 s  Round 57: 30.0 % of the material
+   47.3 s  Round 58: 30.0 % of the material
+   47.6 s  Round 59: 30.0 % of the material
+   48.0 s  Round 60: 30.0 % of the material
+   48.3 s  Round 61: 30.0 % of the material
+   48.6 s  Round 62: 30.0 % of the material
+   48.9 s  Round 63: 30.0 % of the material
+   49.3 s  Round 64: 30.0 % of the material
+   49.8 s  Round 65: 26.2 % of the material
+   50.2 s  Round 66: 28.4 % of the material
+   50.7 s  Round 67: 30.0 % of the material
+   51.2 s  Round 68: 30.0 % of the material
+   51.7 s  Round 69: 30.0 % of the material
+   52.2 s  Round 70: 30.0 % of the material
+   52.8 s  Round 71: 30.0 % of the material
+   53.5 s  Round 72: 30.0 % of the material
+   54.1 s  Round 73: 30.0 % of the material
+   54.7 s  Round 74: 30.0 % of the material
+   55.3 s  Round 75: 30.0 % of the material
+   55.9 s  Round 76: 30.0 % of the material
+   56.5 s  Round 77: 30.0 % of the material
+   57.2 s  Round 78: 30.0 % of the material
+   57.8 s  Round 79: 30.0 % of the material
+   58.3 s  Round 80: 30.0 % of the material
+   59.8 s  Round 81: 26.7 % of the material
+   60.6 s  Round 82: 28.5 % of the material
+   61.5 s  Round 83: 30.0 % of the material
+   62.1 s  Round 84: 30.0 % of the material
+   62.6 s  Round 85: 30.0 % of the material
+   63.2 s  Round 86: 30.0 % of the material
+   63.6 s  Round 87: 30.0 % of the material
+   64.0 s  Round 88: 30.0 % of the material
+   64.4 s  Round 89: 30.0 % of the material
+   64.8 s  Round 90: 30.0 % of the material
+   65.2 s  Round 91: 30.0 % of the material
+   65.6 s  Round 92: 30.0 % of the material
+   66.0 s  Round 93: 30.0 % of the material
+   66.3 s  Round 94: 30.0 % of the material
+   66.6 s  Round 95: 30.0 % of the material
+   66.9 s  Round 96: 30.0 % of the material
+   67.3 s  Round 97: 28.9 % of the material
+   67.6 s  Round 98: 29.4 % of the material
+   67.9 s  Round 99: 30.3 % of the material
+   68.2 s  Round 100: 30.1 % of the material
+   68.5 s  Round 101: 30.1 % of the material
+   68.8 s  Round 102: 30.1 % of the material
+   69.1 s  Round 103: 30.1 % of the material
+   69.4 s  Round 104: 30.1 % of the material
+   69.7 s  Round 105: 30.1 % of the material
+   69.9 s  Round 106: 30.1 % of the material
+   70.2 s  Round 107: 30.1 % of the material
+   70.5 s  Round 108: 30.1 % of the material
+   70.7 s  Round 109: 30.2 % of the material
+   71.0 s  Round 110: 30.2 % of the material
+   71.2 s  Round 111: 30.2 % of the material
+   71.5 s  Round 112: 30.2 % of the material
+   71.9 s  Finding the shape
+   72.4 s  Round 1: 45.1 % of the material
+   72.5 s  Round 2: 45.1 % of the material
+   72.7 s  Round 3: 45.1 % of the material
+   72.8 s  Round 4: 45.1 % of the material
+   72.9 s  Round 5: 45.1 % of the material
+   73.1 s  Round 6: 45.1 % of the material
+   73.2 s  Round 7: 45.1 % of the material
+   73.3 s  Round 8: 45.1 % of the material
+   73.6 s  Round 10: 45.1 % of the material
+   73.7 s  Round 11: 45.1 % of the material
+   73.9 s  Round 12: 45.1 % of the material
+   74.0 s  Round 13: 45.1 % of the material
+   74.2 s  Round 15: 45.1 % of the material
+   74.3 s  Round 16: 45.1 % of the material
+   74.4 s  Round 18: 45.1 % of the material
+   74.6 s  Round 20: 45.1 % of the material
+   74.8 s  Round 21: 45.1 % of the material
+   74.9 s  Round 22: 45.1 % of the material
+   75.1 s  Round 23: 45.1 % of the material
+   75.3 s  Round 24: 45.1 % of the material
+   75.4 s  Round 25: 45.1 % of the material
+   75.6 s  Round 26: 45.1 % of the material
+   75.7 s  Round 27: 45.1 % of the material
+   75.8 s  Round 28: 45.1 % of the material
+   75.9 s  Round 29: 45.1 % of the material
+   76.0 s  Round 30: 45.1 % of the material
+   76.3 s  Round 31: 45.0 % of the material
+   76.5 s  Round 32: 45.1 % of the material
+   76.8 s  Round 33: 45.1 % of the material
+   77.0 s  Round 34: 45.1 % of the material
+   77.2 s  Round 35: 45.1 % of the material
+   77.5 s  Round 36: 45.1 % of the material
+   77.8 s  Round 37: 45.1 % of the material
+   78.0 s  Round 38: 45.1 % of the material
+   78.3 s  Round 39: 45.1 % of the material
+   78.5 s  Round 40: 45.1 % of the material
+   78.8 s  Round 41: 45.1 % of the material
+   79.1 s  Round 42: 45.0 % of the material
+   79.5 s  Round 43: 45.1 % of the material
+   79.9 s  Round 44: 45.1 % of the material
+   80.2 s  Round 45: 45.1 % of the material
+   80.5 s  Round 46: 45.1 % of the material
+   80.9 s  Round 47: 45.1 % of the material
+   81.2 s  Round 48: 45.1 % of the material
+   81.6 s  Round 49: 45.1 % of the material
+   82.0 s  Round 50: 45.1 % of the material
+   82.7 s  Round 51: 40.8 % of the material
+   83.1 s  Round 52: 45.1 % of the material
+   83.6 s  Round 53: 45.1 % of the material
+   84.0 s  Round 54: 45.1 % of the material
+   84.4 s  Round 55: 45.1 % of the material
+   84.8 s  Round 56: 45.1 % of the material
+   85.2 s  Round 57: 45.1 % of the material
+   85.7 s  Round 58: 45.1 % of the material
+   86.1 s  Round 59: 45.1 % of the material
+   86.5 s  Round 60: 45.1 % of the material
+   88.7 s  Round 61: 41.4 % of the material
+   89.3 s  Round 62: 45.1 % of the material
+   89.8 s  Round 63: 45.1 % of the material
+   90.2 s  Round 64: 45.1 % of the material
+   90.5 s  Round 65: 45.1 % of the material
+   90.9 s  Round 66: 45.1 % of the material
+   91.3 s  Round 67: 45.1 % of the material
+   91.7 s  Round 68: 45.1 % of the material
+   92.1 s  Round 69: 45.1 % of the material
+   92.4 s  Round 70: 45.1 % of the material
+   93.0 s  Round 1: 45.1 % of the material
+   93.2 s  Round 2: 45.1 % of the material
+   93.3 s  Round 3: 45.1 % of the material
+   93.4 s  Round 4: 45.1 % of the material
+   93.6 s  Round 5: 45.1 % of the material
+   93.7 s  Round 6: 45.1 % of the material
+   93.9 s  Round 7: 45.1 % of the material
+   94.0 s  Round 8: 45.1 % of the material
+   94.1 s  Round 9: 45.1 % of the material
+   94.3 s  Round 11: 45.1 % of the material
+   94.5 s  Round 12: 45.1 % of the material
+   94.6 s  Round 13: 45.1 % of the material
+   94.8 s  Round 15: 45.1 % of the material
+   94.9 s  Round 16: 45.1 % of the material
+   95.0 s  Round 17: 45.1 % of the material
+   95.1 s  Round 18: 45.1 % of the material
+   95.2 s  Round 19: 45.1 % of the material
+   95.5 s  Round 21: 45.1 % of the material
+   95.7 s  Round 22: 45.1 % of the material
+   95.9 s  Round 23: 45.1 % of the material
+   96.0 s  Round 24: 45.1 % of the material
+   96.2 s  Round 25: 45.1 % of the material
+   96.4 s  Round 26: 45.1 % of the material
+   96.5 s  Round 27: 45.1 % of the material
+   96.6 s  Round 28: 45.1 % of the material
+   96.7 s  Round 29: 45.1 % of the material
+   96.9 s  Round 30: 45.1 % of the material
+   97.1 s  Round 31: 45.1 % of the material
+   97.3 s  Round 32: 45.1 % of the material
+   97.6 s  Round 33: 45.1 % of the material
+   97.8 s  Round 34: 45.1 % of the material
+   98.0 s  Round 35: 45.1 % of the material
+   98.2 s  Round 36: 45.1 % of the material
+   98.4 s  Round 37: 45.1 % of the material
+   98.6 s  Round 38: 45.1 % of the material
+   98.8 s  Round 39: 45.1 % of the material
+   99.0 s  Round 40: 45.1 % of the material
+   99.3 s  Round 41: 45.1 % of the material
+   99.6 s  Round 42: 45.1 % of the material
+   99.8 s  Round 43: 45.1 % of the material
+  100.0 s  Round 44: 45.1 % of the material
+  100.2 s  Round 45: 45.1 % of the material
+  100.4 s  Round 46: 45.1 % of the material
+  100.6 s  Round 47: 45.1 % of the material
+  100.7 s  Round 48: 45.1 % of the material
+  100.9 s  Round 49: 45.1 % of the material
+  101.0 s  Round 50: 45.1 % of the material
+  101.3 s  Round 51: 43.2 % of the material
+  101.5 s  Round 52: 45.1 % of the material
+  101.8 s  Round 53: 45.1 % of the material
+  102.0 s  Round 54: 45.1 % of the material
+  102.3 s  Round 55: 45.1 % of the material
+  102.6 s  Round 56: 45.1 % of the material
+  102.8 s  Round 57: 45.1 % of the material
+  103.0 s  Round 58: 45.1 % of the material
+  103.3 s  Round 59: 45.1 % of the material
+  103.5 s  Round 60: 45.1 % of the material
+  103.8 s  Round 61: 42.6 % of the material
+  104.0 s  Round 62: 45.9 % of the material
+  104.3 s  Round 63: 45.5 % of the material
+  104.5 s  Round 64: 45.6 % of the material
+  104.8 s  Round 65: 45.7 % of the material
+  105.0 s  Round 66: 45.2 % of the material
+  105.2 s  Round 67: 45.2 % of the material
+  105.4 s  Round 68: 45.4 % of the material
+  105.7 s  Round 69: 45.5 % of the material
+  105.9 s  Round 70: 45.7 % of the material
+  106.3 s  Finding the shape
+  106.9 s  Reading the cubes
+  107.2 s  Smoothing the surface
+  107.5 s  Finding the volume
+  108.7 s  Making the surface
+  111.5 s  Cutting it to the original body
+  143.0 s  Finding the volume
+  143.2 s  Making the surface
+  145.7 s  Cutting it to the original body
+  178.1 s  Measuring it
+  181.2 s  Making the solid
+  280.0 s  Finding the volume
+  281.3 s  Making the surface
+  285.1 s  Cutting it to the original body
+  320.7 s  Finding the volume
+  320.9 s  Making the surface
+  323.4 s  Cutting it to the original body
+  356.5 s  Measuring it
+  359.3 s  Making the solid
+  467.1 s  Done
+  467.4 s  Checking it with a Static Stress study
+  537.2 s  Trying again: the check found a safety factor of 1.69
+  537.3 s  Try 2: finding the shape
+  537.9 s  Try 2: reading the cubes
+  538.2 s  Try 2: smoothing the surface
+  538.5 s  Try 2: finding the volume
+  539.6 s  Try 2: making the surface
+  542.3 s  Try 2: cutting it to the original body
+  578.2 s  Try 2: finding the volume
+  578.6 s  Try 2: making the surface
+  581.0 s  Try 2: cutting it to the original body
+  616.6 s  Try 2: measuring it
+  619.5 s  Try 2: making the solid
+  696.4 s  Try 2: done
+  696.5 s  Checking it with a Static Stress study
+Recompute......
+Recompute......
+Recompute......
+[Fission 180] Generative Study 1: 1 outcomes to work out
+[Fission 180] Generative Study 1: outcome 1, a search for the objective
+[Fission 180] Generative Study 1: outcome 1, 26.54 g is estimated to give a safety factor of 0.808 where 2 is asked: searching for 39.17 g
+Recompute......
+  ElementDimension: 3
+  /tmp/fission180_sim_rk55hvlo/SimModel_Geometry.brep
+  /tmp/fission180_sim_rk55hvlo/SimModel_Mesh.unv
+  /tmp/fission180_sim_rk55hvlo/shape2mesh.geo
+[Fission 180] simulation Study 1 - Static Stress solved: 28330 nodes, max von Mises 196.1 MPa, max displacement 0.2933 mm
+[Fission 180] simulation Study 1 - Static Stress solved: 28330 nodes, max von Mises 48.34 MPa, max displacement 0.1055 mm
+Recompute......
+  ElementDimension: 3
+  /tmp/fission180_sim_8zfbfhsa/SimModel_Geometry.brep
+  /tmp/fission180_sim_8zfbfhsa/SimModel_Mesh.unv
+  /tmp/fission180_sim_8zfbfhsa/shape2mesh.geo
+[Fission 180] simulation Study 1 - Static Stress solved: 44257 nodes, max von Mises 258.3 MPa, max displacement 0.2933 mm
+[Fission 180] simulation Study 1 - Static Stress solved: 44257 nodes, max von Mises 49.15 MPa, max displacement 0.1055 mm
+[Fission 180] shape check: Load Case 1: safety factor 1.687, 163.6 MPa at 3.995, 0.1996, 10, at the edge of what Fixed 1 holds (there 258.3 MPa, grown 1.23 times); elements 0.331 mm there, evenness 0.39
+[Fission 180] shape check: Aside: safety factor 5.616, 49.15 MPa at 10.29, 9.373, 0, away from held edges; elements 0.956 mm there, evenness 0.11
+[Fission 180] shape check done: Done
+[Fission 180] Generative Study 1: outcome 1, body 1 of shape 1: safety factor 1.69 (estimate 2.22), movement 0.2933 mm (estimate 0.2783), 39.03 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency 1.25, too thin 0.0612, met True: 6 % of the shape is thinner than the 4.66 mm its ribs should have: let more material stay, or use cubes smaller than 2.33 mm.: The ribs are only about two cubes (4.7 mm) thick: thicker ones would make a much softer part of so little material. Cubes of 1.6 mm show them better.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 163.6 MPa, is at 4, 0.2, 10 (0.000017 mm from the surface of Left)
+[Fission 180] Generative Study 1: outcome 1, the solid of this body has a strip of a face
+[Fission 180] Generative Study 1: outcome 1, next: 45.08 g, the same shape
+Recompute......
+  ElementDimension: 3
+  /tmp/fission180_sim_i7qm5e1k/SimModel_Geometry.brep
+  /tmp/fission180_sim_i7qm5e1k/SimModel_Mesh.unv
+  /tmp/fission180_sim_i7qm5e1k/shape2mesh.geo
+[Fission 180] simulation Study 1 - Static Stress solved: 27714 nodes, max von Mises 190.3 MPa, max displacement 0.2521 mm
+[Fission 180] simulation Study 1 - Static Stre  757.9 s  Close to the limit: checking it once more with a finer mesh
+  819.5 s  Measuring how well it can be made
+  819.5 s  Laying an editable form on it
+  839.3 s  Checking the form with a Static Stress study
+ss solved: 27714 nodes, max von Mises 40.4 MPa, max displacement 0.07311 mm
+Recompute......
+  ElementDimension: 3
+  /tmp/fission180_sim_zqt7m2ny/SimModel_Geometry.brep
+  /tmp/fission180_sim_zqt7m2ny/SimModel_Mesh.unv
+  /tmp/fission180_sim_zqt7m2ny/shape2mesh.geo
+[Fission 180] simulation Study 1 - Static Stress solved: 44226 nodes, max von Mises 247.7 MPa, max displacement 0.2522 mm
+[Fission 180] simulation Study 1 - Static Stress solved: 44226 nodes, max von Mises 42.32 MPa, max displacement 0.07313 mm
+[Fission 180] shape check: Load Case 1: safety factor 2.099, 131.5 MPa at 3.995, 0.1985, 10, at the edge of what Fixed 1 holds (there 247.7 MPa, grown 1.25 times); elements 0.308 mm there, evenness 0.31
+[Fission 180] shape check: Aside: safety factor 6.522, 42.32 MPa at 10.35, -10.24, 7.981, away from held edges; elements 1.54 mm there, evenness 0.097
+[Fission 180] shape check done: Done
+Recompute......
+  ElementDimension: 3
+  /tmp/fission180_sim_kbe6yzds/SimModel_Geometry.brep
+  /tmp/fission180_sim_kbe6yzds/SimModel_Mesh.unv
+  /tmp/fission180_sim_kbe6yzds/shape2mesh.geo
+[Fission 180] simulation Study 1 - Static Stress solved: 59550 nodes, max von Mises 350.4 MPa, max displacement 0.253 mm
+[Fission 180] simulation Study 1 - Static Stress solved: 59550 nodes, max von Mises 47.9 MPa, max displacement 0.07333 mm
+[Fission 180] shape check: Load Case 1: safety factor 2.095, 131.7 MPa at 3.994, -0.2259, 10, at the edge of what Fixed 1 holds (there 350.4 MPa, grown 1.25 times); elements 0.111 mm there, evenness 0.3
+[Fission 180] shape check: Aside: safety factor 5.761, 47.9 MPa at 10.23, -9.82, 7.482, away from held edges; elements 0.718 mm there, evenness 0.21
+[Fission 180] shape check: elements at 4.852, -0.7849, 0.4273: 0.45 mm, before 0.68: finer
+[Fission 180] shape check: elements at 3.995, 0.1985, 10: 0.138 mm, before 0.308: finer
+[Fission 180] shape check: elements at 10.35, -10.24, 7.981: 0.638 mm, before 1.54: finer
+[Fission 180] shape check done: Done
+[Fission 180] Generative Study 1: outcome 1, it checked with finer meshes: safety factors 2.1, 2.1
+[Fission 180] Generative Study 1: outcome 1, body 2 of shape 1: safety factor 2.1 (estimate 2.22), movement 0.253 mm (estimate 0.2783), 45.05 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency 1.25, too thin 0.0612, met True: 6 % of the shape is thinner than the 4.66 mm its ribs should have: let more material stay, or use cubes smaller than 2.33 mm.: The ribs are only about two cubes (4.7 mm) thick: thicker ones would make a much softer part of so little material. Cubes of 1.6 mm show them better.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 131.7 MPa, is at 3.99, -0.226, 10 (0.000016 mm from the surface of Left)
+[Fission 180] the form: form of 698 faces: valid True, 1 solids, volume 0.02 % off, holes -4 of -4
+Recompute......
+  ElementDimension: 3
+  /tmp/fission180_sim_85dexrvw/SimModel_Geometry.brep
+  /tmp/fission180_sim_85dexrvw/SimModel_Mesh.unv
+  /tmp/fission180_sim_85dexrvw/shape2mesh.geo
+[Fission 180] simulation Study 1 - Static Stress solved: 24744 nodes, max von Mises 196.9 MPa, max displacement 0.2522 mm
+[Fission 180] simulation Study 1 - Static Stress solved: 24744 nodes, max von Mises 40.4 MPa, max displacement 0.0734 mm
+Recompute......
+  ElementDimension: 3
+  /tmp/fission180_sim_slc0810l/SimModel_Geometry.brep
+  /tmp/fission180_sim_slc0810l/SimModel_Mesh.unv
+  /tmp/fission180_sim_slc081  902.8 s  
+generative real task Unrestricted {'goal': 'stiff', 'mass': None, 'safety': 2.0} cancelled Cancelled 903 s
+generative real BAD every outcome is there 0 of 1
+generative real ok saved and opened again 0.01 MB
+generative real done 2
+0l/shape2mesh.geo
+[Fission 180] simulation cancelled: Cancelled.
+[Fission 180] shape check cancelled: Cancelled.
+[Fission 180] Generative Study 1: cancelled in 902 s
+Importing project files......
+Postprocessing......

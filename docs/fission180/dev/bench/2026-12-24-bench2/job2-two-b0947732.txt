@@ -1,0 +1,177 @@
+voxel start beam
+voxel ok beam: the STL (Binary) file is closed (5368 triangles, 0 edges open)
+voxel ok beam: the STL (Binary) file's volume: 4145.53, elsewhere 4147.2 (-0.04 %)
+voxel ok beam: the 3MF file is closed (5368 triangles, 0 edges open)
+voxel ok beam: the 3MF file's volume: 4145.53, elsewhere 4147.2 (-0.04 %)
+voxel ok beam: no triangle through another (0)
+voxel ok beam: 1 piece(s), thinnest 2.53 mm, 6 % needs support
+voxel ok beam: nothing sticks out of the original (0.0000 mm)
+voxel ok beam: one valid solid, 2720 faces
+voxel ok beam: the solid's volume: 4145.79, elsewhere 4147.2 (-0.03 %)
+voxel ok beam: the solid lies in the original (0 mm3 outside)
+voxel ok beam: Gmsh meshes it, 17481 tetrahedra 
+voxel ok beam: the volume of curved elements: 4145.79, elsewhere 4145.79 (+0.00 %)
+voxel ok beam: the worst tetrahedron 0.0476 (1: even), 0.01 % under 0.05
+voxel ok beam: the step's own trial mesh 0.028145829005131306
+voxel ok beam: shortest edge 0.195 mm, lowest face 0.168 mm (cubes 1 mm)
+voxel info beam: solid 0.18 mm at most from the mesh
+voxel ok beam: as mirrored as asked for (middle 0.007 mm off)
+voxel ok beam: a closed form of 616 faces that does not cross itself
+voxel ok beam: a valid part from the form, 232 faces
+voxel ok beam: the form's part's volume: 4142.59, elsewhere 4147.2 (-0.11 %)
+voxel ok beam: the form's part lies in the original
+voxel ok beam: the form's part has the holes of the mesh (Euler 0, 0)
+voxel ok beam: a point pulled by 1 mm, cut again: valid, 2.09 mm3 of difference
+voxel info beam: form 0.02 mm on average, 0.17 mm at most from the mesh
+voxel took beam 82 s
+voxel start wall
+create mesh structure......
+saving......
+create mesh structure......
+voxel ok wall: the STL (Binary) file is closed (7506 triangles, 0 edges open)
+voxel ok wall: the STL (Binary) file's volume: 27314.1, elsewhere 27371.1 (-0.21 %)
+voxel ok wall: the 3MF file is closed (7506 triangles, 0 edges open)
+voxel ok wall: the 3MF file's volume: 27314.1, elsewhere 27371.1 (-0.21 %)
+voxel ok wall: no triangle through another (0)
+voxel ok wall: 1 piece(s), thinnest 2.27 mm, 2 % needs support
+voxel ok wall: nothing sticks out of the original (0.0000 mm)
+voxel ok wall: one valid solid, 1829 faces
+voxel ok wall: the solid's volume: 27381.2, elsewhere 27371.1 (+0.04 %)
+voxel ok wall: the solid lies in the original (0 mm3 outside)
+voxel ok wall: Gmsh meshes it, 36685 tetrahedra 
+voxel ok wall: the volume of curved elements: 27382.4, elsewhere 27381.2 (+0.00 %)
+voxel ok wall: the worst tetrahedron 0.0453 (1: even), 0.00 % under 0.05
+voxel ok wall: the step's own trial mesh 0.04793978040482142
+voxel ok wall: shortest edge 0.407 mm, lowest face 0.367 mm (cubes 2 mm)
+voxel info wall: solid 0.80 mm at most from the mesh
+voxel ok wall: hole of radius 4: 1 round face, 351.86 of 351.86 mm2
+voxel ok wall: hole of radius 4: 1 round face, 351.86 of 351.86 mm2
+voxel ok wall: hole of radius 6: 1 round face, 527.79 of 527.79 mm2
+voxel ok wall: the kept faces, 0.00080 mm off in the mesh
+voxel ok wall: the share asked for: 27381.2, elsewhere 27569.2 (-0.68 %)
+voxel ok wall: a closed form of 830 faces that does not cross itself
+voxel ok wall: a valid part from the form, 154 faces
+voxel ok wall: the form's part's volume: 27296.5, elsewhere 27371.1 (-0.27 %)
+voxel ok wall: the form's part lies in the original
+voxel ok wall: the form's part has the holes of the mesh (Euler -4, -4)
+voxel ok wall: a point pulled by 2 mm, cut again: valid, 10.8 mm3 of difference
+voxel info wall: form 0.02 mm on average, 0.68 mm at most from the mesh
+voxel took wall 107 s
+voxel start break
+voxel ok empty: refused (Nothing is left of the body: no cube is at least half full.)
+voxel ok all of it: the block again, 6 faces
+saving......
+create mesh structure......
+saving......
+voxel ok plate: the STL (Binary) file is closed (448 triangles, 0 edges open)
+voxel ok plate: the STL (Binary) file's volume: 521.863, elsewhere 521.46 (+0.08 %)
+voxel ok plate: the 3MF file is closed (448 triangles, 0 edges open)
+voxel ok plate: the 3MF file's volume: 521.863, elsewhere 521.46 (+0.08 %)
+voxel ok plate: no triangle through another (0)
+voxel ok plate: 1 piece(s), thinnest 1.0 mm, 0 % needs support
+voxel ok plate: nothing sticks out of the original (0.0000 mm)
+voxel ok plate: one valid solid, 227 faces
+voxel ok plate: the solid's volume: 522.174, elsewhere 521.46 (+0.14 %)
+voxel ok plate: the solid lies in the original (0 mm3 outside)
+voxel ok plate: Gmsh meshes it, 6228 tetrahedra 
+voxel ok plate: the volume of curved elements: 522.174, elsewhere 522.174 (+0.00 %)
+voxel ok plate: the worst tetrahedron 0.0746 (1: even), 0.00 % under 0.05
+voxel ok plate: the step's own trial mesh 0.05498658017584201
+voxel ok plate: shortest edge 0.137 mm, lowest face 0.108 mm (cubes 1 mm)
+voxel info plate: solid 0.03 mm at most from the mesh
+voxel ok a kept face nothing holds: said (['The body is in 2 pieces.'])
+voxel ok big: the STL (Binary) file is closed (1238 triangles, 0 edges open)
+voxel ok big: the STL (Binary) file's volume: 7.69979e+09, elsewhere 7.6969e+09 (+0.04 %)
+voxel ok big: the 3MF file is closed (1238 triangles, 0 edges open)
+voxel ok big: the 3MF file's volume: 7.69979e+09, elsewhere 7.6969e+09 (+0.04 %)
+voxel ok big: no triangle through another (0)
+voxel ok big: 1 piece(s), thinnest None mm, 21 % needs support
+voxel ok big: nothing sticks out of the original (0.0000 mm)
+voxel ok big: one valid solid, 2544 faces
+voxel ok big: the solid's volume: 7.70362e+09, elsewhere 7.6969e+09 (+0.09 %)
+voxel ok big: the solid lies in the original (0 mm3 outside)
+voxel ok big: Gmsh meshes it, 19691 tetrahedra 
+voxel ok big: the volume of curved elements: 7.70362e+09, elsewhere 7.70362e+09 (-0.00 %)
+voxel ok big: the worst tetrahedron 0.0841 (1: even), 0.00 % under 0.05
+voxel ok big: the step's own trial mesh 0.08409806902807536
+voxel ok big: shortest edge 25.833 mm, lowest face 19.615 mm (cubes 125 mm)
+voxel info big: solid 4.80 mm at most from the mesh
+create mesh structure......
+saving......
+create mesh structure......
+voxel ok small: the STL (Binary) file is closed (1420 triangles, 0 edges open)
+voxel ok small: the STL (Binary) file's volume: 0.769411, elsewhere 0.76969 (-0.04 %)
+voxel ok small: the 3MF file is closed (1420 triangles, 0 edges open)
+voxel ok small: the 3MF file's volume: 0.769411, elsewhere 0.76969 (-0.04 %)
+voxel ok small: no triangle through another (0)
+voxel ok small: 1 piece(s), thinnest None mm, 21 % needs support
+voxel ok small: nothing sticks out of the original (0.0000 mm)
+voxel ok small: one valid solid, 2522 faces
+voxel ok small: the solid's volume: 0.770386, elsewhere 0.76969 (+0.09 %)
+voxel ok small: the solid lies in the original (0 mm3 outside)
+voxel ok small: Gmsh meshes it, 22641 tetrahedra 
+voxel ok small: the volume of curved elements: 0.770386, elsewhere 0.770386 (+0.00 %)
+voxel ok small: the worst tetrahedron 0.0812 (1: even), 0.00 % under 0.05
+voxel ok small: the step's own trial mesh 0.0812044700764949
+voxel ok small: shortest edge 0.012 mm, lowest face 0.009 mm (cubes 0.05 mm)
+voxel info small: solid 0.00 mm at most from the mesh
+voxel took break 82 s
+voxel start unit
+----------------------------------------------------------------------
+Ran 19 tests in 1.309s
+OK
+voxel ok Fission180Tests.unit.test_voxelize_core: 19 tests
+----------------------------------------------------------------------
+Ran 17 tests in 203.343s
+OK
+voxel ok Fission180Tests.unit.test_voxel_body_core: 17 tests
+voxel took unit 205 s
+voxel start bosses
+saving......
+create mesh structure......
+saving......
+(47 %
+voxel ok bosses: the STL (Binary) file is closed (11074 triangles, 0 edges open)
+voxel ok bosses: the STL (Binary) file's volume: 6554.61, elsewhere 6580.05 (-0.39 %)
+voxel ok bosses: the 3MF file is closed (11074 triangles, 0 edges open)
+voxel ok bosses: the 3MF file's volume: 6554.61, elsewhere 6580.05 (-0.39 %)
+voxel ok bosses: no triangle through another (0)
+voxel ok bosses: 1 piece(s), thinnest 4.0 mm, 12 % needs support
+voxel ok bosses: nothing sticks out of the original (-1.4410 mm)
+voxel ok bosses: one valid solid, 2090 faces
+voxel ok bosses: the solid's volume: 6567.21, elsewhere 6580.05 (-0.20 %)
+voxel ok bosses: the solid lies in the original (0 mm3 outside)
+voxel ok bosses: Gmsh meshes it, 9224 tetrahedra 
+voxel ok bosses: the volume of curved elements: 6567.43, elsewhere 6567.21 (+0.00 %)
+voxel ok bosses: the worst tetrahedron 0.0677 (1: even), 0.00 % under 0.05
+voxel ok bosses: the step's own trial mesh 0.04205124915904168
+voxel ok bosses: shortest edge 0.241 mm, lowest face 0.199 mm (cubes 1.6 mm)
+voxel info bosses: solid 0.38 mm at most from the mesh
+voxel ok bosses: both are whole (0 mm3 missing)
+voxel ok bosses: nothing in the tool's way
+voxel ok bosses: both holes, round, 2 faces
+voxel ok bosses: no form (This body could not be made into a form that can be edited: it has thin or crowded places. Take the solid instead, or a body with a larger smallest thickness.)
+voxel took bosses 45 s
+voxel start folded
+voxel ok folded: one valid solid, 2207 faces
+voxel ok folded: the solid's volume: 36509.2, elsewhere 36346.4 (+0.45 %)
+voxel ok folded: the solid lies in the original (0 mm3 outside)
+voxel ok folded: Gmsh meshes it, 16335 tetrahedra 
+voxel ok folded: the volume of curved elements: 36512, elsewhere 36509.2 (+0.01 %)
+voxel ok folded: the worst tetrahedron 0.0512 (1: even), 0.00 % under 0.05
+voxel ok folded: the step's own trial mesh 0.03623516645685671
+voxel ok folded: shortest edge 0.464 mm, lowest face 0.486 mm (cubes 2.5 mm)
+voxel info folded: solid 0.79 mm at most from the mesh
+voxel ok folded: hole of radius 3.5: 1 round face, 439.82 of 439.82 mm2
+voxel ok folded: hole of radius 3.5: 1 round face, 439.82 of 439.82 mm2
+voxel ok folded: hole of radius 3.5: 1 round face, 439.82 of 439.82 mm2
+voxel ok folded: hole of radius 3.5: 1 round face, 439.82 of 439.82 mm2
+voxel ok folded: hole of radius 6: 1 round face, 753.98 of 753.98 mm2
+voxel ok folded: the kept faces, 0.00076 mm off in the mesh
+voxel ok a groove next to an edge is seen
+voxel ok one a mm away is no flaw
+voxel ok a ball of facets: no flaw
+voxel ok a solid that goes through itself is seen (isValid: True, it goes through itself)
+voxel took folded 55 s
+voxel done 135
+)

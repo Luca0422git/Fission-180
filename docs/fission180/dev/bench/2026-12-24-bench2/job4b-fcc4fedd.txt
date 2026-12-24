@@ -1,0 +1,22 @@
+== [Fission 180] GUI scenarios
+  dialogs_inch_generative: PASS (2 checks)
+  generative_workspace: PASS (43 checks)
+  keys_fusion_list: PASS (26 checks)
+  FAIL sweep_generative [gen_design > New Load Case]: gen_design > New Load Case, nothing selected, esc in the view ["Esc did not put back: {'undo steps': '0 -> 1'}"]
+  FAIL sweep_generative [gen_design > New Load Case]: gen_design > New Load Case, nothing selected, esc ["Esc did not put back: {'undo steps': '0 -> 1'}"]
+  FAIL sweep_generative [gen_design > New Load Case]: gen_design > New Load Case, face selected, esc in the view ["Esc did not put back: {'undo steps': '0 -> 1'}"]
+  FAIL sweep_generative [gen_design > New Load Case]: gen_design > New Load Case, face selected, esc ["Esc did not put back: {'undo steps': '0 -> 1'}"]
+  FAIL sweep_generative [gen_design > New Load Case]: gen_design > New Load Case, body selected, esc in the view ["Esc did not put back: {'undo steps': '0 -> 1'}"]
+  FAIL sweep_generative [gen_design > New Load Case]: gen_design > New Load Case, body selected, esc ["Esc did not put back: {'undo steps': '0 -> 1'}"]
+  sweep_generative: FAIL (164 checks)
+  sweep_generative: once more in a fresh profile, to tell a flaky test from a failing one
+  FAIL sweep_generative [gen_design > New Load Case]: gen_design > New Load Case, nothing selected, esc in the view ["Esc did not put back: {'undo steps': '0 -> 1'}"]
+  FAIL sweep_generative [gen_design > New Load Case]: gen_design > New Load Case, nothing selected, esc ["Esc did not put back: {'undo steps': '0 -> 1'}"]
+  FAIL sweep_generative [gen_design > New Load Case]: gen_design > New Load Case, face selected, esc in the view ["Esc did not put back: {'undo steps': '0 -> 1'}"]
+  FAIL sweep_generative [gen_design > New Load Case]: gen_design > New Load Case, face selected, esc ["Esc did not put back: {'undo steps': '0 -> 1'}"]
+  FAIL sweep_generative [gen_design > New Load Case]: gen_design > New Load Case, body selected, esc in the view ["Esc did not put back: {'undo steps': '0 -> 1'}"]
+  FAIL sweep_generative [gen_design > New Load Case]: gen_design > New Load Case, body selected, esc ["Esc did not put back: {'undo steps': '0 -> 1'}"]
+  sweep_generative: FAIL (164 checks)
+  sweep_generative: FAILED (twice)
+== [Fission 180] reports in /tmp/claude-0/s/664486248329/scratchpad/job4/gui
+== [Fission 180] FAILED: scenario sweep_generative (FAILED twice)

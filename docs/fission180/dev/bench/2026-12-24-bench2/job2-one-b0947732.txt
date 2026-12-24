@@ -1,0 +1,134 @@
+voxel start ball
+voxel ok ball: the STL (Binary) file is closed (4678 triangles, 0 edges open)
+voxel ok ball: the STL (Binary) file's volume: 4179.13, elsewhere 4188.79 (-0.23 %)
+voxel ok ball: the 3MF file is closed (4678 triangles, 0 edges open)
+voxel ok ball: the 3MF file's volume: 4179.13, elsewhere 4188.79 (-0.23 %)
+voxel ok ball: no triangle through another (0)
+voxel ok ball: 1 piece(s), thinnest None mm, 14 % needs support
+voxel ok ball: nothing sticks out of the original (-4.7422 mm)
+voxel ok ball: one valid solid, 2376 faces
+voxel ok ball: the solid's volume: 4187.11, elsewhere 4188.79 (-0.04 %)
+voxel ok ball: the solid lies in the original (0 mm3 outside)
+voxel ok ball: Gmsh meshes it, 10927 tetrahedra 
+voxel ok ball: the volume of curved elements: 4187.11, elsewhere 4187.11 (+0.00 %)
+voxel ok ball: the worst tetrahedron 0.1572 (1: even), 0.00 % under 0.05
+voxel ok ball: the step's own trial mesh 0.15717265131394895
+voxel ok ball: shortest edge 0.573 mm, lowest face 0.507 mm (cubes 1 mm)
+voxel info ball: solid 0.03 mm at most from the mesh
+voxel ok ball: against 4/3 pi r^3: 4187.11, elsewhere 4188.79 (-0.04 %)
+voxel ok ball: its middle is where it was (0.040 mm off)
+voxel took ball 19 s
+voxel start ring
+create mesh structure......
+saving......
+create mesh structure......
+voxel ok ring: the STL (Binary) file is closed (6442 triangles, 0 edges open)
+voxel ok ring: the STL (Binary) file's volume: 4112.37, elsewhere 4105.76 (+0.16 %)
+voxel ok ring: the 3MF file is closed (6442 triangles, 0 edges open)
+voxel ok ring: the 3MF file's volume: 4112.37, elsewhere 4105.76 (+0.16 %)
+voxel ok ring: no triangle through another (0)
+voxel ok ring: 1 piece(s), thinnest 7.73 mm, 25 % needs support
+voxel ok ring: nothing sticks out of the original (-2.8412 mm)
+voxel ok ring: one valid solid, 2424 faces
+voxel ok ring: the solid's volume: 4116.98, elsewhere 4105.76 (+0.27 %)
+voxel ok ring: the solid lies in the original (0 mm3 outside)
+voxel ok ring: Gmsh meshes it, 6022 tetrahedra 
+voxel ok ring: the volume of curved elements: 4116.98, elsewhere 4116.98 (+0.00 %)
+voxel ok ring: the worst tetrahedron 0.1791 (1: even), 0.00 % under 0.05
+voxel ok ring: the step's own trial mesh 0.17905028435613368
+voxel ok ring: shortest edge 0.949 mm, lowest face 0.765 mm (cubes 1 mm)
+voxel info ring: solid 0.05 mm at most from the mesh
+voxel ok ring: one hole through it (Euler)
+voxel ok ring: moment of inertia: 737252, elsewhere 743142 (-0.79 %)
+voxel took ring 23 s
+voxel start gyroid
+<ElementMap> voxel_solid.py(381): unresolved duplicate element mapping 'Vertex2;SHL Vertex1500/Vertex4133
+saving......
+create mesh structure......
+saving......
+voxel ok gyroid: the STL (Binary) file is closed (16232 triangles, 0 edges open)
+voxel ok gyroid: the STL (Binary) file's volume: 5694.75, elsewhere 5696 (-0.02 %)
+voxel ok gyroid: the 3MF file is closed (16232 triangles, 0 edges open)
+voxel ok gyroid: the 3MF file's volume: 5694.75, elsewhere 5696 (-0.02 %)
+voxel ok gyroid: no triangle through another (0)
+voxel ok gyroid: 1 piece(s), thinnest 2.74 mm, 10 % needs support
+voxel ok gyroid: nothing sticks out of the original (0.0000 mm)
+voxel ok gyroid: one valid solid, 5527 faces
+voxel ok gyroid: the solid's volume: 5695.77, elsewhere 5696 (-0.00 %)
+voxel ok gyroid: the solid lies in the original (0 mm3 outside)
+voxel ok gyroid: Gmsh meshes it, 40643 tetrahedra 
+voxel ok gyroid: the volume of curved elements: 5695.77, elsewhere 5695.77 (-0.00 %)
+voxel ok gyroid: the worst tetrahedron 0.0350 (1: even), 0.02 % under 0.05
+voxel ok gyroid: the step's own trial mesh 0.030974499000807634
+voxel ok gyroid: shortest edge 0.133 mm, lowest face 0.114 mm (cubes 1 mm)
+voxel info gyroid: solid 0.11 mm at most from the mesh
+voxel ok gyroid: one piece, no closed hollow
+voxel took gyroid 67 s
+voxel start bush
+voxel ok bush: the STL (Binary) file is closed (16746 triangles, 0 edges open)
+voxel ok bush: the STL (Binary) file's volume: 2580.53, elsewhere 2582.37 (-0.07 %)
+voxel ok bush: the 3MF file is closed (16746 triangles, 0 edges open)
+voxel ok bush: the 3MF file's volume: 2580.53, elsewhere 2582.37 (-0.07 %)
+voxel ok bush: no triangle through another (0)
+voxel ok bush: 1 piece(s), thinnest 3.0 mm, 11 % needs support
+voxel ok bush: nothing sticks out of the original (0.0000 mm)
+voxel ok bush: one valid solid, 2292 faces
+voxel ok bush: the solid's volume: 2582.48, elsewhere 2582.37 (+0.00 %)
+voxel ok bush: the solid lies in the original (0 mm3 outside)
+voxel ok bush: Gmsh meshes it, 11780 tetrahedra 
+voxel ok bush: the volume of curved elements: 2582.49, elsewhere 2582.48 (+0.00 %)
+voxel ok bush: the worst tetrahedron 0.0687 (1: even), 0.00 % under 0.05
+voxel ok bush: the step's own trial mesh 0.04807629636804099
+voxel ok bush: shortest edge 0.140 mm, lowest face 0.117 mm (cubes 1 mm)
+voxel info bush: solid 0.04 mm at most from the mesh
+voxel ok bush: all of it is in the solid (0 mm3 missing)
+voxel ok bush: the arm's section at x = 10: 36.7029, elsewhere 36.3168 (+1.06 %)
+voxel ok bush: the arm's section at x = 20: 36.6941, elsewhere 36.3168 (+1.04 %)
+voxel ok bush: the arm's section at x = 30: 36.9012, elsewhere 36.3168 (+1.61 %)
+voxel took bush 91 s
+voxel start slit
+voxel ok slit: clean at the first try (1, '')
+voxel ok slit: one valid solid, 1571 faces
+voxel ok slit: the solid's volume: 26115.4, elsewhere 26116.3 (-0.00 %)
+voxel ok slit: the solid lies in the original (0 mm3 outside)
+voxel ok slit: Gmsh meshes it, 18203 tetrahedra 
+voxel ok slit: the volume of curved elements: 26116.1, elsewhere 26115.4 (+0.00 %)
+voxel ok slit: the worst tetrahedron 0.0094 (1: even), 0.23 % under 0.05
+voxel ok slit: the step's own trial mesh 0.012570513197998552
+voxel ok slit: shortest edge 0.122 mm, lowest face 0.140 mm (cubes 2.33139 mm)
+voxel info slit: solid 0.50 mm at most from the mesh
+voxel took slit 62 s
+voxel start bracket
+create mesh structure......
+saving......
+create mesh structure......
+voxel ok bracket: the STL (Binary) file is closed (11330 triangles, 0 edges open)
+voxel ok bracket: the STL (Binary) file's volume: 24205, elsewhere 24196.4 (+0.04 %)
+voxel ok bracket: the 3MF file is closed (11330 triangles, 0 edges open)
+voxel ok bracket: the 3MF file's volume: 24205, elsewhere 24196.4 (+0.04 %)
+voxel ok bracket: no triangle through another (0)
+voxel ok bracket: 1 piece(s), thinnest 3.91 mm, 10 % needs support
+voxel ok bracket: nothing sticks out of the original (0.0000 mm)
+voxel ok bracket: one valid solid, 2190 faces
+voxel ok bracket: the solid's volume: 24257.1, elsewhere 24196.4 (+0.25 %)
+voxel ok bracket: the solid lies in the original (0 mm3 outside)
+voxel ok bracket: Gmsh meshes it, 8243 tetrahedra 
+voxel ok bracket: the volume of curved elements: 24258.2, elsewhere 24257.1 (+0.00 %)
+voxel ok bracket: the worst tetrahedron 0.0501 (1: even), 0.00 % under 0.05
+voxel ok bracket: the step's own trial mesh 0.05332699805000544
+voxel ok bracket: shortest edge 0.449 mm, lowest face 0.418 mm (cubes 2 mm)
+voxel info bracket: solid 0.53 mm at most from the mesh
+voxel ok bracket: hole of radius 4: 1 round face, 351.86 of 351.86 mm2
+voxel ok bracket: hole of radius 4: 1 round face, 351.86 of 351.86 mm2
+voxel ok bracket: hole of radius 6: 1 round face, 527.79 of 527.79 mm2
+voxel ok bracket: the kept faces, 0.00082 mm off in the mesh
+voxel ok bracket: a closed form of 868 faces that does not cross itself
+voxel ok bracket: a valid part from the form, 338 faces
+voxel ok bracket: the form's part's volume: 24191.1, elsewhere 24196.4 (-0.02 %)
+voxel ok bracket: the form's part lies in the original
+voxel ok bracket: the form's part has the holes of the mesh (Euler -8, -8)
+voxel ok bracket: a point pulled by 2 mm, cut again: valid, 26.1 mm3 of difference
+voxel info bracket: form 0.03 mm on average, 0.75 mm at most from the mesh
+voxel took bracket 92 s
+voxel done 103
+saving......
