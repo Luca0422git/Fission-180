@@ -1,0 +1,19 @@
+[Fission 180] shape check: Load Case 1: safety factor 10.54, 19.63 MPa at 0, 0, 0, at the edge of what Fixed 1 holds (there 30.36 MPa, grown 1.18 times); elements 1.76 mm there, evenness 0.38
+[Fission 180] shape check: Load Case 1: safety factor 1.496, 138.4 MPa at 91.34, 9.254, 26.76, in a crease, an inside corner of 137 degrees between two faces of its skin (at one point there 117.1 MPa); elements 2.42 mm there, evenness 1
+[Fission 180] Study 1 - Shape Optimization, try 1: 17.8 % of the weight, safety factor 1.5 (1.57 without its careful bound)
+[Fission 180] shape check: Load Case 1: safety factor 2.027, 102.1 MPa at 91.26, 10.5, 29.55, in a crease, an inside corner of 115 degrees between two faces of its skin (at one point there 59.9 MPa); elements 2.69 mm there, evenness 1
+[Fission 180] shape check: Load Case 1: safety factor 1.282, 161.5 MPa at 91.26, 10.5, 29.55, in a crease, an inside corner of 115 degrees between two faces of its skin (at one point there 140.7 MPa); elements 0.273 mm there, evenness 1
+[Fission 180] Study 1 - Shape Optimization, try 2: 25.3 % of the weight, safety factor 1.28 (2.2 without its careful bound)
+[Fission 180] shape check: Load Case 1: safety factor 4.662, 44.4 MPa at 0, 0, 0, at the edge of what Fixed 1 holds (there 53.97 MPa, grown 1.17 times); elements 1.74 mm there, evenness 0.35
+[Fission 180] Study 1 - Shape Optimization, try 3: 39.6 % of the weight, safety factor 4.66
+[Fission 180] shape check: Load Case 1: safety factor 3.059, 67.66 MPa at 0, 20, 40, at the edge of what Fixed 1 holds (there 67.66 MPa, grown 1.13 times); elements 1.5 mm there, evenness 0.25
+[Fission 180] shape check: Load Case 1: safety factor 2.298, 90.1 MPa at 0, 20, 40, at the edge of what Fixed 1 holds (there 96.71 MPa, grown 1.13 times); elements 0.51 mm there, evenness 0.35
+[Fission 180] shape check: Load Case 1: safety factor 2.274, 91.04 MPa at 0, 20, 40, at the edge of what Fixed 1 holds (there 97.22 MPa, grown 1.13 times); elements 0.523 mm there, evenness 0.37
+[Fission 180] shape check: Load Case 1: safety factor 2.273, 91.05 MPa at 0, 20, 40, at the edge of what Fixed 1 holds (there 96.99 MPa, grown 1.13 times); elements 0.527 mm there, evenness 0.36
+[Fission 180] Study 1 - Shape Optimization, try 4: 26.9 % of the weight, safety factor 2.27
+ok   solved, and checked by CalculiX Strong enough: safety factor 2.27, wanted 2.
+ok   strong enough by CalculiX ('Strong enough: safety factor 2.27, wanted 2.', 4)
+ok   and not much more than asked for 2.273447402441478
+ok   lighter than the 35 % of the_whole 0.2685608347087738
+-- light: 1194.9 s
+SHAPE STUDY: 4 checks, 0 failed
