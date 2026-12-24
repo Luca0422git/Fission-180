@@ -60,7 +60,7 @@ import time
 
 import FreeCAD as App
 
-from . import bodies, kernel_outside, log, warn
+from . import bodies, kernel_outside, log, shape_id, warn
 from . import rebuild_core as core
 from .ai import progress
 from . import merge_faces
@@ -948,7 +948,7 @@ def _reference_facts(ref, place):
     try:
         box = frozen.BoundBox
         stamp = (
-            frozen.hashCode(),
+            shape_id.of(frozen),
             len(frozen.Faces),
             tuple(round(v, 6) for v in (box.XMin, box.YMin, box.ZMin, box.XMax, box.YMax)),
             round(box.ZMax, 6),

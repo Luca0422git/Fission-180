@@ -1734,8 +1734,10 @@ _FACE_AT = {}
 def shape_key(shape):
     """Tells shapes apart between rebuilds of a live preview: the same shape (the step before
     a draft, unchanged while only the angle is dragged) gives the same key. Whoever caches
-    by it keeps a face of the shape, so the shape (and its key) cannot be reused meanwhile."""
-    return (shape.hashCode(), shape.ShapeType)  # (counting its faces costs ~0.5 ms a call)
+    by it keeps the shape with the key (shape_id), so no other one can get it meanwhile."""
+    from . import shape_id
+
+    return (shape_id.of(shape), shape.ShapeType)  # (counting its faces costs ~0.5 ms a call)
 
 
 def _tilted(shape, points, spec, pull, angle):

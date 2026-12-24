@@ -817,6 +817,7 @@ class ScenePanel(_Dialog):
         self.job = None
         self.parts = None  # the bodies, read by the first little picture
         self._marks, self._epoch = None, None  # what of the design they show
+        self._shapes = []  # the bodies' shapes then, kept so that their numbers in the marks stay theirs
         self.shown = None  # what the little picture shows (_key)
         self._seen, self._since = None, 0.0
         self.no_preview = ""
@@ -1051,6 +1052,7 @@ class ScenePanel(_Dialog):
         self._epoch, marks = epoch, render_live.marks(self.doc)
         if marks != self._marks:
             self._marks, self.parts, self.no_preview = marks, None, ""
+            self._shapes = [render_live._held(body) for body in render.visible(self.doc)]
 
     def _in_canvas(self):
         """In-canvas Render shows these settings already, big: no small picture beside it."""
