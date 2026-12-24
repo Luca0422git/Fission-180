@@ -37,7 +37,7 @@ The parts were found in rounds four and later, 23 and 24 December. The strength 
 judged once more with the final check (641468b380e; the lists are in `docs/fission180/dev/bench` on the branches `next/bench` and
 `next/bench2`), without a new search. The numbers are the Static Stress study's, never the search's own guess.
 
-**With the final check a part of 43 to 47 g is often only "Close to the limit"; the solids that hold weigh 46 to 53 g.** Close to the limit
+**With the final check a part of 43 to 47 g is often only "Close to the limit"; the solids that hold weigh 45 to 53 g.** Close to the limit
 means that the check gives two numbers with the 2 between them: the part may hold, but it is not proven and never recommended.
 
 | Way | Weight | Final check | Safety factor | Weights tried | Time |
@@ -46,11 +46,12 @@ means that the check gives two numbers with the 2 between them: the part may hol
 | Any shape | 47.2 g | **holds** | 2.34 | 5 | 49 min |
 | Own weight pulls too | 50.3 g | **holds** | 2.41 | 2 | 19 min |
 | 3D print, upwards | 52.5 g | **holds** | 2.59 | | the run ended early, out of memory |
+| Cutting, with round corners round the avoided body (a new search, 24 December) | 44.8 g | **holds** | 2.31 | 6 | 24 min |
 | Any shape, the editable form | 43.29 g | **holds** | 2.59 | | |
 | Any shape, the solid of that form | 43.35 g | close to the limit | 1.96 to 2.54 | | |
 | 3D print, upwards | 44.2 g | close to the limit (was "holds") | 1.48 to 2.03 | 4 | 26 min |
-| Cutting | 45.3 g | close to the limit (was "proven") | 1.54 to 2.36 | 6 | 15 min |
-| Cutting | 46.8 g | close to the limit | 1.39 to 2.21 | 5 | 15 min |
+| Cutting, before that | 45.3 g | close to the limit (was "proven") | 1.54 to 2.36 | 6 | 15 min |
+| Cutting, before that | 46.8 g | close to the limit | 1.39 to 2.21 | 5 | 15 min |
 | Stiffest, any shape | 45.05 g | close to the limit | 1.66 to 2.09 | 2 | |
 | **The jet engine bracket** (GE, 2013), titanium, any shape; 1.1 asked against yield | 469.6 g | close to the limit (was "holds") | 0.88 to 1.11 | 3 | 2 h |
 | Milling | 39.0 g | too weak | 0.85 to 1.46 | | |
@@ -172,6 +173,9 @@ part says how many that were.
   harder bodies kept for judging, 20 gave a right form, 19 were refused with the reason (13 thin or crowded places, 5 no strength check
   could be run, 1 lost a rib or an opening), and none came out wrong. The solid is always there, and the button, the help page and the
   AI tool say so.
+- **Sharp corners that are still there.** An avoided body's own edges stay sharp in any shape and in prints where the part lies against it
+  (2 to 18 mm of an edge in five of seven saved parts), and in a cut part the room in front of a held or pushed side face has square
+  corners. The check looks at both and never passes one it cannot settle; a fillet on the avoided body helps with the first.
 - **Steep inside corners in the skin make some parts weaker than their weight.** Rounding them is built and switched off (`FILLET` in
   `voxel_body_core.py`). Four bodies were made with and without it and checked on two meshes (24 December,
   `bench/2026-12-24-corners.txt` on branch `next/bench3`). "Skin corners" is the length of inside corners over 40 degrees between two

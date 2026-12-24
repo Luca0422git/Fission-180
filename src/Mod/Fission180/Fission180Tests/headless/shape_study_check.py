@@ -6,6 +6,7 @@
 main() runs all parts (PARTS; each a few minutes at most), main(names) or FISSION180_SHAPE_ONLY=names those only. Writes shape-study.json to FISSION180_HEADLESS_OUT. The numbers
 it compares with come from statics and the beam formulas, not from the code."""
 
+import copy
 import json
 import math
 import os
@@ -327,6 +328,23 @@ def the_check():
         check("a mesh that a smaller element size does not change is no second check", str(exc) == shape_study_check.NOT_FINER, exc)
     finally:
         shape_study_check.finer_mesh = finer_mesh
+    # (the editable form of a part: three solves of the same 162,198 nodes, half an hour for nothing, 2026-12-24)
+    solved, solving, same = [], sim.Job._stage_input, copy.copy(found)
+    sim.Job._stage_input = lambda self: solved.append(self._plain.node_count) or solving(self)
+    shape_study_check.finer_mesh = lambda like, size, *_a, **_k: (size, [], None)
+    try:
+        for turn in ("another mesh", "the same mesh"):
+            del solved[:]
+            try:
+                shape_study_check.check_part(setup.shape, setup, size, like=same)
+                said = ""
+            except sim.SimulationError as exc:
+                said = str(exc)
+            check("%s: %s" % (turn, "solved once, and not again when the next one is no other" if turn[0] == "a" else "not solved again, and it says why"),
+                  len(solved) == 1 and said == shape_study_check.NOT_FINER if turn[0] == "a" else not solved and said == shape_study_check.NOT_FINER, (solved, said))
+            same["nodes"] = (solved or [0])[0]
+    finally:
+        shape_study_check.finer_mesh, sim.Job._stage_input = finer_mesh, solving
     check("an ordinary study is meshed as ever", not any(o.OptimizeNetgen for o in doc.Objects if "OptimizeNetgen" in o.PropertiesList))
     check("nothing is left behind by the tries", len(App.listDocuments()) == 1, App.listDocuments().keys())
 
