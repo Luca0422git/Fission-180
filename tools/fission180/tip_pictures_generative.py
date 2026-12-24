@@ -73,6 +73,7 @@ def gen_space():
         if obj.isDerivedFrom("PartDesign::Body"):
             tp.hide(obj)
     tp._zoom(tp.view(), 0.7)  # (the space is bigger than the bodies the camera fitted)
+    tp.view().redraw()  # (an image is cut off at the depths of the last drawing, and that knew only the bodies)
     shot = tp.render()
     view.show_space(False)
     view.clear()
