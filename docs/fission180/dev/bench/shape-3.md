@@ -80,3 +80,12 @@ Measured on our own number (new / old). 12 rows moved by 2 % or less. shape-2.md
 | ok | beams | Beam, 4 cubes high, plain brick: movement of the end | 3.899 mm | 4.0312 mm | -3.28 % | -4 % to -2.5 % | beam formula with shear | the ordinary brick is too stiff; not used for parts | not reported | 0.1 |
 | ok | beams | Beam, 8 cubes high, bending brick: movement of the end | 4.0322 mm | 4.0312 mm | +0.03 % | +-0.2 % | beam formula with shear |  | not reported | 0.1 |
 | ok | beams | Beam, 8 cubes high, plain brick: movement of the end | 3.9984 mm | 4.0312 mm | -0.81 % | -1.5 % to +0 % | beam formula with shear | the ordinary brick is too stiff; not used for parts | not reported | 0.2 |
+
+## Unit tests on the same commit, inside FreeCAD's Python
+
+| File | Run | Passed | Failed | Skipped | Seconds |
+|---|---|---|---|---|---|
+| unit/test_shape_opt_core.py | 37 | 37 | 0 | 0 | 348.679 |
+| unit/test_shape_opt_freecad.py | 2 | 2 | 0 | 0 | 449.453 |
+
+The second file starts FreeCAD (`freecadcmd`) itself and runs the same 37 tests and the quick benchmarks in it once more. There is no file `unit/test_voxel_fem*` on this commit, so nothing was run for it.
