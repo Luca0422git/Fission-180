@@ -14,7 +14,7 @@ from Fission180Tests.gui import blend_steps as bl
 from Fission180Tests.gui import harness as h
 from Fission180Tests.gui import simsetup_steps as st
 
-WORKSPACE_TABS = ("sim_setup", "sim_results", "cam_milling", "anim_animation", "drawing", "rnd_render")
+WORKSPACE_TABS = ("sim_setup", "sim_results", "cam_milling", "anim_animation", "drawing", "rnd_render", "gen_design")
 BUTTON = {
     "design": "DESIGN",
     "animation": "ANIMATION",
@@ -22,6 +22,7 @@ BUTTON = {
     "manufacture": "MANUFACTURE",
     "drawing": "DRAWING",
     "render": "RENDER",
+    "generative": "GENERATIVE",
 }
 MENU = {
     "design": "Design",
@@ -29,6 +30,7 @@ MENU = {
     "simulation": "Simulation",
     "manufacture": "Manufacture",
     "render": "Render",
+    "generative": "Generative Design",
 }
 # what only that workspace's browser shows (its top row)
 BROWSER_ROW = {"animation": "Storyboards", "manufacture": "Setups", "simulation": "Study Materials"}
@@ -53,13 +55,14 @@ def home_active():
 
 
 def modules():
-    from fission180 import animation_ui, manufacture_ui, render_ui, simulation_ui
+    from fission180 import animation_ui, generative_ui, manufacture_ui, render_ui, simulation_ui
 
     return {
         "animation": animation_ui,
         "simulation": simulation_ui,
         "manufacture": manufacture_ui,
         "render": render_ui,
+        "generative": generative_ui,
     }
 
 
@@ -122,6 +125,7 @@ def problems(expected):
             "manufacture": ("cam_milling",),
             "drawing": ("drawing",),
             "render": ("rnd_render",),
+            "generative": ("gen_design",),
         }[expected]
         if not tabs or [t for t in tabs if t not in own] or own[0] not in tabs:
             out.append("the ribbon tabs are %s" % tabs)

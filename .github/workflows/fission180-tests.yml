@@ -263,7 +263,7 @@ jobs:
     name: tests (Windows simulation)
     if: ${{ github.event_name != 'workflow_dispatch' || inputs.repeat == '1' }}
     runs-on: windows-2022
-    timeout-minutes: 60
+    timeout-minutes: 120  # (own calculations too: cooling, shape optimization)
     defaults:
       run:
         shell: bash

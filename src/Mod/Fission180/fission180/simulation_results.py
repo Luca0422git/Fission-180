@@ -340,6 +340,11 @@ def _shake_units(study):
     return length, core.convert(1.0, length), stress, core.convert(1.0, stress)
 
 
+def targets_of(study):
+    """The safety factor targets a study's results start with."""
+    from . import shape_study_body
+
+    return shape_study_body.targets_of(study) or core.DEFAULT_TARGETS  # (the check of an optimized body: what was wanted)
 def _step_units(study):
     """(length unit, stress unit) of the sentences on a study solved step by step."""
     length = design_length_unit(study.Document)
@@ -356,14 +361,12 @@ def _step_verdict(study, case=None):
     if wrong:
         return "doubt", wrong, ["As it was solved: %s" % head] + more
     return state, head, more
-
-
 def verdict(study, lower=None, upper=None, case=None, rows=None):
     """(state, headline, [sentences]) of a study's results: the safety factor against the
     targets, or for a study without one what its frequencies, load factors or temperatures mean
     (simulation_studies_core.headline)."""
     kind = kind_of(study)
-    lower, upper = core.targets(lower, upper)
+    lower, upper = core.targets(*(targets_of(study) if lower is None and upper is None else (lower, upper)))
     if nl.stepped(kind):
         return _step_verdict(study, case)
     if rules.has_safety(kind):
@@ -377,7 +380,7 @@ def verdict(study, lower=None, upper=None, case=None, rows=None):
             lattice_words(study, case),
         )
         return state, head, advice + said(study, case)
-    done = dict(simulation.summary(study, case), words=said(study, case))
+    done = dict(simulation.summary(study, case), words=said(study, case), stale=_told_stale(study, kind))
     if done.get("shake"):
         return (shake_core.state(done["shake"]), done["words"][0], done["words"][1:])
     return rules.headline(kind, done)
@@ -419,7 +422,12 @@ def _short_verdict(study, lower, upper, case=None):
         return rules.short_headline(kind, done)
     if done.get("moments"):
         return "none", time_core.short(done, heat_unit(study.Document))
-    return rules.short_headline(kind, dict(done, words=said(study, case)))
+    return rules.short_headline(kind, dict(done, words=said(study, case), stale=_told_stale(study, kind)))
+
+
+def _told_stale(study, kind):
+    """Whether the headline itself says that the results are out of date (a cooling study's: no green then)."""
+    return kind == "electronics_cooling" and out_of_date(study)
 
 
 def _solve_words(done):
@@ -444,6 +452,7 @@ def said(study, case=None):
         return nl.sentences(done["stepped"], done, mm, mpa) + words
     if done.get("shake"):
         return shake_core.sentences(done["shake"], *_shake_units(study)) + words
+    words += simulation.own_solver.ask(study, "said", case, default=[])
     if done.get("moments"):
         words += time_core.sentences(done, heat_unit(study.Document))
     elif done.get("heat"):
@@ -896,7 +905,7 @@ def report_data(
         ("Average element size", "%s %% of the model size" % core.fmt(mesh["size_pct"])),
         ("Element order", "Parabolic" if mesh["order"] == "parabolic" else "Linear"),
         ("Curved elements", "Yes" if mesh["curved"] else "No"),
-        *([] if kind in ("thermal", rules.MOLDING) else [("Gravity", weighs)]),
+        *([] if kind in rules.HEAT_ONLY + (rules.MOLDING,) else [("Gravity", weighs)]),
         *([("Safety factor based on", sim.basis_title(basis, breaking))] if rules.has_safety(kind) else []),
         *rules.setting_rows(kind, settings, core.convert, heat),
         *(
@@ -923,6 +932,7 @@ def report_data(
             ]
         ),
     ]
+    rows = simulation.own_solver.ask(study, "report_rows", default=rows)
     simplified = simplify.describe(study)
     if simplified:
         rows.append(("Simplify", simplified))
@@ -939,7 +949,7 @@ def report_data(
             row = simulation_molding.plastic_of(study, body)[1]
             materials.append((body.Label, label, row["source"] if row else "-"))
             continue
-        if kind == "thermal":
+        if kind in rules.HEAT_ONLY:
             materials.append((body.Label, label, core.fmt_plain(props.get("conductivity"))))
             continue
         materials.append(
@@ -1032,9 +1042,11 @@ def report_data(
     notes = []
     if done.get("solved"):
         notes.append(
-            "Solved on this computer by %s (mesh by Gmsh) on %s in %s s."
+            "Solved on this computer by %s on %s in %s s."
             % (
-                "Fission 180" if kind == rules.MOLDING else "CalculiX",
+                "Fission 180's own solver"
+                if rules.own_solver(kind)
+                else "%s (mesh by Gmsh)" % ("Fission 180" if kind == rules.MOLDING else "CalculiX"),
                 done["solved"],
                 core.fmt(done.get("seconds")),
             )
@@ -1044,7 +1056,7 @@ def report_data(
     material_columns = list(core.MATERIAL_COLUMNS)
     if kind == rules.MOLDING:
         material_columns = material_columns[:2] + ["Where its numbers come from"]
-    elif kind == "thermal":
+    elif kind in rules.HEAT_ONLY:
         material_columns = material_columns[:2] + extra["thermal"]
     elif kind == "thermal_stress":
         material_columns += extra["thermal"] + ["Expansion (um/(m K))"]

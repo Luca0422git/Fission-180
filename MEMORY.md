@@ -15,7 +15,7 @@ done, what was learned, what is next. Newest session goes at the top of the log.
   threads (its first tries lost two attempts each, the rule wanted three in one try): all tries count together now (`nl.flew_off`).
   The window tests found a real one: the timeline now watches from the start (Electronics), so it built the design between the two halves of one
   Ctrl+Z, and the undone chamfer stayed in the design, red. It waits for the whole Undo now (`undo_groups.unfinished`, `sketch_mode._go_on`).
-- [ ] `track/partdown` (its session sends the commit; one squashed commit) and [ ] `next/generative` (many conflicts with simulation: keep both sides).
+- [x] `next/generative` f074e9ceca (merged without a conflict). [ ] `track/partdown` (its session sends the commit; one squashed commit).
 - [ ] Then: the version number, `docs/fission180/dev/next-release-notes.md` into `CHANGELOG.md`, `core_id.sh` says whether a full build is needed.
 - Never tried in a window on Windows yet: the four new studies and Electronics. Injection Molding needs SciPy: it is in the finished Windows program (6.0.2 looked at).
 
@@ -34,6 +34,34 @@ four minutes: `docs/fission180/dev/lessons.md`).
   own `sub_*.yml` are left as they came; tests and patch release ran with them, the full build has not yet).
 - The Partdown importer is paused, about half done, on `track/partdown` (hand-over: `docs/fission180/dev/briefs/partdown.md` there).
 - `shape_print.marks(shape)` is what tells a changed shape (volume, area, box and middle do not): anything kept for later asks it.
+**2026-12-23/24: Shape Optimization, Generative Design, Electronics Cooling on `next/generative` (session_01FXUmC3yQ7sFgVeZZHCJZP7).**
+Luca (23 Dec): build the three "for the release after" beta.6.0, no GPL code inside Fission, every optimized part checked again with a
+normal Static Stress study, a feature stays greyed out with the reason until it really works. They go into Beta 7: Luca's session "Beta 7
+merge" (session_01FXUmC6zUCXDSzGwDJ7Bsy2) merges the three feature sessions when Luca says go. Pages:
+`docs/fission180/dev/tracks/next-shape.md`, `next-generative.md`, `next-cooling.md`; lessons: `docs/fission180/dev/lessons.md`.
+- [x] **Electronics Cooling** is on: heat from chips, fans, vents, natural airflow; own solver on two grids. Not compared with a real box.
+- [x] **Shape Optimization** is on: loads, areas to keep, weight or safety factor, symmetry, ways of making; a smooth closed solid.
+- [x] **Generative Design** is on: keep and avoid, several outcomes side by side, solid first, an editable form where one can be laid.
+- How "strong enough" is said (`shape_study_creases.py`, `shape_study_check.py`): the stress at an inside corner of the new skin is the area
+  mean beside it times a factor from 108 corners with known stress (a unit test holds them); green needs the counted number on settled
+  meshes, amber is "between ... and ...", red when even the mean fails; a held hole's rim counts as at most 1.10 of the highest elsewhere.
+  Never over 200,000 nodes. **Change it only with the kept bodies judged again** (`docs/fission180/dev/bench` on `next/bench*`).
+- Found by independent readers who tried to build a wrong green, after the makers' own tests were green: plan that reader before the features.
+- Decided: no new library; a form that holds is recommended beside a solid that is only close; rounding skin corners stays off
+  (`voxel_body_core.FILLET`), the next try is only for a part that is weak in such a corner.
+- 24 Dec, last findings, all in: a pass on ONE mesh counts only from 2.0 times what is wanted (Windows and Linux gave 2.92 and 3.76 for one
+  bar with 3 wanted: 2.92 is right); shapes remembered by `refind`, `simulation._MEASURED` and `_LOCAL_SHAPES` are given back when a check
+  closes (a search had grown to 5 GB); an avoided body in a cut part gets round corners.
+- Open, for a patch: parts often come out "Close to the limit" and need 5 to 10 % more weight; the first check of a form takes about six
+  minutes, hardly any of it in the solver; the two older corner rules ask only the middle of an edge (code on a local branch, idea in the
+  parity page); searches take 20 minutes to hours; Fine is not timed; no real part or box was measured.
+- Full run 51651150973 on 1a4966b6359: 14 of 19 groups green; red were only what develop 680bcb996d mends and two of ours, mended after it (the study
+  list has no grey type left; a stopped solver's unfinished line). Not run again as a whole on `next/generative`: the Beta 7 merge does that.
+- 16 of 24 bodies of real searches have a very narrow place in the skin (0.02 to 0.05 cubes); said to the person since 24 Dec. The next step would be
+  to make them without; `next/gen-c-later` holds a postponed mend of a corner rule.
+- To look at: with one editable form of 696 smooth faces FreeCAD's own cut gave a kept body back whole (`generative_real_check`, "free"); the
+  form itself was sound (weight, strength, holes). Whoever cuts such a form with another body may meet that. Not proven on the kept form.
+- Branches `next/bench*` are measuring records: take single files, never merge them. `next/gen-b-set`, `next/gen-*-trial`: never merge.
 **2026-12-23/24: the Electronics workspace, on its own branch `next/electronics`, NOT in 6.0 (session_01FXUmC7YT4NhFbE7QxCZdvz).** Luca's
 goal: Fusion's Electronics workspace (Schematic, 2D PCB, 3D PCB, Library, linked), native code only, for the release after 6.0; no hard stop
 ("continue working until everything is done and tested"). Luca's report: `docs/fission180/dev/tracks/electronics.md`; words for the changelog:
@@ -50,7 +78,6 @@ goal: Fusion's Electronics workspace (Schematic, 2D PCB, 3D PCB, Library, linked
 - Found on the way, older than Electronics: an Undo in another workspace, in a drawing or with the timeline hidden left steps "touched"; saved so, the
   design counted as changed when opened. The timeline now always watches (`TimelineWidget.away`; scenario `undo_in_workspaces`).
 - Only Luca can try: a real McMaster-Carr file and a zip from a part website, uploading the Gerbers to a board maker, Windows.
-
 **2026-12-23/24: beyond Fusion, everything into one release, 0.1.0-beta.6.0 (session_01FXUmC61yiA69kiCkpNBTtJ).** Luca's goal
 (23 Dec): "take Fission 180 beyond Fusion parity into the most universal modeling program", seven tracks, hard stop Thu 24 Dec 5 PM
 Pacific. Then: "Just put the form release with everything else. Nothing needs my approval. Once it's done, release it"; and "lets aim

@@ -71,12 +71,13 @@ def a_check():
         "Nonlinear Static Stress",
         "Event Simulation",
         "Quasi-Static Event Simulation",
+        "Shape Optimization",
+        "Electronics Cooling",
         "Injection Molding",
     ]
     h.check("the types it solves are available", enabled == solved, enabled)
-    greyed = [i for i in range(types.count()) if types.item(i).text() not in solved]
-    tip = types.item(greyed[0]).toolTip()
-    h.check("a greyed type says it is not in Fission 180 yet", "Not in Fission 180 yet" in tip, tip)
+    greyed = [types.item(i) for i in range(types.count()) if types.item(i).text() not in solved]  # (none is left since Beta 7)
+    h.check("a greyed type says it is not in Fission 180 yet", all("Not in Fission 180 yet" in item.toolTip() for item in greyed), [i.text() for i in greyed])
     h.check("Create Study is enabled for Static Stress", dialog.create_button.isEnabled())
 
 

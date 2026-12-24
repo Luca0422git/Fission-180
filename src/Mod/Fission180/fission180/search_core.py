@@ -152,6 +152,7 @@ WORKSPACE_TABS = {
     "manufacture": ("cam_milling",),
     "animation": ("anim_animation",),
     "render": ("rnd_render",),
+    "generative": ("gen_design",),
     "electronics": ("elec_schematic", "elec_pcb", "elec_pcb3d", "elec_library"),
 }
 # FreeCAD's own commands under their own names (beyond Fusion) belong to the workspace their
@@ -285,6 +286,13 @@ NEVER_HERE = {
     "Fission180_Elec3DPCB": ("electronics_ui", "no_board3d"),
     "Fission180_CreateForm": ("form_ui", "problem"),
 }
+NEVER_HERE.update(
+    ("Fission180_Gen" + name, ("generative_ui", "not_ready"))
+    for name in (
+        "Workspace NewStudy Keep Avoid Start Symmetry PreviewSpace Constraints Loads LoadCase Gravity Objective Ways "
+        "Materials Settings Precheck Generate Explore"
+    ).split()
+)
 
 
 def why_never(name):

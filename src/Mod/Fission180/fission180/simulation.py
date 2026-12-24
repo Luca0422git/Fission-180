@@ -65,6 +65,7 @@ from . import simulation_io as sio
 from . import simulation_lattice as lattices
 from . import simulation_meeting_core as meets
 from . import simulation_nonlinear_core as nl_core
+from . import simulation_own as own_solver
 from . import simulation_print as printing
 from . import simulation_print_core as print_core
 from . import simulation_shake_core as shake_core
@@ -202,10 +203,12 @@ def is_simulation_object(obj):
     return False
 
 
-def studies(doc):
+def studies(doc, every=False):
+    """The design's simulation studies; every: Generative Design's too (generative.py)."""
     if doc is None:
         return []
-    return sorted((o for o in doc.Objects if is_study(o)), key=lambda o: o.ID)
+    found = (o for o in doc.Objects if is_study(o) and (every or not hasattr(o, "Fission180Generative")))
+    return sorted(found, key=lambda o: o.ID)
 
 
 def items(study, category=None, case=None):
@@ -226,7 +229,7 @@ def items(study, category=None, case=None):
                 continue
             if category not in (None, "all") and data.get("category") != category:
                 continue
-            if case is not None and data.get("category") != "mesh":
+            if case is not None and data.get("category") not in core.STUDY_WIDE:
                 if str(data.get("case") or FIRST_CASE) != case:
                     continue
             found.append(o)
@@ -395,7 +398,7 @@ def add_load_case(study, label=None, copy_from=None):
     if copy_from is not None:
         doc = study.Document
         for item in items(study, case=str(copy_from)):
-            if item_data(item).get("category") == "mesh":
+            if item_data(item).get("category") in core.STUDY_WIDE:
                 continue
             d = dict(item_data(item))
             d["case"] = new_id
@@ -440,7 +443,7 @@ def delete_load_case(study, case):
     if len(cases) == 1:
         raise SimulationError("A study keeps at least one load case.")
     for item in items(study, case=case):
-        if item_data(item).get("category") != "mesh":
+        if item_data(item).get("category") not in core.STUDY_WIDE:
             delete_item(item)
     data = study_data(study)
     data["cases"] = [c for c in cases if c["id"] != case]
@@ -480,7 +483,7 @@ def create_study(doc, kind="static_stress", label=None, study_bodies=None):
     if not core.study_type_available(kind):
         raise SimulationError(
             "%s studies are not in Fission 180 yet. %s"
-            % (core.study_type_title(kind), core.NOT_AVAILABLE)
+            % (core.study_type_title(kind), core.not_available_text(kind))
         )
     obj = doc.addObject("App::FeaturePython", "SimStudy")
     StudyProxy(obj)
@@ -578,6 +581,7 @@ def clone_study(study, label=None):
         obj.Suppressed = bool(item.Suppressed)
         _save(obj, ITEM_PROP, d)
         _copy_direction(item, obj)
+    own_solver.ask(study, "clone", copy)
     _clean(copy)
     return copy
 
@@ -919,7 +923,7 @@ def add_item(study, category, kind, refs, opts=None, label=None, case=None, role
         data["faces"] = _face_counts(refs)
     if info.get("roles"):
         data["roles"] = roles
-    if category not in ("mesh", "simplify"):
+    if category not in core.STUDY_WIDE:
         if case is None:
             case = active_case(study)
         if str(case) not in [c["id"] for c in load_cases(study)]:
@@ -1087,6 +1091,14 @@ def _local_shape(obj):
         # same outer size from getting the address, and with it the old shape.
         _LOCAL_SHAPES[key] = (own, shape)
     return shape
+
+
+def forget_shapes(design):
+    """Forgets the shapes remembered of a design (its document's name) that is closed for good: a scratch one of the
+    strength checks. Their copies would stay in memory for the whole session."""
+    for kept in (_LOCAL_SHAPES, _MEASURED):
+        for key in [k for k in kept if k[0] == design]:
+            del kept[key]
 
 
 def _signatures(refs):
@@ -2417,6 +2429,9 @@ def precheck(study, case="active"):
         return _precheck_every(study)
     if case == "active":
         case = active_case(study)
+    own = own_solver.ask(study, "precheck", case)
+    if own is not None:
+        return own
     data = study_data(study)
     found = study_bodies(study)
     opts = dict(data["settings"])
@@ -3111,6 +3126,8 @@ def _make_run(study, model_shape, owners, mesh_only=False, straight=False):
             mesh.CoherenceMesh = False
         if straight and "SecondOrderLinear" in mesh.PropertiesList:
             mesh.SecondOrderLinear = True
+        if getattr(study, "SimMeshSmooth", False) and "OptimizeNetgen" in mesh.PropertiesList:
+            mesh.OptimizeNetgen = True  # (only the check of an optimized body asks for it: shape_study_check)
         # (curved elements that turn inside out at a tight curve are made straight-sided
         # before the solve, _straighten_input: Gmsh's HighOrderOptimize took minutes on a big
         # part)
@@ -4387,14 +4404,18 @@ def _size_fields(study, model, owners, subs, global_size, view=None, finer=None)
     ratio = float(opts["adjacent_ratio"])
     lines, finals = [], []
     n = 100  # (FreeCAD's .geo uses no fields itself without boundary layers)
-    controls = [
-        (float(core.options("mesh", "local", item_data(item)["options"])["size"]), subs[item.Name])
+    controls = [  # (size, picks, mm that keep the size before it grows: SimReach, shape_study_check)
+        (
+            float(core.options("mesh", "local", item_data(item)["options"])["size"]),
+            subs[item.Name],
+            float(getattr(item, "SimReach", 0.0)),
+        )
         for item in items(study, "mesh")
         if not item.Suppressed and item.Name in subs
     ]
     for size in sorted(set((finer or {}).values())):
-        controls.append((size, ["Face%d" % f for f, s in sorted(finer.items()) if s == size]))
-    for size, picked in controls:
+        controls.append((size, ["Face%d" % f for f, s in sorted(finer.items()) if s == size], 0.0))
+    for size, picked, reach in controls:
         faces = [s[4:] for s in picked if s.startswith("Face")]
         edges = [s[4:] for s in picked if s.startswith("Edge")]
         solids = [s[5:] for s in picked if s.startswith("Solid")]
@@ -4424,8 +4445,8 @@ def _size_fields(study, model, owners, subs, global_size, view=None, finer=None)
                 "Field[%d].InField = %d;" % (n, dist),
                 "Field[%d].SizeMin = %r;" % (n, size),
                 "Field[%d].SizeMax = %r;" % (n, max(global_size, size)),
-                "Field[%d].DistMin = 0;" % n,
-                "Field[%d].DistMax = %r;" % (n, max(spread, size)),
+                "Field[%d].DistMin = %r;" % (n, reach),
+                "Field[%d].DistMax = %r;" % (n, reach + max(spread, size)),
             ]
             finals.append(n)
     if opts["scale_per_part"]:
@@ -4460,6 +4481,10 @@ def _size_fields(study, model, owners, subs, global_size, view=None, finer=None)
             "Field[%d].ViewIndex = 0;" % n,
         ]
         finals.append(n)
+    if getattr(study, "SimSpots", ""):  # (the finer check of an optimized body)
+        from . import shape_study_check
+
+        n = shape_study_check.spot_fields(study, lines, finals, n, global_size)
     if not finals:
         return []
     n += 1
@@ -4709,6 +4734,15 @@ class Job:
     it is doing (or why it failed); summary: the result summary once done (a mesh-only job:
     the mesh statistics, also in mesh_summary(study)); notes: sentences about what Fission 180
     adjusted (constraints that disagreed on a shared edge, Netgen used instead of Gmsh)."""
+
+    def __new__(cls, study, mesh_only=False):
+        # (a type with a solver of our own: its job, which has the same face, simulation_own.py)
+        own = own_solver.of(study)
+        if own is None:
+            return super().__new__(cls)
+        if mesh_only:
+            raise SimulationError(own_solver.NO_MESH)
+        return own.make_job(study)
 
     def __init__(self, study, mesh_only=False):
         self.study = study
@@ -6516,7 +6550,7 @@ def _heavy_properties(obj):
             kind = obj.getTypeIdOfProperty(prop)
         except Exception:
             continue
-        if prop in ("FemMesh", "Data"):
+        if prop in ("FemMesh", "Data", "CoolingAir"):
             out.append(prop)
         elif obj.isDerivedFrom("Fem::FemResultObject") and (
             "FloatList" in kind or "VectorList" in kind or "IntegerList" in kind
@@ -6621,7 +6655,8 @@ def _fingerprint(study, look=shape_box.plain):
     """[signature without its last letter, the same as it was written until 2026-12-24, until 2026-12-23]
     look: how the bodies' boxes are measured (shape_box.LOOKS, for what an older version kept)."""
     parts = []
-    for body in chosen_bodies(study):  # (a body a point mass stands for gives its mass)
+    # (a body a point mass stands for gives its mass; a type with its own solver may name the ones it takes)
+    for body in own_solver.ask(study, "fingerprint_bodies") or chosen_bodies(study):
         parts.append(_shape_facts(body, look))
         name, props, _source = study_material(study, body)
         parts.append(json.dumps([name, props], sort_keys=True, default=str))
@@ -6648,6 +6683,9 @@ def _fingerprint(study, look=shape_box.plain):
     parts.append(json.dumps(data, sort_keys=True))
     for item in items(study, "all"):
         parts.append(json.dumps(_item_key(item), sort_keys=True))
+    own = own_solver.ask(study, "fingerprint")
+    if own:
+        parts.append(str(own))
     return _hashes(parts)
 
 

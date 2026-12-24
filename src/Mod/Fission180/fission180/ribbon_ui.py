@@ -33,6 +33,10 @@ CONTEXTUAL += ELECTRONICS_TABS
 WORKSPACE_SIZE = (136, 74)
 WORKSPACE_LABELS = ("DESIGN ▾", "DRAWING ▾", "SIMULATION ▾", "MANUFACTURE ▾", "ANIMATION ▾")
 WORKSPACE_LABELS += ("RENDER ▾",)  # (track F)
+# The GENERATIVE DESIGN workspace's tab (generative_ui): shown instead of the design's.
+GENERATIVE_TABS = ("gen_design",)
+CONTEXTUAL += GENERATIVE_TABS
+WORKSPACE_LABELS += ("GENERATIVE ▾",)
 WORKSPACE_LABELS += ("ELECTRONICS ▾",)
 # PHONE HOOK (fission180/quest_shell.py sets it to quest_shell_core.PHONE on a phone or tablet,
 # flat mode; None on a PC, and on the Quest, whose VR reads this ribbon only as data): what the
@@ -48,6 +52,7 @@ LEAVE_OUT = None
 # offers the same through switch_workspace.
 WORKSPACES = (
     ("design", "Design"),
+    ("generative", "Generative Design"),
     ("render", "Render"),
     ("animation", "Animation"),
     ("simulation", "Simulation"),
@@ -65,10 +70,12 @@ WORKSPACE_STEPS = {
         ("view_ui", "leave_workspace"),
         ("simulation_ui", "leave_workspace"),
         ("render_ui", "leave_workspace"),
+        ("generative_ui", "leave_workspace"),
         ("electronics_ui", "leave_workspace"),
     ),
     # Render (render_ui) and the others leave each other themselves (workspace_switch.leave_others)
     "render": (("render_ui", "enter_workspace"),),
+    "generative": (("generative_ui", "enter_workspace"),),
     "simulation": (
         ("manufacture_ui", "leave_workspace"),
         ("animation_ui", "leave_workspace"),
@@ -82,6 +89,19 @@ WORKSPACE_STEPS = {
     # it themselves (workspace_switch.leave_others)
     "view": (("view_ui", "enter_workspace"),),
 }
+
+
+def refused(name):
+    """Why the workspace `name` cannot be entered at all (its row in the menu is grey), "" when it can."""
+    if name != "generative":
+        return ""
+    try:
+        from . import generative_ui
+
+        return generative_ui.not_ready()
+    except Exception as exc:
+        warn("workspace menu: %s" % exc)
+        return "It could not be loaded."
 
 
 def switch_workspace(name):
@@ -769,6 +789,10 @@ class RibbonWidget(QtWidgets.QWidget):
         for tid in ANIMATION_TABS:
             if tid in self.tab_buttons:
                 self.tab_buttons[tid].setVisible(False)
+        self._generative_mode = False  # (generative_ui: its tab only in GENERATIVE DESIGN)
+        for tid in GENERATIVE_TABS:
+            if tid in self.tab_buttons:
+                self.tab_buttons[tid].setVisible(False)
         # The RENDER tab shows only in the RENDER workspace (render_ui).
         self._render_mode = False
         for tid in RENDER_TABS:
@@ -996,6 +1020,25 @@ class RibbonWidget(QtWidgets.QWidget):
         menu.removeAction(rendering)
         menu.insertAction(animation, rendering)
         rendering.triggered.connect(lambda *_a: switch_workspace("render"))
+        # Fusion's GENERATIVE DESIGN workspace (generative_ui): after Design; greyed with the reason.
+        generative = menu.addAction(ui_icon("workspace_generative"), "Generative Design")
+        generative.setObjectName("Fission180WorkspaceGenerative")
+        generative.setCheckable(True)
+        generative.setChecked(getattr(self, "_generative_mode", False) and not self._drawing_mode)
+        generative.setProperty("fission180Icon", "workspace_generative")
+        design.setChecked(design.isChecked() and not generative.isChecked())
+        menu.removeAction(generative)
+        menu.insertAction(rendering, generative)
+        generative.triggered.connect(lambda *_a: switch_workspace("generative"))
+        try:
+            from . import generative_ui
+
+            reason = generative_ui.not_ready()
+            generative.setEnabled(not reason)
+            generative.setToolTip(reason or "Parts worked out from what they must hold and carry")
+        except Exception as exc:
+            generative.setEnabled(False)
+            warn("workspace menu: %s" % exc)
         # Fusion's Electronics (electronics_ui): after Manufacture.
         electronics = menu.addAction(ui_icon("workspace_electronics"), "Electronics")
         electronics.setObjectName("Fission180WorkspaceElectronics")
@@ -1022,13 +1065,13 @@ class RibbonWidget(QtWidgets.QWidget):
 
             view.setChecked(view_ui.active())
             if view_ui.active():
-                for other in (design, simulation, manufacture, animation, rendering, electronics):
+                for other in (design, simulation, manufacture, animation, rendering, generative, electronics):
                     other.setChecked(False)
             drawings.triggered.connect(lambda *_a: view_ui.leave_workspace())
         except Exception as exc:
             warn("workspace menu: %s" % exc)
         if LEAVE_OUT is not None:  # (a phone: what it cannot do is not offered, one line says where)
-            for action, name in ((simulation, "simulation"), (manufacture, "manufacture")):
+            for action, name in ((simulation, "simulation"), (manufacture, "manufacture"), (generative, "generative")):
                 if LEAVE_OUT.left_out_workspace(name):
                     menu.removeAction(action)
             menu.addSeparator()
@@ -1164,7 +1207,7 @@ class RibbonWidget(QtWidgets.QWidget):
         try:
             from . import ribbon_fit
 
-            groups = self.page_groups.get(self.current_tab(), [])
+            groups = [g for g in self.page_groups.get(self.current_tab(), []) if not g.isHidden()]
             if not groups:
                 return
             room = self.pages.width()
@@ -1246,7 +1289,7 @@ class RibbonWidget(QtWidgets.QWidget):
 
     def _keep_form_tab(self):
         """After any mode drew the tabs: the FORM tab alone while a form is open in the design."""
-        busy = [getattr(self, "_%s_mode" % m, False) for m in ("drawing", "sim", "cam", "anim", "flat", "render", "elec")]
+        busy = [getattr(self, "_%s_mode" % m, False) for m in ("drawing", "sim", "cam", "anim", "flat", "render", "generative", "elec")]
         if "form" not in self.tab_buttons:
             return
         on = self._form_mode and not any(busy)
@@ -1474,6 +1517,7 @@ class RibbonWidget(QtWidgets.QWidget):
             if tid in self.tab_buttons:
                 self.tab_buttons[tid].setVisible(on and not drawing)
         self._keep_render_tabs()  # (track F)
+        self._keep_generative_tabs()
         if not on or drawing or ANIMATION_TABS[0] not in self.tab_buttons:
             return
         for tid, button in self.tab_buttons.items():
@@ -1493,6 +1537,29 @@ class RibbonWidget(QtWidgets.QWidget):
             self._keep_render_tabs()
         else:
             self._tabs_of_the_mode_left(RENDER_TABS)
+
+    def set_generative_mode(self, on):
+        """Fusion's GENERATIVE DESIGN workspace (generative_ui): its tab is the only one shown."""
+        if GENERATIVE_TABS[0] not in self.tab_buttons or on == getattr(self, "_generative_mode", False):
+            return
+        self._generative_mode = on
+        log("ribbon: generative design mode %s" % ("on" if on else "off"))
+        if on:
+            self._keep_generative_tabs()
+        else:
+            self._tabs_of_the_mode_left(GENERATIVE_TABS)
+
+    def _keep_generative_tabs(self):
+        """After any mode drew the tabs: in GENERATIVE DESIGN only its tab shows, elsewhere it is hidden."""
+        on = getattr(self, "_generative_mode", False) and not getattr(self, "_drawing_mode", False)
+        for tid, button in self.tab_buttons.items():
+            if tid in GENERATIVE_TABS:
+                button.setVisible(on)
+            elif on:
+                button.setVisible(False)
+        if on and GENERATIVE_TABS[0] in self.tab_buttons:
+            self.workspace.setText("GENERATIVE ▾")
+            self.select_tab(GENERATIVE_TABS[0])
 
     def _keep_render_tabs(self):
         """After any mode drew the tabs: in the RENDER workspace only its tab shows (a

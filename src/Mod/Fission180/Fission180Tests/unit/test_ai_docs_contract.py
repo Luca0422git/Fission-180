@@ -236,7 +236,7 @@ class Resources(unittest.TestCase):
             sizes[uri] = len(text)
         self.assertLess(sizes["fission180://handbook/compact"], sizes["fission180://handbook"])
         self.assertLess(sizes["fission180://handbook"], sizes["fission180://handbook/full"])
-        self.assertLess(sizes["fission180://handbook/compact"], 400000)
+        self.assertLess(sizes["fission180://handbook/compact"], 410000)  # (400000 before the tools of ELECTRONICS and GENERATIVE DESIGN)
 
     def test_design_resources_ask_fission180(self):
         fake = FakeFission180()

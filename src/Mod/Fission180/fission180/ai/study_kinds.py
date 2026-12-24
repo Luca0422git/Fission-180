@@ -46,6 +46,19 @@ ROWS = (
     ),
     (nl.EVENT, "event (a drop or an impact, over a very short time)", "event (drop, impact)"),
     (
+        "shape_optimization",
+        "shape_optimization (takes away the material a part does not need: hold and load it as in static_stress, "
+        "study_settings shape for the weight wanted, symmetry and how it is made, preserve_region, solve_study (minutes), "
+        "create_optimized_body; one body, one material)",
+        "shape_optimization (a lighter part)",
+    ),
+    (
+        "electronics_cooling",
+        "electronics_cooling (how hot the chips in a case get with the air moving round them, by itself or with fans: "
+        "add_load part_heat for each chip, fan and vent where the case has them, circuit_board; study_settings airflow)",
+        "electronics_cooling (chips, fans, the air in a case)",
+    ),
+    (
         "injection_molding",
         "injection_molding (an ESTIMATE of how molten plastic fills one part: only add_load "
         "injection_location and study_settings molding; always pass on that it is an estimate)",

@@ -55,6 +55,15 @@ PLASTIC > MODIFY > Plastic Rules = Manage Plastic Rules
 # A submenu in Fission 180 (Box, Control Frame, Smooth), as in Fusion's dialog
 FORM > UTILITIES > Display Mode = Control Frame
 
+# The GENERATIVE DESIGN workspace
+GENERATIVE DESIGN > STUDY > New Generative Study = New Study
+Preserve Geometry = Keep
+Obstacle Geometry = Avoid
+Symmetry Plane = Symmetry
+GENERATIVE DESIGN > DESIGN CONDITIONS > Load Case = New Load Case
+Objectives = Objective
+Manufacturing = Ways of Making
+Previewer = Preview Space
 # Electronics: one New Electronics Design makes the schematic and the board, linked
 ELECTRONICS DESIGN > CREATE > New Schematic = New Electronics Design
 ELECTRONICS DESIGN > CREATE > New PCB = New Electronics Design

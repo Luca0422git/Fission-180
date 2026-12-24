@@ -9,9 +9,10 @@ fission180/ai/actions/simulate_actions.py, on the same engine as the workspace
 from ... import simulation_event_core as event
 from ... import simulation_nonlinear_core as nl
 from .. import study_kinds
-from . import kit
+from . import kit, shape_tools
 from .kit import array, boolean, enum, free_object, number, positive, schema, step_ids, string
 from .registry import define, example
+from . import cooling_tools  # (Electronics Cooling: its study type, loads and settings)
 
 CONNECTORS = ("rigid_connector", "bolt_connector")
 # (the movements of the event studies: offered once such a study can be made)
@@ -290,6 +291,7 @@ def _check_molding(opts, problems):
 def _extra_settings(args, problems):
     _check_curve(args.get("load_curve"), "load_curve", problems, ("ramp", "unload"))
     _check_molding(args.get("molding"), problems)
+    shape_tools.check_shape(args, problems)
 
 
 def _extra_location(args, problems):
@@ -307,9 +309,13 @@ def _extra_load(args, problems):
     if kind in MOLD_LOADS:
         return _extra_location(args, problems)
     thermal = kind in THERMAL_LOADS
-    whole = thermal or kind == "point_mass_auto" or kind in START_LOADS
+    cooling = kind in cooling_tools.LOADS
+    whole = thermal or cooling or kind == "point_mass_auto" or kind in START_LOADS
     _extra_picks(args, problems, bodies_too=whole)
     _check_curve(args.get("curve"), "curve", problems)
+    if cooling:
+        cooling_tools.problems(args, problems)
+        return _extra_family(args, problems, "load")
     if thermal:
         for key in ("vector", "point", "direction", "limit", "flip"):
             if key in args:
@@ -573,12 +579,13 @@ define(
         "injection_location (injection_molding studies only): where the plastic comes in, the part's "
         "nearest place to point (or on: the middle of a face or edge, a corner). ",
     )
+    + cooling_tools.LOAD
     + CURVE_HELP[0].upper() + CURVE_HELP[1:] + "; not for loads by mass.",
     schema(
         {
             "study": _study(),
             "load_case": _load_case(),
-            "kind": enum(LOAD_KINDS + START_LOADS + THERMAL_LOADS + MOLD_LOADS, "the kind of load"),
+            "kind": enum(LOAD_KINDS + START_LOADS + THERMAL_LOADS + MOLD_LOADS + cooling_tools.LOADS, "the kind of load"),
             "on": _picks("where it pushes"),
             "magnitude": number(
                 "N (force, bearing, remote_force), MPa (pressure), N mm (moment, remote_moment), "
@@ -599,7 +606,7 @@ define(
             "limit": kit.positive("force: only within this radius of point (mm)"),
             "per_entity": boolean("force / moment: every pick gets the whole value", default=False),
             "options": free_object(
-                "mass and thermal loads%s: their options" % study_kinds.when(nl.EVENT, ", speeds")
+                "mass, thermal and cooling loads%s: their options" % study_kinds.when(nl.EVENT, ", speeds")
             ),
             "flip": boolean("reverse the direction", default=False),
             "curve": _curve(
@@ -880,6 +887,7 @@ define(
     "then needs no way out for the heat; tens of seconds to minutes to solve); shake: a modal study also "
     "answers how far the held part swings, and its stress, at one frequency (a motor's turns a minute / "
     "60); "
+    + shape_tools.SETTINGS + cooling_tools.SETTINGS
     + study_kinds.when(MOLDING, "molding: an injection_molding study's Process Settings; ")
     + "steps: a nonlinear_static study keeps its results at this many even moments (10; each is a part of "
     "the load, the solver takes smaller steps where it needs them); load_curve: how its loads come on over them: "
@@ -943,6 +951,7 @@ define(
                     "required": ["bodies", "shape"],
                 },
             },
+            **cooling_tools.AIRFLOW,
             "gravity": boolean("switch gravity on or off"),
             "gravity_direction": dict(kit.vector3("which way gravity pulls [x, y, z]")),
             "remove_rigid_body_modes": boolean("hold free pieces whose loads balance"),
@@ -1082,6 +1091,7 @@ define(
                     "direction": dict(kit.vector3("holding: which way it shakes")),
                 },
             },
+            **shape_tools.SETTING,
             **(
                 {
                     "molding": free_object(
@@ -1191,7 +1201,7 @@ define(
     "lowest safety factor and where, the largest von Mises stress and displacement, the mesh "
     "size; for a nonlinear_static study what happened on the way; for the other types the frequencies, load factors or temperatures; study_results has "
     "everything. A solve is not an undo step; the last results stay "
-    "when it fails.",
+    "when it fails. " + shape_tools.SOLVE,
     schema(
         {
             "study": _study(),
@@ -1273,7 +1283,7 @@ define(
         "An injection_molding study answers molding, an estimate (say so; a pressure is easily off by 30 %): "
         "whether it fills, time, pressure, clamp force, weight, cooling, weld lines and air traps with where. ",
     )
-    +     "A nonlinear_static study answers every moment it kept (moments: how much of the load is on, the "
+    + "A nonlinear_static study answers every moment it kept (moments: how much of the load is on, the "
     "largest movement and stress, the permanent strain, the lowest safety factor, what the supports "
     "carry), followed_to (1: to the end; less: the solver could not follow it further, often because the "
     "part gave way there), yields_at, and the results at the moment at time (0 to 1 of the way; default "
@@ -1291,6 +1301,7 @@ define(
         "how long), energy in mJ and whether it adds up. Go by the force: the acceleration of one place jumps "
         "about. ",
     )
+    + cooling_tools.RESULTS
     + "study_probe reads values at points, on faces and on a section.",
     schema(
         {
@@ -1384,7 +1395,7 @@ define(
     "a thermal one). Over time, each point answers its temperature at every moment too (over_time), and "
     "with reaches when it gets to a temperature; nonlinear_static: its results at every moment (of the "
     "strains only the equivalent ones). Use it for a spot study_results does not name "
-    "(the deflection at a tip). Changes nothing.",
+    "(the deflection at a tip). Changes nothing. " + cooling_tools.PROBE,
     schema(
         {
             "study": _study(),
@@ -1577,6 +1588,7 @@ define(
 
 
 def _extra_show(args, problems):
+    cooling_tools.check_air(args, problems)
     if args.get("finish") and len(set(args) - {"finish"}):
         problems.append("finish takes nothing else (it ends the results display)")
     if "compare" in args and len(set(args) - {"compare", "study"}):
@@ -1609,7 +1621,7 @@ define(
     "iso_surface: a value, true (half way) or null; animate "
     "true / false; compare: studies side by side on one scale; view: a standard view, fitted; "
     "finish true: Finish Results. Needs the window and refuses while the person has a dialog "
-    "open; study_probe has the numbers without it.",
+    "open; study_probe has the numbers without it. " + cooling_tools.SHOW,
     schema(
         {
             "study": _study(),
@@ -1644,6 +1656,7 @@ define(
                 "look from this standard view, the part fitted",
             ),
             "finish": boolean("Finish Results: back to SETUP", default=False),
+            **cooling_tools.AIR,
         }
     ),
     extra=_extra_show,

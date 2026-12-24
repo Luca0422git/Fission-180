@@ -14,7 +14,7 @@ import numpy as np
 from fission180 import animation_core, export, slicer_core
 from fission180 import simulation_core, simulation_results_core
 from fission180.ai import catalog, render_core, workspaces_core as wc
-from fission180.ai.catalog import animation_tools, make_tools, manufacture_tools, simulate_tools
+from fission180.ai.catalog import animation_tools, cooling_tools, make_tools, manufacture_tools, simulate_tools
 
 NEW_TOOLS = (
     "study_probe",
@@ -274,7 +274,9 @@ class Catalogue(unittest.TestCase):
         self.assertEqual(set(simulate_tools.START_LOADS), speeds if falls else set())
         # (where plastic comes in, with Injection Molding)
         gates = {k for k, i in simulation_core.LOADS.items() if i.get("family") == "molding"}
-        self.assertEqual(set(loads) | gates, set(simulation_core.LOADS) - speeds)
+        cools = {k for k, i in simulation_core.LOADS.items() if i.get("family") == "cooling"}
+        self.assertEqual(set(cooling_tools.LOADS), cools if cooling_tools.READY else set())
+        self.assertEqual(set(loads) | gates | cools, set(simulation_core.LOADS) - speeds)
         self.assertEqual(set(simulate_tools.MOLD_LOADS), gates if fills else set())
         moves = {k for k, i in simulation_core.CONSTRAINTS.items() if i.get("family") == "motion"}
         self.assertEqual(

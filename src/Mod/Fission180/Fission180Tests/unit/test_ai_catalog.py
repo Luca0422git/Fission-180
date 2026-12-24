@@ -231,6 +231,7 @@ class Reach(unittest.TestCase):
         actions = {t["name"] for t in catalog.TOOLS if t["kind"] == "action"}
         # (the tool of a study type that is not switched on yet waits: ai/study_kinds.py)
         waiting = set() if study_kinds.available("event") else {"drop_test"}
+        waiting |= set(catalog.shape_tools.WAITING)  # (Shape Optimization's, while its study is greyed out)
         self.assertEqual(set(handlers) - set(catalog.TOOL_NAMES), waiting, "a handler of no tool")
         self.assertEqual(actions - set(handlers), set(), "an action tool without a handler")
         steps = {t["name"] for t in catalog.TOOLS if t["kind"] == "steps"}

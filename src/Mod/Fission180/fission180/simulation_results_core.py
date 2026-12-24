@@ -98,6 +98,9 @@ def legend_of(kind):
     """The result groups of a study type, in the legend's order."""
     if kind == rules.SHAKE:
         return SHAKE_LEGEND
+    own = rules.simulation_own.rules_of(kind)
+    if hasattr(own, "legend_of"):
+        return own.legend_of()
     if rules.has_modes(kind):
         return MODE_LEGEND
     if kind == "thermal":

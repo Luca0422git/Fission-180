@@ -2698,8 +2698,8 @@ def pictured(kind):
         return ("mode",)
     if kind == rules.SHAKE:
         return ("displacement", "von_mises")
-    if kind == "thermal":
-        return ("temperature", "heat_flux")
+    if kind in rules.HEAT_ONLY:
+        return tuple(k for k in ("temperature", "heat_flux") if k in core.result_keys(kind))
     if kind == rules.MOLDING:
         return ("fill_time", "fill_confidence", "fill_pressure", "weld_lines")
     return PICTURES + (("temperature",) if kind == "thermal_stress" else ())

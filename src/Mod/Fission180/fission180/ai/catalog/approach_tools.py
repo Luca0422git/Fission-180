@@ -125,7 +125,7 @@ define(
     "show_workspace",
     "Show workspace",
     "view",
-    "WORKSPACE menu (DESIGN, SIMULATION, MANUFACTURE, ANIMATION, ELECTRONICS, DRAWING, VIEW) and the ribbon's "
+    "WORKSPACE menu (DESIGN, SIMULATION, MANUFACTURE, ANIMATION, GENERATIVE DESIGN, ELECTRONICS, DRAWING, VIEW) and the ribbon's "
     "tabs",
     "Show a workspace in the Fission 180 window so the person sees what you do: design (tab "
     "solid, surface, mesh, sheet_metal, plastic or utilities), simulation (tab setup or "

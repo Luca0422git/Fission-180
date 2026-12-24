@@ -11,9 +11,9 @@ file is out of date.
 
 ## Headline
 
-**Fusion commands present: 829 / 858 (96.6%)**
+**Fusion commands present: 847 / 875 (96.8%)**
 
-In the areas Fission 180 builds (without the 15 entries left out on purpose, see the end): **829 / 843 (98.3%)**.
+In the areas Fission 180 builds (without the 14 entries left out on purpose, see the end): **847 / 861 (98.4%)**.
 
 What the number means:
 
@@ -22,7 +22,7 @@ What the number means:
   nothing about whether every option of Fusion's dialog is there, or whether the
   result is as good. The depth check is `docs/fission180/dev/core-workflows.md` (everyday
   workflows, end to end) and the parity docs in `docs/fission180/parity/`.
-- Fusion's list is recorded by hand, by name, from memory of stock Fusion; 117 of its
+- Fusion's list is recorded by hand, by name, from memory of stock Fusion; 120 of its
   names are marked "(not sure)" below and wait for a look at real Fusion.
 - Entries are menu entries: a command in two places (Delete in MODIFY and in the
   marking menu) counts twice; panels Fusion repeats on several tabs count once.
@@ -46,8 +46,8 @@ What the number means:
 | | New Drawing | 2 | 2 | 100.0% |
 | | Share | 2 | 0 | 0.0% |
 | | View | 8 | 7 | 87.5% |
-| **WORKSPACES** | all | **8** | **7** | **87.5%** |
-| | (top level) | 6 | 5 | 83.3% |
+| **WORKSPACES** | all | **8** | **8** | **100.0%** |
+| | (top level) | 6 | 6 | 100.0% |
 | | Drawing | 2 | 2 | 100.0% |
 | **SOLID** | all | **137** | **134** | **97.8%** |
 | | CREATE | 28 | 28 | 100.0% |
@@ -117,6 +117,14 @@ What the number means:
 | | DISPLAY | 2 | 2 | 100.0% |
 | | INSPECT | 7 | 7 | 100.0% |
 | | FINISH RESULTS | 1 | 1 | 100.0% |
+| **GENERATIVE DESIGN** | all | **17** | **17** | **100.0%** |
+| | STUDY | 2 | 2 | 100.0% |
+| | DESIGN SPACE | 4 | 4 | 100.0% |
+| | DESIGN CONDITIONS | 4 | 4 | 100.0% |
+| | DESIGN CRITERIA | 2 | 2 | 100.0% |
+| | MATERIALS | 1 | 1 | 100.0% |
+| | GENERATE | 3 | 3 | 100.0% |
+| | EXPLORE | 1 | 1 | 100.0% |
 | **MARKING MENU** | all | **19** | **19** | **100.0%** |
 | | Ring | 9 | 9 | 100.0% |
 | | Overflow list | 8 | 8 | 100.0% |
@@ -255,6 +263,13 @@ Counted as present: Fission 180 has the command, in another place than Fusion's.
 - SHEET METAL > FLAT PATTERN > Finish Flat Pattern: FLAT PATTERN > FINISH FLAT PATTERN > Finish Flat Pattern
 - PLASTIC > MODIFY > Plastic Rules: PLASTIC > SETUP > Manage Plastic Rules
 - SIMULATION SETUP > RIGID BODIES > Rigid Bodies: SETUP > CONSTRAINTS > Rigid Bodies
+- GENERATIVE DESIGN > DESIGN CONDITIONS > Structural Constraints: GENERATIVE DESIGN > CONDITIONS > Structural Constraints
+- GENERATIVE DESIGN > DESIGN CONDITIONS > Structural Loads: GENERATIVE DESIGN > CONDITIONS > Structural Loads
+- GENERATIVE DESIGN > DESIGN CONDITIONS > Load Case: GENERATIVE DESIGN > CONDITIONS > New Load Case
+- GENERATIVE DESIGN > DESIGN CONDITIONS > Gravity: GENERATIVE DESIGN > CONDITIONS > Gravity
+- GENERATIVE DESIGN > DESIGN CRITERIA > Objectives: GENERATIVE DESIGN > CRITERIA > Objective
+- GENERATIVE DESIGN > DESIGN CRITERIA > Manufacturing: GENERATIVE DESIGN > CRITERIA > Ways of Making
+- GENERATIVE DESIGN > GENERATE > Previewer: GENERATIVE DESIGN > DESIGN SPACE > Preview Space
 - ELECTRONICS DESIGN > CREATE > New Schematic: SCHEMATIC > SWITCH > New Electronics Design
 - ELECTRONICS DESIGN > CREATE > New PCB: SCHEMATIC > SWITCH > New Electronics Design
 
@@ -272,7 +287,6 @@ Each of these Fusion entries counts as present through the same Fission 180 entr
 
 - accounts are out of scope (2 entries, 0 present): APPLICATION BAR > Profile menu > My Profile, APPLICATION BAR > Profile menu > Autodesk Account
 - cloud collaboration is out of scope (5 entries, 0 present): APPLICATION BAR > Job Status, APPLICATION BAR > Notifications, FILE MENU > Share > Public Link, FILE MENU > Share > Collaboration, FILE MENU > View > Show/Hide Comments
-- generative design is out of scope (1 entries, 0 present): WORKSPACES > Generative Design
 - online part catalogues are cloud services (3 entries, 0 present): SOLID > INSERT > Insert McMaster-Carr Component, SOLID > INSERT > Insert a manufacturer part, SOLID > INSERT > Insert TraceParts Supplier Components
 - Luca 2026-10-09: no MANAGE tab for now (3 entries, 0 present): MANAGE > New Change Order, MANAGE > Item, MANAGE > Release
 - an online store of Autodesk's (1 entries, 0 present): UTILITIES > ADD-INS > Fusion App Store
@@ -293,10 +307,11 @@ not cover, or a name the alias file should map. Greyed entries are left out.
 - `tab:mesh_direct`: Grow, Shrink, Invert, Expand To Face Group, Expand To Connected, Clear Selection, Finish Direct Editing
 - `tab:form`: Wrap Mesh, Sculpt, Cylindrify, Clay Analysis, User Coordinate System, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties, Insert Component, Insert STEP, Insert Catalogue Part..., My Library..., Cancel Form
 - `tab:flat_pattern`: Edit Flat Pattern, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties, Export STEP
-- `tab:sim_setup`: Prescribed Translation, Prescribed Rotation, Injection Locations, Initial Linear Velocity, Initial Angular Velocity, Drop Test, Process Settings, Setup Summary, Solve Configurations, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties
-- `tab:sim_results`: Legend Min/Max, Undeformed Model, Loads and Constraints, Process Settings, Heat Curve, Shake Curve, Step Curve
+- `tab:sim_setup`: Prescribed Translation, Prescribed Rotation, Injection Locations, Initial Linear Velocity, Initial Angular Velocity, Drop Test, Cooling, Airflow Settings, Preserve Region, Shape Criteria, Process Settings, Setup Summary, Solve Configurations, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties
+- `tab:sim_results`: Create Body, Create Mesh Body, Shape Criteria, Legend Min/Max, Undeformed Model, Loads and Constraints, Process Settings, Cooling Results, Heat Curve, Shake Curve, Step Curve
 - `tab:cam_milling`: NC Program, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties
 - `tab:rnd_render`: Scene Settings, Lamps, Texture Map Controls, In-canvas Render, Render, Turntable
+- `tab:gen_design`: Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties
 - `tab:elec_schematic`: 3D PCB, Import Electronics, Export KiCad Project, No Connect
 - `tab:elec_pcb`: Update from Schematic, Import Electronics, Export KiCad Project, Align Left, Align Right, Align Top, Align Bottom, Align in a Column, Align in a Row, Distribute Across, Distribute Down, Array, Pick-and-Place List, View from Below
 - `tab:elec_pcb3d`: Import Electronics, Export KiCad Project, Schematic, 2D PCB, Create Enclosure from Board, Pick-and-Place List, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties

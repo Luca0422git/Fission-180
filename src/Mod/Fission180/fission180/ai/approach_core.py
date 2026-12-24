@@ -23,7 +23,7 @@ plan(request, facts, target, tools) answers:
 
 facts (what the action read from the open design; every key optional):
   {"design": bool, "name": str, "units": "mm" | "in", "workspace": "design" | "simulation" |
-   "manufacture" | "animation" | "render" | "drawing" | "flat_pattern", "gui": bool,
+   "manufacture" | "animation" | "render" | "generative" | "drawing" | "flat_pattern", "gui": bool,
    "meshes": [{"id", "label", "triangles", "closed": bool | None}],
    "solids": [{"id", "label", "faces", "steps": features in its timeline, "base": "features" |
                "import" | "mesh" | "empty", "sheet_metal": bool, "thin": bool,
@@ -53,6 +53,7 @@ WORKSPACES = (
     ("manufacture", "MANUFACTURE", "milling: setups, 2D / 3D / drilling operations, posts"),
     ("animation", "ANIMATION", "storyboards, explode, transforms, callouts, video"),
     ("render", "RENDER", "photo-like pictures: light, background, camera"),
+    ("generative", "GENERATIVE DESIGN", "parts grown between what must be there: bodies to keep and avoid, outcomes"),
     ("electronics", "ELECTRONICS", "circuits and boards: schematic, 2D PCB, 3D PCB, parts library, files for the maker"),
     ("drawing", "DRAWING", "drawings of the design: views, dimensions, tables, PDF / DXF"),
     ("view", "VIEW", "nothing but the visible bodies, full screen on black (see-through XR glasses)"),
@@ -336,6 +337,8 @@ GOALS = (
     ("picture, screenshot, render, look at the part", ("render", "screenshot", "set_view")),
     ("visual style, wireframe, hidden edges, environment, light, shadow, reflection, display",
      ("display_settings", "render")),
+    ("generative design, grow a light part between bodies, topology, outcomes",
+     ("generative_study", "generate_outcomes", "list_outcomes", "make_outcome")),
     ("show a workspace, switch workspace, simulation, manufacture, animation, drawing tab",
      ("show_workspace",)),
     ("construction plane, offset plane, axis, point", ("construct_plane", "construct_axis",
@@ -587,6 +590,10 @@ QUESTIONS = {
         "a fan, water, and how warm that is)?",
         "still air at 20 °C over every open face",
     ),
+    "chip_heat": (
+        "How many watts does each chip turn into heat, how hot may it get, and how warm is the room?",
+        "what the chip's data sheet says of its power, at most 85 °C, a room of 25 °C",
+    ),
     "machine": (
         "Which machine and controller (for the G-code), and which cutters do you have?",
         "a 3-axis mill with a Fanuc-style post, 6 mm and 3 mm flat end mills",
@@ -690,6 +697,8 @@ def _answered(qid, text, facts):
         return bool(re.search(warm, text)) and has(
             text, "air", "fan", "water", "convection", "ambient", "room"
         )
+    if qid == "chip_heat":
+        return bool(re.search(r"(?<![a-z0-9])\d+(?:\.\d+)? ?(?:w|watts?)(?![a-z])", text))
     if qid == "movement":
         return bool(re.search(r"(?<![a-z0-9])(?:mov|push|press|slid)\w* [^.]{0,40}\d ?(?:mm|cm|in)(?![a-z])", text))
     if qid == "fall":
@@ -1499,10 +1508,24 @@ _STUDIED = ("simulat*", "stud(?:y|ies)", "analys*", "analyz*", "what", "which", 
             "check", "find", "calculate")  # fmt: skip
 
 
+def _generative_ready():
+    """Whether the GENERATIVE DESIGN tools are offered (its workspace is not grey)."""
+    from .catalog import generative_tools
+
+    return generative_tools.READY
+
+
 def study_type(text):
     """The simulation study a request asks for, "" when it names none of its own: a vibration
     damper or a temperature sensor's holder is a part to make, "how does it vibrate" is not."""
+    from .catalog import cooling_tools
+
     asked = has(text, *_STUDIED)
+    if cooling_tools.READY and (has(text, "electronics cooling", "air ?flow", "cfd") or (
+        has(text, "fans?", "vents?", "vented", "ventilat*", "grilles?") and (_HEAT.search(text) or has(text, "temperatures?"))
+        and (asked or _HEAT_ASKED.search(text) or has(text, "enough", "cool"))
+    )):
+        return "electronics_cooling"
     if has(text, "mou?ld ?flow", "mou?ld(?:ing)? fill\\w*", "fill (?:the|a|its) mou?ld", "weld lines?", "air traps?", "short shot",
            "injection (?:pressure|locations?|time)") or (
         asked and has(text, "injection mou?ld\\w*") and has(text, "simulat*", "stud(?:y|ies)", "fill*", "analys*", "analyz*")
@@ -1616,6 +1639,12 @@ _STUDY_GOALS = {  # study type: (goal, what the study finds, questions)
         "the temperatures, the heat flux and where the heat goes",
         ["material", "heat"],
     ),
+    "electronics_cooling": (
+        "find out how hot the electronics get with the air moving round them (Electronics Cooling)",
+        "every part's hottest place against its limit, what the fans and vents move, how sure it is; "
+        "settled false: the numbers are worth nothing",
+        ["material", "chip_heat"],
+    ),
     "thermal_stress": (
         "find out what the heat does to it (Thermal Stress)",
         "the temperatures, and the stress and movement they cause",
@@ -1726,6 +1755,8 @@ def _route_strength(text, facts, target):
             "The fill is an estimate: a pressure is easily off by 30 %, and the runner, packing and "
             "warping are left out. Say that with every number."
         ]
+    if kind == "electronics_cooling":
+        notes = ["Electronics Cooling is for air and heat in and around a case, steady: a good guide, not a measurement."]
     if studies:
         notes.append(
             "The design has %d stud%s already (%s): check it with precheck_study before making "
@@ -1747,7 +1778,18 @@ def _route_strength(text, facts, target):
         "applied_temperature, heat_source, convection, radiation or internal_heat: what heats "
         "it and, always, what cools it",
     )
+    chips = _step(
+        "add_load",
+        "part_heat on each chip (power W, and limited with limit °C: the most it may have)",
+        {"kind": "part_heat"},
+    )
+    openings = _step(
+        "add_load",
+        "circuit_board on the board, fan on its hole, vent on each grille (a plain hole needs none)",
+    )
+    room = _step("study_settings", "airflow: the room's temperature, which way is down, how fine")
     set_up = {
+        "electronics_cooling": [chips, openings, room],
         "static_stress": [held, pushed],
         "buckling": [held, pushed],
         "modal": [held],
@@ -1823,6 +1865,8 @@ def _route_strength(text, facts, target):
             "solve_study",
             "mesh and estimate; the window waits meanwhile"
             if kind == "injection_molding"
+            else "work out the air and the heat: some minutes"
+            if kind == "electronics_cooling"
             else "mesh and solve (CalculiX); the window waits meanwhile",
         ),
         _step("study_results", found),
@@ -2656,8 +2700,6 @@ def _route_inspect(text, facts, target):
 
 
 UNAVAILABLE = (
-    (("generative design", "topology optimi*"), "Fission 180 has no generative design or "
-     "topology optimisation: a Static Stress study shows where material is needed."),
     (("lathe", "turning", "turned on a lathe"), "MANUFACTURE mills only (no turning): a round "
      "part can still be milled or its drawing made for a lathe."),
     ((".f3d", "f3d file", "fusion file"), "Fusion's .f3d files cannot be opened (a closed "
@@ -3145,8 +3187,9 @@ _PHOTO = re.compile(
     r"render(?:ed)? (?:picture|image|photo)|(?:picture|image) (?:like|as) a photo|product (?:photo|picture|shot)|"
     r"(?:nice|good|beautiful|pretty|real) (?:photo|picture|image|render\w*)|(?:photo|picture|image) of it)(?![a-z])"
 )
+_GENERATIVE = ("generative*", "organic (?:shape|bracket|part|looking)", "(?:grow|grown|evolve) (?:a |the )?(?:shape|part|bracket)")
 # a drawing, a STEP and most studies need the solid part, so the lattice comes after them
-_IN_TURN = ("coded", "variants", "cnc", "strength", "drawing", "files", "animation", "lattice", "print", "picture")
+_IN_TURN = ("coded", "variants", "generative", "cnc", "strength", "drawing", "files", "animation", "lattice", "print", "picture")
 
 
 def _beside(found, text, facts):
@@ -3163,6 +3206,9 @@ def _beside(found, text, facts):
         more.append(("lattice", "lattice words"))
         if "print" not in names and has(text, "3mf", "printer", "3d print*"):
             more.append(("print", "3D printing words"))
+    if _generative_ready() and has(text, *_GENERATIVE):
+        found = [g for g in found if g[0] not in ("strength", "print", "cnc")]  # (part of the study itself)
+        more.append(("generative", "generative design words"))
     if _PHOTO.search(text) and not _FROM_SOURCE.search(text):
         more.append(("picture", "words for a photo-like picture"))
     if study_type(text) == "buckling" and "strength" not in names:
@@ -3235,6 +3281,25 @@ def _route_lattice(text, facts, target):
             "solidity): how far it moves, to about 15 %, but not whether the lattice's own walls hold. The "
             "other study types need the solid part: suppress_step the lattice.",
         ],
+    }
+
+
+def _route_generative(text, facts, target):
+    return {
+        "goal": "a light part grown between the places it is held and loaded (GENERATIVE DESIGN)",
+        "workspace": "generative",
+        "steps": [
+            _step("extrude", "what must be there as separate bodies: a boss round each bolt or pin (operation new_body), and "
+                  "bodies for the room that must stay free"),
+            _step("generative_study", "keep, avoid, ways of making, materials, safety factor"),
+            _step("add_constraint", "the bolt holes: fixed or pin, with study"),
+            _step("add_load", "the force on the loaded boss, with study; load_case for each load of its own"),
+            _step("generate_outcomes", "minutes; detail draft first", {"check": True}),
+            _step("list_outcomes", "compare: mass, safety factor, how it is made"),
+            _step("make_outcome", "the chosen one as a solid or a form", {"as": "solid"}),
+        ],
+        "questions": ["What holds it, what pushes on it and how hard, what must it stay clear of, and how will it be made?"],
+        "avoid": ["Drawing the part between the bosses first: the study finds it. start is only for a shape it must stay inside of."],
     }
 
 
@@ -3316,6 +3381,7 @@ _ROUTES = {
     "sheet": _route_sheet,
     "assembly": _route_assembly,
     "strength": _route_strength,
+    "generative": _route_generative,
     "print": _route_print,
     "cnc": _route_cnc,
     "drawing": _route_drawing,
@@ -3430,6 +3496,8 @@ def plan(request, facts=None, target=None, tools=None):
     if wish or any(p["id"] in _BUILDS + ("single",) for p in parts):
         notes += everyday.know(text, wish)
     not_here = [sentence for words, sentence in UNAVAILABLE if has(text, *words)]
+    if not _generative_ready() and has(text, *_GENERATIVE):
+        not_here.append("GENERATIVE DESIGN is not switched on yet: make the part with the ordinary tools and check it with a Static Stress study.")
     not_here += [_no_such_study(text)] if _no_such_study(text) else []
     notes += not_here
     # the route: every part's steps in order, a tool repeated only where a part needs it again

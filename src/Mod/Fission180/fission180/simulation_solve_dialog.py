@@ -876,6 +876,9 @@ def _update_status(final=False):
         stages = [k for k, _w in score.STAGE_WORDS]
         if RUN["kind"] == "mesh":
             stages = ["model", "mesh"]
+        if job is not None:
+            RUN["stages"] = getattr(job, "STAGES", None)  # (a solver of our own: simulation_own)
+        stages = list(RUN.get("stages") or stages)
         if job is not None and study is not None:
             _short(dialog, False)
             what = "Meshing" if RUN["kind"] == "mesh" else "Solving"
@@ -886,6 +889,8 @@ def _update_status(final=False):
             )
             done = sum(1 for r in rows if r[2] == "done")
             dialog.bar.setValue(int(100.0 * done / max(len(rows), 1)))
+            if RUN["stages"]:
+                dialog.bar.setValue(int(100.0 * job.progress))
             note = job.message
             if RUN["waiting"]:
                 note = "Waiting for the open command to finish (OK or Cancel), then it goes on."

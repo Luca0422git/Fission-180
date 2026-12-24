@@ -100,8 +100,35 @@ def _animation_browser(doc=None):
         return None
 
 
+# The GENERATIVE DESIGN workspace's rows (generative_browser.py): kinds starting with "sim_gen_", and the
+# constraints, loads and load cases of its studies as SIMULATION shows them.
+SIM_RENAMABLE += ("sim_gen_study", "sim_gen_outcome", "sim_gen_document")
+
+
+def _generative_browser(doc=None):
+    """generative_browser while the design is in the GENERATIVE DESIGN workspace, else None."""
+    try:
+        from . import generative_ui
+
+        if not generative_ui.in_workspace(doc):
+            return None
+        from . import generative_browser
+
+        return generative_browser
+    except Exception as exc:
+        warn("generative browser: %s" % exc)
+        return None
+
+
 def _simulation_tree(doc):
     """The study tree while the design is in the SIMULATION workspace, else None."""
+    gen = _generative_browser(doc)  # GENERATIVE DESIGN workspace: its studies and outcomes
+    if gen is not None:
+        try:
+            return gen.tree(doc)
+        except Exception as exc:
+            warn("generative browser: %s" % exc)
+            return None
     anim = _animation_browser(doc)  # ANIMATION workspace: storyboards and components
     if anim is not None:
         try:
@@ -136,6 +163,7 @@ def _simulation_call(name, *args):
 
         simulation_browser = _manufacture_browser() or simulation_browser  # (wave 7 cam)
         simulation_browser = _animation_browser() or simulation_browser  # (wave 7 animation)
+        simulation_browser = _generative_browser() or simulation_browser
 
         return getattr(simulation_browser, name)(*args)
     except Exception as exc:

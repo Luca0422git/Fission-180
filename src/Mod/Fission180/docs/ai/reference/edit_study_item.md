@@ -93,4 +93,5 @@ Done: Force 1 is now Force 1000 N.
 
 ## See also
 
+- Recipe: [does the fan keep the chip cool enough? (Electronics Cooling)](fission180://docs/recipes/electronics-cooling.md)
 - [All tools](fission180://docs/tools.md), [the handbook](fission180://docs/handbook.md)

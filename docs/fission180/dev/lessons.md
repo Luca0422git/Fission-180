@@ -530,6 +530,9 @@ test there only checks that the border is asked for.
 - **Neither FreeCAD's Part nor pythonocc lets other Python threads run during a kernel call**:
   a worker thread does not keep the window alive through one `isValid()`. A command-line
   FreeCAD does (`kernel_outside.py`, as pattern builds and toolpaths).
+- A long calculation in a Python thread (NumPy, our own solvers) shares Python's one lock with the window: the view stutters and
+  the solve is slower (the airflow: 24 s in the window, 8 s without one). Run it with `own_process.run(function, ..., progress=)`: a
+  FreeCAD of its own, the same numbers to the last digit, Cancel at once, and the thread as the way out.
 - Uploaded designs are Luca's own: keep them in the scratchpad, never commit them; build a
   test design that has the same trouble (`extrude_beside_check._platter`).
 - **A workspace that only shows the design must switch off Fission's own selection too**, not
@@ -948,6 +951,125 @@ test there only checks that the border is asked for.
 - **Work out a brush stroke from the whole line and the surface at its start**, not dab by dab: the same result however fast
   the mouse went, and it can be tested with numbers.
 
+## From an optimizer's cubes to a body (2026-12-24, Shape Optimization and Generative Design)
+
+`voxel_body_core.py` makes the smooth surface, `voxel_solid.py` the solid and the form. What made bodies fail, and how it was found:
+
+- **"Valid" says little.** OpenCASCADE called every failed body valid. What decides is what is done with the body next: a trial mesh
+  at the sizes of the strength check. An element that is nearly flat (`voxel_solid.worst_element`, under 0.001) gives a false peak
+  of stress, or no result.
+- **Gmsh's Netgen pass (`Mesh.OptimizeNetgen=1`) takes most flat elements away**, 0.0001 to 0.007 on one body. Now and then Gmsh
+  ends inside it: try 0.85 of the size, then without the pass, before the body gets the blame.
+- **Strips.** A face whose outline nearly touches itself has no short edge and no small area, so a check of those two passes
+  it (`voxel_solid._strips`). Some came in with the part: a rounding that began 0.05 mm before the side of the allowed space.
+- **A seam can look like a crossing.** Where two curved faces join smoothly, the flat triangles that stand for them scratch one
+  another by thousandths of a mm, at one fineness and not at the next. Look where the crossing is and how deep, before believing it.
+- **Rounding makes a flat top uneven.** Corners a billionth off a plane of the grid read as a hole in a closed body
+  (`voxelize_core._on_planes`).
+- **Smoothing eats thin ribs, and the volume can still be right.** Count what hangs together and what goes through
+  (`Work.against_density`) and hold it against the cubes. Thickness is the biggest ball that fits, not the deepest place near by.
+- **Measure a distance both ways.** From the form's surface to the body's alone, a web that is gone or a hole that filled up does
+  not show: every point the form does have is near. (`voxel_solid._far_off` is run in both directions.)
+- **A mesh with straight edges has another volume than the body.** Round holes become polygons: 0.7 and 1.2 % too much on two
+  bodies. With curved elements, the strength check's default, 0.005 and 0.009 %. A test that compares volumes needs the curved ones
+  (`voxel_body_check.curved_volume`); a study that meshes again with straight sides says so in its notes.
+- **Inside creases give no settled stress.** Where flat facets meet at an inside corner the stress goes on rising as the mesh gets
+  finer, faster the sharper the corner. Marching cubes leaves hundreds of them over 10 degrees; smaller facets make more, not fewer.
+- **A ramp in the cubes does not round the corners at kept bodies** (tried 2026-12-24, half a cube and one cube long, three bodies).
+  Rim over 45 degrees, in mm, without / half / one: 94/87/92, 90/84/60, 106/102/110. The exact cut comes after it, and one body
+  got sharper. A rounding of the finished solid is untried. Compare lengths, not numbers of corners: those follow the facet size.
+- **A smooth curve through numbers that jump swings.** A body that cannot get as light as asked was pushed in as far as allowed; there
+  the depth went from +0.2 to -1.6 from one cube to the next, and the cubic refinement made slits 0.02 cubes wide in a rib that was
+  solid in the study (12 openings by the Euler number where the study had 8). Facets on the two sides of such a slit go through one
+  another: "it goes through itself". `Work.calmer` holds each refined value between its neighbours and hardly pushes (the body stays a few % heavier, and says so); it is used only
+  for a body that would be refused, so no other body changes. `pins.py` in the set counts such openings.
+- **A form with only one cage to try is a sign of those pinholes**, not of a filter that is too strict: round a sound body nearly
+  every grid of cubes gives the right number of holes.
+- **Fix the cause once, then judge the whole set.** Three changes that mended one body each broke another. Only the set showed it.
+
+**Steep inside corners of the skin** (2026-12-24; `Work._fillets`, `FILLET` cubes, 0 = off):
+
+- **Count only what stands in the body.** The first count said the simplification made them (31 mm before, 249 after). Nearly all of those
+  lay hidden inside volumes to keep. Counted properly the smooth surface has them already (free2: 335 mm over 40 degrees), and the
+  simplification takes some away.
+- **Filled up to a ball before the simplification**, against volumes to keep too; less deep where the filling would shut an opening. Skin
+  to skin on two finished solids: 233 to 78 mm and 20 to 5 mm. Skin to a volume to keep hardly changes with a ball of any size:
+  `coarse` pushes the skin half a cube into such a face, so its last facet drops in steeply. `INTO` = 0.15 helps there.
+- **The facets decide too.** Two facets a cube wide turn 46 degrees where the smooth surface turns 29.
+- **Fewer steep corners is not the same as stronger.** All four bodies tried lost over 40 % of their steep skin corners; for its weight
+  one came out 3.5 times as strong, two the same within 1 %, one 10.8 % weaker, and one lost its form. Only a body that fails in such a
+  corner gains. It stays off; the table and the next step: `tracks/next-generative.md`, "Missing".
+- **Write down the rule for "in" before the numbers arrive.** The first number (3.5 times) alone would have put it in.
+- **A flat element in the trial mesh is not always a needle.** On one body a single spot had it, where the skin crosses an edge of the
+  original, and mending needles elsewhere used up all the tries. Now another facet size has its turn (`_sizes`). On that
+  very body the second size came out flat too: a second chance, no cure. The spot itself has to go.
+
+**The set** (branch `next/gen-b-set`, test data, never merged) holds the inputs of 41 real optimizer results and four programs.
+FREECAD is the unpacked FreeCAD's folder with `AppRun`; `-j` the number at once; an interrupted run goes on where it stopped:
+
+    ./run.sh <checkout> <new out folder> -j 3 [name ...]                    the solids: seven criteria each
+    SCRIPT=forms.py ./run.sh <checkout> <new out folder> -j 3 [name ...]    the forms: right, refused in words, or wrong
+    SCRIPT=bytes.py ./run.sh <checkout> <new out folder> -j 3 [name ...]    the old search for touching triangles against the new one
+                                                                            (needs a checkout from before e3943611f15, such as fca1ffda318)
+    SCRIPT=pins.py ./run.sh <checkout> <out folder of the solids>           openings under half a cube in the finished solids
+
+Run it after every change of those files. A body that newly fails somewhere goes into `bodies/` as another one. The judge measures
+thickness and meshes on its own; "clean" and "ribs" use the code's own checks, so an error in those two would not show.
+
+**Time**: measure first. My guess (the crossing check) was half a second of 87; the real cause was the search for triangles whose
+boxes meet, in `mesh_boolean_core.py`, 298 of 560 seconds, only on parts with big flat faces beside fine curved ones.
+A second real case, 52,154 triangles with 446,359 pairs, went from 30 seconds to 1 with the same pairs in the same order.
+
+## Saying "strong enough", and a night of many helpers (2026-12-24, `next/generative`)
+
+A stress check that says green has to be right. What wrongly said green, and what found it:
+
+- **Two meshes that agree can both be too coarse.** 2.91 and 2.88, then 2.21 and 0.90. Ask how long the elements are for the face they
+  lie on, not only whether the number still moves. A sharp inside corner has no final stress at all: say so, suggest a fillet, and never
+  call a narrow pass there green.
+- **Leave out no place without proof.** The edge of a held face, the ends of a crease, a hole that a crease runs into, a crease below the
+  highest place: each one left out hid a part that was too weak. What is left out must be shown harmless in its own test.
+- **A factor measured on one kind of shape holds for that kind.** Notches and L corners gave 1.7; holes with four and five flat sides
+  needed 2.2. Collect every kind a real body can have first, then choose once, the worst case deciding. Tell the bad number first.
+- **An estimate that one design confirms proves nothing.** The heat across a gap thinner than a cell looked safe on one box; the reviewer
+  built another and it was 17 degrees over its limit. "Not judged" is an answer.
+- **Judge by what came out, not by what was asked.** The search asked for 40 g, got the same 45 g body again and spent a quarter of an
+  hour on it. Compare bodies, then decide.
+- **Keep a check's whole answer** when it is judged again later (`shape_study_core.kept`). A list of the needed parts forgot the reason
+  for an amber, and changing a limit made it green.
+- **A key must not depend on how a body is drawn.** OpenCASCADE's `BoundBox` is measured on the display mesh: a ring of 18.000 mm is
+  17.994 once drawn and 18.000 again after reopening. `shape.copy(True, False)` has none. Box-shaped tests never show it.
+- **`hashCode()` is a memory address**, so it cannot key a cache of shapes.
+- **The first mesh reads low**: up to 14 % under the known stress on round bars, never more than about 1 % on the second. One mesh alone
+  counts only when the part holds far more than asked.
+- **Looking triangles up by their middle misses the long ones**, whose middle is far away though they lie on the very edge: means were off
+  by -16 to +13 %. Give every triangle its own size and reach, and cut splinters in two.
+- **What a rule looked at and what it leaves out must be the same place.** Nodes under a crease were left out because "the crease stands for
+  them", though its mean never reached them. Count what nobody looked at, on real bodies, and print the highest of it.
+- **Two free skins and round faces make corners as well**: a rule for "one flat face" and one for "both drawn" left the third case open,
+  green at 1.54 where finer meshes went to 1.05. List all pairs of kinds of face, then write the rules.
+
+About tests:
+
+- **A test that sets the flag by hand** hides that the real code never sets it (`only_thin`: the rule was in, and did nothing).
+  At least one test goes the whole way.
+- **A new test must fail on the old code.** Run it there once.
+- Search a log for `BAD`, `FAIL`, `ERROR` and `Traceback` together: one word alone turned "19 of 21" into "all passed".
+- **A method written twice under one name**: Python keeps the last one and says nothing. A mend did that to the check, and 53 of 53 checks
+  of one part were green, because none of them went there (`test_defined_once` finds it now). Run the parts that USE the changed file.
+- **A skipped test proves nothing**: the unit tests of the smooth body were all skipped here, as the system's Python has no SciPy. Read
+  "skipped=" and run them with FreeCAD's own Python.
+- A time limit in a test is read from a clock and has room for a slow machine; a wait counts nobody else's temporary folders.
+- **A reviewer who tries to build a wrong green** found in 40 minutes what the makers' own tests had not. Give the reviewer the code and
+  the question, not the maker's reasons, and let them look again after each repair.
+
+About many helpers:
+
+- Read what a merge printed before the commit and the push. Conflict markers went out once. The script stops at a conflict, searches for
+  markers, makes the AI pages and runs the quick tests before it pushes.
+- One queue for everything heavy; the big parts go to cloud machines that keep every body they make, so that a new rule can judge the
+  same bodies again in minutes, not hours.
+
 ## Building for the Quest (Android) (2026-12-14)
 
 The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
@@ -1209,3 +1331,12 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
 - **How long a patch takes now** (6.0.1, 2026-12-24): full tests 1 h to 1 h 25, then the release run 1 h 15 to 1 h 55: its Linux part tests
   the finished program again, and GitHub's machines differ by almost a factor of two (that part may take 150 minutes at most). A
   background watch here ends after two hours; the run on GitHub goes on without it.
+- **Two machines that disagree are a finding, not a nuisance** (2026-12-24): the same optimized bar passed on Linux (3.76) and failed on
+  Windows (2.92, 3 wanted). Not the machine: the meshes differed, a pass on one mesh was believed from 1.25 times what was wanted, and Windows
+  was right. The limit is 2.0 now. Moving the test's number would have shipped a wrong "strong enough".
+- **A remembered shape of a scratch design lives as long as the session** (2026-12-24): three small caches (24 shapes, 500 bodies, 8 shapes)
+  held every body the strength check had looked at, 0.3 GB each. Who closes a scratch design empties what was remembered of it
+  (`refind.forget_since`, `simulation.forget_shapes`). To find such a thing: solve the same body five times and empty the caches one by one.
+- **After a merge, compare the arguments of shared functions, not only the text** (2026-12-24): `simulation_studies_core.refused_item` had got a
+  fourth argument on one branch, two modules answered it with three on another; git saw no conflict, and Electronics Cooling's dialog did not
+  open. `test_simulation_own` compares them now.

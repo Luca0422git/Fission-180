@@ -30,6 +30,7 @@ from . import view_actions  # noqa: E402,F401
 from . import verify_actions  # noqa: E402,F401
 from . import docs_actions  # noqa: E402,F401
 from . import simulate_actions  # noqa: E402,F401  (beta 3)
+from . import shape_actions  # noqa: E402,F401  (Shape Optimization)
 from . import rebuild_actions  # noqa: E402,F401  (beta 3)
 from . import sheetmetal_actions  # noqa: E402,F401  (SHEET METAL and PLASTIC)
 from . import manufacture_actions  # noqa: E402,F401  (the MANUFACTURE workspace, wave 7)
@@ -47,6 +48,7 @@ from . import analysis_actions  # noqa: E402,F401
 # wave 8, ai-mesh: the MESH tab
 from . import mesh_actions  # noqa: E402,F401
 from . import lattice_actions  # noqa: E402,F401
+from . import generative_actions  # noqa: E402,F401  (the GENERATIVE DESIGN workspace)
 from . import library_actions  # noqa: E402,F401
 from . import code_actions  # noqa: E402,F401
 # the FORM workspace

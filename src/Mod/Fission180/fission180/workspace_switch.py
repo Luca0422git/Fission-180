@@ -23,7 +23,7 @@ import functools
 from . import warn
 
 # (and Fission 180's own VIEW workspace, view_ui: nothing but the visible bodies on black)
-WORKSPACES = ("animation", "simulation", "manufacture", "view", "render", "electronics")
+WORKSPACES = ("animation", "simulation", "manufacture", "view", "render", "generative", "electronics")
 
 # Keys that change the design (Fusion's design shortcuts do nothing in another workspace):
 # Press Pull, Extrude, Fillet, Hole, Move, Joint, Toggle Visibility, Appearance, copy / paste, Compute All,

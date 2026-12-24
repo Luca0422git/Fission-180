@@ -25,13 +25,13 @@ from fission180 import vr_menus_core  # noqa: E402
 # Manufacture, video export, DWG; and VR's own command, VR being the only screen there):
 # "Fission180_Camera..." are the 3D view's camera commands (modeling: they stay).
 LEFT_OUT_KINDS = re.compile(
-    r"^Fission180_(Drawing|NewDrawing|Sim|Cam(?!era)|AnimPublishVideo$|VR$)"
+    r"^Fission180_(Drawing|NewDrawing|Sim|Gen(?=[A-Z])|Cam(?!era)|AnimPublishVideo$|VR$)"
 )
 
 
 # What a phone or tablet leaves out (no FEM, no CAM in the APK; a DWG needs a PC program): every
 # Simulation and Manufacture command, Export DWG and Print (no printer). Drawings, video and the rest stay.
-PHONE_KINDS = re.compile(r"^(Fission180_(Sim|Cam(?!era)|DrawingExportDWG$|DrawingPrint$)|Std_AddonMgr$)")
+PHONE_KINDS = re.compile(r"^(Fission180_(Sim|Gen(?=[A-Z])|Cam(?!era)|DrawingExportDWG$|DrawingPrint$)|Std_AddonMgr$)")
 
 
 def commands_in(items):
@@ -129,6 +129,7 @@ class LeftOutTest(unittest.TestCase):
     def test_workspaces(self):
         self.assertTrue(core.left_out_workspace("simulation"))
         self.assertTrue(core.left_out_workspace("manufacture"))
+        self.assertTrue(core.left_out_workspace("generative"))
         self.assertTrue(core.left_out_workspace("electronics"))
         for workspace in ("design", "render", "animation", "view"):
             self.assertFalse(core.left_out_workspace(workspace))
@@ -160,7 +161,7 @@ class PhoneTest(unittest.TestCase):
     phone = core.PHONE
 
     def test_workspaces(self):
-        for workspace in ("simulation", "manufacture"):
+        for workspace in ("simulation", "manufacture", "generative"):
             self.assertTrue(self.phone.left_out_workspace(workspace), workspace)
         for workspace in ("design", "animation", "view", "drawing"):
             self.assertFalse(self.phone.left_out_workspace(workspace), workspace)
@@ -169,16 +170,17 @@ class PhoneTest(unittest.TestCase):
         # (the search finds a command that is in no tab too: "vibration" offered it on a phone, 2026-12-23)
         for device in (self.phone, core.QUEST):
             self.assertTrue(device.left_out_command("Fission180_SimulationWorkspace"))
+            self.assertTrue(device.left_out_command("Fission180_GenWorkspace"))
         for name in ("Fission180_RenderWorkspace", "Fission180_DesignWorkspace"):
             self.assertFalse(self.phone.left_out_command(name), name)
 
     def test_tabs(self):
         ids = [t["id"] for t in cfg.TABS]
-        for tab_id in ("sim_setup", "sim_results", "cam_milling"):
+        for tab_id in ("sim_setup", "sim_results", "cam_milling", "gen_design"):
             self.assertIn(tab_id, ids)
             self.assertTrue(self.phone.left_out_tab(tab_id), tab_id)
         kept = [t for t in ids if not self.phone.left_out_tab(t)]
-        self.assertEqual(kept, [t for t in ids if t not in ("sim_setup", "sim_results", "cam_milling")])
+        self.assertEqual(kept, [t for t in ids if t not in ("sim_setup", "sim_results", "cam_milling", "gen_design")])
         self.assertIn("drawing", kept)  # (TechDraw is in the APK: drawings stay)
         self.assertIn("anim_animation", kept)
 
@@ -191,7 +193,7 @@ class PhoneTest(unittest.TestCase):
                  if bool(PHONE_KINDS.match(name)) != self.phone.left_out_command(name)]
         self.assertEqual(wrong, [])
         for name in ("Fission180_SimNewStudy", "Fission180_SimResultsFinish", "Fission180_CamNewSetup",
-                     "Fission180_CamGenerate", "Fission180_DrawingExportDWG", "Fission180_SimSolve#2"):
+                     "Fission180_CamGenerate", "Fission180_GenGenerate", "Fission180_DrawingExportDWG", "Fission180_SimSolve#2"):
             self.assertTrue(self.phone.left_out_command(name), name)
         for name in ("Fission180_NewDrawing", "Fission180_NewDrawingFromAnimation", "Fission180_DrawingExportPDF",
                      "Fission180_AnimPublishVideo", "Fission180_CameraPerspective", "Fission180_Extrude",
@@ -226,7 +228,7 @@ class PhoneTest(unittest.TestCase):
                          ["STEP", "DXF", "STL (Binary)"])
 
     def test_words(self):
-        self.assertEqual(self.phone.ON_THE_PC, "Simulation and Manufacture are on the PC")
+        self.assertEqual(self.phone.ON_THE_PC, "Simulation, Generative Design and Manufacture are on the PC")
         self.assertNotIn("Drawing", self.phone.ON_THE_PC)  # (drawings are on the phone)
         self.assertTrue(core.PHONE_REFUSED.startswith(self.phone.ON_THE_PC))
         self.assertIn("kept", core.PHONE_REFUSED)
@@ -252,11 +254,11 @@ class QuestUnchangedTest(unittest.TestCase):
         self.assertEqual(quest.ON_THE_PC, core.ON_THE_PC)
         self.assertEqual(quest.workspaces, core.LEFT_OUT_WORKSPACES)
         self.assertEqual(quest.tabs, core.LEFT_OUT_TABS)
-        enter = {"Fission180_%sWorkspace" % name for name in ("Simulation", "Manufacture", "Electronics")}  # (go with them)
+        enter = {"Fission180_%sWorkspace" % name for name in ("Simulation", "Manufacture", "Electronics", "Gen")}  # (go with them)
         self.assertEqual(quest.command_names(), core.LEFT_OUT_COMMANDS | enter)
         self.assertEqual(quest.export_types_left_out, core.LEFT_OUT_EXPORT_TYPES)
         self.assertEqual(quest.browser, core.LEFT_OUT_BROWSER)
-        self.assertEqual(core.ON_THE_PC, "Drawings, Simulation, Manufacture and Electronics are on the PC")
+        self.assertEqual(core.ON_THE_PC, "Drawings, Simulation, Generative Design, Manufacture and Electronics are on the PC")
         for name in ("left_out_command", "left_out_entry", "left_out_workspace", "left_out_tab", "keep_items",
                      "keep_menu", "export_types"):
             self.assertIs(getattr(core, name).__self__, quest, name)

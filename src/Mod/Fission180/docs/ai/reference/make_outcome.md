@@ -1,0 +1,83 @@
+# `make_outcome`: Make a Body of an Outcome
+
+<!-- Generated from the tool catalogue (src/Mod/Fission180/fission180/ai/catalog) by tools/fission180/make_ai_docs.py: do not edit by hand. The unit test test_ai_docs_contract.py fails when this file and the catalogue differ. -->
+
+Fusion: GENERATIVE DESIGN > EXPLORE > Make a Body of It. Category: Simulation. Changes the design (one undo step). Its undo step is named like "AI: Make a body of an outcome". Needs an open design, a solid body.
+
+## What it does
+
+Put an outcome into the design. as solid: a body with flat and round faces where the kept bodies are, to go on with (holes, fillets, drawing, export). as form: one to push and pull (edit_form), checked by itself. Never promise a form: only about half of the parts tried so far gave one, ones with thin or crowded ribs mostly do not, and it is refused with the reason then (list_outcomes says which have one). The solid is always there. The kept and avoided bodies stay as they are. One undo step.
+
+## Arguments
+
+| Argument | Type | Unit | Default | Limits | Description |
+|---|---|---|---|---|---|
+| `study` | string |  |  |  | the generative study's id or name (default: the newest one) |
+| `outcome` | string |  |  |  | its name, such as Outcome 2 (default: the recommended one) |
+| `as` | `solid` \| `form` |  |  |  | default: the one that keeps the limits, which list_outcomes calls take; the solid when both do |
+| `hide_kept` | boolean |  | `true` |  | hide the kept bodies: the new body has them in it |
+
+## Answer
+
+A plain sentence, then JSON with: `outcome`, `id`, `way_of_making`, `material`, `objective`, `mass_kg`, `safety_factor`, `movement_mm`, `stress_mpa`, `result`, `makeable`, `notes`, `body`, `volume_mm3`. The example below shows a real one.
+
+## Errors
+
+- Without an open design: `No design is open: call new_design or open_design first (or create_sketch, which starts a new design).`
+- Without a solid body: `The design has no solid body yet: make one first (create_sketch + extrude, or primitive).`
+- Arguments of the wrong type, out of their limits or not in the table are refused the same way, each problem in a sentence ("radius must be a number above 0").
+- When it cannot be done the answer says why in a sentence (isError true) and nothing changes.
+
+## Example 1: the recommended one as a body: its solid, or its form where only that keeps the limits
+
+Starting from this design (made by these calls):
+
+```json
+[
+  {"tool": "new_design", "args": {"name": "Example"}},
+  {"tool": "primitive", "args": {"kind": "box", "plane": "XY", "x": -8, "y": -8.0, "length": 16, "width": 16, "height": 8, "operation": "new_body"}},
+  {"tool": "primitive", "args": {"kind": "box", "plane": "XY", "x": 32, "y": -8.0, "length": 16, "width": 16, "height": 8, "operation": "new_body"}},
+  {"tool": "primitive", "args": {"kind": "box", "plane": "XY", "x": 16, "y": -4.0, "length": 8, "width": 8, "height": 20, "operation": "new_body"}},
+  {"tool": "generative_study", "args": {"name": "Link", "keep": ["Body", "Body001"], "avoid": ["Body002"], "materials": ["Aluminium 6061"], "lightest": {"on": false}, "stiffest": {"mass": 0.02}, "detail": "draft"}},
+  {"tool": "add_constraint", "args": {"study": "Link", "kind": "fixed", "on": [{"of": "Body", "face": {"normal": [-1, 0, 0], "count": 1}}]}},
+  {"tool": "add_load", "args": {"study": "Link", "kind": "force", "on": [{"of": "Body001", "face": {"normal": [1, 0, 0], "count": 1}}], "magnitude": 80, "direction": "vector", "vector": [0, 0, -1]}},
+  {"tool": "generate_outcomes", "args": {"study": "Link"}}
+]
+```
+
+The call:
+
+```json
+{"tool": "make_outcome", "args": {}}
+```
+
+The answer:
+
+```text
+Done: Design from Outcome 1 (id 'Body003') is in the design, made of Outcome 1.
+{"outcome":"Outcome 1",
+"id":"Body003",
+"way_of_making":"Unrestricted",
+"material":"Aluminium 6061",
+"objective":"stiffest",
+"mass_kg":0.02031,
+"safety_factor":4.81,
+"movement_mm":0.0553,
+"stress_mpa":57.3,
+"result":"Meets the limits",
+"makeable":"Any shape was allowed: check yourself how to make it.",
+"notes":["13 % of the shape is thinner than the 4.75 mm its ribs should have: let more material stay, or use cubes smaller than 2.38 mm.","The ribs are only about two cubes (4.8 mm) thick: thicker ones would make a much softer part of so little material. Cubes of 1.6 mm show them better.","For its weight this part is 21 % softer than the whole one: so little material makes ribs of only a few cubes, or the areas to keep take up most of it. More material or smaller cubes make a better one.","The highest stress (at 23.8, 4.25, 7.78 mm) has no settled value: two faces of the new skin meet there in an inside corner of 110 degrees. So it counts with a careful number, 57.3 MPa. A fillet there helps.","A sharp inside corner (at 24, 0.007, 0 mm) was cut into the part by a body to be kept free or by the edge of the space: the stress there has no final value, every finer mesh finds a higher one. The part cannot fill that corner by itself: put a fillet on the body to be kept free."],
+"body":"Design from Outcome 1",
+"volume_mm3":7522.31}
+```
+
+## More argument examples
+
+- a solid body:
+  `{"outcome": "Outcome 2"}`
+- the recommended one:
+  `{}`
+
+## See also
+
+- [All tools](fission180://docs/tools.md), [the handbook](fission180://docs/handbook.md)

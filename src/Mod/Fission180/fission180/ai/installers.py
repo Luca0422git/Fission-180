@@ -64,6 +64,7 @@ _BESIDE = (
     "code_words.py",
     "code_examples.py",
     "simulation_core.py",  # (study_kinds.py: the study types)
+    "cooling_core.py",  # (simulation_core reads its loads)
     "simulation_event_core.py",
     "simulation_meeting_core.py",
     "simulation_nonlinear_core.py",

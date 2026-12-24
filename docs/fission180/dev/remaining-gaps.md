@@ -225,6 +225,9 @@ What the waves already closed, by area (kept from the survey of 2026-10-14; newe
   Event Simulation, parts that move and meet (`simulation_motion`, `sim_quasi_check`), and Event Simulation, drops and impacts (`simulation_event`,
   `sim_event_check`: some of its checks are open). Left: a face with a moment or a pin that can change
   its own shape, textbook checks of contacts that open and slide (`parity/simulation.md`, "Nonlinear studies").
+- **simulation** (2026-12-23, next/gen-e): Electronics Cooling, a study with its own air and heat solver (`air_*_core`,
+  `cooling*`); left out of it: warming up over time, contact resistance, traces one by one, a fan's swirl
+  (`parity/electronics-cooling.md`).
 - **implicit** (2026-12-23, track/c-lattices): the larger part of G-96: SOLID > MODIFY > Volumetric Lattice
   (Fusion's six cell shapes and Octet, solidity in percent or wall thickness, graded, with a skin, with open
   faces, without a skin, or in the closed hollow of a shelled body); proven against formulas (`lattice_check`).

@@ -726,6 +726,81 @@ def local_mesh_control():
         leave()
 
 
+# -- SETUP: SHAPE OPTIMIZATION -----------------------------------------------------------------
+def shaped(**criteria):
+    from Fission180Tests.headless import shape_study_check
+    from fission180 import shape_study
+
+    shape_study_check.switch_on()  # (its card may still be grey)
+
+    body, study = bracket(kind="shape_optimization")
+    shape_study.set_criteria(study, criteria)
+    enter()
+    return body, study
+
+
+@tp.picture("sim_shape_preserve.png")
+def shape_preserve():
+    from fission180 import shape_study
+
+    body, study = shaped()
+    try:
+        shape_study.add_region(study, [(body, hole_face(body)[0])], {"shape": "cylinder", "radius": 7.0, "length": 7.0})
+        from fission180 import simulation_ui
+
+        simulation_ui.refresh()
+        tp.settle()
+        ws.look((-1, 1, -0.9))
+        return tp.finish(tp.render())
+    finally:
+        leave()
+
+
+@tp.picture("sim_shape_symmetry.png")
+def shape_symmetry():
+    from fission180 import shape_study_ui
+
+    body, study = shaped(mirror=[False, True, False])
+    try:
+        shape_study_ui.open_symmetry(study)
+        tp.wait_for_panel()
+        ws.look((-1, 0.8, -0.8), zoom=0.8)
+        return tp.finish(tp.render())
+    finally:
+        leave()
+
+
+@tp.picture("sim_shape_criteria.png")
+def shape_criteria():
+    from fission180 import shape_study_ui
+
+    body, study = shaped()
+    try:
+        shape_study_ui.open_criteria(study)
+        panel = tp.wait_for_panel()
+        tp.settle()
+        return tp.dialog_picture(ws.trim_panel(tp.grab(panel)))
+    finally:
+        leave()
+
+
+@tp.picture("sim_shape_result.png")
+def shape_result():
+    from fission180 import shape_study_view, simulation as sim
+
+    body, study = shaped(percent=35.0, detail="coarse", mirror=[False, True, False])
+    try:
+        ws.look((-1, 1, -0.75))
+        before = tp.render()
+        sim.solve(study, timeout=1500)
+        shape_study_view.show(study)
+        tp.settle()
+        after = tp.render()
+        return tp.before_after(before, after, labels=("The part", "What it needs"))
+    finally:
+        leave()
+
+
 @tp.picture("sim_attributes.png")
 def attributes():
     from fission180 import simulation_dialogs

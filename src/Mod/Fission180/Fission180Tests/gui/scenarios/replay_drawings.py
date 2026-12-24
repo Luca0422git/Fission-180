@@ -44,7 +44,7 @@ import math
 import os
 
 import FreeCAD as App
-from PySide import QtCore
+from PySide import QtCore, QtWidgets
 from PySide6 import QtTest
 
 from Fission180Tests.gui import blend_steps as b
@@ -189,6 +189,11 @@ def a_dialog():
         p.views.currentText().startswith("Manual"),
         p.views.currentText(),
     )
+    # (the pointer over the view as the sheet opens there: the sheet must not jump away with it)
+    import FreeCADGui as Gui
+
+    area = Gui.getMainWindow().findChild(QtWidgets.QMdiArea)
+    h.pointer_to(area.viewport(), QtCore.QPoint(area.width() // 2, area.height() // 2))
     d.ok()
 
 
@@ -208,6 +213,10 @@ def b_place():
         (drawing.standard_of(page), drawing.sheet_of(page)),
     )
     S["page1"] = page.Name
+    view = d.gv()
+    middle = d.widget_point(float(page.Template.Width) / 2, float(page.Template.Height) / 2)
+    off = (middle.x() - view.viewport().width() // 2, middle.y() - view.viewport().height() // 2)
+    h.check("A the sheet's middle is in the view's middle", max(map(abs, off)) < 60, off)
     d.move_to(BASE[0] + 10, BASE[1] + 10)
     d.click_at(*BASE)
 

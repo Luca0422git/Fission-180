@@ -2,7 +2,7 @@
 
 <!-- Generated from the tool catalogue (src/Mod/Fission180/fission180/ai/catalog) by tools/fission180/make_ai_docs.py: do not edit by hand. The unit test test_ai_docs_contract.py fails when this file and the catalogue differ. -->
 
-Fusion: WORKSPACE menu (DESIGN, SIMULATION, MANUFACTURE, ANIMATION, ELECTRONICS, DRAWING, VIEW) and the ribbon's tabs. Category: View. Read-only. Needs an open design, the Fission 180 window.
+Fusion: WORKSPACE menu (DESIGN, SIMULATION, MANUFACTURE, ANIMATION, GENERATIVE DESIGN, ELECTRONICS, DRAWING, VIEW) and the ribbon's tabs. Category: View. Read-only. Needs an open design, the Fission 180 window.
 
 ## What it does
 
@@ -12,7 +12,7 @@ Show a workspace in the Fission 180 window so the person sees what you do: desig
 
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
-| `workspace` (required) | `design` \| `simulation` \| `manufacture` \| `animation` \| `render` \| `electronics` \| `drawing` \| `view` \| `flat_pattern` |  |  |  | the workspace to show |
+| `workspace` (required) | `design` \| `simulation` \| `manufacture` \| `animation` \| `render` \| `generative` \| `electronics` \| `drawing` \| `view` \| `flat_pattern` |  |  |  | the workspace to show |
 | `tab` | `solid` \| `surface` \| `mesh` \| `sheet_metal` \| `plastic` \| `utilities` \| `setup` \| `results` \| `schematic` \| `pcb` \| `library` \| `board_3d` |  |  |  | the ribbon tab (design, simulation, electronics) |
 | `drawing` | string |  |  |  | the drawing to show (workspace drawing; default the newest) |
 

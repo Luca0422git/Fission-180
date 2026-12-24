@@ -13,8 +13,8 @@ items (.fission180-cache/quest-native/finish-audit/audit.json) this answers:
   front of you says where to start (START_CARD), and the ≡ menu's quick-access row has Recent
   where Home was (QUICK: Home is a tab VR cannot show); its Recent page lists Home's recent
   designs (recent_rows), so they open from VR.
-- What the first Quest version leaves out is not offered: the Simulation, Manufacture and Electronics
-  workspaces, the drawing, simulation, manufacture and electronics toolbar tabs, New Drawing, Publish Video,
+- What the first Quest version leaves out is not offered: the Simulation, Manufacture, Electronics and Generative
+  Design workspaces, the drawing, simulation, manufacture, electronics and generative toolbar tabs, New Drawing, Publish Video,
   the palette's VR item (VR is already on and cannot be ended there), DWG export (left_out_*,
   keep_items). One line says where they are (ON_THE_PC). A design that has a drawing, a study,
   a setup or a circuit board still opens, and keeps them: they are only not listed.
@@ -26,7 +26,7 @@ items (.fission180-cache/quest-native/finish-audit/audit.json) this answers:
   (where_text).
 
 The same APK on a phone or tablet (flat mode, fission180/flat_mode.py) leaves out less: only
-what it cannot do, Simulation, Manufacture and DWG export (PHONE, one LeaveOut as the Quest's
+what it cannot do, Simulation, Generative Design, Manufacture and DWG export (PHONE, one LeaveOut as the Quest's
 QUEST is; ON_THE_PHONE). fission180/quest_shell.py install_phone puts that in place.
 """
 
@@ -36,11 +36,11 @@ import os
 from . import vr_math as m
 
 # -- what the first Quest version leaves out ------------------------------------------------------
-ON_THE_PC = "Drawings, Simulation, Manufacture and Electronics are on the PC"
+ON_THE_PC = "Drawings, Simulation, Generative Design, Manufacture and Electronics are on the PC"
 # ribbon_ui.WORKSPACES' ids not offered
-LEFT_OUT_WORKSPACES = ("simulation", "manufacture", "electronics")
+LEFT_OUT_WORKSPACES = ("simulation", "manufacture", "electronics", "generative")  # (generative: no SciPy, no solver)
 # ribbon_config.TABS' ids not offered (their workspace, or a drawing sheet, brings them)
-LEFT_OUT_TABS = ("drawing", "sim_setup", "sim_results", "cam_milling",
+LEFT_OUT_TABS = ("drawing", "sim_setup", "sim_results", "cam_milling", "gen_design",
                  "elec_schematic", "elec_pcb", "elec_pcb3d", "elec_library")
 # commands not offered wherever an entry runs them (the tabs above hold the rest of their kind)
 LEFT_OUT_COMMANDS = frozenset((
@@ -62,6 +62,9 @@ LEFT_OUT_COMMANDS = frozenset((
 LEFT_OUT_EXPORT_TYPES = ("DWG",)  # (the Export dialog's Type list: a DWG needs a PC program)
 LEFT_OUT_BROWSER = ("Create Drawing",)  # the browser's right-click entries
 SEPARATOR = "-"  # (browser_core's menus)
+
+
+ENTRY_COMMANDS = {"generative": "Fission180_GenWorkspace"}  # (a workspace's entry command not named after its id)
 
 
 def _names(command):
@@ -112,7 +115,7 @@ class LeaveOut:
         self.tabs = tuple(tabs)
         self.commands = frozenset(commands)
         # (the command that enters a workspace goes with it: the search finds it from everywhere)
-        self.workspace_commands = frozenset("Fission180_%sWorkspace" % w.capitalize() for w in self.workspaces)
+        self.workspace_commands = frozenset(ENTRY_COMMANDS.get(w, "Fission180_%sWorkspace" % w.capitalize()) for w in self.workspaces)
         self.of_tabs = bool(of_tabs)
         self.export_types_left_out = tuple(export_types)
         self.browser = tuple(browser)
@@ -221,17 +224,17 @@ export_types = QUEST.export_types
 # screen). Luca, 2026-12-15: "Make sure that the phone has the correct workspaces." The APK has no
 # FEM and no CAM module of FreeCAD's (its Mod folder: Assembly Draft Fission180 Import Material
 # Measure Mesh MeshPart Part PartDesign Show Sketcher Spreadsheet TechDraw), so Simulation and
-# Manufacture cannot work there: their workspaces, their tabs and every command only their tabs
+# Manufacture cannot work there, nor Generative Design (no SciPy, and its check is a simulation): their workspaces, their tabs and every command only their tabs
 # offer are not offered (fission180/quest_shell.py install_phone; entering either says
 # PHONE_REFUSED). Drawings stay (TechDraw is in the APK), without Print (Android's Qt reaches no
 # printer: Export PDF, printed from the PDF app); DWG export needs a converter program on
 # a PC, as on the Quest. A design that has a study or a setup still opens and keeps them.
-ON_THE_PHONE = "Simulation and Manufacture are on the PC"
-PHONE_REFUSED = ("Simulation and Manufacture are on the PC: open this design there to use them "
+ON_THE_PHONE = "Simulation, Generative Design and Manufacture are on the PC"
+PHONE_REFUSED = ("Simulation, Generative Design and Manufacture are on the PC: open this design there to use them "
                  "(its studies and setups are kept)")
-PHONE = LeaveOut(ON_THE_PHONE, workspaces=("simulation", "manufacture"),
-                 tabs=("sim_setup", "sim_results", "cam_milling"), commands=("Fission180_DrawingExportDWG", "Fission180_DrawingPrint",
-                           "Std_AddonMgr"),
+PHONE = LeaveOut(ON_THE_PHONE, workspaces=("simulation", "manufacture", "generative"),
+                 tabs=("sim_setup", "sim_results", "cam_milling", "gen_design"),
+                 commands=("Fission180_DrawingExportDWG", "Fission180_DrawingPrint", "Std_AddonMgr"),
                  of_tabs=True, export_types=("DWG",))
 
 

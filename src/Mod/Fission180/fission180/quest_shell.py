@@ -12,10 +12,10 @@ is loaded early for this), or at once when it already is:
   while no design is in front); the PC's Home screen in VR (vr_home, the VR round 4) is off
   (vr_home_core.HOME_SCREEN): the start card and Recent are the Quest's Home, nothing twice;
 - the ≡ menu and the Y palette (vr_menus): Recent in Home's place on the quick-access row, with
-  its page of Home's recent designs; the Simulation and Manufacture workspaces, the drawing,
-  simulation and manufacture toolbar tabs, New Drawing, Publish Video and the palette's VR item
+  its page of Home's recent designs; the Simulation, Manufacture and Generative Design workspaces, the drawing,
+  simulation, manufacture and generative toolbar tabs, New Drawing, Publish Video and the palette's VR item
   not offered; the document rows only the designs (no Home tab, no drawing sheet); one line says
-  "Drawings, Simulation, Manufacture and Electronics are on the PC";
+  "Drawings, Simulation, Generative Design, Manufacture and Electronics are on the PC";
 - the browser (browser_core): no Drawings folder, no Create Drawing (a design's drawings are kept);
 - updates (update_ui): the check looks for a newer release's .apk instead of the PC's files
   (fission180/android_update.py): at start (once a day) and on Check for Updates a box "Fission 180
@@ -30,14 +30,14 @@ On a phone or tablet (flat mode: the same APK, Fission's normal window on the sc
 install_phone runs, from flat_mode.at_gui_init: what the phone cannot do is not offered
 (quest_shell_core.PHONE: no FEM and no CAM in the APK, DWG export needs a PC program):
 
-- the ribbon (ribbon_ui): no Simulation or Manufacture in the workspace menu, one line there says
-  "Simulation and Manufacture are on the PC"; their tabs are never made; Export DWG not in the
+- the ribbon (ribbon_ui): no Simulation, Generative Design or Manufacture in the workspace menu, one line there says
+  "Simulation, Generative Design and Manufacture are on the PC"; their tabs are never made; Export DWG not in the
   DRAWING tab's EXPORT menu (nor as a pinned icon);
 - the command search (search_ui) and Preferences' keyboard shortcuts (preferences_ui): none of
   their commands, nor Export DWG; the Export dialog (export_ui): no DWG;
 - updates (update_ui): the same check as on the Quest (a newer .apk offered, the browser downloads
   it; PHONE_UPDATES_TEXT when no browser opens);
-- simulation_ui / manufacture_ui: entering either workspace, by whatever route is left (an old
+- simulation_ui / manufacture_ui / generative_ui: entering one of these workspaces, by whatever route is left (an old
   shortcut, the AI), only says where they are (quest_shell_core.PHONE_REFUSED). A design with a
   study or a setup opens and keeps them; drawings stay.
 
@@ -301,7 +301,7 @@ def install():
     _put_in(HOOKS, "finder")
     STATE["installed"] = True
     log("Quest mode: the first Quest version's shell: a start card in VR, Recent on the ≡ menu; drawings, "
-        "Simulation, Manufacture, DWG and video export left on the PC; updates as a new .apk; no folder windows")
+        "Simulation, Generative Design, Manufacture, DWG and video export left on the PC; updates as a new .apk; no folder windows")
 
 
 # -- a phone or tablet (flat mode): what it cannot do is not offered ---------------------------------
@@ -337,6 +337,7 @@ PHONE_HOOKS = {
     "fission180.update_ui": _android_updates(core.PHONE_UPDATES_TEXT),
     "fission180.simulation_ui": _phone_no_workspace,
     "fission180.manufacture_ui": _phone_no_workspace,
+    "fission180.generative_ui": _phone_no_workspace,
 }
 
 

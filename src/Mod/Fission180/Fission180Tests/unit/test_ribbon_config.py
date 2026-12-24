@@ -7,7 +7,7 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, ROOT)
 
-from fission180 import config, construct, ribbon_config as cfg, ui_icon_path  # noqa: E402
+from fission180 import config, construct, cooling_core, ribbon_config as cfg, ui_icon_path  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 # Every command name FreeCAD 1.1.4 registers (with all workbench GUIs loaded).
@@ -66,6 +66,7 @@ def _module_commands():
 
 
 FISSION180_COMMANDS |= _module_commands()
+FISSION180_COMMANDS |= set(cooling_core.setup_commands(object)) | set(cooling_core.results_commands(object))
 
 
 def all_groups():

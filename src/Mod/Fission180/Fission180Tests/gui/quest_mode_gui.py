@@ -102,7 +102,7 @@ N  the Quest's shell (fission180/quest_shell.py): with no design in front a star
    a design is in front. The ≡ menu (opened, its buttons clicked where they are on its panel):
    Recent in Home's place on the quick-access row; no Simulation, Manufacture or Electronics workspace, no
    drawing, simulation or manufacture toolbar tab; the document rows list the designs only (no
-   Home tab); one line says "Drawings, Simulation, Manufacture and Electronics are on the PC"; the File page
+   Home tab); one line says "Drawings, Simulation, Generative Design, Manufacture and Electronics are on the PC"; the File page
    has no New Drawing. The Recent page lists a design saved and closed, and a click on it opens
    it: VR shows it. The Y palette's UTILITIES tab has no VR item. Updates (android_update, against
    a fake GitHub with a newer release and its .apk): the automatic check at start shows a box in VR

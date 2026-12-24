@@ -424,6 +424,7 @@ BRIEF = {
     "add_load": "Push on part of the model: force (N), pressure (MPa), moment (N mm), bearing (N, round faces), "
     "remote_force (N at point), remote_moment (N mm), hydrostatic (kg/m3). Several picks share a force "
     "unless per_entity. Heat: applied_temperature, heat_source (W), convection, radiation, internal_heat (W)."
+    + study_kinds.when("electronics_cooling", " Cooling: part_heat (a chip), fan, vent, circuit_board.")
     + study_kinds.when("event", " linear_velocity (vector in mm/s), angular_velocity: a {body}'s speed when an event starts.")
     + study_kinds.when("injection_molding", " injection_location (point): where molten plastic comes in."),
     "local_mesh_control": "Finer mesh on picked faces, edges or bodies of a study.",

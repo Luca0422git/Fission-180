@@ -17,6 +17,7 @@ from . import log, warn
 # its Fission180Type: (module, class, what it is called)
 KINDS = {
     "Form": ("form", "FormStep", "form"),
+    "FormCut": ("voxel_form", "CutStep", "cut to the original"),
     "Code": ("code_step", "CodeFeature", "code part"),
     "RenderScene": ("render", "SceneProxy", "scene settings"),
     "ElecDesign": ("electronics", "ElecDesignProxy", "electronics design"),

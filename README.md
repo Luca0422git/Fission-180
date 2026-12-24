@@ -199,7 +199,7 @@ design, and write the files a board maker needs. First board, step by step:
 **My Library:** the parts you use again and again, a downloaded screw or your own bracket, found by name, size or part number
 in every design: [docs/fission180/my-library.md](docs/fission180/my-library.md).
 
-**Does not (yet):** simulation of air flow, shape optimization, turning and additive CAM,
+**Does not (yet):** turning and additive CAM,
 cloud collaboration, macOS, other languages than English, Fusion's `.f3d` files
 (export STEP from Fusion instead), and some options inside tools that exist (shown greyed out,
 with the reason). Press Pull is still rough on complex curved shapes. The full, honest list with

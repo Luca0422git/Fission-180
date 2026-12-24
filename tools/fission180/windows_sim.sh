@@ -13,7 +13,9 @@
 #       (as --stock) counts how often ccx.exe crashes on the hand calculations' inputs, started
 #       in different ways (tools/fission180/ccx_lab.py): a diagnosis, not a check
 #
-# Writes OUT/sim-benchmarks.json / .md and OUT/sim-accuracy-qa.json / .md; exit 1 when a
+# Then our own calculations (airflow, the best shape), which run in a second FreeCAD without a window.
+#
+# Writes OUT/sim-benchmarks.json / .md and OUT/sim-accuracy-qa.json / .md, a .log of the others; exit 1 when a
 # check fails.
 #
 # Why: Luca runs Fission 180 on Windows, where the solve goes through other programs (ccx.exe,
@@ -120,4 +122,26 @@ EOF
 run "Static Stress hand calculations" sim_benchmarks sim-benchmarks.json sim
 run "Static Stress accuracy (the QA's own hand calculations)" sim_accuracy_qa \
     sim-accuracy-qa.json simqa
+
+# says NAME LOG CODE DONE: checks that only print their results: right when a line matches DONE and none says
+# "BAD" or "FAIL". (Our own calculations run in a second FreeCAD without a window: Windows starts that in its own way.)
+says() {
+    local name="$1" log="${OUT}/$2.log" code="$3" done="$4"
+    echo "== [Fission 180] ${name}"
+    "${exe}" -c "${code}" 2>&1 < /dev/null | tr '\r' '\n' > "${log}" || true
+    grep -aE "BAD|FAIL" "${log}" | cut -c1-400 || true
+    if grep -aE "${done}" "${log}" && ! grep -aqE "(^| )(BAD|FAIL)( |$)" "${log}"; then return; fi
+    echo "[Fission 180] ${name}: NOT RIGHT; the end of FreeCAD's output:"
+    tail -n 40 "${log}" | cut -c1-600
+    failed=1
+}
+from="from Fission180Tests.headless import"
+says "A calculation in a program of its own, and Cancel" own-process \
+    "${from} own_process_check as c; c.main()" "own process done [1-9][0-9]* checks, 0 bad"
+COOLING_ONLY="closed fan" says "Electronics Cooling: a closed case and a fan" cooling \
+    "${from} cooling_check as c; c.main()" "cooling done 2"
+says "Shape Optimization: the study and a real part" shape-study \
+    "${from} shape_study_check as c; c.main('study', 'light')" "SHAPE STUDY: [1-9][0-9]* checks, 0 failed"
+says "Generative Design, with a stand-in for the long parts" generative \
+    "${from} generative_check as c; c.main()" "generative done [1-9][0-9]+"
 exit "${failed}"

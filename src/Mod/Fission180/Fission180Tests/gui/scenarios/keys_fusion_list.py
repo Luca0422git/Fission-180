@@ -304,6 +304,13 @@ def _workspace():
     return workspace_switch.current()
 
 
+def _after_design():
+    """The workspace below Design in the list: a greyed one is passed by."""
+    from fission180 import ribbon_ui
+
+    return "render" if ribbon_ui.refused("generative") else "generative"
+
+
 def f_up_at_the_top():
     xi.tap("bracketleft", ("ctrl",))
 
@@ -313,27 +320,31 @@ def f_down():
     xi.tap("bracketright", ("ctrl",))
 
 
-f_down.done = lambda: _workspace() == "render"
-f_down.done_what = "the Render workspace, the next in the list (Ctrl+])"
+f_down.done = lambda: _workspace() == _after_design()
+f_down.done_what = "the next workspace in the list that is not grey (Ctrl+])"
 
 
 def f_down_again():
+    if _workspace() == "render":
+        return
     xi.tap("bracketright", ("ctrl",))
 
 
-f_down_again.done = lambda: _workspace() == "animation"
-f_down_again.done_what = "the Animation workspace (Ctrl+] again)"
+f_down_again.done = lambda: _workspace() == "render"
+f_down_again.done_what = "the Render workspace (Ctrl+] again)"
 
 
 def f_up():
     xi.tap("bracketleft", ("ctrl",))
 
 
-f_up.done = lambda: _workspace() == "render"
-f_up.done_what = "Render again (Ctrl+[)"
+f_up.done = lambda: _workspace() == ("generative" if _after_design() == "generative" else "design")
+f_up.done_what = "the one above it that is not grey (Ctrl+[)"
 
 
 def f_up_again():
+    if _workspace() == "design":
+        return
     xi.tap("bracketleft", ("ctrl",))
 
 
