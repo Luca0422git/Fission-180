@@ -440,3 +440,11 @@ def test_a_spoke_must_meet_the_next_pads_spoke_not_only_the_pad():
     corner.pads[0].thermal_angle = 45
     design = filled(zone(thermal_gap=nm(0.5), thermal_width=nm(0.5)), corner, big)
     assert not any(geom.contains(geom.area(p), nm(3.6), nm(3.6)) for p in design.board.zones[0].filled["F.Cu"])
+
+
+@pytest.mark.parametrize("more", [{}, dict(kind="thru_hole", drill=nm(0.35), layers=["*.Cu"])])
+def test_a_pads_spokes_are_one_copper(more):
+    """As KiCad: what lies on the two sides of a pad hangs together through it, so it is no island."""
+    ring = square(0, 4.4, 10, 5.6)
+    design = filled(zone(ring=ring, thermal_gap=nm(0.4), thermal_width=nm(0.4)), pad(5, 5, "circle", 1, 1, **{**more, "thermal_angle": 90}))
+    assert len(design.board.zones[0].filled["F.Cu"]) == 1

@@ -516,8 +516,8 @@ class _Job:
         voids = [geom.polygon(self.around(one).grown(gap), self.error)[0] for one in parts]
         x0, y0 = place.apply(matrix, drawn.offset_x, drawn.offset_y)
         a, b, c, d, _, _ = matrix
-        hole = items.hole_shape(pad, matrix)
-        hole = hole and geom.polygon(hole, self.error)[0]
+        drill = items.hole_shape(pad, matrix)
+        hole = drill and geom.polygon(drill, self.error)[0]
         out = []
         for quarter in range(4):
             angle = math.radians(turn + 90 * quarter)
@@ -527,7 +527,11 @@ class _Job:
             if far <= 0:
                 continue
             nx, ny = -uy * width / 2, ux * width / 2
-            near = _leaves(hole, x0, y0, ux, uy, width / 2) if hole else 0  # (none across the hole)
+            # from a little behind the middle, so that the spokes of a pad are one copper; none across a hole, unless it
+            # is so small that they go round it
+            near = -width / 8
+            if hole and (len(drill.points) > 1 or drill.radius * math.sqrt(2) > width):
+                near = _leaves(hole, x0, y0, ux, uy, width / 2)
             sx, sy = x0 + ux * near, y0 + uy * near
             ex, ey = round(x0 + ux * (far + 2 * OVER)), round(y0 + uy * (far + 2 * OVER))
             end = Shape(((ex, ey),), half - 1)
