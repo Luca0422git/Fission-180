@@ -344,6 +344,7 @@ class ShapeJob(own.OwnJob):
         self.opts = criteria(self.study)
         self.body = the_body(self.study)
         self.setup = setup = shape_setup.setup_of(self.study, [self.body])
+        setup.asked = self.opts["safety"]
         self.signature = sim.signature(self.study)
         self.key = _original_key(self.study, self.body)
         if setup.refused:

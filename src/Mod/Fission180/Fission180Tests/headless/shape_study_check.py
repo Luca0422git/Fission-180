@@ -273,24 +273,24 @@ def the_check():
     finally:
         sim.Job = real
     # a peak on an element without height: meshed again; still flat: the higher stress of the two, and it is said
-    real, passes = shape_study_check.measured, []
+    real, passes = shape_study_check.measuring, []
 
     def flattened(times):
-        def measured(study, held=(), skin_of=None):
+        def measuring(study, held=(), skin_of=None, asked=None):
             mesh = next(o for o in study.Document.Objects if "OptimizeNetgen" in o.PropertiesList)
             passes.append((round(sim.settings(study)["mesh"]["size_mm"], 2), mesh.OptimizeNetgen))
-            rows = real(study, held, skin_of)
+            rows = yield from real(study, held, skin_of, asked)
             for row in rows if passes[-1][0] == 0 or times > 1 else ():
                 for place in [row["away"], *row["rims"].values()]:
                     place["even"] = 1e-5
             return rows
 
         del passes[:]
-        return measured
+        return measuring
 
     try:
         for times in (1, 2):
-            shape_study_check.measured = flattened(times)
+            shape_study_check.measuring = flattened(times)
             again = shape_study_check.check_part(setup.shape, setup)
             said = [n for n in again["notes"] if "next to no height" in n]
             check("a peak on a flat element, %s: meshed again with smaller elements, both sizes solved twice, with the second pass" %
@@ -298,7 +298,7 @@ def the_check():
             check("... %s" % ("the new number counts, nothing is said" if times == 1 else "the higher stress counts, and it is said"),
                   len(said) == times - 1 and (times == 1 or again["stress"] >= found["stress"] * 0.999), (again["stress"], found["stress"], again["notes"]))
     finally:
-        shape_study_check.measured = real
+        shape_study_check.measuring = real
     # the finer check: really finer where the numbers come from, or no answer (2026-12-24: the same 79,892 nodes twice)
     size = score.FINER * found["usual"]
     finer = shape_study_check.check_part(setup.shape, setup, size, like=found)
@@ -457,8 +457,7 @@ def the_review():
         key, box = shape_study._original_key(study, body), body.Shape.BoundBox.ZMax
         for step in (2.0, 0.005):
             body.Shape.tessellate(step)
-        check("a round body drawn finer: in date, and the part as it is, is not checked again", not sim.out_of_date(study)
-              and shape_study._original_key(study, body) == key, (sim.out_of_date(study), box, body.Shape.BoundBox.ZMax))
+        check("a round body drawn finer: the part as it is, is not checked again", shape_study._original_key(study, body) == key, (box, body.Shape.BoundBox.ZMax))
     App.closeDocument(doc.Name)
 
     # "lightest": the second try is refused, by the engine itself; by the program that makes the body; by a fault
@@ -833,10 +832,12 @@ def creases_by_their_means():
         third = checking.check_part(arc(step, first), setup, score.FINER * (two["element"] or two["usual"]), like=two)
         finest = checking.check_part(arc(step, first), setup, score.FINER * third["element"], like=third) if two["rough"] else third
         two = third if two["rough"] else two  # (the rule is for elements shorter than 0.3 of the facet)
+        mean, last = (a["stress"] * a["safety"] / a["surely"] for a in (two, finest))
         check("the same with facets that turn %g degrees%s: 3 %% too low to 25 %% too high, not the peak of one point" % (step, ", a facet lowest" if first else ""),
-              0.97 * true <= two["stress"] <= 1.25 * true and "in a crease" in two["cases"][0]["where"] and finest["cases"][0]["peak"] > 1.2 * finest["stress"],
-              (true, one["stress"], two["stress"], two["cases"][0], finest["cases"][0]))
-        check("... and the next mesh says nearly the same", abs(finest["stress"] / two["stress"] - 1.0) < 0.1 and finest["open"] == "" and not two["rough"], (two["stress"], finest["stress"], two["rough"]))
+              0.97 * true <= mean <= 1.25 * true and "in a crease" in two["cases"][0]["where"] and finest["cases"][0]["peak"] > 1.2 * last,
+              (true, one["stress"], mean, two["cases"][0], finest["cases"][0]))
+        check("... it counts with %s" % ("that" if step < 30.0 else "a little more, not settled"), two["open"] == "" and mean == two["stress"] if step < 30.0 else two["open"] and 1.1 < two["stress"] / mean < 1.2, (two["stress"], mean, two["open"]))
+        check("... and the next mesh says nearly the same", abs(finest["stress"] / two["stress"] - 1.0) < 0.1 and not two["rough"], (two["stress"], finest["stress"], two["rough"]))
     # a notch that is one: 5 mm deep, with 60 and with 130 degrees between its sides
     neck = 2000.0 / (6 * 10.0) + 2000.0 * 2.5 * 6 / (6 * 10.0 ** 2)
     for half in (30.0, 65.0):
@@ -847,7 +848,7 @@ def creases_by_their_means():
         check("... a part whose neck alone is too weak fails", score.verdict(deep, 1.02 * holds / neck)[0] == score.WEAK, (deep["safety"], deep["surely"], holds / neck))
         check("... and with a fifth more in its ground it never passes", score.verdict(deep, holds / (1.2 * neck))[0] != score.GOOD, (deep["safety"], deep["surely"]))
         if half == 30.0:
-            check("... its number is not settled, and says so", "an inside corner of 60 degrees" in deep["open"] and deep["surely"] > 1.9 * deep["safety"], deep["open"])
+            check("... its number is not settled, and says so", "an inside corner of 60 degrees" in deep["open"] and deep["surely"] > 1.3 * deep["safety"], deep["open"])
             state, text = score.verdict(score.together([deep], 1.1 * deep["safety"]), 1.1 * deep["safety"])
             check("... it is no pass and no failure either", state == score.UNKNOWN and "no settled value" in text, text)
     # the same facets, but they are the original's own

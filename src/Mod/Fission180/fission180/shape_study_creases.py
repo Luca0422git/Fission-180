@@ -27,6 +27,7 @@ FLAT = 1.0  # degrees: less is no crease
 NEAR = 1e-3  # mm: on a face
 MEANS = True  # the mean counts in the creases of the new skin (False: every node counts, and a peak there may never settle)
 ALONG = 15.0  # degrees: an inside crease that turns so much, within two facets, and the crease is one of a row and not alone (alone())
+CLOSE = 1.1  # times: a place that much below the highest is watched too, whatever is asked for
 SURE = 1.1  # up to so many times the mean settles the stress; more is a careful number that nobody can confirm (OPEN)
 BOUND_JOINT = 1.5  # between the skin and a face that stays: a real corner, that asks for as much to spare as one a person drew (ROUGH)
 BOUND = 2.0  # where nothing was measured
@@ -39,6 +40,15 @@ OPEN = {
     "end": "an edge of the new skin runs into a round face there",
     "narrow": "a face of the new skin there is only %.2g mm wide",
 }
+
+
+def finish(steps):
+    """What a function that works in steps returns, without a stop."""
+    while True:
+        try:
+            next(steps)
+        except StopIteration as end:
+            return end.value
 
 
 class Crease:
@@ -297,12 +307,19 @@ class Skin:
 
         def look(centres, spots, area, value, side):
             nonlocal best, at
-            for centre in centres:
-                inside = np.linalg.norm(spots - centre, axis=1) <= np.minimum(side, allowed(centre))
-                if inside.any():
-                    now = float((value[inside] * area[inside]).sum() / area[inside].sum())
-                    if now > best:
-                        best, at = now, centre
+            if not len(centres) or not len(spots):
+                return
+            points, heavy = spots - crease.a, value * area
+            square = (points * points).sum(1)
+            for some in np.array_split(np.array(centres), math.ceil(len(centres) / 16.0)):
+                c = some - crease.a  # (all at once: each centre by itself took most of a minute for a body)
+                reach = np.minimum(side, np.array([allowed(centre) for centre in some])[:, None])
+                inside = (square - 2.0 * (c @ points.T) + (c * c).sum(1)[:, None] <= reach * reach).astype(float)
+                total = inside @ area
+                now = np.where(total > 0.0, (inside @ heavy) / np.maximum(total, 1e-300), -math.inf)
+                k = int(np.argmax(now))
+                if now[k] > best:
+                    best, at = float(now[k]), some[k]
 
         look([c for c in centres if allowed(c) >= min(r)], spots, area, value, side)
         for end, small in ends:
@@ -415,40 +432,56 @@ class Skin:
             self.corners[n] = np.array([tuple(v.Point) for v in self.faces[n].Vertexes], float)
         return self.corners[n]
 
-    def highest(self, stress, used, within=1.0):
+    def highest(self, stress, used, within=1.0, floor=0.0):
+        """What highest_steps() returns, at once."""
+        return finish(self.highest_steps(stress, used, within, floor))
+
+    def highest_steps(self, stress, used, within=1.0, floor=0.0):
         """[{"stress", "low", "at", "node" (a row of self.ids, or None), "peak", "edge", "crease", "open"}] the places that count, highest
-        first, those within `within` times of the highest. stress: MPa for each node; used: which count.
+        first, those within `within` times of the highest; with a floor (MPa) only those above it or within CLOSE of the highest. stress: MPa
+        for each node; used: which count.
 
         Each crease between two faces of the skin, and each sharp corner between the skin and a flat face that stays, counts with the mean
         of the skin round it, times a bound (_open()) while nobody has shown that its mean is right ("open": why, or ""). low: the same
         number, but at a crease that is open its mean. A node that lies in the skin of a crease does not count besides, unless it lies on
-        another face than the skin's: _besides()."""
+        another face than the skin's: _besides().
+
+        In steps of a tenth of a second at most: with thousands of creases all of it takes long, and the window has to stay alive."""
         import numpy as np
 
         values = np.where(used, stress, -math.inf)
         only = np.where(used, stress, 0.0)
         found, top, means = [], -math.inf, {}
+
+        def least():
+            return top / within if within <= CLOSE else min(max(top / within, floor), top / CLOSE)
+
         mine = [c for c in self.creases if self._is_skin(c) or self._joint(c)] if MEANS else []
         # (every crease, not only those with a high node: its bound can make it the one that counts)
         peaks = [self._peak(c, values) for c in mine]
         most = [peak * self._most(c) for peak, c in zip(peaks, mine)]
         for k in sorted(range(len(mine)), key=lambda k: -most[k]):
             c = mine[k]
-            if most[k] <= 0.0 or most[k] < top / within:
+            if most[k] <= 0.0 or most[k] < least():
                 break
+            why, bound = self._open(c)
+            if peaks[k] * bound < least():
+                continue  # (its own factor is lower than the highest there is)
             mean, at, edge = self.mean(c, only)
+            yield
             if at is None:
                 continue
-            (why, bound), means[id(c)] = self._open(c), mean
+            means[id(c)] = mean
             found.append({"stress": mean * bound, "low": mean if why else mean * bound, "at": [round(float(x), 4) for x in at], "node": None,
                           "peak": peaks[k], "edge": edge, "crease": c, "open": why})
             top = max(top, found[-1]["low"])
         done, ended = np.zeros(len(values), bool), set()
         for n in np.argsort(-values):
-            if values[n] == -math.inf or values[n] < top / within or (within == 1.0 and values[n] <= top):
+            if values[n] == -math.inf or values[n] < least() or (within == 1.0 and values[n] <= top):
                 break
             if done[n]:
                 continue
+            yield
             p, value = self.points[n], float(values[n])
             here = self._at(p) if MEANS else []
             if any(not any(self._free(n) for n in c.faces) for c in here):

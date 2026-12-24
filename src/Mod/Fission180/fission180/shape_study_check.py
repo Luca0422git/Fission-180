@@ -12,6 +12,7 @@ faces are never compared.
 
 import json
 import math
+import time
 
 import FreeCAD as App
 
@@ -51,8 +52,9 @@ RIM_MOST = 40000  # nodes the rims may add; above it their elements, and with th
 SMOOTH_PROP = "SimMeshSmooth"  # on the check's study: that pass (simulation.py reads it)
 SPOTS_PROP = "SimSpots"  # on a finer check's study, JSON: [[x, y, z, radius, element size]] mm (spot_fields)
 FINER_TO, FINER_BY = 0.4, 0.75  # times as long: what is asked for at a deciding place, and what it takes to say something new
-CLOSE, NEAR_MOST, BLIND_MOST = 1.1, 30, 40  # near(): places near the highest stress; creases with too long elements
+CLOSE, NEAR_MOST, BLIND_MOST = creases.CLOSE, 30, 40  # near(): places near the highest stress; creases with too long elements
 NOT_FINER = "The mesh did not get finer where the stress is highest."
+READ = 0.1  # s at a time to look for the weakest place
 FLAT = 0.001  # of the volume of an even element with the same longest side
 FLAT_AGAIN = 0.85  # of the element size, once more
 FLAT_NOTE = (
@@ -256,14 +258,14 @@ def finer_there(like, now):
     return good
 
 
-def near(rows, result):
+def near(rows, result, asked=None):
     """[(place, how long the edges are there)]: the places near the highest stress (measured()'s "close"), of the load cases that could
     decide, and the creases of every load case whose elements are too long and that could still decide ("blind"), the weakest BLIND_MOST of
-    them. On a finer mesh the highest is often one of these."""
+    them. On a finer mesh the highest is often one of these. asked: the safety factor that was asked for (None: the result's own)."""
     cases = {c["id"]: c["safety"] for c in result["cases"]}
     close = [spot for row in rows if cases.get(row["id"]) and cases[row["id"]] <= score.NEAR * result["safety"] for spot in row.get("close") or ()]
     blind, one = [], {}
-    for safety, name, spots in sorted((b for row in rows for b in row.get("blind") or () if b[0] <= score.ROUGH * result["safety"]), key=lambda b: b[0]):
+    for safety, name, spots in sorted((b for row in rows for b in row.get("blind") or () if b[0] <= score.ROUGH * (asked or result["safety"])), key=lambda b: b[0]):
         if name not in one:  # (a crease can be weak in more than one load case)
             one[name] = True
             blind.append(spots)
@@ -374,7 +376,12 @@ def _strength(study):
     return core.strength(sim.study_material(study, bodies[0])[1], sim.body_basis(study, bodies[0]))
 
 
-def measured(study, held=(), skin_of=None):
+def measured(study, held=(), skin_of=None, asked=None):
+    """What measuring() returns, at once."""
+    return creases.finish(measuring(study, held, skin_of, asked))
+
+
+def measuring(study, held=(), skin_of=None, asked=None):
     """What a solved Static Stress study says, load case by load case: [{"id", "label", "movement" mm, "away": the lowest safety
     factor and the highest stress away from the rims() `held`, "rims": {held face: the same inside its band, and "mean": along()}}],
     each {"safety", "stress" MPa, "at", "even": 0..1, how flat the element is it comes from, "edge": how long its edges are, mm}.
@@ -430,7 +437,7 @@ def measured(study, held=(), skin_of=None):
                 skin, number = skin_of(found.mesh), {n: k for k, n in enumerate(found.node_ids)}
                 row_of = np.array([number.get(n, -1) for n in skin.ids.tolist()], int)
             free = (row_of >= 0) & (used & ~inside)[row_of]
-            every = skin.highest(np.where(free, np.nan_to_num(stress[row_of]), 0.0), free, score.ROUGH)
+            every = yield from skin.highest_steps(np.where(free, np.nan_to_num(stress[row_of]), 0.0), free, score.ROUGH, away["safety"] * away["stress"] / (score.ROUGH * asked) if asked else 0.0)
             low = max(every, key=lambda t: t["low"])
             tops = [t for t in every if t["stress"] * CLOSE >= low["low"]]
             top = tops[0]
@@ -620,6 +627,7 @@ class Check:
         self.usual = 0.0  # mm: the size the first try had
         self.plain = False  # the last try: without the pass that evens out the elements (on one body Gmsh ended inside it)
         self.refused = ""  # what the mesher said to the first try
+        self.reading = None  # measuring(), while it is at work
         self.job = self._doc = None
 
     @property
@@ -673,11 +681,14 @@ class Check:
             if self.job is None:
                 self._start()
                 return self.state
-            state = self.job.poll()
-            self.message = self.job.message
-            if state == "running":
-                return self.state
-            self.elapsed += self.job.elapsed
+            if self.reading is not None:
+                state = "done"
+            else:
+                state = self.job.poll()
+                self.message = self.job.message
+                if state == "running":
+                    return self.state
+                self.elapsed += self.job.elapsed
             if state == "failed" and self.flat is None and self._again():
                 self.before = None  # (the two solves are compared: both with the same elements)
                 return self.state
@@ -694,7 +705,9 @@ class Check:
                 self._end("done", "Done")
                 return self.state
             if state == "done":
-                rows = measured(self.job.study, self.rims, self._skin)
+                rows = self._read()
+                if rows is None:
+                    return self.state
                 if self.like is None and self.before is None and may_matter(rows):
                     self.before, self.first = rows, self.job
                     self._close()
@@ -720,6 +733,21 @@ class Check:
             self._end("failed", "The check failed: %s" % exc)
         return self.state
 
+    def _read(self):
+        """measuring()'s rows, or None while there is more to look at: READ seconds at a time."""
+        started = time.monotonic()
+        if self.reading is None:
+            self.reading, self.message = measuring(self.job.study, self.rims, self._skin, self.setup.asked), "Looking for the weakest place"
+        while time.monotonic() - started < READ:
+            try:
+                next(self.reading)
+            except StopIteration as end:
+                self.reading = None
+                self.elapsed += time.monotonic() - started
+                return end.value
+        self.elapsed += time.monotonic() - started
+        return None
+
     def _done(self, rows, job):
         """The result, from the rows of the last solve."""
         self.job = job
@@ -738,7 +766,7 @@ class Check:
         self.result["nodes"] = mesh.get("nodes")
         found = _sim().results(job.study, self.result["cases"][0]["id"])
         self.result.sizes = SizesOf(found.mesh) if found is not None and found.mesh is not None else None
-        self.result.close = near(rows, self.result) if self.result["safety"] else ()
+        self.result.close = near(rows, self.result, self.setup.asked) if self.result["safety"] else ()
         for case in self.result["cases"]:
             log("shape check: %s: safety factor %s, %s MPa at %s, %s; elements %s mm there, evenness %s" % (
                 case["label"], score.fmt(case["safety"] or 0.0, 4), score.fmt(case["stress"] or 0.0, 4),
@@ -802,7 +830,7 @@ class Check:
         return ", ".join(score.fmt(self.usual * f, 2) for f in tried)
 
     def _end(self, state, message):
-        self.state, self.message = state, message
+        self.state, self.message, self.reading = state, message, None
         self._close()
         self.job = None if state != "done" else self.job
         log("shape check %s: %s" % (state, message))
@@ -842,8 +870,6 @@ class Check:
         return [n for n in self.job.notes if not (few and "mesh elements are stretched" in n)]
 
     def wait(self, timeout=None):
-        import time
-
         end = None if timeout is None else time.time() + timeout
         while self.poll() == "running":
             if end is not None and time.time() > end:

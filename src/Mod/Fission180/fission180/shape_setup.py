@@ -127,6 +127,7 @@ class Setup:
         self.kept = []  # [(label, Part face, its points)] what is held or loaded
         self.regions = []  # the Preserve Regions: {"label", "shape", ...}
         self.limits = None  # Part shape of all the room there is (Generative Design): its sharp corners cut into the new skin
+        self.asked = None  # the safety factor that was asked for: the check looks closer at what could come under 1.5 times that
         self.refused = []  # sentences: what a grid of cubes cannot take
         self.frame = [list(row) for row in STRAIGHT]
         self.volume = self.area = 0.0  # mm3, mm2
