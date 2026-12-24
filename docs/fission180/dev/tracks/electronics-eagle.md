@@ -47,8 +47,10 @@ Against EAGLE:
   report names them.
 - A pad thinner than the line of its pour gets no spokes here (EAGLE's are wider than the pad): it is joined whole.
 - A pin with several pads and no net (USB shields: Pro Micro, SAMD51 Thing Plus; RedBoard's JP10): our check asks to join the pads, EAGLE
-  does not. In a few
-  places (MicroMod Artemis, sapog, PyPortal Pynt) our pours find no room for a spoke between neighbouring pads.
+  does not.
+- In two places a pour does not join what EAGLE's joins: MicroMod Artemis (R4 pad 1, no room for a spoke) and PyPortal Pynt
+  (C3 pad 2 and C13 pad 2 hang on a small piece of the pour that is cut off). KiCad 10 fills the same boards with the same
+  two connections open. The notes after opening name these pads; a track or a via closes them.
 - `nc` pins that a net joins become passive, and a bus that ends on a pin goes on 0.6 mm: KiCad would read other nets.
 - Square and octagonal vias are round. The milling layer is only drawn. Distances inside one net and the autorouter's
   settings are kept in `extra`, not used. EAGLE's drawing frame lies over our own sheet's frame.

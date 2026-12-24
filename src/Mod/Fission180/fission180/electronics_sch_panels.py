@@ -921,6 +921,17 @@ class ErrorsPanel(QtWidgets.QWidget):
         key = item.data(0, ROLE)
         return next((one for one in self.page.findings if one.key() == key), None) if key else None
 
+    def open(self, key):
+        """Chooses the line of a finding and goes there; False when the check does not find it (any more)."""
+        for n in range(self.tree.topLevelItemCount()):
+            head = self.tree.topLevelItem(n)
+            for item in map(head.child, range(head.childCount())):
+                if item.data(0, ROLE) == key:
+                    self.tree.setCurrentItem(item)
+                    self._go(item)
+                    return True
+        return False
+
     def _go(self, item):
         one = self._finding(item)
         if one is None:

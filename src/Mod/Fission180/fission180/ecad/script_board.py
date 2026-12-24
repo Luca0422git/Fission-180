@@ -80,7 +80,7 @@ class Script:
         self.named = set()  # parts that moved: their names look for a place
         self.steps = {name: getattr(self, "do_" + name) for name in (
             "outline", "cutout", "hole", "layers", "arrange", "place", "lock", "route", "autoroute", "via", "pour", "keepout",
-            "unroute", "rules", "net_class", "text", "delete")}
+            "unroute", "rules", "net_class", "text", "delete", "route_pair", "fanout", "replace", "dimension")}
 
     # -- the board itself
     def _pieces(self, op):
@@ -239,6 +239,47 @@ class Script:
 
     def _left(self, done):
         return ", ".join("%s (%s to %s)" % (shown(net), a, b) for net, a, b in done.left[:6])
+
+    def do_route_pair(self, op):
+        from . import route_bundle
+
+        design = self.design
+        one, two = pads_named(design, op["from"])[0], pads_named(design, op["to"])[0]
+        if one[1].net != two[1].net:
+            raise Refused("%s is on %s and %s on %s: a pair goes from a pad to one of the same signal" % (
+                op["from"], shown(one[1].net) or "no net", op["to"], shown(two[1].net) or "no net"))
+        layer = op.get("layer") or next(iter(board_ops.pad_layers(one[1], self.board.copper)))
+        board_ops.need_layer(self.board, layer, copper=True)
+        bundle = route_bundle.pair(design, *(round(v) for v in place.pad_position(*one)), layer)
+        made = bundle.move(*(round(v) for v in place.pad_position(*two)))
+        if not made.reached:
+            raise Refused("found no way for the pair: %s" % (made.why or "it does not come to these pads side by side"))
+        bundle.fix()
+        self.changed += bundle.commit(design)
+        self.notes.append("%s: %s mm long, skew %.3g mm." % (
+            " and ".join(shown(net) for net in bundle.nets), " and ".join("%.4g" % (one / 1e6) for one in bundle.lengths().values()), bundle.skew / 1e6))
+
+    def do_fanout(self, op):
+        from . import tidy
+
+        done = tidy.fanout(self.design, tidy.pads_of(self.design, self._uids(op["refs"])))
+        self.changed += done.uids
+        self.notes.append(done.words())
+
+    def do_replace(self, op):
+        from . import swap_footprint
+
+        uids = self._uids(op["refs"])
+        many = swap_footprint.choices(self.design, uids)
+        found = next((one for one in many if op["footprint"] in (one.id, one.name)), None)
+        if found is None:
+            names = [one.name for one in many]
+            raise Refused("there is no footprint %s with the same pins%s" % (op["footprint"], near(op["footprint"], names)))
+        self.changed += swap_footprint.replace(self.design, uids, found)
+
+    def do_dimension(self, op):
+        a, b = (spot(self.design, point) for point in op["points"])
+        self.changed += board_ops.add_dimension(self.design, a, b, spot(self.design, op["at"]), op.get("way", "parallel"), op.get("layer", "Dwgs.User"))
 
     def do_autoroute(self, op):
         nets = [net_named(self.board, one) for one in op["nets"]] if "nets" in op else None

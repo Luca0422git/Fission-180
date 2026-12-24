@@ -19300,7 +19300,7 @@
   },
   "note": "a copy of one of Fission 180's own parts, with a maker's number; then electronics_schematic places it by this name",
   "answer": {
-   "text": "Lamp: its library is changed (one undo step).\n{\"parts\":[{\"part\":\"Status LED\",\"pins\":2,\"pads\":2,\"model\":true,\"license\":\"LGPL-2.1-or-later\",\"source\":\"copy of Fission 180's own LED 0805\",\"can_be_placed\":true}]}",
+   "text": "Lamp: its library is changed (one undo step).\n{\"parts\":[{\"part\":\"Status LED\",\"pins\":2,\"pads\":2,\"model\":true,\"license\":\"LGPL-2.1-or-later, free to use in your own designs\",\"source\":\"copy of Fission 180's own LED 0805\",\"can_be_placed\":true}]}",
    "is_error": false
   }
  },
@@ -19881,7 +19881,7 @@
   "args": {},
   "note": "at rest: the LED gets 9.5 mA",
   "answer": {
-   "text": "At rest, in V and A. Not simulated: J1.\n{\"rest\":{\"I(D1)\":0.009472,\"I(R1)\":0.009472,\"I(supply +5V)\":-0.009472,\"V(+5V)\":5,\"V(GND)\":0,\"V(LED_A)\":1.874},\n\"supplies\":{\"+5V\":\"DC 5\"},\n\"left_out\":{\"J1\":\"a connector or test point does nothing by itself; supply its nets\"},\n\"notes\":[\"+5V is supplied with 5 V, as its name says.\"]}",
+   "text": "At rest, in V and A. Nothing exceeds a limit that is known. 1 part was not simulated.\n{\"verdict\":\"Nothing exceeds a limit that is known. 1 part was not simulated.\",\n\"not_simulated\":[\"J1 was not simulated: a connector or test point does nothing by itself; supply its nets. The rule check (Validate) finds nothing wrong with its wiring.\"],\n\"rest\":{\"I(D1)\":0.009472,\"I(R1)\":0.009472,\"I(supply +5V)\":-0.009472,\"V(+5V)\":5,\"V(GND)\":0,\"V(LED_A)\":1.874},\n\"supplies\":{\"+5V\":\"DC 5\"},\n\"notes\":[\"+5V is supplied with 5 V, as its name says.\"]}",
    "is_error": false
   }
  },
@@ -19946,7 +19946,7 @@
   },
   "note": "the current while the supply rises from 0 to 5 V",
   "answer": {
-   "text": "A supply swept. Not simulated: J1.\n{\"over\":\"+5V, V\",\n\"points_calculated\":51,\n\"from\":0,\n\"to\":5,\n\"curves\":{\"I(R1)\":{\"min\":0,\"max\":0.009472,\"last\":0.009472,\"points\":[[0,0],[1.5,1.046e-05],[1.6,5.685e-05],[1.7,0.0001822],[2,0.0008502],[2.6,0.002486],[3.6,0.005365],[5,0.009472]]}},\n\"supplies\":{\"+5V\":\"DC 5\"},\n\"left_out\":{\"J1\":\"a connector or test point does nothing by itself; supply its nets\"},\n\"notes\":[\"+5V is supplied with 5 V, as its name says.\"]}",
+   "text": "A supply swept. Nothing exceeds a limit that is known. 1 part was not simulated.\n{\"verdict\":\"Nothing exceeds a limit that is known. 1 part was not simulated.\",\n\"not_simulated\":[\"J1 was not simulated: a connector or test point does nothing by itself; supply its nets. The rule check (Validate) finds nothing wrong with its wiring.\"],\n\"over\":\"+5V, V\",\n\"points_calculated\":51,\n\"from\":0,\n\"to\":5,\n\"curves\":{\"I(R1)\":{\"min\":0,\"max\":0.009472,\"last\":0.009472,\"points\":[[0,0],[1.5,1.046e-05],[1.6,5.685e-05],[1.7,0.0001822],[2,0.0008502],[2.6,0.002486],[3.6,0.005365],[5,0.009472]]}},\n\"supplies\":{\"+5V\":\"DC 5\"},\n\"notes\":[\"+5V is supplied with 5 V, as its name says.\"]}",
    "is_error": false
   }
  },
@@ -20295,7 +20295,7 @@
   },
   "note": "everything a board maker asks for",
   "answer": {
-   "text": "The files are written.\n{\"folder\":\"/home/me/fission180/lamp\",\n\"files\":[\"Lamp-F_Cu.gtl\",\"Lamp-B_Cu.gbl\",\"Lamp-F_Paste.gtp\",\"Lamp-B_Paste.gbp\",\"Lamp-F_Silkscreen.gto\",\"Lamp-B_Silkscreen.gbo\",\"Lamp-F_Mask.gts\",\"Lamp-B_Mask.gbs\",\"Lamp-Edge_Cuts.gm1\",\"Lamp-job.gbrjob\",\"Lamp-PTH.drl\",\"Lamp-NPTH.drl\",\"Lamp-bom.csv\",\"Lamp-all-pos.csv\",\"Lamp-gerbers.zip\"],\n\"order_form\":{\"Size\":\"30 mm x 20 mm\",\n\"Copper layers\":\"2\",\n\"Thickness\":\"1.6 mm\",\n\"Copper\":\"35 um\",\n\"Narrowest track\":\"0.25 mm\",\n\"Smallest gap\":\"0.501 mm\",\n\"Smallest drill\":\"0.3 mm\",\n\"Narrowest ring of a via\":\"0.15 mm\",\n\"Holes\":\"3 (3 plated, 0 not plated)\",\n\"Parts to place\":\"3 on the front, 0 on the back\"}}",
+   "text": "The files are written.\n{\"folder\":\"/home/me/fission180/lamp\",\n\"files\":[\"Lamp-F_Cu.gtl\",\"Lamp-B_Cu.gbl\",\"Lamp-F_Paste.gtp\",\"Lamp-B_Paste.gbp\",\"Lamp-F_Silkscreen.gto\",\"Lamp-B_Silkscreen.gbo\",\"Lamp-F_Mask.gts\",\"Lamp-B_Mask.gbs\",\"Lamp-Edge_Cuts.gm1\",\"Lamp-job.gbrjob\",\"Lamp-PTH.drl\",\"Lamp-NPTH.drl\",\"Lamp-bom.csv\",\"Lamp-all-pos.csv\",\"Lamp-drawing.pdf\",\"Lamp-gerbers.zip\"],\n\"order_form\":{\"Size\":\"30 mm x 20 mm\",\n\"Copper layers\":\"2\",\n\"Thickness\":\"1.6 mm\",\n\"Copper\":\"35 um\",\n\"Narrowest track\":\"0.25 mm\",\n\"Smallest gap\":\"0.5 mm\",\n\"Smallest drill\":\"0.3 mm\",\n\"Narrowest ring of a via\":\"0.15 mm\",\n\"Holes\":\"3 (3 plated, 0 not plated)\",\n\"Parts to place\":\"3 on the front, 0 on the back\"}}",
    "is_error": false
   }
  }
