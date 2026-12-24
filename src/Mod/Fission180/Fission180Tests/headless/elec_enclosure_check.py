@@ -137,6 +137,11 @@ def follows():
         board_ops.move_to(design, fp.uid, 25 * MM, 2_270_000, 90)
     base, lid = halves(part)
     say(close(base.Volume, by_hand(part)[0], 1e-3) and not inside(base, 25, 32, 3) and inside(base, -2, 15, 3), "at another edge, turned: the cut-out is there", (base.Volume, by_hand(part)[0]))
+    with electronics.edit(obj, "Move") as design:
+        board_ops.move_to(design, fp.uid, 25 * MM, -MM // 2, 90)
+    base, lid = halves(part)
+    pins = bc.shape_of(b3d.part_of(obj, fp.uid))
+    say(not inside(base, 25, 32, 3) and inside(base, 25, -2, 3) and max(h.common(pins).Volume for h in (base, lid)) < 1e-6, "its middle over the edge: outwards, not into the board")
     with electronics.edit(obj, "Outline") as design:
         board_ops.set_outline(design, board_ops.rectangle(0, 0, 60 * MM, 30 * MM))
     base, lid = halves(part)

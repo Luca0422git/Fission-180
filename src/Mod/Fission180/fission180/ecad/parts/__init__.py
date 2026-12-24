@@ -6,7 +6,8 @@
     part("LED 0805"), symbol("Fission180:LED"), footprint("Fission180:LED_0805") -> a new object each time, or None
     categories() -> ["Resistors", ...]
 
-License: LGPL-2.1-or-later, Fission 180's own work. The sizes are from the standards and data sheets named in each package's
+License: LGPL-2.1-or-later, Fission 180's own work, with the permission to use the parts freely in one's own designs
+(docs/fission180/parts-license.md). The sizes are from the standards and data sheets named in each package's
 description; where a part's pins were checked: Part.source."""
 
 from functools import lru_cache
@@ -14,7 +15,7 @@ from functools import lru_cache
 from .. import model as m
 
 LIBRARY = "Fission180"
-LICENSE = "LGPL-2.1-or-later"
+LICENSE = "LGPL-2.1-or-later, free to use in your own designs"  # (the permission's words: docs/fission180/parts-license.md)
 SOURCE = (
     "Fission 180's own work: drawn and worked out by its code (fission180/ecad/parts) from the sizes in the standards"
     " (IPC-7351B, JEDEC, IEC) and the makers' data sheets that each entry names"

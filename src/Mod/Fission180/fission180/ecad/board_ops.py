@@ -212,6 +212,10 @@ def _apply(kind, thing, matrix, degrees):
         if thing.kind == "rect" and degrees % 90 and len(thing.points) == 2:
             (ax, ay), (bx, by) = thing.points  # a tilted rectangle is a closed area with four corners
             thing.kind, thing.points = "poly", [(ax, ay), (bx, ay), (bx, by), (ax, by)]
+        if thing.kind == "other":
+            from . import dimension
+
+            dimension.put(thing, matrix, degrees)
         thing.points = [place.apply(matrix, *p) for p in thing.points]
         if thing.kind in ("text", "textbox"):
             thing.angle = tidy(thing.angle + degrees)
@@ -459,6 +463,11 @@ def flip(design, uids, about=None):
             _mirror_zone(thing, "y", cx)
             thing.layers = [opposite(one, copper) for one in thing.layers]
         else:
+            if thing.kind == "other":
+                from . import dimension
+
+                dimension.turned_over(thing, cx, opposite(thing.layer, copper))
+                continue
             _mirror_graphic(thing, "y", cx)
             thing.layer = opposite(thing.layer, copper)
     stale(design)
@@ -1265,6 +1274,18 @@ def add_graphic(design, kind, points, layer="F.SilkS", width=150_000, fill="", r
     return [made.uid]
 
 
+def add_dimension(design, a, b, to, way="parallel", layer="Dwgs.User", unit="mm"):
+    """The distance from a to b, written on the board (dimension.make)."""
+    from . import dimension
+
+    need_layer(design.board, layer)
+    if layer in design.board.copper or layer == EDGE:
+        raise BoardError("A dimension goes on the silkscreen or on a layer for drawings, not on %s." % layer)
+    made = dimension.make(a, b, to, way, layer, unit)
+    design.board.graphics.append(made)
+    return [made.uid]
+
+
 def set_text(design, uid, text=None, field=None, **style):
     """A drawing's text, or a part's field (`field`: its name). style: height, width, thickness, bold, italic, justify..."""
     kind, thing = named(design, [uid])[0]
@@ -1618,6 +1639,10 @@ def text_box(text, style, x, y, angle=0):
 def graphic_box(one, texts=True):
     if one.kind in ("text", "textbox") and len(one.points) == 1:
         return _box(text_box(one.text, one.style, *one.points[0], one.angle)) if texts else None
+    if one.kind == "other":
+        from . import dimension
+
+        return dimension.box(one)
     return _box(outline_points(one), one.width // 2)
 
 

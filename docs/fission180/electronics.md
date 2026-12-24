@@ -149,7 +149,7 @@ In the schematic's or the board's ribbon: `LIBRARY > Open Library Manager`. On t
 4. **Connect.** Says which pin goes to which pad. `Connect by Name` does all that have the same number. What is missing is listed.
 5. **3D model.** The generator's, a STEP file, or a body you drew in the same design. Move and turn it until it sits on the pads. It is
    kept in your design; the STEP file is no longer needed.
-6. **License and source.** Write down where the drawing is from. If nobody says it, the part shows "nobody said".
+6. **License and source.** Write down where the drawing is from. Left empty, the part shows "not stated".
 7. `Place` hangs it on the pointer in the schematic.
 
 **Change one of Fission 180's parts:** choose it, then `Edit a Copy`. The original stays as it is.
@@ -164,6 +164,10 @@ look at the wires and traces, for they stay where they were. The message names e
 Not possible yet: a part with several symbols, such as a chip with four amplifiers drawn one by one. You can bring one in
 from a KiCad library, but not make one here.
 
+**May I sell what I make with them?** Yes. The parts that come with Fission 180 are free to use in your own designs, also in things
+you sell, and you need not name Fission 180. The exact words: [parts-license.md](parts-license.md). Parts you bring in from other
+libraries keep the terms their authors gave them.
+
 ## Files of KiCad and EAGLE
 
 **Open one.** `File > Open`, or drag the file (or the project's folder) onto the window. You get a new design with the schematic
@@ -172,7 +176,7 @@ in front, or the board when you chose the board's file. The other files of the p
 | Program | Files | Good to know |
 |---|---|---|
 | KiCad 6 to 10 | `.kicad_pro`, `.kicad_sch`, `.kicad_pcb` | sheets, rules, net classes and the project's own libraries come along |
-| KiCad 5 | `.kicad_pcb` | the board only. For the schematic: open the project in a newer KiCad, save it there, then open it here |
+| KiCad 5 and older | `.pro`, `.sch`, `.kicad_pcb`, libraries `.lib` | schematic and board. A board of KiCad 4 or older is not read: save it once in a newer KiCad. Exporting writes new files in today's format, the old ones stay |
 | EAGLE 6 and newer, Fusion | `.sch`, `.brd` | both files of the same name in one folder belong together |
 
 **Put one into the design you have open.** `File > Import Electronics`. The circuit board then stands next to the case

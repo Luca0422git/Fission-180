@@ -313,6 +313,19 @@ def own_shapes():
     App.closeDocument(doc.Name)
 
 
+def trimmed():
+    """The print on the board ends at its edge and at a cut-out."""
+    from fission180 import electronics_board3d_look as look
+
+    design = model.new_design("Trimmed")
+    board_ops.set_outline(design, board_ops.circle(10 * MM, 10 * MM, 10 * MM) + board_ops.circle(10 * MM, 10 * MM, 2 * MM))
+    design.board.graphics.append(model.Graphic("line", [(0, 10 * MM), (20 * MM, 10 * MM)], width=MM, layer="F.SilkS"))
+    design.board.graphics.append(model.Graphic("line", [(0, MM), (20 * MM, MM)], width=MM, layer="F.SilkS"))
+    image, box_ = look.image_of(design, False, 10)
+    there = [image.pixelColor(round(x * 10), round(y * 10)).alpha() for x, y in ((5, 10), (10, 10), (1, 1), (10, 1), (18, 1))]
+    say(there == [255, 0, 0, 255, 0], "the print ends at the board's edge", there)
+
+
 def models():
     doc = new_doc("Models")
     design = model.new_design("Models")
@@ -452,7 +465,7 @@ def many():
 
 
 def main():
-    for part_ in (first, turned, assembly, back, models, own_shapes, odd, copper, many):
+    for part_ in (first, turned, assembly, back, models, trimmed, own_shapes, odd, copper, many):
         try:
             part_()
         except Exception as exc:
