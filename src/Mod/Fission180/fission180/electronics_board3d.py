@@ -32,7 +32,7 @@ import time
 import FreeCAD as App
 
 from . import bodies, components, doc_epoch, electronics, log, timeline_ops, warn
-from .ecad import board_ops, model, outline, place
+from .ecad import board_ops, model, outline, place, store
 from .ecad.parts import drawn3d, known3d
 
 MM = 1e6
@@ -537,6 +537,7 @@ def package_shape(fp, files):
 
 # ----------------------------------------------------------------------------------------------- the document
 def _text(obj, name, value):
+    value = store.whole(value)
     if name not in obj.PropertiesList:
         obj.addProperty("App::PropertyString", name, "Fission180", "", 4 | 8)
     if getattr(obj, name) != value:
@@ -563,7 +564,7 @@ def _put_shape(step, key, shape, colors, words=""):
 def _body(doc, label):
     """A body with one step that holds a shape as it is given: (body, step)."""
     body = doc.addObject("PartDesign::Body", "Body")
-    body.Label = label
+    body.Label = store.whole(label)
     step = doc.addObject("PartDesign::Feature", "ElecShape")
     bodies.hide_from_timeline(step)
     body.Group = [step]
@@ -596,7 +597,7 @@ def _shape_step(part):
 
 def _new_component(doc, label):
     part = doc.addObject("App::Part", "Component")
-    part.Label = label
+    part.Label = store.whole(label)
     components.mark(part)
     if App.GuiUp:
         try:
@@ -855,7 +856,7 @@ def _sync_these(doc, board, design, files, group, fresh, report, changed, said):
             continue
         if not wanted(fp):
             continue
-        name = fp.reference or fp.name or "Part"
+        name = store.whole(fp.reference or fp.name or "Part")
         key = package_key(fp, files)
         if key not in shapes:
             shape, colors, words = package_shape(fp, files)

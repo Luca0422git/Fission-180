@@ -25,6 +25,7 @@ import time
 import FreeCAD as App
 
 from .. import log, value_limits, warn
+from ..ecad import store
 from . import (
     bridge_core,
     catalog,
@@ -306,6 +307,17 @@ def state(host):
     return _State(host, App.ActiveDocument)
 
 
+def _whole(value):
+    """The arguments without half characters ("\\ud83d" alone, a text cut in two): FreeCAD crashes when one is put into a name."""
+    if isinstance(value, str):
+        return store.whole(value)
+    if isinstance(value, dict):
+        return {_whole(key): _whole(one) for key, one in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_whole(one) for one in value]
+    return value
+
+
 # -- one call -------------------------------------------------------------------------------
 def run(tool, args, host, call_id=None):
     """One tool call -> a bridge_core result. Never raises (a call inside another call lets
@@ -313,6 +325,7 @@ def run(tool, args, host, call_id=None):
     call (a cancel names it: progress.request_stop)."""
     if args is None:
         args = {}
+    args = _whole(args)
     tool = catalog.registry.bare(tool)
     # (core before any other ops module: it registers every step on the builder. An action that
     # imported another one first left most steps unregistered for the whole session: opening a

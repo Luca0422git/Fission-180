@@ -59,7 +59,17 @@ def _parsed(texts):
 
 
 def _text(data):
-    return json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+    return whole(json.dumps(data, ensure_ascii=False, separators=(",", ":")))
+
+
+def whole(text):
+    """The text without half characters (a file name with odd bytes, a text an AI cut in two): FreeCAD crashes when one is put
+    into a property or a label."""
+    try:
+        text.encode("utf-8")
+        return text
+    except UnicodeEncodeError:
+        return text.encode("utf-16-le", "surrogatepass").decode("utf-16-le", "replace")
 
 
 def dump(design, only=None):
