@@ -70,7 +70,7 @@ def _schematic(design):
     if design.schematic is None:
         raise NotCompared("the design has no schematic")
     if design.schematic.suffix == ".sch":
-        raise NotCompared("a schematic of KiCad 5: kicad-cli and Fission 180 do not read those")
+        raise NotCompared("a schematic of KiCad 5: kicad-cli does not read those (see compare_old.py)")
     return design.schematic
 
 
@@ -109,7 +109,7 @@ def erc(design):
     out = []
     for side, many in (("only KiCad", missing), ("only ours", extra)):
         for one in many:
-            rule, level, sheet, things, text, place = one
+            rule, level, sheet, things, text, place = one[:6]
             if side == "only KiCad" and rule in set(compare_erc.erc.NOT_CHECKED) | compare_erc.LIBRARIES:
                 aside[rule] += 1
             elif side == "only ours" and rule in compare_erc.OURS | compare_erc.LIBRARIES:
@@ -125,12 +125,19 @@ def erc(design):
     spots = collections.defaultdict(set)
     for one in known:
         spots[one["type"]] |= {(round(item["x"], 2), round(item["y"], 2)) for item in one["items"]}
-    unmatched, moved = {(one[0], one[5]) for one in extra}, 0
-    for rule, level, sheet, _things, text, place in compare_erc.ours(path)[0]:
-        if rule not in by_name or place is None or not spots[rule] or (rule, place) in unmatched:
+    seen, moved = {(one[0], one[5]) for one in extra}, 0
+    for one in compare_erc.ours(path)[0]:
+        rule, level, sheet, _things, text, place = one[:6]
+        if rule not in by_name or place is None or not spots[rule] or (rule, place) in seen:
             continue
+        seen.add((rule, place))
+        if rule == "endpoint_off_grid" and not text.startswith("Pin"):
+            continue  # a wire has an id; KiCad gives its beginning, we the end that is off the grid
         x, y = (value / 1e6 for value in place)
-        if not any(abs(x - a) < 0.02 and abs(y - b) < 0.02 for a, b in spots[rule]):
+        near = [(abs(x - a), abs(y - b)) for a, b in spots[rule]]
+        if rule == "net_not_bus_member":  # (KiCad gives one end of the short slanting piece at the bus, we the other)
+            near += [(abs(a - 2.54), abs(b - 2.54)) for a, b in near]
+        if not any(a < 0.02 and b < 0.02 for a, b in near):
             moved += 1
             text = "%s (%s) on %s" % (text, level, sheet)
             out.append(finding("%s: KiCad names another place" % rule, text, [x, y]))
@@ -140,27 +147,41 @@ def erc(design):
 @functools.cache
 def _design(path):
     """The board with its rules, as a Design: those of the project beside it, or (KiCad 5) those in the board's own file."""
-    import compare_drc
-    from fission180.ecad.kicad import pcb
+    from fission180.ecad import model
+    from fission180.ecad.kicad import pcb, pro
 
-    made = compare_drc.load(path)
-    if not path.with_suffix(".kicad_pro").exists():
-        made.rules = pcb.load(path.read_text(encoding="utf-8")).rules or made.rules
+    made = model.new_design(path.stem)
+    found = pcb.load(path.read_text(encoding="utf-8"))
+    made.board = found.board
+    project, custom = path.with_suffix(".kicad_pro"), path.with_suffix(".kicad_dru")
+    if project.exists():
+        made.rules = pro.read(project.read_text(encoding="utf-8"))
+    elif found.rules:
+        made.rules = found.rules
+    if custom.exists():
+        made.rules.custom = custom.read_text(encoding="utf-8")
     return made
+
+
+def _any_board(design, notes):
+    """The Design of a board; of one that is older than KiCad 5, KiCad 10's save of it."""
+    from fission180.ecad.kicad.mod import BoardFileError
+
+    try:
+        return _design(design.board)
+    except BoardFileError:
+        notes.append("KiCad 4 or older, which we do not open: KiCad 10's save of the board, with a new design's rules")
+        made = _design(design.new_board)
+        made.name = design.board.stem
+        return made
 
 
 def drc(design):
     import baseline
     import compare_drc
 
-    from fission180.ecad.kicad.mod import BoardFileError
-
     board, notes = design.board, []
-    try:
-        made = _design(board)
-    except BoardFileError:  # KiCad 4 or older: KiCad 10's save of it, with the rules of a new design
-        made = _design(design.new_board)
-        notes.append("the old file's rules could not be read: a new design's rules")
+    made = _any_board(design, notes)
     if design.board.with_suffix(".kicad_pro").exists():
         known = baseline.load(design).drc
         if known is None:
@@ -195,7 +216,11 @@ def drc(design):
         for f in one["theirs"]:
             things = " | ".join("%s %s" % (item["text"], item["uuid"]) for item in f["items"])
             place = [f["items"][0]["x"], f["items"][0]["y"]] if f["items"] else None
-            out.append(finding(rule + ": only KiCad", "%s | %s" % (f["text"], things), place))
+            side = ": only KiCad"
+            asked = re.search(r"([\d.]+) mm; actual (-?[\d.]+) mm", f["text"])
+            if asked and 0 <= float(asked[1]) - float(asked[2]) < 0.0005:
+                side += ", by less than 0.0005 mm"
+            out.append(finding(rule + side, "%s | %s" % (f["text"], things), place))
     nets = answer["nets"].get("unconnected_items")
     if nets:
         same += nets["theirs"]
@@ -299,7 +324,8 @@ def gerbers(design):
     theirs = {path.name: path for path in baseline.load(design).gerbers if path.suffix != ".gbrjob"}
     if not theirs:
         raise NotCompared("KiCad plotted nothing")
-    mine = _design(design.board)
+    notes = []
+    mine = _any_board(design, notes)
     names = list(mine.board.copper) + ["%s.%s" % (side, kind) for side in "FB" for kind in
                                        ("Adhes", "Paste", "SilkS", "Mask", "CrtYd", "Fab")]  # fmt: skip
     names += ["Dwgs.User", "Cmts.User", "Eco1.User", "Eco2.User", "Edge.Cuts", "Margin"]
@@ -372,15 +398,15 @@ def gerbers(design):
                 more = {"area": place["area"], "layer": layer}
                 side = _letters(place, boxes, sides) or side
                 out.append(finding("%s: %s" % (_kind_of(layer), side), text, [place["x"], -place["y"]], **more))
-    return {"what": "layers", "same": same, "found": out, "facts": facts, "of": len(theirs)}
+    return {"what": "layers", "same": same, "found": out, "facts": facts, "of": len(theirs), "notes": notes}
 
 
 def _plain_board(design):
     from fission180.ecad import model
 
     made = model.Design(name=design.board.stem)
-    made.board = _design(design.board).board
-    made.rules = _design(design.board).rules
+    read = _any_board(design, [])
+    made.board, made.rules = read.board, read.rules
     return made
 
 
@@ -478,14 +504,15 @@ USES = {  # the comparing scripts each step is made of (their imports are follow
     "netlist": ["compare_netlist"],
     "erc": ["compare_erc"],
     "drc": ["compare_drc"],
-    "gerbers": ["compare_drc", "compare_gerbers"],
-    "drill": ["compare_drc", "fab_vs_kicad"],
-    "positions": ["compare_drc", "fab_vs_kicad"],
+    "gerbers": ["compare_gerbers"],
+    "drill": ["fab_vs_kicad"],
+    "positions": ["fab_vs_kicad"],
     "bom": ["fab_vs_kicad"],
     "board": ["board_through"],
     "schematic": ["kicad_files"],
 }
-MORE = {"gerbers": [MODULE / "fission180/ecad/gerber.py"]}
+BOARD = [MODULE / "fission180/ecad/kicad" / name for name in ("pcb.py", "pro.py")]
+MORE = {"gerbers": [MODULE / "fission180/ecad/gerber.py"] + BOARD, "drc": BOARD, "drill": BOARD, "positions": BOARD}
 # asking KiCad and fetching designs: a change there does not change an answer
 QUIET = {"kicad_run", "kicad_image", "corpus", "baseline"}
 
@@ -537,6 +564,8 @@ def _code(step):
             "_texts",
             "_letters",
             "_design",
+            "_any_board",
+            "_plain_board",
         ):
             mark.update(ast.unparse(node).encode())
     return mark.hexdigest()
@@ -622,7 +651,7 @@ def work(design, step, limit=LIMIT):
         _long(design, step).touch()
         return None
     answer = known(design.id, step)
-    if slow or run.returncode or answer is None or answer["key"] != key(design, step):
+    if slow or run.returncode or answer is None:
         answer = {
             "state": "timed out" if slow else "failed",
             "why": "stopped after %d seconds" % LIMIT if slow else said.strip()[-300:],

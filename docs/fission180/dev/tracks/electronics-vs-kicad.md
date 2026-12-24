@@ -24,29 +24,29 @@ How to read them:
 
 | What is compared | Designs | without any difference | The same | Different | our bug | on purpose | KiCad's oddity | the comparison | not looked into |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Netlist: which pins are joined, and the parts | 1 of 29 | 1 | 13 nets | 0 | 0 | 0 | 0 | 0 | 0 |
-| ERC: the check of the schematic | 6 of 29 | 2 | 399 findings | 166 | 0 | 0 | 0 | 0 | 166 |
-| DRC: the check of the board | 7 of 29 | 3 | 334 findings | 1913 | 0 | 0 | 0 | 0 | 1913 |
-| Gerber files: the picture of each layer | 1 of 29 | 0 | 18 layers | 215 | 0 | 215 | 0 | 0 | 0 |
+| Netlist: which pins are joined, and the parts | 24 of 29 | 24 | 4181 nets | 0 | 0 | 0 | 0 | 0 | 0 |
+| ERC: the check of the schematic | 24 of 29 | 13 | 2485 findings | 21 | 0 | 20 | 1 | 0 | 0 |
+| DRC: the check of the board | 29 of 29 | 11 | 4485 findings | 119 | 0 | 50 | 68 | 0 | 1 |
+| Gerber files: the picture of each layer | 25 of 29 | 0 | 438 layers | 28948 | 0 | 28679 | 0 | 83 | 186 |
 | Drill files: every hole | 1 of 29 | 1 | 33 holes | 0 | 0 | 0 | 0 | 0 | 0 |
 | Position file: where each part goes | 1 of 29 | 1 | 11 parts | 0 | 0 | 0 | 0 | 0 | 0 |
 | Parts list (BOM) | 1 of 29 | 1 | 10 lines | 0 | 0 | 0 | 0 | 0 | 0 |
 | The board saved by us: KiCad sees the same board | 1 of 29 | 1 | 1 boards | 0 | 0 | 0 | 0 | 0 | 0 |
 | The schematic saved by us: KiCad sees the same schematic | 1 of 29 | 1 | 1 schematics | 0 | 0 | 0 | 0 | 0 | 0 |
 
-20 answers are from before the latest change of the code they depend on.
+39 answers are from before the latest change of the code they depend on.
 
 ### Not compared
 
-- netlist, not compared: not run yet (neapolitan, solo, fomu, splitflap, orangecrab, smartknob, hackrf-one, kopflos, esp32-c3, cynthion, launch, xy-limit, pico-ice, castor, bitaxe, feeder, macropad, tt-demo, glasgow, demo-pic-programmer, demo-complex-hierarchy, demo-video, demo-mixer, demo-coldfire, demo-royalblue, demo-cm5, demo-custom-pads, demo-pads-inside-pads)
-- erc, not compared: not run yet (neapolitan, solo, fomu, splitflap, orangecrab, smartknob, hackrf-one, kopflos, cynthion, launch, pico-ice, castor, tt-demo, glasgow, demo-pic-programmer, demo-complex-hierarchy, demo-video, demo-mixer, demo-coldfire, demo-royalblue, demo-cm5, demo-custom-pads, demo-pads-inside-pads)
-- drc, not compared: not run yet (neapolitan, splitflap, orangecrab, smartknob, hackrf-one, kopflos, esp32-c3, cynthion, launch, pico-ice, castor, tt-demo, glasgow, demo-pic-programmer, demo-complex-hierarchy, demo-video, demo-mixer, demo-coldfire, demo-royalblue, demo-cm5, demo-custom-pads, demo-pads-inside-pads)
-- gerbers, not compared: not run yet (neapolitan, solo, fomu, splitflap, orangecrab, smartknob, hackrf-one, kopflos, esp32-c3, cynthion, launch, xy-limit, pico-ice, castor, bitaxe, feeder, macropad, tt-demo, glasgow, demo-pic-programmer, demo-complex-hierarchy, demo-video, demo-mixer, demo-coldfire, demo-royalblue, demo-cm5, demo-custom-pads, demo-pads-inside-pads)
+- netlist, not compared: a schematic of KiCad 5: kicad-cli does not read those (see compare_old.py) (neapolitan, solo, fomu, splitflap, orangecrab)
+- erc, not compared: a schematic of KiCad 5: kicad-cli does not read those (see compare_old.py) (neapolitan, solo, fomu, splitflap, orangecrab)
+- gerbers, not compared: Fission 180 does not open it: This board was made with KiCad 4 or older (format 4). Open it in KiCad 5 or newer and save it there first. (neapolitan)
 - drill, not compared: not run yet (neapolitan, solo, fomu, splitflap, orangecrab, smartknob, hackrf-one, kopflos, esp32-c3, cynthion, launch, xy-limit, pico-ice, castor, bitaxe, feeder, macropad, tt-demo, glasgow, demo-pic-programmer, demo-complex-hierarchy, demo-video, demo-mixer, demo-coldfire, demo-royalblue, demo-cm5, demo-custom-pads, demo-pads-inside-pads)
 - positions, not compared: not run yet (neapolitan, solo, fomu, splitflap, orangecrab, smartknob, hackrf-one, kopflos, esp32-c3, cynthion, launch, xy-limit, pico-ice, castor, bitaxe, feeder, macropad, tt-demo, glasgow, demo-pic-programmer, demo-complex-hierarchy, demo-video, demo-mixer, demo-coldfire, demo-royalblue, demo-cm5, demo-custom-pads, demo-pads-inside-pads)
 - bom, not compared: not run yet (neapolitan, solo, fomu, splitflap, orangecrab, smartknob, hackrf-one, kopflos, esp32-c3, cynthion, launch, xy-limit, pico-ice, castor, bitaxe, feeder, macropad, tt-demo, glasgow, demo-pic-programmer, demo-complex-hierarchy, demo-video, demo-mixer, demo-coldfire, demo-royalblue, demo-cm5, demo-custom-pads, demo-pads-inside-pads)
 - board, not compared: not run yet (neapolitan, solo, fomu, splitflap, orangecrab, smartknob, hackrf-one, kopflos, esp32-c3, cynthion, launch, xy-limit, pico-ice, castor, bitaxe, feeder, macropad, tt-demo, glasgow, demo-pic-programmer, demo-complex-hierarchy, demo-video, demo-mixer, demo-coldfire, demo-royalblue, demo-cm5, demo-custom-pads, demo-pads-inside-pads)
 - schematic, not compared: not run yet (neapolitan, solo, fomu, splitflap, orangecrab, smartknob, hackrf-one, kopflos, esp32-c3, cynthion, launch, xy-limit, pico-ice, castor, bitaxe, feeder, macropad, tt-demo, glasgow, demo-pic-programmer, demo-complex-hierarchy, demo-video, demo-mixer, demo-coldfire, demo-royalblue, demo-cm5, demo-custom-pads, demo-pads-inside-pads)
+- gerbers, not compared: not run yet (demo-coldfire, demo-royalblue, demo-cm5)
 
 ### Every kind of difference
 
@@ -58,52 +58,66 @@ No difference found in what was compared.
 
 | Difference | How many | Designs | Example | Cause | Whose |
 | --- | --- | --- | --- | --- | --- |
-| endpoint_off_grid: only ours | 147 | 2 | feeder at (47625000.000, 52070000.000): Pin 44 (BOOT0) of U3 is off the grid: wires will not meet it. (warning) on /, U3.44 |  | not looked into |
-| net_not_bus_member: only KiCad | 2 | 1 | esp32-c3 at (25.400, 248.920): Net /GPIO5\EXT_PWR_SENSE is graphically connected to bus /{Main-BUS} but is not a member of that bus ['Bus to wire entry', 'Vertical Bus, length 2.... |  | not looked into |
-| net_not_bus_member: only ours | 6 | 1 | esp32-c3 at (25400000.000, 238760000.000): The net "GPIO1\BAT_MEASURE" leaves a bus that has no net of that name. (warning) on /, 00e1fc29-ee47-46e6-92d3-2f37d47b4887 ab370c63-4108-4b0c-9eb7... |  | not looked into |
-| no_connect_dangling: only ours | 1 | 1 | macropad at (148590000.000, 64770000.000): This no-connect cross is on no pin. (warning) on /, 99684551-bf6c-48f6-8ab1-144987a90e98 |  | not looked into |
-| pin_to_pin: only KiCad | 2 | 1 | bitaxe at (158.750, 116.840): Pins of type Unspecified and Passive are connected ['Symbol U8 Pin 21 [TEMP_N, Unspecified, Line]', 'Symbol TP36 Pin 1 [1, Passive, Line]'] (warnin... |  | not looked into |
-| pin_to_pin: only ours | 2 | 1 | bitaxe at (158750000.000, 116840000.000): Pin 21 (TEMP_N) of U8 (unspecified) and Pin 2 of R22 (passive) should not be on one net (/Fan/TEMP_N). (warning) on /BM1370/, R22.2 U8.21 |  | not looked into |
-| same_local_global_label: only KiCad | 1 | 1 | bitaxe at (120.650, 63.500): Local and global labels have same name ['Symbol #PWR03 Hidden pin 1 [GND, Power input, Line]', "Label 'GND'"] (warning) on /BM1370/, #PWR03.1 0176b... |  | not looked into |
-| same_local_global_label: only ours | 5 | 1 | bitaxe at (81280000.000, 48260000.000): "GND" is there as a name for this sheet only and as one for the whole design. (warning) on /, 27bb2ca3-55b0-45e5-b073-865b18d251fd 3a9ec3dc-e8de-49... |  | not looked into |
+| endpoint_off_grid: KiCad names another place | 4 | 2 | feeder at (60.325, 39.370): Pin 1 (VDD) of U3 is off the grid: wires will not meet it. (warning) on / | The same part. KiCad tells of one of its pins that are off the grid, we of another one. | on purpose |
+| label_multiple_wires: only KiCad | 1 | 1 | tt-demo at (289.560, 210.820): Label connects more than one wire at 2895599, 2108200 ["Label 'IREF'", 'Horizontal Wire, length 2.54 mm'] (warning) on /, fd30f78e-84a7-40f7-87f6-0... | The label is 0.1 micrometre beside the corner of one wire; KiCad takes that for two wires. | KiCad's own oddity |
+| multiple_net_names: KiCad names another place | 4 | 3 | glasgow at (162.560, 53.340): "+15V" and "HVDD" are names of one net; it is called +15V. (warning) on /ADC/ | The same two names on the same net. Such names meet in several places, and each program points at one of them. | on purpose |
+| multiple_net_names: only ours | 1 | 1 | castor at (238.125, 132.715): "GND" and "SLD" are names of one net; it is called GND. (warning) on /MCU/, GND SLD | One net with three names: we tell of each pair of names, KiCad once for the net. | on purpose |
+| net_not_bus_member: KiCad names another place | 4 | 2 | glasgow at (143.510, 87.630): The net "Y6" leaves a bus that has no net of that name. (warning) on /IO Banks/Bank A/ | The same net, which leaves the bus in several places. Each program points at one of them. | on purpose |
+| same_local_global_label: KiCad names another place | 7 | 7 | hackrf-one at (133.350, 196.850): "!VAA_ENABLE" is there as a name for this sheet only and as one for the whole design. (warning) on  | The same two names on the same net. Such names meet in several places, and each program points at one of them. | on purpose |
 
 **DRC: the check of the board**
 
 | Difference | How many | Designs | Example | Cause | Whose |
 | --- | --- | --- | --- | --- | --- |
-| annular_width: only KiCad | 270 | 2 | fomu at (23.500, 18.425): Annular width (board setup constraints min annular width 0.1000 mm; actual 0.0500 mm) / Micro via [GND] on F.Cu - In1.Cu 5d892b41-9121-4825-a57b-68... |  | not looked into |
-| annular_width: only ours | 270 | 2 | fomu at (17.250, 25.875): The ring round the hole of via (+5V): 0.05 mm; at least 0.1 mm is needed. 00000000-0000-0000-0000-00005befc9d4 |  | not looked into |
-| clearance: only KiCad | 50 | 2 | fomu at (19.450, 25.475): Clearance violation ( clearance 0.1000 mm; actual 0.0981 mm) / Pad 1 [+1V2] of R10 on B.Cu 6f25ebe9-fd5f-40ad-95ed-e674690cd747 / Zone [GND] on B.C... |  | not looked into |
-| clearance: only ours | 70 | 2 | solo at (128.682, 51.415): Drawing of caps1 touches track (/CAP1). B.Cu 7f6a0eac-34e2-5c87-ac8e-e521b4327840 826d6a13-3111-5ee7-a7f6-3875a3c37173 |  | not looked into |
-| copper_edge_clearance: only KiCad | 368 | 2 | fomu at (17.025, 17.600): Board edge clearance violation (board setup constraints edge clearance 0.5000 mm; actual 0.3488 mm) / Segment on Edge.Cuts b5f9f53d-951b-41bb-bba7-... |  | not looked into |
-| courtyards_overlap: only ours | 1 | 1 | fomu at (19.800, 22.895): C9 and R9 are in each other's way: their courtyards overlap. B.CrtYd 00000000-0000-0000-0000-00005bee666d 00000000-0000-0000-0000-00005be1750f |  | not looked into |
-| hole_clearance: only KiCad | 265 | 2 | fomu at (18.570, 18.525): Hole clearance violation (board setup constraints hole clearance 0.2500 mm; actual 0.1882 mm) / Pad 3 [+5V] of U1 on B.Cu de50969a-6f5b-4f8e-8729-c... |  | not looked into |
-| hole_clearance: only ours | 82 | 1 | solo at (131.825, 63.939): The hole of via (GNDREF) is 0.202 mm from track (/CAP2); 0.25 mm is needed. B.Cu dc948395-2ebc-5948-aa66-e957ca62a220 3631ec04-0338-5832-a5c4-a90aa... |  | not looked into |
-| hole_to_hole: only KiCad | 47 | 1 | fomu at (20.025, 23.975): Drilled hole too close to other hole (board setup constraints min 0.2500 mm; actual 0.1204 mm) / Micro via [GND] on In2.Cu - B.Cu 1123a00a-2339-4a6... |  | not looked into |
-| hole_to_hole: only ours | 172 | 1 | fomu at (17.275, 25.750): The holes of via (+5V) and via (+5V) are 0.155 mm apart; 0.25 mm is needed. 00000000-0000-0000-0000-00005befc9d4 00000000-0000-0000-0000-00005bf00f56 |  | not looked into |
-| malformed_courtyard: only ours | 1 | 1 | fomu at (23.300, 23.183): The courtyard of U5: two closed lines cross. 00000000-0000-0000-0000-00005be22e2b |  | not looked into |
-| shorting_items: only KiCad | 23 | 1 | solo at (145.855, 63.525): Items shorting two nets (nets <no net> and /CAP3) / Polygon [<no net>] of TOP1 on F.Cu 64c8766a-9758-4a94-a5f9-4190993f688b / Track [/CAP3] on F.Cu... |  | not looked into |
-| silk_edge_clearance: only KiCad | 31 | 1 | solo at (123.200, 56.100): Silkscreen clipped by board edge / Segment on Margin 6f11f3eb-07da-46c3-813a-6bd984e1d7a8 / Segment on F.SilkS cac8e45b-864c-4aac-b52e-354bf0c38b31 |  | not looked into |
-| silk_over_copper: only KiCad | 9 | 3 | solo at (141.775, 56.400): Silkscreen clipped by solder mask / Reference field of R9 39964f94-3974-4205-84c2-c3c6bc03b106 |  | not looked into |
-| silk_over_copper: only ours | 8 | 3 | solo at (129.613, 55.487): Drawing of U1 runs over pad 10 of SW1 (/SEL), where nothing is printed. F.SilkS 55772409-2398-5293-a2a2-116b49c0902a 197ec00f-6aa6-5012-a341-20d9e6... |  | not looked into |
-| silk_overlap: only KiCad | 3 | 1 | solo at (138.750, 57.110): Silkscreen clearance / Reference field of N1 a6f186f8-4099-4865-8143-cf76f48197eb / Segment of N1 on F.SilkS de52ed53-9ba3-43fe-97c3-7c5acc4fc568 |  | not looked into |
-| silk_overlap: only ours | 5 | 2 | solo at (126.934, 58.298): Drawing of D5 and text "D5" of D5 are printed over each other. F.SilkS f2c498b0-d4d6-5a40-a99f-16b8ad875221 6d8f77b4-5c31-5cb3-aca7-42f85c1fc3a1 |  | not looked into |
-| solder_mask_bridge: only KiCad | 23 | 2 | fomu at (28.800, 18.900): Front solder mask aperture bridges items with different nets / Pad [<no net>] of XX1 on F.Mask 87d87cab-fecb-492a-97fc-5cd8a6009c92 / Track [/TOUCH... |  | not looked into |
-| solder_mask_bridge: only ours | 101 | 1 | fomu at (18.403, 23.375): The opening of the solder mask of pad of U2 lies over via (+5V): solder may join them. B.Mask 5336da3a-be62-56ec-a70c-0d89a2e89694 00000000-0000-00... |  | not looked into |
-| text_height: only KiCad | 44 | 1 | solo at (133.675, 64.450): Text height out of range (board setup constraints silk text height min height 0.8000 mm; actual 0.5000 mm) / Reference field of C17 23333005-22fb-4... |  | not looked into |
-| text_height: only ours | 44 | 1 | solo at (123.000, 56.450): The height of text "Z3" of Z3: 0.5 mm; at least 0.8 mm is needed. F.SilkS ecf77624-02b3-5758-ab04-46db4a8cdd16 |  | not looked into |
-| text_on_edge_cuts: only KiCad | 1 | 1 | macropad at (174.456, 72.438): Text or graphic on Edge.Cuts layer / Dimension '80' on Edge.Cuts 4a4fb265-c4bf-4f42-a87d-cf7638bf9fbc |  | not looked into |
-| track_dangling: only KiCad | 19 | 2 | fomu at (26.225, 25.100): Track has unconnected end / Track [/SPI_MISO] on In2.Cu, length 0.0750 mm 1e6a2901-5e06-4e9f-b8a8-04f377e50660 / Rule Area on B.Cu 00000000-0000-00... |  | not looked into |
-| track_dangling: only ours | 3 | 1 | solo at (139.175, 60.025): Track (GNDREF) has an end that leads nowhere. B.Cu 18d6b3c0-8225-5942-a416-fb6c8c945ff0 |  | not looked into |
-| via_dangling: only KiCad | 1 | 1 | solo at (127.213, 54.838): Via is not connected or connected on only one layer / Via [/TOP_D-] on F.Cu - B.Cu 97ac9ed7-b566-43db-b058-5749c94aa1b2 |  | not looked into |
-| via_dangling: only ours | 2 | 2 | solo at (127.213, 54.838): Via (/TOP_D-) is connected on one layer only. 55db00f0-a4a4-5d06-ad8f-23b5cb51b5c3 |  | not looked into |
+| annular_width: only KiCad | 2 | 1 | demo-royalblue at (143.230, 94.820): Annular width (board setup constraints min annular width 0.0500 mm; actual 0.0000 mm) / PTH pad 1 [+BATT] of J2 0748ed42-5622-4acc-8f34-ac8f04299fcf | Pad 1 of J2 is there twice in one place; KiCad then says that no ring is left. By hand: (1.7 mm - 1.0 mm) / 2 = 0.35 mm. | KiCad's own oddity |
+| clearance: only KiCad, by less than 0.0005 mm | 21 | 2 | orangecrab at (156.952, 103.175): Clearance violation (zone clearance 0.15 mm; actual 0.149999 mm) / Rule Area on F.Cu, B.Cu and 4 more 00000000-0000-0000-0000-000000000000 / Rule A... | KiCad complains about a gap that is short by a rounding of its own (0.099999 instead of 0.1 mm). We let half a micrometre pass. | on purpose |
+| clearance: only ours | 2 | 2 | demo-pic-programmer at (137.376, 133.513): Zone (GND) and text "PIC PROGRAMMER V03" are 0.475 mm apart; 0.508 mm is needed. B.Cu 00000000-0000-0000-0000-00005b22134f c6208add-4302-44fa-95a7-... | The distance of a pour from a text in copper. Fission 180 prints text with letters of its own, which are a little wider or higher here and there. The check looks at what we print. | on purpose |
+| hole_clearance: only KiCad | 1 | 1 | orangecrab at (148.050, 103.110): Hole clearance violation (board setup constraints hole clearance 0.2500 mm; actual 0.2150 mm) / Via [Net-(R32-Pad2)] on F.Cu - B.Cu 3abc7ebe-6f7d-4... |  | not looked into |
+| hole_clearance: only ours | 12 | 1 | demo-cm5 at (82.570, 50.700): The hole of hole of J101 is 0 mm from zone (GND); 0.2 mm is needed. In1.Cu b3599290-d714-43cb-a811-670de758f5eb 6639aad9-23df-4a45-9cb9-f9efd7cc4ef0 | Holes without copper whose pad is on the outer layers only: KiCad looks no further, but the drill goes through the inner layers too, and there the ground pour lies over the hole (0 mm). | KiCad's own oddity |
+| shorting_items: only ours | 4 | 1 | cynthion at (108.100, 83.000): A short: pad 4 of R1 (CONTROL_VBUS_IN) touches track (CONTROL_SENSE-). B.Cu eb2b552b-dd20-4169-99ce-e15249b08877 7d93bcec-aaa0-472d-a9af-d65edfb7d387 | The sense tracks reach 0.0115 mm into both pads of each current-measuring resistor. KiCad reports one of the two pads, we report both. | KiCad's own oddity |
+| silk_edge_clearance: only KiCad | 1 | 1 | solo at (126.600, 63.700): Silkscreen clipped by board edge / Segment on Margin c6a238b3-7018-4e92-965b-0cf19e7c55d0 / Reference field of C17 3487c0af-415c-4755-b22d-3a0cc5de... | Fission 180 prints text with letters of its own, which are a little wider or higher here and there. The check looks at what we print. | on purpose |
+| silk_edge_clearance: only ours | 2 | 1 | demo-cm5 at (127.243, 81.138): Drawing of Module301 runs over the board's edge. B.SilkS e0b3cc82-3993-496f-81a4-a231d9611576 0f7959ba-0c1e-45ea-824c-45e2e4a3aaf3 | The same places are reported by both, each program names one of the pieces of the edge that are too near. These two are reported at one arc more. | KiCad's own oddity |
+| silk_over_copper: only KiCad | 11 | 1 | pico-ice at (63.536, 101.862): Silkscreen clipped by solder mask / PCB text '~{SS}' on B.Silkscreen 233cf132-4d1c-46e8-84db-70c6c6f144c6 | KiCad names no second thing here. It does so only on boards with a smallest mask width, where it looks at its own picture of the mask; here that is larger than the openings. By hand: the lines of J4 are 0.165 mm from the nearest opening, the texts 0.001 to 0.33 mm. | KiCad's own oddity |
+| silk_over_copper: only KiCad | 2 | 1 | feeder at (104.300, 57.000): Silkscreen clipped by solder mask / Arc of U2 on F.Silkscreen acc197c2-f23f-486f-89b0-225eed2740bd / Pad 1 [+3V3] of U2 on F.Cu e8b7daef-8580-4a10-... | The arc of U2 and the pads meet in one point, they share nothing: 0.000 mm. KiCad counts that as over the pad. | KiCad's own oddity |
+| silk_over_copper: only KiCad | 1 | 1 | neapolitan at (95.160, 164.114): Silkscreen clipped by solder mask / Reference field of T1 be099efc-eafa-4be5-841e-87afe6775540 / Pad 3 [Net-(L1-Pad2)] of T1 on C1F 3ed9d9cc-5954-4... | Fission 180 prints text with letters of its own, which are a little narrower or lower here and there. The check looks at what we print. | on purpose |
+| silk_over_copper: only KiCad | 1 | 1 | solo at (140.300, 59.725): Silkscreen clipped by solder mask / Reference field of CY1 73660bda-ca02-46f8-9133-6f43962514c3 | Fission 180 prints text with letters of its own, which are a little wider or higher here and there. The check looks at what we print. | on purpose |
+| silk_over_copper: only ours | 5 | 1 | esp32-c3 at (134.356, 104.370): Text "IO5" runs over pad 2 of BAT1 (GND), where nothing is printed. B.SilkS 00000000-0000-0000-0000-000062b49b24 14ce9cf5-c71b-42ba-980e-78f17b954214 | Fission 180 prints text with letters of its own, which are a little wider or higher here and there. The check looks at what we print. | on purpose |
+| silk_over_copper: only ours | 1 | 1 | macropad at (171.982, 91.450): Drawing of U1 runs over pad 1 of U1 (unconnected-(U1-PA02_A0_D0-Pad1)), where nothing is printed. B.SilkS 59920cfb-f2e9-4749-a370-c2c6381ab7b0 2aef... | KiCad forgets the line width of a drawn circle or arc in this check. By hand: the line reaches half its width further than its middle, and that is over the other thing. | KiCad's own oddity |
+| silk_overlap: only KiCad | 3 | 1 | neapolitan at (62.159, 117.088): Silkscreen clearance / Segment of R75 on F.Silkscreen 4163a315-17f5-435c-a400-acc1d4e2e096 / Reference field of D7 a934a013-ef78-4f28-9619-e42648db... | Fission 180 prints text with letters of its own, which are a little narrower or lower here and there. The check looks at what we print. | on purpose |
+| silk_overlap: only ours | 13 | 4 | esp32-c3 at (132.157, 88.255): Drawing of EXT1 and text "GND" are printed over each other. B.SilkS 782a3cc1-89e3-400e-b201-bdf521a920e1 00000000-0000-0000-0000-000062b49af9 | Fission 180 prints text with letters of its own, which are a little wider or higher here and there. The check looks at what we print. | on purpose |
+| silk_overlap: only ours | 1 | 1 | feeder at (115.151, 75.322): Drawing of TP4 and drawing are printed over each other. F.SilkS 0c13d13a-2536-481f-a3c9-363752f71d42 1e17d4b2-fd69-4f82-b5ef-1c2a39374565 | KiCad forgets the line width of a drawn circle or arc in this check. By hand: the line reaches half its width further than its middle, and that is over the other thing. | KiCad's own oddity |
+| silk_overlap: only ours | 1 | 1 | glasgow at (153.616, 86.910): Drawing of TP21 and drawing of U37 are printed over each other. B.SilkS 5a810c09-2551-4c10-974f-2bb6d426e484 9a8130bc-df0a-4bc6-86c6-f4c1238a4dfd | KiCad forgets the line width of a drawn circle or arc in this check. By hand: the line reaches half its width further than its middle, and that is over the other thing. | KiCad's own oddity |
+| solder_mask_bridge: only KiCad | 6 | 1 | orangecrab at (137.427, 97.425): Rear solder mask aperture bridges items with different nets / Pad [<no net>] of FID1 on B.Cu 5b8f5693-2da9-4a24-90e5-3fa50df65478 / Zone [GND] on B... | The mask's opening round the fiducial mark has exactly the size of the gap in the pour (0.375 mm all round): they meet, but share nothing. | KiCad's own oddity |
+| starved_thermal: only KiCad | 1 | 1 | pico-ice at (83.820, 134.620): Thermal relief connection to zone incomplete (layer In2.Cu; 2 spokes connected to isolated island) / Zone [+3V3] on In2.Cu, priority 0 4d5c07ab-95a... | KiCad counts a track on another layer as a spoke if it ends under the pour. We count what joins the pad to the pour on the layer itself. | on purpose |
+| starved_thermal: only KiCad | 1 | 1 | castor at (111.500, 157.500): Thermal relief connection to zone incomplete (layer B.Cu; zone min spoke count 2; actual 1) / Zone [GND] on F.Cu and B.Cu, priority 0 080d1ca7-7dbf... | The pour in the file is 0.25 mm away from pad 5 of U6, so it has no spokes to count; a track joins it. | KiCad's own oddity |
+| starved_thermal: only ours | 2 | 2 | kopflos at (111.665, 115.500): Pad 6 of PMOD1 (/PWR3V3) is held by 1 thermal spoke on In2.Cu; 2 are needed. In2.Cu 4ca92ab4-c53c-43f0-9994-74d209d37ed2 147fc891-f8a5-48ab-a446-af... | KiCad counts a track on another layer as a spoke if it ends under the pour. We count what joins the pad to the pour on the layer itself. | on purpose |
+| track_dangling: only KiCad | 21 | 1 | castor at (58.122, 76.127): Track has unconnected end / Track (arc) [GND] on F.Cu, length 0.1223 mm 994a4c77-d277-42bd-9c1b-0c243465082b | Very short arcs that lie in a via or end exactly on a pad's edge: KiCad does not see them as joined. By hand: the end points are the same numbers in the file, or the copper overlaps by half the track's width. | KiCad's own oddity |
+| track_dangling: only ours | 1 | 1 | neapolitan at (84.130, 128.010): Track (Net-(C105-Pad1)) has an end that leads nowhere. F.Cu 71df2d29-6d7d-4cca-8dc1-fe50d8d8556b | The track ends on a pad of another net. It joins nothing there, so its end is open (and the short is reported too). | KiCad's own oddity |
+| unconnected_items: another number | 2 | 1 | castor: /LEDs/DATA: 0 ways missing here, KiCad says 1 | Very short arcs that lie in a via or end exactly on a pad's edge: KiCad does not see them as joined. By hand: the end points are the same numbers in the file, or the copper overlaps by half the track's width. | KiCad's own oddity |
+| via_dangling: only ours | 1 | 1 | fomu at (21.030, 24.050): Via (+3V3) is connected on one layer only. 00000000-0000-0000-0000-00005be50f58 | The small via from In2 to the back joins nothing on the back. KiCad says nothing about it (another via stands beside it on In2). | KiCad's own oddity |
 
 **Gerber files: the picture of each layer**
 
 | Difference | How many | Designs | Example | Cause | Whose |
 | --- | --- | --- | --- | --- | --- |
-| drawing: the shape of a letter | 152 | 1 | demo-ecc83 at (148.776, 133.895): F.Fab: 0.1007 mm2 in 0.332 x 1.143 mm | Fission 180 draws text with letters of its own (KiCad's are KiCad's work). Each text is checked to be there, as big and in the same place. | on purpose |
-| silkscreen: the shape of a letter | 63 | 1 | demo-ecc83 at (166.790, 120.850): F.SilkS: 0.0995 mm2 in 1.159 x 0.522 mm | Fission 180 draws text with letters of its own (KiCad's are KiCad's work). Each text is checked to be there, as big and in the same place. | on purpose |
+| another name of a file | 39 | 4 | fomu: tomu-fpga-B_Adhes.gba, ours: tomu-fpga-B_Adhesive.gba | Boards of KiCad 5: KiCad 10 keeps the short layer names of that time in the file names (B_SilkS), we use today's (B_Silkscreen). The contents are compared all the same. | on purpose |
+| copper: the shape of a letter | 485 | 10 | demo-pic-programmer at (180.703, 44.996): F.Cu: 0.3465 mm2 in 1.113 x 2.316 mm | Fission 180 draws text with letters of its own (KiCad's are KiCad's work). Each text is checked to be there, as big and in the same place. | on purpose |
+| drawing: only KiCad | 74 | 6 | glasgow at (150.010, 88.943): B.Fab: 0.8577 mm2 in 15.589 x 4.904 mm |  | not looked into |
+| drawing: only ours | 60 | 7 | glasgow at (143.048, 87.388): B.Fab: 1.8540 mm2 in 22.084 x 3.586 mm |  | not looked into |
+| drawing: the shape of a letter | 14320 | 22 | glasgow at (177.236, 88.028): B.Fab: 0.9334 mm2 in 16.467 x 2.342 mm | Fission 180 draws text with letters of its own (KiCad's are KiCad's work). Each text is checked to be there, as big and in the same place. | on purpose |
+| other layers: a text at another place or size | 3 | 2 | splitflap at (124.470, 16.435): Cmts.User: a text 1.00 mm high, its edges off by up to 1.129 mm |  | not looked into |
+| other layers: a text only ours | 2 | 1 | orangecrab at (161.792, 114.900): Cmts.User: a text 0.00 mm high |  | not looked into |
+| other layers: only KiCad | 1 | 1 | esp32-c3 at (139.121, 120.634): Eco1.User: 0.2257 mm2 in 0.650 x 1.520 mm |  | not looked into |
+| other layers: only ours | 2 | 1 | orangecrab at (163.790, 114.900): Cmts.User: 0.0177 mm2 in 0.150 x 0.150 mm |  | not looked into |
+| other layers: the shape of a letter | 2898 | 16 | esp32-c3 at (144.792, 120.209): Eco1.User: 2.1952 mm2 in 3.390 x 1.530 mm | Fission 180 draws text with letters of its own (KiCad's are KiCad's work). Each text is checked to be there, as big and in the same place. | on purpose |
+| outline: the shape of a letter | 4 | 1 | macropad at (133.986, 55.755): Edge.Cuts: 0.0143 mm2 in 0.721 x 0.620 mm | Fission 180 draws text with letters of its own (KiCad's are KiCad's work). Each text is checked to be there, as big and in the same place. | on purpose |
+| silkscreen: a font of the computer | 83 | 3 | tt-demo at (119.103, 83.846): F.SilkS: 8.9777 mm2 in 13.367 x 2.604 mm | A text in a font of the computer's (not KiCad's own letters). KiCad draws it anew with the fonts it finds, and our KiCad has none of them; we use the outlines that the file holds. | the comparison, not the design |
+| silkscreen: a text at another place or size | 10 | 1 | tt-demo at (132.952, 87.635): F.SilkS: a text 2.00 mm high, its edges off by up to 11.570 mm |  | not looked into |
+| silkscreen: only KiCad | 3 | 2 | feeder at (59.655, 84.695): F.SilkS: 5.6326 mm2 in 9.933 x 12.111 mm |  | not looked into |
+| silkscreen: only ours | 2 | 2 | demo-video at (75.391, 131.042): B.SilkS: 0.0613 mm2 in 1.094 x 1.444 mm |  | not looked into |
+| silkscreen: the shape of a letter | 10857 | 24 | smartknob at (133.771, 64.700): F.SilkS: 0.6887 mm2 in 4.138 x 4.655 mm | Fission 180 draws text with letters of its own (KiCad's are KiCad's work). Each text is checked to be there, as big and in the same place. | on purpose |
+| solder mask: only ours | 29 | 2 | solo at (128.584, 58.084): F.Mask: 0.0063 mm2 in 0.370 x 0.520 mm |  | not looked into |
+| solder mask: the shape of a letter | 76 | 2 | pico-ice at (69.180, 129.958): B.Mask: 0.0380 mm2 in 1.010 x 0.820 mm | Fission 180 draws text with letters of its own (KiCad's are KiCad's work). Each text is checked to be there, as big and in the same place. | on purpose |
 
 **Drill files: every hole**
 
@@ -144,7 +158,7 @@ What our copy says differently, on purpose:
 | `(layers "F&B.Cu")`, `(layers "F.Cu")` on zones | the layers by name, `(layer "F.Cu")` | the same meaning |
 | `(version 20241030)` (a test version of KiCad 9) | `20241229` | the format of KiCad 9.0 |
 | via `(tenting (front none) (back none))` | left out | it says "as the board" |
-| a missing bracket before `filter_ratio` (some KiCad 9 wrote it; KiCad does not open the file) | repaired | otherwise nobody could open it |
+| a missing bracket before `filter_ratio` (some KiCad 9 wrote it, and KiCad reads over it) | written | it is what was meant |
 | ids missing on zones of KiCad 10 | added | |
 
 Boards of KiCad 5 to 8, against KiCad's own upgrade of the same file:
@@ -183,6 +197,50 @@ lines, as KiCad's.
 Footprints: all 30,887 of KiCad 9.0.9's and 10.0.9's libraries go through ours without a refusal; for 606 of them (300 of each,
 chosen by chance, and the Raspberry Pi Picos) KiCad opened ours and saved the same footprint as from the original.
 
+## Schematic and symbol files (`ecad/kicad/sch.py`, `sym.py`, `project.py`)
+
+Each file is read, written again and given to KiCad: its netlist and its ERC of our copy against those of the original
+(`python3 tools/fission180/ecad/kicad_files.py FILE_OR_FOLDER...`). A whole way through the program (open, change, save as
+`.FCStd`, open again, export) is `Fission180Tests/headless/elec_files_check.py`; with `FISSION180_ELEC_FILES` it takes real projects.
+
+| What | Result |
+|---|---|
+| the examples of KiCad 9 and 10 (71 schematics, 59 symbol files) | netlist and ERC the same in all |
+| the libraries of KiCad 9 and 10 (446 files) | the same symbols, all open in KiCad |
+| the open-source projects as published (21 files) | 18 the same, 3 with the differences below; the nets are the same in all |
+| the whole way: cynthion, glasgow, hackrf-one | 375, 598 and 379 nets, the same as KiCad's of the original |
+
+What is different:
+
+| Difference | Why |
+|---|---|
+| ERC: a coil "doesn't match copy in library" (hackrf-one 13 times, view_base once) | KiCad 6 drew its arcs through 0.635 mm, today's library through 0.6323 mm. We write what the file says; KiCad lets it pass only in a file of the old format. A warning, nothing is lost |
+| ERC: of two findings about the same pair another one is reported (castor, cynthion, launch, pico-ice, hackrf-one, view_base) | KiCad drops the second of two findings that it takes for the same, and which one is second depends on the order in the file. Written in the original's order, castor, cynthion, launch and pico-ice are the same; the tool checks that by itself |
+| netlist: a part has a description more (kopflos) | up to KiCad 7 it was a text beside the part, since KiCad 8 it is the part's own: the same words |
+| power symbols are renamed in files of KiCad 6 and 7 ("ground" becomes GND on launch) | there the hidden pin's name decided the net, since KiCad 8 the name on the sheet does. Renamed, the nets stay as they were; the report says so |
+
+### KiCad 5 and older (`ecad/kicad/old.py`)
+
+`.sch` (version 1 to 4), `.lib` and `.dcm` are read, after the description in KiCad's own documentation source
+(gitlab.com, kicad/services/kicad-dev-docs, "legacy"; the program's code was not looked at). kicad-cli cannot open such a
+schematic, so the witness is the published project's own board: do the same pads hang together?
+`python3 tools/fission180/ecad/compare_old.py FILE.pro...`, 2026-12-24:
+
+| Design | Sheets | Parts | Pads | Nets the same |
+|---|---|---|---|---|
+| fomu | 1 | 52 | 143 | 31 of 31 |
+| splitflap (chainlinkDriver) | 1 | 58 | 284 | 83 of 83 |
+| orangecrab r0.2.1 | 7 | 150 | 778 | 170 of 170 |
+| neapolitan (its KiCad 4 board saved by KiCad 10) | 4 | 289 | 753 | 167 of 167 |
+| solo-C | 3 | 40 | 223 | 84 of 84 |
+| solo-A | 3 | 48 | 231 | 77 of 81: N1 is an AS3953 on the sheet and an AS3956, with other pins, on the published board |
+
+Exported and read by KiCad 9, each of the first five has the same nets there as here. That showed one thing about every
+export: KiCad 6 and newer wants a wire to end at a junction and takes what hangs on the rest of it for not connected. Wires
+are written that way now, also those drawn here.
+
+`pico-ice` has a `.sch` too, but its board was changed later, so it says nothing.
+
 ## Netlist (`ecad/netlist.py`)
 
 Compared with `tools/fission180/ecad/compare_netlist.py --keep <folder> <folder or .kicad_sch>...`: kicad-cli 10.0.9 exports
@@ -192,8 +250,8 @@ pins, and every part with its value, footprint, sheet and fields must be the sam
 | Designs | Nets | Differences |
 | --- | --- | --- |
 | KiCad's own demos: 35 | 5361 | 0 |
-| open boards in their original files (KiCad 6 to 9): 11 | 2193 | 0 |
-| the corpus in KiCad 10's format: 26 without `vme-wren` | 4245 | 0, apart from the two damaged copies (283 pins, below) |
+| open boards in their original files (KiCad 6 to 10): 16 | 2553 | 0 |
+| the corpus in KiCad 10's format: 27 | 6598 | 0, apart from the two damaged copies (283 pins, below) |
 
 How a net gets its members and its name is not written in KiCad's documentation in every detail. It was found by asking kicad-cli
 about small sheets, one for each question; the unit tests (`test_ecad_netlist.py`) hold the answers. In short:
@@ -233,9 +291,9 @@ Compared with `tools/fission180/ecad/compare_erc.py --keep <folder> <folder or .
 | Designs | The same | Different |
 | --- | --- | --- |
 | test sheets, one case each (6 sheets, about 270 cases) | 394 | 5 |
-| KiCad's own demos: 33 (`jetson-agx-thor-baseboard` and `vme-wren` not yet) | 965 | 0 |
+| KiCad's own demos: 35 | 2048 | 0 |
 | open boards in their original files: 11 | 2375 | 1 |
-| the corpus in KiCad 10's format: 26 without `vme-wren` | 3234 | 300, of which 290 in the two damaged copies |
+| the corpus in KiCad 10's format: 27 | 6431 | 300, of which 290 in the two copies that lost units |
 
 The rules have KiCad's names, its default severities and its table of pins that may meet (each pair of the 12 kinds was asked).
 Severities, the table and accepted findings of a KiCad project are read from its `.kicad_pro` and used.
@@ -253,7 +311,7 @@ What differs, and why:
 | a label 0.1 micrometre beside the corner of a wire: `label_multiple_wires` | nothing | `tinytapeout-demo`; the label is on one wire |
 | the unit placed twice: `different_unit_net` for each pin and pair (283 in the damaged copy of `kopflos`) | `duplicate_reference`, `missing_unit` | that is what is wrong |
 | a sheet used twice: what is about its drawing is told once, under "/" | told at each place, with the sheet's name | the comparison counts it once |
-| which of the places where a net leaves a bus, which pin of a part that is off the grid | may be another one | the comparison looks past it |
+| which of the places where a net leaves a bus, which pin of a part that is off the grid, which pin that a cross should keep open | may be another one | the comparison looks past it |
 | `lib_symbol_issues`, `footprint_link_issues`: against the libraries installed beside KiCad | the first: the drawing of a symbol is missing; the second: the footprint is in no library here and not on the board | there is no such installation; set apart in the comparison |
 
 Rules that are not checked, with the reason, are in `erc.NOT_CHECKED` (for the user interface to show):
@@ -358,40 +416,47 @@ What is not the same:
 | --- | --- | --- | --- |
 | round texts on copper | a free rectangle, as wide as its letters | the same, as wide as our letters (up to 0.15 mm more or less) | our own stroke font |
 | a text cut out of copper ("knockout") | pours over it, and its own DRC then reports it | keeps the clearance | a pour may not touch it |
-| a spoke or strip that is only just wide enough | sometimes kept | sometimes left out (below 0.87 of the smallest width) | a few thousandths of a millimetre decide |
+| a small pocket between pads that one spoke would just reach | sometimes left out | sometimes kept, or the other way round | a few thousandths of a millimetre decide |
 | hatched pours, a via of the net | a ring and spokes | solid copper round it | connects at least as well |
 | hatched pours, very small slits | kept | closed when smaller than the smallest hole | |
 | texts in outline fonts without the shapes in the file | drawn with the font | our stroke letters | we do not read font files |
-
+| hole of a footprint with a clearance of its own, and a custom rule for holes (launch) | the footprint's own counts | the custom rule counts, when it asks for more | the safe side |
 | corners rounded where two pours of a net overlap | now and then a slit at the zone's edge stays | closed | less than the smallest width |
-| a board whose edge crosses itself (view_base) | cuts at one of the arcs | cuts at the whole edge it can close, and says so | the edge is wrong |
 
 Custom rules for clearance, holes, the board's edge, thermal gap, spoke width and "zone_connection" are kept.
 
 KiCad 10.0.9 does not finish filling `neapolitan` (it stands still for minutes): that board is **not compared**.
 
-In mm2, both sides filled on 2026-12-23. No pour of ours was nearer to anything than its clearance allows on any of them.
+In mm2, on 2026-12-23. Measured by our own check, no pour of ours was nearer to anything than its clearance allows on any of
+these 22 boards. "KiCad's DRC" says which of its counts differ between its pours and ours. The clearance findings on
+custom_pads_test, pic_programmer, interf_u and coldfire are texts: KiCad measures its own letters, which are up to 0.09 mm wider there than
+ours (our Gerbers draw ours).
 
-| Board | Copper poured | off | thick |
-| --- | --- | --- | --- |
-| StickHub | 725 | 0.5 | 0.00 |
-| ecc83 | 1 254 | 0.3 | 0.00 |
-| xy-limit | 3 558 | 0.5 | 0.01 |
-| chainlinkDriver | 5 211 | 0.6 | 0.01 |
-| sonde xilinx | 2 108 | 0.4 | 0.02 |
-| complex_hierarchy | 5 353 | 9.9 | 0.04 |
-| video | 40 955 | 17.8 | 0.08 |
-| tomu-fpga | 129 | 0.7 | 0.09 |
-| fomu | 129 | 0.7 | 0.09 |
-| coldfire | 30 021 | 5.4 | 0.24 |
-| bitaxeGamma | 9 496 | 1.5 | 0.26 |
-| One-Air-Max | 15 238 | 4.2 | 0.28 |
-| pic_programmer | 10 617 | 4.8 | 0.37 |
-| custom_pads_test | 8 716 | 3.4 | 0.51 |
-| kopflos | 9 539 | 3.6 | 0.70 |
-| ESP32-C3-DevKit-Lipo | 738 | 2.4 | 0.75 |
-| multichannel_mixer | 17 775 | 4.2 | 1.03 (two spokes KiCad leaves out) |
-| view_base | 6 179 | 3.7 | 1.30 (its crossing edge) |
-| pico-ice | 2 263 | 4.7 | 1.45 (pockets KiCad drops) |
-| interf_u | 5 565 | 10.0 | 1.61 (widths of texts) |
+| Board | Copper poured | off | thick | time (processor) | KiCad's DRC |
+| --- | --- | --- | --- | --- | --- |
+| StickHub | 725 | 0.6 | 0.00 | 1.1 s | the same |
+| ecc83-pp | 1254 | 0.3 | 0.00 | 0.1 s | the same |
+| xy-limit | 3557 | 0.9 | 0.00 | 0.1 s | the same |
+| solo-C | 1.25 | 0.0 | 0.00 | 0.1 s | the same |
+| chainlinkDriver | 5211 | 0.6 | 0.00 | 0.3 s | the same |
+| sonde xilinx | 2108 | 0.4 | 0.01 | 0.2 s | the same |
+| complex_hierarchy | 5353 | 9.9 | 0.04 | 0.9 s | the same |
+| video | 40955 | 17.8 | 0.08 | 5.1 s | the same |
+| tomu-fpga (fomu) | 129 | 0.7 | 0.09 | 1.7 s | unconnected 27 to 26 |
+| kit-dev-coldfire-xilinx_5213 | 30021 | 5.3 | 0.16 | 3.7 s | clearance 0 to 1 |
+| ESP32-C3-DevKit-Lipo_Rev_D | 737 | 1.8 | 0.25 | 2.0 s | starved_thermal 4 to 1 |
+| bitaxeGamma | 9495 | 1.9 | 0.25 | 0.6 s | starved_thermal 0 to 1 |
+| pic_programmer | 10617 | 4.7 | 0.27 | 0.6 s | clearance 0 to 1 |
+| One-Air-Max | 15237 | 5.4 | 0.29 | 8.0 s | copper_sliver 4 to 0 |
+| feeder-mobo-ott | 8619 | 2.5 | 0.33 | 1.2 s | starved_thermal 3 to 5 |
+| view_base | 6180 | 3.0 | 0.40 | 1.0 s | isolated_copper 15 to 19, starved_thermal 0 to 1 |
+| custom_pads_test | 8716 | 3.4 | 0.51 | 0.2 s | clearance 0 to 1 |
+| mainboard (castor) | 20975 | 8.4 | 0.68 | 7.9 s | starved_thermal 3 to 4 |
+| kopflos | 9539 | 4.6 | 0.70 | 3.7 s | the same |
+| multichannel_mixer | 17775 | 4.1 | 1.02 | 1.6 s | connection_width 4 to 7 |
+| pico-ice | 2263 | 4.8 | 1.43 | 3.7 s | starved_thermal 10 to 12 |
+| interf_u | 5565 | 10.0 | 1.61 | 0.6 s | clearance 0 to 1 |
+
+`launch` (385 parts, 370 zones, 98 647 mm2 on 4 layers) was compared just before the last small corrections: off 44.6, thick
+12.6, none too near. It took 93 s of the processor: boards of that size are slow to pour.
 

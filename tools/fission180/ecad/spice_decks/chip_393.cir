@@ -1,0 +1,9 @@
+* A comparator with its resistor: a triangle against 2.5 V
+.fission LM393 DIP-8
+V1 v 0 5
+V2 in 0 PULSE(0 5 0 50u 50u 1n 100.001u)
+V3 ref 0 2.5
+X1 out ref in 0 0 ref out2 v FISSION_LM393
+R1 v out 4.7k
+R2 v out2 4.7k
+.tran 0.2u 200u

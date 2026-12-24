@@ -109,6 +109,8 @@ CASES = {
     "a cross on it": (lambda p: (p.pin("power_in", 0, 0), p.cross(0, 0)), ""),
     "a cross at the end of its wire": (lambda p: (p.pin("passive", 0, 0), p.wire((0, 0), (6, 0)), p.cross(6, 0)), ""),
     "a cross on two pins": (lambda p: (p.row("passive", "passive"), p.cross(4, 0)), "no_connect_connected"),
+    "a cross on a pin with a supply": (
+        lambda p: (p.pin("passive", 0, 0), p.wire((0, 0), (6, 0)), p.part("GND", "#PWR1", 6, 0), p.cross(0, 0)), "no_connect_connected"),
     "a cross on nothing": (lambda p: p.cross(0, 0), "no_connect_dangling"),
     "a cross on the middle of a wire": (lambda p: (p.row("passive", "passive"), p.cross(2, 0)), "no_connect_dangling"),
     "a supply symbol alone": (lambda p: p.part("GND", "#PWR1", 0, 0), "pin_not_connected power_pin_not_driven"),
@@ -180,6 +182,13 @@ CASES = {
     "a wire and a bus with a dot": (
         lambda p: (p.wire((0, 0), (20, 0), bus=True), p.wire((9, 0), (9, 9)), p.pin("passive", 9, 9), p.pin("passive", 9, 9), p.dot(9, 0)),
         "bus_to_net_conflict"),
+    "a name that leaves a bus and goes nowhere": (
+        lambda p: (p.wire((0, 0), (20, 0), bus=True), p.label("D[0..3]", 0, 0), p.entry(4, 0), p.wire((6, 2), (6, 5)), p.label("D3", 6, 3)),
+        "label_dangling unconnected_wire_endpoint"),
+    "a bus entry off the grid": (
+        lambda p: (p.wire((0, 0), (20, 0), bus=True), p.label("D[0..3]", 0, 0), p.entry(4.5, 0), p.wire((6.5, 2), (7, 5)), p.label("D3", 7, 5),
+                   p.pin("passive", 7, 5), p.pin("passive", 7, 5)),
+        "endpoint_off_grid endpoint_off_grid endpoint_off_grid"),
     "ground on a wire that leaves a bus": (
         lambda p: (p.wire((0, 0), (20, 0), bus=True), p.label("D[0..3]", 0, 0), p.entry(4, 0), p.wire((6, 2), (6, 5)), p.pin("passive", 6, 5),
                    p.part("GND", "#PWR1", 6, 5)),

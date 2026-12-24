@@ -16,8 +16,8 @@ FOLDER_PICKER = None
 ASK_REPLACE = None
 PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180"
 IMPORT_FILTER = (
-    "KiCad and EAGLE files (*.kicad_pro *.kicad_sch *.kicad_pcb *.pro *.sch *.brd *.kicad_sym *.kicad_mod *.lbr);;"
-    "KiCad designs (*.kicad_pro *.kicad_sch *.kicad_pcb *.pro *.sch);;KiCad libraries (*.kicad_sym *.kicad_mod);;"
+    "KiCad and EAGLE files (*.kicad_pro *.kicad_sch *.kicad_pcb *.pro *.sch *.brd *.kicad_sym *.kicad_mod *.lib *.lbr);;"
+    "KiCad designs (*.kicad_pro *.kicad_sch *.kicad_pcb *.pro *.sch);;KiCad libraries (*.kicad_sym *.kicad_mod *.lib);;"
     "EAGLE files (*.sch *.brd *.lbr);;All files (*)"
 )
 

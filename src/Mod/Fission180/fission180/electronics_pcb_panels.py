@@ -5,7 +5,7 @@ gives them what they show; a change goes back through a Row's `apply` or the edi
 
 from dataclasses import dataclass, field
 
-from . import warn
+from . import layout_items, warn
 from .compat import QtCore, QtGui, QtWidgets
 from .electronics_canvas import length_text, read_length
 from .electronics_pcb_draw import title
@@ -143,6 +143,7 @@ class Inspector(QtWidgets.QScrollArea):
         form = QtWidgets.QFormLayout(inner)
         form.setContentsMargins(10, 8, 10, 8)
         form.setVerticalSpacing(5)
+        form.setRowWrapPolicy(QtWidgets.QFormLayout.WrapLongRows)  # (a narrow panel: the box goes below its name)
         form.setLabelAlignment(QtCore.Qt.AlignLeft | QtCore.Qt.AlignVCenter)
         head = QtWidgets.QLabel(name)
         head.setObjectName("Fission180PcbInspectorHead")
@@ -181,7 +182,7 @@ class Inspector(QtWidgets.QScrollArea):
                 for value, text in row.choices:
                     box.addItem(text, value)
                 box.setSizeAdjustPolicy(QtWidgets.QComboBox.AdjustToMinimumContentsLengthWithIcon)
-                box.setMinimumContentsLength(12)
+                box.setMinimumContentsLength(6)
                 box.activated.connect(lambda _n, box=box: self._changed(box, box.currentData()))
             elif row.kind == "info" or row.apply is None:
                 box = QtWidgets.QLabel()
@@ -295,6 +296,7 @@ class Layers(QtWidgets.QScrollArea):
             if not those:
                 continue
             head = QtWidgets.QLabel(text)
+            head.setWordWrap(True)
             head.setStyleSheet("font-weight: bold; margin-top: 6px;")
             over.addWidget(head)
             for name in those:
@@ -320,7 +322,7 @@ class Layers(QtWidgets.QScrollArea):
                     label = QtWidgets.QLabel(title(editor.design.board, name))
                     label.setToolTip(name)
                 line.addWidget(label, 1)
-                over.addLayout(line)
+                layout_items.add_layout(over, line)
                 self.rows[name] = (see, swatch, label)
         head = QtWidgets.QLabel("Show")
         head.setStyleSheet("font-weight: bold; margin-top: 6px;")
@@ -420,7 +422,7 @@ class Errors(QtWidgets.QWidget):
         self.run.clicked.connect(lambda: editor.check())
         line.addWidget(self.run)
         line.addStretch(1)
-        over.addLayout(line)
+        layout_items.add_layout(over, line)
         self.count = QtWidgets.QLabel("Not checked yet.")
         self.count.setObjectName("Fission180PcbErrorCount")
         self.count.setWordWrap(True)
