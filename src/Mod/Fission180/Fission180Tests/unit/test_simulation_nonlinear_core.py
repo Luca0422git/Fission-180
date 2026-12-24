@@ -105,6 +105,20 @@ class Materials(unittest.TestCase):
         self.assertIn("breaks at 38.8 MPa", made["said"])
         self.assertEqual("", nl.behaviour("ABS", abs_card, {"model": "elastic"})["said"])
 
+    def test_what_yields_has_its_curve(self):
+        flat = nl.behaviour("Steel", PLAIN, {"model": "plastic", "numbers": {"yield": 200.0, "tangent": 0.0}})
+        self.assertEqual([(200.0, 0.0)], flat["curve"])
+        table = nl.behaviour("Steel", PLAIN, {"model": "curve", "table": [[200, 0], [300, 0.1]]})
+        self.assertEqual([(200.0, 0.0), (300.0, 0.1)], table["curve"])
+        self.assertNotIn("curve", nl.behaviour("Steel", PLAIN, {"model": "elastic"}))
+
+    def test_stress_at_the_nodes_stays_on_the_curve(self):
+        stress = np.array([[300.0, 0, 0, 0, 0, 0], [150.0, 0, 0, 0, 0, 0], [300.0, 0, 0, 0, 0, 0]])
+        kept = nl.within_curve(stress, np.array([200.0, 200.0, np.nan]))
+        # (von Mises 300 -> 200, the mean stress stays 100)
+        np.testing.assert_allclose(kept[0], [100 + 400 / 3, 100 - 200 / 3, 100 - 200 / 3, 0, 0, 0])
+        np.testing.assert_allclose(kept[1:], stress[1:])
+
     def test_how_far_a_face_turned(self):
         points = np.array([[0.0, 0, 0], [3, 0, 0], [0, 2, 0], [1, 1, 1]])
         c, s = math.cos(0.3), math.sin(0.3)

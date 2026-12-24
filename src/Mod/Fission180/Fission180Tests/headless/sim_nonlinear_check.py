@@ -367,6 +367,20 @@ def ball_gives_way(doc):
         bad("the ball gave way: %s" % steps.nl.sentences(KIND, done))
 
 
+@case
+def stays_on_its_curve(doc):
+    """A clamped bar of steel that yields at 207 MPa and gets no stronger, bent far: no node shows more,
+    also at the clamped edge, where the numbers carried out of the elements overshoot."""
+    body = box(doc, 60.0, 10.0, 5.0)
+    study = study_of(doc, [body], 6.0, steps=2)
+    steps.set_choice(study, body, {"model": "plastic", "numbers": {"yield": 207.0, "tangent": 0.0}})
+    hold(study, [flat(body, 0, 0.0)])
+    hold(study, [flat(body, 0, 60.0)], "displacement", x=None, y=None, z=-2.0)
+    done = solve(study)
+    check("Bar past its yield point: its highest stress, MPa", 207.0, done["stats"]["von_mises"]["max"], 0.1)
+    check("Bar past its yield point: its safety factor", 1.0, done["stats"]["safety"]["min"], 0.1)
+
+
 # -- rubber ----------------------------------------------------------------------------------------
 @case
 def rubber(doc):
@@ -435,6 +449,27 @@ def leaves(doc):
     stiff = 2.0 * material(study, parts[0])["youngs_mpa"] * b * h**3 / 12.0
     down = -moved(study, "t2", (0, length))[2]
     check("Two leaves that slide: the tip goes down, mm", force * length**3 / (8.0 * stiff), down, 2.0)
+
+
+@case
+def slides_far(doc):
+    """A block pressed on a plate and pulled along it, almost its own length: the friction stays."""
+    plate = make_body(doc, Part.makeBox(40, 10, 5, V(0, 0, -5)), "Plate")
+    block = make_body(doc, Part.makeBox(10, 10, 5, V(5, 0, 0)), "Block")
+    study = study_of(doc, [plate, block], 5.0, steps=4)
+    for body in (plate, block):
+        materials.assign(body, "steel")
+        steps.set_choice(study, body, {"model": "elastic"})
+    sim.set_contact(study, plate, block, "separation", friction=0.3)
+    hold(study, [flat(plate, 2, -5.0)])
+    pulled = hold(study, [flat(block, 2, 5.0)], "displacement", x=9.0, y=0.0, z=None)
+    steps.set_item_curve(pulled, [[0.25, 0], [1, 1]])
+    pressed = push(study, "pressure", [flat(block, 2, 5.0)], magnitude=10.0)
+    steps.set_item_curve(pressed, [[0, 0], [0.25, 1]])
+    for row in solve(study)["moments"][2:]:
+        held = row["reactions"]["Fixed 1"]
+        check("Block pulled along a plate, moment %d: friction, N" % row["number"], -300.0, held[0], 1.0)
+        check("Block pulled along a plate, moment %d: weight on it, N" % row["number"], 1000.0, held[2], 0.1)
 
 
 @case

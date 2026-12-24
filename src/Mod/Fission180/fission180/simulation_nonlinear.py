@@ -321,6 +321,8 @@ class Steps(meeting.Meeting, studies.Side):
     def stiffen(self, model, mesh, subs, held):
         """held: the nodes the other constraints hold (one on a shared edge stays theirs)."""
         sim = studies._sim()
+        if not self.nodes_by_body:
+            self._sort_nodes(mesh, model)
         self.busy = set(held)
         for item in self.later:
             data = sim.item_data(item)
@@ -467,23 +469,31 @@ class Steps(meeting.Meeting, studies.Side):
             self.materials.append((row, text + "*DENSITY\n%.13g\n" % (density * 1e-12)))
 
     def reaching(self, contacts, cards):
-        """The contacts (simulation_io.split_contacts): a Sliding one with all of the surface it is on, not
-        only what touches at the start."""
+        """The contacts (simulation_io.split_contacts) with all the faces that can come to touch, not only
+        those that touch at the start: a part can slide off its place, or bend onto the other. A Sliding
+        contact, which also pulls, keeps to the surface it is on."""
         outer, out = self._outer(), []
+        self._look(cards)
         for c in contacts:
-            skins, touching = {}, (c["a_faces"], c["b_faces"])
-            if c["type"] != "sliding" or not all(touching):
-                if c["type"] in core.CONTACT_NONLINEAR:
-                    self.meet.append(touching)
+            slides = c["type"] == "sliding"
+            if not (slides or c["type"] in core.CONTACT_NONLINEAR) or not (c["a_faces"] and c["b_faces"]):
                 out.append(c)
                 continue
+            skins, touching = {}, (c["a_faces"], c["b_faces"])
             for solids, faces in zip((c["a"], c["b"]), touching):
                 names = tuple(dict.fromkeys(self.job._owners[k - 1].Name for k in solids))
                 skins[names] = sorted(set(faces).union(*(outer.get(n, ()) for n in names)))
-            sides = [
-                sio.smooth_faces(self.job._plain, faces, skin)
-                for faces, skin in zip(touching, skins.values())
-            ]
+            along = [sio.smooth_faces(self.job._plain, f, skin) for f, skin in zip(touching, skins.values())]
+            if slides:
+                sides = [on for on, _round in along]
+            else:
+                boxes = {names: self._face_boxes(skin)[0] for names, skin in skins.items()}
+                # (without the faces round the edge of the one that touches: a node of the other body that
+                # slips back from that edge by a hair would count as deep inside them)
+                sides = [
+                    sorted(set(found).union(on).difference(beyond))
+                    for found, (on, beyond) in zip(self._near(*skins, skins, boxes), along)
+                ]
             self.meet.append(tuple(sides))
             out.append(dict(c, a_faces=sides[0], b_faces=sides[1]))
         return out
@@ -671,6 +681,7 @@ class Steps(meeting.Meeting, studies.Side):
         }
         self._applied()
         self._turned()
+        self._went_past()
         self.ready = True
 
     def _turned(self):
@@ -789,12 +800,43 @@ class Steps(meeting.Meeting, studies.Side):
                 out[basis][rows] = np.fmin(out[basis][rows], strength)
         return out
 
+    def _curves(self):
+        """[(rows of a body that yields, its stresses, its plastic strains)]. A node that a body which
+        does not yield shares is left out: its stress is the mean of both."""
+        import numpy as np
+
+        at, out, owned = {n: k for k, n in enumerate(self.node_ids)}, [], []
+        plain = np.zeros(len(self.node_ids), dtype=bool)
+        for index, body in enumerate(self.job._owners, 1):
+            nodes = self.job._solid_nodes.get(index)
+            if nodes is None:
+                nodes = self.node_ids if len(self.job._owners) == 1 else ()
+            rows = np.array([at[n] for n in nodes if n in at], dtype=np.int64)
+            curve = self.behaviours[body.Name].get("curve")
+            if curve:
+                owned.append((rows, curve))
+            else:
+                plain[rows] = True
+        for rows, curve in owned:
+            out.append((rows[~plain[rows]], [s for s, _p in curve], [p for _s, p in curve]))
+        return out
+
+    def _within(self, row):
+        """The stress of a moment, on the curve of the material where that yields."""
+        import numpy as np
+
+        limit = np.full(len(self.node_ids), np.nan)
+        for rows, stresses, strains in self._yielding:
+            # (where two bodies that yield share a node: the stronger one's)
+            limit[rows] = np.fmax(limit[rows], np.interp(row["plastic"][rows, 0], strains, stresses))
+        return nl.within_curve(row["stress"], limit)
+
     def columns_of(self, row, strengths):
         """({result property: values}, {result key: values}) of a moment."""
         import numpy as np
 
         sim = studies._sim()
-        s, e, d = row["stress"], row["strain"], row["displacement"]
+        s, e, d = self._within(row), row["strain"], row["displacement"]
         # (the file has XX YY ZZ XY YZ ZX; FreeCAD's objects XX YY ZZ XY XZ YZ)
         order = [0, 1, 2, 3, 5, 4]
         s, e = s[:, order], e[:, order]
@@ -874,6 +916,7 @@ class Steps(meeting.Meeting, studies.Side):
             self._points = np.array([job._plain.nodes[n] for n in self.node_ids], dtype=float)
             self._meet = [tuple(self._face_rows(s) for s in sides) for sides in self.sides_that_meet()]
         strengths = self._strengths()
+        self._yielding = self._curves()
         count = len(self.node_ids)
         start = {"seconds": 0.0, "forces": None, "contact": None, "displacement": np.zeros((count, 3))}
         start.update(stress=np.zeros((count, 6)), strain=np.zeros((count, 6)), plastic=np.zeros((count, 1)))
