@@ -305,6 +305,22 @@ def test_a_board_with_its_schematic(tmp_path):
     assert report.counts["footprints"] == 3 and report.counts["nets"] == 3
 
 
+@pytest.mark.parametrize("with_schematic", (False, True))
+def test_the_variant_that_counts(tmp_path, with_schematic):
+    """(a board alone had every part fitted, without a word: the parts of the other variant were placed)"""
+    given = '<variant name="A" populate="no"/><variant name="B"/>', '<variant name="A" value="4k7"/><variant name="B" populate="no"/>'
+    defined = '<variantdefs><variantdef name="A"%s/><variantdef name="B"/></variantdefs>'
+    parts = part("R1", value="10k", more=given[0]) + part("R2", value="1k", more=given[1]) + part("R3") + part("GND1", "GND", "")
+    elements = element("R1", 5, 10, value="10k", more=">" + given[0]) + element("R2", 15, 10, value="1k", more=">" + given[1])
+    for current, unfitted, value in ((' current="yes"', ["R1"], "4k7"), ("", [], "1k")):
+        sch = saved(tmp_path, "a.sch", schematic(parts, SHEET).replace("<variantdefs/>", defined % current)) if with_schematic else None
+        text = board(elements, signal("N$1", [("R1", 2), ("R2", 2)]), EDGE).replace("<libraries>", defined % current + "<libraries>")
+        design, report = eagle.read_design(sch, saved(tmp_path, "a.brd", text))
+        parts_ = {one.reference: one for one in design.board.footprints}
+        assert sorted(name for name, one in parts_.items() if not one.fitted) == unfitted and parts_["R2"].value == value
+        assert sum("assembly variants (A, B)" in one for one in report.notes) == 1
+
+
 def test_a_name_that_is_shown_twice(tmp_path):
     names = "".join('<attribute name="NAME" x="%d" y="12" size="1" layer="%d"/>' % one for one in ((5, 25), (7, 27)))
     design, report = eagle.read_design(None, saved(tmp_path, "a.brd", board(element("R1", 5, 10, more=' smashed="yes">' + names), "", EDGE)))

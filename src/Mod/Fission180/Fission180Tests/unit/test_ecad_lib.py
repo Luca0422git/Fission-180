@@ -597,3 +597,14 @@ def test_update_rename_and_delete_by_a_list(design):
     sch_ops.place_part(design, "RX", 0, 0)
     assert "placed_changed" in by_list(design, {"do": "set", "part": "RX", "description": "another"}, {"do": "update", "parts": ["RX"]})
     assert by_list(design, {"do": "rename", "part": "RX", "name": "RY"}, {"do": "delete", "part": "RY"})["deleted"] == ["RY"]
+
+
+def test_packages_whose_names_differ_in_case_only_become_two_files():
+    design = m.Design()
+    for name, package, library in (("A", "led", "One"), ("B", "LED", "Two")):
+        lib.new_part(design, name)
+        design.library.footprints.append(m.Footprint(name=package, library=library))
+        next(one for one in design.library.parts if one.name == name).footprint = "%s:%s" % (library, package)
+    out = lib.to_write(design, ["A", "B"], "mine")
+    assert [one.name for one in out.footprints] == ["led", "LED_2"]
+    assert [m.field_value(one, "Footprint") for one in out.symbols] == ["mine:led", "mine:LED_2"]

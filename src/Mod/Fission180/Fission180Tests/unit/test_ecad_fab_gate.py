@@ -244,3 +244,12 @@ def test_a_box_says_it_for_all_that_is_inside():
     sync.board_from_schematic(design).apply()
     placed = {one.reference for one in positions.rows(design, positions.Options(unfitted=False))}
     assert placed == {"R3", "R5"} and {one.reference for one in bom.parts(design) if one.fitted and one.on_board} == placed
+
+
+def test_several_outlines_are_told_of(lamp):
+    assert "separate outlines" not in said(lamp)[1]
+    for size in (10, 0.5):  # (a second board; a small ring that was forgotten)
+        x = (40 + size) * MM
+        lamp.board.graphics.append(m.Graphic("rect", [(40 * MM, 0), (int(x), int(size * MM))], 50_000, layer="Edge.Cuts"))
+        assert "There are 2 separate outlines (30 x 20 mm, %g x %g mm)" % (size, size) in said(lamp)[1]
+        lamp.board.graphics.pop()

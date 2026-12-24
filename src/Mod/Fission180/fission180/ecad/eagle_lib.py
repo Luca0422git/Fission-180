@@ -485,6 +485,10 @@ def say_counts(counts, report):
             report.say(words[0] % number_of(count, *words[1:]))
 
 
+def variants_said(names, current):
+    return "The assembly variants (%s) are not kept apart: the parts are fitted as in %s." % (some(names), '"%s"' % current if current else "the default one")
+
+
 def missing_footprints(names, report):
     if names:
         report.say("Packages that the file does not have: %s." % some(sorted(names)))

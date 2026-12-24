@@ -57,6 +57,7 @@ class Made:
     runs: list = field(default_factory=list)
     left: list = field(default_factory=list)  # [(net, "R1.1", "D1.2")]
     narrower: list = field(default_factory=list)  # nets that had to go with less than their class's width
+    starved: list = field(default_factory=list)  # what the rule check says of pads that a pour now holds by too few spokes
     asked: int = 0  # how many connections were open
     rounds: int = 0
     seconds: float = 0.0
@@ -92,9 +93,16 @@ class Made:
             text += " Still open: %s%s." % (", ".join(nets[:8]), " and %d more nets" % (len(nets) - 8) if len(nets) > 8 else "")
         if self.narrower:
             text += " Thinner than their net class, to fit between the pads: %s." % ", ".join(self.narrower[:8])
+        if self.starved:
+            text += " " + self.cut()
         if self.stopped:
             text += " Stopped after %.0f seconds." % self.seconds
         return text if self.left or self.narrower or self.stopped else model.Fact(text)
+
+    def cut(self):
+        """That new traces cut the spokes off by which a pour holds a pad."""
+        more = " And %d more of these." % (len(self.starved) - 1) if len(self.starved) > 1 else ""
+        return "New traces cut into a copper pour: %s%s" % (self.starved[0], more)
 
 
 @dataclass
@@ -270,10 +278,15 @@ class _Board:
                                 self._area(kind.owner[index], grown(one, kind.half), HARD)
                     if keepout.get("vias"):
                         self._area(kind.via, grown(one, ring), HARD)
-            if keepout.get("vias"):
+            if keepout.get("vias") or keepout.get("tracks"):
                 for zone_ring in self._rings_of(lines):
                     for spot in self.inside(zone_ring):
-                        kind.via[spot] = HARD
+                        if keepout.get("vias"):
+                            kind.via[spot] = HARD
+                        if keepout.get("tracks"):  # (a pad or a via may lie in there: no way begins at it)
+                            for index, layer in enumerate(self.layers):
+                                if layer in there:
+                                    kind.owner[index][spot] = HARD
 
     @staticmethod
     def _rings_of(lines):
@@ -695,6 +708,12 @@ def _keeps_the_rules(board, run):
     kind = board.kind_of[run.net]
     if any(board.world.via_blocks(x, y, kind.size, kind.drill, run.net) for x, y in run.vias):
         return False
+    least = kind.drill + board.design.rules.hole_to_hole
+    if any(0 < math.dist(one, two) < least for n, one in enumerate(run.vias) for two in run.vias[:n]):
+        return False  # (the others are in the world by now, those of this way are not)
+    for keepout, there, _lines, area in board.world.fences:
+        if keepout.get("tracks") and any(layer in there and geom.touches(Shape(tuple(chain), (run.width or kind.width) // 2 - 1), area) for layer, chain in run.pieces):
+            return False  # (one that lies in there as a whole touches no line of it)
     return not any(_new_field(board, run.net, layer).exact(chain) for layer, chain in run.pieces)
 
 
@@ -801,6 +820,7 @@ def propose(design, nets=None, ends=None, layers=None, width=None, rounds=30, se
         names = [{(fp.uid, pad.uid) for fp, pad in side} for side in ends]
         pads = [{id(pad) for fp in now.board.footprints for pad in fp.pads if (fp.uid, pad.uid) in side} for side in names]
     _fill(now, stopped)
+    held = _starved(now)
 
     def asked():
         if stopped and stopped():
@@ -852,6 +872,8 @@ def propose(design, nets=None, ends=None, layers=None, width=None, rounds=30, se
         _fill(now, stopped)
         there, wires = open_ones()
     out.narrower = list(dict.fromkeys(out.narrower))
+    if out.runs:
+        out.starved = [text for text in _starved(now) if text not in held]
     out.stopped = out.stopped or bool(wires) and time.monotonic() > begun + seconds
     if pads is not None:
         out.left = [(net, _name(one, one.anchors()[0]), _name(two, two.anchors()[0])) for net, one, two in wires]
@@ -871,6 +893,8 @@ def route(design, nets=None, ends=None, layer=None, width=None, seconds=60, prog
         _fill(design, None)
     if made.narrower:
         out.notes.append("Thinner than their net class, to fit between the pads: %s." % ", ".join(net.rsplit("/", 1)[-1] for net in made.narrower[:8]))
+    if made.starved:
+        out.notes.append(made.cut())
     if made.stopped:
         out.notes.append("Stopped after %.0f seconds." % made.seconds)
     return out
@@ -879,6 +903,14 @@ def route(design, nets=None, ends=None, layer=None, width=None, seconds=60, prog
 def _fill(design, stopped):
     if any(zone.keepout is None for zone in design.board.zones):
         pour.fill(design, cancel=stopped)
+
+
+def _starved(design):
+    from . import drc
+
+    if all(zone.keepout is not None or not zone.fresh for zone in design.board.zones):
+        return []
+    return [one.text for one in drc.check(design, only={"starved_thermal"})]
 
 
 def _name(piece, spot):

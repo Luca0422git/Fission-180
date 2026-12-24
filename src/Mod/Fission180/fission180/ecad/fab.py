@@ -122,6 +122,8 @@ def look_over(design, report, state=None, seconds=0, progress=None, cancel=None)
         polygons, wrong = items.outline(board)
         report.problems += ["The outline: %s" % one.text for one in wrong]
         report.problems += makeable.problems(design, polygons if not wrong else [])
+        if len(polygons) > 1:
+            report.notes.append(_pieces(polygons))
     if not board.footprints and not board.tracks:
         report.notes.append("There are no parts and no tracks on the board.")
     wires = connect.Connections(board, state)
@@ -146,6 +148,17 @@ def look_over(design, report, state=None, seconds=0, progress=None, cancel=None)
     if any(via.kind != "through" for via in design.board.vias):
         report.notes.append("Some vias do not go through the whole board (blind, buried or micro vias): many makers do not make them, or for much more "
                             "money. Ask yours first.")
+
+
+def _pieces(polygons):
+    sizes = []
+    for polygon in polygons:
+        xs, ys = [x for x, _y in polygon[0]], [y for _x, y in polygon[0]]
+        sizes.append(((max(xs) - min(xs)) / 1e6, (max(ys) - min(ys)) / 1e6))
+    sizes.sort(key=lambda one: -one[0] * one[1])
+    shown = ", ".join("%.4g x %.4g mm" % one for one in sizes[:4]) + (" and %d more" % (len(sizes) - 4) if len(sizes) > 4 else "")
+    return ("There are %d separate outlines (%s). A factory asks whether they are different boards, for which most want more money, and how to part them: "
+            "say it in the order, or delete what does not belong here." % (len(sizes), shown))
 
 
 _TOLD = {"unconnected_items", "invalid_outline"}  # said in words of their own

@@ -154,10 +154,13 @@ def clean(name):
 
 
 def _free(name, taken):
-    if name not in taken:
+    """`name`, or with a number when it is taken. Upper and lower case are one name: a footprint is a file of that name, and on
+    Windows the second of led and LED was written over the first."""
+    taken = {one.lower() for one in taken}
+    if name.lower() not in taken:
         return name
     number = 2
-    while "%s_%d" % (name, number) in taken:
+    while ("%s_%d" % (name, number)).lower() in taken:
         number += 1
     return "%s_%d" % (name, number)
 
