@@ -457,7 +457,8 @@ def the_review():
         key, box = shape_study._original_key(study, body), body.Shape.BoundBox.ZMax
         for step in (2.0, 0.005):
             body.Shape.tessellate(step)
-        check("a round body drawn finer: the part as it is, is not checked again", shape_study._original_key(study, body) == key, (box, body.Shape.BoundBox.ZMax))
+        check("a round body drawn finer: in date, and the part as it is, is not checked again", not sim.out_of_date(study)
+              and shape_study._original_key(study, body) == key, (sim.out_of_date(study), box, body.Shape.BoundBox.ZMax))
     App.closeDocument(doc.Name)
 
     # "lightest": the second try is refused, by the engine itself; by the program that makes the body; by a fault

@@ -646,7 +646,8 @@ def _open_room(line, out, deep, wide, how, strip=False, slope=False, clear=None)
             foot = how.foot_of(line, out, steep * deep, steep * deep) if strip and sideways else 0.0
             half = 0.5 * deep + how.more * cube
             points, turns = [(0.0, 0.0)], [0]
-            if foot:
+            if foot:  # (the strip beside the face stays flat: the round begins after it)
+                foot += 2.0 * cube * math.tan(0.5 * (0.5 * math.pi - math.atan(steep)))
                 points.append((foot, 0.0))
                 turns.append(2.0 * cube)
             if steep < 0.99 * lean or sideways or opened and side <= 1.5 * half:  # (a slope all the way: a ceiling must lean)
@@ -1162,9 +1163,9 @@ def fingerprint(study):
     sim, chosen = _sim(), settings(study)
     start = starting(study)
     parts = [
-        [sim._shape_key(sim._shape_facts(b, bare=True)) for b in kept(study)],
-        [sim._shape_key(sim._shape_facts(b, bare=True)) for b in avoided(study)],
-        sim._shape_key(sim._shape_facts(start, bare=True)) if start is not None else None,
+        [sim._shape_key(sim._shape_facts(b)) for b in kept(study)],
+        [sim._shape_key(sim._shape_facts(b)) for b in avoided(study)],
+        sim._shape_key(sim._shape_facts(start)) if start is not None else None,
         {k: chosen[k] for k in ("mirror", "thinnest", "detail", "holes")},
         # (what is set but does nothing now makes no outcome out of date)
         [place if on else None for on, place in zip(chosen["mirror"], chosen["planes"])],

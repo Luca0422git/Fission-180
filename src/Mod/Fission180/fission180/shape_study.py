@@ -290,7 +290,7 @@ def _original_key(study, body):
     """What the check of the part as it is depends on (not the criteria: another target solves it only once)."""
     sim = _sim()
     name, props, _source = sim.study_material(study, body)
-    rows = [sim._shape_facts(body, bare=True), name, props, sim.body_basis(study, body)]
+    rows = [sim._shape_facts(body), name, props, sim.body_basis(study, body)]
     rows += [sim._item_key(i) for i in sim.items(study, "all") if sim.item_data(i)["category"] in ("constraint", "load")]
     rows += [[c, extras.uniform_acceleration(study, c["id"])] for c in sim.load_cases(study)]
     return hashlib.sha1(json.dumps(rows, sort_keys=True, default=str).encode()).hexdigest()
