@@ -220,8 +220,17 @@ class Moving(steps.Steps):
 
     # -- whether they met
     def gather(self):
-        self.met = self._met()
+        self.missed = self._missed(self._met())
         yield from super().gather()
+
+    def _strengths(self):
+        """(a safety factor of parts that met nothing would say "safe": there is none then)"""
+        import numpy as np
+
+        out = super()._strengths()
+        if self.missed and (self.kind == motion.EVENT or self.missed["why"] != meets.APART):
+            out = {basis: np.full(len(values), np.nan) for basis, values in out.items()}
+        return out
 
     def _met(self):
         """The pairs of bodies (names) with a force between them at some moment."""
@@ -267,13 +276,17 @@ class Moving(steps.Steps):
 
     def _whole(self, load):
         super()._whole(load)
+        load["missed"] = self.missed
+
+    def _missed(self, met):
+        """simulation_meeting_core.missed() of this solve, with the labels of the bodies. met: _met()'s."""
         found = studies._sim().study_bodies(self.job.study)
         labels = {b.Name: b.Label for b in found}
         every = [(a.Name, b.Name, opts["type"]) for a, b, opts in pairs(self.job.study)]
-        missed = meets.missed([b.Name for b in found], every, self.met, self.rigid)
+        missed = meets.missed([b.Name for b in found], every, met, self.rigid)
         if missed:
             missed["bodies"] = [[labels[n] for n in row] for row in missed["bodies"]]
-        load["missed"] = missed
+        return missed
 
     # -- curves
     def cards(self, cards):

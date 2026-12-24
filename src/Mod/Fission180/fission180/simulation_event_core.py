@@ -31,6 +31,16 @@ def speed_problem(title, speed):
     return ""
 
 
+def reach(points, at, axis):
+    """How far the furthest of `points` is from the line through `at` along `axis` (a unit vector)."""
+    most = 0.0
+    for p in points:
+        off = [p[k] - at[k] for k in range(3)]
+        along = sum(off[k] * axis[k] for k in range(3))
+        most = max(most, sum(c * c for c in off) - along * along)
+    return math.sqrt(most)
+
+
 def duration_problem(seconds):
     """What is wrong with the length of an event ("" when nothing is)."""
     if not core._number_ok(seconds) or not SHORTEST <= float(seconds) <= LONGEST:
@@ -301,7 +311,8 @@ RUBBER = (
 )
 RUBBER_LONG = (
     "%s hardly gives in volume (rubber): the solver needs very many small steps for it, and this event can take "
-    "hours. A shorter Total Event Duration and a coarser mesh make it quicker."
+    "hours. A shorter Total Event Duration and a coarser mesh make it quicker. Take its forces as a rough guide "
+    "only."
 )
 # Parts that cannot meet in the time given: said before the solve, not found out after it.
 EMPTY_FLOOR = (
@@ -746,10 +757,13 @@ def sentences(done, length=None):
 PACE_SHARE, PACE_SECONDS = 0.02, 20.0  # from there on how long it takes is measured, not guessed
 
 
-def step_cost(spent):
-    """Seconds an explicit step took, from the time a probe took (its start and end left out). The guess from
-    the number of elements is right for metals; a step with rubber took 17 times as long."""
-    return max(spent - 0.5, 0.0) / PROBE
+RUBBER_STEP = 17.0  # x STEP_SECONDS, of an element of rubber (measured: 0.22 s per step for 1300 elements)
+
+
+def step_cost(spent, rubber=0):
+    """Seconds an explicit step takes: what one took in the probe that took `spent` s (its start and end
+    left out), and no less than `rubber` elements of rubber need. Only for the time that is said."""
+    return max((spent - 0.5) / PROBE, RUBBER_STEP * STEP_SECONDS * rubber, 0.0)
 
 
 def progress_text(made, probing, share, tries, spent=0.0, cost=0.0):

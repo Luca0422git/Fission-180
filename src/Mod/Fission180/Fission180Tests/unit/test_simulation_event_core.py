@@ -354,6 +354,12 @@ class TestRefused(unittest.TestCase):
         plan = {"way": event.EXPLICIT, "steps": 28900, "seconds": 380.0}
         said = event.progress_text(plan, False, 0.0, 1, 1.0, event.step_cost(4.2))
         self.assertIn("about 45 minutes in all", said)
+        said = event.progress_text(plan, False, 0.0, 1, 1.0, event.step_cost(4.2, 1300))
+        self.assertIn("about 2 hours in all", said)
+
+    def test_how_far_a_part_reaches_from_the_axis_it_turns_about(self):
+        points = [(0, 0, 0), (3, 4, 50), (-1, 0, 9)]
+        self.assertAlmostEqual(5.0, event.reach(points, (0, 0, 7), (0, 0, 1)))
 
     def test_no_start_names_what_is_inside_what(self):
         self.assertIn("Part and Table are inside each other", event.no_start([("Part", "Table")]))
