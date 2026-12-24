@@ -41,7 +41,7 @@ CHUNK = 1 << 20
 REPLACE_TRIES = 40  # another program (a sync app, an antivirus) may hold the file a moment
 REPLACE_PAUSE_S = 0.25
 
-STATE = {"saving": None}  # the name of the document being saved now
+STATE = {"saving": None, "begun": 0}  # the name of the document being saved now; how many saves began
 _STAGED = {}  # a stage's path -> the design it will be
 
 
@@ -538,6 +538,7 @@ def save(
     before = (doc.FileName, doc.Label, doc.LastModifiedDate)
     renamed = design != before[0]
     STATE["saving"] = doc.Name
+    STATE["begun"] += 1
     stage_folder = stage = note = None
     beside = not remote and not direct
     try:

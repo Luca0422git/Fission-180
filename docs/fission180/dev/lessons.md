@@ -1040,6 +1040,14 @@ A stress check that says green has to be right. What wrongly said green, and wha
 - **A key must not depend on how a body is drawn.** OpenCASCADE's `BoundBox` is measured on the display mesh: a ring of 18.000 mm is
   17.994 once drawn and 18.000 again after reopening. `shape.copy(True, False)` has none. Box-shaped tests never show it.
 - **`hashCode()` is a memory address**, so it cannot key a cache of shapes.
+- **The first mesh reads low**: up to 14 % under the known stress on round bars, never more than about 1 % on the second. One mesh alone
+  counts only when the part holds far more than asked.
+- **Looking triangles up by their middle misses the long ones**, whose middle is far away though they lie on the very edge: means were off
+  by -16 to +13 %. Give every triangle its own size and reach, and cut splinters in two.
+- **What a rule looked at and what it leaves out must be the same place.** Nodes under a crease were left out because "the crease stands for
+  them", though its mean never reached them. Count what nobody looked at, on real bodies, and print the highest of it.
+- **Two free skins and round faces make corners as well**: a rule for "one flat face" and one for "both drawn" left the third case open,
+  green at 1.54 where finer meshes went to 1.05. List all pairs of kinds of face, then write the rules.
 
 About tests:
 
@@ -1047,6 +1055,10 @@ About tests:
   At least one test goes the whole way.
 - **A new test must fail on the old code.** Run it there once.
 - Search a log for `BAD`, `FAIL`, `ERROR` and `Traceback` together: one word alone turned "19 of 21" into "all passed".
+- **A method written twice under one name**: Python keeps the last one and says nothing. A mend did that to the check, and 53 of 53 checks
+  of one part were green, because none of them went there (`test_defined_once` finds it now). Run the parts that USE the changed file.
+- **A skipped test proves nothing**: the unit tests of the smooth body were all skipped here, as the system's Python has no SciPy. Read
+  "skipped=" and run them with FreeCAD's own Python.
 - A time limit in a test is read from a clock and has room for a slow machine; a wait counts nobody else's temporary folders.
 - **A reviewer who tries to build a wrong green** found in 40 minutes what the makers' own tests had not. Give the reviewer the code and
   the question, not the maker's reasons, and let them look again after each repair.
@@ -1267,6 +1279,9 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   test it: work the value out, draw the shape (`MeshPart.meshFromShape`), work it out again (`shape_box_check.py`).
 - **When the way a kept value is made changes, what users saved must stay right**: mark the new value, and accept an unmarked one if one of
   the old ways gives it now (`shape_box.was_right`). Test it with files that the released versions themselves saved.
+- **A design has its file's name before the file is there** (`design_save._name_it`, then the copying, with the window's events running):
+  what looks at `doc.FileName` from a timer or a thread asks `design_save.STATE` first, and looks again if a save began meanwhile.
+  "It is flaky" was a window that a person with a NAS would have seen (`save_looked_over`, 2026-12-24).
 - **`run_tests.sh` runs the unit tests side by side in ONE profile**: what a test puts there (a material, a setting) is seen by the others
   and by what runs after. Give it a name of its own (process id) and take it away at the end.
 - **Look whether a file's name is free before writing a new one**: `cat > new_test.py` wrote over an old test of the same name;

@@ -32,20 +32,38 @@ It is grey in a normal start. To look before it is switched on, start Fission 18
 ## Real runs
 
 The same part each time: two small aluminium bosses 60 mm apart with a tool's room between them, 3,500 cubes, a safety factor of 2 asked.
-"Found" is the Static Stress study's answer, never the search's own guess. Round four, 24 December (the whole record:
-[bench/generative-4.md](../bench/generative-4.md)):
+The parts were found in rounds four and later, 23 and 24 December. The strength check became stricter after that, so the finished parts were
+judged once more with the final check (641468b380e; the lists are in `docs/fission180/dev/bench` on the branches `next/bench` and
+`next/bench2`), without a new search. The numbers are the Static Stress study's, never the search's own guess.
 
-| Way | Found | Weight | Weights tried | Time | As a form | Result |
-|---|---|---|---|---|---|---|
-| Cutting | 2.35 | 45.3 g | 6 | 15 min | 2.37, 45.2 g | proven: the stress stays the same on four finer and finer meshes |
-| Milling from above and below, 6 mm cutter | 2.33 | 45.4 g | 6 | 29 min | 2.31 | holds. A shape of 39.0 g was left out: where the new skin meets a face that stays, in a corner of 72 degrees, nobody can say the stress. Counted carefully it has 1.23, else 2.02 |
-| 3D print, upwards | 2.04 | 44.2 g | 4 | 26 min | 1.94, 44.2 g: **too weak** | the solid holds, barely: 2.27, 2.05 and 2.04 on three finer and finer meshes |
-| Any shape | 2.47 | 48.7 g | 6 | 33 min | none | holds, but still heavier than the printed one. Two parts of 46 g held as well and were left out for thin ribs, which was a fault of the program (one of them, 46.4 g, holds with 2.05 on four finer and finer meshes). It is mended, and the run is to be done again |
-| Stiffest, any shape (two in one go) | 2.10 | 45.1 g | 2 | | 2.08 | **not settled**: with the newer rule for sharp creases a careful count gives 1.74, so it would be "Not checked" now |
-| Stiffest, 3D print (two in one go) | 2.26 | 46.3 g | | | 2.33 | holds, recommended: it gives way less, 0.220 mm against 0.253 mm |
-| Own weight pulls too | 2.37 | 50.3 g | 2 | 19 min | 2.39, 50.2 g | holds |
-| **The jet engine bracket** (GE, 2013), titanium, any shape; 1.1 asked against yield | 1.10 | **470 g** | 3 | 2 h for both | | holds under all four published loads: 77 % lighter than the original (2,033 g). The winner of the contest had 327 g |
-| The bracket as a 3D print, straight up | | 790 to 840 g needed | | | | **stopped after 2 h, not finished.** Most of the extra weight only holds up what would hang in the air |
+**With the final check a part of 43 to 47 g is often only "Close to the limit"; the solids that hold weigh 46 to 53 g.** Close to the limit
+means that the check gives two numbers with the 2 between them: the part may hold, but it is not proven and never recommended.
+
+| Way | Weight | Final check | Safety factor | Weights tried | Time |
+|---|---|---|---|---|---|
+| Milling from above and below, 6 mm cutter | 46.2 g | **holds** | 2.34 | 6 | 41 min |
+| Any shape | 47.2 g | **holds** | 2.34 | 5 | 49 min |
+| Own weight pulls too | 50.3 g | **holds** | 2.41 | 2 | 19 min |
+| 3D print, upwards | 52.5 g | **holds** | 2.59 | | the run ended early, out of memory |
+| Any shape, the editable form | 43.29 g | **holds** | 2.59 | | |
+| Any shape, the solid of that form | 43.35 g | close to the limit | 1.96 to 2.54 | | |
+| 3D print, upwards | 44.2 g | close to the limit (was "holds") | 1.48 to 2.03 | 4 | 26 min |
+| Cutting | 45.3 g | close to the limit (was "proven") | 1.54 to 2.36 | 6 | 15 min |
+| Cutting | 46.8 g | close to the limit | 1.39 to 2.21 | 5 | 15 min |
+| Stiffest, any shape | 45.05 g | close to the limit | 1.66 to 2.09 | 2 | |
+| **The jet engine bracket** (GE, 2013), titanium, any shape; 1.1 asked against yield | 469.6 g | close to the limit (was "holds") | 0.88 to 1.11 | 3 | 2 h |
+| Milling | 39.0 g | too weak | 0.85 to 1.46 | | |
+| Any shape | 40 g | too weak | 1.05 to 1.84 | | |
+
+Not judged again: milled parts of 45.4 and 52.4 g, parts of any shape of 48.7 and 54.6 g, and the stiffest 3D print (46.3 g). They held by the older check.
+The bracket as a 3D print, straight up, was stopped after 2 h, not finished: it would need 790 to 840 g, and most of the extra weight only
+holds up what would hang in the air. The original bracket weighs 2,033 g, the winner of the contest had 327 g.
+
+The whole record of the searches is `docs/fission180/dev/bench/generative-4.md` on the branch `next/bench`.
+
+One search with the newest order of work, on the window's own path (24 December, print and cutting at 50 g for the stiffest part): both solids after
+8 minutes, a body made of the first while its form was being made, the first form checked 2 minutes later (1.58, its solid 2.34), and Cancel All
+during the second form kept both parts.
 
 The bracket's outer size and loads are the published ones. Where its holes sit was read off pictures, and the twisting load could not be
 looked up a second time, so compare its weight roughly.
@@ -105,7 +123,7 @@ part says how many that were.
   They also leave the face they stand on gently: first level with it, then in a round. A slope that began right at the face's edge was a
   notch too. One place keeps it: under a face that looks down in a part that is printed, because nothing level can be printed there.
 - **Raising the safety factor asks for a new check sooner.** The study looks closer only at what could come under 1.5 times what you asked
-  for. So after you raise it, a part from before counts only with 1.5 times the new number; otherwise it says "Not checked".
+  for. So after you raise it, a part from before counts only with 1.5 times the new number; otherwise it says "Close to the limit".
 - **The last sentence names the real reason** a lighter part was left out: a rib too thin to judge, a corner no mesh settles, a check that failed.
 - **A bolt has to get in.** In a milled part the room over a bolt's head stays open up to the side the cutter comes from. Any other part
   says so when new material stands in front of every mouth of a hole.
@@ -136,7 +154,8 @@ part says how many that were.
   part held with 2.04; its form had 1.94, was checked on one mesh, and only a sentence said so.)
 
 - **What the check could not settle is never green**: a corner so sharp that every finer mesh finds more stress, a crease nobody can judge,
-  ribs too thin for the mesh. Such a part says "Not checked" and why. All the check found is kept with the part, so it stays that way when you change a limit.
+  ribs too thin for the mesh. Such a part says "Close to the limit", with both numbers where there are two, or "Not checked" where the check has no
+  answer, and why. All the check found is kept with the part, so it stays that way when you change a limit.
 - **Looking changes nothing.** Opening one part made the others "out of date", because the size of a round body was measured on the mesh it
   is drawn with. Mended here; ordinary simulation studies have the same fault, and it is with the people of the release.
 - A print more than 1.25 times as heavy as the unrestricted part says so, and that another build direction may help.
@@ -144,7 +163,7 @@ part says how many that were.
 ## Missing
 
 - **An editable form of every part.** An outcome becomes a form you push and pull; a second step keeps the avoided bodies free
-  and the kept ones exact, and the form gets a Static Stress check of its own. In round four most did: cutting, milling, own weight and
+  and the kept ones exact, and the form gets a Static Stress check of its own. In round four most did by the check of that day: cutting, milling, own weight and
   the two stiffest parts kept the limits as forms, the printed part's was too weak, and "any shape" gave none. Of 39
   harder bodies kept for judging, 20 gave a right form, 19 were refused with the reason (13 thin or crowded places, 5 no strength check
   could be run, 1 lost a rib or an opening), and none came out wrong. The solid is always there, and the button, the help page and the

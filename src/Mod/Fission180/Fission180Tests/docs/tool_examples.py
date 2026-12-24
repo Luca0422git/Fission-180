@@ -2605,7 +2605,7 @@ GEN_STUDY = GEN_BODIES + [
     call("add_constraint", study="Link", kind="fixed", on=[{"of": "Body", "face": {"normal": [-1, 0, 0], "count": 1}}]),
     call(
         "add_load", study="Link", kind="force", on=[{"of": "Body001", "face": {"normal": [1, 0, 0], "count": 1}}],
-        magnitude=200, direction="vector", vector=[0, 0, -1],
+        magnitude=80, direction="vector", vector=[0, 0, -1],  # (far from the limit: near it the check takes up to four meshes)
     ),
 ]
 GEN_DONE = GEN_STUDY + [call("generate_outcomes", study="Link")]
@@ -2623,8 +2623,8 @@ GEN_EXAMPLES = [
         },
         "note": "two outcomes to come: any shape and a 3D print; what is still missing is said",
     },
-    {"tool": "generate_outcomes", "setup": "gen_study", "volatile": True, "args": {"study": "Link"}, "note": "worked out and checked"},
-    {"tool": "list_outcomes", "setup": "gen_done", "volatile": True, "args": {}, "note": "the outcomes and which one to take"},
-    {"tool": "make_outcome", "setup": "gen_done", "volatile": True, "args": {"as": "solid"}, "note": "the recommended one as a body"},
+    {"tool": "generate_outcomes", "setup": "gen_study", "cubes": 1500, "volatile": True, "args": {"study": "Link"}, "note": "worked out and checked"},
+    {"tool": "list_outcomes", "setup": "gen_done", "cubes": 1500, "volatile": True, "args": {}, "note": "the outcomes and which one to take"},
+    {"tool": "make_outcome", "setup": "gen_done", "cubes": 1500, "volatile": True, "args": {"as": "solid"}, "note": "the recommended one as a body"},
 ]  # fmt: skip
 EXAMPLES += GEN_EXAMPLES if generative_tools.READY else []  # (none for a grey workspace)
