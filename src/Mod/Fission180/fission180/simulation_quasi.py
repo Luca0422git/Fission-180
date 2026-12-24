@@ -64,9 +64,19 @@ class Quasi(simulation_motion.Moving):
             how = "shorter steps" if self.shorter else "a softer contact"
             self.job.message = head + " (try %d, with %s)" % (len(self.tries) + 1, how)
 
+    def stop_early(self):
+        if self.stopped:
+            return False
+        reached, _count = self._sta()
+        done = [row[2] for row in self.tries] + [reached]
+        self.stopped = max(done) >= min(t for t in self.shown if t > 0) * (1 - 1e-6)
+        return self.stopped
+
     # -- from one solve to the next
     def _most(self):
         """How many tries there are: a softer contact is none where nothing touches."""
+        if self.stopped:
+            return len(self.tries)
         return len(contact.TRIES) if self.touching else 2
 
     def _next(self):

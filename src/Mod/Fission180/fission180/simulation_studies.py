@@ -105,6 +105,11 @@ class Side:
     def watch(self):
         """(caller's thread) asked while the solver runs: the message can say how far it is."""
 
+    def stop_early(self):
+        """(caller's thread) the person cancels while the solver runs: True when what it has found so far is
+        worth reading (solved() is asked next), False when the job just stops."""
+        return False
+
     def goes_on(self):
         """(caller's thread) a background read is done and the side goes on to another solve."""
         return False

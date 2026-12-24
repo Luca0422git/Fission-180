@@ -4886,6 +4886,21 @@ class Job:
             return "failed", self._gone_text
         return "cancelled", "Cancelled."
 
+    def stop_early(self):
+        """Stop the solver but keep the moments it has solved. False when there is nothing to keep: then
+        cancel() is what stops the job."""
+        process = self._process
+        if self._cancel or self.state != "running" or self.stage != "solve" or process is None:
+            return False
+        if self._side is None or len(self._cases) > 1 or not self._side.stop_early():
+            return False
+        self.message = "Reading what it solved so far"
+        try:
+            process.kill()
+        except Exception:
+            pass  # (it ended by itself just now)
+        return True
+
     def cancel(self):
         self._cancel = True
         process = self._process

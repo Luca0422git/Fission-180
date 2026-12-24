@@ -65,6 +65,34 @@ def ways(study):
     return out
 
 
+def _farthest(study):
+    """The longest way (mm) that a Prescribed Translation moves something, there and back."""
+    sim, far = studies._sim(), 0.0
+    for item in sim.items(study, "constraint"):
+        data = sim.item_data(item)
+        if item.Suppressed or data["kind"] != "prescribed_translation":
+            continue
+        opts = core.options(data["category"], data["kind"], data["options"])
+        way = math.hypot(*(float(opts.get(axis) or 0.0) for axis in "xyz"))
+        points = steps.item_curve(item) or motion.default_curve(motion.QUASI, None, "displacement")
+        far = max(far, way * sum(abs(b[1] - a[1]) for a, b in zip(points, points[1:])))
+    return far
+
+
+def _lasts(study, rows):
+    """About how long the solve takes (seconds). rows: plan's."""
+    import Part
+
+    from . import simulation_simplify as simplify
+
+    sim = studies._sim()
+    shapes = [simplify.shape_of(study, b) for b in sim.study_bodies(study)]
+    usual = sim._global_size(study, Part.makeCompound(shapes))
+    nodes = core.mesh_nodes([(shape.Volume, usual) for shape in shapes])
+    nodes += rules.BEND_NODES * sum(face.Area / size**2 for _body, face, size, _many in rows)
+    return rules.lasts(_farthest(study), min(row[2] for row in rows), nodes)
+
+
 def _own(study):
     """{(body name, element name, "" for the whole body): (size mm, label)} of the Local Mesh Controls: they
     count, and where two are on one face the smaller."""
@@ -167,4 +195,8 @@ def checks(study):
         if many and body.Name not in said:
             said.add(body.Name)
             out.append(("warning", rules.MANY_BENDS % (body.Label, core.fmt(size, 3))))
+    if rows and not rows[0][3]:
+        seconds = _lasts(study, rows)
+        if seconds > rules.LONG:
+            out.append(("warning", rules.TAKES_LONG % rules.lasts_text(seconds)))
     return out

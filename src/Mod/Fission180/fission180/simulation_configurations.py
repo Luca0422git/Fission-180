@@ -355,6 +355,8 @@ def _stopped(kind, done):
         return nl.CRUSHED % nl.moment_label(kind, done["moments"][-1]).lower()
     if done.get("went_in"):
         return meets.WENT_IN % (nl.moment_label(kind, done["moments"][-1]).lower(), *done["went_in"])
+    if done.get("stopped"):
+        return nl.STOPPED_BY_HAND % nl.share_text(done["reached"] / done["end"])
     return nl.stopped_sentence(
         kind, done["reached"], done["end"], bool(done.get("yields_at")), bool(done.get("contact"))
     )

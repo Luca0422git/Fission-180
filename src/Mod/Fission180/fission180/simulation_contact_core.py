@@ -39,6 +39,34 @@ MANY_BENDS = (
 )
 
 
+# How long a solve takes, measured on two hooks (10 012 and 12 743 nodes, one core): about 25 rounds for every
+# element of the rounded edges that a part goes along, 0.1 ms a node each. Some find no balance the first time:
+# up to three times that.
+ROUNDS, PER_NODE, AGAIN = 25.0, 1.0e-4, 3.0
+BEND_NODES = 40.0  # for every element of size x size on a rounded edge: the mesh round it is small too
+LONG = 300.0  # seconds that are worth a word
+TAKES_LONG = (
+    "Parts that run over small rounded edges take long to solve: this study roughly %s. Cancel keeps the moments "
+    "it has solved by then."
+)
+
+
+def lasts(way, size, nodes):
+    """About how many seconds a solve takes in which a part goes `way` mm along edges with elements of `size` mm."""
+    return ROUNDS * way / size * PER_NODE * nodes
+
+
+def lasts_text(seconds):
+    """'10 to 30 minutes', '1 to 3 hours': from a solve that works at once to one that needs more tries,
+    rounded up."""
+    most = AGAIN * seconds
+    if most <= 3600.0:
+        low, high = (int(math.ceil(s / 300.0)) * 5 for s in (seconds, most))
+        return "%d to %d minutes" % (low, high)
+    low, high = (int(math.ceil(s / 3600.0)) for s in (seconds, most))
+    return "%d to %d hours" % (low, max(high, low + 1))
+
+
 def coarse_bend(radius, size):
     """Whether elements a person chose are too large for a rounded edge. (Half a millimetre on a radius of 0.3
     was; half the radius got through as well.)"""

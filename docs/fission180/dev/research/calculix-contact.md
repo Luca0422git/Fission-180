@@ -44,8 +44,7 @@ Arm 20 long, 2 thick, 1 wide, nose 0.667 over the catch, ramps 30 and 45 degrees
 | half-way up the ramp, in | 0.204 N | 0.231 N | 0.232 N |
 | half-way up the ramp, out | 0.356 N | 0.273 N | 0.280 N |
 
-3368 rounds; 136 of 582 increments were tried in vain and took more than half of them. Earlier bare decks stopped at the crest
-(contact looked at from one side only, or other controls).
+Of 3368 rounds more than half went into increments tried in vain.
 
 **Whether it gets over is luck until the rounded edges are fine.** First 1.5 mm of the way, nose 0.5 mm, three sizes on the
 rounded edges (as the nose, 0.15, 0.1 mm for a radius of 0.3), steps that grow to twice or 1.25 times:
@@ -79,6 +78,7 @@ two moments at the crest (up to 13 %):
 So the product tries 5 E / h, the same with shorter steps, then 1 and 0.2 E / h (`simulation_quasi.py`).
 
 One processor or four: 29.5 s, 24.7 s with two, 23.3 s with four (on a machine with other work).
+A whole hook, in and out (10 012 nodes): 2614 rounds, 2734 s, about 25 rounds for every element of the rounded edge it goes along.
 
 **The bare formula is not enough for a ramp** (P = 3 E I y / L^3, W = P (mu + tan a) / (1 - mu tan a)). Static run to half height,
 E 1800, noses of 0.5, 0.25, 0.125 mm:
@@ -93,34 +93,28 @@ E 1800, noses of 0.5, 0.25, 0.125 mm:
 | | Outcome |
 |---|---|
 | plain | stops at the first touch, in balance (see below) |
-| a carrier of `*MASS` elements in place of the prescribed movement | stops the same way: their energy is not in CalculiX's sum |
 | ballast, 10 periods a way, smallest increment 1/100 of the largest | whole way, but it swings: 0.22 to 0.37 N, kinetic energy up to 24 % |
 | ballast, 20 periods, 1/100 | whole way in and back, 0.278 to 0.343 N, kinetic energy at most 4.4 %; 1600 increments, 3728 rounds, 1147 s |
-| the same, ballast x 100, smallest 1/20 (way in only) | hardly cheaper: 748 increments for 830 |
 | ballast, 300 equal increments a way (`DIRECT`; way in only) | 875 rounds for 1921, same forces; **stops on the ramp at 5 E / h** |
-| 180 or 120 equal ones | stop under the catch |
-| equal ones without ballast | stop at the first touch |
+| 180 or 120 equal ones; any without ballast | stop under the catch; at the first touch |
 
 Why it stops: at a new touch CalculiX compares its sum of energies with that at the start, and asks for shorter increments
 when it is off. The work of a prescribed movement is not in that sum. The **ballast** is one free element far away, whose energy
 is so large that the sum stays right in percent. It switches that check off, it does not repair it, so the energies and the forces
 that stand alone have to be judged by us. After every touch the solver also goes down to its shortest increment and lets it grow
 by 1 % at a time: that, not the ballast, sets the price.
-
-One place on the ramp says little in these runs: the force swings from one 0.1 mm to the next. The slow way never ran a hook
-through the product.
+The slow way never ran a hook through the product.
 
 ## A ring pressed on a shaft
 
-Shaft 20, ring 40 outside, 20 long, 0.1 too tight, friction 0.15, steel, elastic, a quarter, 3 mm elements, 3522 nodes, 187 to
-223 s, static, through the product. Lame's pressure times friction gives the push.
+Shaft 20, ring 40 outside, 20 long, 0.1 too tight, friction 0.15, steel, elastic, a quarter, 3 mm elements. Lame's pressure
+times friction gives the push: 70.7 kN when it is in.
 
-| In by (mm) | 3 | 6 | 9 | 12 | 15 | 18 | 20 |
-|---|---|---|---|---|---|---|---|
-| push, kN | 21.9 | 33.0 | **67.2** | 55.2 | 64.8 | 71.3 | 74.0 |
-| formula, kN | 10.6 | 21.2 | 31.8 | 42.4 | 53.0 | 63.6 | 70.7 |
-
-The end is 4.7 % off. The 67 kN at 9 mm is **not explained**, so this is no proof. Pressure and hoop stress were not compared.
+**A whole element in one increment is too much.** The push stood out once: 67.2 kN at 9 mm, with 33.0 at 6 and 55.2 at 12. In that
+increment the shaft had moved 3 mm, one element. With at most 0.75 mm the same bare deck has no such moment, and took 103 s. So an
+increment takes a part no farther than a third of the larger elements that touch (`simulation_contact_core.longest`).
+On the way in the push still lies about 11 kN above Lame's line and meets it at the end; whether that is the ring beyond the
+contact holding on too is not proved yet (`sim_quasi_check.ring_half`).
 
 ## Not done
 

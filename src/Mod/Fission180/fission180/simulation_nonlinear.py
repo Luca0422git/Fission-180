@@ -172,6 +172,7 @@ class Steps(meeting.Meeting, studies.Side):
         self.fields = None
         self.crushed = False  # whether moments were left out: a mesh element lost its volume there
         self.reached = 0.0
+        self.stopped = False  # the person stopped it, and wants what it has solved
         self.pace = 1.0  # how long the solver's clock takes for 1 of the study's (simulation_slow.py)
         self._fresh_meeting()
 
@@ -650,10 +651,13 @@ class Steps(meeting.Meeting, studies.Side):
         for nodes in plain.volumes.values():
             used.update(nodes)
         self.fields, self.node_ids = [], []
+        whole = max(map(len, found.values()), default=0)
         for k, t in self._moments(stamps):
             tables = found[stamps[k]]
             if "DISP" not in tables or "STRESS" not in tables:
                 continue
+            if self.stopped and len(tables) < whole:
+                continue  # (it was stopped while it wrote this one)
             ids, values = tables["DISP"]
             keep = [i for i, n in enumerate(ids) if n in used]
             if not self.node_ids:
@@ -994,6 +998,7 @@ class Steps(meeting.Meeting, studies.Side):
             "tries": len(self.tries),
             "crushed": self.crushed and not self.went_in,
             "went_in": list(self.went_in or ()),
+            "stopped": self.stopped,
             "safety_basis": sim.study_basis(job.study),
         }
         self._whole(load)

@@ -679,8 +679,11 @@ def cancel():
         RUN["queue"] = []
         job = RUN["job"]
         if job is not None:
-            job.cancel()
-            log("solve cancelled")
+            if job.stop_early():  # (a second Cancel stops the reading too)
+                log("solve stopped: the moments it has solved are kept")
+            else:
+                job.cancel()
+                log("solve cancelled")
         _update_status()
     except Exception as exc:
         warn("cancel: %s" % exc)

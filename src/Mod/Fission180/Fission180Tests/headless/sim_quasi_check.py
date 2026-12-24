@@ -11,6 +11,7 @@ import math
 import os
 import shutil
 import tempfile
+import time
 
 import FreeCAD as App
 import numpy as np
@@ -112,14 +113,7 @@ def pin_pushes(doc):
 def bent_onto(doc):
     """A beam that a force bends 30 mm down comes to rest on a block 8 mm under it: the two carry the
     force, and the beam does not pass through."""
-    beam = block(doc, "Beam", (100, 6, 2), (0, 0, 20))
-    under = block(doc, "Block", (6, 6, 12), (60, 0, 0))
-    study = study_of(doc, [beam, under], 6.0, friction=0.0, step_intervals=4)
-    steps.set_choice(study, beam, {"model": "elastic"})
-    root, foot = hold(study, [flat(beam, 0, 0.0)]), hold(study, [flat(under, 2, 0.0)])
-    base.push(
-        study, "force", [flat(beam, 0, 100.0)], magnitude=75.0, direction="vector", vector=[0, 0, -1]
-    )
+    study, root, foot = beam_over_block(doc)
     last = solve(study)["moments"][-1]
     up = [last["reactions"][item.Label][2] for item in (root, foot)]
     check("Beam bent onto a block: both carry, N", 75.0, sum(up), 0.1)
@@ -129,6 +123,43 @@ def bent_onto(doc):
     low = min(d.z for p, d in zip(res.points, res.displacements()) if abs(p.z - 20) < 1e-4 and 59 < p.x < 67)
     if low < -8.5:
         bad("the beam went %s mm down, into the block 8 mm under it" % -low)
+
+
+def beam_over_block(doc):
+    """(study, what holds the beam, what holds the block)"""
+    beam = block(doc, "Beam", (100, 6, 2), (0, 0, 20))
+    under = block(doc, "Block", (6, 6, 12), (60, 0, 0))
+    study = study_of(doc, [beam, under], 6.0, friction=0.0, step_intervals=4)
+    steps.set_choice(study, beam, {"model": "elastic"})
+    root, foot = hold(study, [flat(beam, 0, 0.0)]), hold(study, [flat(under, 2, 0.0)])
+    base.push(
+        study, "force", [flat(beam, 0, 100.0)], magnitude=75.0, direction="vector", vector=[0, 0, -1]
+    )
+    return study, root, foot
+
+
+@case
+def stopped(doc):
+    """The same beam, stopped by the person on the way: the moments solved by then are results like any."""
+    study, root, _foot = beam_over_block(doc)
+    job = sim.Job(study)
+    if job.stop_early():
+        bad("a job that has solved nothing says it keeps something")
+    asked, end = False, time.time() + 600
+    while job.poll() == "running" and time.time() < end:
+        if not asked and job.stage == "solve" and job._side._sta()[0] > 0.3:
+            asked = job.stop_early()
+        time.sleep(0.05)
+    done = job.summary if job.state == "done" else None
+    if not asked or not done:
+        return bad("stopped on the way: %s, %s, %s" % (asked, job.state, job.message))
+    rows = [row for row in done["moments"] if row["seconds"] > 0]
+    if not 0.3 < done["reached"] < 1.0 or not rows or rows[0]["seconds"] != 0.25:
+        bad("stopped on the way: %s of the way, moments %s" % (done["reached"], [r["seconds"] for r in rows]))
+    check("Stopped on the way: what the beam's root carries, N", 18.75, rows[0]["reactions"][root.Label][2], 0.1)
+    said = " ".join(nl.sentences(KIND, done))
+    if "You stopped" not in said:
+        bad("nothing says that the person stopped it: %s" % said)
 
 
 @case

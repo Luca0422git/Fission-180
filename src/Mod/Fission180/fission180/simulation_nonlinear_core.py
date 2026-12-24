@@ -561,6 +561,9 @@ def strain_text(value):
     return "%s %%" % fmt(100.0 * value, 3)
 
 
+STOPPED_BY_HAND = "You stopped the solve at %s of the way. What it had solved by then is kept; the rest is missing."
+
+
 def stopped_sentence(kind, reached, end, yielding, contact):
     """What it means that the solver stopped before the end."""
     if kind in (NONLINEAR, QUASI):
@@ -606,6 +609,8 @@ def sentences(kind, done, length=None, stress=None):
         out.append(CRUSHED % moment_label(kind, rows[-1]).lower())
     elif done.get("went_in"):
         out.append(meets.WENT_IN % (moment_label(kind, rows[-1]).lower(), *done["went_in"]))
+    elif reached < end * (1 - 1e-6) and done.get("stopped"):
+        out.append(STOPPED_BY_HAND % share_text(reached / end))
     elif reached < end * (1 - 1e-6):
         out.append(
             stopped_sentence(kind, reached, end, bool(done.get("yields_at")), bool(done.get("contact")))

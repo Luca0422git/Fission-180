@@ -203,6 +203,18 @@ class TestSofter(unittest.TestCase):
         self.assertTrue(slow.sank(0.02, 1.0, 0.5))
 
 
+class TestLasts(unittest.TestCase):
+    def test_the_two_hooks_that_were_measured(self):
+        """2734 s for the first one, on one core."""
+        self.assertAlmostEqual(slow.lasts(12.0, 0.1, 10012) / 2734.0, 1.0, delta=0.15)
+
+    def test_in_words(self):
+        self.assertEqual(slow.lasts_text(3000.0), "1 to 3 hours")
+        self.assertEqual(slow.lasts_text(310.0), "10 to 20 minutes")
+        self.assertEqual(slow.lasts_text(1190.0), "20 to 60 minutes")
+        self.assertEqual(slow.lasts_text(1201.0), "1 to 2 hours")
+
+
 class TestLongest(unittest.TestCase):
     def test_a_part_goes_a_third_of_an_element_at_a_time(self):
         self.assertAlmostEqual(slow.longest(24.0, 3.0), 1.0 / 24.0)
