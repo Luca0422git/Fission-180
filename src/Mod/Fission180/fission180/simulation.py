@@ -1058,7 +1058,7 @@ def _local_shape(obj):
             tuple(round(x, 9) for x in own.Placement.toMatrix().A),
         )
         hit = _LOCAL_SHAPES.get(key)
-        if hit is not None:
+        if hit is not None and hit[0].isSame(own):
             return hit[1]
     except Exception:
         key = None
