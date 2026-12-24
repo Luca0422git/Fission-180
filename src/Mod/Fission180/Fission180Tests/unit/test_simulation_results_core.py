@@ -809,7 +809,7 @@ class ReportTests(unittest.TestCase):
         self.assertEqual(core.dated("doubt", "Do not trust", True)[0], "doubt")
         self.assertEqual(core.dated("none", "", True), ("none", ""))
         page = "".join(core._study_html({"out_of_date": True, "verdict": ("above", "Strong", [])}))
-        self.assertIn('class="verdict old"><b>Out of date, solve again', page)
+        self.assertIn('class="verdict meets"><b>Out of date, solve again', page)
         self.assertNotIn('class="verdict above"', page)
 
     def test_empty_report(self):
