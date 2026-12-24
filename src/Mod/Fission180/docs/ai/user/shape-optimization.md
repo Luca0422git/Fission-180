@@ -43,6 +43,11 @@ The shape is built from small cubes, so an area thinner than a cube keeps one wh
   that edge. Check the bolt and what it presses on separately.
 - **Amber, "Close to the limit ... could not be checked on a finer mesh"**: it passed once, narrowly, and nothing confirms it. Let a bit
   more material stay.
+- **Amber, "The elements at another small inside corner stayed too long to see how high its stress is"**: the check looks at the part
+  through a net of small elements. Beside a tiny face the net can be too coarse to see how hard that corner works, even after three
+  nets, each finer. It may be strong enough, but nobody has seen it. A finer **Detail**, or a bit more material, mostly helps.
+- **Amber, "nobody can judge the stress in one inside corner"**: a hair-thin face lies beside a very big one there. Solve again with
+  another Detail or a slightly different weight.
 - **Amber, "Close to the limit ... it still got worse with every finer mesh"**: some spot works harder the closer one looks, and what
   is left to your limit is less than what the last look took away. Let a bit more material stay.
 - **"The highest stress is in a crease between two flat faces of the new skin"**: your part is rounder there than its flat faces, so the

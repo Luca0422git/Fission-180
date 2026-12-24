@@ -78,19 +78,37 @@ drawn with 4 to 12 flat sides in a part 10 to 20 mm wide, against the round hole
 | Turn of the crease | highest that was needed | what it counts with |
 |---|---|---|
 | 30 degrees and less | 0.96 | 1 |
-| 36, 40, 45 degrees | 1.07, 1.05, 1.07 to 1.15 | 1.04, 1.07, 1.10 |
+| 36, 40, 45 degrees | 1.07, 1.05, 1.07 to 1.15 | 1.08, 1.13, 1.20 |
 | 60 degrees | 1.35 to 1.59 | 1.45 |
 | 72 to 90 degrees | 1.82 to 2.07 | 2 |
 
 Between those the factor goes in straight lines, so no step makes the number jump from one body to the next. Faces wider than half the thickness
-of the part add up to 0.25 (all of it from 0.83 of the thickness on; the higher numbers in the table are such faces, and so is the
-worst shallow one, 1.23 at 35 degrees). So it lies above every hole, notch and corner that was measured, by 2 % at least. Up to
+of the part add up to 0.30 (all of it from 0.9 of the thickness on; the higher numbers in the table are such faces, and so is the
+worst shallow one, 1.23 at 35 degrees).
+
+A corner that stands alone is another case: nothing rounder is drawn beside it, so the hardest place cannot lie between two of them. Measured
+the same day on 48 single notches (2, 5 and 10 mm deep circles, 45 to 90 degrees, the corner at the hardest place and 15 and 30 degrees
+beside it, pulled and bent, against the round notch through the same three points):
+
+| Turn | highest that was needed | what it counts with |
+|---|---|---|
+| 45 degrees | 1.46 | 1.50 |
+| 60 degrees | 1.46 | 1.50 |
+| 75 degrees | 1.51 | 1.55 |
+| 90 degrees and more | 1.75 | 1.75 |
+
+Wide faces are in there, so they add nothing; and it never counts with more than one of a row does. Alone means: on both sides the skin goes
+on for a face's width beyond the corner's own two faces without another inside crease of 15 degrees. In doubt it is one of a row.
+
+So the factor lies above every hole, notch and corner that was measured, and a test keeps those 108 points and compares them. Up to
 1.1 the number counts as settled. Above that nobody can say whether the part has that stress: if it passes with the factor, it
 passes. If it passes only with the mean itself, the card is amber and gives both numbers. If the mean fails, it is red. Not measured: more
-than 90 degrees, and faces narrower than 0.17 mm; they count at least 2 times.
+than 90 degrees, and faces narrower than 0.17 mm (they count at least 2 times).
 
 Where the new skin meets a flat face that stays, in a corner of more than 30 degrees, the corner is real and its stress has no final value
-either. It counts in the same way, at least 1.5 times the mean, 2 times over 90 degrees, always "not settled". On a printed bracket the rule gives
+either. Its mean counts 1.5 times, always "not settled": as much to spare as at a sharp corner that a person drew. Beside a round face the
+same mean is taken, on both faces as far as on the flat one (at most 0.2 of the round one's radius), and it counts with the factor of its turn from the first table;
+a single point there climbed without end (24 December 2026, a bracket: 487, then 954 MPa). On a printed bracket the rule gives
 65.6, 66.4 and 68.5 MPa on ever finer meshes, its smooth form 63.0 (one point: 80, 98, 164). A held edge is compared with the mean, not
 with such a careful number.
 
@@ -100,15 +118,24 @@ the mean of the skin round it said 2.51). Right at that end the crease has no fi
 Every crease is looked at with its factor, not only those where a node is high: a steep one can be the weakest place although
 the highest node is elsewhere.
 
+**Splinters and small faces.** The shape is made from cubes, and nothing much smaller than a cube is in it. A face that is only a splinter
+says nothing about the shape, but its two creases would count with next to no mean and next to no turn. So no mean reaches less far than
+0.1 of a cube, and where a face is narrower than that, the corner is judged across it: the whole turn, and the faces beyond. A crease that
+would need more than 200,000 pieces of skin for its mean cannot be judged: amber, and said.
+
 **A second check that is one.** A smaller element size alone can leave the mesh as it was, where the held edges and the round faces set
 it. So the finer check puts elements less than half as long at the places the first numbers came from and at those within a tenth of
 them, turns half as far per element, and then compares the lengths at the place that decides now with those that were there before: not at
 least a quarter shorter, it is meshed once more with that place too; still not, there is no second answer, and the card says "could not
 be checked on a finer mesh", in amber. A place far from deciding, or one that has the smallest elements there are, does not stop it. Long
 elements beside an inside crease between two flat faces of the new skin read the stress there far too low (one body: 85 MPa, then 108,
-156 and 246). So when the elements at the highest stress are longer than 0.3 of the narrower face there, a pass by less than 1.5 times is
-checked again, not 1.25. That goes for each load case by itself, and a third mesh is made for it only when the number itself is
-the mean of such a crease; a held edge that has settled is no reason. If the body lost more from the first to the second mesh than what is left to the limit (2.43, then
+156 and 246). So when the elements at the highest stress are longer than 0.2 of the narrower face there, which is as far as the mean reaches, a pass by less than 1.5 times is
+checked again, not 1.25. A crease that is not the highest place yet can be too (a body of 40.5 g: 2.32 at one corner, then 1.58, 1.54 and 1.54 at another, whose elements
+had been too long). How much such elements hide was measured on 128 creases of four grown bodies, on an earlier mesh against the last one: up to 0.3 of
+the face the mean read 0.85 of the later one or more, with longer ones as little as 0.54, whatever the turn. So there is no green while a crease with elements longer than
+0.3 of its narrower face shows less than 1.9 times the wanted safety factor. A second look is also made for "somewhere between 1.80 and 2.53": from such elements neither number can be trusted. That goes for each load case by itself, and the next mesh gets shorter elements at every such crease (the 40 weakest) and keeps those of the mesh before. A third mesh is made only when the number itself is still
+the mean of a crease with too long elements, or one under 1.9 times is still left; after the third it is amber, "stayed too long". A held edge that has settled is no reason. (Small elements at every
+steep corner from the first mesh on would cost 2.5 to 2.9 times the nodes, and were left out.) If the body lost more from the first to the second mesh than what is left to the limit (2.43, then
 2.19 of 2 asked: 11 % lost, 9.5 % left), a third mesh is made; each load case is looked at by itself. When that is still so there, or it cannot be made, it is no pass: amber, "it still got worse
 with every finer mesh". "Lightest" then tries a stronger part: up to five, each asked for a little
 more than what was missing (5, 10, 20 %), and the best of all is kept, never just the last. At a sharp inside corner of the
