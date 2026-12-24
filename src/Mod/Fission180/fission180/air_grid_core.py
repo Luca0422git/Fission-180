@@ -182,6 +182,8 @@ class Options:
     edges: Any = None  # (x, y, z) arrays of grid planes in mm: used as they are, instead of `cells`
     gap_cells: int = SURE_GAP  # this many cells across an air gap between two solids, if `cells` allows
     growth: float = 1.3  # how much larger a cell may be than the one before it
+    wall: float = 1.0  # mm: the first cell on the outside of a body standing in open air
+    spots: bool = True  # small cells where a chip sits on a badly conducting board (see _hot_plates)
     turbulence: str = "auto"  # "auto" | "laminar" | "lvel" (always)
     radiation: bool = True  # to the surroundings and between parts, by Solid.emissivity
     check: bool = True  # solve a coarser grid too: gives the start and the error estimate
@@ -201,7 +203,7 @@ class SolidResult:
     power: float  # W made in it
     to_air: float  # W given to the air
     radiated: float  # W sent to the surroundings
-    unsure: Optional[float] = None  # K: how far `highest` may be off because of the grid
+    unsure: Optional[float] = None  # K: how far `highest` may be off because of the grid; None: not known
     cells: int = 0
     # Its hottest place over the last stretch of rounds, when the air never comes to rest (see `steadiness`):
     peak: float = math.nan  # degrees C: the highest it got; equal to `highest` when nothing swings
@@ -209,12 +211,15 @@ class SolidResult:
     swing: float = 0.0  # K: peak - valley, the full width
     drift: float = 0.0  # K: the average over the stretch's second half minus that over its first
     steady: str = "settled"  # "settled", "swings" (judge the peak) or "moving" (judge nothing)
+    vague: bool = False  # `unsure` is more than a quarter of its rise: do not judge it, use a finer grid
 
 
 STEADY = ("settled", "swings", "moving")  # from good to bad
 STILL = 0.5  # K: smaller moves mean nothing to a person ...
 STILL_PART = 0.01  # ... nor do moves smaller than this part of the rise above the room
 SWING_PART = 0.05  # of the rise: wider swings count only when their highest value comes back
+VAGUE_PART = 0.25  # of the rise: a part whose doubt is larger is not judged ...
+VAGUE = 1.0  # K: ... unless the doubt is smaller than this
 
 
 def steadiness(rise, swing, drift, peaks=math.nan):
@@ -283,6 +288,7 @@ class Result:
     seconds: float = 0.0
     coarse: Any = None  # the Result on the coarser grid, without its own `coarse`
     steady: str = "moving"  # the worst `steady` of its solids
+    wall_cells: float = 0.0  # part of the rise that is missing because the first cells at the walls are thick
 
     def named(self, items, name):
         for item in items:
@@ -620,6 +626,10 @@ class Grid:
         return out
 
 
+PLATE_CELLS = 3  # through a badly conducting plate that carries a heat source ...
+SOURCE_CELLS = 6  # along the plate across the heat source, and the same size next to it
+PLATE_RESISTS = 1e-3, 1.0  # m2 K/W: ... of this resistance (thickness / conductivity); a circuit board has 5e-3, metal
+# far less, and through an insulator hardly any heat goes at all
 WALL = 0.45  # of its thickness: so near may another plane come to a wall's face
 TOUCH = 0.1  # mm: parts closer than this touch
 
@@ -736,6 +746,41 @@ def _spread(planes, sizes, limits, largest, growth):
     return np.concatenate(edges)
 
 
+def _extent(solid):
+    """(low corner, high corner) of a body in mm, or None."""
+    pts = [np.asarray(b, float) for b in solid.boxes or ()]
+    if solid.mesh is not None and len(solid.mesh[0]):
+        pts.append(np.asarray(solid.mesh[0], float))
+    return (np.vstack(pts).min(axis=0), np.vstack(pts).max(axis=0)) if pts else None
+
+
+def _hot_plates(case):
+    """[per axis: [(from, to, cell), ...]]: where plates that conduct heat badly (circuit boards) touch a body that
+    makes heat: the plate's thickness, and along the plate the ends of that body, with the cell size wanted there. The
+    heat of a chip spreads inside the board on its way through and out from under its edges; with one cell from face
+    to face it seems to spread only behind half the board, and the chip comes out too hot."""
+    out = [[], [], []]
+    ends = [_extent(solid) for solid in case.solids]
+    makers = [e for e, solid in zip(ends, case.solids) if e is not None and solid.power]
+    for e, solid in zip(ends, case.solids):
+        if e is None or solid.held is not None:
+            continue
+        size = e[1] - e[0]
+        n = int(np.argmin(size))
+        k = float(np.broadcast_to(np.asarray(solid.conductivity, float), 3)[n])
+        if size[n] > 0.25 * np.delete(size, n).min() or not PLATE_RESISTS[0] <= size[n] * 1e-3 / max(k, 1e-9) <= PLATE_RESISTS[1]:
+            continue
+        near = TOUCH + 1e-6 * float(size.max())
+        on = [m for m in makers if m is not e and np.all(m[0] <= e[1] + near) and np.all(m[1] >= e[0] - near)]
+        if on:
+            out[n].append((float(e[0][n]), float(e[1][n]), float(size[n]) / PLATE_CELLS))
+        for m in on:
+            for a in range(3):
+                if a != n:
+                    out[a].append((float(m[0][a]), float(m[1][a]), float(m[1][a] - m[0][a]) / SOURCE_CELLS))
+    return out
+
+
 def make_grid(case, options):
     """The grid for a case: planes on every flat face, fine near them and in narrow gaps."""
     lo, hi = np.asarray(case.lo, float), np.asarray(case.hi, float)
@@ -778,6 +823,12 @@ def make_grid(case, options):
         limits.append(gap)
         sizes_at.append(face)
 
+    # a fan in the edge of the space blows through it like a duct: no still air around the outermost walls
+    duct = any(
+        min(o.lo[a], o.hi[a]) <= lo[a] + 1e-3 * size[a] or max(o.lo[a], o.hi[a]) >= hi[a] - 1e-3 * size[a]
+        for o in case.fans for a in [_opening_axis(o)]
+    )
+    plates = _hot_plates(case) if options.spots else [[], [], []]
     hot = [[], [], []]
     for solid in case.solids:
         if solid.power:
@@ -802,6 +853,9 @@ def make_grid(case, options):
             for a, b in hot[n]:  # whatever makes heat: three cells or more
                 inside = (mid > a) & (mid < b)
                 limit[inside] = np.minimum(limit[inside], max((b - a) / 3, 0.2 * largest))
+            for a, b, cell in plates[n]:
+                inside = (mid > a) & (mid < b)
+                limit[inside] = np.minimum(limit[inside], cell)
             for o in list(case.fans) + list(case.vents):
                 if n != _opening_axis(o):
                     a, b = sorted((o.lo[n], o.hi[n]))
@@ -813,6 +867,16 @@ def make_grid(case, options):
                 inside = (mid > r.lo[n]) & (mid < r.hi[n])
                 limit[inside] = np.minimum(limit[inside], r.size)
             sizes = np.where(sizes_at[n], 0.4 * largest, np.inf)
+            # The outermost walls: still air rises along them in a layer of some 5 mm, whatever the size of the space,
+            # and cells thicker than a fifth of it take up too much heat (air_benchmarks.cube_warm: 20 % at 0.4).
+            faces = np.flatnonzero(sizes_at[n][1:-1]) + 1
+            if len(faces) and not duct:
+                for end, at in ((0, faces[0]), (1, faces[-1])):
+                    if case.side(SIDES[2 * n + end]).kind == "open" and not sizes_at[n][-end]:
+                        sizes[at] = min(sizes[at], options.wall)
+            for a, b, cell in plates[n]:
+                ends = np.minimum(np.abs(planes[n] - a), np.abs(planes[n] - b)) < 1e-6 * size[n] + TOUCH
+                sizes[ends] = np.minimum(sizes[ends], cell)
             out.append(_spread(planes[n], sizes, limit, largest, growth))
         return out
 
