@@ -289,9 +289,7 @@ class Skin:
             self.rounds = []
             for row in self.round:
                 flat = [n for n in row["faces"] if self.normals[n] is not None]
-                if row["corner"] is None:
-                    row["corner"] = self._inside_corner(row["edge"], row["faces"])
-                if len(flat) != 1 or row["corner"] < FLAT or all(self._drawn(n) for n in row["faces"]):
+                if len(flat) != 1 or self._corner(row) < FLAT or all(self._drawn(n) for n in row["faces"]):
                     continue
                 edge, n = row["edge"], flat[0]
                 other = next(q for q in row["faces"] if q != n)
@@ -300,7 +298,7 @@ class Skin:
                 width = min(float(Crease(line[0], line[-1], (), (), (), 0.0, line).far(away).max()), self._size(other))
                 middle = edge.valueAt(0.5 * (edge.FirstParameter + edge.LastParameter))
                 normal = np.array(tuple(self.faces[other].normalAt(*self.faces[other].Surface.parameter(middle))))
-                crease = Crease(line[0], line[-1], (n, other), (self.normals[n], normal), (width, width), row["corner"], line)
+                crease = Crease(line[0], line[-1], (n, other), (self.normals[n], normal), (width, width), self._corner(row), line)
                 crease.round, crease.joint, crease.skin = True, False, False
                 self._over(crease)
                 crease.widths = (crease.widths[0],) * 2  # (as far on the face that stays: as in a corner with a flat one)
@@ -412,14 +410,12 @@ class Skin:
             t = np.clip(((p - a) * way).sum(1) / np.maximum((way * way).sum(1), 1e-18), 0.0, 1.0)
             if np.linalg.norm(p - a - t[:, None] * way, axis=1).min() > reach or not all(self._drawn(n) for n in row["faces"]):
                 continue
-            if row["corner"] is None:
-                row["corner"] = self._inside_corner(row["edge"], row["faces"])
-            if row["corner"]:
+            if self._corner(row):
                 return row
         return None
 
     def _turns(self, edge, faces):
-        """How many degrees an inside corner between two round faces turns at eight places along it; 0 where it is an outside edge. By where the
+        """How many degrees an inside corner beside a round face turns at eight places along it; 0 where it is an outside edge. By where the
         edge runs in each face and which way round it goes: to ask the body whether a point is inside it takes 0.2 s in a grown form."""
         import numpy as np
 
@@ -436,8 +432,18 @@ class Skin:
             out.append(2.0 * math.degrees(math.asin(min(0.5 * float(np.linalg.norm(one - two)), 1.0))) if into @ two > 0.0 else 0.0)
         return out
 
+    def _corner(self, row):
+        """How many degrees the inside corner of a row of self.round turns where it is steepest; 0 for an outside edge and a smooth one."""
+        if row["corner"] is None:
+            try:
+                most = max(self._turns(row["edge"], row["faces"]))
+            except Exception:  # (an edge that does not say where it runs in its face)
+                most = self._inside_corner(row["edge"], row["faces"])
+            row["corner"] = most if most >= FLAT else 0.0
+        return row["corner"]
+
     def _inside_corner(self, edge, faces):
-        """How many degrees an inside corner beside a round face turns; 0 for an outside edge and a smooth one."""
+        """The same at the middle of an edge, asked of the body itself."""
         middle = edge.valueAt(0.5 * (edge.FirstParameter + edge.LastParameter))
         normals = []
         for n in faces:
@@ -897,9 +903,7 @@ class Skin:
         if self.lines is None:
             self.lines = [(c.a, c.b, NEAR) for c in self.creases if c.sharp > JOINT and not any(self._free(n) for n in c.faces)]
             for row in self.round:
-                if row["corner"] is None:
-                    row["corner"] = self._inside_corner(row["edge"], row["faces"])
-                if row["corner"] > JOINT and all(self._drawn(n) for n in row["faces"]):  # (drawn with straight pieces: a node lies a little beside them)
+                if self._corner(row) > JOINT and all(self._drawn(n) for n in row["faces"]):  # (drawn with straight pieces: a node lies a little beside them)
                     self.lines += self._bits(row["edge"])
         return self.lines
 

@@ -1250,6 +1250,7 @@ def the_sharp_corner():
     check("... the round one is green in both", all(score.verdict(two, two["safety"] / f)[0] == score.GOOD for f in (1.4, 1.55)))
     App.closeDocument(doc.Name)
     _new_on_round()
+    _twisted()
 
 
 def _new_on_round():
@@ -1325,6 +1326,32 @@ def _new_on_round():
         asked = [skin._inside_corner(row["edge"], row["faces"]) for row in rows]
         check("inside corners of %s" % name, rows and all((max(t) > 0.0) == (a > 0.0) for t, a in zip(turns, asked)), (turns, asked))
     App.closeDocument(doc.Name)
+
+
+def _twisted():
+    """A corner that is an outside edge at one end, flat in the middle and sharp at the other end: a flat face beside a twisted one."""
+    import FreeCAD as App
+    import Part
+
+    from fission180 import shape_study_creases as creases
+
+    def section(x, z):
+        points = [App.Vector(x, *p) for p in ((-20, -40), (-20, 0), (0, 0), (20, z), (20, -40))]
+        return Part.makePolygon(points + points[:1])
+
+    twisted = Part.makeLoft([section(0, -20), section(60, 20)], True, True).Solids[0]
+    far = Part.makeBox(1, 1, 1, App.Vector(900, 0, 0))
+    for name, drawn in (("drawn", twisted), ("of the new skin", far)):
+        skin = creases.Skin(twisted, drawn, _one_tet())
+        (row,) = [r for r in skin.round if max(skin._turns(r["edge"], r["faces"])) > 30.0 and abs(r["edge"].CenterOfMass.y) < 1e-6]
+        turns = skin._turns(row["edge"], row["faces"])
+        check("a corner %s, flat at its middle and sharp further along: how steep" % name, min(turns) == 0.0 and abs(max(turns) - math.degrees(math.atan(0.875))) < 0.5
+              and skin._inside_corner(row["edge"], row["faces"]) == 0.0, turns)
+        if drawn is twisted:
+            check("... it has its own number", any(abs(a[1]) + abs(a[2]) < 1e-6 for a, _b, _c in skin._own_lines()), len(skin._own_lines()))
+        else:
+            mine = [c for c in skin._beside_round() if abs(c.a[1]) + abs(c.a[2]) + abs(c.b[1]) + abs(c.b[2]) < 1e-6]
+            check("... its mean is asked for", len(mine) == 1 and mine[0].turn > 30.0, [c.turn for c in mine])
 
 
 def _one_tet():
