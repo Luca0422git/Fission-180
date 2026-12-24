@@ -101,13 +101,26 @@ class Verdict(unittest.TestCase):
         self.assertAlmostEqual(score.least_share(problem, 3.0), (72 + 9 * 19) / 720)
         self.assertIn("at least 21 %", score.too_little(0.1, score.least_share(problem), 1.0, "medium"))
 
+    def test_a_pass_on_one_mesh_needs_twice(self):
+        """A bar with a slot whose corners of 1.6 mm the first mesh hardly saw: 3.76, 3.05 and 2.93 of 3 (2026-12-24)."""
+        def answers(*numbers):
+            return [{"safety": n, "movement": 0.1, "cases": [{"safety": n, "rough": False, "long": False, "least": None}]} for n in numbers]
+
+        meshes = (3.762, 3.052, 2.927)
+        self.assertEqual([score.once_more(answers(*meshes[:n]), 3.0) for n in (1, 2, 3)], [True, True, False])
+        self.assertEqual(score.verdict(score.together(answers(*meshes), 3.0), 3.0)[0], score.WEAK)
+        self.assertNotEqual(score.verdict(score.together(answers(*meshes[:1]), 3.0, 0.0, "No room."), 3.0)[0], score.GOOD)
+        self.assertTrue(score.once_more(answers(5.99), 3.0))
+        self.assertFalse(score.once_more(answers(6.01), 3.0))
+        self.assertFalse(score.once_more(answers(5.9, 5.7), 3.0))  # (the two agree)
+
     def test_a_finer_mesh_that_is_still_too_coarse(self):
         def answer(safety, rough):
             return {"safety": safety, "movement": 0.1, "rough": rough, "long": rough}
 
         # elements too long at the crease with the highest stress: under 1.5 times a pass is looked at again, on the second mesh too
         self.assertTrue(score.once_more([answer(2.9, True)], 2.0))
-        self.assertFalse(score.once_more([answer(2.9, False)], 2.0))
+        self.assertFalse(score.once_more([answer(4.1, False)], 2.0))
         self.assertTrue(score.once_more([answer(2.9, True), answer(2.85, True)], 2.0))
         self.assertFalse(score.once_more([answer(2.9, True), answer(2.85, False)], 2.0))
         self.assertFalse(score.once_more([answer(2.9, True), answer(2.85, True), answer(2.84, True)], 2.0))
@@ -121,7 +134,7 @@ class Verdict(unittest.TestCase):
         self.assertFalse(score.once_more(rim[:2], 2.4))
         self.assertEqual(score.verdict(score.together(rim, 2.0), 2.0)[0], "good")
         self.assertTrue(score.once_more([dict(rim[0], cases=[{"safety": 2.6, "rough": True, "long": False}])], 2.0))
-        self.assertFalse(score.once_more([dict(rim[0], safety=2.6, cases=[{"safety": 2.6, "rough": False, "long": False}, rim[0]["cases"][1]])], 2.0))
+        self.assertFalse(score.once_more([dict(rim[0], safety=4.1, cases=[{"safety": 4.1, "rough": False, "long": False}, {"safety": 4.1, "rough": True}])], 2.0))
         self.assertEqual(score.verdict(score.together([answer(3.3, True), answer(3.2, True)], 2.0), 2.0)[0], "good")
 
     def test_a_sharp_corner_of_the_part_itself(self):
@@ -205,12 +218,12 @@ class Verdict(unittest.TestCase):
 
     def test_a_crease_that_the_mesh_cannot_see(self):
         """Free5's 40.52 g: 2.315 at one corner, and 1.579 on the next mesh at another whose elements had been too long (2026-12-24)."""
-        def answer(least):
-            return {"safety": 2.6, "movement": 0.1, "cases": [{"safety": 3.2, "rough": False, "least": least}, {"safety": 2.6, "rough": False, "least": None}]}
+        def answer(least, safety=2.6):
+            return {"safety": safety, "movement": 0.1, "cases": [{"safety": safety, "rough": False, "least": least}, {"safety": safety, "rough": False, "least": None}]}
 
-        self.assertTrue(score.once_more([answer(3.75)], 2.0))  # (elements too long show 0.54 of the stress at least: 3.8 may be 2.05)
-        self.assertFalse(score.once_more([answer(3.85)], 2.0))
-        self.assertFalse(score.once_more([answer(None)], 2.0))
+        self.assertTrue(score.once_more([answer(3.75, 4.1)], 2.0))  # (elements too long show 0.54 of the stress at least: 3.8 may be 2.05)
+        self.assertFalse(score.once_more([answer(3.85, 4.1)], 2.0))
+        self.assertFalse(score.once_more([answer(None, 4.1)], 2.0))
         # (the second mesh still cannot see one: a third)
         self.assertTrue(score.once_more([answer(2.95), answer(2.95)], 2.0))
         self.assertFalse(score.once_more([answer(2.95), answer(None)], 2.0))
@@ -235,11 +248,11 @@ class Verdict(unittest.TestCase):
 
     def test_a_crease_beside_the_limit(self):
         """Free6's, on three meshes: 3.781, 3.810 and 3.799 where 1.9 x 2 decides (2026-12-24)."""
-        def answer(least):
-            return {"safety": 2.6, "movement": 0.1, "cases": [{"safety": 2.6, "rough": False, "least": least}]}
+        def answer(least, safety=2.6):
+            return {"safety": safety, "movement": 0.1, "cases": [{"safety": safety, "rough": False, "least": least}]}
 
         for least, decides in ((1.88, True), (1.95, False), (2.1, False)):
-            self.assertEqual(score.once_more([answer(2.0 * least)], 2.0), decides, least)
+            self.assertEqual(score.once_more([answer(2.0 * least, 4.1)], 2.0), decides, least)
             self.assertEqual(score.once_more([answer(2.0 * least)] * 3, 2.0), decides, least)
             self.assertLess(least, score.WATCH)  # (all of them get shorter elements on a next mesh)
         self.assertEqual(score.verdict(score.together([answer(2.95), answer(None)], 2.0), 2.0)[0], score.GOOD)
@@ -406,8 +419,9 @@ class Verdict(unittest.TestCase):
         first = {"safety": 2.0015, "movement": 0.0517, "notes": ["a"], "element": 0.0}
         self.assertTrue(score.near_limit(first, 2.0))
         self.assertFalse(score.near_limit(dict(first, safety=1.9), 2.0))  # (too weak already)
-        self.assertFalse(score.near_limit(dict(first, safety=2.6), 2.0))
-        self.assertTrue(score.near_limit(dict(first, safety=2.6), 2.0, 0.052))
+        self.assertTrue(score.near_limit(dict(first, safety=3.9), 2.0))
+        self.assertFalse(score.near_limit(dict(first, safety=4.1), 2.0))
+        self.assertTrue(score.near_limit(dict(first, safety=4.1), 2.0, 0.052))
         self.assertFalse(score.near_limit(None, 2.0))
         both = score.together([first, {"safety": 1.804, "movement": 0.0515, "notes": ["b"], "element": 2.5}], 2.0)
         self.assertEqual((both["safety"], both["movement"], both["element"]), (1.804, 0.0517, 2.5))
@@ -430,7 +444,7 @@ class Verdict(unittest.TestCase):
         def mesh(safety, movement=0.05):
             return {"safety": safety, "movement": movement, "notes": ["m%g" % safety]}
 
-        self.assertFalse(score.once_more([mesh(2.6)], 2.0))  # (plenty of room: one mesh)
+        self.assertFalse(score.once_more([mesh(4.1)], 2.0))  # (plenty of room: one mesh)
         self.assertFalse(score.once_more([mesh(1.9)], 2.0))
         self.assertTrue(score.once_more([mesh(2.4)], 2.0))
         self.assertFalse(score.once_more([mesh(2.4), mesh(2.3)], 2.0))  # (4 % worse, 15 % left)
@@ -455,7 +469,7 @@ class Verdict(unittest.TestCase):
         self.assertEqual((state, text), (score.UNKNOWN, "Close to the limit: safety factor 2.19, wanted 2, and it could not be checked on a finer mesh: It did not get finer."))
         # elements too long for the crease it comes from: checked again from further away
         self.assertTrue(score.once_more([dict(mesh(2.9), rough=True)], 2.0))
-        self.assertFalse(score.once_more([dict(mesh(3.1), rough=True)], 2.0))
+        self.assertFalse(score.once_more([dict(mesh(4.1), rough=True)], 2.0))
         # the number has no settled value there: a narrow pass is none, a wide one is
         steep = dict(mesh(1.7), surely=3.4, open="an inside corner of 100 degrees")
         state, text = score.verdict(score.together([steep], 2.0), 2.0)

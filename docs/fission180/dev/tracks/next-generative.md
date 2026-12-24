@@ -107,7 +107,7 @@ part says how many that were.
 
 ## What I decided
 
-- **A narrow pass is not a pass yet.** Under 1.25 times the safety factor asked, the part is checked again on a finer mesh and the lower
+- **A narrow pass is not a pass yet.** Under twice the safety factor asked, the part is checked again on a finer mesh and the lower
   number counts (the rule of Shape Optimization); when the two differ by much, a third mesh decides, and a stress that keeps growing is no
   pass. The search begins at 1.3 times what was asked; once a part holds, the next ones aim at
   1.1 times. A lightest part that ends above 1.15 times says why it got no lighter, one that ends too weak why it got no stronger.

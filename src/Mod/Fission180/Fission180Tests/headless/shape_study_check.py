@@ -891,7 +891,8 @@ def the_review():
               and any("found again the faces" in n for n in sim.summary(study)["notes"]), (names, now, after["text"], sim.summary(study)["notes"]))
         made, checked = shape_study_body.create(study)
         sim.solve(checked)
-        near("and its check is loaded and held there too", sim.summary(checked)["stats"]["displacement"]["max"], after["new"]["movement"], 0.02)
+        # (0.3249 mm, 0.3330 mm on the finer mesh that the study's own check ends with)
+        near("and its check is loaded and held there too", sim.summary(checked)["stats"]["displacement"]["max"], after["new"]["movement"], 0.04)
         doc.undo()
     for item in sim.items(study, "all"):
         kept = item.References
@@ -1879,25 +1880,27 @@ def the_study():
         sim.solve(study)
         done = shape_study.found(study)
         check("weaker than asked for is weak, and says what to do", done["state"] == "weak" and "too weak as it is" in done["advice"]["text"], done["text"])
-        shape_study.set_criteria(study, {"goal": "light", "safety": 3.0})
-        fake.widths, fake.asked = [9.0, 8.6, 4.0], []  # (safety factors 0.14, 0.25 and 3.76)
+        # (widths far from 1.5 on every machine's mesh, and from twice that, where one mesh is enough: 9 mm has 0.14, 8.6 0.25, 7.4 0.83, 7 1.12,
+        # 4 3.76 on the first mesh and 2.93 on the third, 2 4.76. The body of 4 mm had 2.92 on Windows where 3 was asked)
+        shape_study.set_criteria(study, {"goal": "light", "safety": 1.5})
+        fake.widths, fake.asked = [9.0, 8.6, 4.0], []
         sim.solve(study)
         done = shape_study.found(study)
-        check("the lightest: tried again, stronger, until the check agrees", done["tries"] == 3 and done["state"] == "good"
-              and len(fake.asked) == 3 and fake.asked[2].safety > fake.asked[1].safety > fake.asked[0].safety == 3.0, (done["tries"], done["text"]))
+        check("the lightest: tried again, stronger, until the check agrees", done["state"] == "good" and abs(done["part"] - 0.762) < 0.002
+              and fake.asked[2].safety > fake.asked[1].safety > fake.asked[0].safety == 1.5, (done["tries"], done["text"]))
         # one that holds with half as much again to spare is no end: once more, between it and the one that just failed
-        fake.widths, fake.asked = [9.0, 5.5, 2.0, 4.0], []  # (0.14, 2.2, then 5, then 3.76)
+        fake.widths, fake.asked = [9.0, 8.6, 2.0, 4.0], []  # (and 4 mm again, the same body: the end)
         sim.solve(study)
         done = shape_study.found(study)
-        check("... and lighter again when it came out much too strong", done["tries"] == 4 and done["state"] == "good" and len(fake.asked) == 4
+        check("... and lighter again when it came out much too strong", done["tries"] == 5 and done["state"] == "good" and len(fake.asked) == 5
               and fake.asked[1].safety < fake.asked[3].safety < fake.asked[2].safety and abs(done["part"] - 0.762) < 0.002, (done["tries"], done["part"], done["text"]))
-        fake.widths, fake.asked = [9.0, 5.5, 2.0, 6.6, 6.2], []  # (both of the lighter ones are too weak)
+        fake.widths, fake.asked = [9.0, 8.6, 2.0, 7.4, 7.0], []  # (both of the lighter ones are too weak)
         sim.solve(study)
         done = shape_study.found(study)
         check("... twice at most, and the one that holds is kept", done["tries"] == 5 and done["state"] == "good" and len(fake.asked) == 5
               and abs(done["part"] - 0.881) < 0.002, (done["tries"], done["part"], done["text"]))
         # a try that comes out as a body that was checked already is not checked again, and ends the search
-        fake.widths, fake.asked, checked, keep = [9.0, 5.5, 2.0], [], [], checking.Check
+        fake.widths, fake.asked, checked, keep = [9.0, 8.6, 2.0], [], [], checking.Check
         checking.Check = lambda shape, setup, size=0.0, *more: checked.append((round(shape.Volume, 3), size)) or keep(shape, setup, size, *more)
         try:
             sim.solve(study)
@@ -2071,7 +2074,7 @@ def the_body():
     doc.UndoMode = 1
     body, study = cantilever(doc, kind="shape_optimization")
     shape_study.set_criteria(study, {"percent": 60.0, "safety": 1.5})
-    with StandIns():
+    with StandIns(widths=(4.0,)):  # (over twice what is asked on every machine: one mesh, like the study's own)
         sim.solve(study)
     done = shape_study.found(study)
     names = {o.Name for o in doc.Objects}
@@ -2092,7 +2095,8 @@ def the_body():
     check("it looks like the original", appearance.shown_look(made) == appearance.shown_look(body), appearance.shown_look(made))
     # (the card may say up to a tenth less: a held edge counts more there, and its mesh is finer)
     check("it says what the check said: safety", 0.98 < stats["safety"]["min"] / done["new"]["safety"] < 1.12, (stats["safety"]["min"], done["new"]["safety"]))
-    near("it says what the check said: movement", stats["displacement"]["max"], done["new"]["movement"], 0.02)
+    # (the study's usual mesh is stiffer than the check's: 0.1896 mm, 0.1945 mm, and 0.2001 mm on a fine one)
+    near("it says what the check said: movement", stats["displacement"]["max"], done["new"]["movement"], 0.04)
     check("making the body does not make the study out of date", not sim.out_of_date(study))
     doc.openTransaction("Cut")
     cut = made.newObject("PartDesign::SubtractiveBox", "Cut")
@@ -2315,6 +2319,22 @@ def the_thin():
     solid = shape_study.solid_of(study)
     check("one closed body", solid.isValid() and len(solid.Solids) == 1 and solid.isClosed(), len(solid.Faces))
     App.closeDocument(doc.Name)
+
+
+def the_slot():
+    """A pass on one mesh alone, 1.25 times what was asked: the corners of the slot, 1.6 mm round, are hardly seen by the first mesh (3.76, then
+    3.05 and 2.93). It was green for 3 on Linux and red on Windows, whose first mesh was another one (2026-12-24)."""
+    from fission180 import shape_study, simulation as sim
+
+    doc = new_doc("ShapeSlot")
+    _body, study = cantilever(doc, kind="shape_optimization")
+    shape_study.set_criteria(study, {"percent": 60.0, "safety": 3.0})
+    with StandIns(widths=(4.0,)):
+        sim.solve(study)
+    done = shape_study.found(study)
+    said = " ".join((done.get("notes") or []) + (done["new"].get("notes") or []))
+    check("a pass on one coarse mesh is looked at again, and is none", done["state"] != "good" and done["new"]["safety"] < 3.1, (done["text"], done["new"]["safety"]))
+    check("... the card says how often it was checked", "The check was made" in said, said)
 
 
 def the_light():
@@ -2540,7 +2560,7 @@ def settles(name, more=3):
 
 PARTS = {"cubes": forces_on_cubes, "frames": frames, "check": the_check, "study": the_study, "body": the_body, "tools": the_tools, "odd": odd, "review": the_review, "gravity": the_gravity, "stepped": the_stepped, "rims": the_rims, "creases": the_creases, "corner": the_sharp_corner, "hidden": the_hidden, "hold": the_hold,
          "whole": the_whole, "bracket": the_bracket, "sharp": the_sharp,
-         "limit": the_limit, "thin": the_thin, "light": the_light, "ways": the_ways}
+         "limit": the_limit, "thin": the_thin, "slot": the_slot, "light": the_light, "ways": the_ways}
 
 
 def switch_on():

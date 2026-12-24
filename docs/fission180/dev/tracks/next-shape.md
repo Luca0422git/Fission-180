@@ -48,7 +48,9 @@ The study is **on**: its card can be clicked and Claude can use it. It still nee
 
 - **No slider** as in Fusion's Load Path Criticality: there is no honest scale between "material" and "none" here. Another weight is another solve.
 - **The check is part of the solve**, not a step people can forget. The numbers in the table are the check's, never the estimate.
-- **Green needs a second, finer check** when the part passes by less than a quarter.
+- **Green needs a second, finer check** when the part passes with less than twice what was asked. (It was less than a quarter more, until a test on
+  Windows showed that one coarse mesh can be 1.3 times too kind.) Twice is backed by the bodies on record, whose number fell by up to 1.58 times,
+  but only bodies near the limit ever got a second mesh, and the last mesh is not always a settled one.
 - **A body from a result that is not green carries that in its name**: "(too weak)", "(moves too far)", "(poor shape)", "(not as asked)" or "(not checked)".
 - **Lightest part** tries up to five shapes until the check agrees, and up to two more when the one that holds came out much too heavy.
   The same body once more is not checked again.

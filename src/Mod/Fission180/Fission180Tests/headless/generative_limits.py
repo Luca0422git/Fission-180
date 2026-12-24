@@ -60,8 +60,8 @@ def todays_limits():
     row = gen.rows(study)[0]
     check(row["state"] == core.UNCHECKED and "Generate again" in row["why"] and advised(study)[0] is None, "a raised limit, and less than 1.5 times that: not checked for it", (row["state"], row["why"]))
     obj, saved = gen.outcomes(study)[0], bodies.load_meta(gen.outcomes(study)[0], gen.OUT_PROP)
-    bodies.save_meta(obj, gen.OUT_PROP, dict(saved, safety=3.2, answers=[{"safety": 3.2, "movement": 0.2}]))
-    check(gen.rows(study)[0]["state"] == core.MEETS, "well above another limit: it holds", gen.rows(study)[0]["why"])
+    bodies.save_meta(obj, gen.OUT_PROP, dict(saved, safety=4.3, answers=[{"safety": 4.3, "movement": 0.2}]))
+    check(gen.rows(study)[0]["state"] == core.MEETS, "twice another limit: it holds on one mesh", gen.rows(study)[0]["why"])
     bodies.save_meta(obj, gen.OUT_PROP, saved)
     gen.change_settings(study, {"light": {"safety": 2.0}})
     row = gen.rows(study)[0]
@@ -304,7 +304,8 @@ def its_form():
         said = ai._form(row)
         check(said["result"] == ("Below the limits" if state == core.BELOW else "Close to the limit") and said["safety_factor"] == int(100 * numbers[0] + 1e-6) / 100, "and the answer to the AI", said)
     check("Take the solid body" in core.form_text(form(1.94)) or "take the solid body" in core.form_text(form(1.94)), "and the outcome's text", core.form_text(form(1.94)))
-    row = form(2.5)
+    check(core.form_state(form(2.5))[0] == core.UNCHECKED, "well above it on one mesh: not known", core.form_state(form(2.5)))
+    row = form(2.5, 2.5)
     check(core.form_state(row)[0] == core.MEETS and core.heading(row) == "Outcome 1: Meets the limits", "well above it: it holds", core.heading(row))
     gen.change_settings(study, {"light": {"safety": 4.0}})
     row = gen.row_of(obj)
@@ -432,6 +433,7 @@ def thin_ribs():
     """45.95 g held with 2.54 of 2 on three meshes and was thrown away for 48.73 g, because its ribs were thinner than the search likes (2026-12-24)."""
     doc, left, right, away, study = ready("Thin ribs", materials=["aluminium"])
     tried, core.TRIES = core.TRIES, 1
+    Check.ratio, first = 2.2, Check.ratio  # (over twice what is asked: from there on one mesh is enough, but for the ribs)
 
     def go(rib, met=True):
         STATE.update(rib=rib, met=met)
@@ -451,7 +453,7 @@ def thin_ribs():
         row, sizes = go(1.0)
         check(row["state"] == core.UNCHECKED and len(sizes) == 3 and "thinnest rib, 1 mm, has less than two elements" in row["why"] and core.reasons([row])[0] is None, "no mesh gets that fine: not checked", (row["state"], row["why"], sizes))
         check(not row.get("form") and row["no_form"] == gen.NO_RIBS, "and no form is made: it would have the same rib", row["no_form"])
-        STATE["rib_holds"], Check.ratio, usual = 4.5, 2.0, Check.ratio
+        STATE["rib_holds"], Check.ratio, usual = 4.5, 2.4, Check.ratio
         row, sizes = go(1.0)
         Check.ratio = usual
         check(row["state"] == core.MEETS and sizes == [[], []], "a rib that holds more than twice what is asked: nobody needs a finer mesh for it", (row["state"], row["why"], sizes))
@@ -472,7 +474,7 @@ def thin_ribs():
         row, sizes = go(8.0)
         check(row["state"] == core.UNMADE, "and so it is for a part that is cut", (row["state"], row["why"]))
     finally:
-        core.TRIES = tried
+        core.TRIES, Check.ratio = tried, first
     App.closeDocument(doc.Name)
 
 
@@ -833,7 +835,13 @@ def a_crease_nobody_can_judge():
         check(row["state"] == core.UNCHECKED and "somewhere between 1.8 and 2.7" in row["why"] and core.reasons([row])[0] is None, "amber: not checked, never recommended", (row["state"], row["why"]))
         gen.change_settings(study, {"light": {"safety": 1.2}})
         row = gen.rows(study)[0]
-        check(row["state"] == core.MEETS, "a lower limit that even the careful number keeps: it holds", (row["state"], row["why"]))
+        check(row["state"] == core.UNCHECKED and "Generate again" in row["why"], "a lower limit that even the careful number keeps, by less than twice: one mesh is no pass", (row["state"], row["why"]))
+        obj = gen.outcomes(study)[0]
+        saved = bodies.load_meta(obj, gen.OUT_PROP)
+        bodies.save_meta(obj, gen.OUT_PROP, dict(saved, answers=2 * saved["answers"]))
+        row = gen.rows(study)[0]
+        check(row["state"] == core.MEETS, "... and on two that agree it holds", (row["state"], row["why"]))
+        bodies.save_meta(obj, gen.OUT_PROP, saved)
         gen.change_settings(study, {"light": {"safety": 2.5}})
         row = gen.rows(study)[0]
         check(row["state"] == core.UNCHECKED and "wanted 2.5" in row["why"], "one between the two: still nobody knows", (row["state"], row["why"]))
@@ -855,7 +863,7 @@ def stopped_by_a_bound():
         def poll(self):
             state = Check.poll(self)
             if state == "done":
-                first = self is Check.seen[0]
+                first = self.shape is Check.seen[0].shape  # (on both of its meshes)
                 self.result.update({"safety": 2.52} if first else {"safety": 1.74, "surely": 2.48, "open": "the crease is steep"})
             return state
 

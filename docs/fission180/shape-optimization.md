@@ -40,7 +40,7 @@ Every new part is checked by itself. The colour says what you may do with it:
 For amber and red nearly always the same helps: **let a bit more material stay** and solve again. The card often offers it with one
 click, for example "Try again with 45 % of the weight".
 
-A part that only just passes is checked again, up to three more times, each time with a finer net of small elements. The lowest number
+A part that passes with less than twice the safety factor you asked for is checked again, up to three more times, each time with a finer net of small elements. The lowest number
 counts. So a part that seems to pass at first may still turn out red, and the check can take longer than the shape itself.
 
 ### What the amber sentences mean

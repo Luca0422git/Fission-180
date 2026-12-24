@@ -784,7 +784,7 @@ def corrected():
     check(run.tasks[0].state == "failed" and core.TRIES <= 99 - STATE["unsound"] <= core.TRIES + core.UNSOUND and "clean solid" in run.tasks[0].words, "but not for ever", (run.tasks[0].state, run.tasks[0].words, STATE["unsound"]))
     STATE.update(unsound=0, breaks=2)
     Check.seen.clear()
-    run, row = go(1.6)
+    run, row = go(2.1)  # (one mesh is enough: the second check is the second try's)
     check(run.tasks[0].state == gen.DONE and row["state"] == core.MEETS and row["tries"] == 1, "a second try that breaks off takes nothing from the first", (run.tasks[0].state, row["tries"]))
     check(any("the solver is gone" in n for n in row["notes"]), "and it is said", row["notes"])
     Check.seen.clear()
