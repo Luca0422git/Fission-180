@@ -53,6 +53,27 @@ def design(name="Bracket"):
     return doc, rings, lugs, away, room
 
 
+def right_faces(rings, lugs):
+    """The bracket is held and pushed inside its holes, and these are as published: looked at before anything is worked out."""
+    import Part
+
+    def inside(body_):
+        return bodies.global_shape(body_).getElement(gc.hole(body_)[1])
+
+    bolts, pins = [inside(b) for b in rings], [inside(b) for b in lugs]
+    gc.check(all(isinstance(f.Surface, Part.Cylinder) for f in bolts + pins), "bracket: round faces")
+    for f in bolts:
+        gc.near(f.Surface.Radius, BOLT / 2, "bracket: a bolt hole's radius", 1e-6)
+        gc.near(f.Area, math.pi * BOLT * 9, "bracket: its area", 1e-5)
+    for f in pins:
+        gc.near(f.Surface.Radius, 9.525, "bracket: the pin hole's radius", 1e-6)
+        gc.near(f.Area, math.pi * PIN * 12, "bracket: its area", 1e-5)
+    centre = [f.CenterOfMass for f in bolts]
+    gc.near((centre[1] - centre[0]).Length, LENGTH - 32, "bracket: between the two bolts in front", 1e-6)
+    gc.near((centre[3] - centre[2]).Length, LENGTH - 56, "bracket: between the two behind", 1e-6)
+    gc.near((pins[1].CenterOfMass - pins[0].CenterOfMass).Length, 40.0, "bracket: between the lugs' middles", 1e-6)
+
+
 def loads(study, rings, lugs):
     """The four published loads, half on each lug; the twist (about the vertical through the pin's middle) as two opposite
     pushes at the lugs."""
@@ -80,6 +101,7 @@ def main(detail="standard", ways=None, safety=1.1, keep=None, tries=core.TRIES):
     core.TRIES = tries
     doc, rings, lugs, away, room = design()
     study = gen.create_study(doc, keep=rings + lugs, avoid=away, start=room)
+    right_faces(rings, lugs)
     loads(study, rings, lugs)
     gen.change_settings(study, {
         "detail": detail, "materials": ["titanium"], "light": {"on": True, "safety": safety},

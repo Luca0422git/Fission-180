@@ -507,6 +507,64 @@ def _in_front(study, keep, how=None, outs=None):
     return out
 
 
+def coverable(study, space):
+    """[(item's label, words for the face, body's label, share)]: how much of each held or loaded face new material can grow over in
+    `space`, for those where that is more than nothing. The search holds and loads the face as it is; in the finished part what is covered
+    is gone, and the check would press on the rest alone (a bracket held at the outside of its bolts' rings: a safety factor of 0.29 where
+    the search had made 1.1, 2026-12-24)."""
+    from . import shape_study_check
+
+    out, done, index = [], {}, _sim()._model_index(space.shape)
+    for item in _sim().items(study):
+        if item.Suppressed:
+            continue
+        for body, sub in _on(item):
+            if not sub.startswith("Face"):
+                continue
+            if (body.Name, sub) not in done:
+                face = bodies.global_shape(body, copy=False).getElement(sub)
+                bare = sum(space.shape.getElement(n).Area for n in shape_study_check.on_shape(space.shape, face, index))
+                done[body.Name, sub] = (_face_words(face), body.Label, 1.0 - bare / max(face.Area, 1e-12))
+            if done[body.Name, sub][2] > 0.01:
+                out.append((item.Label,) + done[body.Name, sub])
+    return list(dict.fromkeys(out))
+
+
+def _face_words(face):
+    import Part
+
+    if isinstance(face.Surface, Part.Cylinder):
+        u0, u1, v0, v1 = face.ParameterRange
+        at = face.valueAt(0.5 * (u0 + u1), 0.5 * (v0 + v1))
+        axis = App.Vector(face.Surface.Axis).normalize()
+        foot = face.Surface.Center + axis * (at - face.Surface.Center).dot(axis)
+        return "the inside of a hole" if face.normalAt(0.5 * (u0 + u1), 0.5 * (v0 + v1)).dot(at - foot) < 0 else "the round outside"
+    return "a flat face" if isinstance(face.Surface, Part.Plane) else "a curved face"
+
+
+def lost_faces(shape, setup):
+    """[(item's label, share)] of the setup's faces of which less than LEFT is still there in the finished body `shape`: there the study
+    does not press on what was asked, so its answer is no verdict."""
+    from . import shape_study_check
+
+    out, index = [], None
+    for item in getattr(setup, "items", None) or []:
+        if item["category"] not in ("constraint", "load"):
+            continue
+        for element in item["elements"]:
+            if element.ShapeType != "Face":
+                continue
+            index = index or _sim()._model_index(shape)
+            left = sum(shape.getElement(n).Area for n in shape_study_check.on_shape(shape, element, index)) / max(element.Area, 1e-12)
+            if left < LEFT:
+                out.append((item["label"], left))
+    return list(dict.fromkeys(out))
+
+
+LEFT = 0.75  # of a held or loaded face: less than that in the finished part, and the study says nothing about what was asked
+COVERED = 0.25  # of such a face: more than that open to new material, and Generate does not start
+
+
 def strips(space, width):
     """[(mm wide, [x, y, z])] of the space's faces narrower than `width` that no kept body has itself: they end up in the finished part."""
     import Part
@@ -523,6 +581,24 @@ def strips(space, width):
     return sorted(out)
 
 
+def _without(space, taken):
+    """`space` less the solids `taken`. One by one and watched: cut with all at once, two faces that nearly lie on each other took the
+    whole space away and left the kept bodies alone (2026-12-24)."""
+    full = space.Volume
+    for one in taken:
+        most = one.Volume * (1 + 1e-4) + 1e-6 * full
+        for loose in (0.0, 1e-5, 1e-4, 1e-3):
+            cut = space.cut([one], loose) if loose else space.cut(one)
+            left = cut.Volume
+            if -1e-6 * full <= full - left <= most:
+                break
+            log("a cut in the space went wrong (%.4g mm3 gone, the body has %.4g), once more with a tolerance" % (full - left, one.Volume))
+        else:
+            raise GenerativeError("The space could not be made: an avoided body, or what stays free in front of a face, cannot be cut out of it. Change the margin a little.")
+        space, full = cut, left
+    return space
+
+
 WIDER = (0.0, 0.2, 0.45, 0.8)  # cubes
 
 
@@ -531,13 +607,19 @@ class Space:
     bodies included), .notes. making: the way of making whose rooms in front of faces it has (_Rooms). Made on the caller's thread."""
 
     def __init__(self, study, making=None):
-        found = []
+        found, wrong = [], None
         for more in WIDER:  # (a room can meet another body in a strip too: with a little more room beside the face it does not)
-            cube = self._make(study, making, more)
+            try:
+                cube = self._make(study, making, more)
+            except GenerativeError as exc:
+                wrong = wrong or exc
+                continue
             found.append((len(strips(self, 0.1 * cube)), more))
             if not found[-1][0]:
                 return
-        if min(found)[1] != more:
+        if not found:
+            raise wrong
+        if min(found)[1] != WIDER[-1] or found[-1][1] != WIDER[-1]:
             self._make(study, making, min(found)[1])
 
     def _make(self, study, making, more):
@@ -600,10 +682,14 @@ class Space:
         first = len(self.holes) + len(self.outs)
         self.beside = range(first, first + len(slab))  # (of .taken: what is above and under the sheet a cut part comes from)
         self.avoided = {len(taken) - len(own) + i: label for i, label in enumerate(own)} if clear <= 0 else {}
-        cut = space.cut(taken) if taken else space
-        self.shape = cut.fuse(self.keep)
+        self.shape = _without(space, taken).fuse(self.keep)
         if self.shape.isNull() or not self.shape.Volume > 0:
             raise GenerativeError("The space is empty: the avoided bodies take all of it.")
+        solids = self.shape.Solids
+        if len(solids) > 1:  # (crumbs in the corners that nothing can reach)
+            whole = [s for s in solids if any(s.BoundBox.intersect(k.BoundBox) and any(s.isInside(v.Point, 1e-6, True) for v in k.Vertexes[:4]) for k in self.keep)]
+            if 0 < len(whole) < len(solids):
+                self.shape = whole[0] if len(whole) == 1 else Part.Compound(whole)
         return core.step_for(self.box, chosen)
 
     def _one_sheet(self, axis, middle):
@@ -718,6 +804,15 @@ def _space_checks(study, chosen, keep):
                 out.append(
                     ("warning", "%s is thinner than two cubes of the grid (%s mm each): choose a finer detail or a thicker body." % (label, core.fmt(step, 2)))
                 )
+        covered = {}
+        for one in spaces:
+            for item, words, label, share in coverable(study, one):
+                covered[item, words, label] = max(share, covered.get((item, words, label), 0.0))
+        for (item, words, label), share in covered.items():
+            if share > COVERED:
+                out.append(("error", "%s is on %s of %s, and new material can grow over %d %% of it. Pick a face that stays free, such as the inside of the hole, or put an avoided body in front of it." % (item, words, label, round(100 * share))))
+            else:
+                out.append(("warning", "%s is on %s of %s: new material can grow over %d %% of it." % (item, words, label, max(round(100 * share), 1))))
         apart = [sum(any(s.distToShape(k)[0] < 1e-6 for _l, k in shapes) for s in one.shape.Solids) > 1 for one in spaces]
         if len(shapes) > 1 and any(apart):
             out.append(("error", "The avoided bodies cut the kept ones off from each other: no part can join them."))
@@ -1199,9 +1294,17 @@ class Run:
             found = dict(getattr(check, "result", None) or {}) if state == "done" else {}
             if "part" in self._box:
                 self._box["form"]["found"] = found
+                if lost_faces(self._box["part"], self.setups[task.wish["material"]["key"]]):
+                    self._box["form"], self._box["no_form"] = None, "The form lost part of a face that is held or loaded. Make a solid body of it."
                 self._finish(task)
                 return
             first = self._box.get("first")
+            gone = lost_faces(self._box["made"].shape, self.setups[task.wish["material"]["key"]]) if found and first is None else []
+            if gone:  # (no try that failed for its strength: no study of what was asked)
+                found, check = {}, None
+                self._judge(task, found, "Only %d %% of the face that %s is on is left in this part, so its strength is not known for what was asked." % (
+                    round(100 * gone[0][1]), gone[0][0]))
+                return
             if first is None and found and core.doubtful(task.wish["goal"], found):
                 self._box["first"] = found  # (a narrow pass is none until a finer mesh says so too)
                 task.words = "Close to the limit: checking it once more with a finer mesh"
@@ -1440,7 +1543,7 @@ class Run:
                 return
             best = None
         else:
-            why = getattr(check, "message", "") or "the study did not solve"
+            why = check if isinstance(check, str) else getattr(check, "message", "") or "the study did not solve"
             often = not task.tries and any(r["made"] is not None for r in task.refused)  # (two in a row: it is not the body)
             if often:
                 task.refused.append({"shape": box["shape"], "mass": box["mass"], "density": box["result"], "made": box["made"], "why": str(why)})

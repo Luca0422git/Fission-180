@@ -72,7 +72,10 @@ def face(thing, test):
 
 
 def hole(thing):
-    return thing, face(thing, lambda f: isinstance(f.Surface, Part.Cylinder))
+    """The inside of its narrowest hole. (The first cylinder of a ring is its outside: the bracket was held there, 2026-12-24.)"""
+    faces = bodies.global_shape(thing).Faces
+    inside = [i for i, f in enumerate(faces) if isinstance(f.Surface, Part.Cylinder) and gen._face_words(f) == "the inside of a hole"]
+    return thing, "Face%d" % (min(inside, key=lambda i: faces[i].Surface.Radius) + 1)
 
 
 def top(thing):
@@ -368,6 +371,55 @@ def mouths():
     check(all(s.isValid() and s.common(wall).Volume < 1e-6 for s in room), "another kept body beside it stays whole")
 
 
+def faces_that_stay():
+    """What is held or loaded has to be there in the finished part: said before Generate, and looked at after it."""
+    doc = App.newDocument("Stay")
+    doc.UndoMode = 1
+    rings = [body(doc, "Ring %d" % n, Part.makeCylinder(12, 9, V(x, 0, 0)).cut(Part.makeCylinder(5, 9, V(x, 0, 0)))) for n, x in ((1, 0), (2, 70))]
+    study = gen.create_study(doc, keep=rings)
+    outside = next("Face%d" % (i + 1) for i, f in enumerate(bodies.global_shape(rings[0]).Faces) if isinstance(f.Surface, Part.Cylinder) and f.Surface.Radius > 11)
+    check(hole(rings[0])[1] != outside, "the hole's inside is taken, not the ring's outside", (hole(rings[0]), outside))
+    held = sim.add_item(study, "constraint", "fixed", [(rings[0], outside)])
+    sim.add_item(study, "load", "force", [hole(rings[1])], {"magnitude": 500.0, "direction": "vector", "vector": [0, 0, -1]})
+    found = gen.precheck(study)
+    check([level for level, _t in found] == ["error"] and held.Label in found[0][1] and "the round outside of Ring 1" in found[0][1] and "inside of the hole" in found[0][1],
+          "a hold on a ring's outside: refused, with the face and the cure", found)
+    refused(lambda: gen.generate(study), "can grow over", "and Generate does not start")
+    collar = Part.makeBox(60, 60, 60, V(-30, -30, -25)).cut([Part.makeCylinder(12, 60, V(0, 0, -25)), Part.makeBox(40, 8, 60, V(0, -4, -25))])
+    gen.set_space(study, avoid=[body(doc, "Collar", collar)])
+    found = gen.precheck(study)
+    check([level for level, _t in found] == ["warning"] and "grow over 1" in found[0][1], "all but a slot of 8 mm kept free: a note", found)
+    gen.set_space(study, avoid=[])
+    doc.removeObject(held.Name)
+    sim.add_item(study, "constraint", "fixed", [hole(rings[0])])
+    check(gen.precheck(study) == [], "on the hole's inside: nothing to say", gen.precheck(study))
+
+    side = next(f for f in bodies.global_shape(rings[1]).Faces if isinstance(f.Surface, Part.Cylinder) and f.Surface.Radius > 11)
+    inner = bodies.global_shape(rings[1]).getElement(hole(rings[1])[1])
+    whole = gen.Space(study).keep
+    cover = whole[1].fuse(Part.makeBox(40, 40, 9, V(70, -20, 0)).cut(Part.makeCylinder(5, 9, V(70, 0, 0))))
+
+    class Asked(Setup):
+        items = [{"category": "load", "kind": "force", "label": "Force 1", "options": {}, "elements": [side]}, {"category": "constraint", "kind": "fixed", "label": "Fixed 1", "options": {}, "elements": [inner]}]
+
+    check(gen.lost_faces(whole[1], Asked({})) == [], "both faces are whole")
+    lost = gen.lost_faces(cover, Asked({}))
+    check(len(lost) == 1 and lost[0][0] == "Force 1" and abs(lost[0][1] - 0.5) < 0.01, "half of one is covered", lost)
+    before = gen.ENGINE["setup"], gen.ENGINE["solid"]
+    gen.ENGINE["setup"] = lambda study_, keep, row, step: Asked(row)
+    gen.ENGINE["solid"] = lambda *_a: Made(Part.makeCompound([whole[0].fuse([cover, Part.makeBox(53, 6, 9, V(8, -3, 0))])]).Solids[0])
+    try:
+        Check.ratio = 1.5
+        gen.generate(study).wait(60)
+    finally:
+        gen.ENGINE["setup"], gen.ENGINE["solid"] = before
+    row = gen.rows(study)[0]
+    check(row["state"] == core.UNCHECKED and row["safety"] is None, "a part that lost half of a loaded face has no verdict", (row["state"], row["safety"]))
+    check("% of the face that Force 1 is on" in row["why"] and "Only 4" in row["why"], "and says why", row["why"])
+    check(core.reasons(gen.rows(study))[0] is None, "and is not recommended")
+    App.closeDocument(doc.Name)
+
+
 def no_strips():
     """No face of the space is a strip, for every way of making: strips end up in the finished part. (Rounds that began 0.05 mm before the
     space's side.)"""
@@ -383,6 +435,9 @@ def no_strips():
             space = gen.Space(study, making)
             cube = core.step_for(space.box, gen.settings(study))
             found += [(making["way"], making.get("tool"), making.get("up"), row) for row in gen.strips(space, 0.1 * cube)]
+            alone = sum(s.Volume for s in space.keep)
+            if len(space.shape.Solids) != 1 or space.shape.Volume < 2 * alone:  # (a cut that went wrong left the kept bodies alone)
+                found.append((making["way"], making.get("tool"), making.get("up"), len(space.shape.Solids), space.shape.Volume / alone))
         check(not found, "no strip of a face in the space, whatever the way of making (margin %s)" % margin, found[:4])
     thin = Part.makeBox(20, 0.05, 1, V(-10, 9.95, 10))
     left.Tip.Shape = left.Tip.Shape.fuse(thin)
@@ -934,7 +989,7 @@ def main():
         check(False, "the real optimizer takes what a try gives it", exc)
     stand_in()
 
-    for one in (studies_apart, checks_before, the_space, sheets, mouths, no_strips, outcomes_made, corrected, poor_ones, cancelled, the_real_study, undone, a_form, renumbered, turned, thin_ones, others_stay, refusal):
+    for one in (studies_apart, checks_before, the_space, sheets, mouths, no_strips, faces_that_stay, outcomes_made, corrected, poor_ones, cancelled, the_real_study, undone, a_form, renumbered, turned, thin_ones, others_stay, refusal):
         start = time.time()
         try:
             one()
