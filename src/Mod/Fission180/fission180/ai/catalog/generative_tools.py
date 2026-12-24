@@ -153,7 +153,8 @@ _offer(
     "simulate",
     "GENERATIVE DESIGN > EXPLORE > Explore",
     "The outcomes of a generative study: mass, safety factor, largest movement and stress of its Static Stress check, how well "
-    "it can be made, whether it meets today's limits, and the recommended one with the reason. One that fails is listed but "
+    "it can be made, whether it meets today's limits, and the recommended one with the reason. take: which of its two bodies keeps "
+    "the limits, the solid or the editable form (each is checked by itself). One that fails is listed but "
     "never recommended; out_of_date: why another part would come out now (generate again). show: outcomes to show side by side in the 3D view.",
     schema(
         {
@@ -182,7 +183,7 @@ _offer(
         {
             "study": _study(),
             "outcome": string("its name, such as Outcome 2 (default: the recommended one)"),
-            "as": enum(("solid", "form"), default="solid"),
+            "as": enum(("solid", "form"), "default: the one that keeps the limits, which list_outcomes calls take; the solid when both do"),
             "hide_kept": boolean("hide the kept bodies: the new body has them in it", default=True),
         }
     ),

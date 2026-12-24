@@ -149,7 +149,7 @@ def _outcomes(study):
             "%s: %s, %s" % (r["title"], core.way_text(r["making"]), score.format_quantity(r["mass"], "mass", 3, units["mass"])),
             "gen_outcome", OUTCOME, r["name"], None, study=study.Name, object_label=r["title"],
         )  # fmt: skip
-        tips = [r["material"], core.status(r)]
+        tips = [r["material"], core.status(r), core.form_line(r).capitalize()]
         if best is not None and best["name"] == r["name"]:
             node["active"] = True
             tips.insert(0, "Recommended")
@@ -339,8 +339,12 @@ def build_menu(widget, item, node):
         add("Show in the 3D View", lambda: _explore().show_outcome(obj), bold=True)
         add("Explore", lambda: _explore().open_explore(study, obj.Name), "gen_explore")
         menu.addSeparator()
-        add("Make a Body of It", lambda: _explore().make(obj, "solid"), "gen_make")
-        form = add("Make an Editable Form of It", lambda: _explore().make(obj, "form"))
+        makes = [("Make a Body of It", "solid", "gen_make"), ("Make an Editable Form of It", "form", None)]
+        row = gen.row_of(obj)
+        if row and (core.taken(row) or {}).get("take") == core.FORM:  # (the one that keeps the limits first)
+            makes.reverse()
+        made = {kind: add(words, lambda kind=kind: _explore().make(obj, kind), *([icon] if icon else [])) for words, kind, icon in makes}
+        form = made["form"]
         form.setEnabled(not gen.no_form(obj))
         form.setToolTip(gen.no_form(obj) or _explore().FORM_TIP)
         menu.addSeparator()

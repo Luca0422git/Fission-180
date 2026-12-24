@@ -236,6 +236,7 @@ def go():
 
 go.done = lambda: gen().busy() is None and len(gen().outcomes(study())) == 6
 go.done_what = "the outcomes"
+go.timeout_s = 120  # (six outcomes, each with its space and its form: 30 s were not enough on a busy computer)
 
 
 def generated():

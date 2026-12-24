@@ -513,6 +513,34 @@ class Tries(unittest.TestCase):
         self.assertIn("None of the 2 outcomes is of this way of making", core.all_hidden([one, two], []))
         self.assertIn("another way of making", core.all_hidden([one], []))
 
+    def test_which_of_the_two_to_take(self):
+        """The solid when both hold, the form when only that does, neither when none does; the lightest is the lightest of those."""
+        def row(title, state, mass, form=None, form_mass=None, **more):
+            made = form and {"safety": form, "movement": 0.1, "mass": form_mass or mass, "answers": [{"safety": form, "movement": 0.1}] * 3, "make": None}
+            return dict({"title": title, "name": title, "state": state, "why": "", "stale": False, "goal": self.goal, "make": {"level": 0, "words": "Yes."}, "making": {"way": "free"},
+                         "material": "Steel", "mass": mass, "safety": 2.4, "movement": 0.1, "form": made}, **more)
+
+        def take(one):
+            return (core.taken(one) or {}).get("take")
+
+        self.assertEqual(take(row("A", core.MEETS, 0.05, 2.6)), core.SOLID)
+        self.assertEqual(take(row("A", core.MEETS, 0.05, 1.9)), core.SOLID)
+        self.assertEqual(take(row("A", core.UNCHECKED, 0.05, 2.6)), core.FORM)
+        for other in (row("A", core.UNCHECKED, 0.05, 1.9), row("A", core.UNCHECKED, 0.05), row("A", core.UNCHECKED, 0.05, 2.6, stale=True), row("A", core.UNCHECKED, 0.05, 2.6, met=False)):
+            self.assertIsNone(take(other))
+        heavy, light = row("Heavy", core.MEETS, 0.048, 2.5), row("Light", core.UNCHECKED, 0.0434, 2.59, 0.0433)
+        best, why = core.reasons([heavy, light])
+        self.assertIs(best, light)
+        self.assertIn("The editable form of Light: the lightest of these at 43.3 g", why)
+        self.assertIn("safety factor of 2.59", why)
+        self.assertEqual(light["state"], core.UNCHECKED)  # (the solid borrows nothing)
+        self.assertIn("Take the solid body; its editable form holds too", core.reasons([heavy])[1])
+        self.assertIn("Take the solid body: its editable form is below the limits.", core.reasons([row("B", core.MEETS, 0.05, 1.9)])[1])
+        self.assertNotIn("Take", core.reasons([row("B", core.MEETS, 0.05)])[1])
+        stiff = dict(self.goal, goal=core.STIFF, mass=0.05)
+        self.assertEqual(take(row("A", core.UNCHECKED, 0.05, 2.6, 0.0504, goal=stiff)), core.FORM)
+        self.assertIsNone(take(row("A", core.UNCHECKED, 0.05, 2.6, 0.053, goal=stiff)), "heavier than the target mass")
+
     def test_what_is_wrong_with_the_form(self):
         row = {"title": "Outcome 1", "state": core.UNMADE, "stale": False, "goal": self.goal, "make": {"level": 2, "words": "No."}, "making": {"way": "mill"},
                "form": {"safety": 0.9, "movement": 0.1, "mass": 0.05, "answers": [{"safety": 0.9, "movement": 0.1}], "make": {"level": 0, "words": "x"}}}

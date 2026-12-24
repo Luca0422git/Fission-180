@@ -312,6 +312,38 @@ def form_state(row):
     return state, why
 
 
+SOLID, FORM = "solid", "form"
+
+
+def taken(row):
+    """Which of an outcome's two bodies to take: the outcome with "take" (SOLID or FORM) and that body's own mass, safety factor, movement,
+    make and state ("whole": the outcome itself), or None when neither may be recommended. The solid when both hold. (The flat pieces of a solid of 43.35 g left open
+    whether it holds, 1.91 to 2.54 of 2; its form of 43.29 g had 2.59 on three meshes, and only the solid's yellow was seen, 2026-12-24.)"""
+    if row.get("stale") or not row.get("met", True):
+        return None
+    if row["state"] == MEETS:
+        return dict(row, take=SOLID, whole=row) if row["make"]["level"] < 2 else None
+    form = row.get("form")
+    if not form or form_state(row)[0] != MEETS or (form.get("make") or row["make"])["level"] == 2:
+        return None
+    most = row["goal"].get("mass") if row["goal"]["goal"] == STIFF else None
+    if most and (form.get("mass") or 0.0) > 1.01 * most:
+        return None
+    return dict(row, take=FORM, whole=row, state=MEETS, why="", title="The editable form of %s" % row["title"], mass=form.get("mass") or row.get("mass"),
+                safety=form["safety"], movement=form.get("movement"), make=form.get("make") or row["make"])
+
+
+def form_line(row, short=False):
+    """The form's state in a few words for the lists, where it is another one than the solid's; else "". short: for a picture's label."""
+    state = form_state(row) if not row.get("stale") else None
+    if state is None or state[0] == row["state"]:
+        return ""
+    words = state_text(dict(row, state=state[0], make=row["form"].get("make") or row["make"])).lower()
+    if short:
+        return "form holds, SF %s" % safety_text(dict(row["form"], goal=row["goal"])) if state[0] == MEETS else "form: %s" % words
+    return "editable form: %s%s" % (words, ", safety factor %s" % safety_text(dict(row["form"], goal=row["goal"])) if state[0] == MEETS else "")
+
+
 def _limits(goal, weighed):
     out = ["a safety factor of %s" % fmt(goal["safety"], 3)]
     if goal.get("movement"):
@@ -522,11 +554,9 @@ def mass_for(goal, tries, least=0.0, most=float("inf")):
 
 
 def heading(row):
-    """The first line about an outcome: its state, and its form's where that misses something else."""
-    state = form_state(row) if not row.get("stale") else None
-    form = "" if state is None or state[0] in (MEETS, row["state"]) else ". Its editable form: %s" % state_text(
-        dict(row, state=state[0], make=row["form"].get("make") or row["make"])).lower()
-    return "%s: %s%s" % (row["title"], status(row), form)
+    """The first line about an outcome: its state, and its form's where that is another one."""
+    form = form_line(row)
+    return "%s: %s%s" % (row["title"], status(row), ". Its " + form if form else "")
 
 
 def form_text(row, length=None, mass=None):
@@ -711,9 +741,12 @@ def _left_for(tried, goal, say, own, named):
     return "%s %s" % (who, (tried.get("reason") or CLOSE_CALL) if close else "did not hold")
 
 
-def no_lighter(goal, tries, best, refused=(), least=0.0, say=None, thinner=True):
+def no_lighter(goal, tries, best, refused=(), least=0.0, say=None, thinner=True, form=None):
     """Why the lightest part found is a good deal stronger than asked, a sentence, or "" (it is not, or that is not what was asked).
-    best: the one of `tries` that is the outcome. say(kg): a weight in words."""
+    best: the one of `tries` that is the outcome; form: {"safety", "mass", "movement"} of its editable form, when that is the body that
+    holds. say(kg): a weight in words."""
+    if form:
+        tries, best = [t for t in tries if t is not best], dict(best, good=True, unsure=False, found=form["safety"], mass=form["mass"], moved=form.get("movement"))
     if goal["goal"] != LIGHT or not best.get("good") or not best.get("found") or not best.get("mass"):
         return ""
     if near_aim(goal, best, ENOUGH) >= 1.0 or goal.get("movement") and best.get("moved") and best["moved"] * ENOUGH >= goal["movement"]:
@@ -748,7 +781,7 @@ def no_lighter(goal, tries, best, refused=(), least=0.0, say=None, thinner=True)
     if not why:
         why.append("almost all of it is what you keep" if best["mass"] < 1.1 * least else "no lighter one was found")
     why = _listed(why)
-    return "It is stronger than asked, a safety factor of %s for %s: %s." % (fmt(best["found"], 3), fmt(goal["safety"], 3), why)
+    return ("The editable form" if form else "It") + " is stronger than asked, a safety factor of %s for %s: %s." % (fmt(best["found"], 3), fmt(goal["safety"], 3), why)
 
 
 def no_stronger(goal, tries, refused=(), most=float("inf")):
@@ -1081,7 +1114,7 @@ def filtered(rows, ways=None, materials=None, meets=False):
             continue
         if materials is not None and row["material"] not in materials:
             continue
-        if meets and row["state"] != MEETS:
+        if meets and row["state"] != MEETS and taken(row) is None:
             continue
         out.append(row)
     return out
@@ -1100,11 +1133,12 @@ def all_hidden(every, asked):
 
 
 def ranked(rows):
-    """The outcomes that may be recommended, best first: the check met its limits and they are not out of date. Easier
-    to make comes before lighter (stiffer, for the stiffest part); each as {"row", "why"}."""
-    able = [r for r in rows if r["state"] == MEETS and not r.get("stale") and r["make"]["level"] < 2 and r.get("met", True)]
+    """The outcomes that may be recommended, best first: one of their bodies met the limits when it was checked, and they are not out of
+    date (taken). Easier to make comes before lighter (stiffer, for the stiffest part)."""
+    able = [r for r in rows if taken(r) is not None]
 
     def key(row):
+        row = taken(row)
         first = row["mass"] if row["goal"]["goal"] == LIGHT else row["movement"]
         return (row["make"]["level"], 0 if row["goal"]["goal"] == LIGHT else 1, first if first is not None else math.inf)
 
@@ -1136,7 +1170,7 @@ def reasons(rows, say_mass=None, say_length=None):
     """(the recommended outcome or None, why in words)."""
     say_mass = say_mass or (lambda kg: "%s g" % fmt(1000.0 * kg, 3))
     say_length = say_length or (lambda mm: "%s mm" % fmt(mm, 3))
-    best = ranked(rows)
+    best = [taken(r) for r in ranked(rows)]  # (what is said is about the body to take, the solid or the form)
     checked = [r for r in rows if r["state"] in (MEETS, BELOW)]
     if not best:
         if not rows:
@@ -1178,12 +1212,20 @@ def reasons(rows, say_mass=None, say_length=None):
         if light:
             words += " (%s asked)" % fmt(row["goal"]["safety"], 3)
     words += ". " + row["make"]["words"]
-    lighter = [r for r in rows if r is not row and not r.get("stale") and r["state"] in (MEETS, UNMADE) and r["mass"] and light
+    if row["whole"].get("form"):
+        other = form_state(row["whole"])[0] if row["take"] == SOLID else row["whole"]["state"]
+        if row["take"] == FORM:
+            words += " Take the editable form, not the solid body: that one is %s." % state_text(row["whole"]).lower()
+        elif other == MEETS:
+            words += " Take the solid body; its editable form holds too, with a safety factor of %s." % safety_text(dict(row["form"], goal=row["goal"]))
+        else:
+            words += " Take the solid body: its editable form is %s." % state_text(dict(row, state=other, make=row["form"].get("make") or row["make"])).lower()
+    lighter = [r for r in rows if r is not row["whole"] and not r.get("stale") and r["state"] in (MEETS, UNMADE) and r["mass"] and light
                and r["mass"] < row["mass"] and r["make"]["level"] > row["make"]["level"]]
     if lighter:
         words += " %s is lighter but harder to make." % lighter[0]["title"]
     words += "".join(" " + w for w in _freer(best, say_mass))
-    return row, words
+    return row["whole"], words
 
 
 # -- a mesh in the design file ---------------------------------------------------------------------

@@ -592,6 +592,54 @@ def no_corner_in_a_room():
     App.closeDocument(doc.Name)
 
 
+def the_form_holds_and_the_solid_is_open():
+    """A solid nobody can judge (43.35 g, 1.91 to 2.54 of 2) with a form that holds on every mesh (43.29 g, 2.59): only the yellow was
+    seen. Both are said, the form is the one to take, and the solid stays yellow."""
+    from fission180.ai.actions import generative_actions as ai
+
+    doc, left, right, away, study = ready("FormHolds", materials=["aluminium"])
+    tried, core.TRIES, real = core.TRIES, 1, gen.ENGINE["form"]
+    ratio = [1.3]
+
+    def lay(*args):
+        out = real(*args)
+        Check.ratio, STATE["doubt"] = ratio[0], None  # (what its own check will say)
+        return out
+
+    gen.ENGINE["form"] = lay
+    try:
+        Check.ratio, STATE["doubt"] = 0.9, 1.5
+        run = gen.generate(study)
+        run.wait(60)
+        obj, row = gen.outcomes(study)[0], gen.rows(study)[0]
+        check(row["state"] == core.UNCHECKED and core.form_state(row) == (core.MEETS, ""), "the solid is open, its form holds", (row["state"], core.form_state(row)))
+        check(run.tasks[0].words == "Not checked. Editable form: meets the limits, safety factor 2.6", "the list says both", run.tasks[0].words)
+        check(core.heading(row) == "Outcome 1: Not checked. Its editable form: meets the limits, safety factor 2.6", "so does the first line about it", core.heading(row))
+        best, why = advised(study)
+        check(best is not None and why.startswith("The editable form of Outcome 1: the only one") and "Take the editable form, not the solid body: that one is not checked." in why, "the form is recommended, by name", why)
+        check(any(n.startswith("The editable form is stronger than asked, a safety factor of 2.6 for 2") for n in row["notes"]), "the closing words are about the form", row["notes"])
+        check(core.filtered([row], meets=True) == [row], "it is not hidden with what misses the limits")
+        said = ai._row(row)
+        check(said["take"] == "the editable form" and said["result"] == "Not checked" and said["editable_form"]["result"] == "Meets the limits", "the AI reads which to take", said)
+        check(gen._body_name(obj, "form") == "Design from Outcome 1" and gen.warning(row, kind="form") == "", "the form's body has no flaw", gen.warning(row, kind="form"))
+        check(gen._body_name(obj).endswith("(not checked)") and gen.warning(row).endswith("Its editable form does: make that one instead."), "the solid's has, and points to the form", gen.warning(row))
+        gen.change_settings(study, {"light": {"safety": 2.5}})
+        row = gen.rows(study)[0]
+        check(core.taken(row) is None and advised(study)[0] is None, "a limit it was not checked for: no form to take either", core.form_state(row))
+        gen.change_settings(study, {"light": {"safety": 2.0}})
+
+        Check.ratio, STATE["doubt"], STATE["finer"], ratio[0] = 0.9, 1.5, None, 1.05  # (close to the limit, and no finer mesh gives an answer)
+        row = made(study)
+        check(core.form_state(row)[0] == core.UNCHECKED and core.taken(row) is None and advised(study)[0] is None, "a form that is open too: neither", (core.form_state(row), core.heading(row)))
+        Check.ratio, STATE["doubt"], STATE["finer"] = 0.9, None, 1.0
+        row = made(study)
+        check(row["state"] == core.BELOW and not row.get("form"), "a solid that is too weak gets no form", (row["state"], row.get("form")))
+    finally:
+        core.TRIES, gen.ENGINE["form"] = tried, real
+        Check.ratio, STATE["doubt"], STATE["finer"] = 1.5, None, 1.0
+    App.closeDocument(doc.Name)
+
+
 def a_crease_nobody_can_judge():
     """1.77 of 2 with the careful bound for a steep crease, 2.1 without: not checked, not weak; other limits judge it by both numbers."""
     doc, left, right, away, study = ready("Crease", materials=["aluminium"])
@@ -841,7 +889,7 @@ def an_edge():
     App.closeDocument(doc.Name)
 
 
-ALL = (todays_limits, other_settings, its_own_material, one_sheet, clearance_kept, no_strength, weak_ones_say_so, its_form, form_too_near, bare_material, no_target, a_floor, thin_ribs, a_thin_rib_for_real, no_corner_in_a_room, a_crease_nobody_can_judge, stopped_by_a_bound, a_sharp_corner, a_weight_missed, looking_changes_nothing, nothing_left_behind, cancelled_while_waiting, undone_study, an_edge)
+ALL = (todays_limits, other_settings, its_own_material, one_sheet, clearance_kept, no_strength, weak_ones_say_so, its_form, form_too_near, bare_material, no_target, a_floor, thin_ribs, a_thin_rib_for_real, no_corner_in_a_room, the_form_holds_and_the_solid_is_open, a_crease_nobody_can_judge, stopped_by_a_bound, a_sharp_corner, a_weight_missed, looking_changes_nothing, nothing_left_behind, cancelled_while_waiting, undone_study, an_edge)
 
 
 def main():

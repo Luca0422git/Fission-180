@@ -2001,10 +2001,10 @@ class Run:
                 self.label, task.number, core.fmt(1e3 * again["mass"], 4), "the same shape" if again["shape"] else "another shape"))
         return again
 
-    def _no_lighter(self, task, best):
+    def _no_lighter(self, task, best, form=None):
         """[] or [why the lightest part got no lighter]."""
         weight = (task.wish["material"]["density"] or 0.0) * 1e-9
-        words = core.no_lighter(task.wish["goal"], task.tries, best, task.refused, self.kept_volume * weight, None, not self.chosen["thinnest"])
+        words = core.no_lighter(task.wish["goal"], task.tries, best, task.refused, self.kept_volume * weight, None, not self.chosen["thinnest"], form)
         body = core.decided(task.tries) if task.wish["goal"]["goal"] == core.LIGHT and best["good"] else ""
         if body:
             words += " Its strength hardly changes with its weight: %s, a body you keep, decides it. Thicker there helps." % body
@@ -2124,7 +2124,7 @@ class Run:
 
     def _laid(self, task, best):
         """(the outcome as an editable form, generative_form.cage_of's row, or None; why there is none)."""
-        if not best["good"]:
+        if not best["good"] and not best.get("unsure"):  # (a doubt about the solid is often one about its flat pieces: the form has none)
             return None, "A form is made only of a part that keeps the limits. Make a solid body of it."
         task.words = "Laying an editable form on it"
         try:
@@ -2156,10 +2156,15 @@ class Run:
         notes = task.notes + ([best["apart"]] if best.get("apart") else []) + list(getattr(best["density"], "notes", None) or []) + list(found.get("notes") or []) + self.space.notes
         grown = [str(n) for n in (getattr(best["made"], "facts", None) or {}).get("notes") or []]  # (an opening that grew shut, ...)
         grown = [n for n in grown if not n.startswith(voxel_body_core.OFF)] + _off(best)
+        held = None  # the form, where it holds and the solid does not
+        if box.get("form") and state != core.MEETS:
+            had = box["form"].get("found") or {}
+            part = dict(box["form"], safety=had.get("safety"), movement=had.get("movement"), mass=had.get("mass"), coarse=had.get("coarse") or "")
+            held = part if (core.taken({"state": state, "met": best.get("met", True), "make": box["make"], "goal": wish["goal"], "form": part, "title": ""}) or {}).get("take") == core.FORM else None
         weights = _weights(task, state, best)
         grew = [] if weights and wish["goal"]["goal"] == core.STIFF else _thickened(best)
         hollow = shape_study_core.hollow(int((getattr(best["made"], "facts", None) or {}).get("hollows") or 0))
-        notes = ([self.space.sheet] if self.space.sheet else []) + weights + self._no_lighter(task, best) + _left_out(task) + grew + ([hollow] if hollow else []) + grown + notes
+        notes = ([self.space.sheet] if self.space.sheet else []) + weights + self._no_lighter(task, best, held) + _left_out(task) + grew + ([hollow] if hollow else []) + grown + notes
         if box.get("shut"):
             notes = [SHUT % _listed(box["shut"])] + notes
         why = ""
@@ -2269,7 +2274,7 @@ class Run:
         bodies.save_meta(obj, OUT_PROP, row)
         _sim()._clean(obj)
         task.outcome, task.state, task.share = obj, DONE, 1.0
-        task.words = core.state_text(row)
+        task.words = ". ".join(x for x in (core.state_text(row), core.form_line(row).capitalize()) if x)
         self._leave(task)
 
     def _leave(self, task):
@@ -2513,6 +2518,8 @@ def _misses(row, kind):
     """[(what, state, why)] of what is made of an outcome and does not meet the limits: the form's own first, then the solid's, which the
     form is laid on."""
     found = [("The form", *core.form_state(row))] if kind == "form" and core.form_state(row) else []
+    if found and (core.taken(dict(row, stale=False)) or {}).get("take") == core.FORM:
+        return []  # (its own check says that it holds: a doubt about the solid is none about the form)
     found.append(("The solid it was laid on" if found else "It", row["state"], row.get("why") or ""))
     return [f for f in found if f[1] != core.MEETS]
 
@@ -2531,6 +2538,8 @@ def warning(row, spoken=lambda text: text, kind="solid"):
     out = ["%s does not meet what was asked: %s" % (what, spoken(why or core.state_text(dict(row, state=state)))) for what, state, why in _misses(row, kind)]
     if row["stale"]:
         out.append("It is out of date: %s" % spoken(row.get("stale_why") or core.CHANGED))
+    elif kind == "solid" and out and (core.taken(row) or {}).get("take") == core.FORM:
+        out.append("Its editable form does: make that one instead.")
     return " ".join(out)
 
 
