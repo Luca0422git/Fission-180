@@ -39,8 +39,9 @@ part says how many that were.
 
 - **A narrow pass is not a pass yet.** Under 1.25 times the safety factor asked, the part is checked again on a finer mesh and the lower
   number counts (the rule of Shape Optimization). So the parts aim at 1.3 times what was asked and are a little heavier for it.
-- When the check says too weak, the ribs get evenly thicker, or another shape is searched, six bodies at most. The part says how much
-  weight that added; it can never get heavier than 98 % of the solid space.
+- When the check says too weak, the ribs get evenly thicker, or another shape is searched, six bodies at most. A body that does not come out
+  sound, or that no study can be made of, counts as one of the six; the search goes on with another weight, and the part says how many
+  were left out. It also says how much weight thicker ribs added; it can never get heavier than 98 % of the solid space.
 - A milled part whose surface the cutter does not reach (more than 1 %) says so and is not recommended. The bodies you keep are
   counted apart. Inside corners round an avoided body get the cutter's radius.
 - A part whose check gives no answer is "Not checked", never green.

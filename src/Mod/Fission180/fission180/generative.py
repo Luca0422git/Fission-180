@@ -826,8 +826,6 @@ def _form(made, shape, keep, step, tell):
 
 
 WHOLE = 0.98  # of the whole space's weight: no body may get heavier than that by thicker ribs
-THICKER_BY = 1.08  # the next body's mass after one that did not come out sound
-REFUSED = 3  # so often at most for one outcome
 
 ENGINE = {"optimize": _optimize, "solid": _solid, "setup": _setup, "cases": _cases, "check": _check, "form": _form}
 
@@ -850,7 +848,7 @@ class Task:
         self.blind = False  # the search's own estimate said that nothing here is strong enough: a part of half the space all the same
         self.start = None  # kg: what the stiffest part without a target mass began with
         self.settled = False  # the tries are over, the best one is being measured
-        self.refused = 0  # shapes that gave no sound solid, tried again with thicker ribs
+        self.refused = []  # bodies that did not come out sound or could not be checked (core.after_refusal's rows): tries that failed
         self.notes = []
         self.view = None  # the newest density on the way there (generative_view draws it)
         self.seconds = 0.0
@@ -1058,14 +1056,12 @@ class Run:
                 return
             self._thread = None
             error = self._box.pop("error", None)
-            if isinstance(error, _voxel_error()) and self._box.get("mass") and task.refused < REFUSED and not task.stopped:
-                # (the shape was found, but no sound solid came of it: with thicker ribs its narrow places close)
-                task.refused += 1
-                box = self._box
-                log("%s: outcome %d, %s g of shape %d gives no sound solid, trying it thicker: %s" % (
-                    self.label, task.number, core.fmt(1e3 * box["mass"], 4), box["shape"], error))
-                self._start(task, {"mass": min(THICKER_BY * box["mass"], WHOLE * box["whole"]), "shape": box["shape"], "base": {"shape": box["shape"], "density": box["result"], "searched": box["searched"]}})
-                return
+            if isinstance(error, _voxel_error()) and not (task.stopped or task.settled) and (self._box.get("mass") or task.refused and not task.tries):
+                if self._refused(task, error):  # (the shape was found, but no sound solid came of it)
+                    return
+                if not task.tries:
+                    self._settle(task, self._unchecked(task))
+                    return
             if isinstance(error, _voxel_error()) and not (task.tries or self._box.get("mass") or task.blind or task.stopped) and task.wish["goal"]["goal"] == core.LIGHT:
                 # (the search guesses the strength on cubes, off by two at holes: only the real study may say no)
                 task.blind = True
@@ -1141,8 +1137,9 @@ class Run:
     def _start(self, task, new=None):
         """The long work of one try in a thread of its own. new: None = the first; else core.next_try's row."""
         base = new.get("base") if new else None  # {"shape", "density"}
-        base = base or next((t for t in task.tries if new and t["shape"] == new["shape"]), None)
-        self._box = {"base": base, "wanted": new and new["mass"], "shape": base["shape"] if base else 1 + len({t["shape"] for t in task.tries})}
+        had = task.tries + task.refused
+        base = base or next((t for t in had if new and t["shape"] == new["shape"]), None)
+        self._box = {"base": base, "wanted": new and new["mass"], "shape": base["shape"] if base else 1 + len({t["shape"] for t in had})}
         setup = self.setups[task.wish["material"]["key"]]
         self._thread = threading.Thread(target=self._work, args=(task, new and new["mass"], setup, self._box), daemon=True)
         self._thread.start()
@@ -1180,7 +1177,7 @@ class Run:
             problem_.cases = ENGINE["cases"](setup, grid, keep)
             off = (self.kept_volume - float(keep.sum()) * grid.cell_volume) * problem_.density
             options = _options(voxel_core, task.wish, self.chosen, self.space.planes, off, mass and min(mass, 0.9999e3 * (problem_.mass + off)))
-            number = len(task.tries) + 1
+            number = len(task.tries) + len(task.refused) + 1
             # (up to three tries: the bar never runs back)
             first = 0.0 if number == 1 else task.share
 
@@ -1293,10 +1290,34 @@ class Run:
             keep |= cells
         return grid, design & ~keep, keep
 
+    def _refused(self, task, why, made=None):
+        """The body of this turn is a try that failed: it is not sound, or (made: it is there) no study could be made of it. True when
+        another one is being made."""
+        box, weight = self._box, (task.wish["material"]["density"] or 0.0) * 1e-9
+        mass = box.get("mass") or box["wanted"]
+        task.refused.append({"shape": box["shape"], "mass": mass, "searched": box.get("searched") or mass, "density": box.get("result"),
+                             "made": made, "why": str(why)})  # fmt: skip
+        again = core.after_refusal(task.wish["goal"], task.tries, task.refused, self.kept_volume * weight, WHOLE * self.whole_volume * weight)
+        log("%s: outcome %d, %s g of shape %d is left out: %s Next: %s" % (
+            self.label, task.number, core.fmt(1e3 * mass, 4), box["shape"], why,
+            "%s g, %s" % (core.fmt(1e3 * again["mass"], 4), "the same shape" if again["shape"] else "another shape") if again else "none"))
+        if again is None:
+            return False
+        task.words = "That body did not come out well, trying another one"
+        self._start(task, again)
+        return True
+
+    def _unchecked(self, task):
+        """What is left when no body got through a study: the last sound one, not checked. VoxelError where none is sound."""
+        row = next((r for r in reversed(task.refused) if r["made"] is not None), None)
+        if row is None:
+            raise _voxel_error()(task.refused[-1]["why"])
+        return {"good": False, "result": {}, "made": row["made"], "density": row["density"], "why": row["why"]}
+
     def _next(self, task):
         """core.next_try's row for the tries so far, or None."""
         weight = (task.wish["material"]["density"] or 0.0) * 1e-9
-        again = core.next_try(task.wish["goal"], task.tries, self.kept_volume * weight, WHOLE * self.whole_volume * weight)
+        again = core.next_try(task.wish["goal"], task.tries, self.kept_volume * weight, WHOLE * self.whole_volume * weight, task.refused)
         if again is not None:
             log("%s: outcome %d, next: %s g, %s" % (
                 self.label, task.number, core.fmt(1e3 * again["mass"], 4), "the same shape" if again["shape"] else "another shape"))
@@ -1337,12 +1358,14 @@ class Run:
                 self._start(task, again)
                 return
             best = None
-        elif task.tries:  # (a check that could not be done takes nothing from the tries before it)
-            task.notes.append("Another try could not be checked: %s" % (getattr(check, "message", "") or "the study did not solve"))
-            best = None
         else:
             why = getattr(check, "message", "") or "the study did not solve"
-            best = {"good": False, "result": {}, "made": box["made"], "density": box["result"], "why": str(why)}
+            often = not task.tries and any(r["made"] is not None for r in task.refused)  # (two in a row: it is not the body)
+            if often:
+                task.refused.append({"shape": box["shape"], "mass": box["mass"], "density": box["result"], "made": box["made"], "why": str(why)})
+            elif self._refused(task, why, box["made"]):
+                return
+            best = None if task.tries else self._unchecked(task)
         self._settle(task, best)
 
     def _settle(self, task, best=None):
@@ -1398,7 +1421,7 @@ class Run:
             state = core.UNMADE
         notes = task.notes + ([best["apart"]] if best.get("apart") else []) + list(getattr(best["density"], "notes", None) or []) + list(found.get("notes") or []) + self.space.notes
         hollow = shape_study_core.hollow(int((getattr(best["made"], "facts", None) or {}).get("hollows") or 0))
-        notes = ([self.space.sheet] if self.space.sheet else []) + _weights(task, state, best) + _thickened(best) + ([hollow] if hollow else []) + notes
+        notes = ([self.space.sheet] if self.space.sheet else []) + _weights(task, state, best) + _left_out(task) + _thickened(best) + ([hollow] if hollow else []) + notes
         why = ""
         if state == core.UNCHECKED:
             why = shape_study_core.verdict(found, *core.asked_of(wish["goal"]))[1] if found else "The Static Stress check could not be done: %s" % best.get("why", "")
@@ -1596,6 +1619,15 @@ def _weights(task, state, best):
     count = len(task.tries)
     return ["%s; a finer Detail may find a lighter one." % (
         "Only this weight was tried" if count == 1 else "%d weights were tried and this is the lightest of them that holds" % count)]
+
+
+def _left_out(task):
+    """[] or a sentence: the bodies that failed before any study could judge them."""
+    count = len(task.refused)
+    if not count or not task.tries:
+        return []
+    return ["%s did not come out sound or could not be checked, and %s left out." % (
+        ("One more body", "is") if count == 1 else ("%d more bodies" % count, "are"))]
 
 
 def _thickened(best):

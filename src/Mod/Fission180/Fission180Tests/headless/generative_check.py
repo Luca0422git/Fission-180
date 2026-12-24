@@ -141,7 +141,7 @@ class Check:
 
 
 STATE = {"asked": [], "problems": [], "slow": 0.0, "options": [], "refuse": False, "unsound": 0, "bodies": [], "finer": 1.0, "blind": False, "met": True, "breaks": 0}
-STATE.update(unlaid=False, full=None, formed=None)
+STATE.update(shut=None, unlaid=False, full=None, formed=None)
 STATE["high"] = None  # MPa: the search's own estimate
 STATE.update(safety=2.0, first=None, more=1.0, follow=False)  # follow: a heavier body is a stronger one
 
@@ -182,10 +182,10 @@ def stand_in():
         STATE["first"], STATE["volume"] = STATE["first"] or volume, volume
         STATE["more"] = volume / STATE["first"] if STATE["follow"] else 1.0
         STATE["bodies"].append(volume)
-        if STATE["unsound"]:
+        if STATE["unsound"] or STATE["shut"] and STATE["shut"](volume):
             from fission180.voxel_core import VoxelError
 
-            STATE["unsound"] -= 1
+            STATE["unsound"] -= STATE["unsound"] > 0
             raise VoxelError("The body could not be made into a clean solid.")
         slab = Part.makeBox(80, 14 if len(STATE["asked"]) % 2 else 18, 6, V(-10, -7, 2))
         read = []
@@ -550,12 +550,25 @@ def corrected():
     check(row["state"] == core.MEETS and STATE["options"][-1].goal == "stiff" and "1.2" not in str(row["why"]) + str(row["notes"]), "the search's own guess of the strength stops nothing and is not shown", (row["state"], row["notes"]))
     STATE.update(unsound=2, bodies=[], blind=False)
     run, row = go(1.0, searches=1)
-    check(row["state"] == core.MEETS and len(STATE["asked"]) == 1, "no sound solid: the same shape with thicker ribs", (row, STATE["asked"]))
-    near(STATE["bodies"][2] / STATE["bodies"][0], gen.THICKER_BY**2, "a step thicker each time")
+    check(row["state"] == core.MEETS and len(STATE["asked"]) == 2, "no sound solid: the same shape with thicker ribs, then another shape", (row, STATE["asked"]))
+    near(STATE["bodies"][1] / STATE["bodies"][0], core.THICKER_BY, "a step thicker")
+    near(STATE["bodies"][2] / STATE["bodies"][0], core.OTHERS[0], "and the other one heavier")
+    check(any("2 more bodies did not come out sound" in n for n in row["notes"]), "it is said how many failed", row["notes"])
+    STATE["bodies"] = []
+    STATE["shut"] = lambda volume: len(STATE["bodies"]) > 1 and volume < 0.93 * STATE["first"]
+    Check.seen.clear()
+    run, row = go(1.6)
+    held = [c.result["mass"] for c in Check.seen if c.result and not c.size]
+    check(row["state"] == core.MEETS and row["mass"] < 0.99 * held[0] and len(STATE["bodies"]) > 3, "a lighter body that is refused does not end the search: one in between is found", (row["mass"], held, STATE["bodies"]))
+    check(len(STATE["bodies"]) <= core.TRIES, "each refused one counts as a try", STATE["bodies"])
+    STATE.update(bodies=[], shut=lambda volume: len(STATE["bodies"]) > 1)
+    run, row = go(1.6)
+    check(row["state"] == core.MEETS and row["tries"] == 1, "all others refused: the first one stays", (row["state"], row["tries"]))
+    STATE["shut"] = None
     STATE["unsound"] = 99
     run = gen.generate(study)
     run.wait(60)
-    check(run.tasks[0].state == "failed" and STATE["unsound"] == 99 - 1 - gen.REFUSED and "clean solid" in run.tasks[0].words, "but not for ever", (run.tasks[0].state, run.tasks[0].words))
+    check(run.tasks[0].state == "failed" and STATE["unsound"] == 99 - core.TRIES and "clean solid" in run.tasks[0].words, "but not for ever", (run.tasks[0].state, run.tasks[0].words))
     STATE.update(unsound=0, breaks=2)
     Check.seen.clear()
     run, row = go(1.6)
@@ -578,6 +591,43 @@ def corrected():
     row = gen.rows(study)[0]
     check(row["state"] == core.UNCHECKED and row["safety"] is None, "a check that failed shows no strength", row)
     Check.ratio = 1.1
+    App.closeDocument(doc.Name)
+
+
+def poor_ones():
+    """The real optimizer on a small study with nothing but the part's own weight, where it calls every shape poor: such an outcome may
+    be strong enough and is never recommended."""
+    from fission180 import shape_opt_core
+
+    doc, left, right, away = design("Poor")
+    study = gen.create_study(doc, keep=[left, right], avoid=[away])
+    sim.add_item(study, "constraint", "fixed", [hole(left)])
+    sim.set_case_gravity(study, sim.active_case(study), {"on": True, "direction": [0, 0, -1], "g": 9810.0})
+    gen.change_settings(study, {"detail": "draft", "light": {"on": False}, "stiff": {"on": True}})
+    before, cubes, softness, share = dict(gen.ENGINE), core.DETAILS["draft"], shape_opt_core._softness, []
+
+    def soft(result, least, tuning, kept=0.0, heavy=0.0):
+        share.append(heavy)
+        return 2.0
+
+    gen.ENGINE.update(optimize=shape_opt_core.optimize, setup=gen._setup, cases=gen._cases, check=lambda shape, setup, size=0.0, like=None: Check(
+        shape, Setup(gen.materials(study)[0]), size, like))  # fmt: skip
+    core.DETAILS["draft"], shape_opt_core._softness = 700, soft
+    STATE.update(follow=False, first=None, safety=2.0)
+    Check.ratio = 1.5
+    try:
+        run = gen.generate(study)
+        run.wait(100)
+    finally:
+        gen.ENGINE.update(before)
+        core.DETAILS["draft"], shape_opt_core._softness = cubes, softness
+    rows = gen.rows(study)
+    check(len(rows) == 1 and share and min(share) > 0.9, "a part under its own weight alone", ([t.words for t in run.tasks], share))
+    if rows:
+        row = rows[0]
+        check(row["safety"] >= 2.0 and row["state"] == core.UNMADE and not row["met"], "strong enough, but a poor shape", (row["safety"], row["state"]))
+        check("This shape is poor: under its own weight" in row["why"], "with the reason", row["why"])
+        check(core.reasons(rows)[0] is None, "and not recommended", core.reasons(rows))
     App.closeDocument(doc.Name)
 
 
@@ -860,7 +910,7 @@ def main():
         check(False, "the real optimizer takes what a try gives it", exc)
     stand_in()
 
-    for one in (studies_apart, checks_before, the_space, sheets, mouths, outcomes_made, corrected, cancelled, the_real_study, undone, a_form, renumbered, turned, thin_ones, others_stay, refusal):
+    for one in (studies_apart, checks_before, the_space, sheets, mouths, outcomes_made, corrected, poor_ones, cancelled, the_real_study, undone, a_form, renumbered, turned, thin_ones, others_stay, refusal):
         start = time.time()
         try:
             one()
