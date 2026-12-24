@@ -1,0 +1,61 @@
+# Is the doubt that a cooling study states wide enough?
+
+Commit: `d46fee07fe54eeb9080b0af417b38a753306f1c7` (`next/gen-e`), `Fission180Tests/headless/cooling_check.py` in FreeCAD 1.1.4 without a window, `COOLING_ONLY` one case, `COOLING_CELLS` the grid, a FreeCAD of its own for each run.
+Machine: cloud container, 4 cores (Intel Xeon 2.10 GHz), 15 GB; four runs at a time, each pinned to one core, OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1. Nothing in the code was changed; a small wrapper outside the repository writes down what each solve returned and allows a solve 40 minutes (the check's own limit is 25).
+
+The doubt is the number the chip itself carries (`unsure`), which is what the program compares with its limit. The sentence "The temperatures may be off by about ..." gives the largest doubt of all parts, so it can be larger. Temperatures in degrees C, the chip's hottest place; differences in K. Where the air swings, that is the average over the swing.
+
+## Outside the doubt
+
+No run is further from the finest grid than its doubt.
+
+## Distance to the finest grid
+
+| Case | Cells | Chip | Finest grid's chip | Distance | Stated doubt | | Direction | Not judged |
+|---|---|---|---|---|---|---|---|---|
+| closed | 23040 | 98.81 | 97.91 (55440 cells) | +0.90 | 2.99 | inside | shown too hot, the safe side | no |
+| vents | 28672 | 95.88 | 95.27 (55860 cells) | +0.61 | 10.15 | inside | shown too hot, the safe side | no |
+
+The finest grid is not the truth either: it carries a doubt of its own. closed: 3.28 K at 55440 cells (the 500000 run is not there); vents: 3.00 K at 55860 cells (the 500000 run is not there).
+
+## Every run
+
+| Case | Asked for | Real cells | Seconds (the solve) | State | Chip | Its doubt | What the result says | Shown for the chip | The case's own check |
+|---|---|---|---|---|---|---|---|---|---|
+| closed | 12000 | 23040 | 22 | settled | 98.81 | 2.99 | The temperatures may be off by about 3 °C because of the grid. | Too hot | ok |
+| closed | 60000 | 55440 | 20 | settled | 97.91 | 3.28 | The temperatures may be off by about 4.1 °C because of the grid. | Too hot | ok |
+| closed | 200000 | | | running | | | | | |
+| closed | 500000 | | | waiting | | | | | |
+| grilles | 12000 | 23040 | 30 | settled | 91.18 | 1.60 | The temperatures may be off by about 1.6 °C because of the grid. | Too hot | ok |
+| grilles | 60000 | | | running | | | | | |
+| grilles | 200000 | | | running | | | | | |
+| grilles | 500000 | | | waiting | | | | | |
+| vents | 12000 | 28672 | 22 | settled | 95.88 | 10.15 | The temperatures may be off by about 10 °C because of the grid. | Too hot | ok |
+| vents | 60000 | 55860 | 22 | settled | 95.27 | 3.00 | The temperatures may be off by about 3 °C because of the grid. | Too hot | ok |
+| vents | 200000 | | | waiting | | | | | |
+| vents | 500000 | | | waiting | | | | | |
+| fan | 12000 | 31552 | 57 | settled | 68.71 | 4.37 | The temperatures may be off by about 4.4 °C because of the grid. | Close to its limit | ok |
+| fan | 60000 | | | running | | | | | |
+| fan | 200000 | | | waiting | | | | | |
+| fan | 500000 | | | waiting | | | | | |
+
+## Jobs
+
+| Run | State | Started | Ended | Seconds |
+|---|---|---|---|---|
+| closed-12000 | finished | 2026-12-24T02:55:40Z | 2026-12-24T02:56:12Z | 32.3 |
+| closed-60000 | finished | 2026-12-24T02:56:12Z | 2026-12-24T02:56:34Z | 21.2 |
+| closed-200000 | running | 2026-12-24T02:56:43Z |  |  |
+| closed-500000 | waiting |  |  |  |
+| grilles-12000 | finished | 2026-12-24T02:55:40Z | 2026-12-24T02:56:20Z | 40.1 |
+| grilles-60000 | running | 2026-12-24T02:56:13Z |  |  |
+| grilles-200000 | running | 2026-12-24T02:56:47Z |  |  |
+| grilles-500000 | waiting |  |  |  |
+| vents-12000 | finished | 2026-12-24T02:55:40Z | 2026-12-24T02:56:12Z | 32.3 |
+| vents-60000 | finished | 2026-12-24T02:56:20Z | 2026-12-24T02:56:43Z | 22.6 |
+| vents-200000 | waiting |  |  |  |
+| vents-500000 | waiting |  |  |  |
+| fan-12000 | finished | 2026-12-24T02:55:40Z | 2026-12-24T02:56:47Z | 66.8 |
+| fan-60000 | running | 2026-12-24T02:56:34Z |  |  |
+| fan-200000 | waiting |  |  |  |
+| fan-500000 | waiting |  |  |  |
