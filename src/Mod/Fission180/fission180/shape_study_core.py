@@ -463,7 +463,7 @@ def cells_in(grid, solid, region):
 # -- the verdict ---------------------------------------------------------------------------------------
 GOOD, WEAK, UNKNOWN = "good", "weak", "unknown"
 MOVEMENT_APART, SAFETY_APART = 1.5, 2.0  # times
-NOT_MET = " But it does not keep to everything you asked for: read the notes."
+NOT_MET = " But the shape is not all it should be: read the notes."
 
 
 def verdict(found, wanted, movement=0.0):

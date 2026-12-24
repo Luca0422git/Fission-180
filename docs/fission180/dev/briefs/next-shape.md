@@ -41,7 +41,8 @@ with ..."). The colours show how hard each place works (an estimate, said so).
 
 **The engine's stress is an estimate before the check**, mostly too kind (cubes cannot show a fillet or a sharp corner): it is never
 shown as the part's strength. The safety factor people see is CalculiX's; a narrow pass (under 1.25 times the wanted one) is checked
-on a second, finer mesh, and is not green without that answer.
+on a second, finer mesh, and is not green without that answer. The 1.25 rests on the parts measured so far: a much finer mesh found
+up to 1.19 times less safety than the usual one. A part with a larger gap may exist; then the band has to grow.
 
 ## How it works inside
 
