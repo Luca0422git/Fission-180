@@ -36,6 +36,21 @@ def _run(name, **env):
     return (run.stdout + run.stderr).replace("\r", "\n")
 
 
+class EveryCaseIsRun(unittest.TestCase):
+    """(needs no FreeCAD)"""
+
+    def test_no_case_is_forgotten_here(self):
+        with open(os.path.abspath(__file__), encoding="utf-8") as handle:
+            here = handle.read()
+        for module in ("sim_nonlinear_check", "sim_quasi_check", "sim_event_check"):
+            path = os.path.join(MODULE, "Fission180Tests", "headless", module + ".py")
+            with open(path, encoding="utf-8") as handle:
+                cases = re.findall(r"^@case\ndef (\w+)", handle.read(), re.M)
+            self.assertTrue(cases, module)
+            calls = " ".join(re.findall(r'_steps\(\s*"%s"([^)]*)\)' % module, here))
+            self.assertEqual([c for c in cases if '"%s"' % c not in calls], [], module)
+
+
 @unittest.skipUnless(_command(), "FreeCAD not given (FISSION180_FC_CMD)")
 class SimStudies(unittest.TestCase):
     def _check(self, module, word, least, **env):
@@ -71,6 +86,11 @@ class SimStudies(unittest.TestCase):
     def test_contacts_that_open_and_using_it(self):
         self._steps("sim_nonlinear_check", "nonlinear", "pressed", "leaves", "used", "loose")
 
+    def test_parts_that_turn_and_slide(self):
+        self._steps(
+            "sim_nonlinear_check", "nonlinear", "shaft_turns", "leaves_slide", "slides_far", "stays_on_its_curve"
+        )
+
     def test_loads_on_what_is_held(self):
         self._steps("sim_nonlinear_check", "nonlinear", "pushed_where_held", "swings_unheld")
 
@@ -79,6 +99,7 @@ class SimStudies(unittest.TestCase):
             "sim_quasi_check", "quasi", "friction", "pin_pushes", "turned", "rigid_slider"
         )
         self._steps("sim_quasi_check", "quasi", "glued", "used", "pressed", "edge_on")
+        self._steps("sim_quasi_check", "quasi", "bent_onto", "moved_only")
 
     def test_what_the_solver_makes_of_an_event(self):
         self._check("sim_event_solver_check", "event solver", 4)
@@ -90,13 +111,16 @@ class SimStudies(unittest.TestCase):
         self._steps("sim_event_check", "event", "crushed", "ball", "slides")
 
     def test_a_drop_test(self):
-        self._steps("sim_event_check", "event", "on_a_beam", "used")
+        self._steps("sim_event_check", "event", "dropped", "used", "on_a_beam")
 
     def test_an_ai_follows_a_part_step_by_step(self):
         self._check("sim_nonlinear_ai_check", "nonlinear ai", 50)
 
     def test_an_ai_pushes_parts_together(self):
         self._check("sim_quasi_ai_check", "quasi ai", 45)
+
+    def test_an_ai_drops_a_part(self):
+        self._check("sim_event_ai_check", "event ai", 35)
 
     def test_printed_bodies(self):
         self._check("sim_print_check", "print", 6)

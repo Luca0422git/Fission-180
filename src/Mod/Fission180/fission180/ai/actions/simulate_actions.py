@@ -299,6 +299,8 @@ _NEXT = {
     "unload to see what stays bent",
     "quasi_static": "set_study_material behaviour {model: rigid} for a stiff part, add_constraint fixed for "
     "what is held and prescribed_translation for what moves (every body needs one), study_settings friction",
+    "event": "drop_test for a fall onto a floor; else add_load linear_velocity (what flies in, mm/s), "
+    "add_constraint fixed for what is hit, study_settings event_duration (s)",
 }
 _NEXT_ANY = "add_constraint (where it is held), add_load (what pushes on it)"
 
@@ -350,8 +352,8 @@ def _slow_fill(done):
     if not rules.is_slow(done):
         return {}
     return {
-        "pressure_is": "a lower bound: a fill this slow comes out up to %d %% too low"
-        % round(100.0 * rules.TOO_LOW)
+        "pressure_is": "a lower bound: a fill this slow comes out up to about %d %% too low"
+        % round(100.0 * rules.too_low(done))
     }
 
 
@@ -425,6 +427,8 @@ def add_load(ctx, args):
             if key in args:
                 opts[key] = args[key]
         opts["direction"] = "vector" if "vector" in args or not args.get("on") else "normal"
+        if _core().kind_info("load", kind)["family"] == "start":
+            opts = _steps().start_speed(kind, args)
         return _made(_add(ctx, args, "load", kind, opts, bodies_too=True))
     opts = {"magnitude": float(args["magnitude"]), "flip": bool(args.get("flip", False))}
     if kind in ("force", "moment"):
@@ -440,6 +444,11 @@ def add_load(ctx, args):
     return bridge_core.result(
         "Done: %s %r (id %r) in %s, on %s." % (text, item.Label, item.Name, study.Label, where)
     )
+
+
+@action("drop_test")
+def drop_test(ctx, args):
+    return _steps().drop_test(ctx, args, _study, _body_of)
 
 
 @action("local_mesh_control")
@@ -729,6 +738,8 @@ def study_settings(ctx, args):
         except core.SimulationError as exc:
             raise UserError(str(exc))
         text = "Done: %s's settings changed." % study.Label
+        if "event_duration" in args:
+            text += _steps().drop_note(study)
     else:
         text = "%s's settings (nothing changed)." % study.Label
     s = sim.settings(study)
@@ -1084,7 +1095,7 @@ def solve_study(ctx, args):
     sim = _sim()
     core = _core()
     study = _study(ctx, args.get("study"))
-    timeout = float(args.get("timeout", 600))
+    timeout = float(args.get("timeout", _steps().LONG if _type(study) == "event" else 600))
     import time
 
     start = time.time()
@@ -1374,6 +1385,10 @@ def _filled(study, summary):
         **_slow_fill(done),
         "max_pressure_mpa": done["highest"],
         "clamp_force_kn": wc.sig(done["clamp"] / 1000.0),
+        "clamp_force_is": "while it fills only; packing presses much harder and is not estimated",
+        "machine_clamp_force_rule_of_thumb_kn": [
+            wc.sig(f / 1000.0) for f in _molding().machine_force(done) or ()
+        ],
         "weight_g": wc.sig(done["mass"]),
         "cooling_time_s": wc.sig(done["cooling"]),
         "thickest_wall": {"mm": wc.sig(done["thickest"]), "at": spot(done["thickest_at"])},
@@ -2155,6 +2170,9 @@ def study_setup(ctx, args):
     held = (
         "every body is held"
         if not motions
+        else "%d piece%s free to fly, as an event allows (free_motions)"
+        % (len(motions), " is" if len(motions) == 1 else "s are")
+        if out["type"] == _steps().nl.EVENT
         else "%d piece%s can still move (free_motions)"
         % (
             len(motions),

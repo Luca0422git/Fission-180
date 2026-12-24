@@ -41,6 +41,15 @@ Off = found / formula - 1. "x 5" = contact stiffness 5 E / h.
 | block sliding to rest, mu 0.3: way | v2 / (2 mu g) | not measured | +0.9 % |
 | ... drag / weight | mu | not measured | -1.1 % |
 
+A bar whose far end is **driven** at 5 m/s into the wall (exact: rho c v until 2 L / c, then three times
+that, as the wave comes back doubled):
+
+| way | 203 MPa | 609 MPa | |
+|---|---|---|---|
+| explicit | +0.9 % | -0.1 % | 4 s |
+| implicit | | | stopped at 28 % of the way (a step of no length, see below) |
+| implicit with ballast | | | 86 % of the way in 600 s, nearly all at the smallest step |
+
 The overshoot at the first touch is the contact spring's: with 50 E / h it is 86 %, with 0.5 E / h none,
 but then the bar stays 6 to 7 % too long at the wall. 5 E / h is the middle that keeps all four numbers.
 A peak force read in the first few steps of a hard, flat hit is therefore too high by up to a third.
@@ -73,6 +82,12 @@ A peak force read in the first few steps of a hard, flat hit is therefore too hi
 - The solver's own free choice of the implicit step (no largest step): the load at once gave 1.77 for 2.
 - `*DYNAMIC,DIRECT` with `*TIME POINTS`: an error.
 - ALPHA -0.3: no steadier, and it loses more energy.
+- Driven parts that meet others, the implicit way: the work of a given movement is not in the solver's
+  energies ("external work" reads 0). Its impact rule sees a balance that is off and cuts the step without
+  end (seen on a snap hook, not on the bar). Ballast, a heavy slow element far away with an energy of its
+  own, gets past it; for short hits the explicit way needs nothing of the kind.
+- Implicit steps that add up to a `*TIME POINTS` time exactly: a rounding error (1e-17 s) is left, the solver
+  takes a step of that length, and once in a while the forces run away. The steps are made 1.001 x as long.
 - Coarse implicit steps with a hard contact (2 L / c in 12 steps): no balance.
 
 ## Not measured yet

@@ -2592,8 +2592,8 @@ def precheck(study, case="active"):
             )
         )
     for a, b, kind in touching:
-        if data["type"] == "thermal":
-            break  # (nothing moves)
+        if data["type"] in ("thermal", motion_core.EVENT):
+            break  # (nothing moves; in an event a body may be free)
         if kind in ("separation", "sliding", "rough"):
             checks.append(
                 (
@@ -3397,6 +3397,7 @@ def _contact_plan(study, model, owners):
         return [], {}
     pairs = []
     touching = contacts(study)
+    kinds = {frozenset((a.Name, b.Name)): kind for a, b, kind in touching}
     glued = {}
     for a, b, kind in touching:
         if kind in ("bonded", "offset_bonded"):
@@ -3427,8 +3428,20 @@ def _contact_plan(study, model, owners):
         a_solids = [i for i, o in enumerate(owners, 1) if o.Name in side_a]
         b_solids = [i for i, o in enumerate(owners, 1) if o.Name in side_b]
         if a_solids and b_solids:
+            # a body on one side can have a contact of its own with one on the other side (a plate two
+            # blocks stand on, glued to both): that one is not this one's to cut
+            own, stay = [], []
+            for i in a_solids:
+                for j in b_solids:
+                    names = frozenset((owners[i - 1].Name, owners[j - 1].Name))
+                    if names == {a.Name, b.Name} or names not in kinds:
+                        own.append((i, j))
+                    elif kinds[names] in ("bonded", "offset_bonded"):
+                        stay.append((i, j))
             pairs.append(
                 {
+                    "own": own,
+                    "stay": stay,
                     "label": "%s and %s" % (a.Label, b.Label),
                     "type": opts["type"],
                     "friction": opts["friction"],
@@ -4069,8 +4082,12 @@ def _solver_cards(
             for sub in subs[item.Name]:
                 taken.update(mesh.nodes_of(model, sub))
             continue
-        item_rows, nodes = _constraint_rows(item, model, mesh, subs[item.Name])
-        if not nodes:
+        own = side.rounds(item, model, subs[item.Name]) if side is not None else ()
+        rest = [s for s in subs[item.Name] if s not in own]
+        item_rows, nodes = _constraint_rows(item, model, mesh, rest)
+        for sub in own:
+            taken.update(mesh.nodes_of(model, sub))
+        if not nodes and not own:
             raise SimulationError(
                 "%s found no mesh nodes on what it holds: make the mesh finer there." % item.Label
             )
@@ -4135,6 +4152,7 @@ def _solver_cards(
         if kind == "spc" and data[1]:
             moved.setdefault((node, data[0]), source)
     if side is not None:
+        side.hold_rounds(model, mesh)
         side.stiffen(model, mesh, subs, set(directions) | {n for n, _dof in tied})
     loads, loads_by = {}, {}
     for item in items(study, "load", case):
@@ -5372,8 +5390,12 @@ class Job:
         elif self._contact_info:
             youngs = max(m[1] for m in materials)
             penalty = core.contact_penalty(youngs, self.mesh_info.get("size") or 1.0)
+            follows = self._side is not None and self._side.bends
+            found = self._contact_info
+            if follows:
+                found = self._side.reaching(found, cards)
             lines, nonlinear = sio.contact_cards(
-                self._contact_info, penalty, tied_down, self._equation_nodes, taken
+                found, penalty, tied_down, self._equation_nodes, taken, bends=follows
             )
             extra["model"] += "\n".join(lines) + "\n"
             extra["nonlinear"] = nonlinear

@@ -270,6 +270,7 @@ GOALS = (
      "frequency, vibration, resonance, buckling, temperature, heat, cooling, large bending, yielding, "
      "rubber, nonlinear",
      ("create_study", "add_constraint", "add_load", "solve_study", "study_results")),
+    ("drop test, dropped, fall, impact, hit, crash, collision", ("drop_test", "create_study")),
     ("which size is strong enough, compare variants by strength and weight, lightest configuration",
      ("edit_configurations", "create_study", "solve_configurations")),
     ("CNC, milling, machining, toolpaths, G-code, post process",
@@ -563,6 +564,10 @@ QUESTIONS = {
         "Which part moves, in which direction and how far?",
         "the smaller part, until it sits where the design has it",
     ),
+    "fall": (
+        "How far does it fall, onto what, and on which side, edge or corner (or what hits it, and how fast)?",
+        "1 m onto a hard floor: as it stands, then on a corner",
+    ),
     "heat": (
         "What heats it (how many watts, or which face is how hot), and what cools it (still air, "
         "a fan, water, and how warm that is)?",
@@ -673,6 +678,8 @@ def _answered(qid, text, facts):
         )
     if qid == "movement":
         return bool(re.search(r"(?<![a-z0-9])(?:mov|push|press|slid)\w* [^.]{0,40}\d ?(?:mm|cm|in)(?![a-z])", text))
+    if qid == "fall":
+        return bool(_fall_height(text)) or bool(re.search(_NUMBER + r" ?(?:m/s|mm/s|km/h|mph)", text))
     if qid == "fixed_where":
         return has(text, "fixed", "bolted", "clamped", "held at", "mounted", "attached")
     if qid == "machine":
@@ -1518,6 +1525,26 @@ def _falls(text):
     ) or bool(_DROPPED.search(text))
 
 
+_HEIGHTS = (("mm|millimet(?:re|er)s?", 1.0), ("cm|centimet(?:re|er)s?", 10.0), ("m|met(?:re|er)s?", 1000.0),
+            ("ft|feet|foot", 304.8), ("in|inch(?:es)?", 25.4))  # fmt: skip
+
+
+def _drops(text):
+    """A fall onto something (not something that flies in)."""
+    return has(text, "drop tests?", "drop*", "falls?", "falling")
+
+
+def _fall_height(text):
+    """How far it falls (mm), 0.0 when the request does not say it."""
+    if not _drops(text):
+        return 0.0
+    for unit, size in _HEIGHTS:
+        found = re.search(r"(?<![a-z0-9.])(\d+(?:\.\d+)?) ?(?:%s)(?![a-z/])" % unit, text)
+        if found and (has(text, "from", "drop tests?") or re.search(r"\bhigh\b", text)):
+            return float(found.group(1)) * size
+    return 0.0
+
+
 def _snaps(text):
     """A slow movement with parts that snap or press together."""
     if has(text, "quasi.?static", "(?:push|snap|press|insertion|assembly|pull|retention)\\w*(?: in| out| on| off)? forces?"):
@@ -1598,8 +1625,9 @@ _STUDY_GOALS = {  # study type: (goal, what the study finds, questions)
     ),
     nl.EVENT: (
         "find out what a fall or an impact does to it (Event Simulation)",
-        "every moment: how far it moves, its stress, the strain that stays",
-        ["material", "fixed_where", "load"],
+        "forces: how hard the hit is and when; contact: how long it lasts; every moment: its stress, speed and "
+        "the strain that stays",
+        ["material", "fall"],
     ),
 }
 # what a study cannot answer, and what to do about it (the types that cannot be solved are not promised)
@@ -1609,8 +1637,26 @@ _SMALL_ONLY = (
 )
 
 
+_EVENT_NOTES = (  # (the ramp's rule: docs/fission180/dev/research/fusion-event.md, R9)
+    "Follow only the hit, never the fall: drop_test starts the part just above the floor with its speed. A run "
+    "takes minutes to hours. Keep it short: a coarse mesh first (half the element size is about eight times the "
+    "work or more), event_duration 0.001 s, small details left out (study_settings simplify), what is far "
+    "stiffer made rigid. study_results says when the parts still touch at the end: only then double "
+    "event_duration (a soft or bending part touches for milliseconds).",
+    "Static Stress is enough, in seconds, for a part that is stopped softly (foam, a damped mount) over a known "
+    "way: add_load linear_global with the deceleration g x height / way. It holds when the force takes three or "
+    "more periods of the part's lowest frequency (a modal study) to come on; one that is there at once counts "
+    "double, and a hit on a hard floor needs the event study.",
+    "It is a guide, never a promise that a part is safe to drop: nothing tears or cracks in it, and many "
+    "plastics are more brittle when they are hit fast. Look at a corner and an edge too: they are stressed far "
+    "more than a flat face.",
+)
+
+
 def _study_notes(kind):
     """What to know about a study before it is made, by its type and by the types there are."""
+    if kind == nl.EVENT:
+        return list(_EVENT_NOTES)
     if nl.stepped(kind):
         notes = [
             "It is solved step by step: tens of seconds to minutes, so start coarse (study_settings "
@@ -1638,9 +1684,8 @@ def _study_notes(kind):
             + (
                 "and for rubber or parts that open or slide a lot, make a nonlinear_static study instead%s."
                 % (
-                    " (a snap fit, a clip or a press fit: a quasi_static one)"
-                    if study_kinds.available(nl.QUASI)
-                    else ""
+                    study_kinds.when(nl.QUASI, " (a snap fit, a clip or a press fit: a quasi_static one)")
+                    + study_kinds.when(nl.EVENT, "; for a fall or a blow an event one")
                 )
                 if follow
                 else "its numbers are only a warning, and Fission 180 cannot follow the part further yet."
@@ -1677,7 +1722,7 @@ def _route_strength(text, facts, target):
                 ", ".join(s.get("label") or s.get("id") or "?" for s in studies[:3]),
             )
         )
-    else:
+    elif kind != nl.EVENT or not _drops(text):  # (drop_test makes its own)
         name = goal[goal.rindex("(") + 1 : -1]
         args = None if kind == "static_stress" else {"type": kind}
         steps.append(_step("create_study", "a %s study of the design" % name, args))
@@ -1713,6 +1758,28 @@ def _route_strength(text, facts, target):
             ),
             _step("study_settings", "friction between the parts", {"friction": 0.2}),
         ]
+    elif kind == nl.EVENT:
+        height = _fall_height(text)
+        set_up = [
+            _step(
+                "drop_test",
+                "the fall (mm) onto a hard floor: it makes the study, the speeds and the floor. direction: "
+                "which way it falls, for a corner or an edge",
+                {"height": height or 1000.0},
+            )
+        ]
+        if not _drops(text):
+            set_up = [
+                _step(
+                    "add_load",
+                    "the speed (mm/s) of what flies in; place it just before it hits",
+                    {"kind": "linear_velocity"},
+                ),
+                held,
+            ]
+        set_up.append(
+            _step("study_settings", "a coarse mesh first; finer when that works", {"mesh_size": 15})
+        )
     elif nl.stepped(kind):
         set_up = set_up + [
             _step(
@@ -1722,6 +1789,8 @@ def _route_strength(text, facts, target):
                 when="when the person wants to know what stays bent",
             )
         ]
+    if kind == nl.EVENT and set_up[0]["tool"] == "drop_test":
+        steps.append(set_up.pop(0))  # (the study is there from then on)
     steps += [
         _step(
             "set_study_material",
@@ -1751,7 +1820,7 @@ def _route_strength(text, facts, target):
     ]
     if facts and facts.get("gui"):  # (right after the study exists: SIMULATION needs one)
         steps.insert(
-            0 if studies else 1,
+            1 if steps[0]["tool"] in ("create_study", "drop_test") else 0,
             _step(
                 "show_workspace",
                 "the person sees the study as you build it",

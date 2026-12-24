@@ -12,10 +12,12 @@ import math
 import os
 import shutil
 import tempfile
+import time
 
 import FreeCAD as App
 import Part
 
+from fission180 import bodies
 from fission180 import simulation as sim
 from fission180 import simulation_event as dropping
 from fission180 import simulation_event_core as event
@@ -23,8 +25,8 @@ from fission180 import simulation_motion as motion
 from fission180 import simulation_motion_core as motion_core
 from fission180 import simulation_nonlinear as steps
 from Fission180Tests.headless import sim_nonlinear_check as base
-from Fission180Tests.headless.sim_nonlinear_check import V, check, flat, hold, make_body, push, solve
-from Fission180Tests.headless.sim_nonlinear_check import materials
+from Fission180Tests.headless.sim_nonlinear_check import V, check, flat, hold, make_body, near, push, solve
+from Fission180Tests.headless.sim_nonlinear_check import materials, one_face
 from Fission180Tests.headless.sim_event_solver_check import lets_go
 from Fission180Tests.headless.sim_published_check import stuff
 
@@ -49,7 +51,7 @@ def block(doc, name, size, at, key="steel"):
 
 def study_of(doc, bodies, size, **settings):
     study = sim.create_study(doc, KIND, study_bodies=bodies)
-    sim.set_settings(study, dict(settings, mesh={"size_mm": size}))
+    sim.set_settings(study, dict(settings, mesh={"size_mm": size, "thin_walls": False}))
     return study
 
 
@@ -57,28 +59,42 @@ def thrown(study, body, vector):
     return sim.add_item(study, "load", "linear_velocity", [(body, "")], {"vector": list(vector)})
 
 
-def middle(study, moment, key="displacement"):
-    """The mean of a vector result over a body's volume (the shares of its nodes)."""
-    res = sim.results(study, moment)
-    share, total = shares(res), [0.0, 0.0, 0.0]
+def at_moment(study, number):
+    """The results at moment `number` (0: the start). A name the study does not know would show another
+    moment, and a check against 0 would pass on it: so it is looked for first."""
+    known = sim._solved_sets(study, bodies.load_meta(study, sim.RESULT_PROP))
+    if "t%d" % number not in known:
+        raise AssertionError("no moment t%d in %s" % (number, known))
+    return sim.results(study, "t%d" % number)
+
+
+def middle(study, moment, body):
+    """The mean movement of a body at moment number `moment`, over its volume."""
+    res = at_moment(study, moment)
+    share, total = shares(res, body), [0.0, 0.0, 0.0]
     for w, d in zip(share, res.displacements()):
         for k in range(3):
             total[k] += w * d[k]
     return [t / sum(share) for t in total]
 
 
-def shares(res):
-    """What part of the volume each node stands for (10-node tetrahedra: V/5 at the middles of the
+def shares(res, body):
+    """What part of a body's volume each node stands for (10-node tetrahedra: V/5 at the middles of the
     edges, -V/20 at the corners)."""
-    nodes = res.mesh.Nodes
+    nodes, box = res.mesh.Nodes, body.Shape.BoundBox
+    box.enlarge(1e-6)
     at = {n: k for k, n in enumerate(res.node_ids)}
     out = [0.0] * len(at)
     for volume in res.mesh.Volumes:
         row = res.mesh.getElementNodes(volume)
         a, b, c, d = (nodes[n] for n in row[:4])
+        if not all(box.isInside(p) for p in (a, b, c, d)):
+            continue
         size = abs((b - a).cross(c - a).dot(d - a)) / 6.0
         for k, n in enumerate(row):
             out[at[n]] += -size / 20.0 if k < 4 else size / 5.0
+    if not near(sum(out), body.Shape.Volume, 0.03 * body.Shape.Volume):
+        raise AssertionError("the mesh of %s has %s mm3" % (body.Label, sum(out)))
     return out
 
 
@@ -86,18 +102,18 @@ def shares(res):
 def throw(doc):
     """A body thrown up with 980.7 mm/s: 49.03 mm high after 0.1 s, back after 0.2 s (v t - g t2/2)."""
     body = block(doc, "Block", (20, 20, 20), (0, 0, 0))
-    study = study_of(doc, [body], 10.0, event_duration=0.2, event_intervals=20)
+    study = study_of(doc, [body], 20.0, event_duration=0.2, event_intervals=20)
     thrown(study, body, (0, 0, 980.665))
     sim.set_settings(study, {"gravity": {"on": True}})
     done = solve(study)
     rows = done["moments"]
     half = rows[10]
     check("Thrown up: time of the top, s", 0.1, half["seconds"])
-    check("Thrown up: height, mm", 980.665**2 / 2 / G, middle(study, 10)[2], 0.1)
+    check("Thrown up: height, mm", 980.665**2 / 2 / G, middle(study, 10, body)[2], 0.1)
     check("Thrown up: speed at the start, mm/s", 980.665, rows[0]["velocity"], 0.1)
     check("Thrown up: speed at the end, mm/s", 980.665, rows[20]["velocity"], 0.1)
-    check("Thrown up: height at the end, mm", 0.0, middle(study, 20)[2], 0.1, whole=49.03)
-    check("Thrown up: acceleration, mm/s2", G, max(sim.results(study, 10).values("acceleration")), 0.1)
+    check("Thrown up: height at the end, mm", 0.0, middle(study, 20, body)[2], 0.1, whole=49.03)
+    check("Thrown up: acceleration, mm/s2", G, max(at_moment(study, 10).values("acceleration")), 0.1)
     check("Thrown up: energy lost, %", 0.0, 100 * done["energy"]["drift"], 0.5, whole=100)
 
 
@@ -126,10 +142,33 @@ def wall(doc):
     # (it touches the wall from the start)
     off = lets_go([(f[0], abs(f[3])) for f in force], 0.5 * full * area)
     check("Bar at a wall: contact time 2 L / c, us", there * 1e6, off * 1e6, 4)
-    ways = [middle(study, k)[2] for k in (28, 30)]
+    ways = [middle(study, k, bar)[2] for k in (28, 30)]
     times = [done["moments"][k]["seconds"] for k in (28, 30)]
     check("Bar at a wall: rebound, mm/s", speed, (ways[1] - ways[0]) / (times[1] - times[0]), 3)
     check("Bar at a wall: energy lost, %", 0.0, 100 * done["energy"]["drift"], 3, whole=100)
+
+
+@case
+def dropped(doc):
+    """Drop Test: a bar dropped upright. It comes with sqrt(2 g h) and presses with rho c v on the floor for
+    2 L / c; what the floor pushes in all that time is twice the bar's mass x speed."""
+    e, rho, length, height = 210000.0, 7850.0, 100.0, 1000.0
+    bar = block(doc, "Bar", (10, 10, length), (0, 0, 0), stuff(e / 1000.0, 0.0, rho / 1000.0))
+    c, speed = math.sqrt(e / (rho * 1e-12)), math.sqrt(2 * G * height)
+    there = 2 * length / c
+    study = study_of(doc, [], 5.0, event_duration=1.5 * there, event_intervals=30, friction=0.0)
+    steps.set_choice(study, bar, {"model": "elastic"})
+    dropping.drop_test(study, height)
+    done = solve(study)
+    check("Bar dropped from 1 m: speed, mm/s", speed, done["moments"][0]["velocity"], 0.1)
+    force = done["forces"][done["peak"]["label"]]
+    first = next(f[0] for f in force if abs(f[3]) > 0.0)
+    level = [abs(f[3]) for f in force if first + 0.2 * there < f[0] < first + 0.8 * there]
+    full = rho * 1e-12 * c * speed * 100.0
+    check("Bar dropped from 1 m: force rho c v A, N", full, sum(level) / len(level), 3)
+    push = sum((b[0] - a[0]) * abs(a[3] + b[3]) / 2 for a, b in zip([[0] * 4] + force, force))
+    check("Bar dropped from 1 m: push, N s", 2 * rho * 1e-12 * 100.0 * length * speed, push, 3)
+    check("Bar dropped from 1 m: energy lost, %", 0.0, 100 * done["energy"]["drift"], 3, whole=100)
 
 
 @case
@@ -138,19 +177,19 @@ def spun(doc):
     middle, which flies straight on."""
     for name, rigid in (("soft", False), ("rigid", True)):
         body = block(doc, "Block" + name.title(), (20, 10, 10), (0, 0, 0))
-        study = study_of(doc, [body], 10.0, event_duration=0.01, event_intervals=5)
+        study = study_of(doc, [body], 20.0, event_duration=0.01, event_intervals=5)
         if rigid:
             motion.set_rigid(study, [body])
         thrown(study, body, (1000.0, 0, 0))
         sim.add_item(study, "load", "angular_velocity", [(body, "")], {"velocity": 100.0, "axis": [0, 0, 1]})
         solve(study)
-        res = sim.results(study, 5)
+        res = at_moment(study, 5)
         start, after = res.points, [p + V(*d) for p, d in zip(res.points, res.displacements())]
         a = min(range(len(start)), key=lambda i: (start[i] - V(0, 0, 0)).Length)
         b = min(range(len(start)), key=lambda i: (start[i] - V(20, 0, 0)).Length)
         way = after[b] - after[a]
         check("Block thrown and turned, %s: angle, rad" % name, 1.0, math.atan2(way.y, way.x), 0.5)
-        check("Block thrown and turned, %s: way, mm" % name, 10.0, middle(study, 5)[0], 0.5)
+        check("Block thrown and turned, %s: way, mm" % name, 10.0, middle(study, 5, body)[0], 0.5)
 
 
 @case
@@ -167,8 +206,8 @@ def sudden(doc):
     push(study, "force", [end], magnitude=force, direction="vector", vector=[1, 0, 0])
     done = solve(study)
     slow = force * length / (e * 100.0)
-    check("Load at once: stretch at 2 L / c, mm", 2 * slow, base.moved(study, 10, (0, length))[0], 3)
-    back = base.moved(study, 20, (0, length))[0]
+    check("Load at once: stretch at 2 L / c, mm", 2 * slow, base.moved(study, "t10", (0, length))[0], 3)
+    back = base.moved(study, "t20", (0, length))[0]
     check("Load at once: stretch at 4 L / c, mm", 0.0, back, 5, whole=2 * slow)
     held = done["forces"][stop.Label]
     mean = sum((b[0] - a[0]) * (a[1] + b[1]) / 2 for a, b in zip([[0] * 4] + held, held)) / (2 * there)
@@ -195,24 +234,28 @@ def crushed(doc):
     done = solve(study)
     level = [abs(f[3]) / 100.0 for f in done["forces"][stop.Label] if 0.2 * there < f[0] < 0.8 * there]
     check("Bar that yields: pressure on the wall, MPa", strength, sum(level) / len(level), 3)
-    ways = [middle(study, k)[2] for k in (28, 30)]
+    ways = [middle(study, k, bar)[2] for k in (28, 30)]
     times = [done["moments"][k]["seconds"] for k in (28, 30)]
     left = (ways[1] - ways[0]) / (times[1] - times[0])
     check("Bar that yields: rebound, mm/s", 2 * limit - speed, left, 5, whole=speed)
     check("Bar that yields: energy lost, %", 0.0, 100 * done["energy"]["drift"], 3, whole=100)
-    if not max(sim.results(study, 30).values("plastic_strain")) > 1e-4:
+    if not max(at_moment(study, 30).values("plastic_strain")) > 1e-4:
         bad("the bar did not yield")
 
 
 @case
 def on_a_beam(doc):
-    """1 kg falls from 100 mm on the end of a beam that gives 100 N/mm: it goes down by 4.53 mm and the
-    hold takes 453 N (m g h + m g d = k d2 / 2)."""
+    """1 kg falls from 100 mm on the end of a beam that gives 100 N/mm: m g h + m g d = k d2 / 2 for a beam
+    without mass (4.53 mm). This one has some: 33/140 of it counts at the end of a cantilever and has to be
+    set moving, which takes that share of the energy (Roark's correction)."""
     length, b, k, mass = 100.0, 20.0, 100.0, 1e-3
     h = (4 * k * length**3 / (210000.0 * b)) ** (1 / 3.0)
-    beam = block(doc, "Beam", (length + 5, b, h), (0, -b / 2, -h))
-    weight = block(doc, "Weight", (10, b, 20), (length - 5, -b / 2, 0), stuff(210.0, 0.3, mass / 4000.0 * 1e9))
-    study = study_of(doc, [beam, weight], 8.0, event_duration=6e-3, event_intervals=24, friction=0.0)
+    beam = block(doc, "Beam", (length + 1, b, h), (0, -b / 2, -h), stuff(210.0, 0.3, 7.85))
+    # (narrow: one that is wide tips on its inner edge and presses nearer to the hold)
+    weight = block(
+        doc, "Weight", (2, b, 30), (length - 1, -b / 2, 0), stuff(210.0, 0.3, mass / (2 * b * 30) * 1e9)
+    )
+    study = study_of(doc, [beam, weight], 12.0, event_duration=6e-3, event_intervals=24, friction=0.0)
     steps.set_choice(study, beam, {"model": "elastic"})
     motion.set_rigid(study, [weight])
     hold(study, [flat(beam, 0, 0.0)])
@@ -220,8 +263,10 @@ def on_a_beam(doc):
     sim.set_settings(study, {"gravity": {"on": True}})
     done = solve(study)
     down = max(-base.at_point(study, "t%d" % i, "dz", (length, 0, 0)) for i in range(10, 25))
-    full = (mass * G + math.sqrt((mass * G) ** 2 + 2 * k * mass * G * 100.0)) / k
+    share = 1.0 / (1.0 + 33.0 / 140.0 * 7850e-12 * length * b * h / mass)
+    full, plain = ((mass * G + math.sqrt((mass * G) ** 2 + 2 * k * mass * G * 100.0 * s)) / k for s in (share, 1))
     check("1 kg from 100 mm on a beam: way down, mm", full, down, 3)
+    print("  (a beam without mass: %.4g mm, off %.2f %%)" % (plain, 100 * (down / plain - 1)))
     print("  (energy %.2f %%)" % (100 * done["energy"]["drift"]))
 
 
@@ -239,11 +284,23 @@ def slides(doc):
     thrown(study, slider, (speed, 0, 0))
     sim.set_settings(study, {"gravity": {"on": True, "g": g}})
     done = solve(study)
-    check("Block sliding to rest: way, mm", speed**2 / (2 * mu * g), middle(study, 12)[0], 3)
+    check("Block sliding to rest: way, mm", speed**2 / (2 * mu * g), middle(study, 12, slider)[0], 3)
     force = [f for f in done["forces"][stop.Label] if f[0] < 0.9 * end]
     pushes = [sum((b[0] - a[0]) * abs(a[k] + b[k]) / 2 for a, b in zip(force, force[1:])) for k in (1, 3)]
     check("Block sliding to rest: drag / weight", mu, pushes[0] / pushes[1], 3)
     print("  (energy %.2f %%)" % (100 * done["energy"]["drift"]))
+
+
+def _quarter_ball(r, turn):
+    """A quarter of a ball that stands on the origin, with a face of its own round the lowest point."""
+
+    def at(angle):
+        return V(r * math.sin(angle), 0, r - r * math.cos(angle))
+
+    low = Part.Arc(at(0), at(turn / 2), at(turn)).toShape()
+    rest = Part.Arc(at(turn), at((turn + math.pi) / 2), at(math.pi)).toShape()
+    axis = Part.makeLine(at(math.pi), at(0))
+    return Part.makeSolid(Part.Face(Part.Wire([low, rest, axis])).revolve(V(0, 0, 0), V(0, 0, 1), 90))
 
 
 @case
@@ -251,15 +308,17 @@ def ball(doc):
     """A soft ball bounces off a rigid floor (Hertz): the largest force, how long it touches, and it
     leaves as fast as it came. A quarter of it."""
     e, nu, rho, r, speed = 1000.0, 0.3, 1200.0, 10.0, 3000.0
-    quarter = Part.makeSphere(r, V(0, 0, r), V(0, 0, 1), -90, 90, 90)
-    body = make_body(doc, quarter, "Ball")
+    body = make_body(doc, _quarter_ball(r, math.radians(15)), "Ball")
     materials.assign(body, stuff(e / 1000.0, nu, rho / 1000.0))
     floor = block(doc, "Floor", (12, 12, 3), (-1, -1, -3))
     mass, stiff = rho * 1e-12 * 4 / 3 * math.pi * r**3, e / (1 - nu**2)
     deep = (15 * mass * speed**2 / (16 * stiff * math.sqrt(r))) ** 0.4
     most, there = 4 / 3 * stiff * math.sqrt(r) * deep**1.5, 2.9432 * deep / speed
-    study = study_of(doc, [body, floor], 1.5, event_duration=1.4 * there, event_intervals=28, friction=0.0)
+    study = study_of(doc, [body, floor], 3.0, event_duration=1.4 * there, event_intervals=28, friction=0.0)
     steps.set_choice(study, body, {"model": "elastic"})
+    # (where they touch, on a circle of 1.3 mm at the most, the elements have to be much smaller than that)
+    cap = one_face(body, lambda f: f.Surface.TypeId == "Part::GeomSphere" and f.BoundBox.ZMax < r / 2)
+    sim.add_item(study, "mesh", "local", [(body, cap)], {"size": 0.5})
     motion.set_rigid(study, [floor])
     stop = hold(study, [flat(floor, 2, floor.Shape.BoundBox.ZMin)])
     hold(study, [flat(body, 0, 0.0)], x=True, y=False, z=False)
@@ -271,7 +330,7 @@ def ball(doc):
         bad("the largest force is not on the floor: %s" % done["peak"])
     on = [f[0] for f in done["forces"][stop.Label] if abs(f[3]) > 0.01 * most / 4]
     check("Ball on a floor (Hertz): time it touches, us", there * 1e6, (on[-1] - on[0]) * 1e6, 5)
-    ways = [middle(study, k)[2] for k in (26, 28)]
+    ways = [middle(study, k, body)[2] for k in (26, 28)]
     times = [done["moments"][k]["seconds"] for k in (26, 28)]
     check("Ball on a floor: it leaves with, mm/s", speed, (ways[1] - ways[0]) / (times[1] - times[0]), 2)
 
@@ -280,7 +339,7 @@ def ball(doc):
 def used(doc):
     """What a person does with it: Drop Test and undo, wrong inputs, save and open again."""
     doc.UndoMode = 1
-    part = block(doc, "Part", (10, 10, 10), (0, 0, 30), "aluminium_6061")
+    block(doc, "Part", (10, 10, 10), (0, 0, 30), "aluminium_6061")
     study = study_of(doc, [], 6.0, event_duration=2e-5, event_intervals=4)
 
     def said(text):
@@ -314,8 +373,28 @@ def used(doc):
     if not 0 < 30.0 - top < 0.1 * speed * 2e-5:
         bad("the floor is %s under the part" % (30.0 - top))
     done = solve(study)
+    if not done["energy"]["rows"] or abs(done["energy"]["drift"]) > 0.05:
+        bad("the energies: %s" % done["energy"]["drift"])
     if not done["peak"] or not done["peak"]["force"] > 100.0:
         bad("nothing hits the floor: %s" % done["peak"])
+    # (another solve, cancelled while the solver runs: the results of the one before stay)
+    told, began, job = set(), time.time(), sim.Job(study)
+    while job.poll() == "running" and time.time() - began < 300:
+        time.sleep(0.02)
+        if job.message.startswith("Following the event"):
+            told.add(job.message)
+            if "in all" in job.message:
+                break
+    folder = job.work
+    job.cancel()
+    job.wait(30)
+    print("  (said: %s)" % sorted(told))
+    if job.state != "cancelled" or not any("in all" in text for text in told):
+        bad("cancelled: %s, %s, said %s" % (job.state, job.message, told))
+    if sim.out_of_date(study) or sim.summary(study).get("peak") != done["peak"]:
+        bad("cancelled: the results of the solve before are gone")
+    if folder and os.path.isdir(folder):
+        bad("cancelled: its folder is left behind")
     path = os.path.join(tempfile.mkdtemp(prefix="fission180_event_"), "event.FCStd")
     doc.saveAs(path)
     name = study.Name

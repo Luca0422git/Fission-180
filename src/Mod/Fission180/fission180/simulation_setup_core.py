@@ -50,7 +50,7 @@ STUDY_TEXT = {
         "and stays bent, rubber, contacts that open and close. "
         "Slower than Static Stress. Solved on this computer."
     ),
-    "event": "Fast events over time: drops, impacts.",
+    "event": "Short events with speed and mass: a drop, a blow.",
     "quasi_static": (
         "Parts that move and meet, slowly: a snap fit pushed in and out, a pin pressed into a hole. How "
         "they bend, where they touch and the force it takes at every step. It takes minutes. Solved on "

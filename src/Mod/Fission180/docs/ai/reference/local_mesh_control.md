@@ -6,7 +6,7 @@ Fusion: SIMULATION > SETUP > MANAGE > Local Mesh Control. Category: Simulation. 
 
 ## What it does
 
-Make the mesh finer (smaller elements, size in mm) on picked faces, edges or whole bodies of a study, blending back into the study's element size: where the stress matters (a hole, a fillet in a corner). on: where it acts, a list of picks: {"face": selector}, {"edge": selector} or {"vertex": {"at": ...}} on a body, with "of": the body (or a step in it; default the active body). Every face / edge / corner a selector picks is used (give count). A whole body: {"body": id}. study: the study's id or name (create_study answers it; default the newest study).
+Make the mesh finer (smaller elements, size in mm) on picked faces, edges or whole bodies of a study, blending back into the study's element size: where the stress matters (a hole, a fillet in a corner). on: where it acts, a list of picks: {"face": selector}, {"edge": selector} or {"vertex": {"at": ...}} on a body, with "of": the body (or a step in it; default the active body). Every face / edge / corner a selector picks is used (give count). A whole body: {"body": id}.
 
 ## Arguments
 

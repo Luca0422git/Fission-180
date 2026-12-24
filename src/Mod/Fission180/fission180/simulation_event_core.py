@@ -31,7 +31,11 @@ SHARE_OF_SOUND = 0.1  # a part faster than this share of its own speed of sound:
 IMPLICIT, EXPLICIT = "implicit", "explicit"
 PER_CROSSING = 50  # implicit steps while sound goes through a part and back (2 L / c)
 FEWEST_STEPS, MOST_STEPS = 50, 1000  # implicit steps of a whole event
+LONG_STEPS = 300  # of one too long to follow the waves in it (200 and 500 gave the same way down to 0.1 %)
 TURN = 0.1  # rad: the most a part may turn in one implicit step (0.6 % of its energy off at 0.1)
+# Steps that add up to a result's time exactly miss it by a rounding error now and then: the solver then
+# takes a step of no length and finds no balance. A little longer, the last one is cut to fit.
+OFF_BEAT = 1.001
 SHORTER = 4  # with contact the solver may cut a step into so many (more, and it creeps)
 COARSE = 12  # fewer steps than this per crossing: the stress wave is smoothed out
 STABLE = 0.18  # the solver's explicit step, as a share of (smallest height / speed of sound)
@@ -70,14 +74,19 @@ def least_height(corners):
     return float((volume / np.max(areas, axis=0)).min())
 
 
-def plan(duration, intervals, parts, elements, nodes, touches, calm=False, spin=0.0, way=None):
+def plan(
+    duration, intervals, parts, elements, nodes, touches, calm=False, spin=0.0, way=None, driven=False, real=None
+):
     """How an event is followed: {"way", "step" (s, the longest), "least", "first", "steps", "seconds"
     (a guess, one processor), "per_crossing" (None: nothing sends a wave), "coarse"}.
 
     parts: [(length mm, speed of sound along it, smallest element height mm, speed of sound in the
     middle)] of the bodies that bend; touches: whether bodies can meet; calm: nothing pushes or stops any
     part of a body more than the rest (a throw); spin: the fastest turning (rad/s); way: chosen by the
-    person, else the quicker one."""
+    person, else the quicker one; driven: something is moved on a given way. (Where that meets another
+    body the explicit way is taken: the implicit one leaves the work of a given movement out of its
+    energies, takes that for a mistake at the first touch, and makes its steps smaller without end.)
+    real: the step the solver takes the explicit way, once it is known (PROBE)."""
     duration = float(duration)
     back = min([crossing(length, c) for length, c, _h, _cd in parts] or [duration])
     fewest = max(FEWEST_STEPS, int(intervals))
@@ -88,18 +97,21 @@ def plan(duration, intervals, parts, elements, nodes, touches, calm=False, spin=
         step = min(step, TURN / abs(spin))
     count = int(math.ceil(duration / step - 1e-9))
     wanted = count
-    count = min(count, max(MOST_STEPS, int(intervals)))
+    if count > MOST_STEPS:
+        count = max(LONG_STEPS, int(intervals))
     step = duration / count
     passes = count * PASSES * (CONTACT_PASSES if touches else 1.0)
     slow = passes * PASS_SECONDS * (max(nodes, 100) / PASS_NODES) ** PASS_POWER
     small = min([h / cd for _l, _c, h, cd in parts] or [duration / FEWEST_STEPS / STABLE]) * STABLE
+    small = real or small
     many = int(math.ceil(duration / small))
     quick = many * (STEP_LEAST + STEP_SECONDS * elements)
     if way not in (IMPLICIT, EXPLICIT):
         # (one that would have to skip over the waves loses to one that can follow them, if that is
         # not much dearer)
         slack = 3.0 if wanted > count else 1.0
-        way = EXPLICIT if quick < slack * slow and many <= MOST_EXPLICIT and not calm else IMPLICIT
+        quicker = quick < slack * slow or (driven and touches)
+        way = EXPLICIT if quicker and many <= MOST_EXPLICIT and not calm else IMPLICIT
     if way == EXPLICIT:
         return {
             "way": EXPLICIT,
@@ -122,6 +134,18 @@ def plan(duration, intervals, parts, elements, nodes, touches, calm=False, spin=
         "per_crossing": None if calm else per,
         "coarse": bool(not calm and per < COARSE),
     }
+
+
+# How long the solver's explicit steps are is seen only when it runs (a stiff contact made them five times
+# as short as the mesh alone would have), and it writes every so many steps: so a few steps come first.
+PROBE, PROBE_WRITES = 40, 10
+
+
+def real_step(times):
+    """The solver's explicit step, from the times of what a probe wrote (None: not told)."""
+    if len(times) < 2 or times[-1] <= times[0]:
+        return None
+    return (times[-1] - times[0]) / (len(times) - 1) / PROBE_WRITES
 
 
 def shorter(made, tried):
@@ -188,19 +212,16 @@ NO_BETA = (
 )
 
 
-def dynamic_step(made, duration, inner, results, plastic=True, contact=False):
+def dynamic_step(made, duration, inner, results, plastic=True, contact=False, most=100_000_000):
     """The step of an event. made: plan()'s; inner: its loads, boundaries and printed output; results:
-    the parameter that says when the results are written ("TIME POINTS=..." or "FREQUENCY=...")."""
-    out = "*STEP,NLGEOM,INC=%d\n" % 100_000_000
+    the parameter that says when the results are written ("TIME POINTS=..." or "FREQUENCY=..."); most: so
+    many steps, then the solver stops (a probe)."""
+    out = "*STEP,NLGEOM,INC=%d\n" % most
     if made["way"] == EXPLICIT:
         out += "*DYNAMIC,EXPLICIT\n%.13g,%.13g\n" % (made["step"], duration)
     else:
-        out += "*DYNAMIC\n%.13g,%.13g,%.13g,%.13g\n" % (
-            made["first"],
-            duration,
-            made["least"],
-            made["step"],
-        )
+        first, least, step = (OFF_BEAT * made[k] for k in ("first", "least", "step"))
+        out += "*DYNAMIC\n%.13g,%.13g,%.13g,%.13g\n" % (first, duration, least, step)
     out += inner
     out += "*NODE FILE,%s\nU,V,RF\n*EL FILE,%s\nS,E%s\n" % (results, results, ",PEEQ" if plastic else "")
     if contact:
@@ -360,6 +381,38 @@ def peak(rows):
     return best
 
 
+TOUCHES = 0.01  # of the highest force: with less, the parts have let go
+
+
+def hit(rows):
+    """{"from", "to", "touching", "times", "ended"} (s) of a hit, from the force on what was hit [(time,
+    fx, fy, fz)]: when the first touch is, when the last one ends, how long they touch in all, in how
+    many goes, and whether they had parted when the event ended. None: nothing was hit."""
+    points = [(float(r[0]), math.sqrt(sum(float(c) ** 2 for c in r[1:4]))) for r in rows]
+    level = TOUCHES * max([f for _t, f in points] or [0.0])
+    if level <= 0:
+        return None
+    spans, since = [], points[0][0] if points[0][1] > level else None
+    for (t0, f0), (t1, f1) in zip(points, points[1:]):
+        if (f0 > level) == (f1 > level):
+            continue
+        at = t0 + (t1 - t0) * (level - f0) / (f1 - f0)
+        if f1 > level:
+            since = at
+        else:
+            spans.append((since, at))
+            since = None
+    if since is not None:
+        spans.append((since, points[-1][0]))
+    return {
+        "from": spans[0][0],
+        "to": spans[-1][1],
+        "touching": sum(b - a for a, b in spans),
+        "times": len(spans),
+        "ended": since is None,
+    }
+
+
 # -- the sentences ---------------------------------------------------------------------------------
 def time_text(seconds):
     """ "0.4 ms", "38.7 µs", "0.25 s": an event's times are short."""
@@ -398,6 +451,10 @@ NOTHING_HAPPENS = (
     "Nothing happens in this event: give a body an Initial Linear or Angular Velocity, a load or a "
     "movement, or switch Gravity on."
 )
+STILL_TOUCHES = (
+    "%s is still pushed on when the event ends (first at %s): how long the hit lasts is not known, and the "
+    "highest force may come later. A longer Total Event Duration shows it."
+)
 STOPPED = "The solver came only to %s of %s; what it found up to there is kept."
 
 
@@ -425,6 +482,9 @@ def sentences(done, length=None):
             "The highest force on %s is %s N, at %s."
             % (top["label"], fmt(top["force"], 4), time_text(top["seconds"]))
         )
+    for label, found in (done.get("hits") or {}).items():
+        if not found["ended"]:
+            out.append(STILL_TOUCHES % (label, time_text(found["from"])))
     energy = done.get("energy") or {}
     said = energy_sentence(energy.get("drift", 0.0), energy.get("at", 0.0))
     if said:
@@ -432,6 +492,17 @@ def sentences(done, length=None):
     if done.get("coarse"):
         out.append(COARSE_SAID)
     return out
+
+
+def progress_text(made, probing, share, tries):
+    """What is said while the solver runs: how far it is and about how long the whole takes. made: plan()'s."""
+    if probing:
+        return "Following the event: a few steps first, to see how long it takes"
+    text = "Following the event: %d %% of it done, %s in all on a free processor" % (
+        int(100 * min(max(share, 0.0), 1.0)),
+        minutes(made["seconds"]),
+    )
+    return text + (" (try %d, with shorter steps)" % (tries + 1) if tries else "")
 
 
 def minutes(seconds):

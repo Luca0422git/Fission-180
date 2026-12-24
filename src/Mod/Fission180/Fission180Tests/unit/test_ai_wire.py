@@ -11,10 +11,12 @@ where get_help reads it. Do not raise a limit for it.
 
 import json
 import os
+import subprocess
 import sys
 import unittest
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, ROOT)
 
 from fission180.ai import catalog, mcp_core  # noqa: E402
 from fission180.ai.catalog import brief, core_set, kit, wire  # noqa: E402
@@ -49,6 +51,25 @@ def start(name):
 class Sizes(unittest.TestCase):
     def test_the_tool_list_stays_small(self):
         tools = catalog.mcp_tools()
+        self.assertLess(size(tools), PER_TOOL * len(tools))
+        for item in tools:
+            self.assertLess(size(item), LARGEST, item["name"])
+            self.assertLessEqual(len(item["description"]), BRIEF_LIMIT, item["name"])
+
+    def test_it_stays_small_with_every_study_type_switched_on(self):
+        """The studies that wait for their switch (simulation_core.STUDY_TYPES) have room already."""
+        code = (
+            "import json, sys\n"
+            "sys.path.insert(0, %r)\n"
+            "from fission180 import simulation_core as core\n"
+            "waiting = ('event', 'quasi_static', 'injection_molding')\n"
+            "core.STUDY_TYPES = tuple((k, t, ok or k in waiting) for k, t, ok in core.STUDY_TYPES)\n"
+            "from fission180.ai import catalog\n"
+            "print(json.dumps(catalog.mcp_tools()))\n" % ROOT
+        )
+        done = subprocess.run([sys.executable, "-c", code], capture_output=True, timeout=120)
+        tools = json.loads(done.stdout.decode("utf-8").splitlines()[-1])
+        self.assertIn("drop_test", [t["name"] for t in tools])
         self.assertLess(size(tools), PER_TOOL * len(tools))
         for item in tools:
             self.assertLess(size(item), LARGEST, item["name"])

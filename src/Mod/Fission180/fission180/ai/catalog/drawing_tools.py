@@ -142,7 +142,7 @@ def _element(description="an element of the view"):
         {
             "kind": enum(["line", "circle", "arc", "vertex"]),
             "near": kit.numbers(2, "[x, y] %s" % VIEW_MM),
-            "radius": positive("circles / arcs: the radius (model mm)"),
+            "radius": positive("of circles, arcs (model mm)"),
         },
         description=description,
     )

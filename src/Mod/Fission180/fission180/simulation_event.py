@@ -39,6 +39,8 @@ class Event(moving.Moving):
 
     def _fresh(self):
         super()._fresh()
+        self.probing = False  # only the first few steps, to see how long the solver makes them
+        self.real = None  # that length, s
         self.plan = None  # how it is followed (simulation_event_core.plan)
         self.speeds = {}  # node -> (vx, vy, vz) at the start
         self.spin = 0.0  # the fastest turning, rad/s
@@ -158,11 +160,15 @@ class Event(moving.Moving):
             calm=calm,
             spin=self.spin,
             way=way or self.opts.get("event_way"),
+            driven=any(v for row in self.whole.values() for k, (_l, v) in row.items() if k != "point")
+            or bool(self.moved),
+            real=self.real,
         )
 
     def write(self, path, plain, materials, faces, gravity, extra):
         self.pushed = self.pushed or any(rows for _label, _value, rows in faces)
         self.plan = self._made()
+        self.probing = self.plan["way"] == event.EXPLICIT
         self._damp()
         self.shown = self.times(self.count)
         self.kept = self._finer(self.shown)
@@ -198,9 +204,11 @@ class Event(moving.Moving):
         output = nl.OUTPUT
         if self.plan["way"] == event.EXPLICIT:
             # (its *TIME POINTS are not kept to: every step is written)
-            output = "FREQUENCY=%d" % max(1, self.plan["steps"] // (len(self.kept) - 1))
+            every = max(1, self.plan["steps"] // (len(self.kept) - 1))
+            output = "FREQUENCY=%d" % (event.PROBE_WRITES if self.probing else every)
             inner = inner.replace(nl.OUTPUT, output)
-        return event.dynamic_step(self.plan, self.end, inner, output, plastic, contact)
+        most = {"most": event.PROBE} if self.probing else {}
+        return event.dynamic_step(self.plan, self.end, inner, output, plastic, contact, **most)
 
     # -- while it solves
     def _sta(self):
@@ -217,15 +225,27 @@ class Event(moving.Moving):
 
     def watch(self):
         super().watch()
-        if self.plan and not self.job.message.startswith("Step by step"):
-            self.job.message = "Following the event: %s on one processor" % event.minutes(
-                self.plan["seconds"]
-            )
+        if self.plan:
+            reached, _count = self._sta()
+            self.job.message = event.progress_text(self.plan, self.probing, reached / self.end, len(self.tries))
 
     # -- the results
+    def _probed(self):
+        """The first steps are done: the whole event now, the way that is quicker with steps that long."""
+        times = [t for rows in nl.reactions_over(self.text()).values() for t, _f in rows]
+        times = times or [float(t) for t in re.findall(r"energy.*time\s+([0-9.E+-]+)", self.text())]
+        self.probing = False
+        self.real = event.real_step(sorted(set(times)))
+        self.plan = self._made()
+        self._damp()
+        self.run(self.job._input + "A", self.job.message, self._write)
+        return True
+
     def solved(self):
         job = self.job
         out = job._output or ""
+        if self.probing:
+            return self._probed()
         reached, count = self._sta()
         if self.plan["way"] == event.EXPLICIT and "Job finished" in out:
             reached = self.end
@@ -332,7 +352,8 @@ class Event(moving.Moving):
             "drift": share,
             "at": at,
         }
-        load["forces"], best = {}, None
+        load["forces"], load["hits"], best = {}, {}, None
+        floors = {i.Label for i in self.rigid_items if studies._sim().item_data(i)["kind"] == "fixed"}
         for name, label in {**self.watched, **self.pins}.items():
             own = self.pin_forces.get(name) or []
             if not own:
@@ -341,6 +362,10 @@ class Event(moving.Moving):
             if not label:
                 continue
             load["forces"][label] = [[t] + list(f) for t, f in event.thinned(own)]
+            if label in floors and self.touching:
+                found = event.hit([[t] + list(f) for t, f in own])
+                if found:
+                    load["hits"][label] = found
             size, when = event.peak(own)
             if best is None or size > best["force"]:
                 best = {"label": label, "force": size, "seconds": when}

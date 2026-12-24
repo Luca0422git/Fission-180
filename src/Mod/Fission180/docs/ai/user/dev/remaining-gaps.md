@@ -223,7 +223,8 @@ What the waves already closed, by area (kept from the survey of 2026-10-14; newe
   Thermal Loads; proven against formulas (`sim_modes_check`, `sim_heat_check`).
   The same day (next/simulation): Nonlinear Static Stress, load steps with large bending, yielding and rubber
   (`simulation_nonlinear`), proven against formulas (`sim_nonlinear_check`). And Quasi-Static
-  Event Simulation, parts that move and meet (`simulation_motion`, `sim_quasi_check`). Left: Event Simulation, the ribbon's Rigid Bodies, a face with a moment or a pin that can change
+  Event Simulation, parts that move and meet (`simulation_motion`, `sim_quasi_check`), and Event Simulation, drops and impacts (`simulation_event`,
+  `sim_event_check`: some of its checks are open). Left: a face with a moment or a pin that can change
   its own shape, textbook checks of contacts that open and slide (`parity/simulation.md`, "Nonlinear studies").
 - **implicit** (2026-12-23, track/c-lattices): the larger part of G-96: SOLID > MODIFY > Volumetric Lattice
   (Fusion's six cell shapes and Octet, solidity in percent or wall thickness, graded, with a skin, with open

@@ -20,7 +20,8 @@ Parts that start apart and are **pushed together** (a snap fit, a clip, a pin in
 
 It takes longer: seconds to minutes in place of seconds. So start with Static Stress, and go on only when it tells you to.
 
-Not for drops and impacts: this study is always slow and calm, nothing swings or bounces.
+Not for drops and impacts: this study is always slow and calm, nothing swings or bounces. Those have their own:
+[Drops and impacts](#drops-and-impacts).
 
 ## Make one
 
@@ -44,6 +45,8 @@ Drag the bar in the view to see the part at every step. It is drawn at its true 
 
 - **Displacement**: how far it moves.
 - **Stress: Von Mises**: past the yield point this hardly rises any more, so a safety factor close to 1 says little here.
+  A body that yields never shows more than its own curve allows at that strain: the overshoot at the corners of the mesh is
+  taken off.
 - **Strain: Equivalent Plastic**: what stays. 0 is springy; 0.2 % is about where a metal "yields" in a data sheet; a few
   percent is a bend you see. Compare it with the strain at break in the material's data sheet: well below it, it bends
   and holds; near it, it cracks.
@@ -113,7 +116,57 @@ parts that already touch (Bonded), or let two parts pass through each other (No 
 finer mesh (Local Mesh Control) on the hook and on the edge it slides over.
 
 Good to know: move a part by a distance, not by a force. Past its tightest point a snap fit lets go, and a force would throw the part. Two
-rigid bodies pass through each other. Nothing swings in this study: a drop or a blow is not for it.
+rigid bodies pass through each other. Nothing swings in this study: a drop or a blow is not for it, but for the next one.
+
+## Drops and impacts
+
+SIMULATION > New Simulation Study > **Event Simulation** follows a very short moment in which speed and weight matter: a phone that lands
+on concrete, a hammer on a bracket, a ball against a guard. It shows how hard the hit is, where the part is stressed, whether it stays bent and how it
+bounces away.
+
+**Does it need this study?** Often Static Stress is enough, in seconds:
+
+- The part is **stopped softly**, by foam or a rubber foot, over a way you know. Work out how hard it is braked: *g × height of the fall / stopping way*. A fall of 500 mm into
+  25 mm of foam is 20 times gravity. Put that on with **Linear Global Load** in a Static Stress study.
+- That holds while the braking comes on slowly for the part: over three or more swings of its lowest frequency (Modal Frequencies tells you that). A load that is there
+  at once counts double.
+- On a **hard floor** it does not hold: nobody knows the stopping way beforehand. Take Event Simulation.
+
+### A drop, step by step
+
+1. Turn the part the way it should land. A corner or an edge is stressed far more than a flat face, so try both.
+2. New Simulation Study > **Event Simulation** > Create Study. Choose the materials.
+3. LOADS > **Drop Test**: type the height. Fission 180 makes a stiff floor just under the part and gives the part the speed it has after the fall
+   (4.4 m/s after 1 m). Only the hit is followed: the fall itself would take far longer to solve and shows nothing.
+4. **Settings**: a coarse mesh first. **Total Event Duration** is how long the hit is followed, 0.001 s at first.
+5. **Solve**. This can take many minutes.
+
+For something else than a fall: LOADS > **Initial Linear Velocity** on the body that flies in, **Fixed** on what it hits. Place them almost touching.
+
+### Keep it short
+
+Fission 180 works out a great many tiny moments one after the other. To keep that short:
+
+- **A coarse mesh.** Half the element size is about eight times the work or more. First coarse to see what happens, then finer only where it matters (Local Mesh Control).
+- **A short event.** Twice the duration is about twice the work. Start with 0.001 s. If the result says that something is still pushed on when the event ends, double it; if the
+  parts let go long before the end, make it shorter. Small, stiff parts let go soonest; a part that bends or is soft can touch for several milliseconds (an estimate, not measured here).
+- **Leave out what does not matter**: SIMPLIFY takes away engraved text and small rounds; what is much stiffer than the rest can be a **Rigid Body**.
+
+### What to read
+
+- **The highest force, and when.** Step Curve shows the force over the whole hit. When something hard lands flat, the very first peak reads
+  up to a third too high: go by the force that follows it.
+- **Strain: Equivalent Plastic** at the last moment: the dent that stays.
+- **Stress: Von Mises** at the moment of the highest force: past the strength of the material it breaks.
+- **The energies**: movement turns into bending and back. When the result says that energy came from nowhere or got lost, do not trust it: use a finer mesh.
+- Go by the force, not by the **Acceleration** of one point: that jumps about in a hit.
+
+### Good to know
+
+- **It is no promise that a part survives.** Nothing tears or cracks in the study. Many plastics are more brittle when they are hit fast, and printed parts
+  break between their layers. What comes near its strength here may break in real life: drop a real one too.
+- Two rigid bodies pass through each other. The air is not worked out.
+- When you change the Total Event Duration of a drop, use Drop Test again: the gap to the floor goes by it.
 
 What it was checked against: [parity/simulation.md](parity/simulation.md), "Nonlinear studies". What Fission 180's studies leave
 out: [known-issues.md](known-issues.md).

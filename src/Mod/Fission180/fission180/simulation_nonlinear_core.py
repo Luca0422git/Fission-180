@@ -294,8 +294,8 @@ def table_problem(name, props, table):
 
 def behaviour(name, props, choice=None, stress=_mpa):
     """What a body's material does: {"model", "cards" (CalculiX's after *MATERIAL, without the density),
-    "yield" (MPa, None: does not yield), "said": sentence or ""}. stress: writes a MPa in the design's
-    units."""
+    "yield" (MPa, None: does not yield), "said": sentence or ""}, and of one that yields "curve"
+    [(true stress MPa, plastic strain)]. stress: writes a MPa in the design's units."""
     choice = choice or {}
     model = model_of(props, choice)
     given = choice.get("numbers") or {}
@@ -321,12 +321,13 @@ def behaviour(name, props, choice=None, stress=_mpa):
                 "; how much stronger it gets after that is not in its data, so it stretches at that "
                 "stress (the part looks softer than it is, never stronger)."
             )
-        return {"model": model, "cards": cards, "yield": sy, "said": said}
+        curve = [(sy, 0.0)] + ([(sy + 10.0 * slope, 10.0)] if slope > 0 else [])
+        return {"model": model, "cards": cards, "yield": sy, "said": said, "curve": curve}
     if model == "curve":
         rows = [(float(s), float(p)) for s, p in choice["table"]]
         cards = elastic + "*PLASTIC\n" + "".join("%.13g,%.13g\n" % row for row in rows)
         said = "%s yields at %s and then follows its table." % (name, stress(rows[0][0]))
-        return {"model": model, "cards": cards, "yield": rows[0][0], "said": said}
+        return {"model": model, "cards": cards, "yield": rows[0][0], "said": said, "curve": rows}
     if model in RUBBER_MODELS:
         c10, d1 = rubber_numbers(props) if nu < 0.5 else (e / 6.0, 0.0)
         c10 = float(given["c10"]) if given.get("c10") is not None else c10
@@ -340,7 +341,13 @@ def behaviour(name, props, choice=None, stress=_mpa):
             cards = "*HYPERELASTIC,NEO HOOKE\n%.13g,%.13g\n" % (c10, d1)
             said = "%s stretches as a Neo-Hookean rubber (C10 %s)." % (name, stress(c10))
         return {"model": model, "cards": cards, "yield": None, "said": said}
-    return {"model": "elastic", "cards": elastic, "yield": None, "said": ""}
+    said = ""
+    if choice.get("model", "auto") == "auto" and core.breaks_first(props):
+        said = (
+            "%s breaks at %s, before it yields: it is followed as if it never broke. Where the safety factor "
+            "is below 1 it would have broken." % (name, stress(props["ultimate_mpa"]))
+        )
+    return {"model": "elastic", "cards": elastic, "yield": None, "said": said}
 
 
 # -- the steps -------------------------------------------------------------------------------------
@@ -428,6 +435,35 @@ def kept_moments(found, times, reached):
 # (2026-12-23: 150 000 MPa in a post that was let go). That law holds down to 0.58 of a length
 # (1 / sqrt 3); no solid here loses half its volume, and rubber none.
 LEAST_VOLUME = 0.5
+
+
+def within_curve(stress, limit):
+    """Stresses (n, 6: XX YY ZZ and three shears) with no von Mises stress above `limit` (n; NaN: none).
+    Inside its elements the solver keeps a material that yields on its curve; carried out to the nodes the
+    numbers can overshoot it. There the part that changes the shape is made smaller, the mean stress
+    stays."""
+    import numpy as np
+
+    out = np.array(stress, dtype=float)
+    mean = out[:, :3].mean(axis=1, keepdims=True)
+    normal, shear = out[:, :3] - mean, out[:, 3:]
+    mises = np.sqrt(1.5 * (normal**2).sum(axis=1) + 3.0 * (shear**2).sum(axis=1))
+    over = mises > limit  # (False where there is no limit)
+    share = (limit[over] / mises[over])[:, None]
+    out[over, :3] = mean[over] + normal[over] * share
+    out[over, 3:] = shear[over] * share
+    return out
+
+
+def turned_by(before, after):
+    """By how many degrees a cloud of points (n, 3) turned as a whole (Kabsch's best turn)."""
+    import numpy as np
+
+    a, b = before - before.mean(axis=0), after - after.mean(axis=0)
+    u, _s, vt = np.linalg.svd(a.T @ b)
+    flip = np.diag([1.0, 1.0, np.sign(np.linalg.det(u @ vt)) or 1.0])
+    turn = u @ flip @ vt
+    return math.degrees(math.acos(min(max((np.trace(turn) - 1.0) / 2.0, -1.0), 1.0)))
 
 
 def volumes_left(xyz, moved, elements):

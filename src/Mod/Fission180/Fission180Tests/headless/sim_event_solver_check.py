@@ -216,17 +216,22 @@ def spin(folder):
     lost("Turning block", done, 1.5)
 
 
+def _touching(bar, wall):
+    """The bar's low end meets the wall's top (its faces, never just its nodes: the solver would not know
+    their area)."""
+    out = ["*SURFACE,NAME=LOW,TYPE=ELEMENT"] + ["%d,S%d" % row for row in bar.faces(2, 0.0)]
+    out += ["*SURFACE,NAME=TOP,TYPE=ELEMENT"] + ["%d,S%d" % row for row in wall.faces(2, 0.0)]
+    out += ["*SURFACE INTERACTION,NAME=TOUCH", "*SURFACE BEHAVIOR,PRESSURE-OVERCLOSURE=LINEAR"]
+    out += ["%.13g,0.001" % (5 * E / 5.0)]
+    return out + ["*CONTACT PAIR,INTERACTION=TOUCH,TYPE=NODE TO SURFACE", "LOW,TOP"]
+
+
 def _wall(folder, way):
     length, speed = 100.0, 5000.0
     bar = Block((10.0, 10.0, length), (2, 2, 20))
     wall = Block((20.0, 20.0, 5.0), (2, 2, 1), (-5.0, -5.0, -5.0), first=len(bar.points) + 1)
     model = bar.cards("A") + wall.cards("B")
-    # (its faces, never just its nodes: the solver would not know their area)
-    model += ["*SURFACE,NAME=LOW,TYPE=ELEMENT"] + ["%d,S%d" % row for row in bar.faces(2, 0.0)]
-    model += ["*SURFACE,NAME=TOP,TYPE=ELEMENT"] + ["%d,S%d" % row for row in wall.faces(2, 0.0)]
-    model += ["*SURFACE INTERACTION,NAME=TOUCH", "*SURFACE BEHAVIOR,PRESSURE-OVERCLOSURE=LINEAR"]
-    model += ["%.13g,0.001" % (5 * E / 5.0)]
-    model += ["*CONTACT PAIR,INTERACTION=TOUCH,TYPE=NODE TO SURFACE", "LOW,TOP"]
+    model += _touching(bar, wall)
     model += ["*BOUNDARY", "NB,1,3"] + event.speed_cards({n: (0.0, 0.0, -speed) for n in bar.ids()})
     there = event.crossing(length, C)
     inner = ["*NODE PRINT,NSET=NB,WHEN_WRITTEN,TOTALS=ONLY", "RF"]
@@ -275,6 +280,33 @@ def sudden(folder):
 @slow
 def sudden_explicit(folder):
     _sudden(folder, event.EXPLICIT)
+
+
+def _driven(folder, way, more=()):
+    """The bar again, its far end driven on at the same speed: rho c v on the wall until the wave has been
+    there and back, then three times as much (it comes back doubled from the driven end)."""
+    length, speed = 100.0, 5000.0
+    bar = Block((10.0, 10.0, length), (2, 2, 20))
+    wall = Block((20.0, 20.0, 5.0), (2, 2, 1), (-5.0, -5.0, -5.0), first=len(bar.points) + 1)
+    there = event.crossing(length, C)
+    end = 1.8 * there
+    model = bar.cards("A") + wall.cards("B") + _touching(bar, wall)
+    model += ["*NSET,NSET=END"] + ["%d," % n for n in bar.ids(2, length)]
+    model += ["*BOUNDARY", "NB,1,3"] + event.speed_cards({n: (0.0, 0.0, -speed) for n in bar.ids()})
+    model += ["*AMPLITUDE,NAME=GO", "0,0,%.13g,1" % end] + list(more)
+    inner = ["*BOUNDARY,AMPLITUDE=GO", "END,3,3,%.13g" % (-speed * end)]
+    inner += ["*NODE PRINT,NSET=NB,WHEN_WRITTEN,TOTALS=ONLY", "RF"]
+    done = follow(folder, [bar, wall], model, inner, end, 90, way, contact=True)
+    full = RHO * 1e-12 * C * speed
+    for name, a, b, times in (("first", 0.2, 0.8, 1), ("then", 1.2, 1.7, 3)):
+        level = [abs(f[2]) / 100.0 for t, f in done["forces"] if a * there < t < b * there]
+        check("Bar driven at a wall, %s: %s, MPa" % (way, name), times * full, sum(level) / len(level), 3)
+    return done
+
+
+@slow
+def driven_explicit(folder):
+    _driven(folder, event.EXPLICIT)
 
 
 def main():

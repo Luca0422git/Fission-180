@@ -78,6 +78,8 @@ def side_of(job):
 class Side:
     """What a study type does at the places where it parts from Static Stress."""
 
+    bends = False  # whether it follows movements so large that directions change
+
     def __init__(self, job):
         self.job = job
         self.kind = kind_of(job.study)
@@ -116,6 +118,18 @@ class Side:
     def takes(self, item):
         """(caller's thread) whether the type writes this constraint its own way (stiffen)."""
         return False
+
+    def rounds(self, item, model, faces):
+        """(caller's thread) the faces of a constraint the type writes its own way (hold_rounds), the rest
+        being written as every type does."""
+        return ()
+
+    def hold_rounds(self, model, mesh):
+        """(caller's thread) writes those faces."""
+
+    def reaching(self, contacts, cards):
+        """(caller's thread) the contacts with the faces that can come to touch (only when it bends)."""
+        return contacts
 
     def stiffen(self, model, mesh, subs, held):
         """(caller's thread) the constraints it takes, once the nodes the others hold are known."""

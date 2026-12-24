@@ -19,7 +19,7 @@ LOCATION = "injection_location"
 
 ESTIMATE = "Estimate"
 LIMITS = (
-    "This is an estimate: a pressure can easily be off by 30 %. "
+    "This is an estimate: a pressure or a cooling time can easily be off by 30 %. "
     "It follows typical values of a kind of plastic, not of one grade, and leaves out the runner and the gate, "
     "packing, shrinkage and warping. Ask the molder before a mold is made."
 )
@@ -31,7 +31,9 @@ LEFT_OUT = (
 # -- the plastics ----------------------------------------------------------------------------------------
 # By the key of the material library. viscosity: Cross-WLF n, τ* (Pa), D1 (Pa s), D2 (K), A1, A2 (K).
 # conducts W/(m K), heat J/(kg K) and dense kg/m3 of the melt; eject: °C at which it is stiff enough to be
-# pushed out (it counts as set below that). stress (MPa) and rate (1/s): the usual limits before the
+# pushed out (it counts as set below that, or below `sets` where that is another). cools (mm2/s): how fast
+# heat leaves a wall that sets, where that is not conducts / (dense x heat): polypropylene crystallizes, and
+# the heat of that has to go too. stress (MPa) and rate (1/s): the usual limits before the
 # plastic is damaged. source: the research's letters.
 PLASTICS = {
     "abs": {
@@ -52,14 +54,19 @@ PLASTICS = {
         "viscosity": (0.26, 34523.77, 5645.56, 497.53, 7.08, 249.86),
         "melt": (200.0, 280.0),
         "mold": (20.0, 80.0),
-        "eject": 108.0,
+        "eject": 95.0,
+        "sets": 108.0,
+        "cools": 0.083,
         "conducts": 0.22,
         "heat": 2667.0,
         "dense": 784.0,
         "stress": 0.25,
         "rate": 100000.0,
-        "source": "viscosity: PP505P, PAMM 2024, 202400101; ejection temperature: a filled grade "
-        "(Isofil H 40 C2 F); the rest: LyondellBasell's PP primer; limits: Moldex3D",
+        # (cools: 0.083 in engicalchub.com's cooling guide, 0.07 to 0.10 in calculatorlib.com's; eject: 80 to
+        # 100 °C in both. The melt's own numbers and a filled grade's 108 °C gave 5.5 s for a 2 mm wall, less than
+        # ABS; now 8.2 s)
+        "source": "viscosity: PP505P (a stiff-flowing grade), PAMM 2024, 202400101; sets at: a filled grade "
+        "(Isofil H 40 C2 F); cooling: engicalchub.com, calculatorlib.com; limits: Moldex3D",
     },
     "polystyrene": {
         "name": "Polystyrene",
@@ -72,7 +79,7 @@ PLASTICS = {
         "dense": 936.0,
         "stress": 0.25,
         "rate": 40000.0,
-        "source": "viscosity: Styron 615, University of Michigan; the rest: data sheet of Styrolution PS 158N; "
+        "source": "viscosity: Styron 615 (an easy-flowing grade), University of Michigan; the rest: data sheet of Styrolution PS 158N; "
         "limits: Moldex3D",
     },
 }
@@ -99,6 +106,11 @@ def middle(span):
 def spread(plastic):
     """How fast heat goes through the melt (mm2/s)."""
     return plastic["conducts"] / (plastic["dense"] * plastic["heat"]) * 1e6
+
+
+def cools(plastic):
+    """How fast a wall gives its heat to the mold until it can be pushed out (mm2/s)."""
+    return plastic.get("cools") or spread(plastic)
 
 
 def _log_still(plastic, celsius):
@@ -167,6 +179,7 @@ def material_lines(key, name, say=None):
 # -- the settings ----------------------------------------------------------------------------------------
 # A study's "molding" settings (simulation_core.DEFAULT_SETTINGS); 0: what the plastic or the solver says
 SETTINGS = core.DEFAULT_SETTINGS["molding"]
+FLAT = "flat"  # (Automatic, of a part that is turned: square to its largest flat side)
 OPENINGS = (("auto", "Automatic"), ("x", "X"), ("y", "Y"), ("z", "Z"))
 SHORTEST, LONGEST = 0.01, 600.0  # s
 MOST_PRESSURE = 500.0  # MPa: no machine gives more
@@ -220,7 +233,7 @@ def checks(opts, plastic, locations, bodies, degrees=None):
                 "Surface Temperature lower." % (say(now["mold"]), name, say(plastic["eject"])),
             )
         )
-    if now["melt"] <= plastic["eject"]:
+    if now["melt"] <= max(plastic["eject"], plastic.get("sets", 0.0)):
         out.append(
             (
                 "error",
@@ -328,10 +341,10 @@ def verdict(filled, pressure_share, set_share):
     return "easy"
 
 
-# A fill slower than SLOW times the Automatic one comes out too low, by up to this share: measured
-# against our own full solution of a slot (Fission180Tests/unit/molding_reference.py; the parity page has
-# the numbers). Every sentence with its pressure says so (is_slow).
-SLOW, TOO_LOW = 1.5, 0.25
+# A fill slower than SLOW times the Automatic one comes out too low, and the more so the slower it is:
+# by up to about too_low (455 of 468 cases). Measured against our own full solution of a slot (Fission180Tests/unit/molding_reference.py;
+# the parity page has the numbers). Every sentence with its pressure says so (is_slow).
+SLOW = 1.5
 FILLED = 0.995  # (what is left are the last corners of the mesh)
 
 
@@ -342,6 +355,18 @@ def is_slow(fill):
     )
 
 
+def too_low(fill):
+    """The share by which the pressure of a slow fill can be too low, 0 for one that is not slow."""
+    if not is_slow(fill):
+        return 0.0
+    return min(0.12 + 0.22 * math.log(fill["typed"] / fill["automatic"]), 0.8)
+
+
+def most_pressure(fill):
+    """MPa: what the injection pressure of a slow fill can really be; the pressure itself for others."""
+    return fill["pressure"] / (1.0 - too_low(fill))
+
+
 def pressure_text(fill, say):
     """The injection pressure, with "at least" where it is known to come out too low."""
     return ("at least %s" if is_slow(fill) else "%s") % say(fill["pressure"])
@@ -350,13 +375,13 @@ def pressure_text(fill, say):
 def slow_text(fill, say):
     return (
         "The injection time is %s times the Automatic one (%s). For a fill that slow this estimate comes out up "
-        "to %d %% too low: the pressure is at least %s, and can be %s."
+        "to about %d %% too low: the pressure is at least %s, and can be %s."
         % (
             fmt(fill["typed"] / fill["automatic"], 2),
             seconds(fill["automatic"]),
-            round(100.0 * TOO_LOW),
+            round(100.0 * too_low(fill)),
             say(fill["pressure"]),
-            say(fill["pressure"] / (1.0 - TOO_LOW)),
+            say(most_pressure(fill)),
         )
     )
 
@@ -371,6 +396,23 @@ def force_text(newtons):
     if newtons < 1000.0:
         return "%s N" % fmt(newtons, 2)
     return "%s kN (%s t)" % (fmt(newtons / 1000.0, 2), fmt(newtons / 9806.65, 2))
+
+
+# What molders count for the machine, MPa on the area seen along the opening: 2 to 5 US tons on a square inch
+# (hitechmoldtool.com, engineersedge.com and others). The packing after the fill, which is not estimated, needs it.
+MACHINE = (27.6, 69.0)
+
+
+def machine_force(fill):
+    """(least, most) N of the machine that molders would look for, by their rule of thumb; None when the area
+    is not known."""
+    if not fill.get("seen"):
+        return None
+    return tuple(max(p * fill["seen"], fill["clamp"]) for p in MACHINE)
+
+
+def machine_text(fill):
+    return "%s to %s" % tuple(force_text(f) for f in machine_force(fill))
 
 
 def grams(value):
@@ -427,8 +469,17 @@ def sentences(fill, stress=None, length=None):
         )
     )
     out.append(
-        "The mold has to be held shut with about %s, and the part weighs %s."
-        % (force_text(fill["clamp"]), grams(fill["mass"]))
+        "While it fills, the melt presses the mold open with about %s. The packing after that presses much "
+        "harder and is not estimated%s. The part weighs %s."
+        % (
+            force_text(fill["clamp"]),
+            (
+                ": by the molders' rule of thumb the machine has to hold %s" % machine_text(fill)
+                if machine_force(fill)
+                else ""
+            ),
+            grams(fill["mass"]),
+        )
     )
     out += next_steps(fill, length)
     return out
@@ -485,6 +536,11 @@ def next_steps(fill, length=None):
                 "; ".join(place_text(t["place"], length) for t in traps[:3]),
             )
         )
+    if fill.get("hollow"):
+        out.append(
+            "It has a hollow that is closed all round: no mold can make that in one piece. Open it, or make the "
+            "part of two."
+        )
     if fill.get("chunky"):
         out.append(
             "Parts of it are too thick for this estimate (it is made for walls at least 4 times as wide as "
@@ -523,8 +579,16 @@ def rows(fill, say=None, stress=None, length=None):
         ),
         ("Melt Temperature", say(fill["melt"])),
         ("Mold Surface Temperature", say(fill["mold"])),
-        ("Clamp Force", force_text(fill["clamp"])),
-        ("Mold Opens Along", fill["opening"].upper()),
+        ("Clamp Force", "%s while it fills" % force_text(fill["clamp"])),
+        *(
+            [("Machine's Clamp Force", "%s (rule of thumb, with packing)" % machine_text(fill))]
+            if machine_force(fill)
+            else []
+        ),
+        (
+            "Mold Opens Along",
+            "Square to its largest flat side" if fill["opening"] == FLAT else fill["opening"].upper(),
+        ),
         ("Solidified Plastic", "%s %% of the wall on average" % fmt(100.0 * fill["set"], 2)),
         ("Time to Ejection Temperature", seconds(fill["cooling"])),
         ("Thickest Wall", length(fill["thickest"])),
@@ -548,7 +612,11 @@ def melt_of(plastic, now):
     from . import simulation_molding_flow as flow
 
     cold = flow.Cold(
-        now["melt"], now["mold"], plastic["eject"], spread(plastic), thicker(plastic, now["melt"])
+        now["melt"],
+        now["mold"],
+        plastic.get("sets", plastic["eject"]),
+        spread(plastic),
+        thicker(plastic, now["melt"]),
     )
     return flow.Melt(viscosity(plastic, now["melt"]), cold, softens(plastic, now["melt"]))
 
@@ -597,8 +665,7 @@ def estimate(points, tets, places, key, opts, solid=None, cancelled=None, told=N
     clock, _shares, pushed, _flow = np.array(fill.history).T
     when = np.interp(np.where(got, fill.times, clock[-1]), clock, np.maximum.accumulate(pushed))
     # (a slow fill needs up to so much more than what comes out: is_slow)
-    slow = is_slow({"typed": now["seconds"], "automatic": automatic})
-    more = 1.0 / (1.0 - TOO_LOW) if slow else 1.0
+    more = 1.0 / (1.0 - too_low({"typed": now["seconds"], "automatic": automatic}))
     sure = confidence(more * when / now["highest"], fill.frozen)
     sure = np.where(got, sure, np.nan)
     thick = float(np.average(cavity.thickness[here], weights=cavity.own[here]))
@@ -614,7 +681,7 @@ def estimate(points, tets, places, key, opts, solid=None, cancelled=None, told=N
     )
     until = cavity.to_points(
         flow.cooling(
-            cavity.half, cavity.d, spread(plastic), now["melt"], now["mold"], plastic["eject"]
+            cavity.half, cavity.d, cools(plastic), now["melt"], now["mold"], plastic["eject"]
         )
     )
     volume = float(cavity.own.sum())
@@ -623,7 +690,12 @@ def estimate(points, tets, places, key, opts, solid=None, cancelled=None, told=N
     opening = now["opening"]
     axes = {"x": (1.0, 0, 0), "y": (0, 1.0, 0), "z": (0, 0, 1.0)}
     if opening == "auto":
-        opening = max("zyx", key=lambda k: round(flow.seen_area(cavity, axes[k]), 6))
+        seen = {k: flow.seen_area(cavity, axes[k]) for k in "zyx"}
+        opening = max("zyx", key=lambda k: round(seen[k], 6))
+        # (a component that is turned: X, Y and Z are not its own ways, and see it smaller than it is)
+        flat = flow.largest_side(cavity)
+        if flow.seen_area(cavity, flat) > 1.02 * seen[opening]:
+            opening, axes[FLAT] = FLAT, flat
     traps, spots, last = _air(cavity, fill, flow, flow.at_edge(cavity, axes[opening]))
     lines, meetings = [], flow.groups(cavity, met > 0)
     for rows in meetings[:PLACES]:
@@ -672,6 +744,7 @@ def estimate(points, tets, places, key, opts, solid=None, cancelled=None, told=N
             float(cavity.volumes[cavity.d > 2.3].sum()) > 0.2 * volume
             or far[here].max() < 4.0 * thick
         ),
+        "hollow": flow.closed_hollow(cavity),
         "history": [[float(v) for v in row] for row in fill.history],
         "steps": fill.steps,
     }
@@ -716,7 +789,10 @@ def _air(cavity, fill, flow, edge):
     traps, last = [], None
     for k, (point, wait) in enumerate(flow.last_places(cavity, fill.times)):
         row = {"place": _spot(cavity.points[point]), "seconds": float(fill.times[point])}
-        row["edge"] = bool(edge[point])
+        # (the front is ragged on the mesh: a corner of the part can be full a moment before a place beside it)
+        with_it = got & (fill.times >= fill.times[point] - flow.LATER * end)
+        around = next(rows for rows in flow.groups(cavity, with_it) if point in rows)
+        row["edge"] = bool(edge[around].any())
         if k == 0:
             last = row
         if row["edge"] or fill.filled < FILLED:  # (a front that has set is full of last places)

@@ -59,7 +59,7 @@ class Plans(unittest.TestCase):
 
     def test_a_long_event_says_it_is_coarse(self):
         made = event.plan(0.1, 20, bar(20.0), 500, 1000, True, way=event.IMPLICIT)
-        self.assertEqual(made["steps"], event.MOST_STEPS)
+        self.assertEqual(made["steps"], event.LONG_STEPS)
         self.assertTrue(made["coarse"])
 
     def test_the_way_follows_the_cost(self):
@@ -68,9 +68,27 @@ class Plans(unittest.TestCase):
         # slow swinging of a small model: nothing is gained by a hundred thousand steps
         self.assertEqual(event.plan(5e-3, 20, bar(300.0, 0.2), 300, 700, False)["way"], event.IMPLICIT)
 
+    def test_a_driven_part_that_meets_another(self):
+        slow = (5e-3, 20, bar(300.0, 0.2), 300, 700)
+        self.assertEqual(event.plan(*slow, True, driven=True)["way"], event.EXPLICIT)
+        self.assertEqual(event.plan(*slow, False, driven=True)["way"], event.IMPLICIT)
+        long = event.plan(1.0, 20, bar(300.0, 0.02), 300, 700, True, driven=True)
+        self.assertEqual(long["way"], event.IMPLICIT)  # (too many steps for the explicit way)
+
     def test_only_rigid_bodies(self):
         made = event.plan(1e-3, 20, [], 500, 1000, False)
         self.assertGreaterEqual(made["steps"], event.FEWEST_STEPS)
+
+    def test_the_step_the_solver_really_takes(self):
+        self.assertAlmostEqual(event.real_step([1.2e-7, 2.4e-7, 3.6e-7]), 1.2e-8)
+        self.assertIsNone(event.real_step([1.2e-7]))
+        there = event.crossing(100.0, STEEL)
+        thought = event.plan(1.5 * there, 30, bar(), 500, 1000, True, way=event.EXPLICIT)
+        known = event.plan(
+            1.5 * there, 30, bar(), 500, 1000, True, way=event.EXPLICIT, real=thought["step"] / 5
+        )
+        self.assertAlmostEqual(known["steps"] / thought["steps"], 5, delta=0.05)
+        self.assertGreater(known["seconds"], 4.9 * thought["seconds"])
 
     def test_tries(self):
         made = event.plan(1e-3, 20, bar(), 500, 1000, True, way=event.IMPLICIT)
@@ -107,7 +125,11 @@ class Cards(unittest.TestCase):
         self.assertIn("*DYNAMIC\n", text)
         self.assertNotIn("DIRECT", text)
         self.assertIn("INNER\n*NODE FILE,TIME POINTS=T\nU,V,RF\n", text)
+        # (no number of steps adds up to a result's time: the solver would miss it by a rounding error)
+        step = float(text.split("*DYNAMIC\n")[1].split("\n")[0].split(",")[3])
+        self.assertAlmostEqual(step / made["step"], 1.001)
         made = event.plan(1e-3, 20, bar(), 500, 1000, True, way=event.EXPLICIT)
+        self.assertIn("INC=40\n", event.dynamic_step(made, 1e-3, "", "FREQUENCY=10", most=event.PROBE))
         self.assertIn("*DYNAMIC,EXPLICIT\n", event.dynamic_step(made, 1e-3, "", "FREQUENCY=7"))
 
 
@@ -196,6 +218,18 @@ class OverTime(unittest.TestCase):
     def test_peak(self):
         self.assertEqual(event.peak([(1.0, (3.0, 4.0, 0.0)), (2.0, (1.0, 0.0, 0.0))]), (5.0, 1.0))
 
+    def test_a_hit(self):
+        rows = [(0, 0, 0, 0), (1, 0, 0, 0), (2, 0, 0, 100), (3, 0, 60, 80), (4, 0, 0, 0), (5, 0, 0, 0)]
+        found = event.hit(rows)
+        self.assertEqual((found["times"], found["ended"]), (1, True))
+        self.assertAlmostEqual(found["from"], 1.01)
+        self.assertAlmostEqual(found["to"], 3.99)
+        self.assertFalse(event.hit(rows[:4])["ended"])
+        self.assertIsNone(event.hit(rows[:2]))
+        self.assertIsNone(event.hit([]))
+        said = event.sentences({"hits": {"Fixed 1": event.hit(rows[:4])}})
+        self.assertIn("still pushed on when the event ends", said[0])
+
     def test_a_big_mesh_writes_fewer_moments(self):
         self.assertEqual(event.finer(20, 5000), 5)
         self.assertEqual(event.finer(20, 500000), 1)
@@ -205,6 +239,15 @@ class OverTime(unittest.TestCase):
             self.assertEqual(event.time_text(seconds), said)
         self.assertEqual(nl.moment_label(nl.EVENT, {"seconds": 5e-4}), "500 µs")
         self.assertEqual(event.speed_text(1401.0), "1.4 m/s")
+
+    def test_what_is_said_while_it_runs(self):
+        made = {"seconds": 400.0}
+        self.assertIn("a few steps first", event.progress_text(made, True, 0.0, 0))
+        said = event.progress_text(made, False, 0.255, 0)
+        self.assertEqual(
+            said, "Following the event: 25 % of it done, about 7 minutes in all on a free processor"
+        )
+        self.assertTrue(event.progress_text(made, False, 0.0, 1).endswith("(try 2, with shorter steps)"))
 
     def test_sentences(self):
         done = {"peak": {"label": "Fixed 1", "force": 20300.0, "seconds": 2e-5}, "energy": {}, "coarse": True}

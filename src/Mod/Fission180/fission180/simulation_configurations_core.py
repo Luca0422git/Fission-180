@@ -31,7 +31,7 @@ COLUMNS = {
     "hot": ("Hottest", "temperature", "high"),
     "cold": ("Coldest", "temperature", "low"),
     "push": ("Injection Pressure", "pressure", "high"),
-    "clamp": ("Clamp Force", "force", "high"),
+    "clamp": ("Clamp Force to Fill", "force", "high"),
     "filled": ("Filled (%)", None, "low"),
 }
 KEYS = {
@@ -119,6 +119,7 @@ def numbers(kind, summaries):
                 note = "does not fill"
             elif molding.is_slow(fill):
                 note = SLOW_FILL
+                out["push_most"] = molding.most_pressure(fill)
         elif key == "factor":
             rows = summaries[0][1].get("modes") or []
             out[key] = float(rows[0]["factor"]) if rows else None
@@ -181,7 +182,7 @@ def reaches(kind, row, target):
     if (_value(row, "filled") or 100.0) < 99.5:
         return False  # (the pressure stopped at what the machine gives)
     if row.get("note") == SLOW_FILL:
-        value /= 1.0 - molding.TOO_LOW  # (as much as it can really be)
+        value = max(value, _value(row, "push_most") or value)  # (as much as it can really be)
     return value <= target if kind in AT_MOST else value >= target
 
 
