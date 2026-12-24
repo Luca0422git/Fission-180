@@ -27,7 +27,7 @@ Find and make electronic parts. search: words ("resistor 0805", "usb c", "attiny
 | `description` | string |  |  |  | make: what it is |
 | `source` | string |  |  |  | make: where the sizes and pins are from |
 | `prefix` | string |  |  |  | make: the letter of its names (R, U, J) |
-| `design` | string |  |  |  | which electronics design (its name); only needed with several |
+| `design` | string |  |  |  | the design's name; only with several |
 
 ## Answer
 

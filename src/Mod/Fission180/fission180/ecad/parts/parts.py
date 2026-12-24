@@ -20,27 +20,44 @@ PARTS = []
 _SF = "SparkFun's EAGLE libraries (%s)"
 _AF = "Adafruit's EAGLE library (%s)"
 _SHEET = "%s, as quoted by a web search"
+# Those read in the maker's own data sheet (the page of the pins): {name, or its beginning: text}.
+READ = {
+    "2N3904": "onsemi's data sheet 2N3904/D, Rev. 3, page 1", "2N3906": "onsemi's data sheet 2N3906/D, Rev. 4, page 1",
+    "PN2222A": "onsemi's data sheet PN2222A, Rev. 1.1.0, page 2", "BC547B": "onsemi's data sheet BC546/D, Rev. 8, page 1",
+    "BC557B": "onsemi's data sheet BC556B/D, Rev. 3, page 1", "MMBT3904": "onsemi's data sheet MMBT3904LT1/D, Rev. 15, page 1",
+    "MMBT3906": "onsemi's data sheet MMBT3906LT1/D, Rev. 15, page 1", "MMBT2222A": "onsemi's data sheet MMBT2222LT1/D, Rev. 13, page 1",
+    "BC847B": "onsemi's data sheet BC846ALT1/D, Rev. 21, page 1", "BC857B": "onsemi's data sheet BC856ALT1/D, Rev. 18, page 1",
+    "TIP31C": "onsemi's data sheet TIP31C/D, Rev. 2, page 2", "TIP32C": "onsemi's data sheet TIP32C/D, Rev. 2, page 2",
+    "2N7002": "onsemi's data sheet NDS7002A/D, Rev. 11, page 1", "BSS138": "onsemi's data sheet BSS138/D, Rev. 7, page 1",
+    "2N7000": "onsemi's data sheet NDS7002A/D, Rev. 11, page 1", "BS170": "onsemi's data sheet MMBF170/D, Rev. 9, page 1", "LM358": "TI's data sheet SLOS068AB, page 3",
+    "LM324": "TI's data sheet SLOS066AE, page 3", "TL072": "TI's data sheet SLOS080W, page 5", "TL074": "TI's data sheet SLOS080W, page 8",
+    "NE5532": "TI's data sheet SLOS075K, page 2", "LM741": "TI's data sheet SNOSC25D, page 3", "LM339": "TI's data sheet SLCS006Z, page 4",
+    "LM393": "TI's data sheet SLCS005AH, page 3", "LM78": "TI's data sheet SNOSBT0L, page 3, and onsemi's MC7800/D, Rev. 29, page 1",
+    "LM79": "TI's data sheet SNOSBQ7C, page 1, and onsemi's MC7900/D, Rev. 21, page 1", "LM317": "TI's data sheet SLVS044Z, page 5",
+    "LM2596S": "TI's data sheet SNVS124G, page 4, and onsemi's LM2596/D, Rev. 2, page 1",
+    "TL431": "onsemi's data sheet TL431/D, Rev. 45, page 1; TI's SLVS543S, page 4, has the same leads and counts them from the other end",
+    "74HC00": "TI's data sheet SCLS181H, page 3", "74HC02": "TI's data sheet SCLS076G, page 3", "74HC04": "TI's data sheet SCLS078H, page 3",
+    "74HC08": "TI's data sheet SCLS081J, page 3", "74HC14": "TI's data sheet SCLS085L, page 3", "74HC32": "TI's data sheet SCLS200F, page 3",
+    "74HC74": "TI's data sheet SCLS094F, page 3", "74HC86": "TI's data sheet SCLS100F, page 3", "74HC125": "TI's data sheet SCLS104F, page 3",
+    "74HC138": "TI's data sheet SCLS107G, page 3", "74HC165": "TI's data sheet SCLS116H, page 3", "74HC595": "TI's data sheet SCLS041J, page 3",
+    "74HC245": "TI's data sheet SCLS131F, page 3", "NE555": "TI's data sheet SLFS022K, page 3", "ULN2003A": "TI's data sheet SLRS027T, page 3",
+    "L293D": "TI's data sheet SLRS008D, page 3", "MAX232": "TI's data sheet SLLS047N, page 3", "PCF8574": "TI's data sheet SCPS068K, page 3",
+    "LM35": "TI's data sheet SNIS159H, page 3",
+}
 # The second source of each real part's pins: {name, or its beginning: text}. The longest name that fits counts.
 SECOND = {
+    **{name: "%s (read)" % sheet for name, sheet in READ.items()},
     "1N": "the cathode band is pin 1 (IEC 60617, IPC-7351)", "M7": "the cathode band is pin 1", "SS": "the cathode band is pin 1", "BZT52": "the cathode band is pin 1", "SMAJ": "a part that is the same both ways", "SMBJ": "a part that is the same both ways",
     "USBLC6-2SC6": _SHEET % "ST's data sheet of the USBLC6-2SC6Y",
-    "2N3904": _SF % "DiscreteSemi", "2N3906": _SHEET % "a maker's data sheet (1 emitter, 2 base, 3 collector)", "PN2222A": _AF % "2N2222, TO92-EBC; the P2N2222A is the other way round",
-    "BC547B": "DigiKey's article on BC107/BC547/BC847 and Wikipedia on the BC548: C B E", "BC557B": "components101 and a Motorola data sheet, as quoted by a web search: C B E (Philips counts the same leads from the other end)",
-    "MMBT3904": _SF % "DiscreteSemi, SOT23-3: B E C", "MMBT3906": _SF % "DiscreteSemi", "MMBT2222A": _SF % "DiscreteSemi", "BC847B": _SHEET % "Nexperia's data sheet", "BC857B": _SHEET % "onsemi's data sheet BC856ALT1/D",
-    "TIP31C": _SHEET % "onsemi's data sheet TIP31C/D", "TIP32C": _SHEET % "Central Semiconductor's data sheet",
-    "2N7002": _SF % "DiscreteSemi", "BSS138": _SF % "DiscreteSemi", "AO3400A": _SF % "DiscreteSemi, AO3404A; components101", "AO3401A": _SF % "DiscreteSemi, the P-channel types in SOT23-3; components101",
-    "2N7000": _SHEET % "onsemi's data sheet 2N7000/D", "BS170": _SHEET % "onsemi's data sheet BS170/D",
+    "AO3400A": _SF % "DiscreteSemi, AO3404A; components101", "AO3401A": _SF % "DiscreteSemi, the P-channel types in SOT23-3; components101",
     "IRF540N": _SHEET % "Fairchild's data sheet", "IRLZ44N": _SF % "DiscreteSemi, TO220V: G D S", "IRF9540N": _SF % "DiscreteSemi, NDP6020P, TO220V: G D S",
-    "LM358": _SF % "IC-Amplifiers", "LM324": _AF % "QUAD_OPAMP", "TL072": _SF % "IC-Amplifiers, OPAMP-DUAL", "TL074": _AF % "QUAD_OPAMP", "NE5532": _SF % "IC-Amplifiers, OPAMP-DUAL", "MCP6001": _SHEET % "Microchip's data sheet (MCP6001R and MCP6001U have other pins)", "MCP6002": _SF % "IC-Amplifiers, OPAMP-DUAL",
-    "LM741": _SHEET % "TI's data sheet SNOSC25D", "LM339": _SF % "IC-Amplifiers", "LM393": _SF % "IC-Amplifiers, OPAMP-DUAL",
-    "AMS1117": _SF % "IC-Power, LD1117 / LM1117 in SOT223", "LM78": _SHEET % "TI's data sheet LM340", "LM79": "components101 and circuits-diy: 1 ground, 2 input, 3 output", "LM317": _SF % "IC-Power, V_REG_317",
-    "AP2112K": _SF % "IC-Power", "LM2596S": _SHEET % "onsemi's data sheet LM2596/D", "TL431": _SF % "DiscreteSemi", "MCP73831": _SF % "IC-Power", "TP4056": _SHEET % "UMW's data sheet",
-    "74HC00": "TI's data sheet SCLS181H (pins 1 to 5, 7, 11 to 14) and WikiChip's page (outputs 6 and 8), as quoted by a web search; 9 and 10, the two equal inputs of gate 3, are what is left", "74HC02": "build-electronic-circuits.com and TI's data sheet SCHS125, as quoted by a web search", "74HC04": _SHEET % "NESdev's page and TI's data sheet CD74HC04", "74HC08": "NESdev's and build-electronic-circuits.com's pages, as quoted by a web search: all pins", "74HC14": _SF % "IC-Logic, 74*7014, the same pins",
-    "74HC32": "TI's data sheet of the SN74HC32 and Futurlec's page, as quoted by a web search", "74HC74": _SHEET % "TI's data sheet SCLS094F", "74HC86": "build-electronic-circuits.com, all pins", "74HC125": _SF % "IC-Logic", "74HC138": _SHEET % "TI's data sheet SCLS107G", "74HC165": _SF % "IC-Logic",
-    "74HC595": _SF % "IC-Logic", "74HC245": _AF % "74*245", "NE555": _SF % "IC-Special-Function", "DS1307": _SF % "Clocks", "ULN2003A": _SHEET % "TI's data sheet SLRS027", "L293D": _SHEET % "TI's data sheet SLRS008D (outputs 3, 6, 11, 14; supplies 8, 16) and components101", "PC817": "KTP's data sheet of its PC817C, as quoted by a web search",
+    "MCP6001": _SHEET % "Microchip's data sheet (MCP6001R and MCP6001U have other pins)", "MCP6002": _SF % "IC-Amplifiers, OPAMP-DUAL",
+    "AMS1117": _SF % "IC-Power, LD1117 / LM1117 in SOT223",
+    "AP2112K": _SF % "IC-Power", "MCP73831": _SF % "IC-Power", "TP4056": _SHEET % "UMW's data sheet",
+    "DS1307": _SF % "Clocks", "PC817": "KTP's data sheet of its PC817C, as quoted by a web search",
     "ATmega328P": _SF % "IC-Microcontroller", "ATtiny85": _SF % "IC-Microcontroller", "STM32F103C8T6": "ST's own pin data (STM32_open_pin_data, STM32F103C(8-B)Tx.xml)", "RP2040": _SF % "IC-Microcontroller", "ESP32-WROOM-32E": "Espressif's own library (ESP32-WROOM-E)",
-    "24LC256": _SF % "IC-Memory", "W25Q128JVS": _SF % "IC-Memory", "CH340": _SF % "IC-Comms", "FT232RL": _SF % "IC-Comms", "MAX232": _SF % "IC-Comms, MAX2323", "PCF8574": _SHEET % "NXP's data sheet", "MCP3008": _AF % "MCP3008",
-    "LM35": _SHEET % "TI's data sheet SNIS159", "TMP36": _SHEET % "Analog Devices' data sheet TMP35_36_37", "DS18B20": _SF % "Sensors", "USB-C receptacle": _SF % "Connectors, USB_C",
+    "24LC256": _SF % "IC-Memory", "W25Q128JVS": _SF % "IC-Memory", "CH340": _SF % "IC-Comms", "FT232RL": _SF % "IC-Comms", "MCP3008": _AF % "MCP3008",
+    "TMP36": _SHEET % "Analog Devices' data sheet TMP35_36_37", "DS18B20": _SF % "Sensors", "USB-C receptacle": _SF % "Connectors, USB_C",
 }
 
 
@@ -166,7 +183,7 @@ for _size in ("3mm", "5mm", "10mm"):
 add("Photodiode 5 mm", "Optoelectronics", "D_Photo", "LED_THT_5mm", "Photodiode", "Photodiode in a 5 mm LED's case; pad 1 is the cathode")
 
 _4148 = _diode("1N4148", "IS=4.35e-9 N=1.906 RS=0.65 BV=100 IBV=5u CJO=2p VJ=0.6 M=0.33 TT=5.8n")
-real("1N4148", "Diodes", "D", "D_DO-35_P7.62mm", "Small signal diode, 100 V, 200 mA", spice=_4148)
+real("1N4148", "Diodes", "D", "D_DO-35_P7.62mm", "Small signal diode, 100 V, 150 mA (some makers: 200 mA)", spice=_4148)
 real("1N4148W", "Diodes", "D", "D_SOD-123", "Small signal diode, 100 V, 150 mA, SOD-123", spice=_4148)
 real("1N4148WS", "Diodes", "D", "D_SOD-323", "Small signal diode, 75 V, 150 mA, SOD-323", spice=_4148)
 _4007 = _diode("1N4007", "IS=7e-9 N=1.8 RS=0.034 BV=1000 IBV=5u CJO=15p VJ=0.7 M=0.4 TT=5u")
