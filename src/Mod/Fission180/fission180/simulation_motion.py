@@ -199,7 +199,7 @@ class Moving(steps.Steps):
         self.rigid_items = []  # the items that hold or move a rigid body
         self.contacts = []  # [(label, faces of one side, faces of the other, options)]
         self.contact_lines = []  # their cards
-        self.touch_sizes = []  # mm, of the elements on both sides
+        self.touch_sizes = []  # [(mm, mm)] of the elements on the two sides of each contact
 
     def times(self, count):
         points = [p for _n, p in self.curves.values() if len(p) <= nl.MOST_POINTS]
@@ -383,7 +383,7 @@ class Moving(steps.Steps):
             self.meet.append((near_a, near_b))
             self.contacts.append(("%s and %s" % (a.Label, b.Label), a.Name, b.Name))
             soft = [n for n in (a.Name, b.Name) if n not in self.rigid]
-            self.touch_sizes += [sizes[a.Name], sizes[b.Name]]
+            self.touch_sizes.append((sizes[a.Name], sizes[b.Name]))
             lines += motion.contact_cards(
                 len(self.contacts),
                 (near_a, near_b),

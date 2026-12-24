@@ -51,6 +51,29 @@ def bend_size(radius, usual):
     return size if 0 < size < 0.999 * usual else None
 
 
+# -- how far a part may go in one increment ---------------------------------------------------------
+# A shaft pushed into a ring by a whole element at once: the force stood 12 kN too high and came down again
+# over the next ones. By 0.3 of one at a time it grew evenly, and the solve took no longer.
+# (Of the larger elements of the two sides, as the root of a face's area: a hook with elements of 0.6 mm went by
+# 0.1 mm at a time over a catch's edge with elements of 0.1, and no force stood out.)
+PART_OF_ELEMENT = 1.0 / 3.0
+MOST_STEPS = 400  # for a step of the study: a long way over small elements is not cut into more by this
+
+
+def longest(speed, size):
+    """The longest increment (in steps of the study) where a part goes `speed` mm in a step over elements of
+    `size` mm; None: any."""
+    if not speed > 0 or not size > 0:
+        return None
+    return max(PART_OF_ELEMENT * size / speed, 1.0 / MOST_STEPS)
+
+
+def steepest(points):
+    """The largest change of a curve in a step of the study."""
+    pairs = zip(points, points[1:])
+    return max([abs(m1 - m0) / (t1 - t0) for (t0, m0), (t1, m1) in pairs if t1 > t0] + [0.0])
+
+
 # -- how stiff a contact is --------------------------------------------------------------------------
 # 5 E / h is right for blocks pressed together. A hook's arm is ten thousand times softer than that contact: at
 # a new touch the solver throws it aside. With a fifth of it the same hook goes over its catch.

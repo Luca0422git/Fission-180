@@ -5,6 +5,8 @@ with a softer contact when that finds no balance either.
 A stiff contact is right for blocks that are pressed together. A thin arm that touches one is thrown aside by
 it and the solver never finds back. The rules and what was measured: simulation_contact_core.py."""
 
+import math
+
 from . import log
 from . import simulation_contact_core as contact
 from . import simulation_core as core
@@ -32,7 +34,28 @@ class Quasi(simulation_motion.Moving):
                 handle.write(contact.softer(text, self.softness))
 
     def step(self, inner, plastic, touching):
-        return nl.static_step(self.kept, True, inner, self.shorter, plastic=plastic, contact=touching)
+        most = None
+        if self.touching:
+            gaps = [b - a for a, b in zip([0.0] + self.kept, self.kept) if b > a]
+            most = contact.longest(self._speed(), min(map(max, self.touch_sizes)))
+            most = min(max(gaps), most) if most else None
+        return nl.static_step(self.kept, True, inner, self.shorter, most, plastic=plastic, contact=touching)
+
+    def _speed(self):
+        """The most mm that a Prescribed Translation moves something in a step of the study."""
+        ways = {}  # item label -> its way per axis
+        for row in self.whole.values():
+            for k in range(3):
+                if k in row:
+                    ways.setdefault(row[k][0], [0.0] * 3)[k] = row[k][1]
+        for (node, k), value in self.values.items():
+            if value:
+                ways.setdefault(self.moved.get((node, k)), [0.0] * 3)[k] = value
+        speeds = [
+            math.dist(way, (0.0, 0.0, 0.0)) * contact.steepest(list(self.curve_of(label)[1]))
+            for label, way in ways.items()
+        ]
+        return max(speeds + [0.0])
 
     def watch(self):
         super().watch()
@@ -120,5 +143,5 @@ class Quasi(simulation_motion.Moving):
         deep = max([-float(values[:, 0].min()) for _ids, values in tables if len(values)] + [0.0])
         way = max(float(abs(f["displacement"]).max()) for f in self.fields)
         log("simulation: the softer contact let the parts overlap by %.3g mm at most" % deep)
-        if contact.sank(deep, way, min(self.touch_sizes)):
+        if contact.sank(deep, way, min(map(min, self.touch_sizes))):
             self.note(contact.SANK % core.fmt(deep, 2))

@@ -6,7 +6,7 @@ no other solver). Units mm, N, MPa, s, t, mJ. E / h = Young's modulus over the s
 Its manual could not be read from where this was done: what cards do is known from trying them.
 
 Rules made from this: `fission180/simulation_motion_core.contact_cards`, `fission180/simulation_contact_core.py`;
-the solve: `fission180/simulation_slow.py`; checks: `Fission180Tests/headless/sim_quasi_check.py`.
+the solve: `fission180/simulation_quasi.py`, and `simulation_slow.py` (off); checks: `Fission180Tests/headless/sim_quasi_check.py`.
 
 ## Which contact
 
@@ -26,8 +26,8 @@ MORTAR is not used, for it is wrong without saying so:
 | One side with every node held | no force at all: a hook went through its catch, "converged" |
 | Hook under a catch that can bend | 5 to 7 N at the start, before they touch |
 
-**Used**: NODE TO SURFACE, looked at from both sides (two `*CONTACT PAIR` lines), `LINEAR` with 5 E / h and 0.01 as its
-second number, `*FRICTION` with a stick slope of 0.1 of that, and controls that wait longer before a try is given up
+**Used**: NODE TO SURFACE, looked at from both sides (two `*CONTACT PAIR` lines), `LINEAR` with 5 E / h and 0.001 as its
+second number (Event Simulation 0.01), `*FRICTION` with a stick slope of 0.1 of that, and controls that wait longer before a try is given up
 (`simulation_nonlinear_core.PATIENT`). From one side only, with the hook as slave, the catch's edge falls between two
 nodes: the force jumped to 33 and 43 N where 0.3 N is right.
 
@@ -46,6 +46,39 @@ Arm 20 long, 2 thick, 1 wide, nose 0.667 over the catch, ramps 30 and 45 degrees
 
 3368 rounds; 136 of 582 increments were tried in vain and took more than half of them. Earlier bare decks stopped at the crest
 (contact looked at from one side only, or other controls).
+
+**Whether it gets over is luck until the rounded edges are fine.** First 1.5 mm of the way, nose 0.5 mm, three sizes on the
+rounded edges (as the nose, 0.15, 0.1 mm for a radius of 0.3), steps that grow to twice or 1.25 times:
+
+| second number, stick slope | went through |
+|---|---|
+| 0.01, 0.1 (before) | 3 of 6: both with 0.1 mm, without one cut; one of two with 0.5; none with 0.15 |
+| **0.001, 0.1** | 6 of 6, with 11 to 20 cuts at 0.5 mm, 2 to 4 at 0.15, none at 0.1 |
+| 0.01, 0.01 | 4 of 6 |
+| 0.001, 0.01 | stopped in the first |
+
+Ten times more tolerance on the forces changed nothing, nor did leaving out the arm's side faces. So a rounded edge that a part
+runs over gets elements of a third of its radius (`simulation_bends.py`).
+
+**It can also settle in a state that is wrong.** Another hook (arm 30 x 1.6 x 1.5, undercut 0.9, ramps 25 and 50 degrees,
+friction 0.15, polypropylene), its nose's edges still 0.5 mm: at the crest an increment of 0.012 mm "converged" with the nose
+0.36 mm inside the catch, at half the right force. Nothing in the solver's files says so. Now every moment is measured: how deep a
+node of one part lies in the other, as a share of the outer face next to it. Right results had at most 0.007, that one 1.5
+and 3.7; the results end before the first above 0.3 (`simulation_meeting_core.deepest`).
+
+**How stiff the contact is hardly matters for the forces, but for the work.** That hook with 0.1 mm on all rounded edges, bare deck,
+up to 0.45 of 2 (just over the crest); the force across within 3 % of the formula in all three, along within 4 % but for the
+two moments at the crest (up to 13 %):
+
+| contact | cuts | rounds, wasted ones included |
+|---|---|---|
+| 5 E / h | 26 | 731 |
+| 1 E / h | 13 | 411 |
+| 0.2 E / h | 7 | 262 |
+
+So the product tries 5 E / h, the same with shorter steps, then 1 and 0.2 E / h (`simulation_quasi.py`).
+
+One processor or four: 29.5 s, 24.7 s with two, 23.3 s with four (on a machine with other work).
 
 **The bare formula is not enough for a ramp** (P = 3 E I y / L^3, W = P (mu + tan a) / (1 - mu tan a)). Static run to half height,
 E 1800, noses of 0.5, 0.25, 0.125 mm:

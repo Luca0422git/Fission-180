@@ -229,7 +229,7 @@ def ring(doc):
     outline = [V(0, 0, -31), V(r2, 0, -31), V(r2, 0, -3), V(r2 - 0.2, 0, -1), V(0, 0, -1), V(0, 0, -31)]
     shaft = Part.Face(Part.makePolygon(outline)).revolve(V(0, 0, 0), V(0, 0, 1), 90)
     shaft = make_body(doc, shaft.Solids[0] if shaft.Solids else shaft, "Shaft")
-    study = study_of(doc, [hub, shaft], size, friction=mu, step_intervals=8)
+    study = study_of(doc, [hub, shaft], size, friction=mu, step_intervals=32)
     for body in (hub, shaft):
         materials.assign(body, "steel")
         steps.set_choice(study, body, {"model": "elastic"})
@@ -240,15 +240,35 @@ def ring(doc):
     push = sim.add_item(
         study, "constraint", "prescribed_translation", [flat(shaft, 2, -31.0)], {"x": None, "y": None, "z": travel}
     )
-    rows = solve(study)["moments"]
+    rows = solve(study, timeout=2400)["moments"]
     young = base.material(study, hub)["youngs_mpa"]
     squeeze = over / d * young * (outer**2 - d**2) / (2.0 * outer**2)
     whole = mu * squeeze * math.pi * d * length
-    for row in rows[1:]:
-        way = travel * row["seconds"]
-        inside = min(max(way - 3.0, 0.0), length)
-        print("  way %.2f in %.2f: push %.0f N, formula %.0f" % (way, inside, 4 * abs(row["reactions"][push.Label][2]), whole * inside / length), flush=True)
-    check("Shaft pushed in: the force, N", whole, 4.0 * abs(rows[-1]["reactions"][push.Label][2]), 5.0)
+    pushes = [4.0 * abs(row["reactions"][push.Label][2]) for row in rows[1:]]
+    for row, force in zip(rows[1:], pushes):
+        inside = min(max(travel * row["seconds"] - 3.0, 0.0), length)
+        print("  (%.2f mm in: push %.0f N, the simple line %.0f)" % (inside, force, whole * inside / length), flush=True)
+    # (while it goes in the ring and the shaft beyond the contact help to hold: it is above the line by about
+    # 3.3 mm of it. But it grows evenly: no moment stands out from its neighbours)
+    for before, force, after in zip(pushes, pushes[1:], pushes[2:]):
+        if force > whole / 5.0 and abs(force / ((before + after) / 2.0) - 1.0) > 0.06:
+            bad("a push that stands out: %.0f, %.0f, %.0f N" % (before, force, after))
+    check("Shaft pushed in: the force, N", whole, pushes[-1], 5.0)
+    last = sim.results(study, "t%d" % (len(rows) - 1))
+    felt, round_ = [], []
+    values = {key: last.values(key) for key in ("contact_pressure", "sxx", "syy", "sxy")}
+    for k, point in enumerate(last.points):
+        if abs(math.hypot(point.x, point.y) - r) > 1e-3 or not length / 3.0 < point.z < 2.0 * length / 3.0:
+            continue
+        a = math.atan2(point.y, point.x)
+        if not 0.2 < a < math.pi / 2.0 - 0.2:
+            continue
+        felt.append(values["contact_pressure"][k])
+        x, y, xy = (values[key][k] for key in ("sxx", "syy", "sxy"))
+        round_.append(x * math.sin(a) ** 2 + y * math.cos(a) ** 2 - 2.0 * xy * math.sin(a) * math.cos(a))
+    check("Ring on a shaft: the pressure between them, MPa", squeeze, sum(felt) / len(felt), 5.0)
+    pulled = squeeze * (outer**2 + d**2) / (outer**2 - d**2)
+    check("Ring on a shaft: the ring's inside pulled round, MPa", pulled, sum(round_) / len(round_), 5.0)
 
 
 class Snap:

@@ -203,6 +203,17 @@ class TestSofter(unittest.TestCase):
         self.assertTrue(slow.sank(0.02, 1.0, 0.5))
 
 
+class TestLongest(unittest.TestCase):
+    def test_a_part_goes_a_third_of_an_element_at_a_time(self):
+        self.assertAlmostEqual(slow.longest(24.0, 3.0), 1.0 / 24.0)
+        self.assertAlmostEqual(slow.longest(1000.0, 0.1), 1.0 / slow.MOST_STEPS)
+        self.assertIsNone(slow.longest(0.0, 3.0))
+
+    def test_how_fast_a_curve_goes(self):
+        self.assertAlmostEqual(slow.steepest([(0, 0), (1, 1), (1.5, 0)]), 2.0)
+        self.assertEqual(slow.steepest([(0, 1)]), 0.0)
+
+
 class TestWhy(unittest.TestCase):
     def test_from_the_last_rounds(self):
         def table(*touching):
