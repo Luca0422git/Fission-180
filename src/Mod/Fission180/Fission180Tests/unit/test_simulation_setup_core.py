@@ -26,7 +26,8 @@ class StudyRows(unittest.TestCase):
     def test_greyed_types_say_so(self):
         for key, _title, available, text in s.study_rows():
             if not available:
-                self.assertIn(s.core.not_available_text(key), text, key)
+                said = s.core.NOT_AVAILABLE_BY_TYPE.get(key, "Not in Fission 180 yet")
+                self.assertIn(said, text, key)
 
     def test_limits_sentence(self):
         for word in ("linear", "3D-printed", "guide"):
