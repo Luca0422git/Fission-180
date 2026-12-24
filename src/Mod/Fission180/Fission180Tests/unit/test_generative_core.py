@@ -318,6 +318,27 @@ class Tries(unittest.TestCase):
         self.assertTrue(4 <= len(rows) <= core.TRIES and 2.0 <= best["found"] < core.ENOUGH * 2, rows)
         self.assertEqual(core.no_lighter(self.goal, rows, best), "")
 
+    def test_no_try_is_left_unused(self):
+        """A sheet part (2026-12-24): 1.44 at 43.2 g, 1.63 at 49.81, 1.71 at 54.26; none could be made heavier, and it ended after five."""
+        rows = self.tries((1, 43.2, 1.44), (2, 49.81, 1.63), (3, 54.26, 1.71))
+        rows[0]["stuck"], rows[2]["stuck"] = [49.81], [57.28]
+        refused = [{"shape": 1, "mass": 40.0, "searched": 40.0}, {"shape": 2, "mass": 55.09, "searched": 49.81}]
+        new = core.next_try(self.goal, rows, 18.9, 80.0, refused)
+        self.assertIsNone(new["shape"])
+        self.assertTrue(55.0 < new["mass"] < 62.0, new)
+        self.assertIn("3 bodies were checked, 2 more did not come out sound", core.no_stronger(self.goal, rows, refused, 80.0))
+        self.assertIn("All 6 tries are used up", core.no_stronger(self.goal, rows, refused * 2, 80.0))
+        self.assertIn("no room", core.no_stronger(self.goal, rows, refused, 56.0))
+        self.assertIsNone(core.next_try(self.goal, rows, 18.9, 55.0, refused))
+        self.assertEqual(core.no_stronger({"goal": "stiff", "safety": 2.0, "mass": 0.05}, rows), "")
+
+    def test_a_heavier_and_weaker_one_does_not_drive_it_up(self):
+        for rows in (self.tries((1, 43.2, 2.1), (2, 49.8, 1.95)), self.tries((2, 49.8, 1.95), (1, 43.2, 2.1))):
+            self.assertLess(core.next_try(self.goal, rows, 18.9)["mass"], 43.2)
+        new = core.next_try(self.goal, self.tries((1, 43.2, 1.95), (2, 49.8, 1.7)), 18.9)
+        self.assertEqual(new["shape"], 1)
+        self.assertLess(new["mass"], 49.0)
+
     def test_how_long_it_may_take(self):
         light, typed = {"goal": self.goal}, {"goal": {"goal": "stiff", "mass": 0.1, "safety": 2.0}}
         self.assertIn("up to 6 weights", core.how_long([light], []))
