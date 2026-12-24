@@ -1,0 +1,79 @@
+done again 87 s
+done free3 93 s
+done free2 137 s
+done mill_rule 67 s
+done mill_free 134 s
+done r3_cut_1 62 s
+done r3_cut_2 57 s
+done r3_cut_4 41 s
+done r3_cut_3 61 s
+done r3_cut_5 44 s
+done r3_cut_6 50 s
+done head 368 s
+done r3_mill_1 175 s
+done r3_mill_2 250 s
+done r3_print_1 93 s
+done r3_mill_3 244 s
+done r3_print_3 125 s
+done r3_print_4 141 s
+done r3_print_2 338 s
+done rib 73 s
+done r3_print_5 287 s
+done r4_print_3 235 s
+done shapebracket 102 s
+done self2 151 s
+done self 209 s
+done shapelimit 102 s
+done way00 106 s
+done way01 101 s
+done way02 102 s
+done way03 98 s
+done slow 317 s
+done way04 100 s
+done way05 117 s
+done way06 117 s
+done way08 68 s
+done way07 122 s
+done way09 69 s
+done way10 86 s
+done way11 129 s
+again         same      old  45.0 s  new  41.7 s  2472885 bytes
+free2         same      old  66.7 s  new  69.7 s  2788055 bytes
+free3         same      old  46.0 s  new  46.5 s  2327608 bytes
+head          same      old 185.7 s  new 182.3 s  2274905 bytes
+mill_free     same      old  69.5 s  new  64.1 s  3123386 bytes
+mill_rule     same      old  32.3 s  new  34.1 s  2472276 bytes
+r3_cut_1      same      old  30.8 s  new  30.6 s  1260548 bytes
+r3_cut_2      same      old  29.1 s  new  26.9 s  1063454 bytes
+r3_cut_3      same      old  27.0 s  new  33.5 s  1101134 bytes
+r3_cut_4      same      old  20.5 s  new  20.2 s  512989 bytes
+r3_cut_5      same      old  20.9 s  new  22.9 s  152415 bytes
+r3_cut_6      same      old  23.2 s  new  25.8 s  1010341 bytes
+r3_mill_1     same      old 101.0 s  new  74.0 s  946712 bytes
+r3_mill_2     same      old 134.1 s  new 115.7 s  1495433 bytes
+r3_mill_3     same      old 123.0 s  new 120.5 s  1578933 bytes
+r3_print_1    same      old  46.5 s  new  46.1 s  2134434 bytes
+r3_print_2    same      old 174.6 s  new 163.1 s  2164016 bytes
+r3_print_3    same      old  63.1 s  new  61.2 s  2186429 bytes
+r3_print_4    same      old  71.6 s  new  68.5 s  2255934 bytes
+r3_print_5    same      old 141.4 s  new 144.8 s  2913101 bytes
+r4_print_3    same      old 139.9 s  new  94.7 s  1970703 bytes
+rib           same      old  34.7 s  new  37.9 s  3350391 bytes
+self          same      old 106.0 s  new 102.9 s  2015325 bytes
+self2         same      old  79.9 s  new  70.3 s  2256653 bytes
+shapebracket  same      old  51.8 s  new  49.9 s  2461154 bytes
+shapelimit    same      old  51.8 s  new  49.8 s  2494611 bytes
+slow          same      old 163.7 s  new 152.5 s  1853662 bytes
+way00         same      old  52.9 s  new  52.7 s  2547707 bytes
+way01         same      old  52.5 s  new  47.8 s  2412843 bytes
+way02         same      old  55.1 s  new  46.6 s  2475913 bytes
+way03         same      old  52.8 s  new  44.3 s  2397966 bytes
+way04         same      old  50.0 s  new  49.0 s  2502933 bytes
+way05         same      old  59.8 s  new  56.6 s  2525512 bytes
+way06         same      old  59.6 s  new  57.0 s  2461767 bytes
+way07         same      old  60.0 s  new  61.2 s  2450047 bytes
+way08         same      old  33.0 s  new  34.1 s  2187745 bytes
+way09         same      old  34.0 s  new  34.1 s  2213371 bytes
+way10         same      old  44.9 s  new  40.1 s  2368448 bytes
+way11         same      old  66.2 s  new  62.2 s  2441229 bytes
+BYTES same 39 of 39
