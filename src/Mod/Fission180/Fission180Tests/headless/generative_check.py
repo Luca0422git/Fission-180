@@ -542,6 +542,19 @@ def the_real_study():
     App.closeDocument(doc.Name)
 
 
+def refusal():
+    """The FreeCAD beside this one refuses a body: it arrives as what makes the run try thicker ribs, not as the end of it."""
+    from fission180.voxel_core import Grid, VoxelError
+
+    grid = Grid((0, 0, 0), 2.0, (6, 6, 6))
+    box = Part.makeBox(12, 12, 12).exportBrepToString()
+    try:
+        gen._solid(grid, grid.centers()[..., 0] * 0.0, box, [], None, None, lambda *_a: True)
+        check(False, "an empty body is refused")
+    except VoxelError as exc:
+        check("Nothing is left" in str(exc), "a refused body is known as one", exc)
+
+
 def main():
     import inspect
     import traceback
@@ -553,7 +566,7 @@ def main():
         check(False, "the real optimizer takes what a second try gives it", exc)
     stand_in()
 
-    for one in (studies_apart, checks_before, the_space, outcomes_made, corrected, cancelled, the_real_study, undone):
+    for one in (studies_apart, checks_before, the_space, outcomes_made, corrected, cancelled, the_real_study, undone, refusal):
         try:
             one()
         except Exception:

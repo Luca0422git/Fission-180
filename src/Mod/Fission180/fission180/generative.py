@@ -658,6 +658,9 @@ def _solid(grid, density, shape, keep, volume, known, progress, rule=None):
             folder, grid, density, shape, keep, volume, known, tell=lambda share=None, words=None: progress(None, words), rule=rule
         )
         return _Made(folder, row)
+    except _sim().SimulationError as exc:  # (so the FreeCAD beside this one says that no sound solid came out)
+        shutil.rmtree(folder, ignore_errors=True)
+        raise _voxel_error()(str(exc)) from exc
     except BaseException:
         shutil.rmtree(folder, ignore_errors=True)
         raise
