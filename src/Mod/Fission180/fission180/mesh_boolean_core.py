@@ -987,6 +987,36 @@ def _box_pairs(lo, hi, sa, sb, same):
     if size <= 0:
         size = span if span > 0 else 1.0
     size = max(size, span / 512.0) if span > 0 else size
+    found_a, found_b = [], []
+    # A triangle over many cells is looked for on a grid of bigger cells, and so on. (Each against every other one, as before
+    # 2026-12-24, took five of the eight minutes of an optimized part with big flat faces beside a fine smooth surface.)
+    todo, at_once = [(sa, sb, size, same)], PAIRS_AT_ONCE
+    while todo:
+        one, two, size, alike = todo.pop()
+        big_one, big_two = _grid_pairs(lo, hi, one, two, glo, ghi, size, alike, at_once, found_a, found_b)
+        at_once = max(1, PAIRS_AT_ONCE // 10)  # (many small ones in each bigger cell: no more memory for them than before)
+        if big_one.any():
+            todo.append((one[big_one], two, 4.0 * size, False))
+        if big_two.any() and not alike:  # (alike: the same triangles again)
+            todo.append((one[~big_one], two[big_two], 4.0 * size, False))
+    if not found_a:
+        return empty
+    ia = np.concatenate(found_a).astype(np.int64)
+    ib = np.concatenate(found_b).astype(np.int64)
+    if same:
+        ia, ib = np.minimum(ia, ib), np.maximum(ia, ib)
+        keep = ia != ib
+        ia, ib = ia[keep], ib[keep]
+    big = int(len(lo)) + 1
+    code = np.unique(ia * big + ib)
+    ia, ib = code // big, code % big
+    keep = np.all(lo[ia] <= hi[ib], axis=1) & np.all(lo[ib] <= hi[ia], axis=1)
+    return ia[keep], ib[keep]
+
+
+def _grid_pairs(lo, hi, sa, sb, glo, ghi, size, same, at_once, found_a, found_b):
+    """Put the pairs whose boxes meet into found_a and found_b, but for triangles over more than 64 cells of `size`: which
+    ones of sa and of sb those are comes back."""
     dims = np.maximum(1, np.floor((ghi - glo) / size).astype(np.int64) + 1)
 
     def cells(ids):
@@ -1012,7 +1042,6 @@ def _box_pairs(lo, hi, sa, sb, same):
     big_b = nb.prod(axis=1) > 64
     ka, ta = expand(sa[~big_a], c0a[~big_a], na[~big_a])
     kb, tb = expand(sb[~big_b], c0b[~big_b], nb[~big_b])
-    found_a, found_b = [], []
     if len(ka) and len(kb):
         order = np.argsort(kb, kind="stable")
         kb, tb = kb[order], tb[order]
@@ -1022,7 +1051,7 @@ def _box_pairs(lo, hi, sa, sb, same):
         # (in portions, only the pairs whose boxes meet kept of each: all at once took 6 GB for
         # a mesh of a million triangles)
         total = np.cumsum(count)
-        cuts = np.searchsorted(total, np.arange(0, int(total[-1]), PAIRS_AT_ONCE)[1:], "right")
+        cuts = np.searchsorted(total, np.arange(0, int(total[-1]), at_once)[1:], "right")
         for begin, end in zip([0] + cuts.tolist(), cuts.tolist() + [len(ka)]):
             many = count[begin:end]
             if not many.sum():
@@ -1039,28 +1068,7 @@ def _box_pairs(lo, hi, sa, sb, same):
             meet = np.all(lo[one] <= hi[two], axis=1) & np.all(lo[two] <= hi[one], axis=1)
             found_a.append(one[meet])
             found_b.append(two[meet])
-    # triangles over many cells: against every triangle of the other set
-    for i in sa[big_a]:
-        hit = np.nonzero(np.all(lo[sb] <= hi[i], axis=1) & np.all(hi[sb] >= lo[i], axis=1))[0]
-        found_a.append(np.full(len(hit), i))
-        found_b.append(sb[hit])
-    for j in sb[big_b]:
-        hit = np.nonzero(np.all(lo[sa] <= hi[j], axis=1) & np.all(hi[sa] >= lo[j], axis=1))[0]
-        found_a.append(sa[hit])
-        found_b.append(np.full(len(hit), j))
-    if not found_a:
-        return empty
-    ia = np.concatenate(found_a).astype(np.int64)
-    ib = np.concatenate(found_b).astype(np.int64)
-    if same:
-        ia, ib = np.minimum(ia, ib), np.maximum(ia, ib)
-        keep = ia != ib
-        ia, ib = ia[keep], ib[keep]
-    big = int(len(lo)) + 1
-    code = np.unique(ia * big + ib)
-    ia, ib = code // big, code % big
-    keep = np.all(lo[ia] <= hi[ib], axis=1) & np.all(lo[ib] <= hi[ia], axis=1)
-    return ia[keep], ib[keep]
+    return big_a, big_b
 
 
 def _apart_in_view(ti, tj, share_i=None, share_j=None):
