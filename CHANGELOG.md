@@ -8,6 +8,22 @@ problems are in [docs/fission180/known-issues.md](docs/fission180/known-issues.m
 Fission 180 was called **SciForge** until 0.1.0-beta.3.2.1; the sections below that one describe
 releases published under the old name (their tags are `sciforge-v...`).
 
+## 0.1.0-beta.6.0.1
+
+**A small update:** drawings that open in sight, a smooth gloss on sculpted parts, and answers that can no longer belong to another
+part. Only Fission 180's own files changed.
+
+### Fixed
+
+- **A drawing opens with its whole sheet in the window.** When the pointer was over the view while a drawing opened, most of the
+  sheet ended up outside the window, and you had to press Fit (F6) to find it. The sheet also stays in the middle now when the
+  window changes its size, and after opening a saved design it is no longer a little too big for the window.
+- **The gloss on a finished form is smooth.** It ran over the soft curves in little jags, because the 3D view drew them too
+  coarsely. The solid itself was always smooth. A form you saved with an older version is drawn smoothly when you open it.
+- **A drawing no longer leaves out the radius of a round hole now and then.** It happened on parts with free-form faces: Fission
+  sometimes looked the hole up in the part you had before. The same mix-up is ruled out for section and thread lines, Draft, Press
+  Pull, forms, lattices, Render, Simulation and what an AI app is told about a part.
+
 ## 0.1.0-beta.6.0
 
 **Beyond Fusion: sculpting, lattices, photo-like pictures, parts made by a short program, and four new kinds of simulation.**
@@ -79,6 +95,11 @@ installer (on Linux, the new AppImage), not the small update.
 - **A timeline you can trust.** After a big change of an early step, some later steps moved to another face or edge without a word:
   rounds and bevels, sketch sizes to a projected edge, joints, milling paths, selection sets, and what stood on imported bodies.
   They stay where you put them now. When a face or edge is really gone, the step says so.
+- **Revolve of a side of the part round its own edge** (Join or Cut) sometimes gave the part back as it was, or with a piece missing, and
+  said nothing. Every Revolve is checked now, a wrong one is done again another way, and if none is right the step says so.
+- **A Fillet or Chamfer whose edge is gone** goes on with its other edges, Variable and Asymmetric rounds too: each keeps its radius,
+  the step says what is missing, and the edge gets its round back when it is there again.
+- **A line drawn between two projected corners** stays on them when the corners get a round and lose it again.
 - **Unsuppress in another order, Undo, Redefine Sketch Plane, and Extrude or Shell turned to the other side** keep what stands on the
   part in its place.
 - **A new study in a design with many parts** held the window for minutes. It takes seconds now, and can be cancelled.
@@ -93,15 +114,25 @@ installer (on Linux, the new AppImage), not the small update.
 - **Extrude up to a sculpted or many-sided body** could run right through it. A hollow sculpted part could become faulty by saving.
 - **Configurations:** a row that cannot be built was exported, inserted and drawn anyway, without its rounds and without a
   word. Now it is refused, with the step and the reason. Parts on joints follow the row in files, inserts and drawings.
+- **Old results that still counted as current.** Move two holes apart, or turn a ring of holes, so that the part stays as big and
+  as heavy: a study went on showing its old safety factor, and a toolpath went on drilling the old places. Both say now that they
+  are out of date, also in designs you saved with an older version. Linked parts, and drawings of another configuration, follow
+  such a change too.
 - **Static Stress:** very small pressures and accelerations counted a million times too much, and the force in a bolt was wrong
   when the parts it holds are moved. A Remote constraint on a fine mesh takes seconds, not minutes.
 - **F6 (Fit)** fits the part, not the grid. **Small windows:** when OK is refused, the reason scrolls into view. **Greyed
   commands** say why they are grey in the first line of their tip. The **search** knows words like clay, vibration and realistic.
   A command started from the search with Enter was finished before you saw it.
+- **A sketch or round on one copy of a pattern** sometimes went to another copy when the number of copies was changed: about one time
+  in ten.
+- **Split Face** refused any outline made of lines and arcs on a round face ("The splitting tool ends in the middle of the face"), a
+  plain rectangle on a cylinder too. It takes them now, and outlines made of several splines.
+- **A joint origin with a parameter in its offset** stayed where it was when an AI app changed the parameter without a window.
+- **Data Panel:** a file dropped on the panel right after it opened was opened instead of copied into the project.
 - **Headset:** a press on a button counts also when the dialog has just changed its size.
 - **Shell, Press Pull, Delete Face and Split** next to smooth, free-form faces no longer hang, and Shell on them is up to
   three times faster.
-- **Weight, volume and area** of some smooth and rounded parts were up to 0.3 % wrong. Now they are right, and steps after a sculpted
+- **Weight, volume and area** of some smooth and rounded parts were wrong, by up to 0.3 %, and by up to 3 % with more than 400 faces. Now they are right, and steps after a sculpted
   form are quicker.
 
 ### Good to know

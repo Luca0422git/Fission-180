@@ -3,7 +3,8 @@
 browser right-click). The menu is display_detail_ui.py.
 
 The 3D view draws triangles. Adaptive is what FreeCAD does by itself: as fine as the body's size
-asks for. Low, Medium and High are fixed: Low draws a heavy part with far fewer triangles, High
+asks for, and finer for a body made from a form: its gloss runs over soft curves without an edge to
+hide in, and came out jagged (2026-12-24). Low, Medium and High are fixed: Low draws a heavy part with far fewer triangles, High
 makes a big circle round again when it is looked at from near. The shape, measurements, exports
 and the design's steps are the same with each.
 
@@ -28,6 +29,9 @@ ADAPTIVE = "adaptive"
 # name -> (Deviation in % of the size, AngularDeflection in degrees)
 FIXED = {"low": (1.0, 45.0), "medium": (0.1, 15.0), "high": (0.03, 5.0)}
 LEVELS = (ADAPTIVE,) + tuple(FIXED)
+# Adaptive for a body made from a form: (up to so many faces, (Deviation, AngularDeflection)). A chair's shell takes
+# 0.2 s instead of 0.05 to draw; one with more faces has smaller ones, which show the gloss better by themselves.
+FORMS = ((60, (0.05, 15.0)), (400, (0.1, 15.0)))
 _SHOWN = {}  # document name -> names of the bodies apply() gave a fixed detail last time
 
 
@@ -141,6 +145,24 @@ def adaptive():
     return prefs.GetFloat("MeshDeviation", 0.2), prefs.GetFloat("MeshAngularDeflection", 28.65)
 
 
+def has_form(body):
+    from . import form
+
+    return any(form.is_form(step) for step in body.Group)
+
+
+def by_itself(body):
+    """The (Deviation, AngularDeflection) of a body nobody chose a detail for."""
+    plain = adaptive()
+    if not has_form(body):
+        return plain
+    faces = body.Shape.countElement("Face")
+    for most, finer in FORMS:
+        if faces <= most:
+            return tuple(min(pair) for pair in zip(plain, finer))
+    return plain
+
+
 def _views(body):
     """The view objects that draw the body: its own and its steps' (FreeCAD shows a body through
     the step at its end)."""
@@ -165,13 +187,17 @@ def _show(body, values):
 
 def apply(doc):
     """Every body is drawn with its detail (with the window only). A body nobody chose one for,
-    nor for a component it is in, is left as it is."""
+    nor for a component it is in, is left as it is, unless it is made from a form."""
     if not App.GuiUp or doc is None:
         return
     try:
         everything = bodies.list_bodies(doc)
         before = _SHOWN.get(doc.Name, ())
-        if not before and not any(own(o) for o in everything + components.list_components(doc)):
+        chosen = before or any(own(o) for o in everything + components.list_components(doc))
+        if not chosen:
+            for body in everything:
+                if has_form(body):
+                    _show(body, by_itself(body))
             return
         now = set()
         for body in everything:
@@ -179,8 +205,8 @@ def apply(doc):
             if level in FIXED:
                 now.add(body.Name)
                 _show(body, FIXED[level])
-            elif body.Name in before or own(body):
-                _show(body, adaptive())
+            elif body.Name in before or own(body) or has_form(body):
+                _show(body, by_itself(body))
         _SHOWN[doc.Name] = now
     except Exception as exc:
         warn("display detail: %s" % exc)
@@ -188,3 +214,26 @@ def apply(doc):
 
 def forget(doc_name):
     _SHOWN.pop(doc_name, None)
+
+
+def opened(doc):
+    """A design is open: its forms are drawn finely also when an older Fission 180 saved it (0.1.0-beta.6.0 drew
+    them like any body). It does not count as changed."""
+    if not App.GuiUp:
+        return
+    try:
+        import FreeCADGui as Gui
+
+        gdoc = Gui.getDocument(doc.Name)
+        was = gdoc.Modified
+        apply(doc)
+        if not was and gdoc.Modified:
+            gdoc.Modified = False
+    except Exception as exc:
+        warn("display detail: %s" % exc)
+
+
+def install():
+    from . import doc_opened
+
+    doc_opened.on_opened(opened)

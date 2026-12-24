@@ -2,7 +2,7 @@
 """Quasi-Static Event Simulation against formulas a hand can follow: a block pushed along a floor
 (friction), a snap hook, a ring pressed on a shaft. The formulas and where they come from:
 docs/fission180/dev/research/fusion-event.md, part 7. Real FreeCAD, no window; run by
-unit/test_sim_studies_freecad.py.
+unit/test_sim_quasi_freecad.py.
 
 Prints the same rows as sim_nonlinear_check; "quasi done <n>" at the end. QUASI_ONLY="friction" runs only
 those."""

@@ -3,7 +3,7 @@
 wall, a load that is there at once, a mass that falls on a beam, a block that slides to rest, a ball that
 bounces, a drop that leaves a dent; the energies all the while. Then what a person does with it. The
 formulas and where they come from: docs/fission180/dev/research/fusion-event.md, part 7. Real FreeCAD, no
-window; run by unit/test_sim_studies_freecad.py.
+window; run by unit/test_sim_event_freecad.py.
 
 Prints the same rows as sim_nonlinear_check; "event done <n>" at the end. EVENT_ONLY="throw" runs only
 those."""

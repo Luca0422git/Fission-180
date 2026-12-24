@@ -48,13 +48,10 @@ def bad(text):
 def stuff(gpa=200.0, nu=0.3, density=8.0, k=50.0, alpha=12.0):
     """The key of a material with just these values, made the way a person makes one."""
     row = (gpa, nu, density, k, alpha)
-    if not _MADE:  # (an earlier check in this profile left its own ones)
-        for old in materials.user_entries():
-            if old["label"].startswith("Bench "):
-                materials.delete_user_material(old["key"])
     if row not in _MADE:
         _MADE[row] = materials.create_user_material(
-            "Bench %d" % (len(_MADE) + 1),
+            # (other checks run in the same profile at the same time: a name of this one's own)
+            "Bench %d %d" % (os.getpid(), len(_MADE) + 1),
             "steel",
             density,
             {
@@ -65,6 +62,14 @@ def stuff(gpa=200.0, nu=0.3, density=8.0, k=50.0, alpha=12.0):
             },
         )
     return _MADE[row]
+
+
+def tidy():
+    """At the end of every check that uses these: none stays behind in this profile's own materials (list_materials
+    lists them, so an example of the documentation gave another answer, 2026-12-24)."""
+    for key in _MADE.values():
+        materials.delete_user_material(key)
+    _MADE.clear()
 
 
 def body(doc, shape, name="Part", **values):
@@ -773,7 +778,6 @@ def main():
                 App.closeDocument(open_)
         done += 1
         print("(%s: %.0f s)" % (name, time.time() - start), flush=True)
-    for key in _MADE.values():  # (none stays behind in this profile's own materials)
-        materials.delete_user_material(key)
+    tidy()
     print("\npublished done %d" % done, flush=True)
     os._exit(0)

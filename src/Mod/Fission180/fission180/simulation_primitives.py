@@ -61,7 +61,7 @@ def _axes(shapes, wanted):
 def fit(shapes, kind, axis="auto"):
     """The smallest primitive that holds `shapes` (design coordinates): {"shape", "center",
     "axis", "size"}. A box stands along X, Y, Z."""
-    key = (tuple((shape_id.of(s), round(s.Volume, 6)) for s in shapes), kind, axis)
+    key = (tuple(shape_id.of(s) for s in shapes), kind, axis)
     box = shapes[0].BoundBox
     for shape in shapes[1:]:
         box.add(shape.BoundBox)

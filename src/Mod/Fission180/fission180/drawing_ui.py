@@ -161,6 +161,43 @@ def page_widget():
     return None
 
 
+_IN_SIGHT = "fission180_in_sight"  # (a mark on the sheet's view: gone with its tab)
+
+
+def _keep_middle(gv):
+    """When the sheet's view changes its size (the DRAWING ribbon comes, the window grows), its
+    middle stays where it is. TechDraw holds the point under the pointer, and with the pointer
+    over the view a drawing just opened slid out of the window: a corner of the sheet at the
+    pointer, the rest outside. (The wheel still zooms at the pointer: that is the other anchor.)"""
+    try:
+        gv.setResizeAnchor(QtWidgets.QGraphicsView.AnchorViewCenter)
+    except (AttributeError, RuntimeError):
+        pass
+
+
+def _bring_in_sight(gv):
+    """The whole sheet, once, in a view that is new: TechDraw fits it before its tab has its
+    size. Later the zoom is the user's own (another tab and back changes nothing)."""
+    try:
+        _keep_middle(gv)
+        if gv.property(_IN_SIGHT):
+            return
+        gv.setProperty(_IN_SIGHT, True)
+    except (AttributeError, RuntimeError):
+        return
+    _later(_fit_sheet, gv, ms=0)  # (after the ribbon and the sheet bar have taken their room)
+
+
+def _fit_sheet(gv):
+    """As Fit (F6) does in a drawing."""
+    try:
+        rect = gv.scene().itemsBoundingRect()
+        if rect.width() > 0 and rect.height() > 0:
+            gv.fitInView(rect, QtCore.Qt.KeepAspectRatio)
+    except (AttributeError, RuntimeError):
+        pass  # the tab was closed meanwhile
+
+
 def _rez(gv, page):
     """Scene units per millimetre (TechDraw draws at 10 units per mm by default)."""
     try:
@@ -221,6 +258,7 @@ def open_drawing(page):
     except Exception as exc:
         warn("could not open %s: %s" % (page.Label, exc))
         return
+    _keep_middle(page_widget())
     if saved:
         # TechDraw opens a tab by setting the page's Visibility, which marked a saved design
         # as changed (Fusion: looking at a drawing changes nothing)
@@ -359,6 +397,8 @@ def sync_mode():
             drawing_sheets_ui.ensure_bar(page)
         except Exception as exc:
             warn("sheet bar: %s" % exc)
+    if gv is not None:
+        _bring_in_sight(gv)
     current = taskui.current()
     if isinstance(current, DrawingPanel) and (page is None or not drawing.same(current.page, page)):
         current.finish()  # another tab: the drawing command ends, like Fusion's

@@ -22,7 +22,7 @@ import math
 
 import FreeCAD as App
 
-from . import log, warn
+from . import log, shape_id, warn
 from . import sketch3d_core as core
 from . import sketch3d_solve_core as solver
 
@@ -323,7 +323,7 @@ def _key(obj, points, m):
     for ref, what in sorted(m.outside.items()):
         if what[0] == "surface":
             linked, sub = references(obj)[int(ref[1:])]
-            outside.append((ref, linked.Name, sub, linked.Shape.hashCode()))
+            outside.append((ref, linked.Name, sub, shape_id.of(linked.Shape)))
         else:
             outside.append((ref,) + tuple(what))
     return (

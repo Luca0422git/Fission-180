@@ -20,7 +20,7 @@ import math
 import FreeCAD as App
 
 from . import drawing
-from . import log
+from . import log, shape_id
 
 V = App.Vector
 PROP = "Fission180ThreadEdges"
@@ -332,7 +332,7 @@ def _made_from(view, threads):
     shapes = []
     for source in drawing._view_sources(view):
         place = drawing._shown_placement(view, source)
-        shapes.append((source.Shape.hashCode(), str(place), str(source.getGlobalPlacement())))
+        shapes.append((shape_id.of(source.Shape), str(place), str(source.getGlobalPlacement())))
     look = [tuple(view.Direction), tuple(view.XDirection), bool(view.HardHidden)]
     if drawing.is_section(view):
         look += [
@@ -347,7 +347,7 @@ def _made_from(view, threads):
         + [t["internal"], t["ends"]]
         for t in threads
     ]
-    return repr((shapes, look, said))
+    return shapes, repr((look, said))
 
 
 def side_lines(view):
@@ -378,5 +378,7 @@ def side_lines(view):
     for look in _looks(view):
         for one in threads:
             lines += _lines_of(one, look, solids, bool(view.HardHidden))
+    if len(_KNOWN) >= 100 and key not in _KNOWN:  # (each keeps its parts' shapes)
+        _KNOWN.pop(next(iter(_KNOWN)))
     _KNOWN[key] = (made_from, lines)
     return lines

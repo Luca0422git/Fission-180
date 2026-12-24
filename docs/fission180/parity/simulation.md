@@ -1226,12 +1226,17 @@ and the inside), `simulation_lattice_ui.py` (what SIMULATION draws), `lattice_st
 - **The stress in the lattice's walls is not worked out.** The inside has no stress and no safety factor: grey in the
   results and in a slice, no number at a probe. The pre-check, Results Details and the report say so; the verdict is that
   of the solid part only, and never "strong enough" for the whole.
-- **Taken**: the whole body, a skin on All Faces of a tenth of a cell or more, Even density of 10 % or more, Uniform cells.
-  **Refused, with the reason**: no skin, open faces, graded, long cells, a closed hollow, a lattice in a mesh body, every
-  other study type. Adaptive Mesh Refinement is left out with a note.
+- **Taken**: the whole body, a skin on All Faces of a tenth of a cell or more, Even density of 10 % or more, Uniform cells;
+  **thick enough**: Cross from 2 cells across, X-Cell from 3, Octet and Schwarz P from 1, the other shapes from half a cell
+  (a strut that ends in a skin nearby cannot turn there, so a flat block is stiffer; "across" is measured on the body, so
+  an L of thin walls is thin); a **Blend Distance** up to an eighth of a cell, from 1 cell across, not with Cross, and only while
+  the rounds leave the walls 45 % of their material (read off the triangles). **Drain Holes** count in the weight and in the
+  stiffness of the inside; the skin beside them is weaker than the colors show, which is said.
+  **Refused, with the reason**: everything else of these, no skin, open faces, graded, long cells, a closed hollow, a lattice
+  in a mesh body, every other study type. Adaptive Mesh Refinement is left out with a note.
 - A changed solidity, cell, skin or angle makes the results out of date; Solve Configurations solves each row's lattice.
-- **How right it is**: 27 blocks of real lattices (all 7 shapes, 12 to 55 % filled, 1 to 4 cells across, pressed and
-  pushed aside: 54 numbers) with every wall there: 45 within 6 %, all within 12.1 %, and the real one is the stiffer one there. We say
-  "about 15 %". With no skin it was up to 40 % off: refused. (`tools/fission180/measure_real_lattice.py` makes the
+- **How right it is**: 82 blocks of real lattices (all 7 shapes, 12 to 55 % filled, half a cell to 3 cells across, straight and
+  turned, with blends and drain holes, pressed and pushed aside: 164 numbers) with every wall there: 121 within 6 %, 148
+  within 10 %, all within 14.5 %. We say "about 15 %". What is refused was up to 26 % off, with no skin up to 40 %. (`tools/fission180/measure_real_lattice.py` makes the
   numbers again; `dev/tracks/together.md` says how they were checked.)
 - Not in it: buckling of the thin walls, and what a printer makes of them.

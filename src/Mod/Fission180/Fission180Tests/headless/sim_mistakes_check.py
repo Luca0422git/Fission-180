@@ -29,6 +29,7 @@ from Fission180Tests.headless.sim_published_check import (
     round_faces,
     slide,
     study_of,
+    tidy,
 )
 
 V = App.Vector
@@ -464,5 +465,6 @@ def main():
             bad("%s: %s" % (function.__name__, traceback.format_exc()))
         for name in list(App.listDocuments()):
             App.closeDocument(name)
+    tidy()
     print("\nmistakes done %d" % done, flush=True)
     os._exit(0)

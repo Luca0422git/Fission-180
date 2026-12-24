@@ -3,7 +3,7 @@
 pin; a beam bent past its yield point and let go; a thick ball that gives way; rubber pulled long. Then
 what a person does with it. The formulas and where they come from:
 docs/fission180/dev/research/fusion-nonlinear.md, part 6. Real FreeCAD, no window; run by
-unit/test_sim_studies_freecad.py.
+unit/test_sim_nonlinear_freecad.py.
 
 Prints "| case | formula | Fission 180 | off |" rows, "nonlinear BAD <what>" for what is wrong and
 "nonlinear done <n>". NONLINEAR_ONLY="elastica rubber" runs only those."""

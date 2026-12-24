@@ -20,7 +20,7 @@ import time
 
 import FreeCAD as App
 
-from .. import log, os_files, warn
+from .. import log, os_files, shape_id, warn
 from ..compat import QtCore
 from . import journal, progress, recorder
 
@@ -50,7 +50,7 @@ def _looks():
     found = [App.ActiveDocument.Name if App.ActiveDocument is not None else ""]
     for doc in App.listDocuments().values():
         shapes = [
-            o.Shape.hashCode()
+            shape_id.of(o.Shape)
             for o in doc.Objects
             if o.TypeId == "PartDesign::Body"
         ]

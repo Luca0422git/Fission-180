@@ -1140,3 +1140,35 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   component that was moved. Put `mesh.container_placement(obj)` in front, and test a picked face in a moved, turned component.
 - **Two branches that each add an argument to the same function merge without a conflict and call it wrongly**: a value given by
   its place lands in the other branch's new argument (`lattice_core.estimate`). Give new arguments by name, and search the calls after a merge.
+- **`doc.UndoMode = 0` empties the undo list**, not only stops it, and **FreeCAD first tells of a NEW design being activated when one
+  comes back to it from another** (2026-12-23): what ran "once after opening" with Undo off would have wiped every step made so far.
+  Switch it off only where the list is empty, and test with two designs open.
+- **A test job near its time limit cuts off what comes last without saying so**: the job is "cancelled", not red. Look at the minutes of
+  every part when many tests were added. Side by side, give CalculiX one processor each (`OMP_NUM_THREADS=1`).
+- **";:D1f2" in a FreeCAD element name is a random number** (`ElementMap.cpp`, `renameDuplicateElement`): two runs of the same design
+  give other names. Never compare it (`lineage._TWIN`). A test that fails one time in ten: run it 40 times, eight at once, and write
+  down what it saw in every run; the difference between a good and a bad one says it.
+- **Luca's server runs twelve test files at a time**: a limit in seconds is read with `work_clock`, and what needs the machine to itself says
+  `ALONE = True`.
+- **Volume, area, box and middle do not tell a shape** (2026-12-24): two holes moved apart, or a ring of holes turned, keep all four,
+  and a study went on showing 2.45 where 1.62 was right; toolpaths, linked parts and drawings had the same hole. Anything kept
+  for later that depends on a shape asks `shape_print.marks(shape)`. Test it with a change that keeps the part's size.
+- **`run_tests.sh` runs the unit tests side by side in ONE profile**: what a test puts there (a material, a setting) is seen by the others
+  and by what runs after. Give it a name of its own (process id) and take it away at the end.
+- **Look whether a file's name is free before writing a new one**: `cat > new_test.py` wrote over an old test of the same name;
+  `git status` said "M", not "??" (2026-12-24).
+- **Before a commit is locked for a release, run ALL unit tests that need no FreeCAD**: `python3 tools/fission180/unit_parallel.py --jobs 4`,
+  under four minutes. A chosen few were green, and a module that brought numpy in at FreeCAD's start (`Init.py`) broke a test that loads the
+  modules anew: 13 minutes into the final build (2026-12-24). What `Init.py` imports keeps its own imports inside its functions.
+- **"The app has settled" knows the browser's and the timeline's clock, not every panel's**: the Pre-check light looks at the design on a
+  clock of its own (0.5 s), so a test read it before its turn, once in many runs (2026-12-24). `simsetup_steps.light()` waits for it now.
+  To prove such a race, set the clock to the worst moment on purpose (`timer.start(700)` just before the click): it fails every time.
+- **Two pictures in one test step show the same thing**: `h.shot` right after a change in the same step photographs the view as it was.
+  One step for the change, one for the picture (2026-12-24: five settings of the drawing looked like three).
+- **A highlight that runs in jags is a coarse drawing, not a bad surface**: the light is worked out at the triangles' corners only.
+  What helps is the distance to the true surface (`Deviation`), not the angle: 0.05 % for a form (`display_detail.FORMS`).
+- **What opening a design changes must not count as a change**: look at `Modified` and `UndoNames` in a test with a file that the last
+  release would have saved (`form_reopened`). Setting it on opening is needed too: `bodies_gui.sync` runs at the first change only.
+- **TechDraw's sheet holds the point under the pointer when its view changes its size** (`AnchorUnderMouse`): what is seen after an
+  opening then depends on where the pointer was, and a test whose menu is one row longer turns red. `drawing_ui._keep_middle`
+  (2026-12-24). A test that fails on one branch only can still be showing a fault that every user has.

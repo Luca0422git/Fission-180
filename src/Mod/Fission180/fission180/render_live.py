@@ -43,7 +43,7 @@ def marks(doc):
 
 def fingerprint(body):
     """What the picture of a body depends on: another one, and it is read again."""
-    from . import decal
+    from . import decal, mesh
 
     if decal.is_decal(body):
         own = [str(decal.drawn_place(body)), [str(p) for p in decal.copy_places(body)], body.ImageFile]
@@ -54,6 +54,8 @@ def fingerprint(body):
         whole = body.Mesh  # (not a copy in the design's place: a big one takes seconds)
         look, _faces = render.looks_of(body, None, 0)
         own = [whole.CountFacets, str(whole.BoundBox), repr(whole.Area), repr(whole.Volume)]
+        # (a hole that went to the other side of the middle keeps all four)
+        own.append(mesh.mesh_stamp(body))
         return json.dumps(own + [list(body.getGlobalPlacement().toMatrix().A), look, render._opacity(body)])
     step = render._step_of(body)
     shape = step.Shape if step is not None else body.Shape
@@ -337,7 +339,7 @@ class Live:
                 order.append(body.Name)
                 mark, had = fingerprint(body) + cut, self._parts.get(body.Name)
                 if had is None or had[0] != mark or not 0.1 * tolerance <= had[1] <= 2.5 * tolerance:
-                    self._waiting.append((body, mark, tolerance))
+                    self._waiting.append((body, mark, tolerance, _held(body)))
             if order != self._order or self._waiting:
                 self._changed = True
             self._order = order
@@ -347,12 +349,12 @@ class Live:
                 self.state, self.message = "rendering", ""
         began = time.monotonic()
         while self._waiting and time.monotonic() - began < READ_TURN:
-            body, mark, tolerance = self._waiting.pop(0)
+            body, mark, tolerance, held = self._waiting.pop(0)
             from . import decal
 
             if bodies.alive(body):
                 kind = render.Decal_ if decal.is_decal(body) else render.Part_
-                self._parts[body.Name] = (mark, tolerance, kind(body, tolerance, self._cuts), _held(body))
+                self._parts[body.Name] = (mark, tolerance, kind(body, tolerance, self._cuts), held)
                 self.reads += 1
         if not self._waiting:
             self._waiting = None

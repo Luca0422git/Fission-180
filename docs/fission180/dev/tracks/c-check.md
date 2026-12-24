@@ -1,5 +1,22 @@
 # Track C checked: lattices, as a hostile user would try them
 
+**Third round (2026-12-23, evening): Blend Distance and Drain Holes, checked with cases of my own. All of it is finished.**
+- Checked: 125 lattices (ball, torus, cone, tilted cylinder, bent pipe, blade, text plate, hollow bodies, 3 mm to 200 mm). In 41 of them every
+  triangle was checked: all closed, nothing crosses. In the other 84 the closed spaces, the walls and the skin beside each hole were measured.
+- Drained: the closed spaces counted in the finished mesh are always as many as the text says. No hole broke out at its side.
+- Blend: 1.5 mm asked on 2 mm struts; the median radius is within 0.02 mm of the formula, 0.08 at the very foot of the round. A blend too big is refused.
+- Also held: undo, save/reopen, an older file, suppress, longer body, copies, 3MF/STL, the AI tool, the dialog. 100 x 100 x 60 mm: 11 to 50 s, Esc works.
+- Repaired: a part turned in an assembly got its drain holes in another face at the next change. They stay now, until the box is unticked and ticked.
+- Repaired: a moved part could get a hole 6 mm beside the old one, by rounding alone. It is the same part now, triangle for triangle.
+- Repaired: in crowded plates of the 2.5D X-Cell, 37 of 80 holes left walls thinner than asked, down to nothing, and the skin 0.63 of 1.2 mm. Now
+  every hole keeps both (80 x 60 x 12 mm, 283 pipes: 247 holes), or is not made, and the dialog says how many. It goes straight in through the skin.
+- Repaired: one hole that could not be cut cleanly made the whole lattice fail. That hole is left out and counted now.
+- Decided: a wide hole in a gyroid may still cut into the wall between its two spaces (both are drained); the dialog says so. Else such parts got none.
+- Changed on purpose: one check of track C expected the holes to move when a part is turned over; it asks for them again now.
+- Left: thin parts have many small closed spaces with no room for a hole (blade 22 of 24, pipe 23 of 27 stay shut). The text says so.
+- Left: 190 to 250 drain holes in one plate take 50 to 90 s. Nothing printed. The whole test set was not run. Green on the last
+  repair: all lattice and copy checks, 52 unit tests, `lattice_dialog` with 121.
+
 Branch `track/c-check` (on top of `track/c-lattices`), 2026-12-23. What the lattice is: [c.md](c.md).
 
 **In one line:** the lattices are sound now, but the first version had one fault that would have ruined prints: on plates with

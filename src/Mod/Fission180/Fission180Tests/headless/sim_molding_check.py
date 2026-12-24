@@ -2,7 +2,7 @@
 """Injection Molding, the fill estimate, on the meshes Fission 180 makes: against the textbook's answers
 for a strip, a disc, a tube, two legs, two gates and a cooling plate (closed forms in
 docs/fission180/dev/research/fusion-injection-molding.md, part D), then what a person does with such a
-study. Real FreeCAD, no window; run by unit/test_sim_studies_freecad.py.
+study. Real FreeCAD, no window; run by unit/test_sim_nonlinear_freecad.py.
 
 Prints "| case | formula | Fission 180 | off |" rows, "molding BAD <what>" for what is wrong and
 "molding done <n>". MOLDING_ONLY="strip disc" runs only those."""

@@ -44,7 +44,6 @@ Each was drawn, photographed (a renderer was built here), read back from STEP an
 
 ## Still wrong
 - Views with many long modeled threads still take a while: a plate with four M10 x 40 bolts 47 s, a bolt seen from its end 20 s. The sheet says so; FreeCAD has no way to stop it.
-- Six quick tests are red on `track/all` itself (`test_configurations_repair_core`, `test_quest_mode_leaving`); not from here.
 - FreeCAD's drawings show some wavy or gentle curves *as* circles or arcs (no size is put on them now). Needs a change of FreeCAD's own files.
 - The strength of a lattice cannot be calculated. A lattice's colour can be set by the AI, not yet in the Appearance dialog.
 - A lattice of a million triangles needs 25 s for each change before it.

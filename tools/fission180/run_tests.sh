@@ -12,10 +12,10 @@
 #                           own cases, Fission180Tests/headless/sim_accuracy_qa.py)
 #
 #   tools/fission180/run_tests.sh [--freecad DIR] [--out DIR]
-#                               [--only unit|golden|headless|sim|recognize|speed|gui|gui-base|scenarios|base]
+#                               [--only unit|golden|headless|sim|recognize|speed|gui|gui-base|scenarios|base|checks]
 #                               [--scenario NAME[,NAME...]]   (files of Fission180Tests/gui/
 #                                                   scenarios, each in a fresh profile)
-#                               [--shard K/N]       (the K-th of N shares of the scenarios)
+#                               [--shard K/N]       (the K-th of N shares of the scenarios, or of --only unit)
 #                               [--repeat N]        (the scenarios N times each)
 #                               [--stress]          (on a slow machine on purpose)
 #
@@ -24,6 +24,7 @@
 #            bin/Fission180Cmd (bin/FreeCADCmd for a build before the branding pass)
 # --out      where reports and the screenshot go (default .fission180-cache/test-output)
 # --only     base = everything but the scenarios (unit, golden, headless, sim, smoke, journey);
+#            checks = base without the unit tests (GitHub runs those on machines of their own);
 #            gui-base = the smoke test, the journey and the restart only;
 #            speed = the AI tools timed on three big designs (not in base: about 15 minutes;
 #            FISSION180_SPEED_DESIGNS=relic,brep,assembly picks some)
@@ -127,10 +128,11 @@ fi
 # other tests share (the restart test needs two starts with one profile).
 TEMPLATE="$(mktemp -d)"
 PROFILE="$(mktemp -d)"
+DOCS_PROFILE="$(mktemp -d)"
 STRESS_PIDS=()
 PIN=()
 cleanup() {
-    rm -rf "${PROFILE}" "${TEMPLATE}"
+    rm -rf "${PROFILE}" "${TEMPLATE}" "${DOCS_PROFILE}"
     [ ${#STRESS_PIDS[@]} -gt 0 ] && kill "${STRESS_PIDS[@]}" 2>/dev/null
     return 0
 }
@@ -164,7 +166,9 @@ run_unit() {
     echo "== [Fission 180] unit tests"
     # several files at a time; it prints the failures themselves, so a CI log says which test
     # failed and why (unit.log has everything)
-    python3 "${REPO}/tools/fission180/unit_parallel.py" --log "${OUT}/unit.log" || FAILED+=("unit")
+    local share="1/1"  # (--shard counts here only with --only unit; else it means the scenarios)
+    [ "${ONLY}" = unit ] && share="${SHARD_INDEX}/${SHARD_COUNT}"
+    python3 "${REPO}/tools/fission180/unit_parallel.py" --log "${OUT}/unit.log" --share "${share}" || FAILED+=("unit")
 }
 
 need_freecad() {
@@ -208,8 +212,11 @@ sys.exit(0 if report.get("passed") else 1)
 EOF2
     # Every tool call shown in the documentation for AI models, and every tool's reference
     # example, run in real FreeCAD (Fission180Tests/headless/docs_runner.py).
+    # (in a clean profile of their own: list_materials lists the user's materials too, and a test
+    # before them had left one, 2026-12-24)
     echo "== [Fission 180] documentation examples (headless)"
-    FISSION180_HEADLESS_OUT="${OUT}" timeout 1200 "${FC_CMD[@]}" -c \
+    cp -a "${TEMPLATE}/." "${DOCS_PROFILE}/"
+    FREECAD_USER_HOME="${DOCS_PROFILE}" FISSION180_HEADLESS_OUT="${OUT}" timeout 1200 "${FC_CMD[@]}" -c \
         "from Fission180Tests.headless import docs_runner; docs_runner.main()" > "${OUT}/docs.log" 2>&1
     grep -aoE "\[Fission 180\] docs (FAIL|summary).*" "${OUT}/docs.log"
     python3 - "${OUT}/docs-report.json" <<'EOF3' || FAILED+=("docs examples")
@@ -572,8 +579,9 @@ case "${ONLY}" in
     gui-base) run_gui_base ;;
     scenarios) run_scenarios ;;
     base) run_unit; run_golden; run_headless; run_sim; run_gui_base ;;
+    checks) run_golden; run_headless; run_sim; run_gui_base ;;
     "") run_unit; run_golden; run_headless; run_sim; run_gui ;;
-    *) echo "--only must be unit, golden, headless, sim, recognize, speed, gui, gui-base, scenarios or base" >&2; exit 2 ;;
+    *) echo "--only must be unit, golden, headless, sim, recognize, speed, gui, gui-base, scenarios, base or checks" >&2; exit 2 ;;
 esac
 
 echo "== [Fission 180] reports in ${OUT}"

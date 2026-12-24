@@ -31,7 +31,7 @@ import FreeCAD as App
 from . import drawing, drawing_bent
 from . import drawing_core as core
 from . import drawing_depth as depth
-from . import log
+from . import log, shape_id
 
 V = App.Vector
 UNCUT, HATCHED = "Fission180Uncut", "Fission180Hatched"
@@ -320,7 +320,7 @@ def hatch_segments(section, scale, clip=None, faces=None):
 
 # ------------------------------------------------------------------ on the view
 def _made_from(section, view, more):
-    shapes = [(s.Name, s.Shape.hashCode(), str(s.getGlobalPlacement())) for s in _sources(section)]
+    shapes = [(s.Name, shape_id.of(s.Shape), str(s.getGlobalPlacement())) for s in _sources(section)]
     look = [
         section.TypeId,
         tuple(drawing._get(section, "SectionOrigin", None) or ()),
@@ -330,7 +330,7 @@ def _made_from(section, view, more):
         uncut_names(section),
         hatched(section),
     ]
-    return repr((shapes, look, more))
+    return shapes, repr((look, more))
 
 
 _KNOWN = {}  # (document, view) -> (what it was worked out from, its lines)
@@ -508,6 +508,8 @@ def refresh(view):
         lines = lines_for(view)
         if lines is None:
             return False
+        if len(_KNOWN) >= 100 and _key(view) not in _KNOWN:  # (each keeps its parts' shapes)
+            _KNOWN.pop(next(iter(_KNOWN)))
         _KNOWN[_key(view)] = (made_from, lines)
     text = json.dumps([[round(c, 4) for c in line] for line in lines])
     shown = drawing._get(view, KEY, "") or "[]"

@@ -176,8 +176,9 @@ def again(mesh, face, nodes=0):
 def how_long(work):
     """"25 minutes": what a solve takes in which a shaft turns by 30 degrees. work: the area of its round Sliding
     faces / the size of their elements squared. Measured on one busy processor core: 126 (2674 nodes) 123 s, 628
-    (10954 nodes) 1648 s."""
-    minutes = 2.1 * (work / 126.0) ** 1.6  # (rounded up: beyond 628 it is not measured)
+    (10954 nodes) 1648 s. 1475 (a shaft 2.4 times as deep as it is thick) had come 45 % of the way after 2.3 hours:
+    beyond 628 it grows far faster, and no such solve has been followed to its end."""
+    minutes = 2.1 * (work / 126.0) ** 1.6 if work <= 628.0 else 27.5 * (work / 628.0) ** 2.8  # (rounded up)
     if minutes <= 55:
         return "%d minutes" % (5 * math.ceil(minutes / 5.0))
     hours = math.ceil(minutes / 60.0)

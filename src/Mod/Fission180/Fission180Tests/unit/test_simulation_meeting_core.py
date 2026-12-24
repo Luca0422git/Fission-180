@@ -116,8 +116,9 @@ class Surfaces(unittest.TestCase):
     def test_how_long_it_takes(self):
         self.assertEqual("5 minutes", meeting.how_long(126))
         self.assertEqual("30 minutes", meeting.how_long(628))
-        self.assertEqual("1 hour", meeting.how_long(1000))
-        self.assertEqual("2 hours", meeting.how_long(1500))
+        self.assertEqual("2 hours", meeting.how_long(1000))
+        # (2 hours were told for it: it had come 45 % of the way after 2.3)
+        self.assertEqual("6 hours", meeting.how_long(1475))
         # (no mesh is made again that would grow past all measure)
         self.assertEqual(1.0, meeting.smaller(50 * meeting.COARSE, 40000))
 
