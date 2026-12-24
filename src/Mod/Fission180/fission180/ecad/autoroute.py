@@ -57,6 +57,7 @@ class Made:
     runs: list = field(default_factory=list)
     left: list = field(default_factory=list)  # [(net, "R1.1", "D1.2")]
     narrower: list = field(default_factory=list)  # nets that had to go with less than their class's width
+    starved: list = field(default_factory=list)  # what the rule check says of pads that a pour now holds by too few spokes
     asked: int = 0  # how many connections were open
     rounds: int = 0
     seconds: float = 0.0
@@ -91,9 +92,16 @@ class Made:
             text += " Still open: %s%s." % (", ".join(nets[:8]), " and %d more nets" % (len(nets) - 8) if len(nets) > 8 else "")
         if self.narrower:
             text += " Thinner than their net class, to fit between the pads: %s." % ", ".join(self.narrower[:8])
+        if self.starved:
+            text += " " + self.cut()
         if self.stopped:
             text += " Stopped after %.0f seconds." % self.seconds
         return text
+
+    def cut(self):
+        """That new traces cut the spokes off by which a pour holds a pad."""
+        more = " And %d more of these." % (len(self.starved) - 1) if len(self.starved) > 1 else ""
+        return "New traces cut into a copper pour: %s%s" % (self.starved[0], more)
 
 
 @dataclass
@@ -811,6 +819,7 @@ def propose(design, nets=None, ends=None, layers=None, width=None, rounds=30, se
         names = [{(fp.uid, pad.uid) for fp, pad in side} for side in ends]
         pads = [{id(pad) for fp in now.board.footprints for pad in fp.pads if (fp.uid, pad.uid) in side} for side in names]
     _fill(now, stopped)
+    held = _starved(now)
 
     def asked():
         if stopped and stopped():
@@ -862,6 +871,8 @@ def propose(design, nets=None, ends=None, layers=None, width=None, rounds=30, se
         _fill(now, stopped)
         there, wires = open_ones()
     out.narrower = list(dict.fromkeys(out.narrower))
+    if out.runs:
+        out.starved = [text for text in _starved(now) if text not in held]
     out.stopped = out.stopped or bool(wires) and time.monotonic() > begun + seconds
     if pads is not None:
         out.left = [(net, _name(one, one.anchors()[0]), _name(two, two.anchors()[0])) for net, one, two in wires]
@@ -881,6 +892,8 @@ def route(design, nets=None, ends=None, layer=None, width=None, seconds=60, prog
         _fill(design, None)
     if made.narrower:
         out.notes.append("Thinner than their net class, to fit between the pads: %s." % ", ".join(net.rsplit("/", 1)[-1] for net in made.narrower[:8]))
+    if made.starved:
+        out.notes.append(made.cut())
     if made.stopped:
         out.notes.append("Stopped after %.0f seconds." % made.seconds)
     return out
@@ -889,6 +902,14 @@ def route(design, nets=None, ends=None, layer=None, width=None, seconds=60, prog
 def _fill(design, stopped):
     if any(zone.keepout is None for zone in design.board.zones):
         pour.fill(design, cancel=stopped)
+
+
+def _starved(design):
+    from . import drc
+
+    if all(zone.keepout is not None or not zone.fresh for zone in design.board.zones):
+        return []
+    return [one.text for one in drc.check(design, only={"starved_thermal"})]
 
 
 def _name(piece, spot):

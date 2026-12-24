@@ -165,6 +165,28 @@ def test_it_costs_more_where_a_pour_holds_a_pad():
     assert dear(20, 14.1) == dear(20.9, 15) == autoroute.SPOKE and dear(20, 12) == dear(10, 13.1) == 0
 
 
+def test_a_pour_that_new_traces_cut_off_a_pad_is_told_of():
+    design = crossed(3)
+    board_ops.pour_from_outline(design, ["B.Cu"], "N2")
+    made = autoroute.propose(design)
+    assert not made.starved and "cut into" not in made.words()
+    first, asked = drc.check, []
+
+    def check(what, only=None, **more):  # (such a place cannot be ordered: the rule check says there is one, once the traces are in)
+        found = first(what, only=only, **more)
+        if only == {"starved_thermal"} and what.board.tracks:
+            asked.append(1)
+            found.append(drc.Finding("starved_thermal", "error", "Pad 2 of J1 (N2) is held by 1 thermal spoke on B.Cu; 2 are needed."))
+        return found
+
+    drc.check = check
+    try:
+        done = autoroute.route(design)
+    finally:
+        drc.check = first
+    assert asked and any("Pad 2 of J1 (N2) is held by 1" in one for one in done.notes)
+
+
 def test_no_outline_is_said():
     design = bare_lamp()
     design.board.graphics.clear()
