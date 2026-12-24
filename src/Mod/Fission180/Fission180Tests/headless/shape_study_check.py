@@ -1293,6 +1293,16 @@ def _new_on_round():
     nodes = [n for n in count if abs(skin.points[n][0] - 15) < 1e-4 and abs(math.hypot(*skin.points[n][1:]) - 5) < 1e-3]
     missed = [n for n in nodes if max((u["stress"] for u in skin.own((count == n) * 1.0, count >= 0)), default=0.0) < 1.0]
     check("... every node round it counts", len(nodes) >= 8 and not missed, (len(nodes), len(missed)))
+    # a fault of the program itself: no number and no colour, plain words for the person, the rest for the log
+    keep, checking.creases.Skin.met = checking.creases.Skin.met, lambda self, stress: None
+    try:
+        checking.check_part(whole, setup)
+        said = "an answer"
+    except sim.SimulationError as exc:
+        said = str(exc)
+    finally:
+        checking.creases.Skin.met = keep
+    check("a fault of the program is no answer, and said in plain words", said == checking.FAULT and "argument" not in said, said)
     # inside or outside is told by which way round the edges go: the same as asking the body
     for name, shape in (("pin on a cone", whole), ("two round bars across", Part.makeCylinder(8, 60, App.Vector(-30, 0, 0), way).fuse(
             Part.makeCylinder(6, 60, App.Vector(0, 0, -30))).removeSplitter()),

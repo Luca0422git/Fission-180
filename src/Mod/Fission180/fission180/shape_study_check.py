@@ -12,7 +12,9 @@ faces are never compared.
 
 import json
 import math
+import os
 import time
+import traceback
 
 import FreeCAD as App
 
@@ -24,6 +26,7 @@ from . import simulation_core as core
 SimulationError = core.SimulationError
 GONE = "%s: the face it was on is not in the new part, so it cannot be checked there."
 PARTLY = "%s: only %d %% of its face is left in the new part; it carries the same total."
+FAULT = "The check stopped with a fault of the program itself; the Report view has the details."  # (what stopped it goes to the log)
 OTHER_SIZES = (0.85, 2.0 / 3.0, 4.0 / 3.0)  # of the usual element size: tried when the mesher refuses a free-formed body
 INSIDE = 0.58  # of the way round an edge: more material than this (210 degrees) is a sharp inside corner; a smooth edge has half
 UNEVEN = "The check could only be meshed without evening out its elements: its numbers are a little less exact."
@@ -852,8 +855,9 @@ class Check:
         except SimulationError as exc:
             self._end("failed", str(exc))
         except Exception as exc:
-            warn("shape check: %s" % exc)
-            self._end("failed", "The check failed: %s" % exc)
+            place = traceback.extract_tb(exc.__traceback__)[-1]
+            warn("shape check: %s: %s (%s, line %d)" % (type(exc).__name__, exc, os.path.basename(place.filename), place.lineno))
+            self._end("failed", FAULT)
         return self.state
 
     @staticmethod

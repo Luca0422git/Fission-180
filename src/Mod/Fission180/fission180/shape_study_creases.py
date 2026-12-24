@@ -888,7 +888,7 @@ class Skin:
                 sharp = [k for k, turn in enumerate(self._turns(edge, row["faces"])) if turn > JOINT]
                 if not sharp or all(self._drawn(n) for n in row["faces"]):
                     continue
-                self.meets += self._pieces(edge, sharp)
+                self.meets += self._bits(edge, sharp)
         return self.meets
 
     def _own_lines(self):
@@ -899,11 +899,11 @@ class Skin:
                 if row["corner"] is None:
                     row["corner"] = self._inside_corner(row["edge"], row["faces"])
                 if row["corner"] > JOINT and all(self._drawn(n) for n in row["faces"]):  # (drawn with straight pieces: a node lies a little beside them)
-                    self.lines += self._pieces(row["edge"])
+                    self.lines += self._bits(row["edge"])
         return self.lines
 
     @staticmethod
-    def _pieces(edge, eighths=range(8)):
+    def _bits(edge, eighths=range(8)):
         """[(from, to, how far beside it a node of it may lie, mm)] of an edge, each eighth of it in four straight pieces: on a whole circle a
         node lies 0.005 of its radius beside such a piece and is looked for within 0.01. (With eight pieces for all of it: 0.08 and 0.04.
         Half of the nodes round a drawn boss were missed, and their stress read up to 17 % too low, 2026-12-24.)"""
