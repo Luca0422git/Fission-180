@@ -389,6 +389,10 @@ class MyLibraryWindow(QtWidgets.QDialog):
         menu.addAction("Change Folder...").triggered.connect(lambda *_: self.change_folder())
         menu.addAction("Use the Standard Folder").triggered.connect(lambda *_: self.change_folder(""))
         menu.addAction("Open the Folder").triggered.connect(lambda *_: self.show_folder())
+        libraries = _more_libraries()
+        if libraries is not None:
+            menu.addSeparator()
+            menu.addAction("Libraries on This Computer...").triggered.connect(lambda *_: _said(lambda: libraries(self)))
         self.more.setMenu(menu)
         bar.addWidget(self.more)
         layout_items.add_layout(outer, bar)
@@ -893,6 +897,24 @@ def _card(picture):
     finally:
         painter.end()
     return card
+
+
+def _more_libraries():
+    """What opens the list of further electronic libraries (a KiCad's on this computer: read only), or None."""
+    try:
+        from . import electronics_my_library_ui
+
+        return electronics_my_library_ui.show_libraries
+    except Exception:
+        return None
+
+
+def _said(work):
+    try:
+        return work()
+    except Exception as exc:
+        warn("My Library: %s" % exc)
+        return None
 
 
 def _downloads():
