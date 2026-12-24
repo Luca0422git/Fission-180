@@ -185,6 +185,9 @@ class Verdict(unittest.TestCase):
                          "settled value: a corner as sharp as 80 degrees.")
         self.assertEqual(score.verdict(dict(steep, safety=2.1), 2.0)[0], score.GOOD)  # (even the careful number passes)
         self.assertEqual(score.verdict(dict(steep, surely=1.9), 2.0)[0], score.WEAK)
+        self.assertTrue(score.only_by_a_bound(steep, 2.0))
+        for other, wanted, movement in ((dict(steep, safety=2.1), 2.0, 0.0), (dict(steep, surely=1.9), 2.0, 0.0), (mesh(1.7), 2.0, 0.0), (steep, 2.0, 1e-6)):
+            self.assertFalse(score.only_by_a_bound(other, wanted, movement))
         crease = {"safety": 1.7, "at": [1, 2, 3], "stress": 120.0, "peak": 246.0, "open": ""}
         self.assertEqual(score.at_crease({"safety": 1.7, "cases": [crease]}), [
             "The highest stress is in a crease between two flat faces of the new skin (at 1, 2, 3 mm). One point there says 246 MPa, but the finer "

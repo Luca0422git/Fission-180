@@ -50,6 +50,36 @@ ends of three sections and two free-formed bodies (`held-rim-nodes.md`). The pri
 edge is not real. Not covered: moments and twist, two holes that share a load. The Static Stress study Fission 180 gives you
 with the body does not do this: its number at such an edge depends on its mesh. Checks: `FISSION180_SHAPE_ONLY=rims,hold`.
 
+**The creases of the new skin.** The solid is the smooth shape drawn with flat faces of 1 to 3 mm. In an inside crease between two
+of them the calculated stress has no highest value (on one body 85, 108, 156 and 246 MPa on four meshes), and the part, which is as round
+there as the shape, does not have it. So there no single point counts, but the mean over the skin round it, on each side as far as 0.2 of
+that face's own width; the highest such mean along all creases is the number (108 and 108 MPa on the last two of those meshes). The rest
+of the skin and everything that is the original's or a kept body's count point by point.
+
+The 0.2 was chosen on arcs of 5 mm radius drawn with faces that turn 5 to 60 degrees, and tried once on others, against the same shape
+with the true arc, with elements shorter than 0.3 of the narrower face:
+
+| | one point | the mean |
+|---|---|---|
+| Radius 5 (chosen on these, 156 cases) | 7 to 215 % too high | 1.2 % too low to 19 % too high |
+| Radius 2 (100) | 10 to 256 % | 4 to 25 % too high |
+| Radius 10, up to 25 degrees (54) | 12 to 79 % | 2 to 14 % too high |
+| Unequal faces, 5 and 20 to 30 and 60 degrees (126) | 20 to 183 % | 1.8 % too low to 13 % too high |
+| Faces wider than half the thickness of the part (124) | 11 % too low to 182 % | 16.6 % too low to 12 % too high |
+| Creases of 62 to 90 degrees (72) | 11 % too low to 299 % | 32 % too low to 10 % too high |
+| Three dents of flat faces in a block against the true ball (8) | 5 to 45 % | 3 to 18 % too high |
+| Two bars with a groove of flat faces, inside and outside corners at once (6) | 33 to 73 % | 18 to 24 % too high |
+
+Two rows are not good enough: wide faces, and creases of more than 60 degrees. Such a place counts with 1.25 or 1.5 times its mean, and
+with 2 times where nothing was measured: more than 90 degrees, both at once, faces wider than the whole thickness or narrower than
+0.17 mm. If the part passes with that, it passes. If it passes only with the mean itself, the card is amber and gives both numbers. If
+the mean fails, it is red.
+
+Where the new skin meets a flat face that stays, in a corner of more than 30 degrees, the corner is real and its stress has no final value
+either. It counts in the same way: 1.5 times the mean, 2 times over 90 degrees, always "not settled". On a printed bracket the rule gives
+65.6, 66.4 and 68.5 MPa on ever finer meshes, its smooth form 63.0 (one point: 80, 98, 164). A held edge is compared with the mean, not
+with such a careful number.
+
 **A second check that is one.** A smaller element size alone can leave the mesh as it was, where the held edges and the round faces set
 it. So the finer check puts elements less than half as long at the places the first numbers came from and at those within a tenth of
 them, turns half as far per element, and then compares the lengths at the place that decides now with those that were there before: not at
@@ -57,8 +87,8 @@ least a quarter shorter, it is meshed once more with that place too; still not, 
 be checked on a finer mesh", in amber. A place far from deciding, or one that has the smallest elements there are, does not stop it. Long
 elements beside an inside crease between two flat faces of the new skin read the stress there far too low (one body: 85 MPa, then 108,
 156 and 246). So when the elements at the highest stress are longer than 0.3 of the narrower face there, a pass by less than 1.5 times is
-checked again, not 1.25. A node in such a crease may climb with every mesh; then a narrow pass is amber, never green. If the body lost more from the first to the second mesh than what is left to the limit (2.43, then 2.19 of 2 asked: 11 %
-lost, 9.5 % left), a third mesh is made. When that is still so there, or it cannot be made, it is no pass: amber, "it still got worse
+checked again, not 1.25. If the body lost more from the first to the second mesh than what is left to the limit (2.43, then
+2.19 of 2 asked: 11 % lost, 9.5 % left), a third mesh is made. When that is still so there, or it cannot be made, it is no pass: amber, "it still got worse
 with every finer mesh". "Lightest" then tries a stronger part. At a sharp inside corner that is always so: a fillet cures it.
 
 **Flat elements.** Free-formed bodies get a few elements from the mesher that have next to no height. The check asks Gmsh for a second

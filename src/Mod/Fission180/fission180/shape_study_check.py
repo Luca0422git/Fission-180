@@ -422,8 +422,11 @@ def measured(study, held=(), skin_of=None):
                 row_of = np.array([number.get(n, -1) for n in skin.ids.tolist()], int)
             free = (row_of >= 0) & (used & ~inside)[row_of]
             tops = skin.highest(np.where(free, np.nan_to_num(stress[row_of]), 0.0), free, CLOSE)
-            top, low = tops[0], max(t["low"] for t in tops)
-            row["low"] = {"stress": low, "safety": away["safety"] * away["stress"] / low}
+            top, low = tops[0], max(tops, key=lambda t: t["low"])
+            row["low"] = {"stress": low["low"], "safety": away["safety"] * away["stress"] / low["low"], "at": low["at"], "edge": low["edge"]}
+            if low["node"] is not None:
+                row["low"]["node"] = found.node_ids[row_of[low["node"]]]
+                places.append(row["low"])
             row["rough"] = any(skin.rough(t) for t in tops)
             row["close"] = [spot for t in tops for spot in skin.spots(t)][:NEAR_MOST]
             if top["crease"] is not None:  # (a mean, not a node's; the same strength)
@@ -431,7 +434,8 @@ def measured(study, held=(), skin_of=None):
                 row["away"] = {
                     "stress": top["stress"], "safety": away["safety"] * away["stress"] / top["stress"], "at": top["at"],
                     "even": 1.0, "edge": top["edge"], "peak": top["peak"], "open": top["open"],
-                    "where": "in a crease of %.3g degrees between two faces of its skin (at one point there %.4g MPa)" % (top["crease"].turn, top["peak"])}
+                    "where": "in a crease of %.3g degrees %s (at one point there %.4g MPa)" % (
+                        top["crease"].turn, "between its skin and a face that stays" if top["crease"].joint else "between two faces of its skin", top["peak"])}
             else:
                 n = row_of[top["node"]]
                 away.update(stress=float(stress[n]), safety=float(safety[n]), at=top["at"], node=found.node_ids[n])
@@ -532,19 +536,21 @@ def judged(rows, before=None, known=None, held=()):
                 times = _times((earlier.get(row["id"]) or {"rims": {}})["rims"].get(face), now)
             share = min(max((RIM_GROWS - times) / (RIM_GROWS - RIM_SETTLED), 0.0), 1.0)
             of = labels.get(face) or {}
-            counts.append(dict(_counted(away, now, share), where="at the edge of what %s holds (there %.4g MPa, grown %.3g times)" % (
+            # (against what is really there beside it, not against the careful bound of a crease somewhere else)
+            counts.append(dict(_counted(low, now, share), where="at the edge of what %s holds (there %.4g MPa, grown %.3g times)" % (
                 of.get("label", face), now["stress"], times)))
             lows.append(_counted(low, now, share))
             told.append(dict(now, case=row["id"], face=face, label=of.get("label", face), band=of.get("band", 0.0),
                              coarser=of.get("coarser", 1.0), times=times, share=share, counted=counts[-1]["stress"]))
         safety = [c["safety"] for c in counts if c["safety"] is not None]
         top = max(counts, key=lambda c: c["stress"] or 0.0)
+        beside = low if low.get("edge") else away
         cases.append({"id": row["id"], "label": row["label"], "safety": min(min(safety), core.SAFETY_CAP) if safety else None,
                       "surely": min((min(c["safety"], core.SAFETY_CAP) for c in lows if c["safety"] is not None), default=None), "movement": row["movement"],
                       "stress": top["stress"], "at": top["at"], "even": top.get("even", 1.0),
                       "edge": top.get("edge", 0.0),
                       # (the place that sets the number: that of an edge at its cap is beside it)
-                      "places": [[p["at"], p["edge"]] for p in [away if _capped(away, top) else top] if p.get("edge") and p.get("at")],
+                      "places": [[p["at"], p["edge"]] for p in [beside if top is not away and _capped(low, top) else top] if p.get("edge") and p.get("at")],
                       "where": top.get("where") or "away from held edges", "open": top.get("open", ""), "rough": bool(row.get("rough")), "peak": top.get("peak")})
     worst = max(cases, key=lambda c: c["stress"] or 0.0)
     known_ = [c["safety"] for c in cases if c["safety"] is not None]

@@ -507,6 +507,14 @@ def _missed(value, limit):
     return next((fmt(value, n) for n in (3, 4, 5) if fmt(value, n) != fmt(limit, n)), fmt(value, 6))
 
 
+def only_by_a_bound(found, wanted, movement=0.0):
+    """True when the body misses the safety factor only because a crease nobody can judge counts with a careful bound (creases.BOUND).
+    found["surely"]: the safety factor without that bound, found["open"]: why it cannot be judged; each load case has its own two."""
+    safety, moved = found.get("safety"), found.get("movement")
+    return (safety is not None and safety < wanted * (1.0 - 1e-6) <= (found.get("surely") or 0.0) and bool(found.get("open"))
+            and not (movement and moved and moved > movement))
+
+
 def verdict(found, wanted, movement=0.0):
     """(state, sentence) of the check of the new body. found: {"safety", "movement"} of the Static Stress study (or
     None: it could not be solved)."""
@@ -517,8 +525,7 @@ def verdict(found, wanted, movement=0.0):
         return UNKNOWN, (
             "Its material has no strength to compare with, so nobody can say how strong the new body is. Choose another in Study "
             "Materials.")
-    if safety < wanted * (1.0 - 1e-6) <= (found.get("surely") or 0.0) and found.get("open") and not (movement and moved and moved > movement):
-        # (too weak only by a careful bound)
+    if only_by_a_bound(found, wanted, movement):
         return UNKNOWN, DOUBT % (fmt(safety, 3), fmt(found["surely"], 3), fmt(wanted, 3), found["open"])
     if safety < 1.0:
         return WEAK, "Too weak: it bends for good or breaks under these loads (safety factor %s)." % _missed(safety, 1.0)
@@ -690,8 +697,8 @@ def at_crease(result):
         return []
     where = "The highest stress is in a crease between two flat faces of the new skin%s." % _place(top["at"])
     if top.get("open"):
-        return ["%s It has no settled value there: %s. So it counts with a careful number, %s MPa. A fillet there helps." % (
-            where, top["open"], fmt(top["stress"], 3))]
+        return ["The highest stress%s has no settled value: %s. So it counts with a careful number, %s MPa. A fillet there helps." % (
+            _place(top["at"]), top["open"], fmt(top["stress"], 3))]
     return ["%s One point there says %s MPa, but the finer the mesh, the higher that number: the shape is rounder than its flat faces. So the mean "
             "around that place counts, %s MPa. That is cautious: up to a quarter too high." % (where, fmt(top["peak"], 3), fmt(top["stress"], 3))]
 
