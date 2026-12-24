@@ -646,6 +646,36 @@ def the_gravity():
     App.closeDocument(doc.Name)
 
 
+def the_stepped():
+    """Nothing but its own weight, 20 % to stay, the far end kept: a bar in two steps, drawn by hand, is the measure (the engine's
+    review, 2026-12-24: it had passed a shape that sagged 4.6 times as much as good). CalculiX checks both."""
+    import FreeCAD as App
+    import Part
+
+    from fission180 import material, shape_setup, shape_study, shape_study_check, simulation as sim
+
+    doc = new_doc("ShapeStepped")
+    body = make_body(doc, Part.makeBox(400, 60, 100), "Shelf")
+    material.assign(body, "steel")
+    study = sim.create_study(doc, "shape_optimization", None, [body])
+    sim.add_item(study, "constraint", "fixed", [(body, one_face(body, at("x", 0.0)))])
+    sim.set_case_gravity(study, sim.load_cases(study)[0]["id"], {"on": True, "direction": [0, 0, -1], "g": 9806.65})
+    shape_study.add_region(study, [(body, one_face(body, at("x", 400.0)))])
+    shape_study.set_criteria(study, {"percent": 20.0, "cube": 10.0, "keep_loaded": False})
+    steps = [((380, 0, 0), (20, 60, 100)), ((0, 20, 10), (200, 20, 70)), ((200, 20, 30), (180, 20, 30))]
+    steps = [Part.makeBox(*sizes, App.Vector(*place)) for place, sizes in steps]
+    hand = steps[0].fuse(steps[1:]).removeSplitter()
+    near("the bar in two steps weighs about as much", hand.Volume, 0.2 * 400 * 60 * 100, 0.08)
+    drawn = shape_study_check.check_part(hand, shape_setup.setup_of(study), timeout=200)
+    print("   by hand", drawn["movement"], drawn["mass"], flush=True)
+    done = solve(study)
+    if done:
+        moved = done["new"]["movement"]
+        check("own weight, 20 %: sags no more than 1.2 times the bar drawn by hand", moved < 1.2 * drawn["movement"], (moved, drawn["movement"]))
+        check("own weight, 20 %: the check and the estimate", 1 / 1.5 < moved / done["estimate"]["movement"] < 1.5, (moved, done["estimate"]))
+    App.closeDocument(doc.Name)
+
+
 class StandIns:
     """A shape worked out in no time: a slot through the bar's middle, `width` mm high (a list: one for each try)."""
 
@@ -1243,7 +1273,7 @@ def the_limit():
     App.closeDocument(doc.Name)
 
 
-PARTS = {"cubes": forces_on_cubes, "frames": frames, "check": the_check, "study": the_study, "body": the_body, "tools": the_tools, "odd": odd, "review": the_review, "gravity": the_gravity,
+PARTS = {"cubes": forces_on_cubes, "frames": frames, "check": the_check, "study": the_study, "body": the_body, "tools": the_tools, "odd": odd, "review": the_review, "gravity": the_gravity, "stepped": the_stepped,
          "whole": the_whole, "bracket": the_bracket, "sharp": the_sharp,
          "limit": the_limit, "thin": the_thin, "light": the_light, "ways": the_ways}
 
