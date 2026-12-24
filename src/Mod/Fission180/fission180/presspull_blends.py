@@ -22,7 +22,7 @@ Press Pull moves the faces as before.
 """
 
 import math
-from . import merge_faces
+from . import merge_faces, shape_id
 
 TOL = 1e-6
 ANGLE = math.radians(2.0)  # two faces this close in direction meet smoothly
@@ -533,7 +533,7 @@ def _comes_back(base, sharp, records):
 
 def _prepared(base, faces):
     try:
-        key = (base.hashCode(), tuple(f.hashCode() for f in faces))
+        key = (shape_id.of(base), tuple(shape_id.of(f) for f in faces))
     except Exception:
         key = None
     kept = _KEPT.get("last")
