@@ -84,7 +84,9 @@ the area. A formula, not read in the original.
 
 **The numbers moved a lot in the last days, more than the doubt that was given with them.** On the Normal grid the case with two
 grilles came out at 96.9 °C, "may be off by 1.9 °C", before the board got three cells through its thickness and the outer walls thin
-first cells; now it is 88.5 °C. The doubt only counts what another grid changes, not what a grid of either size gets wrong.
+first cells; now it is 88.5 °C. The main cause is known: both grids that were compared had a single cell through the board, so
+comparing them could not show it (the closed case went from 106 to 108 °C down to 98 °C with three). It is mended; but the doubt
+counts only what another grid changes, not what both get wrong.
 
 The solver itself against published measurements and formulas, every row with its source and its misses:
 [dev/bench/air-5.md](../dev/bench/air-5.md).

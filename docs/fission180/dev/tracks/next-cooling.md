@@ -30,7 +30,8 @@ in New Study stays grey until the last checks and a second pair of eyes are thro
 - **Narrow slots and fins need the Normal or Fine grid.** On the Fast one parts beside them look cooler than they are. The results
   say so, and such a part is not called fine when it is near its limit.
 - **The numbers are new.** On the last day a finer board and thinner first cells of air moved the chip in one test from 96.9 to
-  88.5 °C, although the study had said "may be off by 1.9 °C". So that doubt is not a promise. Keep room below a limit.
+  88.5 °C, although the study had said "may be off by 1.9 °C". The main cause is known and mended: the board was
+  only one cell thick on both grids, so comparing them could not show it. Still, that doubt is not a promise. Keep room below a limit.
 - **The checks ran on small grids** because the computer was shared. Two cases also ran on Normal: with a fan (198,000 cells,
   5 and a half minutes) the chip came out at 64.7 °C there and 68.7 °C on the small grid; with two grilles (2 and a half minutes) at 88.5
   and 91.2 °C. So use Normal for numbers.
