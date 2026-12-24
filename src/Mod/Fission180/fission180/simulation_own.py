@@ -175,8 +175,8 @@ class OwnJob:
     `yield` ends the turn (when it has taken SLICE_SECONDS), `yield self.background(fn)` waits for
     fn() to run in the background thread, whose result `self.given` then is; `yield self.beside(function, ...)`
     has a long calculation done in a program of its own (always better than a thread: see there). fn calls
-    self.tell(share, words) now and then: False means stop (Cancel). A SimulationError (from
-    either side) stops the job with its sentence."""
+    self.tell(share, words) now and then: False means stop (Cancel). What fn raises is raised at its
+    `yield`, so a stage can catch it. A SimulationError (from either side) stops the job with its sentence."""
 
     STAGES = (
         ("model", "Preparing the model"),
@@ -201,7 +201,7 @@ class OwnJob:
         self.turns = []
         self._thread = None
         self._cancel = False
-        self._failed = None  # what the background thread raised
+        self._failed = None  # what the background thread raised, until the stage has been told
         self._steps = None  # the running stage's generator
         self._gone_text = None
         try:
@@ -255,9 +255,6 @@ class OwnJob:
                 if self._thread.is_alive():
                     return self.state
                 self._thread = None
-                failed, self._failed = self._failed, None
-                if failed is not None and not self._cancel:
-                    raise failed
             if self._cancel:
                 return self._stop(*simulation.Job._stopped(self))
             simulation._close_open_transaction(self.doc)
@@ -283,8 +280,9 @@ class OwnJob:
         while self.state == "running" and not self._cancel:
             if self._steps is None:
                 self._steps = getattr(self, "stage_" + self.stage)()
+            failed, self._failed = self._failed, None
             try:
-                step = next(self._steps)
+                step = next(self._steps) if failed is None else self._steps.throw(failed)
             except StopIteration:
                 self._steps = None
                 if not self._next_stage():

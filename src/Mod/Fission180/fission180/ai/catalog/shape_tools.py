@@ -44,8 +44,8 @@ def shape():
                          "`safety`"),
             "percent": number("stiff: the weight that stays, % of the part's (30)", minimum=1, maximum=100),
             "mass_g": positive("stiff: the weight wanted in grams, instead of percent"),
-            "safety": positive("the safety factor the check must reach (2)"),
-            "movement": number("light: the most a loaded place may move, mm (0: no limit)", minimum=0),
+            "safety": positive("the safety factor the check must reach (2; 15 at most)"),
+            "movement": number("the most a loaded place may move, mm (0: no limit): light aims at it, the check holds both to it", minimum=0),
             "thinnest": number("no rib or wall thinner than this, mm (0: as thin as the cubes allow)", minimum=0),
             "mirror": array({"type": "string", "enum": ["x", "y", "z"]}, "same on both sides of the middle, across these axes", 0, 3),
             "detail": enum(DETAILS, "how fine it is worked out (medium); finer is slower"),
@@ -64,8 +64,8 @@ def shape():
 
 
 SHORT = (
-    "shape_optimization, any of: goal stiff (default) or light (lightest with safety, movement mm); percent that stays (30) "
-    "or mass_g; safety (2); thinnest rib mm; mirror [x, y, z]; detail coarse, medium, fine or cube "
+    "shape_optimization, any of: goal stiff (default) or light (the lightest that passes); percent that stays (30) or "
+    "mass_g; what the check must show: safety (2, 15 at most), movement mm; thinnest rib mm; mirror [x, y, z]; detail coarse, medium, fine or cube "
     "mm; make any, print (up +z, overhang 45), mill (ways [+z, -z], tool mm), cut (along z); keep_loaded (true), depth mm"
 )
 SETTING = {"shape": free_object(SHORT)} if READY else {}

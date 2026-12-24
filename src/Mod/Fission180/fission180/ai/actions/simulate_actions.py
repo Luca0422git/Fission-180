@@ -1008,7 +1008,7 @@ def solve_configurations(ctx, args):
 
     study = _study(ctx, args.get("study"))
     doc = study.Document
-    why = sizes.problem(doc)
+    why = _rules().refuses(_type(study), "Fission180_SimSolveConfigurations") or sizes.problem(doc)
     if why:
         raise UserError(why)
     kind, start = _type(study), time.time()

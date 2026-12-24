@@ -39,7 +39,7 @@ DEFAULTS = {
     "percent": 30.0,  # of the part as it is (Fusion's start value)
     "mass": 0.0,  # kg
     "safety": 2.0,  # the safety factor wanted: the goal of "light", the limit of the check for both
-    "movement": 0.0,  # mm: the most it may move ("light"; 0: no limit)
+    "movement": 0.0,  # mm: the most it may move (0: no limit): "light" aims at it, the check holds both goals to it
     "thinnest": 0.0,  # mm: no rib thinner (0: as thin as the cubes allow)
     "detail": "medium",
     "cube": 0.0,  # mm: the side of a cube (0: from the detail)
@@ -75,7 +75,7 @@ def options(data=None):
         if out[key] not in known:
             out[key] = DEFAULTS[key]
     out["percent"] = _clamp(out["percent"], 1.0, 100.0)
-    out["safety"] = _clamp(out["safety"], 0.01, 1000.0)
+    out["safety"] = _clamp(out["safety"], 0.01, core.SAFETY_CAP)  # (the check counts no further)
     out["overhang"] = _clamp(out["overhang"], 0.0, 89.0)
     for key in ("mass", "movement", "thinnest", "cube", "depth", "tool"):
         out[key] = max(float(out[key]), 0.0)
@@ -85,15 +85,18 @@ def options(data=None):
     return out
 
 
-def problems(opts, part_mass=None):
+SAFETY_WISH = "The safety factor wanted: more than 0, %s at most (a check counts no further)." % fmt(core.SAFETY_CAP)
+
+
+def problems(opts, part_mass=None, imperial=False):
     """Sentences for criteria that cannot be, before anything is solved. part_mass: kg of the part as it is."""
     out = []
     if opts["goal"] == "stiff" and opts["target"] == "mass":
         if opts["mass"] <= 0:
             out.append("Type the target weight (Shape Criteria), or use a percentage.")
         elif part_mass and opts["mass"] >= part_mass:
-            out.append("The target weight is not less than the part weighs now (%s g): make it smaller."
-                       % fmt(part_mass * 1000.0, 3))
+            out.append("The target weight is not less than the part weighs now (%s): make it smaller."
+                       % weight_text(part_mass, imperial))
     return out
 
 
@@ -144,12 +147,12 @@ def words(opts, weight=None, length=None):
     length = length or (lambda mm: "%s mm" % fmt(mm, 3))
     if opts["goal"] == "light":
         out = "Lightest with a safety factor of %s" % fmt(opts["safety"], 3)
-        if opts["movement"] > 0:
-            out += ", moving %s at most" % length(opts["movement"])
     elif opts["target"] == "mass":
         out = "Stiffest at %s" % weight(opts["mass"])
     else:
         out = "Stiffest at %s %% of the weight" % fmt(opts["percent"], 3)
+    if opts["movement"] > 0:
+        out += ", moving %s at most" % length(opts["movement"])
     if opts["make"] != "any":
         out += ", " + MAKE_WORDS[opts["make"]].lower().replace("3d", "3D")
     planes = [a.upper() for a, on in zip("xyz", opts["mirror"]) if on]
@@ -427,8 +430,31 @@ def turning(places, weights, moment):
     return weights[:, None] * np.cross(turn, arms)
 
 
+THIN_KEEP = "%s: %s mm deep is less than a cube, so one layer of cubes stays: %s mm."
+SMALL_KEEP = "%s is smaller than a cube, so it keeps whole cubes: about %s mm."
+EMPTY_KEEP = "%s keeps nothing: there is no material of the part in it."
+
+
+def at_least_a_cube(region, step):
+    """(a cells_in() region, no smaller than what always holds the middle of a cube; whether it had to grow)."""
+    out = dict(region)
+
+    def across(axis):
+        return step * sum(abs(float(c)) for c in axis)  # (a cube's width along a slanted axis)
+
+    if region["shape"] == "box":
+        out["sizes"] = [max(float(s), across(a)) for s, a in zip(region["sizes"], region["axes"])]
+    else:
+        out["radius"] = max(float(region["radius"]), 0.9 * step)  # (half a cube's diagonal)
+        if region["shape"] == "cylinder":
+            out["length"] = max(float(region["length"]), across(region["axes"][2]))
+    grown = any(out.get(k) != region.get(k) for k in ("radius", "length")) or any(
+        a > float(b) for a, b in zip(out.get("sizes") or (), region.get("sizes") or ()))
+    return out, grown
+
+
 def cells_near(grid, solid, points, depth):
-    """bool cells of `solid` whose middle is within `depth` mm of the sampled surface."""
+    """bool cells of `solid` whose middle is within `depth` mm of the sampled surface: one layer at least."""
     import numpy as np
     from scipy.spatial import cKDTree
 
@@ -436,7 +462,7 @@ def cells_near(grid, solid, points, depth):
     points = np.asarray(points, float).reshape(-1, 3)
     if not len(points):
         return out
-    cells = np.argwhere(solid)
+    cells, depth = np.argwhere(solid), max(depth, grid.step)
     d, _n = cKDTree(points).query(grid.origin + grid.step * (cells + 0.5), distance_upper_bound=depth * (1 + 1e-9))
     out[tuple(cells[np.isfinite(d)].T)] = True
     return out
@@ -477,7 +503,7 @@ def verdict(found, wanted, movement=0.0):
     safety, moved = found.get("safety"), found.get("movement")
     if safety is None:
         return UNKNOWN, (
-            "Its material has no yield strength, so nobody can say how strong the new body is. Choose another in Study "
+            "Its material has no strength to compare with, so nobody can say how strong the new body is. Choose another in Study "
             "Materials.")
     if safety < 1.0:
         return WEAK, "Too weak: it bends for good or breaks under these loads (safety factor %s)." % fmt(safety, 2)
@@ -495,6 +521,22 @@ FINER = 0.6  # bracket: 2.00 of 2 wanted, and 1.80 on the finer mesh)
 
 
 ONCE = "Not checked well enough: safety factor %s, wanted %s, is too close to rely on one mesh, and the second check with a finer mesh gave no answer%s"
+
+
+PASSED, TOO_WEAK, MOVES, NOT_KNOWN = "good", "too weak", "moves too far", "not known"
+
+
+def outcome(shape):
+    """The verdict in a word: one of the four above. shape: what is kept of a solve ("state", "new", "wanted")."""
+    if shape["state"] == GOOD:
+        return PASSED
+    if shape["state"] == UNKNOWN:
+        return NOT_KNOWN
+    safety, wanted = shape["new"].get("safety"), shape.get("wanted")
+    return MOVES if safety is not None and wanted and safety >= wanted * (1.0 - 1e-6) else TOO_WEAK
+
+
+ORIGINAL_UNCHECKED = "The part as it is could not be checked, so there is nothing to compare the new one with: %s"
 
 
 def near_limit(found, wanted, movement=0.0):
@@ -746,6 +788,7 @@ _NOT_HERE = {
     "LocalMesh": "This study has a grid of cubes: how fine is in Shape Criteria.",
     "GenerateMesh": "This study makes its own grid when it solves: use Solve.",
     "ShowMesh": "This study has a grid of cubes, not a mesh.",
+    "SolveConfigurations": "Not for a Shape Optimization study yet: activate one configuration at a time and solve.",
     "Simplify": "The shape is worked out for the part as it is.",
     "Primitives": "The shape is worked out for the part as it is.",
     "ReplacePrimitives": "The shape is worked out for the part as it is.",
@@ -783,7 +826,7 @@ def default_result():
     return ""
 
 
-_STATES = {GOOD: "above", WEAK: "below", UNKNOWN: "below"}
+_STATES = {GOOD: "above", WEAK: "below", UNKNOWN: "doubt"}
 
 
 def headline(done):
@@ -791,8 +834,8 @@ def headline(done):
     shape = done.get("shape") or {}
     if not shape:
         return "none", "", []
-    part = "The new body has %s %% of the weight (%s of %s g)." % (
-        fmt(shape["part"] * 100.0, 3), fmt(shape["new"]["mass"] * 1000.0, 3), fmt(shape["original"]["mass"] * 1000.0, 3))
+    new, old = (weight_text(shape[k]["mass"], shape.get("imperial", False)) for k in ("new", "original"))
+    part = "The new body has %s %% of the weight (%s of %s)." % (fmt(shape["part"] * 100.0, 3), new, old)
     rest = [part] + ([shape["advice"]["text"]] if shape.get("advice") else [])
     return _STATES[shape["state"]], shape["text"], rest
 
@@ -805,7 +848,8 @@ def short_headline(done):
     words = "%s %% of the weight" % fmt(shape["part"] * 100.0, 3)
     if safety is None:
         return _STATES[shape["state"]], words + ", not checked"
-    return _STATES[shape["state"]], "%s, safety factor %s%s" % (words, fmt(safety, 3), "" if shape["state"] == GOOD else ": too weak")
+    said = {PASSED: "", TOO_WEAK: ": too weak", MOVES: ", but it moves too far", NOT_KNOWN: ": do not rely on it yet"}[outcome(shape)]
+    return _STATES[shape["state"]], "%s, safety factor %s%s" % (words, fmt(safety, 3), said)
 
 
 # -- a weight as people read it --------------------------------------------------------------------------

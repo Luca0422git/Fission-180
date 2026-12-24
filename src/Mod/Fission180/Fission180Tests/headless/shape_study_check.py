@@ -325,6 +325,254 @@ def odd():
     App.closeDocument(doc.Name)
 
 
+def the_review():
+    """What the review of 2026-12-24 found, each as it was found: results that stay true or say that they are not, a second try
+    that fails, small regions, what a check is held to, and what is said. (Shapes that stand in, checks that are real.)"""
+    import tempfile
+
+    import FreeCAD as App
+    import Part
+
+    from fission180 import (material, shape_study, shape_study_body, shape_study_check, simulation as sim, simulation_core as core,
+                            simulation_results, simulation_studies_core as rules, voxel_core)
+    from fission180 import shape_study_core as score
+    from fission180.ai import executor, headless
+
+    host = headless.HeadlessHost()
+    engine = shape_study.optimize
+
+    def call(tool, **args):
+        answer = executor.run(tool, args, host)
+        return bool(answer.get("is_error")), answer["text"]
+
+    def fresh(whole_design=False, **criteria):
+        doc = new_doc("ShapeReview")
+        doc.UndoMode = 1
+        body, study = cantilever(doc, kind="shape_optimization")
+        if whole_design:
+            study.SimBodies = []
+        shape_study.set_criteria(study, dict({"percent": 60.0, "safety": 1.5, "detail": "coarse"}, **criteria))
+        return doc, body, study
+
+    # two holes moved apart: the same volume, area, box, faces and middle
+    def plate(off):
+        out = Part.makeBox(100, 40, 10)
+        for x in (50 - off, 50 + off):
+            out = out.cut(Part.makeCylinder(5, 10, App.Vector(x, 20, 0)))
+        return out
+
+    doc = new_doc("ShapeReview")
+    body = make_body(doc, plate(10), "Plate")
+    material.assign(body, "steel")
+    study = sim.create_study(doc, "shape_optimization", None, [body])
+    sim.add_item(study, "constraint", "fixed", [(body, one_face(body, at("x", 0.0)))])
+    sim.add_item(study, "load", "force", [(body, one_face(body, at("x", 100.0)))], {"magnitude": 500.0, "direction": "vector", "vector": [0, 0, -1]})
+    shape_study.set_criteria(study, {"percent": 60.0, "safety": 1.1, "detail": "coarse"})
+    with StandIns(widths=(3.0,)):
+        sim.solve(study)
+        first = shape_study.found(study)["original"]["safety"]
+        body.BaseFeature.Shape = plate(38)
+        doc.recompute()
+        check("two holes moved apart: out of date", sim.out_of_date(study))
+        sim.solve(study)
+        second = shape_study.found(study)["original"]["safety"]
+        shape_study._ORIGINALS.clear()
+        sim.solve(study)
+    check("and the part as it is, is checked again", abs(second - shape_study.found(study)["original"]["safety"]) < 1e-3 < 0.2 < abs(first - second),
+          (first, second, shape_study.found(study)["original"]["safety"]))
+    App.closeDocument(doc.Name)
+
+    # "lightest": the second try is refused, by the engine itself; by the program that makes the body; by a fault
+    def second_try(words, wanted, refuse):
+        doc, _body, study = fresh(goal="light", safety=wanted, cube=5.0)
+        with StandIns(widths=(4.0,)) as fake:
+            tries = [0]
+
+            def optimize(problem, options, progress):
+                tries[0] += 1
+                return fake.optimize(problem, options, progress) if tries[0] == 1 else refuse(problem, options, progress)
+
+            shape_study.optimize = optimize
+            job = sim.Job(study)
+            job.wait(200)
+        done = shape_study.found(study)
+        notes = sim.summary(study).get("notes") or []
+        check("the second try %s: the first shape stays, with its verdict and the reason" % words, tries[0] == 2 and job.state == "done"
+              and done["state"] == "weak" and done["tries"] == 1 and any("stronger shape could not be found" in n for n in notes),
+              (tries, job.state, job.message, done.get("text"), notes))
+        App.closeDocument(doc.Name)
+        return notes
+
+    def fault(*_args):
+        raise MemoryError("no room")
+
+    second_try("is refused by the engine", 6.5, lambda problem, options, progress: engine(
+        problem, voxel_core.Options(voxel_core.LIGHT, safety=1000.0), progress))
+    second_try("ends in a fault", 6.0, fault)
+
+    # a study of the whole design goes on when its new body comes
+    doc, body, study = fresh(True)
+    with StandIns():
+        sim.solve(study)
+    made, checked = shape_study_body.create(study)
+    check("a study without chosen bodies: its own new body does not make it out of date", not sim.out_of_date(study)
+          and shape_study.the_body(study) is body, [b.Label for b in sim.study_bodies(study)])
+    doc.undo()
+    failed, said = call("create_optimized_body", study=study.Name)
+    check("and by the AI's tool", not failed and not sim.out_of_date(study), said)
+    check("another body of the design changes nothing either", make_body(doc, Part.makeBox(5, 5, 5, App.Vector(0, 200, 0)), "Beside") is not None
+          and not sim.out_of_date(study))
+    body.BaseFeature.Shape = Part.makeBox(100, 20, 11)
+    doc.recompute()
+    check("its own body does", sim.out_of_date(study))
+    # what the check is held to is what the body was made for
+    made = next(b for b in sim.study_bodies(sim.studies(doc)[-1]))
+    checked = sim.studies(doc)[-1]
+    before = simulation_results.verdict(checked)[:2]
+    check("the check is held to what was wanted", simulation_results.targets_of(checked) == (1.5, 6.0), simulation_results.targets_of(checked))
+    shape_study.set_criteria(study, {"safety": 0.3})
+    check("also when the study asks for something else by now", simulation_results.verdict(checked)[:2] == before)
+    sim.delete_study(study)
+    check("and when the study is gone", simulation_results.verdict(checked)[:2] == before, simulation_results.verdict(checked)[:2])
+    path, name = os.path.join(tempfile.mkdtemp(), "held.FCStd"), checked.Name
+    doc.saveAs(path)
+    App.closeDocument(doc.Name)
+    doc = App.openDocument(path)
+    check("saved and opened too", simulation_results.targets_of(doc.getObject(name)) == (1.5, 6.0))
+    App.closeDocument(doc.Name)
+
+    # regions thinner than a cube
+    doc, body, study = fresh(cube=2.5)
+    top = one_face(body, at("z", 10.0))
+    edge = next("Edge%d" % i for i, e in enumerate(body.Shape.Edges, 1) if e.CenterOfMass.z > 9.9 and abs(e.CenterOfMass.x - 50) < 1e-6)
+
+    def cells():
+        with StandIns() as fake:
+            seen = []
+
+            def optimize(problem, options, progress):
+                seen[:] = [int(problem.keep.sum()), problem.yield_]
+                return fake.optimize(problem, options, progress)
+
+            shape_study.optimize = optimize
+            sim.solve(study)
+        return seen, sim.summary(study)["notes"]
+
+    (alone, _y), quiet = cells()
+    region = shape_study.add_region(study, [(body, top)], {"depth": 1.0})
+    (kept, _y), notes = cells()
+    check("a face 1 mm deep in cubes of 2.5: a layer stays, and it is said", kept - alone == 36 * 8 and any("1 mm deep is less than a cube" in n for n in notes),
+          (alone, kept, notes))
+    sim.delete_item(region)
+    region = shape_study.add_region(study, [(body, edge)], {"shape": "sphere", "radius": 0.5})
+    (kept, _y), notes = cells()
+    check("a ball of 0.5 mm: a cube at least stays, and it is said", kept > alone and any("smaller than a cube" in n for n in notes), (alone, kept, notes))
+    sim.delete_item(region)
+    region = shape_study.add_region(study, [(body, top)], {"shape": "box", "sizes": [30.0, 10.0, 0.4]})
+    (kept, _y), notes = cells()
+    check("a box of 0.4 mm: a layer stays", kept - alone >= 12 * 4 and any("smaller than a cube" in n for n in notes), (alone, kept, notes))
+    sim.delete_item(region)
+    shape_study.set_criteria(study, {"depth": 1.0})
+    (kept, _y), notes = cells()
+    check("held faces 1 mm deep: a layer of each", kept == 2 * 8 * 4 and any("What is held or loaded: 1 mm" in n for n in notes), (kept, notes))
+    check("nothing of it is said otherwise", not any("a cube" in n for n in quiet), quiet)
+    # the strength the study goes by
+    shape_study.set_criteria(study, {"depth": 0.0})
+    card = sim.study_material(study, body)[1]
+    (_k, went), _n = cells()
+    sim.set_body_basis(study, body, "ultimate")
+    (_k, breaks), _n = cells()
+    check("the engine goes by the strength the check goes by", (went, breaks) == (core.strength(card, "yield"), core.strength(card, "ultimate"))
+          and went < breaks, (went, breaks))
+    App.closeDocument(doc.Name)
+
+    # what is said
+    doc, body, study = fresh(movement=0.001)
+    with StandIns():
+        sim.solve(study)
+    done = sim.summary(study)
+    check("strong enough and moving too far is not called too weak", done["shape"]["state"] == "weak"
+          and score.short_headline(done)[1].endswith("but it moves too far"), score.short_headline(done))
+    check("the browser shows the limit that decided it", "moving 0.001 mm at most" in score.words(shape_study.criteria(study)))
+    said = call("study_results", study=study.Name)[1]
+    check("the AI hears that it moves too far", "moves too far" in said and "not strong enough" not in said, said[:400])
+    made, _none = shape_study_body.create(study)
+    check("the body is called so", made.Label == "Bar, optimized (moves too far)", made.Label)
+    doc.undo()
+    shape_study.set_criteria(study, {"movement": 0.0})
+    with StandIns(movement=0.1) as fake:
+
+        def missed(problem, options, progress):
+            found = fake.optimize(problem, options, progress)
+            found.met, found.notes = False, ["The weight came out at 64 %, 60 % were wanted."]
+            return found
+
+        shape_study.optimize = missed
+        failed, said = call("solve_study", study=study.Name)
+    done = sim.summary(study)
+    check("not known is not called too weak", done["shape"]["state"] == "unknown" and score.short_headline(done)[0] == "doubt"
+          and "too weak" not in score.short_headline(done)[1], score.short_headline(done))
+    check("the AI's solve says every note, and that it is not known", not failed and "64 %, 60 % were wanted" in said and "neither good nor too weak" in said
+          and "not strong enough" not in said, said)
+    failed, said = call("study_results", study=study.Name)
+    check("its results too", '"strong_enough":null' in said.replace(" ", "") and '"outcome":"notknown"' in said.replace(" ", ""), said[-900:])
+    failed, said = call("solve_configurations", study=study.Name)
+    check("Solve Configurations is refused with the reason", failed and "one configuration at a time" in said
+          and "one configuration at a time" in rules.refuses("shape_optimization", "Fission180_SimSolveConfigurations"), said)
+    failed, said = call("study_settings", study=study.Name, shape={"safety": 20.0})
+    check("a wish the check cannot show is refused", failed and "15 at most" in said and shape_study.criteria(study)["safety"] == 1.5, said)
+    metric, doc.UnitSystem = doc.UnitSystem, doc.getEnumerationsOfProperty("UnitSystem")[3]
+    shape_study.set_criteria(study, {"target": "mass", "mass": 5.0})
+    said = " ".join(t for _level, t in shape_study.precheck(study))
+    check("an inch design reads pounds and ounces before the solve", "weighs now (5.57 oz)" in said, said)
+    shape_study.set_criteria(study, {"target": "percent"})
+    with StandIns():
+        sim.solve(study)
+    said = score.headline(sim.summary(study))[2][0]
+    check("and after it", " oz of 5.57 oz" in said and " g" not in said, said)
+    doc.UnitSystem = metric
+
+    # the part as it is cannot be checked
+    real = shape_study_check.Check
+
+    class Refused(real):
+        def poll(self):
+            if self.state == "running" and abs(self.shape.Volume - 20000.0) < 1.0:
+                self._end("failed", "The mesher refused the original.")
+            return super().poll()
+
+    shape_study._ORIGINALS.clear()
+    shape_study_check.Check = Refused
+    try:
+        with StandIns():
+            sim.solve(study)
+    finally:
+        shape_study_check.Check = real
+    done = sim.summary(study)
+    check("no check of the part as it is: said, with the reason", done["shape"]["original"].get("safety") is None
+          and any("nothing to compare" in n and "refused the original" in n for n in done["notes"]), done["notes"])
+
+    # the design is changed while it solves
+    for stage in ("model", "shape", "check"):
+        shape_study._ORIGINALS.clear()
+        body.BaseFeature.Shape = Part.makeBox(100, 20, 10)
+        doc.recompute()
+        with StandIns():
+            job, changed = sim.Job(study), False
+            while job.poll() == "running":
+                if job.stage == stage and not changed:
+                    changed = True
+                    body.BaseFeature.Shape = Part.makeBox(100, 20, 14)
+                    doc.recompute()
+            now = shape_study.found(study)["original"]
+            stale = sim.out_of_date(study)
+            sim.solve(study)
+        thick = shape_study.found(study)["original"]
+        check("the part made thicker during the stage %s: out of date or of the new part, never mixed" % stage, changed and job.state == "done"
+              and (stale or now == thick) and thick["volume"] == 28000.0 and thick["safety"] > 11.0, (job.state, job.message, stale, now["safety"], thick["safety"]))
+    App.closeDocument(doc.Name)
+
+
 def the_gravity():
     """Its own weight, alone and with a load, with a limit on the movement, on a part that stands askew; two loads of very
     different size. The real engine, body and check."""
@@ -376,10 +624,11 @@ def the_gravity():
         # (a plain bar sags as much whatever its width; the cubes are coarse, 4 x 8 of them, and the kept end is dead weight)
         check("its own weight alone: not much softer than a plain bar of that weight", done["new"]["movement"] < 1.5 * sag,
               (done["new"]["movement"], sag))
-    done = run(study, "a movement limit under its own weight", goal="light", safety=1.0, movement=1.5 * sag)
+    # (less than the whole bar moves: under its own weight a lighter one can)
+    done = run(study, "a movement limit under its own weight", goal="light", safety=1.0, movement=0.9 * sag)
     if done:
-        check("a movement limit under its own weight: kept, or said", (done["new"]["movement"] <= 1.5 * sag) == (done["state"] == "good"),
-              (done["state"], done["text"], done["part"], 1.5 * sag))
+        check("a movement limit the whole bar breaks under its own weight: a lighter one keeps it", done["state"] == "good"
+              and done["new"]["movement"] <= 0.9 * sag < done["original"]["movement"], (done["state"], done["text"], done["part"], 0.9 * sag))
     body, study, _ends = bar(30.0, 500.0)
     done = run(study, "its weight and a load, askew")
     if done:
@@ -486,7 +735,7 @@ def the_study():
               and abs(done["target"]["mass"] - 0.6 * 0.158) < 1e-9 and done["state"] == "good", done)
         check("what the engine was asked", fake.asked[0].part == 0.6 and fake.asked[0].goal == "stiff")
         check("not out of date", not sim.out_of_date(study))
-        shape_study.set_criteria(study, {"safety": 50.0})
+        shape_study.set_criteria(study, {"safety": 14.0})
         check("another criterion: out of date", sim.out_of_date(study))
         sim.solve(study)
         done = shape_study.found(study)
@@ -734,7 +983,7 @@ def the_tools():
         check("the three columns", all(w in said for w in ("original", "target", "strong_enough")))
         call("create_optimized_body")
         check("the check is solved", len(sim.studies(doc)) == 2 and bool(sim.summary(sim.studies(doc)[1])))
-        call("study_settings", shape={"safety": 50.0}, study=sim.studies(doc)[0].Name)
+        call("study_settings", shape={"safety": 14.0}, study=sim.studies(doc)[0].Name)
         call("solve_study", study=sim.studies(doc)[0].Name)
         call("create_optimized_body", True, study=sim.studies(doc)[0].Name)
     App.closeDocument(doc.Name)
@@ -993,7 +1242,7 @@ def the_limit():
     App.closeDocument(doc.Name)
 
 
-PARTS = {"cubes": forces_on_cubes, "frames": frames, "check": the_check, "study": the_study, "body": the_body, "tools": the_tools, "odd": odd, "gravity": the_gravity,
+PARTS = {"cubes": forces_on_cubes, "frames": frames, "check": the_check, "study": the_study, "body": the_body, "tools": the_tools, "odd": odd, "review": the_review, "gravity": the_gravity,
          "whole": the_whole, "bracket": the_bracket, "sharp": the_sharp,
          "limit": the_limit, "thin": the_thin, "light": the_light, "ways": the_ways}
 

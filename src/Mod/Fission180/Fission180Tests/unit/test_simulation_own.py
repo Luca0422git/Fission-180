@@ -44,5 +44,57 @@ class TestAnswers(unittest.TestCase):
         )
 
 
+class TestTheBackgroundsErrors(unittest.TestCase):
+    """What the background thread raises comes back in the stage that waits for it. (OwnJob's poll needs a design; its turns
+    do not.)"""
+
+    def _job(self, steps):
+        job = own.OwnJob.__new__(own.OwnJob)
+        job.state, job.stage, job.STAGES = "running", "one", (("one", "One"),)
+        job._cancel, job._failed, job._thread, job.given = False, None, None, None
+        job._steps, job.ended = steps(job), []
+        job._stop = lambda state, message: (setattr(job, "state", state), job.ended.append(state))
+        return job
+
+    def _run(self, job):
+        while job.state == "running":
+            job._turn()
+            if job._thread is not None:
+                job._thread.join()
+
+    def test_a_stage_can_catch_it_and_go_on(self):
+        def fail():
+            raise ValueError("no such shape")
+
+        def steps(job):
+            try:
+                yield job.background(fail)
+            except ValueError as exc:
+                job.said = str(exc)
+            yield job.background(lambda: 7)
+            job.after = job.given
+
+        job = self._job(steps)
+        self._run(job)
+        self.assertEqual((job.said, job.after, job.ended), ("no such shape", 7, ["done"]))
+
+    def test_what_it_does_not_catch_goes_out(self):
+        closed = []
+
+        def fail():
+            raise MemoryError()
+
+        def steps(job):
+            try:
+                yield job.background(fail)
+            finally:
+                closed.append(True)
+
+        job = self._job(steps)
+        with self.assertRaises(MemoryError):
+            self._run(job)
+        self.assertEqual((closed, job.ended), ([True], []))
+
+
 if __name__ == "__main__":
     unittest.main()
