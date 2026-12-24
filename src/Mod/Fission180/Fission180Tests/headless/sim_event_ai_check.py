@@ -46,6 +46,15 @@ def _hit(youngs, density):
         for word in ("The highest force on", "Floor is touched"):
             if word not in data["verdict"]:
                 return data["verdict"]
+        # (a hard, flat touch read 32 % above rho c v in its first instant until the moments there lay close
+        # enough; the answer warns of that, and only then. 19 % is left, at a third of the way through the hit)
+        early = force["time"] - found["from"] <= 0.1 * found["touching"]
+        if early != ("a third too high" in data["verdict"]):
+            return "the highest force is at %s of %s: %s" % (force["time"], found, data["verdict"])
+        level = push / crossing
+        print("the highest force %.0f N, %.2f x rho c v" % (force["largest"], force["largest"] / level))
+        if not level < force["largest"] < 1.25 * level:
+            return "the highest force %s N for %s N" % (force["largest"], level)
         if abs(data["energy"]["off_by_percent"]) > 3 or "kinetic" not in data["energy"]:
             return "energy %s" % data["energy"]
         print(
@@ -153,7 +162,7 @@ def session(youngs, density):
         _call("set_study_material", "springs back", body="$bar", behaviour={"model": "elastic"}),
         _call("study_setup", "free to fly", check=_set_up),
         _call("precheck_study"),
-        _call("solve_study", ["The highest force on", "Floor is touched", "a third too high"]),
+        _call("solve_study", ["The highest force on", "Floor is touched"]),
         _call("study_results", check=_hit(youngs, density)),
         _refused("study_results", {"time": 1}, "60 µs"),
         _call("study_probe", "over_time", points=[[SIDE / 2, SIDE / 2, LENGTH]], results=["dz", "velocity"]),
