@@ -9,6 +9,7 @@ runs only those cases, COOLING_CELLS=15000 on another grid. The grids are small 
 
 import math
 import os
+import sys
 import time
 import traceback
 
@@ -18,7 +19,7 @@ import Part
 from fission180 import cooling, cooling_core, simulation_results
 from fission180 import simulation as sim
 from Fission180Tests.headless import cooling_designs as designs
-from Fission180Tests.headless.cooling_setup_check import bad, expect, near, stacked
+from Fission180Tests.headless.cooling_setup_check import BAD, bad, expect, near, stacked
 from Fission180Tests.headless.sim_benchmarks import make_body
 
 CASES = []
@@ -275,16 +276,26 @@ def through_a_part():
         expect("the part that stands alone keeps its verdict", rows["Alone"] == "Stays cool enough", str(rows))
         expect("too hot", rows["Chip"].startswith("Too hot"), str(rows))
     same("the grid's gap and the counted one", hot[0.09], hot[0.11])
-    # a sleeve of plastic, 0.06 mm: this grid makes it one cell thick, so it holds back more than it really does. That is on the
-    # warm side (a sleeve of 1 mm, which the grid has, really holds back more), and the chip is not judged
-    for sleeve in (0.0601, 1.0):
+    # a sleeve of plastic between the chip (radius 3 mm, 20 mm high, 1 W) and the sink. By hand, ln(outside / inside) / (2 pi k length)
+    # with 0.158 W/(m K): 1.00 K from the chip to the sink for 0.0601 mm, 14.5 K for 1 mm (a little less really: some heat leaves by the
+    # chip's bare ends). 40000 cells have no cell for the thin one and count it as drawn; 12000 make it one cell thick, which holds back
+    # far more: too warm, and said to be a guess
+    for sleeve, cells, wanted in ((0.0601, 12000, "Not judged: a part in the heat's way"), (0.0601, 40000, "Not judged: use a finer grid"),
+                                  (1.0, 40000, "Stays cool enough")):
+        by_hand = math.log((3.0 + sleeve) / 3.0) / (2.0 * math.pi * 0.158 * 0.020)
         study, _parts = stacked(sleeve=sleeve, power=1.0, limit=180.0)
-        done = solve(study, 40000)
+        done = solve(study, cells, always=True)
         _state, short, rows, said = judged(study)
-        hot[sleeve] = chip(done)["highest"]
-        expect("a sheet made thicker is not judged", rows["Chip"].startswith("Not judged") == (sleeve < 1.0), str(rows))
-        print("cooling    a sleeve of %g mm: chip %.1f, %s; %s" % (sleeve, hot[sleeve], short, rows), flush=True)
-    expect("judged only where the grid has it", hot[0.0601] > hot[1.0] and rows["Chip"] == "Stays cool enough", "%s %s" % (hot, rows))
+        hot[sleeve, cells] = chip(done)["highest"]
+        found = hot[sleeve, cells] - next(p["highest"] for p in done["parts"] if p["name"] == "Sink")
+        what = "a sleeve of %g mm, %d cells" % (sleeve, cells)
+        print("cooling    %s: chip %.1f, %.2f K over the sink (by hand %.2f), %s; %s" % (what, hot[sleeve, cells], found, by_hand, short, rows), flush=True)
+        expect(what, rows["Chip"].startswith(wanted), str(rows))
+        if cells == 12000:
+            expect("%s: too warm, not too cool" % what, found > by_hand, "%.2f, by hand %.2f" % (found, by_hand))
+        else:
+            near("%s: what it holds back" % what, found, by_hand, 0.1 * by_hand)
+    expect("the thinner sleeve holds back less", hot[0.0601, 40000] < hot[1.0, 40000], str(hot))
 
 
 @case
@@ -734,12 +745,16 @@ def main():
     for function in CASES:
         if only and function.__name__ not in only:
             continue
+        before = len(BAD)
         try:
             function()
-            done += 1
-            print("cooling ok %s" % function.__name__, flush=True)
+            if len(BAD) == before:
+                done += 1
+                print("cooling ok %s" % function.__name__, flush=True)
         except Exception:
             bad("%s: %s" % (function.__name__, traceback.format_exc()))
         for name in list(App.listDocuments()):
             App.closeDocument(name)
     print("\ncooling done %d" % done, flush=True)
+    if BAD:
+        sys.exit(1)
