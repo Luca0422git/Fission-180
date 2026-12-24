@@ -26,6 +26,36 @@ SECTIONS = (
     ("board_graphics", ("board", "graphics")),
 )
 NAMES = tuple(name for name, _path in SECTIONS)
+LISTS = {name for name, path in SECTIONS if len(path) == 2 and path != ("schematic", "symbols")}
+WORDS = {"design": "its settings", "schematic": "the schematic", "schematic_symbols": "the schematic's symbols", "rules": "the rules",
+         "library": "its library", "board": "the board", "board_footprints": "the board's parts", "board_tracks": "the traces",
+         "board_vias": "the vias", "board_zones": "the copper pours", "board_graphics": "the board's outline and drawing"}  # fmt: skip
+
+
+class Damaged(ValueError):
+    """Texts that cannot be read: `sections` names them; the text says it for the person."""
+
+    def __init__(self, sections):
+        self.sections = sections
+        super().__init__("%s cannot be read" % " and ".join(WORDS[one] for one in sections))
+
+
+def _parsed(texts):
+    """{section: its data}. A text that was cut off or is of another kind is Damaged, never an empty section."""
+    data, bad = {}, []
+    for name in NAMES:
+        if not texts.get(name):
+            continue
+        try:
+            data[name] = json.loads(texts[name])
+        except (ValueError, RecursionError):
+            bad.append(name)
+            continue
+        if not isinstance(data[name], list if name in LISTS else dict):
+            bad.append(name)
+    if bad:
+        raise Damaged(bad)
+    return data
 
 
 def _text(data):
@@ -88,7 +118,7 @@ def load(texts, held=None):
     design changes one of eleven)."""
     if held is not None:
         return _renew(texts, *held)
-    data = {name: json.loads(texts[name]) for name in NAMES if texts.get(name)}
+    data = _parsed(texts)
     whole = data.get("design", {})
     for name, path in SECTIONS:
         if path and name in data:
@@ -101,7 +131,22 @@ def load(texts, held=None):
             "This electronics design was made with a newer Fission 180 (format %s). Update Fission 180 to open it."
             % whole["format"]
         )
-    return model.Design.from_dict(whole)
+    try:
+        return model.Design.from_dict(whole)
+    except (ValueError, TypeError, KeyError, AttributeError, IndexError):
+        alone = _parsed(texts)  # (above they were put into each other)
+        raise Damaged([name for name in alone if not _reads(name, alone[name])] or ["design"]) from None
+
+
+def _reads(name, data):
+    """Whether a section can be read by itself."""
+    for key in reversed(dict(SECTIONS)[name]):
+        data = {key: data}
+    try:
+        model.Design.from_dict(data)
+        return True
+    except (ValueError, TypeError, KeyError, AttributeError, IndexError):
+        return False
 
 
 def _renew(texts, design, before):

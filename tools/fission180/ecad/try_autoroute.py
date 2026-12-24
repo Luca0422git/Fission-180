@@ -53,7 +53,8 @@ def main():
             by_kicad, _found = judged_by_kicad(design)
         if "--fanout" in options:
             part = max(board.footprints, key=lambda fp: len(tidy.pads_of(design, [fp.uid])))
-            print("%s: %s: %s" % (path.stem, part.reference, tidy.fanout(design, tidy.pads_of(design, [part.uid])).words()))
+            pads = tidy.pads_of(design, [part.uid])
+            print("%s: %s: %s" % (path.stem, part.reference, tidy.fanout(design, pads).words() if pads else "no surface pads to fan out"))
         begun = time.time()
         done = autoroute.route(design, seconds=float(args[0]))
         left = connect.Connections(board).open_count

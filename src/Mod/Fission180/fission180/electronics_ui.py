@@ -243,6 +243,11 @@ def open_editor(kind, obj=None):
         return False
     if not _finish_open():
         return False
+    try:
+        obj is not None and electronics.read(obj)
+    except electronics.Unreadable as exc:
+        commands.tell(str(exc))
+        return False
     if obj is not None:
         STATE["used"][obj.Document.Name] = obj.Name
         STATE["docs"][obj.Document.Name] = True
