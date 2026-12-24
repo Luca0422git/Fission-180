@@ -935,6 +935,7 @@ def _coarse_outside(case, grid):
 
 
 SHEET_BETWEEN = 0.1  # of a sheet's area must lie between two other parts for the heat to have to go through it
+SHEET_LONGER = 1.25  # times as thick on the grid as drawn, along the lines from the one part to the other
 SHEET_DOUBT = 1.0  # of the rise: twice what a leaning pad between a chip and its fins took from the part beside them (0.44 of its rise)
 
 
@@ -944,7 +945,8 @@ def _lost(case, grid, openings, label, finest=False, ways=None):
     the solver (air_contact_core.contacts); one between two parts that touch nowhere as drawn is said, with no names: nothing is lost.
     ways: a dict that gets what _joined asks for: {"touch": {(body, body): mm2 that touch as drawn}, "false": {(body, body): mm2 where only
     the grid has them touch}, "thin": {(body, body): [mm2 / mm, mm2]} of the thin air between that the grid does have, "sheets": the bodies
-    that the grid makes thicker than drawn and that lie between two others and touch both}."""
+    that lie between two others and touch both, and that the grid makes thicker than drawn from the one to the other (a round post
+    only gets another outline: the heat runs along it as it does in reality)}."""
     ag, np = _grid(), _np()
     drawn = ag.rasterize(case, grid, openings=False)[0]  # (before the vents and fans are cut)
     middles = grid.centers()
@@ -1009,8 +1011,12 @@ def _lost(case, grid, openings, label, finest=False, ways=None):
         for n in thicker:
             _both, one, other = np.intersect1d(column[touch & (after == n)], column[touch & (before == n)], return_indices=True)
             between = before[touch & (after == n)][one] != after[touch & (before == n)][other]
-            if here[touch & (after == n)][one][between].sum() > SHEET_BETWEEN * area[np.unique(found[n][0])].sum():
-                ways["sheets"].add(n)
+            lines, share = np.unique(_both[between]), SHEET_BETWEEN * area[np.unique(found[n][0])].sum()
+            if area[lines].sum() > share:
+                long = np.bincount(found[n][0], found[n][2] - found[n][1], minlength=len(area))[lines]
+                there = ((cells[:, lines] == n) * wide[axis][:, None]).sum(axis=0)
+                if (there * area[lines]).sum() > SHEET_LONGER * (long * area[lines]).sum():
+                    ways["sheets"].add(n)
         first, last = np.searchsorted(middles[axis], low), np.searchsorted(middles[axis], high)
         inside = (gap > close[before, after]) & (first > 0) & (last < len(middles[axis]))
         first, last, column, gap, here, two, before, after = (v[inside] for v in (first, last, column, gap, here, two, before, after))
