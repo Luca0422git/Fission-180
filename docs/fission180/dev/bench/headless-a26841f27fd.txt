@@ -1,0 +1,51 @@
+=== c2a
+-- cubes: 0.9 s
+-- frames: 0.0 s
+-- check: 143.8 s
+[Fission 180] Study 1 - Shape Optimization, try 1: 46.3 % of the weight, safety factor 0.143
+[Fission 180] Study 1 - Shape Optimization, try 2: 48.7 % of the weight, safety factor 0.248
+[Fission 180] Study 1 - Shape Optimization, try 3: 88.1 % of the weight, safety factor 4.76
+[Fission 180] Study 1 - Shape Optimization, try 1: 52.3 % of the weight, safety factor 0.485
+[Fission 180] Study 1 - Shape Optimization, try 2: 52.3 % of the weight, safety factor 0.485
+[Fission 180] Study 1 - Shape Optimization, try 3: 52.3 % of the weight, safety factor 0.485
+[Fission 180] Study 1 - Shape Optimization, try 1: 48.7 % of the weight, safety factor 0.248
+[Fission 180] Study 1 - Shape Optimization, try 2: 52.3 % of the weight, safety factor 0.485
+[Fission 180] Study 1 - Shape Optimization, try 3: 47.5 % of the weight, safety factor 0.194
+[Fission 180] Study 1 - Shape Optimization, try 4: 49.3 % of the weight, safety factor 0.277
+[Fission 180] Study 1 - Shape Optimization, try 5: 48.1 % of the weight, safety factor 0.244
+[Fission 180] Study 1 - Shape Optimization, try 1: 64.3 % of the weight, safety factor 1.72
+[Fission 180] Study 1 - Shape Optimization, try 2: 97 % of the weight, safety factor 2.92
+[Fission 180] Study 1 - Shape Optimization, try 1: 67.3 % of the weight, safety factor 2.19
+[Fission 180] Study 1 - Shape Optimization, try 1: 67.3 % of the weight, safety factor 2.19
+-- study: 198.6 s
+-- body: 4.4 s
+-- tools: 10.2 s
+-- odd: 9.2 s
+[Fission 180] Study 1 - Shape Optimization, try 1: 76.2 % of the weight, safety factor 3.76
+[Fission 180] Study 1 - Shape Optimization, try 1: 76.2 % of the weight, safety factor 3.76
+-- review: 151.9 s
+[Fission 180] Study 1 - Shape Optimization, try 1: 59.9 % of the weight, safety factor 15
+-- gravity: 288.1 s
+-- stepped: 246.2 s
+-- rims: 0.7 s
+-- creases: 761.7 s
+-- corner: 26.9 s
+-- hidden: 90.3 s
+-- hold: 237.2 s
+SHAPE STUDY: 334 checks, 0 failed
+=== c2b
+-- whole: 97.8 s
+-- bracket: 1043.5 s
+-- sharp: 568.3 s
+=== c2-ways
+-- ways: 274.9 s
+SHAPE STUDY: 12 checks, 0 failed
+=== c2-light
+[Fission 180] Study 1 - Shape Optimization, try 1: 17.8 % of the weight, safety factor 1.5 (1.57 without its careful bound)
+[Fission 180] Study 1 - Shape Optimization, try 2: 25.4 % of the weight, safety factor 1.73 (2.03 without its careful bound)
+[Fission 180] Study 1 - Shape Optimization, try 3: 27.9 % of the weight, safety factor 1.85 (3.06 without its careful bound)
+[Fission 180] Study 1 - Shape Optimization, try 4: 39.4 % of the weight, safety factor 4.51
+FAIL and not much more than asked for 4.514782350724852
+FAIL lighter than the 35 % of the_whole 0.3942915160211593
+-- light: 714.0 s
+SHAPE STUDY: 4 checks, 2 failed
