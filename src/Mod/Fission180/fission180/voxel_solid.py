@@ -20,6 +20,7 @@ from .voxel_core import VoxelError
 FACES = 2500  # facets of the free surface, about
 SIZES = (1.0, 0.88, 1.13, 0.76, 0.66, 0.55, 0.45)  # of the facets, one after the other, until the solid is sound
 FOLD = -0.94  # the cosine between two facets side by side: less than 20 degrees between them is a fold
+SHUT = -0.85  # and from here on the smaller facets are left there
 NEEDLE = 0.02  # cubes: a shorter edge or a lower face is one
 NARROW = 0.05  # cubes: and up to here it is mended where that can be done
 TURNS = 8  # tries to mend it
@@ -94,7 +95,7 @@ def _one_solid(work, shape, volumes, facts, faces, size, tell):
         if work.spent + len(t) > SPENT and (best or work.spent):
             break
         work.spent += len(t)
-        why = "it goes through itself" if folded(p, t) else ""
+        why = "it goes through itself" if folded(p, t, work) else ""
         tell()
         try:
             made = None if why else _common(_facetted(p, t), shape, volumes, facts["pieces"])
@@ -119,12 +120,19 @@ def _one_solid(work, shape, volumes, facts, faces, size, tell):
     return best[:2] if best else (None, why)
 
 
-def folded(p, t):
-    """Whether triangles of a closed mesh go through one another, or two with a side in common lie folded flat."""
+def folded(p, t, work=None):
+    """Whether triangles of a closed mesh go through one another, or two with a side in common lie folded flat (with
+    `work`: only inside its original counts; a thin fin outside it is cut off with all the rest there)."""
     import numpy as np
 
-    n = np.cross(p[t[:, 1]] - p[t[:, 0]], p[t[:, 2]] - p[t[:, 0]])
-    return bool((core._bend(n, core._side_by_side(t)) < FOLD).any()) or core.crosses(p, t)
+    beside = core._side_by_side(t)
+    shut = beside[core._bend(np.cross(p[t[:, 1]] - p[t[:, 0]], p[t[:, 2]] - p[t[:, 0]]), beside) < FOLD]
+    if work is not None and len(shut):
+        cell = np.floor((p[t[shut]].mean(axis=(1, 2)) - work.grid.origin) / work.step).astype(int)
+        there = ((cell >= 0) & (cell < work.grid.shape)).all(axis=1)
+        there[there] = work.filled[tuple(cell[there].T)] > 0
+        shut = shut[there]
+    return bool(len(shut)) or core.crosses(p, t)
 
 
 def flaw(shape, step):
@@ -196,6 +204,7 @@ def mesh_of(shape, step):
 def coarse(work, faces, off=0.0, size=1.0):
     """The free surface with about `faces` even triangles (in mm), or with sides `size` times as long, moved out by `off` mm."""
     import numpy as np
+    from scipy.spatial import cKDTree
 
     p, t = work.free
     corners = p[t]
@@ -206,8 +215,20 @@ def coarse(work, faces, off=0.0, size=1.0):
     # (a body that nearly fills its original has little of its surface in there: then the rest must not cost the time)
     enough = max(float(area[inner].sum()), float(area.sum()) / 3.0)
     edge = size * max(0.6, math.sqrt(enough / (0.433 * max(faces, 50))))
-    whole = np.ones(len(t), dtype=bool)
-    q, f = mesh_region_core.remesh_region(p, t, whole, edge=edge, uniform=True)[:2]
+    # Where the big facets shut like a book (a thin fin, a narrow neck) the small ones stay as they are.
+    coarser, shut = np.ones(len(t), dtype=bool), np.zeros((0, 3))
+    for _ in range(5):
+        q, f = mesh_region_core.remesh_region(p, t, coarser, edge=edge, uniform=True)[:2]
+        beside = core._side_by_side(f)
+        n = np.cross(q[f[:, 1]] - q[f[:, 0]], q[f[:, 2]] - q[f[:, 0]])
+        there = beside[core._bend(n, beside) < SHUT]
+        if not len(there):
+            break
+        shut = np.vstack([shut, q[f[there]].mean(axis=(1, 2))])
+        fewer = coarser & (cKDTree(shut).query(middle)[0] > 2.5 * edge)
+        if not fewer.any() or (fewer == coarser).all():
+            break
+        coarser = fewer
     if off:
         q = q + off / work.step * core.normals(q, f)
     original = work.around()
