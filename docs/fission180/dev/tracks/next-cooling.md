@@ -1,6 +1,6 @@
 # Electronics Cooling: does the chip get too hot?
 
-On branch `next/gen-e`, 2026-12-23. For Luca. **In one line:** draw a case, a board and a chip, type the chip's watts, and
+On branch `next/gen-e`, 2026-12-24. For Luca. **In one line:** draw a case, a board and a chip, type the chip's watts, and
 Fission 180 says how hot every part gets with the air moving round it, by itself or with a fan. It is in no release yet, and its card
 in New Study stays grey until the last checks and a second pair of eyes are through.
 
@@ -8,10 +8,10 @@ in New Study stays grey until the last checks and a second pair of eyes are thro
 
 | What | Proof |
 |---|---|
-| New Study > Electronics Cooling, COOLING > Cooling (Heat Source, Fan, Vent, Circuit Board, Temperature Limit, Surface), Airflow Settings, Solve, the results | `sim_cooling`: real clicks in the real program from the ribbon to the results, @@ checks; its pictures looked at |
-| The air is found from the drawn parts: nobody draws air | open, closed and turned designs in `cooling_setup_check` (22 cases) |
-| The numbers | 12 cases, all pass: two warm plates 10 % above the published formula; the air behind a fan 26.6 °C, 26.7 by hand; the outside of a shut steel box 13.7 °C over the room, 13.9 by hand. All of them: `parity/electronics-cooling.md`. The solver against published measurements: `dev/bench/air-5.md` |
-| The heat that goes in comes out | within 0.03 % |
+| New Study > Electronics Cooling, COOLING > Cooling (Heat Source, Fan, Vent, Circuit Board, Temperature Limit, Surface), Airflow Settings, Solve, the results | `sim_cooling`: real clicks in the real program from the ribbon to the results, 50 checks; its pictures looked at |
+| The air is found from the drawn parts: nobody draws air | open, closed and turned designs in `cooling_setup_check` (23 cases) |
+| The numbers | 14 cases, all pass: two warm plates 10 % above the published formula; the air behind a fan 26.6 °C, 26.7 by hand; the outside of a shut steel box 13.7 °C over the room, 13.9 by hand. All of them: `parity/electronics-cooling.md`. The solver against published measurements: `dev/bench/air-5.md` |
+| The heat that goes in comes out | within 0.1 % in every case |
 | The window stays quick while it solves: the airflow is worked out by a second, invisible Fission 180 (`own_process.py`) | `sim_cooling`: the airflow takes 22 s in the window and 21 s alone, the window never waited longer than 0.04 s; Cancel, a crash and closing Fission leave nothing behind (`test_own_process`, on Linux) |
 | Numbers that do not add up are never judged | when more than 5 % of the heat is missing, no part is called fine or too hot, whatever the solver says of itself |
 | A wall that is too thin for the calculation is never quietly left out | the study does not solve then and names the part; checked on grids made by hand (`lost_on_the_grid`) and on closed cases of 12 to 120 cm with 1, 2 and 3 mm walls |
@@ -21,6 +21,7 @@ in New Study stays grey until the last checks and a second pair of eyes are thro
 | No heat gets lost | the heat in the calculation is compared with the heat typed in; if some is missing, nothing is judged. Heat on a body that is a fan or a grille is refused (`no_heat_gets_lost`) |
 | An edit does not move the fan | a face that gets another number is found again by its shape, and the study says so; a hole that is gone is asked for (`after_an_edit`) |
 | Holes that are drawn are measured | nobody has to type how open a drawn grille is, neither in the dialog nor Claude (`holes_as_drawn`) |
+| A guard on a fan's hole | it brakes a fan that has a data sheet: 1.02 instead of 2.95 m³/h, the chip 76.4 instead of 68.9 °C (`guard`). Two fans in one hole are refused before Solve |
 | Old results are never green | "Out of date: solve again" is the headline then (`out_of_date`) |
 | Two studies can solve at the same time | each gets the same numbers as alone, to the last digit (`two_at_once`, with the real solver) |
 | Undo, save and reopen, out of date, clone, Cancel, inches (°F, BTU/h, CFM) | `cooling_setup_check` |
@@ -39,11 +40,17 @@ in New Study stays grey until the last checks and a second pair of eyes are thro
 - **The numbers are new.** On the last day a finer board and thinner first cells of air moved the chip in one test from 96.9 to
   88.5 °C, although the study had said "may be off by 1.9 °C". The main cause is known and mended: the board was
   only one cell thick on both grids, so comparing them could not show it. Tested since on four small cases against a very fine
-  grid: right in 9 of 12, and in the other 3 the chip was shown up to 5 °C too hot, never too cool. That only tests the grid, not
+  grid: right in 9 of 12, and in the other 3 the chip was shown up to 5 °C too hot, never too cool. The study now states a wider doubt, which
+  would cover all 12, but it was set from these same runs, so that is no new proof. That only tests the grid, not
   the distance to a real box. Keep room below a limit.
 - **The checks ran on small grids** because the computer was shared. Two cases also ran on Normal: with a fan (198,000 cells,
-  5 and a half minutes) the chip came out at 64.7 °C there and 68.7 °C on the small grid; with two grilles (2 and a half minutes) at 88.5
+  5 and a half minutes) the chip came out at 64.7 °C there and 68.7 °C on the small grid; with two grilles (2 minutes) at 88.5
   and 91.2 °C. So use Normal for numbers.
+- **Green is rare with a fan, or in a tight case.** Everything that may make a part warmer counts against a green: in the test case with
+  a fan on Normal the chip shows 64.7 °C, and with a limit of 85 °C the study says "Under its limit, but not surely" (up to 96 °C). That is
+  on purpose: it says what is not known. An open board without a fan can be green (see the five minutes below).
+- **A fan with a fixed flow always moves that much air**, whatever is in its way. Look at its pressure in the results: a small fan
+  makes some tens of Pa at most. With the numbers from its data sheet the study finds the real flow.
 - **Short upright fins without a fan** (5 mm) come out up to 22 % too warm against the published numbers. Not explained.
 - **Black paint in a closed cabinet** helps in reality by 22 °C, in the study by 16.
 - **Fins in a fan's air need 4 cells between them**, or they read up to 30 % too hot.
