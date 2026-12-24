@@ -632,6 +632,8 @@ def rounded_edges(doc):
     if "Block" in {name for name, _kind in found()}:
         bad("a Local Mesh Control does not count")
     said = [text for _level, text in bends.checks(study)]
+    if "takes roughly" in said[-1] or "can take hours" in said[-1]:  # (the post's rim is still there)
+        said.pop()
     if len(said) != 1 or own.Label not in said[0] or "0.5 mm" not in said[0]:
         bad("a control too coarse for a rounded edge, and the pre-check says %s" % said)
     own.Suppressed = True

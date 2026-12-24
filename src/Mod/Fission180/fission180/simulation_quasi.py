@@ -25,7 +25,7 @@ class Quasi(simulation_motion.Moving):
         self.ladder = contact.TRIES
         self.softness, self.shorter = self.ladder[0]
         self.soft = {}  # input name -> the softness of its contact
-        self.looked = []  # [(time, forces at the nodes)] between the moments shown too
+        self.forces_seen = []  # [(time, forces at the nodes)] between the moments shown too
 
     # -- the inputs
     def _contact_cards(self, cards):
@@ -185,12 +185,12 @@ class Quasi(simulation_motion.Moving):
             return name == "FORC" or any(abs(now / self.pace - t) <= 1e-4 * self.end for t in whole)
 
         blocks = steps.sio.read_fields(path, self.TABLES, self.job._cancelled_check, times, keep)
-        self.looked = [(t / self.pace, b[2:]) for b, t in zip(blocks, times) if b[0] == "FORC"]
+        self.forces_seen = [(t / self.pace, b[2:]) for b, t in zip(blocks, times) if b[0] == "FORC"]
         return blocks
 
     def _look_over(self):
         """The moments shown whose force jumps and comes back: self.strayed [(time, label)]."""
-        looked, self.looked, self.strayed = self.looked, [], []
+        looked, self.forces_seen, self.strayed = self.forces_seen, [], []
         most = self._longest()
         if not most or max(b - a for a, b in zip([0.0] + self.kept, self.kept)) > most * (1 + 1e-6):
             return
