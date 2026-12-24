@@ -83,11 +83,12 @@ through). A real case is in between. Choose **Data sheet** in the Fan's dialog a
 In four ways a part may really be **warmer** than shown, the dangerous side:
 
 - **Narrow gaps with few cells across** (slots, fins, parts close together): too much air goes through. The results say by how much;
-  a finer grid helps.
+  a finer grid helps, and a part is amber then, not green, when it could pass its limit.
 - **A hairline gap between curved or slanted faces**, 0.1 mm or less: heat passes as if they touched, and Fission 180 does **not**
   notice it. Between flat faces it does, and does not judge the two parts. Draw parts together or clearly apart.
 - **Fast, whirling air between plates**: it takes up 5 to 9 % more heat than in reality.
-- **A grille without its Hole Size**: fine holes hold air back more than their open share says. The study asks for the size.
+- **A grille without its Hole Size**: fine holes (a few mm) hold slow air back much more than their open share says. Holes you drew
+  are measured; for a grille you did not draw, type the size. Solve and the results remind you.
 
 And the rest:
 
@@ -98,13 +99,9 @@ And the rest:
 - A part that stands alone in a fan's air may really be cooler than shown: a measured bar warmed up to about 47 % less.
 - Fins in a fan's air need 4 cells or more between them (Normal or Fine grid): with fewer they can read 30 % too hot.
 - A fan is taken as half open to heat radiation, a Vent as open as you say. Its bars get as warm as the case.
-- Fine holes (a few mm) hold slow air back much more than their open share says. Without a fan, give a Vent its **Hole Size**, or
-  its parts may really get warmer than shown. Solve and the results remind you. Holes you drew are measured from the drawing.
 - Air behind a fan can keep swinging. When it swings evenly, the study gives both numbers ("81.7 °C, up to 82.4 °C") and
   judges a part by the higher one. When it does not come back to the same numbers, the study says it did not settle and calls no part cool enough or too hot.
   Even swings are a good sign, not a promise that the numbers are right.
-- Narrow slots and fins need a fine grid. With a coarse one too much air goes through and parts look cooler than they are. The
-  results say so, and a part is amber then, not green, when it could pass its limit.
 - The air is worked out in small boxes. Should a wall be too thin for them, Fission 180 does not solve and names the part:
   choose a finer Grid (Airflow Settings), or draw the wall thicker. Thin walls that stand slanted are worked out in steps,
   and how much heat they spread is a rough guess. Parts less than 0.1 mm apart count as touching.

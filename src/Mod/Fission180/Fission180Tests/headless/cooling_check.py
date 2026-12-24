@@ -238,7 +238,7 @@ def hairline():
     result = cooling.air_result(study)
     print("cooling    touching %s, chip %.1f" % (result.touching, chip(done)["highest"]), flush=True)
     expect("the solver names them", [set(row[:2]) for row in result.touching] == [{"Sink", "Chip"}], str(result.touching))
-    state, short, said, rows = judged(study)
+    state, short, rows, said = judged(study)
     expect("neither is judged", all(rows[n].startswith("Not judged") and "gap" in rows[n] for n in ("Chip", "Sink")), str(rows))
     expect("no green", state == "meets" and "cool enough" not in short, "%s %s" % (state, short))
     expect("the gap, once", said.count("too narrow for the grid") == 1 and "are closed here" not in said, said)

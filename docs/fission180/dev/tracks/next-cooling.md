@@ -56,7 +56,7 @@ in New Study stays grey until the last checks and a second pair of eyes are thro
 - Not there: heat that comes and goes over time, paste and gaps between a chip and its cooler, a fan's swirl, water, sunshine.
 - The program was only run on Linux, not on Windows.
 
-**Four ways a part may be shown too cool** (the dangerous side; everything else above errs to too hot or says so):
+**Four ways a part may be shown too cool** (the dangerous side):
 
 1. Narrow gaps with few cells across: too much air goes through. The study says by how much; Normal or Fine helps.
 2. A gap of 0.1 mm or less between curved or slanted faces counts as touching, and nothing notices it. Between flat faces it is noticed.
