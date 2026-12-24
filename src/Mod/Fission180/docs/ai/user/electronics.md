@@ -136,6 +136,10 @@ look at the wires and traces, for they stay where they were. The message names e
 Not possible yet: a part with several symbols, such as a chip with four amplifiers drawn one by one. You can bring one in
 from a KiCad library, but not make one here.
 
+**May I sell what I make with them?** Yes. The parts that come with Fission 180 are free to use in your own designs, also in things
+you sell, and you need not name Fission 180. The exact words: [parts-license.md](parts-license.md). Parts you bring in from other
+libraries keep the terms their authors gave them.
+
 ## Files of KiCad and EAGLE
 
 **Open one.** `File > Open`, or drag the file (or the project's folder) onto the window. You get a new design with the schematic
@@ -153,6 +157,11 @@ you draw for it. It is one step of Undo.
 **A library** (`.kicad_sym`, `.kicad_mod`, EAGLE's `.lbr`): the same command opens the Library tab and shows what is in the file. Mark
 what you want, and say which license it has and where it is from. `Place Component` offers the parts at once. A part of the same
 name stays as it is unless you tick `Replace`.
+
+**A part from a website.** Most part websites hand out a zip. Leave it packed: import the `.zip` the same way, or drop it on the
+window while your electronics design is open. Symbol, footprint and 3D model (STEP) come in as one part, and the 3D model is
+kept in your design. Take the download for KiCad 6 or newer, or for EAGLE. If the files do not say where the 3D model stands, it
+is put over the middle of the pads and you are told: look at it once in the Library tab.
 
 **Go back to KiCad.** `File > Export KiCad Project`, then choose a folder. When files are there already, you see which ones would be
 replaced, and nothing is written before you say so. Export into the folder the project came from and the files that did not

@@ -393,6 +393,23 @@ def test_update_placed(design):
     assert store.dump(design) == again  # (nothing to do: nothing is changed)
 
 
+def test_update_lays_the_texts_that_nobody_moved(design):
+    """A symbol whose box grew: the name and the value are not left lying on its new pins."""
+    made(design)
+    for n, name in enumerate(("U1", "U2")):
+        sch_ops.place_part(design, "REG1", n * 60 * MM, 0, reference=name)
+    text = lambda name, field: m.find_field(drawn(design, name), field)  # noqa: E731
+    text("U2", "Value").x += 7 * MM
+    before = [(text("U2", one).x, text("U2", one).y) for one in ("Reference", "Value")]
+    lib.set_pins(design, "REG1", lib.read_pins(REGULATOR + "\n4\tEN\tinput\tleft\n5\tFB\tinput\tright\n6\tSS\tinput\ttop"))
+    lib.use_family(design, "REG1", "sot23", {"pins": 6}) if lib.why_not(design, "REG1") else None
+    lib.update_placed(design, ["REG1"])
+    trial = drawn(design, "U1").copy()
+    sch_ops.place_fields(design, trial)
+    assert [(one.x, one.y) for one in trial.fields] == [(one.x, one.y) for one in drawn(design, "U1").fields]
+    assert [(text("U2", one).x, text("U2", one).y) for one in ("Reference", "Value")] == before  # (moved by hand)
+
+
 def test_update_keeps_what_another_part_shares(design):
     made(design)
     lib.new_variant(design, "REG1", "REG1 big", "Fission180:SOT-223")

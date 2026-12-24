@@ -1,0 +1,134 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Parts from outside in real FreeCAD without a window: a part website's zip (made here) through the AI tool, a library on this
+computer that parts are placed from; their 3D models are kept in the design, in the one undo step, and saved with it. Run by
+unit/test_electronics_freecad.py. Prints "[Fission 180] electronics my_library ok|BAD <what>" and "... done <n>"."""
+
+import os
+import shutil
+import sys
+import tempfile
+import traceback
+import zipfile
+
+import FreeCAD as App
+import Part
+
+from Fission180Tests.headless import elec_ai_check
+from Fission180Tests.headless.elec_ai_check import same
+from Fission180Tests.headless.elec_library_check import height, kept, near
+
+elec_ai_check.WORDS = WORDS = "[Fission 180] electronics my_library"
+FILES = "electronics_library_files"
+
+
+def made(folder, name, high, model="", offset=(0, 0, 0)):
+    """A three-legged part as a KiCad library `name` in `folder`: (.kicad_sym, .kicad_mod, .step), the block `high` mm high."""
+    from fission180.ecad import lib_ops
+    from fission180.ecad import model as m
+    from fission180.ecad.kicad import mod, sym
+
+    design = m.new_design()
+    lib_ops.new_part(design, name, "U", "A regulator")
+    lib_ops.set_pins(design, name, lib_ops.read_pins("1\tVIN\tpower_in\tleft\n2\tGND\tpower_in\n3\tVOUT\tpower_out"))
+    lib_ops.use_family(design, name, "sot23", {})
+    library = lib_ops.to_write(design, [name], name)
+    footprint = library.footprints[0]
+    footprint.models = [m.Model3D(path=model, offset=list(offset))] if model else []
+    prints = os.path.join(folder, name + ".pretty")
+    os.makedirs(prints, exist_ok=True)
+    out = os.path.join(folder, name + ".kicad_sym"), os.path.join(prints, footprint.name + ".kicad_mod"), os.path.join(folder, name + ".step")
+    for path, text in ((out[0], sym.write(library)), (out[1], mod.save(footprint)[0])):
+        with open(path, "w", encoding="utf-8") as file:
+            file.write(text)
+    Part.makeBox(3, 2, high, App.Vector(20, 20, 20)).exportStep(out[2])
+    return out
+
+
+def from_a_zip(c, folder):
+    from fission180 import electronics
+    from fission180 import electronics_board3d as b3d
+
+    parts = os.path.join(folder, "parts")
+    path = os.path.join(folder, "REG7.zip")
+    with zipfile.ZipFile(path, "w") as box:
+        for one, inside in zip(made(parts, "REG7", 4), ("KiCad/REG7.kicad_sym", "KiCad/REG7.kicad_mod", "3D/REG7.stp")):
+            box.write(one, inside)
+    shutil.rmtree(parts)
+    c.call("electronics_design", action="new", name="Lamp")
+    doc = App.ActiveDocument
+    obj = electronics.designs(doc)[0]
+    _text, data = c.call(FILES, action="look", path=path)
+    c.ok(data["symbols"] == ["REG7"] and data["of"]["footprints"] == 1, "looked into the zip: %s" % data)
+    before, steps = same(doc), doc.UndoCount
+    _text, data = c.call(FILES, action="import", path=path, source="a website")
+    c.ok(data["parts"] == ["REG7"] and doc.UndoCount == steps + 1 and len(kept(obj)) == 1, "in, in one step: %s, %s" % (data, kept(obj)))
+    c.ok(any("over the middle" in note for note in data["notes"]) and any("license" in note for note in data["notes"]), "what is to be known is said: %s" % data["notes"])
+    after = same(doc)
+    doc.undo()
+    c.ok(same(doc) == before and not kept(obj), "undone")
+    doc.redo()
+    c.ok(same(doc) == after and len(kept(obj)) == 1, "done again")
+    c.call("electronics_schematic", ops=[{"do": "place", "part": "REG7", "ref": "U1"}])
+    c.call("electronics_board", ops=[{"do": "outline", "size": [30, 20]}, {"do": "place", "refs": ["U1"], "at": [10, 10]}])
+    b3d.update(obj)
+    c.ok(near(height(obj, "U1"), 4), "it stands on the 3D board: %s" % height(obj, "U1"))
+    bad = os.path.join(folder, "bad.zip")
+    with zipfile.ZipFile(bad, "w") as box:
+        box.writestr("readme.txt", "x")
+    before = same(doc)
+    c.refused("bad.zip", FILES, action="import", path=bad)
+    c.ok(same(doc) == before, "a refusal leaves no trace")
+    return doc, obj
+
+
+def from_a_shelf(c, folder, doc, obj):
+    """A part of a library on this computer: placed by its name, with its 3D model, there without the library afterwards."""
+    from fission180 import electronics, electronics_library
+    from fission180 import electronics_board3d as b3d
+    from fission180.ecad import shelf
+
+    libs = os.path.join(folder, "Libs")
+    step = made(libs, "REG8", 5, "REG8.step", (0, 0, -20))[2]
+    place = shelf.Place("Mine", libs)
+    place.refresh()
+    shelf.use(shelf.Shelves([place]))
+    electronics_library.lend_file(step, "from Mine")
+    before, steps = same(doc), doc.UndoCount
+    c.call("electronics_schematic", ops=[{"do": "place", "part": "REG8:REG8", "ref": "U2"}])
+    c.ok(doc.UndoCount == steps + 1 and len(kept(obj)) == 2, "placed from the library, in one step: %s" % kept(obj))
+    doc.undo()
+    c.ok(same(doc) == before and len(kept(obj)) == 1, "undone")
+    doc.redo()
+    shelf.use(None)
+    os.remove(step)
+    c.call("electronics_board", ops=[{"do": "place", "refs": ["U2"], "at": [20, 10]}])
+    path = os.path.join(folder, "lamp.FCStd")
+    held = same(doc)
+    c.call("save_as", path=path)
+    App.closeDocument(doc.Name)
+    shutil.rmtree(libs)
+    c.call("open_design", path=path)
+    doc = App.ActiveDocument
+    obj = electronics.designs(doc)[0]
+    c.ok(same(doc) == held and len(kept(obj)) == 2, "opened again without the library: the same")
+    b3d.update(obj)
+    c.ok(near(height(obj, "U2"), 5), "its own shape on the 3D board: %s" % height(obj, "U2"))
+
+
+def check(c, folder):
+    doc, obj = from_a_zip(c, folder)
+    from_a_shelf(c, folder, doc, obj)
+
+
+def main():
+    c = elec_ai_check.Checks()
+    folder = tempfile.mkdtemp(prefix="fission180-elec-my-library-")
+    try:
+        check(c, folder)
+    except Exception:
+        sys.stdout.write("%s BAD %s\n" % (WORDS, traceback.format_exc().replace("\n", " | ")))
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+    sys.stdout.write("%s done %d\n" % (WORDS, c.count))
+    sys.stdout.flush()
+    os._exit(0)
