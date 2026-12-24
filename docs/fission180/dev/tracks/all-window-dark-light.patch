@@ -1,0 +1,36 @@
+diff --git a/src/Mod/Fission180/fission180/theme.py b/src/Mod/Fission180/fission180/theme.py
+index e2c7373b..dc6491e8 100644
+--- a/src/Mod/Fission180/fission180/theme.py
++++ b/src/Mod/Fission180/fission180/theme.py
+@@ -473,6 +473,11 @@ QPushButton {{ background: {button}; color: {text}; border: 1px solid {line}; bo
+     padding: 4px 14px; }}
+ QPushButton:hover {{ background: {hover}; }}
+ QPushButton:default {{ border: 1px solid {accent}; }}
++/* What cannot be used now looks so: a style sheet's colours hold for every state, so a greyed
++   button or value box looked like any other (2026-12-23; Neon Lights had rules of its own). */
++QPushButton:disabled {{ background: {chrome}; color: {disabled}; }}
++QLineEdit:disabled, QSpinBox:disabled, QDoubleSpinBox:disabled, QComboBox:disabled,
++QAbstractSpinBox:disabled {{ background: {chrome}; color: {disabled}; }}
+ /* Every dialog has the theme's ground. A dialog made as a child of the main window had it
+    already (the rule at the top); one made without a parent (FreeCAD's SVG importer's
+    question, add-ons' boxes) kept the system's light ground under the theme's light text:
+@@ -490,6 +495,7 @@ QDialog QToolButton:disabled {{ color: {disabled}; }}
+ QDialog QToolButton[autoRaise="true"] {{ background: transparent; border: none; }}
+ QDialog QToolButton[autoRaise="true"]:hover {{ background: {hover}; }}
+ QCheckBox, QRadioButton, QLabel, QGroupBox {{ color: {text}; background: transparent; }}
++QCheckBox:disabled, QRadioButton:disabled {{ color: {disabled}; }}
+ /* An unticked box must be visible on the dark panels (it was only visible once ticked) */
+ QCheckBox::indicator {{ width: 13px; height: 13px; border: 1px solid {check_line}; border-radius: 2px;
+     background: {check}; }}
+@@ -497,6 +503,11 @@ QCheckBox::indicator:hover {{ border-color: {accent}; }}
+ QCheckBox::indicator:checked {{ background: {accent}; border-color: {accent};
+     image: url(CHECK_ICON); }}
+ QCheckBox::indicator:disabled {{ background: {chrome}; border-color: {handle}; }}
++/* The ticks in a list or tree (Configure..., Export Configurations) as those of a dialog */
++QTreeView::indicator, QListView::indicator, QTableView::indicator {{ width: 11px; height: 11px;
++    border: 1px solid {check_line}; border-radius: 2px; background: {check}; }}
++QTreeView::indicator:checked, QListView::indicator:checked, QTableView::indicator:checked {{
++    background: {accent}; border-color: {accent}; image: url(CHECK_ICON); }}
+ QGroupBox {{ border: 1px solid {line}; margin-top: 8px; padding-top: 6px; }}
+ QGroupBox::title {{ subcontrol-origin: margin; left: 6px; padding: 0 3px; }}
+ 

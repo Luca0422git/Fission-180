@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Fission 180: the compilers of conda-forge's own pivy builds (pivy-feedstock, read from the
+# packages' info/recipe): Linux gcc with glibc 2.17's sysroot (pivy 0.6.11: gxx 14; 0.6.9: gxx 13),
+# Windows clang with Visual Studio 2022's headers, libraries and linker (pivy 0.6.11: clangxx 22.1
+# + vs2022_win-64 19.44; 0.6.9: clang 19 + vs2019). Visual Studio 2022 is also what FreeCAD's own
+# Windows build uses (package/rattler-build/variants.yaml) and what GitHub's windows-2022 machine has.
+# rattler-build reads this file next to recipe.yaml by itself; build_pc_pivy.sh adds the pins.
+c_compiler:
+  - if: linux
+    then: gcc
+  - if: win
+    then: clang
+cxx_compiler:
+  - if: linux
+    then: gxx
+  - if: win
+    then: clangxx
+cxx_compiler_version:
+  - if: linux
+    then: "14"
+  - if: win
+    then: "22.1"
+c_stdlib:
+  - if: linux
+    then: sysroot
+  - if: win
+    then: vs
+c_stdlib_version:
+  - if: linux
+    then: "2.17"
+  - if: win
+    then: "2022"

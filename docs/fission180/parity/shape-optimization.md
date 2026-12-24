@@ -1,0 +1,72 @@
+# Parity spec: Shape Optimization (outline 7.18)
+
+A study type of the Simulation workspace (`parity/simulation.md`). Spec: `docs/fission180/dev/briefs/next-shape.md`; for people:
+`docs/fission180/shape-optimization.md`. Fusion's behaviour is from Autodesk's public help and lessons, read through search
+results (autodesk.com cannot be opened from the build machine): rows marked G are guesses.
+
+Files: rules `shape_study_core.py`; the study's setup as geometry `shape_setup.py`; study, job and result `shape_study.py`; the
+check `shape_study_check.py`; the body in a program beside this one `shape_study_make.py`; Create Body `shape_study_body.py`;
+dialogs and commands `shape_study_ui.py`; the 3D view and the card `shape_study_view.py`; AI tools `ai/catalog/shape_tools.py`,
+`ai/actions/shape_actions.py`. Engine: `voxel_core.py`, `shape_opt_core.py`; smooth body: `voxelize_core.py`, `voxel_body_core.py`,
+`voxel_solid.py`. Tests: `test_shape_study_core.py`, `headless/shape_study_check.py`, `gui/scenarios/sim_shape_optimization.py`.
+
+| # | Fusion | Fission 180 | |
+|---|---|---|---|
+| S1 | A study type of its own; materials, constraints, loads, load cases as in Static Stress | Same dialogs and items. Refused with the reason: Remote constraint, connectors, thermal loads, a prescribed movement other than 0, Angular Global Load, point masses, Solve Configurations (one configuration at a time) | |
+| S2 | Works on one body or several | One body: the one that is held and loaded; more are refused with a sentence | G |
+| S3 | Preserve Region: box, cylinder, sphere, placed with a click on a face, edge or corner, sized by hand | Same, the size taken from the pick when nothing is typed; also **faces with a depth** | |
+| S4 | A switch keeps what is held or loaded | "Keep what is held or loaded" in Shape Criteria, on; how deep: two cubes unless typed, one layer of cubes at least | |
+| S5 | Symmetry planes, up to three | The three middle planes of the part, each on or off, drawn on the part | G |
+| S6 | Criteria: a target mass in %, the stiffest shape for it; 30 % at first | Same; also a weight in g / kg / oz / lb, or the lightest part with a safety factor (15 at most: a check counts no further). "May move" holds the check of both goals to a largest movement | |
+| S7 | Maximum member size, minimum member size | Thinnest rib; no thickest one | G |
+| S8 | Mesh size | Detail: Coarse, Medium, Fine: about 15,000, 60,000, 200,000 cubes of material | G |
+| S9 | Solves in the cloud, for tokens | On this computer, free, Cancel at any moment; the material is seen going away on the model | |
+| S10 | Load Path Criticality, 0 to 1, with a slider that takes elements away; the mass ratio | **No slider**: nearly every cube ends as material or none, there is no honest scale between. Another weight is another solve. The colours are the stress estimated on the cubes, said so | |
+| S11 | Promote: a rough mesh to draw a new part over | A closed smooth solid with the original's own flat and round faces, as one step of the timeline; or the fine surface as a mesh body | |
+| S12 | The help says the result carries no stresses and needs a stress study of its own | That study is run by the solve itself (Gmsh, CalculiX, the same loads found on the new body by where they are, never by face name) and given to the person with Create Body | |
+| S12b | - | A mesher that refuses the new body gets two other element sizes; then "not checked", without a number. A highest stress at a sharp inside corner of the original is named as one, with the advice to round it. A body made from a result that is not good carries that in its name | |
+| S13 | Results out of date after a change | Same; Create Body then asks for a new solve; a body made before stays | |
+| S14 | (Generative Design: how it is made) | Made: any way, 3D printed without supports, milled, cut through | |
+
+## How the numbers are proven
+
+A pass by less than 1.25 times the wanted safety factor is checked again on a finer mesh, and the lower number counts. The 1.25 rests on
+the parts measured so far (brackets and bars; the largest gap between the usual and a much finer mesh was 1.19), not on a theory.
+
+**The edge of what is held.** A face held rigidly stops being held at its edge all at once. Some loads make a calculated stress there
+that has no highest value: every finer mesh finds a higher one (theory for steel: 1.22 times with elements half as big). Others make
+one that is real. The check meshes those edges finely (a tenth of a hole's radius or of its length, the smaller; of a flat face's
+smaller side), looks at the highest stress outside a narrow band round them (a quarter of the radius or length, a fifth of the smaller
+side), and counts the edge itself with **at most a tenth more than that**. Two solves, the second with elements half as big, say
+whether the mean stress along the edge settles: grown by up to 2 %, the edge counts in full, from 10 % on only with the tenth, evenly
+between. What could not be compared counts in full. The band goes round the edge only: the rest of the held face counts always, so a
+hold that is too weak in its middle is still found.
+
+Why this way: one node's highest stress is chance (on one body it grew 1.11, 1.22 and 1.14 times from mesh to mesh), and an earlier rule
+that let its growth decide gave the same part a safety factor of 1.7 or 2.4 depending on the mesh. The mean along the edge is steady
+(1.004 to 1.03 where the stress is real, 1.17 to 1.26 where it is not), and a real peak runs along the whole bore, so at least nine
+tenths of it are outside the band. The limits were set on plates with holes of 2, 4 and 10 mm radius loaded in nine directions, held flat
+ends of three sections and two free-formed bodies (`held-rim-nodes.md`). The price: up to a tenth of the strength is given away where the
+edge is not real. Not covered: moments and twist, two holes that share a load. The Static Stress study Fission 180 gives you
+with the body does not do this: its number at such an edge depends on its mesh. Checks: `FISSION180_SHAPE_ONLY=rims,hold`.
+
+**A second check that is one.** A smaller element size alone can leave the mesh as it was, where the held edges and the round faces set
+it. So the finer check puts elements half as long at the places the first numbers came from, turns half as far per element, and then
+compares the lengths there: not at least a quarter shorter, there is no second answer, and the card says "could not be checked on a finer
+mesh", in amber. If the body lost more from the first to the second mesh than what is left to the limit (2.43, then 2.19 of 2 asked: 11 %
+lost, 9.5 % left), a third mesh is made. When that is still so there, or it cannot be made, it is no pass: amber, "it still got worse
+with every finer mesh". "Lightest" then tries a stronger part. At a sharp inside corner that is always so: a fillet cures it.
+
+**Flat elements.** Free-formed bodies get a few elements from the mesher that have next to no height. The check asks Gmsh for a second
+pass over the mesh (its Netgen optimizer; no other study does), and looks at the elements its numbers come from: is one flatter than a
+thousandth of an even one, the body is meshed again with elements of 0.85 of the size; still flat, the higher stress of the two counts
+and the notes say so.
+
+**Known: own weight.** A shelf of 400 x 60 x 100 mm held at one end, nothing on it but its own weight, 20 % to stay: with cubes of 10 mm
+the result sags 0.0070 to 0.0095 mm, a plain V of two ribs 0.0032 mm. The study calls it poor. With cubes of 6.7 mm it sags 0.0013 to
+0.0024 mm. A thicker thinnest rib made it worse. The engine's own mark for stiffness reads too high under own weight, so it is not shown.
+Also: a load on a bare edge without a kept area, with ribs of two cubes, may be called poor although the shape is decent.
+
+The forces and moments the cubes get against statics for every kind of load, straight and askew, within 2e-3; the check against a study
+made by hand (the same numbers) and against beam formulas; the whole chain on a bar of 100 x 20 x 40 mm: see
+`headless/shape_study_check.py` (`FISSION180_SHAPE_ONLY=whole`). The engine's published benchmarks are in its own tests.

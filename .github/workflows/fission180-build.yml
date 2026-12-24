@@ -1,0 +1,990 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Fission 180: full build of the fork (C++ and all), producing files Luca downloads and tests:
+#   Windows: the installer (Fission180_...-installer.exe: Program Files\Fission180, Start menu
+#            entry, uninstaller; installs next to FreeCAD) and the portable .7z (unzip
+#            anywhere, run bin\Fission180.exe)
+#   Linux:   .AppImage
+# Before compiling, quick checks (about 10 minutes): every Fission 180 file is installed, the
+# unit tests, and the golden models on the official FreeCAD for Windows. A problem they can
+# find must not cost hours of compiling first.
+# After compiling, the build is uploaded first and then tested (golden models on the built
+# Fission 180): a failing test marks the run red but no longer throws the build away, since a
+# Python problem is fixed by the quick update on top. The GUI scenarios then run on the
+# built Linux AppImage in parallel (4 parts).
+#
+# Started by hand: GitHub > Actions > "Fission 180 build" > Run workflow. It is not run on
+# every push because a build takes hours (free on this public repository, but slow).
+# Pushing a tag named fission180-v* also starts it. A tag push compiles nothing when
+# (job "tested", tools/fission180/tested_build.py):
+#   - the release is already published (a patch release made the tag: fission180-patch-release.yml),
+#   - or a finished build of the same commit passed everything (both platforms, every GUI scenario
+#     part): its files are published, renamed as this build would name them, in minutes.
+# Otherwise it builds and publishes as before.
+#
+# Publishing (brief docs/fission180/dev/briefs/beta-release.md, R3): the last job, "release",
+# makes fission180-release.json, SHA256SUMS.txt and the release notes and, ONLY for a tag
+# (fission180-v<version>, which must match src/Mod/Fission180/VERSION), creates the GitHub Release
+# with the installer, the portable build, the AppImage, the quick update and those files
+# (a pre-release when the version has -beta, -rc...). A run started by hand on a branch does
+# everything except that last step and prints what it would have published (the run summary,
+# and the artifact "release-files"): that is the dry run. It is the only job with write
+# permission (contents: write).
+#
+# Packaging reuses FreeCAD's own pipeline (package/rattler-build, package/WindowsInstaller),
+# rebranded by the branding pass (docs/fission180/core-patches.md #8 to #13): the program is
+# Fission180.exe, settings live in %APPDATA%\Fission180, the installer uses its own registry
+# keys, so a real FreeCAD on the same machine is not touched.
+
+name: Fission 180 build
+
+on:
+  workflow_dispatch:
+    inputs:
+      platforms:
+        description: "Which platforms to build"
+        type: choice
+        default: both
+        options: [both, windows, linux]
+      linux_runner:
+        description: >-
+          Where the Linux build compiles: auto (Luca's home server when the repository variable
+          FISSION180_SELF_HOSTED is "true", else GitHub's), home-server, or github
+        type: choice
+        default: auto
+        options: [auto, home-server, github]
+      skip_scenarios:
+        description: "Skip the GUI scenario parts (a build-machine test only; never for a release)"
+        type: boolean
+        default: false
+      publish:
+        description: >-
+          Publish the GitHub Release. Only a run on a TAG can publish (choose the tag in "Use
+          workflow from"); on a branch nothing is published whatever this says.
+        type: boolean
+        default: false
+      android:
+        description: >-
+          The app for the Quest and Android phones (APK), built on Luca's home server: no, also
+          (with the PC builds), or only (the APK alone)
+        type: choice
+        default: also
+        options: ["no", also, only]
+      ccache_debug:
+        description: >-
+          Windows compile cache diagnosis: compile for 12 minutes with ccache's debug files, print
+          what went into the keys of a few fixed files, then stop (nothing packaged)
+        type: boolean
+        default: false
+  push:
+    tags: ["fission180-v*"]
+
+# One build per branch and platform choice: a Windows-only build does not cancel a
+# running build of both.
+concurrency:
+  group: fission180-build-${{ github.ref }}-${{ github.event.inputs.platforms || 'both' }}-${{ github.event.inputs.android || 'no' }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # A tag push: already released (nothing to do), or a tested build of this commit to publish
+  # (nothing to compile). A run started by hand always builds.
+  tested:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      released: ${{ steps.look.outputs.released }}
+      run: ${{ steps.look.outputs.run }}
+      build_tag: ${{ steps.look.outputs.build_tag }}
+    steps:
+      - name: Checkout (the tool)
+        if: github.event_name == 'push'
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          fetch-depth: 1
+          submodules: false
+          sparse-checkout: tools/fission180/tested_build.py
+          sparse-checkout-cone-mode: false
+
+      - name: Released already, or a tested build of this commit
+        id: look
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          if gh release view "${tag}" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "[Fission 180] ${tag} is already released (a patch release made its tag): nothing to build."
+            echo "## ${tag} is already released: nothing built" >> "$GITHUB_STEP_SUMMARY"
+            echo "released=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "released=false" >> "$GITHUB_OUTPUT"
+          gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/fission180-build.yml/runs?head_sha=${GITHUB_SHA}&status=success&per_page=20" \
+            --jq '.workflow_runs[] | select(.event == "workflow_dispatch") | .id' > candidates.txt || true
+          while read -r id; do
+            [ -n "${id}" ] || continue
+            gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${id}" > run.json
+            gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${id}/jobs?per_page=100" > jobs.json
+            gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${id}/artifacts?per_page=100" > artifacts.json
+            if python3 tools/fission180/tested_build.py check --run run.json --jobs jobs.json \
+                --artifacts artifacts.json --github-output found.txt; then
+              if grep -qx "sha=${GITHUB_SHA}" found.txt; then
+                grep -E '^(run|build_tag)=' found.txt >> "$GITHUB_OUTPUT"
+                echo "## Publishing tested build run ${id} of ${GITHUB_SHA::10}: nothing compiled" >> "$GITHUB_STEP_SUMMARY"
+                exit 0
+              fi
+            fi
+            rm -f found.txt
+          done < candidates.txt
+          echo "[Fission 180] no tested build of ${GITHUB_SHA::10}: building it."
+
+  # The core id: which compiled part this commit has (the last commit that changed anything
+  # outside Fission 180's own module and the docs). Written into the build and into the release's
+  # fission180-release.json: a module-only update is safe only when both ids are the same.
+  # Needs the whole history of those paths (a partial clone: commits and folders, no files).
+  core:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      core: ${{ steps.id.outputs.core }}
+    steps:
+      - name: Checkout (all history, no file contents)
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          sparse-checkout: tools/fission180
+          submodules: false
+
+      - name: Core id
+        id: id
+        run: |
+          core="$(tools/fission180/core_id.sh)"
+          echo "core id: ${core}"
+          echo "core=${core}" >> "$GITHUB_OUTPUT"
+
+  # A minute before hours of compiling: every Fission 180 file must be in the install rules
+  # (run #2 compiled for 4 hours and then lacked 81 of 116 Fission 180 modules).
+  check:
+    needs: tested
+    if: needs.tested.outputs.released != 'true' && needs.tested.outputs.run == ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          fetch-depth: 1
+          submodules: false
+
+      - name: Every Fission 180 file is installed by the build
+        run: tools/fission180/check_install.sh
+
+      # numpy for the unit tests that need it (test_ai_workspaces_core, test_ai_drawing_tools):
+      # GitHub's ubuntu-24.04 runner no longer has it (build run #2, 2026-12-10). The same
+      # packages as the tests workflow (fission180-tests.yml).
+      - name: Test packages
+        run: tools/fission180/gui_env.sh --install
+
+      - name: Unit tests
+        run: tools/fission180/run_tests.sh --only unit --out test-output
+
+  # The golden models on the official FreeCAD for Windows (about 10 minutes): run #3
+  # compiled for 3 hours and then failed 2 golden models only Windows fails.
+  check-windows:
+    needs: tested
+    if: needs.tested.outputs.released != 'true' && needs.tested.outputs.run == ''
+    runs-on: windows-2022
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          fetch-depth: 1
+          submodules: false
+
+      - name: Cache FreeCAD for Windows
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: .fission180-cache/freecad-windows
+          key: freecad-windows-1.1.4
+
+      - name: Golden models on FreeCAD for Windows
+        env:
+          FREECAD_VERSION: "1.1.4"
+        run: bash tools/fission180/windows_golden.sh --stock .fission180-cache/freecad-windows test-output
+
+      - name: Add golden report to the run summary
+        if: always()
+        run: |
+          if [ -f test-output/golden-report.md ]; then cat test-output/golden-report.md >> "$GITHUB_STEP_SUMMARY"; fi
+
+  matrix:
+    needs: [check, check-windows]
+    runs-on: ubuntu-24.04
+    outputs:
+      include: ${{ steps.pick.outputs.include }}
+    steps:
+      # The Linux build may compile on Luca's home server (a self-hosted runner, label
+      # fission180-build, set up 2026-12-11; docs/fission180/self-hosted-runner.md). Its owner's
+      # binding rule: only jobs started by workflow_dispatch or a fission180-v* tag push use it,
+      # never a pull_request / pull_request_target workflow (this workflow has neither; the
+      # event check below makes it explicit). The tests workflow stays on GitHub's runners.
+      - id: pick
+        env:
+          CHOICE: ${{ github.event.inputs.platforms || 'both' }}
+          LINUX_RUNNER: ${{ github.event.inputs.linux_runner || 'auto' }}
+          SELF_HOSTED: ${{ vars.FISSION180_SELF_HOSTED }}
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+        run: |
+          win='{"target":"win-64","os":"windows-2022"}'
+          lin='{"target":"linux-64","os":"ubuntu-22.04"}'
+          allowed=false
+          case "$EVENT" in
+            workflow_dispatch) allowed=true ;;
+            push) case "$REF" in refs/tags/fission180-v*) allowed=true ;; esac ;;
+          esac
+          home=false
+          if [ "$LINUX_RUNNER" = "home-server" ]; then home=true; fi
+          if [ "$LINUX_RUNNER" = "auto" ] && [ "$SELF_HOSTED" = "true" ]; then home=true; fi
+          if [ "$allowed" = true ] && [ "$home" = true ]; then
+            lin='{"target":"linux-64","os":["self-hosted","fission180-build"]}'
+          fi
+          echo "[Fission 180] Linux build on: $lin"
+          case "$CHOICE" in
+            windows) echo "include=[$win]" >> "$GITHUB_OUTPUT" ;;
+            linux) echo "include=[$lin]" >> "$GITHUB_OUTPUT" ;;
+            *) echo "include=[$win,$lin]" >> "$GITHUB_OUTPUT" ;;
+          esac
+
+  build:
+    needs: [matrix, core]
+    if: github.event.inputs.android != 'only'
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.matrix.outputs.include) }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 350
+    steps:
+      # Prevent running out of disk space on Ubuntu runners.
+      - name: Maximize build space
+        if: runner.os == 'Linux' && runner.environment == 'github-hosted'
+        uses: AdityaGarg8/remove-unwanted-software@90e01b21170618765a73370fcc3abbd1684a7793 # v5
+        with:
+          remove-android: 'true'
+          remove-cached-tools: 'true'
+
+      - name: Use drive D for caches (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          echo 'PIXI_CACHE_DIR=D:\rattler' >> "$GITHUB_ENV"
+          echo 'RATTLER_CACHE_DIR=D:\rattler' >> "$GITHUB_ENV"
+
+      - name: Checkout
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          fetch-depth: 2
+          submodules: recursive
+
+      # The file names are Fission180_<build>-Windows-x86_64-py311.7z / -installer.exe and
+      # Fission180_<build>-Linux-x86_64-py311.AppImage: the date and commit, or the tag's name.
+      - name: Build name
+        shell: bash
+        run: |
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            tag="${GITHUB_REF_NAME#fission180-}"
+          else
+            tag="$(date -u +%Y%m%d)-${GITHUB_SHA::8}"
+          fi
+          echo "BUILD_TAG=${tag}" >> "$GITHUB_ENV"
+
+      # Which build this is, for Fission 180 > Diagnostics (commit, date) and for the update check
+      # (core id: fission180/core_info.py). The build installs fission180/*.py from this folder.
+      - name: Write the build ids into the Fission 180 module
+        shell: bash
+        env:
+          CORE_ID: ${{ needs.core.outputs.core }}
+        run: bash tools/fission180/write_build_info.sh --module src/Mod/Fission180 --commit "$GITHUB_SHA" --date "$(date -u +%Y-%m-%d)" --core "$CORE_ID"
+
+      # Luca's home server keeps its home folder between builds (GitHub's runners start empty):
+      # setup-pixi refuses to install over the pixi the last build left there ("Destination file
+      # path /home/runner/.pixi/bin/pixi already exists").
+      - name: Clear the last build's pixi (home server)
+        if: runner.environment == 'self-hosted'
+        shell: bash
+        run: rm -f "$HOME/.pixi/bin/pixi"
+
+      - uses: prefix-dev/setup-pixi@82d477f15f3a381dbcc8adc1206ce643fe110fb7 # v0.9.3
+        with:
+          pixi-version: v0.59.0
+          cache: false
+          run-install: false
+          # The runner is thrown away after the job; the clean-up that deletes pixi.exe failed
+          # with EPERM (file in use) on the fission180-v0.1.0-beta build and turned a green
+          # Windows build red, so the release was skipped.
+          post-cleanup: false
+
+      # ---- Windows: compile cache kept between builds -----------------------
+      # FreeCAD already compiles through ccache (ccache is in the recipe and FreeCAD's
+      # CMakeLists uses it when found), but its cache was thrown away with the machine, so
+      # every build compiled everything (about 3 hours). It is now kept with GitHub's cache:
+      # a later build only compiles the C++ files that changed. The first build fills it.
+      # Every cache step may fail without failing the build: ccache then compiles as before.
+      # The cache folder is set in ccache's system-wide config file, which the build reads
+      # whatever environment pixi and rattler-build pass on to it.
+      # Luca's home server: tools GitHub's Ubuntu image has and the build needs, installed for the
+      # runner's own user (no sudo there): rattler-build looks for patchelf on the PATH (the first
+      # build there compiled everything in 43 min, then stopped: "failed to find `patchelf`").
+      - name: Tools GitHub's runners have (home server)
+        if: runner.os == 'Linux' && runner.environment == 'self-hosted'
+        shell: bash
+        run: |
+          if ! command -v patchelf >/dev/null 2>&1; then pixi global install patchelf; fi
+          command -v patchelf && patchelf --version
+
+      - name: Compile cache settings (Windows)
+        if: runner.os == 'Windows'
+        continue-on-error: true
+        timeout-minutes: 2
+        shell: bash
+        env:
+          CCACHE_DEBUG_RUN: ${{ inputs.ccache_debug == true }}
+        run: |
+          conf="$(cygpath -u "${ALLUSERSPROFILE:-C:\ProgramData}")/ccache"
+          mkdir -p "$conf"
+          # compiler_check = content: the compiler is told by its contents, not by its file time.
+          # A cache entry's key includes the compiler's identity; with ccache's default (mtime) a
+          # runner whose cl.exe has another file time misses every lookup (run 49829013696
+          # restored run 49780979087's cache, same C++, image, packages and folders: 0 of 2600
+          # direct hits; the same as compiler_check on Luca's home server, 2026-12-12).
+          printf 'cache_dir = D:/ccache\nmax_size = 4G\ncompiler_check = content\n' > "$conf/ccache.conf"
+          # (diagnosis: every compile's hash inputs and log, written under D:/ccache-debug)
+          if [ "${CCACHE_DEBUG_RUN}" = "true" ]; then
+            printf 'debug = true\ndebug_dir = D:/ccache-debug\n' >> "$conf/ccache.conf"
+          fi
+          cat "$conf/ccache.conf"
+
+      - name: Restore the compile cache (Windows)
+        if: runner.os == 'Windows'
+        continue-on-error: true
+        timeout-minutes: 20
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: D:\ccache
+          key: ccache-${{ matrix.target }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            ccache-${{ matrix.target }}-
+
+      - name: Compile cache before compiling (Windows)
+        if: runner.os == 'Windows'
+        continue-on-error: true
+        timeout-minutes: 5
+        shell: bash
+        run: |
+          pixi exec --spec ccache -- ccache --zero-stats
+          pixi exec --spec ccache -- ccache --show-config | grep -E "cache_dir|max_size|compiler_check" || true
+          du -sh /d/ccache 2>/dev/null || echo "[Fission 180] no compile cache yet (this build fills it)"
+          # the compiler this runner has (a cache made on a runner whose cl.exe differs cannot be used)
+          for cl in "/c/Program Files/Microsoft Visual Studio/2022/Enterprise/VC/Tools/MSVC/"*/bin/Hostx64/x64/cl.exe; do
+            echo "[Fission 180] cl.exe: ${cl} $(stat -c '%s bytes, modified %y' "${cl}" 2>/dev/null) sha256 $(sha256sum "${cl}" 2>/dev/null | cut -c1-16)"
+          done
+
+      # ---- Linux: the same compile cache (until 2026-12-11 it was Windows only, so every Linux
+      # build compiled all ~2,300 C++ files from nothing, about 2.5 hours, and the GUI scenarios
+      # waited for it). ccache reads its settings from the file below (CCACHE_CONFIGPATH, and the
+      # user config path it uses anyway); base_dir makes the build folder's absolute paths
+      # relative, so a build in another folder still hits; hash_dir off: the folder a file was
+      # compiled in does not count. Every step may fail without failing the build.
+      - name: Compile cache settings (Linux)
+        if: runner.os == 'Linux'
+        continue-on-error: true
+        timeout-minutes: 2
+        shell: bash
+        env:
+          RUNNER_KIND: ${{ runner.environment }}
+        run: |
+          # GitHub's runner: ~/ccache, brought and kept by GitHub's cache (the steps below).
+          # Luca's home server: its own persistent /ccache (CCACHE_DIR in the container), 10 GB.
+          if [ "$RUNNER_KIND" = "self-hosted" ]; then
+            dir="${CCACHE_DIR:-/ccache}"; size="${CCACHE_MAXSIZE:-10G}"; base="/runner"
+          else
+            dir="$HOME/ccache"; size=4G; base="$HOME"
+          fi
+          mkdir -p "$HOME/.config/ccache" "$dir"
+          # compiler_check content: the conda compiler is installed afresh for every build (on the
+          # home server copied across volumes, so its file time changes); ignore_options: conda's
+          # *-prefix-map flags carry the build folder's path and only rename paths in the output.
+          # (The second home-server build, 2026-12-12, hit 0 of 2,571 without these.)
+          printf 'cache_dir = %s\nmax_size = %s\nbase_dir = %s\nhash_dir = false\ncompiler_check = content\nignore_options = -fdebug-prefix-map=* -ffile-prefix-map=* -fmacro-prefix-map=*\n' \
+            "$dir" "$size" "$base" > "$HOME/.config/ccache/ccache.conf"
+          echo "CCACHE_CONFIGPATH=$HOME/.config/ccache/ccache.conf" >> "$GITHUB_ENV"
+          echo "CCACHE_DIR=$dir" >> "$GITHUB_ENV"
+          echo "FISSION180_CCACHE=$dir" >> "$GITHUB_ENV"
+          cat "$HOME/.config/ccache/ccache.conf"
+
+      - name: Restore the compile cache (Linux)
+        if: runner.os == 'Linux' && runner.environment == 'github-hosted'
+        continue-on-error: true
+        timeout-minutes: 20
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/ccache
+          key: ccache-${{ matrix.target }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            ccache-${{ matrix.target }}-
+
+      - name: Compile cache before compiling (Linux)
+        if: runner.os == 'Linux'
+        continue-on-error: true
+        timeout-minutes: 5
+        shell: bash
+        run: |
+          pixi exec --spec ccache -- ccache --zero-stats
+          pixi exec --spec ccache -- ccache --show-config | grep -E "cache_dir|max_size|base_dir|hash_dir" || true
+          du -sh "${FISSION180_CCACHE:-$HOME/ccache}" 2>/dev/null || echo "[Fission 180] no compile cache yet (this build fills it)"
+
+      - name: Compile Fission 180 (takes a long time)
+        id: compile
+        # (a cache diagnosis compiles 12 minutes, then the step is stopped and the job goes on)
+        timeout-minutes: ${{ inputs.ccache_debug == true && 12 || 330 }}
+        continue-on-error: ${{ inputs.ccache_debug == true }}
+        shell: bash
+        env:
+          TARGET_PLATFORM: ${{ matrix.target }}
+        run: |
+          set -euo pipefail
+          python3 package/scripts/write_version_info.py ../freecad_version.txt
+          cd package/rattler-build
+          # A package server that is down for a moment (conda.anaconda.org answered 503 on
+          # 2026-12-22) must not end the build: that is tried again. A compile error is not.
+          log="$RUNNER_TEMP/fission180-compile.log"
+          for try in 1 2 3 4; do
+            if pixi install 2>&1 | tee "$log"; then
+              break
+            fi
+            if [ "$try" = 4 ] || ! tail -n 15 "$log" | grep -qE \
+              "HTTP status server error|error sending request|connection (reset|closed)|dns error"; then
+              exit 1
+            fi
+            echo "[Fission 180] a package server did not answer (try $try): again in $((try * 60)) s"
+            sleep $((try * 60))
+          done
+
+      # Right after compiling, also when compiling failed or was stopped: a later failing
+      # test must not lose 3 hours of cache.
+      - name: Save the compile cache (Windows)
+        if: always() && runner.os == 'Windows' && steps.compile.outcome != 'skipped' && github.ref_type == 'branch'
+        continue-on-error: true
+        timeout-minutes: 20
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: D:\ccache
+          key: ccache-${{ matrix.target }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Compile cache statistics (Windows)
+        if: always() && runner.os == 'Windows' && steps.compile.outcome != 'skipped'
+        continue-on-error: true
+        timeout-minutes: 5
+        shell: bash
+        run: |
+          pixi exec --spec ccache -- ccache --show-stats --verbose
+          du -sh /d/ccache 2>/dev/null || true
+
+      # The diagnosis's result: what went into the cache keys of a few files every build compiles
+      # early (two diagnosis runs one after the other: the second's lookups use the first's
+      # cache; the difference between their printouts is what makes every lookup miss).
+      - name: Compile cache diagnosis (Windows)
+        if: always() && runner.os == 'Windows' && inputs.ccache_debug == true
+        shell: bash
+        run: |
+          pixi exec --spec ccache -- ccache --version | head -1
+          echo "[Fission 180] ccache of the build: $(ls package/rattler-build/.pixi/build/work/*/build_env/Library/bin/ccache.exe 2>/dev/null | head -1)"
+          for name in E57Format.dir/src/BlobNode.cpp E57Format.dir/src/Common.cpp fmt.dir/src/format.cc; do
+            found="$(find /d/ccache-debug -path "*${name//\//*}*" -name '*.ccache-input-text' 2>/dev/null | sort | head -1)"
+            echo "==================== ${name}: ${found:-no debug file}"
+            [ -n "${found}" ] || continue
+            head -c 30000 "${found}"
+            log="${found%.ccache-input-text}.ccache-log"
+            echo "-------------------- its ccache log (without the settings)"
+            [ -f "${log}" ] && grep -v ' Config: ' "${log}" | head -c 12000
+          done
+          echo "[Fission 180] diagnosis run: stopping here (nothing is packaged)"
+          exit 1
+
+      - name: Save the compile cache (Linux)
+        if: always() && runner.os == 'Linux' && runner.environment == 'github-hosted' && steps.compile.outcome != 'skipped' && github.ref_type == 'branch'
+        continue-on-error: true
+        timeout-minutes: 20
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/ccache
+          key: ccache-${{ matrix.target }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+      # ("cacheable calls" above 0 proves the build used the cache; if the folder stayed empty,
+      # the last lines say where ccache put its files instead)
+      - name: Compile cache statistics (Linux)
+        if: always() && runner.os == 'Linux' && steps.compile.outcome != 'skipped'
+        continue-on-error: true
+        timeout-minutes: 5
+        shell: bash
+        run: |
+          pixi exec --spec ccache -- ccache --show-stats --verbose
+          du -sh "${FISSION180_CCACHE:-$HOME/ccache}" 2>/dev/null || true
+          find "$HOME" /tmp -maxdepth 4 -type d -name ccache 2>/dev/null | head -5
+
+      # pivy (Coin's Python bindings) with Fission 180's two fixes, as on the Quest: a field looked
+      # up by name no longer loses 44 bytes for good, and costs about 1 microsecond instead of 28
+      # (tools/fission180/pivy/build_pc_pivy.sh: what, why, how). conda-forge's own pivy recipe and
+      # source plus the two patches, built against exactly the Coin, Python, Qt and SoQt of the
+      # environment pixi made above, and put in place of conda-forge's pivy before the bundle is
+      # made from that environment (after the last `pixi install`: one would put conda-forge's back).
+      # It may fail without failing the build: the environment then keeps conda-forge's pivy, as
+      # before, and the job's last step turns the run red (about 5-15 minutes when it works).
+      - name: pivy with Fission 180's two fixes
+        id: pivy
+        continue-on-error: true
+        timeout-minutes: 60
+        shell: bash
+        env:
+          TARGET_PLATFORM: ${{ matrix.target }}
+        run: bash tools/fission180/pivy/build_pc_pivy.sh --env package/rattler-build/.pixi/envs/default --target "$TARGET_PLATFORM"
+
+      # The renderer of the RENDER workspace (Cycles, Apache-2.0): a program of its own in a folder
+      # of its own, built from its source (about 10 minutes) and kept in the cache until its build
+      # script changes (tools/fission180/render/build_renderer.py: what, why, how; it refuses a file
+      # whose license may not be shipped, and a picture that is not what physics says). It may fail
+      # without failing the build: the workspace's commands are then greyed with the reason, and
+      # the job's last step turns the run red (docs/fission180/core-patches.md #37).
+      - name: The renderer, from the cache
+        id: renderer_cache
+        continue-on-error: true
+        timeout-minutes: 10
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: package/rattler-build/renderer
+          key: fission180-renderer-${{ matrix.target }}-${{ hashFiles('tools/fission180/render/build_renderer.py', 'tools/fission180/render/*.patch', 'tools/fission180/render/*.h') }}
+      - name: The renderer
+        id: renderer
+        if: steps.renderer_cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        timeout-minutes: 90
+        shell: bash
+        run: |
+          python="$(command -v python3 || command -v python || echo package/rattler-build/.pixi/envs/default/bin/python)"
+          # (3 GB of work: gone also when the build of it fails, the packages need the room; a file
+          # Windows still holds must not make a finished renderer a failed one)
+          trap 'rm -rf "$RUNNER_TEMP/r" || true' EXIT
+          "$python" tools/fission180/render/build_renderer.py \
+            --work "$RUNNER_TEMP/r" --out package/rattler-build/renderer
+      # Right after it is made: a failing test later in the job must not lose it.
+      - name: Save the renderer to the cache
+        if: steps.renderer.outcome == 'success' && github.ref_type == 'branch'
+        continue-on-error: true
+        timeout-minutes: 10
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: package/rattler-build/renderer
+          key: ${{ steps.renderer_cache.outputs.cache-primary-key }}
+
+      # Windows: the portable .7z and then the NSIS installer from the same folder
+      # (package/rattler-build/windows/create_bundle.sh, package/WindowsInstaller).
+      - name: Package
+        id: package
+        shell: bash
+        env:
+          TARGET_PLATFORM: ${{ matrix.target }}
+          MAKE_INSTALLER: "true"
+          UPLOAD_RELEASE: "false"
+        run: |
+          set -euo pipefail
+          cd package/rattler-build
+          pixi run -e package create_bundle
+
+      # ---- Linux: upload the built AppImage, then test it ----------------
+      # Uploaded first: a failing test must not throw away an hour of compiling.
+      # The scenarios (about 2 hours on one machine) run afterwards in the "scenarios" job.
+      - name: Upload Linux AppImage
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: Fission180-Linux-${{ env.BUILD_TAG }}
+          path: |
+            package/rattler-build/linux/Fission180_*.AppImage
+            package/rattler-build/linux/*-SHA256.txt
+          retention-days: 30
+          compression-level: 0
+          # a re-run of a failed job uploads again under the same name
+          overwrite: true
+
+      - name: Test the Linux build (unit, golden models, GUI smoke and journey)
+        if: runner.os == 'Linux'
+        run: |
+          # (Luca's home server has these packages in its image and no sudo: nothing to install)
+          if [ "${{ runner.environment }}" != "self-hosted" ]; then tools/fission180/gui_env.sh --install; fi
+          image=$(ls package/rattler-build/linux/Fission180_*.AppImage | head -1)
+          mkdir -p .fission180-cache/fission180
+          (cd .fission180-cache/fission180 && "$GITHUB_WORKSPACE/$image" --appimage-extract >/dev/null)
+          tools/fission180/run_tests.sh --freecad .fission180-cache/fission180 --out test-output --only base
+
+      # ---- Windows: upload the installer and the portable build, then test ---
+      # Uploaded first: a failing test must not throw away 3 hours of compiling (run #3).
+      - name: Upload Windows installer
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: Fission180-Windows-installer-${{ env.BUILD_TAG }}
+          path: |
+            package/rattler-build/windows/*-installer.exe
+            package/rattler-build/windows/*-installer.exe-SHA256.txt
+          retention-days: 30
+          compression-level: 0
+          # a re-run of a failed job uploads again under the same name
+          overwrite: true
+
+      - name: Upload Windows portable build
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: Fission180-Windows-portable-${{ env.BUILD_TAG }}
+          path: |
+            package/rattler-build/windows/*.7z
+            package/rattler-build/windows/*.7z-SHA256.txt
+          retention-days: 30
+          compression-level: 0
+          # a re-run of a failed job uploads again under the same name
+          overwrite: true
+
+      - name: Test the Windows build (golden models)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: bash tools/fission180/windows_golden.sh --built package/rattler-build/windows test-output
+
+      # Fission 180: the installer over a running AI connector and over a file in use, and the
+      # uninstaller: never half a Fission 180 (docs/fission180/core-patches.md #19)
+      - name: Test the Windows installer (install over a running AI connector)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem package/rattler-build/windows/*-installer.exe | Select-Object -First 1
+          tools/fission180/test_installer.ps1 -Installer $exe.FullName
+
+      - name: Add golden report to the run summary
+        if: always()
+        shell: bash
+        run: |
+          if [ -f test-output/golden-report.md ]; then cat test-output/golden-report.md >> "$GITHUB_STEP_SUMMARY"; fi
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: test-output-${{ matrix.target }}
+          path: test-output/
+          retention-days: 30
+
+      # What was packed has pivy with Fission 180's two fixes (step "pivy with Fission 180's two
+      # fixes") and pivy's licence text: the Linux AppDir the AppImage was made from, the Windows
+      # bundle the .7z and the installer were made from, each with its own Python. Last, so a
+      # missing fix turns the run red without skipping the tests above or losing the uploads.
+      - name: The packed pivy has Fission 180's two fixes
+        if: always() && steps.package.outcome == 'success'
+        shell: bash
+        env:
+          PIVY_STEP: ${{ steps.pivy.outcome }}
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            py="$(ls -d package/rattler-build/windows/Fission180_*/bin/python.exe | head -1)"
+          else
+            py="package/rattler-build/linux/AppDir/usr/bin/python"
+          fi
+          echo "[Fission 180] pivy step: ${PIVY_STEP}; checking the pivy of ${py}"
+          "$py" -I tools/fission180/pivy/check_pivy.py --installed
+
+      # What was packed has the renderer, and it makes the two pictures physics knows.
+      - name: The packed renderer renders
+        if: always() && steps.package.outcome == 'success'
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            home="$(ls -d package/rattler-build/windows/Fission180_*/ | head -1)"
+          else
+            home="package/rattler-build/linux/AppDir/usr/"
+          fi
+          py="${home}bin/python"  # (not `ls` of both: one of them is never there, and pipefail ends the step)
+          if [ -f "${py}.exe" ]; then py="${py}.exe"; fi
+          "$py" -I tools/fission180/render/test_scene.py "${home}fission180-renderer"
+
+  # The GUI scenarios on the built Linux AppImage, in 11 parts side by side (as fission180-tests.yml). They test the
+  # C++ fixes through the interface; the uploads above do not wait for them. The same machine
+  # image and GUI environment (tools/fission180/gui_env.sh) as the tests workflow's scenario parts,
+  # so a scenario green there is green here unless the compiled program differs. A failed part
+  # can be run again on its own (Re-run failed jobs): it downloads this run's AppImage again,
+  # nothing is compiled (docs/fission180/dev/gui-tests.md).
+  # The app for the Quest and Android phones and tablets (APK): Luca's home server only (its
+  # /android-cache keeps the toolchain and every Android library between builds; the first build
+  # makes them all, several hours; later ones only what changed). The signing key comes from two
+  # GitHub secrets into a temporary folder that is deleted at the end: the server never keeps it
+  # (docs/fission180/quest-native/apk-releases.md). The runner has no sudo; tools are in its image.
+  android:
+    needs: [tested, core]
+    # A tag build that compiles (no tested build of its commit: tested.run empty) makes one too,
+    # so a release always carries the APK; a tag build that publishes a tested build takes that
+    # build's APK and compiles nothing here.
+    if: >-
+      ${{ (github.event_name == 'workflow_dispatch'
+      && (github.event.inputs.android == 'also' || github.event.inputs.android == 'only'))
+      || (github.event_name == 'push' && needs.tested.outputs.released != 'true'
+      && needs.tested.outputs.run == '') }}
+    runs-on: [self-hosted, fission180-build]
+    timeout-minutes: 720
+    permissions:
+      contents: read
+    env:
+      F180_ANDROID: /android-cache
+    steps:
+      - name: Checkout
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          fetch-depth: 1
+          submodules: recursive
+
+      - name: Build name
+        run: |
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            tag="${GITHUB_REF_NAME#fission180-}"
+          else
+            tag="$(date -u +%Y%m%d)-${GITHUB_SHA::8}"
+          fi
+          echo "BUILD_TAG=${tag}" >> "$GITHUB_ENV"
+
+      - name: Write the build ids into the Fission 180 module
+        env:
+          CORE_ID: ${{ needs.core.outputs.core }}
+        run: bash tools/fission180/write_build_info.sh --module src/Mod/Fission180 --commit "$GITHUB_SHA" --date "$(date -u +%Y-%m-%d)" --core "$CORE_ID"
+
+      - name: The signing key (from GitHub secrets, for this job only)
+        env:
+          KEYSTORE_B64: ${{ secrets.FISSION180_ANDROID_KEYSTORE }}
+          KEYSTORE_PASS: ${{ secrets.FISSION180_ANDROID_KEYSTORE_PASS }}
+        run: |
+          keys="${RUNNER_TEMP}/f180-keys"
+          rm -rf "${keys}"
+          mkdir -m 700 "${keys}"
+          if [ -n "${KEYSTORE_B64}" ] && [ -n "${KEYSTORE_PASS}" ]; then
+            printf '%s' "${KEYSTORE_B64}" | base64 -d > "${keys}/fission180-debug.keystore"
+            printf '%s\n' "${KEYSTORE_PASS}" > "${keys}/fission180-debug.pass"
+            chmod 600 "${keys}"/*
+            echo "[Fission 180] signing key: from the repository's secrets"
+          else
+            echo "::warning::The secrets FISSION180_ANDROID_KEYSTORE and FISSION180_ANDROID_KEYSTORE_PASS are not set: everything is built, but the APK step stops (it signs only with the kept key). docs/fission180/quest-native/apk-releases.md, \"The signing key\"."
+          fi
+          echo "F180_KEYS=${keys}" >> "$GITHUB_ENV"
+
+      - name: Build and check the APK
+        run: tools/fission180/android/build_all.sh --out "out/Fission180_${BUILD_TAG}-Android-arm64.apk"
+
+      - name: Remove the signing key
+        if: always()
+        run: rm -rf "${RUNNER_TEMP}/f180-keys"
+
+      - name: Upload the APK
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: Fission180-Android-${{ env.BUILD_TAG }}
+          path: out/*.apk
+          retention-days: 30
+          compression-level: 0
+          overwrite: true
+
+  scenarios:
+    needs: [matrix, build]
+    # skip_scenarios (a build-machine test) never applies to tag builds (they have no inputs)
+    if: >-
+      ${{ !cancelled() && contains(needs.matrix.outputs.include, 'linux-64')
+      && github.event.inputs.skip_scenarios != 'true' && github.event.inputs.android != 'only' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ["1/11", "2/11", "3/11", "4/11", "5/11", "6/11", "7/11", "8/11", "9/11", "10/11", "11/11"]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          fetch-depth: 1
+          submodules: false
+
+      - name: Get the AppImage built above
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern 'Fission180-Linux-*' --dir built || true
+          image=$(find built -name 'Fission180_*.AppImage' 2>/dev/null | head -1)
+          if [ -z "$image" ]; then
+            echo "::error::No Linux AppImage in this run: the Linux build did not finish (see its own log), so the scenarios cannot run."
+            exit 1
+          fi
+          chmod +x "$image"
+          mkdir -p .fission180-cache/fission180
+          (cd .fission180-cache/fission180 && "$GITHUB_WORKSPACE/$image" --appimage-extract >/dev/null)
+
+      - name: Scenarios ${{ matrix.shard }}
+        run: |
+          tools/fission180/gui_env.sh --install
+          tools/fission180/run_tests.sh --freecad .fission180-cache/fission180 --out test-output --only scenarios --shard ${{ matrix.shard }}
+
+      - name: Name of the reports
+        if: always()
+        run: echo "PART=$(echo '${{ matrix.shard }}' | cut -d/ -f1)" >> "$GITHUB_ENV"
+
+      - name: Upload scenario reports
+        if: always()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: scenarios-linux-${{ env.PART }}
+          path: test-output/
+          retention-days: 14
+
+  # The GitHub Release. Needs both builds (their uploads are the files); everything but the last
+  # step also runs on a manual run on a branch, as a dry run that prints the notes and the
+  # json. The only job that may write to the repository.
+  release:
+    needs: [tested, core, matrix, build, android]
+    # this run's build, or (a tag push) a tested build of the same commit; never a released tag.
+    # It waits for the APK when this run builds one (android: also) and takes it with the PC
+    # files ("Get the built files": Fission180-*); a failed APK build stops the release.
+    if: >-
+      ${{ !cancelled() && needs.core.result == 'success' && needs.tested.outputs.released != 'true'
+      && (needs.build.result == 'success' || needs.tested.outputs.run != '')
+      && (needs.android.result == 'success' || needs.android.result == 'skipped') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      actions: read
+    env:
+      CORE_ID: ${{ needs.core.outputs.core }}
+      PLATFORMS: ${{ github.event.inputs.platforms || 'both' }}
+      # only a tag publishes (a push of the tag, or a manual run on the tag with publish ticked)
+      PUBLISH: ${{ github.ref_type == 'tag' && (github.event_name == 'push' || github.event.inputs.publish == 'true') }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          fetch-depth: 1
+          submodules: false
+
+      # The tag names the release; the number inside the program is src/Mod/Fission180/VERSION.
+      # A release whose tag and VERSION differ would be offered to people forever (the program
+      # would never think it is up to date), so that stops here.
+      - name: Tag and version
+        run: |
+          version="$(tr -d '[:space:]' < src/Mod/Fission180/VERSION)"
+          # the update line (src/Mod/Fission180/LINE): its tag prefix, fission180-v for main
+          # (docs/superpowers/specs/2026-12-10-update-lines-design.md; the only line since VR
+          # joined it as a beta in 0.1.0-beta.4.5.0: the experimental-vr line ended)
+          line="$(python3 -c 'import sys; sys.path.insert(0, "src/Mod/Fission180"); from fission180 import program_line; print(program_line())')"
+          want="$(python3 -c 'import sys; sys.path.insert(0, "src/Mod/Fission180"); from fission180 import version_core as v; print(v.tag_for(sys.argv[1], sys.argv[2]) or "")' "${version}" "${line}")"
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            tag="${GITHUB_REF_NAME}"
+            if [ "${tag}" != "${want}" ]; then
+              echo "::error::The tag ${tag} does not match src/Mod/Fission180/VERSION (${version}) and LINE (${line}): the tag must be ${want}."
+              exit 1
+            fi
+          else
+            tag="${want}"
+          fi
+          echo "VERSION=${version}" >> "$GITHUB_ENV"
+          echo "LINE=${line}" >> "$GITHUB_ENV"
+          echo "TAG=${tag}" >> "$GITHUB_ENV"
+          echo "Release ${tag}: publish=${PUBLISH}, platforms=${PLATFORMS}, core=${CORE_ID}"
+
+      - name: Get the built files
+        env:
+          TESTED_RUN: ${{ needs.tested.outputs.run }}
+          TESTED_TAG: ${{ needs.tested.outputs.build_tag }}
+        run: |
+          if [ -n "${TESTED_RUN}" ]; then
+            # the tested build's files, named as this build would name them (v<version>)
+            gh run download "$TESTED_RUN" --repo "$GITHUB_REPOSITORY" --pattern 'Fission180-*' --dir assets
+            python3 tools/fission180/tested_build.py rename --dir assets --build-tag "$TESTED_TAG" --version "$VERSION"
+          else
+            gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern 'Fission180-*' --dir assets
+          fi
+
+      # The quick update of this very commit: the module only, with the core id, for builds
+      # that have the same compiled part (tools/fission180/make_quick_update.sh).
+      - name: Quick update (Fission 180 module only)
+        run: |
+          mkdir -p assets/quick-update
+          tools/fission180/make_quick_update.sh --out quick-update-folder \
+            --zip "assets/quick-update/Fission180-quick-update-${TAG#fission180-}.zip" \
+            --commit "$GITHUB_SHA" --date "$(date -u +%Y-%m-%d)" --core "$CORE_ID"
+
+      - name: Notes, fission180-release.json and SHA256SUMS.txt
+        run: |
+          require=""
+          if [ "${PLATFORMS}" = "both" ]; then require="--require-all"; fi
+          python3 tools/fission180/make_release_files.py --tag "$TAG" --core "$CORE_ID" \
+            --assets assets --out release-files --list-file attach.txt --line "$LINE" ${require}
+          cp "assets/quick-update/Fission180-quick-update-${TAG#fission180-}.zip" release-files/
+          {
+            echo "## Release ${TAG} ($( [ "${PUBLISH}" = "true" ] && echo "published" || echo "dry run: nothing published" ))"
+            echo
+            echo "Core id: \`${CORE_ID}\`"
+            echo
+            echo "To try Update now with these files without publishing: tools/fission180/fake_release_server.py (its first lines say how)."
+            echo
+            echo "### Release notes"
+            cat release-files/release-notes.md
+            echo
+            echo "### fission180-release.json"
+            echo '```json'
+            cat release-files/fission180-release.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "---- files that would be attached:"
+          cat attach.txt
+
+      - name: Upload the release files (dry run result)
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: release-files-${{ env.TAG }}
+          path: release-files/
+          retention-days: 30
+          compression-level: 0
+
+      # The only step that publishes. A pre-release when the version has a pre-release part
+      # (-beta, -beta.2, -rc.1): the update check treats those as betas.
+      - name: Publish the GitHub Release
+        if: env.PUBLISH == 'true'
+        run: |
+          flags=()
+          title="Fission 180 ${VERSION}"
+          case "${VERSION}" in *-*) flags+=(--prerelease) ;; esac
+          if [ "${LINE}" != "main" ]; then  # a test line: never GitHub's "Latest release"
+            flags=(--prerelease --latest=false)
+            label="$(python3 -c 'import sys; sys.path.insert(0, "src/Mod/Fission180"); from fission180 import version_core as v; print(v.line_label(sys.argv[1]))' "${LINE}")"
+            title="Fission 180 ${label} ${VERSION}"
+          fi
+          mapfile -t files < attach.txt
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "${title}" --notes-file release-files/release-notes.md \
+            "${flags[@]}" "${files[@]}"
+          echo "Published: https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}" >> "$GITHUB_STEP_SUMMARY"

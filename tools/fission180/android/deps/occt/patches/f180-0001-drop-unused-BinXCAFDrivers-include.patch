@@ -1,0 +1,49 @@
+Fission 180: drop an unused include so OCCT builds with only the toolkits FreeCAD needs.
+
+The DE providers of STEP, IGES, STL and glTF (toolkits TKDESTEP, TKDEIGES, TKDESTL, TKDEGLTF) include
+BinXCAFDrivers.hxx, a header of TKBinXCAF, but never use the class (no BinXCAFDrivers:: call; the
+"BinXCAF" in RWGltf_Provider.cxx is only a format name string). TKBinXCAF is not among the toolkits
+these four depend on (src/TK*/EXTERNLIB), so a build without it stops at this line. Removing the
+include changes no code: the header only declares the BinXCAFDrivers class. The desktop libraries
+of these toolkits do not need TKBinXCAF either (readelf -d of conda-forge occt 7.8.1 build 203).
+
+--- a/src/IGESCAFControl/IGESCAFControl_Provider.cxx
++++ b/src/IGESCAFControl/IGESCAFControl_Provider.cxx
+@@ -13,7 +13,6 @@
+ 
+ #include <IGESCAFControl_Provider.hxx>
+ 
+-#include <BinXCAFDrivers.hxx>
+ #include <IGESCAFControl_ConfigurationNode.hxx>
+ #include <IGESCAFControl_Reader.hxx>
+ #include <IGESCAFControl_Writer.hxx>
+--- a/src/RWGltf/RWGltf_Provider.cxx
++++ b/src/RWGltf/RWGltf_Provider.cxx
+@@ -13,7 +13,6 @@
+ 
+ #include <RWGltf_Provider.hxx>
+ 
+-#include <BinXCAFDrivers.hxx>
+ #include <Message.hxx>
+ #include <RWGltf_CafWriter.hxx>
+ #include <TDocStd_Document.hxx>
+--- a/src/RWStl/RWStl_Provider.cxx
++++ b/src/RWStl/RWStl_Provider.cxx
+@@ -13,7 +13,6 @@
+ 
+ #include <RWStl_Provider.hxx>
+ 
+-#include <BinXCAFDrivers.hxx>
+ #include <BRep_Builder.hxx>
+ #include <Message.hxx>
+ #include <RWStl.hxx>
+--- a/src/STEPCAFControl/STEPCAFControl_Provider.cxx
++++ b/src/STEPCAFControl/STEPCAFControl_Provider.cxx
+@@ -13,7 +13,6 @@
+ 
+ #include <STEPCAFControl_Provider.hxx>
+ 
+-#include <BinXCAFDrivers.hxx>
+ #include <Interface_Static.hxx>
+ #include <Message.hxx>
+ #include <StepData_StepModel.hxx>

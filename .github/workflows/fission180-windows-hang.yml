@@ -1,0 +1,74 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# AI calls that hang, on Windows: the calculation is stopped by ending the program and starting it
+# again, and Windows does both in its own way (jobs, files another program has open). Luca runs
+# Fission 180 on Windows, and the other tests run it on Linux: FreeCAD for Windows with Fission 180
+# as an add-on, without a window and in its window (tools/fission180/windows_hang.sh).
+name: Fission 180 Windows AI calls
+
+on:
+  push:
+    branches: [develop, "claude/**"]
+    paths:
+      - src/Mod/Fission180/fission180/ai/bridge*.py
+      - src/Mod/Fission180/fission180/ai/fission180_mcp.py
+      - src/Mod/Fission180/fission180/ai/journal.py
+      - src/Mod/Fission180/fission180/ai/leash.py
+      - src/Mod/Fission180/fission180/ai/nurse.py
+      - src/Mod/Fission180/fission180/ai/window_safe.py
+      - src/Mod/Fission180/fission180/ai/worker.py
+      - src/Mod/Fission180/fission180/os_files.py
+      - src/Mod/Fission180/Fission180Tests/headless/hang_check.py
+      - src/Mod/Fission180/Fission180Tests/headless/pretend_tools.py
+      - tools/fission180/windows_hang.sh
+      - .github/workflows/fission180-windows-hang.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fission180-windows-hang-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FREECAD_VERSION: "1.1.4"
+
+jobs:
+  hang:
+    name: tests (Windows AI calls)
+    runs-on: windows-2022
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          fetch-depth: 1
+          submodules: false
+
+      - name: Cache FreeCAD ${{ env.FREECAD_VERSION }} for Windows
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: .fission180-cache/freecad-windows
+          key: freecad-windows-${{ env.FREECAD_VERSION }}
+
+      - name: AI calls that hang, on FreeCAD for Windows
+        run: bash tools/fission180/windows_hang.sh --stock .fission180-cache/freecad-windows test-output
+
+      - name: Add the checks to the run summary
+        if: always()
+        run: |
+          for f in test-output/hang-headless.txt test-output/hang-window.txt; do
+            if [ -f "$f" ]; then
+              { echo "### $(basename "$f" .txt)"; echo '```'; cat "$f"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+            fi
+          done
+
+      - name: Upload the reports
+        if: always()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: fission180-test-output-windows-hang
+          path: test-output/
+          retention-days: 14
