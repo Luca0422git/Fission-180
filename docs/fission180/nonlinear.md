@@ -89,6 +89,8 @@ A spring steel clip is pushed open by 20 N.
 
 ## Snap fits and pressing parts together
 
+> **Still grey in the list: Quasi-Static Event Simulation.** Not all of its checks pass yet, so it cannot be made. This is how it will work.
+
 SIMULATION > New Simulation Study > **Quasi-Static Event Simulation** follows parts that move and meet, slowly: does the hook
 break when the lid clicks on? How hard must I push? Does the pin stay in?
 
@@ -122,6 +124,8 @@ Good to know: move a part by a distance, not by a force. Past its tightest point
 rigid bodies pass through each other. Nothing swings in this study: a drop or a blow is not for it, but for the next one.
 
 ## Drops and impacts
+
+> **Still grey in the list: Event Simulation.** Not all of its checks pass yet, so it cannot be made. This is how it will work.
 
 SIMULATION > New Simulation Study > **Event Simulation** follows a very short moment in which speed and weight matter: a phone that lands
 on concrete, a hammer on a bracket, a ball against a guard. It shows how hard the hit is, where the part is stressed, whether it stays bent and how it
