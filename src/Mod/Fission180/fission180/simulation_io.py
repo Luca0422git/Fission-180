@@ -912,6 +912,8 @@ def frd_times(path):
     out = []
     with open(path, encoding="utf-8", errors="replace") as handle:
         for line in handle:
+            if not line.endswith("\n"):
+                break  # (a solver that was stopped: it was still writing this line)
             if line.startswith("  100C"):
                 t = float(line[12:24])
                 if not out or t != out[-1]:
@@ -931,6 +933,8 @@ def read_fields(path, wanted, cancelled=None, times=None, keep=None):
     now = 0.0
     with open(path, encoding="utf-8", errors="replace") as handle:
         for line in handle:
+            if not line.endswith("\n"):
+                break  # (as in frd_times: a block without its end is not taken either)
             head = line[:3]
             if head == " -1":
                 if name is None:

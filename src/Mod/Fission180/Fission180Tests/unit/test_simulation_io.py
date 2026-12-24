@@ -538,5 +538,29 @@ class TieCards(unittest.TestCase):
         self.assertEqual(sio.tie_cards(self.mesh(), ties), ([], [("A and B", 0)]))
 
 
+class TestStoppedSolver(unittest.TestCase):
+    """A solver the person stops ends in the middle of a line of its results (GitHub, 2026-12-24: int(' '))."""
+
+    def test_cut_at_every_place(self):
+        def moment(number, time):
+            rows = "".join(" -1%10d%12.5E%12.5E%12.5E\n" % (node, time, node, 0.0) for node in (1, 2, 3))
+            return "    1PSTEP%26d%12d%12d\n  100CL  101%12.5E%12d\n -4  DISP        4    1\n" % (number, 1, number, time, 3) + "".join(
+                " -5  %-12s1    2    %d    0\n" % (name, k) for k, name in enumerate(("D1", "D2", "D3"), 1)) + rows + " -3\n"
+
+        first, second = moment(1, 0.25), moment(2, 0.5)
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "case.frd")
+            for end in range(len(second) + 1):
+                with open(path, "w", encoding="utf-8", newline="") as handle:
+                    handle.write(first + second[:end])
+                times = []
+                found = sio.read_fields(path, ("DISP",), times=times)
+                whole = 2 if end == len(second) else 1
+                self.assertEqual((len(found), times), (whole, [0.25, 0.5][:whole]), end)
+                self.assertEqual(found[0][2], [1, 2, 3])
+                self.assertEqual(found[0][3].tolist()[2], [0.25, 3.0, 0.0])
+                self.assertIn(sio.frd_times(path), ([0.25], [0.25, 0.5]), end)
+
+
 if __name__ == "__main__":
     unittest.main()
