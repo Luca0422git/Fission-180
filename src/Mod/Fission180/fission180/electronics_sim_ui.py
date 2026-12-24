@@ -16,6 +16,7 @@ from . import electronics_draw as draw
 from .compat import QtCore, QtWidgets
 from .ecad import model as m
 from .ecad import netlist, sch_ops, sim_setup, spice, spice_design, spice_verdict
+from .ecad.model import Fact
 from .electronics_draw import Item
 from .electronics_plot import Curve, Plot
 from .electronics_sch_panels import _Wrapped
@@ -746,7 +747,7 @@ class SimPanel(QtWidgets.QScrollArea):
         if kind == "finding":
             self.page.check()  # (of the drawing as it is now)
             if not self.page.errors.open(which):
-                self.page.tell("The check does not find that any more.")
+                self.page.tell(Fact("The check does not find that any more."))
             return
         line = self.verdict.lines[which]
         if line.offer:  # (this run cannot show it: the one that does)
@@ -850,7 +851,7 @@ class SimPanel(QtWidgets.QScrollArea):
         try:
             with open(path, "w", encoding="utf-8") as handle:
                 handle.write(text.replace("\t", ",") if path.lower().endswith(".csv") else text)
-            self.page.tell("Saved: %s" % path)
+            self.page.tell(Fact("Saved: %s" % path))
         except OSError as exc:
             self.page.tell("It could not be saved: %s" % exc)
 

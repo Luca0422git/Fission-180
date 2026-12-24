@@ -722,7 +722,18 @@ def _sync(obj, design, report):
     _text(board, NOTES, notes)
     if fresh:
         doc.recompute(fresh)
+    if report.made or not before:
+        _settled(board)
     return board
+
+
+def _settled(board):
+    """Components and origins hold nothing to work out, but new ones wait for a recompute ("touched"): the next Undo
+    then builds the whole design again, and a design saved like that is worked out again when it is opened."""
+    for part in [board] + [one for one in board.Group if one.TypeId == "App::Part"]:
+        for one in [part] + ([part.Origin] + list(part.Origin.OutListRecursive) if part.Origin is not None else []):
+            if not {"Invalid", "Error"} & set(one.State):
+                one.purgeTouched()
 
 
 def _sync_board(doc, board, design, group, fresh, report):

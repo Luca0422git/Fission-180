@@ -868,6 +868,12 @@ class TimelineWidget(QtWidgets.QWidget):
         plane_resize.install()  # and a selected one can be resized by dragging its edges
         opened_look.install()  # a design saved without a window opens showing its parts
         components.install_root_origin()  # a design of components only: its root Origin
+        self.watch()
+        self.refresh()
+        self._timer.start()
+
+    def watch(self):
+        """The settle after every recompute and the recompute after Undo, also while the timeline is away."""
         try:
             ops.install_guard(_defer)
             if self._undo_watch is None:
@@ -875,8 +881,16 @@ class TimelineWidget(QtWidgets.QWidget):
                 App.addDocumentObserver(self._undo_watch)
         except Exception as exc:
             warn("timeline: %s" % exc)
-        self.refresh()
-        self._timer.start()
+
+    def away(self):
+        """Not seen, but the design in front is edited all the same (a schematic, a 2D board): nothing is read for
+        steps nobody sees, and watch() goes on. With stop() an Undo on the board left the steps of its enclosure
+        "touched"; that was saved, and the design opened again counted as changed (2026-12-24)."""
+        self._timer.stop()
+        self._play_timer.stop()
+        self.unhover()
+        self._sig = None  # (read again when it comes back)
+        self.watch()
 
     def stop(self):
         self._timer.stop()
@@ -948,7 +962,8 @@ class TimelineWidget(QtWidgets.QWidget):
                 ops.recompute_kept(doc)
             ops.remember_references(doc)  # (nothing was rebuilt: what the next edit starts from)
             ops.show_marker_state(doc)  # sketches/planes drawn as the marker says
-            self.refresh(force=True)
+            if not _HOLDS:  # (away: read when it comes back)
+                self.refresh(force=True)
         except Exception as exc:
             warn("timeline after undo: %s" % exc)
 
@@ -2117,17 +2132,21 @@ _HOLDS = {}
 _SHOW_AFTER = [False]
 
 
-def hold(reason, on):
-    """`reason`'s page is in front (on) or not: the timeline away / back. Never raises."""
+def hold(reason, on, edits=False):
+    """`reason`'s page is in front (on) or not: the timeline away / back. `edits`: the page edits the
+    design (electronics), so what follows an Undo or a recompute still runs. Never raises."""
     try:
         dock = _ensure_dock()
         if on:
             if not _HOLDS:
                 _SHOW_AFTER[0] = dock.isVisible()
+            away = edits and (reason not in _HOLDS or dock.isVisible())  # (once, not at every call)
             _HOLDS[reason] = True
             if dock.isVisible():
                 dock.widget().stop()
                 dock.hide()
+            if away:
+                dock.widget().away()
         elif _HOLDS.pop(reason, None) and not _HOLDS and _SHOW_AFTER[0]:
             _SHOW_AFTER[0] = False
             show()
