@@ -24,6 +24,8 @@ SHUT = -0.85  # and from here on the facets are made half as big there
 NEEDLE = 0.02  # cubes: a shorter edge or a lower face is one
 NARROW = 0.05  # cubes: and up to here it is mended where that can be done
 TURNS = 8  # tries to mend it
+FLAT = 0.001  # a tetrahedron as flat as this gives a false peak of stress: the solid is made another way
+MESHED = (3.86, 2.57)  # cubes: the size of the elements in the trial meshes
 SPENT = 45000  # facets in all these tries together: about two minutes; then the best so far, or a refusal
 MOST = 2500  # faces of a form (form_wrap.MOST: more is no pleasure to edit)
 
@@ -61,29 +63,132 @@ def solid(grid, density, shape, keep=(), volume=None, known=None, faces=FACES, s
             raise core.Stopped()
 
     say(0.7)
-    # Big flat facets round a narrow neck can fold through one another, and OpenCASCADE calls that valid: no program can mesh
-    # it for a strength check. So facets and solid are looked at, and made anew with facets of another size where that is so.
-    out, tries, needles, work.spent = None, 0, "", 0
     if facts["pieces"] == 1 and abs(facts["volume"] / core._volume(*core._closed(*inside, "The part")) - 1.0) < 1e-9:
         out = shape.Solids[0] if len(shape.Solids) == 1 else shape  # (nothing is taken away)
-    worst = ""
-    for size in SIZES if out is None else ():
-        tries += 1
-        made, left = _one_solid(work, shape, volumes, facts, faces, size, lambda: say(0.7 + 0.28 * tries / (tries + 2.0)))
-        if made is None:
-            worst = left or worst
-        elif out is None or not left:
-            out, needles = made, left
-        # (tiny edges alone can be meshed, with a few poor elements: better than nothing where none of three sizes is without)
-        if work.spent >= 0.9 * SPENT or out is not None and (not needles or tries >= 3):
-            break
-    if out is None:
-        raise VoxelError("The body could not be made into a clean solid (%s). Try cubes of another size." % worst)
+        best = Try(out, "", None, 1)
+    else:
+        best = _sizes(work, shape, volumes, facts, faces, say, 0.7)
+    if not best.good:
+        # another surface altogether, with other small places: the better of the two is taken
+        other = work.anew()
+        other.tell = lambda fraction, words: say(0.85, words)
+        try:
+            q, u, more = other.run(volume)
+            second = _sizes(other, shape, volumes, more, faces, say, 0.88)
+            second.tries += best.tries
+            if second.rank < best.rank and abs(more["volume"] - work.asked) <= max(
+                    abs(facts["volume"] - work.asked), 0.01 * work.asked):
+                best, work, points, triangles, facts = second, other, q, u, more
+        except VoxelError:
+            pass  # (the first one's words count)
+    if best.shape is None:
+        raise VoxelError("The body could not be made into a clean solid (%s). Try cubes of another size." % best.words)
+    out = best.shape
     facts.update(
         valid=bool(out.isValid()), faces=len(out.Faces), solid_volume=out.Volume, solid_pieces=len(out.Solids),
-        solid_deviation=_apart(out, points, triangles, grid.step), tries=max(tries, 1), needles=needles)
+        solid_deviation=_apart(out, points, triangles, grid.step), tries=best.tries, needles=best.words, quality=best.quality)
     say(1.0, "Done")
     return Solid(out, points, triangles, facts, work, shape, volumes)
+
+
+class Try:
+    """One solid that came out: what is still wrong with it (words), how flat its worst tetrahedron is, how many it took."""
+
+    def __init__(self, shape, words, quality, tries):
+        self.shape, self.words, self.quality, self.tries = shape, words, quality, tries
+
+    @property
+    def rank(self):  # (the less the better)
+        flat = self.quality is not None and self.quality < FLAT
+        return self.shape is None, bool(self.words) + flat, -(1.0 if self.quality is None else self.quality)
+
+    @property
+    def good(self):
+        return self.rank[:2] == (False, 0)
+
+
+def _sizes(work, shape, volumes, facts, faces, say, start):
+    """The best Try with facets of several sizes. Big flat facets round a narrow neck can fold through one another, and
+    OpenCASCADE calls that valid: no program can mesh it for a strength check. So facets and solid are looked at and meshed for
+    a trial, and made anew with facets of another size where that shows something."""
+    best, tries, words, work.spent = None, 0, "", 0
+    for size in SIZES:
+        tries += 1
+        made, left = _one_solid(work, shape, volumes, facts, faces, size, lambda: say(start + 0.12 * tries / (tries + 2.0)))
+        if made is None:
+            words = left or words
+        else:
+            now = Try(made, left, None if left else worst_element(made, work.step), tries)
+            if best is None or now.rank < best.rank:
+                best = now
+        # (tiny edges alone can be meshed, with a few poor elements: better than nothing where none of three sizes is without)
+        if work.spent >= 0.9 * SPENT or best is not None and (best.good or tries >= 3):
+            break
+    if best is None:
+        return Try(None, words, None, tries)
+    best.tries = tries
+    return best
+
+
+def worst_element(shape, step):
+    """How flat the worst tetrahedron is (1: even, 0: flat) that Gmsh makes of the solid at the sizes a strength check uses,
+    each with a second try at 0.85 of the size, as in that check. None: Gmsh is not there, so nothing can be said."""
+    try:
+        from .simulation import _binary
+
+        gmsh = _binary("gmsh")
+    except Exception:
+        return None
+    worst = 1.0
+    for size in MESHED:
+        found = 0.0
+        for part in (1.0, 0.85):
+            found = max(found, _meshed(shape, part * size * step, gmsh))
+            if found >= FLAT:
+                break
+        worst = min(worst, found)
+        if worst < FLAT:
+            break
+    return worst
+
+
+def _meshed(shape, size, gmsh):
+    """The worst tetrahedron's volume against that of an even one with the same longest side; 0.0 where there is no mesh."""
+    import os
+    import shutil
+    import subprocess
+    import tempfile
+
+    import numpy as np
+
+    from . import os_files
+
+    folder = tempfile.mkdtemp(prefix="fission180-voxel-")
+    try:
+        shape.exportBrep(os.path.join(folder, "part.brep"))
+        with open(os.path.join(folder, "part.geo"), "w", encoding="ascii") as handle:
+            handle.write('Merge "part.brep";\nMesh.CharacteristicLengthMax=%r;\nMesh.Optimize=1;\nMesh.OptimizeNetgen=1;\n'
+                         'Mesh.MshFileVersion=2.2;\nMesh 3;\nSave "part.msh";\n' % size)
+        subprocess.run([gmsh, "-", "part.geo"], cwd=folder, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                       stdin=subprocess.DEVNULL, timeout=120, **os_files.no_window())
+        with open(os.path.join(folder, "part.msh"), encoding="ascii") as handle:
+            lines = handle.read().split("\n")
+        at = lines.index("$Nodes")
+        rows = np.array([line.split() for line in lines[at + 2 : at + 2 + int(lines[at + 1])]], dtype=float)
+        points = np.zeros((int(rows[:, 0].max()) + 1, 3))
+        points[rows[:, 0].astype(int)] = rows[:, 1:4]
+        at = lines.index("$Elements")
+        rows = [line.split() for line in lines[at + 2 : at + 2 + int(lines[at + 1])]]
+        corners = points[np.array([row[-4:] for row in rows if row[1] == "4"], dtype=int).reshape(-1, 4)]
+    except (OSError, ValueError, IndexError, subprocess.SubprocessError):
+        return 0.0
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+    if not len(corners):
+        return 0.0
+    a, b, c = (corners[:, k] - corners[:, 0] for k in (1, 2, 3))
+    longest = np.max([np.linalg.norm(corners[:, i] - corners[:, j], axis=1) for i in range(4) for j in range(i)], axis=0)
+    return float((np.abs(np.einsum("ij,ij->i", a, np.cross(b, c))) * math.sqrt(2) / longest**3).min())
 
 
 def _one_solid(work, shape, volumes, facts, faces, size, tell):

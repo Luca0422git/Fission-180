@@ -22,6 +22,7 @@ How:
    between them. Volumes to keep are joined the same way. Nothing is fitted, so nothing is off there.
 5. Loose crumbs go, needles are tidied away, and what came out is measured (`facts`)."""
 
+import copy
 import math
 
 import numpy as np
@@ -75,6 +76,8 @@ class Work:
         self.grid, self.step = grid, grid.step
         self.rule = rule
         self.tell = progress
+        self.older = False  # (the opening rule voxel_solid tries where the usual one gives no good solid)
+        self.smoothed = None
         self.faces = faces
         density = np.asarray(density, dtype=float)
         if density.shape != grid.shape:
@@ -102,6 +105,12 @@ class Work:
         self.room = _depth(np.pad(np.maximum(self.filled, self.held), PAD) - 0.5)  # how deep in the original
         self.halves = None  # the material there must be, and there may be, in cubes half as big, for against_density
         self.outside = None  # cubes from each padded cube to where the free surface ends outside the original
+
+    def anew(self):
+        """The same work once more with the older opening rule: another surface, where this one gives no good solid."""
+        out = copy.copy(self)
+        out.older, out.notes, out.dropped, out.halves, out.free = True, [], 0.0, None, None
+        return out
 
     def say(self, fraction, words):
         if self.tell is not None and self.tell(fraction, words) is False:
@@ -263,7 +272,9 @@ class Work:
         from scipy import ndimage
 
         self.say(0.03, "Smoothing the surface")
-        field = self.without_crumbs(self.field())
+        if self.smoothed is None:
+            self.smoothed = self.field()
+        field = self.without_crumbs(self.smoothed.copy())
         cell = self.grid.cell_volume
         solid = np.where(self.known, self.density, 0.0) * self.filled
         most = float(np.maximum(self.filled, self.held).sum() * cell)
@@ -316,7 +327,9 @@ class Work:
             moved = np.where((field > 0) & (half < 1.2), np.maximum(moved, 0.4 * field), moved)
             # (and an opening stays open: two walls that grow towards one another would leave a slit like a knife's cut. What
             # is missing for the volume grows where there is room)
-            if keep_open is not None:
+            if self.older and keep_open is not None:  # (only the narrow ones, and they not at all)
+                moved = np.where((field < 0) & (gap < 1.2), np.minimum(moved, 0.4 * field), moved)
+            elif keep_open is not None:
                 grow = np.where(gap < 5.0, gap - keep_open, np.inf)
                 moved = np.where(field < 0, np.minimum(moved, np.maximum(field + grow, 0.4 * field)), moved)
             free = self.surface(self.ruled(moved))
@@ -324,7 +337,7 @@ class Work:
             tried.append((shift, have))
             return free, have
 
-        for keep_open in (OPEN, 0.4 * OPEN, None):  # (less where the volume asked for cannot be met otherwise)
+        for keep_open in (OPEN, None) if self.older else (OPEN, 0.4 * OPEN, None):  # (less where the volume asked for cannot be met otherwise)
             tried = []
             at(0.0)
             if tried[0][1] >= 0.99 * self.asked:
