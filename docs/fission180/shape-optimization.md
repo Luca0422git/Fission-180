@@ -42,7 +42,8 @@ The shape is built from small cubes, so an area thinner than a cube keeps one wh
 - **Amber, "Close to the limit ... could not be checked on a finer mesh"**: it passed once, narrowly, and nothing confirms it. Let a bit
   more material stay.
 - **Amber, "Close to the limit ... it still got worse with every finer mesh"**: some spot works harder the closer one looks, and what
-  is left to your limit is less than what the last look took away. Let a bit more material stay.
+  is left to your limit is less than what the last look took away. Let a bit more material stay. The new body is drawn with small flat
+  faces, and the number in the creases between them often does this, also where the part is good. So amber comes a bit too often.
 - **Just enough** is checked two or three times, each time with a finer mesh, and the lowest number counts. So a part that seems to
   pass may still turn out red.
 - **Too strong after too weak**: once both are known, the card offers the weight between them.

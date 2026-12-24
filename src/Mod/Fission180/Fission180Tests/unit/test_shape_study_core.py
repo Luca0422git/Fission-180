@@ -79,6 +79,22 @@ class Verdict(unittest.TestCase):
         self.assertAlmostEqual(score.least_share(problem, 3.0), (72 + 9 * 19) / 720)
         self.assertIn("at least 21 %", score.too_little(0.1, score.least_share(problem), 1.0, "medium"))
 
+    def test_a_finer_mesh_that_is_still_too_coarse(self):
+        def answer(safety, rough):
+            return {"safety": safety, "movement": 0.1, "rough": rough}
+
+        # elements too long at the crease with the highest stress: under 1.5 times a pass is looked at again, on the second mesh too
+        self.assertTrue(score.once_more([answer(2.9, True)], 2.0))
+        self.assertFalse(score.once_more([answer(2.9, False)], 2.0))
+        self.assertTrue(score.once_more([answer(2.9, True), answer(2.85, True)], 2.0))
+        self.assertFalse(score.once_more([answer(2.9, True), answer(2.85, False)], 2.0))
+        self.assertFalse(score.once_more([answer(2.9, True), answer(2.85, True), answer(2.84, True)], 2.0))
+        done = score.together([answer(2.9, True), answer(2.85, True), answer(2.84, True)], 2.0)
+        self.assertEqual(score.verdict(done, 2.0)[0], "unknown")
+        self.assertIn("stayed too long", score.verdict(done, 2.0)[1])
+        self.assertEqual(score.verdict(score.together([answer(2.9, True), answer(2.85, False)], 2.0), 2.0)[0], "good")
+        self.assertEqual(score.verdict(score.together([answer(3.3, True), answer(3.2, True)], 2.0), 2.0)[0], "good")
+
     def test_the_check_and_the_estimate_disagree(self):
         near = {"safety": 9.15, "movement": 0.0228}
         self.assertEqual(score.disagree(near, {"safety": 9.16, "movement": 0.0237}), "")
@@ -158,6 +174,24 @@ class Verdict(unittest.TestCase):
         # no third mesh: amber, with its reason
         state, text = score.verdict(score.together(rising, 2.0, failed="It did not get finer."), 2.0)
         self.assertEqual((state, text), (score.UNKNOWN, "Close to the limit: safety factor 2.19, wanted 2, and it could not be checked on a finer mesh: It did not get finer."))
+        # elements too long for the crease it comes from: checked again from further away
+        self.assertTrue(score.once_more([dict(mesh(2.9), rough=True)], 2.0))
+        self.assertFalse(score.once_more([dict(mesh(3.1), rough=True)], 2.0))
+        # the number has no settled value there: a narrow pass is none, a wide one is
+        steep = dict(mesh(1.7), surely=3.4, open="a corner as sharp as 80 degrees")
+        state, text = score.verdict(score.together([steep], 2.0), 2.0)
+        self.assertEqual((state, score.tone({"state": state, "text": text})), (score.UNKNOWN, "amber"))
+        self.assertEqual(text, "Close to the limit: the safety factor is somewhere between 1.7 and 3.4, wanted 2. The stress there has no "
+                         "settled value: a corner as sharp as 80 degrees.")
+        self.assertEqual(score.verdict(dict(steep, safety=2.1), 2.0)[0], score.GOOD)  # (even the careful number passes)
+        self.assertEqual(score.verdict(dict(steep, surely=1.9), 2.0)[0], score.WEAK)
+        crease = {"safety": 1.7, "at": [1, 2, 3], "stress": 120.0, "peak": 246.0, "open": ""}
+        self.assertEqual(score.at_crease({"safety": 1.7, "cases": [crease]}), [
+            "The highest stress is in a crease between two flat faces of the new skin (at 1, 2, 3 mm). One point there says 246 MPa, but the finer "
+            "the mesh, the higher that number: the shape is rounder than its flat faces. So the mean around that place counts, 120 MPa. That is cautious: up "
+            "to a quarter too high."])
+        self.assertIn("a careful number, 120 MPa. A fillet there helps.", score.at_crease({"safety": 1.7, "cases": [dict(crease, open="a corner as sharp as 80 degrees")]})[0])
+        self.assertEqual(score.at_crease({"safety": 1.7, "cases": [dict(crease, peak=None)]}), [])
         # the same for a limit on the movement
         self.assertTrue(score.once_more([mesh(5, 0.0480), mesh(5, 0.0492)], 2.0, 0.05))
         self.assertFalse(score.once_more([mesh(5, 0.0480), mesh(5, 0.0481)], 2.0, 0.05))

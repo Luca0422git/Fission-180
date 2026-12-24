@@ -215,6 +215,14 @@ def the_check():
     by_hand = shape_study_check.judged(solved[1], solved[0], None, rims)
     near("the check is the study made by hand (but for the mesher's second pass)", found["stress"], by_hand["stress"], 0.005)
     near("... and its safety factor", found["safety"], by_hand["safety"], 0.005)
+    # hardly loaded: the true factor, which the study caps
+    tiny = next(i for i in sim.items(study, "load"))
+    sim.update_item(tiny, opts={"magnitude": 0.1})
+    sim.solve(study)
+    faint = shape_study_check.measured(study, rims)[0]["away"]
+    check("a safety factor above the study's 15 is known", abs(faint["safety"] / (1000.0 * solved[1][0]["away"]["safety"]) - 1.0) < 0.01, (faint, solved[1][0]["away"]))
+    check("... and shown as 15", shape_study_check.judged([dict(solved[1][0], away=faint, rims={})])["safety"] == 15.0)
+    sim.update_item(tiny, opts={"magnitude": 100.0})
     # a hole in the middle: faces are other names, the same loads
     import Part
 
@@ -253,11 +261,14 @@ def the_check():
               and any("could not be meshed with elements of" in n for n in other["notes"]), (asked, other["notes"], other["nodes"]))
         near("... with the same answer", other["movement"], found["movement"], 0.01)
         sim.Job = refusing(4)
+        last = shape_study_check.check_part(setup.shape, setup)
+        check("refused four times: done without evening out the elements, and said", len(asked) == 4 and shape_study_check.UNEVEN in last["notes"], (asked, last["notes"]))
+        sim.Job = refusing(5)
         try:
             shape_study_check.check_part(setup.shape, setup)
-            check("refused four times: no number", False)
+            check("refused five times: no number", False)
         except sim.SimulationError as exc:
-            check("refused four times: no number, four sizes named", len(asked) == 4 and asked[2] < asked[1] < asked[3]
+            check("refused five times: no number, four sizes named", len(asked) == 5 and asked[2] < asked[1] < asked[3]
                   and "bad spot" in str(exc) and "Gmsh" not in str(exc), (asked, exc))
     finally:
         sim.Job = real
@@ -265,10 +276,10 @@ def the_check():
     real, passes = shape_study_check.measured, []
 
     def flattened(times):
-        def measured(study, held=()):
+        def measured(study, held=(), skin_of=None):
             mesh = next(o for o in study.Document.Objects if "OptimizeNetgen" in o.PropertiesList)
             passes.append((round(sim.settings(study)["mesh"]["size_mm"], 2), mesh.OptimizeNetgen))
-            rows = real(study, held)
+            rows = real(study, held, skin_of)
             for row in rows if passes[-1][0] == 0 or times > 1 else ():
                 for place in [row["away"], *row["rims"].values()]:
                     place["even"] = 1e-5
@@ -753,6 +764,130 @@ def the_gravity():
     App.closeDocument(doc.Name)
 
 
+def the_creases():
+    from fission180 import shape_study_creases
+
+    as_it_is, shape_study_creases.MEANS = shape_study_creases.MEANS, True  # (the rule itself, also while the program does without it)
+    try:
+        creases_by_their_means()
+    finally:
+        shape_study_creases.MEANS = as_it_is
+
+
+def creases_by_their_means():
+    """The creases of a grown skin: a pulled bar with a round notch, drawn round and with flat facets, on two meshes; and what must not be
+    taken for one: a real notch, and a corner of the original."""
+    import FreeCAD as App
+    import Part
+
+    from fission180 import shape_setup, shape_study_check as checking, shape_study_core as score, shape_study_creases
+
+    doc = new_doc("ShapeCreases")
+    size = (60.0, 6.0, 15.0)
+    body, study = cantilever(doc, size, 2000.0, down=(1, 0, 0))
+    setup = shape_setup.setup_of(study)
+    bar = body.Shape.copy()
+
+    def notched(points):
+        points = [App.Vector(30 + x, -1, 15 + z) for x, z in points]
+        return bar.cut(Part.Face(Part.makePolygon(points + points[:1])).extrude(App.Vector(0, 8, 0))).Solids[0]
+
+    def arc(step, first=0.0):  # (5 mm deep; the corners of the facets lie on the circle)
+        turns = [-90.0] + [a for a in (first + step * n for n in range(-9, 10)) if -88.0 < a < 88.0] + [90.0]
+        corners = [(5 * math.sin(math.radians(a)), -5 * math.cos(math.radians(a))) for a in turns]
+        return notched(corners + [(5.0, 1.0), (-5.0, 1.0)])
+
+    def twice(shape, setup=setup):
+        first = checking.check_part(shape, setup)
+        return first, checking.check_part(shape, setup, score.FINER * (first["element"] or first["usual"]), like=first)
+
+    # without the rule: the node counts, and long elements beside a crease ask for a second look at up to 1.5 times
+    shape_study_creases.MEANS = False
+    one, two = twice(arc(25.0))
+    third = checking.check_part(arc(25.0), setup, 0.4 * score.FINER * (two["element"] or two["usual"]), like=two)
+    shape_study_creases.MEANS = True
+    check("every node counts: the number is a node's, and climbs", one["cases"][0]["where"] == "away from held edges" and third["stress"] > 1.05 * one["stress"], (one["stress"], two["stress"], third["stress"]))
+    check("elements longer than 0.3 of a facet at the highest stress: rough; then finer ones: not rough", one["rough"] and not third["rough"], (one["rough"], two["rough"], third["rough"], one["cases"], third["cases"]))
+    check("rough: a pass by 1.4 times is looked at again", score.near_limit(one, one["safety"] / 1.4) and not score.near_limit(third, third["safety"] / 1.4))
+    true = twice(bar.cut(Part.makeCylinder(5, 8, App.Vector(30, -1, 15), App.Vector(0, 1, 0))).Solids[0])[1]["stress"]
+    check("the round notch: about one and a half times the 83 MPa of its neck, which is pulled and bent", 110.0 < true < 140.0, true)
+    for step, first in ((25.0, 0.0), (40.0, 0.0), (40.0, 20.0)):
+        one, two = twice(arc(step, first))
+        third = checking.check_part(arc(step, first), setup, score.FINER * (two["element"] or two["usual"]), like=two)
+        finest = checking.check_part(arc(step, first), setup, score.FINER * third["element"], like=third) if two["rough"] else third
+        two = third if two["rough"] else two  # (the rule is for elements shorter than 0.3 of the facet)
+        check("the same with facets that turn %g degrees%s: 3 %% too low to 25 %% too high, not the peak of one point" % (step, ", a facet lowest" if first else ""),
+              0.97 * true <= two["stress"] <= 1.25 * true and "in a crease" in two["cases"][0]["where"] and finest["cases"][0]["peak"] > 1.2 * finest["stress"],
+              (true, one["stress"], two["stress"], two["cases"][0], finest["cases"][0]))
+        check("... and the next mesh says the same", abs(finest["stress"] / two["stress"] - 1.0) < 0.05 and finest["open"] == "" and not two["rough"], (two["stress"], finest["stress"], two["rough"]))
+    # a notch that is one: 5 mm deep, with 60 and with 130 degrees between its sides
+    neck = 2000.0 / (6 * 10.0) + 2000.0 * 2.5 * 6 / (6 * 10.0 ** 2)
+    for half in (30.0, 65.0):
+        wide = 6.0 * math.tan(math.radians(half))
+        deep = twice(notched([(0.0, -5.0), (wide, 1.0), (-wide, 1.0)]))[1]
+        check("a V of %g degrees counts with more than its neck with the bending in it" % (2 * half), deep["stress"] > 1.2 * neck, (neck, deep["cases"][0]))
+        holds = deep["safety"] * deep["stress"]
+        check("... a part whose neck alone is too weak fails", score.verdict(deep, 1.02 * holds / neck)[0] == score.WEAK, (deep["safety"], deep["surely"], holds / neck))
+        check("... and with a fifth more in its ground it never passes", score.verdict(deep, holds / (1.2 * neck))[0] != score.GOOD, (deep["safety"], deep["surely"]))
+        if half == 30.0:
+            check("... its number is not settled, and says so", "as sharp as 60 degrees" in deep["open"] and deep["surely"] > 1.9 * deep["safety"], deep["open"])
+            state, text = score.verdict(score.together([deep], 1.1 * deep["safety"]), 1.1 * deep["safety"])
+            check("... it is no pass and no failure either", state == score.UNKNOWN and "no settled value" in text, text)
+    # the same facets, but they are the original's own
+    whole = arc(25.0)
+    own = make_body(doc, whole, "Own")
+    from fission180 import material, simulation as sim
+
+    material.assign(own, "steel")
+    other = sim.create_study(doc, "static_stress", None, [own])
+    sim.add_item(other, "constraint", "fixed", [(own, one_face(own, at("x", 0.0)))])
+    sim.add_item(other, "load", "force", [(own, one_face(own, at("x", size[0])))], {"magnitude": 2000.0, "direction": "vector", "vector": [1, 0, 0]})
+    real = checking.check_part(whole, shape_setup.setup_of(other))
+    check("the original's own corners are real ones", "in a crease" not in real["cases"][0]["where"], real["cases"][0])
+    # the new skin meets a flat face that stays, in a sharp corner: never settled, but the same number on every mesh
+    slot = [App.Vector(x, 0, z) for x, z in ((30, 10), (45, 10), (45, 16), (30, 16), (30, 10))]
+    slotted = make_body(doc, bar.cut(Part.Face(Part.makePolygon(slot)).extrude(App.Vector(0, 6, 0))).Solids[0], "Slotted")
+    material.assign(slotted, "steel")
+    with_slot = sim.create_study(doc, "static_stress", None, [slotted])
+    sim.add_item(with_slot, "constraint", "fixed", [(slotted, one_face(slotted, at("x", 0.0)))])
+    sim.add_item(with_slot, "load", "force", [(slotted, one_face(slotted, at("x", size[0])))], {"magnitude": 2000.0, "direction": "vector", "vector": [1, 0, 0]})
+    setup = shape_setup.setup_of(with_slot)
+    floor = [App.Vector(x, 0, z) for x, z in ((30, 10), (32, 10.2), (45, 13), (45, 16), (30, 16), (30, 10))]
+    grown = bar.cut(Part.Face(Part.makePolygon(floor)).extrude(App.Vector(0, 6, 0))).Solids[0]
+    one, two = twice(grown, setup)
+    two = checking.check_part(grown, setup, score.FINER * (two["element"] or two["usual"]), like=two)  # (elements under 0.3 of the facet)
+    third = checking.check_part(grown, setup, score.FINER * two["element"], like=two)
+    corner = third["cases"][0]
+    check("the new skin meets a face that stays: not settled, and says so", "a face that stays there in a corner as sharp as 84 degrees" in third["open"]
+          and abs(third["safety"] * 2.0 - third["surely"]) < 0.01 * third["surely"], corner)
+    check("... the same number on a finer mesh, while its node climbs", abs(third["stress"] / two["stress"] - 1.0) < 0.05
+          and corner["peak"] > 1.15 * two["cases"][0]["peak"], (one["stress"], two["stress"], third["stress"], two["cases"][0]["peak"], corner["peak"]))
+    # a saddle: a round bar with a round groove, inside corners along it, outside ones round it, and points where all of them meet
+    rod = Part.makeCylinder(10, 60, App.Vector(0, 0, 0), App.Vector(1, 0, 0))
+    held = make_body(doc, rod, "Rod")
+    material.assign(held, "steel")
+    pulled = sim.create_study(doc, "static_stress", None, [held])
+    sim.add_item(pulled, "constraint", "fixed", [(held, one_face(held, at("x", 0.0)))])
+    sim.add_item(pulled, "load", "force", [(held, one_face(held, at("x", 60.0)))], {"magnitude": 8000.0, "direction": "vector", "vector": [1, 0, 0]})
+    setup = shape_setup.setup_of(pulled)
+
+    def lathe(sides, step):
+        profile = [(0.0, 10.0)] + [(30 + 5 * math.sin(math.radians(a)), 10 - 5 * math.cos(math.radians(a))) for a in (-90, *range(-3 * step, 90, step), 90)] + [(60.0, 10.0)]
+        ring = [[App.Vector(x, r * math.cos(2 * math.pi * (k + 0.31) / sides), r * math.sin(2 * math.pi * (k + 0.31) / sides)) for k in range(sides)] for x, r in profile]
+        faces = [Part.Face(Part.makePolygon(end + end[:1])) for end in (ring[0], ring[-1])]
+        for one, two in zip(ring, ring[1:]):
+            faces += [Part.Face(Part.makePolygon([one[k - 1], two[k - 1], two[k], one[k], one[k - 1]])) for k in range(sides)]
+        solid = Part.makeSolid(Part.makeShell(faces))
+        return solid if solid.Volume > 0 else solid.reversed()
+
+    true = twice(rod.cut(Part.makeTorus(10.0, 5.0, App.Vector(30, 0, 0), App.Vector(1, 0, 0))).Solids[0], setup)[1]["stress"]
+    check("a round groove round a bar: its neck carries 102 MPa, its ground up to a half more", 110.0 < true < 155.0, true)
+    one, two = twice(lathe(16, 25), setup)
+    third = checking.check_part(lathe(16, 25), setup, score.FINER * (two["element"] or two["usual"]), like=two)
+    check("the same with flat faces, where creases of both kinds meet: 3 % too low to 25 % too high", 0.97 * true <= third["stress"] <= 1.25 * true, (true, one["stress"], two["stress"], third["stress"]))
+    check("... settled, while single points climb", abs(third["stress"] / two["stress"] - 1.0) < 0.05 and third["cases"][0]["peak"] > 1.2 * third["stress"], (two["stress"], third["cases"][0]))
+
+
 def the_rims():
     """Where a rigid hold stops: its edges only, not between two held faces, not a hole's seam; the band in mm round it; and
     what is made of two meshes, on numbers typed here."""
@@ -809,10 +944,20 @@ def the_rims():
                  "rims": {"Face1": {"safety": 200.0 / p[1], "stress": p[1], "at": [1, 0, 0], "mean": p[-1]}}} for n, p in enumerate(pairs, 1)]
 
     # is a second mesh finer where it matters? Two load cases, each with one place: (safety factor before, now, element before, now)
+    class Before:
+        def __init__(self, sizes):
+            self.sizes = sizes
+
+        def at(self, places):
+            return [self.sizes[int(p[0])] for p in places]
+
+    def answer(cases, sizes=None):
+        out = checking.Answer(safety=min(c[0] for c in cases), cases=[{"id": n, "safety": c[0], "places": [[[n, 0, 0], c[1]]]} for n, c in enumerate(cases)])
+        out.sizes = Before(sizes)
+        return out
+
     def finer(*cases):
-        before, now = ({"safety": min(c[k] for c in cases), "cases": [{"id": n, "safety": c[k], "places": [[[n, 0, 0], c[2]]]} for n, c in enumerate(cases)]}
-                       for k in (0, 1))
-        return checking.finer_there(before, now, lambda places: [cases[p[0]][3] for p in places])
+        return checking.finer_there(answer([(c[0], c[2]) for c in cases], [c[2] for c in cases]), answer([(c[1], c[3]) for c in cases]))
 
     check("finer where it decides; another load case far from it, at the smallest element there is, does not matter",
           finer((1.43, 1.2, 0.384, 0.169), (3.5, 3.4, 0.0556, 0.0493)))
@@ -820,6 +965,9 @@ def the_rims():
     check("... near it and simply not finer: no second answer", not finer((1.43, 1.2, 0.384, 0.169), (1.5, 1.45, 1.5, 1.4)))
     check("the deciding place at the smallest element there is: could not be checked finer", not finer((1.43, 1.2, 0.0556, 0.0493), (3.5, 3.4, 0.4, 0.2)))
     check("a case that turned into the deciding one has to be finer too", not finer((1.43, 1.4, 0.4, 0.2), (3.0, 1.2, 1.5, 1.4)))
+    first = answer([(1.43, 0.334)], [9.0, 0.6])  # (the deciding place moves from x = 0 to x = 1, where the elements were 0.6 mm long)
+    moved = checking.Answer(safety=1.4, cases=[{"id": 0, "safety": 1.4, "places": [[[1, 0, 0], 0.26]]}])
+    check("... compared with the elements that were at the same place before", checking.finer_there(first, moved))
 
     held = [{"face": "Face1", "label": "Fixed 1", "band": 1.0, "coarser": 1.0}]
     # an edge at its cap, its elements as small as they get: the place beside it sets the number, and only that has to be finer
@@ -830,8 +978,10 @@ def the_rims():
     coarse = checking.judged(beside(250, 0.052, 0.53, 250), beside(200, 0.1, 0.53, 200), None, held)
     check("an edge at its cap: the place beside it is the deciding one", checking.deciding(coarse) == [([9, 0, 0], 0.53)] and coarse["stress"] > 109.9, coarse["cases"])
     fine = checking.judged(beside(310, 0.047, 0.37, 310), None, coarse["rims"], held)
-    check("... and the finer check passes when that got finer", checking.finer_there(coarse, fine, lambda places: [0.37 if p == [9, 0, 0] else 0.047 for p in places])
-          and not checking.finer_there(coarse, fine, lambda places: [0.5 for _p in places]))
+    rough = checking.judged(beside(310, 0.047, 0.5, 310), None, coarse["rims"], held)
+    before = checking.Answer(coarse)
+    before.sizes = Before({9: 0.53, 1: 0.052})
+    check("... and the finer check passes when that got finer", checking.finer_there(before, fine) and not checking.finer_there(before, rough))
     settled = checking.judged(beside(250, 0.4, 0.53, 250), beside(249, 0.8, 0.53, 249), None, held)
     check("... an edge that counts in full decides itself", checking.deciding(settled) == [([1, 0, 0], 0.4)], settled["cases"])
     out = checking.judged(rows((100, 160), (50, 61)), rows((100, 125), (50, 50)), None, held)
@@ -861,6 +1011,12 @@ def the_rims():
     first = checking.judged(rows((100, 160)), rows((100, 125)), None, held)
     out = checking.judged(rows((101, 190)), None, first["rims"], held)
     check("a finer check keeps what the first found out", abs(out["safety"] - 200 / 111.1) < 1e-9, out["safety"])
+    # the study shows no safety factor above 15: that comes last, after the tenth at the rim (2026-12-24: 15 / 1.1 = 13.64 was shown)
+    for own, wanted in ((16.0, 16.0 / 1.1), (16.6, 15.0), (400.0, 15.0)):
+        strong = [dict(row, away=dict(row["away"], safety=own)) for row in rows((100, 200))]
+        strong[0]["rims"]["Face1"]["safety"] = own / 2.0
+        out = checking.judged(strong, [dict(strong[0], rims={"Face1": dict(strong[0]["rims"]["Face1"], mean=100.0)})], None, held)
+        check("a true safety factor of %g beside a rim: %.4g" % (own, wanted), abs(out["safety"] - wanted) < 1e-6 and abs(out["cases"][0]["surely"] - wanted) < 1e-6, out)
     check("a rim far below the rest needs no second mesh", not checking.may_matter(rows((100, 60))) and checking.may_matter(rows((100, 70))))
 
 
@@ -986,10 +1142,15 @@ def the_stepped():
     App.closeDocument(doc.Name)
 
 
+def slot_round(height):
+    """How round the corners of the stand-in's slot are, mm."""
+    return min(2.0, 0.4 * height)
+
+
 class StandIns:
     """A shape worked out in no time: a slot through the bar's middle, `width` mm high (a list: one for each try)."""
 
-    def __init__(self, widths=(6.0,), length=60.0, movement=0.0, notes=(), met=True):
+    def __init__(self, widths=(5.5,), length=60.0, movement=0.0, notes=(), met=True):
         from fission180 import shape_study, shape_study_make
 
         self.notes, self.met = list(notes), met
@@ -1034,6 +1195,7 @@ class StandIns:
         whole.importBrepFromString(shape)
         box = whole.BoundBox
         slot = Part.makeBox(self.length, box.YLength + 2, self.now)
+        slot = slot.makeFillet(slot_round(self.now), [e for e in slot.Edges if e.BoundBox.YLength > box.YLength])  # (sharp corners would be a true weakness)
         slot.translate(box.Center - App.Vector(self.length / 2, box.YLength / 2 + 1, self.now / 2))
         cut = whole.cut(slot)
         cut.exportBrep(os.path.join(folder, "solid.brep"))
@@ -1073,7 +1235,7 @@ def the_study():
         check("it solves in its stages", job.state == "done" and seen >= {"model", "shape", "body", "check"}, (job.state, job.message, seen))
         check("no scratch design is left", list(App.listDocuments()) == [doc.Name] and App.ActiveDocument is doc)
         done = shape_study.found(study)
-        near("part that stays", done["part"], 1 - 60 * 6 / 1000.0, 1e-6)
+        near("part that stays", done["part"], 1 - (60 * 5.5 - (4 - math.pi) * slot_round(5.5) ** 2) / 1000.0, 1e-6)
         check("the original, the target and the new part", done["original"]["safety"] > done["new"]["safety"] > 1
               and abs(done["target"]["mass"] - 0.6 * 0.158) < 1e-9 and done["state"] == "good", done)
         check("what the engine was asked", fake.asked[0].part == 0.6 and fake.asked[0].goal == "stiff")
@@ -1083,12 +1245,12 @@ def the_study():
         sim.solve(study)
         done = shape_study.found(study)
         check("weaker than asked for is weak, and says what to do", done["state"] == "weak" and "too weak as it is" in done["advice"]["text"], done["text"])
-        shape_study.set_criteria(study, {"goal": "light", "safety": 4.5})
+        shape_study.set_criteria(study, {"goal": "light", "safety": 3.0})
         fake.widths, fake.asked = [9.0, 8.6, 2.0], []
         sim.solve(study)
         done = shape_study.found(study)
         check("the lightest: tried again, stronger, until the check agrees", done["tries"] == 3 and done["state"] == "good"
-              and fake.asked[2].safety > fake.asked[1].safety > fake.asked[0].safety == 4.5, (done["tries"], done["text"]))
+              and fake.asked[2].safety > fake.asked[1].safety > fake.asked[0].safety == 3.0, (done["tries"], done["text"]))
         job = sim.Job(study)
         while job.poll() == "running":
             if job.stage == "check":
@@ -1109,7 +1271,7 @@ def the_study():
           and fake.asked[1].movement < fake.asked[0].movement == limit and fake.asked[1].safety == 1.0,
           (done["tries"], done["text"], [a.movement for a in fake.asked], done["original"]["movement"], done["new"]["movement"]))
     shape_study.set_criteria(study, {"movement": 0.0})
-    # a narrow pass (1.82 of 1.5) whose second check, on a finer mesh, gives no answer: no green
+    # a narrow pass whose second check, on a finer mesh, gives no answer: no green
     from fission180 import shape_study_check
 
     real, old = shape_study_check.Check, shape_study.criteria(study)
@@ -1120,7 +1282,7 @@ def the_study():
                 self._end("failed", "The mesher refused.")
             return super().poll()
 
-    shape_study.set_criteria(study, {"goal": "stiff", "percent": 60.0, "safety": 1.5})
+    shape_study.set_criteria(study, {"goal": "stiff", "percent": 60.0, "safety": 1.8})
     shape_study_check.Check = NoFiner
     try:
         with StandIns():
@@ -1129,12 +1291,7 @@ def the_study():
         shape_study_check.Check = real
     done = shape_study.found(study)
     check("no green without the second answer, with the first number and the reason", done["state"] == "unknown"
-          and "safety factor %.3g, wanted 1.5" % done["new"]["safety"] in done["text"] and done["text"].endswith("The mesher refused."), done["text"])
-    with StandIns():
-        sim.solve(study)
-    done = shape_study.found(study)
-    check("with it, green, and both are said", done["state"] == "good"
-          and any("made twice" in n for n in sim.summary(study)["notes"]), (done["text"], sim.summary(study)["notes"]))
+          and "safety factor %.3g, wanted 1.8" % done["new"]["safety"] in done["text"] and done["text"].endswith("The mesher refused."), done["text"])
     # a narrow pass that gets worse with a finer mesh by more than what is left: a third mesh; settled there it is green, else amber
 
     def meshes(*numbers):
@@ -1156,6 +1313,10 @@ def the_study():
             shape_study_check.Check = real
         return shape_study.found(study), len(asked)
 
+    shape_study.set_criteria(study, {"safety": 1.5})
+    done, count = meshes(1.80, 1.75)
+    check("with it, green, and both are said", count == 2 and done["state"] == "good"
+          and any("made twice" in n for n in sim.summary(study)["notes"]), (count, done["text"], sim.summary(study)["notes"]))
     done, count = meshes(1.80, 1.62, 1.61)
     check("... it settles on the third mesh: green, all three are said", count == 3 and done["state"] == "good" and done["new"]["safety"] == 1.61
           and any("1.8, 1.62 and 1.61" in n for n in sim.summary(study)["notes"]), (count, done["text"]))
@@ -1703,7 +1864,7 @@ def settles(name, more=3):
     os._exit(0)
 
 
-PARTS = {"cubes": forces_on_cubes, "frames": frames, "check": the_check, "study": the_study, "body": the_body, "tools": the_tools, "odd": odd, "review": the_review, "gravity": the_gravity, "stepped": the_stepped, "rims": the_rims, "hold": the_hold,
+PARTS = {"cubes": forces_on_cubes, "frames": frames, "check": the_check, "study": the_study, "body": the_body, "tools": the_tools, "odd": odd, "review": the_review, "gravity": the_gravity, "stepped": the_stepped, "rims": the_rims, "creases": the_creases, "hold": the_hold,
          "whole": the_whole, "bracket": the_bracket, "sharp": the_sharp,
          "limit": the_limit, "thin": the_thin, "light": the_light, "ways": the_ways}
 

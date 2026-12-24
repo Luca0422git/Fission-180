@@ -517,6 +517,9 @@ def verdict(found, wanted, movement=0.0):
         return UNKNOWN, (
             "Its material has no strength to compare with, so nobody can say how strong the new body is. Choose another in Study "
             "Materials.")
+    if safety < wanted * (1.0 - 1e-6) <= (found.get("surely") or 0.0) and found.get("open") and not (movement and moved and moved > movement):
+        # (too weak only by a careful bound)
+        return UNKNOWN, DOUBT % (fmt(safety, 3), fmt(found["surely"], 3), fmt(wanted, 3), found["open"])
     if safety < 1.0:
         return WEAK, "Too weak: it bends for good or breaks under these loads (safety factor %s)." % _missed(safety, 1.0)
     if safety < wanted * (1.0 - 1e-6):
@@ -531,10 +534,12 @@ def verdict(found, wanted, movement=0.0):
 
 
 NEAR = 1.25  # times the wanted safety factor: under it a pass is checked again with elements FINER times as big (2026-12-23, a
+ROUGH = 1.5  # the same when the elements at the highest stress are too long for the crease it is at (2026-12-24, a body: 2.43, then 1.72)
 FINER = 0.6  # bracket: 2.00 of 2 wanted, and 1.80 on the finer mesh)
 
 
 RISING = "Close to the limit: safety factor %s, wanted %s, and it still got worse with every finer mesh (the last time by %s %%)."
+DOUBT = "Close to the limit: the safety factor is somewhere between %s and %s, wanted %s. The stress there has no settled value: %s."
 ONCE = "Close to the limit: safety factor %s, wanted %s, and it could not be checked on a finer mesh%s"
 
 
@@ -567,7 +572,7 @@ def near_limit(found, wanted, movement=0.0):
     """True when the body passes so narrowly that the size of the mesh could decide it."""
     if verdict(found, wanted, movement)[0] != GOOD:
         return False
-    return found["safety"] < NEAR * wanted or bool(movement and found.get("movement") and found["movement"] > 0.95 * movement)
+    return found["safety"] < (ROUGH if found.get("rough") else NEAR) * wanted or bool(movement and found.get("movement") and found["movement"] > 0.95 * movement)
 
 
 MESHES = 3  # a narrow pass is checked on so many meshes at most
@@ -588,12 +593,20 @@ def _unsettled(answers, wanted, movement):
     return left < _worse(answers[-2], last, movement)
 
 
+def _still_rough(answers, wanted, movement):
+    """True when the finer mesh's elements are still too long where the stress is highest, and the pass is narrow for that (ROUGH)."""
+    return len(answers) > 1 and bool(answers[-1].get("rough")) and near_limit(answers[-1], wanted, movement)
+
+
+STILL_ROUGH = "The elements at the highest stress stayed too long for the small faces there."
+
+
 def once_more(answers, wanted, movement=0.0):
     """True when the body has to be checked on another, finer mesh before its pass counts: a narrow pass on one mesh, or one that
-    could still fail (_unsettled). answers: the results of its checks so far, each on a finer mesh than the one before."""
+    could still fail (_unsettled, _still_rough). answers: the results of its checks so far, each on a finer mesh than the one before."""
     if not answers or len(answers) >= MESHES or verdict(answers[-1], wanted, movement)[0] != GOOD:
         return False
-    return near_limit(answers[0], wanted, movement) if len(answers) == 1 else _unsettled(answers, wanted, movement)
+    return near_limit(answers[0], wanted, movement) if len(answers) == 1 else _unsettled(answers, wanted, movement) or _still_rough(answers, wanted, movement)
 
 
 def together(answers, wanted, movement=0.0, failed=None):
@@ -612,6 +625,8 @@ def together(answers, wanted, movement=0.0, failed=None):
         out["once"] = failed
     elif _unsettled(answers, wanted, movement):
         out["rising"] = fmt(100.0 * (_worse(answers[-2], answers[-1], movement) - 1.0), 2)
+    elif _still_rough(answers, wanted, movement):
+        out["once"] = STILL_ROUGH
     return out
 
 
@@ -666,6 +681,19 @@ FILLET = "the number there depends on the mesh. A fillet there makes the part st
 
 def at_corner(at):
     return "The highest stress is at a sharp inside corner of the original%s: %s" % (_place(at), FILLET)
+
+
+def at_crease(result):
+    """[sentence] when the number that counts comes from a crease between two flat faces of the new skin (shape_study_creases)."""
+    top = next((c for c in result.get("cases") or () if c.get("peak") and c["safety"] == result.get("safety")), None)
+    if top is None or result["safety"] >= core.SAFETY_CAP:
+        return []
+    where = "The highest stress is in a crease between two flat faces of the new skin%s." % _place(top["at"])
+    if top.get("open"):
+        return ["%s It has no settled value there: %s. So it counts with a careful number, %s MPa. A fillet there helps." % (
+            where, top["open"], fmt(top["stress"], 3))]
+    return ["%s One point there says %s MPa, but the finer the mesh, the higher that number: the shape is rounder than its flat faces. So the mean "
+            "around that place counts, %s MPa. That is cautious: up to a quarter too high." % (where, fmt(top["peak"], 3), fmt(top["stress"], 3))]
 
 
 def at_rims(rims, result):
